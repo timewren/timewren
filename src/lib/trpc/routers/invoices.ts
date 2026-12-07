@@ -61,6 +61,11 @@ import {
 import { invoicePdfTotals } from "@/lib/invoices/pdf-totals";
 import { loadInvoicePreviewLines } from "@/lib/invoices/preview-lines";
 import {
+  invoiceNotesWithProjectDefault,
+  projectOrClientTerms,
+  singleProjectDefaults,
+} from "@/lib/invoices/project-defaults";
+import {
   findUncertainProviderEmail,
   getProviderEmailStates,
   resolveUncertainProviderEmail,
@@ -663,18 +668,6 @@ export const invoicesRouter = router({
           }
         }
 
-        const issueDateParsed = new Date(input.issueDate);
-        const dueDate = await resolveDueDate(
-          tx,
-          { userId, orgId: ctx.orgId },
-          {
-            dueDate: input.dueDate,
-            from: issueDateParsed,
-            clientTerms: client.paymentTermsDays,
-            templateId: input.templateId,
-          },
-        );
-
         // Every selected entry must be billable now; skipping one would leave
         // its hours in the amount and still open for the next invoice.
         const entries = input.timeEntryIds?.length
@@ -685,6 +678,24 @@ export const invoicesRouter = router({
             )
           : [];
         if (!entries) throw Errors.timeEntriesNotFound();
+        // Projektets betingelser og tekst, når alle poster er fra ét projekt
+        const projectDefaults = singleProjectDefaults(entries);
+
+        const issueDateParsed = new Date(input.issueDate);
+        const dueDate = await resolveDueDate(
+          tx,
+          { userId, orgId: ctx.orgId },
+          {
+            dueDate: input.dueDate,
+            from: issueDateParsed,
+            clientTerms: projectOrClientTerms(
+              projectDefaults,
+              client.paymentTermsDays,
+            ),
+            templateId: input.templateId,
+          },
+        );
+
         const billedEntries = await withInvoiceHours(tx, client, entries);
         const entryLines = entryInvoiceLines(billedEntries);
         // A total the user typed instead of the entries' sum stands, without
@@ -731,7 +742,9 @@ export const invoicesRouter = router({
             issueDate: issueDateParsed,
             dueDate,
             templateId: input.templateId || null,
-            notes: input.notes || null,
+            notes:
+              invoiceNotesWithProjectDefault(input.notes, projectDefaults) ||
+              null,
             // Fastfrosset fra kunden (#1359), se invoices.vatTreatment.
             vatTreatment: clientVatTreatmentSql(input.clientId),
             ...(status !== "draft" &&
@@ -1340,6 +1353,8 @@ export const invoicesRouter = router({
       );
       if (!invoiceable) throw Errors.timeEntriesNotFound();
       const entries = await withInvoiceHours(ctx.db, client, invoiceable);
+      // Projektets betingelser og tekst, når alle poster er fra ét projekt
+      const projectDefaults = singleProjectDefaults(invoiceable);
 
       // Én fakturalinje pr. post (som tilbagevendende fakturaer): så holder
       // invarianten "faktureret ⟺ har en linje", linje-editoren starter med
@@ -1402,7 +1417,10 @@ export const invoicesRouter = router({
           {
             dueDate: input.dueDate,
             from: entryDateFromStr(copenhagenToday()),
-            clientTerms: client.paymentTermsDays,
+            clientTerms: projectOrClientTerms(
+              projectDefaults,
+              client.paymentTermsDays,
+            ),
           },
         );
 
@@ -1434,8 +1452,12 @@ export const invoicesRouter = router({
           )
           .join("\n");
 
-        const fullNotes = input.notes
-          ? `${input.notes}\n\n${st("invoices.specHeading")}\n${formattedLineItems}`
+        const notes = invoiceNotesWithProjectDefault(
+          input.notes,
+          projectDefaults,
+        );
+        const fullNotes = notes
+          ? `${notes}\n\n${st("invoices.specHeading")}\n${formattedLineItems}`
           : `${st("invoices.specHeading")}\n${formattedLineItems}`;
 
         // Create invoice

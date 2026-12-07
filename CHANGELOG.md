@@ -10,6 +10,10 @@ Groups: `Breaking` (needs a `Migration` group in the same release), `Added`, `Ch
 
 ## [Unreleased]
 
+### Added
+
+- Payment terms and invoice text per project. A project can set its own days until due and a fixed text for the invoice notes, such as a purchase order or work order number. They are used when every time entry on an invoice belongs to that project, in the web app, the desktop app, the API and MCP. An invoice that mixes projects uses the client's terms as before, and a due date or notes you type yourself still win. The fields are on the project form and in the API (`paymentTermsDays` and `invoiceNote` on `POST` and `PATCH /api/v1/projects`, migration 0196).
+
 ### Changed
 
 - Cloud: the emails before a first payment, which are off by default, say so when the amount has changed since an earlier one in the same trial. If the price changes after an email two days before the payment, the one the day before is also sent.

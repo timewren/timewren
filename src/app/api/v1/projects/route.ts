@@ -113,6 +113,8 @@ async function createProject(
       hourlyRate: b.hourlyRate != null ? String(b.hourlyRate) : undefined,
       fixedPrice: b.fixedPrice != null ? String(b.fixedPrice) : undefined,
       status: b.status as ProjectStatus | undefined,
+      paymentTermsDays: b.paymentTermsDays as number | null | undefined,
+      invoiceNote: b.invoiceNote as string | null | undefined,
       startDate: b.startDate as string | undefined,
       endDate: b.endDate as string | undefined,
       urlPatterns: b.urlPatterns as string[] | undefined,

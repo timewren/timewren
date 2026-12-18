@@ -682,6 +682,12 @@ export async function clearRowsWithSavedSession(
     });
 }
 
+/**
+ * `timer_states.last_synced_from` på en række, serverens auto-pause har
+ * pauset (server-auto-pause.ts). Står her, da det modul importerer dette.
+ */
+export const SERVER_AUTO_PAUSE_FROM = "server_auto_pause";
+
 /** En tom pauset række skal have stået så længe, før oprydningen rører den. */
 export const EMPTY_PAUSED_ROW_GRACE_MINUTES = 10;
 
@@ -730,6 +736,10 @@ export async function clearEmptyPausedRows(
         sql`COALESCE(${timerStates.elapsedSeconds}, 0) = 0`,
         sql`COALESCE(${timerStates.baseSeconds}, 0) = 0`,
         lte(timerStates.updatedAt, cutoff),
+        // Serverens auto-pause af en fane lukket lige efter start giver 0 s,
+        // men brugerens timer (projekt, beskrivelse) skal bevares. Mærket
+        // står på rækken, til en klient skriver den igen (server-auto-pause.ts)
+        sql`${timerStates.lastSyncedFrom} IS DISTINCT FROM ${SERVER_AUTO_PAUSE_FROM}`,
       ),
     )
     .returning({

@@ -119,7 +119,7 @@ for reverse proxies, TLS, upgrades, backups, mail, file storage and integrations
 
 | Area                 | What you get                                                                                                   |
 | -------------------- | -------------------------------------------------------------------------------------------------------------- |
-| Time tracking        | Live timer, manual entries, segments, CSV import, calendar view                                                |
+| Time tracking        | Live timer with [server auto-pause](docs/architecture/timer-sessions.md), manual entries, segments, CSV import, calendar view                                                |
 | Data exports | Organisation ZIP and legacy JSON/CSV downloads require the requesting owner or administrator to still hold that role in the original organisation. Request a new export for older unscoped links. |
 | Prepaid hours        | Packages per client or project, automatic deduction, low-balance alerts, usage history with CSV and PDF export |
 | Invoicing            | PDF invoices, email delivery, Billy, Dinero and e-conomic sync, e-invoice XML (Peppol BIS 3, OIOUBL 2.1)       |

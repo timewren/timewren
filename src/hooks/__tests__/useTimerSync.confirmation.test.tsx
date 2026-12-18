@@ -11,6 +11,7 @@ import { useTimerStore } from "@/stores/timerStore";
  * Kun tRPC, react-query og realtime-kanalerne er erstattet.
  */
 const h = vi.hoisted(() => ({
+  mutateAsync: vi.fn(),
   refetch: null as null | ReturnType<typeof vi.fn>,
 }));
 
@@ -27,7 +28,7 @@ vi.mock("@/providers/trpc-provider", () => {
     useQuery: () => ({ data: undefined, refetch: h.refetch }),
     useMutation: () => ({
       mutate: () => {},
-      mutateAsync: async () => undefined,
+      mutateAsync: h.mutateAsync,
       isPending: false,
     }),
   };
@@ -96,6 +97,7 @@ describe("useTimerSync: serverbekræftelse (#1324)", () => {
       baseTime: 0,
       elapsedTime: 11 * HOUR,
     });
+    h.mutateAsync.mockClear();
     h.refetch = vi.fn(async () => serverRead());
     container = document.createElement("div");
     document.body.appendChild(container);
@@ -108,6 +110,40 @@ describe("useTimerSync: serverbekræftelse (#1324)", () => {
     vi.useRealTimers();
     useTimerStore.getState().resetTimer();
   });
+
+  it.each([0, 120])(
+    "overtager serverens pause på %i s ved genåbning af samme session",
+    async (seconds) => {
+      h.refetch?.mockResolvedValue({
+        isSuccess: true,
+        data: {
+          ...serverRead().data,
+          isRunning: false,
+          startTime: null,
+          sessionStartTime: null,
+          elapsedSeconds: seconds,
+          baseSeconds: seconds,
+          lastSyncedFrom: "server_auto_pause",
+          lastSyncedAt: new Date(
+            startedAt + seconds * 1000 + 100,
+          ).toISOString(),
+        },
+      });
+      act(() => root.render(createElement(Probe)));
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(600);
+      });
+      expect(h.mutateAsync).not.toHaveBeenCalled();
+      expect(useTimerStore.getState()).toMatchObject({
+        isRunning: false,
+        startTime: null,
+        sessionId: "s1",
+        sessionStartTime: startedAt,
+        elapsedTime: seconds,
+        baseTime: seconds,
+      });
+    },
+  );
 
   it("bekræfter efter afstemning og glemmer det straks ved fokus", async () => {
     act(() => root.render(createElement(Probe)));

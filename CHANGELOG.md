@@ -35,6 +35,8 @@ Groups: `Breaking` (needs a `Migration` group in the same release), `Added`, `Ch
 ### Fixed
 
 - The marketing front pages no longer load the app's text catalogs. One chunk with every language's server and report texts (813 KB, 268 KB gzip) came along through `config.ts` importing the plan caps from `billing/plan-gate.ts`; the caps now live in the import-free `billing/plan-caps.ts`. In production timetrack.dk loaded 543 KB gzip first-load JS and timewren.com 513 KB; on a reduced Turbopack build with only these pages the TimeTrack front page went from 367 KB to 261 KB gzip, the TimeWren front page from 331 KB to 224 KB. The team price calculator on `/team-prisberegner` and the Ads landing pages had the same chain (#1293).
+- With auto-pause enabled, the server pauses abandoned timers at their last sign of activity and preserves the session. Mobile runs get at least 16 hours of silence to allow for locked phones.
+- Stability monitoring warns once per missed timer pause. Outdated client warnings repeat only for new versions or more affected users.
 
 ## [0.39.1] - 2026-12-05
 

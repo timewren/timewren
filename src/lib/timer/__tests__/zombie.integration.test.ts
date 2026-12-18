@@ -59,6 +59,34 @@ describe("isZombieTimer", () => {
     ).toBe(false);
   });
 
+  it("et frisk læse-livstegn (desktop-strøm, extension) holder timeren i live", () => {
+    expect(
+      isZombieTimer(
+        {
+          isRunning: true,
+          startTime: daysAgo(60),
+          lastSyncedAt: daysAgo(30),
+          clientSeenAt: daysAgo(1),
+        },
+        NOW,
+      ),
+    ).toBe(false);
+  });
+
+  it("med auto-pause slået til pauses timeren i stedet for at blive ryddet", () => {
+    expect(
+      isZombieTimer(
+        {
+          isRunning: true,
+          startTime: daysAgo(60),
+          lastSyncedAt: daysAgo(30),
+          autoPauseAfterMinutes: 120,
+        },
+        NOW,
+      ),
+    ).toBe(false);
+  });
+
   it("under 7 døgn gammel er ikke en zombie", () => {
     expect(
       isZombieTimer(
@@ -102,6 +130,12 @@ describe("buildZombieClearQuery", () => {
         new RegExp(
           `\\(${alias}\\.last_synced_at IS NULL OR ${alias}\\.last_synced_at < \\$\\d+::timestamp\\)`,
         ),
+      );
+      expect(text).toContain(
+        `(${alias}.client_seen_at IS NULL OR ${alias}.client_seen_at <`,
+      );
+      expect(text).toContain(
+        `COALESCE(${alias}.auto_pause_after_minutes, 0) <= 0`,
       );
     }
     expect(text).toContain("version = t.version + 1");
@@ -222,6 +256,8 @@ describe.skipIf(!TEST_DATABASE_URL)("clearZombieTimers (integration)", () => {
           description text DEFAULT '',
           last_synced_at timestamp DEFAULT now(),
           last_synced_from varchar(20),
+          client_seen_at timestamp,
+          auto_pause_after_minutes integer,
           version integer NOT NULL DEFAULT 0,
           intent varchar(20),
           intent_at timestamp,
@@ -414,5 +450,38 @@ describe.skipIf(!TEST_DATABASE_URL)("clearZombieTimers (integration)", () => {
     expect(sessions[0]).toMatchObject({ id: SESSION, status: "discarded" });
     expect(sessions[0].ended_at).not.toBeNull();
     expect(sessions[1]).toMatchObject({ id: OTHER, status: "running" });
+  });
+
+  it("en levende læsende klient og en timer med auto-pause ryddes aldrig", async () => {
+    // Desktop med åben strøm: ingen skrivning i 30 døgn, men frisk livstegn
+    await seed("desktop-alive", {
+      running: true,
+      startDaysAgo: 60,
+      syncDaysAgo: 30,
+    });
+    await admin.unsafe(
+      `UPDATE ${schema}.timer_states
+       SET client_seen_at = (now() AT TIME ZONE 'UTC') - interval '1 hour'
+       WHERE user_id = 'desktop-alive'`,
+    );
+    // Forladt, men med auto-pause: serverens auto-pause pauser den i stedet
+    // (også når et pausebatch fejlede eller var fuldt)
+    await seed("auto-pause", {
+      running: true,
+      startDaysAgo: 60,
+      syncDaysAgo: 30,
+    });
+    await admin.unsafe(
+      `UPDATE ${schema}.timer_states SET auto_pause_after_minutes = 120
+       WHERE user_id = 'auto-pause'`,
+    );
+    // Kontrol: uden livstegn og uden auto-pause er den stadig en zombie
+    await seed("zombie", { running: true, startDaysAgo: 60, syncDaysAgo: 30 });
+
+    const cleared = await clearZombieTimers(db, new Date());
+    expect(cleared.map((z) => z.userId)).toEqual(["zombie"]);
+    for (const kept of ["desktop-alive", "auto-pause"]) {
+      expect((await state(kept)).is_running, kept).toBe(true);
+    }
   });
 });

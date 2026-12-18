@@ -2,7 +2,9 @@ import { and, eq, isNotNull, lt, sql } from "drizzle-orm";
 import { withCronLogging } from "@/lib/cron/log-cron-run";
 import { db } from "@/lib/db";
 import { timerStates } from "@/lib/db/schema";
+import { livenessWarmedUp } from "@/lib/timer/client-liveness";
 import { logTimerEvent } from "@/lib/timer/events";
+import { pauseAbandonedTimers } from "@/lib/timer/server-auto-pause";
 import {
   clearEmptyPausedRows,
   clearRowsWithSavedSession,
@@ -17,8 +19,10 @@ import { captureRouteError } from "@/lib/utils/sentry";
 // Runs every 5 minutes via Vercel Cron
 // Parks timers stuck in "stopping" for over 5 minutes as PAUSED, clears rows
 // left paused on an already SAVED session or with 0 s on a fresh session
-// (review P3), and clears zombie
-// timers (running > 7 days without any sync) — see lib/timer/zombie.ts
+// (review P3), pauses timers no live client has kept alive for longer than
+// the user's auto-pause limit — see lib/timer/server-auto-pause.ts — and then
+// clears zombie timers (running > 7 days without any liveness, auto-pause
+// off) — see lib/timer/zombie.ts
 
 export const GET = withCronLogging("timer-cleanup", async (_request) => {
   // Find and park stale intents (older than 5 minutes)
@@ -253,27 +257,56 @@ export const GET = withCronLogging("timer-cleanup", async (_request) => {
     console.error("[Timer Cleanup] Error clearing empty paused rows:", err);
   }
 
+  // Forladte timere: ingen klient har givet livstegn i længere end brugerens
+  // auto-pause-grænse (fanen er lukket). Pauses ved seneste livstegn; en
+  // klient der synker imens, vinder. Zombie-oprydningen rører aldrig en
+  // timer med auto-pause, så en fejlet eller fuld pausekørsel blot venter til
+  // næste kørsel (7-døgns-reglen gælder kun timere uden auto-pause).
+  // Se lib/timer/server-auto-pause.ts. Lige efter en serverstart springes
+  // både pausen og zombie-oprydningen over, til læserne har nået at stemple
+  // client_seen_at igen (lib/timer/client-liveness.ts).
+  const warmedUp = livenessWarmedUp();
+  let autoPausedCount = 0;
+  let autoPauseFailed = 0;
+  if (warmedUp) {
+    try {
+      autoPausedCount = (await pauseAbandonedTimers(db)).length;
+    } catch (err) {
+      autoPauseFailed = 1;
+      captureRouteError(err, {
+        route: "/api/cron/timer-cleanup",
+        type: "cron",
+      });
+      console.error(
+        "[Timer Cleanup] Error auto-pausing abandoned timers:",
+        err,
+      );
+    }
+  }
+
   // Zombie-timere: én atomisk UPDATE med prædikaterne i WHERE. Ingen
   // tidspost — ingen arbejder 7 døgn i træk. Stabilitetsvagten viser et
   // info-fund ud fra timer_events-loggen.
   let zombieCount = 0;
   let zombieFailed = 0;
-  try {
-    const now = new Date();
-    const zombies = await clearZombieTimers(db, now);
-    zombieCount = zombies.length;
-    for (const z of zombies) {
-      console.warn(
-        `[Timer Cleanup] Cleared zombie timer for user ${z.userId} (running since ${z.startTime?.toISOString() ?? "?"}, ${Math.round(discardedSeconds(z, now) / 3600)} h discarded, last sync ${z.lastSyncedAt?.toISOString() ?? "never"} from ${z.lastSyncedFrom ?? "?"})`,
-      );
+  if (warmedUp) {
+    try {
+      const now = new Date();
+      const zombies = await clearZombieTimers(db, now);
+      zombieCount = zombies.length;
+      for (const z of zombies) {
+        console.warn(
+          `[Timer Cleanup] Cleared zombie timer for user ${z.userId} (running since ${z.startTime?.toISOString() ?? "?"}, ${Math.round(discardedSeconds(z, now) / 3600)} h discarded, last sync ${z.lastSyncedAt?.toISOString() ?? "never"} from ${z.lastSyncedFrom ?? "?"})`,
+        );
+      }
+    } catch (err) {
+      zombieFailed = 1;
+      captureRouteError(err, {
+        route: "/api/cron/timer-cleanup",
+        type: "cron",
+      });
+      console.error("[Timer Cleanup] Error clearing zombie timers:", err);
     }
-  } catch (err) {
-    zombieFailed = 1;
-    captureRouteError(err, {
-      route: "/api/cron/timer-cleanup",
-      type: "cron",
-    });
-    console.error("[Timer Cleanup] Error clearing zombie timers:", err);
   }
 
   return {
@@ -284,20 +317,29 @@ export const GET = withCronLogging("timer-cleanup", async (_request) => {
       emptyPausedCount +
       emptyPausedFailed +
       zombieCount +
-      zombieFailed,
+      zombieFailed +
+      autoPausedCount +
+      autoPauseFailed,
     itemsSucceeded:
-      clearedCount + savedLeftoverCount + emptyPausedCount + zombieCount,
+      clearedCount +
+      savedLeftoverCount +
+      emptyPausedCount +
+      zombieCount +
+      autoPausedCount,
     itemsFailed:
       staleIntents.length -
       clearedCount +
       savedLeftoverFailed +
       emptyPausedFailed +
-      zombieFailed,
+      zombieFailed +
+      autoPauseFailed,
     metadata: {
       staleIntentsParked: clearedCount,
       savedSessionLeftoversCleared: savedLeftoverCount,
       emptyPausedRowsCleared: emptyPausedCount,
       zombiesCleared: zombieCount,
+      abandonedTimersAutoPaused: autoPausedCount,
+      livenessWarmup: !warmedUp,
     },
   };
 });

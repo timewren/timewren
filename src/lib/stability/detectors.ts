@@ -58,6 +58,70 @@ export interface DetectorConfig {
    * er en forventet driftstilstand og ikke en fejl i koden.
    */
   sentry?: boolean;
+  /**
+   * Ingen periodiske påmindelser for et uændret fund: der alarmeres kun
+   * igen, når mængden vokser i forhold til sidste alarm — en ny nøgle, eller
+   * et højere tal for en kendt. Læser mængden (nøgle → antal) ud af fundets
+   * sample (og for gamle fund titlen). Fundet står stadig åbent på
+   * admin-siden.
+   */
+  alertOnGrowth?: (
+    sample: Record<string, unknown> | null | undefined,
+    title?: string | null,
+  ) => GrowthSet;
+}
+
+export interface GrowthSet {
+  /** Nøgle → antal */
+  set: Record<string, number>;
+  /** false: sample kan være afkortet, så nøgler uden for den er ukendte */
+  complete: boolean;
+}
+
+/** Nøglen for antal forskellige berørte brugere i outdated_clients mængde */
+export const AFFECTED_USERS_KEY = "*brugere";
+
+/**
+ * outdated_client: klient-etiket → antal berørte brugere, plus
+ * AFFECTED_USERS_KEY → forskellige brugere i alt. Læser `clientUsers` og
+ * `affectedUsers`. Fund gemt før felterne fandtes, har kun de øverste
+ * MAX_SAMPLES etiketter i `clients`; titlen bærer det samlede antal
+ * skrivninger, så listen er komplet, når etiketternes skrivninger summer
+ * til det. Brugere i alt kan dér kun sættes som summen (en øvre grænse), og
+ * kun for en komplet liste.
+ */
+export function outdatedClientUsers(
+  sample: Record<string, unknown> | null | undefined,
+  title?: string | null,
+): GrowthSet {
+  const out: Record<string, number> = {};
+  const all = sample?.clientUsers;
+  if (all && typeof all === "object" && !Array.isArray(all)) {
+    for (const [client, users] of Object.entries(all)) {
+      out[client] = Number(users) || 0;
+    }
+    const affected = Number(sample?.affectedUsers);
+    if (affected > 0) out[AFFECTED_USERS_KEY] = affected;
+    return { set: out, complete: true };
+  }
+  const clients = sample?.clients;
+  if (!Array.isArray(clients)) return { set: out, complete: true };
+  let writes = 0;
+  let users = 0;
+  for (const c of clients as Array<{
+    client?: unknown;
+    users?: unknown;
+    writes?: unknown;
+  }>) {
+    if (typeof c?.client !== "string") continue;
+    out[c.client] = Math.max(out[c.client] ?? 0, Number(c.users) || 0);
+    writes += Number(c.writes) || 0;
+    users += Number(c.users) || 0;
+  }
+  const titleWrites = Number(/^(\d+) skrivning/.exec(title ?? "")?.[1]);
+  const complete = clients.length < MAX_SAMPLES || titleWrites === writes;
+  if (complete) out[AFFECTED_USERS_KEY] = users;
+  return { set: out, complete };
 }
 
 export const DETECTORS: Record<DetectorId, DetectorConfig> = {
@@ -139,6 +203,10 @@ export const DETECTORS: Record<DetectorId, DetectorConfig> = {
     // Gamle klienter under en udrulning er forventet og løses ved at vente
     // eller kontakte org'en, ikke i koden (Sentry TIMETRACK-1Z).
     sentry: false,
+    // Én bruger med en gammel extension pingede Discord hver dag for det
+    // samme (22/11-2026): kun nye klientversioner eller flere brugere
+    // alarmerer igen.
+    alertOnGrowth: outdatedClientUsers,
   },
 };
 
@@ -598,6 +666,7 @@ export interface RunningTimerRow {
   lastSyncedFrom: string | null;
   lastSyncedAt: Date | null;
   autoPauseAfterMinutes: number | null;
+  autoPauseMissed: boolean;
 }
 
 export function detectRunawayTimers(
@@ -610,15 +679,9 @@ export function detectRunawayTimers(
       r.baseSeconds + (now.getTime() - r.startTime.getTime()) / 1000;
     if (elapsedSeconds <= RUNAWAY_HOURS * 3600) continue;
     const hours = Math.round((elapsedSeconds / 3600) * 10) / 10;
-    // Kun en fejl når brugerens auto-pause burde have stoppet den. Uden
-    // auto-pause er en lang timer brugerens eget valg.
-    const autoPauseMissed =
-      !!r.autoPauseAfterMinutes &&
-      r.autoPauseAfterMinutes > 0 &&
-      elapsedSeconds > r.autoPauseAfterMinutes * 60;
     findings.push({
       detector: "runaway_timer",
-      severity: autoPauseMissed ? "warning" : "info",
+      severity: r.autoPauseMissed ? "warning" : "info",
       // Pr. bruger (ikke pr. start_time): pause/genoptag flytter starten og
       // må ikke give et nyt fund og en ny alarm.
       fingerprint: `runaway_timer:${r.userId}`,
@@ -1111,6 +1174,8 @@ export interface ClientVersionRow {
   rejected: number;
   /** Antal forskellige brugere */
   users: number;
+  /** De forskellige brugere (til et præcist antal pr. etiket på tværs af rækker) */
+  userIds?: string[];
   lastAt: Date;
 }
 
@@ -1161,7 +1226,13 @@ export function detectOutdatedClients(
     const [org, cls] = key.split("|") as [string, ClientVersionClass];
     const byLabel = new Map<
       string,
-      { n: number; users: number; rejected: number; sources: Set<string> }
+      {
+        n: number;
+        users: number;
+        rejected: number;
+        sources: Set<string>;
+        userIds: Set<string>;
+      }
     >();
     for (const x of list) {
       const agg = byLabel.get(x.label) ?? {
@@ -1169,9 +1240,13 @@ export function detectOutdatedClients(
         users: 0,
         rejected: 0,
         sources: new Set<string>(),
+        userIds: new Set<string>(),
       };
       agg.n += x.r.n;
-      agg.users = Math.max(agg.users, x.r.users);
+      // Flere rå hints/kilder kan give samme etiket (Chrome og Firefox med
+      // samme version): brugerne tælles på tværs, ikke som maksimum
+      for (const id of x.r.userIds ?? []) agg.userIds.add(id);
+      agg.users = Math.max(agg.users, x.r.users, agg.userIds.size);
       agg.rejected += x.r.rejected;
       agg.sources.add(x.r.source);
       byLabel.set(x.label, agg);
@@ -1205,6 +1280,17 @@ export function detectOutdatedClients(
           rejected: a.rejected,
           sources: [...a.sources],
         })),
+        // Alle etiketter (clients er afkortet) — grundlaget for vækstalarmen
+        clientUsers: Object.fromEntries(
+          sorted.map(([label, a]) => [label, a.users]),
+        ),
+        // Forskellige brugere på tværs af etiketterne: én bruger med to gamle
+        // versioner og en ny bruger på den ene er vækst, selv om hver etiket
+        // stadig har én bruger
+        affectedUsers: Math.max(
+          new Set(sorted.flatMap(([, a]) => [...a.userIds])).size,
+          ...sorted.map(([, a]) => a.users),
+        ),
       },
     });
   }

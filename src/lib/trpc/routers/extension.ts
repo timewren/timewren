@@ -71,6 +71,7 @@ import { toUtcSql } from "@/lib/time/db-timestamp";
 import { resolveDefaultBillable } from "@/lib/time/default-billable";
 import { entryDateStrInput } from "@/lib/time/entry-date-input";
 import { mergeIntoSameSessionEntry } from "@/lib/time/same-session-merge";
+import { stampClientLiveness } from "@/lib/timer/client-liveness";
 import { entryDateForStart } from "@/lib/timer/entry-date";
 import { normalizeTimerEntryInput } from "@/lib/timer/entry-span";
 import {
@@ -547,6 +548,10 @@ export const extensionRouter = router({
           usageCount: (tokenRecord.usageCount || 0) + 1,
         })
         .where(eq(extensionTokens.id, tokenRecord.id));
+
+      // Livstegn til serverens auto-pause (client-liveness.ts), som i
+      // getTimerStateWithVersion. Fejl må aldrig vælte læsningen.
+      void stampClientLiveness(ctx.db, tokenRecord.userId).catch(() => {});
 
       // Get timer state
       const timerState = await ctx.db.query.timerStates.findFirst({
@@ -1372,6 +1377,11 @@ export const extensionRouter = router({
           message: await tr("serverErrors", "ext.tokenExpired"),
         });
       }
+
+      // Livstegn til serverens auto-pause: extensionen læser kun, så uden
+      // stemplet ville en kørende timer se forladt ud (client-liveness.ts).
+      // Højst hvert 5. min; fejl må aldrig vælte læsningen.
+      void stampClientLiveness(ctx.db, tokenRecord.userId).catch(() => {});
 
       // Get timer state
       const timerState = await ctx.db.query.timerStates.findFirst({

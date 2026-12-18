@@ -11,6 +11,12 @@ import { logTimerEvent, type TimerEventInput } from "./events";
  * Prod havde 3/10-2026 seks af dem på 1.400–5.000 timer (forladt mellem marts
  * og august), som kun forurenede runaway_timer-fundene.
  *
+ * Livstegn er både `last_synced_at` og `client_seen_at` (læsende klienter,
+ * client-liveness.ts), så en desktop med en åben strøm aldrig ryddes. Timere
+ * med auto-pause slået til ryddes aldrig: dem pauser serverens auto-pause
+ * (server-auto-pause.ts), som bevarer sessionen — også når et pausebatch
+ * fejler eller er fuldt, venter de blot til næste kørsel.
+ *
  * Oprydningen nulstiller rækken som confirmStop gør, men opretter INGEN
  * tidspost (tiden er ikke reel). Den kasserede session logges i timer_events,
  * så den kan genskabes, og stabilitetsvagten viser et info-fund.
@@ -35,15 +41,21 @@ export function isZombieTimer(
     isRunning: boolean | null;
     startTime: Date | null;
     lastSyncedAt: Date | null;
+    clientSeenAt?: Date | null;
+    autoPauseAfterMinutes?: number | null;
   },
   now: Date,
 ): boolean {
   const cutoff = zombieCutoff(now).getTime();
+  const before = (d: Date | null | undefined) =>
+    d === null || d === undefined || d.getTime() < cutoff;
   return (
     row.isRunning === true &&
     row.startTime !== null &&
     row.startTime.getTime() < cutoff &&
-    (row.lastSyncedAt === null || row.lastSyncedAt.getTime() < cutoff)
+    before(row.lastSyncedAt) &&
+    before(row.clientSeenAt) &&
+    (row.autoPauseAfterMinutes ?? 0) <= 0
   );
 }
 
@@ -63,7 +75,9 @@ export function buildZombieClearQuery(now: Date): SQL {
     return sql`${t}.is_running = true
       AND ${t}.start_time IS NOT NULL
       AND ${t}.start_time < ${cutoff}
-      AND (${t}.last_synced_at IS NULL OR ${t}.last_synced_at < ${cutoff})`;
+      AND (${t}.last_synced_at IS NULL OR ${t}.last_synced_at < ${cutoff})
+      AND (${t}.client_seen_at IS NULL OR ${t}.client_seen_at < ${cutoff})
+      AND COALESCE(${t}.auto_pause_after_minutes, 0) <= 0`;
   };
   return sql`UPDATE timer_states AS t SET
       is_running = false,

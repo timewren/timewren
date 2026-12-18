@@ -14,6 +14,7 @@
 import { sql } from "drizzle-orm";
 import type { db as DbClient } from "@/lib/db";
 import { parseDbTimestamp } from "@/lib/time/db-timestamp";
+import { abandonedPredicate } from "@/lib/timer/client-liveness";
 import { TIMER_REJECTION_EVENTS } from "@/lib/timer/event-names";
 import { ZOMBIE_REASON } from "@/lib/timer/zombie";
 import type {
@@ -308,17 +309,23 @@ export async function queryStaleClientContext(
 }
 
 // c1. Løbske timere (timer_states er én række pr. bruger)
-export async function queryRunningTimers(db: Db): Promise<RunningTimerRow[]> {
+export async function queryRunningTimers(
+  db: Db,
+  now: Date,
+): Promise<RunningTimerRow[]> {
+  // Giv timer-cleanup en hel kørsel efter fristen. Begge crons kan starte samtidig.
+  const previousCleanup = new Date(now.getTime() - 5 * 60_000);
   const result = await rows(
     db,
     sql`SELECT user_id, organization_id, start_time,
           coalesce(base_seconds, 0) AS base_seconds,
-          last_synced_from, last_synced_at, auto_pause_after_minutes
+          last_synced_from, last_synced_at, auto_pause_after_minutes,
+          (${abandonedPredicate("timer_states", previousCleanup)}) AS auto_pause_missed
         FROM timer_states
         WHERE is_running = true
           AND start_time IS NOT NULL
           AND coalesce(base_seconds, 0)
-              + extract(epoch FROM ((now() AT TIME ZONE 'UTC') - start_time))
+              + extract(epoch FROM (${toUtcSql(now)}::timestamp - start_time))
               > ${RUNAWAY_HOURS * 3600}
         LIMIT ${ROW_LIMIT}`,
   );
@@ -330,6 +337,7 @@ export async function queryRunningTimers(db: Db): Promise<RunningTimerRow[]> {
     lastSyncedFrom: str(r.last_synced_from),
     lastSyncedAt: ts(r.last_synced_at),
     autoPauseAfterMinutes: numOrNull(r.auto_pause_after_minutes),
+    autoPauseMissed: r.auto_pause_missed === true,
   }));
 }
 
@@ -628,6 +636,7 @@ export async function queryClientVersions(db: Db): Promise<ClientVersionRow[]> {
           count(*)::int AS n,
           (count(*) FILTER (WHERE e.event = 'client_too_old'))::int AS rejected,
           count(DISTINCT e.user_id)::int AS users,
+          array_agg(DISTINCT e.user_id) AS user_ids,
           max(e.created_at) AS last_at
         FROM timer_events e
         WHERE e.created_at >= (now() AT TIME ZONE 'UTC') - interval '24 hours'
@@ -642,6 +651,7 @@ export async function queryClientVersions(db: Db): Promise<ClientVersionRow[]> {
     n: num(r.n),
     rejected: num(r.rejected),
     users: num(r.users),
+    userIds: Array.isArray(r.user_ids) ? r.user_ids.map(String) : undefined,
     lastAt: tsRequired(r.last_at),
   }));
 }

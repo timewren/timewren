@@ -4,7 +4,9 @@
  *
  * Alarmregler (samme mønster som /opt/beta-sync: tilstand + dedup):
  * - Nyt fingerprint (eller OK → fejl igen efter løsning) → alarm.
- * - Uløst og stadig set → højst én påmindelse pr. 24 t.
+ * - Uløst og stadig set → højst én påmindelse pr. 24 t. Detektorer med
+ *   `alertOnGrowth` (outdated_client) får ingen tidsbaserede påmindelser,
+ *   kun en alarm når mængden er vokset siden sidste alarm.
  * - Ikke set i detektorens resolveAfterMinutes → auto-løst + "løst"-besked
  *   (kun hvis der blev alarmeret om det).
  * - Kun warning/critical alarmerer; info vises kun på admin-siden.
@@ -14,6 +16,7 @@
 import {
   DETECTORS,
   type DetectedFinding,
+  type DetectorConfig,
   type DetectorId,
   isAlertable,
   maxSeverity,
@@ -54,6 +57,8 @@ export interface StoredFinding {
   count: number;
   lastAlertedAt: Date | null;
   sample: Record<string, unknown> | null;
+  /** Den gemte titel (alertOnGrowth læser gamle fund ud fra den) */
+  title?: string | null;
 }
 
 export type AlertKind = "new" | "recurred" | "reminder" | "resolved";
@@ -62,6 +67,8 @@ export interface PlannedInsert {
   finding: DetectedFinding;
   count: number;
   alert: AlertKind | null;
+  /** alertOnGrowth: mængden der gemmes som grundlag, når alarmen er leveret */
+  alertedSet?: Record<string, number>;
 }
 
 export interface PlannedUpdate {
@@ -73,6 +80,8 @@ export interface PlannedUpdate {
   touchLastSeen: boolean;
   sample: Record<string, unknown>;
   alert: AlertKind | null;
+  /** alertOnGrowth: mængden der gemmes som grundlag, når alarmen er leveret */
+  alertedSet?: Record<string, number>;
 }
 
 export interface PlannedResolve {
@@ -102,6 +111,38 @@ function withKeys(
     ...finding.sample,
     occurrenceKeys: keys.slice(-MAX_OCCURRENCE_KEYS),
   };
+}
+
+/**
+ * Mængden ved sidste alarm (alertOnGrowth-detektorer). Fund gemt før
+ * feltet fandtes, bruger forrige kørsels mængde — så giver deployet ingen
+ * ekstra alarm. Kan den mængde være afkortet (gamle outdated_client-fund
+ * viste kun de øverste fem, og titlen viser, om der var flere), er nøgler
+ * uden for den ukendte, ikke nye: de indgår med deres nuværende antal, og
+ * kun kendte nøgler kan vokse.
+ */
+export const ALERTED_SET_KEY = "alertedSet";
+
+function alertedSet(
+  existing: StoredFinding,
+  extract: NonNullable<DetectorConfig["alertOnGrowth"]>,
+  current: Record<string, number>,
+): Record<string, number> {
+  const stored = existing.sample?.[ALERTED_SET_KEY];
+  if (stored && typeof stored === "object") {
+    return stored as Record<string, number>;
+  }
+  const previous = extract(existing.sample, existing.title);
+  return previous.complete ? previous.set : { ...current, ...previous.set };
+}
+
+function grew(
+  current: Record<string, number>,
+  baseline: Record<string, number>,
+): boolean {
+  return Object.entries(current).some(
+    ([key, n]) => !(key in baseline) || n > (baseline[key] ?? 0),
+  );
 }
 
 export function reconcileFindings(params: {
@@ -140,17 +181,24 @@ export function reconcileFindings(params: {
   for (const f of merged.values()) {
     seenFingerprints.add(f.fingerprint);
     const kind = DETECTORS[f.detector].kind;
+    const onGrowth = DETECTORS[f.detector].alertOnGrowth;
+    const current = onGrowth?.(f.sample).set;
     const existing = byFingerprint.get(f.fingerprint);
 
     if (!existing) {
+      const sample = withKeys(f, f.occurrenceKeys);
       plan.inserts.push({
-        finding: { ...f, sample: withKeys(f, f.occurrenceKeys) },
+        finding: {
+          ...f,
+          sample: current ? { ...sample, [ALERTED_SET_KEY]: current } : sample,
+        },
         count: kind === "event" ? Math.max(1, f.occurrenceKeys.length) : 1,
         alert: isAlertable(f.severity)
           ? previouslyResolved.has(f.fingerprint)
             ? "recurred"
             : "new"
           : null,
+        ...(current ? { alertedSet: current } : {}),
       });
       continue;
     }
@@ -162,11 +210,17 @@ export function reconcileFindings(params: {
     const severity = maxSeverity(existing.severity, f.severity);
     const escalated = severity !== existing.severity && isAlertable(severity);
 
+    const baseline =
+      onGrowth && current ? alertedSet(existing, onGrowth, current) : undefined;
     let alert: AlertKind | null = null;
     if (existing.status === "open" && isAlertable(severity)) {
       if (!existing.lastAlertedAt || escalated) {
         alert = existing.lastAlertedAt ? "reminder" : "new";
+      } else if (current && baseline) {
+        // Ingen tidsbaseret påmindelse: kun når mængden er vokset
+        if (grew(current, baseline)) alert = "reminder";
       } else if (
+        f.detector !== "runaway_timer" &&
         isNewOccurrence &&
         now.getTime() - existing.lastAlertedAt.getTime() >= REMINDER_AFTER_MS
       ) {
@@ -174,16 +228,21 @@ export function reconcileFindings(params: {
       }
     }
 
+    const sample = isNewOccurrence
+      ? withKeys(f, [...oldKeys, ...newKeys])
+      : (existing.sample ?? withKeys(f, oldKeys));
     plan.updates.push({
       id: existing.id,
       finding: f,
       severity,
       count: existing.count + (kind === "event" ? newKeys.length : 1),
       touchLastSeen: isNewOccurrence,
-      sample: isNewOccurrence
-        ? withKeys(f, [...oldKeys, ...newKeys])
-        : (existing.sample ?? withKeys(f, oldKeys)),
+      // Grundlaget flyttes først, når alarmen er leveret (run.ts sætter det
+      // sammen med lastAlertedAt) — en fejlet eller overløbet alarm prøves
+      // så igen i næste kørsel
+      sample: baseline ? { ...sample, [ALERTED_SET_KEY]: baseline } : sample,
       alert,
+      ...(current && alert ? { alertedSet: current } : {}),
     });
   }
 

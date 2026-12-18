@@ -1086,6 +1086,33 @@ export function useTimerSync() {
         // ── Timer-sessioner (docs/architecture/timer-sessions.md) ──────────
         const serverSessionId = serverData.sessionId ?? null;
         const localSession = useTimerStore.getState();
+        // En serverpause bevarer sessionen og sidste synktid. Selv 0 s er
+        // en pause, og lokal tid efter sidste livstegn skal ikke med.
+        if (
+          localSession.isRunning &&
+          localSession.sessionId &&
+          localSession.sessionId === serverSessionId &&
+          !serverData.isRunning &&
+          !serverData.intent &&
+          serverData.lastSyncedFrom === "server_auto_pause"
+        ) {
+          if (
+            !result.isSuccess ||
+            serverData.version < sessionKnownVersionRef.current
+          )
+            return;
+          pendingMountReconcileRef.current = false;
+          prevServerRunningRef.current = false;
+          applyingServerStateRef.current = true;
+          useTimerStore.setState({
+            isRunning: false,
+            startTime: null,
+            elapsedTime: serverData.elapsedSeconds,
+            baseTime: serverData.baseSeconds,
+          });
+          applyingServerStateRef.current = false;
+          return;
+        }
         if (
           localSession.sessionId &&
           serverData.intent !== "stopping" &&

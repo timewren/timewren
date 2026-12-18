@@ -15,6 +15,7 @@ import {
   formatPingFrame,
   REALTIME_PING_INTERVAL_MS,
 } from "@/lib/realtime-ping";
+import { stampClientLiveness } from "@/lib/timer/client-liveness";
 import {
   authenticateDeviceToken,
   authenticateDeviceTokenById,
@@ -129,9 +130,16 @@ export async function GET(request: NextRequest) {
           }
           // DB-fejl: behold strømmen; næste tick prøver igen.
         }
+        // Livstegn til serverens auto-pause: desktop læser kun ved en
+        // hændelse, så en åben strøm er beviset på at klienten lever
+        // (client-liveness.ts; højst hvert 5. min).
+        void stampClientLiveness(db, auth.userId).catch(() => {});
         send(formatPingFrame(Date.now(), getRealtimeStatus().subscribed));
       };
       send(formatPingFrame(Date.now(), getRealtimeStatus().subscribed));
+      // Også ved tilslutning: efter en serverstart kobler desktop på igen og
+      // stempler straks, før cron'en bedømmer livstegnene.
+      void stampClientLiveness(db, auth.userId).catch(() => {});
       heartbeat = setInterval(() => void tick(), REALTIME_PING_INTERVAL_MS);
 
       request.signal.addEventListener("abort", close);

@@ -16,6 +16,11 @@ const mocks = vi.hoisted(() => ({
   listeners: [] as Array<{ channels: string[]; listener: Listener }>,
   unsubscribe: vi.fn(),
   rateCheck: vi.fn(async () => ({ allowed: true, remaining: 9, resetIn: 0 })),
+  stampClientLiveness: vi.fn(async () => {}),
+}));
+
+vi.mock("@/lib/timer/client-liveness", () => ({
+  stampClientLiveness: mocks.stampClientLiveness,
 }));
 
 vi.mock("@/lib/db", () => ({ db: {} }));
@@ -158,6 +163,9 @@ describe("GET /api/ext/stream", () => {
     const decoder = new TextDecoder();
     await reader.read(); // connected
     await reader.read(); // første ping
+    // Tilslutningen stempler straks (efter en serverstart kobler desktop på
+    // igen, før cron'en bedømmer livstegnene)
+    expect(mocks.stampClientLiveness).toHaveBeenCalledTimes(1);
 
     await vi.advanceTimersByTimeAsync(25_000);
     const ping = decoder.decode((await reader.read()).value);
@@ -167,7 +175,12 @@ describe("GET /api/ext/stream", () => {
     expect(mocks.authenticateById).toHaveBeenLastCalledWith({}, "t1", "org-1", {
       recordUse: false,
     });
+    // Livstegn til serverens auto-pause: desktop læser kun ved hændelser, så
+    // den åbne strøm holder dens kørende timer i live (client-liveness.ts).
+    expect(mocks.stampClientLiveness).toHaveBeenCalledTimes(2);
+    expect(mocks.stampClientLiveness).toHaveBeenLastCalledWith({}, "user-1");
 
+    mocks.stampClientLiveness.mockClear();
     mocks.authenticateById.mockRejectedValueOnce(
       new TRPCError({ code: "UNAUTHORIZED" }),
     );
@@ -176,5 +189,7 @@ describe("GET /api/ext/stream", () => {
     expect(revoked).toContain("event: revoked");
     expect((await reader.read()).done).toBe(true);
     expect(mocks.unsubscribe).toHaveBeenCalled();
+    // Et tilbagekaldt token giver intet livstegn
+    expect(mocks.stampClientLiveness).not.toHaveBeenCalled();
   });
 });

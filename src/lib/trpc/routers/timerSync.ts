@@ -7,6 +7,7 @@ import { clients, projects, tasks, timerStates } from "@/lib/db/schema";
 import { sendNotification } from "@/lib/notifications";
 import { publishTimerEvent } from "@/lib/realtime";
 import { toUtcSql } from "@/lib/time/db-timestamp";
+import { stampClientLiveness } from "@/lib/timer/client-liveness";
 import {
   classifyTimerWrite,
   logTimerEvent,
@@ -183,6 +184,11 @@ export const timerSyncRouter = router({
   // Get state with version (for intent-based sync)
   getStateWithVersion: protectedProcedure.query(async ({ ctx }) => {
     const userId = ctx.session.user.id;
+
+    // Livstegn til serverens auto-pause: mobilappen læser her hvert 30. s i
+    // forgrunden uden at skrive (client-liveness.ts). Fejl må aldrig vælte
+    // læsningen.
+    void stampClientLiveness(ctx.db, userId).catch(() => {});
 
     const timerState = await ctx.db.query.timerStates.findFirst({
       where: eq(timerStates.userId, userId),
@@ -564,6 +570,12 @@ export const timerSyncRouter = router({
         organizationId: ctx.orgId,
         lastSyncedAt: now,
         lastSyncedFrom: input.source,
+        // Gem mobilfristen i selve upserten. En web-sync af samme periode
+        // bevarer mærket, og en anden starttid matcher det ikke.
+        mobileRunStart:
+          eventBase.source === "mobile" && input.isRunning
+            ? eventBase.startTime
+            : undefined,
         lastActivityAt: now,
         updatedAt: now,
       };

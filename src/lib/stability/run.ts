@@ -29,6 +29,7 @@ import {
 import { sendAdminDiscordEmbed } from "@/lib/notifications/admin";
 import { getRealtimeStatus, probeRealtime } from "@/lib/realtime";
 import { isSyntheticUserId } from "@/lib/synthetic-users";
+import { runawayWatchReady } from "@/lib/timer/client-liveness";
 import { captureServerMessage } from "@/lib/utils/sentry";
 import { SERVER_VERSION } from "@/lib/version/server-version";
 import {
@@ -67,6 +68,7 @@ import {
 } from "./queries";
 import {
   ALERT_TITLES,
+  ALERTED_SET_KEY,
   type AlertKind,
   computeWindowStart,
   DISCORD_DESCRIPTION_LIMIT,
@@ -198,6 +200,8 @@ interface PendingAlert {
   prevLastAlertedAt: Date | null;
   /** Episoden Sentry allerede har fået besked om (sample.sentryKey) */
   sentryKey: string | null;
+  /** alertOnGrowth: nyt grundlag (sample.alertedSet), gemt ved levering */
+  alertedSet?: Record<string, number>;
 }
 
 function storedSentryKey(sample: unknown): string | null {
@@ -247,9 +251,11 @@ export async function runStabilityWatch(
       ...(await queryStaleClientContext(db)),
     }),
   );
-  await step(["runaway_timer"], async () =>
-    detectRunawayTimers(await queryRunningTimers(db), now),
-  );
+  if (runawayWatchReady()) {
+    await step(["runaway_timer"], async () =>
+      detectRunawayTimers(await queryRunningTimers(db, now), now),
+    );
+  }
   await step(["zombie_timer"], async () =>
     detectZombieClears(await queryZombieClears(db, windowStart)),
   );
@@ -315,6 +321,7 @@ export async function runStabilityWatch(
     count: r.count,
     lastAlertedAt: r.lastAlertedAt,
     sample: (r.sample as Record<string, unknown> | null) ?? null,
+    title: r.title,
   }));
 
   const storedFps = new Set(stored.map((s) => s.fingerprint));
@@ -385,6 +392,7 @@ export async function runStabilityWatch(
         lastSeen: now,
         prevLastAlertedAt: null,
         sentryKey: null,
+        alertedSet: ins.alertedSet,
       });
     }
   }
@@ -419,6 +427,7 @@ export async function runStabilityWatch(
         lastSeen: up.touchLastSeen ? now : prev.lastSeen,
         prevLastAlertedAt: prev.lastAlertedAt,
         sentryKey: storedSentryKey(prev.sample),
+        alertedSet: up.alertedSet,
       });
     }
   }
@@ -617,7 +626,15 @@ async function dispatchAlerts(
     if (a.kind !== "resolved") {
       await db
         .update(stabilityFindings)
-        .set({ lastAlertedAt: now })
+        .set({
+          lastAlertedAt: now,
+          // Grundlaget for næste vækstalarm flyttes kun med en leveret alarm
+          ...(a.alertedSet
+            ? {
+                sample: sql`jsonb_set(coalesce(${stabilityFindings.sample}, '{}'::jsonb), ${`{${ALERTED_SET_KEY}}`}::text[], ${JSON.stringify(a.alertedSet)}::jsonb)`,
+              }
+            : {}),
+        })
         .where(eq(stabilityFindings.id, a.id));
     }
     sent++;

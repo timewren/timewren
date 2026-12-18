@@ -3584,6 +3584,12 @@ export const timerStates = pgTable("timer_states", {
   // Sync tracking
   lastSyncedAt: timestamp("last_synced_at").defaultNow(),
   lastSyncedFrom: varchar("last_synced_from", { length: 20 }), // 'web', 'extension', 'mobile'
+  // Livstegn fra en klient, der læser timeren uden at skrive (extension,
+  // desktop-strømmen, mobil). Auto-pause, stabilitetsvagten og zombie-oprydningen
+  // læser den (lib/timer/client-liveness.ts).
+  clientSeenAt: timestamp("client_seen_at"),
+  // Matcher kun den kørende periode, også når en session genoptages.
+  mobileRunStart: timestamp("mobile_run_start"),
 
   // Version control for optimistic locking
   version: integer("version").default(0).notNull(),

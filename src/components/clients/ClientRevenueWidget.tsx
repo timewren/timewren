@@ -1,6 +1,6 @@
 "use client";
 
-import { DollarSign, Minus, TrendingDown, TrendingUp } from "lucide-react";
+import { Banknote, Minus, TrendingDown, TrendingUp } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useMemo } from "react";
 import { formatCurrency } from "@/lib/format";
@@ -117,7 +117,7 @@ export function ClientRevenueWidget({
           {t("revenue.title")}
         </h3>
         <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-purple-100 dark:bg-purple-900/30">
-          <DollarSign className="h-5 w-5 text-purple-600 dark:text-purple-400" />
+          <Banknote className="h-5 w-5 text-purple-600 dark:text-purple-400" />
         </div>
       </div>
 

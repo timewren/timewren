@@ -11,7 +11,7 @@
   },
   "page": {
     "pickDateFormat": "Please choose a date format to continue.",
-    "success": "Import completed successfully!",
+    "success": "Import completed successfully",
     "failed": "Import failed. Try again.",
     "backToOnboarding": "← Back to onboarding",
     "backToIntegrations": "← Back to integrations",

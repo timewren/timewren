@@ -27,7 +27,7 @@
   "couldNotEnable2faTry": "Could not enable 2FA. Try again.",
   "enterA6DigitCode": "Enter a 6-digit code",
   "invalidCodeTryANew": "Invalid code. Try a new code from your app.",
-  "twoFactorAuthenticationEnabled": "Two-factor authentication enabled!",
+  "twoFactorAuthenticationEnabled": "Two-factor authentication enabled",
   "couldNotVerifyTheCode": "Could not verify the code. Try again.",
   "couldNotDisable2faTry": "Could not disable 2FA. Try again.",
   "enterYourPassword": "Enter your password",

@@ -214,7 +214,7 @@ function WasteLogContent() {
         </div>
 
         <div className="flex items-center gap-2">
-          <span className="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
+          <span className="text-xs font-semibold text-gray-500 dark:text-gray-400">
             {t("waste.countsFrom")}
           </span>
           <div className="flex gap-1">
@@ -239,7 +239,7 @@ function WasteLogContent() {
       {/* Nøgletal */}
       <div className="grid grid-cols-2 gap-px overflow-hidden rounded-xl bg-gray-200 lg:grid-cols-4 dark:bg-gray-800">
         <div className="bg-white p-4 dark:bg-gray-900">
-          <div className="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
+          <div className="text-xs font-semibold text-gray-500 dark:text-gray-400">
             {t("waste.totalWaste")}
           </div>
           <div className="mt-1 text-2xl font-bold tabular-nums text-amber-600 dark:text-amber-400">
@@ -247,7 +247,7 @@ function WasteLogContent() {
           </div>
         </div>
         <div className="bg-white p-4 dark:bg-gray-900">
-          <div className="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
+          <div className="text-xs font-semibold text-gray-500 dark:text-gray-400">
             {t("waste.gapCount")}
           </div>
           <div className="mt-1 text-2xl font-bold tabular-nums text-gray-900 dark:text-white">
@@ -255,7 +255,7 @@ function WasteLogContent() {
           </div>
         </div>
         <div className="bg-white p-4 dark:bg-gray-900">
-          <div className="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
+          <div className="text-xs font-semibold text-gray-500 dark:text-gray-400">
             {t("waste.membersWithWaste")}
           </div>
           <div className="mt-1 text-2xl font-bold tabular-nums text-gray-900 dark:text-white">
@@ -263,7 +263,7 @@ function WasteLogContent() {
           </div>
         </div>
         <div className="bg-white p-4 dark:bg-gray-900">
-          <div className="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
+          <div className="text-xs font-semibold text-gray-500 dark:text-gray-400">
             {t("waste.untimed")}
           </div>
           <div
@@ -312,7 +312,7 @@ function WasteLogContent() {
         </div>
       ) : (
         <div className="overflow-hidden rounded-xl border border-gray-200/80 bg-white dark:border-gray-800 dark:bg-gray-900">
-          <div className="flex items-center border-b border-gray-200 px-4 py-2 text-xs font-semibold uppercase tracking-wide text-gray-500 dark:border-gray-800 dark:text-gray-400">
+          <div className="flex items-center border-b border-gray-200 px-4 py-2 text-xs font-semibold text-gray-500 dark:border-gray-800 dark:text-gray-400">
             <div className="flex-[2.5]">{t("waste.colEmployee")}</div>
             <div className="hidden flex-1 text-right sm:block">
               {t("waste.colBreaks")}

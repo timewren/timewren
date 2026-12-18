@@ -15,10 +15,10 @@
   },
   "stats": {
     "label": "Kerncijfers van het rapport",
-    "totalHours": "TOTAAL UREN",
-    "billable": "FACTUREERBAAR",
-    "revenue": "OMZET",
-    "avgDaily": "GEM. PER DAG"
+    "totalHours": "Totaal uren",
+    "billable": "Factureerbaar",
+    "revenue": "Omzet",
+    "avgDaily": "Gem. per dag"
   },
   "saveTemplate": {
     "saved": "Sjabloon opgeslagen",
@@ -186,10 +186,10 @@
     "chooseDatesHint": "Vul beide datums in om het rapport te zien",
     "empty": "Geen tijdboekingen gevonden",
     "emptyHint": "Probeer een andere periode of verwijder filters",
-    "cardTotalHours": "TOTAAL UREN",
-    "cardRevenue": "OMZET",
-    "cardInvoiced": "GEFACTUREERD",
-    "cardNotInvoiced": "NIET GEFACT.",
+    "cardTotalHours": "Totaal uren",
+    "cardRevenue": "Omzet",
+    "cardInvoiced": "Gefactureerd",
+    "cardNotInvoiced": "Niet gefact.",
     "groupedBy": "Gegroepeerd ({group})",
     "byClient": "klant",
     "byClientProject": "klant en project",

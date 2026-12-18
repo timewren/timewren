@@ -419,7 +419,7 @@ export default function ProjectDetailPage({
       {/* Nøgletal */}
       <div className="grid grid-cols-2 gap-px overflow-hidden rounded-xl bg-gray-200 lg:grid-cols-4 dark:bg-gray-800">
         <div className="bg-white p-4 dark:bg-gray-900">
-          <div className="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
+          <div className="text-xs font-semibold text-gray-500 dark:text-gray-400">
             {t("detail.hoursTotal")}
           </div>
           <div className="mt-1 text-2xl font-bold tabular-nums text-gray-900 dark:text-white">
@@ -429,7 +429,7 @@ export default function ProjectDetailPage({
           </div>
         </div>
         <div className="bg-white p-4 dark:bg-gray-900">
-          <div className="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
+          <div className="text-xs font-semibold text-gray-500 dark:text-gray-400">
             {t("detail.thisMonth")}
           </div>
           <div className="mt-1 text-2xl font-bold tabular-nums text-gray-900 dark:text-white">
@@ -446,7 +446,7 @@ export default function ProjectDetailPage({
           )}
         </div>
         <div className="bg-white p-4 dark:bg-gray-900">
-          <div className="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
+          <div className="text-xs font-semibold text-gray-500 dark:text-gray-400">
             {t("detail.revenue")}
           </div>
           <div className="mt-1 text-2xl font-bold tabular-nums text-gray-900 dark:text-white">
@@ -456,7 +456,7 @@ export default function ProjectDetailPage({
           </div>
         </div>
         <div className="bg-white p-4 dark:bg-gray-900">
-          <div className="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
+          <div className="text-xs font-semibold text-gray-500 dark:text-gray-400">
             {t("detail.entries")}
           </div>
           <div className="mt-1 text-2xl font-bold tabular-nums text-gray-900 dark:text-white">
@@ -619,7 +619,7 @@ export default function ProjectDetailPage({
       {timeEntries && timeEntries.length > 0 ? (
         <div className="space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
+            <span className="text-xs font-semibold text-gray-500 dark:text-gray-400">
               {t("detail.period")}
             </span>
             <div className="inline-flex rounded-lg border border-gray-200 p-0.5 dark:border-gray-700">

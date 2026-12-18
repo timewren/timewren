@@ -15,10 +15,10 @@
   },
   "stats": {
     "label": "Rapport-nøgletal",
-    "totalHours": "TOTAL TIMER",
-    "billable": "FAKTURERBARE",
-    "revenue": "OMSÆTNING",
-    "avgDaily": "GNS. DAGLIG"
+    "totalHours": "Timer i alt",
+    "billable": "Fakturerbare",
+    "revenue": "Omsætning",
+    "avgDaily": "Gns. daglig"
   },
   "saveTemplate": {
     "saved": "Skabelon gemt",
@@ -187,10 +187,10 @@
     "chooseDatesHint": "Angiv begge datoer for at se rapporten",
     "empty": "Ingen tidsposteringer fundet",
     "emptyHint": "Prøv en anden periode eller fjern filtre",
-    "cardTotalHours": "TOTAL TIMER",
-    "cardRevenue": "OMSÆTNING",
-    "cardInvoiced": "FAKTURERET",
-    "cardNotInvoiced": "IKKE FAKT.",
+    "cardTotalHours": "Timer i alt",
+    "cardRevenue": "Omsætning",
+    "cardInvoiced": "Faktureret",
+    "cardNotInvoiced": "Ikke fakt.",
     "groupedBy": "Grupperet ({group})",
     "byClient": "kunde",
     "byClientProject": "kunde og projekt",

@@ -23,7 +23,7 @@
   "waitlist": {
     "error": "An error occurred",
     "connectionError": "Could not connect",
-    "joined": "You are on the waiting list!",
+    "joined": "You are on the waiting list",
     "joinedNote": "We will email you when the app is ready.",
     "submit": "Join"
   }

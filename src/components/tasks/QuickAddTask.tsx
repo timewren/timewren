@@ -198,7 +198,7 @@ export function QuickAddTask({
               flex items-center gap-2
               bg-white dark:bg-gray-800
               border rounded-lg
-              transition-all duration-200
+              transition duration-200
               ${
                 isFocused
                   ? "border-brand-500 ring-2 ring-brand-500/20"

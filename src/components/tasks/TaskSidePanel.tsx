@@ -601,7 +601,7 @@ export function TaskSidePanel({ taskId, onClose }: TaskSidePanelProps) {
 
               {/* Description */}
               <div>
-                <span className="text-[10px] font-semibold uppercase tracking-wider text-gray-400 dark:text-gray-500">
+                <span className="text-[10px] font-semibold text-gray-400 dark:text-gray-500">
                   {t("sidePanel.description")}
                 </span>
                 <InlineEdit
@@ -619,7 +619,7 @@ export function TaskSidePanel({ taskId, onClose }: TaskSidePanelProps) {
 
               {/* Notes */}
               <div>
-                <span className="text-[10px] font-semibold uppercase tracking-wider text-gray-400 dark:text-gray-500 mb-1 block">
+                <span className="text-[10px] font-semibold text-gray-400 dark:text-gray-500 mb-1 block">
                   {t("sidePanel.notes")}
                 </span>
                 <TaskNotes
@@ -635,7 +635,7 @@ export function TaskSidePanel({ taskId, onClose }: TaskSidePanelProps) {
 
               {/* Subtasks */}
               <div>
-                <span className="text-[10px] font-semibold uppercase tracking-wider text-gray-400 dark:text-gray-500 mb-1 block">
+                <span className="text-[10px] font-semibold text-gray-400 dark:text-gray-500 mb-1 block">
                   {t("sidePanel.subtasks")}
                 </span>
                 <SubtasksSection taskId={task.id} subtasks={subtasks} />
@@ -645,7 +645,7 @@ export function TaskSidePanel({ taskId, onClose }: TaskSidePanelProps) {
               {taskEntries?.entries && taskEntries.entries.length > 0 && (
                 <div className="border-t border-gray-200 pt-3 dark:border-gray-700">
                   <div className="flex items-center justify-between mb-2">
-                    <h4 className="text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">
+                    <h4 className="text-xs font-semibold text-gray-500 dark:text-gray-400">
                       {t("sidePanel.time")}
                     </h4>
                     <div className="flex items-center gap-1">

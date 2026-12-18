@@ -115,7 +115,7 @@ export function HiddenCostCalculator({
           </div>
 
           <output className="mt-10 block rounded-2xl bg-white p-8 text-center ring-1 ring-slate-200 dark:bg-slate-950 dark:ring-slate-800">
-            <p className="text-sm font-semibold tracking-wider text-slate-500 uppercase dark:text-slate-400">
+            <p className="text-sm font-semibold text-slate-500 dark:text-slate-400">
               Pr. år taber du
             </p>
             <p className="mt-2 text-5xl font-bold tabular-nums text-red-600 sm:text-6xl dark:text-red-500">

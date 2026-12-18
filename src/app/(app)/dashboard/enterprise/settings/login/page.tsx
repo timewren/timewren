@@ -50,7 +50,7 @@ function Section({
       <div className="mb-4 flex items-start gap-2">
         {icon && <span className="mt-0.5 text-gray-400">{icon}</span>}
         <div>
-          <h3 className="text-sm font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">
+          <h3 className="text-sm font-semibold text-gray-500 dark:text-gray-400">
             {title}
           </h3>
           {description && (

@@ -267,7 +267,7 @@ export function ClientProjectSelectModal({
             if (internal.length === 0) return null;
             return (
               <div className="space-y-2">
-                <div className="px-1 text-xs font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400">
+                <div className="px-1 text-xs font-medium text-gray-500 dark:text-gray-400">
                   {t("projectSelect.internal")}
                 </div>
                 <div className="ml-4 space-y-2">

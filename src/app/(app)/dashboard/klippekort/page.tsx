@@ -468,38 +468,38 @@ function KlippekortPageContent() {
           }`}
         >
           <div className="bg-white dark:bg-gray-900 p-4">
-            <div className="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
+            <div className="text-xs font-semibold text-gray-500 dark:text-gray-400">
               {t("list.statActive")}
             </div>
-            <div className="text-2xl font-bold tabular-nums text-gray-900 dark:text-white mt-1">
+            <div className="text-2xl font-semibold tabular-nums text-gray-900 dark:text-white mt-1">
               {stats.activeCount}
             </div>
           </div>
           {!stats.hideTotalValue && (
             <div className="bg-white dark:bg-gray-900 p-4">
-              <div className="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
+              <div className="text-xs font-semibold text-gray-500 dark:text-gray-400">
                 {t("list.statValue")}
               </div>
-              <div className="text-2xl font-bold tabular-nums text-gray-900 dark:text-white mt-1">
+              <div className="text-2xl font-semibold tabular-nums text-gray-900 dark:text-white mt-1">
                 {formatCurrency(stats.totalRemainingValue)}
               </div>
             </div>
           )}
           <div className="bg-white dark:bg-gray-900 p-4">
-            <div className="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
+            <div className="text-xs font-semibold text-gray-500 dark:text-gray-400">
               {t("list.statHours")}
             </div>
-            <div className="text-2xl font-bold tabular-nums text-gray-900 dark:text-white mt-1">
+            <div className="text-2xl font-semibold tabular-nums text-gray-900 dark:text-white mt-1">
               {formatTime(stats.totalRemainingHours)}
             </div>
           </div>
           <div className="bg-white dark:bg-gray-900 p-4">
-            <div className="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
+            <div className="text-xs font-semibold text-gray-500 dark:text-gray-400">
               {t("list.statAttention")}
             </div>
             {/* Advarselsfarve kun når der faktisk er noget at gøre */}
             <div
-              className={`text-2xl font-bold tabular-nums mt-1 ${
+              className={`text-2xl font-semibold tabular-nums mt-1 ${
                 stats.needsAttention > 0
                   ? "text-amber-600 dark:text-amber-400"
                   : "text-gray-900 dark:text-white"
@@ -587,7 +587,7 @@ function KlippekortPageContent() {
           {/* Header row */}
           <div
             role="row"
-            className="flex items-center px-6 py-2 border-b border-gray-200 dark:border-gray-800 text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400"
+            className="flex items-center px-6 py-2 border-b border-gray-200 dark:border-gray-800 text-xs font-semibold text-gray-500 dark:text-gray-400"
           >
             <div role="columnheader" className="flex-[2.5]">
               {t("list.colPackage")}

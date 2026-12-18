@@ -88,7 +88,7 @@ export default function FaktureringFreelancerPage() {
           <div className="mt-12 text-center">
             <Link
               href="/pricing"
-              className="inline-flex items-center gap-2 rounded-2xl bg-brand-600 px-8 py-4 font-semibold text-white transition-all hover:bg-brand-700 hover:shadow-lg"
+              className="inline-flex items-center gap-2 rounded-2xl bg-brand-600 px-8 py-4 font-semibold text-white transition hover:bg-brand-700 hover:shadow-lg"
             >
               Se priser
               <ArrowRight className="h-5 w-5" />

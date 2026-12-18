@@ -142,7 +142,7 @@ export default function ZapierIntegrationPage() {
         <div className="flex flex-wrap items-center justify-center gap-4">
           <Link
             href="/dashboard/settings/integrations"
-            className="inline-flex items-center gap-2 rounded-xl bg-orange-500 px-8 py-4 font-semibold text-white transition-all hover:bg-orange-600 hover:shadow-lg"
+            className="inline-flex items-center gap-2 rounded-xl bg-orange-500 px-8 py-4 font-semibold text-white transition hover:bg-orange-600 hover:shadow-lg"
           >
             <Key className="h-5 w-5" />
             Hent API nøgle
@@ -165,7 +165,7 @@ export default function ZapierIntegrationPage() {
             subtitle="Webhook-baserede: Zapier registrerer og afmelder automatisk"
           />
           <div className="mt-12 overflow-hidden rounded-2xl border border-slate-200/60 bg-white shadow-sm">
-            <div className="grid grid-cols-3 border-b border-slate-100 bg-slate-50 px-6 py-3 text-xs font-semibold uppercase tracking-wide text-slate-500">
+            <div className="grid grid-cols-3 border-b border-slate-100 bg-slate-50 px-6 py-3 text-xs font-semibold text-slate-500">
               <span>Trigger</span>
               <span>Event</span>
               <span>Beskrivelse</span>
@@ -194,7 +194,7 @@ export default function ZapierIntegrationPage() {
             subtitle="Opret data i TimeTrack fra andre apps"
           />
           <div className="mt-12 overflow-hidden rounded-2xl border border-slate-200/60 bg-white shadow-sm">
-            <div className="grid grid-cols-3 border-b border-slate-100 bg-slate-50 px-6 py-3 text-xs font-semibold uppercase tracking-wide text-slate-500">
+            <div className="grid grid-cols-3 border-b border-slate-100 bg-slate-50 px-6 py-3 text-xs font-semibold text-slate-500">
               <span>Action</span>
               <span>Endpoint</span>
               <span>Beskrivelse</span>
@@ -220,7 +220,7 @@ export default function ZapierIntegrationPage() {
             />
           </div>
           <div className="mt-12 overflow-hidden rounded-2xl border border-slate-200/60 bg-white shadow-sm">
-            <div className="grid grid-cols-3 border-b border-slate-100 bg-slate-50 px-6 py-3 text-xs font-semibold uppercase tracking-wide text-slate-500">
+            <div className="grid grid-cols-3 border-b border-slate-100 bg-slate-50 px-6 py-3 text-xs font-semibold text-slate-500">
               <span>Search</span>
               <span>Endpoint</span>
               <span>Beskrivelse</span>

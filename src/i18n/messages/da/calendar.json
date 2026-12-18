@@ -13,7 +13,7 @@
     "minute": "m"
   },
   "reconnect": {
-    "synced": "Kalender synkroniseret!",
+    "synced": "Kalender synkroniseret",
     "syncFailed": "Sync fejlede",
     "disconnected": "Kalender-forbindelse afbrudt",
     "syncError": "Kalender-synkronisering fejlet",
@@ -172,7 +172,7 @@
     "modeSuggestDesc": "Vis forslag efter afholdte møder, du godkender med ét klik",
     "modeAuto": "Fuldautomatisk",
     "modeAutoDesc": "Afholdte møder registreres automatisk som tid",
-    "doneTitle": "Kalender er konfigureret!",
+    "doneTitle": "Kalender er konfigureret",
     "syncing": "Synkroniserer dine events...",
     "synced": "{count, plural, one {# event synkroniseret} other {# events synkroniseret}}",
     "settingsSaved": "Dine indstillinger er gemt",

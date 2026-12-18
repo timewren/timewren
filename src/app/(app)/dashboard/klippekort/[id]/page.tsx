@@ -3,11 +3,11 @@
 import {
   AlertTriangle,
   ArrowLeft,
+  Banknote,
   Calendar,
   CheckCircle,
   Clock,
   Copy,
-  DollarSign,
   Eye,
   EyeOff,
   Minus,
@@ -464,7 +464,7 @@ export default function PackageDetailPage({
         }`}
       >
         <div className="bg-white dark:bg-gray-900 p-5">
-          <div className="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
+          <div className="text-xs font-semibold text-gray-500 dark:text-gray-400">
             {t("detail.hoursLeft")}
           </div>
           <p className="mt-1 text-2xl font-bold tabular-nums text-gray-900 dark:text-white">
@@ -477,7 +477,7 @@ export default function PackageDetailPage({
 
         {!hideValue && (
           <div className="bg-white dark:bg-gray-900 p-5">
-            <div className="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
+            <div className="text-xs font-semibold text-gray-500 dark:text-gray-400">
               {t("detail.valueLeft")}
             </div>
             <p className="mt-1 text-2xl font-bold tabular-nums text-gray-900 dark:text-white">
@@ -492,7 +492,7 @@ export default function PackageDetailPage({
         )}
 
         <div className="bg-white dark:bg-gray-900 p-5">
-          <div className="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
+          <div className="text-xs font-semibold text-gray-500 dark:text-gray-400">
             {t("detail.consumed")}
           </div>
           <p className="mt-1 text-2xl font-bold tabular-nums text-gray-900 dark:text-white">
@@ -506,7 +506,7 @@ export default function PackageDetailPage({
 
       {/* Details card */}
       <div className="rounded-xl border border-gray-200/80 dark:border-gray-800 bg-white dark:bg-gray-900 p-6">
-        <h2 className="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400 mb-4">
+        <h2 className="text-xs font-semibold text-gray-500 dark:text-gray-400 mb-4">
           {t("detail.details")}
         </h2>
 
@@ -531,7 +531,7 @@ export default function PackageDetailPage({
         <dl className="grid gap-4 sm:grid-cols-2">
           {pkg.description && (
             <div className="sm:col-span-2">
-              <dt className="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
+              <dt className="text-xs font-semibold text-gray-500 dark:text-gray-400">
                 {t("detail.description")}
               </dt>
               <dd className="mt-1 text-sm text-gray-900 dark:text-white">
@@ -542,8 +542,8 @@ export default function PackageDetailPage({
 
           {!hideValue && (
             <div>
-              <dt className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
-                <DollarSign className="h-3.5 w-3.5" />
+              <dt className="flex items-center gap-2 text-xs font-semibold text-gray-500 dark:text-gray-400">
+                <Banknote className="h-3.5 w-3.5" />
                 {t("detail.hourlyRate")}
               </dt>
               <dd className="mt-1 text-sm tabular-nums text-gray-900 dark:text-white">
@@ -554,8 +554,8 @@ export default function PackageDetailPage({
 
           {!hideValue && (
             <div>
-              <dt className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
-                <DollarSign className="h-3.5 w-3.5" />
+              <dt className="flex items-center gap-2 text-xs font-semibold text-gray-500 dark:text-gray-400">
+                <Banknote className="h-3.5 w-3.5" />
                 {t("detail.totalValue")}
               </dt>
               <dd className="mt-1 text-sm tabular-nums text-gray-900 dark:text-white">
@@ -570,7 +570,7 @@ export default function PackageDetailPage({
 
           {pkg.clipSizeMinutes && (
             <div>
-              <dt className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
+              <dt className="flex items-center gap-2 text-xs font-semibold text-gray-500 dark:text-gray-400">
                 <Clock className="h-3.5 w-3.5" />
                 {t("detail.clipSize")}
               </dt>
@@ -584,7 +584,7 @@ export default function PackageDetailPage({
           )}
 
           <div>
-            <dt className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
+            <dt className="flex items-center gap-2 text-xs font-semibold text-gray-500 dark:text-gray-400">
               <Calendar className="h-3.5 w-3.5" />
               {t("detail.purchaseDate")}
             </dt>
@@ -597,7 +597,7 @@ export default function PackageDetailPage({
 
           {pkg.expiryDate && (
             <div>
-              <dt className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
+              <dt className="flex items-center gap-2 text-xs font-semibold text-gray-500 dark:text-gray-400">
                 <Calendar className="h-3.5 w-3.5" />
                 {t("detail.expiryDate")}
               </dt>
@@ -609,7 +609,7 @@ export default function PackageDetailPage({
 
           {pkg.renewalNextAt && (
             <div>
-              <dt className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
+              <dt className="flex items-center gap-2 text-xs font-semibold text-gray-500 dark:text-gray-400">
                 <Calendar className="h-3.5 w-3.5" />
                 {t("detail.nextRenewal")}
               </dt>
@@ -628,7 +628,7 @@ export default function PackageDetailPage({
 
       {/* Auto-træk: forvælger kortet ved ny tidsregistrering på kunden */}
       <div className="rounded-xl border border-gray-200/80 dark:border-gray-800 bg-white dark:bg-gray-900 p-6">
-        <h2 className="mb-3 text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
+        <h2 className="mb-3 text-xs font-semibold text-gray-500 dark:text-gray-400">
           {t("detail.autoDeductTitle")}
         </h2>
         <label className="flex cursor-pointer items-start gap-3">
@@ -652,7 +652,7 @@ export default function PackageDetailPage({
 
       {/* Periodisk fornyelse (#79) */}
       <div className="rounded-xl border border-gray-200/80 dark:border-gray-800 bg-white dark:bg-gray-900 p-6">
-        <h2 className="mb-3 text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
+        <h2 className="mb-3 text-xs font-semibold text-gray-500 dark:text-gray-400">
           {t("detail.renewalTitle")}
         </h2>
         <p className="mb-3 text-sm text-gray-600 dark:text-gray-400">
@@ -715,7 +715,7 @@ export default function PackageDetailPage({
 
       {/* Usage history */}
       <div className="rounded-xl border border-gray-200/80 dark:border-gray-800 bg-white dark:bg-gray-900 p-6">
-        <h2 className="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400 mb-4">
+        <h2 className="text-xs font-semibold text-gray-500 dark:text-gray-400 mb-4">
           {t("detail.history")}
         </h2>
         <p className="mb-4 text-sm text-gray-600 dark:text-gray-400">
@@ -837,7 +837,7 @@ export default function PackageDetailPage({
               <div>
                 <label
                   htmlFor="hours"
-                  className="mb-2 block text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400"
+                  className="mb-2 block text-xs font-semibold text-gray-500 dark:text-gray-400"
                 >
                   {t("detail.hoursCount")}{" "}
                   <span className="text-red-600">*</span>
@@ -870,7 +870,7 @@ export default function PackageDetailPage({
               <div>
                 <label
                   htmlFor="description"
-                  className="mb-2 block text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400"
+                  className="mb-2 block text-xs font-semibold text-gray-500 dark:text-gray-400"
                 >
                   {t("detail.description")}{" "}
                   <span className="text-red-600">*</span>
@@ -944,7 +944,7 @@ export default function PackageDetailPage({
               <div>
                 <label
                   htmlFor="topUpHours"
-                  className="mb-2 block text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400"
+                  className="mb-2 block text-xs font-semibold text-gray-500 dark:text-gray-400"
                 >
                   {t("detail.hoursToAdd")}{" "}
                   <span className="text-red-600">*</span>

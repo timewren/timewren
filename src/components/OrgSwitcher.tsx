@@ -141,7 +141,7 @@ function OrgDropdown({
       {/* biome-ignore lint/a11y/useKeyWithClickEvents: klik udenfor lukker dialogen som musegenvej; tastaturvejen er Escape og dialogens egen luk-knap */}
       <div className="fixed inset-0 z-50" onClick={onClose} />
       <div className="absolute bottom-full left-0 right-0 z-50 mb-1 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 shadow-lg py-1 min-w-[200px]">
-        <div className="px-3 py-1.5 text-[10px] font-semibold uppercase tracking-wider text-gray-400">
+        <div className="px-3 py-1.5 text-[10px] font-semibold text-gray-400">
           {t("list")}
         </div>
         {orgs.map((org) => (

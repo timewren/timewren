@@ -1,6 +1,6 @@
 // src/app/dashboard/reports/_components/ReportToolbar.tsx
 "use client";
-import { Calendar, Filter, Users } from "lucide-react";
+import { Calendar } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { ClientSearchCombobox } from "@/components/ui";
 import { MemberMultiSelect } from "@/components/ui/MemberMultiSelect";
@@ -41,7 +41,7 @@ export function ReportToolbar({ config, onChange }: Props) {
     <div className="space-y-3">
       {/* Period pill tabs */}
       <div className="flex flex-wrap items-center gap-2">
-        <div className="flex items-center gap-1.5 text-xs font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400">
+        <div className="flex items-center gap-1.5 text-xs font-medium text-gray-500 dark:text-gray-400">
           <Calendar className="h-3.5 w-3.5" />
           {t("toolbar.period")}
         </div>
@@ -79,7 +79,7 @@ export function ReportToolbar({ config, onChange }: Props) {
             <div>
               <label
                 htmlFor="toolbar-custom-start"
-                className="mb-1 block text-[11px] font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400"
+                className="mb-1 block text-[11px] font-medium text-gray-500 dark:text-gray-400"
               >
                 {t("toolbar.from")}
               </label>
@@ -88,13 +88,13 @@ export function ReportToolbar({ config, onChange }: Props) {
                 type="date"
                 value={config.filters.customStart ?? ""}
                 onChange={(e) => setFilter({ customStart: e.target.value })}
-                className="rounded-lg border border-gray-200 bg-gray-50 px-2.5 py-1.5 text-sm text-gray-900 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20 dark:border-gray-700 dark:bg-gray-800 dark:text-white dark:focus:border-brand-400 dark:focus:ring-brand-400/20"
+                className="h-10 rounded-lg border border-gray-200 bg-gray-50 px-3 text-sm text-gray-900 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20 dark:border-gray-700 dark:bg-gray-800 dark:text-white dark:focus:border-brand-400 dark:focus:ring-brand-400/20"
               />
             </div>
             <div>
               <label
                 htmlFor="toolbar-custom-end"
-                className="mb-1 block text-[11px] font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400"
+                className="mb-1 block text-[11px] font-medium text-gray-500 dark:text-gray-400"
               >
                 {t("toolbar.to")}
               </label>
@@ -103,7 +103,7 @@ export function ReportToolbar({ config, onChange }: Props) {
                 type="date"
                 value={config.filters.customEnd ?? ""}
                 onChange={(e) => setFilter({ customEnd: e.target.value })}
-                className="rounded-lg border border-gray-200 bg-gray-50 px-2.5 py-1.5 text-sm text-gray-900 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20 dark:border-gray-700 dark:bg-gray-800 dark:text-white dark:focus:border-brand-400 dark:focus:ring-brand-400/20"
+                className="h-10 rounded-lg border border-gray-200 bg-gray-50 px-3 text-sm text-gray-900 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20 dark:border-gray-700 dark:bg-gray-800 dark:text-white dark:focus:border-brand-400 dark:focus:ring-brand-400/20"
               />
             </div>
             {config.filters.customStart &&
@@ -123,12 +123,9 @@ export function ReportToolbar({ config, onChange }: Props) {
         <div className="w-full sm:w-56">
           <label
             htmlFor="toolbar-client"
-            className="mb-1 block text-[11px] font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400"
+            className="mb-1 block text-[11px] font-medium text-gray-500 dark:text-gray-400"
           >
-            <span className="inline-flex items-center gap-1">
-              <Filter className="h-3 w-3" />
-              {t("toolbar.client")}
-            </span>
+            {t("toolbar.client")}
           </label>
           <ClientSearchCombobox
             id="toolbar-client"
@@ -146,12 +143,9 @@ export function ReportToolbar({ config, onChange }: Props) {
           <div className="w-full sm:w-56">
             <label
               htmlFor="toolbar-member"
-              className="mb-1 block text-[11px] font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400"
+              className="mb-1 block text-[11px] font-medium text-gray-500 dark:text-gray-400"
             >
-              <span className="inline-flex items-center gap-1">
-                <Users className="h-3 w-3" />
-                {t("toolbar.member")}
-              </span>
+              {t("toolbar.member")}
             </label>
             <MemberMultiSelect
               id="toolbar-member"
@@ -165,7 +159,7 @@ export function ReportToolbar({ config, onChange }: Props) {
         <div>
           <label
             htmlFor="toolbar-billable"
-            className="mb-1 block text-[11px] font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400"
+            className="mb-1 block text-[11px] font-medium text-gray-500 dark:text-gray-400"
           >
             {t("toolbar.billable")}
           </label>
@@ -178,7 +172,7 @@ export function ReportToolbar({ config, onChange }: Props) {
                   .value as ReportTemplateConfig["filters"]["billable"],
               })
             }
-            className="rounded-lg border border-gray-200 bg-gray-50 px-2.5 py-1.5 text-sm text-gray-900 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20 dark:border-gray-700 dark:bg-gray-800 dark:text-white dark:focus:border-brand-400 dark:focus:ring-brand-400/20"
+            className="h-10 rounded-lg border border-gray-200 bg-gray-50 px-3 text-sm text-gray-900 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20 dark:border-gray-700 dark:bg-gray-800 dark:text-white dark:focus:border-brand-400 dark:focus:ring-brand-400/20"
           >
             <option value="all">{t("toolbar.all")}</option>
             <option value="billable">{t("toolbar.onlyBillable")}</option>
@@ -189,7 +183,7 @@ export function ReportToolbar({ config, onChange }: Props) {
         <div>
           <label
             htmlFor="toolbar-billed-status"
-            className="mb-1 block text-[11px] font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400"
+            className="mb-1 block text-[11px] font-medium text-gray-500 dark:text-gray-400"
           >
             {t("toolbar.status")}
           </label>
@@ -202,7 +196,7 @@ export function ReportToolbar({ config, onChange }: Props) {
                   .value as ReportTemplateConfig["filters"]["billedStatus"],
               })
             }
-            className="rounded-lg border border-gray-200 bg-gray-50 px-2.5 py-1.5 text-sm text-gray-900 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20 dark:border-gray-700 dark:bg-gray-800 dark:text-white dark:focus:border-brand-400 dark:focus:ring-brand-400/20"
+            className="h-10 rounded-lg border border-gray-200 bg-gray-50 px-3 text-sm text-gray-900 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20 dark:border-gray-700 dark:bg-gray-800 dark:text-white dark:focus:border-brand-400 dark:focus:ring-brand-400/20"
           >
             <option value="all">{t("toolbar.all")}</option>
             <option value="billed">{t("toolbar.billed")}</option>

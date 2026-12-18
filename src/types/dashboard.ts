@@ -115,7 +115,7 @@ export const WIDGET_CONFIGS: Record<WidgetType, WidgetConfig> = {
     description: "Estimeret omsætning fra timer",
     defaultSize: { w: 1, h: 1 },
     minSize: { w: 1, h: 1 },
-    icon: "DollarSign",
+    icon: "Banknote",
     category: "stats",
     requiresModule: "invoicing",
   },

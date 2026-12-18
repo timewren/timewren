@@ -422,7 +422,7 @@ export default function EditEmailTemplatePage() {
 
             {/* Email Preview */}
             <div className="rounded-lg border border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-800/50 p-4">
-              <p className="mb-3 text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wide">
+              <p className="mb-3 text-xs font-medium text-gray-500 dark:text-gray-400">
                 {t("preview")}
               </p>
               <div className="space-y-2">
@@ -432,7 +432,7 @@ export default function EditEmailTemplatePage() {
                   <div
                     key={block.id}
                     onClick={() => setSelectedBlock(block.id)}
-                    className={`group relative cursor-pointer rounded-lg border-2 p-3 transition-all ${
+                    className={`group relative cursor-pointer rounded-lg border-2 p-3 transition ${
                       selectedBlock === block.id
                         ? "border-brand-500 bg-brand-50 dark:bg-tt-gran-lys"
                         : "border-transparent hover:border-gray-300 dark:hover:border-gray-600"

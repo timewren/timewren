@@ -13,7 +13,7 @@
   "couldNotResetTheColours": "Kunne ikke nulstille farver",
   "domainAddedPleaseSetUp": "Domæne tilføjet - opsæt venligst DNS records",
   "couldNotAddTheDomain": "Kunne ikke tilføje domæne",
-  "domainVerified": "Domæne verificeret!",
+  "domainVerified": "Domæne verificeret",
   "couldNotVerifyTheDomain": "Kunne ikke verificere domæne",
   "domainRemoved": "Domæne fjernet",
   "couldNotRemoveTheDomain": "Kunne ikke fjerne domæne",

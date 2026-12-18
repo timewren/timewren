@@ -100,7 +100,7 @@
     "saveContinue": "Spara och fortsätt"
   },
   "complete": {
-    "title": "Välkommen till {brand}! 🎉",
+    "title": "Välkommen till {brand}!",
     "subtitle": "Ditt konto är nu konfigurerat och redo att användas",
     "founding": "{label}: {percent}% rabatt för alltid",
     "account": "Ditt konto",
@@ -198,7 +198,7 @@
     "clientCreated": "Kund och projekt skapades",
     "clientFailed": "Kunde inte skapa kund och projekt",
     "continueFailed": "Kunde inte fortsätta",
-    "finished": "Introduktionen är klar! 🎉",
+    "finished": "Introduktionen är klar!",
     "finishFailed": "Kunde inte slutföra introduktionen",
     "step": {
       "subscription": "Provperiod",
@@ -208,11 +208,11 @@
       "complete": "Klart"
     },
     "member": {
-      "title": "Välkommen till teamet! 👋",
+      "title": "Välkommen till teamet!",
       "intro": "Du är medlem i en organisation som redan har ställt in prenumerationen och företagsuppgifterna, så du kan börja direkt.",
       "item1": "⏱️ Starta en timer eller registrera tid på ett projekt",
-      "item2": "📋 Se dina uppgifter och projekt i sidofältet",
-      "item3": "📅 Använd den veckovisa tidrapporten för att fylla i hela veckan",
+      "item2": "Se dina uppgifter och projekt i sidofältet",
+      "item3": "Använd den veckovisa tidrapporten för att fylla i hela veckan",
       "working": "Gör klart …",
       "go": "Gå till översikten"
     }
@@ -245,7 +245,7 @@
     "seats": "Användare",
     "fewerSeats": "Färre användare",
     "moreSeats": "Fler användare",
-    "mostPopular": "MEST POPULÄR",
+    "mostPopular": "Mest populär",
     "monthly": "Månadsvis",
     "monthlyNote": "Flexibelt, sluta när du vill. Exkl. moms.",
     "twoMonthsFreeBadge": "2 MÅNADER GRATIS",

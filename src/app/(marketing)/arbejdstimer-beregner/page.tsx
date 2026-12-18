@@ -9,15 +9,17 @@ import { ToolLeadCapture } from "@/components/marketing/ToolLeadCapture";
 import { ToolUsageTracker } from "@/components/marketing/ToolUsageTracker";
 import { appLinkHref } from "@/lib/config";
 
+const TITLE = "Beregn arbejdstimer med pauser og nattevagter";
+const DESCRIPTION =
+  "Fra kl. 8 til 16 med 30 minutters pause arbejder du 7,5 timer. Beregn din arbejdstid i timer og minutter, også når vagten går over midnat.";
+
 export const metadata: Metadata = {
-  title: "Arbejdstimer beregner med pause og nattevagt",
-  description:
-    "Indtast mødetid, sluttid og pause. Få arbejdstiden i timer og minutter eller decimaltimer. Beregn også vagter over midnat, gratis og uden login.",
+  title: TITLE,
+  description: DESCRIPTION,
   alternates: { canonical: "/arbejdstimer-beregner" },
   openGraph: {
-    title: "Arbejdstimer beregner med pause og nattevagt",
-    description:
-      "Gratis arbejdstimer-beregner. Beregn timer med pausefradrag og se daglig, ugentlig og månedlig tid.",
+    title: TITLE,
+    description: DESCRIPTION,
     url: "/arbejdstimer-beregner",
     type: "website",
   },
@@ -113,7 +115,10 @@ export default function ArbejdstimerBeregnerPage() {
             minutter (7,5 timer).
           </p>
           <p className={`${mk.fine} mt-2`}>
-            Find månedens normtimer for{" "}
+            <Link href="/arbejdstimer-pr-maaned" className={mk.link}>
+              Beregn dine normtimer pr. måned
+            </Link>{" "}
+            eller se tabellen for{" "}
             <a href="#timer-2026" className={mk.link}>
               2026
             </a>{" "}
@@ -132,7 +137,11 @@ export default function ArbejdstimerBeregnerPage() {
         <p className={`${mk.fine} mt-4 max-w-4xl`}>
           Normerne fordeler ugetimerne ligeligt på mandag til fredag og trækker
           helligdage på hverdage fra. * Grundlovsdag, juleaftensdag og
-          nytårsaftensdag er med i normen, når de falder på en hverdag.
+          nytårsaftensdag er med i normen, når de falder på en hverdag.{" "}
+          <Link href="/arbejdsdage-2027" className={mk.link}>
+            Se arbejdsdage og helligdage i 2027
+          </Link>
+          .
         </p>
       </div>
 

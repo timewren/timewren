@@ -58,10 +58,10 @@
     "planChangedYearly": "Plan changed to yearly",
     "planChangedMonthly": "Plan changed to monthly",
     "canceled": "Subscription cancelled. It stays active until the end of the period.",
-    "reactivated": "Subscription reactivated!",
+    "reactivated": "Subscription reactivated",
     "trialRequested": "Request sent! We will get back to you as soon as possible.",
     "trialRequestFailed": "Could not send the request. Please try again.",
-    "paymentMethodAdded": "Payment method added!",
+    "paymentMethodAdded": "Payment method added",
     "seatsUpdated": "Seats updated! It may take a moment before the change shows.",
     "paymentCanceled": "Payment cancelled"
   },
@@ -95,7 +95,7 @@
     "titleReturn": "Your return with {brand}",
     "titleActivity": "Your activity in {brand}",
     "spent": "Spent on {brand}",
-    "freeSoFar": "Free so far!",
+    "freeSoFar": "Free so far",
     "trackedValue": "Value of tracked time",
     "invoicedTotal": "Total invoiced",
     "return": "Return"

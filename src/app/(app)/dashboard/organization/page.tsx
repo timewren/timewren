@@ -730,7 +730,7 @@ export default function OrganizationPage() {
               {/* Nøgletal */}
               <div className="grid grid-cols-2 gap-px overflow-hidden rounded-xl bg-gray-200 lg:grid-cols-4 dark:bg-gray-800">
                 <div className="bg-white p-4 dark:bg-gray-900">
-                  <div className="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
+                  <div className="text-xs font-semibold text-gray-500 dark:text-gray-400">
                     {t("o025")}
                   </div>
                   <div className="mt-1 text-2xl font-bold tabular-nums text-gray-900 dark:text-white">
@@ -743,7 +743,7 @@ export default function OrganizationPage() {
                   </div>
                 </div>
                 <div className="bg-white p-4 dark:bg-gray-900">
-                  <div className="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
+                  <div className="text-xs font-semibold text-gray-500 dark:text-gray-400">
                     {t("o026")}
                   </div>
                   <div
@@ -760,7 +760,7 @@ export default function OrganizationPage() {
                   </div>
                 </div>
                 <div className="bg-white p-4 dark:bg-gray-900">
-                  <div className="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
+                  <div className="text-xs font-semibold text-gray-500 dark:text-gray-400">
                     {t("o028")}
                   </div>
                   <div className="mt-1 text-2xl font-bold tabular-nums text-gray-900 dark:text-white">
@@ -787,7 +787,7 @@ export default function OrganizationPage() {
                 </div>
                 {seatInfo?.billingEnabled !== false && (
                   <div className="bg-white p-4 dark:bg-gray-900">
-                    <div className="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
+                    <div className="text-xs font-semibold text-gray-500 dark:text-gray-400">
                       {t("o029")}
                     </div>
                     <div className="mt-1 text-2xl font-bold capitalize text-gray-900 dark:text-white">
@@ -847,7 +847,7 @@ export default function OrganizationPage() {
                 <div className="divide-y divide-gray-100 dark:divide-gray-800/50">
                   <div
                     aria-hidden="true"
-                    className="flex items-center px-4 py-2 text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400"
+                    className="flex items-center px-4 py-2 text-xs font-semibold text-gray-500 dark:text-gray-400"
                   >
                     <div className="min-w-0 flex-1">{t("o033")}</div>
                     <div className="hidden w-32 text-right md:block">

@@ -105,7 +105,7 @@ export function MonthlyBudgetSection({ projectId }: { projectId: string }) {
       {/* History */}
       {shownHistory.length > 0 && (
         <div>
-          <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">
+          <h3 className="mb-2 text-xs font-semibold text-gray-500 dark:text-gray-400">
             {t("monthlyBudget.previous")}
           </h3>
           <div className="space-y-2">

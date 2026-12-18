@@ -269,7 +269,7 @@ export function TaskSelect({
               return (
                 <div key={section.key}>
                   <p
-                    className={`px-3 pt-2 pb-1 text-[10px] font-semibold uppercase tracking-wider ${section.color}`}
+                    className={`px-3 pt-2 pb-1 text-[10px] font-semibold ${section.color}`}
                   >
                     <span
                       className="inline-block h-1.5 w-1.5 rounded-full mr-1"

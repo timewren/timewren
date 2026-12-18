@@ -5,6 +5,7 @@ import {
   AlertCircle,
   AlertTriangle,
   Award,
+  Banknote,
   BarChart3,
   BellRing,
   Briefcase,
@@ -14,7 +15,6 @@ import {
   CalendarRange,
   Clock,
   CreditCard,
-  DollarSign,
   FileText,
   Flame,
   FolderKanban,
@@ -52,7 +52,7 @@ const ICON_MAP: Record<
   Users,
   FolderKanban,
   Clock,
-  DollarSign,
+  Banknote,
   CalendarClock,
   Mail,
   AlertCircle,
@@ -300,7 +300,7 @@ export function WidgetCatalog({
                 return (
                   <div key={cat}>
                     <div className="px-3 py-2">
-                      <h4 className="text-xs font-semibold uppercase tracking-wide text-gray-400 dark:text-gray-500">
+                      <h4 className="text-xs font-semibold text-gray-400 dark:text-gray-500">
                         {t(`category.${cat}`)}
                       </h4>
                     </div>

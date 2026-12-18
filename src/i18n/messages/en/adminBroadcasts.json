@@ -22,7 +22,7 @@
   "delete": "Delete",
   "toast": {
     "created": "Broadcast created as a draft",
-    "sent": "Broadcast sent!",
+    "sent": "Broadcast sent",
     "removed": "Broadcast deleted"
   }
 }

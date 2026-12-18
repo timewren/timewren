@@ -9,9 +9,9 @@ import {
   minutterTilDecimal,
 } from "@/lib/marketing/tidsomregning";
 
-const TITLE = "Minutter til timer: omregn til decimaltimer (100-dele)";
+const TITLE = "Minutter til timer og 100-dele med tabel";
 const DESCRIPTION =
-  "Omregn minutter til timer i decimaltal: 45 min = 0,75 timer. Gratis omregner, tabel for 1-60 minutter og den fejl der koster penge på fakturaen.";
+  "15 minutter = 0,25 timer. Del minutterne med 60, eller slå 1 til 60 minutter op i tabellen. Omregn også fra decimaltimer til minutter.";
 
 export const metadata: Metadata = {
   title: TITLE,
@@ -40,9 +40,9 @@ const FAQ = [
       "Del antallet af minutter med 60. 90 minutter ÷ 60 = 1,5 timer, og 135 minutter ÷ 60 = 2,25 timer. Har du timer og minutter, så del kun minutterne med 60 og læg de hele timer til: 3 timer og 20 minutter = 3 + 0,33 = 3,33 timer.",
   },
   {
-    question: "Hvad er 100-dele?",
+    question: "Hvordan omregner jeg minutter til 100-dele af en time?",
     answer:
-      "100-dele er det samme som decimaltimer: en time delt i 100 i stedet for 60. Et kvarter er 25/100, en halv time 50/100 og 6 minutter 10/100. Lønsystemer og mange timesedler bruger 100-dele, fordi man kan gange dem direkte med en timeløn eller timepris.",
+      "Gang minutterne med 100 og del med 60. Så får du antallet af hundrededele af en time. Et kvarter er 25/100, en halv time 50/100 og 6 minutter 10/100. Lønsystemer og mange timesedler bruger 100-dele, fordi man kan gange dem direkte med en timeløn eller timepris.",
   },
   {
     question: "Hvad er 7 timer og 24 minutter i decimaltal?",

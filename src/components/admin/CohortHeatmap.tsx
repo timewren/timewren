@@ -62,13 +62,13 @@ export function CohortHeatmap({ cohorts }: { cohorts: CohortData[] }) {
       <table className="w-full border-collapse text-sm">
         <thead>
           <tr>
-            <th className="sticky left-0 z-10 bg-white px-3 py-2 text-left text-xs font-medium uppercase text-gray-500 dark:bg-gray-900 dark:text-gray-400">
+            <th className="sticky left-0 z-10 bg-white px-3 py-2 text-left text-xs font-medium text-gray-500 dark:bg-gray-900 dark:text-gray-400">
               Kohorte
             </th>
             {headers.map((h) => (
               <th
                 key={h}
-                className="px-3 py-2 text-center text-xs font-medium uppercase text-gray-500 dark:text-gray-400"
+                className="px-3 py-2 text-center text-xs font-medium text-gray-500 dark:text-gray-400"
               >
                 {h}
               </th>

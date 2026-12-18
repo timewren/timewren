@@ -55,7 +55,7 @@
     "push": {
       "unsupported": "Push notifikationer understøttes ikke i denne browser",
       "denied": "Tilladelse til notifikationer nægtet",
-      "enabled": "Push notifikationer aktiveret",
+      "enabled": "Push-notifikationer aktiveret",
       "enabledDesc": "Du vil nu modtage notifikationer",
       "enableFailed": "Kunne ikke aktivere notifikationer",
       "disabled": "Push notifikationer deaktiveret",

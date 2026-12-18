@@ -192,7 +192,7 @@ export function SubscriptionStep({
               value={codeInput}
               onChange={(e) => setCodeInput(e.target.value)}
               autoComplete="off"
-              className="w-full rounded-md border border-gray-300 px-3 py-2 text-center uppercase tracking-wide text-gray-900 focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-600/30"
+              className="w-full rounded-md border border-gray-300 px-3 py-2 text-center text-gray-900 focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-600/30"
             />
             {normalizedCode && !checkingCode && campaign && !campaign.valid && (
               <p className="text-sm text-red-700" role="alert">
@@ -225,7 +225,7 @@ export function SubscriptionStep({
           <button
             type="button"
             onClick={() => changeTier("privat")}
-            className={`flex items-center justify-center gap-2 rounded-lg border-2 px-3 py-3 text-sm font-semibold transition-all ${
+            className={`flex items-center justify-center gap-2 rounded-lg border-2 px-3 py-3 text-sm font-semibold transition ${
               tier === "privat"
                 ? "border-brand-600 dark:border-brand-400 bg-brand-50 text-brand-700 dark:text-brand-400"
                 : "border-gray-200 bg-white text-gray-600 hover:border-gray-300"
@@ -238,7 +238,7 @@ export function SubscriptionStep({
         <button
           type="button"
           onClick={() => changeTier("solo")}
-          className={`flex items-center justify-center gap-2 rounded-lg border-2 px-3 py-3 text-sm font-semibold transition-all ${
+          className={`flex items-center justify-center gap-2 rounded-lg border-2 px-3 py-3 text-sm font-semibold transition ${
             tier === "solo"
               ? "border-brand-600 dark:border-brand-400 bg-brand-50 text-brand-700 dark:text-brand-400"
               : "border-gray-200 bg-white text-gray-600 hover:border-gray-300"
@@ -250,7 +250,7 @@ export function SubscriptionStep({
         <button
           type="button"
           onClick={() => changeTier("team")}
-          className={`flex items-center justify-center gap-2 rounded-lg border-2 px-3 py-3 text-sm font-semibold transition-all ${
+          className={`flex items-center justify-center gap-2 rounded-lg border-2 px-3 py-3 text-sm font-semibold transition ${
             tier === "team"
               ? "border-brand-600 dark:border-brand-400 bg-brand-50 text-brand-700 dark:text-brand-400"
               : "border-gray-200 bg-white text-gray-600 hover:border-gray-300"
@@ -262,7 +262,7 @@ export function SubscriptionStep({
         <button
           type="button"
           onClick={() => changeTier("business")}
-          className={`flex items-center justify-center gap-2 rounded-lg border-2 px-3 py-3 text-sm font-semibold transition-all ${
+          className={`flex items-center justify-center gap-2 rounded-lg border-2 px-3 py-3 text-sm font-semibold transition ${
             tier === "business"
               ? "border-brand-600 dark:border-brand-400 bg-brand-50 text-brand-700 dark:text-brand-400"
               : "border-gray-200 bg-white text-gray-600 hover:border-gray-300"
@@ -321,7 +321,7 @@ export function SubscriptionStep({
         <button
           type="button"
           onClick={() => setSelectedPlan("monthly")}
-          className={`relative rounded-lg border-2 p-6 text-left transition-all ${
+          className={`relative rounded-lg border-2 p-6 text-left transition ${
             selectedPlan === "monthly"
               ? "border-brand-600 dark:border-brand-400 bg-brand-50 shadow-lg"
               : "border-gray-200 bg-white hover:border-gray-300"
@@ -361,7 +361,7 @@ export function SubscriptionStep({
         <button
           type="button"
           onClick={() => setSelectedPlan("yearly")}
-          className={`relative rounded-lg border-2 p-6 text-left transition-all ${
+          className={`relative rounded-lg border-2 p-6 text-left transition ${
             selectedPlan === "yearly"
               ? "border-brand-600 dark:border-brand-400 bg-brand-50 shadow-lg"
               : "border-gray-200 bg-white hover:border-gray-300"

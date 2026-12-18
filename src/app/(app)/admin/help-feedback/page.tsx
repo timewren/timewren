@@ -81,19 +81,19 @@ export default function HelpFeedbackAdminPage() {
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-b border-gray-200 bg-gray-50">
-                  <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500">
+                  <th className="px-4 py-3 text-left text-xs font-medium text-gray-500">
                     Spørgsmål
                   </th>
-                  <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500">
+                  <th className="px-4 py-3 text-left text-xs font-medium text-gray-500">
                     Emne
                   </th>
-                  <th className="w-20 px-4 py-3 text-center text-xs font-medium uppercase tracking-wider text-gray-500">
+                  <th className="w-20 px-4 py-3 text-center text-xs font-medium text-gray-500">
                     <ThumbsUp className="mx-auto h-4 w-4" />
                   </th>
-                  <th className="w-20 px-4 py-3 text-center text-xs font-medium uppercase tracking-wider text-gray-500">
+                  <th className="w-20 px-4 py-3 text-center text-xs font-medium text-gray-500">
                     <ThumbsDown className="mx-auto h-4 w-4" />
                   </th>
-                  <th className="w-24 px-4 py-3 text-center text-xs font-medium uppercase tracking-wider text-gray-500">
+                  <th className="w-24 px-4 py-3 text-center text-xs font-medium text-gray-500">
                     Score
                   </th>
                 </tr>

@@ -121,6 +121,10 @@ export function yearSummary(year: number, hoursPerWeek = 37) {
   const hoursPerDay = hoursPerWeek / 5;
   return {
     workdays,
+    weekdayHolidays: months.reduce(
+      (sum, m) => sum + (m.weekdays - m.workdays),
+      0,
+    ),
     hours: workdays * hoursPerDay,
     hoursAfterVacation: (workdays - VACATION_DAYS) * hoursPerDay,
     commonDaysOff: months.reduce((s, m) => s + m.commonDaysOff, 0),

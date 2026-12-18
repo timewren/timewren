@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, DollarSign, Pencil, Users, X } from "lucide-react";
+import { Banknote, Check, Pencil, Users, X } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useCallback, useState } from "react";
 import { toast } from "sonner";
@@ -155,7 +155,7 @@ export function TeamRatesSection({ projectId }: TeamRatesSectionProps) {
             onClick={() => setShowBulkModal(true)}
             className="inline-flex shrink-0 items-center gap-2 rounded-lg bg-tt-gran px-3 py-1.5 text-sm font-medium text-tt-paa-gran hover:bg-tt-gran-moerk transition-colors"
           >
-            <DollarSign className="h-4 w-4" />
+            <Banknote className="h-4 w-4" />
             {t("teamRates.updateButton", { count: selectedMembers.size })}
           </button>
         )}

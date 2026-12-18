@@ -23,7 +23,7 @@
   "waitlist": {
     "error": "Der opstod en fejl",
     "connectionError": "Kunne ikke oprette forbindelse",
-    "joined": "Du er tilmeldt ventelisten!",
+    "joined": "Du er tilmeldt ventelisten",
     "joinedNote": "Vi sender dig en email når appen er klar.",
     "submit": "Tilmeld"
   }

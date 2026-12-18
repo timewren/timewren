@@ -2520,7 +2520,7 @@ function SyncHistorySection({
       <div className="divide-y divide-gray-100 dark:divide-gray-700">
         {[...grouped.entries()].map(([dateLabel, logs]) => (
           <div key={dateLabel} className="p-4">
-            <p className="mb-3 text-xs font-semibold uppercase tracking-wider text-gray-400 dark:text-gray-500">
+            <p className="mb-3 text-xs font-semibold text-gray-400 dark:text-gray-500">
               {dateLabel}
             </p>
             <div className="space-y-2">

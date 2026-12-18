@@ -15,10 +15,10 @@
   },
   "stats": {
     "label": "Indicatori del report",
-    "totalHours": "ORE TOTALI",
-    "billable": "FATTURABILI",
-    "revenue": "RICAVI",
-    "avgDaily": "MEDIA GIORN."
+    "totalHours": "Ore totali",
+    "billable": "Fatturabili",
+    "revenue": "Ricavi",
+    "avgDaily": "Media giorn."
   },
   "saveTemplate": {
     "saved": "Modello salvato",
@@ -186,10 +186,10 @@
     "chooseDatesHint": "Inserisci entrambe le date per vedere il report",
     "empty": "Nessuna registrazione ore trovata",
     "emptyHint": "Prova un altro periodo o rimuovi i filtri",
-    "cardTotalHours": "ORE TOTALI",
-    "cardRevenue": "RICAVI",
-    "cardInvoiced": "FATTURATE",
-    "cardNotInvoiced": "NON FATT.",
+    "cardTotalHours": "Ore totali",
+    "cardRevenue": "Ricavi",
+    "cardInvoiced": "Fatturate",
+    "cardNotInvoiced": "Non fatt.",
     "groupedBy": "Raggruppate ({group})",
     "byClient": "cliente",
     "byClientProject": "cliente e progetto",

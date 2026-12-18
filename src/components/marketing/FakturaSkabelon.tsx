@@ -83,7 +83,7 @@ export function FakturaSkabelon() {
           <div className="grid gap-6 md:grid-cols-2">
             {/* Sender */}
             <div className="space-y-3">
-              <h4 className="text-sm font-semibold uppercase tracking-wider text-slate-500">
+              <h4 className="text-sm font-semibold text-slate-500">
                 Afsender (dig)
               </h4>
               <input
@@ -111,7 +111,7 @@ export function FakturaSkabelon() {
 
             {/* Recipient */}
             <div className="space-y-3">
-              <h4 className="text-sm font-semibold uppercase tracking-wider text-slate-500">
+              <h4 className="text-sm font-semibold text-slate-500">
                 Modtager (kunden)
               </h4>
               <input
@@ -181,7 +181,7 @@ export function FakturaSkabelon() {
 
           {/* Line items editor */}
           <div className="mt-6">
-            <h4 className="mb-3 text-sm font-semibold uppercase tracking-wider text-slate-500">
+            <h4 className="mb-3 text-sm font-semibold text-slate-500">
               Linjer
             </h4>
             <div className="space-y-2">
@@ -239,7 +239,7 @@ export function FakturaSkabelon() {
             <button
               type="button"
               onClick={handlePrint}
-              className="inline-flex items-center gap-2 rounded-xl bg-brand-600 px-6 py-3 font-semibold text-white transition-all hover:bg-brand-700 hover:shadow-lg"
+              className="inline-flex items-center gap-2 rounded-xl bg-brand-600 px-6 py-3 font-semibold text-white transition hover:bg-brand-700 hover:shadow-lg"
             >
               <Printer className="h-5 w-5" />
               Print / Gem som PDF
@@ -266,7 +266,7 @@ export function FakturaSkabelon() {
         {/* Client + dates */}
         <div className="mb-8 grid grid-cols-2 gap-8 border-t border-slate-200 pt-6">
           <div>
-            <p className="mb-1 text-xs font-semibold uppercase tracking-wider text-slate-400">
+            <p className="mb-1 text-xs font-semibold text-slate-400">
               Faktureres til
             </p>
             <p className="font-semibold text-slate-900">{clientName}</p>
@@ -294,16 +294,16 @@ export function FakturaSkabelon() {
         <table className="mb-8 w-full">
           <thead>
             <tr className="border-b-2 border-slate-200">
-              <th className="pb-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">
+              <th className="pb-3 text-left text-xs font-semibold text-slate-500">
                 Beskrivelse
               </th>
-              <th className="pb-3 text-right text-xs font-semibold uppercase tracking-wider text-slate-500">
+              <th className="pb-3 text-right text-xs font-semibold text-slate-500">
                 Timer
               </th>
-              <th className="pb-3 text-right text-xs font-semibold uppercase tracking-wider text-slate-500">
+              <th className="pb-3 text-right text-xs font-semibold text-slate-500">
                 Sats
               </th>
-              <th className="pb-3 text-right text-xs font-semibold uppercase tracking-wider text-slate-500">
+              <th className="pb-3 text-right text-xs font-semibold text-slate-500">
                 Beløb
               </th>
             </tr>

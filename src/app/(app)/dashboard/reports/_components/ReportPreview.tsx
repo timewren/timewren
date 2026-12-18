@@ -186,7 +186,7 @@ export function ReportPreview({
         <div className="overflow-hidden rounded-xl border border-gray-200/80 bg-white dark:border-gray-800 dark:bg-gray-900">
           <div className="flex items-center gap-2 border-b border-gray-200/80 px-4 py-3 dark:border-gray-800">
             <Table2 className="h-4 w-4 text-gray-400 dark:text-gray-500" />
-            <span className="text-[11px] font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400">
+            <span className="text-[11px] font-medium text-gray-500 dark:text-gray-400">
               {t("preview.groupedBy", {
                 group: GROUPING_LABEL_KEYS[config.grouping]
                   ? t(GROUPING_LABEL_KEYS[config.grouping] as string)
@@ -202,17 +202,17 @@ export function ReportPreview({
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-gray-200/80 bg-gray-50/50 text-left dark:border-gray-800 dark:bg-gray-900/50">
-                <th className="px-4 py-2.5 text-[11px] font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400">
+                <th className="px-4 py-2.5 text-[11px] font-medium text-gray-500 dark:text-gray-400">
                   {t("preview.colGroup")}
                 </th>
-                <th className="px-4 py-2.5 text-right text-[11px] font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400">
+                <th className="px-4 py-2.5 text-right text-[11px] font-medium text-gray-500 dark:text-gray-400">
                   {t("preview.colHours")}
                 </th>
-                <th className="px-4 py-2.5 text-right text-[11px] font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400">
+                <th className="px-4 py-2.5 text-right text-[11px] font-medium text-gray-500 dark:text-gray-400">
                   {t("preview.colRevenue")}
                 </th>
                 {showBudget && (
-                  <th className="px-4 py-2.5 text-right text-[11px] font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400">
+                  <th className="px-4 py-2.5 text-right text-[11px] font-medium text-gray-500 dark:text-gray-400">
                     {t("preview.colMonthBudget")}
                   </th>
                 )}
@@ -277,7 +277,7 @@ export function ReportPreview({
         <div className="overflow-hidden rounded-xl border border-gray-200/80 bg-white dark:border-gray-800 dark:bg-gray-900">
           <div className="flex items-center gap-2 border-b border-gray-200/80 px-4 py-3 dark:border-gray-800">
             <Coffee className="h-4 w-4 text-gray-400 dark:text-gray-500" />
-            <span className="text-[11px] font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400">
+            <span className="text-[11px] font-medium text-gray-500 dark:text-gray-400">
               {t("preview.pauses")}
             </span>
             <span className="ml-auto text-sm font-medium tabular-nums text-gray-900 dark:text-gray-100">
@@ -309,10 +309,10 @@ export function ReportPreview({
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-b border-gray-200/80 bg-gray-50/50 text-left dark:border-gray-800 dark:bg-gray-900/50">
-                  <th className="px-4 py-2.5 text-[11px] font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400">
+                  <th className="px-4 py-2.5 text-[11px] font-medium text-gray-500 dark:text-gray-400">
                     {t("preview.pauseDate")}
                   </th>
-                  <th className="px-4 py-2.5 text-right text-[11px] font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400">
+                  <th className="px-4 py-2.5 text-right text-[11px] font-medium text-gray-500 dark:text-gray-400">
                     {t("preview.pauseColumn")}
                   </th>
                 </tr>
@@ -356,7 +356,7 @@ export function ReportPreview({
                   {detailColumns.map((k) => (
                     <th
                       key={k}
-                      className="px-3 py-2.5 text-[11px] font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400"
+                      className="px-3 py-2.5 text-[11px] font-medium text-gray-500 dark:text-gray-400"
                     >
                       {t(`columns.${k}`)}
                     </th>
@@ -423,7 +423,7 @@ function SummaryCard({
   const t = useTranslations("reports");
   const inner = (
     <>
-      <p className="text-[11px] font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400">
+      <p className="text-[11px] font-medium text-gray-500 dark:text-gray-400">
         {label}
       </p>
       <p className="mt-1 text-lg font-semibold tabular-nums text-gray-900 dark:text-white">

@@ -227,7 +227,7 @@
       "h4": "4 heures",
       "h8": "8 heures"
     },
-    "milestoneReached": "🎉 {label} saisies !",
+    "milestoneReached": "{label} saisies !",
     "milestoneHint": "Beau travail, continuez !",
     "documentTitle": "{brand} : le temps qui compte",
     "addedHours": "{count, plural, one {# heure} many {# d'heures} other {# heures}}",

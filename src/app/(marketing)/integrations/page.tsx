@@ -276,7 +276,7 @@ function IntegrationCard({
   return (
     <Link
       href={docsHref}
-      className={`group flex flex-col rounded-2xl border border-slate-200/60 bg-white p-6 transition-all hover:shadow-md ${c.border}`}
+      className={`group flex flex-col rounded-2xl border border-slate-200/60 bg-white p-6 transition hover:shadow-md ${c.border}`}
     >
       <div
         className={`mb-4 inline-flex h-12 w-12 items-center justify-center rounded-xl ${c.bg} ${c.icon} transition-colors group-hover:opacity-90`}
@@ -316,7 +316,7 @@ export default function IntegrationsPage() {
         <div className="flex flex-wrap items-center justify-center gap-4">
           <Link
             href="/developers"
-            className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-8 py-4 font-semibold text-white transition-all hover:bg-emerald-700 hover:shadow-lg"
+            className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-8 py-4 font-semibold text-white transition hover:bg-emerald-700 hover:shadow-lg"
           >
             <BookOpen className="h-5 w-5" />
             API dokumentation

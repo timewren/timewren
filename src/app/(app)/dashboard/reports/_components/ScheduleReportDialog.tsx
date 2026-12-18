@@ -235,7 +235,7 @@ export function ScheduleReportDialog({
 
         {schedules && schedules.length > 0 && (
           <div className="mt-5 border-t border-gray-200 pt-4 dark:border-gray-800">
-            <p className="text-[11px] font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400">
+            <p className="text-[11px] font-medium text-gray-500 dark:text-gray-400">
               {t("schedule.scheduled")}
             </p>
             <ul className="mt-2 max-h-48 space-y-1.5 overflow-y-auto">

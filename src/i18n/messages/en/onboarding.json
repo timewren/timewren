@@ -100,7 +100,7 @@
     "saveContinue": "Save and continue"
   },
   "complete": {
-    "title": "Welcome to {brand}! 🎉",
+    "title": "Welcome to {brand}",
     "subtitle": "Your account is now set up and ready to use",
     "founding": "{label}: {percent}% discount forever",
     "account": "Your account",
@@ -198,7 +198,7 @@
     "clientCreated": "Client and project created",
     "clientFailed": "Could not create the client and project",
     "continueFailed": "Could not continue",
-    "finished": "Onboarding complete! 🎉",
+    "finished": "Onboarding complete",
     "finishFailed": "Could not finish onboarding",
     "step": {
       "subscription": "Trial",
@@ -208,11 +208,11 @@
       "complete": "Done"
     },
     "member": {
-      "title": "Welcome to the team! 👋",
+      "title": "Welcome to the team",
       "intro": "You are a member of an organisation that has already set up the subscription and company details, so you are ready to go right away.",
       "item1": "⏱️ Start a timer or track time on a project",
-      "item2": "📋 See your tasks and projects in the sidebar",
-      "item3": "📅 Use the weekly timesheet to fill in the whole week",
+      "item2": "See your tasks and projects in the sidebar",
+      "item3": "Use the weekly timesheet to fill in the whole week",
       "working": "Getting ready…",
       "go": "Go to the dashboard"
     }
@@ -247,7 +247,7 @@
     "seats": "Seats",
     "fewerSeats": "Fewer seats",
     "moreSeats": "More seats",
-    "mostPopular": "MOST POPULAR",
+    "mostPopular": "Most popular",
     "monthly": "Monthly",
     "monthlyNote": "Flexible, stop whenever you like. Excl. VAT.",
     "twoMonthsFreeBadge": "2 MONTHS FREE",

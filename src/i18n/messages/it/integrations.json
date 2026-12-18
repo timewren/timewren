@@ -34,7 +34,7 @@
     "title": "Stato delle integrazioni",
     "description": "Stato di tutte le tue connessioni: ultima sincronizzazione, errori e token scaduti",
     "notConnected": "Non connesso",
-    "tokenExpired": "⚠ Il token è scaduto. Riconnetti",
+    "tokenExpired": "Il token è scaduto. Riconnetti",
     "lastSync": "Ultima sincronizzazione: {operation} ({status}) {date}",
     "noSyncYet": "Nessuna sincronizzazione finora",
     "error": "Errore: {message}",
@@ -42,14 +42,14 @@
     "webhooks": "Webhook",
     "noWebhooks": "Nessun webhook creato",
     "webhooksActive": "{active} su {total} attivi",
-    "webhooksAutoDisabled": "⚠ {count} disattivati automaticamente dopo errori ripetuti",
+    "webhooksAutoDisabled": "{count} disattivati automaticamente dopo errori ripetuti",
     "webhooksFailing": "{count} con errori in corso",
     "webhooksLastFailure": "Ultimo errore: {event} {date}",
     "email": "E-mail (IMAP)",
     "syncOff": "La sincronizzazione è disattivata",
     "emailLastSync": "Ultima sincronizzazione: {date}",
     "never": "mai",
-    "failuresInRow": "⚠ {count} errori consecutivi",
+    "failuresInRow": "{count} errori consecutivi",
     "calendar": "Google Calendar",
     "account": "Account: {account}",
     "unknown": "sconosciuto",
@@ -121,7 +121,7 @@
   "index": {
     "title": "Integrazioni",
     "description": "Importa dati e collega {brand} ad altri servizi",
-    "healthLink": "🩺 Stato delle integrazioni: stato, ultima sincronizzazione ed errori di tutte le connessioni",
+    "healthLink": "Stato delle integrazioni: stato, ultima sincronizzazione ed errori di tutte le connessioni",
     "healthCta": "Vedi lo stato →",
     "importData": "Importa dati",
     "timeTracking": "Tracciamento del tempo",
@@ -250,7 +250,7 @@
     "tags": "Tag",
     "mergedAuto": "Unito automaticamente",
     "startImport": "Avvia l'importazione",
-    "conflicts": "{count, plural, one {⚠ # conflitto} many {⚠ # conflitti} other {⚠ # conflitti}}",
+    "conflicts": "{count, plural, one {# conflitto} many {# conflitti} other {# conflitti}}",
     "clientConflicts": "Conflitti sui clienti ({count})",
     "projectConflicts": "Conflitti sui progetti ({count})",
     "matchesExisting": "corrisponde a uno esistente: {name}",
@@ -274,6 +274,6 @@
     "resClients": "✓ {imported} clienti creati, {merged} uniti",
     "resProjects": "✓ {imported} progetti creati, {merged} uniti",
     "resEntries": "✓ {imported} registrazioni ore importate{skipped, plural, =0 {} one {, # saltata (duplicato)} many {, # saltate (duplicati)} other {, # saltate (duplicati)}}{failed, plural, =0 {} one {, # non riuscita} many {, # non riuscite} other {, # non riuscite}}",
-    "warnings": "⚠ {count} avvisi (clicca per i dettagli)"
+    "warnings": "{count} avvisi (clicca per i dettagli)"
   }
 }

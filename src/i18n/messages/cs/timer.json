@@ -227,7 +227,7 @@
       "h4": "4 hodiny",
       "h8": "8 hodin"
     },
-    "milestoneReached": "🎉 Zaznamenáno: {label}!",
+    "milestoneReached": "Zaznamenáno: {label}!",
     "milestoneHint": "Skvělá práce, pokračuj!",
     "documentTitle": "{brand} - Čas, který se počítá",
     "addedHours": "{count, plural, one {# hodina} few {# hodiny} many {# hodiny} other {# hodin}}",

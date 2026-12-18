@@ -1,13 +1,7 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import {
-  ArrowLeft,
-  Calendar,
-  DollarSign,
-  FileText,
-  Loader2,
-} from "lucide-react";
+import { ArrowLeft, Banknote, Calendar, FileText, Loader2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
@@ -248,7 +242,7 @@ export default function NewInvoicePage() {
                 {t("new.amount")}
               </label>
               <div className="relative mt-1">
-                <DollarSign className="absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-gray-400" />
+                <Banknote className="absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-gray-400" />
                 <input
                   type="number"
                   id="amount"

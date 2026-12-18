@@ -34,7 +34,7 @@
     "title": "連携の状態",
     "description": "すべての接続の状況: 最終同期、エラー、期限切れのトークン",
     "notConnected": "未接続",
-    "tokenExpired": "⚠ トークンの期限が切れています。再接続してください",
+    "tokenExpired": "トークンの期限が切れています。再接続してください",
     "lastSync": "最終同期: {operation}（{status}） {date}",
     "noSyncYet": "まだ同期していません",
     "error": "エラー: {message}",
@@ -42,14 +42,14 @@
     "webhooks": "Webhook",
     "noWebhooks": "Webhookは作成されていません",
     "webhooksActive": "{total}件中 {active}件が有効",
-    "webhooksAutoDisabled": "⚠ {count}件がエラーの繰り返しにより自動で無効化されました",
+    "webhooksAutoDisabled": "{count}件がエラーの繰り返しにより自動で無効化されました",
     "webhooksFailing": "{count}件でエラーが継続中",
     "webhooksLastFailure": "最新のエラー: {event} {date}",
     "email": "メール（IMAP）",
     "syncOff": "同期はオフです",
     "emailLastSync": "最終同期: {date}",
     "never": "なし",
-    "failuresInRow": "⚠ {count}回連続でエラー",
+    "failuresInRow": "{count}回連続でエラー",
     "calendar": "Googleカレンダー",
     "account": "アカウント: {account}",
     "unknown": "不明",
@@ -121,7 +121,7 @@
   "index": {
     "title": "連携",
     "description": "データをインポートし、{brand}を他のサービスと連携します",
-    "healthLink": "🩺 連携の状態: すべての接続の状況、最終同期、エラー",
+    "healthLink": "連携の状態: すべての接続の状況、最終同期、エラー",
     "healthCta": "状態を見る →",
     "importData": "データをインポート",
     "timeTracking": "時間記録",
@@ -250,7 +250,7 @@
     "tags": "タグ",
     "mergedAuto": "自動で統合しました",
     "startImport": "インポートを開始",
-    "conflicts": "{count, plural, other {⚠ #件の競合}}",
+    "conflicts": "{count, plural, other {#件の競合}}",
     "clientConflicts": "クライアントの競合（{count}）",
     "projectConflicts": "プロジェクトの競合（{count}）",
     "matchesExisting": "既存と一致: {name}",
@@ -274,6 +274,6 @@
     "resClients": "✓ クライアント {imported}件を作成、{merged}件を統合",
     "resProjects": "✓ プロジェクト {imported}件を作成、{merged}件を統合",
     "resEntries": "✓ 時間記録 {imported}件をインポート{skipped, plural, =0 {} other {、#件をスキップ（重複）}}{failed, plural, =0 {} other {、#件が失敗}}",
-    "warnings": "⚠ 警告 {count}件（クリックで詳細）"
+    "warnings": "警告 {count}件（クリックで詳細）"
   }
 }

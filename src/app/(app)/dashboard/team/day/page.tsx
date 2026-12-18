@@ -171,7 +171,7 @@ function StatTile({
 }) {
   return (
     <div className="bg-white p-4 dark:bg-gray-900">
-      <div className="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
+      <div className="text-xs font-semibold text-gray-500 dark:text-gray-400">
         {label}
       </div>
       <div
@@ -570,7 +570,7 @@ function TeamDayContent() {
         <div className="overflow-x-auto rounded-xl border border-gray-200/80 bg-white dark:border-gray-800 dark:bg-gray-900">
           <table className="w-full text-sm">
             <thead>
-              <tr className="border-b border-gray-200 text-left text-xs font-semibold uppercase tracking-wide text-gray-500 dark:border-gray-800 dark:text-gray-400">
+              <tr className="border-b border-gray-200 text-left text-xs font-semibold text-gray-500 dark:border-gray-800 dark:text-gray-400">
                 <th className="px-4 py-2">{t("table.employee")}</th>
                 {weekDays.map((d, i) => {
                   const key = toDateStr(d);
@@ -864,7 +864,7 @@ function TeamDayContent() {
 
       {view === "day" && !isLoading && membersWithoutTime.length > 0 && (
         <div className="rounded-xl border border-dashed border-gray-200 px-4 py-3 dark:border-gray-800">
-          <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
+          <p className="mb-2 text-xs font-semibold text-gray-500 dark:text-gray-400">
             {isToday
               ? t("withoutEntriesToday", { count: membersWithoutTime.length })
               : t("withoutEntriesDay", { count: membersWithoutTime.length })}

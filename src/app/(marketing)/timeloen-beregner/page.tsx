@@ -5,9 +5,9 @@ import { TimeloenBeregner } from "@/components/marketing/TimeloenBeregner";
 import { ToolLeadCapture } from "@/components/marketing/ToolLeadCapture";
 import { ToolUsageTracker } from "@/components/marketing/ToolUsageTracker";
 
-const TITLE = "Timeløn-beregner: omregn månedsløn til timeløn og omvendt";
+const TITLE = "Beregn timeløn ud fra månedsløn og omvendt";
 const DESCRIPTION =
-  "Beregn timeløn ud fra månedsløn, eller månedsløn ud fra timeløn, ved fuld tid og deltid. Formlen med 160,33 timer forklaret, og hvad en timeløn svarer til, når du er selvstændig.";
+  "35.000 kr. om måneden svarer til 218,30 kr. i timen ved 37 timer om ugen. Indtast din løn og dine ugentlige timer for at regne begge veje.";
 
 export const metadata: Metadata = {
   title: TITLE,

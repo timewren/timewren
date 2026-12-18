@@ -389,7 +389,7 @@ function TemplateSection({
 
   return (
     <div>
-      <h2 className="mb-1 text-sm font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
+      <h2 className="mb-1 text-sm font-semibold text-gray-500 dark:text-gray-400">
         {title}
       </h2>
       <p className="mb-3 text-xs text-gray-400 dark:text-gray-500">

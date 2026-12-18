@@ -1217,9 +1217,7 @@ export function TimeTrackingBar() {
           })}
         >
           {/* Mobil: uret skjules, så kundevælgeren har plads (farven viser status) */}
-          <div
-            className={`relative hidden sm:block ${isRunning ? "animate-pulse" : ""}`}
-          >
+          <div className="relative hidden sm:block">
             <Clock
               className={`h-4 w-4 sm:h-5 sm:w-5 shrink-0 transition-colors duration-300 ${
                 isRunning
@@ -1232,7 +1230,7 @@ export function TimeTrackingBar() {
             />
             {isRunning && (
               <span
-                className="absolute -top-0.5 -right-0.5 h-2 w-2 rounded-full bg-green-500 animate-ping"
+                className="absolute -top-0.5 -right-0.5 h-2 w-2 rounded-full bg-tt-gran motion-safe:animate-pulse"
                 aria-hidden="true"
               />
             )}
@@ -1251,8 +1249,8 @@ export function TimeTrackingBar() {
           </span>
           {/* Milestone badge */}
           {recentMilestone && (
-            <span className="hidden sm:inline-flex items-center gap-1 rounded-full bg-green-100 dark:bg-green-900/30 px-2 py-0.5 text-xs font-medium text-green-700 dark:text-green-300 animate-in fade-in slide-in-from-left-2 duration-300">
-              🎉 {recentMilestone}
+            <span className="hidden sm:inline-flex items-center gap-1 rounded-full bg-tt-gran-lys px-2 py-0.5 text-xs font-medium text-tt-gran animate-in fade-in duration-200">
+              {recentMilestone}
             </span>
           )}
           {/* Keyboard shortcut hint */}

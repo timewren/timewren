@@ -321,9 +321,9 @@ export function usePortalFormat(currency: DemoCurrency = "DKK") {
 export const portalTable = {
   wrap: "overflow-x-auto rounded-xl border border-gray-200/80 bg-white dark:border-gray-800 dark:bg-gray-900",
   table: "w-full text-sm",
-  th: "px-4 py-2 text-left text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400",
+  th: "px-4 py-2 text-left text-xs font-semibold text-gray-500 dark:text-gray-400",
   thRight:
-    "px-4 py-2 text-right text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400",
+    "px-4 py-2 text-right text-xs font-semibold text-gray-500 dark:text-gray-400",
   headRow: "border-b border-gray-200 dark:border-gray-800",
   row: "border-b border-gray-100 last:border-b-0 hover:bg-gray-50 dark:border-gray-800/50 dark:hover:bg-gray-800/50",
   td: "px-4 py-2.5 text-gray-900 dark:text-white",

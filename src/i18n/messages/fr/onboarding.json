@@ -100,7 +100,7 @@
     "saveContinue": "Enregistrer et continuer"
   },
   "complete": {
-    "title": "Bienvenue dans {brand} ! 🎉",
+    "title": "Bienvenue dans {brand} !",
     "subtitle": "Votre compte est configuré et prêt à l'emploi",
     "founding": "{label} : {percent} % de remise à vie",
     "account": "Votre compte",
@@ -198,7 +198,7 @@
     "clientCreated": "Client et projet créés",
     "clientFailed": "Impossible de créer le client et le projet",
     "continueFailed": "Impossible de continuer",
-    "finished": "Configuration terminée ! 🎉",
+    "finished": "Configuration terminée !",
     "finishFailed": "Impossible de terminer la configuration",
     "step": {
       "subscription": "Essai",
@@ -208,11 +208,11 @@
       "complete": "Terminé"
     },
     "member": {
-      "title": "Bienvenue dans l'équipe ! 👋",
+      "title": "Bienvenue dans l'équipe !",
       "intro": "Vous faites partie d'une organisation qui a déjà configuré l'abonnement et les informations de l'entreprise : vous pouvez donc vous y mettre tout de suite.",
       "item1": "⏱️ Lancez un chronomètre ou saisissez du temps sur un projet",
-      "item2": "📋 Retrouvez vos tâches et projets dans la barre latérale",
-      "item3": "📅 Utilisez la feuille de temps hebdomadaire pour remplir toute la semaine",
+      "item2": "Retrouvez vos tâches et projets dans la barre latérale",
+      "item3": "Utilisez la feuille de temps hebdomadaire pour remplir toute la semaine",
       "working": "Préparation…",
       "go": "Aller au tableau de bord"
     }
@@ -245,7 +245,7 @@
     "seats": "Utilisateurs",
     "fewerSeats": "Moins d'utilisateurs",
     "moreSeats": "Plus d'utilisateurs",
-    "mostPopular": "LE PLUS POPULAIRE",
+    "mostPopular": "Le plus populaire",
     "monthly": "Mensuel",
     "monthlyNote": "Flexible, arrêtez quand vous voulez. HT.",
     "twoMonthsFreeBadge": "2 MOIS OFFERTS",

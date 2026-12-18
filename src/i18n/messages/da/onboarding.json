@@ -100,7 +100,7 @@
     "saveContinue": "Gem og fortsæt"
   },
   "complete": {
-    "title": "Velkommen til {brand}! 🎉",
+    "title": "Velkommen til {brand}",
     "subtitle": "Din konto er nu sat op og klar til brug",
     "founding": "{label}: {percent} % rabat for altid",
     "account": "Din konto",
@@ -198,7 +198,7 @@
     "clientCreated": "Kunde og projekt oprettet",
     "clientFailed": "Kunne ikke oprette kunde og projekt",
     "continueFailed": "Kunne ikke fortsætte",
-    "finished": "Onboarding fuldført! 🎉",
+    "finished": "Onboarding fuldført",
     "finishFailed": "Kunne ikke fuldføre onboarding",
     "step": {
       "subscription": "Prøveperiode",
@@ -208,11 +208,11 @@
       "complete": "Færdig"
     },
     "member": {
-      "title": "Velkommen til teamet! 👋",
+      "title": "Velkommen til teamet",
       "intro": "Du er medlem af en organisation, der allerede har sat abonnement og virksomhedsoplysninger op, så du er klar med det samme.",
       "item1": "⏱️ Start en timer eller registrér tid på et projekt",
-      "item2": "📋 Se dine opgaver og projekter i sidemenuen",
-      "item3": "📅 Brug uge-timesedlen til at udfylde hele ugen",
+      "item2": "Se dine opgaver og projekter i sidemenuen",
+      "item3": "Brug uge-timesedlen til at udfylde hele ugen",
       "working": "Gør klar…",
       "go": "Gå til dashboardet"
     }
@@ -247,10 +247,10 @@
     "seats": "Pladser",
     "fewerSeats": "Færre pladser",
     "moreSeats": "Flere pladser",
-    "mostPopular": "MEST POPULÆR",
+    "mostPopular": "Mest populær",
     "monthly": "Månedlig",
     "monthlyNote": "Fleksibel, stop når du vil. Ekskl. moms.",
-    "twoMonthsFreeBadge": "2 MDR GRATIS",
+    "twoMonthsFreeBadge": "2 mdr. gratis",
     "yearly": "Årlig",
     "yearlyNote": "2 måneder gratis. Ekskl. moms.",
     "continueMonthly": "Vælg månedlig og fortsæt",

@@ -103,7 +103,7 @@ function AttributionSection() {
         )}
         {data.topCampaigns.length > 0 && (
           <div className="mt-5 border-t border-gray-100 pt-4">
-            <h3 className="mb-2 text-xs font-medium uppercase tracking-wider text-gray-500">
+            <h3 className="mb-2 text-xs font-medium text-gray-500">
               Top kampagner
             </h3>
             <ul className="space-y-1 text-sm">
@@ -186,9 +186,7 @@ function JourneySection() {
               const colors = STAGE_COLORS[stage.key] ?? STAGE_COLORS.brand_new;
               return (
                 <div key={`drill-${stage.key}`}>
-                  <h3
-                    className={`mb-2 text-xs font-medium uppercase tracking-wider ${colors.text}`}
-                  >
+                  <h3 className={`mb-2 text-xs font-medium ${colors.text}`}>
                     {stage.label} ({stage.count})
                   </h3>
                   <ul className="divide-y divide-gray-50 text-sm">

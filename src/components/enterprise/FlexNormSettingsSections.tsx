@@ -46,7 +46,7 @@ function Section({
     >
       <h3
         id={id}
-        className="mb-4 text-sm font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400"
+        className="mb-4 text-sm font-semibold text-gray-500 dark:text-gray-400"
       >
         {title}
       </h3>

@@ -34,7 +34,7 @@
     "title": "Stav integrací",
     "description": "Stav všech tvých připojení: poslední synchronizace, chyby a vypršené tokeny",
     "notConnected": "Nepřipojeno",
-    "tokenExpired": "⚠ Platnost tokenu vypršela. Připoj znovu",
+    "tokenExpired": "Platnost tokenu vypršela. Připoj znovu",
     "lastSync": "Poslední synchronizace: {operation} ({status}) {date}",
     "noSyncYet": "Zatím žádná synchronizace",
     "error": "Chyba: {message}",
@@ -42,14 +42,14 @@
     "webhooks": "Webhooky",
     "noWebhooks": "Žádné webhooky nejsou vytvořeny",
     "webhooksActive": "Aktivních: {active} z {total}",
-    "webhooksAutoDisabled": "⚠ Automaticky vypnuto po opakovaných chybách: {count}",
+    "webhooksAutoDisabled": "Automaticky vypnuto po opakovaných chybách: {count}",
     "webhooksFailing": "S trvajícími chybami: {count}",
     "webhooksLastFailure": "Poslední chyba: {event} {date}",
     "email": "E-mail (IMAP)",
     "syncOff": "Synchronizace je vypnutá",
     "emailLastSync": "Poslední synchronizace: {date}",
     "never": "nikdy",
-    "failuresInRow": "⚠ Chyb za sebou: {count}",
+    "failuresInRow": "Chyb za sebou: {count}",
     "calendar": "Google Calendar",
     "account": "Účet: {account}",
     "unknown": "neznámo",
@@ -121,7 +121,7 @@
   "index": {
     "title": "Integrace",
     "description": "Importuj data a propoj {brand} s dalšími službami",
-    "healthLink": "🩺 Stav integrací: stav, poslední synchronizace a chyby všech připojení",
+    "healthLink": "Stav integrací: stav, poslední synchronizace a chyby všech připojení",
     "healthCta": "Zobrazit stav →",
     "importData": "Import dat",
     "timeTracking": "Evidence času",
@@ -250,7 +250,7 @@
     "tags": "Štítky",
     "mergedAuto": "Sloučeno automaticky",
     "startImport": "Spustit import",
-    "conflicts": "{count, plural, one {⚠ # konflikt} few {⚠ # konflikty} many {⚠ # konfliktu} other {⚠ # konfliktů}}",
+    "conflicts": "{count, plural, one {# konflikt} few {# konflikty} many {# konfliktu} other {# konfliktů}}",
     "clientConflicts": "Konflikty klientů ({count})",
     "projectConflicts": "Konflikty projektů ({count})",
     "matchesExisting": "odpovídá existujícímu: {name}",
@@ -274,6 +274,6 @@
     "resClients": "✓ Vytvořeno klientů: {imported}, sloučeno: {merged}",
     "resProjects": "✓ Vytvořeno projektů: {imported}, sloučeno: {merged}",
     "resEntries": "✓ Importováno záznamů času: {imported}{skipped, plural, =0 {} one {, přeskočeno: # (duplicity)} few {, přeskočeno: # (duplicity)} many {, přeskočeno: # (duplicity)} other {, přeskočeno: # (duplicity)}}{failed, plural, =0 {} one {, selhalo: #} few {, selhalo: #} many {, selhalo: #} other {, selhalo: #}}",
-    "warnings": "⚠ Upozornění: {count} (klikni pro detaily)"
+    "warnings": "Upozornění: {count} (klikni pro detaily)"
   }
 }

@@ -2,6 +2,7 @@ import { ArrowRight, Download } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Footer } from "@/components/Footer";
+import { mk } from "@/components/marketing/mk";
 import { Navigation } from "@/components/Navigation";
 import { appLinkHref, getMarketingUrl } from "@/lib/config";
 
@@ -29,7 +30,7 @@ export default function KlippekortSkabelonPage() {
       url: "https://timetrack.dk",
     },
     datePublished: "2026-10-11",
-    dateModified: "2026-10-11",
+    dateModified: "2026-12-18",
     mainEntityOfPage: {
       "@type": "WebPage",
       "@id": new URL("/blog/klippekort-skabelon", getMarketingUrl()).href,
@@ -68,26 +69,42 @@ export default function KlippekortSkabelonPage() {
           </div>
         </header>
 
-        <div className="prose-article mt-12 space-y-8 text-slate-700 leading-relaxed">
-          <div className="rounded-2xl border border-brand-200 bg-brand-50/50 p-6">
-            <h2 className="text-xl font-semibold text-slate-900">
-              Download klippekort-aftalen
-            </h2>
-            <p className="mt-2">
-              Word-fil med felter til parter, antal timer, timepris, gyldighed,
-              trækning, betaling og udløb. Ret den til, så den passer til dine
-              ydelser.
-            </p>
+        <section className="mt-6 rounded-2xl border border-tt-streg bg-tt-flade p-5">
+          <h2 className="text-xl font-semibold text-tt-blaek">
+            Hent gratis skabeloner til klippekort
+          </h2>
+          <p className="mt-2 text-tt-graa">
+            Tilpas aftalen i Word. Skriv de købte timer og dit forbrug i Excel,
+            så regner arket ud, hvor mange timer kunden har tilbage.
+          </p>
+          <div className="mt-4 flex flex-wrap gap-3">
             <a
               href="/skabeloner/klippekort-aftale.docx"
               download
-              className="mt-4 inline-flex items-center gap-2 rounded-lg bg-brand-600 px-5 py-2.5 font-semibold text-white hover:bg-brand-700"
+              className={`${mk.btnPrimary} gap-2`}
             >
-              <Download className="h-4 w-4" />
-              Hent skabelonen (.docx)
+              <Download aria-hidden="true" className="h-4 w-4" />
+              Hent aftalen i Word
+            </a>
+            <a
+              href="/skabeloner/klippekort-saldo.xlsx"
+              download
+              className={`${mk.btnSecondary} gap-2`}
+            >
+              <Download aria-hidden="true" className="h-4 w-4" />
+              Hent saldoarket i Excel
             </a>
           </div>
+          <p className="mt-4 text-tt-graa">
+            Vil du have timerne trukket fra automatisk?{" "}
+            <Link href="/klippekort" className={mk.link}>
+              Se, hvordan klippekort virker i TimeTrack
+            </Link>
+            .
+          </p>
+        </section>
 
+        <div className="prose-article mt-12 space-y-8 text-slate-700 leading-relaxed">
           <h2 className="text-2xl font-bold text-slate-900">
             Hvad er et klippekort i en virksomhed?
           </h2>
@@ -245,9 +262,9 @@ export default function KlippekortSkabelonPage() {
           </p>
           <Link
             href={appLinkHref("/register")}
-            className="mt-6 inline-flex items-center gap-2 rounded-xl bg-brand-600 px-8 py-4 font-semibold text-white hover:bg-brand-700"
+            className="mt-6 inline-flex min-h-11 items-center gap-2 rounded-lg bg-tt-gran px-4 py-3 font-semibold text-tt-paa-gran hover:bg-tt-gran-moerk"
           >
-            Start gratis
+            Prøv klippekort i TimeTrack
             <ArrowRight className="h-5 w-5" />
           </Link>
         </div>

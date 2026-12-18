@@ -130,6 +130,11 @@ export default function KlippekortPrisBeregnerPage() {
       faqItems={faqItems}
       relatedLinks={[
         {
+          href: "/blog/klippekort-skabelon",
+          title: "Gratis klippekortskabelon",
+          description: "Hent en aftale i Word og et saldoark i Excel.",
+        },
+        {
           href: "/klippekort",
           title: "Klippekort i TimeTrack",
           description: "Automatisk saldo, lav-saldo-advarsler og genkøb.",

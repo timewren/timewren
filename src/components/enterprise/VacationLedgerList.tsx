@@ -103,7 +103,7 @@ export function VacationLedgerList({
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
                 <thead>
-                  <tr className="text-left text-xs uppercase tracking-wide text-gray-500 dark:text-gray-400">
+                  <tr className="text-left text-xs text-gray-500 dark:text-gray-400">
                     <th className="pb-2 pr-3 font-medium">{t("colDate")}</th>
                     <th className="pb-2 pr-3 font-medium">{t("colYear")}</th>
                     <th className="pb-2 pr-3 font-medium">{t("colPool")}</th>

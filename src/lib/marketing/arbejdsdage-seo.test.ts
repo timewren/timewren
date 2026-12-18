@@ -153,9 +153,16 @@ describe("titler og meta", () => {
     expect(new Set(all.map((m) => m.path)).size).toBe(all.length);
   });
 
+  it("trækker kun de seks helligdage på hverdage fra i 2027", () => {
+    expect(workdaysByMonth(2027).map((m) => m.workdays)).toEqual([
+      20, 20, 20, 22, 19, 22, 22, 22, 22, 21, 22, 23,
+    ]);
+    expect(arbejdsdageYearMeta(2027).title).toContain("255 dage");
+  });
+
   it("har tallet i titlen", () => {
     expect(arbejdsdageYearMeta(2026).title).toBe(
-      "Arbejdsdage 2026: 254 dage (1.879,6 timer ved 37 t/uge)",
+      "Arbejdsdage 2026: 254 dage fordelt på måneder",
     );
     expect(arbejdsdageMonthMeta(2026, 9).title).toBe(
       "Arbejdsdage oktober 2026: 22 dage (162,8 timer ved 37 t/uge)",

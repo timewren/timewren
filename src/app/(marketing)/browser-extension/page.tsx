@@ -281,7 +281,7 @@ export default function BrowserExtensionPage() {
                 href={CWS_URL}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-2 rounded-xl bg-brand-600 px-8 py-4 font-semibold text-white transition-all hover:bg-brand-700 hover:shadow-lg"
+                className="inline-flex items-center gap-2 rounded-xl bg-brand-600 px-8 py-4 font-semibold text-white transition hover:bg-brand-700 hover:shadow-lg"
               >
                 <Download className="h-5 w-5" />
                 Tilføj til Chrome

@@ -1,7 +1,7 @@
 // src/app/dashboard/reports/_components/ReportStatsStrip.tsx
 "use client";
 import type { LucideIcon } from "lucide-react";
-import { BarChart3, Clock, DollarSign, TrendingUp } from "lucide-react";
+import { Banknote, BarChart3, Clock, TrendingUp } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { formatCurrency } from "@/lib/format";
 import { formatReportHours } from "@/lib/reports/columns";
@@ -19,25 +19,25 @@ const STAT_DEFINITIONS: StatDefinition[] = [
     labelKey: "stats.totalHours",
     icon: Clock,
     color: "text-tt-graa",
-    bgColor: "bg-blue-50 dark:bg-blue-950/40",
+    bgColor: "bg-tt-flade",
   },
   {
     labelKey: "stats.billable",
     icon: BarChart3,
     color: "text-tt-graa",
-    bgColor: "bg-emerald-50 dark:bg-emerald-950/40",
+    bgColor: "bg-tt-flade",
   },
   {
     labelKey: "stats.revenue",
-    icon: DollarSign,
+    icon: Banknote,
     color: "text-tt-graa",
-    bgColor: "bg-violet-50 dark:bg-violet-950/40",
+    bgColor: "bg-tt-flade",
   },
   {
     labelKey: "stats.avgDaily",
     icon: TrendingUp,
-    color: "text-amber-600 dark:text-amber-400",
-    bgColor: "bg-amber-50 dark:bg-amber-950/40",
+    color: "text-tt-graa",
+    bgColor: "bg-tt-flade",
   },
 ];
 
@@ -89,7 +89,7 @@ export function ReportStatsStrip({ data, isLoading }: Props) {
               <Icon className={`h-4 w-4 ${stat.color}`} />
             </div>
             <div className="min-w-0">
-              <p className="text-[11px] font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400">
+              <p className="text-[11px] font-medium text-gray-500 dark:text-gray-400">
                 {t(stat.labelKey)}
               </p>
               {isLoading ? (

@@ -248,7 +248,7 @@ export default function FeaturesPage() {
         <div className="mx-auto flex max-w-md flex-col gap-3">
           <Link
             href="/#get-started"
-            className="inline-flex items-center justify-center gap-2 rounded-xl bg-brand-600 px-8 py-4 font-semibold text-white transition-all hover:bg-brand-700 hover:shadow-lg"
+            className="inline-flex items-center justify-center gap-2 rounded-xl bg-brand-600 px-8 py-4 font-semibold text-white transition hover:bg-brand-700 hover:shadow-lg"
           >
             Start gratis
           </Link>
@@ -371,7 +371,7 @@ export default function FeaturesPage() {
             <div className="mb-10 rounded-2xl border border-brand-200/60 bg-brand-50 p-8">
               <div className="mb-2 flex items-center gap-2">
                 <Brain className="h-6 w-6 text-brand-600" />
-                <span className="text-sm font-semibold uppercase tracking-wide text-brand-600">
+                <span className="text-sm font-semibold text-brand-600">
                   Differentiator
                 </span>
               </div>
@@ -673,7 +673,7 @@ export default function FeaturesPage() {
             <div className="mb-10 rounded-2xl border border-emerald-200/60 bg-emerald-50 p-8">
               <div className="mb-2 flex items-center gap-2">
                 <Download className="h-6 w-6 text-emerald-600" />
-                <span className="text-sm font-semibold uppercase tracking-wide text-emerald-600">
+                <span className="text-sm font-semibold text-emerald-600">
                   Skift uden besvær
                 </span>
               </div>

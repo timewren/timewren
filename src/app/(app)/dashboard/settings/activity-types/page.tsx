@@ -75,7 +75,7 @@ function ColorSwatches({
             onClick={() => onSelect(c)}
             aria-pressed={selected}
             aria-label={colorOptionLabel(c)}
-            className={`h-7 w-7 rounded-full transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-fokus ${
+            className={`h-7 w-7 rounded-full transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-fokus ${
               selected
                 ? "ring-2 ring-gray-500 ring-offset-2 dark:ring-gray-300 dark:ring-offset-gray-900"
                 : ""

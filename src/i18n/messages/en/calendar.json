@@ -13,7 +13,7 @@
     "minute": "m"
   },
   "reconnect": {
-    "synced": "Calendar synced!",
+    "synced": "Calendar synced",
     "syncFailed": "Sync failed",
     "disconnected": "Calendar connection lost",
     "syncError": "Calendar sync failed",
@@ -172,7 +172,7 @@
     "modeSuggestDesc": "Show suggestions after past meetings, which you approve with one click",
     "modeAuto": "Fully automatic",
     "modeAutoDesc": "Past meetings are logged automatically as time",
-    "doneTitle": "Calendar is set up!",
+    "doneTitle": "Calendar is set up",
     "syncing": "Syncing your events...",
     "synced": "{count, plural, one {# event synced} other {# events synced}}",
     "settingsSaved": "Your settings have been saved",

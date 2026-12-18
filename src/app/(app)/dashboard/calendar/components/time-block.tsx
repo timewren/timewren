@@ -151,7 +151,7 @@ export function TimeBlockComponent({
           }
         }}
         style={{ ...clientColorStyle, ...taskBorderStyle }}
-        className={`h-full w-full overflow-hidden rounded-md px-2 py-1 text-left text-xs shadow-sm transition-all ${
+        className={`h-full w-full overflow-hidden rounded-md px-2 py-1 text-left text-xs shadow-sm transition ${
           isEvent
             ? hasLinked
               ? "border border-green-200 bg-green-50 text-green-900 dark:border-green-800 dark:bg-green-950/60 dark:text-green-200"

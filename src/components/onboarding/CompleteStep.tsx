@@ -238,7 +238,7 @@ export function CompleteStep({
         <div className="grid gap-3 sm:grid-cols-2 md:grid-cols-3">
           <a
             href="/dashboard/time"
-            className="group flex items-center gap-3 rounded-xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 p-4 transition-all hover:border-brand-500 dark:hover:border-brand-600"
+            className="group flex items-center gap-3 rounded-xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 p-4 transition hover:border-brand-500 dark:hover:border-brand-600"
           >
             <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-brand-100 transition-colors group-hover:bg-brand-200">
               <Clock className="h-5 w-5 text-brand-600 dark:text-brand-400" />
@@ -251,7 +251,7 @@ export function CompleteStep({
 
           <a
             href="/dashboard/klippekort/new"
-            className="group flex items-center gap-3 rounded-xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 p-4 transition-all hover:border-brand-500 dark:hover:border-brand-600"
+            className="group flex items-center gap-3 rounded-xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 p-4 transition hover:border-brand-500 dark:hover:border-brand-600"
           >
             <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-brand-100 transition-colors group-hover:bg-brand-200">
               <Ticket className="h-5 w-5 text-brand-600 dark:text-brand-400" />
@@ -266,7 +266,7 @@ export function CompleteStep({
 
           <a
             href="/dashboard/reports"
-            className="group flex items-center gap-3 rounded-xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 p-4 transition-all hover:border-brand-500 dark:hover:border-brand-600"
+            className="group flex items-center gap-3 rounded-xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 p-4 transition hover:border-brand-500 dark:hover:border-brand-600"
           >
             <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-green-100 transition-colors group-hover:bg-green-200">
               <ChartBar className="h-5 w-5 text-green-600" />

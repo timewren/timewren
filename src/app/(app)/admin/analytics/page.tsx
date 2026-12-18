@@ -372,22 +372,22 @@ export default function AnalyticsPage() {
                 <table className="w-full">
                   <thead className="bg-gray-50">
                     <tr>
-                      <th className="px-4 py-3 text-left text-xs font-medium uppercase text-gray-500">
+                      <th className="px-4 py-3 text-left text-xs font-medium text-gray-500">
                         #
                       </th>
-                      <th className="px-4 py-3 text-left text-xs font-medium uppercase text-gray-500">
+                      <th className="px-4 py-3 text-left text-xs font-medium text-gray-500">
                         Bruger
                       </th>
-                      <th className="px-4 py-3 text-left text-xs font-medium uppercase text-gray-500">
+                      <th className="px-4 py-3 text-left text-xs font-medium text-gray-500">
                         Sessions
                       </th>
-                      <th className="px-4 py-3 text-left text-xs font-medium uppercase text-gray-500">
+                      <th className="px-4 py-3 text-left text-xs font-medium text-gray-500">
                         Tidsposter
                       </th>
-                      <th className="px-4 py-3 text-left text-xs font-medium uppercase text-gray-500">
+                      <th className="px-4 py-3 text-left text-xs font-medium text-gray-500">
                         Opgaver
                       </th>
-                      <th className="px-4 py-3 text-left text-xs font-medium uppercase text-gray-500">
+                      <th className="px-4 py-3 text-left text-xs font-medium text-gray-500">
                         Score
                       </th>
                     </tr>

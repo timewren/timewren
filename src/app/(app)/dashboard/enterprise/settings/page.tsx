@@ -177,7 +177,7 @@ function SettingsSection({
 }) {
   return (
     <section className="rounded-lg border border-gray-200 bg-white p-6 dark:border-gray-700 dark:bg-gray-800">
-      <h3 className="mb-4 text-sm font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">
+      <h3 className="mb-4 text-sm font-semibold text-gray-500 dark:text-gray-400">
         {title}
       </h3>
       {children}
@@ -1103,7 +1103,7 @@ function ActivityTypesSection() {
               <span className="min-w-32 flex-1 text-sm text-gray-900 dark:text-gray-100">
                 {ty.name}
                 {ty.isDefault && (
-                  <span className="ml-2 text-[10px] uppercase tracking-wide text-gray-400">
+                  <span className="ml-2 text-[10px] text-gray-400">
                     {t("default")}
                   </span>
                 )}

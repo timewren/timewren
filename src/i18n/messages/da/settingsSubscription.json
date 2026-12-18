@@ -58,10 +58,10 @@
     "planChangedYearly": "Plan ændret til årlig",
     "planChangedMonthly": "Plan ændret til månedlig",
     "canceled": "Abonnement annulleret. Det forbliver aktivt til periodens udløb.",
-    "reactivated": "Abonnement genaktiveret!",
+    "reactivated": "Abonnement genaktiveret",
     "trialRequested": "Anmodning sendt! Vi vender tilbage hurtigst muligt.",
     "trialRequestFailed": "Kunne ikke sende anmodningen. Prøv igen.",
-    "paymentMethodAdded": "Betalingsmetode tilføjet!",
+    "paymentMethodAdded": "Betalingsmetode tilføjet",
     "seatsUpdated": "Pladser opdateret! Det kan tage et øjeblik før ændringen vises.",
     "paymentCanceled": "Betaling annulleret"
   },
@@ -95,7 +95,7 @@
     "titleReturn": "Dit afkast med {brand}",
     "titleActivity": "Din aktivitet i {brand}",
     "spent": "Brugt på {brand}",
-    "freeSoFar": "Gratis indtil nu!",
+    "freeSoFar": "Gratis indtil nu",
     "trackedValue": "Værdi af registreret tid",
     "invoicedTotal": "Faktureret total",
     "return": "Afkast"

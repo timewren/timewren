@@ -227,7 +227,7 @@
       "h4": "4 timmar",
       "h8": "8 timmar"
     },
-    "milestoneReached": "🎉 {label} registrerat!",
+    "milestoneReached": "{label} registrerat!",
     "milestoneHint": "Bra jobbat, fortsätt så!",
     "documentTitle": "{brand} - Tid som räknas",
     "addedHours": "{count, plural, one {# timme} other {# timmar}}",

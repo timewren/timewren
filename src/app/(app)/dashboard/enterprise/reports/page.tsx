@@ -562,7 +562,7 @@ function ReportsPageContent() {
               key={g.label}
               className="rounded-lg border border-gray-200 p-3 dark:border-gray-700"
             >
-              <div className="mb-1 text-xs font-semibold uppercase text-gray-500">
+              <div className="mb-1 text-xs font-semibold text-gray-500">
                 {tr(`groups.${GROUP_KEYS[gi] ?? g.label}`)}
               </div>
               <div className="space-y-1">

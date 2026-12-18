@@ -91,7 +91,7 @@ export function OrgNotificationPreferences() {
         {NOTIFICATION_GROUPS.filter((g) => g !== "digest").map((group) => (
           <div key={group}>
             <div className="mb-3">
-              <h3 className="text-sm font-medium text-gray-700 dark:text-gray-300 uppercase tracking-wide">
+              <h3 className="text-sm font-medium text-gray-700 dark:text-gray-300">
                 {t(`groups.${group}`)}
               </h3>
               <p className="text-xs text-gray-500 dark:text-gray-400">

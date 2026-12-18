@@ -69,7 +69,7 @@ export function SaveTemplateDialog({ open, config, onClose, onSaved }: Props) {
           <div>
             <label
               htmlFor="save-template-name"
-              className="mb-1 block text-[11px] font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400"
+              className="mb-1 block text-[11px] font-medium text-gray-500 dark:text-gray-400"
             >
               {t("saveTemplate.name")}
             </label>
@@ -85,7 +85,7 @@ export function SaveTemplateDialog({ open, config, onClose, onSaved }: Props) {
           <div>
             <label
               htmlFor="save-template-description"
-              className="mb-1 block text-[11px] font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400"
+              className="mb-1 block text-[11px] font-medium text-gray-500 dark:text-gray-400"
             >
               {t("saveTemplate.description")}
             </label>

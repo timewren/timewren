@@ -100,7 +100,7 @@
     "saveContinue": "Speichern und weiter"
   },
   "complete": {
-    "title": "Willkommen bei {brand}! 🎉",
+    "title": "Willkommen bei {brand}!",
     "subtitle": "Dein Konto ist jetzt eingerichtet und einsatzbereit",
     "founding": "{label}: {percent} % Rabatt für immer",
     "account": "Dein Konto",
@@ -198,7 +198,7 @@
     "clientCreated": "Kunde und Projekt angelegt",
     "clientFailed": "Kunde und Projekt konnten nicht angelegt werden",
     "continueFailed": "Fortfahren nicht möglich",
-    "finished": "Einrichtung abgeschlossen! 🎉",
+    "finished": "Einrichtung abgeschlossen!",
     "finishFailed": "Einrichtung konnte nicht abgeschlossen werden",
     "step": {
       "subscription": "Testphase",
@@ -208,11 +208,11 @@
       "complete": "Fertig"
     },
     "member": {
-      "title": "Willkommen im Team! 👋",
+      "title": "Willkommen im Team!",
       "intro": "Du bist Mitglied einer Organisation, die Abonnement und Firmendaten bereits eingerichtet hat, also kannst du sofort loslegen.",
       "item1": "⏱️ Starte einen Timer oder erfasse Zeit auf einem Projekt",
-      "item2": "📋 Sieh deine Aufgaben und Projekte in der Seitenleiste",
-      "item3": "📅 Nutze den Wochenstundenzettel, um die ganze Woche auszufüllen",
+      "item2": "Sieh deine Aufgaben und Projekte in der Seitenleiste",
+      "item3": "Nutze den Wochenstundenzettel, um die ganze Woche auszufüllen",
       "working": "Wird vorbereitet…",
       "go": "Zum Dashboard"
     }
@@ -245,7 +245,7 @@
     "seats": "Plätze",
     "fewerSeats": "Weniger Plätze",
     "moreSeats": "Mehr Plätze",
-    "mostPopular": "AM BELIEBTESTEN",
+    "mostPopular": "Am beliebtesten",
     "monthly": "Monatlich",
     "monthlyNote": "Flexibel, jederzeit kündbar. Zzgl. MwSt.",
     "twoMonthsFreeBadge": "2 MONATE GRATIS",

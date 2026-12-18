@@ -132,7 +132,7 @@ export default function TeamLivePage() {
 
       {idle.length > 0 && (
         <section className="space-y-1">
-          <h2 className="px-1 font-medium text-gray-400 text-xs uppercase tracking-wide dark:text-gray-500">
+          <h2 className="px-1 font-medium text-gray-400 text-xs dark:text-gray-500">
             {t("inactive")}
           </h2>
           {idle.map((r) => (

@@ -211,16 +211,16 @@ export function SecurityView() {
               <table className="min-w-full divide-y divide-gray-100 text-sm">
                 <thead className="bg-gray-50">
                   <tr>
-                    <th className="px-3 py-2 text-left text-xs font-medium uppercase tracking-wider text-gray-500">
+                    <th className="px-3 py-2 text-left text-xs font-medium text-gray-500">
                       Tidspunkt
                     </th>
-                    <th className="px-3 py-2 text-left text-xs font-medium uppercase tracking-wider text-gray-500">
+                    <th className="px-3 py-2 text-left text-xs font-medium text-gray-500">
                       Bruger
                     </th>
-                    <th className="px-3 py-2 text-left text-xs font-medium uppercase tracking-wider text-gray-500">
+                    <th className="px-3 py-2 text-left text-xs font-medium text-gray-500">
                       IP
                     </th>
-                    <th className="px-3 py-2 text-left text-xs font-medium uppercase tracking-wider text-gray-500">
+                    <th className="px-3 py-2 text-left text-xs font-medium text-gray-500">
                       Enhed
                     </th>
                   </tr>
@@ -263,13 +263,13 @@ export function SecurityView() {
               <table className="min-w-full divide-y divide-gray-100 text-sm">
                 <thead className="bg-gray-50">
                   <tr>
-                    <th className="px-3 py-2 text-left text-xs font-medium uppercase tracking-wider text-gray-500">
+                    <th className="px-3 py-2 text-left text-xs font-medium text-gray-500">
                       IP
                     </th>
-                    <th className="px-3 py-2 text-right text-xs font-medium uppercase tracking-wider text-gray-500">
+                    <th className="px-3 py-2 text-right text-xs font-medium text-gray-500">
                       Logins
                     </th>
-                    <th className="px-3 py-2 text-right text-xs font-medium uppercase tracking-wider text-gray-500">
+                    <th className="px-3 py-2 text-right text-xs font-medium text-gray-500">
                       Unikke brugere
                     </th>
                   </tr>

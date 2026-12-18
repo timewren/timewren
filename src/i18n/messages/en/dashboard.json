@@ -255,7 +255,7 @@
       "last8": "Last 8 weeks",
       "less": "Less",
       "more": "More",
-      "msgHigh": "Fantastic! You have worked 7+ days in a row. Keep up the good work!",
+      "msgHigh": "You have worked 7 or more days in a row",
       "msgMid": "Well done! Keep the momentum going.",
       "msgLow": "You are on your way! Build a strong work routine.",
       "streakDay": "day in a row"
@@ -420,7 +420,7 @@
       "title": "Weekly goal",
       "loadFailed": "Could not load the weekly goal",
       "trackTime": "Track time",
-      "reached": "Goal reached!",
+      "reached": "Goal reached",
       "onTrack": "On track",
       "behind": "Behind",
       "remaining": "<b>{time}</b> left",

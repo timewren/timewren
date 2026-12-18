@@ -189,7 +189,7 @@ export function GenerateFromTimeEntriesModal({
                     {/* Project breakdown */}
                     {summary.projects.length > 0 && (
                       <div className="mt-3 border-t border-gray-100 pt-3 dark:border-gray-700">
-                        <p className="mb-2 text-xs font-medium uppercase text-gray-500 dark:text-gray-400">
+                        <p className="mb-2 text-xs font-medium text-gray-500 dark:text-gray-400">
                           {t("generate.projects")}
                         </p>
                         <div className="space-y-1">

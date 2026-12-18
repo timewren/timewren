@@ -46,7 +46,9 @@ export default async function AppLayout({
     // Flag fra, eller timetrack-host: præcis som før.
     return (
       <DocumentLayout locale={locale} demoCurrency={demoCurrency}>
-        {children}
+        <div data-app-shell className="contents">
+          {children}
+        </div>
       </DocumentLayout>
     );
   }
@@ -58,7 +60,9 @@ export default async function AppLayout({
       colors={rb.host.colors}
       plausibleScriptUrl={rb.host.plausibleScriptUrl}
     >
-      {children}
+      <div data-app-shell className="contents">
+        {children}
+      </div>
     </DocumentLayout>
   );
 }

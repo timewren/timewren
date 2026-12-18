@@ -122,7 +122,7 @@ export function NotificationSettingsSection() {
 
   return (
     <section className="rounded-lg border border-gray-200 bg-white p-6 dark:border-gray-700 dark:bg-gray-800">
-      <h3 className="mb-1 flex items-center gap-2 text-sm font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">
+      <h3 className="mb-1 flex items-center gap-2 text-sm font-semibold text-gray-500 dark:text-gray-400">
         <Bell className="h-4 w-4" />
         {t("title")}
       </h3>
@@ -134,7 +134,7 @@ export function NotificationSettingsSection() {
       <div className="overflow-x-auto">
         <table className="w-full text-sm">
           <thead>
-            <tr className="border-b border-gray-200 text-left text-xs uppercase tracking-wide text-gray-500 dark:border-gray-700 dark:text-gray-400">
+            <tr className="border-b border-gray-200 text-left text-xs text-gray-500 dark:border-gray-700 dark:text-gray-400">
               <th className="py-2 pr-4 font-medium">{t("event")}</th>
               {NOTIFICATION_CHANNELS.map((c) => (
                 <th key={c} className="px-2 py-2 text-center font-medium">

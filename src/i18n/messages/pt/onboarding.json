@@ -100,7 +100,7 @@
     "saveContinue": "Guardar e continuar"
   },
   "complete": {
-    "title": "Bem-vindo ao {brand}! 🎉",
+    "title": "Bem-vindo ao {brand}!",
     "subtitle": "A tua conta está configurada e pronta a usar",
     "founding": "{label}: {percent}% de desconto para sempre",
     "account": "A tua conta",
@@ -198,7 +198,7 @@
     "clientCreated": "Cliente e projeto criados",
     "clientFailed": "Não foi possível criar o cliente e o projeto",
     "continueFailed": "Não foi possível continuar",
-    "finished": "Introdução concluída! 🎉",
+    "finished": "Introdução concluída!",
     "finishFailed": "Não foi possível concluir a introdução",
     "step": {
       "subscription": "Teste",
@@ -208,11 +208,11 @@
       "complete": "Concluído"
     },
     "member": {
-      "title": "Bem-vindo à equipa! 👋",
+      "title": "Bem-vindo à equipa!",
       "intro": "Fazes parte de uma organização que já configurou a subscrição e os dados da empresa, por isso estás pronto para começar de imediato.",
       "item1": "⏱️ Inicia um cronómetro ou regista tempo num projeto",
-      "item2": "📋 Vê as tuas tarefas e projetos na barra lateral",
-      "item3": "📅 Usa a folha de horas semanal para preencher a semana inteira",
+      "item2": "Vê as tuas tarefas e projetos na barra lateral",
+      "item3": "Usa a folha de horas semanal para preencher a semana inteira",
       "working": "A preparar…",
       "go": "Ir para o painel"
     }
@@ -245,7 +245,7 @@
     "seats": "Lugares",
     "fewerSeats": "Menos lugares",
     "moreSeats": "Mais lugares",
-    "mostPopular": "MAIS POPULAR",
+    "mostPopular": "Mais popular",
     "monthly": "Mensal",
     "monthlyNote": "Flexível, pára quando quiseres. Sem IVA.",
     "twoMonthsFreeBadge": "2 MESES GRÁTIS",

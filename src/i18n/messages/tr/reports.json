@@ -15,10 +15,10 @@
   },
   "stats": {
     "label": "Rapor ana rakamları",
-    "totalHours": "TOPLAM SAAT",
-    "billable": "FATURALANABİLİR",
-    "revenue": "GELİR",
-    "avgDaily": "GÜNLÜK ORT."
+    "totalHours": "Toplam saat",
+    "billable": "Faturalanabilir",
+    "revenue": "Gelir",
+    "avgDaily": "Günlük ort."
   },
   "saveTemplate": {
     "saved": "Şablon kaydedildi",
@@ -186,10 +186,10 @@
     "chooseDatesHint": "Raporu görmek için iki tarihi de gir",
     "empty": "Zaman kaydı bulunamadı",
     "emptyHint": "Başka bir dönem dene veya filtreleri kaldır",
-    "cardTotalHours": "TOPLAM SAAT",
-    "cardRevenue": "GELİR",
-    "cardInvoiced": "FATURALANAN",
-    "cardNotInvoiced": "FAT. DEĞİL",
+    "cardTotalHours": "Toplam saat",
+    "cardRevenue": "Gelir",
+    "cardInvoiced": "Faturalanan",
+    "cardNotInvoiced": "Fat. değil",
     "groupedBy": "Gruplanmış ({group})",
     "byClient": "müşteri",
     "byClientProject": "müşteri ve proje",

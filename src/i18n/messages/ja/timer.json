@@ -227,7 +227,7 @@
       "h4": "4時間",
       "h8": "8時間"
     },
-    "milestoneReached": "🎉 {label}を記録しました！",
+    "milestoneReached": "{label}を記録しました！",
     "milestoneHint": "すばらしいです。この調子で！",
     "documentTitle": "{brand} - 価値ある時間",
     "addedHours": "{count, plural, other {#時間}}",

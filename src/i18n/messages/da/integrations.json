@@ -34,7 +34,7 @@
     "title": "Integrationssundhed",
     "description": "Status på alle dine forbindelser: sidste sync, fejl og udløbne tokens",
     "notConnected": "Ikke forbundet",
-    "tokenExpired": "⚠ Token er udløbet. Forbind igen",
+    "tokenExpired": "Token er udløbet. Forbind igen",
     "lastSync": "Sidste sync: {operation} ({status}) {date}",
     "noSyncYet": "Ingen sync endnu",
     "error": "Fejl: {message}",
@@ -42,14 +42,14 @@
     "webhooks": "Webhooks",
     "noWebhooks": "Ingen webhooks oprettet",
     "webhooksActive": "{active} aktiv(e) af {total}",
-    "webhooksAutoDisabled": "⚠ {count} auto-deaktiveret efter gentagne fejl",
+    "webhooksAutoDisabled": "{count} auto-deaktiveret efter gentagne fejl",
     "webhooksFailing": "{count} med igangværende fejl",
     "webhooksLastFailure": "Seneste fejl: {event} {date}",
     "email": "Email (IMAP)",
     "syncOff": "Sync er slået fra",
     "emailLastSync": "Sidste sync: {date}",
     "never": "aldrig",
-    "failuresInRow": "⚠ {count} fejl i træk",
+    "failuresInRow": "{count} fejl i træk",
     "calendar": "Google Kalender",
     "account": "Konto: {account}",
     "unknown": "ukendt",
@@ -121,7 +121,7 @@
   "index": {
     "title": "Integrationer",
     "description": "Importer data og forbind {brand} med andre tjenester",
-    "healthLink": "🩺 Integrationssundhed: status, sidste sync og fejl for alle forbindelser",
+    "healthLink": "Integrationssundhed: status, sidste sync og fejl for alle forbindelser",
     "healthCta": "Se status →",
     "importData": "Importér data",
     "timeTracking": "Tidsregistrering",
@@ -250,7 +250,7 @@
     "tags": "Tags",
     "mergedAuto": "Flettes automatisk",
     "startImport": "Start import",
-    "conflicts": "{count, plural, one {⚠ # konflikt} other {⚠ # konflikter}}",
+    "conflicts": "{count, plural, one {# konflikt} other {# konflikter}}",
     "clientConflicts": "Kundekonflikter ({count})",
     "projectConflicts": "Projekt-konflikter ({count})",
     "matchesExisting": "matcher eksisterende: {name}",
@@ -274,6 +274,6 @@
     "resClients": "✓ {imported} kunder oprettet, {merged} flettet",
     "resProjects": "✓ {imported} projekter oprettet, {merged} flettet",
     "resEntries": "✓ {imported} tidsregistreringer importeret{skipped, plural, =0 {} other {, # sprunget over (duplikater)}}{failed, plural, =0 {} other {, # fejlede}}",
-    "warnings": "⚠ {count} advarsler (klik for detaljer)"
+    "warnings": "{count} advarsler (klik for detaljer)"
   }
 }

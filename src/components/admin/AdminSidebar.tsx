@@ -48,7 +48,7 @@ export function AdminSidebar({
 
   return (
     <aside
-      className={`flex h-screen flex-col border-r border-gray-200 bg-white transition-all duration-200 ${
+      className={`flex h-screen flex-col border-r border-gray-200 bg-white transition duration-200 ${
         collapsed ? "w-16" : "w-60"
       }`}
     >
@@ -79,7 +79,7 @@ export function AdminSidebar({
         {navSections.map((section) => (
           <div key={section.headingKey}>
             {!collapsed && (
-              <p className="mb-1 px-3 text-[10px] font-semibold uppercase tracking-wider text-gray-400">
+              <p className="mb-1 px-3 text-[10px] font-semibold text-gray-400">
                 {t(section.headingKey)}
               </p>
             )}

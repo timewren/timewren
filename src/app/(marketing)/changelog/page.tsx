@@ -206,9 +206,7 @@ function VersionBadge({ type }: { type: "major" | "minor" | "patch" }) {
   };
 
   return (
-    <span
-      className={`px-2 py-0.5 rounded text-xs font-medium uppercase ${config[type]}`}
-    >
+    <span className={`px-2 py-0.5 rounded text-xs font-medium ${config[type]}`}>
       {type}
     </span>
   );

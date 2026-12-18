@@ -100,7 +100,7 @@
     "saveContinue": "Kaydet ve devam et"
   },
   "complete": {
-    "title": "{brand} uygulamasına hoş geldin! 🎉",
+    "title": "{brand} uygulamasına hoş geldin!",
     "subtitle": "Hesabın kuruldu ve kullanıma hazır",
     "founding": "{label}: sonsuza dek %{percent} indirim",
     "account": "Hesabın",
@@ -198,7 +198,7 @@
     "clientCreated": "Müşteri ve proje oluşturuldu",
     "clientFailed": "Müşteri ve proje oluşturulamadı",
     "continueFailed": "Devam edilemedi",
-    "finished": "Kurulum tamamlandı! 🎉",
+    "finished": "Kurulum tamamlandı!",
     "finishFailed": "Kurulum tamamlanamadı",
     "step": {
       "subscription": "Deneme",
@@ -208,11 +208,11 @@
       "complete": "Bitti"
     },
     "member": {
-      "title": "Ekibe hoş geldin! 👋",
+      "title": "Ekibe hoş geldin!",
       "intro": "Aboneliği ve şirket bilgilerini zaten kurmuş bir organizasyonun üyesisin, bu yüzden hemen başlamaya hazırsın.",
       "item1": "⏱️ Bir zamanlayıcı başlat veya bir projede zaman kaydet",
-      "item2": "📋 Görevlerini ve projelerini kenar çubuğunda gör",
-      "item3": "📅 Tüm haftayı doldurmak için haftalık zaman çizelgesini kullan",
+      "item2": "Görevlerini ve projelerini kenar çubuğunda gör",
+      "item3": "Tüm haftayı doldurmak için haftalık zaman çizelgesini kullan",
       "working": "Hazırlanıyor…",
       "go": "Panoya git"
     }
@@ -245,7 +245,7 @@
     "seats": "Koltuk",
     "fewerSeats": "Daha az koltuk",
     "moreSeats": "Daha fazla koltuk",
-    "mostPopular": "EN POPÜLER",
+    "mostPopular": "En popüler",
     "monthly": "Aylık",
     "monthlyNote": "Esnek, istediğin zaman bırak. KDV hariç.",
     "twoMonthsFreeBadge": "2 AY ÜCRETSİZ",

@@ -34,7 +34,7 @@
     "title": "Status van integraties",
     "description": "Status van al je verbindingen: laatste synchronisatie, fouten en verlopen tokens",
     "notConnected": "Niet verbonden",
-    "tokenExpired": "⚠ Het token is verlopen. Verbind opnieuw",
+    "tokenExpired": "Het token is verlopen. Verbind opnieuw",
     "lastSync": "Laatste synchronisatie: {operation} ({status}) {date}",
     "noSyncYet": "Nog niet gesynchroniseerd",
     "error": "Fout: {message}",
@@ -42,14 +42,14 @@
     "webhooks": "Webhooks",
     "noWebhooks": "Geen webhooks gemaakt",
     "webhooksActive": "{active} van {total} actief",
-    "webhooksAutoDisabled": "⚠ {count} automatisch uitgeschakeld na herhaalde fouten",
+    "webhooksAutoDisabled": "{count} automatisch uitgeschakeld na herhaalde fouten",
     "webhooksFailing": "{count} met aanhoudende fouten",
     "webhooksLastFailure": "Laatste fout: {event} {date}",
     "email": "E-mail (IMAP)",
     "syncOff": "Synchronisatie staat uit",
     "emailLastSync": "Laatste synchronisatie: {date}",
     "never": "nooit",
-    "failuresInRow": "⚠ {count} fouten achter elkaar",
+    "failuresInRow": "{count} fouten achter elkaar",
     "calendar": "Google Agenda",
     "account": "Account: {account}",
     "unknown": "onbekend",
@@ -121,7 +121,7 @@
   "index": {
     "title": "Integraties",
     "description": "Importeer gegevens en koppel {brand} aan andere diensten",
-    "healthLink": "🩺 Status van integraties: status, laatste synchronisatie en fouten van alle verbindingen",
+    "healthLink": "Status van integraties: status, laatste synchronisatie en fouten van alle verbindingen",
     "healthCta": "Status bekijken →",
     "importData": "Gegevens importeren",
     "timeTracking": "Urenregistratie",
@@ -250,7 +250,7 @@
     "tags": "Tags",
     "mergedAuto": "Automatisch samengevoegd",
     "startImport": "Import starten",
-    "conflicts": "{count, plural, one {⚠ # conflict} other {⚠ # conflicten}}",
+    "conflicts": "{count, plural, one {# conflict} other {# conflicten}}",
     "clientConflicts": "Klantconflicten ({count})",
     "projectConflicts": "Projectconflicten ({count})",
     "matchesExisting": "komt overeen met bestaande: {name}",
@@ -274,6 +274,6 @@
     "resClients": "✓ {imported} klanten gemaakt, {merged} samengevoegd",
     "resProjects": "✓ {imported} projecten gemaakt, {merged} samengevoegd",
     "resEntries": "✓ {imported} tijdboekingen geïmporteerd{skipped, plural, =0 {} one {, # overgeslagen (duplicaat)} other {, # overgeslagen (duplicaten)}}{failed, plural, =0 {} one {, # mislukt} other {, # mislukt}}",
-    "warnings": "⚠ {count} waarschuwingen (klik voor details)"
+    "warnings": "{count} waarschuwingen (klik voor details)"
   }
 }

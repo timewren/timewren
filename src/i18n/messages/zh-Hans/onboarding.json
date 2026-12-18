@@ -100,7 +100,7 @@
     "saveContinue": "保存并继续"
   },
   "complete": {
-    "title": "欢迎使用 {brand}！🎉",
+    "title": "欢迎使用 {brand}！",
     "subtitle": "你的账户已设置完成，可以开始使用了",
     "founding": "{label}：永久 {percent}% 折扣",
     "account": "你的账户",
@@ -198,7 +198,7 @@
     "clientCreated": "客户和项目已创建",
     "clientFailed": "无法创建客户和项目",
     "continueFailed": "无法继续",
-    "finished": "引导完成！🎉",
+    "finished": "引导完成！",
     "finishFailed": "无法完成引导",
     "step": {
       "subscription": "试用",
@@ -208,11 +208,11 @@
       "complete": "完成"
     },
     "member": {
-      "title": "欢迎加入团队！👋",
+      "title": "欢迎加入团队！",
       "intro": "你所在的组织已经设置好订阅和公司信息，所以你可以直接开始使用。",
       "item1": "⏱️ 启动计时器，或在项目上记录工时",
-      "item2": "📋 在侧边栏查看你的任务和项目",
-      "item3": "📅 使用每周工时表一次填完整周",
+      "item2": "在侧边栏查看你的任务和项目",
+      "item3": "使用每周工时表一次填完整周",
       "working": "正在准备…",
       "go": "前往仪表盘"
     }

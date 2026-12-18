@@ -34,7 +34,7 @@
     "title": "Entegrasyon durumu",
     "description": "Tüm bağlantılarının durumu: son senkronizasyon, hatalar ve süresi dolmuş belirteçler",
     "notConnected": "Bağlı değil",
-    "tokenExpired": "⚠ Belirtecin süresi doldu. Yeniden bağlan",
+    "tokenExpired": "Belirtecin süresi doldu. Yeniden bağlan",
     "lastSync": "Son senkronizasyon: {operation} ({status}) {date}",
     "noSyncYet": "Henüz senkronizasyon yok",
     "error": "Hata: {message}",
@@ -42,14 +42,14 @@
     "webhooks": "Webhook'lar",
     "noWebhooks": "Webhook oluşturulmadı",
     "webhooksActive": "{total} webhook'tan {active} tanesi etkin",
-    "webhooksAutoDisabled": "⚠ {count} tanesi tekrarlanan hatalar nedeniyle otomatik devre dışı bırakıldı",
+    "webhooksAutoDisabled": "{count} tanesi tekrarlanan hatalar nedeniyle otomatik devre dışı bırakıldı",
     "webhooksFailing": "{count} tanesinde süregelen hatalar var",
     "webhooksLastFailure": "Son hata: {event} {date}",
     "email": "E-posta (IMAP)",
     "syncOff": "Senkronizasyon kapalı",
     "emailLastSync": "Son senkronizasyon: {date}",
     "never": "hiç",
-    "failuresInRow": "⚠ Üst üste {count} hata",
+    "failuresInRow": "Üst üste {count} hata",
     "calendar": "Google Takvim",
     "account": "Hesap: {account}",
     "unknown": "bilinmiyor",
@@ -121,7 +121,7 @@
   "index": {
     "title": "Entegrasyonlar",
     "description": "Verileri içe aktar ve {brand} uygulamasını diğer hizmetlerle bağla",
-    "healthLink": "🩺 Entegrasyon durumu: tüm bağlantıların durumu, son senkronizasyonu ve hataları",
+    "healthLink": "Entegrasyon durumu: tüm bağlantıların durumu, son senkronizasyonu ve hataları",
     "healthCta": "Durumu gör →",
     "importData": "Verileri içe aktar",
     "timeTracking": "Zaman takibi",
@@ -250,7 +250,7 @@
     "tags": "Etiketler",
     "mergedAuto": "Otomatik birleştirildi",
     "startImport": "İçe aktarmayı başlat",
-    "conflicts": "{count, plural, one {⚠ # çakışma} other {⚠ # çakışma}}",
+    "conflicts": "{count, plural, one {# çakışma} other {# çakışma}}",
     "clientConflicts": "Müşteri çakışmaları ({count})",
     "projectConflicts": "Proje çakışmaları ({count})",
     "matchesExisting": "mevcut kayıtla eşleşiyor: {name}",
@@ -274,6 +274,6 @@
     "resClients": "✓ {imported} müşteri oluşturuldu, {merged} birleştirildi",
     "resProjects": "✓ {imported} proje oluşturuldu, {merged} birleştirildi",
     "resEntries": "✓ {imported} zaman kaydı içe aktarıldı{skipped, plural, =0 {} other {, # atlandı (yinelenenler)}}{failed, plural, =0 {} other {, # başarısız}}",
-    "warnings": "⚠ {count} uyarı (ayrıntılar için tıkla)"
+    "warnings": "{count} uyarı (ayrıntılar için tıkla)"
   }
 }

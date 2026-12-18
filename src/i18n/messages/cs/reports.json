@@ -15,10 +15,10 @@
   },
   "stats": {
     "label": "Klíčové údaje reportu",
-    "totalHours": "HODIN CELKEM",
-    "billable": "FAKTUROVATELNÉ",
-    "revenue": "PŘÍJMY",
-    "avgDaily": "DENNÍ PRŮMĚR"
+    "totalHours": "Hodin celkem",
+    "billable": "Fakturovatelné",
+    "revenue": "Příjmy",
+    "avgDaily": "Denní průměr"
   },
   "saveTemplate": {
     "saved": "Šablona byla uložena",
@@ -186,10 +186,10 @@
     "chooseDatesHint": "Zadej obě data, aby se report zobrazil",
     "empty": "Nenalezeny žádné záznamy času",
     "emptyHint": "Zkus jiné období nebo odeber filtry",
-    "cardTotalHours": "HODIN CELKEM",
-    "cardRevenue": "PŘÍJMY",
-    "cardInvoiced": "VYFAKTUROVÁNO",
-    "cardNotInvoiced": "NEVYFAKT.",
+    "cardTotalHours": "Hodin celkem",
+    "cardRevenue": "Příjmy",
+    "cardInvoiced": "Vyfakturováno",
+    "cardNotInvoiced": "Nevyfakt.",
     "groupedBy": "Seskupeno ({group})",
     "byClient": "podle klienta",
     "byClientProject": "podle klienta a projektu",

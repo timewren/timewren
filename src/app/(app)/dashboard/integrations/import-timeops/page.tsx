@@ -342,7 +342,7 @@ function PreviewCard({
   const intlLocale = toIntlLocale(useLocale());
   return (
     <div className="rounded-lg border border-gray-200 bg-white p-4 dark:border-gray-700 dark:bg-gray-800">
-      <p className="text-xs font-medium uppercase text-gray-500 dark:text-gray-400">
+      <p className="text-xs font-medium text-gray-500 dark:text-gray-400">
         {label}
       </p>
       <p className="mt-1 text-2xl font-bold text-gray-900 dark:text-white">

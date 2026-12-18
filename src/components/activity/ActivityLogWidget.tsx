@@ -298,7 +298,7 @@ export function ActivityLogWidget({
           {sortedDates.map((dateKey) => (
             <div key={dateKey}>
               {/* Date header */}
-              <div className="sticky top-0 z-10 bg-gray-50 dark:bg-gray-700/50 px-4 py-2 text-xs font-medium uppercase text-gray-500 dark:text-gray-400">
+              <div className="sticky top-0 z-10 bg-gray-50 dark:bg-gray-700/50 px-4 py-2 text-xs font-medium text-gray-500 dark:text-gray-400">
                 {formatDate(new Date(dateKey), locale)}
               </div>
               {/* Logs for this date */}

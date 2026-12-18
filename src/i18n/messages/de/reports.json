@@ -15,10 +15,10 @@
   },
   "stats": {
     "label": "Berichtskennzahlen",
-    "totalHours": "GESAMTSTUNDEN",
-    "billable": "ABRECHENBAR",
-    "revenue": "UMSATZ",
-    "avgDaily": "Ø TÄGLICH"
+    "totalHours": "Gesamtstunden",
+    "billable": "Abrechenbar",
+    "revenue": "Umsatz",
+    "avgDaily": "Ø täglich"
   },
   "saveTemplate": {
     "saved": "Vorlage gespeichert",
@@ -186,10 +186,10 @@
     "chooseDatesHint": "Gib beide Daten an, um den Bericht zu sehen",
     "empty": "Keine Zeiteinträge gefunden",
     "emptyHint": "Versuche einen anderen Zeitraum oder entferne Filter",
-    "cardTotalHours": "GESAMTSTUNDEN",
-    "cardRevenue": "UMSATZ",
-    "cardInvoiced": "ABGERECHNET",
-    "cardNotInvoiced": "NICHT ABGER.",
+    "cardTotalHours": "Gesamtstunden",
+    "cardRevenue": "Umsatz",
+    "cardInvoiced": "Abgerechnet",
+    "cardNotInvoiced": "Nicht abger.",
     "groupedBy": "Gruppiert ({group})",
     "byClient": "Kunde",
     "byClientProject": "Kunde und Projekt",

@@ -15,10 +15,10 @@
   },
   "stats": {
     "label": "Nyckeltal för rapporten",
-    "totalHours": "TOTALT TIMMAR",
-    "billable": "FAKTURERBART",
-    "revenue": "INTÄKTER",
-    "avgDaily": "SNITT/DAG"
+    "totalHours": "Totalt timmar",
+    "billable": "Fakturerbart",
+    "revenue": "Intäkter",
+    "avgDaily": "Snitt/dag"
   },
   "saveTemplate": {
     "saved": "Mallen har sparats",
@@ -186,10 +186,10 @@
     "chooseDatesHint": "Ange båda datumen för att se rapporten",
     "empty": "Inga tidposter hittades",
     "emptyHint": "Prova en annan period eller ta bort filter",
-    "cardTotalHours": "TOTALT TIMMAR",
-    "cardRevenue": "INTÄKTER",
-    "cardInvoiced": "FAKTURERAT",
-    "cardNotInvoiced": "OFAKT.",
+    "cardTotalHours": "Totalt timmar",
+    "cardRevenue": "Intäkter",
+    "cardInvoiced": "Fakturerat",
+    "cardNotInvoiced": "Ofakt.",
     "groupedBy": "Grupperat ({group})",
     "byClient": "kund",
     "byClientProject": "kund och projekt",

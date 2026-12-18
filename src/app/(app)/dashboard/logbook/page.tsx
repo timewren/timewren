@@ -305,7 +305,7 @@ export default function LogbookPage() {
           <table className="w-full min-w-[900px] text-sm">
             <thead>
               <tr className="border-b border-gray-200 dark:border-gray-800 text-left">
-                <th className="px-4 py-3 text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
+                <th className="px-4 py-3 text-xs font-semibold text-gray-500 dark:text-gray-400">
                   {t("table.employee")}
                 </th>
                 {days.map((day, i) => {
@@ -313,7 +313,7 @@ export default function LogbookPage() {
                   return (
                     <th
                       key={dStr}
-                      className={`px-3 py-3 text-center text-xs font-semibold uppercase tracking-wide ${
+                      className={`px-3 py-3 text-center text-xs font-semibold ${
                         dStr === todayStr
                           ? "text-brand-600 dark:text-brand-400"
                           : "text-gray-500 dark:text-gray-400"
@@ -326,7 +326,7 @@ export default function LogbookPage() {
                     </th>
                   );
                 })}
-                <th className="px-4 py-3 text-right text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
+                <th className="px-4 py-3 text-right text-xs font-semibold text-gray-500 dark:text-gray-400">
                   {t("table.weekTotal")}
                 </th>
               </tr>

@@ -243,7 +243,7 @@ function EmployeeDetailContent({ id }: { id: string }) {
             <div className="rounded-xl border border-gray-200/80 bg-white p-6 dark:border-gray-800 dark:bg-gray-900">
               <div className="mb-4 flex items-center gap-2">
                 <ShieldCheck className="h-5 w-5 text-gray-500 dark:text-gray-400" />
-                <h3 className="text-sm font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">
+                <h3 className="text-sm font-semibold text-gray-500 dark:text-gray-400">
                   {t("compliance")}
                 </h3>
               </div>

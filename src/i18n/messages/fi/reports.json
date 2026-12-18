@@ -15,10 +15,10 @@
   },
   "stats": {
     "label": "Raportin tunnusluvut",
-    "totalHours": "TUNNIT YHTEENSÄ",
-    "billable": "LASKUTETTAVA",
-    "revenue": "LIIKEVAIHTO",
-    "avgDaily": "KESKIARVO/PÄIVÄ"
+    "totalHours": "Tunnit yhteensä",
+    "billable": "Laskutettava",
+    "revenue": "Liikevaihto",
+    "avgDaily": "Keskiarvo/päivä"
   },
   "saveTemplate": {
     "saved": "Pohja tallennettu",
@@ -186,10 +186,10 @@
     "chooseDatesHint": "Anna molemmat päivämäärät nähdäksesi raportin",
     "empty": "Tuntikirjauksia ei löytynyt",
     "emptyHint": "Kokeile toista ajanjaksoa tai poista suodattimia",
-    "cardTotalHours": "TUNNIT YHTEENSÄ",
-    "cardRevenue": "LIIKEVAIHTO",
-    "cardInvoiced": "LASKUTETTU",
-    "cardNotInvoiced": "LASKUTTAMATTA",
+    "cardTotalHours": "Tunnit yhteensä",
+    "cardRevenue": "Liikevaihto",
+    "cardInvoiced": "Laskutettu",
+    "cardNotInvoiced": "Laskuttamatta",
     "groupedBy": "Ryhmitelty ({group})",
     "byClient": "asiakas",
     "byClientProject": "asiakas ja projekti",

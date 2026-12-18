@@ -13,7 +13,7 @@
   "couldNotResetTheColours": "Could not reset the colours",
   "domainAddedPleaseSetUp": "Domain added - please set up the DNS records",
   "couldNotAddTheDomain": "Could not add the domain",
-  "domainVerified": "Domain verified!",
+  "domainVerified": "Domain verified",
   "couldNotVerifyTheDomain": "Could not verify the domain",
   "domainRemoved": "Domain removed",
   "couldNotRemoveTheDomain": "Could not remove the domain",

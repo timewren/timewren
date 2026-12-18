@@ -100,7 +100,7 @@
     "saveContinue": "Opslaan en doorgaan"
   },
   "complete": {
-    "title": "Welkom bij {brand}! 🎉",
+    "title": "Welkom bij {brand}!",
     "subtitle": "Je account is ingesteld en klaar voor gebruik",
     "founding": "{label}: {percent}% korting voor altijd",
     "account": "Je account",
@@ -198,7 +198,7 @@
     "clientCreated": "Klant en project aangemaakt",
     "clientFailed": "De klant en het project konden niet worden aangemaakt",
     "continueFailed": "Doorgaan mislukt",
-    "finished": "Onboarding voltooid! 🎉",
+    "finished": "Onboarding voltooid!",
     "finishFailed": "De onboarding kon niet worden afgerond",
     "step": {
       "subscription": "Proef",
@@ -208,11 +208,11 @@
       "complete": "Klaar"
     },
     "member": {
-      "title": "Welkom in het team! 👋",
+      "title": "Welkom in het team!",
       "intro": "Je bent lid van een organisatie die het abonnement en de bedrijfsgegevens al heeft ingesteld, dus je kunt meteen aan de slag.",
       "item1": "⏱️ Start een timer of registreer tijd op een project",
-      "item2": "📋 Bekijk je taken en projecten in de zijbalk",
-      "item3": "📅 Vul met de wekelijkse urenstaat de hele week in",
+      "item2": "Bekijk je taken en projecten in de zijbalk",
+      "item3": "Vul met de wekelijkse urenstaat de hele week in",
       "working": "Even voorbereiden…",
       "go": "Naar het dashboard"
     }
@@ -245,7 +245,7 @@
     "seats": "Gebruikers",
     "fewerSeats": "Minder gebruikers",
     "moreSeats": "Meer gebruikers",
-    "mostPopular": "MEEST GEKOZEN",
+    "mostPopular": "Meest gekozen",
     "monthly": "Maandelijks",
     "monthlyNote": "Flexibel, stoppen kan altijd. Excl. btw.",
     "twoMonthsFreeBadge": "2 MAANDEN GRATIS",

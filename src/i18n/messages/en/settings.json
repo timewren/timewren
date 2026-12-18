@@ -82,7 +82,7 @@
   },
   "deleteModal": {
     "title": "Delete account",
-    "warning": "This CANNOT be undone!",
+    "warning": "This cannot be undone",
     "intro": "When you delete your account, all your data is deleted permanently, including:",
     "itemClientsProjects": "Clients and projects",
     "itemEntries": "Time entries",

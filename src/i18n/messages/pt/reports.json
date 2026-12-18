@@ -15,10 +15,10 @@
   },
   "stats": {
     "label": "Indicadores principais do relatório",
-    "totalHours": "TOTAL DE HORAS",
-    "billable": "FATURÁVEL",
-    "revenue": "RECEITA",
-    "avgDaily": "MÉDIA DIÁRIA"
+    "totalHours": "Total de horas",
+    "billable": "Faturável",
+    "revenue": "Receita",
+    "avgDaily": "Média diária"
   },
   "saveTemplate": {
     "saved": "Modelo guardado",
@@ -186,10 +186,10 @@
     "chooseDatesHint": "Indica as duas datas para ver o relatório",
     "empty": "Nenhum registo de tempo encontrado",
     "emptyHint": "Experimenta outro período ou remove filtros",
-    "cardTotalHours": "TOTAL DE HORAS",
-    "cardRevenue": "RECEITA",
-    "cardInvoiced": "FATURADO",
-    "cardNotInvoiced": "POR FAT.",
+    "cardTotalHours": "Total de horas",
+    "cardRevenue": "Receita",
+    "cardInvoiced": "Faturado",
+    "cardNotInvoiced": "Por fat.",
     "groupedBy": "Agrupado ({group})",
     "byClient": "cliente",
     "byClientProject": "cliente e projeto",

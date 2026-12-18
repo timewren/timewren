@@ -284,7 +284,7 @@ export default function VaerktoejerPage() {
                   <Link
                     key={tool.href}
                     href={tool.href}
-                    className="group rounded-2xl border border-slate-200/60 bg-white p-6 shadow-sm transition-all hover:-translate-y-0.5 hover:border-brand-200 hover:shadow-md"
+                    className="group rounded-2xl border border-slate-200/60 bg-white p-6 shadow-sm transition hover:-translate-y-0.5 hover:border-brand-200 hover:shadow-md"
                   >
                     <tool.icon className="mb-4 h-8 w-8 text-brand-600" />
                     <h3 className="mb-2 text-lg font-semibold text-slate-900 group-hover:text-brand-700">

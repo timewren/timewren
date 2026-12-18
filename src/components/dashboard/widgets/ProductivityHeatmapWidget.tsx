@@ -152,7 +152,7 @@ export function ProductivityHeatmapWidget() {
                         <div
                           // biome-ignore lint/suspicious/noArrayIndexKey: statisk liste, der ikke omsorteres eller har egen tilstand; indekset er identiteten
                           key={dayIndex}
-                          className={`w-3.5 h-3.5 rounded-sm ${colorClass} transition-all hover:ring-2 hover:ring-brand-600 dark:hover:ring-brand-400 hover:ring-offset-1 cursor-pointer`}
+                          className={`w-3.5 h-3.5 rounded-sm ${colorClass} transition hover:ring-2 hover:ring-brand-600 dark:hover:ring-brand-400 hover:ring-offset-1 cursor-pointer`}
                           title={`${day.toLocaleDateString(intlLocale, {
                             weekday: "short",
                             day: "numeric",

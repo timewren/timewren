@@ -82,7 +82,7 @@ export default function TagsSettingsPage() {
                   key={c}
                   type="button"
                   onClick={() => setColor(c)}
-                  className={`h-7 w-7 rounded-full transition-all ${
+                  className={`h-7 w-7 rounded-full transition ${
                     color === c ? "ring-2 ring-gray-400 ring-offset-2" : ""
                   }`}
                   style={{ backgroundColor: c }}
@@ -107,7 +107,7 @@ export default function TagsSettingsPage() {
       <div className="overflow-hidden rounded-xl border border-gray-200/80 bg-white dark:border-gray-800 dark:bg-gray-900">
         <table className="w-full text-sm">
           <thead className="border-b border-gray-200 bg-gray-50 dark:border-gray-800 dark:bg-gray-800/50">
-            <tr className="text-left text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
+            <tr className="text-left text-xs font-semibold text-gray-500 dark:text-gray-400">
               <th className="p-3">{t("colTag")}</th>
               <th className="p-3">{t("colUsage")}</th>
               <th className="p-3 text-right">{t("colActions")}</th>

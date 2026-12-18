@@ -15,10 +15,10 @@
   },
   "stats": {
     "label": "Najważniejsze liczby raportu",
-    "totalHours": "ŁĄCZNIE GODZIN",
-    "billable": "ROZLICZALNE",
-    "revenue": "PRZYCHÓD",
-    "avgDaily": "ŚR. DZIENNIE"
+    "totalHours": "Łącznie godzin",
+    "billable": "Rozliczalne",
+    "revenue": "Przychód",
+    "avgDaily": "Śr. dziennie"
   },
   "saveTemplate": {
     "saved": "Szablon zapisano",
@@ -186,10 +186,10 @@
     "chooseDatesHint": "Podaj obie daty, aby zobaczyć raport",
     "empty": "Nie znaleziono wpisów czasu",
     "emptyHint": "Spróbuj innego okresu albo usuń filtry",
-    "cardTotalHours": "ŁĄCZNIE GODZIN",
-    "cardRevenue": "PRZYCHÓD",
-    "cardInvoiced": "ZAFAKTUR.",
-    "cardNotInvoiced": "NIEZAFAKT.",
+    "cardTotalHours": "Łącznie godzin",
+    "cardRevenue": "Przychód",
+    "cardInvoiced": "Zafaktur.",
+    "cardNotInvoiced": "Niezafakt.",
     "groupedBy": "Grupowanie ({group})",
     "byClient": "klient",
     "byClientProject": "klient i projekt",

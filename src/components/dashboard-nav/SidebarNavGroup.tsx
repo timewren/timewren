@@ -29,7 +29,7 @@ export function SidebarNavGroup({
         (collapsed ? (
           <div className="mx-3 my-2 border-t border-gray-200 dark:border-gray-700" />
         ) : (
-          <p className="mb-0.5 px-3 text-xs font-semibold uppercase tracking-wider text-gray-400 dark:text-gray-500">
+          <p className="mb-1 px-3 text-xs font-medium text-gray-500 dark:text-gray-400">
             {groupLabel}
           </p>
         ))}

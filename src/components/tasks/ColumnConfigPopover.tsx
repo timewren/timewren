@@ -83,7 +83,7 @@ export function ColumnConfigPopover({
       </button>
       {open && (
         <div className="absolute right-0 top-full z-20 mt-1 w-52 rounded-lg border border-gray-200 bg-white p-3 shadow-lg dark:border-gray-700 dark:bg-gray-800">
-          <div className="text-[10px] font-semibold uppercase tracking-wide text-gray-400 mb-2">
+          <div className="text-[10px] font-semibold text-gray-400 mb-2">
             {t("columns.visible")}
           </div>
           <div className="space-y-1">

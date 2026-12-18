@@ -100,7 +100,7 @@
     "saveContinue": "Lagre og fortsett"
   },
   "complete": {
-    "title": "Velkommen til {brand}! 🎉",
+    "title": "Velkommen til {brand}!",
     "subtitle": "Kontoen din er nå satt opp og klar til bruk",
     "founding": "{label}: {percent} % rabatt for alltid",
     "account": "Kontoen din",
@@ -198,7 +198,7 @@
     "clientCreated": "Kunde og prosjekt opprettet",
     "clientFailed": "Kunne ikke opprette kunde og prosjekt",
     "continueFailed": "Kunne ikke fortsette",
-    "finished": "Oppstarten er fullført! 🎉",
+    "finished": "Oppstarten er fullført!",
     "finishFailed": "Kunne ikke fullføre oppstarten",
     "step": {
       "subscription": "Prøveperiode",
@@ -208,11 +208,11 @@
       "complete": "Ferdig"
     },
     "member": {
-      "title": "Velkommen til teamet! 👋",
+      "title": "Velkommen til teamet!",
       "intro": "Du er medlem av en organisasjon som allerede har satt opp abonnement og firmaopplysninger, så du kan komme i gang med en gang.",
       "item1": "⏱️ Start en tidtaker eller registrer tid på et prosjekt",
-      "item2": "📋 Se oppgavene og prosjektene dine i sidefeltet",
-      "item3": "📅 Bruk ukentlig timeliste for å fylle ut hele uken",
+      "item2": "Se oppgavene og prosjektene dine i sidefeltet",
+      "item3": "Bruk ukentlig timeliste for å fylle ut hele uken",
       "working": "Gjør klart …",
       "go": "Gå til oversikten"
     }
@@ -245,7 +245,7 @@
     "seats": "Brukerplasser",
     "fewerSeats": "Færre plasser",
     "moreSeats": "Flere plasser",
-    "mostPopular": "MEST POPULÆR",
+    "mostPopular": "Mest populær",
     "monthly": "Månedlig",
     "monthlyNote": "Fleksibelt, avslutt når du vil. Ekskl. moms.",
     "twoMonthsFreeBadge": "2 MÅNEDER GRATIS",

@@ -22,7 +22,7 @@
   "delete": "Slet",
   "toast": {
     "created": "Broadcast oprettet som kladde",
-    "sent": "Broadcast sendt!",
+    "sent": "Broadcast sendt",
     "removed": "Broadcast slettet"
   }
 }

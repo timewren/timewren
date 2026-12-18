@@ -142,6 +142,11 @@ export default function KlippekortPage() {
 
   const relatedLinks = [
     {
+      href: "/blog/klippekort-skabelon",
+      title: "Gratis klippekortskabelon",
+      description: "Hent en aftale i Word og et saldoark i Excel.",
+    },
+    {
       href: "/prepaid-timer",
       title: "Prepaid timer",
       description: "Sælg timer på forhånd med ro.",

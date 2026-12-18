@@ -227,7 +227,7 @@
       "h4": "4 tuntia",
       "h8": "8 tuntia"
     },
-    "milestoneReached": "🎉 {label} kirjattu!",
+    "milestoneReached": "{label} kirjattu!",
     "milestoneHint": "Hienoa työtä, jatka samaan malliin!",
     "documentTitle": "{brand} - Aika, joka lasketaan",
     "addedHours": "{count, plural, one {# tunti} other {# tuntia}}",

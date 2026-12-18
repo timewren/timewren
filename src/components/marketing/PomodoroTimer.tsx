@@ -206,7 +206,7 @@ export function PomodoroTimer() {
               strokeLinecap="round"
               strokeDasharray={circumference}
               strokeDashoffset={circumference * (1 - progress / 100)}
-              className={`${colors.ring} transition-all duration-1000`}
+              className={`${colors.ring} transition duration-1000`}
             />
           </svg>
           <div className="z-10 text-center">
@@ -224,7 +224,7 @@ export function PomodoroTimer() {
           <button
             type="button"
             onClick={toggle}
-            className={`inline-flex h-14 w-14 items-center justify-center rounded-full text-white shadow-lg transition-all hover:shadow-xl sm:h-16 sm:w-16 ${
+            className={`inline-flex h-14 w-14 items-center justify-center rounded-full text-white shadow-lg transition hover:shadow-xl sm:h-16 sm:w-16 ${
               phase === "work"
                 ? "bg-brand-600 hover:bg-brand-700"
                 : phase === "break"
@@ -243,7 +243,7 @@ export function PomodoroTimer() {
           <button
             type="button"
             onClick={skip}
-            className="inline-flex h-14 w-14 items-center justify-center rounded-full border-2 border-slate-300 text-slate-600 transition-all hover:bg-white sm:h-16 sm:w-16"
+            className="inline-flex h-14 w-14 items-center justify-center rounded-full border-2 border-slate-300 text-slate-600 transition hover:bg-white sm:h-16 sm:w-16"
             aria-label="Spring over"
           >
             <SkipForward className="h-6 w-6 sm:h-7 sm:w-7" />
@@ -252,7 +252,7 @@ export function PomodoroTimer() {
           <button
             type="button"
             onClick={reset}
-            className="inline-flex h-14 w-14 items-center justify-center rounded-full border-2 border-slate-300 text-slate-600 transition-all hover:bg-white sm:h-16 sm:w-16"
+            className="inline-flex h-14 w-14 items-center justify-center rounded-full border-2 border-slate-300 text-slate-600 transition hover:bg-white sm:h-16 sm:w-16"
             aria-label="Nulstil"
           >
             <RotateCcw className="h-6 w-6 sm:h-7 sm:w-7" />

@@ -206,7 +206,7 @@ export function AISetupStep({ onNext, onBack }: AISetupStepProps) {
                 key={option.value}
                 onClick={() => setAutonomyLevel(option.value)}
                 className={`
-                  w-full flex items-start gap-3 p-4 rounded-lg border-2 text-left transition-all
+                  w-full flex items-start gap-3 p-4 rounded-lg border-2 text-left transition
                   ${
                     isSelected
                       ? "border-brand-500 bg-brand-50"

@@ -437,7 +437,7 @@ function InvoicesPageContent() {
               key={card.label}
               className="bg-white dark:bg-gray-900 px-4 py-3 sm:px-5 sm:py-4"
             >
-              <p className="text-[10px] sm:text-[11px] font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400">
+              <p className="text-[10px] sm:text-[11px] font-medium text-gray-500 dark:text-gray-400">
                 {card.label}
               </p>
               <p
@@ -541,7 +541,7 @@ function InvoicesPageContent() {
                           )}
                         </span>
                         {invoice.kind === "credit_note" && (
-                          <span className="inline-flex rounded-full bg-purple-100 px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide text-purple-700 dark:bg-purple-900/30 dark:text-purple-300">
+                          <span className="inline-flex rounded-full bg-gray-100 px-2 py-0.5 text-[11px] font-medium text-gray-700 dark:bg-gray-800 dark:text-gray-300">
                             {t("list.creditNote")}
                           </span>
                         )}
@@ -600,7 +600,7 @@ function InvoicesPageContent() {
                     <button
                       type="button"
                       onClick={() => handleSort(field)}
-                      className={`flex w-full items-center gap-1 text-[11px] font-medium uppercase tracking-wide transition-colors ${
+                      className={`flex w-full items-center gap-1 text-[11px] font-medium transition-colors ${
                         sortField === field
                           ? "text-gray-900 dark:text-gray-100"
                           : "text-gray-400 dark:text-gray-500 hover:text-gray-600 dark:hover:text-gray-300"
@@ -653,7 +653,7 @@ function InvoicesPageContent() {
                         )}
                       </span>
                       {invoice.kind === "credit_note" && (
-                        <span className="inline-flex rounded-full bg-purple-100 px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide text-purple-700 dark:bg-purple-900/30 dark:text-purple-300">
+                        <span className="inline-flex rounded-full bg-gray-100 px-2 py-0.5 text-[11px] font-medium text-gray-700 dark:bg-gray-800 dark:text-gray-300">
                           {t("list.creditNote")}
                         </span>
                       )}
@@ -707,7 +707,7 @@ function InvoicesPageContent() {
                           e.stopPropagation();
                           setOpenMenuId(isMenuOpen ? null : invoice.id);
                         }}
-                        className="rounded-md p-1.5 text-gray-400 dark:text-gray-500 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-all hover:bg-gray-100 dark:hover:bg-gray-800 hover:text-gray-600 dark:hover:text-gray-300"
+                        className="rounded-md p-1.5 text-gray-400 dark:text-gray-500 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition hover:bg-gray-100 dark:hover:bg-gray-800 hover:text-gray-600 dark:hover:text-gray-300"
                       >
                         <MoreHorizontal className="h-4 w-4" />
                       </button>

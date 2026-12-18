@@ -183,7 +183,7 @@ export function ErrorState({
       {/* Error details in development */}
       {showDetails && error && (
         <div className="mb-4 w-full max-w-md rounded-lg bg-gray-100 dark:bg-gray-900 p-4 text-left">
-          <p className="mb-2 text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wide">
+          <p className="mb-2 text-xs font-semibold text-gray-700 dark:text-gray-300">
             {t("details")}
           </p>
           <pre className="overflow-x-auto text-xs text-red-600 dark:text-red-400 whitespace-pre-wrap">

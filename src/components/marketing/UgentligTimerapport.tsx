@@ -141,18 +141,18 @@ export function UgentligTimerapport() {
           <table className="w-full min-w-[640px]">
             <thead>
               <tr className="border-b border-slate-200 bg-slate-50/50">
-                <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">
+                <th className="px-4 py-3 text-left text-xs font-semibold text-slate-500">
                   Projekt
                 </th>
                 {WEEKDAYS.map((day) => (
                   <th
                     key={day}
-                    className="px-2 py-3 text-center text-xs font-semibold uppercase tracking-wider text-slate-500"
+                    className="px-2 py-3 text-center text-xs font-semibold text-slate-500"
                   >
                     {day}
                   </th>
                 ))}
-                <th className="px-4 py-3 text-right text-xs font-semibold uppercase tracking-wider text-slate-500">
+                <th className="px-4 py-3 text-right text-xs font-semibold text-slate-500">
                   Total
                 </th>
                 <th className="w-10 px-2 py-3 print:hidden" />
@@ -196,7 +196,7 @@ export function UgentligTimerapport() {
                     <button
                       type="button"
                       onClick={() => removeRow(row.id)}
-                      className="rounded p-1 text-slate-300 opacity-0 transition-all hover:bg-red-50 hover:text-red-600 group-hover:opacity-100"
+                      className="rounded p-1 text-slate-300 opacity-0 transition hover:bg-red-50 hover:text-red-600 group-hover:opacity-100"
                       aria-label="Fjern række"
                     >
                       <Trash2 className="h-4 w-4" />
@@ -247,7 +247,7 @@ export function UgentligTimerapport() {
             <button
               type="button"
               onClick={() => window.print()}
-              className="inline-flex items-center gap-2 rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white transition-all hover:bg-brand-700"
+              className="inline-flex items-center gap-2 rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-brand-700"
             >
               <Printer className="h-4 w-4" />
               Print

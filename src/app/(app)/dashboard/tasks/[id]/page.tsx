@@ -498,7 +498,7 @@ export default function TaskDetailPage({
 
           {/* Notes */}
           <div className="mt-6 px-1">
-            <h3 className="mb-2 text-xs font-medium uppercase tracking-wider text-gray-500 dark:text-gray-400">
+            <h3 className="mb-2 text-xs font-medium text-gray-500 dark:text-gray-400">
               {t("sidePanel.notes")}
             </h3>
             <TaskNotes

@@ -15,10 +15,10 @@
   },
   "stats": {
     "label": "Chiffres clés du rapport",
-    "totalHours": "TOTAL DES HEURES",
-    "billable": "FACTURABLES",
-    "revenue": "CHIFFRE D'AFFAIRES",
-    "avgDaily": "MOY. QUOTIDIENNE"
+    "totalHours": "Total des heures",
+    "billable": "Facturables",
+    "revenue": "Chiffre d'affaires",
+    "avgDaily": "Moy. quotidienne"
   },
   "saveTemplate": {
     "saved": "Modèle enregistré",
@@ -186,10 +186,10 @@
     "chooseDatesHint": "Saisissez les deux dates pour voir le rapport",
     "empty": "Aucune saisie de temps trouvée",
     "emptyHint": "Essayez une autre période ou retirez des filtres",
-    "cardTotalHours": "TOTAL DES HEURES",
-    "cardRevenue": "CHIFFRE D'AFFAIRES",
-    "cardInvoiced": "FACTURÉ",
-    "cardNotInvoiced": "NON FACT.",
+    "cardTotalHours": "Total des heures",
+    "cardRevenue": "Chiffre d'affaires",
+    "cardInvoiced": "Facturé",
+    "cardNotInvoiced": "Non fact.",
     "groupedBy": "Regroupé ({group})",
     "byClient": "client",
     "byClientProject": "client et projet",

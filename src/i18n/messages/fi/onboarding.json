@@ -100,7 +100,7 @@
     "saveContinue": "Tallenna ja jatka"
   },
   "complete": {
-    "title": "Tervetuloa, {brand}! 🎉",
+    "title": "Tervetuloa, {brand}!",
     "subtitle": "Tilisi on nyt valmis käytettäväksi",
     "founding": "{label}: {percent} % alennus pysyvästi",
     "account": "Tilisi",
@@ -198,7 +198,7 @@
     "clientCreated": "Asiakas ja projekti luotu",
     "clientFailed": "Asiakkaan ja projektin luonti epäonnistui",
     "continueFailed": "Jatkaminen ei onnistunut",
-    "finished": "Käyttöönotto valmis! 🎉",
+    "finished": "Käyttöönotto valmis!",
     "finishFailed": "Käyttöönoton viimeistely epäonnistui",
     "step": {
       "subscription": "Kokeilu",
@@ -208,11 +208,11 @@
       "complete": "Valmis"
     },
     "member": {
-      "title": "Tervetuloa tiimiin! 👋",
+      "title": "Tervetuloa tiimiin!",
       "intro": "Kuulut organisaatioon, joka on jo määrittänyt tilauksen ja yrityksen tiedot, joten voit aloittaa heti.",
       "item1": "⏱️ Käynnistä ajastin tai kirjaa aikaa projektille",
-      "item2": "📋 Näe tehtäväsi ja projektisi sivupalkissa",
-      "item3": "📅 Täytä koko viikko viikkotuntilistalla",
+      "item2": "Näe tehtäväsi ja projektisi sivupalkissa",
+      "item3": "Täytä koko viikko viikkotuntilistalla",
       "working": "Valmistellaan…",
       "go": "Siirry koontinäytölle"
     }
@@ -245,7 +245,7 @@
     "seats": "Käyttäjäpaikat",
     "fewerSeats": "Vähemmän paikkoja",
     "moreSeats": "Lisää paikkoja",
-    "mostPopular": "SUOSITUIN",
+    "mostPopular": "Suosituin",
     "monthly": "Kuukausittain",
     "monthlyNote": "Joustava, lopeta milloin haluat. Ilman ALV:tä.",
     "twoMonthsFreeBadge": "2 KK ILMAISEKSI",

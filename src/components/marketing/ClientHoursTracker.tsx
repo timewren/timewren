@@ -166,7 +166,7 @@ export function ClientHoursTracker() {
         <div className="space-y-6 lg:col-span-2">
           {/* Add client */}
           <div className="rounded-2xl border border-slate-200/60 bg-white p-6 shadow-sm">
-            <h3 className="mb-3 text-sm font-semibold uppercase tracking-wider text-slate-500">
+            <h3 className="mb-3 text-sm font-semibold text-slate-500">
               Kunder
             </h3>
             <div className="flex gap-2">
@@ -210,7 +210,7 @@ export function ClientHoursTracker() {
 
           {/* Log entry */}
           <div className="rounded-2xl border border-slate-200/60 bg-white p-6 shadow-sm">
-            <h3 className="mb-3 text-sm font-semibold uppercase tracking-wider text-slate-500">
+            <h3 className="mb-3 text-sm font-semibold text-slate-500">
               Registrer timer
             </h3>
             {clients.length === 0 ? (
@@ -270,7 +270,7 @@ export function ClientHoursTracker() {
           {entries.length > 0 && (
             <div className="rounded-2xl border border-slate-200/60 bg-white p-6 shadow-sm">
               <div className="mb-3 flex items-center justify-between">
-                <h3 className="text-sm font-semibold uppercase tracking-wider text-slate-500">
+                <h3 className="text-sm font-semibold text-slate-500">
                   Registreringer ({entries.length})
                 </h3>
                 <button
@@ -323,7 +323,7 @@ export function ClientHoursTracker() {
         {/* Right: Totals */}
         <div className="space-y-6">
           <div className="rounded-2xl border border-slate-200/60 bg-white p-6 shadow-sm">
-            <h3 className="mb-3 text-sm font-semibold uppercase tracking-wider text-slate-500">
+            <h3 className="mb-3 text-sm font-semibold text-slate-500">
               <Users className="mr-1 inline h-4 w-4" /> Timer pr. kunde
             </h3>
             {clientTotals.length > 0 ? (

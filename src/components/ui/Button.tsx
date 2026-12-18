@@ -73,7 +73,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
         className={`
           inline-flex items-center justify-center
           font-medium rounded-lg
-          transition-all duration-150
+          transition duration-150
           focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-fokus
           disabled:cursor-not-allowed disabled:opacity-60
           ${variantStyles[variant]}

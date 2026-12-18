@@ -342,7 +342,7 @@ export default function PortalTimeReportPage() {
               {/* Nøgletal */}
               <div className="grid grid-cols-1 gap-px overflow-hidden rounded-xl bg-gray-200 sm:grid-cols-3 dark:bg-gray-800">
                 <div className="bg-white p-4 dark:bg-gray-900">
-                  <div className="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
+                  <div className="text-xs font-semibold text-gray-500 dark:text-gray-400">
                     {t("totalHours")}
                   </div>
                   <div className="mt-1 text-2xl font-bold tabular-nums text-gray-900 dark:text-white">
@@ -350,7 +350,7 @@ export default function PortalTimeReportPage() {
                   </div>
                 </div>
                 <div className="bg-white p-4 dark:bg-gray-900">
-                  <div className="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
+                  <div className="text-xs font-semibold text-gray-500 dark:text-gray-400">
                     {t("billed")}
                   </div>
                   <div className="mt-1 text-2xl font-bold tabular-nums text-gray-900 dark:text-white">
@@ -365,7 +365,7 @@ export default function PortalTimeReportPage() {
                   )}
                 </div>
                 <div className="bg-white p-4 dark:bg-gray-900">
-                  <div className="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
+                  <div className="text-xs font-semibold text-gray-500 dark:text-gray-400">
                     {t("entries")}
                   </div>
                   <div className="mt-1 text-2xl font-bold tabular-nums text-gray-900 dark:text-white">

@@ -1,7 +1,7 @@
 {
   "step": {
     "_welcome": {
-      "title": "Velkommen til {brand}!",
+      "title": "Velkommen til {brand}",
       "description": "Lad os vise dig rundt i de vigtigste funktioner, så du hurtigt kommer i gang. Det tager kun et par minutter."
     },
     "_modules_setup": {
@@ -105,7 +105,7 @@
       "description": "Udforsk de øvrige indstillinger: virksomhedsprofil, sikkerhed, e-mail-integration, notifikationer, GDPR og meget mere."
     },
     "_finish": {
-      "title": "Du er klar!",
+      "title": "Du er klar",
       "description": "Du kender nu de vigtigste funktioner. Brug Ctrl+K til at søge og navigere hurtigt. Du kan altid genstarte rundvisningen fra brugermenuen."
     }
   },
@@ -121,7 +121,7 @@
   "ui": {
     "skip": "Spring over",
     "back": "Tilbage",
-    "finish": "Kom i gang!",
+    "finish": "Kom i gang",
     "start": "Start tour",
     "next": "Næste",
     "navigate": "naviger",

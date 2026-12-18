@@ -198,6 +198,13 @@ body {
     outline: 2px solid var(--tt-fokus);
     outline-offset: 2px;
   }
+
+  /* BRAND.md: Lucide med 1,5 px streg. Lucide sætter 2 som attribut; kun
+     standarden flyttes, et bevidst strokeWidth={…} står urørt. Kun i appen
+     ((app)/layout.tsx), så marketingsiderne er uændrede. */
+  [data-app-shell] svg.lucide[stroke-width="2"] {
+    stroke-width: 1.5;
+  }
 }
 
 /* Feedback-panelet (bugbottle/ui) i TimeTracks tokens. --bb-* gennemtrænger

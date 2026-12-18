@@ -11,7 +11,7 @@
   },
   "page": {
     "pickDateFormat": "Vælg venligst et datoformat for at fortsætte.",
-    "success": "Import gennemført succesfuldt!",
+    "success": "Importen er gennemført",
     "failed": "Import fejlede. Prøv igen.",
     "backToOnboarding": "← Tilbage til onboarding",
     "backToIntegrations": "← Tilbage til integrationer",

@@ -45,9 +45,9 @@ export function LoadingScreen({
       >
         {/* Animated dots */}
         <div className="flex items-center gap-1.5">
-          <div className="h-2.5 w-2.5 animate-bounce rounded-full bg-brand-600 dark:bg-brand-400 [animation-delay:0ms]" />
-          <div className="h-2.5 w-2.5 animate-bounce rounded-full bg-brand-500 dark:bg-brand-400 [animation-delay:150ms]" />
-          <div className="h-2.5 w-2.5 animate-bounce rounded-full bg-brand-400 dark:bg-brand-500 [animation-delay:300ms]" />
+          <div className="h-2.5 w-2.5 motion-safe:animate-pulse rounded-full bg-brand-600 dark:bg-brand-400 [animation-delay:0ms]" />
+          <div className="h-2.5 w-2.5 motion-safe:animate-pulse rounded-full bg-brand-500 dark:bg-brand-400 [animation-delay:150ms]" />
+          <div className="h-2.5 w-2.5 motion-safe:animate-pulse rounded-full bg-brand-400 dark:bg-brand-500 [animation-delay:300ms]" />
         </div>
 
         {/* Message */}

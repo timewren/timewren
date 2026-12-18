@@ -1,10 +1,10 @@
 "use client";
 
 import {
+  Banknote,
   ChevronLeft,
   ChevronRight,
   Crown,
-  DollarSign,
   Percent,
   Receipt,
   Wallet,
@@ -198,7 +198,7 @@ export function RevenueChart({ type }: RevenueChartProps) {
           <AdminStatCard
             label="Total realiseret"
             value={`${formatDkk(accrual.summary.totalRecognized)} kr`}
-            icon={DollarSign}
+            icon={Banknote}
             color="green"
           />
           <AdminStatCard

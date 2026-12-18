@@ -15,10 +15,10 @@
   },
   "stats": {
     "label": "Cifras clave del informe",
-    "totalHours": "HORAS TOTALES",
-    "billable": "FACTURABLES",
-    "revenue": "INGRESOS",
-    "avgDaily": "MEDIA DIARIA"
+    "totalHours": "Horas totales",
+    "billable": "Facturables",
+    "revenue": "Ingresos",
+    "avgDaily": "Media diaria"
   },
   "saveTemplate": {
     "saved": "Plantilla guardada",
@@ -186,10 +186,10 @@
     "chooseDatesHint": "Introduce ambas fechas para ver el informe",
     "empty": "No se encontraron registros de tiempo",
     "emptyHint": "Prueba otro periodo o quita filtros",
-    "cardTotalHours": "HORAS TOTALES",
-    "cardRevenue": "INGRESOS",
-    "cardInvoiced": "FACTURADO",
-    "cardNotInvoiced": "NO FACT.",
+    "cardTotalHours": "Horas totales",
+    "cardRevenue": "Ingresos",
+    "cardInvoiced": "Facturado",
+    "cardNotInvoiced": "No fact.",
     "groupedBy": "Agrupado ({group})",
     "byClient": "cliente",
     "byClientProject": "cliente y proyecto",

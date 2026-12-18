@@ -3,9 +3,9 @@
 import { useQueryClient } from "@tanstack/react-query";
 import {
   ArrowLeft,
+  Banknote,
   Calendar,
   CheckCircle2,
-  DollarSign,
   Download,
   Edit,
   ExternalLink,
@@ -514,7 +514,7 @@ export default function InvoiceDetailPage({
             disabled={updateMutation.isPending}
             className="inline-flex items-center gap-1.5 sm:gap-2 rounded-lg bg-green-600 px-3 sm:px-4 py-2 text-xs sm:text-sm font-medium text-white transition-colors hover:bg-green-700 disabled:opacity-50"
           >
-            <DollarSign className="h-4 w-4" />
+            <Banknote className="h-4 w-4" />
             {t("detail.markPaid")}
           </button>
         )}

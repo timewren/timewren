@@ -227,7 +227,7 @@
       "h4": "4 uur",
       "h8": "8 uur"
     },
-    "milestoneReached": "🎉 {label} geregistreerd!",
+    "milestoneReached": "{label} geregistreerd!",
     "milestoneHint": "Goed bezig, ga zo door!",
     "documentTitle": "{brand} - Tijd die telt",
     "addedHours": "{count, plural, one {# uur} other {# uur}}",

@@ -134,7 +134,7 @@ export function CompactTaskRow({
       className={`
         group flex flex-col gap-1 px-2 py-1.5 rounded-md cursor-pointer
         border-l-[3px]
-        transition-all duration-100
+        transition duration-100
         hover:bg-gray-50 dark:hover:bg-gray-700/50
         ${
           accent

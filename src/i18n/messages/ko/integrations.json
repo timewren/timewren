@@ -34,7 +34,7 @@
     "title": "연동 상태",
     "description": "모든 연결의 상태: 마지막 동기화, 오류, 만료된 토큰",
     "notConnected": "연결되지 않음",
-    "tokenExpired": "⚠ 토큰이 만료됐어요. 다시 연결하세요",
+    "tokenExpired": "토큰이 만료됐어요. 다시 연결하세요",
     "lastSync": "마지막 동기화: {operation} ({status}) {date}",
     "noSyncYet": "아직 동기화한 적 없음",
     "error": "오류: {message}",
@@ -42,14 +42,14 @@
     "webhooks": "웹훅",
     "noWebhooks": "만든 웹훅이 없어요",
     "webhooksActive": "{total}개 중 {active}개 활성",
-    "webhooksAutoDisabled": "⚠ 반복 오류로 {count}개가 자동으로 비활성화됐어요",
+    "webhooksAutoDisabled": "반복 오류로 {count}개가 자동으로 비활성화됐어요",
     "webhooksFailing": "{count}개에서 오류 지속 중",
     "webhooksLastFailure": "최근 오류: {event} {date}",
     "email": "이메일 (IMAP)",
     "syncOff": "동기화가 꺼져 있어요",
     "emailLastSync": "마지막 동기화: {date}",
     "never": "없음",
-    "failuresInRow": "⚠ 연속 오류 {count}회",
+    "failuresInRow": "연속 오류 {count}회",
     "calendar": "Google 캘린더",
     "account": "계정: {account}",
     "unknown": "알 수 없음",
@@ -121,7 +121,7 @@
   "index": {
     "title": "연동",
     "description": "데이터를 가져오고 {brand}를 다른 서비스와 연동하세요",
-    "healthLink": "🩺 연동 상태: 모든 연결의 상태, 마지막 동기화, 오류",
+    "healthLink": "연동 상태: 모든 연결의 상태, 마지막 동기화, 오류",
     "healthCta": "상태 보기 →",
     "importData": "데이터 가져오기",
     "timeTracking": "시간 추적",
@@ -250,7 +250,7 @@
     "tags": "태그",
     "mergedAuto": "자동으로 병합됨",
     "startImport": "가져오기 시작",
-    "conflicts": "{count, plural, other {⚠ 충돌 #건}}",
+    "conflicts": "{count, plural, other {충돌 #건}}",
     "clientConflicts": "클라이언트 충돌 ({count})",
     "projectConflicts": "프로젝트 충돌 ({count})",
     "matchesExisting": "기존 항목과 일치: {name}",
@@ -274,6 +274,6 @@
     "resClients": "✓ 클라이언트 {imported}명 생성, {merged}명 병합",
     "resProjects": "✓ 프로젝트 {imported}개 생성, {merged}개 병합",
     "resEntries": "✓ 시간 기록 {imported}건 가져옴{skipped, plural, =0 {} other {, #건 건너뜀 (중복)}}{failed, plural, =0 {} other {, #건 실패}}",
-    "warnings": "⚠ 경고 {count}건 (클릭하면 상세 보기)"
+    "warnings": "경고 {count}건 (클릭하면 상세 보기)"
   }
 }

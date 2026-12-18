@@ -81,7 +81,7 @@ export function ProjectDeadlineCalculator() {
       <div className="grid gap-6 md:grid-cols-2">
         {/* Input */}
         <div className="rounded-2xl border border-slate-200/60 bg-white p-6 shadow-sm">
-          <h3 className="mb-5 text-sm font-semibold uppercase tracking-wider text-slate-500">
+          <h3 className="mb-5 text-sm font-semibold text-slate-500">
             Projektdetaljer
           </h3>
           <div className="space-y-4">
@@ -196,7 +196,7 @@ export function ProjectDeadlineCalculator() {
               )}
 
               <div className="rounded-2xl border border-slate-200/60 bg-white p-6 shadow-sm">
-                <h3 className="mb-3 text-sm font-semibold uppercase tracking-wider text-slate-500">
+                <h3 className="mb-3 text-sm font-semibold text-slate-500">
                   Detaljer
                 </h3>
                 <div className="space-y-2">

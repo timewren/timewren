@@ -141,13 +141,13 @@ export default function OrganizationModulesAdminPage() {
           <table className="w-full">
             <thead className="bg-gray-50 dark:bg-gray-800">
               <tr>
-                <th className="px-4 py-2 text-left text-xs font-medium uppercase tracking-wider text-gray-500 dark:text-gray-400">
+                <th className="px-4 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-400">
                   Modul
                 </th>
-                <th className="px-4 py-2 text-center text-xs font-medium uppercase tracking-wider text-gray-500 dark:text-gray-400">
+                <th className="px-4 py-2 text-center text-xs font-medium text-gray-500 dark:text-gray-400">
                   Tilgængelig
                 </th>
-                <th className="px-4 py-2 text-center text-xs font-medium uppercase tracking-wider text-gray-500 dark:text-gray-400">
+                <th className="px-4 py-2 text-center text-xs font-medium text-gray-500 dark:text-gray-400">
                   Aktiveret af org
                 </th>
               </tr>

@@ -339,7 +339,7 @@ function ProjectsPageContent() {
       {/* Stats strip */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-px bg-gray-200 dark:bg-gray-800 rounded-xl overflow-hidden">
         <div className="bg-white dark:bg-gray-900 p-4">
-          <div className="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
+          <div className="text-xs font-semibold text-gray-500 dark:text-gray-400">
             {t("list.statActive")}
           </div>
           <div className="text-2xl font-bold tabular-nums text-gray-900 dark:text-white mt-1">
@@ -347,7 +347,7 @@ function ProjectsPageContent() {
           </div>
         </div>
         <div className="bg-white dark:bg-gray-900 p-4">
-          <div className="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
+          <div className="text-xs font-semibold text-gray-500 dark:text-gray-400">
             {t(`list.statHours.${period}`)}
           </div>
           <div className="mt-1 flex items-baseline gap-2">
@@ -374,7 +374,7 @@ function ProjectsPageContent() {
           </div>
         </div>
         <div className="bg-white dark:bg-gray-900 p-4">
-          <div className="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
+          <div className="text-xs font-semibold text-gray-500 dark:text-gray-400">
             {t("list.statOverBudget")}
           </div>
           <div
@@ -388,7 +388,7 @@ function ProjectsPageContent() {
           </div>
         </div>
         <div className="bg-white dark:bg-gray-900 p-4">
-          <div className="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
+          <div className="text-xs font-semibold text-gray-500 dark:text-gray-400">
             {t("list.statOnHold")}
           </div>
           <div className="text-2xl font-bold tabular-nums text-gray-900 dark:text-white mt-1">
@@ -626,7 +626,7 @@ function ProjectsPageContent() {
       ) : (
         <div className="rounded-xl border border-gray-200/80 dark:border-gray-800 bg-white dark:bg-gray-900 overflow-hidden">
           {/* Kolonneoverskrifter */}
-          <div className="flex items-center border-b border-gray-200 px-4 py-2 text-xs font-semibold uppercase tracking-wide text-gray-500 dark:border-gray-800 dark:text-gray-400">
+          <div className="flex items-center border-b border-gray-200 px-4 py-2 text-xs font-semibold text-gray-500 dark:border-gray-800 dark:text-gray-400">
             {selecting && <span className="w-8 shrink-0" />}
             <span className="min-w-0 flex-1">{t("list.colProject")}</span>
             <span className="hidden w-36 shrink-0 text-right lg:block">

@@ -50,7 +50,7 @@ export function MomsBeregner() {
           <button
             type="button"
             onClick={toggleDirection}
-            className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-slate-50 px-5 py-2.5 text-sm font-medium text-slate-700 transition-all hover:border-brand-300 hover:bg-brand-50 hover:text-brand-700"
+            className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-slate-50 px-5 py-2.5 text-sm font-medium text-slate-700 transition hover:border-brand-300 hover:bg-brand-50 hover:text-brand-700"
           >
             <ArrowDownUp className="h-4 w-4" />
             {direction === "exToIncl"
@@ -120,7 +120,7 @@ export function MomsBeregner() {
 
         {/* Quick amounts */}
         <div className="mt-6">
-          <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-400">
+          <p className="mb-2 text-xs font-semibold text-slate-400">
             Hurtige beløb
           </p>
           <div className="flex flex-wrap gap-2">

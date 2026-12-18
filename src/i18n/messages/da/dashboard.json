@@ -255,7 +255,7 @@
       "last8": "Sidste 8 uger",
       "less": "Mindre",
       "more": "Mere",
-      "msgHigh": "Fantastisk! Du har arbejdet 7+ dage i træk. Fortsæt det gode arbejde!",
+      "msgHigh": "Du har arbejdet 7 dage eller flere i træk",
       "msgMid": "Godt gået! Hold momentet ved lige.",
       "msgLow": "Du er i gang! Byg en stærk arbejdsrutine.",
       "streakDay": "dag i træk"
@@ -420,7 +420,7 @@
       "title": "Ugentligt mål",
       "loadFailed": "Kunne ikke hente ugemål",
       "trackTime": "Registrer tid",
-      "reached": "Mål nået!",
+      "reached": "Mål nået",
       "onTrack": "På rette spor",
       "behind": "Bagud",
       "remaining": "<b>{time}</b> tilbage",

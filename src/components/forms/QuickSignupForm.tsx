@@ -18,7 +18,7 @@ export function QuickSignupForm({ variant = "hero" }: QuickSignupFormProps) {
     <div className="w-full space-y-4">
       <Link
         href="/register"
-        className={`inline-flex w-full items-center justify-center gap-2 rounded-xl font-semibold transition-all hover:shadow-lg ${
+        className={`inline-flex w-full items-center justify-center gap-2 rounded-xl font-semibold transition hover:shadow-lg ${
           isHero
             ? "bg-brand-600 px-8 py-4 text-white hover:bg-brand-700"
             : "bg-white px-8 py-4 text-brand-700 hover:bg-brand-50"

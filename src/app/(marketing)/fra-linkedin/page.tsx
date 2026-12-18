@@ -75,7 +75,7 @@ export default function FraLinkedInPage() {
           </p>
           <Link
             href="/register?utm_source=linkedin&utm_medium=social&utm_campaign=landing"
-            className="mt-6 inline-flex items-center gap-2 rounded-xl bg-brand-600 px-8 py-4 text-lg font-semibold text-white transition-all hover:bg-brand-700 hover:shadow-lg"
+            className="mt-6 inline-flex items-center gap-2 rounded-xl bg-brand-600 px-8 py-4 text-lg font-semibold text-white transition hover:bg-brand-700 hover:shadow-lg"
           >
             Start gratis
             <ArrowRight className="h-5 w-5" />

@@ -249,7 +249,7 @@
     "newPlaceholder": "Write a comment... (@ to mention)",
     "newLabel": "Write a comment",
     "title": "Comments",
-    "empty": "No comments yet. Be the first!",
+    "empty": "No comments yet",
     "send": "Send"
   },
   "sidePanel": {
@@ -404,7 +404,7 @@
     "newTemplate": "New template",
     "newTask": "New task",
     "forwardEmailsTo": "Forward emails to:",
-    "emailCopied": "Email address copied!",
+    "emailCopied": "Email address copied",
     "copyEmail": "Copy email address",
     "copy": "Copy",
     "settings": "Settings",
@@ -454,7 +454,7 @@
     "tabEmail": "Email",
     "closeDropdown": "Close dropdown",
     "clickToEdit": "Click to edit",
-    "deadlineOverdue": "Deadline exceeded!",
+    "deadlineOverdue": "Deadline exceeded",
     "deadlineToday": "Deadline today",
     "deadlineIn": "Deadline in {days}",
     "status": "Status",

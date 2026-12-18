@@ -114,7 +114,7 @@ function StatsStrip({ clients }: { clients: Client[] }) {
           key={s.label}
           className="flex flex-col gap-1 bg-white dark:bg-gray-900 px-4 py-3 sm:px-5 sm:py-4"
         >
-          <span className="text-[11px] font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400">
+          <span className="text-[11px] font-medium text-gray-500 dark:text-gray-400">
             {s.label}
           </span>
           <span
@@ -850,7 +850,7 @@ function ClientsPageContent() {
           `}</style>
           {/* Table header */}
           <div
-            className="grid items-center gap-3 border-b border-gray-100 dark:border-gray-800 bg-gray-50/80 dark:bg-gray-900 px-3 py-2 text-[11px] font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400"
+            className="grid items-center gap-3 border-b border-gray-100 dark:border-gray-800 bg-gray-50/80 dark:bg-gray-900 px-3 py-2 text-[11px] font-medium text-gray-500 dark:text-gray-400"
             style={{ gridTemplateColumns: GRID_COLS_MOBILE }}
             data-grid-header
           >

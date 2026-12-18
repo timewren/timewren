@@ -15,10 +15,10 @@
   },
   "stats": {
     "label": "Nøkkeltall i rapporten",
-    "totalHours": "TIMER TOTALT",
-    "billable": "FAKTURERBART",
-    "revenue": "OMSETNING",
-    "avgDaily": "SNITT PER DAG"
+    "totalHours": "Timer totalt",
+    "billable": "Fakturerbart",
+    "revenue": "Omsetning",
+    "avgDaily": "Snitt per dag"
   },
   "saveTemplate": {
     "saved": "Malen er lagret",
@@ -186,10 +186,10 @@
     "chooseDatesHint": "Fyll inn begge datoene for å se rapporten",
     "empty": "Fant ingen tidsoppføringer",
     "emptyHint": "Prøv en annen periode eller fjern filtre",
-    "cardTotalHours": "TIMER TOTALT",
-    "cardRevenue": "OMSETNING",
-    "cardInvoiced": "FAKTURERT",
-    "cardNotInvoiced": "IKKE FAKT.",
+    "cardTotalHours": "Timer totalt",
+    "cardRevenue": "Omsetning",
+    "cardInvoiced": "Fakturert",
+    "cardNotInvoiced": "Ikke fakt.",
     "groupedBy": "Gruppert ({group})",
     "byClient": "kunde",
     "byClientProject": "kunde og prosjekt",

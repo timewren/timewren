@@ -358,7 +358,7 @@ export function ProjectSelect({
             {/* Recent section */}
             {recentProjects.length > 0 && !search && (
               <>
-                <p className="px-3 pt-2 pb-1 text-[10px] font-semibold uppercase tracking-wider text-gray-400">
+                <p className="px-3 pt-2 pb-1 text-[10px] font-semibold text-gray-400">
                   {tUi("project.recent")}
                 </p>
                 {recentProjects.slice(0, 5).map((p) => {
@@ -427,7 +427,7 @@ export function ProjectSelect({
               <>
                 {grouped.groups.map(([cId, group]) => (
                   <div key={cId}>
-                    <p className="px-3 pt-2 pb-1 text-[10px] font-semibold uppercase tracking-wider text-gray-400">
+                    <p className="px-3 pt-2 pb-1 text-[10px] font-semibold text-gray-400">
                       {group.clientName}
                     </p>
                     {group.projects.map((p) => {
@@ -450,7 +450,7 @@ export function ProjectSelect({
                 ))}
                 {grouped.noClient.length > 0 && (
                   <div>
-                    <p className="px-3 pt-2 pb-1 text-[10px] font-semibold uppercase tracking-wider text-gray-400">
+                    <p className="px-3 pt-2 pb-1 text-[10px] font-semibold text-gray-400">
                       {tUi("project.noClient")}
                     </p>
                     {grouped.noClient.map((p) => {

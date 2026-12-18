@@ -154,7 +154,7 @@ export function CalendarSyncWidget() {
       {/* Per-project breakdown */}
       {summary.byProject.length > 0 && (
         <div className="mt-3 border-t border-gray-200 dark:border-gray-700 pt-3">
-          <p className="mb-2 text-[10px] font-medium uppercase tracking-wider text-gray-400">
+          <p className="mb-2 text-[10px] font-medium text-gray-400">
             {t("perProject")}
           </p>
           <div className="space-y-1.5">

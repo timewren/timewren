@@ -446,7 +446,7 @@ export default function AISettingsPage() {
                 key={preset.id}
                 onClick={() => handlePresetChange(preset.id)}
                 className={`
-                  flex flex-col items-start gap-2 p-4 rounded-lg border-2 text-left transition-all
+                  flex flex-col items-start gap-2 p-4 rounded-lg border-2 text-left transition
                   ${
                     isSelected
                       ? "border-emerald-500 bg-emerald-50 dark:bg-emerald-900/20"
@@ -855,7 +855,7 @@ export default function AISettingsPage() {
                 onClick={() => handleAutonomyChange(level.value)}
                 disabled={updateAIMutation.isPending}
                 className={`
-                  flex items-start gap-3 p-4 rounded-lg border-2 text-left transition-all
+                  flex items-start gap-3 p-4 rounded-lg border-2 text-left transition
                   ${
                     isSelected
                       ? "border-brand-500 bg-brand-50 dark:bg-tt-gran-lys"

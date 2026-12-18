@@ -146,7 +146,7 @@ function OvertimePageContent() {
           {/* Leder-overblik */}
           {isManagerView && (
             <div>
-              <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
+              <h2 className="mb-2 text-sm font-semibold text-gray-500 dark:text-gray-400">
                 {t("overtime.yourTeam")}
               </h2>
               <div className="overflow-x-auto rounded-lg border border-gray-200 bg-white dark:border-gray-700 dark:bg-gray-800">

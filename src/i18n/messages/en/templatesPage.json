@@ -1,7 +1,7 @@
 {
   "updated": "Template updated",
   "updateFailed": "Could not update the template",
-  "entryCreated": "Time entry created from template!",
+  "entryCreated": "Time entry created from template",
   "entryFailed": "Could not create the time entry",
   "duplicated": "Template copied",
   "duplicateFailed": "Could not copy the template",

@@ -69,6 +69,7 @@ describe("averageMonthlyHours og yearSummary", () => {
   it("opsummerer året med og uden 5 ugers ferie", () => {
     const y = yearSummary(2026, 37);
     expect(y.workdays).toBe(254);
+    expect(y.weekdayHolidays).toBe(7);
     expect(y.hours).toBeCloseTo(1879.6, 5);
     expect(y.hoursAfterVacation).toBeCloseTo(1879.6 - 25 * 7.4, 5);
   });

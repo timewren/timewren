@@ -54,7 +54,7 @@ export function TemplateInsertDropdown({
         <div className="absolute bottom-full left-0 z-10 mb-1 w-72 rounded-lg border bg-white shadow-lg dark:border-gray-700 dark:bg-gray-800">
           {systemTemplates.length > 0 && (
             <div className="p-2">
-              <p className="px-2 py-1 text-xs font-semibold uppercase text-gray-500 dark:text-gray-400">
+              <p className="px-2 py-1 text-xs font-semibold text-gray-500 dark:text-gray-400">
                 System
               </p>
               {systemTemplates.map((t) => (
@@ -74,7 +74,7 @@ export function TemplateInsertDropdown({
           )}
           {personalTemplates.length > 0 && (
             <div className="border-t p-2 dark:border-gray-700">
-              <p className="px-2 py-1 text-xs font-semibold uppercase text-gray-500 dark:text-gray-400">
+              <p className="px-2 py-1 text-xs font-semibold text-gray-500 dark:text-gray-400">
                 Mine
               </p>
               {personalTemplates.map((t) => (

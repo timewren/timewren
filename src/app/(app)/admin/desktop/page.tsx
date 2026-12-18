@@ -313,25 +313,25 @@ function LicensesTab() {
           <table className="min-w-full divide-y divide-gray-200">
             <thead className="bg-gray-50">
               <tr>
-                <th className="px-4 py-3 text-left text-xs font-medium uppercase text-gray-500">
+                <th className="px-4 py-3 text-left text-xs font-medium text-gray-500">
                   Noegle
                 </th>
-                <th className="px-4 py-3 text-left text-xs font-medium uppercase text-gray-500">
+                <th className="px-4 py-3 text-left text-xs font-medium text-gray-500">
                   Tier
                 </th>
-                <th className="px-4 py-3 text-left text-xs font-medium uppercase text-gray-500">
+                <th className="px-4 py-3 text-left text-xs font-medium text-gray-500">
                   Bruger
                 </th>
-                <th className="px-4 py-3 text-left text-xs font-medium uppercase text-gray-500">
+                <th className="px-4 py-3 text-left text-xs font-medium text-gray-500">
                   Devices
                 </th>
-                <th className="px-4 py-3 text-left text-xs font-medium uppercase text-gray-500">
+                <th className="px-4 py-3 text-left text-xs font-medium text-gray-500">
                   Status
                 </th>
-                <th className="px-4 py-3 text-left text-xs font-medium uppercase text-gray-500">
+                <th className="px-4 py-3 text-left text-xs font-medium text-gray-500">
                   Oprettet
                 </th>
-                <th className="px-4 py-3 text-right text-xs font-medium uppercase text-gray-500">
+                <th className="px-4 py-3 text-right text-xs font-medium text-gray-500">
                   Handlinger
                 </th>
               </tr>
@@ -506,22 +506,22 @@ function DevicesTab() {
       <table className="min-w-full divide-y divide-gray-200">
         <thead className="bg-gray-50">
           <tr>
-            <th className="px-4 py-3 text-left text-xs font-medium uppercase text-gray-500">
+            <th className="px-4 py-3 text-left text-xs font-medium text-gray-500">
               Enhed
             </th>
-            <th className="px-4 py-3 text-left text-xs font-medium uppercase text-gray-500">
+            <th className="px-4 py-3 text-left text-xs font-medium text-gray-500">
               Machine ID
             </th>
-            <th className="px-4 py-3 text-left text-xs font-medium uppercase text-gray-500">
+            <th className="px-4 py-3 text-left text-xs font-medium text-gray-500">
               OS
             </th>
-            <th className="px-4 py-3 text-left text-xs font-medium uppercase text-gray-500">
+            <th className="px-4 py-3 text-left text-xs font-medium text-gray-500">
               Bruger
             </th>
-            <th className="px-4 py-3 text-left text-xs font-medium uppercase text-gray-500">
+            <th className="px-4 py-3 text-left text-xs font-medium text-gray-500">
               Sidst synkroniseret
             </th>
-            <th className="px-4 py-3 text-right text-xs font-medium uppercase text-gray-500">
+            <th className="px-4 py-3 text-right text-xs font-medium text-gray-500">
               Handlinger
             </th>
           </tr>
@@ -618,19 +618,19 @@ function TrialsTab() {
           <table className="min-w-full divide-y divide-gray-200">
             <thead className="bg-gray-50">
               <tr>
-                <th className="px-4 py-3 text-left text-xs font-medium uppercase text-gray-500">
+                <th className="px-4 py-3 text-left text-xs font-medium text-gray-500">
                   Machine ID
                 </th>
-                <th className="px-4 py-3 text-left text-xs font-medium uppercase text-gray-500">
+                <th className="px-4 py-3 text-left text-xs font-medium text-gray-500">
                   OS
                 </th>
-                <th className="px-4 py-3 text-left text-xs font-medium uppercase text-gray-500">
+                <th className="px-4 py-3 text-left text-xs font-medium text-gray-500">
                   Startdato
                 </th>
-                <th className="px-4 py-3 text-left text-xs font-medium uppercase text-gray-500">
+                <th className="px-4 py-3 text-left text-xs font-medium text-gray-500">
                   Dage tilbage
                 </th>
-                <th className="px-4 py-3 text-left text-xs font-medium uppercase text-gray-500">
+                <th className="px-4 py-3 text-left text-xs font-medium text-gray-500">
                   Status
                 </th>
               </tr>
@@ -736,10 +736,10 @@ function WaitlistTab() {
           <table className="min-w-full divide-y divide-gray-200">
             <thead className="bg-gray-50">
               <tr>
-                <th className="px-4 py-3 text-left text-xs font-medium uppercase text-gray-500">
+                <th className="px-4 py-3 text-left text-xs font-medium text-gray-500">
                   Email
                 </th>
-                <th className="px-4 py-3 text-left text-xs font-medium uppercase text-gray-500">
+                <th className="px-4 py-3 text-left text-xs font-medium text-gray-500">
                   Tilmeldt
                 </th>
               </tr>
@@ -864,16 +864,16 @@ function AnalyticsTab() {
               <table className="min-w-full divide-y divide-gray-200">
                 <thead className="bg-gray-50">
                   <tr>
-                    <th className="px-3 py-2 text-left text-xs font-medium uppercase text-gray-500">
+                    <th className="px-3 py-2 text-left text-xs font-medium text-gray-500">
                       Event
                     </th>
-                    <th className="px-3 py-2 text-left text-xs font-medium uppercase text-gray-500">
+                    <th className="px-3 py-2 text-left text-xs font-medium text-gray-500">
                       Platform
                     </th>
-                    <th className="px-3 py-2 text-left text-xs font-medium uppercase text-gray-500">
+                    <th className="px-3 py-2 text-left text-xs font-medium text-gray-500">
                       Version
                     </th>
-                    <th className="px-3 py-2 text-left text-xs font-medium uppercase text-gray-500">
+                    <th className="px-3 py-2 text-left text-xs font-medium text-gray-500">
                       Tidspunkt
                     </th>
                   </tr>

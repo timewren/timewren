@@ -255,7 +255,7 @@ export function ClientSearchCombobox(props: ClientSearchComboboxProps) {
             )}
             {frequentClients && frequentClients.length > 0 && (
               <>
-                <p className="px-3 pt-1.5 pb-1 text-xs font-medium text-gray-400 uppercase tracking-wider">
+                <p className="px-3 pt-1.5 pb-1 text-xs font-medium text-gray-400">
                   {tUi("client.frequent")}
                 </p>
                 {frequentClients.map((client, i) => (
@@ -292,7 +292,7 @@ export function ClientSearchCombobox(props: ClientSearchComboboxProps) {
             {otherClients && otherClients.length > 0 && (
               <>
                 {frequentClients && frequentClients.length > 0 && (
-                  <p className="px-3 pt-2 pb-1 text-xs font-medium text-gray-400 uppercase tracking-wider">
+                  <p className="px-3 pt-2 pb-1 text-xs font-medium text-gray-400">
                     {tUi("client.all")}
                   </p>
                 )}

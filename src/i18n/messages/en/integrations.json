@@ -34,7 +34,7 @@
     "title": "Integration health",
     "description": "Status of all your connections: last sync, errors and expired tokens",
     "notConnected": "Not connected",
-    "tokenExpired": "⚠ The token has expired. Reconnect",
+    "tokenExpired": "The token has expired. Reconnect",
     "lastSync": "Last sync: {operation} ({status}) {date}",
     "noSyncYet": "No sync yet",
     "error": "Error: {message}",
@@ -42,14 +42,14 @@
     "webhooks": "Webhooks",
     "noWebhooks": "No webhooks created",
     "webhooksActive": "{active} of {total} active",
-    "webhooksAutoDisabled": "⚠ {count} automatically disabled after repeated errors",
+    "webhooksAutoDisabled": "{count} automatically disabled after repeated errors",
     "webhooksFailing": "{count} with ongoing errors",
     "webhooksLastFailure": "Latest error: {event} {date}",
     "email": "Email (IMAP)",
     "syncOff": "Sync is turned off",
     "emailLastSync": "Last sync: {date}",
     "never": "never",
-    "failuresInRow": "⚠ {count} errors in a row",
+    "failuresInRow": "{count} errors in a row",
     "calendar": "Google Calendar",
     "account": "Account: {account}",
     "unknown": "unknown",
@@ -121,7 +121,7 @@
   "index": {
     "title": "Integrations",
     "description": "Import data and connect {brand} with other services",
-    "healthLink": "🩺 Integration health: status, last sync and errors for all connections",
+    "healthLink": "Integration health: status, last sync and errors for all connections",
     "healthCta": "View status →",
     "importData": "Import data",
     "timeTracking": "Time tracking",
@@ -250,7 +250,7 @@
     "tags": "Tags",
     "mergedAuto": "Merged automatically",
     "startImport": "Start import",
-    "conflicts": "{count, plural, one {⚠ # conflict} other {⚠ # conflicts}}",
+    "conflicts": "{count, plural, one {# conflict} other {# conflicts}}",
     "clientConflicts": "Client conflicts ({count})",
     "projectConflicts": "Project conflicts ({count})",
     "matchesExisting": "matches existing: {name}",
@@ -274,6 +274,6 @@
     "resClients": "✓ {imported} clients created, {merged} merged",
     "resProjects": "✓ {imported} projects created, {merged} merged",
     "resEntries": "✓ {imported} time entries imported{skipped, plural, =0 {} other {, # skipped (duplicates)}}{failed, plural, =0 {} other {, # failed}}",
-    "warnings": "⚠ {count} warnings (click for details)"
+    "warnings": "{count} warnings (click for details)"
   }
 }

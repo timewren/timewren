@@ -133,7 +133,7 @@ export default function N8nIntegrationPage() {
         <div className="flex flex-wrap items-center justify-center gap-4">
           <Link
             href="/dashboard/settings/integrations"
-            className="inline-flex items-center gap-2 rounded-xl bg-red-500 px-8 py-4 font-semibold text-white transition-all hover:bg-red-600 hover:shadow-lg"
+            className="inline-flex items-center gap-2 rounded-xl bg-red-500 px-8 py-4 font-semibold text-white transition hover:bg-red-600 hover:shadow-lg"
           >
             <Key className="h-5 w-5" />
             Hent API nøgle
@@ -200,7 +200,7 @@ export default function N8nIntegrationPage() {
             subtitle="Events du kan lytte til via en Webhook-node i n8n"
           />
           <div className="mt-12 overflow-hidden rounded-2xl border border-slate-200/60 bg-white shadow-sm">
-            <div className="grid grid-cols-2 border-b border-slate-100 bg-slate-50 px-6 py-3 text-xs font-semibold uppercase tracking-wide text-slate-500">
+            <div className="grid grid-cols-2 border-b border-slate-100 bg-slate-50 px-6 py-3 text-xs font-semibold text-slate-500">
               <span>Event</span>
               <span>Beskrivelse</span>
             </div>
@@ -227,7 +227,7 @@ export default function N8nIntegrationPage() {
             subtitle="Brug HTTP Request-noder til at kalde disse endpoints direkte"
           />
           <div className="mt-12 overflow-hidden rounded-2xl border border-slate-200/60 bg-white shadow-sm">
-            <div className="grid grid-cols-3 border-b border-slate-100 bg-slate-50 px-6 py-3 text-xs font-semibold uppercase tracking-wide text-slate-500">
+            <div className="grid grid-cols-3 border-b border-slate-100 bg-slate-50 px-6 py-3 text-xs font-semibold text-slate-500">
               <span>Metode</span>
               <span>Endpoint</span>
               <span>Beskrivelse</span>

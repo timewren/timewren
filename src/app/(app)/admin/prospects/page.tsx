@@ -185,16 +185,16 @@ function TrialsTab() {
             <table className="min-w-full divide-y divide-amber-100 text-sm">
               <thead className="bg-amber-100/50">
                 <tr>
-                  <th className="px-4 py-2 text-left text-xs font-medium uppercase tracking-wider text-amber-900">
+                  <th className="px-4 py-2 text-left text-xs font-medium text-amber-900">
                     Bruger
                   </th>
-                  <th className="px-4 py-2 text-left text-xs font-medium uppercase tracking-wider text-amber-900">
+                  <th className="px-4 py-2 text-left text-xs font-medium text-amber-900">
                     Plan
                   </th>
-                  <th className="px-4 py-2 text-left text-xs font-medium uppercase tracking-wider text-amber-900">
+                  <th className="px-4 py-2 text-left text-xs font-medium text-amber-900">
                     Trial slutter
                   </th>
-                  <th className="px-4 py-2 text-left text-xs font-medium uppercase tracking-wider text-amber-900">
+                  <th className="px-4 py-2 text-left text-xs font-medium text-amber-900">
                     Onboarding
                   </th>
                   <th className="px-4 py-2" />
@@ -285,16 +285,16 @@ function TrialsTab() {
             <table className="min-w-full divide-y divide-gray-100 text-sm">
               <thead className="bg-gray-50">
                 <tr>
-                  <th className="px-4 py-2 text-left text-xs font-medium uppercase tracking-wider text-gray-500">
+                  <th className="px-4 py-2 text-left text-xs font-medium text-gray-500">
                     Bruger
                   </th>
-                  <th className="px-4 py-2 text-left text-xs font-medium uppercase tracking-wider text-gray-500">
+                  <th className="px-4 py-2 text-left text-xs font-medium text-gray-500">
                     Plan
                   </th>
-                  <th className="px-4 py-2 text-left text-xs font-medium uppercase tracking-wider text-gray-500">
+                  <th className="px-4 py-2 text-left text-xs font-medium text-gray-500">
                     Trial slutter
                   </th>
-                  <th className="px-4 py-2 text-left text-xs font-medium uppercase tracking-wider text-gray-500">
+                  <th className="px-4 py-2 text-left text-xs font-medium text-gray-500">
                     Alunta sub
                   </th>
                   <th className="px-4 py-2" />
@@ -391,16 +391,16 @@ function TrialsTab() {
             <table className="min-w-full divide-y divide-gray-100 text-sm">
               <thead className="bg-gray-50">
                 <tr>
-                  <th className="px-4 py-2 text-left text-xs font-medium uppercase tracking-wider text-gray-500">
+                  <th className="px-4 py-2 text-left text-xs font-medium text-gray-500">
                     Bruger
                   </th>
-                  <th className="px-4 py-2 text-left text-xs font-medium uppercase tracking-wider text-gray-500">
+                  <th className="px-4 py-2 text-left text-xs font-medium text-gray-500">
                     Plan (planlagt)
                   </th>
-                  <th className="px-4 py-2 text-left text-xs font-medium uppercase tracking-wider text-gray-500">
+                  <th className="px-4 py-2 text-left text-xs font-medium text-gray-500">
                     Udløb
                   </th>
-                  <th className="px-4 py-2 text-left text-xs font-medium uppercase tracking-wider text-gray-500">
+                  <th className="px-4 py-2 text-left text-xs font-medium text-gray-500">
                     Onboarding
                   </th>
                   <th className="px-4 py-2" />
@@ -555,16 +555,16 @@ function DemosTab() {
               <table className="min-w-full divide-y divide-gray-100 text-sm">
                 <thead className="bg-gray-50">
                   <tr>
-                    <th className="px-4 py-2 text-left text-xs font-medium uppercase tracking-wider text-gray-500">
+                    <th className="px-4 py-2 text-left text-xs font-medium text-gray-500">
                       Bruger
                     </th>
-                    <th className="px-4 py-2 text-left text-xs font-medium uppercase tracking-wider text-gray-500">
+                    <th className="px-4 py-2 text-left text-xs font-medium text-gray-500">
                       Rolle
                     </th>
-                    <th className="px-4 py-2 text-left text-xs font-medium uppercase tracking-wider text-gray-500">
+                    <th className="px-4 py-2 text-left text-xs font-medium text-gray-500">
                       Oprettet
                     </th>
-                    <th className="px-4 py-2 text-left text-xs font-medium uppercase tracking-wider text-gray-500">
+                    <th className="px-4 py-2 text-left text-xs font-medium text-gray-500">
                       Sidst logget ind
                     </th>
                     <th className="px-4 py-2" />

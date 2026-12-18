@@ -227,7 +227,7 @@
       "h4": "4시간",
       "h8": "8시간"
     },
-    "milestoneReached": "🎉 {label} 기록했어요!",
+    "milestoneReached": "{label} 기록했어요!",
     "milestoneHint": "잘하고 있어요. 계속 이어 가세요!",
     "documentTitle": "{brand} - 의미 있는 시간",
     "addedHours": "{count, plural, other {#시간}}",

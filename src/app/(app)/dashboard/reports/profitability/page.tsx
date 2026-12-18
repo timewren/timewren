@@ -96,7 +96,7 @@ export default function ProfitabilityPage() {
           ) : (
             <div className="overflow-x-auto rounded-xl border border-gray-200 dark:border-gray-800">
               <table className="w-full text-sm">
-                <thead className="bg-gray-50 text-left text-xs uppercase tracking-wide text-gray-500 dark:bg-gray-900 dark:text-gray-400">
+                <thead className="bg-gray-50 text-left text-xs text-gray-500 dark:bg-gray-900 dark:text-gray-400">
                   <tr>
                     <th className="px-4 py-3">
                       {t("profitability.colClient")}

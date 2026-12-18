@@ -316,7 +316,7 @@ function TimelogImportContent() {
 
           {Object.keys(activeSummary.perProject).length > 0 && (
             <div>
-              <p className="text-xs font-medium uppercase tracking-wide text-gray-400">
+              <p className="text-xs font-medium text-gray-400">
                 {t("hoursPerProject")}
               </p>
               <ul className="mt-1 grid gap-x-6 gap-y-0.5 text-sm sm:grid-cols-2">

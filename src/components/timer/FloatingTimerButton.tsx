@@ -112,7 +112,7 @@ export function FloatingTimerButton() {
             <button
               type="button"
               onClick={handleStop}
-              className="flex items-center gap-2 rounded-full bg-green-600 px-4 py-2.5 text-white shadow-lg hover:bg-green-700 active:scale-95 transition-all"
+              className="flex items-center gap-2 rounded-full bg-green-600 px-4 py-2.5 text-white shadow-lg hover:bg-green-700 active:scale-95 transition"
             >
               <Square className="h-4 w-4 fill-current" />
               <span className="text-sm font-medium">{t("floating.save")}</span>
@@ -122,7 +122,7 @@ export function FloatingTimerButton() {
             <button
               type="button"
               onClick={handlePauseResume}
-              className="flex items-center gap-2 rounded-full bg-tt-gran px-4 py-2.5 text-tt-paa-gran shadow-lg hover:bg-tt-gran-moerk active:scale-95 transition-all"
+              className="flex items-center gap-2 rounded-full bg-tt-gran px-4 py-2.5 text-tt-paa-gran shadow-lg hover:bg-tt-gran-moerk active:scale-95 transition"
             >
               {isRunning ? (
                 <>
@@ -145,7 +145,7 @@ export function FloatingTimerButton() {
             <button
               type="button"
               onClick={handleDiscard}
-              className="flex items-center gap-2 rounded-full bg-gray-600 px-4 py-2.5 text-white shadow-lg hover:bg-gray-700 active:scale-95 transition-all"
+              className="flex items-center gap-2 rounded-full bg-gray-600 px-4 py-2.5 text-white shadow-lg hover:bg-gray-700 active:scale-95 transition"
             >
               <X className="h-4 w-4" />
               <span className="text-sm font-medium">
@@ -161,7 +161,7 @@ export function FloatingTimerButton() {
             <button
               type="button"
               onClick={handleNewEntry}
-              className="flex items-center gap-2 rounded-full bg-tt-gran px-4 py-2.5 text-tt-paa-gran shadow-lg hover:bg-tt-gran-moerk active:scale-95 transition-all"
+              className="flex items-center gap-2 rounded-full bg-tt-gran px-4 py-2.5 text-tt-paa-gran shadow-lg hover:bg-tt-gran-moerk active:scale-95 transition"
             >
               <Clock className="h-4 w-4" />
               <span className="text-sm font-medium">
@@ -175,7 +175,7 @@ export function FloatingTimerButton() {
                 startTimer({ clientId, projectId, description });
                 setIsExpanded(false);
               }}
-              className="flex items-center gap-2 rounded-full bg-green-600 px-4 py-2.5 text-white shadow-lg hover:bg-green-700 active:scale-95 transition-all"
+              className="flex items-center gap-2 rounded-full bg-green-600 px-4 py-2.5 text-white shadow-lg hover:bg-green-700 active:scale-95 transition"
             >
               <Play className="h-4 w-4" />
               <span className="text-sm font-medium">
@@ -196,7 +196,7 @@ export function FloatingTimerButton() {
                 : t("floating.openMenu")
               : t("floating.startTimer")
           }
-          className={`relative flex items-center justify-center rounded-full shadow-lg transition-all active:scale-95 ${
+          className={`relative flex items-center justify-center rounded-full shadow-lg transition active:scale-95 ${
             hasActiveTimer
               ? isRunning
                 ? "bg-green-600 hover:bg-green-700"
@@ -213,9 +213,7 @@ export function FloatingTimerButton() {
               <X className="h-6 w-6 text-white" />
             ) : (
               <div className="flex items-center gap-2">
-                <Timer
-                  className={`h-5 w-5 text-white ${isRunning ? "animate-pulse" : ""}`}
-                />
+                <Timer className="h-5 w-5 text-white" />
                 <span className="tabular-nums text-sm font-bold text-white">
                   {formatTime(elapsedTime)}
                 </span>
@@ -230,8 +228,7 @@ export function FloatingTimerButton() {
           {/* Pulse animation when running */}
           {isRunning && !isExpanded && (
             <span className="absolute -top-1 -right-1 flex h-3 w-3">
-              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-green-400 opacity-75" />
-              <span className="relative inline-flex h-3 w-3 rounded-full bg-green-500" />
+              <span className="relative inline-flex h-3 w-3 rounded-full border-2 border-white bg-tt-gran motion-safe:animate-pulse dark:border-gray-900" />
             </span>
           )}
         </button>

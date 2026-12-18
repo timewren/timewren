@@ -95,7 +95,7 @@ export function DataImportStep({ onNext, onBack }: DataImportStepProps) {
         type="button"
         onClick={handleDemoData}
         disabled={seeding}
-        className="group w-full rounded-xl border-2 border-brand-200 bg-brand-50/50 p-6 text-left transition-all hover:border-brand-500 hover:bg-brand-50 disabled:opacity-60 dark:border-brand-600 dark:bg-tt-gran-lys"
+        className="group w-full rounded-xl border-2 border-brand-200 bg-brand-50/50 p-6 text-left transition hover:border-brand-500 hover:bg-brand-50 disabled:opacity-60 dark:border-brand-600 dark:bg-tt-gran-lys"
       >
         <div className="flex items-center gap-4">
           <div className="flex h-12 w-12 items-center justify-center rounded-full bg-brand-100 transition-colors group-hover:bg-brand-200">
@@ -109,7 +109,7 @@ export function DataImportStep({ onNext, onBack }: DataImportStepProps) {
               {t("demoDescription", { brand: brand.name })}
             </p>
           </div>
-          <ArrowRight className="h-5 w-5 text-gray-400 transition-all group-hover:text-brand-600" />
+          <ArrowRight className="h-5 w-5 text-gray-400 transition group-hover:text-brand-600" />
         </div>
       </button>
 
@@ -163,7 +163,7 @@ export function DataImportStep({ onNext, onBack }: DataImportStepProps) {
       <button
         type="button"
         onClick={handleManualSetup}
-        className="group w-full rounded-xl border-2 border-dashed border-gray-200 dark:border-gray-700 p-6 text-left transition-all hover:border-brand-500 hover:bg-brand-50/50 dark:hover:bg-tt-gran-lys"
+        className="group w-full rounded-xl border-2 border-dashed border-gray-200 dark:border-gray-700 p-6 text-left transition hover:border-brand-500 hover:bg-brand-50/50 dark:hover:bg-tt-gran-lys"
       >
         <div className="flex items-center gap-4">
           <div className="flex h-12 w-12 items-center justify-center rounded-full bg-gray-100 transition-colors group-hover:bg-gray-200">
@@ -175,7 +175,7 @@ export function DataImportStep({ onNext, onBack }: DataImportStepProps) {
               {t("manualDescription")}
             </p>
           </div>
-          <ArrowRight className="h-5 w-5 text-gray-400 transition-all group-hover:text-brand-600" />
+          <ArrowRight className="h-5 w-5 text-gray-400 transition group-hover:text-brand-600" />
         </div>
       </button>
 
@@ -222,7 +222,7 @@ function ImportOptionCard({
   return (
     <a
       href={href}
-      className="group flex items-center gap-3 rounded-xl border-2 border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 p-4 transition-all hover:border-brand-500 dark:hover:border-brand-600"
+      className="group flex items-center gap-3 rounded-xl border-2 border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 p-4 transition hover:border-brand-500 dark:hover:border-brand-600"
     >
       <div className="flex h-10 w-10 items-center justify-center rounded-full bg-brand-100 transition-colors group-hover:bg-brand-200">
         <FileUp className="h-5 w-5 text-brand-600 dark:text-brand-400" />
@@ -231,7 +231,7 @@ function ImportOptionCard({
         <h4 className="font-semibold text-gray-900">{name}</h4>
         <p className="text-xs text-gray-500">{description}</p>
       </div>
-      <ArrowRight className="h-4 w-4 text-gray-400 transition-all group-hover:text-brand-600" />
+      <ArrowRight className="h-4 w-4 text-gray-400 transition group-hover:text-brand-600" />
     </a>
   );
 }

@@ -1,4 +1,4 @@
-import { Clock, DollarSign, FolderKanban, Users } from "lucide-react";
+import { Banknote, Clock, FolderKanban, Users } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { toIntlLocale } from "@/i18n/format-locale";
 import { formatCurrency } from "@/lib/format";
@@ -74,7 +74,7 @@ export function StatsWidget({ type }: StatsWidgetProps) {
     "stats-revenue": {
       name: t("revenueThisMonth"),
       value: pending ? "…" : formatCurrency(monthlyRevenue ?? 0),
-      icon: DollarSign,
+      icon: Banknote,
       iconColor: "text-tt-graa",
       iconBg: "bg-tt-flade",
       subtitle: currentMonth,

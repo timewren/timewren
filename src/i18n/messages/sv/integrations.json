@@ -34,7 +34,7 @@
     "title": "Integrationernas status",
     "description": "Status för alla dina anslutningar: senaste synkronisering, fel och utgångna token",
     "notConnected": "Inte ansluten",
-    "tokenExpired": "⚠ Token har gått ut. Anslut igen",
+    "tokenExpired": "Token har gått ut. Anslut igen",
     "lastSync": "Senaste synkronisering: {operation} ({status}) {date}",
     "noSyncYet": "Ingen synkronisering ännu",
     "error": "Fel: {message}",
@@ -42,14 +42,14 @@
     "webhooks": "Webhooks",
     "noWebhooks": "Inga webhooks skapade",
     "webhooksActive": "{active} av {total} aktiva",
-    "webhooksAutoDisabled": "⚠ {count} inaktiverades automatiskt efter upprepade fel",
+    "webhooksAutoDisabled": "{count} inaktiverades automatiskt efter upprepade fel",
     "webhooksFailing": "{count} med pågående fel",
     "webhooksLastFailure": "Senaste fel: {event} {date}",
     "email": "E-post (IMAP)",
     "syncOff": "Synkroniseringen är avstängd",
     "emailLastSync": "Senaste synkronisering: {date}",
     "never": "aldrig",
-    "failuresInRow": "⚠ {count} fel i rad",
+    "failuresInRow": "{count} fel i rad",
     "calendar": "Google Kalender",
     "account": "Konto: {account}",
     "unknown": "okänt",
@@ -121,7 +121,7 @@
   "index": {
     "title": "Integrationer",
     "description": "Importera data och anslut {brand} till andra tjänster",
-    "healthLink": "🩺 Integrationernas status: status, senaste synkronisering och fel för alla anslutningar",
+    "healthLink": "Integrationernas status: status, senaste synkronisering och fel för alla anslutningar",
     "healthCta": "Visa status →",
     "importData": "Importera data",
     "timeTracking": "Tidrapportering",
@@ -250,7 +250,7 @@
     "tags": "Taggar",
     "mergedAuto": "Sammanfogade automatiskt",
     "startImport": "Starta importen",
-    "conflicts": "{count, plural, one {⚠ # konflikt} other {⚠ # konflikter}}",
+    "conflicts": "{count, plural, one {# konflikt} other {# konflikter}}",
     "clientConflicts": "Kundkonflikter ({count})",
     "projectConflicts": "Projektkonflikter ({count})",
     "matchesExisting": "matchar befintlig: {name}",
@@ -274,6 +274,6 @@
     "resClients": "✓ {imported} kunder skapades, {merged} sammanfogades",
     "resProjects": "✓ {imported} projekt skapades, {merged} sammanfogades",
     "resEntries": "✓ {imported} tidposter importerades{skipped, plural, =0 {} other {, # hoppades över (dubbletter)}}{failed, plural, =0 {} other {, # misslyckades}}",
-    "warnings": "⚠ {count} varningar (klicka för detaljer)"
+    "warnings": "{count} varningar (klicka för detaljer)"
   }
 }

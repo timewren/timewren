@@ -87,7 +87,7 @@ export default function DevelopersPage() {
         <div className="flex flex-wrap items-center justify-center gap-4">
           <Link
             href="/api/v1/docs"
-            className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-8 py-4 font-semibold text-white transition-all hover:bg-emerald-700 hover:shadow-lg"
+            className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-8 py-4 font-semibold text-white transition hover:bg-emerald-700 hover:shadow-lg"
           >
             <BookOpen className="h-5 w-5" />
             Interaktiv dokumentation
@@ -114,7 +114,7 @@ export default function DevelopersPage() {
             {resources.map((resource) => (
               <div
                 key={resource.name}
-                className="group rounded-2xl border border-slate-200/60 bg-white p-6 transition-all hover:border-emerald-200 hover:shadow-md"
+                className="group rounded-2xl border border-slate-200/60 bg-white p-6 transition hover:border-emerald-200 hover:shadow-md"
               >
                 <div className="mb-4 inline-flex h-12 w-12 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600 transition-colors group-hover:bg-emerald-100">
                   <resource.icon className="h-6 w-6" />
@@ -301,7 +301,7 @@ echo "TIMETRACK_API_KEY=tk_live_din_nøgle..." > ~/.timetrack-secret`}
           <div className="mt-10 text-center">
             <Link
               href="https://github.com/mahope/timetrack-skill"
-              className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-8 py-4 font-semibold text-white transition-all hover:bg-emerald-700 hover:shadow-lg"
+              className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-8 py-4 font-semibold text-white transition hover:bg-emerald-700 hover:shadow-lg"
             >
               <Bot className="h-5 w-5" />
               Hent agent-skillet på GitHub

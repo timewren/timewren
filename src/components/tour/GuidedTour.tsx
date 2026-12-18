@@ -388,9 +388,7 @@ export function GuidedTour() {
           <div className="px-4 pt-3 pb-1">
             <div className="flex items-center justify-between mb-2">
               {step.section && (
-                <span
-                  className={`text-xs font-semibold uppercase tracking-wide ${sectionColor}`}
-                >
+                <span className={`text-xs font-semibold ${sectionColor}`}>
                   {sectionLabel}
                 </span>
               )}

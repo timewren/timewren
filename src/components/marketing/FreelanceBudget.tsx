@@ -66,9 +66,7 @@ function ItemList({
 
   return (
     <div>
-      <h3 className="mb-3 text-sm font-semibold uppercase tracking-wider text-slate-500">
-        {title}
-      </h3>
+      <h3 className="mb-3 text-sm font-semibold text-slate-500">{title}</h3>
       <div className="space-y-2">
         {items.map((item) => (
           <div key={item.id} className="flex items-center gap-2">
@@ -199,7 +197,7 @@ export function FreelanceBudget() {
         {/* Results column */}
         <div className="space-y-6 lg:col-span-2">
           <div className="rounded-2xl border border-slate-200/60 bg-white p-6 shadow-sm">
-            <h3 className="mb-4 text-sm font-semibold uppercase tracking-wider text-slate-500">
+            <h3 className="mb-4 text-sm font-semibold text-slate-500">
               Overblik
             </h3>
             <div className="space-y-3">
@@ -258,7 +256,7 @@ export function FreelanceBudget() {
 
           {/* Savings goal */}
           <div className="rounded-2xl border border-slate-200/60 bg-white p-6 shadow-sm">
-            <h3 className="mb-4 text-sm font-semibold uppercase tracking-wider text-slate-500">
+            <h3 className="mb-4 text-sm font-semibold text-slate-500">
               Opsparingsmål
             </h3>
             <div className="flex items-center gap-3">
@@ -289,7 +287,7 @@ export function FreelanceBudget() {
 
           {/* Visualization */}
           <div className="rounded-2xl border border-slate-200/60 bg-white p-6 shadow-sm">
-            <h3 className="mb-4 text-sm font-semibold uppercase tracking-wider text-slate-500">
+            <h3 className="mb-4 text-sm font-semibold text-slate-500">
               Fordeling
             </h3>
             {totalIncome > 0 ? (

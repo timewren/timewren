@@ -474,7 +474,7 @@ export default function RegisterPage() {
                 <button
                   type="submit"
                   disabled={isLoading}
-                  className="w-full rounded-lg bg-tt-gran px-4 py-3 text-base sm:text-sm font-semibold text-tt-paa-gran shadow-sm transition-all hover:bg-tt-gran-moerk focus:outline-none focus:ring-2 focus:ring-brand-500 focus:ring-offset-2 dark:focus:ring-offset-gray-950 disabled:cursor-not-allowed disabled:opacity-50"
+                  className="w-full rounded-lg bg-tt-gran px-4 py-3 text-base sm:text-sm font-semibold text-tt-paa-gran shadow-sm transition hover:bg-tt-gran-moerk focus:outline-none focus:ring-2 focus:ring-brand-500 focus:ring-offset-2 dark:focus:ring-offset-gray-950 disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   {isLoading ? (
                     <span className="flex items-center justify-center gap-2">

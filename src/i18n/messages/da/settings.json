@@ -82,7 +82,7 @@
   },
   "deleteModal": {
     "title": "Slet konto",
-    "warning": "Dette kan IKKE fortrydes!",
+    "warning": "Dette kan ikke fortrydes",
     "intro": "Når du sletter din konto, slettes alle dine data permanent, inklusiv:",
     "itemClientsProjects": "Kunder og projekter",
     "itemEntries": "Tidsposteringer",

@@ -101,9 +101,7 @@ export function GrowthWidget() {
         {/* Primary KPI row */}
         <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
           <div>
-            <p className="text-xs font-medium uppercase tracking-wider text-gray-500">
-              MRR
-            </p>
+            <p className="text-xs font-medium text-gray-500">MRR</p>
             <div className="mt-1 flex items-baseline gap-2">
               <p className="text-2xl font-semibold text-gray-900">
                 {formatDKK(mrr)}
@@ -114,9 +112,7 @@ export function GrowthWidget() {
           </div>
 
           <div>
-            <p className="text-xs font-medium uppercase tracking-wider text-gray-500">
-              {t("arr")}
-            </p>
+            <p className="text-xs font-medium text-gray-500">{t("arr")}</p>
             <p className="mt-1 text-2xl font-semibold text-gray-900">
               {formatDKK(arr)}
             </p>
@@ -124,9 +120,7 @@ export function GrowthWidget() {
           </div>
 
           <div>
-            <p className="text-xs font-medium uppercase tracking-wider text-gray-500">
-              ARPU
-            </p>
+            <p className="text-xs font-medium text-gray-500">ARPU</p>
             <p className="mt-1 text-2xl font-semibold text-gray-900">
               {formatDKK(finance.arpu ?? 0)}
             </p>
@@ -134,9 +128,7 @@ export function GrowthWidget() {
           </div>
 
           <div>
-            <p className="text-xs font-medium uppercase tracking-wider text-gray-500">
-              {t("churn")}
-            </p>
+            <p className="text-xs font-medium text-gray-500">{t("churn")}</p>
             <p
               className={`mt-1 text-2xl font-semibold ${
                 (finance.churnRate ?? 0) > 5 ? "text-red-600" : "text-gray-900"

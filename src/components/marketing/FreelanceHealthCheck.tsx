@@ -230,9 +230,7 @@ export function FreelanceHealthCheck({
     return (
       <div className="mx-auto max-w-2xl">
         <div className="rounded-2xl border border-brand-200 bg-brand-50/50 p-8 text-center">
-          <p className="text-sm font-semibold uppercase tracking-wide text-brand-700">
-            Din score
-          </p>
+          <p className="text-sm font-semibold text-brand-700">Din score</p>
           <p className="mt-2 text-6xl font-bold text-brand-700">{score}</p>
           <p className="text-sm text-slate-500">af 100</p>
           <h3 className="mt-4 text-2xl font-bold text-slate-900">
@@ -337,7 +335,7 @@ export function FreelanceHealthCheck({
           type="button"
           disabled={answeredCount < QUESTIONS.length}
           onClick={submit}
-          className="inline-flex items-center gap-2 rounded-xl bg-brand-600 px-8 py-4 font-semibold text-white transition-all hover:bg-brand-700 hover:shadow-lg disabled:opacity-50"
+          className="inline-flex items-center gap-2 rounded-xl bg-brand-600 px-8 py-4 font-semibold text-white transition hover:bg-brand-700 hover:shadow-lg disabled:opacity-50"
         >
           Se min score
           <ArrowRight className="h-5 w-5" />

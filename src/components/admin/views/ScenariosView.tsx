@@ -150,9 +150,7 @@ function KPI({
   const neutral = Math.abs(percent) < 0.5;
   return (
     <div className="rounded-lg border border-gray-200 bg-white p-4">
-      <p className="text-xs font-medium uppercase tracking-wider text-gray-500">
-        {label}
-      </p>
+      <p className="text-xs font-medium text-gray-500">{label}</p>
       <p className="mt-2 text-2xl font-semibold text-gray-900">
         {format(scenario)}
       </p>

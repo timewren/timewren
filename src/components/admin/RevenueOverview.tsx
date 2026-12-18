@@ -2,7 +2,7 @@
 
 import {
   AlertTriangle,
-  DollarSign,
+  Banknote,
   Percent,
   Receipt,
   TrendingUp,
@@ -75,7 +75,7 @@ export function RevenueOverview({
         <AdminStatCard
           label="MRR (faktisk)"
           value={`${formatDkk(overview.mrrActual)} kr`}
-          icon={DollarSign}
+          icon={Banknote}
           color="green"
         />
         <AdminStatCard
@@ -140,7 +140,7 @@ export function RevenueOverview({
         <AdminStatCard
           label="ARPU"
           value={`${formatDkk(overview.arpu)} kr/md`}
-          icon={DollarSign}
+          icon={Banknote}
           color="blue"
         />
       </div>
@@ -163,7 +163,7 @@ export function RevenueOverview({
           <AdminStatCard
             label="Transaktioner"
             value={aluntaRevenue.transactionCount}
-            icon={DollarSign}
+            icon={Banknote}
             color="blue"
           />
         </div>

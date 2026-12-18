@@ -112,7 +112,7 @@ export function KeyboardShortcutsModal() {
             <div className="grid gap-6 md:grid-cols-2">
               {shortcutGroups.map((group) => (
                 <div key={group.title}>
-                  <h3 className="mb-3 text-sm font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wide">
+                  <h3 className="mb-3 text-sm font-semibold text-gray-500 dark:text-gray-400">
                     {group.title}
                   </h3>
                   <div className="space-y-2">

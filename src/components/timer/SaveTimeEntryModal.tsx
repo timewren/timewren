@@ -3,9 +3,9 @@
 import { skipToken } from "@tanstack/react-query";
 import {
   AlertCircle,
+  Banknote,
   CheckCircle2,
   Clock,
-  DollarSign,
   FileText,
   Ticket,
   X,
@@ -512,7 +512,7 @@ export function SaveTimeEntryModal({
           {showBillable && (
             <div className="rounded-lg border border-gray-200 dark:border-gray-700 p-4">
               <div className="flex items-center gap-2 mb-3">
-                <DollarSign className="h-4 w-4 text-green-600 dark:text-green-400" />
+                <Banknote className="h-4 w-4 text-green-600 dark:text-green-400" />
                 <span className="text-sm font-medium text-gray-900 dark:text-white">
                   {t("save.billing")}
                 </span>

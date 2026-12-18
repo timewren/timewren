@@ -44,7 +44,7 @@ function Stat({
 }) {
   return (
     <div className="bg-white p-4 dark:bg-gray-900">
-      <div className="text-xs font-semibold uppercase tracking-wide text-gray-600 dark:text-gray-400">
+      <div className="text-xs font-semibold text-gray-600 dark:text-gray-400">
         {label}
       </div>
       <div className={`mt-1 text-2xl font-bold tabular-nums ${valueClass}`}>

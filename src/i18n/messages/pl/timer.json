@@ -227,7 +227,7 @@
       "h4": "4 godziny",
       "h8": "8 godzin"
     },
-    "milestoneReached": "🎉 Zarejestrowano: {label}!",
+    "milestoneReached": "Zarejestrowano: {label}!",
     "milestoneHint": "Świetna robota, tak trzymaj!",
     "documentTitle": "{brand} - Czas, który się liczy",
     "addedHours": "{count, plural, one {# godzina} few {# godziny} many {# godzin} other {# godziny}}",

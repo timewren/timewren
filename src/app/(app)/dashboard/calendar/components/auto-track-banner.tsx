@@ -122,7 +122,7 @@ export function AutoTrackBanner() {
 
               {isExpanded && (
                 <div className="mt-1 ml-2 max-h-40 space-y-0.5 overflow-y-auto rounded-md border border-amber-200 bg-white p-2 dark:border-amber-800 dark:bg-gray-900">
-                  <p className="mb-1 text-[10px] font-medium uppercase tracking-wider text-gray-400">
+                  <p className="mb-1 text-[10px] font-medium text-gray-400">
                     {t("autoTrack.chooseProject")}
                   </p>
                   {activeProjects.map((p) => (

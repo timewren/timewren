@@ -225,9 +225,7 @@ export default function SupportTicketPage() {
         <div className="space-y-4">
           {/* Status */}
           <div className="rounded-lg border border-gray-200 bg-white p-4 shadow-sm">
-            <h3 className="mb-3 text-xs font-semibold uppercase tracking-wider text-gray-500">
-              Status
-            </h3>
+            <h3 className="mb-3 text-xs font-semibold text-gray-500">Status</h3>
             <select
               value={ticket.status}
               onChange={(e) =>
@@ -248,7 +246,7 @@ export default function SupportTicketPage() {
 
           {/* Priority */}
           <div className="rounded-lg border border-gray-200 bg-white p-4 shadow-sm">
-            <h3 className="mb-3 text-xs font-semibold uppercase tracking-wider text-gray-500">
+            <h3 className="mb-3 text-xs font-semibold text-gray-500">
               Prioritet
             </h3>
             <select
@@ -271,7 +269,7 @@ export default function SupportTicketPage() {
 
           {/* Assignment */}
           <div className="rounded-lg border border-gray-200 bg-white p-4 shadow-sm">
-            <h3 className="mb-3 text-xs font-semibold uppercase tracking-wider text-gray-500">
+            <h3 className="mb-3 text-xs font-semibold text-gray-500">
               Tildelt
             </h3>
             <select
@@ -295,7 +293,7 @@ export default function SupportTicketPage() {
 
           {/* Info */}
           <div className="rounded-lg border border-gray-200 bg-white p-4 shadow-sm">
-            <h3 className="mb-3 text-xs font-semibold uppercase tracking-wider text-gray-500">
+            <h3 className="mb-3 text-xs font-semibold text-gray-500">
               Detaljer
             </h3>
             <div className="space-y-2 text-sm">
@@ -319,7 +317,7 @@ export default function SupportTicketPage() {
           {/* Matched user */}
           {ticket.user && (
             <div className="rounded-lg border border-gray-200 bg-white p-4 shadow-sm">
-              <h3 className="mb-3 text-xs font-semibold uppercase tracking-wider text-gray-500">
+              <h3 className="mb-3 text-xs font-semibold text-gray-500">
                 Matchet bruger
               </h3>
               <Link

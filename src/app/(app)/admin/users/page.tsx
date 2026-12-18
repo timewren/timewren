@@ -82,7 +82,7 @@ function SortHeader({
     <button
       type="button"
       onClick={() => onSort(column)}
-      className="inline-flex items-center gap-1 text-xs font-medium uppercase tracking-wider text-gray-500 hover:text-gray-700"
+      className="inline-flex items-center gap-1 text-xs font-medium text-gray-500 hover:text-gray-700"
     >
       {label}
       {sortBy === column && (

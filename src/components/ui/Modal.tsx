@@ -123,7 +123,7 @@ export function Modal({
           bg-white dark:bg-gray-900
           border border-gray-200/80 dark:border-gray-800
           rounded-xl shadow-xl
-          transform transition-all
+          transform transition
           max-h-[90vh] overflow-hidden
           flex flex-col
         `}

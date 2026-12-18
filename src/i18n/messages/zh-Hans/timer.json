@@ -227,7 +227,7 @@
       "h4": "4 小时",
       "h8": "8 小时"
     },
-    "milestoneReached": "🎉 已记录 {label}！",
+    "milestoneReached": "已记录 {label}！",
     "milestoneHint": "做得很好，继续保持！",
     "documentTitle": "{brand} - 让时间有价值",
     "addedHours": "{count, plural, other {# 小时}}",

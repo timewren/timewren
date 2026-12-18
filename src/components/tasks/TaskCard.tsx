@@ -225,7 +225,7 @@ export function TaskCard({
             : "bg-white dark:bg-gray-800"
         }
         rounded-lg shadow-sm
-        transition-all duration-200
+        transition duration-200
         ${isCurrentlyDragging ? "shadow-lg ring-2 ring-brand-500 ring-opacity-50 opacity-90" : "hover:shadow-md"}
         ${task.status === "done" ? "opacity-75" : ""}
       `}

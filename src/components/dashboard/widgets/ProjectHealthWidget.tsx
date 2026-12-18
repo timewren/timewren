@@ -56,7 +56,7 @@ export function ProjectHealthWidget() {
         {/* Budget Alerts Section */}
         {hasAlerts && (
           <div className="space-y-2">
-            <h4 className="text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400 flex items-center gap-1.5">
+            <h4 className="text-xs font-semibold text-gray-500 dark:text-gray-400 flex items-center gap-1.5">
               <AlertTriangle className="h-3.5 w-3.5 text-amber-500" />
               {t("alertsHeading")}
             </h4>

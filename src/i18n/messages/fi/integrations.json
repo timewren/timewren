@@ -34,7 +34,7 @@
     "title": "Integraatioiden tila",
     "description": "Kaikkien yhteyksiesi tila: viimeisin synkronointi, virheet ja vanhentuneet tunnisteet",
     "notConnected": "Ei yhdistetty",
-    "tokenExpired": "⚠ Tunniste on vanhentunut. Yhdistä uudelleen",
+    "tokenExpired": "Tunniste on vanhentunut. Yhdistä uudelleen",
     "lastSync": "Viimeisin synkronointi: {operation} ({status}) {date}",
     "noSyncYet": "Ei vielä synkronointia",
     "error": "Virhe: {message}",
@@ -42,14 +42,14 @@
     "webhooks": "Webhookit",
     "noWebhooks": "Ei luotuja webhookeja",
     "webhooksActive": "{active} / {total} aktiivista",
-    "webhooksAutoDisabled": "⚠ {count} poistettu automaattisesti käytöstä toistuvien virheiden vuoksi",
+    "webhooksAutoDisabled": "{count} poistettu automaattisesti käytöstä toistuvien virheiden vuoksi",
     "webhooksFailing": "{count} jatkuvilla virheillä",
     "webhooksLastFailure": "Viimeisin virhe: {event} {date}",
     "email": "Sähköposti (IMAP)",
     "syncOff": "Synkronointi on pois päältä",
     "emailLastSync": "Viimeisin synkronointi: {date}",
     "never": "ei koskaan",
-    "failuresInRow": "⚠ {count} virhettä peräkkäin",
+    "failuresInRow": "{count} virhettä peräkkäin",
     "calendar": "Google-kalenteri",
     "account": "Tili: {account}",
     "unknown": "tuntematon",
@@ -121,7 +121,7 @@
   "index": {
     "title": "Integraatiot",
     "description": "Tuo tietoja ja yhdistä {brand} muihin palveluihin",
-    "healthLink": "🩺 Integraatioiden tila: kaikkien yhteyksien tila, viimeisin synkronointi ja virheet",
+    "healthLink": "Integraatioiden tila: kaikkien yhteyksien tila, viimeisin synkronointi ja virheet",
     "healthCta": "Näytä tila →",
     "importData": "Tuo tietoja",
     "timeTracking": "Tuntiseuranta",
@@ -250,7 +250,7 @@
     "tags": "Tunnisteet",
     "mergedAuto": "Yhdistetty automaattisesti",
     "startImport": "Aloita tuonti",
-    "conflicts": "{count, plural, one {⚠ # ristiriita} other {⚠ # ristiriitaa}}",
+    "conflicts": "{count, plural, one {# ristiriita} other {# ristiriitaa}}",
     "clientConflicts": "Asiakasristiriidat ({count})",
     "projectConflicts": "Projektiristiriidat ({count})",
     "matchesExisting": "vastaa olemassa olevaa: {name}",
@@ -274,6 +274,6 @@
     "resClients": "✓ {imported} asiakasta luotu, {merged} yhdistetty",
     "resProjects": "✓ {imported} projektia luotu, {merged} yhdistetty",
     "resEntries": "✓ {imported} tuntikirjausta tuotu{skipped, plural, =0 {} other {, # ohitettu (kaksoiskappaleita)}}{failed, plural, =0 {} other {, # epäonnistui}}",
-    "warnings": "⚠ {count} varoitusta (napsauta nähdäksesi lisätiedot)"
+    "warnings": "{count} varoitusta (napsauta nähdäksesi lisätiedot)"
   }
 }

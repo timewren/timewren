@@ -239,7 +239,7 @@ export function InvoiceLineEditor({
       ) : (
         <div className="space-y-2">
           {/* Header — hidden on mobile where lines stack vertically */}
-          <div className="hidden md:grid grid-cols-12 gap-2 px-2 text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+          <div className="hidden md:grid grid-cols-12 gap-2 px-2 text-xs font-medium text-gray-500 dark:text-gray-400">
             <div className="col-span-1" />
             <div className="col-span-5">{t("lineEditor.colDescription")}</div>
             <div className="col-span-2 text-right">

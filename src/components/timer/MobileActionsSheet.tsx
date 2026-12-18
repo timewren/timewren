@@ -145,7 +145,7 @@ export function MobileActionsSheet({
               className={`p-2 rounded-full ${isRunning ? "bg-brand-100 dark:bg-tt-gran-lys" : "bg-gray-100 dark:bg-gray-700"}`}
             >
               <Clock
-                className={`h-5 w-5 ${isRunning ? "text-brand-600 dark:text-brand-400 animate-pulse" : "text-gray-600 dark:text-gray-400"}`}
+                className={`h-5 w-5 ${isRunning ? "text-brand-600 dark:text-brand-400" : "text-gray-600 dark:text-gray-400"}`}
                 aria-hidden="true"
               />
             </div>

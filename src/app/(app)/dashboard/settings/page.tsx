@@ -641,7 +641,7 @@ export default function SettingsPage() {
                 setTheme("light");
                 toast.success(t("appearance.lightOn"));
               }}
-              className={`flex flex-col items-center gap-3 rounded-lg border-2 p-4 transition-all ${
+              className={`flex flex-col items-center gap-3 rounded-lg border-2 p-4 transition ${
                 theme === "light"
                   ? "border-brand-600 bg-brand-50 dark:bg-tt-gran-lys"
                   : "border-gray-300 dark:border-gray-600 hover:border-gray-400"
@@ -666,7 +666,7 @@ export default function SettingsPage() {
                 setTheme("dark");
                 toast.success(t("appearance.darkOn"));
               }}
-              className={`flex flex-col items-center gap-3 rounded-lg border-2 p-4 transition-all ${
+              className={`flex flex-col items-center gap-3 rounded-lg border-2 p-4 transition ${
                 theme === "dark"
                   ? "border-brand-600 bg-brand-50 dark:bg-tt-gran-lys"
                   : "border-gray-300 dark:border-gray-600 hover:border-gray-400"
@@ -691,7 +691,7 @@ export default function SettingsPage() {
                 setTheme("system");
                 toast.success(t("appearance.systemOn"));
               }}
-              className={`flex flex-col items-center gap-3 rounded-lg border-2 p-4 transition-all ${
+              className={`flex flex-col items-center gap-3 rounded-lg border-2 p-4 transition ${
                 theme === "system"
                   ? "border-brand-600 bg-brand-50 dark:bg-tt-gran-lys"
                   : "border-gray-300 dark:border-gray-600 hover:border-gray-400"

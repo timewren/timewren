@@ -184,7 +184,7 @@ export default function DesktopSettingsPage() {
 
       {/* Sektion 1: Download & Opsætning */}
       <section>
-        <h2 className="mb-3 text-sm font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">
+        <h2 className="mb-3 text-sm font-semibold text-gray-500 dark:text-gray-400">
           {t("downloadSetup")}
         </h2>
 
@@ -293,7 +293,7 @@ export default function DesktopSettingsPage() {
 
       {/* Sektion 2: Tilsluttede enheder */}
       <section id="enheder">
-        <h2 className="mb-3 text-sm font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">
+        <h2 className="mb-3 text-sm font-semibold text-gray-500 dark:text-gray-400">
           {t("devicesTitle")}
         </h2>
 
@@ -312,16 +312,16 @@ export default function DesktopSettingsPage() {
             <table className="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
               <thead className="bg-gray-50 dark:bg-gray-800/50">
                 <tr>
-                  <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500 dark:text-gray-400">
+                  <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400">
                     {t("colDevice")}
                   </th>
-                  <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500 dark:text-gray-400">
+                  <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400">
                     {t("colSystem")}
                   </th>
-                  <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500 dark:text-gray-400">
+                  <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400">
                     {t("colLastSync")}
                   </th>
-                  <th className="px-4 py-3 text-right text-xs font-medium uppercase tracking-wider text-gray-500 dark:text-gray-400">
+                  <th className="px-4 py-3 text-right text-xs font-medium text-gray-500 dark:text-gray-400">
                     {t("colActions")}
                   </th>
                 </tr>
@@ -365,7 +365,7 @@ export default function DesktopSettingsPage() {
 
       {/* Sektion 3: Licens */}
       <section id="licens">
-        <h2 className="mb-3 text-sm font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">
+        <h2 className="mb-3 text-sm font-semibold text-gray-500 dark:text-gray-400">
           {t("licenseTitle")}
         </h2>
 

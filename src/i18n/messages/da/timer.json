@@ -80,7 +80,7 @@
     "hms": "{h}t {m}m {s}s",
     "ms": "{m}m {s}s",
     "s": "{s}s",
-    "resumed": "Timer genoptaget!",
+    "resumed": "Timer genoptaget",
     "reset": "Timer nulstillet",
     "title": "Gendannelse af timer",
     "hadActive": "Du havde en aktiv timer",
@@ -227,8 +227,8 @@
       "h4": "4 timer",
       "h8": "8 timer"
     },
-    "milestoneReached": "🎉 {label} registreret!",
-    "milestoneHint": "God arbejdsindsats - fortsæt sådan!",
+    "milestoneReached": "{label} registreret",
+    "milestoneHint": "Timeren kører videre",
     "longTimer": {
       "title": "Timeren har kørt i {hours} timer",
       "description": "Glemte du at stoppe den? Stop den nu, så kan du rette tiden, før du gemmer.",

@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  Banknote,
   Bookmark,
   Calendar,
   CalendarPlus,
@@ -10,7 +11,6 @@ import {
   ChevronRight,
   Clock,
   Copy,
-  DollarSign,
   Edit2,
   FileSpreadsheet,
   Filter,
@@ -513,7 +513,7 @@ function InlineHoursEdit({
       {showRatePreview && ratePreview && ratePreview.hourlyRate > 0 && (
         <div className="absolute right-0 top-full mt-1 z-20 whitespace-nowrap rounded-lg bg-gray-900 dark:bg-gray-700 px-3 py-2 text-xs text-white shadow-lg animate-in fade-in duration-150">
           <div className="flex items-center gap-2">
-            <DollarSign className="h-3 w-3 text-green-400" />
+            <Banknote className="h-3 w-3 text-green-400" />
             <span>{formatCurrency(ratePreview.totalValue)}</span>
           </div>
           <div className="mt-1 text-gray-400 text-[10px]">
@@ -1330,27 +1330,27 @@ export default function TimePage() {
           {/* Stats strip */}
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-px bg-gray-200 dark:bg-gray-800 rounded-xl overflow-hidden">
             <div className="bg-white dark:bg-gray-900 p-4">
-              <div className="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
+              <div className="text-xs font-semibold text-gray-500 dark:text-gray-400">
                 {t("page.statTotal")}
               </div>
-              <div className="text-2xl font-bold tabular-nums text-gray-900 dark:text-white mt-1">
+              <div className="text-2xl font-semibold tabular-nums text-gray-900 dark:text-white mt-1">
                 {formatHoursToTime(totalHoursDecimal.toString())}
               </div>
             </div>
             <div className="bg-white dark:bg-gray-900 p-4">
-              <div className="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
+              <div className="text-xs font-semibold text-gray-500 dark:text-gray-400">
                 {t("page.statBillable")}
               </div>
-              <div className="text-2xl font-bold tabular-nums text-gray-900 dark:text-white mt-1">
+              <div className="text-2xl font-semibold tabular-nums text-gray-900 dark:text-white mt-1">
                 {formatHoursToTime(billableHoursDecimal.toString())}
               </div>
             </div>
             <div className="bg-white dark:bg-gray-900 p-4">
-              <div className="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
+              <div className="text-xs font-semibold text-gray-500 dark:text-gray-400">
                 {t("page.statUnbilled")}
               </div>
               <div
-                className={`text-2xl font-bold tabular-nums mt-1 ${
+                className={`text-2xl font-semibold tabular-nums mt-1 ${
                   unbilledHoursDecimal > 0
                     ? "text-amber-600 dark:text-amber-400"
                     : "text-gray-900 dark:text-white"
@@ -1360,10 +1360,10 @@ export default function TimePage() {
               </div>
             </div>
             <div className="bg-white dark:bg-gray-900 p-4">
-              <div className="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
+              <div className="text-xs font-semibold text-gray-500 dark:text-gray-400">
                 {t("page.statEntries")}
               </div>
-              <div className="text-2xl font-bold tabular-nums text-gray-900 dark:text-white mt-1">
+              <div className="text-2xl font-semibold tabular-nums text-gray-900 dark:text-white mt-1">
                 {timeEntries?.length || 0}
                 {hasMore && "+"}
               </div>
@@ -1825,7 +1825,7 @@ export default function TimePage() {
                           }}
                           className="flex w-full items-center gap-3 px-4 py-2.5 text-sm text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-800/50"
                         >
-                          <CheckCircle className="h-4 w-4 text-green-600" />
+                          <CheckCircle className="h-4 w-4 text-gray-400 dark:text-gray-500" />
                           {t("page.markBilled")}
                         </button>
 
@@ -1841,7 +1841,7 @@ export default function TimePage() {
                           }}
                           className="flex w-full items-center gap-3 px-4 py-2.5 text-sm text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-800/50"
                         >
-                          <X className="h-4 w-4 text-orange-600" />
+                          <X className="h-4 w-4 text-gray-400 dark:text-gray-500" />
                           {t("page.markUnbilled")}
                         </button>
 
@@ -1889,7 +1889,7 @@ export default function TimePage() {
                             >
                               <Ticket
                                 aria-hidden="true"
-                                className="h-4 w-4 shrink-0 text-purple-600"
+                                className="h-4 w-4 shrink-0 text-gray-400 dark:text-gray-500"
                               />
                               {t("page.drawFromPrepaid")}
                             </button>
@@ -1915,7 +1915,7 @@ export default function TimePage() {
                           }}
                           className="flex w-full items-center gap-3 px-4 py-2.5 text-sm text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-800/50"
                         >
-                          <Wrench className="h-4 w-4 text-purple-600" />
+                          <Wrench className="h-4 w-4 text-gray-400 dark:text-gray-500" />
                           {t("page.recalcRates")}
                         </button>
 
@@ -2012,7 +2012,7 @@ export default function TimePage() {
                               : undefined
                           }
                         >
-                          <span className="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
+                          <span className="text-xs font-semibold text-gray-500 dark:text-gray-400">
                             {group.groupLabel}
                           </span>
                           <div className="flex items-center gap-2">
@@ -2143,7 +2143,7 @@ export default function TimePage() {
                               )}
                               {entry.isBillable === false && (
                                 <span className="inline-flex items-center gap-1 rounded-full bg-gray-100 dark:bg-gray-700 px-2 py-0.5 text-xs font-medium text-gray-600 dark:text-gray-400">
-                                  <DollarSign className="h-3 w-3" />
+                                  <Banknote className="h-3 w-3" />
                                   {t("page.statusNonBillable")}
                                 </span>
                               )}
@@ -2203,7 +2203,7 @@ export default function TimePage() {
                               disabled={toggleBillableMutation.isPending}
                               className={`p-1 rounded transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-1 ${
                                 entry.isBillable
-                                  ? "text-green-600 dark:text-green-400 hover:bg-green-50 dark:hover:bg-green-900/20"
+                                  ? "text-brand-600 dark:text-brand-400 hover:bg-brand-50 dark:hover:bg-brand-900/20"
                                   : "text-gray-400 dark:text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-700"
                               } disabled:opacity-50`}
                               title={
@@ -2212,7 +2212,7 @@ export default function TimePage() {
                                   : t("page.markBillable")
                               }
                             >
-                              <DollarSign className="h-4 w-4" />
+                              <Banknote className="h-4 w-4" />
                             </button>
                             <div className="flex items-center gap-2">
                               {/* Fakturerede poster er låst (#702) og kan ikke fortsættes */}
@@ -2236,7 +2236,7 @@ export default function TimePage() {
                                     });
                                     toast.success(t("page.continueStarted"));
                                   }}
-                                  className="rounded p-0.5 text-gray-400 hover:bg-gray-100 hover:text-green-600 dark:hover:bg-gray-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-1"
+                                  className="rounded p-0.5 text-gray-400 hover:bg-gray-100 hover:text-gray-700 dark:text-gray-500 dark:hover:bg-gray-700 dark:hover:text-gray-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-1"
                                 >
                                   <Play className="h-4 w-4" />
                                 </button>
@@ -2254,7 +2254,7 @@ export default function TimePage() {
                                     hours: entry.hours || "0",
                                   })
                                 }
-                                className="rounded p-0.5 text-amber-600 dark:text-amber-400 hover:text-amber-700 dark:hover:text-amber-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-1"
+                                className="rounded p-0.5 text-gray-500 hover:bg-gray-100 hover:text-gray-700 dark:text-gray-400 dark:hover:bg-gray-700 dark:hover:text-gray-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-1"
                                 title={t("page.saveAsTemplate")}
                               >
                                 <Bookmark className="h-4 w-4" />
@@ -2265,7 +2265,7 @@ export default function TimePage() {
                                   duplicateMutation.mutate({ id: entry.id })
                                 }
                                 disabled={duplicateMutation.isPending}
-                                className="rounded p-0.5 text-purple-600 dark:text-purple-400 hover:text-purple-700 dark:hover:text-purple-300 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-1"
+                                className="rounded p-0.5 text-gray-500 hover:bg-gray-100 hover:text-gray-700 dark:text-gray-400 dark:hover:bg-gray-700 dark:hover:text-gray-200 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-1"
                                 title={t("page.duplicateToday")}
                               >
                                 <Copy className="h-4 w-4" />
@@ -2279,7 +2279,7 @@ export default function TimePage() {
                                     })
                                   }
                                   disabled={exportToCalendarMutation.isPending}
-                                  className="rounded p-0.5 text-emerald-600 dark:text-emerald-400 hover:text-emerald-700 dark:hover:text-emerald-300 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-1"
+                                  className="rounded p-0.5 text-gray-500 hover:bg-gray-100 hover:text-gray-700 dark:text-gray-400 dark:hover:bg-gray-700 dark:hover:text-gray-200 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-1"
                                   title={t("page.exportCalendar")}
                                   aria-label={t("page.exportCalendar")}
                                 >
@@ -2289,7 +2289,7 @@ export default function TimePage() {
                               <button
                                 type="button"
                                 onClick={() => setEditingEntryId(entry.id)}
-                                className="rounded p-0.5 text-brand-600 dark:text-brand-400 hover:text-brand-700 dark:hover:text-brand-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-1"
+                                className="rounded p-0.5 text-gray-500 hover:bg-gray-100 hover:text-gray-700 dark:text-gray-400 dark:hover:bg-gray-700 dark:hover:text-gray-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-1"
                                 title={tc("edit")}
                               >
                                 <Edit2 className="h-4 w-4" />
@@ -2297,7 +2297,7 @@ export default function TimePage() {
                               <button
                                 type="button"
                                 onClick={() => setDeleteConfirmEntry(entry.id)}
-                                className="rounded p-0.5 text-red-600 dark:text-red-400 hover:text-red-700 dark:hover:text-red-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-1"
+                                className="rounded p-0.5 text-gray-500 hover:bg-red-50 hover:text-red-600 dark:text-gray-400 dark:hover:bg-red-900/20 dark:hover:text-red-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-1"
                                 title={tc("delete")}
                               >
                                 <Trash2 className="h-4 w-4" />
@@ -2309,7 +2309,7 @@ export default function TimePage() {
                                 <button
                                   type="button"
                                   onClick={() => handleResumeEntry(entry)}
-                                  className="ml-1.5 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-green-600 text-white shadow-sm transition-colors hover:bg-green-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-500 focus-visible:ring-offset-1"
+                                  className="ml-1.5 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand-600 text-white transition-colors hover:bg-brand-700 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-1"
                                   title={t("page.resumeEntry")}
                                 >
                                   <Play className="h-5 w-5 fill-current" />

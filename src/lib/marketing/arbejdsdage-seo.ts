@@ -49,11 +49,10 @@ export function hoursPath(year: number): string {
 
 export function arbejdsdageYearMeta(year: number): SeoMeta {
   const s = yearSummary(year, HOURS_PER_WEEK);
-  const off = s.commonDaysOff;
   return {
     path: yearPath(year),
-    title: `Arbejdsdage ${year}: ${s.workdays} dage (${formatHours(s.hours)} timer ved ${HOURS_PER_WEEK} t/uge)`,
-    description: `Der er ${s.workdays} arbejdsdage i ${year} efter officielle helligdage, og ${s.workdays - off} hvis du også holder fri på grundlovsdag, juleaftensdag og nytårsaftensdag. Se hver måned og alle helligdage.`,
+    title: `Arbejdsdage ${year}: ${s.workdays} dage fordelt på måneder`,
+    description: `Der er ${s.workdays} arbejdsdage i ${year} før ferie. Vi har trukket ${s.weekdayHolidays} helligdage på hverdage fra. Se arbejdsdage pr. måned og alle danske helligdage.`,
   };
 }
 

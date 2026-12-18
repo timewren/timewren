@@ -15,10 +15,10 @@
   },
   "stats": {
     "label": "Report key figures",
-    "totalHours": "TOTAL HOURS",
-    "billable": "BILLABLE",
-    "revenue": "REVENUE",
-    "avgDaily": "DAILY AVG."
+    "totalHours": "Total hours",
+    "billable": "Billable",
+    "revenue": "Revenue",
+    "avgDaily": "Daily avg."
   },
   "saveTemplate": {
     "saved": "Template saved",
@@ -187,10 +187,10 @@
     "chooseDatesHint": "Enter both dates to see the report",
     "empty": "No time entries found",
     "emptyHint": "Try another period or remove filters",
-    "cardTotalHours": "TOTAL HOURS",
-    "cardRevenue": "REVENUE",
-    "cardInvoiced": "INVOICED",
-    "cardNotInvoiced": "NOT INV.",
+    "cardTotalHours": "Total hours",
+    "cardRevenue": "Revenue",
+    "cardInvoiced": "Invoiced",
+    "cardNotInvoiced": "Not inv.",
     "groupedBy": "Grouped ({group})",
     "byClient": "client",
     "byClientProject": "client and project",

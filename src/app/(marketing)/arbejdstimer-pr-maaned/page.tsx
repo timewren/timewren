@@ -23,8 +23,8 @@ const MONTHS = workdaysByMonth(YEAR, 37);
 const MIN = MONTHS.reduce((a, b) => (b.workdays < a.workdays ? b : a));
 const MAX = MONTHS.reduce((a, b) => (b.workdays > a.workdays ? b : a));
 
-const TITLE = `Arbejdstimer pr. måned ${YEAR} og ${NEXT} ved 37 timer`;
-const DESCRIPTION = `Se arbejdstimer pr. måned i ${YEAR} og ${NEXT} ved 37, 32 og 30 timer om ugen. Tabellerne trækker danske helligdage fra. Beregn også din egen norm.`;
+const TITLE = "Arbejdstimer pr. måned ved 37, 32 og 30 timer";
+const DESCRIPTION = `37 timer om ugen giver i gennemsnit ${AVG} timer pr. måned. Beregn din norm, eller se hver måned i ${YEAR} og ${NEXT} med helligdage trukket fra.`;
 
 export const metadata: Metadata = {
   title: { absolute: `${TITLE} | TimeTrack` },
@@ -144,12 +144,16 @@ export default function ArbejdstimerPrMaanedPage() {
     >
       <section className={`${mk.wrap} pb-12 sm:pb-16`}>
         <p className={`${mk.body} max-w-[65ch]`}>
-          En 37-timers uge svarer til{" "}
-          <strong>{AVG} timer pr. måned i gennemsnit</strong>. For en bestemt
-          måned bruger du kalenderen nedenfor. Timerne er fordelt ligeligt på
-          mandag til fredag, og helligdage på hverdage er trukket fra.
+          <strong>Gennemsnittet er ikke din norm for hver måned.</strong>{" "}
+          Arbejder du 37 timer fordelt ligeligt på fem dage, er din norm 7,4
+          timer pr. arbejdsdag. I {MIN.name.toLowerCase()} {YEAR} giver det{" "}
+          {MIN.workdays} × 7,4 = {formatHours(MIN.hours)} timer, når helligdage
+          på hverdage er trukket fra.
         </p>
         <div className="mt-4 flex flex-wrap gap-x-5 gap-y-2">
+          <a href="#beregn" className={mk.link}>
+            Beregn med dine egne ugetimer
+          </a>
           {[YEAR, NEXT].map((year) => (
             <a key={year} href={`#timer-${year}`} className={mk.link}>
               Gå til {year}
@@ -176,7 +180,9 @@ export default function ArbejdstimerPrMaanedPage() {
 
       <section className={mk.section}>
         <div className={mk.wrap}>
-          <h2 className={mk.h2}>Regn dine egne timer ud</h2>
+          <h2 id="beregn" className={`${mk.h2} scroll-mt-24`}>
+            Regn dine egne timer ud
+          </h2>
           <p className={`${mk.body} mt-4 max-w-2xl`}>
             Skriv dine ugentlige timer, så ser du timer pr. måned og år.
           </p>

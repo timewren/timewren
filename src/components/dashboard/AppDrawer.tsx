@@ -91,7 +91,7 @@ export function AppDrawer() {
           aria-label={t("apps")}
           className="absolute right-0 top-12 z-[60] w-72 rounded-xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 p-2 shadow-sm"
         >
-          <p className="px-2 py-1.5 text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
+          <p className="px-2 py-1.5 text-xs font-semibold text-gray-500 dark:text-gray-400">
             {t("heading", { brand: brand.name })}
           </p>
 

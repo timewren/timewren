@@ -227,7 +227,7 @@
       "h4": "4 saat",
       "h8": "8 saat"
     },
-    "milestoneReached": "🎉 {label} kaydedildi!",
+    "milestoneReached": "{label} kaydedildi!",
     "milestoneHint": "Harika iş, böyle devam!",
     "documentTitle": "{brand} - Değeri olan zaman",
     "addedHours": "{count, plural, one {# saat} other {# saat}}",

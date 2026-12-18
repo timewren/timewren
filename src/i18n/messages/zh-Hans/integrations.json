@@ -34,7 +34,7 @@
     "title": "集成状态",
     "description": "所有连接的状态：上次同步、错误和已过期的令牌",
     "notConnected": "未连接",
-    "tokenExpired": "⚠ 令牌已过期。请重新连接",
+    "tokenExpired": "令牌已过期。请重新连接",
     "lastSync": "上次同步：{operation}（{status}）{date}",
     "noSyncYet": "尚未同步",
     "error": "错误：{message}",
@@ -42,14 +42,14 @@
     "webhooks": "Webhook",
     "noWebhooks": "尚未创建 Webhook",
     "webhooksActive": "{total} 个中有 {active} 个生效",
-    "webhooksAutoDisabled": "⚠ {count} 个因反复出错已被自动停用",
+    "webhooksAutoDisabled": "{count} 个因反复出错已被自动停用",
     "webhooksFailing": "{count} 个持续出错",
     "webhooksLastFailure": "最近的错误：{event} {date}",
     "email": "邮件（IMAP）",
     "syncOff": "同步已关闭",
     "emailLastSync": "上次同步：{date}",
     "never": "从未",
-    "failuresInRow": "⚠ 连续出错 {count} 次",
+    "failuresInRow": "连续出错 {count} 次",
     "calendar": "Google 日历",
     "account": "账户：{account}",
     "unknown": "未知",
@@ -121,7 +121,7 @@
   "index": {
     "title": "集成",
     "description": "导入数据，并将 {brand} 与其他服务连接",
-    "healthLink": "🩺 集成状态：所有连接的状态、上次同步和错误",
+    "healthLink": "集成状态：所有连接的状态、上次同步和错误",
     "healthCta": "查看状态 →",
     "importData": "导入数据",
     "timeTracking": "工时追踪",
@@ -250,7 +250,7 @@
     "tags": "标签",
     "mergedAuto": "已自动合并",
     "startImport": "开始导入",
-    "conflicts": "{count, plural, other {⚠ # 个冲突}}",
+    "conflicts": "{count, plural, other {# 个冲突}}",
     "clientConflicts": "客户冲突（{count}）",
     "projectConflicts": "项目冲突（{count}）",
     "matchesExisting": "与现有项匹配：{name}",
@@ -274,6 +274,6 @@
     "resClients": "✓ 已创建 {imported} 位客户，合并 {merged} 位",
     "resProjects": "✓ 已创建 {imported} 个项目，合并 {merged} 个",
     "resEntries": "✓ 已导入 {imported} 条工时记录{skipped, plural, =0 {} other {，跳过 #（重复）}}{failed, plural, =0 {} other {，失败 #}}",
-    "warnings": "⚠ {count} 条警告（点击查看详情）"
+    "warnings": "{count} 条警告（点击查看详情）"
   }
 }

@@ -193,7 +193,7 @@ function StatTile({
         : "text-gray-900 dark:text-white";
   return (
     <div className="bg-white p-4 dark:bg-gray-900">
-      <div className="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
+      <div className="text-xs font-semibold text-gray-500 dark:text-gray-400">
         {label}
       </div>
       <div className={`mt-1 text-2xl font-bold tabular-nums ${color}`}>

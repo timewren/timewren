@@ -80,7 +80,7 @@
     "hms": "{h}h {m}m {s}s",
     "ms": "{m}m {s}s",
     "s": "{s}s",
-    "resumed": "Timer resumed!",
+    "resumed": "Timer resumed",
     "reset": "Timer reset",
     "title": "Timer recovery",
     "hadActive": "You had an active timer",
@@ -227,8 +227,8 @@
       "h4": "4 hours",
       "h8": "8 hours"
     },
-    "milestoneReached": "🎉 {label} tracked!",
-    "milestoneHint": "Great work - keep it up!",
+    "milestoneReached": "{label} tracked",
+    "milestoneHint": "The timer keeps running",
     "longTimer": {
       "title": "Your timer has been running for {hours} hours",
       "description": "Did you forget to stop it? Stop it now and you can correct the time before saving.",

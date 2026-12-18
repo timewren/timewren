@@ -1,7 +1,7 @@
 {
   "step": {
     "_welcome": {
-      "title": "Welcome to {brand}!",
+      "title": "Welcome to {brand}",
       "description": "Let us show you around the most important features so you can get started quickly. It only takes a few minutes."
     },
     "_modules_setup": {
@@ -105,7 +105,7 @@
       "description": "Explore the other settings: company profile, security, email integration, notifications, GDPR and much more."
     },
     "_finish": {
-      "title": "You are ready!",
+      "title": "You are ready",
       "description": "You now know the most important features. Use Ctrl+K to search and navigate quickly. You can always restart the tour from the user menu."
     }
   },
@@ -121,7 +121,7 @@
   "ui": {
     "skip": "Skip",
     "back": "Back",
-    "finish": "Get started!",
+    "finish": "Get started",
     "start": "Start tour",
     "next": "Next",
     "navigate": "navigate",

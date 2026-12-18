@@ -21,7 +21,7 @@ function StatCard({
 }) {
   return (
     <div className="bg-white dark:bg-gray-900 p-4">
-      <div className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
+      <div className="flex items-center gap-1.5 text-xs font-semibold text-gray-500 dark:text-gray-400">
         <Icon className="h-3.5 w-3.5" />
         {label}
       </div>

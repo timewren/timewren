@@ -368,7 +368,7 @@ export default function NewClientPage() {
                       key={c}
                       type="button"
                       onClick={() => setValue("color", c)}
-                      className={`h-7 w-7 rounded-full border-2 transition-transform hover:scale-110 ${watch("color") === c ? "border-gray-900 dark:border-white scale-110" : "border-transparent"}`}
+                      className={`h-7 w-7 rounded-full border-2 transition-shadow hover:ring-2 hover:ring-gray-300 dark:hover:ring-gray-600 ${watch("color") === c ? "border-gray-900 dark:border-white scale-110" : "border-transparent"}`}
                       style={{ backgroundColor: c }}
                     />
                   ))}

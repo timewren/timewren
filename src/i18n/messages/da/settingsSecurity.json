@@ -27,7 +27,7 @@
   "couldNotEnable2faTry": "Kunne ikke aktivere 2FA. Prøv igen.",
   "enterA6DigitCode": "Indtast en 6-cifret kode",
   "invalidCodeTryANew": "Ugyldig kode. Prøv en ny kode fra din app.",
-  "twoFactorAuthenticationEnabled": "To-faktor godkendelse aktiveret!",
+  "twoFactorAuthenticationEnabled": "To-faktor godkendelse aktiveret",
   "couldNotVerifyTheCode": "Kunne ikke verificere kode. Prøv igen.",
   "couldNotDisable2faTry": "Kunne ikke deaktivere 2FA. Prøv igen.",
   "enterYourPassword": "Indtast din adgangskode",

@@ -181,7 +181,7 @@ export default function DesktopPage() {
         <div className="flex flex-wrap items-center gap-4">
           <Link
             href="/download"
-            className="inline-flex items-center gap-2 rounded-xl bg-brand-600 px-8 py-4 font-semibold text-white transition-all hover:bg-brand-700 hover:shadow-lg"
+            className="inline-flex items-center gap-2 rounded-xl bg-brand-600 px-8 py-4 font-semibold text-white transition hover:bg-brand-700 hover:shadow-lg"
           >
             <Download className="h-5 w-5" />
             Hent desktop-appen
@@ -238,7 +238,7 @@ export default function DesktopPage() {
           <div className="mt-8">
             <Link
               href="/download"
-              className="inline-flex items-center gap-2 rounded-xl bg-white px-8 py-4 font-semibold text-brand-700 transition-all hover:bg-brand-50 hover:shadow-lg"
+              className="inline-flex items-center gap-2 rounded-xl bg-white px-8 py-4 font-semibold text-brand-700 transition hover:bg-brand-50 hover:shadow-lg"
             >
               <Download className="h-5 w-5" />
               Gå til download
@@ -287,7 +287,7 @@ export default function DesktopPage() {
               </ul>
               <Link
                 href="/register?ref=desktop-pricing"
-                className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-slate-900 px-6 py-3 font-semibold text-white transition-all hover:bg-slate-800"
+                className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-slate-900 px-6 py-3 font-semibold text-white transition hover:bg-slate-800"
               >
                 Kom i gang gratis
                 <ArrowRight className="h-4 w-4" />
@@ -337,7 +337,7 @@ export default function DesktopPage() {
               </ul>
               <Link
                 href="/register?ref=desktop-pricing"
-                className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-brand-600 px-6 py-3 font-semibold text-white transition-all hover:bg-brand-700"
+                className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-brand-600 px-6 py-3 font-semibold text-white transition hover:bg-brand-700"
               >
                 Start gratis
                 <ArrowRight className="h-4 w-4" />
@@ -385,7 +385,7 @@ export default function DesktopPage() {
               </ul>
               <Link
                 href="/register?plan=team&ref=desktop-pricing"
-                className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-slate-900 px-6 py-3 font-semibold text-white transition-all hover:bg-slate-800"
+                className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-slate-900 px-6 py-3 font-semibold text-white transition hover:bg-slate-800"
               >
                 Start gratis
                 <ArrowRight className="h-4 w-4" />
@@ -433,7 +433,7 @@ export default function DesktopPage() {
               </ul>
               <Link
                 href="/register?plan=business&ref=desktop-pricing"
-                className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-slate-900 px-6 py-3 font-semibold text-white transition-all hover:bg-slate-800"
+                className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-slate-900 px-6 py-3 font-semibold text-white transition hover:bg-slate-800"
               >
                 Start gratis
                 <ArrowRight className="h-4 w-4" />
@@ -491,7 +491,7 @@ export default function DesktopPage() {
             </ul>
             <div className="mt-8 max-w-sm">
               <TRPCProvider>
-                <DesktopBuyButton className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-slate-900 px-6 py-3 font-semibold text-white transition-all hover:bg-slate-800" />
+                <DesktopBuyButton className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-slate-900 px-6 py-3 font-semibold text-white transition hover:bg-slate-800" />
               </TRPCProvider>
             </div>
             <p className="mt-4 text-xs text-slate-500">

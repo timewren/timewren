@@ -100,7 +100,7 @@
     "saveContinue": "Uložit a pokračovat"
   },
   "complete": {
-    "title": "Vítej v {brand}! 🎉",
+    "title": "Vítej v {brand}!",
     "subtitle": "Tvůj účet je nastaven a připraven k použití",
     "founding": "{label}: sleva {percent} % navždy",
     "account": "Tvůj účet",
@@ -198,7 +198,7 @@
     "clientCreated": "Klient a projekt vytvořeny",
     "clientFailed": "Klienta a projekt se nepodařilo vytvořit",
     "continueFailed": "Pokračování se nezdařilo",
-    "finished": "Úvodní nastavení dokončeno! 🎉",
+    "finished": "Úvodní nastavení dokončeno!",
     "finishFailed": "Úvodní nastavení se nepodařilo dokončit",
     "step": {
       "subscription": "Zkušební období",
@@ -208,11 +208,11 @@
       "complete": "Hotovo"
     },
     "member": {
-      "title": "Vítej v týmu! 👋",
+      "title": "Vítej v týmu!",
       "intro": "Jsi členem organizace, která už nastavila předplatné a údaje o firmě, takže můžeš začít hned.",
       "item1": "⏱️ Spusť stopky nebo zaznamenej čas na projektu",
-      "item2": "📋 Úkoly a projekty najdeš v postranním panelu",
-      "item3": "📅 V týdenním výkazu hodin vyplníš celý týden",
+      "item2": "Úkoly a projekty najdeš v postranním panelu",
+      "item3": "V týdenním výkazu hodin vyplníš celý týden",
       "working": "Připravuji…",
       "go": "Přejít na přehled"
     }
@@ -245,7 +245,7 @@
     "seats": "Licence",
     "fewerSeats": "Méně licencí",
     "moreSeats": "Více licencí",
-    "mostPopular": "NEJOBLÍBENĚJŠÍ",
+    "mostPopular": "Nejoblíbenější",
     "monthly": "Měsíčně",
     "monthlyNote": "Flexibilní, kdykoli můžeš skončit. Bez DPH.",
     "twoMonthsFreeBadge": "2 MĚSÍCE ZDARMA",

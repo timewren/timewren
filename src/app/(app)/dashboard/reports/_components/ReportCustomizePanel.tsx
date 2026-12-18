@@ -116,7 +116,7 @@ function GroupingTab({ config, onChange }: Props) {
   return (
     <div className="space-y-4">
       <div className="space-y-1">
-        <p className="mb-2 text-[11px] font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400">
+        <p className="mb-2 text-[11px] font-medium text-gray-500 dark:text-gray-400">
           {t("customize.tabGrouping")}
         </p>
         {opts.map(({ k, label }) => (
@@ -149,7 +149,7 @@ function GroupingTab({ config, onChange }: Props) {
       </div>
 
       <div className="space-y-2">
-        <p className="text-[11px] font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400">
+        <p className="text-[11px] font-medium text-gray-500 dark:text-gray-400">
           {t("customize.sorting")}
         </p>
         <select
@@ -242,7 +242,7 @@ function BrandingTab({ config, onChange }: Props) {
       <div>
         <label
           htmlFor="branding-title"
-          className="mb-1 block text-[11px] font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400"
+          className="mb-1 block text-[11px] font-medium text-gray-500 dark:text-gray-400"
         >
           {t("customize.title")}
         </label>
@@ -258,7 +258,7 @@ function BrandingTab({ config, onChange }: Props) {
       <div>
         <label
           htmlFor="branding-primary-color"
-          className="mb-1 block text-[11px] font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400"
+          className="mb-1 block text-[11px] font-medium text-gray-500 dark:text-gray-400"
         >
           {t("customize.primaryColor")}
         </label>
@@ -273,7 +273,7 @@ function BrandingTab({ config, onChange }: Props) {
       <div>
         <label
           htmlFor="branding-intro-text"
-          className="mb-1 block text-[11px] font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400"
+          className="mb-1 block text-[11px] font-medium text-gray-500 dark:text-gray-400"
         >
           {t("customize.introText")}
         </label>
@@ -289,7 +289,7 @@ function BrandingTab({ config, onChange }: Props) {
       <div>
         <label
           htmlFor="branding-footer-text"
-          className="mb-1 block text-[11px] font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400"
+          className="mb-1 block text-[11px] font-medium text-gray-500 dark:text-gray-400"
         >
           {t("customize.footerText")}
         </label>

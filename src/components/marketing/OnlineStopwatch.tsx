@@ -89,7 +89,7 @@ export function OnlineStopwatch() {
             <button
               type="button"
               onClick={start}
-              className="inline-flex h-14 w-14 items-center justify-center rounded-full bg-green-600 text-white shadow-lg transition-all hover:bg-green-700 hover:shadow-xl sm:h-16 sm:w-16"
+              className="inline-flex h-14 w-14 items-center justify-center rounded-full bg-green-600 text-white shadow-lg transition hover:bg-green-700 hover:shadow-xl sm:h-16 sm:w-16"
               aria-label="Start stopur"
             >
               <Play className="h-6 w-6 sm:h-7 sm:w-7" />
@@ -98,7 +98,7 @@ export function OnlineStopwatch() {
             <button
               type="button"
               onClick={stop}
-              className="inline-flex h-14 w-14 items-center justify-center rounded-full bg-red-600 text-white shadow-lg transition-all hover:bg-red-700 hover:shadow-xl sm:h-16 sm:w-16"
+              className="inline-flex h-14 w-14 items-center justify-center rounded-full bg-red-600 text-white shadow-lg transition hover:bg-red-700 hover:shadow-xl sm:h-16 sm:w-16"
               aria-label="Stop stopur"
             >
               <Pause className="h-6 w-6 sm:h-7 sm:w-7" />
@@ -109,7 +109,7 @@ export function OnlineStopwatch() {
             <button
               type="button"
               onClick={lap}
-              className="inline-flex h-14 w-14 items-center justify-center rounded-full border-2 border-brand-600 text-brand-600 transition-all hover:bg-brand-50 sm:h-16 sm:w-16"
+              className="inline-flex h-14 w-14 items-center justify-center rounded-full border-2 border-brand-600 text-brand-600 transition hover:bg-brand-50 sm:h-16 sm:w-16"
               aria-label="Omgang"
             >
               <Flag className="h-6 w-6 sm:h-7 sm:w-7" />
@@ -120,7 +120,7 @@ export function OnlineStopwatch() {
             <button
               type="button"
               onClick={reset}
-              className="inline-flex h-14 w-14 items-center justify-center rounded-full border-2 border-slate-300 text-slate-600 transition-all hover:bg-slate-50 sm:h-16 sm:w-16"
+              className="inline-flex h-14 w-14 items-center justify-center rounded-full border-2 border-slate-300 text-slate-600 transition hover:bg-slate-50 sm:h-16 sm:w-16"
               aria-label="Nulstil stopur"
             >
               <RotateCcw className="h-6 w-6 sm:h-7 sm:w-7" />
@@ -132,9 +132,7 @@ export function OnlineStopwatch() {
       {/* Laps */}
       {laps.length > 0 && (
         <div className="rounded-2xl border border-slate-200/60 bg-white p-6 shadow-sm">
-          <h3 className="mb-4 text-sm font-semibold uppercase tracking-wider text-slate-500">
-            Omgange
-          </h3>
+          <h3 className="mb-4 text-sm font-semibold text-slate-500">Omgange</h3>
           <div className="divide-y divide-slate-100">
             {laps.map((lapTime, index) => {
               const t = formatTime(lapTime);

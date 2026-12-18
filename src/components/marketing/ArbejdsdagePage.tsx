@@ -49,13 +49,12 @@ export function ArbejdsdagePage({ year }: { year: number }) {
   const otherYears = ARBEJDSDAGE_YEARS.filter((y) => y !== year);
   const s = yearSummary(year);
   const holidays = officialHolidays(year);
-  const onWeekdays = holidays.filter((h) => !isWeekend(h.date)).length;
   const extra = commonDaysOff(year);
 
   const faq = [
     {
       question: `Hvor mange arbejdsdage er der i ${year}?`,
-      answer: `Der er ${s.workdays} arbejdsdage i ${year}. Det er alle hverdage fra mandag til fredag, minus de ${onWeekdays} officielle helligdage, der falder på en hverdag. Holder du også fri på grundlovsdag, juleaftensdag og nytårsaftensdag, er tallet ${s.workdays - s.commonDaysOff}. Efter ${VACATION_DAYS} feriedage er der ${s.workdays - VACATION_DAYS} dage tilbage.`,
+      answer: `Der er ${s.workdays} arbejdsdage i ${year}. Det er alle hverdage fra mandag til fredag, minus de ${s.weekdayHolidays} officielle helligdage, der falder på en hverdag. Holder du også fri på grundlovsdag, juleaftensdag og nytårsaftensdag, er tallet ${s.workdays - s.commonDaysOff}. Efter ${VACATION_DAYS} feriedage er der ${s.workdays - VACATION_DAYS} dage tilbage.`,
     },
     {
       question: `Hvor mange arbejdstimer er der i ${year}?`,
@@ -86,7 +85,8 @@ export function ArbejdsdagePage({ year }: { year: number }) {
   return (
     <SEOPageLayout
       title={`Arbejdsdage ${year}`}
-      subtitle={`${year} har ${s.workdays} arbejdsdage og ${onWeekdays} helligdage på hverdage. Her er tallet for hver måned, alle helligdage og arbejdstimerne ved 37 timer om ugen.`}
+      showHeroCta={false}
+      subtitle={`Der er ${s.workdays} arbejdsdage i ${year} før ferie. De ${s.weekdayHolidays} helligdage på hverdage er trukket fra. Ved 37 timer om ugen svarer det til ${formatHours(s.hours)} arbejdstimer.`}
       jsonLd={faqSchema}
       faqItems={faq}
       relatedLinks={[
@@ -114,17 +114,15 @@ export function ArbejdsdagePage({ year }: { year: number }) {
       ctaTitle="Registrér de dage, du faktisk arbejder"
       ctaSubtitle="TimeTrack holder styr på timer, ferie og fravær. Gratis at starte."
     >
-      <section className="px-4 py-16 sm:px-6 lg:px-8">
+      <section className="px-4 pb-16 sm:px-6 lg:px-8">
         <div className="mx-auto max-w-4xl">
-          <div className="rounded-2xl border border-brand-200 bg-brand-50 p-6 text-lg leading-relaxed text-gray-900">
-            <strong>Kort svar:</strong> Der er <strong>{s.workdays}</strong>{" "}
-            arbejdsdage i {year}. Ved 37 timer om ugen svarer det til{" "}
-            {formatHours(s.hours)} arbejdstimer før ferie. Trækker du også
-            grundlovsdag, juleaftensdag og nytårsaftensdag fra, er der{" "}
-            {s.workdays - s.commonDaysOff} arbejdsdage.
-          </div>
-
-          <h2 className="mt-14 text-2xl font-semibold tracking-tight text-gray-900 sm:text-3xl">
+          <a
+            href="#helligdage"
+            className="font-medium text-tt-gran underline underline-offset-4"
+          >
+            Se alle danske helligdage i {year}
+          </a>
+          <h2 className="mt-6 text-2xl font-semibold tracking-tight text-gray-900 sm:text-3xl">
             Arbejdsdage pr. måned i {year}
           </h2>
           <div className="mt-6">
@@ -151,7 +149,10 @@ export function ArbejdsdagePage({ year }: { year: number }) {
             ))}
           </ul>
 
-          <h2 className="mt-16 text-2xl font-semibold tracking-tight text-gray-900 sm:text-3xl">
+          <h2
+            id="helligdage"
+            className="mt-16 scroll-mt-24 text-2xl font-semibold tracking-tight text-gray-900 sm:text-3xl"
+          >
             Helligdage i {year}
           </h2>
           <ul className="mt-6 divide-y divide-gray-100 rounded-2xl border border-gray-200">

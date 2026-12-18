@@ -76,9 +76,7 @@ function TimeUnit({
       >
         {String(value).padStart(2, "0")}
       </div>
-      <div className="mt-1 text-xs font-medium uppercase tracking-wider text-slate-500">
-        {label}
-      </div>
+      <div className="mt-1 text-xs font-medium text-slate-500">{label}</div>
     </div>
   );
 }
@@ -207,7 +205,7 @@ export function DeadlineCountdown() {
                   strokeLinecap="round"
                   strokeDasharray={`${2 * Math.PI * 45}`}
                   strokeDashoffset={`${2 * Math.PI * 45 * (1 - dayFraction / 100)}`}
-                  className={`${ringColor} transition-all`}
+                  className={`${ringColor} transition`}
                 />
               </svg>
             </div>

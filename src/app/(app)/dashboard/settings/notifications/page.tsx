@@ -308,7 +308,7 @@ export default function NotificationsSettingsPage() {
           <div>
             <div className="mb-4 flex items-center gap-2">
               <TrendingUp className="h-4 w-4 text-gray-500 dark:text-gray-400" />
-              <h3 className="text-sm font-medium text-gray-700 dark:text-gray-300 uppercase tracking-wide">
+              <h3 className="text-sm font-medium text-gray-700 dark:text-gray-300">
                 {t("reports")}
               </h3>
             </div>
@@ -411,7 +411,7 @@ export default function NotificationsSettingsPage() {
           <div>
             <div className="mb-4 flex items-center gap-2">
               <Shield className="h-4 w-4 text-gray-500 dark:text-gray-400" />
-              <h3 className="text-sm font-medium text-gray-700 dark:text-gray-300 uppercase tracking-wide">
+              <h3 className="text-sm font-medium text-gray-700 dark:text-gray-300">
                 {t("security")}
               </h3>
             </div>
@@ -443,7 +443,7 @@ export default function NotificationsSettingsPage() {
           <div>
             <div className="mb-4 flex items-center gap-2">
               <Mail className="h-4 w-4 text-gray-500 dark:text-gray-400" />
-              <h3 className="text-sm font-medium text-gray-700 dark:text-gray-300 uppercase tracking-wide">
+              <h3 className="text-sm font-medium text-gray-700 dark:text-gray-300">
                 {t("engagement")}
               </h3>
             </div>
@@ -495,7 +495,7 @@ export default function NotificationsSettingsPage() {
           <div>
             <div className="mb-4 flex items-center gap-2">
               <Users className="h-4 w-4 text-gray-500 dark:text-gray-400" />
-              <h3 className="text-sm font-medium text-gray-700 dark:text-gray-300 uppercase tracking-wide">
+              <h3 className="text-sm font-medium text-gray-700 dark:text-gray-300">
                 {t("notificationsToClients")}
               </h3>
             </div>
@@ -527,7 +527,7 @@ export default function NotificationsSettingsPage() {
           <div>
             <div className="mb-4 flex items-center gap-2">
               <Ticket className="h-4 w-4 text-brand-500 dark:text-brand-400" />
-              <h3 className="text-sm font-medium text-gray-700 dark:text-gray-300 uppercase tracking-wide">
+              <h3 className="text-sm font-medium text-gray-700 dark:text-gray-300">
                 {t("prepaidPackageRecipient")}
               </h3>
             </div>

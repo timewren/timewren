@@ -127,7 +127,7 @@ export function ArbejdstimerBeregner() {
         {/* Result */}
         <div className="flex flex-col gap-4">
           <div className="rounded-2xl border-2 border-brand-200 bg-brand-50/50 p-6 shadow-sm">
-            <h3 className="mb-4 text-sm font-semibold uppercase tracking-wider text-brand-600">
+            <h3 className="mb-4 text-sm font-semibold text-brand-600">
               Arbejdstimer i dag
             </h3>
 
@@ -149,7 +149,7 @@ export function ArbejdstimerBeregner() {
           </div>
 
           <div className="rounded-2xl border border-slate-200/60 bg-white p-6 shadow-sm">
-            <h3 className="mb-3 text-sm font-semibold uppercase tracking-wider text-slate-500">
+            <h3 className="mb-3 text-sm font-semibold text-slate-500">
               Omregnet
             </h3>
             <div className="space-y-2 text-sm text-slate-600">
@@ -176,7 +176,7 @@ export function ArbejdstimerBeregner() {
 
           {hourlyRate > 0 && (
             <div className="rounded-2xl border border-green-200 bg-green-50/50 p-6 shadow-sm">
-              <h3 className="mb-3 text-sm font-semibold uppercase tracking-wider text-green-600">
+              <h3 className="mb-3 text-sm font-semibold text-green-600">
                 Indtjening
               </h3>
               <div className="space-y-2 text-sm text-slate-600">

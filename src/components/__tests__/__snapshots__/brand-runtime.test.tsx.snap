@@ -48,7 +48,7 @@ exports[`onboarding/AISetupStep > timetrack: uændret tekst 1`] = `
 `;
 
 exports[`onboarding/CompleteStep > timetrack: uændret tekst 1`] = `
-"Velkommen til TimeTrack! 🎉Din konto er nu sat op og klar til brugDin kontoPlan:Månedlig, 79 kr./md. ekskl. momsStatus:Gratis prøveperiodeTilføj betalingsmetodeDin prøveperiode slutter, og kontoen fortsætter bagefter på Gratis, medmindre du vælger en planTilføj nuKom i gangRegistrér din første timeStart tidsregistreringOpret klippekortPrepaid hours packagesSe rapporterAnalytics & insightsRessourcerHjælp & DokumentationSkriv til support: support@timetrack.dkGå til dashboard
+"Velkommen til TimeTrackDin konto er nu sat op og klar til brugDin kontoPlan:Månedlig, 79 kr./md. ekskl. momsStatus:Gratis prøveperiodeTilføj betalingsmetodeDin prøveperiode slutter, og kontoen fortsætter bagefter på Gratis, medmindre du vælger en planTilføj nuKom i gangRegistrér din første timeStart tidsregistreringOpret klippekortPrepaid hours packagesSe rapporterAnalytics & insightsRessourcerHjælp & DokumentationSkriv til support: support@timetrack.dkGå til dashboard
 [href=/dashboard/time]
 [href=/dashboard/klippekort/new]
 [href=/dashboard/reports]
@@ -73,7 +73,7 @@ exports[`onboarding/PaymentStep > timetrack: uændret tekst 1`] = `
 `;
 
 exports[`onboarding/SubscriptionStep > timetrack: uændret tekst 1`] = `
-"Velkommen til TimeTrackKontoen er sat op på få minutterPrøv gratis i 30 dage. Ingen binding, og du kan stoppe, når du vil.Har du en kampagnekode?SelvstændigTeamVirksomhedMEST POPULÆRMånedlig79 kr./md.Fleksibel, stop når du vil. Ekskl. moms.Ubegrænset antal kunder & projekterUbegrænset klippekortIntegration med Billy, Dinero og e-conomicEmail support2 MDR GRATISÅrlig790 kr./år2 måneder gratis. Ekskl. moms.Ubegrænset antal kunder & projekterUbegrænset klippekortIntegration med Billy, Dinero og e-conomicEmail supportVælg månedlig og fortsætLæs mere om features →
+"Velkommen til TimeTrackKontoen er sat op på få minutterPrøv gratis i 30 dage. Ingen binding, og du kan stoppe, når du vil.Har du en kampagnekode?SelvstændigTeamVirksomhedMest populærMånedlig79 kr./md.Fleksibel, stop når du vil. Ekskl. moms.Ubegrænset antal kunder & projekterUbegrænset klippekortIntegration med Billy, Dinero og e-conomicEmail support2 mdr. gratisÅrlig790 kr./år2 måneder gratis. Ekskl. moms.Ubegrænset antal kunder & projekterUbegrænset klippekortIntegration med Billy, Dinero og e-conomicEmail supportVælg månedlig og fortsætLæs mere om features →
 [href=/#features]"
 `;
 

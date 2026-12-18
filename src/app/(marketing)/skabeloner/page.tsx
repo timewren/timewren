@@ -113,7 +113,7 @@ export default function SkabelonerPage() {
                 key={template.file}
                 href={template.file}
                 download
-                className="group rounded-2xl border border-slate-200/60 bg-white p-6 shadow-sm transition-all hover:-translate-y-0.5 hover:border-brand-200 hover:shadow-md"
+                className="group rounded-2xl border border-slate-200/60 bg-white p-6 shadow-sm transition hover:-translate-y-0.5 hover:border-brand-200 hover:shadow-md"
               >
                 {template.format === "Excel" ? (
                   <FileSpreadsheet className="mb-4 h-8 w-8 text-green-700" />

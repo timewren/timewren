@@ -328,7 +328,7 @@ export default function RecurringTemplatesPage() {
             return (
               <div
                 key={template.id}
-                className={`rounded-xl border p-6 transition-all ${
+                className={`rounded-xl border p-6 transition ${
                   template.isActive
                     ? "border-gray-200/80 dark:border-gray-800 bg-white dark:bg-gray-900"
                     : "border-gray-100 dark:border-gray-800 bg-gray-50 dark:bg-gray-900/50 opacity-60"

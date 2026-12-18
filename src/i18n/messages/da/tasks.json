@@ -249,7 +249,7 @@
     "newPlaceholder": "Skriv en kommentar... (@ for at nævne)",
     "newLabel": "Skriv en kommentar",
     "title": "Kommentarer",
-    "empty": "Ingen kommentarer endnu. Vær den første!",
+    "empty": "Ingen kommentarer endnu",
     "send": "Send"
   },
   "sidePanel": {
@@ -404,7 +404,7 @@
     "newTemplate": "Ny skabelon",
     "newTask": "Ny opgave",
     "forwardEmailsTo": "Videresend emails til:",
-    "emailCopied": "Email-adresse kopieret!",
+    "emailCopied": "Email-adresse kopieret",
     "copyEmail": "Kopiér email-adresse",
     "copy": "Kopiér",
     "settings": "Indstillinger",
@@ -454,7 +454,7 @@
     "tabEmail": "Email",
     "closeDropdown": "Luk dropdown",
     "clickToEdit": "Klik for at redigere",
-    "deadlineOverdue": "Deadline overskredet!",
+    "deadlineOverdue": "Deadline overskredet",
     "deadlineToday": "Deadline i dag",
     "deadlineIn": "Deadline om {days}",
     "status": "Status",

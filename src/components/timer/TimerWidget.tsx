@@ -1,9 +1,9 @@
 "use client";
 
 import {
+  Banknote,
   Building2,
   Clock,
-  DollarSign,
   FolderKanban,
   Pause,
   Play,
@@ -968,7 +968,7 @@ export function TimerWidget({
           {/* Live Rate Preview */}
           {ratePreview && ratePreview.hourlyRate > 0 && (
             <div className="mt-2 flex items-center justify-center gap-2 text-sm">
-              <DollarSign className="h-4 w-4 text-green-600 dark:text-green-400" />
+              <Banknote className="h-4 w-4 text-green-600 dark:text-green-400" />
               <span className="text-gray-600 dark:text-gray-400">
                 {currentHours > 0 ? (
                   <>

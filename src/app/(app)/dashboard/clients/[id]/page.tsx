@@ -4,6 +4,7 @@ import {
   Archive,
   ArrowLeft,
   Ban,
+  Banknote,
   Building2,
   Check,
   ClipboardCheck,
@@ -11,7 +12,6 @@ import {
   Coins,
   Copy,
   CreditCard,
-  DollarSign,
   Edit,
   ExternalLink,
   Eye,
@@ -613,7 +613,7 @@ function OverviewTab({
           {client.defaultHourlyRate && (
             <div>
               <dt className="mb-1 flex items-center gap-2 text-sm font-medium text-gray-600 dark:text-gray-400">
-                <DollarSign className="h-4 w-4" />
+                <Banknote className="h-4 w-4" />
                 {t("detail.overview.defaultRate")}
               </dt>
               <dd className="text-gray-900 dark:text-white">
@@ -1316,22 +1316,22 @@ function TimeEntriesTab({
                   className="h-4 w-4 rounded border-gray-300 text-brand-600 dark:text-brand-400 focus:ring-brand-500 dark:border-gray-600"
                 />
               </th>
-              <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-600 dark:text-gray-400">
+              <th className="px-6 py-3 text-left text-xs font-medium text-gray-600 dark:text-gray-400">
                 {t("detail.timeTab.colDate")}
               </th>
-              <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-600 dark:text-gray-400">
+              <th className="px-6 py-3 text-left text-xs font-medium text-gray-600 dark:text-gray-400">
                 {t("detail.timeTab.colDescription")}
               </th>
-              <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-600 dark:text-gray-400">
+              <th className="px-6 py-3 text-left text-xs font-medium text-gray-600 dark:text-gray-400">
                 {t("detail.timeTab.colProject")}
               </th>
-              <th className="px-6 py-3 text-right text-xs font-medium uppercase tracking-wider text-gray-600 dark:text-gray-400">
+              <th className="px-6 py-3 text-right text-xs font-medium text-gray-600 dark:text-gray-400">
                 {t("detail.timeTab.colHours")}
               </th>
-              <th className="px-6 py-3 text-right text-xs font-medium uppercase tracking-wider text-gray-600 dark:text-gray-400">
+              <th className="px-6 py-3 text-right text-xs font-medium text-gray-600 dark:text-gray-400">
                 {t("detail.timeTab.colType")}
               </th>
-              <th className="px-6 py-3 text-right text-xs font-medium uppercase tracking-wider text-gray-600 dark:text-gray-400">
+              <th className="px-6 py-3 text-right text-xs font-medium text-gray-600 dark:text-gray-400">
                 {t("detail.timeTab.colActions")}
               </th>
             </tr>
@@ -2539,7 +2539,7 @@ function HistoryTab({ clientId }: { clientId: string }) {
           description:
             change.reason ||
             t("detail.history.rateFrom", { rate: change.oldRate || 0 }),
-          icon: DollarSign,
+          icon: Banknote,
           iconBg: "bg-amber-100 dark:bg-amber-900/30",
           iconColor: "text-amber-600 dark:text-amber-400",
         });
@@ -2624,7 +2624,7 @@ function HistoryTab({ clientId }: { clientId: string }) {
           {groupedActivities.map(([month, monthActivities]) => (
             <div key={month}>
               {/* Month header */}
-              <h3 className="text-sm font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-3">
+              <h3 className="text-sm font-semibold text-gray-500 dark:text-gray-400 mb-3">
                 {month}
               </h3>
 

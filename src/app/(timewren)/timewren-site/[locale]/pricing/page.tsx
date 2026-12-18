@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
+import { PlanComparison } from "@/components/marketing/PlanComparison";
 import {
   type SiteParams,
   SiteShell,
@@ -18,8 +19,12 @@ import {
   timewrenPlans,
 } from "@/lib/brands/timewren-pricing";
 import { sitePath } from "@/lib/brands/timewren-site";
-import { siteTranslator } from "@/lib/brands/timewren-site-copy";
+import {
+  getSiteMessages,
+  siteTranslator,
+} from "@/lib/brands/timewren-site-copy";
 import { cloudSignupUrl, siteMetadata } from "@/lib/brands/timewren-site-meta";
+import type { Feature } from "@/lib/marketing/plan-features";
 
 // Statisk pr. sprog. Fornyes, så hosts fra miljøet slår igennem
 // uden nyt build (op til 5 min efter start eller ændring).
@@ -37,6 +42,14 @@ export async function generateMetadata(props: SiteParams): Promise<Metadata> {
  * (isTimewrenYearlyEnabled; siden fornyes hvert 5. minut).
  */
 
+const highlights = {
+  free: ["timer", "projects", "portal", "exportFiles"],
+  privat: ["manual", "tasks", "prepaid", "invoices"],
+  solo: ["rates", "balance", "accounting", "reports"],
+  team: ["shared", "invite", "approvals", "api"],
+  business: ["attendance", "leave", "flex", "payroll"],
+} as const satisfies Record<TimewrenPlan["tier"], readonly Feature[]>;
+
 const FAQ_KEYS = ["trial", "cancel", "vat", "move"] as const;
 
 /** JSON i et <script>: `<` escapes, så teksten aldrig kan lukke tagget. */
@@ -47,6 +60,7 @@ export default async function TimewrenPricing(props: SiteParams) {
   const locale = await siteLocale(props);
   const t = siteTranslator(locale);
   const plans = timewrenPlans();
+  const { comparison, plans: names } = getSiteMessages(locale).pricing;
   const selfPoints = t.raw("pricing.selfPoints") as string[];
   const cloudPoints = t.raw("pricing.cloudPoints") as string[];
   const yearly = isTimewrenYearlyEnabled();
@@ -113,6 +127,9 @@ export default async function TimewrenPricing(props: SiteParams) {
       <div className="wrap page-head">
         <h1>{t("pricing.title")}</h1>
         <p className="lead">{t("pricing.lead")}</p>
+        <a className="compare-link" href="#compare">
+          {comparison.title}
+        </a>
       </div>
       <div className="wrap section" style={{ paddingTop: 0 }}>
         <div className="plans">
@@ -209,21 +226,34 @@ export default async function TimewrenPricing(props: SiteParams) {
                       </span>
                     </p>
                   </div>
-                  <small>
-                    {users(plan)}. {clients(plan)}.
-                  </small>
+                  <ul className="plan-details">
+                    <li>{users(plan)}</li>
+                    <li>{clients(plan)}</li>
+                    {highlights[plan.tier].map((key) => (
+                      <li key={key}>{comparison[key]}</li>
+                    ))}
+                  </ul>
                   <span className="plan-cta">
                     {/* Gratis har intet interval: én knap, ikke to ens links. */}
                     {plan.tier === "free" ? (
-                      <a href={signupHref(plan, "month")}>
+                      <a
+                        href={signupHref(plan, "month")}
+                        data-signup-plan={plan.tier}
+                      >
                         {t("pricing.freeCta")}
                       </a>
                     ) : (
                       byInterval((i) => (
-                        <a href={signupHref(plan, i)}>
-                          {t("pricing.planCta", {
-                            plan: t(`pricing.plans.${plan.tier}`),
-                          })}
+                        <a
+                          href={signupHref(plan, i)}
+                          data-signup-plan={plan.tier}
+                        >
+                          {plan.tier === "privat"
+                            ? t("pricing.planCta", { plan: names[plan.tier] })
+                            : t("pricing.trialCta", {
+                                plan: names[plan.tier],
+                                days: TIMEWREN_TRIAL_DAYS,
+                              })}
                         </a>
                       ))
                     )}
@@ -246,6 +276,14 @@ export default async function TimewrenPricing(props: SiteParams) {
           </section>
         </div>
         <p className="note">{t("pricing.sameFeatures")}</p>
+      </div>
+      <div className="wrap">
+        <PlanComparison
+          brand="timewren"
+          labels={comparison}
+          names={names}
+          limit={(n) => (n === 1 ? "1" : t("pricing.limit", { n }))}
+        />
       </div>
       <section className="section band" aria-labelledby="pricing-faq-title">
         <script

@@ -25,6 +25,7 @@ vi.mock("next-intl/server", async () => {
     },
   };
 });
+vi.mock("@/components/marketing/PlanComparison.css", () => ({}));
 vi.mock("next/font/google", () => ({
   Geist_Mono: () => ({ variable: "mono" }),
   Schibsted_Grotesk: () => ({ variable: "sans" }),

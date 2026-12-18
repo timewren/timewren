@@ -20,6 +20,7 @@ import {
 } from "@/lib/config";
 import { timewrenPlans } from "../timewren-pricing";
 
+vi.mock("@/components/marketing/PlanComparison.css", () => ({}));
 vi.mock("next/font/google", () => ({
   Bricolage_Grotesque: () => ({ variable: "display" }),
 }));
@@ -46,7 +47,7 @@ async function renderPricing(locale: string) {
 
 /** Teksten i en plans række (navn, priser, brugere, kunder). */
 function planRow(html: string, tier: string) {
-  const m = html.match(new RegExp(`<li data-plan="${tier}">(.*?)</li>`));
+  const m = html.match(new RegExp(`<li data-plan="${tier}">(.*?)</span></li>`));
   return (m?.[1] ?? "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
 }
 
@@ -124,7 +125,7 @@ describe("TimeWren Cloud-priser: prissiden", () => {
     expect(html).not.toContain('name="currency"');
     expect(html).not.toMatch(/data-currency="(USD|DKK)"/);
     expect(planRow(html, "privat")).toBe(
-      " Personal €4 per month 1 user. Up to 10 active clients. Start with Personal ",
+      " Personal €4 per month 1 user Up to 10 active clients Manual time entries Tasks and Pomodoro timer Deduct time from prepaid hours Invoice tracked hours Start with Personal ",
     );
     expect(planRow(html, "solo")).toContain("€11 per month");
     expect(planRow(html, "solo")).toContain("Unlimited active clients");
@@ -133,7 +134,7 @@ describe("TimeWren Cloud-priser: prissiden", () => {
     expect(planRow(html, "business")).toContain("€9 per user per month");
     expect(planRow(html, "business")).toContain("5 to 50 users");
     expect(planRow(html, "free")).toContain(
-      "€0 per month Up to 3 users. Up to 3 active clients. Start for free",
+      "€0 per month Up to 3 users Up to 3 active clients Start and stop the timer Projects by client Client portal PDF and CSV export Start for free",
     );
     expect(html).toContain("All prices exclude VAT.");
     expect(html).not.toMatch(/billed in DKK|billed-dkk/);
@@ -207,7 +208,7 @@ const YEARLY_ENV = {
 };
 
 function planLinks(html: string, tier: string) {
-  const m = html.match(new RegExp(`<li data-plan="${tier}">(.*?)</li>`));
+  const m = html.match(new RegExp(`<li data-plan="${tier}">(.*?)</span></li>`));
   return [...(m?.[1] ?? "").matchAll(/<a href="([^"]+)"/g)].map((x) =>
     x[1].replace(/&amp;/g, "&"),
   );
@@ -236,7 +237,7 @@ describe("TimeWren-prissiden: knap pr. plan, prøve og FAQ (#1294)", () => {
         `https://timewren.com/register?plan=${tier}`,
       ]);
     }
-    expect(planRow(html, "team")).toContain("Start with Team");
+    expect(planRow(html, "team")).toContain("Try Team free for 14 days");
   });
 
   it("prøveperioden står på siden, med dagene fra billing-koden", async () => {
@@ -327,6 +328,10 @@ describe("TimeWren-prissiden: årspriser (#1295)", () => {
         ),
         "utf8",
       );
+      const comparisonCss = readFileSync(
+        join(process.cwd(), "src/components/marketing/PlanComparison.css"),
+        "utf8",
+      );
       const html = await renderPricing("en");
       const browser = await chromium.launch({ chromiumSandbox: true });
       try {
@@ -335,7 +340,9 @@ describe("TimeWren-prissiden: årspriser (#1295)", () => {
           viewport: { width: 1360, height: 1000 },
         });
         await page.route("**/*", (route) => route.abort());
-        await page.setContent(`<!doctype html><style>${css}</style>${html}`);
+        await page.setContent(
+          `<!doctype html><style>${css}${comparisonCss}</style>${html}`,
+        );
         const plan = page.locator('[data-plan="solo"]');
         for (const interval of ["month", "year", "month"]) {
           await page.locator(`label:has(#interval-${interval})`).click();
@@ -355,6 +362,20 @@ describe("TimeWren-prissiden: årspriser (#1295)", () => {
           expect(await link.getAttribute("href")).toBe(
             `https://timewren.com/register?plan=solo${yearly ? "&interval=year" : ""}`,
           );
+        }
+        const headers = page.locator("#compare thead th:visible");
+        expect(await headers.count()).toBe(6);
+        await page.setViewportSize({ width: 375, height: 800 });
+        for (const tier of ["free", "privat", "team", "business", "solo"]) {
+          await page
+            .locator(`#compare label:has(input[value="${tier}"])`)
+            .click();
+          expect(await headers.count()).toBe(2);
+          expect(await headers.last().getAttribute("data-tier")).toBe(tier);
+          const width = await headers
+            .last()
+            .evaluate((el) => el.getBoundingClientRect().width);
+          expect(width).toBeGreaterThan(110);
         }
       } finally {
         await browser.close();

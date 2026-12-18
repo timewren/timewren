@@ -1,5 +1,11 @@
 [
   {
+    "fil": "src/components/marketing/PlanComparison.tsx",
+    "regel": "tankestreg",
+    "tekst": "—",
+    "grund": "Tabelsymbol for en funktion, der ikke er med i planen. Skærmlæsere får den fulde tekst."
+  },
+  {
     "fil": "src/app/(app)/admin/",
     "regel": "*",
     "tekst": "*",

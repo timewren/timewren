@@ -1,18 +1,13 @@
 import {
-  FREE_MAX_ACTIVE_CLIENTS,
-  FREE_MAX_SEATS,
-  PRIVAT_MAX_ACTIVE_CLIENTS,
-} from "@/lib/billing/plan-caps";
-import {
   BUSINESS_SEAT_PRICE_MONTHLY,
   includedSeatsForTier,
-  maxSeatsForTier,
   type PlanTier,
   PRIVAT_PRICE_MONTHLY,
   SUBSCRIPTION_PRICE_MONTHLY,
   TEAM_SEAT_PRICE_MONTHLY,
   TIMEWREN_YEARLY_MONTHS,
 } from "@/lib/config";
+import { capacity, planTiers } from "@/lib/marketing/plan-features";
 import { CURRENCIES, type Currency, type Locale } from "./registry";
 import { LOCALE_TAGS } from "./timewren-site-copy";
 
@@ -58,13 +53,7 @@ export interface TimewrenPlan {
 }
 
 /** Planerne i den rækkefølge, prissiden viser dem. */
-export const TIMEWREN_PLAN_TIERS: readonly PlanTier[] = [
-  "free",
-  "privat",
-  "solo",
-  "team",
-  "business",
-];
+export const TIMEWREN_PLAN_TIERS: readonly PlanTier[] = planTiers;
 
 export function timewrenPlans(): TimewrenPlan[] {
   return TIMEWREN_PLAN_TIERS.map((tier) => {
@@ -83,13 +72,7 @@ export function timewrenPlans(): TimewrenPlan[] {
       },
       perUser,
       minUsers: perUser ? includedSeatsForTier(tier) : 1,
-      maxUsers: tier === "free" ? FREE_MAX_SEATS : maxSeatsForTier(tier),
-      maxActiveClients:
-        tier === "free"
-          ? FREE_MAX_ACTIVE_CLIENTS
-          : tier === "privat"
-            ? PRIVAT_MAX_ACTIVE_CLIENTS
-            : null,
+      ...capacity(tier),
     };
   });
 }

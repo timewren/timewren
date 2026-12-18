@@ -17,6 +17,7 @@ import {
 import { routeSite, SITE_LOCALES } from "../timewren-site";
 import { RAW_SITE_MESSAGES } from "../timewren-site-copy";
 
+vi.mock("@/components/marketing/PlanComparison.css", () => ({}));
 vi.mock("next/navigation", () => ({
   notFound: () => {
     throw new Error("notFound");
@@ -58,6 +59,8 @@ describe("sprogkataloger", () => {
 
   // Fanger engelsk tekst, der er glemt på en oversat forside.
   const SAME_IN_ALL = new Set([
+    "Apps",
+    "Passkeys",
     "TimeWren Cloud",
     "Android",
     "Team",

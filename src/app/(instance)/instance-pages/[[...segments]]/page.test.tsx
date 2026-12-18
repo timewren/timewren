@@ -2,6 +2,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, expect, it, vi } from "vitest";
 import InstancePage, { generateMetadata } from "./page";
 
+vi.mock("@/components/marketing/PlanComparison.css", () => ({}));
 vi.mock("@/components/Navigation", () => ({ Navigation: () => null }));
 vi.mock("@/components/Footer", () => ({ Footer: () => null }));
 vi.mock("next-intl/server", async (importOriginal) => {

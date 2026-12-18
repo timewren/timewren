@@ -78,3 +78,23 @@ it("honours a saved TimeWren refusal for visits and both signup events", () => {
     localStorage.removeItem("timetrack_cookie_consent");
   }
 });
+
+it("records the selected signup plan once without copying query parameters", () => {
+  vi.stubGlobal("location", new URL("https://timewren.com/pricing"));
+  const track = vi.fn((update: (defaults: object) => object) => update({}));
+  vi.stubGlobal("umami", { track });
+  const link = document.createElement("a");
+  link.href = "/register?plan=team&private=secret";
+  link.dataset.signupPlan = "team";
+  link.onclick = (event) => {
+    event.preventDefault();
+    trackLink(event);
+  };
+  link.click();
+  const events = track.mock.results
+    .map((r) => r.value)
+    .filter((e) => e.name === "cta_signup_click");
+  expect(events).toEqual([
+    expect.objectContaining({ data: { location: "/pricing", plan: "team" } }),
+  ]);
+});

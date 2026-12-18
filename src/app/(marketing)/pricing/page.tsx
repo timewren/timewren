@@ -4,10 +4,16 @@ import { Footer } from "@/components/Footer";
 import { FAQAccordion } from "@/components/marketing/FAQAccordion";
 import { FounderNote } from "@/components/marketing/FounderNote";
 import { mk } from "@/components/marketing/mk";
+import { PlanComparison } from "@/components/marketing/PlanComparison";
 import { TestimonialQuote } from "@/components/marketing/TestimonialQuote";
 import { TrustBadge } from "@/components/marketing/TrustBadge";
 import { Navigation } from "@/components/Navigation";
-import { PRIVAT_MAX_ACTIVE_CLIENTS } from "@/lib/billing/plan-gate";
+import {
+  FREE_MAX_ACTIVE_CLIENTS,
+  FREE_MAX_SEATS,
+  PRIVAT_MAX_ACTIVE_CLIENTS,
+} from "@/lib/billing/plan-caps";
+import type { PlanTier } from "@/lib/config";
 import {
   appLinkHref,
   BUSINESS_BASE_PRICE_MONTHLY,
@@ -17,6 +23,7 @@ import {
   TEAM_BASE_PRICE_YEARLY,
   TEAM_MAX_SEATS,
 } from "@/lib/config";
+import { planKeys } from "@/lib/marketing/plan-features";
 import {
   AFTER_TRIAL_SOLO,
   AFTER_TRIAL_TEAM,
@@ -24,7 +31,6 @@ import {
   kr,
   NO_STRINGS,
   PLAN_PRICES,
-  type PlanKey,
   TRIAL_DAYS,
   VAT_NOTE,
 } from "@/lib/marketing/pricing-copy";
@@ -44,7 +50,7 @@ export const metadata: Metadata = {
 };
 
 type Row = {
-  key: PlanKey;
+  tier: PlanTier;
   forWho: string;
   extraLines: string[];
   features: string[];
@@ -52,67 +58,136 @@ type Row = {
   highlight?: boolean;
 };
 
+const comparison = {
+  title: "Sammenlign planerne",
+  intro:
+    "Alle planer har de samme funktioner. Forskellen er, hvor mange brugere og aktive kunder der er plads til. En administrator kan slå moduler til og styre, hvem der har adgang. Microsoft Entra og integrationer kræver, at udbyderen er sat op i TimeTrack.",
+  choose: "Vælg en plan",
+  feature: "Funktion",
+  yes: "Med i planen",
+  no: "Ikke med i planen",
+  unlimited: "Ubegrænset",
+  capacity: "Plads i planen",
+  users: "Brugere",
+  clients: "Aktive kunder",
+  time: "Tidsregistrering",
+  timer: "Start og stop timeren",
+  manual: "Registrér timer manuelt",
+  tasks: "Opgaver og pomodoro-timer",
+  work: "Kunder og projekter",
+  projects: "Projekter pr. kunde",
+  rates: "Timepriser pr. kunde og projekt",
+  portal: "Kundeportal",
+  packages: "Klippekort",
+  prepaid: "Træk timer fra klippekort",
+  balance: "Vis kunden restsaldoen",
+  billing: "Fakturering og integrationer",
+  invoices: "Fakturaer fra registrerede timer",
+  accounting: "Billy, Dinero og e-conomic",
+  calendar: "Kalender via iCloud",
+  reporting: "Rapporter og eksport",
+  reports: "Timer pr. kunde og projekt",
+  exportFiles: "Eksport til PDF og CSV",
+  api: "API og MCP",
+  apps: "Apps",
+  web: "Webapp",
+  desktop: "App til Windows og macOS",
+  ios: "App til iPhone og iPad",
+  extension: "Browserudvidelse",
+  teamwork: "Team og godkendelser",
+  invite: "Invitér kolleger",
+  shared: "Del kunder og projekter",
+  approvals: "Godkendelse af timer",
+  staff: "Personale og arbejdstid",
+  attendance: "Check ind og ud",
+  leave: "Ferie og fravær",
+  flex: "Flekssaldo",
+  payroll: "Løneksport",
+  security: "Sikkerhed og login",
+  twoFactor: "Totrinsbekræftelse (2FA)",
+  passkeys: "Adgangsnøgler (passkeys)",
+  entra: "Microsoft Entra ID (SSO), når det er aktiveret",
+  service: "Support og data",
+  support: "Support på mail",
+  backup: "Backup",
+  data: "Hent en kopi af dine data",
+};
+
 const ROWS: Row[] = [
   {
-    key: "selvstaendig",
+    tier: "solo",
     forWho: "Til selvstændige",
     extraLines: [PLAN_PRICES.selvstaendig.extra ?? ""],
     features: [
       "Én bruger og ubegrænset antal kunder",
-      "Klippekort og kundeportal",
-      "Fakturagrundlag til Billy og Dinero, PDF og CSV",
-      "Web, browserudvidelse, desktop-app og app til iPhone",
+      "Timepriser pr. kunde og projekt",
+      "Klippekort med saldo i kundeportalen",
+      "Fakturér dine registrerede timer",
+      "Billy, Dinero og e-conomic",
+      "Rapporter som PDF og CSV",
     ],
-    signup: "/register",
+    signup: "/register?plan=solo",
     highlight: true,
   },
   {
-    key: "team",
+    tier: "team",
     forWho: "Til små bureauer og teams",
     extraLines: [
       `Fra ${kr(TEAM_BASE_PRICE_MONTHLY)}/md. for 2 brugere, eller ${kr(TEAM_BASE_PRICE_YEARLY)}/år`,
       `Op til ${TEAM_MAX_SEATS} brugere`,
     ],
     features: [
-      "Alt fra Selvstændig",
       "Fælles kunder, projekter og klippekort",
-      "Teamoverblik pr. dag og uge",
-      "Timepriser pr. medlem",
+      "Timepriser pr. medarbejder",
+      "Teamets timer pr. dag og uge",
+      "Godkendelse af timer",
+      "Integration med Billy, Dinero og e-conomic",
+      "API og MCP",
     ],
     signup: "/register?plan=team",
   },
   {
-    key: "virksomhed",
+    tier: "business",
     forWho: "Til virksomheder med lovkravet",
     extraLines: [
       `Fra ${kr(BUSINESS_BASE_PRICE_MONTHLY)}/md. for 5 brugere, eller ${kr(BUSINESS_BASE_PRICE_YEARLY)}/år`,
       `Flere end ${BUSINESS_MAX_SEATS} brugere: skriv til mig`,
     ],
     features: [
-      "Alt fra Team",
-      "Check ind og ud, ferie, fravær og flex",
-      "Godkendelser og løneksport",
-      "Login med Microsoft Entra",
+      "Personalemodulet er slået til fra start",
+      "Check ind og ud",
+      "Ferie, fravær og flekssaldo",
+      "Godkendelse af timer og løneksport",
+      "Login med Microsoft Entra ID (SSO)",
+      "Fælles kunder og projekter",
     ],
     signup: "/register?plan=business",
   },
   {
-    key: "privat",
+    tier: "privat",
     forWho: "Til privatpersoner",
     extraLines: [PLAN_PRICES.privat.extra ?? ""],
     features: [
       `Én bruger og op til ${PRIVAT_MAX_ACTIVE_CLIENTS} aktive kunder`,
-      "Med fakturering og klippekort",
+      "Timer og manuel registrering",
+      "Opgaver og projekter",
+      "Klippekort med restsaldo",
+      "Fakturaer og rapporter",
+      "App til iPhone og iPad",
     ],
     signup: "/register?plan=privat",
   },
   {
-    key: "gratis",
+    tier: "free",
     forWho: "Til at komme i gang",
     extraLines: [],
     features: [
-      `${PLAN_PRICES.gratis.includes[0].toUpperCase()}${PLAN_PRICES.gratis.includes.slice(1)}`,
-      "Alle apps er med",
+      `Op til ${FREE_MAX_SEATS} brugere og ${FREE_MAX_ACTIVE_CLIENTS} aktive kunder`,
+      "Registrér tid i browseren eller appen",
+      "Del projekter med kolleger",
+      "Klippekort og kundeportal",
+      "Fakturaer fra registrerede timer",
+      "Eksport til PDF og CSV",
     ],
     signup: "/register",
   },
@@ -217,6 +292,12 @@ export default function PricingPage() {
             <p className={`${mk.lead} mt-6 max-w-2xl`}>
               {AFTER_TRIAL_SOLO} {VAT_NOTE}
             </p>
+            <a
+              href="#compare"
+              className={`${mk.link} mt-4 inline-flex min-h-11 items-center`}
+            >
+              Sammenlign alle fem planer
+            </a>
           </div>
         </section>
 
@@ -224,11 +305,11 @@ export default function PricingPage() {
           <div className={mk.wrap}>
             <ul className="border-t border-tt-streg">
               {ROWS.map((r) => {
-                const p = PLAN_PRICES[r.key];
+                const p = PLAN_PRICES[planKeys[r.tier]];
                 return (
                   <li
-                    key={r.key}
-                    className={`-mx-4 grid gap-6 border-b border-tt-streg px-4 py-8 sm:-mx-6 sm:px-6 lg:grid-cols-[1fr_1fr_1.3fr_12rem] lg:items-start lg:gap-10 ${
+                    key={r.tier}
+                    className={`-mx-4 grid gap-6 border-b border-tt-streg px-4 py-8 sm:-mx-6 sm:px-6 lg:grid-cols-[1fr_1fr_1.5fr_14rem] lg:items-start lg:gap-6 ${
                       r.highlight ? "rounded-[14px] bg-tt-gran-lys" : ""
                     }`}
                   >
@@ -247,7 +328,7 @@ export default function PricingPage() {
                           </span>
                         ) : null}
                       </p>
-                      {r.key === "team" || r.key === "virksomhed" ? (
+                      {r.tier === "team" || r.tier === "business" ? (
                         <p className="mt-2 text-sm text-tt-graa">{p.extra}</p>
                       ) : null}
                       {r.extraLines.filter(Boolean).map((l) => (
@@ -256,7 +337,7 @@ export default function PricingPage() {
                         </p>
                       ))}
                     </div>
-                    <ul className="space-y-1.5 text-[15px] text-tt-blaek">
+                    <ul className="list-disc space-y-1.5 pl-5 text-base marker:text-tt-gran text-tt-blaek">
                       {r.features.map((f) => (
                         <li key={f}>{f}</li>
                       ))}
@@ -265,11 +346,12 @@ export default function PricingPage() {
                       <a
                         href={appLinkHref(r.signup)}
                         data-cta=""
-                        className={`lg:w-full ${r.highlight ? mk.btnPrimary : mk.btnSecondary}`}
+                        data-signup-plan={r.tier}
+                        className={`w-full whitespace-normal! text-balance py-2 text-center ${r.highlight ? mk.btnPrimary : mk.btnSecondary}`}
                       >
-                        {r.key === "gratis"
+                        {r.tier === "free"
                           ? "Opret gratis konto"
-                          : `Prøv ${p.name}`}
+                          : `Prøv ${p.name} gratis i ${TRIAL_DAYS} dage`}
                       </a>
                     </div>
                   </li>
@@ -292,6 +374,20 @@ export default function PricingPage() {
           </div>
         </section>
 
+        <div className={mk.wrap}>
+          <PlanComparison
+            brand="timetrack"
+            labels={comparison}
+            names={{
+              free: PLAN_PRICES.gratis.name,
+              privat: PLAN_PRICES.privat.name,
+              solo: PLAN_PRICES.selvstaendig.name,
+              team: PLAN_PRICES.team.name,
+              business: PLAN_PRICES.virksomhed.name,
+            }}
+            limit={(n) => (n === 1 ? "1" : `Op til ${n}`)}
+          />
+        </div>
         <section className={mk.section}>
           <div className={mk.wrap}>
             <TestimonialQuote excerpt="Ikke alene er systemet nemt og overskueligt at bruge, men servicen er også i top." />

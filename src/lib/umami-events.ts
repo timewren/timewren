@@ -54,6 +54,7 @@ export function trackLink(event: MouseEvent) {
   if (signup)
     trackVisit("cta_signup_click", {
       location: link.dataset.signupLocation ?? location.pathname,
+      ...(link.dataset.signupPlan ? { plan: link.dataset.signupPlan } : {}),
     });
   if (link.hostname === "apps.apple.com") trackVisit("app_store_click");
   if (link.hostname === "play.google.com") trackVisit("google_play_click");

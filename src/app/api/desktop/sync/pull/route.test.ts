@@ -52,6 +52,10 @@ vi.mock("@/lib/desktop-org", () => ({
 vi.mock("@/lib/db", async () => {
   const schema = await import("@/lib/db/schema");
   const db = {
+    query: {
+      members: { findFirst: async () => ({ role: "owner" }) },
+      employeeProfiles: { findFirst: async () => undefined },
+    },
     update: () => ({ set: () => ({ where: () => Promise.resolve() }) }),
     select: () => ({
       from: (table: unknown) => ({

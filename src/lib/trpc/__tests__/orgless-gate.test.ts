@@ -36,6 +36,8 @@ const testRouter = router({
     list: protectedProcedure.query(({ ctx }) => ({ orgId: ctx.orgId })),
   }),
   user: router({
+    getFridayReminder: protectedProcedure.query(() => true),
+    setFridayReminder: protectedProcedure.mutation(() => false),
     getProfile: protectedProcedure.query(() => "profil"),
     deleteAccount: protectedProcedure.mutation(() => "slettet"),
   }),
@@ -63,6 +65,11 @@ describe("bruger uden aktiv organisation", () => {
   it("kan stadig læse egen profil og slette sin konto", async () => {
     await expect(caller().user.getProfile()).resolves.toBe("profil");
     await expect(caller().user.deleteAccount()).resolves.toBe("slettet");
+  });
+
+  it("kan stadig se og fravælge sin fredagspåmindelse", async () => {
+    await expect(caller().user.getFridayReminder()).resolves.toBe(true);
+    await expect(caller().user.setFridayReminder()).resolves.toBe(false);
   });
 
   it("påvirker ikke et aktivt medlem", async () => {

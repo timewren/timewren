@@ -40,8 +40,11 @@ export function OrgNotificationPreferences() {
 
   const saveMutation =
     trpc.enterprise.updateMyNotificationPreferences.useMutation({
-      onSuccess: () => {
-        utils.enterprise.getMyNotificationPreferences.invalidate();
+      onSuccess: async () => {
+        await Promise.all([
+          utils.enterprise.getMyNotificationPreferences.invalidate(),
+          utils.user.getFridayReminder.invalidate(),
+        ]);
         toast.success(t("saved"));
       },
       onError: (e) => toast.error(e.message || t("saveFailed")),

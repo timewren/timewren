@@ -36,7 +36,7 @@
     "imported": "{count} entries imported",
     "failed": "Import failed",
     "title": "Import from TimeLog",
-    "intro": "Upload a CSV export of historical time entries. The columns <code>medarbejder/email</code> (employee/email), <code>dato</code> (date) and <code>timer</code> (hours) are required; project and description are optional. Employees are matched by email (import the employees first), projects are created automatically, and rows that were already imported are skipped. Always run the test first.",
+    "intro": "Choose a CSV file with <code>employee email</code>, <code>date</code> and <code>hours</code>. You can include customer, project, task, activity and description. Import employees first. The test shows hours by customer, project and task. The import creates missing customers, projects and completed tasks and skips duplicates.",
     "chooseFile": "Choose CSV file",
     "rowCount": "{count} rows",
     "skipped": "{count, plural, one {# row will be skipped:} other {# rows will be skipped:}}",

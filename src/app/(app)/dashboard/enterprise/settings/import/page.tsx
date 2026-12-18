@@ -17,6 +17,9 @@ import { toIntlLocale } from "@/i18n/format-locale";
 import {
   parseTimeEntryImport,
   type TimeEntryImportRow,
+  type TimeLogProjectPath,
+  timeLogLabel,
+  uniqueTimeLogProjects,
 } from "@/lib/enterprise/import";
 import { trpc } from "@/providers/trpc-provider";
 
@@ -28,7 +31,7 @@ interface Summary {
   skippedDuplicates: number;
   skippedUnknown: number;
   unknownEmails: string[];
-  projectsToCreate: string[];
+  projectPaths: TimeLogProjectPath[];
   activitiesToCreate: string[];
   perProject: Record<string, number>;
   /** Låse-advarsler (#467) — importen gennemføres alligevel */
@@ -42,7 +45,7 @@ function emptySummary(): Summary {
     skippedDuplicates: 0,
     skippedUnknown: 0,
     unknownEmails: [],
-    projectsToCreate: [],
+    projectPaths: [],
     activitiesToCreate: [],
     perProject: {},
     warnings: [],
@@ -69,9 +72,7 @@ function mergeSummary(a: Summary, b: Summary): Summary {
     unknownEmails: Array.from(
       new Set([...a.unknownEmails, ...b.unknownEmails]),
     ),
-    projectsToCreate: Array.from(
-      new Set([...a.projectsToCreate, ...b.projectsToCreate]),
-    ),
+    projectPaths: uniqueTimeLogProjects([...a.projectPaths, ...b.projectPaths]),
     activitiesToCreate: Array.from(
       new Set([...a.activitiesToCreate, ...b.activitiesToCreate]),
     ),
@@ -98,6 +99,7 @@ function TimelogImportContent() {
   const importMutation = trpc.enterprise.importTimeEntries.useMutation();
 
   function handleFile(file: File) {
+    setRows([]);
     setDryRunResult(null);
     setImportResult(null);
     setFileName(file.name);
@@ -127,14 +129,32 @@ function TimelogImportContent() {
     setRunning(dryRun ? "dryrun" : "import");
     setProgress(0);
     let summary = emptySummary();
+    // Filter across chunk boundaries before the server checks persisted rows.
+    const distinct = new Map(
+      rows.map((r) => [
+        JSON.stringify([
+          r.email,
+          r.date,
+          r.hours,
+          r.clientName?.toLowerCase(),
+          r.projectName?.toLowerCase(),
+          r.taskName?.toLowerCase(),
+          r.activityName?.toLowerCase(),
+          r.description,
+        ]),
+        r,
+      ]),
+    );
+    const entries = Array.from(distinct.values());
+    summary.skippedDuplicates = rows.length - entries.length;
     try {
-      for (let i = 0; i < rows.length; i += CHUNK_SIZE) {
-        const chunk = rows.slice(i, i + CHUNK_SIZE);
+      for (let i = 0; i < entries.length; i += CHUNK_SIZE) {
+        const chunk = entries.slice(i, i + CHUNK_SIZE);
         const result = await importMutation.mutateAsync({
           rows: chunk,
           dryRun,
         });
-        summary = mergeSummary(summary, result as Summary);
+        summary = mergeSummary(summary, result);
         setProgress(Math.min(i + CHUNK_SIZE, rows.length));
       }
       if (dryRun) {
@@ -172,6 +192,7 @@ function TimelogImportContent() {
       <div className="flex flex-wrap items-center gap-3">
         <button
           type="button"
+          disabled={running !== null}
           onClick={() => fileInput.current?.click()}
           className="inline-flex items-center gap-2 rounded-lg bg-tt-gran px-4 py-2.5 text-sm font-medium text-tt-paa-gran hover:bg-tt-gran-moerk"
         >
@@ -232,7 +253,7 @@ function TimelogImportContent() {
           <button
             type="button"
             onClick={() => run(false)}
-            disabled={running !== null || dryRunResult === null}
+            disabled={running !== null || !dryRunResult?.toImport}
             title={dryRunResult === null ? t("runTestFirst") : undefined}
             className="inline-flex items-center gap-2 rounded-lg bg-green-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-green-700 disabled:opacity-50"
           >
@@ -284,13 +305,16 @@ function TimelogImportContent() {
                 })}
               </li>
             )}
-            {activeSummary.projectsToCreate.length > 0 && (
+            {activeSummary.projectPaths.length > 0 && (
               <li>
                 {t(importResult ? "createdProjects" : "willCreateProjects", {
-                  count: activeSummary.projectsToCreate.length,
+                  count: activeSummary.projectPaths.length,
                   list:
-                    activeSummary.projectsToCreate.slice(0, 8).join(", ") +
-                    (activeSummary.projectsToCreate.length > 8 ? " …" : ""),
+                    activeSummary.projectPaths
+                      .slice(0, 8)
+                      .map(timeLogLabel)
+                      .join(", ") +
+                    (activeSummary.projectPaths.length > 8 ? " …" : ""),
                 })}
               </li>
             )}

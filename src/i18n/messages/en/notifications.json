@@ -1,4 +1,6 @@
 {
+  "fridayTitle": "Any time left to log?",
+  "fridayBody": "Check your hours for the week before the weekend.",
   "groups": {
     "timesheet": {
       "label": "Timesheets",

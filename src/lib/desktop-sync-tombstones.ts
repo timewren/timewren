@@ -7,7 +7,7 @@
 // Resterne af synklogikken ligger i desktop-sync.ts; den er bevidst ren
 // (enhedstestbar uden DB), derfor bor de to DB-helper her.
 
-import { and, eq, gte, or } from "drizzle-orm";
+import { and, eq, gte, inArray, isNull, or } from "drizzle-orm";
 import { desktopSyncTombstones } from "@/lib/db/schema";
 
 export interface SyncTombstone {
@@ -46,6 +46,7 @@ function warnMissingTable(error: unknown): void {
 export async function recordSyncTombstone(
   executor: InsertExecutor,
   tombstone: {
+    clientId?: string | null;
     entityType: string;
     entityId: string;
     userId: string;
@@ -54,6 +55,8 @@ export async function recordSyncTombstone(
 ): Promise<void> {
   try {
     await executor.insert(desktopSyncTombstones).values({
+      clientId: tombstone.clientId,
+      clientKnown: tombstone.clientId !== undefined,
       entityType: tombstone.entityType,
       entityId: tombstone.entityId,
       userId: tombstone.userId,
@@ -66,10 +69,20 @@ export async function recordSyncTombstone(
 
 /** De felter en slettet række skal have med i sin tombstone. */
 export interface TombstoneRow {
+  clientId?: string | null;
+  projectId?: string | null;
+  project?: { clientId: string | null } | null;
   id: string;
   /** Ejeren af rækken, ikke den slettende. */
   userId: string;
   organizationId?: string | null;
+}
+
+// Undefined means unknown, null means a known internal entry.
+export function deletionClient(
+  row: Pick<TombstoneRow, "clientId" | "projectId" | "project">,
+) {
+  return row.clientId ?? (row.projectId ? row.project?.clientId : row.clientId);
 }
 
 /**
@@ -87,12 +100,17 @@ export async function recordDeletionTombstones(
   if (args.rows.length === 0) return;
   try {
     await executor.insert(desktopSyncTombstones).values(
-      args.rows.map((row) => ({
-        entityType: args.entityType,
-        entityId: row.id,
-        userId: row.userId,
-        organizationId: row.organizationId ?? null,
-      })),
+      args.rows.map((row) => {
+        const clientId = deletionClient(row);
+        return {
+          clientId,
+          clientKnown: clientId !== undefined,
+          entityType: args.entityType,
+          entityId: row.id,
+          userId: row.userId,
+          organizationId: row.organizationId ?? null,
+        };
+      }),
     );
   } catch (error) {
     warnMissingTable(error);
@@ -100,8 +118,8 @@ export async function recordDeletionTombstones(
 }
 
 /**
- * Tombstones siden `sinceDate` for de enheder der må høre om dem: egne
- * poster (userId) og organisationsdelte poster (organizationId).
+ * Tombstones siden `sinceDate` for de enheder der må høre om dem: organisationens
+ * poster, med brugerens egne som fallback uden organisation.
  *
  * Kun sletninger — en post der findes, pulles som create/update fra sin egen
  * tabel, så en række der både er slettet og genskabt ikke giver modstridende
@@ -113,15 +131,31 @@ export async function readSyncTombstones(args: {
   userId: string;
   organizationId?: string | null;
   sinceDate: Date;
+  clientIds: string[] | null;
 }): Promise<SyncTombstone[]> {
   const { db, userId, organizationId, sinceDate } = args;
   const scope = organizationId
-    ? or(
-        eq(desktopSyncTombstones.userId, userId),
-        eq(desktopSyncTombstones.organizationId, organizationId),
-      )
+    ? eq(desktopSyncTombstones.organizationId, organizationId)
     : eq(desktopSyncTombstones.userId, userId);
 
+  const t = desktopSyncTombstones;
+  const ids = args.clientIds;
+  const clientScope =
+    ids === null
+      ? undefined
+      : or(
+          and(eq(t.entityType, "client"), inArray(t.entityId, ids)),
+          and(
+            eq(t.clientKnown, true),
+            or(
+              inArray(t.clientId, ids),
+              and(
+                isNull(t.clientId),
+                inArray(t.entityType, ["time_entry", "project", "klippekort"]),
+              ),
+            ),
+          ),
+        );
   try {
     const rows = await db
       .select({
@@ -130,7 +164,13 @@ export async function readSyncTombstones(args: {
         userId: desktopSyncTombstones.userId,
       })
       .from(desktopSyncTombstones)
-      .where(and(scope, gte(desktopSyncTombstones.deletedAt, sinceDate)));
+      .where(
+        and(
+          scope,
+          clientScope,
+          gte(desktopSyncTombstones.deletedAt, sinceDate),
+        ),
+      );
 
     return rows
       .filter(

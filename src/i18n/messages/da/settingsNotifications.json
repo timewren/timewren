@@ -1,4 +1,6 @@
 {
+  "fridayReminder": "Fredagspåmindelse",
+  "fridayDescription": "Få en pushbesked fredag kl. 14 i din tidszone, hvis du mangler timer i dit primære arbejdsområde. Kræver push i browseren eller på mobilen.",
   "couldNotSaveTheSetting": "Kunne ikke gemme indstillingen",
   "discordWebhookAdded": "Discord-webhook tilføjet",
   "discordWebhookRemoved": "Discord webhook fjernet",

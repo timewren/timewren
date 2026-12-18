@@ -2446,6 +2446,7 @@ export const timeRouter = router({
         userId,
       );
       const existingEntry = await ctx.db.query.timeEntries.findFirst({
+        with: { project: { columns: { clientId: true } } },
         where: and(eq(timeEntries.id, input.id), ownershipFilter),
       });
 
@@ -2734,6 +2735,7 @@ export const timeRouter = router({
         userId,
       );
       const existingEntries = await ctx.db.query.timeEntries.findMany({
+        with: { project: { columns: { clientId: true } } },
         where: and(inArray(timeEntries.id, input.ids), ownershipFilter),
       });
 

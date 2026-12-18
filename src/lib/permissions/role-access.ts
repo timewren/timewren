@@ -12,7 +12,7 @@ import type { db as defaultDb } from "@/lib/db";
 import { employeeProfiles, members, rolePermissions } from "@/lib/db/schema";
 import { maxOrgRole, type OrgRole } from "@/lib/permissions/org-role";
 
-type Db = typeof defaultDb;
+type Db = Pick<typeof defaultDb, "query">;
 
 /**
  * The caller's effective org role: the HIGHER of members.role (auth) and

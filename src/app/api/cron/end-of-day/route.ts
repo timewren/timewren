@@ -3,6 +3,7 @@ import { createElement } from "react";
 import { EndOfDayEmail } from "@/components/email/EndOfDayEmail";
 import { toIntlLocale } from "@/i18n/format-locale";
 import { getAppUrl } from "@/lib/config";
+import { sendFridayReminders } from "@/lib/cron/friday-reminder";
 import { getUserOrgId } from "@/lib/cron/get-user-org";
 import { withCronLogging } from "@/lib/cron/log-cron-run";
 import { db } from "@/lib/db";
@@ -304,10 +305,11 @@ export const GET = withCronLogging("end-of-day", async (_request) => {
     });
   }
 
+  const friday = await sendFridayReminders(now, isInQuietHours);
   return {
-    itemsProcessed: usersWithPrefs.length,
-    itemsSucceeded: sentCount,
-    itemsFailed: errors.length,
+    itemsProcessed: usersWithPrefs.length + friday.processed,
+    itemsSucceeded: sentCount + friday.sent,
+    itemsFailed: errors.length + friday.failed,
     metadata: errors.length > 0 ? { errors } : undefined,
   };
 });

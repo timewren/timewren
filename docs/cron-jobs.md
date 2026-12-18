@@ -46,7 +46,7 @@ Se [cronjobs uden betaling](cron-uden-betaling.md) for forskelle mellem TimeTrac
 | `/api/cron/refresh-tokens` | `*/5 * * * *` | Regnskab | Fornyer Dinero-tokens tæt på udløb. |
 | `/api/cron/calendar-sync` | `*/15 * * * *` | Kalender | Synkroniserer aktive kalenderforbindelser. |
 | `/api/cron/invoice-sync` | `*/15 * * * *` | Regnskab | Synkroniserer fakturastatus fra Billy og Dinero. |
-| `/api/cron/end-of-day` | `*/15 * * * *` | Notifikationer | Sender dagsoversigt på brugerens lokale tidspunkt. |
+| `/api/cron/end-of-day` | `*/15 * * * *` | Notifikationer | Sender dagsoversigt på brugerens lokale tidspunkt og fredag kl. 14 lokal tid en pushbesked ved manglende timer i det primære arbejdsområde. |
 | `/api/cron/idle-warning` | `*/15 * * * *` | Tid | Advarer om timere, der har kørt for længe. |
 | `/api/cron/stability-watch` | `*/15 * * * *` | Drift | Finder stabilitetsfejl og udeblevne cronjobs og alarmerer ved tilstandsskift. |
 | `/api/cron/recurring` | `0 * * * *` | Tid | Opretter tidsregistreringer fra gentagelsesskabeloner. |

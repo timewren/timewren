@@ -220,7 +220,10 @@ describe.skipIf(!TEST_DATABASE_URL)(
           entity_id text NOT NULL,
           user_id text NOT NULL,
           organization_id text,
-          deleted_at timestamp DEFAULT now() NOT NULL
+          deleted_at timestamp DEFAULT now() NOT NULL,
+          -- 0173_desktop_tombstone_client
+          client_id uuid,
+          client_known boolean DEFAULT false NOT NULL
         )`);
       await seed();
     });

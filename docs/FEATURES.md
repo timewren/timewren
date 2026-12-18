@@ -2,6 +2,14 @@
 
 > Samlet feature-katalog (freelance + enterprise, roller, indstillinger, PR-referencer): [ENTERPRISE-FEATURES.md](ENTERPRISE-FEATURES.md) — opdatér begge ved hver feature-PR.
 
+## TimeLog-import
+
+Administratorer og ejere kan teste og importere CSV under Enterprise → Indstillinger. Medarbejdere matches på e-mail i organisationen. Kunder, projekter, afsluttede opgaver og aktiviteter oprettes efter behov. Gentagne rækker springes over. Tomme beskrivelser og rækker med teksten “Importeret fra TimeLog” holdes adskilt på tværs af portioner.
+
+## Fredagspåmindelse
+
+Fredag kl. 14 lokal tid får brugeren en pushbesked ved manglende timer i sit primære arbejdsområde. Arbejdsplanen har forrang, derefter normtimerne for ugens ansættelsesperioder og til sidst det personlige ugemål. Ved periodeskift fordeles hver ugenorm på arbejdsdagene, før den samlede norm afrundes til to decimaler. En norm på 23,675 timer kræver 23,68 registrerede timer. Uger helt uden ansættelse springes over, når der findes ansættelseshistorik. Uden timemål tjekkes arbejdsdage til og med fredag. Nye konti starter med funktionen slået til. Eksisterende konti følger deres pushvalg for påmindelser. Skift valget under Indstillinger → Notifikationer.
+
 ## 🎯 MVP - Kritiske Funktioner (Fase 1)
 
 ### Kundehåndtering (Customer Management)

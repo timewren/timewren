@@ -1,0 +1,4 @@
+Medarbejder;Dato;Timer;Kunde;Projekt;Opgave;Aktivitet;Kommentar
+A@example.test;06-01-2026;1,25;Ø Test;Web;Design;Møde;"Plan; del 1"
+a@example.test;06/01/2026;1,25;Ø Test;Web;Design;Møde;"Plan; del 1"
+a@example.test;06/01/2026;1,25;Syd;Web;Design;Møde;"Plan; del 1"

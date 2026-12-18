@@ -41,6 +41,13 @@ vi.mock("@/lib/db", () => {
     db: {
       select: (fields: unknown) => ({
         from: (t: unknown) => {
+          if (
+            t === users &&
+            fields &&
+            typeof fields === "object" &&
+            "setting" in fields
+          )
+            return chain([]);
           if (t === users) h.usersSelect = fields;
           return chain(
             t === users

@@ -3838,6 +3838,7 @@ export const extensionRouter = router({
       );
 
       const existing = await ctx.db.query.timeEntries.findFirst({
+        with: { project: { columns: { clientId: true } } },
         where: and(eq(timeEntries.id, input.id), ownershipFilter),
       });
 

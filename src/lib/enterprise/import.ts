@@ -341,6 +341,8 @@ export interface TimeEntryImportRow {
   email: string;
   date: string; // YYYY-MM-DD
   hours: number;
+  clientName?: string;
+  taskName?: string;
   projectName: string | null;
   /** Aktivitetstype (#459) — valgfri kolonne; oprettes i org'en efter behov */
   activityName: string | null;
@@ -368,7 +370,17 @@ const ENTRY_HEADER_ALIASES: Record<string, keyof RawEntryRow> = {
   projekt: "projectName",
   project: "projectName",
   sag: "projectName",
-  opgave: "projectName",
+  kunde: "clientName",
+  kundenavn: "clientName",
+  customer: "clientName",
+  client: "clientName",
+  "employee email": "email",
+  "e-mail": "email",
+  employee: "email",
+  projektnavn: "projectName",
+  "project name": "projectName",
+  opgave: "taskName",
+  task: "taskName",
   aktivitet: "activityName",
   aktivitetstype: "activityName",
   activity: "activityName",
@@ -383,6 +395,8 @@ interface RawEntryRow {
   email?: string;
   date?: string;
   hours?: string;
+  clientName?: string;
+  taskName?: string;
   projectName?: string;
   activityName?: string;
   description?: string;
@@ -403,9 +417,18 @@ export function parseTimeEntryImport(text: string): ParsedTimeEntryImport {
   }
 
   const header = cells[0].map((h) => h.trim().toLowerCase());
+  const implicitEmail = new Set(["employee", "medarbejder", "bruger"]);
+  const hasEmail = header.some(
+    (h) => ENTRY_HEADER_ALIASES[h] === "email" && !implicitEmail.has(h),
+  );
   const columnMap = new Map<number, keyof RawEntryRow>();
   for (let i = 0; i < header.length; i++) {
-    const key = ENTRY_HEADER_ALIASES[header[i]];
+    if (hasEmail && implicitEmail.has(header[i])) continue;
+    const key =
+      header[i] === "opgave" &&
+      !header.some((h) => ENTRY_HEADER_ALIASES[h] === "projectName")
+        ? "projectName"
+        : ENTRY_HEADER_ALIASES[header[i]];
     if (key && !Array.from(columnMap.values()).includes(key)) {
       columnMap.set(i, key);
     }
@@ -472,6 +495,8 @@ export function parseTimeEntryImport(text: string): ParsedTimeEntryImport {
       email,
       date,
       hours: Math.round(hours * 100) / 100,
+      ...(raw.clientName && { clientName: raw.clientName }),
+      ...(raw.taskName && { taskName: raw.taskName }),
       projectName: raw.projectName || null,
       activityName: raw.activityName || null,
       description: raw.description || null,
@@ -479,4 +504,24 @@ export function parseTimeEntryImport(text: string): ParsedTimeEntryImport {
   }
 
   return { rows, errors };
+}
+
+export type TimeLogProjectPath = [client: string | null, project: string];
+
+export function timeLogLabel(parts: (string | null | undefined)[]) {
+  return parts
+    .filter((part): part is string => !!part)
+    .map((part) => (part.includes(" / ") ? JSON.stringify(part) : part))
+    .join(" / ");
+}
+
+export function uniqueTimeLogProjects(paths: TimeLogProjectPath[]) {
+  return Array.from(
+    new Map(
+      paths.map((path) => [
+        JSON.stringify(path.map((name) => name?.trim().toLowerCase())),
+        path,
+      ]),
+    ).values(),
+  );
 }

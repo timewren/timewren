@@ -14,6 +14,7 @@ import {
   validateAIBaseUrl,
 } from "@/lib/ai/client";
 import { DEFAULT_MODELS, normalizeUserProvider } from "@/lib/ai/provider";
+import { resolvePrimaryOrgId } from "@/lib/auth/active-org";
 import { getCompanySettings } from "@/lib/company-settings";
 import {
   clients,
@@ -34,11 +35,17 @@ import {
   getInboundEmailAddress,
 } from "@/lib/email/inbound";
 import { resolveFeatureFlags } from "@/lib/feature-flags";
+import { fridayPreference } from "@/lib/notifications/friday-preferences";
 import { canViewAllOrgTime } from "@/lib/permissions/server";
 import { START_PAGE_HREFS, type StartPageHref } from "@/lib/start-page";
 import { isStartPageAccessible } from "@/lib/start-page.server";
 import { encryptSecretOrNull } from "@/lib/utils/encryption";
-import { orgAdminProcedure, protectedProcedure, router } from "../trpc";
+import {
+  orgAdminProcedure,
+  protectedProcedure,
+  resolvePlanTier,
+  router,
+} from "../trpc";
 
 /** Kendte skjulbare bannere/hints (server-side dismissals). Tilføj nye nøgler
  * her — håndhæves som allowlist i dismissBanner. */
@@ -53,6 +60,33 @@ const DISMISSIBLE_BANNER_KEYS = [
 ] as const;
 
 export const userRouter = router({
+  getFridayReminder: protectedProcedure.query(async ({ ctx }) => {
+    const userId = ctx.session.user.id;
+    const user = await ctx.db.query.users.findFirst({
+      where: eq(users.id, userId),
+      columns: { fridayReminder: true },
+    });
+    if (!user) return false;
+    return (
+      user.fridayReminder ??
+      fridayPreference(
+        ctx.db,
+        userId,
+        await resolvePrimaryOrgId({ db: ctx.db, userId }),
+        null,
+      )
+    );
+  }),
+  setFridayReminder: protectedProcedure
+    .input(z.boolean())
+    .mutation(async ({ ctx, input }) => {
+      // An expired account must still be able to stop its own push reminders.
+      if (input) await resolvePlanTier(ctx);
+      await ctx.db
+        .update(users)
+        .set({ fridayReminder: input })
+        .where(eq(users.id, ctx.session.user.id));
+    }),
   // Get current user profile (excludes sensitive API keys)
   getProfile: protectedProcedure.query(async ({ ctx }) => {
     const userId = ctx.session.user.id;

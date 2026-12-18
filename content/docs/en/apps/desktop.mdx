@@ -5,7 +5,11 @@ description: "The TimeWren desktop app tracks activity automatically and syncs w
 
 The desktop app (Windows and macOS) records what you work on, classifies it, and keeps its data locally in a database on your computer. It syncs time entries, clients and projects with the server and supports offline use. Auto-tracking and classification run on the computer.
 
-If an offline edit reaches the server after the server entry changed, sync returns the current server entry as a conflict, even if the task referenced by the offline edit was deleted.
+Sync includes your own time entries and the clients and projects you can select when tracking time on the web. You only receive invoices and their lines or prepaid packages if you can read the corresponding module and have access to the client.
+
+Changing permissions does not erase data already stored on your computer. If you can only access assigned clients, permanently deleting a client also removes your assignment. You then receive no deletion notices for that client or its records.
+
+If an offline edit reaches the server after the server entry changed, sync returns the current server entry as a conflict, even if the task referenced by the offline edit was deleted. If you no longer have read access, sync returns an error for that edit and leaves out the server entry.
 
 The desktop app is built and released from its own repository, separate from the server. This page covers what your server provides for it. How the app's server address is entered is a setting of the app itself, so follow the app's own documentation for that.
 

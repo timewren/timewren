@@ -50,9 +50,11 @@ import {
   desktopSyncTombstones,
   members,
   organizations,
+  projects,
   timeEntries,
   users,
 } from "@/lib/db/schema";
+import { readSyncTombstones } from "@/lib/desktop-sync-tombstones";
 import { timeRouter } from "../time";
 
 const TEST_DATABASE_URL = process.env.TEST_DATABASE_URL;
@@ -72,6 +74,8 @@ const CLONED = [
   "members",
   "organization_modules",
   "org_audit_logs",
+  "projects",
+  "desktop_sync_tombstones",
   "time_entries",
   "tasks",
   "generated_time_entries",
@@ -180,22 +184,12 @@ describe.skipIf(!TEST_DATABASE_URL)(
       await connectTestDb(admin, client);
       await admin.unsafe(`CREATE SCHEMA ${scratch}`);
       // Klon de rigtige tabeller, så kolonner, typer og NOT NULL er dem fra
-      // schemaet — ikke håndskrevede. `desktop_sync_tombstones` laves fra
-      // migrationen 0128, så den ligner den Mads skal køre.
+      // schemaet — ikke håndskrevede.
       for (const table of CLONED) {
         await admin.unsafe(
           `CREATE TABLE ${scratch}."${table}" (LIKE public."${table}" INCLUDING ALL)`,
         );
       }
-      await admin.unsafe(`
-        CREATE TABLE ${scratch}.desktop_sync_tombstones (
-          id text PRIMARY KEY NOT NULL,
-          entity_type varchar(50) NOT NULL,
-          entity_id text NOT NULL,
-          user_id text NOT NULL,
-          organization_id text,
-          deleted_at timestamp DEFAULT now() NOT NULL
-        )`);
     });
 
     afterAll(async () => {
@@ -211,8 +205,47 @@ describe.skipIf(!TEST_DATABASE_URL)(
       expect(await entryExists(ENTRY)).toBe(false);
       const tombstones = await db
         .select({ entityId: desktopSyncTombstones.entityId })
-        .from(desktopSyncTombstones);
+        .from(desktopSyncTombstones)
+        .where(eq(desktopSyncTombstones.entityId, ENTRY));
       expect(tombstones.map((t) => t.entityId)).toEqual([ENTRY]);
+      const internal = await readSyncTombstones({
+        db,
+        userId: USER,
+        organizationId: ORG,
+        sinceDate: new Date(0),
+        clientIds: [],
+      });
+      expect(internal.map((t) => t.data.id)).toContain(ENTRY);
+    });
+
+    it("filters a web deletion by the project client and rejects an empty grant list", async () => {
+      const clientId = "11111111-1111-4111-8111-111111111111";
+      const [project] = await db
+        .insert(projects)
+        .values({
+          name: "Project",
+          clientId,
+          userId: USER,
+          organizationId: ORG,
+        })
+        .returning();
+      const entry = "99999999-9999-4999-8999-999999999999";
+      await seedEntry(entry);
+      await db
+        .update(timeEntries)
+        .set({ projectId: project.id })
+        .where(eq(timeEntries.id, entry));
+      await deleteEntry(entry);
+      const pull = (clientIds: string[]) =>
+        readSyncTombstones({
+          db,
+          userId: USER,
+          organizationId: ORG,
+          sinceDate: new Date(0),
+          clientIds,
+        });
+      expect((await pull([clientId])).map((t) => t.data.id)).toContain(entry);
+      expect((await pull([])).map((t) => t.data.id)).not.toContain(entry);
     });
 
     it("uden tabellen: sletningen bliver committet, mutationen svarer success", async () => {

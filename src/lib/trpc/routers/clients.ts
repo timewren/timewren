@@ -1218,6 +1218,9 @@ export const clientsRouter = router({
           .where(clientTimeScope)
           .returning({
             id: timeEntries.id,
+            clientId: sql<
+              string | null
+            >`coalesce(${timeEntries.clientId}, (select p.client_id from projects p where p.id = ${timeEntries.projectId}))`,
             userId: timeEntries.userId,
             organizationId: timeEntries.organizationId,
           });
@@ -1284,6 +1287,7 @@ export const clientsRouter = router({
           )
           .returning({
             id: prepaidPackages.id,
+            clientId: prepaidPackages.clientId,
             userId: prepaidPackages.userId,
             organizationId: prepaidPackages.organizationId,
           });
@@ -1293,6 +1297,7 @@ export const clientsRouter = router({
           .where(and(inArray(projects.clientId, input.ids), prScopeFilter))
           .returning({
             id: projects.id,
+            clientId: projects.clientId,
             userId: projects.userId,
             organizationId: projects.organizationId,
           });

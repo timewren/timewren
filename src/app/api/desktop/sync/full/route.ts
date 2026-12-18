@@ -3,28 +3,13 @@ import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
 import { orglessForbiddenMessage } from "@/lib/auth/orgless";
 import { db } from "@/lib/db";
-import {
-  clients,
-  desktopDevices,
-  invoiceLines,
-  invoices,
-  organizations,
-  prepaidPackages,
-  projects,
-  timeEntries,
-  users,
-} from "@/lib/db/schema";
+import { desktopDevices, organizations, users } from "@/lib/db/schema";
 import {
   authenticateDevice,
   deviceAuthErrorResponse,
 } from "@/lib/desktop-auth";
 import { resolveDesktopOrgId } from "@/lib/desktop-org";
-
-interface SyncEntity {
-  type: string;
-  action: "create";
-  data: Record<string, unknown>;
-}
+import { readDesktopEntities } from "@/lib/desktop-sync-read";
 
 /**
  * GET /api/desktop/sync/full
@@ -49,8 +34,6 @@ export async function GET(request: NextRequest) {
       .update(desktopDevices)
       .set({ lastSyncAt: new Date() })
       .where(eq(desktopDevices.id, deviceId));
-
-    const entities: SyncEntity[] = [];
 
     // 0. User profile data (name, email, hourly rate, org info)
     const [userRow] = await db
@@ -90,103 +73,7 @@ export async function GET(request: NextRequest) {
       userProfile.organizationName = org.name;
     }
 
-    // 1. All clients — org-shared (whole team's clients) so a member can track
-    //    time against them; own data for solo.
-    const allClients = await db
-      .select()
-      .from(clients)
-      .where(
-        orgId ? eq(clients.organizationId, orgId) : eq(clients.userId, userId),
-      );
-
-    for (const c of allClients) {
-      entities.push({
-        type: "client",
-        action: "create",
-        data: c as unknown as Record<string, unknown>,
-      });
-    }
-
-    // 2. All projects
-    const allProjects = await db
-      .select()
-      .from(projects)
-      .where(
-        orgId
-          ? eq(projects.organizationId, orgId)
-          : eq(projects.userId, userId),
-      );
-
-    for (const p of allProjects) {
-      entities.push({
-        type: "project",
-        action: "create",
-        data: p as unknown as Record<string, unknown>,
-      });
-    }
-
-    // 3. All time entries
-    const allTimeEntries = await db
-      .select()
-      .from(timeEntries)
-      .where(eq(timeEntries.userId, userId));
-
-    for (const t of allTimeEntries) {
-      entities.push({
-        type: "time_entry",
-        action: "create",
-        data: t as unknown as Record<string, unknown>,
-      });
-    }
-
-    // 4. All klippekort (prepaid packages)
-    const allKlippekort = await db
-      .select()
-      .from(prepaidPackages)
-      .where(
-        orgId
-          ? eq(prepaidPackages.organizationId, orgId)
-          : eq(prepaidPackages.userId, userId),
-      );
-
-    for (const k of allKlippekort) {
-      entities.push({
-        type: "klippekort",
-        action: "create",
-        data: k as unknown as Record<string, unknown>,
-      });
-    }
-
-    // 5. All invoices + their lines
-    const allInvoices = await db
-      .select()
-      .from(invoices)
-      .where(
-        orgId
-          ? eq(invoices.organizationId, orgId)
-          : eq(invoices.userId, userId),
-      );
-
-    for (const inv of allInvoices) {
-      entities.push({
-        type: "invoice_draft",
-        action: "create",
-        data: inv as unknown as Record<string, unknown>,
-      });
-
-      const lines = await db
-        .select()
-        .from(invoiceLines)
-        .where(eq(invoiceLines.invoiceId, inv.id));
-
-      for (const line of lines) {
-        entities.push({
-          type: "invoice_line",
-          action: "create",
-          data: line as unknown as Record<string, unknown>,
-        });
-      }
-    }
+    const entities = await readDesktopEntities(userId, orgId);
 
     return NextResponse.json({
       entities,

@@ -303,6 +303,27 @@ const timeEntryCreate = (data: Record<string, unknown>): PushEntity => ({
 
 describe("desktop-push — referencer skal tilhøre callerens org (#750)", () => {
   beforeEach(seed);
+  it.each(["module", "client", "organisation"])(
+    "does not return an inaccessible invoice in a push conflict (%s)",
+    async (restriction) => {
+      if (restriction === "module") state.access = "none";
+      if (restriction === "client") {
+        state.rows.members[0].role = "member";
+        state.rows.organizations[0].metadata = { restrictClientAccess: true };
+      }
+      if (restriction === "organisation")
+        state.rows.invoices[0].organizationId = ORG_B;
+      const body = await push({
+        type: "invoice_draft",
+        action: "update",
+        localUpdatedAt: "2025-12-31T23:00:00Z",
+        data: { id: ids.invoiceDraftA },
+      });
+      expect(body.conflicts).toEqual([]);
+      expect(body.errors).toHaveLength(1);
+      expect(entityWrites("invoices")).toEqual([]);
+    },
+  );
 
   it.each([
     ["projectId", ids.projectB, "Projekt ikke fundet"],

@@ -37,6 +37,7 @@ const state = vi.hoisted(() => ({
   billedMarks: [] as { entryIds: string[]; invoiceId: string }[],
   /** Rammer arkiveringen en række (false = fremmed eller ukendt id). */
   archiveHits: true,
+  foreign: false,
   markResult: 1,
   /** Bruger/enhed på det aktuelle kald — sættes i beforeEach. */
   userId: "",
@@ -161,7 +162,9 @@ vi.mock("@/lib/db", () => {
     return {
       where: (condition: unknown) => {
         state.deletes.push({ table, params: conditionParams(condition) });
-        return Promise.resolve();
+        return Object.assign(Promise.resolve(), {
+          returning: async () => [{ id: SERVER_ID }],
+        });
       },
     };
   }
@@ -174,10 +177,15 @@ vi.mock("@/lib/db", () => {
     // Både `await update().set().where()` og `.where().returning()` (arkivering
     // tjekker at en række faktisk blev ramt).
     return {
-      where: () =>
+      where: (where: unknown) =>
         Object.assign(Promise.resolve(), {
           returning: () =>
-            Promise.resolve(state.archiveHits ? [{ id: SERVER_ID }] : []),
+            Promise.resolve(
+              state.archiveHits &&
+                !(state.foreign && conditionParams(where).includes("org-1"))
+                ? [{ id: SERVER_ID }]
+                : [],
+            ),
         }),
     };
   }
@@ -242,6 +250,8 @@ vi.mock("@/lib/db", () => {
       timeEntries: {
         findFirst: async ({ where }: { where: unknown }) => {
           state.timeEntryLookups.push(conditionParams(where));
+          if (state.foreign && conditionParams(where).includes("org-1"))
+            return undefined;
           if (state.timeEntryRow) return state.timeEntryRow;
           return state.existingOnReplay
             ? { id: state.existingOnReplay }
@@ -327,6 +337,7 @@ beforeEach(() => {
   state.billedMarks = [];
   state.markResult = 1;
   state.archiveHits = true;
+  state.foreign = false;
   state.releasedEntries = [];
   state.recalcs = [];
   state.userId = USER;
@@ -1050,10 +1061,36 @@ describe("POST /api/desktop/sync/push — update og delete", () => {
     expect(body.conflicts[0].serverData.hours).toBe("1.00");
   });
 
+  it.each(["time_entry", "klippekort", "client"])(
+    "rejects own %s deletion in a different org without a notice",
+    async (type) => {
+      state.foreign = true;
+      state.timeEntryRow = {
+        id: SERVER_ID,
+        userId: USER,
+        organizationId: "org-2",
+      };
+      const body = await (
+        await POST(
+          request([{ type, action: "delete", data: { id: SERVER_ID } }]),
+        )
+      ).json();
+      expect(body.accepted).toEqual([]);
+      expect(body.errors).toHaveLength(1);
+      expect(state.deletes).toEqual([]);
+      expect(state.inserted.filter((row) => row.entityType === type)).toEqual(
+        [],
+      );
+    },
+  );
+
   it("sletter en tidspost hard og skriver en tombstone", async () => {
     state.timeEntryRow = {
       id: SERVER_ID,
       userId: USER,
+      clientId: null,
+      projectId: "p",
+      project: { clientId: CLIENT_ID },
       taskId: null,
       isPrepaid: false,
       prepaidPackageId: null,
@@ -1080,10 +1117,14 @@ describe("POST /api/desktop/sync/push — update og delete", () => {
     expect(state.updates).not.toContainEqual(
       expect.objectContaining({ isArchived: true }),
     );
-    expect(state.deletes.map((d) => d.table)).toContain(timeEntries);
+    expect(
+      state.deletes.find((d) => d.table === timeEntries)?.params,
+    ).toContain("org-1");
     expect(
       state.inserted.find((row) => row.entityType === "time_entry"),
     ).toMatchObject({
+      clientId: CLIENT_ID,
+      clientKnown: true,
       entityId: SERVER_ID,
       userId: USER,
       organizationId: "org-1",

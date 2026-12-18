@@ -155,6 +155,9 @@ export const users = pgTable("user", {
   // Valgfri påmindelse når gårsdagens dækningsgrad er under X % (#679).
   // NULL = slået fra.
   coverageReminderThreshold: integer("coverage_reminder_threshold"),
+  // NULL on pre-migration accounts inherits the primary org reminder preference.
+  fridayReminder: boolean("friday_reminder").default(true),
+  fridayReminderWeek: date("friday_reminder_week"),
 
   // Server-side dismissals af UI-bannere/hints (per-konto, huskes på tværs af
   // enheder). Nøgler fx "desktop-download", "onboarding-checklist".
@@ -824,7 +827,7 @@ export const timeEntries = pgTable(
     isBilled: boolean("is_billed").default(false),
     isPrepaid: boolean("is_prepaid").default(false),
     isFromTemplate: boolean("is_from_template").default(false),
-    // Source of time entry: manual, timer, auto_track, recurring, import, api
+    // Source of time entry: manual, timer, auto_track, recurring, import, timelog, api
     source: varchar("source", { length: 20 }).default("manual"),
     // Client-generated idempotency key (extension/offline-queue): a retried
     // create whose original request actually committed (response lost) must
@@ -7625,6 +7628,9 @@ export const desktopSyncTombstones = pgTable(
     organizationId: text("organization_id").references(() => organizations.id, {
       onDelete: "cascade",
     }),
+    // No FK: the client itself may have been deleted. Legacy notices have unknown scope.
+    clientId: uuid("client_id"),
+    clientKnown: boolean("client_known").notNull().default(false),
     deletedAt: timestamp("deleted_at").notNull().defaultNow(),
   },
   (table) => ({

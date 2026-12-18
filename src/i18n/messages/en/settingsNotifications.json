@@ -1,4 +1,6 @@
 {
+  "fridayReminder": "Friday reminder",
+  "fridayDescription": "Get a push notification at 2 pm local time on Fridays if you are short on hours in your primary workspace. Requires browser or mobile push.",
   "couldNotSaveTheSetting": "Could not save the setting",
   "discordWebhookAdded": "Discord webhook added",
   "discordWebhookRemoved": "Discord webhook removed",

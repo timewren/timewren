@@ -51,11 +51,17 @@ import {
   scopeClientEntryId,
   TIME_ENTRY_LOCAL_FIELDS,
 } from "@/lib/desktop-sync";
-import { recordSyncTombstone } from "@/lib/desktop-sync-tombstones";
+import {
+  deletionClient,
+  recordSyncTombstone,
+} from "@/lib/desktop-sync-tombstones";
 import { assertEntryEditable } from "@/lib/enterprise/edit-guard";
 import { draftInvoiceNumber } from "@/lib/invoices/draft-number";
 import { getOrgLanguage } from "@/lib/org/region.server";
-import { resolveModuleAccess } from "@/lib/permissions/role-access";
+import {
+  accessSatisfies,
+  resolveModuleAccess,
+} from "@/lib/permissions/role-access";
 import {
   lookupProjectClientId,
   withPrepaidSavepoint,
@@ -77,6 +83,7 @@ import { resolveDefaultBillable } from "@/lib/time/default-billable";
 import { entryDateFromInput } from "@/lib/time/entry-date-input";
 import { lockTimeEntryTasks } from "@/lib/time/task-locks";
 import { type AppErrorCode, appCodeOf } from "@/lib/trpc/app-code";
+import { assertClientAccess } from "@/lib/trpc/routers/clientAccess";
 import { resolveModules } from "@/lib/trpc/routers/enterprise/middleware";
 import {
   markEntriesBilled,
@@ -220,7 +227,11 @@ async function authorizeInvoiceLine(
   lineId: string,
   userId: string,
   orgId: string | null,
-): Promise<{ invoiceId: string; timeEntryId: string | null }> {
+): Promise<{
+  invoiceId: string;
+  clientId: string | null;
+  timeEntryId: string | null;
+}> {
   const line = await db.query.invoiceLines.findFirst({
     where: eq(invoiceLines.id, lineId),
   });
@@ -242,7 +253,11 @@ async function authorizeInvoiceLine(
     throw new Error(await tr("serverErrors", "api.desktop.draftOnlyEditLines"));
   }
 
-  return { invoiceId: line.invoiceId, timeEntryId: line.timeEntryId ?? null };
+  return {
+    clientId: invoice.clientId,
+    invoiceId: line.invoiceId,
+    timeEntryId: line.timeEntryId ?? null,
+  };
 }
 
 /**
@@ -859,6 +874,10 @@ async function handleUpdateOnConnection(
     conditions.push(eq(userCol as any, userId));
   }
 
+  if (orgId && "organizationId" in table) {
+    conditions.push(eq(table.organizationId, orgId));
+  }
+
   const query = db
     .select()
     // biome-ignore lint/suspicious/noExplicitAny: dynamic table query
@@ -955,6 +974,26 @@ async function handleUpdateOnConnection(
     const serverTime = new Date(existing.updatedAt).getTime();
     const clientTime = new Date(localUpdatedAt).getTime();
     if (serverTime > clientTime) {
+      // A conflict returns the entire server row. The device may have lost
+      // access since it cached the offline copy.
+      const row = existing as {
+        clientId?: string | null;
+        projectId?: string | null;
+      };
+      const clientId =
+        type === "client"
+          ? remoteId
+          : (row.clientId ??
+            (type === "time_entry" && row.projectId
+              ? await lookupProjectClientId(db, row.projectId)
+              : null));
+      await assertClientAccess(db, userId, orgId, clientId);
+      if (orgId && (type === "invoice_draft" || type === "klippekort")) {
+        const key = type === "invoice_draft" ? "invoices" : "klippekort";
+        const level = await resolveModuleAccess(db, userId, orgId, key);
+        if (!accessSatisfies(level, "read"))
+          throw new Error(`Entity not found: ${type}/${remoteId}`);
+      }
       return {
         localId,
         remoteId,
@@ -1213,30 +1252,6 @@ async function handleDelete(
     throw new Error("Entity ID required for delete");
   }
 
-  // Redigeringsguard (#467): sletning af tid i låst periode/uge afvises
-  if (type === "time_entry") {
-    const existing = await db.query.timeEntries.findFirst({
-      where: eq(timeEntries.id, remoteId),
-      columns: {
-        date: true,
-        userId: true,
-        isBilled: true,
-        invoiceId: true,
-        approvalStatus: true,
-      },
-    });
-    if (existing && existing.userId === userId) {
-      // Fakturerede poster kan ikke slettes (#702)
-      assertEntryNotBilled(existing);
-      await assertEntryEditable(db, {
-        orgId,
-        userId,
-        dates: [existing.date],
-        entries: [{ approvalStatus: existing.approvalStatus ?? null }],
-      });
-    }
-  }
-
   // Soft delete (archive) where possible — domain rule: archive over delete
   // biome-ignore lint/suspicious/noExplicitAny: dynamic table query
   const conditions = [eq(idCol as any, remoteId)];
@@ -1245,12 +1260,16 @@ async function handleDelete(
     conditions.push(eq(userCol as any, userId));
   }
 
+  if (orgId && "organizationId" in table) {
+    conditions.push(eq(table.organizationId, orgId));
+  }
+
   // Most tables have isArchived; use it. For invoice_lines, hard delete.
   if (type === "invoice_line") {
     // En hard delete på en penge-række. Uden ejerskabs- og statusguard kunne
     // et device-token slette linjer i en vilkårlig organisation og på en sendt
     // faktura, og fakturaen ville stå med et gammelt total.
-    const { invoiceId, timeEntryId } = await authorizeInvoiceLine(
+    const { invoiceId, timeEntryId, clientId } = await authorizeInvoiceLine(
       remoteId,
       userId,
       orgId,
@@ -1265,6 +1284,7 @@ async function handleDelete(
       await recalcInvoiceTotal(tx, invoiceId);
     });
     await recordSyncTombstone(db, {
+      clientId,
       entityType: type,
       entityId: remoteId,
       userId,
@@ -1288,8 +1308,11 @@ async function handleDelete(
         unknown
       >)
       .where(and(...conditions))
-      // biome-ignore lint/suspicious/noExplicitAny: dynamic table query
-      .returning({ id: idCol as any });
+      .returning(
+        type === "klippekort"
+          ? { clientId: prepaidPackages.clientId }
+          : { clientId: clients.id },
+      );
     // Kun en række enheden faktisk ejer, må give en tombstone — ellers kunne
     // et id på en kollegas (eller ingens) række få alle enheder i
     // organisationen til at slette den lokalt.
@@ -1297,6 +1320,7 @@ async function handleDelete(
       throw new Error(`Entity not found: ${type}/${remoteId}`);
     }
     await recordSyncTombstone(db, {
+      clientId: archived[0].clientId,
       entityType: type,
       entityId: remoteId,
       userId,
@@ -1337,8 +1361,14 @@ async function hardDeleteTimeEntry(
   userId: string,
   orgId: string | null,
 ): Promise<void> {
+  const scope = and(
+    eq(timeEntries.id, remoteId),
+    eq(timeEntries.userId, userId),
+    orgId ? eq(timeEntries.organizationId, orgId) : undefined,
+  );
   const existing = await db.query.timeEntries.findFirst({
-    where: and(eq(timeEntries.id, remoteId), eq(timeEntries.userId, userId)),
+    where: scope,
+    with: { project: { columns: { clientId: true } } },
   });
   if (!existing) {
     throw new Error(
@@ -1347,6 +1377,14 @@ async function hardDeleteTimeEntry(
       }),
     );
   }
+
+  assertEntryNotBilled(existing);
+  await assertEntryEditable(db, {
+    orgId,
+    userId,
+    dates: [existing.date],
+    entries: [{ approvalStatus: existing.approvalStatus ?? null }],
+  });
 
   await db.transaction(async (tx) => {
     if (existing.isPrepaid && existing.prepaidPackageId) {
@@ -1368,15 +1406,19 @@ async function hardDeleteTimeEntry(
       .delete(generatedTimeEntries)
       .where(eq(generatedTimeEntries.timeEntryId, remoteId));
     await tx.delete(prepaidUsage).where(eq(prepaidUsage.timeEntryId, remoteId));
-    await tx
+    const removed = await tx
       .delete(timeEntries)
-      .where(and(eq(timeEntries.id, remoteId), eq(timeEntries.userId, userId)));
+      .where(scope)
+      .returning({ id: timeEntries.id });
+    if (!removed.length)
+      throw new Error(`Entity not found: time_entry/${remoteId}`);
   });
 
   // Tombstone EFTER commit, på den ydre db: Postgres afbryder transaktionen
   // ved et fejlet statement, så en insert der kaster (0128 ikke kørt) ville
   // rulle sletningen tilbage — og desktop fik alligevel `success`.
   await recordSyncTombstone(db, {
+    clientId: deletionClient(existing),
     entityType: "time_entry",
     entityId: remoteId,
     userId,

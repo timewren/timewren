@@ -36,7 +36,7 @@
     "imported": "{count} registreringer importeret",
     "failed": "Import fejlede",
     "title": "Importér fra TimeLog",
-    "intro": "Upload en CSV-eksport med historiske tidsregistreringer. Kolonnerne <code>medarbejder/email</code>, <code>dato</code> og <code>timer</code> er påkrævede; projekt og beskrivelse er valgfri. Medarbejdere matches på email (importér medarbejderne først), projekter oprettes automatisk, og allerede importerede rækker springes over. Kør altid testen først.",
+    "intro": "Vælg en CSV-fil med <code>medarbejder</code> (e-mail), <code>dato</code> og <code>timer</code>. Du kan også medtage kunde, projekt, opgave, aktivitet og beskrivelse. Importér medarbejderne først. Testen viser timerne fordelt på kunde, projekt og opgave. Importen opretter manglende kunder, projekter og afsluttede opgaver og springer dubletter over.",
     "chooseFile": "Vælg CSV-fil",
     "rowCount": "{count} rækker",
     "skipped": "{count, plural, one {# række springes over:} other {# rækker springes over:}}",

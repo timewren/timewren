@@ -107,6 +107,11 @@ export default function NotificationsSettingsPage() {
   // User profile for prepaid alert recipient setting
   const { data: userProfile } = trpc.user.getProfile.useQuery();
 
+  const friday = trpc.user.getFridayReminder.useQuery();
+  const updateFriday = trpc.user.setFridayReminder.useMutation({
+    onSuccess: () => utils.user.getFridayReminder.invalidate(),
+    onError: (error) => toast.error(error.message || t("failChannelPrefs")),
+  });
   const { data: pushConfig } = trpc.notifications.getPushConfig.useQuery();
 
   // Mutations
@@ -284,6 +289,15 @@ export default function NotificationsSettingsPage() {
       {/* Organisationens hændelser (E10, #468) — kun for org-medlemmer */}
       <OrgNotificationPreferences />
 
+      <div className="rounded-xl border border-tt-streg bg-tt-papir p-6">
+        <NotificationToggle
+          label={t("fridayReminder")}
+          description={t("fridayDescription")}
+          checked={friday.data ?? false}
+          disabled={friday.data === undefined || updateFriday.isPending}
+          onChange={(checked) => updateFriday.mutate(checked)}
+        />
+      </div>
       {/* Email Notifications */}
       <div
         id="email-notifikationer"

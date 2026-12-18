@@ -200,6 +200,8 @@ describe("time.delete skriver en tombstone", () => {
     expect(tombstones()).toEqual([
       {
         entityType: "time_entry",
+        clientId: "client-1",
+        clientKnown: true,
         entityId: ENTRY_ID,
         userId: EMPLOYEE,
         organizationId: ORG,
@@ -260,6 +262,7 @@ describe("projects.permanentDelete skriver en tombstone", () => {
           userId: EMPLOYEE,
           organizationId: ORG,
           name: "Kunde A",
+          clientId: null,
         },
       ],
     });
@@ -271,6 +274,8 @@ describe("projects.permanentDelete skriver en tombstone", () => {
     expect(tombstones()).toEqual([
       {
         entityType: "project",
+        clientId: null,
+        clientKnown: true,
         entityId: PROJECT_ID,
         userId: EMPLOYEE,
         organizationId: ORG,
@@ -294,6 +299,8 @@ describe("extension.deleteTimeEntry skriver en tombstone", () => {
     expect(tombstones()).toEqual([
       {
         entityType: "time_entry",
+        clientId: "client-1",
+        clientKnown: true,
         entityId: ENTRY_ID,
         userId: EMPLOYEE,
         organizationId: ORG,

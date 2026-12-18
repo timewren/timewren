@@ -5,7 +5,11 @@ description: "Die TimeWren-Desktop-App erfasst Aktivität automatisch und synchr
 
 Die Desktop-App (Windows und macOS) zeichnet auf, woran du arbeitest, klassifiziert es und hält ihre Daten lokal in einer Datenbank auf deinem Computer. Sie synchronisiert Zeiteinträge, Kunden und Projekte mit dem Server und unterstützt die Offline-Nutzung. Automatische Erfassung und Klassifizierung laufen auf dem Computer.
 
-Wenn eine Offline-Änderung den Server erreicht, nachdem der Zeiteintrag dort geändert wurde, gibt die Synchronisierung den aktuellen Servereintrag als Konflikt zurück, auch wenn die in der Offline-Änderung referenzierte Aufgabe gelöscht wurde.
+Die Synchronisierung umfasst deine eigenen Zeiteinträge und die Kunden und Projekte, die du bei der Zeiterfassung im Web auswählen kannst. Rechnungen mit ihren Positionen oder Stundenpakete erhältst du nur, wenn du Leserechte für das jeweilige Modul und Zugriff auf den Kunden hast.
+
+Geänderte Rechte löschen keine bereits auf deinem Computer gespeicherten Daten. Wenn du nur auf zugewiesene Kunden zugreifen kannst, entfällt beim endgültigen Löschen eines Kunden auch deine Zuweisung. Du erhältst dann keine Löschmeldungen für diesen Kunden oder seine Einträge.
+
+Wenn eine Offline-Änderung den Server erreicht, nachdem der Zeiteintrag dort geändert wurde, gibt die Synchronisierung den aktuellen Servereintrag als Konflikt zurück, auch wenn die in der Offline-Änderung referenzierte Aufgabe gelöscht wurde. Wenn du inzwischen das Leserecht verloren hast, erhältst du für diese Änderung eine Fehlermeldung. Der Servereintrag wird dann nicht übertragen.
 
 Die Desktop-App wird aus einem eigenen Repository gebaut und veröffentlicht, getrennt vom Server. Diese Seite behandelt, was dein Server für sie bereitstellt. Wie die Serveradresse der App eingegeben wird, ist eine Einstellung der App selbst, folge dazu also der eigenen Dokumentation der App.
 

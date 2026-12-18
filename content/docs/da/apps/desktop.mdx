@@ -5,7 +5,11 @@ description: "TimeWrens desktop-app registrerer aktivitet automatisk og synkroni
 
 Desktop-appen (Windows og macOS) registrerer, hvad du arbejder på, klassificerer det og gemmer sine data lokalt i en database på din computer. Den synkroniserer tidsregistreringer, kunder og projekter med serveren og kan bruges offline. Automatisk registrering og klassificering kører på computeren.
 
-Hvis en offlineredigering når frem, efter at tidsregistreringen er ændret på serveren, returnerer synkroniseringen den aktuelle serverversion som en konflikt, også hvis opgaven fra offlineredigeringen er slettet.
+Du får dine egne tidsregistreringer og de kunder og projekter, du kan vælge, når du registrerer tid på web. Du får kun fakturaer med fakturalinjer eller klippekort, hvis du har læseadgang til det pågældende modul og adgang til kunden.
+
+Ændrede rettigheder sletter ikke data, der allerede ligger på computeren. Hvis du kun har adgang til tildelte kunder, mister du tildelingen, når en kunde slettes permanent. Du får derfor ingen slettebeskeder for kunden eller de tilhørende poster.
+
+Hvis en offlineredigering når frem, efter at tidsregistreringen er ændret på serveren, returnerer synkroniseringen den aktuelle serverversion som en konflikt, også hvis opgaven fra offlineredigeringen er slettet. Hvis du har mistet læseadgangen, får du en fejl på den enkelte ændring, og serverversionen udelades.
 
 Desktop-appen bygges og udgives fra sit eget repository, adskilt fra serveren. Siden her handler om, hvad din server leverer til den. Hvordan appens serveradresse indtastes, er en indstilling i selve appen, så følg appens egen dokumentation til det.
 

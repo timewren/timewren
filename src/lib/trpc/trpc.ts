@@ -127,6 +127,8 @@ const ORGLESS_ALLOWED_PATHS: ReadonlySet<string> = new Set([
   "user.deleteAccount",
   "user.getAccountDeletionInfo",
   "user.getEmailPreferences",
+  "user.getFridayReminder",
+  "user.setFridayReminder",
   "user.updateEmailPreferences",
   "user.getFeatureFlags",
   "user.getSystemStatus",
@@ -333,7 +335,7 @@ const isAdmin = t.middleware(async ({ next, ctx }) => {
 // orgId) so guardedRouter sees the modules context populated by isAuthed, and
 // adds `planTier` (the effective tier; null for admins = no plan limits) so
 // procedures can enforce plan limits without a second subscription lookup.
-const hasActiveSubscription = t.middleware(async ({ next, ctx }) => {
+export const hasActiveSubscription = t.middleware(async ({ next, ctx }) => {
   if (!ctx.session?.user) {
     throw new TRPCError({ code: "UNAUTHORIZED" });
   }

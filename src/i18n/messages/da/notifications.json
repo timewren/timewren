@@ -1,4 +1,6 @@
 {
+  "fridayTitle": "Mangler du at registrere tid?",
+  "fridayBody": "Tjek ugens timer, inden du holder weekend.",
   "groups": {
     "timesheet": {
       "label": "Timesedler",

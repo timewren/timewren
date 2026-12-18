@@ -130,6 +130,17 @@ for reverse proxies, TLS, upgrades, backups, mail, file storage and integrations
 | Integrations         | Billy, Dinero, e-conomic, Google Calendar (per brand), Outlook and iCloud calendars, REST API, MCP server      |
 | AI (optional)        | Timesheet autopilot with scored daily suggestions, any provider or local Ollama, org consent ([AI docs](content/docs/en/configuration/ai.mdx)) |
 
+### Import from TimeLog
+
+Enterprise owners and admins can open **Enterprise → Settings → Import from TimeLog**. Import employees first and enable the modules for the columns you use. Upload up to 20,000 rows as UTF-8 CSV, run the read-only preview, check unknown employees and locked periods, then confirm. Imports run in batches of 2,000. Replaying a batch skips matching entries, including the previous default description for blank CSV fields. New imports keep blank descriptions separate from literal “TimeLog” and “Importeret fra TimeLog” values across batches. If the file contains both employee names and email addresses, the explicit email column takes priority. The preview lists projects by customer.
+
+```csv
+Medarbejder;Dato;Timer;Kunde;Projekt;Opgave;Aktivitet;Kommentar
+a@example.test;06-01-2026;1,25;North;Web;Design;Review;Layout
+```
+
+Only employee email, date and hours are required. English headers, comma-separated files, ISO dates, DD/MM/YYYY and decimal points also work. Projects belong to their customer. New tasks are marked done and historical time is non-billable. With no project column, the legacy Danish `Opgave` column names the project.
+
 ## Apps
 
 | Platform          | Notes                                                             | Your own server                                     |
@@ -143,6 +154,7 @@ Each brand has a `/download` page: `src/components/instance-pages/DownloadPage.t
 
 - **Store links** live in one place, `src/lib/app-stores.ts`: `https://apps.apple.com/app/id6812371822` (TimeTrack) and `https://apps.apple.com/app/id6832757501` (TimeWren), without a country, so Apple picks the visitor's own store. The same IDs drive Safari's Smart App Banner on both marketing sites.
 - **Google Play** listings are public on the Mahoje Play account under their own package names: `https://play.google.com/store/apps/details?id=dk.mahoje.timetrack` and `?id=com.mahoje.timewren` (the iOS bundle ids `dk.timetrack.app` and `com.timewren.app` are unchanged). `playLive: false` for a brand in `STORE_APPS` hides its Play link again and shows "coming soon"; the download pages' Android text, the TimeTrack home page's platform list, the Play links on `timeregistrering-app/page.tsx` and `SegmentPage.tsx`, and the TimeWren home page's app list follow the flag by themselves. Running prose that says the Android app is in Google Play does not (`grep -rn "Google Play" src` finds it).
+- **Desktop sync** respects [module permissions and client access](docs/ENTERPRISE-FEATURES.md). Full and incremental sync omit invoices, invoice lines and prepaid packages the user cannot read. Deletion notices use the client recorded at deletion time, including the project client for time entries. Permanent client deletion removes assignments, so members limited to assigned clients miss deletion notices for that client and its records.
 - **Desktop installers** come from the brand's updater manifest (`latest.json`) in the releases repo (`src/lib/desktop-installers.ts`): TimeTrack is the repo's latest release, TimeWren the fixed tag `timewren-stable`, which is never "latest".
 - **Badges** are Apple's official "Download on the App Store" SVGs in `public/badges/app-store/` (en, da, de, es; black and white), served from this app, not hotlinked.
 

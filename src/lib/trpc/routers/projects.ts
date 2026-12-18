@@ -1232,7 +1232,12 @@ export const projectsRouter = router({
       const ownedProjects = await ctx.db.query.projects.findMany({
         where: and(inArray(projects.id, input.ids), ownershipFilter),
         // Ejerskabet skal med, så hver slettet række kan få en tombstone
-        columns: { id: true, userId: true, organizationId: true },
+        columns: {
+          id: true,
+          userId: true,
+          organizationId: true,
+          clientId: true,
+        },
       });
       const ownedIds = ownedProjects.map((p) => p.id);
       if (ownedIds.length === 0)

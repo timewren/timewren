@@ -10,8 +10,17 @@ Groups: `Breaking` (needs a `Migration` group in the same release), `Added`, `Ch
 
 ## [Unreleased]
 
+## [0.40.0] - 2026-12-18
+
 ### Added
 
+- New accounts start a first timer from Home, optionally on an example client and project. Example time is kept out of invoices, exports, prepaid packages and activation counts, and Stop discards it on every device (#1459).
+- Day two: the end-of-day summary is on for new accounts with a verified address for their first 14 days, a reminder arrives 20 to 24 hours after signup when no time is tracked yet, and Home suggests the apps or the browser extension until time is tracked on two days (#1457).
+- Signup protection: optional Cloudflare Turnstile on browser password signup and magic links (`TURNSTILE_SITE_KEY` + `TURNSTILE_SECRET_KEY`), and shared hourly signup limits per IP and per /24 network. The admin view shows activation and return activity for every signup (#1458).
+- TimeLog import handles legacy exports, and a weekly Friday reminder (on for new accounts, opt-out in notification settings) asks for missing time (#1461).
+- Umami analytics on timetrack.dk and timewren.com only, with signup and CTA events; Plausible is removed (#1449).
+- The calculators explain minutes and hundredths in the search result and FAQ (#1450).
+- The Android apps link to their Google Play listings on the download, app and marketing pages (#1445).
 - TimeWren Cloud: three days before a Stripe trial charges the card, the organization's owner (or the admin who started the trial, while still an admin) gets a notice with the amount in EUR (from Stripe's preview of the first invoice), the date and a link to the subscription page. Sent on `customer.subscription.trial_will_end`, decided on the fresh subscription: no mail when the trial is already over or paid, when the subscription is cancelled on or before the trial end, or when there is nothing to charge. One mail per trial per organization (Resend idempotency key and `sent_emails`). The Stripe webhook endpoint must subscribe to `customer.subscription.trial_will_end`.
 - When a trial expires and the account drops to Free, the organisation's current owner gets one mail: what changes on Free (3 users, 3 active clients), every member who is paused, and one button to choose a plan. It uses the shared mail layout, the account's brand and language, and has a plain-text version. This also covers a TimeWren Cloud trial that was cancelled in Stripe, but not time-limited manual access set by an admin. The mail is queued in the same transaction as the downgrade and retried by the nightly run for 7 days if the mail provider is down or not configured. It is not sent if the owner has bought a plan in the meantime, it goes only to a current owner (an organisation without one gets no member list), and the plan, the owner and earlier sends are checked again in the same update that hands the mail to the provider, so a purchase or an ownership transfer during the run stops it. A run that died before the send is picked up again; a send with an unknown outcome is retried once with the same idempotency key and otherwise given up, so it never arrives twice. The in-app trial wall is unchanged (#1290).
 - TimeWren Cloud yearly billing: a year costs 10 months (2 months free). Checkout takes `interval: "year"`, the subscription page and the onboarding plan step get a monthly/yearly switch, and the customer portal lets paying customers switch between monthly and yearly prices. Turned on by four Stripe price IDs in the environment (`STRIPE_TIMEWREN_<TIER>_YEARLY_PRICE_ID`); each yearly price is checked against 10 times the monthly price before checkout. Without them nothing changes. Each yearly price ID is matched on its own, so existing yearly subscriptions keep the right plan when sales are turned off by removing one ID.
@@ -22,6 +31,10 @@ Groups: `Breaking` (needs a `Migration` group in the same release), `Added`, `Ch
 
 ### Changed
 
+- Unconfirmed accounts get the welcome mail after verifying their address, not at signup (#1452).
+- Calmer app UI: sentence-case labels, one icon stroke width inside the app, calmer running-timer motion (#1446).
+- Web errors carry the release and brand, and CI can upload private source maps to Fejlspor (#1448).
+- Runtime dependencies updated (Next.js 16.5, tRPC 11.36, next-intl 4.17, Sentry SDK 11.26 and more), plus extension, TipTap, video and development patches (#1460, #1444, #1442, #1412, #1439).
 - CI: the full build now fails when the marketing front pages go over their first-load JS budget or load a chunk with the app's catalog texts (`npm run check:first-load`), and a unit test fails when a client import on the marketing pages reaches the text catalogs (`npm run check:client-graph`, #1293).
 - The trial-ending mail now has a plain-text part.
 - TimeWren Cloud: the payment-failed and cancellation mails now go to the organization's owner when the admin who started checkout is no longer an owner or admin there. Their buttons, like the trial notice's, open the subscription page in that organization (`?org=`), switching the active organization first, so they never show another organization's subscription. If the switch fails (no longer a member, or the switch is refused), the page shows an error instead of the active organization's subscription or portal. The page stays bound to that organization: `?org=` remains in the address, and if the session later moves to another organization (for example in another tab), the page shows the error instead of switching back. TimeWren checkout and the Stripe portal carry the organization the page showed, and the server refuses them when the active organization has changed since.
@@ -30,10 +43,14 @@ Groups: `Breaking` (needs a `Migration` group in the same release), `Added`, `Ch
 
 ### Database
 
+- `0172_signup_reminders`, `0173_desktop_tombstone_client`, `0174_friday_reminder`, `0175_timer_reader_liveness` and `0176_activation_milestones`: additive columns and one unique index. Nothing is dropped or renamed.
 - `0172_subscription_cancellation_reason`: five additive, nullable columns on `subscriptions` (`cancellation_reason`, `cancellation_feedback`, `cancellation_reason_at`, `pause_requested_at`, `pause_requested_months`).
 
 ### Fixed
 
+- Desktop sync applies the same module and client permissions as the web, in full and incremental sync, and deletions are scoped by organisation and client (#1453).
+- Export links only work for the membership that requested them, and JSON and CSV exports stream (#1454).
+- Patched `ws`, archive and range dependencies (#1447).
 - The marketing front pages no longer load the app's text catalogs. One chunk with every language's server and report texts (813 KB, 268 KB gzip) came along through `config.ts` importing the plan caps from `billing/plan-gate.ts`; the caps now live in the import-free `billing/plan-caps.ts`. In production timetrack.dk loaded 543 KB gzip first-load JS and timewren.com 513 KB; on a reduced Turbopack build with only these pages the TimeTrack front page went from 367 KB to 261 KB gzip, the TimeWren front page from 331 KB to 224 KB. The team price calculator on `/team-prisberegner` and the Ads landing pages had the same chain (#1293).
 - With auto-pause enabled, the server pauses abandoned timers at their last sign of activity and preserves the session. Mobile runs get at least 16 hours of silence to allow for locked phones.
 - Stability monitoring warns once per missed timer pause. Outdated client warnings repeat only for new versions or more affected users.

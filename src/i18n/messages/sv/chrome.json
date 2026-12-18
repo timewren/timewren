@@ -14,7 +14,7 @@
     "necessaryBody": "Behövs för att {brand} ska fungera, till exempel inloggning och session.",
     "statsTitle": "Statistik (utan cookies)",
     "statsToggle": "Statistik",
-    "statsBody": "{brand} använder Plausible Analytics på sin egen server för att se hur webbplatsen används. Inga cookies, inga personuppgifter, och Do Not Track respekteras.",
+    "statsBody": "{brand} använder Umami Analytics på sin egen server för att se hur webbplatsen används. Inga cookies, inga personuppgifter, och Do Not Track respekteras.",
     "statsLink": "Läs om statistik utan cookies",
     "marketingTitle": "Marknadsföring",
     "marketingBody": "Google Ads mäter om annonser för {brand} leder till registreringar.",

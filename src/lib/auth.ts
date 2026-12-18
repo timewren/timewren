@@ -55,7 +55,6 @@ import * as schema from "./db/schema";
 import { bannedDomains } from "./db/schema";
 import { isDemoBlockedAuthPath } from "./demo/blocked";
 import { isDemoMode, logDemoSuppressed } from "./demo/demo-mode";
-import { sendDripWelcomeEmail } from "./email/drip";
 import { wasEmailSentRecently } from "./email/logger";
 import { sendMagicLinkEmail } from "./email/magic-link";
 import { sendOrganizationInviteEmail } from "./email/organization";
@@ -65,8 +64,8 @@ import {
   sendPasswordChangedEmail,
   sendTwoFactorCodeEmail,
 } from "./email/security";
+import { sendPendingWelcome } from "./email/signup-welcome";
 import { sendVerificationEmail } from "./email/verification";
-import { sendWelcomeEmail } from "./email/welcome";
 import {
   autoJoinUserToVerifiedOrg,
   findVerifiedOrgForEmail,
@@ -427,6 +426,18 @@ const defineOptions = <T extends BetterAuthOptions>(
   build: (b: BrandAuthParams) => T,
 ) => build;
 
+export async function welcomeVerifiedUser(user: {
+  id: string;
+  emailVerified: boolean;
+}) {
+  if (!user.emailVerified) return;
+  try {
+    await sendPendingWelcome(user);
+  } catch {
+    console.error("Failed to send welcome email", { userId: user.id });
+  }
+}
+
 /**
  * better-auth-opsætningen for ét brand. Standardinstansen bygges med
  * DEFAULT_AUTH; TimeWren får sin egen instans (authForBrand) med egen
@@ -528,7 +539,7 @@ const authOptions = defineOptions((b: BrandAuthParams) => ({
         brand: userBrand,
       });
     },
-    expiresIn: 60 * 60 * 24, // 24 hours
+    expiresIn: 72 * 60 * 60,
   },
 
   socialProviders: socialProvidersFor(b.key),
@@ -538,6 +549,13 @@ const authOptions = defineOptions((b: BrandAuthParams) => ({
   // af svarene, så get-session er uændret.
   user: {
     additionalFields: {
+      signupReminders: {
+        type: "number",
+        required: false,
+        input: false,
+        returned: false,
+        defaultValue: 0,
+      },
       brand: {
         type: "string",
         required: false,
@@ -1304,6 +1322,11 @@ const authOptions = defineOptions((b: BrandAuthParams) => ({
           return { data: stamped };
         },
         after: async (user, context) => {
+          // SMS verification also signs in existing users. Only a new insert
+          // can confirm signup, and only after the caller has proved ownership.
+          if (context?.path === "/phone-number/verify") {
+            context.setHeader("x-signup-created", "1");
+          }
           // Admin-bootstrap (ADMIN_EMAIL / første bruger). Må ikke vælte signup.
           try {
             await bootstrapAdmin(db, user.id);
@@ -1369,32 +1392,7 @@ const authOptions = defineOptions((b: BrandAuthParams) => ({
             console.error("Failed to save signup attribution:", error);
           }
 
-          // Send welcome email to new users. Guard with a dedup check so a
-          // retried user.create hook can't send the welcome email twice.
-          try {
-            const alreadyWelcomed = await wasEmailSentRecently(
-              user.id,
-              "drip_welcome",
-              24 * 60 * 60 * 1000,
-            );
-            if (!alreadyWelcomed && signupBrand !== "timetrack") {
-              // Brand-bevidst velkomstmail (afsender, navn, links, sprog).
-              await sendWelcomeEmail({
-                to: user.email,
-                name: user.name,
-                brand: signupBrand,
-                userId: user.id,
-              });
-            } else if (!alreadyWelcomed) {
-              await sendDripWelcomeEmail({
-                to: user.email,
-                userName: user.name,
-                userId: user.id,
-              });
-            }
-          } catch {
-            console.error("Failed to send welcome email", { userId: user.id });
-          }
+          await welcomeVerifiedUser(user);
 
           // Notify admin of new signup
           void notifyAdmin("signup", {
@@ -1507,6 +1505,7 @@ const authOptions = defineOptions((b: BrandAuthParams) => ({
           });
         },
       },
+      update: { after: welcomeVerifiedUser },
     },
     account: {
       // better-auths encryptOAuthTokens dækker ikke idToken — det krypteres

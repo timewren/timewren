@@ -27,7 +27,7 @@
     "footerNote": "Bu e-postayı, biri e-posta adresinle {brand} üzerinde bir hesap oluşturduğu için alıyorsun.",
     "greeting": "Merhaba {name},",
     "greetingFallback": "Merhaba,",
-    "body": "Kaydolduğun için teşekkürler. E-posta adresini doğrulamak ve hesabını etkinleştirmek için düğmeye tıkla. Bağlantı 24 saat geçerlidir.",
+    "body": "Kaydolduğun için teşekkürler. E-posta adresini doğrulamak ve hesabını etkinleştirmek için düğmeye tıkla. Bağlantı 72 saat geçerlidir.",
     "button": "E-posta adresini doğrula",
     "ignore": "Hesap oluşturmadıysan bu e-postayı dikkate alma. Başka bir şey olmayacak.",
     "subject": "TimeTrack için e-posta adresini doğrula"

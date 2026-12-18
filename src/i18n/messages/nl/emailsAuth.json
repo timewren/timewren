@@ -27,7 +27,7 @@
     "footerNote": "Je ontvangt deze e-mail omdat iemand met jouw e-mailadres een account heeft aangemaakt bij {brand}.",
     "greeting": "Hallo {name},",
     "greetingFallback": "Hallo,",
-    "body": "Bedankt voor je aanmelding. Klik op de knop om je e-mailadres te bevestigen en je account te activeren. De link werkt 24 uur.",
+    "body": "Bedankt voor je aanmelding. Klik op de knop om je e-mailadres te bevestigen en je account te activeren. De link werkt 72 uur.",
     "button": "E-mailadres bevestigen",
     "ignore": "Als je geen account hebt aangemaakt, kun je deze e-mail negeren. Er gebeurt verder niets.",
     "subject": "Bevestig je e-mailadres voor TimeTrack"

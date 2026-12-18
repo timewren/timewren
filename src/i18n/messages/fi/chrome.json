@@ -14,7 +14,7 @@
     "necessaryBody": "Tarvitaan, jotta {brand} toimii, esimerkiksi kirjautumiseen ja istuntoon.",
     "statsTitle": "Tilastot (ilman evästeitä)",
     "statsToggle": "Tilastot",
-    "statsBody": "{brand} käyttää Plausible Analyticsia omalla palvelimellaan nähdäkseen, miten sivustoa käytetään. Ei evästeitä, ei henkilötietoja, ja Do Not Track -asetusta kunnioitetaan.",
+    "statsBody": "{brand} käyttää Umami Analyticsia omalla palvelimellaan nähdäkseen, miten sivustoa käytetään. Ei evästeitä, ei henkilötietoja, ja Do Not Track -asetusta kunnioitetaan.",
     "statsLink": "Lue evästeettömistä tilastoista",
     "marketingTitle": "Markkinointi",
     "marketingBody": "Google Ads mittaa, johtavatko {brand}-mainokset rekisteröitymisiin.",

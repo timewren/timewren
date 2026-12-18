@@ -3,8 +3,8 @@ import { isMultibrandEnabled } from "@/lib/brands/registry";
 import { isDemoMode } from "@/lib/demo/demo-mode";
 import { isMailTransportConfigured } from "@/lib/email/transport";
 import { isMarketingEnabled } from "@/lib/marketing-guard";
-import { isPlausibleConfigured } from "@/lib/plausible";
 import { deployedVersion } from "@/lib/pwa/version";
+import { isUmamiConfigured } from "@/lib/umami";
 import {
   backupStatus,
   compareRelease,
@@ -36,7 +36,7 @@ export function adminInstanceInfo() {
     ...adminCapabilities(),
     version: deployedVersion(),
     mail: isMailTransportConfigured(),
-    analytics: isPlausibleConfigured(),
+    analytics: isUmamiConfigured(),
     demo: isDemoMode(),
   };
 }

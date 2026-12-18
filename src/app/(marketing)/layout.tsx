@@ -5,8 +5,8 @@ import {
   metadata,
   viewport,
 } from "@/components/DocumentLayout";
+import { MarketingAnalytics } from "@/components/marketing/MarketingAnalytics";
 import { MarketingIntlProvider } from "@/components/marketing/MarketingIntlProvider";
-import { UmamiToolAnalytics } from "@/components/marketing/UmamiToolAnalytics";
 import { brandize } from "@/i18n/brandize";
 import { isLocale } from "@/i18n/config";
 import { staticMessages } from "@/i18n/static-catalog";
@@ -69,23 +69,11 @@ function MarketingIntl({
 }
 
 function TimeTrackMarketing({ children }: { children: React.ReactNode }) {
-  const scriptUrl = process.env.NEXT_PUBLIC_UMAMI_SCRIPT_URL;
-  const collectUrl = process.env.NEXT_PUBLIC_UMAMI_COLLECT_URL;
-  const websiteId = process.env.NEXT_PUBLIC_UMAMI_WEBSITE_ID;
-  const content = <MarketingIntl locale="da">{children}</MarketingIntl>;
   return (
     <DocumentLayout locale="da">
-      {(collectUrl || scriptUrl) && websiteId ? (
-        <UmamiToolAnalytics
-          collectUrl={collectUrl}
-          scriptUrl={scriptUrl}
-          websiteId={websiteId}
-        >
-          {content}
-        </UmamiToolAnalytics>
-      ) : (
-        content
-      )}
+      <MarketingAnalytics>
+        <MarketingIntl locale="da">{children}</MarketingIntl>
+      </MarketingAnalytics>
     </DocumentLayout>
   );
 }
@@ -113,13 +101,10 @@ async function BrandedMarketingLayout({
   }
   const locale = rb.locale ?? "en";
   return (
-    <DocumentLayout
-      locale={locale}
-      brand={rb.brand}
-      colors={rb.host.colors}
-      plausibleScriptUrl={rb.host.plausibleScriptUrl}
-    >
-      <MarketingIntl locale={locale}>{children}</MarketingIntl>
+    <DocumentLayout locale={locale} brand={rb.brand} colors={rb.host.colors}>
+      <MarketingAnalytics timewren>
+        <MarketingIntl locale={locale}>{children}</MarketingIntl>
+      </MarketingAnalytics>
     </DocumentLayout>
   );
 }

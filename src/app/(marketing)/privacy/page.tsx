@@ -144,9 +144,9 @@ export default function PrivacyPage() {
               identificerbare forretningsdata.
             </li>
             <li>
-              <strong>Analytics:</strong> Plausible Analytics (selvhostet): vi
-              kører vores egen instans af Plausible. Ingen cookies, ingen
-              persondata, og alle data forbliver på vores egne servere i EU.
+              <strong>Analytics:</strong> Umami Analytics (selvhostet): vi kører
+              vores egen instans af Umami. Ingen cookies, ingen persondata, og
+              alle data forbliver på vores egne servere i EU.
             </li>
           </ul>
 
@@ -431,7 +431,7 @@ export default function PrivacyPage() {
             .
           </p>
           <p className="mt-4 text-slate-600">
-            Vores analytics (Plausible) er cookieløs og respekterer Do Not Track
+            Vores analytics (Umami) er cookieløs og respekterer Do Not Track
             (DNT) browser-indstillinger.
           </p>
 

@@ -14,6 +14,7 @@ const h = vi.hoisted(() => ({
   persistSentEmail: vi.fn(),
   findMembership: vi.fn(),
   classifyOrganization: vi.fn(),
+  rejection: null as number | null,
   sent: [] as Array<Record<string, unknown>>,
   user: { brand: "timewren", locale: null as string | null },
 }));
@@ -37,6 +38,8 @@ vi.mock("@/lib/resend", () => ({
   resend: {
     emails: {
       send: vi.fn(async (payload: Record<string, unknown>) => {
+        if (h.rejection)
+          return { data: null, error: { statusCode: h.rejection } };
         h.sent.push(payload);
         return { data: { id: "x" }, error: null };
       }),
@@ -46,6 +49,7 @@ vi.mock("@/lib/resend", () => ({
 vi.mock("@/lib/email/transport", () => ({ isMailAvailable: () => true }));
 
 import { sendPaymentFailedEmail, sendTrialEndingEmail } from "./billing";
+import { DeliveryRejected } from "./delivery-rejection";
 import { sendDripWelcomeEmail } from "./drip";
 import { sendInvoiceEmail } from "./invoice";
 import { sendMagicLinkEmail } from "./magic-link";
@@ -77,6 +81,14 @@ const SENDERS: Record<string, () => Promise<unknown>> = {
       name: "Test",
       verificationUrl: "https://timewren.com/api/auth/verify-email?token=x",
       userId: "u1",
+    }),
+  reminder: () =>
+    sendVerificationEmail({
+      to: "a@example.com",
+      name: "Test",
+      verificationUrl: "https://timewren.com/api/auth/verify-email?token=fresh",
+      userId: "u1",
+      reminder: true,
     }),
   magicLink: () =>
     sendMagicLinkEmail({
@@ -170,6 +182,7 @@ beforeEach(() => {
   vi.stubEnv("NEXT_PUBLIC_APP_URL", APP);
   vi.stubEnv("DATABASE_URL", "postgres://test");
   h.sent = [];
+  h.rejection = null;
   h.findUser.mockReset().mockImplementation(async () => h.user);
   h.findSentEmail.mockReset().mockResolvedValue(undefined);
   h.persistSentEmail.mockReset().mockResolvedValue(undefined);
@@ -180,6 +193,24 @@ afterEach(() => {
   vi.restoreAllMocks();
   vi.unstubAllEnvs();
 });
+
+it.each(["reminder", "dripWelcome", "welcome"])(
+  "preserves an explicit 429 rejection for %s",
+  async (name) => {
+    h.rejection = 429;
+    const send =
+      name === "welcome"
+        ? () =>
+            sendWelcomeEmail({
+              to: "account+customer@firma.dk",
+              name: "Test",
+              brand: "timewren",
+              userId: "u1",
+            })
+        : SENDERS[name];
+    await expect(send()).rejects.toBeInstanceOf(DeliveryRejected);
+  },
+);
 
 const body = (p: Record<string, unknown>) =>
   `${p.subject} ${p.html ?? ""} ${p.text ?? ""} ${JSON.stringify(p.headers ?? {})} ${p.replyTo ?? ""}`;
@@ -196,6 +227,16 @@ describe("afsendere for en TimeWren-konto", () => {
       expect(body(p)).toContain("TimeWren");
     });
   }
+
+  it("includes the fresh link and expiry in HTML and text", async () => {
+    h.user = { brand: "timewren", locale: "en" };
+    await SENDERS.reminder();
+    expect(h.sent[0].subject).toContain("Remember");
+    for (const part of [h.sent[0].html, h.sent[0].text]) {
+      expect(part).toContain("72 hours");
+      expect(part).toContain("verify-email?token=fresh");
+    }
+  });
 
   it("sproget falder tilbage til brandets standard (en) uden profilsprog", async () => {
     h.user = { brand: "timewren", locale: null };

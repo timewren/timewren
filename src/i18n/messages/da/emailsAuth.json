@@ -21,13 +21,16 @@
     "subject": "Nulstil din adgangskode til TimeTrack"
   },
   "verification": {
+    "reminderSubject": "Husk at bekræfte din mailadresse til TimeTrack",
+    "reminderPreview": "Her er et nyt link til at aktivere din konto",
+    "reminderBody": "Du mangler at bekræfte din mailadresse, før du kan logge ind. Brug knappen nedenfor. Det nye link virker i 72 timer.",
     "preview": "Bekræft din mailadresse, så kontoen bliver aktiv",
     "kicker": "Konto",
     "heading": "Bekræft din mailadresse",
     "footerNote": "Du modtager denne mail, fordi nogen har oprettet en konto på {brand} med din mailadresse.",
     "greeting": "Hej {name},",
     "greetingFallback": "Hej der,",
-    "body": "Tak for din tilmelding. Klik på knappen for at bekræfte din mailadresse, så bliver kontoen aktiv. Linket virker i 24 timer.",
+    "body": "Tak for din tilmelding. Klik på knappen for at bekræfte din mailadresse, så bliver kontoen aktiv. Linket virker i 72 timer.",
     "button": "Bekræft mailadresse",
     "ignore": "Har du ikke oprettet en konto, kan du se bort fra mailen. Der sker ikke mere.",
     "subject": "Bekræft din mailadresse til TimeTrack"

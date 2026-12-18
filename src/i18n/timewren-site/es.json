@@ -329,8 +329,8 @@
           "Exporta registros, clientes y facturas en CSV, o pide una exportación completa de la organización en un ZIP con JSON y CSV."
         ],
         [
-          "Sin llamadas a casa",
-          "No hay informes de uso ni contador de instalaciones. Las estadísticas, los informes de errores, las etiquetas de anuncios y la comprobación de versiones siguen desactivados hasta que los configuras. La lista de telemetría nombra cada conexión saliente que puede hacer la app."
+          "Privacidad en tu servidor",
+          "Las instalaciones autoalojadas no envían datos de uso. En timewren.com contamos las visitas, los clics y los registros iniciados y completados por método, de forma anónima y sin cookies."
         ]
       ],
       "telemetry": "Ver todas las conexiones salientes"
@@ -614,7 +614,7 @@
         {
           "title": "11. Cookies",
           "paragraphs": [
-            "timewren.com no instala cookies. TimeWren Cloud solo utiliza cookies estrictamente necesarias para el inicio de sesión y las sesiones. No utilizamos cookies de marketing ni de seguimiento de terceros. Si activamos las estadísticas, utilizan nuestra propia instancia de Plausible autoalojada en Hetzner en la UE, que funciona sin cookies y no almacena datos personales."
+            "En timewren.com usamos nuestra propia instancia de Umami para contar de forma anónima las visitas y los clics en enlaces, descargas y botones de registro. También contamos cuántas personas inician y completan el registro, según el método elegido. Estas estadísticas anónimas no utilizan cookies. Respetamos Do Not Track y tu decisión de desactivar las estadísticas. No registramos cómo utilizas la aplicación. TimeWren Cloud solo utiliza cookies esenciales para el inicio de sesión y las sesiones."
           ]
         },
         {

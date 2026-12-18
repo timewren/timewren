@@ -27,7 +27,7 @@
     "footerNote": "Tento e-mail dostáváš, protože někdo vytvořil účet v {brand} s tvou e-mailovou adresou.",
     "greeting": "Ahoj {name},",
     "greetingFallback": "Ahoj,",
-    "body": "Díky za registraci. Kliknutím na tlačítko potvrdíš e-mailovou adresu a aktivuješ účet. Odkaz platí 24 hodin.",
+    "body": "Díky za registraci. Kliknutím na tlačítko potvrdíš e-mailovou adresu a aktivuješ účet. Odkaz platí 72 hodin.",
     "button": "Potvrdit e-mailovou adresu",
     "ignore": "Pokud jsi účet nevytvářel, můžeš tento e-mail ignorovat. Nic dalšího se nestane.",
     "subject": "Potvrď svou e-mailovou adresu pro TimeTrack"

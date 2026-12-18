@@ -14,7 +14,8 @@
     "all": "Both brands",
     "timetrack": "TimeTrack",
     "timewren": "TimeWren",
-    "trafficNotConfigured": "Traffic for {brand} is not set up. Set the brand's Plausible site as plausibleSiteId in BRANDS_CONFIG, or choose both brands to see the instance site."
+    "trafficError": "Could not load data from Umami",
+    "trafficNotConfigured": "Traffic for {brand} is not configured. Check the Umami website ID and API access."
   },
   "markTestOrganization": "Mark organization as test",
   "verifying": "Checking admin access...",

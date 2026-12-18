@@ -15,7 +15,7 @@
     "necessaryBody": "Needed for {brand} to work, for example sign-in and session.",
     "statsTitle": "Statistics (without cookies)",
     "statsToggle": "Statistics",
-    "statsBody": "{brand} uses Plausible Analytics on its own server to see how the site is used. No cookies, no personal data, and Do Not Track is respected.",
+    "statsBody": "{brand} uses Umami Analytics on its own server to see how the site is used. No cookies, no personal data, and Do Not Track is respected.",
     "statsLink": "Read about statistics without cookies",
     "marketingTitle": "Marketing",
     "marketingBody": "Google Ads measures whether ads for {brand} lead to sign-ups.",

@@ -17,9 +17,9 @@ Variables named `NEXT_PUBLIC_*` are inlined into the browser bundle when the ima
 
 Instance pages such as cookies, contact and account deletion use the running app URL and brand. Set `NEXT_PUBLIC_MARKETING_URL` explicitly to enable marketing on a self-hosted domain. Shared navigation and site metadata use the running marketing URL and brand. Editorial metadata and page copy describe TimeTrack Cloud, including its pricing and publisher. The public Cloud data processing agreement PDF is only available on TimeTrack Cloud.
 
-The prebuilt image `ghcr.io/timewren/timewren` therefore has the other build-time variables fixed (for example `NEXT_PUBLIC_REALTIME_ENABLED`, `NEXT_PUBLIC_PLAUSIBLE_SCRIPT_URL` and the Sentry browser settings). To change those, build your own image with the matching build arguments, see [Install from source](/docs/install/from-source). The `Build time` column below says which variables this applies to.
+The prebuilt image `ghcr.io/timewren/timewren` therefore has the other build-time variables fixed (for example `NEXT_PUBLIC_REALTIME_ENABLED`, `NEXT_PUBLIC_UMAMI_SCRIPT_URL` and the Sentry browser settings). To change those, build your own image with the matching build arguments, see [Install from source](/docs/install/from-source). The `Build time` column below says which variables this applies to.
 
-The Content-Security-Policy headers are generated in `next.config.ts` from `NEXT_PUBLIC_APP_URL`, `NEXT_PUBLIC_MARKETING_URL`, `NEXT_PUBLIC_PLAUSIBLE_SCRIPT_URL`, `NEXT_PUBLIC_UMAMI_COLLECT_URL` and `NEXT_PUBLIC_UMAMI_SCRIPT_URL`, so they use the values present at build time.
+The Content-Security-Policy headers are generated in `next.config.ts` from `NEXT_PUBLIC_APP_URL`, `NEXT_PUBLIC_MARKETING_URL`, `NEXT_PUBLIC_UMAMI_COLLECT_URL` and `NEXT_PUBLIC_UMAMI_SCRIPT_URL`, so they use the values present at build time.
 
 > **Note:** Billing variables (`ALUNTA_API_KEY`, `STRIPE_SECRET_KEY`, `STORE_BILLING_ENABLED` and everything that goes with them) are inert for self-hosting. Billing is switched on only when at least one of those three is set. Without them every feature is open: there are no user or client limits, no trial that expires, no upgrade buttons and no payment mails.
 
@@ -218,13 +218,14 @@ Nothing is sent to the maintainers unless you set these. See also [Troubleshooti
 
 | Variable | Default | Required | Build time | Description |
 | --- | --- | --- | --- | --- |
-| `NEXT_PUBLIC_PLAUSIBLE_SCRIPT_URL` | none | no | yes | URL of a Plausible analytics script. Empty: no Plausible script is loaded. Also added to the CSP. |
-| `NEXT_PUBLIC_UMAMI_SCRIPT_URL` | none | no | yes | URL of the Umami tracker script. Used when no collection URL is configured. Events go to the collector built into the tracker. A same-origin script that proxies Umami Cloud (for example `/stats.js`) sends through `/api/send` next to it instead of `gateway.umami.is`. |
-| `NEXT_PUBLIC_UMAMI_COLLECT_URL` | none | no | yes | Full collection URL or same-origin path, including any custom path. With the website ID and analytics consent, sends tool events immediately with keepalive. |
-| `NEXT_PUBLIC_UMAMI_WEBSITE_ID` | none | no | yes | Website ID for the Umami collector. |
-| `PLAUSIBLE_BASE_URL` | `https://plausible.io` | no | no | Plausible host used by the admin analytics page. |
-| `PLAUSIBLE_SITE_ID` | none | no | no | Plausible site ID for the admin analytics page. |
-| `PLAUSIBLE_API_KEY` | none | no | no | Plausible API key. The admin analytics page needs this and `PLAUSIBLE_SITE_ID` (for both brands) or a brand's `plausibleSiteId` in `BRANDS_CONFIG`. |
+| `NEXT_PUBLIC_UMAMI_SCRIPT_URL` | none | no | yes | Tracker URL for the public Cloud sites only. No script on app or custom hosts. |
+| `NEXT_PUBLIC_UMAMI_COLLECT_URL` | none | no | yes | Optional collector URL for signup and tool events. |
+| `NEXT_PUBLIC_UMAMI_WEBSITE_ID` | none | no | yes | Website ID for timetrack.dk. |
+| `NEXT_PUBLIC_UMAMI_WEBSITE_ID_TIMEWREN` | none | no | yes | Website ID for timewren.com. |
+| `UMAMI_API_URL` | none | no | no | Admin API base URL including /api. |
+| `UMAMI_API_TOKEN` | none | no | no | Server Bearer token instead of login. |
+| `UMAMI_API_USERNAME` | none | no | no | API username without a token. |
+| `UMAMI_API_PASSWORD` | none | no | no | API password without a token. |
 | `NEXT_PUBLIC_SENTRY_DSN` | none | no | yes | Sentry DSN for errors. Empty: Sentry reports nothing. |
 | `NEXT_PUBLIC_SENTRY_BROWSER_ENABLED` | enabled | no | yes | `false` disables Sentry in the browser. |
 | `NEXT_PUBLIC_SENTRY_ENVIRONMENT` | derived from the host | no | yes | Environment name sent with browser errors. |

@@ -205,10 +205,6 @@ const nextConfig: NextConfig = {
                 process.env.NEXT_PUBLIC_UMAMI_SCRIPT_URL,
                 "",
               ),
-              plausibleOrigin: originOf(
-                process.env.NEXT_PUBLIC_PLAUSIBLE_SCRIPT_URL,
-                "",
-              ),
             }),
           },
         ],

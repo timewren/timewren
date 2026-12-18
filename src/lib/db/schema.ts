@@ -35,6 +35,8 @@ export const users = pgTable("user", {
   // Default timetrack = alle eksisterende konti.
   brand: varchar("brand", { length: 20 }).notNull().default("timetrack"),
   email: varchar("email", { length: 255 }).notNull().unique(),
+  // NULL = legacy account or welcome already claimed. 0–2 = reminders used, welcome pending.
+  signupReminders: integer("signup_reminders"),
   emailVerified: boolean("emailVerified").notNull().default(false),
   name: varchar("name", { length: 255 }).notNull(),
   image: text("image"),

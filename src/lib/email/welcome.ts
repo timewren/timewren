@@ -9,6 +9,7 @@ import { isTestEmailRecipientOrAllow } from "@/lib/email/test-recipient";
 import { isMailAvailable } from "@/lib/email/transport";
 import { DEFAULT_FROM_EMAIL, resend } from "@/lib/resend";
 import { appUrlEnv } from "@/lib/runtime-env";
+import { deliveryError } from "./delivery-rejection";
 
 interface WelcomeEmailParams {
   to: string;
@@ -62,7 +63,10 @@ export async function sendWelcomeEmail({
       html: emailHtml,
     });
     if (response.error) {
-      throw new Error("Failed to send welcome email");
+      throw deliveryError(
+        "Failed to send welcome email",
+        response.error.statusCode,
+      );
     }
     return response;
   };

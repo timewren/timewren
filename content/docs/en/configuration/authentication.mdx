@@ -9,7 +9,9 @@ TimeWren uses [Better Auth](https://www.better-auth.com). Email and password sig
 
 Users sign up with email and password. Passwords are reset by mail (the link is valid for 1 hour).
 
-Email verification is required by default: a new user must click the link in the verification mail (valid for 24 hours) before signing in. Verification mails need a configured mail transport, see [Email](/docs/configuration/email).
+Email verification is required by default: a new user must click the link in the verification mail (valid for 72 hours) before signing in. Verification mails need a configured mail transport, see [Email](/docs/configuration/email).
+
+The welcome email goes out once the address is verified. Users who sign up with an already verified OAuth address receive it immediately. For unverified password accounts, the daily `drip-emails` job sends up to two reminders with fresh links on the first runs after 20 and 72 hours. Reminders stop as soon as the user verifies.
 
 You can switch verification off only when no mail transport is configured:
 

@@ -1,6 +1,5 @@
 "use client";
 
-import { usePlausible } from "next-plausible";
 import { type ReactNode, useContext, useRef } from "react";
 import { UmamiToolContext } from "./UmamiToolAnalytics";
 
@@ -14,15 +13,11 @@ export function ToolUsageTracker({
   tool: string;
   children: ReactNode;
 }) {
-  const plausible = usePlausible();
   const trackUmami = useContext(UmamiToolContext);
-  const visit = useRef({ plausibleFired: false });
+  const visit = useRef({});
 
   const track = () => {
     trackUmami?.(tool, visit.current);
-    if (visit.current.plausibleFired) return;
-    visit.current.plausibleFired = true;
-    plausible("tool_used", { props: { tool } });
   };
 
   return (

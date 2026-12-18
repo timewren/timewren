@@ -17,9 +17,9 @@ Variabler med navnet `NEXT_PUBLIC_*` bliver indlejret i browserbundlen, når ima
 
 Instanssider som cookies, kontakt og sletning af konto bruger den kørende apps URL og brand. Sæt `NEXT_PUBLIC_MARKETING_URL` eksplicit for at aktivere marketing på et selvhostet domæne. Den fælles navigation og webstedets metadata bruger den kørende marketing-URL og det valgte brand. Redaktionelle metadata og sidetekster beskriver TimeTrack Cloud, herunder priser og udgiver. Den offentlige PDF med Clouds databehandleraftale er kun tilgængelig på TimeTrack Cloud.
 
-I det færdigbyggede image `ghcr.io/timewren/timewren` ligger de øvrige build time-variabler derfor fast (for eksempel `NEXT_PUBLIC_REALTIME_ENABLED`, `NEXT_PUBLIC_PLAUSIBLE_SCRIPT_URL` og Sentrys browserindstillinger). Vil du ændre dem, skal du bygge dit eget image med de tilsvarende build-argumenter, se [Installation fra kildekode](/da/docs/install/from-source). Kolonnen `Build time` nedenfor viser, hvilke variabler det gælder.
+I det færdigbyggede image `ghcr.io/timewren/timewren` ligger de øvrige build time-variabler derfor fast (for eksempel `NEXT_PUBLIC_REALTIME_ENABLED`, `NEXT_PUBLIC_UMAMI_SCRIPT_URL` og Sentrys browserindstillinger). Vil du ændre dem, skal du bygge dit eget image med de tilsvarende build-argumenter, se [Installation fra kildekode](/da/docs/install/from-source). Kolonnen `Build time` nedenfor viser, hvilke variabler det gælder.
 
-Content-Security-Policy-headerne genereres i `next.config.ts` ud fra `NEXT_PUBLIC_APP_URL`, `NEXT_PUBLIC_MARKETING_URL`, `NEXT_PUBLIC_PLAUSIBLE_SCRIPT_URL`, `NEXT_PUBLIC_UMAMI_COLLECT_URL` og `NEXT_PUBLIC_UMAMI_SCRIPT_URL`, så de bruger de værdier, der var til stede ved build.
+Content-Security-Policy-headerne genereres i `next.config.ts` ud fra `NEXT_PUBLIC_APP_URL`, `NEXT_PUBLIC_MARKETING_URL`, `NEXT_PUBLIC_UMAMI_COLLECT_URL` og `NEXT_PUBLIC_UMAMI_SCRIPT_URL`, så de bruger de værdier, der var til stede ved build.
 
 > **Bemærk:** Betalingsvariablerne (`ALUNTA_API_KEY`, `STRIPE_SECRET_KEY`, `STORE_BILLING_ENABLED` og alt, hvad der hører til dem) gør intet ved selvhosting. Betaling slås kun til, når mindst én af de tre er sat. Uden dem er alle funktioner åbne: Der er ingen grænser for brugere eller kunder, ingen prøveperiode, der udløber, ingen opgraderingsknapper og ingen betalingsmails.
 
@@ -218,13 +218,14 @@ Intet sendes til vedligeholderne, medmindre du sætter disse. Se også [Fejlfind
 
 | Variabel | Standard | Påkrævet | Build time | Beskrivelse |
 | --- | --- | --- | --- | --- |
-| `NEXT_PUBLIC_PLAUSIBLE_SCRIPT_URL` | ingen | nej | ja | URL til et Plausible-analysescript. Tom: Der indlæses intet Plausible-script. Tilføjes også til CSP'en. |
-| `NEXT_PUBLIC_UMAMI_SCRIPT_URL` | ingen | nej | ja | URL til Umamis sporingsscript. Bruges, når der ikke er angivet en indsamlingsadresse. Hændelserne går til den collector, der er bygget ind i scriptet. Et script på samme origin, der proxyer Umami Cloud (fx `/stats.js`), sender i stedet via `/api/send` ved siden af, ikke til `gateway.umami.is`. |
-| `NEXT_PUBLIC_UMAMI_COLLECT_URL` | ingen | nej | ja | Fuld indsamlingsadresse eller sti på samme domæne, inklusive en eventuel tilpasset sti. Med webstedets id og samtykke sendes værktøjshændelser straks med keepalive. |
-| `NEXT_PUBLIC_UMAMI_WEBSITE_ID` | ingen | nej | ja | Webstedets id i Umami. |
-| `PLAUSIBLE_BASE_URL` | `https://plausible.io` | nej | nej | Plausible-host, som admin-siden med statistik bruger. |
-| `PLAUSIBLE_SITE_ID` | ingen | nej | nej | Plausible-site-ID til admin-siden med statistik. |
-| `PLAUSIBLE_API_KEY` | ingen | nej | nej | Plausible API-nøgle. Admin-siden med statistik kræver denne og `PLAUSIBLE_SITE_ID` (for begge brands) eller et brands `plausibleSiteId` i `BRANDS_CONFIG`. |
+| `NEXT_PUBLIC_UMAMI_SCRIPT_URL` | ingen | nej | ja | Scriptadresse til de offentlige Cloud-sider. Intet script i appen eller på egne domæner. |
+| `NEXT_PUBLIC_UMAMI_COLLECT_URL` | ingen | nej | ja | Valgfri adresse til indsamling af tilmeldings- og værktøjshændelser. |
+| `NEXT_PUBLIC_UMAMI_WEBSITE_ID` | ingen | nej | ja | Websteds-id for timetrack.dk. |
+| `NEXT_PUBLIC_UMAMI_WEBSITE_ID_TIMEWREN` | ingen | nej | ja | Websteds-id for timewren.com. |
+| `UMAMI_API_URL` | ingen | nej | nej | API-adresse til administration inklusive /api. |
+| `UMAMI_API_TOKEN` | ingen | nej | nej | Bearer-token på serveren i stedet for login. |
+| `UMAMI_API_USERNAME` | ingen | nej | nej | API-brugernavn uden token. |
+| `UMAMI_API_PASSWORD` | ingen | nej | nej | API-adgangskode uden token. |
 | `NEXT_PUBLIC_SENTRY_DSN` | ingen | nej | ja | Sentry-DSN til fejl. Tom: Sentry rapporterer intet. |
 | `NEXT_PUBLIC_SENTRY_BROWSER_ENABLED` | slået til | nej | ja | `false` slår Sentry fra i browseren. |
 | `NEXT_PUBLIC_SENTRY_ENVIRONMENT` | afledt af hosten | nej | ja | Miljønavn, der sendes med browserfejl. |

@@ -16,7 +16,7 @@ import {
  * konkurrere med dem i Google.
  *
  * Signup-linket bærer `plan` og `ref=lp-<slug>` (se resolveSignupPlanTier),
- * og knapperne sender Plausible-eventet "CTA Click". Begge dele skal bevares.
+ * og knapperne sender Umami-eventet "CTA Click". Begge dele skal bevares.
  */
 export type AdLandingSlug =
   | "tidsregistrering"

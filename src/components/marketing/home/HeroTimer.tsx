@@ -2,9 +2,9 @@
 
 import { Play, Square } from "lucide-react";
 import Link from "next/link";
-import { usePlausible } from "next-plausible";
 import { useEffect, useState } from "react";
 import { appLinkHref } from "@/lib/config";
+import { trackVisit } from "@/lib/umami-events";
 
 /**
  * Et rigtigt stopur i forsidens hero: besøgende kan registrere tid med det
@@ -71,7 +71,6 @@ function clockTime(ms: number): string {
 }
 
 export function HeroTimer() {
-  const plausible = usePlausible();
   const [state, setState] = useState<Stored | null>(null);
   const [description, setDescription] = useState("");
   const [now, setNow] = useState(() => Date.now());
@@ -102,7 +101,7 @@ export function HeroTimer() {
       ...base,
       running: { description: description.trim(), startedAt: Date.now() },
     });
-    plausible("hero_timer_start");
+    trackVisit("hero_timer_start");
   };
 
   const stop = () => {
@@ -124,7 +123,7 @@ export function HeroTimer() {
       ].slice(0, 20),
     });
     setDescription("");
-    plausible("hero_timer_stop", { props: { seconds } });
+    trackVisit("hero_timer_stop", { seconds });
   };
 
   const elapsed = running ? (now - running.startedAt) / 1000 : 0;
@@ -229,11 +228,7 @@ export function HeroTimer() {
             <Link
               href={appLinkHref("/register")}
               className="font-medium text-tt-gran underline underline-offset-2"
-              onClick={() =>
-                plausible("cta_signup_click", {
-                  props: { location: "hero_timer", href: "/register" },
-                })
-              }
+              data-signup-location="hero_timer"
             >
               Opret en konto
             </Link>

@@ -129,6 +129,7 @@ export async function POST(request: Request) {
 
       case "email.delivered":
       case "email.bounced":
+      case "email.suppressed":
       case "email.delivery_delayed":
       case "email.complained":
       case "email.opened":

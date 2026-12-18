@@ -115,10 +115,7 @@ export function CompetitorComparisonPage({
           <p className={`${mk.fine} mt-4 max-w-2xl`}>{comparedAt}</p>
         )}
         <div className="mt-8 flex flex-wrap gap-3">
-          <Link
-            href={registerHref}
-            className={`plausible-event-name=CTA+Click ${mk.btnPrimary}`}
-          >
+          <Link href={registerHref} data-cta="" className={`${mk.btnPrimary}`}>
             Prøv gratis i {TRIAL_DAYS} dage
           </Link>
           <Link href="/pricing" className={mk.btnSecondary}>

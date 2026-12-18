@@ -363,8 +363,8 @@ export default function TillidPage() {
             </p>
             <p>
               TimeTracks egen mailserver, der tager imod mails til
-              @timetrack.dk, og den cookieløse statistik (Plausible, som jeg
-              selv driver) kører også på Hetzner-servere i Helsinki.
+              @timetrack.dk, og den cookieløse statistik (Umami, som jeg selv
+              driver) kører også på Hetzner-servere i Helsinki.
             </p>
           </Section>
 

@@ -3,7 +3,7 @@
 import { Check, Settings, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   type CookiePreferences,
   readConsent,
@@ -73,29 +73,6 @@ export function CookieConsentClient({
     marketing: false,
     timestamp: Date.now(),
   });
-  const enablePlausible = useCallback(() => {
-    // Enable Plausible tracking
-    if (typeof window !== "undefined") {
-      // @ts-expect-error
-      window.plausible =
-        // @ts-expect-error
-        window.plausible ||
-        ((...args: unknown[]) => {
-          // @ts-expect-error
-          // biome-ignore lint/suspicious/noAssignInExpressions: Standard Plausible analytics initialization pattern
-          (window.plausible.q = window.plausible.q || []).push(args);
-        });
-    }
-  }, []);
-
-  const disablePlausible = useCallback(() => {
-    // Disable Plausible tracking
-    if (typeof window !== "undefined") {
-      // @ts-expect-error
-      window.plausible = undefined;
-    }
-  }, []);
-
   useEffect(() => {
     // Check if user has already made a choice (delt cookie → localStorage)
     const parsed = readConsent();
@@ -104,12 +81,8 @@ export function CookieConsentClient({
     } else {
       setShowBanner(false);
       setPreferences(parsed);
-      // Apply analytics preference
-      if (parsed.analytics) {
-        enablePlausible();
-      }
     }
-  }, [enablePlausible]);
+  }, []);
 
   const savePreferences = (prefs: CookiePreferences) => {
     const toSave = {
@@ -121,14 +94,7 @@ export function CookieConsentClient({
     writeConsent(toSave);
     setPreferences(toSave);
 
-    // Apply analytics preference
-    if (toSave.analytics) {
-      enablePlausible();
-    } else {
-      disablePlausible();
-    }
-
-    // Notify GoogleAds component of consent change
+    // Notify analytics and ads components of consent change
     window.dispatchEvent(new CustomEvent("cookie-consent-updated"));
 
     setShowBanner(false);

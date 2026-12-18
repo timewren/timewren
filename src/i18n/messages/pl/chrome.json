@@ -14,7 +14,7 @@
     "necessaryBody": "Potrzebne do działania {brand}, na przykład do logowania i obsługi sesji.",
     "statsTitle": "Statystyki (bez plików cookie)",
     "statsToggle": "Statystyki",
-    "statsBody": "{brand} używa Plausible Analytics na własnym serwerze, aby sprawdzać, jak korzystamy ze strony. Bez plików cookie, bez danych osobowych, z poszanowaniem Do Not Track.",
+    "statsBody": "{brand} używa Umami Analytics na własnym serwerze, aby sprawdzać, jak korzystamy ze strony. Bez plików cookie, bez danych osobowych, z poszanowaniem Do Not Track.",
     "statsLink": "Przeczytaj o statystykach bez plików cookie",
     "marketingTitle": "Marketing",
     "marketingBody": "Google Ads mierzy, czy reklamy {brand} prowadzą do rejestracji.",

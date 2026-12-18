@@ -14,7 +14,7 @@
     "necessaryBody": "ログインやセッションなど、{brand}の動作に必要です。",
     "statsTitle": "統計（Cookieなし）",
     "statsToggle": "統計",
-    "statsBody": "{brand}は、サイトの利用状況を把握するために、自社サーバー上でPlausible Analyticsを使っています。Cookieも個人データも使わず、Do Not Trackを尊重します。",
+    "statsBody": "{brand}は、サイトの利用状況を把握するために、自社サーバー上でUmami Analyticsを使っています。Cookieも個人データも使わず、Do Not Trackを尊重します。",
     "statsLink": "Cookieを使わない統計について読む",
     "marketingTitle": "マーケティング",
     "marketingBody": "Google Adsは、{brand}の広告が登録につながっているかを測定します。",

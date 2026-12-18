@@ -3,7 +3,6 @@
 import { Menu, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { usePlausible } from "next-plausible";
 import { useEffect, useState } from "react";
 import { Logo } from "@/components/Logo";
 import { appLinkHref } from "@/lib/config";
@@ -40,7 +39,6 @@ const SECONDARY = [
 ].map((href) => ({ href }));
 
 export function NavigationClient({ labels }: { labels: NavigationLabels }) {
-  const plausible = usePlausible();
   const pathname = usePathname();
   const [isScrolled, setIsScrolled] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -60,11 +58,6 @@ export function NavigationClient({ labels }: { labels: NavigationLabels }) {
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
   }, [mobileOpen]);
-
-  const trackSignup = (location: string) =>
-    plausible("cta_signup_click", {
-      props: { location, href: "/register" },
-    });
 
   const linkClass = (href: string) =>
     `text-[15px] transition-colors hover:text-tt-blaek ${
@@ -103,7 +96,7 @@ export function NavigationClient({ labels }: { labels: NavigationLabels }) {
             </Link>
             <Link
               href={appLinkHref("/register")}
-              onClick={() => trackSignup("nav_desktop")}
+              data-signup-location="nav_desktop"
               className="inline-flex min-h-10 items-center rounded-lg bg-tt-gran px-4 text-[15px] font-semibold text-tt-paa-gran transition-colors hover:bg-tt-gran-moerk"
             >
               {labels.tryFree}
@@ -161,7 +154,7 @@ export function NavigationClient({ labels }: { labels: NavigationLabels }) {
           <div className="mt-5 grid gap-3">
             <Link
               href={appLinkHref("/register")}
-              onClick={() => trackSignup("nav_mobile")}
+              data-signup-location="nav_mobile"
               className="inline-flex min-h-11 items-center justify-center rounded-lg bg-tt-gran px-4 text-base font-semibold text-tt-paa-gran"
             >
               {labels.tryFree}

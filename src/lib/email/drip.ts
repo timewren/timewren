@@ -22,6 +22,7 @@ import { getRecipientLocale } from "@/lib/email/recipient-locale";
 import { isTestEmailRecipientOrAllow } from "@/lib/email/test-recipient";
 import { PERSONAL_FROM_EMAIL, resend } from "@/lib/resend";
 import { appUrlEnv } from "@/lib/runtime-env";
+import { deliveryError } from "./delivery-rejection";
 import { withEmailLogging } from "./logger";
 import { renderEmail } from "./render-email";
 import { buildUnsubscribeHeaders, buildUnsubscribeUrl } from "./unsubscribe";
@@ -75,7 +76,10 @@ export async function sendDripWelcomeEmail({
       });
 
       if (response.error) {
-        throw new Error("Failed to send drip welcome email");
+        throw deliveryError(
+          "Failed to send drip welcome email",
+          response.error.statusCode,
+        );
       }
 
       return response;

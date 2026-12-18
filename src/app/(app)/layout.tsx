@@ -58,7 +58,6 @@ export default async function AppLayout({
       demoCurrency={demoCurrency}
       brand={rb.brand}
       colors={rb.host.colors}
-      plausibleScriptUrl={rb.host.plausibleScriptUrl}
     >
       <div data-app-shell className="contents">
         {children}

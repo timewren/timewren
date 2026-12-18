@@ -264,7 +264,8 @@ export default function PricingPage() {
                     <div>
                       <a
                         href={appLinkHref(r.signup)}
-                        className={`plausible-event-name=CTA+Click lg:w-full ${r.highlight ? mk.btnPrimary : mk.btnSecondary}`}
+                        data-cta=""
+                        className={`lg:w-full ${r.highlight ? mk.btnPrimary : mk.btnSecondary}`}
                       >
                         {r.key === "gratis"
                           ? "Opret gratis konto"

@@ -1,8 +1,8 @@
 "use client";
 
 import { Check, Loader2, Smartphone } from "lucide-react";
-import { usePlausible } from "next-plausible";
 import { useState } from "react";
+import { trackVisit } from "@/lib/umami-events";
 import { TRPCProvider, trpc } from "@/providers/trpc-provider";
 
 type Platform = "ios" | "android" | "both";
@@ -30,7 +30,6 @@ export function BetaTesterSignup() {
 }
 
 function BetaTesterForm() {
-  const plausible = usePlausible();
   const [email, setEmail] = useState("");
   // iOS er i App Store; testerne er nu primært til Android.
   const [platform, setPlatform] = useState<Platform>("android");
@@ -41,7 +40,7 @@ function BetaTesterForm() {
   const signup = trpc.contact.betaTester.useMutation({
     onSuccess: () => {
       setDone(true);
-      plausible("beta_tester_signup", { props: { platform } });
+      trackVisit("beta_tester_signup", { platform });
     },
     onError: (err) => {
       setError(err.message || "Noget gik galt. Prøv igen.");

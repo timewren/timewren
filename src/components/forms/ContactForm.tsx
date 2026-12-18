@@ -3,10 +3,10 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Check, Loader2 } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { usePlausible } from "next-plausible";
 import { useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
+import { trackVisit } from "@/lib/umami-events";
 import { trpc } from "@/providers/trpc-provider";
 
 type ContactSchemaMessages = {
@@ -38,7 +38,6 @@ export function ContactForm() {
       }),
     [t],
   );
-  const plausible = usePlausible();
   const [isSuccess, setIsSuccess] = useState(false);
 
   const {
@@ -52,9 +51,7 @@ export function ContactForm() {
 
   const sendMutation = trpc.contact.send.useMutation({
     onSuccess: () => {
-      plausible("contact_submit", {
-        props: { page: "/contact" },
-      });
+      trackVisit("contact_submit", { page: "/contact" });
       setIsSuccess(true);
       reset();
       setTimeout(() => setIsSuccess(false), 5000);

@@ -1,8 +1,8 @@
 "use client";
 
 import { Check, Loader2, Mail } from "lucide-react";
-import { usePlausible } from "next-plausible";
 import { useState } from "react";
+import { trackVisit } from "@/lib/umami-events";
 import { TRPCProvider, trpc } from "@/providers/trpc-provider";
 
 const CONSENT_TEXT =
@@ -25,7 +25,6 @@ export function ToolLeadCapture({ tool }: { tool: string }) {
 }
 
 function ToolLeadCaptureForm({ tool }: { tool: string }) {
-  const plausible = usePlausible();
   const [email, setEmail] = useState("");
   const [website, setWebsite] = useState(""); // honeypot
   const [done, setDone] = useState(false);
@@ -34,7 +33,7 @@ function ToolLeadCaptureForm({ tool }: { tool: string }) {
   const capture = trpc.marketing.captureLead.useMutation({
     onSuccess: () => {
       setDone(true);
-      plausible("lead_captured", { props: { tool } });
+      trackVisit("lead_captured", { tool });
     },
     onError: (err) => {
       setError(err.message || "Noget gik galt. Prøv igen.");

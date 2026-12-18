@@ -1,8 +1,8 @@
 "use client";
 
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { usePlausible } from "next-plausible";
 import { Suspense, useEffect, useRef } from "react";
+import { trackSignup } from "@/lib/umami-events";
 
 /**
  * Fyrer signup-konverteringen for OAuth-signups. Email-flowet tracker på
@@ -15,7 +15,6 @@ function OAuthSignupTrackerInner() {
   const searchParams = useSearchParams();
   const pathname = usePathname();
   const router = useRouter();
-  const plausible = usePlausible();
   const fired = useRef(false);
 
   useEffect(() => {
@@ -23,7 +22,7 @@ function OAuthSignupTrackerInner() {
     if (searchParams.get("signup") !== "oauth") return;
     fired.current = true;
 
-    plausible("signup_completed", { props: { method: "oauth" } });
+    trackSignup("signup_completed", "oauth");
     import("@/components/GoogleAds").then(({ trackGoogleConversion }) => {
       trackGoogleConversion("signup");
     });
@@ -34,7 +33,7 @@ function OAuthSignupTrackerInner() {
     router.replace(query ? `${pathname}?${query}` : pathname, {
       scroll: false,
     });
-  }, [searchParams, pathname, router, plausible]);
+  }, [searchParams, pathname, router]);
 
   return null;
 }

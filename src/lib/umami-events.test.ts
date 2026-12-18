@@ -1,0 +1,80 @@
+// @vitest-environment happy-dom
+import { afterEach, expect, it, vi } from "vitest";
+import { trackLink, trackSignup, trackVisit } from "./umami-events";
+
+vi.mock("./umami-site", () => ({
+  marketingSite: (host: string) => (host === "timewren.com" ? "tw" : undefined),
+}));
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
+});
+it.each([
+  ["https://apps.apple.com/app/id123", "app_store_click"],
+  ["https://play.google.com/store", "google_play_click"],
+  ["https://example.com/file.apk?secret", "download_click"],
+  ["https://timewren.com/register", "cta_signup_click"],
+])("counts %s without forwarding the link", (href, name) => {
+  vi.stubGlobal("location", new URL("https://timewren.com/download?private"));
+  const track = vi.fn((update: (defaults: object) => object) => update({}));
+  vi.stubGlobal("umami", { track });
+  const a = document.createElement("a");
+  a.href = href;
+  a.addEventListener("click", (e) => {
+    e.preventDefault();
+    trackLink(e);
+  });
+  a.click();
+  const payloads = track.mock.results.map((r) => r.value);
+  expect(payloads).toContainEqual(
+    expect.objectContaining({ name, url: "/download" }),
+  );
+  expect(JSON.stringify(payloads)).not.toMatch(/secret|private/);
+  expect(payloads.map((p) => p.name)).toContain(
+    name === "cta_signup_click" ? "CTA Click" : "Outbound Link",
+  );
+});
+it("sends a fixed signup path without loading a script and respects DNT", () => {
+  vi.stubGlobal(
+    "location",
+    new URL("https://app.timewren.com/dashboard?signup=oauth"),
+  );
+  vi.stubEnv("NEXT_PUBLIC_UMAMI_SCRIPT_URL", "https://stats.example/script.js");
+  const send = vi.fn().mockResolvedValue({ ok: true });
+  vi.stubGlobal("fetch", send);
+  trackSignup("signup_completed", "oauth");
+  expect(JSON.parse(send.mock.calls[0][1].body).payload).toEqual({
+    website: "tw",
+    hostname: "timewren.com",
+    url: "/register",
+    name: "signup_completed",
+    data: { method: "oauth" },
+  });
+  vi.stubGlobal("navigator", { doNotTrack: "1" });
+  trackSignup("signup_started", "email");
+  expect(send).toHaveBeenCalledOnce();
+});
+it("tolerates a blocked script", () => {
+  vi.stubGlobal("location", new URL("https://timewren.com/"));
+  expect(() => trackVisit("contact_submit")).not.toThrow();
+});
+it("honours a saved TimeWren refusal for visits and both signup events", () => {
+  vi.stubGlobal("location", new URL("https://timewren.com/register"));
+  vi.stubEnv("NEXT_PUBLIC_UMAMI_SCRIPT_URL", "https://stats.example/script.js");
+  const send = vi.fn().mockResolvedValue({});
+  const track = vi.fn();
+  vi.stubGlobal("fetch", send);
+  vi.stubGlobal("umami", { track });
+  localStorage.setItem(
+    "timetrack_cookie_consent",
+    JSON.stringify({ analytics: false }),
+  );
+  try {
+    trackVisit();
+    trackSignup("signup_started", "email");
+    trackSignup("signup_completed", "oauth");
+    expect([send.mock.calls, track.mock.calls]).toEqual([[], []]);
+  } finally {
+    localStorage.removeItem("timetrack_cookie_consent");
+  }
+});

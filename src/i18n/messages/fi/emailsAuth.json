@@ -27,7 +27,7 @@
     "footerNote": "Saat tämän viestin, koska joku loi palveluun {brand} tilin sähköpostiosoitteellasi.",
     "greeting": "Hei {name},",
     "greetingFallback": "Hei,",
-    "body": "Kiitos rekisteröitymisestä. Vahvista sähköpostiosoitteesi ja ota tilisi käyttöön painamalla painiketta. Linkki on voimassa 24 tuntia.",
+    "body": "Kiitos rekisteröitymisestä. Vahvista sähköpostiosoitteesi ja ota tilisi käyttöön painamalla painiketta. Linkki on voimassa 72 tuntia.",
     "button": "Vahvista sähköpostiosoite",
     "ignore": "Jos et luonut tiliä, voit ohittaa tämän viestin. Mitään muuta ei tapahdu.",
     "subject": "Vahvista sähköpostiosoitteesi: TimeTrack"

@@ -21,13 +21,16 @@
     "subject": "Reset your TimeTrack password"
   },
   "verification": {
+    "reminderSubject": "Remember to confirm your email address for TimeTrack",
+    "reminderPreview": "Here’s a new link to activate your account",
+    "reminderBody": "You still need to confirm your email address before you can sign in. Use the button below. This new link works for 72 hours.",
     "preview": "Confirm your email address to activate your account",
     "kicker": "Account",
     "heading": "Confirm your email address",
     "footerNote": "You are receiving this email because someone created an account on {brand} with your email address.",
     "greeting": "Hi {name},",
     "greetingFallback": "Hi there,",
-    "body": "Thanks for signing up. Click the button to confirm your email address and activate your account. The link works for 24 hours.",
+    "body": "Thanks for signing up. Click the button to confirm your email address and activate your account. The link works for 72 hours.",
     "button": "Confirm email address",
     "ignore": "If you did not create an account, you can disregard this email. Nothing more will happen.",
     "subject": "Confirm your email address for TimeTrack"

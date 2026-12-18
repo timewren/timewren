@@ -14,7 +14,7 @@
     "necessaryBody": "{brand} uygulamasının çalışması için gereklidir, örneğin oturum açma ve oturum yönetimi.",
     "statsTitle": "İstatistikler (çerezsiz)",
     "statsToggle": "İstatistikler",
-    "statsBody": "{brand}, sitenin nasıl kullanıldığını görmek için kendi sunucusunda Plausible Analytics kullanır. Çerez yok, kişisel veri yok ve Do Not Track dikkate alınır.",
+    "statsBody": "{brand}, sitenin nasıl kullanıldığını görmek için kendi sunucusunda Umami Analytics kullanır. Çerez yok, kişisel veri yok ve Do Not Track dikkate alınır.",
     "statsLink": "Çerezsiz istatistikler hakkında bilgi alın",
     "marketingTitle": "Pazarlama",
     "marketingBody": "Google Ads, {brand} reklamlarının kayıtlara yol açıp açmadığını ölçer.",

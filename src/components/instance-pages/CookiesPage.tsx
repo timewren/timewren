@@ -10,7 +10,7 @@ import { isTimeTrackCloud } from "@/lib/marketing-guard";
 export const metadata: Metadata = {
   title: "Cookie Politik",
   description:
-    "Cookie politik for TimeTrack: vi bruger kun nødvendige cookies. Vores analytics (Plausible) er cookieløs. Læs mere om cookies og privatliv.",
+    "Cookie politik for TimeTrack: vi bruger kun nødvendige cookies. Vores analytics (Umami) er cookieløs. Læs mere om cookies og privatliv.",
   alternates: { canonical: "/cookies" },
 };
 
@@ -35,7 +35,7 @@ export default function CookiesPage() {
             <p className="text-sm text-slate-700">
               <strong>TL;DR:</strong> Vi bruger kun absolut nødvendige cookies.
               Ingen tracking, ingen marketing cookies, ingen analytics cookies.
-              Vores analytics (Plausible) er 100% cookieløs.
+              Vores analytics (Umami) er 100% cookieløs.
             </p>
           </div>
 
@@ -124,9 +124,9 @@ export default function CookiesPage() {
                 </span>
               </div>
               <p className="mb-4 text-slate-600">
-                Vi bruger Plausible Analytics til at forstå hvordan brugere
-                anvender {brand.name}. Plausible er 100% cookieløs og
-                respekterer dit privatliv.
+                Vi bruger Umami Analytics til at forstå hvordan brugere anvender{" "}
+                {brand.name}. Umami er 100% cookieløs og respekterer dit
+                privatliv.
               </p>
 
               <div className="space-y-3 text-sm text-slate-700">
@@ -157,14 +157,14 @@ export default function CookiesPage() {
               </div>
 
               <p className="mt-4 text-sm text-slate-600">
-                Læs mere om Plausible:{" "}
+                Læs mere om Umami:{" "}
                 <a
-                  href="https://plausible.io/privacy-focused-web-analytics"
+                  href="https://umami.is"
                   target="_blank"
                   rel="noopener noreferrer"
                   className="text-brand-600 hover:text-brand-700"
                 >
-                  plausible.io/privacy-focused-web-analytics
+                  umami.is
                 </a>
               </p>
             </div>
@@ -195,7 +195,7 @@ export default function CookiesPage() {
           </p>
           <ul className="mt-4 space-y-2 text-slate-600">
             <li>
-              <strong>✗ Google Analytics</strong> - Vi bruger Plausible i stedet
+              <strong>✗ Google Analytics</strong> - Vi bruger Umami i stedet
             </li>
             <li>
               <strong>✗ Facebook Pixel</strong> - Ingen social media tracking

@@ -27,7 +27,7 @@
     "footerNote": "Otrzymujesz tę wiadomość, ponieważ ktoś założył konto w {brand} z użyciem Twojego adresu e-mail.",
     "greeting": "Cześć {name},",
     "greetingFallback": "Cześć,",
-    "body": "Dziękujemy za rejestrację. Kliknij przycisk, aby potwierdzić adres e-mail i aktywować konto. Link działa przez 24 godziny.",
+    "body": "Dziękujemy za rejestrację. Kliknij przycisk, aby potwierdzić adres e-mail i aktywować konto. Link działa przez 72 godziny.",
     "button": "Potwierdź adres e-mail",
     "ignore": "Jeśli nie zakładasz konta, zignoruj tę wiadomość. Nic więcej się nie wydarzy.",
     "subject": "Potwierdź adres e-mail w TimeTrack"

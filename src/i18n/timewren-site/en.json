@@ -313,8 +313,8 @@
           "Export time entries, clients and invoices as CSV, or order a full export of your organisation as a ZIP with JSON and CSV."
         ],
         [
-          "No phone home",
-          "There is no usage reporting and no install counter. Analytics, error reporting, ad tags and release checks stay off until you configure them. The telemetry list names every outbound connection the app can make."
+          "Self-hosted privacy",
+          "Self-hosted installations report no usage. On timewren.com we count visits, clicks and sign-ups started and completed by method, anonymously and without cookies."
         ]
       ],
       "telemetry": "See every outbound connection"
@@ -598,7 +598,7 @@
         {
           "title": "11. Cookies",
           "paragraphs": [
-            "timewren.com sets no cookies. TimeWren Cloud only uses strictly necessary cookies for login and sessions. We use no marketing or third-party tracking cookies. If we turn on statistics, they use our own self-hosted Plausible at Hetzner in the EU, which is cookieless and stores no personal data."
+            "On timewren.com we use self-hosted Umami to count page visits and clicks on links, downloads and sign-up buttons anonymously. We also count how many people start and complete sign-up by method. These anonymous statistics use no cookies. We respect Do Not Track and your choice to turn off analytics. We do not track how you use the app. TimeWren Cloud uses only essential login and session cookies."
           ]
         },
         {

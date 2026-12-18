@@ -51,7 +51,6 @@ import { nudgesRouter } from "./nudges";
 import { onboardingRouter } from "./onboarding";
 import { orgAuditRouter } from "./orgAudit";
 import { organizationRouter } from "./organization";
-import { plausibleRouter } from "./plausible";
 import { portalBrandingRouter } from "./portalBranding";
 import { prepaidRouter } from "./prepaid";
 import { projectsRouter } from "./projects";
@@ -79,6 +78,7 @@ import { timeRouter } from "./time";
 import { timerSyncRouter } from "./timerSync";
 import { timerTemplatesRouter } from "./timerTemplates";
 import { timewrenBillingRouter } from "./timewrenBilling";
+import { umamiRouter } from "./umami";
 import { userRouter } from "./user";
 import { vatRouter } from "./vat";
 import { webhooksRouter } from "./webhooks";
@@ -171,7 +171,7 @@ export const appRouter = router({
   onboarding: onboardingRouter,
   orgAudit: orgAuditRouter,
   organization: organizationRouter,
-  plausible: plausibleRouter,
+  umami: umamiRouter,
   timerTemplates: timerTemplatesRouter,
   timerSync: timerSyncRouter,
   search: searchRouter,

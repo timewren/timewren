@@ -26,10 +26,6 @@ import type { Segment } from "@/lib/marketing/segments";
 
 const googlePlay = playStoreUrl("timetrack");
 
-// Samme Plausible tagged event som CTASection, så segmentsidernes CTA-klik
-// lander i den eksisterende funnel.
-const PLAUSIBLE_CTA_CLASS = "plausible-event-name=CTA+Click";
-
 /**
  * Delt skabelon for segmentsiderne (/selvstaendig, /teams-og-bureauer,
  * /virksomheder, /privat). Samme hero-mønster som forsiden, tilpasset
@@ -43,10 +39,7 @@ export function SegmentPage({ segment }: { segment: Segment }) {
 
   const cta = (
     <div className="mt-8 mb-4 flex flex-wrap items-center gap-3">
-      <a
-        href={signupHref}
-        className={`${PLAUSIBLE_CTA_CLASS} ${mk.btnPrimary}`}
-      >
+      <a href={signupHref} data-cta="" className={`${mk.btnPrimary}`}>
         Prøv gratis i {TRIAL_DAYS} dage
       </a>
       <Link href="/pricing" className={mk.btnSecondary}>

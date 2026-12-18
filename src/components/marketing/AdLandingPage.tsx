@@ -19,9 +19,6 @@ import {
   VAT_NOTE,
 } from "@/lib/marketing/pricing-copy";
 
-// Samme Plausible-event som segmentsiderne, så LP-klik lander i funnelen.
-const PLAUSIBLE_CTA_CLASS = "plausible-event-name=CTA+Click";
-
 /**
  * Skabelon for Google Ads-landingssiderne (/lp/<slug>). Bevidst uden den
  * fulde navigation: siden har én handling, og hvert ekstra link er et sted
@@ -36,7 +33,7 @@ export function AdLandingPage({ landing }: { landing: AdLanding }) {
     landing.pricePlan === "team" || landing.pricePlan === "virksomhed";
 
   const cta = (label = `Prøv gratis i ${TRIAL_DAYS} dage`) => (
-    <a href={signupHref} className={`${PLAUSIBLE_CTA_CLASS} ${mk.btnPrimary}`}>
+    <a href={signupHref} data-cta="" className={`${mk.btnPrimary}`}>
       {label}
     </a>
   );
@@ -50,7 +47,8 @@ export function AdLandingPage({ landing }: { landing: AdLanding }) {
           </Link>
           <a
             href={signupHref}
-            className={`${PLAUSIBLE_CTA_CLASS} inline-flex min-h-10 items-center rounded-lg bg-tt-gran px-4 text-[15px] font-semibold text-tt-paa-gran hover:bg-tt-gran-moerk`}
+            data-cta=""
+            className={`inline-flex min-h-10 items-center rounded-lg bg-tt-gran px-4 text-[15px] font-semibold text-tt-paa-gran hover:bg-tt-gran-moerk`}
           >
             Prøv gratis
           </a>

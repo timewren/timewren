@@ -72,7 +72,7 @@ Se [cronjobs uden betaling](cron-uden-betaling.md) for forskelle mellem TimeTrac
 | `/api/cron/churn-playbooks` | `30 8 * * *` | Abonnementer | Behandler fastholdelsesforløb. |
 | `/api/cron/ai-suggestions` | `30 8 * * 1-5` | Opgaver | Genererer planlagte AI-forslag på hverdage. |
 | `/api/cron/deadline-alerts` | `0 9 * * *` | Opgaver | Sender påmindelser om deadlines. |
-| `/api/cron/drip-emails` | `0 9 * * *` | Abonnementer | Sender onboarding- og livscyklusmails med højst én pr. bruger om dagen. |
+| `/api/cron/drip-emails` | `0 9 * * *` | Abonnementer | Sender onboarding- og livscyklusmails. Nye ubekræftede konti med adgangskode får højst to nye bekræftelseslinks ved første kørsel efter 20 og 72 timer. Afviste adresser, spamklager og afmeldinger springes over. Ved en klar afvisning fra mailudbyderen (fx HTTP 429) kan næste kørsel prøve velkomsten igen eller gentage en påmindelse inden for samme tidsvindue. Ved ukendt leveringsstatus gentages forsøget ikke. |
 | `/api/cron/inactivity-check` | `0 10 * * *` | Notifikationer | Påminder brugere efter 14–29 dages inaktivitet. |
 | `/api/cron/dunning` | `0 10 * * *` | Abonnementer | Følger op på mislykkede abonnementsbetalinger. |
 | `/api/cron/unbilled-reminder` | `0 10 * * *` | Fakturering | Påminder om ufaktureret tid efter brugerens valgte hyppighed. |

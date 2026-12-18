@@ -313,8 +313,8 @@
           "Eksportér registreringer, kunder og fakturaer som CSV, eller bestil en fuld eksport af organisationen som en ZIP med JSON og CSV."
         ],
         [
-          "Intet hjem-opkald",
-          "Der er ingen brugsrapportering og ingen installationstæller. Statistik, fejlrapporter, annoncetags og versionstjek er slået fra, til du sætter dem op. Listen over telemetri nævner alle udgående forbindelser, appen kan lave."
+          "Privatliv på egen server",
+          "Installationer på egen server sender ingen brugsdata. På timewren.com tæller vi besøg, klik og påbegyndte og gennemførte tilmeldinger fordelt på metode. Det sker anonymt og uden cookies."
         ]
       ],
       "telemetry": "Se alle udgående forbindelser"
@@ -598,7 +598,7 @@
         {
           "title": "11. Cookies",
           "paragraphs": [
-            "timewren.com sætter ingen cookies. TimeWren Cloud bruger kun strengt nødvendige cookies til login og sessioner. Vi bruger ingen marketingcookies eller trackingcookies fra tredjepart. Slår vi statistik til, sker det med vores egen selvhostede Plausible hos Hetzner i EU, som er cookieløs og ikke gemmer persondata."
+            "På timewren.com tæller vi anonymt sidebesøg og klik på links, downloads og tilmeldingsknapper med vores egen Umami-server. Vi tæller også, hvor mange der starter og gennemfører en tilmelding, fordelt på tilmeldingsmetode. Statistikken er anonym og bruger ingen cookies. Vi respekterer Do Not Track og dit fravalg af statistik. Vi måler ikke, hvordan du bruger appen. TimeWren Cloud bruger kun nødvendige cookies til login og sessioner."
           ]
         },
         {

@@ -8,7 +8,7 @@ vi.mock("@/lib/cron/log-cron-run", () => ({
     handler,
 }));
 vi.mock("@/lib/cron/get-user-org", () => ({
-  getUserOrgId: async () => h.primaryOrg,
+  getUserOrgId: h.org,
 }));
 vi.mock("@/lib/utils/sentry", () => ({ captureRouteError: vi.fn() }));
 vi.mock("@/lib/onboarding/activation", async (orig) => ({
@@ -19,6 +19,11 @@ vi.mock("@/lib/onboarding/activation", async (orig) => ({
 
 const DAY = 86_400_000;
 const h = vi.hoisted(() => ({
+  org: vi.fn(),
+  welcome: vi.fn(),
+  pending: false,
+  verified: true,
+  remind: vi.fn(),
   lastSeenDaysAgo: 90,
   signupDaysAgo: 100,
   trialEndsInDays: 2,
@@ -42,7 +47,8 @@ vi.mock("@/lib/db", async () => {
               id: "u1",
               email: h.email,
               name: "Test",
-              emailVerified: true,
+              emailVerified: h.verified,
+              signupReminders: h.verified && !h.pending ? null : 0,
               createdAt: new Date(Date.now() - h.signupDaysAgo * DAY),
             },
             prefs: null,
@@ -102,6 +108,14 @@ vi.mock("@/lib/email/drip", () => {
   };
 });
 
+vi.mock("@/lib/email/signup-welcome", () => ({
+  sendPendingWelcome: h.welcome,
+}));
+vi.mock("@/lib/email/verification-reminder", async (orig) => ({
+  ...(await orig<typeof import("@/lib/email/verification-reminder")>()),
+  remindUnverified: h.remind,
+}));
+
 import { GET } from "./route";
 
 const run = () =>
@@ -111,6 +125,10 @@ const run = () =>
 
 describe("drip-emails billing-grene", () => {
   beforeEach(() => {
+    h.org.mockReset().mockImplementation(async () => h.primaryOrg);
+    h.pending = false;
+    h.verified = true;
+    h.remind.mockReset().mockResolvedValue(true);
     sent.names = [];
     h.lastSeenDaysAgo = 90;
     h.signupDaysAgo = 100;
@@ -123,6 +141,32 @@ describe("drip-emails billing-grene", () => {
     vi.stubEnv("STORE_BILLING_ENABLED", "");
   });
   afterEach(() => vi.unstubAllEnvs());
+
+  it("retries a pending welcome before later drips", async () => {
+    h.pending = true;
+    h.welcome.mockResolvedValueOnce(true);
+    expect(await run()).toMatchObject({ itemsSucceeded: 1 });
+    expect(h.welcome).toHaveBeenCalledWith(
+      expect.objectContaining({ id: "u1" }),
+    );
+    expect(sent.names).toEqual([]);
+  });
+
+  it("skips organization lookups after the last reminder window", async () => {
+    h.verified = false;
+    await run();
+    expect(h.org).not.toHaveBeenCalled();
+  });
+
+  it("only sends verification reminders to unverified users outside test workspaces", async () => {
+    h.verified = false;
+    h.signupDaysAgo = 1;
+    expect(await run()).toMatchObject({ itemsSucceeded: 1 });
+    h.primaryOrg = "marked-org";
+    expect(await run()).toMatchObject({ itemsSucceeded: 0 });
+    expect(h.remind).toHaveBeenCalledTimes(1);
+    expect(sent.names).toEqual([]);
+  });
 
   it.each(["email", "organization"])(
     "skips a test recipient classified by %s",

@@ -27,7 +27,7 @@
     "footerNote": "Du får det här mejlet eftersom någon har skapat ett konto på {brand} med din e-postadress.",
     "greeting": "Hej {name},",
     "greetingFallback": "Hej,",
-    "body": "Tack för att du registrerade dig. Klicka på knappen för att bekräfta din e-postadress och aktivera ditt konto. Länken fungerar i 24 timmar.",
+    "body": "Tack för att du registrerade dig. Klicka på knappen för att bekräfta din e-postadress och aktivera ditt konto. Länken fungerar i 72 timmar.",
     "button": "Bekräfta e-postadress",
     "ignore": "Om du inte har skapat ett konto kan du bortse från det här mejlet. Inget mer händer.",
     "subject": "Bekräfta din e-postadress för TimeTrack"

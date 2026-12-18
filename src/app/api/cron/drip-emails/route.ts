@@ -32,7 +32,12 @@ import {
   sendDripWinBack60Email,
 } from "@/lib/email/drip";
 import type { EmailType } from "@/lib/email/logger";
+import { sendPendingWelcome } from "@/lib/email/signup-welcome";
 import { isTestEmailRecipient } from "@/lib/email/test-recipient";
+import {
+  dueReminder,
+  remindUnverified,
+} from "@/lib/email/verification-reminder";
 import {
   ACTIVATION_DRIP_MAX_AGE_DAYS,
   DRIP_COOLDOWN_HOURS,
@@ -79,8 +84,15 @@ export const GET = withCronLogging("drip-emails", async (_request) => {
     // Skip if user has disabled drip emails
     if (prefs && prefs.dripEmails === false) continue;
 
-    // Skip unverified emails
-    if (!user.emailVerified || isTestAccountEmail(user.email)) continue;
+    if (isTestAccountEmail(user.email)) continue;
+    if (
+      !user.emailVerified &&
+      !dueReminder(
+        (now.getTime() - user.createdAt.getTime()) / 3600000,
+        user.signupReminders,
+      )
+    )
+      continue;
 
     // Drip-mailene følger kontoens brand (afsenderne slår users.brand op),
     // så TimeWren-konti får TimeWren-udgaven.
@@ -92,7 +104,16 @@ export const GET = withCronLogging("drip-emails", async (_request) => {
         user.id,
         orgId,
       );
+      if (!user.emailVerified) {
+        if (!isTestWorkspace && (await remindUnverified(user, now)))
+          sentCount++;
+        continue;
+      }
       if (isTestWorkspace && !billingEnabled) continue;
+      if (!isTestWorkspace && user.signupReminders !== null) {
+        if (await sendPendingWelcome(user)) sentCount++;
+        continue;
+      }
 
       const daysSinceSignup = Math.floor(
         (now.getTime() - new Date(user.createdAt).getTime()) /

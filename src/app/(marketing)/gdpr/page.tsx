@@ -221,8 +221,8 @@ export default function GDPRPage() {
               Cookieløs Analytics
             </h3>
             <p className="text-sm text-slate-700">
-              Vores analytics (Plausible) bruger INGEN cookies. Vi tracker dig
-              ikke på tværs af websites, og vi respekterer Do Not Track (DNT)
+              Vores analytics (Umami) bruger INGEN cookies. Vi tracker dig ikke
+              på tværs af websites, og vi respekterer Do Not Track (DNT)
               browser-indstillinger. Alle data er anonymiseret og kan ikke
               bruges til at identificere dig personligt.
             </p>
@@ -344,7 +344,7 @@ export default function GDPRPage() {
                 </tr>
                 <tr>
                   <td className="px-6 py-4 text-sm font-medium text-slate-900">
-                    Plausible (selvhostet)
+                    Umami (selvhostet)
                   </td>
                   <td className="px-6 py-4 text-sm text-slate-600">
                     Cookieløs analytics

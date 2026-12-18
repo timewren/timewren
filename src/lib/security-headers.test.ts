@@ -99,16 +99,39 @@ describe("originOf", () => {
   });
 });
 
-describe("buildContentSecurityPolicy: Plausible via env (#964)", () => {
-  it("nævner ingen analyse-vært uden plausibleOrigin", () => {
+describe("buildContentSecurityPolicy: Umami via env (#964)", () => {
+  it("nævner ingen analyse-vært uden umamiOrigin", () => {
     const csp = buildContentSecurityPolicy(PROD);
-    expect(csp).not.toContain("holstjensen");
+    expect(directive(csp, "script-src")).toEqual([
+      "'self'",
+      "'unsafe-inline'",
+      "'wasm-unsafe-eval'",
+      "https://cdn.jsdelivr.net",
+      "https://www.googletagmanager.com",
+      "https://www.googleadservices.com",
+      "https://googleads.g.doubleclick.net",
+    ]);
+    expect(directive(csp, "connect-src")).toEqual([
+      "'self'",
+      "https://api.resend.com",
+      "https://distribution.virk.dk",
+      "https://api.github.com",
+      "https://*.sentry.io",
+      "https://*.ingest.sentry.io",
+      "https://fejlspor.mahoje.dk",
+      "https://fonts.gstatic.com",
+      "https://www.googletagmanager.com",
+      "https://www.google.com",
+      "https://googleads.g.doubleclick.net",
+      "https://pagead2.googlesyndication.com",
+      "https://timetrack.dk",
+    ]);
   });
 
-  it("tillader den konfigurerede Plausible-origin i script-src og connect-src", () => {
+  it("tillader den konfigurerede Umami-origin i script-src og connect-src", () => {
     const csp = buildContentSecurityPolicy({
       ...PROD,
-      plausibleOrigin: "https://stats.example.org",
+      umamiOrigin: "https://stats.example.org",
     });
     const directive = (name: string) =>
       csp.split("; ").find((d) => d.startsWith(`${name} `)) ?? "";
@@ -122,7 +145,7 @@ describe("buildContentSecurityPolicy: enforced policy unchanged (#1121)", () => 
     expect(
       buildContentSecurityPolicy({
         ...PROD,
-        plausibleOrigin: "https://stats.example.org",
+        umamiOrigin: "https://stats.example.org",
       }),
     ).toBe(
       "default-src 'self'; " +
@@ -234,3 +257,20 @@ describe("buildReportOnlyContentSecurityPolicy (#1121)", () => {
     expect(directive(dev, "script-src")).toContain("'unsafe-eval'");
   });
 });
+
+it.each([buildContentSecurityPolicy, buildReportOnlyContentSecurityPolicy])(
+  "allows the Umami collector only for connections",
+  (build) => {
+    const directives = build({
+      ...PROD,
+      umamiOrigin: "https://script.example",
+      umamiCollectOrigin: "https://collect.example",
+    }).split("; ");
+    const script = directives.find((x) => x.startsWith("script-src "));
+    expect(script).toContain("https://script.example");
+    expect(script).not.toContain("https://collect.example");
+    expect(directives.find((x) => x.startsWith("connect-src "))).toContain(
+      "https://collect.example",
+    );
+  },
+);

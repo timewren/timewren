@@ -4,12 +4,6 @@ import { appLinkHref } from "@/lib/config";
 import { NO_STRINGS, TRIAL_DAYS } from "@/lib/marketing/pricing-copy";
 import { mk } from "./mk";
 
-// Plausible tagged event (taggedEvents er slået til i PlausibleProvider):
-// klik på CTA'er tracker automatisk som "CTA Click", segmenterbart pr. side
-// i Plausible. Det giver funnel-tal (besøg → CTA-klik) for alle SEO- og
-// værktøjssider uden per-side instrumentering.
-const PLAUSIBLE_CTA_CLASS = "plausible-event-name=CTA+Click";
-
 /**
  * Afslutnings-CTA på marketing-sider. `checkmarks` er bevaret i typen for
  * ældre kald, men vises ikke længere som punkter: betingelserne står i én
@@ -45,14 +39,11 @@ export function CTASection({
 
   const buttons = (
     <div className="mt-8 flex flex-wrap items-center gap-3">
-      <Link href={href} className={`${PLAUSIBLE_CTA_CLASS} ${mk.btnPrimary}`}>
+      <Link href={href} data-cta="" className={`${mk.btnPrimary}`}>
         {primaryLabel}
       </Link>
       {secondaryHref && secondaryLabel && (
-        <Link
-          href={secondaryHref}
-          className={`${PLAUSIBLE_CTA_CLASS} ${mk.btnSecondary}`}
-        >
+        <Link href={secondaryHref} data-cta="" className={`${mk.btnSecondary}`}>
           {secondaryLabel}
         </Link>
       )}

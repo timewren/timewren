@@ -38,6 +38,7 @@ const h = vi.hoisted(() => {
   delete process.env.MAIL_TRANSPORT;
   return {
     db: undefined as unknown,
+    failure: null as Error | null,
     mails: [] as string[],
     verifyLinks: {} as Record<string, string>,
   };
@@ -55,6 +56,16 @@ vi.mock("@/lib/db", () => ({
     },
   ),
 }));
+vi.mock("@/lib/trpc/trpc", async () => {
+  const { initTRPC } = await import("@trpc/server");
+  const t = initTRPC.create();
+  return {
+    router: t.router,
+    adminProcedure: t.procedure,
+    supporterProcedure: t.procedure,
+  };
+});
+vi.mock("@/lib/trpc/routers/admin/shared", () => ({ logAdminAction: vi.fn() }));
 vi.mock("@/lib/notifications/admin", () => ({ notifyAdmin: vi.fn() }));
 vi.mock("@sentry/nextjs", () => ({
   setUser: vi.fn(),
@@ -65,6 +76,7 @@ vi.mock("@sentry/nextjs", () => ({
 }));
 vi.mock("@/lib/auth/admin-bootstrap", () => ({ bootstrapAdmin: vi.fn() }));
 const mail = (name: string) => async (args: { to?: string }) => {
+  if (h.failure) throw h.failure;
   h.mails.push(`${name}:${args?.to}`);
 };
 vi.mock("@/lib/email/welcome", () => ({ sendWelcomeEmail: mail("welcome") }));
@@ -93,6 +105,7 @@ vi.mock("@/lib/email/verification", () => ({
 }));
 
 import * as schema from "@/lib/db/schema";
+import { deliveryError } from "@/lib/email/delivery-rejection";
 
 const TEST_DATABASE_URL = process.env.TEST_DATABASE_URL;
 
@@ -115,6 +128,7 @@ describe.skipIf(!TEST_DATABASE_URL)(
       vi.stubEnv("MULTIBRAND_ENABLED", "1");
       vi.stubEnv("TIMEWREN_APP_ENABLED", "1");
       vi.stubEnv("BRANDS_CONFIG", "");
+      h.failure = null;
       h.mails = [];
     });
 
@@ -168,6 +182,211 @@ describe.skipIf(!TEST_DATABASE_URL)(
       SELECT id, brand, "emailVerified" AS verified FROM "user" WHERE email = ${email}`;
       return u;
     }
+
+    function expectThreeDayLink(link: string) {
+      const token = new URL(link).searchParams.get("token") ?? "";
+      const { iat, exp } = JSON.parse(
+        Buffer.from(token.split(".")[1], "base64url").toString(),
+      );
+      expect(exp - iat).toBe(72 * 3600);
+    }
+
+    it.each([
+      ["timetrack.dk", "drip_welcome"],
+      ["timewren.com", "welcome"],
+    ])("welcomes only after verification on %s", async (host, type) => {
+      const email = newEmail(host);
+      expect((await signUp(host, email)).status).toBe(200);
+      expect(h.mails).toEqual([`verification:${email}`]);
+      expectThreeDayLink(h.verifyLinks[email]);
+      await verify(host, email);
+      expect((await userRow(email)).verified).toBe(true);
+      await verify(host, email);
+      expect(h.mails.filter((m) => m === `${type}:${email}`)).toHaveLength(1);
+    });
+
+    it("welcomes a verified OAuth signup immediately and only once", async () => {
+      const { auth } = await import("@/lib/auth");
+      const { internalAdapter } = await auth.$context;
+      const email = newEmail("oauth");
+      const { user } = await internalAdapter.createOAuthUser(
+        { email, name: "Test", emailVerified: true },
+        { providerId: "google", accountId: randomUUID() },
+      );
+      expect(h.mails).toEqual([`drip_welcome:${email}`]);
+      await internalAdapter.updateUser(user.id, { emailVerified: false });
+      await internalAdapter.updateUser(user.id, { emailVerified: true });
+      expect(h.mails).toEqual([`drip_welcome:${email}`]);
+    });
+
+    it.each(["timetrack.dk", "timewren.com"])(
+      "keeps signupReminders private on %s",
+      async (host) => {
+        const email = newEmail(`private-${host}`);
+        const response = await call(host, "/sign-up/email", {
+          email,
+          password,
+          name: "Test",
+          signupReminders: 2,
+        });
+        expect(response.status).toBe(200);
+        const { user } = await response.json();
+        expect(user.email).toBe(email);
+        expect(user).not.toHaveProperty("signupReminders");
+        const [row] =
+          await pg`SELECT signup_reminders FROM "user" WHERE email = ${email}`;
+        expect(row.signup_reminders).toBe(0);
+      },
+    );
+
+    it("welcomes a manually verified signup once", async () => {
+      const { adminUsersRouter } = await import(
+        "@/lib/trpc/routers/admin/users"
+      );
+      const caller = adminUsersRouter.createCaller({
+        db: h.db,
+        session: { user: { id: "admin" } },
+        headers: new Headers(),
+      } as Parameters<typeof adminUsersRouter.createCaller>[0]);
+      const email = newEmail("manual");
+      await signUp("timetrack.dk", email);
+      const { id: userId } = await userRow(email);
+      const input = { userId, reason: "Test" };
+      await caller.manuallyVerifyEmail(input);
+      expect(h.mails).toEqual([
+        `verification:${email}`,
+        `drip_welcome:${email}`,
+      ]);
+      await caller.manuallyVerifyEmail(input);
+      expect(h.mails).toHaveLength(2);
+    });
+
+    it.each([429, null])(
+      "only releases rejected sends (status %s)",
+      async (status) => {
+        const { remindUnverified } = await import(
+          "@/lib/email/verification-reminder"
+        );
+        const { auth } = await import("@/lib/auth");
+        const email = newEmail(`retry-${status}`);
+        await signUp("timetrack.dk", email);
+        const { id } = await userRow(email);
+        const user = {
+          id,
+          email,
+          name: "Test",
+          brand: "timetrack",
+          signupReminders: 0,
+          createdAt: new Date(Date.now() - 86400000),
+        };
+        h.failure = deliveryError("Send failed", status);
+        const failure = h.failure;
+        await expect(remindUnverified(user, new Date())).rejects.toBe(failure);
+        h.failure = null;
+        expect(await remindUnverified(user, new Date())).toBe(status === 429);
+        const { internalAdapter } = await auth.$context;
+        h.failure = failure;
+        await internalAdapter.updateUser(id, { emailVerified: true });
+        h.failure = null;
+        await internalAdapter.updateUser(id, { emailVerified: true });
+        await internalAdapter.updateUser(id, { emailVerified: true });
+        expect(
+          h.mails.filter((m) => m === `drip_welcome:${email}`),
+        ).toHaveLength(status === 429 ? 1 : 0);
+      },
+    );
+
+    it("sends fresh, usable reminder links once per stage and stops on verification", async () => {
+      const { remindUnverified } = await import(
+        "@/lib/email/verification-reminder"
+      );
+      const host = "timewren.com";
+      const email = newEmail("remind");
+      await signUp(host, email);
+      const { id } = await userRow(email);
+      const user = {
+        id,
+        email,
+        brand: "timewren",
+        name: "Test",
+        createdAt: new Date(),
+        signupReminders: 0,
+      };
+      const at = (hours: number) =>
+        new Date(user.createdAt.getTime() + hours * 3600000);
+      const initial = h.verifyLinks[email];
+      const results = await Promise.all([
+        remindUnverified(user, at(20)),
+        remindUnverified(user, at(20)),
+      ]);
+      expect(results.sort()).toEqual([false, true]);
+      const first = h.verifyLinks[email];
+      expect(first).not.toBe(initial);
+      expectThreeDayLink(first);
+      expect(new URL(first).host).toBe(host);
+      await verify(host, email);
+      expect((await userRow(email)).verified).toBe(true);
+      const controlEmail = newEmail("control");
+      await signUp(host, controlEmail);
+      const control = {
+        ...user,
+        email: controlEmail,
+        id: (await userRow(controlEmail)).id,
+      };
+      expect(await remindUnverified(control, at(20))).toBe(true);
+      const controlFirst = h.verifyLinks[controlEmail];
+      expect(
+        await remindUnverified({ ...user, signupReminders: 1 }, at(72)),
+      ).toBe(false);
+      expect(
+        await remindUnverified({ ...control, signupReminders: 1 }, at(72)),
+      ).toBe(true);
+      expect(h.verifyLinks[controlEmail]).not.toBe(controlFirst);
+      expectThreeDayLink(h.verifyLinks[controlEmail]);
+      await verify(host, controlEmail);
+      expect((await userRow(controlEmail)).verified).toBe(true);
+      expect(h.mails.filter((m) => m === `verification:${email}`)).toHaveLength(
+        2,
+      );
+    });
+
+    it.each(["bounced", "complained", "event", "orphan"])(
+      "suppresses reminders after %s",
+      async (status) => {
+        const { remindUnverified } = await import(
+          "@/lib/email/verification-reminder"
+        );
+        const email = newEmail(status);
+        await signUp("timetrack.dk", email);
+        const { id } = await userRow(email);
+        const other = newEmail(`other-${status}`);
+        await signUp("timetrack.dk", other);
+        const otherUser = await userRow(other);
+        const message = randomUUID();
+        if (status === "orphan") {
+          await pg`INSERT INTO email_events(resend_email_id,event_type,metadata) VALUES (${message},'bounced',${JSON.stringify({ to: [other, email.toUpperCase()] })}::jsonb)`;
+        } else
+          await pg`INSERT INTO sent_emails(user_id, recipient_email, email_type, resend_email_id, latest_status)
+        VALUES (${otherUser.id},${email.toUpperCase()},'email_verification',${message},${status === "event" ? "sent" : status})`;
+        if (status === "event")
+          await pg`INSERT INTO email_events(resend_email_id,event_type) VALUES (${message},'bounced')`;
+        h.mails = [];
+        expect(
+          await remindUnverified(
+            {
+              id,
+              email,
+              name: "Test",
+              brand: "timetrack",
+              signupReminders: 0,
+              createdAt: new Date(Date.now() - 86400000),
+            },
+            new Date(),
+          ),
+        ).toBe(false);
+        expect(h.mails).toEqual([]);
+      },
+    );
 
     /** Shape af et signup-svar uden id'er og tidsstempler. */
     const shape = async (res: Response) => ({

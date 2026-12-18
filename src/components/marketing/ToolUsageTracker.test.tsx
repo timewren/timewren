@@ -8,8 +8,7 @@ import { UmamiToolAnalytics } from "./UmamiToolAnalytics";
 
 type ScriptProps = Record<string, unknown> & { onReady: () => void };
 
-const { plausible, consent, ready, script } = vi.hoisted(() => ({
-  plausible: vi.fn(),
+const { consent, ready, script } = vi.hoisted(() => ({
   ready: { current: undefined as (() => void) | undefined },
   script: { current: undefined as ScriptProps | undefined },
   consent: vi.fn(() => ({ analytics: true })),
@@ -22,7 +21,6 @@ vi.mock("next/script", () => ({
     return null;
   },
 }));
-vi.mock("next-plausible", () => ({ usePlausible: () => plausible }));
 vi.mock("@/lib/consent", () => ({ readConsent: consent }));
 const container = document.createElement("div");
 const root = createRoot(container);
@@ -87,7 +85,6 @@ it("sends the first tool change with its original path before navigation", async
     link.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
     link.click();
   });
-  expect(plausible).not.toHaveBeenCalled();
   expect(send).not.toHaveBeenCalled();
 
   await act(async () => {
@@ -96,9 +93,7 @@ it("sends the first tool change with its original path before navigation", async
   });
   expect(send).toHaveBeenCalledOnce();
   await act(async () => container.querySelector("button")?.click());
-  expect(plausible).toHaveBeenCalledExactlyOnceWith("tool_used", {
-    props: { tool: "test-tool" },
-  });
+  expect(send).toHaveBeenCalledOnce();
   await renderTools(<p>Next page</p>);
   window.history.replaceState(null, "", "/next-page");
   expect(send).toHaveBeenCalledExactlyOnceWith(
@@ -136,7 +131,6 @@ it("tracks a fresh action after consent is withdrawn and granted again", async (
   expect(send).toHaveBeenCalledOnce();
   await act(async () => container.querySelector("button")?.click());
   expect(send).toHaveBeenCalledTimes(2);
-  expect(plausible).toHaveBeenCalledOnce();
 });
 
 it("honors Do Not Track even with analytics consent", async () => {

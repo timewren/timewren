@@ -7,6 +7,7 @@ import { useBrand } from "@/components/BrandContext";
 import { translateAuthError } from "@/lib/auth/login-helpers";
 import { authClient } from "@/lib/auth-client";
 import { brand as buildBrand } from "@/lib/brand";
+import { trackSignup } from "@/lib/umami-events";
 
 export interface AuthProviders {
   google: boolean;
@@ -189,11 +190,12 @@ export function SocialAuthButtons({
   }, [brandId]);
 
   const handleOAuthSignIn = async (
-    provider: "google" | "github" | "discord",
+    provider: "google" | "github" | "discord" | "microsoft-entra-id",
   ) => {
     setIsLoading(true);
     setError("");
     try {
+      if (mode === "register") trackSignup("signup_started", "oauth");
       await authClient.signIn.social({
         provider,
         callbackURL: dashboardUrl,
@@ -206,27 +208,10 @@ export function SocialAuthButtons({
       setError(
         err instanceof Error
           ? err.message
-          : tSocial("oauthFailed", { provider }),
-      );
-      setIsLoading(false);
-    }
-  };
-
-  // Microsoft (Entra ID) er registreret som social provider med id'et
-  // "microsoft-entra-id" (se lib/auth/microsoft-entra.ts).
-  const handleMicrosoftSignIn = async () => {
-    setIsLoading(true);
-    setError("");
-    try {
-      await authClient.signIn.social({
-        provider: "microsoft-entra-id",
-        callbackURL: dashboardUrl,
-      });
-    } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : tSocial("oauthFailed", { provider: "Microsoft" }),
+          : tSocial("oauthFailed", {
+              provider:
+                provider === "microsoft-entra-id" ? "Microsoft" : provider,
+            }),
       );
       setIsLoading(false);
     }
@@ -276,6 +261,7 @@ export function SocialAuthButtons({
         return;
       }
 
+      if (mode === "register") trackSignup("signup_started", "sms");
       setOtpSent(true);
       setSuccess(tSocial("smsSent"));
     } catch (err) {
@@ -291,10 +277,21 @@ export function SocialAuthButtons({
     setError("");
 
     try {
-      const result = await authClient.phoneNumber.verify({
-        phoneNumber,
-        code: otpCode,
-      });
+      const result = await authClient.phoneNumber.verify(
+        {
+          phoneNumber,
+          code: otpCode,
+        },
+        {
+          onSuccess: ({ response }) => {
+            if (
+              mode === "register" &&
+              response.headers.get("x-signup-created") === "1"
+            )
+              trackSignup("signup_completed", "sms");
+          },
+        },
+      );
 
       if (result.error) {
         setError(translateAuthError(result.error, tSocial("invalidCode"), t));
@@ -403,7 +400,7 @@ export function SocialAuthButtons({
           {show("microsoft") && (
             <button
               type="button"
-              onClick={handleMicrosoftSignIn}
+              onClick={() => handleOAuthSignIn("microsoft-entra-id")}
               disabled={isLoading}
               className="flex w-full items-center justify-center gap-3 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-4 py-3 text-sm font-medium text-gray-700 dark:text-gray-200 transition-colors hover:bg-gray-50 dark:hover:bg-gray-700 focus:outline-none focus:ring-2 focus:ring-brand-500 focus:ring-offset-2 dark:focus:ring-offset-gray-800 disabled:cursor-not-allowed disabled:opacity-50"
             >

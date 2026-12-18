@@ -162,7 +162,7 @@
     },
     "analytics": {
       "label": "Trafikanalyse",
-      "hint": "Plausible-tal under Analyse"
+      "hint": "Umami-tal under Analyse"
     }
   }
 }

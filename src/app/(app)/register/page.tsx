@@ -18,7 +18,6 @@ import {
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { usePlausible } from "next-plausible";
 import { useState } from "react";
 import { LocaleSwitcher } from "@/components/auth/LocaleSwitcher";
 import { SocialAuthButtons } from "@/components/auth/SocialAuthButtons";
@@ -29,6 +28,7 @@ import { authClient, signUp } from "@/lib/auth-client";
 import { resolveSignupPlanTier } from "@/lib/billing/signup-plan";
 import { marketingUrl } from "@/lib/config";
 import { isMarketingEnabled } from "@/lib/marketing-guard";
+import { trackSignup } from "@/lib/umami-events";
 
 const BENEFITS = [
   { icon: Clock, key: "timeTracking" },
@@ -43,7 +43,6 @@ export default function RegisterPage() {
   const t = useTranslations("authRegister");
   const router = useRouter();
   const searchParams = useSearchParams();
-  const plausible = usePlausible();
   // Carry the chosen plan (e.g. ?plan=team from pricing, or the tier matching
   // ?ref=segment-* from the segment pages) into onboarding so the
   // subscription step pre-selects the right tier.
@@ -102,6 +101,7 @@ export default function RegisterPage() {
     setIsLoading(true);
 
     try {
+      trackSignup("signup_started", "email");
       const result = await signUp.email({
         email,
         password,
@@ -119,8 +119,7 @@ export default function RegisterPage() {
 
       // Konvertering: gennemført trial-signup (email).
       // Google Ads-konvertering fyrer kun ved marketing-samtykke (gtag loadet);
-      // Plausible er cookieless og fyrer altid.
-      plausible("signup_completed", { props: { method: "email" } });
+      trackSignup("signup_completed", "email");
       import("@/components/GoogleAds").then(({ trackGoogleConversion }) => {
         trackGoogleConversion("signup");
       });

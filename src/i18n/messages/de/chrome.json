@@ -14,7 +14,7 @@
     "necessaryBody": "Notwendig, damit {brand} funktioniert, zum Beispiel Anmeldung und Sitzung.",
     "statsTitle": "Statistik (ohne Cookies)",
     "statsToggle": "Statistik",
-    "statsBody": "{brand} nutzt Plausible Analytics auf einem eigenen Server, um zu sehen, wie die Seite genutzt wird. Keine Cookies, keine personenbezogenen Daten, und Do Not Track wird beachtet.",
+    "statsBody": "{brand} nutzt Umami Analytics auf einem eigenen Server, um zu sehen, wie die Seite genutzt wird. Keine Cookies, keine personenbezogenen Daten, und Do Not Track wird beachtet.",
     "statsLink": "Mehr zu Statistik ohne Cookies",
     "marketingTitle": "Marketing",
     "marketingBody": "Google Ads misst, ob Anzeigen für {brand} zu Anmeldungen führen.",

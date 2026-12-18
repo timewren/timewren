@@ -5,7 +5,7 @@ import { getReadyValkey, getValkey } from "@/lib/valkey";
  *
  * `cached(key, ttlSeconds, fn)` returns a cached value if present, otherwise
  * runs `fn`, stores its result with a TTL, and returns it. Intended for a few
- * genuinely expensive/external reads (CVR lookups, Plausible analytics) — not
+ * genuinely expensive/external reads (CVR lookups, Umami analytics) — not
  * broad query caching.
  *
  * Degrades gracefully: if Valkey is unavailable or errors, it simply runs `fn`

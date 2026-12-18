@@ -172,6 +172,8 @@ ENCRYPTION_KEY=""  # 64 hex chars (openssl rand -hex 32): AES-256-GCM key for st
 EMAIL_SYNC_STORE_ATTACHMENTS="false"  # "true" = IMAP sync uploads attachment files (private S3); default stores metadata only
 ```
 
+Verification links last 72 hours. The daily `drip-emails` job can send two reminders to unverified password signups, after 20 and 72 hours. The welcome email follows verification and goes out immediately for verified OAuth signups.
+
 ### Brand and marketing pages (self-hosting)
 
 - `NEXT_PUBLIC_BRAND=timewren|timetrack` picks the product name, logo and mail branding. It is runtime configuration: set it as an ordinary environment variable when the container starts (the server reads it per request and hands it to the browser via `/runtime-config.js`), so one image serves any brand and URL without a rebuild. Default (unset) is `timewren`; Mahope's cloud runs with `timetrack`, so set `NEXT_PUBLIC_BRAND=timetrack` in the runtime environment of every TimeTrack Cloud deployment (including beta), or it silently switches to TimeWren.
@@ -183,7 +185,7 @@ EMAIL_SYNC_STORE_ATTACHMENTS="false"  # "true" = IMAP sync uploads attachment fi
 
 A self-hosted instance sends **no telemetry, no analytics and no error reports to the maintainers** by default. Nothing points at Mahope's hosts or accounts unless you set it yourself:
 
-- `NEXT_PUBLIC_PLAUSIBLE_SCRIPT_URL` loads a Plausible script (baked in at build time; also pass it as a Docker build arg). Unset = no analytics script and no analytics host in the CSP.
+- Web analytics is off by default. See [Umami analytics](#umami-analytics).
 - `NEXT_PUBLIC_SENTRY_DSN` enables Sentry. Unset = Sentry is a no-op.
 - `NEXT_PUBLIC_SENTRY_RELEASE` identifies the build in browser, server and edge events. Cloud CI sets `timetrack@<package version>-<git SHA>`. For local builds pass the same variable at build time (Docker falls back to `APP_VERSION`). Filter on the `brand` tag to separate TimeTrack and TimeWren within production.
 - When a deploy invalidates a lazy chunk, the browser retries with one full reload per tab per minute, even without Sentry. Blocked session storage disables automatic reload. These failures are excluded from error reports.
@@ -191,6 +193,14 @@ A self-hosted instance sends **no telemetry, no analytics and no error reports t
 - Auth origins come from `NEXT_PUBLIC_APP_URL`, `NEXT_PUBLIC_MARKETING_URL` and an optional comma-separated `TRUSTED_ORIGINS`. The mobile/desktop app schemes are always allowed.
 - `EMAIL_DOMAIN`, `PERSONAL_FROM_EMAIL`, `PERSONAL_REPLY_TO_EMAIL` and `FEEDBACK_TO_EMAIL` control generated mail addresses. Unset = default sender, no Reply-To, and in-app feedback/trial-extension requests are not mailed (feedback goes to Discord only).
 - `TRUSTED_ORIGINS` www-variants are added only for bare two-label domains (`example.com`, not `example.co.uk`); list other variants explicitly.
+
+### Umami analytics
+
+The shared Cloud image uses Umami on timetrack.dk and timewren.com (including www and TimeWren docs). Custom hosts and app layouts never load the script. TimeTrack requires statistics consent. TimeWren counts anonymous visits and clicks without cookies. Both respect Do Not Track and a saved analytics opt-out. Registration sends only fixed start and completion events with the method (email, OAuth or SMS), without a pageview or app URL.
+
+Pass `NEXT_PUBLIC_UMAMI_SCRIPT_URL` (https://stats.mahoje.dk/script.js), `NEXT_PUBLIC_UMAMI_WEBSITE_ID` (timetrack.dk) and `NEXT_PUBLIC_UMAMI_WEBSITE_ID_TIMEWREN` (timewren.com) at build time. Use different website UUIDs. Set `NEXT_PUBLIC_UMAMI_COLLECT_URL` to the full collector endpoint (https://stats.mahoje.dk/api/c) for direct signup and tool events. Without it, signup assumes `api/send` next to the script and tools use the tracker. Leave all four unset for self-hosting. Rebuild after changes.
+
+For the admin traffic tab, set `UMAMI_API_URL` (https://stats.mahoje.dk/api) and either `UMAMI_API_TOKEN` (Bearer token) or `UMAMI_API_USERNAME` and `UMAMI_API_PASSWORD` at server runtime. Use a read-only account with access to both websites. Never put credentials in the build. The combined view adds site totals without deduplicating visitors across sites.
 
 ## Project Structure
 

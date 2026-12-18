@@ -27,7 +27,7 @@
     "footerNote": "Estás a receber este e-mail porque alguém criou uma conta em {brand} com o teu endereço de e-mail.",
     "greeting": "Olá, {name},",
     "greetingFallback": "Olá,",
-    "body": "Obrigado por te registares. Clica no botão para confirmares o teu endereço de e-mail e ativares a conta. A ligação é válida durante 24 horas.",
+    "body": "Obrigado por te registares. Clica no botão para confirmares o teu endereço de e-mail e ativares a conta. A ligação é válida durante 72 horas.",
     "button": "Confirmar endereço de e-mail",
     "ignore": "Se não criaste uma conta, podes ignorar este e-mail. Não vai acontecer mais nada.",
     "subject": "Confirma o teu endereço de e-mail para o TimeTrack"

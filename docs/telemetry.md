@@ -9,8 +9,8 @@ TimeTrack has no usage reporting, no "phone home" call and no install counter. N
 | Connection                                                      | Default                          | Controlled by                                                                 |
 | --------------------------------------------------------------- | -------------------------------- | ----------------------------------------------------------------------------- |
 | Sentry error reports                                            | Off                              | `NEXT_PUBLIC_SENTRY_DSN` (build time)                                         |
-| Plausible page analytics (script in the browser)                | Off                              | `NEXT_PUBLIC_PLAUSIBLE_SCRIPT_URL` (build time)                               |
-| Plausible Stats API (admin traffic page)                        | Off                              | `PLAUSIBLE_API_KEY` plus `PLAUSIBLE_SITE_ID` or a brand's `plausibleSiteId`  |
+| Umami public site analytics | Off | Script URL and matching website ID at build time |
+| Umami API (admin traffic) | Off | Server URL, credentials and website IDs |
 | Google Ads tag (`gtag.js`)                                      | Off (on for TimeTrack Cloud)     | `NEXT_PUBLIC_GOOGLE_ADS_ID`                                                   |
 | GitHub release lookups                                          | Off (on for TimeTrack Cloud)     | `NEXT_PUBLIC_DESKTOP_RELEASES_REPO`, `DESKTOP_UPDATER_REPO`, `CHANGELOG_REPO` |
 | API docs page loads a script from jsDelivr                      | On when `/api/v1/docs` is opened | Not configurable by env today                                                 |
@@ -39,13 +39,13 @@ Off unless `NEXT_PUBLIC_SENTRY_DSN` is set. The value is read in three places: t
 - Source-map upload and the `/monitoring` tunnel route (`next.config.ts`) exist only when the build has `SENTRY_AUTH_TOKEN` set. The Dockerfile sets `SENTRY_DISABLED=1`, so Docker builds never include them.
 - `SENTRY_API_URL`, `SENTRY_ACCESS_TOKEN`, `SENTRY_AUTH_TOKEN` and `SENTRY_WEBHOOK_SECRET` are used only by the optional Sentry webhook and issue lookup (`src/app/api/webhooks/sentry/route.ts`, `src/lib/sentry/issue-environment.ts`). Without a token, no lookup is made.
 
-## Page analytics (Plausible)
+## Page analytics (Umami)
 
-Off unless `NEXT_PUBLIC_PLAUSIBLE_SCRIPT_URL` is set (build time). Then `DocumentLayout.tsx` loads that script through `next-plausible`, and the script's origin is added to the CSP (`next.config.ts`, `src/lib/security-headers.ts`). Unset: no script and no analytics origin in the CSP. Where the script is hosted, and so who receives the data, is your choice.
+The shared Cloud image uses Umami on timetrack.dk and timewren.com (including www and TimeWren docs). Custom hosts and app layouts never load the script. TimeTrack requires statistics consent. TimeWren counts anonymous visits and clicks without cookies. Both respect Do Not Track. Registration sends only fixed start and completion events with the method, without a pageview or app URL.
 
-The cookie banner (`src/components/CookieConsent.tsx`) records the analytics choice in a consent cookie. It does not by itself load the script: if you set the script URL, the script is loaded for all visitors.
+Pass `NEXT_PUBLIC_UMAMI_SCRIPT_URL` (https://stats.mahoje.dk/script.js), `NEXT_PUBLIC_UMAMI_WEBSITE_ID` (timetrack.dk) and `NEXT_PUBLIC_UMAMI_WEBSITE_ID_TIMEWREN` (timewren.com) at build time. Use different website UUIDs. Set `NEXT_PUBLIC_UMAMI_COLLECT_URL` to the full collector endpoint (https://stats.mahoje.dk/api/c) for direct signup and tool events. Without it, signup assumes `api/send` next to the script and tools use the tracker. Leave all four unset for self-hosting. Rebuild after changes.
 
-The admin traffic page (`/admin/analytics`) reads statistics from a Plausible instance with `PLAUSIBLE_API_KEY` and `PLAUSIBLE_SITE_ID`, from `PLAUSIBLE_BASE_URL` (default `https://plausible.io`). Without the key, or without a site for the current choice, the page shows "not configured" and no request is made (`src/lib/plausible.ts`). On a multibrand instance the admin brand filter picks the site: both brands read `PLAUSIBLE_SITE_ID`, one brand reads that brand's `plausibleSiteId` in `BRANDS_CONFIG` and needs only the API key besides, so an instance with only per-brand sites works, and a brand without one shows "not set up for this brand" instead of the other brand's numbers.
+For the admin traffic tab, set `UMAMI_API_URL` (https://stats.mahoje.dk/api) and either `UMAMI_API_TOKEN` (Bearer token) or `UMAMI_API_USERNAME` and `UMAMI_API_PASSWORD` at server runtime. Use a read-only account with access to both websites. Never put credentials in the build. The combined view adds site totals without deduplicating visitors across sites.
 
 ## Desktop app usage events
 
@@ -76,7 +76,7 @@ These connect to a third party only when you set them up. They send data needed 
 
 ## What Mahope Cloud uses
 
-Mahope runs the hosted TimeTrack service from this same code. The CI build in `.github/workflows/ci.yml` passes `NEXT_PUBLIC_SENTRY_DSN` and `NEXT_PUBLIC_PLAUSIBLE_SCRIPT_URL` as build arguments when they are configured, and refuses to deploy without the Plausible URL. The hosted service therefore uses Plausible and, when a DSN is configured, Sentry. It also loads the Google Ads tag and looks up GitHub releases, as described above for the TimeTrack brand. A self-hosted build does not inherit those values; they come only from your own build arguments.
+Mahope builds the hosted sites in `.github/workflows/docker-build.yml` with Umami and optional Sentry. Self-hosted builds do not inherit these settings.
 
 ## If installation counts are ever added
 

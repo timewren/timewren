@@ -14,7 +14,8 @@
     "all": "Begge brands",
     "timetrack": "TimeTrack",
     "timewren": "TimeWren",
-    "trafficNotConfigured": "Trafik for {brand} er ikke sat op. Angiv brandets Plausible-site som plausibleSiteId i BRANDS_CONFIG, eller vælg begge brands for at se instansens site."
+    "trafficError": "Fejl ved hentning af Umami-data",
+    "trafficNotConfigured": "Trafik for {brand} er ikke sat op. Kontrollér websteds-id og API-adgang i Umami."
   },
   "markTestOrganization": "Markér organisation som test",
   "verifying": "Verificerer admin adgang...",

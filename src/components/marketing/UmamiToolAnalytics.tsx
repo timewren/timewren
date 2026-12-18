@@ -8,20 +8,11 @@ import {
   useRef,
   useState,
 } from "react";
-import { readConsent } from "@/lib/consent";
+import { analyticsAllowed } from "@/lib/umami-events";
 
 export const UmamiToolContext = createContext<
   ((tool: string, visit: object) => void) | null
 >(null);
-
-function hasAnalyticsConsent() {
-  const doNotTrack = navigator.doNotTrack;
-  return (
-    Boolean(readConsent()?.analytics) &&
-    doNotTrack !== "1" &&
-    doNotTrack !== "yes"
-  );
-}
 
 type ToolEvent = {
   url: string;
@@ -126,11 +117,15 @@ export function UmamiToolAnalytics({
   collectUrl,
   scriptUrl,
   websiteId,
+  timewren = false,
+  onReady,
   children,
 }: {
   collectUrl?: string;
   scriptUrl?: string;
   websiteId: string;
+  timewren?: boolean;
+  onReady?: (ready: boolean) => void;
   children: ReactNode;
 }) {
   const [enabled, setEnabled] = useState(false);
@@ -139,8 +134,11 @@ export function UmamiToolAnalytics({
 
   useEffect(() => {
     const syncConsent = () => {
-      const allowed = hasAnalyticsConsent();
+      const allowed =
+        Boolean(websiteId) &&
+        analyticsAllowed(timewren ? location.hostname : undefined);
       if (!allowed) {
+        onReady?.(false);
         trackedVisits.current = new WeakSet();
         pending.current.clear();
       }
@@ -150,16 +148,9 @@ export function UmamiToolAnalytics({
     window.addEventListener("cookie-consent-updated", syncConsent);
     return () =>
       window.removeEventListener("cookie-consent-updated", syncConsent);
-  }, []);
+  }, [websiteId, timewren, onReady]);
 
-  const canSend = () => {
-    if (!hasAnalyticsConsent()) return false;
-    try {
-      return !localStorage.getItem("umami.disabled");
-    } catch {
-      return false;
-    }
-  };
+  const canSend = () => Boolean(websiteId) && analyticsAllowed();
 
   const send = async (event: ToolEvent) => {
     if (!collectUrl) {
@@ -238,13 +229,18 @@ export function UmamiToolAnalytics({
 
   return (
     <UmamiToolContext.Provider value={trackTool}>
-      {enabled && !collectUrl && scriptUrl && (
+      {enabled && scriptUrl && (
         <Script
           src={scriptUrl}
           data-website-id={websiteId}
           data-auto-track="false"
+          data-exclude-search="true"
+          data-exclude-hash="true"
           data-do-not-track="true"
-          onReady={flush}
+          onReady={() => {
+            flush();
+            onReady?.(true);
+          }}
         />
       )}
       {children}

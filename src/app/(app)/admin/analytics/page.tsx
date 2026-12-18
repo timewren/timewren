@@ -104,49 +104,49 @@ export default function AnalyticsPage() {
       },
     );
 
-  // Traffic queries (Plausible)
-  const { data: isConfigured } = trpc.plausible.isConfigured.useQuery({
+  // Traffic queries (Umami)
+  const { data: isConfigured } = trpc.umami.isConfigured.useQuery({
     brand,
   });
-  const plausibleEnabled = isConfigured === true && activeTab === "traffic";
-  const { data: realtimeVisitors } = trpc.plausible.realtimeVisitors.useQuery(
+  const umamiEnabled = isConfigured === true && activeTab === "traffic";
+  const { data: realtimeVisitors } = trpc.umami.realtimeVisitors.useQuery(
     { brand },
-    { refetchInterval: 15_000, enabled: plausibleEnabled },
+    { refetchInterval: 15_000, enabled: umamiEnabled },
   );
   const { data: aggregateStats, error: aggregateError } =
-    trpc.plausible.getAggregateStats.useQuery(
+    trpc.umami.getAggregateStats.useQuery(
       { dateRange, brand },
-      { enabled: plausibleEnabled, retry: false },
+      { enabled: umamiEnabled, retry: false },
     );
   const { data: timeseries, isLoading: loadingTimeseries } =
-    trpc.plausible.getVisitorTimeseries.useQuery(
+    trpc.umami.getVisitorTimeseries.useQuery(
       { dateRange, brand },
-      { enabled: plausibleEnabled, retry: false },
+      { enabled: umamiEnabled, retry: false },
     );
   const { data: topPages, isLoading: loadingPages } =
-    trpc.plausible.getTopPages.useQuery(
+    trpc.umami.getTopPages.useQuery(
       { dateRange, brand, limit: 10 },
-      { enabled: plausibleEnabled, retry: false },
+      { enabled: umamiEnabled, retry: false },
     );
   const { data: trafficSources, isLoading: loadingSources } =
-    trpc.plausible.getTrafficSources.useQuery(
+    trpc.umami.getTrafficSources.useQuery(
       { dateRange, brand, limit: 10 },
-      { enabled: plausibleEnabled, retry: false },
+      { enabled: umamiEnabled, retry: false },
     );
   const { data: devices, isLoading: loadingDevices } =
-    trpc.plausible.getDeviceBreakdown.useQuery(
+    trpc.umami.getDeviceBreakdown.useQuery(
       { dateRange, brand, dimension: deviceDimension },
-      { enabled: plausibleEnabled, retry: false },
+      { enabled: umamiEnabled, retry: false },
     );
   const { data: countries, isLoading: loadingCountries } =
-    trpc.plausible.getCountryBreakdown.useQuery(
+    trpc.umami.getCountryBreakdown.useQuery(
       { dateRange, brand, limit: 10 },
-      { enabled: plausibleEnabled, retry: false },
+      { enabled: umamiEnabled, retry: false },
     );
 
   const handleRefresh = () => {
     utils.admin.invalidate();
-    utils.plausible.invalidate();
+    utils.umami.invalidate();
   };
 
   const formatCurrency = (value: string | number | null) => {
@@ -563,25 +563,14 @@ export default function AnalyticsPage() {
         </div>
       )}
 
-      {/* Traffic (Plausible) */}
+      {/* Traffic (Umami) */}
       {activeTab === "traffic" &&
-        (isConfigured === false && brand ? (
+        (isConfigured === false ? (
           <div className="rounded-lg border border-amber-200 bg-amber-50 p-6">
             <p className="text-sm text-amber-800">
               {t("brandFilter.trafficNotConfigured", {
-                brand: t(`brandFilter.${brand}`),
+                brand: t(`brandFilter.${brand ?? "all"}`),
               })}
-            </p>
-          </div>
-        ) : isConfigured === false ? (
-          <div className="rounded-lg border border-amber-200 bg-amber-50 p-6">
-            <h2 className="font-semibold text-amber-800">
-              Plausible ikke konfigureret
-            </h2>
-            <p className="mt-2 text-sm text-amber-700">
-              Tilfoej <code>PLAUSIBLE_API_KEY</code>,{" "}
-              <code>PLAUSIBLE_BASE_URL</code>, og <code>PLAUSIBLE_SITE_ID</code>{" "}
-              til dine miljovariabler.
             </p>
           </div>
         ) : (
@@ -616,7 +605,7 @@ export default function AnalyticsPage() {
                 <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-red-500" />
                 <div>
                   <h3 className="font-medium text-red-800">
-                    Fejl ved hentning af Plausible-data
+                    {t("brandFilter.trafficError")}
                   </h3>
                   <p className="mt-1 text-sm text-red-700">
                     {aggregateError.message}
@@ -673,7 +662,10 @@ export default function AnalyticsPage() {
                 <AdminChart
                   data={
                     timeseries?.map((t) => ({
-                      label: t.date.slice(5, 10),
+                      label:
+                        dateRange === "day"
+                          ? t.date.slice(11, 16)
+                          : t.date.slice(5, 10),
                       value: t.visitors,
                       displayValue: String(t.visitors),
                     })) ?? []

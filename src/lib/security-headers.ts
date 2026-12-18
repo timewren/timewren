@@ -36,11 +36,6 @@ export interface CspOptions {
    * connect-src or the browser blocks the redirected fetch.
    */
   marketingOrigin: string;
-  /**
-   * Origin of the Plausible host (from NEXT_PUBLIC_PLAUSIBLE_SCRIPT_URL). Left
-   * out of the policy when analytics isn't configured.
-   */
-  plausibleOrigin?: string;
   umamiOrigin?: string;
   umamiCollectOrigin?: string;
 }
@@ -48,7 +43,6 @@ export interface CspOptions {
 export function buildContentSecurityPolicy({
   isDevelopment,
   marketingOrigin,
-  plausibleOrigin,
   umamiOrigin,
   umamiCollectOrigin,
 }: CspOptions): string {
@@ -57,7 +51,6 @@ export function buildContentSecurityPolicy({
     ...(isDevelopment ? ["'unsafe-eval'"] : []),
     "'unsafe-inline'",
     "'wasm-unsafe-eval'",
-    ...(plausibleOrigin ? [plausibleOrigin] : []),
     ...(umamiOrigin ? [umamiOrigin] : []),
     "https://cdn.jsdelivr.net",
     ...GOOGLE_ADS_SCRIPT_SOURCES,
@@ -70,7 +63,6 @@ export function buildContentSecurityPolicy({
     // useLatestDesktopRelease (dashboard Desktop-kort/indstillinger) henter
     // seneste release direkte fra den offentlige GitHub API i browseren.
     "https://api.github.com",
-    ...(plausibleOrigin ? [plausibleOrigin] : []),
     ...(umamiOrigin ? [umamiOrigin] : []),
     ...(umamiCollectOrigin ? [umamiCollectOrigin] : []),
     ...(umamiOrigin === "https://cloud.umami.is"
@@ -166,7 +158,6 @@ export interface ReportOnlyCspOptions extends CspOptions {
 export function buildReportOnlyContentSecurityPolicy({
   isDevelopment,
   marketingOrigin,
-  plausibleOrigin,
   umamiOrigin,
   umamiCollectOrigin,
   nonce,
@@ -178,7 +169,6 @@ export function buildReportOnlyContentSecurityPolicy({
     ...(nonce ? [`'nonce-${nonce}'`] : []),
     ...(isDevelopment ? ["'unsafe-eval'"] : []),
     "'wasm-unsafe-eval'",
-    ...(plausibleOrigin ? [plausibleOrigin] : []),
     ...(umamiOrigin ? [umamiOrigin] : []),
     ...(scalarApiReference
       ? [`'${EMPTY_INLINE_SCRIPT_HASH}'`, SCALAR_API_REFERENCE_SCRIPT]
@@ -200,7 +190,6 @@ export function buildReportOnlyContentSecurityPolicy({
   const shared = buildContentSecurityPolicy({
     isDevelopment,
     marketingOrigin,
-    plausibleOrigin,
     umamiOrigin,
     umamiCollectOrigin,
   })

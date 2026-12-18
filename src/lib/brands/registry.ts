@@ -39,13 +39,6 @@ export interface BrandHostConfig {
   supportEmail: string;
   /** Primær brandfarve (lys). Bruges til theme-color og --tt-gran-override. */
   colors: { primary: string; primaryDark: string; primaryLight: string };
-  /** Analytics-script (Plausible CE) pr. brand; tom = ingen analyse. */
-  plausibleScriptUrl?: string;
-  /**
-   * Plausible-site (domænet), som admin-trafikfanen læser, når dette brand er
-   * valgt i brandfilteret (#1380). Tom = "ikke konfigureret for brandet".
-   */
-  plausibleSiteId?: string;
 }
 
 const DEFAULTS: Record<BrandKey, BrandHostConfig> = {
@@ -145,12 +138,6 @@ export function getBrandConfigs(
       merged.aliasHosts = merged.aliasHosts.filter(
         (h) => !merged.hosts.includes(h),
       );
-    }
-    if (
-      merged.plausibleSiteId !== undefined &&
-      typeof merged.plausibleSiteId !== "string"
-    ) {
-      throw new Error(`BRANDS_CONFIG: ugyldig plausibleSiteId for ${key}`);
     }
     if (
       !Array.isArray(merged.locales) ||

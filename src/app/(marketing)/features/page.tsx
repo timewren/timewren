@@ -663,7 +663,7 @@ export default function FeaturesPage() {
               <FeatureCard
                 icon={<Globe className="h-6 w-6" />}
                 title="Cookieløs analytics"
-                description="Plausible Analytics: GDPR-compliant, ingen cookies, ingen tracking af brugerne."
+                description="Umami Analytics: GDPR-compliant, ingen cookies, ingen tracking af brugerne."
               />
             </div>
           </section>
@@ -772,7 +772,7 @@ export default function FeaturesPage() {
               <FeatureCard
                 icon={<Globe className="h-6 w-6" />}
                 title="Cookieløs analytics"
-                description="Plausible Analytics: du trackes ikke af analyseværktøjet."
+                description="Umami Analytics: du trackes ikke af analyseværktøjet."
               />
               <FeatureCard
                 icon={<Key className="h-6 w-6" />}

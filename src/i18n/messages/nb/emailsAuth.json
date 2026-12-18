@@ -27,7 +27,7 @@
     "footerNote": "Du får denne e-posten fordi noen opprettet en konto på {brand} med e-postadressen din.",
     "greeting": "Hei {name},",
     "greetingFallback": "Hei,",
-    "body": "Takk for at du registrerte deg. Klikk på knappen for å bekrefte e-postadressen din og aktivere kontoen. Lenken fungerer i 24 timer.",
+    "body": "Takk for at du registrerte deg. Klikk på knappen for å bekrefte e-postadressen din og aktivere kontoen. Lenken fungerer i 72 timer.",
     "button": "Bekreft e-postadressen",
     "ignore": "Hvis du ikke har opprettet en konto, kan du se bort fra denne e-posten. Da skjer det ikke mer.",
     "subject": "Bekreft e-postadressen din for TimeTrack"

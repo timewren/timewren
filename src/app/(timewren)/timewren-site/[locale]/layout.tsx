@@ -1,3 +1,4 @@
+import { MarketingAnalytics } from "@/components/marketing/MarketingAnalytics";
 import "./site.css";
 import localFont from "next/font/local";
 import { notFound } from "next/navigation";
@@ -39,7 +40,10 @@ export default async function TimewrenSiteLayout({
   if (!isSiteLocale(locale)) notFound();
   return (
     <html lang={LOCALE_TAGS[locale]} className={display.variable}>
-      <body>{children}</body>
+      <body>
+        {children}
+        <MarketingAnalytics timewren />
+      </body>
     </html>
   );
 }

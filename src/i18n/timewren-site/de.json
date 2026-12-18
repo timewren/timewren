@@ -313,8 +313,8 @@
           "Exportiere Zeiteinträge, Kunden und Rechnungen als CSV, oder fordere einen vollständigen Export der Organisation als ZIP mit JSON und CSV an."
         ],
         [
-          "Kein Nach-Hause-Telefonieren",
-          "Es gibt keine Nutzungsberichte und keinen Installationszähler. Statistik, Fehlerberichte, Werbe-Tags und Versionsabfragen bleiben aus, bis du sie einrichtest. Die Telemetrie-Liste nennt jede ausgehende Verbindung, die die App aufbauen kann."
+          "Datenschutz beim Selbsthosting",
+          "Selbst gehostete Installationen melden keine Nutzungsdaten. Auf timewren.com zählen wir Besuche, Klicks und je nach Methode begonnene und abgeschlossene Registrierungen anonym und ohne Cookies."
         ]
       ],
       "telemetry": "Alle ausgehenden Verbindungen ansehen"
@@ -598,7 +598,7 @@
         {
           "title": "11. Cookies",
           "paragraphs": [
-            "timewren.com setzt keine Cookies. TimeWren Cloud verwendet nur unbedingt erforderliche Cookies für Anmeldung und Sitzungen. Wir verwenden keine Marketing- oder Tracking-Cookies von Drittanbietern. Wenn wir Statistiken aktivieren, verwenden diese unsere eigene, bei Hetzner in der EU selbst gehostete Plausible-Instanz, die ohne Cookies arbeitet und keine personenbezogenen Daten speichert."
+            "Auf timewren.com zählen wir mit unserem eigenen Umami-Server anonym Seitenbesuche und Klicks auf Links, Downloads und Registrierungsschaltflächen. Wir zählen auch, wie viele Personen eine Registrierung beginnen und abschließen, aufgeschlüsselt nach Registrierungsmethode. Diese anonymen Statistiken verwenden keine Cookies. Wir respektieren Do Not Track und Ihre Entscheidung, die Statistik zu deaktivieren. Wir erfassen nicht, wie Sie die App nutzen. TimeWren Cloud verwendet nur notwendige Cookies für Anmeldung und Sitzungen."
           ]
         },
         {

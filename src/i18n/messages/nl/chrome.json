@@ -14,7 +14,7 @@
     "necessaryBody": "Nodig om {brand} te laten werken, bijvoorbeeld voor inloggen en sessie.",
     "statsTitle": "Statistieken (zonder cookies)",
     "statsToggle": "Statistieken",
-    "statsBody": "{brand} gebruikt Plausible Analytics op een eigen server om te zien hoe de site wordt gebruikt. Geen cookies, geen persoonsgegevens, en Do Not Track wordt gerespecteerd.",
+    "statsBody": "{brand} gebruikt Umami Analytics op een eigen server om te zien hoe de site wordt gebruikt. Geen cookies, geen persoonsgegevens, en Do Not Track wordt gerespecteerd.",
     "statsLink": "Lees over statistieken zonder cookies",
     "marketingTitle": "Marketing",
     "marketingBody": "Google Ads meet of advertenties voor {brand} tot aanmeldingen leiden.",

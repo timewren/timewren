@@ -1,3 +1,4 @@
+import { MarketingAnalytics } from "@/components/marketing/MarketingAnalytics";
 import "./docs.css";
 import { DocsLayout } from "fumadocs-ui/layouts/docs";
 import { RootProvider } from "fumadocs-ui/provider/next";
@@ -101,6 +102,7 @@ export default async function TimewrenDocsLayout({
             {children}
           </DocsLayout>
         </RootProvider>
+        <MarketingAnalytics timewren />
       </body>
     </html>
   );

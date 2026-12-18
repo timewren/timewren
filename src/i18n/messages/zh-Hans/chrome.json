@@ -14,7 +14,7 @@
     "necessaryBody": "{brand} 正常运行所需，例如登录和会话。",
     "statsTitle": "统计（无 Cookie）",
     "statsToggle": "统计",
-    "statsBody": "{brand} 在自己的服务器上使用 Plausible Analytics 了解网站的使用情况。不使用 Cookie，不收集个人数据，并遵循“请勿跟踪”（Do Not Track）设置。",
+    "statsBody": "{brand} 在自己的服务器上使用 Umami Analytics 了解网站的使用情况。不使用 Cookie，不收集个人数据，并遵循“请勿跟踪”（Do Not Track）设置。",
     "statsLink": "了解无 Cookie 统计",
     "marketingTitle": "营销",
     "marketingBody": "Google Ads 衡量 {brand} 的广告是否带来注册。",

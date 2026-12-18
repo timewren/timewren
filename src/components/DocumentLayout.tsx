@@ -2,8 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import type { Metadata, Viewport } from "next";
 import { Geist_Mono, Schibsted_Grotesk } from "next/font/google";
-import PlausibleProvider from "next-plausible";
-import { type ReactNode, Suspense } from "react";
+import { Suspense } from "react";
 import { Toaster } from "sonner";
 import "@/app/globals.css";
 import { AttributionCapture } from "@/components/AttributionCapture";
@@ -139,7 +138,6 @@ export function DocumentLayout({
   demoCurrency,
   brand: brandProp,
   colors,
-  plausibleScriptUrl,
 }: Readonly<{
   children: React.ReactNode;
   locale: string;
@@ -148,11 +146,8 @@ export function DocumentLayout({
   brand?: Brand;
   /** Multibrand: overstyrer --tt-gran-familien med brandets primærfarve. */
   colors?: { primary: string; primaryDark: string; primaryLight: string };
-  plausibleScriptUrl?: string;
 }>) {
   const brand = brandProp ?? buildBrand;
-  const scriptUrl =
-    plausibleScriptUrl ?? process.env.NEXT_PUBLIC_PLAUSIBLE_SCRIPT_URL;
   return (
     <html
       lang={locale}
@@ -241,37 +236,30 @@ export function DocumentLayout({
         {/* next/script indsætter selv beforeInteractive i <head>; komponenten må ikke stå direkte under <html> */}
         <GoogleAds />
         {/*
-          Plausible CE v2-script. Indlæses kun når NEXT_PUBLIC_PLAUSIBLE_SCRIPT_URL
-          er sat (bages ind ved build); ellers ingen analyse. Udgående links og
-          fildownloads slås til i Plausible (Site installation), og
-          tagged events (plausible-event-name=…) er indbygget i scriptet.
-        */}
-        <OptionalPlausible scriptUrl={scriptUrl}>
-          {/*
             tRPC/React Query, ThemeProvider og next-intls klientprovider
             ligger i dashboard-/admin-/portal-layoutene (AppProviders) og hos
             de få offentlige komponenter der kalder API'et — ikke her, så
             marketingsiderne slipper for det JS.
           */}
-          <Suspense fallback={null}>
-            <AttributionCapture />
-          </Suspense>
-          {brandProp ? (
-            <BrandProvider
-              value={{
-                id: brand.id,
-                name: brand.name,
-                shortName: brand.shortName,
-                logo: { icon: brand.logo.icon },
-                supportEmail: brand.supportEmail,
-              }}
-            >
-              {children}
-            </BrandProvider>
-          ) : (
-            children
-          )}
-          {/*
+        <Suspense fallback={null}>
+          <AttributionCapture />
+        </Suspense>
+        {brandProp ? (
+          <BrandProvider
+            value={{
+              id: brand.id,
+              name: brand.name,
+              shortName: brand.shortName,
+              logo: { icon: brand.logo.icon },
+              supportEmail: brand.supportEmail,
+            }}
+          >
+            {children}
+          </BrandProvider>
+        ) : (
+          children
+        )}
+        {/*
             Toasten skal ligge fri af begge hjørner. Top-right dækkede
             quick-add-knapperne i den 56 px høje topbar; bottom-right er
             optaget af FloatingTimerButton (bottom-20/lg:bottom-6),
@@ -279,26 +267,14 @@ export function DocumentLayout({
             (fixed bottom-0) og cookie-banneret. Derfor top-right med et
             offset der starter under topbaren.
           */}
-          <Toaster
-            richColors
-            position="top-right"
-            offset={{ top: "72px" }}
-            mobileOffset={{ top: "72px", right: "16px", left: "16px" }}
-          />
-          <CookieConsent locale={locale} brandName={brand.name} />
-        </OptionalPlausible>
+        <Toaster
+          richColors
+          position="top-right"
+          offset={{ top: "72px" }}
+          mobileOffset={{ top: "72px", right: "16px", left: "16px" }}
+        />
+        <CookieConsent locale={locale} brandName={brand.name} />
       </body>
     </html>
   );
-}
-
-function OptionalPlausible({
-  scriptUrl,
-  children,
-}: {
-  scriptUrl: string | undefined;
-  children: ReactNode;
-}) {
-  if (!scriptUrl) return <>{children}</>;
-  return <PlausibleProvider src={scriptUrl}>{children}</PlausibleProvider>;
 }

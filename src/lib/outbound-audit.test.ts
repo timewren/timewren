@@ -31,10 +31,15 @@ const SELFHOST_ENV_UNSET = [
   "NEXT_PUBLIC_BRAND",
   "NEXT_PUBLIC_GOOGLE_ADS_ID",
   "NEXT_PUBLIC_SENTRY_DSN",
-  "NEXT_PUBLIC_PLAUSIBLE_SCRIPT_URL",
-  "PLAUSIBLE_API_KEY",
-  "PLAUSIBLE_SITE_ID",
-  "PLAUSIBLE_BASE_URL",
+  "NEXT_PUBLIC_UMAMI_SCRIPT_URL",
+  "NEXT_PUBLIC_UMAMI_COLLECT_URL",
+  "NEXT_PUBLIC_UMAMI_WEBSITE_ID",
+  "NEXT_PUBLIC_UMAMI_WEBSITE_ID_TIMEWREN",
+  "UMAMI_API_URL",
+  "UMAMI_API_TOKEN",
+  "UMAMI_API_USERNAME",
+  "UMAMI_API_PASSWORD",
+
   "CVR_SERVICE_API_KEY",
   "CVR_SERVICE_URL",
   "ALUNTA_API_KEY",
@@ -162,11 +167,11 @@ describe("selvhost med tomt miljø", () => {
     expect(options.enabled).toBe(false);
   });
 
-  it("Plausible er slukket og laver ingen kald", async () => {
+  it("Umami er slukket og laver ingen kald", async () => {
     const fetchSpy = vi.fn();
     vi.stubGlobal("fetch", fetchSpy);
-    const { isPlausibleConfigured } = await import("@/lib/plausible");
-    expect(isPlausibleConfigured()).toBe(false);
+    const { isUmamiConfigured } = await import("@/lib/umami");
+    expect(isUmamiConfigured()).toBe(false);
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 

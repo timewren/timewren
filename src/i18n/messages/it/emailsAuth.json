@@ -27,7 +27,7 @@
     "footerNote": "Ricevi questa e-mail perché qualcuno ha creato un account su {brand} con il tuo indirizzo e-mail.",
     "greeting": "Ciao {name},",
     "greetingFallback": "Ciao,",
-    "body": "Grazie per esserti registrato. Clicca sul pulsante per confermare il tuo indirizzo e-mail e attivare l'account. Il link è valido per 24 ore.",
+    "body": "Grazie per esserti registrato. Clicca sul pulsante per confermare il tuo indirizzo e-mail e attivare l'account. Il link è valido per 72 ore.",
     "button": "Conferma indirizzo e-mail",
     "ignore": "Se non hai creato tu un account, puoi ignorare questa e-mail. Non succederà nient'altro.",
     "subject": "Conferma il tuo indirizzo e-mail per TimeTrack"

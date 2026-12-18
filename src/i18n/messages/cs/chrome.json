@@ -14,7 +14,7 @@
     "necessaryBody": "Potřebné, aby {brand} fungoval, například přihlášení a relace.",
     "statsTitle": "Statistiky (bez cookies)",
     "statsToggle": "Statistiky",
-    "statsBody": "{brand} používá Plausible Analytics na vlastním serveru, aby zjistil, jak se web používá. Bez cookies, bez osobních údajů a s respektováním Do Not Track.",
+    "statsBody": "{brand} používá Umami Analytics na vlastním serveru, aby zjistil, jak se web používá. Bez cookies, bez osobních údajů a s respektováním Do Not Track.",
     "statsLink": "Přečti si o statistikách bez cookies",
     "marketingTitle": "Marketing",
     "marketingBody": "Google Ads měří, zda reklamy na {brand} vedou k registracím.",

@@ -65,7 +65,8 @@ export function SEOPageLayout({
             <div className="mt-8 flex flex-wrap gap-3">
               <Link
                 href={appLinkHref("/register")}
-                className={`plausible-event-name=CTA+Click ${mk.btnPrimary}`}
+                data-cta=""
+                className={`${mk.btnPrimary}`}
               >
                 Prøv gratis i {TRIAL_DAYS} dage
               </Link>

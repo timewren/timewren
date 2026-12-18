@@ -2,8 +2,8 @@
 
 import { ArrowRight, Check, Copy, RotateCcw } from "lucide-react";
 import Link from "next/link";
-import { usePlausible } from "next-plausible";
 import { useState } from "react";
+import { trackVisit } from "@/lib/umami-events";
 
 /**
  * Freelance Health Check: 8 spørgsmål → score 0-100 + personlige
@@ -176,7 +176,6 @@ export function FreelanceHealthCheck({
   /** Score fra et delt resultat-link (?score=NN) — viser social-banner. */
   sharedScore?: number;
 }) {
-  const plausible = usePlausible();
   // Gemmer valgt options-INDEKS pr. spørgsmål (ikke point) — robust selv
   // hvis to svarmuligheder skulle give samme point.
   const [answers, setAnswers] = useState<Record<string, number>>({});
@@ -200,9 +199,7 @@ export function FreelanceHealthCheck({
           : score >= 30
             ? "30-54"
             : "0-29";
-    plausible("quiz_completed", {
-      props: { quiz: "freelance-health-check", bucket },
-    });
+    trackVisit("quiz_completed", { quiz: "freelance-health-check", bucket });
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
@@ -212,7 +209,7 @@ export function FreelanceHealthCheck({
       `Jeg scorede ${score}/100 i Freelance Health Check. Hvad scorer du? ${url}`,
     );
     setCopied(true);
-    plausible("quiz_shared", { props: { quiz: "freelance-health-check" } });
+    trackVisit("quiz_shared", { quiz: "freelance-health-check" });
     setTimeout(() => setCopied(false), 2500);
   };
 

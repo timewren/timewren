@@ -251,11 +251,9 @@ describe("timetrack.dk er uændret", () => {
     // users.locale skrives kun af TimeWren-instansen; TimeTrack erklærer det
     // ikke (kolonnens default "da", svar som før).
     const fields = (i: { options: unknown }) =>
-      Object.keys(
-        (i.options as { user: { additionalFields: Record<string, unknown> } })
-          .user.additionalFields,
-      );
-    expect(fields(tw)).toEqual(["brand", "locale"]);
-    expect(fields(mod.auth)).toEqual(["brand"]);
+      (i.options as { user: { additionalFields: Record<string, unknown> } })
+        .user.additionalFields;
+    expect(fields(tw)).toHaveProperty("locale");
+    expect(fields(mod.auth)).not.toHaveProperty("locale");
   });
 });

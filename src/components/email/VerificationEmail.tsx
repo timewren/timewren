@@ -11,6 +11,7 @@ import {
 } from "./EmailShell";
 
 interface VerificationEmailProps {
+  reminder?: boolean;
   name: string;
   verificationUrl: string;
   locale?: string;
@@ -23,6 +24,7 @@ export function VerificationEmail({
   verificationUrl,
   locale = "da",
   mailBrand,
+  reminder = false,
 }: VerificationEmailProps) {
   const brand = mailBrand?.brand ?? buildBrand;
   const t = mailT("emailsAuth", locale, mailBrand?.key);
@@ -30,7 +32,9 @@ export function VerificationEmail({
     <EmailShell
       mailBrand={mailBrand}
       locale={locale}
-      preview={t("verification.preview")}
+      preview={t(
+        reminder ? "verification.reminderPreview" : "verification.preview",
+      )}
       kicker={t("verification.kicker")}
       heading={t("verification.heading")}
       footerNote={t("verification.footerNote", { brand: brand.name })}
@@ -40,7 +44,9 @@ export function VerificationEmail({
           ? t("verification.greeting", { name })
           : t("verification.greetingFallback")}
       </Text>
-      <Text style={emailText}>{t("verification.body")}</Text>
+      <Text style={emailText}>
+        {t(reminder ? "verification.reminderBody" : "verification.body")}
+      </Text>
       <EmailButton href={verificationUrl}>
         {t("verification.button")}
       </EmailButton>

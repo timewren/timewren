@@ -9,7 +9,9 @@ TimeWren usa [Better Auth](https://www.better-auth.com). El inicio de sesión co
 
 Los usuarios se registran con correo y contraseña. Las contraseñas se restablecen por correo (el enlace es válido durante 1 hora).
 
-La verificación del correo es obligatoria por defecto: un usuario nuevo debe hacer clic en el enlace del correo de verificación (válido durante 24 horas) antes de iniciar sesión. Los correos de verificación necesitan un transporte de correo configurado, consulta [Correo electrónico](/es/docs/configuration/email).
+La verificación del correo es obligatoria por defecto: un usuario nuevo debe hacer clic en el enlace del correo de verificación (válido durante 72 horas) antes de iniciar sesión. Los correos de verificación necesitan un transporte de correo configurado, consulta [Correo electrónico](/es/docs/configuration/email).
+
+El correo de bienvenida se envía al verificar la dirección. Quienes se registran mediante OAuth con una dirección ya verificada lo reciben de inmediato. Para las cuentas con contraseña sin verificar, la tarea diaria `drip-emails` envía hasta dos recordatorios con nuevos enlaces en la primera ejecución tras 20 y 72 horas, respectivamente. Los recordatorios cesan al verificar la dirección.
 
 Solo puedes desactivar la verificación cuando no hay ningún transporte de correo configurado:
 

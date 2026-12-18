@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { usePlausible } from "next-plausible";
 import { mk } from "@/components/marketing/mk";
 import { appLinkHref } from "@/lib/config";
 import { TRIAL_DAYS } from "@/lib/marketing/pricing-copy";
@@ -13,7 +12,7 @@ const SECONDARY = {
 
 /**
  * Forsidens to knapper og den sekundære vej til timeren uden konto.
- * Sender samme Plausible-event som resten af sitet (cta_signup_click).
+ * Sender samme Umami-event som resten af sitet (cta_signup_click).
  * I heroen er den anden knap "Hent appen"; prisen står i finprintet under.
  */
 export function HeroCta({
@@ -25,19 +24,15 @@ export function HeroCta({
   showTimerLink?: boolean;
   secondary?: keyof typeof SECONDARY;
 }) {
-  const plausible = usePlausible();
   const second = SECONDARY[secondary];
   return (
     <div className="mt-8 mb-4">
       <div className="flex flex-wrap items-center gap-3">
         <Link
           href={appLinkHref("/register")}
-          onClick={() =>
-            plausible("cta_signup_click", {
-              props: { location, href: "/register" },
-            })
-          }
-          className={`plausible-event-name=CTA+Click ${mk.btnPrimary}`}
+          data-signup-location={location}
+          data-cta=""
+          className={`${mk.btnPrimary}`}
         >
           Prøv gratis i {TRIAL_DAYS} dage
         </Link>

@@ -162,7 +162,7 @@
     },
     "analytics": {
       "label": "Traffic analytics",
-      "hint": "Plausible numbers under Analytics"
+      "hint": "Umami numbers under Analytics"
     }
   }
 }

@@ -15,9 +15,6 @@ import {
 
 const USER_PRESETS = [3, 5, 10, 20] as const;
 
-// Samme Plausible-event som de øvrige signup-CTA'er.
-const PLAUSIBLE_CTA_CLASS = "plausible-event-name=CTA+Click";
-
 const TIER_POINTS: Record<TeamPrisOption["tier"], string[]> = {
   free: [
     `Op til ${FREE_MAX_SEATS} brugere og ${FREE_MAX_ACTIVE_CLIENTS} kunder`,
@@ -271,7 +268,8 @@ export function TeamPrisBeregner({
                   href={appLinkHref(
                     `/register?plan=${o.tier}${refQuery ? `&${refQuery}` : ""}`,
                   )}
-                  className={`${PLAUSIBLE_CTA_CLASS} mt-6 inline-flex w-full items-center justify-center gap-1 rounded-lg px-4 py-2.5 text-sm font-semibold transition-colors ${
+                  data-cta=""
+                  className={`mt-6 inline-flex w-full items-center justify-center gap-1 rounded-lg px-4 py-2.5 text-sm font-semibold transition-colors ${
                     isRecommended
                       ? "bg-brand-600 text-white hover:bg-brand-700"
                       : "border border-slate-300 text-slate-700 hover:bg-slate-50"
@@ -292,7 +290,8 @@ export function TeamPrisBeregner({
           også starte på Gratis: {TIER_POINTS.free.join(", ").toLowerCase()}.{" "}
           <Link
             href={appLinkHref(`/register${refQuery ? `?${refQuery}` : ""}`)}
-            className={`${PLAUSIBLE_CTA_CLASS} font-semibold text-brand-600`}
+            data-cta=""
+            className={`font-semibold text-brand-600`}
           >
             Start gratis
           </Link>

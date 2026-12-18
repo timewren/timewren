@@ -22,6 +22,7 @@
     "saveChoice": "Save choice"
   },
   "instance": {
+    "androidWebBody": "Start and stop the timer in the web app on your Android phone. You can also log time for previous days.",
     "gdpr": "Contact this instance's administrator to exercise your data protection rights.",
     "privacy": "Ask this instance's administrator how your personal data is processed and where it is stored.",
     "terms": "Ask this instance's administrator for the terms that apply to your use of the service.",

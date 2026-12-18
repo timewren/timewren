@@ -95,7 +95,7 @@ cron:
     churn-playbooks: "30 8 * * *"
     ai-suggestions: "30 8 * * 1-5"
     deadline-alerts: "0 9 * * *"
-    drip-emails: "0 9 * * *"
+    drip-emails: "0 * * * *"
     inactivity-check: "0 10 * * *"
     dunning: "0 10 * * *"
     unbilled-reminder: "0 10 * * *"

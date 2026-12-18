@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import {
-  CANCELLATION_FEEDBACK_MAX,
   cancellationFieldsFromStripe,
   isCancellationReason,
   normalizeCancellationFeedback,
@@ -56,10 +55,8 @@ describe("årsager", () => {
     expect(normalizeCancellationFeedback("  hej  ")).toBe("hej");
     expect(normalizeCancellationFeedback("   ")).toBeNull();
     expect(normalizeCancellationFeedback(undefined)).toBeNull();
-    const long = "x".repeat(CANCELLATION_FEEDBACK_MAX + 50);
-    expect(normalizeCancellationFeedback(long)).toHaveLength(
-      CANCELLATION_FEEDBACK_MAX,
-    );
+    const long = `${"x".repeat(1000)}y`;
+    expect(normalizeCancellationFeedback(long)).toBe(long.slice(0, 1000));
   });
 });
 

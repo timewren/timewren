@@ -1,4 +1,5 @@
 // Notification settings are per-user
+
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { tr } from "@/i18n/server-text";
@@ -23,6 +24,7 @@ import {
   getDiscordWebhookUrl,
   getSlackWebhookUrl,
 } from "@/lib/notifications/webhook-secrets";
+import { endOfDayEnabled } from "@/lib/onboarding/end-of-day";
 import { protectedProcedure, router } from "../trpc";
 
 async function getUserTimezone(userId: string): Promise<string | null> {
@@ -80,31 +82,37 @@ export const notificationsRouter = router({
       where: eq(emailPreferences.userId, ctx.session.user.id),
     });
 
-    return (
-      prefs || {
-        weeklyReport: true,
-        monthlyReport: true,
-        unbilledReminder: true,
-        passwordChanged: true,
-        newLoginAlert: true,
-        emailChanged: true,
-        onboardingMilestones: true,
-        inactivityReminder: true,
-        tipsAndTricks: false,
-        productUpdates: true,
-        dripEmails: true,
-        weeklyReportDay: "monday",
-        weeklyReportTime: "08:00",
-        monthlyReportDay: 1,
-        unbilledReminderFrequency: "weekly",
-        inactivityReminderDays: 7,
-        quietHoursEnabled: false,
-        quietHoursStart: "22:00",
-        quietHoursEnd: "08:00",
-        digestMode: false,
-        digestFrequency: "daily",
-      }
-    );
+    return prefs
+      ? {
+          ...prefs,
+          endOfDayEnabled: endOfDayEnabled(
+            prefs.endOfDayEnabled,
+            ctx.session.user.createdAt,
+          ),
+        }
+      : {
+          weeklyReport: true,
+          monthlyReport: true,
+          unbilledReminder: true,
+          passwordChanged: true,
+          newLoginAlert: true,
+          emailChanged: true,
+          onboardingMilestones: true,
+          inactivityReminder: true,
+          tipsAndTricks: false,
+          productUpdates: true,
+          dripEmails: true,
+          weeklyReportDay: "monday",
+          weeklyReportTime: "08:00",
+          monthlyReportDay: 1,
+          unbilledReminderFrequency: "weekly",
+          inactivityReminderDays: 7,
+          quietHoursEnabled: false,
+          quietHoursStart: "22:00",
+          quietHoursEnd: "08:00",
+          digestMode: false,
+          digestFrequency: "daily",
+        };
   }),
 
   /**

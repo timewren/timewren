@@ -11,7 +11,9 @@ Nutzer registrieren sich mit E-Mail und Passwort. Passwörter werden per Mail zu
 
 Die E-Mail-Bestätigung ist standardmäßig erforderlich: Ein neuer Nutzer muss auf den Link in der Bestätigungsmail klicken (72 Stunden gültig), bevor er sich anmelden kann. Bestätigungsmails brauchen einen konfigurierten Mail-Transport, siehe [E-Mail](/de/docs/configuration/email).
 
-Die Willkommensmail wird nach der Bestätigung der Adresse verschickt. Wer sich über OAuth mit einer bereits bestätigten Adresse registriert, erhält sie sofort. Bei unbestätigten Konten mit Passwort sendet der tägliche Job `drip-emails` bis zu zwei Erinnerungen mit neuen Links, jeweils beim ersten Lauf nach 20 und 72 Stunden. Sobald die Adresse bestätigt ist, enden die Erinnerungen.
+Die Willkommensmail wird nach der Bestätigung der Adresse verschickt. Wer sich über OAuth mit einer bereits bestätigten Adresse registriert, erhält sie sofort. Bei unbestätigten Konten mit Passwort sendet TimeWren bis zu zwei Erinnerungen mit neuen Links, jeweils beim ersten täglichen Lauf nach 20 und 72 Stunden. Sobald die Adresse bestätigt ist, enden die Erinnerungen.
+
+Führe `drip-emails` stündlich aus (`0 * * * *`), damit der Job prüfen kann, wann die E-Mail für den zweiten Tag fällig ist. Nur der tägliche Lauf um 09:00 Uhr (Kopenhagener Zeit) verarbeitet ausstehende Willkommensmails und Erinnerungen an die Bestätigung der E-Mail-Adresse.
 
 Die Bestätigung kannst du nur abschalten, wenn kein Mail-Transport konfiguriert ist:
 

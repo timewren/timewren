@@ -2,6 +2,7 @@ import { render } from "@react-email/render";
 import { createElement } from "react";
 import { DripAiFeaturesEmail } from "@/components/email/DripAiFeaturesEmail";
 import { DripClientNoKlippekortEmail } from "@/components/email/DripClientNoKlippekortEmail";
+import { DripDayTwoEmail } from "@/components/email/DripDayTwoEmail";
 import { DripExtensionTipsEmail } from "@/components/email/DripExtensionTipsEmail";
 import { DripFirstWeekStatsEmail } from "@/components/email/DripFirstWeekStatsEmail";
 import { DripGettingStartedEmail } from "@/components/email/DripGettingStartedEmail";
@@ -14,7 +15,7 @@ import { DripWelcomeEmail } from "@/components/email/DripWelcomeEmail";
 import { DripWinBack30Email } from "@/components/email/DripWinBack30Email";
 import { DripWinBack60Email } from "@/components/email/DripWinBack60Email";
 import { toIntlLocale } from "@/i18n/format-locale";
-import { getPersonalReplyTo } from "@/lib/config";
+import { getAppUrl, getPersonalReplyTo } from "@/lib/config";
 import { demoCurrencyForEmail } from "@/lib/demo/demo-mode";
 import { mailT } from "@/lib/email/locale";
 import { type MailBrand, resolveMailBrand } from "@/lib/email/mail-brand";
@@ -596,6 +597,7 @@ export async function sendDripWinBack60Email({
 
 async function sendActivationDrip(params: {
   emailType:
+    | "drip_day_two"
     | "drip_no_time_48h"
     | "drip_time_no_invoice"
     | "drip_client_no_klippekort";
@@ -610,15 +612,20 @@ async function sendActivationDrip(params: {
   return withEmailLogging(
     { emailType, to, subject, userId },
     async () => {
-      const response = await resend.emails.send({
-        from: mb?.from ?? PERSONAL_FROM_EMAIL,
-        replyTo: mb?.brand.supportEmail ?? getPersonalReplyTo(),
-        to,
-        subject,
-        html,
-        text,
-        headers: buildUnsubscribeHeaders(userId, mb?.appUrl),
-      });
+      const response = await resend.emails.send(
+        {
+          from: mb?.from ?? PERSONAL_FROM_EMAIL,
+          replyTo: mb?.brand.supportEmail ?? getPersonalReplyTo(),
+          to,
+          subject,
+          html,
+          text,
+          headers: buildUnsubscribeHeaders(userId, mb?.appUrl),
+        },
+        emailType === "drip_day_two"
+          ? { idempotencyKey: `day-two/${userId}` }
+          : undefined,
+      );
 
       if (response.error) {
         throw new Error(`Failed to send ${emailType} email`);
@@ -628,6 +635,39 @@ async function sendActivationDrip(params: {
     },
     { userId, emailType },
   );
+}
+
+export async function sendDripDayTwoEmail({
+  to,
+  userName,
+  userId,
+}: DripEmailParams) {
+  const mb = await resolveMailBrand({ userId, email: to });
+  const dashboardUrl = `${mb?.appUrl ?? getAppUrl()}/dashboard`;
+  const locale = await getRecipientLocale({
+    userId,
+    email: to,
+    fallback: mb?.locale,
+  });
+  const t = mailT("emailsDrip", locale, mb?.key);
+  const { html, text } = await renderEmail(
+    createElement(DripDayTwoEmail, {
+      mailBrand: mb,
+      locale,
+      userName,
+      dashboardUrl,
+      unsubscribeUrl: buildUnsubscribeUrl(userId, mb?.appUrl),
+    }),
+  );
+  return sendActivationDrip({
+    emailType: "drip_day_two",
+    to,
+    userId,
+    subject: t("dayTwo.subject"),
+    html,
+    text,
+    mb,
+  });
 }
 
 /** 48 timer efter signup uden én tidspost. */

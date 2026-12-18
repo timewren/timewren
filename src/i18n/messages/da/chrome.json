@@ -22,6 +22,7 @@
     "saveChoice": "Gem valg"
   },
   "instance": {
+    "androidWebBody": "Start og stop timeren i webappen på din Android-telefon. Her kan du også skrive tid ind for tidligere dage.",
     "gdpr": "Kontakt administratoren af denne instans for at udøve dine rettigheder efter databeskyttelsesreglerne.",
     "privacy": "Administratoren af denne instans kan oplyse, hvordan dine personoplysninger behandles, og hvor de gemmes.",
     "terms": "Kontakt administratoren af denne instans for de vilkår, der gælder for din brug af tjenesten.",

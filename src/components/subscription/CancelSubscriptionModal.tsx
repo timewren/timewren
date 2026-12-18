@@ -2,13 +2,14 @@
 
 import { Info } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useEffect, useId, useState } from "react";
+import { useId, useState } from "react";
 import { Modal } from "@/components/ui/Modal";
 import {
   CANCELLATION_FEEDBACK_MAX,
   type CancellationReason,
   OFFERED_CANCELLATION_REASONS,
 } from "@/lib/billing/cancellation";
+import type { CancelInput } from "@/lib/billing/cancellation-flow";
 import { PauseOffer } from "./PauseOffer";
 
 interface CancelSubscriptionModalProps {
@@ -20,7 +21,7 @@ interface CancelSubscriptionModalProps {
   /** Pause tilbydes kun et aktivt, betalt abonnement. */
   pauseAvailable: boolean;
   isPending: boolean;
-  onConfirm: (input: { reason: CancellationReason; feedback?: string }) => void;
+  onConfirm: (input: NonNullable<CancelInput>) => void;
 }
 
 /**
@@ -28,9 +29,12 @@ interface CancelSubscriptionModalProps {
  * hvad der sker bagefter (kontoen fortsætter på Gratis) og tilbud om pause,
  * før den endelige bekræftelse.
  */
-export function CancelSubscriptionModal({
+export function CancelSubscriptionModal(props: CancelSubscriptionModalProps) {
+  return props.isOpen ? <CancellationForm {...props} /> : null;
+}
+
+function CancellationForm({
   organizationId,
-  isOpen,
   onClose,
   periodEnd,
   pauseAvailable,
@@ -43,20 +47,14 @@ export function CancelSubscriptionModal({
   const [reason, setReason] = useState<CancellationReason | null>(null);
   const [feedback, setFeedback] = useState("");
 
-  // Hver åbning starter forfra.
-  useEffect(() => {
-    if (isOpen) {
-      setStep("reason");
-      setReason(null);
-      setFeedback("");
-    }
-  }, [isOpen]);
+  // Behold organisationen fra åbningen, selv hvis en anden fane skifter den.
+  const [openedOrganizationId] = useState(organizationId);
 
   const secondary =
     "w-full sm:w-auto px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors";
 
   return (
-    <Modal isOpen={isOpen} onClose={onClose} title={t("title")} size="md">
+    <Modal isOpen onClose={onClose} title={t("title")} size="md">
       {step === "reason" ? (
         <div className="space-y-4">
           <fieldset>
@@ -138,7 +136,10 @@ export function CancelSubscriptionModal({
             </div>
           </div>
           {pauseAvailable && (
-            <PauseOffer organizationId={organizationId} onRequested={onClose} />
+            <PauseOffer
+              organizationId={openedOrganizationId}
+              onRequested={onClose}
+            />
           )}
           <div className="flex flex-col-reverse sm:flex-row items-center justify-between gap-3 pt-4 border-t border-gray-200 dark:border-gray-700">
             <button
@@ -157,6 +158,7 @@ export function CancelSubscriptionModal({
                 onClick={() =>
                   reason &&
                   onConfirm({
+                    organizationId: openedOrganizationId,
                     reason,
                     feedback: feedback.trim() || undefined,
                   })

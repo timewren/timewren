@@ -149,17 +149,33 @@ export function HomeQuickStart({ showProjects }: { showProjects: boolean }) {
           })}
         </ul>
       ) : (
-        <p className="mt-3 text-sm text-gray-600 dark:text-gray-400">
-          {t("empty")}{" "}
-          {showProjects && (
-            <Link
-              href="/dashboard/projects/new"
-              className="font-medium text-brand-700 hover:underline dark:text-brand-400"
+        <>
+          {!last && (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => {
+                startTimer({});
+                toast.success(tHome("welcome.timerStarted"));
+              }}
+              className="mt-3 inline-flex min-h-11 items-center gap-2 rounded-lg bg-tt-gran px-4 text-sm font-medium text-tt-paa-gran hover:bg-tt-gran-moerk disabled:cursor-not-allowed disabled:opacity-50"
             >
-              {t("createProject")}
-            </Link>
+              <Play className="h-4 w-4" aria-hidden="true" />
+              {t("title")}
+            </button>
           )}
-        </p>
+          <p className="mt-3 text-sm text-gray-600 dark:text-gray-400">
+            {t("empty")}{" "}
+            {showProjects && (
+              <Link
+                href="/dashboard/projects/new"
+                className="font-medium text-brand-700 hover:underline dark:text-brand-400"
+              >
+                {t("createProject")}
+              </Link>
+            )}
+          </p>
+        </>
       )}
     </section>
   );

@@ -195,6 +195,8 @@
     "button": "Se dine registreringer"
   },
   "endOfDay": {
+    "startTimer": "Start timeren",
+    "introFooter": "Du får dagsoversigten de første 14 dage. Du kan slå den fra i dine mailindstillinger.",
     "kicker": "Dagsoversigt",
     "footerNote": "Du modtager denne mail, fordi du har slået dagsoversigten til.",
     "button": "Se dagens registreringer"

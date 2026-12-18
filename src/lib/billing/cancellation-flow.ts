@@ -21,6 +21,7 @@ import {
  */
 export const cancelInputSchema = z
   .object({
+    organizationId: z.string().min(1).max(100).nullable(),
     reason: z.enum(CANCELLATION_REASONS),
     feedback: z
       .string()

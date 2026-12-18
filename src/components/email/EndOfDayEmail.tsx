@@ -4,6 +4,7 @@ import type { MailBrand } from "@/lib/email/mail-brand";
 import { EmailButton, EmailShell, emailText } from "./EmailShell";
 
 interface EndOfDayEmailProps {
+  introductory?: boolean;
   title: string;
   body: string;
   timeUrl: string;
@@ -14,6 +15,7 @@ interface EndOfDayEmailProps {
 
 /** Dagsoversigten, når brugeren har slået den til som mail. */
 export function EndOfDayEmail({
+  introductory,
   title,
   body,
   timeUrl,
@@ -28,11 +30,15 @@ export function EndOfDayEmail({
       preview={body}
       kicker={t("endOfDay.kicker")}
       heading={title}
-      footerNote={t("endOfDay.footerNote")}
+      footerNote={t(
+        introductory ? "endOfDay.introFooter" : "endOfDay.footerNote",
+      )}
       showSettingsLink
     >
       <Text style={emailText}>{body}</Text>
-      <EmailButton href={timeUrl}>{t("endOfDay.button")}</EmailButton>
+      <EmailButton href={timeUrl}>
+        {t(introductory ? "endOfDay.startTimer" : "endOfDay.button")}
+      </EmailButton>
     </EmailShell>
   );
 }

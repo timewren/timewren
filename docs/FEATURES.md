@@ -23,6 +23,9 @@ Fredag kl. 14 lokal tid får brugeren en pushbesked ved manglende timer i sit pr
 
 ### Timeregistrering (Time Tracking)
 
+- **Den anden arbejdsdag** - Efter den første tidsregistrering får nye brugere én mail med en genvej til timeren, hvis de ikke har registreret mere tid efter 20 til 24 timer. Falder hele tidsrummet uden for sendetiden, kommer mailen tidligst kl. 08 dansk tid. På selvhostede instanser henvises iPhone- og iPad-brugere til webappen. Det gælder også Android på selvhostet TimeTrack. På Hjem kommer forslaget om at hente timeren til telefon, computer eller browser før fakturering, indtil brugeren har registreret tid på to forskellige datoer.
+- **Dagsoversigt** - Nye brugere får som udgangspunkt en mail kl. 17 lokal tid de første 14 dage. Et valg under Indstillinger → Notifikationer gælder også efter de 14 dage. Eksisterende konti beholder deres indstillinger.
+
 - **Indbygget stopur** - Start/stop timer direkte fra opgaver og projekter med realtids visning
 - **Påmindelse om glemt timer** - Har stopuret kørt i 10 timer, viser timerbjælken én venlig påmindelse med en knap til at stoppe det (én gang pr. timer). Varigheden er den, serveren har bekræftet efter seneste genindlæsning eller fokus, så en gammel fane ikke advarer om en timer, der lige er startet et andet sted
 - **Manuel timeoprettelse** - Tilføj timer manuelt med dato, fra/til tidspunkt, beskrivelse og kunde/projekt

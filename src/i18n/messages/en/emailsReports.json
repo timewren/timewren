@@ -195,6 +195,8 @@
     "button": "See your time entries"
   },
   "endOfDay": {
+    "startTimer": "Start the timer",
+    "introFooter": "You’ll get this daily summary for your first 14 days. You can turn it off in your email settings.",
     "kicker": "Daily summary",
     "footerNote": "You are receiving this email because you turned on the daily summary.",
     "button": "See today's time entries"

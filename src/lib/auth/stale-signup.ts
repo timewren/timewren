@@ -13,7 +13,8 @@
  *   telefonnummer (SMS-konti logger ind uden mailbekræftelse);
  * - dens eneste login er adgangskode (ingen OAuth, passkey eller 2FA);
  * - ingen række i nogen tabel peger på kontoen (FK mod "user".id), bortset fra
- *   adgangskode-login og medlemskaber. Det udelukker sessioner, tid,
+ *   adgangskode-login, medlemskaber og urørte mailindstillinger fra signup.
+ *   Det udelukker sessioner, tid,
  *   abonnementer, API-nøgler, kunder osv. uden en liste, der kan forælde;
  * - hvert medlemskab er det automatisk oprettede workspace (metadata.type
  *   freelance) uden andre medlemmer og uden rækker i nogen tabel ud over
@@ -34,8 +35,8 @@ import { isWrongBrand } from "./host-auth";
 type Db = typeof defaultDb;
 type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
 
-/** Tabeller der må pege på kontoen: adgangskode-login og medlemskab. */
-const USER_REFS_ALLOWED = new Set(["account", "members"]);
+/** Referencer, der kontrolleres særskilt nedenfor. */
+const USER_REFS_ALLOWED = new Set(["account", "members", "email_preferences"]);
 /** Tabeller der må pege på workspacet: det, signup selv opretter. */
 const ORG_REFS_ALLOWED = new Set(["members", "organization_modules"]);
 
@@ -107,6 +108,18 @@ export async function removeStaleOtherBrandSignup(
        LIMIT 1
     `)) as unknown[];
     if (otherLogin) return false;
+
+    // Signup skriver NULL til den midlertidige påmindelse. Lås rækken,
+    // så et samtidigt valg ikke kan blive slettet efter kontrollen.
+    const [prefs] = (await tx.execute(sql`
+      SELECT (end_of_day_enabled IS NULL AND created_at = updated_at
+              AND organization_id IS NULL AND last_inactivity_email_sent_at IS NULL) AS untouched
+        FROM email_preferences
+       WHERE user_id = ${user.id}
+         FOR UPDATE
+    `)) as unknown as { untouched: boolean }[];
+    if (prefs && !prefs.untouched) return false;
+
     if (
       (await referencingTables(tx, '"user"', user.id, USER_REFS_ALLOWED))
         .length > 0

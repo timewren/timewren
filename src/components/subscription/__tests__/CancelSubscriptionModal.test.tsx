@@ -61,11 +61,15 @@ const button = (text: string) => {
   return b as HTMLButtonElement;
 };
 
-function render(pauseAvailable: boolean, onConfirm = vi.fn()) {
+function render(
+  pauseAvailable: boolean,
+  onConfirm = vi.fn(),
+  organizationId = "org-a",
+) {
   act(() =>
     root.render(
       <CancelSubscriptionModal
-        organizationId="org-a"
+        organizationId={organizationId}
         isOpen
         onClose={() => {}}
         periodEnd="1. marts 2027"
@@ -103,17 +107,21 @@ describe("opsigelse med årsag", () => {
     expect(button("next").disabled).toBe(false);
     act(() => button("next").click());
 
+    // En genindlæsning af abonnementsdata må ikke flytte opsigelsen.
+    render(true, onConfirm, "org-b");
+
     // Tilbudstrinnet: Gratis forklares, og først her kan man bekræfte.
     expect(document.body.textContent).toContain("freeTitle");
     expect(document.body.textContent).toContain("freeBody");
     act(() => button("confirm").click());
     expect(onConfirm).toHaveBeenCalledWith({
+      organizationId: "org-a",
       reason: "missing_features",
       feedback: "Mangler API",
     });
   });
 
-  it("uden fritekst sendes kun årsagen", () => {
+  it("uden fritekst sendes organisation og årsag", () => {
     const onConfirm = render(false);
     act(() =>
       (
@@ -122,7 +130,10 @@ describe("opsigelse med årsag", () => {
     );
     act(() => button("next").click());
     act(() => button("confirm").click());
-    expect(onConfirm).toHaveBeenCalledWith({ reason: "unused" });
+    expect(onConfirm).toHaveBeenCalledWith({
+      organizationId: "org-a",
+      reason: "unused",
+    });
   });
 
   it("pause tilbydes kun, når den er mulig, og sender det valgte antal måneder", () => {

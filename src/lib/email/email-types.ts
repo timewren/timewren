@@ -38,6 +38,7 @@ export const EMAIL_TYPES = [
   "drip_win_back_30",
   "drip_win_back_60",
   // Aktivering (#91/#175): adfærdstriggede, én gang pr. bruger
+  "drip_day_two",
   "drip_no_time_48h",
   "drip_time_no_invoice",
   "drip_client_no_klippekort",
@@ -126,6 +127,7 @@ export const EMAIL_TYPE_AUDIENCE = {
   drip_klippekort_tips: "personal",
   drip_win_back_30: "personal",
   drip_win_back_60: "personal",
+  drip_day_two: "personal",
   drip_no_time_48h: "personal",
   drip_time_no_invoice: "personal",
   drip_client_no_klippekort: "personal",

@@ -3,7 +3,9 @@
 import { ArrowRight, Receipt, Ticket } from "lucide-react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
+import { useBrand } from "@/components/BrandContext";
 import { formatDuration } from "@/lib/format";
+import { isTimeTrackCloud } from "@/lib/marketing-guard";
 import { activationNudge } from "@/lib/onboarding/activation";
 import { trpc } from "@/providers/trpc-provider";
 
@@ -27,6 +29,7 @@ export function HomeSignals({
   canManageTeam: boolean;
 }) {
   "use memo";
+  const brand = useBrand();
   const t = useTranslations("home.signals");
   const tHome = useTranslations("home");
   const units = {
@@ -48,6 +51,8 @@ export function HomeSignals({
   );
   const nudge = activation
     ? activationNudge({
+        brand: brand.id === "timewren" ? "timewren" : "timetrack",
+        cloud: isTimeTrackCloud(),
         primaryUse: activation.primaryUse,
         facts: activation,
         showInvoicing,
@@ -59,7 +64,8 @@ export function HomeSignals({
 
   const lowCount = showKlippekort ? (lowBalance?.length ?? 0) : 0;
   const unbilledHours = showInvoicing ? (unbilled?.hours ?? 0) : 0;
-  const showUnbilled = unbilledHours >= UNBILLED_MIN_HOURS;
+  const showUnbilled =
+    activation?.hasTwoEntryDays && unbilledHours >= UNBILLED_MIN_HOURS;
 
   if (lowCount === 0 && !showUnbilled && !nudge) return null;
 

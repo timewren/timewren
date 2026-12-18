@@ -13,12 +13,16 @@ vi.mock("@/lib/cron/get-user-org", () => ({
 vi.mock("@/lib/utils/sentry", () => ({ captureRouteError: vi.fn() }));
 vi.mock("@/lib/onboarding/activation", async (orig) => ({
   ...(await orig<typeof import("@/lib/onboarding/activation")>()),
-  isWithinDripSendWindow: () => true,
   pickActivationDrip: () => null,
 }));
 
 const DAY = 86_400_000;
 const h = vi.hoisted(() => ({
+  query: undefined as { sql: string; params: unknown[] } | undefined,
+  limit: 0,
+  entryHours: [] as number[],
+  optedOut: false,
+  sentTypes: [] as string[],
   org: vi.fn(),
   welcome: vi.fn(),
   pending: false,
@@ -51,9 +55,22 @@ vi.mock("@/lib/db", async () => {
               signupReminders: h.verified && !h.pending ? null : 0,
               createdAt: new Date(Date.now() - h.signupDaysAgo * DAY),
             },
-            prefs: null,
+            prefs: h.optedOut ? { dripEmails: false } : null,
           },
         ];
+      if (table === schema.sentEmails)
+        return h.sentTypes.map((emailType) => ({
+          emailType,
+          sentAt: new Date(Date.now() - DAY),
+        }));
+      if (
+        table === schema.timeEntries &&
+        selection &&
+        "entryCreatedAt" in selection
+      )
+        return h.entryHours.map((hours) => ({
+          entryCreatedAt: new Date(Date.now() - hours * 3600000),
+        }));
       if (table === schema.sessions)
         return [{ createdAt: new Date(Date.now() - h.lastSeenDaysAgo * DAY) }];
       if (selection?.isTest && table) {
@@ -67,6 +84,21 @@ vi.mock("@/lib/db", async () => {
       { from: (t: unknown) => chain(t, selection) } as Record<string, unknown>,
     );
     for (const m of ["where", "orderBy", "limit", "leftJoin"]) c[m] = () => c;
+    if (table === schema.users)
+      c.where = (filter?: import("drizzle-orm").SQL) => {
+        h.query = filter && new PgDialect().sqlToQuery(filter);
+        return c;
+      };
+    if (
+      table === schema.timeEntries &&
+      selection &&
+      "entryCreatedAt" in selection
+    ) {
+      c.limit = (limit: number) => {
+        h.limit = limit;
+        return c;
+      };
+    }
     return c;
   };
   return {
@@ -93,6 +125,7 @@ vi.mock("@/lib/email/drip", () => {
     sent.names.push(name);
   };
   return {
+    sendDripDayTwoEmail: fn("dayTwo"),
     sendDripAiFeaturesEmail: fn("ai"),
     sendDripClientNoKlippekortEmail: fn("clientNoKlippekort"),
     sendDripExtensionTipsEmail: fn("extension"),
@@ -125,7 +158,15 @@ const run = () =>
 
 describe("drip-emails billing-grene", () => {
   beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-12-18T08:00:00Z"));
+    h.query = undefined;
+    h.limit = 0;
+    h.entryHours = [];
+    h.optedOut = false;
+    h.sentTypes = [];
     h.org.mockReset().mockImplementation(async () => h.primaryOrg);
+    h.welcome.mockReset();
     h.pending = false;
     h.verified = true;
     h.remind.mockReset().mockResolvedValue(true);
@@ -140,7 +181,101 @@ describe("drip-emails billing-grene", () => {
     vi.stubEnv("STRIPE_SECRET_KEY", "");
     vi.stubEnv("STORE_BILLING_ENABLED", "");
   });
-  afterEach(() => vi.unstubAllEnvs());
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllEnvs();
+  });
+
+  it.each([
+    [19.99, false, false, false, false],
+    [20, false, false, false, true],
+    [24, false, false, false, true],
+    [24.01, false, false, false, false],
+    [22, true, false, false, false],
+    [22, false, true, false, false],
+    [22, false, false, true, false],
+  ] as const)(
+    "first entry %ih ago, second %s, opted out %s, sent %s",
+    async (hours, second, optedOut, alreadySent, expected) => {
+      h.signupDaysAgo = 2;
+      h.lastSeenDaysAgo = 1;
+      h.entryHours = second ? [hours, 1] : [hours];
+      h.sentTypes = alreadySent ? ["drip_day_two"] : ["drip_welcome"];
+      h.optedOut = optedOut;
+      await run();
+      expect(sent.names).toEqual(expected ? ["dayTwo"] : []);
+    },
+  );
+
+  it.each(["2026-12-18T08:00:00Z", "2026-07-18T07:00:00Z"])(
+    "runs lifecycle mail at 09 Copenhagen only (%s)",
+    async (date) => {
+      vi.stubEnv("STRIPE_SECRET_KEY", "sk_test_x");
+      h.lastSeenDaysAgo = 1;
+      h.signupDaysAgo = 12;
+      vi.setSystemTime(new Date(date));
+      await run();
+      expect(sent.names).toEqual(["upgradeReminder"]);
+      vi.setSystemTime(new Date(`${date.slice(0, 10)}T09:00:00Z`));
+      await run();
+      expect(sent.names).toEqual(["upgradeReminder"]);
+    },
+  );
+
+  it("catches a 06:30 entry only when sending reopens at 08 Copenhagen", async () => {
+    h.signupDaysAgo = 2;
+    h.entryHours = [24.5];
+    vi.setSystemTime(new Date("2026-12-18T06:00:00Z"));
+    await run();
+    expect(sent.names).toEqual([]);
+    h.entryHours = [25.5];
+    vi.setSystemTime(new Date("2026-12-18T07:00:00Z"));
+    await run();
+    expect(sent.names).toEqual(["dayTwo"]);
+    expect(h.query?.params).toEqual([
+      "2026-12-16T22:00:00.000Z",
+      "2026-12-17T11:00:00.000Z",
+    ]);
+    h.entryHours = [26.5];
+    vi.setSystemTime(new Date("2026-12-18T08:00:00Z"));
+    await run();
+    expect(sent.names).toEqual(["dayTwo"]);
+  });
+
+  it("only checks day two on the additional hourly ticks", async () => {
+    vi.setSystemTime(new Date("2026-12-18T14:00:00Z"));
+    h.signupDaysAgo = 3;
+    h.lastSeenDaysAgo = 1;
+    h.entryHours = [21];
+    await run();
+    expect(sent.names).toEqual(["dayTwo"]);
+    expect(h.query?.sql.replace(/\s+/g, " ").trim()).toBe(
+      'exists ( select 1 from "time_entries" where "time_entries"."user_id" = "user"."id" and "time_entries"."created_at" between $1 and $2 )',
+    );
+    expect(h.query?.params).toEqual([
+      "2026-12-17T14:00:00.000Z",
+      "2026-12-17T18:00:00.000Z",
+    ]);
+    expect(h.limit).toBe(2);
+    h.entryHours = [21, 1];
+    await run();
+    expect(sent.names).toEqual(["dayTwo"]);
+  });
+
+  it.each([true, false])(
+    "leaves pending signup mail to the daily run (verified: %s)",
+    async (verified) => {
+      vi.setSystemTime(new Date("2026-12-18T10:00:00Z"));
+      h.verified = verified;
+      h.pending = true;
+      h.signupDaysAgo = 1;
+      h.entryHours = [21];
+      await run();
+      expect(h.remind).not.toHaveBeenCalled();
+      expect(h.welcome).not.toHaveBeenCalled();
+      expect(sent.names).toEqual([]);
+    },
+  );
 
   it("retries a pending welcome before later drips", async () => {
     h.pending = true;

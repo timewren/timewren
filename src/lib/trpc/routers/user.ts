@@ -36,6 +36,7 @@ import {
 } from "@/lib/email/inbound";
 import { resolveFeatureFlags } from "@/lib/feature-flags";
 import { fridayPreference } from "@/lib/notifications/friday-preferences";
+import { endOfDayEnabled } from "@/lib/onboarding/end-of-day";
 import { canViewAllOrgTime } from "@/lib/permissions/server";
 import { START_PAGE_HREFS, type StartPageHref } from "@/lib/start-page";
 import { isStartPageAccessible } from "@/lib/start-page.server";
@@ -761,7 +762,13 @@ export const userRouter = router({
       prefs = newPrefs;
     }
 
-    return prefs;
+    return {
+      ...prefs,
+      endOfDayEnabled: endOfDayEnabled(
+        prefs.endOfDayEnabled,
+        ctx.session.user.createdAt,
+      ),
+    };
   }),
 
   // Update email preferences

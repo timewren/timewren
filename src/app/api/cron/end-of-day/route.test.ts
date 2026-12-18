@@ -1,7 +1,8 @@
-import type { SQL } from "drizzle-orm";
-import { PgDialect } from "drizzle-orm/pg-core";
+import { eq, type SQL } from "drizzle-orm";
+import { type PgColumn, PgDialect } from "drizzle-orm/pg-core";
+import { drizzle } from "drizzle-orm/pg-proxy";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { users } from "@/lib/db/schema";
+import { emailPreferences, users } from "@/lib/db/schema";
 
 /**
  * Dagsoversigten følger modtagerens brand (users.brand): afsender, links og
@@ -17,6 +18,8 @@ vi.mock("@/lib/cron/log-cron-run", () => ({
 const h = vi.hoisted(() => ({
   sent: [] as Array<Record<string, unknown>>,
   brand: "timewren" as string | null,
+  ageDays: 1,
+  choice: true as boolean | null,
   usersSelect: undefined as unknown,
   usersWhere: undefined as unknown,
 }));
@@ -55,13 +58,15 @@ vi.mock("@/lib/db", () => {
                   {
                     user: {
                       id: "u1",
+                      createdAt: new Date(Date.now() - h.ageDays * 86400000),
+                      emailVerified: true,
                       email: "a@example.com",
                       brand: h.brand,
                       locale: null,
                       timezone: "Europe/Copenhagen",
                     },
                     prefs: {
-                      endOfDayEnabled: true,
+                      endOfDayEnabled: h.choice,
                       endOfDayTime: "17:00",
                       quietHoursEnabled: false,
                     },
@@ -102,6 +107,8 @@ const run = () =>
 describe("end-of-day cron: mailbrand", () => {
   beforeEach(() => {
     h.sent = [];
+    h.choice = true;
+    h.ageDays = 1;
     vi.useFakeTimers({ toFake: ["Date"] });
     // 17:05 i København (vintertid, UTC+1).
     vi.setSystemTime(new Date("2026-11-09T16:05:00Z"));
@@ -110,6 +117,22 @@ describe("end-of-day cron: mailbrand", () => {
   afterEach(() => {
     vi.useRealTimers();
     vi.unstubAllEnvs();
+  });
+
+  it.each([
+    [null, 13.99, true],
+    [null, 14, false],
+    [false, 1, false],
+    [true, 20, true],
+  ] as const)("choice %s after %s days", async (choice, days, expected) => {
+    h.choice = choice;
+    h.ageDays = days;
+    await run();
+    expect(h.sent).toHaveLength(expected ? 1 : 0);
+    if (expected && choice === null) {
+      expect(h.sent[0].html).toContain("/dashboard#hjem-hurtigstart");
+      expect(h.sent[0].text).toContain("Start timeren");
+    }
   });
 
   it("TimeWren-konto: TimeWren-afsender og links, intet TimeTrack", async () => {
@@ -151,11 +174,28 @@ describe("end-of-day cron: brugerscanningen (#1115)", () => {
     const fields = h.usersSelect as { user: Record<string, unknown> };
     expect(Object.keys(fields.user).sort()).toEqual([
       "brand",
+      "createdAt",
       "email",
+      "emailVerified",
       "id",
       "locale",
       "timezone",
     ]);
+  });
+
+  it("keeps a null choice distinct from a missing preference row in Drizzle", async () => {
+    await run();
+    const { prefs } = h.usersSelect as { prefs: Record<string, PgColumn> };
+    const row = Object.values(prefs).map((column) =>
+      column === emailPreferences.userId ? "u1" : null,
+    );
+    const proxy = drizzle(async () => ({ rows: [row, row.map(() => null)] }));
+    const [signup, missing] = await proxy
+      .select({ prefs })
+      .from(users)
+      .leftJoin(emailPreferences, eq(users.id, emailPreferences.userId));
+    expect(signup.prefs?.endOfDayEnabled).toBeNull();
+    expect(missing.prefs).toBeNull();
   });
 
   it("udelukker i SQL brugere uden aktiv dagsoversigt (mail eller kanal)", async () => {

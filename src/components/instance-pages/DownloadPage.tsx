@@ -9,10 +9,15 @@ import {
 } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { getTranslations } from "next-intl/server";
 import { Footer } from "@/components/Footer";
 import { AppStoreBadge } from "@/components/marketing/AppStoreBadge";
 import { Navigation } from "@/components/Navigation";
-import { androidApkUrl, playStoreUrl } from "@/lib/app-stores";
+import {
+  androidApkUrl,
+  androidStoreAppWorksHere,
+  playStoreUrl,
+} from "@/lib/app-stores";
 import { brand } from "@/lib/brand";
 import { getBrandId } from "@/lib/brand-id";
 import { appLinkHref, getMarketingUrl } from "@/lib/config";
@@ -89,22 +94,13 @@ const ANDROID_APK_BODY =
 const ANDROID_SELFHOST_BODY =
   "Start og stop timeren, skriv tid ind for tidligere dage, og se ugens og månedens timer. Appen i Google Play kan forbinde til denne server.";
 
-/**
- * Only the TimeWren Android app can sign in to another server (README, Apps);
- * a self-hosted TimeTrack instance offers the web app, as for iOS.
- */
-function androidStoreAppWorksHere(): boolean {
-  return isTimeTrackCloud() || getBrandId() === "timewren";
-}
-
-function platformBody(target: DownloadTarget): string {
+function platformBody(target: DownloadTarget, androidWebBody: string): string {
   if (target !== "android") return PLATFORMS[target].body;
   const brandId = getBrandId();
-  if (!isTimeTrackCloud() && brandId === "timewren" && playStoreUrl(brandId)) {
-    return ANDROID_SELFHOST_BODY;
-  }
-  if (playStoreUrl(brandId) && androidStoreAppWorksHere()) {
-    return ANDROID_LIVE_BODY;
+  if (playStoreUrl(brandId)) {
+    const cloud = isTimeTrackCloud();
+    if (!androidStoreAppWorksHere(brandId, cloud)) return androidWebBody;
+    return cloud ? ANDROID_LIVE_BODY : ANDROID_SELFHOST_BODY;
   }
   if (androidApkUrl(brandId)) return ANDROID_APK_BODY;
   return PLATFORMS.android.body;
@@ -167,7 +163,7 @@ function Actions({
     case "android": {
       const play = playStoreUrl(storeBrand);
       const apk = androidApkUrl(storeBrand);
-      if (play && !androidStoreAppWorksHere()) {
+      if (play && !androidStoreAppWorksHere(storeBrand, isTimeTrackCloud())) {
         return (
           <p className="text-sm text-slate-600">
             Appen i Google Play virker med {brand.name} Cloud og kan endnu ikke
@@ -244,9 +240,10 @@ function Actions({
  * gitteret nedenunder, så et forkert gæt ikke låser nogen ude.
  */
 export default async function DownloadPage() {
-  const [device, installers] = await Promise.all([
+  const [device, installers, t] = await Promise.all([
     requestDevice(),
     getDesktopInstallers(getBrandId()),
+    getTranslations({ locale: "da", namespace: "chrome.instance" }),
   ]);
   const featured = featuredTarget(device);
   const heading =
@@ -320,7 +317,7 @@ export default async function DownloadPage() {
               </h2>
             </div>
             <p className="mb-6 max-w-xl text-slate-700">
-              {platformBody(featured)}
+              {platformBody(featured, t("androidWebBody"))}
             </p>
             <Actions target={featured} installers={installers} featured />
             {isDesktop && installers.version ? (
@@ -372,7 +369,7 @@ export default async function DownloadPage() {
                     </h3>
                   </div>
                   <p className="text-sm text-slate-600">
-                    {platformBody(target)}
+                    {platformBody(target, t("androidWebBody"))}
                   </p>
                   <div className="mt-auto pt-2">
                     <Actions target={target} installers={installers} />

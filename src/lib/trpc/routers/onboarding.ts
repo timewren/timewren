@@ -1,5 +1,6 @@
 // Onboarding/subscription is per-user
-import { and, eq, ne } from "drizzle-orm";
+
+import { and, eq, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import { st, tr } from "@/i18n/server-text";
 import { isCheckoutAvailableForUser } from "@/lib/billing/brand-billing";
@@ -34,6 +35,7 @@ import {
   hasDemoData,
   seedDemoData,
 } from "@/lib/demo/seed-demo-data";
+import { detectDevice } from "@/lib/device-detect";
 import { formatPeppolId, parsePeppolId } from "@/lib/einvoice/identifiers";
 import { decideVat } from "@/lib/invoices/vat-default";
 import { grantEnterpriseForTierSafe } from "@/lib/modules/plan-grants";
@@ -99,12 +101,11 @@ export const onboardingRouter = router({
     return progress ?? null;
   }),
 
-  // Aktiveringsstatus til dashboardets trial-checklist — fire billige
-  // eksistens-tjek (limit 1) i stedet for at hente hele lister.
+  // Keep the org checklist separate from the member’s own tracking days.
   activationStatus: protectedProcedure.query(async ({ ctx }) => {
     const userId = ctx.session.user.id;
 
-    const [client, timeEntry, pkg, invoice, progress, teammate] =
+    const [client, timeEntry, pkg, invoice, progress, teammate, ownDays] =
       await Promise.all([
         ctx.db.query.clients.findFirst({
           where: ctx.orgId
@@ -143,9 +144,24 @@ export const onboardingRouter = router({
               columns: { id: true },
             })
           : Promise.resolve(undefined),
+        ctx.db
+          .selectDistinct({ day: sql<string>`${timeEntries.date}::date` })
+          .from(timeEntries)
+          .where(
+            and(
+              eq(timeEntries.userId, userId),
+              ctx.orgId ? eq(timeEntries.organizationId, ctx.orgId) : undefined,
+            ),
+          )
+          .limit(2),
       ]);
 
     return {
+      device: detectDevice(
+        ctx.headers?.get("user-agent"),
+        ctx.headers?.get("sec-ch-ua-platform"),
+      ).platform,
+      hasTwoEntryDays: ownDays.length === 2,
       hasClient: !!client,
       hasTimeEntry: !!timeEntry,
       hasKlippekort: !!pkg,

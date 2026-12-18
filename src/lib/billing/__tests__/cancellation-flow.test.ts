@@ -22,9 +22,20 @@ describe("cancel-input", () => {
     });
   });
 
+  it("kræver den viste organisation, når klienten sender en årsag", () => {
+    expect(() => cancelInputSchema.parse({ reason: "unused" })).toThrow();
+    const input = { organizationId: null, reason: "unused" };
+    expect(cancelInputSchema.parse(input)).toEqual(input);
+  });
+
   it("årsag skal være kendt", () => {
-    expect(() => cancelInputSchema.parse({ reason: "nope" })).toThrow();
-    expect(cancelInputSchema.parse({ reason: "unused" })).toEqual({
+    expect(() =>
+      cancelInputSchema.parse({ organizationId: null, reason: "nope" }),
+    ).toThrow();
+    expect(
+      cancelInputSchema.parse({ organizationId: "org-a", reason: "unused" }),
+    ).toEqual({
+      organizationId: "org-a",
       reason: "unused",
     });
   });
@@ -32,7 +43,11 @@ describe("cancel-input", () => {
   it("årsag, trimmet fritekst og tidspunkt gemmes", () => {
     expect(
       cancellationReasonFields(
-        { reason: "too_expensive", feedback: "  For dyrt for mig  " },
+        {
+          organizationId: null,
+          reason: "too_expensive",
+          feedback: "  For dyrt for mig  ",
+        },
         now,
       ),
     ).toEqual({
@@ -41,8 +56,10 @@ describe("cancel-input", () => {
       cancellationReasonAt: now,
     });
     expect(
-      cancellationReasonFields({ reason: "other", feedback: "   " }, now)
-        .cancellationFeedback,
+      cancellationReasonFields(
+        { organizationId: null, reason: "other", feedback: "   " },
+        now,
+      ).cancellationFeedback,
     ).toBeNull();
   });
 });

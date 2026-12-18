@@ -77,6 +77,12 @@
   "signals": {
     "label": "Kræver opmærksomhed",
     "nudge": {
+      "web-android": "Brug timeren i browseren på Android",
+      "web-ios": "Brug timeren i browseren på iPhone og iPad",
+      "install-ios": "Hent appen til iPhone og iPad",
+      "install-android": "Se mulighederne for Android",
+      "install-desktop": "Hent timeren til din computer",
+      "install-extension": "Hent timeren til Chrome",
       "first-invoice": "Lav din første faktura ud fra din tid",
       "first-client": "Opret den kunde, klippekortet skal høre til",
       "first-klippekort": "Opret dit første klippekort",

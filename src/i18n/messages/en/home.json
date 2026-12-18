@@ -77,6 +77,12 @@
   "signals": {
     "label": "Needs attention",
     "nudge": {
+      "web-android": "Use the timer in your browser on Android",
+      "web-ios": "Use the timer in your browser on iPhone and iPad",
+      "install-ios": "Get the iPhone and iPad app",
+      "install-android": "See Android options",
+      "install-desktop": "Get the desktop timer",
+      "install-extension": "Get the timer for Chrome",
       "first-invoice": "Create your first invoice from your time",
       "first-client": "Create the client the prepaid package belongs to",
       "first-klippekort": "Create your first prepaid package",

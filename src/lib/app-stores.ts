@@ -11,6 +11,9 @@
  * App Store URLs have no country segment (/us/), so Apple sends visitors to
  * their own store.
  */
+export const EXTENSION_URL =
+  "https://chromewebstore.google.com/detail/omfnfamlmdfaobhcphdfhcnihcllekof";
+
 export type StoreBrand = "timetrack" | "timewren";
 
 interface StoreApp {
@@ -44,6 +47,11 @@ export const STORE_APPS: Record<StoreBrand, StoreApp> = {
 
 export function appStoreUrl(brand: StoreBrand): string {
   return `https://apps.apple.com/app/id${STORE_APPS[brand].appStoreId}`;
+}
+
+/** Only the TimeWren Android app can sign in to a self-hosted server. */
+export function androidStoreAppWorksHere(brand: StoreBrand, cloud: boolean) {
+  return cloud || brand === "timewren";
 }
 
 /** The Play listing, or undefined while the brand's Android app is not public. */

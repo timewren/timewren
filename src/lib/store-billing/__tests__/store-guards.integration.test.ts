@@ -96,6 +96,7 @@ import { GET as trialExpireGET } from "@/app/api/cron/trial-expire/route";
 import { GET as trialReminderGET } from "@/app/api/cron/trial-reminder/route";
 import { POST as appStorePOST } from "@/app/api/webhooks/app-store/route";
 import { POST as googlePlayPOST } from "@/app/api/webhooks/google-play/route";
+import { tr } from "@/i18n/server-text";
 import { alunta } from "@/lib/alunta";
 import * as schema from "@/lib/db/schema";
 import {
@@ -414,6 +415,21 @@ describe.skipIf(!TEST_DATABASE_URL)(
           ...STORE,
           storeOriginalTransactionId: "otx-u",
         });
+      });
+
+      it("afviser en opsigelse fra en anden organisation før butikstjekket", async () => {
+        const caller = callerFor(subscriptionRouter, "u-butik");
+        const message = await tr(
+          "serverErrors",
+          "subscription.organizationChanged",
+        );
+        await expect(
+          caller.cancel({ organizationId: "org-a", reason: "unused" }),
+        ).rejects.toMatchObject({
+          code: "CONFLICT",
+          message,
+        });
+        expect(alunta.subscriptions.cancel).not.toHaveBeenCalled();
       });
 
       it("Alunta-mutationer afvises med CONFLICT for en butiksrække", async () => {

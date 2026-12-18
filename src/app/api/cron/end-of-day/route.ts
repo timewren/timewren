@@ -1,4 +1,4 @@
-import { and, eq, gte, lte, or, sql } from "drizzle-orm";
+import { and, eq, gt, gte, isNotNull, isNull, lte, or, sql } from "drizzle-orm";
 import { createElement } from "react";
 import { EndOfDayEmail } from "@/components/email/EndOfDayEmail";
 import { toIntlLocale } from "@/i18n/format-locale";
@@ -28,6 +28,10 @@ import {
   sendPushNotification,
 } from "@/lib/notifications/push";
 import { decryptChannelWebhooks } from "@/lib/notifications/webhook-secrets";
+import {
+  endOfDayEnabled,
+  REMINDER_PERIOD_MS,
+} from "@/lib/onboarding/end-of-day";
 import { captureRouteError } from "@/lib/utils/sentry";
 
 // Cron schedule: */15 * * * * (Every 15 minutes, checks user's endOfDayTime)
@@ -43,12 +47,16 @@ export const GET = withCronLogging("end-of-day", async (_request) => {
     .select({
       user: {
         id: users.id,
+        createdAt: users.createdAt,
+        emailVerified: users.emailVerified,
         email: users.email,
         timezone: users.timezone,
         locale: users.locale,
         brand: users.brand,
       },
       prefs: {
+        // Drizzle uses the first selected column to detect a missing LEFT JOIN.
+        userId: emailPreferences.userId,
         endOfDayEnabled: emailPreferences.endOfDayEnabled,
         endOfDayTime: emailPreferences.endOfDayTime,
         quietHoursEnabled: emailPreferences.quietHoursEnabled,
@@ -61,6 +69,12 @@ export const GET = withCronLogging("end-of-day", async (_request) => {
     .where(
       or(
         eq(emailPreferences.endOfDayEnabled, true),
+        and(
+          isNotNull(emailPreferences.userId),
+          isNull(emailPreferences.endOfDayEnabled),
+          eq(users.emailVerified, true),
+          gt(users.createdAt, new Date(now.getTime() - REMINDER_PERIOD_MS)),
+        ),
         sql`exists (select 1 from ${notificationChannels} where ${notificationChannels.userId} = ${users.id} and ${notificationChannels.isEnabled} = true and ${notificationChannels.sendEndOfDay} = true)`,
       ),
     );
@@ -108,7 +122,10 @@ export const GET = withCronLogging("end-of-day", async (_request) => {
     }
 
     // Check if user has any end-of-day channel OR email enabled
-    const hasEmailEnabled = prefs?.endOfDayEnabled === true;
+    const introductory = prefs?.endOfDayEnabled === null;
+    const hasEmailEnabled =
+      (!introductory || user.emailVerified) &&
+      endOfDayEnabled(prefs?.endOfDayEnabled, user.createdAt, now);
 
     // Get Discord/Slack/push channels with end-of-day enabled
     const channels = await db
@@ -278,7 +295,10 @@ export const GET = withCronLogging("end-of-day", async (_request) => {
                   createElement(EndOfDayEmail, {
                     title,
                     body,
-                    timeUrl: `${appUrl}/dashboard/time`,
+                    introductory,
+                    timeUrl: introductory
+                      ? `${appUrl}/dashboard#hjem-hurtigstart`
+                      : `${appUrl}/dashboard/time`,
                     locale,
                     mailBrand: mb,
                   }),

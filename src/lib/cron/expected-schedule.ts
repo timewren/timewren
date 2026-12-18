@@ -30,7 +30,7 @@ export const EXPECTED_INTERVAL_MINUTES: Record<string, number> = {
   // Månedsbudget: 80/100 %-advarsler pr. projekt (#592)
   "budget-alerts": 24 * 60,
   "deadline-alerts": 24 * 60,
-  "drip-emails": 24 * 60,
+  "drip-emails": 60,
   "inactivity-check": 24 * 60,
   dunning: 24 * 60,
   "ai-suggestions": 24 * 60, // Mon–Fri

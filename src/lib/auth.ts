@@ -1344,6 +1344,17 @@ const authOptions = defineOptions((b: BrandAuthParams) => ({
           return { data: stamped };
         },
         after: async (user, context) => {
+          // Fresh signups only. Null means "use the temporary default" until
+          // the user explicitly chooses on or off. Never overwrite a choice.
+          try {
+            await db
+              .insert(schema.emailPreferences)
+              .values({ userId: user.id, endOfDayEnabled: null })
+              .onConflictDoNothing();
+          } catch {
+            console.error("Could not initialise signup reminders");
+          }
+
           // SMS verification also signs in existing users. Only a new insert
           // can confirm signup, and only after the caller has proved ownership.
           if (context?.path === "/phone-number/verify") {

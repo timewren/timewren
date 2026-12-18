@@ -1,3 +1,12 @@
+import {
+  androidStoreAppWorksHere,
+  appStoreUrl,
+  EXTENSION_URL,
+  playStoreUrl,
+  type StoreBrand,
+} from "@/lib/app-stores";
+import type { DevicePlatform } from "@/lib/device-detect";
+
 /**
  * Aktivering (#91, med #173 timer-first og #175 adfærdsdrip).
  *
@@ -57,6 +66,8 @@ export function welcomeCardState(params: {
 }
 
 export interface ActivationFacts {
+  hasTwoEntryDays: boolean;
+  device?: DevicePlatform;
   /** Org'en har andre medlemmer end brugeren selv. */
   hasTeammates?: boolean;
   hasClient: boolean;
@@ -66,17 +77,27 @@ export interface ActivationFacts {
 }
 
 export interface HomeNudge {
-  key: "first-invoice" | "first-client" | "first-klippekort" | "invite-team";
-  label: string;
+  key:
+    | "web-ios"
+    | "web-android"
+    | "install-ios"
+    | "install-android"
+    | "install-desktop"
+    | "install-extension"
+    | "first-invoice"
+    | "first-client"
+    | "first-klippekort"
+    | "invite-team";
   href: string;
 }
 
 /**
  * Ét roligt "næste skridt" på Hjem ud fra velkomstsvaret. Kun når der er
- * noget at gøre, og kun for funktioner planen har. "time" (eller intet svar)
- * giver ingen ekstra signaler — så er Hjem bare tidsregistrering.
+ * noget at gøre. Installation går forud for fakturering de første dage.
  */
 export function activationNudge(params: {
+  brand?: StoreBrand;
+  cloud: boolean;
   primaryUse: PrimaryUse | null;
   facts: ActivationFacts;
   showInvoicing: boolean;
@@ -85,13 +106,37 @@ export function activationNudge(params: {
   canManageTeam: boolean;
 }): HomeNudge | null {
   const { primaryUse, facts } = params;
+  if (
+    !facts.hasTwoEntryDays &&
+    primaryUse !== "team" &&
+    primaryUse !== "klippekort"
+  ) {
+    const brand = params.brand ?? "timetrack";
+    switch (facts.device) {
+      case "ios":
+        if (!params.cloud)
+          return { key: "web-ios", href: "/dashboard#hjem-hurtigstart" };
+        return { key: "install-ios", href: appStoreUrl(brand) };
+      case "android":
+        if (!androidStoreAppWorksHere(brand, params.cloud))
+          return { key: "web-android", href: "/dashboard#hjem-hurtigstart" };
+        return {
+          key: "install-android",
+          href: playStoreUrl(brand) ?? "/download",
+        };
+      case "windows":
+      case "mac":
+        return { key: "install-desktop", href: "/download" };
+      default:
+        return { key: "install-extension", href: EXTENSION_URL };
+    }
+  }
   switch (primaryUse) {
     case "invoicing":
       if (!params.showInvoicing || facts.hasInvoice) return null;
       if (!facts.hasTimeEntry) return null; // velkomstkortet tager første skridt
       return {
         key: "first-invoice",
-        label: "Lav din første faktura ud fra din tid",
         href: "/dashboard/invoices/new",
       };
     case "klippekort":
@@ -100,21 +145,18 @@ export function activationNudge(params: {
         return params.showClients
           ? {
               key: "first-client",
-              label: "Opret den kunde, klippekortet skal høre til",
               href: "/dashboard/clients/new",
             }
           : null;
       }
       return {
         key: "first-klippekort",
-        label: "Opret dit første klippekort",
         href: "/dashboard/klippekort",
       };
     case "team":
       if (!params.canManageTeam || facts.hasTeammates) return null;
       return {
         key: "invite-team",
-        label: "Invitér en kollega",
         href: "/dashboard/organization",
       };
     default:

@@ -1,4 +1,15 @@
 {
+  "dayTwo": {
+    "subject": "Try the timer on your next task",
+    "preview": "You won’t have to remember when you started.",
+    "intro": "You’ve logged time once. My tip for today is to start the timer when you begin your next task. That way you won’t have to remember when you started.",
+    "button": "Start the timer today",
+    "apps": "You can also take the timer with you.",
+    "extension": "Chrome extension",
+    "ios": "iPhone and iPad",
+    "android": "Android",
+    "desktop": "Desktop"
+  },
   "welcome": {
     "preview": "Welcome to TimeTrack, {name}. Three steps and you are up and running.",
     "subject": "Welcome to TimeTrack, {name}",

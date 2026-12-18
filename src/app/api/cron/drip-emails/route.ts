@@ -20,6 +20,7 @@ import {
 import {
   sendDripAiFeaturesEmail,
   sendDripClientNoKlippekortEmail,
+  sendDripDayTwoEmail,
   sendDripExtensionTipsEmail,
   sendDripFirstWeekStatsEmail,
   sendDripGettingStartedEmail,
@@ -47,9 +48,8 @@ import {
 } from "@/lib/onboarding/activation";
 import { isStoreManaged } from "@/lib/store-billing/state";
 import { isTestAccountEmail } from "@/lib/test-accounts";
+import { copenhagenParts, copenhagenWallTime } from "@/lib/time/copenhagen";
 import { captureRouteError } from "@/lib/utils/sentry";
-
-// Cron schedule: 0 9 * * * (Daily at 09:00)
 
 export const GET = withCronLogging("drip-emails", async (_request) => {
   // Uden betalingsudbyder (selvhost) findes ingen planer eller prøveperioder:
@@ -68,14 +68,34 @@ export const GET = withCronLogging("drip-emails", async (_request) => {
     };
   }
 
-  // Get all users with their preferences
+  // Only the 09:00 Copenhagen tick runs the full lifecycle sequence.
+  const { year, month, day, hour } = copenhagenParts(now);
+  const daily = hour === 9;
+  const hourMs = 3_600_000;
+  // At reopening, include entries that reached 20 hours since yesterday's
+  // last permitted tick. Use local wall time across both DST transitions.
+  const earliest =
+    hour === 8
+      ? new Date(
+          copenhagenWallTime(year, month, day - 1, 19).getTime() - 20 * hourMs,
+        )
+      : new Date(now.getTime() - 24 * hourMs);
+  const latest = new Date(now.getTime() - 20 * hourMs);
   const usersWithPrefs = await db
     .select({
       user: users,
       prefs: emailPreferences,
     })
     .from(users)
-    .leftJoin(emailPreferences, eq(users.id, emailPreferences.userId));
+    .leftJoin(emailPreferences, eq(users.id, emailPreferences.userId))
+    .where(
+      daily
+        ? undefined
+        : sql`exists (
+      select 1 from ${timeEntries} where ${timeEntries.userId} = ${users.id}
+      and ${timeEntries.createdAt} between ${earliest.toISOString()} and ${latest.toISOString()}
+    )`,
+    );
 
   let sentCount = 0;
   const errors: string[] = [];
@@ -85,6 +105,9 @@ export const GET = withCronLogging("drip-emails", async (_request) => {
     if (prefs && prefs.dripEmails === false) continue;
 
     if (isTestAccountEmail(user.email)) continue;
+    // Hourly runs only handle day two. Signup mail stays on the daily run.
+    if (!daily && (!user.emailVerified || user.signupReminders !== null))
+      continue;
     if (
       !user.emailVerified &&
       !dueReminder(
@@ -135,6 +158,34 @@ export const GET = withCronLogging("drip-emails", async (_request) => {
 
       // Helper to check if an email type was already sent
       const alreadySent = (type: EmailType) => sentTypes.has(type);
+
+      // The welcome mail must not consume the only eligible window. The
+      // day-two mail itself counts towards the subsequent 48-hour cooldown.
+      if (
+        !isTestWorkspace &&
+        !alreadySent("drip_day_two") &&
+        daysSinceSignup <= ACTIVATION_DRIP_MAX_AGE_DAYS
+      ) {
+        const entries = await db
+          .select({ entryCreatedAt: timeEntries.createdAt })
+          .from(timeEntries)
+          .where(eq(timeEntries.userId, user.id))
+          .limit(2);
+        if (
+          entries.length === 1 &&
+          entries[0].entryCreatedAt >= earliest &&
+          entries[0].entryCreatedAt <= latest
+        ) {
+          await sendDripDayTwoEmail({
+            to: user.email,
+            userName: user.name,
+            userId: user.id,
+          });
+          sentCount++;
+          continue;
+        }
+      }
+      if (!daily) continue;
 
       // Get last activity date
       const lastActivity = isTestWorkspace

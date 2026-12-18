@@ -10,6 +10,7 @@ import {
 } from "./activation";
 
 const noFacts = {
+  hasTwoEntryDays: true,
   hasClient: false,
   hasTimeEntry: false,
   hasKlippekort: false,
@@ -17,6 +18,7 @@ const noFacts = {
 };
 
 const allOn = {
+  cloud: true,
   showInvoicing: true,
   showKlippekort: true,
   showClients: true,
@@ -24,6 +26,67 @@ const allOn = {
 };
 
 describe("activationNudge", () => {
+  it.each([
+    ["timetrack", "web-android", "/dashboard#hjem-hurtigstart"],
+    [
+      "timewren",
+      "install-android",
+      "https://play.google.com/store/apps/details?id=com.mahoje.timewren",
+    ],
+  ] as const)(
+    "offers a compatible Android client on self-hosted %s",
+    (brand, key, href) => {
+      expect(
+        activationNudge({
+          ...allOn,
+          cloud: false,
+          brand,
+          primaryUse: "invoicing",
+          facts: {
+            ...noFacts,
+            device: "android",
+            hasTimeEntry: true,
+            hasTwoEntryDays: false,
+          },
+        }),
+      ).toEqual({ key, href });
+    },
+  );
+  it("keeps self-hosted iPhones on the instance", () => {
+    expect(
+      activationNudge({
+        ...allOn,
+        cloud: false,
+        primaryUse: "time",
+        facts: { ...noFacts, device: "ios", hasTwoEntryDays: false },
+      }),
+    ).toEqual({ key: "web-ios", href: "/dashboard#hjem-hurtigstart" });
+  });
+  it.each([
+    ["ios", "install-ios", "apps.apple.com"],
+    [
+      "android",
+      "install-android",
+      "https://play.google.com/store/apps/details?id=dk.mahoje.timetrack",
+    ],
+    ["windows", "install-desktop", "/download"],
+    ["mac", "install-desktop", "/download"],
+    ["unknown", "install-extension", "chromewebstore.google.com"],
+  ] as const)(
+    "prioritises installation on %s until the second distinct day",
+    (device, key, target) => {
+      for (const hasTimeEntry of [false, true]) {
+        const nudge = activationNudge({
+          ...allOn,
+          primaryUse: "invoicing",
+          facts: { ...noFacts, device, hasTimeEntry, hasTwoEntryDays: false },
+        });
+        expect(nudge?.key).toBe(key);
+        expect(nudge?.href).toContain(target);
+      }
+    },
+  );
+
   it("viser intet uden svar eller ved 'time'", () => {
     expect(
       activationNudge({ primaryUse: null, facts: noFacts, ...allOn }),

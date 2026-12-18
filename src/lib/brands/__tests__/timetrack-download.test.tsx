@@ -150,6 +150,8 @@ describe("timetrack.dk/download", () => {
     const html = await render(UA.android);
     expect(featured(html)).toBe("Til din Android-telefon");
     expect(html).not.toContain("play.google.com");
+    expect(html).not.toContain("Android-appen er i test");
+    expect(html.match(/Start og stop timeren i webappen/g)).toHaveLength(2);
     expect(html).toContain("kan endnu ikke forbinde til denne server");
   });
 

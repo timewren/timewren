@@ -1,4 +1,15 @@
 {
+  "dayTwo": {
+    "subject": "Prøv timeren på din næste opgave",
+    "preview": "Så slipper du for at huske, hvornår du begyndte.",
+    "intro": "Du har registreret tid én gang. Mit tip til i dag er at starte timeren, når du går i gang med din næste opgave. Så slipper du for at huske, hvornår du begyndte.",
+    "button": "Start timeren i dag",
+    "apps": "Du kan også tage timeren med dig.",
+    "extension": "Chrome-udvidelse",
+    "ios": "iPhone og iPad",
+    "android": "Android",
+    "desktop": "Computer"
+  },
   "welcome": {
     "preview": "Velkommen til TimeTrack, {name}. Tre trin, så er du i gang.",
     "subject": "Velkommen til TimeTrack, {name}",

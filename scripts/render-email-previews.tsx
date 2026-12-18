@@ -20,6 +20,7 @@ import { DesktopLaunchEmail } from "@/components/email/DesktopLaunchEmail";
 import { DesktopLicenseEmail } from "@/components/email/DesktopLicenseEmail";
 import { DripAiFeaturesEmail } from "@/components/email/DripAiFeaturesEmail";
 import { DripClientNoKlippekortEmail } from "@/components/email/DripClientNoKlippekortEmail";
+import { DripDayTwoEmail } from "@/components/email/DripDayTwoEmail";
 import { DripExtensionTipsEmail } from "@/components/email/DripExtensionTipsEmail";
 import { DripFirstWeekStatsEmail } from "@/components/email/DripFirstWeekStatsEmail";
 import { DripGettingStartedEmail } from "@/components/email/DripGettingStartedEmail";
@@ -150,6 +151,11 @@ const previews: Record<string, React.ReactElement> = {
   "drip-getting-started-with-client": createElement(DripGettingStartedEmail, {
     userName: "Mette",
     hasClient: true,
+  }),
+  "drip-day-two": createElement(DripDayTwoEmail, {
+    userName: "Mette",
+    dashboardUrl: "https://app.timetrack.dk/dashboard",
+    unsubscribeUrl: "https://app.timetrack.dk/api/unsubscribe?token=preview",
   }),
   "drip-no-time-entry": createElement(DripNoTimeEntryEmail, {
     userName: "Mette",

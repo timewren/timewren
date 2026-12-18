@@ -54,6 +54,7 @@ cat > "$CRONTAB" << EOF
 */15 * * * * curl -sf --max-time 300 -K "$CURL_AUTH" ${APP_URL}/api/cron/stability-watch
 
 # Every hour
+0 * * * * curl -sf --max-time 300 -K "$CURL_AUTH" ${APP_URL}/api/cron/drip-emails
 0 * * * * curl -sf --max-time 300 -K "$CURL_AUTH" ${APP_URL}/api/cron/recurring
 30 * * * * curl -sf --max-time 300 -K "$CURL_AUTH" ${APP_URL}/api/cron/migration-drift
 # Offentlig demo (DEMO_MODE=1): slet demokonti ældre end 24 timer. No-op ellers.
@@ -90,7 +91,6 @@ cat > "$CRONTAB" << EOF
 30 8 * * * curl -sf --max-time 300 -K "$CURL_AUTH" ${APP_URL}/api/cron/churn-playbooks
 30 8 * * 1-5 curl -sf --max-time 300 -K "$CURL_AUTH" ${APP_URL}/api/cron/ai-suggestions
 0 9 * * * curl -sf --max-time 300 -K "$CURL_AUTH" ${APP_URL}/api/cron/deadline-alerts
-0 9 * * * curl -sf --max-time 300 -K "$CURL_AUTH" ${APP_URL}/api/cron/drip-emails
 0 10 * * * curl -sf --max-time 300 -K "$CURL_AUTH" ${APP_URL}/api/cron/inactivity-check
 0 10 * * * curl -sf --max-time 300 -K "$CURL_AUTH" ${APP_URL}/api/cron/dunning
 # Ufaktureret-påmindelse (#622): kører dagligt, routen afgør pr. bruger om der

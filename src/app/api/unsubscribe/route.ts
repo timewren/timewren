@@ -16,6 +16,7 @@ import { appUrlEnv } from "@/lib/runtime-env";
 // and account-critical emails (password reset, login alerts, 2FA, invoices…)
 // are intentionally NOT touched.
 const MARKETING_OPT_OUT = {
+  endOfDayEnabled: false,
   weeklyReport: false,
   monthlyReport: false,
   unbilledReminder: false,

@@ -773,6 +773,7 @@ export const subscriptionRouter = router({
   cancel: orgAdminProcedure
     .input(cancelInputSchema)
     .mutation(async ({ ctx, input }) => {
+      if (input) await assertSameOrganization(input.organizationId, ctx.orgId);
       const userId = ctx.session.user.id;
       const now = new Date();
 

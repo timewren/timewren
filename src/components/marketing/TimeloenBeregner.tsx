@@ -8,6 +8,7 @@ import {
   timerPrMaaned,
 } from "@/lib/marketing/loen";
 import { parseDanskTal } from "@/lib/marketing/noegletal";
+import { CalculatorCta } from "./CalculatorCta";
 
 const inputClass =
   "w-full rounded-lg border border-slate-300 px-4 py-2.5 pr-14 text-slate-900 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20";
@@ -59,6 +60,8 @@ function Felt({
 }
 
 export function TimeloenBeregner() {
+  const [editedTimeloen, setEditedTimeloen] = useState(false);
+  const [editedMaanedsloen, setEditedMaanedsloen] = useState(false);
   const [maanedsloen, setMaanedsloen] = useState("35000");
   const [timerA, setTimerA] = useState("37");
   const [timeloen, setTimeloen] = useState("200");
@@ -79,7 +82,10 @@ export function TimeloenBeregner() {
 
   return (
     <div className="mx-auto grid max-w-5xl gap-6 lg:grid-cols-2">
-      <div className="rounded-2xl border border-slate-200/60 bg-white p-6 shadow-sm">
+      <div
+        onChangeCapture={() => setEditedTimeloen(true)}
+        className="rounded-2xl border border-slate-200/60 bg-white p-6 shadow-sm"
+      >
         <h2 className="mb-5 flex items-center gap-2 text-lg font-semibold text-slate-900">
           <Clock className="h-5 w-5 text-brand-600" aria-hidden="true" />
           Månedsløn til timeløn
@@ -112,7 +118,10 @@ export function TimeloenBeregner() {
         </div>
       </div>
 
-      <div className="rounded-2xl border border-slate-200/60 bg-white p-6 shadow-sm">
+      <div
+        onChangeCapture={() => setEditedMaanedsloen(true)}
+        className="rounded-2xl border border-slate-200/60 bg-white p-6 shadow-sm"
+      >
         <h2 className="mb-5 flex items-center gap-2 text-lg font-semibold text-slate-900">
           <ArrowLeftRight
             className="h-5 w-5 text-brand-600"
@@ -147,6 +156,10 @@ export function TimeloenBeregner() {
           </p>
         </div>
       </div>
+      {((editedTimeloen && (tilTimeloen ?? 0) > 0) ||
+        (editedMaanedsloen && tilMaanedsloen > 0)) && (
+        <CalculatorCta tool="timeloen-beregner" />
+      )}
     </div>
   );
 }

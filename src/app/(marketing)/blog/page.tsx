@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Footer } from "@/components/Footer";
 import { MarketingHero } from "@/components/marketing/MarketingHero";
+import { mk } from "@/components/marketing/mk";
 import { Navigation } from "@/components/Navigation";
 import { BLOG_POSTS, formatBlogDate } from "@/lib/marketing/blog-posts";
 
@@ -25,7 +26,19 @@ export default function BlogPage() {
       <MarketingHero
         title="Blog"
         subtitle="Tips, guides og indsigter om timeregistrering, fakturering og freelance-produktivitet."
-      />
+      >
+        <p className={`${mk.body} mt-4`}>
+          Se{" "}
+          <Link href="/" className={mk.link}>
+            TimeTrack til freelancere og bureauer
+          </Link>{" "}
+          eller læs om{" "}
+          <Link href="/tidsregistrering" className={mk.link}>
+            kravene til tidsregistrering
+          </Link>
+          .
+        </p>
+      </MarketingHero>
 
       <section className="bg-white px-4 py-16 sm:px-6 lg:px-8">
         <div className="mx-auto max-w-3xl">

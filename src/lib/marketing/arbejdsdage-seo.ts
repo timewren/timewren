@@ -51,8 +51,8 @@ export function arbejdsdageYearMeta(year: number): SeoMeta {
   const s = yearSummary(year, HOURS_PER_WEEK);
   return {
     path: yearPath(year),
-    title: `Arbejdsdage ${year}: ${s.workdays} dage fordelt på måneder`,
-    description: `Der er ${s.workdays} arbejdsdage i ${year} før ferie. Vi har trukket ${s.weekdayHolidays} helligdage på hverdage fra. Se arbejdsdage pr. måned og alle danske helligdage.`,
+    title: `Arbejdsdage ${year}: ${s.workdays} dage før ferie`,
+    description: `${year} har ${s.workdays} arbejdsdage, når ${s.weekdayHolidays} helligdage på hverdage er trukket fra. Se antal dage og timer pr. måned ved 37 timer om ugen.`,
   };
 }
 
@@ -64,11 +64,11 @@ export function arbejdsdageMonthMeta(year: number, month: number): SeoMeta {
   );
   const holidayText = holidays.length
     ? `${holidays.length} helligdag${holidays.length === 1 ? "" : "e"} på hverdage (${holidays.map((h) => h.name?.toLowerCase()).join(", ")})`
-    : "ingen helligdage på hverdage i måneden";
+    : "ingen helligdage på hverdage";
   return {
     path: monthPath(year, month),
-    title: `Arbejdsdage ${name} ${year}: ${m.workdays} dage (${formatHours(m.hours)} timer ved ${HOURS_PER_WEEK} t/uge)`,
-    description: `${MONTH_NAMES[month]} ${year} har ${m.workdays} arbejdsdage ud af ${m.weekdays} hverdage: ${holidayText}. Se dag for dag, hvilke dage der tæller.`,
+    title: `Arbejdsdage ${name} ${year}: ${m.workdays} dage, ${formatHours(m.hours)} timer`,
+    description: `${MONTH_NAMES[month]} ${year} har ${m.workdays} arbejdsdage og ${formatHours(m.hours)} timer ved 37 timer om ugen. Fratrukket: ${holidayText}.`,
   };
 }
 

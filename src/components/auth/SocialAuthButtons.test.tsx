@@ -86,3 +86,21 @@ it.each([
     );
   },
 );
+
+it("passes the calculator only to the new account callback", async () => {
+  vi.stubGlobal(
+    "location",
+    new URL(
+      "https://app.timetrack.dk/register?kilde=timeloen-beregner&private=secret",
+    ),
+  );
+  await render("register");
+  await act(async () => container.querySelector("button")?.click());
+  expect(social).toHaveBeenCalledWith(
+    expect.objectContaining({
+      callbackURL: "/dashboard?plan=team",
+      newUserCallbackURL:
+        "/dashboard?signup=oauth&plan=team&kilde=timeloen-beregner",
+    }),
+  );
+});

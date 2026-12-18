@@ -4,10 +4,11 @@ import { SEOPageLayout } from "@/components/marketing/SEOPageLayout";
 import { TimeloenBeregner } from "@/components/marketing/TimeloenBeregner";
 import { ToolLeadCapture } from "@/components/marketing/ToolLeadCapture";
 import { ToolUsageTracker } from "@/components/marketing/ToolUsageTracker";
+import { calculatorSchema } from "@/lib/marketing/calculator-schema";
 
-const TITLE = "Beregn timeløn ud fra månedsløn og omvendt";
+const TITLE = "Beregn timeløn fra månedsløn ved 37 timer/uge";
 const DESCRIPTION =
-  "35.000 kr. om måneden svarer til 218,30 kr. i timen ved 37 timer om ugen. Indtast din løn og dine ugentlige timer for at regne begge veje.";
+  "Ved 37 timer om ugen får du 218,30 kr. i timen før skat med en månedsløn på 35.000 kr. Beregn timeløn eller månedsløn på fuld tid og deltid.";
 
 export const metadata: Metadata = {
   title: TITLE,
@@ -72,7 +73,10 @@ export default function TimeloenBeregnerPage() {
       badge="Gratis værktøj"
       title="Timeløn-beregner"
       subtitle="Omregn månedsløn til timeløn og timeløn til månedsløn, på fuld tid eller deltid. Gratis og uden login."
-      jsonLd={faqSchema}
+      jsonLd={[
+        faqSchema,
+        calculatorSchema("/timeloen-beregner", TITLE, DESCRIPTION),
+      ]}
       faqItems={FAQ.map((f) => ({
         question: f.question,
         answer: <p>{f.answer}</p>,
@@ -109,6 +113,17 @@ export default function TimeloenBeregnerPage() {
           <ToolUsageTracker tool="timeloen-beregner">
             <TimeloenBeregner />
           </ToolUsageTracker>
+          <p className="mx-auto mt-5 max-w-5xl">
+            Vil du tjekke timerne på lønsedlen? Se, hvordan du{" "}
+            <Link href="/" className="text-brand-600 underline">
+              registrerer timer i TimeTrack
+            </Link>
+            , eller læs om{" "}
+            <Link href="/tidsregistrering" className="text-brand-600 underline">
+              reglerne for tidsregistrering
+            </Link>
+            .
+          </p>
           <ToolLeadCapture tool="timeloen-beregner" />
         </div>
       </section>

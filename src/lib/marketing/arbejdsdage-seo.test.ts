@@ -14,7 +14,7 @@ import {
   monthSlug,
   seoPagePaths,
 } from "./arbejdsdage-seo";
-import { officialHolidays, workdaysByMonth } from "./workdays";
+import { formatHours, officialHolidays, workdaysByMonth } from "./workdays";
 
 describe("helligdage 2025-2028 mod kendte datoer", () => {
   const dates = (y: number) => officialHolidays(y).map((h) => h.date);
@@ -160,12 +160,27 @@ describe("titler og meta", () => {
     expect(arbejdsdageYearMeta(2027).title).toContain("255 dage");
   });
 
+  it("holder månedsopslag korte med både dage og timer", () => {
+    expect(arbejdsdageMonthMeta(2026, 9).description).toContain(
+      "22 arbejdsdage og 162,8 timer",
+    );
+    for (const year of ARBEJDSDAGE_YEARS) {
+      for (const [month, result] of workdaysByMonth(year, 37).entries()) {
+        const meta = arbejdsdageMonthMeta(year, month);
+        expect(meta.description).toContain(
+          `${result.workdays} arbejdsdage og ${formatHours(result.hours)} timer`,
+        );
+        expect(meta.description).toContain("37 timer");
+        expect(meta.description.length).toBeLessThanOrEqual(155);
+      }
+    }
+  });
   it("har tallet i titlen", () => {
     expect(arbejdsdageYearMeta(2026).title).toBe(
-      "Arbejdsdage 2026: 254 dage fordelt på måneder",
+      "Arbejdsdage 2026: 254 dage før ferie",
     );
     expect(arbejdsdageMonthMeta(2026, 9).title).toBe(
-      "Arbejdsdage oktober 2026: 22 dage (162,8 timer ved 37 t/uge)",
+      "Arbejdsdage oktober 2026: 22 dage, 162,8 timer",
     );
     expect(arbejdstimerYearMeta(2026).title).toBe(
       "Arbejdstimer 2026: 1.879,6 timer ved 37 t/uge (254 arbejdsdage)",

@@ -8,10 +8,12 @@ import { SEOPageLayout } from "@/components/marketing/SEOPageLayout";
 import { ToolLeadCapture } from "@/components/marketing/ToolLeadCapture";
 import { ToolUsageTracker } from "@/components/marketing/ToolUsageTracker";
 import { appLinkHref } from "@/lib/config";
+import { calculatorSchema } from "@/lib/marketing/calculator-schema";
+import { formatDecimaltimer } from "@/lib/marketing/tidsomregning";
 
-const TITLE = "Beregn arbejdstimer med pauser og nattevagter";
+const TITLE = "Arbejdstimer: 8–16 med 30 min pause = 7,5 timer";
 const DESCRIPTION =
-  "Fra kl. 8 til 16 med 30 minutters pause arbejder du 7,5 timer. Beregn din arbejdstid i timer og minutter, også når vagten går over midnat.";
+  "Kl. 8–16 med en halv times pause giver 7,5 timer. Indtast start, slut og pause, og se arbejdstiden i timer og minutter, også for nattevagter.";
 
 export const metadata: Metadata = {
   title: TITLE,
@@ -97,7 +99,10 @@ export default function ArbejdstimerBeregnerPage() {
       title="Beregn arbejdstimer med pause"
       showHeroCta={false}
       subtitle="Beregn arbejdstimer mellem to tidspunkter med pausefradrag. Gratis og uden login."
-      jsonLd={faqSchema}
+      jsonLd={[
+        faqSchema,
+        calculatorSchema("/arbejdstimer-beregner", TITLE, DESCRIPTION),
+      ]}
       faqItems={FAQ}
       relatedLinks={relatedLinks}
       relatedTitle="Relaterede værktøjer"
@@ -114,6 +119,33 @@ export default function ArbejdstimerBeregnerPage() {
             Fra kl. 8 til 16 med 30 minutters pause arbejder du 7 timer og 30
             minutter (7,5 timer).
           </p>
+          <table className="mt-4 w-full max-w-md text-left text-sm tabular-nums">
+            <caption className="pb-2 text-left font-semibold">
+              Arbejdstid fra kl. 8 til 16
+            </caption>
+            <thead>
+              <tr>
+                <th scope="col">Pause</th>
+                <th scope="col">Arbejdstid</th>
+                <th scope="col" className="text-right">
+                  Decimaltimer
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {[15, 30, 45, 60].map((pause) => (
+                <tr key={pause} className="border-t border-tt-streg">
+                  <th scope="row" className="py-2 font-normal">
+                    {pause} min
+                  </th>
+                  <td>7 t {60 - pause} min</td>
+                  <td className="text-right">
+                    {formatDecimaltimer(8 - pause / 60)}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
           <p className={`${mk.fine} mt-2`}>
             <Link href="/arbejdstimer-pr-maaned" className={mk.link}>
               Beregn dine normtimer pr. måned
@@ -149,8 +181,22 @@ export default function ArbejdstimerBeregnerPage() {
         <div className={mk.wrap}>
           <p className={mk.body}>
             Skal tiden gemmes på en kunde eller opgave?{" "}
-            <Link href={appLinkHref("/register")} className={mk.link}>
+            <Link
+              href={appLinkHref("/register?kilde=arbejdstimer-beregner")}
+              className={mk.link}
+            >
               Prøv timeren i TimeTrack
+            </Link>
+            .
+          </p>
+          <p className={`${mk.fine} mt-2`}>
+            Læs om{" "}
+            <Link href="/" className={mk.link}>
+              tidsregistrering med TimeTrack
+            </Link>{" "}
+            eller om{" "}
+            <Link href="/tidsregistrering" className={mk.link}>
+              kravene til registrering af arbejdstid
             </Link>
             .
           </p>

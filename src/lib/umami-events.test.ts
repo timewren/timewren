@@ -79,6 +79,62 @@ it("honours a saved TimeWren refusal for visits and both signup events", () => {
   }
 });
 
+it.each(["email", "sms", "oauth"] as const)(
+  "attributes %s completion only to a known calculator",
+  (method) => {
+    vi.stubEnv(
+      "NEXT_PUBLIC_UMAMI_SCRIPT_URL",
+      "https://stats.example/script.js",
+    );
+    const send = vi.fn().mockResolvedValue({});
+    vi.stubGlobal("fetch", send);
+    for (const source of ["minutter-til-timer", "secret", "constructor"]) {
+      vi.stubGlobal(
+        "location",
+        new URL(
+          `https://app.timewren.com/${method === "oauth" ? "dashboard?signup=oauth&" : "register?"}kilde=${source}&private=secret`,
+        ),
+      );
+      trackSignup("signup_completed", method);
+    }
+    expect(
+      send.mock.calls.map(
+        ([, request]) => JSON.parse(request.body).payload.data,
+      ),
+    ).toEqual([
+      { method, kilde: "minutter-til-timer" },
+      { method },
+      { method },
+    ]);
+    expect(JSON.stringify(send.mock.calls)).not.toContain("secret");
+  },
+);
+
+it("counts a calculator click with just the calculator name", () => {
+  vi.stubGlobal("location", new URL("https://timewren.com/timepris-beregner"));
+  const track = vi.fn((update: (defaults: object) => object) => update({}));
+  vi.stubGlobal("umami", { track });
+  const a = document.createElement("a");
+  a.href =
+    "https://app.timewren.com/register?kilde=timepris-beregner&private=secret";
+  a.addEventListener("click", (e) => {
+    e.preventDefault();
+    trackLink(e);
+  });
+  a.click();
+  expect(track.mock.results.map((r) => r.value)).not.toContainEqual(
+    expect.objectContaining({ name: "calculator_cta_click" }),
+  );
+  a.setAttribute("data-calculator-result", "");
+  a.click();
+  expect(track.mock.results.map((r) => r.value)).toContainEqual(
+    expect.objectContaining({
+      name: "calculator_cta_click",
+      data: { tool: "timepris-beregner" },
+    }),
+  );
+});
+
 it("records the selected signup plan once without copying query parameters", () => {
   vi.stubGlobal("location", new URL("https://timewren.com/pricing"));
   const track = vi.fn((update: (defaults: object) => object) => update({}));

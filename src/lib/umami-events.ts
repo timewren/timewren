@@ -1,4 +1,5 @@
 import { readConsent } from "@/lib/consent";
+import { calculatorSource } from "@/lib/marketing/calculator-source";
 import { marketingSite } from "@/lib/umami-site";
 
 export function analyticsAllowed(host = "") {
@@ -49,6 +50,9 @@ export function trackLink(event: MouseEvent) {
     event.target instanceof Element ? event.target.closest("a") : null;
   if (!link?.href || !/^https?:$/.test(link.protocol)) return;
   const signup = link.pathname === "/register";
+  const tool = signup ? calculatorSource(link.search) : undefined;
+  if (tool && link.hasAttribute("data-calculator-result"))
+    trackVisit("calculator_cta_click", { tool });
   if (signup || link.hasAttribute("data-cta") || link.classList.contains("btn"))
     trackVisit("CTA Click");
   if (signup)
@@ -81,6 +85,10 @@ export function trackSignup(
   const script = process.env.NEXT_PUBLIC_UMAMI_SCRIPT_URL;
   if (!website || !script || !analyticsAllowed(host)) return;
   try {
+    const kilde =
+      name === "signup_completed"
+        ? calculatorSource(location.search)
+        : undefined;
     const endpoint = new URL(
       process.env.NEXT_PUBLIC_UMAMI_COLLECT_URL ||
         new URL("api/send", new URL(script, location.origin)).href,
@@ -99,7 +107,7 @@ export function trackSignup(
           hostname: host,
           url: "/register",
           name,
-          data: { method },
+          data: kilde ? { method, kilde } : { method },
         },
       }),
     }).catch(() => {});

@@ -29,6 +29,7 @@ function OAuthSignupTrackerInner() {
 
     const params = new URLSearchParams(searchParams.toString());
     params.delete("signup");
+    params.delete("kilde");
     const query = params.toString();
     router.replace(query ? `${pathname}?${query}` : pathname, {
       scroll: false,

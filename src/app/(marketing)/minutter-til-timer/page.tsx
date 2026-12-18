@@ -4,14 +4,15 @@ import { MinutterTilTimerBeregner } from "@/components/marketing/MinutterTilTime
 import { SEOPageLayout } from "@/components/marketing/SEOPageLayout";
 import { ToolLeadCapture } from "@/components/marketing/ToolLeadCapture";
 import { ToolUsageTracker } from "@/components/marketing/ToolUsageTracker";
+import { calculatorSchema } from "@/lib/marketing/calculator-schema";
 import {
   formatDecimaltimer,
   minutterTilDecimal,
 } from "@/lib/marketing/tidsomregning";
 
-const TITLE = "Minutter til timer og 100-dele med tabel";
+const TITLE = "Minutter til timer: 45 min = 0,75 timer";
 const DESCRIPTION =
-  "15 minutter = 0,25 timer. Del minutterne med 60, eller slå 1 til 60 minutter op i tabellen. Omregn også fra decimaltimer til minutter.";
+  "15 minutter = 0,25 timer. Del minutter med 60, eller slå 1–60 minutter op i tabellen med hundrededele. Regn også fra decimaltimer til minutter.";
 
 export const metadata: Metadata = {
   title: TITLE,
@@ -61,6 +62,11 @@ const FAQ = [
   },
 ];
 
+const steps = [
+  "Del minutterne med 60. For 45 minutter får du 45 ÷ 60 = 0,75 timer.",
+  "Læg de hele timer til. 1 time og 45 minutter bliver 1 + 0,75 = 1,75 timer.",
+];
+
 const TABEL_MINUTTER = Array.from({ length: 60 }, (_, i) => i + 1);
 
 export default function MinutterTilTimerPage() {
@@ -79,7 +85,16 @@ export default function MinutterTilTimerPage() {
       badge="Gratis værktøj"
       title="Minutter til timer"
       subtitle="Omregn minutter og timer:minutter til decimaltimer (100-dele) og tilbage igen. Med tabel og fakturaeksempel. Gratis og uden login."
-      jsonLd={faqSchema}
+      jsonLd={[
+        faqSchema,
+        {
+          "@context": "https://schema.org",
+          "@type": "HowTo",
+          name: "Sådan omregner du timer og minutter til decimaltimer",
+          step: steps.map((text) => ({ "@type": "HowToStep", text })),
+        },
+        calculatorSchema("/minutter-til-timer", TITLE, DESCRIPTION),
+      ]}
       faqItems={FAQ.map((f) => ({
         question: f.question,
         answer: <p>{f.answer}</p>,
@@ -126,16 +141,13 @@ export default function MinutterTilTimerPage() {
           <h2 className="text-3xl font-bold text-slate-900">
             Formlen: minutter ÷ 60
           </h2>
-          <p>
-            En time har 60 minutter, så et minut er 1/60 time, altså cirka
-            0,0167. Du får decimaltimer ved at dele minutterne med 60. Tre
-            eksempler:
-          </p>
+          <ol className="list-decimal space-y-2 pl-6">
+            {steps.map((text) => (
+              <li key={text}>{text}</li>
+            ))}
+          </ol>
+          <p>To eksempler med afrunding til hundrededele:</p>
           <ul className="list-disc space-y-2 pl-6">
-            <li>
-              <strong>45 minutter</strong> = 45 ÷ 60 ={" "}
-              <strong>0,75 timer</strong>
-            </li>
             <li>
               <strong>2 timer og 10 minutter</strong> = 2 + 10 ÷ 60 ={" "}
               <strong>2,17 timer</strong>
@@ -233,8 +245,12 @@ export default function MinutterTilTimerPage() {
             Slip for at regne om i hånden
           </h2>
           <p>
-            I TimeTrack starter du en timer eller skriver fx “2 timer på
-            hjemmeside til Jensen i går”, og tiden gemmes i minutter. På{" "}
+            Med{" "}
+            <Link href="/" className="text-brand-600 underline">
+              tidsregistrering i TimeTrack
+            </Link>{" "}
+            starter du en timer eller skriver fx “2 timer på hjemmeside til
+            Jensen i går”, og tiden gemmes i minutter. På{" "}
             <Link href="/fakturagrundlag" className="text-brand-600 underline">
               fakturagrundlaget
             </Link>{" "}

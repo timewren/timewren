@@ -131,8 +131,11 @@ export default function ExcelTilTimerapportPage() {
           <p>
             Hvad fakturerede du kunden i marts? Hvor lang tid tog den sidste
             opgave af samme slags? Med ét ark pr. måned må du åbne flere filer
-            og lægge sammen. I et tidsregistreringsværktøj kan du slå det op pr.
-            kunde og periode.
+            og lægge sammen. Med{" "}
+            <Link href="/" className={mk.link}>
+              tidsregistrering i TimeTrack
+            </Link>{" "}
+            kan du slå det op pr. kunde og periode.
           </p>
 
           <h3 className={h3}>

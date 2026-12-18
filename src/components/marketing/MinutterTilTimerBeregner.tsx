@@ -9,6 +9,7 @@ import {
   formatDecimaltimer,
   minutterTilDecimal,
 } from "@/lib/marketing/tidsomregning";
+import { CalculatorCta } from "./CalculatorCta";
 
 const inputClass =
   "w-full rounded-lg border border-slate-300 px-4 py-2.5 text-slate-900 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20";
@@ -20,6 +21,9 @@ const parseTal = parseDanskTal;
  * Ren klientberegning — ingen data forlader browseren.
  */
 export function MinutterTilTimerBeregner() {
+  const [editedMinutes, setEditedMinutes] = useState(false);
+  const [editedDecimal, setEditedDecimal] = useState(false);
+  const [editedRate, setEditedRate] = useState(false);
   const [timer, setTimer] = useState("1");
   const [minutter, setMinutter] = useState("45");
   const [decimal, setDecimal] = useState("2,3");
@@ -34,7 +38,10 @@ export function MinutterTilTimerBeregner() {
 
   return (
     <div className="mx-auto grid max-w-4xl gap-6 md:grid-cols-2">
-      <div className="rounded-2xl border border-slate-200/60 bg-white p-6 shadow-sm">
+      <div
+        onChangeCapture={() => setEditedMinutes(true)}
+        className="rounded-2xl border border-slate-200/60 bg-white p-6 shadow-sm"
+      >
         <h2 className="mb-5 flex items-center gap-2 text-lg font-semibold text-slate-900">
           <Clock className="h-5 w-5 text-brand-600" aria-hidden="true" />
           Timer og minutter → decimaltimer
@@ -86,7 +93,10 @@ export function MinutterTilTimerBeregner() {
         </div>
       </div>
 
-      <div className="rounded-2xl border border-slate-200/60 bg-white p-6 shadow-sm">
+      <div
+        onChangeCapture={() => setEditedDecimal(true)}
+        className="rounded-2xl border border-slate-200/60 bg-white p-6 shadow-sm"
+      >
         <h2 className="mb-5 flex items-center gap-2 text-lg font-semibold text-slate-900">
           <ArrowRightLeft
             className="h-5 w-5 text-brand-600"
@@ -118,7 +128,10 @@ export function MinutterTilTimerBeregner() {
         </div>
       </div>
 
-      <div className="rounded-2xl border border-slate-200/60 bg-white p-6 shadow-sm md:col-span-2">
+      <div
+        onChangeCapture={() => setEditedRate(true)}
+        className="rounded-2xl border border-slate-200/60 bg-white p-6 shadow-sm md:col-span-2"
+      >
         <h2 className="mb-5 flex items-center gap-2 text-lg font-semibold text-slate-900">
           <Receipt className="h-5 w-5 text-brand-600" aria-hidden="true" />
           Hvad bliver det på fakturaen?
@@ -161,6 +174,11 @@ export function MinutterTilTimerBeregner() {
           </p>
         )}
       </div>
+      {((editedMinutes && totalMinutter > 0) ||
+        (editedDecimal && parseTal(decimal) > 0) ||
+        (editedRate && beloeb > 0)) && (
+        <CalculatorCta tool="minutter-til-timer" />
+      )}
     </div>
   );
 }

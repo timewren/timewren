@@ -200,12 +200,16 @@ export default function FreelancerTimepris2026Page() {
             tjener du i timen hos hver kunde?
           </p>
           <p>
-            Uden tidsregistrering er svarene gæt. Når du registrerer, kan du
-            bruge dine egne tal til at beslutte prisen og undgå at sælge din tid
-            for billigt. I TimeTrack viser rapporten Dækningsgrad, hvor meget af
-            din arbejdstid du har registreret, og hvor stor en del af den der er
-            fakturerbar. Rapporten om reel timepris viser, hvad du tjener pr.
-            time hos hver kunde.
+            Uden{" "}
+            <Link href="/tidsregistrering-software" className={mk.link}>
+              tidsregistrering pr. kunde
+            </Link>{" "}
+            er svarene gæt. Når du registrerer, kan du bruge dine egne tal til
+            at beslutte prisen og undgå at sælge din tid for billigt. I
+            TimeTrack viser rapporten Dækningsgrad, hvor meget af din arbejdstid
+            du har registreret, og hvor stor en del af den der er fakturerbar.
+            Rapporten om reel timepris viser, hvad du tjener pr. time hos hver
+            kunde.
           </p>
         </div>
 

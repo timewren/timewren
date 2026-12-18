@@ -2,6 +2,7 @@
 
 import { Clock, Info } from "lucide-react";
 import { useState } from "react";
+import { CalculatorCta } from "./CalculatorCta";
 
 export function ArbejdstimerBeregner() {
   const [startTime, setStartTime] = useState("08:00");
@@ -223,6 +224,7 @@ export function ArbejdstimerBeregner() {
           </div>
         </div>
       </div>
+      {totalMinutes > 0 && <CalculatorCta tool="arbejdstimer-beregner" />}
     </div>
   );
 }

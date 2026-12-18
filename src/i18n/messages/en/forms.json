@@ -1,5 +1,13 @@
 {
   "calculator": {
+    "nextStep": {
+      "register": "Create free account",
+      "arbejdstimer-beregner": "Record your hours as you work. You won’t have to subtract breaks afterwards.",
+      "arbejdstimer-pr-maaned": "Compare your monthly target with the hours you actually worked.",
+      "minutter-til-timer": "Include short calls on your invoice. Log the minutes against the customer.",
+      "timeloen-beregner": "Save your shifts to check the hours on your payslip.",
+      "timepris-beregner": "Set an hourly rate for each customer and see how much you can invoice."
+    },
     "outOfRange": "Enter a number from {min} to {max}.",
     "wholeOutOfRange": "Enter a whole number from {min} to {max}.",
     "pending": "Awaiting input",

@@ -243,7 +243,11 @@ export function ArbejdsdageMonthPage({
             >
               timeberegneren
             </Link>
-            , eller lad TimeTrack registrere timerne for dig.
+            , eller se, hvordan du{" "}
+            <Link href="/" className="font-medium text-brand-700 underline">
+              registrerer timer i TimeTrack
+            </Link>
+            .
           </p>
         </div>
       </section>

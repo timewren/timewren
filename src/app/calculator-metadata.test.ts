@@ -6,9 +6,11 @@ import { metadata as monthly } from "./(marketing)/arbejdstimer-pr-maaned/page";
 import { metadata as template } from "./(marketing)/blog/klippekort-skabelon/page";
 import { metadata as minutes } from "./(marketing)/minutter-til-timer/page";
 import { metadata as wages } from "./(marketing)/timeloen-beregner/page";
+import { metadata as rates } from "./(marketing)/timepris-beregner/page";
 import sitemap from "./sitemap";
 
 const pages: [string, Metadata, string][] = [
+  ["timepris-beregner", rates, "450 kr."],
   ["arbejdstimer-pr-maaned", monthly, "160,33 timer"],
   ["arbejdsdage-2027", days, "6 helligdage"],
   ["timeloen-beregner", wages, "218,30 kr. i timen"],

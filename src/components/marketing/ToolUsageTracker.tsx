@@ -1,7 +1,15 @@
 "use client";
 
-import { type ReactNode, useContext, useRef } from "react";
+import {
+  createContext,
+  type ReactNode,
+  useContext,
+  useRef,
+  useState,
+} from "react";
 import { UmamiToolContext } from "./UmamiToolAnalytics";
+
+export const UsedToolContext = createContext<string | null>(null);
 
 /**
  * Måler første ændring eller aktivering af en værktøjsknap pr. besøg.
@@ -14,9 +22,11 @@ export function ToolUsageTracker({
   children: ReactNode;
 }) {
   const trackUmami = useContext(UmamiToolContext);
+  const [used, setUsed] = useState(false);
   const visit = useRef({});
 
   const track = () => {
+    setUsed(true);
     trackUmami?.(tool, visit.current);
   };
 
@@ -34,7 +44,9 @@ export function ToolUsageTracker({
         }
       }}
     >
-      {children}
+      <UsedToolContext.Provider value={used ? tool : null}>
+        {children}
+      </UsedToolContext.Provider>
     </div>
   );
 }

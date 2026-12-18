@@ -197,8 +197,14 @@ export function ArbejdsdagePage({ year }: { year: number }) {
             Helligdagene følger kalenderen for danske helligdage (påske beregnes
             efter den gregorianske påskeregel; kilde: folkekirkens kalender hos
             Kirkeministeriet, og store bededag er afskaffet som helligdag fra
-            2024). Skal medarbejdernes arbejdsdage, ferie og fravær registreres,
-            kan{" "}
+            2024). Vil du samle{" "}
+            <Link
+              href="/tidsregistrering"
+              className="font-medium text-brand-700 underline"
+            >
+              tidsregistrering for medarbejdere
+            </Link>
+            , ferie og fravær, kan{" "}
             <Link
               href="/virksomheder"
               className="font-medium text-brand-700 underline"

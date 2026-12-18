@@ -5,7 +5,7 @@ import { mk } from "@/components/marketing/mk";
 import { SEOPageLayout } from "@/components/marketing/SEOPageLayout";
 import { TimerPrMaanedBeregner } from "@/components/marketing/TimerPrMaanedBeregner";
 import { ToolUsageTracker } from "@/components/marketing/ToolUsageTracker";
-import { appLinkHref } from "@/lib/config";
+import { calculatorSchema } from "@/lib/marketing/calculator-schema";
 import {
   averageMonthlyHours,
   formatHours,
@@ -23,8 +23,8 @@ const MONTHS = workdaysByMonth(YEAR, 37);
 const MIN = MONTHS.reduce((a, b) => (b.workdays < a.workdays ? b : a));
 const MAX = MONTHS.reduce((a, b) => (b.workdays > a.workdays ? b : a));
 
-const TITLE = "Arbejdstimer pr. måned ved 37, 32 og 30 timer";
-const DESCRIPTION = `37 timer om ugen giver i gennemsnit ${AVG} timer pr. måned. Beregn din norm, eller se hver måned i ${YEAR} og ${NEXT} med helligdage trukket fra.`;
+const TITLE = `Arbejdstimer pr. måned: ${AVG} ved 37 t/uge`;
+const DESCRIPTION = `37 timer om ugen svarer til ${AVG} timer pr. måned i gennemsnit. Se din norm måned for måned i ${YEAR} og ${NEXT}, eller beregn den for deltid.`;
 
 export const metadata: Metadata = {
   title: { absolute: `${TITLE} | TimeTrack` },
@@ -90,7 +90,10 @@ export default function ArbejdstimerPrMaanedPage() {
       title={`Arbejdstimer pr. måned i ${YEAR} og ${NEXT}`}
       showHeroCta={false}
       subtitle={`I gennemsnit ${AVG} timer ved 37 timer om ugen. Her er tallet for hver måned i ${YEAR} og ${NEXT}, og en beregner til deltid.`}
-      jsonLd={faqSchema}
+      jsonLd={[
+        faqSchema,
+        calculatorSchema("/arbejdstimer-pr-maaned", TITLE, DESCRIPTION),
+      ]}
       faqItems={FAQ}
       relatedLinks={[
         {
@@ -171,8 +174,8 @@ export default function ArbejdstimerPrMaanedPage() {
         </p>
         <p className={`${mk.body} mt-4`}>
           Vil du sammenligne din norm med de timer, du faktisk arbejder?{" "}
-          <Link href={appLinkHref("/register")} className={mk.link}>
-            Gem dine timer i TimeTrack
+          <Link href="/tidsregistrering" className={mk.link}>
+            Se, hvordan du registrerer din arbejdstid
           </Link>
           .
         </p>
@@ -261,7 +264,7 @@ export default function ArbejdstimerPrMaanedPage() {
             <p>
               Har du flextid, er det de faktiske timer, der afgør din saldo. Med{" "}
               <Link href="/" className={mk.link}>
-                TimeTrack
+                tidsregistrering i TimeTrack
               </Link>{" "}
               registrerer du dem med et klik, og i{" "}
               <Link href="/virksomheder" className={mk.link}>

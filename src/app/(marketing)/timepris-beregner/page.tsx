@@ -1,27 +1,36 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { FeatureRows } from "@/components/marketing/FeatureRows";
 import { mk } from "@/components/marketing/mk";
 import { SEOPageLayout } from "@/components/marketing/SEOPageLayout";
 import { TimeprisBeregner } from "@/components/marketing/TimeprisBeregner";
 import { ToolLeadCapture } from "@/components/marketing/ToolLeadCapture";
 import { ToolUsageTracker } from "@/components/marketing/ToolUsageTracker";
+import { calculatorSchema } from "@/lib/marketing/calculator-schema";
 import { PAID_FROM_LINE } from "@/lib/marketing/pricing-copy";
 
+const TITLE = "Beregn din timepris som freelancer før moms";
+const DESCRIPTION =
+  "540.000 kr. i årligt behov delt med 1.200 fakturerbare timer giver 450 kr. i timen før moms. Beregn din timepris med ferie og udgifter.";
+
 export const metadata: Metadata = {
-  title: "Timepris-beregner: hvad skal du tage i timen som freelancer?",
-  description:
-    "Gratis timepris-beregner for freelancere. Beregn din timepris ud fra ønsket indkomst, udgifter og fakturerbar tid. Find den rette timepris inkl. og ekskl. moms.",
+  title: TITLE,
+  description: DESCRIPTION,
   alternates: { canonical: "/timepris-beregner" },
   openGraph: {
-    title: "Timepris-beregner: hvad skal du tage i timen som freelancer?",
-    description:
-      "Gratis timepris-beregner for freelancere. Beregn din timepris ud fra ønsket indkomst, udgifter og fakturerbar tid.",
+    title: TITLE,
+    description: DESCRIPTION,
     url: "/timepris-beregner",
     type: "website",
   },
 };
 
 const FAQ = [
+  {
+    question: "Hvad skal jeg tage i timen for at dække 540.000 kr. om året?",
+    answer:
+      "Kan du fakturere 1.200 timer om året, er regnestykket 540.000 kr. ÷ 1.200 timer = 450 kr. i timen ekskl. moms. Med 25 % moms bliver det 562,50 kr.",
+  },
   {
     question: "Hvordan beregner jeg min timepris som freelancer?",
     answer:
@@ -87,7 +96,10 @@ export default function TimeprisBeregnerPage() {
     <SEOPageLayout
       title="Timepris-beregner"
       subtitle="Beregn din freelance timepris ud fra indkomst, udgifter og fakturerbar tid. Gratis og uden login."
-      jsonLd={faqSchema}
+      jsonLd={[
+        faqSchema,
+        calculatorSchema("/timepris-beregner", TITLE, DESCRIPTION),
+      ]}
       faqItems={FAQ}
       relatedLinks={relatedLinks}
       relatedTitle="Relaterede værktøjer"
@@ -100,6 +112,17 @@ export default function TimeprisBeregnerPage() {
           <ToolUsageTracker tool="timepris-beregner">
             <TimeprisBeregner />
           </ToolUsageTracker>
+          <p className={`${mk.body} mx-auto mt-5 max-w-3xl`}>
+            Med{" "}
+            <Link className={mk.link} href="/">
+              tidsregistrering i TimeTrack
+            </Link>{" "}
+            kan du bruge kundens timepris til at{" "}
+            <Link className={mk.link} href="/faktura-ud-fra-timer">
+              lave en faktura ud fra timerne
+            </Link>
+            .
+          </p>
           <ToolLeadCapture tool="timepris-beregner" />
         </div>
       </section>

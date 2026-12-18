@@ -2,6 +2,7 @@
 
 import { Calculator, Info } from "lucide-react";
 import { useState } from "react";
+import { CalculatorCta } from "./CalculatorCta";
 
 export function TimeprisBeregner() {
   const [monthlyIncome, setMonthlyIncome] = useState(40000);
@@ -220,6 +221,7 @@ export function TimeprisBeregner() {
           </div>
         </div>
       </div>
+      {hourlyRateExMoms > 0 && <CalculatorCta tool="timepris-beregner" />}
     </div>
   );
 }

@@ -8,6 +8,7 @@ import { useBrand } from "@/components/BrandContext";
 import { translateAuthError } from "@/lib/auth/login-helpers";
 import { authClient } from "@/lib/auth-client";
 import { brand as buildBrand } from "@/lib/brand";
+import { calculatorSource } from "@/lib/marketing/calculator-source";
 import { trackSignup } from "@/lib/umami-events";
 
 export interface AuthProviders {
@@ -198,13 +199,15 @@ export function SocialAuthButtons({
     setError("");
     try {
       if (mode === "register") trackSignup("signup_started", "oauth");
+      const source =
+        mode === "register" ? calculatorSource(location.search) : undefined;
       await authClient.signIn.social({
         provider,
         callbackURL: dashboardUrl,
         // Nye OAuth-brugere lander med ?signup=oauth så dashboardet kan
         // fyre signup-konverteringen (email-flowet fyrer på /register,
         // men OAuth-flowet ramte aldrig det kodepath).
-        newUserCallbackURL: `/dashboard?signup=oauth${planQuery ? `&${planQuery}` : ""}`,
+        newUserCallbackURL: `/dashboard?signup=oauth${planQuery ? `&${planQuery}` : ""}${source ? `&kilde=${source}` : ""}`,
       });
     } catch (err) {
       setError(

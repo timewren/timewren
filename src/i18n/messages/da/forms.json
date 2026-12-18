@@ -1,5 +1,13 @@
 {
   "calculator": {
+    "nextStep": {
+      "register": "Opret gratis konto",
+      "arbejdstimer-beregner": "Registrér timerne, mens du arbejder. Så slipper du for at regne pauserne fra bagefter.",
+      "arbejdstimer-pr-maaned": "Sammenlign månedens norm med de timer, du faktisk har arbejdet.",
+      "minutter-til-timer": "Få også de korte opkald med på fakturaen. Registrér minutterne på kunden.",
+      "timeloen-beregner": "Gem dine vagter, så du kan tjekke timetallet på lønsedlen.",
+      "timepris-beregner": "Sæt en timepris pr. kunde, og se, hvad du kan fakturere for dine timer."
+    },
     "outOfRange": "Skriv et tal mellem {min} og {max}.",
     "wholeOutOfRange": "Skriv et heltal mellem {min} og {max}.",
     "pending": "Afventer tal",

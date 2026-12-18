@@ -7,6 +7,7 @@ import {
   VACATION_DAYS,
   yearSummary,
 } from "@/lib/marketing/workdays";
+import { CalculatorCta } from "./CalculatorCta";
 
 const PRESETS = [37, 32, 30, 25, 20];
 
@@ -110,6 +111,7 @@ export function TimerPrMaanedBeregner({ years }: { years: number[] }) {
         {year} har {summary.workdays} arbejdsdage, når de officielle helligdage
         er trukket fra.
       </p>
+      {valid && <CalculatorCta tool="arbejdstimer-pr-maaned" />}
     </div>
   );
 }

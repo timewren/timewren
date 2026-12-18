@@ -378,7 +378,8 @@ const CASES: Case[] = [
             {
               id: "a1",
               action: "admin_impersonation_started",
-              createdAt: "2026-11-01T10:00:00Z",
+              // Snapshot tester brandteksten. Auditloggen viser lokal tid.
+              createdAt: new Date(2026, 10, 1, 10),
               metadata: { targetName: "Test" },
               actor: { id: "u1", name: "Support" },
             },

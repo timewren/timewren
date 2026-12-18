@@ -25,6 +25,7 @@ const htmlToTextOptions: HtmlToTextOptions = {
     { selector: "h1", options: { uppercase: false } },
     { selector: "tr.tt-kv-row", format: "block" },
     { selector: "td.tt-kv-label", format: "keyValueLabel" },
+    { selector: "td.tt-kv-value", format: "inline" },
   ],
 };
 

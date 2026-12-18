@@ -46,6 +46,8 @@
     }
   },
   "settingsDialog": {
+    "defaultTab": "Standardfane",
+    "defaultTabHint": "Vis denne fane, næste gang du åbner oversigten.",
     "title": "Indstillinger for oversigten",
     "close": "Luk indstillinger",
     "appearance": "Udseende",

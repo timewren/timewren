@@ -127,7 +127,56 @@ export const GET = withCronLogging("admin-digest", async (_request) => {
 
   let mrrActual = 0;
   let trialsEndingSoonCount = 0;
+  let cancellations: AdminDigestStats["cancellations"] = [];
+  let pauseRequests: AdminDigestStats["pauseRequests"] = [];
   if (billingEnabled) {
+    // Ugens opsigelser med årsag og anmodninger om pause (#1292). Friteksten
+    // går kun i mailen til admins, aldrig i cron-loggens metadata.
+    const [cancellationRows, pauseRows] = await Promise.all([
+      db
+        .select({
+          reason: subscriptions.cancellationReason,
+          feedback: subscriptions.cancellationFeedback,
+          email: users.email,
+          name: users.name,
+        })
+        .from(subscriptions)
+        .innerJoin(users, eq(subscriptions.userId, users.id))
+        .where(
+          and(
+            gte(subscriptions.cancellationReasonAt, weekStart),
+            realUsers,
+            realOrgs,
+          ),
+        )
+        .orderBy(desc(subscriptions.cancellationReasonAt)),
+      db
+        .select({
+          months: subscriptions.pauseRequestedMonths,
+          email: users.email,
+          name: users.name,
+        })
+        .from(subscriptions)
+        .innerJoin(users, eq(subscriptions.userId, users.id))
+        .where(
+          and(
+            gte(subscriptions.pauseRequestedAt, weekStart),
+            realUsers,
+            realOrgs,
+          ),
+        )
+        .orderBy(desc(subscriptions.pauseRequestedAt)),
+    ]);
+    cancellations = cancellationRows.map((r) => ({
+      reason: r.reason ?? null,
+      feedback: r.feedback ?? null,
+      label: r.email || r.name || "",
+    }));
+    pauseRequests = pauseRows.map((r) => ({
+      label: r.email || r.name || "",
+      months: r.months ?? 1,
+    }));
+
     // Real MRR: walk all active subscriptions and apply correct price per
     // billing cycle + discount (yearly = price/12). Matches finance.ts.
     const activeSubsFull = await db
@@ -201,6 +250,8 @@ export const GET = withCronLogging("admin-digest", async (_request) => {
     mrrChangePercent,
     billingEnabled,
     weekRange: { start: weekStart, end: now },
+    cancellations,
+    pauseRequests,
   };
 
   // Resolve recipients: admin users + extra addresses from admin_settings
@@ -240,6 +291,8 @@ export const GET = withCronLogging("admin-digest", async (_request) => {
       activeSubscriptions: stats.activeSubscriptions,
       trialsEndingSoon: stats.trialsEndingSoon,
       webhookErrors: stats.webhookErrors,
+      cancellations: cancellations.length,
+      pauseRequests: pauseRequests.length,
     },
   };
 });

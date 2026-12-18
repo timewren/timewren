@@ -27,9 +27,7 @@
     "tokenValidationStatus": "令牌验证失败：服务器返回 {status}",
     "orgsFailed": "无法加载组织（{status}）"
   },
-  "url": {
-    "notAllowed": "请使用 timetrack.dk、app.timetrack.dk、beta.timetrack.dk 或 localhost"
-  },
+  "url": {},
   "entry": {
     "hoursPositive": "请输入大于 0 的小时数",
     "timesCannotBeRemoved": "无法移除时间。请改为编辑开始和结束时间",

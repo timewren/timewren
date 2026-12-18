@@ -450,10 +450,12 @@
     "checkoutComingSoon": "Payments aren't open here yet. You're on the Free plan.",
     "checkoutNotForAccount": "This payment option isn't available for your account. Manage your plan under Settings → Subscription.",
     "stripeUnavailable": "Payments are not available right now. Try again later.",
+    "stripeYearlyUnavailable": "Yearly billing is not available right now. Choose monthly billing.",
     "stripeCheckoutBusy": "Checkout is already in progress for this organization. Wait a moment and try again.",
     "stripeAlreadyActive": "You already have an active subscription. Use 'Manage subscription' to change plan or users.",
     "stripeNoCustomer": "No subscription with payment found. Choose a plan first.",
-    "noOrganization": "Your account has no workspace. Reload the page and try again."
+    "noOrganization": "Your account has no workspace. Reload the page and try again.",
+    "organizationChanged": "The active organization has changed since you opened this page. Reload the page and try again."
   },
   "tags": {
     "nameExists": "A tag named \"{name}\" already exists",

@@ -193,5 +193,9 @@
     "keep": "Aboneliği koru",
     "confirm": "Evet, aboneliği iptal et",
     "canceling": "İptal ediliyor…"
+  },
+  "orgLink": {
+    "blockedTitle": "Bu bağlantı başka bir kuruluşa ait",
+    "blocked": "E-postanın ilgili olduğu kuruluşa geçemedik. Artık üyesi olmayabilirsiniz. Menüden kuruluş değiştirin veya o kuruluşun bir yöneticisinden yardım isteyin."
   }
 }

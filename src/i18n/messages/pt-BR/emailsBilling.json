@@ -72,7 +72,11 @@
     "footerNote": "Você está recebendo este e-mail porque seu período de teste está prestes a terminar.",
     "expires": "Seu período de teste termina **{when}**.",
     "button": "Escolher um plano",
-    "subject": "Seu período de teste termina {when}"
+    "subject": "Seu período de teste termina {when}",
+    "endsOn": "Seu período de teste termina em **{date}**.",
+    "charge": "Nesse dia vamos cobrar **{amount}** no cartão que você cadastrou, e sua assinatura continua sem interrupção.",
+    "chargeManage": "Para trocar de plano ou de cartão, ou para cancelar, faça isso antes dessa data em Assinatura.",
+    "manageButton": "Gerenciar assinatura"
   },
   "cancel": {
     "preview": "Sua assinatura de {brand} foi cancelada",

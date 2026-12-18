@@ -131,6 +131,15 @@ describe("mail-previews", () => {
             start: new Date("2026-10-05T00:00:00Z"),
             end: new Date("2026-10-11T23:59:00Z"),
           },
+          cancellations: [
+            {
+              reason: "too_expensive",
+              feedback: "Stille periode, kommer måske igen til foråret.",
+              label: "test@example.com",
+            },
+            { reason: "unused", feedback: null, label: "test2@example.com" },
+          ],
+          pauseRequests: [{ label: "test3@example.com", months: 2 }],
         },
       }),
     );

@@ -27,9 +27,7 @@
     "tokenValidationStatus": "Convalida del token non riuscita: il server ha risposto {status}",
     "orgsFailed": "Impossibile caricare le organizzazioni ({status})"
   },
-  "url": {
-    "notAllowed": "Usa timetrack.dk, app.timetrack.dk, beta.timetrack.dk o localhost"
-  },
+  "url": {},
   "entry": {
     "hoursPositive": "Inserisci un numero di ore maggiore di 0",
     "timesCannotBeRemoved": "Gli orari non possono essere rimossi. Modifica inizio e fine",

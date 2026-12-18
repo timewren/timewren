@@ -272,7 +272,31 @@
     "trialRequestEnds": "Prøveperiode slutter",
     "trialRequestCreated": "Oprettet",
     "trialRequestSubject": "Anmodning om længere prøveperiode: {user}",
-    "alertMailFailures": "{count} mailfejl i ugen"
+    "alertMailFailures": "{count} mailfejl i ugen",
+    "pauseRequestTitle": "Anmodning om pause",
+    "pauseRequestSubject": "Anmodning om pause: {user}",
+    "pauseRequestMonths": "Ønsket pause",
+    "pauseMonthsValue": "{months, plural, one {# måned} other {# måneder}}",
+    "pauseRequestPlan": "Plan",
+    "pauseRequestBrand": "Brand",
+    "pauseRequestProvider": "Betaling",
+    "pauseRequestPeriodEnd": "Næste fornyelse",
+    "pauseRequestHint": "Pausen sættes manuelt hos betalingsudbyderen. Kunden har fået en kvittering.",
+    "cancellations": "Opsigelser i ugen ({count})",
+    "noCancellations": "Ingen opsigelser med årsag i ugen.",
+    "cancellationComments": "Kundernes egne ord",
+    "pauseRequests": "Anmodninger om pause ({count})",
+    "reasons": {
+      "too_expensive": "Det er for dyrt",
+      "unused": "Jeg bruger det ikke nok",
+      "missing_features": "Der mangler noget, jeg har brug for",
+      "switched_service": "Jeg skifter til et andet værktøj",
+      "too_complex": "Det er for besværligt at bruge",
+      "low_quality": "Det virker ikke godt nok",
+      "customer_service": "Supporten var ikke god nok",
+      "other": "Andet"
+    },
+    "pauseRequestNext": "Næste skridt"
   },
   "feedback": {
     "typeFeedback": "Feedback",

@@ -7,18 +7,13 @@ import { LoginPrompt } from "../popup/components/LoginPrompt";
 import { OrgSwitcher } from "../popup/components/OrgSwitcher";
 import { TimerErrorBanner } from "../popup/components/TimerErrorBanner";
 import { useAuthStore } from "../stores/authStore";
-import { useSettingsStore } from "../stores/settingsStore";
+import { type NewTabTab, useSettingsStore } from "../stores/settingsStore";
 import { useTimerStore } from "../stores/timerStore";
 import { StatsBar } from "./components/StatsBar";
-import {
-  NEWTAB_TABPANEL_ID,
-  type NewTabTab,
-  newTabTabId,
-  TopBar,
-} from "./components/TopBar";
+import { NEWTAB_TABPANEL_ID, newTabTabId, TopBar } from "./components/TopBar";
 import { CalendarTab } from "./components/tabs/CalendarTab";
 
-// Kalenderen er den fane, oversigten åbner på; de andre faner og
+// Kalenderen er standard fra start. De andre faner og
 // indstillingerne hentes først, når de åbnes.
 const NewTabSettings = lazy(() =>
   import("./components/NewTabSettings").then((m) => ({
@@ -48,8 +43,7 @@ export default function App() {
   const fetchTimerState = useTimerStore((s) => s.fetchTimerState);
   const lastStopResult = useTimerStore((s) => s.lastStopResult);
   const queryClient = useQueryClient();
-  const [showSettings, setShowSettings] = useState(false);
-  const [activeTab, setActiveTab] = useState<NewTabTab>("calendar");
+  const settingsLoading = useSettingsStore((s) => s.isLoading);
 
   // Initialize theme
   useTheme();
@@ -96,7 +90,7 @@ export default function App() {
     };
   }, [isAuthenticated, fetchTimerState]);
 
-  if (isLoading) {
+  if (isLoading || settingsLoading) {
     return (
       <div
         className="min-h-screen flex items-center justify-center bg-[var(--color-surface-base)]"
@@ -117,6 +111,16 @@ export default function App() {
       </div>
     );
   }
+
+  return <Overview />;
+}
+
+function Overview() {
+  const [showSettings, setShowSettings] = useState(false);
+  // Read once on mount. A settings change applies to the next overview.
+  const [activeTab, setActiveTab] = useState<NewTabTab>(
+    () => useSettingsStore.getState().settings.newTabDefaultTab,
+  );
 
   const renderTabContent = () => {
     switch (activeTab) {

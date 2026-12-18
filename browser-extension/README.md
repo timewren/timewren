@@ -32,6 +32,10 @@ ordinary extension page, `newtab.html` (the name is historical; the code lives
 in `src/newtab/`). The **Overview** button (**Oversigt** in Danish) in the
 popup header opens it with `chrome.tabs.create`, which needs no permission.
 
+In the overview settings, **Default tab** selects Calendar (the default),
+Dashboard, Packages or History for the next time the overview opens. Changing
+this preference leaves the current view and browser new-tab behaviour intact.
+
 Showing the overview on new tabs differs by browser, because the Chrome Web
 Store policy says "overriding the Chrome New Tab Page through any means other
 than the URL Overrides API is not permitted", while Mozilla allows an opt-in.
@@ -224,13 +228,72 @@ TimeTrack Ny fane (Chrome): run `npm run build:companion` and load `dist-compani
 
 Error reports use the selected server for the `brand` tag. API errors keep the brand of the server that handled the request. If the selected server cannot be read, other events are sent without a brand.
 
+For the TimeWren build, select `dist-timewren/` or `dist-timewren-firefox/manifest.json` instead.
+
+## Brands
+
+The same code builds two extensions, one per store listing: **TimeTrack**
+(timetrack.dk, Danish) and **TimeWren** (open source, English). The brand is
+chosen at build time with `EXT_BRAND`; without it the build is TimeTrack, so the
+existing scripts and the Chrome Web Store listing are unchanged.
+
+| | TimeTrack | TimeWren |
+| --- | --- | --- |
+| Build | `npm run build:all` | `npm run build:timewren:all` |
+| Folders | `dist/`, `dist-firefox/` | `dist-timewren/`, `dist-timewren-firefox/` |
+| Store zips | `npm run package` → `release/timetrack-extension-{chrome,firefox}-v<version>.zip` | `npm run package:timewren` → `release/timewren-extension-{chrome,firefox}-v<version>.zip` |
+| Default language | Danish | English |
+| Default server | `https://timetrack.dk` | `https://timewren.com` (placeholder) |
+| Firefox add-on id | `timetrack@timetrack.dk` | `timewren-extension@timewren.com` (placeholder) |
+| Icons | `public/icons/` | `public/icons-timewren/` |
+
+The Chrome zip is also the one to upload to Edge Add-ons. The TimeWren scripts
+set `EXT_BRAND` through `scripts/with-brand.mjs`, so they work in every shell,
+Windows' cmd.exe included.
+
+Everything that differs between the brands lives in `src/brand/brands.ts`:
+name, default language, default server, first-party origins, host
+permissions, gecko id, store ids, icon folder, build folders and zip names.
+`vite.config.ts` reads it to write the manifest (`manifest.json` and
+`manifest.firefox.json` are the TimeTrack source; TimeWren gets its own
+`short_name`, `default_locale`, `homepage_url`, `host_permissions`, title and
+gecko id), and
+the code reads it through `src/brand/index.ts`. Interface texts keep saying
+"TimeTrack" in `src/i18n/messages/` and `_locales/`; the TimeWren build
+replaces the name while it bundles them, so translators keep one catalog. Each
+build only knows its own brand: a TimeWren build does not accept TimeTrack's
+origins and vice versa, because an account belongs to one brand. It also
+refuses every host under the other brand's Cloud domain (`domain`) as your own
+server. Your own server ("Connect to your own server" above) works the same in
+both.
+
+`npm run verify:brand -- timetrack` or `-- timewren` checks a finished build:
+manifest, icons, and that no file names the other brand or holds a URL or mail
+address on its domain (the bare domain is the refused-server entry). CI runs
+it for both brands.
+
+Use Node.js 22.18 or newer for the brand checks and packaging.
+
+**Before the first TimeWren release**, change the placeholders in
+`src/brand/brands.ts`: `TIMEWREN_DOMAIN` and the hosts in `TIMEWREN_HOSTS` (the same placeholder
+domains as the web app's `src/lib/brands/registry.ts`; the real ones are in
+`BRANDS_CONFIG`), `infoUrl`, and `geckoId` (it cannot change after the first
+upload to addons.mozilla.org). Set `chromeWebStoreId` and `listedOnAmo` once the
+listings exist, so the rating link appears in the settings. The icons are
+generated from the TimeWren brand kit by `node scripts/brand/generate-timewren.mjs`
+in the repository root. Store texts are in
+[store-assets/timewren/STORE_LISTING.md](store-assets/timewren/STORE_LISTING.md),
+and the release steps in [RELEASE.md](RELEASE.md#timewren).
+
 ## Authentication
 
 1. Open your TimeWren web app.
 2. Go to Settings, then Integrations, and find the browser extension section.
 3. Generate a new token and paste it into the extension popup.
 
-The extension currently only talks to TimeWren Cloud and `localhost`. Pointing it at any server you host yourself depends on the pending "own server URL" change.
+The TimeWren build talks to TimeWren Cloud by default, the TimeTrack build to
+TimeTrack Cloud. Both can connect to a server you host yourself, see
+[Connect to your own server](#connect-to-your-own-server).
 
 ## Contributing and security
 

@@ -27,9 +27,7 @@
     "tokenValidationStatus": "Tokenvalidatie mislukt: de server antwoordde {status}",
     "orgsFailed": "Organisaties laden mislukt ({status})"
   },
-  "url": {
-    "notAllowed": "Gebruik timetrack.dk, app.timetrack.dk, beta.timetrack.dk of localhost"
-  },
+  "url": {},
   "entry": {
     "hoursPositive": "Vul een aantal uren groter dan 0 in",
     "timesCannotBeRemoved": "De tijden kunnen niet worden verwijderd. Pas in plaats daarvan start en einde aan",

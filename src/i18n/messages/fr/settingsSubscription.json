@@ -193,5 +193,9 @@
     "keep": "Conserver l'abonnement",
     "confirm": "Oui, résilier l'abonnement",
     "canceling": "Résiliation…"
+  },
+  "orgLink": {
+    "blockedTitle": "Ce lien concerne une autre organisation",
+    "blocked": "Nous n'avons pas pu passer à l'organisation dont parle l'e-mail. Vous n'en êtes peut-être plus membre. Changez d'organisation dans le menu ou demandez de l'aide à un administrateur de cette organisation."
   }
 }

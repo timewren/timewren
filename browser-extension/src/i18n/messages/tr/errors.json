@@ -27,9 +27,7 @@
     "tokenValidationStatus": "Token doğrulaması başarısız: sunucu {status} yanıtı verdi",
     "orgsFailed": "Organizasyonlar yüklenemedi ({status})"
   },
-  "url": {
-    "notAllowed": "timetrack.dk, app.timetrack.dk, beta.timetrack.dk veya localhost kullan"
-  },
+  "url": {},
   "entry": {
     "hoursPositive": "0'dan büyük bir saat sayısı gir",
     "timesCannotBeRemoved": "Saatler kaldırılamaz. Bunun yerine başlangıcı ve bitişi düzenle",

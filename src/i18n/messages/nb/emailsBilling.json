@@ -72,7 +72,11 @@
     "footerNote": "Du får denne e-posten fordi prøveperioden din snart utløper.",
     "expires": "Prøveperioden din utløper **{when}**.",
     "button": "Velg en plan",
-    "subject": "Prøveperioden din utløper {when}"
+    "subject": "Prøveperioden din utløper {when}",
+    "endsOn": "Prøveperioden din slutter **{date}**.",
+    "charge": "Samme dag trekker vi **{amount}** fra kortet du registrerte, og abonnementet fortsetter uten avbrudd.",
+    "chargeManage": "Vil du bytte plan eller kort eller si opp, gjør det før den tid under Abonnement.",
+    "manageButton": "Administrer abonnement"
   },
   "cancel": {
     "preview": "{brand}-abonnementet ditt er sagt opp",

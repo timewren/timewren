@@ -7,13 +7,16 @@ import { members, subscriptions, users } from "@/lib/db/schema";
 import { countSeatUsage } from "./seat-usage";
 import {
   checkoutQuantity,
+  isTimewrenYearlyEnabled,
   TIMEWREN_STRIPE_BRAND,
+  type TimewrenBillingInterval,
   type TimewrenPaidTier,
   timewrenCheckoutParams,
 } from "./timewren-stripe";
 import {
   timewrenPortalConfiguration,
   timewrenPrices,
+  timewrenYearlyPrices,
 } from "./timewren-stripe-server";
 
 type Db = typeof DbHandle;
@@ -126,6 +129,8 @@ export interface TimewrenCheckoutOptions {
   loadSub: (db: Db) => Promise<GoverningSubscription | null>;
   tier: TimewrenPaidTier;
   seats?: number;
+  /** Måned (standard) eller år; år kræver årspriserne i miljøet. */
+  interval?: TimewrenBillingInterval;
   returnPath?: string;
 }
 
@@ -184,6 +189,14 @@ async function createCheckoutLocked(
     });
   }
 
+  const yearly = opts.interval === "year";
+  if (yearly && !isTimewrenYearlyEnabled()) {
+    throw new TRPCError({
+      code: "BAD_REQUEST",
+      message: await tr("serverErrors", "subscription.stripeYearlyUnavailable"),
+    });
+  }
+
   const user = await db.query.users.findFirst({
     where: eq(users.id, userId),
     columns: { email: true, locale: true },
@@ -198,7 +211,13 @@ async function createCheckoutLocked(
 
   let newCustomerId: string | null = null;
   try {
-    const prices = await timewrenPrices(stripe);
+    const monthly = await timewrenPrices(stripe);
+    // Årsprisen slås op (og tjekkes mod 10 x månedsprisen), før der oprettes
+    // en kunde: en forkert årspris stopper checkout uden spor i Stripe.
+    const prices = yearly
+      ? await timewrenYearlyPrices(stripe, monthly)
+      : monthly;
+    if (!prices) throw new Error("TimeWren yearly prices not configured");
     // Genbrug organisationens Stripe-kunde, eller opret en under org-låsen.
     let customerId = sub?.stripeCustomerId ?? null;
     if (!customerId) {

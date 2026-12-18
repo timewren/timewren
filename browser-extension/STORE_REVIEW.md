@@ -4,6 +4,15 @@ TimeTrack defaults to TimeTrack Cloud. Users who operate a self-hosted
 TimeTrack/TimeWren server can choose “Use own server” (Danish: “Brug egen server”) on the login screen or
 under Settings → Advanced.
 
+The same code is also published as TimeWren (see README, “Brands”). This
+document applies to both listings. The only permission difference is the
+mandatory host permission: the TimeTrack build declares `https://timetrack.dk/*`
+and `https://*.timetrack.dk/*`, the TimeWren build only TimeWren Cloud’s hosts
+(`https://timewren.com/*`, `https://www.timewren.com/*`,
+`https://app.timewren.com/*`; placeholder domains until release). Neither build
+accepts the other brand’s servers. Where this text says TimeTrack Cloud, read
+TimeWren Cloud for the TimeWren listing.
+
 The manifest declares `https://*/*` and `http://*/*` only under
 `optional_host_permissions`. HTTP is accepted only for localhost, loopback and
 private IPv4 addresses in development-mode builds, with a visible warning about

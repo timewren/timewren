@@ -4,7 +4,7 @@
  */
 
 import { appUrlEnv, marketingUrlEnv } from "@/lib/runtime-env";
-import { FREE_MAX_SEATS } from "./billing/plan-gate";
+import { FREE_MAX_SEATS } from "./billing/plan-caps";
 
 // ============================================================================
 // Prepaid Package Configuration
@@ -148,6 +148,12 @@ export const DESKTOP_LIFETIME_PRICE = 499;
  * (TIMEWREN_DESKTOP_LOOKUP_KEY) and checked against this amount.
  */
 export const TIMEWREN_DESKTOP_LIFETIME_PRICE_EUR = 69;
+/**
+ * TimeWren Cloud yearly billing (Mads 23/11-2026: "2 months free"): a yearly
+ * price is exactly this many monthly prices. The Stripe yearly prices are
+ * checked against it (timewrenYearlyPrices).
+ */
+export const TIMEWREN_YEARLY_MONTHS = 10;
 /**
  * Pris (DKK) for livstidslicenser købt før 27/10-2026, hvor prisen blev sat
  * ned til 499 kr. Bruges som fallback i omsætningsrapporten for de køb, der

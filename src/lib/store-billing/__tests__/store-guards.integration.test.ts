@@ -46,6 +46,7 @@ vi.mock("@/lib/cron/log-cron-run", () => ({
 }));
 vi.mock("@/lib/email/billing", () => ({
   sendTrialEndingEmail: vi.fn(async () => {}),
+  sendTrialExpiredEmail: vi.fn(async () => null),
   sendPaymentReminderEmail: vi.fn(async () => {}),
   sendPaymentFailedEmail: vi.fn(async () => {}),
   sendCancellationConfirmedEmail: vi.fn(async () => {}),

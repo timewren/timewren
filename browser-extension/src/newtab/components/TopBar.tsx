@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { apiClient } from "../../api/client";
+import { BRAND } from "../../brand";
 import { deriveWebAppUrl } from "../../config";
 import { useT } from "../../i18n";
 import { tabKeyTarget } from "../../lib/tablist";
@@ -20,10 +21,12 @@ import { InlineConfirm } from "../../popup/components/InlineConfirm";
 import { StopPrompt } from "../../popup/components/StopPrompt";
 import { useLogoutWarnings } from "../../popup/hooks/useLogoutWarnings";
 import { useAuthStore } from "../../stores/authStore";
-import { useSettingsStore } from "../../stores/settingsStore";
+import {
+  type NewTabTab,
+  OVERVIEW_TABS,
+  useSettingsStore,
+} from "../../stores/settingsStore";
 import { useTimerStore } from "../../stores/timerStore";
-
-export type NewTabTab = "calendar" | "dashboard" | "prepaid" | "history";
 
 interface TopBarProps {
   activeTab: NewTabTab;
@@ -31,12 +34,13 @@ interface TopBarProps {
   onOpenSettings: () => void;
 }
 
-const TABS: { id: NewTabTab; icon: typeof Calendar }[] = [
-  { id: "calendar", icon: Calendar },
-  { id: "dashboard", icon: LayoutDashboard },
-  { id: "prepaid", icon: CreditCard },
-  { id: "history", icon: History },
-];
+const icons = {
+  calendar: Calendar,
+  dashboard: LayoutDashboard,
+  prepaid: CreditCard,
+  history: History,
+};
+const TABS = OVERVIEW_TABS.map((id) => ({ id, icon: icons[id] }));
 
 export const NEWTAB_TABPANEL_ID = "nyfane-fanepanel";
 export const newTabTabId = (tab: NewTabTab) => `nyfane-fane-${tab}`;
@@ -59,7 +63,7 @@ export function TopBar({
       <div className="flex items-center gap-3">
         <BrandIcon size={32} />
         <span className="text-base font-bold tracking-[-0.02em] text-[var(--color-text-primary)]">
-          TimeTrack
+          {BRAND.name}
         </span>
       </div>
 

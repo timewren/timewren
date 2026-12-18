@@ -42,7 +42,13 @@ curl -fsSL https://timewren.com/install.sh | bash
 
 ### TimeWren Cloud
 
-TimeWren Cloud is open at [timewren.com](https://timewren.com): a free plan, paid plans billed monthly in EUR (from €4 a month excl. VAT, with a 14-day trial on Solo, Team and Business), hosting in the EU, backups, the official signed apps and support. Paying for Cloud is what funds development. The same service already runs in Danish as [TimeTrack](https://timetrack.dk).
+[TimeWren Cloud](https://timewren.com) includes EU hosting, backups, the official signed apps and support. There is a free plan. Paid plans start at €4 per month excluding VAT. Where yearly billing is enabled, a year costs ten monthly payments. Cloud subscriptions fund development. The service also runs in Danish as [TimeTrack](https://timetrack.dk).
+
+Solo, Team and Business include a 14-day trial. A reminder shows the amount and date three days before Stripe charges the card. When a trial ends without a paid plan, the account moves to Free and the owner receives an email explaining what changed and which members are paused.
+
+To cancel, open subscription settings. TimeWren collects the reason in Stripe's portal. TimeTrack asks in the app and explains the move to Free at the end of the paid period. Active subscribers can request a one- or two-month pause. Billing continues until an administrator arranges the pause. The weekly admin digest counts all cancellations and pause requests and shows up to 50 comments and 50 pause requests.
+
+For TimeWren Cloud operators, set all four `STRIPE_TIMEWREN_<TIER>_YEARLY_PRICE_ID` values (PRIVAT, SOLO, TEAM and BUSINESS) to enable the yearly option. Checkout validates each EUR price against its monthly counterpart. The managed portal removes yearly options when any yearly price is missing or fails validation. A portal pinned with `STRIPE_TIMEWREN_PORTAL_CONFIGURATION` needs the yearly prices, cancellation reasons and `continue_trial` configured manually. Subscribe the Stripe webhook to `customer.subscription.trial_will_end` for charge reminders. See the [environment reference](content/docs/en/configuration/environment.mdx).
 
 ### Run your own instance
 
@@ -114,6 +120,7 @@ for reverse proxies, TLS, upgrades, backups, mail, file storage and integrations
 | Area                 | What you get                                                                                                   |
 | -------------------- | -------------------------------------------------------------------------------------------------------------- |
 | Time tracking        | Live timer, manual entries, segments, CSV import, calendar view                                                |
+| Data exports | Organisation ZIP and legacy JSON/CSV downloads require the requesting owner or administrator to still hold that role in the original organisation. Request a new export for older unscoped links. |
 | Prepaid hours        | Packages per client or project, automatic deduction, low-balance alerts, usage history with CSV and PDF export |
 | Invoicing            | PDF invoices, email delivery, Billy, Dinero and e-conomic sync, e-invoice XML (Peppol BIS 3, OIOUBL 2.1)       |
 | Clients and projects | Lightweight CRM, CVR lookup, rate hierarchy (project, client, default), and client hours by period and project |
@@ -191,7 +198,7 @@ A self-hosted instance sends **no telemetry, no analytics and no error reports t
 - When a deploy invalidates a lazy chunk, the browser retries with one full reload per tab per minute, even without Sentry. Blocked session storage disables automatic reload. These failures are excluded from error reports.
 - Private source maps are optional. Cloud CI uses the GitHub secret `FEJLSPOR_AUTH_TOKEN` (Fejlspor project write token for `timetrack`) and `SENTRY_URL=https://fejlspor.mahoje.dk/`. Docker requires both the URL build argument and `--secret id=sentry_auth_token,env=SENTRY_AUTH_TOKEN`. Never pass the token as a build argument. The Next.js plugin uploads for the same release (org `mahope`, project `timetrack`). Without credentials Docker skips upload. Public static files exclude maps either way. A release alone cannot decode minified stacks.
 - Auth origins come from `NEXT_PUBLIC_APP_URL`, `NEXT_PUBLIC_MARKETING_URL` and an optional comma-separated `TRUSTED_ORIGINS`. The mobile/desktop app schemes are always allowed.
-- `EMAIL_DOMAIN`, `PERSONAL_FROM_EMAIL`, `PERSONAL_REPLY_TO_EMAIL` and `FEEDBACK_TO_EMAIL` control generated mail addresses. Unset = default sender, no Reply-To, and in-app feedback/trial-extension requests are not mailed (feedback goes to Discord only).
+- `EMAIL_DOMAIN`, `PERSONAL_FROM_EMAIL`, `PERSONAL_REPLY_TO_EMAIL` and `FEEDBACK_TO_EMAIL` control generated mail addresses. Unset = default sender, no Reply-To, and in-app feedback, trial-extension and pause requests are not mailed (feedback goes to Discord only).
 - `TRUSTED_ORIGINS` www-variants are added only for bare two-label domains (`example.com`, not `example.co.uk`); list other variants explicitly.
 
 ### Umami analytics
@@ -215,6 +222,10 @@ src/
 drizzle/              # SQL migrations
 browser-extension/    # Browser extension
 ```
+
+### Browser extension builds
+
+In `browser-extension/`, use Node.js 22.18 or newer and run `npm ci`. The default is TimeTrack. Set `EXT_BRAND=timewren` for a TimeWren build, or run `npm run build:timewren:all` for Chrome and Firefox. Load `dist-timewren/` or `dist-timewren-firefox/manifest.json`. Both open the overview from the popup. Only Firefox offers an optional new-tab setting. See [extension build and packaging](browser-extension/README.md#brands).
 
 ## Contributing
 

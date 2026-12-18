@@ -439,10 +439,12 @@
     "checkoutComingSoon": "Los pagos aún no están disponibles aquí. Estás en el plan gratuito.",
     "checkoutNotForAccount": "Este método de pago no está disponible para tu cuenta. Gestiona tu plan en Ajustes → Suscripción.",
     "stripeUnavailable": "Los pagos no están disponibles ahora mismo. Inténtalo de nuevo más tarde.",
+    "stripeYearlyUnavailable": "El pago anual no está disponible ahora mismo. Elige el pago mensual.",
     "stripeCheckoutBusy": "Ya se está iniciando un pago para esta organización. Espera un momento y vuelve a intentarlo.",
     "stripeAlreadyActive": "Ya tienes una suscripción activa. Usa «Gestionar suscripción» para cambiar de plan o de número de usuarios.",
     "stripeNoCustomer": "Todavía no hay ninguna suscripción de pago. Elige primero un plan.",
-    "noOrganization": "Tu cuenta no tiene espacio de trabajo. Recarga la página e inténtalo de nuevo."
+    "noOrganization": "Tu cuenta no tiene espacio de trabajo. Recarga la página e inténtalo de nuevo.",
+    "organizationChanged": "La organización activa ha cambiado desde que abriste la página. Vuelve a cargar la página e inténtalo de nuevo."
   },
   "tags": {
     "nameExists": "Ya existe una etiqueta llamada «{name}»",

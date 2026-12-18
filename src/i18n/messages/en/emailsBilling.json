@@ -73,7 +73,25 @@
     "expires": "Your trial expires **{when}**.",
     "afterwards": "If no plan is chosen by then, the account continues on Free with room for 3 users and 3 active clients. Your data stays in place.",
     "button": "Choose a plan",
-    "subject": "Your trial expires {when}"
+    "subject": "Your trial expires {when}",
+    "endsOn": "Your trial ends on **{date}**.",
+    "charge": "On that day we will charge **{amount}** to the card you added, and your subscription continues without interruption.",
+    "chargeManage": "To change plan or card, or to cancel, do it before then under Subscription.",
+    "manageButton": "Manage subscription"
+  },
+  "trialExpired": {
+    "preview": "The account continues on Free, and your data is kept.",
+    "kicker": "Trial",
+    "heading": "Your trial has ended",
+    "footerNote": "You are receiving this email because your trial has ended.",
+    "body": "Your TimeTrack trial has ended, and the account now continues on **Free**. Your data stays in place, and you can choose a plan whenever you like.",
+    "limits": "Free has room for {seats} users and {clients} active clients.",
+    "clientsAtLimit": "The account has {active} active clients. They stay in place, but adding a new client requires fewer than {clients} active ones, or a plan.",
+    "pausedTitle": "{count, plural, one {# user has been paused} other {# users have been paused}}",
+    "pausedBody": "The owner and the next in line keep access. These users can still sign in and export their data, but cannot track time or change anything:",
+    "pausedFix": "Choose a plan to give everyone access again. You can also remove members so the next in line get a seat.",
+    "button": "Choose a plan",
+    "subject": "Your trial has ended, and the account is now on Free"
   },
   "cancel": {
     "preview": "Your {brand} subscription has been cancelled",
@@ -145,5 +163,17 @@
   "renewalRequest": {
     "subject": "Renewal request: \"{name}\"",
     "body": "Hi {name},\n\nA client has requested a renewal of the prepaid package \"{package}\" via the portal.\n\nApprove with one click: {url}\n\n— TimeTrack"
+  },
+  "pause": {
+    "preview": "We have received your pause request",
+    "kicker": "Subscription",
+    "heading": "Thanks for your pause request",
+    "footerNote": "This is an automatic receipt for your request.",
+    "body": "You have asked to pause your {brand} subscription for **{months, plural, one {# month} other {# months}}**. We will get back to you by email as soon as possible and arrange the pause with you.",
+    "calloutTitle": "Until then",
+    "calloutBody": "The subscription runs as usual, and you have access to everything as before.",
+    "button": "View your subscription",
+    "changedMind": "If you have changed your mind or want to add something, you can write to {email}.",
+    "subject": "We have received your TimeTrack pause request"
   }
 }

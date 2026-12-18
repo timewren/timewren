@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { toIntlLocale } from "@/i18n/format-locale";
 import type { RouterOutputs } from "@/lib/trpc/routers";
 import { trpc } from "@/providers/trpc-provider";
+import { PauseOffer } from "./PauseOffer";
 
 type Overview = Extract<
   RouterOutputs["timewrenBilling"]["overview"],
@@ -21,11 +22,23 @@ type PaidTier = "privat" | "solo" | "team" | "business";
  * abonnementssiden og i onboardingens plantrin. TimeTracks side er uændret.
  */
 export function TimewrenBillingPanel({
+  preferredTier,
+  initialInterval,
   returnPath,
   beforeCheckout,
   afterCheckoutCreated,
   onContinueFree,
+  organizationId,
 }: {
+  /** Planen fra signup-linket (?plan=); fremhæves i listen. */
+  preferredTier?: string;
+  /** Intervallet fra signup-linket (?interval=year); ellers måned. */
+  initialInterval?: "month" | "year";
+  /**
+   * Siden gælder netop denne organisation (et `?org=`-link fra en mail).
+   * Viser opslaget en anden, vises intet abonnement eller nogen knap.
+   */
+  organizationId?: string;
   /** Hvor Stripe sender kunden tilbage til (relativ sti under /dashboard). */
   returnPath?: string;
   /** Kaldes før checkout, fx for at oprette Gratis-rækken i onboardingen. */
@@ -40,11 +53,15 @@ export function TimewrenBillingPanel({
   onContinueFree?: () => void;
 }) {
   const t = useTranslations("settingsSubscription.timewren");
+  const tOrgLink = useTranslations("settingsSubscription.orgLink");
   const locale = useLocale();
   const { data, isLoading, isError, refetch, isFetching } =
     trpc.timewrenBilling.overview.useQuery();
   const [pending, setPending] = useState<string | null>(null);
   const [seatDraft, setSeatDraft] = useState<Record<string, number>>({});
+  const [interval, setBillingInterval] = useState<"month" | "year">(
+    initialInterval ?? "month",
+  );
 
   const checkout = trpc.timewrenBilling.checkout.useMutation();
   const portal = trpc.timewrenBilling.portal.useMutation();
@@ -83,6 +100,20 @@ export function TimewrenBillingPanel({
     );
   }
   if (isLoading || !data || !data.enabled) return null;
+  if (organizationId !== undefined && data.organizationId !== organizationId) {
+    return (
+      <div
+        role="alert"
+        className="rounded-xl border border-amber-200 bg-amber-50 p-6 text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-100"
+      >
+        <p className="font-medium">{tOrgLink("blockedTitle")}</p>
+        <p className="mt-1 text-sm">{tOrgLink("blocked")}</p>
+      </div>
+    );
+  }
+  // Checkout og portal gælder den organisation, opslaget viste; er sessionen
+  // skiftet siden (fx i en anden fane), afviser serveren handlingen.
+  const boundOrganizationId = organizationId ?? data.organizationId;
 
   const eur = (amount: number) =>
     new Intl.NumberFormat(toIntlLocale(locale), {
@@ -98,6 +129,8 @@ export function TimewrenBillingPanel({
     }).format(new Date(d));
 
   const { current } = data;
+  // Årsbetaling kun når serveren har årspriserne (ellers som før: måned).
+  const yearly = data.yearlyAvailable && interval === "year";
   const planName = (tier: string) => t(`plans.${tier}` as "plans.free");
 
   const seatsFor = (plan: Plan) =>
@@ -111,7 +144,9 @@ export function TimewrenBillingPanel({
       const result = await checkout.mutateAsync({
         tier: plan.tier as PaidTier,
         seats: plan.perUser ? seatsFor(plan) : undefined,
+        ...(yearly ? { interval: "year" as const } : {}),
         returnPath,
+        organizationId: boundOrganizationId,
       });
       await afterCheckoutCreated?.().catch((error) =>
         console.error("TimeWren checkout: afterCheckoutCreated failed", error),
@@ -126,7 +161,9 @@ export function TimewrenBillingPanel({
   const openPortal = async () => {
     setPending("portal");
     try {
-      const result = await portal.mutateAsync();
+      const result = await portal.mutateAsync({
+        organizationId: boundOrganizationId,
+      });
       window.location.href = result.url;
     } catch (error) {
       toast.error(error instanceof Error ? error.message : String(error));
@@ -180,6 +217,7 @@ export function TimewrenBillingPanel({
             {current.trialEndsAt && (
               <p>{t("trialEnds", { date: day(current.trialEndsAt) })}</p>
             )}
+            {current.billingCycle === "yearly" && <p>{t("billedYearly")}</p>}
             {!current.isFree &&
               current.currentPeriodEnd &&
               !current.trialEndsAt && (
@@ -206,6 +244,13 @@ export function TimewrenBillingPanel({
               </p>
             </div>
           )}
+          {current.hasLiveSubscription &&
+            current.status === "active" &&
+            !current.cancelAtPeriodEnd && (
+              <div className="mt-4">
+                <PauseOffer organizationId={boundOrganizationId} />
+              </div>
+            )}
         </section>
       )}
 
@@ -218,8 +263,42 @@ export function TimewrenBillingPanel({
             {t("chooseTitle")}
           </h2>
           <p className="mt-1 text-sm text-gray-600 dark:text-gray-400">
-            {t("chooseLead")}
+            {data.yearlyAvailable ? t("chooseLeadYearly") : t("chooseLead")}
           </p>
+          {data.yearlyAvailable && (
+            <fieldset className="mt-4">
+              <legend className="sr-only">{t("intervalLabel")}</legend>
+              <div className="inline-flex rounded-lg border border-gray-300 dark:border-gray-700 p-1">
+                {(["month", "year"] as const).map((value) => (
+                  <label
+                    key={value}
+                    className={`cursor-pointer rounded-md px-3 py-1.5 text-sm font-medium transition-colors has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-tt-gran ${
+                      interval === value
+                        ? "bg-tt-gran text-tt-paa-gran"
+                        : "text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800"
+                    }`}
+                  >
+                    <input
+                      type="radio"
+                      name="tw-interval"
+                      value={value}
+                      checked={interval === value}
+                      onChange={() => setBillingInterval(value)}
+                      className="sr-only"
+                    />
+                    {value === "month" ? t("intervalMonth") : t("intervalYear")}
+                    {value === "year" && (
+                      <span className="ml-1.5 font-normal opacity-80">
+                        {t("yearlySaving", {
+                          months: 12 - data.yearlyMonths,
+                        })}
+                      </span>
+                    )}
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+          )}
           <ul className="mt-4 grid gap-3 sm:grid-cols-2">
             {data.plans
               .filter((p) => p.tier !== "free")
@@ -229,18 +308,31 @@ export function TimewrenBillingPanel({
                 return (
                   <li
                     key={plan.tier}
-                    className="flex flex-col rounded-lg border border-gray-200 dark:border-gray-800 p-4"
+                    data-preferred={
+                      plan.tier === preferredTier ? "true" : undefined
+                    }
+                    className={`flex flex-col rounded-lg border p-4 ${
+                      plan.tier === preferredTier
+                        ? "border-tt-gran ring-1 ring-tt-gran"
+                        : "border-gray-200 dark:border-gray-800"
+                    }`}
                   >
                     <h3 className="font-medium text-gray-900 dark:text-white">
                       {planName(plan.tier)}
                     </h3>
                     <p className="mt-1">
                       <span className="text-2xl font-semibold tabular-nums text-gray-900 dark:text-white">
-                        {eur(plan.priceEur)}
+                        {eur(yearly ? plan.yearlyPriceEur : plan.priceEur)}
                       </span>{" "}
                       <span className="text-sm text-gray-600 dark:text-gray-400">
-                        {plan.perUser ? t("perUserMonth") : t("perMonth")},{" "}
-                        {t("exclVat")}
+                        {yearly
+                          ? plan.perUser
+                            ? t("perUserYear")
+                            : t("perYear")
+                          : plan.perUser
+                            ? t("perUserMonth")
+                            : t("perMonth")}
+                        , {t("exclVat")}
                       </span>
                     </p>
                     <p className="mt-1 text-sm text-gray-600 dark:text-gray-400">

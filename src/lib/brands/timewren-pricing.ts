@@ -2,7 +2,7 @@ import {
   FREE_MAX_ACTIVE_CLIENTS,
   FREE_MAX_SEATS,
   PRIVAT_MAX_ACTIVE_CLIENTS,
-} from "@/lib/billing/plan-gate";
+} from "@/lib/billing/plan-caps";
 import {
   BUSINESS_SEAT_PRICE_MONTHLY,
   includedSeatsForTier,
@@ -11,6 +11,7 @@ import {
   PRIVAT_PRICE_MONTHLY,
   SUBSCRIPTION_PRICE_MONTHLY,
   TEAM_SEAT_PRICE_MONTHLY,
+  TIMEWREN_YEARLY_MONTHS,
 } from "@/lib/config";
 import { CURRENCIES, type Currency, type Locale } from "./registry";
 import { LOCALE_TAGS } from "./timewren-site-copy";
@@ -43,6 +44,11 @@ export interface TimewrenPlan {
   tier: PlanTier;
   /** Månedspris pr. valuta (hele enheder), pr. bruger når perUser. */
   monthly: Record<Currency, number>;
+  /**
+   * Årspris pr. valuta: TIMEWREN_YEARLY_MONTHS gange månedsprisen (Mads
+   * 23/11-2026: "2 måneder gratis"), pr. bruger når perUser.
+   */
+  yearly: Record<Currency, number>;
   perUser: boolean;
   /** Mindste antal brugere, der betales for (kun planer pr. bruger). */
   minUsers: number;
@@ -63,12 +69,18 @@ export const TIMEWREN_PLAN_TIERS: readonly PlanTier[] = [
 export function timewrenPlans(): TimewrenPlan[] {
   return TIMEWREN_PLAN_TIERS.map((tier) => {
     const perUser = tier === "team" || tier === "business";
+    const monthly: Record<Currency, number> =
+      tier === "free"
+        ? { EUR: 0, USD: 0, DKK: 0 }
+        : { ...PRICES[tier], DKK: DKK[tier] };
     return {
       tier,
-      monthly:
-        tier === "free"
-          ? { EUR: 0, USD: 0, DKK: 0 }
-          : { ...PRICES[tier], DKK: DKK[tier] },
+      monthly,
+      yearly: {
+        EUR: monthly.EUR * TIMEWREN_YEARLY_MONTHS,
+        USD: monthly.USD * TIMEWREN_YEARLY_MONTHS,
+        DKK: monthly.DKK * TIMEWREN_YEARLY_MONTHS,
+      },
       perUser,
       minUsers: perUser ? includedSeatsForTier(tier) : 1,
       maxUsers: tier === "free" ? FREE_MAX_SEATS : maxSeatsForTier(tier),

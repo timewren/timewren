@@ -23,6 +23,14 @@ export interface AdminDigestEmailProps {
   alerts: string[];
   newSignups: number;
   signups: { name: string; detail: string }[];
+  /** Ugens opsigelser (#1292); udeladt uden betalingsudbyder. */
+  cancellations?: {
+    total: number;
+    reasons: { label: string; value: string }[];
+    comments: { label: string; value: string }[];
+  };
+  pauseRequestCount?: number;
+  pauseRequests?: { label: string; value: string }[];
   adminUrl: string;
   locale?: string;
 }
@@ -39,6 +47,9 @@ export function AdminDigestEmail({
   alerts,
   newSignups,
   signups,
+  cancellations,
+  pauseRequestCount,
+  pauseRequests = [],
   adminUrl,
   locale = "da",
 }: AdminDigestEmailProps) {
@@ -103,6 +114,38 @@ export function AdminDigestEmail({
         <EmailKeyValue
           rows={signups.map((s) => ({ label: s.name, value: s.detail }))}
         />
+      )}
+
+      {cancellations && (
+        <>
+          <Text style={{ ...emailText, fontWeight: 700, margin: "16px 0 4px" }}>
+            {t("admin.cancellations", { count: cancellations.total })}
+          </Text>
+          {cancellations.total === 0 ? (
+            <Text style={emailMuted}>{t("admin.noCancellations")}</Text>
+          ) : (
+            <EmailKeyValue rows={cancellations.reasons} />
+          )}
+          {cancellations.comments.length > 0 && (
+            <>
+              <Text style={{ ...emailMuted, margin: "12px 0 4px" }}>
+                {t("admin.cancellationComments")}
+              </Text>
+              <EmailKeyValue rows={cancellations.comments} />
+            </>
+          )}
+        </>
+      )}
+
+      {pauseRequests.length > 0 && (
+        <>
+          <Text style={{ ...emailText, fontWeight: 700, margin: "16px 0 4px" }}>
+            {t("admin.pauseRequests", {
+              count: pauseRequestCount ?? pauseRequests.length,
+            })}
+          </Text>
+          <EmailKeyValue rows={pauseRequests} />
+        </>
       )}
 
       <EmailButton href={adminUrl}>{t("admin.open")}</EmailButton>

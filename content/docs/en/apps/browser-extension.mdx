@@ -9,17 +9,15 @@ The browser extension puts a timer in your toolbar. You can start, pause and sto
 
 Open the overview (calendar, widgets, prepaid cards and history) with the **Overview** button at the top of the popup. The extension never changes your new tab by itself.
 
-In Chrome, TimeTrack on new tabs will come as a small extension of its own, **TimeTrack New Tab**. It is not released yet, so for now you open the overview with the **Overview** button. Chrome only lets an extension change the new tab if that is its single purpose, so this extension never touches your new tab.
-
-In Firefox, turn on **Use TimeTrack as new tab** in the popup settings or in the settings of the overview. It is off by default. Firefox asks for access to your tabs, which is only used to recognise a new tab and send it to the overview, and you briefly see Firefox's own new tab page first. Turning the setting off gives the access back.
+In Firefox, turn on **Use TimeWren as new tab** in the popup settings or in the settings of the overview. It is off by default. Firefox asks for access to your tabs, which is only used to recognise a new tab and send it to the overview, and you briefly see Firefox's own new tab page first. Turning the setting off gives the access back.
 
 ## Connect to your own server
 
-The extension connects to TimeTrack Cloud by default. To use your own instance, open the popup and choose **Use own server** on the sign-in screen, or go to Settings, Advanced. Enter the public HTTPS address, for example `https://time.example.com`, and select **Connect to server**.
+The extension connects to TimeWren Cloud by default. To use your own instance, open the popup and choose **Use own server** on the sign-in screen, or go to Settings, Advanced. Enter the public HTTPS address, for example `https://time.example.com`, and select **Connect to server**.
 
 1. The browser asks for access to that one address. The extension never holds a blanket permission for all sites: the manifest lists `https://*/*` and `http://*/*` only as optional host permissions, and the request names the exact origin you typed.
-2. The extension reads `/.well-known/timetrack.json` from your server and checks that it is a TimeTrack server with a compatible API version. Without a reachable discovery document the address is not saved.
-3. Switching clears local account data and restarts the extension. Reopen it and sign in. Synchronise pending offline entries first, because they are not carried over. Select **Use TimeTrack Cloud** to switch back.
+2. The extension reads `/.well-known/timetrack.json` from your server and checks that the discovery document is valid and the API version compatible. Any self-hosted instance that speaks the same protocol works. Without a reachable discovery document the address is not saved.
+3. Switching clears local account data and restarts the extension. Reopen it and sign in. Synchronise pending offline entries first, because they are not carried over. Select **Use TimeWren Cloud** to switch back.
 
 Only HTTPS is accepted. In development builds, HTTP is also allowed for localhost and private network addresses, with a warning. The extension uses the browser's own certificate validation. A browser reports an invalid certificate as a generic network error, so the message asks you to check both the address and the certificate.
 
@@ -34,10 +32,10 @@ The extension lives in `browser-extension/` of the repository. It is MIT license
 ```bash
 cd browser-extension
 npm install
-npm run build
+npm run build:timewren
 ```
 
-For Chrome, open `chrome://extensions/`, enable Developer mode, choose Load unpacked and select `browser-extension/dist`. For Firefox, run `npm run build:firefox`, open `about:debugging#/runtime/this-firefox`, choose Load Temporary Add-on and select `dist-firefox/manifest.json`.
+For Chrome, open `chrome://extensions/`, enable Developer mode, choose Load unpacked and select `browser-extension/dist-timewren`. For Firefox, run `npm run build:timewren:firefox`, open `about:debugging#/runtime/this-firefox`, choose Load Temporary Add-on and select `dist-timewren-firefox/manifest.json`.
 
 This page does not claim that the extension is published in a browser store under the TimeWren name.
 

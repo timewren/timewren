@@ -53,15 +53,15 @@ export async function authorizeOrgExportDownload(
       reason: await tr("serverExports", "readme.accessNotYours"),
     };
   }
-  if (request.organizationId) {
-    const role = await getOrgRole(db, sessionUserId, request.organizationId);
-    if (role !== "owner" && role !== "admin") {
-      return {
-        ok: false,
-        status: 403,
-        reason: await tr("serverExports", "readme.accessOwnersAdminsOnly"),
-      };
-    }
+  const role = request.organizationId
+    ? await getOrgRole(db, sessionUserId, request.organizationId)
+    : null;
+  if (role !== "owner" && role !== "admin") {
+    return {
+      ok: false,
+      status: 403,
+      reason: await tr("serverExports", "readme.accessOwnersAdminsOnly"),
+    };
   }
   return { ok: true };
 }

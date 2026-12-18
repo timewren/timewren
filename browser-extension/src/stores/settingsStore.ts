@@ -8,6 +8,14 @@ import {
 } from "../i18n/core";
 import { withoutLegacySettings } from "../lib/legacy-settings";
 
+export const OVERVIEW_TABS = [
+  "calendar",
+  "dashboard",
+  "prepaid",
+  "history",
+] as const;
+export type NewTabTab = (typeof OVERVIEW_TABS)[number];
+
 export interface ExtensionSettings {
   apiUrl: string;
   autoSyncInterval: number; // minutes
@@ -22,6 +30,7 @@ export interface ExtensionSettings {
   dailyGoalHours: number;
   // Oversigten (dashboard-siden) og "Brug TimeTrack som ny fane"
   useAsNewTab: boolean;
+  newTabDefaultTab: NewTabTab;
   newTabWidgets: string[];
   // Theme & display
   theme: "system" | "dark" | "light";
@@ -45,6 +54,7 @@ const DEFAULT_SETTINGS: ExtensionSettings = {
   dailyGoalHours: 8,
   // Oversigten (dashboard-siden); ny fane er et valg, slået fra fra start
   useAsNewTab: false,
+  newTabDefaultTab: "calendar",
   newTabWidgets: [
     "clock",
     "todayStats",
@@ -58,6 +68,14 @@ const DEFAULT_SETTINGS: ExtensionSettings = {
   calendarDefaultDay: "today",
   language: "auto",
 };
+
+function withDefaults(saved: Partial<ExtensionSettings>): ExtensionSettings {
+  const settings = { ...DEFAULT_SETTINGS, ...saved };
+  if (!OVERVIEW_TABS.includes(settings.newTabDefaultTab)) {
+    settings.newTabDefaultTab = DEFAULT_SETTINGS.newTabDefaultTab;
+  }
+  return settings;
+}
 
 /** De gemte indstillinger uden forældede nøgler (fx newTabEnabled fra 2.8.x). */
 const withoutLegacy = <T extends object>(saved: T): T =>
@@ -101,7 +119,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
         }
         const stored = cleaned ?? saved;
         await resolveWebAppUrl().catch(() => undefined);
-        const settings = { ...DEFAULT_SETTINGS, ...stored };
+        const settings = withDefaults(stored);
         setLocale(resolveLanguage(settings.language));
         set({ settings, isLoading: false });
       } else {
@@ -125,7 +143,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
       // siden visningen blev indlæst, og en forældet oversigt må ikke skrive
       // dem tilbage med de gamle værdier.
       const stored = await readStoredSettings();
-      const newSettings = { ...settings, ...stored, ...updates };
+      const newSettings = withDefaults({ ...settings, ...stored, ...updates });
       await chrome.storage.local.set({ extensionSettings: newSettings });
       setLocale(resolveLanguage(newSettings.language));
       set({ settings: newSettings });
@@ -157,10 +175,9 @@ if (typeof chrome !== "undefined" && chrome.storage?.onChanged) {
     const next: unknown = changes.extensionSettings?.newValue;
     if (typeof next !== "object" || next === null) return;
     const current = useSettingsStore.getState().settings;
-    const settings: ExtensionSettings = {
-      ...DEFAULT_SETTINGS,
-      ...withoutLegacy(next as Partial<ExtensionSettings>),
-    };
+    const settings = withDefaults(
+      withoutLegacy(next as Partial<ExtensionSettings>),
+    );
     if (JSON.stringify(settings) === JSON.stringify(current)) return;
     if (settings.language !== current.language) {
       setLocale(resolveLanguage(settings.language));

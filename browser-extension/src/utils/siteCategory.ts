@@ -4,6 +4,7 @@
  * (activeTab) i stedet for et content script på alle sider.
  */
 
+import { BRAND } from "../brand";
 import type { CurrentSite } from "../stores/siteStore";
 
 export type SiteCategory =
@@ -91,7 +92,8 @@ const WORK_DOMAINS: Record<string, SiteCategory> = {
   "spotify.com": "entertainment",
 
   // Productivity
-  "timetrack.dk": "productivity",
+  // Brandets egen web-app (timetrack.dk eller TimeWren Cloud)
+  [new URL(BRAND.webAppUrl).hostname]: "productivity",
   "notion.so": "productivity",
   "todoist.com": "productivity",
   "any.do": "productivity",

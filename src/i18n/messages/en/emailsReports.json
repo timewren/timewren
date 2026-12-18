@@ -272,7 +272,31 @@
     "trialRequestEnds": "Trial ends",
     "trialRequestCreated": "Created",
     "trialRequestSubject": "Request for a longer trial: {user}",
-    "alertMailFailures": "{count} email failures this week"
+    "alertMailFailures": "{count} email failures this week",
+    "pauseRequestTitle": "Pause request",
+    "pauseRequestSubject": "Pause request: {user}",
+    "pauseRequestMonths": "Requested pause",
+    "pauseMonthsValue": "{months, plural, one {# month} other {# months}}",
+    "pauseRequestPlan": "Plan",
+    "pauseRequestBrand": "Brand",
+    "pauseRequestProvider": "Billing",
+    "pauseRequestPeriodEnd": "Next renewal",
+    "pauseRequestHint": "Set up the pause manually with the payment provider. The customer has received a receipt.",
+    "cancellations": "Cancellations this week ({count})",
+    "noCancellations": "No cancellations with a reason this week.",
+    "cancellationComments": "In the customers' own words",
+    "pauseRequests": "Pause requests ({count})",
+    "reasons": {
+      "too_expensive": "It is too expensive",
+      "unused": "I don't use it enough",
+      "missing_features": "Something I need is missing",
+      "switched_service": "I'm switching to another tool",
+      "too_complex": "It is too complicated to use",
+      "low_quality": "It doesn't work well enough",
+      "customer_service": "Support wasn't good enough",
+      "other": "Other"
+    },
+    "pauseRequestNext": "Next step"
   },
   "feedback": {
     "typeFeedback": "Feedback",

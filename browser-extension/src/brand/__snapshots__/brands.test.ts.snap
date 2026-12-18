@@ -1,0 +1,379 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`brandManifest > TimeTrack gets manifest.firefox.json unchanged 1`] = `
+{
+  "action": {
+    "default_icon": {
+      "128": "icons/icon-128.png",
+      "16": "icons/icon-16.png",
+      "32": "icons/icon-32.png",
+      "48": "icons/icon-48.png",
+    },
+    "default_popup": "popup.html",
+    "default_title": "TimeTrack",
+  },
+  "background": {
+    "scripts": [
+      "background.js",
+    ],
+    "type": "module",
+  },
+  "browser_specific_settings": {
+    "gecko": {
+      "data_collection_permissions": {
+        "optional": [
+          "technicalAndInteraction",
+        ],
+        "required": [
+          "authenticationInfo",
+          "personalCommunications",
+        ],
+      },
+      "id": "timetrack@timetrack.dk",
+      "strict_min_version": "115.0",
+    },
+  },
+  "commands": {
+    "_execute_action": {
+      "description": "__MSG_cmdOpenPopup__",
+      "suggested_key": {
+        "default": "Alt+Shift+T",
+        "mac": "Alt+Shift+T",
+      },
+    },
+    "quick-entry": {
+      "description": "__MSG_cmdQuickEntry__",
+      "suggested_key": {
+        "default": "Alt+Shift+N",
+        "mac": "Alt+Shift+N",
+      },
+    },
+    "toggle-timer": {
+      "description": "__MSG_cmdToggleTimer__",
+      "suggested_key": {
+        "default": "Alt+Shift+S",
+        "mac": "Alt+Shift+S",
+      },
+    },
+  },
+  "content_scripts": [
+    {
+      "js": [
+        "gmail.js",
+      ],
+      "matches": [
+        "https://mail.google.com/*",
+      ],
+      "run_at": "document_idle",
+    },
+  ],
+  "content_security_policy": {
+    "extension_pages": "script-src 'self'; object-src 'self'",
+  },
+  "default_locale": "da",
+  "description": "__MSG_extDescription__",
+  "host_permissions": [
+    "https://timetrack.dk/*",
+    "https://*.timetrack.dk/*",
+  ],
+  "icons": {
+    "128": "icons/icon-128.png",
+    "16": "icons/icon-16.png",
+    "32": "icons/icon-32.png",
+    "48": "icons/icon-48.png",
+  },
+  "manifest_version": 3,
+  "name": "__MSG_extName__",
+  "optional_host_permissions": [
+    "https://*/*",
+    "http://*/*",
+  ],
+  "optional_permissions": [
+    "tabs",
+  ],
+  "permissions": [
+    "storage",
+    "alarms",
+    "notifications",
+    "activeTab",
+    "identity",
+    "idle",
+  ],
+  "version": "<version>",
+}
+`;
+
+exports[`brandManifest > TimeTrack gets manifest.json unchanged 1`] = `
+{
+  "action": {
+    "default_icon": {
+      "128": "icons/icon-128.png",
+      "16": "icons/icon-16.png",
+      "32": "icons/icon-32.png",
+      "48": "icons/icon-48.png",
+    },
+    "default_popup": "popup.html",
+    "default_title": "TimeTrack",
+  },
+  "background": {
+    "service_worker": "background.js",
+    "type": "module",
+  },
+  "commands": {
+    "_execute_action": {
+      "description": "__MSG_cmdOpenPopup__",
+      "suggested_key": {
+        "default": "Alt+Shift+T",
+        "mac": "Alt+Shift+T",
+      },
+    },
+    "quick-entry": {
+      "description": "__MSG_cmdQuickEntry__",
+      "suggested_key": {
+        "default": "Alt+Shift+N",
+        "mac": "Alt+Shift+N",
+      },
+    },
+    "toggle-timer": {
+      "description": "__MSG_cmdToggleTimer__",
+      "suggested_key": {
+        "default": "Alt+Shift+S",
+        "mac": "Alt+Shift+S",
+      },
+    },
+  },
+  "content_scripts": [
+    {
+      "js": [
+        "gmail.js",
+      ],
+      "matches": [
+        "https://mail.google.com/*",
+      ],
+      "run_at": "document_idle",
+    },
+  ],
+  "content_security_policy": {
+    "extension_pages": "script-src 'self'; object-src 'self'",
+  },
+  "default_locale": "da",
+  "description": "__MSG_extDescription__",
+  "host_permissions": [
+    "https://timetrack.dk/*",
+    "https://*.timetrack.dk/*",
+  ],
+  "icons": {
+    "128": "icons/icon-128.png",
+    "16": "icons/icon-16.png",
+    "32": "icons/icon-32.png",
+    "48": "icons/icon-48.png",
+  },
+  "manifest_version": 3,
+  "name": "__MSG_extName__",
+  "optional_host_permissions": [
+    "https://*/*",
+    "http://*/*",
+  ],
+  "permissions": [
+    "storage",
+    "alarms",
+    "notifications",
+    "activeTab",
+    "identity",
+    "idle",
+  ],
+  "version": "<version>",
+}
+`;
+
+exports[`brandManifest > TimeWren's manifest.firefox.json 1`] = `
+{
+  "action": {
+    "default_icon": {
+      "128": "icons/icon-128.png",
+      "16": "icons/icon-16.png",
+      "32": "icons/icon-32.png",
+      "48": "icons/icon-48.png",
+    },
+    "default_popup": "popup.html",
+    "default_title": "TimeWren",
+  },
+  "background": {
+    "scripts": [
+      "background.js",
+    ],
+    "type": "module",
+  },
+  "browser_specific_settings": {
+    "gecko": {
+      "data_collection_permissions": {
+        "optional": [
+          "technicalAndInteraction",
+        ],
+        "required": [
+          "authenticationInfo",
+          "personalCommunications",
+        ],
+      },
+      "id": "timewren-extension@timewren.com",
+      "strict_min_version": "115.0",
+    },
+  },
+  "commands": {
+    "_execute_action": {
+      "description": "__MSG_cmdOpenPopup__",
+      "suggested_key": {
+        "default": "Alt+Shift+T",
+        "mac": "Alt+Shift+T",
+      },
+    },
+    "quick-entry": {
+      "description": "__MSG_cmdQuickEntry__",
+      "suggested_key": {
+        "default": "Alt+Shift+N",
+        "mac": "Alt+Shift+N",
+      },
+    },
+    "toggle-timer": {
+      "description": "__MSG_cmdToggleTimer__",
+      "suggested_key": {
+        "default": "Alt+Shift+S",
+        "mac": "Alt+Shift+S",
+      },
+    },
+  },
+  "content_scripts": [
+    {
+      "js": [
+        "gmail.js",
+      ],
+      "matches": [
+        "https://mail.google.com/*",
+      ],
+      "run_at": "document_idle",
+    },
+  ],
+  "content_security_policy": {
+    "extension_pages": "script-src 'self'; object-src 'self'",
+  },
+  "default_locale": "en",
+  "description": "__MSG_extDescription__",
+  "homepage_url": "https://timewren.com/docs/apps/browser-extension",
+  "host_permissions": [
+    "https://timewren.com/*",
+    "https://www.timewren.com/*",
+    "https://app.timewren.com/*",
+  ],
+  "icons": {
+    "128": "icons/icon-128.png",
+    "16": "icons/icon-16.png",
+    "32": "icons/icon-32.png",
+    "48": "icons/icon-48.png",
+  },
+  "manifest_version": 3,
+  "name": "__MSG_extName__",
+  "optional_host_permissions": [
+    "https://*/*",
+    "http://*/*",
+  ],
+  "optional_permissions": [
+    "tabs",
+  ],
+  "permissions": [
+    "storage",
+    "alarms",
+    "notifications",
+    "activeTab",
+    "identity",
+    "idle",
+  ],
+  "short_name": "TimeWren",
+  "version": "<version>",
+}
+`;
+
+exports[`brandManifest > TimeWren's manifest.json 1`] = `
+{
+  "action": {
+    "default_icon": {
+      "128": "icons/icon-128.png",
+      "16": "icons/icon-16.png",
+      "32": "icons/icon-32.png",
+      "48": "icons/icon-48.png",
+    },
+    "default_popup": "popup.html",
+    "default_title": "TimeWren",
+  },
+  "background": {
+    "service_worker": "background.js",
+    "type": "module",
+  },
+  "commands": {
+    "_execute_action": {
+      "description": "__MSG_cmdOpenPopup__",
+      "suggested_key": {
+        "default": "Alt+Shift+T",
+        "mac": "Alt+Shift+T",
+      },
+    },
+    "quick-entry": {
+      "description": "__MSG_cmdQuickEntry__",
+      "suggested_key": {
+        "default": "Alt+Shift+N",
+        "mac": "Alt+Shift+N",
+      },
+    },
+    "toggle-timer": {
+      "description": "__MSG_cmdToggleTimer__",
+      "suggested_key": {
+        "default": "Alt+Shift+S",
+        "mac": "Alt+Shift+S",
+      },
+    },
+  },
+  "content_scripts": [
+    {
+      "js": [
+        "gmail.js",
+      ],
+      "matches": [
+        "https://mail.google.com/*",
+      ],
+      "run_at": "document_idle",
+    },
+  ],
+  "content_security_policy": {
+    "extension_pages": "script-src 'self'; object-src 'self'",
+  },
+  "default_locale": "en",
+  "description": "__MSG_extDescription__",
+  "homepage_url": "https://timewren.com/docs/apps/browser-extension",
+  "host_permissions": [
+    "https://timewren.com/*",
+    "https://www.timewren.com/*",
+    "https://app.timewren.com/*",
+  ],
+  "icons": {
+    "128": "icons/icon-128.png",
+    "16": "icons/icon-16.png",
+    "32": "icons/icon-32.png",
+    "48": "icons/icon-48.png",
+  },
+  "manifest_version": 3,
+  "name": "__MSG_extName__",
+  "optional_host_permissions": [
+    "https://*/*",
+    "http://*/*",
+  ],
+  "permissions": [
+    "storage",
+    "alarms",
+    "notifications",
+    "activeTab",
+    "identity",
+    "idle",
+  ],
+  "short_name": "TimeWren",
+  "version": "<version>",
+}
+`;

@@ -310,6 +310,7 @@ Compose sætter selv nogle af disse. De står her, så du ved, hvor de kommer fr
 | `STRIPE_TAX_ENABLED` | `false` | nej | nej | `true` slår Stripe Tax til. |
 | `STRIPE_DESKTOP_LIFETIME_PRICE_ID` | tom | nej | nej | Stripe-pris-ID for livstidslicensen til desktop. |
 | `STRIPE_TIMEWREN_PORTAL_CONFIGURATION` | tom | nej | nej | Kun multibrand-Cloud: Stripe-kundeportalens opsætning for TimeWren-konti. Tom: findes eller oprettes ud fra metadata `brand=timewren`. |
+| `STRIPE_TIMEWREN_PRIVAT_YEARLY_PRICE_ID`, `STRIPE_TIMEWREN_SOLO_YEARLY_PRICE_ID`, `STRIPE_TIMEWREN_TEAM_YEARLY_PRICE_ID`, `STRIPE_TIMEWREN_BUSINESS_YEARLY_PRICE_ID` | tom | nej | nej | Kun multibrand-Cloud: årspriser i Stripe for TimeWren Cloud (løbende pr. år, EUR, præcis 10 gange månedsprisen). Alle fire eller ingen; tom: kun månedlig betaling. Den automatisk administrerede portal fjerner alle årspriser, hvis en årspris mangler eller ikke består valideringen. |
 | `STORE_BILLING_ENABLED` | ingen | nej | nej | `1` slår betaling til for køb i appen (App Store og Google Play). |
 | `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON` | ingen | nej | nej | Servicekonto til at verificere køb i Google Play. |
 | `GOOGLE_PLAY_PACKAGE_NAME` | ingen | nej | nej | Android-pakkenavn til Google Play. |
@@ -343,7 +344,7 @@ Compose sætter selv nogle af disse. De står her, så du ved, hvor de kommer fr
 | `TIMEWREN_OUTLOOK_REDIRECT_URI` | `https://<TimeWren-host>/api/integrations/outlook/callback` | nej | nej | Outlook-kalenderens redirect-URI for TimeWren Cloud-konti. |
 | `TIMEWREN_APPLE_CLIENT_ID` | ingen | nej | nej | Services ID for TimeWren Clouds Sign in with Apple-app. Signeres med teamets nøgle (`APPLE_TEAM_ID`, `APPLE_KEY_ID`, `APPLE_PRIVATE_KEY`). |
 
-**Påmindelser om prøveperioder på TimeWren Cloud.** Slå påmindelser om prøveperiodens udløb til i Stripe Dashboard under Subscriptions and emails. Stripe sender påmindelsen for Stripe-prøver. Appen sender ingen påmindelse for dem. [Stripes opsætningsvejledning](https://docs.stripe.com/billing/subscriptions/trials/manage-trial-compliance#stripe-hosted-reminder-emails)
+**Påmindelser om prøveperioder på TimeWren Cloud.** Appen sender selv et varsel tre dage før en Stripe-prøve trækker kortet, med beløbet i EUR, datoen og et link til abonnementet. Varslet udløses af eventet `customer.subscription.trial_will_end`, så Stripes webhook-endpoint skal abonnere på det. Lad påmindelsen om prøveperiodens udløb i Stripe Dashboard (Subscriptions and emails) være slået fra; er begge slået til, får kunden to varsler. [Stripes påmindelser om prøveperioder](https://docs.stripe.com/billing/subscriptions/trials/manage-trial-compliance#stripe-hosted-reminder-emails)
 
 ## Kun udvikling og test
 

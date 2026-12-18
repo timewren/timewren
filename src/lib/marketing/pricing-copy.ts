@@ -2,7 +2,7 @@ import {
   FREE_MAX_ACTIVE_CLIENTS,
   FREE_MAX_SEATS,
   PRIVAT_MAX_ACTIVE_CLIENTS,
-} from "@/lib/billing/plan-gate";
+} from "@/lib/billing/plan-caps";
 import {
   BUSINESS_INCLUDED_SEATS,
   BUSINESS_SEAT_PRICE_MONTHLY,

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { SEGMENTS } from "@/lib/marketing/segments";
 import {
   planTierFromSegmentRef,
+  resolveSignupInterval,
   resolveSignupPlanTier,
   SEGMENT_PLAN_TIER,
 } from "./signup-plan";
@@ -71,5 +72,14 @@ describe("resolveSignupPlanTier", () => {
     expect(resolveSignupPlanTier({ plan: null, ref: null })).toBeUndefined();
     expect(resolveSignupPlanTier({ plan: "free" })).toBeUndefined();
     expect(resolveSignupPlanTier({ ref: "alternativ-toggl" })).toBeUndefined();
+  });
+});
+
+describe("resolveSignupInterval", () => {
+  it("kun ?interval=year forvælger årsbetaling", () => {
+    expect(resolveSignupInterval("year")).toBe("year");
+    for (const v of ["month", "yearly", "YEAR", "", null, undefined]) {
+      expect(resolveSignupInterval(v)).toBeUndefined();
+    }
   });
 });

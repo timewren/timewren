@@ -25,6 +25,7 @@ type BillingCycle = "monthly" | "yearly";
 
 interface TrialExpiredWallProps {
   subscription: {
+    organizationId: string | null;
     status: string;
     isTrialExpired: boolean;
     planTier?: string;
@@ -130,7 +131,11 @@ export function TrialExpiredWall({ subscription }: TrialExpiredWallProps) {
                   isStripe ? stripePortal.isPending : createPortal.isPending
                 }
                 onClick={() =>
-                  isStripe ? stripePortal.mutate() : createPortal.mutate()
+                  isStripe
+                    ? stripePortal.mutate({
+                        organizationId: subscription.organizationId,
+                      })
+                    : createPortal.mutate()
                 }
               >
                 <ExternalLink className="h-5 w-5" />

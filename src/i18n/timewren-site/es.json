@@ -448,6 +448,38 @@
       "solo": "Solo",
       "team": "Equipo",
       "business": "Empresa"
+    },
+    "planCta": "Empieza con {plan}",
+    "freeCta": "Empieza gratis",
+    "trial": "{days} días gratis en Solo, Equipo y Empresa. Cancela cuando quieras.",
+    "interval": "Pago",
+    "intervalMonth": "Mensual",
+    "intervalYear": "Anual",
+    "yearlySaving": "{months} meses gratis",
+    "perYear": "al año",
+    "perUserYear": "por usuario al año",
+    "faqTitle": "Preguntas sobre Cloud",
+    "faq": {
+      "trial": {
+        "q": "¿Tengo que pagar desde el principio?",
+        "a": "No. El plan Gratis no cuesta nada y no pide tarjeta. Solo, Equipo y Empresa empiezan con {days} días gratis: añades una tarjeta al pagar y el primer cobro se hace cuando termina la prueba. Si cancelas antes, no pagas nada. Personal se paga desde el principio."
+      },
+      "cancel": {
+        "q": "¿Cómo cancelo?",
+        "a": "Ve a Ajustes, luego a Suscripción, y abre Gestionar suscripción. Tu plan sigue hasta el final del periodo que has pagado y después tu espacio de trabajo pasa al plan Gratis. Tus datos se quedan."
+      },
+      "vat": {
+        "q": "¿Los precios incluyen IVA?",
+        "a": "No. Todos los precios son sin IVA, y el IVA se añade al pagar según tu país. ¿Compras como empresa? Escribe tu número de IVA al pagar. Las empresas de otros países de la UE distintos de Dinamarca no pagan IVA por la inversión del sujeto pasivo."
+      },
+      "move": {
+        "q": "¿Puedo pasar de autoalojado a Cloud o al revés?",
+        "a": "Los dos usan el mismo código con las mismas funciones. Puedes pedir una exportación completa de tu organización en un ZIP con JSON y CSV, e importar registros de tiempo anteriores desde un archivo CSV en el otro lado. Todavía no hay una mudanza con un solo clic."
+      },
+      "yearly": {
+        "q": "¿Puedo pagar por años?",
+        "a": "Sí. Un año cuesta lo mismo que {paid} meses, así que tienes {months} meses gratis. Elige Anual al escoger tu plan. Los clientes que ya pagan pueden cambiar en Gestionar suscripción."
+      }
     }
   },
   "selfHosting": {

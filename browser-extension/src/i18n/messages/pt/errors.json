@@ -27,9 +27,7 @@
     "tokenValidationStatus": "A validação do token falhou: o servidor respondeu {status}",
     "orgsFailed": "Não foi possível carregar as organizações ({status})"
   },
-  "url": {
-    "notAllowed": "Usa timetrack.dk, app.timetrack.dk, beta.timetrack.dk ou localhost"
-  },
+  "url": {},
   "entry": {
     "hoursPositive": "Indica um número de horas superior a 0",
     "timesCannotBeRemoved": "Não é possível remover as horas. Edita antes o início e o fim",

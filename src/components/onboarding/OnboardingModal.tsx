@@ -14,6 +14,7 @@ import { useBillingEnabled } from "@/hooks/useBillingEnabled";
 import { useSession } from "@/lib/auth-client";
 import {
   type OnboardingPlanTier,
+  resolveSignupInterval,
   resolveSignupPlanTier,
 } from "@/lib/billing/signup-plan";
 import { trpc } from "@/providers/trpc-provider";
@@ -553,6 +554,10 @@ export function OnboardingModal() {
                 går via Stripe Checkout og kommer tilbage til næste trin. */}
             {step === "subscription" && stripePlanStep && (
               <TimewrenBillingPanel
+                preferredTier={signupPlanTier}
+                initialInterval={resolveSignupInterval(
+                  searchParams.get("interval"),
+                )}
                 returnPath="/dashboard/onboarding?step=company_info"
                 beforeCheckout={async () => {
                   await createSubscriptionMutation.mutateAsync({

@@ -72,7 +72,11 @@
     "footerNote": "Je ontvangt deze e-mail omdat je proefperiode bijna afloopt.",
     "expires": "Je proefperiode loopt **{when}** af.",
     "button": "Plan kiezen",
-    "subject": "Je proefperiode loopt {when} af"
+    "subject": "Je proefperiode loopt {when} af",
+    "endsOn": "Je proefperiode eindigt op **{date}**.",
+    "charge": "Op die dag schrijven we **{amount}** af van de kaart die je hebt toegevoegd, en je abonnement loopt zonder onderbreking door.",
+    "chargeManage": "Wil je van abonnement of kaart wisselen, of opzeggen? Doe dat vóór die datum onder Abonnement.",
+    "manageButton": "Abonnement beheren"
   },
   "cancel": {
     "preview": "Je {brand}-abonnement is opgezegd",

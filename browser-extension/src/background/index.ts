@@ -2,6 +2,7 @@
 
 import { SAVE_TIMEOUT_MS, trpcMutation, trpcQuery } from "../api/client";
 import { loginWithOAuth } from "../api/oauth";
+import { BRAND } from "../brand";
 import { resolveWebAppUrl } from "../config";
 import { getLocale, t, toIntlLocale } from "../i18n/core";
 import { initLocale } from "../i18n/init";
@@ -144,7 +145,7 @@ void ensureAlarms();
 
 // Initialize extension
 chrome.runtime.onInstalled.addListener(async (details) => {
-  console.log("TimeTrack extension installed");
+  console.log(`${BRAND.name} extension installed`);
   // Forældede indstillinger fra tidligere versioner (fx newTabEnabled)
   if (details.reason === "update") await removeLegacySettings();
   await ensureAlarms();

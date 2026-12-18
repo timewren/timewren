@@ -439,10 +439,12 @@
     "checkoutComingSoon": "Bezahlung ist hier noch nicht möglich. Du nutzt den kostenlosen Plan.",
     "checkoutNotForAccount": "Diese Zahlungsart gilt nicht für dein Konto. Deinen Plan verwaltest du unter Einstellungen → Abonnement.",
     "stripeUnavailable": "Bezahlung ist gerade nicht möglich. Versuche es später noch einmal.",
+    "stripeYearlyUnavailable": "Jährliche Zahlung ist gerade nicht verfügbar. Wähle monatliche Zahlung.",
     "stripeCheckoutBusy": "Für diese Organisation wird bereits ein Bezahlvorgang gestartet. Warte kurz und versuche es erneut.",
     "stripeAlreadyActive": "Du hast bereits ein aktives Abonnement. Nutze „Abonnement verwalten“, um Plan oder Nutzerzahl zu ändern.",
     "stripeNoCustomer": "Es gibt noch kein bezahltes Abonnement. Wähle zuerst einen Plan.",
-    "noOrganization": "Dein Konto hat keinen Arbeitsbereich. Lade die Seite neu und versuche es noch einmal."
+    "noOrganization": "Dein Konto hat keinen Arbeitsbereich. Lade die Seite neu und versuche es noch einmal.",
+    "organizationChanged": "Die aktive Organisation hat sich geändert, seit du die Seite geöffnet hast. Lade die Seite neu und versuche es erneut."
   },
   "tags": {
     "nameExists": "Ein Tag mit dem Namen „{name}“ existiert bereits",

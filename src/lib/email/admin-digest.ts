@@ -4,6 +4,10 @@ import {
   type AdminDigestEmailProps,
 } from "@/components/email/AdminDigestEmail";
 import { toIntlLocale } from "@/i18n/format-locale";
+import {
+  type CancellationDigestRow,
+  summarizeCancellations,
+} from "@/lib/billing/cancellation";
 import { mailT } from "@/lib/email/locale";
 import { getRecipientLocale } from "@/lib/email/recipient-locale";
 import { DEFAULT_FROM_EMAIL, resend } from "@/lib/resend";
@@ -25,6 +29,10 @@ export interface AdminDigestStats {
   /** Uden betalingsudbyder udelades abonnements-, MRR- og prøvetal. */
   billingEnabled: boolean;
   weekRange: { start: Date; end: Date };
+  /** Ugens opsigelser med årsag (#1292). Fritekst kun her, aldrig i logs. */
+  cancellations: CancellationDigestRow[];
+  /** Ugens anmodninger om pause (#1292). */
+  pauseRequests: { label: string; months: number }[];
 }
 
 function formatDKK(amount: number, locale: string): string {
@@ -103,8 +111,35 @@ function digestProps(
       name: u.name || u.email,
       detail: `${u.email}, ${formatDate(new Date(u.createdAt), locale)}`,
     })),
+    cancellations: stats.billingEnabled
+      ? cancellationProps(stats.cancellations, t)
+      : undefined,
+    pauseRequestCount: stats.billingEnabled ? stats.pauseRequests.length : 0,
+    pauseRequests: stats.billingEnabled
+      ? stats.pauseRequests.slice(0, 50).map((p) => ({
+          label: p.label,
+          value: t("admin.pauseMonthsValue", { months: p.months }),
+        }))
+      : [],
     adminUrl: `${appUrl}/admin`,
     locale,
+  };
+}
+
+function cancellationProps(
+  rows: CancellationDigestRow[],
+  t: ReturnType<typeof mailT>,
+): AdminDigestEmailProps["cancellations"] {
+  const summary = summarizeCancellations(rows);
+  return {
+    total: rows.length,
+    reasons: summary.counts.map((c) => ({
+      label: t(`admin.reasons.${c.reason}`),
+      value: String(c.count),
+    })),
+    comments: summary.comments
+      .slice(0, 50)
+      .map((c) => ({ label: c.label, value: c.text })),
   };
 }
 

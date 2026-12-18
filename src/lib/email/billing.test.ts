@@ -6,6 +6,19 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const h = vi.hoisted(() => ({
   contexts: [] as Array<Record<string, unknown>>,
   tracking: [] as Array<Record<string, unknown> | undefined>,
+  skipped: [] as string[],
+  sentRecently: false,
+  sends: [] as Array<Record<string, unknown>>,
+  sendResult: { data: { id: "x" }, error: null } as {
+    data: { id: string } | null;
+    error: unknown;
+  },
+  /** Svar til de næste kald, før sendResult. */
+  queuedResults: [] as Array<{ data: { id: string } | null; error: unknown }>,
+  sendOptions: [] as Array<Record<string, unknown> | undefined>,
+  testRecipient: false,
+  mailAvailable: true,
+  transport: "resend" as "resend" | "smtp" | "log",
 }));
 
 vi.mock("@/lib/db", () => ({
@@ -14,11 +27,32 @@ vi.mock("@/lib/db", () => ({
 vi.mock("@/lib/resend", () => ({
   DEFAULT_FROM_EMAIL: "noreply@example.com",
   resend: {
-    emails: { send: vi.fn(async () => ({ data: { id: "x" }, error: null })) },
+    emails: {
+      send: vi.fn(
+        async (
+          args: Record<string, unknown>,
+          opts?: Record<string, unknown>,
+        ) => {
+          h.sends.push(args);
+          h.sendOptions.push(opts);
+          return h.queuedResults.shift() ?? h.sendResult;
+        },
+      ),
+    },
   },
 }));
-vi.mock("@/lib/email/transport", () => ({ isMailAvailable: () => true }));
-vi.mock("@react-email/render", () => ({ render: async () => "<html/>" }));
+vi.mock("@/lib/email/transport", () => ({
+  isMailAvailable: () => h.mailAvailable,
+  getMailTransport: () => h.transport,
+}));
+vi.mock("@/lib/email/test-recipient", () => ({
+  isTestEmailRecipientOrAllow: async () => h.testRecipient,
+}));
+vi.mock("@react-email/render", () => ({
+  render: async (_el: unknown, opts?: { plainText?: boolean }) =>
+    opts?.plainText ? "plain text" : "<html/>",
+}));
+
 vi.mock("./logger", () => ({
   withEmailLogging: (
     ctx: Record<string, unknown>,
@@ -29,10 +63,19 @@ vi.mock("./logger", () => ({
     h.tracking.push(tracking);
     return fn();
   },
-  logEmailSkipped: () => {},
+  logEmailSkipped: (_ctx: unknown, reason: string) => {
+    h.skipped.push(reason);
+  },
+  wasEmailSentRecently: vi.fn(async () => h.sentRecently),
 }));
 
-import { sendPaymentReminderEmail } from "./billing";
+import {
+  MailOutcomeUnknownError,
+  sendPauseRequestedEmail,
+  sendPaymentReminderEmail,
+  sendTrialExpiredEmail,
+} from "./billing";
+import { wasEmailSentRecently } from "./logger";
 
 const send = (urgency: "warning" | "urgent") =>
   sendPaymentReminderEmail({
@@ -48,6 +91,7 @@ describe("sendPaymentReminderEmail: mailtype pr. niveau", () => {
   beforeEach(() => {
     h.contexts = [];
     h.tracking = [];
+    h.sends = [];
   });
 
   it("logger advarslen som dunning_warning", async () => {
@@ -66,5 +110,176 @@ describe("sendPaymentReminderEmail: mailtype pr. niveau", () => {
       userId: "u-1",
       emailType: "dunning_urgent",
     });
+  });
+});
+
+// #1290: sendTrialExpiredEmail giver emne og Resend-id tilbage, så køen i
+// trial-expire kan markere beskeden som sendt, og kaster, når Resend fejler.
+describe("sendTrialExpiredEmail", () => {
+  const expired = () =>
+    sendTrialExpiredEmail({
+      to: "anna@example.com",
+      userName: "Anna",
+      upgradeUrl: "https://example.com/dashboard/settings/subscription",
+      userId: "u-1",
+      organizationId: "org-1",
+      pausedMembers: ["Bo"],
+      activeClients: 2,
+      maxSeats: 3,
+      maxActiveClients: 3,
+      idempotencyKey: "trial-expired/row-1/123",
+    });
+
+  beforeEach(() => {
+    h.contexts = [];
+    h.tracking = [];
+    h.sends = [];
+    h.sendOptions = [];
+    h.testRecipient = false;
+    h.mailAvailable = true;
+    h.sendResult = { data: { id: "re_1" }, error: null };
+    h.queuedResults = [];
+    h.transport = "resend";
+  });
+
+  const noAnswer = {
+    data: null,
+    error: { name: "application_error", statusCode: null, message: "x" },
+  };
+
+  it("sender med køens idempotensnøgle", async () => {
+    await expired();
+    expect(h.sendOptions).toEqual([
+      { idempotencyKey: "trial-expired/row-1/123" },
+    ]);
+  });
+
+  it("kaster uden mailtransport, så køen prøver igen i stedet for at springe over", async () => {
+    h.mailAvailable = false;
+    await expect(expired()).rejects.toThrow("Mail transport not configured");
+    expect(h.sends).toEqual([]);
+  });
+
+  it("sender HTML og tekstversion og giver emne og Resend-id tilbage", async () => {
+    await expect(expired()).resolves.toEqual({
+      subject: "Din prøveperiode er slut, og kontoen er nu på Gratis",
+      messageId: "re_1",
+    });
+    expect(h.sends).toHaveLength(1);
+    expect(h.sends[0]).toMatchObject({ to: "anna@example.com" });
+    expect(h.sends[0].html).toBeTruthy();
+    expect(h.sends[0].text).toBeTruthy();
+    expect(h.sends[0].subject).toBe(
+      "Din prøveperiode er slut, og kontoen er nu på Gratis",
+    );
+    expect(h.tracking[0]).toEqual({
+      userId: "u-1",
+      organizationId: "org-1",
+      emailType: "trial_expired",
+    });
+  });
+
+  it("kaster en almindelig fejl uden nyt kald, når Resend afviser mailen", async () => {
+    h.sendResult = {
+      data: null,
+      error: { name: "internal_server_error", statusCode: 503, message: "x" },
+    };
+    const err = await expired().catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(Error);
+    expect(err).not.toBeInstanceOf(MailOutcomeUnknownError);
+    expect(h.sends).toHaveLength(1);
+  });
+
+  it("prøver én gang til med samme nøgle, når Resend ikke svarer", async () => {
+    h.queuedResults = [noAnswer];
+    await expect(expired()).resolves.toEqual({
+      subject: "Din prøveperiode er slut, og kontoen er nu på Gratis",
+      messageId: "re_1",
+    });
+    expect(h.sendOptions).toEqual([
+      { idempotencyKey: "trial-expired/row-1/123" },
+      { idempotencyKey: "trial-expired/row-1/123" },
+    ]);
+  });
+
+  it("melder ukendt udfald, når Resend heller ikke svarer anden gang", async () => {
+    h.queuedResults = [
+      noAnswer,
+      {
+        data: null,
+        error: {
+          name: "concurrent_idempotent_requests",
+          statusCode: 409,
+          message: "x",
+        },
+      },
+    ];
+    await expect(expired()).rejects.toThrow(MailOutcomeUnknownError);
+    expect(h.sends).toHaveLength(2);
+  });
+
+  it("behandler en SMTP-fejl som en afvisning uden nyt kald", async () => {
+    h.transport = "smtp";
+    h.sendResult = noAnswer;
+    const err = await expired().catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(Error);
+    expect(err).not.toBeInstanceOf(MailOutcomeUnknownError);
+    expect(h.sends).toHaveLength(1);
+  });
+
+  it("sender ikke til testkonti", async () => {
+    h.testRecipient = true;
+    await expect(expired()).resolves.toBeNull();
+    expect(h.sends).toEqual([]);
+  });
+});
+
+describe("sendPauseRequestedEmail (#1292)", () => {
+  beforeEach(() => {
+    h.contexts = [];
+    h.tracking = [];
+    h.sends = [];
+    h.testRecipient = false;
+    h.sendResult = { data: { id: "x" }, error: null };
+    h.skipped = [];
+    h.sentRecently = false;
+  });
+
+  const sendPause = () =>
+    sendPauseRequestedEmail({
+      to: "anna@example.com",
+      userName: "Anna",
+      months: 2,
+      subscriptionUrl: "https://example.com/dashboard/settings/subscription",
+      userId: "u-1",
+    });
+
+  it("sender HTML og tekstversion og sporer mailtypen", async () => {
+    await sendPause();
+    expect(h.sends).toHaveLength(1);
+    expect(h.sends[0]).toMatchObject({
+      to: "anna@example.com",
+      html: "<html/>",
+      text: "plain text",
+    });
+    expect(h.sends[0].subject).toBe(
+      "Vi har fået din anmodning om pause i TimeTrack",
+    );
+    expect(h.tracking[0]).toEqual({
+      userId: "u-1",
+      emailType: "pause_requested",
+    });
+    expect(wasEmailSentRecently).toHaveBeenCalledWith(
+      "u-1",
+      "pause_requested",
+      30 * 24 * 60 * 60 * 1000,
+    );
+  });
+
+  it("allerede sendt for nylig: ingen ny mail", async () => {
+    h.sentRecently = true;
+    await sendPause();
+    expect(h.sends).toHaveLength(0);
+    expect(h.skipped).toEqual(["already_sent_recently"]);
   });
 });

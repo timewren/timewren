@@ -72,7 +72,11 @@
     "footerNote": "Otrzymujesz tę wiadomość, ponieważ Twój okres próbny wkrótce się kończy.",
     "expires": "Twój okres próbny wygasa **{when}**.",
     "button": "Wybierz plan",
-    "subject": "Twój okres próbny wygasa {when}"
+    "subject": "Twój okres próbny wygasa {when}",
+    "endsOn": "Twój okres próbny kończy się **{date}**.",
+    "charge": "Tego dnia obciążymy zarejestrowaną kartę kwotą **{amount}**, a subskrypcja będzie trwać bez przerwy.",
+    "chargeManage": "Jeśli chcesz zmienić plan lub kartę albo zrezygnować, zrób to wcześniej w sekcji Subskrypcja.",
+    "manageButton": "Zarządzaj subskrypcją"
   },
   "cancel": {
     "preview": "Twoja subskrypcja {brand} została anulowana",

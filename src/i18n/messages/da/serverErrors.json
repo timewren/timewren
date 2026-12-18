@@ -450,10 +450,12 @@
     "checkoutComingSoon": "Betaling er ikke åben her endnu. Du er på Gratis-planen.",
     "checkoutNotForAccount": "Denne betalingsmåde gælder ikke din konto. Du styrer din plan under Indstillinger → Abonnement.",
     "stripeUnavailable": "Betaling er ikke tilgængelig lige nu. Prøv igen senere.",
+    "stripeYearlyUnavailable": "Årsbetaling er ikke tilgængelig lige nu. Vælg månedlig betaling.",
     "stripeCheckoutBusy": "Der er allerede ved at blive åbnet en betaling for organisationen. Vent et øjeblik, og prøv igen.",
     "stripeAlreadyActive": "Du har allerede et aktivt abonnement. Brug \"Administrér abonnement\" til at skifte plan eller antal brugere.",
     "stripeNoCustomer": "Der er intet betalt abonnement endnu. Vælg en plan først.",
-    "noOrganization": "Din konto har intet arbejdsområde. Genindlæs siden, og prøv igen."
+    "noOrganization": "Din konto har intet arbejdsområde. Genindlæs siden, og prøv igen.",
+    "organizationChanged": "Den aktive organisation er skiftet, siden du åbnede siden. Genindlæs siden, og prøv igen."
   },
   "tags": {
     "nameExists": "En tag med navnet \"{name}\" findes allerede",

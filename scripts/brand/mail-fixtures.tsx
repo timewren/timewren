@@ -37,6 +37,7 @@ import { NewLoginEmail } from "@/components/email/NewLoginEmail";
 import { OrganizationInviteEmail } from "@/components/email/OrganizationInviteEmail";
 import { PasswordChangedEmail } from "@/components/email/PasswordChangedEmail";
 import { PasswordResetEmail } from "@/components/email/PasswordResetEmail";
+import { PauseRequestedEmail } from "@/components/email/PauseRequestedEmail";
 import { PaymentFailedEmail } from "@/components/email/PaymentFailedEmail";
 import { PaymentReminderEmail } from "@/components/email/PaymentReminderEmail";
 import { PortalInvitationEmail } from "@/components/email/PortalInvitationEmail";
@@ -90,6 +91,16 @@ export const MAIL_FIXTURES: { id: string; element: ReactElement }[] = [
         userName={NAME}
         endDate="31. oktober 2026"
         reactivateUrl={`${APP}/dashboard/settings/billing`}
+      />
+    ),
+  },
+  {
+    id: "PauseRequested",
+    element: (
+      <PauseRequestedEmail
+        userName={NAME}
+        months={2}
+        subscriptionUrl={`${APP}/dashboard/settings/subscription`}
       />
     ),
   },

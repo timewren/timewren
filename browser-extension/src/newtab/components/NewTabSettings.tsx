@@ -4,7 +4,7 @@ import { useNewTabSetting } from "../../hooks/useNewTabSetting";
 import { renderRich, useT } from "../../i18n";
 import { NEWTAB_COMPANION_AVAILABLE } from "../../lib/newtab-companion";
 import { NewTabCompanionNote } from "../../popup/components/NewTabCompanionNote";
-import { useSettingsStore } from "../../stores/settingsStore";
+import { OVERVIEW_TABS, useSettingsStore } from "../../stores/settingsStore";
 
 // Kun Firefox-buildet har valget "Brug TimeTrack som ny fane"
 const IS_FIREFOX = import.meta.env.MODE === "firefox";
@@ -156,6 +156,41 @@ export function NewTabSettings({ onClose }: NewTabSettingsProps) {
               <NewTabCompanionNote size="overview" />
             )
           )}
+
+          <div className="flex items-center justify-between gap-3 p-4 bg-[var(--color-surface-sunken)] rounded-[14px]">
+            <div>
+              <label
+                htmlFor="overview-default-tab"
+                className="font-medium text-[var(--color-text-primary)]"
+              >
+                {t("newtab.settingsDialog.defaultTab")}
+              </label>
+              <p
+                id="overview-default-hint"
+                className="text-sm text-[var(--color-text-muted)]"
+              >
+                {t("newtab.settingsDialog.defaultTabHint")}
+              </p>
+            </div>
+            <select
+              id="overview-default-tab"
+              aria-describedby="overview-default-hint"
+              className="tt-select shrink-0"
+              value={settings.newTabDefaultTab}
+              onChange={(event) => {
+                const tab = OVERVIEW_TABS.find(
+                  (id) => id === event.target.value,
+                );
+                if (tab) void updateSettings({ newTabDefaultTab: tab });
+              }}
+            >
+              {OVERVIEW_TABS.map((id) => (
+                <option key={id} value={id}>
+                  {t(`newtab.tabs.${id}`)}
+                </option>
+              ))}
+            </select>
+          </div>
 
           {/* Theme Selection */}
           <div>

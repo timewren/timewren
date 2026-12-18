@@ -48,6 +48,7 @@ import { NewLoginEmail } from "@/components/email/NewLoginEmail";
 import { OrganizationInviteEmail } from "@/components/email/OrganizationInviteEmail";
 import { PasswordChangedEmail } from "@/components/email/PasswordChangedEmail";
 import { PasswordResetEmail } from "@/components/email/PasswordResetEmail";
+import { PauseRequestedEmail } from "@/components/email/PauseRequestedEmail";
 import { PaymentFailedEmail } from "@/components/email/PaymentFailedEmail";
 import { PaymentReminderEmail } from "@/components/email/PaymentReminderEmail";
 import { PortalInvitationEmail } from "@/components/email/PortalInvitationEmail";
@@ -220,6 +221,11 @@ const previews: Record<string, React.ReactElement> = {
     userName: "Mette",
     endDate: "1. november 2026",
     reactivateUrl: "https://app.timetrack.dk/dashboard/settings/subscription",
+  }),
+  "pause-requested": createElement(PauseRequestedEmail, {
+    userName: "Mette",
+    months: 2,
+    subscriptionUrl: "https://app.timetrack.dk/dashboard/settings/subscription",
   }),
 
   // ─── Kunder, fakturaer og klippekort ──────────────────────────────

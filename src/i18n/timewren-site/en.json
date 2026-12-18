@@ -432,6 +432,38 @@
       "solo": "Solo",
       "team": "Team",
       "business": "Business"
+    },
+    "planCta": "Start with {plan}",
+    "freeCta": "Start for free",
+    "trial": "{days} days free on Solo, Team and Business. Cancel any time.",
+    "interval": "Billing",
+    "intervalMonth": "Monthly",
+    "intervalYear": "Yearly",
+    "yearlySaving": "{months} months free",
+    "perYear": "per year",
+    "perUserYear": "per user per year",
+    "faqTitle": "Questions about Cloud",
+    "faq": {
+      "trial": {
+        "q": "Do I have to pay right away?",
+        "a": "No. The Free plan costs nothing and needs no card. Solo, Team and Business start with {days} days free: you add a card at checkout, and the first payment is taken when the trial ends. Cancel before then and you pay nothing. Personal is paid from the start."
+      },
+      "cancel": {
+        "q": "How do I cancel?",
+        "a": "Go to Settings, then Subscription, and open Manage subscription. Your plan runs until the end of the period you have paid for, and then your workspace moves to the Free plan. Your data stays."
+      },
+      "vat": {
+        "q": "Do the prices include VAT?",
+        "a": "No. All prices exclude VAT, and VAT is added at checkout based on your country. Buying as a business? Enter your VAT number at checkout. Businesses in other EU countries than Denmark then pay no VAT under the reverse charge."
+      },
+      "move": {
+        "q": "Can I move between self-hosted and Cloud?",
+        "a": "Both run the same code with the same features. You can order a full export of your organisation as a ZIP with JSON and CSV, and import earlier time entries from a CSV file on the other side. There is no one-click move between the two yet."
+      },
+      "yearly": {
+        "q": "Can I pay yearly?",
+        "a": "Yes. A year costs the same as {paid} months, so you get {months} months free. Choose Yearly when you pick your plan. Paying customers can switch under Manage subscription."
+      }
     }
   },
   "selfHosting": {

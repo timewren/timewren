@@ -72,7 +72,11 @@
     "footerNote": "Vous recevez cet e-mail parce que votre période d'essai est sur le point d'expirer.",
     "expires": "Votre période d'essai expire **{when}**.",
     "button": "Choisir une offre",
-    "subject": "Votre période d'essai expire {when}"
+    "subject": "Votre période d'essai expire {when}",
+    "endsOn": "Votre période d'essai se termine le **{date}**.",
+    "charge": "Ce jour-là, nous débiterons **{amount}** sur la carte enregistrée, et votre abonnement se poursuivra sans interruption.",
+    "chargeManage": "Pour changer de formule ou de carte, ou pour résilier, faites-le avant cette date dans Abonnement.",
+    "manageButton": "Gérer l'abonnement"
   },
   "cancel": {
     "preview": "Votre abonnement {brand} a été résilié",

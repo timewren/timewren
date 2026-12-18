@@ -14,7 +14,10 @@ import { ErrorState } from "@/components/ui/ErrorState";
 import { Modal } from "@/components/ui/Modal";
 import { useBillingEnabled } from "@/hooks/useBillingEnabled";
 import { readCampaignCookie } from "@/lib/billing/campaign-codes";
-import { resolveSignupPlanTier } from "@/lib/billing/signup-plan";
+import {
+  resolveSignupInterval,
+  resolveSignupPlanTier,
+} from "@/lib/billing/signup-plan";
 import { trpc } from "@/providers/trpc-provider";
 
 /**
@@ -164,6 +167,11 @@ export function TimerFirstOnboarding({
         closeOnOverlayClick={false}
       >
         <TimewrenBillingPanel
+          preferredTier={resolveSignupPlanTier({
+            plan: searchParams.get("plan"),
+            ref: searchParams.get("ref"),
+          })}
+          initialInterval={resolveSignupInterval(searchParams.get("interval"))}
           afterCheckoutCreated={() => finish({ refresh: false })}
           onContinueFree={continueFree}
         />

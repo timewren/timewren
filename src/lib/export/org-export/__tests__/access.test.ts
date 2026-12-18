@@ -31,6 +31,7 @@ function makeDb(opts: {
   roles: Record<string, Role>;
   activeOrg?: string;
   counts?: number[];
+  history?: { organizationId: string }[];
 }) {
   const inserted: Record<string, unknown>[] = [];
   const counts = [...(opts.counts ?? [0, 0])];
@@ -53,7 +54,14 @@ function makeDb(opts: {
         },
       },
       organizationModules: { findMany: async () => [] },
-      dataExportRequests: { findMany: async () => [] },
+      dataExportRequests: {
+        findMany: async ({ where }: { where: unknown }) => {
+          const orgId = findOrgId(where);
+          return (opts.history ?? []).filter(
+            (row) => !orgId || row.organizationId === orgId,
+          );
+        },
+      },
     },
     select: () => ({
       from: () => ({
@@ -99,6 +107,14 @@ function caller(db: unknown, activeOrg: string | undefined = ORG_A) {
     headers: null,
   } as never);
 }
+
+it("binds legacy downloads to the active organisation", async () => {
+  const { db, inserted } = makeDb({
+    roles: { [ORG_B]: "owner", [ORG_A]: "admin" },
+  });
+  await caller(db, ORG_A).requestFullExport({ format: "json" });
+  expect(inserted[0]).toMatchObject({ organizationId: ORG_A, userId: ME });
+});
 
 describe("requestOrgExport: hvem må bestille", () => {
   it("afviser en medarbejder med FORBIDDEN", async () => {
@@ -189,12 +205,23 @@ describe("authorizeOrgExportDownload: hvem må hente", () => {
     expect(d.ok).toBe(false);
   });
 
-  it("en solo-eksport (uden org) kan kun hentes af brugeren selv", async () => {
+  it("afviser organisationsarkiver uden organisation", async () => {
     const { db } = makeDb({ roles: {} });
     const solo = { userId: ME, organizationId: null };
-    expect((await authorizeOrgExportDownload(db, ME, solo)).ok).toBe(true);
+    expect((await authorizeOrgExportDownload(db, ME, solo)).ok).toBe(false);
     expect((await authorizeOrgExportDownload(db, "en-anden", solo)).ok).toBe(
       false,
     );
   });
+});
+
+it("shows only the active organisation's export history after switching", async () => {
+  const { db } = makeDb({
+    roles: { [ORG_A]: "admin", [ORG_B]: "owner" },
+    history: [{ organizationId: ORG_A }, { organizationId: ORG_B }],
+  });
+  for (const org of [ORG_A, ORG_B]) {
+    const rows = await caller(db, org).listExportRequests();
+    expect(rows.map((row) => row.organizationId)).toEqual([org]);
+  }
 });

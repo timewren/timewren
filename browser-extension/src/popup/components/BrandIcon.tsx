@@ -5,7 +5,9 @@
  * .tt-logo-lys/.tt-logo-moerk i styles/theme.css, så det følger både
  * indstillingen "Tema" og systemets mørk tilstand.
  *
- * Ikonet er pynt ved siden af ordmærket "TimeTrack" og har derfor tom alt.
+ * Ikonet er pynt ved siden af ordmærket (brandets navn) og har derfor tom alt.
+ * TimeWren-bygget lægger sit eget logo under samme filnavne
+ * (public/icons-timewren/, src/brand/brands.ts → iconsDir).
  */
 export function BrandIcon({ size }: { size: number }) {
   return (

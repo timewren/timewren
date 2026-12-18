@@ -29,6 +29,7 @@ type Row = {
   pastDueSince: Date | null;
   trialEndsAt: Date;
   cancelAtPeriodEnd: boolean | null;
+  isTrial?: boolean;
   stripeSubscriptionId: string | null;
 };
 
@@ -38,6 +39,48 @@ interface FakeState {
   lookups: Array<Row | undefined>;
   updates: Record<string, unknown>[];
   inserts: Record<string, unknown>[];
+  /** sent_emails-rækker; dedupe-forespørgslen evalueres mod dem. */
+  sentEmails: Array<{
+    id: string;
+    userId: string;
+    organizationId: string | null;
+    emailType: string;
+    sentAt: Date;
+  }>;
+  /** members-rækker; modtageren afgøres af det aktuelle medlemskab. */
+  members: Array<{ organizationId: string; userId: string; role: string }>;
+  users: Array<{ id: string; email: string; name: string }>;
+}
+
+// Drizzles callback-form (`where: (t, ops) => …`) evalueres mod rækkerne, så
+// testene fanger en forkert kolonne eller et forkert vindue i forespørgslen.
+type Pred = (r: Record<string, unknown>) => boolean;
+const ops = {
+  and:
+    (...ps: Pred[]): Pred =>
+    (r) =>
+      ps.every((p) => p(r)),
+  eq:
+    (c: string, v: unknown): Pred =>
+    (r) =>
+      r[c] === v,
+  gte:
+    (c: string, v: Date): Pred =>
+    (r) =>
+      (r[c] as Date).getTime() >= v.getTime(),
+  inArray:
+    (c: string, vs: unknown[]): Pred =>
+    (r) =>
+      vs.includes(r[c]),
+};
+const cols = new Proxy({}, { get: (_t, k) => k });
+function table<T extends object>(rows: () => T[]) {
+  const match = (where: (c: unknown, o: typeof ops) => Pred) =>
+    rows().filter((r) => where(cols, ops)(r as Record<string, unknown>));
+  return {
+    findFirst: vi.fn(async ({ where }) => match(where)[0]),
+    findMany: vi.fn(async ({ where }) => match(where)),
+  };
 }
 
 function fakeDb(state: FakeState) {
@@ -48,13 +91,9 @@ function fakeDb(state: FakeState) {
       subscriptions: {
         findFirst: vi.fn(async () => state.lookups[call++]),
       },
-      users: {
-        findFirst: vi.fn(async () => ({
-          id: "user_tw_1",
-          email: "owner@example.com",
-          name: "Owner",
-        })),
-      },
+      sentEmails: table(() => state.sentEmails),
+      members: table(() => state.members),
+      users: table(() => state.users),
     },
     update: () => ({
       set: (values: Record<string, unknown>) => ({
@@ -137,6 +176,9 @@ let current: Stripe.Subscription;
 let deps: TimewrenWebhookDeps & {
   sendPaymentFailed: ReturnType<typeof vi.fn>;
   sendCancellation: ReturnType<typeof vi.fn>;
+  queueTrialExpired: ReturnType<typeof vi.fn>;
+  sendTrialEnding: ReturnType<typeof vi.fn>;
+  previewNextInvoiceAmount: ReturnType<typeof vi.fn>;
   retrieveSubscription: ReturnType<typeof vi.fn>;
   retrieveInvoice: ReturnType<typeof vi.fn>;
 };
@@ -151,6 +193,14 @@ beforeEach(() => {
     lookups: [undefined, { ...existingRow }],
     updates: [],
     inserts: [],
+    sentEmails: [],
+    members: [
+      { organizationId: "org_tw_1", userId: "user_tw_1", role: "owner" },
+    ],
+    users: [
+      { id: "user_tw_1", email: "owner@example.com", name: "Owner" },
+      { id: "user_tw_2", email: "admin@example.com", name: "Admin" },
+    ],
   };
   current = stripeSub();
   deps = {
@@ -164,6 +214,9 @@ beforeEach(() => {
     ),
     sendPaymentFailed: vi.fn(async () => undefined),
     sendCancellation: vi.fn(async () => undefined),
+    queueTrialExpired: vi.fn(async () => undefined),
+    sendTrialEnding: vi.fn(async () => undefined),
+    previewNextInvoiceAmount: vi.fn(async () => 1375),
     appUrl: "https://timewren.com",
     formatAmount: (c: number) => `€${(c / 100).toFixed(2)}`,
     now: () => new Date("2027-01-10T12:00:00Z"),
@@ -272,6 +325,45 @@ describe("TimeWren Stripe-webhook", () => {
     });
   });
 
+  // #1290: en opsagt prøve falder til Gratis her, ikke i trial-expire.
+  it("en opsagt prøve, der lander på Gratis, sætter prøve-slut-mailen i kø", async () => {
+    state.lookups = [
+      {
+        ...existingRow,
+        status: "trialing",
+        isTrial: true,
+        stripeSubscriptionId: "sub_tw_1",
+      },
+    ];
+    current = stripeSub({ status: "canceled", canceled_at: 1_801_000_000 });
+    await handleTimewrenStripeEvent(
+      event("customer.subscription.deleted", current),
+      deps,
+    );
+    expect(state.updates[0]).toMatchObject({ status: "free" });
+    expect(deps.queueTrialExpired).toHaveBeenCalledTimes(1);
+    expect(deps.queueTrialExpired).toHaveBeenCalledWith(deps.db, {
+      id: "row_1",
+      userId: "user_tw_1",
+    });
+  });
+
+  it.each([
+    ["et betalt abonnement", { status: "active", isTrial: false }],
+    ["manuel adgang", { status: "trialing", isTrial: false }],
+  ])("ingen prøve-slut-mail, når %s slutter", async (_label, prev) => {
+    state.lookups = [
+      { ...existingRow, ...prev, stripeSubscriptionId: "sub_tw_1" },
+    ];
+    current = stripeSub({ status: "canceled", canceled_at: 1_801_000_000 });
+    await handleTimewrenStripeEvent(
+      event("customer.subscription.deleted", current),
+      deps,
+    );
+    expect(state.updates[0]).toMatchObject({ status: "free" });
+    expect(deps.queueTrialExpired).not.toHaveBeenCalled();
+  });
+
   it("et gammelt abonnement, der slutter, rører ikke det nye", async () => {
     state.lookups = [
       undefined,
@@ -302,7 +394,8 @@ describe("TimeWren Stripe-webhook", () => {
       to: "owner@example.com",
       userName: "Owner",
       endDate: new Date(1_802_592_000 * 1000),
-      reactivateUrl: "https://timewren.com/dashboard/settings/subscription",
+      reactivateUrl:
+        "https://timewren.com/dashboard/settings/subscription?org=org_tw_1",
       userId: "user_tw_1",
       idempotencyKey: "timewren-cancellation/evt_customer.subscription.updated",
     });
@@ -407,7 +500,8 @@ describe("TimeWren Stripe-webhook", () => {
       to: "owner@example.com",
       userName: "Owner",
       amountDue: "€13.75",
-      billingPortalUrl: "https://timewren.com/dashboard/settings/subscription",
+      billingPortalUrl:
+        "https://timewren.com/dashboard/settings/subscription?org=org_tw_1",
       userId: "user_tw_1",
     });
   });
@@ -642,5 +736,228 @@ describe("TimeWren Stripe-webhook", () => {
     );
     expect(res.outcome).toBe("ignored");
     expect(deps.retrieveSubscription).not.toHaveBeenCalled();
+  });
+});
+
+describe("TimeWren Stripe-webhook: customer.subscription.trial_will_end", () => {
+  // now() = 2027-01-10T12:00:00Z; prøven slutter tre døgn senere.
+  const TRIAL_END = Math.floor(Date.parse("2027-01-13T12:00:00Z") / 1000);
+  const TRIAL_START = TRIAL_END - 14 * 86_400;
+  const trialingRow = (): Row => ({
+    ...existingRow,
+    status: "trialing",
+    stripeSubscriptionId: "sub_tw_1",
+  });
+
+  beforeEach(() => {
+    state.lookups = [trialingRow()];
+    current = stripeSub({
+      status: "trialing",
+      trial_end: TRIAL_END,
+      trial_start: TRIAL_START,
+    });
+  });
+
+  const fire = () =>
+    handleTimewrenStripeEvent(
+      event("customer.subscription.trial_will_end", current),
+      deps,
+    );
+
+  it("synkroniserer og sender prøvemailen med beløb, dato og abonnementslink", async () => {
+    const res = await fire();
+    expect(res).toEqual({ outcome: "applied", subscriptionRowId: "row_1" });
+    expect(state.updates[0]).toMatchObject({ status: "trialing" });
+    expect(deps.previewNextInvoiceAmount).toHaveBeenCalledWith("sub_tw_1");
+    expect(deps.sendTrialEnding).toHaveBeenCalledTimes(1);
+    expect(deps.sendTrialEnding).toHaveBeenCalledWith({
+      to: "owner@example.com",
+      userName: "Owner",
+      userId: "user_tw_1",
+      organizationId: "org_tw_1",
+      amountCents: 1375,
+      trialEnd: new Date(TRIAL_END * 1000),
+      daysRemaining: 3,
+      manageUrl:
+        "https://timewren.com/dashboard/settings/subscription?org=org_tw_1",
+      idempotencyKey: `timewren-trial-will-end/sub_tw_1/${TRIAL_START}`,
+    });
+  });
+
+  it("slutdatoen flyttes mellem to overlappende events: samme nøgle, så Resend kun sender én", async () => {
+    // Begge læser sent_emails, før den første afsendelse er logget.
+    await fire();
+    state.lookups.push(trialingRow());
+    current = stripeSub({
+      status: "trialing",
+      trial_end: TRIAL_END + 86_400,
+      trial_start: TRIAL_START,
+    });
+    await fire();
+    expect(deps.sendTrialEnding).toHaveBeenCalledTimes(2);
+    expect(deps.sendTrialEnding.mock.calls[1]?.[0].trialEnd).toEqual(
+      new Date((TRIAL_END + 86_400) * 1000),
+    );
+    expect(deps.sendTrialEnding.mock.calls[0]?.[0].idempotencyKey).toBe(
+      deps.sendTrialEnding.mock.calls[1]?.[0].idempotencyKey,
+    );
+  });
+
+  it("afgør på det friske abonnement: eventets gamle trialing-kopi sender ikke", async () => {
+    const stale = stripeSub({ status: "trialing", trial_end: TRIAL_END });
+    current = stripeSub({ status: "active", trial_end: TRIAL_END });
+    await handleTimewrenStripeEvent(
+      event("customer.subscription.trial_will_end", stale),
+      deps,
+    );
+    expect(state.updates[0]).toMatchObject({ status: "active" });
+    expect(deps.sendTrialEnding).not.toHaveBeenCalled();
+  });
+
+  it("opsagt til periodens slutning: ingen opkrævning, ingen mail", async () => {
+    current = stripeSub({
+      status: "trialing",
+      trial_end: TRIAL_END,
+      cancel_at_period_end: true,
+    });
+    await fire();
+    expect(deps.sendTrialEnding).not.toHaveBeenCalled();
+  });
+
+  it("opsigelse på eller før prøvens slutning: ingen mail; senere opsigelse: mail", async () => {
+    current = stripeSub({
+      status: "trialing",
+      trial_end: TRIAL_END,
+      cancel_at: TRIAL_END,
+    });
+    await fire();
+    expect(deps.sendTrialEnding).not.toHaveBeenCalled();
+
+    state.lookups = [trialingRow()];
+    deps.db = fakeDb(state) as unknown as TimewrenWebhookDeps["db"];
+    current = stripeSub({
+      status: "trialing",
+      trial_end: TRIAL_END,
+      cancel_at: TRIAL_END + 30 * 86_400,
+    });
+    await fire();
+    expect(deps.sendTrialEnding).toHaveBeenCalledTimes(1);
+  });
+
+  it("prøven er allerede slut: ingen mail", async () => {
+    current = stripeSub({
+      status: "trialing",
+      trial_end: Math.floor(Date.parse("2027-01-10T11:00:00Z") / 1000),
+    });
+    await fire();
+    expect(deps.sendTrialEnding).not.toHaveBeenCalled();
+  });
+
+  it("intet at opkræve (fx 100 % rabat): ingen mail", async () => {
+    deps.previewNextInvoiceAmount.mockResolvedValueOnce(0);
+    await fire();
+    expect(deps.sendTrialEnding).not.toHaveBeenCalled();
+  });
+
+  const sentMail = (over: Partial<FakeState["sentEmails"][number]> = {}) => ({
+    id: "sent_1",
+    userId: "user_tw_1",
+    organizationId: "org_tw_1",
+    emailType: "trial_ending",
+    sentAt: new Date("2027-01-02T00:00:00Z"),
+    ...over,
+  });
+
+  it("allerede sendt for denne prøve: ingen ny mail", async () => {
+    state.sentEmails = [sentMail()];
+    await fire();
+    expect(deps.sendTrialEnding).not.toHaveBeenCalled();
+  });
+
+  it("samme ejer, prøve i en anden organisation to dage før: varslet sendes stadig", async () => {
+    state.sentEmails = [
+      sentMail({ organizationId: "org_tw_2", sentAt: new Date("2027-01-08") }),
+    ];
+    await fire();
+    expect(deps.sendTrialEnding).toHaveBeenCalledTimes(1);
+  });
+
+  it("et varsel fra før prøven startede blokerer ikke", async () => {
+    // Prøven startede 2026-12-30; mailen er fra en tidligere prøve.
+    state.sentEmails = [sentMail({ sentAt: new Date("2026-12-29T00:00:00Z") })];
+    await fire();
+    expect(deps.sendTrialEnding).toHaveBeenCalledTimes(1);
+  });
+
+  it("andre mailtyper i organisationen blokerer ikke", async () => {
+    state.sentEmails = [sentMail({ emailType: "trial_reminder_1d" })];
+    await fire();
+    expect(deps.sendTrialEnding).toHaveBeenCalledTimes(1);
+  });
+
+  it("checkout-aktøren er stadig admin: varslet går til vedkommende", async () => {
+    current = stripeSub({
+      status: "trialing",
+      trial_end: TRIAL_END,
+      trial_start: TRIAL_START,
+      metadata: { ...MD, userId: "user_tw_2" },
+    });
+    state.members.push({
+      organizationId: "org_tw_1",
+      userId: "user_tw_2",
+      role: "admin",
+    });
+    await fire();
+    expect(deps.sendTrialEnding.mock.calls[0]?.[0]).toMatchObject({
+      to: "admin@example.com",
+      userId: "user_tw_2",
+    });
+  });
+
+  it("checkout-aktøren er fjernet fra organisationen: varslet går til ejeren", async () => {
+    current = stripeSub({
+      status: "trialing",
+      trial_end: TRIAL_END,
+      trial_start: TRIAL_START,
+      metadata: { ...MD, userId: "user_tw_2" },
+    });
+    // user_tw_2 er kun medlem af en anden organisation, og ikke admin her.
+    state.members.push(
+      { organizationId: "org_tw_2", userId: "user_tw_2", role: "admin" },
+      { organizationId: "org_tw_1", userId: "user_tw_2", role: "member" },
+    );
+    await fire();
+    expect(deps.sendTrialEnding.mock.calls[0]?.[0]).toMatchObject({
+      to: "owner@example.com",
+      userId: "user_tw_1",
+    });
+  });
+
+  it("ingen ejer eller admin i organisationen: ingen mail", async () => {
+    state.members = [];
+    await fire();
+    expect(deps.sendTrialEnding).not.toHaveBeenCalled();
+  });
+
+  it("en afsendelsesfejl kastes, så Stripe genleverer med samme nøgle", async () => {
+    deps.sendTrialEnding.mockRejectedValueOnce(new Error("mail unavailable"));
+    await expect(fire()).rejects.toThrow("mail unavailable");
+    state.lookups.push(trialingRow());
+    await fire();
+    expect(deps.sendTrialEnding).toHaveBeenCalledTimes(2);
+    expect(deps.sendTrialEnding.mock.calls[0]?.[0].idempotencyKey).toBe(
+      deps.sendTrialEnding.mock.calls[1]?.[0].idempotencyKey,
+    );
+  });
+
+  it("afvist abonnement (forkert brand): ingen mail", async () => {
+    current = stripeSub({
+      status: "trialing",
+      trial_end: TRIAL_END,
+      metadata: { ...MD, brand: "timetrack" },
+    });
+    const res = await fire();
+    expect(res.outcome).toBe("rejected");
+    expect(deps.sendTrialEnding).not.toHaveBeenCalled();
   });
 });

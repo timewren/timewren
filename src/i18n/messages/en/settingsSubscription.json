@@ -197,7 +197,25 @@
     "activeUntilEnd": "Your subscription stays active until the end of the period. After that you lose access to premium features.",
     "keep": "Keep subscription",
     "confirm": "Yes, cancel subscription",
-    "canceling": "Cancelling..."
+    "canceling": "Cancelling...",
+    "reasonTitle": "Why do you want to cancel?",
+    "reasonLead": "Your answer only goes to us and helps us get better.",
+    "feedbackLabel": "Want to tell us a bit more? (optional)",
+    "feedbackPlaceholder": "For example what you miss, or what got in the way",
+    "next": "Continue",
+    "back": "Back",
+    "offerTitle": "Before you go",
+    "freeTitle": "The account continues on Free",
+    "freeBody": "After {date} the account continues on Free, which does not include invoicing and prepaid packages. Your data stays, and you can upgrade again whenever you like.",
+    "freeBodyNoDate": "After the period the account continues on Free, which does not include invoicing and prepaid packages. Your data stays, and you can upgrade again whenever you like.",
+    "reasons": {
+      "too_expensive": "It is too expensive",
+      "unused": "I don't use it enough",
+      "missing_features": "Something I need is missing",
+      "switched_service": "I'm switching to another tool",
+      "too_complex": "It is too complicated to use",
+      "other": "Other"
+    }
   },
   "timewren": {
     "plans": {
@@ -213,14 +231,22 @@
     "renews": "Renews on {date}",
     "endsOn": "Ends on {date}. After that you're on the Free plan.",
     "trialEnds": "Trial ends on {date}",
+    "billedYearly": "Billed yearly",
     "pastDue": "Your latest payment failed. Update your card to keep access.",
     "freeNote": "You're on the Free plan. Upgrade at any time.",
     "manage": "Manage subscription",
     "manageHint": "Change plan or users, update your card, cancel or download invoices.",
     "chooseTitle": "Choose a plan",
     "chooseLead": "Monthly subscription. Prices exclude VAT; VAT is added at checkout based on your country.",
+    "chooseLeadYearly": "Pay monthly or yearly. Prices exclude VAT; VAT is added at checkout based on your country.",
     "perMonth": "per month",
     "perUserMonth": "per user per month",
+    "perYear": "per year",
+    "perUserYear": "per user per year",
+    "intervalLabel": "Billing",
+    "intervalMonth": "Monthly",
+    "intervalYear": "Yearly",
+    "yearlySaving": "{months, plural, one {# month} other {# months}} free",
     "exclVat": "excl. VAT",
     "users": {
       "one": "1 user",
@@ -240,5 +266,19 @@
     "loadFailed": "The plans could not be loaded.",
     "retry": "Try again",
     "securePayment": "Payment is handled by Stripe. We never see your card details."
+  },
+  "pause": {
+    "title": "Need a break?",
+    "body": "If you have a quiet period, you can ask for a pause instead of cancelling. We will get back to you and arrange the pause with you. Until then the subscription runs as usual.",
+    "one": "Pause for 1 month",
+    "two": "Pause for 2 months",
+    "sending": "Sending...",
+    "requested": "Thanks. We have received your pause request and will get back to you as soon as possible.",
+    "already": "We already have your pause request and will get back to you.",
+    "failed": "Could not send the request. Please try again."
+  },
+  "orgLink": {
+    "blockedTitle": "This link is for another organization",
+    "blocked": "We couldn't switch to the organization the email is about. You may no longer be a member. Switch organization in the menu, or ask an administrator of that organization for help."
   }
 }

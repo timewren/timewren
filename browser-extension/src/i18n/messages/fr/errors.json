@@ -27,9 +27,7 @@
     "tokenValidationStatus": "Échec de la validation du jeton : le serveur a répondu {status}",
     "orgsFailed": "Impossible de charger les organisations ({status})"
   },
-  "url": {
-    "notAllowed": "Utilisez timetrack.dk, app.timetrack.dk, beta.timetrack.dk ou localhost"
-  },
+  "url": {},
   "entry": {
     "hoursPositive": "Saisissez un nombre d'heures supérieur à 0",
     "timesCannotBeRemoved": "Les heures ne peuvent pas être supprimées. Modifiez le début et la fin",

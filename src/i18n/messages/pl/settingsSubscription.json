@@ -193,5 +193,9 @@
     "keep": "Zachowaj subskrypcję",
     "confirm": "Tak, anuluj subskrypcję",
     "canceling": "Anulowanie…"
+  },
+  "orgLink": {
+    "blockedTitle": "Ten link dotyczy innej organizacji",
+    "blocked": "Nie udało się przełączyć na organizację, której dotyczy e-mail. Możliwe, że nie jesteś już jej członkiem. Zmień organizację w menu lub poproś o pomoc administratora tej organizacji."
   }
 }

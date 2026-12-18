@@ -9,17 +9,15 @@ La extensión de navegador pone un cronómetro en tu barra de herramientas. Pued
 
 Abre la vista general (calendario, widgets, bonos de horas e historial) con el botón **Resumen** de la parte superior del popup. La extensión nunca cambia tu pestaña nueva por sí sola.
 
-En Chrome, TimeTrack en las pestañas nuevas llegará como una pequeña extensión aparte, **TimeTrack New Tab**. Todavía no está publicada, así que por ahora abres la vista general con el botón **Resumen**. Chrome solo permite que una extensión cambie la pestaña nueva si ese es su único propósito, por eso esta extensión nunca toca tu pestaña nueva.
-
-En Firefox, activa **Usar TimeTrack como nueva pestaña** en los ajustes del popup o en los de la vista general. Viene desactivado. Firefox pide acceso a tus pestañas, que solo sirve para reconocer una pestaña nueva y enviarla a la vista general, y primero ves brevemente la pestaña nueva propia de Firefox. Si desactivas el ajuste, devuelves el acceso.
+En Firefox, activa **Usar TimeWren como nueva pestaña** en los ajustes del popup o en los de la vista general. Viene desactivado. Firefox pide acceso a tus pestañas, que solo sirve para reconocer una pestaña nueva y enviarla a la vista general, y primero ves brevemente la pestaña nueva propia de Firefox. Si desactivas el ajuste, devuelves el acceso.
 
 ## Conectar con tu propio servidor
 
-La extensión se conecta por defecto a TimeTrack Cloud. Para usar tu propia instancia, abre el popup y elige **Use own server** (usar servidor propio) en la pantalla de inicio de sesión, o ve a Ajustes, Avanzado. Introduce la dirección HTTPS pública, por ejemplo `https://time.example.com`, y elige **Connect to server**.
+La extensión se conecta por defecto a TimeWren Cloud. Para usar tu propia instancia, abre el popup y elige **Use own server** (usar servidor propio) en la pantalla de inicio de sesión, o ve a Ajustes, Avanzado. Introduce la dirección HTTPS pública, por ejemplo `https://time.example.com`, y elige **Connect to server**.
 
 1. El navegador pide acceso a esa única dirección. La extensión nunca tiene un permiso general para todos los sitios: el manifiesto lista `https://*/*` y `http://*/*` solo como permisos de host opcionales, y la solicitud nombra el origen exacto que escribiste.
-2. La extensión lee `/.well-known/timetrack.json` de tu servidor y comprueba que es un servidor TimeTrack con una versión de API compatible. Sin un documento de descubrimiento accesible, la dirección no se guarda.
-3. Cambiar de servidor borra los datos locales de la cuenta y reinicia la extensión. Ábrela de nuevo e inicia sesión. Sincroniza antes los registros sin conexión pendientes, porque no se trasladan. Elige **Use TimeTrack Cloud** para volver.
+2. La extensión lee `/.well-known/timetrack.json` de tu servidor y comprueba que el documento de descubrimiento es válido y que la versión de API es compatible. Funciona con cualquier instancia autoalojada que use el mismo protocolo. Sin un documento de descubrimiento accesible, la dirección no se guarda.
+3. Cambiar de servidor borra los datos locales de la cuenta y reinicia la extensión. Ábrela de nuevo e inicia sesión. Sincroniza antes los registros sin conexión pendientes, porque no se trasladan. Elige **Use TimeWren Cloud** para volver.
 
 Solo se acepta HTTPS. En las compilaciones de desarrollo también se permite HTTP para localhost y direcciones de red privada, con una advertencia. La extensión usa la validación de certificados del propio navegador. Un navegador informa de un certificado no válido como un error de red genérico, así que el mensaje te pide revisar tanto la dirección como el certificado.
 
@@ -34,10 +32,10 @@ La extensión está en `browser-extension/` del repositorio. Tiene licencia MIT,
 ```bash
 cd browser-extension
 npm install
-npm run build
+npm run build:timewren
 ```
 
-Para Chrome, abre `chrome://extensions/`, activa el modo de desarrollador, elige Cargar descomprimida y selecciona `browser-extension/dist`. Para Firefox, ejecuta `npm run build:firefox`, abre `about:debugging#/runtime/this-firefox`, elige Cargar complemento temporal y selecciona `dist-firefox/manifest.json`.
+Para Chrome, abre `chrome://extensions/`, activa el modo de desarrollador, elige Cargar descomprimida y selecciona `browser-extension/dist-timewren`. Para Firefox, ejecuta `npm run build:timewren:firefox`, abre `about:debugging#/runtime/this-firefox`, elige Cargar complemento temporal y selecciona `dist-timewren-firefox/manifest.json`.
 
 Esta página no afirma que la extensión esté publicada en ninguna tienda de navegadores con el nombre TimeWren.
 

@@ -193,5 +193,9 @@
     "keep": "Behold abonnementet",
     "confirm": "Ja, si opp abonnementet",
     "canceling": "Sier opp…"
+  },
+  "orgLink": {
+    "blockedTitle": "Lenken gjelder en annen organisasjon",
+    "blocked": "Vi kunne ikke bytte til organisasjonen e-posten handler om. Kanskje er du ikke lenger med i den. Bytt organisasjon i menyen, eller be en administrator i organisasjonen om hjelp."
   }
 }

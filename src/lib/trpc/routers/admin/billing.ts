@@ -2,6 +2,7 @@ import { TRPCError } from "@trpc/server";
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { alunta } from "@/lib/alunta";
+import { CLEARED_CANCELLATION_FIELDS } from "@/lib/billing/cancellation";
 import { subscriptions } from "@/lib/db/schema";
 import { toLocalDateStr } from "@/lib/format";
 import { storeProviderLabel } from "@/lib/store-billing/products";
@@ -282,6 +283,7 @@ export const adminBillingRouter = router({
         isTrial: false,
         cancelAtPeriodEnd: false,
         canceledAt: null,
+        ...CLEARED_CANCELLATION_FIELDS,
         updatedAt: new Date(),
       };
 

@@ -27,9 +27,7 @@
     "tokenValidationStatus": "トークンの検証に失敗しました: サーバーの応答は{status}でした",
     "orgsFailed": "組織を読み込めませんでした({status})"
   },
-  "url": {
-    "notAllowed": "timetrack.dk、app.timetrack.dk、beta.timetrack.dk、またはlocalhostを使用してください"
-  },
+  "url": {},
   "entry": {
     "hoursPositive": "0より大きい時間数を入力してください",
     "timesCannotBeRemoved": "時刻は削除できません。代わりに開始と終了を編集してください",

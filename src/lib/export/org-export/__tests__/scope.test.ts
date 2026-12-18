@@ -48,11 +48,12 @@ describe("organisations-eksport: scoping", () => {
       const q = render(entry.key, null);
       if (!q) continue; // tabeller uden user_id har ingen rækker for solo
       expect(q.params, entry.key).toEqual([USER]);
-      expect(q.sql, entry.key).not.toContain("organization_id");
+      if (entry.scope.kind !== "orgUsers")
+        expect(q.sql, entry.key).toContain('"organization_id" is null');
     }
     expect(render("organizations", null)).toBeNull();
     expect(render("timeEntries", null)!.sql).toBe(
-      '"time_entries"."user_id" = $1',
+      '("time_entries"."user_id" = $1 and "time_entries"."organization_id" is null)',
     );
   });
 });

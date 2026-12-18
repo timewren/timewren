@@ -16,7 +16,7 @@ function apply(settings: unknown): void {
 /**
  * Henter det gemte sprogvalg (extensionSettings.language i chrome.storage) og
  * følger senere ændringer, så popup, ny fane og baggrund skifter sammen.
- * Uden gemt valg bruges browserens sprog, ellers dansk.
+ * Uden gemt valg bruges browserens sprog, ellers brandets (src/brand).
  */
 export async function initLocale(): Promise<void> {
   apply(undefined);

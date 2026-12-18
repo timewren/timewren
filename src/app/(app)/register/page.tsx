@@ -25,7 +25,10 @@ import { BrandLogo as Logo, useBrand } from "@/components/BrandContext";
 import { TestimonialQuote } from "@/components/marketing/TestimonialQuote";
 import { safeRedirectPath } from "@/lib/auth/login-helpers";
 import { authClient, signUp } from "@/lib/auth-client";
-import { resolveSignupPlanTier } from "@/lib/billing/signup-plan";
+import {
+  resolveSignupInterval,
+  resolveSignupPlanTier,
+} from "@/lib/billing/signup-plan";
 import { marketingUrl } from "@/lib/config";
 import { isMarketingEnabled } from "@/lib/marketing-guard";
 import { trackSignup } from "@/lib/umami-events";
@@ -61,7 +64,11 @@ export default function RegisterPage() {
   const dashboardHref =
     redirectTo ??
     (planParam
-      ? `/dashboard?plan=${encodeURIComponent(planParam)}`
+      ? `/dashboard?plan=${encodeURIComponent(planParam)}${
+          resolveSignupInterval(searchParams.get("interval"))
+            ? "&interval=year"
+            : ""
+        }`
       : "/dashboard/start");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");

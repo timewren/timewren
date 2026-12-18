@@ -37,7 +37,7 @@ TimeTrack er tidsregistrering til selvstændige og små bureauer i Danmark. Udvi
 
 **Det kan udvidelsen**
 
-Timer. Start, pause og stop timeren fra popup'en eller med Alt+Shift+S. Du vælger kunde og projekt, og tiden gemmes på kontoen, når du stopper.
+Timer. Start, pause og stop timeren fra popup'en. Alt+Shift+S starter timeren eller sætter den på pause. Du vælger kunde og projekt, og tiden gemmes på kontoen, når du stopper.
 
 Klippekort. Har kunden et klippekort, trækker TimeTrack tiden fra det, når timeren stoppes. Popup'en viser saldoen som det, der er tilbage, og markerer kort med lav saldo, og kort der snart udløber.
 
@@ -69,7 +69,7 @@ TimeTrack is time tracking for freelancers and small agencies in Denmark. The ex
 
 **What the extension does**
 
-Timer. Start, pause and stop the timer from the popup or with Alt+Shift+S. Pick a client and project, and the time is saved to your account when you stop.
+Timer. Start, pause and stop the timer from the popup. Alt+Shift+S starts the timer or pauses it. Pick a client and project, and the time is saved to your account when you stop.
 
 Prepaid cards. If the client has a prepaid card ("klippekort"), TimeTrack deducts the time from it when the timer stops. The popup shows the balance as what is left and marks cards with a low balance and cards that expire soon.
 

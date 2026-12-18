@@ -14,6 +14,11 @@ import { drizzle } from "drizzle-orm/postgres-js";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { connectTestDb, testPostgres } from "@/test/test-db";
 
+vi.mock("@/lib/stripe", () => ({
+  getStripe: () => {
+    throw new Error("unexpected Stripe access");
+  },
+}));
 vi.mock("@/lib/db", () => ({ db: {} }));
 vi.mock("@/lib/db/index", () => ({ db: {} }));
 vi.mock("@/lib/auth/active-org", () => ({
@@ -28,6 +33,7 @@ import * as schema from "@/lib/db/schema";
 import { subscriptions } from "@/lib/db/schema";
 import { resolvePlanTier, router } from "../../trpc";
 import { resolveActiveSubscription, subscriptionRouter } from "../subscription";
+import { timewrenBillingRouter } from "../timewrenBilling";
 
 const TEST_DATABASE_URL = process.env.TEST_DATABASE_URL;
 
@@ -47,7 +53,10 @@ describe.skipIf(!TEST_DATABASE_URL)(
     let stripeRowId = "";
     let freeRowId = "";
 
-    const billingRouter = router({ subscription: subscriptionRouter });
+    const billingRouter = router({
+      timewrenBilling: timewrenBillingRouter,
+      subscription: subscriptionRouter,
+    });
 
     beforeAll(async () => {
       await connectTestDb(admin, client);
@@ -69,6 +78,7 @@ describe.skipIf(!TEST_DATABASE_URL)(
           ...base,
           status: "active",
           planTier: "team",
+          cancellationFeedback: "private feedback",
           stripeCustomerId: "cus_tw",
           stripeSubscriptionId: "sub_tw",
           createdAt: new Date("2026-10-01T00:00:00Z"),
@@ -93,6 +103,53 @@ describe.skipIf(!TEST_DATABASE_URL)(
       await admin.unsafe(`DROP SCHEMA ${scratch} CASCADE`);
       await client.end();
       await admin.end();
+    });
+
+    it("keeps the owner's feedback out of member responses and rejects stale admin actions", async () => {
+      vi.stubEnv("STRIPE_SECRET_KEY", "sk_test_unit");
+      vi.stubEnv("MULTIBRAND_ENABLED", "1");
+      vi.stubEnv("TIMEWREN_APP_ENABLED", "1");
+      const caller = (id: string) =>
+        billingRouter.createCaller({
+          db: {
+            ...db,
+            select: db.select.bind(db),
+            query: {
+              ...db.query,
+              users: {
+                findFirst: async () => ({ role: "user", brand: "timewren" }),
+              },
+              members: {
+                findFirst: async () => ({
+                  role: id === OWNER ? "owner" : "member",
+                }),
+              },
+            },
+          } as typeof db,
+          session: { user: { id } } as never,
+          headers: null,
+          orgOverride: ORG,
+        });
+      try {
+        const details = await caller("bruger-medlem").subscription.getDetails();
+        expect(details).toMatchObject({ id: stripeRowId, organizationId: ORG });
+        expect.soft(details).not.toHaveProperty("cancellationFeedback");
+        const admin = caller(OWNER);
+        await expect(
+          admin.timewrenBilling.portal(undefined as never),
+        ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+        await expect(
+          admin.timewrenBilling.portal({ organizationId: "other" }),
+        ).rejects.toMatchObject({ code: "CONFLICT" });
+        await expect(
+          admin.subscription.requestPause({
+            organizationId: "other",
+            months: 1,
+          }),
+        ).rejects.toMatchObject({ code: "CONFLICT" });
+      } finally {
+        vi.unstubAllEnvs();
+      }
     });
 
     it("uses the same past-due Stripe row in the dashboard and the plan gate", async () => {

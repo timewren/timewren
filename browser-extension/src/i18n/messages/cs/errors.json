@@ -27,9 +27,7 @@
     "tokenValidationStatus": "Ověření tokenu selhalo: server odpověděl {status}",
     "orgsFailed": "Organizace se nepodařilo načíst ({status})"
   },
-  "url": {
-    "notAllowed": "Použij timetrack.dk, app.timetrack.dk, beta.timetrack.dk nebo localhost"
-  },
+  "url": {},
   "entry": {
     "hoursPositive": "Zadej počet hodin větší než 0",
     "timesCannotBeRemoved": "Časy nelze odebrat. Uprav místo toho začátek a konec",

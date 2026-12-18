@@ -9,6 +9,7 @@ import {
 } from "@/lib/auth/host-auth";
 import type { db as DbHandle } from "@/lib/db";
 import { organizations, users } from "@/lib/db/schema";
+import { organizationChanged } from "@/lib/org-link";
 import {
   isCheckoutAvailableForBrand,
   isCheckoutAvailableForUser,
@@ -19,6 +20,22 @@ import {
 } from "./timewren-stripe";
 
 type Db = typeof DbHandle;
+
+/**
+ * Siden sender den organisation, den viste. Er den aktive organisation skiftet
+ * siden (fx i en anden fane), afvises handlingen i stedet for at ramme den
+ * aktive organisations abonnement.
+ */
+export async function assertSameOrganization(
+  expected: string | null,
+  activeOrgId: string | null | undefined,
+) {
+  if (!organizationChanged(expected, activeOrgId)) return;
+  throw new TRPCError({
+    code: "CONFLICT",
+    message: await tr("serverErrors", "subscription.organizationChanged"),
+  });
+}
 
 async function checkoutRefused(): Promise<TRPCError> {
   return new TRPCError({

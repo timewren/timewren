@@ -17,6 +17,7 @@ import { MonthlySummaryEmail } from "./MonthlySummaryEmail";
 import { NewLoginEmail } from "./NewLoginEmail";
 import { OrganizationInviteEmail } from "./OrganizationInviteEmail";
 import { PasswordResetEmail } from "./PasswordResetEmail";
+import { PauseRequestedEmail } from "./PauseRequestedEmail";
 import { PaymentFailedEmail } from "./PaymentFailedEmail";
 import { PaymentReminderEmail } from "./PaymentReminderEmail";
 import { PrepaidExpiryEmail } from "./PrepaidExpiryEmail";
@@ -25,6 +26,7 @@ import { ProjectBudgetAlertEmail } from "./ProjectBudgetAlertEmail";
 import { TaskNotificationEmail } from "./TaskNotificationEmail";
 import { TimesheetNotificationEmail } from "./TimesheetNotificationEmail";
 import { TrialEndingEmail } from "./TrialEndingEmail";
+import { TrialExpiredEmail } from "./TrialExpiredEmail";
 import { UnbilledReminderEmail } from "./UnbilledReminderEmail";
 import { WeeklySummaryEmail } from "./WeeklySummaryEmail";
 
@@ -87,11 +89,36 @@ const templates: Record<
       upgradeUrl: "https://example.com/upgrade",
       locale,
     }),
+  TrialExpiredEmail: (locale) =>
+    createElement(TrialExpiredEmail, {
+      userName: "Test",
+      upgradeUrl: "https://example.com/upgrade",
+      pausedMembers: ["Bo", "Cia"],
+      activeClients: 4,
+      maxSeats: 3,
+      maxActiveClients: 3,
+      locale,
+    }),
+  TrialEndingChargeEmail: (locale) =>
+    createElement(TrialEndingEmail, {
+      userName: "Test",
+      daysRemaining: 3,
+      upgradeUrl: "https://example.com/subscription",
+      charge: { amount: "€13.75", date: "13 January 2027" },
+      locale,
+    }),
   CancellationConfirmedEmail: (locale) =>
     createElement(CancellationConfirmedEmail, {
       userName: "Test",
       endDate: "1. december 2026",
       reactivateUrl: "https://example.com/reactivate",
+      locale,
+    }),
+  PauseRequestedEmail: (locale) =>
+    createElement(PauseRequestedEmail, {
+      userName: "Test",
+      months: 2,
+      subscriptionUrl: "https://example.com/dashboard/settings/subscription",
       locale,
     }),
   PrepaidExpiryEmail: (locale) =>

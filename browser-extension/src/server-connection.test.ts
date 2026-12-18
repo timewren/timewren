@@ -234,3 +234,34 @@ it("connects to a private HTTP server in development with explicit permission", 
   expect(test.request).toHaveBeenCalledWith({ origins: [`${origin}/*`] });
   expect(test.read().approvedServerOrigin).toBe(origin);
 });
+
+// An account belongs to one brand: the other brand's Cloud is not a
+// self-hosted server either, even though its discovery document is valid.
+it.each([
+  ["timewren", "https://timetrack.dk"],
+  ["timewren", "https://app.timetrack.dk"],
+  ["timewren", "https://timetrack.dk."],
+  ["timetrack", "https://timewren.com"],
+  ["timetrack", "https://app.timewren.com"],
+])("a %s build refuses %s as a server", async (brand, origin) => {
+  vi.stubGlobal("__EXT_BRAND__", brand);
+  vi.resetModules();
+  const { connectServer } = await import("./server-connection");
+  const { validateApiUrlInput } = await import("./config");
+  expect(validateApiUrlInput(origin).ok).toBe(false);
+  const test = connection();
+  const document = await (await test.fetcher()).json();
+  document.urls = {
+    deviceLogin: `${origin}/auth/device`,
+    trpc: `${origin}/api/trpc`,
+    stream: `${origin}/api/ext/stream`,
+  };
+  test.fetcher.mockResolvedValue(Response.json(document));
+  await expect(connectServer(origin)).rejects.toThrow();
+  expect(test.request).not.toHaveBeenCalled();
+  expect(test.clear).not.toHaveBeenCalled();
+  expect(test.read().extensionSettings).toEqual({
+    apiUrl: "https://timetrack.dk",
+    theme: "dark",
+  });
+});

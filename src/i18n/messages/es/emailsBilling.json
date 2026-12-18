@@ -72,7 +72,25 @@
     "footerNote": "Recibes este correo porque tu periodo de prueba está a punto de caducar.",
     "expires": "Tu periodo de prueba caduca **{when}**.",
     "button": "Elegir un plan",
-    "subject": "Tu periodo de prueba caduca {when}"
+    "subject": "Tu periodo de prueba caduca {when}",
+    "endsOn": "Tu periodo de prueba termina el **{date}**.",
+    "charge": "Ese día cobraremos **{amount}** en la tarjeta que registraste y tu suscripción continuará sin interrupciones.",
+    "chargeManage": "Si quieres cambiar de plan o de tarjeta, o cancelar, hazlo antes en Suscripción.",
+    "manageButton": "Gestionar suscripción"
+  },
+  "trialExpired": {
+    "preview": "La cuenta continúa en el plan Gratis y tus datos se conservan.",
+    "kicker": "Periodo de prueba",
+    "heading": "Tu periodo de prueba ha terminado",
+    "footerNote": "Recibes este correo porque tu periodo de prueba ha terminado.",
+    "body": "Tu periodo de prueba de TimeTrack ha terminado y la cuenta continúa ahora en el plan **Gratis**. Tus datos se conservan y puedes elegir un plan cuando quieras.",
+    "limits": "El plan Gratis admite {seats} usuarios y {clients} clientes activos.",
+    "clientsAtLimit": "La cuenta tiene {active} clientes activos. Se conservan, pero para añadir uno nuevo debe haber menos de {clients} activos o debes elegir un plan.",
+    "pausedTitle": "{count, plural, one {# usuario está en pausa} other {# usuarios están en pausa}}",
+    "pausedBody": "El propietario y los siguientes en la lista conservan el acceso. Estos usuarios todavía pueden iniciar sesión y exportar sus datos, pero no registrar tiempo ni cambiar nada:",
+    "pausedFix": "Elige un plan para que todos recuperen el acceso. También puedes quitar miembros para que los siguientes en la lista tengan sitio.",
+    "button": "Elegir un plan",
+    "subject": "Tu periodo de prueba ha terminado y la cuenta está en el plan Gratis"
   },
   "cancel": {
     "preview": "Tu suscripción a {brand} se ha cancelado",
@@ -144,5 +162,17 @@
   "renewalRequest": {
     "subject": "Solicitud de renovación: \"{name}\"",
     "body": "Hola {name},\n\nUn cliente ha solicitado la renovación del bono de horas \"{package}\" a través del portal.\n\nAprueba con un clic: {url}\n\nTimeTrack"
+  },
+  "pause": {
+    "preview": "Hemos recibido tu solicitud de pausa",
+    "kicker": "Suscripción",
+    "heading": "Gracias por tu solicitud de pausa",
+    "footerNote": "Este es un acuse automático de tu solicitud.",
+    "body": "Has pedido pausar tu suscripción a {brand} durante **{months, plural, one {# mes} other {# meses}}**. Te escribiremos lo antes posible y acordaremos la pausa contigo.",
+    "calloutTitle": "Hasta entonces",
+    "calloutBody": "La suscripción sigue igual y tienes acceso a todo como antes.",
+    "button": "Ver tu suscripción",
+    "changedMind": "Si has cambiado de idea o quieres añadir algo, escribe a {email}.",
+    "subject": "Hemos recibido tu solicitud de pausa en TimeTrack"
   }
 }

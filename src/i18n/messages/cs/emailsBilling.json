@@ -72,7 +72,11 @@
     "footerNote": "Tento e-mail dostáváš, protože se blíží konec tvé zkušební doby.",
     "expires": "Tvoje zkušební doba končí **{when}**.",
     "button": "Vybrat tarif",
-    "subject": "Tvoje zkušební doba končí {when}"
+    "subject": "Tvoje zkušební doba končí {when}",
+    "endsOn": "Vaše zkušební období končí **{date}**.",
+    "charge": "V ten den strhneme **{amount}** z karty, kterou jste zadali, a předplatné bude pokračovat bez přerušení.",
+    "chargeManage": "Pokud chcete změnit tarif nebo kartu, nebo předplatné zrušit, udělejte to předtím v sekci Předplatné.",
+    "manageButton": "Spravovat předplatné"
   },
   "cancel": {
     "preview": "Tvoje předplatné {brand} bylo zrušeno",

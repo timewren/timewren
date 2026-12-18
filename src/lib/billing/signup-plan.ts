@@ -58,3 +58,14 @@ export function resolveSignupPlanTier(params: {
   if (isOnboardingPlanTier(params.plan)) return params.plan;
   return planTierFromSegmentRef(params.ref);
 }
+
+/**
+ * Betalingsintervallet fra signup-linket: `?interval=year` fra TimeWrens
+ * prisside forvælger årsbetaling i plantrinnet. Alt andet giver undefined
+ * (måned, som før).
+ */
+export function resolveSignupInterval(
+  value: string | null | undefined,
+): "year" | undefined {
+  return value === "year" ? "year" : undefined;
+}

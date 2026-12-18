@@ -108,7 +108,8 @@ it("filters uncaught transport errors but preserves background bugs and manifest
   ).not.toBeNull();
 });
 
-it("tags popup errors with the current server and preserves request tags", async () => {
+it("tags TimeWren popup errors with the build brand and preserves request tags", async () => {
+  vi.stubGlobal("__EXT_BRAND__", "timewren");
   vi.resetModules();
   vi.stubEnv("VITE_SENTRY_DSN", "https://public@example.invalid/1");
   const { initSentry } = await import("../lib/sentry");
@@ -116,8 +117,9 @@ it("tags popup errors with the current server and preserves request tags", async
   await Promise.resolve();
   const { beforeSend } = sdk.init.mock.calls[0][0];
   const send = (tags = {}) => beforeSend({ tags }, {});
-  expect(await send()).toMatchObject({ tags: { brand: "timetrack" } });
-  const apiUrl = "https://app.timewren.com";
+  expect(sdk.init.mock.calls[0][0].release).toBe("timewren-extension@2.9.1");
+  expect(await send()).toMatchObject({ tags: { brand: "timewren" } });
+  const apiUrl = "https://selfhost.example.org";
   vi.stubGlobal("chrome", {
     permissions: { contains: async () => true },
     storage: {

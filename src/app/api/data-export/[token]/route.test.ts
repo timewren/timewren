@@ -5,8 +5,11 @@ const state = vi.hoisted(() => ({
   sessionEmail: "demo-eur-test@demo.invalid",
   csvRequest: null as Record<string, unknown> | null,
   orgRequest: null as Record<string, unknown> | null,
+  memberOrg: "org-A",
   role: null as string | null,
   updates: 0,
+  failSecondPage: false,
+  pages: [] as unknown[],
   /** Objektet i lageret; null = findes ikke. */
   stored: null as { stream: ReadableStream; size?: number } | null,
   storageConfigured: true,
@@ -25,47 +28,82 @@ vi.mock("@/lib/auth", () => ({
     },
   },
 }));
-vi.mock("@/lib/db", () => ({
-  db: {
-    query: {
-      dataExportRequests: {
-        findFirst: vi
-          .fn()
-          .mockImplementation(async (args: { where: unknown }) => {
-            state.lookups.push(args.where);
-            return state.lookups.length === 1
-              ? state.orgRequest
-              : state.csvRequest;
-          })
-          .mockName("findFirst"),
+vi.mock("@/lib/db", async () => {
+  const { drizzle } = await import("drizzle-orm/postgres-js");
+  const mock = drizzle.mock();
+  const empty = { findMany: async () => [], findFirst: async () => null };
+  return {
+    db: {
+      select: mock.select.bind(mock),
+      query: {
+        users: empty,
+        companyProfiles: empty,
+        emailPreferences: empty,
+        projects: empty,
+        timeEntries: empty,
+        tasks: empty,
+        invoiceLines: empty,
+        prepaidUsage: empty,
+        rateHistory: empty,
+        timerTemplates: empty,
+        notificationChannels: empty,
+        clients: {
+          findMany: async ({
+            where,
+            limit,
+          }: {
+            where: unknown;
+            limit: number;
+          }) => {
+            state.pages.push(where);
+            if (state.failSecondPage && state.pages.length === 2) {
+              throw new Error("Page two failed");
+            }
+            return Array.from(
+              { length: state.pages.length === 1 ? limit : 1 },
+              (_, i) => ({ id: String(i), name: "Client" }),
+            );
+          },
+        },
+        invoices: { findMany: async () => [{ amount: "125.50" }] },
+        prepaidPackages: { findMany: async () => [{ totalValue: "450.75" }] },
+
+        dataExportRequests: {
+          findFirst: vi
+            .fn()
+            .mockImplementation(async (args: { where: unknown }) => {
+              state.lookups.push(args.where);
+              return state.lookups.length === 1
+                ? state.orgRequest
+                : state.csvRequest;
+            })
+            .mockName("findFirst"),
+        },
+        members: {
+          findFirst: async ({
+            where,
+          }: {
+            where: Parameters<PgDialect["sqlToQuery"]>[0];
+          }) => {
+            const { params } = new PgDialect().sqlToQuery(where);
+            return state.role &&
+              params.includes(state.memberOrg) &&
+              params.includes(state.sessionUserId)
+              ? { role: state.role }
+              : undefined;
+          },
+        },
       },
-      members: {
-        findFirst: async () => (state.role ? { role: state.role } : undefined),
+      update: () => {
+        state.updates++;
+        return { set: () => ({ where: async () => undefined }) };
       },
     },
-    update: () => {
-      state.updates++;
-      return { set: () => ({ where: async () => undefined }) };
-    },
-  },
-}));
+  };
+});
 vi.mock("@/lib/export/org-export/storage", () => ({
   isExportStorageConfigured: () => state.storageConfigured,
   getOrgExportStream: async () => state.stored,
-}));
-
-vi.mock("@/lib/utils/data-export", () => ({
-  generateUserDataExport: async () => ({
-    clients: [],
-    projects: [],
-    timeEntries: [],
-    tasks: [],
-    invoices: [{ amount: "125.50" }],
-    invoiceLines: [],
-    prepaidPackages: [{ totalValue: "450.75" }],
-    prepaidUsage: [],
-    rateHistory: [],
-  }),
 }));
 
 import { PgDialect } from "drizzle-orm/pg-core";
@@ -83,6 +121,39 @@ function call() {
     params: Promise.resolve({ token: "t" }),
   });
 }
+
+beforeEach(() => {
+  state.failSecondPage = false;
+  state.pages = [];
+  state.memberOrg = "org-A";
+  state.csvRequest = null;
+});
+
+describe.each(["org_full", "user_full", "gdpr_full"])(
+  "%s download",
+  (requestType) => {
+    it.each([
+      ["removed or pending invitation", null, "org-A"],
+      ["administrator elsewhere", "admin", "org-B"],
+    ])("returns 403 for %s", async (_, role, org) => {
+      state.sessionUserId = "user-me";
+      state.role = role;
+      state.memberOrg = org!;
+      state.lookups = [];
+      state.updates = 0;
+      const request = {
+        userId: "user-me",
+        organizationId: "org-A",
+        requestType,
+        format: "json",
+      };
+      state.orgRequest = requestType === "gdpr_full" ? null : request;
+      state.csvRequest = requestType === "gdpr_full" ? request : null;
+      expect((await call()).status).toBe(403);
+      expect(state.updates).toBe(0);
+    });
+  },
+);
 
 describe("GET /api/data-export/[token] for organisations-eksport", () => {
   beforeEach(() => {
@@ -242,7 +313,13 @@ describe("GET /api/data-export/[token] for legacy CSV", () => {
       state.sessionEmail = email;
       state.lookups = [];
       state.orgRequest = null;
-      state.csvRequest = { id: "req-csv", userId: "user-me", format: "csv" };
+      state.role = "admin";
+      state.csvRequest = {
+        organizationId: "org-A",
+        id: "req-csv",
+        userId: "user-me",
+        format: "csv",
+      };
 
       try {
         const response = await call();
@@ -257,3 +334,79 @@ describe("GET /api/data-export/[token] for legacy CSV", () => {
     },
   );
 });
+
+it("streams scoped JSON pages and counts the last partial page", async () => {
+  state.lookups = [];
+  state.sessionUserId = "user-me";
+  state.role = "owner";
+  state.orgRequest = null;
+  state.csvRequest = {
+    id: "req",
+    userId: "user-me",
+    organizationId: "org-A",
+    format: "json",
+  };
+  const res = await call();
+  expect(state.pages).toHaveLength(0);
+  const body = await res.json();
+  expect(body.clients).toHaveLength(501);
+  expect(body.metadata.totalRecords).toBe(503);
+  expect(state.pages).toHaveLength(2);
+  const query = new PgDialect().sqlToQuery(
+    state.pages[1] as Parameters<PgDialect["sqlToQuery"]>[0],
+  );
+  expect(query.sql).toContain('"organization_id" =');
+  expect(query.sql).toContain('"id" >');
+  expect(query.params).toEqual(["user-me", "org-A", "499"]);
+});
+
+it.each([
+  [null, "admin"],
+  ["org-A", "member"],
+])(
+  "rejects unscoped links and demoted admins (%s, %s)",
+  async (organizationId, role) => {
+    state.lookups = [];
+    state.sessionUserId = "user-me";
+    state.role = role;
+    state.orgRequest = null;
+    state.csvRequest = {
+      id: "req",
+      userId: "user-me",
+      organizationId,
+      format: "csv",
+    };
+    expect((await call()).status).toBe(403);
+    expect(state.pages).toHaveLength(0);
+  },
+);
+
+it.each(["json", "csv"])(
+  "keeps the %s link ready after a second-page failure",
+  async (format) => {
+    state.lookups = [];
+    state.sessionUserId = "user-me";
+    state.role = "admin";
+    state.orgRequest = null;
+    state.csvRequest = {
+      id: "req",
+      userId: "user-me",
+      organizationId: "org-A",
+      format,
+    };
+    state.updates = 0;
+    state.failSecondPage = true;
+    await expect((await call()).text()).rejects.toThrow("Page two failed");
+    expect(state.pages).toHaveLength(2);
+    expect(state.updates).toBe(0);
+
+    state.failSecondPage = false;
+    state.lookups = [];
+    state.pages = [];
+    const retry = await call();
+    expect(state.updates).toBe(0);
+    await retry.text();
+    expect(state.pages).toHaveLength(2);
+    expect(state.updates).toBe(1);
+  },
+);

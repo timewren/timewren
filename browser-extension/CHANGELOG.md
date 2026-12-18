@@ -1,5 +1,20 @@
 # Changelog
 
+## Unreleased
+
+**TimeWren-udgave**
+- Udvidelsen kan nu også bygges som TimeWren, den engelske open source-udgave,
+  fra samme kode: eget navn, egne ikoner, engelsk som standardsprog og
+  TimeWren Cloud som standardserver (`npm run build:timewren:all`,
+  `npm run package:timewren`). Den udgives ikke i butikkerne endnu.
+- TimeTrack-udgaven er uændret: samme manifest, ikoner, sprogfiler og
+  standardserver. En TimeWren-udgave tager ikke imod TimeTracks servere og
+  omvendt, da en konto hører til ét brand, heller ikke som egen server.
+  Egen server virker i begge.
+- Har du både TimeTrack og TimeWren installeret, får hver sin knap i Gmail.
+- Til udviklere: brandet vælges med `EXT_BRAND` (README, "Brands"), og
+  `npm run verify:brand` tjekker et færdigt build. CI bygger og tjekker begge.
+
 ## 2.9.1
 
 - Netværksfejl, timeout og manglende timer på et klippekort vises stadig i udvidelsen, men sendes ikke længere som fejlrapporter.

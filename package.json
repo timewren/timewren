@@ -17,6 +17,8 @@
     "build:runtime-scripts": "node scripts/build-runtime-scripts.mjs",
     "build:restore": "node scripts/build.mjs --restore",
     "check:build-profile": "node scripts/check-build-profile.mjs",
+    "check:first-load": "node scripts/perf/check-first-load.mjs",
+    "check:client-graph": "node scripts/perf/client-graph.mjs",
     "start": "next start",
     "lint": "biome check",
     "lint:fix": "biome check --write",

@@ -6,6 +6,18 @@
  */
 
 import { sharedT } from "@/i18n/shared-text";
+import {
+  FREE_MAX_ACTIVE_CLIENTS,
+  FREE_MAX_SEATS,
+  PRIVAT_MAX_ACTIVE_CLIENTS,
+} from "./plan-caps";
+
+// Kapacitetstallene bor i plan-caps.ts (uden afhængigheder, #1293).
+export {
+  FREE_MAX_ACTIVE_CLIENTS,
+  FREE_MAX_SEATS,
+  PRIVAT_MAX_ACTIVE_CLIENTS,
+} from "./plan-caps";
 
 /** Seven days of access after a payment first becomes past due. */
 export function isPastDueWithinGrace(
@@ -21,22 +33,6 @@ export function isPastDueWithinGrace(
       now - new Date(subscription.pastDueSince).getTime() <= 7 * 86_400_000)
   );
 }
-
-/**
- * Antal brugere (medlemmer + gyldige afventende invitationer) på Gratis.
- * Eneste kilde til tallet — markedsføring, invitationstjek, nedgradering og
- * adgangsvagten læser alle herfra (Mads 1/10-2026: 1 → 3 brugere).
- */
-export const FREE_MAX_SEATS = 3;
-
-/** Aktive (ikke-arkiverede) kunder på Gratis-tieren. */
-export const FREE_MAX_ACTIVE_CLIENTS = 3;
-
-/**
- * Aktive (ikke-arkiverede) kunder på Privat. Selvstændig, Team og Virksomhed
- * har ingen grænse. Det er kapacitet, ikke en låst funktion (#1012).
- */
-export const PRIVAT_MAX_ACTIVE_CLIENTS = 10;
 
 /**
  * Kundeloft-besked pr. tier, delt af server (fejl) og dashboard (note), på

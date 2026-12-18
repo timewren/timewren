@@ -72,3 +72,15 @@ describe("badget (#C12)", () => {
     ).toBe(true);
   });
 });
+
+describe("for gammel udvidelse", () => {
+  it("TimeTracks tooltip er dansk på alle sprog, som før TimeWren", async () => {
+    const badge = await freshManager();
+    const { setLocale } = await import("../i18n/core");
+    setLocale("en");
+    await badge.setClientTooOld(true);
+    expect(action.setTitle).toHaveBeenLastCalledWith({
+      title: "Opdatér TimeTrack-udvidelsen",
+    });
+  });
+});

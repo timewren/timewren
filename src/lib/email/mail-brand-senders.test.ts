@@ -46,7 +46,9 @@ vi.mock("@/lib/resend", () => ({
     },
   },
 }));
-vi.mock("@/lib/email/transport", () => ({ isMailAvailable: () => true }));
+vi.mock("@/lib/email/transport", () => ({
+  isMailAvailable: vi.fn(() => true),
+}));
 
 import { sendPaymentFailedEmail, sendTrialEndingEmail } from "./billing";
 import { DeliveryRejected } from "./delivery-rejection";
@@ -62,6 +64,7 @@ import {
   sendPasswordChangedEmail,
   sendTwoFactorCodeEmail,
 } from "./security";
+import { isMailAvailable } from "./transport";
 import { sendVerificationEmail } from "./verification";
 import { sendWelcomeEmail } from "./welcome";
 
@@ -256,6 +259,62 @@ describe("afsendere for en TimeWren-konto", () => {
     expect(String(h.sent[0].html)).toContain(
       "https://timewren.com/dashboard/settings/subscription",
     );
+  });
+
+  // Stripe-webhooken (trial_will_end): kortet trækkes, når prøven slutter.
+  const trialCharge = () =>
+    sendTrialEndingEmail({
+      // Test-domæner (example.com) springer prøvemailen over.
+      to: "account+kunde@company.dk",
+      userName: "Test",
+      daysRemaining: 3,
+      upgradeUrl: "https://timewren.com/dashboard/settings/subscription",
+      userId: "u1",
+      organizationId: "org_tw",
+      charge: {
+        amountCents: 1375,
+        endsAt: new Date("2027-01-13T12:00:00Z"),
+      },
+      idempotencyKey: "timewren-trial-will-end/sub_1/1799841600",
+    });
+
+  it("afviser kortvarslet, så webhooken prøver igen uden mailtransport", async () => {
+    vi.mocked(isMailAvailable).mockReturnValueOnce(false);
+    await expect(trialCharge()).rejects.toThrow();
+    expect(h.sent).toHaveLength(0);
+  });
+
+  it("prøve med kort: beløb i EUR, dato og abonnementslink i HTML og tekst", async () => {
+    h.user = { brand: "timewren", locale: null };
+    await trialCharge();
+    const p = h.sent[0];
+    for (const part of [String(p.html), String(p.text)]) {
+      expect(part).toContain("€13.75");
+      expect(part).toContain("13 January 2027");
+      expect(part).toContain(
+        "https://timewren.com/dashboard/settings/subscription",
+      );
+      expect(part).toContain("Manage subscription");
+      expect(part).not.toContain("Choose a plan");
+      expect(part).not.toContain("continues on Free");
+    }
+    expect(String(p.text)).not.toContain("<");
+    const { resend } = await import("@/lib/resend");
+    expect(vi.mocked(resend.emails.send).mock.calls.at(-1)?.[1]).toEqual({
+      idempotencyKey: "timewren-trial-will-end/sub_1/1799841600",
+    });
+    expect(h.persistSentEmail).toHaveBeenCalledWith(
+      expect.objectContaining({ emailType: "trial_ending", userId: "u1" }),
+    );
+  });
+
+  it("prøve med kort på dansk: beløb og dato i modtagerens sprog", async () => {
+    h.user = { brand: "timewren", locale: "da" };
+    await trialCharge();
+    const html = String(h.sent[0].html);
+    expect(html).toContain("13,75 €");
+    expect(html).toContain("13. januar 2027");
+    expect(html).toContain("Administrér abonnement");
   });
 });
 

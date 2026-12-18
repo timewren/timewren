@@ -25,14 +25,15 @@ import { toast } from "sonner";
 import { useBrand } from "@/components/BrandContext";
 import { PageHeader } from "@/components/dashboard-nav";
 import { AdminOnlyNotice } from "@/components/settings/AdminOnlyNotice";
+import { CancelSubscriptionModal } from "@/components/subscription/CancelSubscriptionModal";
 import { StoreSubscriptionCard } from "@/components/subscription/StoreSubscriptionCard";
 import { TimewrenBillingPanel } from "@/components/subscription/TimewrenBillingPanel";
 import { FoundingCustomerBadge } from "@/components/ui/FoundingCustomerBadge";
 import { FoundingTierBadge } from "@/components/ui/FoundingTierBadge";
 import { LoadingScreen } from "@/components/ui/LoadingScreen";
-import { Modal } from "@/components/ui/Modal";
 import { useBillingEnabled } from "@/hooks/useBillingEnabled";
 import { toIntlLocale } from "@/i18n/format-locale";
+import { useActiveOrganization, useListOrganizations } from "@/lib/auth-client";
 import { PRIVAT_MAX_ACTIVE_CLIENTS } from "@/lib/billing/plan-gate";
 import {
   basePriceForTier,
@@ -42,6 +43,8 @@ import {
   planNameForTier,
   seatPriceForTier,
 } from "@/lib/config";
+import { ORG_LINK_PARAM, orgLinkGate } from "@/lib/org-link";
+import { switchActiveOrganization } from "@/lib/org-switch";
 import type { RouterOutputs } from "@/lib/trpc/routers";
 import { trpc } from "@/providers/trpc-provider";
 
@@ -320,6 +323,40 @@ export default function SubscriptionPage() {
     provider,
     isLoading: billingLoading,
   } = useBillingEnabled();
+  // Et link fra en abonnementsmail (?org=) gælder én organisation: skift til
+  // den, før noget vises. Lykkes skiftet ikke, vises en fejl, aldrig den
+  // aktive organisations abonnement eller portal.
+  const linkOrgId = searchParams.get(ORG_LINK_PARAM);
+  const { data: activeOrg, isPending: activeOrgPending } =
+    useActiveOrganization();
+  const { data: memberOrgs, isPending: memberOrgsPending } =
+    useListOrganizations();
+  const [orgSwitchFailed, setOrgSwitchFailed] = useState(false);
+  // Linkets organisation har været aktiv her: skifter sessionen bagefter (fx
+  // i en anden fane), spærres siden i stedet for at skifte tilbage.
+  const [orgLinkMatched, setOrgLinkMatched] = useState(false);
+  const orgLink = orgLinkGate({
+    linkOrgId,
+    activeOrgId: activeOrg?.id,
+    memberOrgIds: (memberOrgs ?? []).map((o) => o.id),
+    pending: activeOrgPending || memberOrgsPending,
+    switchFailed: orgSwitchFailed,
+    matchedBefore: orgLinkMatched,
+  });
+  const orgSwitchTo = orgLink.kind === "switch" ? orgLink.organizationId : null;
+  const orgLinkActive = !!linkOrgId && activeOrg?.id === linkOrgId;
+  useEffect(() => {
+    if (orgLinkActive) setOrgLinkMatched(true);
+  }, [orgLinkActive]);
+  useEffect(() => {
+    if (!orgSwitchTo) return;
+    // Genindlæs med ?org= i adressen, så siden forbliver bundet til linkets
+    // organisation (også checkout og portal, se TimewrenBillingPanel).
+    switchActiveOrganization(orgSwitchTo, window.location.href).catch(() =>
+      setOrgSwitchFailed(true),
+    );
+  }, [orgSwitchTo]);
+
   // TimeWren betaler med Stripe (TimewrenBillingPanel): ingen Alunta-opslag.
   const isStripe = provider === "stripe";
   const billingQuery = { enabled: billingEnabled && !isStripe };
@@ -477,6 +514,36 @@ export default function SubscriptionPage() {
     if (result.url) window.location.href = result.url;
   };
 
+  if (orgLink.kind === "pending" || orgLink.kind === "switch") {
+    return (
+      <div className="mx-auto max-w-4xl space-y-4">
+        <PageHeader
+          title={t("header.title")}
+          description={t("header.description")}
+        />
+        <LoadingScreen message={t("states.loading")} />
+      </div>
+    );
+  }
+
+  if (orgLink.kind === "blocked") {
+    return (
+      <div className="mx-auto max-w-4xl space-y-4">
+        <PageHeader
+          title={t("header.title")}
+          description={t("header.description")}
+        />
+        <div
+          role="alert"
+          className="rounded-xl border border-amber-200 bg-amber-50 p-6 text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-100"
+        >
+          <p className="font-medium">{t("orgLink.blockedTitle")}</p>
+          <p className="mt-1 text-sm">{t("orgLink.blocked")}</p>
+        </div>
+      </div>
+    );
+  }
+
   if (!billingEnabled) {
     return (
       <div className="mx-auto max-w-4xl space-y-4">
@@ -502,7 +569,7 @@ export default function SubscriptionPage() {
           description={t("header.description")}
         />
         <AdminOnlyNotice>{t("header.adminOnly")}</AdminOnlyNotice>
-        <TimewrenBillingPanel />
+        <TimewrenBillingPanel organizationId={linkOrgId ?? undefined} />
       </div>
     );
   }
@@ -650,7 +717,7 @@ export default function SubscriptionPage() {
       ? t("seats.priceSuffixYearly")
       : t("seats.priceSuffixMonthly");
   const showSeatsSection =
-    !!details.aluntaSubscriptionId &&
+    details.hasAluntaSubscription &&
     !isCanceled &&
     isLive &&
     (currentTier === "team" || currentTier === "business") &&
@@ -660,7 +727,7 @@ export default function SubscriptionPage() {
     (tier) => TIER_RANK[tier] > TIER_RANK[currentTier],
   );
   const showUpgradeSection =
-    !!details.aluntaSubscriptionId &&
+    details.hasAluntaSubscription &&
     !isCanceled &&
     isLive &&
     upgradeTargets.length > 0;
@@ -683,7 +750,7 @@ export default function SubscriptionPage() {
                 {t("trial.daysLeft", { count: details.trialDaysRemaining })}
               </p>
               <p className="mt-1 text-sm text-brand-700 dark:text-brand-400">
-                {details.aluntaSubscriptionId
+                {details.hasAluntaSubscription
                   ? t("trial.startsAutomatically")
                   : t("trial.addPaymentToContinue")}
               </p>
@@ -697,7 +764,7 @@ export default function SubscriptionPage() {
               >
                 {t("trial.needMoreTime")}
               </button>
-              {!details.aluntaSubscriptionId && (
+              {!details.hasAluntaSubscription && (
                 <button
                   type="button"
                   onClick={() => handleCheckout()}
@@ -709,7 +776,7 @@ export default function SubscriptionPage() {
               )}
             </div>
           </div>
-          {!details.aluntaSubscriptionId &&
+          {!details.hasAluntaSubscription &&
             myTier &&
             myTier.discountPercent > 0 && (
               <p className="mt-3 text-xs text-amber-700 dark:text-amber-400">
@@ -931,7 +998,7 @@ export default function SubscriptionPage() {
         <h2 className="mb-4 text-sm font-semibold text-gray-900 dark:text-white">
           {t("payment.title")}
         </h2>
-        {details.aluntaSubscriptionId ? (
+        {details.hasAluntaSubscription ? (
           <div className="flex items-center justify-between">
             <p className="text-sm text-gray-600 dark:text-gray-400">
               {t("payment.portalDescription")}
@@ -1213,7 +1280,7 @@ export default function SubscriptionPage() {
           abonnement (trial eller ubetalt). Lader dem selv købe Solo/Team/
           Business direkte fra dashboardet. Aktive betalere skifter tier via
           betalingsportalen for at undgå dobbelt-abonnementer. */}
-      {!isCanceled && !details.aluntaSubscriptionId && (
+      {!isCanceled && !details.hasAluntaSubscription && (
         <div className="rounded-xl border border-gray-200/80 dark:border-gray-800 bg-white dark:bg-gray-900 p-6">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
             <h2 className="text-sm font-semibold text-gray-900 dark:text-white">
@@ -1416,7 +1483,7 @@ export default function SubscriptionPage() {
       )}
 
       {/* Upcoming Transactions */}
-      {details.aluntaSubscriptionId &&
+      {details.hasAluntaSubscription &&
         transactions &&
         transactions.filter((tx) => !tx.isInvoiced).length > 0 && (
           <div className="rounded-xl border border-gray-200/80 dark:border-gray-800 bg-white dark:bg-gray-900 p-6">
@@ -1469,12 +1536,12 @@ export default function SubscriptionPage() {
         )}
 
       {/* Invoice History */}
-      {details.aluntaSubscriptionId && (
+      {details.hasAluntaSubscription && (
         <InvoiceHistory invoices={invoiceHistory ?? []} />
       )}
 
       {/* Plan Selection */}
-      {!isCanceled && details.aluntaSubscriptionId && (
+      {!isCanceled && details.hasAluntaSubscription && (
         <div
           id="skift-plan"
           className="rounded-xl border border-gray-200/80 dark:border-gray-800 bg-white dark:bg-gray-900 p-6"
@@ -1598,7 +1665,7 @@ export default function SubscriptionPage() {
       )}
 
       {/* Cancel / Reactivate */}
-      {details.aluntaSubscriptionId &&
+      {details.hasAluntaSubscription &&
         !details.cancelAtPeriodEnd &&
         details.status !== "canceled" && (
           <div
@@ -1621,49 +1688,18 @@ export default function SubscriptionPage() {
           </div>
         )}
 
-      {/* Cancel Confirmation Modal */}
-      <Modal
+      {/* Cancel: årsag, Gratis og pause før bekræftelse (#1292) */}
+      <CancelSubscriptionModal
+        organizationId={details.organizationId}
         isOpen={showCancelModal}
         onClose={() => setShowCancelModal(false)}
-        title={t("cancel.title")}
-        size="md"
-      >
-        <div className="space-y-4">
-          <div className="flex items-start gap-3 rounded-lg border border-yellow-200 dark:border-yellow-800 bg-yellow-50 dark:bg-yellow-900/20 p-4">
-            <AlertTriangle className="h-5 w-5 shrink-0 text-yellow-600 dark:text-yellow-400 mt-0.5" />
-            <div className="text-sm text-yellow-800 dark:text-yellow-300">
-              <p className="font-medium">{t("cancel.areYouSure")}</p>
-              <p className="mt-1">
-                {details.currentPeriodEnd
-                  ? t("cancel.activeUntil", {
-                      date: dates.long(details.currentPeriodEnd),
-                    })
-                  : t("cancel.activeUntilEnd")}
-              </p>
-            </div>
-          </div>
-
-          <div className="flex flex-col-reverse sm:flex-row items-center justify-end gap-3 pt-4 border-t border-gray-200 dark:border-gray-700">
-            <button
-              type="button"
-              onClick={() => setShowCancelModal(false)}
-              className="w-full sm:w-auto px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors"
-            >
-              {t("cancel.keep")}
-            </button>
-            <button
-              type="button"
-              onClick={() => cancelMutation.mutate()}
-              disabled={cancelMutation.isPending}
-              className="w-full sm:w-auto px-4 py-2.5 text-sm font-medium text-white bg-red-600 rounded-lg hover:bg-red-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              {cancelMutation.isPending
-                ? t("cancel.canceling")
-                : t("cancel.confirm")}
-            </button>
-          </div>
-        </div>
-      </Modal>
+        periodEnd={
+          details.currentPeriodEnd ? dates.long(details.currentPeriodEnd) : null
+        }
+        pauseAvailable={details.status === "active"}
+        isPending={cancelMutation.isPending}
+        onConfirm={(input) => cancelMutation.mutate(input)}
+      />
     </div>
   );
 }

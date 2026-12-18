@@ -3,8 +3,13 @@
  * Injects "Create Task" button into Gmail email view
  */
 
+import { BRAND } from "../brand";
 import { t } from "../i18n/core";
 import { initLocale } from "../i18n/init";
+
+// Per brand, so TimeTrack and TimeWren installed side by side each get a button.
+const BUTTON_ID = `${BRAND.id}-gmail-button`;
+const NOTIFICATION_ID = `${BRAND.id}-notification`;
 
 interface EmailData {
   subject: string;
@@ -81,7 +86,7 @@ function extractEmailData(): EmailData | null {
       threadId,
     };
   } catch (error) {
-    console.error("[TimeTrack] Error extracting email data:", error);
+    console.error(`[${BRAND.name}] Error extracting email data:`, error);
     return null;
   }
 }
@@ -89,14 +94,14 @@ function extractEmailData(): EmailData | null {
 // Create the TimeTrack button element
 function createTaskButton(): HTMLElement {
   const button = document.createElement("div");
-  button.id = "timetrack-gmail-button";
+  button.id = BUTTON_ID;
   button.setAttribute("role", "button");
   button.setAttribute("tabindex", "0");
   button.setAttribute("aria-label", t("gmail.buttonLabel"));
   button.setAttribute("data-tooltip", t("gmail.tooltip"));
   button.innerHTML = `
     <style>
-      #timetrack-gmail-button {
+      #${BUTTON_ID} {
         display: inline-flex;
         align-items: center;
         gap: 6px;
@@ -112,28 +117,28 @@ function createTaskButton(): HTMLElement {
         transition: background 0.2s ease;
         box-shadow: 0 1px 2px rgba(0,0,0,0.1);
       }
-      #timetrack-gmail-button:hover {
+      #${BUTTON_ID}:hover {
         background: #164536;
       }
-      #timetrack-gmail-button:active {
+      #${BUTTON_ID}:active {
         background: #053728;
       }
-      #timetrack-gmail-button:focus-visible {
+      #${BUTTON_ID}:focus-visible {
         outline: 2px solid #1e5b47;
         outline-offset: 2px;
       }
-      #timetrack-gmail-button svg {
+      #${BUTTON_ID} svg {
         width: 16px;
         height: 16px;
       }
-      #timetrack-gmail-button.loading {
+      #${BUTTON_ID}.loading {
         opacity: 0.7;
         pointer-events: none;
       }
-      #timetrack-gmail-button.success {
+      #${BUTTON_ID}.success {
         background: #164536;
       }
-      #timetrack-gmail-button.error {
+      #${BUTTON_ID}.error {
         background: #dc2626;
       }
     </style>
@@ -161,7 +166,7 @@ async function handleCreateTask(event: Event): Promise<void> {
   event.preventDefault();
   event.stopPropagation();
 
-  const button = document.getElementById("timetrack-gmail-button");
+  const button = document.getElementById(BUTTON_ID);
   if (!button || button.classList.contains("loading")) return;
 
   const emailData = extractEmailData();
@@ -197,7 +202,7 @@ async function handleCreateTask(event: Event): Promise<void> {
       throw new Error(response?.error || t("errors.unknown"));
     }
   } catch (error) {
-    console.error("[TimeTrack] Error creating task:", error);
+    console.error(`[${BRAND.name}] Error creating task:`, error);
     button.classList.add("error");
     if (span) span.textContent = t("gmail.error");
     showNotification(
@@ -222,7 +227,7 @@ function ensureNotificationStyles(): void {
   notificationStylesInjected = true;
   const style = document.createElement("style");
   style.textContent = `
-    #timetrack-notification {
+    #${NOTIFICATION_ID} {
       position: fixed;
       bottom: 20px;
       right: 20px;
@@ -235,14 +240,14 @@ function ensureNotificationStyles(): void {
       animation: ttSlideIn 0.3s ease;
       box-shadow: 0 4px 12px rgba(0,0,0,0.15);
     }
-    #timetrack-notification.success { background: #1e5b47; }
-    #timetrack-notification.error { background: #dc2626; }
+    #${NOTIFICATION_ID}.success { background: #1e5b47; }
+    #${NOTIFICATION_ID}.error { background: #dc2626; }
     @keyframes ttSlideIn {
       from { transform: translateX(100%); opacity: 0; }
       to { transform: translateX(0); opacity: 1; }
     }
     @media (prefers-reduced-motion: reduce) {
-      #timetrack-notification { animation: none !important; }
+      #${NOTIFICATION_ID} { animation: none !important; }
     }
   `;
   document.head.appendChild(style);
@@ -253,11 +258,11 @@ function showNotification(message: string, type: "success" | "error"): void {
   ensureNotificationStyles();
 
   // Remove existing notification
-  const existing = document.getElementById("timetrack-notification");
+  const existing = document.getElementById(NOTIFICATION_ID);
   if (existing) existing.remove();
 
   const notification = document.createElement("div");
-  notification.id = "timetrack-notification";
+  notification.id = NOTIFICATION_ID;
   notification.classList.add(type);
   // Skærmlæsere skal høre resultatet: fejl afbryder, succes venter
   notification.setAttribute("role", type === "error" ? "alert" : "status");
@@ -325,7 +330,7 @@ function injectButton(): void {
   }
 
   // Don't inject if button already exists
-  if (document.getElementById("timetrack-gmail-button")) {
+  if (document.getElementById(BUTTON_ID)) {
     return;
   }
 
@@ -341,7 +346,7 @@ function injectButton(): void {
 
 // Remove the button
 function removeButton(): void {
-  const button = document.getElementById("timetrack-gmail-button");
+  const button = document.getElementById(BUTTON_ID);
   if (button) {
     button.remove();
   }
@@ -358,7 +363,7 @@ function init(): void {
     return;
   }
 
-  console.log("[TimeTrack] Gmail integration initialized");
+  console.log(`[${BRAND.name}] Gmail integration initialized`);
 
   // Initial injection attempt
   injectButton();
@@ -373,7 +378,7 @@ function init(): void {
     if (throttleTimer || document.hidden) return;
     if (
       window.location.hash === lastHash &&
-      document.getElementById("timetrack-gmail-button")
+      document.getElementById(BUTTON_ID)
     ) {
       return;
     }
@@ -386,10 +391,7 @@ function init(): void {
         setTimeout(injectButton, 500);
       } else {
         // Check if we need to inject (Gmail dynamic loading)
-        if (
-          isViewingEmail() &&
-          !document.getElementById("timetrack-gmail-button")
-        ) {
+        if (isViewingEmail() && !document.getElementById(BUTTON_ID)) {
           injectButton();
         }
       }

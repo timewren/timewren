@@ -1,5 +1,6 @@
 import { AlertCircle, ChevronDown, ExternalLink, Key } from "lucide-react";
 import { useState } from "react";
+import { BRAND } from "../../brand";
 import { deriveWebAppUrl } from "../../config";
 import { useT } from "../../i18n";
 import { useAuthStore } from "../../stores/authStore";
@@ -34,7 +35,7 @@ export function LoginPrompt() {
           <BrandIcon size={64} />
         </div>
         <h1 className="text-xl font-bold tracking-[-0.02em] text-[var(--color-text-primary)]">
-          TimeTrack
+          {BRAND.name}
         </h1>
         <p className="text-sm text-[var(--color-text-tertiary)] mt-1">
           {t("popup.login.tagline")}

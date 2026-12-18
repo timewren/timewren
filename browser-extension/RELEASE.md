@@ -7,6 +7,9 @@ i ops-kanalen på Discord.
 
 Store-ID: `omfnfamlmdfaobhcphdfhcnihcllekof`
 
+Det gælder TimeTrack. TimeWren-bygget udgives ikke af workflowet endnu, se
+[TimeWren](#timewren).
+
 ## Sådan udgiver du en ny version
 
 1. Bump versionen de tre steder — de skal være ens, ellers stopper workflowet:
@@ -202,3 +205,45 @@ beskeden nævner 2.9.2.
 Senere: lav en workflow-kørsel til Ny fane-udvidelsen (tag
 `extension-newtab-vX.Y.Z`) på samme måde som `extension-publish.yml`, hvis den
 skal opdateres jævnligt. Den ændrer sig næsten aldrig.
+
+## TimeWren
+
+Samme kode bygges også som TimeWren (README, afsnittet "Brands"):
+`npm run package:timewren` giver
+`release/timewren-extension-chrome-v<version>.zip` (Chrome og Edge) og
+`release/timewren-extension-firefox-v<version>.zip`. Versionen er den samme som
+TimeTracks. `extension-publish.yml` udgiver kun TimeTrack; TimeWren har ingen
+butiksside endnu, så der uploades intet automatisk.
+
+Før første TimeWren-udgivelse:
+
+1. **Domæner.** Ret pladsholderne i `src/brand/brands.ts` (`TIMEWREN_HOSTS`,
+   `infoUrl`) til de rigtige TimeWren Cloud-domæner, de samme som i
+   `BRANDS_CONFIG`. Butiksteksterne i `store-assets/timewren/STORE_LISTING.md`
+   bruger samme pladsholdere.
+2. **Firefox-id.** Vælg det endelige `geckoId` i `src/brand/brands.ts`
+   (pladsholder: `timewren-extension@timewren.com`). AMO binder add-on'et til
+   id'et ved første upload, og det kan ikke ændres bagefter.
+3. **Juridisk og support.** En engelsk privatlivspolitik for udvidelsen på
+   TimeWren-domænet (butikkerne kræver et link; `PRIVACY_POLICY.md` er
+   TimeTracks danske) og en supportadresse, der modtager mail.
+4. **Butikskonti, på Mahope (CVR 39413892).**
+   - Chrome Web Store: nyt item i Developer Dashboard. Ejes det af samme
+     Google-konto som TimeTrack, kan OAuth-klienten og refresh tokenen
+     genbruges; ellers gentag "Engangsopsætning" for den konto. Sæt
+     `chromeWebStoreId` i `src/brand/brands.ts`, så bedøm-linket vises.
+   - Edge Add-ons: konto i Microsoft Partner Center. Chrome-zippen uploades
+     som den er.
+   - Firefox AMO: nyt add-on med gecko-id'et fra trin 2. Sæt `listedOnAmo:
+     true` i `src/brand/brands.ts`. AMO-nøglerne (`AMO_JWT_ISSUER`,
+     `AMO_JWT_SECRET`) gælder hele kontoen og kan deles med TimeTrack.
+5. **Secrets til et automatisk job** (når det bygges): `CWS_TIMEWREN_EXTENSION_ID`
+   med det nye item-id, og `EXTENSION_TIMEWREN_SENTRY_DSN`, hvis TimeWrens
+   fejlrapporter skal i et eget Sentry-projekt. Uden en DSN sender bygget
+   ingen fejlrapporter. Jobbet skal bygge med `npm run package:timewren`,
+   køre `npm run verify:brand -- timewren` og uploade
+   `timewren-extension-chrome-v<version>.zip`. Indtil da uploades zipperne
+   manuelt.
+6. **Grafik.** Skærmbilleder (1280 × 800) og promo-billeder i TimeWrens
+   udseende; `scripts/store-assets.mjs` laver kun TimeTracks. Ikonerne findes
+   i `public/icons-timewren/`.

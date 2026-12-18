@@ -46,7 +46,11 @@ export const EMAIL_TYPES = [
   "trial_ending",
   "trial_reminder_7d",
   "trial_reminder_1d",
+  // Prøven er slut, kontoen er på Gratis (#1290)
+  "trial_expired",
   "cancellation_confirmed",
+  // Kvittering for anmodning om pause (#1292)
+  "pause_requested",
   "dunning_reminder",
   // Rykkerniveauer (#1108); "dunning_reminder" er kun i gamle rækker
   "dunning_warning",
@@ -130,7 +134,9 @@ export const EMAIL_TYPE_AUDIENCE = {
   trial_ending: "personal",
   trial_reminder_7d: "personal",
   trial_reminder_1d: "personal",
+  trial_expired: "personal",
   cancellation_confirmed: "personal",
+  pause_requested: "personal",
   dunning_reminder: "personal",
   dunning_warning: "personal",
   dunning_urgent: "personal",

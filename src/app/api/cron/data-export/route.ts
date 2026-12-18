@@ -1,16 +1,19 @@
 import { and, eq, inArray, lte, notInArray } from "drizzle-orm";
+import { tr } from "@/i18n/server-text";
 import { getAppUrl } from "@/lib/config";
 import { withCronLogging } from "@/lib/cron/log-cron-run";
 import { db } from "@/lib/db";
 import { dataExportRequests, users } from "@/lib/db/schema";
 import { sendDataExportReady } from "@/lib/email/data-export";
+import { getRecipientLocale } from "@/lib/email/recipient-locale";
 import {
+  authorizeOrgExportDownload,
   ORG_EXPORT_DOWNLOADABLE,
   ZIP_EXPORT_TYPES,
 } from "@/lib/export/org-export/access";
 import { processOrgExports } from "@/lib/export/org-export/job";
 import { revealToken } from "@/lib/security/token-hash";
-import { generateUserDataExport } from "@/lib/utils/data-export";
+
 import { captureRouteError } from "@/lib/utils/sentry";
 
 // Process pending data export requests
@@ -70,12 +73,18 @@ export const GET = withCronLogging("data-export", async (_request) => {
         .set({ status: "processing" })
         .where(eq(dataExportRequests.id, request.id));
 
-      // Generate export data
-      const exportData = await generateUserDataExport(db, request.userId);
-
-      // Calculate approximate size
-      const jsonString = JSON.stringify(exportData);
-      const fileSizeBytes = new TextEncoder().encode(jsonString).length;
+      // The file is generated on download. Its size is unknown until then.
+      if (!(await authorizeOrgExportDownload(db, request.userId, request)).ok) {
+        const locale = await getRecipientLocale({ userId: request.userId });
+        throw new Error(
+          await tr(
+            "serverExports",
+            "readme.notOwnerAnymore",
+            undefined,
+            locale,
+          ),
+        );
+      }
 
       // Mark as ready
       await db
@@ -83,7 +92,7 @@ export const GET = withCronLogging("data-export", async (_request) => {
         .set({
           status: "ready",
           processedAt: new Date(),
-          fileSizeBytes,
+          fileSizeBytes: null,
         })
         .where(eq(dataExportRequests.id, request.id));
 

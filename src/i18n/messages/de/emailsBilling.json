@@ -72,7 +72,25 @@
     "footerNote": "Du erhältst diese E-Mail, weil deine Testphase bald abläuft.",
     "expires": "Deine Testphase läuft **{when}** ab.",
     "button": "Tarif wählen",
-    "subject": "Deine Testphase läuft {when} ab"
+    "subject": "Deine Testphase läuft {when} ab",
+    "endsOn": "Deine Testphase endet am **{date}**.",
+    "charge": "An diesem Tag buchen wir **{amount}** von der hinterlegten Karte ab, und dein Abonnement läuft ohne Unterbrechung weiter.",
+    "chargeManage": "Wenn du Plan oder Karte ändern oder kündigen möchtest, tu das vorher unter Abonnement.",
+    "manageButton": "Abonnement verwalten"
+  },
+  "trialExpired": {
+    "preview": "Das Konto läuft im kostenlosen Tarif weiter, und deine Daten bleiben erhalten.",
+    "kicker": "Testphase",
+    "heading": "Deine Testphase ist abgelaufen",
+    "footerNote": "Du erhältst diese E-Mail, weil deine Testphase abgelaufen ist.",
+    "body": "Deine TimeTrack-Testphase ist abgelaufen, und das Konto läuft jetzt im Tarif **Gratis** weiter. Deine Daten bleiben erhalten, und du kannst jederzeit einen Tarif wählen.",
+    "limits": "Gratis bietet Platz für {seats} Nutzer und {clients} aktive Kunden.",
+    "clientsAtLimit": "Das Konto hat {active} aktive Kunden. Sie bleiben erhalten, aber ein neuer Kunde setzt weniger als {clients} aktive Kunden oder einen Tarif voraus.",
+    "pausedTitle": "{count, plural, one {# Nutzer wurde pausiert} other {# Nutzer wurden pausiert}}",
+    "pausedBody": "Der Eigentümer und die Nächsten in der Reihe behalten den Zugriff. Diese Nutzer können sich weiterhin anmelden und ihre Daten exportieren, aber keine Zeit erfassen oder etwas ändern:",
+    "pausedFix": "Wähle einen Tarif, damit alle wieder Zugriff haben. Du kannst auch Mitglieder entfernen, damit die Nächsten in der Reihe einen Platz bekommen.",
+    "button": "Tarif wählen",
+    "subject": "Deine Testphase ist abgelaufen, das Konto nutzt jetzt Gratis"
   },
   "cancel": {
     "preview": "Dein {brand}-Abonnement wurde gekündigt",
@@ -144,5 +162,17 @@
   "renewalRequest": {
     "subject": "Verlängerungsanfrage: \"{name}\"",
     "body": "Hallo {name},\n\nEin Kunde hat über das Portal die Verlängerung des Stundenpakets \"{package}\" angefragt.\n\nMit einem Klick freigeben: {url}\n\nTimeTrack"
+  },
+  "pause": {
+    "preview": "Wir haben deine Pausenanfrage erhalten",
+    "kicker": "Abonnement",
+    "heading": "Danke für deine Pausenanfrage",
+    "footerNote": "Dies ist eine automatische Bestätigung deiner Anfrage.",
+    "body": "Du möchtest dein {brand}-Abonnement für **{months, plural, one {# Monat} other {# Monate}}** pausieren. Wir melden uns so bald wie möglich per E-Mail und vereinbaren die Pause mit dir.",
+    "calloutTitle": "Bis dahin",
+    "calloutBody": "Das Abonnement läuft unverändert weiter, und du hast wie bisher Zugriff auf alles.",
+    "button": "Abonnement ansehen",
+    "changedMind": "Hast du es dir anders überlegt oder möchtest du etwas ergänzen, schreibe an {email}.",
+    "subject": "Wir haben deine TimeTrack-Pausenanfrage erhalten"
   }
 }

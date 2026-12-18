@@ -398,6 +398,7 @@ export const dataExportRouter = router({
         .insert(dataExportRequests)
         .values({
           userId,
+          organizationId: ctx.orgId,
           requestType: "gdpr_full",
           format: input.format,
           // Hash til opslag + enc:v1, så cron'en kan maile linket og
@@ -675,9 +676,11 @@ export const dataExportRouter = router({
   listExportRequests: protectedProcedure.query(async ({ ctx }) => {
     const userId = ctx.session.user.id;
 
+    if (!ctx.orgId) return [];
     const requests = await ctx.db.query.dataExportRequests.findMany({
       where: and(
         eq(dataExportRequests.userId, userId),
+        eq(dataExportRequests.organizationId, ctx.orgId),
         notInArray(dataExportRequests.requestType, [...ZIP_EXPORT_TYPES]),
       ),
       orderBy: (table, { desc }) => [desc(table.createdAt)],

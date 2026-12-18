@@ -193,5 +193,9 @@
     "keep": "Manter subscrição",
     "confirm": "Sim, cancelar subscrição",
     "canceling": "A cancelar…"
+  },
+  "orgLink": {
+    "blockedTitle": "Esta ligação é de outra organização",
+    "blocked": "Não foi possível mudar para a organização a que o e-mail se refere. Talvez já não seja membro. Mude de organização no menu ou peça ajuda a um administrador dessa organização."
   }
 }

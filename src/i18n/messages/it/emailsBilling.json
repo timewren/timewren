@@ -72,7 +72,11 @@
     "footerNote": "Ricevi questa e-mail perché la tua prova sta per scadere.",
     "expires": "La tua prova scade **{when}**.",
     "button": "Scegli un piano",
-    "subject": "La tua prova scade {when}"
+    "subject": "La tua prova scade {when}",
+    "endsOn": "Il tuo periodo di prova termina il **{date}**.",
+    "charge": "Quel giorno addebiteremo **{amount}** sulla carta che hai registrato e l'abbonamento continuerà senza interruzioni.",
+    "chargeManage": "Per cambiare piano o carta, o per disdire, fallo prima di quella data in Abbonamento.",
+    "manageButton": "Gestisci abbonamento"
   },
   "cancel": {
     "preview": "Il tuo abbonamento a {brand} è stato annullato",

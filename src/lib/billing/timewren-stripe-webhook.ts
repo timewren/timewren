@@ -2,15 +2,18 @@ import { desc, eq, sql } from "drizzle-orm";
 import type Stripe from "stripe";
 import { FREE_TIER_SUBSCRIPTION_FIELDS } from "@/lib/billing/plan-limits";
 import type { db as DbHandle } from "@/lib/db";
-import { organizations, subscriptions, users } from "@/lib/db/schema";
+import { organizations, subscriptions } from "@/lib/db/schema";
+import { subscriptionSettingsUrl } from "@/lib/org-link";
 import {
   invoiceSubscriptionRef,
   isTimewrenStripeEnabled,
   readMetadata,
   subscriptionFieldsFromStripe,
   TIMEWREN_STRIPE_BRAND,
+  TIMEWREN_TRIAL_DAYS,
   type TimewrenMetadata,
 } from "./timewren-stripe";
+import { queueTrialExpiredNotice } from "./trial-expired-queue";
 
 type Db = typeof DbHandle;
 
@@ -32,6 +35,8 @@ export interface TimewrenWebhookDeps {
     organizationId: string,
     fn: (db: Db) => Promise<T>,
   ): Promise<T>;
+  /** Kø "din prøve er slut"-mailen i abonnementets transaktion (#1290). */
+  queueTrialExpired(db: Db, sub: { id: string; userId: string }): Promise<void>;
   retrieveSubscription(id: string): Promise<Stripe.Subscription>;
   /** Frisk faktura: mailen om fejlet betaling afgøres på dens egen status. */
   retrieveInvoice(id: string): Promise<Stripe.Invoice>;
@@ -49,6 +54,19 @@ export interface TimewrenWebhookDeps {
     reactivateUrl: string;
     idempotencyKey: string;
     userId: string;
+  }): Promise<unknown>;
+  /** Beløbet (cent, EUR) Stripe trækker, når prøven slutter: næste fakturas amount_due. */
+  previewNextInvoiceAmount(subscriptionId: string): Promise<number>;
+  sendTrialEnding(args: {
+    to: string;
+    userName: string;
+    userId: string;
+    organizationId: string;
+    amountCents: number;
+    trialEnd: Date;
+    daysRemaining: number;
+    manageUrl: string;
+    idempotencyKey: string;
   }): Promise<unknown>;
   /** Brandets app-URL (https://timewren.com) til links i mails. */
   appUrl: string;
@@ -86,9 +104,11 @@ export function timewrenWebhookDatabase(db: Db) {
         }
         return fn(tx as unknown as Db);
       }),
+    queueTrialExpired: (tx: Db, sub: { id: string; userId: string }) =>
+      queueTrialExpiredNotice(tx, sub),
   } satisfies Pick<
     TimewrenWebhookDeps,
-    "db" | "readSyncStartedAt" | "withSubscriptionLock"
+    "db" | "readSyncStartedAt" | "withSubscriptionLock" | "queueTrialExpired"
   >;
 }
 
@@ -102,6 +122,7 @@ export const TIMEWREN_WEBHOOK_EVENTS = [
   "customer.subscription.created",
   "customer.subscription.updated",
   "customer.subscription.deleted",
+  "customer.subscription.trial_will_end",
   "invoice.paid",
   "invoice.payment_failed",
 ] as const;
@@ -138,17 +159,22 @@ export async function handleTimewrenStripeEvent(
         (sub.cancel_at_period_end || sub.cancel_at) &&
         !previous.cancel_at_period_end &&
         !previous.cancel_at;
-      return syncSubscription(
-        sub.id,
-        readMetadata(sub.metadata),
-        deps,
-        scheduled ? event.id : undefined,
-      );
+      return syncSubscription(sub.id, readMetadata(sub.metadata), deps, {
+        cancellationEventId: scheduled ? event.id : undefined,
+      });
     }
     case "customer.subscription.created":
     case "customer.subscription.deleted": {
       const sub = event.data.object;
       return syncSubscription(sub.id, readMetadata(sub.metadata), deps);
+    }
+    case "customer.subscription.trial_will_end": {
+      // Stripe sender det 3 dage før prøven slutter. Kortet blev registreret
+      // ved Checkout, så kunden varsles om beløb og dato, før det trækkes.
+      const sub = event.data.object;
+      return syncSubscription(sub.id, readMetadata(sub.metadata), deps, {
+        afterApply: (applied) => notifyTrialEnding(deps, applied),
+      });
     }
     case "invoice.paid":
     case "invoice.payment_failed": {
@@ -157,44 +183,62 @@ export async function handleTimewrenStripeEvent(
       if (!ref.subscriptionId) {
         return { outcome: "ignored", reason: "invoice-without-subscription" };
       }
-      const result = await syncSubscription(
+      const notify =
+        event.type === "invoice.payment_failed" &&
+        // Kun ved første forsøg; Stripes genforsøg giver ikke en ny mail.
+        (invoice.attempt_count ?? 1) <= 1;
+      return syncSubscription(
         ref.subscriptionId,
         readMetadata(ref.metadata),
         deps,
+        {
+          afterApply: notify
+            ? async (applied) => {
+                // Afgøres på denne fakturas aktuelle status, ikke
+                // abonnementets: en nyere faktura kan have gjort abonnementet
+                // past_due, og en åben faktura kan findes, mens abonnementet
+                // stadig er active.
+                const fresh = invoice.id
+                  ? await deps.retrieveInvoice(invoice.id)
+                  : invoice;
+                if (fresh.status === "open") {
+                  await notifyPaymentFailed(
+                    deps,
+                    applied,
+                    fresh.amount_due ?? 0,
+                  );
+                }
+              }
+            : undefined,
+        },
       );
-      if (
-        result.outcome === "applied" &&
-        event.type === "invoice.payment_failed" &&
-        // Kun ved første forsøg; Stripes genforsøg giver ikke en ny mail.
-        (invoice.attempt_count ?? 1) <= 1
-      ) {
-        // Afgøres på denne fakturas aktuelle status, ikke abonnementets: en
-        // nyere faktura kan have gjort abonnementet past_due, og en åben
-        // faktura kan findes, mens abonnementet stadig er active.
-        const fresh = invoice.id
-          ? await deps.retrieveInvoice(invoice.id)
-          : invoice;
-        if (fresh.status === "open") {
-          await notifyPaymentFailed(
-            deps,
-            readMetadata(ref.metadata),
-            result.subscriptionRowId,
-            fresh.amount_due ?? 0,
-          );
-        }
-      }
-      return result;
     }
     default:
       return { outcome: "ignored", reason: `unhandled:${event.type}` };
   }
 }
 
+/** Et anvendt abonnement: hvad mails efter synkroniseringen skal bruge. */
+interface AppliedSubscription {
+  sub: Stripe.Subscription;
+  organizationId: string;
+  /** Checkout-aktøren fra Stripe-metadata; kun et ønske om modtager. */
+  userId: string | null;
+  subscriptionRowId: string;
+}
+
 async function syncSubscription(
   subscriptionId: string,
   eventMetadata: TimewrenMetadata,
   deps: TimewrenWebhookDeps,
-  cancellationEventId?: string,
+  {
+    cancellationEventId,
+    afterApply,
+  }: {
+    cancellationEventId?: string;
+    /** Kører efter låsen, kun når abonnementet blev anvendt. */
+    afterApply?: (applied: AppliedSubscription) => Promise<void>;
+  } = {},
 ): Promise<TimewrenWebhookResult> {
   const syncStartedAt = await deps.readSyncStartedAt();
   const sub = await deps.retrieveSubscription(subscriptionId);
@@ -232,14 +276,86 @@ async function syncSubscription(
       to: user.email,
       userName: user.name || "",
       endDate,
-      reactivateUrl: `${deps.appUrl}/dashboard/settings/subscription`,
+      reactivateUrl: subscriptionSettingsUrl(deps.appUrl, organizationId),
       userId: user.id,
       idempotencyKey: `timewren-cancellation/${cancellationEventId}`,
+    });
+  }
+  if (afterApply && result.outcome === "applied") {
+    await afterApply({
+      sub,
+      organizationId,
+      userId: md.userId,
+      subscriptionRowId: result.subscriptionRowId,
     });
   }
 
   return result;
 }
+
+/**
+ * Varsel før prøven konverterer. Afgøres på det friske abonnement: allerede
+ * betalt, opsagt til prøvens slutning eller intet at trække giver ingen mail.
+ * Fejl kastes, så Stripe genleverer eventet; Resends idempotensnøgle og
+ * sent_emails forhindrer en dobbelt mail.
+ */
+async function notifyTrialEnding(
+  deps: TimewrenWebhookDeps,
+  { sub, organizationId, userId }: AppliedSubscription,
+) {
+  const now = deps.now?.() ?? new Date();
+  const trialEnd = sub.trial_end;
+  if (sub.status !== "trialing" || !trialEnd) return;
+  if (trialEnd * 1000 <= now.getTime()) return;
+  if (sub.cancel_at_period_end) return;
+  if (sub.cancel_at && sub.cancel_at <= trialEnd) return;
+
+  // Én mail pr. prøve, også hvis Stripe sender eventet igen (fx når
+  // prøvens slutdato flyttes ind i de sidste tre dage). Afgøres pr.
+  // organisation og fra prøvens start: samme ejer kan have prøver i flere
+  // organisationer, og hver af dem skal varsles. sent_emails, ikke
+  // email_delivery_logs: kun sent_emails skrives ved afsendelse.
+  const trialStartMs = sub.trial_start
+    ? sub.trial_start * 1000
+    : trialEnd * 1000 - TIMEWREN_TRIAL_DAYS * DAY_MS;
+  const alreadySent = await deps.db.query.sentEmails.findFirst({
+    where: (e, { and, eq, gte }) =>
+      and(
+        eq(e.organizationId, organizationId),
+        eq(e.emailType, "trial_ending"),
+        gte(e.sentAt, new Date(trialStartMs)),
+      ),
+    columns: { id: true },
+  });
+  if (alreadySent) return;
+
+  const user = await billingRecipient(deps.db, organizationId, userId);
+  if (!user) return;
+
+  const amountCents = await deps.previewNextInvoiceAmount(sub.id);
+  if (amountCents <= 0) return;
+
+  await deps.sendTrialEnding({
+    to: user.email,
+    userName: user.name || "",
+    userId: user.id,
+    organizationId,
+    amountCents,
+    trialEnd: new Date(trialEnd * 1000),
+    daysRemaining: Math.max(
+      1,
+      Math.ceil((trialEnd * 1000 - now.getTime()) / DAY_MS),
+    ),
+    manageUrl: subscriptionSettingsUrl(deps.appUrl, organizationId),
+    // Prøvens identitet, ikke slutdatoen: to overlappende events kan læse
+    // hver sin slutdato og begge passere sent_emails, før den første mail
+    // er logget. Med samme nøgle sender Resend kun den ene; den anden
+    // afvises og genleveres, og så finder sent_emails den første.
+    idempotencyKey: `timewren-trial-will-end/${sub.id}/${sub.trial_start ?? "trial"}`,
+  });
+}
+
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 async function applySubscription(
   db: Db,
@@ -274,7 +390,11 @@ async function applySubscription(
     status: true,
     pastDueSince: true,
     trialEndsAt: true,
+    isTrial: true,
     stripeSubscriptionId: true,
+    cancellationReason: true,
+    cancellationFeedback: true,
+    cancellationReasonAt: true,
   } as const;
   const extras = {
     changedDuringSync:
@@ -335,6 +455,11 @@ async function applySubscription(
       .set({ ...fields, organizationId: org.id })
       .where(eq(subscriptions.id, row.id));
     rowId = row.id;
+    // En opsagt Stripe-prøve slutter her, ikke i trial-expire: sæt samme
+    // "din prøve er slut"-mail i kø (#1290). Cronen sender den.
+    if (row.status === "trialing" && row.isTrial && fields.status === "free") {
+      await deps.queueTrialExpired(db, { id: row.id, userId: row.userId });
+    }
   } else {
     if (!userId) {
       return { result: { outcome: "rejected", reason: "missing-user" } };
@@ -356,7 +481,7 @@ async function applySubscription(
 
   const user =
     notifyCancellation && fields.cancelAtPeriodEnd === true
-      ? await findUser(db, userId ?? row?.userId)
+      ? await billingRecipient(db, org.id, userId ?? row?.userId)
       : null;
   return {
     result: { outcome: "applied", subscriptionRowId: rowId },
@@ -366,11 +491,37 @@ async function applySubscription(
   };
 }
 
+/**
+ * Hvem abonnementsmails går til: checkout-aktøren fra Stripe-metadata, kun
+ * så længe vedkommende stadig er ejer eller admin i organisationen; ellers
+ * ejeren, hvis mail også er Stripe-kundens (timewren-checkout.ts). En
+ * tidligere admin får aldrig beløb og datoer for en organisation, som
+ * vedkommende ikke længere er med i.
+ */
+async function billingRecipient(
+  db: Db,
+  organizationId: string,
+  preferredUserId: string | null | undefined,
+) {
+  const admins = await db.query.members.findMany({
+    where: (m, { and, eq, inArray }) =>
+      and(
+        eq(m.organizationId, organizationId),
+        inArray(m.role, ["owner", "admin"]),
+      ),
+    columns: { userId: true, role: true },
+  });
+  const pick =
+    admins.find((m) => preferredUserId && m.userId === preferredUserId) ??
+    admins.find((m) => m.role === "owner");
+  return findUser(db, pick?.userId);
+}
+
 async function findUser(db: Db, userId: string | null | undefined) {
   if (!userId) return null;
   return (
     (await db.query.users.findFirst({
-      where: eq(users.id, userId),
+      where: (u, { eq }) => eq(u.id, userId),
       columns: { id: true, email: true, name: true },
     })) ?? null
   );
@@ -378,32 +529,23 @@ async function findUser(db: Db, userId: string | null | undefined) {
 
 async function notifyPaymentFailed(
   deps: TimewrenWebhookDeps,
-  md: TimewrenMetadata,
-  rowId: string,
+  { organizationId, userId, subscriptionRowId }: AppliedSubscription,
   amountDue: number,
 ) {
-  let userId = md.userId;
-  if (!userId) {
-    const row = await deps.db.query.subscriptions.findFirst({
-      where: eq(subscriptions.id, rowId),
-      columns: { userId: true },
-    });
-    userId = row?.userId ?? null;
-  }
-  const user = await findUser(deps.db, userId);
+  const user = await billingRecipient(deps.db, organizationId, userId);
   if (!user) return;
   await deps
     .sendPaymentFailed({
       to: user.email,
       userName: user.name || "",
       amountDue: deps.formatAmount(amountDue),
-      billingPortalUrl: `${deps.appUrl}/dashboard/settings/subscription`,
+      billingPortalUrl: subscriptionSettingsUrl(deps.appUrl, organizationId),
       userId: user.id,
     })
     .catch(() =>
       console.error(
         "[Stripe Webhook] TimeWren payment-failed mail failed",
-        rowId,
+        subscriptionRowId,
       ),
     );
 }

@@ -1,11 +1,13 @@
 import type Stripe from "stripe";
 import { isHostAuthEnabled } from "@/lib/auth/host-auth";
+import { cancellationFieldsFromStripe } from "@/lib/billing/cancellation";
 import { FREE_TIER_SUBSCRIPTION_FIELDS } from "@/lib/billing/plan-limits";
 import type { BrandKey } from "@/lib/brands/registry";
 import {
   clampSeats,
   includedSeatsForTier,
   maxSeatsForTier,
+  TIMEWREN_YEARLY_MONTHS,
 } from "@/lib/config";
 import { isDemoMode } from "@/lib/demo/demo-mode";
 
@@ -38,6 +40,43 @@ export const TIMEWREN_LOOKUP_KEYS: Record<TimewrenPaidTier, string> = {
   team: "timewren_team_monthly_eur",
   business: "timewren_business_monthly_eur",
 };
+
+/**
+ * Årspriser (Mads 23/11-2026: "2 måneder gratis"): en årspris er præcis
+ * TIMEWREN_YEARLY_MONTHS gange månedsprisen. Price-id'erne står i miljøet,
+ * ikke i Stripe-opslaget på lookup_key: mangler blot én, er årsbetaling slået
+ * fra, og alt kører som før med de månedlige priser.
+ */
+export { TIMEWREN_YEARLY_MONTHS };
+
+export type TimewrenBillingInterval = "month" | "year";
+
+export const TIMEWREN_YEARLY_PRICE_ENV: Record<TimewrenPaidTier, string> = {
+  privat: "STRIPE_TIMEWREN_PRIVAT_YEARLY_PRICE_ID",
+  solo: "STRIPE_TIMEWREN_SOLO_YEARLY_PRICE_ID",
+  team: "STRIPE_TIMEWREN_TEAM_YEARLY_PRICE_ID",
+  business: "STRIPE_TIMEWREN_BUSINESS_YEARLY_PRICE_ID",
+};
+
+/** De fire årspris-id'er fra miljøet, eller null hvis blot én mangler. */
+export function timewrenYearlyPriceIds(
+  env: Readonly<Record<string, string | undefined>> = process.env,
+): Record<TimewrenPaidTier, string> | null {
+  const ids = {} as Record<TimewrenPaidTier, string>;
+  for (const tier of TIMEWREN_PAID_TIERS) {
+    const id = env[TIMEWREN_YEARLY_PRICE_ENV[tier]]?.trim();
+    if (!id) return null;
+    ids[tier] = id;
+  }
+  return ids;
+}
+
+/** Kan TimeWren-kunder vælge årsbetaling? Kræver alle fire årspriser. */
+export function isTimewrenYearlyEnabled(
+  env: Readonly<Record<string, string | undefined>> = process.env,
+): boolean {
+  return timewrenYearlyPriceIds(env) !== null;
+}
 
 /**
  * Desktop-livstidslicensen (engangskøb i EUR). Slås op på lookup_key som
@@ -161,17 +200,41 @@ export function safeReturnPath(path: string | undefined): string {
   return path;
 }
 
-/** Tieren for en Stripe-pris. Kun TimeWren-priser (metadata brand) tæller. */
+type PriceRef = Pick<Stripe.Price, "lookup_key" | "metadata"> & {
+  id?: string;
+  recurring?: Pick<Stripe.Price.Recurring, "interval"> | null;
+};
+
+/**
+ * Tieren for en Stripe-pris: månedsprisens lookup_key, en årspris fra
+ * miljøet eller TimeWren-metadata (brand + plan_tier). Andre priser: null.
+ */
 export function tierFromPrice(
-  price: Pick<Stripe.Price, "lookup_key" | "metadata"> | null | undefined,
+  price: PriceRef | null | undefined,
+  env: Readonly<Record<string, string | undefined>> = process.env,
 ): TimewrenPaidTier | null {
   if (!price) return null;
   for (const tier of TIMEWREN_PAID_TIERS) {
     if (price.lookup_key === TIMEWREN_LOOKUP_KEYS[tier]) return tier;
   }
+  // Hvert årspris-id slås op for sig: mangler én (salget af årsplaner er
+  // slukket), skal eksisterende årskunder på de andre stadig mappes.
+  if (price.id) {
+    for (const tier of TIMEWREN_PAID_TIERS) {
+      if (env[TIMEWREN_YEARLY_PRICE_ENV[tier]]?.trim() === price.id)
+        return tier;
+    }
+  }
   if (price.metadata?.brand !== TIMEWREN_STRIPE_BRAND) return null;
   const t = price.metadata?.plan_tier;
   return isTimewrenPaidTier(t) ? t : null;
+}
+
+/** `subscriptions.billingCycle` for en pris: årspriser er "yearly". */
+export function billingCycleFromPrice(
+  price: PriceRef | null | undefined,
+): "monthly" | "yearly" {
+  return price?.recurring?.interval === "year" ? "yearly" : "monthly";
 }
 
 function idOf(v: string | { id: string } | null | undefined): string | null {
@@ -193,6 +256,10 @@ export interface SubscriptionRowState {
   status: string;
   pastDueSince: Date | null;
   trialEndsAt: Date;
+  /** Gemt opsigelsesårsag; uændret årsag skrives ikke igen (#1292). */
+  cancellationReason?: string | null;
+  cancellationFeedback?: string | null;
+  cancellationReasonAt?: Date | null;
 }
 
 /**
@@ -214,9 +281,22 @@ export function subscriptionFieldsFromStripe(
     updatedAt: now,
   };
   const status = sub.status;
+  // Kundens årsag fra portalen (#1292). Fritekst må ikke logges.
+  const cancellation = cancellationFieldsFromStripe(
+    sub,
+    existing
+      ? {
+          cancellationReason: existing.cancellationReason ?? null,
+          cancellationFeedback: existing.cancellationFeedback ?? null,
+          cancellationReasonAt: existing.cancellationReasonAt ?? null,
+        }
+      : null,
+    now,
+  );
   if (status === "canceled" || status === "incomplete_expired") {
     return {
       ...ids,
+      ...cancellation,
       ...FREE_TIER_SUBSCRIPTION_FIELDS,
       cancelAtPeriodEnd: false,
       canceledAt: date(sub.canceled_at) ?? date(sub.ended_at) ?? now,
@@ -239,9 +319,10 @@ export function subscriptionFieldsFromStripe(
         : "past_due"; // past_due, unpaid, paused
   return {
     ...ids,
+    ...cancellation,
     status: mapped,
     planTier: tier,
-    billingCycle: "monthly",
+    billingCycle: billingCycleFromPrice(item?.price),
     seatCount: seats,
     maxSeats: isPerSeatTier(tier) ? seats : maxSeatsForTier(tier),
     isTrial: mapped === "trialing",

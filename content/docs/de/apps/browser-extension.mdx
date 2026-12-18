@@ -9,17 +9,15 @@ Die Browser-Erweiterung legt einen Timer in deine Symbolleiste. Du kannst einen 
 
 Die Übersicht (Kalender, Widgets, Stundenpakete und Verlauf) öffnest du mit der Schaltfläche **Übersicht** oben im Popup. Die Erweiterung ändert deinen neuen Tab nie von selbst.
 
-In Chrome kommt TimeTrack in neuen Tabs als kleine eigene Erweiterung, **TimeTrack New Tab**. Sie ist noch nicht veröffentlicht, deshalb öffnest du die Übersicht vorerst mit der Schaltfläche **Übersicht**. Chrome erlaubt es nur dann, den neuen Tab zu ändern, wenn das der einzige Zweck der Erweiterung ist, deshalb verändert diese Erweiterung deinen neuen Tab nie.
-
-In Firefox schaltest du **TimeTrack als neuen Tab verwenden** in den Einstellungen im Popup oder in den Einstellungen der Übersicht ein. Standardmäßig ist es aus. Firefox fragt nach Zugriff auf deine Tabs, der nur dazu dient, einen neuen Tab zu erkennen und zur Übersicht weiterzuleiten, und du siehst zuerst kurz die eigene Seite „Neuer Tab“ von Firefox. Schaltest du die Einstellung aus, wird der Zugriff zurückgegeben.
+In Firefox schaltest du **TimeWren als neuen Tab verwenden** in den Einstellungen im Popup oder in den Einstellungen der Übersicht ein. Standardmäßig ist es aus. Firefox fragt nach Zugriff auf deine Tabs, der nur dazu dient, einen neuen Tab zu erkennen und zur Übersicht weiterzuleiten, und du siehst zuerst kurz die eigene Seite „Neuer Tab“ von Firefox. Schaltest du die Einstellung aus, wird der Zugriff zurückgegeben.
 
 ## Mit deinem eigenen Server verbinden
 
-Die Erweiterung verbindet sich standardmäßig mit TimeTrack Cloud. Für deine eigene Instanz öffnest du das Popup und wählst auf dem Anmeldebildschirm **Use own server** (Eigenen Server verwenden) oder gehst zu Einstellungen, Erweitert. Gib die öffentliche HTTPS-Adresse ein, zum Beispiel `https://time.example.com`, und wähle **Connect to server**.
+Die Erweiterung verbindet sich standardmäßig mit TimeWren Cloud. Für deine eigene Instanz öffnest du das Popup und wählst auf dem Anmeldebildschirm **Use own server** (Eigenen Server verwenden) oder gehst zu Einstellungen, Erweitert. Gib die öffentliche HTTPS-Adresse ein, zum Beispiel `https://time.example.com`, und wähle **Connect to server**.
 
 1. Der Browser fragt nach Zugriff auf genau diese Adresse. Die Erweiterung hat nie eine pauschale Berechtigung für alle Seiten: Das Manifest führt `https://*/*` und `http://*/*` nur als optionale Host-Berechtigungen auf, und die Anfrage nennt die genaue Origin, die du eingegeben hast.
-2. Die Erweiterung liest `/.well-known/timetrack.json` von deinem Server und prüft, ob es ein TimeTrack-Server mit kompatibler API-Version ist. Ohne erreichbares Discovery-Dokument wird die Adresse nicht gespeichert.
-3. Der Serverwechsel löscht lokale Kontodaten und startet die Erweiterung neu. Öffne sie erneut und melde dich an. Synchronisiere ausstehende Offline-Einträge vorher, denn sie werden nicht übernommen. Mit **Use TimeTrack Cloud** wechselst du zurück.
+2. Die Erweiterung liest `/.well-known/timetrack.json` von deinem Server und prüft, ob das Discovery-Dokument gültig und die API-Version kompatibel ist. Jede selbst gehostete Instanz mit demselben Protokoll funktioniert. Ohne erreichbares Discovery-Dokument wird die Adresse nicht gespeichert.
+3. Der Serverwechsel löscht lokale Kontodaten und startet die Erweiterung neu. Öffne sie erneut und melde dich an. Synchronisiere ausstehende Offline-Einträge vorher, denn sie werden nicht übernommen. Mit **Use TimeWren Cloud** wechselst du zurück.
 
 Es wird nur HTTPS akzeptiert. In Entwicklungs-Builds ist HTTP außerdem für localhost und private Netzwerkadressen erlaubt, mit einer Warnung. Die Erweiterung nutzt die Zertifikatsprüfung des Browsers. Ein Browser meldet ein ungültiges Zertifikat als allgemeinen Netzwerkfehler, deshalb fordert die Meldung dazu auf, Adresse und Zertifikat zu prüfen.
 
@@ -34,10 +32,10 @@ Die Erweiterung liegt in `browser-extension/` im Repository. Sie steht unter der
 ```bash
 cd browser-extension
 npm install
-npm run build
+npm run build:timewren
 ```
 
-Öffne für Chrome `chrome://extensions/`, aktiviere den Entwicklermodus, wähle Entpackte Erweiterung laden und wähle `browser-extension/dist`. Führe für Firefox `npm run build:firefox` aus, öffne `about:debugging#/runtime/this-firefox`, wähle Temporäres Add-on laden und wähle `dist-firefox/manifest.json`.
+Öffne für Chrome `chrome://extensions/`, aktiviere den Entwicklermodus, wähle Entpackte Erweiterung laden und wähle `browser-extension/dist-timewren`. Führe für Firefox `npm run build:timewren:firefox` aus, öffne `about:debugging#/runtime/this-firefox`, wähle Temporäres Add-on laden und wähle `dist-timewren-firefox/manifest.json`.
 
 Diese Seite behauptet nicht, dass die Erweiterung unter dem Namen TimeWren in einem Browser-Store veröffentlicht ist.
 

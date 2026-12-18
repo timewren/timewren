@@ -1,19 +1,27 @@
 import { render } from "@react-email/render";
 import { createElement } from "react";
 import { CancellationConfirmedEmail } from "@/components/email/CancellationConfirmedEmail";
+import { PauseRequestedEmail } from "@/components/email/PauseRequestedEmail";
 import { PaymentFailedEmail } from "@/components/email/PaymentFailedEmail";
 import { PaymentReminderEmail } from "@/components/email/PaymentReminderEmail";
 import {
   TrialEndingEmail,
   trialWhen,
 } from "@/components/email/TrialEndingEmail";
+import { TrialExpiredEmail } from "@/components/email/TrialExpiredEmail";
+import { toIntlLocale } from "@/i18n/format-locale";
 import { mailT } from "@/lib/email/locale";
 import { brandUrl, resolveMailBrand } from "@/lib/email/mail-brand";
 import { getRecipientLocale } from "@/lib/email/recipient-locale";
+import { renderEmail } from "@/lib/email/render-email";
 import { isTestEmailRecipientOrAllow } from "@/lib/email/test-recipient";
-import { isMailAvailable } from "@/lib/email/transport";
+import { getMailTransport, isMailAvailable } from "@/lib/email/transport";
 import { DEFAULT_FROM_EMAIL, resend } from "@/lib/resend";
-import { logEmailSkipped, withEmailLogging } from "./logger";
+import {
+  logEmailSkipped,
+  wasEmailSentRecently,
+  withEmailLogging,
+} from "./logger";
 
 // ─── Payment Failed ─────────────────────────────────────────────────
 
@@ -99,6 +107,12 @@ interface SendTrialEndingEmailParams {
    * "trial_reminder_1d" when you want to dedupe independently per cadence.
    */
   templateKey?: string;
+  /**
+   * TimeWren via Stripe: kortet trækkes, når prøven slutter. Beløb (cent,
+   * EUR) og dato vises i modtagerens sprog i stedet for "vælg en plan".
+   */
+  charge?: { amountCents: number; endsAt: Date };
+  idempotencyKey?: string;
 }
 
 export async function sendTrialEndingEmail({
@@ -109,6 +123,8 @@ export async function sendTrialEndingEmail({
   userId,
   organizationId,
   templateKey = "trial_ending",
+  charge,
+  idempotencyKey,
 }: SendTrialEndingEmailParams) {
   if (
     await isTestEmailRecipientOrAllow(to, userId, organizationId ?? undefined)
@@ -122,6 +138,7 @@ export async function sendTrialEndingEmail({
   };
 
   if (!isMailAvailable()) {
+    if (charge) throw new Error("Trial charge notice requires mail transport");
     logEmailSkipped(logContext, "RESEND_API_KEY not configured");
     return;
   }
@@ -133,13 +150,26 @@ export async function sendTrialEndingEmail({
   });
   const t = mailT("emailsBilling", locale, mb?.key);
 
-  const emailHtml = await render(
+  const intlLocale = toIntlLocale(locale);
+  const { html: emailHtml, text } = await renderEmail(
     createElement(TrialEndingEmail, {
       mailBrand: mb,
       locale,
       userName,
       daysRemaining,
       upgradeUrl: brandUrl(upgradeUrl, mb),
+      charge: charge && {
+        amount: new Intl.NumberFormat(intlLocale, {
+          style: "currency",
+          currency: "EUR",
+        }).format(charge.amountCents / 100),
+        date: charge.endsAt.toLocaleDateString(intlLocale, {
+          day: "numeric",
+          month: "long",
+          year: "numeric",
+          timeZone: "Europe/Copenhagen",
+        }),
+      },
     }),
   );
 
@@ -149,12 +179,16 @@ export async function sendTrialEndingEmail({
   return withEmailLogging(
     { ...logContext, subject },
     async () => {
-      const response = await resend.emails.send({
-        from: mb?.from ?? DEFAULT_FROM_EMAIL,
-        to,
-        subject,
-        html: emailHtml,
-      });
+      const response = await resend.emails.send(
+        {
+          from: mb?.from ?? DEFAULT_FROM_EMAIL,
+          to,
+          subject,
+          html: emailHtml,
+          text,
+        },
+        idempotencyKey ? { idempotencyKey } : undefined,
+      );
 
       if (response.error) {
         throw new Error("Failed to send trial ending email");
@@ -165,6 +199,8 @@ export async function sendTrialEndingEmail({
     userId
       ? {
           userId,
+          // TimeWren-varslet dedupliker pr. organisation (sent_emails).
+          organizationId: organizationId ?? undefined,
           emailType: templateKey as
             | "trial_ending"
             | "trial_reminder_7d"
@@ -172,6 +208,155 @@ export async function sendTrialEndingEmail({
         }
       : undefined,
   );
+}
+
+// ─── Trial Expired (nu på Gratis) ───────────────────────────────────
+
+interface SendTrialExpiredEmailParams {
+  to: string;
+  userName: string;
+  upgradeUrl: string;
+  userId: string;
+  organizationId?: string | null;
+  pausedMembers: string[];
+  activeClients: number;
+  maxSeats: number;
+  maxActiveClients: number;
+  /** Samme nøgle ved et genoptaget forsøg, så Resend ikke sender to gange. */
+  idempotencyKey: string;
+}
+
+/**
+ * Mailen kan være afleveret: Resend svarede ikke (netværk, timeout) eller var
+ * midt i et kald med samme nøgle. Køen må ikke sende den igen med en ny
+ * nøgle, for så kunne ejeren få to mails.
+ */
+export class MailOutcomeUnknownError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "MailOutcomeUnknownError";
+  }
+}
+
+/**
+ * Er udfaldet af et fejlet Resend-kald ukendt? Et svar med en statuskode
+ * (4xx, 5xx) betyder, at Resend ikke sendte mailen. Uden statuskode kom der
+ * intet svar, og 409 er et igangværende kald med samme idempotensnøgle. Kun
+ * Resend: SMTP har ingen idempotensnøgle, så en fejl dér behandles som en
+ * afvisning og prøves igen ved næste kørsel.
+ */
+function isOutcomeUnknown(error: unknown): boolean {
+  if (getMailTransport() !== "resend") return false;
+  const status = (error as { statusCode?: number | null } | null)?.statusCode;
+  return status == null || status === 409;
+}
+
+export interface TrialExpiredDelivery {
+  subject: string;
+  messageId?: string;
+}
+
+/**
+ * "Din prøve er slut, du er nu på Gratis" til ejeren (#1290). Sendes fra
+ * køen i trial-expire-cronen (deliverTrialExpiredNotices), som også skriver
+ * leveringsloggen. Giver emne og Resend-id, når mailen er afleveret, null når
+ * den ikke skal sendes til modtageren (testkonto, syntetisk eller undertrykt
+ * adresse), og kaster, når Resend afviser den eller transporten mangler, så
+ * køen prøver igen. Uden svar fra Resend prøves én gang til med samme nøgle
+ * (Resend sender den højst én gang); er udfaldet stadig ukendt, kastes
+ * MailOutcomeUnknownError.
+ */
+export async function sendTrialExpiredEmail({
+  to,
+  userName,
+  upgradeUrl,
+  userId,
+  organizationId,
+  pausedMembers,
+  activeClients,
+  maxSeats,
+  maxActiveClients,
+  idempotencyKey,
+}: SendTrialExpiredEmailParams): Promise<TrialExpiredDelivery | null> {
+  if (
+    await isTestEmailRecipientOrAllow(to, userId, organizationId ?? undefined)
+  )
+    return null;
+  const mb = await resolveMailBrand({ userId, email: to });
+  const logContext = {
+    emailType: "trial_expired" as const,
+    to,
+    userId,
+  };
+
+  if (!isMailAvailable()) {
+    logEmailSkipped(logContext, "RESEND_API_KEY not configured");
+    // Ikke et fravalg for modtageren: køen prøver igen ved næste kørsel.
+    throw new Error("Mail transport not configured");
+  }
+
+  const locale = await getRecipientLocale({
+    userId,
+    email: to,
+    fallback: mb?.locale,
+  });
+  const t = mailT("emailsBilling", locale, mb?.key);
+
+  const { html, text } = await renderEmail(
+    createElement(TrialExpiredEmail, {
+      mailBrand: mb,
+      locale,
+      userName,
+      upgradeUrl: brandUrl(upgradeUrl, mb),
+      pausedMembers,
+      activeClients,
+      maxSeats,
+      maxActiveClients,
+    }),
+  );
+
+  const subject = t("trialExpired.subject");
+  let delivered: TrialExpiredDelivery | null = null;
+
+  await withEmailLogging(
+    { ...logContext, subject },
+    async () => {
+      const send = () =>
+        resend.emails.send(
+          {
+            from: mb?.from ?? DEFAULT_FROM_EMAIL,
+            to,
+            subject,
+            html,
+            text,
+          },
+          { idempotencyKey },
+        );
+      let response = await send();
+      if (response.error && isOutcomeUnknown(response.error)) {
+        response = await send();
+      }
+
+      if (response.error) {
+        const message = `Resend API error: ${JSON.stringify(response.error)}`;
+        if (isOutcomeUnknown(response.error)) {
+          throw new MailOutcomeUnknownError(message);
+        }
+        throw new Error(message);
+      }
+
+      delivered = { subject, messageId: response.data?.id };
+
+      return response;
+    },
+    {
+      userId,
+      organizationId: organizationId ?? undefined,
+      emailType: "trial_expired",
+    },
+  );
+
+  return delivered;
 }
 
 // ─── Cancellation Confirmed ─────────────────────────────────────────
@@ -244,6 +429,92 @@ export async function sendCancellationConfirmedEmail({
       return response;
     },
     userId ? { userId, emailType: "cancellation_confirmed" } : undefined,
+  );
+}
+
+// ─── Pause Requested ────────────────────────────────────────────────
+
+/** Højst én kvittering pr. bruger i dette vindue (sent_emails). */
+const PAUSE_RECEIPT_DEDUPE_MS = 30 * 24 * 60 * 60 * 1000;
+
+interface SendPauseRequestedEmailParams {
+  to: string;
+  userName: string;
+  months: number;
+  subscriptionUrl: string;
+  userId: string;
+}
+
+/**
+ * Kvittering til kunden for en anmodning om pause (#1292). Pausen sættes
+ * manuelt, så mailen lover kun, at vi vender tilbage.
+ */
+export async function sendPauseRequestedEmail({
+  to,
+  userName,
+  months,
+  subscriptionUrl,
+  userId,
+}: SendPauseRequestedEmailParams) {
+  const mb = await resolveMailBrand({ userId, email: to });
+  const logContext = {
+    emailType: "pause_requested" as const,
+    userId,
+    to,
+  };
+
+  if (!isMailAvailable()) {
+    logEmailSkipped(logContext, "RESEND_API_KEY not configured");
+    return;
+  }
+  if (
+    await wasEmailSentRecently(
+      userId,
+      "pause_requested",
+      PAUSE_RECEIPT_DEDUPE_MS,
+    )
+  ) {
+    logEmailSkipped(logContext, "already_sent_recently");
+    return;
+  }
+
+  const locale = await getRecipientLocale({
+    userId,
+    email: to,
+    fallback: mb?.locale,
+  });
+  const t = mailT("emailsBilling", locale, mb?.key);
+
+  const { html, text } = await renderEmail(
+    createElement(PauseRequestedEmail, {
+      mailBrand: mb,
+      locale,
+      userName,
+      months,
+      subscriptionUrl: brandUrl(subscriptionUrl, mb),
+    }),
+  );
+
+  const subject = t("pause.subject");
+
+  return withEmailLogging(
+    { ...logContext, subject },
+    async () => {
+      const response = await resend.emails.send({
+        from: mb?.from ?? DEFAULT_FROM_EMAIL,
+        to,
+        subject,
+        html,
+        text,
+      });
+
+      if (response.error) {
+        throw new Error("Failed to send pause request email");
+      }
+
+      return response;
+    },
+    { userId, emailType: "pause_requested" },
   );
 }
 

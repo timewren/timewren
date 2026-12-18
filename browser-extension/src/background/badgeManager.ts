@@ -4,6 +4,9 @@
  * Prevents race conditions when multiple components update the extension badge.
  */
 
+import { BRAND } from "../brand";
+import { t } from "../i18n/core";
+
 export type BadgeType = "timer";
 
 /**
@@ -67,7 +70,7 @@ class BadgeManager {
   async setClientTooOld(value: boolean): Promise<void> {
     if (this.clientTooOld === value) return;
     this.clientTooOld = value;
-    if (!value) await chrome.action.setTitle({ title: "TimeTrack" });
+    if (!value) await chrome.action.setTitle({ title: BRAND.name });
     await this.refresh();
   }
 
@@ -163,7 +166,7 @@ class BadgeManager {
       await this.setText("!");
       await this.setBadgeColor(BADGE_COLORS.error);
       await chrome.action.setTitle({
-        title: "Opdatér TimeTrack-udvidelsen",
+        title: BRAND.tooOldTitle ?? t("notifications.updateTitle"),
       });
       return;
     }

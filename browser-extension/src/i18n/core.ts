@@ -6,6 +6,7 @@
  * {count, plural, one {# kunde} other {# kunder}}.
  */
 
+import { BRAND } from "../brand";
 import { modules } from "./catalog-modules";
 
 /**
@@ -52,6 +53,8 @@ export const LOCALES = Object.keys(LOCALE_META) as unknown as readonly [
 /** "auto" følger browserens sprog. */
 export type LanguageSetting = Locale | "auto";
 export const DEFAULT_LOCALE: Locale = "da";
+/** Sproget, når browserens sprog ikke findes: brandets (TimeTrack dansk, TimeWren engelsk). */
+export const BRAND_LOCALE: Locale = BRAND.defaultLocale;
 /** Reserve for manglende nøgler og kataloger i alle andre sprog end dansk: engelsk, aldrig dansk. */
 export const FALLBACK_LOCALE: Locale = "en";
 
@@ -106,7 +109,7 @@ export function matchLocale(code: string | undefined | null): Locale | null {
   return isLocale(lang) ? lang : null;
 }
 
-/** Sprog fra browseren (chrome.i18n, navigator), ellers dansk. */
+/** Sprog fra browseren (chrome.i18n, navigator), ellers brandets sprog. */
 export function detectLocale(): Locale {
   const candidates: Array<string | undefined> = [];
   try {
@@ -124,7 +127,7 @@ export function detectLocale(): Locale {
     const found = matchLocale(c);
     if (found) return found;
   }
-  return DEFAULT_LOCALE;
+  return BRAND_LOCALE;
 }
 
 export function resolveLanguage(setting: unknown): Locale {
@@ -142,7 +145,7 @@ export function toIntlLocale(locale: Locale): string {
   return LOCALE_META[locale].intl;
 }
 
-let current: Locale = DEFAULT_LOCALE;
+let current: Locale = BRAND_LOCALE;
 const listeners = new Set<() => void>();
 
 export function getLocale(): Locale {

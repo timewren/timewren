@@ -67,6 +67,8 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
           retrieveInvoice: vi.fn(),
           sendCancellation: vi.fn(),
           sendPaymentFailed: vi.fn(),
+          previewNextInvoiceAmount: vi.fn(),
+          sendTrialEnding: vi.fn(),
           appUrl: "https://timewren.com",
           formatAmount: String,
         };

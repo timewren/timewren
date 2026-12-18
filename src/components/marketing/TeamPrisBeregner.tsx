@@ -6,7 +6,7 @@ import { useState } from "react";
 import {
   FREE_MAX_ACTIVE_CLIENTS,
   FREE_MAX_SEATS,
-} from "@/lib/billing/plan-gate";
+} from "@/lib/billing/plan-caps";
 import { appLinkHref, BUSINESS_MAX_SEATS } from "@/lib/config";
 import {
   estimateTeamPrice,

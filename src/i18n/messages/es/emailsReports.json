@@ -271,7 +271,31 @@
     "trialRequestUnknown": "desconocido",
     "trialRequestEnds": "La prueba termina",
     "trialRequestCreated": "Creado",
-    "trialRequestSubject": "Solicitud de un periodo de prueba más largo: {user}"
+    "trialRequestSubject": "Solicitud de un periodo de prueba más largo: {user}",
+    "pauseRequestTitle": "Solicitud de pausa",
+    "pauseRequestSubject": "Solicitud de pausa: {user}",
+    "pauseRequestMonths": "Pausa solicitada",
+    "pauseMonthsValue": "{months, plural, one {# mes} other {# meses}}",
+    "pauseRequestPlan": "Plan",
+    "pauseRequestBrand": "Marca",
+    "pauseRequestProvider": "Pago",
+    "pauseRequestPeriodEnd": "Próxima renovación",
+    "pauseRequestHint": "La pausa se configura manualmente con el proveedor de pago. El cliente ha recibido un acuse.",
+    "cancellations": "Cancelaciones de la semana ({count})",
+    "noCancellations": "No hay cancelaciones con motivo esta semana.",
+    "cancellationComments": "En palabras de los clientes",
+    "pauseRequests": "Solicitudes de pausa ({count})",
+    "reasons": {
+      "too_expensive": "Es demasiado caro",
+      "unused": "No lo uso lo suficiente",
+      "missing_features": "Falta algo que necesito",
+      "switched_service": "Me cambio a otra herramienta",
+      "too_complex": "Es demasiado complicado de usar",
+      "low_quality": "No funciona lo bastante bien",
+      "customer_service": "El soporte no fue lo bastante bueno",
+      "other": "Otro"
+    },
+    "pauseRequestNext": "Siguiente paso"
   },
   "feedback": {
     "typeFeedback": "Comentarios",

@@ -147,3 +147,37 @@ describe("en forældet oversigt", () => {
     expect(settings).not.toHaveProperty("newTabEnabled");
   });
 });
+
+describe("overview default tab", () => {
+  it.each([undefined, "unknown", null])(
+    "falls back to calendar for %s",
+    async (newTabDefaultTab) => {
+      storage.set("extensionSettings", { newTabDefaultTab });
+      await useSettingsStore.getState().loadSettings();
+      expect(useSettingsStore.getState().settings.newTabDefaultTab).toBe(
+        "calendar",
+      );
+    },
+  );
+
+  it.each(["calendar", "dashboard", "prepaid", "history"] as const)(
+    "persists %s independently of new-tab takeover",
+    async (newTabDefaultTab) => {
+      storage.set("extensionSettings", { useAsNewTab: false });
+      await useSettingsStore.getState().loadSettings();
+      await useSettingsStore.getState().updateSettings({ newTabDefaultTab });
+      expect(storage.get("extensionSettings")).toMatchObject({
+        newTabDefaultTab,
+        useAsNewTab: false,
+      });
+      await useSettingsStore.getState().loadSettings();
+      expect(useSettingsStore.getState().settings.newTabDefaultTab).toBe(
+        newTabDefaultTab,
+      );
+      await useSettingsStore.getState().resetSettings();
+      expect(useSettingsStore.getState().settings.newTabDefaultTab).toBe(
+        "calendar",
+      );
+    },
+  );
+});

@@ -72,7 +72,11 @@
     "footerNote": "您收到此邮件，是因为您的试用即将到期。",
     "expires": "您的试用将于**{when}**到期。",
     "button": "选择套餐",
-    "subject": "您的试用将于{when}到期"
+    "subject": "您的试用将于{when}到期",
+    "endsOn": "你的试用期将于 **{date}** 结束。",
+    "charge": "当天我们将从你登记的银行卡扣款 **{amount}**，订阅将不间断地继续。",
+    "chargeManage": "如需更换方案或银行卡，或取消订阅，请在此之前前往“订阅”页面操作。",
+    "manageButton": "管理订阅"
   },
   "cancel": {
     "preview": "您的 {brand} 订阅已取消",

@@ -46,6 +46,8 @@
     }
   },
   "settingsDialog": {
+    "defaultTab": "Default tab",
+    "defaultTabHint": "Show this tab the next time you open the overview.",
     "title": "Overview settings",
     "close": "Close settings",
     "appearance": "Appearance",

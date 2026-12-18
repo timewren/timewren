@@ -197,7 +197,25 @@
     "activeUntilEnd": "Dit abonnement forbliver aktivt til slutningen af perioden. Herefter mister du adgang til premium-funktioner.",
     "keep": "Behold abonnement",
     "confirm": "Ja, annuller abonnement",
-    "canceling": "Annullerer..."
+    "canceling": "Annullerer...",
+    "reasonTitle": "Hvorfor vil du opsige?",
+    "reasonLead": "Dit svar går kun til os og hjælper os med at blive bedre.",
+    "feedbackLabel": "Vil du fortælle lidt mere? (valgfrit)",
+    "feedbackPlaceholder": "Fx hvad du savner, eller hvad der drillede",
+    "next": "Fortsæt",
+    "back": "Tilbage",
+    "offerTitle": "Før du går",
+    "freeTitle": "Kontoen fortsætter på Gratis",
+    "freeBody": "Efter {date} fortsætter kontoen på Gratis, hvor fakturering og klippekort ikke er med. Dine data bliver liggende, og du kan opgradere igen, når du vil.",
+    "freeBodyNoDate": "Efter perioden fortsætter kontoen på Gratis, hvor fakturering og klippekort ikke er med. Dine data bliver liggende, og du kan opgradere igen, når du vil.",
+    "reasons": {
+      "too_expensive": "Det er for dyrt",
+      "unused": "Jeg bruger det ikke nok",
+      "missing_features": "Der mangler noget, jeg har brug for",
+      "switched_service": "Jeg skifter til et andet værktøj",
+      "too_complex": "Det er for besværligt at bruge",
+      "other": "Andet"
+    }
   },
   "timewren": {
     "plans": {
@@ -213,14 +231,22 @@
     "renews": "Fornyes {date}",
     "endsOn": "Slutter {date}. Derefter er du på Gratis.",
     "trialEnds": "Prøveperioden slutter {date}",
+    "billedYearly": "Betales årligt",
     "pastDue": "Din seneste betaling gik ikke igennem. Opdatér dit kort for at beholde adgangen.",
     "freeNote": "Du er på Gratis-planen. Du kan opgradere når som helst.",
     "manage": "Administrér abonnement",
     "manageHint": "Skift plan eller antal brugere, opdatér dit kort, opsig eller hent fakturaer.",
     "chooseTitle": "Vælg en plan",
     "chooseLead": "Månedligt abonnement. Priserne er ekskl. moms; momsen lægges til ved betalingen ud fra dit land.",
+    "chooseLeadYearly": "Betal månedligt eller årligt. Priserne er ekskl. moms; momsen lægges til ved betalingen ud fra dit land.",
     "perMonth": "pr. måned",
     "perUserMonth": "pr. bruger pr. måned",
+    "perYear": "pr. år",
+    "perUserYear": "pr. bruger pr. år",
+    "intervalLabel": "Betaling",
+    "intervalMonth": "Månedligt",
+    "intervalYear": "Årligt",
+    "yearlySaving": "{months, plural, one {# måned} other {# måneder}} gratis",
     "exclVat": "ekskl. moms",
     "users": {
       "one": "1 bruger",
@@ -240,5 +266,19 @@
     "loadFailed": "Planerne kunne ikke hentes.",
     "retry": "Prøv igen",
     "securePayment": "Betalingen håndteres af Stripe. Vi ser aldrig dine kortoplysninger."
+  },
+  "pause": {
+    "title": "Brug for en pause?",
+    "body": "Har du en stille periode, kan du bede om en pause i stedet for at opsige. Vi vender tilbage og aftaler pausen med dig. Indtil da kører abonnementet uændret.",
+    "one": "Pause i 1 måned",
+    "two": "Pause i 2 måneder",
+    "sending": "Sender...",
+    "requested": "Tak. Vi har fået din anmodning om pause og vender tilbage hurtigst muligt.",
+    "already": "Vi har allerede din anmodning om pause og vender tilbage.",
+    "failed": "Kunne ikke sende anmodningen. Prøv igen."
+  },
+  "orgLink": {
+    "blockedTitle": "Linket gælder en anden organisation",
+    "blocked": "Vi kunne ikke skifte til den organisation, som mailen handler om. Måske er du ikke længere med i den. Skift organisation i menuen, eller bed en administrator i organisationen om hjælp."
   }
 }

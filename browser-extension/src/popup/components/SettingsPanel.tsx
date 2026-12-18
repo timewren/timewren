@@ -16,6 +16,7 @@ import {
   X,
 } from "lucide-react";
 import { useEffect, useState } from "react";
+import { BRAND } from "../../brand";
 import { useModalDialog } from "../../hooks/useModalDialog";
 import { useNewTabSetting } from "../../hooks/useNewTabSetting";
 import {
@@ -36,7 +37,7 @@ import { ServerConnection } from "./ServerConnection";
 const IS_FIREFOX = import.meta.env.MODE === "firefox";
 
 // Firefox-bygget skal pege på addons.mozilla.org. AMO slår add-on'et op på
-// gecko-id'et (manifest.firefox.json), så linket virker uden kendt slug.
+// gecko-id'et (brandets geckoId), så linket virker uden kendt slug.
 const AMO_LANGUAGE: Record<Locale, string> = {
   da: "da",
   en: "en-GB",
@@ -57,10 +58,15 @@ const AMO_LANGUAGE: Record<Locale, string> = {
   "zh-Hans": "zh-CN",
   tr: "tr",
 };
-const reviewUrl = (locale: Locale) =>
+/** Bedøm-linket; null, så længe brandet ikke ligger i butikken (TimeWren). */
+const reviewUrl = (locale: Locale): string | null =>
   IS_FIREFOX
-    ? `https://addons.mozilla.org/${AMO_LANGUAGE[locale]}/firefox/addon/timetrack@timetrack.dk/reviews/`
-    : "https://chromewebstore.google.com/detail/omfnfamlmdfaobhcphdfhcnihcllekof/reviews";
+    ? BRAND.listedOnAmo
+      ? `https://addons.mozilla.org/${AMO_LANGUAGE[locale]}/firefox/addon/${BRAND.geckoId}/reviews/`
+      : null
+    : BRAND.chromeWebStoreId
+      ? `https://chromewebstore.google.com/detail/${BRAND.chromeWebStoreId}/reviews`
+      : null;
 
 interface SettingsPanelProps {
   onClose: () => void;
@@ -106,6 +112,7 @@ function NewTabToggle() {
 
 export function SettingsPanel({ onClose }: SettingsPanelProps) {
   const { t, locale } = useT();
+  const rateUrl = reviewUrl(locale);
   const { settings, loadSettings, updateSettings, resetSettings } =
     useSettingsStore();
   const { mappings } = useSiteStore();
@@ -819,38 +826,40 @@ export function SettingsPanel({ onClose }: SettingsPanelProps) {
                       version: chrome.runtime.getManifest().version,
                     })}
                   </p>
-                  <p className="text-xs">© 2026 TimeTrack</p>
+                  <p className="text-xs">© 2026 {BRAND.name}</p>
                 </div>
               </div>
 
-              <a
-                href={reviewUrl(locale)}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="flex items-center gap-3 p-3 bg-[var(--color-surface-sunken)] rounded-lg hover:bg-primary-50 transition-colors"
-              >
-                <Star
-                  size={18}
-                  className="shrink-0 text-[var(--color-text-secondary)]"
-                />
-                <div>
-                  <p className="text-sm font-medium text-[var(--color-text-primary)]">
-                    {IS_FIREFOX
-                      ? t("settings.about.rateFirefox")
-                      : t("settings.about.rateChrome")}
-                  </p>
-                  <p className="text-xs text-[var(--color-text-tertiary)]">
-                    {t("settings.about.rateHint")}
-                  </p>
-                </div>
-                <ExternalLink
-                  size={14}
-                  className="ml-auto text-[var(--color-text-muted)]"
-                />
-              </a>
+              {rateUrl && (
+                <a
+                  href={rateUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex items-center gap-3 p-3 bg-[var(--color-surface-sunken)] rounded-lg hover:bg-primary-50 transition-colors"
+                >
+                  <Star
+                    size={18}
+                    className="shrink-0 text-[var(--color-text-secondary)]"
+                  />
+                  <div>
+                    <p className="text-sm font-medium text-[var(--color-text-primary)]">
+                      {IS_FIREFOX
+                        ? t("settings.about.rateFirefox")
+                        : t("settings.about.rateChrome")}
+                    </p>
+                    <p className="text-xs text-[var(--color-text-tertiary)]">
+                      {t("settings.about.rateHint")}
+                    </p>
+                  </div>
+                  <ExternalLink
+                    size={14}
+                    className="ml-auto text-[var(--color-text-muted)]"
+                  />
+                </a>
+              )}
 
               <a
-                href="https://timetrack.dk/browser-extension"
+                href={BRAND.infoUrl}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="flex items-center gap-3 p-3 bg-[var(--color-surface-sunken)] rounded-lg hover:bg-primary-50 transition-colors"
@@ -864,7 +873,7 @@ export function SettingsPanel({ onClose }: SettingsPanelProps) {
                     {t("settings.about.learnMore")}
                   </p>
                   <p className="text-xs text-[var(--color-text-tertiary)]">
-                    timetrack.dk/browser-extension
+                    {BRAND.infoUrl.replace(/^https:\/\//, "")}
                   </p>
                 </div>
                 <ExternalLink

@@ -4,6 +4,7 @@ import {
   captureMessage,
   init,
 } from "@sentry/browser";
+import { BRAND } from "../brand";
 import { apiBrand, resolveApiUrl } from "../config";
 import { isExpectedPrepaidError, transportFailure } from "./api-error";
 
@@ -62,7 +63,7 @@ function startSentry(context: "popup" | "newtab" | "background") {
   init({
     dsn: DSN,
     environment: import.meta.env.MODE,
-    release: `timetrack-extension@${chrome.runtime.getManifest().version}`,
+    release: `${BRAND.packagePrefix}@${chrome.runtime.getManifest().version}`,
     beforeBreadcrumb(breadcrumb) {
       if (
         (breadcrumb.category === "fetch" || breadcrumb.category === "xhr") &&

@@ -2,12 +2,13 @@ import { and, eq, gt, inArray, notInArray } from "drizzle-orm";
 import { headers } from "next/headers";
 import { NextResponse } from "next/server";
 import { tr } from "@/i18n/server-text";
-import { sharedT } from "@/i18n/shared-text";
+
 import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { dataExportRequests } from "@/lib/db/schema";
-import { runWithDemoCurrency } from "@/lib/demo/server-currency";
+
 import {
+  authorizeOrgExportDownload,
   authorizeZipExportDownload,
   ORG_EXPORT_DOWNLOADABLE,
   USER_EXPORT_REQUEST_TYPE,
@@ -19,20 +20,7 @@ import {
 } from "@/lib/export/org-export/storage";
 import { tokenLookup } from "@/lib/security/token-hash";
 import { copenhagenToday } from "@/lib/time/copenhagen";
-import {
-  CLIENT_COLUMNS,
-  type CSVColumn,
-  convertToCSV,
-  INVOICE_COLUMNS,
-  INVOICE_LINE_COLUMNS,
-  PREPAID_COLUMNS,
-  PREPAID_USAGE_COLUMNS,
-  PROJECT_COLUMNS,
-  RATE_HISTORY_COLUMNS,
-  TASK_COLUMNS,
-  TIME_ENTRY_COLUMNS,
-} from "@/lib/utils/csv-export";
-import { generateUserDataExport } from "@/lib/utils/data-export";
+import { streamUserDataExport } from "@/lib/utils/data-export";
 
 /**
  * GET /api/data-export/[token]
@@ -87,112 +75,46 @@ export async function GET(
       );
     }
 
-    // Verify the authenticated user owns this export
-    if (exportRequest.userId !== session.user.id) {
+    // Old unscoped links cannot be safely attributed to an organisation.
+    if (
+      !exportRequest.organizationId ||
+      !(await authorizeOrgExportDownload(db, session.user.id, exportRequest)).ok
+    ) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
 
-    // Generate the export data on-the-fly
-    const exportData = await generateUserDataExport(db, exportRequest.userId);
-
-    // Mark as downloaded
-    await db
-      .update(dataExportRequests)
-      .set({
-        status: "downloaded",
-        downloadedAt: new Date(),
-      })
-      .where(eq(dataExportRequests.id, exportRequest.id));
-
-    if (exportRequest.format === "json") {
-      // Stream as JSON file
-      const jsonContent = JSON.stringify(exportData, null, 2);
-      const filename = `timetrack-data-export-${copenhagenToday()}.json`;
-
-      return new NextResponse(jsonContent, {
-        headers: {
-          "Content-Type": "application/json; charset=utf-8",
-          "Content-Disposition": `attachment; filename="${filename}"`,
+    const format = exportRequest.format === "json" ? "json" : "csv";
+    const body = streamUserDataExport(
+      db,
+      exportRequest.userId,
+      exportRequest.organizationId,
+      format,
+      session.user.email,
+    ).pipeThrough(
+      new TransformStream<Uint8Array, Uint8Array>({
+        // A failed or cancelled stream must leave the link ready for a retry.
+        async flush() {
+          await db
+            .update(dataExportRequests)
+            .set({ status: "downloaded", downloadedAt: new Date() })
+            .where(
+              and(
+                eq(dataExportRequests.id, exportRequest.id),
+                eq(dataExportRequests.status, "ready"),
+              ),
+            );
         },
-      });
-    }
-
-    // CSV format — generate a combined CSV with section headers
-    const sections: string[] = [];
-    const BOM = "\uFEFF";
-
-    const addSection = (
-      title: string,
-      data: Record<string, unknown>[],
-      columns: CSVColumn[],
-    ) => {
-      if (data.length > 0) {
-        sections.push(`\n=== ${title} ===`);
-        sections.push(
-          runWithDemoCurrency(session.user.email, () =>
-            convertToCSV(data, columns, {
-              delimiter: ";",
-              dateFormat: "danish",
-              decimalSeparator: ",",
-            }),
-          ),
-        );
-      }
-    };
-
-    addSection(
-      sharedT("sharedExport", "sections.kunder"),
-      exportData.clients,
-      CLIENT_COLUMNS,
-    );
-    addSection(
-      sharedT("sharedExport", "sections.projekter"),
-      exportData.projects,
-      PROJECT_COLUMNS,
-    );
-    addSection(
-      sharedT("sharedExport", "sections.tidsregistreringer"),
-      exportData.timeEntries,
-      TIME_ENTRY_COLUMNS,
-    );
-    addSection(
-      sharedT("sharedExport", "sections.opgaver"),
-      exportData.tasks,
-      TASK_COLUMNS,
-    );
-    addSection(
-      sharedT("sharedExport", "sections.fakturaer"),
-      exportData.invoices,
-      INVOICE_COLUMNS,
-    );
-    addSection(
-      sharedT("sharedExport", "sections.fakturaliner"),
-      exportData.invoiceLines,
-      INVOICE_LINE_COLUMNS,
-    );
-    addSection(
-      sharedT("sharedExport", "sections.klippekort"),
-      exportData.prepaidPackages,
-      PREPAID_COLUMNS,
-    );
-    addSection(
-      sharedT("sharedExport", "sections.klippekortForbrug"),
-      exportData.prepaidUsage,
-      PREPAID_USAGE_COLUMNS,
-    );
-    addSection(
-      sharedT("sharedExport", "sections.prishistorik"),
-      exportData.rateHistory,
-      RATE_HISTORY_COLUMNS,
+      }),
     );
 
-    const csvContent = BOM + sections.join("\n");
-    const filename = `timetrack-data-export-${copenhagenToday()}.csv`;
-
-    return new NextResponse(csvContent, {
+    return new NextResponse(body, {
       headers: {
-        "Content-Type": "text/csv; charset=utf-8",
-        "Content-Disposition": `attachment; filename="${filename}"`,
+        "Cache-Control": "private, no-store",
+        "Content-Type":
+          format === "json"
+            ? "application/json; charset=utf-8"
+            : "text/csv; charset=utf-8",
+        "Content-Disposition": `attachment; filename="timetrack-data-export-${copenhagenToday()}.${format}"`,
       },
     });
   } catch (error) {

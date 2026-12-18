@@ -271,7 +271,31 @@
     "trialRequestUnknown": "unbekannt",
     "trialRequestEnds": "Testphase endet",
     "trialRequestCreated": "Erstellt",
-    "trialRequestSubject": "Anfrage nach einer längeren Testphase: {user}"
+    "trialRequestSubject": "Anfrage nach einer längeren Testphase: {user}",
+    "pauseRequestTitle": "Pausenanfrage",
+    "pauseRequestSubject": "Pausenanfrage: {user}",
+    "pauseRequestMonths": "Gewünschte Pause",
+    "pauseMonthsValue": "{months, plural, one {# Monat} other {# Monate}}",
+    "pauseRequestPlan": "Tarif",
+    "pauseRequestBrand": "Marke",
+    "pauseRequestProvider": "Zahlung",
+    "pauseRequestPeriodEnd": "Nächste Verlängerung",
+    "pauseRequestHint": "Die Pause wird manuell beim Zahlungsanbieter eingerichtet. Die Kundin oder der Kunde hat eine Bestätigung erhalten.",
+    "cancellations": "Kündigungen in der Woche ({count})",
+    "noCancellations": "Keine Kündigungen mit Grund in dieser Woche.",
+    "cancellationComments": "In den eigenen Worten der Kundschaft",
+    "pauseRequests": "Pausenanfragen ({count})",
+    "reasons": {
+      "too_expensive": "Es ist zu teuer",
+      "unused": "Ich nutze es zu wenig",
+      "missing_features": "Mir fehlt etwas, das ich brauche",
+      "switched_service": "Ich wechsle zu einem anderen Tool",
+      "too_complex": "Es ist zu umständlich",
+      "low_quality": "Es funktioniert nicht gut genug",
+      "customer_service": "Der Support war nicht gut genug",
+      "other": "Anderes"
+    },
+    "pauseRequestNext": "Nächster Schritt"
   },
   "feedback": {
     "typeFeedback": "Feedback",

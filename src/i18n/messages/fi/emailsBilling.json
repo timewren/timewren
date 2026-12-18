@@ -72,7 +72,11 @@
     "footerNote": "Saat tämän viestin, koska kokeilujaksosi on päättymässä.",
     "expires": "Kokeilujaksosi päättyy: **{when}**.",
     "button": "Valitse paketti",
-    "subject": "Kokeilujaksosi päättyy {when}"
+    "subject": "Kokeilujaksosi päättyy {when}",
+    "endsOn": "Kokeilujaksosi päättyy **{date}**.",
+    "charge": "Samana päivänä veloitamme **{amount}** rekisteröimältäsi kortilta, ja tilauksesi jatkuu keskeytyksettä.",
+    "chargeManage": "Jos haluat vaihtaa tilausta tai korttia tai peruuttaa, tee se ennen sitä kohdassa Tilaus.",
+    "manageButton": "Hallinnoi tilausta"
   },
   "cancel": {
     "preview": "{brand}-tilauksesi on peruttu",

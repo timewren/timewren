@@ -27,9 +27,7 @@
     "tokenValidationStatus": "Tunnuksen vahvistus epäonnistui: palvelin vastasi {status}",
     "orgsFailed": "Organisaatioita ei voitu ladata ({status})"
   },
-  "url": {
-    "notAllowed": "Käytä osoitetta timetrack.dk, app.timetrack.dk, beta.timetrack.dk tai localhost"
-  },
+  "url": {},
   "entry": {
     "hoursPositive": "Syötä tuntimäärä, joka on suurempi kuin 0",
     "timesCannotBeRemoved": "Kellonaikoja ei voi poistaa. Muokkaa sen sijaan alkua ja loppua",

@@ -2,28 +2,25 @@ import { t } from "./i18n/core";
 /**
  * Extension Configuration
  *
- * Change API URL defaults here to switch between development and production.
- * After changing, rebuild the extension: npm run build
+ * The default server and the first-party origins come from the build's brand
+ * (src/brand/brands.ts). After changing them, rebuild: npm run build
  */
 
+import { BRAND, OTHER_BRAND_DOMAINS } from "./brand";
 import { normalizeServerAddress } from "./server-discovery";
 
 // Defaults (production)
-export const DEFAULT_WEB_APP_URL = "https://timetrack.dk";
+export const DEFAULT_WEB_APP_URL = BRAND.webAppUrl;
 export const DEFAULT_API_URL = `${DEFAULT_WEB_APP_URL}/api/trpc`;
 
 export const WEB_APP_URL = DEFAULT_WEB_APP_URL;
 let approvedOrigin: string | null = null;
 
-/** Built-in origins; custom origins additionally require a saved permission grant. */
-const ALLOWED_ORIGINS = [
-  "https://timetrack.dk",
-  "https://www.timetrack.dk",
-  // Subdomain split (app.*) + staging (beta.*) — lets the settings apiUrl
-  // field accept these first-party hosts.
-  "https://app.timetrack.dk",
-  "https://beta.timetrack.dk",
-];
+/**
+ * Built-in origins; custom origins additionally require a saved permission
+ * grant. Only the build's own brand: an account belongs to one brand.
+ */
+const ALLOWED_ORIGINS = BRAND.origins;
 
 export function isFirstPartyApiUrl(url: string): boolean {
   try {
@@ -31,6 +28,18 @@ export function isFirstPartyApiUrl(url: string): boolean {
     const origin = parsed.origin;
     return ALLOWED_ORIGINS.some(
       (allowed) => origin === allowed || origin === new URL(allowed).origin,
+    );
+  } catch {
+    return false;
+  }
+}
+
+/** Any host under another brand's Cloud domain: refused, also as a self-hosted server. */
+function isOtherBrandUrl(url: string): boolean {
+  try {
+    const host = new URL(url).hostname.replace(/\.$/, "");
+    return OTHER_BRAND_DOMAINS.some(
+      (domain) => host === domain || host.endsWith(`.${domain}`),
     );
   } catch {
     return false;
@@ -55,6 +64,7 @@ function normalizeBaseUrl(value: string): string {
       ? ""
       : url.origin;
   }
+  if (isOtherBrandUrl(normalized)) return "";
   try {
     return normalizeServerAddress(
       normalized,
@@ -68,7 +78,7 @@ function normalizeBaseUrl(value: string): string {
 export function apiBrand(apiUrl: string) {
   return /(^|\.)timewren\.com$/.test(new URL(apiUrl).hostname)
     ? "timewren"
-    : "timetrack";
+    : BRAND.id;
 }
 
 export async function resolveApiUrl(): Promise<string> {
@@ -127,6 +137,9 @@ export function validateApiUrlInput(
   const normalized = trimmed
     .replace(/\/api\/trpc\/?$/i, "")
     .replace(/\/+$/, "");
+  if (isOtherBrandUrl(normalized)) {
+    return { ok: false, error: t("errors.server.notTimeTrack") };
+  }
   if (!normalizeBaseUrl(normalized)) {
     return {
       ok: false,

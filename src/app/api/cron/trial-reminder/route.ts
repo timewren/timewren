@@ -110,7 +110,8 @@ export const GET = withCronLogging("trial-reminder", async (_request) => {
       }
       // TimeWren Cloud: kortet er registreret ved Stripe Checkout, og Stripe
       // opkræver selv ved prøvens udløb. "Vælg en plan, ellers Gratis" er
-      // forkert her. Kun når TimeWren-betalingen er slået til, og kun for
+      // forkert her; varslet med beløb og dato sendes af Stripe-webhooken
+      // (trial_will_end). Kun når TimeWren-betalingen er slået til, og kun for
       // TimeWren-organisationer: en TimeTrack-prøve med et historisk Stripe-id
       // får sin påmindelse som før.
       if (c.isTimewrenStripe && stripeTrials) {

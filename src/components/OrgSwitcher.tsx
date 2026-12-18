@@ -5,12 +5,8 @@ import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 import { FoundingCustomerBadge } from "@/components/ui/FoundingCustomerBadge";
-import {
-  authClient,
-  useActiveOrganization,
-  useListOrganizations,
-} from "@/lib/auth-client";
-import { clearPrivateCaches } from "@/lib/pwa/private-caches";
+import { useActiveOrganization, useListOrganizations } from "@/lib/auth-client";
+import { switchActiveOrganization } from "@/lib/org-switch";
 import { trpc } from "@/providers/trpc-provider";
 
 interface OrgSwitcherProps {
@@ -45,14 +41,7 @@ export function OrgSwitcher({ collapsed }: OrgSwitcherProps) {
     setSwitching(true);
     window.dispatchEvent(new Event("org-switch-start"));
     try {
-      await authClient.organization.setActive({ organizationId: orgId });
-      // Clear persisted Zustand stores that may reference entities from the
-      // previous org (projectId, clientId, etc.). The stores will reinitialise
-      // with defaults after the reload.
-      localStorage.removeItem("timer-storage");
-      localStorage.removeItem("task-preferences");
-      await clearPrivateCaches();
-      window.location.reload();
+      await switchActiveOrganization(orgId);
     } catch {
       setSwitching(false);
       window.dispatchEvent(new Event("org-switch-end"));

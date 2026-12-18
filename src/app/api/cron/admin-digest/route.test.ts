@@ -8,20 +8,35 @@ vi.mock("@/lib/cron/log-cron-run", () => ({
 
 const state = vi.hoisted(() => ({
   tables: [] as unknown[],
-  mails: [] as { billingEnabled: boolean; prepaidIntegrityOrphans: number }[],
+  mails: [] as {
+    billingEnabled: boolean;
+    prepaidIntegrityOrphans: number;
+    cancellations: {
+      reason: string | null;
+      feedback: string | null;
+      label: string;
+    }[];
+    pauseRequests: { label: string; months: number }[];
+  }[],
   execute: vi.fn(),
+  subscriptionCount: 1,
+  extraRow: {} as Record<string, unknown>,
 }));
 
 // Kædbar, afventbar db-stub der husker hvilke tabeller der blev læst.
 vi.mock("@/lib/db", () => {
   const chain = (table?: unknown) => {
     if (table) state.tables.push(table);
-    const rows = [{ count: 0, email: "admin@example.test" }];
+    const rows = Array.from(
+      { length: table === subscriptions ? state.subscriptionCount : 1 },
+      () => ({ count: 0, email: "admin@example.test", ...state.extraRow }),
+    );
     const c: Promise<unknown> & Record<string, unknown> = Object.assign(
       Promise.resolve(rows),
       { from: (t: unknown) => chain(t) } as Record<string, unknown>,
     );
-    for (const m of ["where", "orderBy", "limit", "innerJoin"]) c[m] = () => c;
+    for (const m of ["where", "orderBy", "innerJoin"]) c[m] = () => c;
+    c.limit = (n: number) => Promise.resolve(rows.slice(0, n));
     return c;
   };
   return {
@@ -33,13 +48,9 @@ vi.mock("@/lib/db", () => {
   };
 });
 vi.mock("@/lib/email/admin-digest", () => ({
-  sendAdminDigest: vi.fn(
-    async (p: {
-      stats: { billingEnabled: boolean; prepaidIntegrityOrphans: number };
-    }) => {
-      state.mails.push(p.stats);
-    },
-  ),
+  sendAdminDigest: vi.fn(async (p: { stats: (typeof state.mails)[number] }) => {
+    state.mails.push(p.stats);
+  }),
 }));
 
 import { GET } from "./route";
@@ -55,6 +66,8 @@ describe("admin-digest cron", () => {
     state.mails = [];
     state.execute.mockReset();
     state.execute.mockResolvedValue([{ count: 0 }]);
+    state.subscriptionCount = 1;
+    state.extraRow = {};
     vi.stubEnv("ALUNTA_API_KEY", "");
     vi.stubEnv("STRIPE_SECRET_KEY", "");
     vi.stubEnv("STORE_BILLING_ENABLED", "");
@@ -92,5 +105,56 @@ describe("admin-digest cron", () => {
     state.execute.mockRejectedValue(new Error("synthetic database failure"));
     await expect(run()).rejects.toThrow("synthetic database failure");
     expect(state.mails).toHaveLength(0);
+  });
+
+  it("includes the 51st cancellation and pause request in weekly totals", async () => {
+    vi.stubEnv("ALUNTA_API_KEY", "cloud-key");
+    state.subscriptionCount = 51;
+    const result = await run();
+    expect(result).toMatchObject({
+      metadata: { cancellations: 51, pauseRequests: 51 },
+    });
+    expect(state.mails[0].cancellations).toHaveLength(51);
+    expect(state.mails[0].pauseRequests).toHaveLength(51);
+  });
+
+  it("ugens opsigelser og pause-anmodninger kommer med; fritekst kun i mailen (#1292)", async () => {
+    vi.stubEnv("ALUNTA_API_KEY", "cloud-key");
+    state.extraRow = {
+      reason: "unused",
+      feedback: "hemmelig fritekst",
+      months: 2,
+      name: "Anna",
+    };
+    const log = vi.spyOn(console, "log").mockImplementation(() => {});
+    const err = vi.spyOn(console, "error").mockImplementation(() => {});
+    const res = await run();
+    expect(state.mails[0].cancellations).toEqual([
+      {
+        reason: "unused",
+        feedback: "hemmelig fritekst",
+        label: "admin@example.test",
+      },
+    ]);
+    expect(state.mails[0].pauseRequests).toEqual([
+      { label: "admin@example.test", months: 2 },
+    ]);
+    // Cron-loggens metadata får tal, aldrig kundens egne ord.
+    expect(JSON.stringify(res)).not.toContain("hemmelig");
+    expect(res).toMatchObject({
+      metadata: { cancellations: 1, pauseRequests: 1 },
+    });
+    for (const spy of [log, err]) {
+      expect(JSON.stringify(spy.mock.calls)).not.toContain("hemmelig");
+    }
+    log.mockRestore();
+    err.mockRestore();
+  });
+
+  it("uden betalingsudbyder: ingen opsigelser slås op", async () => {
+    state.extraRow = { reason: "unused", feedback: "x", months: 1 };
+    await run();
+    expect(state.mails[0].cancellations).toEqual([]);
+    expect(state.mails[0].pauseRequests).toEqual([]);
   });
 });

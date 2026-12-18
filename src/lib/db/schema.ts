@@ -1585,6 +1585,16 @@ export const subscriptions = pgTable(
     cancelAtPeriodEnd: boolean("cancel_at_period_end").default(false),
     canceledAt: timestamp("canceled_at"),
 
+    // Opsigelsesårsag (#1292): enum fra CANCELLATION_REASONS
+    // (src/lib/billing/cancellation.ts) og valgfri fritekst. Fritekst er
+    // kundens egne ord: den må aldrig i logs eller Discord, kun i admin-digest.
+    cancellationReason: varchar("cancellation_reason", { length: 40 }),
+    cancellationFeedback: text("cancellation_feedback"),
+    cancellationReasonAt: timestamp("cancellation_reason_at"),
+    // Anmodning om pause (manuel: flag + mail til administratoren, #1292).
+    pauseRequestedAt: timestamp("pause_requested_at"),
+    pauseRequestedMonths: integer("pause_requested_months"),
+
     // Promo
     promoCode: varchar("promo_code", { length: 50 }), // e.g. "EFFIHUB3"
     promoMonthsFree: integer("promo_months_free").default(0),

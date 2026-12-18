@@ -31,6 +31,7 @@ vi.mock("@/providers/trpc-provider", () => ({
           refetch: vi.fn(),
           data: {
             enabled: true,
+            organizationId: "org_a",
             trialDays: 14,
             trialEligible: true,
             seatsInUse: 1,
@@ -71,7 +72,10 @@ afterEach(() => {
   mocks.checkout.mockClear();
 });
 
-async function clickCheckout(after: () => Promise<unknown>) {
+async function clickCheckout(
+  after: () => Promise<unknown>,
+  organizationId?: string,
+) {
   const host = document.createElement("div");
   document.body.appendChild(host);
   const root = createRoot(host);
@@ -80,6 +84,7 @@ async function clickCheckout(after: () => Promise<unknown>) {
       <TimewrenBillingPanel
         afterCheckoutCreated={after}
         onContinueFree={() => {}}
+        organizationId={organizationId}
       />,
     );
   });
@@ -102,6 +107,28 @@ describe("TimewrenBillingPanel: checkout fra onboardingen", () => {
     expect(mocks.checkout.mock.invocationCallOrder[0]).toBeLessThan(
       after.mock.invocationCallOrder[0],
     );
+    act(() => root.unmount());
+  });
+
+  it("checkout bærer den organisation, opslaget viste", async () => {
+    const root = await clickCheckout(async () => undefined);
+    expect(mocks.checkout).toHaveBeenCalledWith(
+      expect.objectContaining({ organizationId: "org_a" }),
+    );
+    act(() => root.unmount());
+  });
+
+  it("viser opslaget en anden organisation end linket: ingen planer eller knapper", async () => {
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    const root = createRoot(host);
+    await act(async () => {
+      root.render(<TimewrenBillingPanel organizationId="org_b" />);
+    });
+    expect(host.querySelector('[role="alert"]')?.textContent).toContain(
+      "blockedTitle",
+    );
+    expect(host.querySelectorAll("button")).toHaveLength(0);
     act(() => root.unmount());
   });
 

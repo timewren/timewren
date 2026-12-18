@@ -2,18 +2,24 @@ import type Stripe from "stripe";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { FREE_MAX_SEATS } from "@/lib/billing/plan-gate";
 import {
+  billingCycleFromPrice,
   checkoutQuantity,
   eventBrand,
   invoiceSubscriptionRef,
   isStripeBillingBrand,
   isTimewrenStripeEnabled,
+  isTimewrenYearlyEnabled,
   safeReturnPath,
   subscriptionFieldsFromStripe,
   TIMEWREN_LOOKUP_KEYS,
   tierFromPrice,
   timewrenCheckoutParams,
+  timewrenYearlyPriceIds,
 } from "../timewren-stripe";
-import { portalConfigurationParams } from "../timewren-stripe-server";
+import {
+  portalConfigurationParams,
+  portalFeatureUpdates,
+} from "../timewren-stripe-server";
 
 /**
  * Betaling på TimeWren Cloud (docs/specs/timewren-cloud.md → "Betaling på
@@ -312,6 +318,54 @@ describe("abonnement fra Stripe", () => {
     }
   });
 
+  it("opsigelsesårsag fra portalen gemmes, både ved planlagt og endelig opsigelse (#1292)", () => {
+    const cancellation_details = {
+      comment: "Vi lukker firmaet",
+      feedback: "unused",
+      feedback_option: null,
+      reason: "cancellation_requested",
+    } as unknown as Stripe.Subscription.CancellationDetails;
+    const scheduled = subscriptionFieldsFromStripe(
+      sub({ cancel_at_period_end: true, cancellation_details }),
+      null,
+      now,
+    );
+    expect(scheduled).toMatchObject({
+      cancelAtPeriodEnd: true,
+      cancellationReason: "unused",
+      cancellationFeedback: "Vi lukker firmaet",
+      cancellationReasonAt: now,
+    });
+    const ended = subscriptionFieldsFromStripe(
+      sub({ status: "canceled", cancellation_details }),
+      null,
+      now,
+    );
+    expect(ended).toMatchObject({
+      status: "free",
+      cancellationReason: "unused",
+      cancellationFeedback: "Vi lukker firmaet",
+    });
+    // Samme årsag igen (næste synk): tidspunktet flytter sig ikke.
+    const again = subscriptionFieldsFromStripe(
+      sub({ cancel_at_period_end: true, cancellation_details }),
+      {
+        status: "active",
+        pastDueSince: null,
+        trialEndsAt: now,
+        cancellationReason: "unused",
+        cancellationFeedback: "Vi lukker firmaet",
+        cancellationReasonAt: new Date("2026-12-01T00:00:00Z"),
+      },
+      now,
+    );
+    expect(again).not.toHaveProperty("cancellationReasonAt");
+    // Ikke opsagt: kolonnerne røres ikke.
+    expect(
+      subscriptionFieldsFromStripe(sub({ cancellation_details }), null, now),
+    ).not.toHaveProperty("cancellationReason");
+  });
+
   it("incomplete: kun Stripe-id'er, ingen tier eller status", () => {
     const f = subscriptionFieldsFromStripe(
       sub({ status: "incomplete" }),
@@ -380,6 +434,68 @@ describe("brand på events", () => {
 });
 
 describe("kundeportal", () => {
+  it("eksisterende opsætning får årsagsvalg og continue_trial, ellers røres den ikke", () => {
+    const cfg = (features: unknown) =>
+      ({ features }) as unknown as Stripe.BillingPortal.Configuration;
+    const current = {
+      subscription_update: { trial_update_behavior: "continue_trial" },
+      subscription_cancel: {
+        cancellation_reason: {
+          enabled: true,
+          options: [
+            "too_expensive",
+            "unused",
+            "missing_features",
+            "switched_service",
+            "too_complex",
+            "other",
+          ],
+        },
+      },
+    };
+    expect(portalFeatureUpdates(cfg(current))).toBeNull();
+    // Opsætning fra før #1292: kun årsagsvalget tilføjes.
+    expect(
+      portalFeatureUpdates(
+        cfg({
+          ...current,
+          subscription_cancel: {
+            cancellation_reason: { enabled: false, options: [] },
+          },
+        }),
+      ),
+    ).toEqual({
+      subscription_cancel: {
+        cancellation_reason: {
+          enabled: true,
+          options: current.subscription_cancel.cancellation_reason.options,
+        },
+      },
+    });
+    // Slået til, men en årsag mangler: listen skrives igen.
+    expect(
+      portalFeatureUpdates(
+        cfg({
+          ...current,
+          subscription_cancel: {
+            cancellation_reason: { enabled: true, options: ["other"] },
+          },
+        }),
+      )?.subscription_cancel,
+    ).toBeDefined();
+    // Opsætning fra før continue_trial: kun den rettes.
+    expect(
+      portalFeatureUpdates(
+        cfg({
+          ...current,
+          subscription_update: { trial_update_behavior: "end_trial" },
+        }),
+      ),
+    ).toEqual({
+      subscription_update: { trial_update_behavior: "continue_trial" },
+    });
+  });
+
   it("skift mellem TimeWren-priserne, sæder kun på Team/Business", () => {
     const p = portalConfigurationParams(
       {
@@ -397,6 +513,18 @@ describe("kundeportal", () => {
     expect(p.features.subscription_cancel).toMatchObject({
       enabled: true,
       mode: "at_period_end",
+      // Kunden vælger en årsag i portalen (#1292); webhooken gemmer den.
+      cancellation_reason: {
+        enabled: true,
+        options: [
+          "too_expensive",
+          "unused",
+          "missing_features",
+          "switched_service",
+          "too_complex",
+          "other",
+        ],
+      },
     });
     expect(p.features.invoice_history?.enabled).toBe(true);
     expect(p.features.payment_method_update?.enabled).toBe(true);
@@ -428,5 +556,137 @@ describe("kundeportal", () => {
       },
     ]);
     expect(JSON.stringify(p)).not.toContain("timetrack");
+  });
+});
+
+const YEARLY_ENV = {
+  STRIPE_TIMEWREN_PRIVAT_YEARLY_PRICE_ID: "price_privat_y",
+  STRIPE_TIMEWREN_SOLO_YEARLY_PRICE_ID: "price_solo_y",
+  STRIPE_TIMEWREN_TEAM_YEARLY_PRICE_ID: "price_team_y",
+  STRIPE_TIMEWREN_BUSINESS_YEARLY_PRICE_ID: "price_business_y",
+};
+
+function yearlyPrice(tier: keyof typeof TIMEWREN_LOOKUP_KEYS) {
+  return {
+    id: `price_${tier}_y`,
+    lookup_key: null,
+    metadata: {},
+    product: `prod_${tier}`,
+    currency: "eur",
+    recurring: { interval: "year", interval_count: 1 },
+  } as unknown as Stripe.Price;
+}
+
+describe("årspriser fra miljøet", () => {
+  it("alle fire id'er giver årsbetaling; mangler én, er den slået fra", () => {
+    expect(timewrenYearlyPriceIds(YEARLY_ENV)).toEqual({
+      privat: "price_privat_y",
+      solo: "price_solo_y",
+      team: "price_team_y",
+      business: "price_business_y",
+    });
+    expect(isTimewrenYearlyEnabled(YEARLY_ENV)).toBe(true);
+    for (const key of Object.keys(YEARLY_ENV)) {
+      const env = { ...YEARLY_ENV, [key]: " " };
+      expect(timewrenYearlyPriceIds(env)).toBeNull();
+      expect(isTimewrenYearlyEnabled(env)).toBe(false);
+    }
+    expect(isTimewrenYearlyEnabled({})).toBe(false);
+  });
+
+  it("tier fra en årspris uden metadata: id'et fra miljøet", () => {
+    expect(tierFromPrice(yearlyPrice("team"), YEARLY_ENV)).toBe("team");
+    expect(tierFromPrice(yearlyPrice("business"), YEARLY_ENV)).toBe("business");
+    // Uden miljøet kendes prisen ikke (ingen lookup_key, ingen metadata).
+    expect(tierFromPrice(yearlyPrice("team"), {})).toBeNull();
+  });
+
+  it("årskunder mappes stadig, når salget slukkes ved at fjerne én pris", () => {
+    // Uden Solo-årsprisen er årsbetaling skjult, men eksisterende
+    // Team-/Business-årskunder skal stadig få den rigtige tier.
+    const env = { ...YEARLY_ENV, STRIPE_TIMEWREN_SOLO_YEARLY_PRICE_ID: "" };
+    expect(isTimewrenYearlyEnabled(env)).toBe(false);
+    expect(tierFromPrice(yearlyPrice("team"), env)).toBe("team");
+    expect(tierFromPrice(yearlyPrice("business"), env)).toBe("business");
+    expect(tierFromPrice(yearlyPrice("solo"), env)).toBeNull();
+  });
+
+  it("abonnement på en årspris: billingCycle yearly og tier fra miljøet", () => {
+    for (const [k, v] of Object.entries(YEARLY_ENV)) process.env[k] = v;
+    try {
+      const f = subscriptionFieldsFromStripe(
+        sub({
+          tier: "solo",
+          // Planskift i portalen: abonnementets metadata siger stadig solo.
+          items: {
+            data: [
+              {
+                id: "si_1",
+                price: yearlyPrice("team"),
+                quantity: 3,
+                current_period_start: 1_800_000_000,
+                current_period_end: 1_831_536_000,
+              },
+            ],
+          } as unknown as Stripe.Subscription["items"],
+        }),
+        null,
+      );
+      expect(f).toMatchObject({
+        planTier: "team",
+        billingCycle: "yearly",
+        seatCount: 3,
+        stripePriceId: "price_team_y",
+      });
+    } finally {
+      for (const k of Object.keys(YEARLY_ENV)) delete process.env[k];
+    }
+  });
+
+  it("månedspris: billingCycle monthly", () => {
+    const f = subscriptionFieldsFromStripe(sub({ tier: "solo" }), null);
+    expect(f.billingCycle).toBe("monthly");
+    expect(billingCycleFromPrice(yearlyPrice("solo"))).toBe("yearly");
+    expect(billingCycleFromPrice(price("solo"))).toBe("monthly");
+  });
+
+  it("kundeportalen tilbyder både måneds- og årspriser på samme produkt", () => {
+    const p = portalConfigurationParams(
+      {
+        privat: price("privat"),
+        solo: price("solo"),
+        team: price("team"),
+        business: price("business"),
+      },
+      "https://timewren.com",
+      {
+        privat: yearlyPrice("privat"),
+        solo: yearlyPrice("solo"),
+        team: yearlyPrice("team"),
+        business: yearlyPrice("business"),
+      },
+    );
+    expect(p.features.subscription_update?.products).toEqual([
+      {
+        product: "prod_privat",
+        prices: ["price_privat", "price_privat_y"],
+        adjustable_quantity: { enabled: false },
+      },
+      {
+        product: "prod_solo",
+        prices: ["price_solo", "price_solo_y"],
+        adjustable_quantity: { enabled: false },
+      },
+      {
+        product: "prod_team",
+        prices: ["price_team", "price_team_y"],
+        adjustable_quantity: { enabled: true, minimum: 2, maximum: 25 },
+      },
+      {
+        product: "prod_business",
+        prices: ["price_business", "price_business_y"],
+        adjustable_quantity: { enabled: true, minimum: 5, maximum: 50 },
+      },
+    ]);
   });
 });

@@ -27,9 +27,7 @@
     "tokenValidationStatus": "Tokenvalideringen misslyckades: servern svarade {status}",
     "orgsFailed": "Kunde inte ladda organisationer ({status})"
   },
-  "url": {
-    "notAllowed": "Använd timetrack.dk, app.timetrack.dk, beta.timetrack.dk eller localhost"
-  },
+  "url": {},
   "entry": {
     "hoursPositive": "Ange ett antal timmar större än 0",
     "timesCannotBeRemoved": "Tiderna kan inte tas bort. Redigera start och slut i stället",

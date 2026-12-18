@@ -28,7 +28,6 @@
     "orgsFailed": "Kunne ikke hente organisationer ({status})"
   },
   "url": {
-    "notAllowed": "Brug timetrack.dk, app.timetrack.dk, beta.timetrack.dk eller localhost",
     "invalid": "Brug en gyldig HTTPS-adresse uden sti eller brugernavn"
   },
   "entry": {

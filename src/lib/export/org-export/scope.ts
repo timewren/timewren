@@ -3,7 +3,7 @@
  * databaseforbindelse, så scopingen kan testes med `.toSQL()`-lignende
  * rendering (se scope.test.ts).
  */
-import { eq, getTableColumns, type SQL, sql } from "drizzle-orm";
+import { and, eq, getTableColumns, isNull, type SQL, sql } from "drizzle-orm";
 import type { AnyPgColumn, PgTable } from "drizzle-orm/pg-core";
 import { members, organizations, users } from "@/lib/db/schema";
 import { ORG_EXPORT_TABLES, type OrgExportTable } from "./registry";
@@ -47,7 +47,10 @@ export function scopeCondition(
         return eq(orgCol, scope.orgId);
       }
       const userCol = column(entry.table, "userId");
-      return userCol ? eq(userCol, scope.userId) : null;
+      const orgCol = column(entry.table, "organizationId");
+      return userCol && orgCol
+        ? (and(eq(userCol, scope.userId), isNull(orgCol)) ?? null)
+        : null;
     }
 
     case "parent": {

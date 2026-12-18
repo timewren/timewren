@@ -34,6 +34,7 @@ import { NewLoginEmail } from "./NewLoginEmail";
 import { OrganizationInviteEmail } from "./OrganizationInviteEmail";
 import { PasswordChangedEmail } from "./PasswordChangedEmail";
 import { PasswordResetEmail } from "./PasswordResetEmail";
+import { PauseRequestedEmail } from "./PauseRequestedEmail";
 import { PaymentFailedEmail } from "./PaymentFailedEmail";
 import { PaymentReminderEmail } from "./PaymentReminderEmail";
 import { PortalInvitationEmail } from "./PortalInvitationEmail";
@@ -44,6 +45,7 @@ import { SignupPasswordEmail } from "./SignupPasswordEmail";
 import { TaskNotificationEmail } from "./TaskNotificationEmail";
 import { TimesheetNotificationEmail } from "./TimesheetNotificationEmail";
 import { TrialEndingEmail } from "./TrialEndingEmail";
+import { TrialExpiredEmail } from "./TrialExpiredEmail";
 import { TwoFactorCodeEmail } from "./TwoFactorCodeEmail";
 import { UnbilledReminderEmail } from "./UnbilledReminderEmail";
 import { VerificationEmail } from "./VerificationEmail";
@@ -251,6 +253,10 @@ const FIXTURES: Record<string, Fixture> = {
     { userName: "Test", changedAt: at },
   ],
   PasswordResetEmail: [PasswordResetEmail, { userName: "Test", resetUrl: url }],
+  PauseRequestedEmail: [
+    PauseRequestedEmail,
+    { userName: "Test", months: 2, subscriptionUrl: url },
+  ],
   PaymentFailedEmail: [
     PaymentFailedEmail,
     { userName: "Test", amountDue: "79,00 kr", billingPortalUrl: url },
@@ -354,6 +360,17 @@ const FIXTURES: Record<string, Fixture> = {
   TrialEndingEmail: [
     TrialEndingEmail,
     { userName: "Test", daysRemaining: 3, upgradeUrl: url },
+  ],
+  TrialExpiredEmail: [
+    TrialExpiredEmail,
+    {
+      userName: "Test",
+      upgradeUrl: url,
+      pausedMembers: ["Bo"],
+      activeClients: 3,
+      maxSeats: 3,
+      maxActiveClients: 3,
+    },
   ],
   TwoFactorCodeEmail: [
     TwoFactorCodeEmail,

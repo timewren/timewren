@@ -28,7 +28,6 @@
     "orgsFailed": "Could not load organisations ({status})"
   },
   "url": {
-    "notAllowed": "Use timetrack.dk, app.timetrack.dk, beta.timetrack.dk or localhost",
     "invalid": "Use a valid HTTPS address without a path or username"
   },
   "entry": {

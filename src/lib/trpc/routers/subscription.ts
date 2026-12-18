@@ -1,7 +1,7 @@
 // Subscriptions are org-scoped (with userId fallback for legacy/personal accounts)
 
 import { TRPCError } from "@trpc/server";
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, isNull, lt, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { toIntlLocale } from "@/i18n/format-locale";
 import { st, tr } from "@/i18n/server-text";
@@ -13,9 +13,23 @@ import {
   isOwnAluntaInvoice,
   toInvoiceHistoryItem,
 } from "@/lib/billing/alunta-invoice";
-import { assertCheckoutAvailable } from "@/lib/billing/assert-checkout";
+import {
+  assertCheckoutAvailable,
+  assertSameOrganization,
+} from "@/lib/billing/assert-checkout";
 import { isBillingEnabled } from "@/lib/billing/billing-enabled";
 import { billingProviderForBrand } from "@/lib/billing/brand-billing";
+import {
+  CLEARED_CANCELLATION_FIELDS,
+  type PauseMonths,
+} from "@/lib/billing/cancellation";
+import {
+  cancelInputSchema,
+  cancellationReasonFields,
+  canRequestPause,
+  pauseInputSchema,
+  requestSubscriptionPause,
+} from "@/lib/billing/cancellation-flow";
 import { resolveActiveSubscription } from "@/lib/billing/governing-subscription";
 import {
   countActiveClients,
@@ -50,7 +64,10 @@ import {
   totalPriceForTierSeats,
 } from "@/lib/config";
 import { invoices, subscriptions, timeEntries, users } from "@/lib/db/schema";
-import { sendCancellationConfirmedEmail } from "@/lib/email/billing";
+import {
+  sendCancellationConfirmedEmail,
+  sendPauseRequestedEmail,
+} from "@/lib/email/billing";
 import { resolveMailBrand } from "@/lib/email/mail-brand";
 import { getRecipientLocale } from "@/lib/email/recipient-locale";
 import {
@@ -267,7 +284,20 @@ export const subscriptionRouter = router({
         : false;
 
     return {
-      ...subscription,
+      // Only expose dashboard fields. Cancellation feedback is admin-only.
+      id: subscription.id,
+      organizationId: ctx.orgId ?? null,
+      status: subscription.status,
+      planTier: subscription.planTier,
+      billingCycle: subscription.billingCycle,
+      seatCount: subscription.seatCount,
+      trialEndsAt,
+      cancelAtPeriodEnd: subscription.cancelAtPeriodEnd,
+      currentPeriodEnd: subscription.currentPeriodEnd,
+      pastDueSince: subscription.pastDueSince,
+      storeProvider: subscription.storeProvider,
+      storeStatus: subscription.storeStatus,
+      hasAluntaSubscription: !!subscription.aluntaSubscriptionId,
       trialDaysRemaining,
       isTrialExpired,
       isFree,
@@ -738,76 +768,191 @@ export const subscriptionRouter = router({
       return { success: true };
     }),
 
-  // Cancel subscription (at period end)
-  cancel: orgAdminProcedure.mutation(async ({ ctx }) => {
-    const userId = ctx.session.user.id;
+  // Cancel subscription (at period end). Årsag og fritekst (#1292) er
+  // valgfrie, så ældre klienter kan opsige uden. Friteksten logges aldrig.
+  cancel: orgAdminProcedure
+    .input(cancelInputSchema)
+    .mutation(async ({ ctx, input }) => {
+      const userId = ctx.session.user.id;
+      const now = new Date();
 
-    const subscription = await resolveActiveSubscription(
-      ctx.db,
-      ctx.orgId,
-      userId,
-    );
+      const subscription = await resolveActiveSubscription(
+        ctx.db,
+        ctx.orgId,
+        userId,
+      );
 
-    assertNotStoreManaged(subscription);
-    if (!subscription?.aluntaSubscriptionId) {
-      throw new Error(await tr("serverErrors", "subscription.noActive"));
-    }
+      assertNotStoreManaged(subscription);
+      if (!subscription?.aluntaSubscriptionId) {
+        throw new Error(await tr("serverErrors", "subscription.noActive"));
+      }
 
-    await alunta.subscriptions.cancel(subscription.aluntaSubscriptionId);
+      await alunta.subscriptions.cancel(subscription.aluntaSubscriptionId);
 
-    await ctx.db
-      .update(subscriptions)
-      .set({
-        cancelAtPeriodEnd: true,
-        canceledAt: new Date(),
-        updatedAt: new Date(),
-      })
-      .where(eq(subscriptions.id, subscription.id));
+      await ctx.db
+        .update(subscriptions)
+        .set({
+          cancelAtPeriodEnd: true,
+          canceledAt: now,
+          updatedAt: now,
+          ...cancellationReasonFields(input, now),
+        })
+        .where(eq(subscriptions.id, subscription.id));
 
-    // Send cancellation confirmation email
-    try {
+      // Send cancellation confirmation email
+      try {
+        const user = await ctx.db.query.users.findFirst({
+          where: eq(users.id, userId),
+          columns: { email: true, name: true },
+        });
+
+        if (user?.email) {
+          const mb = await resolveMailBrand({ userId });
+          const mailLocale = await getRecipientLocale({
+            userId,
+            fallback: mb?.locale,
+          });
+          const endDate = subscription.currentPeriodEnd
+            ? new Date(subscription.currentPeriodEnd).toLocaleDateString(
+                toIntlLocale(mailLocale),
+                {
+                  day: "numeric",
+                  month: "long",
+                  year: "numeric",
+                  timeZone: "Europe/Copenhagen",
+                },
+              )
+            : await tr(
+                "serverMisc",
+                "mailFallbacks.endOfPeriod",
+                undefined,
+                mailLocale,
+              );
+
+          await sendCancellationConfirmedEmail({
+            to: user.email,
+            userName: user.name || "bruger",
+            endDate,
+            reactivateUrl: `${mb?.appUrl ?? getAppUrl()}/dashboard/settings/subscription`,
+            userId,
+          });
+        }
+      } catch (err) {
+        console.error("Failed to send cancellation email:", err);
+      }
+
+      return { success: true };
+    }),
+
+  // Anmodning om pause i 1-2 måneder i stedet for at opsige (#1292). Ingen
+  // ændring hos Alunta eller Stripe: et flag på abonnementet og en mail til
+  // administratoren, der sætter pausen op manuelt. Kunden får en kvittering.
+  requestPause: orgAdminProcedure
+    .input(pauseInputSchema)
+    .mutation(async ({ ctx, input }) => {
+      await assertSameOrganization(input.organizationId, ctx.orgId);
+      const userId = ctx.session.user.id;
+      const brand = await accountBrand(ctx.db, userId);
+      const subscription = await resolveActiveSubscription(
+        ctx.db,
+        ctx.orgId,
+        userId,
+        { stripe: isStripeBillingBrand(brand) },
+      );
+      if (
+        !subscription ||
+        !canRequestPause(subscription, {
+          stripe: isStripeBillingBrand(brand),
+        })
+      ) {
+        throw new TRPCError({
+          code: "PRECONDITION_FAILED",
+          message: await tr("serverErrors", "subscription.noActive"),
+        });
+      }
       const user = await ctx.db.query.users.findFirst({
         where: eq(users.id, userId),
         columns: { email: true, name: true },
       });
-
-      if (user?.email) {
-        const mb = await resolveMailBrand({ userId });
-        const mailLocale = await getRecipientLocale({
-          userId,
-          fallback: mb?.locale,
-        });
-        const endDate = subscription.currentPeriodEnd
-          ? new Date(subscription.currentPeriodEnd).toLocaleDateString(
-              toIntlLocale(mailLocale),
-              {
-                day: "numeric",
-                month: "long",
-                year: "numeric",
-                timeZone: "Europe/Copenhagen",
-              },
-            )
-          : await tr(
-              "serverMisc",
-              "mailFallbacks.endOfPeriod",
-              undefined,
-              mailLocale,
-            );
-
-        await sendCancellationConfirmedEmail({
-          to: user.email,
-          userName: user.name || "bruger",
-          endDate,
-          reactivateUrl: `${mb?.appUrl ?? getAppUrl()}/dashboard/settings/subscription`,
-          userId,
-        });
+      if (!user?.email) {
+        throw new Error(await tr("serverErrors", "common.userNotFound"));
       }
-    } catch (err) {
-      console.error("Failed to send cancellation email:", err);
-    }
+      const recipient = getFeedbackRecipient();
+      if (!recipient) {
+        throw new Error(await tr("serverErrors", "subscription.requestFailed"));
+      }
+      const previous = {
+        pauseRequestedAt: subscription.pauseRequestedAt ?? null,
+        pauseRequestedMonths: subscription.pauseRequestedMonths ?? null,
+      };
 
-    return { success: true };
-  }),
+      return requestSubscriptionPause(input.months as PauseMonths, {
+        now: new Date(),
+        claim: async ({ months, now, since }) => {
+          const claimed = await ctx.db
+            .update(subscriptions)
+            .set({
+              pauseRequestedAt: now,
+              pauseRequestedMonths: months,
+              updatedAt: now,
+            })
+            .where(
+              and(
+                eq(subscriptions.id, subscription.id),
+                or(
+                  isNull(subscriptions.pauseRequestedAt),
+                  lt(subscriptions.pauseRequestedAt, since),
+                ),
+              ),
+            )
+            .returning({ id: subscriptions.id });
+          return claimed.length > 0;
+        },
+        release: async (now) => {
+          await ctx.db
+            .update(subscriptions)
+            .set(previous)
+            .where(
+              and(
+                eq(subscriptions.id, subscription.id),
+                eq(subscriptions.pauseRequestedAt, now),
+              ),
+            );
+        },
+        notifyAdmin: async (months) => {
+          try {
+            await sendPauseRequestAdminEmail({
+              recipient,
+              user,
+              userId,
+              brand,
+              stripeBilling: isStripeBillingBrand(brand),
+              months,
+              subscription,
+            });
+          } catch {
+            console.error("Failed to send pause request to admin", {
+              subscriptionId: subscription.id,
+            });
+            throw new Error(
+              await tr("serverErrors", "subscription.requestFailed"),
+            );
+          }
+        },
+        notifyCustomer: async (months) => {
+          const mb = await resolveMailBrand({ userId });
+          await sendPauseRequestedEmail({
+            to: user.email,
+            userName: user.name || user.email,
+            months,
+            subscriptionUrl: `${mb?.appUrl ?? getAppUrl()}/dashboard/settings/subscription`,
+            userId,
+          });
+        },
+        logError: (message) =>
+          console.error(message, { subscriptionId: subscription.id }),
+      });
+    }),
 
   // Reactivate canceled subscription
   reactivate: orgAdminProcedure.mutation(async ({ ctx }) => {
@@ -831,6 +976,9 @@ export const subscriptionRouter = router({
       .set({
         cancelAtPeriodEnd: false,
         canceledAt: null,
+        // Genaktiveret: opsigelsen tæller ikke længere i admin-digesten, og
+        // en senere opsigelse får sit eget tidspunkt (#1292).
+        ...CLEARED_CANCELLATION_FIELDS,
         updatedAt: new Date(),
       })
       .where(eq(subscriptions.id, subscription.id));
@@ -1173,3 +1321,91 @@ export const subscriptionRouter = router({
     }
   }),
 });
+
+/**
+ * Mail til administratoren om en pause-anmodning (#1292), i samme form som
+ * anmodningen om længere prøveperiode. Kun tekniske felter og kundens
+ * kontaktoplysninger; ingen fritekst.
+ */
+async function sendPauseRequestAdminEmail(args: {
+  recipient: string;
+  user: { email: string; name: string | null };
+  userId: string;
+  brand: string;
+  /** Brandet faktureres via Stripe (TimeWren); ellers Alunta. */
+  stripeBilling: boolean;
+  months: number;
+  subscription: {
+    planTier: string | null;
+    billingCycle: string | null;
+    currentPeriodEnd: Date | null;
+    aluntaSubscriptionId: string | null;
+    stripeSubscriptionId: string | null;
+  };
+}) {
+  const [
+    { resend, DEFAULT_FROM_EMAIL },
+    { renderEmail },
+    { AdminNotificationEmail },
+    react,
+    { mailT },
+  ] = await Promise.all([
+    import("@/lib/resend"),
+    import("@/lib/email/render-email"),
+    import("@/components/email/AdminNotificationEmail"),
+    import("react"),
+    import("@/lib/email/locale"),
+  ]);
+  const { recipient, user, userId, subscription: sub } = args;
+  // Mailen går til administratoren: administratorens sprog.
+  const adminLocale = await getRecipientLocale({ email: recipient });
+  const mt = mailT("emailsReports", adminLocale);
+  // Udbyderen følger brandet; på TimeTrack er et Stripe-id historisk.
+  const provider = args.stripeBilling
+    ? `Stripe (${sub.stripeSubscriptionId})`
+    : `Alunta (${sub.aluntaSubscriptionId})`;
+  const { html, text } = await renderEmail(
+    react.createElement(AdminNotificationEmail, {
+      locale: adminLocale,
+      eventTitle: mt("admin.pauseRequestTitle"),
+      rows: [
+        {
+          label: mt("admin.trialRequestUser"),
+          value: `${user.name || mt("admin.trialRequestNoName")} (${user.email})`,
+        },
+        { label: mt("admin.trialRequestUserId"), value: userId },
+        {
+          label: mt("admin.pauseRequestMonths"),
+          value: mt("admin.pauseMonthsValue", { months: args.months }),
+        },
+        {
+          label: mt("admin.pauseRequestPlan"),
+          value: `${sub.planTier ?? mt("admin.trialRequestUnknown")}, ${sub.billingCycle ?? ""}`,
+        },
+        { label: mt("admin.pauseRequestBrand"), value: args.brand },
+        { label: mt("admin.pauseRequestProvider"), value: provider },
+        {
+          label: mt("admin.pauseRequestPeriodEnd"),
+          value: sub.currentPeriodEnd
+            ? new Date(sub.currentPeriodEnd).toLocaleDateString(
+                toIntlLocale(adminLocale),
+                { timeZone: "Europe/Copenhagen" },
+              )
+            : mt("admin.trialRequestUnknown"),
+        },
+        {
+          label: mt("admin.pauseRequestNext"),
+          value: mt("admin.pauseRequestHint"),
+        },
+      ],
+    }),
+  );
+  const result = await resend.emails.send({
+    from: DEFAULT_FROM_EMAIL,
+    to: recipient,
+    subject: mt("admin.pauseRequestSubject", { user: user.name || user.email }),
+    html,
+    text,
+  });
+  if (result.error) throw new Error("Resend API error");
+}

@@ -13,6 +13,7 @@
  *
  * Skriver også src/lib/og/timewren-og-svg.ts, som /opengraph-image bruger,
  * når brandet er timewren.
+ * Og browserudvidelsens ikoner i browser-extension/public/icons-timewren/.
  */
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -184,7 +185,7 @@ files["wordmark.svg"] = wordmarkSvg({ mark: C.wren, text: C.ink });
 files["wordmark-light.svg"] = wordmarkSvg({ mark: C.lichen, text: C.lichen });
 
 /** Mærket centreret i et kvadrat på flade; `fill` = mærkets andel af siden. */
-function iconSvg(size, { bg, fill, radius = 0, body = C.wren }) {
+function iconSvg(size, { bg, fill, radius = 0, body = C.wren, tail = body }) {
   const k = (size * fill) / Math.max(MARK_BOX.w, MARK_BOX.h);
   const x = size / 2 - (MARK_BOX.x + MARK_BOX.w / 2) * k;
   const y = size / 2 - (MARK_BOX.y + MARK_BOX.h / 2) * k;
@@ -193,7 +194,7 @@ function iconSvg(size, { bg, fill, radius = 0, body = C.wren }) {
     size,
     size,
     `<rect width="${size}" height="${size}" rx="${r2(size * radius)}" fill="${bg}"/>` +
-      `<g transform="translate(${r2(x)} ${r2(y)}) scale(${r2(k * 1000) / 1000})">${markShapes({ body })}</g>`,
+      `<g transform="translate(${r2(x)} ${r2(y)}) scale(${r2(k * 1000) / 1000})">${markShapes({ body, tail })}</g>`,
   );
 }
 
@@ -349,6 +350,36 @@ await flat(
   640,
   "github-social-preview.png",
 );
+
+// Browserudvidelsens ikoner (browser-extension/public/icons-timewren/), med
+// samme filnavne som TimeTracks i public/icons/, så koden er fælles. Hvile:
+// mærket på Lichen. Timeren kører: Thicket-flade, Lichen-krop og halen
+// (viseren) i Dawn, kittets aktive tilstand. tt-ikon*.svg er popup'ens logo
+// (BrandIcon); Lichen-fladen står også på det mørke tema.
+const extOut = join(root, "browser-extension", "public", "icons-timewren");
+mkdirSync(extOut, { recursive: true });
+const EXT_ICON = { bg: C.lichen, fill: 0.8, radius: 0.22 };
+const EXT_RUNNING = {
+  bg: C.thicket,
+  fill: 0.8,
+  radius: 0.22,
+  body: C.lichen,
+  tail: C.dawn,
+};
+for (const size of [16, 32, 48, 128]) {
+  for (const [name, opts] of [
+    [`icon-${size}.png`, EXT_ICON],
+    [`icon-running-${size}.png`, EXT_RUNNING],
+  ]) {
+    await sharp(Buffer.from(iconSvg(size, opts)), { density: 72 * 4 })
+      .resize(size, size)
+      .png({ compressionLevel: 9 })
+      .toFile(join(extOut, name));
+  }
+}
+const extLogo = iconSvg(32, EXT_ICON).replace("<svg ", '<svg role="img" ');
+writeFileSync(join(extOut, "tt-ikon.svg"), extLogo);
+writeFileSync(join(extOut, "tt-ikon-moerk.svg"), extLogo);
 
 // OG-billedet til /opengraph-image (satori/resvg tegner SVG'en som <img>).
 writeFileSync(

@@ -1319,6 +1319,36 @@ pre.code {
   display: none;
 }
 
+/* Måned/år-vælger: samme mønster som valutavælgeren, kun med årspriser i
+   miljøet. Måned er valgt fra start; uden :has viser browseren begge. */
+
+.interval .save {
+  margin-inline-start: 0.375rem;
+  font-style: normal;
+  font-weight: 500;
+}
+
+.plan.cloud:has(#interval-month:checked) [data-interval="year"],
+.plan.cloud:has(#interval-year:checked) [data-interval="month"] {
+  display: none;
+}
+
+/* En knap pr. plan, der forvælger planen i onboardingen. */
+
+.plan-cta {
+  display: block;
+  margin-top: 0.5rem;
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+/* biome-ignore lint/style/noDescendingSpecificity: kun links i planrækken, andre containere end de tidligere a-regler */
+.plan-cta a {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+}
+
 .note {
   margin-top: 2.5rem;
   color: var(--muted);

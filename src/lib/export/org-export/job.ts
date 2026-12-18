@@ -126,6 +126,10 @@ export async function processOrgExports(
     // Rollen tjekkes igen. Organisations-eksporten kræver stadig ejer eller
     // administrator (en administrator kan være sat ned siden bestillingen).
     // Bruger-eksporten kræver bare, at man stadig er medlem, uanset rolle.
+    if (!isUserExport && !request.organizationId)
+      throw new Error(
+        await tr("serverExports", "readme.notOwnerAnymore", undefined, locale),
+      );
     if (request.organizationId) {
       const role = await getOrgRole(db, request.userId, request.organizationId);
       if (isUserExport) {

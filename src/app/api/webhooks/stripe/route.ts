@@ -25,6 +25,7 @@ import { generateLicenseKey } from "@/lib/desktop-auth";
 import {
   sendCancellationConfirmedEmail,
   sendPaymentFailedEmail,
+  sendTrialEndingEmail,
 } from "@/lib/email/billing";
 import { sendLicenseKeyEmail } from "@/lib/email/desktop-license";
 import { mailBrandFor } from "@/lib/email/mail-brand";
@@ -46,9 +47,11 @@ import { captureRouteError } from "@/lib/utils/sentry";
  * 3. Subscribe to: checkout.session.completed, customer.subscription.updated,
  *    customer.subscription.deleted, charge.refunded
  * 4. TimeWren Cloud (events with metadata.brand=timewren, see
- *    lib/billing/timewren-stripe-webhook.ts) also needs these three added to
- *    the SAME endpoint: customer.subscription.created, invoice.paid,
- *    invoice.payment_failed. Without them the payment-failed mail never fires.
+ *    lib/billing/timewren-stripe-webhook.ts) also needs these four added to
+ *    the SAME endpoint: customer.subscription.created,
+ *    customer.subscription.trial_will_end, invoice.paid,
+ *    invoice.payment_failed. Without them the payment-failed mail and the
+ *    notice before the trial charges the card never fire.
  */
 
 function getStripe(): Stripe {
@@ -236,6 +239,14 @@ function timewrenDeps(stripe: Stripe): TimewrenWebhookDeps {
           : "",
       });
     },
+    previewNextInvoiceAmount: async (subscription) =>
+      (await stripe.invoices.createPreview({ subscription })).amount_due,
+    sendTrialEnding: ({ amountCents, trialEnd, manageUrl, ...args }) =>
+      sendTrialEndingEmail({
+        ...args,
+        upgradeUrl: manageUrl,
+        charge: { amountCents, endsAt: trialEnd },
+      }),
     appUrl: mb.appUrl,
     formatAmount: (cents) => formatEur(cents),
   };

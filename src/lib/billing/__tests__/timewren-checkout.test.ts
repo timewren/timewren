@@ -1,5 +1,5 @@
 import type Stripe from "stripe";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 /**
  * Checkout og kundeportal for TimeWren Cloud mod en falsk Stripe: kunden
@@ -15,6 +15,7 @@ vi.mock("../seat-usage", () => ({
   countSeatUsage: async () => ({ ...seatUsage }),
 }));
 
+import { OFFERED_CANCELLATION_REASONS } from "../cancellation";
 import {
   createTimewrenCheckout,
   createTimewrenPortal,
@@ -24,6 +25,43 @@ import {
 import { resetTimewrenStripeCache } from "../timewren-stripe-server";
 
 const TIERS = ["privat", "solo", "team", "business"] as const;
+const MONTHLY_CENTS = { privat: 400, solo: 1100, team: 700, business: 900 };
+
+/** En årspris som Mads opretter den: 10 x månedsprisen, pr. år, EUR. */
+function yearlyPrice(id: string, over: Record<string, unknown> = {}) {
+  const tier = id.replace(/^price_|_y$/g, "") as (typeof TIERS)[number];
+  return {
+    id,
+    active: true,
+    lookup_key: null,
+    currency: "eur",
+    type: "recurring",
+    recurring: { interval: "year", interval_count: 1 },
+    unit_amount: MONTHLY_CENTS[tier] * 10,
+    tax_behavior: "exclusive",
+    product: `prod_${tier}`,
+    metadata: {},
+    ...over,
+  };
+}
+
+const YEARLY_ENV = {
+  STRIPE_TIMEWREN_PRIVAT_YEARLY_PRICE_ID: "price_privat_y",
+  STRIPE_TIMEWREN_SOLO_YEARLY_PRICE_ID: "price_solo_y",
+  STRIPE_TIMEWREN_TEAM_YEARLY_PRICE_ID: "price_team_y",
+  STRIPE_TIMEWREN_BUSINESS_YEARLY_PRICE_ID: "price_business_y",
+};
+
+function stubYearly() {
+  for (const [k, v] of Object.entries(YEARLY_ENV)) vi.stubEnv(k, v);
+}
+
+const configuredCancellation = {
+  cancellation_reason: {
+    enabled: true,
+    options: [...OFFERED_CANCELLATION_REASONS],
+  },
+};
 
 function fakeStripe() {
   return {
@@ -34,9 +72,12 @@ function fakeStripe() {
           lookup_key: `timewren_${t}_monthly_eur`,
           currency: "eur",
           product: `prod_${t}`,
+          unit_amount: MONTHLY_CENTS[t],
+          tax_behavior: "exclusive",
           metadata: { brand: "timewren", plan_tier: t },
         })),
       })),
+      retrieve: vi.fn(async (id: string) => yearlyPrice(id)),
     },
     customers: {
       create: vi.fn(async (_p: unknown, _o?: unknown) => ({ id: "cus_new" })),
@@ -66,7 +107,12 @@ function fakeStripe() {
               id: "bpc_tw",
               metadata: { brand: "timewren" },
               features: {
+                subscription_cancel: configuredCancellation,
                 subscription_update: {
+                  products: TIERS.map((t) => ({
+                    product: `prod_${t}`,
+                    prices: [`price_${t}`],
+                  })),
                   trial_update_behavior: "continue_trial",
                 },
               },
@@ -119,6 +165,10 @@ beforeEach(() => {
   stripe = fakeStripe();
   updates.length = 0;
   seatUsage.total = 1;
+});
+
+afterEach(() => {
+  vi.unstubAllEnvs();
 });
 
 function base() {
@@ -499,7 +549,7 @@ describe("createTimewrenPortal", () => {
     expect(stripe.billingPortal.configurations.create).not.toHaveBeenCalled();
   });
 
-  it("ældre opsætning uden continue_trial rettes, så prøven bevares", async () => {
+  it("ældre opsætning uden continue_trial og årsagsvalg rettes (#1292)", async () => {
     stripe.billingPortal.configurations.list.mockResolvedValueOnce({
       data: [{ id: "bpc_tw", metadata: { brand: "timewren" } }],
     });
@@ -512,7 +562,28 @@ describe("createTimewrenPortal", () => {
       "bpc_tw",
       {
         features: {
-          subscription_update: { trial_update_behavior: "continue_trial" },
+          subscription_update: {
+            trial_update_behavior: "continue_trial",
+            products: TIERS.map((t) =>
+              expect.objectContaining({
+                product: `prod_${t}`,
+                prices: [`price_${t}`],
+              }),
+            ),
+          },
+          subscription_cancel: {
+            cancellation_reason: {
+              enabled: true,
+              options: [
+                "too_expensive",
+                "unused",
+                "missing_features",
+                "switched_service",
+                "too_complex",
+                "other",
+              ],
+            },
+          },
         },
       },
     );
@@ -526,5 +597,228 @@ describe("createTimewrenPortal", () => {
         sub: freeRow,
       }),
     ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+  });
+});
+
+describe("createTimewrenCheckout: årsbetaling", () => {
+  function sessionParams() {
+    return stripe.checkout.sessions.create.mock.calls[0]?.[0] as
+      | Stripe.Checkout.SessionCreateParams
+      | undefined;
+  }
+
+  it("år: årsprisen fra miljøet, med prøve og sæder som ved måned", async () => {
+    stubYearly();
+    seatUsage.total = 3;
+    await checkout({
+      ...base(),
+      sub: freeRow,
+      tier: "team",
+      interval: "year",
+    });
+    expect(stripe.prices.retrieve).toHaveBeenCalledWith("price_team_y");
+    expect(sessionParams()).toMatchObject({
+      line_items: [{ price: "price_team_y", quantity: 3 }],
+      subscription_data: { trial_period_days: 14 },
+    });
+  });
+
+  it("måned er standard, også når årspriserne er sat op", async () => {
+    stubYearly();
+    await checkout({ ...base(), sub: freeRow, tier: "solo" });
+    expect(sessionParams()?.line_items).toEqual([
+      { price: "price_solo", quantity: 1 },
+    ]);
+    await checkout({
+      ...base(),
+      sub: freeRow,
+      tier: "solo",
+      interval: "month",
+    });
+    expect(
+      (
+        stripe.checkout.sessions.create.mock.calls[1]?.[0] as
+          | Stripe.Checkout.SessionCreateParams
+          | undefined
+      )?.line_items,
+    ).toEqual([{ price: "price_solo", quantity: 1 }]);
+  });
+
+  it("år uden årspriser i miljøet: afvist, før Stripe kaldes", async () => {
+    vi.stubEnv("STRIPE_TIMEWREN_PRIVAT_YEARLY_PRICE_ID", "price_privat_y");
+    await expect(
+      checkout({ ...base(), sub: freeRow, tier: "privat", interval: "year" }),
+    ).rejects.toMatchObject({
+      code: "BAD_REQUEST",
+      message: "subscription.stripeYearlyUnavailable",
+    });
+    expect(stripe.prices.list).not.toHaveBeenCalled();
+    expect(stripe.customers.create).not.toHaveBeenCalled();
+    expect(stripe.checkout.sessions.create).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["11 måneder", { unit_amount: 1100 * 11 }],
+    ["12 måneder", { unit_amount: 1100 * 12 }],
+    ["månedlig", { recurring: { interval: "month", interval_count: 1 } }],
+    ["hvert andet år", { recurring: { interval: "year", interval_count: 2 } }],
+    ["DKK", { currency: "dkk" }],
+    ["inaktiv", { active: false }],
+    ["engangspris", { type: "one_time" }],
+    ["inkl. moms", { tax_behavior: "inclusive" }],
+  ])(
+    "forkert årspris (%s): intet checkout og ingen kunde",
+    async (_n, over) => {
+      stubYearly();
+      stripe.prices.retrieve.mockImplementation(async (id: string) =>
+        id === "price_solo_y" ? yearlyPrice(id, over) : yearlyPrice(id),
+      );
+      await expect(
+        checkout({ ...base(), sub: freeRow, tier: "solo", interval: "year" }),
+      ).rejects.toMatchObject({ code: "INTERNAL_SERVER_ERROR" });
+      expect(stripe.customers.create).not.toHaveBeenCalled();
+      expect(stripe.checkout.sessions.create).not.toHaveBeenCalled();
+    },
+  );
+});
+
+describe("createTimewrenPortal: årspriser", () => {
+  const portal = () =>
+    createTimewrenPortal({
+      stripe: stripe as unknown as Stripe,
+      appUrl: "https://timewren.com",
+      sub: { ...freeRow, stripeCustomerId: "cus_1" },
+    });
+
+  it("en opsætning uden årspriserne får dem, så kunden kan skifte", async () => {
+    stubYearly();
+    stripe.billingPortal.configurations.list.mockResolvedValueOnce({
+      data: [
+        {
+          id: "bpc_tw",
+          metadata: { brand: "timewren" },
+          features: {
+            subscription_update: {
+              trial_update_behavior: "continue_trial",
+              products: TIERS.map((t) => ({
+                product: `prod_${t}`,
+                prices: [`price_${t}`],
+              })),
+            },
+          },
+        },
+      ],
+    });
+    await portal();
+    const call = stripe.billingPortal.configurations.update.mock.calls[0];
+    if (!call) throw new Error("portal configuration not updated");
+    expect(call[0]).toBe("bpc_tw");
+    expect(call[1]).toMatchObject({
+      features: { subscription_cancel: configuredCancellation },
+    });
+    const products = (
+      call[1] as {
+        features: { subscription_update: { products: { prices: string[] }[] } };
+      }
+    ).features.subscription_update.products;
+    expect(products.map((p) => p.prices)).toEqual(
+      TIERS.map((t) => [`price_${t}`, `price_${t}_y`]),
+    );
+  });
+
+  it("en opsætning, der allerede har årspriserne, røres ikke", async () => {
+    stubYearly();
+    stripe.billingPortal.configurations.list.mockResolvedValueOnce({
+      data: [
+        {
+          id: "bpc_tw",
+          metadata: { brand: "timewren" },
+          features: {
+            subscription_cancel: configuredCancellation,
+            subscription_update: {
+              trial_update_behavior: "continue_trial",
+              products: TIERS.map((t) => ({
+                product: `prod_${t}`,
+                prices: [`price_${t}`, `price_${t}_y`],
+              })),
+            },
+          },
+        },
+      ],
+    });
+    await portal();
+    expect(stripe.billingPortal.configurations.update).not.toHaveBeenCalled();
+  });
+
+  it.each(["removed", "invalid"])(
+    "removes old yearly prices when a price is %s",
+    async (mode) => {
+      stubYearly();
+      await portal();
+      const config = stripe.billingPortal.configurations;
+      const updated = config.update.mock.calls[0][1] as { features: object };
+      config.list.mockResolvedValueOnce({
+        data: [
+          {
+            id: "bpc_tw",
+            metadata: { brand: "timewren" },
+            features: updated.features,
+          },
+        ],
+      });
+      vi.stubEnv(
+        "STRIPE_TIMEWREN_SOLO_YEARLY_PRICE_ID",
+        mode === "removed" ? "" : "price_wrong",
+      );
+      await portal();
+      expect(config.update).toHaveBeenLastCalledWith("bpc_tw", {
+        features: expect.objectContaining({
+          subscription_update: expect.objectContaining({
+            products: TIERS.map((t) =>
+              expect.objectContaining({
+                product: `prod_${t}`,
+                prices: [`price_${t}`],
+              }),
+            ),
+          }),
+        }),
+      });
+    },
+  );
+
+  it("en forkert årspris lukker ikke portalen for månedskunder", async () => {
+    stubYearly();
+    stripe.prices.retrieve.mockImplementation(async (id: string) =>
+      yearlyPrice(id, { unit_amount: 1 }),
+    );
+    const errors = vi.spyOn(console, "error").mockImplementation(() => {});
+    const res = await portal();
+    expect(res.url).toBe("https://billing.stripe.com/p/1");
+    expect(stripe.billingPortal.configurations.update).not.toHaveBeenCalled();
+    expect(errors).toHaveBeenCalled();
+    errors.mockRestore();
+  });
+
+  it("uden årspriser i miljøet: ingen opslag og ingen ændring", async () => {
+    await portal();
+    expect(stripe.prices.retrieve).not.toHaveBeenCalled();
+    expect(stripe.billingPortal.configurations.update).not.toHaveBeenCalled();
+  });
+
+  it("ny opsætning med årspriserne", async () => {
+    stubYearly();
+    stripe.billingPortal.configurations.list.mockResolvedValueOnce({
+      data: [],
+    });
+    stripe.billingPortal.configurations.create.mockResolvedValueOnce({
+      id: "bpc_new",
+    });
+    await portal();
+    const params = stripe.billingPortal.configurations.create.mock
+      .calls[0]?.[0] as Stripe.BillingPortal.ConfigurationCreateParams;
+    const products = params.features.subscription_update?.products;
+    expect(
+      Array.isArray(products) ? products.map((p) => p.prices) : null,
+    ).toEqual(TIERS.map((t) => [`price_${t}`, `price_${t}_y`]));
   });
 });

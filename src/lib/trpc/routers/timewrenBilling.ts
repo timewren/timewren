@@ -7,6 +7,7 @@ import { z } from "zod";
 import { tr } from "@/i18n/server-text";
 import { accountBrand } from "@/lib/auth/account-brand";
 import {
+  assertSameOrganization,
   assertStripeCheckoutAvailable,
   assertStripeCheckoutOrganization,
 } from "@/lib/billing/assert-checkout";
@@ -20,10 +21,13 @@ import {
 } from "@/lib/billing/timewren-checkout";
 import {
   isStripeBillingBrand,
+  isTimewrenYearlyEnabled,
   TIMEWREN_TRIAL_DAYS,
+  TIMEWREN_YEARLY_MONTHS,
 } from "@/lib/billing/timewren-stripe";
 import { appUrlForHost } from "@/lib/brands/app-url";
 import { timewrenPlans } from "@/lib/brands/timewren-pricing";
+
 import { getStripe } from "@/lib/stripe";
 import { orgAdminProcedure, protectedProcedure, router } from "../trpc";
 import { resolveActiveSubscription } from "./subscription";
@@ -32,6 +36,8 @@ import { resolveActiveSubscription } from "./subscription";
 function brandAppUrl(headers: Headers | null | undefined): string {
   return appUrlForHost(headers?.get("host"));
 }
+
+const boundOrganization = z.string().min(1).max(100).nullable();
 
 export const timewrenBillingRouter = router({
   /** Planer i EUR og kontoens abonnement til abonnementssiden. */
@@ -49,13 +55,19 @@ export const timewrenBillingRouter = router({
     const isFree = !sub || isFreeSubscription(sub);
     return {
       enabled: true as const,
+      // Sendes med checkout og portal, så de rammer netop denne organisation.
+      organizationId: ctx.orgId ?? null,
       trialDays: TIMEWREN_TRIAL_DAYS,
       // Prøveperioden gives kun ved første abonnement.
       trialEligible: !sub?.stripeSubscriptionId,
       seatsInUse,
+      // Årsbetaling kun når alle fire årspriser står i miljøet.
+      yearlyAvailable: isTimewrenYearlyEnabled(),
+      yearlyMonths: TIMEWREN_YEARLY_MONTHS,
       plans: timewrenPlans().map((p) => ({
         tier: p.tier,
         priceEur: p.monthly.EUR,
+        yearlyPriceEur: p.yearly.EUR,
         perUser: p.perUser,
         minUsers: p.minUsers,
         maxUsers: p.maxUsers,
@@ -66,6 +78,7 @@ export const timewrenBillingRouter = router({
         status: sub?.status ?? "free",
         isFree,
         seatCount: sub?.seatCount ?? 1,
+        billingCycle: isFree ? null : (sub?.billingCycle ?? null),
         cancelAtPeriodEnd: !!sub?.cancelAtPeriodEnd,
         currentPeriodEnd: sub?.currentPeriodEnd ?? null,
         trialEndsAt: sub?.status === "trialing" ? sub.trialEndsAt : null,
@@ -81,11 +94,14 @@ export const timewrenBillingRouter = router({
       z.object({
         tier: z.enum(["privat", "solo", "team", "business"]),
         seats: z.number().int().min(1).max(500).optional(),
+        interval: z.enum(["month", "year"]).optional(),
         returnPath: z.string().max(200).optional(),
+        organizationId: boundOrganization,
       }),
     )
     .mutation(async ({ ctx, input }) => {
       const userId = ctx.session.user.id;
+      await assertSameOrganization(input.organizationId, ctx.orgId);
       await assertStripeCheckoutAvailable(ctx.db, userId);
       const orgId = ctx.orgId;
       if (!orgId) {
@@ -105,20 +121,24 @@ export const timewrenBillingRouter = router({
           resolveActiveSubscription(db, orgId, userId, { stripe: true }),
         tier: input.tier,
         seats: input.seats,
+        interval: input.interval,
         returnPath: input.returnPath,
       });
     }),
 
   /** Stripe-kundeportal: skift plan og sæder, kort, opsig, fakturaer. */
-  portal: orgAdminProcedure.mutation(async ({ ctx }) => {
-    const userId = ctx.session.user.id;
-    await assertStripeCheckoutAvailable(ctx.db, userId);
-    return createTimewrenPortal({
-      stripe: getStripe(),
-      appUrl: brandAppUrl(ctx.headers),
-      sub: await resolveActiveSubscription(ctx.db, ctx.orgId, userId, {
-        stripe: true,
-      }),
-    });
-  }),
+  portal: orgAdminProcedure
+    .input(z.object({ organizationId: boundOrganization }))
+    .mutation(async ({ ctx, input }) => {
+      const userId = ctx.session.user.id;
+      await assertSameOrganization(input.organizationId, ctx.orgId);
+      await assertStripeCheckoutAvailable(ctx.db, userId);
+      return createTimewrenPortal({
+        stripe: getStripe(),
+        appUrl: brandAppUrl(ctx.headers),
+        sub: await resolveActiveSubscription(ctx.db, ctx.orgId, userId, {
+          stripe: true,
+        }),
+      });
+    }),
 });

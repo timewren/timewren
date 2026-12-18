@@ -310,6 +310,7 @@ Compose sets some of these itself; they are listed so you know where they come f
 | `STRIPE_TAX_ENABLED` | `false` | no | no | `true` enables Stripe Tax. |
 | `STRIPE_DESKTOP_LIFETIME_PRICE_ID` | empty | no | no | Stripe price ID of the desktop lifetime licence. |
 | `STRIPE_TIMEWREN_PORTAL_CONFIGURATION` | empty | no | no | Multibrand Cloud only: Stripe billing portal configuration for TimeWren accounts. Empty: found or created by metadata `brand=timewren`. |
+| `STRIPE_TIMEWREN_PRIVAT_YEARLY_PRICE_ID`, `STRIPE_TIMEWREN_SOLO_YEARLY_PRICE_ID`, `STRIPE_TIMEWREN_TEAM_YEARLY_PRICE_ID`, `STRIPE_TIMEWREN_BUSINESS_YEARLY_PRICE_ID` | empty | no | no | Multibrand Cloud only: yearly Stripe prices for TimeWren Cloud (recurring per year, EUR, exactly 10 times the monthly price). All four or none; empty: only monthly billing. The managed portal removes all yearly options if any yearly price is missing or fails validation. |
 | `STORE_BILLING_ENABLED` | none | no | no | `1` turns billing on for in-app purchases (App Store and Google Play). |
 | `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON` | none | no | no | Service account for verifying Google Play purchases. |
 | `GOOGLE_PLAY_PACKAGE_NAME` | none | no | no | Android package name for Google Play. |
@@ -343,7 +344,7 @@ Compose sets some of these itself; they are listed so you know where they come f
 | `TIMEWREN_OUTLOOK_REDIRECT_URI` | `https://<TimeWren host>/api/integrations/outlook/callback` | no | no | Outlook calendar redirect URI for TimeWren Cloud accounts. |
 | `TIMEWREN_APPLE_CLIENT_ID` | none | no | no | Services ID of the TimeWren Cloud Sign in with Apple app. Signed with the team key (`APPLE_TEAM_ID`, `APPLE_KEY_ID`, `APPLE_PRIVATE_KEY`). |
 
-**TimeWren Cloud trial reminders.** Enable trial-ending reminder emails in Stripe Dashboard under Subscriptions and emails. Stripe sends these reminders for Stripe trials. The app does not send its own. [Stripe setup guide](https://docs.stripe.com/billing/subscriptions/trials/manage-trial-compliance#stripe-hosted-reminder-emails)
+**TimeWren Cloud trial reminders.** The app sends its own notice three days before a Stripe trial charges the card, with the amount in EUR, the date and a link to the subscription. It is triggered by the `customer.subscription.trial_will_end` event, so the Stripe webhook endpoint must subscribe to it. Leave the trial-ending reminder in Stripe Dashboard (Subscriptions and emails) off; with both on, customers get two notices. [Stripe trial reminders](https://docs.stripe.com/billing/subscriptions/trials/manage-trial-compliance#stripe-hosted-reminder-emails)
 
 ## Development and tests only
 

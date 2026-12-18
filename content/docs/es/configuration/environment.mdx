@@ -310,6 +310,7 @@ Compose define algunas de estas variables por sí mismo; se listan para que sepa
 | `STRIPE_TAX_ENABLED` | `false` | no | no | `true` activa Stripe Tax. |
 | `STRIPE_DESKTOP_LIFETIME_PRICE_ID` | vacío | no | no | ID de precio de Stripe de la licencia de escritorio de por vida. |
 | `STRIPE_TIMEWREN_PORTAL_CONFIGURATION` | vacío | no | no | Solo Cloud multimarca: configuración del portal de clientes de Stripe para cuentas TimeWren. Vacío: se busca o se crea por los metadatos `brand=timewren`. |
+| `STRIPE_TIMEWREN_PRIVAT_YEARLY_PRICE_ID`, `STRIPE_TIMEWREN_SOLO_YEARLY_PRICE_ID`, `STRIPE_TIMEWREN_TEAM_YEARLY_PRICE_ID`, `STRIPE_TIMEWREN_BUSINESS_YEARLY_PRICE_ID` | vacío | no | no | Solo Cloud multimarca: precios anuales de Stripe para TimeWren Cloud (recurrentes por año, EUR, exactamente 10 veces el precio mensual). Los cuatro o ninguno; vacío: solo pago mensual. El portal gestionado automáticamente elimina todas las opciones anuales si falta un precio anual o no supera la validación. |
 | `STORE_BILLING_ENABLED` | ninguno | no | no | `1` activa la facturación para las compras dentro de la aplicación (App Store y Google Play). |
 | `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON` | ninguno | no | no | Cuenta de servicio para verificar las compras de Google Play. |
 | `GOOGLE_PLAY_PACKAGE_NAME` | ninguno | no | no | Nombre del paquete de Android en Google Play. |
@@ -343,7 +344,7 @@ Compose define algunas de estas variables por sí mismo; se listan para que sepa
 | `TIMEWREN_OUTLOOK_REDIRECT_URI` | `https://<host de TimeWren>/api/integrations/outlook/callback` | no | no | URI de redirección del calendario de Outlook para cuentas de TimeWren Cloud. |
 | `TIMEWREN_APPLE_CLIENT_ID` | ninguno | no | no | Services ID de la aplicación Sign in with Apple de TimeWren Cloud. Se firma con la clave del equipo (`APPLE_TEAM_ID`, `APPLE_KEY_ID`, `APPLE_PRIVATE_KEY`). |
 
-**Recordatorios de prueba en TimeWren Cloud.** Activa los recordatorios de fin de prueba en el Dashboard de Stripe, en Subscriptions and emails. Stripe envía los recordatorios de sus períodos de prueba. La aplicación no envía recordatorios para esas pruebas. [Guía de configuración de Stripe](https://docs.stripe.com/billing/subscriptions/trials/manage-trial-compliance#stripe-hosted-reminder-emails)
+**Recordatorios de prueba en TimeWren Cloud.** La aplicación envía su propio aviso tres días antes de que una prueba de Stripe cobre la tarjeta, con el importe en EUR, la fecha y un enlace a la suscripción. Lo activa el evento `customer.subscription.trial_will_end`, así que el endpoint de webhook de Stripe debe suscribirse a él. Deja desactivado el recordatorio de fin de prueba del Dashboard de Stripe (Subscriptions and emails); con los dos activos, el cliente recibe dos avisos. [Recordatorios de prueba de Stripe](https://docs.stripe.com/billing/subscriptions/trials/manage-trial-compliance#stripe-hosted-reminder-emails)
 
 ## Solo desarrollo y pruebas
 

@@ -72,7 +72,11 @@
     "footerNote": "Du får det här mejlet eftersom din provperiod snart går ut.",
     "expires": "Din provperiod går ut **{when}**.",
     "button": "Välj en plan",
-    "subject": "Din provperiod går ut {when}"
+    "subject": "Din provperiod går ut {when}",
+    "endsOn": "Din provperiod slutar **{date}**.",
+    "charge": "Samma dag drar vi **{amount}** från kortet du registrerade, och prenumerationen fortsätter utan avbrott.",
+    "chargeManage": "Vill du byta plan eller kort eller säga upp, gör det innan dess under Prenumeration.",
+    "manageButton": "Hantera prenumeration"
   },
   "cancel": {
     "preview": "Din prenumeration på {brand} har sagts upp",

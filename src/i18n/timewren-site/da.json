@@ -432,6 +432,38 @@
       "solo": "Selvstændig",
       "team": "Team",
       "business": "Virksomhed"
+    },
+    "planCta": "Start med {plan}",
+    "freeCta": "Start gratis",
+    "trial": "{days} dage gratis på Selvstændig, Team og Virksomhed. Opsig når som helst.",
+    "interval": "Betaling",
+    "intervalMonth": "Månedligt",
+    "intervalYear": "Årligt",
+    "yearlySaving": "{months} måneder gratis",
+    "perYear": "pr. år",
+    "perUserYear": "pr. bruger pr. år",
+    "faqTitle": "Spørgsmål om Cloud",
+    "faq": {
+      "trial": {
+        "q": "Skal jeg betale med det samme?",
+        "a": "Nej. Gratis-planen koster intet og kræver intet kort. Selvstændig, Team og Virksomhed starter med {days} dage gratis: du lægger et kort ind ved betalingen, og den første betaling trækkes, når prøveperioden slutter. Opsiger du inden, betaler du intet. Privat betales fra start."
+      },
+      "cancel": {
+        "q": "Hvordan opsiger jeg?",
+        "a": "Gå til Indstillinger, derefter Abonnement, og åbn Administrér abonnement. Planen kører til udgangen af den periode, du har betalt for, og derefter går dit arbejdsområde over på Gratis-planen. Dine data bliver liggende."
+      },
+      "vat": {
+        "q": "Er priserne med moms?",
+        "a": "Nej. Alle priser er ekskl. moms, og momsen lægges til ved betalingen ud fra dit land. Køber du som virksomhed, så skriv dit momsnummer ved betalingen. Virksomheder i andre EU-lande end Danmark betaler så ingen moms (omvendt betalingspligt)."
+      },
+      "move": {
+        "q": "Kan jeg flytte mellem selvhost og Cloud?",
+        "a": "Begge kører den samme kode med de samme funktioner. Du kan bestille en fuld eksport af din organisation som en ZIP med JSON og CSV og importere tidligere tidsregistreringer fra en CSV-fil i den anden ende. Der findes endnu ingen flytning med ét klik."
+      },
+      "yearly": {
+        "q": "Kan jeg betale for et år ad gangen?",
+        "a": "Ja. Et år koster det samme som {paid} måneder, så du får {months} måneder gratis. Vælg Årligt, når du vælger plan. Betalende kunder kan skifte under Administrér abonnement."
+      }
     }
   },
   "selfHosting": {

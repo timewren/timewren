@@ -1,5 +1,6 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { chromium } from "@playwright/test";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
@@ -30,7 +31,7 @@ vi.mock("next/navigation", () => ({
 
 afterEach(() => {
   vi.unstubAllEnvs();
-  vi.doUnmock("@/lib/billing/plan-gate");
+  vi.doUnmock("@/lib/billing/plan-caps");
   vi.doUnmock("@/lib/config");
   vi.resetModules();
 });
@@ -55,6 +56,7 @@ describe("TimeWren Cloud-priser: konfigurationen", () => {
       {
         tier: "free",
         monthly: { EUR: 0, USD: 0, DKK: 0 },
+        yearly: { EUR: 0, USD: 0, DKK: 0 },
         perUser: false,
         minUsers: 1,
         maxUsers: FREE_MAX_SEATS,
@@ -63,6 +65,7 @@ describe("TimeWren Cloud-priser: konfigurationen", () => {
       {
         tier: "privat",
         monthly: { EUR: 4, USD: 4, DKK: PRIVAT_PRICE_MONTHLY },
+        yearly: { EUR: 40, USD: 40, DKK: PRIVAT_PRICE_MONTHLY * 10 },
         perUser: false,
         minUsers: 1,
         maxUsers: 1,
@@ -71,6 +74,7 @@ describe("TimeWren Cloud-priser: konfigurationen", () => {
       {
         tier: "solo",
         monthly: { EUR: 11, USD: 12, DKK: SUBSCRIPTION_PRICE_MONTHLY },
+        yearly: { EUR: 110, USD: 120, DKK: SUBSCRIPTION_PRICE_MONTHLY * 10 },
         perUser: false,
         minUsers: 1,
         maxUsers: 1,
@@ -79,6 +83,7 @@ describe("TimeWren Cloud-priser: konfigurationen", () => {
       {
         tier: "team",
         monthly: { EUR: 7, USD: 8, DKK: TEAM_SEAT_PRICE_MONTHLY },
+        yearly: { EUR: 70, USD: 80, DKK: TEAM_SEAT_PRICE_MONTHLY * 10 },
         perUser: true,
         minUsers: TEAM_INCLUDED_SEATS,
         maxUsers: TEAM_MAX_SEATS,
@@ -87,6 +92,7 @@ describe("TimeWren Cloud-priser: konfigurationen", () => {
       {
         tier: "business",
         monthly: { EUR: 9, USD: 10, DKK: BUSINESS_SEAT_PRICE_MONTHLY },
+        yearly: { EUR: 90, USD: 100, DKK: BUSINESS_SEAT_PRICE_MONTHLY * 10 },
         perUser: true,
         minUsers: BUSINESS_INCLUDED_SEATS,
         maxUsers: BUSINESS_MAX_SEATS,
@@ -118,7 +124,7 @@ describe("TimeWren Cloud-priser: prissiden", () => {
     expect(html).not.toContain('name="currency"');
     expect(html).not.toMatch(/data-currency="(USD|DKK)"/);
     expect(planRow(html, "privat")).toBe(
-      " Personal €4 per month 1 user. Up to 10 active clients. ",
+      " Personal €4 per month 1 user. Up to 10 active clients. Start with Personal ",
     );
     expect(planRow(html, "solo")).toContain("€11 per month");
     expect(planRow(html, "solo")).toContain("Unlimited active clients");
@@ -127,7 +133,7 @@ describe("TimeWren Cloud-priser: prissiden", () => {
     expect(planRow(html, "business")).toContain("€9 per user per month");
     expect(planRow(html, "business")).toContain("5 to 50 users");
     expect(planRow(html, "free")).toContain(
-      "€0 per month Up to 3 users. Up to 3 active clients.",
+      "€0 per month Up to 3 users. Up to 3 active clients. Start for free",
     );
     expect(html).toContain("All prices exclude VAT.");
     expect(html).not.toMatch(/billed in DKK|billed-dkk/);
@@ -152,7 +158,7 @@ describe("TimeWren Cloud-priser: prissiden", () => {
 
   it("grænser og DKK-priser læses fra billing-koden, ikke fra siden", async () => {
     vi.resetModules();
-    vi.doMock("@/lib/billing/plan-gate", async (orig) => ({
+    vi.doMock("@/lib/billing/plan-caps", async (orig) => ({
       ...(await orig<object>()),
       PRIVAT_MAX_ACTIVE_CLIENTS: 7,
       FREE_MAX_SEATS: 4,
@@ -191,4 +197,169 @@ describe("TimeWren Cloud-priser: prissiden", () => {
     expect(src).toMatch(/export const revalidate = \d+/);
     expect(src).not.toMatch(/"use client"|searchParams|cookies\(|headers\(/);
   });
+});
+
+const YEARLY_ENV = {
+  STRIPE_TIMEWREN_PRIVAT_YEARLY_PRICE_ID: "price_privat_y",
+  STRIPE_TIMEWREN_SOLO_YEARLY_PRICE_ID: "price_solo_y",
+  STRIPE_TIMEWREN_TEAM_YEARLY_PRICE_ID: "price_team_y",
+  STRIPE_TIMEWREN_BUSINESS_YEARLY_PRICE_ID: "price_business_y",
+};
+
+function planLinks(html: string, tier: string) {
+  const m = html.match(new RegExp(`<li data-plan="${tier}">(.*?)</li>`));
+  return [...(m?.[1] ?? "").matchAll(/<a href="([^"]+)"/g)].map((x) =>
+    x[1].replace(/&amp;/g, "&"),
+  );
+}
+
+function faqSchema(html: string) {
+  const m = html.match(/<script type="application\/ld\+json">(.*?)<\/script>/);
+  return JSON.parse(m?.[1] ?? "null") as {
+    "@type": string;
+    mainEntity: { name: string; acceptedAnswer: { text: string } }[];
+  } | null;
+}
+
+function visibleFaq(html: string) {
+  return [...html.matchAll(/<summary>(.*?)<\/summary><p>(.*?)<\/p>/g)].map(
+    (m) => [m[1], m[2]],
+  );
+}
+
+describe("TimeWren-prissiden: knap pr. plan, prøve og FAQ (#1294)", () => {
+  it("en knap pr. plan til /register?plan=<tier>; Gratis uden plan", async () => {
+    const html = await renderPricing("en");
+    expect(planLinks(html, "free")).toEqual(["https://timewren.com/register"]);
+    for (const tier of ["privat", "solo", "team", "business"]) {
+      expect(planLinks(html, tier)).toEqual([
+        `https://timewren.com/register?plan=${tier}`,
+      ]);
+    }
+    expect(planRow(html, "team")).toContain("Start with Team");
+  });
+
+  it("prøveperioden står på siden, med dagene fra billing-koden", async () => {
+    const html = await renderPricing("en");
+    expect(html).toContain(
+      "14 days free on Solo, Team and Business. Cancel any time.",
+    );
+    const da = await renderPricing("da");
+    expect(da).toContain("14 dage gratis på Selvstændig, Team og Virksomhed.");
+  });
+
+  it("FAQ: prøve, opsigelse, moms og flytning, også som FAQPage-JSON-LD", async () => {
+    const html = await renderPricing("en");
+    const visible = visibleFaq(html);
+    expect(visible.map(([q]) => q)).toEqual([
+      "Do I have to pay right away?",
+      "How do I cancel?",
+      "Do the prices include VAT?",
+      "Can I move between self-hosted and Cloud?",
+    ]);
+    expect(visible[0][1]).toContain("start with 14 days free");
+    expect(visible[2][1]).toContain("VAT number");
+    const schema = faqSchema(html);
+    expect(schema?.["@type"]).toBe("FAQPage");
+    // JSON-LD og den synlige FAQ er de samme spørgsmål og svar.
+    expect(
+      schema?.mainEntity.map((e) => [e.name, e.acceptedAnswer.text]),
+    ).toEqual(visible.map(([q, a]) => [q, a.replace(/&#x27;/g, "'")]));
+  });
+
+  it.each(["da", "de", "es"])("%s: FAQ og JSON-LD på sproget", async (l) => {
+    const html = await renderPricing(l);
+    const schema = faqSchema(html);
+    expect(schema?.mainEntity).toHaveLength(4);
+    expect(schema?.mainEntity[0].acceptedAnswer.text).toContain("14");
+    expect(schema?.mainEntity[0].name).not.toBe("Do I have to pay right away?");
+  });
+});
+
+describe("TimeWren-prissiden: årspriser (#1295)", () => {
+  it("uden årspriserne i miljøet: ingen vælger, kun månedspriser", async () => {
+    const html = await renderPricing("en");
+    expect(html).not.toContain('name="interval"');
+    expect(html).not.toContain("data-interval");
+    expect(html).not.toContain("per year");
+    expect(html).not.toContain("Can I pay yearly?");
+  });
+
+  it("mangler blot én årspris, er vælgeren væk", async () => {
+    for (const [k, v] of Object.entries(YEARLY_ENV)) vi.stubEnv(k, v);
+    vi.stubEnv("STRIPE_TIMEWREN_TEAM_YEARLY_PRICE_ID", "");
+    const html = await renderPricing("en");
+    expect(html).not.toContain('name="interval"');
+  });
+
+  it("med årspriserne: måned/år-vælger, 10 x måned og år i signup-linket", async () => {
+    for (const [k, v] of Object.entries(YEARLY_ENV)) vi.stubEnv(k, v);
+    const html = await renderPricing("en");
+    expect(html).toMatch(/id="interval-month"[^>]*checked/);
+    expect(html).toContain('id="interval-year"');
+    expect(html).toContain("2 months free");
+    expect(planRow(html, "solo")).toContain("€11 €110");
+    expect(planRow(html, "solo")).toContain("per month per year");
+    expect(planRow(html, "team")).toContain("€7 €70");
+    expect(planRow(html, "team")).toContain(
+      "per user per month per user per year",
+    );
+    expect(planLinks(html, "solo")).toEqual([
+      "https://timewren.com/register?plan=solo",
+      "https://timewren.com/register?plan=solo&interval=year",
+    ]);
+    // Gratis har ingen interval: én knap, ikke to ens links.
+    expect(planLinks(html, "free")).toEqual(["https://timewren.com/register"]);
+    const yearlyQ = visibleFaq(html).find(([q]) => q === "Can I pay yearly?");
+    expect(yearlyQ?.[1]).toContain("the same as 10 months");
+    expect(faqSchema(html)?.mainEntity).toHaveLength(5);
+  });
+
+  // Unit-only CI images do not always include a browser.
+  it.skipIf(!existsSync(chromium.executablePath()))(
+    "viser kun det valgte beløb, enhed og tilmeldingslink uden JavaScript",
+    async () => {
+      for (const [k, v] of Object.entries(YEARLY_ENV)) vi.stubEnv(k, v);
+      const css = readFileSync(
+        join(
+          process.cwd(),
+          "src/app/(timewren)/timewren-site/[locale]/site.css",
+        ),
+        "utf8",
+      );
+      const html = await renderPricing("en");
+      const browser = await chromium.launch({ chromiumSandbox: true });
+      try {
+        const page = await browser.newPage({
+          javaScriptEnabled: false,
+          viewport: { width: 1360, height: 1000 },
+        });
+        await page.route("**/*", (route) => route.abort());
+        await page.setContent(`<!doctype html><style>${css}</style>${html}`);
+        const plan = page.locator('[data-plan="solo"]');
+        for (const interval of ["month", "year", "month"]) {
+          await page.locator(`label:has(#interval-${interval})`).click();
+          const yearly = interval === "year";
+          expect(
+            await plan
+              .locator(".amount [data-currency]:visible")
+              .allTextContents(),
+          ).toEqual([yearly ? "€110" : "€11"]);
+          expect(
+            await plan
+              .locator(".unit [data-interval]:visible")
+              .allTextContents(),
+          ).toEqual([yearly ? "per year" : "per month"]);
+          const link = plan.locator("a:visible");
+          expect(await link.count()).toBe(1);
+          expect(await link.getAttribute("href")).toBe(
+            `https://timewren.com/register?plan=solo${yearly ? "&interval=year" : ""}`,
+          );
+        }
+      } finally {
+        await browser.close();
+      }
+    },
+    20000,
+  );
 });

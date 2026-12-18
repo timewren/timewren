@@ -432,6 +432,38 @@
       "solo": "Solo",
       "team": "Team",
       "business": "Business"
+    },
+    "planCta": "Mit {plan} starten",
+    "freeCta": "Kostenlos starten",
+    "trial": "{days} Tage kostenlos bei Solo, Team und Business. Jederzeit kündbar.",
+    "interval": "Zahlung",
+    "intervalMonth": "Monatlich",
+    "intervalYear": "Jährlich",
+    "yearlySaving": "{months} Monate gratis",
+    "perYear": "pro Jahr",
+    "perUserYear": "pro Nutzer und Jahr",
+    "faqTitle": "Fragen zu Cloud",
+    "faq": {
+      "trial": {
+        "q": "Muss ich sofort bezahlen?",
+        "a": "Nein. Der Kostenlos-Plan kostet nichts und braucht keine Karte. Solo, Team und Business starten mit {days} kostenlosen Tagen: Du hinterlegst beim Bezahlen eine Karte, und die erste Zahlung wird am Ende des Testzeitraums abgebucht. Kündigst du vorher, zahlst du nichts. Privat wird ab dem ersten Tag bezahlt."
+      },
+      "cancel": {
+        "q": "Wie kündige ich?",
+        "a": "Öffne Einstellungen, dann Abonnement, und wähle Abonnement verwalten. Dein Plan läuft bis zum Ende des bezahlten Zeitraums, danach wechselt dein Arbeitsbereich in den Kostenlos-Plan. Deine Daten bleiben erhalten."
+      },
+      "vat": {
+        "q": "Sind die Preise inklusive MwSt.?",
+        "a": "Nein. Alle Preise verstehen sich ohne MwSt., die beim Bezahlen je nach Land hinzugefügt wird. Kaufst du als Unternehmen, gib beim Bezahlen deine USt-IdNr. an. Unternehmen in anderen EU-Ländern als Dänemark zahlen dann keine MwSt. (Reverse-Charge-Verfahren)."
+      },
+      "move": {
+        "q": "Kann ich zwischen Self-Hosting und Cloud wechseln?",
+        "a": "Beide laufen mit demselben Code und denselben Funktionen. Du kannst einen vollständigen Export deiner Organisation als ZIP mit JSON und CSV anfordern und frühere Zeiteinträge auf der anderen Seite aus einer CSV-Datei importieren. Einen Umzug mit einem Klick gibt es noch nicht."
+      },
+      "yearly": {
+        "q": "Kann ich jährlich bezahlen?",
+        "a": "Ja. Ein Jahr kostet so viel wie {paid} Monate, du bekommst also {months} Monate gratis. Wähle Jährlich, wenn du deinen Plan aussuchst. Zahlende Kunden können unter Abonnement verwalten wechseln."
+      }
     }
   },
   "selfHosting": {

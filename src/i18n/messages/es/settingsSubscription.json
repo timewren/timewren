@@ -192,7 +192,25 @@
     "activeUntilEnd": "Tu suscripción seguirá activa hasta el final del periodo. Después perderás el acceso a las funciones premium.",
     "keep": "Mantener suscripción",
     "confirm": "Sí, cancelar suscripción",
-    "canceling": "Cancelando…"
+    "canceling": "Cancelando…",
+    "reasonTitle": "¿Por qué quieres cancelar?",
+    "reasonLead": "Tu respuesta solo nos llega a nosotros y nos ayuda a mejorar.",
+    "feedbackLabel": "¿Quieres contarnos algo más? (opcional)",
+    "feedbackPlaceholder": "Por ejemplo, qué echas en falta o qué te frenó",
+    "next": "Continuar",
+    "back": "Atrás",
+    "offerTitle": "Antes de irte",
+    "freeTitle": "La cuenta continúa en el plan Gratis",
+    "freeBody": "Después del {date} la cuenta continúa en el plan Gratis, que no incluye facturación ni bonos de horas. Tus datos se conservan y puedes volver a mejorar el plan cuando quieras.",
+    "freeBodyNoDate": "Después del periodo la cuenta continúa en el plan Gratis, que no incluye facturación ni bonos de horas. Tus datos se conservan y puedes volver a mejorar el plan cuando quieras.",
+    "reasons": {
+      "too_expensive": "Es demasiado caro",
+      "unused": "No lo uso lo suficiente",
+      "missing_features": "Falta algo que necesito",
+      "switched_service": "Me cambio a otra herramienta",
+      "too_complex": "Es demasiado complicado de usar",
+      "other": "Otro"
+    }
   },
   "timewren": {
     "plans": {
@@ -208,14 +226,22 @@
     "renews": "Se renueva el {date}",
     "endsOn": "Termina el {date}. Después pasarás al plan gratuito.",
     "trialEnds": "La prueba termina el {date}",
+    "billedYearly": "Pago anual",
     "pastDue": "Tu último pago no se completó. Actualiza tu tarjeta para mantener el acceso.",
     "freeNote": "Estás en el plan gratuito. Puedes mejorar tu plan cuando quieras.",
     "manage": "Gestionar suscripción",
     "manageHint": "Cambia de plan o de número de usuarios, actualiza tu tarjeta, cancela o descarga facturas.",
     "chooseTitle": "Elige un plan",
     "chooseLead": "Suscripción mensual. Los precios no incluyen IVA; el IVA se añade al pagar según tu país.",
+    "chooseLeadYearly": "Paga cada mes o cada año. Los precios no incluyen IVA; el IVA se añade al pagar según tu país.",
     "perMonth": "al mes",
     "perUserMonth": "por usuario al mes",
+    "perYear": "al año",
+    "perUserYear": "por usuario al año",
+    "intervalLabel": "Pago",
+    "intervalMonth": "Mensual",
+    "intervalYear": "Anual",
+    "yearlySaving": "{months, plural, one {# mes} other {# meses}} gratis",
     "exclVat": "sin IVA",
     "users": {
       "one": "1 usuario",
@@ -235,5 +261,19 @@
     "loadFailed": "No se han podido cargar los planes.",
     "retry": "Reintentar",
     "securePayment": "El pago lo gestiona Stripe. Nunca vemos los datos de tu tarjeta."
+  },
+  "pause": {
+    "title": "¿Necesitas una pausa?",
+    "body": "Si tienes una temporada tranquila, puedes pedir una pausa en lugar de cancelar. Te responderemos y acordaremos la pausa contigo. Hasta entonces la suscripción sigue igual.",
+    "one": "Pausar 1 mes",
+    "two": "Pausar 2 meses",
+    "sending": "Enviando…",
+    "requested": "Gracias. Hemos recibido tu solicitud de pausa y te responderemos lo antes posible.",
+    "already": "Ya tenemos tu solicitud de pausa y te responderemos.",
+    "failed": "No se pudo enviar la solicitud. Inténtalo de nuevo."
+  },
+  "orgLink": {
+    "blockedTitle": "Este enlace es para otra organización",
+    "blocked": "No pudimos cambiar a la organización de la que trata el correo. Puede que ya no seas miembro. Cambia de organización en el menú o pide ayuda a un administrador de esa organización."
   }
 }

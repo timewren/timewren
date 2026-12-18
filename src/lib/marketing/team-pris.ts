@@ -1,4 +1,4 @@
-import { FREE_MAX_SEATS } from "@/lib/billing/plan-gate";
+import { FREE_MAX_SEATS } from "@/lib/billing/plan-caps";
 import {
   BUSINESS_MAX_SEATS,
   includedSeatsForTier,

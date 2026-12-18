@@ -4,6 +4,9 @@
  * Run via `npm run package` (which builds chrome + firefox first). Produces:
  *   release/timetrack-extension-chrome-v<version>.zip
  *   release/timetrack-extension-firefox-v<version>.zip
+ * With EXT_BRAND=timewren (`npm run package:timewren`) it packages the
+ * TimeWren builds instead: release/timewren-extension-{chrome,firefox}-v<version>.zip.
+ * The Chrome zip is also the one for Edge Add-ons.
  *
  * The zip contains the *contents* of the build dir, so manifest.json sits at
  * the archive root as the Chrome Web Store / AMO require.
@@ -26,16 +29,21 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 import { platform } from "node:process";
+import { brandFromEnv } from "./brands.mjs";
 
 const version = process.env.npm_package_version ?? "dev";
+const brand = brandFromEnv(process.env.EXT_BRAND);
 const outDir = "release";
 mkdirSync(outDir, { recursive: true });
 
 const targets = [
-  { dir: "dist", zip: `${outDir}/timetrack-extension-chrome-v${version}.zip` },
   {
-    dir: "dist-firefox",
-    zip: `${outDir}/timetrack-extension-firefox-v${version}.zip`,
+    dir: brand.outDir.chrome,
+    zip: `${outDir}/${brand.packagePrefix}-chrome-v${version}.zip`,
+  },
+  {
+    dir: brand.outDir.firefox,
+    zip: `${outDir}/${brand.packagePrefix}-firefox-v${version}.zip`,
   },
 ];
 
@@ -57,7 +65,7 @@ function zipEntryNames(zipPath) {
 }
 
 /** Fejler højt hvis pakken ikke er store-klar. */
-function verifyZip(zipPath, expectedVersion) {
+function verifyZip(zipPath, dir, expectedVersion) {
   const names = zipEntryNames(zipPath);
   if (names.length === 0) {
     throw new Error(`${zipPath}: kunne ikke læse nogen filer i arkivet`);
@@ -92,7 +100,6 @@ function verifyZip(zipPath, expectedVersion) {
   // Versionen i manifestet skal matche den vi pakker under, ellers uploader
   // man en zip der hedder 2.4.0 men indeholder 2.3.0 (ramte os 15/9-2026,
   // hvor manifest.firefox.json blev glemt ved et version-bump).
-  const dir = zipPath.includes("firefox") ? "dist-firefox" : "dist";
   const manifest = JSON.parse(readFileSync(join(dir, "manifest.json"), "utf8"));
   if (manifest.version !== expectedVersion) {
     throw new Error(
@@ -107,7 +114,7 @@ function verifyZip(zipPath, expectedVersion) {
 for (const { dir, zip } of targets) {
   if (!existsSync(dir)) {
     console.error(
-      `Missing build dir "${dir}" — run "npm run build:all" first.`,
+      `Missing build dir "${dir}" — run "npm run build:all" (TimeWren: "npm run build:timewren:all") first.`,
     );
     process.exit(1);
   }
@@ -142,6 +149,6 @@ for (const { dir, zip } of targets) {
     });
   }
 
-  const count = verifyZip(zip, version);
+  const count = verifyZip(zip, dir, version);
   console.log(`Packaged ${zip} (${count} filer, verificeret)`);
 }

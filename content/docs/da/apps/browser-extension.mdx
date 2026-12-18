@@ -9,17 +9,15 @@ Browserudvidelsen lægger en timer i din værktøjslinje. Du kan starte, sætte 
 
 Oversigten (kalender, widgets, klippekort og historik) åbner du med knappen **Oversigt** øverst i popuppen. Udvidelsen ændrer aldrig din nye fane af sig selv.
 
-I Chrome kommer TimeTrack på nye faner som en lille udvidelse for sig, **TimeTrack Ny fane**. Den er ikke udgivet endnu, så indtil videre åbner du oversigten med knappen **Oversigt**. Chrome tillader kun, at en udvidelse ændrer den nye fane, hvis det er dens eneste formål, og derfor rører denne udvidelse aldrig din nye fane.
-
-I Firefox slår du **Brug TimeTrack som ny fane** til i indstillingerne i popuppen eller på oversigten. Det er slået fra fra start. Firefox spørger om adgang til dine faner, som kun bruges til at genkende en ny fane og sende den videre til oversigten, og du ser kort Firefox' egen nye fane først. Slår du valget fra, gives adgangen tilbage.
+I Firefox slår du **Brug TimeWren som ny fane** til i indstillingerne i popuppen eller på oversigten. Det er slået fra fra start. Firefox spørger om adgang til dine faner, som kun bruges til at genkende en ny fane og sende den videre til oversigten, og du ser kort Firefox' egen nye fane først. Slår du valget fra, gives adgangen tilbage.
 
 ## Forbind til din egen server
 
-Udvidelsen forbinder som standard til TimeTrack Cloud. Vil du bruge din egen instans, åbner du popuppen og vælger **Brug egen server** på login-skærmen, eller du går til Indstillinger, Avanceret. Skriv den offentlige HTTPS-adresse, fx `https://tid.mitfirma.dk`, og vælg **Forbind til server**.
+Udvidelsen forbinder som standard til TimeWren Cloud. Vil du bruge din egen instans, åbner du popuppen og vælger **Brug egen server** på login-skærmen, eller du går til Indstillinger, Avanceret. Skriv den offentlige HTTPS-adresse, fx `https://tid.mitfirma.dk`, og vælg **Forbind til server**.
 
 1. Browseren spørger om adgang til netop den adresse. Udvidelsen har aldrig en generel tilladelse til alle sites: manifestet har kun `https://*/*` og `http://*/*` som valgfrie host-tilladelser, og anmodningen nævner den præcise origin, du har skrevet.
-2. Udvidelsen henter `/.well-known/timetrack.json` fra din server og tjekker, at det er en TimeTrack-server med en kompatibel API-version. Kan discovery-dokumentet ikke hentes, bliver adressen ikke gemt.
-3. Et serverskift rydder lokale kontodata og genstarter udvidelsen. Åbn den igen og log ind. Synkroniser ventende offlineregistreringer først, for de følger ikke med. Vælg **Brug TimeTrack Cloud** for at skifte tilbage.
+2. Udvidelsen henter `/.well-known/timetrack.json` fra din server og tjekker, at discovery-dokumentet er gyldigt, og at API-versionen er kompatibel. Selvhostede instanser med samme protokol virker også. Kan discovery-dokumentet ikke hentes, bliver adressen ikke gemt.
+3. Et serverskift rydder lokale kontodata og genstarter udvidelsen. Åbn den igen og log ind. Synkroniser ventende offlineregistreringer først, for de følger ikke med. Vælg **Brug TimeWren Cloud** for at skifte tilbage.
 
 Kun HTTPS accepteres. I udviklingsbuilds er HTTP også tilladt til localhost og private netværksadresser, med en advarsel. Udvidelsen bruger browserens egen certifikatvalidering. En browser melder et ugyldigt certifikat som en generel netværksfejl, så fejlteksten beder dig tjekke både adressen og certifikatet.
 
@@ -34,10 +32,10 @@ Udvidelsen ligger i `browser-extension/` i repositoriet. Den er MIT-licenseret, 
 ```bash
 cd browser-extension
 npm install
-npm run build
+npm run build:timewren
 ```
 
-I Chrome åbner du `chrome://extensions/`, slår Udviklertilstand til, vælger Indlæs upakket og vælger `browser-extension/dist`. I Firefox kører du `npm run build:firefox`, åbner `about:debugging#/runtime/this-firefox`, vælger Indlæs midlertidig tilføjelse og vælger `dist-firefox/manifest.json`.
+I Chrome åbner du `chrome://extensions/`, slår Udviklertilstand til, vælger Indlæs upakket og vælger `browser-extension/dist-timewren`. I Firefox kører du `npm run build:timewren:firefox`, åbner `about:debugging#/runtime/this-firefox`, vælger Indlæs midlertidig tilføjelse og vælger `dist-timewren-firefox/manifest.json`.
 
 Siden her påstår ikke, at udvidelsen er udgivet i en browserbutik under navnet TimeWren.
 

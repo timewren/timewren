@@ -192,7 +192,25 @@
     "activeUntilEnd": "Dein Abonnement bleibt bis zum Ende des Zeitraums aktiv. Danach verlierst du den Zugriff auf Premium-Funktionen.",
     "keep": "Abonnement behalten",
     "confirm": "Ja, Abonnement kündigen",
-    "canceling": "Wird gekündigt…"
+    "canceling": "Wird gekündigt…",
+    "reasonTitle": "Warum möchtest du kündigen?",
+    "reasonLead": "Deine Antwort geht nur an uns und hilft uns, besser zu werden.",
+    "feedbackLabel": "Möchtest du etwas mehr erzählen? (optional)",
+    "feedbackPlaceholder": "Zum Beispiel, was dir fehlt oder was gestört hat",
+    "next": "Weiter",
+    "back": "Zurück",
+    "offerTitle": "Bevor du gehst",
+    "freeTitle": "Das Konto läuft im kostenlosen Tarif weiter",
+    "freeBody": "Nach dem {date} läuft das Konto im kostenlosen Tarif weiter, in dem Rechnungsstellung und Stundenpakete nicht enthalten sind. Deine Daten bleiben erhalten, und du kannst jederzeit wieder upgraden.",
+    "freeBodyNoDate": "Nach dem Zeitraum läuft das Konto im kostenlosen Tarif weiter, in dem Rechnungsstellung und Stundenpakete nicht enthalten sind. Deine Daten bleiben erhalten, und du kannst jederzeit wieder upgraden.",
+    "reasons": {
+      "too_expensive": "Es ist zu teuer",
+      "unused": "Ich nutze es zu wenig",
+      "missing_features": "Mir fehlt etwas, das ich brauche",
+      "switched_service": "Ich wechsle zu einem anderen Tool",
+      "too_complex": "Es ist zu umständlich",
+      "other": "Anderes"
+    }
   },
   "timewren": {
     "plans": {
@@ -208,14 +226,22 @@
     "renews": "Verlängert sich am {date}",
     "endsOn": "Endet am {date}. Danach nutzt du den kostenlosen Plan.",
     "trialEnds": "Testphase endet am {date}",
+    "billedYearly": "Jährliche Zahlung",
     "pastDue": "Deine letzte Zahlung ist fehlgeschlagen. Aktualisiere deine Karte, um den Zugang zu behalten.",
     "freeNote": "Du nutzt den kostenlosen Plan. Du kannst jederzeit upgraden.",
     "manage": "Abonnement verwalten",
     "manageHint": "Plan oder Nutzerzahl ändern, Karte aktualisieren, kündigen oder Rechnungen herunterladen.",
     "chooseTitle": "Plan wählen",
     "chooseLead": "Monatliches Abonnement. Preise ohne MwSt.; die MwSt. wird beim Bezahlen je nach Land hinzugefügt.",
+    "chooseLeadYearly": "Monatlich oder jährlich bezahlen. Preise ohne MwSt.; die MwSt. wird beim Bezahlen je nach Land hinzugefügt.",
     "perMonth": "pro Monat",
     "perUserMonth": "pro Nutzer und Monat",
+    "perYear": "pro Jahr",
+    "perUserYear": "pro Nutzer und Jahr",
+    "intervalLabel": "Zahlung",
+    "intervalMonth": "Monatlich",
+    "intervalYear": "Jährlich",
+    "yearlySaving": "{months, plural, one {# Monat} other {# Monate}} gratis",
     "exclVat": "zzgl. MwSt.",
     "users": {
       "one": "1 Nutzer",
@@ -235,5 +261,19 @@
     "loadFailed": "Die Pläne konnten nicht geladen werden.",
     "retry": "Erneut versuchen",
     "securePayment": "Die Zahlung läuft über Stripe. Wir sehen deine Kartendaten nie."
+  },
+  "pause": {
+    "title": "Brauchst du eine Pause?",
+    "body": "Hast du eine ruhige Phase, kannst du statt zu kündigen eine Pause anfragen. Wir melden uns und vereinbaren die Pause mit dir. Bis dahin läuft das Abonnement unverändert weiter.",
+    "one": "1 Monat pausieren",
+    "two": "2 Monate pausieren",
+    "sending": "Wird gesendet…",
+    "requested": "Danke. Wir haben deine Pausenanfrage erhalten und melden uns so bald wie möglich.",
+    "already": "Wir haben deine Pausenanfrage bereits und melden uns.",
+    "failed": "Die Anfrage konnte nicht gesendet werden. Bitte versuche es erneut."
+  },
+  "orgLink": {
+    "blockedTitle": "Dieser Link gilt für eine andere Organisation",
+    "blocked": "Wir konnten nicht zu der Organisation wechseln, um die es in der E-Mail geht. Vielleicht bist du kein Mitglied mehr. Wechsle die Organisation im Menü oder bitte eine Administratorin oder einen Administrator der Organisation um Hilfe."
   }
 }

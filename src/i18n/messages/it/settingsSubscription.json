@@ -193,5 +193,9 @@
     "keep": "Mantieni l'abbonamento",
     "confirm": "Sì, annulla l'abbonamento",
     "canceling": "Annullamento…"
+  },
+  "orgLink": {
+    "blockedTitle": "Questo link riguarda un'altra organizzazione",
+    "blocked": "Non siamo riusciti a passare all'organizzazione di cui parla l'email. Forse non ne fai più parte. Cambia organizzazione dal menu o chiedi aiuto a un amministratore di quell'organizzazione."
   }
 }

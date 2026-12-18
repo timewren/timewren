@@ -8,6 +8,7 @@ import {
 } from "lucide-react";
 import { lazy, Suspense, useEffect, useState } from "react";
 import { apiClient } from "../api/client";
+import { BRAND } from "../brand";
 import { deriveWebAppUrl } from "../config";
 import { useTheme } from "../hooks/useTheme";
 import { useT } from "../i18n";
@@ -189,7 +190,7 @@ export default function App() {
           <BrandIcon size={28} />
           <div className="min-w-0">
             <h1 className="text-sm font-bold tracking-[-0.02em] text-[var(--color-text-primary)] leading-tight">
-              TimeTrack
+              {BRAND.name}
             </h1>
             <div className="flex items-center gap-1.5">
               <p className="text-xs text-[var(--color-text-tertiary)] leading-tight truncate">

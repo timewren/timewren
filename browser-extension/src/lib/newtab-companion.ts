@@ -1,3 +1,5 @@
+import { IS_TIMEWREN } from "../brand";
+
 /**
  * Chrome: TimeTrack som ny fane er en lille, selvstændig udvidelse, "TimeTrack
  * Ny fane" (companion-newtab/). Chrome Web Store tillader kun, at en udvidelse
@@ -20,5 +22,6 @@ export const NEWTAB_COMPANION_AVAILABLE = false;
  * det sidens afsnit om den lille udvidelse på timetrack.dk. Efter udgivelsen
  * skal den pege direkte på `https://chromewebstore.google.com/detail/<id>`.
  */
-export const NEWTAB_COMPANION_URL =
-  "https://timetrack.dk/browser-extension#ny-fane";
+export const NEWTAB_COMPANION_URL = IS_TIMEWREN
+  ? ""
+  : "https://timetrack.dk/browser-extension#ny-fane";

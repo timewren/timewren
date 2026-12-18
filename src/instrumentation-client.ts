@@ -1,7 +1,5 @@
 // Initialiserer Sentry i browseren. Next indlæser instrumentation-client.ts
-// selv (også med Turbopack og uden withSentryConfig, som Docker-buildet
-// springer over med SENTRY_DISABLED=1). Den gamle sentry.client.config.ts blev
-// kun injiceret af Sentrys build-plugin og kørte derfor aldrig i prod.
+// selv, også når Docker bygger uden Sentry-token og springer pluginet over.
 //
 // NEXT_PUBLIC_SENTRY_DSN bages ind ved build — den skal gives som build-arg
 // (se Dockerfile og ci.yml), Dokploys runtime-env når ikke klienten.
@@ -19,14 +17,24 @@ import {
   makeFetchTransport,
 } from "@sentry/browser";
 
+import { isChunkLoadError, reloadOnChunkError } from "@/lib/pwa/chunk-reload";
 import { hardNavigateIfStale } from "@/lib/pwa/stale-build";
 import { SENTRY_DATA_COLLECTION } from "@/lib/sentry/data-collection";
 import { resolveSentryEnvironment } from "@/lib/utils/sentry-environment";
 import {
+  sentryBrand,
   shouldDropLocalhostEvent,
   shouldDropThirdPartyScriptEvent,
   shouldDropUnhandledTrpcRejection,
 } from "@/lib/utils/sentry-filter";
+
+// Recover even without a DSN, before React mounts an error boundary.
+window.addEventListener?.("error", (event) => {
+  reloadOnChunkError(event.error ?? { message: event.message });
+});
+window.addEventListener?.("unhandledrejection", (event) => {
+  reloadOnChunkError(event.reason);
+});
 
 const dsn = process.env.NEXT_PUBLIC_SENTRY_DSN;
 const browserEnabled =
@@ -55,11 +63,21 @@ const client = new BrowserClient({
   // Kun fejl: ingen tracing (tracesSampleRate udeladt, så v11's span-
   // streaming optager intet), ingen trace-headere på udgående kald, ingen
   // session replay og ingen persondata.
+  release: process.env.NEXT_PUBLIC_SENTRY_RELEASE || undefined,
   dataCollection: SENTRY_DATA_COLLECTION,
   sendClientReports: false,
   tracePropagationTargets: [],
 
   beforeSend(event, hint) {
+    const exception = event.exception?.values?.at(-1);
+    const error = isChunkLoadError(hint.originalException)
+      ? hint.originalException
+      : { name: exception?.type, message: exception?.value };
+    if (isChunkLoadError(error)) {
+      reloadOnChunkError(error);
+      return null;
+    }
+
     if (
       shouldDropLocalhostEvent(event) ||
       shouldDropThirdPartyScriptEvent(event, window.location.origin) ||
@@ -68,6 +86,10 @@ const client = new BrowserClient({
       return null;
     }
 
+    event.tags = {
+      ...event.tags,
+      brand: sentryBrand(event, window.location.hostname),
+    };
     return event;
   },
 

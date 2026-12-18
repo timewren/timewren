@@ -30,6 +30,44 @@ export class ApiError extends Error {
   }
 }
 
+/** Match browser fetch failures without hiding unrelated TypeErrors. */
+export function transportFailure(
+  error: unknown,
+): "network" | "timeout" | undefined {
+  if (error instanceof ApiError) {
+    return error.kind === "network" || error.kind === "timeout"
+      ? error.kind
+      : undefined;
+  }
+  if (
+    error instanceof DOMException &&
+    (error.name === "AbortError" || error.name === "TimeoutError")
+  ) {
+    return "timeout";
+  }
+  if (
+    error instanceof TypeError &&
+    /^(?:failed to fetch|load failed|networkerror(?: when attempting to fetch resource\.?)?)(?: \([^)]+\))?$/i.test(
+      error.message,
+    )
+  ) {
+    return "network";
+  }
+}
+
+export function isExpectedPrepaidError(error: unknown): boolean {
+  return (
+    error instanceof ApiError &&
+    error.kind === "http" &&
+    error.status === 400 &&
+    (error.appCode === "PREPAID_DEDUCTION_FAILED" ||
+      (!error.appCode &&
+        /^Ikke nok timer tilbage på klippekortet(?:[.\s]|$)/i.test(
+          error.message,
+        )))
+  );
+}
+
 /**
  * Serveren afviste kaldet, fordi denne extension-version er for gammel.
  * Intet er gemt, men det er ikke en "rigtig" afvisning af posten: efter

@@ -1,8 +1,10 @@
-import { resolveApiUrl } from "../config";
+import { apiBrand, resolveApiUrl } from "../config";
 import { t } from "../i18n/core";
 import {
   ApiError,
+  isExpectedPrepaidError,
   noConnectionMessage,
+  transportFailure,
   trpcErrorCode,
   trpcErrorMessage,
 } from "../lib/api-error";
@@ -73,28 +75,41 @@ async function httpError(response: Response): Promise<ApiError> {
   return new ApiError(message, "http", response.status, appCode);
 }
 
-/** Timeouts rapporteres til Sentry — de var før helt usynlige. */
-function timeoutError(procedure: string, method: string, timeoutMs: number) {
-  const error = new ApiError(t("errors.timeout"), "timeout");
-  Sentry.captureException(error, {
-    level: "warning",
-    tags: { procedure, method, kind: "timeout" },
-    extra: { timeoutMs },
-  });
-  return error;
-}
-
-function isTransientFetchError(error: unknown): boolean {
-  if (!(error instanceof TypeError)) {
-    return false;
+function handleRequestError(
+  error: unknown,
+  procedure: string,
+  method: "query" | "mutation",
+  apiUrl: string,
+): never {
+  const failure = transportFailure(error);
+  if (failure) {
+    Sentry.addBreadcrumb({
+      category: "api",
+      level: "info",
+      data: { procedure, method, kind: failure },
+    });
+    throw new ApiError(
+      failure === "timeout" ? t("errors.timeout") : noConnectionMessage(),
+      failure,
+    );
   }
-
-  const message = error.message.toLowerCase();
-  return (
-    message === "failed to fetch" ||
-    message.includes("networkerror") ||
-    message.includes("load failed")
-  );
+  if (!isExpectedPrepaidError(error)) {
+    const brand = apiBrand(apiUrl);
+    Sentry.captureException(error, {
+      tags: { procedure, method, brand },
+      fingerprint:
+        error instanceof ApiError
+          ? [
+              "extension-api",
+              method,
+              procedure,
+              error.kind,
+              String(error.status ?? "unknown"),
+            ]
+          : ["{{ default }}", method, procedure],
+    });
+  }
+  throw error;
 }
 
 /**
@@ -118,11 +133,6 @@ export async function expireSession(): Promise<void> {
   } catch {
     // Best-effort: næste kald fejler igen og prøver på ny
   }
-}
-
-/** Browserens netværksfejl ("Failed to fetch") → dansk ApiError. */
-function connectionError(): ApiError {
-  return new ApiError(noConnectionMessage(), "network");
 }
 
 async function getToken(): Promise<string | null> {
@@ -194,14 +204,7 @@ export async function trpcQuery<T>(
     }
     return (data as TRPCResponse<T>).result.data.json;
   } catch (error) {
-    if (error instanceof DOMException && error.name === "AbortError") {
-      throw timeoutError(procedure, "query", REQUEST_TIMEOUT_MS);
-    }
-    if (isTransientFetchError(error)) {
-      throw connectionError();
-    }
-    Sentry.captureException(error, { tags: { procedure, method: "query" } });
-    throw error;
+    handleRequestError(error, procedure, "query", apiUrl);
   } finally {
     clearTimeout(timeoutId);
   }
@@ -269,14 +272,7 @@ async function trpcMutationRequest<T>(
     }
     return (data as TRPCResponse<T>).result.data.json;
   } catch (error) {
-    if (error instanceof DOMException && error.name === "AbortError") {
-      throw timeoutError(procedure, "mutation", timeoutMs);
-    }
-    if (isTransientFetchError(error)) {
-      throw connectionError();
-    }
-    Sentry.captureException(error, { tags: { procedure, method: "mutation" } });
-    throw error;
+    handleRequestError(error, procedure, "mutation", apiUrl);
   } finally {
     clearTimeout(timeoutId);
   }

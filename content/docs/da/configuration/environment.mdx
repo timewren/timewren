@@ -228,11 +228,13 @@ Intet sendes til vedligeholderne, medmindre du sætter disse. Se også [Fejlfind
 | `NEXT_PUBLIC_SENTRY_DSN` | ingen | nej | ja | Sentry-DSN til fejl. Tom: Sentry rapporterer intet. |
 | `NEXT_PUBLIC_SENTRY_BROWSER_ENABLED` | slået til | nej | ja | `false` slår Sentry fra i browseren. |
 | `NEXT_PUBLIC_SENTRY_ENVIRONMENT` | afledt af hosten | nej | ja | Miljønavn, der sendes med browserfejl. |
+| `NEXT_PUBLIC_SENTRY_RELEASE` | ingen | nej | ja | Version og Git-SHA for fejl i browser, på server og edge. |
+| `SENTRY_URL` | ingen | nej | ja | Uploadadresse for build-pluginet. Docker kræver også BuildKit-hemmeligheden `sentry_auth_token`. |
 | `SENTRY_AUTH_TOKEN` | ingen | nej | nej | Upload af source maps ved build og API-adgang til opslag af Sentry-issues. |
 | `SENTRY_ACCESS_TOKEN` | ingen | nej | nej | Token til opslag af Sentry-issues. Har forrang frem for `SENTRY_AUTH_TOKEN`. |
 | `SENTRY_API_URL` | `https://sentry.io` | nej | nej | Basis-URL for Sentrys API, til selvhostet Sentry. |
 | `SENTRY_WEBHOOK_SECRET` | ingen | nej | nej | Hemmelighed, der verificerer webhooks fra Sentry. |
-| `SENTRY_DISABLED` | ingen | nej | ja | `1` slår Sentrys build-plugin fra. Dockerfilen sætter den under build af imaget. |
+| `SENTRY_DISABLED` | ingen | nej | ja | `1` slår Sentrys build-plugin fra. Docker slår upload fra, hvis URL eller token mangler. |
 
 ## Finjustering
 

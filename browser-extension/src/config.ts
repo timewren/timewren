@@ -65,6 +65,12 @@ function normalizeBaseUrl(value: string): string {
   }
 }
 
+export function apiBrand(apiUrl: string) {
+  return /(^|\.)timewren\.com$/.test(new URL(apiUrl).hostname)
+    ? "timewren"
+    : "timetrack";
+}
+
 export async function resolveApiUrl(): Promise<string> {
   const result = await chrome.storage.local.get([
     "extensionSettings",

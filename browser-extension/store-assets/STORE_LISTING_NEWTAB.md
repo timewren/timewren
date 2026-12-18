@@ -5,11 +5,11 @@ adskilt fra TimeTrack-udvidelsen (`STORE_LISTING.md`). Kildekoden ligger i
 `companion-newtab/`; `companion-newtab/README.md` forklarer, hvorfor den er en
 særskilt udvidelse. Zippen laves med `npm run package:companion`.
 
-Rækkefølgen ved første udgivelse står i `RELEASE.md`. TimeTrack 2.9.0 udkommer
+Rækkefølgen ved første udgivelse står i `RELEASE.md`. TimeTrack 2.9.1 udkommer
 uden kobling til denne udvidelse. Først oprettes posten som udkast (for at få id
-og nøgle), så udgives TimeTrack 2.9.1 med det id, og først derefter sendes denne
-udvidelse til review. Anmelderen skal derfor kunne hente TimeTrack 2.9.1 eller
-nyere fra butikken; 2.9.0 virker ikke sammen med den.
+og nøgle), så udgives TimeTrack 2.9.2 med det id, og først derefter sendes denne
+udvidelse til review. Anmelderen skal derfor kunne hente TimeTrack 2.9.2 eller
+nyere fra butikken; 2.9.1 virker ikke sammen med den.
 
 Reglerne, teksten er skrevet efter, er de samme som i `STORE_LISTING.md`: ingen
 emoji, ingen tankestreger, ingen udråbstegn, "kunde" ikke "klient", TimeTrack i
@@ -47,7 +47,7 @@ TimeTrack Ny fane er en lille udvidelse, der kun gør én ting. Den viser oversi
 
 **Det kræver udvidelsen**
 
-TimeTrack-udvidelsen (TimeTrack - Tidsregistrering) i Chrome, version 2.9.1 eller nyere, og en TimeTrack-konto, som du kan oprette gratis på timetrack.dk, uden betalingskort. Mangler TimeTrack-udvidelsen, eller er den for gammel, står der en kort besked med et link til den.
+TimeTrack-udvidelsen (TimeTrack - Tidsregistrering) i Chrome, version 2.9.2 eller nyere, og en TimeTrack-konto, som du kan oprette gratis på timetrack.dk, uden betalingskort. Mangler TimeTrack-udvidelsen, eller er den for gammel, står der en kort besked med et link til den.
 
 **Det samler den ikke**
 
@@ -65,7 +65,7 @@ TimeTrack New Tab is a small extension that does one thing. It shows the overvie
 
 **What you need**
 
-The TimeTrack extension (TimeTrack - Tidsregistrering) in Chrome, version 2.9.1 or later, and a TimeTrack account, which you can create for free at timetrack.dk, no credit card needed. If the TimeTrack extension is missing or too old, the new tab shows a short message with a link to it.
+The TimeTrack extension (TimeTrack - Tidsregistrering) in Chrome, version 2.9.2 or later, and a TimeTrack account, which you can create for free at timetrack.dk, no credit card needed. If the TimeTrack extension is missing or too old, the new tab shows a short message with a link to it.
 
 **What it does not collect**
 
@@ -108,7 +108,7 @@ Brug disse (alle data er opdigtede; billederne viser ingen rigtige kunder):
 | Host-tilladelser       | Ingen. Siden sætter `chrome-extension://omfnfamlmdfaobhcphdfhcnihcllekof/newtab.html` ind i en ramme. TimeTrack-udvidelsen tillader det kun for denne udvidelse (`web_accessible_resources` med `extension_ids`).                      |
 | Remote code            | Nej. Alt JavaScript ligger i pakken (`script-src 'self'`).                                                                                                                                                                        |
 | Brugerdata             | Ingen indsamles, gemmes eller sendes. Alle felterne i "Data usage" forbliver uafkrydsede.                                                                                                                                          |
-| Test af anmelder       | Kræver TimeTrack-udvidelsen i version 2.9.1 eller nyere (`omfnfamlmdfaobhcphdfhcnihcllekof`). Installér den, og åbn en ny fane: oversigten vises. Uden TimeTrack-udvidelsen, eller med en ældre version end 2.9.1, vises beskeden med linket. Testkontoens oplysninger skrives i dashboardets felt til testinstruktioner (_Test instructions_), ikke i en mail til support. Teksten står nedenfor. |
+| Test af anmelder       | Kræver TimeTrack-udvidelsen i version 2.9.2 eller nyere (`omfnfamlmdfaobhcphdfhcnihcllekof`). Installér den, og åbn en ny fane: oversigten vises. Uden TimeTrack-udvidelsen, eller med en ældre version end 2.9.2, vises beskeden med linket. Testkontoens oplysninger skrives i dashboardets felt til testinstruktioner (_Test instructions_), ikke i en mail til support. Teksten står nedenfor. |
 
 ## Testinstruktioner (indsættes i dashboardets felt _Test instructions_)
 
@@ -116,12 +116,12 @@ Engelsk, til anmelderen. Testkontoens mail og adgangskode hentes fra Bitwarden
 og skrives direkte i feltet. De må ikke stå i repoet, i en mail til support eller
 i dette dokument.
 
-> This extension only shows the overview of the TimeTrack extension on Chrome's new tab. It needs the TimeTrack extension, version 2.9.1 or later, from the Chrome Web Store: https://chromewebstore.google.com/detail/omfnfamlmdfaobhcphdfhcnihcllekof
+> This extension only shows the overview of the TimeTrack extension on Chrome's new tab. It needs the TimeTrack extension, version 2.9.2 or later, from the Chrome Web Store: https://chromewebstore.google.com/detail/omfnfamlmdfaobhcphdfhcnihcllekof
 >
-> 1. Install the TimeTrack extension (version 2.9.1 or later) and this extension.
+> 1. Install the TimeTrack extension (version 2.9.2 or later) and this extension.
 > 2. Open the TimeTrack extension's popup and sign in with the test account: email `<TEST ACCOUNT EMAIL>`, password `<TEST ACCOUNT PASSWORD>`.
 > 3. Open a new tab. The TimeTrack overview appears, already signed in.
-> 4. To see the fallback, turn off or remove the TimeTrack extension and open a new tab. A short message with a link to the TimeTrack extension appears. The same message appears if the installed TimeTrack extension is older than 2.9.1.
+> 4. To see the fallback, turn off or remove the TimeTrack extension and open a new tab. A short message with a link to the TimeTrack extension appears. The same message appears if the installed TimeTrack extension is older than 2.9.2.
 >
 > This extension has no permissions and collects no data.
 
@@ -133,5 +133,5 @@ i dette dokument.
 | Ingen netværkskald, intet lager                    | `companion-newtab/newtab.js`; samme test og `verify-newtab.mjs` (siden har intet `storage`) |
 | Rammen bruger TimeTrack-udvidelsens login          | `scripts/verify-newtab.mjs`, del 2                                                          |
 | Besked med link, når TimeTrack-udvidelsen mangler  | `scripts/verify-newtab.mjs`, del 2                                                          |
-| Kræver TimeTrack 2.9.1 eller nyere                 | `web_accessible_resources` for Ny fane kommer i 2.9.1 (`RELEASE.md`)                         |
+| Kræver TimeTrack 2.9.2 eller nyere                 | `web_accessible_resources` for Ny fane kommer i 2.9.2 (`RELEASE.md`)                         |
 | Gratis konto uden betalingskort                    | Som i `STORE_LISTING.md`                                                                    |

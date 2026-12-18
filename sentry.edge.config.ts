@@ -7,6 +7,7 @@ import * as Sentry from "@sentry/nextjs";
 import { SENTRY_DATA_COLLECTION } from "@/lib/sentry/data-collection";
 import { resolveSentryEnvironment } from "@/lib/utils/sentry-environment";
 import {
+  sentryBrand,
   shouldDropLocalhostEvent,
   withoutRequestBody,
 } from "@/lib/utils/sentry-filter";
@@ -31,6 +32,7 @@ Sentry.init({
   // Uden tracesSampleRate/tracesSampler optager v11's span-streaming intet.
 
   // Ingen persondata, se lib/sentry/data-collection.ts.
+  release: process.env.NEXT_PUBLIC_SENTRY_RELEASE || undefined,
   dataCollection: SENTRY_DATA_COLLECTION,
   // Ingen client reports (optællinger af droppede spans m.m.): kun fejl.
   sendClientReports: false,
@@ -40,6 +42,7 @@ Sentry.init({
       return null;
     }
 
+    event.tags = { ...event.tags, brand: sentryBrand(event) };
     return withoutRequestBody(event);
   },
 

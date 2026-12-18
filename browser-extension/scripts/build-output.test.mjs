@@ -357,10 +357,10 @@ test("dist-companion is the new tab extension and nothing else", async () => {
   );
   assert.ok(messages.en.extDescription.message.length <= 132);
   // The "missing" message also covers a TimeTrack extension that is too old:
-  // 2.9.0 has no web_accessible_resources entry for this extension, so the
-  // first version that works with it is 2.9.1 (RELEASE.md)
+  // 2.9.1 has no web_accessible_resources entry for this extension, so the
+  // first version that works with it is 2.9.2 (RELEASE.md)
   for (const locale of COMPANION_LOCALES) {
-    assert.match(messages[locale].missingText.message, /2\.9\.1/);
+    assert.match(messages[locale].missingText.message, /2\.9\.2/);
     assert.match(
       messages[locale].missingTitle.message.toLowerCase(),
       /gammel|too old/,

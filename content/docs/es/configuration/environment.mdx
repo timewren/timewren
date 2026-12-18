@@ -228,11 +228,13 @@ No se envía nada a los mantenedores salvo que definas estas variables. Consulta
 | `NEXT_PUBLIC_SENTRY_DSN` | ninguno | no | sí | DSN de Sentry para los errores. Vacío: Sentry no informa de nada. |
 | `NEXT_PUBLIC_SENTRY_BROWSER_ENABLED` | activado | no | sí | `false` desactiva Sentry en el navegador. |
 | `NEXT_PUBLIC_SENTRY_ENVIRONMENT` | derivado del host | no | sí | Nombre del entorno que se envía con los errores del navegador. |
+| `NEXT_PUBLIC_SENTRY_RELEASE` | ninguno | no | sí | Versión y SHA de Git para errores de navegador, servidor y edge. |
+| `SENTRY_URL` | ninguno | no | sí | URL de subida del plugin de compilación. Docker también requiere el secreto de BuildKit `sentry_auth_token`. |
 | `SENTRY_AUTH_TOKEN` | ninguno | no | no | Subida de source maps en la compilación y acceso a la API para la consulta de incidencias de Sentry. |
 | `SENTRY_ACCESS_TOKEN` | ninguno | no | no | Token para la consulta de incidencias de Sentry; tiene prioridad sobre `SENTRY_AUTH_TOKEN`. |
 | `SENTRY_API_URL` | `https://sentry.io` | no | no | URL base de la API de Sentry, para Sentry autoalojado. |
 | `SENTRY_WEBHOOK_SECRET` | ninguno | no | no | Secreto que verifica los webhooks de Sentry. |
-| `SENTRY_DISABLED` | ninguno | no | sí | `1` desactiva el plugin de compilación de Sentry. El Dockerfile lo define durante la construcción de la imagen. |
+| `SENTRY_DISABLED` | ninguno | no | sí | `1` desactiva el plugin de compilación de Sentry. Docker desactiva la subida si falta la URL o el token. |
 
 ## Ajustes finos
 

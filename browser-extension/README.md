@@ -4,6 +4,10 @@ Track time without leaving the browser. Start and stop a timer, add time entries
 
 Licensed under the [MIT License](LICENSE). The rest of the TimeWren monorepo is AGPL-3.0, see the root `LICENSE`.
 
+## Error reporting
+
+With `VITE_SENTRY_DSN` set and reporting permitted, the release uses the manifest version. Transport failures leave a local breadcrumb with the procedure, method and failure kind. The offline queue and user messages still work. Expected prepaid rejections stay in the UI. HTTP errors are grouped by method, procedure, kind and status across builds.
+
 ## Features
 
 - Timer with start, pause and stop
@@ -53,12 +57,12 @@ this for the companion only (`web_accessible_resources` with `extension_ids` in
 allow it, the companion page shows a short message with a link to it.
 
 **Status: not coupled yet.** The companion has no id in the Chrome Web Store, so
-2.9.0 ships without the `web_accessible_resources` entry, and the Chrome
+2.9.1 ships without the `web_accessible_resources` entry, and the Chrome
 settings say nothing about new tabs (`NEWTAB_COMPANION_AVAILABLE` is `false` in
 `src/lib/newtab-companion.ts`). The development id of the companion
 (`scripts/dev-ids.mjs`) must never be in what is published: `test:build` and
 `npm run check:release-ids` (run by `extension-publish.yml` before anything is
-built or uploaded) fail if it is. 2.9.1 adds the store id, and the companion is
+built or uploaded) fail if it is. 2.9.2 adds the store id, and the companion is
 submitted after that; [RELEASE.md](RELEASE.md) has the order and what to change
 when the companion is published (the entry, the key, the note and its link).
 
@@ -126,7 +130,7 @@ checks three things:
    unpublished, no note about it; the test follows `NEWTAB_COMPANION_AVAILABLE`);
    the manifest has no `web_accessible_resources` and no development id; the
    legacy `newTabEnabled` key is removed from storage.
-2. **Chrome build and the companion:** 2.9.0 has no
+2. **Chrome build and the companion:** 2.9.1 has no
    `web_accessible_resources` entry for the companion, so the test puts the
    entry (with the companion's development id) into a temporary copy of the
    built manifest, the same way the Firefox copy gets `tabs`. Then a new tab is
@@ -134,7 +138,7 @@ checks three things:
    when the main extension is logged in, the frame shows the signed-in overview
    without a second login; the frame runs as the main extension (its id, its
    storage) while the companion page has no storage and no permissions; with the
-   main extension missing, or not allowing the companion (as 2.9.0, or with
+   main extension missing, or not allowing the companion (as 2.9.1, or with
    another id), the companion shows its message instead.
 3. **Firefox build:** loaded in Chromium with a Chrome-style manifest (Firefox
    cannot be started here). The toggle is off by default and a new tab stays the
@@ -216,7 +220,9 @@ Chrome: run `npm run build`, open `chrome://extensions/`, enable Developer mode,
 
 Firefox: run `npm run build:firefox`, open `about:debugging#/runtime/this-firefox`, choose "Load Temporary Add-on" and select `dist-firefox/manifest.json`.
 
-TimeTrack Ny fane (Chrome): run `npm run build:companion` and load `dist-companion/` the same way. It finds the main extension by its published store id, which an unpacked `dist/` does not have (and 2.9.0 does not allow the companion yet), so it shows its "extension missing or too old" message when loaded next to one. To try the two together, run `node scripts/verify-newtab.mjs`: it gives copies of both builds matching ids, adds the `web_accessible_resources` entry to the main copy, and keeps the screenshots.
+TimeTrack Ny fane (Chrome): run `npm run build:companion` and load `dist-companion/` the same way. It finds the main extension by its published store id, which an unpacked `dist/` does not have (and 2.9.1 does not allow the companion yet), so it shows its "extension missing or too old" message when loaded next to one. To try the two together, run `node scripts/verify-newtab.mjs`: it gives copies of both builds matching ids, adds the `web_accessible_resources` entry to the main copy, and keeps the screenshots.
+
+Error reports use the selected server for the `brand` tag. API errors keep the brand of the server that handled the request. If the selected server cannot be read, other events are sent without a brand.
 
 ## Authentication
 

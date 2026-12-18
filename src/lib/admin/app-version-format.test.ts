@@ -65,6 +65,20 @@ describe("APP_VERSION of release images", () => {
     },
   );
 
+  it.skipIf(!existsSync(join(ROOT, TIMETRACK_DOCKER)))(
+    "identifies source maps and events by package version and commit",
+    () => {
+      const line = workflowLine(
+        TIMETRACK_DOCKER,
+        /NEXT_PUBLIC_SENTRY_RELEASE=timetrack@/,
+      );
+      const version = JSON.parse(readFileSync("package.json", "utf8")).version;
+      expect(runLine(line, "GITHUB_ENV", {})).toBe(
+        `NEXT_PUBLIC_SENTRY_RELEASE=timetrack@${version}-${SHA}`,
+      );
+    },
+  );
+
   it("the TimeWren image build passes the computed version to the image", () => {
     const workflow = readFileSync(join(ROOT, IMAGE_WORKFLOW), "utf8");
     expect(workflow).toMatch(

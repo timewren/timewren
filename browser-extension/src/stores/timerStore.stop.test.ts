@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "../lib/api-error";
+import { Sentry } from "../lib/sentry";
 
 // --- chrome.storage.local-stub (offline-køen og klippekort-valget bor dér)
 const storage = new Map<string, unknown>();
@@ -125,6 +126,7 @@ describe("stopTimer — timeout må aldrig give dobbelte poster", () => {
     await stopWithFakeTimers();
 
     expect(api.cancelStop).not.toHaveBeenCalled();
+    expect(Sentry.captureMessage).not.toHaveBeenCalled();
     const state = useTimerStore.getState();
     expect(state.timer?.isRunning).toBe(false);
     expect(state.displayTime).toBe(0);

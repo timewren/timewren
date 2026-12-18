@@ -36,14 +36,35 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
 });
 
-describe.each(Object.entries(INIT_FILES))("Sentry.init i %s", (_, load) => {
+describe.each(Object.entries(INIT_FILES))("Sentry.init i %s", (r, load) => {
   async function initOptions(): Promise<Record<string, unknown>> {
     await load();
     expect(init).toHaveBeenCalledTimes(1);
     return init.mock.calls[0][0];
   }
+
+  it("tags each event with the host brand and build release", async () => {
+    vi.stubEnv("NEXT_PUBLIC_SENTRY_RELEASE", "timetrack@1.2.3-abc1234");
+    vi.stubEnv("NEXT_PUBLIC_BRAND", "timetrack");
+    vi.stubEnv("MULTIBRAND_ENABLED", "1");
+    const options = await initOptions();
+    expect(options.release).toBe("timetrack@1.2.3-abc1234");
+    const send = options.beforeSend as (
+      event: unknown,
+      hint: object,
+    ) => unknown;
+    for (const brand of ["timewren", "timetrack"]) {
+      const host = brand === "timewren" ? "timewren.com" : "timetrack.dk";
+      window.location.hostname = host;
+      const request = r === "browser" ? {} : { headers: { host } };
+      expect(send({ request, tags: { existing: true } }, {})).toMatchObject({
+        tags: { brand, existing: true },
+      });
+    }
+  });
 
   it("slår al dataindsamling fra", async () => {
     const options = await initOptions();
@@ -83,4 +104,35 @@ describe.each(Object.entries(INIT_FILES))("Sentry.init i %s", (_, load) => {
     const integrations = (options.integrations ?? []) as { name?: string }[];
     expect(integrations.map((i) => i.name)).not.toContain("Replay");
   });
+});
+
+it("reloads stale chunks once across global handlers and drops repeated SDK events", async () => {
+  const events = new EventTarget();
+  const reload = vi.fn();
+  const storage = new Map<string, string>();
+  Object.assign(window, {
+    addEventListener: events.addEventListener.bind(events),
+    sessionStorage: {
+      getItem: storage.get.bind(storage),
+      setItem: storage.set.bind(storage),
+    },
+  });
+  window.location.reload = reload;
+  vi.stubEnv("NEXT_PUBLIC_SENTRY_BROWSER_ENABLED", "false");
+  await INIT_FILES.browser();
+  const error = new Error("Failed to load chunk /_next/static/chunks/a.js");
+  events.dispatchEvent(
+    Object.assign(new Event("unhandledrejection"), { reason: error }),
+  );
+  expect(reload).toHaveBeenCalledTimes(1);
+  events.dispatchEvent(Object.assign(new Event("error"), { error }));
+  const send = init.mock.calls[0][0].beforeSend;
+  expect(
+    send({ exception: { values: [{ type: "ChunkLoadError" }] } }, {}),
+  ).toBeNull();
+  expect(send({}, { originalException: error })).toBeNull();
+  expect(
+    send({}, { originalException: new TypeError("invalid input") }),
+  ).not.toBeNull();
+  expect(reload).toHaveBeenCalledTimes(1);
 });

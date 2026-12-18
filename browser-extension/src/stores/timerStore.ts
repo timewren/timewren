@@ -1,7 +1,7 @@
 import { create } from "zustand";
 import { apiClient } from "../api/client";
 import { t } from "../i18n/core";
-import { userErrorMessage } from "../lib/api-error";
+import { transportFailure, userErrorMessage } from "../lib/api-error";
 import {
   canStoreServerChoice,
   fromServerChoice,
@@ -961,17 +961,19 @@ export const useTimerStore = create<TimerStore>((set, get) => ({
       // med samme clientEntryId. Frigiv den til baggrunden med det samme, og
       // stop timeren som normalt — at genoptage den ville skabe en dublet.
       pendingSave = true;
-      Sentry.captureMessage("Timer-stop: gem ubekræftet, lagt i offline-kø", {
-        level: "warning",
-        tags: { kind: "stop_save_unconfirmed" },
-        extra: {
-          attempts: outcome.attempts,
-          error:
-            outcome.error instanceof Error
-              ? outcome.error.message
-              : String(outcome.error),
-        },
-      });
+      if (!transportFailure(outcome.error)) {
+        Sentry.captureMessage("Timer-stop: gem ubekræftet, lagt i offline-kø", {
+          level: "warning",
+          tags: { kind: "stop_save_unconfirmed" },
+          extra: {
+            attempts: outcome.attempts,
+            error:
+              outcome.error instanceof Error
+                ? outcome.error.message
+                : String(outcome.error),
+          },
+        });
+      }
       // Review P1: bekræftelsen af stoppet bliver liggende i køen BAG gemmet
       // (samme group) og afspilles først, når gemmet er landet. En straks-
       // bekræftelse ville markere sessionen gemt uden post, og køens gem

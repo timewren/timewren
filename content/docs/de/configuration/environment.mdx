@@ -228,11 +228,13 @@ An die Maintainer wird nichts gesendet, solange du diese Variablen nicht setzt. 
 | `NEXT_PUBLIC_SENTRY_DSN` | keiner | nein | ja | Sentry-DSN für Fehler. Leer: Sentry meldet nichts. |
 | `NEXT_PUBLIC_SENTRY_BROWSER_ENABLED` | aktiviert | nein | ja | `false` deaktiviert Sentry im Browser. |
 | `NEXT_PUBLIC_SENTRY_ENVIRONMENT` | vom Host abgeleitet | nein | ja | Umgebungsname, der mit Browser-Fehlern gesendet wird. |
+| `NEXT_PUBLIC_SENTRY_RELEASE` | keiner | nein | ja | Version und Git-SHA für Browser-, Server- und Edge-Fehler. |
+| `SENTRY_URL` | keiner | nein | ja | Upload-URL für das Build-Plugin. Docker benötigt auch das BuildKit-Secret `sentry_auth_token`. |
 | `SENTRY_AUTH_TOKEN` | keiner | nein | nein | Upload von Source Maps zur Build-Zeit und API-Zugriff für die Sentry-Issue-Abfrage. |
 | `SENTRY_ACCESS_TOKEN` | keiner | nein | nein | Token für die Sentry-Issue-Abfrage; hat Vorrang vor `SENTRY_AUTH_TOKEN`. |
 | `SENTRY_API_URL` | `https://sentry.io` | nein | nein | Basis-URL der Sentry-API, für selbst gehostetes Sentry. |
 | `SENTRY_WEBHOOK_SECRET` | keiner | nein | nein | Secret, das Sentry-Webhooks überprüft. |
-| `SENTRY_DISABLED` | keiner | nein | ja | `1` schaltet das Sentry-Build-Plugin ab. Das Dockerfile setzt es während des Image-Builds. |
+| `SENTRY_DISABLED` | keiner | nein | ja | `1` schaltet das Sentry-Build-Plugin ab. Docker deaktiviert den Upload ohne URL und Token. |
 
 ## Feinabstimmung
 

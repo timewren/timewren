@@ -1,5 +1,11 @@
-import { captureException, captureMessage, init } from "@sentry/browser";
-import { ApiError } from "./api-error";
+import {
+  addBreadcrumb,
+  captureException,
+  captureMessage,
+  init,
+} from "@sentry/browser";
+import { apiBrand, resolveApiUrl } from "../config";
+import { isExpectedPrepaidError, transportFailure } from "./api-error";
 
 const DSN = import.meta.env.VITE_SENTRY_DSN as string | undefined;
 
@@ -67,15 +73,22 @@ function startSentry(context: "popup" | "newtab" | "background") {
       }
       return breadcrumb;
     },
-    beforeSend(event, hint) {
-      // Baggrunden kalder serveren hvert minut og afspiller køen igen og
-      // igen. Under et nedbrud ville hver bruger sende en fejl pr. kald, så
-      // forbigående fejl (timeout, net, 5xx) rapporteres kun fra popup og
-      // ny fane.
-      if (context === "background" && isTransient(hint.originalException)) {
+    async beforeSend(event, hint) {
+      // Also cover unhandled rejections outside the tRPC client.
+      if (
+        transportFailure(hint.originalException) ||
+        isExpectedPrepaidError(hint.originalException)
+      ) {
         return null;
       }
       event.tags = { ...event.tags, extensionContext: context };
+      if (!event.tags.brand) {
+        try {
+          event.tags.brand = apiBrand(await resolveApiUrl());
+        } catch {
+          // Keep the event unbranded if storage or server permission is unavailable.
+        }
+      }
       const url = event.request?.url;
       if (url) {
         const scrubbed = scrubUrl(url);
@@ -86,13 +99,4 @@ function startSentry(context: "popup" | "newtab" | "background") {
   });
 }
 
-function isTransient(error: unknown): boolean {
-  if (!(error instanceof ApiError)) return false;
-  return (
-    error.kind === "timeout" ||
-    error.kind === "network" ||
-    (error.kind === "http" && (error.status ?? 0) >= 500)
-  );
-}
-
-export const Sentry = { captureException, captureMessage };
+export const Sentry = { addBreadcrumb, captureException, captureMessage };

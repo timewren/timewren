@@ -26,7 +26,7 @@ checks that the main extension's overview can be fetched
   its storage, its login, its `chrome.*` APIs. There is no second sign-in, and
   this extension never sees the token (it has no `storage` permission and no
   permissions at all).
-- The main extension allows it for this extension only, from 2.9.1 (2.9.0 ships
+- The main extension allows it for this extension only, from 2.9.2 (2.9.1 ships
   before this extension has a store id, so it has no such entry):
   `web_accessible_resources: [{ resources: ["newtab.html"], extension_ids: [<this id>] }]`
   in `../manifest.json`.
@@ -59,9 +59,9 @@ store gives a new item its own id. After the first upload (as a draft), take the
 id from the Developer Dashboard (and its public key under Package, "View public
 key"), put the key in `manifest.json` and the id in `../manifest.json`. The
 development id (`../scripts/dev-ids.mjs`) must never be published. `RELEASE.md`
-has the whole list, and the order: TimeTrack 2.9.0 ships without any coupling to
-this extension, 2.9.1 adds the id (`web_accessible_resources`), and only then is
-this extension submitted for review. It needs TimeTrack 2.9.1 or later; the
+has the whole list, and the order: TimeTrack 2.9.1 ships without any coupling to
+this extension, 2.9.2 adds the id (`web_accessible_resources`), and only then is
+this extension submitted for review. It needs TimeTrack 2.9.2 or later; the
 "missing or too old" page covers anything older.
 
 ## Build, test, package

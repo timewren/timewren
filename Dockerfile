@@ -30,6 +30,8 @@ ARG NEXT_PUBLIC_UMAMI_SCRIPT_URL
 ARG NEXT_PUBLIC_UMAMI_COLLECT_URL
 ARG NEXT_PUBLIC_UMAMI_WEBSITE_ID
 ARG NEXT_PUBLIC_PLAUSIBLE_SCRIPT_URL
+ARG NEXT_PUBLIC_SENTRY_RELEASE
+ARG SENTRY_URL
 ARG NEXT_PUBLIC_SENTRY_DSN
 ARG NEXT_PUBLIC_SENTRY_BROWSER_ENABLED
 # Git-SHA fra CI, så åbne faner kan opdage et nyt deploy (/api/version). Læses
@@ -77,9 +79,6 @@ ENV DATABASE_URL=$DATABASE_URL
 # Increase Node.js memory limit for build
 ENV NODE_OPTIONS="--max-old-space-size=6144"
 
-# Disable Sentry upload for faster/safer CI builds
-ENV SENTRY_DISABLED=1
-
 # Next.js enables Turbopack's filesystem cache for production builds.
 # BuildKit keeps .next/cache on the local builder, outside the image layers
 # and the registry cache. The warm CI builders retain it across jobs.
@@ -89,10 +88,16 @@ ENV SENTRY_DISABLED=1
 # serverens runtime-DSN fra Dokploy. Derfor unset ved tom værdi.
 # NEXT_PUBLIC_SENTRY_BROWSER_ENABLED=false slår browser-Sentry fra.
 RUN --mount=type=cache,target=/app/.next/cache \
+    --mount=type=secret,id=sentry_auth_token \
+    export NEXT_PUBLIC_SENTRY_RELEASE="${NEXT_PUBLIC_SENTRY_RELEASE:-$APP_VERSION}"; \
+    if [ -s /run/secrets/sentry_auth_token ] && [ -n "$SENTRY_URL" ]; then \
+      export SENTRY_AUTH_TOKEN="$(cat /run/secrets/sentry_auth_token)"; \
+    else export SENTRY_DISABLED=1; fi; \
     echo "Next build cache before build: $(du -sh .next/cache .next/cache/turbopack 2>/dev/null | tr "\n" " ")"; \
     if [ -z "$NEXT_PUBLIC_SENTRY_DSN" ]; then unset NEXT_PUBLIC_SENTRY_DSN; fi; \
     if [ -z "$NEXT_PUBLIC_SENTRY_BROWSER_ENABLED" ]; then unset NEXT_PUBLIC_SENTRY_BROWSER_ENABLED; fi; \
     CI_SKIP_TYPECHECK="$CI_SKIP_TYPECHECK" npm run build && \
+    find .next/static -type f -name '*.map' -delete && \
     echo "Next build cache after build: $(du -sh .next/cache .next/cache/turbopack 2>/dev/null | tr "\n" " ")"
 
 # File tracing puts public/ and content/ (identical copies) and most of drizzle/

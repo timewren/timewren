@@ -44,10 +44,10 @@ tabs.
 The Chrome Web Store policy allows changing the new tab only through the URL
 Overrides API, so that is left to a separate, single-purpose extension,
 **TimeTrack Ny fane** (TimeTrack New Tab, `companion-newtab/`), which has no
-permissions. It is not published yet, and this version (2.9.0) has no coupling
+permissions. It is not published yet, and this version (2.9.1) has no coupling
 to it: no `web_accessible_resources`, and no mention of it in the settings.
 
-A later version (2.9.1) will do two things for it, once it has a store id:
+A later version (2.9.2) will do two things for it, once it has a store id:
 
 - `web_accessible_resources` will let that one extension id (and no web page:
   there is no `matches`) load `newtab.html`, the overview, in a frame. The

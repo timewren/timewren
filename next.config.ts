@@ -280,6 +280,9 @@ export default withMDX(
         // For all available options, see:
         // https://github.com/getsentry/sentry-webpack-plugin#options
 
+        sentryUrl: process.env.SENTRY_URL || undefined,
+        telemetry: false,
+        release: { name: process.env.NEXT_PUBLIC_SENTRY_RELEASE || undefined },
         org: "mahope",
         project: "timetrack",
 

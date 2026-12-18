@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.9.1
+
+- Netværksfejl, timeout og manglende timer på et klippekort vises stadig i udvidelsen, men sendes ikke længere som fejlrapporter.
+- API-fejl grupperes efter kald og HTTP-status på tværs af builds.
+
 ## 2.9.0
 
 **Nye faner er browserens egne igen**
@@ -32,7 +37,7 @@
   i `companion-newtab/` (`npm run build:companion` og `package:companion`),
   men er ikke udgivet, og 2.9.0 har ingen kobling til den: manifestet har
   ingen `web_accessible_resources`, og indstillingerne i Chrome nævner den
-  ikke (`NEWTAB_COMPANION_AVAILABLE`). Koblingen kommer med 2.9.1, når den
+  ikke (`NEWTAB_COMPANION_AVAILABLE`). Koblingen er planlagt til 2.9.2, når den
   har et id i butikken (`RELEASE.md`). Udgivelsesworkflowet stopper, hvis
   udviklings-id'et til den står i manifestet (`npm run check:release-ids`).
 

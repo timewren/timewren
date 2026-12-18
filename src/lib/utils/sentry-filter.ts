@@ -1,4 +1,6 @@
 import type { Event, EventHint } from "@sentry/nextjs";
+import { getBrandId, getHostBrandId } from "@/lib/brand-id";
+import { getBrandConfigsSafe, normalizeHost } from "@/lib/brands/registry";
 import { isNetworkError } from "@/lib/offline/queue";
 
 const MALFORMED_ROUTER_STATE_MESSAGE =
@@ -118,6 +120,21 @@ function isLoopbackHost(hostname: string | undefined): boolean {
     normalized === "0.0.0.0" ||
     isLoopbackIpv4(normalized)
   );
+}
+
+/** Resolve per event: both cloud brands share a process and a DSN. */
+export function sentryBrand(event: Event, browserHost?: string) {
+  const override = browserHost && getHostBrandId();
+  if (override) return override;
+  const host = normalizeHost(
+    browserHost ??
+      headerValue(event.request?.headers, "host") ??
+      hostnameFromUrl(event.request?.url),
+  );
+  for (const brand of Object.values(getBrandConfigsSafe())) {
+    if (brand.hosts.includes(host)) return brand.key;
+  }
+  return getBrandId();
 }
 
 export function shouldDropLocalhostEvent(event: Event): boolean {

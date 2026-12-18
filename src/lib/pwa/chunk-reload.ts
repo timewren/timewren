@@ -9,7 +9,7 @@ export const CHUNK_RELOAD_KEY = "timetrack:chunk-reload-at";
 const RELOAD_WINDOW_MS = 60_000;
 
 const CHUNK_ERROR_PATTERN =
-  /Loading (CSS )?chunk [\w-]+ failed|dynamically imported module|Importing a module script failed/i;
+  /Failed to load chunk (?:https?:\/\/[^/]+)?\/_next\/|Loading (CSS )?chunk [\w-]+ failed|dynamically imported module|Importing a module script failed/i;
 
 export function isChunkLoadError(error: unknown): boolean {
   if (!error || typeof error !== "object") return false;

@@ -3,6 +3,7 @@
 import { ArrowRight, Check, Users } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
+import { CampaignLink } from "@/components/marketing/CampaignLink";
 import {
   FREE_MAX_ACTIVE_CLIENTS,
   FREE_MAX_SEATS,
@@ -264,7 +265,7 @@ export function TeamPrisBeregner({
               </ul>
 
               {o.available && (
-                <Link
+                <CampaignLink
                   href={appLinkHref(
                     `/register?plan=${o.tier}${refQuery ? `&${refQuery}` : ""}`,
                   )}
@@ -277,7 +278,7 @@ export function TeamPrisBeregner({
                 >
                   Prøv {o.name} gratis i 30 dage
                   <ArrowRight className="h-4 w-4" />
-                </Link>
+                </CampaignLink>
               )}
             </div>
           );
@@ -288,13 +289,13 @@ export function TeamPrisBeregner({
         <p className="mt-6 text-center text-sm text-slate-600">
           Er I {estimate.users === 1 ? "kun én" : `${estimate.users}`}, kan I
           også starte på Gratis: {TIER_POINTS.free.join(", ").toLowerCase()}.{" "}
-          <Link
+          <CampaignLink
             href={appLinkHref(`/register${refQuery ? `?${refQuery}` : ""}`)}
             data-cta=""
             className={`font-semibold text-brand-600`}
           >
             Start gratis
-          </Link>
+          </CampaignLink>
         </p>
       )}
     </div>

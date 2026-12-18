@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 import { useSignupChallenge } from "@/components/auth/SignupChallenge";
 import { useBrand } from "@/components/BrandContext";
+import { trackGoogleConversion } from "@/components/GoogleAds";
 import { translateAuthError } from "@/lib/auth/login-helpers";
 import { authClient } from "@/lib/auth-client";
 import { brand as buildBrand } from "@/lib/brand";
@@ -296,8 +297,16 @@ export function SocialAuthButtons({
             if (
               mode === "register" &&
               response.headers.get("x-signup-created") === "1"
-            )
+            ) {
               trackSignup("signup_completed", "sms");
+              // SMS-flowet rammer ikke /register-sidekodepathet, så
+              // Google Ads-konverteringen skal fyres her, ligesom email-
+              // flowet gør det i register/page.tsx. Statisk import, fordi
+              // window.location.href navigerer væk (fuld unload) lige efter:
+              // kaldet skal være synkront, og modulet er allerede i
+              // layout-bundtet (DocumentLayout renderer GoogleAds).
+              trackGoogleConversion("signup");
+            }
           },
         },
       );

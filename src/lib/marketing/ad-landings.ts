@@ -70,20 +70,26 @@ export const AD_LANDINGS: AdLanding[] = [
     plan: "solo",
     pricePlan: "selvstaendig",
     meta: {
-      title: "Dansk tidsregistrering: prøv gratis i 30 dage",
+      title: "Tidsregistrering og klippekort: prøv gratis i 30 dage",
       description:
-        "Registrér tid pr. kunde og projekt, og send timerne videre til faktura. Dansk support, database og backup i EU, ingen binding.",
+        "Registrér tid pr. kunde og projekt, sælg timerne som klippekort og send fakturagrundlaget videre. Dansk support, database og backup i EU, ingen binding.",
     },
     hero: {
-      title: "Tidsregistrering fra første timer til faktura",
+      // Overskriften matcher annoncerne i kampagnen "Værktøjer og
+      // klippekort": begge løfter står i første linje på siden.
+      title: "Tidsregistrering og klippekort i ét værktøj",
       subtitle:
-        "Start timeren i browseren, i browserudvidelsen eller på computeren. TimeTrack holder styr på tid pr. kunde og projekt og laver fakturagrundlaget.",
+        "Start timeren i browseren, i udvidelsen eller på computeren. Klippekortet holder styr på de solgte timer, og fakturagrundlaget er klart, når måneden er slut.",
     },
-    visual: "uge",
+    visual: "klippekort",
     benefits: [
       {
         title: "Start og stop med ét klik",
         text: "Timer i browseren, i browserudvidelsen og i desktop-appen. Glemmer du at stoppe, retter du tiden bagefter.",
+      },
+      {
+        title: "Klippekort",
+        text: "Sælg timer på forhånd. Tiden trækkes automatisk, og kunden kan selv se saldoen.",
       },
       {
         title: "Tid pr. kunde og projekt",
@@ -92,10 +98,6 @@ export const AD_LANDINGS: AdLanding[] = [
       {
         title: "Fra timer til faktura",
         text: "Send fakturagrundlaget som en kladde til Billy eller Dinero, eller hent det som PDF og CSV.",
-      },
-      {
-        title: "Klippekort",
-        text: "Sælg timer på forhånd. Tiden trækkes automatisk, og kunden kan selv se saldoen.",
       },
     ],
     steps: SOLO_STEPS,
@@ -122,7 +124,9 @@ export const AD_LANDINGS: AdLanding[] = [
       description: `Registrér tid pr. kunde, og send timerne til Billy eller Dinero. Selvstændig ${PLAN_PRICES.selvstaendig.price} ekskl. moms, prøv gratis i 30 dage.`,
     },
     hero: {
-      title: "Fra timer til faktura uden at gætte",
+      // Samme ordlyd som meta-titlen, så annonce, søgeresultat og side
+      // siger det samme om tidsregistrering for selvstændige.
+      title: "Tidsregistrering for selvstændige: fra timer til faktura",
       subtitle:
         "Registrér tiden, mens du arbejder, og send et fakturagrundlag, kunden kan forstå. Ingen regneark og ingen glemte timer ved månedens udgang.",
     },

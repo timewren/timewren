@@ -66,6 +66,45 @@ function captureCampaignCode(url: URL) {
 }
 
 /**
+ * Første-touch-kilder der ikke kommer fra UTM/klik-id. Kun en attribution
+ * uden betalt ophav må beriges af et internt `?ref=`-link: et ref må aldrig
+ * overskrive en betalt Google-touch eller en newsletter-utm. "comparison"
+ * er med, så det seneste sammenlignings-ref vinder over et tidligere
+ * (latest-touch for organisk, samme regel som for utm); den oprindelige
+ * landingsside bevares.
+ */
+const ORGANIC_SOURCES = ["direct", "referral", "comparison"];
+
+/**
+ * Trafikkilden fra den gemte attribution-cookie, til måling (fx Umami) på
+ * sider der ikke længere bærer URL-parametrene. Kun kilde-navnet ("google",
+ * "newsletter", …) — aldrig klik-id.
+ */
+export function readAttributionSource(): string | undefined {
+  return readCookie()?.source;
+}
+
+/**
+ * Sand når URL'ens parametre er den samme touch, cookien allerede gemmer:
+ * klik-id'er og UTM'er som CampaignLink har ført videre fra landingssiden,
+ * ikke et nyt klik. Cookien bevarer da sin oprindelige landingsside og
+ * tidsstempel, så "landing" i rapporterne bliver den side, annoncen ramte.
+ */
+function sameTouch(
+  existing: Attribution,
+  next: { gclid?: string; source?: string; medium?: string; campaign?: string },
+): boolean {
+  if (next.gclid) return existing.gclid === next.gclid;
+  if (!next.source && !next.medium && !next.campaign) return false;
+  return (
+    !existing.gclid &&
+    existing.source === next.source &&
+    existing.medium === next.medium &&
+    existing.campaign === next.campaign
+  );
+}
+
+/**
  * Captures UTM parameters and referrer on the first visit (or when UTM
  * params are present — they take precedence). Stored in a 30-day cookie
  * so we still have the attribution when the user signs up later.
@@ -101,6 +140,19 @@ export function AttributionCapture() {
 
     const existing = readCookie();
 
+    // Videreførte parametre fra CampaignLink er den touch, cookien allerede
+    // gemmer: bevar den oprindelige landingsside og tidsstempel.
+    if (
+      existing &&
+      sameTouch(existing, {
+        gclid: gclid ?? undefined,
+        source: utmSource ?? undefined,
+        medium: utmMedium ?? undefined,
+        campaign: utmCampaign ?? undefined,
+      })
+    )
+      return;
+
     // Regler:
     // - UTM-params eller et klik-id i URL'en → fuld latest-touch-overskrivning
     //   (et klik-id uden utm er stadig en betalt Google-touch).
@@ -109,7 +161,10 @@ export function AttributionCapture() {
     //   aldrig overskrives af et internt ref-link.
     // - Ellers: skriv kun cookie hvis ingen findes (first touch).
     const hasNewUtm = Boolean(utmSource || utmMedium || utmCampaign || gclid);
-    const refCanApply = Boolean(ref) && !hasNewUtm && !existing?.medium;
+    const refCanApply =
+      Boolean(ref) &&
+      !hasNewUtm &&
+      !(existing && !ORGANIC_SOURCES.includes(existing.source ?? "direct"));
     if (!hasNewUtm && !refCanApply && existing) return;
 
     const referrer =

@@ -4,12 +4,16 @@ import { createRoot } from "react-dom/client";
 import { afterEach, expect, it, vi } from "vitest";
 import { SocialAuthButtons } from "./SocialAuthButtons";
 
-const { social, verify, trackSignup } = vi.hoisted(() => ({
+const { social, verify, trackSignup, conversion } = vi.hoisted(() => ({
   social: vi.fn(),
   verify: vi.fn(),
   trackSignup: vi.fn(),
+  conversion: vi.fn(),
 }));
 vi.mock("next-intl", () => ({ useTranslations: () => (key: string) => key }));
+vi.mock("@/components/GoogleAds", () => ({
+  trackGoogleConversion: conversion,
+}));
 vi.mock("@/lib/umami-events", () => ({ trackSignup }));
 vi.mock("@/lib/auth-client", () => ({
   authClient: {
@@ -78,6 +82,7 @@ it.each([
     expect(container.querySelector("#otp")).toBeTruthy();
     await submit();
     expect(verify).toHaveBeenCalledOnce();
+    expect(conversion.mock.calls).toEqual(count === 2 ? [["signup"]] : []);
     expect(trackSignup.mock.calls).toEqual(
       [
         ["signup_started", "sms"],

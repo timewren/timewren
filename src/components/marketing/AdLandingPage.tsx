@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Logo } from "@/components/Logo";
+import { CampaignLink } from "@/components/marketing/CampaignLink";
 import { FAQAccordion } from "@/components/marketing/FAQAccordion";
 import { FounderNote } from "@/components/marketing/FounderNote";
 import { HeroKlippekort } from "@/components/marketing/home/HeroKlippekort";
@@ -7,6 +8,7 @@ import { LovkravKort } from "@/components/marketing/LovkravKort";
 import { mk } from "@/components/marketing/mk";
 import { SHOTS, Shot } from "@/components/marketing/Shot";
 import { TeamPrisBeregner } from "@/components/marketing/TeamPrisBeregner";
+import { TestimonialQuote } from "@/components/marketing/TestimonialQuote";
 import { ToolUsageTracker } from "@/components/marketing/ToolUsageTracker";
 import { appLinkHref } from "@/lib/config";
 import type { AdLanding } from "@/lib/marketing/ad-landings";
@@ -23,6 +25,9 @@ import {
  * Skabelon for Google Ads-landingssiderne (/lp/<slug>). Bevidst uden den
  * fulde navigation: siden har én handling, og hvert ekstra link er et sted
  * at forsvinde hen fra et betalt klik. Samme hero-mønster som forsiden.
+ * Logoet i toppen er derfor ikke et link (forsiden nås fra footeren), og
+ * alle CTA'er er CampaignLink, så gclid og UTM'er overlever hele vejen til
+ * signup og kan tilskrives kampagnen i Google Ads.
  */
 export function AdLandingPage({ landing }: { landing: AdLanding }) {
   const signupHref = appLinkHref(
@@ -32,26 +37,37 @@ export function AdLandingPage({ landing }: { landing: AdLanding }) {
   const isTeamish =
     landing.pricePlan === "team" || landing.pricePlan === "virksomhed";
 
-  const cta = (label = `Prøv gratis i ${TRIAL_DAYS} dage`) => (
-    <a href={signupHref} data-cta="" className={`${mk.btnPrimary}`}>
+  const cta = (
+    location: string,
+    label = `Prøv gratis i ${TRIAL_DAYS} dage`,
+  ) => (
+    <CampaignLink
+      href={signupHref}
+      data-cta=""
+      data-signup-location={location}
+      className={`${mk.btnPrimary}`}
+    >
       {label}
-    </a>
+    </CampaignLink>
   );
 
   return (
     <div className={mk.page}>
       <header className="border-b border-tt-streg">
         <div className={`${mk.wrap} flex items-center justify-between py-3`}>
-          <Link href="/" aria-label="TimeTrack forside" className="rounded-lg">
+          {/* Bevidst ikke et link: forsiden er et sted at forsvinde hen
+              fra et betalt klik. Footeren linker stadig hjem. */}
+          <span>
             <Logo size="md" />
-          </Link>
-          <a
+          </span>
+          <CampaignLink
             href={signupHref}
             data-cta=""
+            data-signup-location="top"
             className={`inline-flex min-h-10 items-center rounded-lg bg-tt-gran px-4 text-[15px] font-semibold text-tt-paa-gran hover:bg-tt-gran-moerk`}
           >
             Prøv gratis
-          </a>
+          </CampaignLink>
         </div>
       </header>
 
@@ -62,7 +78,12 @@ export function AdLandingPage({ landing }: { landing: AdLanding }) {
             <div className="mt-10 grid items-start gap-12 lg:grid-cols-[0.95fr_1.05fr] lg:gap-16 [&>*]:min-w-0">
               <div>
                 <p className={`${mk.lead} max-w-xl`}>{landing.hero.subtitle}</p>
-                <div className="mt-8 mb-4">{cta()}</div>
+                <div className="mt-8 mb-4 flex flex-wrap items-center gap-3">
+                  {cta("hero")}
+                  <CampaignLink href="/pricing" className={mk.btnSecondary}>
+                    Se priser
+                  </CampaignLink>
+                </div>
                 <p className={`${mk.fine} max-w-xl`}>
                   Intet betalingskort. {price.name} koster {price.price}
                   {price.extra ? `, ${price.extra}` : ""}, ekskl. moms.{" "}
@@ -73,6 +94,10 @@ export function AdLandingPage({ landing }: { landing: AdLanding }) {
                 ) : (
                   <FounderNote className="mt-9 max-w-xl" />
                 )}
+                <TestimonialQuote
+                  excerpt="Det er nemt at registrere sin tid og bevare overblikket, så man kan bruge energien på det arbejde, der faktisk skaber værdi."
+                  className="mt-8 max-w-xl"
+                />
               </div>
               {landing.visual === "klippekort" ? (
                 <HeroKlippekort />
@@ -166,7 +191,12 @@ export function AdLandingPage({ landing }: { landing: AdLanding }) {
                     : `${AFTER_TRIAL_SOLO_SHORT} Gratis har ${PLAN_PRICES.gratis.includes}.`}
                 </p>
               </div>
-              <div className="mt-6">{cta()}</div>
+              <div className="mt-6 flex flex-wrap items-center gap-4">
+                {cta("pris")}
+                <CampaignLink href="/pricing" className={mk.link}>
+                  Se alle priser
+                </CampaignLink>
+              </div>
             </div>
           </div>
         </section>
@@ -188,7 +218,7 @@ export function AdLandingPage({ landing }: { landing: AdLanding }) {
             <h2 className={`${mk.h2} max-w-3xl`}>
               Prøv {price.name} gratis i {TRIAL_DAYS} dage
             </h2>
-            <div className="mt-8">{cta()}</div>
+            <div className="mt-8">{cta("bund")}</div>
           </div>
         </section>
       </main>

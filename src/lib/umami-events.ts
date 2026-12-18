@@ -1,3 +1,4 @@
+import { readAttributionSource } from "@/components/AttributionCapture";
 import { readConsent } from "@/lib/consent";
 import { calculatorSource } from "@/lib/marketing/calculator-source";
 import { marketingSite } from "@/lib/umami-site";
@@ -45,6 +46,20 @@ export function trackVisit(name?: string, data?: Props) {
   }
 }
 
+/**
+ * Trafikkilden for den aktuelle side: `utm_source`, ellers "google" når et
+ * Google-klik-id er ført med (CampaignLink), ellers kilden fra den gemte
+ * attribution (AttributionCapture), ellers "direct". Aldrig klik-id'et selv.
+ */
+function signupTrafficSource(): string {
+  const params = new URLSearchParams(location.search);
+  const utm = params.get("utm_source");
+  if (utm) return utm;
+  if (params.get("gclid") || params.get("gbraid") || params.get("wbraid"))
+    return "google";
+  return readAttributionSource() ?? "direct";
+}
+
 export function trackLink(event: MouseEvent) {
   const link =
     event.target instanceof Element ? event.target.closest("a") : null;
@@ -55,11 +70,20 @@ export function trackLink(event: MouseEvent) {
     trackVisit("calculator_cta_click", { tool });
   if (signup || link.hasAttribute("data-cta") || link.classList.contains("btn"))
     trackVisit("CTA Click");
-  if (signup)
+  if (signup) {
+    // Kampagnemåling: hvilken landingsside (lp), hvilken CTA (location) og
+    // hvilken trafikkilde (kilde) der blev klikket fra. Klik-id'er og
+    // UTM-værdier bliver i URL'en og cookien, aldrig i eventet — kilde er
+    // kun navnet på kilden.
+    const lp =
+      /^\/lp\/([^/?#]+)/.exec(location.pathname)?.[1] ?? location.pathname;
     trackVisit("cta_signup_click", {
       location: link.dataset.signupLocation ?? location.pathname,
+      lp,
+      kilde: signupTrafficSource(),
       ...(link.dataset.signupPlan ? { plan: link.dataset.signupPlan } : {}),
     });
+  }
   if (link.hostname === "apps.apple.com") trackVisit("app_store_click");
   if (link.hostname === "play.google.com") trackVisit("google_play_click");
   if (

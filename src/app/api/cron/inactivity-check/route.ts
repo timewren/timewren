@@ -12,6 +12,7 @@ import {
 import { sendInactivityEmail } from "@/lib/email/engagement";
 import { wasEmailSentRecently } from "@/lib/email/logger";
 import { isTestEmailRecipient } from "@/lib/email/test-recipient";
+import { recordActivation } from "@/lib/telemetry/activation";
 import { captureRouteError } from "@/lib/utils/sentry";
 
 // Cron schedule: 0 10 * * * (Daily at 10:00)
@@ -35,6 +36,17 @@ export const GET = withCronLogging("inactivity-check", async (_request) => {
 
   let sentCount = 0;
   const errors: string[] = [];
+
+  // Independent of email preferences. A telemetry error must not stop reminders.
+  try {
+    await recordActivation(db);
+  } catch (error) {
+    captureRouteError(error, {
+      route: "/api/cron/inactivity-check",
+      type: "cron",
+    });
+    errors.push("Failed to record activation");
+  }
 
   for (const { user, prefs } of usersWithPrefs) {
     // Skip if user has no email or has disabled inactivity reminders

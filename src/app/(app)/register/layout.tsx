@@ -1,5 +1,7 @@
 import { NextIntlClientProvider } from "next-intl";
+import { TurnstileSiteKey } from "@/components/auth/SignupChallenge";
 import { getClientMessages } from "@/i18n/server";
+import { turnstileSiteKey } from "@/lib/auth/turnstile";
 
 export default async function RegisterLayout({
   children,
@@ -10,7 +12,7 @@ export default async function RegisterLayout({
     <NextIntlClientProvider
       messages={await getClientMessages("auth", "authRegister")}
     >
-      {children}
+      <TurnstileSiteKey value={turnstileSiteKey()}>{children}</TurnstileSiteKey>
     </NextIntlClientProvider>
   );
 }

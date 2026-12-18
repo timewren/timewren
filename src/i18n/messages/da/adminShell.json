@@ -168,12 +168,14 @@
       "brand": "Brand",
       "signups7": "Nye, 7 dage",
       "signups30": "Nye, 30 dage",
+      "secondActiveDay": "Anden aktive dag",
+      "activeWeek2": "Aktiv i uge 2",
       "activated": "Aktiveret",
       "active": "Betalende",
       "trialing": "Prøve",
       "pastDue": "Restance"
     },
-    "activationHint": "Aktiveret = andel af brugerne, der oprettede sig for 37 til 7 dage siden, som registrerede tid inden for 7 dage efter oprettelsen. Alle i gruppen har haft deres 7 dage. Personalekonti (admin og supporter) tæller ikke med. Tragtens trin \"Aktiveret\" tæller alle tilmeldinger nogensinde, så de to tal kan ikke sammenlignes direkte.",
+    "activationHint": "Aktiveret = andel af brugerne, der oprettede sig for 37 til 7 dage siden, som registrerede tid inden for 7 dage efter oprettelsen. Alle i gruppen har haft deres 7 dage. Personalekonti (admin og supporter) tæller ikke med. Tragtens trin \"Aktiveret\" tæller alle tilmeldinger nogensinde, så de to tal kan ikke sammenlignes direkte. De to næste kolonner viser andelen af brugere oprettet for 45 til 15 dage siden, som har registreret tid på mindst to lokale datoer eller på dag 7 til 14 efter oprettelsen. Oprettelsesdagen er dag 0.",
     "recentSignups": "Seneste tilmeldinger",
     "recentChanges": "Seneste ændringer",
     "seeAll": "Se alle",
@@ -183,6 +185,9 @@
     "system": "System"
   },
   "funnel": {
+    "activityAmongSignups": "Aktivitet blandt alle tilmeldte",
+    "secondActiveDay": "Registreret tid på mindst to lokale datoer",
+    "activeWeek2": "Registreret tid på dag 7 til 14 efter oprettelsen",
     "activatedHint": "\"Aktiveret\" = brugere, der registrerede tid inden for 7 dage efter oprettelsen, talt over alle tilmeldinger nogensinde. Dashboardets aktiveringsrate er målt på en lukket kohorte (oprettet for 37 til 7 dage siden). Personalekonti (admin og supporter) tæller ikke med."
   }
 }

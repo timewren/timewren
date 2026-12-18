@@ -337,6 +337,12 @@ export default function AdminDashboardPage() {
                 <th scope="col" className="px-3 py-2 text-right font-medium">
                   {t("dashboard.col.activated")}
                 </th>
+                <th scope="col" className="px-3 py-2 text-right font-medium">
+                  {t("dashboard.col.secondActiveDay")}
+                </th>
+                <th scope="col" className="px-3 py-2 text-right font-medium">
+                  {t("dashboard.col.activeWeek2")}
+                </th>
                 {billing && (
                   <>
                     <th
@@ -383,6 +389,16 @@ export default function AdminDashboardPage() {
                         )
                       : "–"}
                   </td>
+                  {(["secondActiveDay", "activeWeek2"] as const).map((key) => (
+                    <td key={key} className="px-3 py-2 text-right">
+                      {row.returnCohort > 0
+                        ? format.number(row[key] / row.returnCohort, {
+                            style: "percent",
+                            maximumFractionDigits: 0,
+                          })
+                        : "–"}
+                    </td>
+                  ))}
                   {billing && (
                     <>
                       <td className="px-3 py-2 text-right">{row.active}</td>

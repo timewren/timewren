@@ -3,6 +3,7 @@
 import { AlertCircle, Fingerprint, Loader2, Mail, Phone } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
+import { useSignupChallenge } from "@/components/auth/SignupChallenge";
 import { useBrand } from "@/components/BrandContext";
 import { translateAuthError } from "@/lib/auth/login-helpers";
 import { authClient } from "@/lib/auth-client";
@@ -152,6 +153,7 @@ export function SocialAuthButtons({
         : "/dashboard";
   const [activeMethod, setActiveMethod] = useState<AuthMethod | null>(null);
   const [isLoading, setIsLoading] = useState(false);
+  const challenge = useSignupChallenge();
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
 
@@ -223,10 +225,13 @@ export function SocialAuthButtons({
     setError("");
 
     try {
-      const result = await authClient.signIn.magicLink({
-        email: magicLinkEmail,
-        callbackURL: dashboardUrl,
-      });
+      const result = await authClient.signIn.magicLink(
+        {
+          email: magicLinkEmail,
+          callbackURL: dashboardUrl,
+        },
+        challenge.fetchOptions,
+      );
 
       if (result.error) {
         setError(
@@ -242,6 +247,7 @@ export function SocialAuthButtons({
         err instanceof Error ? err.message : tSocial("magicLinkNetworkError"),
       );
     } finally {
+      challenge.reset();
       setIsLoading(false);
     }
   };
@@ -536,9 +542,10 @@ export function SocialAuthButtons({
               className="block w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 px-4 py-3 text-gray-900 dark:text-gray-100 placeholder-gray-400 dark:placeholder-gray-500 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20"
             />
           </div>
+          {challenge.widget}
           <button
             type="submit"
-            disabled={isLoading}
+            disabled={isLoading || challenge.pending}
             className="w-full rounded-lg bg-tt-gran px-4 py-3 font-medium text-tt-paa-gran transition-colors hover:bg-tt-gran-moerk focus:outline-none focus:ring-2 focus:ring-brand-500 focus:ring-offset-2 dark:focus:ring-offset-gray-800 disabled:cursor-not-allowed disabled:opacity-50"
           >
             {isLoading ? (

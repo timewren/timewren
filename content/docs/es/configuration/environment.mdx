@@ -70,6 +70,8 @@ Compose se niega a arrancar si falta `POSTGRES_PASSWORD`, `BETTER_AUTH_SECRET`, 
 | `CALLBACK_BASE_URL` | la URL de la aplicación | no | no | Base de los enlaces de callback almacenados y registrados, por ejemplo los callbacks de webhooks. |
 | `AUTH_COOKIE_DOMAIN` | ninguno | no | no | Comparte la cookie de sesión entre hosts, por ejemplo `.example.com`. Solo hace falta con hosts de aplicación y de marketing separados. |
 | `AUTH_RP_ID` | host de marketing si los hosts están separados; si no, el host de la aplicación | no | no | ID de la relying party de las passkeys, por ejemplo `example.com`. Solo hace falta con hosts de aplicación y de marketing separados. |
+| `TURNSTILE_SITE_KEY` | none | no | no | Clave pública de Cloudflare Turnstile para el registro y los enlaces mágicos en el navegador. Se necesitan ambas claves. |
+| `TURNSTILE_SECRET_KEY` | none | no | no | Clave secreta de Turnstile para la verificación en el servidor. |
 | `AUTH_COOKIE_PREFIX` | `better-auth` | no | no | Prefijo de los nombres de las cookies de autenticación. |
 | `SUBDOMAIN_REDIRECT_STATUS` | `308` | no | no | Estado HTTP de las redirecciones entre los hosts de la aplicación y de marketing. Usa `307` mientras pruebas una separación de hosts, porque los navegadores guardan en caché `308`. |
 | `APP_PORT` | `3000` | no | no | Solo Compose: puerto del host de la aplicación. |

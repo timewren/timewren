@@ -13,6 +13,20 @@ describe("mergeBrandRows", () => {
         { brand: "timetrack", active: "30", trialing: "3", pastDue: "1" },
         { brand: "timewren", active: 2, trialing: 1, pastDue: 0 },
       ],
+      [
+        {
+          brand: "timewren",
+          returnCohort: 9,
+          secondActiveDay: 6,
+          activeWeek2: 4,
+        },
+        {
+          brand: "timetrack",
+          returnCohort: 8,
+          secondActiveDay: 5,
+          activeWeek2: 3,
+        },
+      ],
     );
     expect(rows).toEqual([
       {
@@ -20,6 +34,9 @@ describe("mergeBrandRows", () => {
         signups7: 2,
         signups30: 9,
         activationCohort: 7,
+        returnCohort: 8,
+        secondActiveDay: 5,
+        activeWeek2: 3,
         activatedInCohort: 5,
         active: 30,
         trialing: 3,
@@ -30,6 +47,9 @@ describe("mergeBrandRows", () => {
         signups7: 4,
         signups30: 6,
         activationCohort: 0,
+        returnCohort: 9,
+        secondActiveDay: 6,
+        activeWeek2: 4,
         activatedInCohort: 0,
         active: 2,
         trialing: 1,

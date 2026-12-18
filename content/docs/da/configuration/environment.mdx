@@ -70,6 +70,8 @@ Compose nægter at starte, når `POSTGRES_PASSWORD`, `BETTER_AUTH_SECRET`, `ENCR
 | `CALLBACK_BASE_URL` | app-URL'en | nej | nej | Basis for gemte og registrerede callback-links, for eksempel webhook-callbacks. |
 | `AUTH_COOKIE_DOMAIN` | ingen | nej | nej | Deler sessionscookien på tværs af hosts, for eksempel `.example.com`. Kun nødvendig med adskilt app- og marketinghost. |
 | `AUTH_RP_ID` | marketinghosten, når hosts er adskilt, ellers apphosten | nej | nej | Relying party-ID til passkeys, for eksempel `example.com`. Kun nødvendig med adskilt app- og marketinghost. |
+| `TURNSTILE_SITE_KEY` | none | nej | nej | Offentlig Cloudflare Turnstile-nøgle til tilmelding og magiske links i browseren. Kræver begge nøgler. |
+| `TURNSTILE_SECRET_KEY` | none | nej | nej | Hemmelig Turnstile-nøgle til kontrol på serveren. |
 | `AUTH_COOKIE_PREFIX` | `better-auth` | nej | nej | Præfiks for auth-cookiernes navne. |
 | `SUBDOMAIN_REDIRECT_STATUS` | `308` | nej | nej | HTTP-status for redirects mellem app- og marketinghost. Sæt `307`, mens du tester en opdeling af hosts, fordi browsere cacher `308`. |
 | `APP_PORT` | `3000` | nej | nej | Kun Compose: appens port på værten. |

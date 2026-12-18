@@ -1,9 +1,13 @@
 "use client";
 
+import { useTranslations } from "next-intl";
+
 interface FunnelStep {
+  key?: string;
   label: string;
   value: number;
   color?: string;
+  milestones?: { key: string; label: string; value: number }[];
 }
 
 export function AdminFunnel({
@@ -13,6 +17,7 @@ export function AdminFunnel({
   steps: FunnelStep[];
   isLoading?: boolean;
 }) {
+  const t = useTranslations("adminShell.funnel");
   if (isLoading) {
     return (
       <div className="space-y-3">
@@ -30,6 +35,7 @@ export function AdminFunnel({
 
   if (steps.length === 0) return null;
 
+  const signup = steps.find((step) => step.key === "signup");
   const maxValue = Math.max(...steps.map((s) => s.value), 1);
 
   const defaultColors = [
@@ -78,6 +84,26 @@ export function AdminFunnel({
           </div>
         );
       })}
+      {signup?.milestones && (
+        <section className="space-y-2 border-t border-gray-200 pt-4 dark:border-gray-700">
+          <h3 className="text-sm font-semibold text-gray-900 dark:text-white">
+            {t("activityAmongSignups")}
+          </h3>
+          <dl className="space-y-1 text-sm text-gray-600 dark:text-gray-300">
+            {signup.milestones.map((milestone) => (
+              <div
+                key={milestone.key}
+                className="flex items-center justify-between gap-3"
+              >
+                <dt>{milestone.label}</dt>
+                <dd className="whitespace-nowrap font-semibold tabular-nums">
+                  {milestone.value} / {signup.value}
+                </dd>
+              </div>
+            ))}
+          </dl>
+        </section>
+      )}
     </div>
   );
 }

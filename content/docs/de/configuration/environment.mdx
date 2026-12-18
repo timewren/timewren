@@ -70,6 +70,8 @@ Compose startet nicht, wenn `POSTGRES_PASSWORD`, `BETTER_AUTH_SECRET`, `ENCRYPTI
 | `CALLBACK_BASE_URL` | die App-URL | nein | nein | Basis für gespeicherte und registrierte Callback-Links, zum Beispiel Webhook-Callbacks. |
 | `AUTH_COOKIE_DOMAIN` | keiner | nein | nein | Teilt das Sitzungs-Cookie über mehrere Hosts, zum Beispiel `.example.com`. Nur nötig bei getrenntem App- und Marketing-Host. |
 | `AUTH_RP_ID` | Marketing-Host bei getrennten Hosts, sonst der App-Host | nein | nein | Relying-Party-ID für Passkeys, zum Beispiel `example.com`. Nur nötig bei getrenntem App- und Marketing-Host. |
+| `TURNSTILE_SITE_KEY` | none | nein | nein | Öffentlicher Cloudflare-Turnstile-Schlüssel für Registrierung und Magic Links im Browser. Beide Schlüssel sind erforderlich. |
+| `TURNSTILE_SECRET_KEY` | none | nein | nein | Geheimer Turnstile-Schlüssel für die Prüfung auf dem Server. |
 | `AUTH_COOKIE_PREFIX` | `better-auth` | nein | nein | Präfix der Namen der Auth-Cookies. |
 | `SUBDOMAIN_REDIRECT_STATUS` | `308` | nein | nein | HTTP-Status der Weiterleitungen zwischen App- und Marketing-Host. Setze `307`, solange du eine Host-Trennung testest, da Browser `308` cachen. |
 | `APP_PORT` | `3000` | nein | nein | Nur Compose: Host-Port der App. |

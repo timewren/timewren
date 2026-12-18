@@ -25,6 +25,8 @@ Flaget ignoreres, så snart SMTP eller Resend er sat. Appen logger i så fald en
 
 Loginforsøg er begrænset: 5 logins med adgangskode pr. 15 minutter og 10 oprettelser pr. 15 minutter.
 
+Oprettelser med adgangskode og alle anmodninger om loginlinks tæller også med i en timekvote på 3 pr. IP-adresse og 15 pr. netværk (IPv4 /24 eller IPv6 /64). Når kvoten er brugt, giver oprettelse med adgangskode HTTP 429. Eksisterende brugere kan stadig få loginlinks, op til 5 anmodninger pr. 15 minutter. Nye adresser får samme svar, men der sendes intet link til dem.
+
 ## Den første administrator
 
 Rollen som instansadministrator tildeles automatisk:

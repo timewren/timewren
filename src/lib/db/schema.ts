@@ -2194,6 +2194,11 @@ export const productEvents = pgTable(
     createdAt: timestamp("created_at").defaultNow().notNull(),
   },
   (table) => ({
+    milestoneIdx: uniqueIndex("product_events_activation_milestone_uq")
+      .on(table.userId, table.event)
+      .where(
+        sql`${table.event} IN ('activation.second_active_day', 'activation.active_week_2')`,
+      ),
     eventIdx: index("product_events_event_idx").on(
       table.event,
       table.createdAt,

@@ -70,6 +70,8 @@ Compose refuses to start when `POSTGRES_PASSWORD`, `BETTER_AUTH_SECRET`, `ENCRYP
 | `CALLBACK_BASE_URL` | the app URL | no | no | Base for stored and registered callback links, for example webhook callbacks. |
 | `AUTH_COOKIE_DOMAIN` | none | no | no | Shares the session cookie across hosts, for example `.example.com`. Only needed with a split app and marketing host. |
 | `AUTH_RP_ID` | marketing host when the hosts are split, else the app host | no | no | Passkey relying-party ID, for example `example.com`. Only needed with a split app and marketing host. |
+| `TURNSTILE_SITE_KEY` | none | no | no | Public Cloudflare Turnstile key for browser registration and magic links. Requires both keys. |
+| `TURNSTILE_SECRET_KEY` | none | no | no | Server-only Turnstile verification secret. |
 | `AUTH_COOKIE_PREFIX` | `better-auth` | no | no | Prefix of the auth cookie names. |
 | `SUBDOMAIN_REDIRECT_STATUS` | `308` | no | no | HTTP status of redirects between the app and marketing hosts. Set `307` while you test a host split, because browsers cache `308`. |
 | `APP_PORT` | `3000` | no | no | Compose only: host port of the app. |

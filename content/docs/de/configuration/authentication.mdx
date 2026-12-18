@@ -25,6 +25,8 @@ Das Flag wird ignoriert, sobald SMTP oder Resend gesetzt ist. Die App protokolli
 
 Anmeldeversuche sind mit Rate Limits begrenzt: 5 Passwort-Anmeldungen pro 15 Minuten, 10 Registrierungen pro 15 Minuten.
 
+Registrierungen mit Passwort und alle Anfragen für Anmeldelinks zählen zusätzlich zu einem Stundenlimit von 3 pro IP-Adresse und 15 pro Netzwerk (IPv4 /24 oder IPv6 /64). Ist es erreicht, gibt die Registrierung mit Passwort HTTP 429 zurück. Bestehende Nutzer können weiterhin Anmeldelinks erhalten, bis zu 5 Anfragen pro 15 Minuten. Neue Adressen erhalten dieselbe Antwort, aber keinen Link.
+
 ## Der erste Admin
 
 Die Rolle des Instanz-Admins wird automatisch vergeben:

@@ -107,6 +107,7 @@ describe("buildContentSecurityPolicy: Umami via env (#964)", () => {
       "'unsafe-inline'",
       "'wasm-unsafe-eval'",
       "https://cdn.jsdelivr.net",
+      "https://challenges.cloudflare.com",
       "https://www.googletagmanager.com",
       "https://www.googleadservices.com",
       "https://googleads.g.doubleclick.net",
@@ -140,14 +141,34 @@ describe("buildContentSecurityPolicy: Umami via env (#964)", () => {
   });
 });
 
-describe("buildContentSecurityPolicy: enforced policy unchanged (#1121)", () => {
-  it("is byte-identical to the policy on main", () => {
-    expect(
-      buildContentSecurityPolicy({
-        ...PROD,
-        umamiOrigin: "https://stats.example.org",
-      }),
-    ).toBe(
+describe("Turnstile CSP sources", () => {
+  // The enforced header is built before runtime keys are available.
+  const challenge = "https://challenges.cloudflare.com";
+  it.each([
+    ["enforced", buildContentSecurityPolicy(PROD)],
+    ["report-only", buildReportOnlyContentSecurityPolicy(PROD)],
+  ])(
+    "restricts the explicit Cloudflare source to scripts and frames (%s)",
+    (_, policy) => {
+      const sources = policy.split("; ").flatMap((part) => {
+        const [name, ...values] = part.split(" ");
+        return values
+          .filter((value) => value.includes("cloudflare"))
+          .map((value) => [name, value]);
+      });
+      expect(sources).toEqual([
+        ["script-src", challenge],
+        ["frame-src", challenge],
+      ]);
+    },
+  );
+
+  it("preserves the rest of the enforced policy (#1121)", () => {
+    const policy = buildContentSecurityPolicy({
+      ...PROD,
+      umamiOrigin: "https://stats.example.org",
+    });
+    expect(policy.replaceAll(` ${challenge}`, "")).toBe(
       "default-src 'self'; " +
         "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://stats.example.org https://cdn.jsdelivr.net https://www.googletagmanager.com https://www.googleadservices.com https://googleads.g.doubleclick.net; " +
         "style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; " +

@@ -1,5 +1,7 @@
 import { NextIntlClientProvider } from "next-intl";
+import { TurnstileSiteKey } from "@/components/auth/SignupChallenge";
 import { getClientMessages } from "@/i18n/server";
+import { turnstileSiteKey } from "@/lib/auth/turnstile";
 import { isDemoMode } from "@/lib/demo/demo-mode";
 
 export default async function LoginLayout({
@@ -18,7 +20,7 @@ export default async function LoginLayout({
         )
       }
     >
-      {children}
+      <TurnstileSiteKey value={turnstileSiteKey()}>{children}</TurnstileSiteKey>
     </NextIntlClientProvider>
   );
 }

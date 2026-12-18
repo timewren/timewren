@@ -26,7 +26,9 @@ export type ProductEvent =
   | "nudge.clicked"
   | "nudge.dismissed"
   // Aktivering (#91): første tidspost nogensinde, med minutter fra signup
-  | "activation.first_time_entry";
+  | "activation.first_time_entry"
+  | "activation.second_active_day"
+  | "activation.active_week_2";
 
 export type ProductEventSource = "web" | "extension" | "desktop" | "api";
 

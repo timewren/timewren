@@ -15,6 +15,7 @@ import {
   twoFactor,
 } from "better-auth/plugins";
 import { and, desc, eq, gt, sql } from "drizzle-orm";
+import { after } from "next/server";
 import { tr } from "@/i18n/server-text";
 import { brand, getBrand } from "@/lib/brand";
 import {
@@ -44,6 +45,7 @@ import {
 import { mcpOAuthPlugins } from "./auth/mcp-oauth";
 import { mcpOAuthDeps } from "./auth/mcp-oauth-access";
 import { microsoftEntra } from "./auth/microsoft-entra";
+import { checkSignupLimit, signupGuard } from "./auth/signup-guard";
 import { signupLocaleFromRequest } from "./auth/signup-locale";
 import { microsoftTenant, socialClient } from "./auth/social-providers";
 import { removeStaleOtherBrandSignup } from "./auth/stale-signup";
@@ -615,6 +617,7 @@ const authOptions = defineOptions((b: BrandAuthParams) => ({
   },
 
   plugins: [
+    signupGuard,
     // Native mobilapp: oversætter `expo-origin` → Origin så CSRF-tjekket
     // accepterer app-schemes, og sender session-cookien med i deep-link-
     // redirects (OAuth/magic link) så expoClient kan gemme den i SecureStore.
@@ -1008,15 +1011,37 @@ const authOptions = defineOptions((b: BrandAuthParams) => ({
 
     // Magic Link plugin for passwordless email login
     magicLink({
-      sendMagicLink: async ({ email, url }) => {
-        // Findes kontoen på et andet brand, sendes intet (svaret er det samme).
-        const userBrand = await brandOfUser({ email });
-        if (userBrand && isWrongBrand(userBrand, b.key)) return;
-        await sendMagicLinkEmail({
-          to: email,
-          magicLinkUrl: url,
-          // Ny konto via linket får sitets brand (user.create.before).
-          brand: userBrand ?? b.key,
+      sendMagicLink: async ({ email, url }, ctx) => {
+        // A later password signup must see the same remaining quota for
+        // every address. Only existing logins may proceed over quota.
+        const { allowed } = await checkSignupLimit(
+          ctx?.headers ?? new Headers(),
+        );
+        // Keep account-dependent work and delivery failures out of both
+        // the HTTP response and its timing.
+        after(async () => {
+          if (allowed && isHostAuthEnabled()) {
+            try {
+              await removeStaleOtherBrandSignup(db, email, b.key);
+            } catch {
+              console.error("[Auth] Magic link cleanup failed");
+            }
+          }
+          let stage = "account lookup";
+          try {
+            const account = await userBrandAndVerified(email);
+            if (!account && !allowed) return;
+            if (account && isWrongBrand(account.brand, b.key)) return;
+            const userBrand = isHostAuthEnabled() ? account?.brand : null;
+            stage = "delivery";
+            await sendMagicLinkEmail({
+              to: email,
+              magicLinkUrl: url,
+              brand: userBrand ?? b.key,
+            });
+          } catch {
+            console.error(`[Auth] Magic link ${stage} failed`);
+          }
         });
       },
       expiresIn: 60 * 15, // 15 minutes
@@ -1147,10 +1172,7 @@ const authOptions = defineOptions((b: BrandAuthParams) => ({
       // Multibrand: en ubekræftet, ubrugt konto på det andet brand må ikke
       // spærre adressen her (auth/stale-signup.ts). Fejler oprydningen, får
       // signup det sædvanlige dubletsvar.
-      if (
-        (ctx.path === "/sign-up/email" || ctx.path === "/sign-in/magic-link") &&
-        isHostAuthEnabled()
-      ) {
+      if (ctx.path === "/sign-up/email" && isHostAuthEnabled()) {
         const email = (ctx.body as { email?: unknown })?.email;
         if (typeof email === "string") {
           try {

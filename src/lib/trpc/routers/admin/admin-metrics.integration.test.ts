@@ -144,13 +144,13 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
           onboardingCompleted: true,
           createdAt: daysAgo(ago),
         })),
-        // Member of a real and a test workspace, logs time only in the test one
+        // Member of a real and a test workspace, only the test workspace has early activity
         {
           id: "split",
           name: "split",
           email: "split@company.dk",
           onboardingCompleted: true,
-          createdAt: daysAgo(10),
+          createdAt: daysAgo(20),
         },
         // is_demo is nullable: NULL is a real user on every page
         {
@@ -188,12 +188,25 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
       }
       await db.insert(schema.timeEntries).values([
         {
+          userId: "quick",
+          date: daysAgo(10),
+          hours: "1",
+          createdAt: daysAgo(10),
+        },
+        {
+          userId: "split",
+          organizationId: "real-org",
+          date: daysAgo(4),
+          hours: "1",
+          createdAt: daysAgo(4),
+        },
+        ...[19, 10].map((ago) => ({
           userId: "split",
           organizationId: "test-org",
-          date: daysAgo(9),
+          date: daysAgo(ago),
           hours: "1",
-          createdAt: daysAgo(9),
-        },
+          createdAt: daysAgo(ago),
+        })),
         {
           userId: "demo",
           date: daysAgo(19),
@@ -220,7 +233,10 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
           // quick, late, idle, split and nulldemo signed up 37-7 days ago;
           // fresh and early are still inside their 7 days, whatever they did
           activationCohort: 5,
-          // split logged time only in a test workspace
+          returnCohort: 5,
+          secondActiveDay: 1,
+          activeWeek2: 2,
+          // split logged real time only on day 16
           activatedInCohort: 1,
         }),
       ]);
@@ -230,6 +246,12 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
       const funnel = await adminAnalyticsRouter
         .createCaller(context)
         .getOnboardingFunnel();
+      expect(
+        funnel.find((step) => step.key === "signup")?.milestones,
+      ).toMatchObject([
+        { key: "second_active_day", value: 1 },
+        { key: "active_week_2", value: 2 },
+      ]);
       expect(
         Object.fromEntries(funnel.map((step) => [step.key, step.value])),
       ).toMatchObject({
@@ -243,11 +265,22 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
       const today = await adminTodayRouter
         .createCaller(context)
         .getTodayActions({ includeTestAccounts: true });
-      expect(today.brands[0]?.activatedInCohort).toBe(2);
+      expect(today.brands[0]).toMatchObject({
+        activatedInCohort: 2,
+        returnCohort: 5,
+        secondActiveDay: 2,
+        activeWeek2: 3,
+      });
       const funnel = await adminAnalyticsRouter
         .createCaller(context)
         .getOnboardingFunnel({ includeTestAccounts: true });
       expect(funnel.find((step) => step.key === "activated")?.value).toBe(4);
+      expect(
+        funnel.find((step) => step.key === "signup")?.milestones,
+      ).toMatchObject([
+        { key: "second_active_day", value: 2 },
+        { key: "active_week_2", value: 3 },
+      ]);
     });
 
     it("counts the same sign-ups on growth, system stats and attribution", async () => {

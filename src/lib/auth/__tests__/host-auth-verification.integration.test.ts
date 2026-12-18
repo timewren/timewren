@@ -146,7 +146,8 @@ describe.skipIf(!TEST_DATABASE_URL)(
       host,
       origin: `https://${host}`,
       "content-type": "application/json",
-      "x-forwarded-for": `192.0.2.${++ip % 250}`,
+      // Independent clients need independent signup subnets (signup-guard).
+      "x-forwarded-for": `10.1.${++ip % 250}.1`,
     });
 
     async function call(host: string, path: string, body: unknown) {

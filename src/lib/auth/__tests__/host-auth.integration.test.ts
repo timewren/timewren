@@ -42,11 +42,22 @@ const h = vi.hoisted(() => {
   delete process.env.MAIL_TRANSPORT;
   return {
     db: undefined as unknown,
+    pending: [] as (() => Promise<void>)[],
     mails: [] as string[],
     magicLinks: {} as Record<string, string>,
     activeOrg: null as string | null,
   };
 });
+
+vi.mock("next/server", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("next/server")>()),
+  after: (task: () => Promise<void>) => h.pending.push(task),
+}));
+
+async function finishResponse(response: Response) {
+  for (const task of h.pending.splice(0)) await task();
+  return response;
+}
 
 vi.mock("@/lib/db", () => ({
   db: new Proxy(
@@ -104,10 +115,12 @@ vi.mock("@/lib/email/password-reset", () => ({
   sendPasswordResetEmail: mail("password_reset"),
 }));
 vi.mock("@/lib/email/magic-link", () => ({
-  sendMagicLinkEmail: async (args: { to: string; magicLinkUrl: string }) => {
-    h.magicLinks[args.to] = args.magicLinkUrl;
-    await mail("magic_link")(args);
-  },
+  sendMagicLinkEmail: vi.fn(
+    async (args: { to: string; magicLinkUrl: string }) => {
+      h.magicLinks[args.to] = args.magicLinkUrl;
+      await mail("magic_link")(args);
+    },
+  ),
 }));
 vi.mock("@/lib/email/verification", () => ({
   sendVerificationEmail: mail("verification"),
@@ -147,7 +160,12 @@ describe.skipIf(!TEST_DATABASE_URL)("auth pr. host (integration)", () => {
     return `hostauth-${run}-${name}@example.test`;
   };
 
-  async function call(host: string, path: string, body: unknown) {
+  async function call(
+    host: string,
+    path: string,
+    body: unknown,
+    clientIp = `10.0.${++ip % 250}.1`,
+  ) {
     const { POST } = await import("@/app/api/auth/[...all]/route");
     return POST(
       new Request(`https://${host}/api/auth${path}`, {
@@ -156,11 +174,12 @@ describe.skipIf(!TEST_DATABASE_URL)("auth pr. host (integration)", () => {
           host,
           origin: `https://${host}`,
           "content-type": "application/json",
-          "x-forwarded-for": `192.0.2.${++ip % 250}`,
+          // Independent clients must also have independent signup subnets.
+          "x-forwarded-for": clientIp,
         },
         body: JSON.stringify(body),
       }),
-    );
+    ).then(finishResponse);
   }
 
   const signUp = (host: string, email: string) =>
@@ -401,6 +420,129 @@ describe.skipIf(!TEST_DATABASE_URL)("auth pr. host (integration)", () => {
     } finally {
       await other.end();
     }
+  });
+
+  async function requestLink(clientIp: string, email: string) {
+    const response = await call(
+      "timetrack.dk",
+      "/sign-in/magic-link",
+      { email },
+      clientIp,
+    );
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ status: true });
+  }
+
+  async function fillQuota(clientIp: string, count = 3) {
+    for (let i = 0; i < count; i++)
+      await requestLink(clientIp, newEmail(`fill-${clientIp}-${i}`));
+  }
+
+  it.each([true, false])(
+    "charges the last signup slot equally before password signup (existing: %s)",
+    async (existing) => {
+      const clientIp = existing ? "192.0.10.1" : "192.0.11.1";
+      const email = newEmail(`probe-${existing}`);
+      if (existing)
+        expect((await signUp("timetrack.dk", email)).status).toBe(200);
+      await fillQuota(clientIp, 2);
+      await requestLink(clientIp, email);
+      const res = await call(
+        "timetrack.dk",
+        "/sign-up/email",
+        {
+          email: newEmail(`followup-${existing}`),
+          password,
+          name: "Test",
+        },
+        clientIp,
+      );
+      expect(res.status).toBe(429);
+      expect(await res.json()).toMatchObject({ code: "TOO_MANY_REQUESTS" });
+    },
+  );
+
+  it.each(["timetrack.dk", "timewren.com"])(
+    "still checks the account brand after cleanup fails for a user on %s",
+    async (host) => {
+      const email = newEmail(`cleanup-failure-${host}`);
+      expect((await signUp(host, email)).status).toBe(200);
+      h.mails = [];
+      const stale = await import("@/lib/auth/stale-signup");
+      const cleanup = vi
+        .spyOn(stale, "removeStaleOtherBrandSignup")
+        .mockRejectedValueOnce(new Error(`lock timeout for ${email}`));
+      const log = vi.spyOn(console, "error").mockImplementation(() => {});
+      try {
+        await requestLink("192.0.14.1", email);
+        expect(h.mails).toEqual(
+          host === "timetrack.dk" ? [`magic_link:${email}`] : [],
+        );
+        expect(log.mock.calls).toEqual([["[Auth] Magic link cleanup failed"]]);
+      } finally {
+        cleanup.mockRestore();
+        log.mockRestore();
+      }
+    },
+  );
+
+  it("conceals delivery failure for an existing login at full quota", async () => {
+    const { sendMagicLinkEmail } = await import("@/lib/email/magic-link");
+    const email = newEmail("failed-delivery");
+    expect((await signUp("timetrack.dk", email)).status).toBe(200);
+    await fillQuota("192.0.12.1");
+    vi.mocked(sendMagicLinkEmail).mockRejectedValueOnce(
+      new Error("mail unavailable"),
+    );
+    await requestLink("192.0.12.1", email);
+    expect(sendMagicLinkEmail).toHaveBeenLastCalledWith(
+      expect.objectContaining({ to: email }),
+    );
+    await requestLink("192.0.12.1", newEmail("no-delivery"));
+  });
+
+  it("preserves the unverified other-brand account and workspace at full quota", async () => {
+    const tw = await unverifiedOn("timewren.com", "limited-other-brand");
+    await fillQuota("192.0.13.1");
+    h.mails = [];
+    await requestLink("192.0.13.1", tw.email);
+    expect(h.mails).toEqual([]);
+    expect(await pg`SELECT id FROM "user" WHERE id = ${tw.id}`).toHaveLength(1);
+    expect(
+      await pg`SELECT id FROM organizations WHERE id = ${tw.org}`,
+    ).toHaveLength(1);
+  });
+
+  it("keeps Expo login available when new magic links exhaust the signup quota", async () => {
+    vi.stubEnv("TURNSTILE_SECRET_KEY", "");
+    const host = "timetrack.dk";
+    const email = newEmail("existing");
+    expect((await signUp(host, email)).status).toBe(200);
+    h.mails = [];
+    const { POST } = await import("@/app/api/auth/[...all]/route");
+    async function link(address: string) {
+      const response = await POST(
+        new Request(`https://${host}/api/auth/sign-in/magic-link`, {
+          method: "POST",
+          headers: {
+            host,
+            "content-type": "application/json",
+            "expo-origin": "timetrack://",
+            "x-forwarded-for": "192.0.2.42",
+          },
+          body: JSON.stringify({ email: address }),
+        }),
+      ).then(finishResponse);
+      expect(response.status).toBe(200);
+      expect(await response.json()).toEqual({ status: true });
+    }
+    const allowed = [0, 1, 2].map((i) => newEmail(`allowed-${i}`));
+    for (const address of allowed) await link(address);
+    await link(email);
+    await link(newEmail("limited"));
+    expect(h.mails).toEqual(
+      [...allowed, email].map((address) => `magic_link:${address}`),
+    );
   });
 
   it("magic link når frem, når adressen kun er spærret af en ubekræftet konto", async () => {

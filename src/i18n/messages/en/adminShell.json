@@ -168,12 +168,14 @@
       "brand": "Brand",
       "signups7": "New, 7 days",
       "signups30": "New, 30 days",
+      "secondActiveDay": "Second active day",
+      "activeWeek2": "Active in week 2",
       "activated": "Activated",
       "active": "Paying",
       "trialing": "Trial",
       "pastDue": "Past due"
     },
-    "activationHint": "Activated = share of the users who signed up 37 to 7 days ago who logged time within 7 days of signing up. Everyone in the group has had their 7 days. Staff accounts (admin and supporter) are left out. The funnel's \"Activated\" step counts every sign-up ever (all-time), so the two numbers are not directly comparable.",
+    "activationHint": "Activated = share of the users who signed up 37 to 7 days ago who logged time within 7 days of signing up. Everyone in the group has had their 7 days. Staff accounts (admin and supporter) are left out. The funnel's \"Activated\" step counts every sign-up ever (all-time), so the two numbers are not directly comparable. The next two columns show the share of users who signed up 45 to 15 days ago and logged time on at least two local dates or on days 7 through 14 after signup, respectively. Signup is day 0.",
     "recentSignups": "Recent signups",
     "recentChanges": "Recent changes",
     "seeAll": "See all",
@@ -183,6 +185,9 @@
     "system": "System"
   },
   "funnel": {
+    "activityAmongSignups": "Activity among all signups",
+    "secondActiveDay": "Logged time on at least two local dates",
+    "activeWeek2": "Logged time on days 7 through 14 after signup",
     "activatedHint": "\"Activated\" = users who logged time within 7 days of signing up, counted over every sign-up ever (all-time). The dashboard's activation rate is measured on a closed cohort (signed up 37 to 7 days ago). Staff accounts (admin and supporter) are left out."
   }
 }

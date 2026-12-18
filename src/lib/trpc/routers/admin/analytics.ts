@@ -13,6 +13,8 @@ import {
   sum,
 } from "drizzle-orm";
 import { z } from "zod";
+import { tr } from "@/i18n/server-text";
+import { milestoneCounts } from "@/lib/admin/activation-milestones";
 import { type BrandFilter, brandFilterSchema } from "@/lib/admin/brand-filter";
 import { brandCondition } from "@/lib/admin/brand-filter-sql";
 import {
@@ -900,6 +902,7 @@ export const adminAnalyticsRouter = router({
       usersWithClients,
       usersWithProjects,
       activatedUsers,
+      milestones,
       usersWithInvoices,
     ] = await Promise.all([
       ctx.db.select({ count: count() }).from(users).where(realUsers),
@@ -922,6 +925,7 @@ export const adminAnalyticsRouter = router({
         .select({ count: count() })
         .from(users)
         .where(and(realUsers, activatedSql(input?.includeTestAccounts))),
+      milestoneCounts(ctx.db, realUsers, input?.includeTestAccounts),
       ctx.db
         .select({ count: sql<number>`count(distinct ${invoices.userId})` })
         .from(invoices)
@@ -936,6 +940,21 @@ export const adminAnalyticsRouter = router({
         key: "signup",
         label: "Signup",
         value: Number(totalUsers[0]?.count ?? 0),
+        milestones: [
+          {
+            key: "second_active_day",
+            label: await tr("adminShell", "funnel.secondActiveDay"),
+            value: milestones.reduce(
+              (sum, row) => sum + row.secondActiveDay,
+              0,
+            ),
+          },
+          {
+            key: "active_week_2",
+            label: await tr("adminShell", "funnel.activeWeek2"),
+            value: milestones.reduce((sum, row) => sum + row.activeWeek2, 0),
+          },
+        ],
       },
       {
         key: "onboarding_completed",

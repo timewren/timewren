@@ -25,6 +25,8 @@ El indicador se ignora en cuanto se configura SMTP o Resend. En ese caso la apli
 
 Los intentos de inicio de sesión tienen un límite de frecuencia: 5 inicios de sesión con contraseña cada 15 minutos y 10 registros cada 15 minutos.
 
+Los registros con contraseña y todas las solicitudes de enlaces de acceso cuentan también para un límite por hora de 3 por dirección IP y 15 por red (IPv4 /24 o IPv6 /64). Al alcanzarlo, el registro con contraseña devuelve HTTP 429. Los usuarios existentes pueden seguir recibiendo enlaces de acceso, con un máximo de 5 solicitudes cada 15 minutos. Las direcciones nuevas reciben la misma respuesta, pero no se les envía el enlace.
+
 ## El primer administrador
 
 El rol de administrador de la instancia se asigna automáticamente:

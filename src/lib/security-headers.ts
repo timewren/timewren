@@ -53,6 +53,7 @@ export function buildContentSecurityPolicy({
     "'wasm-unsafe-eval'",
     ...(umamiOrigin ? [umamiOrigin] : []),
     "https://cdn.jsdelivr.net",
+    "https://challenges.cloudflare.com",
     ...GOOGLE_ADS_SCRIPT_SOURCES,
   ];
 
@@ -83,7 +84,7 @@ export function buildContentSecurityPolicy({
     "img-src 'self' data: blob: https:",
     "font-src 'self' data: https://cdn.jsdelivr.net https://fonts.gstatic.com",
     `connect-src ${connectSrc.join(" ")}`,
-    "frame-src 'self' blob:",
+    "frame-src 'self' blob: https://challenges.cloudflare.com",
     "worker-src 'self' blob:",
     "manifest-src 'self'",
     "frame-ancestors 'self'",
@@ -173,6 +174,7 @@ export function buildReportOnlyContentSecurityPolicy({
     ...(scalarApiReference
       ? [`'${EMPTY_INLINE_SCRIPT_HASH}'`, SCALAR_API_REFERENCE_SCRIPT]
       : []),
+    "https://challenges.cloudflare.com",
     ...GOOGLE_ADS_SCRIPT_SOURCES,
   ];
 

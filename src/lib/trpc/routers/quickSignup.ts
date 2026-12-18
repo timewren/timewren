@@ -1,18 +1,16 @@
 import crypto from "node:crypto";
+import { TRPCError } from "@trpc/server";
+import type { AuthContext } from "better-auth";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { st, tr } from "@/i18n/server-text";
+import { signupGuard } from "@/lib/auth/signup-guard";
 import { bannedEmailDomains, users } from "@/lib/db/schema";
 import { sendSignupPasswordEmail } from "@/lib/email/signup-password";
 import {
   DISPOSABLE_EMAIL_ERROR,
   isDisposableEmail,
 } from "@/lib/utils/email-blocklist";
-import {
-  getClientIp,
-  ipRateLimitKey,
-  rateLimiter,
-} from "@/lib/utils/rate-limiter";
 import { publicProcedure, router } from "../trpc";
 
 // Generate a cryptographically secure random password
@@ -82,12 +80,26 @@ export const quickSignupRouter = router({
         };
       }
 
-      // Rate limiting - 3 signups per hour per IP
-      const clientIp = ctx.headers ? getClientIp(ctx.headers) : "unknown";
-      await rateLimiter.checkOrThrow(
-        ipRateLimitKey(clientIp, "signup"),
-        "signup",
+      // Multibrand: kontoen oprettes af hostens auth-instans (og får dens brand).
+      const { authForHost } = await import("@/lib/auth");
+      const auth = authForHost(ctx.headers?.get("host"));
+
+      // Direct auth.api calls bypass Better Auth's HTTP plugins.
+      const blocked = await signupGuard.onRequest(
+        new Request("https://localhost/api/auth/sign-up/email", {
+          method: "POST",
+          headers: ctx.headers ?? undefined,
+        }),
+        // Better Auth specializes the adapter type for this instance. The
+        // captcha plugin only reads the common options and logger.
+        (await auth.$context) as unknown as AuthContext,
       );
+      if (blocked) {
+        throw new TRPCError({
+          code:
+            blocked.response.status === 429 ? "TOO_MANY_REQUESTS" : "FORBIDDEN",
+        });
+      }
 
       // Check for disposable email
       if (isDisposableEmail(input.email)) {
@@ -124,10 +136,6 @@ export const quickSignupRouter = router({
 
       // Create user using Better-Auth (it will handle password hashing and auto-signin)
       // We need to use the Better-Auth API directly
-      // Multibrand: kontoen oprettes af hostens auth-instans (og får dens brand).
-      const { authForHost } = await import("@/lib/auth");
-      const auth = authForHost(ctx.headers?.get("host"));
-
       try {
         // Create the user through Better-Auth WITHOUT auto-signin
         // The client will handle the actual signin to properly set cookies

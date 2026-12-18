@@ -1,5 +1,6 @@
 import { and, asc, count, desc, eq, gte, lte, sql } from "drizzle-orm";
 import { z } from "zod";
+import { milestoneCounts } from "@/lib/admin/activation-milestones";
 import { brandFilterSchema } from "@/lib/admin/brand-filter";
 import {
   brandCondition,
@@ -60,6 +61,7 @@ export const adminTodayRouter = router({
       const [
         signupsByBrand,
         activatedByBrand,
+        milestones,
         subsByBrand,
         trialsEnding,
         notActivated,
@@ -87,6 +89,7 @@ export const adminTodayRouter = router({
           .from(users)
           .where(and(realUser, inActivationCohortSql(new Date(now))))
           .groupBy(users.brand),
+        milestoneCounts(ctx.db, realUser, include, new Date(now)),
         // Paying and trialing subscriptions per brand: the workspace brand,
         // else the owner's, as in finance (subscriptionBrandSql)
         ctx.db
@@ -175,7 +178,12 @@ export const adminTodayRouter = router({
       // like listTrials and getUserBilling; supporters get the counts.
       const billingDetail = ctx.userRole === "admin";
       return {
-        brands: mergeBrandRows(signupsByBrand, activatedByBrand, subsByBrand),
+        brands: mergeBrandRows(
+          signupsByBrand,
+          activatedByBrand,
+          subsByBrand,
+          milestones,
+        ),
         trialsEnding: billingDetail ? trialsEnding : [],
         notActivated,
         pastDue: billingDetail ? pastDue : [],
@@ -192,6 +200,9 @@ export interface BrandSummary {
   activationCohort: number;
   /** Of activationCohort: logged time within 7 days of signing up. */
   activatedInCohort: number;
+  returnCohort: number;
+  secondActiveDay: number;
+  activeWeek2: number;
   active: number;
   trialing: number;
   pastDue: number;
@@ -211,6 +222,10 @@ export function mergeBrandRows(
     trialing: number | string;
     pastDue: number | string;
   }[],
+  milestones: Pick<
+    BrandSummary,
+    "brand" | "returnCohort" | "secondActiveDay" | "activeWeek2"
+  >[] = [],
 ): BrandSummary[] {
   const byBrand = new Map<string, BrandSummary>();
   const row = (brand: string) => {
@@ -222,6 +237,9 @@ export function mergeBrandRows(
         signups30: 0,
         activationCohort: 0,
         activatedInCohort: 0,
+        returnCohort: 0,
+        secondActiveDay: 0,
+        activeWeek2: 0,
         active: 0,
         trialing: 0,
         pastDue: 0,
@@ -240,6 +258,7 @@ export function mergeBrandRows(
     r.activationCohort = Number(a.cohort);
     r.activatedInCohort = Number(a.activated);
   }
+  for (const m of milestones) Object.assign(row(m.brand), m);
   for (const s of subs) {
     const r = row(s.brand);
     r.active = Number(s.active);

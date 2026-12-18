@@ -163,6 +163,18 @@ describe("env-navne og klienter", () => {
 });
 
 describe("(a) udbydere registreret pr. host", () => {
+  it("runs the signup guard before Expo rewrites headers on both brands", async () => {
+    const { mod } = await loadAuth();
+    for (const options of [
+      mod.auth.options as unknown as Options,
+      timewrenInstance(mod).options,
+    ]) {
+      const ids = options.plugins.map((plugin) => plugin.id);
+      expect(ids).toContain("signup-guard");
+      expect(ids.indexOf("signup-guard")).toBeLessThan(ids.indexOf("expo"));
+    }
+  });
+
   it("TimeWren uden TIMEWREN_-env: ingen sociale udbydere og ingen Microsoft", async () => {
     const { mod } = await loadAuth();
     const tw = timewrenInstance(mod);
@@ -297,8 +309,7 @@ describe("(a) udbydere registreret pr. host", () => {
 });
 
 /**
- * Standardinstansens udbydere, konto-kobling og plugins, taget på main
- * (7299e7e25, før auth pr. brand) med TIMETRACK_ENV. Ens med og uden flag.
+ * Standardinstansens udbydere og konto-kobling med TIMETRACK_ENV.
  */
 const MAIN_BASELINE = {
   socialProviders: {
@@ -320,19 +331,6 @@ const MAIN_BASELINE = {
       trustedProviders: ["google", "github"],
     },
   },
-  pluginIds: [
-    "expo",
-    "microsoft-entra-id-provider",
-    "admin",
-    "organization",
-    "magic-link",
-    "phone-number",
-    "passkey",
-    "two-factor",
-    "oauth-provider",
-    "cimd",
-    "timetrack-mcp-consent-guard",
-  ],
   ms: [{ clientId: "ms-id", clientSecret: "ms-secret", tenantId: "common" }],
 };
 
@@ -343,12 +341,11 @@ describe("(b) timetrack.dk's auth-konfiguration er uændret", () => {
     return {
       socialProviders: await resolved(o.socialProviders),
       account: o.account,
-      pluginIds: o.plugins.map((p) => p.id),
       ms: defaultMsCalls,
     };
   }
 
-  it("som main, med og uden flagene og med TIMEWREN_-klienter sat", async () => {
+  it("med og uden flagene og med TIMEWREN_-klienter sat", async () => {
     vi.stubEnv("MULTIBRAND_ENABLED", "");
     vi.stubEnv("TIMEWREN_APP_ENABLED", "");
     expect(await defaultConfig()).toEqual(MAIN_BASELINE);

@@ -20,6 +20,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { LocaleSwitcher } from "@/components/auth/LocaleSwitcher";
+import { useSignupChallenge } from "@/components/auth/SignupChallenge";
 import { SocialAuthButtons } from "@/components/auth/SocialAuthButtons";
 import { BrandLogo as Logo, useBrand } from "@/components/BrandContext";
 import { TestimonialQuote } from "@/components/marketing/TestimonialQuote";
@@ -74,6 +75,7 @@ export default function RegisterPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
+  const challenge = useSignupChallenge();
   const [error, setError] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   // Efter oprettelse skal emailen bekræftes (autoSignIn er slået fra), så vi
@@ -109,15 +111,18 @@ export default function RegisterPage() {
 
     try {
       trackSignup("signup_started", "email");
-      const result = await signUp.email({
-        email,
-        password,
-        name,
-        // Email verification is required (autoSignIn disabled). The verification
-        // link uses this callbackURL, so an invited user lands on the accept
-        // page after verifying and joins the org.
-        callbackURL: dashboardHref,
-      });
+      const result = await signUp.email(
+        {
+          email,
+          password,
+          name,
+          // Email verification is required (autoSignIn disabled). The verification
+          // link uses this callbackURL, so an invited user lands on the accept
+          // page after verifying and joins the org.
+          callbackURL: dashboardHref,
+        },
+        challenge.fetchOptions,
+      );
 
       if (result.error) {
         setError(result.error.message || t("createFailed"));
@@ -144,6 +149,7 @@ export default function RegisterPage() {
     } catch (err) {
       setError(err instanceof Error ? err.message : t("genericError"));
     } finally {
+      challenge.reset();
       setIsLoading(false);
     }
   };
@@ -477,9 +483,10 @@ export default function RegisterPage() {
                 </div>
 
                 {/* Submit */}
+                {challenge.widget}
                 <button
                   type="submit"
-                  disabled={isLoading}
+                  disabled={isLoading || challenge.pending}
                   className="w-full rounded-lg bg-tt-gran px-4 py-3 text-base sm:text-sm font-semibold text-tt-paa-gran shadow-sm transition hover:bg-tt-gran-moerk focus:outline-none focus:ring-2 focus:ring-brand-500 focus:ring-offset-2 dark:focus:ring-offset-gray-950 disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   {isLoading ? (

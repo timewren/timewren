@@ -55,6 +55,7 @@ import {
 } from "@/lib/timer/web-session";
 import { trpc } from "@/providers/trpc-provider";
 import {
+  cancelOfflineStart,
   enqueueOfflineStart,
   shouldQueueTimerWrites,
   useOfflineQueueStore,
@@ -198,6 +199,10 @@ export function useTimerSync() {
   const syncMutation = trpc.timerSync.sync.useMutation();
   const syncMutateRef = useRef(syncMutation.mutateAsync);
   syncMutateRef.current = syncMutation.mutateAsync;
+  const pendingStart = useRef<{
+    opId: string;
+    request: Promise<unknown>;
+  } | null>(null);
   const clearMutation = trpc.timerSync.clear.useMutation();
   const claimForStopMutation = trpc.timerSync.claimForStop.useMutation();
   const confirmStopMutation = trpc.timerSync.confirmStop.useMutation();
@@ -370,7 +375,7 @@ export function useTimerSync() {
             : undefined;
         // Et tabt svar kaster herfra (catch nedenfor) — nøglen beholdes, så
         // genforsøget er samme start.
-        const result = await syncMutateRef.current({
+        const request = syncMutateRef.current({
           isRunning: state.isRunning,
           startTime: state.startTime,
           sessionStartTime: state.sessionStartTime,
@@ -393,6 +398,8 @@ export function useTimerSync() {
               ? state.continuingEntryId
               : undefined,
         });
+        if (startOpId) pendingStart.current = { opId: startOpId, request };
+        const result = await request;
         // Serveren har svaret — nøglen er ikke længere sessionens eneste
         // identitet (id'et følger med svaret, eller starten er afvist).
         const opNow = useTimerStore.getState().startOpId;
@@ -642,6 +649,7 @@ export function useTimerSync() {
           pollBackoffUntilRef.current = Date.now() + wait;
         }
       } finally {
+        pendingStart.current = null;
         isSyncingRef.current = false;
         if (pendingSyncRef.current.pending) {
           const { isFreshStart } = pendingSyncRef.current;
@@ -659,13 +667,32 @@ export function useTimerSync() {
 
   // Clear server state
   const clearServerState = useCallback(
-    async (sessionId?: string | null) => {
+    async (
+      sessionId: string | null,
+      startOpId: string | null,
+      legacyPauseVersion: number | null = null,
+    ) => {
+      // En ventende pause må ikke genlæse det nulstillede lager som et stop.
+      pendingSyncRef.current = { pending: false, isFreshStart: false };
+      if (!sessionId && !startOpId && legacyPauseVersion === null) return;
       try {
+        const replay = startOpId && cancelOfflineStart(startOpId);
+        if (replay) await replay;
+        // Et hurtigt stop må ikke overhale starten. Også efter et tabt
+        // svar kan serveren identificere netop vores start med nøglen.
+        if (startOpId && pendingStart.current?.opId === startOpId) {
+          await pendingStart.current.request.catch(() => undefined);
+        }
         // Med sessionen ryddes KUN den — en ny timer startet et andet sted
         // imens røres ikke.
         const result = await clearMutation.mutateAsync({
           source: "web",
           sessionId: sessionId ?? undefined,
+          sessionOpId: sessionId ? undefined : (startOpId ?? undefined),
+          legacyPauseVersion:
+            sessionId || startOpId
+              ? undefined
+              : (legacyPauseVersion ?? undefined),
         });
         lastSyncRef.current = null;
         if (result.version !== undefined) {
@@ -1594,6 +1621,31 @@ export function useTimerSync() {
           !serverData.isRunning &&
           (serverData.elapsedSeconds > 0 || serverData.baseSeconds > 0)
         ) {
+          const elapsed =
+            serverData.elapsedSeconds || serverData.baseSeconds || 0;
+          const baseTime =
+            serverData.baseSeconds || serverData.elapsedSeconds || 0;
+
+          // Pauser gendannet før versionsfeltet blev indført har allerede
+          // en lokal starttid. Bind kun et match, og flyt aldrig en kendt version.
+          if (
+            result.isSuccess &&
+            !store.isRunning &&
+            store.sessionStartTime !== null &&
+            !store.sessionId &&
+            !store.startOpId &&
+            !serverSessionId &&
+            store.legacyPauseVersion == null &&
+            typeof serverData.version === "number" &&
+            store.elapsedTime === elapsed &&
+            store.baseTime === baseTime &&
+            store.projectId === (serverData.projectId ?? null) &&
+            store.clientId === (serverData.clientId ?? null) &&
+            store.description === (serverData.description ?? "")
+          ) {
+            useTimerStore.setState({ legacyPauseVersion: serverData.version });
+          }
+
           // Adopt when local is empty — or when local only holds a PARKED
           // leftover (sessionStartTime === null): the server's paused seconds
           // are unsaved work and must win over the parked copy.
@@ -1601,11 +1653,6 @@ export function useTimerSync() {
             !store.isRunning &&
             (store.elapsedTime === 0 || store.sessionStartTime === null)
           ) {
-            const elapsed =
-              serverData.elapsedSeconds || serverData.baseSeconds || 0;
-            const baseTime =
-              serverData.baseSeconds || serverData.elapsedSeconds || 0;
-
             // Safety: cap at 24 hours and skip if unreasonably high
             const safeElapsed = Math.max(0, Math.min(elapsed, 86400));
             const safeBaseTime = Math.max(0, Math.min(baseTime, 86400));
@@ -1635,6 +1682,10 @@ export function useTimerSync() {
               // Server-side paused seconds are unsaved — derive a session start
               // so the pause is resumable (a genuine pause, not a parked copy).
               sessionStartTime: Date.now() - safeElapsed * 1000,
+              legacyPauseVersion:
+                serverSessionId || !result.isSuccess
+                  ? null
+                  : (serverData.version ?? null),
               sessionId: serverSessionId,
               startOpId: null,
               // Samme binding-regel som i adoptionen ovenfor.

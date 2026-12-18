@@ -45,11 +45,9 @@
     "title": "Vítej v {brand}",
     "titleDone": "Dobrý začátek. Tvůj první záznam času je zaznamenán",
     "hide": "Skrýt uvítání",
-    "intro": "Začni za méně než minutu: spusť stopky, nebo do pole níže napiš, na čem pracuješ, např. „2 hodiny na webu včera“. Firemní údaje a tarif můžeš vyřešit později.",
     "timerStarted": "Stopky běží. Až skončíš, zastav je v liště stopek nahoře.",
     "timerBusy": "Stopky už běží",
     "startFirstTimer": "Spustit první stopky",
-    "writeLine": "Napsat řádek do pole",
     "surveyQuestion": "K čemu budeš {brand} používat hlavně? <muted>(nepovinné)</muted>",
     "primaryUse": {
       "time": "Evidovat svůj čas",

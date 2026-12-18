@@ -188,6 +188,8 @@
     "later": "Jeg vil gøre det senere →"
   },
   "modal": {
+    "billingError": "Vi kunne ikke hente dine abonnementsoplysninger.",
+    "retryBilling": "Prøv igen",
     "paymentAdded": "Betalingsmetode tilføjet",
     "subscriptionChosen": "Abonnement valgt",
     "subscriptionFailed": "Kunne ikke gemme abonnement",

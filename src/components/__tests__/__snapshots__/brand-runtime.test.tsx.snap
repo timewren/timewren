@@ -38,7 +38,7 @@ exports[`enterprise/AuditEntryList > timetrack: uændret tekst 1`] = `
 `;
 
 exports[`home/HomeWelcome > timetrack: uændret tekst 1`] = `
-"Velkommen til TimeTrackKom i gang på under et minut: start en timer nu, eller skriv hvad du har lavet i feltet nedenfor, fx “2 timer på hjemmeside i går”. Virksomhedsoplysninger og plan kan du ordne senere.Start din første timerSkriv en linje i feltetHvad vil du primært bruge TimeTrack til? (valgfrit)Holde styr på min tidFakturere mine kunderKlippekort og forudbetalte timerFølge mit teams tidSvaret bruges kun til at tilpasse Hjem og deles ikke med andre.
+"Velkommen til TimeTrackPrøv timeren på et eksempelprojekt. Tiden gemmes ikke, og du kan fjerne eksemplet på Hjem.Start timeren på et eksempelprojektStart timeren på mit eget arbejde
 [aria-label=Skjul velkomsten]"
 `;
 

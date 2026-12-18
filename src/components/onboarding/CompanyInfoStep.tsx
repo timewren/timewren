@@ -23,7 +23,7 @@ interface CompanyInfoStepProps {
     vatNumber?: string;
     logoUrl?: string;
   }) => void;
-  onBack: () => void;
+  onBack?: () => void;
   /** Vis "Spring over" — oplysningerne kan udfyldes senere under Indstillinger. */
   onSkip?: () => void;
   initialData?: {
@@ -414,14 +414,16 @@ export function CompanyInfoStep({
 
       {/* Action Buttons */}
       <div className="flex gap-3 pt-4">
-        <button
-          type="button"
-          onClick={onBack}
-          className="inline-flex items-center gap-2 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 transition-colors hover:bg-gray-50 dark:hover:bg-gray-800"
-        >
-          <ArrowLeft className="h-4 w-4" />
-          {t("back")}
-        </button>
+        {onBack && (
+          <button
+            type="button"
+            onClick={onBack}
+            className="inline-flex items-center gap-2 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 transition-colors hover:bg-gray-50 dark:hover:bg-gray-800"
+          >
+            <ArrowLeft className="h-4 w-4" />
+            {t("back")}
+          </button>
+        )}
         {onSkip && (
           <button
             type="button"

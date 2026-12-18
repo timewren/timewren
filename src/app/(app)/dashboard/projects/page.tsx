@@ -274,14 +274,16 @@ function ProjectsPageContent() {
         t("list.csvHoursTotal"),
         t("list.csvStatus"),
       ],
-      ...filtered.map((p) => [
-        p.name,
-        p.client?.name ?? "",
-        (p.tags ?? []).map((t) => t.name).join(" / "),
-        hours(p.stats.periodHours),
-        hours(p.stats.totalHours),
-        statusLabel(p.status || "active"),
-      ]),
+      ...filtered
+        .filter((p) => !p.client?.isDemoData)
+        .map((p) => [
+          p.name,
+          p.client?.name ?? "",
+          (p.tags ?? []).map((t) => t.name).join(" / "),
+          hours(p.stats.periodHours),
+          hours(p.stats.totalHours),
+          statusLabel(p.status || "active"),
+        ]),
     ];
     // Semikolon + BOM: Excel i dansk locale åbner filen korrekt. Celler der
     // starter med =, +, - eller @ præfikses, så Excel ikke eksekverer et

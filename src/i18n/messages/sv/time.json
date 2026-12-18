@@ -131,7 +131,6 @@
     "resumeEntry": "Återuppta den här tidposten",
     "emptyForDate": "Inga tidposter för {date}",
     "emptyForRange": "Inga tidposter från {from} till {to}",
-    "emptyHint": "Starta en timer eller registrera tid manuellt",
     "logTime": "Registrera tid",
     "loadMore": "Läs in fler poster",
     "imported": "Tidposterna är importerade!",

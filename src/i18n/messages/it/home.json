@@ -45,11 +45,9 @@
     "title": "Benvenuto in {brand}",
     "titleDone": "Un ottimo inizio. La tua prima registrazione ore è fatta",
     "hide": "Nascondi il benvenuto",
-    "intro": "Parti in meno di un minuto: avvia subito un timer, oppure scrivi nel campo qui sotto su cosa hai lavorato, es. “2 ore sul sito ieri”. I dati dell'azienda e il piano puoi sistemarli dopo.",
     "timerStarted": "Il timer è in funzione. Fermalo nella barra del timer in alto quando hai finito.",
     "timerBusy": "Il timer è già in funzione",
     "startFirstTimer": "Avvia il tuo primo timer",
-    "writeLine": "Scrivi una riga nel campo",
     "surveyQuestion": "Per cosa userai soprattutto {brand}? <muted>(facoltativo)</muted>",
     "primaryUse": {
       "time": "Tenere traccia del mio tempo",

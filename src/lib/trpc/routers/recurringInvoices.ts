@@ -100,6 +100,7 @@ async function resolveTemplateFields(ctx: ScopeCtx, input: TemplateInput) {
   const client = await ctx.db.query.clients.findFirst({
     where: and(
       eq(clients.id, input.clientId),
+      eq(clients.isDemoData, false),
       ctx.orgId
         ? eq(clients.organizationId, ctx.orgId)
         : eq(clients.userId, ctx.userId),

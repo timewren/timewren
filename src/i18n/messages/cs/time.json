@@ -131,7 +131,6 @@
     "resumeEntry": "Pokračovat v tomto záznamu času",
     "emptyForDate": "Žádné záznamy času pro {date}",
     "emptyForRange": "Žádné záznamy času od {from} do {to}",
-    "emptyHint": "Spusť stopky nebo zapiš čas ručně",
     "logTime": "Zapsat čas",
     "loadMore": "Načíst další záznamy",
     "imported": "Záznamy času naimportovány!",

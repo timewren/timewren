@@ -93,35 +93,48 @@ export default function HomePage() {
 
       {welcome?.visible && activation && (
         <HomeWelcome
+          key={JSON.stringify([session?.user.id, activation.organizationId])}
+          allowExample={
+            !activation.hasClient &&
+            !activation.hasTeammates &&
+            showClients &&
+            showProjects
+          }
           showFirstTimer={welcome.showFirstTimer}
           showSurvey={welcome.showSurvey}
           primaryUse={activation.primaryUse}
         />
       )}
 
-      <HomePrompt
-        showClients={showClients}
-        showProjects={showProjects}
-        showKlippekort={showKlippekort}
-      />
-
-      {/* grid-cols-1 = minmax(0,1fr): ellers strækker lange beskrivelser (truncate)
-          kolonnen ud over skærmen på mobil/tablet */}
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-        {/* Mobil: hurtigstart før dagens poster; desktop: i højre kolonne */}
-        <div className="min-w-0 space-y-4 lg:col-start-3 lg:row-start-1">
-          <HomeQuickStart showProjects={showProjects} />
-          <HomeSignals
-            showKlippekort={showKlippekort}
-            showInvoicing={showInvoicing}
+      {(!welcome?.showFirstTimer ||
+        activation?.hasClient ||
+        activation?.hasTeammates) && (
+        <>
+          <HomePrompt
             showClients={showClients}
-            canManageTeam={roleResolved && canManage}
+            showProjects={showProjects}
+            showKlippekort={showKlippekort}
           />
-        </div>
-        <div className="min-w-0 lg:col-span-2 lg:col-start-1 lg:row-start-1">
-          <HomeToday />
-        </div>
-      </div>
+
+          {/* grid-cols-1 = minmax(0,1fr): ellers strækker lange beskrivelser (truncate)
+          kolonnen ud over skærmen på mobil/tablet */}
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+            {/* Mobil: hurtigstart før dagens poster; desktop: i højre kolonne */}
+            <div className="min-w-0 space-y-4 lg:col-start-3 lg:row-start-1">
+              <HomeQuickStart showProjects={showProjects} />
+              <HomeSignals
+                showKlippekort={showKlippekort}
+                showInvoicing={showInvoicing}
+                showClients={showClients}
+                canManageTeam={roleResolved && canManage}
+              />
+            </div>
+            <div className="min-w-0 lg:col-span-2 lg:col-start-1 lg:row-start-1">
+              <HomeToday />
+            </div>
+          </div>
+        </>
+      )}
     </div>
   );
 }

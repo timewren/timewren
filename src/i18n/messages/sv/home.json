@@ -45,11 +45,9 @@
     "title": "Välkommen till {brand}",
     "titleDone": "Bra start. Din första tidpost är registrerad",
     "hide": "Dölj välkomsten",
-    "intro": "Kom igång på under en minut: starta en timer nu eller skriv i fältet nedan vad du har arbetat med, t.ex. “2 timmar på webbplatsen igår”. Företagsuppgifter och plan kan du ordna senare.",
     "timerStarted": "Timern går. Stoppa den i timerfältet högst upp när du är klar.",
     "timerBusy": "Timern går redan",
     "startFirstTimer": "Starta din första timer",
-    "writeLine": "Skriv en rad i fältet",
     "surveyQuestion": "Vad ska du främst använda {brand} till? <muted>(valfritt)</muted>",
     "primaryUse": {
       "time": "Hålla koll på min tid",

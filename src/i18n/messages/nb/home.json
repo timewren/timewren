@@ -45,11 +45,9 @@
     "title": "Velkommen til {brand}",
     "titleDone": "God start. Den første tidsoppføringen din er registrert",
     "hide": "Skjul velkomsten",
-    "intro": "Kom i gang på under ett minutt: start en tidtaker nå, eller skriv hva du har jobbet med i feltet nedenfor, f.eks. «2 timer på nettstedet i går». Firmaopplysninger og plan kan du ordne senere.",
     "timerStarted": "Tidtakeren går. Stopp den i tidtakerlinjen øverst når du er ferdig.",
     "timerBusy": "Tidtakeren går allerede",
     "startFirstTimer": "Start den første tidtakeren din",
-    "writeLine": "Skriv en linje i feltet",
     "surveyQuestion": "Hva skal du hovedsakelig bruke {brand} til? <muted>(valgfritt)</muted>",
     "primaryUse": {
       "time": "Holde oversikt over tiden min",

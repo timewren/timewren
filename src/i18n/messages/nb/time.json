@@ -131,7 +131,6 @@
     "resumeEntry": "Gjenoppta denne tidsoppføringen",
     "emptyForDate": "Ingen tidsoppføringer for {date}",
     "emptyForRange": "Ingen tidsoppføringer fra {from} til {to}",
-    "emptyHint": "Start en tidtaker eller registrer tid manuelt",
     "logTime": "Registrer tid",
     "loadMore": "Last inn flere oppføringer",
     "imported": "Tidsoppføringer importert!",

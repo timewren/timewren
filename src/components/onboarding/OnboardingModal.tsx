@@ -4,17 +4,16 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
+import { BillingRetry } from "@/components/onboarding/BillingRetry";
 import { CompanyInfoStep } from "@/components/onboarding/CompanyInfoStep";
 import { CompleteStep } from "@/components/onboarding/CompleteStep";
 import { DataImportStep } from "@/components/onboarding/DataImportStep";
 import { FirstClientStep } from "@/components/onboarding/FirstClientStep";
 import { SubscriptionStep } from "@/components/onboarding/SubscriptionStep";
-import { TimewrenBillingPanel } from "@/components/subscription/TimewrenBillingPanel";
 import { useBillingEnabled } from "@/hooks/useBillingEnabled";
 import { useSession } from "@/lib/auth-client";
 import {
   type OnboardingPlanTier,
-  resolveSignupInterval,
   resolveSignupPlanTier,
 } from "@/lib/billing/signup-plan";
 import { trpc } from "@/providers/trpc-provider";
@@ -117,19 +116,12 @@ export function OnboardingModal() {
       ? undefined
       : signupPlanTier;
 
-  // Plan-trinnet kun når der kan betales: selvhost uden udbyder og TimeWren
-  // (betaling kommer senere) får den stille standardrække i stedet.
+  // TimeWren starts on Free. The dashboard offers paid plans later.
   const {
-    enabled: billingProviderEnabled,
-    checkoutAvailable,
-    provider,
-    isLoading: billingLoading,
+    showOnboardingPrices: billingEnabled,
+    canSkipOnboardingPrices,
+    retryBilling,
   } = useBillingEnabled();
-  // TimeWren Cloud (Stripe): planerne i EUR (TimewrenBillingPanel) i stedet
-  // for Alunta-plantrinnet, som på /dashboard/onboarding.
-  const stripePlanStep = billingProviderEnabled && provider === "stripe";
-  const billingEnabled =
-    billingProviderEnabled && checkoutAvailable && !stripePlanStep;
   // Mutations
   const createSubscriptionMutation =
     trpc.onboarding.createSubscription.useMutation();
@@ -414,13 +406,7 @@ export function OnboardingModal() {
   // TimeWren-konti får Gratis af serveren (onboarding.createSubscription).
   const skipSubscriptionRef = useRef(false);
   useEffect(() => {
-    if (
-      billingLoading ||
-      billingEnabled ||
-      stripePlanStep ||
-      step !== "subscription"
-    )
-      return;
+    if (!canSkipOnboardingPrices || step !== "subscription") return;
     if (isOrgMember) return;
     if (skipSubscriptionRef.current) return;
     skipSubscriptionRef.current = true;
@@ -436,7 +422,7 @@ export function OnboardingModal() {
 
   // Progress bar
   const steps = [
-    ...(billingEnabled || stripePlanStep
+    ...(billingEnabled
       ? [{ id: "subscription", label: t("step.subscription") }]
       : []),
     { id: "company_info", label: t("step.company_info") },
@@ -529,6 +515,9 @@ export function OnboardingModal() {
 
           {/* Step Content */}
           <div className="rounded-lg border border-gray-200 bg-white p-4 sm:p-8 shadow-2xl">
+            {step === "subscription" && retryBilling && (
+              <BillingRetry onRetry={retryBilling} />
+            )}
             {/* Vent på planOptions før Privat-forvalg, da picker'en kun læser
                 initialData ved mount. */}
             {step === "subscription" &&
@@ -550,39 +539,12 @@ export function OnboardingModal() {
                 />
               )}
 
-            {/* TimeWren Cloud: serveren opretter Gratis-rækken; en betalt plan
-                går via Stripe Checkout og kommer tilbage til næste trin. */}
-            {step === "subscription" && stripePlanStep && (
-              <TimewrenBillingPanel
-                preferredTier={signupPlanTier}
-                initialInterval={resolveSignupInterval(
-                  searchParams.get("interval"),
-                )}
-                returnPath="/dashboard/onboarding?step=company_info"
-                beforeCheckout={async () => {
-                  await createSubscriptionMutation.mutateAsync({
-                    billingCycle: "monthly",
-                    planTier: "solo",
-                    isEffihubMigrant: false,
-                  });
-                }}
-                onContinueFree={() => {
-                  createSubscriptionMutation
-                    .mutateAsync({
-                      billingCycle: "monthly",
-                      planTier: "solo",
-                      isEffihubMigrant: false,
-                    })
-                    .catch(() => undefined)
-                    .finally(() => goToStep("company_info"));
-                }}
-              />
-            )}
-
             {step === "company_info" && (
               <CompanyInfoStep
                 onNext={handleCompanyInfoNext}
-                onBack={() => goToStep("subscription")}
+                onBack={
+                  billingEnabled ? () => goToStep("subscription") : undefined
+                }
                 onSkip={() => goToStep("data_import")}
                 initialData={onboardingData.companyInfo}
                 userEmail={session?.user.email}

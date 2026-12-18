@@ -131,7 +131,6 @@
     "resumeEntry": "이 시간 기록 재개",
     "emptyForDate": "{date}의 시간 기록이 없어요",
     "emptyForRange": "{from}부터 {to}까지의 시간 기록이 없어요",
-    "emptyHint": "타이머를 시작하거나 시간을 직접 기록하세요",
     "logTime": "시간 기록",
     "loadMore": "기록 더 보기",
     "imported": "시간 기록을 가져왔어요!",

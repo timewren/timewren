@@ -131,7 +131,6 @@
     "resumeEntry": "Deze tijdboeking hervatten",
     "emptyForDate": "Geen tijdboekingen voor {date}",
     "emptyForRange": "Geen tijdboekingen van {from} tot {to}",
-    "emptyHint": "Start een timer of registreer handmatig tijd",
     "logTime": "Tijd registreren",
     "loadMore": "Meer boekingen laden",
     "imported": "Tijdboekingen geïmporteerd!",

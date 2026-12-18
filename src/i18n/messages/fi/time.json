@@ -131,7 +131,6 @@
     "resumeEntry": "Jatka tätä tuntikirjausta",
     "emptyForDate": "Ei tuntikirjauksia päivälle {date}",
     "emptyForRange": "Ei tuntikirjauksia väliltä {from} - {to}",
-    "emptyHint": "Käynnistä ajastin tai kirjaa aikaa käsin",
     "logTime": "Kirjaa aikaa",
     "loadMore": "Lataa lisää kirjauksia",
     "imported": "Tuntikirjaukset tuotu!",

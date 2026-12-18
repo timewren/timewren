@@ -131,7 +131,6 @@
     "resumeEntry": "Bu zaman kaydına devam et",
     "emptyForDate": "{date} için zaman kaydı yok",
     "emptyForRange": "{from} ile {to} arasında zaman kaydı yok",
-    "emptyHint": "Bir zamanlayıcı başlat veya elle zaman kaydet",
     "logTime": "Zaman kaydet",
     "loadMore": "Daha fazla kayıt yükle",
     "imported": "Zaman kayıtları içe aktarıldı!",

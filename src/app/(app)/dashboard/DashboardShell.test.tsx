@@ -1,7 +1,14 @@
+// @vitest-environment happy-dom
+import { act } from "react";
+import { createRoot } from "react-dom/client";
 import { renderToString } from "react-dom/server";
 import { expect, it, vi } from "vitest";
 
 const state = vi.hoisted(() => ({
+  account: "member",
+  hasEntry: false,
+  search: "",
+  role: "member",
   brandId: "timetrack",
   pathname: "/dashboard/my-records",
   subscription: {} as Record<string, unknown>,
@@ -14,7 +21,7 @@ vi.mock("next/dynamic", () => ({ default: () => () => null }));
 vi.mock("next/navigation", () => ({
   usePathname: () => state.pathname,
   useRouter: () => ({}),
-  useSearchParams: () => new URLSearchParams(),
+  useSearchParams: () => new URLSearchParams(state.search),
 }));
 vi.mock("next-intl", () => {
   const t = Object.assign((key: string) => key, {
@@ -24,14 +31,20 @@ vi.mock("next-intl", () => {
   return { useTranslations: () => t };
 });
 vi.mock("@/lib/auth-client", () => ({
-  useSession: () => ({ data: { user: { id: "member" } }, isPending: false }),
+  useSession: () => ({
+    data: { user: { id: state.account } },
+    isPending: false,
+  }),
   signOut: vi.fn(),
 }));
 vi.mock("@/hooks/useBillingEnabled", () => ({
-  useBillingEnabled: () => ({ enabled: true }),
+  useBillingEnabled: () => ({
+    enabled: true,
+    provider: state.brandId === "timewren" ? "stripe" : "alunta",
+  }),
 }));
 vi.mock("@/hooks/useOrgRole", () => ({
-  useOrgRole: () => ({ role: "member", isResolved: true }),
+  useOrgRole: () => ({ role: state.role, isResolved: true }),
 }));
 vi.mock("@/hooks/useModules", () => ({
   useModules: () => ({ isEnabled: () => true, orgProfile: "enterprise" }),
@@ -48,9 +61,12 @@ vi.mock("@/stores/tourStore", () => ({
 }));
 vi.mock("@/providers/trpc-provider", () => ({
   trpc: {
+    onboarding: {
+      hasPersonalTime: { useQuery: () => ({ data: state.hasEntry }) },
+    },
     rolePermissions: {
       getMyPermissions: { useQuery: () => ({ data: [] }) },
-      getMyRole: { useQuery: () => ({ data: { role: "member" } }) },
+      getMyRole: { useQuery: () => ({ data: { role: state.role } }) },
     },
     subscription: {
       getDetails: {
@@ -58,7 +74,11 @@ vi.mock("@/providers/trpc-provider", () => ({
       },
     },
     user: {
-      getProfile: { useQuery: () => ({ data: { onboardingCompleted: true } }) },
+      getProfile: {
+        useQuery: () => ({
+          data: { onboardingCompleted: true, createdAt: new Date() },
+        }),
+      },
       dismissBanner: { useMutation: () => ({ mutate: vi.fn() }) },
     },
     time: {
@@ -176,5 +196,88 @@ it.each([
     expect(html.includes("subscription-wall")).toBe(!access);
   } finally {
     vi.useRealTimers();
+  }
+});
+
+vi.mock("@/components/ui/Modal", () => ({
+  Modal: ({ children }: { children: React.ReactNode }) => (
+    <div role="dialog">{children}</div>
+  ),
+}));
+vi.mock("@/components/subscription/TimewrenBillingPanel", () => ({
+  TimewrenBillingPanel: ({
+    preferredTier,
+    initialInterval,
+  }: {
+    preferredTier?: string;
+    initialInterval?: string;
+  }) => <div>{`EUR plans: ${preferredTier} ${initialInterval}`}</div>,
+}));
+
+it("offers Stripe plans to a new Free owner only after their first entry", () => {
+  state.brandId = "timewren";
+  state.role = "owner";
+  state.pathname = "/dashboard";
+  state.search = "plan=team&interval=year";
+  state.subscription = { status: "free", isFree: true };
+  const render = () =>
+    renderToString(
+      <DashboardShell>
+        <div>Home</div>
+      </DashboardShell>,
+    );
+  try {
+    expect(render()).toContain("Home");
+    expect(render()).not.toContain("EUR plans");
+    state.hasEntry = true;
+    expect(render()).toContain("EUR plans: team year");
+  } finally {
+    state.role = "member";
+    state.hasEntry = false;
+    state.search = "";
+    state.brandId = "timetrack";
+  }
+});
+
+it("restores the signup plan after a reload without parameters only for the same account", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  state.brandId = "timewren";
+  state.role = "owner";
+  state.account = "first";
+  state.subscription = { status: "free", isFree: true };
+  state.search = "plan=team&interval=year";
+  const reload = async () => {
+    const host = document.createElement("div");
+    const root = createRoot(host);
+    try {
+      await act(async () =>
+        root.render(
+          <DashboardShell>
+            <div>Home</div>
+          </DashboardShell>,
+        ),
+      );
+      return host.textContent;
+    } finally {
+      await act(async () => root.unmount());
+    }
+  };
+  try {
+    expect(await reload()).not.toContain("EUR plans");
+    state.search = "";
+    state.pathname = "/dashboard/time";
+    state.hasEntry = true;
+    state.account = "second";
+    expect(await reload()).toContain("EUR plans: undefined undefined");
+    state.account = "first";
+    expect(await reload()).toContain("EUR plans: team year");
+  } finally {
+    localStorage.clear();
+    state.account = "member";
+    state.hasEntry = false;
+    state.brandId = "timetrack";
+    state.role = "member";
+    state.search = "";
+    vi.unstubAllGlobals();
   }
 });

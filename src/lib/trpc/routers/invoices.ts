@@ -17,6 +17,7 @@ import {
   timeEntries,
   users,
 } from "@/lib/db/schema";
+import { nonDemoTime } from "@/lib/demo/time";
 import { sendFirstInvoiceEmail } from "@/lib/email/engagement";
 import { sendInvoiceEmail } from "@/lib/email/invoice";
 import { getRecipientLocale } from "@/lib/email/recipient-locale";
@@ -344,6 +345,7 @@ export async function markEntriesBilled(
           ? eq(timeEntries.organizationId, orgId)
           : eq(timeEntries.userId, userId),
         eq(timeEntries.isBilled, false),
+        nonDemoTime(),
         eq(timeEntries.isPrepaid, false),
         // Never bill time that's awaiting approval or was rejected.
         notInArray(timeEntries.approvalStatus, ["pending", "rejected"]),
@@ -611,6 +613,7 @@ export const invoicesRouter = router({
       const client = await ctx.db.query.clients.findFirst({
         where: and(
           eq(clients.id, input.clientId),
+          eq(clients.isDemoData, false),
           ctx.orgId
             ? eq(clients.organizationId, ctx.orgId)
             : eq(clients.userId, userId),
@@ -629,6 +632,7 @@ export const invoicesRouter = router({
             : eq(timeEntries.userId, userId),
           eq(timeEntries.clientId, input.clientId),
           eq(timeEntries.isBilled, false),
+          nonDemoTime(),
           // Prepaid time is already paid via klippekort — never invoice it
           // again (consistent with getUninvoicedSummary).
           eq(timeEntries.isPrepaid, false),
@@ -671,6 +675,7 @@ export const invoicesRouter = router({
         const client = await tx.query.clients.findFirst({
           where: and(
             eq(clients.id, input.clientId),
+            eq(clients.isDemoData, false),
             ctx.orgId
               ? eq(clients.organizationId, ctx.orgId)
               : eq(clients.userId, userId),
@@ -1090,6 +1095,7 @@ export const invoicesRouter = router({
             ? eq(timeEntries.organizationId, ctx.orgId)
             : eq(timeEntries.userId, userId),
           eq(timeEntries.isBilled, false),
+          nonDemoTime(),
           eq(timeEntries.isPrepaid, false),
           // Never bill time awaiting approval or rejected by a manager.
           notInArray(timeEntries.approvalStatus, ["pending", "rejected"]),
@@ -1250,6 +1256,7 @@ export const invoicesRouter = router({
       const client = await ctx.db.query.clients.findFirst({
         where: and(
           eq(clients.id, input.clientId),
+          eq(clients.isDemoData, false),
           ctx.orgId
             ? eq(clients.organizationId, ctx.orgId)
             : eq(clients.userId, userId),
@@ -1272,6 +1279,7 @@ export const invoicesRouter = router({
             ? eq(timeEntries.organizationId, ctx.orgId)
             : eq(timeEntries.userId, userId),
           eq(timeEntries.isBilled, false),
+          nonDemoTime(),
           eq(timeEntries.isPrepaid, false),
           // Never bill time awaiting approval or rejected by a manager.
           notInArray(timeEntries.approvalStatus, ["pending", "rejected"]),

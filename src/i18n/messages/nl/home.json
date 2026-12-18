@@ -45,11 +45,9 @@
     "title": "Welkom bij {brand}",
     "titleDone": "Goed begonnen. Je eerste tijdboeking is geregistreerd",
     "hide": "Welkom verbergen",
-    "intro": "Begin in minder dan een minuut: start nu een timer, of typ in het veld hieronder waaraan je hebt gewerkt, bijv. “gisteren 2 uur aan de website”. Bedrijfsgegevens en abonnement regel je later.",
     "timerStarted": "De timer loopt. Stop hem in de timerbalk bovenaan als je klaar bent.",
     "timerBusy": "De timer loopt al",
     "startFirstTimer": "Start je eerste timer",
-    "writeLine": "Typ een regel in het veld",
     "surveyQuestion": "Waarvoor ga je {brand} vooral gebruiken? <muted>(optioneel)</muted>",
     "primaryUse": {
       "time": "Mijn tijd bijhouden",

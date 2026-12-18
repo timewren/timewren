@@ -20,6 +20,11 @@ import {
 } from "@/lib/db/schema";
 import { runWithDemoCurrency } from "@/lib/demo/server-currency";
 import {
+  nonDemoPrepaidPackage,
+  nonDemoProject,
+  nonDemoTime,
+} from "@/lib/demo/time";
+import {
   CLIENT_COLUMNS,
   convertToCSV,
   INVOICE_COLUMNS,
@@ -128,6 +133,7 @@ async function profile(db: typeof dbType, userId: string, orgId: string) {
 function sections(db: typeof dbType, userId: string, orgId: string) {
   const mine = (table: { userId: AnyPgColumn; organizationId: AnyPgColumn }) =>
     and(eq(table.userId, userId), eq(table.organizationId, orgId));
+  const prepaidScope = and(mine(prepaidPackages), nonDemoPrepaidPackage());
   const client = { columns: { name: true, organizationId: true } } as const;
   const name = (row: { name: string; organizationId: string | null } | null) =>
     row?.organizationId === orgId ? row.name : "";
@@ -139,7 +145,7 @@ function sections(db: typeof dbType, userId: string, orgId: string) {
       },
       rows: pages(
         clients.id,
-        mine(clients),
+        and(mine(clients), eq(clients.isDemoData, false)),
         (opts) => db.query.clients.findMany({ ...opts, with: {} }),
         (c) => ({
           name: c.name,
@@ -166,7 +172,7 @@ function sections(db: typeof dbType, userId: string, orgId: string) {
       },
       rows: pages(
         projects.id,
-        mine(projects),
+        and(mine(projects), nonDemoProject()),
         (opts) => db.query.projects.findMany({ ...opts, with: { client } }),
         (p) => ({
           name: p.name,
@@ -188,7 +194,7 @@ function sections(db: typeof dbType, userId: string, orgId: string) {
       },
       rows: pages(
         timeEntries.id,
-        mine(timeEntries),
+        and(mine(timeEntries), nonDemoTime()),
         (opts) =>
           db.query.timeEntries.findMany({
             ...opts,
@@ -296,7 +302,7 @@ function sections(db: typeof dbType, userId: string, orgId: string) {
       },
       rows: pages(
         prepaidPackages.id,
-        mine(prepaidPackages),
+        prepaidScope,
         (opts) =>
           db.query.prepaidPackages.findMany({ ...opts, with: { client } }),
         (p) => ({
@@ -325,7 +331,7 @@ function sections(db: typeof dbType, userId: string, orgId: string) {
           db
             .select({ id: prepaidPackages.id })
             .from(prepaidPackages)
-            .where(mine(prepaidPackages)),
+            .where(prepaidScope),
         ),
         (opts) =>
           db.query.prepaidUsage.findMany({

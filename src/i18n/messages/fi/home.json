@@ -45,11 +45,9 @@
     "title": "Tervetuloa: {brand}",
     "titleDone": "Hyvä alku. Ensimmäinen tuntikirjauksesi on tehty",
     "hide": "Piilota tervetuloviesti",
-    "intro": "Pääset alkuun alle minuutissa: käynnistä ajastin nyt tai kirjoita alla olevaan kenttään, mitä olet tehnyt, esim. “2 tuntia verkkosivuilla eilen”. Yrityksen tiedot ja paketin voit määrittää myöhemmin.",
     "timerStarted": "Ajastin on käynnissä. Pysäytä se ylhäällä olevasta ajastinpalkista, kun olet valmis.",
     "timerBusy": "Ajastin on jo käynnissä",
     "startFirstTimer": "Käynnistä ensimmäinen ajastin",
-    "writeLine": "Kirjoita rivi kenttään",
     "surveyQuestion": "Mihin käytät pääasiassa palvelua {brand}? <muted>(valinnainen)</muted>",
     "primaryUse": {
       "time": "Seuraan omaa aikaani",

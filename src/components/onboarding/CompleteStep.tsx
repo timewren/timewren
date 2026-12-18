@@ -67,8 +67,7 @@ export function CompleteStep({
   const locale = useLocale();
   // TimeWren: ingen TimeTrack-planpris (DKK), prøve eller betalingspåmindelse;
   // TimeWren Cloud viser planerne i EUR på abonnementssiden.
-  const { enabled, checkoutAvailable, provider } = useBillingEnabled();
-  const billingEnabled = enabled && checkoutAvailable && provider !== "stripe";
+  const { showOnboardingPrices: billingEnabled } = useBillingEnabled();
   const { data: myTier } = trpc.foundingTier.getMyTier.useQuery();
 
   const trialEndDate = subscriptionData?.trialEndsAt

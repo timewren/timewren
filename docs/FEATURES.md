@@ -250,7 +250,8 @@ Fredag kl. 14 lokal tid får brugeren en pushbesked ved manglende timer i sit pr
 - **AI Autonomi-niveauer**: Foreslå, Auto (lavrisiko), Manuel
 - **BYOK Support**: Brug egen API-nøgle eller self-hosted LLMs
 - **Google Calendar**: OAuth integration med sync
-- **Onboarding Flow**: Komplet onboarding med AI-opsætning
+- **Første session**: På Hjem kan en ny bruger afprøve timeren med en midlertidig eksempelkunde og et projekt eller registrere eget arbejde med det samme. Timeren følger med til Tid. Stop kasserer eksempeltiden, også fra browserudvidelsen. Eksempeltid tæller ikke som første egen tidspost. Kunden og projektet kan fjernes på Hjem og udelades fra fakturering og dataeksport. På Tid starter knappen i den tomme liste en rigtig timer.
+- **TimeWren Cloud**: Ejeren starter på Gratis. Planerne vises når ejeren selv har registreret tid i arbejdsområdet eller efter 72 timer fra kontoens oprettelse, alt efter hvad der sker først. Planerne kan altid åbnes under Abonnement.
 
 ### ✅ Implementeret (Fase 2 - KOMPLET!)
 

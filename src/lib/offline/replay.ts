@@ -352,6 +352,7 @@ export async function executeOp(
 
 /** Minimal store-flade, så dræningen kan testes uden zustand/localStorage. */
 export interface QueueStoreLike {
+  discardCancelledStart?(opId: string): boolean;
   getItems(): QueueItem[];
   setItems(items: QueueItem[]): void;
   setInFlight(opId: string | null): void;
@@ -406,6 +407,12 @@ export async function drainQueue(
   for (let guard = 0; guard < 500; guard++) {
     const item = nextRunnable(store.getItems(), now());
     if (!item) break;
+    if (
+      item.kind === "timer.start" &&
+      store.discardCancelledStart?.(item.opId)
+    ) {
+      continue;
+    }
     store.setInFlight(item.opId);
     try {
       const patchStop = (

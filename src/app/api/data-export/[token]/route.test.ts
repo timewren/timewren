@@ -10,6 +10,7 @@ const state = vi.hoisted(() => ({
   updates: 0,
   failSecondPage: false,
   pages: [] as unknown[],
+  filters: [] as Parameters<PgDialect["sqlToQuery"]>[0][],
   /** Objektet i lageret; null = findes ikke. */
   stored: null as { stream: ReadableStream; size?: number } | null,
   storageConfigured: true,
@@ -32,6 +33,16 @@ vi.mock("@/lib/db", async () => {
   const { drizzle } = await import("drizzle-orm/postgres-js");
   const mock = drizzle.mock();
   const empty = { findMany: async () => [], findFirst: async () => null };
+  const captureFilter = {
+    findMany: async ({
+      where,
+    }: {
+      where: Parameters<PgDialect["sqlToQuery"]>[0];
+    }) => {
+      state.filters.push(where);
+      return [];
+    },
+  };
   return {
     db: {
       select: mock.select.bind(mock),
@@ -39,8 +50,8 @@ vi.mock("@/lib/db", async () => {
         users: empty,
         companyProfiles: empty,
         emailPreferences: empty,
-        projects: empty,
-        timeEntries: empty,
+        projects: captureFilter,
+        timeEntries: captureFilter,
         tasks: empty,
         invoiceLines: empty,
         prepaidUsage: empty,
@@ -126,6 +137,7 @@ beforeEach(() => {
   state.failSecondPage = false;
   state.pages = [];
   state.memberOrg = "org-A";
+  state.filters = [];
   state.csvRequest = null;
 });
 
@@ -357,7 +369,8 @@ it("streams scoped JSON pages and counts the last partial page", async () => {
   );
   expect(query.sql).toContain('"organization_id" =');
   expect(query.sql).toContain('"id" >');
-  expect(query.params).toEqual(["user-me", "org-A", "499"]);
+  expect(query.sql).toContain('"is_demo_data" =');
+  expect(query.params).toEqual(["user-me", "org-A", false, "499"]);
 });
 
 it.each([
@@ -408,5 +421,33 @@ it.each(["json", "csv"])(
     await retry.text();
     expect(state.pages).toHaveLength(2);
     expect(state.updates).toBe(1);
+  },
+);
+
+it.each(["json", "csv"])(
+  "filters sample projects and time from %s downloads",
+  async (format) => {
+    state.lookups = [];
+    state.sessionUserId = "user-me";
+    state.role = "owner";
+    state.orgRequest = null;
+    state.csvRequest = {
+      id: "req",
+      userId: "user-me",
+      organizationId: "org-A",
+      format,
+    };
+    await (await call()).text();
+    const [project, time] = state.filters.map((where) =>
+      new PgDialect().sqlToQuery(where),
+    );
+    expect(project.sql).toContain('"client_id" not in');
+    expect(project.sql).toContain('"is_demo_data" is true');
+    expect(project.params).toEqual(["user-me", "org-A"]);
+    expect(time.sql).toContain("IS DISTINCT FROM 'demo'");
+    expect(time.sql).toContain('"client_id" not in');
+    expect(time.sql).toContain('"project_id" not in');
+    expect(time.sql.match(/"is_demo_data" is true/g)).toHaveLength(2);
+    expect(time.params).toEqual(["user-me", "org-A"]);
   },
 );

@@ -131,7 +131,6 @@
     "resumeEntry": "继续这条工时记录",
     "emptyForDate": "{date} 没有工时记录",
     "emptyForRange": "{from} 至 {to} 没有工时记录",
-    "emptyHint": "启动计时器，或手动记录工时",
     "logTime": "记录工时",
     "loadMore": "加载更多记录",
     "imported": "工时记录已导入！",

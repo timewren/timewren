@@ -45,11 +45,9 @@
     "title": "Bem-vindo ao {brand}",
     "titleDone": "Bom começo. O teu primeiro registo de tempo está feito",
     "hide": "Ocultar as boas-vindas",
-    "intro": "Começa em menos de um minuto: inicia já um cronómetro ou escreve no campo abaixo em que estiveste a trabalhar, ex.: “2 horas no site ontem”. Os dados da empresa e o plano podes tratar mais tarde.",
     "timerStarted": "O cronómetro está a contar. Pára-o na barra do cronómetro, no topo, quando terminares.",
     "timerBusy": "O cronómetro já está a contar",
     "startFirstTimer": "Iniciar o primeiro cronómetro",
-    "writeLine": "Escrever uma linha no campo",
     "surveyQuestion": "Para que vais usar sobretudo o {brand}? <muted>(opcional)</muted>",
     "primaryUse": {
       "time": "Registar o meu tempo",

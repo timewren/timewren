@@ -5,7 +5,12 @@
  */
 import { and, eq, getTableColumns, isNull, type SQL, sql } from "drizzle-orm";
 import type { AnyPgColumn, PgTable } from "drizzle-orm/pg-core";
-import { members, organizations, users } from "@/lib/db/schema";
+import { clients, members, organizations, users } from "@/lib/db/schema";
+import {
+  nonDemoPrepaidPackage,
+  nonDemoProject,
+  nonDemoTime,
+} from "@/lib/demo/time";
 import { ORG_EXPORT_TABLES, type OrgExportTable } from "./registry";
 
 export interface OrgExportScopeInput {
@@ -19,6 +24,19 @@ const BY_KEY = new Map(ORG_EXPORT_TABLES.map((e) => [e.key, e]));
 
 function column(table: PgTable, key: string): AnyPgColumn | undefined {
   return (getTableColumns(table) as Record<string, AnyPgColumn>)[key];
+}
+
+function nonDemoRows(entry: OrgExportTable) {
+  switch (entry.key) {
+    case "clients":
+      return sql`${clients.isDemoData} is false`;
+    case "projects":
+      return nonDemoProject();
+    case "timeEntries":
+      return nonDemoTime();
+    case "prepaidPackages":
+      return nonDemoPrepaidPackage();
+  }
 }
 
 /**
@@ -39,17 +57,18 @@ export function scopeCondition(
         : eq(users.id, scope.userId);
 
     case "org": {
+      const filter = nonDemoRows(entry);
       if (scope.orgId) {
         const orgCol = column(entry.table, "organizationId");
         if (!orgCol) {
           throw new Error(`${entry.key} mangler organizationId`);
         }
-        return eq(orgCol, scope.orgId);
+        return and(eq(orgCol, scope.orgId), filter) ?? null;
       }
       const userCol = column(entry.table, "userId");
       const orgCol = column(entry.table, "organizationId");
       return userCol && orgCol
-        ? (and(eq(userCol, scope.userId), isNull(orgCol)) ?? null)
+        ? (and(and(eq(userCol, scope.userId), isNull(orgCol)), filter) ?? null)
         : null;
     }
 

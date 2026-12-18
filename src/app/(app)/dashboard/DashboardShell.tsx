@@ -50,6 +50,7 @@ import { OAuthSignupTracker } from "@/components/OAuthSignupTracker";
 import { OrgSwitcher } from "@/components/OrgSwitcher";
 import { OfflineBanner } from "@/components/offline/OfflineBanner";
 import { OfflineQueueStatus } from "@/components/offline/OfflineQueueStatus";
+import { DeferredTimewrenPlans } from "@/components/onboarding/DeferredTimewrenPlans";
 import { TrialExpiredWall } from "@/components/subscription/TrialExpiredWall";
 import { TimeTrackingBar } from "@/components/TimeTrackingBar";
 import { QuickTimeEntryModal } from "@/components/time/QuickTimeEntryModal";
@@ -59,6 +60,10 @@ import { UserAvatar } from "@/components/ui/UserAvatar";
 import { useBillingEnabled } from "@/hooks/useBillingEnabled";
 import { useOrgRole } from "@/hooks/useOrgRole";
 import { isPastDueWithinGrace } from "@/lib/billing/plan-gate";
+import {
+  resolveSignupInterval,
+  resolveSignupPlanTier,
+} from "@/lib/billing/signup-plan";
 import { isDemoMode } from "@/lib/demo/demo-mode";
 import { OPEN_FEEDBACK_EVENT } from "@/lib/feedback/types";
 
@@ -338,7 +343,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
     roleLoaded: !!myRoleData,
     roleError: myRoleError,
   });
-  const { enabled: billingEnabled } = useBillingEnabled();
+  const { enabled: billingEnabled, provider } = useBillingEnabled();
   // Global timer bar is a freelance affordance: enterprise members/managers
   // register in the weekly timesheet instead. Before real data arrives the
   // decision comes from a sticky per-browser hint, so freelancers never lose
@@ -489,6 +494,51 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
     trpc.user.getProfile.useQuery(undefined, {
       enabled: !!session?.user,
     });
+  const plan = resolveSignupPlanTier({
+    plan: searchParams.get("plan"),
+    ref: searchParams.get("ref"),
+  });
+  const interval = resolveSignupInterval(searchParams.get("interval"));
+  const userId = session?.user.id;
+  const plansDismissed =
+    userProfile?.dismissedBanners?.includes("timewren-plans");
+  const [remembered, setRemembered] = useState<{
+    userId: string;
+    preferredTier?: string;
+    initialInterval?: "year";
+  }>();
+  useEffect(() => {
+    if (!userId || brand.id !== "timewren") return;
+    const key = `timewren:signup-plan:${userId}`;
+    if (plan || interval) {
+      setRemembered({ userId, preferredTier: plan, initialInterval: interval });
+    }
+    try {
+      if (plansDismissed) {
+        localStorage.removeItem(key);
+      } else if (plan || interval) {
+        localStorage.setItem(key, JSON.stringify({ plan, interval }));
+      } else {
+        const saved = JSON.parse(localStorage.getItem(key) ?? "null");
+        setRemembered({
+          userId,
+          preferredTier: resolveSignupPlanTier({ plan: saved?.plan }),
+          initialInterval: resolveSignupInterval(saved?.interval),
+        });
+      }
+    } catch {
+      // Storage may be disabled. Keep the link choice for this dashboard visit.
+      setRemembered((previous) =>
+        previous?.userId === userId ? previous : { userId },
+      );
+    }
+  }, [userId, brand.id, plansDismissed, plan, interval]);
+  const signupChoice =
+    plan || interval
+      ? { preferredTier: plan, initialInterval: interval }
+      : remembered?.userId === userId
+        ? remembered
+        : undefined;
   const electricBadgeEnabled = useElectricBadgeEnabled();
 
   // Subscription check for trial gating
@@ -1671,6 +1721,21 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
   return (
     <>
       {onboarding}
+      {billingEnabled &&
+        provider === "stripe" &&
+        subscription?.isFree &&
+        tourOrgRoleResolved &&
+        tourOrgRole === "owner" &&
+        userProfile?.onboardingCompleted &&
+        !isExemptPath &&
+        !plansDismissed &&
+        signupChoice && (
+          <DeferredTimewrenPlans
+            key={userId}
+            createdAt={userProfile.createdAt}
+            {...signupChoice}
+          />
+        )}
       {dashboard}
     </>
   );

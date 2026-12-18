@@ -1359,8 +1359,9 @@ export const prepaidRouter = router({
           renewalNextAt: true,
           renewalBaseHours: true,
         },
+        with: { client: { columns: { isDemoData: true } } },
       });
-      if (!pkg) {
+      if (!pkg || (input.interval && pkg.client?.isDemoData)) {
         throw new TRPCError({
           code: "NOT_FOUND",
           message: await tr("serverErrors", "common.prepaidNotFound"),
@@ -1412,6 +1413,7 @@ export const prepaidRouter = router({
       // Verify client belongs to user/org
       const client = await ctx.db.query.clients.findFirst({
         where: and(
+          eq(clients.isDemoData, false),
           eq(clients.id, input.clientId),
           ctx.orgId
             ? eq(clients.organizationId, ctx.orgId)
@@ -1508,6 +1510,7 @@ export const prepaidRouter = router({
           const newClient = await tx.query.clients.findFirst({
             where: and(
               eq(clients.id, input.data.clientId),
+              eq(clients.isDemoData, false),
               ctx.orgId
                 ? eq(clients.organizationId, ctx.orgId)
                 : eq(clients.userId, userId),

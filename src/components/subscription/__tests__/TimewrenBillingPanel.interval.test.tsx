@@ -106,7 +106,7 @@ describe("TimewrenBillingPanel: måned eller år", () => {
     const host = await render();
     expect(host.querySelector('input[name="tw-interval"]')).toBeNull();
     expect(host.textContent).toContain("chooseLead");
-    expect(host.textContent).toContain("€11");
+    expect(host.querySelector("h3 + p > span")?.textContent).toBe("€11");
     await act(async () => chooseButton(host)?.click());
     expect(mocks.checkout).toHaveBeenCalledTimes(1);
     expect(mocks.checkout.mock.calls[0][0]).not.toHaveProperty("interval");
@@ -122,7 +122,7 @@ describe("TimewrenBillingPanel: måned eller år", () => {
       ["year", false],
     ]);
     expect(host.textContent).toContain('yearlySaving({"months":2})');
-    expect(host.textContent).toContain("€11");
+    expect(host.querySelector("h3 + p > span")?.textContent).toBe("€11");
     expect(host.textContent).toContain("perMonth");
     await act(async () => chooseButton(host)?.click());
     expect(mocks.checkout.mock.calls[0][0]).not.toHaveProperty("interval");
@@ -134,7 +134,7 @@ describe("TimewrenBillingPanel: måned eller år", () => {
       'input[name="tw-interval"][value="year"]',
     );
     await act(async () => year?.click());
-    expect(host.textContent).toContain("€110");
+    expect(host.querySelector("h3 + p > span")?.textContent).toBe("€110");
     expect(host.textContent).toContain("perYear");
     expect(host.textContent).not.toContain("€11 ");
     await act(async () => chooseButton(host)?.click());
@@ -150,7 +150,7 @@ describe("TimewrenBillingPanel: måned eller år", () => {
     expect(
       host.querySelector<HTMLInputElement>('input[value="year"]')?.checked,
     ).toBe(true);
-    expect(host.textContent).toContain("€110");
+    expect(host.querySelector("h3 + p > span")?.textContent).toBe("€110");
     await act(async () => chooseButton(host)?.click());
     expect(mocks.checkout.mock.calls[0][0]).toMatchObject({ interval: "year" });
   });
@@ -158,7 +158,7 @@ describe("TimewrenBillingPanel: måned eller år", () => {
   it("?interval=year uden årspriser: måned, intet interval til checkout", async () => {
     mocks.yearlyAvailable = false;
     const host = await render({ initialInterval: "year" });
-    expect(host.textContent).toContain("€11");
+    expect(host.querySelector("h3 + p > span")?.textContent).toBe("€11");
     expect(host.textContent).not.toContain("€110");
     await act(async () => chooseButton(host)?.click());
     expect(mocks.checkout.mock.calls[0][0]).not.toHaveProperty("interval");

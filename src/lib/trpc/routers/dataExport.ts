@@ -26,6 +26,11 @@ import {
   timeEntries,
 } from "@/lib/db/schema";
 import {
+  nonDemoPrepaidPackage,
+  nonDemoProject,
+  nonDemoTime,
+} from "@/lib/demo/time";
+import {
   ORG_EXPORT_DAILY_LIMIT,
   ORG_EXPORT_FORMAT,
   ORG_EXPORT_REQUEST_TYPE,
@@ -93,9 +98,12 @@ export const dataExportRouter = router({
       const invoiceScope = ctx.orgId
         ? eq(invoices.organizationId, ctx.orgId)
         : eq(invoices.userId, userId);
-      const prepaidScope = ctx.orgId
-        ? eq(prepaidPackages.organizationId, ctx.orgId)
-        : eq(prepaidPackages.userId, userId);
+      const prepaidScope = and(
+        ctx.orgId
+          ? eq(prepaidPackages.organizationId, ctx.orgId)
+          : eq(prepaidPackages.userId, userId),
+        nonDemoPrepaidPackage(),
+      );
       const rateScope = ctx.orgId
         ? eq(rateHistory.organizationId, ctx.orgId)
         : eq(rateHistory.userId, userId);
@@ -105,6 +113,7 @@ export const dataExportRouter = router({
           const data = await ctx.db.query.clients.findMany({
             where: and(
               clientScope,
+              eq(clients.isDemoData, false),
               dateFrom ? gte(clients.createdAt, dateFrom) : undefined,
               dateToBound(clients.createdAt),
             ),
@@ -131,6 +140,7 @@ export const dataExportRouter = router({
           const data = await ctx.db.query.projects.findMany({
             where: and(
               projectScope,
+              nonDemoProject(),
               dateFrom ? gte(projects.createdAt, dateFrom) : undefined,
               dateToBound(projects.createdAt),
             ),
@@ -153,6 +163,7 @@ export const dataExportRouter = router({
           const data = await ctx.db.query.timeEntries.findMany({
             where: and(
               timeEntryScope,
+              nonDemoTime(),
               dateFrom ? gte(timeEntries.date, dateFrom) : undefined,
               dateToBound(timeEntries.date),
             ),

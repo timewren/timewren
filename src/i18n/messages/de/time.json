@@ -131,7 +131,6 @@
     "resumeEntry": "Diesen Zeiteintrag fortsetzen",
     "emptyForDate": "Keine Zeiteinträge für {date}",
     "emptyForRange": "Keine Zeiteinträge von {from} bis {to}",
-    "emptyHint": "Starte einen Timer oder erfasse Zeit manuell",
     "logTime": "Zeit erfassen",
     "loadMore": "Weitere Einträge laden",
     "imported": "Zeiteinträge importiert!",

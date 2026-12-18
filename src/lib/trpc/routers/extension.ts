@@ -6,6 +6,7 @@ import {
   eq,
   gt,
   gte,
+  inArray,
   isNull,
   lt,
   max,
@@ -2580,6 +2581,31 @@ export const extensionRouter = router({
         elapsedSeconds = (timerState.baseSeconds || 0) + sessionSeconds;
       }
 
+      // A demo stop discards the session, including its resumable seconds.
+      const demo =
+        (timerState.clientId || timerState.projectId) &&
+        (await ctx.db.query.clients.findFirst({
+          columns: { id: true },
+          where: and(
+            eq(clients.isDemoData, true),
+            or(
+              timerState.clientId
+                ? eq(clients.id, timerState.clientId)
+                : undefined,
+              timerState.projectId
+                ? inArray(
+                    clients.id,
+                    ctx.db
+                      .select({ id: projects.clientId })
+                      .from(projects)
+                      .where(eq(projects.id, timerState.projectId)),
+                  )
+                : undefined,
+            ),
+          ),
+        }));
+      if (demo) elapsedSeconds = 0;
+
       // Stop the timer ATOMICALLY: only if it is still running and no stop has
       // been claimed in the meantime. Losing the race means another client owns
       // the stop — we must not also create a time entry (double billing).
@@ -2594,6 +2620,16 @@ export const extensionRouter = router({
             isRunning: false,
             startTime: null,
             elapsedSeconds,
+            ...(demo
+              ? {
+                  baseSeconds: 0,
+                  projectId: null,
+                  clientId: null,
+                  taskId: null,
+                  description: "",
+                  ...CLEARED_PREPAID_CHOICE,
+                }
+              : {}),
             isIdle: false,
             idleDetectedAt: null,
             lastActivityAt: now,
@@ -2611,6 +2647,9 @@ export const extensionRouter = router({
           .where(
             and(
               eq(timerStates.id, timerState.id),
+              // Do not save an outdated client/project after a concurrent switch.
+              sql`${timerStates.clientId} IS NOT DISTINCT FROM ${timerState.clientId}`,
+              sql`${timerStates.projectId} IS NOT DISTINCT FROM ${timerState.projectId}`,
               eq(timerStates.isRunning, true),
               sql`(${timerStates.intent} IS NULL OR ${timerStates.intent} <> 'stopping')`,
               input.sessionId ? sessionMatchSql(input.sessionId) : undefined,

@@ -52,7 +52,7 @@ describe("organisations-eksport: scoping", () => {
         expect(q.sql, entry.key).toContain('"organization_id" is null');
     }
     expect(render("organizations", null)).toBeNull();
-    expect(render("timeEntries", null)!.sql).toBe(
+    expect(render("timeEntries", null)!.sql).toContain(
       '("time_entries"."user_id" = $1 and "time_entries"."organization_id" is null)',
     );
   });

@@ -156,6 +156,62 @@ export function enqueueOfflineStart(
   s.enqueue({ kind: "timer.start", opId: opId ?? newOpId(), payload });
 }
 
+// Markeringen skal kunne ses af en anden fane midt i en dræning uden
+// at overskrive dens kopi af køen. Ved lukning overlever den til næste replay.
+function cancellationKey(opId: string) {
+  return `${OFFLINE_QUEUE_STORAGE_KEY}:cancel:${opId}`;
+}
+
+// Kaldes under kølåsen. Ryd også markeringen, hvis fanen der trykkede
+// Stop blev lukket, inden den selv fik låsen.
+export function discardCancelledStart(opId: string): boolean {
+  const key = cancellationKey(opId);
+  if (localStorage.getItem(key) === null) return false;
+  removeQueuedStart(opId);
+  localStorage.removeItem(key);
+  return true;
+}
+
+/** Fjern også eventuelle genforsøg. Er starten allerede sendt, må
+ * kassationen først ramme serveren, når afspilningen har fået svar. */
+export function cancelOfflineStart(opId: string): Promise<void> | undefined {
+  if (typeof navigator !== "undefined" && navigator.locks?.request) {
+    try {
+      localStorage.setItem(cancellationKey(opId), "1");
+    } catch {
+      // Fuldt lager må ikke forhindre den låste oprydning og serverkaldet.
+      if (useOfflineQueueStore.getState().inFlightOpId) removeQueuedStart(opId);
+    }
+    // Samme lås som drain: en anden fanes inFlightOpId er ikke delt.
+    return navigator.locks.request(OFFLINE_QUEUE_STORAGE_KEY, async () => {
+      await useOfflineQueueStore.persist.rehydrate();
+      await removeOfflineStart(opId);
+      localStorage.removeItem(cancellationKey(opId));
+    });
+  }
+  return removeOfflineStart(opId);
+}
+
+function removeQueuedStart(opId: string): void {
+  const queue = useOfflineQueueStore.getState();
+  const remaining = queue.items.filter(
+    (item) => item.kind !== "timer.start" || item.opId !== opId,
+  );
+  if (remaining.length !== queue.items.length) queue.setItems(remaining);
+}
+
+function removeOfflineStart(opId: string): Promise<void> | undefined {
+  removeQueuedStart(opId);
+  if (useOfflineQueueStore.getState().inFlightOpId !== opId) return;
+  return new Promise<void>((resolve) => {
+    const unsubscribe = useOfflineQueueStore.subscribe((state) => {
+      if (state.inFlightOpId === opId) return;
+      unsubscribe();
+      resolve();
+    });
+  });
+}
+
 /**
  * Timerstop uden net: posten gemmes, når nettet er tilbage. Kender serveren
  * sessionen, claimes dens række først (samme koreografi som online); ellers

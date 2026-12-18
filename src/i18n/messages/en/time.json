@@ -136,7 +136,7 @@
     "resumeEntry": "Resume this time entry",
     "emptyForDate": "No time entries for {date}",
     "emptyForRange": "No time entries from {from} to {to}",
-    "emptyHint": "Start a timer or log time manually",
+    "startTimer": "Start timer",
     "logTime": "Log time",
     "loadMore": "Load more entries",
     "imported": "Time entries imported",

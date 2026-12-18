@@ -188,6 +188,24 @@ describe("TimerWidget: stop mod en session, der er afløst (#1333)", () => {
     useTimerStore.getState().resetTimer();
   });
 
+  it("stops a restored example before the client list has loaded", async () => {
+    const stop = vi.fn();
+    window.addEventListener("timer-stop-shortcut", stop);
+    try {
+      act(() => {
+        useTimerStore.setState({
+          projectId: "example",
+          exampleProjectId: "example",
+        });
+      });
+      await clickStop();
+      expect(stop).toHaveBeenCalledOnce();
+      expect(h.calls["time.create"]).not.toHaveBeenCalled();
+    } finally {
+      window.removeEventListener("timer-stop-shortcut", stop);
+    }
+  });
+
   it("claimer ikke B, når B adopteres, mens serverens tilstand hentes", async () => {
     const state = deferred();
     h.calls["timerSync.getState.fetch"].mockImplementation(() => state.promise);

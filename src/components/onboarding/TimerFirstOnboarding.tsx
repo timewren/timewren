@@ -1,23 +1,11 @@
 "use client";
 
 import { useSearchParams } from "next/navigation";
-import {
-  type ReactNode,
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-} from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { OnboardingModal } from "@/components/onboarding/OnboardingModal";
-import { TimewrenBillingPanel } from "@/components/subscription/TimewrenBillingPanel";
 import { ErrorState } from "@/components/ui/ErrorState";
-import { Modal } from "@/components/ui/Modal";
-import { useBillingEnabled } from "@/hooks/useBillingEnabled";
 import { readCampaignCookie } from "@/lib/billing/campaign-codes";
-import {
-  resolveSignupInterval,
-  resolveSignupPlanTier,
-} from "@/lib/billing/signup-plan";
+import { resolveSignupPlanTier } from "@/lib/billing/signup-plan";
 import { trpc } from "@/providers/trpc-provider";
 
 /**
@@ -29,9 +17,7 @@ import { trpc } from "@/providers/trpc-provider";
  * forvalg. Virksomhedsoplysninger spørges der først om, når de skal bruges
  * (første faktura); planen kan skiftes under Indstillinger → Abonnement.
  *
- * TimeWren Cloud (Stripe): en ejer på Gratis ser planerne i EUR, før
- * onboardingen afsluttes, og vælger en betalt plan (Stripe Checkout) eller
- * fortsætter på Gratis.
+ * TimeWren starter på Gratis. Dashboardet viser planerne senere.
  *
  * Fejler opstarten, vises den gamle wizard som sikkerhedsnet, så ingen
  * bruger kan ende uden abonnement eller fast i en halv tilstand.
@@ -48,6 +34,9 @@ export function TimerFirstOnboarding({
 
   // Org-bevidst opslag: en inviteret admin i en org med abonnement må ikke
   // få en ekstra prøve oven i org'ens (#91-review)
+  const providerQuery = trpc.subscription.billingEnabled.useQuery(undefined, {
+    staleTime: Number.POSITIVE_INFINITY,
+  });
   const subscriptionQuery = trpc.subscription.getDetails.useQuery();
   const roleQuery = trpc.organization.getMyRole.useQuery();
   const planOptionsQuery = trpc.onboarding.planOptions.useQuery();
@@ -56,46 +45,15 @@ export function TimerFirstOnboarding({
   const { data: myRole, isSuccess: roleLoaded } = roleQuery;
   const { data: planOptions, isSuccess: planOptionsLoaded } = planOptionsQuery;
 
-  // TimeWren Cloud (Stripe): ejeren ser planerne i EUR, før onboardingen
-  // afsluttes, og vælger en betalt plan eller fortsætter på Gratis.
-  const { enabled, provider, isLoading: billingLoading } = useBillingEnabled();
-  const stripePlans = enabled && provider === "stripe";
-  const [showPlans, setShowPlans] = useState(false);
-
   const createSubscription = trpc.onboarding.createSubscription.useMutation();
   const complete = trpc.onboarding.complete.useMutation();
   const dismissBanner = trpc.user.dismissBanner.useMutation();
 
   const ready =
-    subscriptionLoaded && roleLoaded && planOptionsLoaded && !billingLoading;
-
-  // Afslut onboardingen. `refresh: false` lige før skiftet til Stripe
-  // Checkout: siden forlades alligevel, og profilen hentes igen ved
-  // tilbagekomst. Først efter et oprettet checkout eller et valg af Gratis;
-  // fejler checkout, står plantrinnet der stadig efter en genindlæsning.
-  const finish = useCallback(
-    async ({ refresh }: { refresh: boolean }) => {
-      await complete.mutateAsync();
-      // Rundvisningen af ejer-funktionerne springes over: Hjem og
-      // velkomstkortet er første skridt. Den kan startes fra brugermenuen.
-      // Gemmes før profilen hentes igen, så turen ikke når at starte.
-      await dismissBanner
-        .mutateAsync({ key: "guided-tour" })
-        .catch(() => undefined);
-      if (!refresh) return;
-      // Abonnementet først: profilen afgør "needsOnboarding", og flipper den
-      // før abonnementet er hentet, ville betalingsmuren blinke frem.
-      await Promise.all([
-        utils.onboarding.getSubscription.invalidate(),
-        utils.subscription.getDetails.invalidate(),
-      ]);
-      await Promise.all([
-        utils.user.getProfile.invalidate(),
-        utils.onboarding.getProgress.invalidate(),
-      ]);
-    },
-    [complete, dismissBanner, utils],
-  );
+    providerQuery.isSuccess &&
+    subscriptionLoaded &&
+    roleLoaded &&
+    planOptionsLoaded;
 
   useEffect(() => {
     if (!ready || startedRef.current) return;
@@ -122,16 +80,20 @@ export function TimerFirstOnboarding({
             promoCode: readCampaignCookie() ?? undefined,
           });
         }
-        // TimeWren-ejer på Gratis (ny eller på vej tilbage): planerne først.
-        if (
-          stripePlans &&
-          !isOrgMember &&
-          (!subscription || subscription.isFree)
-        ) {
-          setShowPlans(true);
-          return;
-        }
-        await finish({ refresh: true });
+        // A successful completion can immediately refetch the profile via
+        // MutationCache. Persist the tour dismissal before that can happen.
+        await dismissBanner
+          .mutateAsync({ key: "guided-tour" })
+          .catch(() => undefined);
+        await Promise.all([
+          utils.onboarding.getSubscription.invalidate(),
+          utils.subscription.getDetails.invalidate(),
+        ]);
+        await complete.mutateAsync();
+        await Promise.all([
+          utils.user.getProfile.invalidate(),
+          utils.onboarding.getProgress.invalidate(),
+        ]);
       } catch (error) {
         console.error("Timer-first onboarding fejlede:", error);
         setFailed(true);
@@ -144,43 +106,18 @@ export function TimerFirstOnboarding({
     planOptions,
     searchParams,
     createSubscription,
-    stripePlans,
-    finish,
+    complete,
+    dismissBanner,
+    utils,
   ]);
 
-  const continueFree = () => {
-    finish({ refresh: true })
-      .then(() => setShowPlans(false))
-      .catch((error) => {
-        console.error("Timer-first onboarding fejlede:", error);
-        setFailed(true);
-      });
-  };
-
   if (failed) return <OnboardingModal />;
-  if (showPlans) {
-    return (
-      <Modal
-        isOpen
-        onClose={continueFree}
-        size="full"
-        closeOnOverlayClick={false}
-      >
-        <TimewrenBillingPanel
-          preferredTier={resolveSignupPlanTier({
-            plan: searchParams.get("plan"),
-            ref: searchParams.get("ref"),
-          })}
-          initialInterval={resolveSignupInterval(searchParams.get("interval"))}
-          afterCheckoutCreated={() => finish({ refresh: false })}
-          onContinueFree={continueFree}
-        />
-      </Modal>
-    );
-  }
-  const failedQueries = [subscriptionQuery, roleQuery, planOptionsQuery].filter(
-    (query) => query.isError,
-  );
+  const failedQueries = [
+    providerQuery,
+    subscriptionQuery,
+    roleQuery,
+    planOptionsQuery,
+  ].filter((query) => query.isError);
   if (failedQueries.length > 0) {
     return (
       <div

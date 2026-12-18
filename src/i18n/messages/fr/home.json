@@ -45,11 +45,9 @@
     "title": "Bienvenue dans {brand}",
     "titleDone": "Bon début. Votre première saisie de temps est enregistrée",
     "hide": "Masquer l'accueil",
-    "intro": "Démarrez en moins d'une minute : lancez un chronomètre maintenant, ou saisissez ce que vous avez fait dans le champ ci-dessous, p. ex. « 2 heures sur le site hier ». Vous réglerez les informations de l'entreprise et l'abonnement plus tard.",
     "timerStarted": "Le chronomètre tourne. Arrêtez-le dans la barre du chronomètre en haut quand vous avez terminé.",
     "timerBusy": "Le chronomètre tourne déjà",
     "startFirstTimer": "Lancer votre premier chronomètre",
-    "writeLine": "Saisir une ligne dans le champ",
     "surveyQuestion": "Pour quoi utiliserez-vous surtout {brand} ? <muted>(facultatif)</muted>",
     "primaryUse": {
       "time": "Suivre mon temps",

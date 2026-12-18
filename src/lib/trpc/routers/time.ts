@@ -1468,17 +1468,18 @@ export const timeRouter = router({
         projectClientId = project.clientId ?? null;
       }
 
-      if (input.clientId) {
+      for (const id of new Set([input.clientId, projectClientId])) {
+        if (!id) continue;
         const client = await ctx.db.query.clients.findFirst({
           where: and(
-            eq(clients.id, input.clientId),
+            eq(clients.id, id),
             ctx.orgId
               ? eq(clients.organizationId, ctx.orgId)
               : eq(clients.userId, userId),
           ),
         });
 
-        if (!client) {
+        if (!client || client.isDemoData) {
           throw Errors.clientNotFound();
         }
       }

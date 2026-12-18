@@ -188,6 +188,8 @@
     "later": "I will do it later →"
   },
   "modal": {
+    "billingError": "We couldn’t load your subscription details.",
+    "retryBilling": "Try again",
     "paymentAdded": "Payment method added",
     "subscriptionChosen": "Subscription selected",
     "subscriptionFailed": "Could not save the subscription",

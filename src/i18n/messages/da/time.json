@@ -136,7 +136,7 @@
     "resumeEntry": "Genoptag denne tidspostering",
     "emptyForDate": "Ingen tidsposteringer for {date}",
     "emptyForRange": "Ingen tidsposteringer fra {from} til {to}",
-    "emptyHint": "Start en timer eller registrér tid manuelt",
+    "startTimer": "Start timeren",
     "logTime": "Registrér tid",
     "loadMore": "Indlæs flere poster",
     "imported": "Tidsregistreringer importeret",

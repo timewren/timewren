@@ -54,12 +54,16 @@ async function acquireScopeLock(tx: Db, scope: Scope): Promise<void> {
 }
 
 /** Har kontoen demo-data liggende? (til banner + guards) */
-export async function hasDemoData(db: Db, scope: Scope): Promise<boolean> {
-  const row = await db.query.clients.findFirst({
+export async function demoClientIds(db: Db, scope: Scope) {
+  const rows = await db.query.clients.findMany({
     where: and(tenantFilter(scope), eq(clients.isDemoData, true)),
     columns: { id: true },
   });
-  return !!row;
+  return rows.map((row) => row.id);
+}
+
+export async function hasDemoData(db: Db, scope: Scope) {
+  return (await demoClientIds(db, scope)).length > 0;
 }
 
 /** Er kontoen tom nok til at seede? (ingen klienter overhovedet) */
@@ -69,6 +73,33 @@ export async function isAccountEmpty(db: Db, scope: Scope): Promise<boolean> {
     columns: { id: true },
   });
   return !row;
+}
+
+/** The first timer needs just one target, without seeded time or prepaid hours. */
+export async function createExampleProject(
+  db: Db,
+  scope: Scope,
+  names: { client: string; project: string },
+) {
+  return db.transaction(async (tx) => {
+    await acquireScopeLock(tx as unknown as Db, scope);
+    if (!(await isAccountEmpty(tx as unknown as Db, scope))) return null;
+    const base = { userId: scope.userId, organizationId: scope.orgId ?? null };
+    const [client] = await tx
+      .insert(clients)
+      .values({ ...base, name: names.client, isDemoData: true })
+      .returning({ id: clients.id });
+    const [project] = await tx
+      .insert(projects)
+      .values({
+        ...base,
+        clientId: client.id,
+        name: names.project,
+        status: "active",
+      })
+      .returning({ id: projects.id });
+    return { clientId: client.id, projectId: project.id };
+  });
 }
 
 function daysAgo(days: number, hour = 9): Date {

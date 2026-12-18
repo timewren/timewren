@@ -131,7 +131,6 @@
     "resumeEntry": "Wznów ten wpis czasu",
     "emptyForDate": "Brak wpisów czasu dla dnia {date}",
     "emptyForRange": "Brak wpisów czasu od {from} do {to}",
-    "emptyHint": "Uruchom stoper lub zapisz czas ręcznie",
     "logTime": "Zapisz czas",
     "loadMore": "Wczytaj więcej wpisów",
     "imported": "Wpisy czasu zaimportowane!",

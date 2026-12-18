@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import { toast } from "sonner";
 import { useBrand } from "@/components/BrandContext";
 import { trpc } from "@/providers/trpc-provider";
+import { isGenuinePause, useTimerStore } from "@/stores/timerStore";
 
 /**
  * Vises når kontoen kører med demo-eksempeldata (#86): gør det tydeligt
@@ -12,6 +13,10 @@ import { trpc } from "@/providers/trpc-provider";
  * klar til at starte med egne data.
  */
 export function DemoDataBanner() {
+  const welcome = useTranslations("home.welcome");
+  const timerClient = useTimerStore((s) =>
+    s.isRunning || isGenuinePause(s) ? s.clientId : null,
+  );
   // Hostens brand (TimeWren på timewren.com), ikke build-brandet.
   const brand = useBrand();
   const t = useTranslations("dashboard.demo");
@@ -43,15 +48,21 @@ export function DemoDataBanner() {
       <div className="flex flex-1 items-start gap-3">
         <Sparkles className="mt-0.5 h-5 w-5 shrink-0 text-tt-graa" />
         <p className="text-sm text-slate-700 dark:text-slate-300">
-          {t.rich("banner", {
-            brand: brand.name,
-            strong: (chunks) => <strong>{chunks}</strong>,
-          })}
+          {data.clientIds?.length === 1
+            ? welcome("exampleBanner")
+            : t.rich("banner", {
+                brand: brand.name,
+                strong: (chunks) => <strong>{chunks}</strong>,
+              })}
         </p>
       </div>
       <button
         type="button"
         onClick={() => {
+          if (timerClient && data.clientIds.includes(timerClient)) {
+            toast.info(welcome("stopBeforeClear"));
+            return;
+          }
           if (window.confirm(t("confirm"))) {
             clearMutation.mutate();
           }

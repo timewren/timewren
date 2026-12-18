@@ -131,7 +131,6 @@
     "resumeEntry": "Riprendi questa registrazione ore",
     "emptyForDate": "Nessuna registrazione ore per il {date}",
     "emptyForRange": "Nessuna registrazione ore dal {from} al {to}",
-    "emptyHint": "Avvia un timer o registra il tempo manualmente",
     "logTime": "Registra tempo",
     "loadMore": "Carica altre registrazioni",
     "imported": "Registrazioni ore importate!",

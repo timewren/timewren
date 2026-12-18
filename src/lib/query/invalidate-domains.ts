@@ -21,6 +21,8 @@ import type { Query, QueryClient } from "@tanstack/react-query";
 /** Alt hvad en gemt/rettet/slettet tidspost kan ændre. */
 export const TIME_ENTRY_DOMAINS: readonly string[] = [
   "time",
+  "onboarding.hasPersonalTime",
+  "onboarding.activationStatus",
   "prepaid",
   "clients",
   "projects",

@@ -45,11 +45,9 @@
     "title": "Te damos la bienvenida a {brand}",
     "titleDone": "Buen comienzo. Tu primer registro de tiempo está guardado",
     "hide": "Ocultar la bienvenida",
-    "intro": "Empieza en menos de un minuto: inicia un cronómetro ahora o escribe lo que has hecho en el campo de abajo, p. ej. «2 horas en la web ayer». Los datos de la empresa y el plan puedes dejarlos para después.",
     "timerStarted": "El cronómetro está en marcha. Detenlo en la barra superior cuando termines.",
     "timerBusy": "El cronómetro ya está en marcha",
     "startFirstTimer": "Inicia tu primer cronómetro",
-    "writeLine": "Escribe una línea en el campo",
     "surveyQuestion": "¿Para qué vas a usar principalmente {brand}? <muted>(opcional)</muted>",
     "primaryUse": {
       "time": "Controlar mi tiempo",

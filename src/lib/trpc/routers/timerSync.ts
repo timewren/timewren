@@ -598,7 +598,8 @@ export const timerSyncRouter = router({
       // - PAUSE (not running, but carries elapsed/base time): must not revive a
       //   fully CLEARED row — a late pause write after a stop+save would
       //   re-materialize already-saved time, which a later save double-counts.
-      // - CLEAR (not running, no time): always allowed (idempotent reset).
+      // - CLEAR (not running, no time): without a session key, only
+      //   allowed on a non-running row without a current session.
       const isHeartbeat =
         input.isRunning &&
         !input.isFreshStart &&
@@ -697,7 +698,9 @@ export const timerSyncRouter = router({
         ? sessionMode === "clear"
           ? sql`(${timerStates.currentSessionId} IS NULL OR ${sessionMatchSql(clientSessionId)})`
           : sql`${sessionMatchSql(clientSessionId)} AND (${timerStates.intent} IS NULL OR ${timerStates.intent} <> 'stopping')`
-        : undefined;
+        : sessionMode === "clear"
+          ? sql`${timerStates.currentSessionId} IS NULL AND NOT ${timerStates.isRunning}`
+          : undefined;
       // Review P1: en ÆLDRE klients skrivning (uden sessionId) lander aldrig
       // på en session der allerede er gemt (post oprettet, confirm undervejs)
       // — den kunne ellers genoptage/parkere den gemte tid.
@@ -1211,8 +1214,9 @@ export const timerSyncRouter = router({
           // kassere. Rydningen lander kun på netop den session — en anden
           // session (eller en pause), startet et andet sted, røres ikke.
           expectedStartTime: z.number().optional(),
-          // Server-udstedt session (fase 1): ryd kun netop den (eller en
-          // række der kørte før sessionerne fandtes).
+          sessionOpId: z.string().uuid().optional(),
+          legacyPauseVersion: z.number().int().nonnegative().optional(),
+          // Et angivet id må kun rydde den tilsvarende session.
           sessionId: z.string().uuid().optional(),
         })
         .optional(),
@@ -1221,15 +1225,23 @@ export const timerSyncRouter = router({
       const userId = ctx.session.user.id;
       const source = input?.source || "web";
       const expectedStartTime = input?.expectedStartTime;
-      const sessionId = input?.sessionId;
+      const sessionId = await resolveClientSessionId(
+        ctx.db,
+        userId,
+        input ?? {},
+      );
       const now = new Date();
 
       const expectedStart = and(
         expectedStartTime !== undefined
           ? expectedStartSql(expectedStartTime)
           : undefined,
-        sessionId
-          ? sql`(${timerStates.currentSessionId} IS NULL OR ${sessionMatchSql(sessionId)})`
+        sessionId ? sessionMatchSql(sessionId) : undefined,
+        input?.legacyPauseVersion !== undefined
+          ? sql`${timerStates.version} = ${input.legacyPauseVersion}
+              AND ${timerStates.currentSessionId} IS NULL
+              AND NOT ${timerStates.isRunning}
+              AND (${timerStates.elapsedSeconds} > 0 OR ${timerStates.baseSeconds} > 0)`
           : undefined,
       );
 
@@ -1336,7 +1348,11 @@ export const timerSyncRouter = router({
         return { success: true, version: cleared.version };
       }
 
-      if (expectedStartTime === undefined && !sessionId) {
+      if (
+        expectedStartTime === undefined &&
+        !sessionId &&
+        input?.legacyPauseVersion === undefined
+      ) {
         // Ingen række: intet at rydde.
         return { success: true, version: 0 };
       }

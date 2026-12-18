@@ -44,6 +44,7 @@ function trpcProxy(path: string[] = []): unknown {
       if (prop === "useQuery" || prop === "useSuspenseQuery") {
         return () => ({
           data: QUERY_DATA[path.join(".")],
+          isSuccess: path.join(".") in QUERY_DATA,
           isLoading: false,
           isPending: false,
           isError: false,
@@ -440,6 +441,11 @@ async function renderAs(
   const container = document.createElement("div");
   document.body.appendChild(container);
   const root = createRoot(container);
+  QUERY_DATA["subscription.billingEnabled"] = {
+    enabled: true,
+    checkoutAvailable: true,
+    provider: brandId === "timetrack" ? "alunta" : "stripe",
+  };
   const b = getBrand(brandId);
   const inner = (
     <NextIntlClientProvider

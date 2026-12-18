@@ -45,11 +45,9 @@
     "title": "Witamy w {brand}",
     "titleDone": "Dobry początek. Twój pierwszy wpis czasu jest zarejestrowany",
     "hide": "Ukryj powitanie",
-    "intro": "Zacznij w mniej niż minutę: uruchom stoper teraz albo wpisz w polu poniżej, nad czym pracujesz, np. „2 godziny nad stroną wczoraj”. Dane firmy i plan możesz ustawić później.",
     "timerStarted": "Stoper działa. Zatrzymaj go na pasku stopera u góry, gdy skończysz.",
     "timerBusy": "Stoper już działa",
     "startFirstTimer": "Uruchom pierwszy stoper",
-    "writeLine": "Wpisz linijkę w polu",
     "surveyQuestion": "Do czego głównie będziesz używać {brand}? <muted>(opcjonalnie)</muted>",
     "primaryUse": {
       "time": "Śledzić swój czas",

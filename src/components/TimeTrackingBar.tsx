@@ -8,6 +8,7 @@ import {
   Play,
   Plus,
   Save,
+  Square,
   X,
   Zap,
 } from "lucide-react";
@@ -164,6 +165,7 @@ export function TimeTrackingBar() {
     sessionStartTime,
     startTime: segmentStartTime,
     sessionId: timerSessionId,
+    exampleProjectId,
     projectId,
     clientId,
     taskId,
@@ -494,16 +496,17 @@ export function TimeTrackingBar() {
     setShowResetConfirm(true);
   };
 
-  const handleResetConfirm = async () => {
+  const handleResetConfirm = useCallback(async () => {
     // Kun DENNE session ryddes på serveren — en timer startet et andet sted
     // imens røres ikke (timer-sessioner).
-    const sessionToClear = useTimerStore.getState().sessionId;
+    const { sessionId, startOpId, legacyPauseVersion } =
+      useTimerStore.getState();
     resetTimer();
     // Clear server state to ensure all devices see the reset
-    await timerSync.clearServerState(sessionToClear);
+    await timerSync.clearServerState(sessionId, startOpId, legacyPauseVersion);
     toast.info(t("bar.resetToast"));
     setShowResetConfirm(false);
-  };
+  }, [timerSync, resetTimer, t]);
 
   // Pause from the web bar must propagate to the server, otherwise a paused
   // web timer keeps ticking in the extension (and its badge) and the two
@@ -514,7 +517,20 @@ export function TimeTrackingBar() {
     void timerSync.syncToServer();
   };
 
+  const isExample = useCallback(() => {
+    const current = useTimerStore.getState();
+    return (
+      (current.exampleProjectId &&
+        current.exampleProjectId === current.projectId) ||
+      clients?.some((c) => c.id === current.clientId && c.isDemoData)
+    );
+  }, [clients]);
+
   const handleStop = async () => {
+    if (isExample()) {
+      await handleResetConfirm();
+      return;
+    }
     // Offline: intet claim nu — stoppet lægges i offline-køen ved gem og
     // claimes, når nettet er tilbage (#703).
     offlineStopRef.current = offlineStopMeta();
@@ -1079,6 +1095,10 @@ export function TimeTrackingBar() {
     };
 
     const onStopShortcut = async (event?: Event) => {
+      if (isExample()) {
+        await handleResetConfirm();
+        return;
+      }
       if (!clientId) {
         setShowProjectSelect(true);
         toast.error(t("bar.pickClientBeforeSave"));
@@ -1154,6 +1174,8 @@ export function TimeTrackingBar() {
   }, [
     projectId,
     clientId,
+    isExample,
+    handleResetConfirm,
     startTimer,
     pauseTimer,
     resumeTimer,
@@ -1180,6 +1202,10 @@ export function TimeTrackingBar() {
   // Find current project and client names
   const currentProject = allProjects?.find((p) => p.id === projectId);
   const currentClient = clients?.find((c) => c.id === clientId);
+  const isExampleTimer =
+    (exampleProjectId && exampleProjectId === projectId) ||
+    currentClient?.isDemoData;
+  const StopIcon = isExampleTimer ? Square : Save;
   // Gem-dialogen viser den stoppede sessions detaljer, også når fanen imens
   // har adopteret en anden session (#1333).
   const dialogDetails = saveDetails(showSaveModal ? stopDetails : null);
@@ -1320,14 +1346,23 @@ export function TimeTrackingBar() {
               aria-label={
                 saveTimeEntryMutation.isPending
                   ? t("bar.savingEntry")
-                  : t("bar.saveEntry")
+                  : isExampleTimer
+                    ? t("widget.stopTimer")
+                    : t("bar.saveEntry")
               }
               aria-busy={saveTimeEntryMutation.isPending}
               className="flex items-center justify-center gap-1 rounded-lg bg-green-600 px-1.5 sm:px-2 md:px-3 py-1.5 text-xs sm:text-sm font-medium text-white transition-colors hover:bg-green-700 shrink-0 disabled:opacity-50 min-h-[44px] min-w-[44px] sm:min-w-0"
             >
-              <Save className="h-3.5 w-3.5 sm:h-4 sm:w-4" aria-hidden="true" />
+              <StopIcon
+                className="h-3.5 w-3.5 sm:h-4 sm:w-4"
+                aria-hidden="true"
+              />
               <span className="hidden sm:inline">
-                {saveTimeEntryMutation.isPending ? t("bar.saving") : tc("save")}
+                {saveTimeEntryMutation.isPending
+                  ? t("bar.saving")
+                  : isExampleTimer
+                    ? t("widget.stopTimer")
+                    : tc("save")}
               </span>
             </button>
           </ViewTransition>

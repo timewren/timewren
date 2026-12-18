@@ -5,6 +5,7 @@ import { expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   failedQuery: "",
+  dismiss: vi.fn(async () => undefined),
   createSubscription: vi.fn(async () => undefined),
   complete: vi.fn(async () => undefined),
   refetch: vi.fn(async (name: string) => {
@@ -18,15 +19,8 @@ vi.mock("next/navigation", () => ({
 vi.mock("@/components/onboarding/OnboardingModal", () => ({
   OnboardingModal: () => null,
 }));
-vi.mock("@/components/subscription/TimewrenBillingPanel", () => ({
-  TimewrenBillingPanel: () => null,
-}));
-vi.mock("@/components/ui/Modal", () => ({ Modal: () => null }));
 vi.mock("@/components/ui/use-ui-text", () => ({
   useUiScope: () => (key: string) => key,
-}));
-vi.mock("@/hooks/useBillingEnabled", () => ({
-  useBillingEnabled: () => ({ enabled: true, provider: "alunta" }),
 }));
 vi.mock("@/providers/trpc-provider", () => {
   const query = (name: string, data: unknown) => ({
@@ -40,7 +34,13 @@ vi.mock("@/providers/trpc-provider", () => {
   const cache = () => ({ invalidate: vi.fn() });
   return {
     trpc: {
-      subscription: { getDetails: query("subscription", null) },
+      subscription: {
+        billingEnabled: query("provider", {
+          enabled: true,
+          provider: "stripe",
+        }),
+        getDetails: query("subscription", null),
+      },
       organization: { getMyRole: query("role", { isSolo: true }) },
       onboarding: {
         planOptions: query("plans", { privatAvailable: true }),
@@ -51,7 +51,7 @@ vi.mock("@/providers/trpc-provider", () => {
       },
       user: {
         dismissBanner: {
-          useMutation: () => ({ mutateAsync: async () => undefined }),
+          useMutation: () => ({ mutateAsync: mocks.dismiss }),
         },
       },
       useUtils: () => ({
@@ -65,8 +65,8 @@ vi.mock("@/providers/trpc-provider", () => {
 
 import { TimerFirstOnboarding } from "./TimerFirstOnboarding";
 
-it.each(["role", "plans", "subscription"])(
-  "retries a failed %s lookup before provisioning",
+it.each(["provider", "role", "plans", "subscription"])(
+  "retries a failed %s lookup before provisioning without a plan choice",
   async (query) => {
     vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
     mocks.failedQuery = query;
@@ -96,6 +96,7 @@ it.each(["role", "plans", "subscription"])(
       expect(host.querySelector("button")).toBeNull();
       expect(mocks.createSubscription).toHaveBeenCalledOnce();
       expect(mocks.complete).toHaveBeenCalledOnce();
+      expect(mocks.dismiss).toHaveBeenCalledBefore(mocks.complete);
     } finally {
       await act(async () => root.unmount());
       vi.unstubAllGlobals();

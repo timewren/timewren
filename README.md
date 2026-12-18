@@ -44,6 +44,8 @@ curl -fsSL https://timewren.com/install.sh | bash
 
 [TimeWren Cloud](https://timewren.com) includes EU hosting, backups, the official signed apps and support. There is a free plan. Paid plans start at €4 per month excluding VAT. Where yearly billing is enabled, a year costs ten monthly payments. Cloud subscriptions fund development. The service also runs in Danish as [TimeTrack](https://timetrack.dk).
 
+New Cloud owners start on Free. The plan picker opens after the first personal time entry or 72 hours, whichever comes first. The browser remembers the plan and billing interval from the signup link separately for each account. Example time does not trigger the picker and is excluded from exports.
+
 Solo, Team and Business include a 14-day trial. A reminder shows the amount and date three days before Stripe charges the card. When a trial ends without a paid plan, the account moves to Free and the owner receives an email explaining what changed and which members are paused.
 
 To cancel, open subscription settings. TimeWren collects the reason in Stripe's portal. TimeTrack asks in the app and explains the move to Free at the end of the paid period. Active subscribers can request a one- or two-month pause. Billing continues until an administrator arranges the pause. The weekly admin digest counts all cancellations and pause requests and shows up to 50 comments and 50 pause requests.
@@ -116,6 +118,8 @@ See the [deployment comparison](deploy/README.md) and [self-hosting guide](docs/
 for reverse proxies, TLS, upgrades, backups, mail, file storage and integrations.
 
 ## Features
+
+New users can try a temporary client and project timer on Home or start tracking their own work immediately. The shared timer runs on a sample project in the workspace. Stopping it discards the time and cancels any unsent start for that example, even while another entry is syncing. If another tab is already sending the start, Stop waits for it to finish before clearing that session. Clear the sample client and project on Home. Neither appears in invoice creation or business exports. TimeWren Cloud offers plans to Free owners after their first saved entry in the workspace or 72 hours after signup, whichever comes first.
 
 | Area                 | What you get                                                                                                   |
 | -------------------- | -------------------------------------------------------------------------------------------------------------- |

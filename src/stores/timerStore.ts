@@ -18,6 +18,8 @@ interface TimerState {
   elapsedTime: number; // in seconds - total displayed time
   baseTime: number; // in seconds - accumulated time before current session (pause + bonus)
   projectId: string | null;
+  // Retain the identity across reloads while client data is still loading.
+  exampleProjectId: string | null;
   clientId: string | null;
   taskId: string | null; // Link to task for time blocking feature
   // Aktivitetstype (#1418), valgfri. Kun lokalt: synkes ikke til andre
@@ -44,8 +46,11 @@ interface TimerState {
   // alle skrivninger til sessionen bærer den, indtil id'et kendes (#786).
   // Persisteret, så en genindlæsning ikke glemmer den.
   startOpId: string | null;
+  // Versionen ved gendannelse af en ældre pause uden sessions-id.
+  legacyPauseVersion: number | null;
 
   startTimer: (opts?: {
+    example?: boolean;
     clientId?: string | null;
     projectId?: string | null;
     description?: string;
@@ -135,6 +140,7 @@ export const useTimerStore = create<TimerState>()(
       elapsedTime: 0,
       baseTime: 0, // accumulated time from pauses and added minutes
       projectId: null,
+      exampleProjectId: null,
       clientId: null,
       taskId: null, // Link to task for time blocking feature
       activityTypeId: null,
@@ -145,6 +151,7 @@ export const useTimerStore = create<TimerState>()(
       resumeEntryId: null,
       sessionId: null,
       startOpId: null,
+      legacyPauseVersion: null,
 
       startTimer: (opts = {}) => {
         const prev = get();
@@ -176,6 +183,7 @@ export const useTimerStore = create<TimerState>()(
           elapsedTime: 0,
           baseTime: 0,
           projectId: projectId || null,
+          exampleProjectId: opts.example ? projectId : null,
           clientId: clientId || null,
           taskId: taskId || null,
           activityTypeId: activityTypeId || null,
@@ -186,6 +194,7 @@ export const useTimerStore = create<TimerState>()(
           resumeEntryId: null,
           sessionId: null,
           startOpId: null,
+          legacyPauseVersion: null,
         });
       },
 
@@ -208,6 +217,7 @@ export const useTimerStore = create<TimerState>()(
           elapsedTime: 0,
           baseTime: 0,
           projectId: null,
+          exampleProjectId: null,
           clientId: null,
           taskId: null,
           activityTypeId: null,
@@ -218,6 +228,7 @@ export const useTimerStore = create<TimerState>()(
           resumeEntryId: null,
           sessionId: null,
           startOpId: null,
+          legacyPauseVersion: null,
         });
 
         return {
@@ -267,6 +278,7 @@ export const useTimerStore = create<TimerState>()(
           elapsedTime: 0,
           baseTime: 0,
           projectId: null,
+          exampleProjectId: null,
           clientId: null,
           taskId: null,
           activityTypeId: null,
@@ -277,6 +289,7 @@ export const useTimerStore = create<TimerState>()(
           resumeEntryId: null,
           sessionId: null,
           startOpId: null,
+          legacyPauseVersion: null,
         });
       },
 
@@ -376,6 +389,7 @@ export const useTimerStore = create<TimerState>()(
           resumeEntryId: null,
           sessionId: null,
           startOpId: null,
+          legacyPauseVersion: null,
         });
       },
 
@@ -400,6 +414,7 @@ export const useTimerStore = create<TimerState>()(
           resumeEntryId: null,
           sessionId: null,
           startOpId: null,
+          legacyPauseVersion: null,
         });
       },
 
@@ -428,6 +443,7 @@ export const useTimerStore = create<TimerState>()(
           resumeEntryId: null,
           sessionId: null,
           startOpId: null,
+          legacyPauseVersion: null,
         });
       },
 
@@ -452,6 +468,7 @@ export const useTimerStore = create<TimerState>()(
           continuingEntryHours: 0,
           sessionId: null,
           startOpId: null,
+          legacyPauseVersion: null,
         });
       },
     }),

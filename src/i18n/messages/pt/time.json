@@ -131,7 +131,6 @@
     "resumeEntry": "Retomar este registo de tempo",
     "emptyForDate": "Sem registos de tempo em {date}",
     "emptyForRange": "Sem registos de tempo de {from} a {to}",
-    "emptyHint": "Inicia um cronómetro ou regista tempo manualmente",
     "logTime": "Registar tempo",
     "loadMore": "Carregar mais registos",
     "imported": "Registos de tempo importados!",

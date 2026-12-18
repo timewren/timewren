@@ -58,7 +58,7 @@ import {
   type TimeListGroupBy,
   useTimeListPreferences,
 } from "@/stores/timeListPreferencesStore";
-import { useTimerStore } from "@/stores/timerStore";
+import { isGenuinePause, useTimerStore } from "@/stores/timerStore";
 import {
   type DateRangePreset,
   getDateRangeForPreset,
@@ -807,6 +807,7 @@ export default function TimePage() {
   const continueEntry = useTimerStore((s) => s.continueEntry);
   const startTimer = useTimerStore((s) => s.startTimer);
   const isRunning = useTimerStore((s) => s.isRunning);
+  const paused = useTimerStore(isGenuinePause);
   const elapsedTime = useTimerStore((s) => s.elapsedTime);
 
   const pageUtils = trpc.useUtils();
@@ -1253,7 +1254,14 @@ export default function TimePage() {
               title={t("page.shortcut")}
               aria-keyshortcuts="n"
             >
-              <Button leftIcon={<Plus className="h-4 w-4 sm:h-5 sm:w-5" />}>
+              <Button
+                variant={
+                  viewMode === "list" && !timeEntries?.length
+                    ? "outline"
+                    : "primary"
+                }
+                leftIcon={<Plus className="h-4 w-4 sm:h-5 sm:w-5" />}
+              >
                 {t("page.newEntry")}
               </Button>
             </Link>
@@ -2341,16 +2349,15 @@ export default function TimePage() {
                           ),
                         })}
                   </p>
-                  <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
-                    {t("page.emptyHint")}
-                  </p>
-                  <Link
-                    href="/dashboard/time/new"
-                    className="mt-4 inline-flex items-center gap-1.5 rounded-lg bg-tt-gran px-3 py-1.5 text-sm font-medium text-tt-paa-gran hover:bg-tt-gran-moerk transition-colors"
-                  >
-                    <Plus className="h-4 w-4" />
-                    {t("page.logTime")}
-                  </Link>
+                  {!isRunning && !paused && (
+                    <Button
+                      className="mt-4 min-h-11"
+                      leftIcon={<Play className="h-4 w-4" aria-hidden="true" />}
+                      onClick={() => startTimer({})}
+                    >
+                      {t("page.startTimer")}
+                    </Button>
+                  )}
                 </div>
               )}
             </div>

@@ -1,5 +1,7 @@
+import { TRPCError } from "@trpc/server";
 import { addDays } from "date-fns";
 import { and, eq } from "drizzle-orm";
+import { tr } from "@/i18n/server-text";
 import type { db as DbClient } from "@/lib/db";
 import {
   clients,
@@ -36,6 +38,15 @@ export async function renewPackageInTx(
   now: Date,
   opts?: { invoiceNote?: string; rolloverOverride?: RenewalRollover },
 ): Promise<{ newPackageId: string; draftInvoiceId: string | null }> {
+  const clientRow = await tx.query.clients.findFirst({
+    where: and(eq(clients.id, locked.clientId), eq(clients.isDemoData, false)),
+    columns: { paymentTermsDays: true },
+  });
+  if (!clientRow)
+    throw new TRPCError({
+      code: "NOT_FOUND",
+      message: await tr("serverErrors", "common.clientNotFound"),
+    });
   const rollover =
     opts?.rolloverOverride ??
     ((locked.renewalRollover || "none") as RenewalRollover);
@@ -161,10 +172,6 @@ export async function renewPackageInTx(
       if (result.status === "created") draftInvoiceId = result.invoiceId;
     }
   } else if (periodAmount > 0) {
-    const clientRow = await tx.query.clients.findFirst({
-      where: eq(clients.id, locked.clientId),
-      columns: { paymentTermsDays: true },
-    });
     const [draftInvoice] = await tx
       .insert(invoices)
       .values({
@@ -177,7 +184,7 @@ export async function renewPackageInTx(
         amount: periodAmount.toString(),
         status: "draft",
         issueDate: now,
-        dueDate: addDays(now, clientRow?.paymentTermsDays ?? 14),
+        dueDate: addDays(now, clientRow.paymentTermsDays ?? 14),
         vatTreatment: clientVatTreatmentSql(locked.clientId),
         notes:
           opts?.invoiceNote ??

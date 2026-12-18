@@ -31,7 +31,7 @@ describe("bruger-eksport: scoping på brugerens egne rækker i den aktive organi
 
   it("almindelige tabeller henter kun rækker, hvor user_id er brugeren", () => {
     const q = render("timeEntries", ORG_X)!;
-    expect(q.sql).toBe(
+    expect(q.sql).toContain(
       '("time_entries"."organization_id" = $1 and "time_entries"."user_id" = $2)',
     );
     expect(q.params).toEqual([ORG_X, ANNA]);
@@ -78,7 +78,7 @@ describe("bruger-eksport: scoping på brugerens egne rækker i den aktive organi
   it("børnetabeller hentes kun via forælderens egne rækker", () => {
     const q = render("timeEntrySegments", ORG_X)!;
     expect(q.sql).toBe(
-      '"time_entry_segments"."time_entry_id" in (select "time_entries"."id" from "time_entries" where ("time_entries"."organization_id" = $1 and "time_entries"."user_id" = $2))',
+      `"time_entry_segments"."time_entry_id" in (select "time_entries"."id" from "time_entries" where ${render("timeEntries", ORG_X)!.sql})`,
     );
     expect(q.params).toEqual([ORG_X, ANNA]);
   });

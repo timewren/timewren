@@ -27,11 +27,15 @@ import {
   TIME_ENTRY_DOMAINS,
 } from "@/lib/query/invalidate-domains";
 import { trpc } from "@/providers/trpc-provider";
-import { newOpId, useOfflineQueueStore } from "@/stores/offlineQueueStore";
+import {
+  discardCancelledStart,
+  newOpId,
+  OFFLINE_QUEUE_STORAGE_KEY,
+  useOfflineQueueStore,
+} from "@/stores/offlineQueueStore";
 import { useTimerStore } from "@/stores/timerStore";
 
 const MAX_WAKEUP_MS = 2 * 60_000;
-const LOCK_NAME = "timetrack-offline-queue";
 
 function clock(ms: number): string {
   return new Date(ms).toLocaleTimeString(toIntlLocale(currentSyncLocale()), {
@@ -206,6 +210,7 @@ export function useOfflineQueueSync() {
       try {
         const result = await drainQueue(
           {
+            discardCancelledStart,
             getItems: () => useOfflineQueueStore.getState().items,
             setItems: (next) => useOfflineQueueStore.getState().setItems(next),
             setInFlight: (opId) =>
@@ -235,7 +240,7 @@ export function useOfflineQueueSync() {
 
     try {
       if (typeof navigator !== "undefined" && navigator.locks?.request) {
-        await navigator.locks.request(LOCK_NAME, run);
+        await navigator.locks.request(OFFLINE_QUEUE_STORAGE_KEY, run);
       } else {
         await run();
       }

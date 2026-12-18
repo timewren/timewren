@@ -131,7 +131,6 @@
     "resumeEntry": "Reprendre cette saisie de temps",
     "emptyForDate": "Aucune saisie de temps pour le {date}",
     "emptyForRange": "Aucune saisie de temps du {from} au {to}",
-    "emptyHint": "Démarrez un chronomètre ou saisissez du temps manuellement",
     "logTime": "Saisir du temps",
     "loadMore": "Charger plus de saisies",
     "imported": "Saisies de temps importées !",

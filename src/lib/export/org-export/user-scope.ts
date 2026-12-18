@@ -19,6 +19,7 @@ import {
 } from "drizzle-orm";
 import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import { members, organizations, users } from "@/lib/db/schema";
+import { nonDemoTime } from "@/lib/demo/time";
 import { USER_EXPORT_TABLES, type UserExportTable } from "./user-registry";
 
 export interface UserExportScopeInput {
@@ -70,7 +71,11 @@ export function userScopeCondition(
         eq(need(entry.table, c), userId),
       );
       const mine = ownCols.length === 1 ? ownCols[0] : or(...ownCols);
-      return and(orgPredicate(orgCol, orgId), mine) ?? null;
+      const scoped = and(orgPredicate(orgCol, orgId), mine);
+      return (
+        and(scoped, entry.key === "timeEntries" ? nonDemoTime() : undefined) ??
+        null
+      );
     }
 
     case "ownVia": {

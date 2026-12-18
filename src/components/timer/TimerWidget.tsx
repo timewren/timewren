@@ -67,6 +67,7 @@ interface TimerWidgetProps {
         id: string;
         name: string;
         isArchived: boolean | null;
+        isDemoData?: boolean;
         timeEntryCount?: number;
       }[]
     | undefined;
@@ -413,6 +414,15 @@ export function TimerWidget({
   };
 
   const handleStopTimer = async () => {
+    const current = useTimerStore.getState();
+    if (
+      (current.exampleProjectId &&
+        current.exampleProjectId === current.projectId) ||
+      clients?.some((c) => c.id === current.clientId && c.isDemoData)
+    ) {
+      window.dispatchEvent(new CustomEvent("timer-stop-shortcut"));
+      return;
+    }
     if (elapsedTime <= 0) {
       toast.warning(t("widget.noTimeToSave"));
       return;

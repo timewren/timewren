@@ -1,6 +1,5 @@
 // Onboarding/subscription is per-user
-
-import { and, eq, ne, sql } from "drizzle-orm";
+import { and, eq, isNull, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import { st, tr } from "@/i18n/server-text";
 import { isCheckoutAvailableForUser } from "@/lib/billing/brand-billing";
@@ -32,9 +31,11 @@ import {
 } from "@/lib/db/schema";
 import {
   clearDemoData,
-  hasDemoData,
+  createExampleProject,
+  demoClientIds,
   seedDemoData,
 } from "@/lib/demo/seed-demo-data";
+import { nonDemoTime } from "@/lib/demo/time";
 import { detectDevice } from "@/lib/device-detect";
 import { formatPeppolId, parsePeppolId } from "@/lib/einvoice/identifiers";
 import { decideVat } from "@/lib/invoices/vat-default";
@@ -42,7 +43,12 @@ import { grantEnterpriseForTierSafe } from "@/lib/modules/plan-grants";
 import { isPrimaryUse, PRIMARY_USES } from "@/lib/onboarding/activation";
 import { isStoreManaged } from "@/lib/store-billing/state";
 import { badRequest } from "../errors";
-import { orgAdminProcedure, protectedProcedure, router } from "../trpc";
+import {
+  orgAdminProcedure,
+  protectedProcedure,
+  router,
+  subscribedOrgAdminProcedure,
+} from "../trpc";
 
 /** Onboarding videre fra plan-trinnet til virksomhedsoplysninger. */
 async function markSubscriptionStepDone(db: typeof Db, userId: string) {
@@ -101,6 +107,21 @@ export const onboardingRouter = router({
     return progress ?? null;
   }),
 
+  // A colleague's time, another workspace and seeded history never count.
+  hasPersonalTime: protectedProcedure.query(async ({ ctx }) => {
+    const entry = await ctx.db.query.timeEntries.findFirst({
+      columns: { id: true },
+      where: and(
+        eq(timeEntries.userId, ctx.session.user.id),
+        ctx.orgId
+          ? eq(timeEntries.organizationId, ctx.orgId)
+          : isNull(timeEntries.organizationId),
+        nonDemoTime(),
+      ),
+    });
+    return !!entry;
+  }),
+
   // Keep the org checklist separate from the member’s own tracking days.
   activationStatus: protectedProcedure.query(async ({ ctx }) => {
     const userId = ctx.session.user.id;
@@ -151,12 +172,14 @@ export const onboardingRouter = router({
             and(
               eq(timeEntries.userId, userId),
               ctx.orgId ? eq(timeEntries.organizationId, ctx.orgId) : undefined,
+              nonDemoTime(),
             ),
           )
           .limit(2),
       ]);
 
     return {
+      organizationId: ctx.orgId,
       device: detectDevice(
         ctx.headers?.get("user-agent"),
         ctx.headers?.get("sec-ch-ua-platform"),
@@ -247,6 +270,12 @@ export const onboardingRouter = router({
         if (!canManage) {
           const orgSubscription = await ctx.db.query.subscriptions.findFirst({
             where: eq(subscriptions.organizationId, ctx.orgId),
+            columns: {
+              billingCycle: true,
+              planTier: true,
+              status: true,
+              trialEndsAt: true,
+            },
           });
           if (orgSubscription) {
             return orgSubscription;
@@ -634,6 +663,19 @@ export const onboardingRouter = router({
     return subscription ?? null;
   }),
 
+  createExampleProject: subscribedOrgAdminProcedure.mutation(
+    async ({ ctx }) => {
+      return createExampleProject(
+        ctx.db,
+        { userId: ctx.session.user.id, orgId: ctx.orgId ?? undefined },
+        {
+          client: await tr("home", "welcome.exampleClient"),
+          project: await tr("home", "welcome.exampleProject"),
+        },
+      );
+    },
+  ),
+
   // Demo-eksempeldata (#86): seed en lille freelancer-verden så dashboardet
   // viser værdi fra minut ét. Guard (kun tom konto) + insert sker atomisk
   // i modulet bag en advisory lock — dobbeltklik/retry kan ikke seede dobbelt.
@@ -663,7 +705,8 @@ export const onboardingRouter = router({
       userId: ctx.session.user.id,
       orgId: ctx.orgId ?? undefined,
     };
-    return { hasDemoData: await hasDemoData(ctx.db, scope) };
+    const clientIds = await demoClientIds(ctx.db, scope);
+    return { hasDemoData: clientIds.length > 0, clientIds };
   }),
 
   // Update import info after Effihub import

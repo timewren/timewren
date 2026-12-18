@@ -131,7 +131,6 @@
     "resumeEntry": "この時間記録を再開",
     "emptyForDate": "{date}の時間記録はありません",
     "emptyForRange": "{from}～{to}の時間記録はありません",
-    "emptyHint": "タイマーを開始するか、手動で時間を記録しましょう",
     "logTime": "時間を記録",
     "loadMore": "さらに読み込む",
     "imported": "時間記録をインポートしました",

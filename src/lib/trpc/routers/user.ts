@@ -58,6 +58,7 @@ const DISMISSIBLE_BANNER_KEYS = [
   "guided-tour",
   // Velkomstkortet på Hjem efter signup (#91)
   "welcome-first-timer",
+  "timewren-plans",
 ] as const;
 
 export const userRouter = router({

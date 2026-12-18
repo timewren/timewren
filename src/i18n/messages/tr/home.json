@@ -45,11 +45,9 @@
     "title": "{brand}'e hoş geldin",
     "titleDone": "İyi bir başlangıç. İlk zaman kaydın tamam",
     "hide": "Karşılamayı gizle",
-    "intro": "Bir dakikadan kısa sürede başla: şimdi bir zamanlayıcı başlat veya aşağıdaki alana ne üzerinde çalıştığını yaz, ör. “dün web sitesinde 2 saat”. Şirket bilgilerini ve planı sonra halledebilirsin.",
     "timerStarted": "Zamanlayıcı çalışıyor. İşin bitince en üstteki zamanlayıcı çubuğundan durdur.",
     "timerBusy": "Zamanlayıcı zaten çalışıyor",
     "startFirstTimer": "İlk zamanlayıcını başlat",
-    "writeLine": "Alana bir satır yaz",
     "surveyQuestion": "{brand}'i esas olarak ne için kullanacaksın? <muted>(isteğe bağlı)</muted>",
     "primaryUse": {
       "time": "Zamanımı takip etmek",

@@ -45,11 +45,9 @@
     "title": "Willkommen bei {brand}",
     "titleDone": "Guter Start. Deine erste Zeit ist erfasst",
     "hide": "Willkommen ausblenden",
-    "intro": "Starte in unter einer Minute: Starte jetzt einen Timer oder schreibe in das Feld unten, was du gemacht hast, z. B. „2 Stunden an der Website gestern“. Firmendaten und Tarif kannst du später erledigen.",
     "timerStarted": "Der Timer läuft. Stoppe ihn oben in der Timer-Leiste, wenn du fertig bist.",
     "timerBusy": "Der Timer läuft bereits",
     "startFirstTimer": "Starte deinen ersten Timer",
-    "writeLine": "Schreibe eine Zeile ins Feld",
     "surveyQuestion": "Wofür möchtest du {brand} hauptsächlich nutzen? <muted>(optional)</muted>",
     "primaryUse": {
       "time": "Meine Zeit im Blick behalten",

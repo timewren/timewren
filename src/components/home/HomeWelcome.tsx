@@ -1,27 +1,24 @@
 "use client";
 
-import { Check, PenLine, Play, X } from "lucide-react";
+import { Check, X } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
 import { useBrand } from "@/components/BrandContext";
 import { PRIMARY_USES, type PrimaryUse } from "@/lib/onboarding/activation";
 import { trpc } from "@/providers/trpc-provider";
-import { isGenuinePause, useTimerStore } from "@/stores/timerStore";
+import { FirstTimer } from "./FirstTimer";
 
 export const WELCOME_BANNER_KEY = "welcome-first-timer";
 
-/**
- * Velkomstkortet på Hjem (#91, timer-first): ét tydeligt første skridt —
- * start en timer eller skriv en linje i feltet — og et valgfrit spørgsmål,
- * der tilpasser Hjems signaler. Kan lukkes; lukningen gemmes server-side.
- */
 export function HomeWelcome({
   showFirstTimer,
   showSurvey,
+  allowExample = true,
   primaryUse,
 }: {
   showFirstTimer: boolean;
   showSurvey: boolean;
+  allowExample?: boolean;
   primaryUse: PrimaryUse | null;
 }) {
   "use memo";
@@ -29,11 +26,6 @@ export function HomeWelcome({
   // Hostens brand (TimeWren på timewren.com), ikke build-brandet.
   const brand = useBrand();
   const utils = trpc.useUtils();
-  const isRunning = useTimerStore((s) => s.isRunning);
-  const paused = useTimerStore((s) => isGenuinePause(s));
-  const startTimer = useTimerStore((s) => s.startTimer);
-  const busy = isRunning || paused;
-
   const dismiss = trpc.user.dismissBanner.useMutation({
     onSuccess: () => {
       utils.user.getDismissedBanners.invalidate();
@@ -49,14 +41,6 @@ export function HomeWelcome({
     },
     onError: () => toast.error(t("saveFailed")),
   });
-
-  const focusPrompt = () => {
-    const input = document.querySelector<HTMLInputElement>(
-      '[data-tour="hjem-prompt"] input',
-    );
-    input?.focus();
-    input?.scrollIntoView({ block: "center", behavior: "smooth" });
-  };
 
   return (
     <section
@@ -80,37 +64,9 @@ export function HomeWelcome({
         {showFirstTimer ? t("title", { brand: brand.name }) : t("titleDone")}
       </h2>
 
-      {showFirstTimer && (
-        <>
-          <p className="mt-1 max-w-prose text-sm text-gray-700 dark:text-gray-300">
-            {t("intro")}
-          </p>
-          <div className="mt-3 flex flex-wrap gap-2">
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => {
-                startTimer({});
-                toast.success(t("timerStarted"));
-              }}
-              className="inline-flex min-h-[44px] items-center gap-2 rounded-lg bg-tt-gran px-4 text-sm font-medium text-tt-paa-gran transition-colors hover:bg-tt-gran-moerk focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 dark:focus-visible:ring-offset-gray-900"
-            >
-              <Play className="h-4 w-4" aria-hidden="true" />
-              {busy ? t("timerBusy") : t("startFirstTimer")}
-            </button>
-            <button
-              type="button"
-              onClick={focusPrompt}
-              className="inline-flex min-h-[44px] items-center gap-2 rounded-lg border border-gray-300 bg-white px-4 text-sm font-medium text-gray-800 transition-colors hover:bg-gray-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200 dark:hover:bg-gray-800"
-            >
-              <PenLine className="h-4 w-4" aria-hidden="true" />
-              {t("writeLine")}
-            </button>
-          </div>
-        </>
-      )}
+      {showFirstTimer && <FirstTimer allowExample={allowExample} />}
 
-      {(showSurvey || primaryUse) && (
+      {!showFirstTimer && (showSurvey || primaryUse) && (
         <fieldset className="mt-4">
           <legend className="text-sm font-medium text-gray-900 dark:text-white">
             {t.rich("surveyQuestion", {

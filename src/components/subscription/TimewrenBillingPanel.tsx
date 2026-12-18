@@ -19,13 +19,11 @@ type PaidTier = "privat" | "solo" | "team" | "business";
 /**
  * Abonnement på TimeWren Cloud: planer i EUR ekskl. moms, Stripe Checkout og
  * kundeportalen (lib/trpc/routers/timewrenBilling.ts). Bruges på
- * abonnementssiden og i onboardingens plantrin. TimeTracks side er uændret.
+ * abonnementssiden og i den udskudte plandialog. TimeTracks side er uændret.
  */
 export function TimewrenBillingPanel({
   preferredTier,
   initialInterval,
-  returnPath,
-  beforeCheckout,
   afterCheckoutCreated,
   onContinueFree,
   organizationId,
@@ -39,17 +37,9 @@ export function TimewrenBillingPanel({
    * Viser opslaget en anden, vises intet abonnement eller nogen knap.
    */
   organizationId?: string;
-  /** Hvor Stripe sender kunden tilbage til (relativ sti under /dashboard). */
-  returnPath?: string;
-  /** Kaldes før checkout, fx for at oprette Gratis-rækken i onboardingen. */
-  beforeCheckout?: () => Promise<unknown>;
-  /**
-   * Kaldes, når checkout er oprettet, lige før skiftet til Stripe; fx for at
-   * afslutte onboardingen. Fejler oprettelsen, kaldes den ikke. En fejl her
-   * stopper ikke skiftet til Stripe.
-   */
+  /** Luk plandialogen efter oprettet checkout. Fejl må ikke blokere Stripe. */
   afterCheckoutCreated?: () => Promise<unknown>;
-  /** Vises som knap i onboardingen: fortsæt på Gratis. */
+  /** Vises som knap i plandialogen: fortsæt på Gratis. */
   onContinueFree?: () => void;
 }) {
   const t = useTranslations("settingsSubscription.timewren");
@@ -67,7 +57,7 @@ export function TimewrenBillingPanel({
   const portal = trpc.timewrenBilling.portal.useMutation();
 
   // Fejler opslaget, må hverken betalingen eller "Fortsæt på Gratis" i
-  // onboardingen forsvinde uden forklaring.
+  // plandialogen forsvinde uden forklaring.
   if (isError && !data) {
     return (
       <div
@@ -140,12 +130,10 @@ export function TimewrenBillingPanel({
   const startCheckout = async (plan: Plan) => {
     setPending(plan.tier);
     try {
-      await beforeCheckout?.();
       const result = await checkout.mutateAsync({
         tier: plan.tier as PaidTier,
         seats: plan.perUser ? seatsFor(plan) : undefined,
         ...(yearly ? { interval: "year" as const } : {}),
-        returnPath,
         organizationId: boundOrganizationId,
       });
       await afterCheckoutCreated?.().catch((error) =>

@@ -624,8 +624,8 @@ export default function FeaturesPage() {
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               <FeatureCard
                 icon={<Smartphone className="h-6 w-6" />}
-                title="App til iPhone og iPad"
-                description="Start og stop timeren, og skriv tid ind for tidligere dage. Appen ligger i App Store, og Android-appen kommer snart i Google Play."
+                title="App til iPhone, iPad og Android"
+                description="Start og stop timeren, og skriv tid ind for tidligere dage. Appen ligger i App Store og Google Play."
                 links={[{ href: "/download", label: "Hent appen" }]}
               />
               <FeatureCard

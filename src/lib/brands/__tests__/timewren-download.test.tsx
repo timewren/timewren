@@ -103,12 +103,13 @@ describe("TimeWren download page", () => {
     expect(html).not.toContain("id6812371822");
   });
 
-  it("offers the Android APK while Play is coming soon", async () => {
+  it("links Android to TimeWren on Google Play instead of the APK", async () => {
     const html = await render(UA.android);
-    expect(html).toContain("Coming soon to Google Play");
-    expect(html).not.toContain("play.google.com");
-    expect(html).toContain("Download APK");
-    expect(html).toContain("timewren-android-v");
+    expect(html).toContain(
+      'href="https://play.google.com/store/apps/details?id=com.mahoje.timewren"',
+    );
+    expect(html).not.toContain("Coming soon to Google Play");
+    expect(html).not.toContain("timewren-android-v");
   });
 
   it("says every app can use your own server", async () => {

@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { AppStoreBadge } from "@/components/marketing/AppStoreBadge";
-import { BetaTesterSignup } from "@/components/marketing/BetaTesterSignup";
 import { SEOPageLayout } from "@/components/marketing/SEOPageLayout";
+import { playStoreUrl } from "@/lib/app-stores";
 import {
   FREE_MAX_ACTIVE_CLIENTS,
   FREE_MAX_SEATS,
@@ -25,11 +25,13 @@ export const metadata: Metadata = {
   },
 };
 
+const googlePlay = playStoreUrl("timetrack");
+
 const PLATFORMS = [
   {
-    name: "iPhone og iPad",
+    name: "iPhone, iPad og Android",
     status: "Virker i dag",
-    text: "Start og stop timeren fra telefonen, skriv tid ind for tidligere dage, og se ugens og månedens timer. Appen kan bruges uden konto, og timerne synkroniseres, når du logger ind. Android-appen er i test og kommer snart i Google Play.",
+    text: "Start og stop timeren fra telefonen, skriv tid ind for tidligere dage, og se ugens og månedens timer. Appen kan bruges uden konto, og timerne synkroniseres, når du logger ind.",
     href: "/download",
   },
   {
@@ -60,7 +62,7 @@ const FAQ = [
   {
     question: "Findes appen i App Store og Google Play?",
     answer:
-      "Appen til iPhone og iPad ligger i App Store nu. Android-appen er i test og kommer snart i Google Play, og vil du prøve den før alle andre, kan du melde dig som betatester på denne side. Indtil da kan du bruge TimeTrack i telefonens browser og lægge den på hjemmeskærmen. Dine timer følger med over i appen.",
+      "Ja. Appen til iPhone og iPad ligger i App Store, og Android-appen ligger i Google Play. Du kan også bruge TimeTrack i telefonens browser og lægge den på hjemmeskærmen. Dine timer følger med over i appen.",
   },
   {
     question: "Kan jeg registrere tid uden internet?",
@@ -96,7 +98,7 @@ export default function TimeregistreringAppPage() {
       "@type": "SoftwareApplication",
       name: "TimeTrack",
       applicationCategory: "BusinessApplication",
-      operatingSystem: "Web, Windows, macOS",
+      operatingSystem: "Web, Windows, macOS, iOS, Android",
       offers: {
         "@type": "Offer",
         price: "0",
@@ -166,7 +168,7 @@ export default function TimeregistreringAppPage() {
           <div className="mt-16 flex flex-col gap-4 rounded-2xl border border-brand-100 bg-brand-50 p-6 sm:flex-row sm:items-center sm:justify-between sm:p-8">
             <div>
               <h2 className="text-balance text-2xl font-semibold tracking-tight text-gray-900 sm:text-3xl">
-                Hent appen til iPhone og iPad
+                Hent appen til telefonen
               </h2>
               <p className="mt-2 text-lg leading-relaxed text-gray-700">
                 Appen kan bruges uden konto. Til computeren finder du
@@ -180,23 +182,16 @@ export default function TimeregistreringAppPage() {
                 .
               </p>
             </div>
-            <AppStoreBadge brand="timetrack" height={54} className="shrink-0" />
-          </div>
-
-          <div
-            id="betatester"
-            className="mt-8 scroll-mt-24 rounded-2xl border border-gray-200 bg-gray-50 p-6 sm:p-8"
-          >
-            <h2 className="text-balance text-2xl font-semibold tracking-tight text-gray-900 sm:text-3xl">
-              Bliv betatester af Android-appen
-            </h2>
-            <p className="mt-3 text-lg leading-relaxed text-gray-700">
-              Android-appen er næsten klar. Meld dig, så sender vi dig en
-              invitation via Google Play, og du kan bruge den, før den kommer i
-              butikken.
-            </p>
-            <div className="mt-6 max-w-xl">
-              <BetaTesterSignup />
+            <div className="flex shrink-0 flex-wrap items-center gap-x-5 gap-y-3">
+              <AppStoreBadge brand="timetrack" height={54} />
+              {googlePlay ? (
+                <a
+                  href={googlePlay}
+                  className="inline-flex min-h-11 items-center rounded-lg border border-brand-200 bg-white px-5 py-2.5 font-medium text-brand-700 transition-colors hover:bg-brand-50"
+                >
+                  Hent i Google Play
+                </a>
+              ) : null}
             </div>
           </div>
 

@@ -238,10 +238,9 @@ export default function FAQPage() {
                 question: "Findes der en timeregistrering app?",
                 answer: (
                   <>
-                    Ja. Appen til iPhone og iPad ligger i App Store, og
-                    desktop-appen findes til Mac og Windows. Android-appen
-                    kommer snart i Google Play, og indtil da virker webappen på
-                    telefonen. Du finder dem alle på{" "}
+                    Ja. Appen til iPhone og iPad ligger i App Store,
+                    Android-appen ligger i Google Play, og desktop-appen findes
+                    til Mac og Windows. Du finder dem alle på{" "}
                     <Link
                       className="underline hover:text-brand-600"
                       href="/download"

@@ -118,7 +118,7 @@ export default function HourtickAlternativPage() {
             { name: "Mac", us: true, them: true },
             { name: "Windows-app", us: true, them: "Kun browser" },
             { name: "iPhone", us: true, them: "På vej" },
-            { name: "Android", us: "Kommer snart", them: false },
+            { name: "Android", us: true, them: false },
             { name: "Browserudvidelse", us: true, them: false },
           ],
         },

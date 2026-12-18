@@ -3,10 +3,10 @@
  * place the store IDs live: the download pages, the landing pages and the
  * Smart App Banner all read from here.
  *
- * Android is not public yet (closed/internal test, moving to another Play
- * account). Set `playLive: true` for a brand when its Play listing is public;
- * until then the pages show "coming soon" without a link, plus the APK
- * (`apkUrl`) where a brand has one.
+ * Android lives on the Mahoje Play account under its own package names (the
+ * iOS bundle ids are unchanged). `playLive: false` hides a brand's Play link
+ * and shows "coming soon" instead, plus the APK (`apkUrl`) where a brand has
+ * one.
  *
  * App Store URLs have no country segment (/us/), so Apple sends visitors to
  * their own store.
@@ -30,13 +30,13 @@ interface StoreApp {
 export const STORE_APPS: Record<StoreBrand, StoreApp> = {
   timetrack: {
     appStoreId: "6812371822",
-    playPackage: "dk.timetrack.app",
-    playLive: false,
+    playPackage: "dk.mahoje.timetrack",
+    playLive: true,
   },
   timewren: {
     appStoreId: "6832757501",
-    playPackage: "com.timewren.app",
-    playLive: false,
+    playPackage: "com.mahoje.timewren",
+    playLive: true,
     apkUrl:
       "https://github.com/mahope/timetrack-releases/releases/download/timewren-android-v1.0.2/TimeWren_1.0.2_android.apk",
   },

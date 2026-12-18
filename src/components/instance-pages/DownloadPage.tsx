@@ -35,10 +35,10 @@ const DESCRIPTION =
   "Hent appen til iPhone og iPad i App Store, desktop-appen til Windows og macOS, eller brug webappen i browseren. Én konto på alle enheder.";
 
 export const metadata: Metadata = {
-  title: "Hent appen til iPhone, Mac og Windows",
+  title: "Hent appen til iPhone, Android, Mac og Windows",
   description: DESCRIPTION,
   openGraph: {
-    title: "Hent TimeTrack til iPhone, Mac og Windows",
+    title: "Hent TimeTrack til iPhone, Android, Mac og Windows",
     description: DESCRIPTION,
     url: "https://timetrack.dk/download",
     type: "website",
@@ -85,10 +85,27 @@ const ANDROID_LIVE_BODY =
 const ANDROID_APK_BODY =
   "Android-appen kan hentes som signeret APK, mens Google Play ikke er klar. Appen kan forbinde til denne server, og webappen virker stadig på telefonen.";
 
+/** Self-hosted TimeWren: the Play app can sign in to this server. */
+const ANDROID_SELFHOST_BODY =
+  "Start og stop timeren, skriv tid ind for tidligere dage, og se ugens og månedens timer. Appen i Google Play kan forbinde til denne server.";
+
+/**
+ * Only the TimeWren Android app can sign in to another server (README, Apps);
+ * a self-hosted TimeTrack instance offers the web app, as for iOS.
+ */
+function androidStoreAppWorksHere(): boolean {
+  return isTimeTrackCloud() || getBrandId() === "timewren";
+}
+
 function platformBody(target: DownloadTarget): string {
   if (target !== "android") return PLATFORMS[target].body;
   const brandId = getBrandId();
-  if (playStoreUrl(brandId)) return ANDROID_LIVE_BODY;
+  if (!isTimeTrackCloud() && brandId === "timewren" && playStoreUrl(brandId)) {
+    return ANDROID_SELFHOST_BODY;
+  }
+  if (playStoreUrl(brandId) && androidStoreAppWorksHere()) {
+    return ANDROID_LIVE_BODY;
+  }
   if (androidApkUrl(brandId)) return ANDROID_APK_BODY;
   return PLATFORMS.android.body;
 }
@@ -150,6 +167,15 @@ function Actions({
     case "android": {
       const play = playStoreUrl(storeBrand);
       const apk = androidApkUrl(storeBrand);
+      if (play && !androidStoreAppWorksHere()) {
+        return (
+          <p className="text-sm text-slate-600">
+            Appen i Google Play virker med {brand.name} Cloud og kan endnu ikke
+            forbinde til denne server. Brug webappen i telefonens browser, og
+            læg den på hjemmeskærmen.
+          </p>
+        );
+      }
       return play ? (
         <a href={play} className={primaryButton}>
           Hent i Google Play
@@ -237,7 +263,7 @@ export default async function DownloadPage() {
     "@type": "SoftwareApplication",
     name: brand.name,
     applicationCategory: "BusinessApplication",
-    operatingSystem: "iOS, iPadOS, Windows 10+, macOS 11+, Web",
+    operatingSystem: "iOS, iPadOS, Android, Windows 10+, macOS 11+, Web",
     offers: {
       "@type": "Offer",
       price: "0",

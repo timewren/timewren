@@ -20,29 +20,34 @@ describe("app stores", () => {
     );
   });
 
-  it("hides Google Play until the flag is on", () => {
-    expect(playStoreUrl("timetrack")).toBeUndefined();
-    expect(playStoreUrl("timewren")).toBeUndefined();
-    const live = {
-      ...STORE_APPS,
-      timewren: { ...STORE_APPS.timewren, playLive: true },
-    };
-    expect(playStoreUrl("timewren", live)).toBe(
-      "https://play.google.com/store/apps/details?id=com.timewren.app",
+  it("links each brand to its Play listing on the Mahoje account", () => {
+    expect(playStoreUrl("timetrack")).toBe(
+      "https://play.google.com/store/apps/details?id=dk.mahoje.timetrack",
     );
-    expect(playStoreUrl("timetrack", live)).toBeUndefined();
+    expect(playStoreUrl("timewren")).toBe(
+      "https://play.google.com/store/apps/details?id=com.mahoje.timewren",
+    );
+  });
+
+  it("hides Google Play while the flag is off", () => {
+    const notLive = {
+      ...STORE_APPS,
+      timewren: { ...STORE_APPS.timewren, playLive: false },
+    };
+    expect(playStoreUrl("timewren", notLive)).toBeUndefined();
+    expect(playStoreUrl("timetrack", notLive)).toBeDefined();
   });
 
   it("offers the TimeWren APK only while Play is not live", () => {
-    expect(androidApkUrl("timewren")).toMatch(
+    expect(androidApkUrl("timewren")).toBeUndefined();
+    expect(androidApkUrl("timetrack")).toBeUndefined();
+    const notLive = {
+      ...STORE_APPS,
+      timewren: { ...STORE_APPS.timewren, playLive: false },
+    };
+    expect(androidApkUrl("timewren", notLive)).toMatch(
       /^https:\/\/github\.com\/mahope\/timetrack-releases\/releases\/download\/timewren-android-v[\d.]+\/TimeWren_[\d.]+_android\.apk$/,
     );
-    expect(androidApkUrl("timetrack")).toBeUndefined();
-    const live = {
-      ...STORE_APPS,
-      timewren: { ...STORE_APPS.timewren, playLive: true },
-    };
-    expect(androidApkUrl("timewren", live)).toBeUndefined();
   });
 
   it("gives Safari's Smart App Banner the brand's app id", () => {

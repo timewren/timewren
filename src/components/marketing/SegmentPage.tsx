@@ -11,6 +11,7 @@ import { SHOTS, Shot } from "@/components/marketing/Shot";
 import { TestimonialQuote } from "@/components/marketing/TestimonialQuote";
 import { TrustBadge } from "@/components/marketing/TrustBadge";
 import { Navigation } from "@/components/Navigation";
+import { playStoreUrl } from "@/lib/app-stores";
 import { appLinkHref } from "@/lib/config";
 import {
   AFTER_TRIAL_SOLO_SHORT,
@@ -22,6 +23,8 @@ import {
   VAT_NOTE,
 } from "@/lib/marketing/pricing-copy";
 import type { Segment } from "@/lib/marketing/segments";
+
+const googlePlay = playStoreUrl("timetrack");
 
 // Samme Plausible tagged event som CTASection, så segmentsidernes CTA-klik
 // lander i den eksisterende funnel.
@@ -377,13 +380,17 @@ function SegmentExtra({ segment }: { segment: Segment }) {
         </h2>
         <div>
           <p className={`${mk.body} max-w-2xl`}>
-            Appen til iPhone og iPad ligger i App Store og kan bruges uden
-            konto. Android-appen kommer snart i Google Play, og indtil da virker
-            TimeTrack i telefonens browser, hvor du kan lægge den på
+            Appen ligger i App Store og Google Play og kan bruges uden konto.
+            TimeTrack virker også i telefonens browser, hvor du kan lægge den på
             hjemmeskærmen.
           </p>
           <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-3">
             <AppStoreBadge brand="timetrack" height={44} />
+            {googlePlay ? (
+              <a href={googlePlay} className={mk.link}>
+                Hent i Google Play
+              </a>
+            ) : null}
             <Link href="/download" className={mk.link}>
               Hent appen
             </Link>

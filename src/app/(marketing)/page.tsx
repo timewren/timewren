@@ -98,7 +98,7 @@ const FAQ = [
   },
   {
     q: "Findes der en app til telefonen?",
-    a: "Ja. Appen til iPhone og iPad ligger i App Store, og Android-appen kommer snart i Google Play. TimeTrack virker også i telefonens browser, og du kan lægge den på hjemmeskærmen. Browserudvidelsen til Chrome og Edge og desktop-appen til Mac og Windows findes allerede. Alle apps er med i alle planer, også Gratis, og du finder dem på download-siden.",
+    a: "Ja. Appen til iPhone og iPad ligger i App Store, og Android-appen ligger i Google Play. TimeTrack virker også i telefonens browser, og du kan lægge den på hjemmeskærmen. Browserudvidelsen til Chrome og Edge og desktop-appen til Mac og Windows findes allerede. Alle apps er med i alle planer, også Gratis, og du finder dem på download-siden.",
   },
   {
     q: "Kan jeg lave fakturaer ud fra mine timer?",

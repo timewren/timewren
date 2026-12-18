@@ -21,8 +21,8 @@ an e-conomic integration. Companies get check-in/out, holiday, absence, flex, ov
 approvals and SSO (Microsoft Entra). Plans: Gratis (0 DKK, up to ${FREE_MAX_SEATS} users,
 ${FREE_MAX_ACTIVE_CLIENTS} clients), Privat 29 DKK/month (1 user, up to ${PRIVAT_MAX_ACTIVE_CLIENTS} active clients), Selvstændig 79 DKK/month (unlimited clients), Team 49 DKK/user/month,
 Virksomhed 69 DKK/user/month, all excl. VAT. No setup fee. Web, browser extension and
-desktop are included in every plan. Native iPhone/Android apps are in beta
-testing (sign up at /timeregistrering-app) and coming to the app stores soon.
+desktop are included in every plan. Native apps for iPhone/iPad (App Store) and
+Android (Google Play) are included too; see /download.
 See ${baseUrl}/pricing for current prices.
 
 ## Primary URLs

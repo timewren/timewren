@@ -132,7 +132,7 @@ export default function TimelyAlternativPage() {
             { name: "Web", us: true, them: true },
             { name: "Mac og Windows", us: true, them: true },
             { name: "iPhone og iPad", us: true, them: true },
-            { name: "Android", us: "Kommer snart", them: true },
+            { name: "Android", us: true, them: true },
             { name: "Browserudvidelse", us: true, them: "Chrome (via Memory)" },
           ],
         },

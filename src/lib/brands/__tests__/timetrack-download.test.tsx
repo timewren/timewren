@@ -119,10 +119,12 @@ describe("timetrack.dk/download", () => {
     expect(html).toContain("kan endnu ikke forbinde til denne server");
   });
 
-  it("viser Android som kommer snart uden Play-link", async () => {
+  it("linker Android til TimeTrack i Google Play", async () => {
     const html = await render(UA.android);
-    expect(html).toContain("Kommer snart i Google Play");
-    expect(html).not.toContain("play.google.com");
+    expect(html).toContain(
+      'href="https://play.google.com/store/apps/details?id=dk.mahoje.timetrack"',
+    );
+    expect(html).not.toContain("Kommer snart i Google Play");
   });
 
   it("TimeTrack har ingen APK-knap", async () => {
@@ -131,16 +133,24 @@ describe("timetrack.dk/download", () => {
     expect(html).not.toContain("Download APK");
   });
 
-  it("selvhostet TimeWren: tilbyder APK'en og nævner, at appen kan forbinde til serveren", async () => {
+  it("selvhostet TimeWren: linker til TimeWren i Google Play i stedet for APK'en", async () => {
     vi.resetModules();
     vi.stubEnv("NEXT_PUBLIC_BRAND", "timewren");
     vi.stubEnv("NEXT_PUBLIC_APP_URL", "https://tid.example.org");
     const html = await render(UA.android);
-    expect(html).toContain("Download APK til Android");
-    expect(html).toContain("timewren-android-v");
-    expect(html).toContain(".apk");
+    expect(html).toContain(
+      'href="https://play.google.com/store/apps/details?id=com.mahoje.timewren"',
+    );
     expect(html).toContain("kan forbinde til denne server");
+    expect(html).not.toContain(".apk");
+  });
+
+  it("selvhostet TimeTrack: ingen Play-reklame for en app, der ikke kan bruge serveren", async () => {
+    vi.stubEnv("NEXT_PUBLIC_APP_URL", "https://tid.example.org");
+    const html = await render(UA.android);
+    expect(featured(html)).toBe("Til din Android-telefon");
     expect(html).not.toContain("play.google.com");
+    expect(html).toContain("kan endnu ikke forbinde til denne server");
   });
 
   it("JSON-LD nævner alle platforme", async () => {

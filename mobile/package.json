@@ -160,12 +160,18 @@
       "follow-redirects@1": "1.16.2",
       "glob@>=10": "14.0.2",
       "katex@0.16": "0.18.2",
-      "minimatch@>=7": "11.0.1",
+      "minimatch@>=7": "11.0.7",
       "node-forge@1": "1.4.3",
       "postcss-selector-parser@7": "7.1.6",
       "shell-quote@1": "1.11.0",
       "source-map-js@1": "1.2.2",
-      "zod@4": "4.6.6"
+      "zod@4": "4.6.6",
+      "cross-spawn@7": "^7.1.1",
+      "decode-uri-component@0.2": "^0.5.1",
+      "tar@7": "^8.0.2",
+      "ws@6": "^6.2.7",
+      "ws@7": "^7.5.14",
+      "ws@8": "^8.23.0"
     },
     "patchedDependencies": {
       "eslint-plugin-i18n-json@4.0.1": "patches/eslint-plugin-i18n-json@4.0.1.patch"

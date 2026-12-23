@@ -28,6 +28,7 @@ const queries = vi.hoisted(() => {
   return {
     queryClientChanges: vi.fn(empty),
     queryClientVersions: vi.fn(empty),
+    queryCronFirstMissed: vi.fn(async () => new Map()),
     queryCronLastRuns: vi.fn(empty),
     queryCronRecentRuns: vi.fn(empty),
     queryDateMismatch: vi.fn(empty),

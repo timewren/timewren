@@ -17,7 +17,7 @@ openssl rand -hex 32
 
 ## Deployment
 
-Cron jobs køres via en dedikeret **cron sidecar container** (`cron/Dockerfile`) der bygges og pushes som `ghcr.io/mahope/timetrack-cron:latest` via GitHub Actions.
+Cron jobs køres via en dedikeret **cron sidecar container** (`cron/Dockerfile`) der bygges og pushes som `ghcr.io/mahope/timetrack-cron` via GitHub Actions. `:latest` flytter og redeployes kun ved en udgivelse, se [SETUP.MD](SETUP.MD#cron-sidecaren-i-prod).
 
 ### Dokploy Setup
 

@@ -10,6 +10,10 @@ Groups: `Breaking` (needs a `Migration` group in the same release), `Added`, `Ch
 
 ## [Unreleased]
 
+### Changed
+
+- The stability watch now warns, with a daily reminder, when a scheduled job has not run at all, for example because the cron sidecar runs an old image. The warning comes one interval (plus at most two days) after the watch first misses the job.
+
 ## [0.42.1] - 2026-12-23
 
 ### Changed

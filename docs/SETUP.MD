@@ -30,6 +30,19 @@ Alle tabeller (ca. 170) er defineret i `src/lib/db/schema.ts` (Drizzle). Det er 
 - Kør migrationer: `npm run db:migrate` (sikker tilstand). `db:push` er kun til lokal udvikling.
 - Container og Helm sætter `MIGRATE_ON_START=1` (se `docker-compose.yml` og `charts/timewren/templates/app.yaml`), så migrationer kører ved opstart. Uden variablen kører de ikke af sig selv. Kør dem da i containeren med `node scripts/runtime/migrate-safe.mjs` (arbejdsmappe `/app`, fx `docker compose exec app node scripts/runtime/migrate-safe.mjs`); imaget har hverken npm eller tsx. Fra en kildekode-checkout bruges `npm run deploy:migrate`.
 
+## Cron-sidecaren i prod
+
+Tidsplanen står i `cron/entrypoint.sh`, og imaget bygges af `cron/`. Intet skal bygges eller pushes i hånden:
+
+1. Push til `main` bygger og pusher `ghcr.io/mahope/timetrack-cron:main` (`.github/workflows/docker-build.yml`). Det deployes ikke.
+2. Et udgivelses-tag (`vX.Y.Z`) pusher `:latest`, og deploy-jobbet i `ci.yml` redeployer derefter både appen og cron-sidecaren i Dokploy, efter de samme checks. Det kræver secret'en `DOKPLOY_CRON_APP_ID`; mangler den, viser kørslen en advarsel, og sidecaren bliver på det gamle image.
+
+En ændring i `cron/**` når altså først prod ved næste udgivelse.
+
+Et nyt job skal have en rute i `src/app/api/cron/`, en linje i `cron/entrypoint.sh`, et interval i `src/lib/cron/expected-schedule.ts` og en række i [cron-jobs.md](cron-jobs.md). `crontab-consistency.test.ts` fejler, hvis en af dem mangler.
+
+Drift i prod fanger stabilitetsvagten (`cron_stale`): den holder `expected-schedule.ts` op mod `cron_job_logs` og alarmerer på Discord, når et job er gået i stå eller aldrig er kommet i gang. Fristen for et job, der aldrig har kørt, er ét interval plus højst to døgn (mindst en time, `ai-suggestions` fire døgn). For månedsjobbene `vacation-accrual` og `monthly-summary` kan alarmen derfor komme op til en måned efter den første mistede kørsel d. 1., fordi vagten ser på `cron_job_logs` og ikke på sidecarens crontab. Se [runbooken](runbooks/timer-fejlsoegning.md#i-cron-job-kører-ikke-cron_stale).
+
 ## Tests
 
 - `npm test`: enhedstests (Vitest), ingen database nødvendig.

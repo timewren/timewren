@@ -27,7 +27,7 @@ export function mayHaveSucceeded(error: unknown): boolean {
 /** Has an export of the invoice ended without an answer since it last worked? */
 export async function hadUncertainExport(
   db: Pick<typeof dbType, "select">,
-  provider: InvoiceProvider | "economic",
+  provider: InvoiceProvider,
   invoice: ProviderLogInvoice,
 ): Promise<boolean> {
   const [last] = await db

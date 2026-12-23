@@ -911,38 +911,6 @@ describe("i. detectStaleCrons", () => {
     expect(fs[0].severity).toBe("info");
   });
 
-  it.each([
-    ["timer-cleanup", 5, 60],
-    ["daily-digest", 24 * 60, 48 * 60],
-    ["weekly-summary", 7 * 24 * 60, 9 * 24 * 60],
-    ["vacation-accrual", 31 * 24 * 60, 33 * 24 * 60],
-    ["ai-suggestions", 24 * 60, 4 * 24 * 60],
-  ])(
-    "%s, der aldrig har kørt, bliver en advarsel efter fristen",
-    (jobName, interval, graceMinutes) => {
-      const severityAfter = (minutes: number) =>
-        detectStaleCrons(
-          [],
-          { [jobName]: interval },
-          now,
-          new Map([[jobName, new Date(now.getTime() - minutes * 60_000)]]),
-        )[0]?.severity;
-      expect(severityAfter(graceMinutes)).toBe("info");
-      expect(severityAfter(graceMinutes + 1)).toBe("warning");
-    },
-  );
-
-  it("påstår ikke, at et job aldrig har kørt, når det kun mangler i vinduet", () => {
-    const [f] = detectStaleCrons(
-      [],
-      { "daily-digest": 24 * 60 },
-      now,
-      new Map([["daily-digest", new Date("2026-01-01T00:00:00Z")]]),
-    );
-    expect(f.title).toContain("har manglet siden 2026-01-01");
-    expect(f.title).not.toContain("aldrig");
-  });
-
   it("ai-suggestions (man–fre) alarmerer ikke over weekenden", () => {
     const monday = T("2026-10-05T08:00:00Z");
     expect(
@@ -978,7 +946,6 @@ describe("i. detectStaleCrons", () => {
       [{ jobName: "daily-digest", lastRunAt: T("2026-12-16T08:00:00Z") }],
       { "daily-digest": 24 * 60 },
       T("2026-12-18T19:15:00Z"),
-      new Map(),
       { "drip-emails": T("2026-12-18T17:59:00Z") },
     );
     expect(fs).toHaveLength(1);

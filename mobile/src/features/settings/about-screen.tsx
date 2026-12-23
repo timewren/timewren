@@ -11,6 +11,7 @@ import { trpc } from '~/lib/api';
 import { formatDateShort } from '~/lib/format';
 import { translate } from '~/lib/i18n';
 import { useAnnounceLoaded } from '~/lib/notify';
+import { rateApp, shareApp } from './store-actions';
 import { teaser } from './teaser';
 
 function open(url: string) {
@@ -29,6 +30,10 @@ export function AboutScreen() {
       <Card className="p-0">
         <ListRow title={translate('settings.about.version')} right={Env.EXPO_PUBLIC_VERSION} />
         <ListRow title={translate('settings.about.build')} right={build} last />
+      </Card>
+      <Card className="mt-4 p-0">
+        <ListRow title={translate('settings.about.rate')} onPress={() => void rateApp()} testID="about-rate" />
+        <ListRow title={translate('settings.about.share')} onPress={() => void shareApp()} last testID="about-share" />
       </Card>
       <SectionHeader title={translate('settings.about.changelog')} />
       {changelog.isLoading

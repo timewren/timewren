@@ -420,14 +420,12 @@
       "refreshMissing": "The Dinero refresh token is missing",
       "expiredReconnect": "The Dinero connection has expired. Please reconnect.",
       "unavailable": "Dinero is not answering right now. Try again shortly.",
-      "orgsFailed": "Could not get the Dinero organisations",
-      "vatNumberRefused": "Dinero does not accept the client's CVR or VAT number. Correct the number and the country on the client in TimeTrack, and try again."
+      "orgsFailed": "Could not get the Dinero organisations"
     },
     "economic": {
       "secretRequired": "An e-conomic App Secret Token is required",
       "grantRequired": "An e-conomic Agreement Grant Token is required",
-      "consultingHours": "Consulting work: {hours} hours",
-      "noAccountingYear": "e-conomic has no open accounting year for the invoice date. Create or open the accounting year in e-conomic first."
+      "consultingHours": "Consulting work: {hours} hours"
     },
     "timeops": {
       "invalidKey": "The API key is invalid or has expired",
@@ -471,10 +469,6 @@
     "outlook": {
       "notConnected": "Not connected to Outlook",
       "syncFailed": "Outlook sync failed"
-    },
-    "errors": {
-      "tooManyRequests": "{name} has received too many requests in a short time. Wait a few minutes, and try again.",
-      "unknown": "{name} answered with an error ({status}) without explaining it."
     }
   },
   "activity": {

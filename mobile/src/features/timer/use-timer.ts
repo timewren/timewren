@@ -1,5 +1,5 @@
 import type { TimerPersisted, TimerSelection } from './timer-logic';
-import type { StartOptions } from './use-timer-commands';
+import type { StartOptions, StopOptions } from './use-timer-commands';
 import * as React from 'react';
 import { AppState } from 'react-native';
 import { trpc } from '~/lib/api';
@@ -8,7 +8,7 @@ import { isTimerRunning } from './timer-logic';
 import { timerActions, useTimerStore } from './timer-store';
 import { useTimerCommands } from './use-timer-commands';
 
-export type { StartOptions } from './use-timer-commands';
+export type { StartOptions, StopOptions } from './use-timer-commands';
 
 export type UseTimer = {
   isRunning: boolean;
@@ -16,7 +16,8 @@ export type UseTimer = {
   /** Igangværende netværkskald (start/stop/kassér) */
   isBusy: boolean;
   start: (opts?: StartOptions) => Promise<boolean>;
-  stop: () => Promise<boolean>;
+  /** `endAt`: rettet sluttidspunkt (lang session, #89) — ellers nu. */
+  stop: (opts?: StopOptions) => Promise<boolean>;
   discard: () => Promise<void>;
   /** Lokal opdatering af beskrivelsen (synk med `switchTo` ved blur) */
   updateDescription: (description: string) => void;

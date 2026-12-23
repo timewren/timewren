@@ -233,12 +233,11 @@ export default function InvoiceDetailPage({
   const handleBillyExport = async (settings: BillyExportSettings) => {
     setIsExportingToBilly(true);
     try {
-      const exported = await exportToBillyMutation.mutateAsync({
+      await exportToBillyMutation.mutateAsync({
         invoiceId: id,
         action: settings.action,
         expectedRecipient: settings.expectedRecipient,
         expectedInvoice: settings.expectedInvoice,
-        ...settings.answers,
         productId: settings.productId,
         paymentTermsDays: settings.paymentTermsDays,
         contactMessage: settings.contactMessage || undefined,
@@ -250,9 +249,8 @@ export default function InvoiceDetailPage({
           t("sendConfirmation.sent", { email: settings.expectedRecipient }),
         );
       } else {
-        toast.success(exported.message);
+        toast.success(t("detail.billyExported"));
       }
-      if (exported.note) toast.info(exported.note, { duration: 15_000 });
       setShowBillyModal(false);
       // Refresh to show updated billyInvoiceId
       utils.invoices.invalidate();
@@ -274,12 +272,11 @@ export default function InvoiceDetailPage({
   const handleDineroExport = async (settings: DineroExportSettings) => {
     setIsExportingToDinero(true);
     try {
-      const exported = await exportToDineroMutation.mutateAsync({
+      await exportToDineroMutation.mutateAsync({
         invoiceId: id,
         action: settings.action,
         expectedRecipient: settings.expectedRecipient,
         expectedInvoice: settings.expectedInvoice,
-        ...settings.answers,
         accountNumber: settings.accountNumber,
         paymentTermsDays: settings.paymentTermsDays,
         contactMessage: settings.contactMessage || undefined,
@@ -291,9 +288,8 @@ export default function InvoiceDetailPage({
           t("sendConfirmation.sent", { email: settings.expectedRecipient }),
         );
       } else {
-        toast.success(exported.message);
+        toast.success(t("detail.dineroExported"));
       }
-      if (exported.note) toast.info(exported.note, { duration: 15_000 });
       setShowDineroModal(false);
       // Refresh to show updated dineroInvoiceGuid
       utils.invoices.invalidate();
@@ -621,6 +617,7 @@ export default function InvoiceDetailPage({
         {/* Billy Export - only show if connected and not already exported */}
         {canInvoice &&
           integrationStatus?.billyConnected &&
+          invoice.kind !== "credit_note" &&
           !invoice.billyInvoiceId && (
             <button
               type="button"
@@ -643,6 +640,7 @@ export default function InvoiceDetailPage({
         {/* Dinero Export - only show if connected and not already exported */}
         {canInvoice &&
           integrationStatus?.dineroConnected &&
+          invoice.kind !== "credit_note" &&
           !invoice.dineroInvoiceGuid && (
             <button
               type="button"

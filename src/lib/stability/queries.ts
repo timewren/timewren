@@ -572,22 +572,6 @@ export async function queryCronLastRuns(db: Db): Promise<CronLastRunRow[]> {
   }));
 }
 
-/** Hvornår hvert job med et uløst cron_stale-fund første gang blev savnet. */
-export async function queryCronFirstMissed(db: Db): Promise<Map<string, Date>> {
-  const result = await rows(
-    db,
-    sql`SELECT fingerprint, first_seen
-        FROM stability_findings
-        WHERE detector = 'cron_stale' AND resolved_at IS NULL`,
-  );
-  return new Map(
-    result.map((r) => [
-      String(r.fingerprint).replace(/^cron_stale:/, ""),
-      tsRequired(r.first_seen),
-    ]),
-  );
-}
-
 // l. De seneste kørsler pr. cron-job. Fire rækker: tre til dommen plus en, der
 // stadig kan være i gang.
 export async function queryCronRecentRuns(db: Db): Promise<CronRunRow[]> {

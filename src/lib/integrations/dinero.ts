@@ -4,14 +4,7 @@
  */
 
 import { syncT } from "@/i18n/sync-text";
-import {
-  bookedRounding,
-  dineroRoundingLimit,
-  type InvoicedAmount,
-  isPaidButRounding,
-} from "@/lib/invoices/provider-check";
-import { BaseIntegration, fetchWithTimeout, IntegrationError } from "./base";
-import type { ProviderError } from "./provider-error";
+import { BaseIntegration, fetchWithTimeout } from "./base";
 
 // Source: Dinero swagger ContactCreateModel.
 // Required: CountryKey, IsMember, IsPerson, Name, UseCvr.
@@ -96,66 +89,12 @@ export interface DineroInvoice {
   paymentConditionType?: "Netto" | "NettoCash" | "CurrentMonthOut" | "Paid";
   paymentConditionNumberOfDays?: number;
   productLines: DineroProductLine[];
-  /** Credit notes only: the guid of the invoice it credits. */
-  creditNoteFor?: string;
   status?: "Draft" | "Booked";
-  /** Read only: Draft, Booked, Paid, Overpaid (OverPaid in the docs) or Overdue. */
+  /** Read only: Draft, Booked, Paid, OverPaid or Overdue. */
   paymentStatus?: string;
   totalExclVat?: number;
-  totalVat?: number;
   totalInclVat?: number;
 }
-
-/** Credit notes have their own endpoints with the same shape. */
-export type DineroVoucherKind = "invoice" | "creditNote";
-
-const VOUCHER_PATH: Record<DineroVoucherKind, string> = {
-  invoice: "invoices",
-  creditNote: "sales/creditnotes",
-};
-
-/** The lines Dinero calculates VAT of; a text line has no amount. */
-export const countProductLines = ({ productLines }: DineroInvoice): number =>
-  productLines.filter((line) => line.lineType !== "Text").length;
-
-/** A sales account with the VAT its lines get. */
-export interface DineroAccountVat {
-  accountNumber: number;
-  name: string;
-  /** Null for an account without VAT. */
-  vatCode: string | null;
-  vatName: string | null;
-  /** Percent. */
-  rate: number;
-}
-
-/** ContactUpdateModel: a PUT replaces the contact, so all fields are sent. */
-const CONTACT_UPDATE_FIELDS = [
-  "externalReference",
-  "name",
-  "street",
-  "zipCode",
-  "city",
-  "countryKey",
-  "phone",
-  "email",
-  "webpage",
-  "attPerson",
-  "vatNumber",
-  "eanNumber",
-  "sENumber",
-  "pNumber",
-  "paymentConditionType",
-  "paymentConditionNumberOfDays",
-  "isPerson",
-  "isMember",
-  "memberNumber",
-  "useCvr",
-  "companyTypeKey",
-  "invoiceMailOutOptionKey",
-  "preferredInvoiceLanguageKey",
-  "preferredInvoiceCurrencyKey",
-] as const;
 
 // Source: Dinero swagger InvoiceLinesCreateModel
 // https://api.dinero.dk/openapi/v1/swagger.json
@@ -222,13 +161,6 @@ const CONTACT_FIELDS = [
   "isPerson",
 ] as const;
 
-/** Without `fields` Dinero answers only with number and name. */
-const ACCOUNT_FIELDS = "AccountNumber,Name,VatCode,Category,IsHidden";
-
-/** Without `fields` Dinero answers only with guid and name. */
-const PRODUCT_FIELDS =
-  "ProductGuid,Name,ProductNumber,BaseAmountValue,AccountNumber,Unit,ExternalReference";
-
 /** Dinero answers with PascalCase or the casing asked for in `fields`. */
 function lowerFirstKeys(raw: Record<string, unknown>): Record<string, unknown> {
   return Object.fromEntries(
@@ -289,13 +221,6 @@ export class DineroIntegration extends BaseIntegration {
     }
     this.apiKey = apiKey;
     this.organizationId = organizationId;
-  }
-
-  protected knownErrorText({ codes, texts }: ProviderError) {
-    return codes.includes("101") ||
-      texts.some((text) => /invalid vat ?number/i.test(text))
-      ? syncT("integrations.dinero.vatNumberRefused")
-      : undefined;
   }
 
   /** The Dinero organization (account) this client talks to. */
@@ -415,14 +340,13 @@ export class DineroIntegration extends BaseIntegration {
   async findDraftByReference(
     reference: string,
     contactGuid: string,
-    kind: DineroVoucherKind = "invoice",
-  ): Promise<DineroInvoice | null> {
+  ): Promise<(DineroInvoice & { totalExclVat?: number }) | null> {
     const params = new URLSearchParams({
       fields: "guid,externalReference,contactGuid,status",
       queryFilter: `ExternalReference eq '${reference.replace(/'/g, "")}'`,
     });
     const rows = await this.fetchWithRetry(
-      `${this.voucherUrl(kind)}?${params}`,
+      `${this.baseUrl}/${this.organizationId}/invoices?${params}`,
       { headers: this.getHeaders() },
       async (response) => {
         const data = await response.json();
@@ -441,117 +365,18 @@ export class DineroIntegration extends BaseIntegration {
           row.status === "Draft",
       );
     if (typeof match?.guid !== "string") return null;
-    return this.getVoucher(match.guid, kind);
-  }
-
-  private voucherUrl(kind: DineroVoucherKind): string {
-    return `${this.baseUrl}/${this.organizationId}/${VOUCHER_PATH[kind]}`;
-  }
-
-  /** An invoice or credit note with its lines and totals. */
-  async getVoucher(
-    guid: string,
-    kind: DineroVoucherKind,
-  ): Promise<DineroInvoice> {
     return this.fetchWithRetry(
-      `${this.voucherUrl(kind)}/${guid}`,
+      `${this.baseUrl}/${this.organizationId}/invoices/${match.guid}`,
       { headers: this.getHeaders() },
       async (response) => {
         const raw = lowerFirstKeys(await response.json());
         return {
           ...raw,
-          productLines: (Array.isArray(raw.productLines)
-            ? raw.productLines.map(lowerFirstKeys)
-            : []) as unknown,
-          guid,
+          guid: match.guid,
           timestamp: raw.timeStamp ?? raw.timestamp,
         } as DineroInvoice;
       },
     );
-  }
-
-  /** Deletes a voucher that is not booked yet. */
-  async deleteVoucher(guid: string, kind: DineroVoucherKind): Promise<void> {
-    await this.fetchWithRetry(
-      `${this.voucherUrl(kind)}/${guid}`,
-      { method: "DELETE", headers: this.getHeaders() },
-      async () => undefined,
-    );
-  }
-
-  /**
-   * Gives a contact another country and VAT number and keeps the rest. Dinero
-   * writes a foreign VAT number without its country prefix.
-   */
-  async moveContactAbroad(
-    contactGuid: string,
-    to: { countryKey: string; vatNumber?: string },
-  ): Promise<void> {
-    const url = `${this.baseUrl}/${this.organizationId}/contacts/${contactGuid}`;
-    const current = await this.fetchWithRetry(
-      url,
-      { headers: this.getHeaders() },
-      async (response) => lowerFirstKeys(await response.json()),
-    );
-    const contact = Object.fromEntries(
-      CONTACT_UPDATE_FIELDS.map((field) => [field, current[field]]),
-    );
-    await this.fetchWithRetry(
-      url,
-      {
-        method: "PUT",
-        headers: this.getHeaders(),
-        body: JSON.stringify({
-          ...contact,
-          isPerson: current.isPerson === true,
-          isMember: current.isMember === true,
-          useCvr: false,
-          countryKey: to.countryKey,
-          vatNumber: to.vatNumber ?? current.vatNumber,
-        }),
-      },
-      async () => undefined,
-    );
-  }
-
-  /** The visible sales accounts with the VAT code and rate of each. */
-  async getSalesAccountsWithVat(): Promise<DineroAccountVat[]> {
-    const org = `${this.baseUrl}/${this.organizationId}`;
-    const list = (url: string) =>
-      this.fetchWithRetry(
-        url,
-        { headers: this.getHeaders() },
-        async (response) => {
-          const data = await response.json();
-          return (Array.isArray(data) ? data : []).map(lowerFirstKeys);
-        },
-      );
-    const [accounts, vatTypes] = await Promise.all([
-      list(
-        `${org}/accounts/entry?${new URLSearchParams({ fields: ACCOUNT_FIELDS })}`,
-      ),
-      list(`${org}/vatTypes`),
-    ]);
-    return accounts.flatMap((account) => {
-      if (account.category !== "Turnover" || account.isHidden === true) {
-        return [];
-      }
-      const code = String(account.vatCode ?? "");
-      const vatCode = !code || code.toLowerCase() === "none" ? null : code;
-      const type = vatTypes.find((t) => t.vatCode === vatCode);
-      if (vatCode && typeof type?.vatRate !== "number") return [];
-      const rate = vatCode ? Number(type?.vatRate) : 0;
-      return [
-        {
-          accountNumber: Number(account.accountNumber),
-          name: String(account.name ?? ""),
-          vatCode,
-          vatName: type ? String(type.name ?? "") : null,
-          // Dinero answers 0.25 for 25 %; a whole percentage is read too.
-          rate: Math.round((rate <= 1 ? rate * 100 : rate) * 100) / 100,
-        },
-      ];
-    });
   }
 
   /**
@@ -620,7 +445,7 @@ export class DineroIntegration extends BaseIntegration {
    */
   async getAccounts(): Promise<DineroAccount[]> {
     return this.fetchWithRetry(
-      `${this.baseUrl}/${this.organizationId}/accounts/entry?${new URLSearchParams({ fields: ACCOUNT_FIELDS })}`,
+      `${this.baseUrl}/${this.organizationId}/accounts/entry`,
       { headers: this.getHeaders() },
       async (response) => {
         const data = (await response.json()) as Array<Record<string, unknown>>;
@@ -691,7 +516,7 @@ export class DineroIntegration extends BaseIntegration {
    */
   async getProducts(): Promise<DineroProduct[]> {
     return this.fetchWithRetry(
-      `${this.baseUrl}/${this.organizationId}/products?${new URLSearchParams({ page: "0", pageSize: "1000", fields: PRODUCT_FIELDS })}`,
+      `${this.baseUrl}/${this.organizationId}/products?page=0&pageSize=1000`,
       { headers: this.getHeaders() },
       async (response) => {
         const data = (await response.json()) as {
@@ -724,12 +549,9 @@ export class DineroIntegration extends BaseIntegration {
    * and merge back onto the input payload so callers can still see the
    * description/productLines they sent.
    */
-  async createInvoice(
-    invoice: DineroInvoice,
-    kind: DineroVoucherKind = "invoice",
-  ): Promise<DineroInvoice> {
+  async createInvoice(invoice: DineroInvoice): Promise<DineroInvoice> {
     return this.fetchWithRetry(
-      this.voucherUrl(kind),
+      `${this.baseUrl}/${this.organizationId}/invoices`,
       {
         method: "POST",
         headers: this.getHeaders(),
@@ -764,62 +586,40 @@ export class DineroIntegration extends BaseIntegration {
   }
 
   /**
-   * Get invoice status (for syncing payment status). `Status` is only Draft or
-   * Booked; payment is in `PaymentStatus`. A missing or unknown value is never
-   * read as paid. The invoice has no remaining amount, so it is only looked up
-   * for an invoice whose total Dinero rounded apart from ours, where the
-   * difference can stay open.
+   * Get a single invoice by GUID
+   */
+  async getInvoice(invoiceGuid: string): Promise<DineroInvoice> {
+    return this.fetchWithRetry(
+      `${this.baseUrl}/${this.organizationId}/invoices/${invoiceGuid}`,
+      { headers: this.getHeaders() },
+      async (response) => {
+        const raw = await response.json();
+        return {
+          ...raw,
+          status: raw.Status ?? raw.status,
+          paymentStatus: raw.PaymentStatus ?? raw.paymentStatus,
+          totalInclVat: raw.TotalInclVat ?? raw.totalInclVat,
+          currency: raw.Currency ?? raw.currency,
+        };
+      },
+    );
+  }
+
+  /**
+   * Get invoice status (for syncing payment status). Dinero has no remaining
+   * amount, and `Status` is only Draft or Booked; payment is in
+   * `PaymentStatus`. A missing or unknown value is never read as paid.
    */
   async getInvoiceStatus(
     invoiceGuid: string,
-    kind: DineroVoucherKind = "invoice",
-    invoiced?: InvoicedAmount,
   ): Promise<{ status: string; isPaid: boolean }> {
-    const invoice = await this.getVoucher(invoiceGuid, kind);
-    const rounding =
-      kind === "invoice" && invoiced && invoice.status === "Booked"
-        ? bookedRounding(
-            invoiced,
-            invoice.totalInclVat,
-            dineroRoundingLimit(countProductLines(invoice)),
-          )
-        : 0;
+    const invoice = await this.getInvoice(invoiceGuid);
     return {
       status: invoice.status || "Draft",
       isPaid:
         invoice.paymentStatus === "Paid" ||
-        // The API answers "Overpaid"; its documentation says "OverPaid".
-        invoice.paymentStatus?.toLowerCase() === "overpaid" ||
-        (rounding !== 0 &&
-          isPaidButRounding(
-            rounding,
-            await this.getRemainingAmount(invoiceGuid),
-          )),
+        invoice.paymentStatus === "OverPaid",
     };
-  }
-
-  /** What is still to be paid; undefined when Dinero does not say. */
-  private async getRemainingAmount(
-    invoiceGuid: string,
-  ): Promise<number | undefined> {
-    try {
-      return await this.fetchWithRetry(
-        `${this.baseUrl.replace(/\/v1$/, "/v2")}/${this.organizationId}/invoices/${invoiceGuid}/payments`,
-        { headers: this.getHeaders() },
-        async (response) => {
-          const { remainingAmount } = lowerFirstKeys(await response.json());
-          return typeof remainingAmount === "number"
-            ? remainingAmount
-            : undefined;
-        },
-      );
-    } catch (error) {
-      // The invoice exists; a 404 here must not release its link.
-      if (error instanceof IntegrationError && error.statusCode === 404) {
-        return undefined;
-      }
-      throw error;
-    }
   }
 
   /**
@@ -829,10 +629,9 @@ export class DineroIntegration extends BaseIntegration {
   async bookInvoice(
     invoiceGuid: string,
     timestamp: string,
-    kind: DineroVoucherKind = "invoice",
   ): Promise<DineroInvoice> {
     return this.fetchWithRetry(
-      `${this.voucherUrl(kind)}/${invoiceGuid}/book`,
+      `${this.baseUrl}/${this.organizationId}/invoices/${invoiceGuid}/book`,
       {
         method: "POST",
         headers: this.getHeaders(),
@@ -858,10 +657,9 @@ export class DineroIntegration extends BaseIntegration {
     email: string,
     subject?: string,
     message?: string,
-    kind: DineroVoucherKind = "invoice",
   ): Promise<void> {
     await this.fetchWithRetry(
-      `${this.voucherUrl(kind)}/${invoiceGuid}/email`,
+      `${this.baseUrl}/${this.organizationId}/invoices/${invoiceGuid}/email`,
       {
         method: "POST",
         headers: this.getHeaders(),
@@ -899,25 +697,20 @@ export function convertToDineroContact(client: {
   city?: string;
   postalCode?: string;
   cvrNumber?: string;
-  /** Set for a client abroad; `vatNumber` is without the country prefix. */
-  foreign?: { country: string; vatNumber: string | null } | null;
 }): DineroContact {
-  const vatNumber = client.foreign
-    ? (client.foreign.vatNumber ?? undefined)
-    : client.cvrNumber;
   return {
     externalReference: client.id,
     name: client.name,
     street: client.address,
     zipCode: client.postalCode,
     city: client.city,
-    countryKey: client.foreign?.country ?? "DK",
+    countryKey: "DK",
     phone: client.phone,
     email: client.email,
-    vatNumber,
+    vatNumber: client.cvrNumber,
     isPerson: !client.cvrNumber,
     isMember: false,
-    useCvr: !client.foreign && Boolean(client.cvrNumber),
+    useCvr: Boolean(client.cvrNumber),
     paymentConditionType: "Netto",
     paymentConditionNumberOfDays: 14, // 14 days payment terms
   };

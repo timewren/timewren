@@ -154,43 +154,6 @@ export function providerInvoiceLines<E extends ProviderEntry>(
   return result;
 }
 
-type LineText = Pick<ProviderLine, "description" | "quantity" | "unitPrice">;
-
-/** A line of a booked invoice, with the product or account it was booked on. */
-export interface BookedLine<T> extends LineText {
-  place: T | null | undefined;
-}
-
-/**
- * The place each line of a credit note had on the booked invoice. An invoice
- * with one place decides for every line. With several, a line gets the place of
- * the booked lines with the same text, or among those with the same size. Null
- * when that does not leave exactly one place.
- */
-export function creditedPlaces<T>(
-  lines: LineText[],
-  booked: BookedLine<T>[],
-): (T | null)[] {
-  const onlyPlace = (among: BookedLine<T>[]) => {
-    const places = new Set(among.flatMap((line) => line.place ?? []));
-    return places.size === 1 ? ([...places][0] as T) : null;
-  };
-  const text = (line: LineText) =>
-    (line.description ?? "").replace(/\s+/g, " ").trim();
-  // A credit note has the opposite sign on the price or the quantity.
-  const size = (line: LineText) =>
-    round2(Math.abs(line.quantity * line.unitPrice));
-
-  const place = onlyPlace(booked);
-  if (place !== null) return lines.map(() => place);
-  return lines.map((line) => {
-    const same = booked.filter((b) => text(b) === text(line));
-    return (
-      onlyPlace(same) ?? onlyPlace(same.filter((b) => size(b) === size(line)))
-    );
-  });
-}
-
 /**
  * Format decimal hours as readable Danish string: "1 t, 24 min, 30 sek"
  * Omits zero-value parts (e.g. "2 t" instead of "2 t, 0 min, 0 sek")

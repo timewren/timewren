@@ -1,7 +1,6 @@
 import type { inferRouterOutputs } from "@trpc/server";
 import { guardedRouter } from "../module-guard";
 import { mergeRouters, router } from "../trpc";
-import { accountingVatRouter } from "./accounting-vat";
 import { activityRouter } from "./activity";
 import { activityTypesRouter } from "./activityTypes";
 import { adminRouter } from "./admin";
@@ -86,7 +85,6 @@ import { vatRouter } from "./vat";
 import { webhooksRouter } from "./webhooks";
 
 export const appRouter = router({
-  accountingVat: guardedRouter("integrations", accountingVatRouter),
   activity: activityRouter,
   activityTypes: activityTypesRouter,
   aluntaKlippekort: guardedRouter("klippekort", aluntaKlippekortRouter),

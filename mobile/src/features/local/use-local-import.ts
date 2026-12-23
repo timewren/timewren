@@ -5,7 +5,7 @@ import { queryClient } from '~/lib/api/provider';
 import { isTRPCClientError } from '~/lib/api/trpc';
 import { translate } from '~/lib/i18n';
 import { destinationChanged, openImportDestination } from './import-destination';
-import { matchByName, toTimeCreateInput } from './local-logic';
+import { atLeastMinEntry, matchByName, toTimeCreateInput } from './local-logic';
 import { localStore } from './local-store';
 
 type Progress = { done: number; total: number };
@@ -16,13 +16,16 @@ let importing = false;
  * Overfører lokale data til den loggede konto: tags → kunder → projekter → poster.
  * Genbruger eksisterende server-objekter med samme navn og husker server-id'er
  * undervejs, så et afbrudt forløb (fx netværksfejl) kan genoptages uden dubletter.
+ *
+ * `timerEndAt` er brugerens rettede sluttid for en kørende timer; uden den gemmes
+ * hele tiden. Skærmen spørger først, når sessionen er lang (#89).
  */
-export async function runImport(onProgress: (p: Progress) => void) {
+export async function runImport(onProgress: (p: Progress) => void, timerEndAt?: Date) {
   if (importing)
     return false;
   importing = true;
   try {
-    await importLocalData(onProgress);
+    await importLocalData(onProgress, timerEndAt);
     return true;
   }
   finally {
@@ -60,12 +63,12 @@ function hasChanged(data: LocalData, current: LocalData) {
     || current.projects !== data.projects || current.clients !== data.clients || current.timer !== data.timer;
 }
 
-async function importLocalData(onProgress: (p: Progress) => void) {
+async function importLocalData(onProgress: (p: Progress) => void, timerEndAt?: Date) {
   const { client, call, check, orgId } = await openImportDestination();
   const s = localStore();
   // En kørende timer gemmes som post først, så den kommer med.
   if (s.timer)
-    s.stopTimer();
+    s.stopTimer(timerEndAt && atLeastMinEntry(s.timer.startedAt, timerEndAt));
 
   const data = localStore();
   const total = data.tags.length + data.clients.length + data.projects.length + data.entries.length;
@@ -174,13 +177,13 @@ export function useLocalImport() {
   const [error, setError] = React.useState<unknown>(null);
   const [running, setRunning] = React.useState(false);
 
-  const start = React.useCallback(async () => {
+  const start = React.useCallback(async (timerEndAt?: Date) => {
     if (importing)
       return false;
     setRunning(true);
     setError(null);
     try {
-      return await runImport(setProgress);
+      return await runImport(setProgress, timerEndAt);
     }
     catch (e) {
       setError(e);

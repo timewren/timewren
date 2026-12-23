@@ -18,7 +18,6 @@ import {
 } from "@/lib/db/schema";
 import { encrypt } from "@/lib/utils/encryption";
 import { type Account, seedAccount, webCaller } from "../ext/__tests__/fixture";
-import { registerForVat, withReadBack } from "./provider-read-back";
 
 const enabled = process.env.TT_DB_TESTS === "1";
 process.env.ENCRYPTION_KEY ??= "a".repeat(64);
@@ -110,7 +109,6 @@ async function seedInvoice(acc: Account, clientId: string, amount = "1000") {
 
 async function seedWorld() {
   const acc = await seedAccount();
-  await registerForVat(acc);
   await db
     .update(users)
     .set({ billyApiKey: encrypt("billy-test-key") } as never)
@@ -196,7 +194,7 @@ describe.skipIf(!enabled)(
       billy.sendMode = "ok";
       billy.delayMs = 150;
       billy.onSend = undefined;
-      vi.stubGlobal("fetch", vi.fn(withReadBack(fakeBilly)));
+      vi.stubGlobal("fetch", vi.fn(fakeBilly));
       vi.spyOn(console, "warn").mockImplementation(() => {});
       vi.spyOn(console, "error").mockImplementation(() => {});
     });
@@ -468,5 +466,25 @@ describe.skipIf(!enabled)(
       expect(results.filter((r) => r.status === "rejected")).toEqual([]);
       expect(billy.sends).toBe(25);
     }, 120_000);
+
+    it("en faktura med omvendt betalingspligt sendes ikke via Billy, der ville lægge moms på (#1359)", async () => {
+      const { acc, client } = await seedWorld();
+      const invoice = await seedInvoice(acc, client.id);
+      await db
+        .update(invoices)
+        .set({ vatTreatment: "reverse_charge" } as never)
+        .where(eq(invoices.id, invoice.id));
+      const expected = await reviewOf(acc, invoice.id);
+
+      const err = await errorOf(
+        webCaller(acc).integrations.exportInvoiceToBilly(
+          sendInput(invoice.id, expected),
+        ),
+      );
+      expect(err.code).toBe("BAD_REQUEST");
+      expect(err.message).toContain("omvendt betalingspligt");
+      expect(billy.creates).toBe(0);
+      expect(billy.sends).toBe(0);
+    });
   },
 );

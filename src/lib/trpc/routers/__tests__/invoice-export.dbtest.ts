@@ -19,7 +19,6 @@ import {
 } from "@/lib/db/schema";
 import { encrypt } from "@/lib/utils/encryption";
 import { type Account, seedAccount, webCaller } from "../ext/__tests__/fixture";
-import { registerForVat, withReadBack } from "./provider-read-back";
 
 const enabled = process.env.TT_DB_TESTS === "1";
 process.env.ENCRYPTION_KEY ??= "a".repeat(64);
@@ -73,7 +72,7 @@ const DEFAULTS: [RegExp, unknown][] = [
   [/^POST \/invoices\/booked$/, { bookedInvoiceNumber: 9001 }],
 ];
 
-async function fakeProvider(url: string, init?: RequestInit) {
+async function fakeProvider(url: string | URL, init?: RequestInit) {
   const { pathname } = new URL(String(url));
   const method = (init?.method ?? "GET").toUpperCase();
   const key = `${method} ${pathname}`;
@@ -168,7 +167,6 @@ const PROVIDERS: Record<
 
 async function seedWorld(opts: { entries?: boolean; linked?: boolean } = {}) {
   const acc = await seedAccount();
-  await registerForVat(acc);
   const own = { userId: acc.userId, organizationId: acc.orgId };
   await db
     .update(users)
@@ -289,7 +287,7 @@ describe.skipIf(!enabled)("invoice exports", () => {
   beforeEach(() => {
     requests.length = 0;
     overrides = {};
-    vi.stubGlobal("fetch", vi.fn(withReadBack(fakeProvider)));
+    vi.stubGlobal("fetch", vi.fn(fakeProvider));
     for (const level of ["log", "warn", "error"] as const) {
       vi.spyOn(console, level).mockImplementation(() => {});
     }

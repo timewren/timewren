@@ -214,7 +214,6 @@
       "alreadyExported": "Allerede eksporteret",
       "unknownClient": "Ukendt kunde",
       "invoiceNumber": "Faktura #{number}",
-      "creditNoteNumber": "Kreditnota #{number}",
       "exporting": "Eksporterer...",
       "exportTo": "Eksporter til {target}",
       "tip1": "Kunder med CVR-nummer matcher automatisk eksisterende kontakter",

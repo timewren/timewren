@@ -48,7 +48,7 @@ const STEPS = [
 const FAQ = [
   {
     question: "Kan jeg prøve tidsregistreringen gratis?",
-    answer: `Ja. TimeTrack er gratis for op til ${FREE_MAX_SEATS} brugere med ${FREE_MAX_ACTIVE_CLIENTS} kunder. Virksomheder med ansatte kan vælge planen Virksomhed til ${PLAN_PRICES.virksomhed.price} ekskl. moms, ${PLAN_PRICES.virksomhed.extra}.`,
+    answer: `Ja. TimeTrack er gratis for op til ${FREE_MAX_SEATS} brugere med ${FREE_MAX_ACTIVE_CLIENTS} kunder. Virksomheder med ansatte kan vælge planen Virksomhed til ${PLAN_PRICES.virksomhed.price} ekskl. moms.`,
   },
   {
     question: "Er det TimeTrack, der opbevarer registreringerne i 5 år?",
@@ -120,7 +120,7 @@ export default function TidsregistreringPage() {
         },
       ]}
       ctaTitle="Prøv tidsregistrering gratis"
-      ctaSubtitle={`Start gratis for op til ${FREE_MAX_SEATS} brugere. Virksomheder med ansatte betaler ${PLAN_PRICES.virksomhed.price} (${PLAN_PRICES.virksomhed.extra}) ekskl. moms, uden oprettelsesgebyr.`}
+      ctaSubtitle={`Start gratis for op til ${FREE_MAX_SEATS} brugere. Virksomheder med ansatte betaler ${PLAN_PRICES.virksomhed.price} ekskl. moms, uden oprettelsesgebyr.`}
     >
       <section className={mk.section}>
         <div className={mk.wrap}>
@@ -229,8 +229,8 @@ export default function TidsregistreringPage() {
               </Link>{" "}
               har check ind og ud, ferie, fravær, flex, godkendelser og
               løneksport, og medarbejderne kan registrere fra app, browser og
-              desktop. Det koster {PLAN_PRICES.virksomhed.price} ekskl. moms,{" "}
-              {PLAN_PRICES.virksomhed.extra}. Database og backup i EU.
+              desktop. Det koster {PLAN_PRICES.virksomhed.price} ekskl. moms.
+              Database og backup i EU.
             </p>
           </div>
         </div>

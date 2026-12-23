@@ -37,3 +37,14 @@ export const PLAY_STORE_URL = links.playStore;
 export function storeUrl(os: string): string {
   return os === 'ios' ? APP_STORE_URL : PLAY_STORE_URL;
 }
+
+/**
+ * Adresser til "Bedøm appen" i den rækkefølge, de skal prøves: butiksappen først, så websiden
+ * (fx en simulator uden App Store eller en Android-telefon uden Google Play).
+ */
+export function reviewUrls(b: Brand, os: string): string[] {
+  const { appStore, playStore } = brandLinks(b);
+  return os === 'ios'
+    ? [`itms-apps://apps.apple.com/app/id${b.appStoreId}?action=write-review`, `${appStore}?action=write-review`]
+    : [`market://details?id=${b.androidPackage}`, playStore];
+}

@@ -4,12 +4,18 @@
  * så rapporter fra app og web lander ens i /admin/feedback.
  */
 
+import Env from 'env';
+import { brand, timewrenBrand } from '~/features/server/server-config';
+
 export type ConsoleEntry = { ts: string; level: 'error' | 'warn'; message: string };
 
 export const CONSOLE_BUFFER_SIZE = 30;
 const MAX_MESSAGE = 600;
 
 const LEADING_SLASH = /^\//;
+
+/** APP_VARIANT findes ikke i den kørende app, så Env kender kun TimeTracks scheme. */
+const APP_SCHEME = timewrenBrand?.scheme ?? Env.EXPO_PUBLIC_SCHEME;
 
 /** Server-grænsen er 2 MB binært ≈ 2,8 MB base64 — hold os et stykke under. */
 export const MAX_SCREENSHOT_BASE64 = 2_700_000;
@@ -53,12 +59,12 @@ export type ContextInput = {
   notes: readonly string[];
 };
 
-/** Kontekst i web's format. `url` er app-ruten, fx "timetrack://local/stats". */
+/** Kontekst i web's format. `url` er app-ruten med brandets scheme, fx "timetrack://local/stats". */
 export function buildContext(i: ContextInput) {
   return {
-    url: `timetrack://${i.route.replace(LEADING_SLASH, '')}`.slice(0, 500),
+    url: `${APP_SCHEME}://${i.route.replace(LEADING_SLASH, '')}`.slice(0, 500),
     viewport: `${Math.round(i.width)}x${Math.round(i.height)}`,
-    userAgent: `TimeTrack-app ${i.platform} ${i.osVersion}`.slice(0, 500),
+    userAgent: `${brand.name}-app ${i.platform} ${i.osVersion}`.slice(0, 500),
     appVersion: i.appVersion.slice(0, 100),
     language: i.language?.slice(0, 35),
     timezone: i.timezone?.slice(0, 64),

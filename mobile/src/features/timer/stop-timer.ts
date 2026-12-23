@@ -1,3 +1,4 @@
+import type { SessionRef } from './long-session';
 import type { TimerPersisted } from './timer-logic';
 import type { StopResult } from './timer-service';
 import type { Capabilities } from '~/features/capabilities/use-capabilities';
@@ -12,6 +13,7 @@ import { formatHours } from '~/lib/format';
 import { translate } from '~/lib/i18n';
 import { captureError } from '~/lib/monitoring';
 import { showMessage } from '~/lib/notify';
+import { clampEndAt, isSessionRef } from './long-session';
 import { withStopLock } from './stop-lock';
 import { computeElapsedSeconds, isLocalOnly, isTimerRunning, journalCoversSession, resolveStopMoment } from './timer-logic';
 import { getPendingStop, recoverPendingStop, setPendingStop } from './timer-recovery';
@@ -34,6 +36,16 @@ export type StopDeps = {
   invalidate?: () => void;
   /** Uden denne køres standard-afstemningen; springes over når offline. */
   reconcile?: () => Promise<void>;
+  /**
+   * Brugerens rettede sluttidspunkt for en lang session (#89). Holdes inden
+   * for [start, nu]. Uden den er stop-øjeblikket nu, som altid.
+   */
+  endAt?: Date;
+  /**
+   * Den session, brugeren svarede om (#89). Er timeren skiftet til en anden
+   * session, mens spørgsmålet stod åbent, stoppes intet: svaret gjaldt ikke den.
+   */
+  session?: SessionRef;
 };
 
 const INVALIDATE_PATHS = [['time'], ['prepaid'], ['timerSync']] as const;
@@ -112,19 +124,26 @@ async function runStop(deps: StopDeps): Promise<boolean> {
   const snapshot = getTimerState();
   if (!isTimerRunning(snapshot))
     return false;
+  if (deps.session && !isSessionRef(deps.session, snapshot)) {
+    showMessage({ message: translate('timer.long.changed'), type: 'warning' });
+    return false;
+  }
   // Ét stop-øjeblik for hele kæden: det er `endTime` på posten, og nøglen
   // `findSavedEntry` matcher på. Ligger der allerede en journal for DENNE
   // session, genbruges dens tidspunkt, så et gentaget stop rammer den samme
-  // post i stedet for at lave en ny.
+  // post i stedet for at lave en ny. Det gælder også et rettet sluttidspunkt
+  // (#89): journalen vinder, for det er dens øjeblik, en evt. gemt post bærer.
   const pending = getPendingStop();
-  const now = resolveStopMoment(pending, snapshot, new Date());
+  const wallClock = new Date();
+  const requested = deps.endAt ? clampEndAt(snapshot, deps.endAt, wallClock) : wallClock;
+  const now = resolveStopMoment(pending, snapshot, requested);
   // Beviset for at et stopping-intent på serveren er VORT — kun en journal for
   // DENNE session tæller. Skelnes der ikke, overtager mobilen web'ens stop, for
   // begge sender `source: 'web'`, og samme time gemmes to gange. Læses FØR den
   // egen journal skrives, ellers ville ethvert stop tro, at det var et genkald.
   const ownClaim = journalCoversSession(pending, snapshot);
   // Beregnes i stop-øjeblikket — ingen ticker, så skærmen ikke gen-renderes hvert sekund.
-  const failedText = () => translate('timer.save_failed', { hours: formatHours(computeElapsedSeconds(snapshot) / 3600) });
+  const failedText = () => translate('timer.save_failed', { hours: formatHours(computeElapsedSeconds(snapshot, now.getTime()) / 3600) });
   // Også online, når sessionens start stadig ligger i køen (#703): så skal
   // stoppet bag starten i køen — ellers gemmes posten først, og starten
   // afspilles bagefter som en timer, ingen stopper.

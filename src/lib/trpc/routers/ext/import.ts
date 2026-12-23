@@ -5,7 +5,6 @@ import { z } from "zod";
 import { st, tr } from "@/i18n/server-text";
 import { orglessForbiddenMessage } from "@/lib/auth/orgless";
 import { clientLimitMessage } from "@/lib/billing/plan-limits";
-import { upgradeUrl } from "@/lib/billing/upgrade-url";
 import {
   clients,
   companyProfiles,
@@ -17,7 +16,6 @@ import {
 import { sumMoney } from "@/lib/format";
 import { storedLineAmount } from "@/lib/invoices/line-amount";
 import { publishDataChanged } from "@/lib/realtime";
-import { upgradeUrlOf } from "../../app-code";
 import { router } from "../../trpc";
 import { markEntriesBilled } from "../invoices";
 import {
@@ -228,8 +226,6 @@ interface ImportError {
   entity: Entity;
   localId: string;
   message: string;
-  /** Sat når planens kundeloft er nået: link til abonnementssiden. */
-  upgradeUrl?: string;
 }
 
 const MAX_ERRORS = 200;
@@ -243,7 +239,6 @@ class ImportRun {
   readonly report: Record<Entity, EntityReport>;
   readonly errors: ImportError[] = [];
   errorCount = 0;
-  upgradeUrl: string | undefined;
 
   constructor(
     readonly ctx: {
@@ -279,18 +274,12 @@ class ImportRun {
     }
   }
 
-  fail(entity: Entity, id: string, message: string, link?: string | null) {
+  fail(entity: Entity, id: string, message: string) {
     this.report[entity].failed += 1;
     this.errorCount += 1;
     if (this.errors.length < MAX_ERRORS) {
-      this.errors.push({
-        entity,
-        localId: id,
-        message,
-        ...(link && { upgradeUrl: link }),
-      });
+      this.errors.push({ entity, localId: id, message });
     }
-    if (link) this.upgradeUrl = link;
   }
 
   /**
@@ -316,7 +305,7 @@ class ImportRun {
     entity: Entity,
     id: string,
     create: () => Promise<string>,
-    blocked?: string | { message: string; upgradeUrl: string } | null,
+    blocked?: string | null,
     followUp?: (serverId: string) => Promise<unknown>,
   ): Promise<void> {
     const rep = this.report[entity];
@@ -330,8 +319,7 @@ class ImportRun {
       return;
     }
     if (blocked) {
-      if (typeof blocked === "string") this.fail(entity, id, blocked);
-      else this.fail(entity, id, blocked.message, blocked.upgradeUrl);
+      this.fail(entity, id, blocked);
       return;
     }
     if (this.dryRun) {
@@ -343,7 +331,7 @@ class ImportRun {
     try {
       serverId = await this.remember(entity, id, await create());
     } catch (err) {
-      this.fail(entity, id, errorMessage(err), upgradeUrlOf(err));
+      this.fail(entity, id, errorMessage(err));
       return;
     }
     this.ids[entity].set(id, serverId);
@@ -507,13 +495,9 @@ async function runImport(
     (a, b) => Number(!a.isArchived) - Number(!b.isArchived),
   );
   for (const c of clientsSorted) {
-    let blocked: { message: string; upgradeUrl: string } | null = null;
+    let blocked: string | null = null;
     if (run.dryRun && !run.ids.client.has(c.localId)) {
-      if (activeCapacity <= 0)
-        blocked = {
-          message: clientLimitMessage(tier),
-          upgradeUrl: await upgradeUrl(),
-        };
+      if (activeCapacity <= 0) blocked = clientLimitMessage(tier);
       else if (!c.isArchived) activeCapacity -= 1;
     }
     await run.one(
@@ -847,8 +831,6 @@ async function runImport(
     errorCount: run.errorCount,
     /** De første 200 fejl. */
     errors: run.errors,
-    /** Sat når mindst ét element blev afvist af planens kundeloft. */
-    ...(run.upgradeUrl && { upgradeUrl: run.upgradeUrl }),
     /** Lokalt id → server-id for elementerne i dette kald (ikke ved dry-run). */
     ids: {
       clients: ids("client", input.clients),

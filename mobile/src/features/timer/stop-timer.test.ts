@@ -435,3 +435,74 @@ describe('forældet lokal session (stoppet/skiftet på en anden enhed)', () => {
     expect(mockActions.replace).toHaveBeenCalledWith({ startTime: null });
   });
 });
+
+describe('rettet sluttidspunkt ved en lang session (#89)', () => {
+  // Sessionen startede 29/9 kl. 08 (UTC) og blev glemt natten over.
+  const NOW = new Date('2026-09-30T06:00:00.000Z');
+  const END = new Date('2026-09-29T16:00:00.000Z');
+
+  beforeEach(() => {
+    jest.useFakeTimers({ doNotFake: ['nextTick', 'setImmediate', 'queueMicrotask'] });
+    jest.setSystemTime(NOW);
+  });
+  afterEach(() => jest.useRealTimers());
+
+  function sentNow(): string | undefined {
+    const [, opts] = (stopTimerOnServer as jest.Mock).mock.calls[0] as [unknown, { now?: Date }];
+    return opts.now?.toISOString();
+  }
+
+  it('gemmer hele tiden, når der ikke er valgt et sluttidspunkt', async () => {
+    await stopTimerNow();
+    expect(sentNow()).toBe(NOW.toISOString());
+  });
+
+  it('sender det valgte sluttidspunkt gennem den samme kæde og journal', async () => {
+    expect(await stopTimerNow({ endAt: END })).toBe(true);
+    expect(sentNow()).toBe(END.toISOString());
+    // Journalen bærer det rettede øjeblik, så et genkald finder samme post.
+    expect(setPendingStop).toHaveBeenCalledWith(expect.objectContaining({ stoppedAt: END.toISOString() }));
+  });
+
+  it('holder sluttidspunktet inden for sessionen', async () => {
+    await stopTimerNow({ endAt: new Date('2026-09-29T06:00:00.000Z') });
+    // Tidligst ét minut efter start (08:00): serveren afviser slut lig start.
+    expect(sentNow()).toBe('2026-09-29T08:01:00.000Z');
+    jest.clearAllMocks();
+    setTimer();
+    await stopTimerNow({ endAt: new Date('2026-10-01T00:00:00.000Z') });
+    expect(sentNow()).toBe(NOW.toISOString());
+  });
+
+  it('lader journalen vinde over et nyt valg, så et gentaget stop ikke dobbeltfakturerer', async () => {
+    mockJournal.current = { stoppedAt: '2026-09-29T17:00:00.000Z', state: { startTime: '2026-09-29T08:00:00.000Z' } };
+    await stopTimerNow({ endAt: END });
+    expect(sentNow()).toBe('2026-09-29T17:00:00.000Z');
+  });
+
+  it('lægger det rettede sluttidspunkt i køen ved stop uden net', async () => {
+    (isOffline as jest.Mock).mockReturnValue(true);
+    expect(await stopTimerNow({ endAt: END })).toBe(true);
+    expect(stopTimerOnServer).not.toHaveBeenCalled();
+    expect(queueTimerStop).toHaveBeenCalledWith(expect.anything(), 'timer.default_description', { now: END });
+  });
+
+  it('stopper intet, når svaret gjaldt en anden session end den kørende', async () => {
+    // Arket blev åbnet for sessionen kl. 07; web har siden startet en ny kl. 08.
+    expect(await stopTimerNow({ endAt: END, session: { startTime: '2026-09-29T07:00:00.000Z', sessionId: null } })).toBe(false);
+    expect(stopTimerOnServer).not.toHaveBeenCalled();
+    expect(queueTimerStop).not.toHaveBeenCalled();
+    expect(setPendingStop).not.toHaveBeenCalled();
+  });
+
+  it('stopper, når svaret gjaldt den kørende session', async () => {
+    expect(await stopTimerNow({ endAt: END, session: { startTime: '2026-09-29T08:00:00.000Z', sessionId: null } })).toBe(true);
+    expect(sentNow()).toBe(END.toISOString());
+  });
+
+  it('bruger det rettede sluttidspunkt for en session startet uden net', async () => {
+    setTimer({ pendingSync: true });
+    await stopTimerNow({ endAt: END });
+    expect(saveLocalOnlyTimer).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ now: END }));
+  });
+});

@@ -6,6 +6,7 @@ import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { Suspense, useEffect, useState } from "react";
 import { BrandLogo as Logo, useBrand } from "@/components/BrandContext";
+import { OAuthSignupTracker } from "@/components/OAuthSignupTracker";
 import { authClient, signOut, useSession } from "@/lib/auth-client";
 
 function AcceptInvitationContent() {
@@ -244,6 +245,7 @@ export default function AcceptInvitationPage() {
         </div>
       }
     >
+      <OAuthSignupTracker />
       <AcceptInvitationContent />
     </Suspense>
   );

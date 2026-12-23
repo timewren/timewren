@@ -593,6 +593,32 @@ async fn invoices(repo: &dyn Repository, _: &FakeClock) {
     assert!(repo.save_invoice_lines(&inv.id, vec![]).await.unwrap_err().is_definite_rejection());
 }
 
+/// En post kan kun faktureres én gang og kun til sin egen kunde. Er én af de
+/// valgte ugyldig, oprettes intet, og de øvrige forbliver åbne.
+async fn entry_is_invoiced_only_once(repo: &dyn Repository, _: &FakeClock) {
+    let c = new_client(repo, "Kunde", Some("500")).await;
+    let other = new_client(repo, "Anden kunde", Some("900")).await;
+    let mut ids = Vec::new();
+    for (client, desc) in [(&c, "Faktureret"), (&c, "Åben"), (&other, "Andens")] {
+        let e = NewTimeEntry { client_id: Some(client.id.clone()), ..entry(desc, "1") };
+        ids.push(repo.create_entry(e).await.unwrap().entry.id);
+    }
+    let draft = |picked: &[usize]| NewInvoiceDraft {
+        client_id: c.id.clone(),
+        time_entry_ids: picked.iter().map(|i| ids[*i].clone()).collect(),
+        ..Default::default()
+    };
+    repo.create_invoice_draft(draft(&[0])).await.unwrap();
+    for picked in [&[0][..], &[0, 1], &[1, 2]] {
+        let err = repo.create_invoice_draft(draft(picked)).await.unwrap_err();
+        assert!(err.is_definite_rejection(), "{picked:?}: {err:?}");
+    }
+    assert_eq!(repo.list_invoices().await.unwrap().len(), 1);
+    let open = |v: Vec<TimeEntry>| v.into_iter().map(|e| e.id).collect::<Vec<_>>();
+    assert_eq!(open(repo.uninvoiced_entries(&c.id).await.unwrap()), [ids[1].clone()]);
+    assert_eq!(open(repo.uninvoiced_entries(&other.id).await.unwrap()), [ids[2].clone()]);
+}
+
 async fn reports(repo: &dyn Repository, _: &FakeClock) {
     let a = new_client(repo, "Alfa", Some("1000")).await;
     let b = new_client(repo, "Beta", Some("500")).await;
@@ -796,6 +822,7 @@ contract!(
     tasks,
     invoices,
     invoice_line_removed_releases_entry,
+    entry_is_invoiced_only_once,
     reports,
     rules,
     client_domains_and_site_mappings,

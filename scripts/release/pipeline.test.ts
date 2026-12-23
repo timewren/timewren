@@ -4,10 +4,8 @@ import { describe, expect, it } from "vitest";
 
 // Binds the release gates together: a job that is removed from a `needs` list
 // would otherwise disappear without anything turning red. The workflows are
-// not part of the public repository, so the test is skipped there. The public
-// repository has a ci.yml of its own, so checks.yml tells the two apart.
+// not part of the public repository, so the test is skipped there.
 const file = ".github/workflows/ci.yml";
-const isReleaseRepo = existsSync(".github/workflows/checks.yml");
 
 /** Text of each job in the workflow, by job id. */
 function readJobs() {
@@ -18,8 +16,8 @@ function readJobs() {
   return jobs;
 }
 
-describe.skipIf(!isReleaseRepo)("release pipeline (ci.yml)", () => {
-  const jobs = isReleaseRepo ? readJobs() : {};
+describe.skipIf(!existsSync(file))("release pipeline (ci.yml)", () => {
+  const jobs = existsSync(file) ? readJobs() : {};
   const needs = (job: string) =>
     (/^ {4}needs: \[?([^\]\n]*)\]?$/m.exec(jobs[job] ?? "")?.[1] ?? "")
       .split(",")

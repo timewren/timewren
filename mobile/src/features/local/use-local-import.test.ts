@@ -352,6 +352,17 @@ describe('importdestination', () => {
     expect(localStore().importDestination?.userId).toBe('user-a');
   });
 
+  it('gemmer en kørende timer til den valgte sluttid, og beholder den hvis kontoen ikke kan nås', async () => {
+    localStore().startTimer(new Date('2026-09-29T16:00:00.000Z'));
+    const endAt = new Date('2026-09-29T20:00:00.000Z');
+    mockApi.profile.mockRejectedValueOnce(new Error('netværk'));
+    await expect(runImport(() => {}, endAt)).rejects.toThrow('netværk');
+    expect(localStore().timer).not.toBeNull();
+
+    await runImport(() => {}, endAt);
+    expect(mockApi.timeCreate).toHaveBeenLastCalledWith(expect.objectContaining({ endTime: endAt.toISOString(), hours: 4 }));
+  });
+
   it('starter kun én import ved samtidige tryk', async () => {
     const first = runImport(() => {});
     await expect(runImport(() => {})).resolves.toBe(false);

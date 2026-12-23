@@ -147,7 +147,7 @@ export default function EffihubAlternativPage() {
         },
         {
           question: "Hvad koster TimeTrack?",
-          answer: `Selvstændig koster ${PLAN_PRICES.selvstaendig.price} for én bruger, Team ${PLAN_PRICES.team.price} (${PLAN_PRICES.team.extra}). ${VAT_NOTE} Du kan prøve alle funktioner i 30 dage uden betalingskort.`,
+          answer: `Selvstændig koster ${PLAN_PRICES.selvstaendig.price} for én bruger, Team ${PLAN_PRICES.team.price}. ${VAT_NOTE} Du kan prøve alle funktioner i 30 dage uden betalingskort.`,
         },
       ]}
       ctaText="Prøv gratis i 30 dage"

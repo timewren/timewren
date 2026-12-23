@@ -240,6 +240,7 @@
     "timerRunningAnyOther": "Der kører allerede en timer på en anden enhed. Stop den først."
   },
   "integrations": {
+    "creditNoteNotExportable": "Kreditnotaer kan ikke eksporteres. Opret kreditnotaen direkte i regnskabsprogrammet.",
     "earlierDraftDiffers": "Et tidligere forsøg har måske lavet en kladde i {provider}, som ikke passer til fakturaen. Slet kladden i {provider}, og eksportér igen.",
     "dinero": {
       "expired": "Dinero forbindelse udløbet. Forbind venligst igen i Indstillinger.",
@@ -255,8 +256,7 @@
       "invoiceNotExported": "Faktura er ikke eksporteret til Dinero",
       "noPending": "Ingen afventende Dinero-forbindelse fundet. Prøv at forbinde igen.",
       "invalidOrg": "Ugyldig organisation valgt",
-      "tokensDecryptFailed": "Kunne ikke dekryptere tokens. Prøv at forbinde igen.",
-      "creditNoteExported": "Kreditnota eksporteret til Dinero"
+      "tokensDecryptFailed": "Kunne ikke dekryptere tokens. Prøv at forbinde igen."
     },
     "billy": {
       "noApiKey": "Billy API key ikke sat",
@@ -273,8 +273,7 @@
       "invoiceNotExported": "Faktura er ikke eksporteret til Billy",
       "noContactPerson": "Billy har ingen kontaktperson med kundens e-mail, så fakturaen kan ikke sendes derfra. Tilføj kontaktpersonen på kunden i Billy, og prøv igen, eller send fakturaen fra TimeTrack. Intet er oprettet i Billy.",
       "emailSubject": "Faktura {number}",
-      "emailBody": "Hej\n\nHer er faktura {number}.",
-      "creditNoteExported": "Kreditnota eksporteret til Billy"
+      "emailBody": "Hej\n\nHer er faktura {number}."
     },
     "unknownErrorOccurred": "Ukendt fejl opstod",
     "invoiceMissingClient": "Faktura mangler kunde",
@@ -289,63 +288,12 @@
       "consultingLine": "Konsulentarbejde — {hours} timer",
       "invoiceBooked": "Faktura bogført i e-conomic",
       "invoiceDraftCreated": "Faktura oprettet som kladde i e-conomic",
-      "invoiceNotExported": "Faktura er ikke eksporteret til e-conomic",
-      "creditNoteBooked": "Kreditnota bogført i e-conomic",
-      "creditNoteDraftCreated": "Kreditnota oprettet som kladde i e-conomic",
-      "credits": "Krediterer faktura {number}",
-      "creditsBooked": "Krediterer faktura {number} (nr. {booked} i e-conomic)"
+      "invoiceNotExported": "Faktura er ikke eksporteret til e-conomic"
     },
     "import": {
       "ambiguousDate": "AMBIGUOUS_DATE_FORMAT: Kunne ikke automatisk detektere datoformatet. Vælg venligst manuelt.",
       "noValidRows": "Ingen gyldige rækker fundet i CSV-filen.",
       "unknownClient": "Ukendt kunde"
-    },
-    "check": {
-      "net": "beløb uden moms {provider} i stedet for {invoice}",
-      "vat": "moms {provider} i stedet for {invoice}",
-      "total": "i alt {provider} i stedet for {invoice}",
-      "currency": "valuta {provider} i stedet for {invoice}",
-      "kind": "fakturaen og kreditnotaen hænger ikke rigtigt sammen",
-      "placement": "momsen er lagt et andet sted end det, du har valgt",
-      "differsRemoved": "{provider} kom frem til noget andet end fakturaen i TimeTrack: {differences}. Derfor er kladden slettet igen i {provider}, og intet er bogført eller sendt. Ret momsen i {provider} eller dit valg under Indstillinger → Integrationer, og eksportér igen.",
-      "differsKept": "{provider} kom frem til noget andet end fakturaen i TimeTrack: {differences}. Intet er bogført eller sendt, men kladden ligger stadig i {provider}. Ret den eller slet den dér.",
-      "unread": "Kladden er oprettet i {provider}, men TimeTrack kunne ikke læse beløbene og kontrollere dem. Den er hverken bogført eller sendt. Tjek kladden i {provider}, og gør den færdig dér.",
-      "booked": "kreditnotaen skal have samme tal som den bogførte faktura ({differences})"
-    },
-    "rounding": {
-      "net": "beløb uden moms {provider} i {system} og {invoice} i TimeTrack",
-      "vat": "moms {provider} i {system} og {invoice} i TimeTrack",
-      "total": "i alt {provider} i {system} og {invoice} i TimeTrack",
-      "note": "Tallene er afrundet forskelligt: {differences}. Eksporten er gennemført, og du behøver ikke gøre noget."
-    },
-    "creditNote": {
-      "heading": "Kreditnota",
-      "emailSubject": "Kreditnota {number}",
-      "emailBody": "Hej\n\nHer er kreditnota {number}.",
-      "originalMissing": "Fakturaen {number}, som kreditnotaen hører til, er ikke eksporteret til {provider} fra TimeTrack. Eksportér og bogfør fakturaen først, så de to bliver koblet sammen. Har du selv skrevet fakturaen ind i {provider}, kan du i stedet vælge at eksportere kreditnotaen uden kobling.",
-      "originalDraft": "Fakturaen {number} er stadig en kladde i {provider}. Bogfør den dér først, og eksportér så kreditnotaen. Skal fakturaen slet ikke bruges, kan du slette kladden i {provider}, og så er der intet at kreditere.",
-      "originalDiffers": "Fakturaen {number} står i {provider} med andre tal end i TimeTrack ({differences}). En kreditnota herfra ville ikke gå lige op med den. Lav kreditnotaen direkte på fakturaen i {provider}.",
-      "originalPlace": "TimeTrack kan ikke lægge kreditnotaen samme sted i momsregnskabet som fakturaen {number}. Det kan ske, når kunden, varerne eller momsen er ændret i {provider}, efter at fakturaen blev bogført. Lav kreditnotaen direkte på fakturaen i {provider}. Intet er oprettet i {provider}.",
-      "placedLikeInvoice": "Kreditnotaen er lagt på samme vare eller konto som fakturaen {number} i {provider}, ikke på den, der er valgt i eksporten eller under Indstillinger.",
-      "placedBySettings": "En eller flere linjer på kreditnotaen kunne ikke lægges samme sted som på fakturaen {number}. De bruger den vare eller konto, der er valgt i eksporten eller under Indstillinger. Tjek kreditnotaen i {provider}."
-    },
-    "vat": {
-      "supplyTypeNeeded": "Vælg, om fakturaen er for ydelser eller varer. Det afgør, hvor salget skal stå i momsregnskabet. Det gør du i TimeTrack på nettet: på fakturaen, når du eksporterer til Billy eller Dinero, og under Integrationer → Synkronisering, når du eksporterer til e-conomic.",
-      "countryMissing": "Kundens land mangler eller kan ikke genkendes. Ret landet på kunden, og eksportér igen. Det afgør, hvor salget skal stå i momsregnskabet.",
-      "vatNumberMissing": "Kundens EU-momsnummer mangler eller passer ikke til kundens land. Skriv det på kunden med landekode, for eksempel DE123456789, og eksportér igen.",
-      "exportInsideEu": "Fakturaen er lavet som eksport ud af EU, men kunden ligger i et EU-land. Ret landet på kunden. Er landet rigtigt, så lav en kreditnota og en ny faktura med den rigtige moms.",
-      "exportInDenmark": "Fakturaen er lavet som eksport ud af EU, men kunden ligger i Danmark. Ret landet på kunden. Er landet rigtigt, så lav en kreditnota og en ny faktura med den rigtige moms.",
-      "chooseInSettings": "TimeTrack ved ikke, hvor {provider} skal bogføre denne slags salg: {vatCase}. Vælg det én gang under Indstillinger → Integrationer → {provider}, og eksportér igen. Intet er oprettet i {provider}.",
-      "customerCountryDiffers": "Kunden har et andet land i {provider} end i TimeTrack. Ret det ét af stederne, så de er ens, og eksportér igen.",
-      "customerNumberDiffers": "Kunden har et andet momsnummer i {provider} end i TimeTrack. Ret det ét af stederne, så de er ens, og eksportér igen. Nummeret skal med på EU-salgslisten. Intet er oprettet i {provider}.",
-      "customerNumberMissing": "Kundens EU-momsnummer mangler i {provider} eller er et andet end i TimeTrack. Skriv det samme nummer begge steder, og eksportér igen. Det skal med på EU-salgslisten.",
-      "notConnected": "{provider} er ikke forbundet. Forbind det under Indstillinger → Integrationer.",
-      "optionGone": "Valget findes ikke længere i {provider} eller har fået en anden momssats. Vælg igen."
-    },
-    "booking": {
-      "failed": "Eksporten ligger som kladde i {provider}, men blev ikke bogført. Bogfør den i {provider}.{sync, select, yes { Tryk så på Synkroniser nu under Indstillinger → Integrationer i TimeTrack.} other {}} Den skal ikke eksporteres igen. Årsag: {message}",
-      "uncertain": "Eksporten er oprettet i {provider}, men TimeTrack ved ikke, om den også blev bogført. Tjek den i {provider}, og bogfør den dér, hvis den stadig er en kladde.{sync, select, yes { Tryk så på Synkroniser nu under Indstillinger → Integrationer i TimeTrack.} other {}} Den skal ikke eksporteres igen. Årsag: {message}",
-      "waits": "Den ligger allerede som kladde i {provider}. Bogfør den dér.{sync, select, yes { Tryk så på Synkroniser nu under Indstillinger → Integrationer i TimeTrack.} other {}}"
     }
   },
   "invoices": {
@@ -377,6 +325,7 @@
     "exportInProgress": "Fakturaen eksporteres allerede. Prøv igen om lidt.",
     "exportQueueBusy": "Der er mange fakturaer i kø til regnskabsprogrammet lige nu. Prøv igen om lidt.",
     "providerEmailUncertain": "Vi kunne ikke bekræfte, at regnskabsprogrammet sendte fakturaen. Tjek mailstatus i Billy eller Dinero, og markér resultatet på fakturasiden, før du sender den igen.",
+    "providerVat": "Fakturaen har omvendt betalingspligt, eksport (0 % moms) eller en anden momssats end 25 %. Regnskabsprogrammet lægger selv moms på efter sine egne indstillinger og ville bogføre et forkert beløb. Send fakturaen fra TimeTrack, og bogfør den direkte i regnskabsprogrammet med den rigtige moms.",
     "sendReviewChanged": "Fakturaen er ændret, efter du bekræftede den. Åbn bekræftelsen igen."
   },
   "logbook": {

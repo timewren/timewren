@@ -22,6 +22,7 @@ import { errorMessage, trpc } from '~/lib/api';
 import { formatDateShort, formatHours, formatMoney } from '~/lib/format';
 import { translate } from '~/lib/i18n';
 import { showMessage, useAnnounceLoaded } from '~/lib/notify';
+import { ScheduleLink } from './components/schedule-link';
 import { ShareReportSheet } from './components/share-report-sheet';
 import {
   barPercent,
@@ -122,6 +123,7 @@ export function ReportsScreen() {
                     <Text className="mt-2 text-center text-xs text-muted-foreground">{translate('reports.entries_count', { count: entries.length })}</Text>
                   </>
                 )}
+      <ScheduleLink />
       <ShareReportSheet ref={share.ref} period={serverPeriod} config={config} enabled={shareOpen} onDismiss={() => setShareOpen(false)} />
     </Screen>
   );

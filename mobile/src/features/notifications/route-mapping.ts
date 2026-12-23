@@ -20,9 +20,14 @@ const PATH_RULES: readonly [prefix: string, route: string][] = [
   ['/dashboard/timer', '/'],
   ['/dashboard/team', '/team'],
   ['/dashboard/clients', '/clients'],
+  ['/dashboard/projects', '/projects'],
   ['/dashboard/tasks', '/tasks'],
+  ['/dashboard/organization', '/settings/organization'],
   ['/dashboard/enterprise/inbox', '/enterprise/inbox'],
 ];
+
+/** Ruter, hvor segmentet efter prefixet er et id med sin egen skærm. */
+const DETAIL_ROUTES: readonly string[] = ['/projects', '/tasks'];
 
 const TYPE_RULES: Record<string, string> = {
   absence: '/absence',
@@ -57,8 +62,10 @@ export function routeForNotification(data: NotificationData | null | undefined):
   if (typeof data.url === 'string' && data.url.length > 0) {
     const path = pathOf(data.url);
     for (const [prefix, route] of PATH_RULES) {
-      if (path === prefix || path.startsWith(`${prefix}/`))
-        return route;
+      if (path !== prefix && !path.startsWith(`${prefix}/`))
+        continue;
+      const id = path.slice(prefix.length + 1).split('/')[0];
+      return id && DETAIL_ROUTES.includes(route) ? `${route}/${id}` : route;
     }
   }
   if (typeof data.type === 'string') {

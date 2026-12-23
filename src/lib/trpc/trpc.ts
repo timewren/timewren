@@ -51,7 +51,7 @@ import { sanitizeTabId, TAB_ID_HEADER } from "../query/tab-id";
 import { publishDataChanged } from "../realtime";
 import { noteProcedureUse } from "../telemetry/procedure-use";
 import { redactError, redactText } from "../utils/redact-error";
-import { appCodeOf, upgradeUrlOf } from "./app-code";
+import { appCodeOf } from "./app-code";
 import { assertMinRole, getOrgRole } from "./middleware/org-role";
 import { memoize, type RequestMemo } from "./request-memo";
 
@@ -108,11 +108,7 @@ const t = initTRPC
 
       const appCode = appCodeOf(error);
       if (appCode) {
-        const upgradeUrl = upgradeUrlOf(error);
-        return {
-          ...shape,
-          data: { ...shape.data, appCode, ...(upgradeUrl && { upgradeUrl }) },
-        };
+        return { ...shape, data: { ...shape.data, appCode } };
       }
 
       // Report unexpected server errors to Sentry (not expected client errors

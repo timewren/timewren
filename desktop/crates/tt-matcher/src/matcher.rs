@@ -1,5 +1,7 @@
 //! Matching af ét segment: regler → identitet → lærte mønstre → navne.
 
+use std::collections::HashMap;
+
 use crate::glob::glob_match;
 use crate::learning::{Feedback, PatternHit, PatternStore};
 use crate::names::{
@@ -416,6 +418,34 @@ impl Matcher {
         }
     }
 
+    /// Som [`Self::match_segment`] for hvert segment. Samme vindue kommer igen
+    /// mange gange på en dag, og svaret afhænger ikke af tidspunktet, så hvert
+    /// forskelligt vindue matches kun én gang.
+    fn match_segments(&self, segments: &[ActivitySegment]) -> Vec<SegmentMatch> {
+        let mut seen: HashMap<_, SegmentMatch> = HashMap::new();
+        segments
+            .iter()
+            .map(|seg| {
+                // Alle felter nævnes, så et nyt felt skal tages stilling til her.
+                let ActivitySegment {
+                    id: _,
+                    app,
+                    title,
+                    url,
+                    domain,
+                    repo_remote,
+                    path,
+                    document,
+                    start: _,
+                    end: _,
+                } = seg;
+                seen.entry((app, title, url, domain, repo_remote, path, document))
+                    .or_insert_with(|| self.match_segment(seg))
+                    .clone()
+            })
+            .collect()
+    }
+
     /// En vinder uden projekt får projektet fra et lavere lag, hvis det
     /// peger på samme kunde. Konfidensen sænkes lidt, for projektet er
     /// svagere belagt end kunden.
@@ -819,7 +849,7 @@ impl Matcher {
         let matches: Vec<SegmentMatch> = if self.model_in_use() {
             self.model_matches(segments, true)
         } else {
-            segments.iter().map(|s| self.match_segment(s)).collect()
+            self.match_segments(segments)
         };
         self.blocks_with_threshold(segments, &matches)
     }
@@ -889,9 +919,10 @@ impl Matcher {
     ) -> (Vec<SegmentMatch>, Vec<Option<f32>>) {
         // I modellen er kaskadens bud ét bevis blandt flere, og lagets træfsikkerhed
         // for brugeren er det rigtige tal at gange med.
-        let cascade: Vec<SegmentMatch> = segments
-            .iter()
-            .map(|s| self.calibrated(self.match_segment(s)))
+        let cascade: Vec<SegmentMatch> = self
+            .match_segments(segments)
+            .into_iter()
+            .map(|m| self.calibrated(m))
             .collect();
         let nb = &self.model.nb;
         let preds: Vec<Option<crate::nb::Prediction>> = segments
@@ -1526,6 +1557,78 @@ mod tests {
         match m {
             SegmentMatch::Match(c) => c,
             other => panic!("forventede et træf, fik {other:?}"),
+        }
+    }
+
+    /// Genbruget pr. vindue må ikke ændre et eneste svar i forhold til at
+    /// matche hvert segment for sig.
+    #[test]
+    fn matching_a_day_equals_matching_each_segment() {
+        let sets = [
+            crate::synthetic::generate(5),
+            crate::synthetic2::generate(5),
+            crate::synthetic3::generate(5),
+        ];
+        for set in sets {
+            let mut m = Matcher::new(set.catalog.clone(), set.patterns.clone());
+            let segments: Vec<_> = set.segments.iter().map(|s| s.segment.clone()).collect();
+            let entries: Vec<_> = set
+                .segments
+                .iter()
+                .filter_map(|s| Some((s.segment.start, s.segment.end, s.expected.clone()?)))
+                .collect();
+            for learned in [false, true] {
+                if learned {
+                    m.learn_logged(&segments, &entries);
+                }
+                let each: Vec<_> = segments.iter().map(|s| m.match_segment(s)).collect();
+                assert_eq!(m.match_segments(&segments), each, "{} (lært: {learned})", set.name);
+            }
+        }
+    }
+
+    /// To vinduer, der kun adskiller sig i ét felt, deler ikke svar.
+    #[test]
+    fn windows_differing_in_one_field_are_matched_separately() {
+        let rule = |field, value: &str| Rule {
+            id: value.into(),
+            field,
+            op: RuleOp::Contains,
+            value: value.into(),
+            target: None,
+            priority: 0,
+            active: true,
+        };
+        let m = Matcher::new(
+            Catalog {
+                rules: vec![
+                    rule(RuleField::App, "xapp"),
+                    rule(RuleField::Title, "xtitel"),
+                    rule(RuleField::Url, "xurl"),
+                    rule(RuleField::Domain, "xdomain"),
+                    rule(RuleField::Repo, "xrepo"),
+                    rule(RuleField::Path, "xpath"),
+                    rule(RuleField::Document, "xdokument"),
+                ],
+                ..Default::default()
+            },
+            PatternStore::new(),
+        );
+        let base = ActivitySegment { app: "Editor".into(), end: 60, ..Default::default() };
+        let segments = [
+            base.clone(),
+            ActivitySegment { app: "xapp".into(), ..base.clone() },
+            ActivitySegment { title: "xtitel".into(), ..base.clone() },
+            ActivitySegment { url: Some("https://a.dk/xurl".into()), ..base.clone() },
+            ActivitySegment { domain: Some("xdomain.dk".into()), ..base.clone() },
+            ActivitySegment { repo_remote: Some("github.com/a/xrepo".into()), ..base.clone() },
+            ActivitySegment { path: Some("/dev/xpath".into()), ..base.clone() },
+            ActivitySegment { document: Some("xdokument".into()), ..base.clone() },
+        ];
+        let got = m.match_segments(&segments);
+        assert_eq!(got[0], SegmentMatch::Unknown);
+        for (seg, r) in segments.iter().zip(&got).skip(1) {
+            assert!(matches!(r, SegmentMatch::Ignore { .. }), "{seg:?}: {r:?}");
         }
     }
 

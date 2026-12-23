@@ -4,14 +4,12 @@ import {
   PRIVAT_MAX_ACTIVE_CLIENTS,
 } from "@/lib/billing/plan-caps";
 import {
-  BUSINESS_BASE_PRICE_MONTHLY,
   BUSINESS_INCLUDED_SEATS,
   BUSINESS_SEAT_PRICE_MONTHLY,
   PRIVAT_PRICE_MONTHLY,
   PRIVAT_PRICE_YEARLY,
   SUBSCRIPTION_PRICE_MONTHLY,
   SUBSCRIPTION_PRICE_YEARLY,
-  TEAM_BASE_PRICE_MONTHLY,
   TEAM_INCLUDED_SEATS,
   TEAM_SEAT_PRICE_MONTHLY,
 } from "@/lib/config";
@@ -111,15 +109,6 @@ export const PLAN_PRICES: Record<PlanKey, PlanPrice> = {
     extra: `mindst ${BUSINESS_INCLUDED_SEATS} brugere`,
     includes: "Registrering af arbejdstid, ferie, fravær, flex og løneksport",
   },
-};
-
-/**
- * Prisen for det mindste køb på planerne pr. bruger, fx "fra 98 kr./md. for
- * 2 brugere". Bruges, hvor pris og minimum hver for sig bliver tungt.
- */
-export const MINIMUM_PURCHASE = {
-  team: `fra ${kr(TEAM_BASE_PRICE_MONTHLY)}/md. for ${TEAM_INCLUDED_SEATS} brugere`,
-  virksomhed: `fra ${kr(BUSINESS_BASE_PRICE_MONTHLY)}/md. for ${BUSINESS_INCLUDED_SEATS} brugere`,
 };
 
 /**

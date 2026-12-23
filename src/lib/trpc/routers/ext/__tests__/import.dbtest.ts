@@ -342,12 +342,6 @@ describe.skipIf(!enabled)("extension.import.run (lokal → cloud)", () => {
     expect(dry.errors.filter((e) => e.entity === "client")[0].message).toBe(
       FREE_CLIENT_LIMIT_MESSAGE,
     );
-    // #1307: afvisningen bærer et link til abonnementssiden.
-    const link = /\/dashboard\/settings\/subscription$/;
-    expect(dry.upgradeUrl).toMatch(link);
-    expect(dry.errors.filter((e) => e.entity === "client")[0].upgradeUrl).toBe(
-      dry.upgradeUrl,
-    );
     // Klippekort er ikke låst bag planen: de tre pakker ligger på kunde 0-2,
     // som alle er blandt de 5 kunder, der kommer ind.
     expect(dry.report.prepaidPackages).toMatchObject({ created: 3, failed: 0 });
@@ -357,14 +351,6 @@ describe.skipIf(!enabled)("extension.import.run (lokal → cloud)", () => {
 
     const res = await api.run({ token: acc.token, dryRun: false, ...local });
     expect(res.report.clients).toMatchObject({ created: 5, failed: 5 });
-    expect(res.upgradeUrl).toMatch(link);
-    expect(res.errors.filter((e) => e.entity === "client")[0].upgradeUrl).toBe(
-      res.upgradeUrl,
-    );
-    // Fejl, der ikke skyldes loftet, får intet link.
-    expect(
-      res.errors.find((e) => e.entity === "invoice")?.upgradeUrl,
-    ).toBeUndefined();
     expect(res.report.prepaidPackages).toMatchObject({ created: 3, failed: 0 });
     // Fakturaerne ligger på kunde 3-7, som alle er afvist af kundeloftet:
     // de fejler på den manglende kunde, ikke på en funktionslås.

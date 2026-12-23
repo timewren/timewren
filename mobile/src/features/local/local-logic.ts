@@ -42,6 +42,15 @@ export const EMPTY_SELECTION: LocalSelection = { description: '', projectId: nul
 /** Timer under ét minut gemmes ikke — typisk et fejltryk. */
 export const MIN_ENTRY_SECONDS = 60;
 
+/**
+ * Vælgerens tidligste slut er første hele minut efter start og kan ligge få
+ * sekunder derfra. Lageret kasserer poster under ét minut som fejltryk, og så
+ * ville et bevidst valg slette hele sessionen.
+ */
+export function atLeastMinEntry(startedAt: string, endAt: Date): Date {
+  return new Date(Math.max(endAt.getTime(), Date.parse(startedAt) + MIN_ENTRY_SECONDS * 1000));
+}
+
 /** Farver til tags (samme hex-format som web kræver: #rrggbb). */
 export const TAG_COLORS = ['#2563eb', '#16a34a', '#d97706', '#dc2626', '#7c3aed', '#0891b2', '#db2777', '#4b5563'] as const;
 

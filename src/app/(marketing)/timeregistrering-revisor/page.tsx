@@ -119,7 +119,7 @@ export default function TimeregistreringRevisorPage() {
         },
       ]}
       ctaTitle="Kend den reelle timepris på hver kunde"
-      ctaSubtitle={`Gratis for op til 3 brugere og 3 kunder. Selvstændig ${PLAN_PRICES.selvstaendig.price}, Team ${PLAN_PRICES.team.price} (${PLAN_PRICES.team.extra}), begge ekskl. moms.`}
+      ctaSubtitle={`Gratis for op til 3 brugere og 3 kunder. Selvstændig ${PLAN_PRICES.selvstaendig.price}, Team ${PLAN_PRICES.team.price}, begge ekskl. moms.`}
     >
       <section className="border-t bg-white px-4 py-16 sm:px-6 lg:px-8">
         <div className="mx-auto max-w-6xl">
@@ -245,10 +245,9 @@ export default function TimeregistreringRevisorPage() {
               e-conomic
             </Link>{" "}
             er der integration og fakturagrundlag. Er I flere på kontoret, kan
-            hver medarbejder have sin egen timepris i Team (
-            {PLAN_PRICES.team.price}, {PLAN_PRICES.team.extra}), og Gratis
-            dækker op til 3 brugere og 3 kunder, så du kan prøve med rigtige
-            data først.
+            hver medarbejder have sin egen timepris i Team (49 kr. pr. bruger om
+            måneden), og Gratis dækker op til 3 brugere og 3 kunder, så du kan
+            prøve med rigtige data først.
           </p>
         </div>
       </section>

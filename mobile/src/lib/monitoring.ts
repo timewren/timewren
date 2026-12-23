@@ -23,7 +23,7 @@ export function initMonitoring(): void {
   const warningOnly = isTimeWren();
   const build = {
     environment: Env.EXPO_PUBLIC_APP_ENV,
-    release: `timetrack-app@${Env.EXPO_PUBLIC_VERSION}`,
+    release: `${warningOnly ? 'timewren' : 'timetrack'}-app@${Env.EXPO_PUBLIC_VERSION}`,
   };
   Sentry.init({
     dsn,

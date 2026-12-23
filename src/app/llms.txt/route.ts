@@ -3,15 +3,7 @@ import {
   FREE_MAX_SEATS,
   PRIVAT_MAX_ACTIVE_CLIENTS,
 } from "@/lib/billing/plan-gate";
-import {
-  BUSINESS_INCLUDED_SEATS,
-  BUSINESS_SEAT_PRICE_MONTHLY,
-  getMarketingUrl,
-  PRIVAT_PRICE_MONTHLY,
-  SUBSCRIPTION_PRICE_MONTHLY,
-  TEAM_INCLUDED_SEATS,
-  TEAM_SEAT_PRICE_MONTHLY,
-} from "@/lib/config";
+import { getMarketingUrl } from "@/lib/config";
 
 export function GET() {
   // Marketing-hosten (timetrack.dk) — IKKE app-hosten. Før host-splittet var
@@ -27,8 +19,8 @@ agencies, and companies. Freelancers get "klippekort" (prepaid hour packages
 with automatic balance tracking) and invoicing via Billy and Dinero, plus
 an e-conomic integration. Companies get check-in/out, holiday, absence, flex, overtime,
 approvals and SSO (Microsoft Entra). Plans: Gratis (0 DKK, up to ${FREE_MAX_SEATS} users,
-${FREE_MAX_ACTIVE_CLIENTS} clients), Privat ${PRIVAT_PRICE_MONTHLY} DKK/month (1 user, up to ${PRIVAT_MAX_ACTIVE_CLIENTS} active clients), Selvstændig ${SUBSCRIPTION_PRICE_MONTHLY} DKK/month (unlimited clients), Team ${TEAM_SEAT_PRICE_MONTHLY} DKK/user/month (minimum ${TEAM_INCLUDED_SEATS} users),
-Virksomhed ${BUSINESS_SEAT_PRICE_MONTHLY} DKK/user/month (minimum ${BUSINESS_INCLUDED_SEATS} users), all excl. VAT. No setup fee. Web, browser extension and
+${FREE_MAX_ACTIVE_CLIENTS} clients), Privat 29 DKK/month (1 user, up to ${PRIVAT_MAX_ACTIVE_CLIENTS} active clients), Selvstændig 79 DKK/month (unlimited clients), Team 49 DKK/user/month,
+Virksomhed 69 DKK/user/month, all excl. VAT. No setup fee. Web, browser extension and
 desktop are included in every plan. Native apps for iPhone/iPad (App Store) and
 Android (Google Play) are included too; see /download.
 See ${baseUrl}/pricing for current prices.

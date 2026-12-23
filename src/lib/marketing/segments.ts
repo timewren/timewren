@@ -175,7 +175,7 @@ export const SEGMENTS: Segment[] = [
     ],
     meta: {
       title: "Tidsregistrering af medarbejdere: arbejdstid, ferie og fravær",
-      description: `Registrering af arbejdstid efter loven, sammen med timerne på kunderne: check ind og ud, ferie, fravær, flex, godkendelser, løneksport og Microsoft-login. Virksomhed ${PLAN_PRICES.virksomhed.price} ekskl. moms, ${PLAN_PRICES.virksomhed.extra}.`,
+      description: `Registrering af arbejdstid efter loven, sammen med timerne på kunderne: check ind og ud, ferie, fravær, flex, godkendelser, løneksport og Microsoft-login. Virksomhed ${PLAN_PRICES.virksomhed.price} ekskl. moms.`,
     },
   },
   {

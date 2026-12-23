@@ -43,6 +43,24 @@ describe('brandLinks', () => {
   });
 });
 
+describe('reviewUrls', () => {
+  const { reviewUrls } = loadLinks({});
+
+  it.each([
+    { b: timetrack, appStoreId: '6812371822', androidPackage: 'dk.mahoje.timetrack' },
+    { b: timewren, appStoreId: '6832757501', androidPackage: 'com.mahoje.timewren' },
+  ])('$b.name: butiksappen først, så websiden', ({ b, appStoreId, androidPackage }) => {
+    expect(reviewUrls(b, 'ios')).toEqual([
+      `itms-apps://apps.apple.com/app/id${appStoreId}?action=write-review`,
+      `https://apps.apple.com/app/id${appStoreId}?action=write-review`,
+    ]);
+    expect(reviewUrls(b, 'android')).toEqual([
+      `market://details?id=${androidPackage}`,
+      `https://play.google.com/store/apps/details?id=${androidPackage}`,
+    ]);
+  });
+});
+
 describe('links i et build', () => {
   it('et TimeTrack-build linker til TimeTrack', () => {
     const links = loadLinks({});

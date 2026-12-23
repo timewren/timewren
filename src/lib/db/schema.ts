@@ -171,10 +171,6 @@ export const users = pgTable("user", {
   // Two-Factor Authentication
   twoFactorEnabled: boolean("twoFactorEnabled").default(false),
 
-  // Hvor fakturaer uden 25 % moms bogføres (0192): brugerens valg pr.
-  // regnskabsprogram og momssituation, se src/lib/invoices/provider-vat.ts.
-  accountingVatChoices: jsonb("accounting_vat_choices"),
-
   // Default accounting integration preference
   // 'billy', 'dinero', 'economic', or null (none)
   defaultAccountingIntegration: varchar("default_accounting_integration", {
@@ -970,10 +966,6 @@ export const invoices = pgTable(
     // udstedt faktura eller kreditnota ændrer derfor aldrig beløb, når
     // kunden senere skifter momsbehandling. NULL = standardmoms.
     vatTreatment: varchar("vat_treatment", { length: 20 }),
-    // "services" | "goods" (0192): brugerens svar ved eksport af en faktura
-    // uden moms til udlandet, når linjerne ikke selv viser det. Momsangivelsen
-    // og EU-salgslisten skelner. Kreditnotaen bruger originalens svar.
-    vatSupplyType: varchar("vat_supply_type", { length: 10 }),
     // Momssats, valuta og momsregistrering, som fakturaen blev udstedt med
     // (0186, lib/invoices/issued-values.ts): en udstedt faktura og dens
     // kreditnota ændrer sig ikke, når skabelon eller virksomhedsprofil gør.

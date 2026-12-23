@@ -22,7 +22,6 @@ describe("DineroIntegration.getInvoiceStatus", () => {
     ["Booked", false],
     ["Overdue", false],
     ["Paid", true],
-    ["Overpaid", true],
     ["OverPaid", true],
     ["SomethingNew", false],
     [undefined, false],

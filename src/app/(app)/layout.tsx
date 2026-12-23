@@ -6,7 +6,6 @@ import {
   metadata,
   viewport,
 } from "@/components/DocumentLayout";
-import { OAuthSignupTracker } from "@/components/OAuthSignupTracker";
 import { getRequestBrand } from "@/lib/brands/request";
 import { getAppUrl } from "@/lib/config";
 import { isDemoMode } from "@/lib/demo/demo-mode";
@@ -50,9 +49,6 @@ export default async function AppLayout({
         <div data-app-shell className="contents">
           {children}
         </div>
-        {/* Signup-konvertering for OAuth-signups (?signup=oauth), også når
-            de lander på en ?redirect= uden for dashboardet. */}
-        <OAuthSignupTracker />
       </DocumentLayout>
     );
   }
@@ -66,7 +62,6 @@ export default async function AppLayout({
       <div data-app-shell className="contents">
         {children}
       </div>
-      <OAuthSignupTracker />
     </DocumentLayout>
   );
 }

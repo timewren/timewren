@@ -108,7 +108,7 @@ export default function KundeskabAlternativPage() {
           items: [
             {
               name: "Pris pr. ekstra bruger",
-              us: `Team ${PLAN_PRICES.team.price}, ${PLAN_PRICES.team.extra}`,
+              us: `${PLAN_PRICES.team.amount}/md. (Team)`,
               them: "Ikke oplyst",
             },
             {
@@ -161,7 +161,8 @@ export default function KundeskabAlternativPage() {
         },
         {
           question: "Kan jeg bruge TimeTrack i et team?",
-          answer: `Ja. Team koster ${PLAN_PRICES.team.price} (${PLAN_PRICES.team.extra}), ekskl. moms og uden oprettelsesgebyr, med fælles kunder og projekter, teamoverblik og timepriser pr. medlem. Har I ansatte, der skal registrere arbejdstid efter loven, har Virksomhed check ind og ud, ferie og fravær.`,
+          answer:
+            "Ja. Team koster 49 kr. pr. bruger om måneden ekskl. moms og uden oprettelsesgebyr, med fælles kunder og projekter, teamoverblik og timepriser pr. medlem. Har I ansatte, der skal registrere arbejdstid efter loven, har Virksomhed check ind og ud, ferie og fravær.",
         },
       ]}
       relatedComparisons={[

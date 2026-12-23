@@ -15,10 +15,7 @@ import {
 } from "@/components/timewren-site/SiteShell";
 import { playStoreUrl } from "@/lib/app-stores";
 import { TIMEWREN_TRIAL_DAYS } from "@/lib/billing/timewren-stripe";
-import {
-  softwareApplicationJsonLd,
-  websiteJsonLd,
-} from "@/lib/brands/timewren-jsonld";
+import { softwareApplicationJsonLd } from "@/lib/brands/timewren-jsonld";
 import {
   docsPath,
   LLMS_FULL_TXT_PATH,
@@ -88,7 +85,6 @@ export default async function TimewrenHome(props: SiteParams) {
   return (
     <SiteShell locale={locale} page="/">
       <JsonLd data={softwareApplicationJsonLd(locale)} />
-      <JsonLd data={websiteJsonLd()} />
       <section className="hero" aria-labelledby="hero-title">
         <div className="wrap">
           <h1 id="hero-title">{t("home.title")}</h1>

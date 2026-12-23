@@ -8,7 +8,7 @@ import {
   SUBSCRIPTION_PRICE_MONTHLY,
   TEAM_SEAT_PRICE_MONTHLY,
 } from "@/lib/config";
-import { kr, PLAN_PRICES } from "@/lib/marketing/pricing-copy";
+import { kr } from "@/lib/marketing/pricing-copy";
 
 // Timelys egne sider (timely.com: /pricing, /timely-features) er gennemgået
 // 1/10-2026. Siden handler om tidsregistreringen Timely fra Timely AS i Oslo
@@ -167,7 +167,7 @@ export default function TimelyAlternativPage() {
         },
         {
           question: "Hvad koster TimeTrack?",
-          answer: `Gratis dækker op til ${FREE_MAX_SEATS} brugere og ${FREE_MAX_ACTIVE_CLIENTS} aktive kunder. Selvstændig koster ${SUBSCRIPTION_PRICE_MONTHLY} kr. om måneden, og Team koster ${PLAN_PRICES.team.price} ekskl. moms, ${PLAN_PRICES.team.extra}. Timely har ingen gratis plan og koster fra 9 dollar pr. bruger om måneden ved årlig betaling.`,
+          answer: `Gratis dækker op til ${FREE_MAX_SEATS} brugere og ${FREE_MAX_ACTIVE_CLIENTS} aktive kunder. Selvstændig koster ${SUBSCRIPTION_PRICE_MONTHLY} kr. om måneden, og Team koster ${TEAM_SEAT_PRICE_MONTHLY} kr. pr. bruger om måneden ekskl. moms. Timely har ingen gratis plan og koster fra 9 dollar pr. bruger om måneden ved årlig betaling.`,
         },
         {
           question: "Kan Timely fakturere til Billy eller e-conomic?",

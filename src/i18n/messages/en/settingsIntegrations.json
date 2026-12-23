@@ -241,57 +241,5 @@
   "paused": "Paused",
   "paymentTermOption": "{name} ({days, plural, one {# day} other {# days}})",
   "productsLoadFailed": "Could not load products: {message}",
-  "outlookConnected": "Outlook calendar is now connected",
-  "vat": {
-    "cases": {
-      "eu_services": {
-        "name": "Services to a business in another EU country",
-        "help": "For example consulting hours for a company in Germany. The client pays the VAT."
-      },
-      "eu_goods": {
-        "name": "Goods to a business in another EU country",
-        "help": "You ship goods to a company in, for example, Sweden. The client pays the VAT."
-      },
-      "domestic_reverse_charge": {
-        "name": "Reverse charge in Denmark",
-        "help": "Sales to a Danish business where the client pays the VAT, for example mobile phones and scrap metal."
-      },
-      "export_services": {
-        "name": "Services to a client outside the EU",
-        "help": "For example consulting hours for a company in the US or Norway."
-      },
-      "export_goods": {
-        "name": "Goods to a client outside the EU",
-        "help": "You ship goods out of the EU."
-      },
-      "zero_rate": {
-        "name": "Other sales with 0 % VAT",
-        "help": "Invoices where the VAT rate is 0 % although you are VAT registered, for example VAT-exempt teaching."
-      },
-      "not_registered": {
-        "name": "You are not VAT registered",
-        "help": "Invoices without VAT because your business is not registered for VAT."
-      },
-      "rate": {
-        "name": "Sales with {rate} % VAT",
-        "help": "Invoices with a VAT rate other than 25 %."
-      }
-    },
-    "title": "Sales without ordinary VAT",
-    "intro": "Invoices with 25 % VAT work by themselves. Here you choose once where {provider} should book the other kinds of sales. If you are in doubt, ask your bookkeeper.",
-    "choose": "Choose",
-    "automatic": "Found automatically: {name}",
-    "missing": "Not chosen yet. It can wait until you need it.",
-    "noOptions": "{provider} has nothing with {rate} % VAT. Create it there, and come back.",
-    "noVatCode": "no VAT code",
-    "saved": "Saved",
-    "loadFailed": "Could not load the VAT setup from {provider}.",
-    "placeBilly": "Product in Billy",
-    "placeDinero": "Account in Dinero",
-    "product": "Product in e-conomic",
-    "zone": "VAT zone",
-    "chooseProduct": "Choose a product",
-    "zoneHint": "A VAT zone is e-conomic's name for the kind of VAT a sale has.",
-    "saveFailed": "The choice was not saved."
-  }
+  "outlookConnected": "Outlook calendar is now connected"
 }

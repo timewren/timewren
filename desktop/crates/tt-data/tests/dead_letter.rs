@@ -337,3 +337,62 @@ fn discard_is_the_only_delete_and_csv_matches_the_migration_format() {
     assert_eq!(repo.discard_dead_letter(&first).unwrap_err(), DataError::NotFound);
     assert!(!repo.dead_letters_csv().unwrap().contains("Produktsider"));
 }
+
+/// En rettelse, web afviser (posten er slettet i web imens), gemmes med de
+/// rettede timer, så de kan reddes i CSV'en. Køen bag den sendes.
+#[test]
+fn rejected_edit_keeps_the_corrected_time() {
+    let clock = FakeClock::new();
+    let (mock, repo) = cloud(&clock);
+    let e = block_on(repo.create_entry(entry("Møde"))).unwrap().entry;
+    block_on(repo.entries_for_day(day())).unwrap();
+    mock.set_offline(true);
+    let patch = TimeEntryPatch { hours: Some(d("2.5")), ..Default::default() };
+    block_on(repo.update_entry(&e.id, patch)).unwrap();
+    block_on(repo.create_entry(entry("Bagefter"))).unwrap();
+    block_on(mock.repo().delete_entry(&e.id)).unwrap();
+    mock.set_offline(false);
+
+    assert_eq!(block_on(repo.sync_now()).unwrap(), 0);
+    assert_eq!(descriptions(&mock), ["Bagefter"]);
+    let dead = repo.dead_letters().unwrap();
+    assert_eq!(dead.len(), 1);
+    assert_eq!((dead[0].kind(), dead[0].error_code.as_deref(), dead[0].status), ("update_entry", Some("NOT_FOUND"), Some(404)));
+    let csv = repo.dead_letters_csv().unwrap();
+    assert_eq!(csv.lines().nth(1), Some("2026-10-26;;;2,50;\"\";\"\";\"Rettelse: Møde\""));
+}
+
+/// Er posten allerede slettet i web, er en køet sletning udført, ikke afvist.
+#[test]
+fn queued_delete_of_an_already_deleted_entry_is_done() {
+    let clock = FakeClock::new();
+    let (mock, repo) = cloud(&clock);
+    let e = block_on(repo.create_entry(entry("Slettes to steder"))).unwrap().entry;
+    mock.set_offline(true);
+    block_on(repo.delete_entry(&e.id)).unwrap();
+    block_on(repo.create_entry(entry("Bagefter"))).unwrap();
+    block_on(mock.repo().delete_entry(&e.id)).unwrap();
+    mock.set_offline(false);
+
+    assert_eq!(block_on(repo.sync_now()).unwrap(), 0);
+    assert_eq!(repo.dead_letter_count(), 0);
+    assert_eq!(descriptions(&mock), ["Bagefter"]);
+}
+
+/// 408, 429 og 5xx er ikke en afvisning: hele køen venter, i rækkefølge, og
+/// sendes én gang, når web svarer igen.
+#[test]
+fn a_busy_server_never_costs_a_queued_entry() {
+    for code in ["TOO_MANY_REQUESTS", "TIMEOUT", "INTERNAL_SERVER_ERROR"] {
+        let clock = FakeClock::new();
+        let (mock, repo) = cloud(&clock);
+        queue_three(&mock, &repo);
+        // Først gemmes, nummer to rammer fejlen, og nummer tre må vente.
+        mock.fail_after(CREATE, code, 1, 1);
+        assert_eq!(block_on(repo.sync_now()).unwrap(), 2, "{code}");
+        assert_eq!(descriptions(&mock), ["Først"], "{code}");
+        assert_eq!(repo.dead_letter_count(), 0, "{code}");
+        assert_eq!(block_on(repo.sync_now()).unwrap(), 0, "{code}");
+        assert_eq!(descriptions(&mock), ["Afvist post", "Først", "Sidst"], "{code}");
+    }
+}

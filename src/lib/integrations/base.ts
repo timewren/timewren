@@ -1,10 +1,4 @@
 import { syncT } from "@/i18n/sync-text";
-import {
-  type ProviderError,
-  providerErrorText,
-  readProviderError,
-} from "./provider-error";
-
 /**
  * Base Integration Class
  *
@@ -248,10 +242,7 @@ export abstract class BaseIntegration {
             );
           }
 
-          const error = await this.parseErrorResponse(
-            response,
-            options.headers,
-          );
+          const error = await this.parseErrorResponse(response);
           this.logError(error, attempt);
 
           if (
@@ -310,31 +301,33 @@ export abstract class BaseIntegration {
     );
   }
 
-  /** Our own text for an error of this provider that the user can act on. */
-  protected knownErrorText(_error: ProviderError): string | undefined {
-    return undefined;
-  }
-
   /**
-   * The error to show the user: our own text when we know the error, else the
-   * provider's innermost message. Never the answer itself: it can hold
-   * personal data.
+   * Parse error response from API
    */
   protected async parseErrorResponse(
     response: Response,
-    headers?: HeadersInit,
   ): Promise<IntegrationError> {
-    const name = this.integrationName;
-    const error = readProviderError(await response.json().catch(() => null));
-    const message =
-      response.status === 429
-        ? syncT("integrations.errors.tooManyRequests", { name })
-        : this.knownErrorText(error) ||
-          providerErrorText(error, headers) ||
-          syncT("integrations.errors.unknown", {
-            name,
-            status: response.status,
-          });
+    let message = response.statusText || "Unknown error";
+
+    try {
+      const body = await response.text();
+      const json = JSON.parse(body);
+      // Different APIs return errors in different formats
+      message =
+        json.message ||
+        json.error ||
+        json.errorMessage ||
+        json.Message ||
+        json.errors?.[0]?.message ||
+        json.errors?.[0]?.error ||
+        (json.ModelState
+          ? Object.values(json.ModelState).flat().join("; ")
+          : null) ||
+        JSON.stringify(json) ||
+        message;
+    } catch {
+      // Could not parse error body
+    }
 
     return new IntegrationError({
       code: `HTTP_${response.status}`,

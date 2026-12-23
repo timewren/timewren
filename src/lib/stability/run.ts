@@ -53,7 +53,6 @@ import {
 import {
   queryClientChanges,
   queryClientVersions,
-  queryCronFirstMissed,
   queryCronLastRuns,
   queryCronRecentRuns,
   queryDateMismatch,
@@ -276,7 +275,6 @@ export async function runStabilityWatch(
       await queryCronLastRuns(db),
       EXPECTED_INTERVAL_MINUTES,
       now,
-      await queryCronFirstMissed(db),
     ),
   );
 

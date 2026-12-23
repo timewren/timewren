@@ -1184,28 +1184,10 @@ export const CRON_SCHEDULE_CHANGES: Record<string, Date> = {
   "drip-emails": new Date("2026-12-18T17:59:00Z"),
 };
 
-/**
- * Frist for et job, der aldrig har kørt: ét interval plus lidt luft (højst
- * 2 døgn, mindst en time i alt, så et deploy ikke alarmerer).
- */
-function neverRunGraceMinutes(jobName: string, interval: number): number {
-  return Math.max(
-    interval + Math.min(interval, 2 * 24 * 60),
-    60,
-    STALE_CRON_MIN_THRESHOLD_MINUTES[jobName] ?? 0,
-  );
-}
-
-/**
- * `firstMissedAt`: hvornår vagten første gang så jobbet mangle (det åbne
- * funds first_seen). Uden det kan et job, der aldrig nåede sidecarens crontab,
- * ikke skelnes fra et helt nyt job, og det ville aldrig alarmere (#530).
- */
 export function detectStaleCrons(
   rows: CronLastRunRow[],
   expectedIntervalMinutes: Record<string, number>,
   now: Date,
-  firstMissedAt: ReadonlyMap<string, Date> = new Map(),
   scheduleChanges: Record<string, Date> = CRON_SCHEDULE_CHANGES,
 ): DetectedFinding[] {
   const lastRun = new Map(rows.map((r) => [r.jobName, r.lastRunAt]));
@@ -1220,25 +1202,17 @@ export function detectStaleCrons(
       last && changedAt && changedAt > last ? changedAt : last;
     if (measuredFrom && now.getTime() - measuredFrom.getTime() <= thresholdMs)
       continue;
-    const missedSince = firstMissedAt.get(jobName);
-    const overdue =
-      !last &&
-      !!missedSince &&
-      now.getTime() - missedSince.getTime() >
-        neverRunGraceMinutes(jobName, interval) * 60_000;
     findings.push({
       detector: "cron_stale",
-      // Aldrig kørt (inden for opslagsvinduet): kun info, indtil fristen er
-      // gået — så mangler jobbet formentlig i sidecarens crontab.
-      severity: last || overdue ? "warning" : "info",
+      // Aldrig kørt (inden for opslagsvinduet) = nyt job eller sjældent
+      // job — vises, men alarmerer ikke.
+      severity: last ? "warning" : "info",
       fingerprint: `cron_stale:${jobName}`,
       userId: null,
       organizationId: null,
       title: last
         ? `Cron-jobbet ${jobName} har ikke kørt siden ${last.toISOString()} (forventet hvert ${interval}. min)`
-        : overdue
-          ? `Cron-jobbet ${jobName} har ikke kørt i opslagsvinduet og har manglet siden ${iso(missedSince)}. Tjek, at cron-sidecaren kører og har det nyeste image`
-          : `Cron-jobbet ${jobName} har ikke kørt i opslagsvinduet`,
+        : `Cron-jobbet ${jobName} har ikke kørt i opslagsvinduet`,
       occurrenceKeys: [],
       sample: {
         jobName,

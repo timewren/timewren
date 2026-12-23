@@ -13,15 +13,10 @@ export type AppErrorCode =
   | "STOP_END_REJECTED"
   // Klippekortet kan ikke tage trækket (tomt, udløbet, inaktivt, anden
   // kunde, ukendt kort). Udvidelsen gemmer så tiden uden kort (#1320).
-  | "PREPAID_DEDUCTION_FAILED"
-  // Planens kundeloft er nået. Fejlen bærer `upgradeUrl` (#1307).
-  | "PLAN_LIMIT_REACHED";
+  | "PREPAID_DEDUCTION_FAILED";
 
 class AppCodeCause extends Error {
-  constructor(
-    readonly appCode: AppErrorCode,
-    readonly upgradeUrl?: string,
-  ) {
+  constructor(readonly appCode: AppErrorCode) {
     super(appCode);
     this.name = "AppCodeCause";
   }
@@ -31,27 +26,13 @@ export function appCodeError(
   code: TRPC_ERROR_CODE_KEY,
   appCode: AppErrorCode,
   message: string,
-  upgradeUrl?: string,
 ): TRPCError {
-  return new TRPCError({
-    code,
-    message,
-    cause: new AppCodeCause(appCode, upgradeUrl),
-  });
-}
-
-function appCodeCause(err: unknown): AppCodeCause | null {
-  const cause = err instanceof Error ? err.cause : null;
-  return cause instanceof Error && cause.name === "AppCodeCause"
-    ? (cause as AppCodeCause)
-    : null;
+  return new TRPCError({ code, message, cause: new AppCodeCause(appCode) });
 }
 
 export function appCodeOf(err: unknown): AppErrorCode | null {
-  return appCodeCause(err)?.appCode ?? null;
-}
-
-/** Link til abonnementssiden på fejl fra en plangrænse, ellers null. */
-export function upgradeUrlOf(err: unknown): string | null {
-  return appCodeCause(err)?.upgradeUrl ?? null;
+  const cause = err instanceof Error ? err.cause : null;
+  return cause instanceof Error && cause.name === "AppCodeCause"
+    ? (cause as AppCodeCause).appCode
+    : null;
 }

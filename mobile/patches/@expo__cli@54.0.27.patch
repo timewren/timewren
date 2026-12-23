@@ -1,0 +1,33 @@
+diff --git a/build/src/utils/npm.js b/build/src/utils/npm.js
+index 3b13756da35effb57a4364a176dbb59d8211ee3a..a4dda5c00caa8bec9c76bd4b391136291c2f9378 100644
+--- a/build/src/utils/npm.js
++++ b/build/src/utils/npm.js
+@@ -180,16 +180,22 @@ async function extractNpmTarballAsync(stream, props) {
+     const { cwd, strip, name, fileList = [], filter } = props;
+     await (0, _dir.ensureDirectoryAsync)(cwd);
+     const hash = _crypto().default.createHash(props.checksumAlgorithm ?? 'md5');
+-    const transformStream = new (_stream()).PassThrough();
+-    transformStream.on('data', (chunk)=>{
+-        hash.update(chunk);
+-    });
+-    await pipeline(stream, transformStream, (0, _tar().extract)({
++    async function* hashed() {
++        for await (const chunk of stream){
++            hash.update(chunk);
++            yield chunk;
++        }
++    }
++    // tar 8: extract() returns a promise and reads from `input`; it is no longer a writable stream.
++    // Without `strict`, a damaged archive only gives warnings and leaves files out.
++    await (0, _tar().extract)({
++        input: hashed(),
++        strict: true,
+         cwd,
+         filter,
+         onentry: (0, _createFileTransform.createEntryResolver)(name),
+         strip: strip ?? 1
+-    }, fileList));
++    }, fileList);
+     return hash.digest('hex');
+ }
+ 

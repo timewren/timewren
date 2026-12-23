@@ -41,16 +41,38 @@ function parseJsonLd(html: string): Json[] {
   ].map((m) => JSON.parse(m[1]) as Json);
 }
 
-async function renderPage(path: string, locale: string) {
-  const mod = await import(
-    `@/app/(timewren)/timewren-site/[locale]/${path}page`
-  );
+async function renderPage(path: "" | "pricing/", locale: string) {
+  const layout = await import("@/app/(timewren)/timewren-site/[locale]/layout");
+  const mod =
+    path === "pricing/"
+      ? await import("@/app/(timewren)/timewren-site/[locale]/pricing/page")
+      : await import("@/app/(timewren)/timewren-site/[locale]/page");
+  const params = Promise.resolve({ locale });
   return renderToStaticMarkup(
-    await mod.default({ params: Promise.resolve({ locale }) }),
+    await layout.default({ params, children: await mod.default({ params }) }),
   );
 }
 
 describe("JSON-LD på marketingsiderne", () => {
+  it.each(SITE_LOCALES)("forsiden (%s): ét fælles WebSite", async (locale) => {
+    const data = parseJsonLd(await renderPage("", locale));
+    const org = organizationJsonLd();
+    expect(data.filter((item) => item["@type"] === "Organization")).toEqual([
+      org,
+    ]);
+    const sites = data.filter((data) => data["@type"] === "WebSite");
+    expect(sites).toMatchObject([
+      {
+        "@context": "https://schema.org",
+        "@id": `${org.url}/#website`,
+        name: "TimeWren",
+        url: `${org.url}/`,
+        inLanguage: ["en", "da-DK", "de-DE", "es-ES"],
+        publisher: { "@id": org["@id"] },
+      },
+    ]);
+  });
+
   it.each(SITE_LOCALES)("forsiden (%s): SoftwareApplication", async (l) => {
     const sw = parseJsonLd(await renderPage("", l)).find(
       (d) => d["@type"] === "SoftwareApplication",

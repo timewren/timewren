@@ -10,9 +10,21 @@ Groups: `Breaking` (needs a `Migration` group in the same release), `Added`, `Ch
 
 ## [Unreleased]
 
+### Added
+
+- When a plan limit stops something, the error now carries a link to the subscription page: `upgradeUrl` in the desktop import report, desktop sync, the REST API (`error.details.upgradeUrl`) and tRPC errors, and in the text from the MCP server.
+
 ### Changed
 
 - The stability watch now warns, with a daily reminder, when a scheduled job has not run at all, for example because the cron sidecar runs an old image. The warning comes one interval (plus at most two days) after the watch first misses the job.
+
+### Fixed
+
+- Website: the older timetrack.dk pages, page descriptions and `llms.txt` show the minimum number of users next to the prices per user for Team and Virksomhed.
+- Website: the structured data on timetrack.dk and timewren.com states the smallest purchase for plans priced per user, so search engines no longer read the price of one seat as the price of the plan.
+- Resending an expired invitation in an organisation with no free seats now says why it failed and has a button to the plans. The same goes for a new invitation when an extra seat could not be added automatically. Before, both gave only a general error.
+- Signing in with Google, Microsoft, GitHub, Discord, a magic link, a passkey or SMS continues to the `redirect` target (such as the desktop app's device approval) instead of the dashboard, and the "Create account" link on the login page keeps it. New OAuth accounts that continue to an app page are still counted as signups.
+- Creating an account with Google, Microsoft, GitHub or Discord while connecting an AI app over OAuth continues to the approval. Before, the page said the request had expired.
 
 ## [0.42.1] - 2026-12-23
 

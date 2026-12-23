@@ -38,6 +38,11 @@ function LoginForm() {
   // Get redirect URL from query params or default to dashboard
   // SECURITY: Only allow relative paths to prevent open redirect attacks
   const redirectTo = safeRedirectPath(searchParams.get("redirect"));
+  // "Opret konto" skal beholde ?redirect= (fx desktop-appens /auth/device).
+  const carried = safeRedirectPath(searchParams.get("redirect"), "") || null;
+  const registerHref = carried
+    ? `/register?redirect=${encodeURIComponent(carried)}`
+    : "/register";
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -122,7 +127,7 @@ function LoginForm() {
             {t.rich("orRegister", {
               link: (chunks) => (
                 <Link
-                  href="/register"
+                  href={registerHref}
                   className="font-medium text-brand-600 dark:text-brand-400 hover:text-brand-500 dark:hover:text-brand-300"
                 >
                   {chunks}
@@ -134,7 +139,7 @@ function LoginForm() {
 
         {/* Social Auth Buttons */}
         <div className="rounded-lg bg-white dark:bg-gray-800 p-6 shadow-md">
-          <SocialAuthButtons mode="login" />
+          <SocialAuthButtons mode="login" redirectTo={carried} />
         </div>
 
         {/* Divider */}

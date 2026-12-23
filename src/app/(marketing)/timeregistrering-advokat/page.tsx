@@ -129,7 +129,7 @@ export default function TimeregistreringAdvokatPage() {
         },
       ]}
       ctaTitle="Prøv TimeTrack på dine næste sager"
-      ctaSubtitle={`Gratis for op til 3 brugere og 3 aktive kunder. Selvstændig koster ${PLAN_PRICES.selvstaendig.price}, Team ${PLAN_PRICES.team.price}, begge ekskl. moms.`}
+      ctaSubtitle={`Gratis for op til 3 brugere og 3 aktive kunder. Selvstændig koster ${PLAN_PRICES.selvstaendig.price}, Team ${PLAN_PRICES.team.price} (${PLAN_PRICES.team.extra}), begge ekskl. moms.`}
     >
       <section className="border-t bg-white px-4 py-16 sm:px-6 lg:px-8">
         <div className="mx-auto max-w-6xl">

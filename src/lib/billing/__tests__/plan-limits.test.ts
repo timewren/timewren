@@ -1,5 +1,7 @@
 import { TRPCError } from "@trpc/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { handleTrpcError } from "@/lib/api/http";
+import { appCodeOf, upgradeUrlOf } from "@/lib/trpc/app-code";
 import {
   assertCanAddActiveClient,
   canAddActiveClient,
@@ -90,6 +92,18 @@ describe("assertCanAddActiveClient", () => {
     expect(err).toBeInstanceOf(TRPCError);
     expect(err.code).toBe("FORBIDDEN");
     expect(err.message).toBe(FREE_CLIENT_LIMIT_MESSAGE);
+    // #1307: klienter uden for web får et link til abonnementssiden.
+    expect(appCodeOf(err)).toBe("PLAN_LIMIT_REACHED");
+    expect(upgradeUrlOf(err)).toMatch(
+      /^https?:\/\/.+\/dashboard\/settings\/subscription$/,
+    );
+
+    // REST-API'et sender linket med i fejlsvaret.
+    const res = handleTrpcError(err, "/api/v1/clients");
+    expect(res.status).toBe(403);
+    expect((await res.json()).error.details).toEqual({
+      upgradeUrl: upgradeUrlOf(err),
+    });
   });
 
   it("tillader Gratis under grænsen", async () => {

@@ -21,7 +21,7 @@ import {
   Users,
 } from "lucide-react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
@@ -30,6 +30,7 @@ import { ConfirmDialog, Modal } from "@/components/ui";
 import { UserAvatar } from "@/components/ui/UserAvatar";
 import { toIntlLocale } from "@/i18n/format-locale";
 import { authClient, useSession } from "@/lib/auth-client";
+import { SEAT_LIMIT_CODE, SUBSCRIPTION_PATH } from "@/lib/billing/seat-limit";
 import { clearPrivateCaches } from "@/lib/pwa/private-caches";
 import { getAllowedDomains, parseOrgMetadata } from "@/lib/utils/org-metadata";
 import { trpc } from "@/providers/trpc-provider";
@@ -77,6 +78,8 @@ export default function OrganizationPage() {
   const queryClient = useQueryClient();
   const utils = trpc.useUtils();
   const searchParams = useSearchParams();
+  const router = useRouter();
+  const tPlanNote = useTranslations("billing.planNote");
   const { data: seatInfo } = trpc.organization.checkSeatAvailability.useQuery();
   const logAuditMutation = trpc.orgAudit.logAudit.useMutation();
   const transferMutation = trpc.organization.transferOwnership.useMutation({
@@ -283,6 +286,25 @@ export default function OrganizationPage() {
     }
   };
 
+  /**
+   * Sædegrænsen får et link til planerne (#1307). Invitationsdialogen spærrer
+   * selv knappen, når der ikke er plads, så fejlen kommer især ved gensendelse
+   * af en udløbet invitation, eller når en ekstra plads ikke kunne købes.
+   */
+  const showInviteError = (
+    error: { code?: string; message?: string },
+    fallback: string,
+  ) => {
+    toast.error(error.message || fallback, {
+      ...(error.code === SEAT_LIMIT_CODE && {
+        action: {
+          label: tPlanNote("seePlans"),
+          onClick: () => router.push(SUBSCRIPTION_PATH),
+        },
+      }),
+    });
+  };
+
   const handleInviteMember = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!activeOrg) return;
@@ -297,7 +319,7 @@ export default function OrganizationPage() {
       });
 
       if (result.error) {
-        toast.error(result.error.message || t("inviteFailed"));
+        showInviteError(result.error, t("inviteFailed"));
         return;
       }
 
@@ -366,7 +388,7 @@ export default function OrganizationPage() {
         resend: true,
       });
       if (result.error) {
-        toast.error(result.error.message || t("resendFailed"));
+        showInviteError(result.error, t("resendFailed"));
         return;
       }
       toast.success(t("resent", { email: invitation.email }));

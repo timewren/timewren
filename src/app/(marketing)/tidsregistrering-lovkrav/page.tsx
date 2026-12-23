@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { SEOPageLayout } from "@/components/marketing/SEOPageLayout";
-import { BUSINESS_SEAT_PRICE_MONTHLY, getMarketingUrl } from "@/lib/config";
+import { getMarketingUrl } from "@/lib/config";
 import { LOVKRAV_UPDATED } from "@/lib/marketing/content-dates";
+import { PLAN_PRICES } from "@/lib/marketing/pricing-copy";
 
 // Retstilstanden er tjekket 22/12-2026 mod lovbekendtgørelse nr. 982 af
 // 12/08/2024 og arbejdsmiljølovens § 50 i nr. 442 af 24/04/2026 på retsinformation.dk (status: gældende). Opdatér datoen og
@@ -152,7 +153,7 @@ export default function TidsregistreringLovkravPage() {
         },
       ]}
       ctaTitle="Arbejdstidsregistrering, medarbejderne faktisk bruger"
-      ctaSubtitle={`Check ind og ud, timesedler med godkendelse, fravær og et overblik over 48-timers-reglen og hviletid. Virksomhed koster ${BUSINESS_SEAT_PRICE_MONTHLY} kr. pr. bruger om måneden ekskl. moms, fra 5 brugere.`}
+      ctaSubtitle={`Check ind og ud, timesedler med godkendelse, fravær og et overblik over 48-timers-reglen og hviletid. Virksomhed koster ${PLAN_PRICES.virksomhed.price} ekskl. moms, ${PLAN_PRICES.virksomhed.extra}.`}
     >
       <section className="border-t bg-white px-4 py-16 sm:px-6 lg:px-8">
         <div className="mx-auto max-w-3xl space-y-5 text-slate-700">

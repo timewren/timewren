@@ -13,9 +13,10 @@ import {
   TEAM_MAX_SEATS,
   TEAM_SEAT_PRICE_MONTHLY,
 } from "@/lib/config";
+import { MINIMUM_PURCHASE } from "@/lib/marketing/pricing-copy";
 
 const TITLE = "Pris på tidsregistrering til teams: beregn jeres pris";
-const DESCRIPTION = `Hvad koster tidsregistrering til jeres medarbejdere? Vælg antal brugere og se prisen pr. måned og pr. år. Team ${TEAM_SEAT_PRICE_MONTHLY} kr. og Virksomhed ${BUSINESS_SEAT_PRICE_MONTHLY} kr. pr. bruger/md. ekskl. moms.`;
+const DESCRIPTION = `Hvad koster tidsregistrering til jeres medarbejdere? Vælg antal brugere og se prisen pr. måned og pr. år. Team ${MINIMUM_PURCHASE.team} og Virksomhed ${MINIMUM_PURCHASE.virksomhed}, ekskl. moms.`;
 const OG_IMAGE =
   "/api/og?badge=Gratis%20beregner&title=Team-prisberegner&subtitle=Hvad%20koster%20tidsregistrering%20til%20jeres%20team%3F";
 

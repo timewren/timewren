@@ -2587,14 +2587,34 @@ export function buildOpenApiSpec(site: ApiSite = apiSiteForHost()) {
                 code: { type: "string" },
                 message: { type: "string" },
                 details: {
-                  type: "array",
-                  items: {
-                    type: "object",
-                    properties: {
-                      field: { type: "string" },
-                      message: { type: "string" },
+                  description:
+                    "Depends on the error: a list of fields for validation errors, otherwise an object.",
+                  oneOf: [
+                    {
+                      type: "array",
+                      description: "Validation errors, one per field",
+                      items: {
+                        type: "object",
+                        properties: {
+                          field: { type: "string" },
+                          message: { type: "string" },
+                        },
+                      },
                     },
-                  },
+                    {
+                      type: "object",
+                      description: "Extra facts about the error",
+                      properties: {
+                        upgradeUrl: {
+                          type: "string",
+                          format: "uri",
+                          description:
+                            "Link to the subscription page. Set when a plan limit stopped the request (403).",
+                        },
+                      },
+                      additionalProperties: true,
+                    },
+                  ],
                 },
               },
               required: ["code", "message"],
@@ -3586,7 +3606,7 @@ function withAccountGateResponses<T extends { paths: object }>(spec: T): T {
   };
   responses.Forbidden = {
     description:
-      "MODULE_DISABLED: the Public API module is switched off for the organisation. FORBIDDEN: the API key lacks the required scope.",
+      "MODULE_DISABLED: the Public API module is switched off for the organisation. FORBIDDEN: the API key lacks the required scope, or the plan's limit for active clients is reached. For the plan limit, `error.details.upgradeUrl` links to the subscription page.",
     content: errorContent,
   };
   for (const path of IDEMPOTENT_CREATE_PATHS) {

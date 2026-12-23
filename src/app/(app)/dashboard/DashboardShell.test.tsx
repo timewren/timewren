@@ -112,9 +112,6 @@ vi.mock("@/components/KeyboardShortcutsModal", () => ({
   KeyboardShortcutsModal: () => null,
 }));
 vi.mock("@/components/Logo", () => ({ Logo: () => null }));
-vi.mock("@/components/OAuthSignupTracker", () => ({
-  OAuthSignupTracker: () => null,
-}));
 vi.mock("@/components/OrgSwitcher", () => ({ OrgSwitcher: () => null }));
 vi.mock("@/components/offline/OfflineBanner", () => ({
   OfflineBanner: () => null,

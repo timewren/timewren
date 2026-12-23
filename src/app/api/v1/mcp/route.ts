@@ -81,6 +81,7 @@ import {
 } from "@/lib/auth/mcp-oauth";
 import { db } from "@/lib/db";
 import { INVOICE_PREVIEW_PERIODS } from "@/lib/invoicing/invoice-preview";
+import { upgradeUrlOf } from "@/lib/trpc/app-code";
 import { appRouter } from "@/lib/trpc/routers/index";
 import {
   getClientIp,
@@ -118,7 +119,8 @@ const INVOICE_STATUSES = [
   "deleted",
 ] as const;
 
-// Errors from the procedures arrive as raw validator output; say "field: problem"
+// Errors from the procedures arrive as raw validator output; say "field: problem".
+// A plan limit also gets the link to the plans (#1307).
 function readableErrors(server: {
   // biome-ignore lint/suspicious/noExplicitAny: McpServer.registerTool is heavily generic
   registerTool: (...args: any[]) => unknown;
@@ -134,9 +136,11 @@ function readableErrors(server: {
         return await cb(...args);
       } catch (error) {
         if (!(error instanceof TRPCError)) throw error;
+        const text = errorText(error);
+        const upgradeUrl = upgradeUrlOf(error);
         throw new TRPCError({
           code: error.code,
-          message: errorText(error),
+          message: upgradeUrl ? `${text} ${upgradeUrl}` : text,
           cause: error,
         });
       }

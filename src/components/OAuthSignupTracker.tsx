@@ -9,8 +9,8 @@ import { trackSignup } from "@/lib/umami-events";
  * Fyrer signup-konverteringen for OAuth-signups. Email-flowet tracker på
  * /register, men OAuth redirecter direkte til dashboardet — nye
  * OAuth-brugere lander derfor med ?signup=oauth (newUserCallbackURL i
- * SocialAuthButtons) og trackes her. Ligger i DashboardShell og på
- * invitationssiden, de to steder `redirect` fra /register peger på.
+ * SocialAuthButtons) og trackes her. Ligger kun i app-layoutet, så den også
+ * dækker `redirect`-mål uden for dashboardet (invitation, /auth/device).
  * Parametret fjernes fra URL'en efter første fyring, så en reload ikke
  * dobbelt-tæller.
  */

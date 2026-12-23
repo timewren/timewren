@@ -2,15 +2,18 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
+  BUSINESS_INCLUDED_SEATS,
   BUSINESS_SEAT_PRICE_MONTHLY,
   PRIVAT_PRICE_MONTHLY,
   PRIVAT_PRICE_YEARLY,
   SUBSCRIPTION_PRICE_MONTHLY,
   SUBSCRIPTION_PRICE_YEARLY,
+  TEAM_INCLUDED_SEATS,
   TEAM_SEAT_PRICE_MONTHLY,
 } from "@/lib/config";
 import {
   AFTER_TRIAL_SOLO,
+  MINIMUM_PURCHASE,
   PAID_FROM_LINE,
   PLAN_PRICES,
   TRIAL_DAYS,
@@ -44,6 +47,13 @@ describe("pricing-copy", () => {
     expect(PLAN_PRICES.virksomhed.price).toBe(
       `${BUSINESS_SEAT_PRICE_MONTHLY} kr. pr. bruger/md.`,
     );
+  });
+
+  it("regner det mindste køb ud som checkout: pladspris gange minimum", () => {
+    expect(MINIMUM_PURCHASE).toEqual({
+      team: `fra ${TEAM_SEAT_PRICE_MONTHLY * TEAM_INCLUDED_SEATS} kr./md. for ${TEAM_INCLUDED_SEATS} brugere`,
+      virksomhed: `fra ${BUSINESS_SEAT_PRICE_MONTHLY * BUSINESS_INCLUDED_SEATS} kr./md. for ${BUSINESS_INCLUDED_SEATS} brugere`,
+    });
   });
 
   it("bygger 'betalt fra'-linjen på den billigste betalte plan", () => {

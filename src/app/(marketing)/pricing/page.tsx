@@ -20,9 +20,11 @@ import {
   appLinkHref,
   BUSINESS_BASE_PRICE_MONTHLY,
   BUSINESS_BASE_PRICE_YEARLY,
+  BUSINESS_INCLUDED_SEATS,
   BUSINESS_MAX_SEATS,
   TEAM_BASE_PRICE_MONTHLY,
   TEAM_BASE_PRICE_YEARLY,
+  TEAM_INCLUDED_SEATS,
   TEAM_MAX_SEATS,
 } from "@/lib/config";
 import { planKeys } from "@/lib/marketing/plan-features";
@@ -31,6 +33,7 @@ import {
   AFTER_TRIAL_TEAM,
   FREE_LIMITS,
   kr,
+  MINIMUM_PURCHASE,
   NO_STRINGS,
   PLAN_PRICES,
   TRIAL_DAYS,
@@ -42,7 +45,7 @@ const MOBILE_APPS = playStoreUrl("timetrack")
   ? "iPhone, iPad og Android"
   : "iPhone og iPad";
 
-const DESCRIPTION = `Priser på TimeTrack: Gratis, Privat ${PLAN_PRICES.privat.price}, Selvstændig ${PLAN_PRICES.selvstaendig.price}, Team ${PLAN_PRICES.team.price} og Virksomhed ${PLAN_PRICES.virksomhed.price}. Ekskl. moms. Prøv planen gratis i ${TRIAL_DAYS} dage uden betalingskort.`;
+const DESCRIPTION = `Priser på TimeTrack: Gratis, Privat ${PLAN_PRICES.privat.price}, Selvstændig ${PLAN_PRICES.selvstaendig.price}, Team ${MINIMUM_PURCHASE.team} og Virksomhed ${MINIMUM_PURCHASE.virksomhed}. Ekskl. moms. Prøv planen gratis i ${TRIAL_DAYS} dage uden betalingskort.`;
 
 const SEATS_ANSWER = `Team koster ${PLAN_PRICES.team.price} (${PLAN_PRICES.team.extra}, op til ${TEAM_MAX_SEATS}). Virksomhed koster ${PLAN_PRICES.virksomhed.price} (${PLAN_PRICES.virksomhed.extra}). Er I flere end ${BUSINESS_MAX_SEATS}, så skriv til mig. ${VAT_NOTE}`;
 
@@ -144,7 +147,7 @@ const ROWS: Row[] = [
     tier: "team",
     forWho: "Til små bureauer og teams",
     extraLines: [
-      `Fra ${kr(TEAM_BASE_PRICE_MONTHLY)}/md. for 2 brugere, eller ${kr(TEAM_BASE_PRICE_YEARLY)}/år`,
+      `Fra ${kr(TEAM_BASE_PRICE_MONTHLY)}/md. for ${TEAM_INCLUDED_SEATS} brugere, eller ${kr(TEAM_BASE_PRICE_YEARLY)}/år`,
       `Op til ${TEAM_MAX_SEATS} brugere`,
     ],
     features: [
@@ -161,7 +164,7 @@ const ROWS: Row[] = [
     tier: "business",
     forWho: "Til virksomheder med lovkravet",
     extraLines: [
-      `Fra ${kr(BUSINESS_BASE_PRICE_MONTHLY)}/md. for 5 brugere, eller ${kr(BUSINESS_BASE_PRICE_YEARLY)}/år`,
+      `Fra ${kr(BUSINESS_BASE_PRICE_MONTHLY)}/md. for ${BUSINESS_INCLUDED_SEATS} brugere, eller ${kr(BUSINESS_BASE_PRICE_YEARLY)}/år`,
       `Flere end ${BUSINESS_MAX_SEATS} brugere: skriv til mig`,
     ],
     features: [

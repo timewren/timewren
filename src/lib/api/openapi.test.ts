@@ -50,4 +50,20 @@ describe("OpenAPI account gate responses", () => {
     expect(responses.SubscriptionRequired).toBeDefined();
     expect(responses.Forbidden).toBeDefined();
   });
+
+  it("documents both shapes of error.details and the plan limit (#1307)", async () => {
+    const { buildOpenApiSpec } = await import("./openapi");
+    const { components } = buildOpenApiSpec();
+    const { details } = components.schemas.Error.properties.error.properties;
+    expect(details.oneOf.map((shape) => shape.type)).toEqual([
+      "array",
+      "object",
+    ]);
+    expect(details.oneOf[1].properties).toHaveProperty("upgradeUrl");
+    const responses = components.responses as Record<
+      string,
+      { description: string }
+    >;
+    expect(responses.Forbidden.description).toContain("upgradeUrl");
+  });
 });

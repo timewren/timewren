@@ -19,6 +19,7 @@ import {
 } from "@/lib/api/internal-error";
 import { CLIENT_HEADER } from "@/lib/client-version";
 import { clientTooOldCause } from "@/lib/client-version/guard";
+import { upgradeUrlOf } from "@/lib/trpc/app-code";
 import { captureUnexpectedError } from "@/lib/utils/sentry";
 
 export interface RateLimitInfo {
@@ -339,7 +340,13 @@ export function handleTrpcError(error: unknown, route: string): NextResponse {
       );
     }
     const { status, code } = trpcCodeToHttp(error.code);
-    return errorResponse(status, code, error.message);
+    const upgradeUrl = upgradeUrlOf(error);
+    return errorResponse(
+      status,
+      code,
+      error.message,
+      upgradeUrl ? { upgradeUrl } : undefined,
+    );
   }
   if (error instanceof Error) return internalErrorResponse(error, route);
 

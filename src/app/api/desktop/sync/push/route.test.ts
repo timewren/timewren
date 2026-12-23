@@ -330,6 +330,7 @@ const { timeEntries } = await import("@/lib/db/schema");
 const { toCopenhagenDateStr } = await import("@/lib/time/copenhagen");
 const { deductHoursCore } = await import("@/lib/trpc/routers/prepaid");
 const { resolveDefaultBillable } = await import("@/lib/time/default-billable");
+const { resolvePlanTier } = await import("@/lib/trpc/trpc");
 
 function request(entities: unknown[]): Request {
   return new Request("https://app.timetrack.dk/api/desktop/sync/push", {
@@ -671,6 +672,27 @@ describe("POST /api/desktop/sync/push — create", () => {
         appCode: "PREPAID_DEDUCTION_FAILED",
       }),
     ]);
+  });
+
+  it("returns upgradeUrl when the plan's client limit is reached (#1307)", async () => {
+    vi.mocked(resolvePlanTier).mockResolvedValueOnce("free");
+    // Optællingen af aktive kunder
+    state.selectRows = [{ count: 99 }];
+    const res = await POST(
+      request([{ type: "client", action: "create", data: { name: "A" } }]),
+    );
+    const body = await res.json();
+    expect(body.accepted).toEqual([]);
+    expect(body.errors).toEqual([
+      expect.objectContaining({
+        type: "client",
+        appCode: "PLAN_LIMIT_REACHED",
+        upgradeUrl: expect.stringMatching(
+          /^https?:\/\/.+\/dashboard\/settings\/subscription$/,
+        ),
+      }),
+    ]);
+    expect(state.inserted).toEqual([]);
   });
 
   it("accepterer en kunde uden projekt", async () => {

@@ -16,7 +16,7 @@ import { SegmentRows } from "@/components/marketing/SegmentRows";
 import { TrustBadge } from "@/components/marketing/TrustBadge";
 import { Navigation } from "@/components/Navigation";
 import { brand } from "@/lib/brand";
-import { getMarketingUrl, SUBSCRIPTION_PRICE_MONTHLY } from "@/lib/config";
+import { BUSINESS_BASE_PRICE_MONTHLY, getMarketingUrl } from "@/lib/config";
 import {
   AFTER_TRIAL_SOLO,
   AFTER_TRIAL_SOLO_SHORT,
@@ -139,7 +139,8 @@ const softwareSchema = {
     "@type": "AggregateOffer",
     priceCurrency: "DKK",
     lowPrice: "0",
-    highPrice: String(SUBSCRIPTION_PRICE_MONTHLY),
+    // Mindste køb på Virksomhed, den dyreste plan.
+    highPrice: String(BUSINESS_BASE_PRICE_MONTHLY),
     offerCount: 5,
   },
 };

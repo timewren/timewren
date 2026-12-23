@@ -166,7 +166,7 @@ export default function HourtickAlternativPage() {
         },
         {
           question: "Hvad koster TimeTrack for et team?",
-          answer: `Team koster ${PLAN_PRICES.team.price} ekskl. moms. Hourtick koster 0 kr. eller 29 dollar om måneden uanset antal brugere. På ren tidsregistrering til et stort team er Hourtick billigere, og det skal du vide.`,
+          answer: `Team koster ${PLAN_PRICES.team.price} ekskl. moms, ${PLAN_PRICES.team.extra}. Hourtick koster 0 kr. eller 29 dollar om måneden uanset antal brugere. På ren tidsregistrering til et stort team er Hourtick billigere, og det skal du vide.`,
         },
         {
           question: "Har Hourtick klippekort?",

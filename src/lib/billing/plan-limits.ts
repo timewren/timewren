@@ -1,9 +1,9 @@
-import { TRPCError } from "@trpc/server";
 import { and, eq, isNull, sql } from "drizzle-orm";
 import { sharedT } from "@/i18n/shared-text";
 import { maxSeatsForTier, type PlanTier } from "@/lib/config";
 import type { db as DbHandle } from "@/lib/db";
 import { clients, members } from "@/lib/db/schema";
+import { appCodeError } from "@/lib/trpc/app-code";
 import { capacityLimitsApply } from "./capacity-gate";
 import {
   clientLimitMessage,
@@ -12,6 +12,7 @@ import {
   freeSeatHolderIds,
   PRIVAT_MAX_ACTIVE_CLIENTS,
 } from "./plan-gate";
+import { upgradeUrl } from "./upgrade-url";
 
 type Db = typeof DbHandle;
 
@@ -199,9 +200,11 @@ export async function assertCanAddActiveClient(
   if (!Number.isFinite(planLimits(opts.planTier).maxActiveClients)) return;
   const active = await countActiveClients(db, opts.orgId, opts.userId);
   if (!canAddActiveClient(opts.planTier, active)) {
-    throw new TRPCError({
-      code: "FORBIDDEN",
-      message: clientLimitMessage(opts.planTier),
-    });
+    throw appCodeError(
+      "FORBIDDEN",
+      "PLAN_LIMIT_REACHED",
+      clientLimitMessage(opts.planTier),
+      await upgradeUrl(),
+    );
   }
 }

@@ -47,7 +47,6 @@ import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { ImportStatusBanner } from "@/components/ImportStatusBanner";
 import { IndustryFromSignup } from "@/components/IndustryFromSignup";
 import { KeyboardShortcutsModal } from "@/components/KeyboardShortcutsModal";
-import { OAuthSignupTracker } from "@/components/OAuthSignupTracker";
 import { OrgSwitcher } from "@/components/OrgSwitcher";
 import { OfflineBanner } from "@/components/offline/OfflineBanner";
 import { OfflineQueueStatus } from "@/components/offline/OfflineQueueStatus";
@@ -1147,9 +1146,6 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
       {/* PWA Components - Service Worker Registration & Install Prompt */}
       <PWARegistration />
       <PWAInstallPrompt />
-
-      {/* Signup-konvertering for OAuth-signups (?signup=oauth) */}
-      <OAuthSignupTracker />
 
       {/* Branche fra signup-linket (?branche=haandvaerk) */}
       <IndustryFromSignup />

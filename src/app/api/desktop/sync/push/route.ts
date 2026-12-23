@@ -94,7 +94,11 @@ import { entryDateFromInput } from "@/lib/time/entry-date-input";
 import { lockTimeEntryTasks } from "@/lib/time/task-locks";
 import { hoursMustFitSpan } from "@/lib/timer/entry-origin";
 import { startForPartialUpdate } from "@/lib/timer/entry-span";
-import { type AppErrorCode, appCodeOf } from "@/lib/trpc/app-code";
+import {
+  type AppErrorCode,
+  appCodeOf,
+  upgradeUrlOf,
+} from "@/lib/trpc/app-code";
 import {
   accessibleClientsFilter,
   assertClientAccess,
@@ -177,6 +181,8 @@ interface EntityError {
   action?: string;
   error: string;
   appCode?: AppErrorCode;
+  /** Sat når planens kundeloft er nået. */
+  upgradeUrl?: string;
 }
 
 // Map entity type to table and key fields
@@ -616,6 +622,7 @@ export async function POST(request: Request) {
           action: entity.action,
           error: rowErrorText(err, failure.errorId),
           appCode: appCodeOf(err) ?? undefined,
+          upgradeUrl: upgradeUrlOf(err) ?? undefined,
         });
       }
     }

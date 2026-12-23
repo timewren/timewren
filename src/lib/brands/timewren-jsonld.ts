@@ -1,7 +1,7 @@
 import type { Locale } from "./registry";
 import { type DocsLocale, docsPath } from "./timewren-docs";
-import { timewrenPlans } from "./timewren-pricing";
-import { sitePath } from "./timewren-site";
+import { type TimewrenPlan, timewrenPlans } from "./timewren-pricing";
+import { SITE_LOCALES, sitePath } from "./timewren-site";
 import {
   getSiteMessages,
   LICENSE_URL,
@@ -29,6 +29,19 @@ const EU_AREA = {
   "@type": "AdministrativeArea",
   name: "European Union",
 } as const;
+
+export function websiteJsonLd() {
+  const base = siteBaseUrl();
+  return {
+    "@context": "https://schema.org",
+    "@type": "WebSite",
+    "@id": `${base}/#website`,
+    name: "TimeWren",
+    url: `${base}/`,
+    inLanguage: SITE_LOCALES.map((locale) => LOCALE_TAGS[locale]),
+    publisher: { "@id": `${base}/#organization` },
+  };
+}
 
 /** Mahope bag TimeWren: logo, adresse-land og GitHub-repoet. */
 export function organizationJsonLd() {
@@ -67,15 +80,23 @@ export function softwareApplicationJsonLd(locale: Locale) {
     ...timewrenPlans().map((plan) => ({
       "@type": "Offer",
       name: `TimeWren Cloud ${m.pricing.plans[plan.tier]}`,
-      price: String(plan.monthly.EUR),
+      // Planer pr. bruger: tilbuddets pris er det mindste køb. Prisen pr.
+      // bruger står i priceSpecification sammen med det mindste antal.
+      price: String(plan.monthly.EUR * plan.minUsers),
       priceCurrency: "EUR",
       url: pricingUrl,
+      ...(plan.perUser ? { eligibleQuantity: userRange(plan) } : {}),
       priceSpecification: {
         "@type": "UnitPriceSpecification",
         price: String(plan.monthly.EUR),
         priceCurrency: "EUR",
         billingDuration: "P1M",
-        ...(plan.perUser ? { referenceQuantity: userUnit() } : {}),
+        ...(plan.perUser
+          ? {
+              referenceQuantity: userUnit(),
+              eligibleQuantity: userRange(plan),
+            }
+          : {}),
       },
     })),
   ];
@@ -107,6 +128,15 @@ export function softwareApplicationJsonLd(locale: Locale) {
 
 function userUnit() {
   return { "@type": "QuantitativeValue", value: 1, unitText: "user" };
+}
+
+function userRange(plan: TimewrenPlan) {
+  return {
+    "@type": "QuantitativeValue",
+    minValue: plan.minUsers,
+    maxValue: plan.maxUsers,
+    unitText: "user",
+  };
 }
 
 /** Brødkrummer for en docs-side: Home > Docs > (side). */

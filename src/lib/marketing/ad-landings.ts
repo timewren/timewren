@@ -3,6 +3,7 @@ import type { OnboardingPlanTier } from "@/lib/billing/signup-plan";
 import {
   AFTER_TRIAL_SOLO_SHORT,
   AFTER_TRIAL_TEAM,
+  MINIMUM_PURCHASE,
   PLAN_PRICES,
   type PlanKey,
   TRIAL_DAYS,
@@ -106,7 +107,7 @@ export const AD_LANDINGS: AdLanding[] = [
       TRIAL_FAQ,
       {
         question: "Hvad koster TimeTrack?",
-        answer: `Gratis med ${PLAN_PRICES.gratis.includes}. Selvstændig koster ${PLAN_PRICES.selvstaendig.price} med fakturering og klippekort. Til teams koster Team ${PLAN_PRICES.team.price} og Virksomhed ${PLAN_PRICES.virksomhed.price}. ${VAT_NOTE}`,
+        answer: `Gratis med ${PLAN_PRICES.gratis.includes}. Selvstændig koster ${PLAN_PRICES.selvstaendig.price} med fakturering og klippekort. Til teams koster Team ${PLAN_PRICES.team.price} (${PLAN_PRICES.team.extra}) og Virksomhed ${PLAN_PRICES.virksomhed.price} (${PLAN_PRICES.virksomhed.extra}). ${VAT_NOTE}`,
       },
       {
         question: "Kan jeg flytte mine data fra et andet system?",
@@ -226,7 +227,7 @@ export const AD_LANDINGS: AdLanding[] = [
     extra: "team-prisberegner",
     meta: {
       title: "Tidsregistrering af medarbejdere efter arbejdstidsloven",
-      description: `Registrér medarbejdernes daglige arbejdstid med check ind og ud, ferie, fravær og godkendelser. Virksomhed ${PLAN_PRICES.virksomhed.price} ekskl. moms, uden oprettelsesgebyr.`,
+      description: `Registrér medarbejdernes daglige arbejdstid med check ind og ud, ferie, fravær og godkendelser. Virksomhed ${MINIMUM_PURCHASE.virksomhed}, ekskl. moms og uden oprettelsesgebyr.`,
     },
     hero: {
       title: "Tidsregistrering af medarbejdere, som loven kræver",

@@ -63,7 +63,8 @@ export async function GET(
       clientId: access.clientId,
     });
 
-    if (!pdfData) {
+    // Slettede kladder er soft-deleted og må aldrig nå kunden
+    if (!pdfData || pdfData.invoice.status === "deleted") {
       return new NextResponse("Invoice not found", { status: 404 });
     }
 

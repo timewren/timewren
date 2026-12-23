@@ -118,10 +118,17 @@ export async function updateClassificationCache(
     // Running average: cap previous weight at 10 to allow drift over time
     const prevWeight = Math.min(existing.sampleCount, 10);
     const totalWeight = prevWeight + 1;
-    const prevConfidence = Number(existing.confidence) || 0.5;
-    const newConfidence =
-      (prevConfidence * prevWeight + confidence) / totalWeight;
-    const newActionable = newConfidence >= 0.5;
+    // Average on one scale from irrelevant (0) to actionable (1): confidence
+    // alone does not say which of the two it is about.
+    const score = (actionable: boolean | null, c: number) =>
+      actionable ? c : 1 - c;
+    const newScore =
+      (score(existing.isActionable, Number(existing.confidence) || 0.5) *
+        prevWeight +
+        score(isActionable, confidence)) /
+      totalWeight;
+    const newActionable = newScore >= 0.5;
+    const newConfidence = score(newActionable, newScore);
 
     await db
       .update(emailClassificationCache)

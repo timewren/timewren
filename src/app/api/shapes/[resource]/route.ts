@@ -4,6 +4,7 @@ import { auth } from "@/lib/auth";
 import { resolveActiveOrgId } from "@/lib/auth/active-org";
 import { db } from "@/lib/db";
 import { fetchShapeUpstream } from "@/lib/electric/upstream";
+import { canViewAllOrgTime } from "@/lib/permissions/server";
 
 /**
  * ElectricSQL proxy-gatekeeper for live "read" shapes (issue #260, beta spike).
@@ -38,7 +39,7 @@ export const dynamic = "force-dynamic";
 const SHAPES: Record<string, { table: string; scope: "user" | "org" }> = {
   // The user's own timer (their tabs/devices/extension).
   timer: { table: "timer_states", scope: "user" },
-  // The org's time entries (teammates' + own; user-id fallback for legacy solo).
+  // The org's time entries; members without team insight only get their own.
   "time-entries": { table: "time_entries", scope: "org" },
 };
 
@@ -86,8 +87,9 @@ export async function GET(
   const userId = session.user.id;
 
   // Server-fix the tenant-safe where-clause from the session.
-  let whereColumn = "user_id";
-  let whereValue = userId;
+  const where: { column: string; value: string }[] = [
+    { column: "user_id", value: userId },
+  ];
   if (shape.scope === "org") {
     const orgId = await resolveActiveOrgId({
       db,
@@ -99,14 +101,20 @@ export async function GET(
       // de rækker, brugeren oprettede i den gamle organisation.
       return new Response("forbidden", { status: 403 });
     }
-    whereColumn = "organization_id";
-    whereValue = orgId;
+    // Same visibility as time.list
+    if (await canViewAllOrgTime(db, orgId, userId)) where.length = 0;
+    where.push({ column: "organization_id", value: orgId });
   }
 
   const upstream = new URL(`${electricUrl.replace(/\/$/, "")}/v1/shape`);
   upstream.searchParams.set("table", shape.table);
-  upstream.searchParams.set("where", `"${whereColumn}" = $1`);
-  upstream.searchParams.set("params[1]", whereValue);
+  upstream.searchParams.set(
+    "where",
+    where.map(({ column }, i) => `"${column}" = $${i + 1}`).join(" AND "),
+  );
+  where.forEach(({ value }, i) => {
+    upstream.searchParams.set(`params[${i + 1}]`, value);
+  });
   upstream.searchParams.set("secret", electricSecret);
 
   for (const [key, value] of request.nextUrl.searchParams) {

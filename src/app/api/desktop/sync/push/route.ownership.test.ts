@@ -521,16 +521,21 @@ describe("desktop-push — kun skrivbare felter (#750)", () => {
     for (const field of [
       "isBilled",
       "invoiceId",
-      "approvalStatus",
       "approvedBy",
       "approvedAt",
       "rejectionReason",
-      "billableRate",
-      "costRate",
       "recurringTemplateId",
       "isFromTemplate",
     ]) {
       expect(insert.values).not.toHaveProperty(field);
+    }
+    // Serveren stempler dem selv; enhedens værdier må ikke slå igennem.
+    for (const field of [
+      "approvalStatus",
+      "billableRate",
+      "costRate",
+    ] as const) {
+      expect(insert.values[field]).not.toBe(PROTECTED_TIME_ENTRY[field]);
     }
     expect(insert.values.id).toBeUndefined();
   });

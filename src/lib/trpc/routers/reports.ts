@@ -19,6 +19,7 @@ import {
   users,
 } from "@/lib/db/schema";
 import { toLocalDateStr } from "@/lib/format";
+import { revenueFilter } from "@/lib/invoicing/unbilled";
 import { canViewAllOrgTime } from "@/lib/permissions/server";
 import {
   reportTemplateConfigSchema,
@@ -108,7 +109,7 @@ export const reportsRouter = router({
       const from = new Date(now.getFullYear(), now.getMonth() - months + 1, 1);
 
       const effectiveCost = sql<string>`COALESCE(${timeEntries.costRate}, ${members.costRate}, 0)`;
-      const revenueExpr = sql<string>`COALESCE(SUM(CASE WHEN ${timeEntries.isBillable} = true THEN ROUND(${timeEntries.hours} * COALESCE(${timeEntries.billableRate}, 0), 2) ELSE 0 END), 0)`;
+      const revenueExpr = sql<string>`COALESCE(SUM(CASE WHEN ${revenueFilter()} THEN ROUND(${timeEntries.hours} * COALESCE(${timeEntries.billableRate}, 0), 2) ELSE 0 END), 0)`;
       const costExpr = sql<string>`COALESCE(SUM(${timeEntries.hours} * ${effectiveCost}), 0)`;
       const hoursExpr = sql<string>`COALESCE(SUM(${timeEntries.hours}), 0)`;
 
@@ -352,15 +353,16 @@ export const reportsRouter = router({
         string | null
       >`COALESCE(${projects.clientId}, ${timeEntries.clientId})`;
 
-      // Optjent = timer x sats for poster der ER afregnet (faktureret
-      // eller trukket på klippekort). Invoice-belob bruges bevidst ikke —
+      // Optjent = timer x sats for poster der ER afregnet: fakturerbare poster
+      // på en faktura og alt på klippekort (betalt forud, også når posten er
+      // gemt som ikke-fakturerbar). Invoice-belob bruges bevidst ikke —
       // en faktura kan indeholde materialer m.m.; det her er kroner tjent
       // på arbejdstimerne.
       const rows = await ctx.db
         .select({
           clientId: effectiveClientId,
           totalHours: sql<string>`COALESCE(SUM(${timeEntries.hours}), 0)`,
-          earned: sql<string>`COALESCE(SUM(CASE WHEN ${timeEntries.isBilled} = true OR ${timeEntries.isPrepaid} = true THEN ROUND(${timeEntries.hours} * COALESCE(${timeEntries.billableRate}, 0), 2) ELSE 0 END), 0)`,
+          earned: sql<string>`COALESCE(SUM(CASE WHEN (${timeEntries.isBilled} = true OR ${timeEntries.isPrepaid} = true) AND ${revenueFilter()} THEN ROUND(${timeEntries.hours} * COALESCE(${timeEntries.billableRate}, 0), 2) ELSE 0 END), 0)`,
           settledHours: sql<string>`COALESCE(SUM(CASE WHEN ${timeEntries.isBilled} = true OR ${timeEntries.isPrepaid} = true THEN ${timeEntries.hours} ELSE 0 END), 0)`,
           unbilledBillableHours: sql<string>`COALESCE(SUM(CASE WHEN ${timeEntries.isBillable} = true AND ${timeEntries.isBilled} = false AND ${timeEntries.isPrepaid} = false THEN ${timeEntries.hours} ELSE 0 END), 0)`,
           nonBillableHours: sql<string>`COALESCE(SUM(CASE WHEN ${timeEntries.isBillable} = false THEN ${timeEntries.hours} ELSE 0 END), 0)`,

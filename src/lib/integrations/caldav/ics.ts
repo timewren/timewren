@@ -8,6 +8,7 @@
  */
 import { createHash } from "node:crypto";
 import ICAL from "ical.js";
+import { isValidTimeZone } from "@/lib/time/valid-time-zone";
 
 /** Tidszone for "flydende" tider uden TZID (samme default som resten af appen). */
 const DEFAULT_TIMEZONE = "Europe/Copenhagen";
@@ -73,15 +74,6 @@ function tzOffsetMs(utcMs: number, timeZone: string): number {
     get("second"),
   );
   return asUtc - Math.floor(utcMs / 1000) * 1000;
-}
-
-function isValidTimeZone(tz: string): boolean {
-  try {
-    new Intl.DateTimeFormat("en-US", { timeZone: tz });
-    return true;
-  } catch {
-    return false;
-  }
 }
 
 /**

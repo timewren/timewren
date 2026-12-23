@@ -14,6 +14,7 @@ import {
 } from "@/lib/db/schema";
 import { wasEmailSentRecently } from "@/lib/email/logger";
 import { sendMonthlySummaryEmail } from "@/lib/email/reports";
+import { entryRevenue } from "@/lib/invoicing/entry-revenue";
 import { prepaidDaysUntilExpiry } from "@/lib/prepaid/expiry";
 import {
   addMonthsToDateStr,
@@ -105,6 +106,8 @@ export const GET = withCronLogging("monthly-summary", async (_request) => {
         .select({
           hours: timeEntries.hours,
           billableRate: timeEntries.billableRate,
+          isBillable: timeEntries.isBillable,
+          isPrepaid: timeEntries.isPrepaid,
           clientId: timeEntries.clientId,
         })
         .from(timeEntries)
@@ -121,6 +124,8 @@ export const GET = withCronLogging("monthly-summary", async (_request) => {
         .select({
           hours: timeEntries.hours,
           billableRate: timeEntries.billableRate,
+          isBillable: timeEntries.isBillable,
+          isPrepaid: timeEntries.isPrepaid,
         })
         .from(timeEntries)
         .where(
@@ -146,13 +151,11 @@ export const GET = withCronLogging("monthly-summary", async (_request) => {
       );
 
       const revenueThisMonth = lastMonthEntries.reduce(
-        (sum, e) =>
-          sum + parseFloat(e.hours || "0") * parseFloat(e.billableRate || "0"),
+        (sum, e) => sum + entryRevenue(e),
         0,
       );
       const revenueLastMonth = previousMonthEntries.reduce(
-        (sum, e) =>
-          sum + parseFloat(e.hours || "0") * parseFloat(e.billableRate || "0"),
+        (sum, e) => sum + entryRevenue(e),
         0,
       );
 
@@ -165,9 +168,7 @@ export const GET = withCronLogging("monthly-summary", async (_request) => {
           clientHours[entry.clientId] = { hours: 0, revenue: 0 };
         }
         clientHours[entry.clientId].hours += parseFloat(entry.hours || "0");
-        clientHours[entry.clientId].revenue +=
-          parseFloat(entry.hours || "0") *
-          parseFloat(entry.billableRate || "0");
+        clientHours[entry.clientId].revenue += entryRevenue(entry);
       }
 
       const clientIds = Object.keys(clientHours);
@@ -264,6 +265,8 @@ export const GET = withCronLogging("monthly-summary", async (_request) => {
         .select({
           hours: timeEntries.hours,
           billableRate: timeEntries.billableRate,
+          isBillable: timeEntries.isBillable,
+          isPrepaid: timeEntries.isPrepaid,
         })
         .from(timeEntries)
         .where(
@@ -276,8 +279,7 @@ export const GET = withCronLogging("monthly-summary", async (_request) => {
         );
 
       const yearToDateRevenue = ytdEntries.reduce(
-        (sum, e) =>
-          sum + parseFloat(e.hours || "0") * parseFloat(e.billableRate || "0"),
+        (sum, e) => sum + entryRevenue(e),
         0,
       );
 

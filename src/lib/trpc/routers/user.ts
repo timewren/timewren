@@ -46,6 +46,7 @@ import { canViewAllOrgTime } from "@/lib/permissions/server";
 import { START_PAGE_HREFS, type StartPageHref } from "@/lib/start-page";
 import { isStartPageAccessible } from "@/lib/start-page.server";
 import { trackEventOnce } from "@/lib/telemetry/track";
+import { isValidTimeZone } from "@/lib/time/valid-time-zone";
 import { encryptSecretOrNull } from "@/lib/utils/encryption";
 import {
   orgAdminProcedure,
@@ -1066,7 +1067,7 @@ export const userRouter = router({
           .regex(/^\d{2}:\d{2}$/)
           .optional()
           .nullable(),
-        timezone: z.string().optional(),
+        timezone: z.string().refine(isValidTimeZone).optional(),
       }),
     )
     .mutation(async ({ ctx, input }) => {

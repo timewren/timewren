@@ -22,6 +22,7 @@ import {
   sendDiscordMessage,
   sendSlackMessage,
 } from "@/lib/integrations/notifications";
+import { entryRevenue } from "@/lib/invoicing/entry-revenue";
 import { isChannelActiveToday } from "@/lib/notifications";
 import {
   type PushSubscription as PushSub,
@@ -32,6 +33,7 @@ import {
   endOfDayEnabled,
   REMINDER_PERIOD_MS,
 } from "@/lib/onboarding/end-of-day";
+import { isValidTimeZone } from "@/lib/time/valid-time-zone";
 import {
   type CronFailure,
   captureCronErrors,
@@ -90,7 +92,11 @@ export const GET = withCronLogging("end-of-day", async (_request) => {
     // Resolve current time AND date in the user's timezone so "17:00"
     // is always the user's local 17:00 and "today's entries" is the
     // user's local day, regardless of server timezone.
-    const tz = user.timezone || "Europe/Copenhagen";
+    // En ugyldig zone i én række må ikke stoppe kørslen for alle.
+    const tz =
+      user.timezone && isValidTimeZone(user.timezone)
+        ? user.timezone
+        : "Europe/Copenhagen";
     const parts = new Intl.DateTimeFormat("en-GB", {
       timeZone: tz,
       year: "numeric",
@@ -155,6 +161,8 @@ export const GET = withCronLogging("end-of-day", async (_request) => {
         .select({
           hours: timeEntries.hours,
           billableRate: timeEntries.billableRate,
+          isBillable: timeEntries.isBillable,
+          isPrepaid: timeEntries.isPrepaid,
           isBilled: timeEntries.isBilled,
         })
         .from(timeEntries)
@@ -172,11 +180,10 @@ export const GET = withCronLogging("end-of-day", async (_request) => {
         0,
       );
       const unbilledHours = todayEntries
-        .filter((e) => !e.isBilled)
+        .filter((e) => !e.isBilled && !e.isPrepaid && e.isBillable !== false)
         .reduce((sum, e) => sum + parseFloat(e.hours || "0"), 0);
       const estimatedRevenue = todayEntries.reduce(
-        (sum, e) =>
-          sum + parseFloat(e.hours || "0") * parseFloat(e.billableRate || "0"),
+        (sum, e) => sum + entryRevenue(e),
         0,
       );
 

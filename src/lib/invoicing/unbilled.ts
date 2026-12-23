@@ -87,6 +87,16 @@ export function notBilledFilter(): SQL {
   ) as SQL;
 }
 
+/**
+ * Posten tæller som omsætning: den er fakturerbar, eller den er trukket på et
+ * klippekort. Klippekorttid er betalt forud, også når den er gemt som
+ * ikke-fakturerbar ("Gem til senere" i timeren). JS-tvilling: `countsAsRevenue`
+ * (`entry-revenue.ts`).
+ */
+export function revenueFilter(): SQL {
+  return or(billableFlagFilter(), eq(timeEntries.isPrepaid, true)) as SQL;
+}
+
 /** Posten er ikke trukket på et klippekort. Samme NULL-hensyn som ovenfor. */
 export function notPrepaidFilter(): SQL {
   return or(

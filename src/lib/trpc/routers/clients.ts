@@ -42,7 +42,10 @@ import { eInvoiceClientFields } from "@/lib/einvoice/client-fields";
 import { isValidGln, parsePeppolId } from "@/lib/einvoice/identifiers";
 import { VAT_TREATMENTS } from "@/lib/einvoice/model";
 import { sendFirstClientEmail } from "@/lib/email/engagement";
-import { unbilledTimeEntryFilter } from "@/lib/invoicing/unbilled";
+import {
+  revenueFilter,
+  unbilledTimeEntryFilter,
+} from "@/lib/invoicing/unbilled";
 import { defaultClientCountryFor } from "@/lib/org/region.server";
 import {
   logOrgAudit,
@@ -58,6 +61,7 @@ import {
 } from "@/lib/reports/query";
 import { trackEvent } from "@/lib/telemetry/track";
 import { entryMatchesEffectiveClients } from "@/lib/time/client-scope";
+import { deleteRecurringTemplates } from "@/lib/time/recurring-delete";
 import { emitWebhookEvent } from "@/lib/webhooks/events";
 import { Errors } from "../errors";
 import {
@@ -1277,18 +1281,8 @@ export const clientsRouter = router({
             : inArray(recurringTimeTemplates.clientId, input.ids),
           rtScopeFilter,
         );
-        await tx
-          .delete(generatedTimeEntries)
-          .where(
-            inArray(
-              generatedTimeEntries.recurringTemplateId,
-              tx
-                .select({ id: recurringTimeTemplates.id })
-                .from(recurringTimeTemplates)
-                .where(templateScope),
-            ),
-          );
-        await tx.delete(recurringTimeTemplates).where(templateScope);
+        // Skabelonens poster på andre kunder beholdes
+        if (templateScope) await deleteRecurringTemplates(tx, templateScope);
 
         // Usage-rækker uden tidspost (manuelle træk) peger stadig på kortet
         await tx.delete(prepaidUsage).where(
@@ -1604,7 +1598,7 @@ export const clientsRouter = router({
         .select({
           clientId: sql<string>`COALESCE(${timeEntries.clientId}, ${projects.clientId})`,
           totalHours: sql<string>`COALESCE(SUM(CAST(${timeEntries.hours} AS DECIMAL)), 0)`,
-          totalRevenue: sql<string>`COALESCE(SUM(ROUND(CAST(${timeEntries.hours} AS DECIMAL) * CAST(COALESCE(${timeEntries.billableRate}, '0') AS DECIMAL), 2)), 0)`,
+          totalRevenue: sql<string>`COALESCE(SUM(ROUND(CAST(${timeEntries.hours} AS DECIMAL) * CAST(COALESCE(${timeEntries.billableRate}, '0') AS DECIMAL), 2)) FILTER (WHERE ${revenueFilter()}), 0)`,
         })
         .from(timeEntries)
         .leftJoin(projects, eq(timeEntries.projectId, projects.id))

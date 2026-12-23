@@ -35,7 +35,7 @@ vi.mock("@/lib/db", () => ({
     select: () => ({ from: () => ({ where: async () => [] }) }),
     insert: () => ({ values: async () => undefined }),
     update: () => ({ set: () => ({ where: async () => undefined }) }),
-    delete: () => ({ where: async () => undefined }),
+    delete: () => ({ where: () => ({ returning: async () => [] }) }),
   },
 }));
 vi.mock("@/lib/desktop-auth", () => ({
@@ -145,13 +145,15 @@ describe("deactivate", () => {
     expect(res.status).toBe(404);
   });
 
-  it("finds its own brand's licence (then needs an account, as before)", async () => {
+  it("finds its own brand's licence (then looks for the device)", async () => {
     const res = await deactivate(
       post("/api/desktop/license/deactivate", "timewren.com", {
         licenseKey: TW_KEY,
         machineId: "machine-1",
       }),
     );
-    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({
+      error: "Device not found for this license",
+    });
   });
 });

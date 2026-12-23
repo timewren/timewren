@@ -20,9 +20,12 @@ import {
   recurringTimeTemplates,
   timeEntries,
 } from "@/lib/db/schema";
+import { assertEntryEditable } from "@/lib/enterprise/edit-guard";
+import { insertRecurringTimeEntry } from "@/lib/prepaid/entry-sync";
 import { getRateForTimeEntry } from "@/lib/rates/resolve";
 import { copenhagenToday, entryDateFromStr } from "@/lib/time/copenhagen";
 import { resolveDefaultBillable } from "@/lib/time/default-billable";
+import { deleteRecurringTemplates } from "@/lib/time/recurring-delete";
 import { calculateNextDue } from "@/lib/time/recurring-next-due";
 import {
   moduleReadProcedure,
@@ -30,6 +33,8 @@ import {
   protectedProcedure,
   router,
 } from "../trpc";
+import { checkAndSendLowBalanceAlert } from "./prepaid";
+import { getCostRateForMember, resolveInitialApprovalStatus } from "./time";
 
 const recurringTemplateInput = z.object({
   name: z
@@ -612,9 +617,9 @@ export const recurringRouter = router({
         throw new Error(await tr("serverErrors", "common.templateNotFound"));
       }
 
-      await ctx.db
-        .delete(recurringTimeTemplates)
-        .where(eq(recurringTimeTemplates.id, input.id));
+      await ctx.db.transaction((tx) =>
+        deleteRecurringTemplates(tx, eq(recurringTimeTemplates.id, input.id)),
+      );
 
       return { success: true };
     }),
@@ -718,30 +723,59 @@ export const recurringRouter = router({
         input.date ?? entryDate,
       );
 
-      const timeEntry = await ctx.db.transaction(async (tx) => {
-        const [entry] = await tx
-          .insert(timeEntries)
-          .values({
-            projectId: template.projectId,
-            userId,
-            organizationId: ctx.orgId,
-            clientId,
-            prepaidPackageId: template.prepaidPackageId,
-            recurringTemplateId: template.id,
-            description: template.description,
-            hours: template.hours,
-            date: entryDate,
-            billableRate: currentRate,
-            isBillable: await resolveDefaultBillable(tx, {
+      // Samme regler som time.create: låste perioder, godkendelsesflow og
+      // kostpris gælder også for poster fra en skabelon.
+      await assertEntryEditable(ctx.db, {
+        orgId: ctx.orgId,
+        userId,
+        dates: [entryDate],
+      });
+      const approvalStatus = await resolveInitialApprovalStatus(
+        ctx.db,
+        userId,
+        clientId,
+        template.projectId,
+      );
+      const costRate = await getCostRateForMember(ctx.db, userId, ctx.orgId);
+      const packageId = template.isPrepaid ? template.prepaidPackageId : null;
+
+      const result = await ctx.db.transaction(async (tx) => {
+        // Trækker klippekortet; et fejlet træk giver en fakturerbar post,
+        // som i den natlige kørsel (cron/recurring).
+        const { entry, deduction, deductionError } =
+          await insertRecurringTimeEntry(tx, {
+            values: {
               projectId: template.projectId,
+              userId,
+              organizationId: ctx.orgId,
               clientId,
-            }),
-            isBilled: false,
-            isPrepaid: template.isPrepaid,
-            isFromTemplate: true,
-            source: "recurring",
-          })
-          .returning();
+              recurringTemplateId: template.id,
+              description: template.description,
+              hours: template.hours,
+              date: entryDate,
+              billableRate: currentRate,
+              costRate,
+              approvalStatus,
+              isBillable: await resolveDefaultBillable(tx, {
+                projectId: template.projectId,
+                clientId,
+              }),
+              isBilled: false,
+              isFromTemplate: true,
+              source: "recurring",
+            },
+            prepaid: packageId
+              ? { packageId, hours: Number(template.hours) }
+              : null,
+          });
+        if (deductionError) {
+          console.warn(
+            `[Recurring] Failed to deduct prepaid hours for template ${template.id}, entry saved as billable:`,
+            deductionError instanceof Error
+              ? deductionError.message
+              : deductionError,
+          );
+        }
 
         await tx.insert(generatedTimeEntries).values({
           recurringTemplateId: template.id,
@@ -769,10 +803,25 @@ export const recurringRouter = router({
             .where(eq(recurringTimeTemplates.id, template.id));
         }
 
-        return entry;
+        // Trækket har sat klippekort-felterne på rækken
+        const saved = await tx.query.timeEntries.findFirst({
+          where: eq(timeEntries.id, entry.id),
+        });
+        return {
+          timeEntry: saved ?? entry,
+          deduction,
+          // Også når kortets overtræksregel sender posten til fakturering
+          prepaidDeductionFailed:
+            !!deductionError || deduction?.overflowedToInvoice === true,
+        };
       });
+      const { timeEntry, deduction, prepaidDeductionFailed } = result;
 
-      return timeEntry;
+      if (deduction && packageId) {
+        await checkAndSendLowBalanceAlert(ctx.db, userId, packageId, deduction);
+      }
+
+      return { ...timeEntry, prepaidDeductionFailed };
     }),
 
   // Toggle active status

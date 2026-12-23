@@ -50,7 +50,8 @@ export function entryMatchesEffectiveClients(clientIds: string[]): SQL {
  * Kundesidens timer og omsætning summeret i SQL over alle kundens poster
  * inden for `scope` (org/bruger og adgangsfiltre). Takst som kundesiden
  * altid har brugt: postens takst, ellers projektets, ellers kundens
- * standardtakst. Klippekortposter tæller i timer, ikke i omsætning.
+ * standardtakst. Klippekortposter og ikke-fakturerbar tid tæller i timer, ikke
+ * i omsætning.
  */
 export async function sumClientEntries(
   db: PostgresJsDatabase<typeof schema>,
@@ -61,7 +62,7 @@ export async function sumClientEntries(
   const [row] = await db
     .select({
       hours: sql<string>`coalesce(sum(${timeEntries.hours}), 0)`,
-      revenue: sql<string>`coalesce(sum(case when coalesce(${timeEntries.isPrepaid}, false) then 0 else ${timeEntries.hours} * ${rate} end), 0)`,
+      revenue: sql<string>`coalesce(sum(case when coalesce(${timeEntries.isPrepaid}, false) or ${timeEntries.isBillable} is false then 0 else ${timeEntries.hours} * ${rate} end), 0)`,
     })
     .from(timeEntries)
     .leftJoin(projects, eq(projects.id, timeEntries.projectId))

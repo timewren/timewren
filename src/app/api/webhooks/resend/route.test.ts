@@ -9,6 +9,10 @@ const mocks = vi.hoisted(() => ({
   resendSend: vi.fn(),
   rules: [] as Record<string, unknown>[],
   inserts: [] as Record<string, unknown>[],
+  taskAddress: null as string | null,
+  processInbound: vi.fn(),
+  receivingGet: vi.fn(),
+  attachmentGet: vi.fn(),
 }));
 
 vi.mock("svix", () => ({
@@ -25,12 +29,19 @@ vi.mock("@/lib/s3", () => ({
 vi.mock("@/lib/resend", () => ({
   DEFAULT_FROM_EMAIL: "noreply@timetrack.dk",
   getResend: () => ({
-    emails: { send: mocks.resendSend, receiving: { get: vi.fn() } },
+    emails: {
+      send: mocks.resendSend,
+      receiving: {
+        get: mocks.receivingGet,
+        attachments: { get: mocks.attachmentGet },
+      },
+    },
   }),
 }));
 vi.mock("@/lib/email/inbound", () => ({
-  extractInboundEmailId: () => null,
-  processInboundEmail: vi.fn(),
+  extractInboundEmailId: (addr: string) =>
+    addr === mocks.taskAddress ? "id" : null,
+  processInboundEmail: mocks.processInbound,
 }));
 vi.mock("@/lib/email/support", () => ({ processSupportEmail: vi.fn() }));
 vi.mock("@/lib/utils/sentry", () => ({ captureRouteError: vi.fn() }));
@@ -220,5 +231,48 @@ describe("Resend-webhook: videresendelse", () => {
     const sent = mocks.resendSend.mock.calls[0][0];
     expect(sent).not.toHaveProperty("attachments");
     expect(mocks.s3Send).not.toHaveBeenCalled();
+  });
+});
+
+describe("Resend-webhook: mail til opgave", () => {
+  it("henter indholdet af vedhæftninger, som webhooken kun nævner", async () => {
+    vi.stubEnv("RESEND_WEBHOOK_SECRET", "whsec_test");
+    mocks.taskAddress = "task@timetrack.dk";
+    mocks.processInbound.mockResolvedValue({ success: true, taskId: "t" });
+    mocks.receivingGet.mockResolvedValue({
+      data: {
+        attachments: [
+          {
+            id: "a1",
+            filename: "bilag.pdf",
+            content_type: "application/pdf",
+          },
+        ],
+      },
+    });
+    mocks.attachmentGet.mockResolvedValue({
+      data: { download_url: "https://files.example.test/a1" },
+    });
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValue(new Response("pdf-bytes"));
+    const res = await POST(
+      webhook({
+        to: ["task@timetrack.dk"],
+        attachments: [
+          { filename: "bilag.pdf", content_type: "application/pdf" },
+        ],
+      }),
+    );
+    fetchSpy.mockRestore();
+    mocks.taskAddress = null;
+    expect(res.status).toBe(200);
+    expect(mocks.processInbound.mock.calls[0][0].attachments).toEqual([
+      {
+        filename: "bilag.pdf",
+        content_type: "application/pdf",
+        content: FILE_B64,
+      },
+    ]);
   });
 });

@@ -21,6 +21,8 @@ const state = vi.hoisted(() => ({
   userRow: null as Record<string, unknown> | null,
   /** Device-tokenets medlemskab (null = ikke medlem af nogen org). */
   membership: null as { organizationId: string; role: string | null } | null,
+  /** Enhedens konto; null = enheden er fjernet. */
+  device: { banned: false } as { banned: boolean } | null,
   /** Enhedsopslaget i `authenticateDevice` fejler (databasen er nede). */
   deviceLookupFails: false,
   /** `set()`-værdierne i hvert update-kald. */
@@ -66,12 +68,17 @@ vi.mock("@/lib/db", () => {
 
   function selectFrom() {
     return {
-      // Enhedsopslaget i authenticateDevice: tokenets enhed er registreret.
+      // authenticateDevice slår enheden op (desktop_device join user).
       innerJoin: () => ({
-        where: () => ({
+        where: (condition: unknown) => ({
           limit: async () => {
             if (state.deviceLookupFails) throw new Error("db nede");
-            return [{ banned: false }];
+            const params = conditionParams(condition);
+            return state.device &&
+              params.includes("device-1") &&
+              params.includes(USER)
+              ? [state.device]
+              : [];
           },
         }),
       }),
@@ -176,6 +183,7 @@ beforeAll(() => {
 
 beforeEach(() => {
   state.userRow = userRow();
+  state.device = { banned: false };
   state.membership = { organizationId: ORG, role: "owner" };
   state.deviceLookupFails = false;
   state.updates = [];
@@ -204,6 +212,15 @@ describe("GET /api/desktop/settings", () => {
         "bearer-kan-helst-ikke-bruges",
       )) as never,
     );
+    expect(res.status).toBe(401);
+  });
+
+  it.each([
+    ["enheden er fjernet", null],
+    ["kontoen er spærret", { banned: true }],
+  ])("giver 401 for et gyldigt token, når %s", async (_name, device) => {
+    state.device = device;
+    const res = await GET((await authedRequest("GET")) as never);
     expect(res.status).toBe(401);
   });
 

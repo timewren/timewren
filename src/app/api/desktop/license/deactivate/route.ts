@@ -1,7 +1,11 @@
 import { and, eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
-import { desktopDevices, desktopLicenses } from "@/lib/db/schema";
+import {
+  desktopDevices,
+  desktopLicenseDevices,
+  desktopLicenses,
+} from "@/lib/db/schema";
 import { demoUnavailableResponse } from "@/lib/demo/route-guard";
 import { licenseMatchesHost } from "@/lib/desktop-license-brand";
 import { rateLimitResponse } from "@/lib/desktop-rate-limit";
@@ -64,36 +68,41 @@ export async function POST(request: Request) {
       );
     }
 
-    if (!license.userId) {
-      return NextResponse.json(
-        { error: "License is not assigned to a user" },
-        { status: 400 },
-      );
-    }
+    // Pladsen på licensen (det, aktiveringen tæller) og enhedens registrering
+    // på kontoen. Licenser uden konto har kun det første.
+    const freed = await db
+      .delete(desktopLicenseDevices)
+      .where(
+        and(
+          eq(desktopLicenseDevices.licenseId, license.id),
+          eq(desktopLicenseDevices.machineId, machineId),
+        ),
+      )
+      .returning({ id: desktopLicenseDevices.id });
+    const removed = license.userId
+      ? await db
+          .delete(desktopDevices)
+          .where(
+            and(
+              eq(desktopDevices.userId, license.userId),
+              eq(desktopDevices.machineId, machineId),
+            ),
+          )
+          .returning({ id: desktopDevices.id })
+      : [];
 
-    // Find and remove the device
-    const device = await db.query.desktopDevices.findFirst({
-      where: and(
-        eq(desktopDevices.userId, license.userId),
-        eq(desktopDevices.machineId, machineId),
-      ),
-    });
-
-    if (!device) {
+    if (freed.length === 0 && removed.length === 0) {
       return NextResponse.json(
         { error: "Device not found for this license" },
         { status: 404 },
       );
     }
 
-    // Delete the device registration
-    await db.delete(desktopDevices).where(eq(desktopDevices.id, device.id));
-
     // Count remaining devices
     const remaining = await db
-      .select({ id: desktopDevices.id })
-      .from(desktopDevices)
-      .where(eq(desktopDevices.userId, license.userId));
+      .select({ id: desktopLicenseDevices.id })
+      .from(desktopLicenseDevices)
+      .where(eq(desktopLicenseDevices.licenseId, license.id));
 
     return NextResponse.json({
       success: true,

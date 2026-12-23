@@ -119,6 +119,13 @@ vi.mock("@/lib/time/default-billable", () => ({
   resolveDefaultBillable: vi.fn(async () => true),
 }));
 
+vi.mock("@/lib/time/entry-stamps", () => ({
+  newEntryStamps: vi.fn(async () => ({})),
+}));
+vi.mock("@/lib/rates/edited-entry", () => ({
+  rateForEditedEntry: vi.fn(async () => null),
+}));
+
 vi.mock("@/lib/time/task-locks", () => ({
   lockTimeEntryTasks: vi.fn(
     async (_tx, ids: Array<string | null | undefined>) =>

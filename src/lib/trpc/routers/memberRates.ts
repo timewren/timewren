@@ -90,19 +90,9 @@ export const memberRatesRouter = router({
 
       await ctx.db.transaction(async (tx) => {
         for (const memberId of input.memberIds) {
-          await tx
-            .insert(memberRates)
-            .values({
-              organizationId: orgId,
-              memberId,
-              projectId: input.projectId ?? null,
-              clientId: input.clientId ?? null,
-              hourlyRate: input.hourlyRate,
-            })
-            .onConflictDoNothing();
-
-          // Update if it already existed
-          await tx
+          // Tabellen har intet unikt indeks, så ON CONFLICT rammer aldrig:
+          // ret den eksisterende række, og indsæt kun når der ingen er.
+          const updated = await tx
             .update(memberRates)
             .set({ hourlyRate: input.hourlyRate, updatedAt: new Date() })
             .where(
@@ -116,7 +106,17 @@ export const memberRatesRouter = router({
                   ? eq(memberRates.clientId, input.clientId)
                   : isNull(memberRates.clientId),
               ),
-            );
+            )
+            .returning({ id: memberRates.id });
+          if (updated.length === 0) {
+            await tx.insert(memberRates).values({
+              organizationId: orgId,
+              memberId,
+              projectId: input.projectId ?? null,
+              clientId: input.clientId ?? null,
+              hourlyRate: input.hourlyRate,
+            });
+          }
         }
       });
 

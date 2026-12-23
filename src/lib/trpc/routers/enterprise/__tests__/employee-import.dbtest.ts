@@ -4,7 +4,7 @@
  */
 
 import { makeSignature } from "better-auth/crypto";
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => {
@@ -224,5 +224,30 @@ describe.runIf(enabled)("enterprise.importEmployees", () => {
     expect(result.invited).toEqual([]);
     expect(result.errors.map((e) => e.email)).toEqual([emailOf(outsider)]);
     expect(await membership(owner.orgId, outsider.userId)).toBeUndefined();
+  });
+
+  it("fejler medlemskabet, bliver kontoen ikke efterladt", async () => {
+    const owner = await seedCompany(10);
+    const fresh = `ny-${owner.userId}@device.test`;
+    const web = await signedInCaller(owner);
+    // Databasen afviser medlemskabet for netop denne organisation.
+    const check = `dbtest_no_member_${Date.now()}`;
+    await db.execute(
+      sql.raw(
+        `alter table members add constraint ${check} check (organization_id <> '${owner.orgId}') not valid`,
+      ),
+    );
+    const failed = await web.enterprise
+      .importEmployees({ rows: [row(fresh)] })
+      .finally(() =>
+        db.execute(sql.raw(`alter table members drop constraint ${check}`)),
+      );
+    expect(failed.errors.map((e) => e.email)).toEqual([fresh]);
+    expect(
+      await db.query.users.findFirst({ where: eq(users.email, fresh) }),
+    ).toBeUndefined();
+
+    const again = await web.enterprise.importEmployees({ rows: [row(fresh)] });
+    expect(again).toMatchObject({ created: [fresh], invited: [], errors: [] });
   });
 });

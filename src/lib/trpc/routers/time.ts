@@ -51,6 +51,7 @@ import { assertEntryCompliant } from "@/lib/enterprise/compliance-guard";
 import { assertEntryEditable } from "@/lib/enterprise/edit-guard";
 import { inOrgOrOwnLegacy } from "@/lib/enterprise/time-entry-scope";
 import {
+  billableFlagFilter,
   loadUnbilledByClient,
   loadUnbilledSummary,
 } from "@/lib/invoicing/unbilled";
@@ -67,13 +68,13 @@ import {
   sortForPackageLock,
 } from "@/lib/prepaid/entry-sync";
 import { resolvePrepaidReconcile } from "@/lib/prepaid/reconcile";
+import { rateForEditedEntry } from "@/lib/rates/edited-entry";
 import {
   buildRateLookupCache,
   getRateForTimeEntry,
   getRateFromCache,
   type RateLookupCache,
 } from "@/lib/rates/resolve";
-import { toRateDateKey } from "@/lib/rates/scheduled";
 import { trackEvent } from "@/lib/telemetry/track";
 import {
   assertBilledPatchAllowed,
@@ -410,7 +411,7 @@ async function resolveTimeReadFilter(
  * "pending" ved godkendelse pr. post, ellers "not_required". Bruges af create
  * og af kopierne (duplicate, copyWeek, #1107), så en kopi ikke omgår flowet.
  */
-async function resolveInitialApprovalStatus(
+export async function resolveInitialApprovalStatus(
   db: typeof import("@/lib/db").db,
   userId: string,
   clientId: string | null | undefined,
@@ -444,6 +445,27 @@ async function resolveInitialApprovalStatus(
     approvalClient,
   );
   return approvalMode === "per_entry" ? "pending" : "not_required";
+}
+
+/**
+ * Lås posten og læs den friskt, så samtidige segment-ændringer ikke taber
+ * timer. Klippekortet låses før posten, som i time.update.
+ */
+async function lockEntry(
+  tx: Parameters<Parameters<typeof import("@/lib/db").db.transaction>[0]>[0],
+  entry: typeof timeEntries.$inferSelect,
+) {
+  if (entry.prepaidPackageId) {
+    await lockPrepaidPackages(tx, [entry.prepaidPackageId]);
+  }
+  const [locked] = await tx
+    .select()
+    .from(timeEntries)
+    .where(eq(timeEntries.id, entry.id))
+    .for("update");
+  if (!locked) throw Errors.timeEntryNotFound();
+  assertEntryNotBilled(locked);
+  return locked;
 }
 
 /** Hvor langt tilbage "Udfyld" leder efter en dag med tid. */
@@ -1904,37 +1926,17 @@ export const timeRouter = router({
           existingEntry.approvalStatus === "rejected") &&
         oldHours !== newHours;
 
-      // Satsen er stemplet, da arbejdet blev registreret, og beholdes. Kun et
-      // nyt projekt eller en ny klient giver en ny sats, og en ny dato gør, når
-      // satsen var hierarkiets for den gamle dato (planlagte satsændringer);
-      // en manuel sats følger med posten. Satserne er postens ejers, ikke den
-      // der retter. Eksplicit billableRate vinder stadig nedenfor.
-      const newProjectId = input.data.projectId || null;
-      const targetChanged =
-        newProjectId !== existingEntry.projectId ||
-        (input.data.clientId || projectClientId) !==
-          (existingEntry.clientId ?? projectClientId);
-      const rateAt = (date: string | Date) =>
-        getRateForTimeEntry(
-          ctx.db,
-          existingEntry.userId,
-          newProjectId,
-          input.data.clientId,
-          ctx.orgId,
-          date,
-        );
-      let billableRate = existingEntry.billableRate;
-      if (targetChanged || billableRate === null) {
-        billableRate = await rateAt(input.data.date);
-      } else if (
-        // En faktureret post må ikke skifte sats fordi datoen rettes —
-        // beløbet står allerede på en faktura.
-        !existingEntry.isBilled &&
-        toRateDateKey(existingEntry.date) !== toRateDateKey(input.data.date) &&
-        Number(await rateAt(existingEntry.date)) === Number(billableRate)
-      ) {
-        billableRate = await rateAt(input.data.date);
-      }
+      // Eksplicit billableRate vinder stadig nedenfor.
+      const billableRate = await rateForEditedEntry(ctx.db, {
+        orgId: ctx.orgId,
+        existing: existingEntry,
+        next: {
+          projectId: input.data.projectId || null,
+          clientId: input.data.clientId || null,
+          projectClientId,
+          date: input.data.date,
+        },
+      });
 
       // Klippekort-reconcile-beslutning (#204). Trækket skal følge posten:
       // ved klient-skift må det gamle træk ikke blive stående hos den
@@ -2582,11 +2584,10 @@ export const timeRouter = router({
       // Fakturerede poster kan ikke slettes (#702)
       assertNoEntriesBilled(existingEntries, "slettes");
 
-      // Fælles redigeringsguard (#467)
-      await assertEntryEditable(ctx.db, {
+      // Fælles redigeringsguard (#467), efter postejerens låse
+      await assertEntriesEditable(ctx.db, {
         orgId: ctx.orgId,
-        userId,
-        dates: existingEntries.map((e) => e.date),
+        actorUserId: userId,
         entries: existingEntries,
       });
 
@@ -2737,10 +2738,45 @@ export const timeRouter = router({
         entries: existingEntries,
       });
 
-      await ctx.db
-        .update(timeEntries)
-        .set({ isBillable: input.isBillable })
-        .where(and(inArray(timeEntries.id, input.ids), ownershipFilter));
+      // Som toggleBillable: en tom sats udfyldes, når posten bliver fakturerbar
+      const unrated = input.isBillable
+        ? existingEntries.filter((e) => e.billableRate === null)
+        : [];
+      const rateCacheOf = await buildOwnerRateCaches(
+        ctx.db,
+        unrated,
+        ctx.orgId,
+      );
+      const idsByRate = new Map<string, string[]>();
+      for (const entry of unrated) {
+        const rate = getRateFromCache(
+          rateCacheOf(entry.userId),
+          entry.projectId,
+          entry.clientId,
+          entry.date,
+        );
+        if (rate)
+          idsByRate.set(rate, [...(idsByRate.get(rate) ?? []), entry.id]);
+      }
+
+      await ctx.db.transaction(async (tx) => {
+        await tx
+          .update(timeEntries)
+          .set({ isBillable: input.isBillable })
+          .where(and(inArray(timeEntries.id, input.ids), ownershipFilter));
+        for (const [billableRate, ids] of idsByRate) {
+          await tx
+            .update(timeEntries)
+            .set({ billableRate })
+            .where(
+              and(
+                inArray(timeEntries.id, ids),
+                isNull(timeEntries.billableRate),
+                ownershipFilter,
+              ),
+            );
+        }
+      });
 
       return { success: true, count: existingEntries.length };
     }),
@@ -3336,9 +3372,26 @@ export const timeRouter = router({
         entries: [existingEntry],
       });
 
+      // Ikke-fakturerbare poster kan mangle en sats; uden den blev posten
+      // faktureret til 0
+      const missingRate =
+        input.isBillable && existingEntry.billableRate === null
+          ? await getRateForTimeEntry(
+              ctx.db,
+              existingEntry.userId,
+              existingEntry.projectId,
+              existingEntry.clientId,
+              ctx.orgId,
+              existingEntry.date,
+            )
+          : null;
+
       const [updatedEntry] = await ctx.db
         .update(timeEntries)
-        .set({ isBillable: input.isBillable })
+        .set({
+          isBillable: input.isBillable,
+          ...(missingRate && { billableRate: missingRate }),
+        })
         .where(and(eq(timeEntries.id, input.id), ownershipFilter))
         .returning();
 
@@ -3756,9 +3809,12 @@ export const timeRouter = router({
           scopeFilter,
           gte(timeEntries.date, startOfMonth),
           lt(timeEntries.date, startOfNextDay(endOfMonth)),
+          billableFlagFilter(),
         ),
         columns: {
           hours: true,
+          userId: true,
+          billableRate: true,
           projectId: true,
           clientId: true,
           isPrepaid: true,
@@ -3776,12 +3832,16 @@ export const timeRouter = router({
 
       let totalRevenue = 0;
       for (const entry of billableEntries) {
-        const rate = getRateFromCache(
-          rateCache,
-          entry.projectId,
-          entry.clientId,
-          entry.date,
-        );
+        // Kollegers poster har deres egen sats; cachen er kalderens.
+        const rate =
+          entry.userId === userId
+            ? getRateFromCache(
+                rateCache,
+                entry.projectId,
+                entry.clientId,
+                entry.date,
+              )
+            : entry.billableRate;
         if (rate) {
           const hours = parseFloat(entry.hours || "0");
           totalRevenue += hours * parseFloat(rate);
@@ -4016,6 +4076,7 @@ export const timeRouter = router({
         gte(timeEntries.date, sixMonthsAgo),
         lt(timeEntries.date, startOfNextDay(endOfCurrentMonth)),
         eq(timeEntries.isPrepaid, false), // Only billable time
+        billableFlagFilter(),
       ),
       columns: { hours: true, projectId: true, clientId: true, date: true },
     });
@@ -4478,12 +4539,7 @@ export const timeRouter = router({
       return ctx.db.transaction(async (tx) => {
         // Lås posten, så to samtidige segmenter ikke begge lægger til de
         // samme forrige timer.
-        const [locked] = await tx
-          .select()
-          .from(timeEntries)
-          .where(eq(timeEntries.id, input.timeEntryId))
-          .for("update");
-        const current = locked ?? entry;
+        const current = await lockEntry(tx, entry);
 
         const existingSegments = await tx.query.timeEntrySegments.findMany({
           where: eq(timeEntrySegments.timeEntryId, input.timeEntryId),
@@ -4614,6 +4670,11 @@ export const timeRouter = router({
       const newEndTime = input.endTime
         ? new Date(input.endTime)
         : segment.endTime;
+      // Skemaet ser kun de felter, kaldet sender; sammenlign også med de gemte.
+      // En note på et gammelt segment må ikke afvises på grund af tiderne.
+      if ((input.startTime || input.endTime) && newEndTime <= newStartTime) {
+        throw badRequest(st("zod.endAfterStart"));
+      }
 
       if (input.startTime) {
         updateData.startTime = newStartTime;
@@ -4633,6 +4694,7 @@ export const timeRouter = router({
       }
 
       return ctx.db.transaction(async (tx) => {
+        const entry = await lockEntry(tx, parentEntry);
         const [updatedSegment] = await tx
           .update(timeEntrySegments)
           .set(updateData)
@@ -4652,7 +4714,7 @@ export const timeRouter = router({
         await applySegmentHours(tx, {
           userId,
           orgId: ctx.orgId,
-          entry: { ...parentEntry, hours: Number(parentEntry.hours) },
+          entry: { ...entry, hours: Number(entry.hours) },
           newHours: totalMinutes / 60,
         });
 
@@ -4700,6 +4762,7 @@ export const timeRouter = router({
       const timeEntryId = segment.timeEntryId;
 
       await ctx.db.transaction(async (tx) => {
+        const entry = await lockEntry(tx, parentEntry);
         await tx
           .delete(timeEntrySegments)
           .where(eq(timeEntrySegments.id, input.id));
@@ -4717,7 +4780,7 @@ export const timeRouter = router({
           await applySegmentHours(tx, {
             userId,
             orgId: ctx.orgId,
-            entry: { ...parentEntry, hours: Number(parentEntry.hours) },
+            entry: { ...entry, hours: Number(entry.hours) },
             newHours: totalMinutes / 60,
           });
         }
@@ -4842,9 +4905,9 @@ export const timeRouter = router({
     // Fetch time entries for this year (covers both month and year ranges)
     const entries = await ctx.db.query.timeEntries.findMany({
       where: and(
-        ctx.orgId
-          ? eq(timeEntries.organizationId, ctx.orgId)
-          : eq(timeEntries.userId, userId),
+        // Personlig widget: egne timer, da satserne nedenfor er kalderens.
+        ctx.orgId ? eq(timeEntries.organizationId, ctx.orgId) : undefined,
+        eq(timeEntries.userId, userId),
         gte(timeEntries.date, yearStart),
         eq(timeEntries.isBillable, true),
         eq(timeEntries.isPrepaid, false),

@@ -12,6 +12,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
   getSession: vi.fn(),
   resolveActiveOrgId: vi.fn(),
+  canViewAllOrgTime: vi.fn(),
 }));
 
 vi.mock("next/headers", () => ({ headers: vi.fn(async () => new Headers()) }));
@@ -20,6 +21,9 @@ vi.mock("@/lib/auth", () => ({
 }));
 vi.mock("@/lib/auth/active-org", () => ({
   resolveActiveOrgId: mocks.resolveActiveOrgId,
+}));
+vi.mock("@/lib/permissions/server", () => ({
+  canViewAllOrgTime: mocks.canViewAllOrgTime,
 }));
 vi.mock("@/lib/db", () => ({ db: {} }));
 
@@ -57,6 +61,7 @@ describe("GET /api/shapes/[resource]", () => {
 
   it("bruger det verificerede medlemskabs-fallback som where-filter, ikke sessionens rå activeOrganizationId", async () => {
     mocks.resolveActiveOrgId.mockResolvedValue("org-fallback");
+    mocks.canViewAllOrgTime.mockResolvedValue(true);
     const fetchSpy = vi
       .spyOn(globalThis, "fetch")
       .mockResolvedValue(new Response("{}", { status: 200 }));
@@ -64,5 +69,20 @@ describe("GET /api/shapes/[resource]", () => {
     expect(fetchSpy).toHaveBeenCalledTimes(1);
     const upstreamUrl = new URL(String(fetchSpy.mock.calls[0][0]));
     expect(upstreamUrl.searchParams.get("params[1]")).toBe("org-fallback");
+  });
+
+  it("giver kun egne tidsposter til et medlem uden indsigt i teamets tid", async () => {
+    mocks.resolveActiveOrgId.mockResolvedValue("org-1");
+    mocks.canViewAllOrgTime.mockResolvedValue(false);
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValue(new Response("{}", { status: 200 }));
+    await request();
+    const { searchParams } = new URL(String(fetchSpy.mock.calls[0][0]));
+    expect(searchParams.get("where")).toBe(
+      '"user_id" = $1 AND "organization_id" = $2',
+    );
+    expect(searchParams.get("params[1]")).toBe("user-1");
+    expect(searchParams.get("params[2]")).toBe("org-1");
   });
 });

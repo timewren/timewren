@@ -19,6 +19,7 @@ import {
 } from "@/lib/admin/mrr-currency";
 import { type AluntaTransaction, alunta } from "@/lib/alunta";
 import { collectAluntaMembershipIds } from "@/lib/billing/alunta-membership-ids";
+import { seatsPlanTier } from "@/lib/billing/seats";
 import { DEFAULT_BRAND_KEY } from "@/lib/brands/registry";
 import {
   FOUNDING_MEMBER,
@@ -1042,7 +1043,17 @@ export const adminFinanceRouter = router({
       ),
     );
 
-    for (const aSub of allAluntaSubs) {
+    // Levende abonnementer først, så kundens række følger et af dem, før et
+    // opsagt til samme kunde behandles.
+    const isLive = (s: AluntaSubscriptionFull) =>
+      mapAluntaStatusSync(s.status) !== "canceled";
+    const liveIds = new Set(allAluntaSubs.filter(isLive).map((s) => s.uuid));
+    const ordered = [
+      ...allAluntaSubs.filter(isLive),
+      ...allAluntaSubs.filter((s) => !isLive(s)),
+    ];
+
+    for (const aSub of ordered) {
       try {
         const userId =
           aSub.customer?.external_customer_id || aSub.external_customer_id;
@@ -1050,8 +1061,22 @@ export const adminFinanceRouter = router({
 
         // Find local subscription: by Alunta ID first, then by userId
         let localSub = subByAluntaId.get(aluntaSubId);
+        // Et sæde-tillæg er ikke kundens plan
+        if (!localSub && seatsPlanTier(aSub.plan?.uuid)) {
+          skipped++;
+          continue;
+        }
         if (!localSub && userId) {
           localSub = subByUserId.get(userId);
+          // Et opsagt abonnement må ikke overtage kundens række, og et levende
+          // må kun, når Alunta ikke længere har det, rækken følger, i live.
+          const followsLiveSub = liveIds.has(
+            localSub?.aluntaSubscriptionId ?? "",
+          );
+          if (localSub && (!isLive(aSub) || followsLiveSub)) {
+            skipped++;
+            continue;
+          }
         }
         // Betalt i appen: et (gammelt) Alunta-abonnement må ikke overskrive
         // den status og periode butikken styrer.
@@ -1080,20 +1105,26 @@ export const adminFinanceRouter = router({
           const billingCycle = guessBillingCycle(aSub);
           const status = mapAluntaStatusSync(aSub.status);
 
-          await ctx.db.insert(subscriptions).values({
-            userId,
-            billingCycle,
-            status,
-            isTrial: status === "trialing",
-            trialEndsAt: new Date(), // Already past trial if from Alunta
-            aluntaSubscriptionId: aluntaSubId,
-            aluntaCustomerId: aSub.customer?.uuid || null,
-            aluntaPlanId: aSub.plan?.uuid || null,
-            currentPeriodStart: aSub.start_date
-              ? new Date(aSub.start_date)
-              : null,
-            currentPeriodEnd: aSub.end_date ? new Date(aSub.end_date) : null,
-          });
+          const [row] = await ctx.db
+            .insert(subscriptions)
+            .values({
+              userId,
+              billingCycle,
+              status,
+              isTrial: status === "trialing",
+              trialEndsAt: new Date(), // Already past trial if from Alunta
+              aluntaSubscriptionId: aluntaSubId,
+              aluntaCustomerId: aSub.customer?.uuid || null,
+              aluntaPlanId: aSub.plan?.uuid || null,
+              currentPeriodStart: aSub.start_date
+                ? new Date(aSub.start_date)
+                : null,
+              currentPeriodEnd: aSub.end_date ? new Date(aSub.end_date) : null,
+            })
+            .returning();
+          // Kundens næste abonnement i listen skal finde rækken
+          subByAluntaId.set(aluntaSubId, row);
+          subByUserId.set(userId, row);
           created++;
           continue;
         }
@@ -1128,6 +1159,12 @@ export const adminFinanceRouter = router({
             updatedAt: new Date(),
           })
           .where(eq(subscriptions.id, localSub.id));
+        if (localSub.aluntaSubscriptionId !== aluntaSubId) {
+          const moved = { ...localSub, aluntaSubscriptionId: aluntaSubId };
+          subByAluntaId.delete(localSub.aluntaSubscriptionId ?? "");
+          subByAluntaId.set(aluntaSubId, moved);
+          subByUserId.set(localSub.userId, moved);
+        }
         synced++;
       } catch (err) {
         errors.push(

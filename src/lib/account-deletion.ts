@@ -452,20 +452,17 @@ export async function deleteUserAccountCompletely(
 
   // Læses FØR sletning (rækkerne forsvinder), annulleres EFTER (pkt. 3).
   // Kun solo-orgs: et teams abonnement består.
-  const subsToCancel =
-    soloOrgIds.length > 0
-      ? accountSubs.filter(
-          (s) =>
-            !!s.organizationId &&
-            soloOrgIds.includes(s.organizationId) &&
-            s.aluntaSubscriptionId &&
-            s.status !== "canceled" &&
-            s.status !== "cancelled" &&
-            // Købt i appen: Alunta-linket er et gammelt abonnement, og
-            // butiksabonnementet kan kun opsiges af brugeren i butikken.
-            !isStoreManaged(s),
-        )
-      : [];
+  // En række uden org er brugerens eget abonnement og forsvinder med kontoen.
+  const subsToCancel = accountSubs.filter(
+    (s) =>
+      (!s.organizationId || soloOrgIds.includes(s.organizationId)) &&
+      s.aluntaSubscriptionId &&
+      s.status !== "canceled" &&
+      s.status !== "cancelled" &&
+      // Købt i appen: Alunta-linket er et gammelt abonnement, og
+      // butiksabonnementet kan kun opsiges af brugeren i butikken.
+      !isStoreManaged(s),
+  );
 
   // Apple-tokens læses og dekrypteres FØR sletningen (account-rækkerne
   // forsvinder) og tilbagekaldes EFTER (#919). Appens authorization code

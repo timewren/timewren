@@ -611,7 +611,11 @@ export const prepaidPackages = pgTable(
     ),
     aluntaInvoiceUuid: varchar("alunta_invoice_uuid", { length: 100 }),
     createdAt: timestamp("created_at").defaultNow().notNull(),
-    updatedAt: timestamp("updated_at").defaultNow().notNull(),
+    // Træk, optankning og arkivering skal ses af desktop-synkens cursor
+    updatedAt: timestamp("updated_at")
+      .defaultNow()
+      .notNull()
+      .$onUpdate(() => new Date()),
   },
   (table) => [
     // DB-invarianter (#206): saldoen er penge — app-lagets GREATEST/LEAST

@@ -160,7 +160,11 @@ export const REPORT_COLUMNS: Record<ReportColumnKey, ColumnDef> = {
   },
   rate: {
     label: "Timepris",
-    getValue: (e) => Number.parseFloat(e.billableRate ?? "0"),
+    // En sats uden værdi ligner en fejl, så ikke-fakturerbar tid vises tom
+    getValue: (e) =>
+      e.isBillable === false && e._value === 0
+        ? ""
+        : Number.parseFloat(e.billableRate ?? "0"),
     format: "currency",
   },
   value: {

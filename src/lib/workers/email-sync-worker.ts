@@ -30,6 +30,7 @@ import {
 } from "@/lib/services/thread-resolver";
 import { isDisposableEmail } from "@/lib/utils/email-blocklist";
 import { decrypt, isEncrypted } from "@/lib/utils/encryption";
+import { fitEmailToColumns } from "@/lib/workers/email-columns";
 import { findNearDuplicateTaskId } from "@/lib/workers/email-near-duplicate";
 import { failStaleProcessingJobs } from "@/lib/workers/email-sync-queue-maintenance";
 
@@ -807,6 +808,7 @@ async function runIncrementalSync(
 
     for (const email of emails) {
       try {
+        fitEmailToColumns(email);
         await handleEmail(email);
       } catch (error) {
         // Én mail må ikke spærre for resten. Den prøves igen i de næste

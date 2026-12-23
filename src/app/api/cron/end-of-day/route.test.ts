@@ -19,6 +19,7 @@ const h = vi.hoisted(() => ({
   sent: [] as Array<Record<string, unknown>>,
   brand: "timewren" as string | null,
   ageDays: 1,
+  timezone: "Europe/Copenhagen",
   choice: true as boolean | null,
   usersSelect: undefined as unknown,
   usersWhere: undefined as unknown,
@@ -63,7 +64,7 @@ vi.mock("@/lib/db", () => {
                       email: "a@example.com",
                       brand: h.brand,
                       locale: null,
-                      timezone: "Europe/Copenhagen",
+                      timezone: h.timezone,
                     },
                     prefs: {
                       endOfDayEnabled: h.choice,
@@ -109,6 +110,7 @@ describe("end-of-day cron: mailbrand", () => {
     h.sent = [];
     h.choice = true;
     h.ageDays = 1;
+    h.timezone = "Europe/Copenhagen";
     vi.useFakeTimers({ toFake: ["Date"] });
     // 17:05 i København (vintertid, UTC+1).
     vi.setSystemTime(new Date("2026-11-09T16:05:00Z"));
@@ -133,6 +135,12 @@ describe("end-of-day cron: mailbrand", () => {
       expect(h.sent[0].html).toContain("/dashboard#hjem-hurtigstart");
       expect(h.sent[0].text).toContain("Start timeren");
     }
+  });
+
+  it("en ugyldig tidszone på én konto stopper ikke kørslen", async () => {
+    h.timezone = "ikke/en-zone";
+    await run();
+    expect(h.sent).toHaveLength(1);
   });
 
   it("TimeWren-konto: TimeWren-afsender og links, intet TimeTrack", async () => {

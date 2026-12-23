@@ -20,6 +20,13 @@ Groups: `Breaking` (needs a `Migration` group in the same release), `Added`, `Ch
 
 ### Changed
 
+- Editing the hours of a time segment sends an approved time entry back for approval, as editing the entry itself does.
+- Revenue figures no longer include non-billable time. This applies to reports (also shared, exported, scheduled and in the API), top clients, client and project pages, the revenue widgets, real hourly rates and the end-of-day, weekly and monthly emails. The hours still count. Figures for past periods can be lower than before. An entry saved from the timer with "Save for later" is non-billable, so it no longer counts as revenue, unless it was deducted from a prepaid package. To count and invoice it, mark it as billable in the time list.
+- Reports leave the hourly rate empty on non-billable entries that have no value.
+- Unbilled time entries that were saved without an hourly rate still count as 0 until you edit them or mark them as billable. They then get a rate from the project, client or your default rate. Check these entries before you invoice.
+- Editing an entry in the browser extension or the desktop app follows the same rate rule as the web app: the rate stays, unless the project or client changes. An empty rate is filled in, and moving the date can give the entry a new scheduled rate.
+- New time entries from the browser extension, desktop sync and calendar events follow your approval setting. If entries need approval, they must be approved before they can be invoiced.
+- An owner's "team" revenue this month uses the hourly rate saved on each colleague's time entries. It can be lower than before, because colleagues' entries without a rate count as 0. The rounding bonus counts only your own time entries.
 - Every invoice exported to Billy, Dinero or e-conomic is read back and compared with the PDF before it is booked or sent. If net, VAT, total or currency differs, the draft is deleted there and the message says what differs. A rounding difference on an ordinary 25 % invoice does not stop the export: 0.01 in Billy and e-conomic, and half an øre per line in Dinero, which rounds the VAT of every line. A note shows both amounts, and the invoice still becomes paid when the customer has paid the amount on it.
 - Errors from Billy, Dinero and e-conomic say what to do when the accounting year is missing, the client's VAT number is refused or there are too many requests. Other errors show the provider's own reason instead of only "Validation failed", and never the whole answer.
 - When an exported draft could not be booked, the message says that it is a draft in the accounting system and must be booked there. Exporting it again says the same.
@@ -27,6 +34,19 @@ Groups: `Breaking` (needs a `Migration` group in the same release), `Added`, `Ch
 
 ### Fixed
 
+- Hours deducted from a prepaid package count as revenue in team profitability and the calendar's week summary, also when the entry is non-billable. The end-of-day and weekly summaries no longer show prepaid hours as unbilled.
+- Billable time entries from the browser extension, desktop sync, calendar events and timesheet cells get an hourly rate and a cost rate when they are created, so new billable time is no longer invoiced at 0. Non-billable calendar events and timesheet cells get their rate if they are marked as billable later.
+- Calendar events and new timesheet cells can only be put on clients the member has access to.
+- Entries you generate from a recurring template with the button are deducted from the prepaid package and follow week locks, closed periods and approval. The scheduled run is unchanged. If the hours cannot be deducted, you are told. A template or project that has been used can be deleted; the time entries are kept. A client can be deleted even if its template has created entries for other clients; those entries are kept.
+- Deleting several time entries at once follows the locks of the person who registered the time. Editing segments at the same time no longer loses hours, and a segment cannot end before it starts.
+- Setting member rates for several people again updates the existing rate instead of adding a second one.
+- Desktop sync picks up a prepaid package's new balance after a deduction, and an edit of the package from the desktop app no longer undoes a deduction made at the same moment.
+- Deactivating a desktop device frees its licence slot.
+- Email sync no longer stops at, or creates tasks again for, a message with a very long sender name or message id. Attachments on emails sent to a task address are saved, and marking a sender as not relevant twice keeps the choice.
+- An unknown time zone on one account no longer stops the end-of-day email for everyone, and it can no longer be saved.
+- Employee import creates the account and the membership together, so a failed row can be imported again.
+- Client portal login ignores upper and lower case in the email address.
+- TimeWren Cloud: deleting an account also cancels a subscription that is not linked to an organization, and the admin sync keeps the live subscription when an older one is canceled.
 - An invoice the client has overpaid in Dinero is now marked as paid. Before, it stayed as sent and could get a reminder.
 - Dinero: the default account can be chosen again under Settings → Integrations. The list was empty, so exports without an account stopped.
 - Dinero: an ordinary 25 % invoice to a new client in another country is no longer refused because the client was created as Danish. e-conomic gets the client's real country too.
@@ -37,6 +57,12 @@ Groups: `Breaking` (needs a `Migration` group in the same release), `Added`, `Ch
 - Resending an expired invitation in an organisation with no free seats now says why it failed and has a button to the plans. The same goes for a new invitation when an extra seat could not be added automatically. Before, both gave only a general error.
 - Signing in with Google, Microsoft, GitHub, Discord, a magic link, a passkey or SMS continues to the `redirect` target (such as the desktop app's device approval) instead of the dashboard, and the "Create account" link on the login page keeps it. New OAuth accounts that continue to an app page are still counted as signups.
 - Creating an account with Google, Microsoft, GitHub or Discord while connecting an AI app over OAuth continues to the approval. Before, the page said the request had expired.
+
+### Security
+
+- The client portal no longer shows deleted invoices.
+- Live updates of time entries include only your own entries, unless you may see the whole team's time.
+- The Dinero connection can only be saved on the account that started it. A connection in progress during the upgrade must be started again.
 
 ## [0.42.2] - 2026-12-23
 

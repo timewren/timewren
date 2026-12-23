@@ -2,6 +2,7 @@
   "updated": "Template updated",
   "updateFailed": "Could not update the template",
   "entryCreated": "Time entry created from template",
+  "entryNotDeducted": "The time entry was created, but the hours were not deducted from the prepaid package. Check its balance and expiry date.",
   "entryFailed": "Could not create the time entry",
   "duplicated": "Template copied",
   "duplicateFailed": "Could not copy the template",

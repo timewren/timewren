@@ -10,6 +10,7 @@ import {
   saveDineroConnection,
   verifyDineroIdToken,
 } from "@/lib/integrations/dinero-oauth";
+import { verifyDineroOAuthUser } from "@/lib/integrations/dinero-oauth-user";
 import { appUrlEnv } from "@/lib/runtime-env";
 import { encrypt } from "@/lib/utils/encryption";
 
@@ -122,17 +123,21 @@ async function handleCallback(
     }
 
     // All flow cookies were set by /start with SameSite=None so they
-    // survive the cross-site POST from Visma. Their presence + matching
-    // state is our authentication: no one else could have set them.
+    // survive the cross-site POST from Visma. The sender controls its own
+    // cookies, so the user id only counts with our signature for this state.
     const storedState = request.cookies.get("dinero_oauth_state")?.value;
     const storedNonce = request.cookies.get("dinero_oauth_nonce")?.value;
     const codeVerifier = request.cookies.get("dinero_oauth_pkce")?.value;
-    const userId = request.cookies.get("dinero_oauth_uid")?.value;
 
     if (!state || !storedState || state !== storedState) {
       console.error("Dinero OAuth state mismatch");
       return errorRedirect("invalid_state");
     }
+
+    const userId = verifyDineroOAuthUser(
+      request.cookies.get("dinero_oauth_uid")?.value,
+      state,
+    );
 
     if (!storedNonce || !codeVerifier || !userId) {
       return errorRedirect("missing_session");

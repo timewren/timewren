@@ -29,3 +29,5 @@ cc86775b97d9aa075a11c620726ac62449e95c4f:src/lib/sentry/scrub-urls.test.ts:gener
 # Fake password typed into the reset form in a database test (PR #1513), not a
 # secret; the test now builds a value that does not look like a key.
 a8479f480396ada95ee1282aa3773ea16b427a04:src/lib/auth/__tests__/account-takeover.dbtest.ts:generic-api-key:41
+# Fake new password in a password reset test, replaced by an obvious fake since.
+43ece0c80f573b324af09a18e3e0caf1308ee8b7:src/lib/auth/__tests__/account-takeover.dbtest.ts:generic-api-key:41

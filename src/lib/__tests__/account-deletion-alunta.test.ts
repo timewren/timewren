@@ -29,9 +29,11 @@ const { deleteUserAccountCompletely } = await import("@/lib/account-deletion");
 function fakeDb({
   isTest = true,
   isTestInTx = isTest,
+  subscriptionOrgId = "org_1",
 }: {
   isTest?: boolean;
   isTestInTx?: boolean;
+  subscriptionOrgId?: string | null;
 } = {}) {
   const inserted: unknown[] = [];
   const execute = vi.fn(async () => undefined);
@@ -67,7 +69,7 @@ function fakeDb({
         findMany: vi.fn(async () => [
           {
             userId: "user_1",
-            organizationId: "org_1",
+            organizationId: subscriptionOrgId,
             status: "active",
             aluntaSubscriptionId: "sub-local",
             aluntaCustomerId: "customer-1",
@@ -161,5 +163,12 @@ describe("deleteUserAccountCompletely: Alunta-listen fejler", () => {
     await deleteUserAccountCompletely(db as never, "user_1");
     expect(mocks.listAll).not.toHaveBeenCalled();
     expect(inserted).toEqual([{ subscriptionId: "sub-local" }]);
+  });
+
+  it("opsiger også et abonnement, hvis lokale række mangler organisation", async () => {
+    const { db } = fakeDb({ isTest: false, subscriptionOrgId: null });
+    await deleteUserAccountCompletely(db as never, "user_1");
+    expect(mocks.cancel).toHaveBeenCalledTimes(1);
+    expect(mocks.cancel).toHaveBeenCalledWith("sub-local");
   });
 });

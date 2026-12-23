@@ -42,6 +42,16 @@ describe("REPORT_COLUMNS", () => {
     expect(REPORT_COLUMNS.value.getValue(makeEntry() as never)).toBe(1875);
   });
 
+  it("rate er tom på ikke-fakturerbare poster uden værdi", () => {
+    const rate = (over: object) =>
+      REPORT_COLUMNS.rate.getValue({ ...makeEntry(), ...over } as never);
+    expect(rate({})).toBe(750);
+    expect(rate({ isBillable: false, _value: 0 })).toBe("");
+    // Klippekorttid gemt som ikke-fakturerbar har en værdi
+    expect(rate({ isBillable: false, isPrepaid: true })).toBe(750);
+    expect(rate({ billableRate: null, _value: 0 })).toBe(0);
+  });
+
   it("billed returns boolean", () => {
     expect(REPORT_COLUMNS.billed.getValue(makeEntry() as never)).toBe(true);
   });

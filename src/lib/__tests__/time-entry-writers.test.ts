@@ -14,6 +14,10 @@ const WRITERS: Record<string, { writes: number; why: string }> = {
     writes: 3,
     why: "Update and delete are logged. The third only detaches a prepaid card, inside the logged update.",
   },
+  "lib/time/recurring-delete.ts": {
+    writes: 1,
+    why: "Only detaches the deleted recurring template.",
+  },
   "lib/time/same-session-merge.ts": { writes: 1, why: "Logged." },
   "lib/trpc/routers/extension.ts": { writes: 2, why: "Both logged." },
   "lib/trpc/routers/clients.ts": { writes: 1, why: "Logged." },
@@ -24,7 +28,7 @@ const WRITERS: Record<string, { writes: number; why: string }> = {
     why: "The cell's writes and the activity move are logged. Submitting the week only sets approvalStatus and is logged as timesheet_week_submitted.",
   },
   "lib/trpc/routers/time.ts": {
-    writes: 15,
+    writes: 16,
     why: "Edits, moves and deletions are logged. The rest set only the internal note, billing flags or the rate.",
   },
   "lib/trpc/routers/enterprise/team.ts": {

@@ -82,9 +82,13 @@ vi.mock("@/lib/db", () => {
         }),
       }),
       delete: (t: unknown) => ({
-        where: async (w: unknown) => {
+        where: (w: unknown) => {
           const name = nameOf(t);
-          tables[name] = tables[name].filter((r) => !matches(r, w));
+          const gone = tables[name].filter((r) => matches(r, w));
+          tables[name] = tables[name].filter((r) => !gone.includes(r));
+          return Object.assign(Promise.resolve(), {
+            returning: async () => gone.map((r) => ({ id: r.id })),
+          });
         },
       }),
     },

@@ -52,10 +52,11 @@ export default function RecurringTemplatesPage() {
   });
 
   const generateMutation = trpc.recurring.generate.useMutation({
-    onSuccess: () => {
+    onSuccess: ({ prepaidDeductionFailed }) => {
       void refetch();
       void refetchPending();
-      toast.success(t("entryCreated"));
+      if (prepaidDeductionFailed) toast.warning(t("entryNotDeducted"));
+      else toast.success(t("entryCreated"));
     },
     onError: (error) => {
       toast.error(error.message || t("entryFailed"));

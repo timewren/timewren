@@ -2,11 +2,13 @@ import { Briefcase, Clock, User } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useMemo } from "react";
 import { dkkCurrencyFormatter, formatDecimalHours } from "@/lib/format";
+import { countsAsRevenue } from "@/lib/invoicing/entry-revenue";
 
 interface Entry {
   hours: string;
   roundedHours?: string;
   isBillable: boolean | null;
+  isPrepaid: boolean | null;
   clientId: string | null;
   projectId: string | null;
   project?: {
@@ -65,7 +67,7 @@ export function WeekSummary({ entries, userDefaultRate }: WeekSummaryProps) {
       clientHours += hours;
 
       let rate = 0;
-      if (entry.isBillable !== false) {
+      if (countsAsRevenue(entry)) {
         if (entry.project?.hourlyRate) {
           rate = Number.parseFloat(entry.project.hourlyRate);
         } else if (entry.project?.client?.defaultHourlyRate) {

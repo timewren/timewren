@@ -160,6 +160,7 @@ export async function applySegmentHours(
       hours: number;
       clientId: string | null;
       projectId: string | null;
+      approvalStatus?: string | null;
     };
     newHours: number;
     neverFail?: boolean;
@@ -194,9 +195,22 @@ export async function applySegmentHours(
   const result = input.neverFail
     ? await withPrepaidSavepoint(tx, reconcile, "segment")
     : await reconcile(tx);
+  // Nye timer på en afgjort post skal vurderes igen, som ved time.update.
+  const needsReapproval =
+    (input.entry.approvalStatus === "approved" ||
+      input.entry.approvalStatus === "rejected") &&
+    input.entry.hours !== Number(hours);
   await tx
     .update(timeEntries)
-    .set({ hours, ...(result?.patch ?? {}) })
+    .set({
+      hours,
+      ...(needsReapproval && {
+        approvalStatus: "pending",
+        approvedAt: null,
+        approvedBy: null,
+      }),
+      ...(result?.patch ?? {}),
+    })
     .where(eq(timeEntries.id, input.entry.id));
 }
 

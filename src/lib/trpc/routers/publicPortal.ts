@@ -1,7 +1,18 @@
 import crypto from "node:crypto";
 import { TRPCError } from "@trpc/server";
 import bcrypt from "bcryptjs";
-import { and, desc, eq, gt, gte, inArray, isNull, or } from "drizzle-orm";
+import {
+  and,
+  desc,
+  eq,
+  gt,
+  gte,
+  inArray,
+  isNull,
+  ne,
+  or,
+  sql,
+} from "drizzle-orm";
 import { z } from "zod";
 import { st, tr } from "@/i18n/server-text";
 import { getAppUrl } from "@/lib/config";
@@ -83,6 +94,10 @@ async function notifyFreelancerOfRenewalRequest(
     console.error("[Portal] renewal-besked afvist:", response.error);
   }
 }
+
+/** Slettede kladder er soft-deleted og må aldrig nå kunden. */
+const notDeletedInvoice = () =>
+  or(isNull(invoices.status), ne(invoices.status, "deleted"));
 
 /** De projektfelter, kunden må se. Satser og budgetter er freelancerens egne. */
 const PORTAL_PROJECT_COLUMNS = {
@@ -245,7 +260,8 @@ export const publicPortalRouter = router({
 
       // Build query conditions — scope to specific freelancer on custom domains
       const conditions = [
-        eq(clientPortalAccess.email, input.email.toLowerCase()),
+        // Ældre adresser kan være gemt med store bogstaver
+        eq(sql`lower(${clientPortalAccess.email})`, input.email.toLowerCase()),
         eq(clientPortalAccess.isActive, true),
         eq(clientPortalAccess.accessType, "account"),
       ];
@@ -257,6 +273,8 @@ export const publicPortalRouter = router({
 
       const access = await ctx.db.query.clientPortalAccess.findFirst({
         where: and(...conditions),
+        // Samme adresse med anden skrivemåde: små bogstaver først, som før
+        orderBy: desc(eq(clientPortalAccess.email, input.email.toLowerCase())),
         with: {
           client: true,
           freelancer: true,
@@ -430,6 +448,7 @@ export const publicPortalRouter = router({
           access.organizationId
             ? eq(invoices.organizationId, access.organizationId)
             : eq(invoices.userId, access.freelancerId),
+          notDeletedInvoice(),
         ),
         orderBy: [desc(invoices.issueDate)],
       });
@@ -467,6 +486,7 @@ export const publicPortalRouter = router({
           access.organizationId
             ? eq(invoices.organizationId, access.organizationId)
             : eq(invoices.userId, access.freelancerId), // Prevent cross-freelancer access
+          notDeletedInvoice(),
         ),
       });
 
@@ -1058,6 +1078,7 @@ export const publicPortalRouter = router({
             access.organizationId
               ? eq(invoices.organizationId, access.organizationId)
               : eq(invoices.userId, access.freelancerId),
+            notDeletedInvoice(),
           ),
         });
 

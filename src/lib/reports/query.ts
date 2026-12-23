@@ -14,6 +14,7 @@ import {
   inOrgOrOwnLegacy,
   ownTimeEntriesInOrg,
 } from "@/lib/enterprise/time-entry-scope";
+import { countsAsRevenue } from "@/lib/invoicing/entry-revenue";
 import { isUnbilledEntry } from "@/lib/invoicing/unbilled";
 import { lineMoney } from "@/lib/money";
 import {
@@ -629,7 +630,10 @@ export async function loadReportEntries(
   const entries = rows.map((r): ReportEntry => {
     const clientRef = r.client ?? r.project?.client ?? null;
     const hours = Number.parseFloat(r.hours);
-    const rate = Number.parseFloat(r.billableRate ?? "0");
+    // Ikke-fakturerbar tid er ikke omsætning, heller ikke når den har en sats
+    const rate = countsAsRevenue(r)
+      ? Number.parseFloat(r.billableRate ?? "0")
+      : 0;
 
     // Apply rounding based on config
     let rounded = hours;

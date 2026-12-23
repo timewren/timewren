@@ -81,6 +81,7 @@ import {
   INVOICE_DOMAINS,
   TIME_ENTRY_DOMAINS,
 } from "@/lib/query/invalidate-domains";
+import { rateForEditedEntry } from "@/lib/rates/edited-entry";
 import { publishDataChanged } from "@/lib/realtime";
 import { trackEvent } from "@/lib/telemetry/track";
 import {
@@ -91,6 +92,7 @@ import {
 } from "@/lib/time/billed-lock";
 import { resolveDefaultBillable } from "@/lib/time/default-billable";
 import { entryDateFromInput } from "@/lib/time/entry-date-input";
+import { newEntryStamps } from "@/lib/time/entry-stamps";
 import { lockTimeEntryTasks } from "@/lib/time/task-locks";
 import { hoursMustFitSpan } from "@/lib/timer/entry-origin";
 import { startForPartialUpdate } from "@/lib/timer/entry-span";
@@ -790,6 +792,16 @@ async function handleCreate(
       userId,
       dates: [insertData.date as Date | string],
     });
+    Object.assign(
+      insertData,
+      await newEntryStamps(db, {
+        userId,
+        orgId,
+        projectId: (insertData.projectId as string | null | undefined) ?? null,
+        clientId: (insertData.clientId as string | null | undefined) ?? null,
+        date: insertData.date as Date | string,
+      }),
+    );
     complianceWarnings = await desktopComplianceWarnings(
       orgId,
       userId,
@@ -974,6 +986,9 @@ async function handleUpdate(
       localId,
       connection,
     );
+  // Klippekort i en transaktion med rækkelås: `remainingHours` beregnes af
+  // `usedHours`, og et samtidigt træk må ikke blive givet tilbage.
+  if (entity.type === "klippekort") return db.transaction(apply);
   if (entity.type !== "time_entry") return apply(db);
 
   for (;;) {
@@ -1071,7 +1086,9 @@ async function handleUpdateOnConnection(
     // biome-ignore lint/suspicious/noExplicitAny: dynamic table query
     .from(table as any)
     .where(and(...conditions));
-  let [existing] = await query;
+  let [existing] = await (type === "klippekort"
+    ? query.for("no key update")
+    : query);
   let clearedTaskId: string | null = null;
   let taskReferenceError: TRPCError | undefined;
   if (type === "time_entry" && existing) {
@@ -1344,15 +1361,11 @@ async function handleUpdateOnConnection(
       updateData.projectId !== undefined
         ? ((updateData.projectId as string | null) ?? null)
         : oldProjectId;
-    const oldProjectClientId = wasPrepaid
-      ? await lookupProjectClientId(db, oldProjectId)
-      : null;
+    const oldProjectClientId = await lookupProjectClientId(db, oldProjectId);
     const newProjectClientId =
       newProjectId === oldProjectId
         ? oldProjectClientId
-        : wasPrepaid
-          ? await lookupProjectClientId(db, newProjectId)
-          : null;
+        : await lookupProjectClientId(db, newProjectId);
 
     const decision = resolvePrepaidReconcile({
       wasPrepaid,
@@ -1376,6 +1389,19 @@ async function handleUpdateOnConnection(
       updateData.approvalStatus = "pending";
       updateData.approvedAt = null;
       updateData.approvedBy = null;
+    }
+    if (!isBilledLocked(lockedRow)) {
+      const row = existing as typeof timeEntries.$inferSelect;
+      updateData.billableRate = await rateForEditedEntry(db, {
+        orgId,
+        existing: row,
+        next: {
+          projectId: newProjectId,
+          clientId: newClientId,
+          projectClientId: newProjectClientId,
+          date: (updateData.date as Date | string | undefined) ?? row.date,
+        },
+      });
     }
     const timeChanged = ["hours", "date", "startTime", "endTime"].some(
       (key) => updateData[key] !== undefined,
@@ -1423,7 +1449,7 @@ async function handleUpdateOnConnection(
         // kortet ikke kan dække opskrivningen (blok-kort, udløbet). Fejler
         // afstemningen, gemmes rækken alligevel og det oprindelige træk
         // bevares — samme udfald som et timer-stop i web.
-        await withPrepaidSavepoint(
+        const overdraftRate = await withPrepaidSavepoint(
           tx,
           async (sp) => {
             if (wasPrepaid && oldPackageId) {
@@ -1432,22 +1458,24 @@ async function handleUpdateOnConnection(
               });
             }
             if (decision.targetPackageId) {
-              await deductHoursCore(sp, userId, orgId, {
+              const deduction = await deductHoursCore(sp, userId, orgId, {
                 packageId: decision.targetPackageId,
                 hours: newHours,
                 timeEntryId: remoteId,
                 allowInactive: decision.allowInactive,
                 clientId: newEffectiveClientId,
               });
-            } else {
-              await sp
-                .update(timeEntries)
-                .set({ isPrepaid: false, prepaidPackageId: null })
-                .where(eq(timeEntries.id, remoteId));
+              return deduction.overdraftRate;
             }
+            await sp
+              .update(timeEntries)
+              .set({ isPrepaid: false, prepaidPackageId: null })
+              .where(eq(timeEntries.id, remoteId));
           },
           "desktop-push",
         );
+        // Kortets aftalte overtræks-sats vinder, som i time.update
+        if (overdraftRate) updateData.billableRate = overdraftRate;
       }
       const [updated] = await tx
         .update(timeEntries)

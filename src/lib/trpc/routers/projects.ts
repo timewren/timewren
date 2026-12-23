@@ -31,6 +31,7 @@ import {
 } from "@/lib/db/schema";
 import { recordDeletionTombstones } from "@/lib/desktop-sync-tombstones";
 import { sendFirstProjectEmail } from "@/lib/email/engagement";
+import { revenueFilter } from "@/lib/invoicing/unbilled";
 import { PROJECT_DEFAULT_LANES } from "@/lib/kanban/default-lanes";
 import { logTimeEntryUpdates, TIME_ENTRY_AUDIT_COLUMNS } from "@/lib/org-audit";
 import {
@@ -52,6 +53,7 @@ import {
   monthlyUsageScope,
 } from "@/lib/projects/monthly-usage";
 import { loadRemainingPlannedHours } from "@/lib/resource-plan/load";
+import { deleteRecurringTemplates } from "@/lib/time/recurring-delete";
 import { emitWebhookEvent } from "@/lib/webhooks/events";
 import { Errors } from "../errors";
 import {
@@ -181,6 +183,9 @@ async function projectScope(
   );
 }
 
+/** Omsætning regnes af fakturerbare timer og klippekorttimer, budgetter af alle. */
+const REVENUE_HOURS = sql<string>`COALESCE(SUM(CAST(${timeEntries.hours} AS DECIMAL)) FILTER (WHERE ${revenueFilter()}), 0)`;
+
 export const projectsRouter = router({
   // Get all projects for the current user
   list: protectedProcedure
@@ -270,6 +275,7 @@ export const projectsRouter = router({
             .select({
               projectId: timeEntries.projectId,
               totalHours: sql<string>`COALESCE(SUM(CAST(${timeEntries.hours} AS DECIMAL)), 0)`,
+              revenueHours: REVENUE_HOURS,
               entriesCount: sql<number>`COUNT(*)::int`,
               // Timer i den valgte periode og i den forrige (til trend-pilen).
               // FILTER holder det i én scanning i stedet for tre queries.
@@ -295,6 +301,7 @@ export const projectsRouter = router({
         string,
         {
           totalHours: number;
+          revenueHours: number;
           entriesCount: number;
           periodHours: number;
           previousPeriodHours: number;
@@ -304,6 +311,7 @@ export const projectsRouter = router({
         if (row.projectId) {
           statsByProject.set(row.projectId, {
             totalHours: parseFloat(row.totalHours as unknown as string),
+            revenueHours: parseFloat(row.revenueHours),
             entriesCount: row.entriesCount,
             periodHours: parseFloat(row.periodHours as unknown as string),
             previousPeriodHours: parseFloat(
@@ -354,6 +362,7 @@ export const projectsRouter = router({
       const projectsWithStats = allProjects.map((project) => {
         const agg = statsByProject.get(project.id);
         const totalHours = agg?.totalHours ?? 0;
+        const revenueHours = agg?.revenueHours ?? 0;
         const entriesCount = agg?.entriesCount ?? 0;
         const periodHours = agg?.periodHours ?? 0;
         const previousPeriodHours = agg?.previousPeriodHours ?? 0;
@@ -363,7 +372,7 @@ export const projectsRouter = router({
         if (project.fixedPrice) {
           revenue = parseFloat(project.fixedPrice);
         } else if (project.hourlyRate) {
-          revenue = totalHours * parseFloat(project.hourlyRate);
+          revenue = revenueHours * parseFloat(project.hourlyRate);
         }
 
         // Calculate budget progress: eksplicit timebudget vinder over det
@@ -897,9 +906,10 @@ export const projectsRouter = router({
           })),
         );
         await tx.delete(rateHistory).where(eq(rateHistory.projectId, input.id));
-        await tx
-          .delete(recurringTimeTemplates)
-          .where(eq(recurringTimeTemplates.projectId, input.id));
+        await deleteRecurringTemplates(
+          tx,
+          eq(recurringTimeTemplates.projectId, input.id),
+        );
         // The rest (tasks, timerTemplates, timerStates, calendarEvents,
         // taskStatuses, projectTags, memberRates, webhooks) have
         // onDelete: set null or cascade in the schema
@@ -1013,6 +1023,7 @@ export const projectsRouter = router({
       const [stats] = await ctx.db
         .select({
           totalHours: sql<string>`COALESCE(SUM(CAST(${timeEntries.hours} AS DECIMAL)), 0)`,
+          revenueHours: REVENUE_HOURS,
           monthHours:
             monthFromSql && monthToSql
               ? sql<string>`COALESCE(SUM(CAST(${timeEntries.hours} AS DECIMAL)) FILTER (WHERE ${timeEntries.date} >= ${monthFromSql} AND ${timeEntries.date} < ${monthToSql}), 0)`
@@ -1030,7 +1041,9 @@ export const projectsRouter = router({
       if (project.fixedPrice) {
         revenue = parseFloat(project.fixedPrice);
       } else if (project.hourlyRate) {
-        revenue = totalHours * parseFloat(project.hourlyRate);
+        revenue =
+          parseFloat(stats?.revenueHours ?? "0") *
+          parseFloat(project.hourlyRate);
       }
 
       // Timebudget: eksplicit budget_hours, ellers udledt af fastpris/timepris
@@ -1317,9 +1330,10 @@ export const projectsRouter = router({
           .delete(rateHistory)
           .where(inArray(rateHistory.projectId, ownedIds));
         // Delete recurring templates
-        await tx
-          .delete(recurringTimeTemplates)
-          .where(inArray(recurringTimeTemplates.projectId, ownedIds));
+        await deleteRecurringTemplates(
+          tx,
+          inArray(recurringTimeTemplates.projectId, ownedIds),
+        );
         // Delete the projects
         await tx.delete(projects).where(inArray(projects.id, ownedIds));
       });

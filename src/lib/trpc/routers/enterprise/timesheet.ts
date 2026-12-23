@@ -104,6 +104,7 @@ import {
   logTimeEntryUpdates,
 } from "@/lib/org-audit";
 import { type OrgRole, roleSatisfies } from "@/lib/permissions/org-role";
+import { buildRateLookupCache, getRateFromCache } from "@/lib/rates/resolve";
 import { assertNoEntriesBilled } from "@/lib/time/billed-lock";
 import {
   copenhagenToday,
@@ -113,7 +114,10 @@ import {
 } from "@/lib/time/copenhagen";
 import { copenhagenDateRange, copenhagenDateSql } from "@/lib/time/date-bounds";
 import { resolveDefaultBillable } from "@/lib/time/default-billable";
+import { newEntryStamps } from "@/lib/time/entry-stamps";
 import { router } from "../../trpc";
+import { accessibleClientsFilter, assertClientAccess } from "../clientAccess";
+import { getCostRateForMember } from "../time";
 import { organizationProcedure } from "./middleware";
 
 const dateString = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
@@ -302,6 +306,7 @@ async function fillWeekCells(
       where: and(
         eq(projects.organizationId, orgId),
         eq(projects.status, "active"),
+        await accessibleClientsFilter(db, userId, orgId, projects.clientId),
       ),
       columns: { id: true, clientId: true },
     }),
@@ -344,6 +349,20 @@ async function fillWeekCells(
   const now = new Date();
   const touchedDays = new Set<string>();
 
+  // Satser og kostpris slås op samlet for hele ugen
+  const [rateCache, costRate] = await Promise.all([
+    buildRateLookupCache(
+      db,
+      userId,
+      orgId,
+      toInsert.map(({ projectId }) => ({
+        projectId,
+        clientId: projectById.get(projectId)?.clientId ?? null,
+      })),
+    ),
+    getCostRateForMember(db, userId, orgId),
+  ]);
+
   // Fakturerbarhed afhænger kun af (projekt, aktivitet) — slå op én gang pr. par
   const billableByKey = new Map<string, boolean>();
   for (const cell of toInsert) {
@@ -376,6 +395,15 @@ async function fillWeekCells(
       hours: cell.hours.toFixed(2),
       date: entryDate,
       isBillable,
+      billableRate: isBillable
+        ? getRateFromCache(
+            rateCache,
+            cell.projectId,
+            project.clientId,
+            entryDate,
+          )
+        : null,
+      costRate,
       source: TIMESHEET_SOURCE,
       createdAt: now,
       updatedAt: now,
@@ -1039,6 +1067,15 @@ export const enterpriseTimesheetRouter = router({
         });
       }
 
+      // Godkendelsen følger ugen; kun sats og kostpris stemples på cellen
+      const { billableRate, costRate } = await newEntryStamps(ctx.db, {
+        userId,
+        orgId: ctx.orgId,
+        projectId: input.projectId,
+        clientId: project.clientId,
+        date: input.date,
+      });
+
       // Læs → skriv → flex i én transaktion (#1112). Der er ingen unik nøgle
       // pr. grid-celle, så samtidige autosaves serialiseres med en lås pr.
       // medarbejder og dag — ellers ser begge en tom celle og indsætter hver
@@ -1062,6 +1099,11 @@ export const enterpriseTimesheetRouter = router({
             timeEntryDateRange(dayStart, dayEnd),
           ),
         });
+
+        // Egne celler kan stadig rettes, når adgangen til kunden er væk
+        if (dayEntries.length === 0 && input.hours > 0) {
+          await assertClientAccess(tx, userId, ctx.orgId, project.clientId);
+        }
 
         // Ny registrering på en aktivitet kræver at typen er aktiv i org'en og
         // tilladt på projektet. Eksisterende celler (fx arkiveret type) må
@@ -1146,6 +1188,11 @@ export const enterpriseTimesheetRouter = router({
               .set({
                 hours: targetGridHours.toFixed(2),
                 date: entryDate,
+                // Fakturerbare celler fra før satsen blev stemplet får den nu
+                billableRate:
+                  first.billableRate ??
+                  (first.isBillable === false ? null : billableRate),
+                costRate: first.costRate ?? costRate,
                 ...(description !== undefined ? { description } : {}),
                 updatedAt: new Date(),
               })
@@ -1156,6 +1203,17 @@ export const enterpriseTimesheetRouter = router({
             ]);
           }
         } else if (targetGridHours > 0.001) {
+          // Aktivitetstypens fakturerbarhed (#704); ellers som før: false
+          const isBillable = await resolveDefaultBillable(
+            tx,
+            {
+              projectId: input.projectId,
+              clientId: project.clientId,
+              activityTypeId,
+            },
+            null,
+            { fallback: false },
+          );
           await tx.insert(timeEntries).values({
             userId,
             organizationId: ctx.orgId,
@@ -1165,17 +1223,9 @@ export const enterpriseTimesheetRouter = router({
             description: description ?? noteToDescription(null),
             hours: targetGridHours.toFixed(2),
             date: entryDate,
-            // Aktivitetstypens fakturerbarhed (#704); ellers som før: false
-            isBillable: await resolveDefaultBillable(
-              tx,
-              {
-                projectId: input.projectId,
-                clientId: project.clientId,
-                activityTypeId,
-              },
-              null,
-              { fallback: false },
-            ),
+            isBillable,
+            billableRate: isBillable ? billableRate : null,
+            costRate,
             source: TIMESHEET_SOURCE,
           });
         }

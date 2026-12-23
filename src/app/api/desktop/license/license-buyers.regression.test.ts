@@ -130,8 +130,12 @@ vi.mock("@/lib/db", () => {
       }),
     }),
     delete: (t: Tbl) => ({
-      where: async (p: Pred) => {
+      where: (p: Pred) => {
+        const gone = store.rows(t.__table).filter(p);
         store.tables[t.__table] = store.rows(t.__table).filter((r) => !p(r));
+        return Object.assign(Promise.resolve(), {
+          returning: async () => gone.map((r) => ({ id: r.id })),
+        });
       },
     }),
   };
@@ -588,36 +592,33 @@ describe.each(cases)("brand=%s, billing-env %s", (brand, billing) => {
   });
 });
 
-// ---------- afvigelser (dokumenteret adfærd, ikke rettet) ----------
-describe("AFVIGELSER fra intentionen (adfærd som den er; se rapport #1034)", () => {
-  it("deactivate frigiver ikke en plads for en licens uden konto (400)", async () => {
+describe("deactivate frigiver pladsen på licensen (#1034)", () => {
+  it("også for en licens uden konto", async () => {
     seedLicense();
     for (const m of ["m1", "m2", "m3"]) await desktopApi.activate(KEY, m);
 
-    for (const api of [desktopApi, legacyApi]) {
-      const res = await api.deactivate(KEY, "m1");
-      expect(res.status).toBe(400);
-      expect(res.body.error).toBe("License is not assigned to a user");
-    }
-    // Pladsen er stadig optaget; en fjerde maskine kan ikke aktiveres.
-    expect(store.rows("desktopLicenseDevices")).toHaveLength(3);
-    expect((await desktopApi.activate(KEY, "m4")).status).toBe(403);
+    const res = await desktopApi.deactivate(KEY, "m1");
+    expect(res.body).toMatchObject({ success: true, devicesRemaining: 2 });
+    expect((await legacyApi.deactivate(KEY, "ukendt")).status).toBe(404);
+    expect((await desktopApi.activate(KEY, "m4")).status).toBe(200);
+    expect((await desktopApi.activate(KEY, "m5")).status).toBe(403);
   });
 
-  it("deactivate rører kun desktopDevices, ikke licensens egen enhedsliste", async () => {
+  it("en konto-licens kan flyttes til en ny maskine", async () => {
     seedLicense({ licenseKey: KEY_ACCOUNT, userId: "user-test-1" });
     for (const m of ["m1", "m2", "m3"])
       await desktopApi.activate(KEY_ACCOUNT, m);
 
     const res = await desktopApi.deactivate(KEY_ACCOUNT, "m1");
     expect(res.body).toMatchObject({ success: true, devicesRemaining: 2 });
-
-    // desktopLicenseDevices har stadig 3 rækker, så en ny maskine afvises
-    // trods "devicesRemaining: 2".
-    expect(store.rows("desktopLicenseDevices")).toHaveLength(3);
-    expect((await desktopApi.activate(KEY_ACCOUNT, "m4")).status).toBe(403);
+    expect(store.rows("desktopLicenseDevices")).toHaveLength(2);
+    expect(store.rows("desktopDevices")).toHaveLength(2);
+    expect((await desktopApi.activate(KEY_ACCOUNT, "m4")).status).toBe(200);
   });
+});
 
+// ---------- afvigelser (dokumenteret adfærd, ikke rettet) ----------
+describe("AFVIGELSER fra intentionen (adfærd som den er; se rapport #1034)", () => {
   it("verify tæller kun enheder for konto-knyttede licenser (devicesUsed 0 uden konto)", async () => {
     seedLicense();
     await desktopApi.activate(KEY, "m1");

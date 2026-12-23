@@ -19,6 +19,7 @@ import {
   sendDiscordMessage,
   sendSlackMessage,
 } from "@/lib/integrations/notifications";
+import { entryRevenue } from "@/lib/invoicing/entry-revenue";
 import { notCancelledTask } from "@/lib/kanban/lanes-server";
 import { isChannelActiveToday } from "@/lib/notifications";
 import { decryptChannelWebhooks } from "@/lib/notifications/webhook-secrets";
@@ -139,6 +140,7 @@ export const GET = withCronLogging("weekly-summary", async (_request) => {
           clientId: timeEntries.clientId,
           isBilled: timeEntries.isBilled,
           isBillable: timeEntries.isBillable,
+          isPrepaid: timeEntries.isPrepaid,
         })
         .from(timeEntries)
         .where(
@@ -157,6 +159,8 @@ export const GET = withCronLogging("weekly-summary", async (_request) => {
         .select({
           hours: timeEntries.hours,
           billableRate: timeEntries.billableRate,
+          isBillable: timeEntries.isBillable,
+          isPrepaid: timeEntries.isPrepaid,
         })
         .from(timeEntries)
         .where(
@@ -178,25 +182,18 @@ export const GET = withCronLogging("weekly-summary", async (_request) => {
       );
 
       const revenueThisWeek = lastWeekEntries.reduce(
-        (sum, e) =>
-          sum + parseFloat(e.hours || "0") * parseFloat(e.billableRate || "0"),
+        (sum, e) => sum + entryRevenue(e),
         0,
       );
       const revenueLastWeek = previousWeekEntries.reduce(
-        (sum, e) =>
-          sum + parseFloat(e.hours || "0") * parseFloat(e.billableRate || "0"),
+        (sum, e) => sum + entryRevenue(e),
         0,
       );
 
-      // Calculate unbilled amount
+      // Calculate unbilled amount (klippekorttid er allerede betalt)
       const unbilledAmount = lastWeekEntries
-        .filter((e) => !e.isBilled)
-        .reduce(
-          (sum, e) =>
-            sum +
-            parseFloat(e.hours || "0") * parseFloat(e.billableRate || "0"),
-          0,
-        );
+        .filter((e) => !e.isBilled && !e.isPrepaid)
+        .reduce((sum, e) => sum + entryRevenue(e), 0);
 
       // Get unique days tracked
       const uniqueDays = new Set(
@@ -215,9 +212,7 @@ export const GET = withCronLogging("weekly-summary", async (_request) => {
           clientHours[entry.clientId] = { hours: 0, revenue: 0 };
         }
         clientHours[entry.clientId].hours += parseFloat(entry.hours || "0");
-        clientHours[entry.clientId].revenue +=
-          parseFloat(entry.hours || "0") *
-          parseFloat(entry.billableRate || "0");
+        clientHours[entry.clientId].revenue += entryRevenue(entry);
       }
 
       // Get client names
@@ -321,7 +316,7 @@ export const GET = withCronLogging("weekly-summary", async (_request) => {
           : 0;
 
       const unbilledHours = lastWeekEntries
-        .filter((e) => !e.isBilled)
+        .filter((e) => !e.isBilled && !e.isPrepaid && e.isBillable !== false)
         .reduce((sum, e) => sum + parseFloat(e.hours || "0"), 0);
 
       const { slack, discord } = buildWeeklySummaryMessages(

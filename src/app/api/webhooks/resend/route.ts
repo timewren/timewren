@@ -57,6 +57,44 @@ interface ResendInboundEmail {
   }>;
 }
 
+type InboundAttachment = NonNullable<ResendInboundEmail["attachments"]>[number];
+
+/** The webhook only lists attachments; the content is behind a download URL. */
+async function fetchAttachmentContent(
+  emailId: string,
+  attachments: {
+    id: string;
+    filename?: string | null;
+    content_type: string;
+  }[],
+): Promise<InboundAttachment[]> {
+  const fetched: InboundAttachment[] = [];
+  for (const att of attachments) {
+    try {
+      const attData = await getResend().emails.receiving.attachments.get({
+        emailId,
+        id: att.id,
+      });
+      if (attData.data?.download_url) {
+        const resp = await fetch(attData.data.download_url);
+        if (!resp.ok) throw new Error(`download answered ${resp.status}`);
+        const buffer = Buffer.from(await resp.arrayBuffer());
+        fetched.push({
+          filename: att.filename || "attachment",
+          content_type: att.content_type,
+          content: buffer.toString("base64"),
+        });
+      }
+    } catch (attErr) {
+      console.warn(
+        `[Resend Webhook] Could not fetch attachment ${att.id}:`,
+        attErr,
+      );
+    }
+  }
+  return fetched;
+}
+
 interface ResendWebhookEvent {
   type: string;
   created_at: string;
@@ -349,6 +387,18 @@ async function handleInboundEmail(data: ResendInboundEmail) {
 
     try {
       const body = await fetchBody(data);
+      let taskAttachments = attachments;
+      if (attachments?.some((att) => !att.content)) {
+        const full = await getResend()
+          .emails.receiving.get(email_id)
+          .catch(() => null);
+        if (full?.data?.attachments) {
+          taskAttachments = await fetchAttachmentContent(
+            email_id,
+            full.data.attachments,
+          );
+        }
+      }
 
       const inboundEmail: InboundEmail = {
         from,
@@ -358,7 +408,7 @@ async function handleInboundEmail(data: ResendInboundEmail) {
         textBody: body.text || "",
         htmlBody: body.html,
         date: data.created_at || new Date().toISOString(),
-        attachments,
+        attachments: taskAttachments,
       };
 
       const result = await processInboundEmail(inboundEmail);
@@ -477,32 +527,10 @@ async function handleInboundEmail(data: ResendInboundEmail) {
 
             // Fetch attachment content individually via download URLs
             if (needsAttachments && fullEmail.data.attachments?.length) {
-              const fetchedAttachments: typeof emailAttachments = [];
-              for (const att of fullEmail.data.attachments) {
-                try {
-                  const attData = await resend.emails.receiving.attachments.get(
-                    {
-                      emailId: email_id,
-                      id: att.id,
-                    },
-                  );
-                  if (attData.data?.download_url) {
-                    const resp = await fetch(attData.data.download_url);
-                    const buffer = Buffer.from(await resp.arrayBuffer());
-                    fetchedAttachments.push({
-                      filename: att.filename || "attachment",
-                      content_type: att.content_type,
-                      content: buffer.toString("base64"),
-                    });
-                  }
-                } catch (attErr) {
-                  console.warn(
-                    `[Resend Webhook] Could not fetch attachment ${att.id}:`,
-                    attErr,
-                  );
-                }
-              }
-              emailAttachments = fetchedAttachments;
+              emailAttachments = await fetchAttachmentContent(
+                email_id,
+                fullEmail.data.attachments,
+              );
             }
           }
         } catch (fetchError) {

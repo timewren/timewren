@@ -54,6 +54,7 @@ import {
 } from "@/lib/prepaid/entry-sync";
 import { prepaidExpiredBefore } from "@/lib/prepaid/expiry";
 import { TIME_ENTRY_DOMAINS } from "@/lib/query/invalidate-domains";
+import { rateForEditedEntry } from "@/lib/rates/edited-entry";
 import { publishDataChanged, publishTimerEvent } from "@/lib/realtime";
 import {
   activeTokenWhere,
@@ -77,6 +78,7 @@ import { isDateOnlyString } from "@/lib/time/date-bounds";
 import { toUtcSql } from "@/lib/time/db-timestamp";
 import { resolveDefaultBillable } from "@/lib/time/default-billable";
 import { entryDateStrInput } from "@/lib/time/entry-date-input";
+import { newEntryStamps } from "@/lib/time/entry-stamps";
 import { mergeIntoSameSessionEntry } from "@/lib/time/same-session-merge";
 import { stampClientLiveness } from "@/lib/timer/client-liveness";
 import {
@@ -2561,6 +2563,14 @@ export const extensionRouter = router({
           // (isRunning=false, elapsed>0, no intent) — a shape no cleanup
           // catches, and the classic double-count seed.
           const stopSessionId = stopped.currentSessionId;
+          // Før transaktionen: opslagene må ikke vente på en ekstra forbindelse
+          const stamps = await newEntryStamps(ctx.db, {
+            userId,
+            orgId,
+            projectId: timerState.projectId,
+            clientId: timerState.clientId || null,
+            date: entryDateForStart(startedAt),
+          });
           savedEntryId = await ctx.db
             .transaction(async (tx) => {
               // Take the card lock before claiming the entry or settling the timer.
@@ -2601,6 +2611,7 @@ export const extensionRouter = router({
                     clientId: timerState.clientId,
                   }),
                   source: "timer",
+                  ...stamps,
                   // Timer-sessioner: én session ⇒ én post (unikt indeks)
                   timerSessionId: stopSessionId ?? null,
                 })
@@ -3203,6 +3214,14 @@ export const extensionRouter = router({
         timerSessionId,
         input.stopId,
       );
+      // Før transaktionen: opslagene må ikke vente på en ekstra forbindelse
+      const stamps = await newEntryStamps(ctx.db, {
+        userId,
+        orgId,
+        projectId: input.projectId || null,
+        clientId: finalClientId,
+        date: input.date,
+      });
       const { entry: timeEntry, deduction: prepaidDeduction } = await ctx.db
         .transaction(async (tx) => {
           // En afspilning med en kendt clientEntryId er allerede gemt — den
@@ -3288,6 +3307,7 @@ export const extensionRouter = router({
               startTime: input.startTime ? new Date(input.startTime) : null,
               endTime: input.endTime ? new Date(input.endTime) : null,
               source: input.source,
+              ...stamps,
               clientEntryId,
               timerSessionId,
               isBillable: await resolveDefaultBillable(tx, {
@@ -3563,15 +3583,36 @@ export const extensionRouter = router({
       // Klippekortet følger posten som i time.update (A1 P1-2): nye timer
       // reverseres og trækkes igen, skift af effektiv kunde detacher.
       // Udeladte felter er uændrede, så postens egne værdier gælder dér.
-      const oldProjectClientId = existing.isPrepaid
-        ? await lookupProjectClientId(ctx.db, existing.projectId)
-        : null;
+      const oldProjectClientId = await lookupProjectClientId(
+        ctx.db,
+        existing.projectId,
+      );
       const projectUnchanged =
         input.projectId === undefined ||
         (input.projectId ?? null) === existing.projectId;
+      const nextClient = {
+        clientId:
+          input.clientId !== undefined
+            ? input.clientId
+            : (existing.clientId ?? null),
+        projectClientId: projectUnchanged
+          ? oldProjectClientId
+          : newProjectClientId,
+      };
+      const billableRate = await rateForEditedEntry(ctx.db, {
+        orgId,
+        existing,
+        next: {
+          ...nextClient,
+          projectId: projectUnchanged
+            ? existing.projectId
+            : (input.projectId ?? null),
+          date: input.date,
+        },
+      });
 
       await ctx.db.transaction(async (tx) => {
-        const { patch } = await reconcilePrepaidAfterEdit(tx, {
+        const { patch, deduction } = await reconcilePrepaidAfterEdit(tx, {
           userId,
           orgId,
           entry: { ...existing, hours: Number(existing.hours) },
@@ -3579,21 +3620,18 @@ export const extensionRouter = router({
             clientId: existing.clientId ?? null,
             projectClientId: oldProjectClientId,
           },
-          newClient: {
-            clientId:
-              input.clientId !== undefined
-                ? input.clientId
-                : (existing.clientId ?? null),
-            projectClientId: projectUnchanged
-              ? oldProjectClientId
-              : newProjectClientId,
-          },
+          newClient: nextClient,
           newHours: input.hours,
         });
 
         const [updated] = await tx
           .update(timeEntries)
-          .set({ ...updateData, ...(patch ?? {}) })
+          .set({
+            ...updateData,
+            // Kortets aftalte overtræks-sats vinder, som i time.update
+            billableRate: deduction?.overdraftRate ?? billableRate,
+            ...(patch ?? {}),
+          })
           .where(and(eq(timeEntries.id, input.id), ownershipFilter))
           .returning();
         await logTimeEntryUpdates(tx, { orgId, actorId: userId }, [

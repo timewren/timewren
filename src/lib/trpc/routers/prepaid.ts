@@ -59,6 +59,7 @@ import {
 import { renewPackageInTx } from "@/lib/prepaid/renew-package";
 import { computeNextRenewal } from "@/lib/prepaid/renewal";
 import { resolveHidePrepaidValue } from "@/lib/prepaid/usage-view";
+import { getRateForTimeEntry } from "@/lib/rates/resolve";
 import { syncPrepaidLinkedRecurringInvoice } from "@/lib/recurring-invoices/prepaid-link";
 import { trackEvent } from "@/lib/telemetry/track";
 import {
@@ -266,13 +267,33 @@ export async function deductHoursCore(
       // fakturerbar, evt. til den aftalte overtræks-sats. Intet skrives
       // på pakken.
       if (options.timeEntryId) {
+        // En ikke-fakturerbar post kan mangle en sats; nu skal den have en
+        const unrated = pkg.overdraftRate
+          ? undefined
+          : await tx.query.timeEntries.findFirst({
+              where: and(
+                eq(timeEntries.id, options.timeEntryId),
+                isNull(timeEntries.billableRate),
+              ),
+            });
+        const billableRate =
+          pkg.overdraftRate ??
+          (unrated &&
+            (await getRateForTimeEntry(
+              tx,
+              unrated.userId,
+              unrated.projectId,
+              unrated.clientId,
+              unrated.organizationId,
+              unrated.date,
+            )));
         await tx
           .update(timeEntries)
           .set({
             isPrepaid: false,
             prepaidPackageId: null,
             isBillable: true,
-            ...(pkg.overdraftRate ? { billableRate: pkg.overdraftRate } : {}),
+            ...(billableRate ? { billableRate } : {}),
           })
           .where(eq(timeEntries.id, options.timeEntryId));
       }

@@ -1343,18 +1343,33 @@ export const enterpriseEmployeeRouter = router({
           // 1. Bruger: find eller opret (uden adgangskode — sætter selv senere)
           let userId = userIdByEmail.get(email);
           const hasAccount = userId !== undefined;
+          // members.role kender kun owner/admin/member; hr og manager
+          // lever i employee_profiles.role (se org-role.ts)
+          const memberRole =
+            row.role === "admin" && canGrantOrgAdmin ? "admin" : "member";
           if (!userId) {
-            userId = randomUUID().replace(/-/g, "").slice(0, 24);
-            await ctx.db.insert(users).values({
-              id: userId,
-              email: row.email,
-              name: row.name,
-              emailVerified: true,
-              onboardingCompleted: true,
-              role: "user",
-              createdAt: now,
-              updatedAt: now,
+            const newUserId = randomUUID().replace(/-/g, "").slice(0, 24);
+            // Konto og medlemskab samlet: en konto uden medlemskab ville få en
+            // invitation i stedet for en profil, når filen importeres igen.
+            await ctx.db.transaction(async (tx) => {
+              await tx.insert(users).values({
+                id: newUserId,
+                email: row.email,
+                name: row.name,
+                emailVerified: true,
+                onboardingCompleted: true,
+                role: "user",
+                createdAt: now,
+                updatedAt: now,
+              });
+              await tx.insert(members).values({
+                id: crypto.randomUUID(),
+                organizationId: ctx.orgId,
+                userId: newUserId,
+                role: memberRole,
+              });
             });
+            userId = newUserId;
             userIdByEmail.set(email, userId);
           }
 
@@ -1364,34 +1379,25 @@ export const enterpriseEmployeeRouter = router({
             continue;
           }
 
-          // 3. Medlemskab (members.role styrer enterprise-adgangskontrol)
-          const membership = await ctx.db.query.members.findFirst({
-            where: and(
-              eq(members.userId, userId),
-              eq(members.organizationId, ctx.orgId),
-            ),
-            columns: { id: true },
-          });
+          // 3. En eksisterende konto skal selv acceptere en invitation, som i
+          // createProfile: importen må ikke melde den ind.
+          const membership =
+            !hasAccount ||
+            (await ctx.db.query.members.findFirst({
+              where: and(
+                eq(members.userId, userId),
+                eq(members.organizationId, ctx.orgId),
+              ),
+              columns: { id: true },
+            }));
           if (!membership) {
-            // members.role kender kun owner/admin/member; hr og manager
-            // lever i employee_profiles.role (se org-role.ts)
-            const memberRole =
-              row.role === "admin" && canGrantOrgAdmin ? "admin" : "member";
-            if (hasAccount) {
-              const { authForHost } = await import("@/lib/auth");
-              await authForHost(ctx.headers?.get("host")).api.createInvitation({
-                headers: ctx.headers ?? new Headers(),
-                body: { email, role: memberRole, organizationId: ctx.orgId },
-              });
-              invited.push(row.email);
-              continue;
-            }
-            await ctx.db.insert(members).values({
-              id: crypto.randomUUID(),
-              organizationId: ctx.orgId,
-              userId,
-              role: memberRole,
+            const { authForHost } = await import("@/lib/auth");
+            await authForHost(ctx.headers?.get("host")).api.createInvitation({
+              headers: ctx.headers ?? new Headers(),
+              body: { email, role: memberRole, organizationId: ctx.orgId },
             });
+            invited.push(row.email);
+            continue;
           }
 
           // 4. Afdeling: find eller opret

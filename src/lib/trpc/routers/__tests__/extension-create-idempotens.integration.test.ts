@@ -68,6 +68,7 @@ const CLONED = [
   "projects",
   "tasks",
   "timer_states",
+  "member_rates",
 ];
 
 const USER_A = "ext-idem-a";
@@ -83,6 +84,7 @@ describe("extension.createTimeEntry brugerscoping (#760)", () => {
     const dialect = new PgDialect();
     const db = {
       query: {
+        users: { findFirst: async () => ({ approvalWorkflow: null }) },
         members: {
           findMany: async () => [
             { organizationId: `org-${currentUser}`, role: "owner" },
@@ -90,6 +92,7 @@ describe("extension.createTimeEntry brugerscoping (#760)", () => {
           findFirst: async () => ({ role: "owner" }),
         },
         organizations: { findFirst: async () => undefined },
+        memberRates: { findMany: async () => [] },
         employeeProfiles: { findFirst: async () => undefined },
         timesheetWeeks: { findMany: async () => [] },
         organizationModules: { findMany: async () => [] },

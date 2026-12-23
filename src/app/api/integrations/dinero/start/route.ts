@@ -6,6 +6,7 @@ import {
   buildDineroAuthorizationRequest,
   isDineroOAuthConfigured,
 } from "@/lib/integrations/dinero-oauth";
+import { signDineroOAuthUser } from "@/lib/integrations/dinero-oauth-user";
 import { appUrlEnv } from "@/lib/runtime-env";
 
 /**
@@ -95,8 +96,13 @@ export async function GET(request: NextRequest) {
     cookieOptions,
   );
   // Persist the admin user id across the cross-site POST since the
-  // session cookie (SameSite=Lax) will not be sent to the callback.
-  response.cookies.set("dinero_oauth_uid", session.user.id, cookieOptions);
+  // session cookie (SameSite=Lax) will not be sent to the callback. Signed
+  // together with the state, so the callback can tell we wrote it.
+  response.cookies.set(
+    "dinero_oauth_uid",
+    signDineroOAuthUser(session.user.id, authRequest.state),
+    cookieOptions,
+  );
 
   return response;
 }

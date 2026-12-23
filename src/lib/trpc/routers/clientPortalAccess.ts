@@ -389,7 +389,7 @@ export const clientPortalAccessRouter = router({
     .input(
       z.object({
         clientId: z.string().uuid(),
-        email: z.string().email(),
+        email: z.string().email().toLowerCase(),
         password: z.string().min(8),
         permissions: z
           .object({

@@ -69,9 +69,11 @@ import {
   copenhagenToday,
 } from "@/lib/time/copenhagen";
 import { resolveDefaultBillable } from "@/lib/time/default-billable";
+import { newEntryStamps } from "@/lib/time/entry-stamps";
 import { entryDateForStart } from "@/lib/timer/entry-date";
 import { rateLimiter, userRateLimitKey } from "@/lib/utils/rate-limiter";
 import { protectedProcedure, router } from "../trpc";
+import { assertClientAccess } from "./clientAccess";
 
 /** Oversæt iCloud-fejl til tydelige tRPC-fejl (dansk tekst til UI) */
 function toICloudTrpcError(error: unknown): never {
@@ -797,6 +799,7 @@ export const calendarRouter = router({
         });
         if (!project)
           throw new Error(await tr("serverErrors", "common.projectNotFound"));
+        await assertClientAccess(db, userId, ctx.orgId, project.clientId);
         // Fall back to the project's client if no clientId supplied
         if (!resolvedClientId) resolvedClientId = project.clientId;
       }
@@ -816,6 +819,8 @@ export const calendarRouter = router({
           throw new Error(await tr("serverErrors", "common.clientNotFound"));
       }
 
+      await assertClientAccess(db, userId, ctx.orgId, resolvedClientId);
+
       // Fælles redigeringsguard (#467): kalender-poster må ikke omgå
       // periodelås, indsendte uger eller rullende lås
       await assertEntryEditable(db, {
@@ -831,6 +836,12 @@ export const calendarRouter = router({
         new Date(event.endTime).getTime() - new Date(event.startTime).getTime();
       const hours = Math.round((durationMs / 3600000) * 100) / 100;
 
+      const isBillable = await resolveDefaultBillable(
+        db,
+        { projectId: input.projectId, clientId: resolvedClientId },
+        input.isBillable,
+      );
+
       // Create time entry
       const [entry] = await db
         .insert(timeEntries)
@@ -844,12 +855,16 @@ export const calendarRouter = router({
           hours: hours.toString(),
           startTime: new Date(event.startTime),
           endTime: new Date(event.endTime),
-          isBillable: await resolveDefaultBillable(
-            db,
-            { projectId: input.projectId, clientId: resolvedClientId },
-            input.isBillable,
-          ),
+          isBillable,
           source: "calendar",
+          ...(await newEntryStamps(db, {
+            userId,
+            orgId: ctx.orgId,
+            projectId: input.projectId ?? null,
+            clientId: resolvedClientId,
+            date: entryDateForStart(new Date(event.startTime)),
+            isBillable,
+          })),
         })
         .returning();
 
@@ -1020,6 +1035,7 @@ export const calendarRouter = router({
         });
         if (!project)
           throw new Error(await tr("serverErrors", "common.projectNotFound"));
+        await assertClientAccess(db, userId, ctx.orgId, project.clientId);
         if (!resolvedClientId) resolvedClientId = project.clientId;
       }
 
@@ -1037,6 +1053,8 @@ export const calendarRouter = router({
         if (!client)
           throw new Error(await tr("serverErrors", "common.clientNotFound"));
       }
+
+      await assertClientAccess(db, userId, ctx.orgId, resolvedClientId);
 
       for (const eventId of input.eventIds) {
         const event = await db.query.calendarEvents.findFirst({
@@ -1076,6 +1094,13 @@ export const calendarRouter = router({
           throw err;
         }
 
+        const isBillable =
+          input.projectId || resolvedClientId
+            ? await resolveDefaultBillable(db, {
+                projectId: input.projectId,
+                clientId: resolvedClientId,
+              })
+            : false;
         const [entry] = await db
           .insert(timeEntries)
           .values({
@@ -1088,14 +1113,16 @@ export const calendarRouter = router({
             hours: hours.toString(),
             startTime: new Date(event.startTime),
             endTime: new Date(event.endTime),
-            isBillable:
-              input.projectId || resolvedClientId
-                ? await resolveDefaultBillable(db, {
-                    projectId: input.projectId,
-                    clientId: resolvedClientId,
-                  })
-                : false,
+            isBillable,
             source: "calendar",
+            ...(await newEntryStamps(db, {
+              userId,
+              orgId: ctx.orgId,
+              projectId: input.projectId ?? null,
+              clientId: resolvedClientId,
+              date: entryDateForStart(new Date(event.startTime)),
+              isBillable,
+            })),
           })
           .returning();
 

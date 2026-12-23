@@ -169,6 +169,7 @@ describe("time-routeren kører redigeringsguarden på alle skriveveje (#1107)", 
         userId: "ejer-b",
       }),
     ]);
+    allowTransaction(db);
     await makeTimeCaller(db).time.bulkMarkBillable({
       ids: [BL_ENTRY_ID, "22222222-2222-4222-8222-222222222222"],
       isBillable: false,

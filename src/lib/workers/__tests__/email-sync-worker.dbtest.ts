@@ -220,4 +220,18 @@ describe.skipIf(!enabled)("mail-synk", () => {
       await db.select().from(tasks).where(eq(tasks.userId, acc.userId)),
     ).toHaveLength(1);
   });
+
+  it("en afsender med et meget langt navn bliver til én opgave", async () => {
+    const long = mail(1, "Forsiden");
+    mailbox.mails = [
+      { ...long, from: `"${"Navn ".repeat(80)}" <${long.from}>` },
+      mail(2, "Kontakt"),
+    ];
+    await sync();
+    await sync();
+    expect(await subjects()).toEqual(["Forsiden", "Kontakt"]);
+    expect(
+      await db.select().from(tasks).where(eq(tasks.userId, acc.userId)),
+    ).toHaveLength(2);
+  });
 });

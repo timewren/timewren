@@ -13,6 +13,7 @@
  * Client-safe: no DB imports.
  */
 
+import { roundMoney } from "@/lib/money";
 import { isDenmark, normalizeVatNumber } from "@/lib/org/region";
 import { countryToIso } from "./country";
 import {
@@ -172,21 +173,8 @@ export type EInvoiceResult =
   | { ok: true; invoice: EInvoice }
   | { ok: false; issues: EInvoiceIssue[] };
 
-/**
- * Money rounded to whole øre, half away from zero, so a credit note rounds
- * exactly like the invoice it credits. The PDF totals (`invoicePdfTotals`)
- * round with the same function, so the XML and the PDF never differ.
- *
- * Rounds the decimal value, not the binary one: 906.25 × 0.24 % is exactly
- * 2.175 kr., but the float product is 217.49999999999997 øre. Cutting the
- * øre figure to 15 significant digits first undoes that error (money
- * products here have at most a few decimals), so half an øre always
- * rounds up. Number.EPSILON is far too small for that at these sizes.
- */
-export const round2 = (n: number) => {
-  const ore = Number((Math.abs(n) * 100).toPrecision(15));
-  return (Math.sign(n) * Math.round(ore)) / 100;
-};
+/** The shared money rounding, under the name the e-invoice code uses. */
+export const round2 = roundMoney;
 
 /** Copenhagen calendar date (YYYY-MM-DD) of a stored timestamp. */
 export function copenhagenDate(value: Date | string): string {

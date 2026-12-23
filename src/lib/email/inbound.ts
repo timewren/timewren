@@ -1,8 +1,9 @@
 import crypto from "node:crypto";
-import { eq, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { isAIAvailable, parseEmailToTask } from "@/lib/ai";
 import { detectInjectionAttempt } from "@/lib/ai/sanitize";
 import { classifyEmail } from "@/lib/ai/task-parser";
+import { createAIMeter, logModelName, meterAI } from "@/lib/ai/usage";
 import { resolvePrimaryOrgId } from "@/lib/auth/active-org";
 import { getEmailDomain } from "@/lib/config";
 import { db } from "@/lib/db";
@@ -153,6 +154,26 @@ export async function processInboundEmail(
     };
   }
 
+  // En ny levering af en mail, der allerede blev til en opgave (fx fordi
+  // svaret gik tabt), må ikke give en opgave til.
+  const sourceId = email.messageId.slice(0, 255);
+  const earlier = await db.query.tasks.findFirst({
+    where: and(
+      eq(tasks.userId, user.id),
+      eq(tasks.sourceType, "email"),
+      eq(tasks.sourceId, sourceId),
+    ),
+    columns: { id: true, title: true },
+  });
+  if (earlier) {
+    return {
+      success: true,
+      taskId: earlier.id,
+      taskTitle: earlier.title,
+      aiUsed: false,
+    };
+  }
+
   const emailBody = email.textBody || "";
 
   // Customer matching from sender email
@@ -205,6 +226,9 @@ export async function processInboundEmail(
   let aiConfidence: number | null = null;
   let aiUsed = false;
 
+  // Resolve user's primary organization
+  const orgId = await resolvePrimaryOrgId({ db, userId: user.id });
+
   if (useAI) {
     const injectionDetected =
       detectInjectionAttempt(email.subject || "") ||
@@ -213,6 +237,7 @@ export async function processInboundEmail(
     if (injectionDetected) {
       await db.insert(aiProcessingLogs).values({
         userId: user.id,
+        organizationId: orgId,
         sourceType: "email",
         sourceId: email.messageId,
         operation: "parse_email",
@@ -233,15 +258,18 @@ export async function processInboundEmail(
   }
 
   if (useAI) {
+    const meter = createAIMeter();
     try {
-      const parsed = await parseEmailToTask(
-        {
-          subject: email.subject,
-          body: emailBody,
-          from: email.from,
-          receivedAt: email.date,
-        },
-        user.id,
+      const parsed = await meterAI(meter, () =>
+        parseEmailToTask(
+          {
+            subject: email.subject,
+            body: emailBody,
+            from: email.from,
+            receivedAt: email.date,
+          },
+          user.id,
+        ),
       );
 
       title = parsed.title;
@@ -260,7 +288,9 @@ export async function processInboundEmail(
         sourceType: "email",
         sourceId: email.messageId,
         operation: "parse_email",
-        model: "ai",
+        organizationId: orgId,
+        model: logModelName(meter.model ?? "rule-based"),
+        tokenCount: meter.tokens,
         inputData: {
           subject: email.subject,
           from: email.from,
@@ -276,9 +306,6 @@ export async function processInboundEmail(
       aiUsed = false;
     }
   }
-
-  // Resolve user's primary organization
-  const orgId = await resolvePrimaryOrgId({ db, userId: user.id });
 
   // Get next position for backlog
   const maxPositionResult = await db
@@ -300,7 +327,7 @@ export async function processInboundEmail(
       status: "backlog",
       position,
       sourceType: "email",
-      sourceId: email.messageId,
+      sourceId,
       userId: user.id,
       organizationId: orgId,
       clientId,

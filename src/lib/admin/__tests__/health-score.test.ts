@@ -28,7 +28,7 @@ describe("computeHealthScore", () => {
   it("scores a user with nothing as 0, never logged in", () => {
     const r = computeHealthScore(empty, NOW);
     expect(r.score).toBe(0);
-    expect(r.label).toBe("Kritisk");
+    expect(r.label).toBe("critical");
     expect(r.breakdown.recency.daysSinceLogin).toBe(Number.POSITIVE_INFINITY);
   });
 
@@ -84,7 +84,7 @@ describe("computeHealthScore", () => {
       value: { score: 0 },
     });
     expect(r.score).toBe(49);
-    expect(r.label).toBe("I risiko");
+    expect(r.label).toBe("atRisk");
   });
 
   it("applies penalties and never goes below 0", () => {
@@ -126,14 +126,14 @@ describe("computeHealthScore", () => {
 describe("healthLabel", () => {
   it("maps score bands", () => {
     expect([80, 79, 60, 59, 40, 39, 20, 19].map(healthLabel)).toEqual([
-      "Fantastisk",
-      "Sund",
-      "Sund",
-      "I risiko",
-      "I risiko",
-      "Svag",
-      "Svag",
-      "Kritisk",
+      "excellent",
+      "healthy",
+      "healthy",
+      "atRisk",
+      "atRisk",
+      "weak",
+      "weak",
+      "critical",
     ]);
   });
 });

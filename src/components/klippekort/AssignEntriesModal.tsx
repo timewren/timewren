@@ -196,8 +196,8 @@ export function AssignEntriesModal({
         toast.warning(t("overflowed", { count: result.overflowed }));
       }
       reset();
-      utils.prepaid.invalidate();
-      utils.time.invalidate();
+      void utils.prepaid.invalidate();
+      void utils.time.invalidate();
       onAssigned();
       onClose();
     },

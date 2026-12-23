@@ -11,6 +11,8 @@ import {
 } from "./PersonalEmailLayout";
 
 interface DripGettingStartedEmailProps {
+  /** Synligt afmeldingslink; sættes sammen med List-Unsubscribe-headeren. */
+  unsubscribeUrl?: string;
   userName: string;
   hasClient: boolean;
   dashboardUrl?: string;
@@ -20,6 +22,7 @@ interface DripGettingStartedEmailProps {
 }
 
 export function DripGettingStartedEmail({
+  unsubscribeUrl,
   mailBrand,
   userName,
   hasClient,
@@ -34,6 +37,7 @@ export function DripGettingStartedEmail({
     : "gettingStarted.noClient";
   return (
     <PersonalEmailLayout
+      unsubscribeUrl={unsubscribeUrl}
       mailBrand={mailBrand}
       locale={locale}
       preview={t("gettingStarted.preview")}

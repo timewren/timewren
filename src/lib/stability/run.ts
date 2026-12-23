@@ -1,8 +1,10 @@
 import { appUrlEnv } from "@/lib/runtime-env";
 /**
  * Stabilitetsvagten — orkestrering: kør detektorerne over vinduet, afstem
- * med stability_findings og send alarmer (Discord + Sentry) ved
- * tilstandsskift. Kaldes af /api/cron/stability-watch hvert 15. minut.
+ * med stability_findings og send alarmer til Discord ved tilstandsskift.
+ * Datafund bliver ikke til issues i fejlsporingen (Fejlspor); den får kun
+ * en fejl, når en detektor eller udsendelsen selv fejler. Kaldes af
+ * /api/cron/stability-watch hvert 15. minut.
  */
 
 import * as Sentry from "@sentry/nextjs";
@@ -20,25 +22,23 @@ import { minClientVersionsFromEnv } from "@/lib/client-version";
 import { getAppUrl } from "@/lib/config";
 import { EXPECTED_INTERVAL_MINUTES } from "@/lib/cron/expected-schedule";
 import type { db as DbClient } from "@/lib/db";
-import {
-  organizations,
-  stabilityFindings,
-  timerEvents,
-  users,
-} from "@/lib/db/schema";
+import { stabilityFindings, timerEvents } from "@/lib/db/schema";
 import { sendAdminDiscordEmbed } from "@/lib/notifications/admin";
 import { getRealtimeStatus, probeRealtime } from "@/lib/realtime";
 import { isSyntheticUserId } from "@/lib/synthetic-users";
 import { runawayWatchReady } from "@/lib/timer/client-liveness";
-import { captureServerMessage } from "@/lib/utils/sentry";
 import { SERVER_VERSION } from "@/lib/version/server-version";
+import { sampleDbPressure } from "./db-pressure";
 import {
+  type DbPressure,
   DETECTORS,
   type DetectedFinding,
   type DetectorId,
   detectClientSwitches,
   detectDateMismatch,
+  detectDbPressure,
   detectDuplicateSessions,
+  detectFailingCrons,
   detectHoursMismatch,
   detectOutdatedClients,
   detectPrepaidInconsistency,
@@ -54,6 +54,7 @@ import {
   queryClientChanges,
   queryClientVersions,
   queryCronLastRuns,
+  queryCronRecentRuns,
   queryDateMismatch,
   queryDuplicatePairs,
   queryHoursMismatch,
@@ -70,6 +71,7 @@ import {
   ALERT_TITLES,
   ALERTED_SET_KEY,
   type AlertKind,
+  alertWho,
   computeWindowStart,
   DISCORD_DESCRIPTION_LIMIT,
   DISCORD_TITLE_LIMIT,
@@ -146,34 +148,6 @@ async function loadTrail(
   }));
 }
 
-async function loadNames(
-  db: Db,
-  userIds: string[],
-  orgIds: string[],
-): Promise<{
-  users: Map<string, string>;
-  orgs: Map<string, string>;
-}> {
-  const [u, o] = await Promise.all([
-    userIds.length
-      ? db
-          .select({ id: users.id, name: users.name, email: users.email })
-          .from(users)
-          .where(inArray(users.id, userIds))
-      : Promise.resolve([]),
-    orgIds.length
-      ? db
-          .select({ id: organizations.id, name: organizations.name })
-          .from(organizations)
-          .where(inArray(organizations.id, orgIds))
-      : Promise.resolve([]),
-  ]);
-  return {
-    users: new Map(u.map((r) => [r.id, `${r.name || r.email} <${r.email}>`])),
-    orgs: new Map(o.map((r) => [r.id, r.name])),
-  };
-}
-
 const COLORS: Record<AlertKind | Severity, number> = {
   critical: 0xef4444,
   warning: 0xf59e0b,
@@ -196,22 +170,18 @@ interface PendingAlert {
   count: number;
   firstSeen: Date;
   lastSeen: Date;
-  /** Fundets lastAlertedAt før denne alarm — identificerer "episoden" */
-  prevLastAlertedAt: Date | null;
-  /** Episoden Sentry allerede har fået besked om (sample.sentryKey) */
-  sentryKey: string | null;
   /** alertOnGrowth: nyt grundlag (sample.alertedSet), gemt ved levering */
   alertedSet?: Record<string, number>;
 }
 
-function storedSentryKey(sample: unknown): string | null {
-  const key = (sample as Record<string, unknown> | null)?.sentryKey;
-  return typeof key === "string" ? key : null;
-}
-
 export async function runStabilityWatch(
   db: Db,
-  options: { now?: Date; forcePrepaid?: boolean } = {},
+  options: {
+    now?: Date;
+    forcePrepaid?: boolean;
+    /** Measured before the run took its first pool connection. */
+    dbPressure?: PromiseSettledResult<DbPressure>;
+  } = {},
 ): Promise<WatchSummary> {
   const now = options.now ?? new Date();
   const windowStart = computeWindowStart(await queryLastWatchRun(db), now);
@@ -236,6 +206,16 @@ export async function runStabilityWatch(
       const error = err instanceof Error ? err.message : String(err);
       console.error(`[Stability] ${ids.join("+")} fejlede:`, error);
       failed.push({ detector: ids.join("+"), error });
+      // Reglen selv fejler (forespørgsel, kode): det er en fejl i koden og
+      // går til fejlsporingen, ét issue pr. detektor.
+      Sentry.captureException(err, {
+        tags: {
+          source: "cron",
+          route: "stability-watch",
+          detector: ids.join("+"),
+        },
+        fingerprint: ["stability-detector-failed", ids.join("+")],
+      });
     }
   }
 
@@ -298,12 +278,26 @@ export async function runStabilityWatch(
     ),
   );
 
+  await step(["cron_failing"], async () =>
+    detectFailingCrons(
+      await queryCronRecentRuns(db),
+      EXPECTED_INTERVAL_MINUTES,
+      now,
+    ),
+  );
+
   await step(["outdated_client"], async () =>
     detectOutdatedClients(
       await queryClientVersions(db),
       minClientVersionsFromEnv(),
     ),
   );
+
+  await step(["db_pressure"], async () => {
+    const measured = options.dbPressure;
+    if (measured?.status === "rejected") throw measured.reason;
+    return detectDbPressure(measured?.value ?? (await sampleDbPressure()));
+  });
 
   // ─── Afstem med de gemte fund ───────────────────────────────────────
   const storedRows = await db
@@ -390,8 +384,6 @@ export async function runStabilityWatch(
         count: ins.count,
         firstSeen: now,
         lastSeen: now,
-        prevLastAlertedAt: null,
-        sentryKey: null,
         alertedSet: ins.alertedSet,
       });
     }
@@ -404,10 +396,7 @@ export async function runStabilityWatch(
       .set({
         severity: up.severity,
         count: up.count,
-        // Bevar Sentry-episoden: reconcile bygger sample forfra hver kørsel
-        sample: storedSentryKey(prev?.sample)
-          ? { ...up.sample, sentryKey: storedSentryKey(prev?.sample) }
-          : up.sample,
+        sample: up.sample,
         ...(up.touchLastSeen ? { lastSeen: now, title: up.finding.title } : {}),
         updatedAt: now,
       })
@@ -425,8 +414,6 @@ export async function runStabilityWatch(
         count: up.count,
         firstSeen: prev.firstSeen,
         lastSeen: up.touchLastSeen ? now : prev.lastSeen,
-        prevLastAlertedAt: prev.lastAlertedAt,
-        sentryKey: storedSentryKey(prev.sample),
         alertedSet: up.alertedSet,
       });
     }
@@ -461,8 +448,6 @@ export async function runStabilityWatch(
         count: res.stored.count,
         firstSeen: res.stored.firstSeen,
         lastSeen: res.stored.lastSeen,
-        prevLastAlertedAt: res.stored.lastAlertedAt,
-        sentryKey: storedSentryKey(res.stored.sample),
       });
     }
   }
@@ -493,13 +478,6 @@ async function dispatchAlerts(
 ): Promise<number> {
   if (alerts.length === 0) return 0;
   const webhookUrl = await resolveWebhookUrl(db);
-  const names = await loadNames(
-    db,
-    [...new Set(alerts.map((a) => a.userId).filter(Boolean))] as string[],
-    [
-      ...new Set(alerts.map((a) => a.organizationId).filter(Boolean)),
-    ] as string[],
-  );
   const appUrl = getAppUrl();
   const environment = appUrlEnv() || "ukendt";
 
@@ -528,16 +506,6 @@ async function dispatchAlerts(
   };
 
   for (const a of batch) {
-    const who = a.userId
-      ? [
-          names.users.get(a.userId) ?? a.userId,
-          a.organizationId
-            ? `(${names.orgs.get(a.organizationId) ?? a.organizationId})`
-            : null,
-        ]
-          .filter(Boolean)
-          .join(" ")
-      : null;
     const trail =
       a.userId && a.kind !== "resolved"
         ? await loadTrail(
@@ -551,7 +519,7 @@ async function dispatchAlerts(
       detector: a.detector,
       severity: a.severity,
       title: a.title,
-      who,
+      who: alertWho(a.userId, a.organizationId),
       count: a.count,
       firstSeen: a.firstSeen,
       lastSeen: a.lastSeen,
@@ -589,38 +557,11 @@ async function dispatchAlerts(
       }
     }
 
-    // Sentry: et "issue" pr. fingerprint, så der kan laves alert-regler på
-    // tagget detector (se runbook). Løst sendes ikke — Sentry løser selv.
-    // Én gang pr. episode (alarmtype + forrige lastAlertedAt), uanset om
-    // Discord tog imod: ellers gentages Sentry hver kørsel, mens Discord er nede.
-    const episode = `${a.kind}:${a.prevLastAlertedAt?.toISOString() ?? "-"}`;
-    if (
-      a.kind !== "resolved" &&
-      a.sentryKey !== episode &&
-      DETECTORS[a.detector].sentry !== false
-    ) {
-      captureServerMessage(
-        `[stabilitet] ${a.detector}: ${DETECTORS[a.detector].label}`,
-        {
-          level: a.severity === "critical" ? "error" : "warning",
-          tags: {
-            detector: a.detector,
-            severity: a.severity,
-            org: a.organizationId ?? "ingen",
-            stability_alert: a.kind,
-          },
-          fingerprint: ["stability", a.fingerprint],
-          user: a.userId ? { id: a.userId } : undefined,
-          extra: { title: a.title, count: a.count, findingId: a.id },
-        },
-      );
-      await db
-        .update(stabilityFindings)
-        .set({
-          sample: sql`jsonb_set(coalesce(${stabilityFindings.sample}, '{}'::jsonb), '{sentryKey}', to_jsonb(${episode}::text))`,
-        })
-        .where(eq(stabilityFindings.id, a.id));
-    }
+    // Fund går ikke til fejlsporingen: de handler om enkelte brugeres data,
+    // ikke om en fejl i koden, og blev ét issue pr. bruger (TIMETRACK-1Q,
+    // -1R, -1W, -1X, -2C, -2D, -2F, -2G, -2J, -2K). Discord og
+    // /admin/stabilitet er oversigten; kun en detektor, der selv fejler,
+    // rapporteres (step() i runStabilityWatch).
 
     if (!delivered) continue;
     if (a.kind !== "resolved") {

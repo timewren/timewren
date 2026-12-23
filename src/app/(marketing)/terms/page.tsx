@@ -18,7 +18,7 @@ export default function TermsPage() {
 
       <MarketingHero
         title="Servicevilkår"
-        subtitle="Sidst opdateret: 23. oktober 2026"
+        subtitle="Sidst opdateret: 22. december 2026"
       />
 
       {/* Content Section */}
@@ -158,16 +158,16 @@ export default function TermsPage() {
             </li>
             <li>
               Relevante opgavetekster og tidsdata sendes til den AI-udbyder, du
-              har valgt, for at levere forslag, aldrig adgangskoder,
-              betalingsinfo eller personlige beskeder
+              har valgt, for at levere forslag. Bruger du AI på e-mails, sendes
+              mailens emne, indhold og afsender også
             </li>
             <li>
               AI-genererede forslag er vejledende og kan indeholde fejl. Du er
               selv ansvarlig for at verificere og godkende forslag inden brug
             </li>
             <li>
-              Du kan bruge din egen OpenAI API-nøgle (BYOK) under Indstillinger,
-              så data sendes direkte til din egen konto
+              Du bruger din egen API-nøgle til AI-udbyderen (BYOK) under
+              Indstillinger, så data sendes direkte til din egen konto
             </li>
             <li>
               Vi er ikke ansvarlige for nøjagtigheden af AI-genereret indhold

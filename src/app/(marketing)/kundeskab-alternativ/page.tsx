@@ -21,30 +21,24 @@ export const metadata: Metadata = {
 export default function KundeskabAlternativPage() {
   return (
     <CompetitorComparisonPage
-      competitor={{
-        name: "Kundeskab",
-        description:
-          "Dansk CRM til selvstændige og små virksomheder med kunder, leads, tilbud, klippekort, tidsregistrering og kundeportal.",
-        pricing: [
-          { plan: "Månedlig", price: 189, period: "md" },
-          { plan: "Årlig", price: 1890, period: "år" },
-        ],
-        targetAudience:
-          "Selvstændige, konsulenter, håndværkere og små servicevirksomheder",
-        weaknesses: [
-          "Ingen gratis plan, kun 14 dages prøveperiode",
-          "189 kr./md. ekskl. moms (1.890 kr./år)",
-          "Hjemmesiden oplyser ikke, om prisen er pr. bruger",
-          "Ingen browserudvidelse eller desktop-app nævnt",
-          "Ingen lovpligtig arbejdstidsregistrering (check ind/ud) nævnt",
-        ],
-      }}
+      competitor={{ name: "Kundeskab" }}
       hero={{
         title: "Kundeskab alternativ: TimeTrack vs. Kundeskab",
         subtitle:
           "Begge er danske og har klippekort og Billy, Dinero og e-conomic. Kundeskab er et CRM med tid. TimeTrack er tidsregistrering med fakturering, og kan startes gratis.",
       }}
       comparedAt="Sammenligningen er lavet 1. oktober 2026 ud fra Kundeskabs egne sider på kundeskab.dk."
+      sources={[
+        {
+          label: "Kundeskab: funktioner og priser",
+          url: "https://kundeskab.dk/",
+        },
+      ]}
+      betterFit={[
+        "Du vil have tilbud, leads og salgspipeline i samme system som timerne.",
+        "Du sælger serviceaftaler og vil styre dem ét sted.",
+        "Salg og kundepleje fylder mere hos dig end tidsregistrering.",
+      ]}
       quickComparison={[
         {
           feature: "Pris (én bruger)",

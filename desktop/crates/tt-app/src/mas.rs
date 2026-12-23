@@ -17,6 +17,10 @@
 //! - **Licens som in-app-køb.** Gratis til personlig brug (lokal tilstand
 //!   låses aldrig), erhvervslicensen købes og gendannes med StoreKit
 //!   (`store.rs`). Ingen licensnøgle, prøve eller køb uden for appen.
+//! - **Login og konto i systemets login-vindue** (`ASWebAuthenticationSession`,
+//!   `web_session.rs`) i stedet for browseren, og "Slet min konto".
+//! - **Eksport via gem-dialogen** (`gem.rs`): sandkassen giver kun adgang til
+//!   filer, brugeren selv vælger.
 //!
 //! Skærmene viser i stedet en kort forklaring og et link til den fulde udgave
 //! ([`full_version_url`]). Teksterne står i `locales/*/mas.json`.
@@ -45,7 +49,7 @@ pub const OTHER_APPS_MODELS: bool = !ENABLED;
 pub const LEGACY_APP: bool = !ENABLED && tt_core::edition::EDITION.has_legacy_tauri_app;
 
 /// Nøglerne i `locales/*/mas.json` (testen `i18n::tests::mas_noeglerne_findes_paa_alle_sprog`).
-pub const KEYS: [&str; 37] = [
+pub const KEYS: [&str; 51] = [
     "mas.link",
     "mas.hjem.forslag.ingen",
     "mas.sporing.titel",
@@ -84,6 +88,21 @@ pub const KEYS: [&str; 37] = [
     "mas.licens.gendan_fejl_detalje",
     "mas.licens.valg",
     "mas.licens.fortsaet",
+    // Login, oprettelse og sletning af konto (`web_session.rs`).
+    "mas.login.opret",
+    "mas.login.titel",
+    "mas.login.tekst",
+    "mas.login.venter",
+    "mas.login.afbrudt",
+    "mas.login.fejl",
+    "mas.login.fejl_detalje",
+    "mas.konto.slet",
+    "mas.konto.slet_hjaelp",
+    "mas.konto.slet_aaben",
+    "mas.konto.slettet",
+    "mas.konto.ikke_slettet",
+    "mas.konto.slet_ukendt",
+    "mas.konto.logget_ud",
 ];
 
 /// Download-siden med den fulde udgave: `https://timetrack.dk/download` eller

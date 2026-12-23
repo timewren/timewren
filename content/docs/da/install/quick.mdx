@@ -1,6 +1,7 @@
 ---
 title: "Installation med én kommando"
 description: "Installér TimeWren på en Linux-server med Docker med én kommando: den genererer hemmeligheder, starter stakken og venter, til appen er sund."
+updated: "2026-11-10"
 ---
 
 Vælg denne metode, hvis du har en server med Docker og vil have en kørende instans på få minutter uden at klone repositoryet. Scriptet henter Compose-filen til en udgivelse, opretter en `.env` med nye tilfældige hemmeligheder, starter stakken og venter, til den er sund.
@@ -21,10 +22,10 @@ Scriptet installerer ikke Docker og kalder aldrig `sudo`. Mangler Docker, eller 
 ## Hvad scriptet gør
 
 1. Tjekker, at `docker` findes, at `docker compose` er v2.24 eller nyere, og at daemonen kan nås.
-2. Vælger installationsmappen (se nedenfor) og henter `docker-compose.yml` og `.env.example` fra `https://raw.githubusercontent.com/timewren/timewren/<version>/`, hvis de mangler dér. Versionen gemmes i `.timewren-release`.
+2. Vælger installationsmappen (se nedenfor) og henter `docker-compose.yml` og `.env.example` fra `https://raw.githubusercontent.com/timewren/timewren/v<version>/`, hvis de mangler dér. Versionen gemmes i `.timewren-release`.
 3. Opretter `.env` ud fra `.env.example` med nye tilfældige værdier (64 hex-tegn hver) til `POSTGRES_PASSWORD`, `BETTER_AUTH_SECRET`, `ENCRYPTION_KEY` og `CRON_SECRET`. Filen får rettighederne 600, og hemmelighederne udskrives aldrig.
-4. Kører `docker compose pull` og `docker compose up -d`. I en klon af kildekoden (mappen har `Dockerfile` og `package.json`) kører det i stedet `docker compose up -d --build` og bygger imaget fra klonen.
-5. Venter, til containeren `app` melder sig sund, som standard i op til 900 sekunder. Stopper containeren eller bliver den usund, udskriver scriptet `docker compose logs app` som næste skridt.
+4. Henter images med `docker compose pull`. I en klon af kildekoden (mappen har `Dockerfile` og `package.json`) kører det i stedet `docker compose build` og bygger imaget fra klonen.
+5. Starter databasen og appen, venter, til containeren `app` melder sig sund, som standard i op til 900 sekunder, og starter derefter planlæggeren. Stopper containeren, eller er den ikke sund inden for tiden, udskriver scriptet `docker compose logs app` som næste skridt.
 
 Når det er færdigt, åbner du den URL, du har sat som `NEXT_PUBLIC_APP_URL`, og opretter din konto. Den første konto bliver instansens administrator. Migreringer kører, hver gang appen starter.
 
@@ -42,14 +43,14 @@ curl -fsSL https://timewren.com/install.sh | bash -s -- --help
 | ------ | ------- |
 | `--url URL` | Den offentlige URL, folk åbner. Skal starte med `http://` eller `https://`, uden loginoplysninger. Standard: `http://localhost:PORT`. |
 | `--port PORT` | Værtsport til appen (skrives som `APP_PORT`, standard 3000). Uden `--url` bliver URL'en `http://localhost:PORT`. |
-| `--version TAG` | Det GitHub-udgivelsestag, der skal installeres. Standard: den seneste udgivelse. |
+| `--version VERSION` | Den udgivelse, der skal installeres, med eller uden `v`: `1.2.3` eller `v1.2.3`. Standard: den seneste udgivelse. |
 | `--dir PATH` | Installationsmappe. Standard: den aktuelle mappe. |
 | `--with-caddy --domain HOST` | Tilføj automatisk HTTPS for `HOST` med Caddy (se nedenfor). |
 | `--no-start` | Opret `.env`, og stop, før stakken startes. |
-| `--timeout SEC` | Hvor længe der ventes på, at appen bliver sund. Standard 900. |
+| `--timeout SEC` | Hvor længe der ventes på, at databasen og appen bliver sunde, efter at images er hentet. Standard 900. |
 | `-h`, `--help` | Udskriv en kort brugsvejledning. |
 
-Scriptet læser også disse miljøvariabler som standardværdier: `NEXT_PUBLIC_APP_URL`, `APP_PORT`, `TIMEWREN_VERSION`, `CADDY_DOMAIN` og `TIMEWREN_INSTALL_DIR`.
+Scriptet læser også disse miljøvariabler som standardværdier: `NEXT_PUBLIC_APP_URL`, `APP_PORT`, `TIMEWREN_VERSION`, `CADDY_DOMAIN`, `TIMEWREN_INSTALL_DIR` og `COMPOSE_PROJECT_NAME`.
 
 Eksempel med en fastlåst udgivelse i sin egen mappe og en tilpasset URL:
 
@@ -79,6 +80,16 @@ Uden `--dir` oprettes alt i den mappe, du kører kommandoen fra: `docker-compose
 ## Kør det igen
 
 Scriptet kan trygt køres flere gange. Findes `.env`, røres den ikke, så dine hemmeligheder bevares, og stakken bliver blot hentet og startet igen. I det tilfælde ignoreres `--url`, `--port` og `--version`: ret i `.env` i stedet. Scriptet stopper med en fejl, hvis en af de fire hemmeligheder er tom eller mangler i den eksisterende `.env`. Vil du slå Caddy til på en eksisterende `.env`, så sæt selv `CADDY_DOMAIN` og `COMPOSE_FILE` som vist ovenfor.
+
+## To instanser på samme server
+
+Det er navnet på Compose-projektet, ikke mappen, der afgør, hvilke containere og volumener der bruges. Har serveren allerede en TimeWren-database til projektet, stopper scriptet, før det skriver noget, og fortæller, hvor den instans er installeret. Vil du køre en instans mere, så giv den sit eget projektnavn og sin egen port:
+
+```bash
+curl -fsSL https://timewren.com/install.sh | COMPOSE_PROJECT_NAME=second bash -s -- --dir /opt/second --port 3001
+```
+
+Navnet gemmes i den nye `.env`, så senere `docker compose`-kommandoer i den mappe rammer den rigtige instans.
 
 ## Læs scriptet først
 

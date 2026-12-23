@@ -2,8 +2,6 @@
   "actionBar": {
     "overdueTasks": "{count, plural, one {# attività in ritardo} many {# attività in ritardo} other {# attività in ritardo}}",
     "needsAttention": "Richiede attenzione",
-    "lowBalance": "{count, plural, one {# pacchetto ore con saldo basso} many {# pacchetti ore con saldo basso} other {# pacchetti ore con saldo basso}}",
-    "lowBalanceSub": "Saldo basso",
     "expiring": "{count, plural, one {# pacchetto ore scade presto} many {# pacchetti ore scadono presto} other {# pacchetti ore scadono presto}}",
     "expiringSub": "Entro 14 giorni",
     "unbilled": "{amount} non fatturati",
@@ -40,18 +38,11 @@
     "reportHint": "Hai trovato un bug? Usa \"Segnala un bug o una funzione mancante\" nell'app."
   },
   "trial": {
-    "step": {
-      "hasClient": "Crea il tuo primo cliente",
-      "hasTimeEntry": "Registra la tua prima ora",
-      "hasKlippekort": "Crea un pacchetto ore",
-      "hasInvoice": "Crea la tua prima fattura"
-    },
     "daysLeft": "{count, plural, one {# giorno} many {# giorni} other {# giorni}} alla fine della prova gratuita",
     "addPayment": "Aggiungi pagamento",
     "gettingStarted": "Per iniziare ({done}/{total})",
     "hide": "Nascondi",
-    "progressLabel": "Avanzamento dei primi passi",
-    "createAccount": "Crea il tuo account"
+    "progressLabel": "Avanzamento dei primi passi"
   },
   "widgets": {
     "atRisk": {
@@ -183,7 +174,6 @@
       "none": "Nessuna ora registrata",
       "thisWeek": "Questa settimana",
       "lastWeek": "Settimana scorsa",
-      "format": "hh:mm",
       "increase": "Aumento",
       "decrease": "Calo",
       "vsLastWeek": "rispetto alla settimana scorsa"
@@ -337,7 +327,7 @@
     },
     "rounding": {
       "title": "Bonus di arrotondamento",
-      "inactive": "L'arrotondamento non è attivo. Guadagna di più arrotondando le ore per eccesso.",
+      "inactive": "Nessun cliente viene fatturato con ore arrotondate. Si attiva per ogni singolo cliente.",
       "enable": "Attiva l'arrotondamento",
       "settings": "Impostazioni",
       "thisMonth": "Questo mese",
@@ -409,7 +399,6 @@
       "createInvoice": "Crea fattura",
       "invoices": "Fatture",
       "toSettle": "IVA da versare",
-      "percentOf": "25% di {amount} fatturati",
       "nextDeadline": "Prossima scadenza",
       "inDays": "(tra {count, plural, one {# giorno} many {# giorni} other {# giorni}})",
       "overdue": "(scaduta)",

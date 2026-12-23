@@ -10,7 +10,7 @@ import {
   Users,
 } from "lucide-react";
 import Link from "next/link";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import {
   useAdminBrandFilter,
   useIncludeTestAccounts,
@@ -18,6 +18,7 @@ import {
 import { OnboardingFunnelView } from "@/components/admin/views/OnboardingFunnelView";
 import { ScenariosView } from "@/components/admin/views/ScenariosView";
 import { useAdminTab } from "@/hooks/useAdminTab";
+import { toIntlLocale } from "@/i18n/format-locale";
 import { trpc } from "@/providers/trpc-provider";
 
 const TABS = ["overview", "funnel", "scenarios"] as const;
@@ -56,6 +57,7 @@ const STAGE_COLORS: Record<string, { bg: string; bar: string; text: string }> =
   };
 
 function AttributionSection() {
+  const t = useTranslations("adminGrowth");
   const includeTestAccounts = useIncludeTestAccounts();
   const brand = useAdminBrandFilter();
   const { data } = trpc.admin.getAttributionBreakdown.useQuery({
@@ -71,16 +73,16 @@ function AttributionSection() {
         <div className="flex items-center gap-2">
           <Globe className="h-4 w-4 text-gray-500" />
           <h2 className="text-sm font-semibold text-gray-900">
-            Attribution — hvor kommer brugerne fra (90 dage)
+            {t("attribution.title")}
           </h2>
         </div>
         <span className="text-xs text-gray-500">
-          {data.totalSignups} signups
+          {t("attribution.signups", { count: data.totalSignups })}
         </span>
       </div>
       <div className="p-5">
         {data.sources.length === 0 ? (
-          <p className="text-sm text-gray-500">Ingen attribution endnu.</p>
+          <p className="text-sm text-gray-500">{t("attribution.empty")}</p>
         ) : (
           <div className="space-y-3">
             {data.sources.map((s) => (
@@ -104,7 +106,7 @@ function AttributionSection() {
         {data.topCampaigns.length > 0 && (
           <div className="mt-5 border-t border-gray-100 pt-4">
             <h3 className="mb-2 text-xs font-medium text-gray-500">
-              Top kampagner
+              {t("attribution.topCampaigns")}
             </h3>
             <ul className="space-y-1 text-sm">
               {data.topCampaigns.map((c) => (
@@ -125,6 +127,8 @@ function AttributionSection() {
 }
 
 function JourneySection() {
+  const t = useTranslations("adminGrowth");
+  const locale = toIntlLocale(useLocale());
   const includeTestAccounts = useIncludeTestAccounts();
   const brand = useAdminBrandFilter();
   const { data } = trpc.admin.getJourneyStages.useQuery({
@@ -141,10 +145,12 @@ function JourneySection() {
         <div className="flex items-center gap-2">
           <Users className="h-4 w-4 text-gray-500" />
           <h2 className="text-sm font-semibold text-gray-900">
-            Kunderejse — hvor er brugerne lige nu
+            {t("journey.title")}
           </h2>
         </div>
-        <span className="text-xs text-gray-500">{data.total} brugere</span>
+        <span className="text-xs text-gray-500">
+          {t("journey.users", { count: data.total })}
+        </span>
       </div>
       <div className="p-5">
         <div className="space-y-3">
@@ -202,7 +208,7 @@ function JourneySection() {
                           {u.userName || u.userEmail || u.userId.slice(0, 8)}
                         </Link>
                         <span className="shrink-0 text-xs text-gray-400">
-                          {new Date(u.createdAt).toLocaleDateString("da-DK", {
+                          {new Date(u.createdAt).toLocaleDateString(locale, {
                             day: "numeric",
                             month: "short",
                           })}
@@ -211,7 +217,7 @@ function JourneySection() {
                     ))}
                     {stage.count > 5 && (
                       <li className="py-1.5 text-xs text-gray-400">
-                        + {stage.count - 5} flere…
+                        {t("journey.more", { count: stage.count - 5 })}
                       </li>
                     )}
                   </ul>

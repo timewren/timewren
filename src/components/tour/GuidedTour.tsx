@@ -95,9 +95,9 @@ const sectionKeys: Record<string, string> = {
 
 const sectionColors: Record<string, string> = {
   Velkommen: "text-blue-600 dark:text-blue-400",
-  Tidsregistrering: "text-emerald-600 dark:text-emerald-400",
+  Tidsregistrering: "text-emerald-700 dark:text-emerald-400",
   Opgaver: "text-purple-600 dark:text-purple-400",
-  "Kunder & Projekter": "text-orange-600 dark:text-orange-400",
+  "Kunder & Projekter": "text-orange-700 dark:text-orange-400",
   "Klippekort & Fakturering": "text-pink-600 dark:text-pink-400",
   Indstillinger: "text-gray-600 dark:text-gray-400",
   Afslutning: "text-blue-600 dark:text-blue-400",
@@ -392,7 +392,7 @@ export function GuidedTour() {
                   {sectionLabel}
                 </span>
               )}
-              <span className="text-xs font-medium text-gray-400 dark:text-gray-500 ml-auto">
+              <span className="text-xs font-medium text-tt-graa ml-auto">
                 {currentStep + 1} / {steps.length}
               </span>
             </div>
@@ -421,7 +421,7 @@ export function GuidedTour() {
             <button
               type="button"
               onClick={skipTour}
-              className="text-xs text-gray-400 hover:text-gray-600 dark:text-gray-500 dark:hover:text-gray-300 transition-colors"
+              className="text-xs text-tt-graa hover:text-gray-600 dark:hover:text-gray-300 transition-colors"
             >
               {t("ui.skip")}
             </button>
@@ -453,7 +453,7 @@ export function GuidedTour() {
 
           {/* Keyboard hints */}
           <div className="flex items-center justify-center gap-3 border-t border-gray-50 dark:border-gray-700/50 px-4 py-2">
-            <span className="text-[10px] text-gray-400 dark:text-gray-500">
+            <span className="text-[10px] text-tt-graa">
               <kbd className="rounded border border-gray-200 dark:border-gray-600 px-1 py-0.5 font-mono text-[10px]">
                 ←
               </kbd>{" "}
@@ -462,7 +462,7 @@ export function GuidedTour() {
               </kbd>{" "}
               {t("ui.navigate")}
             </span>
-            <span className="text-[10px] text-gray-400 dark:text-gray-500">
+            <span className="text-[10px] text-tt-graa">
               <kbd className="rounded border border-gray-200 dark:border-gray-600 px-1 py-0.5 font-mono text-[10px]">
                 Esc
               </kbd>{" "}

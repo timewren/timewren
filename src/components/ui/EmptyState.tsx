@@ -14,9 +14,8 @@ import {
   ShieldOff,
   Users,
 } from "lucide-react";
-import Link from "next/link";
 import { toIntlLocale } from "@/i18n/format-locale";
-import { Button } from "./Button";
+import { Button, ButtonLink } from "./Button";
 import { useUiLocale, useUiScope } from "./use-ui-text";
 
 interface EmptyStateAction {
@@ -84,14 +83,13 @@ export function EmptyState({
         <div className="flex items-center gap-3">
           {action &&
             (action.href ? (
-              <Link href={action.href}>
-                <Button
-                  variant={action.variant || "primary"}
-                  size={compact ? "sm" : "md"}
-                >
-                  {action.label}
-                </Button>
-              </Link>
+              <ButtonLink
+                href={action.href}
+                variant={action.variant || "primary"}
+                size={compact ? "sm" : "md"}
+              >
+                {action.label}
+              </ButtonLink>
             ) : (
               <Button
                 variant={action.variant || "primary"}
@@ -103,14 +101,13 @@ export function EmptyState({
             ))}
           {secondaryAction &&
             (secondaryAction.href ? (
-              <Link href={secondaryAction.href}>
-                <Button
-                  variant={secondaryAction.variant || "ghost"}
-                  size={compact ? "sm" : "md"}
-                >
-                  {secondaryAction.label}
-                </Button>
-              </Link>
+              <ButtonLink
+                href={secondaryAction.href}
+                variant={secondaryAction.variant || "ghost"}
+                size={compact ? "sm" : "md"}
+              >
+                {secondaryAction.label}
+              </ButtonLink>
             ) : (
               <Button
                 variant={secondaryAction.variant || "ghost"}

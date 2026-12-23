@@ -1,0 +1,96 @@
+---
+title: "Moving from Toggl, Clockify or Harvest to TimeWren"
+description: "Move time entries by CSV, separate billed work from open hours and check the first invoice. Includes a migration checklist for all three tools."
+date: "2026-12-21"
+updated: "2026-12-21"
+related: "how-to-invoice-as-a-freelancer, how-to-track-billable-hours, gdpr-time-tracking"
+---
+
+You move 42 hours of work into a new tracker. The old report says 42 hours and the new report says 42 hours. Then you open a draft invoice and find 30 hours you already billed last month.
+
+The most useful number to take with you is the amount you expect to bill next. Write it down for each open project before you export anything. Keep the report behind that number. You will need it when two systems agree about the time and disagree about the money.
+
+TimeWren has separate CSV imports for Toggl Track, Clockify and Harvest under Integrations. They bring in clients, projects and time entries. This checklist covers what to leave behind, how to prepare each file and when it is safe to start billing from the new account.
+
+## Choose a last day for the old tracker
+
+Pick the end of a billing period if you can. Suppose your last day in the old tracker is Friday 30 April. Everyone stops their timers and finishes corrections there. The first entry on Saturday 1 May belongs in the new tracker. Agree on a time zone and how to split a shift that crosses midnight.
+
+Give one person responsibility for late changes. If someone remembers an April call on Tuesday, they send it to that person. Otherwise a helpful colleague might add it to both accounts while you are importing the final file.
+
+For a small practice, consider issuing the last April invoices in the old system and starting May with only open work. You can keep earlier detail in an accessible archive for as long as you need it. Moving years of closed work makes sense if you use it for estimates or reporting and can verify the result.
+
+## Save a record you can still read later
+
+Download the detailed time entries, a summary by client and project, and the invoices with their numbers and payment status. Keep copies of rate changes, approvals and agreements about prepaid work. Try opening a saved invoice without signing back into the old account. A link in a spreadsheet may stop working when the subscription ends.
+
+Keep the original exports unchanged in a restricted folder. Prepare separate working copies for import. Notes can contain private information, so decide who needs access and when to remove the working copies. The [privacy checklist](/guides/gdpr-time-tracking) includes a way to test what appears in a report.
+
+Record the report filters and the export date. A common reason for a short file is that the person exporting it can only see their own entries. Compare the number of people and the earliest and latest dates against a report the team has already approved.
+
+## Make a small file for each person
+
+TimeWren records these imports under the signed-in user. A name in a team export won't assign the row to that colleague. If individual ownership matters, separate the records by person and have each person import their own file with the appropriate access. Try this with two colleagues before planning a larger move.
+
+Use a comma-separated file with its header row. Open a copy as plain text to check the separator, especially if a spreadsheet has saved it using semicolons. Retain the original date format and leading zeros. Check that a description containing a comma still occupies one field.
+
+Pick a handful of entries with known answers. Include a short job, an internal meeting, an invoice you have issued and one entry that belongs on the next bill. Use a separate test account with invented data for a rehearsal. If you use real entries in the destination account, exclude those rows from subsequent batches.
+
+## Check the columns for your old service
+
+### Toggl Track
+
+Start with a detailed CSV report. Look for `Start date`, `Duration`, `Client`, `Project` and `Billable`. The TimeWren importer recognises a billable value of Yes regardless of case. If the file contains an amount column, a positive amount divided by the duration gives the imported hourly rate. Check one entry whose price changed during the project.
+
+Separate already invoiced rows from open work. The option to mark everything as billed applies to the whole upload. Use it for the closed batch only. The [Toggl comparison](/alternatives/toggl) can help you choose which parts of your old routine to keep.
+
+### Clockify
+
+Use the detailed report and check `Start Date`. If both duration formats are present, TimeWren prefers a populated `Duration (decimal)` over `Duration (h)`. A rounded decimal can therefore give a different result from the clock display. Look for the billable rate column with the currency in its heading. Keep different currencies apart when checking totals.
+
+As with Toggl, split billed and unbilled work before applying the file-wide billing choice. If a date such as 04/05 could mean either April or May, check a known entry and select the correct date format. See the [Clockify comparison](/alternatives/clockify) for other differences to test.
+
+### Harvest
+
+Choose a detailed time export with `Date` in year-month-day order and decimal `Hours`. Inspect both `Billable?` and `Invoiced?`. A chargeable hour that appeared on last month's invoice can have Yes in both columns. TimeWren reads the invoiced flag per entry, and you can filter the import to billed or unbilled rows.
+
+Check the task and notes on a sample entry. If you relied on a link to another system, try opening it with the permissions you will have after the move. The [Harvest comparison](/alternatives/harvest) is a useful starting point for reviewing your invoicing process.
+
+## Reconcile a project before importing the rest
+
+Take the 42 hours from the opening example. The contract rate is €95 an hour. Use these figures as a rehearsal or replace them with a small project of your own.
+
+| Group | Hours | Due on the next invoice |
+| --- | ---: | ---: |
+| Previously invoiced | 30 | €0 |
+| Internal preparation | 2 | €0 |
+| Covered by an existing package | 4 | €0 |
+| Approved hourly work | 6 | €570 |
+
+Check the rows as well as the total. If the draft shows €950, you have ten hours at €95. Look at the four prepaid hours first. Importing time does not recreate the package purchase or prove which entries used the credit.
+
+Decide whether you are carrying over an opening balance or reconstructing the full history. If the client bought ten hours and used four, you could start with six remaining and archive the earlier usage. Deducting those four again would leave only two. Read [how prepaid deductions work](/docs/concepts/prepaid-hours) before linking any historical entries.
+
+For short shifts, check one day independently with a <CalculatorLink locale="en" tool="work-hours">work hours calculator</CalculatorLink>. Compare the date, start and stop times and duration. TimeWren interprets imported Toggl and Clockify clock times in Copenhagen time and stores hours to two decimal places. Check entries around midnight and daylight saving changes if your team works elsewhere.
+
+## Sign off the first invoice
+
+Keep a list of filenames, date ranges, row counts, errors and who imported each batch. If an upload stops partway through, check which rows arrived before retrying. Repeating the entire upload can create duplicates.
+
+Prepare one draft for each billing arrangement and ask the person who normally approves invoices to check it. Compare the client, project, currency, rate, hours and amount with the original report. Follow the [freelance invoicing guide](/guides/how-to-invoice-as-a-freelancer) for the remaining invoice checks.
+
+Before closing the old account, confirm that you can retrieve the archive and that everyone has switched timers. Check the <ProductLink href="/pricing">TimeWren Cloud plans</ProductLink> against the number of people and active clients you actually moved.
+
+## FAQ
+
+### Should I run both timers for a week?
+
+Use one place to record each piece of work. You can compare reports for a completed week without asking everyone to maintain two live timesheets.
+
+### What if the import reports fewer entries than the file?
+
+Check date formats, empty or zero durations and the Harvest billing filter. Compare a missing row with one that arrived. Repair a copy containing only the missing records and check the totals again.
+
+### Does marking an entry as billed mean the customer paid?
+
+No. It records that the work has been invoiced. Keep outstanding balances in your accounts and match payments to the original invoices, even if the money arrives after you switch.

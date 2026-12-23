@@ -41,11 +41,13 @@ import {
   SendInvoiceDialog,
 } from "@/components/invoices/SendInvoiceDialog";
 import { ConfirmDialog } from "@/components/ui";
+import { isLoadFailure, LoadFailed } from "@/components/ui/LoadFailed";
 import { LoadingScreen } from "@/components/ui/LoadingScreen";
 import { usePermission } from "@/hooks/usePermission";
 import { toIntlLocale } from "@/i18n/format-locale";
 import { formatCurrency, toLocalDateStr } from "@/lib/format";
 import { formatInvoiceNumber } from "@/lib/invoices/draft-number";
+import { lineMoney } from "@/lib/money";
 import { broadcastDataChange } from "@/lib/query/cross-tab";
 import {
   INVOICE_DOMAINS,
@@ -92,7 +94,23 @@ export default function InvoiceDetailPage({
   const [showDineroModal, setShowDineroModal] = useState(false);
   const [isExportingToDinero, setIsExportingToDinero] = useState(false);
 
-  const { data: invoice, isLoading } = trpc.invoices.getById.useQuery({ id });
+  const {
+    data: invoice,
+    isLoading,
+    error: loadError,
+    isPaused: loadPaused,
+    isFetching: loadFetching,
+    refetch: reload,
+  } = trpc.invoices.getById.useQuery({ id });
+  const { data: invoiceLines } = trpc.invoices.getLines.useQuery({
+    invoiceId: id,
+  });
+  // Rounded or edited hours and prices are on the invoice line, not on the entry.
+  const entryLines = new Map(
+    invoiceLines?.map((line) => [line.timeEntryId, line]),
+  );
+  const entryHours = (entry: { id: string; hours: string }) =>
+    Number.parseFloat(entryLines.get(entry.id)?.quantity ?? entry.hours);
 
   // Normalize client relation (Drizzle may return array or single object)
   const client = invoice
@@ -415,6 +433,17 @@ export default function InvoiceDetailPage({
   }
 
   if (!invoice) {
+    if (isLoadFailure({ error: loadError, isPaused: loadPaused })) {
+      return (
+        <LoadFailed
+          error={loadError}
+          onRetry={() => void reload()}
+          isRetrying={loadFetching}
+          backHref="/dashboard/invoices"
+          backLabel={t("detail.back")}
+        />
+      );
+    }
     return (
       <div className="py-12 text-center">
         <p className="text-gray-600 dark:text-gray-400">
@@ -512,7 +541,7 @@ export default function InvoiceDetailPage({
             type="button"
             onClick={() => handleStatusChange("paid")}
             disabled={updateMutation.isPending}
-            className="inline-flex items-center gap-1.5 sm:gap-2 rounded-lg bg-green-600 px-3 sm:px-4 py-2 text-xs sm:text-sm font-medium text-white transition-colors hover:bg-green-700 disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 sm:gap-2 rounded-lg bg-tt-gran px-3 sm:px-4 py-2 text-xs sm:text-sm font-medium text-tt-paa-gran transition-colors hover:bg-tt-gran-moerk disabled:opacity-50"
           >
             <Banknote className="h-4 w-4" />
             {t("detail.markPaid")}
@@ -552,7 +581,8 @@ export default function InvoiceDetailPage({
                 ? "Billy"
                 : invoice.dineroInvoiceGuid
                   ? "Dinero"
-                  : invoice.economicInvoiceNumber
+                  : invoice.economicInvoiceNumber ||
+                      invoice.economicDraftInvoiceNumber
                     ? "e-conomic"
                     : null
             }
@@ -587,6 +617,7 @@ export default function InvoiceDetailPage({
         {/* Billy Export - only show if connected and not already exported */}
         {canInvoice &&
           integrationStatus?.billyConnected &&
+          invoice.kind !== "credit_note" &&
           !invoice.billyInvoiceId && (
             <button
               type="button"
@@ -609,6 +640,7 @@ export default function InvoiceDetailPage({
         {/* Dinero Export - only show if connected and not already exported */}
         {canInvoice &&
           integrationStatus?.dineroConnected &&
+          invoice.kind !== "credit_note" &&
           !invoice.dineroInvoiceGuid && (
             <button
               type="button"
@@ -751,7 +783,7 @@ export default function InvoiceDetailPage({
                 <span className="text-sm text-gray-500 dark:text-gray-400">
                   {t("detail.emailTo", { email: emailStatus.recipientEmail })}
                 </span>
-                <span className="text-sm text-gray-400 dark:text-gray-500">
+                <span className="text-sm text-tt-graa">
                   {new Date(emailStatus.sentAt).toLocaleString(
                     toIntlLocale(locale),
                     {
@@ -805,16 +837,19 @@ export default function InvoiceDetailPage({
                           date: new Date(entry.date).toLocaleDateString(
                             toIntlLocale(locale),
                           ),
-                          hours: displayHours(entry.hours),
+                          hours: displayHours(entryHours(entry)),
                         })}
                         {entry.project && ` • ${entry.project.name}`}
                       </p>
                     </div>
-                    <div className="text-sm font-medium tabular-nums text-gray-900 dark:text-white">
+                    <div className="text-sm font-medium text-gray-900 dark:text-white">
                       {t("detail.amountKr", {
                         amount: displayAmount(
-                          Number.parseFloat(entry.hours) *
-                            Number.parseFloat(entry.billableRate || "0"),
+                          entryLines.get(entry.id)?.amount ??
+                            lineMoney(
+                              entryHours(entry),
+                              Number.parseFloat(entry.billableRate || "0"),
+                            ),
                         ),
                       })}
                     </div>
@@ -845,7 +880,7 @@ export default function InvoiceDetailPage({
                     {t("detail.hoursShort", {
                       hours: displayHours(
                         invoice.timeEntries.reduce(
-                          (sum, entry) => sum + Number.parseFloat(entry.hours),
+                          (sum, entry) => sum + entryHours(entry),
                           0,
                         ),
                       ),
@@ -880,7 +915,7 @@ export default function InvoiceDetailPage({
                   </span>
                 </div>
               ) : (
-                <span className="text-2xl font-bold tabular-nums text-gray-900 dark:text-white">
+                <span className="text-2xl font-bold text-gray-900 dark:text-white">
                   {t("detail.amountKr", {
                     amount: displayAmount(invoice.amount),
                   })}

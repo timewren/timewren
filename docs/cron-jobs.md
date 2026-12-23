@@ -44,17 +44,18 @@ Se [cronjobs uden betaling](cron-uden-betaling.md) for forskelle mellem TimeTrac
 | `/api/cron/webhook-retry` | `*/5 * * * *` | Integrationer | Prøver forfaldne webhookleveringer igen med backoff. |
 | `/api/cron/email-sync` | `*/5 * * * *` | Mail | Henter IMAP-beskeder til opgavekøen. |
 | `/api/cron/refresh-tokens` | `*/5 * * * *` | Regnskab | Fornyer Dinero-tokens tæt på udløb. |
-| `/api/cron/calendar-sync` | `*/15 * * * *` | Kalender | Synkroniserer aktive kalenderforbindelser. |
-| `/api/cron/invoice-sync` | `*/15 * * * *` | Regnskab | Synkroniserer fakturastatus fra Billy og Dinero. |
+| `/api/cron/calendar-sync` | `*/15 * * * *` | Kalender | Synkroniserer aktive kalenderforbindelser, dem der har ventet længst først. Starter ingen nye efter 4 minutter; `remaining` i loggen viser, hvor mange næste kørsel tager. Google: kun ændringer, plus en fuld læsning af vinduet (30 dage tilbage, 90 dage frem) én gang om ugen pr. forbindelse. |
+| `/api/cron/invoice-sync` | `*/15 * * * *` | Regnskab | Synkroniserer fakturastatus fra Billy, Dinero og e-conomic. |
 | `/api/cron/end-of-day` | `*/15 * * * *` | Notifikationer | Sender dagsoversigt på brugerens lokale tidspunkt og fredag kl. 14 lokal tid en pushbesked ved manglende timer i det primære arbejdsområde. |
 | `/api/cron/idle-warning` | `*/15 * * * *` | Tid | Advarer om timere, der har kørt for længe. |
-| `/api/cron/stability-watch` | `*/15 * * * *` | Drift | Finder stabilitetsfejl og udeblevne cronjobs og alarmerer ved tilstandsskift. |
+| `/api/cron/stability-watch` | `*/15 * * * *` | Drift | Finder stabilitetsfejl, udeblevne cronjobs og en presset database og alarmerer ved tilstandsskift. |
 | `/api/cron/recurring` | `0 * * * *` | Tid | Opretter tidsregistreringer fra gentagelsesskabeloner. |
 | `/api/cron/migration-drift` | `30 * * * *` | Drift | Kontrollerer afvigelser i databasens migrationshistorik. |
 | `/api/cron/demo-cleanup` | `15 * * * *` | Drift | Sletter demokonti efter 24 timer, kun med `DEMO_MODE=1`. |
+| `/api/cron/timewren-orphan-subs` | `35 * * * *` | Abonnementer | Opsiger TimeWren-abonnementer i Stripe, hvis organisation er slettet (genforsøg efter sletning, checkout betalt efter sletning). Kl. 06:35 UTC sammenlignes Stripes TimeWren-abonnementer også med vores (kun læsning), og forskelle alarmeres. No-op uden Stripe. |
 | `/api/cron/scheduled-rates` | `5 0 * * *` | Tid | Anvender forfaldne satsændringer. |
 | `/api/cron/daily-digest` | `0 8 * * *` | Notifikationer | Opsummerer dagens opgaver og gårsdagens aktivitet. |
-| `/api/cron/webhook-cleanup` | `0 3 * * *` | Integrationer | Rydder gamle webhookleveringer, timerhændelser og cronlog. |
+| `/api/cron/webhook-cleanup` | `0 3 * * *` | Integrationer | Rydder gamle webhookleveringer, timerhændelser og cronlog. Lægger AI-loggens rækker over 90 dage sammen til anonyme dagstal i `ai_usage_daily` og sletter dem (`src/lib/ai/usage-rollup.ts`). Tæller gamle rækker i de øvrige logtabeller; de slettes først, når tabellen får en periode i `src/lib/retention/policies.ts`. |
 | `/api/cron/calendar-webhook-renew` | `0 3 * * *` | Kalender | Fornyer udløbende kalender-webhookabonnementer. |
 | `/api/cron/prepaid-alerts` | `0 9 * * *` | Klippekort | Advarer om lav saldo eller udløb. |
 | `/api/cron/budget-alerts` | `45 8 * * *` | Projekter | Advarer om projekter, der nærmer sig eller har overskredet budgettet. |
@@ -72,7 +73,7 @@ Se [cronjobs uden betaling](cron-uden-betaling.md) for forskelle mellem TimeTrac
 | `/api/cron/churn-playbooks` | `30 8 * * *` | Abonnementer | Behandler fastholdelsesforløb. |
 | `/api/cron/ai-suggestions` | `30 8 * * 1-5` | Opgaver | Genererer planlagte AI-forslag på hverdage. |
 | `/api/cron/deadline-alerts` | `0 9 * * *` | Opgaver | Sender påmindelser om deadlines. |
-| `/api/cron/drip-emails` | `0 * * * *` | Abonnementer | Tjekker dag 2-mailen hver time i sendevinduet og de øvrige livscyklusmails kl. 09 dansk tid. Kl. 08 indhentes dag 2-mails, der blev udskudt i løbet af natten. Nye ubekræftede konti med adgangskode får højst to nye bekræftelseslinks ved første daglige kørsel efter henholdsvis 20 og 72 timer. Afviste adresser, spamklager og afmeldinger springes over. Ved en klar afvisning fra mailudbyderen (fx HTTP 429) kan næste kørsel prøve velkomsten igen eller gentage en påmindelse inden for samme tidsvindue. Ved ukendt leveringsstatus gentages forsøget ikke. |
+| `/api/cron/drip-emails` | `0 * * * *` | Abonnementer | Tjekker dag 2-mailen og bekræftelsespåmindelserne hver time i sendevinduet (08-20 dansk tid) og de øvrige livscyklusmails kl. 09. Kl. 08 indhentes dag 2-mails, der blev udskudt i løbet af natten. Dag 2-mailen går til brugere, hvis første rigtige tidspost blev oprettet for 20-24 timer siden, og hvis seneste post er fra samme dag i København (flere poster samme dag tæller som første dag). Eksempeldata tæller ikke. Nye ubekræftede konti med adgangskode får højst to nye bekræftelseslinks: ved første kørsel mindst 1 time efter tilmelding og igen efter 24 timer. Efter 48 timer sendes ingen påmindelse. Afviste adresser, spamklager og afmeldinger springes over. Ved en klar afvisning fra mailudbyderen (fx HTTP 429) kan næste kørsel prøve velkomsten igen eller gentage en påmindelse inden for samme tidsvindue. Ved ukendt leveringsstatus gentages forsøget ikke. |
 | `/api/cron/inactivity-check` | `0 10 * * *` | Notifikationer | Registrerer anden aktive dag og aktivitet på dag 7–14 efter tilmelding. Påminder brugere efter 14–29 dages inaktivitet. |
 | `/api/cron/dunning` | `0 10 * * *` | Abonnementer | Følger op på mislykkede abonnementsbetalinger. |
 | `/api/cron/unbilled-reminder` | `0 10 * * *` | Fakturering | Påminder om ufaktureret tid efter brugerens valgte hyppighed. |
@@ -88,6 +89,13 @@ Se [cronjobs uden betaling](cron-uden-betaling.md) for forskelle mellem TimeTrac
 | `/api/cron/monthly-summary` | `0 9 1 * *` | Rapporter | Opsummerer månedens fakturaer og klippekort. |
 | `/api/cron/vacation-accrual` | `15 4 1 * *` | Enterprise | Bogfører ferieoptjening for den foregående måned. |
 
+### Lange kørsler
+
+En kørsel springes over, mens forrige kørsel af samme job er i gang. Et job, der
+arbejder, melder sig i live hvert minut (`heartbeatAt` i rækkens `metadata` i
+`cron_job_logs`). Er der ingen melding i 5,5 minutter, regnes processen for død,
+og næste kørsel må starte.
+
 ### Compliance forecast (#513)
 
 `compliance-forecast` runs Friday at 06:00 Europe/Copenhagen and checks the
@@ -100,9 +108,12 @@ the existing 45/48-hour thresholds. Rest below 12 hours warns (below 11 hours
 is a projected breach). Disabled rules and self-schedulers are excluded.
 The notification bus sends to the employee and their managers, including
 Teams when configured, independently of manager digest settings. A successful
-weekly forecast is recorded in `org_audit_logs` to suppress repeated runs;
-concurrent runs serialize using a PostgreSQL advisory lock. Failed delivery
-leaves the forecast retryable; a partial delivery can repeat successful channels
+weekly forecast is recorded in `org_audit_logs` to suppress repeated runs. The
+row is written before sending, with `status: "sending"`, under a short
+PostgreSQL advisory lock, so concurrent runs do not send twice and no
+transaction is open during delivery. Failed delivery removes the row, and a
+row left by a run that died is taken over after 10 minutes, so the forecast
+stays retryable; a partial delivery can repeat successful channels
 on retry. No schema migration is required.
 
 The forecast follows the engine's ISO-week denominator and the work-plan

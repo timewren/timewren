@@ -53,6 +53,8 @@ export interface WidgetConfig {
   category: "stats" | "tasks" | "finance" | "activity" | "actions" | "calendar";
   /** If set, the widget is only shown when this module is enabled. */
   requiresModule?: ModuleKey;
+  /** If set, the widget is hidden when the caller's role can't read invoices. */
+  requiresInvoiceAccess?: boolean;
 }
 
 export interface DashboardLayout {
@@ -423,6 +425,7 @@ export const WIDGET_CONFIGS: Record<WidgetType, WidgetConfig> = {
     icon: "Landmark",
     category: "finance",
     requiresModule: "invoicing",
+    requiresInvoiceAccess: true,
   },
   "at-risk-clients": {
     id: "at-risk-clients",
@@ -447,6 +450,7 @@ export const WIDGET_CONFIGS: Record<WidgetType, WidgetConfig> = {
     icon: "Wallet",
     category: "finance",
     requiresModule: "invoicing",
+    requiresInvoiceAccess: true,
   },
   "upcoming-deadlines": {
     id: "upcoming-deadlines",
@@ -471,6 +475,17 @@ export const WIDGET_CONFIGS: Record<WidgetType, WidgetConfig> = {
     category: "stats",
   },
 };
+
+/** Whether the org's modules and the caller's role allow the widget. */
+export function widgetAllowed(
+  widgetId: string,
+  isEnabled: (key: ModuleKey) => boolean,
+  canReadInvoices: boolean,
+): boolean {
+  const cfg = WIDGET_CONFIGS[widgetId as WidgetType];
+  if (cfg?.requiresInvoiceAccess && !canReadInvoices) return false;
+  return !cfg?.requiresModule || isEnabled(cfg.requiresModule);
+}
 
 // Default dashboard layout for new users.
 // Enterprise widgets (flex-balance, vacation-balance, pending-approvals,

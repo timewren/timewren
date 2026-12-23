@@ -1,5 +1,7 @@
 import type { NextRequest } from "next/server";
+import { idempotentCreate } from "@/lib/api/idempotent-route";
 import {
+  type ApiContext,
   authenticateApiKey,
   corsPreflightResponse,
   errorResponse,
@@ -76,7 +78,7 @@ export async function GET(request: NextRequest) {
       auth.context.rateLimit,
     );
   } catch (error) {
-    return handleTrpcError(error);
+    return handleTrpcError(error, "/api/v1/tasks");
   }
 }
 
@@ -88,6 +90,16 @@ export async function POST(request: NextRequest) {
   const scopeErr = requireScope(auth.context, "tasks", "write");
   if (scopeErr) return scopeErr;
 
+  return idempotentCreate(
+    request,
+    auth.context,
+    "api.tasks.create",
+    () => createTask(request, auth),
+    (id) => auth.context.caller.tasks.getById({ id }),
+  );
+}
+
+async function createTask(request: NextRequest, auth: { context: ApiContext }) {
   try {
     let body: unknown;
     try {
@@ -148,7 +160,7 @@ export async function POST(request: NextRequest) {
       auth.context.rateLimit,
     );
   } catch (error) {
-    return handleTrpcError(error);
+    return handleTrpcError(error, "/api/v1/tasks");
   }
 }
 

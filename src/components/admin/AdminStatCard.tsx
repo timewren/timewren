@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { useLocale } from "next-intl";
+import { toIntlLocale } from "@/i18n/format-locale";
 
 const colorClasses = {
   blue: "bg-blue-50 text-blue-600 dark:bg-blue-900/30 dark:text-blue-400",
@@ -22,6 +24,7 @@ export function AdminStatCard({
   href?: string;
   color?: keyof typeof colorClasses;
 }) {
+  const locale = toIntlLocale(useLocale());
   const content = (
     <div className="rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 p-5 transition-shadow hover:shadow-md">
       <div className="flex items-center justify-between">
@@ -30,7 +33,7 @@ export function AdminStatCard({
             {label}
           </p>
           <p className="mt-1 text-2xl font-bold text-gray-900 dark:text-white">
-            {typeof value === "number" ? value.toLocaleString("da-DK") : value}
+            {typeof value === "number" ? value.toLocaleString(locale) : value}
           </p>
         </div>
         <div className={`rounded-full p-3 ${colorClasses[color]}`}>

@@ -5,6 +5,7 @@ import {
   Check,
   Clock,
   CreditCard,
+  ExternalLink,
   Eye,
   EyeOff,
   Loader2,
@@ -18,21 +19,26 @@ import {
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { LocaleSwitcher } from "@/components/auth/LocaleSwitcher";
 import { useSignupChallenge } from "@/components/auth/SignupChallenge";
 import { SocialAuthButtons } from "@/components/auth/SocialAuthButtons";
 import { BrandLogo as Logo, useBrand } from "@/components/BrandContext";
 import { TestimonialQuote } from "@/components/marketing/TestimonialQuote";
 import { safeRedirectPath } from "@/lib/auth/login-helpers";
+import { mailAppFor } from "@/lib/auth/mail-app";
 import { authClient, signUp } from "@/lib/auth-client";
 import {
   resolveSignupInterval,
   resolveSignupPlanTier,
+  TIMEWREN_TRIAL_DAYS,
 } from "@/lib/billing/signup-plan";
 import { marketingUrl } from "@/lib/config";
-import { isMarketingEnabled } from "@/lib/marketing-guard";
+import { TRIAL_DAYS } from "@/lib/marketing/pricing-copy";
+import { forgetStatisticsMarker } from "@/lib/marketing/signup-refs";
+import { isMarketingEnabled, isTimeTrackCloud } from "@/lib/marketing-guard";
 import { trackSignup } from "@/lib/umami-events";
+import { confirmsSignup } from "./confirmed-session";
 
 const BENEFITS = [
   { icon: Clock, key: "timeTracking" },
@@ -71,6 +77,30 @@ export default function RegisterPage() {
             : ""
         }`
       : "/dashboard/start");
+  const isTimeTrack = brand.id === "timetrack";
+  // Hvad der sker efter tilmelding. Uden valgt plan prøver TimeTrack
+  // Selvstændig (TimerFirstOnboarding); TimeWren Cloud starter på Gratis, og
+  // prøven startes i appen med kort. Inviterede hører til organisationens
+  // plan, og en selvhostet instans har ingen prøve: de får den korte linje.
+  const tier = planParam ?? "solo";
+  const planLine =
+    redirectTo || !isTimeTrackCloud()
+      ? t("subtitle")
+      : t(
+          isTimeTrack
+            ? "trialTimeTrack"
+            : tier === "privat"
+              ? "freeTimeWren"
+              : "trialTimeWren",
+          {
+            plan: t(`plans.${tier}`),
+            days: isTimeTrack ? TRIAL_DAYS : TIMEWREN_TRIAL_DAYS,
+          },
+        );
+  // Panelet følger hostens brand (DocumentLayout sætter farven).
+  const soft = isTimeTrack ? "text-brand-100" : "text-white/90";
+  const softer = isTimeTrack ? "text-brand-200" : "text-white/80";
+  const trustBrand = isTimeTrack ? t("trustSupport") : t("trustOpenSource");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -85,6 +115,43 @@ export default function RegisterPage() {
   const [resendState, setResendState] = useState<
     "idle" | "sending" | "sent" | "error"
   >("idle");
+  // Klikker brugeren linket i en anden fane (samme browser), har denne fane
+  // også sessionen: fortsæt selv i stedet for at blive stående på "tjek din
+  // indbakke". Kun for den nye konto med bekræftet adresse (confirmsSignup).
+  // Tjekkes jævnligt og straks, når fanen får fokus igen.
+  useEffect(() => {
+    if (!sentTo) return;
+    let stopped = false;
+    const check = async () => {
+      try {
+        const { data } = await authClient.getSession();
+        if (!stopped && confirmsSignup(data, sentTo)) {
+          stopped = true;
+          window.location.replace(dashboardHref);
+        }
+      } catch {
+        // Netværksfejl: prøv igen ved næste tjek
+      }
+    };
+    const timer = window.setInterval(() => void check(), 4000);
+    const onFocus = () => void check();
+    window.addEventListener("focus", onFocus);
+    return () => {
+      stopped = true;
+      window.clearInterval(timer);
+      window.removeEventListener("focus", onFocus);
+    };
+  }, [sentTo, dashboardHref]);
+
+  // "Sendt igen" låser knappen et minut, så den kan bruges igen bagefter
+  useEffect(() => {
+    if (resendState !== "sent") return;
+    const timer = window.setTimeout(() => setResendState("idle"), 60_000);
+    return () => window.clearTimeout(timer);
+  }, [resendState]);
+
+  const mailApp = sentTo ? mailAppFor(sentTo) : null;
+
   // Honeypot field - should always be empty (bots fill it)
   const [website, setWebsite] = useState("");
 
@@ -132,6 +199,7 @@ export default function RegisterPage() {
       // Konvertering: gennemført trial-signup (email).
       // Google Ads-konvertering fyrer kun ved marketing-samtykke (gtag loadet);
       trackSignup("signup_completed", "email");
+      forgetStatisticsMarker();
       import("@/components/GoogleAds").then(({ trackGoogleConversion }) => {
         trackGoogleConversion("signup");
       });
@@ -171,7 +239,7 @@ export default function RegisterPage() {
   return (
     <div className="flex min-h-screen">
       {/* Left panel — branding & benefits (hidden on mobile) */}
-      <div className="hidden lg:flex lg:w-[45%] relative overflow-hidden bg-brand-600">
+      <div className="hidden lg:flex lg:w-[45%] relative overflow-hidden bg-[var(--brand-panel,var(--color-brand-600))]">
         {/* Decorative background elements */}
         <div className="absolute inset-0">
           <div className="absolute top-0 right-0 w-96 h-96 bg-white/5 rounded-full -translate-y-1/2 translate-x-1/2" />
@@ -193,23 +261,23 @@ export default function RegisterPage() {
           {/* Middle — Value prop */}
           <div className="space-y-8">
             <div>
-              <h1 className="text-4xl font-bold tracking-tight">
+              <p className="text-4xl font-bold tracking-tight">
                 {t("heroTitle")}
-              </h1>
-              <p className="mt-3 text-lg text-brand-100">{t("heroText")}</p>
+              </p>
+              <p className={`mt-3 text-lg ${soft}`}>{t("heroText")}</p>
             </div>
 
             <div className="space-y-4">
               {BENEFITS.map((benefit) => (
                 <div key={benefit.key} className="flex items-start gap-4">
                   <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-white/10 backdrop-blur-sm">
-                    <benefit.icon className="h-5 w-5 text-brand-200" />
+                    <benefit.icon className={`h-5 w-5 ${softer}`} />
                   </div>
                   <div>
                     <h3 className="font-semibold">
                       {t(`benefits.${benefit.key}.title`)}
                     </h3>
-                    <p className="text-sm text-brand-200">
+                    <p className={`text-sm ${softer}`}>
                       {t(`benefits.${benefit.key}.description`)}
                     </p>
                   </div>
@@ -220,28 +288,34 @@ export default function RegisterPage() {
 
           {/* Bottom — Trust signals */}
           <div className="space-y-6">
-            {isMarketingEnabled() && (
+            {/* Citatet er dansk og handler om TimeTrack. */}
+            {isMarketingEnabled() && isTimeTrack && (
               <TestimonialQuote
                 excerpt="Stor anbefaling herfra!"
                 tone="paa-gran"
               />
             )}
             <div className="flex flex-wrap gap-2">
-              <span className="rounded-full bg-white/10 px-3 py-1 text-xs text-brand-100">
+              <span
+                className={`rounded-full bg-white/10 px-3 py-1 text-xs ${soft}`}
+              >
                 ✓ {t("trustFree")}
               </span>
-              <span className="rounded-full bg-white/10 px-3 py-1 text-xs text-brand-100">
+              <span
+                className={`rounded-full bg-white/10 px-3 py-1 text-xs ${soft}`}
+              >
                 ✓ {t("trustNoLockIn")}
               </span>
-              <span className="rounded-full bg-white/10 px-3 py-1 text-xs text-brand-100">
+              <span
+                className={`rounded-full bg-white/10 px-3 py-1 text-xs ${soft}`}
+              >
                 {/* TimeWren er international: open source gælder alle
                     installationer, dansk support kun TimeTrack. */}
-                ✓{" "}
-                {brand.id === "timetrack"
-                  ? t("trustSupport")
-                  : t("trustOpenSource")}
+                ✓ {trustBrand}
               </span>
-              <span className="rounded-full bg-white/10 px-3 py-1 text-xs text-brand-100">
+              <span
+                className={`rounded-full bg-white/10 px-3 py-1 text-xs ${soft}`}
+              >
                 ✓ {t("trustNoCard")}
               </span>
             </div>
@@ -266,9 +340,9 @@ export default function RegisterPage() {
                 <MailCheck className="h-7 w-7 text-brand-600 dark:text-brand-400" />
               </div>
               <div>
-                <h2 className="text-2xl font-bold tracking-tight text-gray-900 dark:text-white">
+                <h1 className="text-2xl font-bold tracking-tight text-gray-900 dark:text-white">
                   {t("checkInboxTitle")}
-                </h2>
+                </h1>
                 <p className="mt-2 text-sm text-gray-600 dark:text-gray-400">
                   {t.rich("checkInboxText", {
                     brand: brand.name,
@@ -281,8 +355,22 @@ export default function RegisterPage() {
                   })}
                 </p>
               </div>
+              {mailApp && (
+                <a
+                  href={mailApp.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-tt-gran px-4 py-2.5 text-sm font-semibold text-tt-paa-gran transition hover:bg-tt-gran-moerk focus:outline-none focus:ring-2 focus:ring-brand-500 focus:ring-offset-2 dark:focus:ring-offset-gray-900"
+                >
+                  {t(`openMail.${mailApp.app}`)}
+                  <ExternalLink className="h-4 w-4" aria-hidden="true" />
+                </a>
+              )}
               <p className="text-xs text-gray-500 dark:text-gray-400">
                 {t("notArrived")}
+              </p>
+              <p className="text-xs text-gray-500 dark:text-gray-400">
+                {t("autoContinue")}
               </p>
               <div className="flex flex-col gap-2">
                 <button
@@ -318,11 +406,11 @@ export default function RegisterPage() {
             <>
               {/* Header */}
               <div className="text-center lg:text-left">
-                <h2 className="text-2xl font-bold tracking-tight text-gray-900 dark:text-white">
+                <h1 className="text-2xl font-bold tracking-tight text-gray-900 dark:text-white">
                   {t("title")}
-                </h2>
+                </h1>
                 <p className="mt-1.5 text-sm text-gray-500 dark:text-gray-400">
-                  {t("subtitle")}
+                  {planLine}
                 </p>
               </div>
 
@@ -330,19 +418,19 @@ export default function RegisterPage() {
               <SocialAuthButtons
                 mode="register"
                 planTier={redirectTo ? undefined : planParam}
+                divider={
+                  <div className="relative">
+                    <div className="absolute inset-0 flex items-center">
+                      <div className="w-full border-t border-gray-200 dark:border-gray-700" />
+                    </div>
+                    <div className="relative flex justify-center text-sm">
+                      <span className="bg-gray-50 dark:bg-gray-950 px-3 text-gray-400 dark:text-gray-500">
+                        {t("orWithEmail")}
+                      </span>
+                    </div>
+                  </div>
+                }
               />
-
-              {/* Divider */}
-              <div className="relative">
-                <div className="absolute inset-0 flex items-center">
-                  <div className="w-full border-t border-gray-200 dark:border-gray-700" />
-                </div>
-                <div className="relative flex justify-center text-sm">
-                  <span className="bg-gray-50 dark:bg-gray-950 px-3 text-gray-400 dark:text-gray-500">
-                    {t("orWithEmail")}
-                  </span>
-                </div>
-              </div>
 
               {/* Register Form */}
               <form className="space-y-4" onSubmit={handleSubmit}>
@@ -524,6 +612,11 @@ export default function RegisterPage() {
                     </p>
                   </>
                 )}
+                {/* Panelets løfter er skjult på telefonen */}
+                <p className="flex flex-wrap justify-center gap-x-4 gap-y-1 text-xs text-gray-500 lg:hidden dark:text-gray-400">
+                  <span>✓ {t("trustNoLockIn")}</span>
+                  <span>✓ {trustBrand}</span>
+                </p>
               </form>
 
               <p className="text-center text-sm text-gray-500 dark:text-gray-400">
@@ -534,7 +627,7 @@ export default function RegisterPage() {
                       ? `/login?redirect=${encodeURIComponent(redirectTo)}`
                       : "/login"
                   }
-                  className="font-medium text-brand-600 dark:text-brand-400 hover:text-brand-500"
+                  className="font-medium text-tt-gran hover:text-tt-gran-moerk"
                 >
                   {t("login")}
                 </Link>

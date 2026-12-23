@@ -1,0 +1,93 @@
+{
+  "title": "Stabilitet",
+  "intro": "Stabilitetsvagten kører hvert 15. minut og leder efter timer- og datafejl, før kunderne melder dem. Advarsler og kritiske fund sendes til Discord og Sentry. <runbook>Runbook</runbook>",
+  "refresh": "Opdatér",
+  "tabsLabel": "Status",
+  "tabs": {
+    "open": "Åbne",
+    "resolved": "Løste",
+    "ignored": "Ignorerede"
+  },
+  "severity": {
+    "critical": "Kritisk",
+    "warning": "Advarsel",
+    "info": "Info"
+  },
+  "detectors": {
+    "duplicate_session": "Dobbelt-gemt session",
+    "stale_client": "Forældet klient kæmper",
+    "runaway_timer": "Løbsk timer (over 10 t)",
+    "zombie_timer": "Zombie-timer ryddet automatisk",
+    "time_jump": "Tidsspring på kørende timer",
+    "client_switch": "Kundeskift på kørende session",
+    "hours_mismatch": "Timer passer ikke med start/slut",
+    "date_mismatch": "Dato passer ikke med starttid",
+    "prepaid_inconsistency": "Klippekort-saldo skæv",
+    "realtime_down": "Realtime nede",
+    "cron_stale": "Cron-job kører ikke",
+    "cron_failing": "Cron-job fejler",
+    "outdated_client": "Gammel klientversion skriver",
+    "db_pressure": "Databasen er presset"
+  },
+  "counter": "åbne · {last24h} nye/24 t · {last7d}/7 d",
+  "countersHeading": "Fund pr. detektor",
+  "trail": {
+    "loadError": "Sporet kunne ikke hentes: {message}",
+    "empty": "Ingen timer-hændelser i fundets periode.",
+    "time": "Tid (dansk)",
+    "event": "Hændelse",
+    "source": "Kilde",
+    "timerStart": "Timerstart",
+    "client": "Kunde",
+    "version": "Version",
+    "details": "Detaljer"
+  },
+  "versions": {
+    "heading": "Klientversioner (7 dage)",
+    "minimum": "Minimum: {value}",
+    "noMinimum": "ingen (MIN_CLIENT_VERSIONS er tom)",
+    "observeOnly": "· kun observation",
+    "loadError": "Versioner kunne ikke hentes: {message}",
+    "empty": "Ingen timer-skrivninger de seneste 7 dage.",
+    "client": "Klient",
+    "version": "Version",
+    "status": "Status",
+    "events": "Hændelser",
+    "rejected": "Afvist",
+    "users": "Brugere",
+    "lastSeen": "Sidst set",
+    "noHeader": "≤ 2.5.1 (uden header)",
+    "note": "Brugere er det højeste antal på én browser/enhedstype, ikke en distinkt sum. Hæv først minimummet, når ingen aktive brugere står under det — se runbooken (afsnit j)."
+  },
+  "kinds": {
+    "web": "Web (fane)",
+    "pwa": "Web (installeret app)",
+    "extension": "Browserudvidelse",
+    "mobile": "Mobilapp",
+    "desktop": "Desktop",
+    "api": "API",
+    "mcp": "MCP",
+    "ukendt": "Ukendt"
+  },
+  "versionStatus": {
+    "ok": "OK",
+    "below": "Under minimum",
+    "unknown": "Uden version"
+  },
+  "findings": {
+    "resolvedToast": "Markeret som løst",
+    "ignoredToast": "Fundet ignoreres fremover",
+    "loadError": "Fund kunne ikke hentes: {message}",
+    "noneOpen": "Ingen åbne fund. Alt ser stabilt ud.",
+    "none": "Ingen fund her.",
+    "seen": "{count}× · først {first} · sidst {last}",
+    "resolved": "· løst {date}",
+    "resolvedAuto": "· løst {date} (automatisk)",
+    "resolve": "Markér løst",
+    "ignore": "Ignorér",
+    "timerLog": "Brugerens timerlog",
+    "runbookFor": "Runbook for {detector}",
+    "note": "Note: {note}",
+    "samples": "Eksempler (JSON)"
+  }
+}

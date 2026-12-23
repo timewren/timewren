@@ -4,10 +4,11 @@ import sanitizeHtml from "sanitize-html";
 import { z } from "zod";
 import { taskComments, tasks } from "@/lib/db/schema";
 import { deleteTaskImageByUrl } from "@/lib/upload/s3";
-import { moduleWriteProcedure, protectedProcedure, router } from "../trpc";
+import { moduleReadProcedure, moduleWriteProcedure, router } from "../trpc";
+import { taskClientAccess } from "./tasks";
 
 export const taskCommentsRouter = router({
-  list: protectedProcedure
+  list: moduleReadProcedure("tasks")
     .input(z.object({ taskId: z.string().uuid() }))
     .query(async ({ ctx, input }) => {
       const task = await ctx.db.query.tasks.findFirst({
@@ -16,6 +17,7 @@ export const taskCommentsRouter = router({
           ctx.orgId
             ? eq(tasks.organizationId, ctx.orgId)
             : eq(tasks.userId, ctx.session.user.id),
+          await taskClientAccess(ctx.session.user.id, ctx.orgId),
         ),
         columns: { id: true },
       });
@@ -47,6 +49,7 @@ export const taskCommentsRouter = router({
           ctx.orgId
             ? eq(tasks.organizationId, ctx.orgId)
             : eq(tasks.userId, ctx.session.user.id),
+          await taskClientAccess(ctx.session.user.id, ctx.orgId),
         ),
         columns: { id: true },
       });

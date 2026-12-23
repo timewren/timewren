@@ -2,12 +2,12 @@
   "presets": {
     "openai": {
       "label": "OpenAI",
-      "description": "GPT-4o, GPT-4o-mini y otros modelos de OpenAI",
+      "description": "Modelos de OpenAI",
       "note": "Crea una clave de API en platform.openai.com/api-keys"
     },
     "anthropic": {
       "label": "Anthropic",
-      "description": "Claude Sonnet, Opus y Haiku mediante el SDK de OpenAI",
+      "description": "Claude Sonnet, Opus y Haiku",
       "note": "Crea una clave de API en console.anthropic.com/settings/keys"
     },
     "ordbogen": {
@@ -75,7 +75,7 @@
   "enableHint": "Para activar las funciones de IA, elige abajo un proveedor de IA e introduce tu propia clave de API.",
   "providerTitle": "Proveedor de IA",
   "providerSub": "Elige cómo se ejecutan las funciones de IA: la IA del sistema o la tuya",
-  "providerIntro": "Elige un proveedor de IA e introduce tu propia clave de API para activar las funciones de IA. {brand} usa el formato del SDK de OpenAI, compatible con muchos proveedores.",
+  "providerIntro": "Elige un proveedor de IA e introduce tu propia clave de API para activar las funciones de IA.",
   "apiKey": "Clave de API",
   "configured": "(configurada)",
   "keyPlaceholder": "Clave de API",
@@ -89,7 +89,6 @@
   "urlPlaceholderPreset": "Rellenado desde el ajuste predefinido",
   "urlHelp": "URL base de la API. Déjala vacía para usar el endpoint predeterminado de OpenAI.",
   "model": "Modelo",
-  "modelPlaceholderOpenai": "gpt-4o-mini (predeterminado)",
   "modelPlaceholderOther": "Nombre del modelo",
   "modelHelp": "Indica un modelo concreto o déjalo vacío para usar el predeterminado",
   "testConnection": "Probar conexión",
@@ -102,7 +101,7 @@
     "odin2": "Ve a la sección de API de tu cuenta",
     "odin3": "Crea una nueva clave de API",
     "odin4": "Pega la clave arriba, en «OdinCore (Ordbogen)»",
-    "openaiDesc": "GPT-4o-mini es rápido y barato y encaja bien con el análisis de tareas.",
+    "openaiDesc": "Los modelos pequeños de OpenAI son rápidos y baratos y encajan bien con el análisis de tareas.",
     "openai1": "Ve a platform.openai.com e inicia sesión",
     "openai2": "Ve a «API keys» en tus ajustes",
     "openai3": "Haz clic en «Create new secret key»",
@@ -133,5 +132,5 @@
   "to": "a",
   "hoursHelp": "La IA usa estas horas para sugerir los mejores momentos para las tareas",
   "privacyTitle": "Privacidad y seguridad",
-  "privacyText": "Los correos se procesan y se eliminan inmediatamente después de crear la tarea. Solo guardamos la tarea terminada, no el correo original. El procesamiento con IA se realiza a través de OpenAI con un tratamiento estricto de los datos."
+  "privacyText": "Los correos sincronizados se guardan con asunto, remitente, destinatarios, contenido y archivos adjuntos o sus datos, también después de crear la tarea. Los correos reenviados se convierten en tareas: su texto, o la versión de la IA, se guarda como descripción de la tarea, y los adjuntos de hasta 10 MB se guardan en la tarea. El registro de IA guarda, entre otras cosas, asunto, remitente, títulos, la respuesta del modelo y extractos del texto que pides interpretar. Cuando se usa la IA, según la función, se envía lo siguiente al proveedor elegido para la organización, con tu propia clave o en el servidor: correos (asunto, contenido, remitente, hora de recepción), títulos, descripciones, prioridad, fecha límite y estimación de tareas, el tiempo medio dedicado a tus tareas terminadas, el texto que escribes, títulos y horas del calendario, nombres de programas y títulos de ventanas de tu registro de actividad, nombres e identificadores de clientes y proyectos y los dominios de correo de los clientes. Para asociar un remitente a un cliente se envían los dominios de correo y los nombres de empresa de hasta 50 clientes."
 }

@@ -3,11 +3,15 @@ import { afterEach, expect, it, vi } from "vitest";
 import { trackLink, trackSignup, trackVisit } from "./umami-events";
 
 vi.mock("./umami-site", () => ({
-  marketingSite: (host: string) => (host === "timewren.com" ? "tw" : undefined),
+  marketingSite: (host: string) =>
+    host === "timewren.com" ? "tw" : host === "timetrack.dk" ? "tt" : undefined,
 }));
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.unstubAllEnvs();
+  vi.restoreAllMocks();
+  localStorage.clear();
+  sessionStorage.clear();
   // biome-ignore lint/suspicious/noDocumentCookie: reset the test cookie
   document.cookie = "tt_attr=; path=/; max-age=0";
 });
@@ -37,6 +41,7 @@ it.each([
   );
 });
 it("sends a fixed signup path without loading a script and respects DNT", () => {
+  vi.spyOn(document, "cookie", "get").mockReturnValue("tt_statistics=on");
   vi.stubGlobal(
     "location",
     new URL("https://app.timewren.com/dashboard?signup=oauth"),
@@ -60,25 +65,100 @@ it("tolerates a blocked script", () => {
   vi.stubGlobal("location", new URL("https://timewren.com/"));
   expect(() => trackVisit("contact_submit")).not.toThrow();
 });
-it("honours a saved TimeWren refusal for visits and both signup events", () => {
+it.each(["timetrack.dk", "timewren.com"])(
+  "honours a shared legacy refusal on marketing and app hosts for %s",
+  (host) => {
+    const preference = encodeURIComponent(
+      JSON.stringify({
+        analytics: false,
+        marketing: true,
+      }),
+    );
+    vi.spyOn(document, "cookie", "get").mockReturnValue(
+      `tt_consent=${preference}`,
+    );
+    vi.stubEnv(
+      "NEXT_PUBLIC_UMAMI_SCRIPT_URL",
+      "https://stats.example/script.js",
+    );
+    const send = vi.fn().mockResolvedValue({});
+    const track = vi.fn();
+    vi.stubGlobal("fetch", send);
+    vi.stubGlobal("umami", { track });
+    vi.stubGlobal("location", new URL(`https://${host}/pricing`));
+    trackVisit();
+    vi.stubGlobal("location", new URL(`https://app.${host}/register`));
+    trackSignup("signup_started", "email");
+    trackSignup("signup_completed", "oauth");
+    expect(track).not.toHaveBeenCalled();
+    expect(send).not.toHaveBeenCalled();
+  },
+);
+it("never treats Google Ads consent as permission for an app signup event", () => {
+  vi.stubGlobal("location", new URL("https://app.timetrack.dk/register"));
+  vi.stubEnv("NEXT_PUBLIC_UMAMI_SCRIPT_URL", "https://stats.example/script.js");
+  const ads = encodeURIComponent(JSON.stringify({ marketing: true }));
+  const cookie = vi.spyOn(document, "cookie", "get");
+  cookie.mockReturnValue(`tt_consent=${ads}`);
+  const send = vi.fn().mockResolvedValue({});
+  vi.stubGlobal("fetch", send);
+  trackSignup("signup_started", "email");
+  cookie.mockReturnValue(`tt_consent=${ads}; tt_statistics=off`);
+  trackSignup("signup_completed", "oauth");
+  expect(send).not.toHaveBeenCalled();
+  cookie.mockReturnValue(`tt_consent=${ads}; tt_statistics=on`);
+  trackSignup("signup_completed", "oauth");
+  expect(send).toHaveBeenCalledOnce();
+});
+
+it.each([
+  ["Do Not Track", () => vi.stubGlobal("navigator", { doNotTrack: "1" })],
+  [
+    "Global Privacy Control",
+    () => vi.stubGlobal("navigator", { globalPrivacyControl: true }),
+  ],
+  ["umami.disabled", () => localStorage.setItem("umami.disabled", "1")],
+])("honours %s for visits and both signup events", (_name, optOut) => {
   vi.stubGlobal("location", new URL("https://timewren.com/register"));
   vi.stubEnv("NEXT_PUBLIC_UMAMI_SCRIPT_URL", "https://stats.example/script.js");
   const send = vi.fn().mockResolvedValue({});
   const track = vi.fn();
   vi.stubGlobal("fetch", send);
   vi.stubGlobal("umami", { track });
-  localStorage.setItem(
-    "timetrack_cookie_consent",
-    JSON.stringify({ analytics: false }),
-  );
+  optOut();
   try {
     trackVisit();
     trackSignup("signup_started", "email");
     trackSignup("signup_completed", "oauth");
     expect([send.mock.calls, track.mock.calls]).toEqual([[], []]);
   } finally {
-    localStorage.removeItem("timetrack_cookie_consent");
+    localStorage.removeItem("umami.disabled");
   }
+});
+
+it("carries no personal data in a signup event", () => {
+  vi.spyOn(document, "cookie", "get").mockReturnValue("tt_statistics=on");
+  vi.stubGlobal(
+    "location",
+    new URL(
+      "https://app.timetrack.dk/register?email=a%40b.dk&name=Jens&q=fri+tekst&kilde=minutter-til-timer",
+    ),
+  );
+  vi.stubEnv("NEXT_PUBLIC_UMAMI_SCRIPT_URL", "https://stats.example/script.js");
+  const send = vi.fn().mockResolvedValue({});
+  vi.stubGlobal("fetch", send);
+  trackSignup("signup_completed", "email");
+  const request = send.mock.calls[0][1];
+  expect(request.credentials).toBe("omit");
+  expect(request.referrerPolicy).toBe("no-referrer");
+  expect(JSON.parse(request.body).payload).toEqual({
+    website: "tt",
+    hostname: "timetrack.dk",
+    url: "/register",
+    name: "signup_completed",
+    data: { method: "email", kilde: "minutter-til-timer" },
+  });
+  expect(request.body).not.toMatch(/a%40b|@|Jens|fri/);
 });
 
 it("reports the landing and CTA position once, without campaign identifiers", () => {
@@ -132,6 +212,12 @@ it("names the traffic source in kilde: utm, then click id, then the saved attrib
     kilde: "newsletter",
   });
 
+  // biome-ignore lint/suspicious/noDocumentCookie: simulate an untrusted attribution cookie
+  document.cookie = `tt_attr=${encodeURIComponent(
+    JSON.stringify({ source: "free text", capturedAt: "2026-12-18" }),
+  )}; path=/`;
+  expect(clickSignup("https://timewren.com/pricing")?.kilde).toBe("direct");
+
   // biome-ignore lint/suspicious/noDocumentCookie: set the test cookie
   document.cookie = `tt_attr=${encodeURIComponent(
     JSON.stringify({ source: "comparison", capturedAt: "2026-12-18" }),
@@ -141,6 +227,12 @@ it("names the traffic source in kilde: utm, then click id, then the saved attrib
     lp: "/pricing",
     kilde: "comparison",
   });
+
+  expect(
+    clickSignup(
+      "https://timewren.com/guides/track-retainer-hours?utm_source=sample%40example.invalid",
+    )?.kilde,
+  ).toBe("comparison");
 
   // biome-ignore lint/suspicious/noDocumentCookie: reset the test cookie
   document.cookie = "tt_attr=; path=/; max-age=0";
@@ -153,6 +245,7 @@ it("names the traffic source in kilde: utm, then click id, then the saved attrib
 it.each(["email", "sms", "oauth"] as const)(
   "attributes %s completion only to a known calculator",
   (method) => {
+    vi.spyOn(document, "cookie", "get").mockReturnValue("tt_statistics=on");
     vi.stubEnv(
       "NEXT_PUBLIC_UMAMI_SCRIPT_URL",
       "https://stats.example/script.js",
@@ -223,7 +316,12 @@ it("records the selected signup plan once without copying query parameters", () 
     .filter((e) => e.name === "cta_signup_click");
   expect(events).toEqual([
     expect.objectContaining({
-      data: expect.objectContaining({ location: "/pricing", plan: "team" }),
+      data: {
+        location: "/pricing",
+        plan: "team",
+        lp: "/pricing",
+        kilde: "direct",
+      },
     }),
   ]);
 });

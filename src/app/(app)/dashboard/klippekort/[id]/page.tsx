@@ -32,11 +32,17 @@ import {
 import { PrepaidForecast } from "@/components/klippekort/PrepaidForecast";
 import { UsageExport } from "@/components/klippekort/UsageExport";
 import { ConfirmDialog, ModuleDisabledState } from "@/components/ui";
+import { DialogPanel } from "@/components/ui/DialogPanel";
 import { LoadingScreen } from "@/components/ui/LoadingScreen";
 import { usePermission } from "@/hooks/usePermission";
 import { toIntlLocale } from "@/i18n/format-locale";
 import { activeDemoCurrency, isDemoMode } from "@/lib/demo/demo-mode";
-import { formatCurrency, formatTime } from "@/lib/format";
+import {
+  formatCurrency,
+  formatDecimalHours,
+  formatEntryDuration,
+  formatHours,
+} from "@/lib/format";
 import { isModuleDisabledError } from "@/lib/modules/forbidden-error";
 import { prepaidBalanceLevel } from "@/lib/prepaid/balance";
 import { formatPrepaidExpiry } from "@/lib/prepaid/expiry";
@@ -284,7 +290,9 @@ export default function PackageDetailPage({
       return (
         <span className="inline-flex items-center gap-1.5 rounded-full bg-red-100 dark:bg-red-900/20 px-3 py-1 text-sm font-medium text-red-700 dark:text-red-400">
           <AlertTriangle className="h-4 w-4" />
-          {t("detail.overdraft", { hours: overdraftHours.toFixed(1) })}
+          {t("detail.overdraft", {
+            hours: formatDecimalHours(overdraftHours, { decimals: 1 }),
+          })}
         </span>
       );
     }
@@ -355,7 +363,7 @@ export default function PackageDetailPage({
             <button
               type="button"
               onClick={() => setShowTopUpModal(true)}
-              className="inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-green-600 dark:text-green-400 hover:bg-green-50 dark:hover:bg-green-900/20 transition-colors"
+              className="inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-green-700 dark:text-green-400 hover:bg-green-50 dark:hover:bg-green-900/20 transition-colors"
               title={t("detail.addHoursTitle")}
             >
               <Plus className="h-4 w-4" />
@@ -468,10 +476,10 @@ export default function PackageDetailPage({
             {t("detail.hoursLeft")}
           </div>
           <p className="mt-1 text-2xl font-bold tabular-nums text-gray-900 dark:text-white">
-            {formatTime(remainingHours)}
+            {formatHours(remainingHours)}
           </p>
           <p className="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
-            {t("detail.ofTotal", { time: formatTime(totalHours) })}
+            {t("detail.ofTotal", { time: formatHours(totalHours) })}
           </p>
         </div>
 
@@ -480,7 +488,7 @@ export default function PackageDetailPage({
             <div className="text-xs font-semibold text-gray-500 dark:text-gray-400">
               {t("detail.valueLeft")}
             </div>
-            <p className="mt-1 text-2xl font-bold tabular-nums text-gray-900 dark:text-white">
+            <p className="mt-1 text-2xl font-bold text-gray-900 dark:text-white">
               {formatCurrency(remainingHours * hourlyRate)}
             </p>
             <p className="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
@@ -499,7 +507,7 @@ export default function PackageDetailPage({
             {percentage.toFixed(0)}%
           </p>
           <p className="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
-            {t("detail.hoursUsed", { time: formatTime(usedHours) })}
+            {t("detail.hoursUsed", { time: formatDecimalHours(usedHours) })}
           </p>
         </div>
       </div>
@@ -517,7 +525,7 @@ export default function PackageDetailPage({
               {t("detail.usage")}
             </span>
             <span className="tabular-nums font-semibold text-gray-900 dark:text-white">
-              {formatTime(usedHours)} / {formatTime(totalHours)}
+              {formatHours(usedHours)} / {formatHours(totalHours)}
             </span>
           </div>
           <KlippekortHuller
@@ -558,7 +566,7 @@ export default function PackageDetailPage({
                 <Banknote className="h-3.5 w-3.5" />
                 {t("detail.totalValue")}
               </dt>
-              <dd className="mt-1 text-sm tabular-nums text-gray-900 dark:text-white">
+              <dd className="mt-1 text-sm text-gray-900 dark:text-white">
                 {t("detail.amountKr", {
                   amount: parseFloat(pkg.totalValue).toLocaleString(
                     toIntlLocale(locale),
@@ -660,6 +668,7 @@ export default function PackageDetailPage({
         </p>
         <div className="flex flex-wrap items-center gap-3">
           <select
+            aria-label={t("detail.renewalTitle")}
             value={pkg.renewalInterval ?? ""}
             onChange={(e) =>
               setRenewalMutation.mutate({
@@ -768,7 +777,7 @@ export default function PackageDetailPage({
                         ? t("detail.projectFallback")
                         : t("detail.manualDeduction"))}
                   </p>
-                  <p className="text-xs text-gray-400 dark:text-gray-500">
+                  <p className="text-xs text-tt-graa">
                     {usage.timeEntry
                       ? usage.usageDate.toLocaleDateString(
                           toIntlLocale(locale),
@@ -792,7 +801,7 @@ export default function PackageDetailPage({
                 </div>
                 <div className="text-right pl-4">
                   <p className="text-sm tabular-nums font-semibold text-gray-900 dark:text-white">
-                    -{formatTime(usage.hoursUsed)}
+                    -{formatEntryDuration(usage.hoursUsed)}
                   </p>
                   {!hideValue && (
                     <p className="text-xs text-gray-500 dark:text-gray-400">
@@ -819,15 +828,25 @@ export default function PackageDetailPage({
       {/* Manual Deduct Modal */}
       {showDeductModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
-          <div className="w-full max-w-md rounded-xl border border-gray-200/80 dark:border-gray-800 bg-white dark:bg-gray-900 p-6 shadow-xl">
+          <DialogPanel
+            labelledBy="showDeductModal-title"
+            onClose={() => setShowDeductModal(false)}
+            closeOnEscape={!manualDeductMutation.isPending}
+            className="w-full max-w-md rounded-xl border border-gray-200/80 dark:border-gray-800 bg-white dark:bg-gray-900 p-6 shadow-xl"
+          >
             <div className="mb-4 flex items-center justify-between">
-              <h3 className="text-lg font-semibold text-gray-900 dark:text-white">
+              <h3
+                id="showDeductModal-title"
+                className="text-lg font-semibold text-gray-900 dark:text-white"
+              >
                 {t("detail.deductModalTitle")}
               </h3>
               <button
                 type="button"
                 onClick={() => setShowDeductModal(false)}
-                className="rounded-lg p-1 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
+                disabled={manualDeductMutation.isPending}
+                aria-label={tc("close")}
+                className="rounded-lg p-1 text-tt-graa hover:text-gray-600 dark:hover:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
               >
                 <X className="h-5 w-5" />
               </button>
@@ -856,7 +875,7 @@ export default function PackageDetailPage({
                 {manualDeductMax !== undefined && (
                   <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
                     {t("detail.maxHours", {
-                      time: formatTime(manualDeductMax),
+                      time: formatHours(manualDeductMax),
                     })}
                   </p>
                 )}
@@ -889,6 +908,7 @@ export default function PackageDetailPage({
                 <button
                   type="button"
                   onClick={() => setShowDeductModal(false)}
+                  disabled={manualDeductMutation.isPending}
                   className="flex-1 rounded-lg px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
                 >
                   {tc("cancel")}
@@ -907,22 +927,32 @@ export default function PackageDetailPage({
                 </button>
               </div>
             </div>
-          </div>
+          </DialogPanel>
         </div>
       )}
 
       {/* Top-up Modal */}
       {showTopUpModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
-          <div className="w-full max-w-md rounded-xl border border-gray-200/80 dark:border-gray-800 bg-white dark:bg-gray-900 p-6 shadow-xl">
+          <DialogPanel
+            labelledBy="showTopUpModal-title"
+            onClose={() => setShowTopUpModal(false)}
+            closeOnEscape={!topUpMutation.isPending}
+            className="w-full max-w-md rounded-xl border border-gray-200/80 dark:border-gray-800 bg-white dark:bg-gray-900 p-6 shadow-xl"
+          >
             <div className="mb-4 flex items-center justify-between">
-              <h3 className="text-lg font-semibold text-gray-900 dark:text-white">
+              <h3
+                id="showTopUpModal-title"
+                className="text-lg font-semibold text-gray-900 dark:text-white"
+              >
                 {t("detail.topUpModalTitle")}
               </h3>
               <button
                 type="button"
                 onClick={() => setShowTopUpModal(false)}
-                className="rounded-lg p-1 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
+                disabled={topUpMutation.isPending}
+                aria-label={tc("close")}
+                className="rounded-lg p-1 text-tt-graa hover:text-gray-600 dark:hover:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
               >
                 <X className="h-5 w-5" />
               </button>
@@ -932,8 +962,8 @@ export default function PackageDetailPage({
               <div className="rounded-lg bg-green-50 dark:bg-green-900/20 p-3 border border-green-100 dark:border-green-900/30">
                 <p className="text-sm text-green-800 dark:text-green-300">
                   {t.rich("detail.currentBalance", {
-                    remaining: formatTime(remainingHours),
-                    total: formatTime(totalHours),
+                    remaining: formatHours(remainingHours),
+                    total: formatHours(totalHours),
                     b: (chunks) => (
                       <strong className="tabular-nums">{chunks}</strong>
                     ),
@@ -962,11 +992,11 @@ export default function PackageDetailPage({
                 {topUpHours && parseFloat(topUpHours) > 0 && (
                   <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
                     {t("detail.newTotal", {
-                      value: formatTime(totalHours + parseFloat(topUpHours)),
+                      value: formatHours(totalHours + parseFloat(topUpHours)),
                     })}
                     {" | "}
                     {t("detail.newBalance", {
-                      value: formatTime(
+                      value: formatHours(
                         remainingHours + parseFloat(topUpHours),
                       ),
                     })}
@@ -988,6 +1018,7 @@ export default function PackageDetailPage({
                 <button
                   type="button"
                   onClick={() => setShowTopUpModal(false)}
+                  disabled={topUpMutation.isPending}
                   className="flex-1 rounded-lg px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
                 >
                   {tc("cancel")}
@@ -996,7 +1027,7 @@ export default function PackageDetailPage({
                   type="button"
                   onClick={handleTopUp}
                   disabled={topUpMutation.isPending}
-                  className="flex-1 rounded-lg bg-green-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-green-700 disabled:opacity-50"
+                  className="flex-1 rounded-lg bg-tt-gran px-4 py-2 text-sm font-medium text-tt-paa-gran transition-colors hover:bg-tt-gran-moerk disabled:opacity-50"
                 >
                   {topUpMutation.isPending
                     ? t("detail.adding")
@@ -1004,7 +1035,7 @@ export default function PackageDetailPage({
                 </button>
               </div>
             </div>
-          </div>
+          </DialogPanel>
         </div>
       )}
 

@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { FeatureRows } from "@/components/marketing/FeatureRows";
 import { mk } from "@/components/marketing/mk";
 import { SEOPageLayout } from "@/components/marketing/SEOPageLayout";
 import {
@@ -9,15 +8,17 @@ import {
 } from "@/lib/billing/plan-limits";
 import { PLAN_PRICES } from "@/lib/marketing/pricing-copy";
 
-const TITLE = "Tidsregistrering: regler, krav og en nem løsning";
+const TITLE = "Tidsregistrering: nemt system til medarbejdere";
 const DESCRIPTION =
-  "Siden 1. juli 2024 skal danske arbejdsgivere registrere medarbejdernes daglige arbejdstid. Her er kravene, hvem der er omfattet, og hvordan I kommer i gang.";
+  "Registrér arbejdstid og timer fra telefon, browser og computer. Check ind og ud, fravær, flex og løneksport til virksomheder. Gratis at starte.";
+const LOVBEKENDTGOERELSE = "https://www.retsinformation.dk/eli/lta/2024/982";
 
 export const metadata: Metadata = {
   title: { absolute: `${TITLE} | TimeTrack` },
   description: DESCRIPTION,
   alternates: { canonical: "/tidsregistrering" },
   openGraph: {
+    images: ["/opengraph-image"],
     title: TITLE,
     description: DESCRIPTION,
     url: "/tidsregistrering",
@@ -25,41 +26,18 @@ export const metadata: Metadata = {
   },
 };
 
-const REQUIREMENTS = [
-  {
-    title: "Daglig arbejdstid",
-    text: "Den samlede arbejdstid skal registreres for hver medarbejder, hver dag. Det kan ske som start- og sluttid eller som afvigelser fra en fast norm.",
-  },
-  {
-    title: "Objektivt",
-    text: "Registreringen skal afspejle den faktiske arbejdstid og må ikke kunne ændres uden spor.",
-  },
-  {
-    title: "Pålideligt",
-    text: "Data må ikke gå tabt, og systemet skal give et retvisende billede.",
-  },
-  {
-    title: "Tilgængeligt",
-    text: "Både arbejdsgiver og medarbejder skal kunne se registreringerne. Medarbejderen skal have adgang til sine egne data.",
-  },
-  {
-    title: "Opbevaring i 5 år",
-    text: "Registreringerne skal gemmes i 5 år efter udløbet af den periode, de indgår i.",
-  },
-];
-
 const STEPS = [
   {
     title: "Vælg, hvordan I registrerer",
-    text: "Check ind og ud giver det mest præcise billede. Har I faste arbejdstider, kan I nøjes med at registrere afvigelser fra normen.",
+    text: "Check ind og ud giver det mest præcise billede. Har I faste arbejdstider, kan normtiden ligge klar, så I kun retter afvigelserne.",
   },
   {
-    title: "Find jeres selvtilrettelæggere",
-    text: "Medarbejdere, der selv fastlægger deres arbejdstid, typisk ledere, kan undtages. Undtagelsen skal fremgå af ansættelseskontrakten.",
+    title: "Aftal, hvem der skal registrere",
+    text: "Gennemgå medarbejdergrupperne, før I går i gang. Guiden til lovkravene beskriver, hvem der kan være undtaget.",
   },
   {
     title: "Vælg et system, medarbejderne gider bruge",
-    text: "Registreringen skal ske hver dag. Et system, der virker på telefonen og i browseren, gør det til et klik i stedet for en opgave.",
+    text: "Registreringen skal ske løbende. Et system, der virker på telefonen og i browseren, gør det til et klik i stedet for en opgave.",
   },
   {
     title: "Fortæl medarbejderne, hvad der sker",
@@ -69,39 +47,13 @@ const STEPS = [
 
 const FAQ = [
   {
-    question: "Hvornår trådte loven om tidsregistrering i kraft?",
-    answer:
-      "Kravet om registrering af daglig arbejdstid gælder fra 1. juli 2024. Det står i arbejdstidslovens § 4 b og bygger på EU-Domstolens dom i sag C-55/18 fra 2019.",
-  },
-  {
-    question: "Gælder kravet også for små virksomheder?",
-    answer:
-      "Ja. Kravet gælder alle arbejdsgivere med ansatte, uanset størrelse. Selvstændige uden ansatte er ikke omfattet.",
-  },
-  {
-    question: "Skal ledere registrere deres arbejdstid?",
-    answer:
-      "Ikke nødvendigvis. Medarbejdere, hvis arbejdstid ikke måles eller fastlægges på forhånd, eller som selv kan fastlægge den, kan undtages. Det gælder typisk ledere, og undtagelsen skal stå i ansættelseskontrakten.",
-  },
-  {
-    question: "Hvor længe skal registreringerne gemmes?",
-    answer:
-      "I 5 år efter udløbet af den periode, som danner grundlag for beregningen af den gennemsnitlige ugentlige arbejdstid.",
+    question: "Kan jeg prøve tidsregistreringen gratis?",
+    answer: `Ja. TimeTrack er gratis for op til ${FREE_MAX_SEATS} brugere med ${FREE_MAX_ACTIVE_CLIENTS} kunder. Virksomheder med ansatte kan vælge planen Virksomhed til ${PLAN_PRICES.virksomhed.price} ekskl. moms.`,
   },
   {
     question: "Er det TimeTrack, der opbevarer registreringerne i 5 år?",
     answer:
       "Nej. Pligten til at opbevare registreringerne i 5 år ligger hos arbejdsgiveren. TimeTrack gemmer registreringerne og historikken over rettelser, så længe kontoen findes, og du kan når som helst hente det hele som én fil. Hent filen, før du lukker kontoen.",
-  },
-  {
-    question: "Må man nøjes med at registrere afvigelser?",
-    answer:
-      "Ja. Har medarbejderne en fast arbejdstid, kan I registrere afvigelser fra den, så længe systemet kan vise den samlede daglige arbejdstid.",
-  },
-  {
-    question: "Er et regneark nok?",
-    answer:
-      "Loven kræver ikke et bestemt system. Men et regneark kan ændres uden spor, og det er svært at vise, at registreringen er objektiv og pålidelig. Et system med historik og medarbejderadgang er det sikre valg.",
   },
   {
     question: "Hvad er forskellen på tidsregistrering og timeregistrering?",
@@ -126,8 +78,8 @@ export default function TidsregistreringPage() {
 
   return (
     <SEOPageLayout
-      title="Tidsregistrering: regler, krav og en nem løsning"
-      subtitle="Siden 1. juli 2024 skal alle danske arbejdsgivere registrere medarbejdernes daglige arbejdstid. Her er, hvad loven kræver, og hvordan I kommer i gang uden bøvl."
+      title="Tidsregistrering med et system, der er nemt at bruge"
+      subtitle="Registrér arbejdstid og timer fra telefon, browser og computer. Virksomheder får check ind og ud, fravær, flex og løneksport."
       jsonLd={faqSchema}
       faqItems={FAQ}
       relatedLinks={[
@@ -142,14 +94,19 @@ export default function TidsregistreringPage() {
           description: "Normtimer ved fuldtid og deltid.",
         },
         {
-          href: "/arbejdsdage-2026",
-          title: "Arbejdsdage 2026",
+          href: "/arbejdsdage-2027",
+          title: "Arbejdsdage 2027",
           description: "Arbejdsdage og helligdage måned for måned.",
         },
         {
+          href: "/tidsregistrering-lovkrav",
+          title: "Lovkrav om tidsregistrering",
+          description: "Regler, undtagelser og kilder for arbejdsgivere.",
+        },
+        {
           href: "/blog/tidsregistrering-lov-danmark",
-          title: "Loven om tidsregistrering",
-          description: "Uddybende gennemgang af reglerne.",
+          title: "Gælder loven for freelancere?",
+          description: "Kort svar til selvstændige.",
         },
         {
           href: "/timeregistrering",
@@ -168,11 +125,9 @@ export default function TidsregistreringPage() {
       <section className={mk.section}>
         <div className={mk.wrap}>
           <div className="max-w-3xl rounded-[14px] bg-tt-flade p-6 text-lg leading-relaxed text-tt-blaek sm:p-8">
-            <strong>Kort svar:</strong> Tidsregistrering er registrering af,
-            hvor meget der arbejdes. Siden 1. juli 2024 skal alle danske
-            arbejdsgivere registrere hver medarbejders daglige arbejdstid i et
-            system, der er objektivt, pålideligt og tilgængeligt.
-            Registreringerne skal gemmes i 5 år.
+            <strong>Kort svar:</strong> Med TimeTrack registrerer I arbejdstid
+            og timer fra telefon, browser og computer, med historik over
+            rettelser og medarbejderens egen adgang.
           </div>
         </div>
       </section>
@@ -198,26 +153,32 @@ export default function TidsregistreringPage() {
         </div>
       </section>
 
-      <FeatureRows
-        title="Hvad kræver loven?"
-        intro="Kravet står i arbejdstidslovens § 4 b og gennemfører EU-Domstolens dom i sag C-55/18. Loven bestemmer ikke, hvilket system I skal bruge, men systemet skal leve op til fem krav."
-        items={REQUIREMENTS}
-      />
-
       <section className={mk.section}>
         <div className={row}>
-          <h2 className={mk.h2}>Hvem er omfattet?</h2>
+          <h2 className={mk.h2}>Hvad siger loven?</h2>
           <div className={`${mk.body} space-y-4`}>
             <p>
-              Kravet gælder alle arbejdsgivere med ansatte, også virksomheder
-              med én medarbejder. Selvstændige uden ansatte er ikke omfattet.
+              Siden 1. juli 2024 skal arbejdsgivere have et objektivt,
+              pålideligt og tilgængeligt system, der måler hver medarbejders
+              daglige arbejdstid, og gemme oplysningerne i 5 år (
+              <a href={LOVBEKENDTGOERELSE} className={mk.link}>
+                arbejdstidslovens § 4 b
+              </a>
+              ).
             </p>
             <p>
-              Medarbejdere, hvis arbejdstid ikke måles eller fastlægges på
-              forhånd, eller som selv kan fastlægge den, kan undtages. Det
-              gælder typisk ledere. Undtagelsen skal fremgå af
-              ansættelseskontrakten, så det er en god idé at gennemgå
-              kontrakterne, før I går i gang.
+              Læs om undtagelser, hviletid og kilder i guiden til{" "}
+              <Link href="/tidsregistrering-lovkrav" className={mk.link}>
+                lovkrav om tidsregistrering
+              </Link>
+              . Er du selvstændig, så se{" "}
+              <Link
+                href="/blog/tidsregistrering-lov-danmark"
+                className={mk.link}
+              >
+                om loven gælder for freelancere
+              </Link>
+              .
             </p>
           </div>
         </div>
@@ -253,7 +214,7 @@ export default function TidsregistreringPage() {
           <div className={mk.body}>
             <ul className="list-disc space-y-2 pl-6">
               <li>Registrering med ét klik fra telefon, browser og computer</li>
-              <li>Historik, så ændringer kan spores</li>
+              <li>Historik, så rettelser kan spores</li>
               <li>Medarbejderens egen adgang til sine registreringer</li>
               <li>Ferie, fravær og helligdage, så normtiden bliver rigtig</li>
               <li>Godkendelse af timesedler og eksport til løn</li>
@@ -279,8 +240,7 @@ export default function TidsregistreringPage() {
         <div className={row}>
           <h2 className={mk.h2}>Tidsregistrering for selvstændige</h2>
           <p className={mk.body}>
-            Er du selvstændig uden ansatte, er du ikke omfattet af loven. Men
-            præcise timer er forskellen på en faktura, kunden accepterer, og en
+            Præcise timer er forskellen på en faktura, kunden accepterer, og en
             du skal forklare. Med TimeTrack kan du registrere tid pr. kunde og
             projekt, sælge{" "}
             <Link href="/klippekort" className={mk.link}>

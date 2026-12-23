@@ -17,9 +17,10 @@ interface RateLimitEntry {
 
 export const RATE_LIMIT_CONFIGS = {
   ai: { maxRequests: 20, windowMs: 60 * 1000 },
-  aiPrioritize: { maxRequests: 5, windowMs: 60 * 1000 },
   login: { maxRequests: 5, windowMs: 15 * 60 * 1000 },
   portalLogin: { maxRequests: 5, windowMs: 15 * 60 * 1000 },
+  // Timeseddel-link til kunden (håndværk): visning og underskrift pr. IP
+  jobTimesheetLink: { maxRequests: 30, windowMs: 15 * 60 * 1000 },
   signup: { maxRequests: 3, windowMs: 60 * 60 * 1000 },
   betaSignup: { maxRequests: 5, windowMs: 60 * 60 * 1000 },
   api: { maxRequests: 300, windowMs: 60 * 1000 },

@@ -1,0 +1,152 @@
+{
+  "freelancers": {
+    "label": "Time tracking for freelancers",
+    "title": "Time tracking for freelancers | EU or self-hosted",
+    "description": "Track freelance hours, sell prepaid packages and turn billable time into invoices. Use TimeWren Cloud in the EU or host it on your own server."
+  },
+  "consultants": {
+    "label": "Time tracking for consultants",
+    "title": "Time tracking for consultants | EU or self-hosted",
+    "description": "Track billable consulting hours, review retainer balances and invoice each project. Choose EU hosting or self-host TimeWren on your server."
+  },
+  "agencies": {
+    "label": "Time tracking for agencies",
+    "title": "Time tracking for agencies | EU or self-hosted",
+    "description": "Track agency time across teams and projects, reconcile prepaid hours and invoice clients. Choose EU hosting or run TimeWren on your server."
+  },
+  "prepaidHours": {
+    "label": "Prepaid hours and retainers",
+    "title": "Prepaid hours and retainers | EU or self-hosted",
+    "description": "Manage a bank of hours for each client, set rounding and check what remains before renewal. Use EU hosting or self-host TimeWren for free."
+  },
+  "invoicing": {
+    "label": "Time tracking and invoicing",
+    "title": "Time tracking and invoicing | EU or self-hosted",
+    "description": "Turn billable hours into invoices and keep prepaid work off the next bill. Try open-source TimeWren hosted in the EU or on your own server."
+  },
+  "selfHosted": {
+    "label": "Self-hosted time tracking with Docker",
+    "title": "Self-hosted time tracking with Docker or EU cloud",
+    "description": "Run open-source time tracking on your server with Docker Compose. Compare backups, keys and GDPR responsibilities with EU-hosted TimeWren Cloud."
+  },
+  "ai": {
+    "label": "AI time tracking with MCP and REST",
+    "title": "AI time tracking with MCP and REST | EU or self-hosted",
+    "description": "Connect an AI assistant to check prepaid hours, log time and prepare invoices via MCP. Use TimeWren in the EU or self-host it on your server."
+  },
+  "alternatives": {
+    "label": "European time tracking alternatives",
+    "title": "European time tracking alternatives | TimeWren",
+    "description": "Compare Toggl, Clockify, Harvest, Kimai and solidtime with TimeWren. Check EU hosting, open source and self-hosting for your billing workflow."
+  },
+  "europe": {
+    "label": "European alternative to Toggl, Clockify & Harvest",
+    "title": "European alternative to Toggl, Clockify & Harvest",
+    "description": "See where TimeWren stores time entries, files and backups in the EU, who handles payments and what changes when you host it yourself."
+  },
+  "toggl": {
+    "label": "European Toggl alternative",
+    "title": "European Toggl alternative: open source",
+    "description": "Compare Toggl with TimeWren for prepaid hours and invoicing. Check company location, EU hosting and how to run TimeWren on your own server."
+  },
+  "clockify": {
+    "label": "European Clockify alternative",
+    "title": "European Clockify alternative: open source",
+    "description": "Compare Clockify with TimeWren for prepaid hours and invoicing. Check company location, EU hosting and how to run TimeWren on your own server."
+  },
+  "harvest": {
+    "label": "European Harvest alternative",
+    "title": "European Harvest alternative: open source",
+    "description": "Compare Harvest with TimeWren for prepaid hours and invoicing. Check company location, EU hosting and how to run TimeWren on your own server."
+  },
+  "kimai": {
+    "label": "European Kimai alternative",
+    "title": "European Kimai alternative: open source",
+    "description": "Compare Kimai with TimeWren for prepaid hours and invoicing. Check company location, EU hosting and how to run TimeWren on your own server."
+  },
+  "solidtime": {
+    "label": "European solidtime alternative",
+    "title": "European solidtime alternative: open source",
+    "description": "Compare solidtime with TimeWren for prepaid hours and invoicing. Check company location, EU hosting and how to run TimeWren on your own server."
+  },
+  "hubstaff": {
+    "label": "Hubstaff alternative",
+    "title": "Hubstaff alternative for freelancers | TimeWren",
+    "description": "Compare Hubstaff and TimeWren for freelance work. Weigh GPS geofences against prepaid hours, client invoicing and the option to host in the EU."
+  },
+  "timely": {
+    "label": "Timely alternative",
+    "title": "Timely alternative for freelancers | TimeWren",
+    "description": "Compare Timely and TimeWren for freelance work. Weigh Memory timeline against prepaid hours, client invoicing and the option to host in the EU."
+  },
+  "freshbooks": {
+    "label": "FreshBooks alternative",
+    "title": "FreshBooks alternative for freelancers | TimeWren",
+    "description": "Compare FreshBooks and TimeWren for freelance work. Weigh Expense receipts against prepaid hours, client invoicing and the option to host in the EU."
+  },
+  "timecamp": {
+    "label": "TimeCamp alternative",
+    "title": "TimeCamp alternative for freelancers | TimeWren",
+    "description": "Compare TimeCamp and TimeWren for freelance work. Weigh Project keywords against prepaid hours, client invoicing and the option to host in the EU."
+  },
+  "jibble": {
+    "label": "Jibble alternative",
+    "title": "Jibble alternative for freelancers | TimeWren",
+    "description": "Compare Jibble and TimeWren for freelance work. Weigh QR kiosk against prepaid hours, client invoicing and the option to host in the EU."
+  },
+  "paymo": {
+    "label": "Paymo alternative",
+    "title": "Paymo alternative for freelancers | TimeWren",
+    "description": "Compare Paymo and TimeWren for freelance work. Weigh Kanban and Gantt against prepaid hours, client invoicing and the option to host in the EU."
+  },
+  "everhour": {
+    "label": "Everhour alternative",
+    "title": "Everhour alternative for freelancers | TimeWren",
+    "description": "Compare Everhour and TimeWren for freelance work. Weigh Timer in Asana against prepaid hours, client invoicing and the option to host in the EU."
+  },
+  "tmetric": {
+    "label": "TMetric alternative",
+    "title": "TMetric alternative for freelancers | TimeWren",
+    "description": "Compare TMetric and TimeWren for freelance work. Weigh Leave policies against prepaid hours, client invoicing and the option to host in the EU."
+  },
+  "rescuetime": {
+    "label": "RescueTime alternative",
+    "title": "RescueTime alternative for freelancers | TimeWren",
+    "description": "Compare RescueTime and TimeWren for freelance work. Weigh Solo Timesheets against prepaid hours, client invoicing and the option to host in the EU."
+  },
+  "togglVsClockify": {
+    "label": "Toggl vs Clockify",
+    "title": "Toggl vs Clockify | Calendar or time clock?",
+    "description": "Compare Toggl and Clockify for calendar entries, breaks and shared kiosks. See when a prepaid balance in TimeWren makes a difference."
+  },
+  "harvestVsToggl": {
+    "label": "Harvest vs Toggl",
+    "title": "Harvest vs Toggl | Invoicing or time capture?",
+    "description": "Compare Harvest and Toggl from a calendar event to a paid invoice. Try a short billing exercise and see where prepaid hours change the choice."
+  },
+  "clockifyVsHarvest": {
+    "label": "Clockify vs Harvest",
+    "title": "Clockify vs Harvest | From shifts to invoices",
+    "description": "Compare Clockify with Harvest for attendance, project hours and invoices. Check a sample shift against a client bill and a prepaid package."
+  },
+  "bestEurope": {
+    "label": "Best in Europe 2026",
+    "title": "Best time tracking for freelancers in Europe (2026)",
+    "description": "Compare six time trackers for freelancers in Europe by calendar capture, invoicing, EU hosting, self-hosting and prepaid client work."
+  },
+  "lawyers": {
+    "label": "Time tracking for lawyers",
+    "title": "Time tracking for lawyers | From matter to invoice",
+    "description": "Track legal work by matter, separate internal time from fees and review your invoice with a worked example. Try TimeWren Cloud in the EU."
+  },
+  "developers": {
+    "label": "Time tracking for developers",
+    "title": "Time tracking for developers | Support and project work",
+    "description": "Track fixes, code reviews and feature work by project. Deduct prepaid support, invoice extra work and review time through MCP in TimeWren Cloud."
+  },
+  "designers": {
+    "label": "Time tracking for designers",
+    "title": "Time tracking for designers | Revisions and client billing",
+    "description": "Track design rounds, price extra revisions and see what a fixed fee earns per hour. Try prepaid design support with TimeWren Cloud in the EU."
+  }
+}

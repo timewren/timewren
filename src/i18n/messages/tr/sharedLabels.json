@@ -70,10 +70,10 @@
       "disableFailed": "Otomatik raporlar kapatılamadı"
     },
     "taskUndo": {
-      "restored": "Görev geri yüklendi",
-      "restoreFailed": "Görev geri yüklenemedi",
+      "restored": "Görev yeniden oluşturuldu",
+      "restoreFailed": "Görev yeniden oluşturulamadı",
       "deleted": "Görev silindi",
-      "undo": "Geri al"
+      "undo": "Yeniden oluştur"
     },
     "timerSync": {
       "otherProject": "başka bir proje",

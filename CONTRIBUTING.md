@@ -36,14 +36,16 @@ Optional services (S3 storage, email, Valkey, payments, accounting integrations)
    npm run i18n:check    # message catalogs
    npm run lint:copy     # user-facing wording rules (docs/BRAND.md)
    npm run lint:promises # Oxlint: unhandled and misused promises (docs/ci.md)
+   npm run lint:transactions # no pool use inside a transaction (docs/ci.md)
    node scripts/check-migration-journal.mjs   # every drizzle/*.sql is in the journal
+   node scripts/check-migration-safety.mjs    # new migrations are expand-only (docs/RELEASING.md)
    ```
 
    `npm run check` runs all of these in one go (`npm run typecheck` is the type check alone). CI additionally runs the date and time logic under `TZ=Europe/Copenhagen` and the timer model tests against PostgreSQL (`npm run test:model`, see [docs/testing/timer-model-tests.md](docs/testing/timer-model-tests.md)).
 
    `npm run test:e2e` runs the Playwright tests against a local database (see `tests/e2e/README.md`).
 
-4. Add or update tests when you change behaviour. Database changes go through Drizzle (`src/lib/db/schema.ts`, then `npm run db:generate`). Migrations are forward-only: add columns and tables, don't drop or rename them in the same release.
+4. Add or update tests when you change behaviour. Database changes go through Drizzle (`src/lib/db/schema.ts`, then `npm run db:generate`). Migrations are forward-only: add columns and tables, don't drop or rename them in the same release. `scripts/check-migration-safety.mjs` enforces it; the rules are in `docs/RELEASING.md`.
 5. Add a line under `## [Unreleased]` in [CHANGELOG.md](CHANGELOG.md) for anything a user or self-hoster would notice.
 6. Open the pull request against `main` and fill in the template. Add before and after screenshots for UI changes, using demo data.
 

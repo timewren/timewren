@@ -1,0 +1,89 @@
+{
+  "types": {
+    "feedback": "Feedback",
+    "feature": "Idea",
+    "bug": "Bug"
+  },
+  "status": {
+    "new": "New",
+    "seen": "Seen",
+    "closed": "Closed"
+  },
+  "screenshot": {
+    "loading": "Loading screenshot…",
+    "loadError": "Could not load screenshot",
+    "alt": "Screenshot from the user",
+    "label": "Screenshot:",
+    "fullPage": "Full page",
+    "region": "{what}, {width}×{height} px at ({x}, {y}), {how}",
+    "area": "Area",
+    "element": "Element",
+    "annotated": "marked on the full page",
+    "cropped": "cropped from the page"
+  },
+  "console": {
+    "frames": "({count} frames)",
+    "anonymous": "'<anonymous>'"
+  },
+  "breadcrumbs": {
+    "click": "Click",
+    "navigation": "Page",
+    "submit": "Form",
+    "visibility": "Tab",
+    "hidden": "hidden",
+    "visible": "visible"
+  },
+  "context": {
+    "language": "Language: {value}",
+    "timezone": "Time zone: {value}",
+    "screen": "Screen: {value}",
+    "theme": "Theme: {value}",
+    "offline": "Offline",
+    "connection": "Connection: {value}",
+    "page": "Page:",
+    "viewport": "Viewport:",
+    "version": "Version:",
+    "browser": "Browser:",
+    "errorId": "Error ID: {id}",
+    "timerRunning": "<strong>Timer was running</strong> (project: {project}, client: {client})",
+    "notes": "Notes:",
+    "elements": "Elements the user pointed at:",
+    "before": "Before the report ({count}):"
+  },
+  "page": {
+    "title": "User feedback",
+    "subtitle": "Feedback, ideas and bug reports submitted through the feedback panel",
+    "total": "Total (filtered)",
+    "unread": "New (unread)",
+    "shown": "Shown",
+    "reportNumber": "Report number",
+    "reportPlaceholder": "E.g. 731cf28b",
+    "allStatuses": "All statuses",
+    "statusUpdated": "Status updated",
+    "loading": "Loading feedback…",
+    "empty": "No feedback matches the filter."
+  },
+  "row": {
+    "reportIdTitle": "Report ID {id}",
+    "noAccount": "No account (app)",
+    "noEmail": "no email",
+    "markSeen": "Mark as seen",
+    "close": "Close",
+    "reopen": "Reopen",
+    "hideDetails": "Hide details",
+    "details": "Details",
+    "reportId": "Report ID:"
+  },
+  "help": {
+    "title": "Help feedback",
+    "subtitle": "See what users think of the help articles",
+    "loading": "Loading feedback…",
+    "empty": "No feedback yet. Users can give thumbs up/down on the help articles.",
+    "total": "Total feedback",
+    "satisfaction": "Average satisfaction",
+    "needsImprovement": "Needs improvement",
+    "question": "Question",
+    "topic": "Topic",
+    "score": "Score"
+  }
+}

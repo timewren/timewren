@@ -2,12 +2,12 @@
   "presets": {
     "openai": {
       "label": "OpenAI",
-      "description": "GPT-4o、GPT-4o-mini 及其他 OpenAI 模型",
+      "description": "OpenAI 的模型",
       "note": "在 platform.openai.com/api-keys 创建 API 密钥"
     },
     "anthropic": {
       "label": "Anthropic",
-      "description": "通过 OpenAI SDK 使用 Claude Sonnet、Opus 和 Haiku",
+      "description": "Claude Sonnet、Opus 和 Haiku",
       "note": "在 console.anthropic.com/settings/keys 创建 API 密钥"
     },
     "ordbogen": {
@@ -75,7 +75,7 @@
   "enableHint": "要启用 AI 功能，请在下方选择 AI 提供商并输入你自己的 API 密钥。",
   "providerTitle": "AI 提供商",
   "providerSub": "选择 AI 功能的驱动方式：使用系统自带的 AI 或你自己的",
-  "providerIntro": "选择 AI 提供商并输入你自己的 API 密钥，即可启用 AI 功能。{brand} 使用 OpenAI SDK 格式，兼容众多提供商。",
+  "providerIntro": "选择 AI 提供商并输入你自己的 API 密钥，即可启用 AI 功能。",
   "apiKey": "API 密钥",
   "configured": "（已配置）",
   "keyPlaceholder": "API 密钥",
@@ -89,7 +89,6 @@
   "urlPlaceholderPreset": "已由预设填写",
   "urlHelp": "API 的基础网址。留空则使用 OpenAI 的默认端点。",
   "model": "模型",
-  "modelPlaceholderOpenai": "gpt-4o-mini（默认）",
   "modelPlaceholderOther": "模型名称",
   "modelHelp": "指定模型，或留空使用默认模型",
   "testConnection": "测试连接",
@@ -102,7 +101,7 @@
     "odin2": "进入账户的 API 部分",
     "odin3": "创建新的 API 密钥",
     "odin4": "将密钥粘贴到上方的“OdinCore (Ordbogen)”下",
-    "openaiDesc": "GPT-4o-mini 速度快、价格低，很适合解析任务。",
+    "openaiDesc": "OpenAI 的小型模型速度快、价格低，很适合解析任务。",
     "openai1": "前往 platform.openai.com 并登录",
     "openai2": "在设置中进入“API keys”",
     "openai3": "点击“Create new secret key”",
@@ -133,5 +132,5 @@
   "to": "至",
   "hoursHelp": "AI 会根据这些时间建议处理任务的最佳时段",
   "privacyTitle": "隐私与安全",
-  "privacyText": "邮件在任务创建后会立即处理并删除。我们只保留生成的任务，不保留原始邮件。AI 处理通过 OpenAI 进行，并执行严格的数据处理规范。"
+  "privacyText": "同步的邮件会连同主题、发件人、收件人、正文、附件或附件信息一起保存，任务创建后依然保留。转发的邮件会生成任务：邮件正文或 AI 整理后的内容会保存为任务说明，10 MB 以内的附件会保存在任务中。AI 日志会保存主题、发件人、标题、模型的回答以及你让 AI 解析的文本摘录等内容。使用 AI 时，会根据功能将以下内容发送给为组织选择的提供商、你自己密钥对应的提供商或服务器上的提供商：邮件（主题、正文、发件人、接收时间）、任务标题、说明、优先级、截止日期和预估时间、你已完成任务的平均用时、你输入的文本、日历标题和时间、活动记录中的程序名称和窗口标题、客户和项目的名称与 ID，以及客户的邮箱域名。为了将发件人匹配到客户，会发送最多 50 位客户的邮箱域名和公司名称。"
 }

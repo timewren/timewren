@@ -127,9 +127,22 @@ addons.mozilla.org. Jobbet springes over, indtil disse secrets findes:
 - `AMO_JWT_ISSUER` og `AMO_JWT_SECRET` — fra
   <https://addons.mozilla.org/developers/addon/api/key/>
 
+Begge er sat på repoet fra 22/12-2026. Kopien ligger i Bitwarden under
+"TimeTrack: AMO API-nøgle (Firefox Add-ons)". Nøglen hører til Mahope-kontoen
+på AMO og gælder hele kontoen, også cvrradar.
+
+Add-on'et findes på AMO som `timetrack-dk`
+(<https://addons.mozilla.org/firefox/addon/timetrack-dk/>). Version 2.9.1 blev
+indsendt manuelt med `web-ext sign --amo-metadata` og `--upload-source-code`,
+fordi et nyt, listet add-on kræver kategori, licens og beskrivelse. AMO kender
+ikke dansk som sprog, så navn, resumé og beskrivelse står på engelsk
+(`en-US`), og privatlivspolitikken er sat under "Manage Authors & License".
+Senere versioner går gennem workflowet.
+
 Bemærk: AMO beder normalt om kildekoden, når udvidelsen er bygget med en
-bundler. Den skal i så fald uploades manuelt i AMO's Developer Hub første gang,
-indtil workflowet også sender en kildekode-zip med (`--upload-source-code`).
+bundler. Workflowet sender endnu ikke en kildekode-zip med
+(`--upload-source-code`), så beder AMO om den til en ny version, uploades den
+i AMO's Developer Hub (`git archive --format=zip -o kilde.zip <tag> browser-extension`).
 
 ## TimeTrack Ny fane (Chrome)
 

@@ -1,14 +1,9 @@
-import { and, eq, gt, sql } from "drizzle-orm";
+import { and, eq, gt, or, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { cronJobLogs } from "@/lib/db/schema";
+import { CRON_RUN_STALE_AFTER_MS } from "./expected-schedule";
 
-/**
- * Et job, der har stået som "running" længere end dette, regnes for dødt
- * (processen er genstartet midt i kørslen) og blokerer ikke næste kørsel.
- * Lige over curl's --max-time 300 i cron/entrypoint.sh, så en død kørsel højst
- * koster ét tick ved 5-minutters-jobs.
- */
-export const CRON_RUN_STALE_AFTER_MS = 330 * 1000;
+export { CRON_RUN_STALE_AFTER_MS };
 
 /**
  * Starter en kørsel af `jobName`: returnerer id på den nye cron_job_logs-række,
@@ -22,6 +17,7 @@ export async function startCronRun(
   jobName: string,
   startedAt: Date,
 ): Promise<string | null> {
+  const aliveSince = new Date(startedAt.getTime() - CRON_RUN_STALE_AFTER_MS);
   return db.transaction(async (tx) => {
     await tx.execute(
       sql`select pg_advisory_xact_lock(hashtext(${`cron:${jobName}`}))`,
@@ -33,9 +29,9 @@ export async function startCronRun(
         and(
           eq(cronJobLogs.jobName, jobName),
           eq(cronJobLogs.status, "running"),
-          gt(
-            cronJobLogs.startedAt,
-            new Date(startedAt.getTime() - CRON_RUN_STALE_AFTER_MS),
+          or(
+            gt(cronJobLogs.startedAt, aliveSince),
+            sql`(${cronJobLogs.metadata}->>'heartbeatAt')::timestamptz > ${aliveSince.toISOString()}::timestamptz`,
           ),
         ),
       )

@@ -23,16 +23,19 @@ The endpoint returns HTTP 200 when everything is fine and 503 when a check fails
   "status": "healthy",
   "timestamp": "2026-01-01T12:00:00.000Z",
   "service": "timetrack",
+  "version": "1.4.0-3f2a9c1",
   "checks": {
     "database": { "status": "ok" },
     "auth": { "status": "ok" },
+    "schema": { "status": "ok" },
     "signing_secret": { "status": "ok" },
-    "realtime": { "status": "disabled" }
+    "realtime": { "status": "disabled" },
+    "cron": { "status": "ok" }
   }
 }
 ```
 
-`status` is `healthy` or `unhealthy`. The `database`, `auth` and `signing_secret` checks are `ok` or `error`, and any `error` makes the response 503. The `realtime` check can also be `degraded`, which never fails the health check. The `service` field says `timetrack` for historical reasons. A healthy answer does not prove that the last migration succeeded; read the log for that.
+`status` is `healthy` or `unhealthy`. The `database`, `auth` and `signing_secret` checks are `ok` or `error`, and any `error` makes the response 503. The `schema` check is `behind` when a migration is missing, which also gives 503. It is `unknown` when the database has no migration history, and `disabled` with `HEALTH_SCHEMA_CHECK=off`; neither fails the health check. The `realtime` check can also be `degraded`, which never fails the health check. A `database` check that gets no answer within 3 seconds is an `error`. The `cron` check is `error` when no scheduled job has started in the last 15 minutes, or when that could not be read. It never fails the health check, so look at the `cron` service. The `service` field says `timetrack` for historical reasons.
 
 The `app` container shows `starting` until it is healthy. The first start can take a minute or two, because migrations run before the server listens (the health check allows 180 seconds).
 
@@ -91,7 +94,7 @@ The `cron` container calls the app's `/api/cron/*` endpoints:
 docker compose logs cron
 ```
 
-A failed call shows only a curl exit status 22, which means an HTTP error such as 401, 404 or 500. Check first that `CRON_SECRET` is identical for `app` and `cron`, then recreate both:
+A failed call shows `Cron failed: <job>`. The usual cause is an HTTP error such as 401, 404 or 500, or that the app did not answer; the app's own log has the details. Check first that `CRON_SECRET` is identical for `app` and `cron`, then recreate both:
 
 ```bash
 docker compose up -d --force-recreate app cron
@@ -99,7 +102,7 @@ docker compose up -d --force-recreate app cron
 
 ## A migration failed
 
-The log shows `Migration failed:` with the error. The app keeps running on the old schema. Fix the cause (often disk space) and restart:
+The log shows `Migration failed:` with the error. With `MIGRATION_FAILURE=stop` (the default in the Compose file) the app does not start until the migration succeeds; otherwise it runs on the old schema, and `/api/health` answers 503 until the migration has run (unless `HEALTH_SCHEMA_CHECK=off`). Fix the cause (often disk space) and restart, or set `TIMEWREN_VERSION` back to the version you ran before:
 
 ```bash
 docker compose restart app

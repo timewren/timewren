@@ -5,6 +5,10 @@
 
 import { toIntlLocale } from "@/i18n/format-locale";
 import { syncT } from "@/i18n/sync-text";
+import {
+  getNextDeadlineForPeriod,
+  type VatPeriodKind,
+} from "@/lib/vat/compute";
 
 /** Sprog til titler og beskrivelser under det aktuelle kald (koden er synkron). */
 let activeLocale: string | undefined;
@@ -67,6 +71,11 @@ function makeCutoff(refDate: Date, lookAheadDays: number): Date {
 // VAT deadlines
 // ---------------------------------------------------------------------------
 
+/** Fristen fra lib/vat/compute.ts, som momsoverblikket også bruger. */
+function vatDeadline(kind: VatPeriodKind, year: number, ordinal: number): Date {
+  return getNextDeadlineForPeriod({ kind, year, ordinal });
+}
+
 function vatDeadlines(
   vatPeriod: VatPeriod,
   refDate: Date,
@@ -76,7 +85,8 @@ function vatDeadlines(
 
   const results: Deadline[] = [];
   const cutoff = makeCutoff(refDate, lookAheadDays);
-  const years = [refDate.getFullYear(), refDate.getFullYear() + 1];
+  // Året før med: dets sidste periode forfalder i dette år.
+  const years = [-1, 0, 1].map((offset) => refDate.getFullYear() + offset);
 
   for (const year of years) {
     if (vatPeriod === "quarterly") {
@@ -84,23 +94,22 @@ function vatDeadlines(
         {
           id: `vat-q1-${year}`,
           title: T("vatQuarterTitle", { n: 1 }),
-          date: localDate(year, 4, 20),
+          date: vatDeadline("quarterly", year, 1),
         },
         {
           id: `vat-q2-${year}`,
           title: T("vatQuarterTitle", { n: 2 }),
-          date: localDate(year, 7, 20),
+          date: vatDeadline("quarterly", year, 2),
         },
         {
           id: `vat-q3-${year}`,
           title: T("vatQuarterTitle", { n: 3 }),
-          date: localDate(year, 10, 20),
+          date: vatDeadline("quarterly", year, 3),
         },
-        // Q4 of 'year' is due Jan 20 of year+1
         {
           id: `vat-q4-${year}`,
           title: T("vatQuarterTitle", { n: 4 }),
-          date: localDate(year + 1, 1, 20),
+          date: vatDeadline("quarterly", year, 4),
         },
       ];
       for (const q of quarters) {
@@ -116,18 +125,16 @@ function vatDeadlines(
         }
       }
     } else if (vatPeriod === "semi_annual") {
-      // H1 (jan-jun of `year`) → due 1 sep `year`
-      // H2 (jul-dec of `year`) → due 1 mar `year+1`
       const halves = [
         {
           id: `vat-h1-${year}`,
           title: T("vatHalfTitle", { n: 1 }),
-          date: localDate(year, 9, 1),
+          date: vatDeadline("semi_annual", year, 1),
         },
         {
           id: `vat-h2-${year}`,
           title: T("vatHalfTitle", { n: 2 }),
-          date: localDate(year + 1, 3, 1),
+          date: vatDeadline("semi_annual", year, 2),
         },
       ];
       for (const h of halves) {
@@ -143,11 +150,8 @@ function vatDeadlines(
         }
       }
     } else if (vatPeriod === "monthly") {
-      // Period month m → due 25th of m+1
       for (let m = 1; m <= 12; m++) {
-        const dueYear = m === 12 ? year + 1 : year;
-        const dueMonth = m === 12 ? 1 : m + 1;
-        const due = localDate(dueYear, dueMonth, 25);
+        const due = vatDeadline("monthly", year, m);
         if (inWindow(due, refDate, cutoff)) {
           const periodLabel = new Date(year, m - 1, 1).toLocaleString(
             toIntlLocale(activeLocale ?? "da"),
@@ -224,7 +228,7 @@ function soleProprietorDeadlines(
       });
     }
 
-    // AM-bidrag (self-employed) — same dates as quarterly VAT for simplicity
+    // AM-bidrag (self-employed)
     const amDates = [
       {
         id: `am-bidrag-q1-${year}`,
@@ -401,7 +405,7 @@ function payrollDeadlines(refDate: Date, lookAheadDays: number): Deadline[] {
       }
     }
 
-    // Feriepenge: quarterly — same dates as quarterly VAT
+    // Feriepenge: quarterly
     const feriepenge = [
       {
         id: `feriepenge-q1-${year}`,

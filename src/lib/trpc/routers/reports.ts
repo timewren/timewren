@@ -1,7 +1,7 @@
 // src/lib/trpc/routers/reports.ts
 import crypto from "node:crypto";
 import { TRPCError } from "@trpc/server";
-import { and, desc, eq, gte, inArray, isNull, ne, sql } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, isNull, ne, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { LOCALES } from "@/i18n/config";
 import { st, tr } from "@/i18n/server-text";
@@ -27,6 +27,7 @@ import {
 import { generateCSV } from "@/lib/reports/generators/csv";
 import { generateJSON } from "@/lib/reports/generators/json";
 import { generateXLSX } from "@/lib/reports/generators/xlsx";
+import { REPORT_PREVIEW_ENTRIES } from "@/lib/reports/preview";
 import {
   aggregateReport,
   loadReportBudgetUsage,
@@ -36,7 +37,10 @@ import {
 import { memberUtilization, workHoursInRange } from "@/lib/reports/utilization";
 import { hashToken, revealToken } from "@/lib/security/token-hash";
 import { trackEvent } from "@/lib/telemetry/track";
-import { copenhagenTodayAnchor } from "@/lib/time/copenhagen";
+import {
+  copenhagenTodayAnchor,
+  toCopenhagenDateStr,
+} from "@/lib/time/copenhagen";
 import { dateUpperBound } from "@/lib/time/date-bounds";
 import { encryptSecret } from "@/lib/utils/encryption";
 import { rateLimiter, userRateLimitKey } from "@/lib/utils/rate-limiter";
@@ -62,6 +66,20 @@ async function shouldRestrictReportToOwn(ctx: {
 }): Promise<boolean> {
   if (!ctx.orgId) return false;
   return !(await canViewAllOrgTime(ctx.db, ctx.orgId, ctx.session.user.id));
+}
+
+/** Egne delte links; administratorer ser og lukker hele organisationens. */
+async function manageableShares(ctx: {
+  db: Parameters<typeof canViewAllOrgTime>[0];
+  orgId: string | null;
+  session: { user: { id: string } };
+}) {
+  const userId = ctx.session.user.id;
+  const own = eq(reportShares.userId, userId);
+  if (!ctx.orgId || !(await canViewAllOrgTime(ctx.db, ctx.orgId, userId))) {
+    return own;
+  }
+  return or(own, eq(reportShares.organizationId, ctx.orgId));
 }
 
 export const reportsRouter = router({
@@ -90,7 +108,7 @@ export const reportsRouter = router({
       const from = new Date(now.getFullYear(), now.getMonth() - months + 1, 1);
 
       const effectiveCost = sql<string>`COALESCE(${timeEntries.costRate}, ${members.costRate}, 0)`;
-      const revenueExpr = sql<string>`COALESCE(SUM(CASE WHEN ${timeEntries.isBillable} = true THEN ${timeEntries.hours} * COALESCE(${timeEntries.billableRate}, 0) ELSE 0 END), 0)`;
+      const revenueExpr = sql<string>`COALESCE(SUM(CASE WHEN ${timeEntries.isBillable} = true THEN ROUND(${timeEntries.hours} * COALESCE(${timeEntries.billableRate}, 0), 2) ELSE 0 END), 0)`;
       const costExpr = sql<string>`COALESCE(SUM(${timeEntries.hours} * ${effectiveCost}), 0)`;
       const hoursExpr = sql<string>`COALESCE(SUM(${timeEntries.hours}), 0)`;
 
@@ -342,7 +360,7 @@ export const reportsRouter = router({
         .select({
           clientId: effectiveClientId,
           totalHours: sql<string>`COALESCE(SUM(${timeEntries.hours}), 0)`,
-          earned: sql<string>`COALESCE(SUM(CASE WHEN ${timeEntries.isBilled} = true OR ${timeEntries.isPrepaid} = true THEN ${timeEntries.hours} * COALESCE(${timeEntries.billableRate}, 0) ELSE 0 END), 0)`,
+          earned: sql<string>`COALESCE(SUM(CASE WHEN ${timeEntries.isBilled} = true OR ${timeEntries.isPrepaid} = true THEN ROUND(${timeEntries.hours} * COALESCE(${timeEntries.billableRate}, 0), 2) ELSE 0 END), 0)`,
           settledHours: sql<string>`COALESCE(SUM(CASE WHEN ${timeEntries.isBilled} = true OR ${timeEntries.isPrepaid} = true THEN ${timeEntries.hours} ELSE 0 END), 0)`,
           unbilledBillableHours: sql<string>`COALESCE(SUM(CASE WHEN ${timeEntries.isBillable} = true AND ${timeEntries.isBilled} = false AND ${timeEntries.isPrepaid} = false THEN ${timeEntries.hours} ELSE 0 END), 0)`,
           nonBillableHours: sql<string>`COALESCE(SUM(CASE WHEN ${timeEntries.isBillable} = false THEN ${timeEntries.hours} ELSE 0 END), 0)`,
@@ -631,13 +649,11 @@ export const reportsRouter = router({
 
   listShareLinks: moduleReadProcedure("reports").query(async ({ ctx }) => {
     const shares = await ctx.db.query.reportShares.findMany({
-      where: and(
-        eq(reportShares.userId, ctx.session.user.id),
-        isNull(reportShares.revokedAt),
-      ),
+      where: and(await manageableShares(ctx), isNull(reportShares.revokedAt)),
       orderBy: [desc(reportShares.createdAt)],
       columns: {
         id: true,
+        userId: true,
         tokenEncrypted: true,
         name: true,
         lockedDates: true,
@@ -646,10 +662,27 @@ export const reportsRouter = router({
         createdAt: true,
       },
     });
+    const colleagueIds = shares
+      .map((sh) => sh.userId)
+      .filter((id) => id !== ctx.session.user.id);
+    const colleagues = colleagueIds.length
+      ? await ctx.db
+          .select({ id: users.id, name: users.name })
+          .from(users)
+          .where(inArray(users.id, colleagueIds))
+      : [];
+    const names = new Map(colleagues.map((user) => [user.id, user.name]));
     const base = getAppUrl();
-    return shares.map(({ tokenEncrypted, ...sh }) => {
-      const token = revealToken(tokenEncrypted);
-      return { ...sh, token, url: token ? `${base}/r/${token}` : null };
+    return shares.map(({ tokenEncrypted, userId, ...sh }) => {
+      // Kollegers links kan lukkes, men adressen er kun ejerens.
+      const own = userId === ctx.session.user.id;
+      const token = own ? revealToken(tokenEncrypted) : null;
+      return {
+        ...sh,
+        token,
+        url: token ? `${base}/r/${token}` : null,
+        createdBy: own ? null : (names.get(userId) ?? "?"),
+      };
     });
   }),
 
@@ -662,7 +695,7 @@ export const reportsRouter = router({
         .where(
           and(
             eq(reportShares.id, input.id),
-            eq(reportShares.userId, ctx.session.user.id),
+            await manageableShares(ctx),
             isNull(reportShares.revokedAt),
           ),
         )
@@ -681,6 +714,11 @@ export const reportsRouter = router({
       z.object({
         config: reportTemplateConfigSchema,
         locale: z.enum(LOCALES).optional(),
+        /**
+         * "preview" (web, gennem useReportPreview): kun de poster, siden
+         * viser, og grupper uden poster. REST og enhedernes apps får "full".
+         */
+        view: z.enum(["full", "preview"]).default("full"),
       }),
     )
     .query(async ({ ctx, input }) => {
@@ -706,10 +744,17 @@ export const reportsRouter = router({
         budgetMonth: budget?.month,
         includePauses: input.config.branding.showPauses,
       });
+      const period = { start: toLocalDateStr(start), end: toLocalDateStr(end) };
+      if (input.view === "full") return { entries, aggregates, period };
       return {
-        entries,
-        aggregates,
-        period: { start: toLocalDateStr(start), end: toLocalDateStr(end) },
+        entries: entries.slice(0, REPORT_PREVIEW_ENTRIES),
+        aggregates: {
+          ...aggregates,
+          groups: aggregates.groups.map((g) => ({ ...g, entries: [] })),
+        },
+        period,
+        activeDays: new Set(entries.map((e) => toCopenhagenDateStr(e.date)))
+          .size,
       };
     }),
 

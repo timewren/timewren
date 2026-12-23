@@ -133,6 +133,16 @@ export const BRANCHER: Branche[] = [
         answer:
           "Med en timerapport pr. periode med opgavebeskrivelser. I TimeTrack kan kunden endda selv følge med via kundeportalen.",
       },
+      {
+        question: "Skal jeg registrere pr. kunde eller pr. projekt?",
+        answer:
+          "Begge dele, hvis du kan: kunde, projekt og opgave. Det giver den bedste specifikation til fakturaen.",
+      },
+      {
+        question: "Hvad hvis kunden vil have faste pakker?",
+        answer:
+          "Brug klippekort med forudbetalte timer, så kunden kan se saldo og historik.",
+      },
     ],
   },
   {

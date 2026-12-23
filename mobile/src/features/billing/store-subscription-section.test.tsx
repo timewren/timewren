@@ -26,8 +26,8 @@ function config(over: Partial<StoreBillingConfig> = {}): StoreBillingConfig {
 }
 
 const OFFERS: StoreOffer[] = [
-  { planTier: 'privat', cycle: 'monthly', productId: 'dk.timetrack.app.privat.monthly', displayPrice: '29,00 kr.' },
-  { planTier: 'solo', cycle: 'monthly', productId: 'dk.timetrack.app.solo.monthly', displayPrice: '79,00 kr.' },
+  { planTier: 'privat', cycle: 'monthly', storePackage: {} as StoreOffer['storePackage'], productId: 'dk.timetrack.app.privat.monthly', displayPrice: '29,00 kr.' },
+  { planTier: 'solo', cycle: 'monthly', storePackage: {} as StoreOffer['storePackage'], productId: 'dk.timetrack.app.solo.monthly', displayPrice: '79,00 kr.' },
 ];
 
 function given(data: StoreBillingConfig) {
@@ -62,6 +62,7 @@ describe('abonnementssektionen', () => {
     ['not_owner', 'billing.blocked.not_owner'],
     ['multi_member', 'billing.blocked.multi_member'],
     ['other_organization', 'billing.blocked.other_organization'],
+    ['store_suspended', 'billing.blocked.store_suspended'],
     ['web_subscription', 'billing.account_managed'],
   ] as const)('viser ingen købsknapper ved %s, kun en forklaring', (reason, key) => {
     given(config({ canPurchase: false, purchaseBlockedReason: reason }));

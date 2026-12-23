@@ -28,9 +28,11 @@ import {
   isAIClient,
   isAIProviderKind,
   normalizeUserProvider,
+  resolveCallConfig,
   systemAIConfig,
   toAIContext,
 } from "./provider";
+import { meteredClient } from "./usage";
 
 interface UserAISettings {
   aiProvider: string | null;
@@ -260,10 +262,10 @@ function clientFor(config: AIConfig): AIClient {
  * ikke-AI-alternativ.
  */
 export async function getAIClient(input: AIContextInput): Promise<AIClient> {
-  if (isAIClient(input)) return input;
+  if (isAIClient(input)) return meteredClient(input);
   const ctx = toAIContext(input);
   if (!ctx) throw new AINotConfiguredError();
-  return clientFor(await resolveAIConfig(ctx));
+  return meteredClient(clientFor(await resolveAIConfig(ctx)));
 }
 
 /** Kan AI bruges i denne kontekst (samtykke + konfiguration)? */
@@ -290,7 +292,7 @@ export async function aiModelFor(
   const ctx = toAIContext(input);
   if (!ctx) return null;
   try {
-    return (await resolveAIConfig(ctx)).model;
+    return resolveCallConfig(await resolveAIConfig(ctx)).model;
   } catch {
     return null;
   }

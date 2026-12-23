@@ -8,6 +8,12 @@ import { TRPCError } from "@trpc/server";
 import { getTableName } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+// Hændelsesloggen har egne databasetests (time-entry-audit.dbtest.ts)
+vi.mock("@/lib/org-audit", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  logTimeEntryUpdates: vi.fn(),
+  logTimeEntryDeletions: vi.fn(),
+}));
 vi.mock("@/lib/db", () => ({ db: {} }));
 vi.mock("@/lib/email/engagement", () => ({ sendFirstTimeEntryEmail: vi.fn() }));
 vi.mock("@/lib/email/prepaid", () => ({ sendLowBalanceAlert: vi.fn() }));
@@ -112,12 +118,15 @@ function setup({ activity = {}, allowList = [], entry = {} }: Setup = {}) {
       leftJoin: () => chain,
       orderBy: () => chain,
       limit: () => chain,
+      for: () => chain,
       // biome-ignore lint/suspicious/noThenProperty: drizzle-builder er thenable
       then(resolve: (rows: unknown[]) => unknown) {
         return resolve(
           table === "project_activity_types"
             ? allowList.map((activityTypeId) => ({ activityTypeId }))
-            : [],
+            : table === "time_entries"
+              ? [existing]
+              : [],
         );
       },
     };

@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: 2025-present Mahope
 // SPDX-License-Identifier: AGPL-3.0-only
+
 import { PREPAID_LOW_BALANCE_THRESHOLD } from "@/lib/config";
+import { round2 } from "@/lib/math/round";
 import {
   type PrepaidBalanceLevel,
   prepaidBalanceLevel,
@@ -43,7 +45,6 @@ export interface KlippekortStatus {
   attentionCount: number;
 }
 
-const round2 = (n: number) => Math.round(n * 100) / 100;
 const num = (v: string | number | null | undefined) => Number(v ?? 0) || 0;
 const SEVERITY: Record<PrepaidBalanceLevel, number> = {
   critical: 0,

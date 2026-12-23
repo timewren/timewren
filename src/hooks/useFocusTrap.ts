@@ -3,7 +3,7 @@
 import { type RefObject, useEffect } from "react";
 
 const FOCUSABLE_SELECTOR =
-  'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])';
+  'button:not(:disabled), [href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])';
 
 /**
  * Fanger Tab-fokus inde i en modal/dialog-container.

@@ -106,7 +106,7 @@ export default function ElectricLivePage() {
             {t("recentEntries")}
           </h2>
           <StatusDot connected={entriesConnected} />
-          <span className="text-xs text-gray-400">
+          <span className="text-xs text-tt-graa">
             {t("totalCount", { count: entries.length })}
           </span>
         </div>
@@ -121,7 +121,7 @@ export default function ElectricLivePage() {
                 key={e.id}
                 className="flex items-center gap-3 py-2 text-sm animate-in fade-in slide-in-from-top-1 duration-300"
               >
-                <span className="w-20 shrink-0 text-gray-400 tabular-nums">
+                <span className="w-20 shrink-0 text-tt-graa tabular-nums">
                   {formatTime(e.created_at, intlLocale)}
                 </span>
                 <span className="flex-1 truncate text-gray-900 dark:text-white">
@@ -149,8 +149,8 @@ function StatusDot({ connected }: { connected: boolean }) {
     <span
       className={`inline-flex items-center gap-1 text-xs ${
         connected
-          ? "text-green-600 dark:text-green-400"
-          : "text-gray-400 dark:text-gray-500"
+          ? "text-green-700 dark:text-green-400"
+          : "text-gray-500 dark:text-gray-400"
       }`}
     >
       <span

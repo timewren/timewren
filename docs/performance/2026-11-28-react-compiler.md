@@ -104,3 +104,5 @@ PERF_BASE_URL=http://localhost:39360 DATABASE_URL=postgres://… PERF_REPS=8 \
 ## Known issue found on the way (not caused by this change)
 
 On the calendar, the first click on the previous/next arrow after the other arrow (or after page load) doesn't change the week; the second click does. It reproduces with the calendar page from `main`, so it isn't caused by #1360. It needs its own issue.
+
+Follow-up (#1403, 2026-12-20): it did not reproduce on a later `main`, in a dev server or a production build, with Playwright clicks, raw mouse clicks 50 to 700 ms apart or slow human-like clicks, in week or day view. `tests/e2e/calendar-navigation.spec.ts` now loads a fresh page once with each arrow as the first click, then clicks the opposite arrow, and asserts that the range moves every time. Each run attaches screenshots of the range before and after the first clicks.

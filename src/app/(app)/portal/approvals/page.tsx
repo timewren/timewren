@@ -91,7 +91,7 @@ function ApprovalsView({ sessionToken }: { sessionToken: string }) {
   const approve = trpc.publicPortal.approveRequest.useMutation({
     onSuccess: () => {
       toast.success(t("approved"));
-      utils.publicPortal.getMyApprovalRequests.invalidate();
+      void utils.publicPortal.getMyApprovalRequests.invalidate();
       setSelectedId(null);
     },
     onError: (e) => toast.error(e.message),
@@ -100,7 +100,7 @@ function ApprovalsView({ sessionToken }: { sessionToken: string }) {
   const reject = trpc.publicPortal.rejectRequest.useMutation({
     onSuccess: () => {
       toast.success(t("rejected"));
-      utils.publicPortal.getMyApprovalRequests.invalidate();
+      void utils.publicPortal.getMyApprovalRequests.invalidate();
       setSelectedId(null);
       setShowRejectModal(false);
       setRejectReason("");

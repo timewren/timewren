@@ -1,8 +1,9 @@
 "use client";
 
 import { ArrowRight } from "lucide-react";
-import Link from "next/link";
 import { useTranslations } from "next-intl";
+import { CampaignLink } from "@/components/marketing/CampaignLink";
+import { appLinkHref } from "@/lib/config";
 
 interface QuickSignupFormProps {
   variant?: "hero" | "footer";
@@ -14,8 +15,8 @@ export function QuickSignupForm({ variant = "hero" }: QuickSignupFormProps) {
 
   return (
     <div className="w-full space-y-4">
-      <Link
-        href="/register"
+      <CampaignLink
+        href={appLinkHref("/register")}
         className={`inline-flex w-full items-center justify-center gap-2 rounded-xl font-semibold transition hover:shadow-lg ${
           isHero
             ? "bg-brand-600 px-8 py-4 text-white hover:bg-brand-700"
@@ -25,7 +26,7 @@ export function QuickSignupForm({ variant = "hero" }: QuickSignupFormProps) {
       >
         {t("quickSignup.cta")}
         <ArrowRight className="h-5 w-5" />
-      </Link>
+      </CampaignLink>
     </div>
   );
 }

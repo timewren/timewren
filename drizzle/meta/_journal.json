@@ -1177,6 +1177,111 @@
       "when": 1797611778425,
       "tag": "0176_activation_milestones",
       "breakpoints": true
+    },
+    {
+      "idx": 177,
+      "version": "7",
+      "when": 1797841654551,
+      "tag": "0177_org_industry_mileage_rate",
+      "breakpoints": true
+    },
+    {
+      "idx": 178,
+      "version": "7",
+      "when": 1797841668630,
+      "tag": "0178_project_site_address",
+      "breakpoints": true
+    },
+    {
+      "idx": 179,
+      "version": "7",
+      "when": 1797841699478,
+      "tag": "0179_project_expenses",
+      "breakpoints": true
+    },
+    {
+      "idx": 180,
+      "version": "7",
+      "when": 1797841714825,
+      "tag": "0180_mileage_entries",
+      "breakpoints": true
+    },
+    {
+      "idx": 181,
+      "version": "7",
+      "when": 1797841727997,
+      "tag": "0181_project_files",
+      "breakpoints": true
+    },
+    {
+      "idx": 182,
+      "version": "7",
+      "when": 1797841766464,
+      "tag": "0182_job_timesheets",
+      "breakpoints": true
+    },
+    {
+      "idx": 183,
+      "version": "7",
+      "when": 1797841792385,
+      "tag": "0183_invoice_line_kinds",
+      "breakpoints": true
+    },
+    {
+      "idx": 184,
+      "version": "7",
+      "when": 1797847758087,
+      "tag": "0184_invoice_line_project",
+      "breakpoints": true
+    },
+    {
+      "idx": 185,
+      "version": "7",
+      "when": 1797946171581,
+      "tag": "0187_calendar_event_indexes",
+      "breakpoints": true
+    },
+    {
+      "idx": 186,
+      "version": "7",
+      "when": 1797959089772,
+      "tag": "0188_store_package_name",
+      "breakpoints": true
+    },
+    {
+      "idx": 187,
+      "version": "7",
+      "when": 1797959090772,
+      "tag": "0189_timer_stop_id",
+      "breakpoints": true
+    },
+    {
+      "idx": 188,
+      "version": "7",
+      "when": 1797964747667,
+      "tag": "0186_invoice_issued_values",
+      "breakpoints": true
+    },
+    {
+      "idx": 189,
+      "version": "7",
+      "when": 1797964792639,
+      "tag": "0190_ai_usage_daily",
+      "breakpoints": true
+    },
+    {
+      "idx": 190,
+      "version": "7",
+      "when": 1797965014085,
+      "tag": "0191_economic_draft_invoice_number",
+      "breakpoints": true
+    },
+    {
+      "idx": 191,
+      "version": "7",
+      "when": 1797976940626,
+      "tag": "0185_timer_sync_latency",
+      "breakpoints": true
     }
   ]
 }

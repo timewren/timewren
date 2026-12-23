@@ -12,30 +12,42 @@ import {
   XCircle,
 } from "lucide-react";
 import Link from "next/link";
+import { useLocale, useTranslations } from "next-intl";
 import { useState } from "react";
 import { toast } from "sonner";
 import { useIncludeTestAccounts } from "@/components/admin/TestAccountFilter";
+import { toIntlLocale } from "@/i18n/format-locale";
 import { trpc } from "@/providers/trpc-provider";
 
 type Tab = "trials" | "demos";
 
-const tabs: { key: Tab; label: string; icon: React.ElementType }[] = [
-  { key: "trials", label: "Trials", icon: Beaker },
-  { key: "demos", label: "Demo-konti", icon: FlaskConical },
+const tabs: {
+  key: Tab;
+  labelKey: "tabs.trials" | "tabs.demos";
+  icon: React.ElementType;
+}[] = [
+  { key: "trials", labelKey: "tabs.trials", icon: Beaker },
+  { key: "demos", labelKey: "tabs.demos", icon: FlaskConical },
 ];
 
-function formatDate(date: Date | string | null | undefined): string {
+function formatDate(
+  date: Date | string | null | undefined,
+  locale: string,
+): string {
   if (!date) return "—";
-  return new Date(date).toLocaleDateString("da-DK", {
+  return new Date(date).toLocaleDateString(toIntlLocale(locale), {
     day: "2-digit",
     month: "short",
     year: "numeric",
   });
 }
 
-function formatDateTime(date: Date | string | null | undefined): string {
+function formatDateTime(
+  date: Date | string | null | undefined,
+  locale: string,
+): string {
   if (!date) return "—";
-  return new Date(date).toLocaleString("da-DK", {
+  return new Date(date).toLocaleString(toIntlLocale(locale), {
     day: "2-digit",
     month: "short",
     year: "numeric",
@@ -86,11 +98,12 @@ function UrgencyBadge({
   urgency: "expired" | "urgent" | "soon" | "ok";
   daysUntilEnd: number | null;
 }) {
+  const t = useTranslations("adminProspects");
   if (urgency === "expired") {
     return (
       <span className="inline-flex items-center gap-1 rounded-full bg-red-100 px-2 py-0.5 text-xs font-medium text-red-800">
         <AlertTriangle className="h-3 w-3" />
-        Udløbet
+        {t("urgency.expired")}
       </span>
     );
   }
@@ -98,7 +111,7 @@ function UrgencyBadge({
     return (
       <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-800">
         <Clock className="h-3 w-3" />
-        {daysUntilEnd}d
+        {t("urgency.days", { days: String(daysUntilEnd) })}
       </span>
     );
   }
@@ -106,18 +119,22 @@ function UrgencyBadge({
     return (
       <span className="inline-flex items-center gap-1 rounded-full bg-brand-50 px-2 py-0.5 text-xs font-medium text-brand-800">
         <Clock className="h-3 w-3" />
-        {daysUntilEnd}d
+        {t("urgency.days", { days: String(daysUntilEnd) })}
       </span>
     );
   }
   return (
     <span className="inline-flex items-center gap-1 rounded-full bg-gray-100 px-2 py-0.5 text-xs font-medium text-gray-600">
-      {daysUntilEnd !== null ? `${daysUntilEnd}d` : "—"}
+      {daysUntilEnd !== null
+        ? t("urgency.days", { days: String(daysUntilEnd) })
+        : "—"}
     </span>
   );
 }
 
 function TrialsTab() {
+  const t = useTranslations("adminProspects");
+  const locale = useLocale();
   const includeTestAccounts = useIncludeTestAccounts();
   const { data, isLoading } = trpc.admin.prospects.listTrials.useQuery({
     includeTestAccounts,
@@ -128,38 +145,38 @@ function TrialsTab() {
   }
   if (!data) return null;
 
-  const committed = data.trials.filter((t) => t.committed);
-  const floating = data.trials.filter((t) => !t.committed);
+  const committed = data.trials.filter((trial) => trial.committed);
+  const floating = data.trials.filter((trial) => !trial.committed);
 
   return (
     <div className="space-y-6">
       <div className="grid gap-3 sm:grid-cols-5">
         <Stat
-          label="Aktive trials"
+          label={t("stats.activeTrials")}
           value={data.total}
           icon={Beaker}
           color="blue"
         />
         <Stat
-          label="Med abonnement"
+          label={t("stats.withSubscription")}
           value={data.committed}
           icon={CheckCircle2}
           color="green"
         />
         <Stat
-          label="Uden abonnement"
+          label={t("stats.withoutSubscription")}
           value={data.floating}
           icon={XCircle}
           color="amber"
         />
         <Stat
-          label="Udløber <3 dage"
+          label={t("stats.expiringSoon")}
           value={data.expiringSoon}
           icon={AlertTriangle}
           color="red"
         />
         <Stat
-          label="Udløbet (ikke konverteret)"
+          label={t("stats.expiredNotConverted")}
           value={data.expiredCount}
           icon={CalendarX}
           color="gray"
@@ -173,12 +190,11 @@ function TrialsTab() {
             <div className="flex items-center gap-2">
               <XCircle className="h-4 w-4 text-amber-600" />
               <h2 className="text-sm font-semibold text-amber-900">
-                Uden abonnement ({floating.length})
+                {t("floating.heading", { count: floating.length })}
               </h2>
             </div>
             <p className="mt-0.5 text-xs text-amber-800">
-              Trial udløber uden betaling med mindre de opgraderer. Oplagt
-              kandidater til outreach.
+              {t("floating.description")}
             </p>
           </div>
           <div className="overflow-hidden">
@@ -186,75 +202,75 @@ function TrialsTab() {
               <thead className="bg-amber-100/50">
                 <tr>
                   <th className="px-4 py-2 text-left text-xs font-medium text-amber-900">
-                    Bruger
+                    {t("columns.user")}
                   </th>
                   <th className="px-4 py-2 text-left text-xs font-medium text-amber-900">
-                    Plan
+                    {t("columns.plan")}
                   </th>
                   <th className="px-4 py-2 text-left text-xs font-medium text-amber-900">
-                    Trial slutter
+                    {t("columns.trialEnds")}
                   </th>
                   <th className="px-4 py-2 text-left text-xs font-medium text-amber-900">
-                    Onboarding
+                    {t("columns.onboarding")}
                   </th>
                   <th className="px-4 py-2" />
                 </tr>
               </thead>
               <tbody className="divide-y divide-amber-100 bg-white">
-                {floating.map((t) => (
-                  <tr key={t.subId}>
+                {floating.map((trial) => (
+                  <tr key={trial.subId}>
                     <td className="whitespace-nowrap px-4 py-2">
                       <Link
-                        href={`/admin/users/${t.userId}`}
+                        href={`/admin/users/${trial.userId}`}
                         className="text-brand-600 hover:underline"
                       >
-                        {t.userName || t.userEmail}
+                        {trial.userName || trial.userEmail}
                       </Link>
-                      {t.userEmail && (
+                      {trial.userEmail && (
                         <div className="text-xs text-gray-500">
-                          {t.userEmail}
+                          {trial.userEmail}
                         </div>
                       )}
                     </td>
                     <td className="whitespace-nowrap px-4 py-2">
                       <span className="rounded bg-gray-100 px-1.5 py-0.5 text-xs font-medium text-gray-700">
-                        {t.billingCycle}
+                        {trial.billingCycle}
                       </span>
-                      {t.foundingTier && (
+                      {trial.foundingTier && (
                         <span className="ml-1 rounded bg-purple-100 px-1.5 py-0.5 text-xs font-medium text-purple-700">
-                          {t.foundingTier}
+                          {trial.foundingTier}
                         </span>
                       )}
                     </td>
                     <td className="whitespace-nowrap px-4 py-2">
                       <div className="flex items-center gap-2">
                         <span className="text-gray-700">
-                          {formatDate(t.trialEndsAt)}
+                          {formatDate(trial.trialEndsAt, locale)}
                         </span>
                         <UrgencyBadge
-                          urgency={t.urgency}
-                          daysUntilEnd={t.daysUntilEnd}
+                          urgency={trial.urgency}
+                          daysUntilEnd={trial.daysUntilEnd}
                         />
                       </div>
                     </td>
                     <td className="whitespace-nowrap px-4 py-2">
-                      {t.onboardingCompleted ? (
+                      {trial.onboardingCompleted ? (
                         <span className="inline-flex items-center gap-1 text-xs text-green-700">
                           <CheckCircle2 className="h-3 w-3" />
-                          Fuldført
+                          {t("onboardingDone")}
                         </span>
                       ) : (
                         <span className="text-xs text-gray-500">
-                          Ikke fuldført
+                          {t("onboardingNotDone")}
                         </span>
                       )}
                     </td>
                     <td className="whitespace-nowrap px-4 py-2 text-right">
                       <Link
-                        href={`/admin/users/${t.userId}`}
+                        href={`/admin/users/${trial.userId}`}
                         className="text-xs text-brand-600 hover:underline"
                       >
-                        Detaljer
+                        {t("details")}
                         <ArrowRight className="ml-0.5 inline h-3 w-3" />
                       </Link>
                     </td>
@@ -273,12 +289,11 @@ function TrialsTab() {
             <div className="flex items-center gap-2">
               <CheckCircle2 className="h-4 w-4 text-green-600" />
               <h2 className="text-sm font-semibold text-gray-900">
-                Med abonnement ({committed.length})
+                {t("committed.heading", { count: committed.length })}
               </h2>
             </div>
             <p className="mt-0.5 text-xs text-gray-600">
-              Trial er knyttet til en Alunta-subscription. Når trial slutter,
-              starter betalingen.
+              {t("committed.description")}
             </p>
           </div>
           <div className="overflow-hidden">
@@ -286,73 +301,73 @@ function TrialsTab() {
               <thead className="bg-gray-50">
                 <tr>
                   <th className="px-4 py-2 text-left text-xs font-medium text-gray-500">
-                    Bruger
+                    {t("columns.user")}
                   </th>
                   <th className="px-4 py-2 text-left text-xs font-medium text-gray-500">
-                    Plan
+                    {t("columns.plan")}
                   </th>
                   <th className="px-4 py-2 text-left text-xs font-medium text-gray-500">
-                    Trial slutter
+                    {t("columns.trialEnds")}
                   </th>
                   <th className="px-4 py-2 text-left text-xs font-medium text-gray-500">
-                    Alunta sub
+                    {t("columns.aluntaSub")}
                   </th>
                   <th className="px-4 py-2" />
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100">
-                {committed.map((t) => (
-                  <tr key={t.subId}>
+                {committed.map((trial) => (
+                  <tr key={trial.subId}>
                     <td className="whitespace-nowrap px-4 py-2">
                       <Link
-                        href={`/admin/users/${t.userId}`}
+                        href={`/admin/users/${trial.userId}`}
                         className="text-brand-600 hover:underline"
                       >
-                        {t.userName || t.userEmail}
+                        {trial.userName || trial.userEmail}
                       </Link>
-                      {t.userEmail && (
+                      {trial.userEmail && (
                         <div className="text-xs text-gray-500">
-                          {t.userEmail}
+                          {trial.userEmail}
                         </div>
                       )}
                     </td>
                     <td className="whitespace-nowrap px-4 py-2">
                       <span className="rounded bg-gray-100 px-1.5 py-0.5 text-xs font-medium text-gray-700">
-                        {t.billingCycle}
+                        {trial.billingCycle}
                       </span>
-                      {t.discountPercent && t.discountPercent > 0 && (
+                      {trial.discountPercent && trial.discountPercent > 0 && (
                         <span className="ml-1 rounded bg-green-100 px-1.5 py-0.5 text-xs font-medium text-green-700">
-                          -{t.discountPercent}%
+                          -{trial.discountPercent}%
                         </span>
                       )}
-                      {t.foundingTier && (
+                      {trial.foundingTier && (
                         <span className="ml-1 rounded bg-purple-100 px-1.5 py-0.5 text-xs font-medium text-purple-700">
-                          {t.foundingTier}
+                          {trial.foundingTier}
                         </span>
                       )}
                     </td>
                     <td className="whitespace-nowrap px-4 py-2">
                       <div className="flex items-center gap-2">
                         <span className="text-gray-700">
-                          {formatDate(t.trialEndsAt)}
+                          {formatDate(trial.trialEndsAt, locale)}
                         </span>
                         <UrgencyBadge
-                          urgency={t.urgency}
-                          daysUntilEnd={t.daysUntilEnd}
+                          urgency={trial.urgency}
+                          daysUntilEnd={trial.daysUntilEnd}
                         />
                       </div>
                     </td>
                     <td className="whitespace-nowrap px-4 py-2">
                       <code className="rounded bg-gray-100 px-1.5 py-0.5 font-mono text-xs text-gray-700">
-                        {t.aluntaSubscriptionId?.slice(0, 8)}…
+                        {trial.aluntaSubscriptionId?.slice(0, 8)}…
                       </code>
                     </td>
                     <td className="whitespace-nowrap px-4 py-2 text-right">
                       <Link
-                        href={`/admin/users/${t.userId}`}
+                        href={`/admin/users/${trial.userId}`}
                         className="text-xs text-brand-600 hover:underline"
                       >
-                        Detaljer
+                        {t("details")}
                         <ArrowRight className="ml-0.5 inline h-3 w-3" />
                       </Link>
                     </td>
@@ -367,7 +382,7 @@ function TrialsTab() {
       {data.total === 0 && data.expiredCount === 0 && (
         <div className="rounded-lg border border-dashed border-gray-300 bg-white p-12 text-center">
           <Beaker className="mx-auto mb-3 h-10 w-10 text-gray-400" />
-          <p className="text-sm text-gray-500">Ingen aktive trials</p>
+          <p className="text-sm text-gray-500">{t("noTrials")}</p>
         </div>
       )}
 
@@ -378,13 +393,11 @@ function TrialsTab() {
             <div className="flex items-center gap-2">
               <CalendarX className="h-4 w-4 text-gray-500" />
               <h2 className="text-sm font-semibold text-gray-900">
-                Udløbet (ikke konverteret) — {data.expiredTrials.length}
+                {t("expired.heading", { count: data.expiredTrials.length })}
               </h2>
             </div>
             <p className="mt-0.5 text-xs text-gray-600">
-              Trial endte uden at brugeren satte betaling op. De kan stadig
-              genaktivere ved at tegne abonnement — statussen flipper automatisk
-              tilbage til active via Alunta webhook.
+              {t("expired.description")}
             </p>
           </div>
           <div className="overflow-hidden">
@@ -392,79 +405,81 @@ function TrialsTab() {
               <thead className="bg-gray-50">
                 <tr>
                   <th className="px-4 py-2 text-left text-xs font-medium text-gray-500">
-                    Bruger
+                    {t("columns.user")}
                   </th>
                   <th className="px-4 py-2 text-left text-xs font-medium text-gray-500">
-                    Plan (planlagt)
+                    {t("columns.plannedPlan")}
                   </th>
                   <th className="px-4 py-2 text-left text-xs font-medium text-gray-500">
-                    Udløb
+                    {t("columns.expiredAt")}
                   </th>
                   <th className="px-4 py-2 text-left text-xs font-medium text-gray-500">
-                    Onboarding
+                    {t("columns.onboarding")}
                   </th>
                   <th className="px-4 py-2" />
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100">
-                {data.expiredTrials.map((t) => {
-                  const daysSinceExpiry = t.trialEndsAt
+                {data.expiredTrials.map((trial) => {
+                  const daysSinceExpiry = trial.trialEndsAt
                     ? Math.floor(
-                        (Date.now() - new Date(t.trialEndsAt).getTime()) /
+                        (Date.now() - new Date(trial.trialEndsAt).getTime()) /
                           (1000 * 60 * 60 * 24),
                       )
                     : null;
                   return (
-                    <tr key={t.subId} className="bg-gray-50/30">
+                    <tr key={trial.subId} className="bg-gray-50/30">
                       <td className="whitespace-nowrap px-4 py-2">
                         <Link
-                          href={`/admin/users/${t.userId}`}
+                          href={`/admin/users/${trial.userId}`}
                           className="text-brand-600 hover:underline"
                         >
-                          {t.userName || t.userEmail}
+                          {trial.userName || trial.userEmail}
                         </Link>
-                        {t.userEmail && (
+                        {trial.userEmail && (
                           <div className="text-xs text-gray-500">
-                            {t.userEmail}
+                            {trial.userEmail}
                           </div>
                         )}
                       </td>
                       <td className="whitespace-nowrap px-4 py-2">
                         <span className="rounded bg-gray-100 px-1.5 py-0.5 text-xs font-medium text-gray-600">
-                          {t.billingCycle}
+                          {trial.billingCycle}
                         </span>
-                        {t.foundingTier && (
+                        {trial.foundingTier && (
                           <span className="ml-1 rounded bg-purple-100 px-1.5 py-0.5 text-xs font-medium text-purple-700">
-                            {t.foundingTier}
+                            {trial.foundingTier}
                           </span>
                         )}
                       </td>
                       <td className="whitespace-nowrap px-4 py-2 text-xs text-gray-500">
-                        {formatDate(t.trialEndsAt)}
+                        {formatDate(trial.trialEndsAt, locale)}
                         {daysSinceExpiry !== null && (
                           <span className="ml-1 text-gray-400">
-                            ({daysSinceExpiry}d siden)
+                            {t("expired.daysSince", {
+                              days: String(daysSinceExpiry),
+                            })}
                           </span>
                         )}
                       </td>
                       <td className="whitespace-nowrap px-4 py-2">
-                        {t.onboardingCompleted ? (
+                        {trial.onboardingCompleted ? (
                           <span className="inline-flex items-center gap-1 text-xs text-green-700">
                             <CheckCircle2 className="h-3 w-3" />
-                            Fuldført
+                            {t("onboardingDone")}
                           </span>
                         ) : (
                           <span className="text-xs text-gray-500">
-                            Ikke fuldført
+                            {t("onboardingNotDone")}
                           </span>
                         )}
                       </td>
                       <td className="whitespace-nowrap px-4 py-2 text-right">
                         <Link
-                          href={`/admin/users/${t.userId}`}
+                          href={`/admin/users/${trial.userId}`}
                           className="text-xs text-brand-600 hover:underline"
                         >
-                          Detaljer
+                          {t("details")}
                           <ArrowRight className="ml-0.5 inline h-3 w-3" />
                         </Link>
                       </td>
@@ -481,13 +496,15 @@ function TrialsTab() {
 }
 
 function DemosTab() {
+  const t = useTranslations("adminProspects");
+  const locale = useLocale();
   const utils = trpc.useUtils();
   const { data, isLoading } = trpc.admin.prospects.listDemos.useQuery();
   const setDemo = trpc.admin.prospects.setUserDemo.useMutation({
     onSuccess: () => {
-      utils.admin.prospects.listDemos.invalidate();
-      utils.admin.prospects.listTrials.invalidate();
-      toast.success("Opdateret");
+      void utils.admin.prospects.listDemos.invalidate();
+      void utils.admin.prospects.listTrials.invalidate();
+      toast.success(t("demos.updated"));
     },
     onError: (err) => toast.error(err.message),
   });
@@ -501,19 +518,19 @@ function DemosTab() {
     <div className="space-y-6">
       <div className="grid gap-3 sm:grid-cols-3">
         <Stat
-          label="Demo-brugere"
+          label={t("stats.demoUsers")}
           value={data.totalDemoUsers}
           icon={FlaskConical}
           color="gray"
         />
         <Stat
-          label="Organisationer"
+          label={t("stats.organizations")}
           value={data.groups.filter((g) => g.orgId !== "__orphan__").length}
           icon={Users}
           color="gray"
         />
         <Stat
-          label="Orphaned (uden org)"
+          label={t("stats.orphaned")}
           value={
             data.groups.find((g) => g.orgId === "__orphan__")?.users.length ?? 0
           }
@@ -523,16 +540,13 @@ function DemosTab() {
       </div>
 
       <div className="rounded-lg border border-brand-100 bg-brand-50/50 p-3 text-sm text-brand-900">
-        <p>
-          Demo-brugere og deres data er ekskluderet fra MRR, ARR, aktive subs,
-          omsætning og vækst-metrics.
-        </p>
+        <p>{t("demos.excludedNote")}</p>
       </div>
 
       {data.groups.length === 0 ? (
         <div className="rounded-lg border border-dashed border-gray-300 bg-white p-12 text-center">
           <FlaskConical className="mx-auto mb-3 h-10 w-10 text-gray-400" />
-          <p className="text-sm text-gray-500">Ingen demo-brugere markeret</p>
+          <p className="text-sm text-gray-500">{t("demos.empty")}</p>
         </div>
       ) : (
         data.groups.map((group) => (
@@ -547,7 +561,7 @@ function DemosTab() {
                   {group.orgName}
                 </h2>
                 <span className="rounded-full bg-gray-100 px-2 py-0.5 text-xs font-medium text-gray-600">
-                  {group.users.length} brugere
+                  {t("demos.userCount", { count: group.users.length })}
                 </span>
               </div>
             </div>
@@ -556,16 +570,16 @@ function DemosTab() {
                 <thead className="bg-gray-50">
                   <tr>
                     <th className="px-4 py-2 text-left text-xs font-medium text-gray-500">
-                      Bruger
+                      {t("columns.user")}
                     </th>
                     <th className="px-4 py-2 text-left text-xs font-medium text-gray-500">
-                      Rolle
+                      {t("columns.role")}
                     </th>
                     <th className="px-4 py-2 text-left text-xs font-medium text-gray-500">
-                      Oprettet
+                      {t("columns.created")}
                     </th>
                     <th className="px-4 py-2 text-left text-xs font-medium text-gray-500">
-                      Sidst logget ind
+                      {t("columns.lastSignIn")}
                     </th>
                     <th className="px-4 py-2" />
                   </tr>
@@ -588,10 +602,10 @@ function DemosTab() {
                         {u.orgRole ?? "—"}
                       </td>
                       <td className="whitespace-nowrap px-4 py-2 text-xs text-gray-500">
-                        {formatDate(u.createdAt)}
+                        {formatDate(u.createdAt, locale)}
                       </td>
                       <td className="whitespace-nowrap px-4 py-2 text-xs text-gray-500">
-                        {formatDateTime(u.lastSession)}
+                        {formatDateTime(u.lastSession, locale)}
                       </td>
                       <td className="whitespace-nowrap px-4 py-2 text-right">
                         <button
@@ -599,7 +613,9 @@ function DemosTab() {
                           onClick={() => {
                             if (
                               confirm(
-                                `Fjern demo-flag fra ${u.name || u.email}? Bliver derefter talt med i normale metrics.`,
+                                t("demos.confirmRemove", {
+                                  name: String(u.name || u.email),
+                                }),
                               )
                             ) {
                               setDemo.mutate({ userId: u.id, isDemo: false });
@@ -608,7 +624,7 @@ function DemosTab() {
                           disabled={setDemo.isPending}
                           className="rounded border border-gray-300 bg-white px-2 py-1 text-xs font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50"
                         >
-                          Fjern demo
+                          {t("demos.remove")}
                         </button>
                       </td>
                     </tr>
@@ -624,17 +640,14 @@ function DemosTab() {
 }
 
 export default function ProspectsPage() {
+  const t = useTranslations("adminProspects");
   const [activeTab, setActiveTab] = useState<Tab>("trials");
 
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold text-gray-900">
-          Prospects & Demo
-        </h1>
-        <p className="mt-1 text-sm text-gray-500">
-          Trials og demo-konti — hold øje med konvertering og demo-data
-        </p>
+        <h1 className="text-2xl font-semibold text-gray-900">{t("title")}</h1>
+        <p className="mt-1 text-sm text-gray-500">{t("subtitle")}</p>
       </div>
 
       <div className="border-b border-gray-200">
@@ -653,7 +666,7 @@ export default function ProspectsPage() {
                 }`}
               >
                 <Icon className="h-4 w-4" />
-                {tab.label}
+                {t(tab.labelKey)}
               </button>
             );
           })}

@@ -8,6 +8,7 @@ import {
   successResponse,
   withRateLimitHeaders,
 } from "@/lib/api/middleware";
+import { restTimerSyncInput } from "@/lib/api/timer-guards";
 
 /**
  * GET /api/v1/timer — Get current timer status
@@ -23,7 +24,7 @@ export async function GET(request: NextRequest) {
     const state = await auth.context.caller.timerSync.getState();
     return withRateLimitHeaders(successResponse(state), auth.context.rateLimit);
   } catch (error) {
-    return handleTrpcError(error);
+    return handleTrpcError(error, "/api/v1/timer");
   }
 }
 
@@ -48,27 +49,19 @@ export async function POST(request: NextRequest) {
 
     const b = body as Record<string, unknown>;
 
-    const result = await auth.context.caller.timerSync.sync({
-      isRunning: (b.isRunning as boolean) ?? true,
-      startTime: (b.startTime as number | null) ?? Date.now(),
-      sessionStartTime: (b.sessionStartTime as number | null) ?? null,
-      elapsedSeconds: (b.elapsedSeconds as number) ?? 0,
-      baseSeconds: (b.baseSeconds as number) ?? 0,
-      projectId: (b.projectId as string | null) ?? null,
-      clientId: (b.clientId as string | null) ?? null,
-      taskId: (b.taskId as string | null) ?? null,
-      description: (b.description as string) ?? "",
-      // tRPC enum only accepts "web" | "extension" — default to "web" for
-      // general API callers, allow "extension" when explicitly set.
-      source: (b.source as string) === "extension" ? "extension" : "web",
-    });
+    // Valgfri vagtfelter (docs/sync.md): med dem lander skrivningen kun på
+    // den session/version klienten kender, og en gentaget start med samme
+    // clientOpId er én start. Uden dem virker kaldet som før.
+    const result = await auth.context.caller.timerSync.sync(
+      restTimerSyncInput(b),
+    );
 
     return withRateLimitHeaders(
       successResponse(result),
       auth.context.rateLimit,
     );
   } catch (error) {
-    return handleTrpcError(error);
+    return handleTrpcError(error, "/api/v1/timer");
   }
 }
 
@@ -91,7 +84,7 @@ export async function DELETE(request: NextRequest) {
       auth.context.rateLimit,
     );
   } catch (error) {
-    return handleTrpcError(error);
+    return handleTrpcError(error, "/api/v1/timer");
   }
 }
 

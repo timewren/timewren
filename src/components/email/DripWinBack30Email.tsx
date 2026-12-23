@@ -13,6 +13,8 @@ import {
 } from "./PersonalEmailLayout";
 
 interface DripWinBack30EmailProps {
+  /** Synligt afmeldingslink; sættes sammen med List-Unsubscribe-headeren. */
+  unsubscribeUrl?: string;
   userName: string;
   unbilledHours?: number;
   unbilledValue?: number;
@@ -25,6 +27,7 @@ interface DripWinBack30EmailProps {
 }
 
 export function DripWinBack30Email({
+  unsubscribeUrl,
   mailBrand,
   userName,
   unbilledHours,
@@ -50,6 +53,7 @@ export function DripWinBack30Email({
 
   return (
     <PersonalEmailLayout
+      unsubscribeUrl={unsubscribeUrl}
       mailBrand={mailBrand}
       locale={locale}
       preview={t("winBack30.preview", { name: userName })}

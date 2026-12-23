@@ -89,6 +89,7 @@ export function useTimerShortcuts() {
           } else if (isRunning && !isPaused) {
             // Pause running timer
             pauseTimer();
+            window.dispatchEvent(new Event("timer-sync-request"));
             toast.info(sharedT("sharedLabels", "hooks.timerKeys.paused"), {
               description: sharedT(
                 "sharedLabels",

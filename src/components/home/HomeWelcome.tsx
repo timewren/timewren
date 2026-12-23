@@ -28,8 +28,8 @@ export function HomeWelcome({
   const utils = trpc.useUtils();
   const dismiss = trpc.user.dismissBanner.useMutation({
     onSuccess: () => {
-      utils.user.getDismissedBanners.invalidate();
-      utils.user.getProfile.invalidate();
+      void utils.user.getDismissedBanners.invalidate();
+      void utils.user.getProfile.invalidate();
     },
   });
   const setPrimaryUse = trpc.onboarding.setPrimaryUse.useMutation({
@@ -37,7 +37,7 @@ export function HomeWelcome({
       // Kortet kan forsvinde med svaret (når der allerede er tid), så
       // kvitteringen gives også som toast
       if (res.primaryUse) toast.success(t("thanksToast"));
-      utils.onboarding.activationStatus.invalidate();
+      void utils.onboarding.activationStatus.invalidate();
     },
     onError: () => toast.error(t("saveFailed")),
   });

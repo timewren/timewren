@@ -222,7 +222,7 @@ export function TimeBlockComponent({
               e.stopPropagation();
               onQuickRegister(block, eventMatch);
             }}
-            className="absolute right-2 bottom-1 z-20 inline-flex items-center gap-0.5 rounded bg-green-600/90 px-1.5 py-0.5 text-[10px] font-medium text-white shadow-sm hover:bg-green-700 backdrop-blur-sm"
+            className="absolute right-2 bottom-1 z-20 inline-flex items-center gap-0.5 rounded bg-tt-gran/90 px-1.5 py-0.5 text-[10px] font-medium text-tt-paa-gran shadow-sm hover:bg-tt-gran-moerk backdrop-blur-sm"
           >
             <Zap className="h-2.5 w-2.5" />
             {eventMatch.clientName}

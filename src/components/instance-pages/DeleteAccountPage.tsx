@@ -4,6 +4,7 @@ import { getTranslations } from "next-intl/server";
 import { Footer } from "@/components/Footer";
 import { MarketingHero } from "@/components/marketing/MarketingHero";
 import { Navigation } from "@/components/Navigation";
+import { legalCopyT } from "@/i18n/legal-copy";
 import { brand } from "@/lib/brand";
 import { appUrl, getAppUrl } from "@/lib/config";
 import { usesRuntimeInstancePages } from "@/lib/marketing-guard";
@@ -27,6 +28,7 @@ export default async function DeleteAccountPage() {
     : "https://app.timetrack.dk/dashboard/settings";
   const settingsHost = runtime ? new URL(getAppUrl()).host : "app.timetrack.dk";
   const email = runtime ? brand.supportEmail : "timetrack@timetrack.dk";
+  const copy = legalCopyT();
   return (
     <div className="min-h-screen bg-white">
       <Navigation />
@@ -38,7 +40,9 @@ export default async function DeleteAccountPage() {
 
       <section className="px-4 py-24 sm:px-6 lg:px-8">
         <div className="typeset typeset-doc mx-auto max-w-4xl">
-          <h2 className="mb-4 mt-4 text-2xl font-bold text-slate-900">
+          <p className="text-slate-600">{copy("deletion.gdpr")}</p>
+
+          <h2 className="mb-4 mt-12 text-2xl font-bold text-slate-900">
             I appen (iPhone og Android)
           </h2>
           <ol className="mt-4 space-y-2 text-slate-600">
@@ -97,16 +101,7 @@ export default async function DeleteAccountPage() {
               navn, så teamets regnskab stadig hænger sammen.
             </li>
             <li>
-              Bogføringsdata, vi er forpligtet til at gemme efter
-              bogføringsloven (5 år), opbevares, indtil fristen udløber. Læs
-              mere i{" "}
-              <a
-                href="/privacy"
-                className="text-brand-600 hover:text-brand-700"
-              >
-                privatlivspolitikken
-              </a>
-              .
+              {copy("deletion.bookkeeping")} {!runtime && copy("deletion.own")}
             </li>
           </ul>
 

@@ -5,6 +5,7 @@
 // Datoer er danske kalenderdatoer ("yyyy-MM-dd") og regnes uden proces-TZ
 // (se @/lib/time/copenhagen).
 
+import { round2 } from "@/lib/math/round";
 import {
   addDaysToDateStr,
   isDateStr,
@@ -21,8 +22,6 @@ export const UNDERBOOKED_BELOW_PCT = 80;
 export const DEVIATION_MIN_HOURS = 1;
 /** … og mindst så stor en andel af det planlagte. */
 export const DEVIATION_MIN_PCT = 20;
-
-const round2 = (n: number) => Math.round(n * 100) / 100;
 
 /** Mandagen i ugen for datoen; kaster ved ugyldigt format. */
 export function toWeekStart(dateStr: string): string {

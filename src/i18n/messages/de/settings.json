@@ -4,7 +4,7 @@
   "languageDescription": "Wähle deine bevorzugte Sprache",
   "theme": "Design",
   "rounding": "Zeitrundung",
-  "roundingDescription": "Die Rundung wirkt sich nur auf Anzeige, Berichte und Rechnungen aus. Die tatsächliche Zeit wird nie verändert.",
+  "roundingDescription": "Die Rundung wirkt sich auf Anzeige und Berichte aus. Rechnungen verwenden sie nur bei Kunden, bei denen „Rundung auf Rechnungen verwenden“ aktiviert ist. Die tatsächliche Zeit wird nie verändert.",
   "roundingEnabled": "Zeiteinträge runden",
   "roundingMinutes": "Rundungsintervall",
   "roundingMethod": "Rundungsmethode",

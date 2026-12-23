@@ -1,0 +1,20 @@
+{
+  "privacy": {
+    "hostingLabel": "Hosting:",
+    "hosting": "Hetzner. The database is in Nuremberg, Germany, and files and backups are in Helsinki, Finland (both EU). A few subprocessors, for example for email, are American; they are listed with country and legal basis on <link>Trust and data</link>.",
+    "errorMonitoringLabel": "Error monitoring:",
+    "errorMonitoring": "Fejlspor, Mahope's own error tracking, self-hosted at Hetzner in the EU (fejlspor.mahoje.dk): we use it to find and fix technical errors. An error report contains the error message, page and browser and at most a pseudonymous user ID, never names, email addresses, IP addresses or content from your entries. Search text and links in addresses are removed before the report is sent.",
+    "errorReportsRetentionLabel": "Error reports (Fejlspor):",
+    "errorReportsRetention": "90 days"
+  },
+  "gdpr": {
+    "errorMonitoringName": "Fejlspor (self-hosted)",
+    "errorMonitoringPurpose": "Error monitoring without personal data",
+    "errorMonitoringLocation": "Mahope, Hetzner in the EU"
+  },
+  "trust": {
+    "hetznerPurpose": "Server, database, files and backups. Also TimeTrack's own mail server, analytics server and error tracking (Fejlspor).",
+    "usProcessorsTitle": "Some subprocessors are American",
+    "usProcessors": "Email, ad measurement and internal operations messages. They are all listed below, with country and legal basis."
+  }
+}

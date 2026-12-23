@@ -13,18 +13,20 @@ Wähle diese Methode, wenn du jeden Schritt sehen und steuern willst oder Server
 
 ## Installation
 
-1. Erstelle ein Verzeichnis und lade die Compose-Datei und die Vorlage für die Umgebung herunter.
+1. Erstelle ein Verzeichnis und lade die Compose-Datei und die Vorlage für die Umgebung des neuesten Releases herunter.
 
    ```bash
    mkdir timewren && cd timewren
-   curl -fsSLO https://raw.githubusercontent.com/timewren/timewren/main/docker-compose.yml
-   curl -fsSLO https://raw.githubusercontent.com/timewren/timewren/main/.env.example
+   VERSION=$(curl -fsSL https://api.github.com/repos/timewren/timewren/releases/latest | sed -n 's/.*"tag_name": *"v\([^"]*\)".*/\1/p')
+   curl -fsSLO https://raw.githubusercontent.com/timewren/timewren/v$VERSION/docker-compose.yml
+   curl -fsSLO https://raw.githubusercontent.com/timewren/timewren/v$VERSION/.env.example
    ```
 
-2. Erstelle die `.env` und fülle die vier erforderlichen Geheimnisse mit Zufallswerten.
+2. Erstelle die `.env`, lege das Release fest und fülle die vier erforderlichen Geheimnisse mit Zufallswerten.
 
    ```bash
    cp .env.example .env
+   echo "TIMEWREN_VERSION=$VERSION" >> .env
    for v in POSTGRES_PASSWORD BETTER_AUTH_SECRET ENCRYPTION_KEY CRON_SECRET; do
      sed -i "s|^$v=.*|$v=$(openssl rand -hex 32)|" .env
    done
@@ -65,13 +67,13 @@ Alle Variablen findest du unter [Umgebungsvariablen](/de/docs/configuration/envi
 
 ## Eine Version festlegen
 
-Standardmäßig lautet der Image-Tag `latest`. Um Updates zu kontrollieren, lege in der `.env` ein Release fest:
+Die Schritte oben legen das installierte Release fest, es ändert sich also nur, wenn du aktualisierst. Ohne die Zeile lautet der Image-Tag `latest`:
 
 ```dotenv
 TIMEWREN_VERSION=1.2.3
 ```
 
-Mit `docker compose pull && docker compose up -d` wird es angewendet. `app` und `cron` verwenden denselben Tag.
+Um die Version zu wechseln, folge [Aktualisieren](/de/docs/operations/upgrading); dabei wird auch die Compose-Datei aktualisiert. `app` und `cron` verwenden denselben Tag.
 
 ## Optional: Valkey
 
@@ -90,7 +92,8 @@ Führe dann `docker compose up -d` aus. Du kannst es auch für einen Lauf mit `d
 Das Repository enthält ein Overlay, das einen Caddy-Reverse-Proxy auf den Ports 80 und 443 hinzufügt. Lass einen DNS-Eintrag auf den Server zeigen, öffne TCP 80 und 443 und lade das Overlay herunter:
 
 ```bash
-curl -fsSLO https://raw.githubusercontent.com/timewren/timewren/main/docker-compose.caddy.yml
+VERSION=$(sed -n 's/^TIMEWREN_VERSION=//p' .env)
+curl -fsSLO https://raw.githubusercontent.com/timewren/timewren/${VERSION:+v}${VERSION:-main}/docker-compose.caddy.yml
 ```
 
 Füge der `.env` hinzu:

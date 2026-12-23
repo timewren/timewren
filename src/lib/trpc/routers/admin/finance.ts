@@ -1,5 +1,6 @@
 import { and, eq, sql } from "drizzle-orm";
 import { z } from "zod";
+import { tr } from "@/i18n/server-text";
 import {
   type BrandFilter,
   brandFilterSchema,
@@ -403,10 +404,14 @@ export const adminFinanceRouter = router({
       foundingMrrContribution += base * (1 - discount / 100);
       foundingMrrLoss += base * (discount / 100);
     }
+    const foundingLabel = await tr(
+      "adminFinance",
+      "subscriptions.foundingLabel",
+    );
     const foundingDetails = [
       {
         tierKey: "founding_member" as const,
-        label: FOUNDING_MEMBER.label,
+        label: foundingLabel,
         discountPercent: FOUNDING_MEMBER.discountPercent,
         maxSlots: FOUNDING_MEMBER.maxSlots,
         occupied: foundingMembers.length,
@@ -886,7 +891,7 @@ export const adminFinanceRouter = router({
     const foundingExamples = [
       {
         tierKey: "founding_member" as const,
-        label: fm.label,
+        label: await tr("adminFinance", "subscriptions.foundingLabel"),
         discountPercent: fm.discountPercent,
         freeMonths: fm.freeMonths,
         monthlyPrice: fmMonthlyPrice,
@@ -900,28 +905,28 @@ export const adminFinanceRouter = router({
       accounts: [
         {
           number: "1000",
-          name: "SaaS-indtægt",
-          description: "Abonnementsindtægt",
+          name: await tr("adminFinance", "guide.saasRevenue"),
+          description: await tr("adminFinance", "guide.subscriptionRevenue"),
         },
         {
           number: "1860",
-          name: "Betalingsindbetaling",
-          description: "Bank/Alunta konto",
+          name: await tr("adminFinance", "guide.paymentReceipts"),
+          description: await tr("adminFinance", "guide.bankAccount"),
         },
         {
           number: "2700",
-          name: "Forudbetalt abonnement",
-          description: "Periodeafgrænsningsposter (passiv)",
+          name: await tr("adminFinance", "guide.prepaidSubscription"),
+          description: await tr("adminFinance", "guide.accruals"),
         },
         {
           number: "5840",
-          name: "Betalingsgebyrer",
-          description: "Transaktionsomkostninger",
+          name: await tr("adminFinance", "guide.paymentFees"),
+          description: await tr("adminFinance", "guide.transactionCosts"),
         },
       ],
       postingExamples: [
         {
-          title: "Månedligt abonnement (fuld pris)",
+          title: await tr("adminFinance", "guide.monthlyFullPrice"),
           debit: {
             account: "1860",
             amount: SUBSCRIPTION_PRICE_MONTHLY,
@@ -930,14 +935,14 @@ export const adminFinanceRouter = router({
           credit: {
             account: "1000",
             amount: SUBSCRIPTION_PRICE_MONTHLY,
-            label: "SaaS-indtægt",
+            label: await tr("adminFinance", "guide.saasRevenue"),
           },
         },
         {
-          title: "Årligt abonnement (periodisering)",
+          title: await tr("adminFinance", "guide.yearlyAccrual"),
           steps: [
             {
-              description: "Ved betaling",
+              description: await tr("adminFinance", "guide.onPayment"),
               debit: {
                 account: "1860",
                 amount: SUBSCRIPTION_PRICE_YEARLY,
@@ -946,32 +951,32 @@ export const adminFinanceRouter = router({
               credit: {
                 account: "2700",
                 amount: SUBSCRIPTION_PRICE_YEARLY,
-                label: "Forudbetalt",
+                label: await tr("adminFinance", "guide.prepaid"),
               },
             },
             {
-              description: "Månedlig frigivelse (1/12)",
+              description: await tr("adminFinance", "guide.monthlyRelease"),
               debit: {
                 account: "2700",
                 amount:
                   Math.round((SUBSCRIPTION_PRICE_YEARLY / 12) * 100) / 100,
-                label: "Forudbetalt",
+                label: await tr("adminFinance", "guide.prepaid"),
               },
               credit: {
                 account: "1000",
                 amount:
                   Math.round((SUBSCRIPTION_PRICE_YEARLY / 12) * 100) / 100,
-                label: "SaaS-indtægt",
+                label: await tr("adminFinance", "guide.saasRevenue"),
               },
             },
           ],
         },
         {
-          title: "Refundering",
+          title: await tr("adminFinance", "guide.refund"),
           debit: {
             account: "1000",
             amount: SUBSCRIPTION_PRICE_MONTHLY,
-            label: "SaaS-indtægt",
+            label: await tr("adminFinance", "guide.saasRevenue"),
           },
           credit: {
             account: "1860",
@@ -994,8 +999,7 @@ export const adminFinanceRouter = router({
       },
       vatInfo: {
         rate: 25,
-        description:
-          "Dansk moms 25%. Ved salg til EU-virksomheder med gyldigt CVR/VAT-nr: omvendt betalingspligt (reverse charge).",
+        description: await tr("adminFinance", "guide.vat"),
       },
     };
   }),

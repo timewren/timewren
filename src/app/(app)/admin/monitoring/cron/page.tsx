@@ -237,9 +237,9 @@ export default function CronMonitoringPage() {
   );
 
   const handleRefresh = () => {
-    utils.admin.getCronJobsOverview.invalidate();
+    void utils.admin.getCronJobsOverview.invalidate();
     if (expandedJob)
-      utils.admin.getCronJobLogs.invalidate({
+      void utils.admin.getCronJobLogs.invalidate({
         jobName: expandedJob,
         limit: 25,
         runsOnly: true,

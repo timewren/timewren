@@ -1,11 +1,12 @@
 import {
   androidStoreAppWorksHere,
   appStoreUrl,
-  EXTENSION_URL,
+  extensionStoreUrl,
   playStoreUrl,
   type StoreBrand,
 } from "@/lib/app-stores";
 import type { DevicePlatform } from "@/lib/device-detect";
+import { copenhagenParts } from "@/lib/time/copenhagen";
 
 /**
  * Aktivering (#91, med #173 timer-first og #175 adfærdsdrip).
@@ -127,8 +128,11 @@ export function activationNudge(params: {
       case "windows":
       case "mac":
         return { key: "install-desktop", href: "/download" };
-      default:
-        return { key: "install-extension", href: EXTENSION_URL };
+      default: {
+        // Uden en butiksside for brandet: gå videre til velkomstsvaret.
+        const href = extensionStoreUrl(brand);
+        if (href) return { key: "install-extension", href };
+      }
     }
   }
   switch (primaryUse) {
@@ -175,6 +179,26 @@ export type ActivationDripType =
 
 /** Kun nye brugere: ældre konti får win-back-sekvensen, ikke aktivering. */
 export const ACTIVATION_DRIP_MAX_AGE_DAYS = 45;
+
+/**
+ * Dag 2-mailen: brugerens første rigtige tidspost (uden eksempeldata) blev
+ * oprettet i vinduet `[earliest, latest]` (ca. 20-24 timer siden), og den
+ * seneste rigtige post er fra samme dag i København. Flere poster samme dag
+ * er stadig første dag; en post en senere dag betyder, at brugeren allerede
+ * er kommet tilbage.
+ */
+export function isDayTwoDue(
+  firstEntry: Date | null,
+  lastEntry: Date | null,
+  earliest: Date,
+  latest: Date,
+): boolean {
+  if (!firstEntry || !lastEntry) return false;
+  if (firstEntry < earliest || firstEntry > latest) return false;
+  const a = copenhagenParts(firstEntry);
+  const b = copenhagenParts(lastEntry);
+  return a.year === b.year && a.month === b.month && a.day === b.day;
+}
 /**
  * Kun konti oprettet efter release: eksisterende brugere skal ikke have en
  * bølge af aktiveringsmails første gang cron'en kører med de nye triggere.

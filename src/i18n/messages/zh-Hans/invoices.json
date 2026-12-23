@@ -193,7 +193,7 @@
     "entryMeta": "{date} • {hours} 小时",
     "amountKr": "{amount} DKK",
     "selectedOf": "已选择（{selected} / {total}）",
-    "totalAmount": "总金额",
+    "totalAmount": "未开票总额",
     "creating": "正在创建...",
     "create": "创建发票"
   },

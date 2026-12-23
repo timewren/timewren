@@ -17,21 +17,33 @@ import { toast } from "sonner";
 import { TimerActivitySelect } from "@/components/activity-types/TimerActivitySelect";
 import { ClientSearchCombobox } from "@/components/ui/ClientSearchCombobox";
 import { useClientProjectSelection } from "@/hooks/useClientProjectSelection";
+import { useInlineClientCreate } from "@/hooks/useInlineClientCreate";
 import { useModules } from "@/hooks/useModules";
 import { toIntlLocale } from "@/i18n/format-locale";
-import { formatTime as formatHoursToTime, toLocalDateStr } from "@/lib/format";
+import {
+  formatDecimalHours,
+  formatTime as formatHoursToTime,
+  toLocalDateStr,
+} from "@/lib/format";
+import { gotNoServerReply, isNetworkError } from "@/lib/offline/queue";
 import { resolveTimerPrepaidSelection } from "@/lib/prepaid/auto-select";
 import { canTakePrepaidHours } from "@/lib/prepaid/can-take-hours";
 import { normalizePrepaidDeductionHours } from "@/lib/prepaid/hours";
 import { showPrepaidDeductionToast } from "@/lib/prepaidToast";
 import { buildContinuedEntryPatch } from "@/lib/timer/continue-entry";
+import { isLongSession } from "@/lib/timer/long-session";
 import type { TimerPrepaidChoiceInput as PrepaidChoiceInput } from "@/lib/timer/prepaid-choice";
 import { timerSaveKeys } from "@/lib/timer/save-key";
 import {
   beginStopClaim,
+  getLostStopClaim,
+  isLostClaimLanded,
   isOwnLandedStart,
   isStillStopTarget,
+  lostClaimVersionFor,
+  setLostStopClaim,
   startNeverLanded,
+  unseenPause,
 } from "@/lib/timer/web-session";
 import { trpc } from "@/providers/trpc-provider";
 import { useActivityPreferencesStore } from "@/stores/activityPreferencesStore";
@@ -39,6 +51,7 @@ import {
   enqueueOfflineStop,
   shouldQueueTimerWrites,
 } from "@/stores/offlineQueueStore";
+import { requestTimerStart } from "@/stores/pausedStartStore";
 import { isGenuinePause, useTimerStore } from "@/stores/timerStore";
 import {
   DescriptionAutocomplete,
@@ -84,6 +97,7 @@ export function TimerWidget({
   const { isEnabled: isModuleEnabled, isPlaceholder: modulesPlaceholder } =
     useModules();
   const utils = trpc.useUtils();
+  const { createClient } = useInlineClientCreate();
   const {
     isRunning,
     elapsedTime,
@@ -308,25 +322,25 @@ export function TimerWidget({
     onSuccess: () => {
       // Refresh the time list directly so a saved timer entry always shows up,
       // not only when the parent happens to refetch.
-      utils.time.list.invalidate();
+      void utils.time.list.invalidate();
       // Saldoen er lige ændret: uden dette forvælger næste postering et kort
       // ud fra en cachet saldo, der kan være brugt op.
-      utils.prepaid.invalidate();
+      void utils.prepaid.invalidate();
       // Opgavernes registrerede tid (kort/liste, #212)
-      utils.tasks.list.invalidate();
-      utils.tasks.listByStatus.invalidate();
-      utils.tasks.listForTime.invalidate();
+      void utils.tasks.list.invalidate();
+      void utils.tasks.listByStatus.invalidate();
+      void utils.tasks.listForTime.invalidate();
       onTimeEntrySaved();
     },
     onError: (error) => toast.error(error.message || t("widget.saveFailed")),
   });
   const updateMutation = trpc.time.update.useMutation({
     onSuccess: () => {
-      utils.time.list.invalidate();
+      void utils.time.list.invalidate();
       // Opgavernes registrerede tid (kort/liste, #212)
-      utils.tasks.list.invalidate();
-      utils.tasks.listByStatus.invalidate();
-      utils.tasks.listForTime.invalidate();
+      void utils.tasks.list.invalidate();
+      void utils.tasks.listByStatus.invalidate();
+      void utils.tasks.listForTime.invalidate();
       onTimeEntrySaved();
     },
     onError: (error) => toast.error(error.message || t("widget.updateFailed")),
@@ -349,24 +363,29 @@ export function TimerWidget({
 
   const handleSelectRecentEntry = (entry: RecentEntrySelection) => {
     const hours = parseFloat(entry.hours);
-    continueEntry({
-      entryId: entry.entryId,
-      projectId: entry.projectId || undefined,
-      clientId: entry.clientId || undefined,
-      description: entry.description,
-      hours,
-      activityTypeId: entry.activityTypeId ?? null,
-    });
-    if (entry.clientId) {
-      setSelectedClientId(entry.clientId);
-    }
-    toast.success(
-      t("widget.resumed", {
-        hours: hours.toLocaleString(toIntlLocale(locale), {
-          minimumFractionDigits: 1,
-          maximumFractionDigits: 1,
+    requestTimerStart(
+      () =>
+        continueEntry({
+          entryId: entry.entryId,
+          projectId: entry.projectId || undefined,
+          clientId: entry.clientId || undefined,
+          description: entry.description,
+          hours,
+          activityTypeId: entry.activityTypeId ?? null,
         }),
-      }),
+      () => {
+        if (entry.clientId) {
+          setSelectedClientId(entry.clientId);
+        }
+        toast.success(
+          t("widget.resumed", {
+            hours: hours.toLocaleString(toIntlLocale(locale), {
+              minimumFractionDigits: 1,
+              maximumFractionDigits: 1,
+            }),
+          }),
+        );
+      },
     );
   };
 
@@ -377,6 +396,15 @@ export function TimerWidget({
     }
     if (isRunning) {
       pauseTimer();
+      // The timer bar queues it. Without a bar the pause is sent from here.
+      if (
+        shouldQueueTimerWrites() &&
+        !window.dispatchEvent(
+          new Event("timer-sync-request", { cancelable: true }),
+        )
+      ) {
+        return;
+      }
       // Persist the pause — otherwise the server (and every other client)
       // still sees a running timer.
       const s = useTimerStore.getState();
@@ -395,8 +423,12 @@ export function TimerWidget({
           // Kun netop denne session må pauses (timer-sessioner)
           sessionId: s.sessionId ?? undefined,
         })
-        .catch(() => {
-          // Offline/hiccup: polling/SSE reconcile converges shortly after.
+        .catch((error) => {
+          // The sync hook queues the pause if the connection is gone. After
+          // any other error the next reconcile converges.
+          if (isNetworkError(error)) {
+            window.dispatchEvent(new Event("timer-sync-request"));
+          }
         });
     } else if (elapsedTime > 0 && useTimerStore.getState().sessionStartTime) {
       // Only a genuine paused session may be resumed — leftover elapsed
@@ -432,6 +464,20 @@ export function TimerWidget({
       return;
     }
 
+    // En timer, der måske er glemt, skal have sit sluttidspunkt tjekket i
+    // bjælkens gem-dialog. Uden bjælke gemmes den direkte som ellers.
+    if (
+      isLongSession(elapsedTime) &&
+      !window.dispatchEvent(
+        new CustomEvent("timer-stop-shortcut", {
+          cancelable: true,
+          detail: { clientId: selectedClientId },
+        }),
+      )
+    ) {
+      return;
+    }
+
     // Capture continuingEntryId before stopTimer clears it. Bindingen gælder
     // KUN så længe kunden er den samme som posteringen blev fortsat fra —
     // ellers ville et kundeskift undervejs overskrive den oprindelige kundes
@@ -443,10 +489,17 @@ export function TimerWidget({
         : null;
 
     // Offline (#703): stoppet lægges i offline-køen og claimes/gemmes med
-    // samme koreografi, når nettet er tilbage.
-    if (shouldQueueTimerWrites()) {
+    // samme koreografi, når nettet er tilbage. Også når claimet fik intet
+    // svar: `lostClaimVersion` lader afspilningen genkende det, hvis det landede.
+    const stopViaQueue = (lostClaimVersion?: number) => {
       if (entryIdToUpdate) {
-        toast.error(t("widget.offlineExisting"));
+        toast.error(
+          t(
+            lostClaimVersion === undefined
+              ? "widget.offlineExisting"
+              : "widget.stopOfflineExisting",
+          ),
+        );
         return;
       }
       const offline = useTimerStore.getState();
@@ -456,6 +509,9 @@ export function TimerWidget({
         sessionStartTime: offline.sessionStartTime,
         startTime: offline.startTime,
         sessionId: offline.sessionId,
+        // Et tidligere claim uden svar kan stadig være landet.
+        lostClaimVersion:
+          lostClaimVersion ?? lostClaimVersionFor(offline.sessionId),
         entry: {
           projectId: timerProjectId || undefined,
           clientId: selectedClientId || undefined,
@@ -473,13 +529,18 @@ export function TimerWidget({
           timerSessionId: offline.sessionId ?? undefined,
         },
       });
+      // Stoppet i køen ejer nu et claim, der måske landede.
+      setLostStopClaim(null);
       stopTimer();
       toast.success(
-        t("widget.savedOffline", { hours: offlineHours.toFixed(2) }),
+        t("widget.savedOffline", { hours: formatDecimalHours(offlineHours) }),
       );
       autoDecidedForRef.current = null;
       setUsePrepaid(false);
       setSelectedPackageId("");
+    };
+    if (shouldQueueTimerWrites()) {
+      stopViaQueue();
       return;
     }
 
@@ -487,20 +548,25 @@ export function TimerWidget({
     // desktop) can't also save this session — same choreography as
     // TimeTrackingBar.handleStop.
     let claimedVersion: number;
+    // Paused elsewhere, and this tab still counted: the time ends there
+    let pause: ReturnType<typeof unseenPause> = null;
     // Sessionens øjebliksbillede fra claimet (#785): posten gemmes på den
     // kunde/det projekt sessionen står på NU — ikke widgettens evt. forældede.
     let claimedSessionId: string | undefined;
+    // Stoppets id (#1340): post, confirm og cancel gælder netop dette claim.
+    let claimedStopId: string | undefined;
     let claimedProjectId: string | null = timerProjectId ?? null;
     let claimedClientId: string | null = selectedClientId || null;
     let stopPackageId =
       usePrepaid && selectedPackageId ? selectedPackageId : undefined;
+    let isAutoChoice = localChoiceRef.current === null && !serverChoice;
     // Stopmålet er sessionen ved klikket (#1333). Adopterer afstemningen en
     // anden session, mens et kald venter, må svaret hverken gemme dens tid
     // som målets eller nulstille den.
     const clicked = useTimerStore.getState();
     const stopTarget = {
       sessionId: clicked.sessionId,
-      sessionStartTime: clicked.sessionStartTime,
+      timerKey: clicked.timerKey,
     };
     const isStillTarget = (claimedSessionId?: string | null) => {
       const now = useTimerStore.getState();
@@ -510,6 +576,7 @@ export function TimerWidget({
         claimedSessionId === undefined ? now.sessionId : claimedSessionId,
       );
     };
+    let claimVersion: number | undefined;
     try {
       const serverState = await utils.timerSync.getState.fetch();
       if (!isStillTarget()) {
@@ -550,11 +617,34 @@ export function TimerWidget({
           return;
         }
       }
+      let expectedVersion = serverState?.version ?? 0;
+      // Et tidligere stop fik intet svar, men landede: frigiv vores eget
+      // claim, ellers afvises det nye som "stoppet et andet sted".
+      const lost = getLostStopClaim();
+      if (
+        lost &&
+        serverState &&
+        lost.sessionId === local.sessionId &&
+        isLostClaimLanded(lost, serverState)
+      ) {
+        const released = await cancelStopMutation.mutateAsync({
+          version: serverState.version,
+          source: "web",
+          sessionId: lost.sessionId ?? undefined,
+        });
+        expectedVersion = released.version ?? expectedVersion;
+        if (!isStillTarget()) {
+          toast.error(t("widget.stoppedElsewhere"));
+          return;
+        }
+      }
+      setLostStopClaim(null);
+      claimVersion = expectedVersion;
       const endClaim = beginStopClaim();
       let claim: Awaited<ReturnType<typeof claimForStopMutation.mutateAsync>>;
       try {
         claim = await claimForStopMutation.mutateAsync({
-          expectedVersion: serverState?.version ?? 0,
+          expectedVersion: claimVersion,
           source: "web",
           // Kun netop vores session må claimes (#788)
           sessionId: claimSessionId,
@@ -572,6 +662,7 @@ export function TimerWidget({
               version: claim.version,
               source: "web",
               sessionId: claim.sessionId ?? undefined,
+              stopId: claim.stopId,
             })
             .catch(() => {});
         }
@@ -589,11 +680,23 @@ export function TimerWidget({
           // Vores session er afsluttet et andet sted — drop den lokale kopi
           useTimerStore.getState().resetTimer();
         }
-        toast.error(t("widget.stoppedElsewhere"));
+        // En ny version alene (fx et heartbeat) er ikke et stop et andet sted
+        toast.error(
+          t(
+            claim.reason === "version_mismatch"
+              ? "widget.stopRejected"
+              : "widget.stoppedElsewhere",
+          ),
+        );
         return;
       }
       claimedVersion = claim.version;
+      const atClaim = useTimerStore.getState();
+      if (atClaim.isRunning) {
+        pause = unseenPause(claim.session, atClaim.startTime);
+      }
       claimedSessionId = claim.sessionId ?? undefined;
+      claimedStopId = claim.stopId;
       if (claim.session.projectId || claim.session.clientId) {
         claimedProjectId = claim.session.projectId;
         claimedClientId = claim.session.clientId;
@@ -608,6 +711,7 @@ export function TimerWidget({
         stopChoice.clientId === activeClientId &&
         !localChoicePendingRef.current
       ) {
+        isAutoChoice = false;
         stopPackageId =
           resolveTimerPrepaidSelection(
             stopChoice,
@@ -615,8 +719,21 @@ export function TimerWidget({
             availablePackages,
           )?.id ?? undefined;
       }
-    } catch {
-      toast.error(t("widget.stopFailed"));
+    } catch (error) {
+      if (!isStillTarget()) {
+        toast.error(t("widget.stoppedElsewhere"));
+      } else if (!gotNoServerReply(error)) {
+        toast.error(t("widget.stopRejected"));
+      } else {
+        if (entryIdToUpdate && claimVersion !== undefined) {
+          // Intet stop i køen: bjælkens sync frigiver claimet, hvis det landede.
+          setLostStopClaim({
+            sessionId: stopTarget.sessionId,
+            version: claimVersion,
+          });
+        }
+        stopViaQueue(claimVersion);
+      }
       return;
     }
 
@@ -625,7 +742,19 @@ export function TimerWidget({
     // (fx afvist af en regel), beholder brugeren timeren og tiden.
     const snapshot = useTimerStore.getState();
     if (!snapshot.sessionStartTime) return;
-    const hours = Math.max(0.01, snapshot.elapsedTime / 3600);
+    const sessionSeconds = pause?.seconds ?? snapshot.elapsedTime;
+    const hours = Math.max(0.01, sessionSeconds / 3600);
+    // Automatisk valg: nu kendes timerne, så tag et kort, der kan dække dem.
+    // Et kort, brugeren selv har valgt eller fravalgt, røres ikke.
+    if (stopPackageId && isAutoChoice) {
+      stopPackageId = resolveTimerPrepaidSelection(
+        null,
+        activeClientId,
+        availablePackages,
+        undefined,
+        hours,
+      )?.id;
+    }
     const entryDate = toLocalDateStr(new Date(snapshot.sessionStartTime));
     // Fall back to the project's name (or the client's) instead of a generic
     // "Timer entry" placeholder when the user didn't type anything.
@@ -647,8 +776,8 @@ export function TimerWidget({
               buildContinuedEntryPatch({
                 original,
                 continuingEntryHours: snapshot.continuingEntryHours ?? 0,
-                sessionSeconds: snapshot.elapsedTime,
-                endTime: new Date(),
+                sessionSeconds,
+                endTime: new Date(pause?.at ?? Date.now()),
               }),
             )
             .catch(() => null)
@@ -667,6 +796,7 @@ export function TimerWidget({
               : {}),
             fromTimer: true,
             timerSessionId: claimedSessionId,
+            stopId: claimedStopId,
           },
         });
         complianceWarnings = updated.complianceWarnings ?? [];
@@ -675,7 +805,9 @@ export function TimerWidget({
           .getState()
           .remember(claimedProjectId, snapshot.activityTypeId);
         toast.success(
-          t("widget.entryUpdated", { hours: continuedPatch.hours.toFixed(2) }),
+          t("widget.entryUpdated", {
+            hours: formatDecimalHours(continuedPatch.hours),
+          }),
         );
       } else {
         const created = await createMutation.mutateAsync({
@@ -690,13 +822,16 @@ export function TimerWidget({
           // Samme nøgle ved gentaget gem (tabt svar) → ingen dublet.
           clientEntryId: timerSaveKeys.keyFor(snapshot.sessionStartTime),
           timerSessionId: claimedSessionId,
+          stopId: claimedStopId,
         });
         complianceWarnings = created.complianceWarnings ?? [];
         useActivityPreferencesStore
           .getState()
           .remember(claimedProjectId, snapshot.activityTypeId);
         if (!showPrepaidDeductionToast(created.prepaidDeduction)) {
-          toast.success(t("widget.entrySaved", { hours: hours.toFixed(2) }));
+          toast.success(
+            t("widget.entrySaved", { hours: formatDecimalHours(hours) }),
+          );
         }
       }
     } catch {
@@ -704,7 +839,7 @@ export function TimerWidget({
       // kører videre på serveren, og lad brugeren prøve igen
       toast.error(
         t("widget.notSaved", {
-          hours: hours.toFixed(2),
+          hours: formatDecimalHours(hours),
           description: savedDescription,
         }),
         { duration: 15000 },
@@ -714,6 +849,7 @@ export function TimerWidget({
           version: claimedVersion,
           source: "web",
           sessionId: claimedSessionId,
+          stopId: claimedStopId,
         })
         .then((res) => {
           // Posten blev gemt alligevel (tabt svar): sessionen er slut (#783)
@@ -741,6 +877,7 @@ export function TimerWidget({
         version: claimedVersion,
         source: "web",
         sessionId: claimedSessionId,
+        stopId: claimedStopId,
       })
       .catch(() => {
         // Cron clears a stale stopping-intent within 5 min; reconcile follows.
@@ -762,6 +899,7 @@ export function TimerWidget({
           {/* Client Selection — always shown */}
           <ClientSearchCombobox
             clients={clients}
+            onCreate={createClient}
             value={selectedClientId}
             onChange={setSelectedClientId}
             disabled={isRunning || pausedWithTime}
@@ -926,7 +1064,7 @@ export function TimerWidget({
                               return rounded > currentHours ? (
                                 <p className="text-xs text-brand-600 dark:text-brand-400 mt-1">
                                   {t("widget.roundedTo", {
-                                    hours: rounded.toFixed(2),
+                                    hours: formatDecimalHours(rounded),
                                     minutes: clipMinutes,
                                   })}
                                 </p>
@@ -951,7 +1089,7 @@ export function TimerWidget({
                           return (
                             <div className="pt-2 border-t border-brand-200 dark:border-brand-600 text-xs text-brand-700 dark:text-brand-300">
                               {t.rich("widget.afterThisEntry", {
-                                hours: afterDeduction.toFixed(2),
+                                hours: formatDecimalHours(afterDeduction),
                                 b: (chunks) => (
                                   <span className="font-semibold">
                                     {chunks}

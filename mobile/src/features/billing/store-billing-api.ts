@@ -1,21 +1,7 @@
-import type { RouterInputs, RouterOutputs } from '~/api/app-router';
+import type { RouterInputs } from '~/api/app-router';
 import { useQuery } from '@tanstack/react-query';
 import { trpcClient } from '~/lib/api';
 import { queryClient } from '~/lib/api/provider';
-
-// ---------------------------------------------------------------------------
-// LOKALE TYPER for tRPC-routeren `storeBilling`.
-//
-// Routeren ligger på web's gren feat/store-billing og er endnu ikke i web's main, som CI
-// typechecker appen imod (`~/api/app-router`). Typerne her følger serverens faktiske form
-// (storeBilling.ts og store-billing/state.ts, 23/10-2026). `StoreBillingServerCheck` nederst
-// sammenligner dem med serverens rigtige typer, så snart AppRouter har `storeBilling`.
-//
-// Når web's main har routeren: slet typerne og `StoreBillingClient` herunder, brug
-// `RouterOutputs['storeBilling']['config']` og kald `trpc.storeBilling.*` direkte.
-// Query-nøglen er allerede tRPC's format, så `utils.storeBilling.invalidate()` rammer de
-// samme queries.
-// ---------------------------------------------------------------------------
 
 export type StorePlatform = 'ios' | 'android';
 export type StorePlanTier = 'privat' | 'solo';
@@ -45,9 +31,10 @@ export type StoreSubscription = {
 };
 
 /** Hvorfor kontoen ikke kan købe i appen. `null`, når `canPurchase` er true. */
-export type PurchaseBlockedReason = 'disabled' | 'not_owner' | 'multi_member' | 'web_subscription' | 'other_organization';
+export type PurchaseBlockedReason = 'disabled' | 'not_owner' | 'multi_member' | 'web_subscription' | 'other_organization' | 'store_suspended';
 
 export type StoreBillingConfig = {
+  revenueCatUserId?: string | null;
   enabled: boolean;
   accountToken: string;
   products: StoreProduct[];
@@ -57,39 +44,13 @@ export type StoreBillingConfig = {
   purchaseBlockedReason: PurchaseBlockedReason | null;
 };
 
-type StoreBillingClient = {
-  storeBilling: {
-    config: { query: () => Promise<StoreBillingConfig> };
-    verifyApple: { mutate: (input: { signedTransaction: string }) => Promise<StoreSubscription> };
-    verifyGoogle: { mutate: (input: { productId: string; purchaseToken: string }) => Promise<StoreSubscription> };
-  };
-};
-
-export const storeBillingApi = (trpcClient as unknown as StoreBillingClient).storeBilling;
-
-type ServerOutputs = RouterOutputs extends { storeBilling: infer O } ? O : never;
-type ServerInputs = RouterInputs extends { storeBilling: infer I } ? I : never;
-type Assignable<A, B> = [A] extends [B] ? true : false;
-type Expect<T extends true> = T;
-
-/**
- * Typefejl her betyder, at de lokale typer ikke længere passer til serverens. Uden
- * `storeBilling` i AppRouter (web's main i dag) er tjekket tomt og altid sandt.
- */
-export type StoreBillingServerCheck = Expect<
-  [ServerOutputs] extends [never]
-    ? true
-    : Assignable<ServerOutputs, {
-      config: StoreBillingConfig;
-      verifyApple: StoreSubscription;
-      verifyGoogle: StoreSubscription;
-    }> extends true
-      ? Assignable<
-        { verifyApple: { signedTransaction: string }; verifyGoogle: { productId: string; purchaseToken: string } },
-        Pick<ServerInputs, 'verifyApple' | 'verifyGoogle'>
-      >
-      : false
->;
+// Additive input while CI still shares the router types from the previous web release.
+export function fetchBillingConfig(): Promise<StoreBillingConfig> {
+  type Input = RouterInputs['storeBilling']['config'];
+  type Result = StoreBillingConfig & ([Input] extends [void] ? unknown : { revenueCatUserId: string | null });
+  const result: Promise<Result> = trpcClient.storeBilling.config.query({ revenueCat: true } as Input & { revenueCat: true });
+  return result;
+}
 
 /** Samme nøgleformat som tRPC's egne queries (`[[router, procedure], { type }]`). */
 export const STORE_BILLING_CONFIG_KEY = [['storeBilling', 'config'], { type: 'query' }] as const;
@@ -98,7 +59,7 @@ export const STORE_BILLING_CONFIG_KEY = [['storeBilling', 'config'], { type: 'qu
 export function useStoreBillingConfig(active = true) {
   return useQuery({
     queryKey: STORE_BILLING_CONFIG_KEY,
-    queryFn: () => storeBillingApi.config.query(),
+    queryFn: fetchBillingConfig,
     enabled: active,
     retry: 1,
   });

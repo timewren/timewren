@@ -12,7 +12,7 @@
 // `import type`, `export type` and dynamic `import()` are not followed: they
 // are erased, or load in their own chunk on demand.
 //
-//   node scripts/perf/client-graph.mjs            checks the marketing routes
+//   node scripts/perf/client-graph.mjs            checks the marketing, app and form routes
 //   node scripts/perf/client-graph.mjs --list     also prints the client files
 import { existsSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
@@ -61,15 +61,57 @@ export const MARKETING_ROUTES = {
 };
 
 /**
- * Modules that carry whole catalogs, all languages at once. A marketing
- * client component gets its texts as props from the server
+ * Routes that use the synchronous text helpers in the browser: the signed-in
+ * app, the portal and the public pages with a form. They may load the helpers,
+ * but not the catalogs: `#i18n/text-catalogs` gives them the page's language.
+ */
+export const APP_ROUTES = {
+  "app /dashboard": [
+    "src/app/(app)/dashboard/layout.tsx",
+    "src/app/(app)/dashboard/page.tsx",
+  ],
+  "app /dashboard/enterprise/reports": [
+    "src/app/(app)/dashboard/layout.tsx",
+    "src/app/(app)/dashboard/enterprise/reports/page.tsx",
+  ],
+  "app /admin": [
+    "src/app/(app)/admin/layout.tsx",
+    "src/app/(app)/admin/page.tsx",
+  ],
+  "app /portal": [
+    "src/app/(app)/portal/layout.tsx",
+    "src/app/(app)/portal/page.tsx",
+  ],
+  "timetrack /contact": [
+    "src/app/(marketing)/layout.tsx",
+    "src/app/(marketing)/contact/page.tsx",
+  ],
+  "timetrack /minutter-til-timer": [
+    "src/app/(marketing)/layout.tsx",
+    "src/app/(marketing)/minutter-til-timer/page.tsx",
+  ],
+};
+
+/**
+ * Modules that carry whole catalogs, all languages at once, and the JSON files
+ * behind `syncT` and `sharedT`.
+ */
+export const CATALOG_MODULES = [
+  /^src\/i18n\/catalogs\//,
+  /^src\/i18n\/messages\/(static|load)\.ts$/,
+  /^src\/i18n\/messages\/[^/]+\/(serverSync|enterpriseReports|shared\w+)\.json$/,
+  /^src\/i18n\/(server-text|static-catalog|server|text-catalogs\/server)\.ts$/,
+];
+
+/**
+ * The marketing front pages leave the synchronous helpers out as well: a
+ * client component there gets its texts as props from the server
  * (MarketingIntlProvider) instead.
  */
 export const FORBIDDEN_IN_CLIENT = [
-  /^src\/i18n\/catalogs\//,
-  /^src\/i18n\/messages\/(static|load)\.ts$/,
+  ...CATALOG_MODULES,
   /^src\/i18n\/messages\/[^/]+\/[^/]+\.json$/,
-  /^src\/i18n\/(sync-text|shared-text|server-text|static-catalog|server)\.ts$/,
+  /^src\/i18n\/(sync-text|shared-text)\.ts$/,
 ];
 
 const EXTENSIONS = [".tsx", ".ts", ".jsx", ".js", ".mjs", ".json"];
@@ -84,8 +126,19 @@ function resolveFile(base) {
   return null;
 }
 
+const packageImports = JSON.parse(
+  readFileSync(path.join(root, "package.json"), "utf8"),
+).imports;
+
 /** Resolves an import inside src/, or null for packages. */
-export function resolveImport(specifier, fromFile) {
+export function resolveImport(specifier, fromFile, inClient = false) {
+  if (specifier.startsWith("#")) {
+    const target = packageImports[specifier];
+    if (!target) return null;
+    return resolveFile(
+      path.join(root, (inClient && target.browser) || target.default),
+    );
+  }
   if (specifier.startsWith("@/")) {
     return resolveFile(path.join(src, specifier.slice(2)));
   }
@@ -164,7 +217,7 @@ export function clientGraph(
       seenServer.add(file);
     }
     for (const spec of staticImports(code)) {
-      const next = resolveImport(spec, file);
+      const next = resolveImport(spec, file, nowClient);
       if (next)
         queue.push({
           file: next,
@@ -181,14 +234,17 @@ const rel = (f) => path.relative(root, f).split(path.sep).join("/");
 /**
  * Forbidden client files per route: [{ route, file, chain }].
  * @param {Record<string, Array<string | { file: string, client?: boolean }>>} [routes]
- * @param {{ readFile?: (file: string) => string }} [options]
+ * @param {{ readFile?: (file: string) => string, forbidden?: RegExp[] }} [options]
  */
-export function findViolations(routes = MARKETING_ROUTES, options = {}) {
+export function findViolations(
+  routes = MARKETING_ROUTES,
+  { forbidden = FORBIDDEN_IN_CLIENT, ...options } = {},
+) {
   const violations = [];
   for (const [route, entries] of Object.entries(routes)) {
     for (const [file, chain] of clientGraph(entries, options)) {
       const r = rel(file);
-      if (FORBIDDEN_IN_CLIENT.some((re) => re.test(r))) {
+      if (forbidden.some((re) => re.test(r))) {
         violations.push({ route, file: r, chain: chain.map(rel) });
       }
     }
@@ -201,13 +257,19 @@ if (
   path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)
 ) {
   if (process.argv.includes("--list")) {
-    for (const [route, entries] of Object.entries(MARKETING_ROUTES)) {
+    for (const [route, entries] of Object.entries({
+      ...MARKETING_ROUTES,
+      ...APP_ROUTES,
+    })) {
       const files = [...clientGraph(entries).keys()].map(rel).sort();
       console.log(`${route}: ${files.length} client files`);
       for (const f of files) console.log(`  ${f}`);
     }
   }
-  const violations = findViolations();
+  const violations = [
+    ...findViolations(),
+    ...findViolations(APP_ROUTES, { forbidden: CATALOG_MODULES }),
+  ];
   // One line per route and module family is enough to find the culprit.
   const shown = new Set();
   for (const v of violations) {
@@ -219,9 +281,9 @@ if (
   }
   if (violations.length) {
     console.error(
-      `\nclient-graph: ${violations.length} catalog module(s) reach marketing client JS. Give the client component its texts as props, or move the constant it needs into a module without i18n imports (#1293).`,
+      `\nclient-graph: ${violations.length} catalog module(s) reach client JS. On a marketing page, give the client component its texts as props or move the constant it needs into a module without i18n imports (#1293). In the app, read texts with useTranslations, syncT or sharedT.`,
     );
     process.exit(1);
   }
-  console.log("client-graph: no text catalogs in marketing client JS");
+  console.log("client-graph: no text catalogs in client JS");
 }

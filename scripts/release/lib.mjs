@@ -32,6 +32,24 @@ export function compareVersions(a, b) {
   return a.prerelease < b.prerelease ? -1 : 1;
 }
 
+/**
+ * The newest stable version among image or Git tags that is older than
+ * `version` (or the newest of all). Null when there is none.
+ *
+ * @param {string[]} tags
+ * @param {string} [version]
+ * @returns {string | null}
+ */
+export function previousRelease(tags, version) {
+  const limit = version ? parseVersion(version) : null;
+  const older = tags
+    .map(parseVersion)
+    .filter((v) => v && !v.prerelease)
+    .filter((v) => !limit || compareVersions(v, limit) < 0)
+    .sort(compareVersions);
+  return older.length ? formatVersion(older[older.length - 1]) : null;
+}
+
 const BUMP_ORDER = ["none", "patch", "minor", "major"];
 
 export function maxBump(...bumps) {
@@ -142,6 +160,52 @@ export function applyBump(current, bump) {
 }
 
 /**
+ * GitHub release notes for `version`: every changelog section after `since`, so
+ * someone who skips versions sees all of them. Breaking and Migration come
+ * first. Without `since` only the section of `version` is used.
+ *
+ * @param {string} changelog
+ * @param {{ version: string, since?: string | null }} options
+ * @returns {string}
+ */
+export function releaseNotes(changelog, { version, since = null }) {
+  const target = parseVersion(version);
+  const after = since ? parseVersion(since) : null;
+  if (!target) throw new Error(`"${version}" is not a version.`);
+  const important = { Breaking: [], Migration: [] };
+  const rest = [];
+  for (const part of changelog.split(/^(?=## \[)/m)) {
+    const title = /^## \[([^\]]+)\]/.exec(part)?.[1];
+    const v = title ? parseVersion(title) : null;
+    if (!v || compareVersions(v, target) > 0) continue;
+    if (after ? compareVersions(v, after) <= 0 : compareVersions(v, target))
+      continue;
+    const [, ...groups] = part.split(/^(?=### )/m);
+    const other = [];
+    for (const group of groups) {
+      const name = group.slice(4, group.indexOf("\n")).trim();
+      const body = group.slice(group.indexOf("\n")).trim();
+      if (!body) continue;
+      if (name in important) important[name].push(`**${title}**\n\n${body}`);
+      else other.push(`### ${name}\n\n${body}`);
+    }
+    if (other.length > 0) rest.push(`## ${title}`, ...other);
+  }
+  const first = Object.entries(important)
+    .filter(([, bodies]) => bodies.length > 0)
+    .map(([name, bodies]) => `## ${name}\n\n${bodies.join("\n\n")}`);
+  if (first.length === 0 && rest.length === 0)
+    throw new Error(`CHANGELOG.md has no section [${formatVersion(target)}].`);
+  return `${[...first, ...rest].join("\n\n")}\n`;
+}
+
+/**
+ * Changelog entries that a self-hosted instance never sees start with
+ * "Cloud:" (TimeTrack Cloud or TimeWren Cloud) or "Website:" (the marketing sites).
+ */
+const NOT_SELF_HOSTED = /^(Cloud|Website):/;
+
+/**
  * Release consistency rules (npm run release:check). Returns a list of
  * problems; empty means consistent.
  *   pkgVersion: version from package.json
@@ -202,6 +266,17 @@ export function checkRelease({
   }
 
   const released = parsed.filter(isReleased);
+  // Only the newest release: older ones are history.
+  const newest = released[0];
+  if (newest && newest.version.patch > 0) {
+    const features = (newest.groups.Added ?? []).filter(
+      (entry) => !NOT_SELF_HOSTED.test(entry),
+    );
+    if (features.length > 0)
+      problems.push(
+        `CHANGELOG.md section [${newest.title}] is a patch release, but adds ${features.length} feature(s) that are not marked "Cloud:" or "Website:". Release a new minor version instead.`,
+      );
+  }
   const pkg = formatVersion(version);
   if (released.length === 0) {
     if (pkg !== firstVersion)

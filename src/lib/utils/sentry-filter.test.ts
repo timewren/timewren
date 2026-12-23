@@ -3,10 +3,12 @@ import { TRPCClientError } from "@trpc/client";
 import { describe, expect, it } from "vitest";
 
 import {
+  redactExtensionTokenUrl,
   shouldDropLocalhostEvent,
   shouldDropMalformedRouterStateEvent,
   shouldDropThirdPartyScriptEvent,
   shouldDropUnhandledTrpcRejection,
+  withoutExtensionTokens,
   withoutRequestBody,
 } from "@/lib/utils/sentry-filter";
 
@@ -180,6 +182,109 @@ describe("withoutRequestBody", () => {
     const original = { request: { method: "GET" } } as Event;
 
     expect(withoutRequestBody(original)).toBe(original);
+  });
+});
+
+describe("withoutExtensionTokens (#1303)", () => {
+  const input = encodeURIComponent(
+    JSON.stringify({ json: { token: "tt_ext_hemmelig" } }),
+  );
+
+  it("redacts input on extension tRPC GETs, also in batches", () => {
+    expect(
+      redactExtensionTokenUrl(
+        `https://timetrack.dk/api/trpc/extension.getTimerState?input=${input}`,
+      ),
+    ).toBe(
+      "https://timetrack.dk/api/trpc/extension.getTimerState?input=%5Bredacted%5D",
+    );
+    const batch = redactExtensionTokenUrl(
+      `/api/trpc/timer.get,extension.getTimeEntries?batch=1&input=${input}`,
+    );
+    expect(batch).not.toContain("hemmelig");
+    expect(batch).toContain("batch=1");
+  });
+
+  it("redacts token on the extension shape proxy", () => {
+    expect(
+      redactExtensionTokenUrl(
+        "https://timetrack.dk/api/shapes/ext/timer?offset=-1&token=tt_ext_hemmelig",
+      ),
+    ).toBe(
+      "https://timetrack.dk/api/shapes/ext/timer?offset=-1&token=%5Bredacted%5D",
+    );
+  });
+
+  it("leaves other URLs alone", () => {
+    const url = `https://timetrack.dk/api/trpc/timer.get?input=${input}`;
+    expect(redactExtensionTokenUrl(url)).toBe(url);
+    expect(redactExtensionTokenUrl("/api/trpc/extension.x")).toBe(
+      "/api/trpc/extension.x",
+    );
+  });
+
+  it("cleans request url, query_string and breadcrumbs", () => {
+    const filtered = withoutExtensionTokens({
+      request: {
+        url: `https://timetrack.dk/api/trpc/extension.getTimerState?input=${input}`,
+        query_string: `input=${input}`,
+      },
+      breadcrumbs: [
+        {
+          category: "fetch",
+          data: { url: `/api/trpc/extension.a?input=${input}` },
+        },
+        { category: "console", message: "ok" },
+      ],
+    } as Event);
+    expect(JSON.stringify(filtered)).not.toContain("hemmelig");
+    expect(filtered.request?.query_string).toBe("input=%5Bredacted%5D");
+    expect(filtered.breadcrumbs?.[1]).toEqual({
+      category: "console",
+      message: "ok",
+    });
+  });
+
+  it("cleans query_string given as an object or a list of pairs", () => {
+    const raw = JSON.stringify({ json: { token: "tt_ext_hemmelig" } });
+    const url = "https://timetrack.dk/api/trpc/extension.getTimerState";
+    const asObject = withoutExtensionTokens({
+      request: { url, query_string: { input: raw, batch: "1" } },
+    } as Event);
+    expect(asObject.request?.query_string).toEqual({
+      input: "[redacted]",
+      batch: "1",
+    });
+    const asPairs = withoutExtensionTokens({
+      request: {
+        url: `${url}?input=x`,
+        query_string: [
+          ["batch", "1"],
+          ["input", raw],
+        ],
+      },
+    } as Event);
+    expect(asPairs.request?.query_string).toEqual([
+      ["batch", "1"],
+      ["input", "[redacted]"],
+    ]);
+    expect(JSON.stringify([asObject, asPairs])).not.toContain("hemmelig");
+
+    // Andre stier røres ikke, heller ikke i objektform.
+    const other = {
+      request: {
+        url: "https://timetrack.dk/api/trpc/timer.get",
+        query_string: { input: raw },
+      },
+    } as Event;
+    expect(withoutExtensionTokens(other)).toBe(other);
+  });
+
+  it("returns the same event when there is nothing to redact", () => {
+    const original = {
+      request: { url: "https://timetrack.dk/api/trpc/timer.get" },
+    } as Event;
+    expect(withoutExtensionTokens(original)).toBe(original);
   });
 });
 

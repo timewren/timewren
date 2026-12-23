@@ -26,7 +26,7 @@ export default function EmailReviewPage() {
 
   const updateMatchMutation = trpc.emailTasks.updateCustomerMatch.useMutation({
     onSuccess: () => {
-      utils.emailTasks.getTasksNeedingReview.invalidate();
+      void utils.emailTasks.getTasksNeedingReview.invalidate();
       toast.success(t("clientUpdated"));
     },
     onError: (error) => {

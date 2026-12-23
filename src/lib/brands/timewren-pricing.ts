@@ -96,6 +96,19 @@ export const PRICE_CURRENCIES: readonly Currency[] = CURRENCIES.filter(
   (c) => c === "EUR",
 );
 
+/** Laveste månedspris for en betalt plan, som {from} i teksterne. */
+export function lowestMonthlyPrice(locale: Locale): string {
+  return formatPrice(
+    locale,
+    "EUR",
+    Math.min(
+      ...timewrenPlans()
+        .filter((p) => p.tier !== "free")
+        .map((p) => p.monthly.EUR),
+    ),
+  );
+}
+
 export function formatPrice(
   locale: Locale,
   currency: Currency,

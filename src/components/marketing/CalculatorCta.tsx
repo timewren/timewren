@@ -4,6 +4,7 @@ import { useTranslations } from "next-intl";
 import { useContext } from "react";
 import { appLinkHref } from "@/lib/config";
 import type { Calculator } from "@/lib/marketing/calculator-source";
+import { CampaignLink } from "./CampaignLink";
 import { mk } from "./mk";
 import { UsedToolContext } from "./ToolUsageTracker";
 
@@ -20,13 +21,14 @@ function SignupLink({ tool }: { tool: Calculator }) {
       <p className="max-w-[52ch] text-base leading-relaxed text-tt-blaek">
         {t(tool)}
       </p>
-      <a
+      <CampaignLink
+        data-signup-location="calculator_result"
         data-calculator-result=""
         href={appLinkHref(`/register?kilde=${tool}`)}
         className={mk.btnSecondary}
       >
         {t("register")}
-      </a>
+      </CampaignLink>
     </div>
   );
 }

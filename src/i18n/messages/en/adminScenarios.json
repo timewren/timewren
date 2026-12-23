@@ -1,0 +1,33 @@
+{
+  "vsBaseline": "vs baseline",
+  "intro": "Baseline: <b>{customers} active customers</b> · <b>{arpu}/mo ARPU</b> · <b>{churn}% monthly churn</b> — taken from your current finance status.",
+  "assumptions": "Assumptions",
+  "slider": {
+    "priceChange": "Price change",
+    "newArpu": "New ARPU: {amount}",
+    "churnChange": "Churn change",
+    "newChurn": "New monthly churn: {percent}%",
+    "newCustomers": "New customers / month",
+    "horizon": "Horizon",
+    "percentagePoints": "pp",
+    "months": "mo"
+  },
+  "kpi": {
+    "mrr": "MRR in {months}mo",
+    "arr": "ARR in {months}mo",
+    "customers": "Customers in {months}mo",
+    "cumulativeRevenue": "Cum. revenue 12mo"
+  },
+  "chart": {
+    "title": "MRR development (baseline vs scenario)",
+    "ariaLabel": "MRR development chart",
+    "baseline": "Baseline",
+    "scenario": "Scenario"
+  },
+  "summary": {
+    "title": "Summary",
+    "start": "Starting point: {customers} customers · {mrr} MRR",
+    "after": "After {months} mo: <b>{customers} customers</b> · <b>{mrr} MRR</b>",
+    "difference": "Difference from baseline: {delta} MRR"
+  }
+}

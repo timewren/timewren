@@ -11,6 +11,7 @@ import { activeDemoCurrency, DEMO_CURRENCY } from "@/lib/demo/demo-mode";
 import { runWithOwnerCurrency } from "@/lib/demo/server-currency";
 import { formatCurrency, toLocalDateStr } from "@/lib/format";
 import type { ReportTemplateConfig } from "@/lib/reports/config-schema";
+import { currentReportVisibility } from "@/lib/reports/current-visibility";
 import { resolveDateRange } from "@/lib/reports/date-range";
 import { aggregateReport, loadReportEntries } from "@/lib/reports/query";
 import { tokenLookup } from "@/lib/security/token-hash";
@@ -78,6 +79,8 @@ export default async function PublicReportPage({
     ),
   });
   if (!share) notFound();
+  const visibility = await currentReportVisibility(db, share);
+  if (!visibility) notFound();
 
   const config = share.config as ReportTemplateConfig;
 
@@ -93,7 +96,7 @@ export default async function PublicReportPage({
     userId: share.userId,
     organizationId: share.organizationId,
     config,
-    restrictToOwnEntries: share.restrictToOwnEntries,
+    restrictToOwnEntries: visibility.restrictToOwnEntries,
   });
 
   // Loft (samme som eksport): en rullende config over årevis af data må

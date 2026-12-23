@@ -191,6 +191,7 @@
       "importN": "Importér {count} medarbejdere",
       "created": "{count} medarbejdere oprettet",
       "createdSkipped": "{count} medarbejdere oprettet · {skipped} sprunget over (findes allerede)",
+      "invited": "{count, plural, one {# person har allerede en konto og har fået en invitation på mail. Kør importen igen, når invitationen er accepteret, så oprettes medarbejderprofilen:} other {# personer har allerede en konto og har fået en invitation på mail. Kør importen igen, når invitationerne er accepteret, så oprettes medarbejderprofilerne:}}",
       "goToOverview": "Gå til medarbejderoversigten"
     }
   },
@@ -326,7 +327,7 @@
     "colRest24": "24 t ugehvile",
     "colAbsenceDays": "Fraværsdage",
     "colStatus": "Status",
-    "hoursPerWeekShort": "{hours}t/uge",
+    "hoursPerWeekShort": "{hours} t/uge",
     "statusExempt": "Undtaget",
     "violationsInPeriod": "Overtrædelser og advarsler i perioden ({count})",
     "tblDate": "Dato",

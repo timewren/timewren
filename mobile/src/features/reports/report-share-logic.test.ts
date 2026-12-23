@@ -26,6 +26,7 @@ function link(over: Partial<ShareLink> = {}): ShareLink {
     lockedDates: true,
     viewCount: 0,
     url: 'https://app.timetrack.dk/r/abc',
+    createdBy: null,
     createdAt: new Date('2026-10-01T09:00:00.000Z'),
     lastViewedAt: null,
     ...over,

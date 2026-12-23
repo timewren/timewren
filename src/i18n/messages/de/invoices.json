@@ -193,7 +193,7 @@
     "entryMeta": "{date} • {hours} Stunden",
     "amountKr": "{amount} DKK",
     "selectedOf": "Ausgewählt ({selected} von {total})",
-    "totalAmount": "Gesamtbetrag",
+    "totalAmount": "Nicht abgerechnet gesamt",
     "creating": "Wird erstellt…",
     "create": "Rechnung erstellen"
   },

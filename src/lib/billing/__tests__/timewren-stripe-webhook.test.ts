@@ -181,6 +181,7 @@ let deps: TimewrenWebhookDeps & {
   previewNextInvoiceAmount: ReturnType<typeof vi.fn>;
   retrieveSubscription: ReturnType<typeof vi.fn>;
   retrieveInvoice: ReturnType<typeof vi.fn>;
+  cancelSubscription: ReturnType<typeof vi.fn>;
 };
 
 beforeEach(() => {
@@ -208,6 +209,7 @@ beforeEach(() => {
     readSyncStartedAt: async () => "2027-01-10 12:00:00",
     withSubscriptionLock: (_id, _orgId, fn) => fn(deps.db),
     retrieveSubscription: vi.fn(async () => current),
+    cancelSubscription: vi.fn(async () => undefined),
     retrieveInvoice: vi.fn(
       async (id: string) =>
         ({ id, status: "open", amount_due: 1375 }) as Stripe.Invoice,
@@ -652,6 +654,52 @@ describe("TimeWren Stripe-webhook", () => {
     });
     expect(state.updates).toHaveLength(0);
     expect(state.inserts).toHaveLength(0);
+    expect(deps.cancelSubscription).not.toHaveBeenCalled();
+  });
+
+  it("slettet organisation: et løbende abonnement opsiges i Stripe, intet skrives", async () => {
+    state.org = undefined;
+    const res = await handleTimewrenStripeEvent(
+      event("checkout.session.completed", {
+        id: "cs_1",
+        mode: "subscription",
+        subscription: "sub_tw_1",
+        metadata: { brand: "timewren", organizationId: "org_tw_1" },
+      } as unknown as Stripe.Checkout.Session),
+      deps,
+    );
+    expect(res).toEqual({
+      outcome: "rejected",
+      reason: "organization-deleted",
+    });
+    expect(deps.cancelSubscription).toHaveBeenCalledWith("sub_tw_1");
+    expect(state.updates).toHaveLength(0);
+    expect(state.inserts).toHaveLength(0);
+  });
+
+  it("slettet organisation: et allerede opsagt abonnement røres ikke", async () => {
+    state.org = undefined;
+    current = { ...current, status: "canceled" } as Stripe.Subscription;
+    const res = await handleTimewrenStripeEvent(
+      event("customer.subscription.deleted", current),
+      deps,
+    );
+    expect(res).toEqual({
+      outcome: "rejected",
+      reason: "organization-deleted",
+    });
+    expect(deps.cancelSubscription).not.toHaveBeenCalled();
+  });
+
+  it("slettet organisation: fejler opsigelsen, kastes fejlen, så Stripe genleverer", async () => {
+    state.org = undefined;
+    deps.cancelSubscription.mockRejectedValueOnce(new Error("503"));
+    await expect(
+      handleTimewrenStripeEvent(
+        event("customer.subscription.updated", current),
+        deps,
+      ),
+    ).rejects.toThrow("503");
   });
 
   it("afviser, når abonnementets metadata.brand ikke er timewren", async () => {

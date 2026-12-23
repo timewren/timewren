@@ -16,14 +16,17 @@ import { appVersionAttributes } from "@/lib/pwa/version";
 
 const schibsted = Schibsted_Grotesk({
   variable: "--font-schibsted",
-  // latin-ext til pl, cs, tr og fi; browseren henter kun filen, når en side bruger tegnene (unicode-range).
-  subsets: ["latin", "latin-ext"],
+  // `subsets` styrer kun preload. latin-ext (pl, cs, tr og fi) er stadig med i
+  // CSS'en, og browseren henter filen, når en side bruger tegnene (unicode-range).
+  subsets: ["latin"],
   weight: ["400", "500", "600", "700"],
   display: "swap",
 });
 
-// Mono kun til kode (API-docs), ikke til tal og priser (docs/BRAND.md).
+// Mono kun til kode (API-docs), ikke til tal og priser (docs/BRAND.md). Hentes
+// først, når en side bruger den.
 const geistMono = Geist_Mono({
+  preload: false,
   variable: "--font-geist-mono",
   subsets: ["latin"],
 });
@@ -168,7 +171,7 @@ export function DocumentLayout({
           <style
             // biome-ignore lint/security/noDangerouslySetInnerHtml: kun hex-værdier fra brand-config
             dangerouslySetInnerHTML={{
-              __html: `:root{--tt-gran:${colors.primary};--tt-gran-moerk:${colors.primaryDark};--tt-gran-lys:${colors.primaryLight};--tt-fokus:${colors.primary}}`,
+              __html: `:root{--tt-gran:${colors.primary};--tt-gran-moerk:${colors.primaryDark};--tt-gran-lys:${colors.primaryLight};--tt-fokus:${colors.primary};--brand-panel:${colors.primary}}`,
             }}
           />
         )}

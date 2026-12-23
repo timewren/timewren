@@ -10,6 +10,7 @@ import { InlineSpinner } from "@/components/ui/LoadingScreen";
 import { toIntlLocale } from "@/i18n/format-locale";
 import { translateScope } from "@/lib/auth/mcp-oauth-query";
 import { trpc } from "@/providers/trpc-provider";
+import { AiActivityList } from "./AiActivityList";
 
 function fmtDate(
   value: Date | string | null | undefined,
@@ -36,7 +37,7 @@ export function ConnectedAiAppsSection() {
   const [confirmId, setConfirmId] = useState<string | null>(null);
   const revoke = trpc.connectedApps.revoke.useMutation({
     onSuccess: () => {
-      utils.connectedApps.list.invalidate();
+      void utils.connectedApps.list.invalidate();
       toast.success(t("revoked"));
     },
     onError: (err) => toast.error(err.message),
@@ -120,6 +121,8 @@ export function ConnectedAiAppsSection() {
           <p className="text-sm">{t("none")}</p>
         </div>
       )}
+
+      <AiActivityList />
 
       <ConfirmDialog
         isOpen={confirmId !== null}

@@ -1,5 +1,5 @@
 import { type SQL, sql } from "drizzle-orm";
-import { timerStates } from "@/lib/db/schema";
+import { timerSessions, timerStates } from "@/lib/db/schema";
 
 /**
  * "Rammer skrivningen den session, klienten tror den rammer?" (A7 M1/M3/S2).
@@ -37,6 +37,17 @@ export function isSameSessionStart(
 export function expectedStartSql(expectedStartTime: number): SQL {
   const iso = new Date(expectedStartTime).toISOString();
   return sql`(${timerStates.startTime} IS NOT NULL AND abs(extract(epoch from (${timerStates.startTime} - (${iso}::timestamptz AT TIME ZONE 'UTC')))) <= ${sql.raw(String(SESSION_MATCH_TOLERANCE_SECONDS))})`;
+}
+
+/**
+ * Rækkens start ELLER den aktuelle sessions start matcher den forventede.
+ * En pauset række har ingen `start_time` (kun base), så en genoptagelse eller
+ * pause med sessionens start i `expectedStartTime` (REST, docs/sync.md)
+ * matches mod `timer_sessions.started_at` for rækkens `current_session_id`.
+ */
+export function expectedSessionStartSql(expectedStartTime: number): SQL {
+  const iso = new Date(expectedStartTime).toISOString();
+  return sql`(${expectedStartSql(expectedStartTime)} OR EXISTS (SELECT 1 FROM ${timerSessions} WHERE ${timerSessions.id} = ${timerStates.currentSessionId} AND abs(extract(epoch from (${timerSessions.startedAt} - ${iso}::timestamptz))) <= ${sql.raw(String(SESSION_MATCH_TOLERANCE_SECONDS))}))`;
 }
 
 /** Heartbeatets egen start (`excluded.start_time`) matcher rækkens. */

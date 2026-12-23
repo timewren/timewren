@@ -10,7 +10,7 @@
   },
   "units": {
     "hour": "t",
-    "minute": "m"
+    "minute": "min"
   },
   "reconnect": {
     "synced": "Kalender synkroniseret",
@@ -72,7 +72,7 @@
     "confirm": "Bekræft"
   },
   "picker": {
-    "registered": "Registreret {hours}t fra \"{title}\"",
+    "registered": "Registreret {hours} t fra \"{title}\"",
     "clientFallback": "Kunde",
     "chooseProjectFor": "Vælg projekt for {client}",
     "withoutProject": "Uden projekt (kun kunde)",
@@ -89,7 +89,7 @@
   },
   "create": {
     "created": "Tidsregistrering oprettet ({date})",
-    "registered": "Registreret {hours}t fra \"{title}\"",
+    "registered": "Registreret {hours} t fra \"{title}\"",
     "defaultDescription": "Tidsregistrering",
     "title": "Ny tidsregistrering",
     "continueFromRecent": "Fortsæt fra seneste",
@@ -120,7 +120,7 @@
     "newEntryStarted": "Timeren er startet med en ny registrering på opgaven",
     "syncResult": "Synkroniseret: {synced} nye, {updated} opdateret",
     "syncFailed": "Sync fejlede",
-    "registeredHours": "Registreret {hours}t",
+    "registeredHours": "Registreret {hours} t",
     "timerStarted": "Timer startet: {title}",
     "title": "Kalender",
     "connectedAs": "Forbundet som {email}",
@@ -133,6 +133,8 @@
     "settings": "Indstillinger",
     "registerAll": "Registrér alle ({count})",
     "sync": "Sync",
+    "previous": "Forrige",
+    "next": "Næste",
     "today": "I dag",
     "weekRange": "Uge {week} · {start}–{end}",
     "viewDay": "Dag",
@@ -147,7 +149,9 @@
     "createTaskFirst": "Opret først en opgave for at koble registreringer sammen",
     "mergeTitle": "Kobl registreringer sammen",
     "mergeDescription": "Kobl \"{moved}\" sammen med \"{target}\" under samme opgave?",
-    "mergeConfirm": "Kobl sammen"
+    "mergeConfirm": "Kobl sammen",
+    "loadEntriesError": "Dine tidsregistreringer kunne ikke hentes",
+    "loadEventsError": "Dine kalenderaftaler kunne ikke hentes"
   },
   "setup": {
     "filterTitle": "Filtrer dine events",

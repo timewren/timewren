@@ -2,14 +2,17 @@ import { ArrowRight } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Footer } from "@/components/Footer";
+import { BlogBreadcrumbs } from "@/components/marketing/Breadcrumbs";
+import { CampaignLink } from "@/components/marketing/CampaignLink";
 import { Navigation } from "@/components/Navigation";
-import { getMarketingUrl } from "@/lib/config";
+import { appLinkHref, getMarketingUrl } from "@/lib/config";
 
 export const metadata: Metadata = {
   title: "5 fakturerings-fejl freelancere laver (og hvordan du undgår dem)",
   description:
     "De fleste freelancere taber penge på fakturering uden at vide det. Her er de 5 mest udbredte fejl med en praktisk løsning til hver.",
   openGraph: {
+    images: ["/opengraph-image"],
     title: "5 fakturerings-fejl freelancere laver (og hvordan du undgår dem)",
     description:
       "De fleste freelancere taber penge på fakturering uden at vide det. Her er de 5 mest udbredte fejl.",
@@ -55,12 +58,7 @@ export default function FaktureringFejlFreelancerPage() {
 
       <article className="mx-auto max-w-2xl px-4 py-16 sm:px-6 sm:py-24">
         <header>
-          <Link
-            href="/blog"
-            className="text-sm text-brand-600 hover:text-brand-700"
-          >
-            &larr; Tilbage til blog
-          </Link>
+          <BlogBreadcrumbs slug="fakturering-fejl-freelancer" />
           <h1 className="mt-4 text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl">
             5 fakturerings-fejl freelancere laver (og hvordan du undgår dem)
           </h1>
@@ -300,13 +298,14 @@ export default function FaktureringFejlFreelancerPage() {
             TimeTrack hjælper dig med præcis tidsregistrering, automatiske
             rapporter og direkte fakturering.
           </p>
-          <Link
-            href="/register"
+          <CampaignLink
+            data-signup-location="article"
+            href={appLinkHref("/register")}
             className="mt-6 inline-flex items-center gap-2 rounded-xl bg-brand-600 px-8 py-4 font-semibold text-white hover:bg-brand-700"
           >
             Start gratis
             <ArrowRight className="h-5 w-5" />
-          </Link>
+          </CampaignLink>
           <p className="mt-2 text-sm text-slate-500">
             Prøv gratis i 30 dage. Intet betalingskort.
           </p>

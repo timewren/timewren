@@ -2,13 +2,44 @@
 
 > Samlet feature-katalog (freelance + enterprise, roller, indstillinger, PR-referencer): [ENTERPRISE-FEATURES.md](ENTERPRISE-FEATURES.md) — opdatér begge ved hver feature-PR.
 
+## Kom i gang på første dag
+
+En ny bruger kan registrere tid på Hjem med det samme: skriv “2 t logo til Bager Hansen”, og kunden oprettes sammen med tidsposten. Et projekt kan vælges eller oprettes i feltet “Projekt (valgfrit)” lige under. Uden kunder kan tiden gemmes som intern tid, også fra timeren. Kundevælgerne kan oprette en kunde ud fra det, man skriver. Tjeklisten på Hjem viser fem rolige trin: første tid, en kunde med timepris, klippekort eller faktura, timeren på computer, telefon eller i browseren og (valgfrit) en kollega. Dag 2-mailens knap starter timeren direkte. Står man fast på “Tjek din indbakke”, kan man åbne sin webmail, sende linket igen eller få et login-link fra login-siden.
+
 ## TimeLog-import
 
 Administratorer og ejere kan teste og importere CSV under Enterprise → Indstillinger. Medarbejdere matches på e-mail i organisationen. Kunder, projekter, afsluttede opgaver og aktiviteter oprettes efter behov. Gentagne rækker springes over. Tomme beskrivelser og rækker med teksten “Importeret fra TimeLog” holdes adskilt på tværs af portioner.
 
+## Sager til håndværkere
+
+En sag er et projekt med de felter, en håndværker har brug for på pladsen. Alt virker for alle, men vælger organisationen branchen **Håndværk** (Indstillinger → Virksomhed, eller via signup-linket fra `/haandvaerker`), hedder projekter "sager", og felterne står åbne på sagen. Andre brancher finder dem i en fold-ud nederst på projektsiden. API og datamodel: [jobs-api.md](jobs-api.md).
+
+- **Arbejdsadresse** - Adresse på sagen med et link, der åbner kortet på telefonen. Står på timesedlen og i fakturaens noter.
+- **Materialer og udlæg** - Én linje på telefonen: hvad, antal, enhed og kostpris. Avance i procent eller en fast salgspris, købsmoms, dato, fakturerbar ja/nej og kvittering som billede eller PDF. Kostpris tastet inkl. moms omregnes. Medarbejdere ser og retter egne, ejere og admins alle. Fakturerede materialer er låst. Momsfrie bilag vælges under "Mere", og tal tastes på dansk (1.234,56). Kvitteringen kan tilføjes senere eller sendes igen, hvis uploaden fejler. **Materialerapporten** (Rapporter → Materialer, `/dashboard/reports/materials`) viser kost, salg, dækningsbidrag og købsmoms pr. sag for en periode og kan hentes som CSV.
+- **Kørsel** - Km pr. tur med fra, til og formål. Satsen er statens takst for skattefri kørselsgodtgørelse for turens år (kilde i `src/lib/jobs/mileage-rates.ts`), medmindre organisationen har sat sin egen (Indstillinger → Virksomhed). Satsen gemmes på turen, så en ny sats ikke ændrer gamle ture. **Kørselsoversigten** (`/dashboard/mileage`) viser ture og beløb pr. medarbejder for en periode og kan hentes som CSV til skattefri godtgørelse.
+- **Billeder** - Før-, efter- og dokumentationsbilleder på sagen, taget direkte med kameraet, og eventuelt knyttet til en af sagens tidsposter. Billederne ligger privat og vises kun for organisationen. Kvitteringer vises kun for den, der har lagt udlægget ud, og for ejere og admins.
+- **Timeseddel med kundekvittering** - Lav en timeseddel for en periode med tid, materialer og kørsel. Kunden skriver navn og underskrift med fingeren på håndværkerens telefon, eller får et link (gyldigt i 14 dage) og godkender uden login. Indholdet fastfryses, når sedlen laves, og godkendelsen gemmes med tidspunkt. En underskrift skal være en synlig streg.
+- **Fakturér sagen** - **Tid og materialer** samler ufaktureret tid, fakturerbare materialer og kørsel i én fakturakladde med egne linjer. **Fast pris** fakturerer sagens faste pris minus det, der allerede er faktureret a conto, og **a conto** et delbeløb, der ikke kan overstige resten; begge eventuelt med ekstra materialer og kørsel. Kundens godkendelse af timesedlen står i noterne på en faktura til samme kunde med sedlens poster. Billy, Dinero og e-conomic får materialer og kørsel med som linjer, og totalen afstemmes mod fakturaen.
+
 ## Fredagspåmindelse
 
 Fredag kl. 14 lokal tid får brugeren en pushbesked ved manglende timer i sit primære arbejdsområde. Arbejdsplanen har forrang, derefter normtimerne for ugens ansættelsesperioder og til sidst det personlige ugemål. Ved periodeskift fordeles hver ugenorm på arbejdsdagene, før den samlede norm afrundes til to decimaler. En norm på 23,675 timer kræver 23,68 registrerede timer. Uger helt uden ansættelse springes over, når der findes ansættelseshistorik. Uden timemål tjekkes arbejdsdage til og med fredag. Nye konti starter med funktionen slået til. Eksisterende konti følger deres pushvalg for påmindelser. Skift valget under Indstillinger → Notifikationer.
+
+## Huller i ugen og udfyld med ét klik
+
+Ugevisningen (Tidsregistrering → ugeoversigt) har en række "Mangler" under totalen. Den sammenligner hver dag med arbejdsplanen (Indstillinger → arbejdstid, inkl. fridage og helligdage): et flueben når dagen er dækket (15 min tolerance), ellers hvor meget der mangler. Fremtidige dage og dage uden normtid vises ikke som huller. En tom arbejdsdag, der er gået, har knappen **Udfyld**: den kopierer egne poster fra den seneste tidligere dag med tid (højst 14 dage tilbage) til dagen. Kopierne er nye manuelle poster med satsen på den nye dato, uden klippekort- og faktureret-status, og toasten har **Fortryd**. Låste uger kan ikke udfyldes.
+
+## Klippekort og budget på timeren
+
+Mens timeren kører, viser timerlinjen øverst (på skærme fra 1280 px) hvor meget der er tilbage på kundens klippekort (det kort timeren trækker fra), talt ned med timerens tid. Uden klippekort vises projektets månedsbudget. Når der er 15 min eller 10 % tilbage (det største), bliver den gul, og der kommer én advarsel; når timeren går over, bliver den rød med én advarsel mere. Advarslerne kommer på alle skærmbredder og gælder pr. timersession, så en ny timer på samme lave saldo advarer igen, og saldoen hentes igen hvert minut, mens timeren kører, så en kollegas registrering på samme kort eller projekt tæller med. Saldoen trækkes stadig først, når tiden gemmes.
+
+## Afrunding på fakturaen
+
+Med "Brug afrunding på fakturaer" slået til på kunden (slået fra som standard) gælder afrundingsreglerne (projekt → kunde → bruger, fx op til nærmeste 15 min) også, når en faktura laves fra tidsregistreringer: hver post afrundes på sin fakturalinje, og "Generér faktura" og "Fakturér nu" viser de afrundede timer og beløbet. "Generér faktura" viser også de registrerede timer, når de er forskellige. De registrerede minutter ændres ikke. Har hverken projekt eller kunde en regel, gælder reglen for den person, der har registreret tiden.
+
+## Mandagens ugeoverblik
+
+Ugeopsummeringen, der sendes mandag kl. 8 (cron `weekly-summary`), har fået en række mere under timer og omsætning: fakturerbare timer (af alle registrerede), belægningsgrad (fakturerbare timer i forhold til normtiden fra arbejdsplanen, med fridage og helligdage trukket fra) og hvor mange timer ugen mangler. Hullerne tælles som i ugevisningens "Mangler"-række, så mail og ugevisning giver samme tal, og mailen peger på **Udfyld**. Uden normtid vises kun fakturerbare timer. Beregningen står i `src/lib/reports/weekly-overview.ts`.
 
 ## 🎯 MVP - Kritiske Funktioner (Fase 1)
 
@@ -27,7 +58,10 @@ Fredag kl. 14 lokal tid får brugeren en pushbesked ved manglende timer i sit pr
 - **Dagsoversigt** - Nye brugere får som udgangspunkt en mail kl. 17 lokal tid de første 14 dage. Et valg under Indstillinger → Notifikationer gælder også efter de 14 dage. Eksisterende konti beholder deres indstillinger.
 
 - **Indbygget stopur** - Start/stop timer direkte fra opgaver og projekter med realtids visning
+- **Pauset tid erstattes ikke** - Startes en ny timer, mens en anden er på pause med tid, der ikke er gemt, spørger webappen først: gem tiden, fortsæt den pausede timer, eller kassér den. Det gælder også en pause fra en anden enhed. Medarbejdere i en virksomhed uden timerbjælke får i stedet en besked med et link til tidssiden. "Timer startet" vises kun, når en timer er startet
+- **Stop på dårlig forbindelse** - Får stoppet intet svar fra serveren, åbner gem-dialogen alligevel, og tiden gemmes, når forbindelsen er tilbage. "Stoppet fra en anden enhed" vises kun, når det er sket
 - **Påmindelse om glemt timer** - Har stopuret kørt i 10 timer, viser timerbjælken én venlig påmindelse med en knap til at stoppe det (én gang pr. timer). Varigheden er den, serveren har bekræftet efter seneste genindlæsning eller fokus, så en gammel fane ikke advarer om en timer, der lige er startet et andet sted
+- **Ret en glemt timer ved stop** - En timer på over 12 timer vises som alle andre, også i en browser, den ikke er startet i. Når den stoppes, viser gem-dialogen starttidspunktet og et felt til sluttidspunktet, og tiden regnes om. Var timeren sat på pause, er sluttidspunktet pausen, uanset hvor lang timeren er, og hvilken enhed den blev pauset på. Lukkes dialogen uden at gemme, forbliver en pauset timer på pause, også efter "Stop timeren kl." i inaktivitetsdialogen, mens en kørende kører videre. Et døgn eller mere kan først gemmes, når sluttidspunktet er rettet. Blev timeren pauset på en anden enhed, i en anden fane eller af serveren, oplyser serveren tidspunktet ved stop. Er det ukendt, fx uden forbindelse, vises feltet ikke, og posten kan rettes efter gem.
 - **Manuel timeoprettelse** - Tilføj timer manuelt med dato, fra/til tidspunkt, beskrivelse og kunde/projekt
 - **Timeoversigt** - Liste over alle registrerede timer med filtrering på dato, kunde, projekt og status
 - **Redigering af timer** - Mulighed for at rette i registrerede timer (tidspunkt, beskrivelse, tilknytning)
@@ -44,7 +78,7 @@ Fredag kl. 14 lokal tid får brugeren en pushbesked ved manglende timer i sit pr
 - **Tilknyt og flyt tid** - Find ufaktureret tid efter projekt og dato. Markér **Vis også tid på andre klippekort** for at flytte tid fra kundens øvrige kort. Bladr mellem resultaterne, og se de valgte timer, den forventede saldo og hvilke timer der flyttes eller kan faktureres uden klippekort.
   Tilknyttet tid bliver på projektet og trækkes fra klippekortets saldo. Ved blokeret overtræk viser dialogen den resterende saldo og den længste postering, saldoen kan dække (trækket beregnes pr. postering og rundes op til hele klip og hundrededele af en time, højst 999,99 t pr. postering), og forklarer, hvor overtræk kan tillades. Hvis saldoen ikke dækker ét klip, viser dialogen også det mindste træk. Listen viser en posterings længde i hundrededele af en time, når den ikke går op i hele minutter.
 - **Massehandlinger på Tid** - Flyt valgte tidsposteringer til et projekt, fjern dem fra deres projekter og behold tiden på kunden, eller tilknyt op til 200 posteringer fra samme kunde til et aktivt klippekort. Klippekortets saldo og eventuelt fakturerbart overtræk vises inden bekræftelse. Fakturerede og låste poster kan ikke fjernes fra projektet eller tilknyttes et klippekort. Markeringen ryddes, når perioden eller et filter ændres.
-- **Når kortet løber tomt** - Vælg pr. kort, om træk ud over saldoen afvises, føres som overtræk (gæld på kortet) eller faktureres som normal tid. Politikken kan også ændres på et eksisterende kort under Rediger.
+- **Når kortet løber tomt** - Vælg pr. kort, om træk ud over saldoen afvises, føres som overtræk (gæld på kortet) eller faktureres som normal tid. Politikken kan også ændres på et eksisterende kort under Rediger. Får kortet timer igen, dækker de først overtrækket, og ved fornyelse følger resten med til det nye kort.
 - **Klippekort saldo** - Realtids visning af resterende timer på aktive klippekort
 - **Udløbshåndtering** - Automatisk markering/sletning af udløbne klippekort med varslinger
 - **Klippekort historik** - Log over alle klip med dato, beskrivelse og resterende saldo
@@ -79,7 +113,8 @@ Fredag kl. 14 lokal tid får brugeren en pushbesked ved manglende timer i sit pr
 
 - **Billy.dk integration** - Synkroniser kunder, projekter og send fakturaer direkte til Billy
 - **Dinero.dk integration** - Alternativ til Billy med samme funktionalitet
-- **Fakturakladde fra timer** - Generer fakturaer automatisk baseret på ikke-fakturerede timer
+- **Eksport med fakturaens egne linjer** - Billy, Dinero og e-conomic får de linjer og den valuta, PDF'en viser. Fakturaer uden dansk moms eller med en anden sats end 25 % oprettes direkte i regnskabsprogrammet
+- **Fakturakladde fra timer** - Generer fakturaer automatisk baseret på ikke-fakturerede timer. På **Ny faktura** er ingen timer valgt på forhånd: beløbet er tomt, indtil man vælger tidsposter, og udregnes da kun af de valgte. Man kan også selv taste beløbet til en faktura uden tidsposter.
 - **Fakturering af klippekort** - Opret fakturaer for solgte klippekort
 - **Fakturering af klippekort-rest** - Fakturer ikke-forbrugte timer på udløbne klippekort (valgfrit)
 - **Fakturastatus tracking** - Markér timer/klippekort som faktureret og spor betalingsstatus
@@ -100,6 +135,7 @@ Fredag kl. 14 lokal tid får brugeren en pushbesked ved manglende timer i sit pr
 ### Kundeportal (KundeHUB)
 
 - **Kunde-login system** - Giv kunder personlig adgang til deres data
+- **Nyt link eller ny adgangskode** - Kunden bliver logget ud og skal åbne det nye link eller logge ind igen. Har linket en udløbsdato, gælder kundens login højst til den dato
 - **Projektoverblik for kunde** - Vis projektets status, forbrug og dokumenter
 - **Timeoversigt for kunde** - Transparens om registrerede timer på kundens projekter
 - **Klippekort-saldo for kunde** - Kunder kan se deres klippekort-status i realtid

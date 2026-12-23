@@ -43,6 +43,9 @@ export function BulkEmailModal({
           total: result.total,
         }),
       );
+      if (result.skipped > 0) {
+        toast.info(t("bulkEmail.skipped", { count: result.skipped }));
+      }
       setSubject("");
       setBody("");
       setConfirming(false);

@@ -1,9 +1,20 @@
 // SPDX-FileCopyrightText: 2025-present Mahope
 // SPDX-License-Identifier: AGPL-3.0-only
+
 import type { AuthInfo } from "@modelcontextprotocol/server";
+import { TRPCError } from "@trpc/server";
 import { createMcpHandler, withMcpAuth } from "mcp-handler";
 import { z } from "zod";
+import { apiSiteForRequest } from "@/lib/api/api-site";
+import { createdId, replayedInvoice, runOnce } from "@/lib/api/idempotency";
+import {
+  previewEntryInvoice,
+  selectInvoiceEntries,
+} from "@/lib/api/invoice-from-entries";
+import { sendInvoiceFromApi } from "@/lib/api/invoice-send";
 import { moreResultsHint, pageOffset } from "@/lib/api/list-query";
+import { describeAccount } from "@/lib/api/mcp-account";
+import { logToolActions } from "@/lib/api/mcp-actions";
 import {
   buildKlippekortStatus,
   type KlippekortInput,
@@ -34,7 +45,30 @@ import {
   weekTimesheetSummary,
 } from "@/lib/api/mcp-apps/week-timesheet";
 import { verifyMcpToken } from "@/lib/api/mcp-auth";
+import { createTimeEntriesBatch, MAX_BATCH_ENTRIES } from "@/lib/api/mcp-batch";
+import {
+  compactClient,
+  compactInvoice,
+  compactTimeEntry,
+  errorText,
+  INTERNAL_TIME_NOTE,
+  readResult,
+} from "@/lib/api/mcp-format";
+import { registerInvoiceTools } from "@/lib/api/mcp-invoice-tools";
+import { registerKlippekortTools } from "@/lib/api/mcp-klippekort-tools";
+import { findClientsAndProjects, listProjectRows } from "@/lib/api/mcp-lookup";
+import { OUTPUT_SCHEMAS } from "@/lib/api/mcp-output-schemas";
+import { registerPrompts, registerResources } from "@/lib/api/mcp-resources";
 import { guardToolScopes } from "@/lib/api/mcp-scopes";
+import { registerTaskTools } from "@/lib/api/mcp-task-tools";
+import { registerTimerTools } from "@/lib/api/mcp-timer-tools";
+import {
+  DESTRUCTIVE,
+  identityFrom,
+  optionalIdempotencyKey,
+} from "@/lib/api/mcp-tool-helpers";
+import { localizeTools } from "@/lib/api/mcp-tool-texts";
+import type { ToolContext } from "@/lib/api/mcp-types";
 import {
   parsePrepaidMode,
   resolveAutoPrepaidPackageId,
@@ -43,9 +77,10 @@ import { patchTimeEntry } from "@/lib/api/time-entry-patch";
 import type { Session } from "@/lib/auth";
 import {
   MCP_RESOURCE_METADATA_PATH,
-  mcpResourceUrl,
+  mcpResourceUrlForHost,
 } from "@/lib/auth/mcp-oauth";
 import { db } from "@/lib/db";
+import { INVOICE_PREVIEW_PERIODS } from "@/lib/invoicing/invoice-preview";
 import { appRouter } from "@/lib/trpc/routers/index";
 import {
   getClientIp,
@@ -55,22 +90,75 @@ import {
 
 // Build a per-request, org-scoped tRPC caller from the AuthInfo the
 // verifyToken step resolved. Tools reuse the exact same logic as the REST API.
-function callerFrom(ctx: {
-  http?: {
-    authInfo?: { extra?: { userId?: unknown; organizationId?: unknown } };
-  };
-}) {
-  const a = ctx.http?.authInfo?.extra ?? {};
-  const userId = String(a.userId ?? "");
-  const organizationId =
-    typeof a.organizationId === "string" ? a.organizationId : undefined;
+function callerFrom(ctx: ToolContext) {
+  const { userId, organizationId } = identityFrom(ctx);
+  const locale = ctx.http?.authInfo?.extra?.locale;
   return appRouter.createCaller({
     session: {
       user: { id: userId },
       activeOrganizationId: organizationId,
     } as Session & { activeOrganizationId: string | undefined },
     db,
-    headers: new Headers(),
+    headers: new Headers(
+      typeof locale === "string" ? { "accept-language": locale } : {},
+    ),
+  });
+}
+
+const detailArg = z
+  .enum(["compact", "full"])
+  .optional()
+  .describe('"full" returns every field (default "compact")');
+
+const INVOICE_STATUSES = [
+  "draft",
+  "sent",
+  "paid",
+  "overdue",
+  "deleted",
+] as const;
+
+// Errors from the procedures arrive as raw validator output; say "field: problem"
+function readableErrors(server: {
+  // biome-ignore lint/suspicious/noExplicitAny: McpServer.registerTool is heavily generic
+  registerTool: (...args: any[]) => unknown;
+}): void {
+  const register = server.registerTool.bind(server);
+  server.registerTool = (
+    name: string,
+    config: unknown,
+    cb: (...args: unknown[]) => unknown,
+  ) =>
+    register(name, config, async (...args: unknown[]) => {
+      try {
+        return await cb(...args);
+      } catch (error) {
+        if (!(error instanceof TRPCError)) throw error;
+        throw new TRPCError({
+          code: error.code,
+          message: errorText(error),
+          cause: error,
+        });
+      }
+    });
+}
+
+// A create tool with an optional idempotencyKey. A repeated call is answered
+// with the object the first one created.
+function createOnce(
+  extra: ToolContext,
+  scope: string,
+  key: string | undefined,
+  run: () => Promise<ReturnType<typeof ok> | ReturnType<typeof fail>>,
+  load: (id: string) => Promise<unknown>,
+) {
+  return runOnce(identityFrom(extra), scope, key, {
+    run,
+    idOf: (result) =>
+      "isError" in result
+        ? undefined
+        : createdId(JSON.parse(result.content[0].text)),
+    replay: async (id) => ok(await load(id)),
   });
 }
 
@@ -105,31 +193,6 @@ function pagingInput(defaultLimit: number, maxLimit: number) {
   };
 }
 
-// Walk time.list's cursor until every entry for the client is loaded. Bounded
-// so a runaway loop can never hold the request open indefinitely.
-const MAX_ENTRY_PAGES = 50;
-async function listAllTimeEntries(
-  caller: ReturnType<typeof callerFrom>,
-  clientId: string,
-) {
-  // Keyed by id: an entry must never land on an invoice twice, even if a
-  // page boundary were to repeat a row.
-  const entries = new Map<
-    string,
-    Awaited<ReturnType<typeof caller.time.list>>["entries"][number]
-  >();
-  let cursor: string | undefined;
-  for (let i = 0; i < MAX_ENTRY_PAGES; i++) {
-    const result = await caller.time.list({ clientId, limit: 1000, cursor });
-    for (const entry of result.entries) entries.set(entry.id, entry);
-    if (!result.hasMore || !result.nextCursor) return [...entries.values()];
-    cursor = result.nextCursor;
-  }
-  throw new Error(
-    `More than ${MAX_ENTRY_PAGES * 1000} time entries for this client - pass timeEntryIds explicitly.`,
-  );
-}
-
 // Resultat for et værktøj med app-visning (#1357): structuredContent til
 // visningen, en kort opsummering plus JSON som tekst til modellen og til værter
 // uden MCP Apps.
@@ -150,27 +213,44 @@ function fail(message: string) {
   };
 }
 
+// Read by the model on connect. ChatGPT relies on the first 512 characters.
+const SERVER_INSTRUCTIONS = [
+  "Time tracking and invoicing. Turn a client or project name into an id with find; never guess ids.",
+  "Get today's date from whoami.",
+  "A klippekort is a prepaid hour package: use klippekort_status for the balance.",
+  "Preview before you invoice (preview_invoice). Ask the user before you send, delete, mark as paid or sell a klippekort.",
+  "Send an idempotencyKey when you create something, and reuse it on a retry.",
+].join(" ");
+
 const baseHandler = createMcpHandler(
   (server) => {
     // Håndhæv API-nøglens scopes pr. værktøj, som REST-ruternes requireScope.
+    const { locale } = currentMcpAppsContext();
+    localizeTools(server, locale);
+    readableErrors(server);
     guardToolScopes(server);
+    // Innermost: only calls that passed the scope check are logged
+    logToolActions(server);
 
     server.registerTool(
       "whoami",
       {
         title: "Who am I",
         description:
-          "Return the authenticated user id, organization, and scopes for the API key.",
+          'Who the key belongs to, the organization with its name and currency, the user\'s time zone and language, today\'s date there, and the key\'s scopes. Call it first when you need "today" or "this week".',
         inputSchema: z.object({}),
+        outputSchema: OUTPUT_SCHEMAS.whoami,
         annotations: { readOnlyHint: true, openWorldHint: false },
       },
       async (_args, extra) => {
-        const a = extra.http?.authInfo;
-        return ok({
-          userId: a?.extra?.userId,
-          organizationId: a?.extra?.organizationId,
-          scopes: a?.scopes ?? [],
-        });
+        const { userId, organizationId } = identityFrom(extra);
+        return readResult(
+          await describeAccount(
+            userId,
+            organizationId,
+            extra.http?.authInfo?.scopes ?? [],
+          ),
+        );
       },
     );
 
@@ -179,33 +259,40 @@ const baseHandler = createMcpHandler(
       {
         title: "List clients",
         description:
-          "List clients with their default hourly rate and contact info, sorted by name. Paginated: if there are more clients, a note says which page to request next.",
+          'List clients with their default hourly rate, sorted by name. detail: "full" adds contact info and the other fields. Paginated: if there are more clients, a note says which page to request next.',
         inputSchema: z.object({
           q: z
             .string()
             .optional()
             .describe("Search name, email, company or CVR"),
           includeArchived: z.boolean().optional(),
-          ...pagingInput(500, 500),
+          detail: detailArg,
+          ...pagingInput(200, 500),
         }),
+        outputSchema: OUTPUT_SCHEMAS.list_clients,
         annotations: { readOnlyHint: true, openWorldHint: false },
       },
-      async ({ q, includeArchived, page = 1, limit = 500 }, extra) => {
+      async ({ q, includeArchived, detail, page = 1, limit = 200 }, extra) => {
         const result = await callerFrom(extra).clients.listPage({
           q,
           includeArchived,
           limit,
           offset: pageOffset(page, limit),
         });
-        return ok(
-          result.clients,
-          moreResultsHint(
-            "clients",
-            page,
-            limit,
-            result.clients.length,
-            result.total,
-          ),
+        const compact = detail !== "full";
+        return readResult(
+          compact ? result.clients.map(compactClient) : result.clients,
+          {
+            key: "clients",
+            compact,
+            hint: moreResultsHint(
+              "clients",
+              page,
+              limit,
+              result.clients.length,
+              result.total,
+            ),
+          },
         );
       },
     );
@@ -216,10 +303,11 @@ const baseHandler = createMcpHandler(
         title: "Get client",
         description: "Get a single client by id.",
         inputSchema: z.object({ id: z.string().describe("Client id (UUID)") }),
+        outputSchema: OUTPUT_SCHEMAS.get_client,
         annotations: { readOnlyHint: true, openWorldHint: false },
       },
       async ({ id }, extra) =>
-        ok(await callerFrom(extra).clients.getById({ id })),
+        readResult(await callerFrom(extra).clients.getById({ id })),
     );
 
     server.registerTool(
@@ -237,6 +325,7 @@ const baseHandler = createMcpHandler(
             .optional()
             .describe("Decimal as string"),
           notes: z.string().optional(),
+          idempotencyKey: optionalIdempotencyKey,
         }),
         annotations: {
           readOnlyHint: false,
@@ -244,7 +333,60 @@ const baseHandler = createMcpHandler(
           idempotentHint: false,
         },
       },
-      async (args, extra) => ok(await callerFrom(extra).clients.create(args)),
+      async ({ idempotencyKey, ...args }, extra) => {
+        const caller = callerFrom(extra);
+        return createOnce(
+          extra,
+          "api.clients.create",
+          idempotencyKey,
+          async () => ok(await caller.clients.create(args)),
+          (id) => caller.clients.getById({ id }),
+        );
+      },
+    );
+
+    server.registerTool(
+      "list_projects",
+      {
+        title: "List projects",
+        description:
+          "List projects with their client and the hourly rate a new time entry would get today (a member rate first, then project rate, client rate and your own). Use the id as projectId.",
+        inputSchema: z.object({
+          clientId: z.string().optional(),
+          search: z
+            .string()
+            .optional()
+            .describe("Part of the project or client name"),
+          includeArchived: z.boolean().optional(),
+        }),
+        outputSchema: OUTPUT_SCHEMAS.list_projects,
+        annotations: { readOnlyHint: true, openWorldHint: false },
+      },
+      async (args, extra) =>
+        readResult(
+          await listProjectRows(callerFrom(extra), identityFrom(extra), args),
+          { key: "projects", compact: true },
+        ),
+    );
+
+    server.registerTool(
+      "find",
+      {
+        title: "Find client or project",
+        description:
+          'Find the client or project behind words like "Acme, the website". Returns at most 10 matches, best first, with ids and rates (for a client, its own rate; null means a default applies). Ask the user if several fit equally well.',
+        inputSchema: z.object({ query: z.string().min(2).max(200) }),
+        outputSchema: OUTPUT_SCHEMAS.find,
+        annotations: { readOnlyHint: true, openWorldHint: false },
+      },
+      async ({ query }, extra) =>
+        readResult(
+          await findClientsAndProjects(
+            callerFrom(extra),
+            identityFrom(extra),
+            query,
+          ),
+        ),
     );
 
     server.registerTool(
@@ -260,26 +402,34 @@ const baseHandler = createMcpHandler(
           endDate: z.string().optional().describe("YYYY-MM-DD"),
           isBillable: z.boolean().optional(),
           isBilled: z.boolean().optional(),
+          detail: detailArg,
           ...pagingInput(100, 1000),
         }),
+        outputSchema: OUTPUT_SCHEMAS.list_time_entries,
         annotations: { readOnlyHint: true, openWorldHint: false },
       },
-      async ({ page = 1, limit = 100, ...filters }, extra) => {
+      async ({ detail, page = 1, limit = 100, ...filters }, extra) => {
         const result = await callerFrom(extra).time.list({
           ...filters,
           limit,
           offset: pageOffset(page, limit),
           includeTotal: true,
         });
-        return ok(
-          result,
-          moreResultsHint(
-            "time entries",
-            page,
-            limit,
-            result.entries.length,
-            result.total ?? 0,
-          ),
+        const compact = detail !== "full";
+        return readResult(
+          compact
+            ? { ...result, entries: result.entries.map(compactTimeEntry) }
+            : result,
+          {
+            compact,
+            hint: moreResultsHint(
+              "time entries",
+              page,
+              limit,
+              result.entries.length,
+              result.total ?? 0,
+            ),
+          },
         );
       },
     );
@@ -318,6 +468,7 @@ const baseHandler = createMcpHandler(
             .describe(
               "Explicit klippekort id (UUID); cannot be combined with prepaid",
             ),
+          idempotencyKey: optionalIdempotencyKey,
         }),
         annotations: {
           readOnlyHint: false,
@@ -325,21 +476,77 @@ const baseHandler = createMcpHandler(
           idempotentHint: false,
         },
       },
-      async ({ prepaid, prepaidPackageId, ...args }, extra) => {
+      async ({ prepaid, prepaidPackageId, idempotencyKey, ...args }, extra) => {
         const mode = parsePrepaidMode({ prepaid, prepaidPackageId });
         if (!mode.ok) return fail(mode.message);
         const caller = callerFrom(extra);
-        // prepaid: "auto" (#422) — samme udløber-først-regel som web/extension
-        const packageId = mode.auto
-          ? await resolveAutoPrepaidPackageId(caller, args)
-          : prepaidPackageId;
-        return ok(
-          await caller.time.create({
-            ...args,
-            prepaidPackageId: packageId ?? undefined,
-          }),
+        return createOnce(
+          extra,
+          "api.time.create",
+          idempotencyKey,
+          async () => {
+            // prepaid: "auto" (#422) — samme udløber-først-regel som web
+            const packageId = mode.auto
+              ? await resolveAutoPrepaidPackageId(caller, args)
+              : prepaidPackageId;
+            return ok(
+              await caller.time.create({
+                ...args,
+                prepaidPackageId: packageId ?? undefined,
+              }),
+              args.clientId || args.projectId ? null : INTERNAL_TIME_NOTE,
+            );
+          },
+          (id) => caller.time.getById({ id }),
         );
       },
+    );
+
+    server.registerTool(
+      "create_time_entries",
+      {
+        title: "Create several time entries",
+        description:
+          "Log up to 50 time entries in one call, for example a week from notes. Run with dryRun: true first and show the user the rows, then run without it. Always send an idempotencyKey: if some rows fail, correct them and resend the whole list, in the same order, with the same key, and only the missing rows are created.",
+        inputSchema: z.object({
+          entries: z
+            .array(
+              z.object({
+                clientId: z.string().optional(),
+                projectId: z.string().optional(),
+                description: z.string(),
+                hours: z.number().describe("Decimal hours, e.g. 1.5"),
+                date: z.string().describe("YYYY-MM-DD"),
+                startTime: z.string().optional().describe("ISO datetime"),
+                endTime: z.string().optional().describe("ISO datetime"),
+                isBillable: z.boolean().optional(),
+                billableRate: z.string().optional(),
+                activityTypeId: z.string().optional(),
+                prepaid: z.literal("auto").optional(),
+                prepaidPackageId: z.string().optional(),
+              }),
+            )
+            .min(1)
+            .max(MAX_BATCH_ENTRIES),
+          idempotencyKey: optionalIdempotencyKey,
+          dryRun: z.boolean().optional().describe("Check without creating"),
+        }),
+        annotations: {
+          readOnlyHint: false,
+          destructiveHint: false,
+          idempotentHint: false,
+        },
+      },
+      async ({ entries, idempotencyKey, dryRun }, extra) =>
+        ok(
+          await createTimeEntriesBatch({
+            caller: callerFrom(extra),
+            userId: identityFrom(extra).userId,
+            rows: entries,
+            idempotencyKey,
+            dryRun,
+          }),
+        ),
     );
 
     server.registerTool(
@@ -403,16 +610,71 @@ const baseHandler = createMcpHandler(
     );
 
     server.registerTool(
+      "preview_invoice",
+      {
+        title: "Preview invoice",
+        description:
+          "Show what an invoice for a client would contain, by the same selection as the web app: unbilled billable time, not klippekort time. Creates nothing. To create the draft, call invoice_from_time_entries with the returned timeEntryIds (not when the list is empty) and check that its total matches.",
+        inputSchema: z.object({
+          clientId: z.string().describe("Client id (UUID)"),
+          period: z
+            .enum(INVOICE_PREVIEW_PERIODS)
+            .optional()
+            .describe("Which time to include (default all)"),
+        }),
+        outputSchema: OUTPUT_SCHEMAS.preview_invoice,
+        annotations: { readOnlyHint: true, openWorldHint: false },
+      },
+      async ({ clientId, period }, extra) => {
+        const preview = await callerFrom(extra).invoices.previewLines({
+          clientId,
+          period,
+        });
+        return readResult({
+          clientId,
+          clientName: preview.clientName,
+          entryCount: preview.lineItems.length,
+          totalAmount: preview.totalAmount,
+          lineItems: preview.lineItems,
+          timeEntryIds: preview.timeEntryIds,
+        });
+      },
+    );
+
+    server.registerTool(
+      "delete_time_entry",
+      {
+        title: "Delete time entry",
+        description:
+          "Delete a time entry for good. Hours drawn from a klippekort go back to it. Billed entries cannot be deleted. Confirm the entry with the user first.",
+        inputSchema: z.object({
+          id: z.string().describe("Time entry id (UUID)"),
+        }),
+        annotations: DESTRUCTIVE,
+      },
+      async ({ id }, extra) => {
+        await callerFrom(extra).time.delete({ id });
+        return ok({ id, deleted: true });
+      },
+    );
+
+    registerTimerTools(server, callerFrom);
+    registerTaskTools(server, callerFrom);
+    registerKlippekortTools(server, callerFrom);
+    registerInvoiceTools(server, callerFrom);
+
+    server.registerTool(
       "list_activity_types",
       {
         title: "List activity types",
         description:
           "List the account's activity types (e.g. bookkeeping, payroll, meetings). They are defined once and can be used on time entries for every client; pass the id as activityTypeId. allowedByProject lists the only activity ids a project accepts; a project that is not listed accepts all.",
         inputSchema: z.object({}),
+        outputSchema: OUTPUT_SCHEMAS.list_activity_types,
         annotations: { readOnlyHint: true, openWorldHint: false },
       },
       async (_args, extra) =>
-        ok(await callerFrom(extra).activityTypes.picker()),
+        readResult(await callerFrom(extra).activityTypes.picker()),
     );
 
     server.registerTool(
@@ -426,6 +688,7 @@ const baseHandler = createMcpHandler(
           activeOnly: z.boolean().optional().describe("Only active packages"),
           includeArchived: z.boolean().optional(),
         }),
+        outputSchema: OUTPUT_SCHEMAS.list_prepaid_packages,
         annotations: { readOnlyHint: true, openWorldHint: false },
       },
       async ({ clientId, activeOnly, includeArchived }, extra) => {
@@ -434,7 +697,7 @@ const baseHandler = createMcpHandler(
           activeOnly,
           includeArchived,
         });
-        return ok(
+        return readResult(
           packages.map((p) => ({
             id: p.id,
             name: p.name,
@@ -447,6 +710,7 @@ const baseHandler = createMcpHandler(
             expiryDate: p.expiryDate,
             isActive: p.isActive,
           })),
+          { key: "packages" },
         );
       },
     );
@@ -458,6 +722,7 @@ const baseHandler = createMcpHandler(
         description:
           "Unbilled (billable, not yet invoiced) hours and amount grouped by client, with totals.",
         inputSchema: z.object({}),
+        outputSchema: OUTPUT_SCHEMAS.unbilled_summary,
         annotations: { readOnlyHint: true, openWorldHint: false },
       },
       async (_args, extra) => {
@@ -470,7 +735,7 @@ const baseHandler = createMcpHandler(
           totalHours += g.hours;
           totalAmount += g.value;
         }
-        return ok({
+        return readResult({
           totalHours: totalHours.toFixed(2),
           totalAmount: totalAmount.toFixed(2),
           byClient: [...groups]
@@ -494,27 +759,34 @@ const baseHandler = createMcpHandler(
           "List invoices, newest first, optionally for a single client or status. Paginated: if there are more invoices, a note says which page to request next.",
         inputSchema: z.object({
           clientId: z.string().optional(),
-          status: z.string().optional().describe("e.g. draft, sent, paid"),
-          ...pagingInput(500, 500),
+          status: z.enum(INVOICE_STATUSES).optional(),
+          detail: detailArg,
+          ...pagingInput(100, 500),
         }),
+        outputSchema: OUTPUT_SCHEMAS.list_invoices,
         annotations: { readOnlyHint: true, openWorldHint: false },
       },
-      async ({ clientId, status, page = 1, limit = 500 }, extra) => {
+      async ({ clientId, status, detail, page = 1, limit = 100 }, extra) => {
         const result = await callerFrom(extra).invoices.listPage({
           clientId,
           status,
           limit,
           offset: pageOffset(page, limit),
         });
-        return ok(
-          result.invoices,
-          moreResultsHint(
-            "invoices",
-            page,
-            limit,
-            result.invoices.length,
-            result.total,
-          ),
+        const compact = detail !== "full";
+        return readResult(
+          compact ? result.invoices.map(compactInvoice) : result.invoices,
+          {
+            key: "invoices",
+            compact,
+            hint: moreResultsHint(
+              "invoices",
+              page,
+              limit,
+              result.invoices.length,
+              result.total,
+            ),
+          },
         );
       },
     );
@@ -531,6 +803,7 @@ const baseHandler = createMcpHandler(
           notes: z.string().optional(),
           dueDate: z.string().optional().describe("YYYY-MM-DD"),
           dryRun: z.boolean().optional().describe("Preview without creating"),
+          idempotencyKey: optionalIdempotencyKey,
         }),
         annotations: {
           readOnlyHint: false,
@@ -538,59 +811,52 @@ const baseHandler = createMcpHandler(
           idempotentHint: false,
         },
       },
-      async ({ clientId, timeEntryIds, notes, dueDate, dryRun }, extra) => {
+      async (
+        { clientId, timeEntryIds, notes, dueDate, dryRun, idempotencyKey },
+        extra,
+      ) => {
         const caller = callerFrom(extra);
-        // Every entry for the client, not just time.list's first page of 100 -
-        // otherwise older unbilled entries were silently left off the invoice.
-        const all = (await listAllTimeEntries(caller, clientId)) as Array<{
-          id: string;
-          description: string | null;
-          hours: string | null;
-          roundedHours?: string | null;
-          billableRate: string | null;
-          date: string | Date;
-          isBillable: boolean;
-          isBilled: boolean;
-        }>;
-        const selected = timeEntryIds?.length
-          ? all.filter((e) => timeEntryIds.includes(e.id))
-          : all.filter((e) => e.isBillable && !e.isBilled);
-        if (selected.length === 0)
-          return fail(
-            "No unbilled billable time entries for this client. Use unbilled_summary to see which clients have billable time.",
+        const run = async () => {
+          // An empty list (an empty preview) must not mean "everything"
+          if (timeEntryIds?.length === 0)
+            return fail(
+              "timeEntryIds is empty, so there is nothing to invoice. Leave it out to invoice all unbilled billable time.",
+            );
+          const selected = await selectInvoiceEntries(
+            caller.invoices,
+            clientId,
+            timeEntryIds,
           );
-        if (dryRun) {
-          let total = 0;
-          const lineItems = selected.map((e) => {
-            const hours = Number(e.roundedHours ?? e.hours ?? 0) || 0;
-            const rate = e.billableRate ? Number(e.billableRate) : 0;
-            total += hours * rate;
-            return {
-              date: (typeof e.date === "string"
-                ? e.date
-                : new Date(e.date).toISOString()
-              ).slice(0, 10),
-              description: e.description || "Tidsregistrering",
-              hours: hours.toFixed(2),
-              rate: rate.toFixed(2),
-              amount: (hours * rate).toFixed(2),
-            };
-          });
-          return ok({
-            dryRun: true,
-            clientId,
-            entryCount: lineItems.length,
-            totalAmount: total.toFixed(2),
-            lineItems,
-          });
-        }
-        return ok(
-          await caller.invoices.generateFromTimeEntries({
-            clientId,
-            timeEntryIds: selected.map((e) => e.id),
-            notes,
-            dueDate,
-          }),
+          if (!selected)
+            return fail(
+              "One or more of the given timeEntryIds cannot be invoiced for this client: not found, already billed, prepaid, non-billable or awaiting approval.",
+            );
+          if (selected.length === 0)
+            return fail(
+              "No unbilled billable time entries for this client. Use unbilled_summary to see which clients have billable time.",
+            );
+          if (dryRun)
+            return ok({
+              dryRun: true,
+              clientId,
+              ...previewEntryInvoice(selected),
+            });
+          return ok(
+            await caller.invoices.generateFromTimeEntries({
+              clientId,
+              timeEntryIds: selected.map((e) => e.id),
+              notes,
+              dueDate,
+            }),
+          );
+        };
+        // A preview creates nothing, so it never claims or replays a key
+        return createOnce(
+          extra,
+          "api.invoices.fromTime",
+          dryRun ? undefined : idempotencyKey,
+          run,
+          (id) => replayedInvoice(() => caller.invoices.getById({ id })),
         );
       },
     );
@@ -600,16 +866,32 @@ const baseHandler = createMcpHandler(
       {
         title: "Send invoice",
         description:
-          "Email an invoice to the client. This is outward-facing and hard to undo. Confirm with the user first.",
-        inputSchema: z.object({ id: z.string().describe("Invoice id (UUID)") }),
+          "Email an invoice to the client. This is outward-facing and hard to undo. Confirm with the user first. Only draft invoices are sent; pass resend: true to email an invoice again.",
+        inputSchema: z.object({
+          id: z.string().describe("Invoice id (UUID)"),
+          resend: z
+            .boolean()
+            .optional()
+            .describe("Email an invoice that has already been sent"),
+        }),
         annotations: {
           readOnlyHint: false,
           destructiveHint: true,
           idempotentHint: false,
         },
       },
-      async ({ id }, extra) =>
-        ok(await callerFrom(extra).invoices.sendEmail({ id })),
+      async ({ id, resend }, extra) => {
+        const { userId, organizationId } = identityFrom(extra);
+        return ok(
+          await sendInvoiceFromApi({
+            caller: callerFrom(extra),
+            userId,
+            organizationId,
+            id,
+            resend,
+          }),
+        );
+      },
     );
 
     // MCP Apps (#1357). Værktøjerne findes altid og svarer med tekst; kun når
@@ -628,10 +910,11 @@ const baseHandler = createMcpHandler(
         inputSchema: z.object({
           week: z
             .string()
-            .regex(/^\d{4}-\d{2}-\d{2}$/)
+            .regex(/^\d{4}-\d{2}-\d{2}$/, "use YYYY-MM-DD")
             .optional()
             .describe("Any date in the week, YYYY-MM-DD (default: this week)"),
         }),
+        outputSchema: OUTPUT_SCHEMAS.week_timesheet,
         annotations: { readOnlyHint: true, openWorldHint: false },
         ...(withUi ? { _meta: toolUiMeta(VIEW_URIS.timesheet) } : {}),
       },
@@ -676,6 +959,7 @@ const baseHandler = createMcpHandler(
             .optional()
             .describe("Include used-up and deactivated packages"),
         }),
+        outputSchema: OUTPUT_SCHEMAS.klippekort_status,
         annotations: { readOnlyHint: true, openWorldHint: false },
         ...(withUi ? { _meta: toolUiMeta(VIEW_URIS.klippekort) } : {}),
       },
@@ -701,6 +985,9 @@ const baseHandler = createMcpHandler(
       },
     );
 
+    registerResources(server, callerFrom, locale === "da");
+    registerPrompts(server, locale === "da");
+
     if (withUi) {
       for (const view of ["timesheet", "klippekort"] as const) {
         server.registerResource(
@@ -716,6 +1003,7 @@ const baseHandler = createMcpHandler(
     serverInfo: { name: "timetrack", version: "1.0.0" },
     // Udvidelsen annonceres altid; klienten annoncerer sin side (SEP-1865).
     capabilities: { extensions: { [UI_EXTENSION_ID]: UI_SERVER_CAPABILITY } },
+    instructions: SERVER_INSTRUCTIONS,
   },
 );
 
@@ -725,6 +1013,7 @@ async function gatedHandler(req: Request): Promise<Response> {
   const info = (req as Request & { auth?: AuthInfo }).auth;
   const extra = (info?.extra ?? {}) as {
     userId?: unknown;
+    locale?: unknown;
     planDenied?: unknown;
     accessDenied?: unknown;
   };
@@ -750,18 +1039,29 @@ async function gatedHandler(req: Request): Promise<Response> {
       },
     );
   }
-  const apps = await mcpAppsContextFor(req);
+  const apps = {
+    ...(await mcpAppsContextFor(req)),
+    locale: typeof extra.locale === "string" ? extra.locale : undefined,
+  };
   const res = await runWithMcpAppsContext(apps, () => baseHandler(req));
   return withNegotiationSession(res, apps);
 }
 
 // 401 bærer `WWW-Authenticate: Bearer resource_metadata=…` (RFC 9728), så
-// Claude/ChatGPT kan finde autorisationsserveren og starte OAuth-flowet.
-const authedHandler = withMcpAuth(gatedHandler, verifyMcpToken, {
-  required: true,
-  resourceMetadataPath: MCP_RESOURCE_METADATA_PATH,
-  resourceUrl: new URL(mcpResourceUrl()).origin,
-});
+// Claude/ChatGPT kan finde autorisationsserveren og starte OAuth-flowet. Den
+// peger på den host, klienten kaldte, for ressourcen skal have samme origin. På
+// en TimeWren-host er det TimeWrens egen.
+const authedHandler = (req: Request) =>
+  withMcpAuth(gatedHandler, verifyMcpToken, {
+    required: true,
+    resourceMetadataPath: MCP_RESOURCE_METADATA_PATH,
+    resourceUrl: new URL(
+      mcpResourceUrlForHost(
+        req.headers.get("host"),
+        apiSiteForRequest(req).appUrl.replace(/\/+$/, ""),
+      ),
+    ).origin,
+  })(req);
 
 // Brute-force-loft pr. IP, som REST-nøgleopslaget: alle kald tæller, et
 // gyldigt token nulstiller budgettet, så kun fejlede forsøg ophobes.

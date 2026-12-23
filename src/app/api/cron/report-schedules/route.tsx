@@ -1,5 +1,6 @@
 import { renderToBuffer } from "@react-pdf/renderer";
 import { eq } from "drizzle-orm";
+import { MessageEmail } from "@/components/email/MessageEmail";
 import { toIntlLocale } from "@/i18n/format-locale";
 import { runWithLocale } from "@/i18n/server-text";
 import { withCronLogging } from "@/lib/cron/log-cron-run";
@@ -10,9 +11,11 @@ import {
   reportTemplates,
 } from "@/lib/db/schema";
 import { runWithOwnerCurrency } from "@/lib/demo/server-currency";
+import { customerReplyTo } from "@/lib/email/customer-sender";
 import { mailT } from "@/lib/email/locale";
-import { resolveMailBrand } from "@/lib/email/mail-brand";
+import { type MailBrand, resolveMailBrand } from "@/lib/email/mail-brand";
 import { getRecipientLocale } from "@/lib/email/recipient-locale";
+import { renderEmail } from "@/lib/email/render-email";
 import {
   canRunReportType,
   resolveScopeCtxForUser,
@@ -29,10 +32,12 @@ import {
 import { runEnterpriseReport } from "@/lib/enterprise/reporting/run";
 import { getVisibleScope } from "@/lib/enterprise/scope";
 import { toLocalDateStr } from "@/lib/format";
+import { loadPdfLogoDataUri } from "@/lib/pdf/logo";
 import {
   type ReportTemplateConfig,
   showsBudgetColumn,
 } from "@/lib/reports/config-schema";
+import { currentReportVisibility } from "@/lib/reports/current-visibility";
 import { resolveDateRange } from "@/lib/reports/date-range";
 import { generateCSV } from "@/lib/reports/generators/csv";
 import { ReportPDF } from "@/lib/reports/generators/pdf/ReportPDF";
@@ -51,6 +56,11 @@ import {
   entryDateFromStr,
   isoWeekdayOfDateStr,
 } from "@/lib/time/copenhagen";
+import {
+  type CronFailure,
+  captureCronErrors,
+  cronFailure,
+} from "@/lib/utils/sentry";
 
 // Planlagte email-rapporter (#189): kør dagligt kl. 07, find schedules der
 // er "due" i dag (ugedag/månedsdag), generér rapporten fra skabelonens
@@ -96,7 +106,7 @@ function isDueToday(
 /**
  * Enterprise-rapport (E4, #462): genskab ejerens scope (leder = egne
  * afdelinger, HR/admin = alt), kør datasæt-motoren og mail vedhæftningen.
- * Returnerer false når planen er ugyldig (ejer uden profil/adgang).
+ * "failed" når planen er ugyldig, "noAccess" når ejeren ikke længere har adgang.
  */
 async function sendEnterpriseSchedule(
   schedule: {
@@ -112,19 +122,19 @@ async function sendEnterpriseSchedule(
     reportType: string;
   },
   now: Date,
-): Promise<boolean> {
+): Promise<"sent" | "failed" | "noAccess"> {
   if (
     !schedule.organizationId ||
     !isEnterpriseReportType(schedule.reportType)
   ) {
-    return false;
+    return "failed";
   }
   const parsed = enterpriseReportConfigSchema.safeParse(schedule.config);
   if (!parsed.success) {
     console.warn(
       `[Report Schedules] ${schedule.id}: ugyldig enterprise-config`,
     );
-    return false;
+    return "failed";
   }
   const scopeCtx = await resolveScopeCtxForUser(
     db,
@@ -138,7 +148,7 @@ async function sendEnterpriseSchedule(
     console.warn(
       `[Report Schedules] ${schedule.id}: ejer har ikke længere adgang — springes over`,
     );
-    return false;
+    return "noAccess";
   }
   const scope = await getVisibleScope(db, scopeCtx);
   const result = await runEnterpriseReport(db, {
@@ -215,7 +225,8 @@ async function sendEnterpriseSchedule(
     from: mb?.from ?? DEFAULT_FROM_EMAIL,
     to: schedule.recipients,
     subject,
-    text: bodyText,
+    ...(await reportMail(subject, bodyText, locale, mb)),
+    replyTo: await customerReplyTo(db, schedule),
     attachments: [attachment],
   });
   if (response.error) {
@@ -225,7 +236,25 @@ async function sendEnterpriseSchedule(
     .update(reportSchedules)
     .set({ lastSentAt: now })
     .where(eq(reportSchedules.id, schedule.id));
-  return true;
+  return "sent";
+}
+
+/** Modtagerne er vilkårlige adresser, ofte kunder: neutral sidefod. */
+function reportMail(
+  heading: string,
+  message: string,
+  locale: string,
+  mailBrand: MailBrand | undefined,
+) {
+  return renderEmail(
+    <MessageEmail
+      heading={heading}
+      message={message}
+      audience="kunde"
+      locale={locale}
+      mailBrand={mailBrand}
+    />,
+  );
 }
 
 export const GET = withCronLogging("report-schedules", async (_request) => {
@@ -258,7 +287,9 @@ export const GET = withCronLogging("report-schedules", async (_request) => {
   let sent = 0;
   let failed = 0;
   let skipped = 0;
+  let skippedNoAccess = 0;
 
+  const errors: CronFailure[] = [];
   for (const schedule of schedules) {
     if (!isDueToday(schedule, now)) {
       skipped++;
@@ -269,11 +300,18 @@ export const GET = withCronLogging("report-schedules", async (_request) => {
     // nedenfor er uændret.
     if (isEnterpriseReportType(schedule.reportType)) {
       try {
-        const ok = await sendEnterpriseSchedule(schedule, now);
-        if (ok) sent++;
-        else failed++;
+        const result = await sendEnterpriseSchedule(schedule, now);
+        if (result === "sent") sent++;
+        else if (result === "noAccess") skippedNoAccess++;
+        else {
+          failed++;
+          errors.push(
+            cronFailure(schedule.id, "Enterprise-rapporten blev ikke sendt"),
+          );
+        }
       } catch (err) {
         failed++;
+        errors.push(cronFailure(schedule.id, err));
         console.error(
           `[Report Schedules] ${schedule.id} (enterprise) fejlede:`,
           err instanceof Error ? err.message : err,
@@ -283,6 +321,14 @@ export const GET = withCronLogging("report-schedules", async (_request) => {
     }
 
     try {
+      const visibility = await currentReportVisibility(db, schedule);
+      if (!visibility) {
+        console.warn(
+          `[Report Schedules] ${schedule.id}: ejer har ikke længere adgang — springes over`,
+        );
+        skippedNoAccess++;
+        continue;
+      }
       const config = schedule.config as ReportTemplateConfig;
       // Reference = UTC-midnat på dansk dato: giver samme dato med lokale
       // getters både i UTC og Europe/Copenhagen (#649).
@@ -294,7 +340,7 @@ export const GET = withCronLogging("report-schedules", async (_request) => {
         userId: schedule.userId,
         organizationId: schedule.organizationId,
         config,
-        restrictToOwnEntries: schedule.restrictToOwnEntries,
+        restrictToOwnEntries: visibility.restrictToOwnEntries,
       });
 
       if (entries.length > 10_000) {
@@ -302,6 +348,7 @@ export const GET = withCronLogging("report-schedules", async (_request) => {
           `[Report Schedules] ${schedule.id}: over 10.000 poster — springes over`,
         );
         failed++;
+        errors.push(cronFailure(schedule.id, "Rapport over 10.000 poster"));
         continue;
       }
 
@@ -372,7 +419,7 @@ export const GET = withCronLogging("report-schedules", async (_request) => {
               entries={entries}
               startDate={toLocalDateStr(start)}
               endDate={toLocalDateStr(end)}
-              logoUrl={company?.logoUrl ?? null}
+              logoUrl={await loadPdfLogoDataUri(company?.logoUrl)}
               companyName={company?.name ?? ""}
             />,
           );
@@ -405,7 +452,8 @@ export const GET = withCronLogging("report-schedules", async (_request) => {
         from: mb?.from ?? DEFAULT_FROM_EMAIL,
         to: schedule.recipients,
         subject,
-        text: bodyText,
+        ...(await reportMail(subject, bodyText, locale, mb)),
+        replyTo: await customerReplyTo(db, schedule),
         attachments: [attachment],
       });
       if (response.error) {
@@ -419,6 +467,7 @@ export const GET = withCronLogging("report-schedules", async (_request) => {
       sent++;
     } catch (err) {
       failed++;
+      errors.push(cronFailure(schedule.id, err));
       console.error(
         `[Report Schedules] ${schedule.id} fejlede:`,
         err instanceof Error ? err.message : err,
@@ -426,10 +475,16 @@ export const GET = withCronLogging("report-schedules", async (_request) => {
     }
   }
 
+  captureCronErrors(errors, "/api/cron/report-schedules");
+
   return {
     itemsProcessed: sent + failed,
     itemsSucceeded: sent,
     itemsFailed: failed,
-    metadata: { skippedNotDue: skipped },
+    metadata: {
+      skippedNotDue: skipped,
+      skippedNoAccess,
+      ...(errors.length > 0 && { errors }),
+    },
   };
 });

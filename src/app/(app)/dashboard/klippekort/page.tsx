@@ -27,12 +27,14 @@ import {
 import { RenewalRequestsBanner } from "@/components/klippekort/RenewalRequestsBanner";
 import { ModuleGuard } from "@/components/ModuleGuard";
 import { RoleModuleGuard } from "@/components/RoleModuleGuard";
-import { Button, ConfirmDialog } from "@/components/ui";
+import { ButtonLink, ConfirmDialog } from "@/components/ui";
+import { ErrorState } from "@/components/ui/ErrorState";
+import { FilterPills } from "@/components/ui/FilterPills";
 import { InlineSpinner } from "@/components/ui/LoadingScreen";
 import { usePermission } from "@/hooks/usePermission";
 import { useRememberedState } from "@/hooks/useRememberedState";
 import { toIntlLocale } from "@/i18n/format-locale";
-import { formatCurrency, formatTime } from "@/lib/format";
+import { formatCurrency, formatHours } from "@/lib/format";
 import { prepaidBalanceLevel } from "@/lib/prepaid/balance";
 import {
   formatPrepaidExpiry,
@@ -102,6 +104,8 @@ function KlippekortPageContent() {
     data: packages,
     isLoading,
     isError,
+    error: loadError,
+    isFetching,
     refetch,
   } = trpc.prepaid.list.useQuery({
     includeArchived: true,
@@ -429,39 +433,33 @@ function KlippekortPageContent() {
         helpTopicId="klippekort"
         actions={
           canManage ? (
-            <Link
+            <ButtonLink
               href="/dashboard/klippekort/new"
-              className="shrink-0"
               data-tour="klippekort-add-btn"
               title={t("list.shortcut")}
               aria-keyshortcuts="n"
+              leftIcon={<Plus className="h-4 w-4 sm:h-5 sm:w-5" />}
+              className="shrink-0"
             >
-              <Button leftIcon={<Plus className="h-4 w-4 sm:h-5 sm:w-5" />}>
-                <span className="xs:hidden">{t("list.createShort")}</span>
-                <span className="hidden xs:inline">{t("list.create")}</span>
-              </Button>
-            </Link>
+              <span className="xs:hidden">{t("list.createShort")}</span>
+              <span className="hidden xs:inline">{t("list.create")}</span>
+            </ButtonLink>
           ) : null
         }
       />
 
       {isError && (
-        <div className="flex flex-col items-center justify-center py-20 text-center">
-          <p className="mb-4 text-gray-500 dark:text-gray-400">
-            {t("list.loadError")}
-          </p>
-          <button
-            type="button"
-            onClick={() => refetch()}
-            className="rounded-lg bg-tt-gran px-4 py-2 text-sm font-medium text-tt-paa-gran hover:bg-tt-gran-moerk"
-          >
-            {t("list.retry")}
-          </button>
-        </div>
+        <ErrorState
+          compact
+          title={t("list.loadError")}
+          error={loadError}
+          onRetry={() => void refetch()}
+          isRetrying={isFetching}
+        />
       )}
 
       {/* Stats Strip */}
-      {!isLoading && !isError && packages && (
+      {!isLoading && packages && (
         <div
           className={`grid grid-cols-2 gap-px bg-gray-200 dark:bg-gray-800 rounded-xl overflow-hidden ${
             stats.hideTotalValue ? "lg:grid-cols-3" : "lg:grid-cols-4"
@@ -480,7 +478,7 @@ function KlippekortPageContent() {
               <div className="text-xs font-semibold text-gray-500 dark:text-gray-400">
                 {t("list.statValue")}
               </div>
-              <div className="text-2xl font-semibold tabular-nums text-gray-900 dark:text-white mt-1">
+              <div className="text-2xl font-semibold text-gray-900 dark:text-white mt-1">
                 {formatCurrency(stats.totalRemainingValue)}
               </div>
             </div>
@@ -490,7 +488,7 @@ function KlippekortPageContent() {
               {t("list.statHours")}
             </div>
             <div className="text-2xl font-semibold tabular-nums text-gray-900 dark:text-white mt-1">
-              {formatTime(stats.totalRemainingHours)}
+              {formatHours(stats.totalRemainingHours)}
             </div>
           </div>
           <div className="bg-white dark:bg-gray-900 p-4">
@@ -501,7 +499,7 @@ function KlippekortPageContent() {
             <div
               className={`text-2xl font-semibold tabular-nums mt-1 ${
                 stats.needsAttention > 0
-                  ? "text-amber-600 dark:text-amber-400"
+                  ? "text-amber-700 dark:text-amber-400"
                   : "text-gray-900 dark:text-white"
               }`}
             >
@@ -520,346 +518,349 @@ function KlippekortPageContent() {
         </div>
       )}
 
-      {/* Filter Bar */}
-      <div className="space-y-3">
-        {/* Pill Tabs */}
-        <div className="flex gap-1 flex-wrap">
-          {FILTER_TABS.map((tab) => {
-            const count = filterCounts[tab.id];
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => setActiveFilter(tab.id)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${
-                  activeFilter === tab.id
-                    ? "bg-white dark:bg-gray-700 text-gray-900 dark:text-white shadow-sm"
-                    : "text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800"
-                }`}
-              >
-                {t(`list.tabs.${tab.id}`)}
-                {count > 0 && ` (${count})`}
-              </button>
-            );
-          })}
-        </div>
-
-        {/* Search + Sort */}
-        <div className="flex items-center gap-3">
-          <div className="relative flex-1 max-w-sm">
-            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400 dark:text-gray-500" />
-            <input
-              type="text"
-              placeholder={t("list.searchPlaceholder")}
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 pl-9 pr-3 py-1.5 text-sm text-gray-900 dark:text-white placeholder:text-gray-400 dark:placeholder:text-gray-500 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500/20"
+      {/* Uden data er der intet at filtrere: så vises kun fejlen */}
+      {(!isError || packages) && (
+        <>
+          {/* Filter Bar */}
+          <div className="space-y-3">
+            {/* Pill Tabs */}
+            <FilterPills
+              label={t("list.tabs.label")}
+              value={activeFilter}
+              onChange={setActiveFilter}
+              options={FILTER_TABS.map((tab) => ({
+                value: tab.id,
+                label: t(`list.tabs.${tab.id}`),
+                count: filterCounts[tab.id],
+              }))}
             />
-          </div>
-          <div className="relative">
-            <select
-              value={sortBy}
-              onChange={(e) => setSortBy(e.target.value as SortOption)}
-              className="appearance-none rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 pl-3 pr-8 py-1.5 text-sm text-gray-700 dark:text-gray-300 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500/20"
-            >
-              <option value="status">{t("list.sortStatus")}</option>
-              <option value="remaining">{t("list.sortRemaining")}</option>
-              <option value="expiry">{t("list.sortExpiry")}</option>
-              <option value="client">{t("list.sortClient")}</option>
-              <option value="name">{t("list.sortName")}</option>
-            </select>
-            <ChevronDown className="absolute right-2 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400 dark:text-gray-500 pointer-events-none" />
-          </div>
-        </div>
-      </div>
 
-      {/* Table */}
-      {isLoading ? (
-        <div className="flex items-center justify-center py-16">
-          <InlineSpinner className="h-6 w-6" />
-        </div>
-      ) : filteredPackages.length > 0 ? (
-        <div
-          role="table"
-          aria-label={t("list.tableLabel")}
-          className="rounded-xl border border-gray-200/80 dark:border-gray-800 bg-white dark:bg-gray-900 overflow-hidden"
-        >
-          {/* Header row */}
-          <div
-            role="row"
-            className="flex items-center px-6 py-2 border-b border-gray-200 dark:border-gray-800 text-xs font-semibold text-gray-500 dark:text-gray-400"
-          >
-            <div role="columnheader" className="flex-[2.5]">
-              {t("list.colPackage")}
-            </div>
-            <div role="columnheader" className="flex-1 text-center">
-              {t("list.colStatus")}
-            </div>
-            <div
-              role="columnheader"
-              className="flex-[1.5] text-center hidden sm:block"
-            >
-              {t("list.colUsage")}
-            </div>
-            <div role="columnheader" className="flex-1 text-right">
-              {t("list.colRemaining")}
-            </div>
-            <div
-              role="columnheader"
-              className="flex-1 text-right hidden md:block"
-            >
-              {t("list.colValue")}
-            </div>
-            <div
-              role="columnheader"
-              className="flex-[0.8] text-right hidden lg:block"
-            >
-              {t("list.colExpiry")}
-            </div>
-            <div className="flex-[0.5]" />
-          </div>
-
-          {/* Data rows */}
-          {filteredPackages.map((pkg) => (
-            <div
-              key={pkg.id}
-              className="relative group"
-              ref={openMenuId === pkg.id ? menuRef : undefined}
-            >
-              <Link
-                role="row"
-                href={`/dashboard/klippekort/${pkg.id}`}
-                className={`flex items-center px-6 py-3 border-b border-gray-100 dark:border-gray-800/50 last:border-b-0 hover:bg-gray-50 dark:hover:bg-gray-800/50 transition-colors ${getBorderAccent(pkg)}`}
-              >
-                {/* Klippekort name + client */}
-                <div role="cell" className="flex-[2.5] min-w-0 pr-3">
-                  <div className="text-sm font-medium text-gray-900 dark:text-white truncate">
-                    {pkg.name}
-                  </div>
-                  <div className="text-xs text-gray-500 dark:text-gray-400 truncate">
-                    {pkg.clientName}
-                  </div>
-                </div>
-
-                {/* Status badge */}
-                <div role="cell" className="flex-1 flex justify-center">
-                  {getStatusBadge(pkg)}
-                </div>
-
-                {/* Forbrug som klippekortets huller */}
-                <div
-                  role="cell"
-                  className="flex-[1.5] px-3 hidden sm:flex justify-center"
+            {/* Search + Sort */}
+            <div className="flex items-center gap-3">
+              <div className="relative flex-1 max-w-sm">
+                <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400 dark:text-gray-500" />
+                <input
+                  type="text"
+                  placeholder={t("list.searchPlaceholder")}
+                  aria-label={t("list.searchPlaceholder")}
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  className="w-full rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 pl-9 pr-3 py-1.5 text-sm text-gray-900 dark:text-white placeholder:text-gray-400 dark:placeholder:text-gray-500 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500/20"
+                />
+              </div>
+              <div className="relative">
+                <select
+                  value={sortBy}
+                  onChange={(e) => setSortBy(e.target.value as SortOption)}
+                  aria-label={t("list.sortLabel")}
+                  className="appearance-none rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 pl-3 pr-8 py-1.5 text-sm text-gray-700 dark:text-gray-300 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500/20"
                 >
-                  <KlippekortHuller
-                    size="sm"
-                    totalHours={pkg.totalHours}
-                    remainingHours={pkg.remainingHours}
-                    tone={getHulTone(pkg)}
-                  />
-                </div>
+                  <option value="status">{t("list.sortStatus")}</option>
+                  <option value="remaining">{t("list.sortRemaining")}</option>
+                  <option value="expiry">{t("list.sortExpiry")}</option>
+                  <option value="client">{t("list.sortClient")}</option>
+                  <option value="name">{t("list.sortName")}</option>
+                </select>
+                <ChevronDown className="absolute right-2 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400 dark:text-gray-500 pointer-events-none" />
+              </div>
+            </div>
+          </div>
 
-                {/* Remaining hours */}
-                <div role="cell" className="flex-1 text-right">
-                  <span
-                    className={`text-sm tabular-nums font-semibold ${
-                      pkg.isDepleted
-                        ? "text-red-600 dark:text-red-400"
-                        : pkg.isLowBalance
-                          ? "text-amber-600 dark:text-amber-400"
-                          : "text-gray-900 dark:text-white"
-                    }`}
-                  >
-                    {formatTime(pkg.remainingHours)}
-                  </span>
-                  <div className="text-xs text-gray-400 dark:text-gray-500">
-                    / {formatTime(pkg.totalHours)}
-                  </div>
+          {/* Table */}
+          {isLoading ? (
+            <div className="flex items-center justify-center py-16">
+              <InlineSpinner className="h-6 w-6" />
+            </div>
+          ) : filteredPackages.length > 0 ? (
+            <div
+              role="table"
+              aria-label={t("list.tableLabel")}
+              className="rounded-xl border border-gray-200/80 dark:border-gray-800 bg-white dark:bg-gray-900 overflow-hidden"
+            >
+              {/* Header row */}
+              <div
+                role="row"
+                className="flex items-center px-6 py-2 border-b border-gray-200 dark:border-gray-800 text-xs font-semibold text-gray-500 dark:text-gray-400"
+              >
+                <div role="columnheader" className="flex-[2.5]">
+                  {t("list.colPackage")}
                 </div>
-
-                {/* Value */}
-                <div role="cell" className="flex-1 text-right hidden md:block">
-                  <span className="text-sm tabular-nums text-gray-900 dark:text-white">
-                    {pkg.hideValue ? "–" : formatCurrency(pkg.remainingValue)}
-                  </span>
+                <div role="columnheader" className="flex-1 text-center">
+                  {t("list.colStatus")}
                 </div>
-
-                {/* Expiry */}
                 <div
-                  role="cell"
+                  role="columnheader"
+                  className="flex-[1.5] text-center hidden sm:block"
+                >
+                  {t("list.colUsage")}
+                </div>
+                <div role="columnheader" className="flex-1 text-right">
+                  {t("list.colRemaining")}
+                </div>
+                <div
+                  role="columnheader"
+                  className="flex-1 text-right hidden md:block"
+                >
+                  {t("list.colValue")}
+                </div>
+                <div
+                  role="columnheader"
                   className="flex-[0.8] text-right hidden lg:block"
                 >
-                  {pkg.expiryDate ? (
-                    <span
-                      className={`text-xs ${
-                        pkg.isExpired
-                          ? "text-red-600 dark:text-red-400 font-medium"
-                          : pkg.isExpiringSoon
-                            ? "text-amber-600 dark:text-amber-400 font-medium"
-                            : "text-gray-500 dark:text-gray-400"
-                      }`}
-                    >
-                      {pkg.isExpired
-                        ? t("list.expired")
-                        : pkg.daysUntilExpiry === 0
-                          ? t("list.today")
-                          : pkg.daysUntilExpiry !== null &&
-                              pkg.daysUntilExpiry <= 30
-                            ? t("list.daysShort", { days: pkg.daysUntilExpiry })
-                            : formatPrepaidExpiry(
-                                pkg.expiryDate,
-                                {
-                                  day: "numeric",
-                                  month: "short",
-                                },
-                                toIntlLocale(locale),
-                              )}
-                    </span>
-                  ) : (
-                    <span className="text-xs text-gray-300 dark:text-gray-600">
-                      &ndash;
-                    </span>
-                  )}
+                  {t("list.colExpiry")}
                 </div>
-
-                {/* Spacer for menu button */}
                 <div className="flex-[0.5]" />
-              </Link>
+              </div>
 
-              {/* Actions menu button - positioned absolutely */}
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.preventDefault();
-                  e.stopPropagation();
-                  setOpenMenuId(openMenuId === pkg.id ? null : pkg.id);
-                }}
-                className="absolute right-3 top-1/2 -translate-y-1/2 p-1.5 rounded-md text-gray-400 dark:text-gray-500 hover:text-gray-600 dark:hover:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 sm:opacity-0 sm:group-hover:opacity-100 focus:opacity-100 transition-opacity z-10"
-                aria-label={t("list.actions")}
-                aria-expanded={openMenuId === pkg.id}
-                aria-haspopup="menu"
-              >
-                <MoreHorizontal className="h-4 w-4" />
-              </button>
-
-              {/* Dropdown menu */}
-              {openMenuId === pkg.id && (
+              {/* Data rows */}
+              {filteredPackages.map((pkg) => (
                 <div
-                  role="menu"
-                  aria-label={t("list.menuLabel")}
-                  className="absolute right-3 top-full -mt-1 z-20 w-44 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 shadow-lg py-1"
+                  key={pkg.id}
+                  className="relative group"
+                  ref={openMenuId === pkg.id ? menuRef : undefined}
                 >
                   <Link
-                    href={`/dashboard/klippekort/${pkg.id}/edit`}
-                    role="menuitem"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setOpenMenuId(null);
-                    }}
-                    className="flex items-center gap-2 w-full px-3 py-2 text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700"
+                    role="row"
+                    href={`/dashboard/klippekort/${pkg.id}`}
+                    className={`flex items-center px-6 py-3 border-b border-gray-100 dark:border-gray-800/50 last:border-b-0 hover:bg-gray-50 dark:hover:bg-gray-800/50 transition-colors ${getBorderAccent(pkg)}`}
                   >
-                    <Pencil className="h-3.5 w-3.5" />
-                    {t("list.edit")}
+                    {/* Klippekort name + client */}
+                    <div role="cell" className="flex-[2.5] min-w-0 pr-3">
+                      <div className="text-sm font-medium text-gray-900 dark:text-white truncate">
+                        {pkg.name}
+                      </div>
+                      <div className="text-xs text-gray-500 dark:text-gray-400 truncate">
+                        {pkg.clientName}
+                      </div>
+                    </div>
+
+                    {/* Status badge */}
+                    <div role="cell" className="flex-1 flex justify-center">
+                      {getStatusBadge(pkg)}
+                    </div>
+
+                    {/* Forbrug som klippekortets huller */}
+                    <div
+                      role="cell"
+                      className="flex-[1.5] px-3 hidden sm:flex justify-center"
+                    >
+                      <KlippekortHuller
+                        size="sm"
+                        totalHours={pkg.totalHours}
+                        remainingHours={pkg.remainingHours}
+                        tone={getHulTone(pkg)}
+                      />
+                    </div>
+
+                    {/* Remaining hours */}
+                    <div role="cell" className="flex-1 text-right">
+                      <span
+                        className={`text-sm tabular-nums font-semibold ${
+                          pkg.isDepleted
+                            ? "text-red-600 dark:text-red-400"
+                            : pkg.isLowBalance
+                              ? "text-amber-700 dark:text-amber-400"
+                              : "text-gray-900 dark:text-white"
+                        }`}
+                      >
+                        {formatHours(pkg.remainingHours)}
+                      </span>
+                      <div className="text-xs text-tt-graa">
+                        / {formatHours(pkg.totalHours)}
+                      </div>
+                    </div>
+
+                    {/* Value */}
+                    <div
+                      role="cell"
+                      className="flex-1 text-right hidden md:block"
+                    >
+                      <span className="text-sm text-gray-900 dark:text-white">
+                        {pkg.hideValue
+                          ? "–"
+                          : formatCurrency(pkg.remainingValue)}
+                      </span>
+                    </div>
+
+                    {/* Expiry */}
+                    <div
+                      role="cell"
+                      className="flex-[0.8] text-right hidden lg:block"
+                    >
+                      {pkg.expiryDate ? (
+                        <span
+                          className={`text-xs ${
+                            pkg.isExpired
+                              ? "text-red-600 dark:text-red-400 font-medium"
+                              : pkg.isExpiringSoon
+                                ? "text-amber-700 dark:text-amber-400 font-medium"
+                                : "text-gray-500 dark:text-gray-400"
+                          }`}
+                        >
+                          {pkg.isExpired
+                            ? t("list.expired")
+                            : pkg.daysUntilExpiry === 0
+                              ? t("list.today")
+                              : pkg.daysUntilExpiry !== null &&
+                                  pkg.daysUntilExpiry <= 30
+                                ? t("list.daysShort", {
+                                    days: pkg.daysUntilExpiry,
+                                  })
+                                : formatPrepaidExpiry(
+                                    pkg.expiryDate,
+                                    {
+                                      day: "numeric",
+                                      month: "short",
+                                    },
+                                    toIntlLocale(locale),
+                                  )}
+                        </span>
+                      ) : (
+                        <span className="text-xs text-gray-300 dark:text-gray-600">
+                          &ndash;
+                        </span>
+                      )}
+                    </div>
+
+                    {/* Spacer for menu button */}
+                    <div className="flex-[0.5]" />
                   </Link>
+
+                  {/* Actions menu button - positioned absolutely */}
                   <button
                     type="button"
-                    role="menuitem"
                     onClick={(e) => {
                       e.preventDefault();
                       e.stopPropagation();
-                      duplicateMutation.mutate({ id: pkg.id });
-                      setOpenMenuId(null);
+                      setOpenMenuId(openMenuId === pkg.id ? null : pkg.id);
                     }}
-                    className="flex items-center gap-2 w-full px-3 py-2 text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700"
+                    className="absolute right-3 top-1/2 -translate-y-1/2 inline-flex items-center justify-center p-1.5 max-sm:right-0 max-sm:size-11 rounded-md text-tt-graa hover:text-gray-600 dark:hover:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 sm:opacity-0 sm:group-hover:opacity-100 focus:opacity-100 transition-opacity z-10"
+                    aria-label={t("list.actions")}
+                    aria-expanded={openMenuId === pkg.id}
+                    aria-haspopup="menu"
                   >
-                    <Copy className="h-3.5 w-3.5" />
-                    {t("list.duplicate")}
+                    <MoreHorizontal className="h-4 w-4" />
                   </button>
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={(e) => {
-                      e.preventDefault();
-                      e.stopPropagation();
-                      toggleActiveMutation.mutate({ id: pkg.id });
-                      setOpenMenuId(null);
-                    }}
-                    className="flex items-center gap-2 w-full px-3 py-2 text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700"
-                  >
-                    {pkg.isActive ? (
-                      <>
-                        <XCircle className="h-3.5 w-3.5" />
-                        {t("list.deactivate")}
-                      </>
-                    ) : (
-                      <>
-                        <CheckCircle className="h-3.5 w-3.5" />
-                        {t("list.activate")}
-                      </>
-                    )}
-                  </button>
-                  {canManage && (
-                    <>
-                      <div className="border-t border-gray-100 dark:border-gray-700 my-1" />
+
+                  {/* Dropdown menu */}
+                  {openMenuId === pkg.id && (
+                    <div
+                      role="menu"
+                      aria-label={t("list.menuLabel")}
+                      className="absolute right-3 top-full -mt-1 z-20 w-44 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 shadow-lg py-1"
+                    >
+                      <Link
+                        href={`/dashboard/klippekort/${pkg.id}/edit`}
+                        role="menuitem"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setOpenMenuId(null);
+                        }}
+                        className="flex items-center gap-2 w-full px-3 py-2 text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700"
+                      >
+                        <Pencil className="h-3.5 w-3.5" />
+                        {t("list.edit")}
+                      </Link>
                       <button
                         type="button"
                         role="menuitem"
                         onClick={(e) => {
                           e.preventDefault();
                           e.stopPropagation();
-                          setArchiveConfirmId(pkg.id);
+                          duplicateMutation.mutate({ id: pkg.id });
                           setOpenMenuId(null);
                         }}
-                        className={`flex items-center gap-2 w-full px-3 py-2 text-sm hover:bg-gray-50 dark:hover:bg-gray-700 ${
-                          pkg.isArchived
-                            ? "text-green-600 dark:text-green-400"
-                            : "text-gray-700 dark:text-gray-300"
-                        }`}
+                        className="flex items-center gap-2 w-full px-3 py-2 text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700"
                       >
-                        {pkg.isArchived ? (
+                        <Copy className="h-3.5 w-3.5" />
+                        {t("list.duplicate")}
+                      </button>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={(e) => {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          toggleActiveMutation.mutate({ id: pkg.id });
+                          setOpenMenuId(null);
+                        }}
+                        className="flex items-center gap-2 w-full px-3 py-2 text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700"
+                      >
+                        {pkg.isActive ? (
                           <>
-                            <ArchiveRestore className="h-3.5 w-3.5" />
-                            {t("list.restore")}
+                            <XCircle className="h-3.5 w-3.5" />
+                            {t("list.deactivate")}
                           </>
                         ) : (
                           <>
-                            <Archive className="h-3.5 w-3.5" />
-                            {t("list.archive")}
+                            <CheckCircle className="h-3.5 w-3.5" />
+                            {t("list.activate")}
                           </>
                         )}
                       </button>
-                    </>
+                      {canManage && (
+                        <>
+                          <div className="border-t border-gray-100 dark:border-gray-700 my-1" />
+                          <button
+                            type="button"
+                            role="menuitem"
+                            onClick={(e) => {
+                              e.preventDefault();
+                              e.stopPropagation();
+                              setArchiveConfirmId(pkg.id);
+                              setOpenMenuId(null);
+                            }}
+                            className={`flex items-center gap-2 w-full px-3 py-2 text-sm hover:bg-gray-50 dark:hover:bg-gray-700 ${
+                              pkg.isArchived
+                                ? "text-green-700 dark:text-green-400"
+                                : "text-gray-700 dark:text-gray-300"
+                            }`}
+                          >
+                            {pkg.isArchived ? (
+                              <>
+                                <ArchiveRestore className="h-3.5 w-3.5" />
+                                {t("list.restore")}
+                              </>
+                            ) : (
+                              <>
+                                <Archive className="h-3.5 w-3.5" />
+                                {t("list.archive")}
+                              </>
+                            )}
+                          </button>
+                        </>
+                      )}
+                    </div>
                   )}
                 </div>
+              ))}
+            </div>
+          ) : !searchQuery.trim() && activeFilter === "all" && canManage ? (
+            // Ingen klippekort endnu: forklar modellen og vis forslag (#90)
+            <KlippekortExplainer />
+          ) : (
+            <div className="flex flex-col items-center justify-center py-16 text-center">
+              <Clock className="h-10 w-10 text-gray-300 dark:text-gray-600" />
+              <p className="mt-3 text-sm font-medium text-gray-900 dark:text-white">
+                {t("list.emptyTitle")}
+              </p>
+              <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                {searchQuery.trim() || activeFilter !== "all"
+                  ? t("list.emptyFiltered")
+                  : t("list.emptyNone")}
+              </p>
+              {!searchQuery.trim() && activeFilter === "all" && canManage && (
+                <ButtonLink
+                  href="/dashboard/klippekort/new"
+                  leftIcon={<Plus className="h-4 w-4" />}
+                  className="mt-4"
+                >
+                  {t("list.create")}
+                </ButtonLink>
               )}
             </div>
-          ))}
-        </div>
-      ) : !searchQuery.trim() && activeFilter === "all" && canManage ? (
-        // Ingen klippekort endnu: forklar modellen og vis forslag (#90)
-        <KlippekortExplainer />
-      ) : (
-        <div className="flex flex-col items-center justify-center py-16 text-center">
-          <Clock className="h-10 w-10 text-gray-300 dark:text-gray-600" />
-          <p className="mt-3 text-sm font-medium text-gray-900 dark:text-white">
-            {t("list.emptyTitle")}
-          </p>
-          <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
-            {searchQuery.trim() || activeFilter !== "all"
-              ? t("list.emptyFiltered")
-              : t("list.emptyNone")}
-          </p>
-          {!searchQuery.trim() && activeFilter === "all" && canManage && (
-            <Link
-              href="/dashboard/klippekort/new"
-              className="mt-4 inline-block"
-            >
-              <Button leftIcon={<Plus className="h-4 w-4" />}>
-                {t("list.create")}
-              </Button>
-            </Link>
           )}
-        </div>
+        </>
       )}
 
       {/* Archive Confirmation Dialog */}

@@ -44,7 +44,10 @@
     "resetOffline": "Another device already had a timer running when you started offline at {from}. Your offline timer has been reset and the other one keeps running.",
     "stoppedElsewhere": "The timer was stopped on another device while you were offline. The time is saved there and was not saved again.",
     "syncFailed": "An offline change could not be synced: {error}",
-    "defaultDescription": "Time tracking"
+    "defaultDescription": "Time tracking",
+    "pausedSaved": "You have a paused timer with time that has not been saved. The new timer was therefore ended: the time {from}–{to} is saved as a time entry, and the pause is kept.",
+    "pausedStopSaved": "You have a paused timer with time that has not been saved. It is kept, and your offline time is saved as a separate time entry.",
+    "stateSuperseded": "The timer was changed on another device while you were offline, so your pause was not sent. Check the time before you save."
   },
   "unknownError": "Unknown error",
   "hooks": {
@@ -70,10 +73,10 @@
       "disableFailed": "Could not disable automatic reports"
     },
     "taskUndo": {
-      "restored": "Task restored",
-      "restoreFailed": "Could not restore the task",
+      "restored": "Task created again",
+      "restoreFailed": "Could not create the task again",
       "deleted": "Task deleted",
-      "undo": "Undo"
+      "undo": "Create again"
     },
     "timerSync": {
       "otherProject": "another project",
@@ -95,6 +98,12 @@
       "activeDesc": "Your screen will not turn off while tracking time",
       "released": "The screen can turn off again",
       "failed": "Could not keep the screen awake"
+    },
+    "timerStart": {
+      "openTime": "Open the page",
+      "paused": "You have {time} on pause that is not saved, so a new timer was not started. Save or continue it on the time tracking page.",
+      "running": "A timer is already running, so a new one was not started. Stop the running one first.",
+      "runningNamed": "The timer for \"{name}\" is already running, so a new one was not started. Stop it first."
     }
   },
   "store": {
@@ -110,6 +119,11 @@
     "googleNotFound": "The purchase was not found at Google Play.",
     "productMismatch": "The purchase does not match the selected product.",
     "googleAck": "The purchase could not be confirmed with Google Play. Try again."
+  },
+  "organizationDeletion": {
+    "ownerOnly": "Only an owner of the organisation can delete it",
+    "nameMismatch": "The name does not match the organisation's name",
+    "storeSubscription": "The organisation has a subscription via {store} that {store} can still charge for. Cancel it in {store}. You can delete the organisation once the subscription has ended."
   },
   "accountDeletion": {
     "storeSubscription": "You have an active subscription via {store}. It does not stop when you delete your account and must be cancelled in {store}. Confirm that you understand this to delete the account.",

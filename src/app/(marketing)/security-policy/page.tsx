@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
+  alternates: { canonical: "/security-policy" },
   title: "Sikkerhedspolitik",
   description:
     "Læs om TimeTracks sikkerhedspolitik, databeskyttelse og retningslinjer for ansvarlig rapportering af sårbarheder.",

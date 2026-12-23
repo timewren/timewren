@@ -1,9 +1,8 @@
 "use client";
 
 import { Building2 } from "lucide-react";
-import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { Button } from "@/components/ui/Button";
+import { ButtonLink } from "@/components/ui/Button";
 
 /**
  * Genkender fejlen fra generateFromTimeEntries, når den første faktura mangler
@@ -31,14 +30,13 @@ export function CompanyProfileRequired() {
       <p className="mt-2 max-w-md text-sm text-gray-500 dark:text-gray-400">
         {t("new.companyBody")}
       </p>
-      <Link
+      <ButtonLink
         href="/dashboard/settings/company?from=invoices"
-        className="mt-5 inline-block"
+        leftIcon={<Building2 className="h-4 w-4" />}
+        className="mt-5"
       >
-        <Button leftIcon={<Building2 className="h-4 w-4" />}>
-          {t("new.companyCta")}
-        </Button>
-      </Link>
+        {t("new.companyCta")}
+      </ButtonLink>
     </div>
   );
 }

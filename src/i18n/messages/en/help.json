@@ -169,7 +169,7 @@
       "items": {
         "0": {
           "question": "How do I create an invoice?",
-          "answer": "Go to 'Invoices' and click 'New invoice'. Choose a client and a date range for time entries, and the system collects all unbilled hours automatically. Review the lines, add any notes and save."
+          "answer": "Go to 'Invoices' and click 'New invoice'. Choose a client and select the time entries to include. The amount is calculated from the selected entries. Add any notes and save."
         },
         "1": {
           "question": "What is the difference between 'Draft', 'Sent' and 'Paid'?",
@@ -181,7 +181,7 @@
         },
         "3": {
           "question": "Can I generate an invoice from time entries?",
-          "answer": "Yes, click the 'From time entries' button when you create a new invoice. Choose a client and date range, and the system collects all unbilled time entries as invoice lines."
+          "answer": "Yes, click the 'From time entries' button under 'Invoices'. Choose a client, and the system collects all unbilled time entries as invoice lines."
         },
         "4": {
           "question": "What does the invoice overview show?",
@@ -240,7 +240,8 @@
         },
         "2": {
           "question": "How do I install the browser extension?",
-          "answer": "Install the {brand} extension from the Chrome Web Store (search for ''{brand} Tidsregistrering' or go to timetrack.dk/browser-extension). Generate an API token under Settings → Browser extension and paste it into the extension popup. The extension connects to your {brand} account automatically."
+          "answer": "Install the {brand} extension from the Chrome Web Store (search for ''{brand} Tidsregistrering' or go to timetrack.dk/browser-extension). Generate an API token under Settings → Browser extension and paste it into the extension popup. The extension connects to your {brand} account automatically.",
+          "answerNoStore": "The {brand} extension is not in a browser store yet. Build and load it yourself, following the guide at timewren.com/docs/apps/browser-extension. Then generate an API token under Settings → Browser extension and paste it into the extension popup."
         }
       }
     },

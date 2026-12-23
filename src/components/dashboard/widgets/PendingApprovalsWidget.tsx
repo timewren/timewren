@@ -34,7 +34,7 @@ export function PendingApprovalsWidget() {
         >
           {isLoading ? "–" : count}
         </p>
-        <p className="text-xs text-gray-500 dark:text-gray-500">
+        <p className="text-xs text-tt-graa">
           {count === 1 ? t("requestOne") : t("requestOther")}
         </p>
       </div>

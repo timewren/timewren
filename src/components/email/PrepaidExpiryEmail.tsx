@@ -87,6 +87,8 @@ export function PrepaidExpiryEmail({
   return (
     <EmailShell
       mailBrand={mailBrand}
+      audience={isCustomer ? "kunde" : "bruger"}
+      brandName={isCustomer ? senderName : undefined}
       locale={locale}
       preview={`${packageName} ${phrase}`}
       kicker={t("prepaid.kicker")}

@@ -27,7 +27,7 @@ export async function GET(
     const entry = await auth.context.caller.time.getById({ id });
     return withRateLimitHeaders(successResponse(entry), auth.context.rateLimit);
   } catch (error) {
-    return handleTrpcError(error);
+    return handleTrpcError(error, "/api/v1/time-entries/[id]");
   }
 }
 
@@ -86,7 +86,7 @@ export async function PATCH(
       auth.context.rateLimit,
     );
   } catch (error) {
-    return handleTrpcError(error);
+    return handleTrpcError(error, "/api/v1/time-entries/[id]");
   }
 }
 
@@ -110,7 +110,7 @@ export async function DELETE(
       auth.context.rateLimit,
     );
   } catch (error) {
-    return handleTrpcError(error);
+    return handleTrpcError(error, "/api/v1/time-entries/[id]");
   }
 }
 

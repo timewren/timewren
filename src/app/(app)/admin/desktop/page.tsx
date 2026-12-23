@@ -18,9 +18,12 @@ import {
   Users,
   XCircle,
 } from "lucide-react";
+import { useLocale, useTranslations } from "next-intl";
 import { useState } from "react";
 import { toast } from "sonner";
 import { useIncludeTestAccounts } from "@/components/admin/TestAccountFilter";
+import { toIntlLocale } from "@/i18n/format-locale";
+import { copyToClipboard } from "@/lib/user-actions";
 import { trpc } from "@/providers/trpc-provider";
 
 // ============================================
@@ -30,14 +33,19 @@ type Tab = "licenser" | "devices" | "trials" | "venteliste" | "analytics";
 
 const tabs: {
   key: Tab;
-  label: string;
+  labelKey:
+    | "tabs.licenses"
+    | "tabs.devices"
+    | "tabs.trials"
+    | "tabs.waitlist"
+    | "tabs.analytics";
   icon: React.ComponentType<{ className?: string }>;
 }[] = [
-  { key: "licenser", label: "Licenser", icon: Key },
-  { key: "devices", label: "Devices", icon: Laptop },
-  { key: "trials", label: "Trials", icon: Timer },
-  { key: "venteliste", label: "Venteliste", icon: Mail },
-  { key: "analytics", label: "Analytics", icon: TrendingUp },
+  { key: "licenser", labelKey: "tabs.licenses", icon: Key },
+  { key: "devices", labelKey: "tabs.devices", icon: Laptop },
+  { key: "trials", labelKey: "tabs.trials", icon: Timer },
+  { key: "venteliste", labelKey: "tabs.waitlist", icon: Mail },
+  { key: "analytics", labelKey: "tabs.analytics", icon: TrendingUp },
 ];
 
 // ============================================
@@ -97,6 +105,7 @@ function SkeletonCard() {
 // Create License Dialog
 // ============================================
 function CreateLicenseForm({ onClose }: { onClose: () => void }) {
+  const t = useTranslations("adminDesktop");
   const [tier, setTier] = useState<"lifetime" | "solo" | "team">("lifetime");
   const [email, setEmail] = useState("");
   const [maxDevices, setMaxDevices] = useState("");
@@ -105,9 +114,9 @@ function CreateLicenseForm({ onClose }: { onClose: () => void }) {
 
   const createMutation = trpc.admin.desktop.createLicense.useMutation({
     onSuccess: (data) => {
-      toast.success(`Licens oprettet: ${data.licenseKey}`);
-      utils.admin.desktop.listLicenses.invalidate();
-      utils.admin.desktop.getDesktopStats.invalidate();
+      toast.success(t("create.created", { key: data.licenseKey }));
+      void utils.admin.desktop.listLicenses.invalidate();
+      void utils.admin.desktop.getDesktopStats.invalidate();
       onClose();
     },
     onError: (err) => toast.error(err.message),
@@ -116,12 +125,12 @@ function CreateLicenseForm({ onClose }: { onClose: () => void }) {
   return (
     <div className="rounded-lg border border-gray-200 bg-white p-6 shadow-sm">
       <h3 className="mb-4 text-lg font-semibold text-gray-900">
-        Opret ny licens
+        {t("create.title")}
       </h3>
       <div className="space-y-4">
         <div>
           <label className="mb-1 block text-sm font-medium text-gray-700">
-            Tier
+            {t("tier")}
             <select
               value={tier}
               onChange={(e) =>
@@ -129,37 +138,35 @@ function CreateLicenseForm({ onClose }: { onClose: () => void }) {
               }
               className="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2 text-sm font-normal focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
             >
-              <option value="lifetime">Lifetime</option>
-              <option value="solo">Solo</option>
-              <option value="team">Team</option>
+              <option value="lifetime">{t("tiers.lifetime")}</option>
+              <option value="solo">{t("tiers.solo")}</option>
+              <option value="team">{t("tiers.team")}</option>
             </select>
           </label>
         </div>
 
         <div>
           <label className="mb-1 block text-sm font-medium text-gray-700">
-            Email (valgfrit)
+            {t("create.email")}
             <input
               type="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="bruger@example.com"
+              placeholder={t("create.emailPlaceholder")}
               className="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2 text-sm font-normal focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
             />
           </label>
-          <p className="mt-1 text-xs text-gray-500">
-            Hvis brugeren findes, tilknyttes licensen automatisk
-          </p>
+          <p className="mt-1 text-xs text-gray-500">{t("create.emailHint")}</p>
         </div>
 
         <div>
           <label className="mb-1 block text-sm font-medium text-gray-700">
-            Max devices (valgfrit)
+            {t("create.maxDevices")}
             <input
               type="number"
               value={maxDevices}
               onChange={(e) => setMaxDevices(e.target.value)}
-              placeholder="Standard: 3 (lifetime), 2 (solo), 10 (team)"
+              placeholder={t("create.maxDevicesPlaceholder")}
               min={1}
               max={100}
               className="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2 text-sm font-normal focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
@@ -169,12 +176,12 @@ function CreateLicenseForm({ onClose }: { onClose: () => void }) {
 
         <div>
           <label className="mb-1 block text-sm font-medium text-gray-700">
-            Note (valgfrit)
+            {t("create.note")}
             <input
               type="text"
               value={note}
               onChange={(e) => setNote(e.target.value)}
-              placeholder="Intern note..."
+              placeholder={t("create.notePlaceholder")}
               maxLength={500}
               className="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2 text-sm font-normal focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
             />
@@ -198,7 +205,7 @@ function CreateLicenseForm({ onClose }: { onClose: () => void }) {
             {createMutation.isPending ? (
               <Loader2 className="inline h-4 w-4 animate-spin" />
             ) : (
-              "Opret licens"
+              t("create.submit")
             )}
           </button>
           <button
@@ -206,7 +213,7 @@ function CreateLicenseForm({ onClose }: { onClose: () => void }) {
             onClick={onClose}
             className="rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
           >
-            Annuller
+            {t("create.cancel")}
           </button>
         </div>
       </div>
@@ -218,6 +225,8 @@ function CreateLicenseForm({ onClose }: { onClose: () => void }) {
 // Licenses Tab
 // ============================================
 function LicensesTab() {
+  const t = useTranslations("adminDesktop");
+  const locale = toIntlLocale(useLocale());
   const [search, setSearch] = useState("");
   const [tierFilter, setTierFilter] = useState<string>("");
   const [statusFilter, setStatusFilter] = useState<string>("");
@@ -233,27 +242,27 @@ function LicensesTab() {
 
   const deactivateMutation = trpc.admin.desktop.deactivateLicense.useMutation({
     onSuccess: () => {
-      toast.success("Licens deaktiveret");
-      utils.admin.desktop.listLicenses.invalidate();
-      utils.admin.desktop.getDesktopStats.invalidate();
+      toast.success(t("licenses.deactivated"));
+      void utils.admin.desktop.listLicenses.invalidate();
+      void utils.admin.desktop.getDesktopStats.invalidate();
     },
     onError: (err) => toast.error(err.message),
   });
 
   const reactivateMutation = trpc.admin.desktop.reactivateLicense.useMutation({
     onSuccess: () => {
-      toast.success("Licens reaktiveret");
-      utils.admin.desktop.listLicenses.invalidate();
-      utils.admin.desktop.getDesktopStats.invalidate();
+      toast.success(t("licenses.reactivated"));
+      void utils.admin.desktop.listLicenses.invalidate();
+      void utils.admin.desktop.getDesktopStats.invalidate();
     },
     onError: (err) => toast.error(err.message),
   });
 
   const refundMutation = trpc.admin.desktop.refundLicense.useMutation({
     onSuccess: () => {
-      toast.success("Licens refunderet og deaktiveret");
-      utils.admin.desktop.listLicenses.invalidate();
-      utils.admin.desktop.getDesktopStats.invalidate();
+      toast.success(t("licenses.refunded"));
+      void utils.admin.desktop.listLicenses.invalidate();
+      void utils.admin.desktop.getDesktopStats.invalidate();
     },
     onError: (err) => toast.error(err.message),
   });
@@ -270,7 +279,7 @@ function LicensesTab() {
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Soeg efter noegle eller note..."
+            placeholder={t("licenses.searchPlaceholder")}
             className="w-full rounded-lg border border-gray-300 py-2 pl-9 pr-3 text-sm focus:border-brand-500 focus:outline-none"
           />
         </div>
@@ -279,19 +288,19 @@ function LicensesTab() {
           onChange={(e) => setTierFilter(e.target.value)}
           className="rounded-lg border border-gray-300 px-3 py-2 text-sm"
         >
-          <option value="">Alle tiers</option>
-          <option value="lifetime">Lifetime</option>
-          <option value="solo">Solo</option>
-          <option value="team">Team</option>
+          <option value="">{t("licenses.allTiers")}</option>
+          <option value="lifetime">{t("tiers.lifetime")}</option>
+          <option value="solo">{t("tiers.solo")}</option>
+          <option value="team">{t("tiers.team")}</option>
         </select>
         <select
           value={statusFilter}
           onChange={(e) => setStatusFilter(e.target.value)}
           className="rounded-lg border border-gray-300 px-3 py-2 text-sm"
         >
-          <option value="">Alle status</option>
-          <option value="active">Aktiv</option>
-          <option value="inactive">Inaktiv</option>
+          <option value="">{t("licenses.allStatuses")}</option>
+          <option value="active">{t("status.active")}</option>
+          <option value="inactive">{t("status.inactive")}</option>
         </select>
         <button
           type="button"
@@ -299,7 +308,7 @@ function LicensesTab() {
           className="flex items-center gap-2 rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700"
         >
           <Plus className="h-4 w-4" />
-          Opret licens
+          {t("licenses.create")}
         </button>
       </div>
 
@@ -314,25 +323,25 @@ function LicensesTab() {
             <thead className="bg-gray-50">
               <tr>
                 <th className="px-4 py-3 text-left text-xs font-medium text-gray-500">
-                  Noegle
+                  {t("columns.key")}
                 </th>
                 <th className="px-4 py-3 text-left text-xs font-medium text-gray-500">
-                  Tier
+                  {t("tier")}
                 </th>
                 <th className="px-4 py-3 text-left text-xs font-medium text-gray-500">
-                  Bruger
+                  {t("columns.user")}
                 </th>
                 <th className="px-4 py-3 text-left text-xs font-medium text-gray-500">
-                  Devices
+                  {t("columns.devices")}
                 </th>
                 <th className="px-4 py-3 text-left text-xs font-medium text-gray-500">
-                  Status
+                  {t("columns.status")}
                 </th>
                 <th className="px-4 py-3 text-left text-xs font-medium text-gray-500">
-                  Oprettet
+                  {t("columns.created")}
                 </th>
                 <th className="px-4 py-3 text-right text-xs font-medium text-gray-500">
-                  Handlinger
+                  {t("columns.actions")}
                 </th>
               </tr>
             </thead>
@@ -346,12 +355,13 @@ function LicensesTab() {
                       </code>
                       <button
                         type="button"
-                        onClick={() => {
-                          navigator.clipboard.writeText(license.licenseKey);
-                          toast.success("Kopieret");
+                        onClick={async () => {
+                          if (await copyToClipboard(license.licenseKey)) {
+                            toast.success(t("licenses.copied"));
+                          }
                         }}
                         className="text-gray-400 hover:text-gray-600"
-                        title="Kopier"
+                        title={t("licenses.copy")}
                       >
                         <ClipboardCopy className="h-3.5 w-3.5" />
                       </button>
@@ -377,7 +387,9 @@ function LicensesTab() {
                   </td>
                   <td className="whitespace-nowrap px-4 py-3 text-sm text-gray-600">
                     {license.userEmail ?? (
-                      <span className="text-gray-400">Ikke tildelt</span>
+                      <span className="text-gray-400">
+                        {t("licenses.unassigned")}
+                      </span>
                     )}
                   </td>
                   <td className="whitespace-nowrap px-4 py-3 text-sm text-gray-600">
@@ -394,18 +406,18 @@ function LicensesTab() {
                       {license.isActive ? (
                         <>
                           <ShieldCheck className="h-3 w-3" />
-                          Aktiv
+                          {t("status.active")}
                         </>
                       ) : (
                         <>
                           <XCircle className="h-3 w-3" />
-                          Inaktiv
+                          {t("status.inactive")}
                         </>
                       )}
                     </span>
                   </td>
                   <td className="whitespace-nowrap px-4 py-3 text-sm text-gray-500">
-                    {new Date(license.createdAt).toLocaleDateString("da-DK")}
+                    {new Date(license.createdAt).toLocaleDateString(locale)}
                   </td>
                   <td className="whitespace-nowrap px-4 py-3 text-right">
                     <div className="flex items-center justify-end gap-3">
@@ -413,18 +425,14 @@ function LicensesTab() {
                         <button
                           type="button"
                           onClick={() => {
-                            if (
-                              confirm(
-                                "Refunder betalingen i Stripe og deaktiver licensen?",
-                              )
-                            ) {
+                            if (confirm(t("licenses.refundConfirm"))) {
                               refundMutation.mutate({ licenseId: license.id });
                             }
                           }}
                           disabled={refundMutation.isPending}
                           className="text-sm text-amber-600 hover:text-amber-800"
                         >
-                          Refunder
+                          {t("licenses.refund")}
                         </button>
                       )}
                       {license.isActive ? (
@@ -438,7 +446,7 @@ function LicensesTab() {
                           disabled={deactivateMutation.isPending}
                           className="text-sm text-red-600 hover:text-red-800"
                         >
-                          Deaktiver
+                          {t("licenses.deactivate")}
                         </button>
                       ) : (
                         <button
@@ -451,7 +459,7 @@ function LicensesTab() {
                           disabled={reactivateMutation.isPending}
                           className="text-sm text-brand-600 hover:text-brand-800"
                         >
-                          Reaktiver
+                          {t("licenses.reactivate")}
                         </button>
                       )}
                     </div>
@@ -464,7 +472,7 @@ function LicensesTab() {
                     colSpan={7}
                     className="px-4 py-12 text-center text-sm text-gray-500"
                   >
-                    Ingen licenser fundet
+                    {t("licenses.empty")}
                   </td>
                 </tr>
               )}
@@ -480,15 +488,17 @@ function LicensesTab() {
 // Devices Tab
 // ============================================
 function DevicesTab() {
+  const t = useTranslations("adminDesktop");
+  const locale = toIntlLocale(useLocale());
   const utils = trpc.useUtils();
   const { data: devices, isLoading } =
     trpc.admin.desktop.listDevices.useQuery();
 
   const removeMutation = trpc.admin.desktop.removeDevice.useMutation({
     onSuccess: () => {
-      toast.success("Enhed fjernet");
-      utils.admin.desktop.listDevices.invalidate();
-      utils.admin.desktop.getDesktopStats.invalidate();
+      toast.success(t("devices.removed"));
+      void utils.admin.desktop.listDevices.invalidate();
+      void utils.admin.desktop.getDesktopStats.invalidate();
     },
     onError: (err) => toast.error(err.message),
   });
@@ -507,22 +517,22 @@ function DevicesTab() {
         <thead className="bg-gray-50">
           <tr>
             <th className="px-4 py-3 text-left text-xs font-medium text-gray-500">
-              Enhed
+              {t("columns.device")}
             </th>
             <th className="px-4 py-3 text-left text-xs font-medium text-gray-500">
-              Machine ID
+              {t("columns.machineId")}
             </th>
             <th className="px-4 py-3 text-left text-xs font-medium text-gray-500">
-              OS
+              {t("columns.os")}
             </th>
             <th className="px-4 py-3 text-left text-xs font-medium text-gray-500">
-              Bruger
+              {t("columns.user")}
             </th>
             <th className="px-4 py-3 text-left text-xs font-medium text-gray-500">
-              Sidst synkroniseret
+              {t("columns.lastSynced")}
             </th>
             <th className="px-4 py-3 text-right text-xs font-medium text-gray-500">
-              Handlinger
+              {t("columns.actions")}
             </th>
           </tr>
         </thead>
@@ -532,7 +542,7 @@ function DevicesTab() {
               <td className="whitespace-nowrap px-4 py-3 text-sm text-gray-900">
                 <div className="flex items-center gap-2">
                   <Monitor className="h-4 w-4 text-gray-400" />
-                  {device.deviceName || "Ukendt enhed"}
+                  {device.deviceName || t("devices.unknown")}
                 </div>
               </td>
               <td className="whitespace-nowrap px-4 py-3">
@@ -548,8 +558,8 @@ function DevicesTab() {
               </td>
               <td className="whitespace-nowrap px-4 py-3 text-sm text-gray-500">
                 {device.lastSyncAt
-                  ? new Date(device.lastSyncAt).toLocaleString("da-DK")
-                  : "Aldrig"}
+                  ? new Date(device.lastSyncAt).toLocaleString(locale)
+                  : t("devices.never")}
               </td>
               <td className="whitespace-nowrap px-4 py-3 text-right">
                 <button
@@ -557,7 +567,7 @@ function DevicesTab() {
                   onClick={() => removeMutation.mutate({ deviceId: device.id })}
                   disabled={removeMutation.isPending}
                   className="text-red-600 hover:text-red-800"
-                  title="Fjern enhed"
+                  title={t("devices.remove")}
                 >
                   <Trash2 className="h-4 w-4" />
                 </button>
@@ -570,7 +580,7 @@ function DevicesTab() {
                 colSpan={6}
                 className="px-4 py-12 text-center text-sm text-gray-500"
               >
-                Ingen enheder registreret
+                {t("devices.empty")}
               </td>
             </tr>
           )}
@@ -584,6 +594,7 @@ function DevicesTab() {
 // Trials Tab
 // ============================================
 function TrialsTab() {
+  const t = useTranslations("adminDesktop");
   const [statusFilter, setStatusFilter] = useState<
     "active" | "expired" | undefined
   >(undefined);
@@ -603,9 +614,9 @@ function TrialsTab() {
           }
           className="rounded-lg border border-gray-300 px-3 py-2 text-sm"
         >
-          <option value="">Alle trials</option>
-          <option value="active">Aktive</option>
-          <option value="expired">Udloebne</option>
+          <option value="">{t("trials.all")}</option>
+          <option value="active">{t("trials.active")}</option>
+          <option value="expired">{t("trials.expired")}</option>
         </select>
       </div>
 
@@ -619,19 +630,19 @@ function TrialsTab() {
             <thead className="bg-gray-50">
               <tr>
                 <th className="px-4 py-3 text-left text-xs font-medium text-gray-500">
-                  Machine ID
+                  {t("columns.machineId")}
                 </th>
                 <th className="px-4 py-3 text-left text-xs font-medium text-gray-500">
-                  OS
+                  {t("columns.os")}
                 </th>
                 <th className="px-4 py-3 text-left text-xs font-medium text-gray-500">
-                  Startdato
+                  {t("columns.startDate")}
                 </th>
                 <th className="px-4 py-3 text-left text-xs font-medium text-gray-500">
-                  Dage tilbage
+                  {t("columns.daysLeft")}
                 </th>
                 <th className="px-4 py-3 text-left text-xs font-medium text-gray-500">
-                  Status
+                  {t("columns.status")}
                 </th>
               </tr>
             </thead>
@@ -660,7 +671,9 @@ function TrialsTab() {
                           : "bg-green-100 text-green-700"
                       }`}
                     >
-                      {trial.isExpired ? "Udloebet" : "Aktiv"}
+                      {trial.isExpired
+                        ? t("status.expired")
+                        : t("status.active")}
                     </span>
                   </td>
                 </tr>
@@ -671,7 +684,7 @@ function TrialsTab() {
                     colSpan={5}
                     className="px-4 py-12 text-center text-sm text-gray-500"
                   >
-                    Ingen trials fundet
+                    {t("trials.empty")}
                   </td>
                 </tr>
               )}
@@ -687,6 +700,8 @@ function TrialsTab() {
 // Waitlist Tab
 // ============================================
 function WaitlistTab() {
+  const t = useTranslations("adminDesktop");
+  const locale = toIntlLocale(useLocale());
   const { data: entries, isLoading } =
     trpc.admin.desktop.listWaitlist.useQuery();
   const csvQuery = trpc.admin.desktop.getWaitlistCsv.useQuery(undefined, {
@@ -705,7 +720,7 @@ function WaitlistTab() {
       a.download = `desktop-waitlist-${new Date().toISOString().split("T")[0]}.csv`;
       a.click();
       URL.revokeObjectURL(url);
-      toast.success("CSV eksporteret");
+      toast.success(t("waitlist.exported"));
     }
   };
 
@@ -713,7 +728,7 @@ function WaitlistTab() {
     <div className="space-y-4">
       <div className="flex items-center justify-between">
         <p className="text-sm text-gray-500">
-          {entries?.length ?? 0} tilmeldte total
+          {t("waitlist.total", { count: entries?.length ?? 0 })}
         </p>
         <div className="flex items-center gap-3">
           <button
@@ -722,7 +737,7 @@ function WaitlistTab() {
             className="flex items-center gap-2 rounded-lg border border-gray-300 px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
           >
             <Download className="h-4 w-4" />
-            Eksporter CSV
+            {t("waitlist.export")}
           </button>
         </div>
       </div>
@@ -737,10 +752,10 @@ function WaitlistTab() {
             <thead className="bg-gray-50">
               <tr>
                 <th className="px-4 py-3 text-left text-xs font-medium text-gray-500">
-                  Email
+                  {t("columns.email")}
                 </th>
                 <th className="px-4 py-3 text-left text-xs font-medium text-gray-500">
-                  Tilmeldt
+                  {t("columns.signedUp")}
                 </th>
               </tr>
             </thead>
@@ -751,7 +766,7 @@ function WaitlistTab() {
                     {entry.email}
                   </td>
                   <td className="whitespace-nowrap px-4 py-3 text-sm text-gray-500">
-                    {new Date(entry.createdAt).toLocaleDateString("da-DK")}
+                    {new Date(entry.createdAt).toLocaleDateString(locale)}
                   </td>
                 </tr>
               ))}
@@ -761,7 +776,7 @@ function WaitlistTab() {
                     colSpan={2}
                     className="px-4 py-12 text-center text-sm text-gray-500"
                   >
-                    Ingen paa ventelisten
+                    {t("waitlist.empty")}
                   </td>
                 </tr>
               )}
@@ -777,6 +792,8 @@ function WaitlistTab() {
 // Analytics Tab
 // ============================================
 function AnalyticsTab() {
+  const t = useTranslations("adminDesktop");
+  const locale = toIntlLocale(useLocale());
   const [days, setDays] = useState<"7" | "30" | "90">("7");
   const { data, isLoading } = trpc.admin.desktop.getDesktopAnalytics.useQuery({
     days,
@@ -790,13 +807,13 @@ function AnalyticsTab() {
           onChange={(e) => setDays(e.target.value as "7" | "30" | "90")}
           className="rounded-lg border border-gray-300 px-3 py-2 text-sm"
         >
-          <option value="7">Sidste 7 dage</option>
-          <option value="30">Sidste 30 dage</option>
-          <option value="90">Sidste 90 dage</option>
+          <option value="7">{t("analytics.lastDays", { days: 7 })}</option>
+          <option value="30">{t("analytics.lastDays", { days: 30 })}</option>
+          <option value="90">{t("analytics.lastDays", { days: 90 })}</option>
         </select>
         {data && (
           <p className="text-sm text-gray-500">
-            {data.total} events i perioden
+            {t("analytics.eventsInPeriod", { count: data.total })}
           </p>
         )}
       </div>
@@ -810,7 +827,7 @@ function AnalyticsTab() {
           {/* Popular events */}
           <div className="rounded-lg border border-gray-200 bg-white p-4">
             <h3 className="mb-3 text-sm font-semibold text-gray-900">
-              Populaere events
+              {t("analytics.popular")}
             </h3>
             <div className="space-y-2">
               {data?.popularEvents.map((event) => (
@@ -825,7 +842,9 @@ function AnalyticsTab() {
                 </div>
               ))}
               {data?.popularEvents.length === 0 && (
-                <p className="text-sm text-gray-500">Ingen events endnu</p>
+                <p className="text-sm text-gray-500">
+                  {t("analytics.noEvents")}
+                </p>
               )}
             </div>
           </div>
@@ -833,7 +852,7 @@ function AnalyticsTab() {
           {/* Platform breakdown */}
           <div className="rounded-lg border border-gray-200 bg-white p-4">
             <h3 className="mb-3 text-sm font-semibold text-gray-900">
-              Platforme
+              {t("analytics.platforms")}
             </h3>
             <div className="space-y-2">
               {data?.platformBreakdown.map((p) => (
@@ -842,7 +861,7 @@ function AnalyticsTab() {
                   className="flex items-center justify-between"
                 >
                   <span className="text-sm text-gray-700">
-                    {p.platform ?? "Ukendt"}
+                    {p.platform ?? t("analytics.unknownPlatform")}
                   </span>
                   <span className="rounded-full bg-gray-100 px-2 py-0.5 text-xs font-medium text-gray-600">
                     {p.count}
@@ -850,7 +869,7 @@ function AnalyticsTab() {
                 </div>
               ))}
               {data?.platformBreakdown.length === 0 && (
-                <p className="text-sm text-gray-500">Ingen data endnu</p>
+                <p className="text-sm text-gray-500">{t("analytics.noData")}</p>
               )}
             </div>
           </div>
@@ -858,23 +877,23 @@ function AnalyticsTab() {
           {/* Recent events */}
           <div className="rounded-lg border border-gray-200 bg-white p-4 lg:col-span-2">
             <h3 className="mb-3 text-sm font-semibold text-gray-900">
-              Seneste events
+              {t("analytics.recent")}
             </h3>
             <div className="max-h-96 overflow-y-auto">
               <table className="min-w-full divide-y divide-gray-200">
                 <thead className="bg-gray-50">
                   <tr>
                     <th className="px-3 py-2 text-left text-xs font-medium text-gray-500">
-                      Event
+                      {t("columns.event")}
                     </th>
                     <th className="px-3 py-2 text-left text-xs font-medium text-gray-500">
-                      Platform
+                      {t("columns.platform")}
                     </th>
                     <th className="px-3 py-2 text-left text-xs font-medium text-gray-500">
-                      Version
+                      {t("columns.version")}
                     </th>
                     <th className="px-3 py-2 text-left text-xs font-medium text-gray-500">
-                      Tidspunkt
+                      {t("columns.time")}
                     </th>
                   </tr>
                 </thead>
@@ -893,7 +912,7 @@ function AnalyticsTab() {
                         {event.appVersion ?? "-"}
                       </td>
                       <td className="whitespace-nowrap px-3 py-2 text-xs text-gray-500">
-                        {new Date(event.createdAt).toLocaleString("da-DK")}
+                        {new Date(event.createdAt).toLocaleString(locale)}
                       </td>
                     </tr>
                   ))}
@@ -903,7 +922,7 @@ function AnalyticsTab() {
                         colSpan={4}
                         className="px-3 py-8 text-center text-sm text-gray-500"
                       >
-                        Ingen events endnu
+                        {t("analytics.noEvents")}
                       </td>
                     </tr>
                   )}
@@ -921,6 +940,8 @@ function AnalyticsTab() {
 // Main Page
 // ============================================
 export default function DesktopAdminPage() {
+  const t = useTranslations("adminDesktop");
+  const locale = toIntlLocale(useLocale());
   const [activeTab, setActiveTab] = useState<Tab>("licenser");
   const includeTestAccounts = useIncludeTestAccounts();
   const { data: stats, isLoading: statsLoading } =
@@ -930,10 +951,8 @@ export default function DesktopAdminPage() {
     <div className="space-y-6">
       {/* Header */}
       <div>
-        <h1 className="text-2xl font-semibold text-gray-900">Desktop App</h1>
-        <p className="mt-1 text-sm text-gray-500">
-          Licenser, enheder, trials, venteliste og analytics for desktop-appen
-        </p>
+        <h1 className="text-2xl font-semibold text-gray-900">{t("title")}</h1>
+        <p className="mt-1 text-sm text-gray-500">{t("subtitle")}</p>
       </div>
 
       {/* Stats */}
@@ -945,43 +964,45 @@ export default function DesktopAdminPage() {
         ) : (
           <>
             <StatCard
-              label="Aktive licenser"
+              label={t("stats.activeLicenses")}
               value={stats?.licenses.total ?? 0}
               icon={Key}
               color="purple"
             />
             <StatCard
-              label="Registrerede devices"
+              label={t("stats.devices")}
               value={stats?.devices ?? 0}
               icon={Smartphone}
               color="blue"
             />
             <StatCard
-              label="Aktive trials"
+              label={t("stats.activeTrials")}
               value={stats?.trials.active ?? 0}
               icon={Timer}
               color="green"
             />
             <StatCard
-              label="Venteliste"
+              label={t("stats.waitlist")}
               value={stats?.waitlist ?? 0}
               icon={Users}
               color="amber"
             />
             <StatCard
-              label="Events (7 dage)"
+              label={t("stats.events7Days")}
               value={stats?.analyticsLast7Days ?? 0}
               icon={TrendingUp}
               color="blue"
             />
             <StatCard
-              label="Omsætning (livstid)"
-              value={`${(stats?.sales.revenueDkk ?? 0).toLocaleString("da-DK")} kr`}
+              label={t("stats.lifetimeRevenue")}
+              value={t("stats.amount", {
+                amount: (stats?.sales.revenueDkk ?? 0).toLocaleString(locale),
+              })}
               icon={TrendingUp}
               color="green"
             />
             <StatCard
-              label="Refunderinger"
+              label={t("stats.refunds")}
               value={`${stats?.sales.refunded ?? 0} (${stats?.sales.refundRate ?? 0}%)`}
               icon={Timer}
               color="red"
@@ -1007,7 +1028,7 @@ export default function DesktopAdminPage() {
                 }`}
               >
                 <tab.icon className="h-4 w-4" />
-                {tab.label}
+                {t(tab.labelKey)}
               </button>
             );
           })}

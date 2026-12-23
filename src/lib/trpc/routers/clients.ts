@@ -44,7 +44,11 @@ import { VAT_TREATMENTS } from "@/lib/einvoice/model";
 import { sendFirstClientEmail } from "@/lib/email/engagement";
 import { unbilledTimeEntryFilter } from "@/lib/invoicing/unbilled";
 import { defaultClientCountryFor } from "@/lib/org/region.server";
-import { logOrgAudit } from "@/lib/org-audit";
+import {
+  logOrgAudit,
+  logTimeEntryDeletions,
+  TIME_ENTRY_AUDIT_COLUMNS,
+} from "@/lib/org-audit";
 import { canViewAllOrgTime } from "@/lib/permissions/server";
 import { CLIENT_PERIODS, reportDateBounds } from "@/lib/reports/date-range";
 import {
@@ -61,10 +65,12 @@ import {
   moduleWriteProcedure,
   protectedProcedure,
   router,
-  subscribedProcedure,
 } from "../trpc";
 import { detectChanges, logActivity } from "./activity";
-import { getAccessibleClientIds } from "./clientAccess";
+import {
+  accessibleClientsFilter,
+  getAccessibleClientIds,
+} from "./clientAccess";
 
 // Field labels for activity log
 const clientFieldLabels: Record<string, string> = {
@@ -80,6 +86,7 @@ const clientFieldLabels: Record<string, string> = {
   notes: "Noter",
   defaultHourlyRate: "Timesats",
   defaultBillable: "Fakturerbar som standard",
+  roundInvoiceHours: "Brug afrunding på fakturaer",
   isActive: "Aktiv",
   isArchived: "Arkiveret",
 };
@@ -150,6 +157,8 @@ const clientInput = z
       .nullable()
       .optional(),
     roundingMethod: z.enum(["up", "nearest", "down"]).nullable().optional(),
+    // Brug afrundingen på nye fakturaer; undefined = uændret (create: fra)
+    roundInvoiceHours: z.boolean().optional(),
     hidePrepaidValue: z.boolean().nullable().optional(),
     // Intern klient (#541): false = nye tidsposter er ikke-fakturerbare som default
     defaultBillable: z.boolean().optional(),
@@ -182,6 +191,18 @@ const clientInput = z
       });
     }
   });
+
+/** Org'ens kunder, skåret ned til dem medlemmet har adgang til. */
+async function clientScope(
+  db: typeof import("@/lib/db").db,
+  userId: string,
+  orgId: string | null,
+) {
+  return and(
+    orgId ? eq(clients.organizationId, orgId) : eq(clients.userId, userId),
+    await accessibleClientsFilter(db, userId, orgId, clients.id),
+  );
+}
 
 export const clientsRouter = router({
   // Get all clients for the current user
@@ -402,7 +423,7 @@ export const clientsRouter = router({
         .select({
           clientId: timeEntries.clientId,
           totalHours: sql<string>`COALESCE(SUM(CAST(${timeEntries.hours} AS DECIMAL)), 0)`,
-          totalAmount: sql<string>`COALESCE(SUM(CAST(${timeEntries.hours} AS DECIMAL) * CAST(COALESCE(${timeEntries.billableRate}, '0') AS DECIMAL)), 0)`,
+          totalAmount: sql<string>`COALESCE(SUM(ROUND(CAST(${timeEntries.hours} AS DECIMAL) * CAST(COALESCE(${timeEntries.billableRate}, '0') AS DECIMAL), 2)), 0)`,
         })
         .from(timeEntries)
         .where(
@@ -677,7 +698,7 @@ export const clientsRouter = router({
     }),
 
   // Create a new client
-  create: subscribedProcedure
+  create: moduleWriteProcedure("clients")
     .input(clientInput)
     .mutation(async ({ ctx, input }) => {
       const userId = ctx.session.user.id;
@@ -722,6 +743,7 @@ export const clientsRouter = router({
           roundingEnabled: input.roundingEnabled,
           roundingMinutes: input.roundingMinutes,
           roundingMethod: input.roundingMethod,
+          roundInvoiceHours: input.roundInvoiceHours ?? false,
           hidePrepaidValue: input.hidePrepaidValue ?? null,
           defaultBillable: input.defaultBillable ?? true,
           approvalWorkflow: input.approvalWorkflow ?? null,
@@ -789,7 +811,7 @@ export const clientsRouter = router({
     }),
 
   // Update a client
-  update: subscribedProcedure
+  update: moduleWriteProcedure("clients")
     .input(
       z.object({
         id: z.string().uuid(),
@@ -803,9 +825,7 @@ export const clientsRouter = router({
       const existingClient = await ctx.db.query.clients.findFirst({
         where: and(
           eq(clients.id, input.id),
-          ctx.orgId
-            ? eq(clients.organizationId, ctx.orgId)
-            : eq(clients.userId, userId),
+          await clientScope(ctx.db, userId, ctx.orgId),
         ),
       });
 
@@ -868,6 +888,9 @@ export const clientsRouter = router({
             roundingEnabled: input.data.roundingEnabled,
             roundingMinutes: input.data.roundingMinutes,
             roundingMethod: input.data.roundingMethod,
+            ...(input.data.roundInvoiceHours !== undefined
+              ? { roundInvoiceHours: input.data.roundInvoiceHours }
+              : {}),
             ...(input.data.hidePrepaidValue !== undefined
               ? { hidePrepaidValue: input.data.hidePrepaidValue }
               : {}),
@@ -936,6 +959,7 @@ export const clientsRouter = router({
           notes: existingClient.notes,
           defaultHourlyRate: existingClient.defaultHourlyRate,
           defaultBillable: existingClient.defaultBillable,
+          roundInvoiceHours: existingClient.roundInvoiceHours,
         },
         {
           name: input.data.name,
@@ -951,6 +975,8 @@ export const clientsRouter = router({
           defaultHourlyRate: input.data.defaultHourlyRate || null,
           defaultBillable:
             input.data.defaultBillable ?? existingClient.defaultBillable,
+          roundInvoiceHours:
+            input.data.roundInvoiceHours ?? existingClient.roundInvoiceHours,
         },
         clientFieldLabels,
       );
@@ -989,9 +1015,7 @@ export const clientsRouter = router({
       const userId = ctx.session.user.id;
 
       // Verify client belongs to user/org
-      const ownershipFilter = ctx.orgId
-        ? eq(clients.organizationId, ctx.orgId)
-        : eq(clients.userId, userId);
+      const ownershipFilter = await clientScope(ctx.db, userId, ctx.orgId);
       const existingClient = await ctx.db.query.clients.findFirst({
         where: and(eq(clients.id, input.id), ownershipFilter),
       });
@@ -1048,9 +1072,7 @@ export const clientsRouter = router({
     .mutation(async ({ ctx, input }) => {
       const userId = ctx.session.user.id;
 
-      const ownershipFilter = ctx.orgId
-        ? eq(clients.organizationId, ctx.orgId)
-        : eq(clients.userId, userId);
+      const ownershipFilter = await clientScope(ctx.db, userId, ctx.orgId);
       const existing = await ctx.db.query.clients.findMany({
         where: and(inArray(clients.id, input.ids), ownershipFilter),
         columns: { id: true, name: true },
@@ -1101,9 +1123,7 @@ export const clientsRouter = router({
     .mutation(async ({ ctx, input }) => {
       const userId = ctx.session.user.id;
 
-      const ownershipFilter = ctx.orgId
-        ? eq(clients.organizationId, ctx.orgId)
-        : eq(clients.userId, userId);
+      const ownershipFilter = await clientScope(ctx.db, userId, ctx.orgId);
       const existing = await ctx.db.query.clients.findMany({
         where: and(inArray(clients.id, input.ids), ownershipFilter),
         columns: { id: true, name: true },
@@ -1213,17 +1233,23 @@ export const clientsRouter = router({
           .delete(generatedTimeEntries)
           .where(inArray(generatedTimeEntries.timeEntryId, clientEntryIds));
 
-        deleted.time_entry = await tx
+        const deletedEntries = await tx
           .delete(timeEntries)
           .where(clientTimeScope)
           .returning({
-            id: timeEntries.id,
+            ...TIME_ENTRY_AUDIT_COLUMNS,
+            ownClientId: timeEntries.clientId,
             clientId: sql<
               string | null
             >`coalesce(${timeEntries.clientId}, (select p.client_id from projects p where p.id = ${timeEntries.projectId}))`,
-            userId: timeEntries.userId,
             organizationId: timeEntries.organizationId,
           });
+        deleted.time_entry = deletedEntries;
+        await logTimeEntryDeletions(
+          tx,
+          { orgId: ctx.orgId, actorId: userId, reason: "client_deleted" },
+          deletedEntries.map((e) => ({ ...e, clientId: e.ownClientId })),
+        );
 
         await tx
           .delete(rateHistory)
@@ -1345,9 +1371,7 @@ export const clientsRouter = router({
       const userId = ctx.session.user.id;
 
       // Verify client belongs to user/org
-      const ownershipFilter = ctx.orgId
-        ? eq(clients.organizationId, ctx.orgId)
-        : eq(clients.userId, userId);
+      const ownershipFilter = await clientScope(ctx.db, userId, ctx.orgId);
       const existingClient = await ctx.db.query.clients.findFirst({
         where: and(eq(clients.id, input.id), ownershipFilter),
       });
@@ -1399,9 +1423,7 @@ export const clientsRouter = router({
       .from(clients)
       .where(
         and(
-          ctx.orgId
-            ? eq(clients.organizationId, ctx.orgId)
-            : eq(clients.userId, userId),
+          await clientScope(ctx.db, userId, ctx.orgId),
           eq(clients.isArchived, false),
           eq(clients.isActive, true),
         ),
@@ -1443,9 +1465,7 @@ export const clientsRouter = router({
       const silentClientIds = silentRows.map((r) => r.clientId as string);
 
       // Fetch client info, excluding archived clients
-      const clientScopeFilter = ctx.orgId
-        ? eq(clients.organizationId, ctx.orgId)
-        : eq(clients.userId, userId);
+      const clientScopeFilter = await clientScope(ctx.db, userId, ctx.orgId);
       const clientRows = await ctx.db
         .select({
           id: clients.id,
@@ -1584,7 +1604,7 @@ export const clientsRouter = router({
         .select({
           clientId: sql<string>`COALESCE(${timeEntries.clientId}, ${projects.clientId})`,
           totalHours: sql<string>`COALESCE(SUM(CAST(${timeEntries.hours} AS DECIMAL)), 0)`,
-          totalRevenue: sql<string>`COALESCE(SUM(CAST(${timeEntries.hours} AS DECIMAL) * CAST(COALESCE(${timeEntries.billableRate}, '0') AS DECIMAL)), 0)`,
+          totalRevenue: sql<string>`COALESCE(SUM(ROUND(CAST(${timeEntries.hours} AS DECIMAL) * CAST(COALESCE(${timeEntries.billableRate}, '0') AS DECIMAL), 2)), 0)`,
         })
         .from(timeEntries)
         .leftJoin(projects, eq(timeEntries.projectId, projects.id))
@@ -1595,9 +1615,7 @@ export const clientsRouter = router({
       if (filtered.length === 0) return [];
 
       const clientIds = filtered.map((r) => r.clientId as string);
-      const clientScopeFilter = ctx.orgId
-        ? eq(clients.organizationId, ctx.orgId)
-        : eq(clients.userId, userId);
+      const clientScopeFilter = await clientScope(ctx.db, userId, ctx.orgId);
       const clientRows = await ctx.db
         .select({ id: clients.id, name: clients.name })
         .from(clients)

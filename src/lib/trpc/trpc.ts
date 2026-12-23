@@ -9,8 +9,14 @@ import {
   textBrandFromHeaders,
   tr,
 } from "@/i18n/server-text";
+import { syncT } from "@/i18n/sync-text";
 import { runAsImpersonator } from "@/lib/admin/impersonation-context";
 import { aiErrorToTrpc } from "@/lib/ai/trpc-error";
+import {
+  exposesTechnicalText,
+  isTechnicalError,
+  reportInternalError,
+} from "@/lib/api/internal-error";
 import type { Session } from "../auth";
 import { accountBrand } from "../auth/account-brand";
 import { resolveActiveOrgId, resolveRequestedOrgId } from "../auth/active-org";
@@ -43,6 +49,8 @@ import {
 import { domainsForMutationPath } from "../query/invalidate-domains";
 import { sanitizeTabId, TAB_ID_HEADER } from "../query/tab-id";
 import { publishDataChanged } from "../realtime";
+import { noteProcedureUse } from "../telemetry/procedure-use";
+import { redactError, redactText } from "../utils/redact-error";
 import { appCodeOf } from "./app-code";
 import { assertMinRole, getOrgRole } from "./middleware/org-role";
 import { memoize, type RequestMemo } from "./request-memo";
@@ -66,7 +74,7 @@ const t = initTRPC
   }>()
   .create({
     transformer: superjson,
-    errorFormatter({ shape, error, ctx }) {
+    errorFormatter({ shape, error, ctx, path, type }) {
       // Integration auth errors (expired tokens) are user-facing, not server bugs.
       // Override the INTERNAL_SERVER_ERROR code with BAD_REQUEST and skip Sentry.
       // Match by name as well as instanceof: with Turbopack the class can be
@@ -106,10 +114,47 @@ const t = initTRPC
       // Report unexpected server errors to Sentry (not expected client errors
       // like BAD_REQUEST/UNAUTHORIZED/TOO_MANY_REQUESTS).
       if (error.code === "INTERNAL_SERVER_ERROR" || error.code === "TIMEOUT") {
-        Sentry.captureException(error.cause ?? error, {
-          tags: { source: "trpc" },
-          user: ctx?.session?.user ? { id: ctx.session.user.id } : undefined,
+        const userId = ctx?.session?.user?.id;
+        const tags = { source: "trpc", path: path ?? "ukendt", type };
+        // Database- og runtimefejl: intet af teksten ud, og ingen værdier
+        // til fejlsporingen. Svaret og rapporten deler et fejl-id. Har koden
+        // selv skrevet beskeden, bliver den stående.
+        if (
+          error.code === "INTERNAL_SERVER_ERROR" &&
+          isTechnicalError(error.cause)
+        ) {
+          const id = reportInternalError(error.cause, {
+            route: "/api/trpc",
+            userId,
+            tags,
+          });
+          return {
+            ...shape,
+            message: exposesTechnicalText(error)
+              ? syncT("friendly.serverWithId", { id })
+              : shape.message,
+            data: {
+              ...shape.data,
+              ...(shape.data.stack && {
+                stack: redactText(shape.data.stack),
+              }),
+            },
+          };
+        }
+        Sentry.captureException(redactError(error.cause ?? error), {
+          tags,
+          user: userId ? { id: userId } : undefined,
         });
+        // The message is the failed query's own text; the client only shows
+        // a general error for it (friendly-error.ts).
+        return {
+          ...shape,
+          message: redactText(shape.message),
+          data: {
+            ...shape.data,
+            ...(shape.data.stack && { stack: redactText(shape.data.stack) }),
+          },
+        };
       }
       return shape;
     },
@@ -429,7 +474,7 @@ const requireOrgAdmin = t.middleware(async ({ next, ctx }) => {
 // Per-org, per-role module access guard (rolePermissions system). Owners get
 // full access; other roles depend on the org's configured access level for the
 // module. Solo users (no org) always pass. `required` is "read" or "write".
-function requireModuleAccess(
+export function requireModuleAccess(
   moduleKey: PermissionModuleKey,
   required: "read" | "write",
 ) {
@@ -505,6 +550,11 @@ const withLocale = t.middleware(({ ctx, next }) =>
   ),
 );
 
+const withFirstUseLog = t.middleware(({ next, path }) => {
+  noteProcedureUse(path);
+  return next();
+});
+
 // rateLimiter.checkOrThrow kaster RateLimitError, som tRPC ellers gør til
 // INTERNAL_SERVER_ERROR: brugeren får 500, og en forventet brugerfejl lander
 // i Sentry (TIMETRACK-28). Her bliver den til 429 med beskeden bevaret.
@@ -540,11 +590,13 @@ const withDemoGuard = t.middleware(async ({ next, path }) => {
 export const router = t.router;
 export const mergeRouters = t.mergeRouters;
 export const publicProcedure = t.procedure
+  .use(withFirstUseLog)
   .use(withRateLimitStatus)
   .use(withLocale)
   .use(withDemoGuard)
   .use(withClientVersion);
 export const protectedProcedure = t.procedure
+  .use(withFirstUseLog)
   .use(withRateLimitStatus)
   .use(withLocale)
   .use(withDemoGuard)

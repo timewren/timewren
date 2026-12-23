@@ -1,0 +1,89 @@
+{
+  "types": {
+    "feedback": "Feedback",
+    "feature": "Idé",
+    "bug": "Fejl"
+  },
+  "status": {
+    "new": "Ny",
+    "seen": "Set",
+    "closed": "Lukket"
+  },
+  "screenshot": {
+    "loading": "Henter screenshot…",
+    "loadError": "Screenshot kunne ikke hentes",
+    "alt": "Screenshot fra brugeren",
+    "label": "Skærmbillede:",
+    "fullPage": "Hele siden",
+    "region": "{what}, {width}×{height} px ved ({x}, {y}), {how}",
+    "area": "Område",
+    "element": "Element",
+    "annotated": "markeret på hele siden",
+    "cropped": "klippet ud af siden"
+  },
+  "console": {
+    "frames": "({count} frames)",
+    "anonymous": "'<anonym>'"
+  },
+  "breadcrumbs": {
+    "click": "Klik",
+    "navigation": "Side",
+    "submit": "Formular",
+    "visibility": "Fane",
+    "hidden": "skjult",
+    "visible": "synlig"
+  },
+  "context": {
+    "language": "Sprog: {value}",
+    "timezone": "Tidszone: {value}",
+    "screen": "Skærm: {value}",
+    "theme": "Tema: {value}",
+    "offline": "Offline",
+    "connection": "Forbindelse: {value}",
+    "page": "Side:",
+    "viewport": "Viewport:",
+    "version": "Version:",
+    "browser": "Browser:",
+    "errorId": "Fejl-id: {id}",
+    "timerRunning": "<strong>Timer kørte</strong> (projekt: {project}, klient: {client})",
+    "notes": "Noter:",
+    "elements": "Elementer brugeren pegede på:",
+    "before": "Før rapporten ({count}):"
+  },
+  "page": {
+    "title": "Bruger-feedback",
+    "subtitle": "Feedback, idéer og fejlrapporter indsendt via feedback-panelet",
+    "total": "I alt (med filter)",
+    "unread": "Nye (ulæste)",
+    "shown": "Viste",
+    "reportNumber": "Rapportnummer",
+    "reportPlaceholder": "Fx 731cf28b",
+    "allStatuses": "Alle statusser",
+    "statusUpdated": "Status opdateret",
+    "loading": "Indlæser feedback…",
+    "empty": "Ingen feedback matcher filteret."
+  },
+  "row": {
+    "reportIdTitle": "Rapport-id {id}",
+    "noAccount": "Uden konto (app)",
+    "noEmail": "ingen mail",
+    "markSeen": "Markér som set",
+    "close": "Luk",
+    "reopen": "Genåbn",
+    "hideDetails": "Skjul detaljer",
+    "details": "Detaljer",
+    "reportId": "Rapport-id:"
+  },
+  "help": {
+    "title": "Hjælp-feedback",
+    "subtitle": "Se hvad brugerne synes om hjælp-artiklerne",
+    "loading": "Indlæser feedback…",
+    "empty": "Ingen feedback endnu. Brugere kan give thumbs up/down på hjælp-artiklerne.",
+    "total": "Total feedback",
+    "satisfaction": "Gennemsnitlig tilfredshed",
+    "needsImprovement": "Skal forbedres",
+    "question": "Spørgsmål",
+    "topic": "Emne",
+    "score": "Score"
+  }
+}

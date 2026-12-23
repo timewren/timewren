@@ -638,6 +638,24 @@ export function currentSessionNotSavedSql(): SQL {
   return sql`NOT ${currentSessionSavedSql()}`;
 }
 
+/** En række, oprydningen har ryddet: nok til at give klienterne besked. */
+export interface ClearedTimerRow {
+  userId: string;
+  organizationId: string | null;
+  version: number;
+}
+
+/**
+ * Rækken holder pauset tid, som ikke er gemt i en post, og som en ny start
+ * derfor ville kassere. `discarded` er en session, brugeren selv har kasseret.
+ */
+export function unsavedPauseSql(discarded?: string): SQL {
+  const notDiscarded = discarded
+    ? sql` AND ${timerStates.currentSessionId} IS DISTINCT FROM ${discarded}::uuid`
+    : sql``;
+  return sql`(NOT COALESCE(${timerStates.isRunning}, false) AND COALESCE(${timerStates.intent}, '') <> 'stopping' AND (COALESCE(${timerStates.elapsedSeconds}, 0) > 0 OR COALESCE(${timerStates.baseSeconds}, 0) > 0) AND NOT ${currentSessionSavedSql()}${notDiscarded})`;
+}
+
 /**
  * Oprydning (review P3): en række der IKKE kører og ikke er midt i et stop,
  * men stadig bærer en GEMT session, er en rest af en session hvis tid ligger
@@ -648,7 +666,7 @@ export function currentSessionNotSavedSql(): SQL {
 export async function clearRowsWithSavedSession(
   db: Pick<Tx, "update">,
   now: Date = new Date(),
-): Promise<Array<{ userId: string; version: number }>> {
+): Promise<ClearedTimerRow[]> {
   return db
     .update(timerStates)
     .set({
@@ -678,6 +696,7 @@ export async function clearRowsWithSavedSession(
     )
     .returning({
       userId: timerStates.userId,
+      organizationId: timerStates.organizationId,
       version: timerStates.version,
     });
 }
@@ -704,7 +723,7 @@ export const EMPTY_PAUSED_ROW_GRACE_MINUTES = 10;
 export async function clearEmptyPausedRows(
   db: Pick<Tx, "update">,
   now: Date = new Date(),
-): Promise<Array<{ userId: string; version: number }>> {
+): Promise<ClearedTimerRow[]> {
   const cutoff = new Date(
     now.getTime() - EMPTY_PAUSED_ROW_GRACE_MINUTES * 60_000,
   );
@@ -744,6 +763,7 @@ export async function clearEmptyPausedRows(
     )
     .returning({
       userId: timerStates.userId,
+      organizationId: timerStates.organizationId,
       version: timerStates.version,
     });
   if (cleared.length > 0) {

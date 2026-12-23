@@ -1,5 +1,7 @@
 import type { NextRequest } from "next/server";
+import { idempotentCreate } from "@/lib/api/idempotent-route";
 import {
+  type ApiContext,
   authenticateApiKey,
   corsPreflightResponse,
   errorResponse,
@@ -89,7 +91,7 @@ export async function GET(request: NextRequest) {
       auth.context.rateLimit,
     );
   } catch (error) {
-    return handleTrpcError(error);
+    return handleTrpcError(error, "/api/v1/time-entries");
   }
 }
 
@@ -101,6 +103,19 @@ export async function POST(request: NextRequest) {
   const scopeErr = requireScope(auth.context, "time", "write");
   if (scopeErr) return scopeErr;
 
+  return idempotentCreate(
+    request,
+    auth.context,
+    "api.time.create",
+    () => createEntry(request, auth),
+    (id) => auth.context.caller.time.getById({ id }),
+  );
+}
+
+async function createEntry(
+  request: NextRequest,
+  auth: { context: ApiContext },
+) {
   let body: unknown;
   try {
     body = await request.json();
@@ -168,6 +183,7 @@ export async function POST(request: NextRequest) {
       ? await resolveAutoPrepaidPackageId(auth.context.caller, {
           clientId: typeof clientId === "string" ? clientId : null,
           projectId: typeof projectId === "string" ? projectId : null,
+          hours,
         })
       : typeof prepaidPackageId === "string"
         ? prepaidPackageId
@@ -218,7 +234,7 @@ export async function POST(request: NextRequest) {
       auth.context.rateLimit,
     );
   } catch (error) {
-    return handleTrpcError(error);
+    return handleTrpcError(error, "/api/v1/time-entries");
   }
 }
 

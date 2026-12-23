@@ -15,10 +15,10 @@ TimeTrack Cloud runs released versions too: a merge to `main` builds an image bu
 
 ## Semantic Versioning in 0.x
 
-Versions follow [SemVer 2.0.0](https://semver.org/). The first public release is **0.1.0**. Until 1.0.0:
+Versions follow [SemVer 2.0.0](https://semver.org/). The first public release was **0.33.0** (November 2026). Until 1.0.0:
 
 - **0.MINOR** (0.1.0 to 0.2.0): new features, and breaking changes. A breaking change is anything that needs action from a self-hoster or an API user: a renamed or removed environment variable, a changed API response, a removed feature, a migration that changes existing data. Breaking changes are listed under `### Breaking` in the changelog, with a `### Migration` group in the same release that says exactly what to do.
-- **0.x.PATCH** (0.1.0 to 0.1.1): bug fixes and security fixes only, safe to install without reading anything first. A patch release may contain a migration only if a fix needs it and it only adds.
+- **0.x.PATCH** (0.1.0 to 0.1.1): bug fixes and security fixes only, safe to install without reading anything first. Entries about TimeTrack Cloud, TimeWren Cloud or the marketing sites may be in a patch too, because a self-hosted instance never sees them. They start with `Cloud:` or `Website:` in the changelog, and `npm run release:check` rejects a patch release with any other `Added` entry. A patch release may contain a migration only if a fix needs it and it only adds.
 - **Prereleases** (`0.2.0-rc.1`) are optional, for testing larger changes. They never get the `latest` Docker tag.
 
 From 1.0.0 on, breaking changes raise MAJOR instead.
@@ -41,7 +41,9 @@ A release `v0.1.0` publishes:
 | `0.1`    | to each new `0.1.x` patch               | recommended: fixes without surprises |
 | `latest` | to each new stable release, also minors | trying things out                    |
 
-Images are published to `ghcr.io/timewren/timewren` (and Docker Hub when configured) by `.github/workflows/image.yml` from a `v*` tag.
+The full version also exists with a `v` in front (`v0.1.0`), so the name of the Git tag works too, from the first release after 0.41.0. The documentation and `scripts/install.sh` use the form without it.
+
+Images are published to `ghcr.io/timewren/timewren` (and Docker Hub when configured) by `.github/workflows/image.yml` from a `v*` tag. Before the image gets any of these tags, `scripts/ci/upgrade-smoke.mjs` upgrades an instance of the previous release to it: sign-in, data, encrypted fields, a failing migration and a rollback must all work. If it fails, nothing is tagged. A release that rewrites one of the compared columns on purpose names it in `CHANGED_ON_PURPOSE` in that script.
 
 ## Client compatibility
 
@@ -55,8 +57,8 @@ Images are published to `ghcr.io/timewren/timewren` (and Docker Hub when configu
 2. Move the `[Unreleased]` entries into a new section `## [X.Y.Z] - YYYY-MM-DD` and leave an empty `## [Unreleased]` above it.
 3. Set the version: `npm version X.Y.Z --no-git-tag-version`.
 4. `npm run release:check` must pass: `package.json`, the newest dated changelog section and any `v*` tag on the commit must agree, sections must be dated and in order, and every `Breaking` group needs a `Migration` group. CI runs it on every pull request, and the image workflow runs it for the tag before building.
-5. Commit, sync to `timewren/timewren`, tag the commit there with `vX.Y.Z` and push the tag. The image workflow publishes the Docker image.
-6. Create a GitHub release from the tag with the changelog section as notes, and post it in Discussions, Announcements.
+5. Commit, sync to `timewren/timewren`, tag the commit there with `vX.Y.Z` and push the tag. The image workflow tests the upgrade, publishes the Docker image, creates the GitHub release and installs it once with `scripts/install.sh`.
+6. Check the release notes and post them in Discussions, Announcements. The notes come from `scripts/release/notes.mjs`: every changelog section since the previous GitHub release, with Breaking and Migration first. The installer and the update check in Admin → Settings follow the latest GitHub release, so a version without one is not offered to anyone. If the step failed, run the workflow again from the tag; an existing release is left alone.
 
 ## When 1.0.0
 

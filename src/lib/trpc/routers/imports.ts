@@ -57,6 +57,14 @@ export interface PreviewTag {
 // Router
 // ============================================
 
+/** Straks-starten er kun en genvej: cron-kørslen tager importen bagefter. */
+function logTriggerFailure(error: unknown): void {
+  console.warn(
+    "[Import] Straks-start fejlede; næste cron-kørsel tager importen:",
+    error instanceof Error ? error.message : error,
+  );
+}
+
 export const importsRouter = router({
   testConnection: protectedProcedure
     .input(z.object({ apiKey: z.string().min(1) }))
@@ -384,9 +392,11 @@ export const importsRouter = router({
               method: "GET",
               headers: { Authorization: `Bearer ${cronSecret}` },
               signal: AbortSignal.timeout(10_000),
-            }).catch(() => {});
+            }).catch(logTriggerFailure);
           }
-        } catch {}
+        } catch (error) {
+          logTriggerFailure(error);
+        }
       }
 
       return { success: true };

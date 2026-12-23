@@ -10,6 +10,7 @@ export const metadata: Metadata = {
   description:
     "Timeregistrering til Billy: track tid pr. kunde/projekt og brug rapport/eksport eller integration til Billy. Start gratis med TimeTrack.",
   openGraph: {
+    images: ["/opengraph-image"],
     title: "Billy timeregistrering (TimeTrack + Billy)",
     description:
       "Timeregistrering til Billy: track tid pr. kunde/projekt og brug rapport/eksport eller integration til Billy. Start gratis med TimeTrack.",

@@ -252,7 +252,7 @@ export function MobileActionsSheet({
                 onSave();
                 onClose();
               }}
-              className="w-full rounded-lg bg-green-600 hover:bg-green-700 active:bg-green-800 px-4 py-4 font-semibold text-white text-lg transition-colors focus:outline-none focus:ring-2 focus:ring-green-500 focus:ring-offset-2 dark:focus:ring-offset-gray-800 flex items-center justify-center gap-2"
+              className="w-full rounded-lg bg-tt-gran hover:bg-tt-gran-moerk active:bg-tt-gran-moerk px-4 py-4 font-semibold text-tt-paa-gran text-lg transition-colors focus:outline-none focus:ring-2 focus:ring-tt-gran focus:ring-offset-2 dark:focus:ring-offset-gray-800 flex items-center justify-center gap-2"
             >
               <Save className="h-5 w-5" aria-hidden="true" />
               {t("mobileActions.save")}

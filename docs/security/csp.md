@@ -14,10 +14,10 @@ so the report-only policy can be as strict as we like while we collect data.
 
 | Directive       | Enforced                                                                                       | Report-only                                                                                                                                                                                                                                                               |
 | --------------- | ---------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `script-src`    | `'self' 'unsafe-inline' 'wasm-unsafe-eval'`, Umami, `https://cdn.jsdelivr.net`, Google Ads | `'self' 'nonce-…' 'wasm-unsafe-eval'`, Umami, Google Ads. No `'unsafe-inline'`, no jsdelivr.                                                                                                                                                                          |
-| `style-src`     | `'self' 'unsafe-inline' https://cdn.jsdelivr.net`                                              | `'self' 'unsafe-inline'`                                                                                                                                                                                                                                                  |
+| `script-src`    | `'self' 'unsafe-inline' 'wasm-unsafe-eval'`, Umami, Google Ads | `'self' 'nonce-…' 'wasm-unsafe-eval'`, Umami, Google Ads. No `'unsafe-inline'`.                                                                                                                                                                          |
+| `style-src`     | `'self' 'unsafe-inline'`                                              | `'self' 'unsafe-inline'`                                                                                                                                                                                                                                                  |
 | `img-src`       | `'self' data: blob: https:`                                                                    | `'self' data: blob:`, the `S3_ENDPOINT` origin, OAuth avatar hosts (`lh3.googleusercontent.com`, `avatars.githubusercontent.com`, `cdn.discordapp.com`), Google Ads pixels (`www.googletagmanager.com`, `www.google.com`, `www.google.dk`, `googleads.g.doubleclick.net`) |
-| `font-src`      | `'self' data: https://cdn.jsdelivr.net https://fonts.gstatic.com`                              | `'self' data: https://fonts.gstatic.com`                                                                                                                                                                                                                                  |
+| `font-src`      | `'self' data: https://fonts.gstatic.com`                              | `'self' data: https://fonts.gstatic.com`                                                                                                                                                                                                                                  |
 | everything else |                                                                                                | Identical (built from the enforced policy, so they cannot drift), plus `report-uri /api/csp-report`                                                                                                                                                                       |
 
 `'unsafe-eval'` is added to both only in development (React Fast Refresh).
@@ -38,15 +38,21 @@ before enforcing (see below).
 
 ### jsdelivr
 
-The only current use is the Scalar API reference on `/api/v1/docs`
-(`src/app/api/v1/docs/route.ts`), loaded from
-`https://cdn.jsdelivr.net/npm/@scalar/api-reference@1.51.0`. The route is outside
-the middleware matcher, so it sets its own report-only header with
-`scalarApiReference: true`: the exact bundle URL (a CSP path source, so the rest
-of the CDN is not allowed) and the hash of its empty inline config script
-(`EMPTY_INLINE_SCRIPT_HASH`). The bundle URL is the constant
-`SCALAR_API_REFERENCE_SCRIPT`; the route uses it too, so a version bump changes
-both. No other page allows jsdelivr in the report-only policy.
+The only use is the Scalar API reference on `/api/v1/docs`
+(`src/app/api/v1/docs/route.ts`). Both policies allow the exact file
+(`SCALAR_API_REFERENCE_SCRIPT`) on that route only, and the page loads it with
+an integrity hash (`SCALAR_API_REFERENCE_INTEGRITY`), so the browser refuses a
+file with other content. The enforced policy for the route is set in
+`next.config.ts`. The route is outside the middleware matcher, so it sets its own
+report-only header with `scalarApiReference: true`, which also allows the hash of
+its empty inline config script (`EMPTY_INLINE_SCRIPT_HASH`).
+
+On a version bump, change the URL and the hash together. Compute the hash from
+`dist/browser/standalone.js` in the npm package:
+
+```bash
+openssl dgst -sha384 -binary standalone.js | base64
+```
 
 ## The report endpoint
 

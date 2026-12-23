@@ -26,14 +26,14 @@
     "buildNote": "{brand} bygger filen i baggrunden og sender dig en mail med et link. Linket virker i 7 dage og kun for dig, og så slettes filen.",
     "order": "Bestil mine data",
     "recentHeading": "Dine seneste eksporter af egne data",
-    "unavailable": "Den fulde eksport er ikke tilgængelig i denne version endnu. Brug GDPR-sidens datadownload under Indstillinger, eller skriv til os, hvis du har brug for dine data nu."
+    "unavailable": "Den fulde eksport findes ikke i dette miljø. Hent i stedet dine egne data på GDPR-siden under Indstillinger."
   },
   "org": {
     "titleAll": "Hent alle organisationens data",
     "titleSolo": "Hent alle dine data",
     "intro": "Én ZIP-fil med det hele, klar til at gemme eller flytte til et andet system.",
     "adminOnly": "Kun ejere og administratorer kan hente hele organisationens data. Dine egne data kan du hente i kortet ovenfor.",
-    "unavailable": "Den fulde eksport er ikke tilgængelig i denne version endnu. Brug \"Eksporter data\" nedenfor til at hente enkelte datatyper, eller skriv til os, hvis du har brug for alt på én gang.",
+    "unavailable": "Den fulde eksport findes ikke i dette miljø. Brug \"Eksporter data\" nedenfor til at hente hver datatype som CSV eller JSON.",
     "included": "Tidsregistreringer for alle brugere, kunder, projekter, opgaver, klippekort og forbrug, fakturaer og fakturagrundlag, fravær, timesedler med godkendelseshistorik, hændelsesloggen, indstillinger og vedhæftede filer.",
     "fileHeading": "Sådan ser filen ud",
     "fileData": "<b>data.json</b> med alt",

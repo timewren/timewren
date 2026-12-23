@@ -28,6 +28,7 @@ export const metadata: Metadata = {
   ],
   alternates: { canonical: "/hourtick-alternativ" },
   openGraph: {
+    images: ["/opengraph-image"],
     title: TITLE,
     description: DESCRIPTION,
     url: "/hourtick-alternativ",
@@ -38,30 +39,26 @@ export const metadata: Metadata = {
 export default function HourtickAlternativPage() {
   return (
     <CompetitorComparisonPage
-      competitor={{
-        name: "Hourtick",
-        description:
-          "Tidsregistrering, opgaver og teamchat bygget omkring AI-agenter. Drives af WeCode A/S i København og er på engelsk med priser i dollar.",
-        pricing: [
-          { plan: "Free", price: 0, period: "md (500 MB forbrug)" },
-          { plan: "Pro", price: 29, period: "USD/md (5 GB forbrug)" },
-        ],
-        targetAudience:
-          "Teams og bureauer, der vil registrere tid, styre opgaver og chatte ét sted, og som fakturerer i et andet program",
-        weaknesses: [
-          "Laver ikke fakturaer (kun markering af tid som faktureret)",
-          "Ingen klippekort eller forudbetalte timer",
-          "Ingen integration med Billy eller Dinero",
-          "Kun på engelsk",
-          "Ingen Windows-app, ingen Android-app og ingen browserudvidelse",
-        ],
-      }}
+      competitor={{ name: "Hourtick" }}
       hero={{
         title: "Hourtick eller TimeTrack?",
         subtitle:
           "Hourtick er gratis for et helt team og stærk til opgaver, chat og AI-agenter. Men den laver ikke fakturaer. TimeTrack gør dine timer til fakturaer i Billy eller Dinero og trækker automatisk fra kundens klippekort.",
       }}
       comparedAt={COMPARED_AT}
+      sources={[
+        { label: "Hourtick: priser", url: "https://hourtick.com/pricing" },
+        { label: "Hourtick: platforme", url: "https://hourtick.com/platforms" },
+        {
+          label: "Hourtick: fakturerede timer",
+          url: "https://hourtick.com/features/invoiced-tracking",
+        },
+      ]}
+      betterFit={[
+        "I vil have teamchat, opgaver og tidsregistrering ét sted.",
+        "I er mange brugere, og I laver fakturaer i et andet program.",
+        "AI-agenter skal kunne få opgaver og logge deres egen tid.",
+      ]}
       quickComparison={[
         {
           feature: "Pris for et team",

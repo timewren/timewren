@@ -2,7 +2,7 @@ import { Link, Text } from "@react-email/components";
 import {
   androidStoreAppWorksHere,
   appStoreUrl,
-  EXTENSION_URL,
+  extensionStoreUrl,
   playStoreUrl,
 } from "@/lib/app-stores";
 import { brand } from "@/lib/brand";
@@ -34,8 +34,9 @@ export function DripDayTwoEmail({
   const download = new URL("/download", mailBrand?.siteUrl ?? getMarketingUrl())
     .href;
   const cloud = isTimeTrackCloud();
+  const extension = extensionStoreUrl(key);
   const links = {
-    extension: EXTENSION_URL,
+    ...(extension ? { extension } : {}),
     ios: cloud ? appStoreUrl(key) : dashboardUrl,
     android: androidStoreAppWorksHere(key, cloud)
       ? (playStoreUrl(key) ?? download)
@@ -52,7 +53,7 @@ export function DripDayTwoEmail({
     >
       <Text style={personalText}>{t("greeting", { name: userName })}</Text>
       <Text style={personalText}>{t("dayTwo.intro")}</Text>
-      <PersonalButton href={`${dashboardUrl}#hjem-hurtigstart`}>
+      <PersonalButton href={`${dashboardUrl}?start=timer#hjem-hurtigstart`}>
         {t("dayTwo.button")}
       </PersonalButton>
       <Text style={personalText}>

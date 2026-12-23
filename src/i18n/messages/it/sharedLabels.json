@@ -70,10 +70,10 @@
       "disableFailed": "Impossibile disattivare i report automatici"
     },
     "taskUndo": {
-      "restored": "Attività ripristinata",
-      "restoreFailed": "Impossibile ripristinare l'attività",
+      "restored": "Attività creata di nuovo",
+      "restoreFailed": "Impossibile creare di nuovo l'attività",
       "deleted": "Attività eliminata",
-      "undo": "Annulla"
+      "undo": "Crea di nuovo"
     },
     "timerSync": {
       "otherProject": "un altro progetto",

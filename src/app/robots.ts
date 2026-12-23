@@ -2,8 +2,8 @@ import type { MetadataRoute } from "next";
 import { getMarketingUrl } from "@/lib/config";
 import { isMarketingEnabled } from "@/lib/marketing-guard";
 
-// Samme private stier for alle crawlere: app, auth og API skal aldrig
-// crawles, uanset hvem der spørger.
+// Spørgsmålstegnet afgrænser undtagelsen til delingsbilleder med parametre.
+const PUBLIC_PATHS = ["/", "/api/og?"];
 const PRIVATE_PATHS = [
   "/admin/",
   "/api/",
@@ -50,8 +50,8 @@ export default function robots(): MetadataRoute.Robots {
 
   return {
     rules: [
-      { userAgent: "*", allow: "/", disallow: PRIVATE_PATHS },
-      { userAgent: AI_CRAWLERS, allow: "/", disallow: PRIVATE_PATHS },
+      { userAgent: "*", allow: PUBLIC_PATHS, disallow: PRIVATE_PATHS },
+      { userAgent: AI_CRAWLERS, allow: PUBLIC_PATHS, disallow: PRIVATE_PATHS },
     ],
     sitemap: `${marketingUrl}/sitemap.xml`,
   };

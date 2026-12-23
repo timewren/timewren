@@ -3,6 +3,11 @@ import { TRPCError } from "@trpc/server";
 import { and, eq, sql } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { tr } from "@/i18n/server-text";
+import {
+  isTechnicalError,
+  newErrorId,
+  reportInternalError,
+} from "@/lib/api/internal-error";
 import { orglessForbiddenMessage } from "@/lib/auth/orgless";
 import { assertCanAddActiveClient } from "@/lib/billing/plan-limits";
 import { resolveRequestClient } from "@/lib/client-version";
@@ -45,6 +50,7 @@ import {
   normalizeTimeEntryTiming,
   normalizeTimeEntryUpdateDate,
   resolveSyncRemoteId,
+  SyncRejection,
   sanitizeKlippekortInsert,
   sanitizeKlippekortUpdate,
   sanitizeTimeEntryPush,
@@ -55,9 +61,13 @@ import {
   deletionClient,
   recordSyncTombstone,
 } from "@/lib/desktop-sync-tombstones";
+import { assertEntryCompliant } from "@/lib/enterprise/compliance-guard";
 import { assertEntryEditable } from "@/lib/enterprise/edit-guard";
 import { draftInvoiceNumber } from "@/lib/invoices/draft-number";
+import { storedLineAmount } from "@/lib/invoices/line-amount";
+import { lockInvoiceStatus } from "@/lib/invoices/lock-status";
 import { getOrgLanguage } from "@/lib/org/region.server";
+import { logTimeEntryDeletions, logTimeEntryUpdates } from "@/lib/org-audit";
 import {
   accessSatisfies,
   resolveModuleAccess,
@@ -82,8 +92,13 @@ import {
 import { resolveDefaultBillable } from "@/lib/time/default-billable";
 import { entryDateFromInput } from "@/lib/time/entry-date-input";
 import { lockTimeEntryTasks } from "@/lib/time/task-locks";
+import { hoursMustFitSpan } from "@/lib/timer/entry-origin";
+import { startForPartialUpdate } from "@/lib/timer/entry-span";
 import { type AppErrorCode, appCodeOf } from "@/lib/trpc/app-code";
-import { assertClientAccess } from "@/lib/trpc/routers/clientAccess";
+import {
+  accessibleClientsFilter,
+  assertClientAccess,
+} from "@/lib/trpc/routers/clientAccess";
 import { resolveModules } from "@/lib/trpc/routers/enterprise/middleware";
 import {
   markEntriesBilled,
@@ -96,6 +111,7 @@ import {
   reversePrepaidUsage,
 } from "@/lib/trpc/routers/prepaid";
 import { resolvePlanTier } from "@/lib/trpc/trpc";
+import { captureUnexpectedError, cronErrorText } from "@/lib/utils/sentry";
 
 interface SyncEntity {
   type: string;
@@ -117,6 +133,8 @@ interface AcceptedResult {
   remoteId: string;
   type: string;
   action: string;
+  /** Arbejdstidsregler, posten overskrider. Den er gemt alligevel. */
+  warnings?: string[];
 }
 
 interface ConflictResult {
@@ -236,7 +254,7 @@ async function authorizeInvoiceLine(
     where: eq(invoiceLines.id, lineId),
   });
   if (!line) {
-    throw new Error(`Entity not found: invoice_line/${lineId}`);
+    throw new SyncRejection(`Entity not found: invoice_line/${lineId}`);
   }
 
   const invoice = await db.query.invoices.findFirst({
@@ -246,12 +264,16 @@ async function authorizeInvoiceLine(
     ),
   });
   if (!invoice) {
-    throw new Error(`Entity not found: invoice_line/${lineId}`);
+    throw new SyncRejection(`Entity not found: invoice_line/${lineId}`);
   }
 
   if (invoice.status !== "draft") {
-    throw new Error(await tr("serverErrors", "api.desktop.draftOnlyEditLines"));
+    throw new SyncRejection(
+      await tr("serverErrors", "api.desktop.draftOnlyEditLines"),
+    );
   }
+  await assertEntityWritable("invoice_line", userId, orgId);
+  await assertClientAccess(db, userId, orgId, invoice.clientId);
 
   return {
     clientId: invoice.clientId,
@@ -292,11 +314,14 @@ async function createInvoiceLine(
       })
     : undefined;
   if (!invoice) {
-    throw new Error(`Entity not found: invoice/${invoiceId}`);
+    throw new SyncRejection(`Entity not found: invoice/${invoiceId}`);
   }
   if (invoice.status !== "draft") {
-    throw new Error(await tr("serverErrors", "invoices.draftOnlyAddLines"));
+    throw new SyncRejection(
+      await tr("serverErrors", "invoices.draftOnlyAddLines"),
+    );
   }
+  await assertClientAccess(db, userId, orgId, invoice.clientId);
 
   const timeEntryId =
     typeof data.timeEntryId === "string" && data.timeEntryId
@@ -310,9 +335,13 @@ async function createInvoiceLine(
   // Opgaven skal være org'ens egen (#750) — ellers kunne linjen pege på en
   // fremmed tenants opgave.
   await assertDesktopReferencesOwned("invoice_line", { taskId }, userId, orgId);
-  const fields = cleanInvoiceLineUpdate(data);
+  const fields = {
+    ...cleanInvoiceLineUpdate(data),
+    ...(await invoiceLineNumbers(data)),
+  };
 
   const inserted = await db.transaction(async (tx) => {
+    await lockInvoiceStatus(tx, invoiceId, "draft");
     if (timeEntryId) {
       const marked = await markEntriesBilled(
         tx,
@@ -323,7 +352,9 @@ async function createInvoiceLine(
         invoice.clientId,
       );
       if (marked === 0)
-        throw new Error(await tr("serverErrors", "invoices.timeEntryNotFound"));
+        throw new SyncRejection(
+          await tr("serverErrors", "invoices.timeEntryNotFound"),
+        );
     }
     const [row] = await tx
       .insert(invoiceLines)
@@ -358,9 +389,20 @@ async function createInvoiceLine(
   };
 }
 
+/** Antal, pris og det beregnede beløb, som tRPC's linje-procedurer. */
+async function invoiceLineNumbers(data: Record<string, unknown>) {
+  const numbers = storedLineAmount(data);
+  if (!numbers) {
+    throw new SyncRejection(
+      await tr("serverErrors", "invoices.lineNumberInvalid"),
+    );
+  }
+  return numbers;
+}
+
 /**
- * Kun beløbsfelterne må redigeres — samme sæt som tRPC's `updateLine`-input
- * (`invoices.ts:1655-1662`). `invoiceId` og `timeEntryId` er bevidst UDEN FOR:
+ * Tekst og rækkefølge må redigeres direkte; tallene går gennem
+ * `invoiceLineNumbers`, som i tRPC's `updateLine`. `invoiceId` og `timeEntryId` er bevidst UDEN FOR:
  * ellers kunne appen godkende linjen mod sin egen faktura og så flytte den til
  * en faktura i en anden organisation, hvilket ville gå udenom
  * ejerskabskontrollen ovenfor.
@@ -369,13 +411,7 @@ function cleanInvoiceLineUpdate(
   data: Record<string, unknown>,
 ): Record<string, unknown> {
   const updateData: Record<string, unknown> = {};
-  for (const field of [
-    "description",
-    "quantity",
-    "unitPrice",
-    "amount",
-    "sortOrder",
-  ]) {
+  for (const field of ["description", "sortOrder"]) {
     if (data[field] !== undefined) updateData[field] = data[field];
   }
   return updateData;
@@ -438,7 +474,11 @@ export async function POST(request: Request) {
       );
     }
 
-    const body = await request.json();
+    // Ugyldig JSON er klientens fejl og skal ikke i fejlrapporteringen.
+    const body = await request.json().catch(() => null);
+    if (body === null) {
+      return NextResponse.json({ error: "Sync push failed" }, { status: 500 });
+    }
     const entities: SyncEntity[] = body.entities;
 
     if (!Array.isArray(entities)) {
@@ -457,6 +497,19 @@ export async function POST(request: Request) {
     const accepted: AcceptedResult[] = [];
     const conflicts: ConflictResult[] = [];
     const errors: EntityError[] = [];
+    // Én rapport pr. forskellig fejl, ikke én pr. række.
+    const failures = new Map<
+      string,
+      {
+        error: unknown;
+        technical: Error | undefined;
+        /** Kun ved tekniske fejl: id'et i både rækkens svar og rapporten. */
+        errorId: string | undefined;
+        type: string;
+        action: string;
+        failed: number;
+      }
+    >();
     /** Lokalt id → server-id for de poster der blev oprettet i denne kørsel. */
     const idMap: Record<string, string> = {};
 
@@ -537,15 +590,54 @@ export async function POST(request: Request) {
         }
       } catch (err) {
         const rawRemoteId = entity.data?.remoteId ?? entity.data?.id;
+        const technical = technicalCause(err);
+        // Samme SQL og samme databasefejl er samme fejl, uanset værdierne
+        const key = technical
+          ? `${cronErrorText(technical)}|${cronErrorText(technical.cause)}`
+          : cronErrorText(err);
+        let failure = failures.get(key);
+        if (failure) failure.failed++;
+        else {
+          failure = {
+            error: err,
+            technical,
+            errorId: technical && newErrorId(),
+            type: entity.type,
+            action: entity.action,
+            failed: 1,
+          };
+          failures.set(key, failure);
+        }
         errors.push({
           index,
           localId: entity.localId,
           remoteId: typeof rawRemoteId === "string" ? rawRemoteId : undefined,
           type: entity.type,
           action: entity.action,
-          error: err instanceof Error ? err.message : "Unknown error",
+          error: rowErrorText(err, failure.errorId),
           appCode: appCodeOf(err) ?? undefined,
         });
+      }
+    }
+
+    for (const failure of failures.values()) {
+      const context = {
+        route: "/api/desktop/sync/push",
+        userId,
+        extra: {
+          entityType: failure.type,
+          action: failure.action,
+          failed: failure.failed,
+        },
+      };
+      if (failure.technical) {
+        reportInternalError(failure.technical, {
+          ...context,
+          errorId: failure.errorId,
+          tags: { source: "api" },
+        });
+      } else {
+        captureUnexpectedError(failure.error, context);
       }
     }
 
@@ -568,8 +660,72 @@ export async function POST(request: Request) {
     const authResponse = deviceAuthErrorResponse(error);
     if (authResponse) return authResponse;
     console.error("[Desktop Sync Push] Error:", error);
+    captureUnexpectedError(error, { route: "/api/desktop/sync/push" });
     return NextResponse.json({ error: "Sync push failed" }, { status: 500 });
   }
+}
+
+/** Database- eller runtimefejlen bag en afvist række, ellers undefined. */
+function technicalCause(err: unknown): Error | undefined {
+  const cause =
+    err instanceof TRPCError && err.code === "INTERNAL_SERVER_ERROR"
+      ? err.cause
+      : err;
+  return isTechnicalError(cause) ? cause : undefined;
+}
+
+/**
+ * Rækkens fejltekst. Desktop-appen læser den ("klippekort"), så beskeder
+ * skrevet i koden sendes uændret; database- og runtimefejl får en fast tekst
+ * med fejlrapportens id.
+ */
+function rowErrorText(err: unknown, errorId: string | undefined): string {
+  if (errorId) return `An unexpected error occurred (error id ${errorId})`;
+  return err instanceof Error ? err.message : "Unknown error";
+}
+
+// Organisationens modul og rollens adgangsnøgle; de hedder ikke det samme for
+// fakturaer.
+const INVOICE_ACCESS = { module: "invoicing", access: "invoices" } as const;
+const ENTITY_MODULES = {
+  client: { module: "clients", access: "clients" },
+  project: { module: "projects", access: "projects" },
+  klippekort: { module: "klippekort", access: "klippekort" },
+  invoice_draft: INVOICE_ACCESS,
+  invoice_line: INVOICE_ACCESS,
+} as const;
+
+/**
+ * Samme krav som web's moduleWriteProcedure: aktivt abonnement, modulet slået
+ * til og skriveadgang for rollen. Tidsposter er ikke rollestyret (time.create).
+ */
+async function assertEntityWritable(
+  type: string,
+  userId: string,
+  orgId: string | null,
+  // Inde i en transaktion skal opslagene bruge dens egen forbindelse
+  conn = db,
+): Promise<string | null> {
+  if (!(type in ENTITY_MODULES)) return null;
+  const { module, access } =
+    ENTITY_MODULES[type as keyof typeof ENTITY_MODULES];
+  const planTier = await resolvePlanTier({
+    db: conn,
+    session: { user: { id: userId } },
+    orgId,
+  });
+  if (orgId) {
+    const modules = await resolveModules(conn, orgId);
+    if (!modules.isEnabled(module)) {
+      throw new SyncRejection(
+        `Modulet "${module}" er ikke aktiveret for denne organisation.`,
+      );
+    }
+    if ((await resolveModuleAccess(conn, userId, orgId, access)) !== "write") {
+      throw new SyncRejection("Din rolle har ikke adgang til denne handling");
+    }
+  }
+  return planTier;
 }
 
 async function handleCreate(
@@ -583,29 +739,9 @@ async function handleCreate(
   const { data, type } = entity;
   const { table } = entityDef;
 
-  if (type === "client" || type === "project") {
-    const planTier = await resolvePlanTier({
-      db,
-      session: { user: { id: userId } },
-      orgId,
-    });
-    const moduleKey = type === "client" ? "clients" : "projects";
-    if (orgId) {
-      const modules = await resolveModules(db, orgId);
-      if (!modules.isEnabled(moduleKey)) {
-        throw new Error(
-          `Modulet "${moduleKey}" er ikke aktiveret for denne organisation.`,
-        );
-      }
-      if (
-        (await resolveModuleAccess(db, userId, orgId, moduleKey)) !== "write"
-      ) {
-        throw new Error("Din rolle har ikke adgang til denne handling");
-      }
-    }
-    if (type === "client") {
-      await assertCanAddActiveClient(db, { planTier, orgId, userId });
-    }
+  const planTier = await assertEntityWritable(type, userId, orgId);
+  if (type === "client") {
+    await assertCanAddActiveClient(db, { planTier, orgId, userId });
   }
 
   if (type === "invoice_line") {
@@ -626,6 +762,7 @@ async function handleCreate(
   // prepaid-flag skal gennem deductHoursCore (atomisk, row-lock) — og et
   // pushet klippekort må aldrig medbringe lokale saldo-værdier.
   let requestedPackageId: string | null = null;
+  let complianceWarnings: string[] = [];
   if (type === "time_entry") {
     // Desktop registrerer via en timer og sender startTime/endTime (evt.
     // duration) uden hours/date — begge er NOT NULL, så de udledes her.
@@ -646,6 +783,11 @@ async function handleCreate(
       userId,
       dates: [insertData.date as Date | string],
     });
+    complianceWarnings = await desktopComplianceWarnings(
+      orgId,
+      userId,
+      insertData,
+    );
   } else if (type === "klippekort") {
     insertData = sanitizeKlippekortInsert(insertData);
   } else if (type === "invoice_draft") {
@@ -704,7 +846,7 @@ async function handleCreate(
     if (row && type === "time_entry" && requestedPackageId) {
       const hours = Number.parseFloat(String(insertData.hours ?? ""));
       if (!Number.isFinite(hours) || hours <= 0) {
-        throw new Error(
+        throw new SyncRejection(
           await tr("serverErrors", "api.desktop.invalidPrepaidHours"),
         );
       }
@@ -714,7 +856,7 @@ async function handleCreate(
       const entryClientId =
         (insertData.clientId as string | null | undefined) ??
         (await lookupProjectClientId(
-          db,
+          tx,
           (insertData.projectId as string | null | undefined) ?? null,
         ));
       // Kaster ved ukendt/inaktiv pakke eller utilstrækkelig saldo — hele
@@ -773,7 +915,36 @@ async function handleCreate(
     remoteId: inserted.id,
     type,
     action: "create",
+    ...(complianceWarnings.length > 0 && { warnings: complianceWarnings }),
   };
+}
+
+/**
+ * Arbejdstidsregler (E11, #469) for en post fra appen. Den er ofte registreret
+ * offline, så den gemmes altid: "blokér" bliver til en advarsel i svaret.
+ */
+async function desktopComplianceWarnings(
+  orgId: string | null,
+  userId: string,
+  entry: Record<string, unknown>,
+  replacedEntryId?: string,
+): Promise<string[]> {
+  const row = entry as Partial<
+    Record<"date" | "startTime" | "endTime", Date | string | null>
+  >;
+  if (!row.date) return [];
+  return assertEntryCompliant(db, {
+    orgId,
+    userId,
+    candidate: {
+      date: row.date,
+      hours: Number.parseFloat(String(entry.hours ?? "0")) || 0,
+      startTime: row.startTime,
+      endTime: row.endTime,
+    },
+    excludeEntryIds: replacedEntryId ? [replacedEntryId] : undefined,
+    neverBlock: true,
+  });
 }
 
 const retryTimeEntryUpdate = Symbol("time entry links changed");
@@ -830,7 +1001,7 @@ async function handleUpdateOnConnection(
   // ikke den syntetiske svarnøglen, der aldrig kan finde en række.
   const remoteId = resolveSyncRemoteId(data, entity.localId);
   if (!remoteId) {
-    throw new Error("Entity ID required for update");
+    throw new SyncRejection("Entity ID required for update");
   }
 
   if (type === "invoice_line") {
@@ -840,9 +1011,19 @@ async function handleUpdateOnConnection(
     const { invoiceId } = await authorizeInvoiceLine(remoteId, userId, orgId);
 
     await db.transaction(async (tx) => {
+      await lockInvoiceStatus(tx, invoiceId, "draft");
+      const current = await tx.query.invoiceLines.findFirst({
+        where: eq(invoiceLines.id, remoteId),
+      });
       await tx
         .update(invoiceLines)
-        .set(cleanInvoiceLineUpdate(data))
+        .set({
+          ...cleanInvoiceLineUpdate(data),
+          ...(await invoiceLineNumbers({
+            quantity: data.quantity ?? current?.quantity,
+            unitPrice: data.unitPrice ?? current?.unitPrice,
+          })),
+        })
         .where(eq(invoiceLines.id, remoteId));
       // `amount` er den eneste måde invoices.amount bliver sat, så en
       // redigeret linje uden denne efterlod et gammelt total: fakturaen og
@@ -956,7 +1137,7 @@ async function handleUpdateOnConnection(
   }
 
   if (!existing) {
-    throw new Error(`Entity not found: ${type}/${remoteId}`);
+    throw new SyncRejection(`Entity not found: ${type}/${remoteId}`);
   }
 
   // Kun kladder må redigeres (#750) — som tRPC's invoices.update.
@@ -964,7 +1145,7 @@ async function handleUpdateOnConnection(
     type === "invoice_draft" &&
     (existing as { status?: string | null }).status !== "draft"
   ) {
-    throw new Error(
+    throw new SyncRejection(
       await tr("serverErrors", "api.desktop.draftOnlyEditInvoices"),
     );
   }
@@ -992,7 +1173,7 @@ async function handleUpdateOnConnection(
         const key = type === "invoice_draft" ? "invoices" : "klippekort";
         const level = await resolveModuleAccess(db, userId, orgId, key);
         if (!accessSatisfies(level, "read"))
-          throw new Error(`Entity not found: ${type}/${remoteId}`);
+          throw new SyncRejection(`Entity not found: ${type}/${remoteId}`);
       }
       return {
         localId,
@@ -1005,6 +1186,22 @@ async function handleUpdateOnConnection(
   }
 
   if (taskReferenceError) throw taskReferenceError;
+  await assertEntityWritable(
+    type,
+    userId,
+    orgId,
+    db as typeof import("@/lib/db").db,
+  );
+  if (type !== "time_entry") {
+    await assertClientAccess(
+      db,
+      userId,
+      orgId,
+      type === "client"
+        ? remoteId
+        : ((existing as { clientId?: string | null }).clientId ?? null),
+    );
+  }
 
   // Apply update. Tidsposter whitelistes først efter fakturalåsen, så et
   // forsøg på at ændre faktureringen af en låst post afvises frem for at
@@ -1058,7 +1255,9 @@ async function handleUpdateOnConnection(
     // kan ikke ændres herfra (#750): en manuel markering fjernes i web-appen,
     // og appen får en fejl frem for et "accepteret" der ikke skete.
     if (isManualUnbill(lockedRow, columnPatch)) {
-      throw new Error(await tr("serverErrors", "api.desktop.unbillOnlyWeb"));
+      throw new SyncRejection(
+        await tr("serverErrors", "api.desktop.unbillOnlyWeb"),
+      );
     }
     if (isBilledLocked(lockedRow)) {
       updateData = "notes" in updateData ? { notes: updateData.notes } : {};
@@ -1068,6 +1267,42 @@ async function handleUpdateOnConnection(
         delete updateData.taskId;
       }
       await assertDesktopReferencesOwned(type, updateData, userId, orgId);
+
+      // Appen kan sende eksplicitte timer, der ikke kan rummes i tidsrummet
+      // (et forkortet rum med det gamle timetal), og ændrer den kun ét felt,
+      // bliver resten stående fra den gemte post. Som når en timer gemmes,
+      // flyttes starten til slut − timer på timer-poster uden segmenter, så
+      // stabilitetsvagten ikke melder hours_mismatch (TIMETRACK-1W, -2G).
+      const spanRow = existing as {
+        id: string;
+        source?: string | null;
+        startTime: Date | null;
+        endTime: Date | null;
+        hours: string | null;
+      };
+      // Oprindelsen vurderes på den samlede nye række (appen må ændre
+      // source og start), ikke den gemte: det er den, vagten ser bagefter.
+      const movedStart = startForPartialUpdate(spanRow, updateData);
+      if (
+        movedStart &&
+        (await hoursMustFitSpan(db, {
+          id: spanRow.id,
+          source:
+            updateData.source === undefined
+              ? spanRow.source
+              : ((updateData.source as string | null) ?? null),
+          startTime:
+            updateData.startTime === undefined
+              ? spanRow.startTime
+              : (updateData.startTime as Date | null),
+          endTime:
+            updateData.endTime === undefined
+              ? spanRow.endTime
+              : (updateData.endTime as Date | null),
+        }))
+      ) {
+        updateData.startTime = movedStart;
+      }
     }
 
     const entryRow = existing as {
@@ -1086,7 +1321,7 @@ async function handleUpdateOnConnection(
         ? Number.parseFloat(String(updateData.hours))
         : oldHours;
     if (wasPrepaid && (!Number.isFinite(newHours) || newHours <= 0)) {
-      throw new Error(
+      throw new SyncRejection(
         await tr("serverErrors", "api.desktop.invalidPrepaidHours"),
       );
     }
@@ -1125,6 +1360,27 @@ async function handleUpdateOnConnection(
       newHours,
     });
     const newEffectiveClientId = newClientId ?? newProjectClientId;
+    // Som time.update: nye timer på en afgjort post skal godkendes igen
+    const { approvalStatus } = existing as { approvalStatus?: string | null };
+    if (
+      newHours !== oldHours &&
+      (approvalStatus === "approved" || approvalStatus === "rejected")
+    ) {
+      updateData.approvalStatus = "pending";
+      updateData.approvedAt = null;
+      updateData.approvedBy = null;
+    }
+    const timeChanged = ["hours", "date", "startTime", "endTime"].some(
+      (key) => updateData[key] !== undefined,
+    );
+    const complianceWarnings = timeChanged
+      ? await desktopComplianceWarnings(
+          orgId,
+          userId,
+          { ...(existing as Record<string, unknown>), ...updateData },
+          remoteId,
+        )
+      : [];
 
     // Reconcile OG felt-opdateringen skal committe atomisk — ellers kan
     // saldoen være trukket for de NYE timer mens hours-kolonnen stadig
@@ -1164,7 +1420,9 @@ async function handleUpdateOnConnection(
           tx,
           async (sp) => {
             if (wasPrepaid && oldPackageId) {
-              await reversePrepaidUsage(sp, remoteId, oldPackageId);
+              await reversePrepaidUsage(sp, remoteId, oldPackageId, {
+                keepOverdraft: decision.targetPackageId === oldPackageId,
+              });
             }
             if (decision.targetPackageId) {
               await deductHoursCore(sp, userId, orgId, {
@@ -1184,12 +1442,17 @@ async function handleUpdateOnConnection(
           "desktop-push",
         );
       }
-      await tx
-        // biome-ignore lint/suspicious/noExplicitAny: dynamic table query
-        .update(table as any)
+      const [updated] = await tx
+        .update(timeEntries)
         .set({ ...updateData, updatedAt: new Date() })
-        // biome-ignore lint/suspicious/noExplicitAny: dynamic table query
-        .where(eq(idCol as any, remoteId));
+        .where(eq(timeEntries.id, remoteId))
+        .returning();
+      await logTimeEntryUpdates(tx, { orgId, actorId: userId }, [
+        {
+          before: existing as typeof timeEntries.$inferSelect,
+          after: updated,
+        },
+      ]);
     });
 
     await db.insert(desktopSyncLog).values({
@@ -1205,6 +1468,7 @@ async function handleUpdateOnConnection(
       remoteId,
       type,
       action: "update",
+      ...(complianceWarnings.length > 0 && { warnings: complianceWarnings }),
     };
   }
 
@@ -1249,8 +1513,9 @@ async function handleDelete(
 
   const remoteId = resolveSyncRemoteId(data, entity.localId);
   if (!remoteId) {
-    throw new Error("Entity ID required for delete");
+    throw new SyncRejection("Entity ID required for delete");
   }
+  await assertEntityWritable(type, userId, orgId);
 
   // Soft delete (archive) where possible — domain rule: archive over delete
   // biome-ignore lint/suspicious/noExplicitAny: dynamic table query
@@ -1276,6 +1541,7 @@ async function handleDelete(
     );
 
     await db.transaction(async (tx) => {
+      await lockInvoiceStatus(tx, invoiceId, "draft");
       // Frigiv tidsposten så den kan faktureres igen — samme som tRPC.
       if (timeEntryId) {
         await releaseEntries(tx, [timeEntryId]);
@@ -1296,10 +1562,17 @@ async function handleDelete(
     // Ruten skrev isArchived på alle typer, men kun `clients` og
     // `prepaid_packages` har en `is_archived`-kolonne — for de øvrige typer
     // afviste Postgres statementet, så sletningen fejlede pr. post.
-    throw new Error(
+    throw new SyncRejection(
       `Delete is not supported for entity type "${type}" from the desktop app`,
     );
   } else {
+    const accessible = await accessibleClientsFilter(
+      db,
+      userId,
+      orgId,
+      type === "klippekort" ? prepaidPackages.clientId : clients.id,
+    );
+    if (accessible) conditions.push(accessible);
     const archived = await db
       // biome-ignore lint/suspicious/noExplicitAny: dynamic table query
       .update(table as any)
@@ -1317,7 +1590,7 @@ async function handleDelete(
     // et id på en kollegas (eller ingens) række få alle enheder i
     // organisationen til at slette den lokalt.
     if (archived.length === 0) {
-      throw new Error(`Entity not found: ${type}/${remoteId}`);
+      throw new SyncRejection(`Entity not found: ${type}/${remoteId}`);
     }
     await recordSyncTombstone(db, {
       clientId: archived[0].clientId,
@@ -1371,7 +1644,7 @@ async function hardDeleteTimeEntry(
     with: { project: { columns: { clientId: true } } },
   });
   if (!existing) {
-    throw new Error(
+    throw new SyncRejection(
       await tr("serverErrors", "api.desktop.entryNotFoundOrOther", {
         id: remoteId,
       }),
@@ -1411,7 +1684,8 @@ async function hardDeleteTimeEntry(
       .where(scope)
       .returning({ id: timeEntries.id });
     if (!removed.length)
-      throw new Error(`Entity not found: time_entry/${remoteId}`);
+      throw new SyncRejection(`Entity not found: time_entry/${remoteId}`);
+    await logTimeEntryDeletions(tx, { orgId, actorId: userId }, [existing]);
   });
 
   // Tombstone EFTER commit, på den ydre db: Postgres afbryder transaktionen

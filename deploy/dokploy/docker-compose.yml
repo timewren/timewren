@@ -16,6 +16,10 @@ services:
       DESKTOP_UPDATER_REPO: ${DESKTOP_UPDATER_REPO:-}
       CHANGELOG_REPO: ${CHANGELOG_REPO:-}
       MIGRATE_ON_START: "1"
+      # If a migration fails, the app stops with the reason in its log, and the
+      # previous version can be started again. "continue" starts it anyway.
+      MIGRATION_FAILURE: ${MIGRATION_FAILURE:-stop}
+      HEALTH_SCHEMA_CHECK: ${HEALTH_SCHEMA_CHECK:-}
       STORAGE_DRIVER: ${STORAGE_DRIVER:-local}
       STORAGE_LOCAL_PATH: /app/data/storage
       # Lets you sign up without a mail server. Ignored once SMTP_HOST or

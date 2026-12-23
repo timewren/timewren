@@ -1,7 +1,7 @@
 "use client";
 
 import Script from "next/script";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { readConsent } from "@/lib/consent";
 import { getGoogleAdsId } from "@/lib/google-ads";
 
@@ -32,18 +32,19 @@ export function GoogleAds() {
   // Når marketing-samtykke gives, opgradér samtykket til "granted".
   // gtag.js loades altid (nedenfor), så selve opgraderingen sker her som en
   // Consent Mode-update i stedet for ved at betinge load af tagget.
+  // Trækkes samtykket tilbage på samme side, sættes det til "denied" igen.
+  const wasGranted = useRef(false);
   useEffect(() => {
-    if (
-      hasConsent &&
-      typeof window !== "undefined" &&
-      typeof window.gtag === "function"
-    ) {
-      window.gtag("consent", "update", {
-        ad_storage: "granted",
-        ad_user_data: "granted",
-        ad_personalization: "granted",
-      });
-    }
+    if (typeof window === "undefined" || typeof window.gtag !== "function")
+      return;
+    if (!hasConsent && !wasGranted.current) return;
+    wasGranted.current = hasConsent;
+    const value = hasConsent ? "granted" : "denied";
+    window.gtag("consent", "update", {
+      ad_storage: value,
+      ad_user_data: value,
+      ad_personalization: value,
+    });
   }, [hasConsent]);
 
   // Ingen konto sat (selvhost): intet script, ingen kald til Google (#1024).

@@ -13,8 +13,10 @@ import { ClientSearchCombobox } from "@/components/ui/ClientSearchCombobox";
 import { ProjectSelect } from "@/components/ui/ProjectSelect";
 import { TaskSelect } from "@/components/ui/TaskSelect";
 import { useFocusTrap } from "@/hooks/useFocusTrap";
+import { useInlineClientCreate } from "@/hooks/useInlineClientCreate";
 import { useModules } from "@/hooks/useModules";
-import { toLocalDateStr } from "@/lib/format";
+import { useProjectListSummary } from "@/hooks/useProjectListSummary";
+import { formatDecimalHours, toLocalDateStr } from "@/lib/format";
 import { shouldPopulateForm } from "@/lib/forms/populate-once";
 import { canTakePrepaidHours } from "@/lib/prepaid/can-take-hours";
 import { adjustRangeForEdit } from "@/lib/time/edit-range";
@@ -92,10 +94,11 @@ export function TimeEntryEditModal({
       );
   }, [showProjects, showClients, t]);
 
+  const { createClient } = useInlineClientCreate();
   const { data: clients } = trpc.clients.list.useQuery(undefined, {
     enabled: isOpen && !modulesPlaceholder && showClients,
   });
-  const { data: projects } = trpc.projects.list.useQuery(undefined, {
+  const { data: projects } = useProjectListSummary({
     enabled: isOpen && !modulesPlaceholder && showProjects,
   });
 
@@ -330,17 +333,24 @@ export function TimeEntryEditModal({
     >
       <div
         ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="edit-entry-title"
         className="flex max-h-[90vh] w-full max-w-xl flex-col overflow-hidden rounded-xl border border-gray-200/80 dark:border-gray-800 bg-white dark:bg-gray-900 shadow-xl"
       >
         {/* Sticky header */}
         <div className="flex items-center justify-between border-b border-gray-200 dark:border-gray-800 px-5 py-3">
-          <h2 className="text-sm font-semibold text-gray-900 dark:text-white">
+          <h2
+            id="edit-entry-title"
+            className="text-sm font-semibold text-gray-900 dark:text-white"
+          >
             {t("edit.title")}
           </h2>
           <button
             type="button"
             onClick={onClose}
-            className="text-gray-400 dark:text-gray-500 hover:text-gray-600 dark:hover:text-gray-300"
+            aria-label={tc("close")}
+            className="text-tt-graa hover:text-gray-600 dark:hover:text-gray-300"
           >
             <X className="h-5 w-5" />
           </button>
@@ -388,6 +398,7 @@ export function TimeEntryEditModal({
                       </label>
                       <ClientSearchCombobox
                         clients={clients}
+                        onCreate={createClient}
                         value={watch("clientId") || ""}
                         onChange={(id) => {
                           setValue("clientId", id);
@@ -471,7 +482,7 @@ export function TimeEntryEditModal({
                         className={`${inputClass} pr-6 tabular-nums`}
                         placeholder="0"
                       />
-                      <span className="pointer-events-none absolute right-2 top-1.5 text-xs text-gray-400">
+                      <span className="pointer-events-none absolute right-2 top-1.5 text-xs text-tt-graa">
                         {t("edit.hoursUnit")}
                       </span>
                     </div>
@@ -486,7 +497,7 @@ export function TimeEntryEditModal({
                         className={`${inputClass} pr-7 tabular-nums`}
                         placeholder="0"
                       />
-                      <span className="pointer-events-none absolute right-2 top-1.5 text-xs text-gray-400">
+                      <span className="pointer-events-none absolute right-2 top-1.5 text-xs text-tt-graa">
                         {t("edit.minutesUnit")}
                       </span>
                     </div>
@@ -501,7 +512,7 @@ export function TimeEntryEditModal({
                         className={`${inputClass} pr-6 tabular-nums`}
                         placeholder="0"
                       />
-                      <span className="pointer-events-none absolute right-2 top-1.5 text-xs text-gray-400">
+                      <span className="pointer-events-none absolute right-2 top-1.5 text-xs text-tt-graa">
                         {t("edit.secondsUnit")}
                       </span>
                     </div>
@@ -533,7 +544,9 @@ export function TimeEntryEditModal({
                         className="flex-1 rounded-md border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 px-1.5 py-0.5 text-[11px] font-medium text-gray-600 dark:text-gray-300 transition-colors hover:border-brand-300 hover:bg-brand-50 hover:text-brand-600 dark:hover:border-brand-500 dark:hover:bg-tt-gran-lys dark:hover:text-brand-400"
                       >
                         {mins >= 60
-                          ? t("edit.addHours", { hours: mins / 60 })
+                          ? t("edit.addHours", {
+                              hours: formatDecimalHours(mins / 60),
+                            })
                           : t("edit.addMinutes", { mins })}
                       </button>
                     ))}
@@ -591,7 +604,7 @@ export function TimeEntryEditModal({
                       id="isBilled"
                       type="checkbox"
                       {...register("isBilled")}
-                      className="rounded text-green-600 focus:ring-green-500"
+                      className="rounded text-green-700 dark:text-green-400 focus:ring-green-500"
                     />
                     <Check className="h-4 w-4 text-green-600 dark:text-green-400" />
                     {t("edit.markBilled")}
@@ -692,7 +705,9 @@ export function TimeEntryEditModal({
                               }`}
                             >
                               {t("edit.available", {
-                                hours: available.toFixed(1),
+                                hours: formatDecimalHours(available, {
+                                  decimals: 1,
+                                }),
                               })}
                             </span>
                           </button>
@@ -700,7 +715,7 @@ export function TimeEntryEditModal({
                       })}
                     </div>
                     {entry?.isPrepaid && prepaidPackageId === null && (
-                      <p className="text-xs text-amber-600 dark:text-amber-400">
+                      <p className="text-xs text-amber-700 dark:text-amber-400">
                         {t("edit.refundNotice")}
                       </p>
                     )}

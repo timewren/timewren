@@ -13,6 +13,7 @@ export const metadata: Metadata = {
     "Træk moms fra et beløb, eller læg 25 % moms til. Beløb inkl. moms delt med 1,25 giver beløbet uden moms. Gratis momsberegner med forklaring og eksempler.",
   alternates: { canonical: "/moms-beregner" },
   openGraph: {
+    images: ["/opengraph-image"],
     title: "Momsberegner: træk moms fra eller læg moms til et beløb",
     description:
       "Gratis moms-beregner. Beregn dansk moms (25%) hurtigt fra beløb ekskl. eller inkl. moms.",

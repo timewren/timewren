@@ -125,6 +125,13 @@ describe("pinnedFetch", () => {
     await expect(
       pinned(`http://models.example:${port}/redirect`),
     ).rejects.toThrow(/omdirigering/);
+    // Webhooks beder om selve 3xx-svaret for at kunne vise status.
+    const before = hits;
+    const manual = await pinned(`http://models.example:${port}/redirect`, {
+      redirect: "manual",
+    });
+    expect(manual.status).toBe(302);
+    expect(hits).toBe(before + 1);
   });
 
   it("afviser kaldet ved en HTTP-status, som Response ikke tillader", async () => {

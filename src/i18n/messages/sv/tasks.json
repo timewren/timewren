@@ -119,7 +119,7 @@
     "renameFailed": "Kunde inte byta namn på deluppgiften",
     "createFailed": "Kunde inte skapa deluppgiften",
     "deleted": "Deluppgiften togs bort",
-    "undo": "Ångra",
+    "undo": "Skapa igen",
     "deleteFailed": "Kunde inte ta bort deluppgiften",
     "progress": "{completed}/{total} klara",
     "markDone": "Markera ”{title}” som klar",

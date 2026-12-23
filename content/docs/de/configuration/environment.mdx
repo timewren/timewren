@@ -105,6 +105,7 @@ Der Transport wird in dieser Reihenfolge gewählt: `MAIL_TRANSPORT`, wenn auf ei
 | `ADMIN_NOTIFICATION_EMAIL` | keiner | nein | nein | Empfängt Admin-Warnungen und Zusammenfassungen, kommagetrennt. Eine in den Admin-Einstellungen gespeicherte Adresse hat Vorrang. |
 | `ADMIN_DISCORD_WEBHOOK_URL` | keiner | nein | nein | Discord-Webhook für Admin-Warnungen und In-App-Feedback. Muss `https://discord.com/api/webhooks/<id>/<token>` sein (oder dasselbe auf `discordapp.com`); andere Hosts werden abgelehnt. Eine in den Admin-Einstellungen gespeicherte URL hat Vorrang. |
 | `FEEDBACK_TO_EMAIL` | keiner | nein | nein | Empfängt In-App-Feedback per Mail. Leer: Feedback geht nur an den Discord-Webhook. |
+| `FEEDBACK_EXPORT_SECRET` | keiner | nein | ja | Schlüssel für `GET /api/feedback/export`, das neue Fehlermeldungen und Ideen als technische Felder auflistet. Leer: Die Route gibt es nicht. |
 
 ## Dateispeicher
 
@@ -182,7 +183,7 @@ Billy braucht hier nichts: Jeder Nutzer fügt seinen eigenen Billy-API-Schlüsse
 | `OPENAI_API_KEY` | keiner | nein | nein | Aktiviert KI-Vorschläge und Kategorisierung. |
 | `AI_PROVIDER` | `openai` | nein | nein | Eigener KI-Anbieter des Servers: `openai`, `anthropic`, `mistral` oder `openai-compatible` (Ollama, vLLM, LM Studio). Siehe [KI](/de/docs/configuration/ai). |
 | `AI_BASE_URL` | keiner | nein | nein | Adresse des Servermodells, zum Beispiel `http://ollama:11434/v1`. Pflicht für `openai-compatible`. |
-| `AI_MODEL` | je Anbieter (`gpt-4o-mini` für OpenAI) | nein | nein | Modellname der Server-KI, zum Beispiel `qwen2.5:3b`. |
+| `AI_MODEL` | je Anbieter (`gpt-6-luna` für OpenAI) | nein | nein | Modellname der Server-KI, zum Beispiel `qwen2.5:3b`. |
 | `AI_API_KEY` | `OPENAI_API_KEY` für OpenAI | nein | nein | Schlüssel für den KI-Anbieter des Servers. Für einen lokalen Server nicht nötig. |
 | `AI_SYSTEM_FOR_ALL` | `false` | nein | nein | Auf `true` setzen, damit alle KI-Funktionen die Server-KI nutzen, auch solche, die sonst einen persönlichen oder einen Organisationsschlüssel brauchen. Für selbst gehostete Instanzen mit lokalem Modell. |
 | `AI_SYSTEM_ONLY` | `false` | nein | nein | Auf `true` setzen, um nur die KI des Servers zu nutzen. Schlüssel von Organisationen oder Nutzern werden ignoriert, sodass kein Text einen Cloud-Anbieter erreicht. Wird von `docker-compose.ollama.yml` gesetzt. |
@@ -253,12 +254,21 @@ Alles optional. Die Standardwerte sind die Werte, die TimeWren verwendet, solang
 | `MAX_MONETARY_AMOUNT` | `100000000` | nein | nein | Obergrenze für einen einzelnen Geldbetrag. |
 | `PDF_ENGINE` | `react-pdf` | nein | nein | Renderer der Rechnungs-PDFs. `takumi` ist eine experimentelle Alternative. |
 | `CHURN_PLAYBOOKS_DISABLED` | keiner | nein | nein | `1` schaltet den Cron-Job für Churn-Playbooks ab. |
+| `CHURN_PLAYBOOK_EMAILS` | keiner | nein | nein | Kommagetrennte Churn-Playbooks, die auch eine E-Mail an den Kunden senden dürfen: `trial_stalling`, `past_due_inactive`. Nicht gesetzt: nur Discord-Meldung. |
+| `ONBOARDING_BOOKING_URL` | keiner | nein | nein | Buchungsseite für ein 15-minütiges Startgespräch. Die `trial_stalling`-Mail wird nur gesendet, wenn dieser `https://`-Link gesetzt ist. |
 | `CRON_LOG_RETENTION_DAYS` | `90` | nein | nein | Wie viele Tage der Laufverlauf der Cron-Jobs in `cron_job_logs` aufbewahrt wird. Der tägliche Job `webhook-cleanup` löscht ältere Zeilen, und die Cron-Übersicht im Admin-Bereich schaut nicht weiter zurück. Werte unter 62 Tagen (doppeltes längstes Job-Intervall) werden auf 62 angehoben. |
+| `DATABASE_POOL_MAX` | `20` | nein | nein | Höchstzahl der Datenbankverbindungen, die die App offen hält. Alle Teile der App teilen sie sich. Bleib deutlich unter `max_connections` von PostgreSQL und geh nicht unter `10`. |
+| `DATABASE_STATEMENT_TIMEOUT_MS` | keiner | nein | nein | Bricht eine Abfrage der App ab, die länger als so viele Millisekunden läuft. Nicht gesetzt: keine Grenze. Auch große Exporte und Importe werden abgebrochen, also hoch anfangen, zum Beispiel `120000`. Migrationen und Backups sind nicht betroffen. |
+| `DATABASE_LOCK_TIMEOUT_MS` | keiner | nein | nein | Bricht eine Abfrage der App ab, die so viele Millisekunden auf eine Sperre gewartet hat. Nicht gesetzt: keine Grenze. Migrationen und Backups sind nicht betroffen. |
 | `MIGRATE_ON_START` | `1` in Compose | nein | nein | `1` führt bei jedem Start Datenbankmigrationen aus. Ohne sie werden Migrationen übersprungen (außerhalb von Compose ist der Standard aus). Siehe [Aktualisieren](/de/docs/operations/upgrading). |
 | `MIGRATION_LOCK_TIMEOUT_MS` | `300000` | nein | nein | Wie lange ein startender Container wartet, bis ein anderer die Migration abgeschlossen hat. Ungültige Werte verwenden den Standard. |
+| `MIGRATION_FAILURE` | `stop` in Compose | nein | nein | Was passiert, wenn eine Migration beim Start fehlschlägt. `stop`: Die App startet nicht, das Log nennt den Grund, und die vorherige Version lässt sich wieder starten. `continue`: Die App startet mit dem alten Schema, und Seiten können fehlschlagen. Setze auch `HEALTH_SCHEMA_CHECK=off`, sonst kann der Health-Check das alte Schema als Fehler melden, und `cron` startet dann nicht. Ohne die Variable (außerhalb der mitgelieferten Vorlagen) gilt `continue`. Siehe [Aktualisieren](/de/docs/operations/upgrading). |
+| `HEALTH_SCHEMA_CHECK` | an | nein | nein | `off` verhindert, dass `/api/health` mit 503 antwortet, wenn eine Datenbankmigration fehlt. Nur verwenden, um ein falsches Ergebnis zu umgehen. |
 | `SEED_DEMO_ORGS` | `false` | nein | nein | `true` legt beim Start eine Demo-Organisation an. |
 | `MIN_CLIENT_VERSIONS` | keiner | nein | nein | Mindestversionen pro Client-Typ, zum Beispiel `extension=2.5.2,mobile=1.0.0+5,desktop=0.2.21`. Ältere Clients können weiterhin lesen, aber Timer- und Zeitschreibvorgänge werden abgelehnt. Leer: keine Durchsetzung. |
 | `MIN_CLIENT_VERSIONS_MODE` | erzwingen | nein | nein | `observe` wertet die Mindestversionen aus und zeigt veraltete Clients im Admin-Bereich an, ohne etwas abzulehnen. |
+| `RECOMMENDED_CLIENT_VERSIONS` | keiner | nein | nein | Empfohlene Client-Versionen, gleiches Format wie `MIN_CLIENT_VERSIONS`. Ältere Clients funktionieren weiter, aber der Timer-Status teilt ihnen mit, dass ein Update empfohlen wird (`clientUpdate`). |
+| `TRPC_LOG_FIRST_USE` | keiner | nein | nein | `1` protokolliert den Namen jeder API-Prozedur, wenn ein Prozess sie zum ersten Mal ausführt. |
 | `SYNTHETIC_USER_EMAILS` | keiner | nein | nein | E-Mail-Adressen von Monitoring- oder Testkonten, die aus Statistiken und Mails ausgeschlossen werden, kommagetrennt. |
 | `SYNTHETIC_USER_IDS` | keiner | nein | nein | Benutzer-IDs dieser Konten, kommagetrennt. |
 
@@ -277,6 +287,7 @@ Compose setzt einige davon selbst; sie sind aufgelistet, damit du weißt, woher 
 | `NEXT_RUNTIME` | von Next.js gesetzt | nein | nein | Wird von Next.js gesetzt (`nodejs` oder `edge`). Setze sie nie selbst. |
 | `CI` | keiner | nein | nein | Unterdrückt, wenn gesetzt, die Build-Logs des Sentry-Plugins. Wird von CI-Systemen gesetzt. |
 | `CI_SKIP_TYPECHECK` | `false` | nein | ja | Build-Argument des Dockerfiles: `true` überspringt die Typprüfung während `next build`. Nur für CI-Builds, die separat typprüfen. |
+| `DASHBOARD_SERVER_SHELL` | keiner | nein | nein | `1` lädt Sitzung, Profil, Organisation, Rolle und Abonnement des Dashboards auf dem Server und sendet sie mit der Seite, sodass die App zwei Anfragen spart, bevor eine Seite ihre eigenen Daten abruft. Standardmäßig aus. Wird zur Laufzeit gelesen: zum Ein- oder Ausschalten neu starten. |
 | `APP_VERSION` | keiner | nein | nein | Versionszeichenfolge des Deployments, die der Server zur Laufzeit liest, um in offenen Tabs ein neues Deployment zu erkennen. Das Dockerfile setzt sie aus dem Build-Argument `APP_VERSION`; eine Änderung erfordert keinen neuen Build. Leer verwendet die Next.js-Build-ID. |
 | `NEXT_PUBLIC_APP_VERSION` | keiner | nein | nein | Alter Name für `APP_VERSION`, wird zur Laufzeit weiterhin als Fallback gelesen, wenn `APP_VERSION` leer ist. |
 
@@ -314,6 +325,7 @@ Compose setzt einige davon selbst; sie sind aufgelistet, damit du weißt, woher 
 | `STRIPE_TIMEWREN_PORTAL_CONFIGURATION` | leer | nein | nein | Nur Multibrand-Cloud: Konfiguration des Stripe-Kundenportals für TimeWren-Konten. Leer: wird über Metadaten `brand=timewren` gefunden oder angelegt. |
 | `STRIPE_TIMEWREN_PRIVAT_YEARLY_PRICE_ID`, `STRIPE_TIMEWREN_SOLO_YEARLY_PRICE_ID`, `STRIPE_TIMEWREN_TEAM_YEARLY_PRICE_ID`, `STRIPE_TIMEWREN_BUSINESS_YEARLY_PRICE_ID` | leer | nein | nein | Nur Multibrand-Cloud: Jahrespreise in Stripe für TimeWren Cloud (wiederkehrend pro Jahr, EUR, genau das Zehnfache des Monatspreises). Alle vier oder keiner; leer: nur monatliche Zahlung. Im automatisch verwalteten Portal entfallen alle Jahrespreise, wenn ein Jahrespreis fehlt oder die Prüfung nicht besteht. |
 | `STORE_BILLING_ENABLED` | keiner | nein | nein | `1` schaltet die Abrechnung für In-App-Käufe ein (App Store und Google Play). |
+| `REVENUECAT_TIMETRACK_WEBHOOK_SECRET`, `REVENUECAT_TIMETRACK_API_KEY`, `REVENUECAT_TIMETRACK_PROJECT_ID`, `REVENUECAT_TIMEWREN_API_KEY`, `REVENUECAT_TIMEWREN_PROJECT_ID`, `REVENUECAT_TIMETRACK_IOS_APP_ID`, `REVENUECAT_TIMETRACK_ANDROID_APP_ID`, `REVENUECAT_TIMEWREN_WEBHOOK_SECRET`, `REVENUECAT_TIMEWREN_IOS_APP_ID`, `REVENUECAT_TIMEWREN_ANDROID_APP_ID`, `REVENUECAT_ALLOW_SANDBOX` | – | – | – | Webhook-Geheimnisse und App-IDs für RevenueCat in der Cloud. Sandbox-Ereignisse nur in isolierten Testumgebungen zulassen. Mit API-Schlüssel (v2 Secret Key nur mit Customer information: Read & write) und Projekt-ID löscht die Kontolöschung auch den Kunden bei RevenueCat. |
 | `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON` | keiner | nein | nein | Dienstkonto zur Überprüfung von Google-Play-Käufen. |
 | `GOOGLE_PLAY_PACKAGE_NAME` | keiner | nein | nein | Android-Paketname für Google Play. |
 | `GOOGLE_PLAY_PACKAGE_NAMES` | keiner | nein | nein | Kommagetrennte Android-Paketnamen, deren Käufe und Benachrichtigungen akzeptiert werden. `GOOGLE_PLAY_PACKAGE_NAME` wird der Liste hinzugefügt. |

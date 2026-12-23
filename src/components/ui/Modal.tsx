@@ -1,7 +1,7 @@
 "use client";
 
 import { X } from "lucide-react";
-import { type ReactNode, useCallback, useEffect, useId, useRef } from "react";
+import { type ReactNode, useEffect, useId, useRef } from "react";
 import { createPortal } from "react-dom";
 import { useUiText } from "./use-ui-text";
 
@@ -25,6 +25,9 @@ const sizeClasses = {
   full: "max-w-4xl",
 };
 
+const FOCUSABLE_SELECTOR =
+  'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
 export function Modal({
   isOpen,
   onClose,
@@ -42,35 +45,36 @@ export function Modal({
   const descId = `modal-desc-${instanceId}`;
   const dialogRef = useRef<HTMLDivElement>(null);
 
-  const handleEscape = useCallback(
-    (e: KeyboardEvent) => {
-      if (e.key === "Escape" && closeOnEscape) {
-        e.preventDefault();
-        onClose();
-      }
-    },
-    [onClose, closeOnEscape],
-  );
+  // onClose kommer ofte inline fra en forælder, der tegnes ved hvert tastetryk.
+  // Via refs kører fokus-effekten nedenfor kun ved åbning og lukning.
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+  const closeOnEscapeRef = useRef(closeOnEscape);
+  closeOnEscapeRef.current = closeOnEscape;
 
   useEffect(() => {
     if (!isOpen) return;
 
+    const handleEscape = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && closeOnEscapeRef.current) {
+        e.preventDefault();
+        onCloseRef.current();
+      }
+    };
     document.addEventListener("keydown", handleEscape);
     document.body.style.overflow = "hidden";
 
     const el = dialogRef.current;
     if (el) {
       const prev = document.activeElement as HTMLElement | null;
-      const first = el.querySelector<HTMLElement>(
-        'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])',
-      );
-      first?.focus();
+      // Et felt med autoFocus har allerede fokus og beholder det.
+      if (!el.contains(prev)) {
+        el.querySelector<HTMLElement>(FOCUSABLE_SELECTOR)?.focus();
+      }
 
       const handleTab = (e: KeyboardEvent) => {
         if (e.key !== "Tab") return;
-        const focusable = el.querySelectorAll<HTMLElement>(
-          'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])',
-        );
+        const focusable = el.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR);
         if (focusable.length === 0) return;
         const firstEl = focusable[0];
         const lastEl = focusable[focusable.length - 1];
@@ -96,7 +100,7 @@ export function Modal({
       document.removeEventListener("keydown", handleEscape);
       document.body.style.overflow = "unset";
     };
-  }, [isOpen, handleEscape]);
+  }, [isOpen]);
 
   if (!isOpen) return null;
 
@@ -229,7 +233,7 @@ export function ConfirmDialog({
   const t = useUiText();
   const confirmButtonClasses = {
     default: "bg-tt-gran hover:bg-tt-gran-moerk text-tt-paa-gran",
-    warning: "bg-amber-500 hover:bg-amber-600 text-white",
+    warning: "bg-amber-700 hover:bg-amber-800 text-white",
     danger: "bg-red-600 hover:bg-red-700 text-white",
   };
 

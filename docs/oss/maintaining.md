@@ -112,7 +112,7 @@ The public repository receives the pull request; the source repository is where 
 
 Manual cases the scripts refuse and print a reason for:
 
-- Pull requests that touch `desktop/` or `mobile/`: those apps live in their own source repositories. Apply them there with `git format-patch --relative=desktop/` (or `mobile/`) and `git am`, keeping the same rules.
+- Pull requests that touch `desktop/` or `mobile/`: those apps live in their own source repositories. Apply them there with `git format-patch --relative=desktop/` (or `mobile/`) and `git am`, keeping the same rules. When the pull request also changes the web app, import that part with `import-pr.sh <PR number> --web-only`. The sync stays stopped until every part is imported.
 - Pull requests that touch files the export replaces (workflows, `AGENTS.md`, `CLAUDE.md` and a few others): port the change by hand to the private counterpart.
 - Conflicts in `git am`: resolve by hand, keeping the original author.
 

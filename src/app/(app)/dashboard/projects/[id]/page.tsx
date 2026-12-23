@@ -8,6 +8,7 @@ import {
   Clock,
   Edit,
   KanbanSquare,
+  MapPin,
   MoreHorizontal,
   Pause,
   Play,
@@ -20,6 +21,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { use, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Breadcrumbs } from "@/components/dashboard-nav";
+import { JobSections } from "@/components/jobs/JobSections";
 import { MonthlyBudgetSection } from "@/components/projects/MonthlyBudgetSection";
 import { ProjectActivityTypesSection } from "@/components/projects/ProjectActivityTypesSection";
 import { ProjectAssignmentsSection } from "@/components/projects/ProjectAssignmentsSection";
@@ -37,12 +39,15 @@ import { KanbanBoard } from "@/components/tasks/KanbanBoard";
 import { QuickAddTask } from "@/components/tasks/QuickAddTask";
 import { TimeIntervalsOverview } from "@/components/time/TimeIntervalsOverview";
 import { ConfirmDialog } from "@/components/ui";
+import { isLoadFailure, LoadFailed } from "@/components/ui/LoadFailed";
 import { LoadingScreen } from "@/components/ui/LoadingScreen";
 import { useModules } from "@/hooks/useModules";
 import { useOrgRole } from "@/hooks/useOrgRole";
 import { usePermission } from "@/hooks/usePermission";
+import { useProjectTerm } from "@/hooks/useProjectTerm";
 import { useTimeListSummary } from "@/hooks/useTimeListSummary";
 import { toIntlLocale } from "@/i18n/format-locale";
+import { mapsUrl } from "@/lib/jobs/calc";
 import { projectEndDateState } from "@/lib/projects/timeline";
 import { copenhagenToday } from "@/lib/time/copenhagen";
 import { trpc } from "@/providers/trpc-provider";
@@ -84,6 +89,8 @@ export default function ProjectDetailPage({
   const t = useTranslations("projects");
   const tc = useTranslations("common");
   const locale = useLocale();
+  const tj = useTranslations("jobs");
+  const { isTrade } = useProjectTerm();
   const router = useRouter();
   const [showStatusDropdown, setShowStatusDropdown] = useState(false);
   const [showMoreMenu, setShowMoreMenu] = useState(false);
@@ -94,7 +101,14 @@ export default function ProjectDetailPage({
   const statusDropdownRef = useRef<HTMLDivElement>(null);
   const utils = trpc.useUtils();
 
-  const { data: project, isLoading } = trpc.projects.getById.useQuery({ id });
+  const {
+    data: project,
+    isLoading,
+    error: loadError,
+    isPaused: loadPaused,
+    isFetching: loadFetching,
+    refetch: reload,
+  } = trpc.projects.getById.useQuery({ id });
   const { data: stats } = trpc.projects.getStats.useQuery({ projectId: id });
   const { data: timeEntriesData } = useTimeListSummary({ projectId: id });
   // Én-relationer er altid et objekt eller null (aldrig et array), og uden
@@ -213,6 +227,17 @@ export default function ProjectDetailPage({
   }
 
   if (!project) {
+    if (isLoadFailure({ error: loadError, isPaused: loadPaused })) {
+      return (
+        <LoadFailed
+          error={loadError}
+          onRetry={() => void reload()}
+          isRetrying={loadFetching}
+          backHref="/dashboard/projects"
+          backLabel={t("detail.backToProjects")}
+        />
+      );
+    }
     return (
       <div className="mx-auto flex max-w-5xl flex-col items-center justify-center rounded-xl border border-dashed border-gray-200 py-16 text-center dark:border-gray-800">
         <p className="text-sm font-medium text-gray-900 dark:text-white">
@@ -252,14 +277,17 @@ export default function ProjectDetailPage({
       <div>
         <Breadcrumbs
           items={[
-            { label: t("detail.breadcrumb"), href: "/dashboard/projects" },
+            {
+              label: isTrade ? tj("term.jobs") : t("detail.breadcrumb"),
+              href: "/dashboard/projects",
+            },
             { label: project.name },
           ]}
         />
 
-        <div className="mt-4 flex items-start justify-between">
+        <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div>
-            <div className="flex items-center gap-3">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
               <h1 className="text-2xl font-semibold text-gray-900 dark:text-white">
                 {project.name}
               </h1>
@@ -337,9 +365,21 @@ export default function ProjectDetailPage({
                 )}
               </p>
             )}
+            {project.siteAddress && (
+              <a
+                href={mapsUrl(project.siteAddress)}
+                target="_blank"
+                rel="noreferrer"
+                className="mt-1 inline-flex min-h-11 items-center gap-1.5 text-sm text-brand-700 hover:underline sm:min-h-0 dark:text-brand-400"
+              >
+                <MapPin className="h-4 w-4 shrink-0" aria-hidden="true" />
+                {project.siteAddress}
+                <span className="sr-only">{tj("siteAddress.openMap")}</span>
+              </a>
+            )}
           </div>
 
-          <div className="flex shrink-0 items-center gap-2">
+          <div className="flex shrink-0 flex-wrap items-center gap-2">
             <Link
               href={`/dashboard/time?project=${id}`}
               className="inline-flex items-center gap-2 rounded-lg bg-tt-gran px-3 py-1.5 text-sm font-medium text-tt-paa-gran transition-colors hover:bg-tt-gran-moerk"
@@ -449,7 +489,7 @@ export default function ProjectDetailPage({
           <div className="text-xs font-semibold text-gray-500 dark:text-gray-400">
             {t("detail.revenue")}
           </div>
-          <div className="mt-1 text-2xl font-bold tabular-nums text-gray-900 dark:text-white">
+          <div className="mt-1 text-2xl font-bold text-gray-900 dark:text-white">
             {stats
               ? t("detail.currencyShort", { amount: fmtMoney(stats.revenue) })
               : "–"}
@@ -502,7 +542,7 @@ export default function ProjectDetailPage({
                 <dt className="text-xs font-medium text-gray-500 dark:text-gray-400">
                   {t("detail.fixedPrice")}
                 </dt>
-                <dd className="mt-0.5 text-sm tabular-nums text-gray-900 dark:text-white">
+                <dd className="mt-0.5 text-sm text-gray-900 dark:text-white">
                   {t("detail.currencyShort", {
                     amount: fmtMoney(project.fixedPrice),
                   })}
@@ -560,6 +600,10 @@ export default function ProjectDetailPage({
 
       {/* Monthly hours budget (only when set on the project) */}
       {project.monthlyBudgetHours && <MonthlyBudgetSection projectId={id} />}
+
+      {/* Sagsfelter (håndværk): materialer, kørsel, billeder, timeseddel og
+          fakturering. Åbne for håndværk, ellers foldet sammen. */}
+      <JobSections project={project} />
 
       {/* Projektets opgaver som board (#213) — de generelle lanes, filtreret
           på projektet; nye opgaver arver projektet */}

@@ -2,14 +2,21 @@ import { and, asc, eq, gt, isNotNull, isNull } from "drizzle-orm";
 import { z } from "zod";
 import { st, tr } from "@/i18n/server-text";
 import { normalizeBillableRate } from "@/lib/api/time-entry-input";
+import type { db as dbType } from "@/lib/db";
 import { clients, projects, scheduledRateChanges } from "@/lib/db/schema";
+import {
+  accessSatisfies,
+  resolveModuleAccess,
+} from "@/lib/permissions/role-access";
+import { lookupProjectClientId } from "@/lib/prepaid/entry-sync";
 import {
   copenhagenToday,
   toScheduledRateChangeLite,
 } from "@/lib/rates/scheduled";
 import { restampForScheduledChange } from "@/lib/rates/scheduled-service";
-import { badRequest, conflict, Errors, notFound } from "../errors";
+import { badRequest, conflict, Errors, forbidden, notFound } from "../errors";
 import { protectedProcedure, router, subscribedProcedure } from "../trpc";
+import { assertClientAccess } from "./clientAccess";
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -35,6 +42,44 @@ function statusOf(row: {
   return "planned";
 }
 
+/** Kundeadgang til ændringens mål (kunden selv eller projektets kunde). */
+async function assertTargetAccess(
+  ctx: {
+    db: typeof dbType;
+    orgId: string | null;
+    session: { user: { id: string } };
+  },
+  target: { clientId?: string | null; projectId?: string | null },
+) {
+  await assertClientAccess(
+    ctx.db,
+    ctx.session.user.id,
+    ctx.orgId,
+    target.projectId
+      ? await lookupProjectClientId(ctx.db, target.projectId)
+      : (target.clientId ?? null),
+  );
+}
+
+/** Planlagte satser følger rollens skriveadgang som clients/projects.update. */
+async function assertTargetWritable(
+  ctx: Parameters<typeof assertTargetAccess>[0],
+  target: { clientId?: string | null; projectId?: string | null },
+) {
+  if (ctx.orgId) {
+    const level = await resolveModuleAccess(
+      ctx.db,
+      ctx.session.user.id,
+      ctx.orgId,
+      target.projectId ? "projects" : "clients",
+    );
+    if (!accessSatisfies(level, "write")) {
+      throw forbidden(await tr("serverErrors", "core.roleNoAccess"));
+    }
+  }
+  await assertTargetAccess(ctx, target);
+}
+
 export const scheduledRatesRouter = router({
   // Én ændring (bruges af REST-sletningen til at tjekke scope)
   get: protectedProcedure
@@ -50,6 +95,7 @@ export const scheduledRatesRouter = router({
       });
       if (!row)
         throw notFound(await tr("serverErrors", "scheduledRates.notFound"));
+      await assertTargetAccess(ctx, row);
       return { ...row, status: statusOf(row) };
     }),
 
@@ -69,6 +115,7 @@ export const scheduledRatesRouter = router({
     )
     .query(async ({ ctx, input }) => {
       const userId = ctx.session.user.id;
+      await assertTargetAccess(ctx, input);
       const rows = await ctx.db.query.scheduledRateChanges.findMany({
         where: and(
           ctx.orgId
@@ -143,6 +190,7 @@ export const scheduledRatesRouter = router({
         });
         if (!client) throw Errors.clientNotFound();
       }
+      await assertTargetWritable(ctx, input);
 
       const targetFilter = input.projectId
         ? eq(scheduledRateChanges.projectId, input.projectId)
@@ -220,6 +268,7 @@ export const scheduledRatesRouter = router({
       });
       if (!existing)
         throw notFound(await tr("serverErrors", "scheduledRates.notFound"));
+      await assertTargetWritable(ctx, existing);
       if (existing.cancelledAt) {
         return { success: true, restamped: 0 };
       }

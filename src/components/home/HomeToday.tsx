@@ -13,6 +13,7 @@ import {
 import { toIntlLocale } from "@/i18n/format-locale";
 import { formatDuration } from "@/lib/format";
 import { trpc } from "@/providers/trpc-provider";
+import { requestTimerStart } from "@/stores/pausedStartStore";
 import { isGenuinePause, useTimerStore } from "@/stores/timerStore";
 import { formatRange } from "./home-logic";
 
@@ -112,7 +113,7 @@ export function HomeToday() {
           ))}
         </ul>
       ) : isError || !data ? (
-        <p className="mt-4 text-sm text-red-700 dark:text-red-400">
+        <p role="alert" className="mt-4 text-sm text-red-700 dark:text-red-400">
           {t("loadFailed")}
         </p>
       ) : data.entries.length === 0 ? (
@@ -152,14 +153,17 @@ export function HomeToday() {
                     type="button"
                     disabled={isRunning || paused}
                     onClick={() => {
-                      resumeAsSegment({
-                        entryId: e.id,
-                        projectId: e.projectId ?? undefined,
-                        clientId: e.clientId ?? undefined,
-                        description: e.description,
-                        taskId: e.taskId ?? undefined,
-                      });
-                      toast.success(t("resumeToast"));
+                      requestTimerStart(
+                        () =>
+                          resumeAsSegment({
+                            entryId: e.id,
+                            projectId: e.projectId ?? undefined,
+                            clientId: e.clientId ?? undefined,
+                            description: e.description,
+                            taskId: e.taskId ?? undefined,
+                          }),
+                        () => toast.success(t("resumeToast")),
+                      );
                     }}
                     aria-label={t("continueLabel", {
                       name: e.description || t("continueFallback"),

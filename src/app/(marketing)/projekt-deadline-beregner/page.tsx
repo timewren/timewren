@@ -11,6 +11,7 @@ export const metadata: Metadata = {
     "Gratis deadline-beregner. Indtast estimerede timer og timer pr. uge, og se hvornår dit projekt er færdigt. Med buffer for uforudsete opgaver.",
   alternates: { canonical: "/projekt-deadline-beregner" },
   openGraph: {
+    images: ["/opengraph-image"],
     title: "Projekt deadline-beregner | TimeTrack",
     description:
       "Beregn hvornår dit projekt er færdigt baseret på estimerede timer og din ugentlige kapacitet.",

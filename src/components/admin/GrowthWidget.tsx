@@ -2,13 +2,14 @@
 
 import { ArrowDownRight, ArrowUpRight, Minus, TrendingUp } from "lucide-react";
 import Link from "next/link";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { useIncludeTestAccounts } from "@/components/admin/TestAccountFilter";
+import { toIntlLocale } from "@/i18n/format-locale";
 import { mrrMonthOverMonth } from "@/lib/admin/mrr";
 import { trpc } from "@/providers/trpc-provider";
 
-function formatDKK(amount: number): string {
-  return new Intl.NumberFormat("da-DK", {
+function formatDKK(amount: number, locale: string): string {
+  return new Intl.NumberFormat(locale, {
     style: "currency",
     currency: "DKK",
     maximumFractionDigits: 0,
@@ -21,11 +22,12 @@ function formatPercent(n: number | null | undefined): string {
 }
 
 function DeltaBadge({ value }: { value: number | null | undefined }) {
+  const t = useTranslations("adminGrowth");
   if (value === null || value === undefined || Number.isNaN(value)) {
     return (
       <span className="inline-flex items-center gap-0.5 rounded-full bg-gray-100 px-1.5 py-0.5 text-xs font-medium text-gray-500">
         <Minus className="h-3 w-3" />
-        n/a
+        {t("widget.notAvailable")}
       </span>
     );
   }
@@ -55,6 +57,8 @@ function DeltaBadge({ value }: { value: number | null | undefined }) {
 
 export function GrowthWidget() {
   const t = useTranslations("adminShell.growthWidget");
+  const tg = useTranslations("adminGrowth");
+  const locale = toIntlLocale(useLocale());
   const includeTestAccounts = useIncludeTestAccounts();
   const { data: finance, isLoading: financeLoading } =
     trpc.admin.getFinanceOverview.useQuery({ includeTestAccounts });
@@ -101,10 +105,12 @@ export function GrowthWidget() {
         {/* Primary KPI row */}
         <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
           <div>
-            <p className="text-xs font-medium text-gray-500">MRR</p>
+            <p className="text-xs font-medium text-gray-500">
+              {tg("widget.mrr")}
+            </p>
             <div className="mt-1 flex items-baseline gap-2">
               <p className="text-2xl font-semibold text-gray-900">
-                {formatDKK(mrr)}
+                {formatDKK(mrr, locale)}
               </p>
               <DeltaBadge value={momChange} />
             </div>
@@ -114,15 +120,17 @@ export function GrowthWidget() {
           <div>
             <p className="text-xs font-medium text-gray-500">{t("arr")}</p>
             <p className="mt-1 text-2xl font-semibold text-gray-900">
-              {formatDKK(arr)}
+              {formatDKK(arr, locale)}
             </p>
             <p className="mt-0.5 text-xs text-gray-500">{t("arrHint")}</p>
           </div>
 
           <div>
-            <p className="text-xs font-medium text-gray-500">ARPU</p>
+            <p className="text-xs font-medium text-gray-500">
+              {tg("widget.arpu")}
+            </p>
             <p className="mt-1 text-2xl font-semibold text-gray-900">
-              {formatDKK(finance.arpu ?? 0)}
+              {formatDKK(finance.arpu ?? 0, locale)}
             </p>
             <p className="mt-0.5 text-xs text-gray-500">{t("arpuHint")}</p>
           </div>
@@ -181,9 +189,9 @@ export function GrowthWidget() {
           <div className="mt-4 rounded-lg border border-amber-200 bg-amber-50/50 p-3 text-xs text-amber-900">
             <p>
               {t("discountNote", {
-                loss: formatDKK(finance.discountLoss),
+                loss: formatDKK(finance.discountLoss, locale),
                 avg: formatPercent(finance.avgDiscount),
-                full: formatDKK(finance.mrrFullPrice),
+                full: formatDKK(finance.mrrFullPrice, locale),
               })}
             </p>
           </div>

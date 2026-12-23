@@ -17,6 +17,7 @@ import { PdfcnThemeProvider } from "@/components/pdf/theme-provider";
 import { DEFAULT_INVOICE_PRIMARY_COLOR } from "@/lib/brand/tokens";
 import { formatInvoiceNumber } from "@/lib/invoices/draft-number";
 import { invoicePdfTotals } from "@/lib/invoices/pdf-totals";
+import { lineMoney } from "@/lib/money";
 import { Document, Image, Page, View } from "@/lib/pdf-primitives";
 import { timetrackPdfTheme } from "@/lib/pdf-themes/timetrack";
 import type { InvoicePDF } from "./InvoicePDF";
@@ -301,7 +302,7 @@ export function InvoiceDocument({
                         {money(rate)}
                       </TableCell>
                       <TableCell align="right" width="15%" _last>
-                        {money(hours * rate)}
+                        {money(lineMoney(hours, rate))}
                       </TableCell>
                     </TableRow>
                   );

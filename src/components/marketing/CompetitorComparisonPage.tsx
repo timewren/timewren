@@ -3,7 +3,9 @@ import Link from "next/link";
 import { Footer } from "@/components/Footer";
 import { FounderNote } from "@/components/marketing/FounderNote";
 import { Navigation } from "@/components/Navigation";
+import { appLinkHref } from "@/lib/config";
 import { AFTER_TRIAL_SOLO, TRIAL_DAYS } from "@/lib/marketing/pricing-copy";
+import { CampaignLink } from "./CampaignLink";
 import { CTASection } from "./CTASection";
 import { FAQAccordion } from "./FAQAccordion";
 import { MarketingHero } from "./MarketingHero";
@@ -98,6 +100,8 @@ export function CompetitorComparisonPage({
   faq,
   ctaText,
   comparedAt,
+  sources,
+  betterFit,
   pricingTitle,
   relatedComparisons,
 }: CompetitorComparisonPageProps) {
@@ -111,18 +115,26 @@ export function CompetitorComparisonPage({
     <div className={mk.page}>
       <Navigation />
       <MarketingHero title={hero.title} subtitle={hero.subtitle}>
-        {comparedAt && (
-          <p className={`${mk.fine} mt-4 max-w-2xl`}>{comparedAt}</p>
-        )}
         <div className="mt-8 flex flex-wrap gap-3">
-          <Link href={registerHref} data-cta="" className={`${mk.btnPrimary}`}>
+          <CampaignLink
+            href={appLinkHref(registerHref)}
+            data-signup-location="hero"
+            data-cta=""
+            className={`${mk.btnPrimary}`}
+          >
             Prøv gratis i {TRIAL_DAYS} dage
-          </Link>
+          </CampaignLink>
           <Link href="/pricing" className={mk.btnSecondary}>
             Se priser
           </Link>
         </div>
         <p className={`${mk.fine} mt-4 max-w-xl`}>{AFTER_TRIAL_SOLO}</p>
+        <p className={`${mk.fine} mt-4 max-w-2xl`}>
+          {comparedAt}{" "}
+          <a href="#kilder" className={mk.link}>
+            Se kilderne
+          </a>
+        </p>
         <FounderNote className="mt-9 max-w-xl" />
       </MarketingHero>
 
@@ -196,6 +208,22 @@ export function CompetitorComparisonPage({
 
       <section className={`${mk.section} bg-tt-flade`}>
         <div className={twoCol}>
+          <h2 className={mk.h2}>Hvornår passer {competitor.name} bedre?</h2>
+          <ul className="border-t border-tt-streg">
+            {betterFit.map((reason) => (
+              <li
+                key={reason}
+                className={`${mk.body} border-b border-tt-streg py-5`}
+              >
+                {reason}
+              </li>
+            ))}
+          </ul>
+        </div>
+      </section>
+
+      <section className={mk.section}>
+        <div className={twoCol}>
           <h2 className={mk.h2}>Sådan flytter du fra {competitor.name}</h2>
           <ol className="border-t border-tt-streg">
             {migrationSteps.map((step, idx) => (
@@ -216,10 +244,40 @@ export function CompetitorComparisonPage({
         </div>
       </section>
 
-      <section className={mk.section}>
+      <section className={`${mk.section} bg-tt-flade`}>
         <div className={twoCol}>
           <h2 className={mk.h2}>Spørgsmål og svar</h2>
           <FAQAccordion items={faq} />
+        </div>
+
+        <div id="kilder" className={`${twoCol} mt-16 scroll-mt-24`}>
+          <h2 className="text-2xl font-bold tracking-[-0.02em] text-tt-blaek sm:text-[32px]">
+            Kilder
+          </h2>
+          <div>
+            <p className={mk.body}>{comparedAt}</p>
+            <ul className="mt-4 space-y-2">
+              {sources.map((source) => (
+                <li key={source.url}>
+                  <a
+                    href={source.url}
+                    rel="nofollow noopener"
+                    className={mk.link}
+                  >
+                    {source.label}
+                  </a>
+                </li>
+              ))}
+            </ul>
+            <p className={`${mk.fine} mt-4`}>
+              "Ikke nævnt" betyder, at jeg ikke fandt funktionen på de sider. Er
+              noget forkert eller forældet, så{" "}
+              <Link href="/contact" className={mk.link}>
+                skriv til mig
+              </Link>
+              , og jeg retter det.
+            </p>
+          </div>
         </div>
 
         {relatedComparisons && relatedComparisons.length > 0 && (

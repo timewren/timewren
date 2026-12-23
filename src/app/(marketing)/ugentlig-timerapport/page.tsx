@@ -1,11 +1,12 @@
 import { CalendarDays, Download, Users } from "lucide-react";
 import type { Metadata } from "next";
-import Link from "next/link";
 import { QuickSignupForm } from "@/components/forms/QuickSignupForm";
+import { CampaignLink } from "@/components/marketing/CampaignLink";
 import { SEOPageLayout } from "@/components/marketing/SEOPageLayout";
 import { ToolLeadCapture } from "@/components/marketing/ToolLeadCapture";
 import { ToolUsageTracker } from "@/components/marketing/ToolUsageTracker";
 import { UgentligTimerapport } from "@/components/marketing/UgentligTimerapport";
+import { appLinkHref } from "@/lib/config";
 import { PAID_FROM_LINE } from "@/lib/marketing/pricing-copy";
 
 export const metadata: Metadata = {
@@ -14,6 +15,7 @@ export const metadata: Metadata = {
     "Gratis ugentlig timerapport og timeseddel-skabelon. Indtast timer pr. dag og projekt, se totaler og print eller kopiér. Perfekt til freelancere.",
   alternates: { canonical: "/ugentlig-timerapport" },
   openGraph: {
+    images: ["/opengraph-image"],
     title: "Ugentlig timerapport: gratis timeseddel-skabelon",
     description:
       "Gratis ugentlig timerapport. Indtast timer pr. dag og projekt, se totaler og print eller kopiér.",
@@ -96,9 +98,13 @@ export default function UgentligTimerapportPage() {
       answer: (
         <p>
           Denne skabelon gemmer ikke data. Med{" "}
-          <Link className="underline" href="/register">
+          <CampaignLink
+            data-signup-location="tool_text"
+            className="underline"
+            href={appLinkHref("/register")}
+          >
             TimeTrack
-          </Link>{" "}
+          </CampaignLink>{" "}
           registrerer du timer løbende og får automatiske ugerapporter pr. kunde
           og projekt.
         </p>

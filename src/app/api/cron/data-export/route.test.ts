@@ -53,7 +53,11 @@ vi.mock("@/lib/export/org-export/job", () => ({
   }),
 }));
 vi.mock("@/lib/email/data-export", () => ({ sendDataExportReady: vi.fn() }));
-vi.mock("@/lib/utils/sentry", () => ({ captureRouteError: vi.fn() }));
+vi.mock("@/lib/utils/sentry", async (orig) => ({
+  ...(await orig<typeof import("@/lib/utils/sentry")>()),
+  captureRouteError: vi.fn(),
+  captureCronErrors: vi.fn(),
+}));
 
 import { GET } from "./route";
 

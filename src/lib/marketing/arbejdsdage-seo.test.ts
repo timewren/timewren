@@ -89,8 +89,10 @@ describe("arbejdsdage pr. måned 2026 mod håndregnet tabel", () => {
 });
 
 describe("årsvindue og slugs", () => {
-  it("dækker indeværende år ±2 (2024-2028)", () => {
-    expect([...ARBEJDSDAGE_YEARS]).toEqual([2024, 2025, 2026, 2027, 2028]);
+  it("dækker 2024-2029 uden huller", () => {
+    expect([...ARBEJDSDAGE_YEARS]).toEqual([
+      2024, 2025, 2026, 2027, 2028, 2029,
+    ]);
   });
 
   it("månedsslugs er danske og kan slås op igen", () => {
@@ -116,8 +118,8 @@ describe("årsvindue og slugs", () => {
 describe("sidelister", () => {
   const paths = seoPagePaths();
 
-  it("indeholder 5 år, 60 måneder, 5 timeår og hubben", () => {
-    expect(paths).toHaveLength(5 + 60 + 5 + 1);
+  it("indeholder 6 år, 72 måneder, 6 timeår og hubben", () => {
+    expect(paths).toHaveLength(6 + 72 + 6 + 1);
     expect(paths).toContain("/arbejdsdage");
     expect(paths).toContain("/arbejdsdage-2026");
     expect(paths).toContain("/arbejdsdage-2026/oktober");
@@ -220,6 +222,6 @@ describe("adjacentMonth", () => {
     expect(adjacentMonth(2026, 11, 1)).toEqual({ year: 2027, month: 0 });
     expect(adjacentMonth(2026, 0, -1)).toEqual({ year: 2025, month: 11 });
     expect(adjacentMonth(2024, 0, -1)).toBeNull();
-    expect(adjacentMonth(2028, 11, 1)).toBeNull();
+    expect(adjacentMonth(2029, 11, 1)).toBeNull();
   });
 });

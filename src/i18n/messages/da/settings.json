@@ -4,7 +4,7 @@
   "languageDescription": "Vælg dit foretrukne sprog",
   "theme": "Tema",
   "rounding": "Tidsafrunding",
-  "roundingDescription": "Afrunding påvirker kun visning, rapporter og fakturering. Den faktiske tid ændres aldrig.",
+  "roundingDescription": "Afrunding påvirker visning og rapporter. Fakturaer bruger den kun for kunder, hvor \"Brug afrunding på fakturaer\" er slået til. Den faktiske tid ændres aldrig.",
   "roundingEnabled": "Afrund tidsregistreringer",
   "roundingMinutes": "Afrund til nærmeste",
   "roundingMethod": "Afrundingsmetode",
@@ -78,7 +78,9 @@
   "danger": {
     "title": "Farlig zone",
     "description": "Når du sletter din konto, mister du permanent adgang til alle dine data.",
-    "deleteAccount": "Slet konto"
+    "deleteAccount": "Slet konto",
+    "exportFirst": "Hent dine data først. De kan ikke hentes, når kontoen er slettet, heller ikke fakturaer, du skal gemme efter bogføringsloven.",
+    "exportLink": "Hent dine data"
   },
   "deleteModal": {
     "title": "Slet konto",

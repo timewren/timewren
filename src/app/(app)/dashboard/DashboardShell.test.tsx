@@ -12,6 +12,7 @@ const state = vi.hoisted(() => ({
   brandId: "timetrack",
   pathname: "/dashboard/my-records",
   subscription: {} as Record<string, unknown>,
+  push: vi.fn(),
 }));
 vi.mock("@/components/BrandContext", () => ({
   BrandLogo: () => null,
@@ -20,7 +21,7 @@ vi.mock("@/components/BrandContext", () => ({
 vi.mock("next/dynamic", () => ({ default: () => () => null }));
 vi.mock("next/navigation", () => ({
   usePathname: () => state.pathname,
-  useRouter: () => ({}),
+  useRouter: () => ({ push: state.push }),
   useSearchParams: () => new URLSearchParams(state.search),
 }));
 vi.mock("next-intl", () => {
@@ -32,10 +33,10 @@ vi.mock("next-intl", () => {
 });
 vi.mock("@/lib/auth-client", () => ({
   useSession: () => ({
-    data: { user: { id: state.account } },
+    data: state.account ? { user: { id: state.account } } : null,
     isPending: false,
   }),
-  signOut: vi.fn(),
+  signOut: vi.fn(async () => ({ error: { status: 502 } })),
 }));
 vi.mock("@/hooks/useBillingEnabled", () => ({
   useBillingEnabled: () => ({
@@ -104,6 +105,9 @@ vi.mock("@/components/ErrorBoundary", () => ({
 vi.mock("@/components/ImportStatusBanner", () => ({
   ImportStatusBanner: () => null,
 }));
+vi.mock("@/components/IndustryFromSignup", () => ({
+  IndustryFromSignup: () => null,
+}));
 vi.mock("@/components/KeyboardShortcutsModal", () => ({
   KeyboardShortcutsModal: () => null,
 }));
@@ -138,6 +142,12 @@ vi.mock("@/components/ChangelogDot", () => ({
 }));
 vi.mock("@/components/notifications/InboxBell", () => ({
   InboxBell: () => null,
+}));
+
+const trialSeen = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/billing/timewren-funnel", async (orig) => ({
+  ...(await orig<typeof import("@/lib/billing/timewren-funnel")>()),
+  markTrialEndingSeen: trialSeen,
 }));
 
 import DashboardShell from "./DashboardShell";
@@ -198,6 +208,49 @@ it.each([
     vi.useRealTimers();
   }
 });
+
+it.each([
+  // TimeWren: hele prøven, med "Vælg plan"; opsagt prøve siger Gratis bagefter.
+  ["timewren", 12, false, "timewrenTrialEnds", true],
+  ["timewren", 2, true, "timewrenTrialEndsCancelled", true],
+  // TimeTrack: som før, kun de sidste 7 dage.
+  ["timetrack", 12, false, null, false],
+  ["timetrack", 5, false, "trialExpires", false],
+])(
+  "%s-prøve med %s dage tilbage (opsagt: %s): banner %s",
+  (brandId, days, cancelAtPeriodEnd, banner, choosePlan) => {
+    state.brandId = brandId as string;
+    state.pathname = "/dashboard/time";
+    state.subscription = {
+      status: "trialing",
+      isTrialExpired: false,
+      trialDaysRemaining: days,
+      cancelAtPeriodEnd,
+      planTier: "team",
+    };
+    const html = renderToString(
+      <DashboardShell>
+        <div>private-dashboard</div>
+      </DashboardShell>,
+    );
+    expect(html).toContain("private-dashboard");
+    for (const key of [
+      "timewrenTrialEnds",
+      "timewrenTrialEndsCancelled",
+      "trialExpires",
+    ]) {
+      expect(html.includes(`>${key}<`) || html.includes(`>${key} <`)).toBe(
+        key === banner,
+      );
+    }
+    expect(html.includes("choosePlan")).toBe(choosePlan);
+    if (choosePlan) {
+      expect(html).toMatch(
+        /href="\/dashboard\/settings\/subscription"[^>]*>choosePlan</,
+      );
+    }
+  },
+);
 
 vi.mock("@/components/ui/Modal", () => ({
   Modal: ({ children }: { children: React.ReactNode }) => (
@@ -278,6 +331,74 @@ it("restores the signup plan after a reload without parameters only for the same
     state.brandId = "timetrack";
     state.role = "member";
     state.search = "";
+    vi.unstubAllGlobals();
+  }
+});
+
+it("trial_ending_seen måles kun, mens prøvebanneret faktisk vises", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  trialSeen.mockClear();
+  state.brandId = "timewren";
+  state.pathname = "/dashboard/time";
+  state.subscription = {
+    status: "trialing",
+    isTrialExpired: false,
+    trialDaysRemaining: 5,
+    planTier: "team",
+  };
+  const host = document.createElement("div");
+  document.body.append(host);
+  const root = createRoot(host);
+  const render = () =>
+    act(async () =>
+      root.render(
+        <DashboardShell>
+          <div>Home</div>
+        </DashboardShell>,
+      ),
+    );
+  try {
+    await render();
+    expect(trialSeen.mock.calls).toEqual([[5, "team"]]);
+    // Brugeren lukker banneret; nye abonnementsdata med færre dage i samme
+    // layout må ikke tælle en visning af et skjult banner.
+    const close = host.querySelector<HTMLButtonElement>(
+      'button[aria-label="closeWarning"]',
+    );
+    expect(close).not.toBeNull();
+    await act(async () => close?.click());
+    state.subscription = { ...state.subscription, trialDaysRemaining: 4 };
+    await render();
+    expect(trialSeen.mock.calls).toEqual([[5, "team"]]);
+  } finally {
+    await act(async () => root.unmount());
+    host.remove();
+    localStorage.clear();
+    state.brandId = "timetrack";
+    state.subscription = {};
+    vi.unstubAllGlobals();
+  }
+});
+
+it("sender en udløbet session til /login, også når sign-out fejler", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  vi.useFakeTimers();
+  state.account = "";
+  const root = createRoot(document.createElement("div"));
+  try {
+    await act(async () =>
+      root.render(
+        <DashboardShell>
+          <div>Home</div>
+        </DashboardShell>,
+      ),
+    );
+    await act(() => vi.advanceTimersByTimeAsync(1500));
+    expect(state.push).toHaveBeenCalledWith("/login");
+  } finally {
+    await act(async () => root.unmount());
+    state.account = "member";
+    vi.useRealTimers();
     vi.unstubAllGlobals();
   }
 });

@@ -29,7 +29,7 @@
   "name": "이름",
   "namePlaceholder": "예: 운영 연동",
   "scopes": "범위(권한)",
-  "expires": "만료일 <hint>(선택)</hint>",
+  "expires": "만료일",
   "cancel": "취소",
   "createKey": "키 만들기",
   "newKeyTitle": "새 API 키",

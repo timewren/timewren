@@ -17,10 +17,10 @@ https://timewren.example.com/api/v1
 
 1. Inicia sesión como administrador o propietario de la organización.
 2. Abre **Ajustes**, luego **API** (`/dashboard/settings/api`).
-3. Crea una clave: ponle un nombre, elige sus scopes y, opcionalmente, una fecha de caducidad.
+3. Crea una clave: ponle un nombre, elige sus scopes y una fecha de caducidad. El valor predeterminado es un año. Una clave sin caducidad debe elegirse expresamente.
 4. Copia la clave de inmediato. Empieza por `tk_live_` y solo se muestra una vez. Solo se guarda un hash SHA-256.
 
-Una clave actúa como el usuario que la creó, dentro de la organización que estaba activa en el momento de la creación. Puedes revocar una clave en cualquier momento; una clave revocada o caducada devuelve `401`. La página de claves de API requiere que el módulo `public_api` esté activado para la organización.
+Una clave actúa como el usuario que la creó, dentro de la organización que estaba activa en el momento de la creación. Puedes revocar una clave en cualquier momento; una clave revocada o caducada devuelve `401`. Cuando un miembro abandona la organización o es eliminado de ella, se revocan sus claves para esa organización. La página de claves de API requiere que el módulo `public_api` esté activado para la organización.
 
 ## Autenticación
 
@@ -59,6 +59,10 @@ Escribir requiere una suscripción activa, con la misma regla que la aplicación
 ## Límites de frecuencia
 
 Las peticiones autenticadas están limitadas a 300 por minuto y usuario. Cada respuesta lleva `X-RateLimit-Limit`, `X-RateLimit-Remaining` y `X-RateLimit-Reset` (una marca de tiempo Unix en segundos). Cuando se alcanza el límite, recibes `429` con una cabecera `Retry-After` en segundos. Los intentos de autenticación fallidos están además limitados por dirección IP.
+
+### Reintentos seguros
+
+Las llamadas de creación `POST /time-entries`, `/clients`, `/projects`, `/tasks`, `/invoices` y `/invoices/from-time-entries` aceptan una cabecera `Idempotency-Key` de 8 a 64 caracteres. Durante 24 horas, la misma clave del mismo usuario y organización devuelve el objeto creado por la primera llamada en lugar de un duplicado, y `409` mientras esa primera llamada sigue en curso. Una llamada rechazada no gasta la clave. Sin la cabecera no cambia nada. `POST /time-entries/batch` no la admite; su importación omite los duplicados por defecto.
 
 ## Peticiones y respuestas
 
@@ -108,6 +112,10 @@ Los errores comparten una misma forma:
 
 `details` lista los campos que fallan. Siempre aparece en los errores de validación (`422`), y algunas respuestas `400` también lo incluyen, por ejemplo una combinación no válida de campos de horas prepagadas en `POST /time-entries` o `PATCH /time-entries/{id}`. Trátalo como opcional en cualquier error. Otros códigos que verás: `BAD_REQUEST` (400), `UNAUTHORIZED` (401), `SUBSCRIPTION_REQUIRED` (402), `FORBIDDEN` (403), `MODULE_DISABLED` (403), `NOT_FOUND` (404), `CONFLICT` (409), `TOO_MANY_REQUESTS` (429) e `INTERNAL_SERVER_ERROR` (500). Los errores inesperados nunca incluyen stack traces.
 
+## Versiones y cambios
+
+La versión está en la ruta (`/api/v1`). Dentro de una versión solo añadimos: nuevos endpoints, nuevos campos y parámetros opcionales y nuevos campos en las respuestas, así que ignora los campos que no conozcas. Eliminar o renombrar un campo, o cambiar lo que hace una llamada, llega en una versión nueva, anunciada en el [registro de cambios](/changelog) al menos 90 días antes de que termine el comportamiento anterior. La excepción son las correcciones de problemas de seguridad o de importes erróneos, que pueden cambiar el comportamiento de inmediato y se marcan como **Behaviour change** en el registro. Lo mismo vale para las herramientas MCP. Esta política se aplica a los cambios posteriores a la versión que la introduce.
+
 ## OpenAPI y la documentación integrada
 
 | URL | Devuelve |
@@ -127,8 +135,9 @@ Todas las rutas son relativas a `/api/v1`. `{id}` es un UUID.
 | Me | `GET /me` | ninguno |
 | Clientes | `GET, POST /clients`; `GET, PATCH, DELETE /clients/{id}` | `clients` |
 | Proyectos | `GET, POST /projects`; `GET, PATCH, DELETE /projects/{id}` | `projects` |
+| Materiales y kilometraje de un trabajo | `GET, POST /projects/{id}/expenses`; `GET, POST /projects/{id}/mileage` | `projects` lectura para listar; `time` escritura para crear |
 | Registros de horas | `GET, POST /time-entries`; `GET, PATCH, DELETE /time-entries/{id}`; `POST /time-entries/batch` | `time` |
-| Cronómetro | `GET, POST, DELETE /timer` | `time` |
+| Cronómetro | `GET, POST, DELETE /timer`; `POST /timer/stop` | `time` |
 | Tareas | `GET, POST /tasks`; `GET, PATCH, DELETE /tasks/{id}` | `tasks` |
 | Facturas | `GET, POST /invoices`; `GET, PATCH, DELETE /invoices/{id}`; `POST /invoices/from-time-entries`; `POST /invoices/{id}/send`; `POST /invoices/{id}/mark-paid`; `GET, POST /invoices/{id}/lines`; `PATCH, DELETE /invoices/{id}/lines/{lineId}` | `invoices` |
 | Bonos de horas | `GET, POST /prepaid-packages`; `GET, PATCH, DELETE /prepaid-packages/{id}` | `prepaid` |
@@ -141,8 +150,11 @@ Notas sobre algunos endpoints:
 
 - `GET /reports/revenue` y `GET /reports/time-summary` requieren tanto `from` como `to` en formato `YYYY-MM-DD`.
 - `GET /rate-changes` y `POST /rate-changes` necesitan exactamente uno de `clientId` o `projectId`. El cuerpo de un `POST` es `{ "clientId" | "projectId", "newRate", "effectiveDate": "YYYY-MM-DD" }`.
-- `POST /invoices/from-time-entries` crea una factura en borrador a partir de registros de horas. Enviar una factura por correo con `POST /invoices/{id}/send` no se puede deshacer.
-- `DELETE /timer` borra el cronómetro en marcha sin guardar un registro de horas. Para registrar el tiempo, crea un registro de horas con `POST /time-entries`.
+- `POST /invoices/from-time-entries` crea una factura en borrador a partir de registros de horas. Enviar una factura por correo con `POST /invoices/{id}/send` no se puede deshacer. Solo se envían borradores; manda `{ "resend": true }` para volver a enviar una factura (si no, `409`). Los envíos por API y MCP comparten un límite de 60 por hora y organización.
+- `POST /timer/stop` detiene el cronómetro en marcha y guarda el tiempo como registro de horas; un `description` en el cuerpo sustituye al del cronómetro. `DELETE /timer` borra el cronómetro sin guardar.
+- `DELETE /tasks/{id}` elimina la tarea definitivamente, con sus subtareas, comentarios y archivos adjuntos. Manda `?confirm=true` o `{ "confirm": true }` en el cuerpo (si no, `409` y no se elimina nada).
+- `POST /invoices` con `timeEntryIds` crea una línea por registro cuando `amount` es igual a su total (de las horas redondeadas si el cliente tiene `roundInvoiceHours` activado). Cualquier otro importe se conserva tal como se envió, sin líneas.
+- `POST /projects/{id}/expenses` acepta `{ date, description, quantity?, unit?, unitCost?, markupPercent?, unitPrice?, costIncludesVat?, vatRate?, billable? }` y `POST /projects/{id}/mileage` acepta `{ date, km, fromAddress?, toAddress?, purpose?, billable? }`. Los números pueden ser números JSON o cadenas como `"1234.56"` o `"1.234,56"`; una cadena que no sea un número completo se rechaza. Los importes son sin IVA. Un trayecto guarda su tarifa por km al crearse (la de la organización o la tarifa estatal danesa del año del trayecto). Los proyectos también tienen `siteAddress`.
 
 ### Filtros de registros de horas
 
@@ -176,6 +188,8 @@ Consultar el estado del cronómetro:
 curl https://timewren.example.com/api/v1/timer \
   -H "Authorization: Bearer YOUR_API_KEY"
 ```
+
+La respuesta incluye `sessionId` (el id del cronómetro en marcha), `version` y `serverTime` (el reloj del servidor). Si un script modifica un cronómetro en marcha, envía `sessionId`, `expectedVersion` o `expectedStartTime` (el inicio de la sesión en ms Unix): así la escritura, también una pausa, solo se aplica si el cronómetro no se detuvo ni se reinició en otro dispositivo mientras tanto. Si no, no se escribe nada y la respuesta es `success: false` (con `reason: "version_conflict"` en los dos últimos casos si es una pausa, una parada o un inicio nuevo). Una actualización de un cronómetro en marcha sin `isFreshStart` responde a un `expectedVersion` incorrecto con `version_conflict`, pero a un `expectedStartTime` incorrecto con `reason: "not_running"` y `sessionMismatch: true`: la sesión que conoces ya no está en marcha. En ambos casos, vuelve a leer el cronómetro y decide. Envía `clientOpId` (un UUID) en un inicio que podrías enviar dos veces; la misma clave es el mismo inicio. Una hora de inicio más de 2 minutos en el futuro se corrige a la hora del servidor.
 
 Detenerlo y descartarlo:
 

@@ -14,6 +14,7 @@ import {
   members,
   organizations,
   rolePermissions,
+  sessions,
   subscriptions,
   users,
 } from "@/lib/db/schema";
@@ -25,6 +26,26 @@ export interface Account {
   orgId: string;
   token: string;
   tokenId: string;
+}
+
+/**
+ * Brugerens web-session med `orgId` som den valgte organisation. Kaldt igen
+ * for samme bruger skifter den organisation, som organisationsvælgeren gør.
+ */
+export async function setActiveOrg(userId: string, orgId: string) {
+  await db
+    .insert(sessions)
+    .values({
+      id: `sess-${userId}`,
+      userId,
+      token: `sess-token-${userId}`,
+      expiresAt: new Date(Date.now() + 86_400_000),
+      activeOrganizationId: orgId,
+    })
+    .onConflictDoUpdate({
+      target: sessions.id,
+      set: { activeOrganizationId: orgId },
+    });
 }
 
 export async function seedAccount(
@@ -70,6 +91,7 @@ export async function seedAccount(
       isRevoked: false,
     } as never)
     .returning({ id: extensionTokens.id });
+  await setActiveOrg(userId, orgId);
 
   return { userId, orgId, token, tokenId: row.id };
 }
@@ -134,6 +156,7 @@ export async function seedMember(
       isRevoked: false,
     } as never)
     .returning({ id: extensionTokens.id });
+  await setActiveOrg(userId, owner.orgId);
   return { userId, orgId: owner.orgId, token, tokenId: row.id };
 }
 
@@ -166,8 +189,12 @@ export function deviceCaller(
   return appRouter.createCaller({ session: null, db, headers } as never);
 }
 
-/** Caller som en indlogget web-bruger (til sammenligning med web). */
-export function webCaller(account: Account) {
+/**
+ * Caller som en indlogget web-bruger. Sessionen har samme form som
+ * Better-Auths `getSession`: `{ session, user }`, hvor den valgte organisation
+ * kun står på selve sessionen (rækken fra `setActiveOrg`), aldrig øverst.
+ */
+export function webCaller(account: Account, headers = new Headers()) {
   return appRouter.createCaller({
     session: {
       user: {
@@ -175,10 +202,13 @@ export function webCaller(account: Account) {
         email: `${account.userId}@device.test`,
         name: "Enhed Test",
       },
-      session: { id: `sess-${account.userId}`, userId: account.userId },
-      activeOrganizationId: account.orgId,
+      session: {
+        id: `sess-${account.userId}`,
+        userId: account.userId,
+        activeOrganizationId: account.orgId,
+      },
     },
     db,
-    headers: new Headers(),
+    headers,
   } as never);
 }

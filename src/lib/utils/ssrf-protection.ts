@@ -7,7 +7,7 @@
  * Note: DNS resolution check mitigates DNS rebinding attacks but a TOCTOU
  * window still exists. For full protection, a custom HTTP agent with
  * connect-time IP validation would be needed; `pinned-fetch.ts` does that
- * for AI endpoints.
+ * for AI endpoints, and its `createSafeLookup` guards the IMAP connection.
  */
 
 import dns from "node:dns/promises";
@@ -36,6 +36,7 @@ function isPrivateIP(ip: string): boolean {
     (a === 169 && b === 254) || // 169.254.0.0/16 (link-local / cloud metadata)
     (a === 172 && b >= 16 && b <= 31) || // 172.16.0.0/12 (private)
     (a === 192 && b === 168) || // 192.168.0.0/16 (private)
+    (a === 192 && b === 0 && parts[2] === 0) || // 192.0.0.0/24 (IETF-protokol)
     (a === 198 && (b === 18 || b === 19)) || // 198.18.0.0/15 (benchmark)
     a >= 224 // 224.0.0.0/4 multicast, 240.0.0.0/4 reserveret, broadcast
   );

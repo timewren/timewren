@@ -45,6 +45,7 @@ const { useTimerStore } = await import("./timerStore");
 const { useOfflineStore } = await import("./offlineStore");
 
 const SESSION = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+const STOP = "99999999-9999-4999-8999-999999999999";
 const OTHER_SESSION = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
 const PROJECT_A = "11111111-1111-4111-8111-111111111111";
 const CLIENT_A = "22222222-2222-4222-8222-222222222222";
@@ -84,6 +85,7 @@ beforeEach(() => {
     success: true,
     version: 8,
     sessionId: SESSION,
+    stopId: STOP,
     session: {
       id: SESSION,
       projectId: PROJECT_A,
@@ -246,9 +248,10 @@ describe("stop", () => {
     expect(api.claimForStop).toHaveBeenCalledWith(7, SESSION);
     const entry = api.createTimeEntry.mock.calls[0][0];
     expect(entry.timerSessionId).toBe(SESSION);
+    expect(entry.stopId).toBe(STOP);
     expect(entry.projectId).toBe(PROJECT_A);
     expect(entry.clientId).toBe(CLIENT_A);
-    expect(api.confirmStop).toHaveBeenCalledWith(8, SESSION);
+    expect(api.confirmStop).toHaveBeenCalledWith(8, SESSION, STOP);
   });
 
   it("write-ahead-køen bærer sessionen, så en afspilning er idempotent", async () => {
@@ -258,6 +261,24 @@ describe("stop", () => {
     await stop();
     const queued = queue().find((a) => a.type === "createTimeEntry");
     expect(queued?.payload.timerSessionId).toBe(SESSION);
+    expect(queued?.payload.stopId).toBe(STOP);
+    const confirm = queue().find((a) => a.type === "confirmStop");
+    expect(confirm?.payload).toMatchObject({
+      sessionId: SESSION,
+      stopId: STOP,
+    });
+  });
+
+  it("en ældre server uden stopId: felterne sendes ikke (#1340)", async () => {
+    api.claimForStop.mockResolvedValue({
+      success: true,
+      version: 8,
+      sessionId: SESSION,
+    });
+    api.createTimeEntry.mockResolvedValue({ id: "e1", success: true });
+    await stop();
+    expect(api.createTimeEntry.mock.calls[0][0]).not.toHaveProperty("stopId");
+    expect(api.confirmStop).toHaveBeenCalledWith(8, SESSION, null);
   });
 
   it("claim med session_mismatch: intet gemmes, serverens timer vises", async () => {
@@ -289,7 +310,7 @@ describe("stop", () => {
       version: 11,
     });
     await stop();
-    expect(api.cancelStop).toHaveBeenCalledWith(8, SESSION);
+    expect(api.cancelStop).toHaveBeenCalledWith(8, SESSION, STOP);
     const state = useTimerStore.getState();
     expect(state.timer?.isRunning).toBe(false);
     expect(state.displayTime).toBe(0);

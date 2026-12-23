@@ -4,11 +4,13 @@ import { DocsLayout } from "fumadocs-ui/layouts/docs";
 import { RootProvider } from "fumadocs-ui/provider/next";
 import { Bricolage_Grotesque } from "next/font/google";
 import { notFound } from "next/navigation";
+import { JsonLd } from "@/components/timewren-site/JsonLd";
 import {
   DOCS_LOCALES,
   DOCS_SEARCH_PATH,
   isDocsLocale,
 } from "@/lib/brands/timewren-docs";
+import { organizationJsonLd } from "@/lib/brands/timewren-jsonld";
 import { sitePath } from "@/lib/brands/timewren-site";
 import { LOCALE_TAGS, REPO_URL } from "@/lib/brands/timewren-site-copy";
 import { siteViewport } from "@/lib/brands/timewren-site-meta";
@@ -75,6 +77,7 @@ export default async function TimewrenDocsLayout({
       suppressHydrationWarning
     >
       <body className="flex min-h-screen flex-col">
+        <JsonLd data={organizationJsonLd()} />
         <RootProvider
           search={{ options: { api: DOCS_SEARCH_PATH } }}
           i18n={{
@@ -102,7 +105,7 @@ export default async function TimewrenDocsLayout({
             {children}
           </DocsLayout>
         </RootProvider>
-        <MarketingAnalytics timewren />
+        <MarketingAnalytics timewren docsSearchPath={DOCS_SEARCH_PATH} />
       </body>
     </html>
   );

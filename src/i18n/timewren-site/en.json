@@ -12,7 +12,8 @@
     "betaNote": "Translation not yet reviewed.",
     "docs": "Docs",
     "desktop": "Desktop",
-    "download": "Get the app"
+    "download": "Get the app",
+    "trial": "Start free trial"
   },
   "footer": {
     "tagline": "Open-source time tracking with prepaid hours and invoicing.",
@@ -20,6 +21,7 @@
     "legal": "Legal",
     "privacy": "Privacy",
     "terms": "Terms",
+    "cookies": "Cookies",
     "trademark": "Trademark policy",
     "madeBy": "TimeWren is made by Mahope in Denmark. Danish customers know it as TimeTrack.",
     "resources": "Resources",
@@ -34,11 +36,11 @@
       "description": "Request deletion of your TimeWren Cloud account and associated data from Mahope."
     },
     "home": {
-      "title": "TimeWren: open-source time tracking with prepaid hours",
-      "description": "Open-source time tracking and CRM for freelancers and small teams, built around prepaid hours. Self-host it for free with one command, or use TimeWren Cloud. Apps for iPhone, Mac and Windows."
+      "title": "European time tracking, EU cloud or self-hosted | TimeWren",
+      "description": "The European alternative to Toggl, Clockify and Harvest. Open-source time tracking for freelancers with prepaid hours. Hosted in the EU or self-hosted."
     },
     "pricing": {
-      "title": "Pricing | TimeWren",
+      "title": "TimeWren pricing: free self-hosting or Cloud with support",
       "description": "Self-hosting TimeWren is free, forever. TimeWren Cloud adds hosting, updates, backups and support. Both have every feature."
     },
     "selfHosting": {
@@ -48,6 +50,10 @@
     "privacy": {
       "title": "Privacy policy | TimeWren",
       "description": "How Mahope handles personal data on timewren.com and in TimeWren Cloud: what we collect, sub-processors, cookies and your rights."
+    },
+    "cookies": {
+      "title": "Cookie policy | TimeWren",
+      "description": "Which cookies timewren.com and TimeWren Cloud use: only essential login and preference cookies, and anonymous statistics without cookies."
     },
     "terms": {
       "title": "Terms of service | TimeWren",
@@ -63,11 +69,12 @@
     }
   },
   "home": {
-    "title": "Time tracking and CRM for freelancers, built around prepaid hours",
-    "lead": "TimeWren is open source. Track your time, sell it to clients as prepaid hours and invoice it from the same entries. It works for one freelancer or a small team, on your own server or in our cloud.",
-    "ctaStart": "Start free in the Cloud",
+    "title": "The European alternative to Toggl, Clockify and Harvest",
+    "lead": "Time tracking for freelancers and small teams, built around prepaid hours. TimeWren Cloud is hosted in the EU and ready in a minute, with no server to run. Open source, so you can run it yourself if you ever want to.",
+    "ctaStart": "Start free trial",
     "ctaApp": "Get the app",
-    "cloudFree": "TimeWren Cloud has a free plan for up to 3 users.",
+    "euBadge": "Made and hosted in the EU",
+    "euBadgeLink": "What this covers",
     "selfHostPrompt": "Prefer your own server?",
     "ctaInstall": "Install in 5 minutes",
     "or": "or",
@@ -268,14 +275,18 @@
       }
     },
     "compare": {
-      "title": "Self-host it, or let us run it",
-      "lead": "Both run the same code with the same features. The difference is who looks after the server.",
+      "title": "Let us run it, or run it yourself",
+      "lead": "Cloud and self-hosted run the same code with the same features. The difference is who looks after the server.",
       "caption": "Self-hosted and TimeWren Cloud compared",
       "selfHosted": "Self-hosted",
       "cloud": "TimeWren Cloud",
       "cloudStatus": "Open",
       "rows": [
-        ["Price", "Free, forever", "Monthly subscription"],
+        [
+          "Price",
+          "Free, forever",
+          "Free plan, or a paid plan from {from} a month"
+        ],
         ["Features", "All of them", "All of them"],
         ["Who runs it", "You, on your own server", "We do, in the EU"],
         [
@@ -345,12 +356,12 @@
       "title": "Questions",
       "items": [
         [
-          "Is self-hosting really free?",
-          "Yes. The self-hosted version has every feature, with no time limit, seat limit or licence key. You pay for your own server."
+          "What does TimeWren Cloud cost?",
+          "There is a free plan for up to 3 users. Paid plans start at {from} a month, billed in EUR, and Solo, Team and Business start with {days} days free. Prices exclude VAT and are on the pricing page."
         ],
         [
-          "What does TimeWren Cloud cost?",
-          "There is a free plan for up to 3 users. Paid plans start at €4 a month, billed monthly in EUR. Prices exclude VAT and are on the pricing page."
+          "Is self-hosting really free?",
+          "Yes. The self-hosted version has every feature, with no time limit, seat limit or licence key. You pay for your own server."
         ],
         [
           "What do I need to self-host?",
@@ -386,14 +397,21 @@
         ],
         [
           "How is TimeWren related to TimeTrack?",
-          "TimeTrack is the Danish product at timetrack.dk that TimeWren grew out of. It is the same code under a new name."
+          "TimeWren is sold as TimeTrack in Denmark, at timetrack.dk. Same code, same features."
         ]
       ]
-    }
+    },
+    "cloudPoints": [
+      "Hosted in the EU",
+      "Ready in a minute",
+      "No server to run",
+      "Prepaid hours, invoicing and apps"
+    ],
+    "trialNote": "Start on the Free plan for up to 3 users, with no card. Try Solo, Team or Business free for {days} days when you are ready: you add a card at checkout and pay nothing before the trial ends."
   },
   "pricing": {
     "title": "Pricing",
-    "lead": "Both options have every feature. Self-hosting is free, forever. TimeWren Cloud costs a monthly fee for hosting, updates, backups and support.",
+    "lead": "TimeWren Cloud is hosted in the EU and ready in a minute, with no server to run. Every plan has the same features; the plans differ in users and active clients. Prefer your own server? Self-hosting is free, forever.",
     "selfTitle": "Self-hosted",
     "selfPrice": "Free",
     "selfPer": "forever, with every feature",
@@ -426,7 +444,7 @@
       "unlimited": "Unlimited active clients"
     },
     "vat": "All prices exclude VAT.",
-    "cloudCta": "Create a Cloud account",
+    "cloudCta": "Start free trial",
     "plans": {
       "free": "Free",
       "privat": "Personal",
@@ -451,7 +469,7 @@
       },
       "cancel": {
         "q": "How do I cancel?",
-        "a": "Go to Settings, then Subscription, and open Manage subscription. Your plan runs until the end of the period you have paid for, and then your workspace moves to the Free plan. Your data stays."
+        "a": "Go to Settings, then Subscription, and open Manage subscription. Your plan runs until the end of the period you have paid for, and then your workspace moves to the Free plan. Your data stays. Changed your mind? Renew the plan under Manage subscription before the period ends."
       },
       "vat": {
         "q": "Do the prices include VAT?",
@@ -464,6 +482,30 @@
       "yearly": {
         "q": "Can I pay yearly?",
         "a": "Yes. A year costs the same as {paid} months, so you get {months} months free. Choose Yearly when you pick your plan. Paying customers can switch under Manage subscription."
+      },
+      "trialEnd": {
+        "q": "What happens when the trial ends?",
+        "a": "We email you 3 days before the trial ends with the amount and the date. When the trial ends, the first payment is taken from the card you added. Cancel during the trial and you pay nothing: your workspace moves to the Free plan when the trial ends, and nothing is deleted."
+      },
+      "payment": {
+        "q": "How do I pay?",
+        "a": "By card, through Stripe, at checkout. You can change the card at any time under Settings, Subscription, Manage subscription."
+      },
+      "invoice": {
+        "q": "Can the invoice show my company name, address and VAT number?",
+        "a": "Yes. Checkout asks for your billing address, and you can add your company name and VAT number. Change them later under Manage subscription, where you also find every invoice and receipt."
+      },
+      "change": {
+        "q": "Can I change plan or the number of users?",
+        "a": "Yes, under Settings, Subscription, Manage subscription. Switch plan, switch between monthly and yearly when yearly is offered, or change the number of users on Team and Business. Changes are prorated, and during the trial nothing is charged before the trial ends."
+      },
+      "export": {
+        "q": "How do I get my data out?",
+        "a": "Under Settings, Import and export, you can export time entries, clients, projects and invoices as CSV or JSON at any time. An owner or administrator can also request a full export of the organisation as a ZIP; you get an email with a link that works for 7 days."
+      },
+      "delete": {
+        "q": "How do I delete my account or organisation?",
+        "a": "Delete your account under Settings, Danger zone, Delete account. An owner can delete a whole organisation under Organisation and team, Delete organisation. A paid subscription is cancelled when its workspace is deleted, so you are not charged again."
       }
     },
     "comparison": {
@@ -520,7 +562,9 @@
       "data": "Download a copy of your data"
     },
     "limit": "Up to {n}",
-    "trialCta": "Try {plan} free for {days} days"
+    "trialCta": "Try {plan} free for {days} days",
+    "cloudLead": "Hosted in the EU, ready in a minute, no server to run.",
+    "versusTitle": "Cloud or self-hosted"
   },
   "selfHosting": {
     "title": "Self-hosting",
@@ -547,21 +591,28 @@
       ["Backup and restore", "operations/backup-restore"],
       ["Troubleshooting", "operations/troubleshooting"]
     ],
-    "telemetry": "Telemetry and outbound connections"
+    "telemetry": "Telemetry and outbound connections",
+    "cloudTitle": "Prefer not to run a server? TimeWren Cloud",
+    "cloudBody": "The same code and every feature, hosted in the EU, with updates and backups handled for you. Ready in a minute.",
+    "cloudCta": "Start free trial"
   },
   "deleteAccount": {
-    "intro": "TimeWren Cloud is operated by Mahope (CVR 39413892). You can request deletion without signing in or installing the app.",
-    "requestTitle": "Request deletion by email",
+    "intro": "TimeWren Cloud is operated by Mahope (CVR 39413892). You can delete your account yourself in the app at any time.",
+    "requestTitle": "Can't sign in? Request deletion by email",
     "emailLabel": "Email Mahope",
     "request": "Send the request from the email address you use for TimeWren. Ask us to delete your TimeWren Cloud account and associated data. If you no longer have access to that address, contact us and explain how we can reach you.",
     "appTitle": "Delete your account in the app",
-    "app": "Open TimeWren and go to More → Profile → Delete account. Enter your account email and confirm. If you are the only owner of a shared team, transfer ownership first. To stop future store charges, cancel your subscription in Google Play or the App Store. Deleting the account does not cancel it.",
+    "app": "In the TimeWren app for iPhone, iPad or Android, go to More → Profile → Delete account, enter your account email and confirm. If you are the only owner of a shared team, transfer ownership first.",
     "dataTitle": "What we delete or anonymise",
     "data": "We remove your account access and delete or anonymise your profile details and sign-in data. If you are the only member of a workspace, the workspace and its data, such as time entries, clients, projects, invoices and tasks, are deleted. Shared workspaces keep their business records, such as time entries, with your account identity removed or anonymised.",
     "retentionTitle": "How long we keep your data",
     "retention": "As stated in our privacy policy, we delete or anonymise your personal data within 30 days of account deletion, unless the law requires us to keep it longer. Bookkeeping records that we are required to keep under the Danish Bookkeeping Act are retained for up to five years.",
     "privacy": "TimeWren privacy policy",
-    "selfHosted": "If you use TimeWren on a self-hosted server, contact the operator of that server to request deletion."
+    "selfHosted": "If you use TimeWren on a self-hosted server, contact the operator of that server to request deletion.",
+    "web": "In the web app, open Settings and scroll down to Danger zone. Choose Delete account, type your account email to confirm, and the account is deleted straight away.",
+    "webCta": "Open account settings",
+    "subscription": "If your workspace has a paid TimeWren Cloud subscription, it is cancelled when the workspace is deleted, so you are not charged again.",
+    "organisation": "An owner can delete a whole organisation and its data under Organisation and team, Delete organisation."
   },
   "legal": {
     "englishPrevails": "In case of discrepancies, the English version prevails.",
@@ -607,9 +658,10 @@
           "items": [
             "**Hetzner Online GmbH (Germany):** server, database, files, backups and our own mail server. The database is in Nuremberg, Germany, and files and backups are in Helsinki, Finland. Both are in the EU.",
             "**Stripe Payments Europe, Ltd. (Ireland):** payments for paid plans: card details, billing name and address, VAT number, invoices and receipts. Only used when an account chooses a paid plan. Data may be transferred to Stripe, Inc. in the USA under the EU-U.S. Data Privacy Framework and EU standard contractual clauses.",
+            "**RevenueCat, Inc. (USA):** keeps track of subscriptions bought in the TimeWren app through the App Store or Google Play: your TimeWren account ID, purchase history and technical device data, but not your name, email or card details. Only used when you buy in the app. When you delete your account, we also delete your purchase data at RevenueCat. Basis: EU standard contractual clauses.",
             "**Resend, Inc. (USA):** sends emails from TimeWren Cloud (login links, notifications, reminders) and receives emails you forward to it. Resend's EU region in Ireland. Basis: EU standard contractual clauses and the EU-U.S. Data Privacy Framework.",
-            "**Functional Software, Inc. / Sentry (USA):** error reporting. A report can contain a user ID, the URL and technical details; default personal data collection is turned off. Basis: EU-U.S. Data Privacy Framework, with EU standard contractual clauses as a fallback.",
-            "**Discord Inc. (USA):** internal operations messages to us, including name and email when a user is created. Basis: EU-U.S. Data Privacy Framework and EU standard contractual clauses."
+            "**Fejlspor (run by Mahope, Denmark):** error reporting on a self-hosted, Sentry-compatible service that Mahope runs itself on its own servers at Hetzner in the EU (fejlspor.mahoje.dk). No error report goes to Sentry's own cloud. A report can contain a user ID, the URL and technical details; default personal data collection is turned off.",
+            "**Discord Inc. (USA):** internal operations messages to us about events in the service, without name, email or feedback text. Basis: EU-U.S. Data Privacy Framework and EU standard contractual clauses."
           ]
         },
         {
@@ -635,7 +687,7 @@
           "items": [
             "AI features (task suggestions, time estimates, prioritisation and categorisation) are off by default.",
             "They only work when a user enters their own API key for an AI provider under Settings. TimeWren Cloud has no shared AI key.",
-            "Only the data needed is sent (task texts and time entries), never passwords, payment details or personal messages.",
+            "Only what the feature needs is sent, for example task texts, time entries, calendar titles, app names and window titles from your activity tracking, and names of clients and projects. If you use AI to turn emails into tasks, the email's subject, content and sender are sent too, and clients' email domains and company names may be included to find the right client. We never send your TimeWren password or payment details.",
             "You can turn AI features off at any time under Settings."
           ]
         },
@@ -663,7 +715,8 @@
           "items": [
             "**Login sessions:** 7 days",
             "**Payment events:** 90 days",
-            "**Error reports (Sentry):** 90 days",
+            "**Error reports (Fejlspor):** 90 days",
+            "**AI log:** 90 days. It is then added up to daily figures for AI feature, provider, model, status, number of calls, tokens and response time. The figures cannot be traced to you or your organisation, and the log itself is deleted.",
             "**Bookkeeping records:** up to 5 years"
           ]
         },
@@ -686,7 +739,7 @@
         {
           "title": "11. Cookies",
           "paragraphs": [
-            "On timewren.com we use self-hosted Umami to count page visits and clicks on links, downloads and sign-up buttons anonymously. We also count how many people start and complete sign-up by method. These anonymous statistics use no cookies. We respect Do Not Track and your choice to turn off analytics. We do not track how you use the app. TimeWren Cloud uses only essential login and session cookies."
+            "On timewren.com we use self-hosted Umami to count page visits and clicks on links, downloads and sign-up buttons anonymously. We also count how many people start and complete sign-up by method. These anonymous statistics use no cookies. The statistics store no personal data, so they run without consent, hosted by Mahope in the EU (stats.mahoje.dk). We respect Do Not Track, Global Privacy Control and your choice to turn off analytics. We do not track how you use the app. TimeWren Cloud uses only essential login and session cookies."
           ]
         },
         {
@@ -705,6 +758,49 @@
           "title": "14. Contact",
           "paragraphs": [
             "Questions about this policy: {email}. Mahope, CVR 39413892, Denmark."
+          ]
+        }
+      ]
+    },
+    "cookies": {
+      "title": "Cookie policy",
+      "intro": "This page explains which cookies TimeWren uses on timewren.com and in TimeWren Cloud. Short version: only the cookies needed to log in and to remember your choices. No advertising cookies and no third-party tracking.",
+      "sections": [
+        {
+          "title": "1. Essential cookies",
+          "paragraphs": [
+            "These are needed for TimeWren Cloud to work. They are set when you log in or change a setting, and you cannot turn them off without losing the function:"
+          ],
+          "items": [
+            "**Login session (better-auth.session_token):** keeps you logged in. Valid for 7 days.",
+            "**Language (locale):** remembers the language you chose in the app.",
+            "**Cookie choice (tt_consent):** remembers your answer in the cookie banner, if you have been asked."
+          ]
+        },
+        {
+          "title": "2. Statistics without cookies",
+          "paragraphs": [
+            "On timewren.com we use self-hosted Umami to count page visits and clicks on links, downloads and sign-up buttons. Umami sets no cookies and stores no identifier in your browser. We respect Do Not Track. We do not track how you use the app."
+          ]
+        },
+        {
+          "title": "3. What we do not use",
+          "items": [
+            "No advertising or retargeting cookies.",
+            "No Google Analytics, Facebook Pixel or session recording.",
+            "No fonts or scripts from third-party CDNs: they are served from our own servers."
+          ]
+        },
+        {
+          "title": "4. Manage cookies",
+          "paragraphs": [
+            "You can delete cookies in your browser settings at any time. If you delete the login cookie, you are logged out and need to log in again."
+          ]
+        },
+        {
+          "title": "5. Questions",
+          "paragraphs": [
+            "Read how we handle personal data in the [privacy policy](privacy), or write to {email}."
           ]
         }
       ]
@@ -765,7 +861,7 @@
           ],
           "items": [
             "AI features are off by default and need your active choice",
-            "Relevant task texts and time data are sent to the AI provider you chose, never passwords, payment details or personal messages",
+            "Relevant task texts and time data are sent to the AI provider you chose. If you use AI on emails, the email's subject, content and sender are sent too",
             "AI suggestions are guidance and can be wrong. You are responsible for checking and approving them before use",
             "We are not responsible for the accuracy of AI-generated content",
             "You can turn AI features off at any time"

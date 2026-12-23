@@ -218,7 +218,7 @@ export function WidgetCatalog({
             type="button"
             onClick={onClose}
             aria-label={t("close")}
-            className="p-1.5 rounded-lg text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
+            className="p-1.5 rounded-lg text-tt-graa hover:text-gray-600 dark:hover:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
           >
             <X className="h-5 w-5" />
           </button>
@@ -282,7 +282,7 @@ export function WidgetCatalog({
                           {widgetDescription(id, config.description)}
                         </p>
                       </div>
-                      <span className="text-xs text-gray-400 dark:text-gray-500 flex-shrink-0">
+                      <span className="text-xs text-tt-graa flex-shrink-0">
                         +
                       </span>
                     </button>
@@ -300,7 +300,7 @@ export function WidgetCatalog({
                 return (
                   <div key={cat}>
                     <div className="px-3 py-2">
-                      <h4 className="text-xs font-semibold text-gray-400 dark:text-gray-500">
+                      <h4 className="text-xs font-semibold text-tt-graa">
                         {t(`category.${cat}`)}
                       </h4>
                     </div>
@@ -333,7 +333,7 @@ export function WidgetCatalog({
                                 {widgetDescription(id, config.description)}
                               </p>
                             </div>
-                            <span className="text-xs text-gray-400 dark:text-gray-500 flex-shrink-0">
+                            <span className="text-xs text-tt-graa flex-shrink-0">
                               +
                             </span>
                           </button>

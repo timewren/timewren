@@ -14,7 +14,12 @@ import {
 import { processOrgExports } from "@/lib/export/org-export/job";
 import { revealToken } from "@/lib/security/token-hash";
 
-import { captureRouteError } from "@/lib/utils/sentry";
+import {
+  type CronFailure,
+  captureCronErrors,
+  cronErrorText,
+  cronFailure,
+} from "@/lib/utils/sentry";
 
 // Process pending data export requests
 // Schedule: */2 * * * * (every 2 minutes)
@@ -63,7 +68,7 @@ export const GET = withCronLogging("data-export", async (_request) => {
 
   let processed = 0;
   let failed = 0;
-  const errors: string[] = [];
+  const errors: CronFailure[] = [];
 
   for (const request of pendingRequests) {
     try {
@@ -129,7 +134,7 @@ export const GET = withCronLogging("data-export", async (_request) => {
     } catch (err) {
       console.error(
         `Failed to process data export request ${request.id}:`,
-        err,
+        cronErrorText(err),
       );
 
       await db
@@ -141,15 +146,12 @@ export const GET = withCronLogging("data-export", async (_request) => {
         .where(eq(dataExportRequests.id, request.id));
 
       failed++;
-      errors.push(`Request ${request.id}: ${(err as Error).message}`);
+      errors.push(cronFailure(request.id, err));
     }
   }
 
   if (errors.length > 0) {
-    captureRouteError(new Error(errors.join("; ")), {
-      route: "/api/cron/data-export",
-      type: "cron",
-    });
+    captureCronErrors(errors, "/api/cron/data-export");
   }
 
   errors.push(...orgResult.errors);

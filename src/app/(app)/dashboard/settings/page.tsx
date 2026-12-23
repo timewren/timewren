@@ -648,10 +648,10 @@ export default function SettingsPage() {
               }`}
             >
               <Sun
-                className={`h-6 w-6 ${theme === "light" ? "text-brand-600" : "text-gray-600 dark:text-gray-400"}`}
+                className={`h-6 w-6 ${theme === "light" ? "text-brand-600 dark:text-brand-400" : "text-gray-600 dark:text-gray-400"}`}
               />
               <span
-                className={`text-sm font-medium ${theme === "light" ? "text-brand-600" : "text-gray-900 dark:text-gray-300"}`}
+                className={`text-sm font-medium ${theme === "light" ? "text-brand-600 dark:text-brand-400" : "text-gray-900 dark:text-gray-300"}`}
               >
                 {t("appearance.light")}
               </span>
@@ -673,10 +673,10 @@ export default function SettingsPage() {
               }`}
             >
               <Moon
-                className={`h-6 w-6 ${theme === "dark" ? "text-brand-600" : "text-gray-600 dark:text-gray-400"}`}
+                className={`h-6 w-6 ${theme === "dark" ? "text-brand-600 dark:text-brand-400" : "text-gray-600 dark:text-gray-400"}`}
               />
               <span
-                className={`text-sm font-medium ${theme === "dark" ? "text-brand-600" : "text-gray-900 dark:text-gray-300"}`}
+                className={`text-sm font-medium ${theme === "dark" ? "text-brand-600 dark:text-brand-400" : "text-gray-900 dark:text-gray-300"}`}
               >
                 {t("appearance.dark")}
               </span>
@@ -699,14 +699,14 @@ export default function SettingsPage() {
             >
               <div className="flex items-center gap-1">
                 <Sun
-                  className={`h-5 w-5 ${theme === "system" ? "text-brand-600" : "text-gray-600 dark:text-gray-400"}`}
+                  className={`h-5 w-5 ${theme === "system" ? "text-brand-600 dark:text-brand-400" : "text-gray-600 dark:text-gray-400"}`}
                 />
                 <Moon
-                  className={`h-5 w-5 ${theme === "system" ? "text-brand-600" : "text-gray-600 dark:text-gray-400"}`}
+                  className={`h-5 w-5 ${theme === "system" ? "text-brand-600 dark:text-brand-400" : "text-gray-600 dark:text-gray-400"}`}
                 />
               </div>
               <span
-                className={`text-sm font-medium ${theme === "system" ? "text-brand-600" : "text-gray-900 dark:text-gray-300"}`}
+                className={`text-sm font-medium ${theme === "system" ? "text-brand-600 dark:text-brand-400" : "text-gray-900 dark:text-gray-300"}`}
               >
                 {t("appearance.system")}
               </span>
@@ -733,6 +733,7 @@ export default function SettingsPage() {
           {t("languageDescription")}
         </p>
         <select
+          aria-label={t("language")}
           value={locale}
           onChange={async (e) => {
             const newLocale = e.target.value;
@@ -807,6 +808,15 @@ export default function SettingsPage() {
             </h2>
             <p className="mt-1 text-sm text-gray-600 dark:text-gray-400">
               {t("danger.description")}
+            </p>
+            <p className="mt-2 text-sm text-gray-600 dark:text-gray-400">
+              {t("danger.exportFirst")}{" "}
+              <Link
+                href="/dashboard/settings/data"
+                className="font-medium underline underline-offset-2"
+              >
+                {t("danger.exportLink")}
+              </Link>
             </p>
             <button
               type="button"

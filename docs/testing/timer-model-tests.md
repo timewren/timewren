@@ -7,11 +7,15 @@ invarianterne tjekkes direkte i databasen efter hver handling. Fejler en
 invariant, krymper [fast-check](https://fast-check.dev/docs/advanced/model-based-testing/)
 sekvensen til det mindste modeksempel og skriver seed og path.
 
-| Fil                        | Indhold                                                                                                          |
-| -------------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| `world.ts`                 | Bruger/kunder/projekter/klippekort/extension-token pr. kørsel, callers, simuleret serverur (kun `Date` er falsk) |
-| `sim.ts`                   | Klientmodellerne (web-fane, extension, Expo-app) og invarianterne                                                |
-| `timer-protocol.dbtest.ts` | Kommando-generatoren, properties og de kendte fejls modeksempler                                                 |
+| Fil                              | Indhold                                                                                                          |
+| -------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `world.ts`                       | Bruger/kunder/projekter/klippekort/extension-token pr. kørsel, callers, simuleret serverur (kun `Date` er falsk) |
+| `sim.ts`                         | Klientmodellerne (web-fane, extension, Expo-app) og invarianterne                                                |
+| `protocol-model.ts`              | Kommando-generatoren og kørslen, som de tre `timer-protocol*`-filer deler                                        |
+| `timer-protocol-web.dbtest.ts`   | Properties: web-faner og extension 2.6.0                                                                         |
+| `timer-protocol-mixed.dbtest.ts` | Properties: ældre extension og mobil sammen med web                                                              |
+| `timer-protocol.dbtest.ts`       | De kendte fejls modeksempler                                                                                     |
+| `stop-id.dbtest.ts`              | Stop-id (#1340): to faner, der stopper samme session, sen annullering, ældre klienter uden id                    |
 
 ## Hvad modellen dækker
 
@@ -85,7 +89,7 @@ deterministisk test i `timer-protocol.dbtest.ts`:
 
 ## Kør i CI
 
-Jobbet **Timer model tests (Postgres)** i `.github/workflows/ci.yml` starter en
+Jobbet **Timer model tests (Postgres)** i `.github/workflows/model-tests.yml` starter en
 `postgres:18`-service, lægger schemaet ind med `drizzle-kit push --force` og
 kører `npm run test:model` med `TT_DB_TESTS=1`. (Migrationskæden kan ikke
 køre på en tom database — `0027` forudsætter legacy-tabeller — derfor `push`
@@ -95,11 +99,40 @@ Testene er holdt ude af `npm run test:unit`: filerne hedder `*.dbtest.ts` og
 har deres egen config (`vitest.dbtest.config.ts`), og uden `TT_DB_TESTS=1`
 springes de over.
 
+Alle kørsler bruger 150 sekvenser pr. property med fast seed. Sæt ikke tallet
+ned for at spare tid: uden versionstjekket på heartbeats i `timerSync` kom det
+første brud ved sekvens 70, så 50 sekvenser var grønne (22/12-2026).
+
+Filerne kører på højst tre workers, som hver har sin egen kopi af
+`DATABASE_URL`'s database (`src/test/dbtest-databases.ts`), så cron-tests ikke
+rammer en anden fils timere. Kopierne hedder `<database>_w1` til `_w3` og
+slettes bagefter. Kør ikke to
+`npm run test:model` samtidig mod samme `DATABASE_URL`: navnene er faste, så de
+sletter hinandens kopier.
+
+`vitest.dbtest.config.ts` deler filerne i tre projekter:
+
+- `own-process`: filer, der bruger `vi.` eller ændrer `process.env`. Hver fil får
+  sin egen proces og en frisk database.
+- `shared`: resten. De deler den indlæste app-router og databasen med de andre
+  filer på samme worker, så brug unikke id'er, og regn ikke med tomme tabeller.
+- `timing`: filer, der måler rigtig tid mod databasen. De står på en liste i
+  configen og kører én ad gangen efter alle andre. Tilføj nye af samme slags.
+
+De to første fordeles automatisk ud fra testfilens egen tekst: `vi.` eller
+`process.env.X =`. Andre måder opdages ikke, fx `delete process.env.X`,
+`Object.assign(process.env, …)` eller en hjælper, der selv kalder `vi.` (som
+`SimClock` i `world.ts`). Så følger ændringen med til de næste filer på workeren.
+Skriv i de tilfælde et `vi.`-kald i testfilen, fx
+`afterEach(() => vi.useRealTimers())`.
+
 ## Kør lokalt
 
-Kræver en **kasseret** Postgres — testene opretter brugere og poster, og
-cron-oprydningen rører alle rækker i `timer_states`. Brug aldrig en database
-med rigtige data.
+Kræver en **kasseret** Postgres (15 eller nyere) og en bruger, der må oprette
+databaser. Testene kopierer databasen med alt indhold, og cron-oprydningen
+rører alle rækker i kopiens `timer_states`. Brug aldrig en database med rigtige
+data. Luk andre forbindelser til den først (dev-server, Drizzle Studio), ellers
+kan Postgres ikke kopiere den.
 
 ```bash
 # fx en midlertidig klynge uden Docker
@@ -117,6 +150,7 @@ Miljøvariabler:
 | Variabel                | Standard   | Betydning                                                |
 | ----------------------- | ---------- | -------------------------------------------------------- |
 | `TT_MODEL_RUNS`         | `150`      | Kørsler pr. property                                     |
+| `TT_DBTEST_WORKERS`     | højst `3`  | Filer ad gangen; `1` kører dem enkeltvis                 |
 | `TT_MODEL_SEED`         | `20261003` | Fast seed (samme sekvenser i CI); `random` udforsker nye |
 | `TT_MODEL_PATH`         | –          | Genafspil et modeksempel (sammen med seed)               |
 | `TT_MODEL_MAX_COMMANDS` | `30`       | Maks. handlinger pr. sekvens                             |

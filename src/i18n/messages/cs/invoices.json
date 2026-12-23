@@ -193,7 +193,7 @@
     "entryMeta": "{date} • {hours} hodin",
     "amountKr": "{amount} DKK",
     "selectedOf": "Vybráno ({selected} z {total})",
-    "totalAmount": "Celková částka",
+    "totalAmount": "Nevyfakturováno celkem",
     "creating": "Vytváření…",
     "create": "Vytvořit fakturu"
   },

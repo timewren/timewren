@@ -24,6 +24,7 @@ repository deployment flow and the following setup is required:
    | `NEXT_PUBLIC_APP_URL`        | Public HTTPS URL, without a trailing slash                     |
    | `NEXT_PUBLIC_BRAND`          | `timewren`                                                     |
    | `MIGRATE_ON_START`           | `1`                                                            |
+   | `MIGRATION_FAILURE`          | `stop`: a failed migration stops the new version               |
    | `STORAGE_DRIVER`             | `local`                                                        |
    | `STORAGE_LOCAL_PATH`         | `/app/data/storage`                                            |
    | `REQUIRE_EMAIL_VERIFICATION` | `false` until mail is configured                               |

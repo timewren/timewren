@@ -33,11 +33,19 @@ export interface DailyRestViolation {
   previousEndTime: Date;
   nextStartTime: Date;
   restHours: number;
+  /**
+   * Hvilen begyndte for sent i døgnet: arbejdsdagen strakte sig over mere
+   * end 13 t, så der ikke var plads til 11 t. `nextStartTime` er da døgnets
+   * slutning, ikke næste arbejdsstart.
+   */
+  lateRest?: true;
 }
 
 export interface WeeklyRestViolation {
   weekStart: string;
   maxConsecutiveRestHours: number;
+  /** Arbejde alle 7 dage i en uge, hvor ikke alle poster har klokkeslæt. */
+  noDayOff?: true;
 }
 
 /** Dag hvor dagsummen overstiger 13 t (poster uden klokkeslæt — heuristik for 11 t hvile). */
@@ -341,7 +349,7 @@ export function calculate48hWeeklyAverage(
     Math.round((totalHours / weeksInPeriod) * 100) / 100;
 
   let status: "ok" | "warning" | "violation";
-  if (averageHoursPerWeek >= LIMIT_WEEKLY_AVERAGE) {
+  if (averageHoursPerWeek > LIMIT_WEEKLY_AVERAGE) {
     status = "violation";
   } else if (averageHoursPerWeek >= WARN_WEEKLY_AVERAGE) {
     status = "warning";
@@ -357,41 +365,97 @@ export function calculate48hWeeklyAverage(
   };
 }
 
+/** Sorterede arbejdsperioder; overlappende og sammenstødende poster samles. */
+function mergeSessions(
+  entries: TimeEntry[],
+): Array<{ startTime: Date; endTime: Date }> {
+  const sorted = entries
+    .filter(
+      (e): e is TimeEntry & { startTime: Date; endTime: Date } =>
+        e.startTime != null && e.endTime != null,
+    )
+    .sort((a, b) => a.startTime.getTime() - b.startTime.getTime());
+  const merged: Array<{ startTime: Date; endTime: Date }> = [];
+  for (const { startTime, endTime } of sorted) {
+    const last = merged.at(-1);
+    if (!last || startTime > last.endTime) merged.push({ startTime, endTime });
+    else if (endTime > last.endTime) last.endTime = endTime;
+  }
+  return merged;
+}
+
 /**
- * Find days where the rest period between consecutive work sessions
- * is less than 11 hours (Danish/EU requirement).
+ * Døgn uden 11 timers sammenhængende hvile (arbejdsmiljølovens § 50).
  *
- * Only processes entries that have both `startTime` AND `endTime`.
+ * Fortolkning: døgnet er de 24 timer fra arbejdets begyndelse efter den
+ * seneste hvile på mindst 11 timer. I det døgn skal der være én ubrudt hvile
+ * på 11 timer, så den skal begynde senest 13 timer efter arbejdsstart. Pauser
+ * i løbet af dagen er derfor ikke brud i sig selv.
+ *  - Nattevagt: døgnet følger vagten, ikke kalenderdagen, så 23-07 nat efter
+ *    nat giver 16 t hvile.
+ *  - Tilkald om natten bryder hvilen: den længste ubrudte del tæller, og
+ *    samme nat giver højst ét fund.
+ *  - Starter hvilen for sent (delt dag, fx 8-16 og 20-22), måles den til
+ *    døgnets slutning.
+ *
+ *  - Arbejde uden pause hen over midnat måles også til døgnets slutning,
+ *    fordi dagsummen deler timerne på to datoer.
+ *
+ * Kun poster med både start og slut indgår. Én lang, ubrudt arbejdsperiode
+ * på samme dato fanges af dagsummen (`findLongDays`).
  */
 export function findDailyRestViolations(
   entries: TimeEntry[],
 ): DailyRestViolation[] {
-  // Filter to entries with both start and end
-  const valid = entries.filter(
-    (e): e is TimeEntry & { startTime: Date; endTime: Date } =>
-      e.startTime != null && e.endTime != null,
-  );
-
-  if (valid.length < 2) return [];
-
-  // Sort by startTime ascending
-  valid.sort((a, b) => a.startTime.getTime() - b.startTime.getTime());
-
+  const sessions = mergeSessions(entries);
   const violations: DailyRestViolation[] = [];
+  const add = (v: DailyRestViolation) => {
+    if (violations.some((other) => other.date === v.date)) return;
+    violations.push({ ...v, restHours: Math.round(v.restHours * 100) / 100 });
+  };
 
-  for (let i = 0; i < valid.length - 1; i++) {
-    const current = valid[i];
-    const next = valid[i + 1];
+  let first = 0;
+  while (first < sessions.length) {
+    const dayStart = sessions[first].startTime;
+    const dayEnd = new Date(dayStart.getTime() + 24 * 60 * 60 * 1000);
 
-    const restHours = hoursBetween(current.endTime, next.startTime);
+    // Længste pause, der begynder i døgnet, frem til første hvile på 11 t
+    let longest = { rest: 0, next: -1 };
+    let last = first;
+    for (; last + 1 < sessions.length; last++) {
+      const { endTime } = sessions[last];
+      const rest = hoursBetween(endTime, sessions[last + 1].startTime);
+      if (rest >= LIMIT_DAILY_REST || endTime >= dayEnd) break;
+      if (rest > longest.rest) longest = { rest, next: last + 1 };
+    }
 
-    if (restHours < LIMIT_DAILY_REST) {
-      violations.push({
+    const { endTime } = sessions[last];
+    const restInDay = Math.max(
+      0,
+      (dayEnd.getTime() - endTime.getTime()) / (60 * 60 * 1000),
+    );
+    const sameDate =
+      toLocalDateStr(sessions[last].startTime) === toLocalDateStr(endTime);
+    if (restInDay >= LIMIT_DAILY_REST || (longest.next === -1 && sameDate)) {
+      first = last + 1;
+    } else if (longest.next !== -1 && longest.rest >= restInDay) {
+      const next = sessions[longest.next];
+      add({
         date: toLocalDateStr(next.startTime),
-        previousEndTime: current.endTime,
+        previousEndTime: sessions[longest.next - 1].endTime,
         nextStartTime: next.startTime,
-        restHours: Math.round(restHours * 100) / 100,
+        restHours: longest.rest,
       });
+      first = longest.next;
+    } else {
+      add({
+        date: toLocalDateStr(sessions[last].startTime),
+        previousEndTime: endTime,
+        nextStartTime: dayEnd,
+        restHours: restInDay,
+        lateRest: true,
+      });
+      first = last + 1;
     }
   }
 
@@ -407,10 +471,11 @@ export function findDailyRestViolations(
  * from week start and after last session to week end).
  *
  * Uger med en hel fraværsdag (`context.absenceDates`) har pr. definition
- * mindst 24 t hvile og springes over.
+ * mindst 24 t hvile og springes over. Har ikke alle ugens poster klokkeslæt
+ * (timeseddel-celler), er arbejde på alle 7 dage også et brud.
  */
 export function findWeeklyRestViolations(
-  entries: TimeEntry[],
+  entries: Array<TimeEntry & { date?: string }>,
   context: ComplianceContext = {},
 ): WeeklyRestViolation[] {
   // Filter to entries with both start and end
@@ -418,8 +483,6 @@ export function findWeeklyRestViolations(
     (e): e is TimeEntry & { startTime: Date; endTime: Date } =>
       e.startTime != null && e.endTime != null,
   );
-
-  if (valid.length === 0) return [];
 
   const absenceWeeks = new Set<string>();
   for (const absence of context.absenceDates ?? []) {
@@ -478,7 +541,26 @@ export function findWeeklyRestViolations(
     }
   }
 
-  return violations;
+  // Uger med poster uden klokkeslæt: arbejde på alle 7 dage
+  const untimedWeeks = new Set<string>();
+  const daysByWeek = new Map<string, Set<string>>();
+  for (const entry of entries) {
+    const at = entry.date ? parseLocalDate(entry.date) : entry.startTime;
+    if (!at || entryHours(entry) <= 0.005) continue;
+    const weekStart = toLocalDateStr(getWeekStart(at));
+    if (!entry.startTime || !entry.endTime) untimedWeeks.add(weekStart);
+    const days = daysByWeek.get(weekStart) ?? new Set<string>();
+    days.add(toLocalDateStr(at));
+    daysByWeek.set(weekStart, days);
+  }
+  for (const weekStart of untimedWeeks) {
+    if ((daysByWeek.get(weekStart)?.size ?? 0) < 7) continue;
+    if (absenceWeeks.has(getISOWeekKey(parseLocalDate(weekStart)))) continue;
+    if (violations.some((v) => v.weekStart === weekStart)) continue;
+    violations.push({ weekStart, maxConsecutiveRestHours: 0, noDayOff: true });
+  }
+
+  return violations.sort((a, b) => a.weekStart.localeCompare(b.weekStart));
 }
 
 /**
@@ -619,11 +701,11 @@ function pushFinding(
  * mod org'ens off/warn/block-indstilling. Ren funktion — DB-laget i
  * compliance-guard.ts samler input.
  *
- *  - 48 t: gennemsnit over referenceperioden inkl. kandidaten (≥ 48 =
+ *  - 48 t: gennemsnit over referenceperioden inkl. kandidaten (> 48 =
  *    overtrædelse, ≥ 45 = advarsel); derudover advares altid når ugen alene
  *    passerer 48 t, så medarbejderen får signalet før gennemsnittet vipper.
- *  - 11 t hvile: med klokkeslæt måles hvilen mellem sessioner; uden
- *    klokkeslæt bruges dagsummen (> 13 t).
+ *  - 11 t hvile: med klokkeslæt måles den længste ubrudte hvile i døgnet
+ *    (`findDailyRestViolations`); uden klokkeslæt bruges dagsummen (> 13 t).
  *  - 24 t ugehvile: med klokkeslæt måles længste sammenhængende pause i
  *    ugen; uden klokkeslæt: registreringer på alle 7 dage uden fraværsdag.
  */
@@ -733,8 +815,15 @@ export function evaluateEntryCompliance(
     const relevantDates = candidate
       ? new Set([candidate.date, addDaysStr(candidate.date, 1)])
       : weekDays;
-    const timedViolations = findDailyRestViolations(all).filter((v) =>
-      relevantDates.has(v.date),
+    // Arbejde hen over midnat har fundet på datoen, hvor det begyndte. Gemmes
+    // den sidste del for sig, hører fundet også til den.
+    const endsCandidate = (v: DailyRestViolation) =>
+      v.lateRest &&
+      candidate?.startTime != null &&
+      candidate.startTime < v.previousEndTime &&
+      toLocalDateStr(v.previousEndTime) === candidate.date;
+    const timedViolations = findDailyRestViolations(all).filter(
+      (v) => relevantDates.has(v.date) || endsCandidate(v),
     );
     for (const v of timedViolations) {
       pushFinding(out, settings.dailyRest, {
@@ -743,11 +832,16 @@ export function evaluateEntryCompliance(
         date: v.date,
         value: v.restHours,
         limit: LIMIT_DAILY_REST,
-        message: syncT("enterprise.rule.restBefore", {
-          rest: formatHours(v.restHours),
-          day: formatDayDa(v.date),
-          limit: LIMIT_DAILY_REST,
-        }),
+        message: syncT(
+          v.lateRest
+            ? "enterprise.rule.restInDay"
+            : "enterprise.rule.restBefore",
+          {
+            rest: formatHours(v.restHours),
+            day: formatDayDa(v.date),
+            limit: LIMIT_DAILY_REST,
+          },
+        ),
       });
     }
     const checkDates = candidate ? [candidate.date] : Array.from(weekDays);
@@ -775,49 +869,25 @@ export function evaluateEntryCompliance(
 
   // ── 24 t ugentlig hvile ──
   if (settings.weeklyRest !== "off") {
-    const weekHasAbsence = Array.from(weekDays).some((d) =>
-      absenceDates.has(d),
-    );
-    if (!weekHasAbsence) {
-      const weekEntries = all.filter((e) => weekDays.has(e.date));
-      const timed = weekEntries.filter((e) => e.startTime && e.endTime);
-      const allTimed =
-        weekEntries.length > 0 && timed.length === weekEntries.length;
-      if (allTimed) {
-        const violation = findWeeklyRestViolations(timed, {
-          absenceDates,
-        }).find((v) => v.weekStart === weekStart);
-        if (violation) {
-          pushFinding(out, settings.weeklyRest, {
-            rule: "weekly_rest",
-            severity: "violation",
-            date: weekStart,
-            value: violation.maxConsecutiveRestHours,
-            limit: LIMIT_WEEKLY_REST,
-            message: syncT("enterprise.rule.weeklyRest", {
+    const violation = findWeeklyRestViolations(
+      all.filter((e) => weekDays.has(e.date)),
+      { absenceDates },
+    ).find((v) => v.weekStart === weekStart);
+    if (violation) {
+      pushFinding(out, settings.weeklyRest, {
+        rule: "weekly_rest",
+        severity: "violation",
+        date: weekStart,
+        value: violation.maxConsecutiveRestHours,
+        limit: LIMIT_WEEKLY_REST,
+        message: violation.noDayOff
+          ? syncT("enterprise.rule.noFreeDay", { day: formatDayDa(weekStart) })
+          : syncT("enterprise.rule.weeklyRest", {
               day: formatDayDa(weekStart),
               rest: formatHours(violation.maxConsecutiveRestHours),
               limit: LIMIT_WEEKLY_REST,
             }),
-          });
-        }
-      } else {
-        const workedDays = Array.from(weekDays).filter(
-          (d) => (dayTotals[d] ?? 0) > 0.005,
-        ).length;
-        if (workedDays >= 7) {
-          pushFinding(out, settings.weeklyRest, {
-            rule: "weekly_rest",
-            severity: "violation",
-            date: weekStart,
-            value: 0,
-            limit: LIMIT_WEEKLY_REST,
-            message: syncT("enterprise.rule.noFreeDay", {
-              day: formatDayDa(weekStart),
-            }),
-          });
-        }
-      }
+      });
     }
   }
 

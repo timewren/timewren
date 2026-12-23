@@ -144,7 +144,7 @@ describe("metadata og SEO", () => {
       "x-default": "https://timewren.com/pricing",
     });
     expect(m.openGraph?.images).toEqual([
-      expect.objectContaining({ url: "/brand/timewren/og-image.png" }),
+      expect.objectContaining({ url: "/og/da/pricing.png" }),
     ]);
   });
 
@@ -154,6 +154,28 @@ describe("metadata og SEO", () => {
       return og.locale;
     });
     expect(tags).toEqual(["en_US", "da_DK", "de_DE", "es_ES"]);
+  });
+
+  it("hver side har eget delingsbillede pr. sprog (og:image og twitter:image)", () => {
+    const da = siteMetadata("/self-hosting", "da");
+    expect(da.openGraph?.images).toEqual([
+      expect.objectContaining({
+        url: "/og/da/selfHosting.png",
+        width: 1200,
+        height: 630,
+      }),
+    ]);
+    expect(da.twitter?.images).toEqual(["/og/da/selfHosting.png"]);
+    expect(siteMetadata("/", "de").openGraph?.images).toEqual([
+      expect.objectContaining({ url: "/og/de/home.png" }),
+    ]);
+  });
+
+  it("og:locale:alternate lister de øvrige sprog", () => {
+    const og = siteMetadata("/", "da").openGraph as {
+      alternateLocale?: string[];
+    };
+    expect(og.alternateLocale).toEqual(["en_US", "de_DE", "es_ES"]);
   });
 
   it("juridiske sider har alle fire sprog", () => {
@@ -188,10 +210,10 @@ describe("metadata og SEO", () => {
     );
   });
 
-  it("sitemap: 4 sprog på alle sider", () => {
+  it("sitemap: kun publicerede sprog", () => {
     const xml = siteSitemapXml("https://timewren.com");
     const locs = [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]);
-    expect(locs).toHaveLength(7 * 4);
+    expect(locs).toHaveLength(8 * 4 + 13 * 3 + 17 * 2 + 7 * 3);
     expect(locs).toContain("https://timewren.com/da/desktop");
     expect(locs).toContain("https://timewren.com/download");
     expect(locs).toContain("https://timewren.com/de/download");
@@ -238,35 +260,96 @@ describe("sider", () => {
     },
   );
 
+  // Cloud først (Mads 20/12-2026): header-CTA'en på hver side er Cloud-
+  // signup, og GitHub-linket bliver stående.
+  it.each(
+    ["", "self-hosting/", "delete-account/"].flatMap((p) =>
+      ["en", "da", "de", "es"].map((l) => [p, l] as const),
+    ),
+  )("/%s på %s: header-CTA er prøveperioden i Cloud", async (p, l) => {
+    const html = await render(p, l);
+    const nav = RAW_SITE_MESSAGES[l as "en"].nav as Obj;
+    expect(html).toContain(
+      `<a class="nav-cta" href="https://timewren.com/register" data-signup-location="header">${nav.trial}</a>`,
+    );
+    expect(html).toContain('href="https://github.com/timewren/timewren"');
+  });
+
+  it.each(["en", "da", "de", "es"])(
+    "forsiden på %s: hero og sammenligning leder med Cloud-signup",
+    async (l) => {
+      const html = await render("", l);
+      const home = RAW_SITE_MESSAGES[l as "en"].home as Obj;
+      const signups = [
+        ...html.matchAll(
+          /<a class="btn" href="([^"]+)" data-signup-location="(hero|compare)">([^<]+)<\/a>/g,
+        ),
+      ].map((m) => [m[1], m[2], m[3]]);
+      expect(signups).toEqual([
+        ["https://timewren.com/register", "hero", home.ctaStart],
+        ["https://timewren.com/register", "compare", home.ctaStart],
+      ]);
+      // Prøvedagene kommer fra billing-koden; ingen pladsholdere i HTML'en.
+      expect(html).toContain("14");
+      expect(html).not.toMatch(/\{days\}|\{from\}/);
+      // Selvhosting står som sekundær vej i hero, ikke som installationsboks.
+      expect(html.indexOf('class="one-liner"')).toBe(-1);
+      expect(html).toContain(home.selfHostPrompt as string);
+    },
+  );
+
+  it.each(["en", "da", "de", "es"])(
+    "/delete-account på %s: sletning i appen først, e-mail kun som nødvej",
+    async (l) => {
+      const html = await render("delete-account/", l);
+      const app = html.indexOf('href="/dashboard/settings#slet-konto"');
+      const mail = html.indexOf('href="mailto:support@timewren.com');
+      expect(app).toBeGreaterThan(-1);
+      expect(mail).toBeGreaterThan(app);
+    },
+  );
+
+  it("/self-hosting: rolig Cloud-boks øverst med link til signup", async () => {
+    const html = await render("self-hosting/", "en");
+    expect(html).toMatch(
+      /<aside class="cloud-hint"[^>]*><h2[^>]*>Prefer not to run a server\? TimeWren Cloud<\/h2>/,
+    );
+    expect(html.indexOf("cloud-hint")).toBeLessThan(html.indexOf("one-liner"));
+    expect(html).toContain('data-signup-location="self_hosting"');
+  });
+
   it.each([
     [
       "en",
       "privacy/",
       "Privacy policy",
-      "November 17, 2026",
+      "December 22, 2026",
       "12. Self-hosted",
     ],
     [
       "da",
       "privacy/",
       "Privatlivspolitik",
-      "17. november 2026",
+      "22. december 2026",
       "12. Selvhost",
     ],
-    ["en", "terms/", "Terms of service", "November 17, 2026", "Article 28"],
-    ["da", "terms/", "Vilkår", "17. november 2026", "artikel 28"],
+    ["en", "terms/", "Terms of service", "December 22, 2026", "Article 28"],
+    ["da", "terms/", "Vilkår", "22. december 2026", "artikel 28"],
   ])(
     "%s %s: endelig tekst med dato, uden udkast-mærke",
     async (l, p, title, date, marker) => {
       const html = await render(p, l);
       expect(html).toContain(`<h1>${title}</h1>`);
-      expect(html).toContain('<time dateTime="2026-11-17">');
+      expect(html).toContain(`<time dateTime="2026-12-22">`);
       expect(html).toContain(date);
       expect(html).toContain(marker);
       expect(html).toContain("Mahope");
       expect(html).toContain("CVR 39413892");
       expect(html).toContain('href="mailto:support@timewren.com"');
-      expect(html).not.toMatch(/draft|udkast|lawyer|\{email\}|\*\*/i);
+      // The global footer links to /for/lawyers on English pages.
+      const article = html.match(/<article\b[^>]*>([\s\S]*?)<\/article>/)?.[1];
+      expect(article).toContain(marker);
+      expect(article).not.toMatch(/draft|udkast|lawyer|\{email\}|\*\*/i);
     },
   );
 
@@ -276,6 +359,7 @@ describe("sider", () => {
       for (const name of [
         "Hetzner Online GmbH",
         "Resend, Inc.",
+        "RevenueCat, Inc.",
         "Sentry",
         "Discord Inc.",
         "Nürnberg",
@@ -287,6 +371,19 @@ describe("sider", () => {
       }
     }
   });
+
+  it.each([
+    ["en", "at Hetzner in the EU (fejlspor.mahoje.dk)"],
+    ["da", "hos Hetzner i EU (fejlspor.mahoje.dk)"],
+    ["de", "bei Hetzner in der EU betreibt (fejlspor.mahoje.dk)"],
+    ["es", "en Hetzner, en la UE (fejlspor.mahoje.dk)"],
+  ])(
+    "%s: fejlsporingen står som Fejlspor hos Hetzner i EU",
+    async (l, text) => {
+      const html = await render("privacy/", l);
+      expect(html).toContain(text);
+    },
+  );
 
   it.each(["en", "da", "de", "es"] as const)(
     "%s: desktop-siden viser prisen i EUR og en købsformular uden JS",

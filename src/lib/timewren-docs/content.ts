@@ -31,6 +31,8 @@ export interface DocPage {
   description: string;
   /** Markdown-brødteksten efter frontmatter (rå MDX). */
   body: string;
+  /** Frontmatter `updated` (ÅÅÅÅ-MM-DD), når den er sat. */
+  updated?: string;
 }
 
 export interface DocsGroup {
@@ -134,6 +136,7 @@ export function getDocPage(
     title: data.title ?? slugs.at(-1) ?? "TimeWren",
     description: data.description ?? "",
     body,
+    updated: data.updated,
   };
 }
 
@@ -249,11 +252,14 @@ export function llmsFull(base: string): string {
 export function docsSitemapEntries(): {
   slugs: string[];
   locales: DocsLocale[];
+  lastmod: Partial<Record<DocsLocale, string>>;
 }[] {
-  return docsSlugs().map((slugs) => ({
-    slugs,
-    locales: DOCS_LOCALES.filter((l) => isTranslated(l, slugs)),
-  }));
+  return docsSlugs().map((slugs) => {
+    const locales = DOCS_LOCALES.filter((l) => isTranslated(l, slugs));
+    const lastmod: Partial<Record<DocsLocale, string>> = {};
+    for (const l of locales) lastmod[l] = getDocPage(l, slugs)?.updated;
+    return { slugs, locales, lastmod };
+  });
 }
 
 /** Alle sprogmapper, der findes (til tests og statiske parametre). */

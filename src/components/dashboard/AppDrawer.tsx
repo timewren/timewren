@@ -13,9 +13,8 @@ import { useEffect, useRef, useState } from "react";
 import { useBrand } from "@/components/BrandContext";
 import { useLatestDesktopRelease } from "@/components/desktop/useLatestDesktopRelease";
 import { usePwaInstall } from "@/hooks/usePwaInstall";
+import { extensionStoreUrl } from "@/lib/app-stores";
 
-const EXTENSION_URL =
-  "https://chromewebstore.google.com/detail/omfnfamlmdfaobhcphdfhcnihcllekof";
 const DESKTOP_SETTINGS_PATH = "/dashboard/settings/desktop";
 
 const tileClass =
@@ -36,6 +35,7 @@ const hintClass =
 export function AppDrawer() {
   // Hostens brand (TimeWren på timewren.com), ikke build-brandet.
   const brand = useBrand();
+  const extensionUrl = extensionStoreUrl(brand.id);
   const t = useTranslations("dashboard.appDrawer");
   const [open, setOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -132,21 +132,23 @@ export function AppDrawer() {
               </Link>
             )}
 
-            {/* Chrome-udvidelse */}
-            <a
-              role="menuitem"
-              href={EXTENSION_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              onClick={() => setOpen(false)}
-              className={tileClass}
-            >
-              <AppWindow className={iconClass} />
-              <span className="min-w-0">
-                <span className={titleClass}>{t("chromeExtension")}</span>
-                <span className={hintClass}>{t("chromeExtensionHint")}</span>
-              </span>
-            </a>
+            {/* Chrome-udvidelse: kun brands med en butiksside (#1302) */}
+            {extensionUrl && (
+              <a
+                role="menuitem"
+                href={extensionUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={() => setOpen(false)}
+                className={tileClass}
+              >
+                <AppWindow className={iconClass} />
+                <span className="min-w-0">
+                  <span className={titleClass}>{t("chromeExtension")}</span>
+                  <span className={hintClass}>{t("chromeExtensionHint")}</span>
+                </span>
+              </a>
+            )}
 
             {/* PWA */}
             {canInstall ? (

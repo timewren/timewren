@@ -11,13 +11,21 @@ import {
   type prepaidPackages as prepaidPackagesTable,
   prepaidUsage,
   recurringInvoices,
+  recurringTimeTemplates,
 } from "@/lib/db/schema";
 import { clientVatTreatmentSql } from "@/lib/invoices/client-vat-treatment";
 import { draftInvoiceNumber } from "@/lib/invoices/draft-number";
+import { lineMoney } from "@/lib/money";
 import { getOrgLanguage } from "@/lib/org/region.server";
 import { generateRecurringInvoiceInTx } from "@/lib/recurring-invoices/generate";
 import { ownerAllowsRecurringInvoices } from "@/lib/recurring-invoices/plan";
 import { addDaysToDateStr, toCopenhagenDateStr } from "@/lib/time/copenhagen";
+import { inheritedCardSettings } from "./inherited-settings";
+import {
+  CARRIED_OVERDRAFT_DESCRIPTION,
+  netOverdraft,
+  settleOverdraft,
+} from "./overdraft";
 import {
   calcRenewal,
   computeNextRenewal,
@@ -34,12 +42,15 @@ type PackageRow = typeof prepaidPackagesTable.$inferSelect;
 // Kaldes med en ALLEREDE row-locket pakke inde i en transaktion.
 export async function renewPackageInTx(
   tx: Tx,
-  locked: PackageRow,
+  lockedPackage: PackageRow,
   now: Date,
   opts?: { invoiceNote?: string; rolloverOverride?: RenewalRollover },
 ): Promise<{ newPackageId: string; draftInvoiceId: string | null }> {
   const clientRow = await tx.query.clients.findFirst({
-    where: and(eq(clients.id, locked.clientId), eq(clients.isDemoData, false)),
+    where: and(
+      eq(clients.id, lockedPackage.clientId),
+      eq(clients.isDemoData, false),
+    ),
     columns: { paymentTermsDays: true },
   });
   if (!clientRow)
@@ -47,6 +58,14 @@ export async function renewPackageInTx(
       code: "NOT_FOUND",
       message: await tr("serverErrors", "common.clientNotFound"),
     });
+  // Saldoen dækker overtrækket, før resten overføres eller bortfalder
+  const { settled } = netOverdraft(
+    Number(lockedPackage.remainingHours),
+    Number(lockedPackage.overdraftHours),
+  );
+  const locked =
+    (settled > 0 ? await settleOverdraft(tx, lockedPackage.id) : undefined) ??
+    lockedPackage;
   const rollover =
     opts?.rolloverOverride ??
     ((locked.renewalRollover || "none") as RenewalRollover);
@@ -62,6 +81,16 @@ export async function renewPackageInTx(
     oldOverdraft: Number.parseFloat(locked.overdraftHours || "0"),
     rollover,
   });
+
+  const owedHours = Math.max(
+    0,
+    Number.parseFloat(locked.overdraftHours || "0"),
+  );
+  // Det, den nye periode ikke kan dække, skylder kortet stadig
+  const { overdraft: stillOwed } = netOverdraft(
+    calc.settledOverdraft,
+    owedHours,
+  );
 
   const hourlyRate = Number.parseFloat(locked.hourlyRate || "0");
   const nextRenewal = locked.renewalInterval
@@ -81,13 +110,11 @@ export async function renewPackageInTx(
       totalHours: calc.newTotalHours.toString(),
       usedHours: calc.settledOverdraft.toString(),
       remainingHours: calc.newRemainingHours.toString(),
+      overdraftHours: stillOwed.toString(),
       hourlyRate: locked.hourlyRate,
-      totalValue: (calc.newTotalHours * hourlyRate).toString(),
+      totalValue: lineMoney(calc.newTotalHours, hourlyRate).toString(),
       purchaseDate: now,
-      description: locked.description,
-      clipSizeMinutes: locked.clipSizeMinutes,
-      overdraftPolicy: locked.overdraftPolicy,
-      overdraftRate: locked.overdraftRate,
+      ...inheritedCardSettings(locked),
       renewalInterval: locked.renewalInterval,
       renewalRollover: locked.renewalRollover,
       renewalNextAt: nextRenewal,
@@ -98,15 +125,23 @@ export async function renewPackageInTx(
     .returning();
 
   // Gælds-modregning dokumenteres som usage-række på den nye pakke
-  if (calc.settledOverdraft > 0) {
+  if (owedHours > 0) {
     await tx.insert(prepaidUsage).values({
       prepaidPackageId: newPkg.id,
       timeEntryId: null,
-      hoursUsed: calc.settledOverdraft.toString(),
-      valueUsed: (calc.settledOverdraft * hourlyRate).toString(),
-      description: "Modregnet overtræk fra forrige periode",
+      hoursUsed: owedHours.toString(),
+      overdraftHours: stillOwed.toString(),
+      valueUsed: lineMoney(owedHours, hourlyRate).toString(),
+      description: CARRIED_OVERDRAFT_DESCRIPTION,
     });
   }
+
+  // Tidsskabeloner på kortet følger med, ellers trækker de på det arkiverede
+  // kort, afvises og ender som fakturerbar tid.
+  await tx
+    .update(recurringTimeTemplates)
+    .set({ prepaidPackageId: newPkg.id })
+    .where(eq(recurringTimeTemplates.prepaidPackageId, locked.id));
 
   // Gentagen faktura koblet til kortet (#198): skabelonen bestemmer kladden
   // (linjer, betalingsbetingelser, moms-skabelon, pause) og følger kæden
@@ -130,7 +165,7 @@ export async function renewPackageInTx(
 
   // Fakturakladde: grundtimer × sats som UDKAST — freelanceren
   // gennemgår og udsteder selv (rigtigt nummer ved draft→sent, #196)
-  const periodAmount = baseHours * hourlyRate;
+  const periodAmount = lineMoney(baseHours, hourlyRate);
   const packageLine = {
     description: `Klippekort "${locked.name}" — ny periode (${calc.newTotalHours.toFixed(1)} timer${calc.carriedHours > 0 ? `, heraf ${calc.carriedHours.toFixed(1)} overført` : ""})`,
     quantity: baseHours.toString(),

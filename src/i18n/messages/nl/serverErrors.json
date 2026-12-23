@@ -197,7 +197,6 @@
     "invalidToken": "Ongeldig token",
     "tooManyAttempts": "Te veel pogingen. Probeer het over {seconds} seconden opnieuw.",
     "sessionExpired": "De sessie is verlopen of ingetrokken. Log opnieuw in.",
-    "tokenExpired": "Token verlopen",
     "tokenNotFound": "Token niet gevonden",
     "timerChangedElsewhere": "De timer is gewijzigd vanaf een ander apparaat. Probeer het opnieuw.",
     "datesFormat": "Datums moeten JJJJ-MM-DD zijn",

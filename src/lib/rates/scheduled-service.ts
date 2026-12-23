@@ -17,7 +17,7 @@ import { notBilledFilter } from "@/lib/invoicing/unbilled";
 import {
   buildRateLookupCache,
   type RateLookupCache,
-} from "@/lib/trpc/routers/time";
+} from "@/lib/rates/resolve";
 import { countPlanned, planRestamp } from "./restamp";
 import {
   indexScheduledChanges,

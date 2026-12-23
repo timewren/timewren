@@ -1,0 +1,60 @@
+{
+  "title": "Beta-tilmeldinger",
+  "subtitle": "Administrer beta-tilmeldinger og send invitationer",
+  "status": {
+    "pending": "Afventende",
+    "invited": "Inviteret",
+    "registered": "Registreret",
+    "rejected": "Afvist"
+  },
+  "tool": {
+    "effihub": "EffiHub",
+    "excel": "Excel/Regneark",
+    "other": "Andet",
+    "none": "Intet"
+  },
+  "columns": {
+    "email": "Email",
+    "name": "Navn",
+    "company": "Virksomhed",
+    "tool": "Værktøj",
+    "message": "Besked",
+    "status": "Status",
+    "date": "Dato"
+  },
+  "stats": {
+    "total": "Total",
+    "thisWeek": "Denne uge"
+  },
+  "filter": {
+    "searchPlaceholder": "Søg email, navn, virksomhed...",
+    "allStatuses": "Alle statuser"
+  },
+  "bulk": {
+    "selected": "{count} valgt",
+    "changeStatus": "Skift status...",
+    "delete": "Slet"
+  },
+  "empty": "Ingen beta-tilmeldinger fundet",
+  "toast": {
+    "statusUpdated": "Status opdateret",
+    "deleted": "{count} tilmelding(er) slettet",
+    "invitationSent": "Invitation sendt til {email}"
+  },
+  "email": {
+    "send": "Send invitation",
+    "to": "Til:",
+    "discountLabel": "Rabatkode (valgfrit)",
+    "discountPlaceholder": "F.eks. BETA50",
+    "messageLabel": "Brugerdefineret besked (valgfrit)",
+    "messagePlaceholder": "Erstat standard-beskeden med din egen tekst...",
+    "messageHint": "Lad feltet stå tomt for at bruge standard invitations-teksten.",
+    "sending": "Sender..."
+  },
+  "cancel": "Annuller",
+  "confirmDelete": {
+    "title": "Bekræft sletning",
+    "body": "{count} tilmelding(er) slettes permanent.",
+    "deleting": "Sletter..."
+  }
+}

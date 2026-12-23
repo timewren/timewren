@@ -66,6 +66,9 @@ const idle: ServerTimerState = {
   intentFrom: null,
   prepaidChoice: null,
   sessionId: null,
+  lastSyncedFrom: null,
+  serverTime: T0.toISOString(),
+  clientUpdate: { status: 'ok' },
 };
 
 const runningOnServer: ServerTimerState = {

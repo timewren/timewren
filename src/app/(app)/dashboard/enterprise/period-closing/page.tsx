@@ -115,7 +115,7 @@ function MyClosings() {
   const { data, isLoading } = trpc.enterprise.listMyPeriodClosings.useQuery();
   const acknowledge = trpc.enterprise.acknowledgePeriodClosing.useMutation({
     onSuccess: () => {
-      utils.enterprise.listMyPeriodClosings.invalidate();
+      void utils.enterprise.listMyPeriodClosings.invalidate();
       toast.success(t("acknowledged"));
     },
     onError: (e) => toast.error(e.message || t("acknowledgeFailed")),
@@ -192,9 +192,9 @@ function TeamClosings({
     date ? { date } : undefined,
   );
   const invalidate = () => {
-    utils.enterprise.listTeamPeriodClosings.invalidate();
-    utils.enterprise.listMyPeriodClosings.invalidate();
-    utils.enterprise.getTimesheetWeek.invalidate();
+    void utils.enterprise.listTeamPeriodClosings.invalidate();
+    void utils.enterprise.listMyPeriodClosings.invalidate();
+    void utils.enterprise.getTimesheetWeek.invalidate();
   };
   const onError = (e: { message: string }) =>
     toast.error(e.message || t("actionFailed"));

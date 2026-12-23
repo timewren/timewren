@@ -1,0 +1,202 @@
+{
+  "ui": {
+    "hub": "Rechner",
+    "formula": "So funktioniert die Rechnung",
+    "share": "Link mit Werten kopieren",
+    "copied": "Link kopiert",
+    "invalid": "Prüfe deine Eingaben. Verwende keine negativen Zahlen. Gib Anfang und Ende an. Die Pause darf die Schicht nicht überschreiten.",
+    "cloud": "Erfasse diese Stunden automatisch.",
+    "tryCloud": "TimeWren Cloud kostenlos testen",
+    "skip": "Spare dir die Tabelle und erfasse deine Zeit in TimeWren Cloud.",
+    "position": "Die europäische Alternative zu Toggl, Clockify und Harvest. Open Source, in der EU oder auf deinem eigenen Server gehostet.",
+    "guide": "So verwaltest du Stundenkontingente",
+    "reset": "Zurücksetzen",
+    "failed": "Download fehlgeschlagen. Versuche es erneut oder lade die CSV-Datei herunter.",
+    "days": [
+      "Montag",
+      "Dienstag",
+      "Mittwoch",
+      "Donnerstag",
+      "Freitag",
+      "Samstag",
+      "Sonntag"
+    ],
+    "labels": {
+      "start": "Beginn",
+      "end": "Ende",
+      "break": "Pause (min)",
+      "net": "Stunden",
+      "rate": "Stundenlohn",
+      "income": "Monatliches Zieleinkommen",
+      "expenses": "Monatliche Kosten",
+      "weekly": "Stunden pro Woche",
+      "weeks": "Freie Wochen pro Jahr",
+      "share": "Abrechenbarer Anteil (%)",
+      "day": "Stunden pro Tag",
+      "period": "Lohnzeitraum",
+      "amount": "Bruttolohn",
+      "hours": "Geleistete Stunden",
+      "limit": "Grenze in Stunden",
+      "extra": "Zuschlag (%)",
+      "billable": "Abrechenbare Stunden"
+    },
+    "periods": ["Stunde", "Monat", "Jahr"],
+    "billingRate": "Stundensatz",
+    "range": {
+      "hourly-rate": "Fülle alle Felder mit nicht negativen Zahlen aus. Gib weniger als 52 freie Wochen, 1–100 % abrechenbare Zeit und positive Stunden bis 24 pro Tag und 168 pro Woche an.",
+      "hourly-wage": "Fülle alle Felder mit nicht negativen Zahlen aus. Gib mehr als 0 und höchstens 168 Wochenstunden ein.",
+      "billable-hours": "Fülle alle Felder mit nicht negativen Zahlen aus. Die abrechenbaren Stunden dürfen die geleisteten Stunden nicht überschreiten. Gib mehr als 0 und höchstens 168 geleistete Stunden ein.",
+      "overtime": "Fülle alle Felder mit nicht negativen Zahlen aus."
+    }
+  },
+  "pages": {
+    "calculators": {
+      "title": "Kostenlose Rechner für Arbeitszeit und Lohn",
+      "description": "Berechne Arbeitsstunden, Lohn und Stundensatz oder lade einen Stundenzettel herunter. Alles läuft im Browser, ohne Anmeldung.",
+      "formula": "Verwende durchgehend dieselbe Währung. Der geteilte Link enthält deine Eingaben.",
+      "results": [],
+      "faq": [
+        [
+          "Brauche ich ein Konto?",
+          "Nein, alle Rechner und die Vorlage sind frei zugänglich."
+        ],
+        [
+          "Wie rechne ich eine Nachtschicht ab?",
+          "Im Arbeitszeitrechner zählt eine frühere Endzeit zum nächsten Tag."
+        ],
+        [
+          "Kann ich das Ergebnis teilen?",
+          "Kopiere den Link unter dem Ergebnis. Wer ihn öffnet, sieht deine Eingaben."
+        ]
+      ]
+    },
+    "workHours": {
+      "title": "Arbeitszeitrechner mit Pause und Wochenübersicht",
+      "description": "Mit dem Stundenrechner kannst du deine Arbeitszeit für eine Schicht oder Woche berechnen. Du siehst Nettozeit, Dezimalstunden und auf Wunsch den Lohn.",
+      "formula": "Ende − Beginn − Pause. Für den Lohn teilen wir die Summe der Minuten durch 60 und multiplizieren sie mit dem Stundenlohn.",
+      "results": ["Wochenstunden", "Dezimalstunden", "Bruttolohn"],
+      "faq": [
+        [
+          "Wo trage ich Nachtschichten ein?",
+          "Trage beide Uhrzeiten am Starttag ein. Von 22:00 bis 06:00 bleiben nach 30 Minuten Pause 7:30 Stunden."
+        ],
+        [
+          "Sind 7:30 Stunden gleich 7,30 Stunden?",
+          "Nein. 30 Minuten sind eine halbe Stunde. Als Dezimalzahl sind es 7,5 Stunden."
+        ],
+        [
+          "Wie lasse ich freie Tage aus?",
+          "Lass beide Zeiten leer und die Pause bei null. Ohne Stundenlohn siehst du nur die Arbeitszeit."
+        ]
+      ]
+    },
+    "hourlyRate": {
+      "title": "Stundensatz-Rechner und Tagessatz für Freelancer",
+      "description": "Berechne deinen Stundensatz und Tagessatz aus Zieleinkommen, Kosten, Urlaub und dem Anteil abrechenbarer Stunden.",
+      "formula": "Teile 12 × (Monatseinkommen + Kosten) durch die abrechenbaren Jahresstunden. Diese ergeben sich aus (52 − freie Wochen) × Wochenstunden × abrechenbarer Anteil.",
+      "results": ["Stundensatz", "Tagessatz", "Abrechenbare Stunden pro Jahr"],
+      "faq": [
+        [
+          "Was ist der abrechenbare Anteil?",
+          "Wenn du 30 von 40 Stunden in Rechnung stellst, gib 75 % ein."
+        ],
+        [
+          "Wie berechne ich den Tagessatz?",
+          "Multipliziere den Stundensatz mit den vereinbarten Stunden pro Tag. Bei 80 Euro und sieben Stunden sind es 560 Euro."
+        ],
+        [
+          "Sind Steuern enthalten?",
+          "Nein. Gib dein Ziel vor Steuern ein. Umsatzsteuer wird nicht berechnet."
+        ]
+      ]
+    },
+    "hourlyWage": {
+      "title": "Stundenlohn-Rechner für Monatsgehalt und Jahresgehalt",
+      "description": "Rechne dein Bruttogehalt in einen Stundenlohn um oder ermittle aus dem Stundenlohn dein Monatsgehalt und Jahresgehalt.",
+      "formula": "Jahresgehalt = Stundenlohn × Wochenstunden × 52. Teile durch 12 für den Monatsdurchschnitt oder rechne rückwärts zum Stundenlohn.",
+      "results": ["Stundenlohn", "Monatsgehalt", "Jahresgehalt"],
+      "faq": [
+        [
+          "Wie viele Wochen hat ein Monat?",
+          "Der Rechner verwendet den Durchschnitt von 52 geteilt durch 12, rund 4,33 Wochen."
+        ],
+        [
+          "Geht das auch bei Teilzeit?",
+          "Ja. Trage die vereinbarten Wochenstunden für die jeweilige Stelle ein."
+        ],
+        [
+          "Ist das mein Nettolohn?",
+          "Nein. Steuern, Abzüge, Sonderzahlungen und Überstunden bleiben außen vor."
+        ]
+      ]
+    },
+    "overtime": {
+      "title": "Überstunden-Rechner mit Zuschlag",
+      "description": "Berechne Überstunden und Vergütung mit eigener Stundengrenze und eigenem Zuschlag. Die Regeln hängen von Ort und Vereinbarung ab.",
+      "formula": "Nur Stunden oberhalb der Grenze zählen. Vergütung = Überstunden × Stundenlohn × (1 + Zuschlag ÷ 100).",
+      "results": [
+        "Überstunden",
+        "Zuschlag allein",
+        "Gesamte Überstundenvergütung"
+      ],
+      "faq": [
+        [
+          "Wie gebe ich das Anderthalbfache ein?",
+          "Gib 50 als Zuschlag ein. Zwei Überstunden zu je 20 Euro ergeben dann insgesamt 60 Euro."
+        ],
+        [
+          "Welche Grenze gilt für mich?",
+          "Prüfe deine Vereinbarung und die geltenden Regeln. Verwende für Grenze und Arbeitszeit denselben Zeitraum."
+        ],
+        [
+          "Was mache ich bei mehreren Zuschlägen?",
+          "Berechne jede Gruppe einzeln. Für bereits ermittelte Überstunden setzt du die Grenze auf null."
+        ]
+      ]
+    },
+    "billableHours": {
+      "title": "Abrechenbare Stunden und Auslastung berechnen",
+      "description": "Vergleiche abrechenbare Stunden mit deiner Wochenarbeitszeit und berechne den Wert der übrigen Stunden zu deinem Stundensatz.",
+      "formula": "Auslastung = abrechenbare Stunden ÷ geleistete Stunden × 100. Die Differenz der Stunden mal Stundensatz ergibt den Vergleichswert.",
+      "results": [
+        "Auslastung (%)",
+        "Nicht abgerechnete Stunden",
+        "Wert zum Stundensatz"
+      ],
+      "faq": [
+        [
+          "Welche Zeiten gehören zur Arbeitszeit?",
+          "Zähle Kundenarbeit und interne Aufgaben wie Angebote und Buchhaltung für dieselbe Woche zusammen."
+        ],
+        [
+          "Ist der Betrag entgangener Umsatz?",
+          "Er dient als Vergleich. Manche internen Aufgaben sind nötig und lassen sich nicht abrechnen."
+        ],
+        [
+          "Was bedeuten 75 % Auslastung?",
+          "Bei 40 Wochenstunden hast du 30 abgerechnet und 10 für andere Aufgaben verwendet."
+        ]
+      ]
+    },
+    "timesheet": {
+      "title": "Stundenzettel Vorlage für Excel und CSV",
+      "description": "Lade den kostenlosen Stundenzettel leer herunter oder fülle ihn online aus. Excel rechnet mit Formeln, CSV enthält die aktuellen Stunden.",
+      "formula": "Pro Tag wird die Pause in Minuten von der Schicht abgezogen. Die Wochensumme umfasst alle sieben Tage.",
+      "results": ["Wochenstunden", "Dezimalstunden"],
+      "faq": [
+        [
+          "Wie bekomme ich eine leere Vorlage?",
+          "Lade die Datei vor der ersten Eingabe herunter."
+        ],
+        [
+          "Welches Format passt zu mir?",
+          "Excel rechnet bei Änderungen neu. CSV hält die angezeigte Woche fest."
+        ],
+        [
+          "Wie trage ich Pausen ein?",
+          "Addiere die unbezahlten Minuten. Für zwei Viertelstunden gibst du 30 ein."
+        ]
+      ]
+    }
+  }
+}

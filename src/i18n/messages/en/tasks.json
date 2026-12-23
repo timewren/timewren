@@ -46,7 +46,7 @@
     "detailed": "Detailed"
   },
   "timeUnits": {
-    "minute": "m",
+    "minute": "min",
     "hour": "h"
   },
   "timeProgress": {
@@ -69,6 +69,12 @@
     "button": "Columns",
     "visible": "Visible columns",
     "reset": "Reset to default"
+  },
+  "deleteDialog": {
+    "continue": "Continue",
+    "title": "Delete permanently?",
+    "description": "This cannot be undone. Subtasks, comments and attachments are deleted too. Tracked time is kept.",
+    "confirm": "Delete permanently"
   },
   "deleteLane": {
     "deleted": "Column deleted",
@@ -135,7 +141,9 @@
     "renameFailed": "Could not rename the subtask",
     "createFailed": "Could not create the subtask",
     "deleted": "Subtask deleted",
-    "undo": "Undo",
+    "undo": "Create again",
+    "deleteTitle": "Delete subtask",
+    "deleteConfirm": "Are you sure you want to delete \"{title}\"?",
     "deleteFailed": "Could not delete the subtask",
     "progress": "{completed}/{total} done",
     "markDone": "Mark \"{title}\" as done",
@@ -439,7 +447,8 @@
     "bulkDeleteConfirm": "Are you sure you want to delete {count} selected tasks? This cannot be undone.",
     "deleteTitle": "Delete task",
     "deleteConfirm": "Are you sure you want to delete \"{title}\"?",
-    "closeMenu": "Close menu"
+    "closeMenu": "Close menu",
+    "loadError": "Your tasks could not be loaded"
   },
   "detail": {
     "deleteFailed": "Could not delete the task",

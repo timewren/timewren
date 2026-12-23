@@ -29,7 +29,7 @@ Quadrants: **Languages & frameworks**, **Platforms & data**, **Tools**, **Techni
 | Auth | Better-Auth `1.7.27` with passkey, Expo, OAuth provider and CIMD plugins | `package.json` |
 | UI | Tailwind `^4.3.5` (PostCSS), shadcn "new-york" components, Lucide, Sonner, cmdk, Tiptap 3, dnd-kit | `components.json` |
 | State | Zustand 5, TanStack Query 5 | `src/stores` |
-| AI | `openai` SDK `^7.53.0`, default model `gpt-4o-mini`, per-user model setting; local speech helper | `src/lib/ai/openai.ts` |
+| AI | `openai` SDK `^7.53.0`, default model `gpt-6-luna`, per-user model setting; local speech helper | `src/lib/ai/openai.ts` |
 | Mail, PDF | Resend + nodemailer, React Email; `@react-pdf/renderer` and `takumi-pdf` | `package.json` |
 | Tests, lint | Vitest `^5.1.0` (happy-dom), Vite `^8.3.8`, Playwright `^1.65.1`, Biome `^2.6.8` | `package.json` |
 | Runtime, image | `node:22-alpine`; the runner stage copies the standalone output **and** the full production `node_modules` (`deps-prod`) because `scripts/startup.sh` runs `tsx scripts/migrate.ts`; CI uses Node 22 | `Dockerfile`, `.github/workflows/checks.yml` |

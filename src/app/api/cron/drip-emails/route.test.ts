@@ -3,6 +3,17 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 // Uden betalingsudbyder (selvhost) må drip-emails hverken sende win-back- eller
 // opgraderingsmails (#1014). Med Cloud-env er adfærden som før.
 
+// Udvælgelsen før løkken testes mod en rigtig database
+// (src/app/api/cron/route-candidates.integration.test.ts).
+vi.mock("@/lib/cron/candidates", () => {
+  const everyone = async () => ({ has: () => true });
+  return {
+    usersDueForDrip: everyone,
+    usersWithDeadlines: everyone,
+    usersWithTime: everyone,
+    usersWithUnbilledTime: everyone,
+  };
+});
 vi.mock("@/lib/cron/log-cron-run", () => ({
   withCronLogging: (_name: string, handler: (req: Request) => unknown) =>
     handler,
@@ -10,7 +21,11 @@ vi.mock("@/lib/cron/log-cron-run", () => ({
 vi.mock("@/lib/cron/get-user-org", () => ({
   getUserOrgId: h.org,
 }));
-vi.mock("@/lib/utils/sentry", () => ({ captureRouteError: vi.fn() }));
+vi.mock("@/lib/utils/sentry", async (orig) => ({
+  ...(await orig<typeof import("@/lib/utils/sentry")>()),
+  captureRouteError: vi.fn(),
+  captureCronErrors: vi.fn(),
+}));
 vi.mock("@/lib/onboarding/activation", async (orig) => ({
   ...(await orig<typeof import("@/lib/onboarding/activation")>()),
   pickActivationDrip: () => null,
@@ -19,10 +34,10 @@ vi.mock("@/lib/onboarding/activation", async (orig) => ({
 const DAY = 86_400_000;
 const h = vi.hoisted(() => ({
   query: undefined as { sql: string; params: unknown[] } | undefined,
-  limit: 0,
   entryHours: [] as number[],
   optedOut: false,
   sentTypes: [] as string[],
+  sentDaysAgo: 1,
   org: vi.fn(),
   welcome: vi.fn(),
   pending: false,
@@ -61,16 +76,21 @@ vi.mock("@/lib/db", async () => {
       if (table === schema.sentEmails)
         return h.sentTypes.map((emailType) => ({
           emailType,
-          sentAt: new Date(Date.now() - DAY),
+          sentAt: new Date(Date.now() - h.sentDaysAgo * DAY),
         }));
       if (
         table === schema.timeEntries &&
         selection &&
-        "entryCreatedAt" in selection
-      )
-        return h.entryHours.map((hours) => ({
-          entryCreatedAt: new Date(Date.now() - hours * 3600000),
-        }));
+        "firstEntry" in selection
+      ) {
+        const at = h.entryHours.map((hours) => Date.now() - hours * 3600000);
+        return [
+          {
+            firstEntry: at.length ? new Date(Math.min(...at)) : null,
+            lastEntry: at.length ? new Date(Math.max(...at)) : null,
+          },
+        ];
+      }
       if (table === schema.sessions)
         return [{ createdAt: new Date(Date.now() - h.lastSeenDaysAgo * DAY) }];
       if (selection?.isTest && table) {
@@ -89,16 +109,6 @@ vi.mock("@/lib/db", async () => {
         h.query = filter && new PgDialect().sqlToQuery(filter);
         return c;
       };
-    if (
-      table === schema.timeEntries &&
-      selection &&
-      "entryCreatedAt" in selection
-    ) {
-      c.limit = (limit: number) => {
-        h.limit = limit;
-        return c;
-      };
-    }
     return c;
   };
   return {
@@ -161,10 +171,10 @@ describe("drip-emails billing-grene", () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date("2026-12-18T08:00:00Z"));
     h.query = undefined;
-    h.limit = 0;
     h.entryHours = [];
     h.optedOut = false;
     h.sentTypes = [];
+    h.sentDaysAgo = 1;
     h.org.mockReset().mockImplementation(async () => h.primaryOrg);
     h.welcome.mockReset();
     h.pending = false;
@@ -194,12 +204,22 @@ describe("drip-emails billing-grene", () => {
     [22, true, false, false, false],
     [22, false, true, false, false],
     [22, false, false, true, false],
+    [22, "same sitting", false, false, true],
+    // 11:00 and 17:00 the same Copenhagen day: still day one
+    [22, "later same day", false, false, true],
   ] as const)(
     "first entry %ih ago, second %s, opted out %s, sent %s",
     async (hours, second, optedOut, alreadySent, expected) => {
       h.signupDaysAgo = 2;
       h.lastSeenDaysAgo = 1;
-      h.entryHours = second ? [hours, 1] : [hours];
+      h.entryHours =
+        second === "same sitting"
+          ? [hours, hours - 0.5]
+          : second === "later same day"
+            ? [hours, hours - 6]
+            : second
+              ? [hours, 1]
+              : [hours];
       h.sentTypes = alreadySent ? ["drip_day_two"] : ["drip_welcome"];
       h.optedOut = optedOut;
       await run();
@@ -235,6 +255,7 @@ describe("drip-emails billing-grene", () => {
     expect(h.query?.params).toEqual([
       "2026-12-16T22:00:00.000Z",
       "2026-12-17T11:00:00.000Z",
+      "2026-12-16T07:00:00.000Z",
     ]);
     h.entryHours = [26.5];
     vi.setSystemTime(new Date("2026-12-18T08:00:00Z"));
@@ -249,29 +270,43 @@ describe("drip-emails billing-grene", () => {
     h.entryHours = [21];
     await run();
     expect(sent.names).toEqual(["dayTwo"]);
-    expect(h.query?.sql.replace(/\s+/g, " ").trim()).toBe(
-      'exists ( select 1 from "time_entries" where "time_entries"."user_id" = "user"."id" and "time_entries"."created_at" between $1 and $2 )',
-    );
+    // Which users the hourly query selects is tested against a database in
+    // route.dbtest.ts; here only the window bounds it is given
     expect(h.query?.params).toEqual([
       "2026-12-17T14:00:00.000Z",
       "2026-12-17T18:00:00.000Z",
+      "2026-12-16T14:00:00.000Z",
     ]);
-    expect(h.limit).toBe(2);
     h.entryHours = [21, 1];
     await run();
     expect(sent.names).toEqual(["dayTwo"]);
   });
 
-  it.each([true, false])(
-    "leaves pending signup mail to the daily run (verified: %s)",
-    async (verified) => {
-      vi.setSystemTime(new Date("2026-12-18T10:00:00Z"));
-      h.verified = verified;
-      h.pending = true;
-      h.signupDaysAgo = 1;
-      h.entryHours = [21];
+  it("leaves a pending welcome to the daily run", async () => {
+    vi.setSystemTime(new Date("2026-12-18T10:00:00Z"));
+    h.pending = true;
+    h.signupDaysAgo = 1;
+    h.entryHours = [21];
+    await run();
+    expect(h.remind).not.toHaveBeenCalled();
+    expect(h.welcome).not.toHaveBeenCalled();
+    expect(sent.names).toEqual([]);
+  });
+
+  it.each([
+    ["2026-12-18T10:00:00Z", 2 / 24, true],
+    ["2026-12-18T10:00:00Z", 0.5 / 24, false],
+    ["2026-12-18T10:00:00Z", 30 / 24, true],
+    ["2026-12-18T10:00:00Z", 50 / 24, false],
+    ["2026-12-18T22:00:00Z", 2 / 24, false],
+  ] as const)(
+    "sends verification reminders on hourly ticks (%s, %d days after signup)",
+    async (date, days, expected) => {
+      vi.setSystemTime(new Date(date));
+      h.verified = false;
+      h.signupDaysAgo = days;
       await run();
-      expect(h.remind).not.toHaveBeenCalled();
+      expect(h.remind).toHaveBeenCalledTimes(expected ? 1 : 0);
       expect(h.welcome).not.toHaveBeenCalled();
       expect(sent.names).toEqual([]);
     },
@@ -331,6 +366,18 @@ describe("drip-emails billing-grene", () => {
     h.primaryOrg = "marked-org";
     await run();
     expect(sent.names).toEqual(["upgradeReminder"]);
+  });
+
+  it.each([
+    [[], true],
+    [["drip_trial_booking"], false],
+  ])("hjælp-mail efter %j: %s (#1297)", async (types, expected) => {
+    h.signupDaysAgo = 8;
+    h.lastSeenDaysAgo = 20;
+    h.sentTypes = types;
+    h.sentDaysAgo = 3; // uden for 48-timers pausen
+    await run();
+    expect(sent.names.includes("needHelp")).toBe(expected);
   });
 
   it("selvhost: ingen win-back-mail til inaktiv bruger", async () => {

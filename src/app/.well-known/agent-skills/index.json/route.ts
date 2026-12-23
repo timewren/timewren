@@ -1,9 +1,8 @@
 import { NextResponse } from "next/server";
-import { getAppUrl } from "@/lib/config";
+import { apiSiteForRequest } from "@/lib/api/api-site";
 
-const BASE_URL = getAppUrl();
-
-export async function GET() {
+export async function GET(request: Request) {
+  const { appUrl } = apiSiteForRequest(request);
   const index = {
     $schema: "https://agentskills.io/schema/v0.2.0/index.json",
     skills: [
@@ -12,7 +11,7 @@ export async function GET() {
         type: "api",
         description:
           "Create, read, update, and delete time entries for freelance work. Supports start/stop timer, manual entry, and batch operations.",
-        url: `${BASE_URL}/api/v1/openapi.json`,
+        url: `${appUrl}/api/v1/openapi.json`,
         sha256: "",
       },
       {
@@ -20,7 +19,7 @@ export async function GET() {
         type: "api",
         description:
           "Manage freelance clients with CVR (Danish business registry) integration. Create, update, archive clients.",
-        url: `${BASE_URL}/api/v1/openapi.json`,
+        url: `${appUrl}/api/v1/openapi.json`,
         sha256: "",
       },
       {
@@ -28,7 +27,7 @@ export async function GET() {
         type: "api",
         description:
           "Create and manage invoices from tracked time. Supports line items, sending, and payment tracking.",
-        url: `${BASE_URL}/api/v1/openapi.json`,
+        url: `${appUrl}/api/v1/openapi.json`,
         sha256: "",
       },
       {
@@ -36,7 +35,7 @@ export async function GET() {
         type: "api",
         description:
           "Manage projects with hourly rates, fixed prices, and prepaid hours packages (klippekort).",
-        url: `${BASE_URL}/api/v1/openapi.json`,
+        url: `${appUrl}/api/v1/openapi.json`,
         sha256: "",
       },
       {
@@ -44,7 +43,7 @@ export async function GET() {
         type: "api",
         description:
           "Generate time and revenue reports with filtering, grouping, and export to CSV, XLSX, JSON, or PDF.",
-        url: `${BASE_URL}/api/v1/openapi.json`,
+        url: `${appUrl}/api/v1/openapi.json`,
         sha256: "",
       },
     ],

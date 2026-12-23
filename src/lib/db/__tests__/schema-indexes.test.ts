@@ -45,6 +45,7 @@ describe("indeks fra migrationer er deklareret i schema.ts", () => {
     "0033_perf_indexes.sql",
     "0158_members_user_notification_channels_idx.sql",
     "0159_hot_read_path_indexes.sql",
+    "0187_calendar_event_indexes.sql",
   ]) {
     it(file, () => {
       const expected = migrationIndexes(file);

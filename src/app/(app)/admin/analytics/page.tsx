@@ -15,7 +15,7 @@ import {
   Users,
 } from "lucide-react";
 import Link from "next/link";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { useState } from "react";
 import {
   AdminChart,
@@ -29,21 +29,24 @@ import {
   useIncludeTestAccounts,
 } from "@/components/admin/TestAccountFilter";
 import { InlineSpinner } from "@/components/ui/LoadingScreen";
+import { toIntlLocale } from "@/i18n/format-locale";
 import { trpc } from "@/providers/trpc-provider";
 
 type Tab = "oversigt" | "engagement" | "adoption" | "traffic";
 type DateRange = "day" | "7d" | "30d" | "6mo" | "12mo";
 
-const dateRangeLabels: Record<DateRange, string> = {
-  day: "24 timer",
-  "7d": "7 dage",
-  "30d": "30 dage",
-  "6mo": "6 maaneder",
-  "12mo": "12 maaneder",
-};
+const dateRangeLabelKeys = {
+  day: "range.day",
+  "7d": "range.sevenDays",
+  "30d": "range.thirtyDays",
+  "6mo": "range.sixMonths",
+  "12mo": "range.twelveMonths",
+} as const satisfies Record<DateRange, string>;
 
 export default function AnalyticsPage() {
-  const t = useTranslations("adminShell");
+  const t = useTranslations("adminAnalytics");
+  const tShell = useTranslations("adminShell");
+  const locale = useLocale();
   const includeTestAccounts = useIncludeTestAccounts();
   const brand = useAdminBrandFilter();
   const [activeTab, setActiveTab] = useState<Tab>("oversigt");
@@ -145,14 +148,14 @@ export default function AnalyticsPage() {
     );
 
   const handleRefresh = () => {
-    utils.admin.invalidate();
-    utils.umami.invalidate();
+    void utils.admin.invalidate();
+    void utils.umami.invalidate();
   };
 
   const formatCurrency = (value: string | number | null) => {
-    if (!value) return "0 DKK";
+    if (!value) return t("revenue.zero");
     const num = typeof value === "string" ? parseFloat(value) : value;
-    return new Intl.NumberFormat("da-DK", {
+    return new Intl.NumberFormat(toIntlLocale(locale), {
       style: "currency",
       currency: "DKK",
       minimumFractionDigits: 0,
@@ -162,7 +165,7 @@ export default function AnalyticsPage() {
   const formatDuration = (seconds: number) => {
     const mins = Math.floor(seconds / 60);
     const secs = Math.floor(seconds % 60);
-    return `${mins}m ${secs}s`;
+    return t("duration", { mins: String(mins), secs: String(secs) });
   };
 
   const tabs: {
@@ -170,20 +173,18 @@ export default function AnalyticsPage() {
     label: string;
     icon: React.ComponentType<{ className?: string }>;
   }[] = [
-    { key: "oversigt", label: "Oversigt", icon: BarChart3 },
-    { key: "engagement", label: "Engagement", icon: Users },
-    { key: "adoption", label: "Adoption", icon: TrendingUp },
-    { key: "traffic", label: "Trafik", icon: Globe },
+    { key: "oversigt", label: t("tabs.overview"), icon: BarChart3 },
+    { key: "engagement", label: t("tabs.engagement"), icon: Users },
+    { key: "adoption", label: t("tabs.adoption"), icon: TrendingUp },
+    { key: "traffic", label: t("tabs.traffic"), icon: Globe },
   ];
 
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-semibold text-gray-900">Analytics</h1>
-          <p className="mt-1 text-gray-500 text-sm">
-            Overblik over brugervaekst, engagement og feature-adoption
-          </p>
+          <h1 className="text-2xl font-semibold text-gray-900">{t("title")}</h1>
+          <p className="mt-1 text-gray-500 text-sm">{t("subtitle")}</p>
         </div>
         <RefreshIndicator onRefresh={handleRefresh} />
       </div>
@@ -210,7 +211,9 @@ export default function AnalyticsPage() {
         <div className="space-y-4">
           <div className="rounded-lg border border-gray-200 bg-white">
             <div className="border-b border-gray-200 p-4">
-              <h2 className="font-semibold text-gray-900">Feature Brug</h2>
+              <h2 className="font-semibold text-gray-900">
+                {t("featureUsage.title")}
+              </h2>
             </div>
             <div className="grid gap-4 p-4 md:grid-cols-5">
               {[
@@ -218,31 +221,31 @@ export default function AnalyticsPage() {
                   icon: Timer,
                   color: "amber",
                   value: featureUsage?.activeTimers ?? 0,
-                  label: "Aktive timers",
+                  label: t("featureUsage.activeTimers"),
                 },
                 {
                   icon: Clock,
                   color: "green",
                   value: featureUsage?.activePrepaidPackages ?? 0,
-                  label: "Klippekort",
+                  label: t("featureUsage.prepaidPackages"),
                 },
                 {
                   icon: CreditCard,
                   color: "blue",
                   value: featureUsage?.paidInvoices ?? 0,
-                  label: "Betalte fakturaer",
+                  label: t("featureUsage.paidInvoices"),
                 },
                 {
                   icon: Calendar,
                   color: "purple",
                   value: featureUsage?.calendarConnections ?? 0,
-                  label: "Kalender sync",
+                  label: t("featureUsage.calendarSync"),
                 },
                 {
                   icon: FileText,
                   color: "indigo",
                   value: featureUsage?.extensionUsers ?? 0,
-                  label: "Extension brugere",
+                  label: t("featureUsage.extensionUsers"),
                 },
               ].map(({ icon: Icon, color, value, label }) => (
                 <div
@@ -268,9 +271,7 @@ export default function AnalyticsPage() {
           <div className="rounded-lg border border-gray-200 bg-white">
             <div className="flex items-center gap-2 border-b border-gray-200 p-4">
               <TrendingUp className="h-5 w-5 text-green-500" />
-              <h2 className="font-semibold text-gray-900">
-                Brugervaekst (12 maaneder)
-              </h2>
+              <h2 className="font-semibold text-gray-900">{t("userGrowth")}</h2>
             </div>
             <div className="p-4">
               <AdminChart
@@ -292,7 +293,7 @@ export default function AnalyticsPage() {
             <div className="flex items-center gap-2 border-b border-gray-200 p-4">
               <BarChart3 className="h-5 w-5 text-brand-500" />
               <h2 className="font-semibold text-gray-900">
-                Omsaetning (12 maaneder)
+                {t("revenue.title")}
               </h2>
             </div>
             <div className="p-4">
@@ -307,13 +308,13 @@ export default function AnalyticsPage() {
                 color="blue"
                 height={256}
                 isLoading={loadingRevenue}
-                emptyMessage="Ingen omsaetningsdata endnu"
+                emptyMessage={t("revenue.empty")}
               />
             </div>
             {revenueData && revenueData.length > 0 && (
               <div className="border-t border-gray-200 p-4">
                 <p className="text-sm text-gray-600">
-                  Total omsaetning (12 mdr):{" "}
+                  {t("revenue.total")}{" "}
                   <span className="font-semibold text-gray-900">
                     {formatCurrency(
                       revenueData.reduce(
@@ -335,15 +336,15 @@ export default function AnalyticsPage() {
           <div className="grid gap-4 md:grid-cols-3">
             {[
               {
-                label: "DAU (daglige aktive)",
+                label: t("activeUsers.dau"),
                 value: activeUserCounts?.dau ?? 0,
               },
               {
-                label: "WAU (ugentlige aktive)",
+                label: t("activeUsers.wau"),
                 value: activeUserCounts?.wau ?? 0,
               },
               {
-                label: "MAU (maanedlige aktive)",
+                label: t("activeUsers.mau"),
                 value: activeUserCounts?.mau ?? 0,
               },
             ].map(({ label, value }) => (
@@ -360,7 +361,7 @@ export default function AnalyticsPage() {
           <div className="rounded-lg border border-gray-200 bg-white">
             <div className="border-b border-gray-200 p-4">
               <h2 className="font-semibold text-gray-900">
-                Engagement Leaderboard (30 dage)
+                {t("leaderboard.title")}
               </h2>
             </div>
             <div className="overflow-x-auto">
@@ -376,19 +377,19 @@ export default function AnalyticsPage() {
                         #
                       </th>
                       <th className="px-4 py-3 text-left text-xs font-medium text-gray-500">
-                        Bruger
+                        {t("leaderboard.user")}
                       </th>
                       <th className="px-4 py-3 text-left text-xs font-medium text-gray-500">
-                        Sessions
+                        {t("leaderboard.sessions")}
                       </th>
                       <th className="px-4 py-3 text-left text-xs font-medium text-gray-500">
-                        Tidsposter
+                        {t("leaderboard.timeEntries")}
                       </th>
                       <th className="px-4 py-3 text-left text-xs font-medium text-gray-500">
-                        Opgaver
+                        {t("leaderboard.tasks")}
                       </th>
                       <th className="px-4 py-3 text-left text-xs font-medium text-gray-500">
-                        Score
+                        {t("leaderboard.score")}
                       </th>
                     </tr>
                   </thead>
@@ -431,10 +432,10 @@ export default function AnalyticsPage() {
           <div className="rounded-lg border border-gray-200 bg-white">
             <div className="border-b border-gray-200 p-4">
               <h2 className="font-semibold text-gray-900">
-                Retention Kohorter
+                {t("cohorts.title")}
               </h2>
               <p className="mt-1 text-sm text-gray-500">
-                Brugere der vender tilbage i efterfoelgende maaneder
+                {t("cohorts.description")}
               </p>
             </div>
             <div className="overflow-x-auto p-4">
@@ -447,17 +448,17 @@ export default function AnalyticsPage() {
                   <thead>
                     <tr>
                       <th className="px-3 py-2 text-left text-xs font-medium text-gray-500">
-                        Kohorte
+                        {t("cohorts.cohort")}
                       </th>
                       <th className="px-3 py-2 text-left text-xs font-medium text-gray-500">
-                        Signups
+                        {t("cohorts.signups")}
                       </th>
                       {[1, 2, 3, 4, 5].map((m) => (
                         <th
                           key={`month-header-${m}`}
                           className="px-3 py-2 text-center text-xs font-medium text-gray-500"
                         >
-                          Mdr {m}
+                          {t("cohorts.month", { month: m })}
                         </th>
                       ))}
                     </tr>
@@ -511,9 +512,11 @@ export default function AnalyticsPage() {
         <div className="space-y-4">
           <div className="rounded-lg border border-gray-200 bg-white">
             <div className="border-b border-gray-200 p-4">
-              <h2 className="font-semibold text-gray-900">Onboarding Funnel</h2>
+              <h2 className="font-semibold text-gray-900">
+                {t("funnel.title")}
+              </h2>
               <p className="mt-1 text-sm text-gray-500">
-                Brugerrejse fra signup til foerste faktura
+                {t("funnel.description")}
               </p>
             </div>
             <div className="p-4">
@@ -523,9 +526,11 @@ export default function AnalyticsPage() {
 
           <div className="rounded-lg border border-gray-200 bg-white">
             <div className="border-b border-gray-200 p-4">
-              <h2 className="font-semibold text-gray-900">Feature Adoption</h2>
+              <h2 className="font-semibold text-gray-900">
+                {t("featureAdoption.title")}
+              </h2>
               <p className="mt-1 text-sm text-gray-500">
-                Andel af brugere der har brugt hver feature
+                {t("featureAdoption.description")}
               </p>
             </div>
             <div className="p-4">
@@ -568,8 +573,8 @@ export default function AnalyticsPage() {
         (isConfigured === false ? (
           <div className="rounded-lg border border-amber-200 bg-amber-50 p-6">
             <p className="text-sm text-amber-800">
-              {t("brandFilter.trafficNotConfigured", {
-                brand: t(`brandFilter.${brand ?? "all"}`),
+              {tShell("brandFilter.trafficNotConfigured", {
+                brand: tShell(`brandFilter.${brand ?? "all"}`),
               })}
             </p>
           </div>
@@ -582,20 +587,20 @@ export default function AnalyticsPage() {
                     <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-green-400 opacity-75" />
                     <span className="relative inline-flex h-2 w-2 rounded-full bg-green-500" />
                   </span>
-                  {realtimeVisitors} online nu
+                  {t("traffic.onlineNow", { count: String(realtimeVisitors) })}
                 </span>
               )}
             </div>
 
             <div className="flex gap-2">
-              {(Object.keys(dateRangeLabels) as DateRange[]).map((range) => (
+              {(Object.keys(dateRangeLabelKeys) as DateRange[]).map((range) => (
                 <button
                   key={range}
                   type="button"
                   onClick={() => setDateRange(range)}
                   className={`rounded-lg px-3 py-1.5 text-sm font-medium transition-colors ${dateRange === range ? "bg-brand-600 text-white" : "bg-gray-100 text-gray-700 hover:bg-gray-200"}`}
                 >
-                  {dateRangeLabels[range]}
+                  {t(dateRangeLabelKeys[range])}
                 </button>
               ))}
             </div>
@@ -605,7 +610,7 @@ export default function AnalyticsPage() {
                 <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-red-500" />
                 <div>
                   <h3 className="font-medium text-red-800">
-                    {t("brandFilter.trafficError")}
+                    {tShell("brandFilter.trafficError")}
                   </h3>
                   <p className="mt-1 text-sm text-red-700">
                     {aggregateError.message}
@@ -616,35 +621,35 @@ export default function AnalyticsPage() {
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
               <AdminStatCard
-                label="Unikke besoegende"
+                label={t("traffic.visitors")}
                 value={aggregateStats?.visitors ?? 0}
                 icon={Users}
                 color="blue"
               />
               <AdminStatCard
-                label="Sidevisninger"
+                label={t("traffic.pageviews")}
                 value={aggregateStats?.pageviews ?? 0}
                 icon={MousePointerClick}
                 color="green"
               />
               <AdminStatCard
-                label="Besoeg"
+                label={t("traffic.visits")}
                 value={aggregateStats?.visits ?? 0}
                 icon={TrendingUp}
                 color="purple"
               />
               <AdminStatCard
-                label="Bounce rate"
+                label={t("traffic.bounceRate")}
                 value={aggregateStats ? `${aggregateStats.bounceRate}%` : "0%"}
                 icon={BarChart3}
                 color="amber"
               />
               <AdminStatCard
-                label="Gns. besogstid"
+                label={t("traffic.avgVisit")}
                 value={
                   aggregateStats
                     ? formatDuration(aggregateStats.visitDuration)
-                    : "0m 0s"
+                    : t("duration", { mins: "0", secs: "0" })
                 }
                 icon={Globe}
                 color="rose"
@@ -655,25 +660,25 @@ export default function AnalyticsPage() {
               <div className="flex items-center gap-2 border-b border-gray-200 p-4">
                 <TrendingUp className="h-5 w-5 text-brand-500" />
                 <h2 className="font-semibold text-gray-900">
-                  Besoegende over tid
+                  {t("traffic.visitorsOverTime")}
                 </h2>
               </div>
               <div className="p-4">
                 <AdminChart
                   data={
-                    timeseries?.map((t) => ({
+                    timeseries?.map((point) => ({
                       label:
                         dateRange === "day"
-                          ? t.date.slice(11, 16)
-                          : t.date.slice(5, 10),
-                      value: t.visitors,
-                      displayValue: String(t.visitors),
+                          ? point.date.slice(11, 16)
+                          : point.date.slice(5, 10),
+                      value: point.visitors,
+                      displayValue: String(point.visitors),
                     })) ?? []
                   }
                   color="blue"
                   height={256}
                   isLoading={loadingTimeseries}
-                  emptyMessage="Ingen besoegsdata for denne periode"
+                  emptyMessage={t("traffic.noVisitData")}
                 />
               </div>
             </div>
@@ -681,7 +686,9 @@ export default function AnalyticsPage() {
             <div className="grid gap-4 md:grid-cols-2">
               <div className="rounded-lg border border-gray-200 bg-white">
                 <div className="border-b border-gray-200 p-4">
-                  <h2 className="font-semibold text-gray-900">Top sider</h2>
+                  <h2 className="font-semibold text-gray-900">
+                    {t("traffic.topPages")}
+                  </h2>
                 </div>
                 <div className="p-4">
                   {loadingPages ? (
@@ -708,13 +715,17 @@ export default function AnalyticsPage() {
                       ))}
                     </div>
                   ) : (
-                    <p className="text-sm text-gray-500">Ingen data</p>
+                    <p className="text-sm text-gray-500">
+                      {t("traffic.noData")}
+                    </p>
                   )}
                 </div>
               </div>
               <div className="rounded-lg border border-gray-200 bg-white">
                 <div className="border-b border-gray-200 p-4">
-                  <h2 className="font-semibold text-gray-900">Trafikkilder</h2>
+                  <h2 className="font-semibold text-gray-900">
+                    {t("traffic.sources")}
+                  </h2>
                 </div>
                 <div className="p-4">
                   {loadingSources ? (
@@ -741,7 +752,9 @@ export default function AnalyticsPage() {
                       ))}
                     </div>
                   ) : (
-                    <p className="text-sm text-gray-500">Ingen data</p>
+                    <p className="text-sm text-gray-500">
+                      {t("traffic.noData")}
+                    </p>
                   )}
                 </div>
               </div>
@@ -754,15 +767,15 @@ export default function AnalyticsPage() {
                     <Monitor className="h-5 w-5 text-gray-500" />
                     <h2 className="font-semibold text-gray-900">
                       {deviceDimension === "device"
-                        ? "Enheder"
+                        ? t("traffic.devices")
                         : deviceDimension === "browser"
-                          ? "Browsere"
-                          : "Styresystemer"}
+                          ? t("traffic.browsers")
+                          : t("traffic.operatingSystems")}
                     </h2>
                   </div>
                   <div
                     role="tablist"
-                    aria-label="Skift dimension"
+                    aria-label={t("traffic.switchDimension")}
                     className="flex gap-1"
                   >
                     {(["device", "browser", "os"] as const).map((dim) => (
@@ -775,10 +788,10 @@ export default function AnalyticsPage() {
                         className={`rounded px-2 py-1 text-xs font-medium transition-colors ${deviceDimension === dim ? "bg-brand-100 text-brand-700" : "text-gray-500 hover:text-gray-700"}`}
                       >
                         {dim === "device"
-                          ? "Enhed"
+                          ? t("traffic.device")
                           : dim === "browser"
-                            ? "Browser"
-                            : "OS"}
+                            ? t("traffic.browser")
+                            : t("traffic.os")}
                       </button>
                     ))}
                   </div>
@@ -808,14 +821,18 @@ export default function AnalyticsPage() {
                       ))}
                     </div>
                   ) : (
-                    <p className="text-sm text-gray-500">Ingen data</p>
+                    <p className="text-sm text-gray-500">
+                      {t("traffic.noData")}
+                    </p>
                   )}
                 </div>
               </div>
               <div className="rounded-lg border border-gray-200 bg-white">
                 <div className="flex items-center gap-2 border-b border-gray-200 p-4">
                   <Globe className="h-5 w-5 text-gray-500" />
-                  <h2 className="font-semibold text-gray-900">Lande</h2>
+                  <h2 className="font-semibold text-gray-900">
+                    {t("traffic.countries")}
+                  </h2>
                 </div>
                 <div className="p-4">
                   {loadingCountries ? (
@@ -842,7 +859,9 @@ export default function AnalyticsPage() {
                       ))}
                     </div>
                   ) : (
-                    <p className="text-sm text-gray-500">Ingen data</p>
+                    <p className="text-sm text-gray-500">
+                      {t("traffic.noData")}
+                    </p>
                   )}
                 </div>
               </div>

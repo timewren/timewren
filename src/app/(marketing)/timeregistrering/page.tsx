@@ -10,6 +10,7 @@ export const metadata: Metadata = {
   description:
     "Timeregistrering til freelancere: track tid pr. kunde/projekt, få rapporter og eksportér til fakturering. Start gratis med TimeTrack.",
   openGraph: {
+    images: ["/opengraph-image"],
     title: "Timeregistrering: uden bøvl",
     description:
       "Timeregistrering til freelancere: track tid pr. kunde/projekt, få rapporter og eksportér til fakturering. Start gratis med TimeTrack.",

@@ -1,12 +1,16 @@
 "use client";
 
 import { ChevronLeft, ChevronRight, RotateCcw, Webhook } from "lucide-react";
+import { useLocale, useTranslations } from "next-intl";
 import { useState } from "react";
 import { toast } from "sonner";
 import { InlineSpinner } from "@/components/ui/LoadingScreen";
+import { toIntlLocale } from "@/i18n/format-locale";
 import { trpc } from "@/providers/trpc-provider";
 
 export function WebhookLogs() {
+  const t = useTranslations("adminWebhooks");
+  const locale = toIntlLocale(useLocale());
   const [webhookPage, setWebhookPage] = useState(1);
   const [webhookStatusFilter, setWebhookStatusFilter] = useState<
     "all" | "success" | "failed"
@@ -20,8 +24,8 @@ export function WebhookLogs() {
 
   const replayWebhookMutation = trpc.admin.replayWebhook.useMutation({
     onSuccess: () => {
-      toast.success("Webhook genafspillet");
-      utils.admin.listWebhookDeliveries.invalidate();
+      toast.success(t("deliveries.replayed"));
+      void utils.admin.listWebhookDeliveries.invalidate();
     },
     onError: (error) => toast.error(error.message),
   });
@@ -38,15 +42,15 @@ export function WebhookLogs() {
           }
           className="rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm"
         >
-          <option value="all">Alle statuser</option>
-          <option value="success">Succesfulde</option>
-          <option value="failed">Fejlede</option>
+          <option value="all">{t("filters.allStatuses")}</option>
+          <option value="success">{t("filters.succeeded")}</option>
+          <option value="failed">{t("filters.failed")}</option>
         </select>
         <input
           type="text"
           value={webhookEventFilter}
           onChange={(e) => setWebhookEventFilter(e.target.value)}
-          placeholder="Filtrer efter event type..."
+          placeholder={t("filters.eventType")}
           className="rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm placeholder-gray-400"
         />
       </div>
@@ -61,18 +65,20 @@ export function WebhookLogs() {
             <table className="w-full text-left text-sm">
               <thead>
                 <tr className="border-b border-gray-200">
-                  <th className="px-4 py-2 font-medium text-gray-500">Event</th>
                   <th className="px-4 py-2 font-medium text-gray-500">
-                    Status
+                    {t("columns.event")}
                   </th>
                   <th className="px-4 py-2 font-medium text-gray-500">
-                    Svarkode
+                    {t("columns.status")}
                   </th>
                   <th className="px-4 py-2 font-medium text-gray-500">
-                    Tidspunkt
+                    {t("columns.responseCode")}
                   </th>
                   <th className="px-4 py-2 font-medium text-gray-500">
-                    Handlinger
+                    {t("columns.time")}
+                  </th>
+                  <th className="px-4 py-2 font-medium text-gray-500">
+                    {t("columns.actions")}
                   </th>
                 </tr>
               </thead>
@@ -121,14 +127,16 @@ export function WebhookLogs() {
                               : "bg-red-100 text-red-700"
                           }`}
                         >
-                          {delivery.status === "success" ? "Success" : "Fejlet"}
+                          {delivery.status === "success"
+                            ? t("status.success")
+                            : t("status.failed")}
                         </span>
                       </td>
                       <td className="px-4 py-2 font-mono text-xs text-gray-600">
                         {delivery.response_code ?? "--"}
                       </td>
                       <td className="px-4 py-2 text-xs text-gray-600">
-                        {new Date(delivery.created_at).toLocaleString("da-DK")}
+                        {new Date(delivery.created_at).toLocaleString(locale)}
                       </td>
                       <td className="px-4 py-2">
                         {delivery.status !== "success" && (
@@ -143,7 +151,8 @@ export function WebhookLogs() {
                             disabled={replayWebhookMutation.isPending}
                             className="inline-flex items-center gap-1 rounded-md bg-brand-100 px-2 py-0.5 text-xs font-medium text-brand-700 hover:bg-brand-200 disabled:opacity-50"
                           >
-                            <RotateCcw className="h-3 w-3" /> Genafspil
+                            <RotateCcw className="h-3 w-3" />{" "}
+                            {t("deliveries.replay")}
                           </button>
                         )}
                       </td>
@@ -162,23 +171,25 @@ export function WebhookLogs() {
               return (
                 <div className="rounded-lg border border-gray-200 bg-gray-50 p-4">
                   <h3 className="mb-2 text-sm font-semibold text-gray-900">
-                    Detaljer
+                    {t("deliveries.details")}
                   </h3>
                   <div className="space-y-1 text-xs">
                     <div className="grid grid-cols-[120px_1fr] gap-2">
                       <span className="font-medium text-gray-500">UUID:</span>
                       <span className="font-mono text-gray-900">{d.uuid}</span>
-                      <span className="font-medium text-gray-500">Event:</span>
+                      <span className="font-medium text-gray-500">
+                        {t("deliveries.eventLabel")}
+                      </span>
                       <span className="font-mono text-gray-900">{d.event}</span>
                       <span className="font-medium text-gray-500">URL:</span>
                       <span className="break-all font-mono text-gray-900">
                         {d.url}
                       </span>
                       <span className="font-medium text-gray-500">
-                        Oprettet:
+                        {t("deliveries.created")}
                       </span>
                       <span className="text-gray-900">
-                        {new Date(d.created_at).toLocaleString("da-DK")}
+                        {new Date(d.created_at).toLocaleString(locale)}
                       </span>
                     </div>
                   </div>
@@ -187,7 +198,9 @@ export function WebhookLogs() {
             })()}
 
           <div className="flex items-center justify-between">
-            <p className="text-sm text-gray-500">Side {webhookPage}</p>
+            <p className="text-sm text-gray-500">
+              {t("pagination.page", { page: String(webhookPage) })}
+            </p>
             <div className="flex gap-2">
               <button
                 type="button"
@@ -195,7 +208,7 @@ export function WebhookLogs() {
                 disabled={webhookPage <= 1}
                 className="inline-flex items-center gap-1 rounded-lg border border-gray-200 bg-white px-3 py-1.5 text-sm hover:bg-gray-50 disabled:opacity-50"
               >
-                <ChevronLeft className="h-4 w-4" /> Forrige
+                <ChevronLeft className="h-4 w-4" /> {t("pagination.previous")}
               </button>
               <button
                 type="button"
@@ -203,7 +216,8 @@ export function WebhookLogs() {
                 disabled={webhookDeliveries.data.length < 20}
                 className="inline-flex items-center gap-1 rounded-lg border border-gray-200 bg-white px-3 py-1.5 text-sm hover:bg-gray-50 disabled:opacity-50"
               >
-                Naeste <ChevronRight className="h-4 w-4" />
+                {t("pagination.nextDeliveries")}{" "}
+                <ChevronRight className="h-4 w-4" />
               </button>
             </div>
           </div>
@@ -211,7 +225,7 @@ export function WebhookLogs() {
       ) : (
         <div className="py-12 text-center">
           <Webhook className="mx-auto h-10 w-10 text-gray-300" />
-          <p className="mt-2 text-gray-500">Ingen webhook-leveringer fundet</p>
+          <p className="mt-2 text-gray-500">{t("empty.deliveries")}</p>
         </div>
       )}
     </div>

@@ -30,7 +30,9 @@ import {
 } from "@/lib/db/schema";
 import { sendLowBalanceAlert } from "@/lib/email/prepaid";
 import { assertEntriesEditable } from "@/lib/enterprise/bulk-edit-guard";
+import { lineMoney } from "@/lib/money";
 import { getEffectivePeriodLock } from "@/lib/org/period-lock";
+import { canViewAllOrgTime } from "@/lib/permissions/server";
 import { getClientPortalUrl } from "@/lib/portal/client-url";
 import { isPrepaidBalanceLow } from "@/lib/prepaid/balance";
 import {
@@ -48,6 +50,12 @@ import {
   remainingAfterTotalChange,
   roundPrepaidHours,
 } from "@/lib/prepaid/hours";
+import { inheritedCardSettings } from "@/lib/prepaid/inherited-settings";
+import {
+  carryOverdraftForward,
+  refundCarriedOverdraft,
+  settleOverdraft,
+} from "@/lib/prepaid/overdraft";
 import { renewPackageInTx } from "@/lib/prepaid/renew-package";
 import { computeNextRenewal } from "@/lib/prepaid/renewal";
 import { resolveHidePrepaidValue } from "@/lib/prepaid/usage-view";
@@ -59,6 +67,8 @@ import {
 } from "@/lib/time/billed-lock";
 import { emitWebhookEvent } from "@/lib/webhooks/events";
 import { appCodeError } from "../app-code";
+import { badRequest } from "../errors";
+import { ownedBy } from "../scope";
 import {
   moduleReadProcedure,
   moduleWriteProcedure,
@@ -67,7 +77,11 @@ import {
   subscribedModuleReadProcedure,
   subscribedProcedure,
 } from "../trpc";
-import { assertClientAccess, getAccessibleClientIds } from "./clientAccess";
+import {
+  accessibleClientsFilter,
+  assertClientAccess,
+  getAccessibleClientIds,
+} from "./clientAccess";
 
 export interface DeductHoursOptions {
   packageId: string;
@@ -104,6 +118,8 @@ export interface DeductResult {
   overdraftedHours?: number;
   /** invoice-politik (#93): intet blev trukket — posten forbliver fakturerbar */
   overflowedToInvoice?: boolean;
+  /** Den aftalte overtræks-sats, posten fik ved overflowedToInvoice */
+  overdraftRate?: string | null;
 }
 
 // Lock balances in ID order while allowing foreign-key checks on the card.
@@ -118,11 +134,7 @@ export async function lockPrepaidPackages(
     .where(
       and(
         inArray(prepaidPackages.id, packageIds),
-        scope
-          ? scope.orgId
-            ? eq(prepaidPackages.organizationId, scope.orgId)
-            : eq(prepaidPackages.userId, scope.userId)
-          : undefined,
+        scope ? ownedBy(prepaidPackages, scope) : undefined,
       ),
     )
     .orderBy(prepaidPackages.id)
@@ -161,9 +173,7 @@ export async function deductHoursCore(
   }
 
   // Verify package belongs to user/org with row-level lock
-  const ownershipFilter = orgId
-    ? eq(prepaidPackages.organizationId, orgId)
-    : eq(prepaidPackages.userId, userId);
+  const ownershipFilter = ownedBy(prepaidPackages, { orgId, userId });
 
   const [pkg] = await tx
     .select()
@@ -266,8 +276,14 @@ export async function deductHoursCore(
           })
           .where(eq(timeEntries.id, options.timeEntryId));
       }
+      const settled =
+        remainingHours > 0 && Number(pkg.overdraftHours) > 0
+          ? await settleOverdraft(tx, options.packageId)
+          : undefined;
       return {
-        remainingHours,
+        remainingHours: settled
+          ? Number(settled.remainingHours)
+          : remainingHours,
         totalHours,
         clientId: pkg.clientId,
         packageName: pkg.name,
@@ -275,6 +291,7 @@ export async function deductHoursCore(
         usageId: null,
         hoursDeducted: 0,
         overflowedToInvoice: true,
+        overdraftRate: options.timeEntryId ? pkg.overdraftRate : null,
       };
     }
 
@@ -292,7 +309,7 @@ export async function deductHoursCore(
   const newRemainingHours = roundPrepaidHours(
     Math.max(0, totalHours - newUsedHours),
   );
-  const valueUsed = hoursToDeduct * parseFloat(pkg.hourlyRate || "0");
+  const valueUsed = lineMoney(hoursToDeduct, parseFloat(pkg.hourlyRate || "0"));
 
   // Update package hours
   await tx
@@ -323,6 +340,27 @@ export async function deductHoursCore(
     })
     .returning();
 
+  if (overdrafted > 0) {
+    // Et fornyet kort skylder intet selv: gælden følger med til det nye kort
+    const carried = await carryOverdraftForward(
+      tx,
+      options.packageId,
+      overdrafted,
+    );
+    if (carried > 0) {
+      await tx
+        .update(prepaidPackages)
+        .set({
+          overdraftHours: sql`GREATEST(0, ${prepaidPackages.overdraftHours} - ${carried})`,
+        })
+        .where(eq(prepaidPackages.id, options.packageId));
+    }
+  }
+  const settled =
+    newRemainingHours > 0 && Number(pkg.overdraftHours) > 0
+      ? await settleOverdraft(tx, options.packageId)
+      : undefined;
+
   // Update time entry to mark as prepaid (if timeEntryId provided)
   if (options.timeEntryId) {
     await tx
@@ -335,7 +373,9 @@ export async function deductHoursCore(
   }
 
   return {
-    remainingHours: newRemainingHours,
+    remainingHours: settled
+      ? Number(settled.remainingHours)
+      : newRemainingHours,
     totalHours,
     clientId: pkg.clientId,
     packageName: pkg.name,
@@ -352,18 +392,26 @@ export async function deductHoursCore(
  * reversal semantics (incl. resetting the low-balance alert so it can fire
  * again after the balance went back up) stay identical everywhere.
  * Returns the number of hours restored.
+ *
+ * The restored hours first cover what the card owes. An edit that deducts the
+ * entry again from the SAME card passes `keepOverdraft`, so the entry can use
+ * its own hours before deductHoursCore settles the rest.
  */
 export async function reversePrepaidUsage(
   tx: Parameters<Parameters<typeof import("@/lib/db").db.transaction>[0]>[0],
   timeEntryId: string,
   packageId: string,
+  options: { keepOverdraft?: boolean } = {},
 ): Promise<number> {
   // Lock the package row FIRST so concurrent reversals of the same entry
   // serialize — the usage-read must be atomic with the balance-write
   // (mirrors deductHoursCore). Without this, two overlapping edits could
   // read the same usage rows and double-restore the balance.
-  await tx
-    .select({ id: prepaidPackages.id })
+  const [locked] = await tx
+    .select({
+      id: prepaidPackages.id,
+      overdraftHours: prepaidPackages.overdraftHours,
+    })
     .from(prepaidPackages)
     .where(eq(prepaidPackages.id, packageId))
     .for("no key update");
@@ -404,6 +452,18 @@ export async function reversePrepaidUsage(
   await tx
     .delete(prepaidUsage)
     .where(eq(prepaidUsage.timeEntryId, timeEntryId));
+
+  // Overtræk, kortet ikke længere selv skylder, blev flyttet ved fornyelsen
+  const carriedOverdraft = roundPrepaidHours(
+    totalOverdraft - Number(locked?.overdraftHours ?? 0),
+  );
+  if (carriedOverdraft > 0) {
+    await refundCarriedOverdraft(tx, packageId, carriedOverdraft);
+  }
+  const restored = roundPrepaidHours(totalUsed - totalOverdraft);
+  if (restored > 0 && !options.keepOverdraft) {
+    await settleOverdraft(tx, packageId, restored);
+  }
   return totalUsed;
 }
 
@@ -526,6 +586,18 @@ const prepaidPackageInput = z.object({
 const klippekortSubscribedReadProcedure =
   subscribedModuleReadProcedure("klippekort");
 
+/** Organisationens klippekort inden for medlemmets kundeadgang. */
+async function packageScope(
+  db: typeof DbType,
+  userId: string,
+  orgId: string | null,
+) {
+  return and(
+    ownedBy(prepaidPackages, { orgId, userId }),
+    await accessibleClientsFilter(db, userId, orgId, prepaidPackages.clientId),
+  );
+}
+
 /**
  * Klippekort i scope, filtreret på kundeadgang. Delt af klippekortsiden
  * (`list`, kræver klippekort-adgang) og kortvalget i tidsregistreringen
@@ -541,11 +613,7 @@ async function listPrepaidPackages(
     includeArchived?: boolean;
   },
 ) {
-  const conditions = [
-    orgId
-      ? eq(prepaidPackages.organizationId, orgId)
-      : eq(prepaidPackages.userId, userId),
-  ];
+  const conditions = [ownedBy(prepaidPackages, { orgId, userId })];
 
   if (input?.clientId) {
     conditions.push(eq(prepaidPackages.clientId, input.clientId));
@@ -601,9 +669,10 @@ const assignablePackageProcedure = moduleReadProcedure("klippekort")
   )
   .use(async ({ ctx, input, next }) => {
     const userId = ctx.session.user.id;
-    const ownershipFilter = ctx.orgId
-      ? eq(prepaidPackages.organizationId, ctx.orgId)
-      : eq(prepaidPackages.userId, userId);
+    const ownershipFilter = ownedBy(prepaidPackages, {
+      orgId: ctx.orgId,
+      userId,
+    });
 
     const pkg = await ctx.db.query.prepaidPackages.findFirst({
       where: and(eq(prepaidPackages.id, input.packageId), ownershipFilter),
@@ -683,9 +752,7 @@ function assignableEntriesQuery(
     )
     .where(
       and(
-        orgId
-          ? eq(timeEntries.organizationId, orgId)
-          : eq(timeEntries.userId, ctx.session.user.id),
+        ownedBy(timeEntries, { orgId, userId: ctx.session.user.id }),
         filters.timeEntryIds
           ? inArray(timeEntries.id, filters.timeEntryIds)
           : undefined,
@@ -747,9 +814,7 @@ export const prepaidRouter = router({
     .query(async ({ ctx, input }) => {
       const userId = ctx.session.user.id;
 
-      const scopeFilter = ctx.orgId
-        ? eq(prepaidPackages.organizationId, ctx.orgId)
-        : eq(prepaidPackages.userId, userId);
+      const scopeFilter = await packageScope(ctx.db, userId, ctx.orgId);
       const packages = await ctx.db.query.prepaidPackages.findMany({
         where: and(
           scopeFilter,
@@ -797,9 +862,10 @@ export const prepaidRouter = router({
     )
     .mutation(async ({ ctx, input }) => {
       const userId = ctx.session.user.id;
-      const ownershipFilter = ctx.orgId
-        ? eq(prepaidPackages.organizationId, ctx.orgId)
-        : eq(prepaidPackages.userId, userId);
+      const ownershipFilter = ownedBy(prepaidPackages, {
+        orgId: ctx.orgId,
+        userId,
+      });
 
       const pkg = await ctx.db.query.prepaidPackages.findFirst({
         where: and(eq(prepaidPackages.id, input.packageId), ownershipFilter),
@@ -889,9 +955,7 @@ export const prepaidRouter = router({
         .where(
           and(
             inArray(timeEntries.id, input.timeEntryIds),
-            ctx.orgId
-              ? eq(timeEntries.organizationId, ctx.orgId)
-              : eq(timeEntries.userId, userId),
+            ownedBy(timeEntries, { orgId: ctx.orgId, userId }),
           ),
         );
 
@@ -926,9 +990,7 @@ export const prepaidRouter = router({
 
       const packages = await ctx.db.query.prepaidPackages.findMany({
         where: and(
-          ctx.orgId
-            ? eq(prepaidPackages.organizationId, ctx.orgId)
-            : eq(prepaidPackages.userId, userId),
+          ownedBy(prepaidPackages, { orgId: ctx.orgId, userId }),
           eq(prepaidPackages.clientId, clientId),
           eq(prepaidPackages.isActive, true),
           sql`${prepaidPackages.isArchived} is not true`,
@@ -979,9 +1041,10 @@ export const prepaidRouter = router({
     )
     .mutation(async ({ ctx, input }) => {
       const userId = ctx.session.user.id;
-      const ownershipFilter = ctx.orgId
-        ? eq(prepaidPackages.organizationId, ctx.orgId)
-        : eq(prepaidPackages.userId, userId);
+      const ownershipFilter = ownedBy(prepaidPackages, {
+        orgId: ctx.orgId,
+        userId,
+      });
 
       const pkg = await ctx.db.query.prepaidPackages.findFirst({
         where: and(eq(prepaidPackages.id, input.packageId), ownershipFilter),
@@ -997,9 +1060,7 @@ export const prepaidRouter = router({
 
       const selectedEntriesFilter = and(
         inArray(timeEntries.id, input.timeEntryIds),
-        ctx.orgId
-          ? eq(timeEntries.organizationId, ctx.orgId)
-          : eq(timeEntries.userId, userId),
+        ownedBy(timeEntries, { orgId: ctx.orgId, userId }),
       );
 
       const assign = async (
@@ -1181,9 +1242,7 @@ export const prepaidRouter = router({
       const pkg = await ctx.db.query.prepaidPackages.findFirst({
         where: and(
           eq(prepaidPackages.id, input.id),
-          ctx.orgId
-            ? eq(prepaidPackages.organizationId, ctx.orgId)
-            : eq(prepaidPackages.userId, userId),
+          ownedBy(prepaidPackages, { orgId: ctx.orgId, userId }),
         ),
         with: {
           client: true,
@@ -1191,6 +1250,8 @@ export const prepaidRouter = router({
             orderBy: [desc(prepaidUsage.createdAt)],
             with: {
               timeEntry: {
+                // Kostprisen er kun for administratorer (memberRates).
+                columns: { costRate: false },
                 with: {
                   project: true,
                 },
@@ -1222,7 +1283,22 @@ export const prepaidRouter = router({
         viewer?.hidePrepaidValue,
       );
 
-      return { ...pkg, hideValue };
+      // Kollegers timepris og noter følger adgangen til hele holdets tid.
+      const seesAllTime = await canViewAllOrgTime(ctx.db, ctx.orgId, userId);
+      const usageHistory = pkg.usageHistory.map((usage) =>
+        !usage.timeEntry || seesAllTime || usage.timeEntry.userId === userId
+          ? usage
+          : {
+              ...usage,
+              timeEntry: {
+                ...usage.timeEntry,
+                billableRate: null,
+                notes: null,
+              },
+            },
+      );
+
+      return { ...pkg, usageHistory, hideValue };
     }),
 
   // Create prepaid package
@@ -1345,9 +1421,10 @@ export const prepaidRouter = router({
     )
     .mutation(async ({ ctx, input }) => {
       const userId = ctx.session.user.id;
-      const ownershipFilter = ctx.orgId
-        ? eq(prepaidPackages.organizationId, ctx.orgId)
-        : eq(prepaidPackages.userId, userId);
+      const ownershipFilter = ownedBy(prepaidPackages, {
+        orgId: ctx.orgId,
+        userId,
+      });
 
       const pkg = await ctx.db.query.prepaidPackages.findFirst({
         where: and(eq(prepaidPackages.id, input.packageId), ownershipFilter),
@@ -1415,9 +1492,7 @@ export const prepaidRouter = router({
         where: and(
           eq(clients.isDemoData, false),
           eq(clients.id, input.clientId),
-          ctx.orgId
-            ? eq(clients.organizationId, ctx.orgId)
-            : eq(clients.userId, userId),
+          ownedBy(clients, { orgId: ctx.orgId, userId }),
         ),
       });
 
@@ -1427,8 +1502,9 @@ export const prepaidRouter = router({
           message: await tr("serverErrors", "common.clientNotFound"),
         });
       }
+      await assertClientAccess(ctx.db, userId, ctx.orgId, client.id);
 
-      const totalValue = input.totalHours * input.hourlyRate;
+      const totalValue = lineMoney(input.totalHours, input.hourlyRate);
 
       const [newPackage] = await ctx.db
         .insert(prepaidPackages)
@@ -1486,9 +1562,7 @@ export const prepaidRouter = router({
       const userId = ctx.session.user.id;
 
       // Use transaction with FOR UPDATE to prevent race with concurrent deductions
-      const ownershipFilter = ctx.orgId
-        ? eq(prepaidPackages.organizationId, ctx.orgId)
-        : eq(prepaidPackages.userId, userId);
+      const ownershipFilter = await packageScope(ctx.db, userId, ctx.orgId);
       const updatedPackage = await ctx.db.transaction(async (tx) => {
         const [existingPackage] = await tx
           .select()
@@ -1511,9 +1585,7 @@ export const prepaidRouter = router({
             where: and(
               eq(clients.id, input.data.clientId),
               eq(clients.isDemoData, false),
-              ctx.orgId
-                ? eq(clients.organizationId, ctx.orgId)
-                : eq(clients.userId, userId),
+              ownedBy(clients, { orgId: ctx.orgId, userId }),
             ),
             columns: { id: true },
           });
@@ -1523,6 +1595,7 @@ export const prepaidRouter = router({
               message: await tr("serverErrors", "common.clientNotFound"),
             });
           }
+          await assertClientAccess(tx, userId, ctx.orgId, newClient.id);
         }
 
         // Calculate new remaining hours if total hours changed. En total
@@ -1543,7 +1616,10 @@ export const prepaidRouter = router({
             }),
           });
         }
-        const totalValue = input.data.totalHours * input.data.hourlyRate;
+        const totalValue = lineMoney(
+          input.data.totalHours,
+          input.data.hourlyRate,
+        );
 
         const [updated] = await tx
           .update(prepaidPackages)
@@ -1578,7 +1654,7 @@ export const prepaidRouter = router({
           .where(eq(prepaidPackages.id, input.id))
           .returning();
 
-        return updated;
+        return (await settleOverdraft(tx, input.id)) ?? updated;
       });
 
       emitWebhookEvent({
@@ -1605,9 +1681,7 @@ export const prepaidRouter = router({
     .mutation(async ({ ctx, input }) => {
       const userId = ctx.session.user.id;
 
-      const ownershipFilter = ctx.orgId
-        ? eq(prepaidPackages.organizationId, ctx.orgId)
-        : eq(prepaidPackages.userId, userId);
+      const ownershipFilter = await packageScope(ctx.db, userId, ctx.orgId);
       const updatedPackage = await ctx.db.transaction(async (tx) => {
         const [pkg] = await tx
           .select()
@@ -1622,10 +1696,18 @@ export const prepaidRouter = router({
           });
         }
 
+        // Timer på et udløbet kort kan ikke bruges, og cronen lukker det igen.
+        if (isPrepaidExpired(pkg.expiryDate)) {
+          throw badRequest(await tr("serverErrors", "prepaid.topUpExpired"));
+        }
+
         const newTotal = parseFloat(pkg.totalHours || "0") + input.hours;
         const newRemaining =
           parseFloat(pkg.remainingHours || "0") + input.hours;
-        const newTotalValue = newTotal * parseFloat(pkg.hourlyRate || "0");
+        const newTotalValue = lineMoney(
+          newTotal,
+          parseFloat(pkg.hourlyRate || "0"),
+        );
 
         const [updated] = await tx
           .update(prepaidPackages)
@@ -1639,7 +1721,7 @@ export const prepaidRouter = router({
           .where(eq(prepaidPackages.id, input.packageId))
           .returning();
 
-        return updated;
+        return (await settleOverdraft(tx, input.packageId)) ?? updated;
       });
 
       return updatedPackage;
@@ -1652,9 +1734,7 @@ export const prepaidRouter = router({
     .input(z.object({ id: z.string().uuid(), hidden: z.boolean() }))
     .mutation(async ({ ctx, input }) => {
       const userId = ctx.session.user.id;
-      const ownershipFilter = ctx.orgId
-        ? eq(prepaidPackages.organizationId, ctx.orgId)
-        : eq(prepaidPackages.userId, userId);
+      const ownershipFilter = await packageScope(ctx.db, userId, ctx.orgId);
       const [updated] = await ctx.db
         .update(prepaidPackages)
         .set({ hiddenFromPortal: input.hidden })
@@ -1679,9 +1759,7 @@ export const prepaidRouter = router({
       const userId = ctx.session.user.id;
 
       // Use transaction with FOR UPDATE to prevent race with concurrent deductions
-      const ownershipFilter = ctx.orgId
-        ? eq(prepaidPackages.organizationId, ctx.orgId)
-        : eq(prepaidPackages.userId, userId);
+      const ownershipFilter = await packageScope(ctx.db, userId, ctx.orgId);
       const updatedPackage = await ctx.db.transaction(async (tx) => {
         const [existingPackage] = await tx
           .select()
@@ -1716,9 +1794,7 @@ export const prepaidRouter = router({
     .mutation(async ({ ctx, input }) => {
       const userId = ctx.session.user.id;
 
-      const ownershipFilter = ctx.orgId
-        ? eq(prepaidPackages.organizationId, ctx.orgId)
-        : eq(prepaidPackages.userId, userId);
+      const ownershipFilter = await packageScope(ctx.db, userId, ctx.orgId);
       const existingPackage = await ctx.db.query.prepaidPackages.findFirst({
         where: and(eq(prepaidPackages.id, input.id), ownershipFilter),
         with: {
@@ -1758,9 +1834,7 @@ export const prepaidRouter = router({
     .mutation(async ({ ctx, input }) => {
       const userId = ctx.session.user.id;
 
-      const ownershipFilter = ctx.orgId
-        ? eq(prepaidPackages.organizationId, ctx.orgId)
-        : eq(prepaidPackages.userId, userId);
+      const ownershipFilter = await packageScope(ctx.db, userId, ctx.orgId);
       const existingPackage = await ctx.db.query.prepaidPackages.findFirst({
         where: and(eq(prepaidPackages.id, input.id), ownershipFilter),
       });
@@ -1799,9 +1873,7 @@ export const prepaidRouter = router({
     .query(async ({ ctx, input }) => {
       const userId = ctx.session.user.id;
       const conditions = [
-        ctx.orgId
-          ? eq(prepaidPackages.organizationId, ctx.orgId)
-          : eq(prepaidPackages.userId, userId),
+        await packageScope(ctx.db, userId, ctx.orgId),
         eq(prepaidPackages.isActive, true),
       ];
 
@@ -1841,9 +1913,7 @@ export const prepaidRouter = router({
       const entry = await ctx.db.query.timeEntries.findFirst({
         where: and(
           eq(timeEntries.id, input.timeEntryId),
-          ctx.orgId
-            ? eq(timeEntries.organizationId, ctx.orgId)
-            : eq(timeEntries.userId, userId),
+          ownedBy(timeEntries, { orgId: ctx.orgId, userId }),
         ),
         columns: {
           isBilled: true,
@@ -1873,6 +1943,24 @@ export const prepaidRouter = router({
 
       // Use transaction with shared core logic
       const result = await ctx.db.transaction(async (tx) => {
+        // Et gentaget kald må ikke trække posten to gange. Kortet låses før
+        // posten, som alle andre steder.
+        await lockPrepaidPackages(tx, [input.packageId], {
+          userId,
+          orgId: ctx.orgId,
+        });
+        await tx
+          .select({ id: timeEntries.id })
+          .from(timeEntries)
+          .where(eq(timeEntries.id, input.timeEntryId))
+          .for("update");
+        const existing = await tx.query.prepaidUsage.findFirst({
+          where: eq(prepaidUsage.timeEntryId, input.timeEntryId),
+          columns: { id: true },
+        });
+        if (existing) {
+          throw badRequest(await tr("serverErrors", "prepaid.alreadyDeducted"));
+        }
         return deductHoursCore(tx, userId, ctx.orgId, {
           packageId: input.packageId,
           hours: input.hours,
@@ -1940,9 +2028,7 @@ export const prepaidRouter = router({
     // Fetch all non-archived packages with client and usage history
     const packages = await ctx.db.query.prepaidPackages.findMany({
       where: and(
-        ctx.orgId
-          ? eq(prepaidPackages.organizationId, ctx.orgId)
-          : eq(prepaidPackages.userId, userId),
+        await packageScope(ctx.db, userId, ctx.orgId),
         ne(prepaidPackages.isArchived, true),
       ),
       with: {
@@ -2082,9 +2168,7 @@ export const prepaidRouter = router({
 
     const packages = await ctx.db.query.prepaidPackages.findMany({
       where: and(
-        ctx.orgId
-          ? eq(prepaidPackages.organizationId, ctx.orgId)
-          : eq(prepaidPackages.userId, userId),
+        await packageScope(ctx.db, userId, ctx.orgId),
         eq(prepaidPackages.isActive, true),
       ),
       with: {
@@ -2146,9 +2230,7 @@ export const prepaidRouter = router({
       const source = await ctx.db.query.prepaidPackages.findFirst({
         where: and(
           eq(prepaidPackages.id, input.id),
-          orgId
-            ? eq(prepaidPackages.organizationId, orgId)
-            : eq(prepaidPackages.userId, userId),
+          await packageScope(ctx.db, userId, orgId),
         ),
       });
 
@@ -2178,11 +2260,7 @@ export const prepaidRouter = router({
           ),
           isActive: true,
           isArchived: false,
-          description: source.description,
-          clipSizeMinutes: source.clipSizeMinutes,
-          // Kopien skal arve auto-træk: ellers får en duplikeret kopi af et
-          // kort med auto-træk slået FRA kolonnens default (true) tilbage.
-          autoDeduct: source.autoDeduct ?? true,
+          ...inheritedCardSettings(source),
         })
         .returning();
 
@@ -2193,9 +2271,7 @@ export const prepaidRouter = router({
 
   listTemplates: klippekortSubscribedReadProcedure.query(async ({ ctx }) => {
     const userId = ctx.session.user.id;
-    const scopeFilter = ctx.orgId
-      ? eq(prepaidTemplates.organizationId, ctx.orgId)
-      : eq(prepaidTemplates.userId, userId);
+    const scopeFilter = ownedBy(prepaidTemplates, { orgId: ctx.orgId, userId });
     return ctx.db.query.prepaidTemplates.findMany({
       where: scopeFilter,
       orderBy: [desc(prepaidTemplates.createdAt)],
@@ -2236,9 +2312,10 @@ export const prepaidRouter = router({
     .mutation(async ({ ctx, input }) => {
       const userId = ctx.session.user.id;
 
-      const ownershipFilter = ctx.orgId
-        ? eq(prepaidTemplates.organizationId, ctx.orgId)
-        : eq(prepaidTemplates.userId, userId);
+      const ownershipFilter = ownedBy(prepaidTemplates, {
+        orgId: ctx.orgId,
+        userId,
+      });
 
       const template = await ctx.db.query.prepaidTemplates.findFirst({
         where: and(eq(prepaidTemplates.id, input.id), ownershipFilter),

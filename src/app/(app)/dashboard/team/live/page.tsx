@@ -49,7 +49,7 @@ export default function TeamLivePage() {
   );
 
   useTeamRealtime(() => {
-    utils.team.liveTimers.invalidate();
+    void utils.team.liveTimers.invalidate();
   });
 
   // Tick once per second so running timers count up live.

@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { and, asc, eq, inArray, lt, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import {
@@ -6,8 +7,13 @@ import {
   webhookDeliveries,
 } from "@/lib/db/schema";
 import { isDemoMode, logDemoSuppressed } from "@/lib/demo/demo-mode";
+import { createPinnedFetch } from "@/lib/utils/pinned-fetch";
 import { validateUrlForSSRF } from "@/lib/utils/ssrf-protection";
 import { signWebhookPayload } from "./signing";
+
+// Forbinder kun til den adresse, der er kontrolleret. Svaret læses med sit eget
+// loft (readBoundedBody), så et langt svar stadig tæller som leveret.
+const webhookFetch = createPinnedFetch(undefined, Number.POSITIVE_INFINITY);
 
 interface WebhookPayload {
   event: WebhookEventType;
@@ -102,6 +108,8 @@ async function readBoundedBody(
 async function deliverWebhook(
   webhook: typeof outgoingWebhooks.$inferSelect,
   payload: WebhookPayload,
+  /** The delivery's row id: the same for every attempt. */
+  deliveryId: string,
   attemptNumber: number = 1,
 ): Promise<{
   success: boolean;
@@ -153,13 +161,14 @@ async function deliverWebhook(
   const timeoutId = setTimeout(() => controller.abort(), webhook.timeoutMs);
 
   try {
-    const response = await fetch(webhook.url, {
+    const response = await webhookFetch(webhook.url, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
         "X-Webhook-Signature": signature,
         "X-Webhook-Event": payload.event,
         "X-Webhook-Timestamp": payload.timestamp,
+        "X-Webhook-Delivery-Id": deliveryId,
         "X-Webhook-Delivery-Attempt": String(attemptNumber),
         "User-Agent": "TimeTrack-Webhooks/1.0",
       },
@@ -310,11 +319,13 @@ export async function triggerWebhooks(
 
   // Deliver to each webhook
   for (const webhook of matchingWebhooks) {
-    const deliveryResult = await deliverWebhook(webhook, payload);
+    const deliveryId = randomUUID();
+    const deliveryResult = await deliverWebhook(webhook, payload, deliveryId);
 
     // Create delivery record
     // Status flow: pending_retry -> success OR pending_retry -> failed (max retries)
     await db.insert(webhookDeliveries).values({
+      id: deliveryId,
       webhookId: webhook.id,
       eventType,
       eventId,
@@ -466,6 +477,7 @@ export async function retryFailedWebhooks(): Promise<{
     const deliveryResult = await deliverWebhook(
       delivery.webhook,
       payload,
+      delivery.id,
       nextAttempt,
     );
 
@@ -570,7 +582,7 @@ export async function testWebhook(
     },
   };
 
-  return deliverWebhook(webhook, testPayload);
+  return deliverWebhook(webhook, testPayload, randomUUID());
 }
 
 /**

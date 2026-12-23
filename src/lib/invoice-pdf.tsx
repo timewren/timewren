@@ -11,6 +11,56 @@ import {
 } from "@/lib/db/schema";
 import { DEMO_CURRENCY, demoCurrencyForEmail } from "@/lib/demo/demo-mode";
 import { getOrgRegion } from "@/lib/org/region.server";
+import { withInlineLogo } from "@/lib/pdf/logo";
+
+/**
+ * The settings an invoice is calculated with: sender, template and account
+ * currency. Shared by the PDF and by the values stored at issue.
+ */
+export async function loadInvoiceSettings(
+  db: Pick<typeof defaultDb, "select" | "query">,
+  scope: {
+    userId: string;
+    organizationId: string | null;
+    templateId?: string | null;
+  },
+) {
+  const { userId, organizationId, templateId } = scope;
+  const [user, companyProfile, template] = await Promise.all([
+    db.query.users.findFirst({
+      where: eq(users.id, userId),
+    }),
+    // The company profile follows the invoice's org (not the caller) so the
+    // client sees the same sender identity regardless of which member sends.
+    db.query.companyProfiles.findFirst({
+      where: organizationId
+        ? eq(companyProfiles.organizationId, organizationId)
+        : eq(companyProfiles.userId, userId),
+    }),
+    db.query.invoiceTemplates.findFirst({
+      // Fakturaens egen template foretraekkes (#201); ellers default
+      where: and(
+        organizationId
+          ? eq(invoiceTemplates.organizationId, organizationId)
+          : eq(invoiceTemplates.userId, userId),
+        templateId
+          ? eq(invoiceTemplates.id, templateId)
+          : eq(invoiceTemplates.isDefault, true),
+      ),
+    }),
+  ]);
+  const demoCurrency = demoCurrencyForEmail(user?.email);
+  // Uden for demoen: fakturaens organisations valuta (fund 19). DKK giver
+  // undefined som før, så skabelonens valuta stadig gælder.
+  const orgCurrency = (await getOrgRegion(db, organizationId)).currency;
+  const currency =
+    demoCurrency === DEMO_CURRENCY
+      ? demoCurrency
+      : orgCurrency !== "DKK"
+        ? orgCurrency
+        : undefined;
+  return { user, companyProfile, template, currency };
+}
 
 // Shared data-loading for invoice PDFs so the downloaded and the emailed PDF
 // always render identically (VAT, logo, bank info, invoice lines). Both the
@@ -56,29 +106,16 @@ export async function buildInvoicePdfProps({
     : invoice.client;
   if (!client) return null;
 
-  const [user, companyProfile, defaultTemplate] = await Promise.all([
-    db.query.users.findFirst({
-      where: eq(users.id, userId),
-    }),
-    // The company profile follows the invoice's org (not the caller) so the
-    // client sees the same sender identity regardless of which member sends.
-    db.query.companyProfiles.findFirst({
-      where: invoice.organizationId
-        ? eq(companyProfiles.organizationId, invoice.organizationId)
-        : eq(companyProfiles.userId, userId),
-    }),
-    db.query.invoiceTemplates.findFirst({
-      // Fakturaens egen template foretraekkes (#201); ellers default
-      where: and(
-        invoice.organizationId
-          ? eq(invoiceTemplates.organizationId, invoice.organizationId)
-          : eq(invoiceTemplates.userId, userId),
-        invoice.templateId
-          ? eq(invoiceTemplates.id, invoice.templateId)
-          : eq(invoiceTemplates.isDefault, true),
-      ),
-    }),
-  ]);
+  const {
+    user,
+    companyProfile,
+    template: defaultTemplate,
+    currency,
+  } = await loadInvoiceSettings(db, {
+    userId,
+    organizationId: invoice.organizationId,
+    templateId: invoice.templateId,
+  });
 
   if (!user) return null;
 
@@ -96,18 +133,8 @@ export async function buildInvoicePdfProps({
     relatedInvoiceNumber = related?.invoiceNumber ?? null;
   }
 
-  const demoCurrency = demoCurrencyForEmail(user.email);
-  // Uden for demoen: fakturaens organisations valuta (fund 19). DKK giver
-  // undefined som før, så skabelonens valuta stadig gælder.
-  const orgCurrency = (await getOrgRegion(db, invoice.organizationId)).currency;
-
   const pdfProps = {
-    currency:
-      demoCurrency === DEMO_CURRENCY
-        ? demoCurrency
-        : orgCurrency !== "DKK"
-          ? orgCurrency
-          : undefined,
+    currency,
     // Fakturaens sprog: afsenderens (der er intet kunde- eller organisationssprog
     // i datamodellen). InvoicePDF/InvoiceDocument oversætter efter dette sprog.
     locale: user.locale ?? undefined,
@@ -132,6 +159,9 @@ export async function buildInvoicePdfProps({
       // Fakturaens egen, fastfrosne momsbehandling (#1359), ikke kundens
       // aktuelle: en udstedt faktura må aldrig skifte beløb.
       vatTreatment: invoice.vatTreatment,
+      issuedVatRate: invoice.issuedVatRate,
+      issuedCurrency: invoice.issuedCurrency,
+      issuedVatRegistered: invoice.issuedVatRegistered,
       lines: sortedLines.map((line) => ({
         description: line.description,
         quantity: line.quantity,
@@ -212,5 +242,6 @@ export async function renderInvoicePdfBuffer(
     const { renderInvoicePdfTakumi } = await import("@/lib/pdf/render-invoice");
     return renderInvoicePdfTakumi(pdfProps);
   }
-  return renderToBuffer(<InvoicePDF {...pdfProps} />);
+  // react-pdf henter selv en billedadresse, så logoet skal være sat ind først
+  return renderToBuffer(<InvoicePDF {...(await withInlineLogo(pdfProps))} />);
 }

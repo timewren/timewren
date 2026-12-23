@@ -34,10 +34,7 @@
   "countPrepaid": "Bonos de horas",
   "deletionTitle": "Eliminación de datos",
   "deletionText": "Puedes eliminar tu cuenta y todos los datos asociados desde <link>Ajustes</link>, en «Zona de peligro».",
-  "retentionNote": "<b>Nota:</b> Según la ley danesa de contabilidad (Bogføringsloven), ciertos datos contables (facturas y registros de tiempo asociados) deben conservarse al menos 5 años. Estos datos se anonimizarán tras eliminar la cuenta.",
   "deletionHow": "Al eliminar una cuenta, los datos se tratan así:",
   "deletionProfile": "El perfil y los datos de acceso se eliminan de inmediato",
-  "deletionClients": "Los clientes, proyectos y tareas se eliminan en un plazo de 30 días",
-  "deletionInvoices": "Las facturas y los registros de tiempo asociados se anonimizan y se conservan 5 años",
   "policyLink": "Lee nuestra política completa de RGPD →"
 }

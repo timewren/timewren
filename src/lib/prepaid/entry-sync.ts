@@ -87,7 +87,9 @@ export async function reconcilePrepaidAfterEdit(
   if (!decision.needsReconcile) return { patch: null, deduction: null };
 
   if (oldPackageId) {
-    await deps.reverse(tx, entry.id, oldPackageId);
+    await deps.reverse(tx, entry.id, oldPackageId, {
+      keepOverdraft: decision.targetPackageId === oldPackageId,
+    });
   }
   if (!decision.targetPackageId) {
     return {

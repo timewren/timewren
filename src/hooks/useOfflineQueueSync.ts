@@ -7,10 +7,10 @@ import { toIntlLocale } from "@/i18n/format-locale";
 import { sharedT } from "@/i18n/shared-text";
 import { currentSyncLocale } from "@/i18n/sync-text";
 import { useSession } from "@/lib/auth-client";
-import { toLocalDateStr } from "@/lib/format";
+import { localSessionEntry } from "@/lib/offline/local-session-entry";
 import {
-  type CreateEntryInput,
   clipEntry,
+  MAX_DELAY_MS,
   nextWakeupAt,
   OFFLINE_QUEUE_DRAINED_EVENT,
   pendingCount,
@@ -29,13 +29,13 @@ import {
 import { trpc } from "@/providers/trpc-provider";
 import {
   discardCancelledStart,
+  isQueueItemKey,
   newOpId,
   OFFLINE_QUEUE_STORAGE_KEY,
   useOfflineQueueStore,
 } from "@/stores/offlineQueueStore";
+import { yieldToPausedTimer } from "@/stores/pausedStartStore";
 import { useTimerStore } from "@/stores/timerStore";
-
-const MAX_WAKEUP_MS = 2 * 60_000;
 
 function clock(ms: number): string {
   return new Date(ms).toLocaleTimeString(toIntlLocale(currentSyncLocale()), {
@@ -55,6 +55,17 @@ function resolveLocalConflict(event: DrainEvent) {
   if (event.item.kind !== "timer.start") return;
   const sessionStart = event.item.payload.sessionStartTime;
   const local = useTimerStore.getState();
+  if (event.paused) {
+    if (local.sessionStartTime === sessionStart) {
+      yieldToPausedTimer(event.paused, event.version);
+    } else {
+      // Stoppet offline: stoppet i køen gemmer tiden.
+      toast.warning(sharedT("sharedLabels", "offlineSync.pausedStopSaved"), {
+        duration: 12_000,
+      });
+    }
+    return;
+  }
   if (local.sessionStartTime !== sessionStart) {
     // Sessionen blev stoppet offline — stoppet i køen er allerede klippet.
     toast.warning(
@@ -67,20 +78,11 @@ function resolveLocalConflict(event: DrainEvent) {
   }
 
   const end = Math.min(Date.now(), event.otherStart ?? Date.now());
-  const full: CreateEntryInput = {
-    projectId: local.projectId || undefined,
-    clientId: !local.projectId ? local.clientId || undefined : undefined,
-    description:
-      local.description ||
-      sharedT("sharedLabels", "offlineSync.defaultDescription"),
-    hours: Math.max(0.01, local.elapsedTime / 3600),
-    date: toLocalDateStr(new Date(sessionStart)),
-    startTime: new Date(sessionStart).toISOString(),
-    endTime: new Date(Date.now()).toISOString(),
-    taskId: local.taskId || undefined,
-    fromTimer: true,
-  };
-  const entry = clipEntry(full, sessionStart, end);
+  const entry = clipEntry(
+    localSessionEntry(local, sessionStart),
+    sessionStart,
+    end,
+  );
   local.resetTimer();
   if (entry) {
     useOfflineQueueStore
@@ -107,6 +109,10 @@ function reportEvents(events: DrainEvent[]) {
   for (const event of events) {
     if (event.type === "start_conflict") {
       resolveLocalConflict(event);
+    } else if (event.type === "state_superseded") {
+      toast.info(sharedT("sharedLabels", "offlineSync.stateSuperseded"), {
+        duration: 10_000,
+      });
     } else if (event.type === "stopped_elsewhere") {
       toast.info(sharedT("sharedLabels", "offlineSync.stoppedElsewhere"), {
         duration: 10_000,
@@ -174,9 +180,14 @@ export function useOfflineQueueSync() {
             isFreshStart: true,
             isAdoption: false,
             clientOpId: p.clientOpId,
+            // Ældre elementer: uden tidligere tid er det en ny session.
+            refusePaused: p.refusePaused ?? p.baseSeconds === 0,
+            discardsSessionId: p.discardsSessionId,
           },
           opts,
         ) as ReturnType<ReplayApi["syncStart"]>,
+      syncState: (input) =>
+        utils.client.timerSync.sync.mutate({ ...input, source: "web" }, opts),
       getTimerState: () =>
         utils.client.timerSync.getStateWithVersion.query(undefined, opts),
       claimForStop: (expectedVersion, sessionId) =>
@@ -184,8 +195,13 @@ export function useOfflineQueueSync() {
           { expectedVersion, source: "web", sessionId },
           opts,
         ),
-      confirmStop: (version, sessionId) =>
+      confirmStop: (version, sessionId, stopId) =>
         utils.client.timerSync.confirmStop.mutate(
+          { version, source: "web", sessionId, stopId },
+          opts,
+        ),
+      cancelStop: (version, sessionId) =>
+        utils.client.timerSync.cancelStop.mutate(
           { version, source: "web", sessionId },
           opts,
         ),
@@ -204,6 +220,7 @@ export function useOfflineQueueSync() {
     const run = async () => {
       // En anden fane kan have ændret køen — læs den friske kopi først.
       await useOfflineQueueStore.persist.rehydrate();
+      useOfflineQueueStore.getState().reloadItems();
       const s = useOfflineQueueStore.getState();
       if (pendingCount(s.items) === 0 || !api.current) return;
       s.setSyncing(true);
@@ -211,7 +228,10 @@ export function useOfflineQueueSync() {
         const result = await drainQueue(
           {
             discardCancelledStart,
-            getItems: () => useOfflineQueueStore.getState().items,
+            getItems: () => {
+              useOfflineQueueStore.getState().reloadItems();
+              return useOfflineQueueStore.getState().items;
+            },
             setItems: (next) => useOfflineQueueStore.getState().setItems(next),
             setInFlight: (opId) =>
               useOfflineQueueStore.getState().setInFlight(opId),
@@ -251,6 +271,11 @@ export function useOfflineQueueSync() {
     }
   }, [userId, queryClient]);
 
+  // Logget ind (igen): prøv straks i stedet for at vente på næste forsøg.
+  useEffect(() => {
+    if (userId) useOfflineQueueStore.getState().retryNow();
+  }, [userId]);
+
   // Online/offline fra browseren.
   useEffect(() => {
     const update = () => {
@@ -258,11 +283,15 @@ export function useOfflineQueueSync() {
       useOfflineQueueStore.getState().setOnline(online);
       if (online) void drain();
     };
+    const onOnline = () => {
+      useOfflineQueueStore.getState().retryNow();
+      update();
+    };
     update();
-    window.addEventListener("online", update);
+    window.addEventListener("online", onOnline);
     window.addEventListener("offline", update);
     return () => {
-      window.removeEventListener("online", update);
+      window.removeEventListener("online", onOnline);
       window.removeEventListener("offline", update);
     };
   }, [drain]);
@@ -270,8 +299,10 @@ export function useOfflineQueueSync() {
   // En anden fane lagde noget i køen.
   useEffect(() => {
     const onStorage = (e: StorageEvent) => {
-      if (e.key === useOfflineQueueStore.persist.getOptions().name) {
+      if (e.key === OFFLINE_QUEUE_STORAGE_KEY) {
         void useOfflineQueueStore.persist.rehydrate();
+      } else if (isQueueItemKey(e.key)) {
+        useOfflineQueueStore.getState().reloadItems();
       }
     };
     window.addEventListener("storage", onStorage);
@@ -288,7 +319,10 @@ export function useOfflineQueueSync() {
     if (!isOnline) return;
     const wakeupAt = nextWakeupAt(items, Date.now());
     if (wakeupAt === null) return;
-    const delay = Math.min(Math.max(wakeupAt - Date.now(), 0), MAX_WAKEUP_MS);
+    // Lidt efter tidspunktet: en timer, der fyrer et millisekund for tidligt,
+    // finder intet at sende og bliver ikke sat igen.
+    const delay =
+      Math.min(Math.max(wakeupAt - Date.now(), 0), MAX_DELAY_MS) + 50;
     const timer = setTimeout(() => void drain(), delay);
     return () => clearTimeout(timer);
   }, [items, isOnline, drain]);

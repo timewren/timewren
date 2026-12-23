@@ -155,13 +155,13 @@ function DayDetailRow({
                   <span key={i} className="inline-flex items-center gap-2">
                     {iv.hasTimestamps && iv.start && iv.end ? (
                       <span className="whitespace-nowrap text-gray-700 dark:text-gray-300">
-                        <span className="tabular-nums text-gray-900 dark:text-white">
+                        <span className="text-gray-900 dark:text-white">
                           {formatTime(iv.start, intlLocale)}–
                           {formatTime(iv.end, intlLocale)}
                         </span>
                         {iv.synthetic && (
                           <span
-                            className="cursor-help text-amber-500"
+                            className="cursor-help text-amber-700 dark:text-amber-400"
                             title={t("timerSyntheticNote")}
                           >
                             *
@@ -184,7 +184,7 @@ function DayDetailRow({
                       </span>
                     )}
                     {gapAfter.has(i) && (
-                      <span className="whitespace-nowrap text-gray-400 dark:text-gray-500 italic">
+                      <span className="whitespace-nowrap text-tt-graa italic">
                         · {formatPause(gapAfter.get(i) as number)} ·
                       </span>
                     )}
@@ -196,8 +196,9 @@ function DayDetailRow({
         );
       })}
       {hasSyntheticIntervals && (
-        <p className="text-[11px] text-gray-400 dark:text-gray-500">
-          <span className="text-amber-500">*</span> {t("timerSyntheticNote")}.
+        <p className="text-[11px] text-tt-graa">
+          <span className="text-amber-700 dark:text-amber-400">*</span>{" "}
+          {t("timerSyntheticNote")}.
         </p>
       )}
     </div>
@@ -375,7 +376,7 @@ export default function LogbookPage() {
                         return (
                           <td key={dStr} className="px-3 py-3 text-center">
                             {hasTimes ? (
-                              <div className="text-gray-900 dark:text-white tabular-nums whitespace-nowrap">
+                              <div className="text-gray-900 dark:text-white whitespace-nowrap">
                                 {formatTime(
                                   cell.firstStart as string,
                                   intlLocale,
@@ -384,7 +385,7 @@ export default function LogbookPage() {
                                 {formatTime(cell.lastEnd as string, intlLocale)}
                                 {cell.timedCount < cell.entriesCount && (
                                   <span
-                                    className="text-amber-500"
+                                    className="text-amber-700 dark:text-amber-400"
                                     title={t("table.partialTimes")}
                                   >
                                     *
@@ -393,7 +394,7 @@ export default function LogbookPage() {
                               </div>
                             ) : (
                               <div
-                                className="text-gray-400 dark:text-gray-500"
+                                className="text-tt-graa"
                                 title={t("table.noTimes")}
                               >
                                 –

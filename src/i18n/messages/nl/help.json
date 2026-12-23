@@ -165,7 +165,7 @@
       "items": {
         "0": {
           "question": "Hoe maak ik een factuur aan?",
-          "answer": "Ga naar 'Facturen' en klik op 'Nieuwe factuur'. Kies een klant en een periode voor tijdboekingen, en het systeem verzamelt automatisch alle niet-gefactureerde uren. Controleer de regels, voeg eventueel notities toe en sla op."
+          "answer": "Ga naar 'Facturen' en klik op 'Nieuwe factuur'. Kies een klant en selecteer de tijdboekingen die je wilt opnemen. Het bedrag wordt berekend uit de geselecteerde boekingen. Voeg eventueel notities toe en sla op."
         },
         "1": {
           "question": "Wat is het verschil tussen 'Concept', 'Verzonden' en 'Betaald'?",
@@ -177,7 +177,7 @@
         },
         "3": {
           "question": "Kan ik een factuur uit tijdboekingen genereren?",
-          "answer": "Ja, klik op de knop 'Uit tijdboekingen' bij het aanmaken van een nieuwe factuur. Kies een klant en periode, en het systeem verzamelt alle niet-gefactureerde tijdboekingen als factuurregels."
+          "answer": "Ja, klik onder 'Facturen' op de knop 'Uit tijdboekingen'. Kies een klant, en het systeem verzamelt alle niet-gefactureerde tijdboekingen als factuurregels."
         },
         "4": {
           "question": "Wat toont het factuuroverzicht?",

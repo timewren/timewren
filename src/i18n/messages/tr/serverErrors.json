@@ -197,7 +197,6 @@
     "invalidToken": "Geçersiz belirteç",
     "tooManyAttempts": "Çok fazla deneme. {seconds} saniye sonra tekrar dene.",
     "sessionExpired": "Oturumun süresi doldu veya iptal edildi. Yeniden oturum aç.",
-    "tokenExpired": "Belirtecin süresi doldu",
     "tokenNotFound": "Belirteç bulunamadı",
     "timerChangedElsewhere": "Zamanlayıcı başka bir cihazdan değiştirildi. Tekrar dene.",
     "datesFormat": "Tarihler YYYY-AA-GG biçiminde olmalı",

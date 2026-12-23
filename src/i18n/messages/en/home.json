@@ -39,7 +39,20 @@
     "internal": "Saved as internal time.",
     "savedOffline": "Saved offline. The time entry will be sent when the connection is back.",
     "registered": "{hours} tracked",
-    "saveFailed": "Could not save the time entry"
+    "saveFailed": "Could not save the time entry",
+    "projectLabel": "Project (optional)",
+    "projectPlaceholderPick": "Pick a project or type a new name",
+    "projectPlaceholderNew": "Type a name to create a project",
+    "newProject": "New project: <strong>{name}</strong> is created when you save.",
+    "projectNameTooShort": "The project name must be at least 2 characters.",
+    "projectPickOne": "Several projects are called “{name}”. Pick the right one:",
+    "projectPickPlaceholder": "Pick a project",
+    "projectPickOption": "{name} (created {created})",
+    "projectPickOptionWithId": "{name} (created {created}, id {id})",
+    "projectPickLost": "The project you picked has changed. Pick the project again:",
+    "projectPickGone": "The project you picked no longer has this name. Edit or clear the project field.",
+    "projectCreated": "The project “{name}” was created",
+    "projectCreateFailed": "The project could not be created"
   },
   "welcome": {
     "title": "Welcome to {brand}",
@@ -77,7 +90,8 @@
     "startedOn": "Timer started on {name}",
     "startOn": "Start timer on {name}",
     "empty": "Your most used projects will show up here once you have tracked some time.",
-    "createProject": "Create a project"
+    "createProject": "Create a project",
+    "loadError": "Your recent projects could not be loaded"
   },
   "signals": {
     "label": "Needs attention",
@@ -112,5 +126,9 @@
   "page": {
     "title": "Home",
     "overview": "Overview"
+  },
+  "startFromLink": {
+    "started": "The timer is running. Stop it in the timer bar at the top when you’re done.",
+    "alreadyRunning": "You already have a timer running."
   }
 }

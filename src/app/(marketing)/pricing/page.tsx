@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Footer } from "@/components/Footer";
+import { CampaignLink } from "@/components/marketing/CampaignLink";
 import { FAQAccordion } from "@/components/marketing/FAQAccordion";
 import { FounderNote } from "@/components/marketing/FounderNote";
 import { mk } from "@/components/marketing/mk";
@@ -8,6 +9,7 @@ import { PlanComparison } from "@/components/marketing/PlanComparison";
 import { TestimonialQuote } from "@/components/marketing/TestimonialQuote";
 import { TrustBadge } from "@/components/marketing/TrustBadge";
 import { Navigation } from "@/components/Navigation";
+import { playStoreUrl } from "@/lib/app-stores";
 import {
   FREE_MAX_ACTIVE_CLIENTS,
   FREE_MAX_SEATS,
@@ -35,6 +37,11 @@ import {
   VAT_NOTE,
 } from "@/lib/marketing/pricing-copy";
 
+/** Android nævnes, så længe appen er offentlig i Google Play. */
+const MOBILE_APPS = playStoreUrl("timetrack")
+  ? "iPhone, iPad og Android"
+  : "iPhone og iPad";
+
 const DESCRIPTION = `Priser på TimeTrack: Gratis, Privat ${PLAN_PRICES.privat.price}, Selvstændig ${PLAN_PRICES.selvstaendig.price}, Team ${PLAN_PRICES.team.price} og Virksomhed ${PLAN_PRICES.virksomhed.price}. Ekskl. moms. Prøv planen gratis i ${TRIAL_DAYS} dage uden betalingskort.`;
 
 const SEATS_ANSWER = `Team koster ${PLAN_PRICES.team.price} (${PLAN_PRICES.team.extra}, op til ${TEAM_MAX_SEATS}). Virksomhed koster ${PLAN_PRICES.virksomhed.price} (${PLAN_PRICES.virksomhed.extra}). Er I flere end ${BUSINESS_MAX_SEATS}, så skriv til mig. ${VAT_NOTE}`;
@@ -45,7 +52,11 @@ const DATA_ANSWER =
 export const metadata: Metadata = {
   title: "Priser",
   description: DESCRIPTION,
-  openGraph: { title: "Priser", description: DESCRIPTION },
+  openGraph: {
+    images: ["/opengraph-image"],
+    title: "Priser",
+    description: DESCRIPTION,
+  },
   alternates: { canonical: "/pricing" },
 };
 
@@ -92,7 +103,7 @@ const comparison = {
   apps: "Apps",
   web: "Webapp",
   desktop: "App til Windows og macOS",
-  ios: "App til iPhone og iPad",
+  ios: `App til ${MOBILE_APPS}`,
   extension: "Browserudvidelse",
   teamwork: "Team og godkendelser",
   invite: "Invitér kolleger",
@@ -173,7 +184,7 @@ const ROWS: Row[] = [
       "Opgaver og projekter",
       "Klippekort med restsaldo",
       "Fakturaer og rapporter",
-      "App til iPhone og iPad",
+      `App til ${MOBILE_APPS}`,
     ],
     signup: "/register?plan=privat",
   },
@@ -343,8 +354,9 @@ export default function PricingPage() {
                       ))}
                     </ul>
                     <div>
-                      <a
+                      <CampaignLink
                         href={appLinkHref(r.signup)}
+                        data-signup-location="pricing_plan"
                         data-cta=""
                         data-signup-plan={r.tier}
                         className={`w-full whitespace-normal! text-balance py-2 text-center ${r.highlight ? mk.btnPrimary : mk.btnSecondary}`}
@@ -352,7 +364,7 @@ export default function PricingPage() {
                         {r.tier === "free"
                           ? "Opret gratis konto"
                           : `Prøv ${p.name} gratis i ${TRIAL_DAYS} dage`}
-                      </a>
+                      </CampaignLink>
                     </div>
                   </li>
                 );
@@ -364,7 +376,7 @@ export default function PricingPage() {
               </p>
               <p>{AFTER_TRIAL_TEAM}</p>
               <p>
-                Desktop-appen, browserudvidelsen og appen til iPhone og iPad er
+                Desktop-appen, browserudvidelsen og appen til {MOBILE_APPS} er
                 med i alle planer.{" "}
                 <Link href="/team-prisberegner" className={mk.link}>
                   Beregn prisen for jeres team

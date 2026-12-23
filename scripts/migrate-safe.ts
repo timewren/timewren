@@ -1471,8 +1471,13 @@ async function main() {
       }
     }
 
-    // Seed initial changelog entries (idempotent — skips existing versions)
-    await seedChangelogs(db);
+    // Seed initial changelog entries (idempotent — skips existing versions).
+    // The migrations are committed here, so a failure must not report them as failed.
+    try {
+      await seedChangelogs(db);
+    } catch (err) {
+      console.error("⚠️  Changelog seed failed:", err);
+    }
 
     // One-off plan/seat unblock at release. Set UNBLOCK_PLAN_EMAIL (and
     // optionally UNBLOCK_PLAN_TIER / UNBLOCK_PLAN_SEATS) to grant a customer

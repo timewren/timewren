@@ -14,6 +14,7 @@ import {
   timeEntries,
   users,
 } from "@/lib/db/schema";
+import { customerReplyTo } from "@/lib/email/customer-sender";
 import { mailT } from "@/lib/email/locale";
 import { resolveMailBrand } from "@/lib/email/mail-brand";
 import { getRecipientLocale } from "@/lib/email/recipient-locale";
@@ -28,6 +29,11 @@ import {
   isoWeekdayOfDateStr,
   monthStartDateStr,
 } from "@/lib/time/copenhagen";
+import {
+  type CronFailure,
+  captureCronErrors,
+  cronFailure,
+} from "@/lib/utils/sentry";
 
 // Månedlig kunde-statusrapport (#96): branded status-mail på freelancerens
 // vegne — første hverdag i måneden, opt-in pr. kunde. Deterministisk
@@ -79,6 +85,7 @@ export const GET = withCronLogging("client-status-report", async () => {
   let failed = 0;
   let skipped = 0;
 
+  const errors: CronFailure[] = [];
   // Forrige måned
   // Forrige danske måned uanset processens TZ (#649)
   const thisMonthStr = monthStartDateStr(copenhagenToday(now));
@@ -216,6 +223,7 @@ export const GET = withCronLogging("client-status-report", async () => {
           month: monthLabel,
         }),
         html,
+        replyTo: await customerReplyTo(db, client),
       });
       if (response.error) {
         throw new Error(`Resend: ${JSON.stringify(response.error)}`);
@@ -228,6 +236,7 @@ export const GET = withCronLogging("client-status-report", async () => {
       sent++;
     } catch (err) {
       failed++;
+      errors.push(cronFailure(client.id, err));
       console.error(
         `[Client Status Report] ${client.id} fejlede:`,
         err instanceof Error ? err.message : err,
@@ -235,10 +244,15 @@ export const GET = withCronLogging("client-status-report", async () => {
     }
   }
 
+  captureCronErrors(errors, "/api/cron/client-status-report");
+
   return {
     itemsProcessed: sent + failed,
     itemsSucceeded: sent,
     itemsFailed: failed,
-    metadata: { skippedNotDueOrEmpty: skipped },
+    metadata: {
+      skippedNotDueOrEmpty: skipped,
+      ...(errors.length > 0 && { errors }),
+    },
   };
 });

@@ -5,7 +5,9 @@
 //! `OnboardingView` er et selvstændigt view. App-roden viser det i stedet for
 //! navigationen, til det sender `OnboardingDone`. Deep linket fra browseren
 //! (`timetrack://auth?…`) kommer via `Application::on_open_urls` og afleveres
-//! med `OnboardingView::receive_callback`.
+//! med `OnboardingView::receive_callback`. App Store-udgaven logger ind og
+//! opretter konto i systemets login-vindue (`web_session`) i stedet for
+//! browseren; svaret går samme vej.
 //!
 //! `ImportPanel` (lokal → cloud med dry-run) bruges også under Indstillinger.
 
@@ -22,6 +24,7 @@ use crate::brand::{self, Brand, brand};
 use crate::i18n::{t, tf};
 use crate::screens::login::parse_auth_callback;
 use crate::ui::{self, Tone};
+use crate::web_session::{self, Outcome};
 
 /// Køb af livstidslicens (Stripe via web), pr. udgave: se `Edition::buy_url`.
 pub const BUY_URL: &str = tt_core::edition::EDITION.buy_url;
@@ -275,6 +278,10 @@ pub struct OnboardingView {
     demo: Option<DemoAnswer>,
     import: Entity<ImportPanel>,
     error: Option<SharedString>,
+    /// App Store-udgaven: det åbne login-vindue. Lukkes, når den droppes.
+    session: Option<web_session::Session>,
+    /// En rolig besked på valgtrinnet (login-vinduet blev lukket).
+    note: Option<SharedString>,
     busy: bool,
     /// Besked om overgangen fra 0.2.x (pakning, `migrate::MigrationReport::notice`).
     migration_notice: Option<SharedString>,
@@ -340,6 +347,8 @@ impl OnboardingView {
             demo: None,
             import,
             error: None,
+            session: None,
+            note: None,
             busy: false,
             migration_notice: None,
             focus,
@@ -357,6 +366,8 @@ impl OnboardingView {
 
     fn go(&mut self, step: Step, cx: &mut Context<Self>) {
         self.error = None;
+        self.note = None;
+        self.session = None;
         // App Store-udgaven spørger ikke om tilladelser (`render_mas`).
         if step == Step::Permissions && !crate::mas::ENABLED {
             self.ctx.fetch(
@@ -382,6 +393,16 @@ impl OnboardingView {
     }
 
     pub fn start_login(&mut self, cx: &mut Context<Self>) {
+        self.begin_login(false, cx);
+    }
+
+    /// Opret en konto på web og fortsæt til samme godkendelse som et login.
+    /// Kun App Store-udgaven har knappen.
+    fn start_signup(&mut self, cx: &mut Context<Self>) {
+        self.begin_login(true, cx);
+    }
+
+    fn begin_login(&mut self, signup: bool, cx: &mut Context<Self>) {
         self.chosen = Some(Chosen::Cloud);
         self.busy = true;
         // Tomt felt: udgavens standardserver. Kun TimeWren viser feltet.
@@ -396,17 +417,70 @@ impl OnboardingView {
                 b.set_server_url(Some(server.as_str()))?;
                 b.begin_login()
             },
-            |this, res, cx| {
+            move |this, res, cx| {
                 this.busy = false;
                 match res {
                     Ok(start) => {
-                        cx.open_url(&start.url);
+                        let url = signup
+                            .then(|| web_session::register_url(&start.url))
+                            .flatten()
+                            .unwrap_or_else(|| start.url.clone());
                         this.go(Step::LoginWaiting(start), cx);
+                        if crate::mas::ENABLED {
+                            this.open_session(&url, cx);
+                        } else {
+                            cx.open_url(&url);
+                        }
                     }
                     Err(e) => this.error = Some(e.to_string().into()),
                 }
             },
         );
+    }
+
+    fn open_session(&mut self, url: &str, cx: &mut Context<Self>) {
+        let session = web_session::Session::start(url);
+        let (id, outcome) = (session.id(), session.outcome());
+        self.session = Some(session);
+        cx.spawn(async move |this, cx| {
+            if let Ok(o) = outcome.recv().await {
+                let _ = this.update(cx, |this, cx| this.session_done(id, o, cx));
+            }
+        })
+        .detach();
+    }
+
+    /// Login-vinduet er lukket. Uden et gyldigt svar går vi tilbage til
+    /// valget, så ingen venter på et vindue, der ikke findes.
+    fn session_done(&mut self, id: u64, outcome: Outcome, cx: &mut Context<Self>) {
+        // Et ældre vindue, efter at brugeren er gået videre eller tilbage.
+        if self.session.as_ref().map(|s| s.id()) != Some(id) {
+            return;
+        }
+        self.session = None;
+        match outcome {
+            Outcome::Callback { url } => {
+                self.receive_callback(&url, cx);
+                if !self.busy {
+                    // Svaret blev afvist (fremmed `state`, afslag på web).
+                    let error = self.error.take().unwrap_or_default();
+                    self.login_failed(error, cx);
+                }
+            }
+            Outcome::Cancelled => {
+                self.go(Step::Choose, cx);
+                self.note = Some(t("mas.login.afbrudt").into());
+            }
+            Outcome::Failed { message } => self.login_failed(
+                crate::screens::indstillinger::slet_konto::session_error(&message).into(),
+                cx,
+            ),
+        }
+    }
+
+    fn login_failed(&mut self, error: SharedString, cx: &mut Context<Self>) {
+        self.go(Step::Choose, cx);
+        self.error = Some(error);
     }
 
     /// Deep linket fra browseren. Kaldes af app-roden (`on_open_urls`) eller
@@ -425,6 +499,10 @@ impl OnboardingView {
                         this.busy = false;
                         match res {
                             Ok(_) => this.go(Step::Permissions, cx),
+                            // Vinduet er lukket, så der er intet at vente på.
+                            Err(e) if crate::mas::ENABLED => {
+                                this.login_failed(e.to_string().into(), cx)
+                            }
                             Err(e) => this.error = Some(e.to_string().into()),
                         }
                     },
@@ -569,6 +647,13 @@ impl OnboardingView {
                 "velkommen-tekst",
                 t("onboarding.choose.intro"),
             ))
+            .when_some(self.note.clone(), |el, text| {
+                el.child(
+                    ui::el("login-note", Role::Status, text.clone())
+                        .text_sm()
+                        .child(text),
+                )
+            })
             .child(
                 h_flex()
                     .gap_4()
@@ -587,6 +672,14 @@ impl OnboardingView {
                                 .loading(self.busy)
                                 .on_click(cx.listener(|this, _, _, cx| this.start_login(cx))),
                         )
+                        .when(crate::mas::ENABLED, |el| {
+                            el.child(
+                                Button::new("valg-opret-konto")
+                                    .label(t("mas.login.opret"))
+                                    .disabled(self.busy)
+                                    .on_click(cx.listener(|this, _, _, cx| this.start_signup(cx))),
+                            )
+                        })
                         .when(tt_core::edition::EDITION.is_timewren(), |el| {
                             el.child(ui::muted(b, "server-hjaelp", t("login.server.hint")))
                                 .child(
@@ -617,6 +710,38 @@ impl OnboardingView {
                                 })),
                         ),
                     ),
+            )
+            .into_any_element()
+    }
+
+    /// App Store-udgaven: login-vinduet er åbent. Ingen genåbning og intet
+    /// indsæt-felt: lukkes vinduet, går trinnet selv tilbage til valget.
+    fn render_login_session(&self, b: &Brand, cx: &mut Context<Self>) -> AnyElement {
+        v_flex()
+            .gap_4()
+            .child(ui::heading(b, "login-titel", t("mas.login.titel"), 1))
+            .child(ui::muted(b, "login-tekst", t("mas.login.tekst")))
+            .child(
+                ui::el(
+                    "login-venter",
+                    Role::ProgressIndicator,
+                    t("mas.login.venter"),
+                )
+                .flex()
+                .gap_2()
+                .items_center()
+                .text_sm()
+                .child(div().size(px(8.)).rounded_full().bg(b.primary))
+                .child(t("mas.login.venter")),
+            )
+            .child(
+                h_flex().child(
+                    Button::new("login-annuller")
+                        .label(t("onboarding.login.cancel"))
+                        .ghost()
+                        .small()
+                        .on_click(cx.listener(|this, _, _, cx| this.go(Step::Choose, cx))),
+                ),
             )
             .into_any_element()
     }
@@ -993,6 +1118,7 @@ impl Render for OnboardingView {
         let step = self.step.clone();
         let content = match &step {
             Step::Choose => self.render_choose(&b, cx),
+            Step::LoginWaiting(_) if crate::mas::ENABLED => self.render_login_session(&b, cx),
             Step::LoginWaiting(s) => self.render_login_waiting(&b, s, cx),
             Step::Local => self.render_local(&b, cx),
             Step::Permissions if crate::mas::ENABLED => self.render_mas(&b, cx),
@@ -1269,7 +1395,15 @@ mod probe_tests {
         assert_eq!(a.with_label, a.with_role, "alle roller har label");
         assert!(has(cx, h, "Velkommen til TimeTrack"));
         click(cx, h, "valg-log-ind");
-        assert!(has(cx, h, "Venter på login fra browseren"));
+        assert!(has(
+            cx,
+            h,
+            if crate::mas::ENABLED {
+                "Venter på login …"
+            } else {
+                "Venter på login fra browseren"
+            }
+        ));
         // Fremmed state afvises (login-CSRF).
         v.update(cx, |v, cx| {
             v.receive_callback("timetrack://auth?code=x&state=fremmed", cx)
@@ -1286,6 +1420,72 @@ mod probe_tests {
         });
         settle(cx, h);
         assert_eq!(v.read_with(cx, |v, _| v.step.clone()), Step::Permissions);
+        assert!(matches!(
+            mock.account().unwrap().mode,
+            crate::backend::Mode::Cloud { .. }
+        ));
+    }
+
+    /// App Store-udgaven: login og oprettelse sker i login-vinduet, og alle
+    /// udfald fører videre eller tilbage til valget, aldrig til en evig venten.
+    #[gpui_kit::test]
+    #[cfg(feature = "mas")]
+    fn mas_login_vinduets_udfald(cx: &mut TestAppContext) {
+        use crate::web_session::receive;
+        let mock = testing::mock();
+        mock.set_local_account();
+        let (h, v) = open_onboarding(cx, mock.clone());
+        let session = |cx: &mut TestAppContext| {
+            v.read_with(cx, |v, _| v.session.as_ref().map(|s| s.id()))
+                .expect("login-vinduet er åbent")
+        };
+        let step = |cx: &mut TestAppContext| v.read_with(cx, |v, _| v.step.clone());
+        let callback = |query: &str| {
+            let uri = tt_core::edition::EDITION.redirect_uri();
+            format!(r#"{{"result":"callback","url":"{uri}?{query}"}}"#)
+        };
+        assert!(has(cx, h, "Opret konto"));
+
+        // Lukket af brugeren: rolig besked, ingen fejl.
+        click(cx, h, "valg-log-ind");
+        assert!(!has(cx, h, "browseren"));
+        receive(session(cx), r#"{"result":"cancelled"}"#);
+        settle(cx, h);
+        assert_eq!(step(cx), Step::Choose);
+        assert!(has(cx, h, "Login-vinduet blev lukket"));
+        assert!(v.read_with(cx, |v, _| v.error.is_none()));
+
+        // Vinduet fejlede.
+        click(cx, h, "valg-log-ind");
+        receive(
+            session(cx),
+            r#"{"result":"failed","message":"Ingen forbindelse"}"#,
+        );
+        settle(cx, h);
+        assert_eq!(step(cx), Step::Choose);
+        assert!(has(cx, h, "Ingen forbindelse"));
+
+        // Fremmed state afvises (login-CSRF).
+        click(cx, h, "valg-log-ind");
+        receive(session(cx), &callback("code=x&state=fremmed"));
+        settle(cx, h);
+        assert_eq!(step(cx), Step::Choose);
+        assert!(has(cx, h, "hører ikke til dette login"));
+        assert_eq!(mock.account().unwrap().mode, crate::backend::Mode::Local);
+
+        // Annullér lukker vinduet; et sent svar gør intet.
+        click(cx, h, "valg-log-ind");
+        let old = session(cx);
+        click(cx, h, "login-annuller");
+        receive(old, &callback("code=abc&state=mock-state-7f3a9c"));
+        settle(cx, h);
+        assert_eq!(step(cx), Step::Choose);
+
+        // Opret konto får samme svar som et login.
+        click(cx, h, "valg-opret-konto");
+        receive(session(cx), &callback("code=abc&state=mock-state-7f3a9c"));
+        settle(cx, h);
+        assert_eq!(step(cx), Step::Permissions);
         assert!(matches!(
             mock.account().unwrap().mode,
             crate::backend::Mode::Cloud { .. }

@@ -152,6 +152,19 @@ const entTrue = (text, key) => new RegExp(`<key>${key.replace(/\./g, "\\.")}</ke
 check(entTrue(entMas, "com.apple.security.app-sandbox"), "entitlements-mas.plist: app-sandbox mangler");
 check(entTrue(entMas, "com.apple.security.network.client"), "entitlements-mas.plist: network.client mangler");
 const entMasKeys = entMas.replace(/<!--[\s\S]*?-->/g, "");
+// App Review 2.4.5(i): filer kun via gem- og åbn-dialogen, og præcis de
+// entitlements, appen bruger (en ny skal med her og i MAC-APP-STORE.md).
+const entMasExpected = [
+  "com.apple.security.app-sandbox",
+  "com.apple.security.network.client",
+  "com.apple.security.files.user-selected.read-write",
+  "com.apple.security.personal-information.calendars",
+];
+const entMasFound = [...entMasKeys.matchAll(/<key>([^<]+)<\/key>/g)].map((m) => m[1]);
+check(
+  entMasFound.length === entMasExpected.length && entMasExpected.every((k) => entMasFound.includes(k)),
+  `entitlements-mas.plist: forventer præcis ${entMasExpected.join(", ")}, fandt ${entMasFound.join(", ")}`,
+);
 check(!/apple-events|temporary-exception/.test(entMasKeys), "entitlements-mas.plist: Apple Events eller temporary exception");
 const entDevId = read("crates/tt-app/bundle/macos/entitlements.plist").replace(/<!--[\s\S]*?-->/g, "");
 check(!/app-sandbox/.test(entDevId), "entitlements.plist (Developer ID) må ikke have sandkassen");

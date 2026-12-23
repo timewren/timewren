@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { Footer } from "@/components/Footer";
+import { CampaignLink } from "@/components/marketing/CampaignLink";
 import { Navigation } from "@/components/Navigation";
 import { appLinkHref } from "@/lib/config";
 import { AFTER_TRIAL_SOLO, TRIAL_DAYS } from "@/lib/marketing/pricing-copy";
@@ -28,6 +29,7 @@ export function SEOPageLayout({
   relatedTitle,
   relatedSubtitle,
   showHeroCta = true,
+  heroExtra,
   ctaTitle,
   ctaSubtitle,
   children,
@@ -41,6 +43,8 @@ export function SEOPageLayout({
   relatedTitle?: string;
   relatedSubtitle?: string;
   showHeroCta?: boolean;
+  /** Ekstra indhold nederst i heroen, fx butiksmærker. */
+  heroExtra?: ReactNode;
   ctaTitle?: string;
   ctaSubtitle?: string;
   children: ReactNode;
@@ -63,13 +67,14 @@ export function SEOPageLayout({
         {showHeroCta && (
           <>
             <div className="mt-8 flex flex-wrap gap-3">
-              <Link
+              <CampaignLink
                 href={appLinkHref("/register")}
+                data-signup-location="hero"
                 data-cta=""
                 className={`${mk.btnPrimary}`}
               >
                 Prøv gratis i {TRIAL_DAYS} dage
-              </Link>
+              </CampaignLink>
               <Link href="/pricing" className={mk.btnSecondary}>
                 Se priser
               </Link>
@@ -77,6 +82,7 @@ export function SEOPageLayout({
             <p className={`${mk.fine} mt-4 max-w-xl`}>{AFTER_TRIAL_SOLO}</p>
           </>
         )}
+        {heroExtra}
       </MarketingHero>
 
       {children}

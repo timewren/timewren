@@ -7,10 +7,13 @@ import { useEffect, useState } from "react";
  * kommandoen stadig i <pre> og kan markeres og kopieres som tekst.
  */
 export function CopyButton({
+  installMethod,
   text,
   label,
   done,
 }: {
+  /** Sæt for installationskommandoer: tælles som install_copy i Umami. */
+  installMethod?: string;
   text: string;
   label: string;
   done: string;
@@ -27,6 +30,7 @@ export function CopyButton({
     <button
       type="button"
       className="copy"
+      data-install-copy={installMethod}
       onClick={async () => {
         try {
           await navigator.clipboard.writeText(text);

@@ -103,7 +103,7 @@ function fakeGoogle(purchases: Record<string, GooglePurchaseData>) {
         const { GooglePlayPurchaseNotFoundError } = await import("../google");
         throw new GooglePlayPurchaseNotFoundError();
       }
-      return p;
+      return packageName ? { ...p, packageName } : p;
     },
     acknowledge: async (productId, token, packageName) => {
       acknowledged.push([productId, token]);
@@ -902,6 +902,7 @@ describe.skipIf(!TEST_DATABASE_URL)(
             storePurchaseToken: "tok-g9",
             planTier: "privat",
             status: "active",
+            storePackageName: "dk.mahoje.timetrack",
           });
           expect(lookups).toEqual([["tok-g9", "dk.mahoje.timetrack"]]);
           expect(acknowledgedPackages).toEqual(["dk.mahoje.timetrack"]);
@@ -930,6 +931,57 @@ describe.skipIf(!TEST_DATABASE_URL)(
           expect((await row("g9"))?.currentPeriodEnd?.toISOString()).toBe(
             renewed,
           );
+
+          // En række fra før pakken blev gemt udfyldes af næste notifikation.
+          await db
+            .update(subscriptions)
+            .set({ storePackageName: null })
+            .where(eq(subscriptions.userId, "g9"));
+          await handleGooglePlayNotification(
+            db,
+            pubsub("msg-ny-app-backfill", {
+              packageName: "dk.mahoje.timetrack",
+              subscriptionNotification: {
+                notificationType: 2,
+                purchaseToken: "tok-g9",
+              },
+            }),
+            client,
+            new Date(NOW.getTime() + 1000),
+          );
+          expect((await row("g9"))?.storePackageName).toBe(
+            "dk.mahoje.timetrack",
+          );
+
+          // Et opslag uden kendt app (sweep, ældre kilde) sletter den ikke …
+          await verifyGooglePurchase(db, {
+            userId: "g9",
+            orgId,
+            productId: "privat",
+            purchaseToken: "tok-g9",
+            client,
+            now: new Date(NOW.getTime() + 2000),
+          });
+          expect((await row("g9"))?.storePackageName).toBe(
+            "dk.mahoje.timetrack",
+          );
+
+          // … men et nyt købs-token med ukendt app må ikke arve den.
+          purchases["tok-g9-ny"] = googlePurchase("g9", {
+            linkedPurchaseToken: "tok-g9",
+          });
+          await verifyGooglePurchase(db, {
+            userId: "g9",
+            orgId,
+            productId: "privat",
+            purchaseToken: "tok-g9-ny",
+            client,
+            now: new Date(NOW.getTime() + 3000),
+          });
+          expect(await row("g9")).toMatchObject({
+            storePurchaseToken: "tok-g9-ny",
+            storePackageName: null,
+          });
         } finally {
           if (before === undefined)
             delete process.env.GOOGLE_PLAY_PACKAGE_NAMES;

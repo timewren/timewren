@@ -1,0 +1,60 @@
+{
+  "title": "Prospects & Demo",
+  "subtitle": "Trials og demo-konti — hold øje med konvertering og demo-data",
+  "tabs": {
+    "trials": "Trials",
+    "demos": "Demo-konti"
+  },
+  "urgency": {
+    "expired": "Udløbet",
+    "days": "{days}d"
+  },
+  "stats": {
+    "activeTrials": "Aktive trials",
+    "withSubscription": "Med abonnement",
+    "withoutSubscription": "Uden abonnement",
+    "expiringSoon": "Udløber <3 dage",
+    "expiredNotConverted": "Udløbet (ikke konverteret)",
+    "demoUsers": "Demo-brugere",
+    "organizations": "Organisationer",
+    "orphaned": "Orphaned (uden org)"
+  },
+  "floating": {
+    "heading": "Uden abonnement ({count})",
+    "description": "Trial udløber uden betaling med mindre de opgraderer. Oplagt kandidater til outreach."
+  },
+  "committed": {
+    "heading": "Med abonnement ({count})",
+    "description": "Trial er knyttet til en Alunta-subscription. Når trial slutter, starter betalingen."
+  },
+  "expired": {
+    "heading": "Udløbet (ikke konverteret) — {count}",
+    "description": "Trial endte uden at brugeren satte betaling op. De kan stadig genaktivere ved at tegne abonnement — statussen flipper automatisk tilbage til active via Alunta webhook.",
+    "daysSince": "({days}d siden)"
+  },
+  "noTrials": "Ingen aktive trials",
+  "columns": {
+    "user": "Bruger",
+    "plan": "Plan",
+    "plannedPlan": "Plan (planlagt)",
+    "trialEnds": "Trial slutter",
+    "expiredAt": "Udløb",
+    "onboarding": "Onboarding",
+    "aluntaSub": "Alunta sub",
+    "role": "Rolle",
+    "created": "Oprettet",
+    "lastSignIn": "Sidst logget ind"
+  },
+  "onboardingDone": "Fuldført",
+  "onboardingNotDone": "Ikke fuldført",
+  "details": "Detaljer",
+  "demos": {
+    "updated": "Opdateret",
+    "excludedNote": "Demo-brugere og deres data er ekskluderet fra MRR, ARR, aktive subs, omsætning og vækst-metrics.",
+    "empty": "Ingen demo-brugere markeret",
+    "userCount": "{count} brugere",
+    "confirmRemove": "Fjern demo-flag fra {name}? Bliver derefter talt med i normale metrics.",
+    "remove": "Fjern demo",
+    "noOrganization": "Uden organisation"
+  }
+}

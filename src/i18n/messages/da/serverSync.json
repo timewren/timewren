@@ -23,6 +23,9 @@
   "friendly": {
     "network": "Ingen forbindelse til TimeTrack. Tjek dit netværk, og prøv igen.",
     "server": "Der skete en fejl hos TimeTrack. Prøv igen om lidt.",
+    "serverWithId": "Der skete en fejl hos TimeTrack. Skriv fejl-id {id} til mig, hvis det bliver ved.",
+    "copyFailed": "Teksten blev ikke kopieret. Din browser gav ikke adgang til udklipsholderen. Markér teksten, og kopiér den selv.",
+    "signOutFailed": "Du er stadig logget ind. Serveren kunne ikke nås, så tjek din forbindelse, før du går fra computeren.",
     "validation": "Nogle felter er ikke udfyldt korrekt. Tjek dem, og prøv igen.",
     "unauthorized": "Du er ikke logget ind længere. Log ind igen.",
     "forbidden": "Du har ikke adgang til at gøre dette.",
@@ -256,6 +259,7 @@
       "avgWarning": "48 timers-reglen: gennemsnittet over referenceperioden er {avg} t/uge og nærmer sig grænsen på {limit} t",
       "weekInfo": "48 timers-reglen: ugen er nu på {week} t — gennemsnittet over referenceperioden er stadig under {limit} t",
       "restBefore": "11 timers hvile: kun {rest} t hvile før arbejdet {day} (krav {limit} t)",
+      "restInDay": "11 timers hvile: kun {rest} t sammenhængende hvile i arbejdsdøgnet {day} (krav {limit} t)",
       "daySum": "11 timers hvile: {total} t registreret {day} levner under {limit} t hvile (maks. {max} t pr. dag)",
       "weeklyRest": "24 timers ugehvile: længste sammenhængende hvile i ugen fra {day} er {rest} t (krav {limit} t)",
       "noFreeDay": "24 timers ugehvile: der er registreret arbejde alle 7 dage i ugen fra {day} — ingen hel fridag"
@@ -415,6 +419,7 @@
       "tokenFailed": "Kunne ikke hente Dinero token",
       "refreshMissing": "Dinero refresh token mangler",
       "expiredReconnect": "Dinero forbindelse udløbet. Forbind venligst igen.",
+      "unavailable": "Dinero svarer ikke lige nu. Prøv igen om lidt.",
       "orgsFailed": "Kunne ikke hente Dinero organisationer"
     },
     "economic": {
@@ -458,7 +463,8 @@
       "clientLine": "Klient: {name}",
       "projectLine": "Projekt: {name}",
       "hoursLine": "Timer: {hours}",
-      "exportedFrom": "Eksporteret fra TimeTrack"
+      "exportedFrom": "Eksporteret fra TimeTrack",
+      "temporarilyUnavailable": "Google Kalender svarer ikke lige nu. TimeTrack prøver igen automatisk."
     },
     "outlook": {
       "notConnected": "Ikke forbundet til Outlook",
@@ -480,5 +486,40 @@
   },
   "tasks": {
     "laneDuplicateName": "Der findes allerede en kolonne med det navn"
+  },
+  "jobs": {
+    "csv": {
+      "date": "Dato",
+      "employee": "Medarbejder",
+      "from": "Fra",
+      "to": "Til",
+      "purpose": "Formål",
+      "job": "Sag",
+      "km": "Km",
+      "rate": "Sats pr. km",
+      "amount": "Beløb",
+      "description": "Beskrivelse",
+      "quantity": "Antal",
+      "unit": "Enhed",
+      "cost": "Kostpris i alt",
+      "sale": "Salgspris i alt",
+      "margin": "Dækningsbidrag",
+      "inputVat": "Købsmoms",
+      "status": "Status",
+      "invoiced": "Faktureret",
+      "uninvoiced": "Ikke faktureret",
+      "notBillable": "Ikke fakturerbar"
+    },
+    "invoice": {
+      "timeLine": "{date}: {description}",
+      "timeFallback": "Arbejde",
+      "materialLine": "Materialer {date}: {description}",
+      "mileageLine": "Kørsel {date}: {km} km {purpose}",
+      "fixedPriceLine": "Fast pris: {project}",
+      "onAccountLine": "A conto: {project}",
+      "fixedPriceRemainderLine": "Fast pris, rest efter a conto: {project}",
+      "siteAddress": "Arbejdsadresse: {address}",
+      "timesheetSigned": "Timeseddel {from}–{to} godkendt af {name} {date}"
+    }
   }
 }

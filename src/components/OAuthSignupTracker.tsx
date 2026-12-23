@@ -2,6 +2,7 @@
 
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef } from "react";
+import { STATISTICS_PARAM } from "@/lib/marketing/signup-refs";
 import { trackSignup } from "@/lib/umami-events";
 
 /**
@@ -30,6 +31,8 @@ function OAuthSignupTrackerInner() {
     const params = new URLSearchParams(searchParams.toString());
     params.delete("signup");
     params.delete("kilde");
+    params.delete("ref");
+    params.delete(STATISTICS_PARAM);
     const query = params.toString();
     router.replace(query ? `${pathname}?${query}` : pathname, {
       scroll: false,

@@ -58,6 +58,7 @@ const CLONED = [
   "clients",
   "projects",
   "time_entries",
+  "org_audit_logs",
   "prepaid_packages",
   "prepaid_usage",
   "rate_history",

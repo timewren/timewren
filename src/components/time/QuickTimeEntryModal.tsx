@@ -13,8 +13,9 @@ import { Modal } from "@/components/ui/Modal";
 import { ProjectSelect } from "@/components/ui/ProjectSelect";
 import { TaskSelect } from "@/components/ui/TaskSelect";
 import { useModules } from "@/hooks/useModules";
+import { useProjectListSummary } from "@/hooks/useProjectListSummary";
 import { toIntlLocale } from "@/i18n/format-locale";
-import { toLocalDateStr } from "@/lib/format";
+import { formatDecimalHours, toLocalDateStr } from "@/lib/format";
 import { isNetworkError } from "@/lib/offline/queue";
 import { pickAutoDeductPackage } from "@/lib/prepaid/auto-select";
 import { canTakePrepaidHours } from "@/lib/prepaid/can-take-hours";
@@ -60,7 +61,7 @@ export function QuickTimeEntryModal({
   const showProjects = isModuleEnabled("projects");
   const showKlippekort = isModuleEnabled("klippekort");
 
-  const { data: projects } = trpc.projects.list.useQuery(undefined, {
+  const { data: projects } = useProjectListSummary({
     enabled: isOpen && !modulesPlaceholder && showProjects,
   });
 
@@ -275,7 +276,7 @@ export function QuickTimeEntryModal({
       activity.remember(projectId || null, activity.activityTypeId);
       if (outcome.kind === "queued") {
         toast.success(
-          t("quick.savedOffline", { hours: roundedHours.toFixed(2) }),
+          t("quick.savedOffline", { hours: formatDecimalHours(roundedHours) }),
         );
         handleReset();
         onClose();
@@ -365,7 +366,7 @@ export function QuickTimeEntryModal({
                       {entry.description || t("quick.noDescription")}
                     </span>
                     {(entry.clientName || entry.projectName) && (
-                      <span className="block truncate text-[10px] text-gray-400">
+                      <span className="block truncate text-[10px] text-tt-graa">
                         {[entry.clientName, entry.projectName]
                           .filter(Boolean)
                           .join(" · ")}
@@ -404,7 +405,7 @@ export function QuickTimeEntryModal({
                 <option key={template.id} value={template.id}>
                   {t("quick.templateOption", {
                     name: template.name,
-                    hours: template.hours,
+                    hours: formatDecimalHours(template.hours),
                   })}
                 </option>
               ))}
@@ -525,7 +526,7 @@ export function QuickTimeEntryModal({
                     }
                     className="w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 pl-3 pr-7 py-2 text-sm text-gray-900 dark:text-white focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
                   />
-                  <span className="absolute right-2 top-2 text-xs text-gray-400 pointer-events-none">
+                  <span className="absolute right-2 top-2 text-xs text-tt-graa pointer-events-none">
                     {t("quick.hoursUnit")}
                   </span>
                 </div>
@@ -551,7 +552,7 @@ export function QuickTimeEntryModal({
                     }
                     className="w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 pl-3 pr-7 py-2 text-sm text-gray-900 dark:text-white focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
                   />
-                  <span className="absolute right-2 top-2 text-xs text-gray-400 pointer-events-none">
+                  <span className="absolute right-2 top-2 text-xs text-tt-graa pointer-events-none">
                     {t("quick.minutesUnit")}
                   </span>
                 </div>
@@ -577,7 +578,7 @@ export function QuickTimeEntryModal({
                     }
                     className="w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 pl-3 pr-7 py-2 text-sm text-gray-900 dark:text-white focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
                   />
-                  <span className="absolute right-2 top-2 text-xs text-gray-400 pointer-events-none">
+                  <span className="absolute right-2 top-2 text-xs text-tt-graa pointer-events-none">
                     {t("quick.secondsUnit")}
                   </span>
                 </div>
@@ -593,7 +594,9 @@ export function QuickTimeEntryModal({
                   className="flex-1 rounded-md border border-gray-200 dark:border-gray-600 bg-gray-50 dark:bg-gray-700 px-2 py-1 text-xs font-medium text-gray-600 dark:text-gray-300 hover:bg-brand-50 hover:border-brand-300 hover:text-brand-600 dark:hover:bg-tt-gran-lys dark:hover:border-brand-500 dark:hover:text-brand-400 transition-colors"
                 >
                   {mins >= 60
-                    ? t("quick.addHours", { hours: mins / 60 })
+                    ? t("quick.addHours", {
+                        hours: formatDecimalHours(mins / 60),
+                      })
                     : t("quick.addMinutes", { mins })}
                 </button>
               ))}
@@ -694,7 +697,9 @@ export function QuickTimeEntryModal({
                               }`}
                             >
                               {t("quick.remaining", {
-                                hours: pkg.remainingHours.toFixed(1),
+                                hours: formatDecimalHours(pkg.remainingHours, {
+                                  decimals: 1,
+                                }),
                               })}
                             </span>
                           </div>
@@ -721,7 +726,7 @@ export function QuickTimeEntryModal({
                               return rounded > hoursToDeduct ? (
                                 <p className="text-xs text-brand-600 dark:text-brand-400 mt-1">
                                   {t("quick.roundedTo", {
-                                    hours: rounded.toFixed(2),
+                                    hours: formatDecimalHours(rounded),
                                     minutes: pkg.clipSizeMinutes ?? 0,
                                   })}
                                 </p>
@@ -802,9 +807,7 @@ export function QuickTimeEntryModal({
           </button>
         </div>
 
-        <p className="text-xs text-gray-400 dark:text-gray-500 text-center">
-          {t("quick.tip")}
-        </p>
+        <p className="text-xs text-tt-graa text-center">{t("quick.tip")}</p>
       </form>
     </Modal>
   );

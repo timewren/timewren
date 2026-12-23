@@ -1,5 +1,6 @@
 import { OAuth2Client } from "google-auth-library";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { hashToken } from "@/lib/security/token-hash";
 
 const mocks = vi.hoisted(() => {
   process.env.GOOGLE_CLIENT_ID = "calendar-test";
@@ -196,22 +197,39 @@ describe("Google Calendar narrow SDK", () => {
     expect(request.mock.calls[0][0]).toMatchObject({
       method: "POST",
       data: {
-        id: "tt-cal-connection-1",
+        id: expect.stringMatching(/^tt-cal-connection-1-[0-9a-f]{12}$/),
         type: "web_hook",
         token: expect.any(String),
       },
     });
-    expect(mocks.updates[0].webhookTokenHash).not.toBe(
-      (request.mock.calls[0][0].data as { token: string }).token,
+    const sent = request.mock.calls[0][0].data as { id: string; token: string };
+    expect(mocks.updates[0]).toMatchObject({
+      webhookChannelId: sent.id,
+      webhookTokenHash: hashToken(sent.token),
+      webhookExpiry: new Date(1800000000000),
+    });
+    // Google refuses a channel id that has been used before.
+    await registerWebhookChannel("user-1");
+    expect((request.mock.calls[1][0].data as { id: string }).id).not.toBe(
+      sent.id,
     );
-    expect(mocks.updates[1].webhookExpiry).toEqual(new Date(1800000000000));
+    request.mockClear();
     expect(await stopWebhookChannel("user-1", "channel", "resource")).toEqual({
       success: true,
     });
-    expect(request.mock.calls[1][0]).toMatchObject({
+    expect(request.mock.calls[0][0]).toMatchObject({
       method: "POST",
       data: { id: "channel", resourceId: "resource" },
     });
+  });
+
+  it("keeps the live channel when Google refuses the renewal", async () => {
+    vi.spyOn(OAuth2Client.prototype, "request").mockRejectedValue(
+      new Error("Channel id not unique"),
+    );
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    expect((await registerWebhookChannel("user-1")).success).toBe(false);
+    expect(mocks.updates).toEqual([]);
   });
 
   it("surfaces API failures without claiming a successful event deletion", async () => {

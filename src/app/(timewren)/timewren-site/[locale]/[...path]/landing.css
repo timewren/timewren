@@ -1,0 +1,82 @@
+/* International landing pages */
+.landing-head,
+.landing-body {
+  display: grid;
+  align-items: center;
+  gap: 2rem;
+  padding-block: clamp(2.5rem, 6vw, 5rem);
+}
+.landing-head h1 {
+  font-size: clamp(2rem, 1.15rem + 3vw, 4rem);
+  line-height: 1.04;
+  max-width: 23ch;
+}
+.landing-head .lead {
+  margin-block: 1.5rem 2rem;
+  max-width: 65ch;
+}
+.landing-note {
+  color: var(--muted);
+  font-size: 1rem;
+  margin-top: 1rem;
+  max-width: 60ch;
+}
+.landing-body {
+  align-items: start;
+  overflow-wrap: anywhere;
+}
+.landing-body > div {
+  max-width: 68ch;
+  min-width: 0;
+}
+.landing-body section + section,
+.landing-body .provider + section {
+  margin-top: 3rem;
+}
+.landing-body h2 {
+  font-size: clamp(1.5rem, 1rem + 1.5vw, 2rem);
+}
+.landing-body p {
+  margin-top: 1rem;
+  line-height: 1.7;
+}
+.landing-body aside {
+  order: 1;
+  border-top: 2px solid var(--punch);
+  padding-top: 1rem;
+}
+.landing-body aside h2 {
+  font-size: 1.25rem;
+  margin-bottom: 0.5rem;
+}
+.landing-body aside a {
+  display: block;
+  padding-block: 0.625rem;
+}
+.landing-body aside a + h2 {
+  margin-top: 2rem;
+}
+.provider table {
+  table-layout: fixed;
+}
+.provider p {
+  color: var(--muted);
+  font-size: 0.9375rem;
+}
+.landing-body .provider a {
+  margin-right: 1rem;
+  display: inline-block;
+  max-width: 100%;
+  padding-block: 0.5rem;
+}
+@media (min-width: 60rem) {
+  .landing-head:has(.shot) {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+    gap: 3rem;
+  }
+  .landing-body {
+    grid-template-columns: minmax(0, 68ch) minmax(0, 18rem);
+    justify-content: space-between;
+    gap: 4rem;
+  }
+}

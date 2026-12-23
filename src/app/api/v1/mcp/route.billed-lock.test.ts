@@ -54,6 +54,7 @@ beforeAll(() => {
       tools.set(name, cb);
     },
     registerResource: () => {},
+    registerPrompt: () => {},
   });
 });
 

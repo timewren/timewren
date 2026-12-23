@@ -1,3 +1,4 @@
+import { legalCopyT } from "@/i18n/legal-copy";
 import type { OnboardingPlanTier } from "@/lib/billing/signup-plan";
 import {
   AFTER_TRIAL_SOLO_SHORT,
@@ -244,7 +245,7 @@ export const AD_LANDINGS: AdLanding[] = [
       },
       {
         title: "Godkendelser",
-        text: "Ledere godkender timesedler og fravær. Alt logges.",
+        text: legalCopyT()("claims.approvals"),
       },
       {
         title: "Dansk, og databasen i EU",

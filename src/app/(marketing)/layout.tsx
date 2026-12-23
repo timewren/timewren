@@ -9,7 +9,7 @@ import { MarketingAnalytics } from "@/components/marketing/MarketingAnalytics";
 import { MarketingIntlProvider } from "@/components/marketing/MarketingIntlProvider";
 import { brandize } from "@/i18n/brandize";
 import { isLocale } from "@/i18n/config";
-import { staticMessages } from "@/i18n/static-catalog";
+import { publicClientMessages } from "@/i18n/public-messages";
 import { smartAppBanner } from "@/lib/app-stores";
 import { isMultibrandEnabled } from "@/lib/brands/registry";
 import { getRequestBrand } from "@/lib/brands/request";
@@ -39,15 +39,7 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
-/** Navneområder, som klientkomponenter på marketingsiderne oversætter med. */
-const CLIENT_NAMESPACES = ["forms"] as const;
-
-/**
- * Kun klientkomponenternes navneområder, på et udtrykkeligt sprog og læst
- * synkront fra det statiske katalog (staticNamespaces i
- * scripts/i18n/catalogs.json): ingen cookies eller headers, så layoutet
- * forbliver synkront og siderne statiske.
- */
+/** Kun klientkomponenternes tekster; synkront, så siderne forbliver statiske. */
 function MarketingIntl({
   locale,
   children,
@@ -56,11 +48,7 @@ function MarketingIntl({
   children: React.ReactNode;
 }) {
   const resolved = isLocale(locale) ? locale : "da";
-  const messages = brandize(
-    Object.fromEntries(
-      CLIENT_NAMESPACES.map((ns) => [ns, staticMessages(ns, resolved)]),
-    ),
-  );
+  const messages = brandize(publicClientMessages(resolved));
   return (
     <MarketingIntlProvider locale={locale} messages={messages}>
       {children}
@@ -102,7 +90,7 @@ async function BrandedMarketingLayout({
   const locale = rb.locale ?? "en";
   return (
     <DocumentLayout locale={locale} brand={rb.brand} colors={rb.host.colors}>
-      <MarketingAnalytics timewren>
+      <MarketingAnalytics>
         <MarketingIntl locale={locale}>{children}</MarketingIntl>
       </MarketingAnalytics>
     </DocumentLayout>

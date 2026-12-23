@@ -70,6 +70,7 @@
   },
   "list": {
     "tabs": {
+      "label": "Filter prepaid packages",
       "all": "All",
       "active": "Active",
       "low-balance": "Low balance",
@@ -96,7 +97,7 @@
     "shortcut": "Keyboard shortcut: N",
     "createShort": "Package",
     "create": "Create prepaid package",
-    "loadError": "Could not load prepaid packages. Please try again.",
+    "loadError": "Your prepaid packages could not be loaded",
     "retry": "Try again",
     "statActive": "Active prepaid packages",
     "statValue": "Total remaining value",
@@ -149,7 +150,8 @@
       "sendFailed": "The prepaid package was renewed, but the invoice could not be sent.",
       "openInvoice": "Open the invoice and try again",
       "approveAndSend": "Approve and review sending"
-    }
+    },
+    "sortLabel": "Sort prepaid packages"
   },
   "usagePdf": {
     "date": "Date",

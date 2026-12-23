@@ -20,13 +20,21 @@ import {
 import { isChunkLoadError, reloadOnChunkError } from "@/lib/pwa/chunk-reload";
 import { hardNavigateIfStale } from "@/lib/pwa/stale-build";
 import { SENTRY_DATA_COLLECTION } from "@/lib/sentry/data-collection";
+import { scrubBreadcrumb, scrubEventUrls } from "@/lib/sentry/scrub-urls";
 import { resolveSentryEnvironment } from "@/lib/utils/sentry-environment";
 import {
   sentryBrand,
+  shouldDropLinkScannerEvent,
   shouldDropLocalhostEvent,
   shouldDropThirdPartyScriptEvent,
   shouldDropUnhandledTrpcRejection,
+  shouldDropViewTransitionAbort,
+  withRedactedText,
 } from "@/lib/utils/sentry-filter";
+import { installViewTransitionGuard } from "@/lib/view-transition-guard";
+
+// Before React mounts: <ViewTransition> in a background tab (TIMETRACK-2E).
+installViewTransitionGuard();
 
 // Recover even without a DSN, before React mounts an error boundary.
 window.addEventListener?.("error", (event) => {
@@ -81,6 +89,8 @@ const client = new BrowserClient({
     if (
       shouldDropLocalhostEvent(event) ||
       shouldDropThirdPartyScriptEvent(event, window.location.origin) ||
+      shouldDropViewTransitionAbort(event) ||
+      shouldDropLinkScannerEvent(event) ||
       shouldDropUnhandledTrpcRejection(event, hint)
     ) {
       return null;
@@ -90,8 +100,10 @@ const client = new BrowserClient({
       ...event.tags,
       brand: sentryBrand(event, window.location.hostname),
     };
-    return event;
+    // Query-strenge og token-stier i URL'er og Referer (lib/sentry/scrub-urls.ts).
+    return withRedactedText(scrubEventUrls(event));
   },
+  beforeBreadcrumb: scrubBreadcrumb,
 
   debug: false,
 });

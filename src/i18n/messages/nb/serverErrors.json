@@ -197,7 +197,6 @@
     "invalidToken": "Ugyldig token",
     "tooManyAttempts": "For mange forsøk. Prøv igjen om {seconds} sekunder.",
     "sessionExpired": "Økten er utløpt eller trukket tilbake. Logg inn på nytt.",
-    "tokenExpired": "Tokenet er utløpt",
     "tokenNotFound": "Fant ikke tokenet",
     "timerChangedElsewhere": "Tidtakeren ble endret fra en annen enhet. Prøv igjen.",
     "datesFormat": "Datoer må ha formatet ÅÅÅÅ-MM-DD",

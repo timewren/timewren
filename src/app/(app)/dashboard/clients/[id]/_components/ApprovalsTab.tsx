@@ -50,12 +50,12 @@ export function ApprovalsTab({ clientId }: { clientId: string }) {
   });
 
   const invalidate = () => {
-    utils.approvalRequests.list.invalidate();
-    utils.time.list.invalidate();
+    void utils.approvalRequests.list.invalidate();
+    void utils.time.list.invalidate();
     // Posternes approvalStatus skifter (pending ↔ not_required) → ufaktureret-
     // listerne filtrerer på den, så de skal også genhentes (5 min staleTime).
-    utils.invoices.getUninvoicedTimeEntries.invalidate();
-    utils.invoices.getUninvoicedSummary.invalidate();
+    void utils.invoices.getUninvoicedTimeEntries.invalidate();
+    void utils.invoices.getUninvoicedSummary.invalidate();
   };
 
   const createMutation = trpc.approvalRequests.create.useMutation({

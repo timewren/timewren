@@ -2,16 +2,22 @@ import { createHash } from "node:crypto";
 import type { AuthInfo } from "@modelcontextprotocol/server";
 import { eq } from "drizzle-orm";
 import { auth } from "@/lib/auth";
+import { isUserBanned } from "@/lib/auth/banned";
 import {
   hashOAuthToken,
-  mcpResourceUrl,
+  mcpResourceUrlForHost,
+  mcpResourceUrls,
   OAUTH_TOKEN_PREFIX,
 } from "@/lib/auth/mcp-oauth";
 import { isOrgMember, mcpPlanDenial } from "@/lib/auth/mcp-oauth-access";
+import { isUserOnOtherBrand } from "@/lib/auth/request-brand";
 import { db } from "@/lib/db";
 import { apiKeys } from "@/lib/db/schema";
+import { getRecipientLocale } from "@/lib/email/recipient-locale";
 import { createRequestMemo } from "@/lib/trpc/request-memo";
 import { checkApiAccountAccess } from "./account-gate";
+import { apiSiteForHost } from "./api-site";
+import { KEY_OWNER_LEFT_MESSAGE } from "./key-messages";
 import { shouldRecordKeyUse } from "./last-used";
 
 /**
@@ -27,11 +33,12 @@ import { shouldRecordKeyUse } from "./last-used";
  * token (the adapter then responds 401).
  */
 export async function verifyMcpToken(
-  _req: Request,
+  req: Request,
   bearerToken?: string,
 ): Promise<AuthInfo | undefined> {
+  const host = req.headers.get("host");
   if (bearerToken?.startsWith(OAUTH_TOKEN_PREFIX.opaqueAccessToken)) {
-    return verifyOAuthAccessToken(bearerToken);
+    return verifyOAuthAccessToken(bearerToken, host);
   }
   if (!bearerToken?.startsWith("tk_live_")) return undefined;
 
@@ -42,6 +49,10 @@ export async function verifyMcpToken(
 
   if (!keyRecord || keyRecord.isRevoked) return undefined;
   if (keyRecord.expiresAt && keyRecord.expiresAt < new Date()) return undefined;
+  if (await isUserBanned(db, keyRecord.userId)) return undefined;
+  // Multibrand: som REST (middleware.ts) gælder en nøgle kun på kontoens eget
+  // brand. Uden host-auth-flagene en no-op.
+  if (await isUserOnOtherBrand(keyRecord.userId, host)) return undefined;
 
   // Fire-and-forget last-used update (don't block the request), throttlet
   // til én skrivning pr. interval (se last-used.ts).
@@ -53,7 +64,11 @@ export async function verifyMcpToken(
       .catch(() => {});
   }
 
-  const access = await mcpKeyAccess(keyRecord.userId, keyRecord.organizationId);
+  const access =
+    keyRecord.organizationId &&
+    !(await isOrgMember(keyRecord.userId, keyRecord.organizationId))
+      ? { accessDenied: KEY_OWNER_LEFT_MESSAGE }
+      : await mcpKeyAccess(keyRecord.userId, keyRecord.organizationId);
 
   return {
     token: bearerToken,
@@ -61,7 +76,9 @@ export async function verifyMcpToken(
     scopes: keyRecord.scopes ?? [],
     extra: {
       userId: keyRecord.userId,
+      appName: keyRecord.name,
       organizationId: keyRecord.organizationId ?? undefined,
+      locale: await getRecipientLocale({ userId: keyRecord.userId }),
       ...access,
     },
   };
@@ -117,7 +134,8 @@ interface StoredAccessToken {
  * Opaque OAuth access token → AuthInfo. Fail closed: the token must be
  * unrevoked and unexpired, belong to an enabled client, carry a user and the
  * organization chosen at consent, be issued for this MCP resource (or no
- * explicit resource), and the user must still be a member of that org.
+ * explicit resource), belong to an account on this host's brand, and the user
+ * must still be a member of that org.
  *
  * A valid token whose org is not (or no longer) on a paying plan still
  * authenticates, but `extra.planDenied` carries the Danish reason so the
@@ -125,6 +143,7 @@ interface StoredAccessToken {
  */
 async function verifyOAuthAccessToken(
   bearerToken: string,
+  host: string | null,
 ): Promise<AuthInfo | undefined> {
   const raw = bearerToken.slice(OAUTH_TOKEN_PREFIX.opaqueAccessToken.length);
   if (!raw) return undefined;
@@ -139,18 +158,27 @@ async function verifyOAuthAccessToken(
   const expiresAt = row.expiresAt ? new Date(row.expiresAt) : null;
   if (!expiresAt || expiresAt.getTime() <= Date.now()) return undefined;
   if (!row.userId || !row.referenceId) return undefined;
+  if (await isUserOnOtherBrand(row.userId, host)) return undefined;
+  const base = apiSiteForHost(host).appUrl.replace(/\/+$/, "");
   const resources = row.resources ?? [];
-  if (resources.length > 0 && !resources.includes(mcpResourceUrl())) {
+  if (
+    resources.length > 0 &&
+    !mcpResourceUrls(base).some((url) => resources.includes(url))
+  ) {
     return undefined;
   }
 
-  const client = await adapter.findOne<{ disabled?: boolean | null }>({
+  const client = await adapter.findOne<{
+    name?: string | null;
+    disabled?: boolean | null;
+  }>({
     model: "oauthClient",
     where: [{ field: "clientId", value: row.clientId }],
   });
   if (!client || client.disabled) return undefined;
 
   if (!(await isOrgMember(row.userId, row.referenceId))) return undefined;
+  if (await isUserBanned(db, row.userId)) return undefined;
   const planDenied = await mcpPlanDenial(row.userId, row.referenceId);
 
   return {
@@ -158,10 +186,12 @@ async function verifyOAuthAccessToken(
     clientId: row.clientId,
     scopes: row.scopes ?? [],
     expiresAt: Math.floor(expiresAt.getTime() / 1000),
-    resource: new URL(mcpResourceUrl()),
+    resource: new URL(mcpResourceUrlForHost(host, base)),
     extra: {
       userId: row.userId,
+      appName: client.name ?? undefined,
       organizationId: row.referenceId,
+      locale: await getRecipientLocale({ userId: row.userId }),
       authType: "oauth",
       ...(planDenied ? { planDenied } : {}),
     },

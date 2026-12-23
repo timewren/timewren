@@ -9,6 +9,7 @@ import {
   Receipt,
   Wallet,
 } from "lucide-react";
+import { useLocale, useTranslations } from "next-intl";
 import { useState } from "react";
 import { AdminStatCard } from "@/components/admin";
 import {
@@ -16,10 +17,11 @@ import {
   useIncludeTestAccounts,
 } from "@/components/admin/TestAccountFilter";
 import { InlineSpinner } from "@/components/ui/LoadingScreen";
+import { toIntlLocale } from "@/i18n/format-locale";
 import { trpc } from "@/providers/trpc-provider";
 
-function formatDkk(amount: number): string {
-  return amount.toLocaleString("da-DK", {
+function formatDkk(amount: number, locale: string): string {
+  return amount.toLocaleString(locale, {
     minimumFractionDigits: 0,
     maximumFractionDigits: 2,
   });
@@ -35,6 +37,8 @@ function ForecastChart({
   baseline: { month: string; mrr: number }[];
   pessimistic: { month: string; mrr: number }[];
 }) {
+  const t = useTranslations("adminFinance");
+  const locale = toIntlLocale(useLocale());
   if (baseline.length === 0) return null;
   const allValues = [
     ...optimistic.map((d) => d.mrr),
@@ -66,7 +70,11 @@ function ForecastChart({
   }));
 
   return (
-    <svg viewBox={`0 0 ${w} ${h}`} className="w-full" aria-label="MRR prognose">
+    <svg
+      viewBox={`0 0 ${w} ${h}`}
+      className="w-full"
+      aria-label={t("forecasts.chartLabel")}
+    >
       {yLabels.map((l) => (
         <line
           key={l.y}
@@ -88,7 +96,7 @@ function ForecastChart({
           className="fill-gray-500"
           fontSize="11"
         >
-          {formatDkk(Math.round(l.value))}
+          {formatDkk(Math.round(l.value), locale)}
         </text>
       ))}
       {baseline.map((d, i) => {
@@ -136,6 +144,8 @@ interface RevenueChartProps {
 }
 
 export function RevenueChart({ type }: RevenueChartProps) {
+  const t = useTranslations("adminFinance");
+  const locale = toIntlLocale(useLocale());
   const includeTestAccounts = useIncludeTestAccounts();
   const brand = useAdminBrandFilter();
   const [accrualYear, setAccrualYear] = useState(new Date().getFullYear());
@@ -196,20 +206,26 @@ export function RevenueChart({ type }: RevenueChartProps) {
         </div>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
           <AdminStatCard
-            label="Total realiseret"
-            value={`${formatDkk(accrual.summary.totalRecognized)} kr`}
+            label={t("accrual.totalRecognized")}
+            value={t("amount", {
+              amount: formatDkk(accrual.summary.totalRecognized, locale),
+            })}
             icon={Banknote}
             color="green"
           />
           <AdminStatCard
-            label="Total udskudt"
-            value={`${formatDkk(accrual.summary.totalDeferred)} kr`}
+            label={t("accrual.totalDeferred")}
+            value={t("amount", {
+              amount: formatDkk(accrual.summary.totalDeferred, locale),
+            })}
             icon={Receipt}
             color="amber"
           />
           <AdminStatCard
-            label="Total cash inflow"
-            value={`${formatDkk(accrual.summary.totalCash)} kr`}
+            label={t("totalCashInflow")}
+            value={t("amount", {
+              amount: formatDkk(accrual.summary.totalCash, locale),
+            })}
             icon={Wallet}
             color="blue"
           />
@@ -218,18 +234,20 @@ export function RevenueChart({ type }: RevenueChartProps) {
           <table className="w-full text-left text-sm">
             <thead>
               <tr className="border-b border-gray-200">
-                <th className="px-4 py-2 font-medium text-gray-500">Maaned</th>
-                <th className="px-4 py-2 text-right font-medium text-gray-500">
-                  Aarlig period.
+                <th className="px-4 py-2 font-medium text-gray-500">
+                  {t("month")}
                 </th>
                 <th className="px-4 py-2 text-right font-medium text-gray-500">
-                  Maanedlig
+                  {t("accrual.yearly")}
                 </th>
                 <th className="px-4 py-2 text-right font-medium text-gray-500">
-                  Total
+                  {t("monthly")}
                 </th>
                 <th className="px-4 py-2 text-right font-medium text-gray-500">
-                  Udskudt
+                  {t("accrual.total")}
+                </th>
+                <th className="px-4 py-2 text-right font-medium text-gray-500">
+                  {t("accrual.deferred")}
                 </th>
               </tr>
             </thead>
@@ -240,16 +258,22 @@ export function RevenueChart({ type }: RevenueChartProps) {
                     {m.month}
                   </td>
                   <td className="px-4 py-2 text-right text-gray-900">
-                    {formatDkk(m.yearlyRecognized)} kr
+                    {t("amount", {
+                      amount: formatDkk(m.yearlyRecognized, locale),
+                    })}
                   </td>
                   <td className="px-4 py-2 text-right text-gray-900">
-                    {formatDkk(m.monthlyRecognized)} kr
+                    {t("amount", {
+                      amount: formatDkk(m.monthlyRecognized, locale),
+                    })}
                   </td>
                   <td className="px-4 py-2 text-right font-semibold text-gray-900">
-                    {formatDkk(m.total)} kr
+                    {t("amount", { amount: formatDkk(m.total, locale) })}
                   </td>
                   <td className="px-4 py-2 text-right text-amber-600">
-                    {formatDkk(m.deferredRevenue)} kr
+                    {t("amount", {
+                      amount: formatDkk(m.deferredRevenue, locale),
+                    })}
                   </td>
                 </tr>
               ))}
@@ -266,19 +290,19 @@ export function RevenueChart({ type }: RevenueChartProps) {
       <div className="space-y-6">
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
           <div className="rounded-lg border border-gray-200 bg-white p-4">
-            <p className="text-sm text-gray-500">Nuvaerende MRR</p>
+            <p className="text-sm text-gray-500">{t("forecasts.currentMrr")}</p>
             <p className="mt-1 text-xl font-bold text-gray-900">
-              {formatDkk(forecasts.currentMrr)} kr
+              {t("amount", { amount: formatDkk(forecasts.currentMrr, locale) })}
             </p>
           </div>
           <div className="rounded-lg border border-gray-200 bg-white p-4">
-            <p className="text-sm text-gray-500">Gns. maanedlig churn</p>
+            <p className="text-sm text-gray-500">{t("forecasts.avgChurn")}</p>
             <p className="mt-1 text-xl font-bold text-gray-900">
               {forecasts.avgMonthlyChurnRate}%
             </p>
           </div>
           <div className="rounded-lg border border-gray-200 bg-white p-4">
-            <p className="text-sm text-gray-500">Gns. nye subs/md</p>
+            <p className="text-sm text-gray-500">{t("forecasts.avgNewSubs")}</p>
             <p className="mt-1 text-xl font-bold text-gray-900">
               {forecasts.avgMonthlyNewSubs}
             </p>
@@ -292,18 +316,20 @@ export function RevenueChart({ type }: RevenueChartProps) {
                 className="h-0.5 w-6 bg-green-500"
                 style={{ borderTop: "2px dashed #22c55e" }}
               />
-              <span className="text-gray-600">Optimistisk</span>
+              <span className="text-gray-600">{t("forecasts.optimistic")}</span>
             </div>
             <div className="flex items-center gap-1.5">
               <div className="h-0.5 w-6 bg-brand-500" />
-              <span className="text-gray-600">Baseline</span>
+              <span className="text-gray-600">{t("forecasts.baseline")}</span>
             </div>
             <div className="flex items-center gap-1.5">
               <div
                 className="h-0.5 w-6 bg-red-500"
                 style={{ borderTop: "2px dashed #ef4444" }}
               />
-              <span className="text-gray-600">Pessimistisk</span>
+              <span className="text-gray-600">
+                {t("forecasts.pessimistic")}
+              </span>
             </div>
           </div>
           <ForecastChart
@@ -315,7 +341,7 @@ export function RevenueChart({ type }: RevenueChartProps) {
 
         <div>
           <h2 className="mb-3 text-lg font-semibold text-gray-900">
-            Milepael (baseline)
+            {t("forecasts.milestones")}
           </h2>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             {forecasts.milestones.map((m) => (
@@ -324,10 +350,12 @@ export function RevenueChart({ type }: RevenueChartProps) {
                 className="rounded-lg border border-gray-200 bg-white p-4"
               >
                 <p className="text-sm text-gray-500">
-                  {formatDkk(m.target)} kr MRR
+                  {t("forecasts.milestoneTarget", {
+                    amount: formatDkk(m.target, locale),
+                  })}
                 </p>
                 <p className="mt-1 text-lg font-bold text-gray-900">
-                  {m.month || "Ikke inden for prognose"}
+                  {m.month || t("forecasts.notWithin")}
                 </p>
               </div>
             ))}
@@ -336,23 +364,23 @@ export function RevenueChart({ type }: RevenueChartProps) {
 
         <div>
           <h2 className="mb-3 text-lg font-semibold text-gray-900">
-            Baseline-prognose
+            {t("forecasts.baselineTitle")}
           </h2>
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
               <thead>
                 <tr className="border-b border-gray-200">
                   <th className="px-4 py-2 font-medium text-gray-500">
-                    Maaned
+                    {t("month")}
                   </th>
                   <th className="px-4 py-2 text-right font-medium text-gray-500">
-                    MRR
+                    {t("mrr")}
                   </th>
                   <th className="px-4 py-2 text-right font-medium text-gray-500">
-                    ARR
+                    {t("arr")}
                   </th>
                   <th className="px-4 py-2 text-right font-medium text-gray-500">
-                    Abonnenter
+                    {t("forecasts.subscribers")}
                   </th>
                 </tr>
               </thead>
@@ -363,10 +391,10 @@ export function RevenueChart({ type }: RevenueChartProps) {
                       {m.month}
                     </td>
                     <td className="px-4 py-2 text-right text-gray-900">
-                      {formatDkk(m.mrr)} kr
+                      {t("amount", { amount: formatDkk(m.mrr, locale) })}
                     </td>
                     <td className="px-4 py-2 text-right text-gray-900">
-                      {formatDkk(m.arr)} kr
+                      {t("amount", { amount: formatDkk(m.arr, locale) })}
                     </td>
                     <td className="px-4 py-2 text-right text-gray-900">
                       {m.subscribers}
@@ -387,16 +415,20 @@ export function RevenueChart({ type }: RevenueChartProps) {
       <div className="space-y-6">
         <div>
           <h2 className="mb-3 text-lg font-semibold text-gray-900">
-            Kontoplan
+            {t("bookkeeping.chartOfAccounts")}
           </h2>
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
               <thead>
                 <tr className="border-b border-gray-200">
-                  <th className="px-4 py-2 font-medium text-gray-500">Konto</th>
-                  <th className="px-4 py-2 font-medium text-gray-500">Navn</th>
                   <th className="px-4 py-2 font-medium text-gray-500">
-                    Beskrivelse
+                    {t("bookkeeping.account")}
+                  </th>
+                  <th className="px-4 py-2 font-medium text-gray-500">
+                    {t("bookkeeping.name")}
+                  </th>
+                  <th className="px-4 py-2 font-medium text-gray-500">
+                    {t("bookkeeping.description")}
                   </th>
                 </tr>
               </thead>
@@ -419,7 +451,7 @@ export function RevenueChart({ type }: RevenueChartProps) {
         <div>
           <h2 className="mb-3 text-lg font-semibold text-gray-900">
             <Crown className="mb-0.5 mr-2 inline h-5 w-5 text-amber-500" />
-            Founding member posteringer
+            {t("bookkeeping.foundingEntries")}
           </h2>
           <div className="space-y-3">
             {bookkeeping.foundingExamples.map((ex) => (
@@ -429,31 +461,42 @@ export function RevenueChart({ type }: RevenueChartProps) {
               >
                 <div className="flex items-center justify-between">
                   <h3 className="font-semibold text-gray-900">
-                    {ex.label} ({ex.discountPercent}% rabat)
+                    {t("bookkeeping.tierTitle", {
+                      label: ex.label,
+                      percent: ex.discountPercent,
+                    })}
                   </h3>
                   {ex.freeMonths > 0 && (
                     <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-700">
-                      {ex.freeMonths} gratis mdr
+                      {t("bookkeeping.freeMonths", { count: ex.freeMonths })}
                     </span>
                   )}
                 </div>
                 <div className="mt-2 grid grid-cols-3 gap-2 text-sm">
                   <div>
-                    <p className="text-gray-500">Maanedlig</p>
+                    <p className="text-gray-500">{t("monthly")}</p>
                     <p className="font-bold text-gray-900">
-                      {formatDkk(ex.monthlyPrice)} kr
+                      {t("amount", {
+                        amount: formatDkk(ex.monthlyPrice, locale),
+                      })}
                     </p>
                   </div>
                   <div>
-                    <p className="text-gray-500">Aarlig</p>
+                    <p className="text-gray-500">{t("yearly")}</p>
                     <p className="font-bold text-gray-900">
-                      {formatDkk(ex.yearlyPrice)} kr
+                      {t("amount", {
+                        amount: formatDkk(ex.yearlyPrice, locale),
+                      })}
                     </p>
                   </div>
                   <div>
-                    <p className="text-gray-500">Mdr. periodisering</p>
+                    <p className="text-gray-500">
+                      {t("bookkeeping.monthlyRecognition")}
+                    </p>
                     <p className="font-bold text-gray-900">
-                      {formatDkk(ex.monthlyRecognition)} kr
+                      {t("amount", {
+                        amount: formatDkk(ex.monthlyRecognition, locale),
+                      })}
                     </p>
                   </div>
                 </div>
@@ -465,21 +508,31 @@ export function RevenueChart({ type }: RevenueChartProps) {
         {/* Financial summary */}
         <div>
           <h2 className="mb-3 text-lg font-semibold text-gray-900">
-            Aarets finansielle noegletal ({bookkeeping.year})
+            {t("bookkeeping.keyFigures", { year: String(bookkeeping.year) })}
           </h2>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div className="rounded-lg border border-gray-200 bg-white p-4">
               <p className="text-sm text-gray-500">
-                Maanedlig cash (abonnementer)
+                {t("bookkeeping.monthlyCash")}
               </p>
               <p className="text-xl font-bold text-gray-900">
-                {formatDkk(bookkeeping.financials.monthlyCashPerMonth)} kr/md
+                {t("amountPerMonth", {
+                  amount: formatDkk(
+                    bookkeeping.financials.monthlyCashPerMonth,
+                    locale,
+                  ),
+                })}
               </p>
             </div>
             <div className="rounded-lg border border-gray-200 bg-white p-4">
-              <p className="text-sm text-gray-500">Total cash inflow</p>
+              <p className="text-sm text-gray-500">{t("totalCashInflow")}</p>
               <p className="text-xl font-bold text-green-600">
-                {formatDkk(bookkeeping.financials.totalCashInflow)} kr
+                {t("amount", {
+                  amount: formatDkk(
+                    bookkeeping.financials.totalCashInflow,
+                    locale,
+                  ),
+                })}
               </p>
             </div>
           </div>
@@ -489,18 +542,27 @@ export function RevenueChart({ type }: RevenueChartProps) {
         <div className="rounded-lg border border-amber-200 bg-amber-50 p-4">
           <div className="flex items-center gap-2">
             <Percent className="h-5 w-5 text-amber-600" />
-            <h3 className="font-semibold text-amber-800">Samlet rabat-tab</h3>
+            <h3 className="font-semibold text-amber-800">
+              {t("bookkeeping.totalDiscountLoss")}
+            </h3>
           </div>
           <p className="mt-1 text-2xl font-bold text-amber-800">
-            {formatDkk(bookkeeping.financials.totalDiscountLoss)} kr/aar
+            {t("amountPerYear", {
+              amount: formatDkk(
+                bookkeeping.financials.totalDiscountLoss,
+                locale,
+              ),
+            })}
           </p>
         </div>
 
         {/* VAT info */}
         <div className="rounded-lg border border-brand-200 bg-brand-50 p-4">
-          <h3 className="font-semibold text-brand-800">Momsvejledning</h3>
+          <h3 className="font-semibold text-brand-800">
+            {t("bookkeeping.vatGuide")}
+          </h3>
           <p className="mt-1 text-sm text-brand-700">
-            Momssats: {bookkeeping.vatInfo.rate}%
+            {t("bookkeeping.vatRate", { rate: bookkeeping.vatInfo.rate })}
           </p>
           <p className="mt-1 text-sm text-brand-700">
             {bookkeeping.vatInfo.description}
@@ -513,11 +575,8 @@ export function RevenueChart({ type }: RevenueChartProps) {
   // Query finished loading but returned no data (empty response or error)
   return (
     <div className="flex flex-col items-center justify-center rounded-lg border border-dashed border-gray-300 py-12 text-center">
-      <p className="text-sm font-medium text-gray-700">Ingen data at vise</p>
-      <p className="mt-1 text-xs text-gray-500">
-        Der er ingen data tilgængelig for den valgte periode, eller
-        forespørgslen fejlede.
-      </p>
+      <p className="text-sm font-medium text-gray-700">{t("noData.title")}</p>
+      <p className="mt-1 text-xs text-gray-500">{t("noData.body")}</p>
     </div>
   );
 }

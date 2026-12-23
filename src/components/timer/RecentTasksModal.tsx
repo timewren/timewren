@@ -3,6 +3,7 @@
 import { Play, X } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useRef } from "react";
+import { createPortal } from "react-dom";
 
 interface RecentTask {
   projectId: string | null;
@@ -30,15 +31,15 @@ export function RecentTasksModal({
   const modalRef = useRef<HTMLDivElement>(null);
   const previousActiveElement = useRef<HTMLElement | null>(null);
 
-  // Keyboard handling
-  const handleKeyDown = useCallback(
-    (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        onClose();
-      }
-    },
-    [onClose],
-  );
+  // Keyboard handling. Forælderen tegnes hvert sekund (timeren) med en ny
+  // onClose; via en ref kører fokus-effekten nedenfor kun ved åbning og lukning.
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+  const handleKeyDown = useCallback((e: KeyboardEvent) => {
+    if (e.key === "Escape") {
+      onCloseRef.current();
+    }
+  }, []);
 
   // Focus trap
   const handleTabKey = useCallback((e: KeyboardEvent) => {
@@ -62,9 +63,11 @@ export function RecentTasksModal({
     }
   }, []);
 
-  // Setup focus management
+  // Setup focus management. Afhænger af, om der er opgaver, ikke af listen:
+  // hver genhentning giver et nyt array og ville ellers flytte fokus.
+  const hasTasks = !!tasks?.length;
   useEffect(() => {
-    if (isOpen && tasks && tasks.length > 0) {
+    if (isOpen && hasTasks) {
       previousActiveElement.current = document.activeElement as HTMLElement;
       document.addEventListener("keydown", handleKeyDown);
       document.addEventListener("keydown", handleTabKey);
@@ -84,11 +87,14 @@ export function RecentTasksModal({
         previousActiveElement.current.focus();
       }
     };
-  }, [isOpen, tasks, handleKeyDown, handleTabKey]);
+  }, [isOpen, hasTasks, handleKeyDown, handleTabKey]);
 
   if (!isOpen || !tasks || tasks.length === 0) return null;
 
-  return (
+  // Portal til body: topbjælken er sticky (z-10) og danner sin egen stacking
+  // context, så sidens sticky overskrifter ellers kan ligge over dialogen.
+  if (typeof document === "undefined") return null;
+  return createPortal(
     // biome-ignore lint/a11y/useKeyWithClickEvents: klik udenfor lukker dialogen som musegenvej; tastaturvejen er Escape og dialogens egen luk-knap
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 animate-in fade-in duration-200"
@@ -162,6 +168,7 @@ export function RecentTasksModal({
           </p>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

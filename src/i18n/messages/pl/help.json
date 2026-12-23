@@ -165,7 +165,7 @@
       "items": {
         "0": {
           "question": "Jak utworzyć fakturę?",
-          "answer": "Przejdź do „Faktury” i kliknij „Nowa faktura”. Wybierz klienta i zakres dat wpisów czasu, a system automatycznie zbierze wszystkie niezafakturowane godziny. Sprawdź pozycje, dodaj ewentualne uwagi i zapisz."
+          "answer": "Przejdź do „Faktury” i kliknij „Nowa faktura”. Wybierz klienta i zaznacz wpisy czasu, które mają się znaleźć na fakturze. Kwota jest liczona z zaznaczonych wpisów. Dodaj ewentualne uwagi i zapisz."
         },
         "1": {
           "question": "Czym różnią się statusy „Szkic”, „Wysłana” i „Opłacona”?",
@@ -177,7 +177,7 @@
         },
         "3": {
           "question": "Czy mogę wygenerować fakturę z wpisów czasu?",
-          "answer": "Tak, kliknij przycisk „Z wpisów czasu” podczas tworzenia nowej faktury. Wybierz klienta i zakres dat, a system zbierze wszystkie niezafakturowane wpisy czasu jako pozycje faktury."
+          "answer": "Tak, kliknij przycisk „Z wpisów czasu” w sekcji „Faktury”. Wybierz klienta, a system zbierze wszystkie niezafakturowane wpisy czasu jako pozycje faktury."
         },
         "4": {
           "question": "Co pokazuje przegląd faktur?",

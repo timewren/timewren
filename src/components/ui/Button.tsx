@@ -1,7 +1,8 @@
 "use client";
 
 import { Loader2 } from "lucide-react";
-import type { ButtonHTMLAttributes, ReactNode } from "react";
+import Link from "next/link";
+import type { ButtonHTMLAttributes, ComponentProps, ReactNode } from "react";
 import { forwardRef } from "react";
 
 export type ButtonVariant =
@@ -37,7 +38,7 @@ const variantStyles: Record<ButtonVariant, string> = {
 
 // Trykflader: mindst 44 px høje på mobil og 24 px på desktop (BRAND.md).
 const sizeStyles: Record<ButtonSize, string> = {
-  sm: "min-h-6 px-2.5 py-1 text-sm gap-1.5",
+  sm: "min-h-11 sm:min-h-6 px-2.5 py-1 text-sm gap-1.5",
   md: "min-h-11 sm:min-h-8 px-3 py-1.5 text-sm gap-2",
   lg: "min-h-11 px-5 py-2.5 text-base gap-2.5",
 };
@@ -47,6 +48,25 @@ const iconSizes: Record<ButtonSize, string> = {
   md: "h-4 w-4",
   lg: "h-5 w-5",
 };
+
+function buttonClasses(
+  variant: ButtonVariant,
+  size: ButtonSize,
+  fullWidth: boolean,
+  className: string,
+): string {
+  return `
+          inline-flex items-center justify-center
+          font-medium rounded-lg
+          transition duration-150
+          focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-fokus
+          disabled:cursor-not-allowed disabled:opacity-60
+          ${variantStyles[variant]}
+          ${sizeStyles[size]}
+          ${fullWidth ? "w-full" : ""}
+          ${className}
+        `.trim();
+}
 
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
   (
@@ -70,17 +90,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
       <button
         ref={ref}
         disabled={isDisabled}
-        className={`
-          inline-flex items-center justify-center
-          font-medium rounded-lg
-          transition duration-150
-          focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-fokus
-          disabled:cursor-not-allowed disabled:opacity-60
-          ${variantStyles[variant]}
-          ${sizeStyles[size]}
-          ${fullWidth ? "w-full" : ""}
-          ${className}
-        `.trim()}
+        className={buttonClasses(variant, size, fullWidth, className)}
         {...props}
       >
         {isLoading ? (
@@ -98,6 +108,38 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
 );
 
 Button.displayName = "Button";
+
+type ButtonLinkProps = ComponentProps<typeof Link> &
+  Pick<
+    ButtonProps,
+    "variant" | "size" | "leftIcon" | "rightIcon" | "fullWidth"
+  >;
+
+/**
+ * Et link med knappens udseende. Brug den i stedet for en `Button` inde i et
+ * `Link`: det er ugyldig HTML og giver to Tab-stop for én handling.
+ */
+export function ButtonLink({
+  variant = "primary",
+  size = "md",
+  leftIcon,
+  rightIcon,
+  fullWidth = false,
+  className = "",
+  children,
+  ...props
+}: ButtonLinkProps) {
+  return (
+    <Link
+      className={buttonClasses(variant, size, fullWidth, className)}
+      {...props}
+    >
+      {leftIcon && <span className={iconSizes[size]}>{leftIcon}</span>}
+      {children}
+      {rightIcon && <span className={iconSizes[size]}>{rightIcon}</span>}
+    </Link>
+  );
+}
 
 // Convenience exports for common button patterns
 export function PrimaryButton(props: Omit<ButtonProps, "variant">) {

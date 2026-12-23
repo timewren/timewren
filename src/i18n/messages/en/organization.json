@@ -63,6 +63,7 @@
     "o061": "When on, each member only sees the clients they have been explicitly given access to (set per client). Owners and administrators always see all.",
     "o062": "Save settings",
     "o063": "(current)",
+    "deleteSubscriptionNote": "A paid subscription for the organisation stops at the same time, so you are not charged again. Want a copy first? Request a full export under Settings, Import and export.",
     "o064": "This cannot be undone. All data associated with the organisation is deleted permanently.",
     "o065": "Delete permanently",
     "o066": "You lose access to all data in the organisation. If you want back in, you must be invited again.",

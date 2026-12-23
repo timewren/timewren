@@ -140,7 +140,7 @@ export function TaskSelect({
       sections.push({
         key: "in_progress",
         label: tUi("task.inProgress"),
-        color: "text-amber-500",
+        color: "text-amber-700 dark:text-amber-400",
         tasks: inProgress,
       });
     }
@@ -156,7 +156,7 @@ export function TaskSelect({
       sections.push({
         key: "backlog",
         label: tUi("task.backlog"),
-        color: "text-gray-400",
+        color: "text-tt-graa",
         tasks: backlog,
         collapsible: true,
       });
@@ -165,7 +165,7 @@ export function TaskSelect({
       sections.push({
         key: "other",
         label: tUi("task.other"),
-        color: "text-gray-400",
+        color: "text-tt-graa",
         tasks: other,
       });
     }
@@ -191,20 +191,22 @@ export function TaskSelect({
     return parts.join(" · ");
   };
 
+  const triggerLabel = selectedTask
+    ? selectedTask.title
+    : (placeholder ?? tUi("task.placeholder"));
+
   return (
     <div ref={containerRef} className={`relative ${className}`}>
       <button
         type="button"
+        aria-expanded={open}
+        aria-label={tUi("task.fieldValue", { value: triggerLabel })}
         onClick={() => !disabled && setOpen(!open)}
         disabled={disabled}
         className="flex w-full items-center justify-between rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 px-3 py-1.5 text-left text-sm text-gray-900 dark:text-white focus:border-brand-500 focus:outline-none disabled:opacity-50"
       >
-        <span
-          className={`truncate ${!selectedTask ? "text-gray-400 dark:text-gray-500" : ""}`}
-        >
-          {selectedTask
-            ? selectedTask.title
-            : (placeholder ?? tUi("task.placeholder"))}
+        <span className={`truncate ${!selectedTask ? "text-tt-graa" : ""}`}>
+          {triggerLabel}
         </span>
         <ChevronsUpDown className="ml-2 h-3.5 w-3.5 shrink-0 text-gray-400" />
       </button>
@@ -219,6 +221,7 @@ export function TaskSelect({
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder={tUi("task.searchPlaceholder")}
+              aria-label={tUi("task.searchPlaceholder")}
               className="w-full bg-transparent px-2 py-2 text-sm text-gray-900 dark:text-white placeholder-gray-400 focus:outline-none"
               // biome-ignore lint/a11y/noAutofocus: search should focus on open
               autoFocus
@@ -227,7 +230,8 @@ export function TaskSelect({
               <button
                 type="button"
                 onClick={() => setSearch("")}
-                className="p-0.5 text-gray-400 hover:text-gray-600"
+                aria-label={tUi("clearSearch")}
+                className="p-0.5 text-tt-graa hover:text-gray-600"
               >
                 <X className="h-3 w-3" />
               </button>
@@ -285,7 +289,7 @@ export function TaskSelect({
                       }}
                     />
                     {section.label}
-                    <span className="ml-1 font-normal text-gray-400">
+                    <span className="ml-1 font-normal text-tt-graa">
                       ({section.tasks.length})
                     </span>
                   </p>
@@ -303,7 +307,7 @@ export function TaskSelect({
                       <div className="min-w-0 flex-1">
                         <span className="block truncate">{t.title}</span>
                         {taskContext(t) && (
-                          <span className="block truncate text-[10px] text-gray-400">
+                          <span className="block truncate text-[10px] text-tt-graa">
                             {taskContext(t)}
                           </span>
                         )}

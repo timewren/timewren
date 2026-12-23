@@ -4,12 +4,13 @@ import { toIntlLocale } from "@/i18n/format-locale";
 import { brand as buildBrand } from "@/lib/brand";
 import { mailT } from "@/lib/email/locale";
 import type { MailBrand } from "@/lib/email/mail-brand";
-import { MAIL, MAIL_FONT, MAIL_STATUS } from "./brand";
+import { MAIL, MAIL_FONT } from "./brand";
 import {
   EmailButton,
   EmailCallout,
   EmailShell,
   EmailStats,
+  EmailStatusText,
   emailText,
 } from "./EmailShell";
 
@@ -103,16 +104,13 @@ function TaskRow({
             >
               {task.title}
               {urgent && (
-                <span
-                  style={{
-                    color: MAIL_STATUS.danger.text,
-                    fontSize: "13px",
-                    fontWeight: 600,
-                  }}
+                <EmailStatusText
+                  tone="danger"
+                  style={{ fontSize: "13px", fontWeight: 600 }}
                 >
                   {"  "}
                   {tone === "late" ? t("tasks.late") : t("tasks.urgent")}
-                </span>
+                </EmailStatusText>
               )}
             </p>
             {meta && (

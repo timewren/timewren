@@ -1,4 +1,5 @@
 import { and, between, eq, gte, isNotNull, lte, or, sql } from "drizzle-orm";
+import { usersWithDeadlines } from "@/lib/cron/candidates";
 import { getUserOrgId } from "@/lib/cron/get-user-org";
 import { withCronLogging } from "@/lib/cron/log-cron-run";
 import { db } from "@/lib/db";
@@ -30,7 +31,11 @@ import {
   copenhagenToday,
 } from "@/lib/time/copenhagen";
 import { resolveModules } from "@/lib/trpc/routers/enterprise/middleware";
-import { captureRouteError } from "@/lib/utils/sentry";
+import {
+  type CronFailure,
+  captureCronErrors,
+  cronFailure,
+} from "@/lib/utils/sentry";
 
 type ActiveChannel = typeof notificationChannels.$inferSelect;
 
@@ -126,12 +131,21 @@ export const GET = withCronLogging("deadline-alerts", async (_request) => {
   const quietHoursByUser = await getQuietHoursPrefs(allUsers.map((u) => u.id));
 
   let sentCount = 0;
-  const errors: string[] = [];
+  const errors: CronFailure[] = [];
 
   // Projektmodulets tilstand pr. org — ét opslag pr. org, ikke pr. bruger
   const projectsEnabledByOrg = new Map<string, boolean>();
 
+  const projectsFrom = copenhagenDayStart(addDaysToDateStr(todayStr, -31));
+  const projectsTo = copenhagenDayStart(addDaysToDateStr(todayStr, 8));
+  const candidates = await usersWithDeadlines({
+    tasksBefore: threeDaysFromNow,
+    projectsFrom,
+    projectsTo,
+  });
+
   for (const user of allUsers) {
+    if (!candidates.has(user.id)) continue;
     try {
       const locale = normalizeMailLocale(user.locale);
       const t = mailT("notifications", locale);
@@ -188,25 +202,19 @@ export const GET = withCronLogging("deadline-alerts", async (_request) => {
         state: Exclude<ProjectEndDateState, null>;
       }[] = [];
       if (projectsEnabled) {
-        const candidates = await db.query.projects.findMany({
+        const dated = await db.query.projects.findMany({
           where: and(
             eq(projects.userId, user.id),
             ...(orgId ? [eq(projects.organizationId, orgId)] : []),
             eq(projects.status, "active"),
             isNotNull(projects.endDate),
-            gte(
-              projects.endDate,
-              copenhagenDayStart(addDaysToDateStr(todayStr, -31)),
-            ),
-            lte(
-              projects.endDate,
-              copenhagenDayStart(addDaysToDateStr(todayStr, 8)),
-            ),
+            gte(projects.endDate, projectsFrom),
+            lte(projects.endDate, projectsTo),
           ),
           columns: { name: true, status: true, endDate: true },
           orderBy: (projects, { asc }) => [asc(projects.endDate)],
         });
-        for (const project of candidates) {
+        for (const project of dated) {
           const state = projectEndDateState(project, todayStr);
           if (state && shouldNotifyProjectEndDate(state)) {
             endingProjects.push({ name: project.name, state });
@@ -501,17 +509,12 @@ export const GET = withCronLogging("deadline-alerts", async (_request) => {
 
       sentCount++;
     } catch (userError) {
-      errors.push(
-        `User ${user.id}: ${userError instanceof Error ? userError.message : "Unknown error"}`,
-      );
+      errors.push(cronFailure(user.id, userError));
     }
   }
 
   if (errors.length > 0) {
-    captureRouteError(new Error(errors.join("; ")), {
-      route: "/api/cron/deadline-alerts",
-      type: "cron",
-    });
+    captureCronErrors(errors, "/api/cron/deadline-alerts");
   }
 
   return {

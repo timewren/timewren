@@ -31,7 +31,7 @@ Manual deductions can exceed the balance when overdraft is allowed. The excess i
 Nothing is deducted automatically behind your back. The server only deducts when a time entry is saved with an explicit package id, or when you make a manual deduction. The apps suggest a package for you:
 
 - A package is suggested when it is active, has `autoDeduct` on, has hours left and has not expired.
-- With several candidates, the one that expires first wins. Packages without an expiry come last. Ties go to the oldest purchase date.
+- With several candidates, the one that expires first wins. Packages without an expiry come last. Ties go to the oldest purchase date. When the hours are known, a package that would refuse them (policy `block`) is skipped if another one can cover them.
 - In the timer's save dialog, the web app and the browser extension use the same rule. You can pick another package or choose no package for any entry.
 - Through the REST API, send `"prepaid": "auto"` when creating a time entry to apply the same rule. If the client has no matching package, the entry is created without a deduction. Send either `prepaid: "auto"` or `prepaidPackageId`, not both.
 
@@ -90,12 +90,13 @@ A package can renew itself with `renewalInterval` set to `monthly`, `quarterly` 
 
 - A new package is created with a new purchase date, and the old one is archived and deactivated. The chain is tracked through `renewedFromId`.
 - The hours per period stay constant (`renewalBaseHours`).
+- The settings follow to the new package, also `autoDeduct` and `hiddenFromPortal`, and so do recurring time templates that deduct from it.
 - With `renewalRollover` set to `carry`, the remaining hours are carried into the new period. With `none`, the new period starts at the base hours.
 - Overdraft from the old period is always settled against the new hours, in both modes. It is logged as a usage row on the new package.
 - A draft invoice is created for base hours times the hourly rate, and you get a notification. You review and issue it yourself. If the package is linked to a recurring invoice, that template is used instead.
 - A webhook fires for the new package (`prepaid.created`).
 
-To top up without automatic renewal, create a new package for the client. Several active packages can exist side by side, and the suggestion rule above decides which is used first.
+To top up without automatic renewal, add hours to the package or create a new one for the client. An expired package needs a new expiry date before you can add hours. Several active packages can exist side by side, and the suggestion rule above decides which is used first.
 
 ## Client portal
 
@@ -123,7 +124,7 @@ The rate stored on a time entry decides what it is worth when billed. TimeWren p
 3. The client's default hourly rate.
 4. Your personal default hourly rate.
 
-The rate is chosen by the date of the entry, so time logged after the fact gets the rate that applied on that day. Rate changes can be scheduled for a future date and are recorded in the rate history of the user, client or project. A billed entry keeps its rate when its date is edited. The package's own `hourlyRate` is separate: it is the price of the prepaid hours and is used for the package value and renewal invoices, not for the entry rate.
+A scheduled rate change applies from its date, so the rate is chosen by the date of the entry. An ordinary change of the rate takes effect at once: it applies to all time logged from then on, also time with an earlier date. Both are recorded in the rate history of the user, client or project, which is a log and is not used to calculate rates. A billed entry keeps its rate when its date is edited. The package's own `hourlyRate` is separate: it is the price of the prepaid hours and is used for the package value and renewal invoices, not for the entry rate.
 
 ## Worked example
 

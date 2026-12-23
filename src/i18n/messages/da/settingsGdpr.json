@@ -34,10 +34,10 @@
   "countPrepaid": "Klippekort",
   "deletionTitle": "Sletning af data",
   "deletionText": "Du kan slette din konto og alle tilknyttede data fra <link>Indstillinger</link> under \"Farlig zone\".",
-  "retentionNote": "<b>Bemærk:</b> I henhold til den danske bogføringslov (Bogføringsloven) skal visse regnskabsrelaterede data (fakturaer og tilhørende tidsposteringer) opbevares i minimum 5 år. Disse data vil blive anonymiseret efter sletning af kontoen.",
+  "retentionNote": "<b>Hent dine data først.</b> Er du alene i din organisation, slettes alt med det samme, også fakturaer og tidsregistreringer. Skal du gemme dem i 5 år efter bogføringsloven, så hent dem, før du sletter kontoen. De kan ikke hentes bagefter.",
   "deletionHow": "Ved sletning af konto behandles data som følger:",
-  "deletionProfile": "Profil og login-oplysninger slettes øjeblikkeligt",
-  "deletionClients": "Kunder, projekter og opgaver slettes inden for 30 dage",
-  "deletionInvoices": "Fakturaer og tilhørende tidsposteringer anonymiseres og opbevares i 5 år",
+  "deletionProfile": "Profil og login slettes med det samme",
+  "deletionClients": "Er du alene i organisationen, slettes kunder, projekter, tidsregistreringer og fakturaer også med det samme",
+  "deletionInvoices": "Er du med i et team, bliver det, du har registreret, hos teamet uden dit navn",
   "policyLink": "Læs vores fulde GDPR-politik →"
 }

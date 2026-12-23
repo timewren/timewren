@@ -4,14 +4,16 @@
     "loading": "Indlæser rapporter...",
     "title": "Rapporter og analyse",
     "description": "Få indsigt i dine timer og omsætning",
+    "moreActions": "Flere rapporter og handlinger",
     "shareLink": "Del link",
     "utilization": "Udnyttelse",
     "teamProfitability": "Team-lønsomhed",
     "realRate": "Reel timepris",
     "coverage": "Dækningsgrad",
     "schedule": "Planlæg",
-    "loadError": "Kunne ikke indlæse rapport-data.",
-    "retry": "Prøv igen"
+    "loadError": "Rapporten kunne ikke hentes",
+    "retry": "Prøv igen",
+    "materials": "Materialer"
   },
   "stats": {
     "label": "Rapport-nøgletal",
@@ -46,6 +48,7 @@
     "lockedDates": "Låste datoer",
     "rollingPeriod": "Rullende periode",
     "views": "{count, plural, one {# visning} other {# visninger}}",
+    "createdBy": "delt af {name}",
     "copyLink": "Kopiér link",
     "revokeLink": "Tilbagekald link"
   },
@@ -207,7 +210,7 @@
     "colRevenue": "Omsætning",
     "colMonthBudget": "Månedsbudget",
     "seeEntries": "Se tidsposterne bag tallet",
-    "hoursValue": "{hours}t",
+    "hoursValue": "{hours} t",
     "budgetTitle": "Månedens samlede forbrug på projektet ({month}), uafhængigt af rapportens filtre",
     "budgetTitleNone": "Månedsbudget vises kun når hele perioden ligger i én kalendermåned, og kun for projekter med et budget",
     "budgetCell": "{used} / {budget} t ({pct} %)",

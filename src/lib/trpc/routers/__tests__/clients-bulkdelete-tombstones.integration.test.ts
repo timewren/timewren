@@ -71,6 +71,7 @@ const CLONED = [
   "clients",
   "projects",
   "time_entries",
+  "org_audit_logs",
   "prepaid_packages",
   // Kaskaden sletter også disse to; de får ingen tombstone (de synkede ikke
   // til skrivebordet), men koden rører dem.

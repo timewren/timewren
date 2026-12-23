@@ -121,7 +121,7 @@ export function CheckInWidget() {
                 : t("notCheckedIn")}
             </p>
             {(data?.todayBreakDeductedHours ?? 0) > 0 && (
-              <p className="text-xs text-gray-400 dark:text-gray-500">
+              <p className="text-xs text-tt-graa">
                 {t("breakDeducted", {
                   minutes: Math.round(
                     (data?.todayBreakDeductedHours ?? 0) * 60,
@@ -148,7 +148,7 @@ export function CheckInWidget() {
           type="button"
           onClick={() => checkIn.mutate()}
           disabled={checkIn.isPending}
-          className="inline-flex items-center gap-2 rounded-lg bg-green-600 px-4 py-2.5 font-medium text-white transition-colors hover:bg-green-700 disabled:opacity-50"
+          className="inline-flex items-center gap-2 rounded-lg bg-tt-gran px-4 py-2.5 font-medium text-tt-paa-gran transition-colors hover:bg-tt-gran-moerk disabled:opacity-50"
         >
           <LogIn className="h-4 w-4" />
           {t("checkIn")}

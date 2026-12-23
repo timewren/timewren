@@ -2,12 +2,12 @@
   "presets": {
     "openai": {
       "label": "OpenAI",
-      "description": "GPT-4o、GPT-4o-miniなどのOpenAIモデル",
+      "description": "OpenAIのモデル",
       "note": "platform.openai.com/api-keys でAPIキーを作成してください"
     },
     "anthropic": {
       "label": "Anthropic",
-      "description": "OpenAI SDK経由で利用するClaude Sonnet、Opus、Haiku",
+      "description": "Claude Sonnet、Opus、Haiku",
       "note": "console.anthropic.com/settings/keys でAPIキーを作成してください"
     },
     "ordbogen": {
@@ -75,7 +75,7 @@
   "enableHint": "AI機能を有効にするには、以下でAIプロバイダーを選択し、お持ちのAPIキーを入力してください。",
   "providerTitle": "AIプロバイダー",
   "providerSub": "AI機能の実行方法を選択します。システムのAIまたは独自のAPIキーを使用できます",
-  "providerIntro": "AIプロバイダーを選択し、APIキーを入力するとAI機能が有効になります。{brand}はOpenAI SDK形式を使用しており、多くのプロバイダーと互換性があります。",
+  "providerIntro": "AIプロバイダーを選択し、APIキーを入力するとAI機能が有効になります。",
   "apiKey": "APIキー",
   "configured": "（設定済み）",
   "keyPlaceholder": "APIキー",
@@ -89,7 +89,6 @@
   "urlPlaceholderPreset": "プリセットにより事前入力されています",
   "urlHelp": "APIのベースURL。OpenAIのデフォルトエンドポイントを使用する場合は空欄のままにしてください。",
   "model": "モデル",
-  "modelPlaceholderOpenai": "gpt-4o-mini（デフォルト）",
   "modelPlaceholderOther": "モデル名",
   "modelHelp": "モデルを指定するか、空欄のままでデフォルトを使用します",
   "testConnection": "接続をテスト",
@@ -102,7 +101,7 @@
     "odin2": "アカウントのAPIセクションを開きます",
     "odin3": "新しいAPIキーを作成します",
     "odin4": "キーをコピーして上記の「OdinCore (Ordbogen)」の欄に貼り付けます",
-    "openaiDesc": "GPT-4o-miniは高速で安価であり、タスク解析に適しています。",
+    "openaiDesc": "OpenAIの小型モデルは高速で安価であり、タスク解析に適しています。",
     "openai1": "platform.openai.comにアクセスしてログインします",
     "openai2": "設定の「API keys」を開きます",
     "openai3": "「Create new secret key」をクリックします",
@@ -133,5 +132,5 @@
   "to": "〜",
   "hoursHelp": "AIはこの時間を参考に、タスクに最適な時間帯を提案します",
   "privacyTitle": "プライバシーとセキュリティ",
-  "privacyText": "メールはタスクの作成後、すぐに処理されて削除されます。保存されるのは作成されたタスクのみで、元のメールは保存されません。AI処理は厳格なデータ管理のもとOpenAI経由で行われます。"
+  "privacyText": "同期したメールは、タスクの作成後も、件名、送信者、受信者、本文、添付ファイルまたはその情報とともに保存されます。転送されたメールはタスクになります。メール本文、またはAIが整えた文章がタスクの説明として保存され、10 MBまでの添付ファイルはタスクに保存されます。AIログには、件名、送信者、タイトル、モデルの回答、AIに解析させたテキストの抜粋などが保存されます。AIを使用すると、機能に応じて次の情報が、組織で選択したプロバイダー、ご自身のキー、またはサーバーのプロバイダーに送信されます：メール（件名、本文、送信者、受信日時）、タスクのタイトル、説明、優先度、期限、見積もり、完了したタスクの平均所要時間、入力したテキスト、カレンダーのタイトルと日時、アクティビティ記録のアプリ名とウィンドウタイトル、顧客とプロジェクトの名前とID、顧客のメールドメイン。送信者を顧客と照合する際は、最大50件の顧客のメールドメインと会社名が送信されます。"
 }

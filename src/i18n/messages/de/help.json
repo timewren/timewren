@@ -165,7 +165,7 @@
       "items": {
         "0": {
           "question": "Wie erstelle ich eine Rechnung?",
-          "answer": "Gehe zu „Rechnungen“ und klicke auf „Neue Rechnung“. Wähle einen Kunden und einen Zeitraum für Zeiteinträge, und das System sammelt automatisch alle noch nicht abgerechneten Stunden. Prüfe die Positionen, füge ggf. Notizen hinzu und speichere."
+          "answer": "Gehe zu „Rechnungen“ und klicke auf „Neue Rechnung“. Wähle einen Kunden und die Zeiteinträge, die abgerechnet werden sollen. Der Betrag wird aus den ausgewählten Einträgen berechnet. Füge ggf. Notizen hinzu und speichere."
         },
         "1": {
           "question": "Was ist der Unterschied zwischen „Entwurf“, „Gesendet“ und „Bezahlt“?",
@@ -177,7 +177,7 @@
         },
         "3": {
           "question": "Kann ich eine Rechnung aus Zeiteinträgen erzeugen?",
-          "answer": "Ja, klicke beim Erstellen einer neuen Rechnung auf „Aus Zeiteinträgen“. Wähle Kunde und Zeitraum, und das System übernimmt alle noch nicht abgerechneten Zeiteinträge als Rechnungspositionen."
+          "answer": "Ja, klicke unter „Rechnungen“ auf „Aus Zeiteinträgen“. Wähle den Kunden, und das System übernimmt alle noch nicht abgerechneten Zeiteinträge als Rechnungspositionen."
         },
         "4": {
           "question": "Was zeigt die Rechnungsübersicht?",
@@ -236,7 +236,8 @@
         },
         "2": {
           "question": "Wie installiere ich die Browser-Erweiterung?",
-          "answer": "Installiere die {brand}-Erweiterung aus dem Chrome Web Store (suche nach „{brand} Tidsregistrering“ oder gehe zu timetrack.dk/browser-extension). Erzeuge unter Einstellungen → Browser-Erweiterung ein API-Token und füge es im Popup der Erweiterung ein. Die Erweiterung verbindet sich automatisch mit deinem {brand}-Konto."
+          "answer": "Installiere die {brand}-Erweiterung aus dem Chrome Web Store (suche nach „{brand} Tidsregistrering“ oder gehe zu timetrack.dk/browser-extension). Erzeuge unter Einstellungen → Browser-Erweiterung ein API-Token und füge es im Popup der Erweiterung ein. Die Erweiterung verbindet sich automatisch mit deinem {brand}-Konto.",
+          "answerNoStore": "Die {brand}-Erweiterung ist noch in keinem Browser-Store. Baue und lade sie selbst nach der Anleitung unter timewren.com/docs/apps/browser-extension. Erzeuge dann unter Einstellungen → Browser-Erweiterung ein API-Token und füge es im Popup der Erweiterung ein."
         }
       }
     },

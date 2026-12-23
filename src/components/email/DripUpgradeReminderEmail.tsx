@@ -14,6 +14,8 @@ import {
 } from "./PersonalEmailLayout";
 
 interface DripUpgradeReminderEmailProps {
+  /** Synligt afmeldingslink; sættes sammen med List-Unsubscribe-headeren. */
+  unsubscribeUrl?: string;
   userName: string;
   daysLeft: number;
   dashboardUrl?: string;
@@ -23,6 +25,7 @@ interface DripUpgradeReminderEmailProps {
 }
 
 export function DripUpgradeReminderEmail({
+  unsubscribeUrl,
   mailBrand,
   userName,
   daysLeft,
@@ -40,6 +43,7 @@ export function DripUpgradeReminderEmail({
 
   return (
     <PersonalEmailLayout
+      unsubscribeUrl={unsubscribeUrl}
       mailBrand={mailBrand}
       locale={locale}
       preview={t("upgrade.preview", { when })}

@@ -33,6 +33,7 @@ import { authClient, useSession } from "@/lib/auth-client";
 import { clearPrivateCaches } from "@/lib/pwa/private-caches";
 import { getAllowedDomains, parseOrgMetadata } from "@/lib/utils/org-metadata";
 import { trpc } from "@/providers/trpc-provider";
+import { DeleteOrganizationDialog } from "./DeleteOrganizationDialog";
 
 // Role colors
 const roleColors: Record<string, string> = {
@@ -154,7 +155,6 @@ export default function OrganizationPage() {
   const [allowedDomains, setAllowedDomains] = useState("");
   const [orgName, setOrgName] = useState("");
   const [restrictClientAccess, setRestrictClientAccess] = useState(false);
-  const [deleteConfirmName, setDeleteConfirmName] = useState("");
 
   const isExpired = (inv: Invitation) =>
     !!inv.expiresAt && new Date(inv.expiresAt).getTime() < Date.now();
@@ -441,19 +441,11 @@ export default function OrganizationPage() {
     }
   };
 
-  const handleDeleteOrganization = async () => {
-    if (!activeOrg || deleteConfirmName !== activeOrg.name) return;
-
+  // Efter sletningen (DeleteOrganizationDialog): skift til en anden org.
+  const handleOrganizationDeleted = async (deletedId: string) => {
     try {
-      await authClient.organization.delete({
-        organizationId: activeOrg.id,
-      });
-      toast.success(t("o009"));
-      setShowDeleteModal(false);
-      setDeleteConfirmName("");
-
       // Remove from local state and switch to another org
-      const remainingOrgs = organizations.filter((o) => o.id !== activeOrg.id);
+      const remainingOrgs = organizations.filter((o) => o.id !== deletedId);
       setOrganizations(remainingOrgs);
 
       if (remainingOrgs.length > 0) {
@@ -749,7 +741,7 @@ export default function OrganizationPage() {
                   <div
                     className={`mt-1 text-2xl font-bold tabular-nums ${
                       activeInvitationCount > 0
-                        ? "text-amber-600 dark:text-amber-400"
+                        ? "text-amber-700 dark:text-amber-400"
                         : "text-gray-900 dark:text-white"
                     }`}
                   >
@@ -767,7 +759,7 @@ export default function OrganizationPage() {
                     {seatInfo ? (
                       <>
                         {seatInfo.seatsUsed}
-                        <span className="text-base font-normal text-gray-400 dark:text-gray-500">
+                        <span className="text-base font-normal text-tt-graa">
                           {" "}
                           {seatInfo.billingEnabled !== false &&
                             t("seatsMax", { max: seatInfo.maxSeats })}
@@ -813,7 +805,7 @@ export default function OrganizationPage() {
                     <h3 className="text-sm font-semibold text-gray-900 dark:text-white">
                       {t("o025")}
                     </h3>
-                    <span className="text-xs tabular-nums text-gray-400">
+                    <span className="text-xs tabular-nums text-tt-graa">
                       {members.length}
                     </span>
                   </div>
@@ -880,7 +872,7 @@ export default function OrganizationPage() {
                             <p className="truncate text-sm font-medium text-gray-900 dark:text-white">
                               {member.user.name}
                               {isSelf && (
-                                <span className="ml-1.5 text-xs font-normal text-gray-400">
+                                <span className="ml-1.5 text-xs font-normal text-tt-graa">
                                   {t("youLabel")}
                                 </span>
                               )}
@@ -921,7 +913,7 @@ export default function OrganizationPage() {
                                   })}
                                   aria-expanded={memberMenuOpen === member.id}
                                   aria-haspopup="menu"
-                                  className="rounded-md p-1.5 text-gray-400 transition-colors hover:bg-gray-100 hover:text-gray-700 dark:hover:bg-gray-800 dark:hover:text-gray-200"
+                                  className="rounded-md p-1.5 text-tt-graa transition-colors hover:bg-gray-100 hover:text-gray-700 dark:hover:bg-gray-800 dark:hover:text-gray-200"
                                 >
                                   <MoreHorizontal className="h-4 w-4" />
                                 </button>
@@ -958,7 +950,7 @@ export default function OrganizationPage() {
                                           });
                                         }}
                                         disabled={transferMutation.isPending}
-                                        className="flex w-full items-center gap-2 px-3 py-2 text-sm text-amber-600 hover:bg-amber-50 dark:text-amber-400 dark:hover:bg-amber-900/20"
+                                        className="flex w-full items-center gap-2 px-3 py-2 text-sm text-amber-700 hover:bg-amber-50 dark:text-amber-400 dark:hover:bg-amber-900/20"
                                       >
                                         <Crown className="h-4 w-4" />
                                         {t("o037")}
@@ -996,7 +988,7 @@ export default function OrganizationPage() {
                     <h3 className="text-sm font-semibold text-gray-900 dark:text-white">
                       {t("pendingInvitations")}
                     </h3>
-                    <span className="text-xs tabular-nums text-gray-400">
+                    <span className="text-xs tabular-nums text-tt-graa">
                       {pendingInvitations.length}
                     </span>
                   </div>
@@ -1025,7 +1017,7 @@ export default function OrganizationPage() {
                                 <>
                                   {" · "}
                                   {expired ? (
-                                    <span className="font-medium text-amber-600 dark:text-amber-400">
+                                    <span className="font-medium text-amber-700 dark:text-amber-400">
                                       {t("expiredOn", {
                                         date: new Date(
                                           invitation.expiresAt,
@@ -1436,7 +1428,7 @@ export default function OrganizationPage() {
                     <span className="block text-sm font-medium text-gray-900 dark:text-white">
                       {opt.title}
                       {current && (
-                        <span className="ml-1.5 text-xs font-normal text-gray-400">
+                        <span className="ml-1.5 text-xs font-normal text-tt-graa">
                           {t("o063")}
                         </span>
                       )}
@@ -1453,44 +1445,11 @@ export default function OrganizationPage() {
       </Modal>
 
       {/* Slet organisation */}
-      <ConfirmDialog
-        isOpen={showDeleteModal && !!activeOrg}
-        onClose={() => {
-          setShowDeleteModal(false);
-          setDeleteConfirmName("");
-        }}
-        onConfirm={handleDeleteOrganization}
-        title={t("deleteTitle", {
-          name: activeOrg?.name ?? t("organisationFallback"),
-        })}
-        description={
-          <div className="space-y-3">
-            <p>{t("o064")}</p>
-            <div>
-              <label htmlFor="deleteConfirmName" className={labelCls}>
-                {t.rich("typeToConfirm", {
-                  name: activeOrg?.name ?? "",
-                  b: (chunks) => (
-                    <span className="font-semibold text-gray-900 dark:text-white">
-                      {chunks}
-                    </span>
-                  ),
-                })}
-              </label>
-              <input
-                id="deleteConfirmName"
-                type="text"
-                value={deleteConfirmName}
-                onChange={(e) => setDeleteConfirmName(e.target.value)}
-                className={inputCls}
-                placeholder={t("o050")}
-              />
-            </div>
-          </div>
-        }
-        confirmLabel={t("o065")}
-        variant="danger"
-        confirmDisabled={!activeOrg || deleteConfirmName !== activeOrg.name}
+      <DeleteOrganizationDialog
+        org={activeOrg}
+        isOpen={showDeleteModal}
+        onClose={() => setShowDeleteModal(false)}
+        onDeleted={handleOrganizationDeleted}
       />
 
       {/* Forlad organisation */}

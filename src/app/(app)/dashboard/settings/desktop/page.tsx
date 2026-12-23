@@ -243,7 +243,7 @@ export default function DesktopSettingsPage() {
                 </a>
               </div>
 
-              <p className="mt-4 text-xs text-gray-500 dark:text-gray-500">
+              <p className="mt-4 text-xs text-tt-graa">
                 {t("alreadyInstalled")}{" "}
                 <a
                   href="/download#connect"
@@ -303,9 +303,7 @@ export default function DesktopSettingsPage() {
             <p className="text-sm text-gray-500 dark:text-gray-400">
               {t("devicesEmpty")}
             </p>
-            <p className="text-xs text-gray-400 dark:text-gray-500 mt-1">
-              {t("devicesEmptyHelp")}
-            </p>
+            <p className="text-xs text-tt-graa mt-1">{t("devicesEmptyHelp")}</p>
           </div>
         ) : (
           <div className="overflow-hidden rounded-lg border border-gray-200 dark:border-gray-700">
@@ -497,14 +495,12 @@ export default function DesktopSettingsPage() {
                   <p className="text-xs font-medium text-gray-500 dark:text-gray-400">
                     {t("undoPurchase")}
                   </p>
-                  <p className="text-xs text-gray-400 dark:text-gray-500">
-                    {t("refundWindow")}
-                  </p>
+                  <p className="text-xs text-tt-graa">{t("refundWindow")}</p>
                 </div>
                 <button
                   type="button"
                   onClick={() => setShowRefund(true)}
-                  className="inline-flex items-center gap-1 rounded-md px-2.5 py-1.5 text-xs text-amber-600 hover:bg-amber-50 dark:text-amber-400 dark:hover:bg-amber-900/20 transition-colors"
+                  className="inline-flex items-center gap-1 rounded-md px-2.5 py-1.5 text-xs text-amber-700 hover:bg-amber-50 dark:text-amber-400 dark:hover:bg-amber-900/20 transition-colors"
                 >
                   {t("requestRefund")}
                 </button>

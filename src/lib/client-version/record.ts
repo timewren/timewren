@@ -34,14 +34,25 @@ function shouldRecord(key: string, now: number): boolean {
   return true;
 }
 
-/** Extension-kald bærer token i input — find brugeren bag (kun ved afvisning). */
+/**
+ * Extension-kald bærer tokenet i `Authorization: Bearer` eller (ældre
+ * klienter) i input — find brugeren bag (kun ved afvisning).
+ */
 async function userIdFromExtensionToken(
   database: Db,
   rawInput: unknown,
+  headers: Pick<Headers, "get"> | null | undefined,
 ): Promise<string | null> {
   const input = (rawInput as { json?: unknown } | null)?.json ?? rawInput;
-  const token = (input as { token?: unknown } | null)?.token;
-  if (typeof token !== "string" || !token) return null;
+  const inputToken = (input as { token?: unknown } | null)?.token;
+  const header = headers?.get("authorization") ?? "";
+  const token =
+    typeof inputToken === "string" && inputToken
+      ? inputToken
+      : header.startsWith("Bearer ")
+        ? header.slice(7).trim()
+        : "";
+  if (!token) return null;
   const [row] = await database
     .select({ userId: extensionTokens.userId })
     .from(extensionTokens)
@@ -67,10 +78,11 @@ export async function recordClientTooOld(input: {
   try {
     const now = input.now ?? Date.now();
     let userId = input.userId ?? null;
-    if (!userId && input.path.startsWith("extension.") && input.getRawInput) {
+    if (!userId && input.path.startsWith("extension.")) {
       userId = await userIdFromExtensionToken(
         input.db,
-        await input.getRawInput(),
+        input.getRawInput ? await input.getRawInput() : undefined,
+        input.headers,
       );
     }
     if (!userId) return;

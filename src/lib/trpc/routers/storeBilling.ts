@@ -2,16 +2,20 @@
 // docs/ENTERPRISE-FEATURES.md og src/lib/store-billing/. Mørkt indtil
 // STORE_BILLING_ENABLED=1.
 import { TRPCError } from "@trpc/server";
+import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { st } from "@/i18n/sync-text";
+import { accountBrand } from "@/lib/auth/account-brand";
 import { assertCheckoutAvailable } from "@/lib/billing/assert-checkout";
-import { isCheckoutAvailableForUser } from "@/lib/billing/brand-billing";
+import { members } from "@/lib/db/schema";
 import { storeAccountTokenForUser } from "@/lib/store-billing/account-token";
 import { getAppleVerifier } from "@/lib/store-billing/apple";
 import { getGooglePlayClient } from "@/lib/store-billing/google";
-import { STORE_PRODUCTS } from "@/lib/store-billing/products";
+import { productsForBrand } from "@/lib/store-billing/products";
+import { revenueConfig } from "@/lib/store-billing/revenuecat";
 import {
   isStoreBillingEnabled,
+  type PurchaseBlockReason,
   purchaseEligibility,
   verifyApplePurchase,
   verifyGooglePurchase,
@@ -30,31 +34,54 @@ function assertEnabled() {
 }
 
 export const storeBillingRouter = router({
-  config: protectedProcedure.query(async ({ ctx }) => {
-    const userId = ctx.session.user.id;
-    // TimeWren-konti kan ikke betale endnu (lib/billing/brand-billing.ts).
-    const enabled =
-      isStoreBillingEnabled() &&
-      (await isCheckoutAvailableForUser(ctx.db, userId));
-    const governing = await resolveActiveSubscription(
-      ctx.db,
-      ctx.orgId,
-      userId,
-    );
-    const block = enabled
-      ? (await purchaseEligibility(ctx.db, ctx.orgId, userId)).block
-      : null;
-    return {
-      enabled,
-      accountToken: storeAccountTokenForUser(userId),
-      products: STORE_PRODUCTS.map((p) => ({ ...p })),
-      current: currentFromRow(governing),
-      // Ud over kontrakten (additivt): så appen kan skjule købsknapper FØR
-      // brugeren betaler, i stedet for at serveren afviser bagefter.
-      canPurchase: enabled && !block,
-      purchaseBlockedReason: enabled ? (block?.reason ?? null) : "disabled",
-    };
-  }),
+  config: protectedProcedure
+    .input(z.object({ revenueCat: z.literal(true) }).optional())
+    .query(async ({ ctx, input }) => {
+      const userId = ctx.session.user.id;
+      const brand = await accountBrand(ctx.db, userId);
+      const rc = revenueConfig(brand);
+      const enabled =
+        isStoreBillingEnabled() &&
+        (brand === "timetrack" || (!!rc && !!input?.revenueCat));
+      const governing = await resolveActiveSubscription(
+        ctx.db,
+        ctx.orgId,
+        userId,
+        { stripe: brand === "timewren" },
+      );
+      const eligibility = enabled
+        ? await purchaseEligibility(ctx.db, ctx.orgId, userId)
+        : null;
+      const storeStatus = eligibility?.row?.storeStatus;
+      const suspended =
+        storeStatus === "paused" || storeStatus === "billing_retry";
+      let block: PurchaseBlockReason | "store_suspended" | null =
+        eligibility?.block?.reason ?? (suspended ? "store_suspended" : null);
+      // The webhook carries a user ID but no current organization.
+      if (input?.revenueCat && !block && !eligibility?.row?.organizationId) {
+        const orgs = await ctx.db.query.members.findMany({
+          where: eq(members.userId, userId),
+          columns: { organizationId: true },
+          limit: 2,
+        });
+        if (
+          orgs.length > 1 ||
+          (orgs.length === 1 && orgs[0].organizationId !== ctx.orgId)
+        )
+          block = "other_organization";
+      }
+      return {
+        enabled,
+        accountToken: storeAccountTokenForUser(userId),
+        revenueCatUserId: enabled && rc ? userId : null,
+        products: productsForBrand(brand).map((p) => ({ ...p })),
+        current: currentFromRow(governing),
+        // Ud over kontrakten (additivt): så appen kan skjule købsknapper FØR
+        // brugeren betaler, i stedet for at serveren afviser bagefter.
+        canPurchase: enabled && !block,
+        purchaseBlockedReason: enabled ? block : ("disabled" as const),
+      };
+    }),
 
   verifyApple: protectedProcedure
     .input(z.object({ signedTransaction: z.string().min(1).max(20_000) }))

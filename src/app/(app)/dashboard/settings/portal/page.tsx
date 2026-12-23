@@ -24,6 +24,7 @@ import { useSession } from "@/lib/auth-client";
 import { zodFieldValidator } from "@/lib/auto-save";
 import { DEFAULT_PORTAL_COLORS } from "@/lib/brand/tokens";
 import { getMarketingUrl } from "@/lib/config";
+import { copyToClipboard } from "@/lib/user-actions";
 import { trpc } from "@/providers/trpc-provider";
 
 type BasicForm = {
@@ -205,33 +206,33 @@ export default function PortalBrandingPage() {
   // Mutations
   const updateBasicMutation = trpc.portalBranding.updateBasic.useMutation({
     onSuccess: () => {
-      utils.portalBranding.get.invalidate();
+      void utils.portalBranding.get.invalidate();
     },
   });
 
   const updateColorsMutation = trpc.portalBranding.updateColors.useMutation({
     onSuccess: () => {
-      utils.portalBranding.get.invalidate();
+      void utils.portalBranding.get.invalidate();
     },
   });
 
   const updateFontsMutation = trpc.portalBranding.updateFonts.useMutation({
     onSuccess: () => {
-      utils.portalBranding.get.invalidate();
+      void utils.portalBranding.get.invalidate();
     },
   });
 
   const updateFeaturesMutation = trpc.portalBranding.updateFeatures.useMutation(
     {
       onSuccess: () => {
-        utils.portalBranding.get.invalidate();
+        void utils.portalBranding.get.invalidate();
       },
     },
   );
 
   const resetColorsMutation = trpc.portalBranding.resetColors.useMutation({
     onSuccess: () => {
-      utils.portalBranding.get.invalidate();
+      void utils.portalBranding.get.invalidate();
       colorsForm.reset(COLOR_DEFAULTS);
       toast.success(t("coloursResetToDefault"));
     },
@@ -243,7 +244,7 @@ export default function PortalBrandingPage() {
   const setCustomDomainMutation =
     trpc.portalBranding.setCustomDomain.useMutation({
       onSuccess: (data) => {
-        utils.portalBranding.get.invalidate();
+        void utils.portalBranding.get.invalidate();
         toast.success(t("domainAddedPleaseSetUp"));
         setDnsInstructions(data.verificationInstructions);
       },
@@ -255,7 +256,7 @@ export default function PortalBrandingPage() {
   const verifyDomainMutation =
     trpc.portalBranding.verifyCustomDomain.useMutation({
       onSuccess: () => {
-        utils.portalBranding.get.invalidate();
+        void utils.portalBranding.get.invalidate();
         toast.success(t("domainVerified"));
         setDnsInstructions(null);
       },
@@ -267,7 +268,7 @@ export default function PortalBrandingPage() {
   const removeDomainMutation =
     trpc.portalBranding.removeCustomDomain.useMutation({
       onSuccess: () => {
-        utils.portalBranding.get.invalidate();
+        void utils.portalBranding.get.invalidate();
         setCustomDomain("");
         toast.success(t("domainRemoved"));
       },
@@ -301,9 +302,8 @@ export default function PortalBrandingPage() {
     });
   };
 
-  const copyToClipboard = (text: string) => {
-    navigator.clipboard.writeText(text);
-    toast.success(t("copiedToClipboard"));
+  const copyAndConfirm = async (text: string) => {
+    if (await copyToClipboard(text)) toast.success(t("copiedToClipboard"));
   };
 
   // Portal-links deles med eksterne kunder og skal pege på marketing-hosten
@@ -351,7 +351,7 @@ export default function PortalBrandingPage() {
             <button
               type="button"
               onClick={() =>
-                copyToClipboard(
+                copyAndConfirm(
                   branding?.customDomainVerified && branding.customDomain
                     ? `https://${branding.customDomain}`
                     : portalUrl,
@@ -1101,7 +1101,7 @@ export default function PortalBrandingPage() {
                       <button
                         type="button"
                         onClick={() =>
-                          copyToClipboard(dnsInstructions.txtRecord.value)
+                          copyAndConfirm(dnsInstructions.txtRecord.value)
                         }
                         className="p-1 hover:bg-gray-200 dark:hover:bg-gray-700 rounded"
                       >
@@ -1122,7 +1122,7 @@ export default function PortalBrandingPage() {
                       <button
                         type="button"
                         onClick={() =>
-                          copyToClipboard(dnsInstructions.cnameRecord.value)
+                          copyAndConfirm(dnsInstructions.cnameRecord.value)
                         }
                         className="p-1 hover:bg-gray-200 dark:hover:bg-gray-700 rounded"
                       >

@@ -25,7 +25,7 @@ export function RoundingBonusWidget() {
     );
   }
 
-  // No rounding configured anywhere — show CTA
+  // No client is invoiced with rounded hours — show CTA
   if (!data?.hasRoundingActive) {
     return (
       <DashboardWidget
@@ -37,7 +37,7 @@ export function RoundingBonusWidget() {
             {t("inactive")}
           </p>
           <Link
-            href="/dashboard/settings"
+            href="/dashboard/clients"
             className="text-sm font-medium text-emerald-600 dark:text-emerald-400 hover:underline"
           >
             {t("enable")}
@@ -69,9 +69,7 @@ export function RoundingBonusWidget() {
           <p className="text-2xl font-bold text-emerald-700 dark:text-emerald-400">
             {formatCurrency(data?.thisMonth ?? 0)}
           </p>
-          <p className="text-xs text-gray-500 dark:text-gray-500 mt-0.5">
-            {t("extra")}
-          </p>
+          <p className="text-xs text-tt-graa mt-0.5">{t("extra")}</p>
         </div>
         <div className="flex items-center justify-between px-1">
           <p className="text-sm text-gray-600 dark:text-gray-400">

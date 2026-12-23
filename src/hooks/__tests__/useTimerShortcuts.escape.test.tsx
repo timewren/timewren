@@ -87,6 +87,23 @@ describe("useTimerShortcuts: Escape", () => {
     expect(useTimerStore.getState().isRunning).toBe(false);
   });
 
+  it("asks for a sync when T pauses the timer", () => {
+    const request = vi.fn();
+    window.addEventListener("timer-sync-request", request);
+    try {
+      act(() => root.render(createElement(Shortcuts)));
+      act(() => {
+        document.body.dispatchEvent(
+          new KeyboardEvent("keydown", { key: "t", bubbles: true }),
+        );
+      });
+      expect(useTimerStore.getState().isRunning).toBe(false);
+      expect(request).toHaveBeenCalledOnce();
+    } finally {
+      window.removeEventListener("timer-sync-request", request);
+    }
+  });
+
   it("Escape, der lukker handlingsarket, annullerer ikke timeren", () => {
     act(() => root.render(createElement(WithSheet)));
     expect(document.querySelector('[role="dialog"]')).not.toBeNull();

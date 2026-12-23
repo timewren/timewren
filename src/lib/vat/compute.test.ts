@@ -4,10 +4,10 @@ import {
   daysUntilDeadline,
   formatDanishDate,
   getNextDeadlineForPeriod,
+  getPeriodToSettle,
   getQuarterDeadline,
   getVatPeriodForDate,
   getVatQuarter,
-  VAT_RATE,
 } from "./compute";
 
 // -------------------------------------------------------------------------
@@ -15,7 +15,11 @@ import {
 // -------------------------------------------------------------------------
 function inv(isoDate: string, amountExVat: number) {
   const [year, month, day] = isoDate.split("-").map(Number);
-  return { issueDate: new Date(year, month - 1, day), amountExVat };
+  return {
+    issueDate: new Date(year, month - 1, day),
+    amountExVat,
+    vat: amountExVat * 0.25,
+  };
 }
 
 // -------------------------------------------------------------------------
@@ -74,36 +78,15 @@ describe("getVatQuarter", () => {
 // getQuarterDeadline
 // -------------------------------------------------------------------------
 describe("getQuarterDeadline", () => {
-  it("Q1 deadline is 20. april same year", () => {
-    const q = getVatQuarter(new Date(2026, 0, 15));
-    const d = getQuarterDeadline(q);
-    expect(d.getFullYear()).toBe(2026);
-    expect(d.getMonth()).toBe(3); // april (0-indexed)
-    expect(d.getDate()).toBe(20);
-  });
-
-  it("Q2 deadline is 20. juli same year", () => {
-    const q = getVatQuarter(new Date(2026, 4, 1));
-    const d = getQuarterDeadline(q);
-    expect(d.getFullYear()).toBe(2026);
-    expect(d.getMonth()).toBe(6); // july (0-indexed)
-    expect(d.getDate()).toBe(20);
-  });
-
-  it("Q3 deadline is 20. oktober same year", () => {
-    const q = getVatQuarter(new Date(2026, 7, 1));
-    const d = getQuarterDeadline(q);
-    expect(d.getFullYear()).toBe(2026);
-    expect(d.getMonth()).toBe(9); // october (0-indexed)
-    expect(d.getDate()).toBe(20);
-  });
-
-  it("Q4 deadline is 20. januar NEXT year", () => {
-    const q = getVatQuarter(new Date(2026, 10, 1));
-    const d = getQuarterDeadline(q);
-    expect(d.getFullYear()).toBe(2027);
-    expect(d.getMonth()).toBe(0); // january (0-indexed)
-    expect(d.getDate()).toBe(20);
+  it.each([
+    [new Date(2026, 0, 15), "1. juni 2026"],
+    [new Date(2026, 4, 1), "1. september 2026"],
+    [new Date(2026, 7, 1), "1. december 2026"],
+    [new Date(2026, 10, 1), "1. marts 2027"],
+  ])("%s → %s", (date, deadline) => {
+    expect(formatDanishDate(getQuarterDeadline(getVatQuarter(date)))).toBe(
+      deadline,
+    );
   });
 });
 
@@ -140,8 +123,8 @@ describe("daysUntilDeadline", () => {
 // computeVatOverview — happy path
 // -------------------------------------------------------------------------
 describe("computeVatOverview — Q2 2026", () => {
-  // Today is 19. april 2026, so we're in Q2 (april-jun)
-  const today = new Date(2026, 3, 19); // 19. april 2026
+  // After the Q1 deadline (1. juni), so Q2 (april-jun) is the one to settle
+  const today = new Date(2026, 5, 19); // 19. juni 2026
 
   const invoices = [
     // Q1 2026 invoices (should count in YTD but NOT in current period)
@@ -186,10 +169,8 @@ describe("computeVatOverview — Q2 2026", () => {
     expect(result.currentPeriod.to).toBe("2026-06-30");
   });
 
-  it("nextDeadline.daysUntil is 92 (Q2 deadline is 20. juli, today is 19. april)", () => {
-    // Q2 runs April-June, deadline is 20. juli 2026
-    // April 19 → July 20 = 92 days
-    expect(result.nextDeadline.daysUntil).toBe(92);
+  it("nextDeadline.daysUntil is 74 (Q2 deadline is 1. september, today is 19. juni)", () => {
+    expect(result.nextDeadline.daysUntil).toBe(74);
   });
 
   it("nextDeadline.periodLabel is Q2 2026", () => {
@@ -205,7 +186,7 @@ describe("computeVatOverview — Q2 2026", () => {
 // computeVatOverview — Q4 2026 (year-boundary deadline)
 // -------------------------------------------------------------------------
 describe("computeVatOverview — Q4 2026 year boundary", () => {
-  const today = new Date(2026, 11, 1); // 1. december 2026
+  const today = new Date(2026, 11, 2); // the day after the Q3 deadline
 
   const invoices = [
     inv("2026-10-15", 50_000),
@@ -220,9 +201,8 @@ describe("computeVatOverview — Q4 2026 year boundary", () => {
     expect(result.currentPeriod.label).toBe("Q4 2026");
   });
 
-  it("nextDeadline is in 2027 (20. januar)", () => {
-    expect(result.nextDeadline.label).toContain("2027");
-    expect(result.nextDeadline.label).toContain("januar");
+  it("nextDeadline is 1. marts 2027", () => {
+    expect(result.nextDeadline.label).toBe("1. marts 2027");
   });
 
   it("ytdVat includes Q1-Q4 invoices", () => {
@@ -240,7 +220,7 @@ describe("computeVatOverview — Q4 2026 year boundary", () => {
 // computeVatOverview — empty state
 // -------------------------------------------------------------------------
 describe("computeVatOverview — no invoices", () => {
-  const today = new Date(2026, 3, 19);
+  const today = new Date(2026, 5, 19); // after the deadline for Q1, so Q2 is shown
   const result = computeVatOverview({ invoices: [], today });
 
   it("ytdInvoicedExVat is 0", () => {
@@ -278,15 +258,6 @@ describe("formatDanishDate", () => {
     const formatted = formatDanishDate(d);
     expect(formatted).toContain("2027");
     expect(formatted).toContain("januar");
-  });
-});
-
-// -------------------------------------------------------------------------
-// VAT_RATE constant
-// -------------------------------------------------------------------------
-describe("VAT_RATE", () => {
-  it("is 0.25 (25%)", () => {
-    expect(VAT_RATE).toBe(0.25);
   });
 });
 
@@ -334,83 +305,83 @@ describe("getVatPeriodForDate — semi_annual", () => {
   });
 });
 
-describe("getNextDeadlineForPeriod — monthly", () => {
-  it("April period → 25. maj", () => {
-    const p = getVatPeriodForDate(new Date(2026, 3, 15), "monthly");
-    const d = getNextDeadlineForPeriod(p);
-    expect(d.getFullYear()).toBe(2026);
-    expect(d.getMonth()).toBe(4); // May
-    expect(d.getDate()).toBe(25);
-  });
-
-  it("December period → 25. januar next year", () => {
-    const p = getVatPeriodForDate(new Date(2026, 11, 10), "monthly");
-    const d = getNextDeadlineForPeriod(p);
-    expect(d.getFullYear()).toBe(2027);
-    expect(d.getMonth()).toBe(0); // January
-    expect(d.getDate()).toBe(25);
+// The deadlines published on skat.dk for 2027/28 (read 22 December 2026).
+describe("getNextDeadlineForPeriod — skat.dk's table", () => {
+  it.each([
+    ["monthly", 2026, 10, "25. november 2026"],
+    ["monthly", 2026, 11, "28. december 2026"],
+    ["monthly", 2026, 12, "25. januar 2027"],
+    ["monthly", 2027, 1, "25. februar 2027"],
+    ["monthly", 2027, 2, "30. marts 2027"],
+    ["monthly", 2027, 3, "26. april 2027"],
+    ["monthly", 2027, 4, "25. maj 2027"],
+    ["monthly", 2027, 5, "25. juni 2027"],
+    ["monthly", 2027, 6, "18. august 2027"],
+    ["monthly", 2027, 7, "25. august 2027"],
+    ["monthly", 2027, 8, "27. september 2027"],
+    ["monthly", 2027, 9, "25. oktober 2027"],
+    ["monthly", 2027, 10, "25. november 2027"],
+    ["monthly", 2027, 11, "27. december 2027"],
+    ["monthly", 2027, 12, "25. januar 2028"],
+    ["monthly", 2028, 1, "25. februar 2028"],
+    ["monthly", 2028, 2, "27. marts 2028"],
+    ["quarterly", 2026, 3, "1. december 2026"],
+    ["quarterly", 2026, 4, "1. marts 2027"],
+    ["quarterly", 2027, 1, "1. juni 2027"],
+    ["quarterly", 2027, 2, "1. september 2027"],
+    ["quarterly", 2027, 3, "1. december 2027"],
+    ["quarterly", 2027, 4, "1. marts 2028"],
+    ["quarterly", 2028, 1, "1. juni 2028"],
+    ["semi_annual", 2026, 2, "1. marts 2027"],
+    ["semi_annual", 2027, 1, "1. september 2027"],
+    ["semi_annual", 2027, 2, "1. marts 2028"],
+    ["semi_annual", 2028, 1, "1. september 2028"],
+  ] as const)("%s %i/%i → %s", (kind, year, ordinal, deadline) => {
+    expect(
+      formatDanishDate(getNextDeadlineForPeriod({ kind, year, ordinal })),
+    ).toBe(deadline);
   });
 });
 
-describe("getNextDeadlineForPeriod — quarterly (matches legacy)", () => {
-  it("Q1 → 20. april same year", () => {
-    const p = getVatPeriodForDate(new Date(2026, 1, 1), "quarterly");
-    const d = getNextDeadlineForPeriod(p);
-    expect(d.getFullYear()).toBe(2026);
-    expect(d.getMonth()).toBe(3); // April
-    expect(d.getDate()).toBe(20);
+describe("getPeriodToSettle", () => {
+  const label = (date: Date, kind: Parameters<typeof getPeriodToSettle>[1]) =>
+    getPeriodToSettle(date, kind).label;
+
+  it("shows the finished period until its deadline has passed", () => {
+    expect(label(new Date(2026, 11, 31), "quarterly")).toBe("Q4 2026");
+    expect(label(new Date(2027, 2, 1), "quarterly")).toBe("Q4 2026");
+    expect(label(new Date(2027, 2, 2), "quarterly")).toBe("Q1 2027");
+    expect(label(new Date(2027, 2, 1), "semi_annual")).toBe("H2 2026");
+    expect(label(new Date(2027, 2, 2), "semi_annual")).toBe("H1 2027");
   });
 
-  it("Q4 → 20. januar next year", () => {
-    const p = getVatPeriodForDate(new Date(2026, 10, 15), "quarterly");
-    const d = getNextDeadlineForPeriod(p);
-    expect(d.getFullYear()).toBe(2027);
-    expect(d.getMonth()).toBe(0);
-    expect(d.getDate()).toBe(20);
-  });
-});
-
-describe("getNextDeadlineForPeriod — semi_annual", () => {
-  it("H1 → 1. september same year", () => {
-    const p = getVatPeriodForDate(new Date(2026, 2, 15), "semi_annual");
-    const d = getNextDeadlineForPeriod(p);
-    expect(d.getFullYear()).toBe(2026);
-    expect(d.getMonth()).toBe(8); // September
-    expect(d.getDate()).toBe(1);
-  });
-
-  it("H2 → 1. marts next year", () => {
-    const p = getVatPeriodForDate(new Date(2026, 8, 15), "semi_annual");
-    const d = getNextDeadlineForPeriod(p);
-    expect(d.getFullYear()).toBe(2027);
-    expect(d.getMonth()).toBe(2); // March
-    expect(d.getDate()).toBe(1);
+  it("shows the oldest of two open months (June and July in August)", () => {
+    expect(label(new Date(2027, 7, 10), "monthly")).toBe("Juni 2027");
+    expect(label(new Date(2027, 7, 19), "monthly")).toBe("Juli 2027");
+    expect(label(new Date(2027, 7, 26), "monthly")).toBe("August 2027");
   });
 });
 
 describe("computeVatOverview — respects vatPeriod", () => {
-  const invoices = [
-    { issueDate: new Date(2026, 3, 10), amountExVat: 10000 }, // April
-    { issueDate: new Date(2026, 4, 5), amountExVat: 5000 }, // May
-  ];
+  const invoices = [inv("2026-04-10", 10000), inv("2026-05-05", 5000)];
 
   it("monthly: April period includes only April invoice", () => {
     const result = computeVatOverview({
       invoices,
-      today: new Date(2026, 3, 20),
+      today: new Date(2026, 3, 28), // the day after March's deadline
       vatPeriod: "monthly",
     });
     expect(result.periodKind).toBe("monthly");
     expect(result.currentPeriod.label).toBe("April 2026");
     expect(result.currentPeriod.invoicedExVat).toBe(10000);
     expect(result.currentPeriod.vat).toBe(2500);
-    expect(result.nextDeadline.label).toBe("25. maj 2026");
+    expect(result.nextDeadline.label).toBe("26. maj 2026");
   });
 
   it("quarterly: Q2 period includes both invoices", () => {
     const result = computeVatOverview({
       invoices,
-      today: new Date(2026, 3, 20),
+      today: new Date(2026, 5, 20),
       vatPeriod: "quarterly",
     });
     expect(result.periodKind).toBe("quarterly");
@@ -431,12 +402,60 @@ describe("computeVatOverview — respects vatPeriod", () => {
     expect(result.nextDeadline.label).toBe("1. september 2026");
   });
 
+  it("includes the finished period's invoices from last year, not in the year total", () => {
+    const result = computeVatOverview({
+      invoices: [inv("2026-12-15", 8000), inv("2027-01-10", 1000)],
+      today: new Date(2027, 0, 20),
+      vatPeriod: "quarterly",
+    });
+    expect(result.currentPeriod).toMatchObject({
+      label: "Q4 2026",
+      vat: 2000,
+      isOngoing: false,
+    });
+    expect(result.ytdVat).toBe(250);
+  });
+
   it("defaults to quarterly when vatPeriod is not supplied", () => {
     const result = computeVatOverview({
       invoices,
-      today: new Date(2026, 3, 20),
+      today: new Date(2026, 5, 20),
     });
     expect(result.periodKind).toBe("quarterly");
     expect(result.currentPeriod.label).toBe("Q2 2026");
+  });
+});
+
+describe("computeVatOverview — invoices without Danish VAT", () => {
+  const today = new Date(2026, 5, 19); // after the deadline for Q1, so Q2 is shown
+
+  it("adds no VAT for reverse charge and export, but counts the amount", () => {
+    const result = computeVatOverview({
+      today,
+      invoices: [
+        inv("2026-04-02", 10_000),
+        { ...inv("2026-04-03", 4_000), vat: 0 },
+        { ...inv("2026-04-04", 2_000), vat: 0 },
+        inv("2026-04-05", 1_000),
+      ],
+    });
+    expect(result.currentPeriod.invoicedExVat).toBe(17_000);
+    expect(result.currentPeriod.vat).toBe(2_750);
+    expect(result.ytdVat).toBe(2_750);
+    expect(result.recommendedSavings).toBe(2_750);
+  });
+
+  it("a credit note reverses exactly the VAT of its invoice", () => {
+    const result = computeVatOverview({
+      today,
+      invoices: [
+        inv("2026-04-02", 10_000),
+        inv("2026-04-03", -10_000),
+        { ...inv("2026-04-04", 4_000), vat: 0 },
+        { ...inv("2026-04-05", -4_000), vat: 0 },
+      ],
+    });
+    expect(result.currentPeriod.invoicedExVat).toBe(0);
+    expect(result.currentPeriod.vat).toBe(0);
   });
 });

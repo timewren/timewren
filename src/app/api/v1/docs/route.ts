@@ -1,18 +1,19 @@
 import { NextResponse } from "next/server";
+import { apiSiteForRequest } from "@/lib/api/api-site";
 import { reportOnlyCspFromEnv } from "@/lib/csp-report-only";
-import { appUrlEnv } from "@/lib/runtime-env";
 import {
   REPORT_ONLY_CSP_HEADER,
+  SCALAR_API_REFERENCE_INTEGRITY,
   SCALAR_API_REFERENCE_SCRIPT,
 } from "@/lib/security-headers";
 
-export async function GET() {
-  const appUrl = appUrlEnv() || "http://localhost:3000";
+export async function GET(request?: Request) {
+  const { appUrl, brand } = apiSiteForRequest(request);
 
   const html = `<!DOCTYPE html>
 <html>
 <head>
-  <title>TimeTrack API Docs</title>
+  <title>${brand.name} API Docs</title>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
 </head>
@@ -25,14 +26,14 @@ export async function GET() {
       layout: "modern",
       hideDownloadButton: false,
       metaData: {
-        title: "TimeTrack API Docs",
-        description: "Public REST API for TimeTrack",
+        title: `${brand.name} API Docs`,
+        description: `Public REST API for ${brand.name}`,
       },
     })}'
   ></script>
-  <!-- Pinned to latest stable major. TODO: add SRI integrity hash. -->
   <script
     src="${SCALAR_API_REFERENCE_SCRIPT}"
+    integrity="${SCALAR_API_REFERENCE_INTEGRITY}"
     crossorigin="anonymous"
   ></script>
 </body>

@@ -4,6 +4,7 @@ import { AlertTriangle, Calendar, Clock } from "lucide-react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { useMemo } from "react";
+import { formatDecimalHours } from "@/lib/format";
 import { trpc } from "@/providers/trpc-provider";
 
 function getMonday(d: Date): Date {
@@ -147,7 +148,7 @@ export function CalendarSyncWidget() {
       {summary.gapHours > 0 && (
         <div className="mt-3 flex items-center gap-2 rounded-md bg-amber-50 dark:bg-amber-950/30 px-2.5 py-1.5 text-xs text-amber-700 dark:text-amber-300">
           <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
-          {t("gap", { hours: summary.gapHours })}
+          {t("gap", { hours: formatDecimalHours(summary.gapHours) })}
         </div>
       )}
 

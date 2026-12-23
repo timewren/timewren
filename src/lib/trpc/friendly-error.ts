@@ -4,6 +4,7 @@ import { LOCALES } from "@/i18n/config";
 import { syncT } from "@/i18n/sync-text";
 import { isNetworkError } from "@/lib/offline/queue";
 import type { AppRouter } from "@/lib/trpc/routers";
+import { TECHNICAL_MESSAGE } from "@/lib/trpc/technical-message";
 
 // Sproget i browseren (html lang, sat af layoutet); uden dokument (tests, server) dansk.
 function currentLocale(): string | null {
@@ -13,10 +14,6 @@ function currentLocale(): string | null {
 function msg(key: string): string {
   return syncT(key, undefined, currentLocale());
 }
-
-// Danske standardtekster; brug `friendlyErrorMessage` til den tekst brugeren ser.
-export const NETWORK_ERROR_MESSAGE = syncT("friendly.network");
-export const SERVER_ERROR_MESSAGE = syncT("friendly.server");
 
 function isServerErrorMessage(message: string): boolean {
   return LOCALES.some(
@@ -32,11 +29,6 @@ const NETWORK_FAILURE =
 // Svaret var ikke tRPC-JSON: typisk proxyens HTML-fejlside under et deploy.
 const NOT_JSON_RESPONSE =
   /unexpected token|is not valid json|json\.parse|unexpected end of json|unable to transform response/i;
-
-// Rå fejltekst fra database, runtime og Node, som aldrig er skrevet til
-// brugeren. Bevidste beskeder i routerne er hele sætninger og rammes ikke.
-const TECHNICAL_MESSAGE =
-  /failed query|violates|duplicate key|relation "|column "|syntax error|ECONN|ETIMEDOUT|EAI_AGAIN|cannot read propert|is not a function|is not defined|is not iterable|of undefined|of null|TypeError|ReferenceError|internal server error/i;
 
 // Tekster, når serveren kun har sendt koden (TRPCError uden message).
 const CODE_MESSAGE_KEYS: Record<string, string> = {

@@ -2,8 +2,6 @@
   "actionBar": {
     "overdueTasks": "{count, plural, one {# tâche en retard} many {# de tâches en retard} other {# tâches en retard}}",
     "needsAttention": "À traiter",
-    "lowBalance": "{count, plural, one {# forfait d'heures au solde bas} many {# de forfaits d'heures au solde bas} other {# forfaits d'heures au solde bas}}",
-    "lowBalanceSub": "Solde bas",
     "expiring": "{count, plural, one {# forfait d'heures expire bientôt} many {# de forfaits d'heures expirent bientôt} other {# forfaits d'heures expirent bientôt}}",
     "expiringSub": "Sous 14 jours",
     "unbilled": "{amount} non facturés",
@@ -40,18 +38,11 @@
     "reportHint": "Un bug ? Utilisez « Signaler un bug ou une fonction manquante » dans l'application."
   },
   "trial": {
-    "step": {
-      "hasClient": "Créez votre premier client",
-      "hasTimeEntry": "Suivez votre première heure",
-      "hasKlippekort": "Créez un forfait d'heures",
-      "hasInvoice": "Créez votre première facture"
-    },
     "daysLeft": "{count, plural, one {# jour restant} many {# de jours restants} other {# jours restants}} d'essai gratuit",
     "addPayment": "Ajouter un paiement",
     "gettingStarted": "Pour bien démarrer ({done}/{total})",
     "hide": "Masquer",
-    "progressLabel": "Progression de la prise en main",
-    "createAccount": "Créez votre compte"
+    "progressLabel": "Progression de la prise en main"
   },
   "widgets": {
     "atRisk": {
@@ -183,7 +174,6 @@
       "none": "Aucune heure suivie",
       "thisWeek": "Cette semaine",
       "lastWeek": "La semaine dernière",
-      "format": "hh:mm",
       "increase": "Hausse",
       "decrease": "Baisse",
       "vsLastWeek": "par rapport à la semaine dernière"
@@ -337,7 +327,7 @@
     },
     "rounding": {
       "title": "Bonus d'arrondi",
-      "inactive": "L'arrondi n'est pas activé. Gagnez plus en arrondissant vos heures à la hausse.",
+      "inactive": "Aucun client n'est facturé avec des heures arrondies. L'option s'active pour chaque client.",
       "enable": "Activer l'arrondi",
       "settings": "Paramètres",
       "thisMonth": "Ce mois-ci",
@@ -409,7 +399,6 @@
       "createInvoice": "Créer une facture",
       "invoices": "Factures",
       "toSettle": "TVA à régler",
-      "percentOf": "25 % de {amount} facturés",
       "nextDeadline": "Prochaine échéance",
       "inDays": "(dans {count, plural, one {# jour} many {# de jours} other {# jours}})",
       "overdue": "(en retard)",

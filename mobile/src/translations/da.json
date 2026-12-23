@@ -57,13 +57,14 @@
     "use_password": "Log ind med adgangskode"
   },
   "billing": {
-    "account_managed": "Dit abonnement administreres på din konto.",
+    "account_managed": "Administrér på {{site}}",
     "auto_renew": "Abonnementet fornyes automatisk til samme pris, indtil du opsiger det. Opsig senest 24 timer før periodens udløb under Administrér abonnement.",
     "blocked": {
       "disabled": "Abonnementer kan ikke købes i appen lige nu.",
       "multi_member": "Kun ejeren af en organisation med én bruger kan købe abonnement i appen. Din organisation har flere brugere.",
       "not_owner": "Kun ejeren af en organisation med én bruger kan købe abonnement i appen. Du er ikke ejer af denne organisation.",
-      "other_organization": "Dit abonnement hører til en anden af dine organisationer. Skift til den for at se det."
+      "other_organization": "Dit abonnement hører til en anden af dine organisationer. Skift til den for at se det.",
+      "store_suspended": "Dit abonnement er sat på pause, eller butikken forsøger stadig at trække betalingen. Tjek abonnementet i butikken, før du køber igen."
     },
     "current_plan": "Din plan",
     "cycle_monthly": "Månedlig",
@@ -94,7 +95,7 @@
     },
     "privacy": "Privatlivspolitik",
     "products_unavailable": "Abonnementerne kan ikke hentes fra butikken lige nu.",
-    "purchase_done": "Tak! Dit abonnement er aktivt",
+    "purchase_done": "Købet er modtaget. Vi opdaterer dit abonnement.",
     "renews_on": "Fornyes {{date}}",
     "restore": "Gendan køb",
     "restore_done": "Dine køb er gendannet",

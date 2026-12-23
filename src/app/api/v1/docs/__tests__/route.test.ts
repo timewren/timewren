@@ -23,6 +23,13 @@ describe("GET /api/v1/docs: report-only CSP", () => {
     expect(policy).not.toMatch(/https:\/\/cdn\.jsdelivr\.net[ ;]/);
   });
 
+  it("pins the content of the Scalar bundle", async () => {
+    const html = await (await GET()).text();
+    expect(html).toMatch(
+      /<script[^>]*\ssrc="[^"]+"[^>]*\sintegrity="sha384-[A-Za-z0-9+/]{64}"[^>]*\scrossorigin="anonymous"/,
+    );
+  });
+
   it("allows the empty config script by hash", async () => {
     const res = await GET();
     const html = await res.text();

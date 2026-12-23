@@ -23,7 +23,7 @@ vi.mock("@/lib/cron/get-user-org", () => ({
   getUserOrgId: async () => "org-1",
 }));
 vi.mock("@/lib/utils/sentry", () => ({ captureRouteError: vi.fn() }));
-vi.mock("@/lib/trpc/routers/time", () => ({
+vi.mock("@/lib/rates/resolve", () => ({
   getRateForTimeEntry: (...args: unknown[]) => s.rate(...args),
 }));
 vi.mock("@/lib/time/default-billable", () => ({

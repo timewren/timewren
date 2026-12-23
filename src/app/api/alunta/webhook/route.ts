@@ -23,6 +23,7 @@ import {
   parseReplacesUuids,
   resolveBaseEventSeatCount,
 } from "@/lib/billing/seats";
+import { claimWebhookEvent } from "@/lib/billing/webhook-claim";
 import {
   clampSeats,
   FOUNDING_MEMBER,
@@ -246,7 +247,11 @@ export async function POST(request: Request) {
       ),
       columns: { status: true },
     });
-    if (existing && existing.status !== "error") {
+    // "processing" kan være et krav fra en handler, der døde; kravet nedenfor
+    // afgør, om det er forældet.
+    const unfinished =
+      existing?.status === "error" || existing?.status === "processing";
+    if (existing && !unfinished) {
       console.warn(`[Alunta Webhook] Duplicate event ${eventId}, skipping`);
       return NextResponse.json({ received: true, duplicate: true });
     }
@@ -258,12 +263,38 @@ export async function POST(request: Request) {
     if (
       !Number.isFinite(skewMs) ||
       skewMs < -2 * 60 * 1000 ||
-      (isDelayed && !(signature && existing?.status === "error"))
+      (isDelayed && !(signature && unfinished))
     ) {
       console.warn(
         `[Alunta Webhook] Event outside replay window: skew=${Math.round(skewMs / 1000)}s event=${eventType}`,
       );
+      // Det kan være en ægte betaling, der kom for sent: gem den til et
+      // menneske i stedet for at tabe den sporløst.
+      const note = `Leveret ${Math.round(skewMs / 60_000)} min. efter tidsstemplet og ikke anvendt. Tjek abonnementet i Alunta.`;
+      await db
+        .insert(webhookEvents)
+        .values({
+          eventId,
+          source: "alunta",
+          eventType,
+          status: WEBHOOK_STATUS_NEEDS_REVIEW,
+          errorMessage: note,
+        })
+        .onConflictDoNothing();
+      notifyWebhookRejected(`Alunta: ${eventType}. ${note}`);
       return NextResponse.json({ received: true, ignored: "timestamp_skew" });
+    }
+
+    // Kravet før behandling: to samtidige leveringer må ikke begge køre.
+    if (
+      !(await claimWebhookEvent(db, {
+        id: eventId,
+        type: eventType,
+        source: "alunta",
+      }))
+    ) {
+      console.warn(`[Alunta Webhook] Event ${eventId} is claimed, skipping`);
+      return NextResponse.json({ received: true, duplicate: true });
     }
 
     // Process event

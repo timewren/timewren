@@ -13,6 +13,8 @@ import {
 } from "./EmailShell";
 
 interface InactivityEmailProps {
+  /** Synligt afmeldingslink; sættes sammen med List-Unsubscribe-headeren. */
+  unsubscribeUrl?: string;
   userName: string;
   daysSinceLastActivity: number;
   unbilledHours?: number;
@@ -26,6 +28,7 @@ interface InactivityEmailProps {
 }
 
 export function InactivityEmail({
+  unsubscribeUrl,
   mailBrand,
   userName,
   daysSinceLastActivity,
@@ -81,6 +84,7 @@ export function InactivityEmail({
 
   return (
     <EmailShell
+      unsubscribeUrl={unsubscribeUrl}
       mailBrand={mailBrand}
       locale={locale}
       preview={t("inactivity.preview", days)}

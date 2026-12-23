@@ -2,8 +2,6 @@
   "actionBar": {
     "overdueTasks": "{count, plural, one {# oppgave over fristen} other {# oppgaver over fristen}}",
     "needsAttention": "Trenger oppmerksomhet",
-    "lowBalance": "{count, plural, one {# klippekort med lav saldo} other {# klippekort med lav saldo}}",
-    "lowBalanceSub": "Lav saldo",
     "expiring": "{count, plural, one {# klippekort utløper snart} other {# klippekort utløper snart}}",
     "expiringSub": "Innen 14 dager",
     "unbilled": "{amount} ufakturert",
@@ -40,18 +38,11 @@
     "reportHint": "Støtt på en feil? Bruk «Rapporter en feil eller manglende funksjon» i appen."
   },
   "trial": {
-    "step": {
-      "hasClient": "Opprett din første kunde",
-      "hasTimeEntry": "Registrer din første time",
-      "hasKlippekort": "Opprett et klippekort",
-      "hasInvoice": "Opprett din første faktura"
-    },
     "daysLeft": "{count, plural, one {# dag} other {# dager}} igjen av gratis prøveperiode",
     "addPayment": "Legg til betaling",
     "gettingStarted": "Kom i gang ({done}/{total})",
     "hide": "Skjul",
-    "progressLabel": "Fremdrift i oppstarten",
-    "createAccount": "Opprett kontoen din"
+    "progressLabel": "Fremdrift i oppstarten"
   },
   "widgets": {
     "atRisk": {
@@ -183,7 +174,6 @@
       "none": "Ingen timer registrert",
       "thisWeek": "Denne uken",
       "lastWeek": "Forrige uke",
-      "format": "hh:mm",
       "increase": "Økning",
       "decrease": "Nedgang",
       "vsLastWeek": "sammenlignet med forrige uke"
@@ -337,7 +327,7 @@
     },
     "rounding": {
       "title": "Avrundingsbonus",
-      "inactive": "Avrunding er ikke slått på. Tjen ekstra ved å runde timene dine opp.",
+      "inactive": "Ingen kunder faktureres med avrundede timer. Du slår det på for hver kunde.",
       "enable": "Slå på avrunding",
       "settings": "Innstillinger",
       "thisMonth": "Denne måneden",
@@ -409,7 +399,6 @@
       "createInvoice": "Opprett faktura",
       "invoices": "Fakturaer",
       "toSettle": "Moms å gjøre opp",
-      "percentOf": "25 % av {amount} fakturert",
       "nextDeadline": "Neste frist",
       "inDays": "(om {count, plural, one {# dag} other {# dager}})",
       "overdue": "(over fristen)",

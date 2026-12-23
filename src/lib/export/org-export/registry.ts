@@ -129,6 +129,12 @@ export const ORG_EXPORT_TABLES: OrgExportTable[] = [
     s.emailThreads.taskId,
   ),
 
+  // Sager (håndværk): materialer, kørsel, billeder og timesedler
+  t("projectExpenses", s.projectExpenses, "materialer"),
+  t("mileageEntries", s.mileageEntries, "koersel"),
+  t("projectFiles", s.projectFiles, "sagsbilleder"),
+  t("jobTimesheets", s.jobTimesheets, "timesedler-kvittering"),
+
   // Tid
   t("timeEntries", s.timeEntries, "tidsregistreringer"),
   child(

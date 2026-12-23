@@ -193,7 +193,7 @@
     "entryMeta": "{date} • {hours} tuntia",
     "amountKr": "{amount} DKK",
     "selectedOf": "Valittu ({selected} / {total})",
-    "totalAmount": "Kokonaissumma",
+    "totalAmount": "Laskuttamatta yhteensä",
     "creating": "Luodaan…",
     "create": "Luo lasku"
   },

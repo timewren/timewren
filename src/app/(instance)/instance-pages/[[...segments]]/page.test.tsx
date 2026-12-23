@@ -32,7 +32,7 @@ it.each([
     vi.stubEnv("SUPPORT_EMAIL", "operator@example.org");
     const cookies = { params: Promise.resolve({ segments: ["cookies"] }) };
     const html = renderToStaticMarkup(await InstancePage(cookies));
-    expect(html).toContain(`${name} har en meget minimal cookie-politik`);
+    expect(html).toContain(`${name} bruger få cookies`);
     expect(html).toContain('href="mailto:operator@example.org"');
     expect(html).not.toContain("timetrack@timetrack.dk");
     const metadata = await generateMetadata(cookies);

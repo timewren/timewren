@@ -57,13 +57,14 @@
     "use_password": "Sign in with password"
   },
   "billing": {
-    "account_managed": "Your subscription is managed on your account.",
+    "account_managed": "Manage on {{site}}",
     "auto_renew": "The subscription renews automatically at the same price until you cancel. Cancel at least 24 hours before the period ends under Manage subscription.",
     "blocked": {
       "disabled": "Subscriptions cannot be bought in the app right now.",
       "multi_member": "Only the owner of an organisation with one user can buy a subscription in the app. Your organisation has more users.",
       "not_owner": "Only the owner of an organisation with one user can buy a subscription in the app. You are not the owner of this organisation.",
-      "other_organization": "Your subscription belongs to another of your organisations. Switch to it to see it."
+      "other_organization": "Your subscription belongs to another of your organisations. Switch to it to see it.",
+      "store_suspended": "Your subscription is paused or the store is retrying payment. Check your subscription in the store before buying again."
     },
     "current_plan": "Your plan",
     "cycle_monthly": "Monthly",
@@ -94,7 +95,7 @@
     },
     "privacy": "Privacy policy",
     "products_unavailable": "The subscriptions cannot be loaded from the store right now.",
-    "purchase_done": "Thank you! Your subscription is active",
+    "purchase_done": "Purchase received. We’re updating your subscription.",
     "renews_on": "Renews {{date}}",
     "restore": "Restore purchases",
     "restore_done": "Your purchases have been restored",

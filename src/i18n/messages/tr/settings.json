@@ -4,7 +4,7 @@
   "languageDescription": "Tercih ettiğin dili seç",
   "theme": "Tema",
   "rounding": "Zaman yuvarlama",
-  "roundingDescription": "Yuvarlama yalnızca görünümü, raporları ve faturalamayı etkiler. Gerçek süre asla değişmez.",
+  "roundingDescription": "Yuvarlama görünümü ve raporları etkiler. Faturalar bunu yalnızca \"Faturalarda yuvarlamayı kullan\" seçeneği açık olan müşterilerde kullanır. Gerçek süre asla değişmez.",
   "roundingEnabled": "Zaman kayıtlarını yuvarla",
   "roundingMinutes": "En yakın değere yuvarla",
   "roundingMethod": "Yuvarlama yöntemi",

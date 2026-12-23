@@ -141,12 +141,10 @@
   "renewed": {
     "subject": "Klippekortet ditt «{name}» er fornyet",
     "body": "Hei {client},\n\nKlippekortet ditt «{name}» hos {sender} er fornyet. En ny periode med nye timer er klar.",
-    "portal": "Følg saldoen din i portalen: {url}",
-    "signoff": "Med vennlig hilsen\n{sender}\n\nSendt via TimeTrack",
     "fallbackSender": "frilanseren din"
   },
   "renewalRequest": {
     "subject": "Fornyelsesforespørsel: «{name}»",
-    "body": "Hei {name},\n\nEn kunde har bedt om fornyelse av klippekortet «{package}» via portalen.\n\nGodkjenn med ett klikk: {url}\n\nHilsen TimeTrack"
+    "body": "Hei {name},\n\nEn kunde har bedt om fornyelse av klippekortet «{package}» via portalen."
   }
 }

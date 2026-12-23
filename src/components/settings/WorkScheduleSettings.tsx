@@ -76,10 +76,10 @@ export function WorkScheduleSettings() {
 
   const save = trpc.coverage.updateSettings.useMutation({
     onSuccess: () => {
-      utils.coverage.getSettings.invalidate();
-      utils.coverage.getSummary.invalidate();
+      void utils.coverage.getSettings.invalidate();
+      void utils.coverage.getSummary.invalidate();
       // Arbejdsdagene deles med tidsblok-forslagene
-      utils.calendar.getTimeBlockSuggestions.invalidate();
+      void utils.calendar.getTimeBlockSuggestions.invalidate();
     },
   });
 

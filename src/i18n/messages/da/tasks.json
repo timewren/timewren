@@ -46,7 +46,7 @@
     "detailed": "Detaljeret"
   },
   "timeUnits": {
-    "minute": "m",
+    "minute": "min",
     "hour": "t"
   },
   "timeProgress": {
@@ -69,6 +69,12 @@
     "button": "Kolonner",
     "visible": "Synlige kolonner",
     "reset": "Nulstil til standard"
+  },
+  "deleteDialog": {
+    "continue": "Fortsæt",
+    "title": "Slet permanent?",
+    "description": "Sletningen kan ikke fortrydes. Delopgaver, kommentarer og vedhæftninger slettes også. Registreret tid bliver bevaret.",
+    "confirm": "Slet permanent"
   },
   "deleteLane": {
     "deleted": "Kolonne slettet",
@@ -135,7 +141,9 @@
     "renameFailed": "Kunne ikke omdøbe delopgave",
     "createFailed": "Kunne ikke oprette delopgave",
     "deleted": "Delopgave slettet",
-    "undo": "Fortryd",
+    "undo": "Opret igen",
+    "deleteTitle": "Slet delopgave",
+    "deleteConfirm": "Er du sikker på at du vil slette \"{title}\"?",
     "deleteFailed": "Kunne ikke slette delopgave",
     "progress": "{completed}/{total} færdige",
     "markDone": "Marker \"{title}\" som færdig",
@@ -272,7 +280,7 @@
     "notes": "Noter",
     "subtasks": "Delopgaver",
     "time": "Tid",
-    "hoursShort": "{hours}t",
+    "hoursShort": "{hours} t",
     "moreEntries": "+ {count} mere",
     "resumed": "Timeren er startet og fortsætter registreringen",
     "resume": "Fortsæt",
@@ -439,7 +447,8 @@
     "bulkDeleteConfirm": "Er du sikker på at du vil slette {count} markerede opgaver? Handlingen kan ikke fortrydes.",
     "deleteTitle": "Slet opgave",
     "deleteConfirm": "Er du sikker på at du vil slette \"{title}\"?",
-    "closeMenu": "Luk menu"
+    "closeMenu": "Luk menu",
+    "loadError": "Opgaverne kunne ikke hentes"
   },
   "detail": {
     "deleteFailed": "Kunne ikke slette opgaven",

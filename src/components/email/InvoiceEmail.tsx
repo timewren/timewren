@@ -1,7 +1,6 @@
 import { Link, Text } from "@react-email/components";
 import { toIntlLocale } from "@/i18n/format-locale";
 import { brand as buildBrand } from "@/lib/brand";
-import { DEMO_CURRENCY } from "@/lib/demo/demo-mode";
 import { mailT } from "@/lib/email/locale";
 import type { MailBrand } from "@/lib/email/mail-brand";
 import {
@@ -16,8 +15,10 @@ import { mailMarkup } from "./mail-markup";
 interface InvoiceEmailProps {
   invoiceNumber: string;
   clientName: string;
+  /** The total the client pays, as on the PDF (incl. VAT). */
   amount: string;
-  currency?: typeof DEMO_CURRENCY;
+  /** The invoice's currency; "kr." when omitted or DKK. */
+  currency?: string;
   dueDate: string;
   senderName: string;
   senderEmail: string;
@@ -31,11 +32,7 @@ interface InvoiceEmailProps {
  * Beløbet kommer fra databasen som "8125.00"; skriv det som "8.125,00 kr.".
  * En tekst der allerede er formateret ("8.125,00") får kun enheden.
  */
-function formatAmount(
-  raw: string,
-  locale: string,
-  currency?: typeof DEMO_CURRENCY,
-): string {
+function formatAmount(raw: string, locale: string, currency?: string): string {
   const t = mailT("emailsBilling", locale);
   const value = raw.trim();
   const formatted = /^-?\d+(\.\d+)?$/.test(value)
@@ -44,7 +41,7 @@ function formatAmount(
         maximumFractionDigits: 2,
       }).format(Number(value))
     : value;
-  return currency === DEMO_CURRENCY
+  return currency && currency !== "DKK"
     ? `${formatted} ${currency}`
     : t("kr", { amount: formatted });
 }
@@ -83,6 +80,8 @@ export function InvoiceEmail({
         due: formatDate(dueDate),
       })}
       kicker={t("invoice.kicker")}
+      audience="kunde"
+      brandName={senderName}
       heading={t("invoice.heading", { number: invoiceNumber })}
       footerNote={t("invoice.footerNote", {
         sender: senderName,

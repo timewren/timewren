@@ -2,12 +2,12 @@
   "presets": {
     "openai": {
       "label": "OpenAI",
-      "description": "GPT-4o, GPT-4o-mini och andra OpenAI-modeller",
+      "description": "OpenAI:s modeller",
       "note": "Skapa en API-nyckel på platform.openai.com/api-keys"
     },
     "anthropic": {
       "label": "Anthropic",
-      "description": "Claude Sonnet, Opus och Haiku via OpenAI SDK",
+      "description": "Claude Sonnet, Opus och Haiku",
       "note": "Skapa en API-nyckel på console.anthropic.com/settings/keys"
     },
     "ordbogen": {
@@ -75,7 +75,7 @@
   "enableHint": "För att aktivera AI-funktioner, välj en AI-leverantör nedan och ange din egen API-nyckel.",
   "providerTitle": "AI-leverantör",
   "providerSub": "Välj hur AI-funktionerna drivs: använd systemets AI eller din egen",
-  "providerIntro": "Välj en AI-leverantör och ange din egen API-nyckel för att aktivera AI-funktioner. {brand} använder OpenAI SDK-formatet, som är kompatibelt med många leverantörer.",
+  "providerIntro": "Välj en AI-leverantör och ange din egen API-nyckel för att aktivera AI-funktioner.",
   "apiKey": "API-nyckel",
   "configured": "(konfigurerad)",
   "keyPlaceholder": "API-nyckel",
@@ -89,7 +89,6 @@
   "urlPlaceholderPreset": "Förifyllt från förinställningen",
   "urlHelp": "Bas-URL för API:et. Lämna tomt för OpenAI:s standardslutpunkt.",
   "model": "Modell",
-  "modelPlaceholderOpenai": "gpt-4o-mini (standard)",
   "modelPlaceholderOther": "Modellnamn",
   "modelHelp": "Ange en modell, eller lämna tomt för att använda standard",
   "testConnection": "Testa anslutningen",
@@ -102,7 +101,7 @@
     "odin2": "Gå till API-avsnittet i ditt konto",
     "odin3": "Skapa en ny API-nyckel",
     "odin4": "Klistra in nyckeln ovan under ”OdinCore (Ordbogen)”",
-    "openaiDesc": "GPT-4o-mini är snabb och billig och passar bra för tolkning av uppgifter.",
+    "openaiDesc": "OpenAI:s små modeller är snabba och billiga och passar bra för tolkning av uppgifter.",
     "openai1": "Gå till platform.openai.com och logga in",
     "openai2": "Gå till ”API keys” under dina inställningar",
     "openai3": "Klicka på ”Create new secret key”",
@@ -133,5 +132,5 @@
   "to": "till",
   "hoursHelp": "AI använder de här tiderna för att föreslå de bästa tidpunkterna för uppgifter",
   "privacyTitle": "Integritet och säkerhet",
-  "privacyText": "E-post bearbetas och raderas direkt efter att uppgiften har skapats. Vi sparar bara den färdiga uppgiften, inte det ursprungliga e-postmeddelandet. AI-bearbetningen sker via OpenAI med strikt datahantering."
+  "privacyText": "Synkroniserade e-postmeddelanden sparas med ämne, avsändare, mottagare, innehåll och bilagor eller uppgifter om dem, även efter att uppgiften har skapats. Vidarebefordrade meddelanden blir uppgifter: texten, eller AI:ns version av den, sparas som uppgiftens beskrivning, och bilagor på upp till 10 MB sparas på uppgiften. AI-loggen sparar bland annat ämne, avsändare, titlar, modellens svar och utdrag ur text som du ber AI tolka. När AI används skickas, beroende på funktionen, följande till den leverantör som valts för organisationen, med din egen nyckel eller på servern: e-post (ämne, innehåll, avsändare, mottagningstid), uppgifters titlar, beskrivningar, prioritet, deadline och uppskattning, den genomsnittliga tiden för dina slutförda uppgifter, text du skriver, titlar och tider från kalendern, programnamn och fönstertitlar från din aktivitetsregistrering, namn och id för kunder och projekt samt kundernas e-postdomäner. För att matcha en avsändare med en kund skickas e-postdomäner och företagsnamn för upp till 50 kunder."
 }

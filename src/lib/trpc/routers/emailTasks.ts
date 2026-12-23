@@ -21,10 +21,17 @@ import {
   tasks,
 } from "@/lib/db/schema";
 import { Errors } from "../errors";
-import { protectedProcedure, router } from "../trpc";
+import {
+  moduleReadProcedure,
+  moduleWriteNoSubProcedure,
+  protectedProcedure,
+  router,
+} from "../trpc";
+import { assertClientAccess } from "./clientAccess";
+import { taskClientAccess } from "./tasks";
 
 export const emailTasksRouter = router({
-  getRecentEmailTasks: protectedProcedure
+  getRecentEmailTasks: moduleReadProcedure("tasks")
     .input(z.object({ limit: z.number().min(1).max(50).default(5) }))
     .query(async ({ ctx, input }) => {
       return ctx.db.query.tasks.findMany({
@@ -32,13 +39,14 @@ export const emailTasksRouter = router({
           ctx.orgId
             ? eq(tasks.organizationId, ctx.orgId)
             : eq(tasks.userId, ctx.session.user.id),
+          await taskClientAccess(ctx.session.user.id, ctx.orgId),
           eq(tasks.sourceType, "email"),
         ),
         orderBy: desc(tasks.createdAt),
         limit: input.limit,
         with: {
-          client: true,
-          project: true,
+          client: { columns: { id: true, name: true } },
+          project: { columns: { id: true, name: true } },
         },
       });
     }),
@@ -54,7 +62,7 @@ export const emailTasksRouter = router({
       });
     }),
 
-  getTasksNeedingReview: protectedProcedure
+  getTasksNeedingReview: moduleReadProcedure("tasks")
     .input(
       z.object({
         limit: z.number().min(1).max(100).default(25),
@@ -66,6 +74,7 @@ export const emailTasksRouter = router({
           ctx.orgId
             ? eq(tasks.organizationId, ctx.orgId)
             : eq(tasks.userId, ctx.session.user.id),
+          await taskClientAccess(ctx.session.user.id, ctx.orgId),
           eq(tasks.sourceType, "email"),
           or(lt(tasks.aiConfidence, "0.70"), isNull(tasks.clientId)),
         ),
@@ -92,7 +101,7 @@ export const emailTasksRouter = router({
       });
     }),
 
-  updateCustomerMatch: protectedProcedure
+  updateCustomerMatch: moduleWriteNoSubProcedure("tasks")
     .input(
       z.object({
         taskId: z.string().uuid(),
@@ -112,6 +121,12 @@ export const emailTasksRouter = router({
         columns: { id: true },
       });
       if (!client) throw Errors.clientNotFound();
+      await assertClientAccess(
+        ctx.db,
+        ctx.session.user.id,
+        ctx.orgId,
+        client.id,
+      );
 
       await ctx.db
         .update(tasks)
@@ -126,6 +141,7 @@ export const emailTasksRouter = router({
             ctx.orgId
               ? eq(tasks.organizationId, ctx.orgId)
               : eq(tasks.userId, ctx.session.user.id),
+            await taskClientAccess(ctx.session.user.id, ctx.orgId),
           ),
         );
 
@@ -145,7 +161,7 @@ export const emailTasksRouter = router({
       return { success: true };
     }),
 
-  markRelevanceFeedback: protectedProcedure
+  markRelevanceFeedback: moduleWriteNoSubProcedure("tasks")
     .input(
       z.object({
         taskId: z.string().uuid(),
@@ -166,6 +182,7 @@ export const emailTasksRouter = router({
             ctx.orgId
               ? eq(tasks.organizationId, ctx.orgId)
               : eq(tasks.userId, ctx.session.user.id),
+            await taskClientAccess(ctx.session.user.id, ctx.orgId),
           ),
         );
 
@@ -231,7 +248,7 @@ export const emailTasksRouter = router({
 
   // ---- Email Filter Rules (Learning) ----
 
-  markAsNotRelevant: protectedProcedure
+  markAsNotRelevant: moduleWriteNoSubProcedure("tasks")
     .input(
       z.object({
         taskId: z.string().uuid(),
@@ -255,6 +272,7 @@ export const emailTasksRouter = router({
           ctx.orgId
             ? eq(tasks.organizationId, ctx.orgId)
             : eq(tasks.userId, ctx.session.user.id),
+          await taskClientAccess(ctx.session.user.id, ctx.orgId),
           eq(tasks.sourceType, "email"),
         ),
         columns: { id: true, sourceId: true, title: true },

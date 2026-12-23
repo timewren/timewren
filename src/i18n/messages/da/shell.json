@@ -94,6 +94,9 @@
   "sendFeedback": "Send feedback",
   "whatsNew": "Nyheder",
   "signOut": "Log ud",
+  "timewrenTrialEnds": "Din gratis prøveperiode slutter om {count, plural, =0 {under en dag} one {# dag} other {# dage}}. Den første betaling trækkes, når den slutter.",
+  "timewrenTrialEndsCancelled": "Din gratis prøveperiode slutter om {count, plural, =0 {under en dag} one {# dag} other {# dage}}. Derefter går dit arbejdsområde over på Gratis-planen, og dine data bliver.",
+  "choosePlan": "Vælg plan",
   "trialExpires": "Din prøveperiode udløber om {count, plural, one {# dag} other {# dage}}. <link>Opgrader nu →</link>",
   "pastDue": "Din betaling er fejlet. Opdater din betalingsmetode. <link>Administrer betaling →</link>",
   "closeWarning": "Luk advarsel",
@@ -120,16 +123,22 @@
       "failed": "{count, plural, one {# ændring} other {# ændringer}} kunne ikke synkroniseres",
       "syncing": "Synkroniserer {count, plural, one {# ændring} other {# ændringer}}…",
       "waiting": "{count, plural, one {# ændring} other {# ændringer}} venter",
-      "synced": "Synkroniseret"
+      "synced": "Synkroniseret",
+      "stuck": "{count, plural, one {# ændring} other {# ændringer}} er ikke sendt endnu",
+      "loginRequired": "Du er logget ud. Log ind for at sende {count, plural, one {# ændring} other {# ændringer}}"
     },
     "retry": "Prøv igen",
     "discard": "Kassér",
-    "discardConfirm": "Kassér {count, plural, one {ændringen} other {# ændringer}}, der ikke kunne synkroniseres? Tiden bliver ikke gemt."
+    "discardTitle": "Kassér ændringer",
+    "discardConfirm": "Kassér {count, plural, one {ændringen} other {# ændringer}}, der ikke kunne synkroniseres? Tiden bliver ikke gemt.",
+    "login": "Log ind"
   },
   "route": {
     "errorLabel": "Fejl",
     "errorTitle": "Siden kunne ikke vises",
     "errorBody": "Der skete en fejl, da siden skulle vises. Timer, der allerede er gemt, er ikke berørt, og fejlen er sendt til mig. Prøv igen. Sker det igen, så skriv til mig og fortæl, hvad du var i gang med.",
+    "errorBodyUnsent": "Der skete en fejl, da siden skulle vises. Timer, der allerede er gemt, er ikke berørt. Prøv igen. Sker det igen, så skriv til mig og fortæl, hvad du var i gang med.",
+    "neutralBody": "Der skete en fejl, da siden skulle vises. Prøv at hente den igen. Virker den stadig ikke, så vent et par minutter.",
     "errorId": "Fejl-id: <b>{id}</b>",
     "retry": "Prøv igen",
     "writeToMe": "Skriv til mig",
@@ -216,5 +225,6 @@
     "gdpr": "GDPR & Databeskyttelse",
     "modules": "Moduler",
     "desktop": "Desktop-app"
-  }
+  },
+  "breadcrumbHome": "Hjem"
 }

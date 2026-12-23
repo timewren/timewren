@@ -1,6 +1,6 @@
 ---
 title: "Kubernetes"
-description: "Install TimeWren on Kubernetes with the Helm chart: optional bundled PostgreSQL and Valkey, a persistent volume, Ingress and one CronJob per scheduled endpoint."
+description: "Install TimeWren on Kubernetes with Helm. Configure persistent storage, Ingress and CronJobs, and optionally deploy PostgreSQL and Valkey."
 ---
 
 Choose this method if you already run a Kubernetes cluster. The chart `charts/timewren` has no third-party chart dependencies. It deploys the app, optionally a single-node PostgreSQL and Valkey, a PVC for uploads and one CronJob per scheduled job.
@@ -40,7 +40,7 @@ Without an Ingress, use a port forward and set `appUrl=http://localhost:3000`:
 kubectl port-forward -n timewren service/timewren-timewren 3000:3000
 ```
 
-The app waits for PostgreSQL in an init container and runs with `MIGRATE_ON_START=1`, so migrations run when it starts. The chart sets `REQUIRE_EMAIL_VERIFICATION` to `false` by default; mail is optional, and verification becomes required when a mail transport is configured.
+The app waits for PostgreSQL in an init container and runs with `MIGRATE_ON_START=1`, so migrations run when it starts. If one fails, the pod stops with the reason in its log (`MIGRATION_FAILURE=stop`). The chart sets `REQUIRE_EMAIL_VERIFICATION` to `false` by default; mail is optional, and verification becomes required when a mail transport is configured.
 
 ## Key values
 

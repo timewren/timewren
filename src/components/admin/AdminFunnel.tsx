@@ -1,6 +1,7 @@
 "use client";
 
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
+import { toIntlLocale } from "@/i18n/format-locale";
 
 interface FunnelStep {
   key?: string;
@@ -18,6 +19,8 @@ export function AdminFunnel({
   isLoading?: boolean;
 }) {
   const t = useTranslations("adminShell.funnel");
+  const tChart = useTranslations("adminAnalytics.funnelChart");
+  const locale = useLocale();
   if (isLoading) {
     return (
       <div className="space-y-3">
@@ -67,11 +70,11 @@ export function AdminFunnel({
               <div className="flex items-center gap-3">
                 {i > 0 && (
                   <span className="text-xs text-gray-400">
-                    {conversionPct}% konvertering
+                    {tChart("conversion", { percent: conversionPct })}
                   </span>
                 )}
                 <span className="text-sm font-bold text-gray-900 dark:text-white">
-                  {step.value.toLocaleString("da-DK")}
+                  {step.value.toLocaleString(toIntlLocale(locale))}
                 </span>
               </div>
             </div>

@@ -214,7 +214,7 @@ fn state_from_url(url: &str) -> Option<String> {
         .map(str::to_owned)
 }
 
-fn percent_encode(s: &str) -> String {
+pub(crate) fn percent_encode(s: &str) -> String {
     let mut out = String::with_capacity(s.len());
     for b in s.bytes() {
         match b {
@@ -1850,6 +1850,19 @@ impl Backend for RepoBackend {
             license: None,
             trial_available: false,
         })
+    }
+
+    fn login_still_valid(&self) -> Result<bool> {
+        let Some(cloud) = self.cloud() else {
+            return Ok(false);
+        };
+        // Uden cache: kun web's eget svar tæller. Afviser web tokenet, logger
+        // datalaget selv ud, og `on_event` skifter til lokal tilstand.
+        match block_on(cloud.organizations()) {
+            Ok(_) => Ok(true),
+            Err(td::DataError::Unauthorized) => Ok(false),
+            Err(e) => Err(map::error(e, "Kontoen")),
+        }
     }
 
     fn logout(&self) -> Result<()> {

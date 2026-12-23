@@ -1,3 +1,4 @@
+import { TRPCError } from "@trpc/server";
 // Security settings are per-user
 import { and, desc, eq, lt, ne } from "drizzle-orm";
 import { z } from "zod";
@@ -372,23 +373,21 @@ export const securityRouter = router({
     };
   }),
 
-  // Disable 2FA (called from Better-Auth, this just cleans up our DB)
+  // Oprydning, efter at better-auth har slået 2FA fra (med adgangskode)
   disable2FA: protectedProcedure.mutation(async ({ ctx }) => {
     const userId = ctx.session.user.id;
 
-    // Update user
-    await ctx.db
-      .update(users)
-      .set({
-        twoFactorEnabled: false,
-        updatedAt: new Date(),
-      })
-      .where(eq(users.id, userId));
+    const user = await ctx.db.query.users.findFirst({
+      where: eq(users.id, userId),
+      columns: { twoFactorEnabled: true },
+    });
+    if (user?.twoFactorEnabled) {
+      throw new TRPCError({
+        code: "FORBIDDEN",
+        message: await tr("serverErrors", "security.confirmDisable2fa"),
+      });
+    }
 
-    // Delete 2FA record
-    await ctx.db.delete(twoFactors).where(eq(twoFactors.userId, userId));
-
-    // Delete all trusted devices
     await ctx.db
       .delete(trustedDevices)
       .where(eq(trustedDevices.userId, userId));

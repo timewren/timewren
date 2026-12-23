@@ -35,5 +35,19 @@
   "mas.licens.gendan_fejl": "No se pudieron restaurar las compras. Inténtalo de nuevo en un momento.",
   "mas.licens.gendan_fejl_detalje": "No se pudieron restaurar las compras: {fejl}",
   "mas.licens.valg": "Sin cuenta. Tus datos se quedan solo aquí. Gratis para uso personal.",
-  "mas.licens.fortsaet": "Continuar"
+  "mas.licens.fortsaet": "Continuar",
+  "mas.login.opret": "Crear cuenta",
+  "mas.login.titel": "Iniciar sesión",
+  "mas.login.tekst": "Inicia sesión o crea una cuenta en la ventana que se ha abierto y autoriza este Mac. Después, la aplicación continúa sola.",
+  "mas.login.venter": "Esperando a que inicies sesión …",
+  "mas.login.afbrudt": "Se ha cerrado la ventana de inicio de sesión. Si acabas de crear una cuenta o de iniciar sesión en ella, elige Iniciar sesión para autorizar este Mac.",
+  "mas.login.fejl": "No se ha podido abrir la ventana de inicio de sesión. Inténtalo de nuevo.",
+  "mas.login.fejl_detalje": "No se ha podido abrir la ventana de inicio de sesión: {fejl}",
+  "mas.konto.slet": "Eliminar mi cuenta",
+  "mas.konto.slet_hjaelp": "Abre tus ajustes de {brand} en la web. La cuenta y tus datos se eliminan de forma permanente cuando lo confirmas con tu correo.",
+  "mas.konto.slet_aaben": "Elimina la cuenta en la ventana que se ha abierto. Ciérrala después y la aplicación comprobará el resultado.",
+  "mas.konto.slettet": "Tu cuenta se ha eliminado y se ha cerrado la sesión. Puedes seguir usando {brand} en local.",
+  "mas.konto.ikke_slettet": "Tu cuenta no se ha eliminado. La sesión sigue iniciada.",
+  "mas.konto.slet_ukendt": "{brand} no ha podido comprobar si tu cuenta se ha eliminado. Míralo en la web cuando vuelvas a tener conexión.",
+  "mas.konto.logget_ud": "Se ha cerrado la sesión. Vuelve a iniciarla para eliminar tu cuenta."
 }

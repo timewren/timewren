@@ -70,10 +70,10 @@
       "disableFailed": "No se pudieron desactivar los informes automáticos"
     },
     "taskUndo": {
-      "restored": "Tarea restaurada",
-      "restoreFailed": "No se pudo restaurar la tarea",
+      "restored": "Tarea creada de nuevo",
+      "restoreFailed": "No se pudo crear de nuevo la tarea",
       "deleted": "Tarea eliminada",
-      "undo": "Deshacer"
+      "undo": "Crear de nuevo"
     },
     "timerSync": {
       "otherProject": "otro proyecto",

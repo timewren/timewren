@@ -107,3 +107,29 @@ describe("resolveRoundingConfig", () => {
     expect(result).toEqual({ enabled: false, minutes: 15, method: "up" });
   });
 });
+
+describe("roundHours on stored durations", () => {
+  // Hours are stored with two decimals, so the whole minutes must be found
+  // again before rounding: 10 min is stored as 0.17 h (10.2 min).
+  const round = {
+    up: Math.ceil,
+    down: Math.floor,
+    nearest: Math.round,
+  } as const;
+
+  it.each([5, 6, 10, 15, 30, 60])(
+    "rounding to %i minutes equals rounding the whole minutes",
+    (minutes) => {
+      const wrong: string[] = [];
+      for (const method of ["up", "down", "nearest"] as const) {
+        for (let m = 1; m <= 1440; m++) {
+          const stored = Math.round((m / 60) * 100) / 100;
+          const got = roundHours(stored, { enabled: true, minutes, method });
+          const want = round[method](m / minutes) * minutes;
+          if (Math.round(got * 60) !== want) wrong.push(`${method} ${m} min`);
+        }
+      }
+      expect(wrong).toEqual([]);
+    },
+  );
+});

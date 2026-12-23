@@ -169,7 +169,7 @@
       "items": {
         "0": {
           "question": "Hvordan opretter jeg en faktura?",
-          "answer": "Gå til 'Fakturaer' og klik 'Ny faktura'. Vælg kunde, datointerval for tidsposteringer, og systemet samler automatisk alle ufakturerede timer. Gennemse linjerne, tilføj eventuelle noter, og gem."
+          "answer": "Gå til 'Fakturaer' og klik 'Ny faktura'. Vælg kunde, og vælg de tidsposteringer, der skal med. Beløbet udregnes af de valgte. Tilføj eventuelle noter, og gem."
         },
         "1": {
           "question": "Hvad er forskellen på 'Kladde', 'Sendt' og 'Betalt'?",
@@ -181,7 +181,7 @@
         },
         "3": {
           "question": "Kan jeg generere faktura fra tidsregistreringer?",
-          "answer": "Ja, klik på 'Fra tidsregistreringer'-knappen når du opretter en ny faktura. Vælg kunde og datointerval, og systemet samler automatisk alle ufakturerede tidsposteringer som fakturalinjer."
+          "answer": "Ja, klik på knappen 'Fra tidsregistreringer' under 'Fakturaer'. Vælg kunde, og systemet samler automatisk alle ufakturerede tidsposteringer som fakturalinjer."
         },
         "4": {
           "question": "Hvad viser fakturaoverblikket?",
@@ -240,7 +240,8 @@
         },
         "2": {
           "question": "Hvordan installerer jeg browser extension?",
-          "answer": "Installer {brand} extension fra Chrome Web Store (søg efter ''{brand} Tidsregistrering' eller gå til timetrack.dk/browser-extension). Generer en API token under Indstillinger → Browser Extension, og indsæt den i extension popup. Extension forbinder automatisk til din {brand}-konto."
+          "answer": "Installer {brand} extension fra Chrome Web Store (søg efter ''{brand} Tidsregistrering' eller gå til timetrack.dk/browser-extension). Generer en API token under Indstillinger → Browser Extension, og indsæt den i extension popup. Extension forbinder automatisk til din {brand}-konto.",
+          "answerNoStore": "{brand}-udvidelsen ligger endnu ikke i nogen browserbutik. Byg og indlæs den selv efter vejledningen på timewren.com/docs/apps/browser-extension. Generer derefter en API token under Indstillinger → Browser Extension, og indsæt den i udvidelsens popup."
         }
       }
     },

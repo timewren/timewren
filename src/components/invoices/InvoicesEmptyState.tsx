@@ -1,9 +1,8 @@
 "use client";
 
 import { Building2, Clock, FileText, Plus } from "lucide-react";
-import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { Button } from "@/components/ui/Button";
+import { Button, ButtonLink } from "@/components/ui/Button";
 import { formatDuration } from "@/lib/format";
 
 /**
@@ -62,11 +61,13 @@ export function InvoicesEmptyState({
   if (unbilledFailed) {
     return (
       <EmptyBox title={t("list.emptyNone")} hint={t("list.emptyNoneHint")}>
-        <Link href="/dashboard/invoices/new" className="mt-5 inline-block">
-          <Button leftIcon={<Plus className="h-4 w-4" />}>
-            {t("list.createFirst")}
-          </Button>
-        </Link>
+        <ButtonLink
+          href="/dashboard/invoices/new"
+          leftIcon={<Plus className="h-4 w-4" />}
+          className="mt-5"
+        >
+          {t("list.createFirst")}
+        </ButtonLink>
       </EmptyBox>
     );
   }
@@ -92,14 +93,13 @@ export function InvoicesEmptyState({
         <p className="mx-auto mt-3 max-w-md text-xs font-medium text-gray-700 dark:text-gray-300">
           {t("new.companyTitle")}
         </p>
-        <Link
+        <ButtonLink
           href="/dashboard/settings/company?from=invoices"
-          className="mt-4 inline-block"
+          leftIcon={<Building2 className="h-4 w-4" />}
+          className="mt-4"
         >
-          <Button leftIcon={<Building2 className="h-4 w-4" />}>
-            {t("new.companyCta")}
-          </Button>
-        </Link>
+          {t("new.companyCta")}
+        </ButtonLink>
       </EmptyBox>
     );
   }
@@ -122,24 +122,29 @@ export function InvoicesEmptyState({
             >
               {t("list.invoiceUnbilled")}
             </Button>
-            <Link href="/dashboard/invoices/new">
-              <Button variant="ghost" leftIcon={<Plus className="h-4 w-4" />}>
-                {t("list.createBlank")}
-              </Button>
-            </Link>
+            <ButtonLink
+              href="/dashboard/invoices/new"
+              variant="ghost"
+              leftIcon={<Plus className="h-4 w-4" />}
+            >
+              {t("list.createBlank")}
+            </ButtonLink>
           </>
         ) : (
           <>
-            <Link href="/dashboard/time/new">
-              <Button leftIcon={<Clock className="h-4 w-4" />}>
-                {t("list.registerTimeFirst")}
-              </Button>
-            </Link>
-            <Link href="/dashboard/invoices/new">
-              <Button variant="ghost" leftIcon={<Plus className="h-4 w-4" />}>
-                {t("list.createFixedAmount")}
-              </Button>
-            </Link>
+            <ButtonLink
+              href="/dashboard/time/new"
+              leftIcon={<Clock className="h-4 w-4" />}
+            >
+              {t("list.registerTimeFirst")}
+            </ButtonLink>
+            <ButtonLink
+              href="/dashboard/invoices/new"
+              variant="ghost"
+              leftIcon={<Plus className="h-4 w-4" />}
+            >
+              {t("list.createFixedAmount")}
+            </ButtonLink>
           </>
         )}
       </div>

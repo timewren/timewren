@@ -1,0 +1,683 @@
+{
+  "/for/freelancers": {
+    "heading": "Time tracking for freelancers",
+    "intro": "A client calls about a broken contact form while you’re working on their new website. Which minutes belong on the website invoice, and which come out of their support hours? TimeWren is open-source time tracking software for freelancers, hosted in the EU or on your own server. You decide how to bill the work when you save it.",
+    "sections": [
+      [
+        "Set up one client with two kinds of work",
+        "Start with a client you already know well. Create a project for the website and another for ongoing support. Put your usual hourly rate on the client and set a separate rate on the website project if you quoted a different price. That way, you can use the same client record for both jobs and still tell them apart when it’s time to invoice.",
+        "Now add the ten hours of support the client bought in advance. Record the price you sold them at and the expiry date, if you agreed on one. The package belongs to the client. A project helps you organise the work, but the project name alone doesn’t decide whether an hour comes out of that balance."
+      ],
+      [
+        "Capture the interruption while you remember it",
+        "Suppose you’ve spent 45 minutes on the website when the call comes in. Stop the timer and save those minutes to the website project. Check the package field before saving. If TimeWren suggests the support package, clear it for this entry. Add a description the client will recognise, such as “Adjusted the product gallery for small screens”.",
+        "Start a new timer for support. When the form works again, save the entry with the package selected. Include the diagnosis and the result in your note. “Replaced expired form credentials and tested delivery” tells the client what they got for the time. Leave the actual credentials out of the description. You can now pick up the website work with a fresh timer."
+      ],
+      [
+        "Check what a short call costs",
+        "Imagine the call and the repair took 18 minutes. If you agreed to bill support in 15-minute increments, set that increment on the package. The entry uses two increments, or 30 minutes. From a new ten-hour package, that leaves nine hours and 30 minutes. The website work stays separate. You can check the deduction against the original entry in the usage history.",
+        "Rounding happens on each entry. Two separate eight-minute calls use 30 minutes in total under that agreement. Two six-minute calls would also use 30 minutes, while a single 12-minute call would use 15. Walk through a small example like this with your client before selling the package. It’s much easier to agree on the rules before the first call."
+      ],
+      [
+        "Choose a timer that fits the job",
+        "If you spend most of the day in a browser, the Chrome and Firefox extension puts the timer and prepaid balances in the toolbar. Use Alt+Shift+N to add a quick entry if you take a call away from the screen. Pick the client and project while the details are still fresh, then check whether the work belongs to the package.",
+        "For work in design or development tools, the Windows and macOS desktop app can record and classify activity locally. It works offline and syncs time entries with your server. Use the record to check a gap in your day. A design file left open over lunch is a good reason to review the time before charging for it."
+      ],
+      [
+        "Review the week before sending an invoice",
+        "Set aside a few minutes on Friday to compare the week’s entries with your calendar. Look for work you promised to include in a fixed fee, calls you forgot to record and notes that won’t make sense to a client. If you saved support time without its package, open the package and link the uninvoiced entry. Check the proposed balance before confirming.",
+        "Create an invoice from the tracked time. TimeWren leaves prepaid entries out because the client has already paid for them. In the example above, the website invoice should include 45 minutes for the gallery and no charge for the form repair. If you bring in a colleague, check any rates assigned to that team member before comparing the total with your own estimate."
+      ]
+    ],
+    "faq": [
+      [
+        "What if I have several prepaid packages for one client?",
+        "TimeWren suggests the eligible package that expires first. Packages without an expiry come last. If two expire together, the older purchase comes first. Choose a different package when the work falls under a separate agreement."
+      ],
+      [
+        "Can my client check their remaining hours?",
+        "Yes. Give the client access to prepaid hours in the portal and make the package visible. They can see the balance and usage and request a renewal. You can hide monetary values while keeping the hours visible."
+      ],
+      [
+        "Can I self-host as a solo freelancer?",
+        "Yes. The same features are available free on your own server. Budget for hosting and for the time you’ll spend on updates, backups and email setup. If you’d rather have Mahope handle those tasks, choose TimeWren Cloud."
+      ]
+    ]
+  },
+  "/for/consultants": {
+    "heading": "Time tracking for consultants",
+    "intro": "How much of Friday’s workshop did the client pay for in advance? TimeWren keeps your consulting hours, retainer balance and invoices together. Choose TimeWren Cloud, hosted in the EU, or run the open source software on your own server.",
+    "sections": [
+      [
+        "Give each engagement its own project",
+        "Imagine a client who pays for twelve hours of advice every month. This week they also want you to run a workshop at a separate hourly rate. Set up one client with two projects, one for ongoing advice and one for the workshop. Give the workshop its agreed rate. Create a prepaid package for the twelve advisory hours and give it a name you will recognise when you stop the timer.",
+        "The package belongs to the client, so it can also appear as a suggestion on the workshop project. Check the selection when you save. Use the package for a call about the monthly forecast and choose no package for workshop preparation. Keeping the two projects separate makes it easier to spot a misplaced entry before you invoice."
+      ],
+      [
+        "Record what changed during a call",
+        "Start the web timer on the advisory project when you join a call. When you stop, write down what the client got out of it. “Reviewed the hiring forecast and agreed on two scenarios for June” gives the finance team a reason for the charge. “Weekly meeting” leaves them guessing. Keep sensitive figures in the working document and use a short reference in the time entry.",
+        "For work between meetings, the Windows and macOS desktop app can record and classify activity locally, even offline. It syncs time entries with your server when you reconnect. Compare that record with your calendar before closing the day. A planned hour may have ended after forty minutes, and the follow-up memo may have taken another thirty."
+      ],
+      [
+        "Work out what a short consultation costs",
+        "Suppose the contract specifies fifteen-minute units. A twenty-minute call uses thirty minutes of the package. A separate ten-minute review uses another fifteen. Three quarters of an hour have now come off the balance, even though the work took half an hour. TimeWren rounds each entry separately when the package has a rounding interval.",
+        "Walk through that example with your client before the first invoice. If you agree to count actual time, leave the interval empty. TimeWren then rounds deductions to hundredths of an hour. For an existing engagement, open the package history and use the linked entries to explain how the balance changed."
+      ],
+      [
+        "Decide what happens in the last hour",
+        "With one hour left, your client asks for a ninety-minute review. The default setting blocks an entry that exceeds the balance. You can ask the client to renew first. If you both agree to borrow against next month, allow an overdraft. TimeWren records the extra half hour and takes it out of the next package on renewal.",
+        "There is a third option if the client wants a separate invoice. With the invoice policy, all ninety minutes become billable and the remaining hour stays available. Confirm that distinction with whoever signs off the work. You can have low-balance emails sent to yourself, your client or both so you have time to agree on the next step."
+      ],
+      [
+        "Check the invoice with your team",
+        "Ask each consultant to review their workshop entries before you create the invoice from tracked time. Check the dates, descriptions and rates. A team member can have an individual rate for a project or client, which takes precedence over the general project rate. A colleague who joined for half a day may therefore have a different rate from yours.",
+        "Hours charged to the prepaid package stay off this invoice. If a call appears among the hours to bill, open the advisory package and link the uninvoiced entry to it. Review the proposed deduction and remaining balance before confirming. Then check the workshop total again against the agreed scope."
+      ],
+      [
+        "Prepare for the monthly review",
+        "Give the client access to the package in the client portal so they can check usage before your meeting. You can hide monetary values if the project lead needs to see hours while procurement handles pricing. The client can request a renewal from the portal.",
+        "For a standing agreement, set a monthly renewal and decide whether unused hours carry over. If two hours remain from a twelve-hour package, carrying them forward gives the client fourteen hours next month. The renewal draft covers the twelve new hours. Review it before sending, especially if the client has changed their purchase order."
+      ]
+    ],
+    "faq": [
+      [
+        "Can I record a consultation after the rate changes?",
+        "Yes. Enter the date you did the work. TimeWren uses the rate that applied on that date. The price you agreed for a prepaid package is stored separately."
+      ],
+      [
+        "Can a client have more than one retainer?",
+        "Yes. Among eligible packages, TimeWren suggests the one that expires first. You can select another package when saving the entry. Use distinct names for agreements with different scopes."
+      ],
+      [
+        "What do I need to run TimeWren on my own server?",
+        "You can start with Docker Compose on Linux. Plan for HTTPS, email, backups and updates. You get the same features as Cloud, including client access, prepaid hours and invoicing."
+      ]
+    ]
+  },
+  "/for/agencies": {
+    "heading": "Time tracking for agencies",
+    "intro": "Your designer and developer can spend the same morning on the same client and still need to bill their work differently. TimeWren keeps the project, the person and the payment agreement together. Use the open source app hosted in the EU or run it on your own server.",
+    "sections": [
+      [
+        "Give each brief a place to land",
+        "A client pays for twenty hours of website maintenance a month. Halfway through April they ask for a new campaign page, priced separately. Create two projects under that client, one for ongoing care and one for the campaign. Give them names that make sense in a timer menu. Someone picking up a request at short notice should be able to tell where the work goes without opening the proposal.",
+        "Set up the maintenance hours as a prepaid package for the client. A package belongs to the client, so it can cover work on several projects. That also means a project name alone cannot tell TimeWren what the agreement covers. Put one example of work that falls outside the package in the team brief, such as building a new page."
+      ],
+      [
+        "Decide who needs to see the figures",
+        "Invite the people doing the work into a shared organisation. Each person records their own hours. Decide who can see other people's time, hourly rates and invoices. A developer might only need the clients they work with, while the person preparing the monthly invoice needs to review work across the account.",
+        "Check the rate for a real assignment before the first billing run. If a specialist has a rate for this project, it takes precedence over their client rate and their general rate in the organisation. Member rates also take precedence over a project default. For an agency quoting one flat hourly rate, it pays to check for existing member rates when someone joins the project."
+      ],
+      [
+        "Record the handover as it happens",
+        "On Monday the designer spends ninety minutes fixing the mobile navigation. They stop the web timer, describe the change and confirm the maintenance package when saving. On Tuesday a developer spends two hours testing the fix and selects the same package. With no other work or rounding, the balance is now sixteen and a half hours. The usage history shows how the team got there.",
+        "That afternoon the developer starts the campaign page. They switch projects and choose no package when saving the three hours, even if TimeWren suggests the maintenance balance. A description such as “Built the campaign signup form and tested validation” gives the account lead something specific to review before sending the invoice."
+      ],
+      [
+        "Check the remaining hours before promising a deadline",
+        "Later in the month the balance falls to four hours. That is the default low balance threshold for a twenty hour package. You can have the warning emailed to the owner, the client or both. If the next request needs six hours, the account lead can discuss the extra two before the team starts.",
+        "Agree on what happens if a single entry exceeds the balance. By default TimeWren rejects it. You can allow an overdraft or make the whole entry billable instead. With that last setting, a six hour entry leaves the four prepaid hours untouched. If the client wants to use the four hours first and pay separately for two, record those portions separately."
+      ],
+      [
+        "Review the invoice alongside the work log",
+        "At the end of April, compare the maintenance history with the campaign entries. When you create an invoice from tracked time, TimeWren leaves out work linked to a prepaid package. The three hours on the campaign form belong on the invoice. The navigation fix and its testing have already been paid for.",
+        "If a teammate forgot to select the package, open it and link the uninvoiced time. Filter by project and date, check the proposed balance and confirm. Do this before issuing the invoice. You can then send a PDF with the agency's logo and let the client check their remaining hours in the portal if you have granted access."
+      ]
+    ],
+    "faq": [
+      [
+        "What if our team works offline?",
+        "The desktop app for Windows and macOS can record activity and classify it locally. It syncs time entries with the server when connected. If a colleague has changed an entry on the server in the meantime, check the conflict before relying on the figures for billing."
+      ],
+      [
+        "Can unused retainer hours roll over?",
+        "Yes. Choose whether unused hours carry over when you set up a monthly, quarterly or yearly renewal. For example, three unused hours plus twenty new hours give the client twenty-three hours. The renewal draft charges for the twenty new hours. Review it before sending."
+      ],
+      [
+        "Can we host the client portal ourselves?",
+        "Yes. The same features are available when you self-host. Your agency then manages updates, backups and email delivery. Test an invitation and a low balance warning before inviting clients, and make sure someone on the team knows how to restore a backup."
+      ]
+    ]
+  },
+  "/features/prepaid-hours": {
+    "heading": "Track prepaid hours and monthly retainers",
+    "intro": "Sell a bank of hours for support or agree on a monthly retainer. TimeWren keeps the balance alongside the work that used it. Choose EU hosting with TimeWren Cloud or run the open-source software on your own server.",
+    "sections": [
+      [
+        "Set the rules when you sell the package",
+        "Record the client, hours and agreed rate. Add an expiry date and a billing increment if your agreement calls for them. With 15-minute increments, a 35-minute repair uses 45 minutes. A ten-hour package now has nine hours and 15 minutes left.",
+        "When you stop the timer, check the suggested package. Choose another one or clear the selection for work outside the agreement. Your client can follow the deductions in the portal if you give them access."
+      ],
+      [
+        "Decide what happens at zero",
+        "Say you have an hour left and the next job takes 90 minutes. The default rule blocks the entry. You can instead allow a 30-minute overdraft, or bill the full 90 minutes separately and leave the remaining hour untouched.",
+        "For a monthly retainer, decide whether unused hours carry over. At renewal, TimeWren applies any overdraft against the new balance and prepares a draft invoice for the agreed base hours. Review it before sending."
+      ]
+    ]
+  },
+  "/features/invoicing": {
+    "heading": "Time tracking and invoicing for billable hours",
+    "intro": "Turn the hours you recorded on a project into a client invoice. TimeWren keeps the rate with each entry and leaves prepaid work off the bill. Use TimeWren Cloud hosted in the EU or self-host on your own server.",
+    "sections": [
+      [
+        "Check the rate for the day you worked",
+        "For solo work, TimeWren looks for a project rate first, then the client rate, then your personal default. A specific team member rate can take priority in a shared organisation. The date of the work determines which rate applies.",
+        "Suppose your rate rose from €80 to €90 on Monday. You log two hours from last Friday and another two from Tuesday. With no other rate overrides, those entries add up to €340 before tax. Recording both on Wednesday won’t change the calculation."
+      ],
+      [
+        "Choose the hours to invoice",
+        "Review the client’s unbilled time and select the entries for this billing period. If you also spent an hour on prepaid maintenance, check that it’s linked to the package. TimeWren excludes that entry when building an invoice from time.",
+        "Read the descriptions and check the amount against your agreement. Use your own template and logo for the PDF and send it by email. For a regular fixed charge, such as a monthly hosting fee, set up a recurring invoice."
+      ]
+    ]
+  },
+  "/features/self-hosted": {
+    "heading": "Self-hosted time tracking with Docker",
+    "intro": "Choose where your time entries, client files and backups live. TimeWren Cloud is hosted in the EU. If a contract requires a server you control, run TimeWren on your own infrastructure with Docker Compose. Self-hosting is free and includes every feature.",
+    "sections": [
+      [
+        "Start with a private installation",
+        "Use a Linux server with Docker Engine and Docker Compose. The installer creates the configuration, pulls the application image and starts the services. Create the first account while access is private, since that account becomes the instance administrator.",
+        "Set up HTTPS and email before inviting colleagues. Try a complete job with sample data. Add a client and project, record an hour and prepare a draft invoice. Check that the people responsible for billing can see it."
+      ],
+      [
+        "Plan for a restore and a data request",
+        "Back up PostgreSQL, the storage volume and the environment file containing your encryption key. Protect the backup separately and test a restore on an isolated system. Check that you can open a sample attachment as well as read its database record.",
+        "For your GDPR review, document who can access the instance, how long backups are kept and which external services receive data. Connecting email or an AI provider can send information outside your server. Review those settings against each client agreement."
+      ]
+    ]
+  },
+  "/features/ai": {
+    "heading": "AI time tracking with the TimeWren MCP server",
+    "intro": "Ask your AI assistant to check this week’s hours, find unbilled work or record a client call. TimeWren includes an MCP server and a REST API whether you use EU-hosted TimeWren Cloud or run it on your own server.",
+    "sections": [
+      [
+        "Start with a question the assistant can only read",
+        "Connect an MCP client to /api/v1/mcp with an API key limited to time:read. Try asking “Show my hours from Monday to Sunday, grouped by day.” Compare the result with your calendar. With that key, the assistant can list your entries but cannot change them.",
+        "Give the connection prepaid:read if you also want to see which packages are running low. Check what your AI provider does with tool results before sharing client data. Hosting TimeWren yourself doesn’t determine where the assistant processes a request."
+      ],
+      [
+        "Keep invoice approval in your hands",
+        "For a repeatable task such as copying approved time from another system, use the JSON REST API. It applies the same rate and prepaid rules as the web app. Give each integration its own key so you can revoke it separately.",
+        "An MCP invoice preview requires invoice write access too. Keep tool approvals enabled and check that the preview uses dryRun. Creating a draft marks the entries as billed. Sending an invoice is a separate action that emails the client and cannot be undone."
+      ]
+    ]
+  },
+  "/european-alternative": {
+    "heading": "A European alternative to Toggl, Clockify and Harvest",
+    "intro": "TimeWren is open source time tracking for freelancers and small teams. Choose Cloud hosted in the EU by Mahope, a Danish company, or run it on your own server anywhere. Both options include prepaid hours, client reports and invoicing.",
+    "sections": [
+      [
+        "Who runs TimeWren Cloud?",
+        "Your contract is with Mahope, registered in Denmark under CVR 39413892. If you record personal data about clients or employees in Cloud, the data processing agreement in the terms covers that work on every plan. You decide what to record. Mahope processes those records on your behalf.",
+        "If a client asks where their timesheets go, start with the database and backups. Then check which other services receive information when you invite someone, send an email or pay a subscription."
+      ],
+      [
+        "Where the database, files and backups live",
+        "Hetzner hosts the Cloud database in Nuremberg, Germany. That is where records such as time entries and client details are stored. Files and backups are in Helsinki, Finland, also with Hetzner.",
+        "Mahope runs its own error reporting service, Fejlspor, on its own servers at Hetzner in the EU. A report can contain a user ID, a URL and technical details. Fejlspor uses the Sentry protocol. Reports go to Mahope’s server, outside Sentry’s cloud."
+      ],
+      [
+        "Which services involve US companies?",
+        "Resend, Inc. handles login links, reminders and forwarded mail in its EU region in Ireland. Discord, Inc. receives internal operations messages, including a new user’s name and email address and the opening lines of feedback. If you enable mobile push notifications, they pass through Expo in the US and on to Apple or Google.",
+        "Stripe Payments Europe in Ireland handles payments for paid plans. Payment details may also reach Stripe, Inc. in the US. Subscriptions bought in the TimeWren app go through RevenueCat, Inc. in the US. The privacy policy lists the transfer safeguards for each provider, including the EU-US Data Privacy Framework and, where applicable, EU standard contractual clauses. Check any calendar, AI or bookkeeping services you connect separately."
+      ],
+      [
+        "What appears on your Cloud invoice?",
+        "Cloud subscriptions are billed in euros. Published prices exclude VAT. At checkout, enter the billing country and your business VAT number. For a business in another EU country than Denmark with a valid VAT number, the reverse charge applies. Otherwise, checkout calculates VAT based on your country.",
+        "This invoice covers your TimeWren subscription. The invoices you create for your own clients come from the hours and rates you record for their projects. Time already deducted from a prepaid package stays off the invoice for billable hours."
+      ],
+      [
+        "When your client specifies the server",
+        "If a project requires a particular hosting provider or an internal network, you can run TimeWren there. The source code is available on GitHub under AGPL-3.0. Self-hosting is free and includes every feature. You cover the infrastructure and choose the services you connect.",
+        "Before entering client data, decide who will apply updates, manage access and restore a backup. Check where your mail provider processes messages and where your backup job writes its copies. Those choices determine where information goes on your installation."
+      ]
+    ]
+  },
+  "/alternatives": {
+    "heading": "European time tracking alternatives",
+    "intro": "Comparing Toggl, Clockify, Harvest, Kimai or solidtime with TimeWren? Start with a week of work you know well. TimeWren is open source, with EU hosting from Denmark’s Mahope or free self-hosting on your own server.",
+    "sections": [
+      [
+        "Run the same billing test in each tool",
+        "Create a sample client with a ten-hour prepaid package and a separate project billed by the hour. Record a 45-minute support call against the package and two hours of project work outside it. With no rounding, the balance should be nine hours and fifteen minutes. The draft invoice should show two hours.",
+        "Now correct the call to thirty minutes. Check whether the balance goes back to nine and a half hours and whether you can explain the change from the usage history. In TimeWren, the package and its deductions are linked to your time entries. You can give the client access to the balance in the portal."
+      ],
+      [
+        "Check how a working day reaches the invoice",
+        "Try a call in the browser, an afternoon of offline work and an entry added the following morning. TimeWren’s desktop app for Windows and macOS can classify activity locally and sync entries when you reconnect. Compare the time it takes to review those entries before billing.",
+        "If your team uses an AI assistant, try a read-only task first. For example, ask it to list time entries for a sample project. TimeWren offers an MCP server for compatible assistants and a REST API for your own scripts. Check the permissions you grant before using real client records."
+      ],
+      [
+        "Compare the cost of running it",
+        "Write down the number of people and active clients you expect next quarter. Check what that costs on a hosted plan, who manages backups and where the database and files live. For a self-hosted installation, include the server, mail delivery and the time someone needs to test a restore.",
+        "The comparisons with Toggl Track, Clockify, Harvest, Kimai and solidtime separate the company’s location from its hosting locations. They also cover source code and self-hosting, so you can check whether you could run the software yourself if a future contract required it."
+      ]
+    ]
+  },
+  "/alternatives/toggl": {
+    "heading": "A European alternative to Toggl Track",
+    "intro": "TimeWren is open source. Choose EU hosting or run it on your own server. Toggl Track is a good fit if you want to start a timer as you work and review the week in reports. When a client buys hours in advance, try comparing what happens after you stop the timer.",
+    "sections": [
+      [
+        "Where does a support call go?",
+        "Suppose a client has five hours left and calls for half an hour. In TimeWren, confirm the suggested prepaid package when saving the call. With no rounding, the balance falls to four and a half hours. The client can check the deduction in the portal if you give them access.",
+        "Now record a separate design job for the same client. Leave the package unselected. When you invoice from tracked time, the design work is available to bill and the prepaid call stays off the invoice. Try both entries before deciding which workflow fits your contracts."
+      ]
+    ]
+  },
+  "/alternatives/clockify": {
+    "heading": "A European alternative to Clockify",
+    "intro": "TimeWren offers EU hosting and the option to run the open source software on your own server. Clockify is worth considering if your team fills in timesheets or clocks in at a shared kiosk. For people working on individual computers, test how each tool fits a day away from the office.",
+    "sections": [
+      [
+        "Try a morning without a connection",
+        "On Windows or macOS, the TimeWren desktop app can record and classify activity locally while you work offline. After a train journey, reconnect and sync your time entries. Check that the right project gets the hours before you prepare a client invoice.",
+        "Include data location in your review. Clockify offers Germany as a workspace region, with account data excluded from that choice. For TimeWren Cloud, the database is in Germany and files and backups are in Finland. If your policy also covers local copies, include team laptops in the review."
+      ]
+    ]
+  },
+  "/alternatives/harvest": {
+    "heading": "A European alternative to Harvest",
+    "intro": "TimeWren is open source, hosted in the EU or on your own server. Harvest makes sense when you want to turn tracked hours and expenses into client invoices. If you also sell a fixed number of hours each month, compare how you would handle renewal day.",
+    "sections": [
+      [
+        "What should appear on the next invoice?",
+        "A client buys ten hours a month and uses eight in June. In TimeWren, set the package to renew monthly and choose whether unused hours carry over. With carryover, July starts with twelve hours available. Without it, the client starts with ten.",
+        "In either case, the renewal draft covers the ten new hours at the agreed package rate. Review it before sending. If you also completed a separately priced workshop, check that its time was saved outside the package. You can then bill the workshop from tracked time without charging again for the eight hours used in June."
+      ]
+    ]
+  },
+  "/alternatives/kimai": {
+    "heading": "A European alternative to Kimai",
+    "intro": "TimeWren and Kimai both offer EU hosting and let you run open source software on your own server. Kimai is based in Austria and offers cloud hosting in Germany. Its breakdown by customer, project and activity is useful when you want to compare the same kind of work across several projects.",
+    "sections": [
+      [
+        "Test one contract across two projects",
+        "Imagine a client buys a single block of support hours for two websites. In TimeWren, create a project for each site and one prepaid package for the client. Record an hour on each project, selecting the same package both times.",
+        "Check the two project entries and the shared balance. A ten hour package should now have eight hours left. Then try recording a separate redesign that falls outside the agreement. Save it without a package. This gives you a practical way to compare how each system represents the work you report and the hours you sell."
+      ]
+    ]
+  },
+  "/alternatives/solidtime": {
+    "heading": "A European alternative to solidtime",
+    "intro": "TimeWren is open source, with EU hosting or the option to run it on your own server. Austria's solidtime is also open source and self-hostable. Its calendar, weekly timesheets and invoicing are a good starting point if you review your work at the end of each week.",
+    "sections": [
+      [
+        "How would you prepare for a Monday client call?",
+        "If you already use an AI assistant that supports MCP, try connecting it to TimeWren with a read-only API key. Grant access to time entries and prepaid packages. Ask for last week's entries on one project and the hours left on the client's package.",
+        "Compare the answer with the usage history. A client may have spent hours on another project covered by the same package. Check which data your assistant receives before connecting a real account. Hosting TimeWren yourself gives you control over the server, while the assistant you choose has its own data handling terms."
+      ]
+    ]
+  },
+  "/alternatives/hubstaff": {
+    "heading": "Hubstaff alternative for client work",
+    "intro": "Your crew visits four sites in a day. You need to know when each visit started. Your client wants to know how much maintenance time is left.",
+    "sections": [
+      [
+        "When to choose Hubstaff",
+        "Hubstaff’s Android app uses GPS and geofences for time tracking at job sites. If arrival and departure are the events that matter, try it on two neighbouring sites and check where it draws the boundary."
+      ],
+      [
+        "When to choose TimeWren",
+        "Record travel separately from repairs. If only repairs count towards a service package, assign the 50-minute repair to the package and leave travel out. Review the travel entry before invoicing it under your agreement."
+      ]
+    ],
+    "focus": ["Field work", "GPS geofences"]
+  },
+  "/alternatives/timely": {
+    "heading": "Timely alternative for client work",
+    "intro": "You close your laptop with three hours missing from your timesheet. Would a timeline help you remember the work, or did you already record it and lose track of who pays?",
+    "sections": [
+      [
+        "When to choose Timely",
+        "Timely Classic’s Memory view puts activity in chronological order. Try it on a day when you moved between a brief, a call and a draft. See how easily you can pick out a break while a file stayed open."
+      ],
+      [
+        "When to choose TimeWren",
+        "TimeWren’s desktop app can classify activity locally. Review the entries, then put the briefing against the client’s prepaid balance and invoice the separate draft. The useful check is whether the next person answering the client can see what remains."
+      ]
+    ],
+    "focus": ["Reconstructing a day", "Memory timeline"]
+  },
+  "/alternatives/freshbooks": {
+    "heading": "FreshBooks alternative for client work",
+    "intro": "You have a train receipt, three consulting hours and a client who already paid for two of them. Which part takes longest to reconcile?",
+    "sections": [
+      [
+        "When to choose FreshBooks",
+        "FreshBooks combines time tracking and invoicing with tools for expenses, including receipt scanning on eligible plans. Start there if you spend Friday evenings matching receipts to costs. Check the accounting features available in your country before switching."
+      ],
+      [
+        "When to choose TimeWren",
+        "Split the consulting session into two prepaid hours and one billable hour. Review the balance and draft a single hour of fees. Keep the train receipt in your accounting workflow and check how you will pass on that cost before replacing any bookkeeping tool."
+      ]
+    ],
+    "focus": ["Accounting", "Expense receipts"]
+  },
+  "/alternatives/timecamp": {
+    "heading": "TimeCamp alternative for client work",
+    "intro": "A file name can tell you which client you worked for. Can it also tell you whether this was prepaid maintenance or a new commission?",
+    "sections": [
+      [
+        "When to choose TimeCamp",
+        "TimeCamp lets you define keywords to match applications and websites to tasks or projects. Try two clients with similar project names. If you have reliable naming conventions, those rules can save you repeated decisions throughout the day."
+      ],
+      [
+        "When to choose TimeWren",
+        "Use separate projects for maintenance and new work. Check the package selection when saving each entry. A 20-minute fix can reduce a prepaid balance while a 40-minute addition goes on the next invoice, even if you edited the same file."
+      ]
+    ],
+    "focus": ["Automatic allocation", "Project keywords"]
+  },
+  "/alternatives/jibble": {
+    "heading": "Jibble alternative for client work",
+    "intro": "Six people clock in at the same workshop. One of them spends two hours repairing a client’s order. Attendance and client billing answer different questions.",
+    "sections": [
+      [
+        "When to choose Jibble",
+        "Jibble lets people scan individual QR codes at a shared kiosk. Try the morning queue and a return from lunch. If the main requirement is recording who is present without handing everyone a dedicated device, start here."
+      ],
+      [
+        "When to choose TimeWren",
+        "Assign the repair to the client’s project. If the client bought five hours and the repair used two, show the three hours remaining in the portal. Keep the rest of the shift out of the client’s bill."
+      ]
+    ],
+    "focus": ["Attendance", "QR kiosk"]
+  },
+  "/alternatives/paymo": {
+    "heading": "Paymo alternative for client work",
+    "intro": "A design revision pushes the launch back a day and uses the last of a client’s budget. Which do you need to resolve first, the handover date or the next invoice?",
+    "sections": [
+      [
+        "When to choose Paymo",
+        "Paymo lists Kanban and Gantt task views alongside time tracking. Check the plan you need and move the revision in a sample project. A team coordinating several handovers may get more value from seeing the schedule together."
+      ],
+      [
+        "When to choose TimeWren",
+        "Give the client a separate revision package. With 90 minutes left, a one-hour change leaves half an hour for final edits. Share the balance before taking on another round and agree a rate for extra work."
+      ]
+    ],
+    "focus": ["Project planning", "Kanban and Gantt"]
+  },
+  "/alternatives/everhour": {
+    "heading": "Everhour alternative for client work",
+    "intro": "Your developer opens an Asana task to fix a bug. Your client opens a support statement to check the balance. Where should the timer live?",
+    "sections": [
+      [
+        "When to choose Everhour",
+        "Everhour’s browser extension puts time controls inside Asana. Try starting a timer from a real task and handing the task to a colleague. If your team rarely leaves Asana, this is a strong reason to keep time tracking there."
+      ],
+      [
+        "When to choose TimeWren",
+        "Use the issue number in a project entry and select the client’s support package. Review a week of deductions in one place. For a scripted workflow, compare the REST API with an MCP request to list the project’s time entries."
+      ]
+    ],
+    "focus": ["Task integrations", "Timer in Asana"]
+  },
+  "/alternatives/tmetric": {
+    "heading": "TMetric alternative for client work",
+    "intro": "A consultant takes Friday off. A client wants to know whether the team can still deliver six hours of support. You need both availability and a balance.",
+    "sections": [
+      [
+        "When to choose TMetric",
+        "TMetric describes paid time off policies for holidays, sickness and custom leave. If absences drive your staffing decisions, model a short week and check how the policy handles a part day."
+      ],
+      [
+        "When to choose TimeWren",
+        "Start with the client commitment. Compare the package balance with the hours requested, then check availability in your team calendar. If only four hours remain, agree how to bill the other two before scheduling them."
+      ]
+    ],
+    "focus": ["Team availability", "Leave policies"]
+  },
+  "/alternatives/rescuetime": {
+    "heading": "RescueTime alternative for client work",
+    "intro": "If you forgot to start a timer, you need a record of what happened. If the client paid in advance, you also need a record of what they still own.",
+    "sections": [
+      [
+        "When to choose RescueTime",
+        "RescueTime Solo Timesheets uses automatic activity history to reconstruct your day. You can set billable rates and prepare reports for invoicing. Try it if your main loss comes from short tasks you forget to log."
+      ],
+      [
+        "When to choose TimeWren",
+        "Review work captured by the desktop app and choose which entries use prepaid time. Compare an hour of included support with an hour of extra training. The balance should fall by one hour and the draft invoice should contain just the training."
+      ]
+    ],
+    "focus": ["Activity history", "Solo Timesheets"]
+  },
+  "/compare/toggl-vs-clockify": {
+    "heading": "Toggl vs Clockify (2026)",
+    "intro": "A meeting ends early and a colleague forgets to clock back in. Which gap in your records costs you more time to fix?",
+    "sections": [
+      [
+        "Toggl for a calendar full of calls",
+        "Toggl can turn calendar events into entries. Its timeline also lets you review activity and decide what to log. If you spend the day switching between clients, try a call booked for an hour that ends after 35 minutes. Check what it takes to bring the entry back to the actual time."
+      ],
+      [
+        "Clockify for a shared workplace",
+        "Clockify offers a kiosk and tracks attendance and breaks. A team sharing one device can start there. Try adding a missed clock-in manually, then check whether the project totals still make sense once you account for lunch."
+      ],
+      [
+        "Run a mixed day",
+        "Try both tools with a morning shift, an unpaid break and two client calls. Ask the person preparing payroll for the attendance total and the person billing the client for the call total. Pick the one that lets each explain their figure without rebuilding the day."
+      ],
+      [
+        "When to consider TimeWren",
+        "If a client buys ten hours up front, deduct an hour of support and invoice a separate training session. The client can see the nine hours left in the portal. TimeWren Cloud hosts the open source app in the EU, and you can run it on your own server."
+      ]
+    ]
+  },
+  "/compare/harvest-vs-toggl": {
+    "heading": "Harvest vs Toggl (2026)",
+    "intro": "Do you lose more time remembering the calls you took or reconciling the invoices you sent? Start at the end of the week and work backwards.",
+    "sections": [
+      [
+        "Harvest for invoices and payments",
+        "Harvest can turn tracked work into invoices and copy invoices and payments to QuickBooks Online or Xero. If your bookkeeper already works there, take one sample invoice through that handover. Check the client, payment status and totals on both sides."
+      ],
+      [
+        "Toggl for reconstructing the week",
+        "Toggl lets you log calendar events and review a timeline of app and website activity. If the invoice is easy once you have the hours, test this first. Look for an unscheduled call between two meetings and remove a meeting that got cancelled."
+      ],
+      [
+        "Compare one Friday close",
+        "Use three calls of 20 minutes each at €90 an hour, plus 15 minutes of internal preparation. You should be able to explain 75 minutes of work and €90 in fees. Count the corrections before billing and the steps after payment separately."
+      ],
+      [
+        "When to consider TimeWren",
+        "If a client buys ten hours up front, deduct an hour of support and invoice a separate training session. The client can see the nine hours left in the portal. TimeWren Cloud hosts the open source app in the EU, and you can run it on your own server."
+      ]
+    ]
+  },
+  "/compare/clockify-vs-harvest": {
+    "heading": "Clockify vs Harvest (2026)",
+    "intro": "An eight-hour shift rarely produces eight billable hours. Follow one shift from clock-in to payment to decide which record your team needs most.",
+    "sections": [
+      [
+        "Clockify for the shift lead",
+        "Clockify supports a shared kiosk, breaks and time by project. Try a shift with a missed start and a move between projects. Can the team correct the start time and explain where the hours went before everyone leaves?"
+      ],
+      [
+        "Harvest for the person sending the bill",
+        "Harvest brings time tracking and invoice payments together. If your main handover is to accounting, check its QuickBooks Online or Xero connection. Test whether a paid invoice reaches the books the way your accountant expects."
+      ],
+      [
+        "Reconcile the difference",
+        "From eight hours on site, subtract a half-hour break and an hour of internal work. Split the remaining six and a half hours between two clients. Compare the time needed to verify the shift in Clockify with the time needed to prepare both invoices in Harvest."
+      ],
+      [
+        "When to consider TimeWren",
+        "If a client buys ten hours up front, deduct an hour of support and invoice a separate training session. The client can see the nine hours left in the portal. TimeWren Cloud hosts the open source app in the EU, and you can run it on your own server."
+      ]
+    ]
+  },
+  "/best-time-tracking-europe": {
+    "heading": "Best time tracking software for freelancers in Europe (2026)",
+    "intro": "We make TimeWren. For this shortlist we used each vendor’s published features and picked one job each tool does well. Start with the task you repeat every week.",
+    "sections": [
+      [
+        "Toggl for a crowded calendar",
+        "Turn events into time entries and use the activity timeline to spot gaps. Check an early finish before billing. A scheduled hour is a poor measure of a 25-minute call."
+      ],
+      [
+        "Timely for piecing a day together",
+        "Try the Memory timeline in Timely Classic if work moves between several apps. Compare the result with your diary and check which activity you want recorded on a client device."
+      ],
+      [
+        "Harvest for handing over to accounting",
+        "If your accountant uses QuickBooks Online or Xero, a direct copy of invoices and payments can save retyping. Verify the fields on an invoice for a client in another country."
+      ],
+      [
+        "Clockify for shared shifts",
+        "A kiosk is useful when you bring in extra people for an event. Test a late start and a break. For a solo consultant working from a laptop, this may matter very little."
+      ],
+      [
+        "TimeWren for prepaid support",
+        "Sell a block of hours, show the balance in the client portal and invoice extra work separately. The open source app runs in TimeWren Cloud with its database in Germany and files and backups in Finland. You can also host it yourself."
+      ],
+      [
+        "Kimai for running your own tracker",
+        "Kimai makes its core available to self-host for free. Shortlist it if you already maintain a server. Include time for upgrades and a restore test when comparing the cost with a hosted plan."
+      ],
+      [
+        "Before you pick a European service",
+        "Ask where the database, backups and support systems run for your plan. Check the processor list separately. Run one invoice in the currency you use and ask a client to explain the total from the entries."
+      ]
+    ]
+  },
+  "/for/lawyers": {
+    "heading": "Time tracking for lawyers",
+    "intro": "A client calls about a lease while you are preparing a contract for the same company. At the end of the month, the client needs two separate bills. Give each matter its own project in TimeWren Cloud and record the interruption while you still remember where one piece of work ended and the next began.",
+    "sections": [
+      [
+        "Set up two matters for one client",
+        "Start the trial with a fictional client. Create one project for the lease and a second for the contract. Give them references you could recognise in a short list, such as L12 and C18. Open the list from a small screen and check that you can tell the two apart without putting sensitive details in the project names.",
+        "Set your usual hourly rate on the client. If the lease has a different agreed rate, enter it on that project. Test both with a short entry before you record a full week. A rate that looks right on the client can be wrong for a particular matter because the project rate takes precedence."
+      ],
+      [
+        "Record the call in the right place",
+        "Stop the contract timer when the phone rings. Save the first stretch of drafting against C18. Start a timer for L12 and write a description that explains the service in terms the client will understand. “Reviewed proposed lease dates with client” is often enough for a billing test. Keep your advice and the client’s instructions in the matter file.",
+        "When the call ends, start a new entry for the contract. If you have to look up an internal policy before returning to the draft, record that interval separately. Decide whether the agreement covers it before you include it in any bill. It is much easier to check a separate entry than to subtract an uncertain number of minutes from a long narrative."
+      ],
+      [
+        "Work through a sample bill",
+        "Suppose you drafted for 35 minutes before the call and another 25 afterwards. The agreed drafting rate is €180 per hour. The two entries add up to one hour and €180. The lease call took 15 minutes at €240 per hour, so that matter accounts for €60. These figures assume exact minutes, before tax and any other costs.",
+        "Add ten minutes for internal administration. The day now contains 85 minutes of recorded work and 75 minutes of client fees. Review the two project totals independently. If you see €225 for the combined fees, check whether you applied the drafting rate to the call as well. If the time is right but the money is wrong, check rates before changing durations."
+      ],
+      [
+        "When a client has paid for hours in advance",
+        "A client might buy five hours of routine contract reviews. If the agreement covers the hour of drafting, select the package on those entries. With exact deductions the client has four hours left. Leave the unrelated lease call outside the package. Check that the draft bill for new fees contains only the €60 call.",
+        "An hours balance records a quantity of work. Keep client funds, trust accounting and any required reconciliations in the systems your practice uses for those purposes. If you need a specific electronic billing format, ask the receiving team to check a sample before you change tools."
+      ],
+      [
+        "Review what leaves the practice",
+        "Read the draft as if you were the person approving it. Can you identify the matter, the work and the amount without opening the correspondence? Remove unnecessary names and confidential detail. If you share a balance through the client portal, check the view with a test account before inviting a real client.",
+        "TimeWren Cloud keeps its database in Germany and files and backups in Finland. Review the processing terms, external services and access arrangements against your practice requirements. The open source edition can also run on your server. In that case, decide who will apply updates, handle access changes and test recovery."
+      ]
+    ],
+    "faq": [
+      [
+        "Can I enter time after a hearing?",
+        "Yes. Add a manual entry to the matter and use your own contemporaneous notes to check the duration. Separate travel and waiting time if your agreement treats them differently."
+      ],
+      [
+        "Can I use a prepaid package for every matter?",
+        "Check the selection on each entry. A package belongs to the client, so two projects under that client need particular care when only one falls within the agreement."
+      ],
+      [
+        "Does TimeWren replace practice management software?",
+        "Use it for time, prepaid hours and invoicing. Keep conflict checks, case deadlines and document management in your practice systems. Test the handover between the two with a fictional matter first."
+      ]
+    ]
+  },
+  "/for/developers": {
+    "heading": "Time tracking for developers",
+    "intro": "You open a pull request for a new checkout and a support ticket arrives about yesterday’s release. By the time the tests pass you have worked on two jobs in the same repository. One draws on prepaid hours. The other goes on the next invoice. A commit log will tell you very little about the split.",
+    "sections": [
+      [
+        "Set up the billing boundary before you open the editor",
+        "Create a sample client in TimeWren Cloud and give them two projects. Use one for support and one for the checkout build. Set the hourly rate for the build on that project. Add a ten-hour support package for the client and check the agreed unit for deductions. In this example you charge support by the minute.",
+        "Put a short issue reference in each description, followed by the outcome in language the client recognises. “#184 restored order confirmations” gives you a route back to the technical discussion and tells the buyer what changed. Keep stack traces, access tokens and customer records in their proper systems."
+      ],
+      [
+        "Switch from feature work to an incident",
+        "Stop the feature timer before you open the incident. Save 40 minutes of checkout work without the support package. Start a timer for support, reproduce the error and test a change. When you save the 25 minutes, select the package and check that the client has nine hours and 35 minutes left.",
+        "Return to the checkout with a new timer. A colleague asks you to review a related change. If the review belongs to the build, record it there. For an internal training review, keep a separate entry outside the client project. Two reviews can look identical in your editor and have completely different billing consequences."
+      ],
+      [
+        "What counts while the build runs?",
+        "Suppose the test suite runs for 18 minutes. You spend six minutes watching a failing test and twelve minutes answering another client. Record the six minutes of investigation and switch to the other project for the reply. An unattended process running on a machine tells you nothing about who had your attention.",
+        "The desktop app for Windows and macOS can classify activity locally. Use that history to find a gap, then compare it with your issue notes. A terminal left open through lunch and a design discussion away from the screen are good reasons to review the result before you save it."
+      ],
+      [
+        "Try a read through MCP",
+        "Connect a compatible assistant to TimeWren’s MCP server with a test account. Ask it to list this week’s entries for the support project. Give it a date range and a project reference. Compare the times with the entries in the app before using the result in a client update.",
+        "The most useful test includes a short entry just before midnight and one the next morning. Agree on the time zone for your report and check which day each entry lands on. Review the permissions and the assistant provider’s handling of the data. Use fictional descriptions until you know what leaves your environment."
+      ],
+      [
+        "Check the invoice against the work",
+        "Add another 50 minutes of checkout work, including the review, to the original 40 minutes. At €100 an hour the 90 minutes amount to €150 before tax. The 25 minutes on the incident have already reduced the support balance. Check that the invoice draft contains only the checkout work and that the client can trace the support deduction separately.",
+        "Before moving an existing client, pick a closed week and repeat the exercise alongside your current system. Compare actual minutes, package deductions and invoice totals as three separate figures. If they differ, look at rounding and the selected package before importing more history."
+      ]
+    ],
+    "faq": [
+      [
+        "Can I log work without a commit?",
+        "Yes. Record the investigation, design session or pairing call against its project. Describe the decision or result so that a reviewer can see why the time belongs there."
+      ],
+      [
+        "Can I integrate my own scripts?",
+        "TimeWren has a REST API as well as an MCP server. Start with a read of one test project and check its totals against the app before automating any writes."
+      ],
+      [
+        "Where can I run it?",
+        "TimeWren Cloud runs in the EU. If your client requires a server you control, the same open source code is available for self-hosting. Budget for upgrades, database backups and a recovery test before you commit to operating it."
+      ]
+    ]
+  },
+  "/for/designers": {
+    "heading": "Time tracking for designers",
+    "intro": "The client approved the poster on Tuesday. On Thursday they ask for a square version, a new headline and a file for the printer. Before you open the artwork again, check which changes belong to the agreed fee. A useful time record will help you price the next job as well as explain this one.",
+    "sections": [
+      [
+        "Give the original commission a clear boundary",
+        "Create a project in TimeWren Cloud for the poster. Write down what the fee covers in your proposal, including how many rounds of feedback you included and which files you promised to deliver. Give additional formats a separate project if the client approves an hourly rate for them. That way you can review extra work without searching every note for the word “extra”.",
+        "For the first project, record the briefing, sketches, layout, feedback and final export as you go. Use a short description of the result for each entry. “Prepared two layouts for the first review” is easier to match with an approval email than a list of file names with increasingly hopeful version numbers."
+      ],
+      [
+        "Find the real hourly return on a fixed fee",
+        "Suppose the poster pays €900. You spent two hours on the brief and sketches, five on the layout, two on changes and one preparing files for print. Divide the fee by all ten hours and you get €90 an hour before costs. The time entries tell you how the estimate held up. The client still pays the agreed fee.",
+        "Now include the two hours you spent gathering feedback and getting approval from three people. At twelve hours the return drops to €75 an hour. When you quote the next poster, you have a reason to ask for one person to consolidate comments or to allow more time for coordination."
+      ],
+      [
+        "Record what happens in a feedback round",
+        "Start a timer when you open the comments. If the client rings halfway through, decide whether the conversation is part of the same review. Keep it together when it is. If the conversation switches to a separate campaign, stop and save the first entry before starting the next one.",
+        "The desktop app can help you reconstruct a session from local activity on Windows or macOS. Compare it with your sketches and meeting notes. A design file left open while you were out collecting proofs can look like uninterrupted screen work. A pencil sketch on paper may leave no digital trace at all."
+      ],
+      [
+        "Use prepaid hours for recurring requests",
+        "A client buys five hours a month for small changes to existing assets. Create a package and select it when you save a 45-minute colour adjustment and a 30-minute change to a banner. With exact deductions the client has three hours and 45 minutes left. Share the balance in the portal before agreeing to a new batch of sizes.",
+        "Check what happens to unused time at the end of the month under your agreement. A client who bought five hours may expect to use them later. A client paying to reserve space in your calendar may have agreed to a different arrangement. Explain the difference in the proposal before you create the package."
+      ],
+      [
+        "Prepare a bill the client can recognise",
+        "Suppose the square version takes 90 minutes at €80 an hour. Save it against the extra formats project without using the support package. Review a draft for €120 before tax. Check that the included headline correction and the promised print file stay within the original fee. The customer should be able to trace every additional charge to an approval.",
+        "Run this exercise once with a completed project during the Cloud trial. Compare your recorded hours with your original estimate, then ask a colleague to identify the extra deliverables just from the invoice descriptions. Rewrite any line that needs a tour through your design files to understand it."
+      ]
+    ],
+    "faq": [
+      [
+        "Should I track discarded concepts?",
+        "Yes, for your own estimate. Count the time you spent exploring alternatives when you assess the return on a fixed fee. Check the agreed scope before charging for additional concepts."
+      ],
+      [
+        "How do I handle a short correction after delivery?",
+        "Record it separately and decide whether it fixes an error in the original work or adds a new request. Get agreement on the charge before drawing on prepaid time."
+      ],
+      [
+        "Can I keep the artwork elsewhere?",
+        "Yes. Use a project reference and a short description. Leave the working files in your design storage. TimeWren Cloud hosts the time records in the EU, or you can run the open source app on your own server."
+      ]
+    ]
+  }
+}

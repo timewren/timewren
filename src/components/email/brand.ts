@@ -57,6 +57,17 @@ export const MAIL_STATUS = {
   },
 } as const;
 
+/** De samme statusfarver i mørk tilstand: mindst 4,5:1 mod de mørke flader. */
+export const MAIL_STATUS_DARK = {
+  warning: { bg: "#2E2212", border: "#F5B14C", text: "#F5C77E" },
+  danger: { bg: "#331916", border: "#F0776C", text: "#F5A19A" },
+  success: {
+    bg: BRAND_DARK.granLys,
+    border: BRAND_DARK.gran,
+    text: BRAND_DARK.granMoerk,
+  },
+} as const;
+
 /** BRAND.md → Mail: de fleste ser Arial, og det er i orden. */
 export const MAIL_FONT = '"Schibsted Grotesk", Arial, sans-serif';
 export const MAIL_FONT_MONO = 'Consolas, "Courier New", monospace';

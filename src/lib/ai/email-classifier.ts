@@ -12,7 +12,7 @@ interface ClassificationResult {
 
 /**
  * Quick AI classification for uncertain emails.
- * Uses GPT-4o-mini with minimal tokens for fast, cheap decisions.
+ * Few tokens on the configured model, for fast and cheap decisions.
  */
 export async function aiQuickClassify(
   subject: string,

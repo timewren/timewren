@@ -1,12 +1,10 @@
 import { NextResponse } from "next/server";
+import { apiSiteForRequest } from "@/lib/api/api-site";
 import {
   MCP_OAUTH_SCOPES,
-  mcpResourceUrl,
+  mcpResourceUrlForHost,
   oauthIssuer,
 } from "@/lib/auth/mcp-oauth";
-import { getAppUrl } from "@/lib/config";
-
-const BASE_URL = getAppUrl();
 
 const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
@@ -19,14 +17,17 @@ const CORS_HEADERS = {
 // (/.well-known/oauth-protected-resource/api/v1/mcp) that MCP clients derive
 // from the resource URL and that the 401 challenge points to. The REST API
 // (/api/v1/*) still authenticates with API keys only.
-export async function GET() {
+export async function GET(request?: Request) {
+  const { appUrl, brand } = apiSiteForRequest(request);
+  const base = appUrl.replace(/\/+$/, "");
   const metadata = {
-    resource: mcpResourceUrl(),
-    authorization_servers: [oauthIssuer()],
+    // The address the client was given, or it rejects the document
+    resource: mcpResourceUrlForHost(request?.headers.get("host"), base),
+    authorization_servers: [oauthIssuer(base)],
     scopes_supported: MCP_OAUTH_SCOPES,
     bearer_methods_supported: ["header"],
-    resource_name: "TimeTrack MCP",
-    resource_documentation: `${BASE_URL}/api/v1/docs`,
+    resource_name: `${brand.name} MCP`,
+    resource_documentation: `${appUrl}/api/v1/docs`,
   };
 
   return NextResponse.json(metadata, {

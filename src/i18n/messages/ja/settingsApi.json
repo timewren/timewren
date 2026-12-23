@@ -29,7 +29,7 @@
   "name": "名前",
   "namePlaceholder": "例: 本番環境の連携",
   "scopes": "スコープ（アクセス権）",
-  "expires": "有効期限<hint>（任意）</hint>",
+  "expires": "有効期限",
   "cancel": "キャンセル",
   "createKey": "キーを作成",
   "newKeyTitle": "新しいAPIキー",

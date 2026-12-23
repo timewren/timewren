@@ -46,6 +46,7 @@ import type { BrandKey } from "@/lib/brands/registry";
 import type { db as defaultDb } from "@/lib/db";
 import { calendarConnections } from "@/lib/db/schema";
 import { decryptSecretOrNull } from "@/lib/utils/encryption";
+import { createRunSlots } from "@/lib/utils/run-slots";
 import { connectionOAuthBrand } from "./calendar-oauth-clients";
 
 type Db = typeof defaultDb;
@@ -55,6 +56,10 @@ type Executor = Pick<Db, "execute">;
 export const GOOGLE_REVOKE_URL = "https://oauth2.googleapis.com/revoke";
 
 const REVOKE_TIMEOUT_MS = 10_000;
+const ACCOUNT_LOCK_TIMEOUT_MS = 10_000;
+
+/** A revoke holds its connection while Google answers, so only a few may. */
+const withRevokeSlot = createRunSlots(4);
 
 /** De kolonner, der skal til for at afgøre og udføre et tilbagekald. */
 export interface GoogleCalendarRevokeRow {
@@ -302,15 +307,21 @@ export async function executeGoogleCalendarRevokes(
 ): Promise<void> {
   for (const { userId, brand, accountSub, token } of revokes) {
     try {
-      await database.transaction(async (tx) => {
-        await lockGoogleCalendarAccount(tx, accountSub);
-        if ((await countAccountRows(tx, accountSub)) > 0) {
-          logSkipped(userId, brand, "shared_account");
-          return;
-        }
-        const result = await revokeToken(token);
-        if (!result.ok) logFailed(userId, brand, result.reason, result.status);
-      });
+      await withRevokeSlot(() =>
+        database.transaction(async (tx) => {
+          await tx.execute(
+            sql`SELECT set_config('lock_timeout', ${String(ACCOUNT_LOCK_TIMEOUT_MS)}, true)`,
+          );
+          await lockGoogleCalendarAccount(tx, accountSub);
+          if ((await countAccountRows(tx, accountSub)) > 0) {
+            logSkipped(userId, brand, "shared_account");
+            return;
+          }
+          const result = await revokeToken(token);
+          if (!result.ok)
+            logFailed(userId, brand, result.reason, result.status);
+        }),
+      );
     } catch (error) {
       logFailed(
         userId,

@@ -17,10 +17,10 @@ https://timewren.example.com/api/v1
 
 1. Sign in as an organization admin or owner.
 2. Open **Settings**, then **API** (`/dashboard/settings/api`).
-3. Create a key: give it a name, choose its scopes and optionally an expiry date.
+3. Create a key: give it a name, choose its scopes and an expiry date. The default is one year. A key without an expiry has to be chosen explicitly.
 4. Copy the key right away. It starts with `tk_live_` and is only shown once. Only a SHA-256 hash is stored.
 
-A key acts as the user who created it, inside the organization that was active at creation time. You can revoke a key at any time; a revoked or expired key returns `401`. The API-keys page requires the `public_api` module to be enabled for the organization.
+A key acts as the user who created it, inside the organization that was active at creation time. You can revoke a key at any time; a revoked or expired key returns `401`. When a member leaves or is removed from the organization, their keys for it are revoked. The API-keys page requires the `public_api` module to be enabled for the organization.
 
 ## Authentication
 
@@ -59,6 +59,10 @@ Writing needs an active subscription, by the same rule as the app: a paid plan, 
 ## Rate limits
 
 Authenticated requests are limited to 300 per minute per user. Every response carries `X-RateLimit-Limit`, `X-RateLimit-Remaining` and `X-RateLimit-Reset` (a Unix timestamp in seconds). When the limit is hit you get `429` with a `Retry-After` header in seconds. Failed authentication attempts are additionally limited per IP address.
+
+### Safe retries
+
+The creating calls `POST /time-entries`, `/clients`, `/projects`, `/tasks`, `/invoices` and `/invoices/from-time-entries` accept an `Idempotency-Key` header of 8 to 64 characters. Within 24 hours, the same key from the same user and organization returns the object the first call created instead of a duplicate, and `409` while that first call is still running. A rejected call does not use up the key. Without the header nothing changes. `POST /time-entries/batch` does not take it; its import skips duplicates by default.
 
 ## Requests and responses
 
@@ -108,6 +112,10 @@ Errors share one shape:
 
 `details` lists the failing fields. It is always present for validation errors (`422`), and some `400` responses carry it too, for example an invalid combination of prepaid fields on `POST /time-entries` or `PATCH /time-entries/{id}`. Treat it as optional on every error. Other codes you will see: `BAD_REQUEST` (400), `UNAUTHORIZED` (401), `SUBSCRIPTION_REQUIRED` (402), `FORBIDDEN` (403), `MODULE_DISABLED` (403), `NOT_FOUND` (404), `CONFLICT` (409), `TOO_MANY_REQUESTS` (429) and `INTERNAL_SERVER_ERROR` (500). Unexpected errors never include stack traces.
 
+## Versioning and changes
+
+The version is in the path (`/api/v1`). Within a version we only add: new endpoints, new optional fields and parameters, and new fields in responses, so ignore fields you do not know. Removing or renaming a field, or changing what a call does, comes in a new version, announced in the [changelog](/changelog) at least 90 days before the old behaviour stops. The exception is a fix for a security problem or wrong amounts, which can change behaviour at once and is marked **Behaviour change** in the changelog. The same applies to the MCP tools. This policy applies to changes made after the release that introduces it.
+
 ## OpenAPI and the built-in docs
 
 | URL | Returns |
@@ -127,8 +135,9 @@ All paths are relative to `/api/v1`. `{id}` is a UUID.
 | Me | `GET /me` | none |
 | Clients | `GET, POST /clients`; `GET, PATCH, DELETE /clients/{id}` | `clients` |
 | Projects | `GET, POST /projects`; `GET, PATCH, DELETE /projects/{id}` | `projects` |
+| Job materials and mileage | `GET, POST /projects/{id}/expenses`; `GET, POST /projects/{id}/mileage` | `projects` read to list; `time` write to create |
 | Time entries | `GET, POST /time-entries`; `GET, PATCH, DELETE /time-entries/{id}`; `POST /time-entries/batch` | `time` |
-| Timer | `GET, POST, DELETE /timer` | `time` |
+| Timer | `GET, POST, DELETE /timer`; `POST /timer/stop` | `time` |
 | Tasks | `GET, POST /tasks`; `GET, PATCH, DELETE /tasks/{id}` | `tasks` |
 | Invoices | `GET, POST /invoices`; `GET, PATCH, DELETE /invoices/{id}`; `POST /invoices/from-time-entries`; `POST /invoices/{id}/send`; `POST /invoices/{id}/mark-paid`; `GET, POST /invoices/{id}/lines`; `PATCH, DELETE /invoices/{id}/lines/{lineId}` | `invoices` |
 | Prepaid packages | `GET, POST /prepaid-packages`; `GET, PATCH, DELETE /prepaid-packages/{id}` | `prepaid` |
@@ -141,8 +150,13 @@ Notes on a few endpoints:
 
 - `GET /reports/revenue` and `GET /reports/time-summary` require both `from` and `to` as `YYYY-MM-DD`.
 - `GET /rate-changes` and `POST /rate-changes` need exactly one of `clientId` or `projectId`. The body of a `POST` is `{ "clientId" | "projectId", "newRate", "effectiveDate": "YYYY-MM-DD" }`.
-- `POST /invoices/from-time-entries` builds a draft invoice from time entries. Sending an invoice by email with `POST /invoices/{id}/send` cannot be undone.
-- `DELETE /timer` clears the running timer without saving a time entry. To record the time, create a time entry with `POST /time-entries`.
+- `POST /invoices/from-time-entries` builds a draft invoice from time entries. Sending an invoice by email with `POST /invoices/{id}/send` cannot be undone. Only draft invoices are sent; send `{ "resend": true }` to email one again (`409` without it). API and MCP sends share a limit of 60 an hour per organization.
+- An invoice line's amount is always `quantity` × `unitPrice`, calculated by the server; an `amount` you send is ignored. When a draft has lines, its total is the sum of them, and `PATCH /invoices/{id}` refuses another `amount`.
+- `POST /invoices/from-time-entries` accepts only time that can be billed. Ids of non-billable, prepaid, already invoiced or unapproved time are refused.
+- `POST /timer/stop` stops the running timer and saves the time as a time entry; a `description` in the body replaces the timer's own. `DELETE /timer` clears the timer without saving.
+- `DELETE /tasks/{id}` deletes the task permanently, with its subtasks, comments and attachments. Send `?confirm=true` or `{ "confirm": true }` in the body (`409` without it, and nothing is deleted).
+- `POST /invoices` with `timeEntryIds` creates one line per entry when `amount` equals their total (of the rounded hours if the client has `roundInvoiceHours` on). Any other amount is kept as sent, without lines.
+- `POST /projects/{id}/expenses` takes `{ date, description, quantity?, unit?, unitCost?, markupPercent?, unitPrice?, costIncludesVat?, vatRate?, billable? }` and `POST /projects/{id}/mileage` takes `{ date, km, fromAddress?, toAddress?, purpose?, billable? }`. Numbers can be JSON numbers or strings such as `"1234.56"` or `"1.234,56"`; a string that is not a whole number is rejected. Amounts are excluding VAT. A trip stores its rate per km when it is created (the organisation's rate, or the Danish state rate for the trip's year). Projects also have `siteAddress`.
 
 ### Time entry filters
 
@@ -176,6 +190,8 @@ Check the timer state:
 curl https://timewren.example.com/api/v1/timer \
   -H "Authorization: Bearer YOUR_API_KEY"
 ```
+
+The response has `sessionId` (the running timer's id), `version` and `serverTime` (the server clock). When a script updates a running timer, send `sessionId`, `expectedVersion` or `expectedStartTime` (the session's start in Unix ms): the write, including a pause, then only lands if the timer was not stopped or restarted on another device in the meantime. Otherwise nothing is written and you get `success: false` (with `reason: "version_conflict"` for the last two on a pause, a stop or a new start). An update of a running timer without `isFreshStart` answers a wrong `expectedVersion` with `version_conflict`, but a wrong `expectedStartTime` with `reason: "not_running"` and `sessionMismatch: true`: the session you know is no longer running. Either way, read the timer again and decide. Send `clientOpId` (a UUID) on a start you might send twice; the same key is the same start. A start time more than 2 minutes in the future is corrected to the server's time.
 
 Stop and discard it:
 

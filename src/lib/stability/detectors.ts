@@ -17,6 +17,7 @@ import {
   LEGACY_EXTENSION_VERSION,
   type MinClientVersions,
 } from "@/lib/client-version";
+import { CRON_RUN_STALE_AFTER_MS } from "@/lib/cron/expected-schedule";
 import { toCopenhagenDateStr } from "@/lib/time/copenhagen";
 import { TIMER_SPAN_TOLERANCE_HOURS } from "@/lib/timer/entry-span";
 
@@ -35,6 +36,8 @@ export const DETECTOR_IDS = [
   "realtime_down",
   "cron_stale",
   "outdated_client",
+  "cron_failing",
+  "db_pressure",
 ] as const;
 
 export type DetectorId = (typeof DETECTOR_IDS)[number];
@@ -53,11 +56,6 @@ export interface DetectorConfig {
   resolveAfterMinutes: number;
   /** Anker i docs/runbooks/timer-fejlsoegning.md */
   runbookAnchor: string;
-  /**
-   * false = ingen Sentry-besked (kun Discord og admin-siden). Til fund, der
-   * er en forventet driftstilstand og ikke en fejl i koden.
-   */
-  sentry?: boolean;
   /**
    * Ingen periodiske påmindelser for et uændret fund: der alarmeres kun
    * igen, når mængden vokser i forhold til sidste alarm — en ny nøgle, eller
@@ -194,19 +192,28 @@ export const DETECTORS: Record<DetectorId, DetectorConfig> = {
     resolveAfterMinutes: 20,
     runbookAnchor: "i-cron-job-kører-ikke-cron_stale",
   },
+  cron_failing: {
+    label: "Cron-job fejler",
+    kind: "state",
+    resolveAfterMinutes: 20,
+    runbookAnchor: "l-cron-job-bliver-ved-med-at-fejle-cron_failing",
+  },
   outdated_client: {
     label: "Gammel klientversion skriver",
     kind: "state",
     // Vinduet er 24 t, så fundet står til et døgn efter sidste skrivning.
     resolveAfterMinutes: 60,
     runbookAnchor: "j-gammel-klientversion-skriver-outdated_client",
-    // Gamle klienter under en udrulning er forventet og løses ved at vente
-    // eller kontakte org'en, ikke i koden (Sentry TIMETRACK-1Z).
-    sentry: false,
     // Én bruger med en gammel extension pingede Discord hver dag for det
     // samme (22/11-2026): kun nye klientversioner eller flere brugere
     // alarmerer igen.
     alertOnGrowth: outdatedClientUsers,
+  },
+  db_pressure: {
+    label: "Databasen er presset",
+    kind: "state",
+    resolveAfterMinutes: 20,
+    runbookAnchor: "k-databasen-er-presset-db_pressure",
   },
 };
 
@@ -1110,6 +1117,41 @@ export function detectRealtimeDown(
   ];
 }
 
+// ─── k. Databaseforbindelser og lange transaktioner ───────────────────────
+
+/** Tal fra pg_stat_activity (db-pressure.ts), aldrig forespørgslernes tekst. */
+export interface DbPressure {
+  /** Appens forbindelser, der arbejder eller holder en transaktion */
+  busyConnections: number;
+  waitingForLock: number;
+  longestTransactionSeconds: number;
+  poolMax: number;
+}
+
+/** Andel af poolen i brug, før der alarmeres: 15 af 20 */
+const DB_BUSY_SHARE = 0.75;
+export const DB_LONG_TRANSACTION_SECONDS = 30;
+
+export function detectDbPressure(input: DbPressure): DetectedFinding[] {
+  const poolBusy =
+    input.busyConnections >= Math.ceil(input.poolMax * DB_BUSY_SHARE);
+  const longTransaction =
+    input.longestTransactionSeconds > DB_LONG_TRANSACTION_SECONDS;
+  if (!poolBusy && !longTransaction) return [];
+  return [
+    {
+      detector: "db_pressure",
+      severity: "warning",
+      fingerprint: "db_pressure",
+      userId: null,
+      organizationId: null,
+      title: `Databasen er presset: ${input.busyConnections} af ${input.poolMax} forbindelser i brug, ${input.waitingForLock} venter på en lås, længste transaktion ${input.longestTransactionSeconds} s.`,
+      occurrenceKeys: [],
+      sample: { ...input },
+    },
+  ];
+}
+
 // ─── i. Cron-job der ikke kører ───────────────────────────────────────────
 
 export interface CronLastRunRow {
@@ -1126,10 +1168,27 @@ export const STALE_CRON_MIN_THRESHOLD_MINUTES: Record<string, number> = {
   "ai-suggestions": 4 * 24 * 60,
 };
 
+/**
+ * Dokumenterede skemaændringer: job, hvis interval er strammet, og hvornår
+ * det nye skema trådte i kraft (udgivelsen). Lige efter en stramning bliver
+ * den nye grænse målt mod sidste kørsel under det gamle skema, så jobbet
+ * blev meldt tavst efter udrulningen (drip-emails fra dagligt til hver time
+ * i v0.40.0, Sentry TIMETRACK-2K, 18/12-2026). For de job her måles fra
+ * ændringen, hvis den er nyere end sidste kørsel; alle andre job måles altid
+ * fra sidste kørsel, så en genstart aldrig giver et tavst job ny frist.
+ * Tilføj en linje, når en udgivelse strammer et interval i
+ * EXPECTED_INTERVAL_MINUTES.
+ */
+export const CRON_SCHEDULE_CHANGES: Record<string, Date> = {
+  // v0.40.0 blev udgivet 18/12-2026 kl. 18:59 dansk tid.
+  "drip-emails": new Date("2026-12-18T17:59:00Z"),
+};
+
 export function detectStaleCrons(
   rows: CronLastRunRow[],
   expectedIntervalMinutes: Record<string, number>,
   now: Date,
+  scheduleChanges: Record<string, Date> = CRON_SCHEDULE_CHANGES,
 ): DetectedFinding[] {
   const lastRun = new Map(rows.map((r) => [r.jobName, r.lastRunAt]));
   const findings: DetectedFinding[] = [];
@@ -1138,7 +1197,11 @@ export function detectStaleCrons(
     const thresholdMs =
       Math.max(2 * interval, STALE_CRON_MIN_THRESHOLD_MINUTES[jobName] ?? 0) *
       60_000;
-    if (last && now.getTime() - last.getTime() <= thresholdMs) continue;
+    const changedAt = scheduleChanges[jobName];
+    const measuredFrom =
+      last && changedAt && changedAt > last ? changedAt : last;
+    if (measuredFrom && now.getTime() - measuredFrom.getTime() <= thresholdMs)
+      continue;
     findings.push({
       detector: "cron_stale",
       // Aldrig kørt (inden for opslagsvinduet) = nyt job eller sjældent
@@ -1155,6 +1218,71 @@ export function detectStaleCrons(
         jobName,
         lastRunAt: iso(last),
         expectedIntervalMinutes: interval,
+      },
+    });
+  }
+  return findings;
+}
+
+// ─── l. Cron-job der bliver ved med at fejle ──────────────────────────────
+
+export interface CronRunRow {
+  jobName: string;
+  status: string;
+  startedAt: Date | null;
+  /** Sidste livstegn fra en kørsel i gang (cron/heartbeat.ts). */
+  heartbeatAt?: Date | null;
+}
+
+/**
+ * cron_stale ser kun, hvornår et job sidst startede. Her ses udfaldet: de
+ * seneste kørsler endte alle i `error`, eller blev aldrig afsluttet (processen
+ * døde, så jobbet kunne ikke selv melde det). `partial` er ikke en fejl her.
+ * Jobs der kører dagligt eller sjældnere, alarmerer efter én fejlet kørsel.
+ */
+export function detectFailingCrons(
+  rows: CronRunRow[],
+  expectedIntervalMinutes: Record<string, number>,
+  now: Date,
+): DetectedFinding[] {
+  const findings: DetectedFinding[] = [];
+  for (const [jobName, interval] of Object.entries(expectedIntervalMinutes)) {
+    const needed = interval >= 24 * 60 ? 1 : 3;
+    const runs = rows
+      .filter(
+        (r): r is CronRunRow & { startedAt: Date } =>
+          r.jobName === jobName &&
+          r.startedAt !== null &&
+          // En kørsel der stadig er i gang, har intet udfald endnu
+          !(
+            r.status === "running" &&
+            // Samme regel som run-guard.ts: nystartet eller friskt livstegn
+            now.getTime() -
+              Math.max(r.startedAt.getTime(), r.heartbeatAt?.getTime() ?? 0) <=
+              CRON_RUN_STALE_AFTER_MS
+          ),
+      )
+      .sort((a, b) => b.startedAt.getTime() - a.startedAt.getTime())
+      .slice(0, needed);
+    if (runs.length < needed) continue;
+    if (!runs.every((r) => r.status === "error" || r.status === "running")) {
+      continue;
+    }
+    findings.push({
+      detector: "cron_failing",
+      severity: "warning",
+      fingerprint: `cron_failing:${jobName}`,
+      userId: null,
+      organizationId: null,
+      title:
+        needed === 1
+          ? `Cron-jobbet ${jobName} fejlede i sin seneste kørsel`
+          : `Cron-jobbet ${jobName} har fejlet ${needed} kørsler i træk`,
+      occurrenceKeys: [],
+      sample: {
+        jobName,
+        lastRunAt: iso(runs[0].startedAt),
+        statuses: runs.map((r) => r.status),
       },
     });
   }

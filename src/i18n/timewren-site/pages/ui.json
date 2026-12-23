@@ -1,0 +1,112 @@
+{
+  "en": {
+    "groups": ["Use cases", "Features", "Compare"],
+    "cloud": "Start free in the EU cloud",
+    "self": "Host on your server",
+    "rows": [
+      "Company based in",
+      "Data hosted in",
+      "Self-hostable",
+      "Open source"
+    ],
+    "country": "Denmark",
+    "data": "Database in Germany, files and backups in Finland",
+    "yes": "Yes",
+    "checked": "Checked December 2026",
+    "unknown": "A dash means the sources below did not confirm this option.",
+    "sources": "Sources",
+    "regions": {
+      "toggl": [
+        "Estonia",
+        "US by default for Track. Toggl offers a separate EU option outside Track."
+      ],
+      "clockify": [
+        "CAKE.com Inc., US, represented outside North America by CAKE.com AG in Switzerland",
+        "Germany available for workspace data, excluding account data"
+      ],
+      "harvest": ["Bending Spoons Operations, Italy", "US"],
+      "kimai": ["Austria", "Germany"],
+      "solidtime": ["Austria", "France (cloud hosting)"]
+    },
+    "trial": "Try TimeWren Cloud for {days} days",
+    "trialNote": "Signing up is free, with no card. You start the {days}-day trial inside the app and add a card then.",
+    "guide": "How to track retainer hours",
+    "focusRows": ["Focus", "Example", "Hosting", "Source code"],
+    "focus": [
+      "Client billing",
+      "Prepaid hours and invoicing",
+      "EU or your server",
+      "AGPL-3.0"
+    ],
+    "hostingTitle": "Where does the work record live?",
+    "hostingBody": "TimeWren Cloud runs the open source app with its database in Germany and files and backups in Finland. You can also run the same code on your server. To review hours from an AI assistant, connect it via MCP and check what data the assistant receives before granting access."
+  },
+  "de": {
+    "groups": ["Anwendungsfälle", "Funktionen", "Vergleiche"],
+    "cloud": "Kostenlos in der EU-Cloud starten",
+    "self": "Selbst hosten",
+    "rows": ["Firmensitz", "Datenstandort", "Selbst hosten", "Open Source"],
+    "country": "Dänemark",
+    "data": "Datenbank in Deutschland, Dateien und Backups in Finnland",
+    "yes": "Ja",
+    "checked": "Geprüft im Dezember 2026",
+    "unknown": "Ein Strich bedeutet, dass die folgenden Quellen diese Option nicht bestätigen.",
+    "sources": "Quellen",
+    "regions": {
+      "toggl": [
+        "Estland",
+        "USA als Standard für Track. Toggl bietet außerhalb von Track eine EU-Option an."
+      ],
+      "clockify": [
+        "CAKE.com Inc., USA, außerhalb Nordamerikas vertreten durch die Schweizer CAKE.com AG",
+        "Deutschland für Arbeitsbereiche wählbar, ausgenommen Kontodaten"
+      ],
+      "harvest": ["Bending Spoons Operations, Italien", "USA"],
+      "kimai": ["Österreich", "Deutschland"],
+      "solidtime": ["Österreich", "Frankreich (Cloud-Hosting)"]
+    },
+    "trial": "TimeWren Cloud {days} Tage testen",
+    "trialNote": "Die Anmeldung ist kostenlos und ohne Karte. Den {days}-Tage-Test startest du in der App, erst dann gibst du eine Karte an.",
+    "guide": "Stundenkontingente verwalten",
+    "focusRows": ["Fokus", "Beispiel", "Hosting", "Quellcode"],
+    "focus": [
+      "Honorare",
+      "Guthaben und Rechnung",
+      "EU oder eigener Server",
+      "AGPL-3.0"
+    ],
+    "hostingTitle": "Wo liegen die Zeiteinträge?",
+    "hostingBody": "TimeWren Cloud betreibt die Open-Source-Software mit Datenbank in Deutschland sowie Dateien und Backups in Finnland. Du kannst denselben Code auf deinem Server betreiben. Wenn du Zeiten über einen KI-Assistenten per MCP abfragst, prüfe vor der Freigabe, welche Daten er erhält."
+  },
+  "es": {
+    "groups": ["Casos de uso", "Funciones", "Comparativas"],
+    "cloud": "Empezar gratis en la nube de la UE",
+    "trialNote": "Registrarse es gratis y sin tarjeta. La prueba de {days} días se inicia en la app, y ahí añades una tarjeta.",
+    "self": "Instalar en mi servidor",
+    "rows": [
+      "Sede",
+      "Ubicación de los datos",
+      "Alojamiento propio",
+      "Código abierto"
+    ],
+    "country": "Dinamarca",
+    "data": "Base de datos en Alemania, archivos y copias de seguridad en Finlandia",
+    "yes": "Sí",
+    "checked": "Revisado en diciembre de 2026",
+    "unknown": "Un guion indica que las fuentes siguientes no confirman esta opción.",
+    "sources": "Fuentes",
+    "regions": {
+      "toggl": [
+        "Estonia",
+        "EE. UU. por defecto para Track. Toggl ofrece una opción en la UE fuera de Track."
+      ],
+      "clockify": [
+        "CAKE.com Inc., EE. UU., representada fuera de Norteamérica por CAKE.com AG en Suiza",
+        "Alemania disponible para el espacio de trabajo, salvo los datos de cuenta"
+      ],
+      "harvest": ["Bending Spoons Operations, Italia", "EE. UU."],
+      "kimai": ["Austria", "Alemania"],
+      "solidtime": ["Austria", "Francia (nube)"]
+    }
+  }
+}

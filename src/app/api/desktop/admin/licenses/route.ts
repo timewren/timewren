@@ -2,6 +2,7 @@ import { and, count, desc, eq, ilike, or } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { auth } from "@/lib/auth";
+import { refuseForeignOrigin } from "@/lib/auth/request-origin";
 import { db } from "@/lib/db";
 import { desktopDevices, desktopLicenses, users } from "@/lib/db/schema";
 import { generateLicenseKey } from "@/lib/desktop-auth";
@@ -36,6 +37,9 @@ const createLicenseSchema = z.object({
  * Auth: admin role required.
  */
 export async function POST(request: Request) {
+  const refused = await refuseForeignOrigin(request);
+  if (refused) return refused;
+
   try {
     const admin = await verifyAdmin(request);
     if (!admin) {

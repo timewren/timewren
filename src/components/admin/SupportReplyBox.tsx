@@ -1,6 +1,7 @@
 "use client";
 
 import { Loader2, MessageSquare, Send } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { toast } from "sonner";
 import { trpc } from "@/providers/trpc-provider";
@@ -15,30 +16,31 @@ export function SupportReplyBox({
   ticketId,
   signatureHtml,
 }: SupportReplyBoxProps) {
+  const t = useTranslations("adminSupport.reply");
   const [body, setBody] = useState("");
   const utils = trpc.useUtils();
 
   const replyMutation = trpc.admin.reply.useMutation({
     onSuccess: () => {
       setBody("");
-      utils.admin.getTicket.invalidate({ ticketId });
-      utils.admin.list.invalidate();
-      utils.admin.counts.invalidate();
-      toast.success("Svar sendt");
+      void utils.admin.getTicket.invalidate({ ticketId });
+      void utils.admin.list.invalidate();
+      void utils.admin.counts.invalidate();
+      toast.success(t("sent"));
     },
     onError: (err) => {
-      toast.error(`Kunne ikke sende svar: ${err.message}`);
+      toast.error(t("sendFailed", { message: err.message }));
     },
   });
 
   const noteMutation = trpc.admin.addNote.useMutation({
     onSuccess: () => {
       setBody("");
-      utils.admin.getTicket.invalidate({ ticketId });
-      toast.success("Intern note gemt");
+      void utils.admin.getTicket.invalidate({ ticketId });
+      toast.success(t("noteSaved"));
     },
     onError: (err) => {
-      toast.error(`Kunne ikke gemme note: ${err.message}`);
+      toast.error(t("noteFailed", { message: err.message }));
     },
   });
 
@@ -46,7 +48,7 @@ export function SupportReplyBox({
 
   const handleReply = () => {
     if (!body.trim()) {
-      toast.error("Skriv en besked foerst");
+      toast.error(t("messageRequired"));
       return;
     }
     replyMutation.mutate({ ticketId, body: body.trim() });
@@ -54,7 +56,7 @@ export function SupportReplyBox({
 
   const handleNote = () => {
     if (!body.trim()) {
-      toast.error("Skriv en note foerst");
+      toast.error(t("noteRequired"));
       return;
     }
     noteMutation.mutate({ ticketId, body: body.trim() });
@@ -66,7 +68,7 @@ export function SupportReplyBox({
         <textarea
           value={body}
           onChange={(e) => setBody(e.target.value)}
-          placeholder="Skriv dit svar..."
+          placeholder={t("placeholder")}
           rows={5}
           disabled={isSending}
           className="w-full resize-y rounded-lg border border-gray-300 px-3 py-2 text-sm text-gray-900 placeholder:text-gray-400 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500 disabled:opacity-50"
@@ -75,7 +77,9 @@ export function SupportReplyBox({
         {/* Signature preview */}
         {signatureHtml && (
           <div className="mt-3 border-t border-gray-100 pt-3">
-            <p className="mb-1 text-xs font-medium text-gray-400">Signatur</p>
+            <p className="mb-1 text-xs font-medium text-gray-400">
+              {t("signature")}
+            </p>
             <div
               className="text-xs italic text-gray-400"
               // biome-ignore lint/security/noDangerouslySetInnerHtml: Admin-controlled signature
@@ -102,7 +106,7 @@ export function SupportReplyBox({
           ) : (
             <MessageSquare className="h-3.5 w-3.5" />
           )}
-          Gem som intern note
+          {t("saveNote")}
         </button>
         <button
           type="button"
@@ -115,7 +119,7 @@ export function SupportReplyBox({
           ) : (
             <Send className="h-3.5 w-3.5" />
           )}
-          Send svar
+          {t("send")}
         </button>
       </div>
     </div>

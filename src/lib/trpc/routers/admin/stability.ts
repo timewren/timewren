@@ -13,6 +13,7 @@ import {
   timerEvents,
 } from "@/lib/db/schema";
 import { parseDbTimestamp } from "@/lib/time/db-timestamp";
+import { summarizeSyncLatency } from "@/lib/timer/sync-latency";
 import { adminProcedure, router } from "../../trpc";
 import { logAdminAction } from "./shared";
 
@@ -121,6 +122,14 @@ export const adminStabilityRouter = router({
       rows: summarizeClientVersions(rows, minimums),
     };
   }),
+
+  /**
+   * Synk-latens de seneste 7 dage: fra en timer startes på én enhed, til en
+   * anden enhedstype første gang læser den (lib/timer/sync-latency.ts).
+   */
+  syncLatency: adminProcedure.query(async ({ ctx }) =>
+    summarizeSyncLatency(ctx.db, 7),
+  ),
 
   /** Timer-sporet omkring et fund (brugerens timer_events i fundets periode). */
   trail: adminProcedure

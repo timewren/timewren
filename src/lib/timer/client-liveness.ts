@@ -73,6 +73,62 @@ function mobileRunSql(t: SQL): SQL {
         AND e.event IN ('start', 'resume', 'adopt', 'client_change', 'time_change')))`;
 }
 
+/**
+ * Loft for en glemt timer (runaway_timer): en åben web-fane, extension eller
+ * desktop læser timeren hele dagen, så livstegnene alene aldrig gør den
+ * forladt. Krydser sessionen loftet i den igangværende periode, mens en klient
+ * stadig læser, pauses den alligevel. Tiden tælles med til seneste livstegn,
+ * som er højst ~10 min gammelt (et læsestempel skrives højst hvert
+ * CLIENT_SEEN_STAMP_MS og regnes som levende ét interval mere). En halv time
+ * under stabilitetsvagtens 10 t, så oprydningen (hvert 5. min) altid når
+ * først. Genoptager brugeren efter loftspausen, er det et bevidst valg:
+ * perioden pauses ikke igen.
+ */
+export const RUN_CEILING_MINUTES = 9 * 60 + 30;
+
+/**
+ * Årsagen i serverens pausehændelse (`detail.cause`): loftet nedenfor eller
+ * almindelig tavshed. Kun en loftspause fritager en genoptagelse fra loftet.
+ */
+export const CEILING_PAUSE_CAUSE = "ceiling";
+export const INACTIVE_PAUSE_CAUSE = "inactive";
+
+/**
+ * Loftsreglen alene: sessionen krydser loftet i den igangværende periode,
+ * mens en klient stadig læser. `alias` er timer_states-rækkens navn.
+ */
+export function crossedCeilingSql(alias: "timer_states" | "t", now: Date): SQL {
+  const t = sql.raw(alias);
+  const nowSql = sql`${toUtcSql(now)}::timestamp`;
+  const ceilingSeconds = sql.raw(String(RUN_CEILING_MINUTES * 60));
+  const base = sql`COALESCE(${t}.base_seconds, 0)`;
+  // Kun mens en klient stadig læser (ellers gælder reglen ovenfor, og en
+  // tavs mobil venter sine 16 t): så lander pausen højst ~10 min før nu. Den
+  // kan derfor lande lidt under loftet. En genoptagelse fra under loftet
+  // fritages kun, når serveren pausede sessionen så tæt på loftet NETOP på
+  // grund af loftet. En manuel pause ved 9 t 25 min, eller en pause efter
+  // tavshed (fx sidste heartbeat ved 9 t 23 min), krydser loftet og pauses
+  // som alle andre.
+  const resumedPastCeiling = sql.raw(
+    String(RUN_CEILING_MINUTES * 60 - (2 * CLIENT_SEEN_STAMP_MS) / 1000),
+  );
+  const ceilingPaused = sql`EXISTS (SELECT 1 FROM timer_events e
+      WHERE e.user_id = ${t}.user_id
+        AND e.event = 'pause'
+        AND e.source = 'cron'
+        AND e.detail->>'reason' = 'server_auto_pause'
+        AND e.detail->>'cause' = ${CEILING_PAUSE_CAUSE}
+        AND e.detail->>'sessionId' = ${t}.current_session_id::text
+        AND e.base_seconds >= ${resumedPastCeiling})`;
+  // "Læser stadig": en sync inden for ét stempelinterval, eller et
+  // læsestempel inden for to (det skrives højst hvert interval)
+  const readingNow = sql`(${nowSql} - make_interval(secs => ${STAMP_SLACK_SECONDS}::int))`;
+  return sql`(${base} < ${ceilingSeconds}
+    AND ${base} + extract(epoch FROM (${nowSql} - ${t}.start_time)) >= ${ceilingSeconds}
+    AND ${aliveUntilSql(t)} >= ${readingNow}
+    AND NOT (${base} >= ${resumedPastCeiling} AND ${ceilingPaused}))`;
+}
+
 /** Prædikatet for en forladt timer; `alias` er timer_states-rækkens navn. */
 export function abandonedPredicate(
   alias: "timer_states" | "t",
@@ -86,8 +142,9 @@ export function abandonedPredicate(
     AND ${t}.start_time IS NOT NULL
     AND ${t}.intent IS NULL
     AND COALESCE(${t}.auto_pause_after_minutes, 0) > 0
-    AND ${aliveUntilSql(t)} < ${cutoff}
-    AND (${aliveUntilSql(t)} < ${mobileCutoff} OR NOT ${mobileRunSql(t)})`;
+    AND ((${aliveUntilSql(t)} < ${cutoff}
+      AND (${aliveUntilSql(t)} < ${mobileCutoff} OR NOT ${mobileRunSql(t)}))
+      OR ${crossedCeilingSql(alias, now)})`;
 }
 
 type Db = Pick<typeof dbType, "execute">;

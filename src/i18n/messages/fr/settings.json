@@ -4,7 +4,7 @@
   "languageDescription": "Choisissez votre langue préférée",
   "theme": "Thème",
   "rounding": "Arrondi du temps",
-  "roundingDescription": "L'arrondi n'affecte que l'affichage, les rapports et la facturation. Le temps réel n'est jamais modifié.",
+  "roundingDescription": "L'arrondi affecte l'affichage et les rapports. Les factures ne l'utilisent que pour les clients où « Utiliser l'arrondi sur les factures » est activé. Le temps réel n'est jamais modifié.",
   "roundingEnabled": "Arrondir les saisies de temps",
   "roundingMinutes": "Arrondir au plus proche",
   "roundingMethod": "Méthode d'arrondi",

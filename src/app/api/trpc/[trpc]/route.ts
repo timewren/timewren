@@ -3,6 +3,7 @@ import { auth } from "@/lib/auth";
 import { isAllowedCorsOrigin } from "@/lib/auth/cors-origins";
 import { orgOverrideFromRequest } from "@/lib/auth/org-header";
 import { isSessionOnOtherBrand } from "@/lib/auth/request-brand";
+import { refuseForeignOrigin } from "@/lib/auth/request-origin";
 import { CLIENT_HEADER } from "@/lib/client-version";
 import { clientTooOldRetryAfterSeconds } from "@/lib/client-version/guard";
 import { db } from "@/lib/db";
@@ -10,6 +11,8 @@ import { withQueryCount } from "@/lib/db/query-count";
 import { SERVER_VERSION_HEADER } from "@/lib/pwa/version";
 import { createRequestMemo } from "@/lib/trpc/request-memo";
 import { appRouter } from "@/lib/trpc/routers";
+import { redactError } from "@/lib/utils/redact-error";
+import { captureUnexpectedError } from "@/lib/utils/sentry";
 import { SERVER_VERSION } from "@/lib/version/server-version";
 
 // Add CORS headers for allowed browser-extension origins (see cors-origins.ts).
@@ -57,6 +60,11 @@ const handleTrpc = async (req: Request) => {
         "Access-Control-Max-Age": "86400",
       },
     });
+  }
+
+  if (req.method === "POST") {
+    const refused = await refuseForeignOrigin(req);
+    if (refused) return refused;
   }
 
   try {
@@ -109,7 +117,8 @@ const handleTrpc = async (req: Request) => {
     // Add CORS headers for extension requests
     return addCorsHeaders(response, origin);
   } catch (error) {
-    console.error("[tRPC] Handler error:", error);
+    console.error("[tRPC] Handler error:", redactError(error));
+    captureUnexpectedError(error, { route: "/api/trpc" });
     return new Response(
       JSON.stringify({
         error: "Internal Server Error",

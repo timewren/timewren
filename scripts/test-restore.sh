@@ -9,7 +9,10 @@
 #   3. Restore into stack B, which is empty, and compare the row count of
 #      every table plus the storage file's checksum.
 #   4. Prove the check can fail: restore a backup whose recorded counts were
-#      altered, and expect a non-zero exit.
+#      altered, and expect a non-zero exit and an unchanged database.
+#   5. Roll back: change stack B the way a newer version and its users would
+#      (new table that points at "user", edited rows), restore, and find
+#      exactly the backup.
 #
 # No fixed host ports are used (the database gets a random localhost port for
 # seeding), the compose projects are unique per run, and everything is removed
@@ -121,6 +124,14 @@ OWNER="$(docker run --rm -v "$(tt_storage_volume)":/data "$HELPER_IMAGE" stat -c
 [ "$OWNER" = "$APP_UID_GID" ] || tt_die "storage file owner is $OWNER, expected $APP_UID_GID"
 tt_log "[B] $TABLES tables identical, storage file identical, owner $OWNER"
 
+# One hash over the schema and every row, so an edited value shows up too.
+db_hash() {
+  tt_dc exec -T "$DB_SERVICE" pg_dump -U "$DB_USER" --no-owner --restrict-key=test "$DB_NAME" | tt_sha256 | cut -d' ' -f1
+}
+databases() { tt_psql -At -c "SELECT datname FROM pg_database WHERE NOT datistemplate ORDER BY 1" | tr '\n' ' '; }
+HASH_BACKUP="$(db_hash)"
+[ "$(databases)" = "postgres $DB_NAME " ] || tt_die "restore into an empty stack left extra databases: $(databases)"
+
 # --- 4. Negative control: the comparison must be able to fail ---------------
 tt_log "[B] negative control: restore with tampered row counts must fail"
 BAD="$WORK/out/tampered"
@@ -150,3 +161,36 @@ if "$REPO_DIR/scripts/restore.sh" --yes --skip-start "$BAD2" >"$WORK/bad2.log" 2
 fi
 grep -q "checksum mismatch" "$WORK/bad2.log" || tt_die "damaged dump failed for the wrong reason"
 tt_log "[B] damaged dump rejected as expected"
+
+# --- 5. Rolling back a stack in use ------------------------------------------
+tt_log "[B] rolling back after a newer version changed the schema and users changed data"
+tt_psql -c "
+  CREATE TABLE newer_version (id serial PRIMARY KEY, user_id text NOT NULL REFERENCES \"user\"(id));
+  INSERT INTO newer_version (user_id) SELECT id FROM \"user\";
+  UPDATE \"user\" SET name = 'after backup';
+  UPDATE time_entries SET hours = hours + 1;"
+HASH_CHANGED="$(db_hash)"
+[ "$HASH_CHANGED" != "$HASH_BACKUP" ] || tt_die "the changes are not visible; the test would prove nothing"
+
+# A dump that passes the checksum but cannot be restored must change nothing.
+BAD3="$WORK/out/truncated"
+cp -r "$BACKUP" "$BAD3"
+head -c "$(($(wc -c <"$BACKUP/db.dump") / 2))" "$BACKUP/db.dump" >"$BAD3/db.dump"
+(cd "$BAD3" && tt_sha256 db.dump storage.tgz rowcounts.tsv env >SHA256SUMS)
+if "$REPO_DIR/scripts/restore.sh" --yes --skip-start --force "$BAD3" >"$WORK/bad4.log" 2>&1; then
+  tt_die "restore accepted a truncated dump"
+fi
+if "$REPO_DIR/scripts/restore.sh" --yes --skip-start --force "$BAD" >"$WORK/bad5.log" 2>&1; then
+  tt_die "restore accepted tampered row counts"
+fi
+[ "$(db_hash)" = "$HASH_CHANGED" ] || tt_die "a failed restore changed the database"
+[ "$(databases)" = "postgres $DB_NAME " ] || tt_die "a failed restore left databases behind: $(databases)"
+tt_log "[B] failed restores left the database unchanged"
+
+"$REPO_DIR/scripts/restore.sh" --yes --skip-start --force "$BACKUP" >"$WORK/rollback.log" 2>&1 ||
+  { sed 's/^/    /' "$WORK/rollback.log"; tt_die "rollback failed"; }
+[ "$(db_hash)" = "$HASH_BACKUP" ] || tt_die "the database differs from the backup after a rollback"
+KEPT="$(sed -n "s/^The replaced database is kept as '\(.*\)'.*/\1/p" "$WORK/rollback.log")"
+[ -n "$KEPT" ] || tt_die "restore did not name the replaced database"
+[ "$(DB_NAME="$KEPT" db_hash)" = "$HASH_CHANGED" ] || tt_die "the replaced database was not kept as it was"
+tt_log "[B] rollback gives exactly the backup, and the replaced database is kept"

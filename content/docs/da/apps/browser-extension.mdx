@@ -1,6 +1,6 @@
 ---
 title: "Browserudvidelse"
-description: "TimeWrens browserudvidelse til Chrome og Firefox: timer, hurtige registreringer og klippekortsaldo i værktøjslinjen. Forbinder til TimeWren Cloud eller din egen server."
+description: "TimeWrens browserudvidelse til Chrome og Firefox: timer, hurtige registreringer og klippekortsaldo. Forbinder til TimeWren Cloud eller din egen server."
 ---
 
 Browserudvidelsen lægger en timer i din værktøjslinje. Du kan starte, sætte på pause og stoppe en timer, tilføje tidsregistreringer med valg af projekt og kunde og se status på dine klippekort. Den har også en oversigt og tastaturgenveje: Alt+Shift+T åbner popuppen, Alt+Shift+S sætter timeren på pause eller genoptager den, og Alt+Shift+N åbner hurtig registrering. Brugerfladen findes på dansk, engelsk, tysk og spansk.
@@ -48,6 +48,10 @@ Udvidelsen godkender med et token, ikke med din adgangskode:
 3. Indsæt det i udvidelsens popup.
 
 Samme sted kan du se, hvornår hvert token sidst blev brugt, og tilbagekalde det. Et tilbagekaldt token holder op med at virke med det samme.
+
+Et token udløber efter 90 dage uden brug. Hvert kald fra udvidelsen forlænger det, så et token, du bruger, bliver ved med at virke. Under Integrationer står, hvornår hvert token udløber. Tokens fra før reglen regnes fra sidste brug, eller fra oprettelsen, hvis de aldrig er brugt. Er tokenet udløbet, viser udvidelsen login-skærmen: generér et nyt token som ovenfor, og indsæt det.
+
+Udvidelsen sender tokenet i en header, aldrig i en URL. På din egen server kræver det en version fra slutningen af oktober 2026 eller senere, før udvidelsen kan hente data. Med en ældre server lykkes login ikke, før du opdaterer den.
 
 ## Mindste versioner
 

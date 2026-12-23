@@ -42,6 +42,7 @@ import { importsRouter } from "./imports";
 import { integrationsRouter } from "./integrations";
 import { invoicesRouter } from "./invoices";
 import { invoiceTemplatesRouter } from "./invoiceTemplates";
+import { jobsRouter } from "./jobs";
 import { logbookRouter } from "./logbook";
 import { marketingRouter } from "./marketing";
 import { memberRatesRouter } from "./memberRates";
@@ -147,6 +148,17 @@ export const appRouter = router({
   tasks: guardedRouter("tasks", tasksRouter),
   taskComments: guardedRouter("tasks", taskCommentsRouter),
   taskStatuses: guardedRouter("tasks", taskStatusesRouter),
+  // Sager bygger på projekter; fakturakladden kræver også fakturering (jobs.ts).
+  // Kørsel uden for en sag og kørselsoversigten hører til tidsregistreringen.
+  jobs: guardedRouter("projects", jobsRouter, {
+    except: [
+      "mileage.create",
+      "mileage.update",
+      "mileage.archive",
+      "mileage.report",
+      "mileage.exportCsv",
+    ],
+  }),
   logbook: logbookRouter,
   team: teamRouter,
   user: userRouter,

@@ -2,6 +2,22 @@
 
 ## Unreleased
 
+**Stop af timeren**
+- Et stop bærer nu serverens id for netop det stop, så en forsinket bekræftelse
+  eller annullering ikke kan ramme et nyere stop fra en anden fane eller enhed.
+
+## 2.9.1
+
+**Tokenet står ikke længere i URL'en**
+- Udvidelsen sender sit adgangstoken i `Authorization`-headeren i stedet for
+  i adressen på hvert opslag, så det ikke havner i proxy- og adgangslogs.
+  Gem-kald sender det også i body'en, så ældre servere stadig virker.
+- Et token udløber nu efter 90 dage uden brug. Bruger du udvidelsen, forlænges
+  det af sig selv; ellers viser udvidelsen login-skærmen.
+
+- Har en kunde flere klippekort, vælger "Automatisk" nu et kort, der kan dække
+  timerne, i stedet for et, der er for lille.
+
 **TimeWren-udgave**
 - Udvidelsen kan nu også bygges som TimeWren, den engelske open source-udgave,
   fra samme kode: eget navn, egne ikoner, engelsk som standardsprog og
@@ -15,8 +31,7 @@
 - Til udviklere: brandet vælges med `EXT_BRAND` (README, "Brands"), og
   `npm run verify:brand` tjekker et færdigt build. CI bygger og tjekker begge.
 
-## 2.9.1
-
+**Færre fejlrapporter**
 - Netværksfejl, timeout og manglende timer på et klippekort vises stadig i udvidelsen, men sendes ikke længere som fejlrapporter.
 - API-fejl grupperes efter kald og HTTP-status på tværs af builds.
 

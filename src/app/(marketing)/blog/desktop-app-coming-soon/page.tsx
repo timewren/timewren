@@ -2,6 +2,7 @@ import { ArrowRight } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Footer } from "@/components/Footer";
+import { BlogBreadcrumbs } from "@/components/marketing/Breadcrumbs";
 import { Navigation } from "@/components/Navigation";
 import { DESKTOP_LIFETIME_PRICE, getMarketingUrl } from "@/lib/config";
 
@@ -13,6 +14,7 @@ export const metadata: Metadata = {
   title: TITLE,
   description: DESCRIPTION,
   openGraph: {
+    images: ["/opengraph-image"],
     title: TITLE,
     description: DESCRIPTION,
     url: "https://timetrack.dk/blog/desktop-app-coming-soon",
@@ -56,12 +58,7 @@ export default function DesktopAppComingSoonPost() {
 
       <article className="mx-auto max-w-2xl px-4 py-16 sm:px-6 sm:py-24">
         <header>
-          <Link
-            href="/blog"
-            className="text-sm text-brand-600 hover:text-brand-700"
-          >
-            &larr; Tilbage til blog
-          </Link>
+          <BlogBreadcrumbs slug="desktop-app-coming-soon" />
           <h1 className="mt-4 text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl">
             {TITLE}
           </h1>

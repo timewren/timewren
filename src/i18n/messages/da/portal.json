@@ -65,6 +65,7 @@
     "colAmount": "Beløb",
     "colStatus": "Status",
     "download": "Download",
+    "downloadFailed": "PDF’en kunne ikke hentes. Prøv igen, eller åbn portalen fra dit link.",
     "statusPaid": "Betalt",
     "statusOverdue": "Forfalden",
     "statusPending": "Afventer"

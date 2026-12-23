@@ -13,7 +13,11 @@ import {
   isWithinQuietHours,
 } from "@/lib/notifications";
 import { decryptChannelWebhooks } from "@/lib/notifications/webhook-secrets";
-import { captureRouteError } from "@/lib/utils/sentry";
+import {
+  type CronFailure,
+  captureCronErrors,
+  cronFailure,
+} from "@/lib/utils/sentry";
 
 // Cron schedule: */15 * * * * (Every 15 minutes)
 // Sends idle warnings for timers running longer than 2 hours without activity
@@ -45,7 +49,7 @@ export const GET = withCronLogging("idle-warning", async (_request) => {
   ]);
 
   let sentCount = 0;
-  const errors: string[] = [];
+  const errors: CronFailure[] = [];
 
   for (const timer of idleTimers) {
     try {
@@ -128,17 +132,12 @@ export const GET = withCronLogging("idle-warning", async (_request) => {
 
       sentCount++;
     } catch (userError) {
-      errors.push(
-        `Timer ${timer.id}: ${userError instanceof Error ? userError.message : "Unknown error"}`,
-      );
+      errors.push(cronFailure(timer.id, userError));
     }
   }
 
   if (errors.length > 0) {
-    captureRouteError(new Error(errors.join("; ")), {
-      route: "/api/cron/idle-warning",
-      type: "cron",
-    });
+    captureCronErrors(errors, "/api/cron/idle-warning");
   }
 
   return {

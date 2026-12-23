@@ -66,6 +66,8 @@ describe("TimeWren-marketing: routing", () => {
     ["/self-hosting", "/timewren-site/en/self-hosting", "en"],
     ["/privacy", "/timewren-site/en/privacy", "en"],
     ["/terms", "/timewren-site/en/terms", "en"],
+    ["/cookies", "/timewren-site/en/cookies", "en"],
+    ["/da/cookies", "/timewren-site/da/cookies", "da"],
     ["/da", "/timewren-site/da", "da"],
     ["/da/pricing", "/timewren-site/da/pricing", "da"],
     ["/de/pricing", "/timewren-site/de/pricing", "de"],
@@ -346,9 +348,117 @@ describe("rene hjælpere", () => {
     expect(sitePath("/", "da")).toBe("/da");
     expect(sitePath("/pricing", "es")).toBe("/es/pricing");
   });
+  it("delingsbilleder: /og/<sprog>/<nøgle>.png omskrives; ukendte nøgler gør ikke", () => {
+    expect(routeSite(cfg, "timewren.com", "/og/da/pricing.png")).toEqual({
+      action: "og",
+      to: "/timewren-site/og/da/pricing",
+      locale: "da",
+    });
+    expect(routeSite(cfg, "timewren.com", "/og/da/hacked.png").action).toBe(
+      "none",
+    );
+    expect(routeSite(cfg, "timewren.com", "/og/fr/home.png").action).toBe(
+      "none",
+    );
+  });
+  it("TimeTrack-juraen redirectes til TimeWrens egne sider", () => {
+    expect(routeSite(cfg, "timewren.com", "/gdpr")).toEqual({
+      action: "redirect",
+      to: "/privacy",
+    });
+    expect(routeSite(cfg, "timewren.com", "/da/databehandleraftale")).toEqual({
+      action: "redirect",
+      to: "/da/terms",
+    });
+  });
   it("ukendte sider og sprog er ikke marketing", () => {
     expect(routeSite(cfg, "timewren.com", "/fr/pricing").action).toBe("none");
     expect(routeSite(cfg, "timewren.com", "/da/blog").action).toBe("none");
     expect(routeSite(cfg, "app.timewren.com", "/").action).toBe("none");
   });
+});
+
+describe("TimeWren international landing pages", () => {
+  const paths = [
+    ["/for/freelancers", "freelancers"],
+    ["/for/consultants", "consultants"],
+    ["/for/agencies", "agencies"],
+    ["/features/prepaid-hours", "prepaidHours"],
+    ["/features/invoicing", "invoicing"],
+    ["/features/self-hosted", "selfHosted"],
+    ["/features/ai", "ai"],
+    ["/alternatives", "alternatives"],
+    ["/alternatives/toggl", "toggl"],
+    ["/alternatives/clockify", "clockify"],
+    ["/alternatives/harvest", "harvest"],
+    ["/alternatives/kimai", "kimai"],
+    ["/alternatives/solidtime", "solidtime"],
+  ] as const;
+  const bilingual = [
+    ["/european-alternative", "europe"],
+    ["/alternatives/hubstaff", "hubstaff"],
+    ["/alternatives/timely", "timely"],
+    ["/alternatives/freshbooks", "freshbooks"],
+    ["/alternatives/timecamp", "timecamp"],
+    ["/alternatives/jibble", "jibble"],
+    ["/alternatives/paymo", "paymo"],
+    ["/alternatives/everhour", "everhour"],
+    ["/alternatives/tmetric", "tmetric"],
+    ["/alternatives/rescuetime", "rescuetime"],
+    ["/compare/toggl-vs-clockify", "togglVsClockify"],
+    ["/compare/harvest-vs-toggl", "harvestVsToggl"],
+    ["/compare/clockify-vs-harvest", "clockifyVsHarvest"],
+    ["/best-time-tracking-europe", "bestEurope"],
+    ["/for/lawyers", "lawyers"],
+    ["/for/developers", "developers"],
+    ["/for/designers", "designers"],
+  ] as const;
+  it.each([...paths, ...bilingual])(
+    "%s has reciprocal alternates and a routable share image",
+    async (page, imageKey) => {
+      const { siteMetadata, siteSitemapXml } = await import(
+        "../timewren-site-meta"
+      );
+      const xml = siteSitemapXml();
+      const base = "https://timewren.com";
+      const locales = bilingual.some(([path]) => path === page)
+        ? (["en", "de"] as const)
+        : (["en", "de", "es"] as const);
+      const languages = Object.fromEntries(
+        locales.map((l) => [l, base + (l === "en" ? "" : `/${l}`) + page]),
+      );
+      for (const l of locales) {
+        const url = languages[l];
+        expect(snap(middleware(req(url))).rewrite).toBe(
+          `${base}/timewren-site/${l}${page}`,
+        );
+        const md = siteMetadata(page, l);
+        expect(md.alternates).toEqual({
+          canonical: url,
+          languages: { ...languages, "x-default": base + page },
+        });
+        const entry = xml
+          .split("<url>")
+          .find((s) => s.includes(`<loc>${url}</loc>`));
+        for (const [lang, href] of Object.entries({
+          ...languages,
+          "x-default": base + page,
+        }))
+          expect(entry).toContain(`hreflang="${lang}" href="${href}"`);
+        expect(entry).not.toContain('hreflang="da"');
+        expect(String(md.title).length).toBeLessThan(60);
+        expect(md.description?.length).toBeGreaterThanOrEqual(120);
+        expect(md.description?.length).toBeLessThan(155);
+        const image = `/og/${l}/${imageKey}.png`;
+        expect(md.twitter?.images).toEqual([image]);
+        expect(md.openGraph?.images).toMatchObject([{ url: image }]);
+        expect(snap(middleware(req(base + image))).rewrite).toBe(
+          `${base}/timewren-site/og/${l}/${imageKey}`,
+        );
+      }
+      expect(snap(middleware(req(`${base}/da${page}`))).location).toBe(
+        base + page,
+      );
+    },
+  );
 });

@@ -315,6 +315,44 @@ describe("normalizeTimeEntryTiming (desktop-push, CEO-1 W1)", () => {
     expect(clean.hours).toBe("2.50");
   });
 
+  it("hours_mismatch: flere timer end tidsrummet flytter starten til slut − timer", () => {
+    // Appens timer har sporet 2 t, men starten er seneste genoptagelse
+    // (10:00), så tidsrummet er kun 30 min. Som time.create (entry-span.ts).
+    const clean = normalizeTimeEntryTiming({
+      hours: 2,
+      startTime: "2026-09-30T10:00:00Z",
+      endTime: "2026-09-30T10:30:00Z",
+    });
+    expect(clean.hours).toBe(2);
+    expect(new Date(clean.startTime as string).toISOString()).toBe(
+      "2026-09-30T08:30:00.000Z",
+    );
+  });
+
+  it("hours_mismatch: starten flyttes også, når den er et Date, og datoen følger med", () => {
+    const clean = normalizeTimeEntryTiming({
+      hours: 3,
+      date: "2026-10-01",
+      // 00:30 dansk tid 1/10; tre timer før slut er 30/9
+      startTime: new Date("2026-09-30T22:30:00Z"),
+      endTime: new Date("2026-09-30T23:30:00Z"),
+    });
+    expect(clean.startTime).toBeInstanceOf(Date);
+    expect((clean.startTime as Date).toISOString()).toBe(
+      "2026-09-30T20:30:00.000Z",
+    );
+    expect((clean.date as Date).toISOString()).toBe("2026-09-30T00:00:00.000Z");
+  });
+
+  it("færre timer end tidsrummet (en pause) røres ikke", () => {
+    const clean = normalizeTimeEntryTiming({
+      hours: 1,
+      startTime: "2026-09-30T08:00:00Z",
+      endTime: "2026-09-30T12:00:00Z",
+    });
+    expect(clean.startTime).toBe("2026-09-30T08:00:00Z");
+  });
+
   it("udleder date i dansk tid, ikke UTC-dagen", () => {
     // 23:30 dansk tid = 21:30Z samme dag, men 00:30Z dagen efter ville
     // lagt posten på 1. oktober hvis datoen blev taget i UTC.

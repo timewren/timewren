@@ -16,6 +16,8 @@ import {
 } from "@/components/klippekort/huller-model";
 import { toIntlLocale } from "@/i18n/format-locale";
 import { brand } from "@/lib/brand";
+import { getBrandId } from "@/lib/brand-id";
+import type { BrandKey } from "@/lib/brands/registry";
 import { marketingUrl } from "@/lib/config";
 import { mailT } from "@/lib/email/locale";
 import type { MailBrand } from "@/lib/email/mail-brand";
@@ -29,6 +31,7 @@ import {
   MAIL_LOGO_URL,
   MAIL_RADIUS,
   MAIL_STATUS,
+  type MAIL_STATUS_DARK,
   MAIL_WIDTH,
 } from "./brand";
 
@@ -43,13 +46,16 @@ interface EmailShellProps {
   footerNote?: string;
   /** Vis link til notifikationsindstillinger (kun for brugere, ikke kunder) */
   showSettingsLink?: boolean;
+  /** Synligt afmeldingslink; sættes sammen med List-Unsubscribe-headeren. */
+  unsubscribeUrl?: string;
   /** Afsenderens eget logo/navn, når mailen sendes på en kundes vegne */
   brandLogoUrl?: string | null;
   brandName?: string | null;
   /**
    * "kunde": mailen går til brugerens kunde (fx godkendelse i kundeportalen).
    * Så er sidefoden neutral: ingen kontolinje, intet link til indstillinger
-   * og ingen firmalinje, kun "Sendt via TimeTrack".
+   * og ingen firmalinje, kun "Sendt via TimeTrack". Med `brandName` står
+   * afsenderens firma øverst i stedet for TimeTracks logo.
    */
   audience?: "bruger" | "kunde";
   /** Modtagerens sprog (standard "da") */
@@ -76,8 +82,11 @@ export function MailFrame({
   footer,
   children,
   locale = "da",
+  brandKey = getBrandId(),
 }: {
   locale?: string;
+  /** Brandets farver; udeladt = build-brandet. */
+  brandKey?: BrandKey;
   preview: string;
   header?: ReactNode;
   footer: ReactNode;
@@ -86,7 +95,7 @@ export function MailFrame({
   return (
     <Html lang={locale}>
       <Head>
-        <EmailDarkModeHead />
+        <EmailDarkModeHead brandKey={brandKey} />
       </Head>
       <Preview>{preview}</Preview>
       <Body
@@ -171,6 +180,7 @@ export function EmailShell({
   kicker,
   footerNote,
   showSettingsLink = false,
+  unsubscribeUrl,
   brandLogoUrl,
   brandName,
   audience = "bruger",
@@ -202,6 +212,11 @@ export function EmailShell({
                   width: "auto",
                 }}
               />
+            ) : audience === "kunde" && brandName ? (
+              // Kunden kender afsenderens firma, ikke TimeTrack
+              <span className="tt-wordmark" style={wordmark}>
+                {brandName}
+              </span>
             ) : (
               <a
                 href={appUrl}
@@ -223,12 +238,7 @@ export function EmailShell({
                 <span
                   className="tt-wordmark"
                   style={{
-                    color: MAIL.text,
-                    fontFamily: MAIL_FONT,
-                    fontSize: "18px",
-                    fontWeight: 700,
-                    letterSpacing: "-0.02em",
-                    lineHeight: "32px",
+                    ...wordmark,
                     paddingLeft: "10px",
                     verticalAlign: "middle",
                   }}
@@ -262,12 +272,15 @@ export function EmailShell({
     audience === "kunde" ? (
       <>
         {footerNote && <Text style={footerText}>{footerNote}</Text>}
-        <Text style={footerText}>
-          {t("shell.sentVia")}{" "}
-          <Link href={siteUrl} style={footerLink}>
-            {b.name}
-          </Link>
-        </Text>
+        {/* Flere noter siger selv "Sendt af … via TimeTrack" */}
+        {!footerNote?.includes(b.name) && (
+          <Text style={footerText}>
+            {t("shell.sentVia")}{" "}
+            <Link href={siteUrl} style={footerLink}>
+              {b.name}
+            </Link>
+          </Text>
+        )}
       </>
     ) : (
       <>
@@ -281,6 +294,15 @@ export function EmailShell({
                 style={footerLink}
               >
                 {t("shell.mailSettings")}
+              </Link>
+            </>
+          )}
+          {unsubscribeUrl && (
+            <>
+              {" "}
+              {showSettingsLink && `${t("personal.or")} `}
+              <Link href={unsubscribeUrl} style={footerLink}>
+                {t("personal.unsubscribe")}
               </Link>
             </>
           )}
@@ -302,6 +324,7 @@ export function EmailShell({
       header={header}
       footer={footer}
       locale={locale}
+      brandKey={mailBrand?.key}
     >
       {heading && <EmailHeading>{heading}</EmailHeading>}
       {children}
@@ -348,6 +371,15 @@ export const emailMuted = {
 export const emailLink = {
   color: MAIL.brand,
   textDecoration: "underline",
+};
+
+const wordmark: CSSProperties = {
+  color: MAIL.text,
+  fontFamily: MAIL_FONT,
+  fontSize: "18px",
+  fontWeight: 700,
+  letterSpacing: "-0.02em",
+  lineHeight: "32px",
 };
 
 const footerText = {
@@ -414,6 +446,26 @@ export function EmailButton({
   );
 }
 
+/** Statusord i brødtekst eller tabel, fx "Over fristen"; læseligt i lys og mørk. */
+export function EmailStatusText({
+  tone,
+  style,
+  children,
+}: {
+  tone: keyof typeof MAIL_STATUS_DARK;
+  style?: CSSProperties;
+  children: ReactNode;
+}) {
+  return (
+    <span
+      className={`tt-status-${tone}`}
+      style={{ color: MAIL_STATUS[tone].text, ...style }}
+    >
+      {children}
+    </span>
+  );
+}
+
 /** Informationsboks: neutral (info), advarsel, fare eller bekræftelse. */
 export function EmailCallout({
   tone = "info",
@@ -430,6 +482,9 @@ export function EmailCallout({
       <tbody>
         <tr>
           <td
+            className={
+              tone === "info" ? undefined : `tt-status-box tt-box-${tone}`
+            }
             {...bgAttr(t.bg)}
             style={{
               backgroundColor: t.bg,
@@ -522,13 +577,19 @@ export function EmailStats({
     <table
       {...presentation}
       width="100%"
+      className="tt-stats"
       style={{ borderCollapse: "separate", margin: "8px 0 16px" }}
     >
       <tbody>
         <tr>
           {stats.map((s, i) => [
             i > 0 ? (
-              <td key={`${s.label}-gap`} width="8" style={{ width: "8px" }} />
+              <td
+                key={`${s.label}-gap`}
+                className="tt-stats-gap"
+                width="8"
+                style={{ width: "8px" }}
+              />
             ) : null,
             <td
               key={s.label}

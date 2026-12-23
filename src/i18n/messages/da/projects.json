@@ -1,4 +1,5 @@
 {
+  "filterAria": "Filtrer projekter efter status",
   "bulkActivityTypes": {
     "savedAll": "{projects, plural, one {Alle aktiviteter tilladt på # projekt} other {Alle aktiviteter tilladt på # projekter}}",
     "saved": "{count, plural, one {# aktivitet} other {# aktiviteter}} tilladt på {projects, plural, one {# projekt} other {# projekter}}",
@@ -160,7 +161,7 @@
       "quarter": "Timer · kvartal",
       "year": "Timer · i år"
     },
-    "hoursShort": "{value}t",
+    "hoursShort": "{value} t",
     "previousPeriod": "Forrige periode: {hours} t",
     "statOverBudget": "Over budget",
     "statOnHold": "På hold",
@@ -215,8 +216,8 @@
     "deletePermanently": "Slet permanent",
     "hoursTotal": "Timer i alt",
     "thisMonth": "Denne måned",
-    "hoursValue": "{value}t",
-    "ofBudget": "af {hours}t budget",
+    "hoursValue": "{value} t",
+    "ofBudget": "af {hours} t budget",
     "revenue": "Omsætning",
     "currencyShort": "{amount} kr",
     "entries": "Registreringer",
@@ -270,7 +271,7 @@
     "description": "Beskrivelse",
     "descriptionPlaceholder": "Kort beskrivelse af projektet...",
     "hourlyRate": "Timepris (kr)",
-    "hourlyRateHint": "Tilsidesætter kundens standard",
+    "hourlyRateHint": "Tilsidesætter kundens standard. En ny timepris gælder al tid, du registrerer herefter, også tid med en tidligere dato.",
     "fixedPrice": "Fast pris (kr)",
     "budgetHours": "Timebudget i alt",
     "budgetHoursHintNew": "Fx 10 timers optimering. Projektsiden viser brugt/total",

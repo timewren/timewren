@@ -31,7 +31,7 @@ type Db = typeof dbType;
 
 export async function withIdempotencyKey<T>(
   database: Db,
-  device: DeviceAuth,
+  device: Pick<DeviceAuth, "userId" | "orgId">,
   scope: string,
   key: string | undefined,
   run: {

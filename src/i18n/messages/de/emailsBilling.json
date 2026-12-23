@@ -61,7 +61,11 @@
     "calloutUrgentBody": "Wird die Zahlungsmethode nicht in den nächsten Tagen aktualisiert, verlierst du den Zugang. Deine Daten bleiben erhalten.",
     "calloutWarningBody": "Aktualisiere deine Zahlungsmethode, damit dein Zugang nicht unterbrochen wird.",
     "subjectUrgent": "Letzte Warnung: Dein Zugang zu TimeTrack wird bald gesperrt",
-    "subjectWarning": "Erinnerung: Deine Zahlung an TimeTrack steht noch aus"
+    "subjectWarning": "Erinnerung: Deine Zahlung an TimeTrack steht noch aus",
+    "previewCardUpdate": "Aktualisiere deine Karte, um {brand} weiter zu nutzen",
+    "headingCardUpdate": "Aktualisiere deine Zahlungskarte",
+    "bodyCardUpdate": "Deine Zahlung für {brand} steht noch aus. Falls deine Karte abgelaufen oder gesperrt ist, kannst du sie hier aktualisieren. Deine Daten sind weiterhin in deinem Konto.",
+    "subjectCardUpdate": "Aktualisiere deine Zahlungskarte für {brand}"
   },
   "trial": {
     "whenToday": "heute",
@@ -155,13 +159,11 @@
   "renewed": {
     "subject": "Ihr Stundenpaket \"{name}\" wurde verlängert",
     "body": "Guten Tag {client},\n\nIhr Stundenpaket \"{name}\" bei {sender} wurde verlängert. Ein neuer Zeitraum mit frischen Stunden steht bereit.",
-    "portal": "Verfolgen Sie Ihr Restguthaben im Portal: {url}",
-    "signoff": "Mit freundlichen Grüßen\n{sender}\n\nGesendet über TimeTrack",
     "fallbackSender": "Ihr Freelancer"
   },
   "renewalRequest": {
     "subject": "Verlängerungsanfrage: \"{name}\"",
-    "body": "Hallo {name},\n\nEin Kunde hat über das Portal die Verlängerung des Stundenpakets \"{package}\" angefragt.\n\nMit einem Klick freigeben: {url}\n\nTimeTrack"
+    "body": "Hallo {name},\n\nEin Kunde hat über das Portal die Verlängerung des Stundenpakets \"{package}\" angefragt."
   },
   "pause": {
     "preview": "Wir haben deine Pausenanfrage erhalten",

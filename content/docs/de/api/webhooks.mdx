@@ -83,6 +83,7 @@ Header, die bei jeder Zustellung mitgesendet werden:
 | `X-Webhook-Signature` | Hex-HMAC-SHA256 des rohen Anfrage-Bodys |
 | `X-Webhook-Event` | Der Ereignistyp |
 | `X-Webhook-Timestamp` | Derselbe Wert wie `timestamp` im Body |
+| `X-Webhook-Delivery-Id` | Eindeutige ID der Zustellung, bei jedem Versuch dieselbe |
 | `X-Webhook-Delivery-Attempt` | 1 für den ersten Versuch, dann 2, 3, ... |
 | `User-Agent` | `TimeTrack-Webhooks/1.0` |
 
@@ -124,7 +125,7 @@ Die Signatur schützt nicht vor Replays. Wenn das für dich wichtig ist, weise z
 
 ## Wiederholungen und Deaktivierung
 
-Der erste Versuch erfolgt direkt nach dem Ereignis. Schlägt er fehl, wird die Zustellung als `pending_retry` markiert, und ein Cron-Job (`/api/cron/webhook-retry`, alle 5 Minuten im mitgelieferten Cron-Container) wiederholt sie, bis `retryCount` Versuche unternommen wurden, und markiert sie dann als `failed`. Es gibt kein exponentielles Backoff, eine Wiederholung wartet also auf den nächsten Cron-Lauf.
+Der erste Versuch erfolgt direkt nach dem Ereignis. Schlägt er fehl, wird die Zustellung als `pending_retry` markiert, und ein Cron-Job (`/api/cron/webhook-retry`, alle 5 Minuten im mitgelieferten Cron-Container) wiederholt sie, bis `retryCount` Versuche unternommen wurden, und markiert sie dann als `failed`. Die Wartezeit vor jeder Wiederholung wächst: mindestens 1 Minute, dann 5 Minuten, 30 Minuten, 2 Stunden und 6 Stunden.
 
 Nach 10 aufeinanderfolgenden fehlgeschlagenen ersten Versuchen wird ein Webhook automatisch deaktiviert (`isActive` wird `false`, mit einer Begründung). Aktiviere ihn mit `PATCH /webhooks/{id}` und `{"isActive": true}` wieder; das setzt auch den Fehlerzähler zurück. Ein täglicher Job entfernt alte Zustellprotokolle: erfolgreiche nach 30 Tagen, fehlgeschlagene nach 90.
 

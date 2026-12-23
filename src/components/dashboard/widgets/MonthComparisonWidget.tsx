@@ -4,11 +4,15 @@ import { ArrowDown, ArrowUp, CalendarRange } from "lucide-react";
 import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
 import { InlineSpinner } from "@/components/ui/LoadingScreen";
+import { useReportPreview } from "@/hooks/useReportPreview";
 import { toIntlLocale } from "@/i18n/format-locale";
 import { BRAND_LIGHT } from "@/lib/brand/tokens";
-import { formatCurrency, toLocalDateStr } from "@/lib/format";
+import {
+  formatCurrency,
+  formatDecimalHours,
+  toLocalDateStr,
+} from "@/lib/format";
 import type { ReportTemplateConfig } from "@/lib/reports/config-schema";
-import { trpc } from "@/providers/trpc-provider";
 import { DashboardWidget } from "../DashboardWidget";
 
 function formatMonthLabel(dateStr: string, locale: string): string {
@@ -87,31 +91,29 @@ export function MonthComparisonWidget() {
   const prevStartStr = toLocalDateStr(prevStart);
   const prevEndStr = toLocalDateStr(prevEnd);
 
-  const { data: currentData, isLoading: currentLoading } =
-    trpc.reports.getReportData.useQuery({
-      config: {
-        ...BASE_CONFIG,
-        filters: {
-          ...BASE_FILTERS,
-          dateRange: "custom",
-          customStart: startDate,
-          customEnd: endDate,
-        },
+  const { data: currentData, isLoading: currentLoading } = useReportPreview({
+    config: {
+      ...BASE_CONFIG,
+      filters: {
+        ...BASE_FILTERS,
+        dateRange: "custom",
+        customStart: startDate,
+        customEnd: endDate,
       },
-    });
+    },
+  });
 
-  const { data: previousData, isLoading: previousLoading } =
-    trpc.reports.getReportData.useQuery({
-      config: {
-        ...BASE_CONFIG,
-        filters: {
-          ...BASE_FILTERS,
-          dateRange: "custom",
-          customStart: prevStartStr,
-          customEnd: prevEndStr,
-        },
+  const { data: previousData, isLoading: previousLoading } = useReportPreview({
+    config: {
+      ...BASE_CONFIG,
+      filters: {
+        ...BASE_FILTERS,
+        dateRange: "custom",
+        customStart: prevStartStr,
+        customEnd: prevEndStr,
       },
-    });
+    },
+  });
 
   const isLoading = currentLoading || previousLoading;
 
@@ -136,7 +138,8 @@ export function MonthComparisonWidget() {
       label: t("hours"),
       current: currentData.aggregates.summary.totalHours,
       previous: previousData.aggregates.summary.totalHours,
-      format: (v: number) => t("hoursValue", { value: v.toFixed(1) }),
+      format: (v: number) =>
+        t("hoursValue", { value: formatDecimalHours(v, { decimals: 1 }) }),
     },
     {
       label: t("revenue"),
@@ -171,9 +174,7 @@ export function MonthComparisonWidget() {
           <span className="inline-flex items-center rounded-full bg-brand-100 dark:bg-tt-gran-lys px-2.5 py-0.5 text-xs font-medium text-brand-700 dark:text-brand-300 capitalize">
             {currentLabel}
           </span>
-          <span className="text-xs text-gray-400 dark:text-gray-500">
-            {t("vs")}
-          </span>
+          <span className="text-xs text-tt-graa">{t("vs")}</span>
           <span className="inline-flex items-center rounded-full bg-gray-100 dark:bg-gray-800 px-2.5 py-0.5 text-xs font-medium text-gray-600 dark:text-gray-400 capitalize">
             {previousLabel}
           </span>
@@ -193,7 +194,7 @@ export function MonthComparisonWidget() {
                     <span
                       className={`inline-flex items-center gap-0.5 text-xs font-medium ${
                         change.positive
-                          ? "text-green-600 dark:text-green-400"
+                          ? "text-green-700 dark:text-green-400"
                           : "text-red-600 dark:text-red-400"
                       }`}
                     >
@@ -205,16 +206,14 @@ export function MonthComparisonWidget() {
                       {change.pct}%
                     </span>
                   ) : (
-                    <span className="text-xs text-gray-400 dark:text-gray-500">
-                      –
-                    </span>
+                    <span className="text-xs text-tt-graa">–</span>
                   )}
                 </div>
                 <div className="flex items-baseline gap-2">
                   <span className="text-sm font-bold text-gray-900 dark:text-white">
                     {metric.format(metric.current)}
                   </span>
-                  <span className="text-xs text-gray-400 dark:text-gray-500">
+                  <span className="text-xs text-tt-graa">
                     {t("vsValue", { value: metric.format(metric.previous) })}
                   </span>
                 </div>

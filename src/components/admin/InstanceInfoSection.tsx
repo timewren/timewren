@@ -1,6 +1,6 @@
 "use client";
 
-import { CheckCircle2, MinusCircle, Server } from "lucide-react";
+import { CheckCircle2, MinusCircle, Server, TriangleAlert } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { trpc } from "@/providers/trpc-provider";
 import { InstanceOperations } from "./InstanceOperations";
@@ -38,6 +38,15 @@ export function InstanceInfoSection() {
           </div>
         </div>
       </div>
+      {data?.encryptionKeyValid === false && (
+        <p
+          role="alert"
+          className="flex items-start gap-2 border-b border-amber-200 bg-amber-50 px-6 py-3 text-sm text-amber-900"
+        >
+          <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0" />
+          {t("encryptionKeyInvalid")}
+        </p>
+      )}
       <dl className="grid grid-cols-1 gap-x-6 gap-y-3 px-6 py-5 text-sm sm:grid-cols-2">
         <div className="flex items-center justify-between gap-3">
           <dt className="text-gray-600">{t("version")}</dt>

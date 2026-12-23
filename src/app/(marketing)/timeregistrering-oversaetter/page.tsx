@@ -9,6 +9,7 @@ export const metadata: Metadata = {
     "Timeregistrering til freelanceoversættere: track tid pr. opgave, regn din reelle timepris bag ordprisen ud, og fakturér også revisionerne. Gratis at starte.",
   alternates: { canonical: "/timeregistrering-oversaetter" },
   openGraph: {
+    images: ["/opengraph-image"],
     title: "Timeregistrering for oversættere: kend timeprisen bag ordprisen",
     description:
       "Timeregistrering til freelanceoversættere: track tid pr. opgave, regn din reelle timepris bag ordprisen ud, og fakturér også revisionerne. Gratis at starte.",

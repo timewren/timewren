@@ -29,7 +29,9 @@
     "ratePerHour": "{rate} DKK/h",
     "pauseTimer": "Pause timer",
     "startTimer": "Start timer",
-    "stopTimer": "Stop timer"
+    "stopTimer": "Stop timer",
+    "stopOfflineExisting": "There is no connection to the server, so the timer was not stopped and nothing was saved. The time is kept here. Time for an existing entry can only be saved when the connection is back.",
+    "stopRejected": "The server could not stop the timer, and nothing was saved. The time is kept here."
   },
   "common": {
     "noDescription": "(No description)"
@@ -110,7 +112,8 @@
     "internal": "Internal projects",
     "noClients": "No clients found",
     "createClientFirst": "Create a client first",
-    "noResults": "No results for \"{query}\""
+    "noResults": "No results for \"{query}\"",
+    "typeToCreate": "Type the client’s name in the search field to create it."
   },
   "autocomplete": {
     "placeholder": "What are you working on?",
@@ -199,7 +202,15 @@
     "markTaskDone": "Mark the task as done",
     "saveForLater": "Save for later",
     "done": "Done",
-    "donePrepaid": "Done & prepaid package"
+    "donePrepaid": "Done & prepaid package",
+    "firstClient": "Who was it for? (optional)",
+    "firstClientHint": "Type the client’s name to create the client. You can also save it without a client as internal time.",
+    "longSession": {
+      "startedAt": "The timer started {time}. Did you forget to stop it?",
+      "endTime": "End time",
+      "help": "Change it if you stopped earlier. The time is recalculated right away.",
+      "blocked": "Pick an end time after the start that keeps the time under 24 hours."
+    }
   },
   "enhancements": {
     "awayMin": "{minutes} min",
@@ -292,6 +303,18 @@
     "moreOptions": "More options",
     "resetTitle": "Reset timer",
     "resetDescription": "Are you sure you want to reset the timer? The time will not be saved.",
-    "resetConfirm": "Reset"
+    "resetConfirm": "Reset",
+    "stopOfflineExisting": "There is no connection to the server, so the timer was not stopped and nothing was saved. The time is kept here. Time for an existing entry can only be saved when the connection is back.",
+    "stopRejected": "The server could not stop the timer, and nothing was saved. The time is kept here."
+  },
+  "pausedStart": {
+    "title": "You have a paused timer",
+    "description": "It holds {time} that has not been saved yet. The new timer has not started.",
+    "descriptionNamed": "It holds {time} on {name} that has not been saved yet. The new timer has not started.",
+    "save": "Save the time and start the new timer",
+    "continue": "Continue the paused timer",
+    "discard": "Discard the time and start the new timer",
+    "continued": "The paused timer is running again",
+    "discardFailed": "The paused time was not discarded because the server did not confirm it. The time is kept, and the new timer has not started."
   }
 }

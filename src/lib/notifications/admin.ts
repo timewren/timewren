@@ -8,6 +8,7 @@ import { getRecipientLocale } from "@/lib/email/recipient-locale";
 import { resolveOutgoingLocale } from "@/lib/email/request-locale";
 import { isUndeliverableAddress } from "@/lib/email/undeliverable";
 import { isTestAccountEmail } from "@/lib/test-accounts";
+import { redactText } from "@/lib/utils/redact-error";
 import { assertDiscordWebhookUrl } from "./discord-webhook-url";
 
 /** Events whose `userEmail` is whoever wrote in, not an account owner. */
@@ -16,6 +17,26 @@ const EXTERNAL_SENDER_EVENTS = new Set<AdminEventType>([
   "feedback_received",
   "beta_tester_signup",
 ]);
+
+/**
+ * Technical events whose reason is written by the system (ids, seat counts,
+ * provider errors). Every other reason can quote a person and stays out of
+ * Discord.
+ */
+const TECHNICAL_REASON_EVENTS = new Set<AdminEventType>([
+  "webhook_rejected",
+  "seat_drift",
+  "subscription_duplicate",
+  "subscription_mismatch",
+]);
+
+/** The admin page for an event that has no user to link to. */
+const ADMIN_PAGES: Partial<Record<AdminEventType, string>> = {
+  feedback_received: "/admin/feedback",
+  support_ticket: "/admin/support",
+  beta_tester_signup: "/admin/beta-signups",
+  webhook_rejected: "/admin/webhooks",
+};
 
 // ── Types ──────────────────────────────────────────────────────────
 
@@ -32,6 +53,7 @@ export type AdminEventType =
   | "churn_risk"
   | "feedback_received"
   | "subscription_duplicate"
+  | "subscription_mismatch"
   | "beta_tester_signup";
 
 export interface AdminEventData {
@@ -44,6 +66,10 @@ export interface AdminEventData {
   daysLeft?: number;
   reason?: string;
   feedbackType?: string;
+  reportNumber?: string;
+  appVersion?: string;
+  /** Linket i beskeden; standard er brugerens admin-side */
+  link?: string;
 }
 
 // ── Settings cache (5 min TTL) ─────────────────────────────────────
@@ -149,6 +175,11 @@ const EVENT_CONFIG: Record<AdminEventType, EventConfig> = {
     color: 0xef4444, // Red
     supportsEmail: false, // Discord only
   },
+  subscription_mismatch: {
+    emoji: "\u{1F50D}",
+    color: 0xef4444, // Red
+    supportsEmail: false, // Discord only
+  },
   feedback_received: {
     emoji: "\u{1F4AC}",
     color: 0x8b5cf6, // Purple
@@ -191,10 +222,6 @@ export async function notifyAdmin(
 
     const config = EVENT_CONFIG[event];
     const appUrl = getAppUrl();
-    const userLink = data.userId
-      ? `${appUrl}/admin/users/${data.userId}`
-      : undefined;
-
     const timestamp = new Date().toISOString();
 
     // Teksterne følger første mailmodtagers sprog (admin), ellers dansk.
@@ -210,28 +237,39 @@ export async function notifyAdmin(
     const t = mailT("notifications", locale);
     const eventTitle = t(`admin.ev.${event}`);
 
-    // Build description
+    // Discord is a US service outside the account deletion: no name, address
+    // or text written by a person. The details are behind the admin link.
+    const adminLink = `${appUrl}${
+      ADMIN_PAGES[event] ??
+      (data.userId ? `/admin/users/${data.userId}` : "/admin")
+    }`;
     const descriptionParts: string[] = [];
-    if (data.userName)
-      descriptionParts.push(`**${t("admin.fieldName")}:** ${data.userName}`);
-    if (data.userEmail)
-      descriptionParts.push(`**${t("admin.fieldEmail")}:** ${data.userEmail}`);
     if (data.planName)
       descriptionParts.push(`**${t("admin.fieldPlan")}:** ${data.planName}`);
     if (data.feedbackType)
       descriptionParts.push(
         `**${t("admin.fieldType")}:** ${data.feedbackType}`,
       );
+    if (data.reportNumber)
+      descriptionParts.push(
+        `**${t("admin.fieldReport")}:** ${data.reportNumber}`,
+      );
+    if (data.appVersion)
+      descriptionParts.push(
+        `**${t("admin.fieldVersion")}:** ${data.appVersion}`,
+      );
     if (data.daysLeft !== undefined)
       descriptionParts.push(
         `**${t("admin.fieldDaysLeft")}:** ${data.daysLeft}`,
       );
-    if (data.reason)
-      descriptionParts.push(`**${t("admin.fieldReason")}:** ${data.reason}`);
+    if (data.reason && TECHNICAL_REASON_EVENTS.has(event))
+      descriptionParts.push(
+        `**${t("admin.fieldReason")}:** ${redactText(data.reason)}`,
+      );
     descriptionParts.push(
       `**${t("admin.fieldTime")}:** ${new Date().toLocaleString(toIntlLocale(locale), { timeZone: "Europe/Copenhagen" })}`,
     );
-    if (userLink) descriptionParts.push(`[${t("admin.seeUser")}](${userLink})`);
+    descriptionParts.push(data.link ?? adminLink);
 
     const description = descriptionParts.join("\n");
 
@@ -247,7 +285,7 @@ export async function notifyAdmin(
           title: `${config.emoji} ${eventTitle}`,
           description,
           color: config.color,
-          url: userLink,
+          url: data.link ?? adminLink,
           timestamp,
         });
       } catch (err) {
@@ -274,7 +312,11 @@ export async function notifyAdmin(
               planName: data.planName,
               daysLeft: data.daysLeft,
               reason: data.reason,
-              userLink,
+              userLink:
+                data.link ??
+                (data.userId
+                  ? `${appUrl}/admin/users/${data.userId}`
+                  : undefined),
             });
           }
         } catch (err) {

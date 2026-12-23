@@ -1,6 +1,16 @@
 import type { MetadataRoute } from "next";
 import { getMarketingUrl } from "@/lib/config";
-import { seoPagePaths } from "@/lib/marketing/arbejdsdage-seo";
+import {
+  HELLIGDAGE_YEARS,
+  holidayPath,
+  seoPagePaths,
+} from "@/lib/marketing/arbejdsdage-seo";
+import { BLOG_POSTS } from "@/lib/marketing/blog-posts";
+import {
+  DECEMBER_REWRITE_UPDATED,
+  HELLIGDAGE_UPDATED,
+  LOVKRAV_UPDATED,
+} from "@/lib/marketing/content-dates";
 import { seoTools } from "@/lib/marketing/seo-tools";
 import { isMarketingEnabled } from "@/lib/marketing-guard";
 
@@ -10,12 +20,13 @@ export default function sitemap(): MetadataRoute.Sitemap {
 
   // Sitemap always points at the marketing host (timetrack.dk).
   const baseUrl = getMarketingUrl();
-  const now = new Date();
 
   const urls: Array<{
     path: string;
     changeFrequency?: MetadataRoute.Sitemap[number]["changeFrequency"];
     priority?: number;
+    /** Sidst ændret; udelades, når datoen ikke kendes. */
+    updated?: string;
   }> = [
     { path: "/", changeFrequency: "weekly", priority: 1 },
 
@@ -34,7 +45,12 @@ export default function sitemap(): MetadataRoute.Sitemap {
 
     // Core SEO pages
     { path: "/timeregistrering", changeFrequency: "monthly", priority: 0.9 },
-    { path: "/tidsregistrering", changeFrequency: "monthly", priority: 0.85 },
+    {
+      path: "/tidsregistrering",
+      updated: DECEMBER_REWRITE_UPDATED,
+      changeFrequency: "monthly",
+      priority: 0.85,
+    },
     {
       path: "/tidsregistrering-software",
       changeFrequency: "monthly",
@@ -66,11 +82,6 @@ export default function sitemap(): MetadataRoute.Sitemap {
       changeFrequency: "monthly",
       priority: 0.75,
     },
-    {
-      path: "/konsulent-timeregistrering",
-      changeFrequency: "monthly",
-      priority: 0.75,
-    },
     { path: "/crm-freelancer", changeFrequency: "monthly", priority: 0.75 },
     {
       path: "/timeregistrering-fotograf",
@@ -84,6 +95,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     },
     {
       path: "/timeregistrering-konsulent",
+      updated: DECEMBER_REWRITE_UPDATED,
       changeFrequency: "monthly",
       priority: 0.7,
     },
@@ -108,6 +120,11 @@ export default function sitemap(): MetadataRoute.Sitemap {
       priority: 0.7,
     },
     {
+      path: "/haandvaerker",
+      changeFrequency: "monthly",
+      priority: 0.8,
+    },
+    {
       path: "/timeregistrering-haandvaerker",
       changeFrequency: "monthly",
       priority: 0.7,
@@ -116,6 +133,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
       path: "/tidsregistrering-lovkrav",
       changeFrequency: "monthly",
       priority: 0.8,
+      updated: LOVKRAV_UPDATED,
     },
     {
       path: "/fakturering-freelancer",
@@ -131,6 +149,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { path: "/integrations", changeFrequency: "monthly", priority: 0.7 },
     {
       path: "/integrations/economic",
+      updated: DECEMBER_REWRITE_UPDATED,
       changeFrequency: "monthly",
       priority: 0.65,
     },
@@ -142,6 +161,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
       priority: 0.6,
     },
     { path: "/integrations/ai", changeFrequency: "monthly", priority: 0.7 },
+    { path: "/integrations/mcp", changeFrequency: "monthly", priority: 0.7 },
     { path: "/billy", changeFrequency: "monthly", priority: 0.75 },
     { path: "/dinero", changeFrequency: "monthly", priority: 0.75 },
     {
@@ -162,12 +182,16 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { path: "/browser-extension", changeFrequency: "monthly", priority: 0.6 },
     {
       path: "/timeregistrering-app",
+      updated: DECEMBER_REWRITE_UPDATED,
       changeFrequency: "monthly",
       priority: 0.65,
     },
-    { path: "/timetracking", changeFrequency: "monthly", priority: 0.6 },
-    { path: "/time-tracking", changeFrequency: "monthly", priority: 0.6 },
-    { path: "/time-tracking-app", changeFrequency: "monthly", priority: 0.6 },
+    {
+      path: "/time-tracking",
+      updated: DECEMBER_REWRITE_UPDATED,
+      changeFrequency: "monthly",
+      priority: 0.6,
+    },
 
     // Free tools
     ...Object.values(seoTools).map(({ slug }) => ({
@@ -211,6 +235,12 @@ export default function sitemap(): MetadataRoute.Sitemap {
       changeFrequency: "monthly",
       priority: 0.8,
     },
+    ...HELLIGDAGE_YEARS.map((year) => ({
+      path: holidayPath(year),
+      changeFrequency: "yearly" as const,
+      priority: 0.7,
+      updated: HELLIGDAGE_UPDATED,
+    })),
     // Programmatiske sider: hub, år, måneder og arbejdstimer pr. år
     ...seoPagePaths().map((path) => ({
       path,
@@ -275,7 +305,12 @@ export default function sitemap(): MetadataRoute.Sitemap {
       changeFrequency: "monthly",
       priority: 0.6,
     },
-    { path: "/e-conomic", changeFrequency: "monthly", priority: 0.7 },
+    {
+      path: "/e-conomic",
+      updated: DECEMBER_REWRITE_UPDATED,
+      changeFrequency: "monthly",
+      priority: 0.7,
+    },
 
     // Blog
     { path: "/blog", changeFrequency: "weekly", priority: 0.7 },
@@ -382,7 +417,6 @@ export default function sitemap(): MetadataRoute.Sitemap {
 
     // Hygiene
     { path: "/sitemap-html", changeFrequency: "yearly", priority: 0.2 },
-    { path: "/llms.txt", changeFrequency: "monthly", priority: 0.1 },
 
     // Legal
     { path: "/privacy", changeFrequency: "yearly", priority: 0.2 },
@@ -392,10 +426,19 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { path: "/gdpr", changeFrequency: "yearly", priority: 0.2 },
   ];
 
-  return urls.map(({ path, changeFrequency, priority }) => ({
-    url: path === "/" ? baseUrl : `${baseUrl}${path}`,
-    lastModified: now,
-    changeFrequency,
-    priority,
-  }));
+  // Blogindlæg og blogoversigten tager datoen fra blog-posts.ts.
+  const blogDates = new Map(
+    BLOG_POSTS.map((p) => [`/blog/${p.slug}`, p.updated ?? p.date]),
+  );
+  blogDates.set("/blog", [...blogDates.values()].sort().at(-1) ?? "");
+
+  return urls.map(({ path, changeFrequency, priority, updated }) => {
+    const lastModified = updated ?? blogDates.get(path);
+    return {
+      url: path === "/" ? baseUrl : `${baseUrl}${path}`,
+      ...(lastModified ? { lastModified } : {}),
+      changeFrequency,
+      priority,
+    };
+  });
 }

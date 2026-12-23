@@ -4,9 +4,10 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { useFocusTrap } from "@/hooks/useFocusTrap";
 import { useModules } from "@/hooks/useModules";
+import { useProjectListSummary } from "@/hooks/useProjectListSummary";
+import { formatDuration } from "@/lib/format";
 import { trpc } from "@/providers/trpc-provider";
 import type { ClientMatch, TimeBlock } from "../types";
-import { formatDuration } from "../utils/calendar-math";
 
 export function BulkRegistrationModal({
   unregisteredPastEvents,
@@ -24,7 +25,7 @@ export function BulkRegistrationModal({
   const { data: allClients } = trpc.clients.list.useQuery(undefined, {
     enabled: !modulesPlaceholder && isModuleEnabled("clients"),
   });
-  const { data: allProjects } = trpc.projects.list.useQuery(undefined, {
+  const { data: allProjects } = useProjectListSummary({
     enabled: !modulesPlaceholder && isModuleEnabled("projects"),
   });
   const [clientOverrides, setClientOverrides] = useState<
@@ -42,8 +43,8 @@ export function BulkRegistrationModal({
 
   const createEntry = trpc.calendar.createTimeEntryFromEvent.useMutation({
     onSuccess: () => {
-      utils.calendar.getEvents.invalidate();
-      utils.time.list.invalidate();
+      void utils.calendar.getEvents.invalidate();
+      void utils.time.list.invalidate();
     },
     onError: (err) => toast.error(err.message),
   });
@@ -212,9 +213,9 @@ export function BulkRegistrationModal({
                   <span className="ml-2 text-xs text-gray-500">
                     {t("bulk.summary", {
                       count: group.events.length,
-                      duration: formatDuration(group.totalMinutes, {
-                        hour: t("units.hour"),
-                        minute: t("units.minute"),
+                      duration: formatDuration(group.totalMinutes / 60, {
+                        h: t("units.hour"),
+                        min: t("units.minute"),
                       }),
                     })}
                   </span>
@@ -338,7 +339,7 @@ export function BulkRegistrationModal({
             type="button"
             onClick={handleConfirm}
             disabled={!canConfirm || processing}
-            className="inline-flex items-center gap-1.5 rounded-md bg-green-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-green-700 disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 rounded-md bg-tt-gran px-3 py-1.5 text-xs font-medium text-tt-paa-gran hover:bg-tt-gran-moerk disabled:opacity-50"
           >
             {processing ? (
               <>

@@ -141,12 +141,10 @@
   "renewed": {
     "subject": "Tuntipakettisi \"{name}\" on uusittu",
     "body": "Hei {client},\n\nTuntipakettisi \"{name}\" lähettäjällä {sender} on uusittu. Uusi jakso uusine tunteineen on valmiina.",
-    "portal": "Seuraa saldoa portaalissa: {url}",
-    "signoff": "Ystävällisin terveisin\n{sender}\n\nLähetetty palvelun TimeTrack kautta",
     "fallbackSender": "freelancerisi"
   },
   "renewalRequest": {
     "subject": "Uusimispyyntö: \"{name}\"",
-    "body": "Hei {name},\n\nAsiakas on pyytänyt portaalin kautta tuntipaketin \"{package}\" uusimista.\n\nHyväksy yhdellä klikkauksella: {url}\n\nTimeTrack"
+    "body": "Hei {name},\n\nAsiakas on pyytänyt portaalin kautta tuntipaketin \"{package}\" uusimista."
   }
 }

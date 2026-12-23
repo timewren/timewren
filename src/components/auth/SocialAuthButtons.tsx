@@ -2,14 +2,16 @@
 
 import { AlertCircle, Fingerprint, Loader2, Mail, Phone } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useEffect, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { useSignupChallenge } from "@/components/auth/SignupChallenge";
 import { useBrand } from "@/components/BrandContext";
 import { trackGoogleConversion } from "@/components/GoogleAds";
 import { translateAuthError } from "@/lib/auth/login-helpers";
 import { authClient } from "@/lib/auth-client";
 import { brand as buildBrand } from "@/lib/brand";
+import { timewrenLandingSource } from "@/lib/brands/timewren-landings";
 import { calculatorSource } from "@/lib/marketing/calculator-source";
+import { signupCallbackQuery } from "@/lib/marketing/signup-refs";
 import { trackSignup } from "@/lib/umami-events";
 
 export interface AuthProviders {
@@ -132,12 +134,15 @@ interface SocialAuthButtonsProps {
   onSuccess?: () => void;
   /** Plan der skal forvælges i onboardingen efter signup (?plan= på /dashboard). */
   planTier?: string;
+  /** Vises under knapperne, når der er mindst én at vise. */
+  divider?: ReactNode;
 }
 
 export function SocialAuthButtons({
   mode,
   onSuccess,
   planTier,
+  divider,
 }: SocialAuthButtonsProps) {
   const t = useTranslations("auth");
   const tSocial = useTranslations("auth.social");
@@ -201,14 +206,17 @@ export function SocialAuthButtons({
     try {
       if (mode === "register") trackSignup("signup_started", "oauth");
       const source =
-        mode === "register" ? calculatorSource(location.search) : undefined;
+        mode === "register"
+          ? (calculatorSource(location.search) ??
+            timewrenLandingSource(location))
+          : undefined;
       await authClient.signIn.social({
         provider,
         callbackURL: dashboardUrl,
         // Nye OAuth-brugere lander med ?signup=oauth så dashboardet kan
         // fyre signup-konverteringen (email-flowet fyrer på /register,
         // men OAuth-flowet ramte aldrig det kodepath).
-        newUserCallbackURL: `/dashboard?signup=oauth${planQuery ? `&${planQuery}` : ""}${source ? `&kilde=${source}` : ""}`,
+        newUserCallbackURL: `/dashboard?signup=oauth${planQuery ? `&${planQuery}` : ""}${source ? `&kilde=${source}` : ""}${mode === "register" ? signupCallbackQuery(location.search) : ""}`,
       });
     } catch (err) {
       setError(
@@ -379,286 +387,293 @@ export function SocialAuthButtons({
   if (providersLoading) {
     return (
       <div className="flex items-center justify-center py-6">
-        <Loader2 className="h-6 w-6 animate-spin text-brand-600 dark:text-brand-400" />
+        <Loader2 className="h-6 w-6 animate-spin text-tt-gran" />
       </div>
     );
   }
 
+  if (methods.length === 0 && !error) return null;
+
   return (
-    <div className="space-y-4">
-      {error && (
-        <div className="flex items-center gap-2 rounded-lg bg-red-50 dark:bg-red-900/20 p-3 text-sm text-red-800 dark:text-red-400">
-          <AlertCircle className="h-4 w-4 shrink-0" />
-          <p>{error}</p>
-        </div>
-      )}
-
-      {success && (
-        <div className="flex items-center gap-2 rounded-lg bg-green-50 dark:bg-green-900/20 p-3 text-sm text-green-800 dark:text-green-400">
-          <Mail className="h-4 w-4 shrink-0" />
-          <p>{success}</p>
-        </div>
-      )}
-
-      {/* OAuth Buttons - only show if any are available */}
-      {hasOAuthProviders && (
-        <div className="space-y-2">
-          {show("google") && (
-            <button
-              type="button"
-              onClick={() => handleOAuthSignIn("google")}
-              disabled={isLoading}
-              className="flex w-full items-center justify-center gap-3 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-4 py-3 text-sm font-medium text-gray-700 dark:text-gray-200 transition-colors hover:bg-gray-50 dark:hover:bg-gray-700 focus:outline-none focus:ring-2 focus:ring-brand-500 focus:ring-offset-2 dark:focus:ring-offset-gray-800 disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              <GoogleIcon className="h-5 w-5" />
-              {tSocial("continueWith", { provider: "Google" })}
-            </button>
-          )}
-
-          {show("microsoft") && (
-            <button
-              type="button"
-              onClick={() => handleOAuthSignIn("microsoft-entra-id")}
-              disabled={isLoading}
-              className="flex w-full items-center justify-center gap-3 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-4 py-3 text-sm font-medium text-gray-700 dark:text-gray-200 transition-colors hover:bg-gray-50 dark:hover:bg-gray-700 focus:outline-none focus:ring-2 focus:ring-brand-500 focus:ring-offset-2 dark:focus:ring-offset-gray-800 disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              <MicrosoftIcon className="h-5 w-5" />
-              {tSocial("continueWith", { provider: "Microsoft" })}
-            </button>
-          )}
-
-          {/* Sekundære udbydere side om side — sparer højde, især på mobil */}
-          {(show("github") || show("discord")) && (
-            <div
-              className={`grid gap-2 ${show("github") && show("discord") ? "grid-cols-2" : "grid-cols-1"}`}
-            >
-              {show("github") && (
-                <button
-                  type="button"
-                  onClick={() => handleOAuthSignIn("github")}
-                  disabled={isLoading}
-                  aria-label={tSocial("continueWith", { provider: "GitHub" })}
-                  className="flex w-full items-center justify-center gap-2 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-3 py-3 text-sm font-medium text-gray-700 dark:text-gray-200 transition-colors hover:bg-gray-50 dark:hover:bg-gray-700 focus:outline-none focus:ring-2 focus:ring-brand-500 focus:ring-offset-2 dark:focus:ring-offset-gray-800 disabled:cursor-not-allowed disabled:opacity-50"
-                >
-                  <GitHubIcon className="h-5 w-5" />
-                  GitHub
-                </button>
-              )}
-
-              {show("discord") && (
-                <button
-                  type="button"
-                  onClick={() => handleOAuthSignIn("discord")}
-                  disabled={isLoading}
-                  aria-label={tSocial("continueWith", { provider: "Discord" })}
-                  className="flex w-full items-center justify-center gap-2 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-3 py-3 text-sm font-medium text-gray-700 dark:text-gray-200 transition-colors hover:bg-gray-50 dark:hover:bg-gray-700 focus:outline-none focus:ring-2 focus:ring-brand-500 focus:ring-offset-2 dark:focus:ring-offset-gray-800 disabled:cursor-not-allowed disabled:opacity-50"
-                >
-                  <DiscordIcon className="h-5 w-5" />
-                  Discord
-                </button>
-              )}
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* Divider with alternative methods - only show if we have both OAuth and alternatives */}
-      {hasOAuthProviders && hasAlternativeMethods && (
-        <div className="relative">
-          <div className="absolute inset-0 flex items-center">
-            <div className="w-full border-t border-gray-300 dark:border-gray-600" />
+    <>
+      <div className="space-y-4">
+        {error && (
+          <div className="flex items-center gap-2 rounded-lg bg-red-50 dark:bg-red-900/20 p-3 text-sm text-red-800 dark:text-red-400">
+            <AlertCircle className="h-4 w-4 shrink-0" />
+            <p>{error}</p>
           </div>
-          <div className="relative flex justify-center text-sm">
-            <span className="bg-white dark:bg-gray-800 px-2 text-gray-500 dark:text-gray-400">
-              {tSocial("orUse")}
-            </span>
+        )}
+
+        {success && (
+          <div className="flex items-center gap-2 rounded-lg bg-green-50 dark:bg-green-900/20 p-3 text-sm text-green-800 dark:text-green-400">
+            <Mail className="h-4 w-4 shrink-0" />
+            <p>{success}</p>
           </div>
-        </div>
-      )}
+        )}
 
-      {/* Alternative Auth Methods - show if any are available */}
-      {hasAlternativeMethods && (
-        <div
-          className={`grid gap-2 ${
-            alternativeMethodCount === 1
-              ? "grid-cols-1"
-              : alternativeMethodCount === 2
-                ? "grid-cols-2"
-                : "grid-cols-3"
-          }`}
-        >
-          {showMagicLink && (
-            <button
-              type="button"
-              onClick={() =>
-                setActiveMethod(
-                  activeMethod === "magiclink" ? null : "magiclink",
-                )
-              }
-              className={`flex flex-col items-center justify-center gap-1 rounded-lg border px-3 py-3 text-xs font-medium transition-colors ${
-                activeMethod === "magiclink"
-                  ? "border-brand-500 bg-brand-50 dark:bg-tt-gran-lys text-brand-700 dark:text-brand-400"
-                  : "border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700"
-              }`}
-            >
-              <Mail className="h-5 w-5" />
-              {tSocial("emailLink")}
-            </button>
-          )}
-
-          {showPhone && (
-            <button
-              type="button"
-              onClick={() =>
-                setActiveMethod(activeMethod === "phone" ? null : "phone")
-              }
-              className={`flex flex-col items-center justify-center gap-1 rounded-lg border px-3 py-3 text-xs font-medium transition-colors ${
-                activeMethod === "phone"
-                  ? "border-brand-500 bg-brand-50 dark:bg-tt-gran-lys text-brand-700 dark:text-brand-400"
-                  : "border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700"
-              }`}
-            >
-              <Phone className="h-5 w-5" />
-              {tSocial("sms")}
-            </button>
-          )}
-
-          {showPasskey && (
-            <button
-              type="button"
-              onClick={handlePasskeySignIn}
-              disabled={isLoading}
-              className="flex flex-col items-center justify-center gap-1 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-3 py-3 text-xs font-medium text-gray-700 dark:text-gray-200 transition-colors hover:bg-gray-50 dark:hover:bg-gray-700 disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              <Fingerprint className="h-5 w-5" />
-              Passkey
-            </button>
-          )}
-        </div>
-      )}
-
-      {/* Magic Link Form */}
-      {activeMethod === "magiclink" && !magicLinkSent && (
-        <form onSubmit={handleMagicLink} className="space-y-3">
-          <div>
-            <label htmlFor="magic-email" className="sr-only">
-              {tSocial("emailLabel")}
-            </label>
-            <input
-              id="magic-email"
-              type="email"
-              value={magicLinkEmail}
-              onChange={(e) => setMagicLinkEmail(e.target.value)}
-              placeholder={tSocial("emailPlaceholder")}
-              required
-              className="block w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 px-4 py-3 text-gray-900 dark:text-gray-100 placeholder-gray-400 dark:placeholder-gray-500 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20"
-            />
-          </div>
-          {challenge.widget}
-          <button
-            type="submit"
-            disabled={isLoading || challenge.pending}
-            className="w-full rounded-lg bg-tt-gran px-4 py-3 font-medium text-tt-paa-gran transition-colors hover:bg-tt-gran-moerk focus:outline-none focus:ring-2 focus:ring-brand-500 focus:ring-offset-2 dark:focus:ring-offset-gray-800 disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            {isLoading ? (
-              <span className="flex items-center justify-center gap-2">
-                <Loader2 className="h-5 w-5 animate-spin" />
-                {tSocial("sending")}
-              </span>
-            ) : (
-              tSocial("sendLoginLink")
-            )}
-          </button>
-        </form>
-      )}
-
-      {/* Phone/SMS Form */}
-      {activeMethod === "phone" && (
-        <form
-          onSubmit={otpSent ? handleVerifyOTP : handleSendOTP}
-          className="space-y-3"
-        >
-          {!otpSent ? (
-            <>
-              <div>
-                <label htmlFor="phone" className="sr-only">
-                  {tSocial("phoneLabel")}
-                </label>
-                <input
-                  id="phone"
-                  type="tel"
-                  value={phoneNumber}
-                  onChange={(e) => setPhoneNumber(e.target.value)}
-                  placeholder="+45…"
-                  required
-                  className="block w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 px-4 py-3 text-gray-900 dark:text-gray-100 placeholder-gray-400 dark:placeholder-gray-500 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20"
-                />
-              </div>
-              <button
-                type="submit"
-                disabled={isLoading}
-                className="w-full rounded-lg bg-tt-gran px-4 py-3 font-medium text-tt-paa-gran transition-colors hover:bg-tt-gran-moerk focus:outline-none focus:ring-2 focus:ring-brand-500 focus:ring-offset-2 dark:focus:ring-offset-gray-800 disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                {isLoading ? (
-                  <span className="flex items-center justify-center gap-2">
-                    <Loader2 className="h-5 w-5 animate-spin" />
-                    {tSocial("sending")}
-                  </span>
-                ) : (
-                  tSocial("sendSmsCode")
-                )}
-              </button>
-            </>
-          ) : (
-            <>
-              <div>
-                <label htmlFor="otp" className="sr-only">
-                  {tSocial("codeLabel")}
-                </label>
-                <input
-                  id="otp"
-                  type="text"
-                  inputMode="numeric"
-                  pattern="[0-9]*"
-                  maxLength={6}
-                  value={otpCode}
-                  onChange={(e) =>
-                    setOtpCode(e.target.value.replace(/\D/g, ""))
-                  }
-                  placeholder="123456"
-                  required
-                  className="block w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 px-3 sm:px-4 py-3 text-center text-xl sm:text-2xl tracking-wider sm:tracking-widest text-gray-900 dark:text-gray-100 placeholder-gray-400 dark:placeholder-gray-500 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20"
-                />
-              </div>
-              <button
-                type="submit"
-                disabled={isLoading || otpCode.length !== 6}
-                className="w-full rounded-lg bg-tt-gran px-4 py-3 font-medium text-tt-paa-gran transition-colors hover:bg-tt-gran-moerk focus:outline-none focus:ring-2 focus:ring-brand-500 focus:ring-offset-2 dark:focus:ring-offset-gray-800 disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                {isLoading ? (
-                  <span className="flex items-center justify-center gap-2">
-                    <Loader2 className="h-5 w-5 animate-spin" />
-                    {tSocial("verifying")}
-                  </span>
-                ) : (
-                  tSocial("confirmCode")
-                )}
-              </button>
+        {/* OAuth Buttons - only show if any are available */}
+        {hasOAuthProviders && (
+          <div className="space-y-2">
+            {show("google") && (
               <button
                 type="button"
-                onClick={() => {
-                  setOtpSent(false);
-                  setOtpCode("");
-                  setSuccess("");
-                }}
-                className="w-full text-sm text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white"
+                onClick={() => handleOAuthSignIn("google")}
+                disabled={isLoading}
+                className="flex w-full items-center justify-center gap-3 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-4 py-3 text-sm font-medium text-gray-700 dark:text-gray-200 transition-colors hover:bg-gray-50 dark:hover:bg-gray-700 focus:outline-none focus:ring-2 focus:ring-brand-500 focus:ring-offset-2 dark:focus:ring-offset-gray-800 disabled:cursor-not-allowed disabled:opacity-50"
               >
-                {tSocial("sendNewCode")}
+                <GoogleIcon className="h-5 w-5" />
+                {tSocial("continueWith", { provider: "Google" })}
               </button>
-            </>
-          )}
-        </form>
-      )}
-    </div>
+            )}
+
+            {show("microsoft") && (
+              <button
+                type="button"
+                onClick={() => handleOAuthSignIn("microsoft-entra-id")}
+                disabled={isLoading}
+                className="flex w-full items-center justify-center gap-3 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-4 py-3 text-sm font-medium text-gray-700 dark:text-gray-200 transition-colors hover:bg-gray-50 dark:hover:bg-gray-700 focus:outline-none focus:ring-2 focus:ring-brand-500 focus:ring-offset-2 dark:focus:ring-offset-gray-800 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                <MicrosoftIcon className="h-5 w-5" />
+                {tSocial("continueWith", { provider: "Microsoft" })}
+              </button>
+            )}
+
+            {/* Sekundære udbydere side om side — sparer højde, især på mobil */}
+            {(show("github") || show("discord")) && (
+              <div
+                className={`grid gap-2 ${show("github") && show("discord") ? "grid-cols-2" : "grid-cols-1"}`}
+              >
+                {show("github") && (
+                  <button
+                    type="button"
+                    onClick={() => handleOAuthSignIn("github")}
+                    disabled={isLoading}
+                    aria-label={tSocial("continueWith", { provider: "GitHub" })}
+                    className="flex w-full items-center justify-center gap-2 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-3 py-3 text-sm font-medium text-gray-700 dark:text-gray-200 transition-colors hover:bg-gray-50 dark:hover:bg-gray-700 focus:outline-none focus:ring-2 focus:ring-brand-500 focus:ring-offset-2 dark:focus:ring-offset-gray-800 disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    <GitHubIcon className="h-5 w-5" />
+                    GitHub
+                  </button>
+                )}
+
+                {show("discord") && (
+                  <button
+                    type="button"
+                    onClick={() => handleOAuthSignIn("discord")}
+                    disabled={isLoading}
+                    aria-label={tSocial("continueWith", {
+                      provider: "Discord",
+                    })}
+                    className="flex w-full items-center justify-center gap-2 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-3 py-3 text-sm font-medium text-gray-700 dark:text-gray-200 transition-colors hover:bg-gray-50 dark:hover:bg-gray-700 focus:outline-none focus:ring-2 focus:ring-brand-500 focus:ring-offset-2 dark:focus:ring-offset-gray-800 disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    <DiscordIcon className="h-5 w-5" />
+                    Discord
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Divider with alternative methods - only show if we have both OAuth and alternatives */}
+        {hasOAuthProviders && hasAlternativeMethods && (
+          <div className="relative">
+            <div className="absolute inset-0 flex items-center">
+              <div className="w-full border-t border-gray-300 dark:border-gray-600" />
+            </div>
+            <div className="relative flex justify-center text-sm">
+              <span className="bg-white dark:bg-gray-800 px-2 text-gray-500 dark:text-gray-400">
+                {tSocial("orUse")}
+              </span>
+            </div>
+          </div>
+        )}
+
+        {/* Alternative Auth Methods - show if any are available */}
+        {hasAlternativeMethods && (
+          <div
+            className={`grid gap-2 ${
+              alternativeMethodCount === 1
+                ? "grid-cols-1"
+                : alternativeMethodCount === 2
+                  ? "grid-cols-2"
+                  : "grid-cols-3"
+            }`}
+          >
+            {showMagicLink && (
+              <button
+                type="button"
+                onClick={() =>
+                  setActiveMethod(
+                    activeMethod === "magiclink" ? null : "magiclink",
+                  )
+                }
+                className={`flex flex-col items-center justify-center gap-1 rounded-lg border px-3 py-3 text-xs font-medium transition-colors ${
+                  activeMethod === "magiclink"
+                    ? "border-brand-500 bg-brand-50 dark:bg-tt-gran-lys text-brand-700 dark:text-brand-400"
+                    : "border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700"
+                }`}
+              >
+                <Mail className="h-5 w-5" />
+                {tSocial("emailLink")}
+              </button>
+            )}
+
+            {showPhone && (
+              <button
+                type="button"
+                onClick={() =>
+                  setActiveMethod(activeMethod === "phone" ? null : "phone")
+                }
+                className={`flex flex-col items-center justify-center gap-1 rounded-lg border px-3 py-3 text-xs font-medium transition-colors ${
+                  activeMethod === "phone"
+                    ? "border-brand-500 bg-brand-50 dark:bg-tt-gran-lys text-brand-700 dark:text-brand-400"
+                    : "border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700"
+                }`}
+              >
+                <Phone className="h-5 w-5" />
+                {tSocial("sms")}
+              </button>
+            )}
+
+            {showPasskey && (
+              <button
+                type="button"
+                onClick={handlePasskeySignIn}
+                disabled={isLoading}
+                className="flex flex-col items-center justify-center gap-1 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-3 py-3 text-xs font-medium text-gray-700 dark:text-gray-200 transition-colors hover:bg-gray-50 dark:hover:bg-gray-700 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                <Fingerprint className="h-5 w-5" />
+                Passkey
+              </button>
+            )}
+          </div>
+        )}
+
+        {/* Magic Link Form */}
+        {activeMethod === "magiclink" && !magicLinkSent && (
+          <form onSubmit={handleMagicLink} className="space-y-3">
+            <div>
+              <label htmlFor="magic-email" className="sr-only">
+                {tSocial("emailLabel")}
+              </label>
+              <input
+                id="magic-email"
+                type="email"
+                value={magicLinkEmail}
+                onChange={(e) => setMagicLinkEmail(e.target.value)}
+                placeholder={tSocial("emailPlaceholder")}
+                required
+                className="block w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 px-4 py-3 text-gray-900 dark:text-gray-100 placeholder-gray-400 dark:placeholder-gray-500 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20"
+              />
+            </div>
+            {challenge.widget}
+            <button
+              type="submit"
+              disabled={isLoading || challenge.pending}
+              className="w-full rounded-lg bg-tt-gran px-4 py-3 font-medium text-tt-paa-gran transition-colors hover:bg-tt-gran-moerk focus:outline-none focus:ring-2 focus:ring-brand-500 focus:ring-offset-2 dark:focus:ring-offset-gray-800 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {isLoading ? (
+                <span className="flex items-center justify-center gap-2">
+                  <Loader2 className="h-5 w-5 animate-spin" />
+                  {tSocial("sending")}
+                </span>
+              ) : (
+                tSocial("sendLoginLink")
+              )}
+            </button>
+          </form>
+        )}
+
+        {/* Phone/SMS Form */}
+        {activeMethod === "phone" && (
+          <form
+            onSubmit={otpSent ? handleVerifyOTP : handleSendOTP}
+            className="space-y-3"
+          >
+            {!otpSent ? (
+              <>
+                <div>
+                  <label htmlFor="phone" className="sr-only">
+                    {tSocial("phoneLabel")}
+                  </label>
+                  <input
+                    id="phone"
+                    type="tel"
+                    value={phoneNumber}
+                    onChange={(e) => setPhoneNumber(e.target.value)}
+                    placeholder="+45…"
+                    required
+                    className="block w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 px-4 py-3 text-gray-900 dark:text-gray-100 placeholder-gray-400 dark:placeholder-gray-500 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20"
+                  />
+                </div>
+                <button
+                  type="submit"
+                  disabled={isLoading}
+                  className="w-full rounded-lg bg-tt-gran px-4 py-3 font-medium text-tt-paa-gran transition-colors hover:bg-tt-gran-moerk focus:outline-none focus:ring-2 focus:ring-brand-500 focus:ring-offset-2 dark:focus:ring-offset-gray-800 disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  {isLoading ? (
+                    <span className="flex items-center justify-center gap-2">
+                      <Loader2 className="h-5 w-5 animate-spin" />
+                      {tSocial("sending")}
+                    </span>
+                  ) : (
+                    tSocial("sendSmsCode")
+                  )}
+                </button>
+              </>
+            ) : (
+              <>
+                <div>
+                  <label htmlFor="otp" className="sr-only">
+                    {tSocial("codeLabel")}
+                  </label>
+                  <input
+                    id="otp"
+                    type="text"
+                    inputMode="numeric"
+                    pattern="[0-9]*"
+                    maxLength={6}
+                    value={otpCode}
+                    onChange={(e) =>
+                      setOtpCode(e.target.value.replace(/\D/g, ""))
+                    }
+                    placeholder="123456"
+                    required
+                    className="block w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 px-3 sm:px-4 py-3 text-center text-xl sm:text-2xl tracking-wider sm:tracking-widest text-gray-900 dark:text-gray-100 placeholder-gray-400 dark:placeholder-gray-500 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20"
+                  />
+                </div>
+                <button
+                  type="submit"
+                  disabled={isLoading || otpCode.length !== 6}
+                  className="w-full rounded-lg bg-tt-gran px-4 py-3 font-medium text-tt-paa-gran transition-colors hover:bg-tt-gran-moerk focus:outline-none focus:ring-2 focus:ring-brand-500 focus:ring-offset-2 dark:focus:ring-offset-gray-800 disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  {isLoading ? (
+                    <span className="flex items-center justify-center gap-2">
+                      <Loader2 className="h-5 w-5 animate-spin" />
+                      {tSocial("verifying")}
+                    </span>
+                  ) : (
+                    tSocial("confirmCode")
+                  )}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOtpSent(false);
+                    setOtpCode("");
+                    setSuccess("");
+                  }}
+                  className="w-full text-sm text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white"
+                >
+                  {tSocial("sendNewCode")}
+                </button>
+              </>
+            )}
+          </form>
+        )}
+      </div>
+      {methods.length > 0 && divider}
+    </>
   );
 }

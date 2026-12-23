@@ -47,7 +47,7 @@ export function useTaskDeleteUndo() {
   const restoreMutation = trpc.tasks.create.useMutation({
     onSuccess: () => {
       toast.success(sharedT("sharedLabels", "hooks.taskUndo.restored"));
-      utils.tasks.invalidate();
+      void utils.tasks.invalidate();
     },
     onError: (error) =>
       toast.error(

@@ -106,7 +106,7 @@ describe("SaveTimeEntryModal — kundevalg i dialogen (#937)", () => {
       ),
     );
 
-    const button = container.querySelector<HTMLButtonElement>(
+    const button = document.body.querySelector<HTMLButtonElement>(
       '[data-testid="vaelg-kunde"]',
     );
     expect(button).not.toBeNull();

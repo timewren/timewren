@@ -1,0 +1,683 @@
+{
+  "/for/freelancers": {
+    "heading": "Zeiterfassung für Freelancer",
+    "intro": "Du arbeitest an der neuen Website eines Kunden. Dann klingelt das Telefon, weil das Kontaktformular auf der alten Seite streikt. Welche Minuten gehören auf die Rechnung für die Website und welche ins Stundenkontingent für den Support? TimeWren ist eine Open-Source-Software zur Zeiterfassung für Freelancer. Du kannst sie in der EU hosten lassen oder auf deinem eigenen Server betreiben. Beim Speichern entscheidest du, wie du die Arbeit abrechnest.",
+    "sections": [
+      [
+        "Ein Kunde, zwei verschiedene Aufträge",
+        "Fang mit einem Kunden an, für den du regelmäßig arbeitest. Lege ein Projekt für die neue Website und ein zweites für den laufenden Support an. Hinterlege beim Kunden deinen üblichen Stundensatz. Hast du für die Website einen anderen Preis vereinbart, trägst du ihn direkt im Projekt ein. So bleiben beide Aufträge beim selben Kunden und du kannst sie bei der Abrechnung auseinanderhalten.",
+        "Lege anschließend die zehn Stunden an, die der Kunde im Voraus für den Support gekauft hat. Trage den vereinbarten Stundensatz und gegebenenfalls das Ablaufdatum ein. Das Stundenkontingent gehört zum Kunden. Das Projekt hilft dir, die Arbeiten zu ordnen. Allein der Projektname entscheidet aber noch nicht darüber, ob die Zeit vom Guthaben abgeht."
+      ],
+      [
+        "Halte den Wechsel gleich beim Anruf fest",
+        "Nehmen wir an, du hast vor dem Anruf 45 Minuten an der Website gearbeitet. Stoppe den Timer und ordne die Zeit dem Websiteprojekt zu. Schau vor dem Speichern nach, ob TimeWren das Supportkontingent vorschlägt. Falls ja, entferne die Auswahl für diesen Eintrag. Beschreibe kurz, was du erledigt hast, zum Beispiel „Produktgalerie für kleine Bildschirme angepasst“.",
+        "Starte jetzt einen neuen Timer für den Support. Sobald das Formular wieder funktioniert, speicherst du den Eintrag mit dem ausgewählten Kontingent. Halte in der Beschreibung fest, woran es lag und was du geprüft hast. Mit „Abgelaufene Zugangsdaten für das Formular ersetzt und Zustellung getestet“ kann der Kunde später etwas anfangen. Die Zugangsdaten selbst gehören natürlich nicht in die Notiz. Starte für die Website anschließend wieder einen eigenen Timer."
+      ],
+      [
+        "Wie viel Guthaben kostet ein kurzer Anruf?",
+        "Angenommen, das Gespräch und die Reparatur haben zusammen 18 Minuten gedauert. Wenn ihr pro angefangene Viertelstunde abrechnet, stellst du im Kontingent eine Einheit von 15 Minuten ein. Der Eintrag verbraucht zwei Einheiten, also 30 Minuten. Von den zehn Stunden bleiben neun Stunden und 30 Minuten übrig. In der Verbrauchsübersicht kannst du die Abbuchung mit dem ursprünglichen Zeiteintrag vergleichen.",
+        "TimeWren rundet jeden Eintrag einzeln auf. Zwei Gespräche von jeweils acht Minuten kosten bei dieser Vereinbarung zusammen 30 Minuten. Bei zwei Gesprächen von jeweils sechs Minuten sind es ebenfalls 30 Minuten. Ein einziges Gespräch von zwölf Minuten verbraucht dagegen nur 15 Minuten. Rechne dem Kunden vor dem Kauf ein solches Beispiel vor. So wisst ihr beide schon beim ersten Anruf, wie sich das Guthaben verändert."
+      ],
+      [
+        "Welcher Timer passt zu deinem Arbeitsalltag?",
+        "Arbeitest du hauptsächlich im Browser, findest du in der Erweiterung für Chrome und Firefox den Timer und die Reststunden direkt in der Symbolleiste. Hast du ein Gespräch unterwegs geführt, kannst du mit Alt+Shift+N nachträglich einen Eintrag anlegen. Wähle den Kunden und das Projekt aus, solange du die Einzelheiten noch im Kopf hast. Prüfe dabei gleich, ob der Anruf unter die Supportvereinbarung fällt.",
+        "Wenn du viel in Grafikprogrammen oder einer Entwicklungsumgebung arbeitest, kann die Desktop-App für Windows und macOS deine Aktivitäten lokal erfassen und einordnen. Sie funktioniert auch offline und synchronisiert die Zeiteinträge mit deinem Server. Schau dir damit zum Beispiel eine Lücke am Nachmittag an. Vielleicht war die Grafikdatei während der Mittagspause noch offen. Prüfe die Zeit, bevor du sie abrechnest."
+      ],
+      [
+        "Prüfe die Woche vor dem Rechnungsversand",
+        "Vergleiche am Freitag die Einträge der Woche mit deinem Kalender. Fehlt ein Telefonat? Ist eine Änderung schon im Festpreis enthalten? Versteht dein Kunde die Beschreibungen auch ohne Rückfrage? Hast du einen Supporteinsatz ohne Kontingent gespeichert, öffne das Kontingent und verknüpfe den noch nicht abgerechneten Eintrag damit. Prüfe vor dem Bestätigen, wie viel Guthaben danach übrig bleibt.",
+        "Erstelle anschließend eine Rechnung aus den erfassten Zeiten. TimeWren lässt Einträge aus dem Stundenkontingent aus, weil der Kunde dafür schon bezahlt hat. Im Beispiel sollten auf der Rechnung für die Website 45 Minuten für die Galerie stehen. Die Reparatur des Formulars gehört nur in die Verbrauchsübersicht. Wenn dich jemand aus deinem Team unterstützt hat, prüfe auch die individuellen Stundensätze, bevor du die Summe mit deiner Schätzung vergleichst."
+      ]
+    ],
+    "faq": [
+      [
+        "Was passiert bei mehreren Kontingenten für denselben Kunden?",
+        "TimeWren schlägt das passende Kontingent vor, das zuerst abläuft. Kontingente ohne Ablaufdatum kommen zuletzt. Bei gleichem Ablaufdatum hat der frühere Kauf Vorrang. Du kannst ein anderes Kontingent auswählen, wenn für die Aufgabe eine andere Vereinbarung gilt."
+      ],
+      [
+        "Kann mein Kunde die Reststunden selbst nachsehen?",
+        "Ja. Gib im Kundenportal den Zugriff auf Stundenkontingente frei und achte darauf, dass das betreffende Kontingent sichtbar ist. Der Kunde kann den Verbrauch prüfen und eine Verlängerung anfragen. Geldbeträge kannst du ausblenden, ohne die Stunden zu verbergen."
+      ],
+      [
+        "Lohnt sich ein eigener Server auch für Einzelpersonen?",
+        "Du kannst alle Funktionen kostenlos auf deinem eigenen Server nutzen. Rechne die Kosten für den Server und deine Zeit für Updates, Datensicherung und E-Mail-Konfiguration mit ein. Bei TimeWren Cloud übernimmt Mahope diese Aufgaben für dich."
+      ]
+    ]
+  },
+  "/for/consultants": {
+    "heading": "Zeiterfassung für Berater",
+    "intro": "Welchen Teil des Workshops am Freitag hat dein Kunde schon im Voraus bezahlt? In TimeWren behältst du Beratungsstunden, das offene Stundenkontingent und deine Rechnungen im Blick. Du kannst TimeWren Cloud mit Hosting in der EU nutzen oder die Open-Source-Software auf deinem eigenen Server betreiben.",
+    "sections": [
+      [
+        "Lege für jeden Auftrag ein eigenes Projekt an",
+        "Ein Kunde bucht bei dir jeden Monat zwölf Stunden Beratung. Diese Woche sollst du zusätzlich einen Workshop zu einem eigenen Stundensatz leiten. Lege für denselben Kunden zwei Projekte an, eines für die laufende Beratung und eines für den Workshop. Hinterlege beim Workshop den vereinbarten Stundensatz. Gib dem Stundenpaket für die zwölf Beratungsstunden einen Namen, den du beim Stoppen des Timers sofort erkennst.",
+        "Das Kontingent gehört zum Kunden. Deshalb kann es auch beim Workshop als Vorschlag auftauchen. Prüfe beim Speichern kurz die Auswahl. Für das Gespräch zur Monatsplanung wählst du das Paket aus. Die Vorbereitung des Workshops speicherst du ohne Paket. Anhand der beiden Projekte kannst du vor der Abrechnung prüfen, ob alle Einträge zum jeweiligen Auftrag passen."
+      ],
+      [
+        "Halte fest, was ihr im Gespräch geklärt habt",
+        "Starte zu Beginn des Gesprächs den Timer im Beratungsprojekt. Beschreibe beim Stoppen kurz das Ergebnis. Mit „Personalplanung geprüft und zwei Szenarien für Juni vereinbart“ kann die Buchhaltung des Kunden mehr anfangen als mit „Wöchentliche Besprechung“. Vertrauliche Zahlen bleiben im Arbeitsdokument. Im Zeiteintrag genügt ein kurzer Verweis auf die passende Fassung.",
+        "Für die Arbeit zwischen zwei Terminen kann die Desktop-App für Windows und macOS deine Aktivitäten lokal erfassen und zuordnen. Das geht auch ohne Internetverbindung. Sobald du wieder online bist, gleicht die App deine Zeiteinträge mit dem Server ab. Vergleiche am Abend die Zeiten mit deinem Kalender. Vielleicht war die geplante Stunde schon nach vierzig Minuten vorbei und du hast anschließend noch eine halbe Stunde am Protokoll gesessen."
+      ],
+      [
+        "Rechne eine kurze Beratung einmal durch",
+        "Angenommen, ihr habt eine Abrechnung in Viertelstunden vereinbart. Für ein Gespräch von zwanzig Minuten werden dreißig Minuten abgebucht. Für eine getrennt erfasste Prüfung von zehn Minuten kommen weitere fünfzehn hinzu. Das Kontingent sinkt damit um eine Dreiviertelstunde bei einer tatsächlichen Arbeitszeit von einer halben Stunde. TimeWren rundet jeden Eintrag einzeln auf die vereinbarte Einheit auf.",
+        "Besprich dieses Beispiel mit deinem Kunden vor der ersten Rechnung. Wenn ihr nach tatsächlichem Aufwand abrechnen wollt, lass das Feld für die Einheit leer. TimeWren rundet die Abbuchungen dann auf Hundertstelstunden. Bei einem laufenden Auftrag kannst du im Verlauf des Pakets anhand der verknüpften Zeiteinträge zeigen, wie sich das Guthaben verändert hat."
+      ],
+      [
+        "Kläre vorab, was bei einer Reststunde passiert",
+        "Auf dem Konto ist noch eine Stunde übrig. Dein Kunde bittet dich um eine Prüfung, für die du neunzig Minuten brauchst. In der Standardeinstellung lehnt TimeWren einen Eintrag ab, der das Guthaben übersteigt. Ihr könnt das Paket zunächst verlängern. Falls ihr die zusätzliche halbe Stunde mit dem nächsten Monat verrechnen wollt, erlaube die Überziehung. Bei der Verlängerung zieht TimeWren die halbe Stunde vom neuen Kontingent ab.",
+        "Möchte der Kunde eine gesonderte Rechnung, kannst du für diesen Fall die Abrechnung auf Rechnung einstellen. Damit werden die gesamten neunzig Minuten abrechenbar. Die letzte Stunde bleibt im Paket. Besprich diesen Unterschied mit der Person, die den Auftrag freigibt. Bei geringem Guthaben kannst du dich, deinen Kunden oder beide per E-Mail benachrichtigen lassen."
+      ],
+      [
+        "Prüfe die Abrechnung mit deinem Team",
+        "Bitte alle Beteiligten, ihre Zeiten für den Workshop zu prüfen, bevor du aus den Einträgen eine Rechnung erstellst. Achte auf Datum, Beschreibung und Stundensatz. Für einzelne Teammitglieder kannst du beim Projekt oder beim Kunden eigene Stundensätze hinterlegen. Diese haben Vorrang vor dem allgemeinen Projektsatz. Für eine Kollegin, die einen halben Tag dabei war, kann also ein anderer Satz gelten als für dich.",
+        "Stunden, die bereits vom Kontingent abgebucht wurden, erscheinen auf dieser Rechnung nicht. Taucht unter den offenen Stunden ein Beratungsgespräch auf, öffne das Stundenpaket und verknüpfe den noch nicht abgerechneten Eintrag damit. Prüfe vor dem Bestätigen die vorgeschlagene Abbuchung und den neuen Saldo. Vergleiche anschließend die Summe für den Workshop noch einmal mit dem Auftrag."
+      ],
+      [
+        "Bereite das Monatsgespräch vor",
+        "Gib deinem Kunden im Kundenportal Zugriff auf das Paket. So kann er den Verbrauch vor eurem Termin nachvollziehen. Du kannst Geldbeträge ausblenden, wenn die Projektleitung die Stunden prüft und der Einkauf für die Preise zuständig ist. Auch eine Verlängerung kann der Kunde im Portal anfragen.",
+        "Bei einer laufenden Vereinbarung kannst du die monatliche Verlängerung einrichten und entscheiden, ob Reststunden in den nächsten Monat übergehen. Bleiben von zwölf Stunden noch zwei übrig, stehen mit Übertrag im Folgemonat vierzehn Stunden zur Verfügung. Der Rechnungsentwurf umfasst die zwölf neuen Stunden. Prüfe vor dem Versand, ob die Bestellnummer des Kunden noch stimmt."
+      ]
+    ],
+    "faq": [
+      [
+        "Kann ich nach einer Preisanpassung Zeiten nachtragen?",
+        "Ja. Gib das Datum an, an dem du die Leistung erbracht hast. TimeWren verwendet den damals gültigen Satz. Der vereinbarte Preis für ein Stundenkontingent wird gesondert gespeichert."
+      ],
+      [
+        "Kann ein Kunde mehrere Stundenkontingente gleichzeitig haben?",
+        "Ja. Von den passenden Paketen schlägt TimeWren dasjenige vor, das zuerst abläuft. Beim Speichern kannst du ein anderes wählen. Gib den Paketen eindeutige Namen, wenn sie unterschiedliche Leistungen abdecken."
+      ],
+      [
+        "Was brauche ich für den Betrieb auf meinem eigenen Server?",
+        "Du kannst mit Docker Compose unter Linux starten. Plane Zeit für HTTPS, E-Mail, Datensicherung und Updates ein. Dir stehen dieselben Funktionen wie in der Cloud zur Verfügung, einschließlich Kundenportal, Stundenpaketen und Rechnungen."
+      ]
+    ]
+  },
+  "/for/agencies": {
+    "heading": "Zeiterfassung für Agenturen",
+    "intro": "Ein Designer und eine Entwicklerin arbeiten einen Vormittag lang für denselben Kunden. Die eine Leistung ist schon bezahlt, die andere gehört auf die nächste Rechnung. In TimeWren erfasst dein Team die Zeit je Projekt und ordnet sie beim Speichern dem passenden Stundenkontingent zu. Du kannst die Open-Source-Software in der EU hosten lassen oder auf deinem eigenen Server betreiben.",
+    "sections": [
+      [
+        "Für jeden Auftrag das passende Projekt anlegen",
+        "Ein Kunde kauft jeden Monat zwanzig Stunden für die Pflege seiner Website. Mitte April bestellt er zusätzlich eine Seite für eine Kampagne, die ihr separat abrechnet. Lege für diesen Kunden zwei Projekte an. Nenne sie zum Beispiel „Laufende Websitepflege“ und „Frühjahrskampagne“. Wer kurzfristig eine Aufgabe übernimmt, erkennt so schon bei der Auswahl im Timer, wohin die Stunden gehören.",
+        "Lege die im Voraus bezahlten Stunden für die Websitepflege als Kontingent beim Kunden an. Ein solches Guthaben kann Arbeit an mehreren Projekten abdecken. Anhand des Projektnamens allein kann TimeWren also nicht entscheiden, welche Leistung vertraglich vereinbart ist. Halte im Briefing ein konkretes Beispiel dafür fest, was ihr gesondert berechnet, etwa den Aufbau einer neuen Seite."
+      ],
+      [
+        "Wer braucht Einblick in die Abrechnung?",
+        "Lade die Beteiligten in eine gemeinsame Organisation ein. Jeder erfasst dort die eigene Arbeitszeit. Du entscheidest, wer die Zeiten der anderen, Stundensätze und Rechnungen sehen darf. Eine Entwicklerin braucht vielleicht nur Zugriff auf die Kunden, für die sie arbeitet. Wer die Monatsrechnung vorbereitet, muss dagegen die Leistungen des gesamten Teams für diesen Kunden prüfen können.",
+        "Kontrolliere vor der ersten Abrechnung an einem konkreten Auftrag, welcher Stundensatz gilt. Ein persönlicher Satz für das Projekt hat Vorrang vor dem persönlichen Satz für den Kunden und dem allgemeinen Satz der Person in der Organisation. Alle drei gehen dem Standardsatz des Projekts vor. Wenn ihr einen einheitlichen Stundensatz angeboten habt, prüfe beim Einstieg neuer Teammitglieder auch deren bisherige Einstellungen."
+      ],
+      [
+        "Bei der Übergabe die Stunden gleich zuordnen",
+        "Am Montag arbeitet der Designer anderthalb Stunden an der mobilen Navigation. Er stoppt den Timer im Browser, beschreibt die Änderung und bestätigt beim Speichern das Kontingent für die Websitepflege. Am Dienstag testet die Entwicklerin die Änderung zwei Stunden lang und wählt dasselbe Kontingent aus. Ohne weitere Buchungen oder Rundung bleiben sechzehneinhalb Stunden übrig. Im Verlauf kannst du beide Abbuchungen einzeln nachvollziehen.",
+        "Am Nachmittag beginnt die Entwicklerin mit der Kampagnenseite. Sie wechselt das Projekt und speichert die drei Stunden ohne Kontingent, auch wenn TimeWren das Guthaben für die Websitepflege vorschlägt. Mit einer Beschreibung wie „Anmeldeformular für die Kampagne gebaut und Eingaben geprüft“ kann die Projektleitung später leicht nachvollziehen, was auf die Rechnung gehört."
+      ],
+      [
+        "Vor der nächsten Zusage das Guthaben prüfen",
+        "Gegen Ende des Monats sind noch vier Stunden übrig. Bei einem Kontingent von zwanzig Stunden ist damit die voreingestellte Warnschwelle erreicht. Die Benachrichtigung kann per E-Mail an den Inhaber, den Kunden oder beide gehen. Schätzt ihr den nächsten Auftrag auf sechs Stunden, bleibt vor Arbeitsbeginn Zeit, die zusätzlichen zwei Stunden mit dem Kunden zu besprechen.",
+        "Vereinbart im Voraus, wie ihr mit einer Buchung umgeht, die das Restguthaben übersteigt. Standardmäßig lehnt TimeWren die Buchung ab. Alternativ kannst du eine Überziehung zulassen oder den gesamten Eintrag separat abrechnen. Im letzten Fall bleiben bei einer Buchung über sechs Stunden die vier Stunden Guthaben erhalten. Möchte der Kunde zuerst sein Guthaben nutzen, erfasst ihr die vier Stunden und die zwei zusätzlichen Stunden getrennt."
+      ],
+      [
+        "Rechnung und Stundenverlauf abgleichen",
+        "Vergleiche Ende April die Abbuchungen für die Websitepflege mit den Einträgen für die Kampagne. Wenn du aus den erfassten Zeiten eine Rechnung erstellst, lässt TimeWren die einem Kontingent zugeordneten Einträge aus. Die drei Stunden für das Formular gehören auf die Rechnung. Die Arbeit an der Navigation und die anschließenden Tests hat der Kunde bereits bezahlt.",
+        "Hat jemand beim Speichern das Kontingent vergessen, öffne es und ordne die noch nicht abgerechneten Zeiten nachträglich zu. Filtere nach Projekt und Datum und prüfe vor dem Bestätigen, wie viel Guthaben übrig bleibt. Danach kannst du die Rechnung als PDF mit eurem Agenturlogo verschicken. Mit der entsprechenden Freigabe sieht der Kunde sein Restguthaben im Kundenportal."
+      ]
+    ],
+    "faq": [
+      [
+        "Kann mein Team auch offline arbeiten?",
+        "Ja. Die Desktop-App für Windows und macOS kann Aktivitäten lokal erfassen und zuordnen. Sobald wieder eine Verbindung besteht, synchronisiert sie die Zeiteinträge mit dem Server. Hat dort inzwischen jemand denselben Eintrag geändert, prüft den Konflikt vor der Abrechnung."
+      ],
+      [
+        "Können wir Reststunden in den nächsten Monat mitnehmen?",
+        "Ja. Bei der monatlichen, vierteljährlichen oder jährlichen Verlängerung kannst du festlegen, ob Reststunden übertragen werden. Drei übrige und zwanzig neue Stunden ergeben beispielsweise ein Guthaben von 23 Stunden. Der Rechnungsentwurf enthält nur die zwanzig neuen Stunden. Du prüfst ihn vor dem Versand."
+      ],
+      [
+        "Können wir das Kundenportal selbst hosten?",
+        "Ja. Auf dem eigenen Server stehen euch dieselben Funktionen zur Verfügung. Eure Agentur kümmert sich dann um Updates, Datensicherung und E-Mail-Versand. Testet eine Einladung und eine Warnung bei niedrigem Guthaben, bevor ihr Kunden einladet. Klärt auch, wer im Team eine Sicherung wiederherstellen kann."
+      ]
+    ]
+  },
+  "/features/prepaid-hours": {
+    "heading": "Stundenkontingent für laufende Aufträge verwalten",
+    "intro": "Verkaufst du Supportstunden im Voraus oder vereinbarst du mit deinen Kunden ein festes Stundenkontingent pro Monat? In TimeWren siehst du, wie viel Guthaben übrig ist und wofür es verbraucht wurde. Du kannst die Open-Source-Software in der EU hosten lassen oder auf deinem eigenen Server betreiben.",
+    "sections": [
+      [
+        "Die Abrechnung beim Kauf festlegen",
+        "Trage den Kunden, die Stundenzahl und den vereinbarten Satz ein. Ergänze bei Bedarf ein Ablaufdatum und die Abrechnungseinheit. Wenn jede angefangene Viertelstunde zählt, verbraucht eine Reparatur von 35 Minuten insgesamt 45 Minuten. Von zehn Stunden bleiben neun Stunden und 15 Minuten übrig.",
+        "Prüfe beim Stoppen des Timers das vorgeschlagene Kontingent. Wähle ein anderes aus oder entferne die Auswahl, wenn der Auftrag separat abgerechnet wird. Mit der passenden Freigabe kann dein Kunde die Abbuchungen im Portal nachvollziehen."
+      ],
+      [
+        "Wenn das Guthaben nicht mehr reicht",
+        "Eine Stunde ist noch übrig, der nächste Einsatz dauert aber 90 Minuten. Standardmäßig blockiert TimeWren den Eintrag. Du kannst stattdessen eine Überziehung um 30 Minuten zulassen oder die gesamten 90 Minuten separat abrechnen. Im letzten Fall bleibt die Reststunde erhalten.",
+        "Bei monatlicher Verlängerung bestimmst du, ob Reststunden in den nächsten Monat übertragen werden. TimeWren verrechnet eine Überziehung mit dem neuen Guthaben und erstellt für die vereinbarten Grundstunden einen Rechnungsentwurf. Prüfe ihn vor dem Versand."
+      ]
+    ]
+  },
+  "/features/invoicing": {
+    "heading": "Zeiterfassung und Rechnungen für abrechenbare Stunden",
+    "intro": "Erstelle aus den erfassten Projektstunden eine Rechnung für deinen Kunden. TimeWren speichert den Stundensatz pro Eintrag und lässt bereits bezahlte Stunden aus dem Kontingent bei der Abrechnung aus. Nutze TimeWren Cloud mit Hosting in der EU oder betreibe die Software auf deinem eigenen Server.",
+    "sections": [
+      [
+        "Welcher Stundensatz galt am Arbeitstag?",
+        "Wenn du allein arbeitest, prüft TimeWren zuerst den Projektsatz, dann den Kundensatz und zuletzt deinen persönlichen Standardsatz. In einer gemeinsamen Organisation kann ein individueller Satz für ein Teammitglied Vorrang haben. Für die Berechnung zählt das Datum der Arbeit.",
+        "Angenommen, du hast deinen Stundensatz am Montag von 80 auf 90 Euro erhöht. Am Mittwoch trägst du zwei Stunden vom vergangenen Freitag und zwei vom Dienstag nach. Ohne weitere Sonderkonditionen ergibt das 340 Euro netto. Dass du alle vier Stunden am selben Tag eingetragen hast, ändert daran nichts."
+      ],
+      [
+        "Die Stunden für die Rechnung auswählen",
+        "Sieh dir die offenen Zeiten des Kunden an und wähle die Einträge für den Abrechnungszeitraum aus. Hast du zusätzlich eine Stunde für vorausbezahlte Wartung gearbeitet, prüfe die Zuordnung zum Kontingent. TimeWren lässt diesen Eintrag beim Erstellen der Rechnung aus den Zeiten weg.",
+        "Lies die Beschreibungen durch und vergleiche die Summe mit der Vereinbarung. Für die PDF-Rechnung kannst du deine Vorlage und dein Logo verwenden und die Rechnung per E-Mail verschicken. Für feste Beträge wie eine monatliche Hostinggebühr kannst du eine wiederkehrende Rechnung einrichten."
+      ]
+    ]
+  },
+  "/features/self-hosted": {
+    "heading": "Open-Source-Zeiterfassung mit Docker selbst hosten",
+    "intro": "Du entscheidest, wo Zeiteinträge, Kundendateien und Sicherungskopien liegen. TimeWren Cloud wird in der EU gehostet. Verlangt ein Auftraggeber einen Server unter deiner Kontrolle, kannst du TimeWren mit Docker Compose auf deinem eigenen Server betreiben. Die Software ist beim Selbsthosting kostenlos und enthält alle Funktionen.",
+    "sections": [
+      [
+        "Die Installation zunächst nur intern zugänglich machen",
+        "Verwende einen Linux-Server mit Docker Engine und Docker Compose. Das Installationsskript erstellt die Konfiguration, lädt das Anwendungsimage und startet die Dienste. Lege das erste Konto an, bevor du den Zugang öffnest. Dieses Konto erhält die Administratorrechte für die Instanz.",
+        "Richte HTTPS und den E-Mail-Versand ein, bevor du dein Team einlädst. Spiele mit Testdaten einen Auftrag durch. Lege einen Kunden und ein Projekt an, erfasse eine Stunde und erstelle einen Rechnungsentwurf. Prüfe, ob die für die Abrechnung zuständigen Personen ihn sehen können."
+      ],
+      [
+        "Eine Wiederherstellung und eine Auskunftsanfrage vorbereiten",
+        "Sichere die PostgreSQL-Datenbank, das Speichervolume und die Konfigurationsdatei mit dem Verschlüsselungsschlüssel. Schütze die Sicherung getrennt und teste die Wiederherstellung auf einem isolierten System. Öffne dort auch einen gespeicherten Anhang, nachdem du den Datenbankeintrag geprüft hast.",
+        "Dokumentiere für die Prüfung nach der DSGVO, wer Zugriff hat, wie lange ihr Sicherungen aufbewahrt und welche externen Dienste Daten erhalten. E-Mail-Dienste oder KI-Anbieter können Informationen außerhalb deines Servers verarbeiten. Gleiche die Einstellungen mit den Verträgen deiner Kunden ab."
+      ]
+    ]
+  },
+  "/features/ai": {
+    "heading": "Zeiterfassung mit KI und dem MCP-Server von TimeWren",
+    "intro": "Lass dir von deinem KI-Assistenten die Stunden der Woche zeigen, offene Leistungen suchen oder ein Kundengespräch eintragen. TimeWren enthält einen MCP-Server und eine REST-API. Du kannst TimeWren Cloud mit Hosting in der EU nutzen oder die Software auf deinem eigenen Server betreiben.",
+    "sections": [
+      [
+        "Mit reinem Lesezugriff beginnen",
+        "Verbinde einen MCP-Client über /api/v1/mcp mit einem API-Schlüssel, der nur time:read erlaubt. Frag zum Beispiel „Wie viele Stunden habe ich von Montag bis Sonntag pro Tag erfasst?“ Vergleiche die Antwort mit deinem Kalender. Mit diesem Schlüssel kann der Assistent die Zeiten lesen, aber keine Einträge ändern.",
+        "Mit prepaid:read kannst du zusätzlich prüfen, welche Stundenkontingente zur Neige gehen. Kläre vorab, wie dein KI-Anbieter die abgerufenen Kundendaten verarbeitet. Auch wenn TimeWren auf deinem Server läuft, kann der Assistent Anfragen an anderer Stelle verarbeiten."
+      ],
+      [
+        "Die Freigabe von Rechnungen selbst übernehmen",
+        "Für wiederkehrende Abläufe wie die Übernahme freigegebener Zeiten aus einem anderen System eignet sich die REST-API mit JSON. Es gelten dieselben Regeln für Stundensätze und Kontingente wie in der Webanwendung. Mit eigenen Schlüsseln pro Integration kannst du einzelne Zugriffe gezielt widerrufen.",
+        "Auch die Rechnungsvorschau über MCP benötigt Schreibrechte für Rechnungen. Lass dir die einzelnen Aktionen zur Bestätigung vorlegen und prüfe, ob die Vorschau dryRun verwendet. Beim Erstellen des Entwurfs gelten die Einträge als abgerechnet. Der separate Versand per E-Mail an den Kunden lässt sich nicht rückgängig machen."
+      ]
+    ]
+  },
+  "/european-alternative": {
+    "heading": "Eine europäische Alternative zu Toggl, Clockify und Harvest",
+    "intro": "TimeWren ist eine Open-Source-Zeiterfassung für Selbstständige und kleine Teams. Du kannst die Cloud des dänischen Unternehmens Mahope mit Hosting in der EU nutzen oder TimeWren auf deinem eigenen Server betreiben, wo du möchtest. Stundenkontingente, Kundenberichte und Rechnungen sind in beiden Varianten enthalten.",
+    "sections": [
+      [
+        "Wer betreibt TimeWren Cloud?",
+        "Dein Vertragspartner ist Mahope, eingetragen in Dänemark unter der CVR-Nummer 39413892. Wenn du personenbezogene Daten deiner Kunden oder Beschäftigten in der Cloud erfasst, gilt in jedem Tarif der Vertrag zur Auftragsverarbeitung in den Nutzungsbedingungen. Du entscheidest, welche Angaben du erfasst. Mahope verarbeitet sie in deinem Auftrag.",
+        "Wenn ein Kunde nach dem Speicherort seiner Stundennachweise fragt, sind Datenbank und Sicherungskopien ein guter Ausgangspunkt. Prüfe auch, welche Dienste Daten erhalten, wenn du jemanden einlädst, eine E-Mail verschickst oder dein Abo bezahlst."
+      ],
+      [
+        "Wo liegen Datenbank, Dateien und Sicherungskopien?",
+        "Die Cloud-Datenbank liegt bei Hetzner in Nürnberg. Dort werden unter anderem Zeiteinträge und Kundendaten gespeichert. Dateien und Sicherungskopien liegen ebenfalls bei Hetzner, in Helsinki in Finnland.",
+        "Für Fehlermeldungen betreibt Mahope den eigenen Dienst Fejlspor auf eigenen Servern bei Hetzner in der EU. Ein Fehlerbericht kann eine Benutzer-ID, eine URL und technische Angaben enthalten. Fejlspor verwendet das Sentry-Protokoll. Die Berichte gehen an den Server von Mahope und gelangen nicht in die Cloud von Sentry."
+      ],
+      [
+        "Welche US-Unternehmen sind beteiligt?",
+        "Resend, Inc. verarbeitet Anmeldelinks, Erinnerungen und weitergeleitete E-Mails in der EU-Region Irland. Discord, Inc. erhält interne Betriebsnachrichten. Dazu gehören bei einer Registrierung Name und E-Mail-Adresse sowie bei Rückmeldungen die ersten Zeilen deines Textes. Wenn du Push-Mitteilungen auf dem Smartphone aktivierst, laufen diese über Expo in den USA und weiter an Apple oder Google.",
+        "Stripe Payments Europe in Irland wickelt Zahlungen für kostenpflichtige Tarife ab. Zahlungsdaten können auch an Stripe, Inc. in den USA übermittelt werden. Abonnements, die in der TimeWren-App gekauft werden, laufen über RevenueCat, Inc. in den USA. Die Datenschutzerklärung nennt für jeden Anbieter die jeweiligen Garantien, darunter das EU-US Data Privacy Framework und je nach Dienst die EU-Standardvertragsklauseln. Prüfe zusätzlich die Kalender-, KI- und Buchhaltungsdienste, die du selbst verbindest."
+      ],
+      [
+        "Was steht auf deiner Cloud-Rechnung?",
+        "Die Abrechnung erfolgt in Euro. Alle angegebenen Preise verstehen sich zuzüglich Umsatzsteuer. Gib beim Kauf dein Rechnungsland und deine Umsatzsteuer-Identifikationsnummer an. Für Unternehmen in einem anderen EU-Land als Dänemark mit gültiger Umsatzsteuer-Identifikationsnummer gilt das Reverse-Charge-Verfahren. Ansonsten wird die Umsatzsteuer beim Kauf anhand deines Landes berechnet.",
+        "Diese Rechnung betrifft dein TimeWren-Abo. Für deine eigenen Kunden erstellst du Rechnungen aus den erfassten Projektstunden und den vereinbarten Stundensätzen. Zeiten, die du bereits von einem Stundenkontingent abgebucht hast, bleiben bei der Abrechnung nach Aufwand außen vor."
+      ],
+      [
+        "Wenn dein Kunde den Server vorgibt",
+        "Schreibt ein Auftrag einen bestimmten Hoster oder ein internes Netz vor, kannst du TimeWren dort betreiben. Der Quellcode steht auf GitHub unter der AGPL-3.0. Beim Selbsthosting stehen dir alle Funktionen kostenlos zur Verfügung. Du trägst die Kosten der Infrastruktur und entscheidest, welche Dienste du anbindest.",
+        "Kläre vor dem ersten Kundeneintrag, wer Updates einspielt, Zugriffsrechte vergibt und Daten aus einer Sicherung wiederherstellen kann. Prüfe, wo dein E-Mail-Anbieter Nachrichten verarbeitet und wo dein Sicherungsprogramm Kopien ablegt. Mit diesen Entscheidungen bestimmst du, wohin Daten aus deiner Installation gelangen."
+      ]
+    ]
+  },
+  "/alternatives": {
+    "heading": "Europäische Alternativen für die Zeiterfassung",
+    "intro": "Du vergleichst Toggl, Clockify, Harvest, Kimai oder solidtime mit TimeWren? Nimm eine typische Arbeitswoche als Maßstab. TimeWren ist Open Source. Das dänische Unternehmen Mahope hostet die Cloud in der EU. Du kannst die Software auch kostenlos auf deinem eigenen Server betreiben.",
+    "sections": [
+      [
+        "Teste in jedem Programm denselben Auftrag",
+        "Lege einen Testkunden mit einem Stundenkontingent von zehn Stunden und einem gesonderten Projekt auf Stundenbasis an. Buche ein Supportgespräch von 45 Minuten auf das Paket und zwei Stunden Projektarbeit außerhalb des Pakets. Ohne Rundung sollten neun Stunden und fünfzehn Minuten übrig bleiben. Auf dem Rechnungsentwurf sollten zwei Stunden stehen.",
+        "Korrigiere das Gespräch jetzt auf dreißig Minuten. Steigt das Guthaben wieder auf neuneinhalb Stunden? Kannst du die Änderung anhand des Verlaufs erklären? In TimeWren sind die Abbuchungen vom Stundenpaket mit deinen Zeiteinträgen verknüpft. Im Kundenportal kannst du dem Kunden Zugriff auf den Saldo geben."
+      ],
+      [
+        "Verfolge einen Arbeitstag bis zur Rechnung",
+        "Erfasse ein Gespräch im Browser, arbeite einen Nachmittag offline und trage am nächsten Morgen noch eine Leistung nach. Die Desktop-App von TimeWren für Windows und macOS kann Aktivitäten lokal zuordnen und Einträge abgleichen, sobald du wieder online bist. Vergleiche, wie lange du für die Prüfung vor der Abrechnung brauchst.",
+        "Wenn dein Team einen KI-Assistenten nutzt, beginne mit einer Aufgabe, die nur Lesezugriff erfordert. Lass dir etwa die Zeiteinträge eines Testprojekts auflisten. TimeWren bietet einen MCP-Server für kompatible Assistenten und eine REST-API für eigene Skripte. Prüfe die erteilten Rechte, bevor du mit echten Kundendaten arbeitest."
+      ],
+      [
+        "Vergleiche die Betriebskosten",
+        "Wie viele Personen und aktive Kunden erwartest du im nächsten Quartal? Prüfe, was ein Cloud-Tarif dafür kostet, wer Sicherungskopien erstellt und wo Datenbank und Dateien liegen. Beim Selbsthosting gehören auch der Server, der Mailversand und die Arbeitszeit für eine probeweise Wiederherstellung in die Rechnung.",
+        "Die Vergleiche mit Toggl Track, Clockify, Harvest, Kimai und solidtime unterscheiden zwischen dem Firmensitz und den Standorten der Server. Du erfährst auch, wie es um den Quellcode und das Selbsthosting steht, falls ein künftiger Auftrag den Betrieb auf deinem eigenen Server erfordert."
+      ]
+    ]
+  },
+  "/alternatives/toggl": {
+    "heading": "Eine europäische Alternative zu Toggl Track",
+    "intro": "TimeWren ist Open Source. Du kannst es in der EU hosten lassen oder auf deinem eigenen Server betreiben. Toggl Track passt gut, wenn du bei der Arbeit einen Timer startest und die Woche anhand von Berichten auswertest. Wenn Kunden Stunden im Voraus kaufen, lohnt sich ein Blick auf den Schritt nach dem Stoppen des Timers.",
+    "sections": [
+      [
+        "Wie rechnest du ein Supportgespräch ab?",
+        "Ein Kunde hat noch fünf Stunden Guthaben und ruft für eine halbe Stunde an. Bestätige in TimeWren beim Speichern das vorgeschlagene Stundenkontingent. Ohne Rundung bleiben viereinhalb Stunden übrig. Mit der entsprechenden Freigabe kann der Kunde die Abbuchung im Portal prüfen.",
+        "Erfasse anschließend einen gesonderten Designauftrag für denselben Kunden. Wähle dafür kein Kontingent aus. Wenn du aus den erfassten Zeiten eine Rechnung erstellst, kannst du den Designauftrag abrechnen. Das bereits bezahlte Gespräch bleibt außen vor. Probiere beide Fälle mit euren eigenen Vertragsbedingungen aus."
+      ]
+    ]
+  },
+  "/alternatives/clockify": {
+    "heading": "Eine europäische Alternative zu Clockify",
+    "intro": "TimeWren bietet Hosting in der EU. Du kannst die Open-Source-Software auch auf deinem eigenen Server betreiben. Clockify kommt besonders dann infrage, wenn dein Team Stundenzettel ausfüllt oder sich an einem gemeinsamen Terminal einstempelt. Arbeiten alle am eigenen Rechner, lohnt sich ein Test unterwegs.",
+    "sections": [
+      [
+        "Ein Vormittag ohne Internetverbindung",
+        "Die Desktop-App von TimeWren kann unter Windows und macOS auch offline Aktivitäten aufzeichnen und direkt auf dem Rechner zuordnen. Verbinde dich nach einer Zugfahrt wieder mit dem Internet und synchronisiere deine Zeiteinträge. Prüfe vor der Abrechnung, ob die Stunden beim richtigen Projekt stehen.",
+        "Beziehe auch den Speicherort in den Vergleich ein. Bei Clockify kannst du Deutschland als Region für den Arbeitsbereich wählen. Die Kontodaten sind davon ausgenommen. Bei TimeWren Cloud liegt die Datenbank in Deutschland, Dateien und Sicherungen liegen in Finnland. Wenn eure Richtlinien auch lokale Kopien betreffen, berücksichtigt die Laptops im Team."
+      ]
+    ]
+  },
+  "/alternatives/harvest": {
+    "heading": "Eine europäische Alternative zu Harvest",
+    "intro": "TimeWren ist Open Source und läuft wahlweise in der EU oder auf deinem eigenen Server. Harvest eignet sich gut, wenn du erfasste Stunden und Auslagen gemeinsam in Rechnung stellen möchtest. Verkaufst du außerdem jeden Monat ein festes Stundenkontingent, vergleiche den Ablauf bei der Verlängerung.",
+    "sections": [
+      [
+        "Was gehört auf die nächste Rechnung?",
+        "Ein Kunde kauft monatlich zehn Stunden und nutzt im Juni acht davon. Stelle in TimeWren die monatliche Verlängerung ein und entscheide, ob du Reststunden übertragen möchtest. Mit Übertrag stehen dem Kunden im Juli zwölf Stunden zur Verfügung. Ohne Übertrag sind es zehn.",
+        "In beiden Fällen enthält der Rechnungsentwurf für die Verlängerung die zehn neuen Stunden zum vereinbarten Satz des Kontingents. Prüfe den Entwurf vor dem Versand. Habt ihr zusätzlich einen gesondert berechneten Workshop durchgeführt, kontrolliere, ob die Zeit ohne Kontingent gespeichert wurde. Dann kannst du den Workshop abrechnen, ohne die acht Stunden aus dem Juni erneut zu berechnen."
+      ]
+    ]
+  },
+  "/alternatives/kimai": {
+    "heading": "Eine europäische Alternative zu Kimai",
+    "intro": "TimeWren und Kimai bieten beide Hosting in der EU an. Beide sind Open Source und lassen sich auf deinem eigenen Server betreiben. Kimai kommt aus Österreich und bietet Cloud-Hosting in Deutschland an. Die Gliederung nach Kunde, Projekt und Tätigkeit hilft, wenn du ähnliche Arbeiten über mehrere Projekte hinweg vergleichen möchtest.",
+    "sections": [
+      [
+        "Ein Vertrag für zwei Projekte",
+        "Ein Kunde kauft ein gemeinsames Stundenkontingent für den Support von zwei Websites. Lege in TimeWren für jede Website ein eigenes Projekt an und für den Kunden ein einziges Kontingent. Erfasse auf jedem Projekt eine Stunde und wähle beide Male dasselbe Kontingent aus.",
+        "Prüfe die zwei Projekte und das gemeinsame Guthaben. Von ursprünglich zehn Stunden sollten jetzt noch acht übrig sein. Erfasse anschließend einen gesonderten Designauftrag, der außerhalb der Vereinbarung liegt. Speichere ihn ohne Kontingent. Vergleiche an diesem Beispiel, wie beide Systeme die geleistete Arbeit und die verkauften Stunden abbilden."
+      ]
+    ]
+  },
+  "/alternatives/solidtime": {
+    "heading": "Eine europäische Alternative zu solidtime",
+    "intro": "TimeWren ist Open Source. Du kannst es in der EU hosten lassen oder auf deinem eigenen Server betreiben. Auch solidtime aus Österreich ist Open Source und lässt sich selbst hosten. Kalender, Wochenübersicht und Rechnungsstellung passen gut zu einem Team, das freitags die Arbeitswoche durchgeht.",
+    "sections": [
+      [
+        "Wie bereitest du den Kundentermin am Montag vor?",
+        "Wenn dein KI-Assistent MCP unterstützt, kannst du ihn über einen API-Schlüssel mit TimeWren verbinden. Erlaube zunächst nur Lesezugriff auf Zeiteinträge und Stundenkontingente. Frage nach den Einträgen der vergangenen Woche für ein bestimmtes Projekt und dem Restguthaben des Kunden.",
+        "Vergleiche die Antwort mit dem Verlauf der Abbuchungen. Vielleicht hat der Kunde in einem anderen Projekt Stunden aus demselben Kontingent verbraucht. Prüfe vor dem Einsatz mit echten Kundendaten, welche Informationen dein Assistent erhält. Beim Selbsthosting kontrollierst du den TimeWren-Server. Für die Verarbeitung durch den gewählten Assistenten gelten dessen eigene Bedingungen."
+      ]
+    ]
+  },
+  "/alternatives/hubstaff": {
+    "heading": "Alternative zu Hubstaff für Kundenprojekte",
+    "intro": "Dein Team fährt an einem Tag vier Baustellen an. Du brauchst die Ankunftszeiten. Dein Kunde möchte wissen, wie viel Wartungszeit ihm bleibt.",
+    "sections": [
+      [
+        "Wann Hubstaff besser passt",
+        "Die Android-App von Hubstaff nutzt GPS und Geofencing für die Zeiterfassung vor Ort. Wenn Ankunft und Abfahrt zählen, teste zwei benachbarte Baustellen und prüfe, wo die App die Grenze zieht."
+      ],
+      [
+        "Wann sich TimeWren lohnt",
+        "Erfasse Anfahrt und Reparatur getrennt. Gilt das Kontingent nur für Reparaturen, buche die 50 Minuten dafür vom Guthaben ab. Prüfe vor der Rechnung, wie du die Anfahrt laut Vertrag abrechnen darfst."
+      ]
+    ],
+    "focus": ["Vor Ort", "GPS-Zonen"]
+  },
+  "/alternatives/timely": {
+    "heading": "Alternative zu Timely für Kundenprojekte",
+    "intro": "Bei Feierabend fehlen dir drei Stunden im Stundenzettel. Brauchst du eine Gedächtnisstütze oder weißt du nur nicht mehr, wer welche Leistung bezahlt?",
+    "sections": [
+      [
+        "Wann Timely besser passt",
+        "In Timely Classic zeigt Memory deine Aktivitäten in zeitlicher Reihenfolge. Probiere einen Tag mit Briefing, Telefonat und Entwurf aus. Erkennst du auch die Pause, in der die Datei offen blieb?"
+      ],
+      [
+        "Wann sich TimeWren lohnt",
+        "Die Desktop-App von TimeWren kann Aktivitäten lokal zuordnen. Prüfe die Einträge, buche das Briefing vom Kontingent ab und stelle den Entwurf getrennt in Rechnung. Kann auch deine Vertretung dem Kunden sagen, wie viele Stunden noch übrig sind?"
+      ]
+    ],
+    "focus": ["Tagesablauf", "Memory-Zeitleiste"]
+  },
+  "/alternatives/freshbooks": {
+    "heading": "Alternative zu FreshBooks für Kundenprojekte",
+    "intro": "Du hast eine Bahnfahrkarte und drei Beratungsstunden abzurechnen. Zwei Stunden sind schon bezahlt. Wo verbringst du mehr Zeit mit dem Abgleich?",
+    "sections": [
+      [
+        "Wann FreshBooks besser passt",
+        "FreshBooks verbindet Zeiterfassung und Rechnungen mit einer Ausgabenverwaltung. Je nach Tarif kannst du Belege scannen. Wenn du freitags vor einem Stapel Quittungen sitzt, prüfe zuerst, welche Buchhaltungsfunktionen FreshBooks in deinem Land anbietet."
+      ],
+      [
+        "Wann sich TimeWren lohnt",
+        "Teile die Beratung in zwei vorausbezahlte Stunden und eine weitere Stunde auf. Prüfe das Guthaben und setze eine Stunde Honorar auf die Rechnung. Kläre vor einem Wechsel, wie du die Fahrkarte in deiner Buchhaltung erfasst und weiterberechnest."
+      ]
+    ],
+    "focus": ["Buchhaltung", "Belegscan"]
+  },
+  "/alternatives/timecamp": {
+    "heading": "Alternative zu TimeCamp für Kundenprojekte",
+    "intro": "Der Dateiname verrät dir, für welchen Kunden du gearbeitet hast. Verrät er auch, ob es um Wartung oder einen neuen Auftrag ging?",
+    "sections": [
+      [
+        "Wann TimeCamp besser passt",
+        "TimeCamp ordnet Programme und Websites anhand deiner Schlüsselwörter Aufgaben oder Projekten zu. Teste zwei ähnlich benannte Projekte. Wenn du Dateien konsequent benennst, kannst du dir damit viele einzelne Zuordnungen sparen."
+      ],
+      [
+        "Wann sich TimeWren lohnt",
+        "Trenne Wartung und Erweiterung in zwei Projekte. Prüfe beim Speichern, ob das richtige Kontingent ausgewählt ist. So gehen 20 Minuten Fehlersuche vom Guthaben ab und 40 Minuten für die Erweiterung auf die Rechnung, obwohl du dieselbe Datei bearbeitet hast."
+      ]
+    ],
+    "focus": ["Zuordnung", "Suchbegriffe"]
+  },
+  "/alternatives/jibble": {
+    "heading": "Alternative zu Jibble für Kundenprojekte",
+    "intro": "Sechs Personen stempeln in der Werkstatt ein. Eine davon repariert zwei Stunden lang einen Kundenauftrag. Was davon soll auf die Rechnung?",
+    "sections": [
+      [
+        "Wann Jibble besser passt",
+        "Bei Jibble scannen Beschäftigte ihren persönlichen QR-Code an einem gemeinsamen Terminal. Teste den Schichtbeginn und die Rückkehr aus der Mittagspause. Wenn du die Anwesenheit ohne ein eigenes Gerät pro Person erfassen willst, fang hier an."
+      ],
+      [
+        "Wann sich TimeWren lohnt",
+        "Ordne die Reparatur dem Kundenprojekt zu. Hat der Kunde fünf Stunden gekauft und die Reparatur zwei verbraucht, sieht er im Portal die drei verbleibenden Stunden. Die übrige Schicht gehört nicht auf seine Rechnung."
+      ]
+    ],
+    "focus": ["Anwesenheit", "QR-Terminal"]
+  },
+  "/alternatives/paymo": {
+    "heading": "Alternative zu Paymo für Kundenprojekte",
+    "intro": "Eine Korrektur verschiebt den Start um einen Tag und verbraucht das restliche Budget. Musst du zuerst die Übergabe neu planen oder die Abrechnung klären?",
+    "sections": [
+      [
+        "Wann Paymo besser passt",
+        "Paymo bietet neben der Zeiterfassung je nach Tarif Kanban- und Gantt-Ansichten für Aufgaben. Verschiebe eine Korrektur im Testprojekt. Bei mehreren Übergaben hilft es deinem Team, den Zeitplan gemeinsam im Blick zu behalten."
+      ],
+      [
+        "Wann sich TimeWren lohnt",
+        "Lege ein eigenes Kontingent für Korrekturen an. Sind noch 90 Minuten übrig, bleibt nach einer Stunde Arbeit eine halbe Stunde für den Feinschliff. Zeige dem Kunden das Guthaben und vereinbare vor der nächsten Runde einen Preis für Mehrarbeit."
+      ]
+    ],
+    "focus": ["Planung", "Kanban und Gantt"]
+  },
+  "/alternatives/everhour": {
+    "heading": "Alternative zu Everhour für Kundenprojekte",
+    "intro": "Ein Entwickler öffnet einen Fehlerbericht in Asana. Der Kunde sieht im Portal nach, wie viel Support ihm bleibt. Wo soll der Timer sitzen?",
+    "sections": [
+      [
+        "Wann Everhour besser passt",
+        "Die Browsererweiterung von Everhour bindet die Zeiterfassung direkt in Asana ein. Starte den Timer in einer Aufgabe und übergib sie einem Kollegen. Wer fast ausschließlich in Asana arbeitet, spart sich so viele Wechsel."
+      ],
+      [
+        "Wann sich TimeWren lohnt",
+        "Übernimm die Ticketnummer in den Zeiteintrag und wähle das Supportkontingent aus. Prüfe die Abbuchungen einer ganzen Woche. Vergleiche für eigene Abläufe einen Abruf der Projektzeiten über die REST-API mit einer Anfrage über MCP."
+      ]
+    ],
+    "focus": ["Aufgaben", "Timer in Asana"]
+  },
+  "/alternatives/tmetric": {
+    "heading": "Alternative zu TMetric für Kundenprojekte",
+    "intro": "Eine Beraterin nimmt Freitag frei. Ein Kunde fragt nach sechs Stunden Support. Dafür brauchst du den Kalender und den aktuellen Stand seines Guthabens.",
+    "sections": [
+      [
+        "Wann TMetric besser passt",
+        "TMetric beschreibt Regeln für Urlaub, Krankheit und eigene Abwesenheitsarten. Wenn Fehlzeiten deine Einsatzplanung bestimmen, spiele eine kurze Woche durch und prüfe, wie ein halber Urlaubstag behandelt wird."
+      ],
+      [
+        "Wann sich TimeWren lohnt",
+        "Beginne beim Auftrag. Vergleiche das Guthaben mit den gewünschten Stunden und prüfe die Verfügbarkeit im Teamkalender. Sind nur vier Stunden übrig, kläre die Abrechnung der anderen beiden vor der Zusage."
+      ]
+    ],
+    "focus": ["Team", "Urlaub"]
+  },
+  "/alternatives/rescuetime": {
+    "heading": "Alternative zu RescueTime für Kundenprojekte",
+    "intro": "Hast du den Timer vergessen, hilft dir ein Rückblick auf den Tag. Hat der Kunde vorab bezahlt, musst du zusätzlich wissen, was ihm noch zusteht.",
+    "sections": [
+      [
+        "Wann RescueTime besser passt",
+        "RescueTime Solo Timesheets erstellt aus automatisch erfassten Aktivitäten einen Tagesverlauf. Du kannst Stundensätze hinterlegen und Berichte für die Abrechnung vorbereiten. Das lohnt sich besonders, wenn du viele kurze Aufgaben vergisst."
+      ],
+      [
+        "Wann sich TimeWren lohnt",
+        "Prüfe die in der Desktop-App erfassten Zeiten und wähle das Kontingent für die passenden Einträge aus. Vergleiche eine Stunde enthaltenen Support mit einer Stunde zusätzlicher Schulung. Das Guthaben sinkt um eine Stunde, auf der Rechnung steht nur die Schulung."
+      ]
+    ],
+    "focus": ["Aktivitäten", "Solo Timesheets"]
+  },
+  "/compare/toggl-vs-clockify": {
+    "heading": "Toggl vs Clockify (2026)",
+    "intro": "Ein Gespräch endet früher und ein Kollege vergisst, sich nach der Pause einzustempeln. Welche Korrektur kostet dich mehr Zeit?",
+    "sections": [
+      [
+        "Toggl für volle Kalender",
+        "Toggl kann Kalendereinträge in Zeiteinträge umwandeln. In der Zeitleiste entscheidest du, welche Aktivitäten du übernimmst. Probiere einen Termin aus, der nach 35 statt 60 Minuten endet. Wie schnell kannst du die tatsächlich geleistete Zeit eintragen?"
+      ],
+      [
+        "Clockify für gemeinsame Arbeitsplätze",
+        "Clockify bietet ein Terminal und erfasst Anwesenheit und Pausen. Wenn sich mehrere Personen ein Gerät teilen, fang hier an. Trage einen vergessenen Arbeitsbeginn nach und prüfe, ob die Projektzeiten nach Abzug der Mittagspause stimmen."
+      ],
+      [
+        "Ein Test für gemischte Teams",
+        "Spiele in beiden Programmen eine Frühschicht mit unbezahlter Pause und zwei Kundengesprächen durch. Lass dir die Anwesenheit für die Lohnabrechnung und die Gesprächszeit für die Rechnung zeigen. Wer kann die Zahlen erklären, ohne den Tag neu zusammenzusetzen?"
+      ],
+      [
+        "Wann TimeWren eine dritte Option ist",
+        "Verkaufst du zehn Stunden im Voraus, buche eine Stunde Support vom Guthaben ab und stelle eine zusätzliche Schulung separat in Rechnung. Der Kunde sieht im Portal die neun verbleibenden Stunden. TimeWren Cloud hostet die Open-Source-Software in der EU. Du kannst sie auch selbst betreiben."
+      ]
+    ]
+  },
+  "/compare/harvest-vs-toggl": {
+    "heading": "Harvest vs Toggl (2026)",
+    "intro": "Verlierst du mehr Zeit beim Nachtragen von Gesprächen oder beim Abgleich deiner Rechnungen? Geh vom Freitag aus rückwärts durch die Woche.",
+    "sections": [
+      [
+        "Harvest für Rechnungen und Zahlungen",
+        "Harvest erstellt Rechnungen aus erfassten Leistungen und kann Rechnungen und Zahlungen an QuickBooks Online oder Xero übertragen. Arbeitet deine Buchhaltung bereits damit, prüfe an einer Musterrechnung, ob Kunde, Zahlungsstatus und Beträge in beiden Systemen stimmen."
+      ],
+      [
+        "Toggl für den Wochenrückblick",
+        "Toggl übernimmt Termine aus dem Kalender und zeigt Aktivitäten in Programmen und auf Websites in einer Zeitleiste. Wenn die Rechnung schnell geschrieben ist, sobald die Stunden stimmen, teste zuerst diesen Ablauf. Suche ein spontanes Telefonat und entferne einen abgesagten Termin."
+      ],
+      [
+        "Die Freitagsprobe",
+        "Erfasse drei Gespräche zu je 20 Minuten bei 90 Euro pro Stunde und 15 Minuten interne Vorbereitung. Du solltest 75 Minuten Arbeit und 90 Euro Honorar erklären können. Zähle die Korrekturen vor der Rechnung und die Schritte nach Zahlungseingang getrennt."
+      ],
+      [
+        "Wann TimeWren eine dritte Option ist",
+        "Verkaufst du zehn Stunden im Voraus, buche eine Stunde Support vom Guthaben ab und stelle eine zusätzliche Schulung separat in Rechnung. Der Kunde sieht im Portal die neun verbleibenden Stunden. TimeWren Cloud hostet die Open-Source-Software in der EU. Du kannst sie auch selbst betreiben."
+      ]
+    ]
+  },
+  "/compare/clockify-vs-harvest": {
+    "heading": "Clockify vs Harvest (2026)",
+    "intro": "Acht Stunden vor Ort ergeben selten acht Stunden auf der Rechnung. Spiele eine Schicht vom Einstempeln bis zum Zahlungseingang durch.",
+    "sections": [
+      [
+        "Clockify für die Schichtleitung",
+        "Clockify bietet ein gemeinsames Terminal, Pausen und Projektzeiten. Probiere einen vergessenen Schichtbeginn und einen Projektwechsel aus. Kann das Team den Beginn berichtigen und die Stunden noch vor Feierabend zuordnen?"
+      ],
+      [
+        "Harvest für die Abrechnung",
+        "Harvest verbindet Zeiterfassung mit Rechnungen und Zahlungen. Wenn die Übergabe an die Buchhaltung zählt, prüfe die Anbindung an QuickBooks Online oder Xero. Kommt eine bezahlte Rechnung dort so an, wie deine Buchhaltung sie erwartet?"
+      ],
+      [
+        "Die Differenz erklären",
+        "Ziehe von acht Stunden Anwesenheit eine halbe Stunde Pause und eine Stunde interne Arbeit ab. Verteile die restlichen sechseinhalb Stunden auf zwei Kunden. Vergleiche den Aufwand für die Schichtprüfung in Clockify mit dem für beide Rechnungen in Harvest."
+      ],
+      [
+        "Wann TimeWren eine dritte Option ist",
+        "Verkaufst du zehn Stunden im Voraus, buche eine Stunde Support vom Guthaben ab und stelle eine zusätzliche Schulung separat in Rechnung. Der Kunde sieht im Portal die neun verbleibenden Stunden. TimeWren Cloud hostet die Open-Source-Software in der EU. Du kannst sie auch selbst betreiben."
+      ]
+    ]
+  },
+  "/best-time-tracking-europe": {
+    "heading": "Die beste Zeiterfassung für Freelancer in Europa (2026)",
+    "intro": "Wir entwickeln TimeWren. Für diese Auswahl haben wir die Angaben der Anbieter geprüft und für jedes Programm eine typische Aufgabe ausgewählt. Fang mit der Arbeit an, die jede Woche anfällt.",
+    "sections": [
+      [
+        "Toggl für volle Kalender",
+        "Übernimm Termine als Zeiteinträge und suche in der Zeitleiste nach Lücken. Prüfe vor der Abrechnung, ob ein einstündiger Termin schon nach 25 Minuten zu Ende war."
+      ],
+      [
+        "Timely für den Tagesrückblick",
+        "Wenn du häufig das Programm wechselst, probiere die Memory-Zeitleiste in Timely Classic aus. Vergleiche sie mit deinen Notizen und kläre, welche Aktivitäten du auf einem Kundengerät erfassen möchtest."
+      ],
+      [
+        "Harvest für die Übergabe an die Buchhaltung",
+        "Arbeitet deine Buchhaltung mit QuickBooks Online oder Xero, spart die Übertragung von Rechnungen und Zahlungen Tipparbeit. Prüfe die Felder an einer Rechnung für einen Kunden im Ausland."
+      ],
+      [
+        "Clockify für gemeinsame Schichten",
+        "Ein Terminal hilft bei einer Veranstaltung mit Aushilfen. Teste einen verspäteten Beginn und eine Pause. Wer allein am Laptop berät, braucht diese Funktion womöglich selten."
+      ],
+      [
+        "TimeWren für vorausbezahlten Support",
+        "Verkaufe ein Stundenkontingent, zeige das Guthaben im Kundenportal und rechne Mehrarbeit separat ab. TimeWren Cloud betreibt die Open-Source-Software mit Datenbank in Deutschland sowie Dateien und Backups in Finnland. Du kannst sie auch selbst hosten."
+      ],
+      [
+        "Kimai für den eigenen Server",
+        "Die Basisversion kannst du kostenlos selbst betreiben. Wenn du bereits einen Server betreust, nimm Kimai in die engere Wahl. Rechne beim Kostenvergleich auch Zeit für Updates und einen Wiederherstellungstest ein."
+      ],
+      [
+        "Vor der Wahl eines Dienstes in Europa",
+        "Frag nach den Standorten von Datenbank, Backups und Supportsystemen für deinen Tarif. Prüfe die Liste der Unterauftragnehmer separat. Erstelle eine Rechnung in deiner Währung und lass dir die Summe vom Kunden anhand der Einträge erklären."
+      ]
+    ]
+  },
+  "/for/lawyers": {
+    "heading": "Zeiterfassung für Anwälte",
+    "intro": "Ein Mandant ruft wegen eines Mietvertrags an. Gerade arbeitest du für dasselbe Unternehmen an einem Liefervertrag. Am Monatsende braucht die Buchhaltung zwei getrennte Rechnungen. Lege in TimeWren Cloud für jedes Mandat ein Projekt an und halte den Wechsel gleich beim Anruf fest. Dann weißt du noch genau, wo die Arbeit am ersten Vertrag aufgehört hat.",
+    "sections": [
+      [
+        "Zwei Mandate für einen Auftraggeber anlegen",
+        "Beginne den Test mit einem erfundenen Unternehmen. Lege ein Projekt für den Mietvertrag und ein zweites für den Liefervertrag an. Vergib kurze Aktenzeichen wie M12 und L18. Öffne die Projektliste auf dem Telefon. Kannst du die beiden Vorgänge auch auf dem kleinen Bildschirm unterscheiden, ohne vertrauliche Einzelheiten in die Projektnamen zu schreiben?",
+        "Hinterlege beim Kunden deinen üblichen Stundensatz. Habt ihr für den Mietvertrag einen anderen Satz vereinbart, trage ihn direkt im Projekt ein. Erfasse probeweise für beide Verträge jeweils eine kurze Tätigkeit. Der Satz am Projekt hat Vorrang. Ein korrekter Eintrag beim Kunden allein sagt deshalb noch wenig über den Betrag auf der späteren Rechnung aus."
+      ],
+      [
+        "Den Anruf richtig zuordnen",
+        "Stoppe den Timer für den Liefervertrag, sobald das Telefon klingelt. Speichere den ersten Teil des Entwurfs unter L18. Starte für M12 einen eigenen Timer. Beschreibe die Leistung so, dass die Person, die später die Rechnung prüft, sie zuordnen kann. Für den Test reicht etwa „Vertragsbeginn mit Mandant besprochen“. Einzelheiten der Beratung und Anweisungen bleiben in der Akte.",
+        "Kehre nach dem Gespräch mit einem neuen Eintrag zum Liefervertrag zurück. Musst du vorher eine interne Vorgabe nachlesen, erfasse diese Zeit gesondert. Prüfe anhand der Vereinbarung, welche Tätigkeit du abrechnen kannst. Einen eigenen Eintrag kannst du später leichter beurteilen, als aus einer langen Beschreibung die Minuten für die interne Arbeit herauszurechnen."
+      ],
+      [
+        "Eine Beispielrechnung prüfen",
+        "Vor dem Anruf hast du 35 Minuten am Entwurf gearbeitet, danach weitere 25 Minuten. Der vereinbarte Stundensatz beträgt 180 Euro. Zusammen ergibt das eine Stunde und damit 180 Euro. Das Gespräch zum Mietvertrag dauerte 15 Minuten bei einem Satz von 240 Euro. Auf dieses Mandat entfallen also 60 Euro. Das Beispiel rechnet minutengenau, vor Steuern und ohne weitere Kosten.",
+        "Ergänze zehn Minuten interne Verwaltung. Jetzt stehen 85 Minuten Arbeit im System, davon 75 Minuten für die beiden Mandate. Prüfe die Summen je Projekt. Werden für beide zusammen nur 225 Euro angezeigt, sieh nach, ob auch für das Gespräch der niedrigere Satz gilt. Stimmen die Zeiten, prüfe zuerst die Vergütung, bevor du an der Dauer etwas änderst."
+      ],
+      [
+        "Wenn der Mandant Stunden im Voraus kauft",
+        "Angenommen, das Unternehmen hat fünf Stunden für laufende Vertragsprüfungen gekauft. Fällt der Entwurf unter diese Vereinbarung, wähle für beide Einträge das Kontingent aus. Bei minutengenauer Abbuchung bleiben vier Stunden übrig. Das Gespräch über den Mietvertrag läuft getrennt. Auf dem Entwurf für das zusätzliche Honorar sollten jetzt nur die 60 Euro für den Anruf stehen.",
+        "Ein Stundenkontingent bildet einen Arbeitsumfang ab. Führe die Verwaltung von Fremdgeld und die dazugehörigen Kontrollen weiterhin in den dafür vorgesehenen Systemen deiner Kanzlei. Erwartet der Auftraggeber ein bestimmtes elektronisches Abrechnungsformat, lass vor einem Wechsel eine Musterrechnung von seiner Buchhaltung prüfen."
+      ],
+      [
+        "Was verlässt die Kanzlei?",
+        "Lies die Rechnung aus Sicht der Person, die sie freigibt. Lassen sich Mandat, Leistung und Betrag ohne Zugriff auf den Schriftverkehr nachvollziehen? Entferne entbehrliche Namen und vertrauliche Details. Wenn du das Guthaben im Kundenportal zeigen möchtest, prüfe die Ansicht mit einem Testzugang, bevor du einen echten Mandanten einlädst.",
+        "Bei TimeWren Cloud liegt die Datenbank in Deutschland. Dateien und Sicherungen liegen in Finnland. Prüfe die Vertragsbedingungen, externe Dienste und Zugriffsrechte anhand der Vorgaben deiner Kanzlei. Die Open-Source-Software kannst du auch auf dem eigenen Server betreiben. Lege dann fest, wer Updates einspielt, Berechtigungen entzieht und die Wiederherstellung aus einer Sicherung ausprobiert."
+      ]
+    ],
+    "faq": [
+      [
+        "Kann ich Zeiten nach einem Gerichtstermin nachtragen?",
+        "Ja. Lege den Eintrag manuell im passenden Projekt an und prüfe die Dauer anhand deiner Aufzeichnungen vom Termin. Trenne Fahrzeit und Wartezeit, wenn für sie unterschiedliche Vereinbarungen gelten."
+      ],
+      [
+        "Gilt das Kontingent für jedes Mandat?",
+        "Das Guthaben gehört zum Kunden. Prüfe bei jedem Eintrag die Auswahl, besonders wenn du für dasselbe Unternehmen zwei Mandate betreust und nur eines davon unter die Vereinbarung fällt."
+      ],
+      [
+        "Ersetzt TimeWren eine Kanzleisoftware?",
+        "Nutze TimeWren für Zeiten, Stundenkontingente und Rechnungen. Lass die Prüfung von Interessenkonflikten, die Fristenkontrolle und die Aktenführung in deinen Kanzleisystemen. Spiele die Übergabe zwischen den Programmen vorab mit einem erfundenen Mandat durch."
+      ]
+    ]
+  },
+  "/for/developers": {
+    "heading": "Zeiterfassung für Entwickler",
+    "intro": "Du öffnest einen Pull Request für den neuen Bestellablauf. Gleichzeitig kommt ein Supportticket zur gestrigen Version herein. Bis alle Tests durchlaufen, hast du im selben Repository an zwei Aufträgen gearbeitet. Der eine geht vom Guthaben ab, der andere auf die nächste Rechnung. Aus der Liste deiner Commits lässt sich diese Aufteilung kaum ablesen.",
+    "sections": [
+      [
+        "Vor dem ersten Handgriff die Abrechnung klären",
+        "Lege in TimeWren Cloud einen Testkunden mit zwei Projekten an. Eines ist für Support bestimmt, das andere für die neue Kasse. Hinterlege den vereinbarten Stundensatz für die Entwicklung direkt am Projekt. Lege beim Kunden ein Kontingent über zehn Stunden Support an. Prüfe, welche Einheit ihr für die Abbuchung vereinbart habt. In diesem Beispiel rechnen wir minutengenau ab.",
+        "Schreibe die Ticketnummer und das Ergebnis in die Beschreibung. Mit „#184 Versand der Bestellbestätigung wiederhergestellt“ findest du die technische Diskussion wieder und der Kunde erkennt die Leistung. Fehlermeldungen mit personenbezogenen Daten, Zugangsdaten und Auszüge aus der Datenbank bleiben in den dafür vorgesehenen Systemen."
+      ],
+      [
+        "Von der Entwicklung zur Störung wechseln",
+        "Stoppe den Timer für die Kasse, bevor du den Fehler untersuchst. Speichere die ersten 40 Minuten ohne Kontingent. Starte die Zeit für den Support, stelle den Fehler nach und prüfe die Änderung. Wähle beim Speichern der 25 Minuten das Kontingent aus. Jetzt sollten dem Kunden noch neun Stunden und 35 Minuten zur Verfügung stehen.",
+        "Starte für die Kasse einen neuen Timer. Ein Kollege bittet dich um eine Prüfung seines Codes. Gehört die Änderung zur Kasse, erfasse auch die Prüfung dort. Handelt es sich um eine interne Schulung, speichere die Zeit außerhalb des Kundenprojekts. Im Editor sehen beide Tätigkeiten gleich aus. Bei der Abrechnung macht der Anlass den Unterschied."
+      ],
+      [
+        "Was zählt während eines Testlaufs?",
+        "Angenommen, die Tests laufen 18 Minuten. Sechs Minuten lang untersuchst du einen Fehler, danach beantwortest du zwölf Minuten lang die Frage eines anderen Kunden. Ordne die sechs Minuten der Fehlersuche zu und wechsle für die Antwort das Projekt. Die Laufzeit auf dem Server allein sagt wenig darüber aus, welchem Kunden du dich gewidmet hast.",
+        "Die Desktop-App für Windows und macOS kann Aktivitäten lokal zuordnen. Suche damit nach Lücken und vergleiche die Zeiten mit deinen Notizen zum Ticket. Ein über Mittag geöffnetes Terminal und eine Besprechung am Whiteboard sind gute Gründe, die Einträge vor dem Speichern zu prüfen."
+      ],
+      [
+        "Eine Abfrage über MCP ausprobieren",
+        "Verbinde einen kompatiblen Assistenten über ein Testkonto mit dem MCP-Server von TimeWren. Lass dir die Einträge dieser Woche für das Supportprojekt zeigen. Gib den Zeitraum und das Projekt genau an. Vergleiche die Zeiten in der Antwort mit der Ansicht in der App, bevor du daraus einen Bericht für den Kunden erstellst.",
+        "Lege für den Test einen kurzen Eintrag unmittelbar vor Mitternacht und einen am nächsten Morgen an. Lege die Zeitzone für die Auswertung fest und prüfe, welchem Tag beide Einträge zugeordnet sind. Kontrolliere die Berechtigungen und die Datenverarbeitung beim Anbieter des Assistenten. Verwende erfundene Beschreibungen, bis du weißt, welche Informationen deine Umgebung verlassen."
+      ],
+      [
+        "Die Rechnung mit den Leistungen abgleichen",
+        "Zu den ersten 40 Minuten für die Kasse kommen weitere 50 Minuten einschließlich der Prüfung hinzu. Bei 100 Euro pro Stunde ergeben diese 90 Minuten ein Honorar von 150 Euro vor Steuern. Die 25 Minuten für die Störung sind bereits vom Guthaben abgezogen. Prüfe, ob nur die Arbeiten an der Kasse auf dem Rechnungsentwurf stehen und der Kunde die Abbuchung getrennt nachvollziehen kann.",
+        "Nimm vor der Umstellung eines laufenden Projekts eine abgeschlossene Woche und rechne sie parallel im bisherigen System nach. Vergleiche Arbeitszeit, abgebuchte Minuten und Rechnungsbetrag getrennt. Prüfe bei Abweichungen die Rundung und das ausgewählte Kontingent, bevor du weitere Daten übernimmst."
+      ]
+    ],
+    "faq": [
+      [
+        "Kann ich auch Arbeit ohne Commit erfassen?",
+        "Ja. Ordne die Recherche, das Architekturgespräch oder die gemeinsame Fehlersuche dem Projekt zu. Beschreibe die Entscheidung oder das Ergebnis so, dass die Zuordnung später verständlich bleibt."
+      ],
+      [
+        "Kann ich eigene Skripte anbinden?",
+        "TimeWren bietet eine REST-API und einen MCP-Server. Lies zunächst die Einträge eines Testprojekts aus und vergleiche die Summe mit der App, bevor du Änderungen automatisierst."
+      ],
+      [
+        "Wo kann ich TimeWren betreiben?",
+        "TimeWren Cloud läuft in der EU. Verlangt dein Kunde einen eigenen Server, kannst du denselben offenen Quellcode selbst betreiben. Plane vorher Zeit für Updates, Datenbanksicherungen und einen Test der Wiederherstellung ein."
+      ]
+    ]
+  },
+  "/for/designers": {
+    "heading": "Zeiterfassung für Designer",
+    "intro": "Am Dienstag gibt der Kunde das Plakat frei. Am Donnerstag wünscht er sich eine quadratische Version, eine neue Überschrift und eine Datei für die Druckerei. Prüfe vor dem Öffnen des Entwurfs, welche Änderungen im Preis enthalten sind. Die erfassten Zeiten helfen dir bei der Rechnung und bei der Kalkulation des nächsten Auftrags.",
+    "sections": [
+      [
+        "Den ursprünglichen Auftrag abgrenzen",
+        "Lege in TimeWren Cloud ein Projekt für das Plakat an. Halte im Angebot fest, wie viele Korrekturrunden der Preis abdeckt und welche Dateien du lieferst. Legt ihr für zusätzliche Formate einen Stundensatz fest, richte dafür ein eigenes Projekt ein. Dann findest du die Mehrarbeit auch wieder, wenn du in der Beschreibung das Wort „zusätzlich“ vergessen hast.",
+        "Erfasse im ersten Projekt das Briefing, die Skizzen, den Satz, die Rückmeldungen und die Ausgabe der Druckdateien. Beschreibe jeweils das Ergebnis. Mit „Zwei Varianten für die erste Besprechung vorbereitet“ findest du die passende Freigabe in deinen Mails leichter als mit einer Liste von Dateinamen, in denen immer wieder „final“ steht."
+      ],
+      [
+        "Was bleibt pro Stunde vom Festpreis?",
+        "Angenommen, du bekommst 900 Euro für das Plakat. Zwei Stunden brauchst du für das Briefing und die Skizzen, fünf für die Gestaltung, zwei für Änderungen und eine für die Druckvorbereitung. Teilst du das Honorar durch alle zehn Stunden, kommst du vor Kosten auf 90 Euro pro Stunde. So prüfst du deine Kalkulation. Der Kunde zahlt weiterhin den vereinbarten Preis.",
+        "Rechne jetzt die zwei Stunden hinzu, die du mit dem Sammeln von Kommentaren und der Freigabe durch drei Personen verbracht hast. Bei zwölf Stunden bleiben 75 Euro pro Stunde. Für das nächste Angebot kannst du den Kunden bitten, die Rückmeldungen zu bündeln, oder mehr Zeit für die Abstimmung einplanen."
+      ],
+      [
+        "Eine Korrekturrunde festhalten",
+        "Starte den Timer, wenn du die Kommentare öffnest. Ruft der Kunde zwischendurch an, prüfe, ob das Gespräch zur selben Runde gehört. Dann kannst du beides zusammen erfassen. Wechselt das Thema zu einer anderen Kampagne, speichere den ersten Eintrag und starte einen neuen Timer für das zweite Projekt.",
+        "Die Desktop-App für Windows und macOS hilft dir, den Tag anhand lokaler Aktivitäten nachzuvollziehen. Vergleiche die Zeiten mit deinen Skizzen und Gesprächsnotizen. Während du einen Probedruck abholst, bleibt die Datei womöglich geöffnet. Eine halbe Stunde mit Bleistift und Papier hinterlässt dagegen auf dem Rechner kaum eine Spur."
+      ],
+      [
+        "Ein Kontingent für laufende Änderungen nutzen",
+        "Ein Kunde kauft fünf Stunden pro Monat für kleine Anpassungen an bestehenden Motiven. Lege ein Stundenkontingent an und wähle es beim Speichern der Farbkorrektur von 45 Minuten und der Änderung am Banner von 30 Minuten aus. Bei minutengenauer Abrechnung bleiben drei Stunden und 45 Minuten. Zeige das Guthaben im Kundenportal, bevor du die nächste Serie von Formaten zusagst.",
+        "Kläre, was am Monatsende mit den übrigen Stunden passiert. Wer fünf Stunden gekauft hat, möchte sie womöglich später nutzen. Wer für einen festen Platz in deinem Kalender bezahlt, hat vielleicht etwas anderes vereinbart. Erkläre den Unterschied schon im Angebot und lege das Kontingent passend zur Vereinbarung an."
+      ],
+      [
+        "Die Rechnung aus Kundensicht prüfen",
+        "Für die quadratische Version brauchst du 90 Minuten bei einem Satz von 80 Euro pro Stunde. Speichere die Zeit im Projekt für zusätzliche Formate ohne Kontingent. Prüfe den Rechnungsentwurf über 120 Euro vor Steuern. Die vereinbarte Korrektur der Überschrift und die versprochene Druckdatei bleiben im Festpreis. Der Kunde sollte jede zusätzliche Position einer Freigabe zuordnen können.",
+        "Spiele den Ablauf während der Testphase mit einem abgeschlossenen Projekt durch. Vergleiche die Zeiten mit deinem ersten Angebot. Bitte eine Kollegin, allein anhand der Rechnungspositionen die zusätzlichen Leistungen zu benennen. Formuliere alle Zeilen neu, für deren Verständnis sie erst die Arbeitsdateien öffnen müsste."
+      ]
+    ],
+    "faq": [
+      [
+        "Soll ich verworfene Entwürfe erfassen?",
+        "Ja, für deine eigene Kalkulation. Zähle die Zeit für Varianten mit, wenn du den Ertrag eines Festpreisprojekts prüfst. Kläre vor einer zusätzlichen Rechnung, welche Entwürfe der vereinbarte Umfang abdeckt."
+      ],
+      [
+        "Was mache ich mit einer kleinen Änderung nach der Abgabe?",
+        "Erfasse die Änderung getrennt. Prüfe, ob du einen Fehler im gelieferten Entwurf korrigierst oder einen neuen Wunsch erfüllst. Vereinbare die Abrechnung mit dem Kunden, bevor du Zeit vom Guthaben abziehst."
+      ],
+      [
+        "Kann ich meine Arbeitsdateien woanders lassen?",
+        "Ja. Eine Projektnummer und eine kurze Beschreibung reichen für den Zeiteintrag. Lass die Motive in deiner Dateiablage. TimeWren Cloud speichert die Zeiten in der EU. Du kannst die Open-Source-Software auch auf dem eigenen Server betreiben."
+      ]
+    ]
+  }
+}

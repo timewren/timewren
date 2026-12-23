@@ -13,10 +13,11 @@ import {
   DEFAULT_UNBILLED_REMINDER_FREQUENCY,
   type UnbilledReminderFrequency,
 } from "@/lib/notifications/unbilled-reminder";
+import type { WeekOverview } from "@/lib/reports/weekly-overview";
 import { DEFAULT_FROM_EMAIL, resend } from "@/lib/resend";
 import { appUrlEnv } from "@/lib/runtime-env";
 import { withEmailLogging } from "./logger";
-import { buildUnsubscribeHeaders } from "./unsubscribe";
+import { buildUnsubscribeHeaders, buildUnsubscribeUrl } from "./unsubscribe";
 
 // Types
 interface TopClient {
@@ -63,6 +64,8 @@ interface WeeklySummaryParams {
   unbilledAmount: number;
   topClients: TopClient[];
   daysTracked: number;
+  /** Fakturerbart, belægning og huller (lib/reports/weekly-overview.ts) */
+  overview?: WeekOverview | null;
   userId?: string;
 }
 
@@ -78,6 +81,7 @@ export async function sendWeeklySummaryEmail({
   unbilledAmount,
   topClients,
   daysTracked,
+  overview,
   userId,
 }: WeeklySummaryParams) {
   const mb = await resolveMailBrand({ userId, email: to });
@@ -96,6 +100,9 @@ export async function sendWeeklySummaryEmail({
 
   const emailHtml = await render(
     createElement(WeeklySummaryEmail, {
+      unsubscribeUrl: userId
+        ? buildUnsubscribeUrl(userId, mb?.appUrl)
+        : undefined,
       currencyCode: demoCurrencyForEmail(to),
       mailBrand: mb,
       locale,
@@ -109,6 +116,7 @@ export async function sendWeeklySummaryEmail({
       unbilledAmount,
       topClients,
       daysTracked,
+      overview,
       dashboardUrl,
     }),
   );
@@ -193,6 +201,9 @@ export async function sendMonthlySummaryEmail({
 
   const emailHtml = await render(
     createElement(MonthlySummaryEmail, {
+      unsubscribeUrl: userId
+        ? buildUnsubscribeUrl(userId, mb?.appUrl)
+        : undefined,
       currencyCode: demoCurrencyForEmail(to),
       mailBrand: mb,
       locale,
@@ -284,6 +295,9 @@ export async function sendUnbilledReminderEmail({
 
   const emailHtml = await render(
     createElement(UnbilledReminderEmail, {
+      unsubscribeUrl: userId
+        ? buildUnsubscribeUrl(userId, mb?.appUrl)
+        : undefined,
       currencyCode: demoCurrencyForEmail(to),
       mailBrand: mb,
       locale,

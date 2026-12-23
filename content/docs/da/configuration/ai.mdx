@@ -17,6 +17,10 @@ En model kan komme tre steder fra, i denne rækkefølge:
 2. **Et medlems egen nøgle** (Indstillinger → AI, udbyderne øverst).
 3. **Serverens AI**, sat op med miljøvariabler. Nogle funktioner bruger den kun med `AI_SYSTEM_FOR_ALL=true`.
 
+## Lukkede modeller
+
+Når OpenAI eller Anthropic lukker en model, der stadig står i indstillingerne eller i serverens `AI_MODEL`, laves kaldet med afløseren (fx bliver `gpt-4o-mini` til `gpt-6-luna` og alle lukkede Claude Sonnet-modeller, fx `claude-sonnet-4-5`, til `claude-sonnet-5-6`). Den gemte indstilling ændres ikke, og indstillingssiden viser, hvilken model der bruges. Det sker kun for kald til udbyderens egen adresse; navne på din egen server eller en proxy sendes, som de står. OpenAI's og Anthropics adresser gemt som andet endpoint kaldes gennem udbyderens eget API.
+
 ## AI kun med Ollama
 
 Så bliver alle AI-kald på din egen server. Compose-tillægget lægger en Ollama-container på det interne netværk og peger TimeWren på den.

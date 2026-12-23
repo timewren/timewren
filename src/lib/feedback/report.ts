@@ -68,6 +68,7 @@ export function parseBugbottleReport(body: unknown): ParsedReport {
       ...normaliseContext(report.context),
       appVersion:
         typeof report.appVersion === "string" ? report.appVersion : "ukendt",
+      errorEventId: report.errorEventId,
       timer: report.timer === undefined ? undefined : report.timer,
       console: consoleEntries.length > 0 ? consoleEntries : undefined,
       notes: notes.length > 0 ? notes : undefined,

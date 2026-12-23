@@ -4,12 +4,15 @@
 
 import * as Sentry from "@sentry/nextjs";
 import { SENTRY_DATA_COLLECTION } from "@/lib/sentry/data-collection";
+import { scrubBreadcrumb, scrubEventUrls } from "@/lib/sentry/scrub-urls";
 import { resolveSentryEnvironment } from "@/lib/utils/sentry-environment";
 import {
   sentryBrand,
   shouldDropLocalhostEvent,
   shouldDropMalformedRouterStateEvent,
+  withoutExtensionTokens,
   withoutRequestBody,
+  withRedactedText,
 } from "@/lib/utils/sentry-filter";
 
 // Opslag via et alias i stedet for process.env.X, så Next ikke bager
@@ -46,8 +49,15 @@ Sentry.init({
     }
 
     event.tags = { ...event.tags, brand: sentryBrand(event) };
-    return withoutRequestBody(event);
+    return withRedactedText(
+      scrubEventUrls(withoutExtensionTokens(withoutRequestBody(event))),
+    );
   },
+
+  // Konsol-linjer kan indeholde kunders data og sendes aldrig med. Resten
+  // mister query-strenge og token-stier i URL'er (lib/sentry/scrub-urls.ts).
+  beforeBreadcrumb: (breadcrumb) =>
+    breadcrumb.category === "console" ? null : scrubBreadcrumb(breadcrumb),
 
   // Setting this option to true will print useful information to the console while you're setting up Sentry.
   debug: false,

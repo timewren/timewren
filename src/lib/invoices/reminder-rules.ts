@@ -73,11 +73,17 @@ export function calcReminderCharges(params: {
   reminderNumber: number;
   daysOverdue: number;
   isBusinessClient: boolean;
+  /**
+   * The principal's currency. The fee and the compensation are fixed DKK
+   * amounts, so they are left out of a claim in another currency.
+   */
+  currency?: string;
 }): ReminderCharges {
   const { principal, reminderNumber, daysOverdue, isBusinessClient } = params;
+  const inDkk = (params.currency ?? "DKK") === "DKK";
   const cappedNumber = Math.min(Math.max(1, reminderNumber), MAX_RYKKERE);
-  const totalFees = cappedNumber * RYKKERGEBYR_DKK;
-  const compensation = isBusinessClient ? B2B_KOMPENSATION_DKK : 0;
+  const totalFees = inDkk ? cappedNumber * RYKKERGEBYR_DKK : 0;
+  const compensation = isBusinessClient && inDkk ? B2B_KOMPENSATION_DKK : 0;
   const accruedInterest =
     Math.max(0, principal) *
     (MORARENTE_AARLIG_PCT / 100) *

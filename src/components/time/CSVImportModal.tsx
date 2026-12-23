@@ -24,6 +24,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/Button";
 import { InlineSpinner } from "@/components/ui/LoadingScreen";
 import { useFocusTrap } from "@/hooks/useFocusTrap";
+import { useProjectListSummary } from "@/hooks/useProjectListSummary";
 import {
   type ColumnMapping,
   type CSVRow,
@@ -67,7 +68,7 @@ export function CSVImportModal({
   } | null>(null);
 
   // Get projects for default project selection
-  const { data: projects } = trpc.projects.list.useQuery();
+  const { data: projects } = useProjectListSummary();
 
   const bulkImportMutation = trpc.time.bulkImport.useMutation({
     onSuccess: (result) => {
@@ -100,7 +101,7 @@ export function CSVImportModal({
         const { headers: parsedHeaders, rows: parsedRows } = parseCSV(content);
 
         if (parsedHeaders.length === 0 || parsedRows.length === 0) {
-          alert(t("csv.readFailed"));
+          toast.error(t("csv.readFailed"));
           return;
         }
 
@@ -217,6 +218,9 @@ export function CSVImportModal({
     >
       <div
         ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="csv-import-title"
         className="relative max-h-[90vh] w-full max-w-3xl overflow-hidden rounded-lg bg-white shadow-xl dark:bg-gray-800"
       >
         {/* Header */}
@@ -224,7 +228,10 @@ export function CSVImportModal({
           <div className="flex items-center gap-3">
             <FileSpreadsheet className="h-6 w-6 text-brand-500 dark:text-brand-400" />
             <div>
-              <h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100">
+              <h2
+                id="csv-import-title"
+                className="text-lg font-semibold text-gray-900 dark:text-gray-100"
+              >
                 {t("csv.title")}
               </h2>
               <p className="text-sm text-gray-500 dark:text-gray-400">
@@ -272,7 +279,7 @@ export function CSVImportModal({
                   {t("csv.chooseFile")}
                 </span>
               </label>
-              <p className="mt-4 text-xs text-gray-400 dark:text-gray-500">
+              <p className="mt-4 text-xs text-tt-graa">
                 {t("csv.effihubAuto")}
               </p>
             </div>
@@ -470,7 +477,7 @@ export function CSVImportModal({
                   </p>
                 </div>
                 <div className="rounded-lg bg-green-50 p-4 dark:bg-green-900/20">
-                  <p className="text-sm text-green-600 dark:text-green-400">
+                  <p className="text-sm text-green-700 dark:text-green-400">
                     {t("csv.valid")}
                   </p>
                   <p className="text-2xl font-semibold text-green-700 dark:text-green-300">
@@ -655,7 +662,7 @@ export function CSVImportModal({
                   <p className="text-3xl font-bold text-green-700 dark:text-green-300">
                     {importResult.imported}
                   </p>
-                  <p className="text-sm text-green-600 dark:text-green-400">
+                  <p className="text-sm text-green-700 dark:text-green-400">
                     {t("csv.imported")}
                   </p>
                 </div>
@@ -663,7 +670,7 @@ export function CSVImportModal({
                   <p className="text-3xl font-bold text-yellow-700 dark:text-yellow-300">
                     {importResult.skipped}
                   </p>
-                  <p className="text-sm text-yellow-600 dark:text-yellow-400">
+                  <p className="text-sm text-yellow-700 dark:text-yellow-400">
                     {t("csv.skippedDuplicates")}
                   </p>
                 </div>

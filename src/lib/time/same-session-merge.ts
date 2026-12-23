@@ -1,5 +1,6 @@
 import { and, asc, eq, gte, isNull, lte, or, sql } from "drizzle-orm";
 import { projects, tasks, timeEntries } from "@/lib/db/schema";
+import { logTimeEntryUpdates } from "@/lib/org-audit";
 import {
   deductHoursCore,
   lockPrepaidPackages,
@@ -217,6 +218,11 @@ async function mergeLockedSessionEntry(
     })
     .where(eq(timeEntries.id, existing.id))
     .returning();
+  await logTimeEntryUpdates(
+    tx,
+    { orgId, actorId: userId, reason: "same_timer_session" },
+    [{ before: existing, after: updated }],
+  );
 
   return { entry: updated ?? existing, prepaidDeduction };
 }
@@ -289,7 +295,9 @@ export async function reconcileMergedPrepaid(
   try {
     return await tx.transaction(async (sp) => {
       if (reverseFirst) {
-        await deps.reverse(sp as Tx, existing.id, targetPackageId);
+        await deps.reverse(sp as Tx, existing.id, targetPackageId, {
+          keepOverdraft: true,
+        });
       }
       const result = await deps.deduct(sp as Tx, userId, orgId, {
         packageId: targetPackageId,

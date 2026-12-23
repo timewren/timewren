@@ -23,16 +23,19 @@ Der Endpunkt liefert HTTP 200, wenn alles in Ordnung ist, und 503, wenn eine Pr�
   "status": "healthy",
   "timestamp": "2026-01-01T12:00:00.000Z",
   "service": "timetrack",
+  "version": "1.4.0-3f2a9c1",
   "checks": {
     "database": { "status": "ok" },
     "auth": { "status": "ok" },
+    "schema": { "status": "ok" },
     "signing_secret": { "status": "ok" },
-    "realtime": { "status": "disabled" }
+    "realtime": { "status": "disabled" },
+    "cron": { "status": "ok" }
   }
 }
 ```
 
-`status` ist `healthy` oder `unhealthy`. Die Prüfungen `database`, `auth` und `signing_secret` sind `ok` oder `error`, und jedes `error` führt zur Antwort 503. Die Prüfung `realtime` kann außerdem `degraded` sein, was die Health-Prüfung nie fehlschlagen lässt. Das Feld `service` lautet aus historischen Gründen `timetrack`. Eine gesunde Antwort beweist nicht, dass die letzte Migration erfolgreich war; das siehst du im Log.
+`status` ist `healthy` oder `unhealthy`. Die Prüfungen `database`, `auth` und `signing_secret` sind `ok` oder `error`, und jedes `error` führt zur Antwort 503. Die Prüfung `schema` ist `behind`, wenn eine Migration fehlt, was ebenfalls zu 503 führt. Sie ist `unknown`, wenn die Datenbank keinen Migrationsverlauf hat, und `disabled` mit `HEALTH_SCHEMA_CHECK=off`; beides lässt die Health-Prüfung nicht fehlschlagen. Die Prüfung `realtime` kann außerdem `degraded` sein, was die Health-Prüfung nie fehlschlagen lässt. Eine `database`-Prüfung ohne Antwort innerhalb von 3 Sekunden ist ein `error`. Die Prüfung `cron` ist `error`, wenn in den letzten 15 Minuten kein geplanter Job gestartet ist oder das nicht gelesen werden konnte. Sie lässt die Health-Prüfung nie fehlschlagen, sieh dir also den Dienst `cron` an. Das Feld `service` lautet aus historischen Gründen `timetrack`.
 
 Der Container `app` zeigt `starting`, bis er gesund ist. Der erste Start kann ein bis zwei Minuten dauern, weil die Migrationen laufen, bevor der Server lauscht (die Health-Prüfung erlaubt 180 Sekunden).
 
@@ -91,7 +94,7 @@ Der Container `cron` ruft die Endpunkte `/api/cron/*` der App auf:
 docker compose logs cron
 ```
 
-Ein fehlgeschlagener Aufruf zeigt nur den curl-Exit-Status 22, der für einen HTTP-Fehler wie 401, 404 oder 500 steht. Prüfe zuerst, ob `CRON_SECRET` für `app` und `cron` identisch ist, und erstelle dann beide neu:
+Ein fehlgeschlagener Aufruf zeigt `Cron failed: <job>`. Die Ursache ist meist ein HTTP-Fehler wie 401, 404 oder 500, oder die App hat nicht geantwortet; Details stehen im Log der App. Prüfe zuerst, ob `CRON_SECRET` für `app` und `cron` identisch ist, und erstelle dann beide neu:
 
 ```bash
 docker compose up -d --force-recreate app cron
@@ -99,7 +102,7 @@ docker compose up -d --force-recreate app cron
 
 ## Eine Migration ist fehlgeschlagen
 
-Das Log zeigt `Migration failed:` mit dem Fehler. Die App läuft weiter auf dem alten Schema. Behebe die Ursache (oft Speicherplatz) und starte neu:
+Das Log zeigt `Migration failed:` mit dem Fehler. Mit `MIGRATION_FAILURE=stop` (Standard in der Compose-Datei) startet die App erst, wenn die Migration gelingt; sonst läuft sie auf dem alten Schema, und `/api/health` antwortet mit 503, bis die Migration gelaufen ist (außer mit `HEALTH_SCHEMA_CHECK=off`). Behebe die Ursache (oft Speicherplatz) und starte neu, oder setze `TIMEWREN_VERSION` auf die vorherige Version zurück:
 
 ```bash
 docker compose restart app

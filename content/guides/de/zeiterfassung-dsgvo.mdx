@@ -1,0 +1,91 @@
+---
+title: "Zeiterfassung und DSGVO: So prüfst du eine Software"
+description: "Wer sieht Pausen, Kundennamen und Stundensätze? Prüfe mit einem Probelauf, welche Daten deine Zeiterfassung speichert und weitergibt."
+date: "2026-12-20"
+updated: "2026-12-20"
+related: "stundenkontingent-verwalten, zeiterfassung-open-source"
+---
+
+Am Monatsende schickst du der Lohnbuchhaltung eine Tabelle mit den Arbeitszeiten deines Teams. Erst beim zweiten Blick fällt dir auf, dass rechts neben den Pausen auch die Honorare und alle Gesprächsnotizen stehen. Die zusätzlichen Spalten hat die Software beim Export automatisch angefügt.
+
+So einen Fehler kannst du schon vor dem Kauf entdecken. Lege einen erfundenen Arbeitstag an und spiele die Abrechnung einmal ganz durch. Öffne dabei auch die Dateien, die bei anderen ankommen. Auf dem Bildschirm sieht eine Auswertung oft anders aus als in der heruntergeladenen Tabelle.
+
+Ich entwickle TimeWren bei Mahope in Dänemark. Die folgenden Prüfschritte kannst du mit jeder Zeiterfassung ausprobieren. Sie ersetzen keine Rechtsberatung. Ob dein Betrieb die [Datenschutz-Grundverordnung der EU](https://eur-lex.europa.eu/eli/reg/2016/679/oj/deu) einhält, hängt auch davon ab, wofür ihr Zeiten erfasst und was ihr mit den Angaben macht.
+
+## Ein Arbeitstag, zwei verschiedene Nachweise
+
+Dein Testteam besteht aus einer Grafikerin, einem Projektleiter und einer Kollegin aus der Buchhaltung. Verwende erfundene Namen und nur Postfächer, über die du selbst verfügst. Richte zwei Kundenprojekte ein. Der Projektleiter betreut nur das erste.
+
+Die Grafikerin beginnt um 8 Uhr und geht um 16 Uhr. Zwischen 12 Uhr und 12.30 Uhr macht sie Pause. Für das erste Projekt zeichnet sie vormittags drei Stunden lang Illustrationen. Nachmittags arbeitet sie zweieinhalb Stunden am zweiten Auftrag. Die übrige Zeit nutzt sie für eine interne Besprechung und die Einarbeitung einer Kollegin.
+
+Du solltest jetzt drei Zahlen erklären können.
+
+- Für die Arbeitszeit der Grafikerin ergeben sich nach Abzug der Pause siebeneinhalb Stunden.
+- Auf Kundenprojekte entfallen zusammen fünfeinhalb Stunden. Im Beispiel sind beide Aufträge nach Zeit abrechenbar.
+- Der erste Kunde bekommt einen Nachweis über drei Stunden Illustration. Was die Grafikerin am Nachmittag gemacht hat, geht ihn nichts an.
+
+Vergleiche die Ergebnisse mit den Dateien, die du tatsächlich verschicken würdest. Falls du die Arbeitszeit nur aus Kundenprojekten berechnen kannst, fehlen zwei Stunden. Falls du für den ersten Kunden eine vollständige Tagesliste von Hand kürzen musst, kann bei jedem Versand etwas schiefgehen.
+
+## Kläre den Zweck vor der Einrichtung
+
+Schreib für jede Auswertung auf, wer sie braucht und welche Entscheidung davon abhängt. Die Projektleitung möchte vielleicht nur wissen, wie viele Stunden vom vereinbarten Budget übrig sind. Dafür reicht häufig eine Summe. Wie du diesen Wert ermittelst, zeigt das Beispiel zum [Verwalten eines Stundenkontingents](/de/guides/stundenkontingent-verwalten).
+
+Halte für jeden Zweck fest, auf welcher Rechtsgrundlage ihr die Daten verarbeitet. Prüfe dazu insbesondere Artikel 5 und 6 DSGVO und die für euch geltenden arbeitsrechtlichen Vorschriften. Wenn du dich auf eine gesetzliche Pflicht stützt, benenne die konkrete Vorschrift. Prüfe anschließend, welche Angaben ihr dafür wirklich benötigt.
+
+Ein häufiger Streitpunkt ist die Auswertung nach Personen. Ein Bericht, der bei der Einsatzplanung helfen soll, lässt sich mit wenigen Klicks nach abrechenbaren Stunden sortieren. Im Beispiel landet die Grafikerin wegen der Einarbeitung weiter unten. Wer die Liste später zur Leistungsbewertung heranziehen möchte, muss diese Verwendung gesondert prüfen. Klärt schon bei der Einführung, wer solche Auswertungen erstellen darf.
+
+Gibt es in eurem deutschen Betrieb einen Betriebsrat, bezieht ihn früh ein. Prüft die Mitbestimmung insbesondere bei technischen Einrichtungen zur Überwachung von Verhalten oder Leistung und bei Fragen der Arbeitszeitgestaltung. Die Voraussetzungen stehen in [§ 87 Absatz 1 Nummer 2 und 6 BetrVG](https://www.gesetze-im-internet.de/betrvg/__87.html). Welche Punkte ihr konkret regeln müsst, hängt von den Umständen im Betrieb ab.
+
+Als Gegenprobe kannst du einen leeren <CalculatorLink locale="de" tool="timesheet-template">Stundenzettel</CalculatorLink> ausfüllen. Verwende erfundene Zeiten und markiere für jede Spalte, wer die Angabe tatsächlich braucht. Vergleiche das Blatt später mit dem Export.
+
+## Gib dem Freitextfeld eine klare Aufgabe
+
+Für den Kundennachweis genügt im Beispiel „Illustrationen für die Startseite überarbeitet“. Namen von Gesprächspartnern, private Termine und Gründe für Fehlzeiten gehören dort nicht hinein. Besonders heikel sind Hinweise auf Erkrankungen. Für Gesundheitsdaten gelten zusätzliche Voraussetzungen nach Artikel 9 DSGVO.
+
+Lege einen Kalendertermin mit dem erfundenen Betreff „Privat 834“ an. Übernimm danach die Arbeitszeit aus dem Kalender, sofern die Software das anbietet. Suche nach der Zahl 834 im Bericht, in der Rechnungsvorschau und in der wöchentlichen Zusammenfassung per E-Mail. Prüfe auch, was die App auf dem Sperrbildschirm anzeigt.
+
+Wenn der Betreff mitwandert, suche nach einer Einstellung, die nur Beginn und Ende übernimmt. Lege anschließend ein weiteres Konto an. Gilt die Einstellung auch dort? Damit prüfst du, wie gut sich datensparsame Voreinstellungen nach Artikel 25 im Alltag umsetzen lassen.
+
+## Melde dich mit den Rechten jeder Rolle an
+
+Öffne als Projektleiter die Suche und tippe den Anfang des zweiten Projektnamens ein. Erscheint der Auftrag bereits als Vorschlag? Prüfe danach, ob du über eine gespeicherte Ansicht oder einen früher verschickten Link mehr erfährst als über die Projektübersicht.
+
+Wechsle zur Buchhaltung und korrigiere im Test die Pause um eine Viertelstunde auf 45 Minuten. Prüfe, wie die Grafikerin die Änderung nachvollziehen und einen Fehler melden kann. Die Arbeitszeit beträgt nun sieben Stunden und 15 Minuten. Die drei Stunden Illustration bleiben unverändert, weil die Pause außerhalb dieser Arbeit lag.
+
+Entziehe dem Projektleiter anschließend den Zugriff auf das erste Projekt. Lass die Sitzung in einem zweiten Fenster offen und lade den Bericht erneut. Kontrolliere auch den nächsten automatischen Versand. Eine bereits heruntergeladene Datei bleibt beim Empfänger. Für solche Kopien braucht ihr eine eigene Regel.
+
+Prüfe zum Schluss einen Rollenwechsel. Die Grafikerin übernimmt im Januar die Projektleitung für den zweiten Auftrag. Darf sie damit auch die Berichte aus dem vergangenen Jahr lesen? Lege den gewünschten Zeitraum vorher fest und vergleiche ihn mit dem tatsächlichen Zugriff. Gerade bei einer Vertretung ist ein festes Enddatum hilfreich. Trage andernfalls einen Termin ein, an dem du die zusätzlichen Rechte wieder entziehst.
+
+## Lies den Vertrag mit Blick auf den Datenfluss
+
+Verarbeitet ein Anbieter personenbezogene Daten in eurem Auftrag, braucht ihr dafür eine verbindliche Regelung nach Artikel 28 DSGVO. Lass dir den Vertrag zur Auftragsverarbeitung und die Beschreibung der technischen und organisatorischen Maßnahmen vorlegen. Prüfe, ob die Unterlagen die gebuchten Dienste tatsächlich abdecken.
+
+Frag nach den weiteren Auftragsverarbeitern und ihrem jeweiligen Aufgabenbereich. Wie erfährst du von Änderungen? Wie kannst du bei einer allgemeinen schriftlichen Genehmigung gegen neue Anbieter Einspruch erheben? Lege fest, wer diese Nachrichten auch während der Urlaubszeit liest.
+
+Bei TimeWren Cloud liegt die Datenbank bei Hetzner in Nürnberg. Dateien und Sicherungskopien liegen in Helsinki. Stripe Payments Europe in Irland wickelt Zahlungen ab. Prüfe zusätzlich, wohin eure eigenen Schnittstellen Daten übermitteln und von wo aus der Support darauf zugreifen kann. Bei Übermittlungen in Drittländer sind die Voraussetzungen aus Kapitel V der DSGVO zu prüfen.
+
+Wenn ihr euch für den [Betrieb auf einem eigenen Server](/de/guides/zeiterfassung-open-source) entscheidet, gehören auch der Hoster und der externe IT-Dienstleister auf den Prüfzettel. Wer darf Sicherungen öffnen? Wann habt ihr zuletzt eine Wiederherstellung getestet? Legt fest, wer Sicherheitsupdates einspielt und die Vertretung übernimmt.
+
+## Plane Auskunft, Löschung und den Ernstfall
+
+Informiere die Beschäftigten verständlich über Zwecke, Empfänger, Speicherdauer und ihre Rechte. Prüfe die Informationspflichten nach Artikel 13 und 14. Bitte eine Kollegin, anhand eurer Anleitung einen falschen Eintrag zu melden und eine Auskunft über ihre Testdaten anzufordern. Prüfe die Antwort vor dem Versand auf Angaben über andere Personen.
+
+Lege für Arbeitszeitnachweise, Rechnungen, Entwürfe und lokale Tabellen getrennt fest, wie lange ihr sie benötigt. Berücksichtige gesetzliche Aufbewahrungspflichten und laufende Streitfälle. Frag beim Anbieter nach, wann gelöschte Einträge aus Sicherungskopien verschwinden und wie er verhindert, dass sie bei einer Wiederherstellung dauerhaft zurückkehren.
+
+Spielt auch den Fehlversand vom Anfang durch. Wer sperrt den Link, ermittelt den Empfängerkreis und dokumentiert den Vorfall? Wer prüft unverzüglich die Meldepflicht gegenüber der Aufsichtsbehörde und die Benachrichtigung der Betroffenen nach Artikel 33 und 34? Wenn die geplante Verarbeitung voraussichtlich ein hohes Risiko für Betroffene mit sich bringt, ist bereits vor Beginn eine Datenschutz-Folgenabschätzung nach Artikel 35 erforderlich.
+
+Halte bei einem [Vergleich mit Clockify](/de/alternatives/clockify) für beide Programme fest, welche Tests bestanden sind und welche Fragen offenbleiben. Vermerke auch den getesteten Tarif. Über die <ProductLink href="/de/pricing">Preise von TimeWren</ProductLink> kannst du die Kosten für eure Teamgröße nachsehen.
+
+## Häufige Fragen
+
+### Reicht ein Serverstandort in Deutschland?
+
+Der Standort klärt nur einen Teil der Fragen. Prüfe auch die Empfänger, Zugriffe aus anderen Ländern, Rechtsgrundlagen und Löschfristen. Eine falsch adressierte Tabelle bleibt auch auf einem deutschen Server ein Problem.
+
+### Sind Personalnummern anonym?
+
+Kann der Betrieb die Nummer einer Person zuordnen, bleiben die Angaben personenbezogen. Eine Nummer kann trotzdem sinnvoll sein, damit in einem knappen Bericht weniger Menschen den Namen erfahren.
+
+### Was mache ich als Freelancer ohne Beschäftigte?
+
+Prüfe zunächst die Daten deiner Ansprechpartner und die Inhalte deiner Tätigkeitsberichte. Kontrolliere besonders Kalenderimporte und Rechnungsanhänge. Wenn du später Unterstützung holst, teste die Zugriffsrechte, bevor du das erste echte Projekt freigibst.

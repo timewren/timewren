@@ -10,6 +10,7 @@ export const metadata: Metadata = {
   description: `Flyt kunder, projekter og tidsregistreringer fra Toggl Track til TimeTrack med den indbyggede Toggl-import. Dansk system med klippekort, fakturagrundlag og Billy/Dinero. Prøv gratis i ${TRIAL_DAYS} dage.`,
   alternates: { canonical: "/skift-fra-toggl" },
   openGraph: {
+    images: ["/opengraph-image"],
     title: "Skift fra Toggl til TimeTrack: import på 10 minutter",
     description:
       "Flyt kunder, projekter og tidsregistreringer fra Toggl med indbygget import. Dansk system med klippekort og fakturagrundlag.",

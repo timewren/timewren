@@ -165,7 +165,7 @@
       "items": {
         "0": {
           "question": "Jak vytvořím fakturu?",
-          "answer": "Přejdi na „Faktury“ a klikni na „Nová faktura“. Vyber klienta a časové období záznamů času a systém automaticky shromáždí všechny nevyfakturované hodiny. Zkontroluj položky, přidej případné poznámky a ulož."
+          "answer": "Přejdi na „Faktury“ a klikni na „Nová faktura“. Vyber klienta a záznamy času, které chceš zahrnout. Částka se spočítá z vybraných záznamů. Přidej případné poznámky a ulož."
         },
         "1": {
           "question": "Jaký je rozdíl mezi „Koncept“, „Odesláno“ a „Zaplaceno“?",
@@ -177,7 +177,7 @@
         },
         "3": {
           "question": "Mohu vytvořit fakturu ze záznamů času?",
-          "answer": "Ano, při vytváření nové faktury klikni na tlačítko „Ze záznamů času“. Vyber klienta a časové období a systém shromáždí všechny nevyfakturované záznamy času jako položky faktury."
+          "answer": "Ano, v sekci „Faktury“ klikni na tlačítko „Ze záznamů času“. Vyber klienta a systém shromáždí všechny nevyfakturované záznamy času jako položky faktury."
         },
         "4": {
           "question": "Co zobrazuje přehled faktur?",

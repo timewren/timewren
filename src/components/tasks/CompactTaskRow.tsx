@@ -166,10 +166,10 @@ export function CompactTaskRow({
       </div>
       {place && (
         <div
-          className={`ml-3.5 truncate text-[11px] ${
+          className={`ml-3.5 truncate text-xs ${
             accent
               ? "text-[var(--client-text-light)] dark:text-[var(--client-text-dark)]"
-              : "text-gray-500 dark:text-gray-400"
+              : "text-gray-600 dark:text-gray-300"
           }`}
         >
           {task.client?.name && (
@@ -178,9 +178,7 @@ export function CompactTaskRow({
           {task.client?.name && task.project?.name && (
             <span aria-hidden="true"> · </span>
           )}
-          {task.project?.name && (
-            <span className="opacity-80">{task.project.name}</span>
-          )}
+          {task.project?.name && <span>{task.project.name}</span>}
         </div>
       )}
       <TaskTimeBar
@@ -205,7 +203,7 @@ function getMetaDisplay(
 
     if (daysUntil < 0) {
       return (
-        <span className="shrink-0 flex items-center gap-0.5 text-[10px] font-medium text-red-600">
+        <span className="shrink-0 flex items-center gap-0.5 text-xs font-medium text-red-700 dark:text-red-300">
           <AlertCircle className="h-2.5 w-2.5" />
           {t("compactRow.overdue")}
         </span>
@@ -213,7 +211,7 @@ function getMetaDisplay(
     }
     if (daysUntil === 0) {
       return (
-        <span className="shrink-0 flex items-center gap-0.5 text-[10px] font-medium text-red-600">
+        <span className="shrink-0 flex items-center gap-0.5 text-xs font-medium text-red-700 dark:text-red-300">
           <AlertCircle className="h-2.5 w-2.5" />
           {t("compactRow.today")}
         </span>
@@ -221,7 +219,7 @@ function getMetaDisplay(
     }
     if (daysUntil <= 3) {
       return (
-        <span className="shrink-0 flex items-center gap-0.5 text-[10px] font-medium text-amber-600">
+        <span className="shrink-0 flex items-center gap-0.5 text-xs font-medium text-amber-800 dark:text-amber-300">
           <AlertCircle className="h-2.5 w-2.5" />
           {t("compactRow.daysShort", { count: daysUntil })}
         </span>

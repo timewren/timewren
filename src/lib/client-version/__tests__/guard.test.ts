@@ -223,6 +223,7 @@ describe("REST", () => {
         message: cause.message,
         cause,
       }),
+      "/api/v1/me",
     );
     expect(res.status).toBe(426);
     const body = await res.json();
@@ -233,6 +234,7 @@ describe("REST", () => {
   it("almindelig PRECONDITION_FAILED er stadig 412", () => {
     const res = handleTrpcError(
       new TRPCError({ code: "PRECONDITION_FAILED", message: "x" }),
+      "/api/v1/me",
     );
     expect(res.status).toBe(412);
   });

@@ -242,7 +242,7 @@ function WasteLogContent() {
           <div className="text-xs font-semibold text-gray-500 dark:text-gray-400">
             {t("waste.totalWaste")}
           </div>
-          <div className="mt-1 text-2xl font-bold tabular-nums text-amber-600 dark:text-amber-400">
+          <div className="mt-1 text-2xl font-bold tabular-nums text-amber-700 dark:text-amber-400">
             {formatDuration(totals.gapMinutes, t)}
           </div>
         </div>
@@ -269,7 +269,7 @@ function WasteLogContent() {
           <div
             className={`mt-1 text-2xl font-bold tabular-nums ${
               totals.untimedEntries > 0
-                ? "text-amber-600 dark:text-amber-400"
+                ? "text-amber-700 dark:text-amber-400"
                 : "text-gray-900 dark:text-white"
             }`}
           >
@@ -348,8 +348,8 @@ function WasteLogContent() {
                   <div
                     className={`hidden flex-1 text-right text-sm tabular-nums sm:block ${
                       user.untimedEntries > 0
-                        ? "text-amber-600 dark:text-amber-400"
-                        : "text-gray-400 dark:text-gray-500"
+                        ? "text-amber-700 dark:text-amber-400"
+                        : "text-gray-500 dark:text-gray-400"
                     }`}
                   >
                     {user.untimedEntries}
@@ -357,7 +357,7 @@ function WasteLogContent() {
                   <div className="flex-1 text-right text-sm font-semibold tabular-nums text-gray-900 dark:text-white">
                     {formatDuration(user.gapMinutes, t)}
                   </div>
-                  <div className="flex w-8 justify-end text-gray-400 dark:text-gray-500">
+                  <div className="flex w-8 justify-end text-tt-graa">
                     {isExpanded ? (
                       <ChevronUp className="h-4 w-4" />
                     ) : (
@@ -383,10 +383,10 @@ function WasteLogContent() {
                             <span className="text-xs font-semibold text-gray-900 dark:text-white">
                               {formatDayLabel(day.date, intlLocale)}
                             </span>
-                            <span className="text-xs tabular-nums text-amber-600 dark:text-amber-400">
+                            <span className="text-xs tabular-nums text-amber-700 dark:text-amber-400">
                               {formatDuration(day.gapMinutes, t)}
                             </span>
-                            <span className="text-xs text-gray-400 dark:text-gray-500">
+                            <span className="text-xs text-tt-graa">
                               {t("waste.ofPresent", {
                                 duration: formatDuration(day.spanMinutes, t),
                               })}
@@ -402,11 +402,11 @@ function WasteLogContent() {
                                 key={`${gap.date}-${gap.afterEntry?.end ?? ""}-${gap.gapMinutes}`}
                                 className="flex flex-wrap items-baseline gap-x-2 text-xs text-gray-600 dark:text-gray-300"
                               >
-                                <span className="tabular-nums text-gray-900 dark:text-white">
+                                <span className="text-gray-900 dark:text-white">
                                   {formatClock(gap.afterEntry?.end ?? null)}–
                                   {formatClock(gap.beforeEntry?.start ?? null)}
                                 </span>
-                                <span className="italic text-gray-400 dark:text-gray-500">
+                                <span className="italic text-tt-graa">
                                   {formatPause(gap.gapMinutes)}
                                 </span>
                                 <span className="text-gray-500 dark:text-gray-400">

@@ -18,8 +18,11 @@ import { ModuleGuard } from "@/components/ModuleGuard";
 import { BulkProjectActivityTypesBar } from "@/components/projects/BulkProjectActivityTypesBar";
 import { BulkProjectTagsBar } from "@/components/projects/BulkProjectTagsBar";
 import { ModuleDisabledState } from "@/components/ui";
+import { ErrorState } from "@/components/ui/ErrorState";
+import { FilterPills } from "@/components/ui/FilterPills";
 import { useModules } from "@/hooks/useModules";
 import { useOrgRole } from "@/hooks/useOrgRole";
+import { useProjectTerm } from "@/hooks/useProjectTerm";
 import { useRememberedState } from "@/hooks/useRememberedState";
 import { toIntlLocale } from "@/i18n/format-locale";
 import { isModuleDisabledError } from "@/lib/modules/forbidden-error";
@@ -89,6 +92,8 @@ function formatHoursNumber(
 
 function ProjectsPageContent() {
   const t = useTranslations("projects");
+  const tj = useTranslations("jobs");
+  const { isTrade } = useProjectTerm();
   const locale = useLocale();
   const hours = (n: number) => formatHoursNumber(n, locale);
   const statusLabel = (status: string) =>
@@ -320,11 +325,16 @@ function ProjectsPageContent() {
 
   const totalTrend = percentChange(stats.periodHours, stats.previousHours);
 
+  // Ukendte tal må ikke stå som 0
+  const unknown = isError && !data ? "–" : null;
+
   return (
     <div className="space-y-4">
       <PageHeader
-        title={t("list.title")}
-        description={t("list.description")}
+        title={isTrade ? tj("term.jobs") : t("list.title")}
+        description={
+          isTrade ? tj("term.jobsDescription") : t("list.description")
+        }
         actions={
           <Link
             href="/dashboard/projects/new"
@@ -333,7 +343,7 @@ function ProjectsPageContent() {
             className="inline-flex shrink-0 items-center justify-center gap-2 rounded-lg bg-tt-gran px-4 py-2 text-sm font-medium text-tt-paa-gran hover:bg-tt-gran-moerk"
           >
             <Plus className="h-4 w-4" />
-            {t("list.newProject")}
+            {isTrade ? tj("term.newJob") : t("list.newProject")}
           </Link>
         }
       />
@@ -345,7 +355,7 @@ function ProjectsPageContent() {
             {t("list.statActive")}
           </div>
           <div className="text-2xl font-bold tabular-nums text-gray-900 dark:text-white mt-1">
-            {stats.activeCount}
+            {unknown ?? stats.activeCount}
           </div>
         </div>
         <div className="bg-white dark:bg-gray-900 p-4">
@@ -354,16 +364,17 @@ function ProjectsPageContent() {
           </div>
           <div className="mt-1 flex items-baseline gap-2">
             <span className="text-2xl font-bold tabular-nums text-gray-900 dark:text-white">
-              {t("list.hoursShort", { value: hours(stats.periodHours) })}
+              {unknown ??
+                t("list.hoursShort", { value: hours(stats.periodHours) })}
             </span>
             {totalTrend !== null && (
               <span
                 className={`text-xs font-medium ${
                   totalTrend > 0
-                    ? "text-green-600 dark:text-green-400"
+                    ? "text-green-700 dark:text-green-400"
                     : totalTrend < 0
                       ? "text-gray-500 dark:text-gray-400"
-                      : "text-gray-400"
+                      : "text-gray-500"
                 }`}
                 title={t("list.previousPeriod", {
                   hours: hours(stats.previousHours),
@@ -386,7 +397,7 @@ function ProjectsPageContent() {
                 : "text-gray-900 dark:text-white"
             }`}
           >
-            {stats.overBudget}
+            {unknown ?? stats.overBudget}
           </div>
         </div>
         <div className="bg-white dark:bg-gray-900 p-4">
@@ -394,7 +405,7 @@ function ProjectsPageContent() {
             {t("list.statOnHold")}
           </div>
           <div className="text-2xl font-bold tabular-nums text-gray-900 dark:text-white mt-1">
-            {stats.onHoldCount}
+            {unknown ?? stats.onHoldCount}
           </div>
         </div>
       </div>
@@ -404,26 +415,17 @@ function ProjectsPageContent() {
         {/* Status til venstre, periode til højre — samme linje, så listen
             begynder højere oppe på en side med 100+ projekter */}
         <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
-          <div className="flex gap-1 flex-wrap">
-            {FILTER_TABS.map((tab) => {
-              const count = filterCounts[tab.id] ?? 0;
-              return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  onClick={() => setStatusFilter(tab.id)}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${
-                    statusFilter === tab.id
-                      ? "bg-white dark:bg-gray-700 text-gray-900 dark:text-white shadow-sm"
-                      : "text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800"
-                  }`}
-                >
-                  {t(tab.labelKey)}
-                  {count > 0 && ` (${count})`}
-                </button>
-              );
-            })}
-          </div>
+          <FilterPills
+            label={t("filterAria")}
+            value={statusFilter}
+            onChange={setStatusFilter}
+            options={FILTER_TABS.map((tab) => ({
+              value: tab.id,
+              label: t(tab.labelKey),
+              // Ukendt, mens listen henter eller fejler, er ikke 0
+              count: projects && (filterCounts[tab.id] ?? 0),
+            }))}
+          />
           <div className="inline-flex rounded-lg border border-gray-200 p-0.5 dark:border-gray-700">
             {PERIOD_OPTIONS.map((opt) => (
               <button
@@ -431,7 +433,7 @@ function ProjectsPageContent() {
                 type="button"
                 onClick={() => setPeriod(opt.key)}
                 aria-pressed={period === opt.key}
-                className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
+                className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors max-sm:min-h-11 max-sm:min-w-11 ${
                   period === opt.key
                     ? "bg-gray-900 text-white dark:bg-white dark:text-gray-900"
                     : "text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200"
@@ -498,6 +500,7 @@ function ProjectsPageContent() {
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder={t("list.searchPlaceholder")}
+              aria-label={t("list.searchPlaceholder")}
               className="w-full rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 py-1.5 pl-9 pr-3 text-sm text-gray-900 dark:text-white placeholder:text-gray-400 dark:placeholder:text-gray-500 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500/20"
             />
           </div>
@@ -581,18 +584,13 @@ function ProjectsPageContent() {
         isModuleDisabledError(error) ? (
           <ModuleDisabledState />
         ) : (
-          <div className="rounded-xl border border-red-200 bg-red-50 p-8 text-center dark:border-red-900/50 dark:bg-red-900/10">
-            <p className="text-sm font-medium text-red-800 dark:text-red-300">
-              {t("list.loadError")}
-            </p>
-            <button
-              type="button"
-              onClick={() => void refetch()}
-              className="mt-3 rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white hover:bg-red-700"
-            >
-              {t("list.retry")}
-            </button>
-          </div>
+          <ErrorState
+            compact
+            title={t("list.loadError")}
+            error={error}
+            onRetry={() => void refetch()}
+            isRetrying={isFetching}
+          />
         )
       ) : filtered.length === 0 ? (
         <div className="rounded-xl border border-dashed border-gray-200 dark:border-gray-800 p-12 text-center">
@@ -637,7 +635,7 @@ function ProjectsPageContent() {
             <span className="hidden w-28 shrink-0 text-right sm:block">
               {periodLabel}
               {isFetching && !isLoading && (
-                <span className="ml-1 font-normal normal-case text-gray-400">
+                <span className="ml-1 font-normal normal-case text-tt-graa">
                   {t("list.updating")}
                 </span>
               )}
@@ -789,8 +787,8 @@ function ProjectsPageContent() {
                         <span
                           className={`flex items-center gap-0.5 text-[11px] ${
                             trend > 0
-                              ? "text-green-600 dark:text-green-400"
-                              : "text-gray-400 dark:text-gray-500"
+                              ? "text-green-700 dark:text-green-400"
+                              : "text-gray-500 dark:text-gray-400"
                           }`}
                           title={t("list.previousPeriod", {
                             hours: hours(project.stats.previousPeriodHours),

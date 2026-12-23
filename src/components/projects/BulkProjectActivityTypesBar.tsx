@@ -26,8 +26,8 @@ export function BulkProjectActivityTypesBar({
 
   const save = trpc.enterprise.setProjectActivityTypesBulk.useMutation({
     onSuccess: (res) => {
-      utils.enterprise.listProjectActivityTypes.invalidate();
-      utils.enterprise.getTimesheetWeek.invalidate();
+      void utils.enterprise.listProjectActivityTypes.invalidate();
+      void utils.enterprise.getTimesheetWeek.invalidate();
       toast.success(
         res.count === 0
           ? t("bulkActivityTypes.savedAll", { projects: res.projects })

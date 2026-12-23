@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { useTranslations } from "next-intl";
+import { useProjectTerm } from "@/hooks/useProjectTerm";
 import type { NavItem } from "./navigation-config";
 
 interface SidebarNavItemProps {
@@ -19,7 +20,13 @@ export function SidebarNavItem({
 }: SidebarNavItemProps) {
   const t = useTranslations("nav");
 
-  const label = item.translationKey ? t(item.translationKey) : item.name;
+  // Håndværk: "Projekter" hedder "Sager" (kun ordet, se useProjectTerm)
+  const { term } = useProjectTerm();
+  const key =
+    item.translationKey === "projects" && term === "job"
+      ? "jobs"
+      : item.translationKey;
+  const label = key ? t(key) : item.name;
 
   const activeStyles =
     variant === "admin"

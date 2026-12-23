@@ -109,6 +109,7 @@
   "generateATokenToConnect": "Genera un token para conectar la extensión del navegador",
   "howToUseTheExtension": "Cómo usar la extensión",
   "timetrackExtensionFromTheChrome": "Extensión de {brand} de Chrome Web Store",
+  "buildAndLoadTheExtension": "Compilar y cargar la extensión de {brand} (guía)",
   "generateAnApiTokenAbove": "Genera un token de API arriba",
   "copyTheTokenAndPaste": "Copia el token y pégalo en la ventana emergente de la extensión",
   "youCanNowLogTime": "Ya puedes registrar tiempo directamente desde tu navegador.",

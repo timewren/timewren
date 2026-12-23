@@ -1,7 +1,15 @@
+import ui from "@/i18n/timewren-site/pages/ui.json";
 import { getBrandConfigsSafe, type Locale } from "@/lib/brands/registry";
+import {
+  guidesNavLocale,
+  guidesPath,
+  localizedGuideSlug,
+} from "@/lib/brands/timewren-guides";
 import { docsPath, LLMS_TXT_PATH } from "@/lib/brands/timewren-landing";
 import {
   BETA_LOCALES,
+  LANDING_KEYS,
+  LANDING_PAGES,
   pageLocale,
   pageLocales,
   SITE_LOCALES,
@@ -9,12 +17,16 @@ import {
   sitePath,
 } from "@/lib/brands/timewren-site";
 import {
+  calculatorCopy,
   getSiteMessages,
   LICENSE_URL,
+  landingMeta,
   REPO_URL,
   siteTranslator,
   TRADEMARK_URL,
 } from "@/lib/brands/timewren-site-copy";
+import { cloudSignupUrl } from "@/lib/brands/timewren-site-meta";
+import { GUIDES_UI } from "@/lib/timewren-guides/ui";
 
 /** Ordmærket i lys/mørk variant uden JS (prefers-color-scheme). */
 function Wordmark({ width, alt }: { width: number; alt: string }) {
@@ -34,10 +46,30 @@ function Wordmark({ width, alt }: { width: number; alt: string }) {
   );
 }
 
-function LanguageMenu({ locale, page }: { locale: Locale; page: SitePage }) {
+/** Guide-sider: sprogene, artiklen findes på (ellers går sproget til forsiden). */
+export interface GuideLinks {
+  locales: readonly Locale[];
+  slug?: string;
+}
+
+function LanguageMenu({
+  locale,
+  page,
+  guide,
+}: {
+  locale: Locale;
+  page: SitePage;
+  guide?: GuideLinks;
+}) {
   const t = siteTranslator(locale);
   // Juridiske sider findes kun på en og da: øvrige sprog går til forsiden.
   const target = (l: Locale) => (pageLocales(page).includes(l) ? page : "/");
+  const href = (l: Locale) =>
+    guide
+      ? guide.locales.includes(l)
+        ? guidesPath(l, guide.slug && localizedGuideSlug(l, guide.slug))
+        : sitePath("/", l)
+      : sitePath(target(l), l);
   return (
     <details className="lang">
       <summary aria-label={`${t("nav.language")}: ${t("languageName")}`}>
@@ -50,7 +82,7 @@ function LanguageMenu({ locale, page }: { locale: Locale; page: SitePage }) {
           return (
             <li key={l}>
               <a
-                href={sitePath(target(l), l)}
+                href={href(l)}
                 hrefLang={l}
                 lang={l}
                 aria-current={l === locale ? "true" : undefined}
@@ -73,9 +105,11 @@ function LanguageMenu({ locale, page }: { locale: Locale; page: SitePage }) {
 export function SiteHeader({
   locale,
   page,
+  guide,
 }: {
   locale: Locale;
   page: SitePage;
+  guide?: GuideLinks;
 }) {
   const t = siteTranslator(locale);
   const current = (p: SitePage) => (p === page ? "page" : undefined);
@@ -87,12 +121,18 @@ export function SiteHeader({
         </a>
         <nav className="nav" aria-label={t("nav.primary")}>
           <a
+            className="nav-hide-xs"
             href={sitePath("/pricing", locale)}
             aria-current={current("/pricing")}
           >
             {t("nav.pricing")}
           </a>
-          <a href={docsPath("index", locale)}>{t("nav.docs")}</a>
+          <a className="nav-hide" href={docsPath("index", locale)}>
+            {t("nav.docs")}
+          </a>
+          <a className="nav-hide" href={guidesPath(guidesNavLocale(locale))}>
+            {GUIDES_UI[locale].guides}
+          </a>
           <a
             className="nav-hide"
             href={sitePath("/download", locale)}
@@ -117,10 +157,67 @@ export function SiteHeader({
           <a className="nav-hide" href={REPO_URL}>
             {t("nav.github")}
           </a>
-          <LanguageMenu locale={locale} page={page} />
+          <LanguageMenu locale={locale} page={page} guide={guide} />
+          {/* Cloud først (Mads 20/12-2026): prøveperioden er hovedvejen. */}
+          <a
+            className="nav-cta"
+            href={cloudSignupUrl()}
+            data-signup-location="header"
+          >
+            {t("nav.trial")}
+          </a>
         </nav>
       </div>
     </header>
+  );
+}
+
+const FOOTER_LEGAL_KEY = {
+  "/privacy": "footer.privacy",
+  "/terms": "footer.terms",
+  "/cookies": "footer.cookies",
+} as const;
+
+function LandingLinks({ locale }: { locale: Locale }) {
+  if (locale === "da") return null;
+  const meta = landingMeta(locale);
+  const groups = [
+    LANDING_PAGES.filter((p) => p.startsWith("/for/")),
+    LANDING_PAGES.filter((p) => p.startsWith("/features/")),
+    LANDING_PAGES.filter(
+      (p) =>
+        p === "/alternatives" ||
+        p === "/european-alternative" ||
+        p === "/best-time-tracking-europe" ||
+        p.startsWith("/compare/") ||
+        [
+          "/alternatives/toggl",
+          "/alternatives/clockify",
+          "/alternatives/harvest",
+          "/alternatives/kimai",
+          "/alternatives/solidtime",
+        ].includes(p),
+    ),
+  ];
+  return (
+    <div className="landing-links">
+      {groups.map((pages, i) => (
+        <div key={ui[locale].groups[i]}>
+          <h2>{ui[locale].groups[i]}</h2>
+          <ul>
+            {pages
+              .filter((p) => pageLocales(p).includes(locale))
+              .map((page) => (
+                <li key={page}>
+                  <a href={sitePath(page, locale)}>
+                    {meta[LANDING_KEYS[page]].label}
+                  </a>
+                </li>
+              ))}
+          </ul>
+        </div>
+      ))}
+    </div>
   );
 }
 
@@ -130,6 +227,7 @@ export function SiteFooter({ locale }: { locale: Locale }) {
   return (
     <footer className="foot">
       <div className="wrap">
+        <LandingLinks locale={locale} />
         <div className="foot-grid">
           <div>
             <Wordmark width={120} alt="TimeWren" />
@@ -167,6 +265,18 @@ export function SiteFooter({ locale }: { locale: Locale }) {
                 <a href={docsPath("index", locale)}>{t("footer.docs")}</a>
               </li>
               <li>
+                <a href={guidesPath(guidesNavLocale(locale))}>
+                  {GUIDES_UI[locale].guides}
+                </a>
+              </li>
+              {locale !== "da" && (
+                <li>
+                  <a href={sitePath("/calculators", locale)}>
+                    {calculatorCopy[locale].ui.hub}
+                  </a>
+                </li>
+              )}
+              <li>
                 <a href={LLMS_TXT_PATH}>{t("footer.llms")}</a>
               </li>
               <li>
@@ -177,12 +287,12 @@ export function SiteFooter({ locale }: { locale: Locale }) {
           <div>
             <h2>{t("footer.legal")}</h2>
             <ul>
-              {(["/privacy", "/terms"] as const).map((p) => {
+              {(["/privacy", "/terms", "/cookies"] as const).map((p) => {
                 const l = pageLocale(p, locale);
                 return (
                   <li key={p}>
                     <a href={sitePath(p, l)} hrefLang={l}>
-                      {t(p === "/privacy" ? "footer.privacy" : "footer.terms")}
+                      {t(FOOTER_LEGAL_KEY[p])}
                     </a>
                   </li>
                 );

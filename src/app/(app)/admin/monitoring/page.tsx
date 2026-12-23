@@ -106,15 +106,15 @@ export default function MonitoringPage() {
     );
 
   const handleRefresh = () => {
-    utils.admin.getActiveSessions.invalidate();
+    void utils.admin.getActiveSessions.invalidate();
     if (isAdmin) {
-      utils.admin.getCronJobLogs.invalidate();
-      utils.admin.webhooks.listEmailDeliveries.invalidate();
-      utils.admin.getCronJobsOverview.invalidate();
+      void utils.admin.getCronJobLogs.invalidate();
+      void utils.admin.webhooks.listEmailDeliveries.invalidate();
+      void utils.admin.getCronJobsOverview.invalidate();
       void utils.admin.getStatusNow.invalidate();
     }
-    utils.admin.getSystemHealth.invalidate();
-    utils.admin.getErrorSummary.invalidate();
+    void utils.admin.getSystemHealth.invalidate();
+    void utils.admin.getErrorSummary.invalidate();
   };
 
   const healthColor =

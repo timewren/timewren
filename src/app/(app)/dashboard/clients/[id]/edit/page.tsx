@@ -9,6 +9,7 @@ import { use, useEffect, useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
+import { ColorSwatches } from "@/components/clients/ColorSwatches";
 import {
   checkClientTaxId,
   isDanishClient,
@@ -22,6 +23,7 @@ import {
 } from "@/components/clients/EInvoiceFields";
 import { PageHeader } from "@/components/dashboard-nav";
 import { TagPicker } from "@/components/tags/TagPicker";
+import { isLoadFailure, LoadFailed } from "@/components/ui/LoadFailed";
 import { LoadingScreen } from "@/components/ui/LoadingScreen";
 import { useModules } from "@/hooks/useModules";
 import { defaultClientCountry } from "@/lib/org/region";
@@ -69,6 +71,7 @@ const createClientSchema = (
         .nullable()
         .optional(),
       roundingMethod: z.enum(["up", "nearest", "down"]).nullable().optional(),
+      roundInvoiceHours: z.boolean().optional(),
       hidePrepaidValue: z.boolean().nullable().optional(),
       isInternal: z.boolean().optional(),
       approvalWorkflow: z
@@ -107,7 +110,14 @@ export default function EditClientPage({
     "off" | "per_entry" | "per_period" | "per_invoice_draft" | null
   >(null);
 
-  const { data: client, isLoading } = trpc.clients.getById.useQuery({ id });
+  const {
+    data: client,
+    isLoading,
+    error: loadError,
+    isPaused: loadPaused,
+    isFetching: loadFetching,
+    refetch: reload,
+  } = trpc.clients.getById.useQuery({ id });
   const clientSchema = useMemo(
     () => createClientSchema(t, client?.cvrNumber),
     [t, client?.cvrNumber],
@@ -162,6 +172,7 @@ export default function EditClientPage({
           (client.roundingMinutes as 5 | 10 | 15 | 30 | 60 | null) ?? null,
         roundingMethod:
           (client.roundingMethod as "up" | "nearest" | "down") ?? null,
+        roundInvoiceHours: client.roundInvoiceHours,
         hidePrepaidValue: client.hidePrepaidValue ?? null,
         isInternal: client.defaultBillable === false,
         ...eInvoiceFormDefaults(client),
@@ -253,6 +264,17 @@ export default function EditClientPage({
   }
 
   if (!client) {
+    if (isLoadFailure({ error: loadError, isPaused: loadPaused })) {
+      return (
+        <LoadFailed
+          error={loadError}
+          onRetry={() => void reload()}
+          isRetrying={loadFetching}
+          backHref="/dashboard/clients"
+          backLabel={t("form.backToClients")}
+        />
+      );
+    }
     return (
       <div className="py-12 text-center">
         <p className="text-gray-600 dark:text-gray-400">{t("form.notFound")}</p>
@@ -633,26 +655,10 @@ export default function EditClientPage({
                   onChange={(e) => setValue("color", e.target.value)}
                   className="h-10 w-14 cursor-pointer rounded-lg border border-gray-200 dark:border-gray-700"
                 />
-                <div className="flex gap-1.5">
-                  {[
-                    "#3b82f6",
-                    "#10b981",
-                    "#f59e0b",
-                    "#ef4444",
-                    "#8b5cf6",
-                    "#ec4899",
-                    "#06b6d4",
-                    "#84cc16",
-                  ].map((c) => (
-                    <button
-                      key={c}
-                      type="button"
-                      onClick={() => setValue("color", c)}
-                      className={`h-7 w-7 rounded-full border-2 transition-shadow hover:ring-2 hover:ring-gray-300 dark:hover:ring-gray-600 ${watch("color") === c ? "border-gray-900 dark:border-white scale-110" : "border-transparent"}`}
-                      style={{ backgroundColor: c }}
-                    />
-                  ))}
-                </div>
+                <ColorSwatches
+                  value={watch("color")}
+                  onChange={(color) => setValue("color", color)}
+                />
                 {watch("color") && (
                   <button
                     type="button"
@@ -785,6 +791,24 @@ export default function EditClientPage({
                   </div>
                 </div>
               )}
+
+              <label className="mt-4 flex items-start gap-3">
+                <input
+                  type="checkbox"
+                  {...register("roundInvoiceHours")}
+                  aria-describedby="roundInvoiceHoursHint"
+                  className="mt-0.5 h-4 w-4 rounded border-gray-300 text-brand-600 focus:ring-brand-500"
+                />
+                <span className="text-sm text-gray-900 dark:text-white">
+                  {t("form.roundInvoiceHours")}
+                </span>
+              </label>
+              <p
+                id="roundInvoiceHoursHint"
+                className="mt-1 pl-7 text-xs text-gray-500 dark:text-gray-400"
+              >
+                {t("form.roundInvoiceHoursHint")}
+              </p>
             </div>
 
             {/* Klippekort: skjul beløb pr. kunde */}

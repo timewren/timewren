@@ -1,4 +1,5 @@
 import { and, between, eq, gte, inArray, lt, lte, or, sum } from "drizzle-orm";
+import { usersWithDigest } from "@/lib/cron/candidates";
 import { getUserOrgId } from "@/lib/cron/get-user-org";
 import { withCronLogging } from "@/lib/cron/log-cron-run";
 import { db } from "@/lib/db";
@@ -26,7 +27,11 @@ import {
   copenhagenDayStart,
   copenhagenToday,
 } from "@/lib/time/copenhagen";
-import { captureRouteError } from "@/lib/utils/sentry";
+import {
+  type CronFailure,
+  captureCronErrors,
+  cronFailure,
+} from "@/lib/utils/sentry";
 
 // Cron schedule: 0 8 * * * (Every day at 08:00)
 
@@ -73,9 +78,12 @@ export const GET = withCronLogging("daily-digest", async (_request) => {
   const quietHoursByUser = await getQuietHoursPrefs(allUsers.map((u) => u.id));
 
   let sentCount = 0;
-  const errors: string[] = [];
+  const errors: CronFailure[] = [];
+
+  const candidates = await usersWithDigest({ yesterday, today, tomorrow });
 
   for (const user of allUsers) {
+    if (!candidates.has(user.id)) continue;
     try {
       // Per-user cron: filters by userId (personal digest), orgId added for index efficiency
       const orgId = await getUserOrgId(user.id);
@@ -223,17 +231,12 @@ export const GET = withCronLogging("daily-digest", async (_request) => {
 
       sentCount++;
     } catch (userError) {
-      errors.push(
-        `User ${user.id}: ${userError instanceof Error ? userError.message : "Unknown error"}`,
-      );
+      errors.push(cronFailure(user.id, userError));
     }
   }
 
   if (errors.length > 0) {
-    captureRouteError(new Error(errors.join("; ")), {
-      route: "/api/cron/daily-digest",
-      type: "cron",
-    });
+    captureCronErrors(errors, "/api/cron/daily-digest");
   }
 
   return {

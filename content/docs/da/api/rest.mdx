@@ -17,10 +17,10 @@ https://timewren.example.com/api/v1
 
 1. Log ind som administrator eller ejer i organisationen.
 2. Åbn **Indstillinger** og derefter **API** (`/dashboard/settings/api`).
-3. Opret en nøgle: Giv den et navn, vælg dens scopes og eventuelt en udløbsdato.
+3. Opret en nøgle: Giv den et navn, vælg dens scopes og en udløbsdato. Standarden er et år. En nøgle uden udløb skal vælges aktivt.
 4. Kopiér nøglen med det samme. Den starter med `tk_live_` og vises kun én gang. Der gemmes kun en SHA-256-hash.
 
-En nøgle handler som den bruger, der oprettede den, i den organisation, der var aktiv, da den blev oprettet. Du kan tilbagekalde en nøgle når som helst. En tilbagekaldt eller udløbet nøgle giver `401`. Siden med API-nøgler kræver, at modulet `public_api` er slået til for organisationen.
+En nøgle handler som den bruger, der oprettede den, i den organisation, der var aktiv, da den blev oprettet. Du kan tilbagekalde en nøgle når som helst. En tilbagekaldt eller udløbet nøgle giver `401`. Når et medlem forlader eller fjernes fra organisationen, tilbagekaldes medlemmets nøgler til den. Siden med API-nøgler kræver, at modulet `public_api` er slået til for organisationen.
 
 ## Godkendelse
 
@@ -59,6 +59,10 @@ Skrivninger kræver et aktivt abonnement efter samme regel som i appen: en betal
 ## Rate limits
 
 Godkendte forespørgsler er begrænset til 300 pr. minut pr. bruger. Hvert svar har `X-RateLimit-Limit`, `X-RateLimit-Remaining` og `X-RateLimit-Reset` (et Unix-tidsstempel i sekunder). Når grænsen er nået, får du `429` med en `Retry-After`-header i sekunder. Fejlede godkendelsesforsøg er desuden begrænset pr. IP-adresse.
+
+### Sikre genforsøg
+
+Oprettelser med `POST /time-entries`, `/clients`, `/projects`, `/tasks`, `/invoices` og `/invoices/from-time-entries` tager en `Idempotency-Key`-header på 8 til 64 tegn. Inden for 24 timer giver samme nøgle fra samme bruger og organisation det objekt, det første kald oprettede, i stedet for en dublet, og `409` mens det første kald stadig kører. Et afvist kald bruger ikke nøglen op. Uden headeren er intet ændret. `POST /time-entries/batch` tager den ikke; importen springer som standard dubletter over.
 
 ## Forespørgsler og svar
 
@@ -108,6 +112,10 @@ Alle fejl har samme form:
 
 `details` viser de felter, der fejler. Det findes altid ved valideringsfejl (`422`), og nogle `400`-svar har det også, fx en ugyldig kombination af klippekortfelter på `POST /time-entries` eller `PATCH /time-entries/{id}`. Behandl det som valgfrit ved alle fejl. Andre koder, du vil støde på: `BAD_REQUEST` (400), `UNAUTHORIZED` (401), `SUBSCRIPTION_REQUIRED` (402), `FORBIDDEN` (403), `MODULE_DISABLED` (403), `NOT_FOUND` (404), `CONFLICT` (409), `TOO_MANY_REQUESTS` (429) og `INTERNAL_SERVER_ERROR` (500). Uventede fejl indeholder aldrig stack traces.
 
+## Versioner og ændringer
+
+Versionen står i stien (`/api/v1`). Inden for en version tilføjer vi kun: nye endpoints, nye valgfrie felter og parametre og nye felter i svar, så ignorer felter, du ikke kender. Fjernes eller omdøbes et felt, eller ændres det, et kald gør, sker det i en ny version, varslet i [changeloggen](/changelog) mindst 90 dage før den gamle opførsel ophører. Undtagelsen er rettelser af sikkerhedsproblemer eller forkerte beløb, som kan ændre opførslen med det samme og er markeret **Behaviour change** i changeloggen. Det samme gælder MCP-værktøjerne. Politikken gælder ændringer efter den udgivelse, der indfører den.
+
 ## OpenAPI og den indbyggede dokumentation
 
 | URL | Returnerer |
@@ -127,8 +135,9 @@ Alle stier er relative til `/api/v1`. `{id}` er et UUID.
 | Mig | `GET /me` | intet |
 | Kunder | `GET, POST /clients`; `GET, PATCH, DELETE /clients/{id}` | `clients` |
 | Projekter | `GET, POST /projects`; `GET, PATCH, DELETE /projects/{id}` | `projects` |
+| Materialer og kørsel på en sag | `GET, POST /projects/{id}/expenses`; `GET, POST /projects/{id}/mileage` | `projects` læse for at liste; `time` skrive for at oprette |
 | Tidsregistreringer | `GET, POST /time-entries`; `GET, PATCH, DELETE /time-entries/{id}`; `POST /time-entries/batch` | `time` |
-| Timer | `GET, POST, DELETE /timer` | `time` |
+| Timer | `GET, POST, DELETE /timer`; `POST /timer/stop` | `time` |
 | Opgaver | `GET, POST /tasks`; `GET, PATCH, DELETE /tasks/{id}` | `tasks` |
 | Fakturaer | `GET, POST /invoices`; `GET, PATCH, DELETE /invoices/{id}`; `POST /invoices/from-time-entries`; `POST /invoices/{id}/send`; `POST /invoices/{id}/mark-paid`; `GET, POST /invoices/{id}/lines`; `PATCH, DELETE /invoices/{id}/lines/{lineId}` | `invoices` |
 | Klippekort | `GET, POST /prepaid-packages`; `GET, PATCH, DELETE /prepaid-packages/{id}` | `prepaid` |
@@ -141,8 +150,13 @@ Bemærkninger om nogle af endpointene:
 
 - `GET /reports/revenue` og `GET /reports/time-summary` kræver både `from` og `to` som `YYYY-MM-DD`.
 - `GET /rate-changes` og `POST /rate-changes` kræver præcis én af `clientId` eller `projectId`. En `POST` har body'en `{ "clientId" | "projectId", "newRate", "effectiveDate": "YYYY-MM-DD" }`.
-- `POST /invoices/from-time-entries` laver en fakturakladde ud fra tidsregistreringer. Afsendelse af en faktura på mail med `POST /invoices/{id}/send` kan ikke fortrydes.
-- `DELETE /timer` nulstiller den kørende timer uden at gemme en tidsregistrering. Vil du gemme tiden, opretter du en tidsregistrering med `POST /time-entries`.
+- `POST /invoices/from-time-entries` laver en fakturakladde ud fra tidsregistreringer. Afsendelse af en faktura på mail med `POST /invoices/{id}/send` kan ikke fortrydes. Kun kladder sendes; send `{ "resend": true }` for at maile en faktura igen (ellers `409`). Afsendelser via API og MCP deler et loft på 60 i timen pr. organisation.
+- En fakturalinjes beløb er altid `quantity` × `unitPrice` og regnes på serveren; et `amount`, du sender, bruges ikke. Har en kladde linjer, er dens beløb summen af dem, og `PATCH /invoices/{id}` afviser et andet `amount`.
+- `POST /invoices/from-time-entries` tager kun tid, der kan faktureres. Id'er på ikke-fakturerbar, forudbetalt, allerede faktureret eller ikke godkendt tid afvises.
+- `POST /timer/stop` stopper den kørende timer og gemmer tiden som en tidsregistrering; en `description` i kaldet erstatter timerens egen. `DELETE /timer` nulstiller timeren uden at gemme.
+- `DELETE /tasks/{id}` sletter opgaven permanent sammen med dens delopgaver, kommentarer og vedhæftninger. Send `?confirm=true` eller `{ "confirm": true }` i body'en (ellers `409`, og intet slettes).
+- `POST /invoices` med `timeEntryIds` giver én linje pr. registrering, når `amount` er lig med deres samlede beløb (af de afrundede timer, hvis kunden har `roundInvoiceHours` slået til). Et andet beløb beholdes, som det er sendt, uden linjer.
+- `POST /projects/{id}/expenses` tager `{ date, description, quantity?, unit?, unitCost?, markupPercent?, unitPrice?, costIncludesVat?, vatRate?, billable? }`, og `POST /projects/{id}/mileage` tager `{ date, km, fromAddress?, toAddress?, purpose?, billable? }`. Tal kan være JSON-tal eller strenge som `"1234.56"` eller `"1.234,56"`; en streng, der ikke er et helt tal, afvises. Beløb er ekskl. moms. En tur gemmer sin sats pr. km, når den oprettes (organisationens sats eller statens takst for turens år). Projekter har også `siteAddress`.
 
 ### Filtre til tidsregistreringer
 
@@ -176,6 +190,8 @@ Tjek timerens tilstand:
 curl https://timewren.example.com/api/v1/timer \
   -H "Authorization: Bearer YOUR_API_KEY"
 ```
+
+Svaret har `sessionId` (den kørende timers id), `version` og `serverTime` (serverens ur). Opdaterer du en kørende timer fra et script, så send `sessionId`, `expectedVersion` eller `expectedStartTime` (sessionens start i Unix-ms) med: så lander skrivningen, også en pause, kun, hvis timeren ikke er stoppet eller startet på en anden enhed imens. Ellers skrives intet, og svaret er `success: false` (med `reason: "version_conflict"` for de to sidste ved en pause, et stop eller en ny start). En opdatering af en kørende timer uden `isFreshStart` svarer `version_conflict` på en forkert `expectedVersion`, men `reason: "not_running"` og `sessionMismatch: true` på en forkert `expectedStartTime`: den session, du kender, kører ikke længere. Læs i begge tilfælde timeren igen, og tag stilling. Send `clientOpId` (en UUID) på en start, du kan komme til at sende igen; samme nøgle giver samme start. En starttid mere end 2 minutter ude i fremtiden rettes til serverens tid.
 
 Stop og kassér den:
 

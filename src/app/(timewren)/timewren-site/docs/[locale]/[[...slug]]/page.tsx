@@ -9,12 +9,20 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { PageActions } from "@/components/timewren-docs/PageActions";
 import { Screenshot } from "@/components/timewren-docs/Screenshot";
+import { JsonLd } from "@/components/timewren-site/JsonLd";
 import {
   DOCS_LOCALES,
   type DocsLocale,
   docsMarkdownPath,
   isDocsLocale,
 } from "@/lib/brands/timewren-docs";
+import { FEATURE_DOCS } from "@/lib/brands/timewren-feature-docs";
+import {
+  docsArticleJsonLd,
+  docsBreadcrumbJsonLd,
+} from "@/lib/brands/timewren-jsonld";
+import { LANDING_KEYS, sitePath } from "@/lib/brands/timewren-site";
+import { landingMeta } from "@/lib/brands/timewren-site-copy";
 import { siteBaseUrl } from "@/lib/brands/timewren-site-meta";
 import { docsPageMetadata } from "@/lib/timewren-docs/meta";
 import { docsSource } from "@/lib/timewren-docs/source";
@@ -86,6 +94,23 @@ export default async function TimewrenDocsPage(props: Params) {
 
   return (
     <DocsPage toc={page.data.toc} full={page.data.full}>
+      <JsonLd
+        data={docsBreadcrumbJsonLd({
+          locale,
+          slugs: slug,
+          title: page.data.title,
+          homeLabel: ui.home,
+          docsLabel: ui.docs,
+        })}
+      />
+      <JsonLd
+        data={docsArticleJsonLd({
+          locale,
+          slugs: slug,
+          title: page.data.title,
+          description: page.data.description,
+        })}
+      />
       <DocsTitle>{page.data.title}</DocsTitle>
       <DocsDescription className="mb-0">
         {page.data.description}
@@ -104,6 +129,16 @@ export default async function TimewrenDocsPage(props: Params) {
             Screenshot: SCREENSHOTS[locale],
           }}
         />
+        {locale !== "da" &&
+          FEATURE_DOCS.filter((item) => item.slug === slug.join("/")).map(
+            ({ page: feature }) => (
+              <p key={feature}>
+                <a href={sitePath(feature, locale)}>
+                  TimeWren: {landingMeta(locale)[LANDING_KEYS[feature]].label}
+                </a>
+              </p>
+            ),
+          )}
       </DocsBody>
     </DocsPage>
   );

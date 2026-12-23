@@ -43,8 +43,8 @@ export function InboxBell({ collapsed }: { collapsed: boolean }) {
   );
   const markRead = trpc.enterprise.markInboxRead.useMutation({
     onSuccess: () => {
-      utils.enterprise.inboxUnreadCount.invalidate();
-      utils.enterprise.listInbox.invalidate();
+      void utils.enterprise.inboxUnreadCount.invalidate();
+      void utils.enterprise.listInbox.invalidate();
     },
   });
 

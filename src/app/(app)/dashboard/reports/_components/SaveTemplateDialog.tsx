@@ -35,7 +35,7 @@ export function SaveTemplateDialog({ open, config, onClose, onSaved }: Props) {
   const utils = trpc.useUtils();
   const create = trpc.reportTemplates.create.useMutation({
     onSuccess: (template) => {
-      utils.reportTemplates.list.invalidate();
+      void utils.reportTemplates.list.invalidate();
       toast.success(t("saveTemplate.saved"));
       onSaved(template.id);
       setName("");

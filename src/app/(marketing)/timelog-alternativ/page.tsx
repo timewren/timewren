@@ -17,112 +17,118 @@ export const metadata: Metadata = {
 export default function TimelogAlternativPage() {
   return (
     <CompetitorComparisonPage
-      competitor={{
-        name: "Timelog",
-        description:
-          "Dansk enterprise-tidsregistrering rettet mod store virksomheder og konsulenthuse.",
-        pricing: [
-          { plan: "Professional", price: 200, period: "bruger/md" },
-          { plan: "Enterprise", price: 300, period: "bruger/md" },
-        ],
-        targetAudience: "Enterprise og store konsulenthuse",
-        weaknesses: [
-          "Meget dyr (200–300+ kr. pr. bruger/md.)",
-          "Lange bindingskontrakter",
-          "Overkill for freelancere",
-          "Kompleks implementering",
-          "Ingen klippekort-funktionalitet",
-        ],
-      }}
+      competitor={{ name: "TimeLog" }}
       hero={{
-        title: "Et alternativ til Timelog for freelancere, med klippekort",
-        subtitle: `Dansk kvalitet uden enterprise-kompleksitet. Klippekort, moderne UI og Selvstændig til ${PLAN_PRICES.selvstaendig.price} ekskl. moms uden binding.`,
+        title: "Et alternativ til TimeLog for freelancere, med klippekort",
+        subtitle: `TimeLog er lavet til konsulenthuse, der styrer projekter, ressourcer og økonomi. TimeTrack er enklere og koster ${PLAN_PRICES.selvstaendig.price} ekskl. moms for én bruger.`,
       }}
+      comparedAt={
+        "Sammenligningen er lavet 22. december 2026 ud fra TimeLogs egne sider på timelog.com."
+      }
+      sources={[
+        {
+          label: "TimeLog: priser og funktioner pr. plan",
+          url: "https://timelog.com/da/priser",
+        },
+      ]}
       quickComparison={[
         {
-          feature: "Pris/måned",
+          feature: "Pris pr. bruger",
           us: PLAN_PRICES.selvstaendig.price,
-          them: "200–300+ kr. pr. bruger/md.",
+          them: "109, 259 eller 399 kr./md.",
         },
-        { feature: "Bindingsperiode", us: "Ingen", them: "12+ måneder" },
-        { feature: "Klippekort", us: true, them: false },
-        { feature: "Freelance-fokus", us: true, them: false },
-        { feature: "Moderne UI/UX", us: true, them: false },
+        { feature: "Prøveperiode", us: "30 dage", them: "14 dage" },
+        {
+          feature: "Forudbetalte timer",
+          us: "På alle planer",
+          them: "Fra Professional",
+        },
+        { feature: "Fakturaer ud fra timerne", us: true, them: true },
+        { feature: "Regnskabsintegration", us: true, them: "Fra Growth" },
         { feature: "Dansk support", us: true, them: true },
-        { feature: "CVR-opslag", us: true, them: true },
       ]}
       features={[
         {
           category: "Tidsregistrering",
           items: [
-            { name: "Start/stop timer", us: true, them: true },
-            { name: "Manuel registrering", us: true, them: true },
-            { name: "Tags & kategorier", us: true, them: true },
-            { name: "Pomodoro timer", us: true, them: false },
-            { name: "Browser extension", us: true, them: false },
+            { name: "Web, mobil og computer", us: true, them: true },
+            { name: "Registrering i Outlook", us: false, them: true },
+            { name: "Browserudvidelse", us: true, them: "Ikke nævnt" },
+            { name: "Flex og fravær", us: "Virksomhed", them: true },
           ],
         },
         {
-          category: "Kunde- og projektstyring",
+          category: "Projekter og fakturering",
           items: [
-            { name: "Klippekort (forudbetalte timer)", us: true, them: false },
-            { name: "Opgavehåndtering", us: true, them: true },
-            { name: "Rate history tracking", us: true, them: true },
-            { name: "Kundeportal", us: true, them: true },
+            {
+              name: "Klippekort med saldo i en kundeportal",
+              us: true,
+              them: "Ikke nævnt",
+            },
+            { name: "Gantt-diagram", us: false, them: true },
+            {
+              name: "Ressourceplanlægning",
+              us: "Ressourceplan på Team",
+              them: true,
+            },
           ],
         },
         {
-          category: "Fakturering & integrationer",
+          category: "Integrationer",
           items: [
-            { name: "Indbygget fakturering", us: true, them: true },
-            { name: "Billy integration", us: true, them: false },
-            { name: "Dinero integration", us: true, them: true },
-            { name: "e-conomic integration", us: true, them: true },
+            { name: "Billy og Dinero", us: true, them: "Ikke nævnt" },
+            { name: "API", us: true, them: "Fra Growth" },
           ],
         },
       ]}
       pricingComparison={{
-        scenario: "Som freelancer med 1 bruger",
+        scenario: "Én bruger, månedspris",
         usPrice: PLAN_PRICES.selvstaendig.price,
-        themPrice: "200–300+ kr. pr. bruger/md.",
-        savings: "Mindst 120 kr. mindre om måneden og ingen bindingsperiode.",
+        themPrice: "109 kr./md. (Starter)",
+        savings:
+          "Integrationer til regnskab kræver Growth til 259 kr., og forudbetalte serviceaftaler kræver Professional til 399 kr. pr. bruger.",
       }}
+      betterFit={[
+        "I er et konsulenthus med mange projekter og faste krav til projektøkonomien.",
+        "I vil have Gantt-diagrammer, nøgletal og automatiseret fakturering ét sted.",
+        "I har flere selskaber eller kontorer i flere lande.",
+      ]}
       migrationSteps={[
         {
-          title: "Eksportér data fra Timelog",
+          title: "Hent dine timer fra TimeLog",
           description:
-            "Kontakt Timelog support for en eksport af dine tidsregistreringer, kunder og projekter.",
+            "Hent dine timer ud som en CSV-fil. Kan du ikke finde eksporten, så spørg supporten hos TimeLog.",
         },
         {
-          title: "Importér til TimeTrack",
+          title: "Importér i TimeTrack",
           description:
-            "Upload CSV-filerne i TimeTracks importer. TimeTrack hjælper dig med at mappe felterne.",
+            "Tryk på Importér CSV på Tid-siden, og vælg, hvilke kolonner der er dato, timer og beskrivelse. Kunde og projekt kan du også vælge.",
         },
         {
-          title: "Sæt klippekort op og kom i gang",
+          title: "Opret klippekort",
           description:
-            "Opret klippekort for dine faste kunder og begynd at fakturere direkte fra TimeTrack.",
+            "Opret klippekort til dine faste kunder, og forbind Billy eller Dinero.",
         },
       ]}
       faq={[
         {
-          question: "Er TimeTrack overhovedet en reel Timelog-konkurrent?",
+          question: "Er TimeTrack en reel konkurrent til TimeLog?",
           answer:
-            "For enterprise med 50+ brugere og komplekse godkendelsesflows er Timelog stadig stærkere. Men for freelancere og små teams er TimeTrack billigere, enklere og har klippekort, hvilket Timelog ikke har.",
+            "Ikke for et større konsulenthus. TimeLog går dybere i projektøkonomi og kan håndtere flere juridiske enheder. For en freelancer eller et lille hold er TimeTrack enklere og billigere.",
         },
         {
-          question: "Kan jeg importere fra Timelog?",
+          question: "Har TimeLog klippekort?",
           answer:
-            "Ja. Timelog understøtter CSV-eksport som kan importeres direkte i TimeTrack. Kontakt Timelog support for at få din data udleveret.",
+            "TimeLog har forudbetalte serviceaftaler på Professional-planen. I TimeTrack er klippekort med på alle planer, og kunden kan se saldoen i kundeportalen.",
         },
         {
-          question: "Hvor meget kan jeg spare?",
-          answer: `Timelog ligger typisk på 200–300+ kr. pr. bruger/md. med lange bindinger. TimeTrack Selvstændig koster ${PLAN_PRICES.selvstaendig.price} ekskl. moms uden binding på månedsabonnementet. For en solo-freelancer er det over 1.200 kr./år i besparelse.`,
+          question: "Hvor stor er prisforskellen?",
+          answer: `TimeLog Starter koster 109 kr. pr. bruger om måneden uden integrationer. TimeTrack Selvstændig koster ${PLAN_PRICES.selvstaendig.price} ekskl. moms og har Billy, Dinero og e-conomic med.`,
         },
         {
-          question: "Hvad er klippekort?",
+          question: "Kan jeg importere fra TimeLog?",
           answer:
-            "Klippekort er forudbetalte timer, din kunde køber på forhånd. TimeTrack trækker automatisk timerne fra saldoen, når du registrerer tid. Det har Timelog ikke.",
+            "Har du timerne i en CSV-fil, kan TimeTrack indlæse den. Spørg TimeLogs support, hvis du mangler en eksport.",
         },
       ]}
       relatedComparisons={[

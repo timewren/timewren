@@ -21,8 +21,10 @@ import { ClientSearchCombobox } from "@/components/ui/ClientSearchCombobox";
 import { ProjectSelect } from "@/components/ui/ProjectSelect";
 import { TaskSelect } from "@/components/ui/TaskSelect";
 import { useClientProjectSelection } from "@/hooks/useClientProjectSelection";
+import { useInlineClientCreate } from "@/hooks/useInlineClientCreate";
 import { useModules } from "@/hooks/useModules";
-import { toLocalDateStr } from "@/lib/format";
+import { useProjectListSummary } from "@/hooks/useProjectListSummary";
+import { formatDecimalHours, toLocalDateStr } from "@/lib/format";
 import { isNetworkError } from "@/lib/offline/queue";
 import { pickAutoDeductPackage } from "@/lib/prepaid/auto-select";
 import { canTakePrepaidHours } from "@/lib/prepaid/can-take-hours";
@@ -76,10 +78,11 @@ export default function NewTimeEntryPage() {
   );
 
   const utils = trpc.useUtils();
+  const { createClient } = useInlineClientCreate();
   const { data: clients } = trpc.clients.list.useQuery(undefined, {
     enabled: !modulesPlaceholder && showClients,
   });
-  const { data: allProjects } = trpc.projects.list.useQuery(undefined, {
+  const { data: allProjects } = useProjectListSummary({
     enabled: !modulesPlaceholder && showProjects,
   });
   const { data: tasksList } = trpc.tasks.listForTime.useQuery(undefined, {
@@ -408,7 +411,7 @@ export default function NewTimeEntryPage() {
                           {entry.description || t("new.noDescription")}
                         </span>
                         {(entry.clientName || entry.projectName) && (
-                          <span className="block truncate text-xs text-gray-400">
+                          <span className="block truncate text-xs text-tt-graa">
                             {[entry.clientName, entry.projectName]
                               .filter(Boolean)
                               .join(" · ")}
@@ -442,12 +445,13 @@ export default function NewTimeEntryPage() {
                     className="mb-1.5 block text-xs font-medium text-gray-700 dark:text-gray-300"
                   >
                     {t("new.client")}{" "}
-                    <span className="text-gray-400 font-normal">
+                    <span className="text-tt-graa font-normal">
                       {t("new.optional")}
                     </span>
                   </label>
                   <ClientSearchCombobox
                     clients={clients}
+                    onCreate={createClient}
                     value={watch("clientId") || ""}
                     onChange={(id) => {
                       setValue("clientId", id);
@@ -466,7 +470,7 @@ export default function NewTimeEntryPage() {
                   >
                     {t("new.project")}{" "}
                     {clientProjects.length > 1 && (
-                      <span className="text-gray-400 font-normal">
+                      <span className="text-tt-graa font-normal">
                         {t("new.optional")}
                       </span>
                     )}
@@ -512,7 +516,7 @@ export default function NewTimeEntryPage() {
                   className="mb-1.5 block text-xs font-medium text-gray-700 dark:text-gray-300"
                 >
                   {t("new.task")}{" "}
-                  <span className="text-gray-400 font-normal">
+                  <span className="text-tt-graa font-normal">
                     {t("new.optional")}
                   </span>
                 </label>
@@ -555,7 +559,7 @@ export default function NewTimeEntryPage() {
                   className="mb-1.5 block text-xs font-medium text-gray-700 dark:text-gray-300"
                 >
                   {t("new.notes")}{" "}
-                  <span className="text-gray-400 dark:text-gray-500 font-normal">
+                  <span className="text-tt-graa font-normal">
                     {t("new.optional")}
                   </span>
                 </label>
@@ -695,9 +699,7 @@ export default function NewTimeEntryPage() {
                             <option key={pkg.id} value={pkg.id}>
                               {t("new.prepaidOption", {
                                 name: pkg.name,
-                                hours: parseFloat(
-                                  pkg.remainingHours || "0",
-                                ).toFixed(2),
+                                hours: formatDecimalHours(pkg.remainingHours),
                               })}
                             </option>
                           ))}

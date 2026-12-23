@@ -15,8 +15,8 @@ import { toast } from "sonner";
 import { PageHeader } from "@/components/dashboard-nav";
 import { trpc } from "@/providers/trpc-provider";
 
-// hr (#464): read-all-rolle — ser medarbejdere, fravær og rapporter, men
-// godkender og redigerer ikke (håndhæves i tRPC uanset kolonnen her)
+// hr (#464): ser medarbejdere, fravær og rapporter og må registrere fravær
+// for andre, men godkender ikke (håndhæves i tRPC uanset kolonnen her)
 const ROLES = ["owner", "admin", "hr", "manager", "member"] as const;
 
 const ROLE_ICONS: Record<string, React.ReactNode> = {
@@ -170,7 +170,7 @@ export default function PermissionsPage() {
                   return (
                     <td key={role} className="px-4 py-3 text-center">
                       {isLocked ? (
-                        <div className="flex items-center justify-center gap-1 text-gray-400 dark:text-gray-500">
+                        <div className="flex items-center justify-center gap-1 text-tt-graa">
                           <Lock className="h-3 w-3" />
                           <span className="text-xs">{t("full")}</span>
                         </div>
@@ -225,7 +225,7 @@ export default function PermissionsPage() {
                   {roleLabel(role)}
                 </h3>
                 {isLocked && (
-                  <span className="ml-auto flex items-center gap-1 text-xs text-gray-400">
+                  <span className="ml-auto flex items-center gap-1 text-xs text-tt-graa">
                     <Lock className="h-3 w-3" />
                     {t("locked")}
                   </span>
@@ -243,7 +243,7 @@ export default function PermissionsPage() {
                         {moduleLabel(moduleKey)}
                       </span>
                       {isLocked ? (
-                        <span className="text-xs text-gray-400 dark:text-gray-500">
+                        <span className="text-xs text-tt-graa">
                           {t("full")}
                         </span>
                       ) : (

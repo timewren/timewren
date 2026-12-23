@@ -1,13 +1,12 @@
-import { eq } from "drizzle-orm";
 import { headers } from "next/headers";
 import { type NextRequest, NextResponse } from "next/server";
 import { tr } from "@/i18n/server-text";
 import { auth } from "@/lib/auth";
 import { accountBrand } from "@/lib/auth/account-brand";
+import { resolveActiveOrgId } from "@/lib/auth/active-org";
 import { requestAppUrl } from "@/lib/brands/app-url";
 import { type BrandKey, DEFAULT_BRAND_KEY } from "@/lib/brands/registry";
 import { db } from "@/lib/db";
-import { members } from "@/lib/db/schema";
 import { calendarAppUrl } from "@/lib/integrations/calendar-oauth-clients";
 import { verifyCalendarOAuthState } from "@/lib/integrations/calendar-oauth-state";
 import {
@@ -89,13 +88,9 @@ export async function GET(request: NextRequest) {
     if (!code || !codeVerifier) return redirect("error=no_code");
 
     const tokens = await exchangeOutlookCode({ brand, code, codeVerifier });
-    const membership = await db.query.members.findFirst({
-      where: eq(members.userId, userId),
-      columns: { organizationId: true },
-    });
     await saveOutlookConnection({
       userId,
-      orgId: membership?.organizationId ?? null,
+      orgId: await resolveActiveOrgId({ db, userId, session }),
       brand,
       tokens,
     });

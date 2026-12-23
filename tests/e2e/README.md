@@ -11,10 +11,13 @@ begrundelse øverst i hver fil — genoplives spec for spec efter behov.
 | `auth.setup.ts`        | Registrér → bekræft e-mail (DB) → log ind → onboarding/trial → tour afvist. Gemmer sessionen i `.auth/<kørsel>/user.json` (gitignored)                |
 | `core-flow.spec.ts`    | Opret kunde → projekt → tidspostering → ses i listen; beskyttede ruter; forkert adgangskode                                                  |
 | `gratis-limit.spec.ts` | Egen bruger på Gratis: 4. aktive kunde blokeres med den rolige note, og serveren afviser                                                     |
+| `dashboard-shell.spec.ts` | Log ud, brugerskift, udløbet session, manglende forbindelse, organisationsskift, udløbet prøve og forfalden betaling. Køres med og uden `DASHBOARD_SERVER_SHELL=1` |
 | `public-pages.spec.ts` | `/`, `/pricing`, `/privat`, `/selvstaendig`, `/teams-og-bureauer`, `/virksomheder` loader uden konsolfejl; `/offline` hydrerer uden mismatch |
+| `calendar-navigation.spec.ts` | Kalenderens pile flytter ét trin pr. klik i uge- og dagsvisning, begge pile som første klik efter sideindlæsning og første klik på den modsatte pil; vedhæfter skærmbilleder (#1403) |
+| `mobile-nav.spec.ts`   | Bundmenuen ved 360 px: seks punkter med Klippekort, trykflader på mindst 44 px og tekst inden for sit felt; vedhæfter skærmbilleder i lys og mørk |
 
 `helpers.ts` eksporterer en `test`-fixture, der blokerer alle eksterne requests
-(Google Ads, Plausible, Sentry …) og giver hver test sin egen `x-forwarded-for`,
+(Google Ads, Umami, Sentry …) og giver hver test sin egen `x-forwarded-for`,
 så better-auths login-rate-limit ikke rammer ved gentagne kørsler.
 
 
@@ -50,5 +53,12 @@ lykkes stadig.
 Kør kernetesten med `npx playwright test tests/e2e/core-flow.spec.ts --retries=0`.
 Den fulde filsti afgrænser testen, også hvis worktree-mappen hedder noget med
 `core-flow`. Brug eventuelt `--headed` til at vise browseren.
+
+## Mod et bygget image
+
+`scripts/e2e/release-smoke.sh <image>` starter en tom PostgreSQL 18 og imaget på
+ledige porte og kører `core-flow.spec.ts` mod det. CI gør det samme før hver
+udgivelse (`docs/RELEASING.md`). `E2E_BASE_URL` peger testene på en app, der
+allerede kører, så Playwright ikke starter en dev-server.
 
 Andre varianter: `npx playwright test --ui`, `npm run test:report`.

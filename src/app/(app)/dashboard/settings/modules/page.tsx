@@ -19,7 +19,7 @@ export default function ModulesSettingsPage() {
   const mutation = trpc.organization.setModuleEnabled.useMutation({
     onSuccess: () => {
       toast.success(t("updated"));
-      utils.organization.getCurrent.invalidate();
+      void utils.organization.getCurrent.invalidate();
     },
     onError: (e) => toast.error(e.message),
   });

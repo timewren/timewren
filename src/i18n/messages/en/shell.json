@@ -94,6 +94,9 @@
   "sendFeedback": "Send feedback",
   "whatsNew": "What's new",
   "signOut": "Sign out",
+  "timewrenTrialEnds": "Your free trial ends in {count, plural, =0 {less than a day} one {# day} other {# days}}. The first payment is taken when it ends.",
+  "timewrenTrialEndsCancelled": "Your free trial ends in {count, plural, =0 {less than a day} one {# day} other {# days}}. Then your workspace moves to the Free plan, and your data stays.",
+  "choosePlan": "Choose plan",
   "trialExpires": "Your trial ends in {count, plural, one {# day} other {# days}}. <link>Upgrade now →</link>",
   "pastDue": "Your payment failed. Update your payment method. <link>Manage payment →</link>",
   "closeWarning": "Close warning",
@@ -120,16 +123,22 @@
       "failed": "{count, plural, one {# change} other {# changes}} could not be synced",
       "syncing": "Syncing {count, plural, one {# change} other {# changes}}…",
       "waiting": "{count, plural, one {# change} other {# changes}} waiting",
-      "synced": "Synced"
+      "synced": "Synced",
+      "stuck": "{count, plural, one {# change} other {# changes}} not sent yet",
+      "loginRequired": "You are signed out. Sign in to send {count, plural, one {# change} other {# changes}}"
     },
     "retry": "Try again",
     "discard": "Discard",
-    "discardConfirm": "Discard {count, plural, one {the change} other {# changes}} that could not be synced? The time will not be saved."
+    "discardTitle": "Discard changes",
+    "discardConfirm": "Discard {count, plural, one {the change} other {# changes}} that could not be synced? The time will not be saved.",
+    "login": "Sign in"
   },
   "route": {
     "errorLabel": "Error",
     "errorTitle": "The page could not be shown",
     "errorBody": "An error occurred while showing the page. Time that is already saved is not affected, and the error has been sent to me. Try again. If it happens again, write to me and tell me what you were doing.",
+    "errorBodyUnsent": "An error occurred while showing the page. Time that is already saved is not affected. Try again. If it happens again, write to me and tell me what you were doing.",
+    "neutralBody": "An error occurred while showing the page. Try loading it again. If it still does not work, wait a few minutes.",
     "errorId": "Error ID: <b>{id}</b>",
     "retry": "Try again",
     "writeToMe": "Write to me",
@@ -216,5 +225,6 @@
     "gdpr": "GDPR and data protection",
     "modules": "Modules",
     "desktop": "Desktop app"
-  }
+  },
+  "breadcrumbHome": "Home"
 }

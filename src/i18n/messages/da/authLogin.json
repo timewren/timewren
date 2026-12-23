@@ -39,5 +39,16 @@
     "useEmailCode": "Få en kode på e-mail",
     "useBackupCode": "Brug en backup-kode",
     "backToLogin": "Tilbage til login"
+  },
+  "unverified": {
+    "title": "Bekræft din e-mail for at logge ind",
+    "text": "Vi sender et nyt bekræftelseslink til {email}. Klik på det, så er du logget ind.",
+    "resend": "Send bekræftelsesmailen igen",
+    "sending": "Sender…",
+    "sent": "Sendt. Tjek din indbakke og spam-mappen.",
+    "failed": "Kunne ikke sende. Vent et øjeblik og prøv igen.",
+    "magicLink": "Send et login-link i stedet",
+    "magicLinkNote": "Login-linket bekræfter også din e-mail, men adgangskoden, du valgte ved tilmeldingen, fjernes af sikkerhedshensyn. Du kan vælge en ny under Indstillinger.",
+    "magicLinkSent": "Login-linket er sendt. Det virker i 15 minutter."
   }
 }

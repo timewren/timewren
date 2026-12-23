@@ -8,6 +8,7 @@ import {
   successResponse,
   withRateLimitHeaders,
 } from "@/lib/api/middleware";
+import { deleteTaskFromApi } from "@/lib/api/task-delete";
 
 const VALID_STATUSES = ["backlog", "todo", "in_progress", "done"] as const;
 const VALID_PRIORITIES = ["low", "medium", "high", "urgent"] as const;
@@ -33,7 +34,7 @@ export async function GET(
       auth.context.rateLimit,
     );
   } catch (error) {
-    return handleTrpcError(error);
+    return handleTrpcError(error, "/api/v1/tasks/[id]");
   }
 }
 
@@ -106,11 +107,12 @@ export async function PATCH(
       auth.context.rateLimit,
     );
   } catch (error) {
-    return handleTrpcError(error);
+    return handleTrpcError(error, "/api/v1/tasks/[id]");
   }
 }
 
-// DELETE /api/v1/tasks/[id] — delete a task (hard delete, including subtasks)
+// DELETE /api/v1/tasks/[id] — delete a task (hard delete, including subtasks).
+// Needs ?confirm=true or the body { "confirm": true }; 409 without it.
 export async function DELETE(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> },
@@ -121,15 +123,50 @@ export async function DELETE(
   const scopeErr = requireScope(auth.context, "tasks", "write");
   if (scopeErr) return scopeErr;
 
+  const confirm = parseConfirm(
+    request.nextUrl.searchParams.get("confirm"),
+    await request.text(),
+  );
+  if (confirm === null) {
+    return withRateLimitHeaders(
+      errorResponse(
+        400,
+        "BAD_REQUEST",
+        'confirm must be true or false, as ?confirm=true or in a JSON body like { "confirm": true }',
+      ),
+      auth.context.rateLimit,
+    );
+  }
+
   try {
     const { id } = await params;
-    const result = await auth.context.caller.tasks.delete({ id });
+    const result = await deleteTaskFromApi({
+      caller: auth.context.caller,
+      id,
+      confirm,
+    });
     return withRateLimitHeaders(
       successResponse(result),
       auth.context.rateLimit,
     );
   } catch (error) {
-    return handleTrpcError(error);
+    return handleTrpcError(error, "/api/v1/tasks/[id]");
+  }
+}
+
+/** The query wins over the body; null means the value cannot be read */
+function parseConfirm(query: string | null, body: string): boolean | null {
+  if (query !== null) {
+    return query === "true" ? true : query === "false" ? false : null;
+  }
+  if (!body.trim()) return false;
+  try {
+    const parsed: unknown = JSON.parse(body);
+    if (typeof parsed !== "object" || parsed === null) return null;
+    const { confirm = false } = parsed as { confirm?: unknown };
+    return typeof confirm === "boolean" ? confirm : null;
+  } catch {
+    return null;
   }
 }
 

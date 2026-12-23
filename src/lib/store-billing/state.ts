@@ -26,6 +26,8 @@ export type StoreState =
 export type StoreEnvironment = "Production" | "Sandbox";
 
 export interface StoreSnapshot {
+  /** Kun Google, og kun når appen er kendt (se GooglePurchaseData). */
+  packageName?: string;
   provider: StoreProvider;
   productId: string;
   planTier: StorePlanTier;
@@ -90,13 +92,14 @@ const WEB_LIVE_STATUSES = new Set(["active", "trialing", "past_due"]);
  * periodens udløb — de faktureres ikke igen, men perioden er betalt.
  */
 export function hasActiveWebSubscription(row: {
+  stripeSubscriptionId?: string | null;
   aluntaSubscriptionId?: string | null;
   status?: string | null;
   storeProvider?: string | null;
   storeStatus?: string | null;
 }): boolean {
   return (
-    !!row.aluntaSubscriptionId &&
+    !!(row.aluntaSubscriptionId || row.stripeSubscriptionId) &&
     WEB_LIVE_STATUSES.has(row.status ?? "") &&
     !isStoreManaged(row)
   );
@@ -182,6 +185,8 @@ export function deriveAppleSnapshot(params: {
 
 /** Det udsnit af Play Developer API's SubscriptionPurchaseV2 vi bruger. */
 export interface GooglePurchaseData {
+  /** Appen, opslaget lykkedes mod. Sættes af vores klient, ikke af Google. */
+  packageName?: string;
   subscriptionState?: string;
   acknowledgementState?: string;
   linkedPurchaseToken?: string;
@@ -251,6 +256,7 @@ export function deriveGoogleSnapshot(params: {
     periodEnd: expiry,
     autoRenew,
     purchaseToken: params.purchaseToken,
+    packageName: purchase.packageName,
     eventAt: now,
   };
 }

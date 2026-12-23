@@ -17,6 +17,10 @@ Ein Modell kann aus drei Quellen kommen, in dieser Reihenfolge:
 2. **Der eigene Schlüssel eines Mitglieds** (Einstellungen → KI, Anbietervorlagen).
 3. **Die KI des Servers**, über Umgebungsvariablen eingerichtet. Manche Funktionen nutzen sie nur mit `AI_SYSTEM_FOR_ALL=true`.
 
+## Abgeschaltete Modelle
+
+Wenn OpenAI oder Anthropic ein Modell abschalten, das noch in den Einstellungen gespeichert oder im `AI_MODEL` des Servers gesetzt ist, erfolgt der Aufruf mit dem Nachfolger (zum Beispiel wird aus `gpt-4o-mini` `gpt-6-luna` und aus jedem abgeschalteten Claude Sonnet, etwa `claude-sonnet-4-5`, `claude-sonnet-5-6`). Die gespeicherte Einstellung bleibt unverändert, und die Einstellungsseite zeigt, welches Modell verwendet wird. Das gilt nur für Aufrufe an die eigene Adresse des Anbieters; Namen auf einem eigenen Server oder Proxy werden unverändert gesendet. Als eigener Endpunkt gespeicherte Adressen von OpenAI und Anthropic werden über die API des Anbieters aufgerufen.
+
 ## KI nur mit Ollama
 
 So bleiben alle KI-Aufrufe auf deinem eigenen Server. Die Compose-Ergänzung startet einen Ollama-Container im internen Netzwerk und richtet TimeWren darauf aus.

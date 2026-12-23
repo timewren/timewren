@@ -8,6 +8,9 @@ vi.mock("@/lib/valkey", () => {
   return { ...m, getReadyValkey: m.getValkey };
 });
 
+const { captureMessage } = vi.hoisted(() => ({ captureMessage: vi.fn() }));
+vi.mock("@sentry/nextjs", () => ({ captureMessage }));
+
 import { lookupCVR, searchCVR, searchCVRMany } from "../cvr";
 
 const mahope = {
@@ -186,5 +189,24 @@ describe("searchCVRMany (navneforslag)", () => {
     const r = await searchCVRMany("12 34 56 78 90");
     expect(calledUrl()).toContain("cvrapi.dk/api?phone=");
     expect(r).toHaveLength(1);
+  });
+
+  it("en ophørt virksomhed er ophørt i både opslag og søgning hos cvrapi.dk", async () => {
+    vi.stubEnv("CVR_SERVICE_API_KEY", "");
+    const closed = { ...cvrapi, enddate: "31/12 - 2024" };
+    fetchMock.mockImplementation(async () => json(closed));
+    expect((await lookupCVR("39413892"))?.status).toBe("Ophørt");
+    expect((await searchCVR("Mahope"))?.status).toBe("Ophørt");
+    fetchMock.mockImplementation(async () => json(cvrapi));
+    expect((await lookupCVR("39413892"))?.status).toBe("Aktiv");
+  });
+
+  it("en afvist nøgle rapporteres én gang, og opslaget falder tilbage", async () => {
+    fetchMock.mockImplementation(async (url) =>
+      String(url).includes("cvr.test") ? json({}, 401) : json(cvrapi),
+    );
+    expect((await lookupCVR("39413892"))?.name).toBe("Mahope (cvrapi)");
+    await lookupCVR("39413892");
+    expect(captureMessage).toHaveBeenCalledTimes(1);
   });
 });

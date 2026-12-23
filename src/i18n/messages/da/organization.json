@@ -63,6 +63,7 @@
     "o061": "Slået til ser hvert medlem kun de kunder, de udtrykkeligt har fået adgang til (sættes pr. kunde). Ejere og administratorer ser altid alle.",
     "o062": "Gem indstillinger",
     "o063": "(nuværende)",
+    "deleteSubscriptionNote": "Et betalt abonnement for organisationen stopper samtidig, så du ikke bliver trukket igen. Vil du have en kopi først? Bestil en fuld eksport under Indstillinger, Import og eksport.",
     "o064": "Handlingen kan ikke fortrydes. Alle data tilknyttet organisationen slettes permanent.",
     "o065": "Slet permanent",
     "o066": "Du mister adgang til alle data i organisationen. Vil du tilbage, skal du inviteres igen.",

@@ -23,16 +23,19 @@ El endpoint devuelve HTTP 200 cuando todo va bien y 503 cuando falla una comprob
   "status": "healthy",
   "timestamp": "2026-01-01T12:00:00.000Z",
   "service": "timetrack",
+  "version": "1.4.0-3f2a9c1",
   "checks": {
     "database": { "status": "ok" },
     "auth": { "status": "ok" },
+    "schema": { "status": "ok" },
     "signing_secret": { "status": "ok" },
-    "realtime": { "status": "disabled" }
+    "realtime": { "status": "disabled" },
+    "cron": { "status": "ok" }
   }
 }
 ```
 
-`status` es `healthy` o `unhealthy`. Las comprobaciones `database`, `auth` y `signing_secret` son `ok` o `error`, y cualquier `error` hace que la respuesta sea 503. La comprobación `realtime` también puede ser `degraded`, lo que nunca hace fallar la comprobación de salud. El campo `service` dice `timetrack` por motivos históricos. Una respuesta saludable no demuestra que la última migración haya salido bien; para eso, lee el log.
+`status` es `healthy` o `unhealthy`. Las comprobaciones `database`, `auth` y `signing_secret` son `ok` o `error`, y cualquier `error` hace que la respuesta sea 503. La comprobación `schema` es `behind` cuando falta una migración, lo que también da 503. Es `unknown` cuando la base de datos no tiene historial de migraciones y `disabled` con `HEALTH_SCHEMA_CHECK=off`; ninguna de las dos hace fallar la comprobación de salud. La comprobación `realtime` también puede ser `degraded`, lo que nunca hace fallar la comprobación de salud. Una comprobación `database` sin respuesta en 3 segundos es `error`. La comprobación `cron` es `error` cuando no ha empezado ninguna tarea programada en los últimos 15 minutos, o cuando no se ha podido leer. Nunca hace fallar la comprobación de salud, así que revisa el servicio `cron`. El campo `service` dice `timetrack` por motivos históricos.
 
 El contenedor `app` muestra `starting` hasta que está sano. El primer arranque puede tardar uno o dos minutos, porque las migraciones se ejecutan antes de que el servidor escuche (la comprobación de salud permite 180 segundos).
 
@@ -91,7 +94,7 @@ El contenedor `cron` llama a los endpoints `/api/cron/*` de la aplicación:
 docker compose logs cron
 ```
 
-Una llamada fallida solo muestra el estado de salida 22 de curl, que significa un error HTTP como 401, 404 o 500. Comprueba primero que `CRON_SECRET` es idéntico en `app` y `cron`, y luego recrea ambos:
+Una llamada fallida muestra `Cron failed: <job>`. La causa habitual es un error HTTP como 401, 404 o 500, o que la aplicación no respondió; los detalles están en el log de la aplicación. Comprueba primero que `CRON_SECRET` es idéntico en `app` y `cron`, y luego recrea ambos:
 
 ```bash
 docker compose up -d --force-recreate app cron
@@ -99,7 +102,7 @@ docker compose up -d --force-recreate app cron
 
 ## Una migración ha fallado
 
-El log muestra `Migration failed:` con el error. La aplicación sigue funcionando con el esquema antiguo. Corrige la causa (a menudo falta de espacio en disco) y reinicia:
+El log muestra `Migration failed:` con el error. Con `MIGRATION_FAILURE=stop` (el valor del archivo de Compose) la aplicación no arranca hasta que la migración salga bien; si no, funciona con el esquema antiguo, y `/api/health` responde 503 hasta que se ejecute la migración (salvo con `HEALTH_SCHEMA_CHECK=off`). Corrige la causa (a menudo falta de espacio en disco) y reinicia, o vuelve a poner en `TIMEWREN_VERSION` la versión que tenías antes:
 
 ```bash
 docker compose restart app

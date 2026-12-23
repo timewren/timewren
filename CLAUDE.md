@@ -15,7 +15,7 @@ npm run lint             # Biome (check only)
 npm test                 # Vitest unit tests (same as test:unit, no database needed)
 npm run test:e2e         # Playwright E2E (needs PostgreSQL)
 npm run typecheck        # type check (tsc --noEmit)
-npm run check            # local CI gates: typecheck, lint, lint:copy, lint:promises, migration journal, i18n:check, tests
+npm run check            # local CI gates: typecheck, lint, lint:copy, lint:promises, lint:transactions, migration journal, expand-only migrations, i18n:check, tests
 npm run i18n:check       # message catalogs (src/i18n/messages)
 npm run db:generate      # generate Drizzle migrations after schema changes
 npm run db:migrate       # run migrations
@@ -37,7 +37,7 @@ npm run dev:setup        # docker + migrate + seed + dev server
 - Biome only; path alias `@/*` maps to `src/*`; 2-space indentation.
 - Dashboard pages are client components using tRPC hooks; use `ctx.session.user.id` and `ctx.orgId` in procedures.
 - Archive over delete: use `isArchived`, never hard-delete user data.
-- Rate hierarchy: project rate, then client rate, then the user's global rate.
+- Rate hierarchy: member rate (organisations only), then project rate, then client rate, then the user's global rate.
 - Multi-tenant by `organizationId` (with `userId` as fallback).
 - Forms: React Hook Form + Zod. Toasts: Sonner. Icons: Lucide (outline).
 - UI text is Danish and lives in the message catalogs in `src/i18n/messages/<language>/`, never hardcoded. New text needs `da` and `en`; run `npm run i18n:check` (see `docs/i18n/README.md`).

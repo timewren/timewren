@@ -213,15 +213,17 @@ pub fn quarter_label(q: DateRange) -> String {
 
 impl RapporterScreen {
     fn write(&mut self, name: String, csv: String, cx: &mut Context<Self>) {
-        self.ctx.fetch(
+        crate::gem::save(
+            &self.ctx,
             cx,
-            move |_| {
-                export::write_unique(&export::export_dir(), &name, csv.as_bytes())
+            move |_, dir| {
+                export::write_unique(dir, &name, csv.as_bytes())
                     .map_err(|e| crate::backend::BackendError::Other(e.to_string()))
             },
             |this, res, cx| {
                 match res {
-                    Ok(p) => {
+                    Ok(None) => {}
+                    Ok(Some(p)) => {
                         this.notice = Some((
                             tf("rapporter.notice.csv_saved", &[("path", &p.display().to_string())]).into(),
                             false,

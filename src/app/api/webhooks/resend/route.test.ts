@@ -42,9 +42,15 @@ vi.mock("@/lib/db", () => ({
     },
     select: () => ({ from: async () => [] }),
     insert: () => ({
-      values: async (v: Record<string, unknown>) => {
-        mocks.inserts.push(v);
-      },
+      values: (v: Record<string, unknown>) => ({
+        // claimWebhookEvent; kravet testes i inbound-repeat.dbtest.ts
+        onConflictDoUpdate: () => ({ returning: async () => [{ id: "c" }] }),
+        // biome-ignore lint/suspicious/noThenProperty: drizzle-builder er thenable
+        then: (resolve: (value: unknown) => unknown) => {
+          mocks.inserts.push(v);
+          return Promise.resolve().then(resolve);
+        },
+      }),
     }),
     update: () => ({ set: () => ({ where: async () => undefined }) }),
   },

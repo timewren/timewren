@@ -1,6 +1,5 @@
 import { createElement } from "react";
 import { InvoiceEmail } from "@/components/email/InvoiceEmail";
-import type { DEMO_CURRENCY } from "@/lib/demo/demo-mode";
 import { mailT } from "@/lib/email/locale";
 import { resolveMailBrand } from "@/lib/email/mail-brand";
 import { getRecipientLocale } from "@/lib/email/recipient-locale";
@@ -13,8 +12,9 @@ interface SendInvoiceEmailParams {
   to: string;
   clientName: string;
   invoiceNumber: string;
+  /** The total the client pays, as on the attached PDF (incl. VAT). */
   amount: string;
-  currency?: typeof DEMO_CURRENCY;
+  currency?: string;
   dueDate: string;
   senderName: string;
   senderEmail: string;

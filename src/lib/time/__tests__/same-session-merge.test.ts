@@ -62,7 +62,9 @@ describe("reconcileMergedPrepaid", () => {
       { reverse, deduct: okDeduct } as never,
     );
     expect(tx.log).toEqual(["savepoint"]);
-    expect(reverse).toHaveBeenCalledWith(tx, "entry-1", "pkg-a");
+    expect(reverse).toHaveBeenCalledWith(tx, "entry-1", "pkg-a", {
+      keepOverdraft: true,
+    });
     expect(okDeduct).toHaveBeenLastCalledWith(
       tx,
       "u",

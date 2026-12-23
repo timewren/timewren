@@ -36,7 +36,16 @@
   "resendFailed": "No se pudo enviar. Espera un momento e inténtalo de nuevo.",
   "wrongEmail": "¿Correo incorrecto? Cámbialo",
   "title": "Crea tu cuenta gratuita",
-  "subtitle": "Plan gratuito · Sin tarjeta de crédito · Listo en un minuto",
+  "subtitle": "Sin tarjeta de crédito. Listo en un minuto.",
+  "trialTimeTrack": "Pruebas {plan} gratis durante {days} días. Sin tarjeta de crédito. Después la cuenta sigue en el plan gratuito si no eliges otro.",
+  "trialTimeWren": "Empiezas en el plan gratuito, sin tarjeta. La prueba de {plan} de {days} días se inicia en la app, y ahí añades una tarjeta.",
+  "freeTimeWren": "Empiezas en el plan gratuito, sin tarjeta. Puedes elegir {plan} en la app.",
+  "plans": {
+    "privat": "Personal",
+    "solo": "Solo",
+    "team": "Equipo",
+    "business": "Empresa"
+  },
   "orWithEmail": "o con correo electrónico",
   "honeypotLabel": "Sitio web",
   "nameLabel": "Nombre",

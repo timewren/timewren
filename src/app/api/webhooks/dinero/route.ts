@@ -1,12 +1,15 @@
 import crypto from "node:crypto";
-import { and, eq } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
-import { resolvePrimaryOrgId } from "@/lib/auth/active-org";
 import { db } from "@/lib/db";
-import { integrationSyncLogs, invoices, users } from "@/lib/db/schema";
+import { integrationSyncLogs } from "@/lib/db/schema";
 import { markInvoicePaid } from "@/lib/invoices/mark-paid";
 import { captureRouteError } from "@/lib/utils/sentry";
 import { claimAccountingDelivery } from "@/lib/webhooks/accounting-delivery";
+import {
+  findConnectedUserIds,
+  findLinkedInvoices,
+} from "@/lib/webhooks/accounting-invoices";
 
 /**
  * Dinero Webhook Handler
@@ -103,15 +106,13 @@ export async function POST(request: Request) {
 
     console.warn(`[Dinero Webhook] Received event: ${data.EventType}`);
 
-    // Find user by Dinero organization ID
+    // Find the users connected to the Dinero organization
     const organizationId = data.Data.OrganizationId?.toString();
-    const user = organizationId
-      ? await db.query.users.findFirst({
-          where: eq(users.dineroOrganizationId, organizationId),
-        })
-      : null;
+    const connectedUserIds = organizationId
+      ? await findConnectedUserIds("dinero", organizationId)
+      : [];
 
-    if (!user) {
+    if (connectedUserIds.length === 0) {
       console.warn(
         `[Dinero Webhook] No user found for organization ${organizationId}. Event logged but not processed.`,
       );
@@ -128,20 +129,26 @@ export async function POST(request: Request) {
       return NextResponse.json({ received: true, duplicate: true });
     }
 
-    // Resolve the connecting user's team org (distinct from the Dinero org id
-    // above). In a team a colleague may have exported the invoice via this
-    // user's Dinero, so status webhooks must match invoices org-wide.
-    const teamOrgId = await resolvePrimaryOrgId({ db, userId: user.id });
+    const multipleUsers = connectedUserIds.length > 1;
+    if (multipleUsers) {
+      console.warn(
+        `[Dinero Webhook] ${connectedUserIds.length} users are connected to organization ${organizationId}`,
+      );
+    }
+    const logMetadata = {
+      payload: data,
+      ...(multipleUsers && { multipleConnectedUsers: true }),
+    };
 
     // Log the webhook for debugging/auditing
     const [logEntry] = await db
       .insert(integrationSyncLogs)
       .values({
-        userId: user.id,
+        userId: connectedUserIds[0],
         integrationType: "dinero",
         operation: `webhook_${data.EventType.toLowerCase()}`,
         status: "pending",
-        metadata: { payload: data },
+        metadata: logMetadata,
       })
       .returning();
 
@@ -150,40 +157,49 @@ export async function POST(request: Request) {
       case "InvoicePaid": {
         if (!data.Data.InvoiceId) break;
 
-        // Find matching invoice in our system by Dinero invoice GUID
-        const matchingInvoice = await db.query.invoices.findFirst({
-          where: and(
-            eq(invoices.dineroInvoiceGuid, data.Data.InvoiceId),
-            teamOrgId
-              ? eq(invoices.organizationId, teamOrgId)
-              : eq(invoices.userId, user.id),
-          ),
-        });
+        const linkedInvoices = await findLinkedInvoices(
+          "dinero",
+          data.Data.InvoiceId,
+          connectedUserIds,
+        );
 
-        if (matchingInvoice) {
-          // Update invoice status to paid (+ invoice.paid webhook, #1110)
-          await markInvoicePaid(db, {
-            invoiceId: matchingInvoice.id,
-            paidDate: data.Data.PaymentDate
-              ? new Date(data.Data.PaymentDate)
-              : new Date(),
-            previousStatus: matchingInvoice.status,
-          });
+        if (linkedInvoices.length > 0) {
+          if (linkedInvoices.length > 1) {
+            console.warn(
+              `[Dinero Webhook] ${linkedInvoices.length} invoices are linked to Dinero invoice ${data.Data.InvoiceId}`,
+            );
+          }
 
-          console.warn(
-            `[Dinero Webhook] Invoice ${matchingInvoice.invoiceNumber} marked as paid (Dinero ID: ${data.Data.InvoiceId})`,
-          );
+          for (const invoice of linkedInvoices) {
+            // Update invoice status to paid (+ invoice.paid webhook, #1110)
+            await markInvoicePaid(db, {
+              invoiceId: invoice.id,
+              paidDate: data.Data.PaymentDate
+                ? new Date(data.Data.PaymentDate)
+                : new Date(),
+              previousStatus: invoice.status,
+            });
+
+            console.warn(
+              `[Dinero Webhook] Invoice ${invoice.invoiceNumber} marked as paid (Dinero ID: ${data.Data.InvoiceId})`,
+            );
+          }
+
+          // The log belongs to one user, so it only names an invoice that
+          // user has access to.
+          const [logged] = linkedInvoices;
 
           // Update sync log
           await db
             .update(integrationSyncLogs)
             .set({
+              userId: logged.connectedUserId,
               status: "success",
-              itemsProcessed: 1,
+              itemsProcessed: linkedInvoices.length,
               metadata: {
-                payload: data,
-                invoiceId: matchingInvoice.id,
-                invoiceNumber: matchingInvoice.invoiceNumber,
+                ...logMetadata,
+                invoiceId: logged.id,
+                invoiceNumber: logged.invoiceNumber,
               },
             })
             .where(eq(integrationSyncLogs.id, logEntry.id));
@@ -197,7 +213,7 @@ export async function POST(request: Request) {
               status: "success",
               itemsProcessed: 0,
               metadata: {
-                payload: data,
+                ...logMetadata,
                 warning: "No matching invoice found",
               },
             })

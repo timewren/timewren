@@ -70,10 +70,10 @@
       "disableFailed": "Det gick inte att avaktivera automatiska rapporter"
     },
     "taskUndo": {
-      "restored": "Uppgiften är återställd",
-      "restoreFailed": "Det gick inte att återställa uppgiften",
+      "restored": "Uppgiften är skapad igen",
+      "restoreFailed": "Det gick inte att skapa uppgiften igen",
       "deleted": "Uppgiften är borttagen",
-      "undo": "Ångra"
+      "undo": "Skapa igen"
     },
     "timerSync": {
       "otherProject": "ett annat projekt",

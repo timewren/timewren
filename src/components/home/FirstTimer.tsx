@@ -4,6 +4,7 @@ import { Play } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
 import { trpc } from "@/providers/trpc-provider";
+import { requestTimerStart } from "@/stores/pausedStartStore";
 import { isGenuinePause, useTimerStore } from "@/stores/timerStore";
 
 export function FirstTimer({ allowExample }: { allowExample: boolean }) {
@@ -54,8 +55,10 @@ export function FirstTimer({ allowExample }: { allowExample: boolean }) {
           disabled={create.isPending}
           className={allowExample ? secondary : primary}
           onClick={() => {
-            startTimer({});
-            toast.success(t("timerStarted"));
+            requestTimerStart(
+              () => startTimer({}),
+              () => toast.success(t("timerStarted")),
+            );
           }}
         >
           {t("startFirstTimer")}

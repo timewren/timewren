@@ -7,9 +7,19 @@ import {
   CAMPAIGN_CODE_PARAM,
   normalizeCampaignCode,
 } from "@/lib/billing/campaign-codes";
-import { sharedCookieDomain } from "@/lib/consent";
+import {
+  ATTRIBUTION_COOKIE as COOKIE_NAME,
+  clearMarketingCookies,
+  hasMarketingConsent,
+  sharedCookieDomain,
+} from "@/lib/consent";
+import {
+  INDUSTRY_COOKIE,
+  INDUSTRY_PARAM,
+  industryCookieValue,
+  normalizeIndustry,
+} from "@/lib/org/industry";
 
-const COOKIE_NAME = "tt_attr";
 const COOKIE_DAYS = 30;
 
 interface Attribution {
@@ -34,6 +44,23 @@ function readCookie(): Attribution | null {
     return JSON.parse(decodeURIComponent(match.split("=")[1]));
   } catch {
     return null;
+  }
+}
+
+/**
+ * Kilden til det aktuelle besøg, mens den besøgende ikke har taget stilling.
+ * Kun i hukommelsen: intet gemmes på enheden før marketingsamtykke, og den
+ * forsvinder ved genindlæsning.
+ */
+let pending: Attribution | null = null;
+
+/** Gemmer den ventende kilde efter samtykke; rydder cookien uden. */
+function applyConsent() {
+  if (!hasMarketingConsent()) {
+    clearMarketingCookies();
+  } else if (pending) {
+    writeCookie(pending);
+    pending = null;
   }
 }
 
@@ -66,6 +93,22 @@ function captureCampaignCode(url: URL) {
 }
 
 /**
+ * `?branche=<branche>` (fx fra /haandvaerker) gemmes i sin egen cookie, så
+ * appen kan sætte organisationens branche efter signup (IndustryFromSignup).
+ * Kun kendte værdier gemmes, med tidspunktet for klikket (se
+ * industryCookieValue); den seneste vinder.
+ */
+function captureIndustry(url: URL) {
+  const industry = normalizeIndustry(url.searchParams.get(INDUSTRY_PARAM));
+  if (!industry) return;
+  const domain = sharedCookieDomain();
+  // biome-ignore lint/suspicious/noDocumentCookie: Cookie Store API mangler i Safari/Firefox, og cookien skal sættes synkront før navigation
+  document.cookie = `${INDUSTRY_COOKIE}=${industryCookieValue(industry)}; path=/; max-age=${
+    COOKIE_DAYS * 86400
+  }; SameSite=Lax${domain ? `; domain=${domain}` : ""}`;
+}
+
+/**
  * Første-touch-kilder der ikke kommer fra UTM/klik-id. Kun en attribution
  * uden betalt ophav må beriges af et internt `?ref=`-link: et ref må aldrig
  * overskrive en betalt Google-touch eller en newsletter-utm. "comparison"
@@ -81,7 +124,7 @@ const ORGANIC_SOURCES = ["direct", "referral", "comparison"];
  * "newsletter", …) — aldrig klik-id.
  */
 export function readAttributionSource(): string | undefined {
-  return readCookie()?.source;
+  return (readCookie() ?? pending)?.source;
 }
 
 /**
@@ -106,8 +149,9 @@ function sameTouch(
 
 /**
  * Captures UTM parameters and referrer on the first visit (or when UTM
- * params are present — they take precedence). Stored in a 30-day cookie
- * so we still have the attribution when the user signs up later.
+ * params are present — they take precedence). With marketing consent it is
+ * stored in a 30-day cookie, so we still have the attribution when the user
+ * signs up later. Without it, nothing is stored on the device.
  *
  * The server-side signup hook (src/lib/auth.ts) reads this cookie and
  * persists it on the user row.
@@ -119,12 +163,20 @@ export function AttributionCapture() {
   // Suspense-boundary, så statiske sider påvirkes ikke.
   const pathname = usePathname();
 
+  useEffect(() => {
+    window.addEventListener("cookie-consent-updated", applyConsent);
+    return () =>
+      window.removeEventListener("cookie-consent-updated", applyConsent);
+  }, []);
+
   // biome-ignore lint/correctness/useExhaustiveDependencies: pathname er bevidst med som re-run-trigger ved client-side navigation — effekten læser window.location direkte.
   useEffect(() => {
     if (typeof window === "undefined") return;
 
     const url = new URL(window.location.href);
     captureCampaignCode(url);
+    captureIndustry(url);
+    applyConsent();
     const utmSource = url.searchParams.get("utm_source");
     const utmMedium = url.searchParams.get("utm_medium");
     const utmCampaign = url.searchParams.get("utm_campaign");
@@ -138,7 +190,7 @@ export function AttributionCapture() {
     // som en sammenlignings-kampagne, så signups derfra kan attribueres.
     const ref = url.searchParams.get("ref");
 
-    const existing = readCookie();
+    const existing = readCookie() ?? pending;
 
     // Videreførte parametre fra CampaignLink er den touch, cookien allerede
     // gemmer: bevar den oprindelige landingsside og tidsstempel.
@@ -208,7 +260,8 @@ export function AttributionCapture() {
       };
     }
 
-    writeCookie(attr);
+    pending = attr;
+    applyConsent();
   }, [pathname]);
 
   return null;

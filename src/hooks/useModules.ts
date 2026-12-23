@@ -26,6 +26,10 @@ export interface UseModulesResult {
   teamSize: number | undefined;
   /** Organisationens valuta, land og sprog (DKK og Danmark som pladsholder). */
   region: OrgRegion;
+  /** Branche (håndværk m.fl.), null = ikke valgt. Kun standarder, se org/industry.ts. */
+  industry: string | null;
+  /** Kørselssats i kr. pr. km (decimal-streng), null = ikke sat. */
+  mileageRatePerKm: string | null;
 }
 
 export type OrgProfile = "freelance" | "enterprise";
@@ -46,6 +50,8 @@ const PLACEHOLDER_RESPONSE = {
   orgProfile: "freelance" as const,
   teamSize: null,
   region: DEFAULT_ORG_REGION,
+  industry: null,
+  mileageRatePerKm: null,
   modules: CORE_BUNDLE.map((key) => ({
     key,
     isAvailable: true,
@@ -84,6 +90,8 @@ export function useModules(): UseModulesResult {
       orgProfile: data?.orgProfile ?? "freelance",
       teamSize: data?.teamSize ?? undefined,
       region: data?.region ?? DEFAULT_ORG_REGION,
+      industry: data?.industry ?? null,
+      mileageRatePerKm: data?.mileageRatePerKm ?? null,
     };
   }, [data, isLoading, isPlaceholderData, isError]);
 }

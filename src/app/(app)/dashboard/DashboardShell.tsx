@@ -45,12 +45,14 @@ import {
 import { DemoBanner } from "@/components/demo/DemoBanner";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { ImportStatusBanner } from "@/components/ImportStatusBanner";
+import { IndustryFromSignup } from "@/components/IndustryFromSignup";
 import { KeyboardShortcutsModal } from "@/components/KeyboardShortcutsModal";
 import { OAuthSignupTracker } from "@/components/OAuthSignupTracker";
 import { OrgSwitcher } from "@/components/OrgSwitcher";
 import { OfflineBanner } from "@/components/offline/OfflineBanner";
 import { OfflineQueueStatus } from "@/components/offline/OfflineQueueStatus";
 import { DeferredTimewrenPlans } from "@/components/onboarding/DeferredTimewrenPlans";
+import { PageTitle } from "@/components/PageTitle";
 import { TrialExpiredWall } from "@/components/subscription/TrialExpiredWall";
 import { TimeTrackingBar } from "@/components/TimeTrackingBar";
 import { QuickTimeEntryModal } from "@/components/time/QuickTimeEntryModal";
@@ -64,8 +66,10 @@ import {
   resolveSignupInterval,
   resolveSignupPlanTier,
 } from "@/lib/billing/signup-plan";
+import { markTrialEndingSeen } from "@/lib/billing/timewren-funnel";
 import { isDemoMode } from "@/lib/demo/demo-mode";
 import { OPEN_FEEDBACK_EVENT } from "@/lib/feedback/types";
+import { signOutOrTell } from "@/lib/user-actions";
 
 // Lazy-loaded components not needed for initial render
 const CommandPalette = dynamic(
@@ -169,6 +173,7 @@ import {
   shouldSignOutForMissingSession,
 } from "@/lib/pwa/session-guard";
 import { trpc } from "@/providers/trpc-provider";
+import { requestTimerStart } from "@/stores/pausedStartStore";
 import { useTimerStore } from "@/stores/timerStore";
 import { useTourStore } from "@/stores/tourStore";
 
@@ -181,6 +186,24 @@ const adminNavItem = {
 };
 
 // Loading fallback for Suspense boundary (required for useSearchParams)
+/**
+ * trial_ending_seen (Umami, uden persondata): måles, når TimeWren-
+ * prøvebanneret faktisk vises, én gang pr. resterende prøvedag. Et lukket
+ * banner renderes ikke og tæller derfor ikke.
+ */
+function TrialEndingSeen({
+  daysLeft,
+  plan,
+}: {
+  daysLeft: number;
+  plan: string | null;
+}) {
+  useEffect(() => {
+    markTrialEndingSeen(daysLeft, plan);
+  }, [daysLeft, plan]);
+  return null;
+}
+
 function DashboardLayoutFallback() {
   const t = useTranslations("shell");
   return <LoadingScreen fullScreen message={t("loadingDashboard")} />;
@@ -585,6 +608,12 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
         sessionNullCount.current = 0;
         return;
       }
+      // Sessionen er allerede væk: til /login, også når sign-out svarer med
+      // en fejl, ellers står siden tom.
+      const leaveExpiredSession = () => {
+        const goToLogin = () => router.push("/login");
+        void signOut().then(goToLogin, goToLogin);
+      };
       // Session can be transiently null during org switch or cookie refresh.
       // Only sign out after TWO consecutive null checks (debounce).
       sessionNullCount.current++;
@@ -592,12 +621,12 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
         const timer = setTimeout(() => {
           // Re-check — if still no session after 1.5s, it's a real logout
           if (!sessionRef.current && mayLogOut()) {
-            signOut().then(() => router.push("/login"));
+            leaveExpiredSession();
           }
         }, 1500);
         return () => clearTimeout(timer);
       }
-      signOut().then(() => router.push("/login"));
+      leaveExpiredSession();
       return;
     }
 
@@ -682,14 +711,18 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
     switch (action) {
       case "start-timer":
       case "timer/start":
-        startTimer({
-          clientId: timerClientId,
-          projectId: timerProjectId,
-          description: timerDescription,
-        });
-        toast.success(t("timerStarted"), {
-          description: t("timerStartedFromLink"),
-        });
+        requestTimerStart(
+          () =>
+            startTimer({
+              clientId: timerClientId,
+              projectId: timerProjectId,
+              description: timerDescription,
+            }),
+          () =>
+            toast.success(t("timerStarted"), {
+              description: t("timerStartedFromLink"),
+            }),
+        );
         break;
 
       case "new-time-entry":
@@ -863,6 +896,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
         // Shift+T = Pause/Resume
         if (isRunning) {
           pauseTimer();
+          window.dispatchEvent(new Event("timer-sync-request"));
           toast.info(t("timerPausedToast"));
         } else if (startTime) {
           // Has startTime but not running = paused
@@ -901,8 +935,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
 
   // handleSignOut must be defined before conditional returns (Rules of Hooks)
   const handleSignOut = useCallback(async () => {
-    await signOut();
-    router.push("/login");
+    if (await signOutOrTell()) router.push("/login");
   }, [router]);
 
   // Show onboarding modal if not completed (computed before hooks that depend on it)
@@ -1089,7 +1122,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
     !trialBannerDismissed &&
     subscription?.status === "trialing" &&
     !subscription.isTrialExpired &&
-    subscription.trialDaysRemaining <= 7;
+    (brand.id === "timewren" || subscription.trialDaysRemaining <= 7);
 
   const showPastDueWarning =
     billingEnabled &&
@@ -1098,6 +1131,13 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
 
   const dashboard = (
     <div className="min-h-screen bg-gray-50 dark:bg-gray-950">
+      {/* Første Tab-stop, foran hele menuen */}
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[9999] focus:rounded-md focus:bg-tt-gran focus:px-4 focus:py-2 focus:text-tt-paa-gran"
+      >
+        {t("skipToContent")}
+      </a>
       {/* Impersonation banner — only renders when admin plugin's
           session.impersonatedBy is set on the current session. */}
       <ImpersonationBanner />
@@ -1110,6 +1150,9 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
 
       {/* Signup-konvertering for OAuth-signups (?signup=oauth) */}
       <OAuthSignupTracker />
+
+      {/* Branche fra signup-linket (?branche=haandvaerk) */}
+      <IndustryFromSignup />
 
       {/* Timer Enhancements - Idle Detection, Wake Lock, Badging */}
       <TimerEnhancements />
@@ -1194,8 +1237,9 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
 
       {/* Sidebar */}
       <div
-        className={`fixed inset-y-0 left-0 z-50 transform bg-white dark:bg-gray-900 shadow-lg transition duration-300 ease-in-out lg:translate-x-0 ${
-          sidebarOpen ? "translate-x-0" : "-translate-x-full"
+        className={`fixed inset-y-0 left-0 z-50 transform bg-white dark:bg-gray-900 shadow-lg transition-[translate,width,visibility] duration-300 ease-in-out lg:translate-x-0 ${
+          // Lukket på mobil: usynlig, så links uden for skærmen ikke får fokus
+          sidebarOpen ? "translate-x-0" : "-translate-x-full max-lg:invisible"
         } ${sidebarCollapsed ? "w-20" : "w-64"}`}
       >
         <div className="flex h-full flex-col">
@@ -1326,7 +1370,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
                 />
                 {!sidebarCollapsed && (
                   <>
-                    <div className="flex-1 text-left">
+                    <div className="min-w-0 flex-1 text-left">
                       <p className="text-sm font-medium text-gray-900 dark:text-white">
                         {session?.user.name || t("userFallback")}
                       </p>
@@ -1428,7 +1472,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
                     type="button"
                     onClick={() => {
                       setUserMenuOpen(false);
-                      handleSignOut();
+                      void handleSignOut();
                     }}
                     className="flex w-full items-center gap-2 px-4 py-2 text-sm text-red-600 dark:text-red-400 hover:bg-gray-50 dark:hover:bg-gray-700 rounded-b-lg"
                   >
@@ -1458,7 +1502,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
               type="button"
               onClick={() => setSidebarOpen(true)}
               aria-label={t("openNavigation")}
-              className="rounded-lg p-2 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 lg:hidden shrink-0"
+              className="inline-flex items-center justify-center rounded-lg p-2 max-sm:size-11 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 lg:hidden shrink-0"
             >
               <Menu className="h-5 w-5 sm:h-6 sm:w-6" />
             </button>
@@ -1468,7 +1512,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
               className="flex-1 min-w-0 overflow-visible"
               data-tour="time-tracking-bar"
             >
-              {showTimerBar && <TimeTrackingBar />}
+              {showTimerBar ? <TimeTrackingBar /> : <PageTitle />}
             </div>
 
             {/* Offline-kø (#703): status + afspilning ved reconnect */}
@@ -1555,7 +1599,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
                     type="button"
                     onClick={() => {
                       setUserMenuOpen(false);
-                      handleSignOut();
+                      void handleSignOut();
                     }}
                     className="flex w-full items-center gap-2 px-4 py-2.5 text-sm text-red-600 dark:text-red-400 hover:bg-gray-50 dark:hover:bg-gray-700 rounded-b-lg"
                   >
@@ -1576,19 +1620,40 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
             <div className="flex items-center justify-between gap-3 px-4 py-2.5 sm:px-6 lg:px-8">
               <div className="flex items-center gap-2 text-sm text-yellow-800 dark:text-yellow-200">
                 <AlertTriangle className="h-4 w-4 shrink-0" />
-                <span>
-                  {t.rich("trialExpires", {
-                    count: subscription?.trialDaysRemaining ?? 0,
-                    link: (chunks) => (
-                      <Link
-                        href="/dashboard/settings/subscription"
-                        className="font-medium underline hover:no-underline"
-                      >
-                        {chunks}
-                      </Link>
-                    ),
-                  })}
-                </span>
+                {brand.id === "timewren" ? (
+                  <span>
+                    <TrialEndingSeen
+                      daysLeft={subscription?.trialDaysRemaining ?? 0}
+                      plan={subscription?.planTier ?? null}
+                    />
+                    {t(
+                      subscription?.cancelAtPeriodEnd
+                        ? "timewrenTrialEndsCancelled"
+                        : "timewrenTrialEnds",
+                      { count: subscription?.trialDaysRemaining ?? 0 },
+                    )}{" "}
+                    <Link
+                      href="/dashboard/settings/subscription"
+                      className="ml-1 inline-flex items-center rounded-md bg-yellow-800 px-2.5 py-1 font-medium text-white hover:bg-yellow-900 dark:bg-yellow-200 dark:text-yellow-950 dark:hover:bg-yellow-100"
+                    >
+                      {t("choosePlan")}
+                    </Link>
+                  </span>
+                ) : (
+                  <span>
+                    {t.rich("trialExpires", {
+                      count: subscription?.trialDaysRemaining ?? 0,
+                      link: (chunks) => (
+                        <Link
+                          href="/dashboard/settings/subscription"
+                          className="font-medium underline hover:no-underline"
+                        >
+                          {chunks}
+                        </Link>
+                      ),
+                    })}
+                  </span>
+                )}
               </div>
               <button
                 type="button"
@@ -1636,17 +1701,11 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
           <CalendarReconnectBanner />
         </div>
 
-        <a
-          href="#main-content"
-          className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[9999] focus:rounded-md focus:bg-brand-600 focus:px-4 focus:py-2 focus:text-white"
-        >
-          {t("skipToContent")}
-        </a>
-
         {/* Page content — add bottom padding on mobile for the bottom nav */}
         <main
           id="main-content"
-          className="p-3 sm:p-4 md:p-5 lg:p-6 pb-40 lg:pb-6"
+          tabIndex={-1}
+          className="outline-none p-3 sm:p-4 md:p-5 lg:p-6 pb-40 lg:pb-6"
         >
           <div className="mb-3 empty:hidden">
             <ImportStatusBanner />
@@ -1686,7 +1745,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
                 <Link
                   key={item.href}
                   href={item.href}
-                  className={`flex flex-col items-center justify-center gap-0.5 px-3 py-1 rounded-lg min-w-[4rem] transition-colors ${
+                  className={`flex flex-1 flex-col items-center justify-center gap-0.5 min-h-11 min-w-11 px-0.5 py-1 rounded-lg transition-colors ${
                     isActive
                       ? "text-brand-600 dark:text-brand-400"
                       : "text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300"

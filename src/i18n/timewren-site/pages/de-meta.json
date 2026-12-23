@@ -1,0 +1,152 @@
+{
+  "freelancers": {
+    "label": "Zeiterfassung für Freelancer",
+    "title": "Zeiterfassung für Freelancer | EU oder selbst hosten",
+    "description": "Erfasse Arbeitszeiten, verwalte Stundenkontingente und rechne Projekte ab. Nutze TimeWren mit Hosting in der EU oder auf deinem eigenen Server."
+  },
+  "consultants": {
+    "label": "Zeiterfassung für Berater",
+    "title": "Zeiterfassung für Berater | EU oder selbst hosten",
+    "description": "Erfasse Beratungsstunden, prüfe Reststunden und rechne Projekte ab. Nutze TimeWren in der EU oder betreibe es auf deinem eigenen Server."
+  },
+  "agencies": {
+    "label": "Zeiterfassung für Agenturen",
+    "title": "Zeiterfassung für Agenturen | EU oder selbst hosten",
+    "description": "Erfasse Projektzeiten im Team, prüfe Kontingente und erstelle Rechnungen. TimeWren läuft in der EU oder auf deinem eigenen Server."
+  },
+  "prepaidHours": {
+    "label": "Stundenkontingent verwalten",
+    "title": "Stundenkontingent verwalten | EU oder selbst hosten",
+    "description": "Verkaufe Stundenpakete, lege die Rundung fest und prüfe das Restguthaben. Nutze TimeWren in der EU oder hoste es kostenlos selbst."
+  },
+  "invoicing": {
+    "label": "Zeiterfassung und Rechnungen",
+    "title": "Zeiterfassung und Rechnungen | EU oder selbst hosten",
+    "description": "Rechne Projektzeiten ab und trenne vorausbezahlte Stunden von offenen Leistungen. TimeWren läuft in der EU oder auf deinem eigenen Server."
+  },
+  "selfHosted": {
+    "label": "Zeiterfassung selbst hosten mit Docker",
+    "title": "Zeiterfassung selbst hosten mit Docker oder EU-Cloud",
+    "description": "Installiere TimeWren mit Docker Compose. Vergleiche Backups, Zugangsdaten und Aufgaben beim Datenschutz mit der in der EU gehosteten Cloud."
+  },
+  "ai": {
+    "label": "KI-Zeiterfassung mit MCP und REST",
+    "title": "KI-Zeiterfassung mit MCP und REST | EU oder selbst hosten",
+    "description": "Erfasse Zeiten und prüfe Stundenkontingente per KI-Assistent über MCP. TimeWren läuft in der EU oder auf deinem eigenen Server."
+  },
+  "alternatives": {
+    "label": "Europäische Alternativen zur Zeiterfassung",
+    "title": "Europäische Alternativen zur Zeiterfassung | TimeWren",
+    "description": "Vergleiche Toggl, Clockify, Harvest, Kimai und solidtime mit TimeWren. Prüfe EU-Hosting, Open Source und den Betrieb auf deinem eigenen Server."
+  },
+  "europe": {
+    "label": "Europäische Alternative zu Toggl, Clockify und Harvest",
+    "title": "Europäische Alternative zu Toggl, Clockify und Harvest",
+    "description": "Wo liegen die Daten von TimeWren in der EU? Erfahre, wer Zahlungen abwickelt und welche Aufgaben du beim Selbsthosting übernimmst."
+  },
+  "toggl": {
+    "label": "Europäische Alternative zu Toggl",
+    "title": "Europäische Alternative zu Toggl mit Open Source",
+    "description": "Vergleiche Toggl mit TimeWren für Stundenkontingente und Rechnungen. Prüfe Firmensitz, EU-Hosting und Betrieb auf deinem eigenen Server."
+  },
+  "clockify": {
+    "label": "Europäische Alternative zu Clockify",
+    "title": "Europäische Alternative zu Clockify mit Open Source",
+    "description": "Vergleiche Clockify mit TimeWren für Stundenkontingente und Rechnungen. Prüfe Firmensitz, EU-Hosting und Betrieb auf deinem eigenen Server."
+  },
+  "harvest": {
+    "label": "Europäische Alternative zu Harvest",
+    "title": "Europäische Alternative zu Harvest mit Open Source",
+    "description": "Vergleiche Harvest mit TimeWren für Stundenkontingente und Rechnungen. Prüfe Firmensitz, EU-Hosting und Betrieb auf deinem eigenen Server."
+  },
+  "kimai": {
+    "label": "Europäische Alternative zu Kimai",
+    "title": "Europäische Alternative zu Kimai mit Open Source",
+    "description": "Vergleiche Kimai mit TimeWren für Stundenkontingente und Rechnungen. Prüfe Firmensitz, EU-Hosting und Betrieb auf deinem eigenen Server."
+  },
+  "solidtime": {
+    "label": "Europäische Alternative zu solidtime",
+    "title": "Europäische Alternative zu solidtime mit Open Source",
+    "description": "Vergleiche solidtime mit TimeWren für Stundenkontingente und Rechnungen. Prüfe Firmensitz, EU-Hosting und Betrieb auf deinem eigenen Server."
+  },
+  "hubstaff": {
+    "label": "Alternative zu Hubstaff",
+    "title": "Alternative zu Hubstaff für Freelancer | TimeWren",
+    "description": "Vergleiche Hubstaff und TimeWren für deine Kundenprojekte. Prüfe GPS und Geofencing, Stundenkontingente, Rechnungen und EU-Hosting im Alltag."
+  },
+  "timely": {
+    "label": "Alternative zu Timely",
+    "title": "Alternative zu Timely für Freelancer | TimeWren",
+    "description": "Vergleiche Timely und TimeWren für deine Kundenprojekte. Prüfe Memory-Zeitleiste, Stundenkontingente, Rechnungen und EU-Hosting im Alltag."
+  },
+  "freshbooks": {
+    "label": "Alternative zu FreshBooks",
+    "title": "Alternative zu FreshBooks für Freelancer | TimeWren",
+    "description": "Vergleiche FreshBooks und TimeWren für deine Kundenprojekte. Prüfe Belegscan, Stundenkontingente, Rechnungen und EU-Hosting im Alltag."
+  },
+  "timecamp": {
+    "label": "Alternative zu TimeCamp",
+    "title": "Alternative zu TimeCamp für Freelancer | TimeWren",
+    "description": "Vergleiche TimeCamp und TimeWren für deine Kundenprojekte. Prüfe Schlüsselwörter, Stundenkontingente, Rechnungen und EU-Hosting im Alltag."
+  },
+  "jibble": {
+    "label": "Alternative zu Jibble",
+    "title": "Alternative zu Jibble für Freelancer | TimeWren",
+    "description": "Vergleiche Jibble und TimeWren für deine Kundenprojekte. Prüfe QR-Terminal, Stundenkontingente, Rechnungen und EU-Hosting im Alltag."
+  },
+  "paymo": {
+    "label": "Alternative zu Paymo",
+    "title": "Alternative zu Paymo für Freelancer | TimeWren",
+    "description": "Vergleiche Paymo und TimeWren für deine Kundenprojekte. Prüfe Kanban und Gantt, Stundenkontingente, Rechnungen und EU-Hosting im Alltag."
+  },
+  "everhour": {
+    "label": "Alternative zu Everhour",
+    "title": "Alternative zu Everhour für Freelancer | TimeWren",
+    "description": "Vergleiche Everhour und TimeWren für deine Kundenprojekte. Prüfe Timer in Asana, Stundenkontingente, Rechnungen und EU-Hosting im Alltag."
+  },
+  "tmetric": {
+    "label": "Alternative zu TMetric",
+    "title": "Alternative zu TMetric für Freelancer | TimeWren",
+    "description": "Vergleiche TMetric und TimeWren für deine Kundenprojekte. Prüfe Urlaubsregeln, Stundenkontingente, Rechnungen und EU-Hosting im Alltag."
+  },
+  "rescuetime": {
+    "label": "Alternative zu RescueTime",
+    "title": "Alternative zu RescueTime für Freelancer | TimeWren",
+    "description": "Vergleiche RescueTime und TimeWren für deine Kundenprojekte. Prüfe Solo Timesheets, Stundenkontingente, Rechnungen und EU-Hosting im Alltag."
+  },
+  "togglVsClockify": {
+    "label": "Toggl vs Clockify",
+    "title": "Toggl vs Clockify | Kalender oder Stempeluhr?",
+    "description": "Vergleiche Toggl und Clockify für Termine, Pausen und gemeinsame Terminals. Erfahre, wann sich ein Stundenkontingent in TimeWren lohnt."
+  },
+  "harvestVsToggl": {
+    "label": "Harvest vs Toggl",
+    "title": "Harvest vs Toggl | Abrechnung oder Zeiterfassung?",
+    "description": "Vergleiche Harvest und Toggl vom Kalendereintrag bis zur bezahlten Rechnung. Ein Rechenbeispiel zeigt, wann sich ein Stundenkontingent lohnt."
+  },
+  "clockifyVsHarvest": {
+    "label": "Clockify vs Harvest",
+    "title": "Clockify vs Harvest | Von der Schicht zur Rechnung",
+    "description": "Vergleiche Clockify und Harvest für Anwesenheit, Projektstunden und Rechnungen. Prüfe an einer Schicht, wann vorausbezahlte Stunden helfen."
+  },
+  "bestEurope": {
+    "label": "Zeiterfassung in Europa 2026",
+    "title": "Die beste Zeiterfassung für Freelancer in Europa (2026)",
+    "description": "Sechs Programme für Freelancer in Europa im Vergleich. Finde die passende Zeiterfassung für Rechnungen, EU-Hosting und Stundenkontingente."
+  },
+  "lawyers": {
+    "label": "Zeiterfassung für Anwälte",
+    "title": "Zeiterfassung für Anwälte | Vom Mandat zur Rechnung",
+    "description": "Erfasse Zeiten je Mandat, trenne interne Arbeit vom Honorar und prüfe die Rechnung an einem Beispiel. Teste TimeWren Cloud mit EU-Hosting."
+  },
+  "developers": {
+    "label": "Zeiterfassung für Entwickler",
+    "title": "Zeiterfassung für Entwickler | Support und Projekte",
+    "description": "Erfasse Fehlersuche, Code-Reviews und neue Funktionen je Projekt. Rechne Support über ein Kontingent ab und prüfe Zeiten per MCP in TimeWren Cloud."
+  },
+  "designers": {
+    "label": "Zeiterfassung für Designer",
+    "title": "Zeiterfassung für Designer | Korrekturen und Honorare",
+    "description": "Erfasse Korrekturrunden, kalkuliere zusätzliche Formate und prüfe deinen Stundensatz beim Festpreis. Teste TimeWren Cloud in der EU."
+  }
+}

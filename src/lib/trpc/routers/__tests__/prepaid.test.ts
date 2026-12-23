@@ -93,7 +93,11 @@ function makeTx(pkg: Pkg | null, usage: Record<string, unknown>[] = []) {
         }),
       }),
     }),
-    query: { prepaidUsage: { findMany: async () => usage } },
+    query: {
+      prepaidUsage: { findMany: async () => usage },
+      // Kortet er ikke fornyet, så der er intet nyere kort at finde
+      prepaidPackages: { findFirst: async () => undefined },
+    },
     update: (table: unknown) => ({
       set: (values: Record<string, unknown>) => ({
         where: async () => {

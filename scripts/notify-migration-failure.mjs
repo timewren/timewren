@@ -28,15 +28,20 @@ if (logFile) {
 
 const appUrl = process.env.NEXT_PUBLIC_APP_URL || "ukendt miljø";
 
+const stopped = process.env.MIGRATION_FAILURE === "stop";
+
 const payload = {
   embeds: [
     {
-      title:
-        "🚨 Migration fejlede ved boot — appen kører mod muligvis forældet schema",
+      title: stopped
+        ? "🚨 Migration fejlede ved boot — appen er stoppet"
+        : "🚨 Migration fejlede ved boot — appen kører mod muligvis forældet schema",
       description: [
         `**Miljø:** ${appUrl}`,
         `**Exit code:** ${exitCode}`,
-        "**Konsekvens:** appen er startet alligevel; queries mod nye kolonner/tabeller kan fejle for ALLE brugere (jf. incident 2026-08-14).",
+        stopped
+          ? "**Konsekvens:** appen starter ikke, før migrationen lykkes, eller den forrige version sættes tilbage (MIGRATION_FAILURE=stop)."
+          : "**Konsekvens:** appen er startet alligevel; queries mod nye kolonner/tabeller kan fejle for ALLE brugere (jf. incident 2026-08-14).",
         logTail ? `\n**Log (sidste linjer):**\n\`\`\`\n${logTail}\n\`\`\`` : "",
       ].join("\n"),
       color: 0xef4444,

@@ -51,13 +51,15 @@ export async function sendEmailNotification(
     }),
   );
 
-  await resend.emails.send({
+  // Afsenderen kaster ikke ved en afvisning, men svarer med `{ error }`.
+  const { error } = await resend.emails.send({
     from: mb?.from ?? FROM_EMAIL,
     to,
     subject,
     html,
     text,
   });
+  if (error) throw new Error(`Resend: ${error.message ?? error.name}`);
 }
 
 type TaskList = Array<{

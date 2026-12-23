@@ -5,7 +5,7 @@ afterEach(() => vi.unstubAllEnvs());
 
 describe("portable image scheduler", () => {
   it("loads all endpoint schedules from the original crontab", () => {
-    expect(jobs).toHaveLength(49);
+    expect(jobs).toHaveLength(50);
     expect(jobs).toContainEqual({
       schedule: "*/2 * * * *",
       endpoint: "data-export",

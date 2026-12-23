@@ -47,8 +47,8 @@ export function ProjectAssignmentsSection({
   );
 
   const invalidate = () => {
-    utils.enterprise.listProjectAssignments.invalidate({ projectId });
-    utils.enterprise.getTimesheetWeek.invalidate();
+    void utils.enterprise.listProjectAssignments.invalidate({ projectId });
+    void utils.enterprise.getTimesheetWeek.invalidate();
   };
 
   const saveAssignments = trpc.enterprise.setProjectAssignments.useMutation({

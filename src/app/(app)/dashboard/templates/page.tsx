@@ -24,6 +24,7 @@ import { PageHeader } from "@/components/dashboard-nav";
 import { ConfirmDialog } from "@/components/ui";
 import { LoadingScreen } from "@/components/ui/LoadingScreen";
 import { toIntlLocale } from "@/i18n/format-locale";
+import { formatDecimalHours } from "@/lib/format";
 import { trpc } from "@/providers/trpc-provider";
 
 export default function RecurringTemplatesPage() {
@@ -42,7 +43,7 @@ export default function RecurringTemplatesPage() {
 
   const toggleMutation = trpc.recurring.toggleActive.useMutation({
     onSuccess: () => {
-      refetch();
+      void refetch();
       toast.success(t("updated"));
     },
     onError: (error) => {
@@ -52,8 +53,8 @@ export default function RecurringTemplatesPage() {
 
   const generateMutation = trpc.recurring.generate.useMutation({
     onSuccess: () => {
-      refetch();
-      refetchPending();
+      void refetch();
+      void refetchPending();
       toast.success(t("entryCreated"));
     },
     onError: (error) => {
@@ -63,7 +64,7 @@ export default function RecurringTemplatesPage() {
 
   const duplicateMutation = trpc.recurring.duplicate.useMutation({
     onSuccess: () => {
-      refetch();
+      void refetch();
       toast.success(t("duplicated"));
     },
     onError: (error) => {
@@ -73,7 +74,7 @@ export default function RecurringTemplatesPage() {
 
   const deleteMutation = trpc.recurring.delete.useMutation({
     onSuccess: () => {
-      refetch();
+      void refetch();
       toast.success(t("deleted"));
     },
     onError: (error) => {
@@ -389,7 +390,9 @@ export default function RecurringTemplatesPage() {
                 <div className="mt-4 space-y-2 text-sm">
                   <div className="flex items-center gap-2 text-gray-600 dark:text-gray-400">
                     <Clock className="h-4 w-4" />
-                    {t("hoursLine", { hours: template.hours })}
+                    {t("hoursLine", {
+                      hours: formatDecimalHours(template.hours),
+                    })}
                     {freqLabel ? ` • ${freqLabel}` : ""}
                   </div>
                   {recurring && template.nextDue && (

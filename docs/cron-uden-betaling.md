@@ -16,6 +16,7 @@ står stadig i `cron/entrypoint.sh`; ruten afgør selv. Cloud-env er uændret.
 | `trial-reminder`        | no-op                                                                                                               | kun test                          |
 | `trial-expire`          | no-op                                                                                                               | kun test                          |
 | `admin-digest`          | kører: driftstal (tilmeldinger, mailfejl, webhook-fejl, flaggede, tickets); MRR-, abonnements- og prøvetal udelades | ja: billing-gren                  |
+| `timewren-orphan-subs`  | no-op (`isTimewrenStripeEnabled`: kræver `STRIPE_SECRET_KEY` og TimeWren-auth)                                       | nyt job, ikke en del af #1014     |
 
 `alunta-duplicate-subs` tjekker `ALUNTA_API_KEY` og ikke `isBillingEnabled()`,
 fordi en Stripe- eller butiksinstans ellers ville kalde Alunta uden nøgle.

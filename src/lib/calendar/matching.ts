@@ -1,11 +1,7 @@
 import { and, desc, eq, ilike } from "drizzle-orm";
+import { resolvePrimaryOrgId } from "@/lib/auth/active-org";
 import { db } from "@/lib/db";
-import {
-  calendarMatchingRules,
-  clients,
-  members,
-  timeEntries,
-} from "@/lib/db/schema";
+import { calendarMatchingRules, clients, timeEntries } from "@/lib/db/schema";
 
 interface MatchResult {
   clientId: string;
@@ -162,11 +158,7 @@ export async function learnMatchingRule(
       .where(eq(calendarMatchingRules.id, existing.id));
   } else {
     // Resolve org inline
-    const membership = await db.query.members.findFirst({
-      where: eq(members.userId, userId),
-      columns: { organizationId: true },
-    });
-    const orgId = membership?.organizationId ?? null;
+    const orgId = await resolvePrimaryOrgId({ db, userId });
 
     await db.insert(calendarMatchingRules).values({
       userId,

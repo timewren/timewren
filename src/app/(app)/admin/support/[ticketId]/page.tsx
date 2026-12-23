@@ -11,32 +11,42 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
+import { useLocale, useTranslations } from "next-intl";
 import sanitizeHtml from "sanitize-html";
 import { toast } from "sonner";
 import { FoundingSupportBadge } from "@/components/admin/FoundingSupportBadge";
 import { SupportReplyBox } from "@/components/admin/SupportReplyBox";
 import { UserAvatar } from "@/components/ui/UserAvatar";
+import { toIntlLocale } from "@/i18n/format-locale";
 import { trpc } from "@/providers/trpc-provider";
 
 const statusOptions = [
-  { value: "open", label: "Aaben", color: "text-green-600 bg-green-50" },
+  {
+    value: "open",
+    labelKey: "ticket.status.open",
+    color: "text-green-600 bg-green-50",
+  },
   {
     value: "in_progress",
-    label: "I gang",
+    labelKey: "ticket.status.inProgress",
     color: "text-yellow-600 bg-yellow-50",
   },
-  { value: "closed", label: "Lukket", color: "text-gray-600 bg-gray-100" },
-];
+  {
+    value: "closed",
+    labelKey: "ticket.status.closed",
+    color: "text-gray-600 bg-gray-100",
+  },
+] as const;
 
 const priorityOptions = [
-  { value: "low", label: "Lav" },
-  { value: "normal", label: "Normal" },
-  { value: "high", label: "Hoej" },
-];
+  { value: "low", labelKey: "ticket.priority.low" },
+  { value: "normal", labelKey: "ticket.priority.normal" },
+  { value: "high", labelKey: "ticket.priority.high" },
+] as const;
 
-function formatTimestamp(date: Date | string): string {
+function formatTimestamp(date: Date | string, locale: string): string {
   const d = new Date(date);
-  return d.toLocaleDateString("da-DK", {
+  return d.toLocaleDateString(locale, {
     day: "numeric",
     month: "short",
     year: "numeric",
@@ -46,6 +56,8 @@ function formatTimestamp(date: Date | string): string {
 }
 
 export default function SupportTicketPage() {
+  const t = useTranslations("adminSupport");
+  const locale = toIntlLocale(useLocale());
   const params = useParams();
   const ticketId = params.ticketId as string;
   const utils = trpc.useUtils();
@@ -58,24 +70,24 @@ export default function SupportTicketPage() {
 
   const updateStatus = trpc.admin.updateStatus.useMutation({
     onSuccess: () => {
-      utils.admin.getTicket.invalidate({ ticketId });
-      utils.admin.list.invalidate();
-      utils.admin.counts.invalidate();
-      toast.success("Status opdateret");
+      void utils.admin.getTicket.invalidate({ ticketId });
+      void utils.admin.list.invalidate();
+      void utils.admin.counts.invalidate();
+      toast.success(t("ticket.statusUpdated"));
     },
   });
 
   const assign = trpc.admin.assign.useMutation({
     onSuccess: () => {
-      utils.admin.getTicket.invalidate({ ticketId });
-      toast.success("Tildeling opdateret");
+      void utils.admin.getTicket.invalidate({ ticketId });
+      toast.success(t("ticket.assignmentUpdated"));
     },
   });
 
   const updatePriority = trpc.admin.updatePriority.useMutation({
     onSuccess: () => {
-      utils.admin.getTicket.invalidate({ ticketId });
-      toast.success("Prioritet opdateret");
+      void utils.admin.getTicket.invalidate({ ticketId });
+      toast.success(t("ticket.priorityUpdated"));
     },
   });
 
@@ -89,7 +101,9 @@ export default function SupportTicketPage() {
 
   if (!ticket) {
     return (
-      <div className="py-20 text-center text-gray-400">Ticket ikke fundet</div>
+      <div className="py-20 text-center text-gray-400">
+        {t("ticket.notFound")}
+      </div>
     );
   }
 
@@ -102,7 +116,7 @@ export default function SupportTicketPage() {
           className="mb-3 inline-flex items-center gap-1 text-sm text-gray-500 hover:text-gray-700"
         >
           <ArrowLeft className="h-3.5 w-3.5" />
-          Tilbage til oversigt
+          {t("ticket.back")}
         </Link>
 
         <div className="flex items-start justify-between">
@@ -117,7 +131,10 @@ export default function SupportTicketPage() {
             </h1>
             <div className="mt-1 flex items-center gap-3 text-sm text-gray-500">
               <span>
-                Fra: {ticket.senderName} ({ticket.senderEmail})
+                {t("ticket.from", {
+                  name: ticket.senderName,
+                  email: ticket.senderEmail,
+                })}
               </span>
               {ticket.inbox && (
                 <span
@@ -151,10 +168,10 @@ export default function SupportTicketPage() {
                   <div className="mb-2 flex items-center gap-2">
                     <StickyNote className="h-3.5 w-3.5 text-yellow-600" />
                     <span className="text-xs font-medium text-yellow-700">
-                      Intern note
+                      {t("ticket.internalNote")}
                     </span>
                     <span className="text-xs text-yellow-500">
-                      {msg.fromName} - {formatTimestamp(msg.createdAt)}
+                      {msg.fromName} - {formatTimestamp(msg.createdAt, locale)}
                     </span>
                   </div>
                   <div className="whitespace-pre-wrap text-sm text-yellow-900">
@@ -188,7 +205,7 @@ export default function SupportTicketPage() {
                       {msg.fromName}
                     </span>
                     <span className="text-xs text-gray-400">
-                      {formatTimestamp(msg.createdAt)}
+                      {formatTimestamp(msg.createdAt, locale)}
                     </span>
                   </div>
                   <div
@@ -225,7 +242,9 @@ export default function SupportTicketPage() {
         <div className="space-y-4">
           {/* Status */}
           <div className="rounded-lg border border-gray-200 bg-white p-4 shadow-sm">
-            <h3 className="mb-3 text-xs font-semibold text-gray-500">Status</h3>
+            <h3 className="mb-3 text-xs font-semibold text-gray-500">
+              {t("ticket.statusHeading")}
+            </h3>
             <select
               value={ticket.status}
               onChange={(e) =>
@@ -238,7 +257,7 @@ export default function SupportTicketPage() {
             >
               {statusOptions.map((opt) => (
                 <option key={opt.value} value={opt.value}>
-                  {opt.label}
+                  {t(opt.labelKey)}
                 </option>
               ))}
             </select>
@@ -247,7 +266,7 @@ export default function SupportTicketPage() {
           {/* Priority */}
           <div className="rounded-lg border border-gray-200 bg-white p-4 shadow-sm">
             <h3 className="mb-3 text-xs font-semibold text-gray-500">
-              Prioritet
+              {t("ticket.priorityHeading")}
             </h3>
             <select
               value={ticket.priority}
@@ -261,7 +280,7 @@ export default function SupportTicketPage() {
             >
               {priorityOptions.map((opt) => (
                 <option key={opt.value} value={opt.value}>
-                  {opt.label}
+                  {t(opt.labelKey)}
                 </option>
               ))}
             </select>
@@ -270,7 +289,7 @@ export default function SupportTicketPage() {
           {/* Assignment */}
           <div className="rounded-lg border border-gray-200 bg-white p-4 shadow-sm">
             <h3 className="mb-3 text-xs font-semibold text-gray-500">
-              Tildelt
+              {t("ticket.assignedHeading")}
             </h3>
             <select
               value={ticket.assignedTo ?? ""}
@@ -282,7 +301,7 @@ export default function SupportTicketPage() {
               }
               className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
             >
-              <option value="">Ingen</option>
+              <option value="">{t("ticket.unassigned")}</option>
               {assignableUsers?.map((user) => (
                 <option key={user.id} value={user.id}>
                   {user.name}
@@ -294,21 +313,33 @@ export default function SupportTicketPage() {
           {/* Info */}
           <div className="rounded-lg border border-gray-200 bg-white p-4 shadow-sm">
             <h3 className="mb-3 text-xs font-semibold text-gray-500">
-              Detaljer
+              {t("ticket.detailsHeading")}
             </h3>
             <div className="space-y-2 text-sm">
               <div className="flex items-center gap-2 text-gray-600">
                 <Clock className="h-3.5 w-3.5 text-gray-400" />
-                <span>Oprettet: {formatTimestamp(ticket.createdAt)}</span>
+                <span>
+                  {t("ticket.createdAt", {
+                    date: formatTimestamp(ticket.createdAt, locale),
+                  })}
+                </span>
               </div>
               <div className="flex items-center gap-2 text-gray-600">
                 <Clock className="h-3.5 w-3.5 text-gray-400" />
-                <span>Opdateret: {formatTimestamp(ticket.updatedAt)}</span>
+                <span>
+                  {t("ticket.updatedAt", {
+                    date: formatTimestamp(ticket.updatedAt, locale),
+                  })}
+                </span>
               </div>
               {ticket.closedAt && (
                 <div className="flex items-center gap-2 text-gray-600">
                   <CircleDot className="h-3.5 w-3.5 text-gray-400" />
-                  <span>Lukket: {formatTimestamp(ticket.closedAt)}</span>
+                  <span>
+                    {t("ticket.closedAt", {
+                      date: formatTimestamp(ticket.closedAt, locale),
+                    })}
+                  </span>
                 </div>
               )}
             </div>
@@ -318,7 +349,7 @@ export default function SupportTicketPage() {
           {ticket.user && (
             <div className="rounded-lg border border-gray-200 bg-white p-4 shadow-sm">
               <h3 className="mb-3 text-xs font-semibold text-gray-500">
-                Matchet bruger
+                {t("ticket.matchedUser")}
               </h3>
               <Link
                 href={`/admin/users/${ticket.user.id}`}

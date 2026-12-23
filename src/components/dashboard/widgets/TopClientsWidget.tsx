@@ -1,7 +1,7 @@
 import { TrendingUp } from "lucide-react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { formatCurrency, formatTime } from "@/lib/format";
+import { formatCurrency, formatHours } from "@/lib/format";
 import { trpc } from "@/providers/trpc-provider";
 import { DashboardWidget } from "../DashboardWidget";
 
@@ -19,7 +19,7 @@ export function TopClientsWidget() {
         icon={<TrendingUp className="h-5 w-5 text-tt-graa" />}
       >
         <div className="flex items-center justify-center h-full">
-          <p className="text-sm text-gray-500 dark:text-gray-500">
+          <p className="text-sm text-tt-graa">
             {isError ? t("loadFailed") : t("none")}
           </p>
         </div>
@@ -68,9 +68,9 @@ export function TopClientsWidget() {
                   </div>
                   <div className="text-right">
                     <p className="text-sm font-semibold text-gray-900 dark:text-white">
-                      {formatTime(client.totalHours)}
+                      {formatHours(client.totalHours)}
                     </p>
-                    <p className="text-xs text-gray-500 dark:text-gray-500">
+                    <p className="text-xs text-tt-graa">
                       {formatCurrency(client.totalRevenue)}
                     </p>
                   </div>

@@ -61,6 +61,18 @@ function getEncryptionKey(): Buffer {
 }
 
 /**
+ * Whether ENCRYPTION_KEY can be used, without revealing anything about it. An
+ * invalid key first fails when something is encrypted or decrypted, so the
+ * start script and Admin → Settings check it up front.
+ */
+export function isEncryptionKeyValid(): boolean {
+  const key = process.env.ENCRYPTION_KEY;
+  // Development falls back to a random key.
+  if (!key) return process.env.NODE_ENV === "development";
+  return /^[0-9a-f]{64}$/i.test(key);
+}
+
+/**
  * Encrypt a string value
  * Returns base64 encoded string: iv:authTag:ciphertext
  */

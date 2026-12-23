@@ -111,6 +111,6 @@ describe("cookie-banneret i demoen", () => {
   it("nævner Google Ads som hidtil uden DEMO_MODE", async () => {
     vi.stubEnv("DEMO_MODE", "");
     const html = await bannerHtml();
-    expect(html).toContain("måles annoncerne også med Google Ads");
+    expect(html).toContain("Google Ads kun med dit ja");
   });
 });

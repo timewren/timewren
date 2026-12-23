@@ -380,3 +380,54 @@ describe("review-fund (#681)", () => {
     expect(r.clientId).toBe("c-nordic");
   });
 });
+
+describe("ny kunde i teksten (første registrering)", () => {
+  const empty: FreetextContext = { today: TODAY, clients: [], projects: [] };
+  const fresh = (text: string) => parseFreetextEntry(text, empty);
+
+  it.each([
+    ["2 t logo til Bager Hansen", "Bager Hansen", "Logo"],
+    ["2 t på Kunde X", "Kunde X", ""],
+    ["1,5 timer møde hos Acme A/S i går", "Acme A/S", "Møde"],
+    ["3 timer design for Smith & Co", "Smith & Co", "Design"],
+    ["45 min support til Nordisk Film.", "Nordisk Film", "Support"],
+  ])("%s → %s", (text, name, description) => {
+    const r = fresh(text);
+    expect(r.newClientName).toBe(name);
+    expect(r.newClientDescription).toBe(description);
+    expect(r.clientId).toBeNull();
+    expect(r.missing).toContain("client");
+  });
+
+  it("bevarer navnet i beskrivelsen, når kunden ikke oprettes", () => {
+    // Ny tidspost og "Opret ikke" på Hjem bruger `description`
+    const r = fresh("2 t møde med Lars");
+    expect(r.newClientName).toBe("Lars");
+    expect(r.description).toBe("Møde med Lars");
+    const fresh1 = fresh("2 t logo til Bager Hansen");
+    expect(fresh1.description).toBe("Logo til Bager Hansen");
+    expect(fresh1.newClientDescription).toBe("Logo");
+  });
+
+  it.each([
+    "2 t arbejde på hjemmesiden",
+    "2 t møde med Lars til Bager Hansen",
+    "2 t på 3 opgaver",
+    "2 timer intern tid",
+  ])("gætter ikke på et kundenavn: %s", (text) => {
+    expect(fresh(text).newClientName).toBeNull();
+  });
+
+  it("foretrækker en eksisterende kunde frem for at oprette en ny", () => {
+    const r = parse("2 t logo til Karen Jensen");
+    expect(r.clientId).toBe("c-karen");
+    expect(r.newClientName).toBeNull();
+  });
+
+  it("foreslår ingen ny kunde, når navnet ligner en eksisterende", () => {
+    // "Lars" er tvetydig (to kunder): vælg mellem dem, opret ikke en tredje
+    const r = parse("2 t møde med Lars");
+    expect(r.clientCandidates.length).toBeGreaterThan(1);
+    expect(r.newClientName).toBeNull();
+  });
+});

@@ -83,6 +83,7 @@ Cabeceras que se envían con cada entrega:
 | `X-Webhook-Signature` | HMAC-SHA256 en hexadecimal del cuerpo bruto de la petición |
 | `X-Webhook-Event` | El tipo de evento |
 | `X-Webhook-Timestamp` | El mismo valor que `timestamp` en el cuerpo |
+| `X-Webhook-Delivery-Id` | Id único de la entrega, el mismo en cada intento |
 | `X-Webhook-Delivery-Attempt` | 1 para el primer intento, luego 2, 3, ... |
 | `User-Agent` | `TimeTrack-Webhooks/1.0` |
 
@@ -124,7 +125,7 @@ La firma no protege contra repeticiones. Si eso importa, rechaza también los pa
 
 ## Reintentos y desactivación
 
-El primer intento ocurre justo después del evento. Si falla, la entrega se marca como `pending_retry` y una tarea cron (`/api/cron/webhook-retry`, cada 5 minutos en el contenedor cron incluido) la reintenta hasta completar `retryCount` intentos, y entonces la marca como `failed`. No hay retroceso exponencial, así que un reintento espera a la siguiente ejecución del cron.
+El primer intento ocurre justo después del evento. Si falla, la entrega se marca como `pending_retry` y una tarea cron (`/api/cron/webhook-retry`, cada 5 minutos en el contenedor cron incluido) la reintenta hasta completar `retryCount` intentos, y entonces la marca como `failed`. La espera antes de cada reintento aumenta: al menos 1 minuto, luego 5 minutos, 30 minutos, 2 horas y 6 horas.
 
 Tras 10 primeros intentos fallidos consecutivos, un webhook se desactiva automáticamente (`isActive` pasa a `false`, con un motivo). Vuelve a activarlo con `PATCH /webhooks/{id}` y `{"isActive": true}`; esto también restablece el contador de fallos. Una tarea diaria elimina los registros de entregas antiguos: los correctos tras 30 días y los fallidos tras 90.
 

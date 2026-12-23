@@ -14,10 +14,12 @@ import { accounts, emailEvents, sentEmails, users } from "@/lib/db/schema";
 import { DeliveryRejected } from "./delivery-rejection";
 import { sendVerificationEmail } from "./verification";
 
-// One daily run plus slack for DST/delays. Never catch up a missed stage.
+// Hourly runs inside the send window (08-20 Copenhagen): about an hour after
+// signup, and again after a day. The windows leave room for the night pause.
+// Never catch up a missed stage: after 48 hours no reminder is sent.
 export function dueReminder(hours: number, stage: number | null) {
-  if (stage === 0 && hours >= 20 && hours < 48) return 1;
-  if ((stage === 0 || stage === 1) && hours >= 72 && hours < 100) return 2;
+  if (stage === 0 && hours >= 1 && hours < 20) return 1;
+  if ((stage === 0 || stage === 1) && hours >= 24 && hours < 48) return 2;
   return null;
 }
 

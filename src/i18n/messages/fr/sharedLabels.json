@@ -70,10 +70,10 @@
       "disableFailed": "Impossible de désactiver les rapports automatiques"
     },
     "taskUndo": {
-      "restored": "Tâche restaurée",
-      "restoreFailed": "Impossible de restaurer la tâche",
+      "restored": "Tâche recréée",
+      "restoreFailed": "Impossible de recréer la tâche",
       "deleted": "Tâche supprimée",
-      "undo": "Annuler"
+      "undo": "Recréer"
     },
     "timerSync": {
       "otherProject": "un autre projet",

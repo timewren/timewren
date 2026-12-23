@@ -6,8 +6,10 @@
     "paths": {
       "env": ["./env.ts"],
       "~/*": ["./src/*"],
+      "@trpc/server": ["./node_modules/@trpc/server"],
       "@env": ["./env.ts"],
       "@/lib/pdf-svg": ["./src/types/web-pdf-svg-shim.ts"],
+      "@/lib/upload/limits": ["./src/types/web-upload-limits-shim.ts"],
       "@/*": ["../src/*"],
       "messagebird": ["./src/types/messagebird-shim.d.ts"]
     },

@@ -70,7 +70,14 @@ export class SimClock {
   }
 }
 
-export async function seedFixture(): Promise<Fixture> {
+/**
+ * `simStart` er simuleringens starttid (SimClock), hvis kørslen bruger et
+ * falsk ur. Tokenet oprettes da på den tid, så det glidende udløb (#1303,
+ * 90 dage uden brug regnet fra `createdAt`) måles på samme ur som kaldene.
+ * Uden den ville databasens `now()` (rigtig tid) og et falsk ur måneder
+ * senere få tokenet til at se udløbet ud.
+ */
+export async function seedFixture(simStart?: number): Promise<Fixture> {
   const suffix = randomUUID();
   const userId = `model-${suffix}`;
   const orgId = `model-org-${suffix}`;
@@ -137,6 +144,7 @@ export async function seedFixture(): Promise<Fixture> {
     tokenHash: hashToken(token),
     name: "Model-extension",
     isRevoked: false,
+    createdAt: new Date(simStart ?? now.getTime()),
   } as never);
 
   return {
@@ -152,14 +160,19 @@ export async function seedFixture(): Promise<Fixture> {
 }
 
 /** Caller som en indlogget web-/app-bruger. */
-export function sessionCaller(fx: Fixture, headers?: HeadersInit): ModelCaller {
+export function sessionCaller(
+  fx: Fixture,
+  headers?: HeadersInit,
+  /** Egen forbindelsespulje, fx med én forbindelse (fill-day.dbtest.ts) */
+  dbOverride: typeof db = db,
+): ModelCaller {
   return modelRouter.createCaller({
     session: {
       user: { id: fx.userId, email: `${fx.userId}@model.test`, name: "Model" },
       session: { id: `sess-${fx.userId}`, userId: fx.userId },
       activeOrganizationId: fx.orgId,
     },
-    db,
+    db: dbOverride,
     headers: new Headers(headers),
   } as never);
 }

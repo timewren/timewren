@@ -34,6 +34,18 @@ export async function processSupportEmail(
   const senderName =
     email.fromName || extractDisplayName(email.from) || senderEmail;
 
+  // En ny levering af en mail, der allerede er på en sag
+  if (email.messageId) {
+    const known = await db.query.supportMessages.findFirst({
+      where: and(
+        eq(supportMessages.messageId, email.messageId),
+        eq(supportMessages.direction, "inbound"),
+      ),
+      columns: { ticketId: true },
+    });
+    if (known) return { ticketId: known.ticketId, isNew: false };
+  }
+
   // Check if reply to existing ticket
   let existingTicket: typeof supportTickets.$inferSelect | null = null;
 
@@ -115,31 +127,34 @@ export async function processSupportEmail(
     matchedUserId = matchedUser.id;
   }
 
-  // Create ticket
-  const [ticket] = await db
-    .insert(supportTickets)
-    .values({
-      subject: (
-        email.subject || mailT("notifications")("admin.supportNoSubject")
-      ).slice(0, 500),
-      senderEmail,
-      senderName,
-      userId: matchedUserId,
-      inboxId,
-      status: "open",
-      priority: "normal",
-    })
-    .returning();
+  // Sagen og dens første besked sammen, så et nyt forsøg ikke finder en sag
+  // uden besked og laver en til
+  const ticket = await db.transaction(async (tx) => {
+    const [created] = await tx
+      .insert(supportTickets)
+      .values({
+        subject: (
+          email.subject || mailT("notifications")("admin.supportNoSubject")
+        ).slice(0, 500),
+        senderEmail,
+        senderName,
+        userId: matchedUserId,
+        inboxId,
+        status: "open",
+        priority: "normal",
+      })
+      .returning();
 
-  // Create first message
-  await db.insert(supportMessages).values({
-    ticketId: ticket.id,
-    direction: "inbound",
-    fromEmail: senderEmail,
-    fromName: senderName,
-    body,
-    bodyText,
-    messageId: email.messageId || null,
+    await tx.insert(supportMessages).values({
+      ticketId: created.id,
+      direction: "inbound",
+      fromEmail: senderEmail,
+      fromName: senderName,
+      body,
+      bodyText,
+      messageId: email.messageId || null,
+    });
+    return created;
   });
 
   // Notify admin

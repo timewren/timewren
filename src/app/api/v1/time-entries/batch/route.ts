@@ -127,7 +127,7 @@ export async function POST(request: NextRequest) {
         );
     }
   } catch (error) {
-    return handleTrpcError(error);
+    return handleTrpcError(error, "/api/v1/time-entries/batch");
   }
 }
 

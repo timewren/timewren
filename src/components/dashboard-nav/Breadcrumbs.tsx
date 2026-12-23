@@ -73,9 +73,10 @@ export function Breadcrumbs({ items }: BreadcrumbsProps) {
     >
       <Link
         href="/dashboard"
+        aria-label={t("breadcrumbHome")}
         className="hover:text-gray-700 dark:hover:text-gray-200 transition-colors"
       >
-        <Home className="h-4 w-4" />
+        <Home className="h-4 w-4" aria-hidden="true" />
       </Link>
       {items.map((item) => (
         <span key={item.label} className="flex items-center gap-1.5">

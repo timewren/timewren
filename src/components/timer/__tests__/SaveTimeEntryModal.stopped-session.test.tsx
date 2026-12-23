@@ -4,6 +4,7 @@ import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { loadMessages } from "@/i18n/messages/load";
+import type { LongSession } from "../LongSessionEndTime";
 
 /**
  * Gem-dialogen for en stoppet session A, mens serverens række er afløst af
@@ -72,7 +73,10 @@ describe("SaveTimeEntryModal: klippekortvalg for den stoppede session (#1333)", 
   let root: Root;
   const onSave = vi.fn(async (_options: unknown) => {});
 
-  const renderAndSave = (timerSessionId: string | null) => {
+  const renderAndSave = (
+    timerSessionId: string | null,
+    over: { hours?: number; longSession?: LongSession } = {},
+  ) => {
     act(() =>
       root.render(
         <NextIntlClientProvider locale="da" messages={messages}>
@@ -86,11 +90,12 @@ describe("SaveTimeEntryModal: klippekortvalg for den stoppede session (#1333)", 
             clientId: KUNDE,
             isSaving: false,
             timerSessionId,
+            ...over,
           })}
         </NextIntlClientProvider>,
       ),
     );
-    const button = container.querySelector<HTMLButtonElement>(
+    const button = document.body.querySelector<HTMLButtonElement>(
       '[data-testid="save-entry-done"]',
     );
     expect(button).not.toBeNull();
@@ -131,5 +136,21 @@ describe("SaveTimeEntryModal: klippekortvalg for den stoppede session (#1333)", 
       usePrepaid: true,
       prepaidPackageId: KORT_B,
     });
+  });
+
+  it.each([
+    [13, 1],
+    [24, 0],
+  ])("saves a forgotten timer of %i hours %i times", (hours, saves) => {
+    const endTime = new Date();
+    renderAndSave(SESSION_A, {
+      hours,
+      longSession: {
+        startTime: new Date(endTime.getTime() - hours * 3_600_000),
+        endTime,
+        onEndTimeChange: () => {},
+      },
+    });
+    expect(onSave).toHaveBeenCalledTimes(saves);
   });
 });

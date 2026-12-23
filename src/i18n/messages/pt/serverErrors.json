@@ -197,7 +197,6 @@
     "invalidToken": "Token inválido",
     "tooManyAttempts": "Demasiadas tentativas. Tenta novamente dentro de {seconds} segundos.",
     "sessionExpired": "A sessão expirou ou foi revogada. Inicia sessão novamente.",
-    "tokenExpired": "Token expirado",
     "tokenNotFound": "Token não encontrado",
     "timerChangedElsewhere": "O cronómetro foi alterado a partir de outro dispositivo. Tenta novamente.",
     "datesFormat": "As datas têm de estar no formato AAAA-MM-DD",

@@ -119,7 +119,7 @@
     "renameFailed": "サブタスクの名前を変更できませんでした",
     "createFailed": "サブタスクを作成できませんでした",
     "deleted": "サブタスクを削除しました",
-    "undo": "元に戻す",
+    "undo": "もう一度作成",
     "deleteFailed": "サブタスクを削除できませんでした",
     "progress": "{completed}/{total} 完了",
     "markDone": "「{title}」を完了にする",

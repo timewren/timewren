@@ -5,6 +5,7 @@ import { type NextRequest, NextResponse } from "next/server";
 import { createElement } from "react";
 import { InvoiceEmail } from "@/components/email/InvoiceEmail";
 import { tr } from "@/i18n/server-text";
+import { refuseForeignOrigin } from "@/lib/auth/request-origin";
 import {
   requireInvoiceRouteAccess,
   routeCanAccessClient,
@@ -20,6 +21,8 @@ import {
   renderInvoicePdfBuffer,
 } from "@/lib/invoice-pdf";
 import { isDraftInvoiceNumber } from "@/lib/invoices/draft-number";
+import { issuedValues } from "@/lib/invoices/issued-values";
+import { invoicePdfTotals } from "@/lib/invoices/pdf-totals";
 import { invoiceSendBlocker } from "@/lib/invoices/send-guard";
 import {
   type ReviewedInvoice,
@@ -35,6 +38,9 @@ export async function POST(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> },
 ) {
+  const refused = await refuseForeignOrigin(request);
+  if (refused) return refused;
+
   try {
     // Samme vagter som tRPC's moduleWriteProcedure("invoices"): aktiv
     // organisation, skriveadgang til fakturamodulet og et abonnement.
@@ -192,6 +198,15 @@ export async function POST(
       );
       pdfProps.invoice.invoiceNumber = invoice.invoiceNumber;
     }
+    // PDF'en viser de værdier, der gemmes på fakturaen ved udstedelsen.
+    const issued =
+      invoice.status === "draft"
+        ? await issuedValues(db, invoice, userId)
+        : null;
+    if (issued) {
+      Object.assign(invoice, issued);
+      Object.assign(pdfProps.invoice, issued);
+    }
 
     // Prefer the org's company profile as sender identity so the client sees
     // a consistent company regardless of which member sends.
@@ -228,14 +243,15 @@ export async function POST(
       sender: senderName,
     });
 
-    // Render email HTML
+    // Render email HTML, with the same total and currency as the PDF
+    const totals = invoicePdfTotals(pdfProps);
     const emailHtml = await render(
       createElement(InvoiceEmail, {
         mailBrand: mb,
         invoiceNumber: invoice.invoiceNumber,
         clientName: client.name,
-        amount: invoice.amount,
-        currency: pdfProps.currency,
+        amount: totals.total.toFixed(2),
+        currency: totals.currency,
         dueDate:
           invoice.dueDate?.toISOString() || invoice.issueDate.toISOString(),
         senderName,
@@ -298,6 +314,7 @@ export async function POST(
         .update(invoices)
         .set({
           status: "sent",
+          ...issued,
           updatedAt: new Date(),
         })
         .where(eq(invoices.id, id));

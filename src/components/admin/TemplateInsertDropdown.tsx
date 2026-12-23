@@ -1,6 +1,7 @@
 "use client";
 
 import { ChevronDown, FileText } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
 import { trpc } from "@/providers/trpc-provider";
 
@@ -11,6 +12,7 @@ interface TemplateInsertDropdownProps {
 export function TemplateInsertDropdown({
   onInsert,
 }: TemplateInsertDropdownProps) {
+  const t = useTranslations("adminSupport.templates");
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const { data: templates } =
@@ -33,9 +35,10 @@ export function TemplateInsertDropdown({
     };
   }, [open]);
 
-  const systemTemplates = templates?.filter((t) => t.scope === "system") ?? [];
+  const systemTemplates =
+    templates?.filter((tpl) => tpl.scope === "system") ?? [];
   const personalTemplates =
-    templates?.filter((t) => t.scope === "personal") ?? [];
+    templates?.filter((tpl) => tpl.scope === "personal") ?? [];
 
   if (!templates || templates.length === 0) return null;
 
@@ -47,7 +50,7 @@ export function TemplateInsertDropdown({
         className="flex items-center gap-1.5 rounded-lg border border-gray-300 px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-700"
       >
         <FileText className="h-3.5 w-3.5" />
-        Indsæt skabelon
+        {t("insert")}
         <ChevronDown className="h-3.5 w-3.5" />
       </button>
       {open && (
@@ -55,19 +58,19 @@ export function TemplateInsertDropdown({
           {systemTemplates.length > 0 && (
             <div className="p-2">
               <p className="px-2 py-1 text-xs font-semibold text-gray-500 dark:text-gray-400">
-                System
+                {t("system")}
               </p>
-              {systemTemplates.map((t) => (
+              {systemTemplates.map((tpl) => (
                 <button
-                  key={t.id}
+                  key={tpl.id}
                   type="button"
                   onClick={() => {
-                    onInsert(t.body);
+                    onInsert(tpl.body);
                     setOpen(false);
                   }}
                   className="w-full rounded px-2 py-1.5 text-left text-sm hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-700"
                 >
-                  {t.name}
+                  {tpl.name}
                 </button>
               ))}
             </div>
@@ -75,19 +78,19 @@ export function TemplateInsertDropdown({
           {personalTemplates.length > 0 && (
             <div className="border-t p-2 dark:border-gray-700">
               <p className="px-2 py-1 text-xs font-semibold text-gray-500 dark:text-gray-400">
-                Mine
+                {t("mine")}
               </p>
-              {personalTemplates.map((t) => (
+              {personalTemplates.map((tpl) => (
                 <button
-                  key={t.id}
+                  key={tpl.id}
                   type="button"
                   onClick={() => {
-                    onInsert(t.body);
+                    onInsert(tpl.body);
                     setOpen(false);
                   }}
                   className="w-full rounded px-2 py-1.5 text-left text-sm hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-700"
                 >
-                  {t.name}
+                  {tpl.name}
                 </button>
               ))}
             </div>

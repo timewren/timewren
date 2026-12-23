@@ -12,8 +12,14 @@
 
 import { TRPCError } from "@trpc/server";
 import { NextResponse } from "next/server";
+import {
+  exposesTechnicalText,
+  isTechnicalError,
+  reportInternalError,
+} from "@/lib/api/internal-error";
 import { CLIENT_HEADER } from "@/lib/client-version";
 import { clientTooOldCause } from "@/lib/client-version/guard";
+import { captureUnexpectedError } from "@/lib/utils/sentry";
 
 export interface RateLimitInfo {
   limit: number;
@@ -300,7 +306,7 @@ function extractZodDetails(
  * translated to HTTP 422 with field-level `details`, matching the
  * `ValidationError` response shape documented in the OpenAPI spec.
  */
-export function handleTrpcError(error: unknown): NextResponse {
+export function handleTrpcError(error: unknown, route: string): NextResponse {
   // For gammel klient: HTTP 426 Upgrade Required med en stabil fejlkode.
   const tooOld = clientTooOldCause(error);
   if (tooOld) {
@@ -310,6 +316,19 @@ export function handleTrpcError(error: unknown): NextResponse {
     });
   }
   if (error instanceof TRPCError) {
+    if (
+      error.code === "INTERNAL_SERVER_ERROR" &&
+      isTechnicalError(error.cause)
+    ) {
+      if (exposesTechnicalText(error)) {
+        return internalErrorResponse(error.cause, route);
+      }
+      // Egen besked: den sendes, men årsagen skal stadig rapporteres
+      reportInternalError(error.cause, { route, tags: { source: "api" } });
+    } else {
+      // Øvrige uventede fejl (ikke 4xx) til fejlsporingen
+      captureUnexpectedError(error, { route, type: "api" });
+    }
     const zodDetails = extractZodDetails(error);
     if (zodDetails && zodDetails.length > 0) {
       return errorResponse(
@@ -322,12 +341,26 @@ export function handleTrpcError(error: unknown): NextResponse {
     const { status, code } = trpcCodeToHttp(error.code);
     return errorResponse(status, code, error.message);
   }
+  if (error instanceof Error) return internalErrorResponse(error, route);
 
+  captureUnexpectedError(error, { route, type: "api" });
   // Unknown error — do not leak stack traces
   return errorResponse(
     500,
     "INTERNAL_SERVER_ERROR",
     "An unexpected error occurred",
+  );
+}
+
+function internalErrorResponse(error: Error, route: string): NextResponse {
+  const errorId = reportInternalError(error, {
+    route,
+    tags: { source: "api" },
+  });
+  return errorResponse(
+    500,
+    "INTERNAL_SERVER_ERROR",
+    `An unexpected error occurred (error id ${errorId})`,
   );
 }
 

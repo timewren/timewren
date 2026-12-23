@@ -11,16 +11,33 @@ Desktop 1.0 (og senere mobil) bruger samme tRPC-API som browserudvidelsen
 - Alle procedurer tager `token` (extension-token) og valgfrit
   `organizationId` i input. Ruter uden tRPC (SSE, PDF) tager
   `Authorization: Bearer <token>` og `?organizationId=`.
-- Tokenet kan også sendes som `Authorization: Bearer <token>` på tRPC-kald
-  i stedet for i input. Det anbefales til queries: de er GET, så et token
-  i input står i `?input=…` og dermed i proxy- og adgangslogs. Det gælder
-  alle `extension.<område>.*` og de flade queries (`validateToken`,
-  `listOrganizations`, `getTimerState`, `getTimerStateWithVersion`,
-  `getProjectsAndClients`, `matchUrlToProject`, `getUrlPatterns`,
-  `getIdleSettings`, `getRecentEntries`, `getTimeEntries`,
-  `getPrepaidPackages`). Et token i input vinder over headeren, så
-  udvidelsen virker uændret. Uden token begge steder: `UNAUTHORIZED`.
-  `organizationId` sendes stadig i input.
+- Tokenet bør sendes som `Authorization: Bearer <token>` på tRPC-kald i
+  stedet for i input. Queries er GET, så et token i input står i
+  `?input=…` og dermed i proxy- og adgangslogs. Headeren virker på alle
+  `extension.<område>.*` og alle flade token-procedurer, queries som
+  mutationer (`tokenProcedure` i `ext/bearer-token.ts`; mutationerne fra
+  #1303). Udvidelsen sender fra #1303 kun headeren på queries; på
+  mutationer sender den tokenet både i headeren og i POST-body'en, så den
+  også virker mod servere fra før #1303. Et token i input vinder over
+  headeren, så ældre klienter virker uændret (overgangsperiode). Uden token
+  begge steder: `UNAUTHORIZED`. `organizationId` sendes stadig i input.
+- Glidende udløb (#1303): et token uden refresh-token (manuelt oprettet
+  under Integrationer eller udstedt til udvidelsen) udløber efter 90 dage
+  uden brug. Hvert vellykket tRPC-kald sætter `last_used_at` og tæller
+  `usage_count` op i én skrivning fra `tokenProcedure`; procedurerne skriver
+  ikke selv brug. Shape-proxyen forlænger også fristen, men højst én gang i
+  timen (`touchTokenWhere`), fordi Electrics long-poll kalder ofte. En åben
+  SSE-strøm (`/api/ext/stream`) forlænger ikke, og dens løbende tjek
+  lukker strømmen, når tokenet udløber. Ældre tokens uden
+  `last_used_at` regnes fra `created_at`. Reglen bor i
+  `src/lib/security/extension-token.ts` (`activeTokenWhere`,
+  `activeTokenStateWhere` til opslag efter id) og gælder alle opslag.
+  Enhedslogin-tokens har deres egen levetid
+  (nedenfor). Et udløbet token giver `UNAUTHORIZED`, og udvidelsen viser
+  login-skærmen. Under Integrationer står, hvornår hvert token udløber.
+- Sentry maskerer `input` på `extension.*`-URL'er og `token` på
+  `/api/shapes/ext/*` (`withoutExtensionTokens` i `sentry-filter.ts`), og
+  udvidelsens egen Sentry fjerner `input` fra URL'er.
 - `organizationId` skal være en org, brugeren er medlem af, ellers
   `FORBIDDEN` (ingen stille fallback, så en offline-kø aldrig skriver i en
   forkert org). Uden `organizationId`: den org, der blev valgt ved
@@ -30,7 +47,9 @@ Desktop 1.0 (og senere mobil) bruger samme tRPC-API som browserudvidelsen
   moduler, abonnement, Gratis-medlemslås, rolle
   og Gratis' 3 aktive kunder (fakturering og klippekort er åbne på alle planer).
   Fejlbeskederne er web's.
-- Skrivninger er begrænset til 120 pr. minut pr. token.
+- Skrivninger er begrænset til 120 pr. minut pr. token, på tværs af
+  `deviceProcedure` og de flade mutationer (`tokenWriteProcedure` i
+  `extension.ts`). Over grænsen: `TOO_MANY_REQUESTS` (429), prøv igen senere.
 - Transport: tRPC over HTTP med superjson (som udvidelsen). Felter med
   `z.date()` i web's input (fx opgavers `deadline`) skal sendes som
   superjson-datoer.
@@ -136,6 +155,12 @@ eller pausede timer uden at stoppe den: det er updateTimerState's
 metadata-skrivning med sessionen som prædikat. `sessionMismatch: true`
 (anden eller ingen session) og `stoppingInProgress: true` betyder, at
 intet blev skrevet.
+
+`claimForStop` svarer med et `stopId` (#1340). Send det med på
+`confirmStop`, `cancelStop` og posten (`entries.create`,
+`extension.createTimeEntry`), også fra en kø. `stop_mismatch` betyder, at et
+andet stop har overtaget rækken: bekræft og annullér ikke igen. Posten afvises
+i samme tilfælde med `CONFLICT`. Udeladt = som før.
 
 `entitlements.get` svarer med plan, grænser + forbrug, moduler, adgang pr.
 område og `features` (kan brugeren skrive i området lige nu), så appen kan

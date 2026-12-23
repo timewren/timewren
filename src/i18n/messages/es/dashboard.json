@@ -2,8 +2,6 @@
   "actionBar": {
     "overdueTasks": "{count, plural, one {# tarea vencida} other {# tareas vencidas}}",
     "needsAttention": "Requiere atención",
-    "lowBalance": "{count, plural, one {# bono de horas con saldo bajo} other {# bonos de horas con saldo bajo}}",
-    "lowBalanceSub": "Saldo bajo",
     "expiring": "{count, plural, one {# bono de horas caduca pronto} other {# bonos de horas caducan pronto}}",
     "expiringSub": "En los próximos 14 días",
     "unbilled": "{amount} sin facturar",
@@ -40,18 +38,11 @@
     "reportHint": "¿Has encontrado un error? Usa «Informar de un error o carencia» dentro de la aplicación."
   },
   "trial": {
-    "step": {
-      "hasClient": "Crea tu primer cliente",
-      "hasTimeEntry": "Registra tu primera hora",
-      "hasKlippekort": "Crea un bono de horas",
-      "hasInvoice": "Crea tu primera factura"
-    },
     "daysLeft": "Te {count, plural, one {queda # día} other {quedan # días}} de tu prueba gratuita",
     "addPayment": "Añadir pago",
     "gettingStarted": "Primeros pasos ({done}/{total})",
     "hide": "Ocultar",
-    "progressLabel": "Progreso de los primeros pasos",
-    "createAccount": "Crea tu cuenta"
+    "progressLabel": "Progreso de los primeros pasos"
   },
   "widgets": {
     "atRisk": {
@@ -183,7 +174,6 @@
       "none": "No hay horas registradas",
       "thisWeek": "Esta semana",
       "lastWeek": "Semana pasada",
-      "format": "hh:mm",
       "increase": "Aumento",
       "decrease": "Disminución",
       "vsLastWeek": "en comparación con la semana pasada"
@@ -337,7 +327,7 @@
     },
     "rounding": {
       "title": "Bonificación por redondeo",
-      "inactive": "El redondeo no está activado. Gana más redondeando tus horas hacia arriba.",
+      "inactive": "A ningún cliente se le factura con horas redondeadas. Se activa en cada cliente.",
       "enable": "Activar el redondeo",
       "settings": "Ajustes",
       "thisMonth": "Este mes",
@@ -409,7 +399,6 @@
       "createInvoice": "Crear factura",
       "invoices": "Facturas",
       "toSettle": "IVA a liquidar",
-      "percentOf": "25 % de {amount} facturado",
       "nextDeadline": "Próximo plazo",
       "inDays": "(en {count, plural, one {# día} other {# días}})",
       "overdue": "(vencido)",

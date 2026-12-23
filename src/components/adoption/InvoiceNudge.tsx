@@ -66,12 +66,7 @@ export function InvoiceNudge({
             <span className="font-medium tabular-nums">
               {formatTimeHuman(nudge.hours)}
             </span>
-            {nudge.value > 0 && (
-              <span className="tabular-nums">
-                {" "}
-                ({formatCurrency(nudge.value)})
-              </span>
-            )}{" "}
+            {nudge.value > 0 && <span> ({formatCurrency(nudge.value)})</span>}{" "}
             {clientId
               ? t("notInvoiced")
               : t("notInvoicedClient", { client: nudge.clientName })}

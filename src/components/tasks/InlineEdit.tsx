@@ -149,9 +149,7 @@ export function InlineEdit({
       {value ? (
         <span className="text-gray-900 dark:text-gray-100">{value}</span>
       ) : (
-        <span className="italic text-gray-400 dark:text-gray-500">
-          {placeholderText}
-        </span>
+        <span className="italic text-tt-graa">{placeholderText}</span>
       )}
     </div>
   );

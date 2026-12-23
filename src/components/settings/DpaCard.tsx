@@ -41,7 +41,7 @@ export function DpaCard() {
   const [confirmed, setConfirmed] = useState(false);
   const accept = trpc.dpa.accept.useMutation({
     onSuccess: () => {
-      utils.dpa.status.invalidate();
+      void utils.dpa.status.invalidate();
       toast.success(t("accepted"));
     },
     onError: (e) => toast.error(e.message),

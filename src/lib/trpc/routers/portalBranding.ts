@@ -9,7 +9,7 @@ import {
   registerDomainWithDokploy,
   removeDomainFromDokploy,
 } from "@/lib/hosting/dokploy";
-import { protectedProcedure, router } from "../trpc";
+import { moduleWriteNoSubProcedure, protectedProcedure, router } from "../trpc";
 
 export const portalBrandingRouter = router({
   // Get portal branding settings for current user
@@ -39,7 +39,7 @@ export const portalBrandingRouter = router({
   }),
 
   // Update basic branding (logo, name, favicon)
-  updateBasic: protectedProcedure
+  updateBasic: moduleWriteNoSubProcedure("settings")
     .input(
       z.object({
         brandName: z.string().max(255).optional().nullable(),
@@ -99,7 +99,7 @@ export const portalBrandingRouter = router({
     }),
 
   // Update color scheme
-  updateColors: protectedProcedure
+  updateColors: moduleWriteNoSubProcedure("settings")
     .input(
       z.object({
         primaryColor: z
@@ -144,7 +144,7 @@ export const portalBrandingRouter = router({
     }),
 
   // Update fonts
-  updateFonts: protectedProcedure
+  updateFonts: moduleWriteNoSubProcedure("settings")
     .input(
       z.object({
         headingFont: z.string().max(100).optional(),
@@ -171,7 +171,7 @@ export const portalBrandingRouter = router({
     }),
 
   // Update portal feature toggles
-  updateFeatures: protectedProcedure
+  updateFeatures: moduleWriteNoSubProcedure("settings")
     .input(
       z.object({
         showInvoices: z.boolean().optional(),
@@ -200,7 +200,7 @@ export const portalBrandingRouter = router({
     }),
 
   // Set custom domain
-  setCustomDomain: protectedProcedure
+  setCustomDomain: moduleWriteNoSubProcedure("settings")
     .input(
       z.object({
         customDomain: z.string().min(3).max(255),
@@ -244,53 +244,100 @@ export const portalBrandingRouter = router({
     }),
 
   // Verify custom domain
-  verifyCustomDomain: protectedProcedure.mutation(async ({ ctx }) => {
-    const userId = ctx.session.user.id;
+  verifyCustomDomain: moduleWriteNoSubProcedure("settings").mutation(
+    async ({ ctx }) => {
+      const userId = ctx.session.user.id;
 
-    const branding = await ctx.db.query.portalBranding.findFirst({
-      where: ctx.orgId
-        ? eq(portalBranding.organizationId, ctx.orgId)
-        : eq(portalBranding.userId, userId),
-    });
+      const branding = await ctx.db.query.portalBranding.findFirst({
+        where: ctx.orgId
+          ? eq(portalBranding.organizationId, ctx.orgId)
+          : eq(portalBranding.userId, userId),
+      });
 
-    if (!branding?.customDomain || !branding.domainVerificationToken) {
-      throw new Error(await tr("serverErrors", "portalBranding.noDomain"));
-    }
-
-    const verificationToken = branding.domainVerificationToken;
-    let isVerified = false;
-
-    // In development, auto-verify for testing
-    if (process.env.NODE_ENV === "development") {
-      isVerified = true;
-    } else {
-      // In production, verify DNS TXT record
-      try {
-        const dns = await import("node:dns");
-        const dnsPromises = dns.promises;
-        const verificationDomain = `_timetrack-verify.${branding.customDomain}`;
-
-        const txtRecords = await dnsPromises.resolveTxt(verificationDomain);
-        // TXT records come as arrays of strings, join them
-        isVerified = txtRecords.some((record) =>
-          record.join("").includes(verificationToken),
-        );
-      } catch (error) {
-        // DNS lookup failed - domain not configured or TXT record not found
-        console.error("DNS verification failed:", error);
-        isVerified = false;
+      if (!branding?.customDomain || !branding.domainVerificationToken) {
+        throw new Error(await tr("serverErrors", "portalBranding.noDomain"));
       }
-    }
 
-    if (isVerified) {
-      // Register domain with Dokploy for automatic SSL
-      await registerDomainWithDokploy(branding.customDomain);
+      const verificationToken = branding.domainVerificationToken;
+      let isVerified = false;
+
+      // In development, auto-verify for testing
+      if (process.env.NODE_ENV === "development") {
+        isVerified = true;
+      } else {
+        // In production, verify DNS TXT record
+        try {
+          const dns = await import("node:dns");
+          const dnsPromises = dns.promises;
+          const verificationDomain = `_timetrack-verify.${branding.customDomain}`;
+
+          const txtRecords = await dnsPromises.resolveTxt(verificationDomain);
+          // TXT records come as arrays of strings, join them
+          isVerified = txtRecords.some((record) =>
+            record.join("").includes(verificationToken),
+          );
+        } catch (error) {
+          // DNS lookup failed - domain not configured or TXT record not found
+          console.error("DNS verification failed:", error);
+          isVerified = false;
+        }
+      }
+
+      if (isVerified) {
+        // Register domain with Dokploy for automatic SSL
+        await registerDomainWithDokploy(branding.customDomain);
+
+        const [updated] = await ctx.db
+          .update(portalBranding)
+          .set({
+            customDomainVerified: true,
+            customDomainVerifiedAt: new Date(),
+            updatedAt: new Date(),
+          })
+          .where(
+            ctx.orgId
+              ? eq(portalBranding.organizationId, ctx.orgId)
+              : eq(portalBranding.userId, userId),
+          )
+          .returning();
+
+        return { success: true, branding: updated };
+      }
+
+      throw new Error(
+        await tr("serverErrors", "portalBranding.verifyFailed", {
+          domain: branding.customDomain,
+          token: branding.domainVerificationToken,
+        }),
+      );
+    },
+  ),
+
+  // Remove custom domain
+  removeCustomDomain: moduleWriteNoSubProcedure("settings").mutation(
+    async ({ ctx }) => {
+      const userId = ctx.session.user.id;
+
+      // Remove domain from Dokploy before DB cleanup
+      const existing = await ctx.db.query.portalBranding.findFirst({
+        where: ctx.orgId
+          ? eq(portalBranding.organizationId, ctx.orgId)
+          : eq(portalBranding.userId, userId),
+      });
+      // Kun et domæne, org'en selv har verificeret via DNS, er registreret af
+      // os. setCustomDomain tager enhver host, så et uverificeret domæne kan
+      // være en anden kundes (eller appens eget) på samme Dokploy-app.
+      if (existing?.customDomain && existing.customDomainVerified) {
+        await removeDomainFromDokploy(existing.customDomain);
+      }
 
       const [updated] = await ctx.db
         .update(portalBranding)
         .set({
-          customDomainVerified: true,
-          customDomainVerifiedAt: new Date(),
+          customDomain: null,
+          customDomainVerified: false,
+          customDomainVerifiedAt: null,
+          domainVerificationToken: null,
           updatedAt: new Date(),
         })
         .where(
@@ -300,70 +347,29 @@ export const portalBrandingRouter = router({
         )
         .returning();
 
-      return { success: true, branding: updated };
-    }
-
-    throw new Error(
-      await tr("serverErrors", "portalBranding.verifyFailed", {
-        domain: branding.customDomain,
-        token: branding.domainVerificationToken,
-      }),
-    );
-  }),
-
-  // Remove custom domain
-  removeCustomDomain: protectedProcedure.mutation(async ({ ctx }) => {
-    const userId = ctx.session.user.id;
-
-    // Remove domain from Dokploy before DB cleanup
-    const existing = await ctx.db.query.portalBranding.findFirst({
-      where: ctx.orgId
-        ? eq(portalBranding.organizationId, ctx.orgId)
-        : eq(portalBranding.userId, userId),
-    });
-    // Kun et domæne, org'en selv har verificeret via DNS, er registreret af
-    // os. setCustomDomain tager enhver host, så et uverificeret domæne kan
-    // være en anden kundes (eller appens eget) på samme Dokploy-app.
-    if (existing?.customDomain && existing.customDomainVerified) {
-      await removeDomainFromDokploy(existing.customDomain);
-    }
-
-    const [updated] = await ctx.db
-      .update(portalBranding)
-      .set({
-        customDomain: null,
-        customDomainVerified: false,
-        customDomainVerifiedAt: null,
-        domainVerificationToken: null,
-        updatedAt: new Date(),
-      })
-      .where(
-        ctx.orgId
-          ? eq(portalBranding.organizationId, ctx.orgId)
-          : eq(portalBranding.userId, userId),
-      )
-      .returning();
-
-    return updated;
-  }),
+      return updated;
+    },
+  ),
 
   // Reset to default colors
-  resetColors: protectedProcedure.mutation(async ({ ctx }) => {
-    const userId = ctx.session.user.id;
+  resetColors: moduleWriteNoSubProcedure("settings").mutation(
+    async ({ ctx }) => {
+      const userId = ctx.session.user.id;
 
-    const [updated] = await ctx.db
-      .update(portalBranding)
-      .set({
-        ...DEFAULT_PORTAL_COLORS,
-        updatedAt: new Date(),
-      })
-      .where(
-        ctx.orgId
-          ? eq(portalBranding.organizationId, ctx.orgId)
-          : eq(portalBranding.userId, userId),
-      )
-      .returning();
+      const [updated] = await ctx.db
+        .update(portalBranding)
+        .set({
+          ...DEFAULT_PORTAL_COLORS,
+          updatedAt: new Date(),
+        })
+        .where(
+          ctx.orgId
+            ? eq(portalBranding.organizationId, ctx.orgId)
+            : eq(portalBranding.userId, userId),
+        )
+        .returning();
 
-    return updated;
-  }),
+      return updated;
+    },
+  ),
 });

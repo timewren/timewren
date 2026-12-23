@@ -17,10 +17,10 @@ https://timewren.example.com/api/v1
 
 1. Melde dich als Organisations-Admin oder -Inhaber an.
 2. Öffne **Einstellungen**, dann **API** (`/dashboard/settings/api`).
-3. Erstelle einen Schlüssel: Gib ihm einen Namen, wähle seine Scopes und optional ein Ablaufdatum.
+3. Erstelle einen Schlüssel: Gib ihm einen Namen, wähle seine Scopes und ein Ablaufdatum. Standard ist ein Jahr. Ein Schlüssel ohne Ablauf muss ausdrücklich gewählt werden.
 4. Kopiere den Schlüssel sofort. Er beginnt mit `tk_live_` und wird nur einmal angezeigt. Gespeichert wird nur ein SHA-256-Hash.
 
-Ein Schlüssel handelt als der Benutzer, der ihn erstellt hat, innerhalb der Organisation, die zum Zeitpunkt der Erstellung aktiv war. Du kannst einen Schlüssel jederzeit widerrufen; ein widerrufener oder abgelaufener Schlüssel liefert `401`. Die Seite für API-Schlüssel setzt voraus, dass das Modul `public_api` für die Organisation aktiviert ist.
+Ein Schlüssel handelt als der Benutzer, der ihn erstellt hat, innerhalb der Organisation, die zum Zeitpunkt der Erstellung aktiv war. Du kannst einen Schlüssel jederzeit widerrufen; ein widerrufener oder abgelaufener Schlüssel liefert `401`. Wenn ein Mitglied die Organisation verlässt oder daraus entfernt wird, werden seine Schlüssel für sie widerrufen. Die Seite für API-Schlüssel setzt voraus, dass das Modul `public_api` für die Organisation aktiviert ist.
 
 ## Authentifizierung
 
@@ -59,6 +59,10 @@ Schreiben erfordert ein aktives Abonnement nach derselben Regel wie in der App: 
 ## Rate-Limits
 
 Authentifizierte Anfragen sind auf 300 pro Minute und Benutzer begrenzt. Jede Antwort enthält `X-RateLimit-Limit`, `X-RateLimit-Remaining` und `X-RateLimit-Reset` (ein Unix-Zeitstempel in Sekunden). Wird das Limit erreicht, bekommst du `429` mit einem Header `Retry-After` in Sekunden. Fehlgeschlagene Authentifizierungsversuche sind zusätzlich pro IP-Adresse begrenzt.
+
+### Sichere Wiederholungen
+
+Die anlegenden Aufrufe `POST /time-entries`, `/clients`, `/projects`, `/tasks`, `/invoices` und `/invoices/from-time-entries` akzeptieren einen Header `Idempotency-Key` mit 8 bis 64 Zeichen. Innerhalb von 24 Stunden liefert derselbe Schlüssel desselben Benutzers und derselben Organisation das beim ersten Aufruf angelegte Objekt statt eines Duplikats, und `409`, solange der erste Aufruf noch läuft. Ein abgelehnter Aufruf verbraucht den Schlüssel nicht. Ohne den Header ändert sich nichts. `POST /time-entries/batch` nimmt ihn nicht an; der Import überspringt standardmäßig Duplikate.
 
 ## Anfragen und Antworten
 
@@ -108,6 +112,10 @@ Fehler haben alle dieselbe Form:
 
 `details` listet die fehlerhaften Felder auf. Es ist bei Validierungsfehlern (`422`) immer vorhanden, und auch manche `400`-Antworten enthalten es, zum Beispiel eine ungültige Kombination von Stundenpaket-Feldern bei `POST /time-entries` oder `PATCH /time-entries/{id}`. Behandle es bei jedem Fehler als optional. Weitere Codes, die du sehen wirst: `BAD_REQUEST` (400), `UNAUTHORIZED` (401), `SUBSCRIPTION_REQUIRED` (402), `FORBIDDEN` (403), `MODULE_DISABLED` (403), `NOT_FOUND` (404), `CONFLICT` (409), `TOO_MANY_REQUESTS` (429) und `INTERNAL_SERVER_ERROR` (500). Unerwartete Fehler enthalten nie Stacktraces.
 
+## Versionen und Änderungen
+
+Die Version steht im Pfad (`/api/v1`). Innerhalb einer Version fügen wir nur hinzu: neue Endpunkte, neue optionale Felder und Parameter sowie neue Felder in Antworten; ignoriere daher unbekannte Felder. Wird ein Feld entfernt oder umbenannt oder ändert sich, was ein Aufruf tut, geschieht das in einer neuen Version, angekündigt im [Changelog](/changelog) mindestens 90 Tage, bevor das alte Verhalten endet. Ausgenommen sind Korrekturen von Sicherheitsproblemen oder falschen Beträgen; sie können das Verhalten sofort ändern und sind im Changelog mit **Behaviour change** markiert. Dasselbe gilt für die MCP-Tools. Die Regel gilt für Änderungen nach dem Release, das sie einführt.
+
 ## OpenAPI und die eingebaute Dokumentation
 
 | URL | Liefert |
@@ -127,8 +135,9 @@ Alle Pfade sind relativ zu `/api/v1`. `{id}` ist eine UUID.
 | Me | `GET /me` | keiner |
 | Kunden | `GET, POST /clients`; `GET, PATCH, DELETE /clients/{id}` | `clients` |
 | Projekte | `GET, POST /projects`; `GET, PATCH, DELETE /projects/{id}` | `projects` |
+| Material und Fahrten eines Auftrags | `GET, POST /projects/{id}/expenses`; `GET, POST /projects/{id}/mileage` | `projects` lesen zum Auflisten; `time` schreiben zum Anlegen |
 | Zeiteinträge | `GET, POST /time-entries`; `GET, PATCH, DELETE /time-entries/{id}`; `POST /time-entries/batch` | `time` |
-| Timer | `GET, POST, DELETE /timer` | `time` |
+| Timer | `GET, POST, DELETE /timer`; `POST /timer/stop` | `time` |
 | Aufgaben | `GET, POST /tasks`; `GET, PATCH, DELETE /tasks/{id}` | `tasks` |
 | Rechnungen | `GET, POST /invoices`; `GET, PATCH, DELETE /invoices/{id}`; `POST /invoices/from-time-entries`; `POST /invoices/{id}/send`; `POST /invoices/{id}/mark-paid`; `GET, POST /invoices/{id}/lines`; `PATCH, DELETE /invoices/{id}/lines/{lineId}` | `invoices` |
 | Stundenpakete | `GET, POST /prepaid-packages`; `GET, PATCH, DELETE /prepaid-packages/{id}` | `prepaid` |
@@ -141,8 +150,11 @@ Hinweise zu einigen Endpunkten:
 
 - `GET /reports/revenue` und `GET /reports/time-summary` verlangen sowohl `from` als auch `to` als `YYYY-MM-DD`.
 - `GET /rate-changes` und `POST /rate-changes` brauchen genau eines von `clientId` oder `projectId`. Der Body eines `POST` ist `{ "clientId" | "projectId", "newRate", "effectiveDate": "YYYY-MM-DD" }`.
-- `POST /invoices/from-time-entries` erstellt aus Zeiteinträgen eine Rechnung als Entwurf. Das Versenden einer Rechnung per E-Mail mit `POST /invoices/{id}/send` lässt sich nicht rückgängig machen.
-- `DELETE /timer` verwirft den laufenden Timer, ohne einen Zeiteintrag zu speichern. Um die Zeit zu erfassen, lege mit `POST /time-entries` einen Zeiteintrag an.
+- `POST /invoices/from-time-entries` erstellt aus Zeiteinträgen eine Rechnung als Entwurf. Das Versenden einer Rechnung per E-Mail mit `POST /invoices/{id}/send` lässt sich nicht rückgängig machen. Nur Entwürfe werden versendet; sende `{ "resend": true }`, um eine Rechnung erneut zu verschicken (sonst `409`). Versand über API und MCP teilt sich ein Limit von 60 pro Stunde und Organisation.
+- `POST /timer/stop` stoppt den laufenden Timer und speichert die Zeit als Zeiteintrag; eine `description` im Body ersetzt die des Timers. `DELETE /timer` verwirft den Timer, ohne zu speichern.
+- `DELETE /tasks/{id}` löscht die Aufgabe endgültig, samt Unteraufgaben, Kommentaren und Anhängen. Sende `?confirm=true` oder `{ "confirm": true }` im Body (sonst `409`, und nichts wird gelöscht).
+- `POST /invoices` mit `timeEntryIds` erstellt eine Position pro Eintrag, wenn `amount` ihrer Summe entspricht (mit den gerundeten Stunden, falls beim Kunden `roundInvoiceHours` aktiv ist). Ein anderer Betrag bleibt wie gesendet, ohne Positionen.
+- `POST /projects/{id}/expenses` nimmt `{ date, description, quantity?, unit?, unitCost?, markupPercent?, unitPrice?, costIncludesVat?, vatRate?, billable? }`, `POST /projects/{id}/mileage` nimmt `{ date, km, fromAddress?, toAddress?, purpose?, billable? }`. Zahlen dürfen JSON-Zahlen oder Zeichenketten wie `"1234.56"` oder `"1.234,56"` sein; eine Zeichenkette, die keine vollständige Zahl ist, wird abgelehnt. Beträge sind ohne MwSt. Eine Fahrt speichert beim Anlegen ihren Satz pro km (den der Organisation oder den dänischen Staatssatz für das Jahr der Fahrt). Projekte haben außerdem `siteAddress`.
 
 ### Filter für Zeiteinträge
 
@@ -176,6 +188,8 @@ Timer-Status prüfen:
 curl https://timewren.example.com/api/v1/timer \
   -H "Authorization: Bearer YOUR_API_KEY"
 ```
+
+Die Antwort enthält `sessionId` (die ID des laufenden Timers), `version` und `serverTime` (die Uhr des Servers). Wenn ein Skript einen laufenden Timer ändert, sende `sessionId`, `expectedVersion` oder `expectedStartTime` (Start der Sitzung in Unix-ms) mit: Dann wird der Schreibvorgang, auch eine Pause, nur übernommen, wenn der Timer nicht inzwischen auf einem anderen Gerät gestoppt oder neu gestartet wurde. Sonst wird nichts geschrieben, und die Antwort ist `success: false` (bei den letzten beiden mit `reason: "version_conflict"`, wenn es eine Pause, ein Stopp oder ein neuer Start ist). Eine Änderung an einem laufenden Timer ohne `isFreshStart` beantwortet eine falsche `expectedVersion` mit `version_conflict`, eine falsche `expectedStartTime` aber mit `reason: "not_running"` und `sessionMismatch: true`: Die Sitzung, die du kennst, läuft nicht mehr. Lies in beiden Fällen den Timer erneut und entscheide dann. Sende `clientOpId` (eine UUID) bei einem Start, den du eventuell doppelt sendest; derselbe Schlüssel ist derselbe Start. Eine Startzeit, die mehr als 2 Minuten in der Zukunft liegt, wird auf die Serverzeit korrigiert.
 
 Stoppen und verwerfen:
 

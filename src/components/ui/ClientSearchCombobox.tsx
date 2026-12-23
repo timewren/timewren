@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, ChevronsUpDown, Search } from "lucide-react";
+import { Check, ChevronsUpDown, Loader2, Plus, Search } from "lucide-react";
 import {
   type KeyboardEvent as ReactKeyboardEvent,
   useEffect,
@@ -8,6 +8,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { MIN_CLIENT_NAME_LENGTH } from "@/lib/clients/name-rules";
 import { useUiText } from "./use-ui-text";
 
 interface BaseProps {
@@ -33,6 +34,11 @@ interface SingleProps extends BaseProps {
   multiple?: false;
   value: string;
   onChange: (id: string) => void;
+  /**
+   * Opret en ny kunde ud fra søgeteksten ("+ Opret …" nederst i listen).
+   * Returnerer den nye kundes id, eller null hvis oprettelsen fejlede.
+   */
+  onCreate?: (name: string) => Promise<string | null>;
 }
 
 interface MultiProps extends BaseProps {
@@ -43,6 +49,9 @@ interface MultiProps extends BaseProps {
 }
 
 type ClientSearchComboboxProps = SingleProps | MultiProps;
+
+/** Intern værdi for "+ Opret …" i tastaturlisten (aldrig et kunde-id). */
+const CREATE_OPTION = "__create__";
 
 export function ClientSearchCombobox(props: ClientSearchComboboxProps) {
   const { clients, disabled, allowClear, id } = props;
@@ -95,16 +104,49 @@ export function ClientSearchCombobox(props: ClientSearchComboboxProps) {
   const frequentClients = filtered?.filter((c) => (c.timeEntryCount ?? 0) > 0);
   const otherClients = filtered?.filter((c) => (c.timeEntryCount ?? 0) === 0);
 
+  // "+ Opret …": kun med en søgetekst, der ikke allerede er en aktiv kunde
+  const onCreate = props.multiple ? undefined : props.onCreate;
+  const createName = search.trim();
+  const canCreate =
+    !!onCreate &&
+    createName.length >= MIN_CLIENT_NAME_LENGTH &&
+    !activeClients?.some(
+      (c) => c.name.trim().toLowerCase() === createName.toLowerCase(),
+    );
+  const [creating, setCreating] = useState(false);
+
   // Flat option list for keyboard navigation (mirrors render order)
   const flatOptions: Array<{ id: string; name: string }> = [
     ...(allowClear ? [{ id: "", name: clearLabel }] : []),
     ...(frequentClients ?? []),
     ...(otherClients ?? []),
+    ...(canCreate ? [{ id: CREATE_OPTION, name: createName }] : []),
   ];
   const clearOffset = allowClear ? 1 : 0;
   const frequentOffset = clearOffset + (frequentClients?.length ?? 0);
+  const createIndex = flatOptions.length - 1;
+
+  const createClient = async () => {
+    if (!onCreate || props.multiple || creating) return;
+    setCreating(true);
+    try {
+      const newId = await onCreate(createName);
+      if (newId) {
+        props.onChange(newId);
+        setOpen(false);
+        setSearch("");
+        setHighlight(-1);
+      }
+    } finally {
+      setCreating(false);
+    }
+  };
 
   const selectOption = (optionId: string) => {
+    if (optionId === CREATE_OPTION) {
+      void createClient();
+      return;
+    }
     if (props.multiple) {
       if (optionId === "") {
         props.onValuesChange([]);
@@ -179,6 +221,7 @@ export function ClientSearchCombobox(props: ClientSearchComboboxProps) {
         aria-expanded={open}
         aria-haspopup="listbox"
         aria-controls={open ? listboxId : undefined}
+        aria-label={tUi("client.fieldValue", { value: triggerLabel })}
         onClick={() => !disabled && setOpen(!open)}
         onKeyDown={(e) => {
           if (e.key === "ArrowDown" && !open && !disabled) {
@@ -187,7 +230,7 @@ export function ClientSearchCombobox(props: ClientSearchComboboxProps) {
           }
         }}
         disabled={disabled}
-        className="flex w-full items-center justify-between rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 px-4 py-2 text-left text-gray-900 dark:text-white focus:border-brand-500 focus:outline-none disabled:opacity-50"
+        className="flex w-full items-center justify-between rounded-lg max-sm:min-h-11 border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 px-4 py-2 text-left text-gray-900 dark:text-white focus:border-brand-500 focus:outline-none disabled:opacity-50"
       >
         <span
           className={hasSelection ? "" : "text-gray-500 dark:text-gray-400"}
@@ -238,7 +281,7 @@ export function ClientSearchCombobox(props: ClientSearchComboboxProps) {
                 type="button"
                 onClick={() => selectOption("")}
                 onMouseEnter={() => setHighlight(0)}
-                className={`flex w-full items-center justify-between rounded-md px-3 py-2 text-sm text-gray-500 dark:text-gray-400 ${
+                className={`flex w-full items-center justify-between rounded-md px-3 py-2 max-sm:min-h-11 text-sm text-gray-500 dark:text-gray-400 ${
                   highlight === 0 ? "bg-brand-50 dark:bg-gray-700" : ""
                 }`}
               >
@@ -248,7 +291,7 @@ export function ClientSearchCombobox(props: ClientSearchComboboxProps) {
                 )}
               </button>
             )}
-            {filtered?.length === 0 && (
+            {filtered?.length === 0 && !canCreate && (
               <p className="px-3 py-2 text-sm text-gray-500">
                 {tUi("client.none")}
               </p>
@@ -268,7 +311,7 @@ export function ClientSearchCombobox(props: ClientSearchComboboxProps) {
                     aria-selected={isSelected(client.id)}
                     onClick={() => selectOption(client.id)}
                     onMouseEnter={() => setHighlight(clearOffset + i)}
-                    className={`flex w-full items-center justify-between rounded-md px-3 py-2 text-sm text-gray-900 dark:text-white ${
+                    className={`flex w-full items-center justify-between rounded-md px-3 py-2 max-sm:min-h-11 text-sm text-gray-900 dark:text-white ${
                       highlight === clearOffset + i
                         ? "bg-brand-50 dark:bg-gray-700"
                         : ""
@@ -306,7 +349,7 @@ export function ClientSearchCombobox(props: ClientSearchComboboxProps) {
                     aria-selected={isSelected(client.id)}
                     onClick={() => selectOption(client.id)}
                     onMouseEnter={() => setHighlight(frequentOffset + i)}
-                    className={`flex w-full items-center justify-between rounded-md px-3 py-2 text-sm text-gray-900 dark:text-white ${
+                    className={`flex w-full items-center justify-between rounded-md px-3 py-2 max-sm:min-h-11 text-sm text-gray-900 dark:text-white ${
                       highlight === frequentOffset + i
                         ? "bg-brand-50 dark:bg-gray-700"
                         : ""
@@ -319,6 +362,35 @@ export function ClientSearchCombobox(props: ClientSearchComboboxProps) {
                   </button>
                 ))}
               </>
+            )}
+            {canCreate && (
+              <button
+                id={`${listboxId}-opt-${createIndex}`}
+                data-option-index={createIndex}
+                type="button"
+                role="option"
+                aria-selected={false}
+                disabled={creating}
+                onClick={() => void createClient()}
+                onMouseEnter={() => setHighlight(createIndex)}
+                className={`flex w-full items-center gap-2 rounded-md px-3 py-2 max-sm:min-h-11 text-left text-sm font-medium text-brand-700 dark:text-brand-300 disabled:opacity-60 ${
+                  highlight === createIndex
+                    ? "bg-brand-50 dark:bg-gray-700"
+                    : ""
+                }`}
+              >
+                {creating ? (
+                  <Loader2
+                    className="h-4 w-4 shrink-0 animate-spin"
+                    aria-hidden="true"
+                  />
+                ) : (
+                  <Plus className="h-4 w-4 shrink-0" aria-hidden="true" />
+                )}
+                <span className="min-w-0 truncate">
+                  {tUi("client.create", { name: createName })}
+                </span>
+              </button>
             )}
           </div>
         </div>

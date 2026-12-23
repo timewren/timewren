@@ -1,16 +1,21 @@
 #!/usr/bin/env bash
 #
-# Restore a backup made by scripts/backup.sh into a TimeTrack stack, then
-# compare per-table row counts with the counts recorded at backup time.
-# Intended for a fresh stack with the same .env (same ENCRYPTION_KEY).
+# Restore a backup made by scripts/backup.sh into a TimeTrack stack with the
+# same .env (same ENCRYPTION_KEY): a fresh stack, or one you are rolling back.
+#
+# The dump is restored into a new, empty database and compared with the row
+# counts recorded at backup time. Only then does it take the place of the
+# current database, so the result is exactly the backup, or nothing changes.
+# The replaced database is kept under another name until you remove it.
 #
 # Usage:
 #   scripts/restore.sh [--yes] [--skip-start] [--force] BACKUP_DIR
 #
-#   --yes         Do not ask for confirmation (the database is overwritten).
+#   --yes         Do not ask for confirmation (the database is replaced).
 #   --skip-start  Leave app and cron stopped afterwards.
-#   --force       Restore over a storage volume that already has files. Files
-#                 not in the backup stay behind; without it the restore stops.
+#   --force       Restore over a storage volume that already has files, as in a
+#                 rollback. Files not in the backup stay behind, unused; without
+#                 it the restore stops.
 #
 # Environment: TIMETRACK_DIR (stack directory), ENV_FILE, COMPOSE_PROJECT_NAME.
 # Exit code is non-zero if any table's row count differs from the backup.
@@ -40,7 +45,7 @@ while [ $# -gt 0 ]; do
       shift
       ;;
     -h | --help)
-      sed -n '2,17p' "$0" | sed 's/^# \{0,1\}//'
+      sed -n '2,24p' "$0" | sed 's/^# \{0,1\}//'
       exit 0
       ;;
     -*) tt_die "unknown argument: $1 (see --help)" ;;
@@ -85,13 +90,13 @@ fi
 STORAGE_VOLUME="$(tt_storage_volume)"
 if [ "$FORCE" != 1 ] && docker volume inspect "$STORAGE_VOLUME" >/dev/null 2>&1; then
   if [ -n "$(docker run --rm -v "$STORAGE_VOLUME":/data:ro "$HELPER_IMAGE" ls -A /data)" ]; then
-    tt_die "storage volume '$STORAGE_VOLUME' is not empty. Restore into a fresh stack, or pass --force to extract on top (existing files are kept)."
+    tt_die "storage volume '$STORAGE_VOLUME' is not empty. To roll this stack back to the backup, pass --force: files that are not in the backup are kept. Otherwise restore into a fresh stack."
   fi
 fi
 
 tt_log ""
-tt_log "This overwrites the database '$DB_NAME' and the storage volume '$(tt_storage_volume)'"
-tt_log "of project '$(tt_project)' with backup $(basename "$BACKUP")."
+tt_log "This replaces the database '$DB_NAME' of project '$(tt_project)' with backup"
+tt_log "$(basename "$BACKUP") and extracts its files into the volume '$STORAGE_VOLUME'."
 if [ "$ASSUME_YES" != 1 ]; then
   [ -t 0 ] || tt_die "not a terminal: pass --yes to confirm"
   read -r -p "Type 'yes' to continue: " answer
@@ -101,32 +106,71 @@ if [ "$ASSUME_YES" != 1 ]; then
   }
 fi
 
-tt_log "[1/5] Stopping app and cron"
-tt_dc stop app cron >/dev/null 2>&1 || true
-
-tt_log "[2/5] Starting database"
+tt_log "[1/5] Starting database"
 tt_dc up -d --wait "$DB_SERVICE" >/dev/null
 tt_wait_db
 
-tt_log "[3/5] Restoring database"
-tt_dc exec -T "$DB_SERVICE" pg_restore -U "$DB_USER" -d "$DB_NAME" --clean --if-exists --no-owner <"$BACKUP/db.dump"
+STAMP="$(date +%Y%m%d%H%M%S)"
+NEW_DB="${DB_NAME}_restore_$STAMP"
+OLD_DB="${DB_NAME}_before_$STAMP"
 
-tt_log "[4/5] Restoring storage volume"
-docker volume create "$STORAGE_VOLUME" >/dev/null
-docker run --rm -v "$STORAGE_VOLUME":/data -v "$BACKUP":/backup:ro "$HELPER_IMAGE" \
-  sh -c "tar xzf /backup/storage.tgz -C /data && chown -R $APP_UID_GID /data"
+# The current database stays until the end, so there must be room for a second
+# one. Its size is the best estimate; a dump is compressed about five times.
+NEED_KB="$(tt_psql -At -c "SELECT pg_database_size(current_database()) / 1024")"
+DUMP_KB=$(($(wc -c <"$BACKUP/db.dump") * 5 / 1024))
+[ "$DUMP_KB" -le "$NEED_KB" ] || NEED_KB="$DUMP_KB"
+FREE_KB="$(tt_dc exec -T "$DB_SERVICE" sh -c 'df -Pk "$PGDATA"' | awk 'NR == 2 { print $4 }')"
+if [ "$FREE_KB" -lt "$NEED_KB" ]; then
+  tt_die "not enough disk space for a second copy of the database: about $((NEED_KB / 1024)) MB needed, $((FREE_KB / 1024)) MB free. Nothing was changed."
+fi
 
-tt_log "[5/5] Comparing row counts with the backup"
 ACTUAL="$(mktemp)"
-trap 'rm -f "$ACTUAL"' EXIT
-tt_row_counts >"$ACTUAL"
+cleanup() {
+  rm -f "$ACTUAL"
+  tt_dc exec -T "$DB_SERVICE" dropdb -U "$DB_USER" --if-exists "$NEW_DB" >/dev/null 2>&1 || true
+}
+trap cleanup EXIT
+
+tt_log "[2/5] Restoring into a new database"
+tt_dc exec -T "$DB_SERVICE" createdb -U "$DB_USER" "$NEW_DB"
+tt_dc exec -T "$DB_SERVICE" pg_restore -U "$DB_USER" -d "$NEW_DB" --no-owner --exit-on-error <"$BACKUP/db.dump" ||
+  tt_die "the dump could not be restored. The current database is unchanged."
+
+tt_log "[3/5] Comparing row counts with the backup"
+TT_PSQL_DB="$NEW_DB" tt_row_counts >"$ACTUAL"
 if diff -u "$BACKUP/rowcounts.tsv" "$ACTUAL" >/dev/null; then
   TABLES="$(wc -l <"$ACTUAL" | tr -d ' ')"
   tt_log "OK: all $TABLES tables have the same row counts as the backup."
 else
   tt_warn "row counts differ from the backup (- backup, + restored):"
   diff -u "$BACKUP/rowcounts.tsv" "$ACTUAL" >&2 || true
-  tt_die "restore verification failed"
+  tt_die "restore verification failed. The current database is unchanged."
+fi
+
+tt_log "[4/5] Restoring storage volume"
+# Stopped from here on, so the app does not write while files and database change.
+tt_dc stop app cron >/dev/null 2>&1 || true
+docker volume create "$STORAGE_VOLUME" >/dev/null
+docker run --rm -v "$STORAGE_VOLUME":/data -v "$BACKUP":/backup:ro "$HELPER_IMAGE" \
+  sh -c "tar xzf /backup/storage.tgz -C /data && chown -R $APP_UID_GID /data" ||
+  tt_die "the files could not be restored completely. The current database is unchanged, but files that are also in the backup may have been replaced. Fix the cause and run the restore again."
+
+tt_log "[5/5] Switching to the restored database"
+CURRENT_TABLES="$(tt_psql -At -c "SELECT count(*) FROM pg_tables WHERE schemaname = 'public'")"
+# Both renames happen, or neither.
+TT_PSQL_DB=postgres tt_psql >/dev/null <<SQL ||
+SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname IN ('$DB_NAME', '$NEW_DB');
+BEGIN;
+ALTER DATABASE "$DB_NAME" RENAME TO "$OLD_DB";
+ALTER DATABASE "$NEW_DB" RENAME TO "$DB_NAME";
+COMMIT;
+SQL
+  tt_die "could not switch databases. The current database is unchanged, but files that are also in the backup have been replaced. Run the restore again, or start the app with: docker compose up -d"
+if [ "$CURRENT_TABLES" = 0 ]; then
+  tt_dc exec -T "$DB_SERVICE" dropdb -U "$DB_USER" "$OLD_DB"
+else
+  tt_log "The replaced database is kept as '$OLD_DB'. When everything works, remove it with:"
+  tt_log "  docker compose exec db dropdb -U $DB_USER $OLD_DB"
 fi
 
 if [ "$START_APP" = 1 ]; then

@@ -1,6 +1,9 @@
-import { and, eq, sql } from "drizzle-orm";
+import { randomUUID } from "node:crypto";
+import { TRPCError } from "@trpc/server";
+import { and, desc, eq, inArray, ne, sql } from "drizzle-orm";
+import { tr } from "@/i18n/server-text";
 import type { db as dbType } from "@/lib/db";
-import { timerStates } from "@/lib/db/schema";
+import { timerEvents, timerStates } from "@/lib/db/schema";
 import { publishTimerEvent } from "@/lib/realtime";
 import { classifyClaimMiss, hasSomethingToStopSql } from "./claim";
 import { logTimerEvent, timerEventOrigin } from "./events";
@@ -32,7 +35,14 @@ import {
  *
  * `sessionId` (valgfrit, timer-sessioner fase 1): stop netop denne session.
  * Uden det opfører alt sig som før (ældre klienter).
+ *
+ * `stopId` (valgfrit, #1340): claimet udsteder et nyt id for hvert stop.
+ * Confirm og cancel med et id lander kun, mens netop det claim står på
+ * rækken; versionen er så uden betydning. Uden id gælder de gamle prædikater.
  */
+
+/** Stoppet er ikke rækkens aktuelle claim (#1340). */
+export const STOP_MISMATCH = "stop_mismatch" as const;
 
 type Db = typeof dbType;
 type Source = "web" | "extension";
@@ -43,6 +53,35 @@ interface Common {
   headers: Pick<Headers, "get"> | null | undefined;
   source: Source;
   sessionId?: string;
+}
+
+/**
+ * Afvis et gem fra et stop, når et ANDET claim er ved at stoppe sessionen
+ * (#1340): det claim ejer posten. Er claimet blot væk (cron'en parkerede det,
+ * mens gem-dialogen stod åben), er der intet andet stop, og tiden må stadig
+ * gemmes. Uden stopId (ældre klient) tjekkes intet.
+ */
+export async function assertStopNotSuperseded(
+  db: Pick<Db, "query">,
+  userId: string,
+  sessionId: string | null | undefined,
+  stopId: string | undefined,
+): Promise<void> {
+  if (!sessionId || !stopId) return;
+  const other = await db.query.timerStates.findFirst({
+    where: and(
+      eq(timerStates.userId, userId),
+      eq(timerStates.intent, "stopping"),
+      eq(timerStates.currentSessionId, sessionId),
+      ne(timerStates.stopId, stopId),
+    ),
+    columns: { id: true },
+  });
+  if (!other) return;
+  throw new TRPCError({
+    code: "CONFLICT",
+    message: await tr("serverErrors", "time.stopSuperseded"),
+  });
 }
 
 /** Fælles stoplogik: rækken ryddes som ved confirmStop. */
@@ -59,6 +98,7 @@ function clearedRowSet(now: Date, source: Source) {
     intent: null,
     intentAt: null,
     intentFrom: null,
+    stopId: null,
     ...CLEARED_PREPAID_CHOICE,
     currentSessionId: null,
     version: sql`${timerStates.version} + 1`,
@@ -70,6 +110,47 @@ function clearedRowSet(now: Date, source: Source) {
   };
 }
 
+/**
+ * When the paused session was paused, from the event log; the timer row does
+ * not hold it. Null if unknown: an event from before the time was logged, or
+ * a log entry that is gone. Time cut from the timer since then (idle time) is
+ * cut from the end, so the pause moves back with it.
+ */
+async function sessionPausedAt(
+  db: Db,
+  userId: string,
+  sessionId: string,
+  pausedSeconds: number,
+): Promise<string | null> {
+  try {
+    const latest = await db.query.timerEvents.findFirst({
+      where: and(
+        eq(timerEvents.userId, userId),
+        sql`(${inArray(timerEvents.event, ["start", "resume", "pause"])} OR (${timerEvents.event} = 'cron_park' AND ${timerEvents.detail} ->> 'pausedAt' IS NOT NULL))`,
+      ),
+      orderBy: desc(timerEvents.createdAt),
+      columns: { detail: true, baseSeconds: true },
+    });
+    const detail = latest?.detail as
+      | { sessionId?: unknown; pausedAt?: unknown }
+      | null
+      | undefined;
+    if (
+      detail?.sessionId !== sessionId ||
+      typeof detail.pausedAt !== "string"
+    ) {
+      return null;
+    }
+    const cut = Math.max(0, (latest?.baseSeconds ?? 0) - pausedSeconds);
+    return new Date(
+      new Date(detail.pausedAt).getTime() - cut * 1000,
+    ).toISOString();
+  } catch (err) {
+    console.error("[Timer] Could not read the pause time:", err);
+    return null;
+  }
+}
+
 export async function claimStop(
   db: Db,
   input: Common & { expectedVersion: number; expectedStartTime?: number },
@@ -77,6 +158,7 @@ export async function claimStop(
   const { userId, orgId, source } = input;
   const now = new Date();
   const candidate = newSessionId();
+  const stopId = randomUUID();
   const origin = timerEventOrigin(input.headers, source);
 
   // ATOMIC claim: version + intent (+ session) er prædikater i UPDATE'en —
@@ -89,6 +171,7 @@ export async function claimStop(
         intent: "stopping",
         intentAt: now,
         intentFrom: source,
+        stopId,
         currentSessionId: sessionIdSetSql("keep", candidate),
         version: sql`${timerStates.version} + 1`,
         updatedAt: now,
@@ -112,6 +195,7 @@ export async function claimStop(
         isRunning: timerStates.isRunning,
         startTime: timerStates.startTime,
         baseSeconds: timerStates.baseSeconds,
+        elapsedSeconds: timerStates.elapsedSeconds,
         projectId: timerStates.projectId,
         clientId: timerStates.clientId,
         taskId: timerStates.taskId,
@@ -193,6 +277,10 @@ export async function claimStop(
     detail: { sessionId: sessionId ?? undefined },
   });
 
+  const pausedSeconds = claimed.isRunning
+    ? null
+    : Math.max(claimed.elapsedSeconds ?? 0, claimed.baseSeconds ?? 0);
+
   await publishTimerEvent(userId, orgId, {
     userId,
     type: "stopping",
@@ -209,6 +297,8 @@ export async function claimStop(
     version: claimed.version,
     prepaidChoice: readReturnedPrepaidChoice(claimed),
     sessionId,
+    // Stoppets identitet: confirm, cancel og gem af dette stop bærer den
+    stopId,
     // Sessionens øjebliksbillede i stop-øjeblikket (#785): klienten gemmer
     // posten ud fra DETTE, ikke ud fra sin lokale (evt. forældede) kopi.
     session: {
@@ -220,17 +310,26 @@ export async function claimStop(
       startedAt: (
         session?.startedAt ?? sessionStartFromRow(claimed, now)
       ).toISOString(),
+      pausedAt:
+        pausedSeconds !== null && sessionId
+          ? await sessionPausedAt(db, userId, sessionId, pausedSeconds)
+          : null,
+      // Time on the paused timer; null if it ran
+      pausedSeconds,
     },
   };
 }
 
-export async function confirmStop(db: Db, input: Common & { version: number }) {
+export async function confirmStop(
+  db: Db,
+  input: Common & { version: number; stopId?: string },
+) {
   const { userId, orgId, source } = input;
   const now = new Date();
   const origin = timerEventOrigin(input.headers, source);
 
-  // ATOMIC confirm: intent, ejer, version (og session) i WHERE. En gensendt
-  // confirm (tabt svar) kan aldrig rydde en NYERE session.
+  // ATOMIC confirm: intent, ejer, stop-id (ellers version) og session i WHERE.
+  // En gensendt confirm (tabt svar) kan aldrig rydde en NYERE session.
   const cleared = await db.transaction(async (tx) => {
     const [row] = await tx
       .update(timerStates)
@@ -240,7 +339,9 @@ export async function confirmStop(db: Db, input: Common & { version: number }) {
           eq(timerStates.userId, userId),
           eq(timerStates.intent, "stopping"),
           eq(timerStates.intentFrom, source),
-          eq(timerStates.version, input.version),
+          input.stopId
+            ? eq(timerStates.stopId, input.stopId)
+            : eq(timerStates.version, input.version),
           input.sessionId ? sessionMatchSql(input.sessionId) : undefined,
         ),
       )
@@ -290,7 +391,9 @@ export async function confirmStop(db: Db, input: Common & { version: number }) {
           ? "wrong_source"
           : input.sessionId && existing.currentSessionId !== input.sessionId
             ? SESSION_MISMATCH
-            : "version_mismatch";
+            : input.stopId
+              ? STOP_MISMATCH
+              : "version_mismatch";
     await logTimerEvent(db, {
       userId,
       organizationId: orgId,
@@ -344,7 +447,10 @@ export async function confirmStop(db: Db, input: Common & { version: number }) {
   return { success: true as const, version: cleared.version };
 }
 
-export async function cancelStop(db: Db, input: Common & { version: number }) {
+export async function cancelStop(
+  db: Db,
+  input: Common & { version: number; stopId?: string },
+) {
   const { userId, orgId, source } = input;
   const now = new Date();
   const origin = timerEventOrigin(input.headers, source);
@@ -359,6 +465,7 @@ export async function cancelStop(db: Db, input: Common & { version: number }) {
         intent: null,
         intentAt: null,
         intentFrom: null,
+        stopId: null,
         version: sql`${timerStates.version} + 1`,
         updatedAt: now,
       })
@@ -367,6 +474,7 @@ export async function cancelStop(db: Db, input: Common & { version: number }) {
           eq(timerStates.userId, userId),
           eq(timerStates.intent, "stopping"),
           eq(timerStates.intentFrom, source),
+          input.stopId ? eq(timerStates.stopId, input.stopId) : undefined,
           input.sessionId ? sessionMatchSql(input.sessionId) : undefined,
           sql`NOT ${currentSessionSavedSql()}`,
         ),
@@ -378,6 +486,8 @@ export async function cancelStop(db: Db, input: Common & { version: number }) {
         baseSeconds: timerStates.baseSeconds,
         projectId: timerStates.projectId,
         clientId: timerStates.clientId,
+        taskId: timerStates.taskId,
+        description: timerStates.description,
         currentSessionId: timerStates.currentSessionId,
       });
     if (row?.currentSessionId) {
@@ -405,6 +515,16 @@ export async function cancelStop(db: Db, input: Common & { version: number }) {
       clientId: cancelled.clientId,
       detail: { sessionId: cancelled.currentSessionId ?? undefined },
     });
+    await publishTimerEvent(userId, orgId, {
+      userId,
+      type: "sync",
+      isRunning: !!cancelled.isRunning,
+      projectId: cancelled.projectId,
+      clientId: cancelled.clientId,
+      taskId: cancelled.taskId,
+      description: cancelled.description ?? "",
+      version: cancelled.version,
+    });
     return {
       success: true as const,
       version: cancelled.version,
@@ -424,7 +544,9 @@ export async function cancelStop(db: Db, input: Common & { version: number }) {
       ? "not_owned"
       : input.sessionId && existing.currentSessionId !== input.sessionId
         ? SESSION_MISMATCH
-        : "already_saved";
+        : input.stopId && existing.stopId !== input.stopId
+          ? STOP_MISMATCH
+          : "already_saved";
 
   if (reason === "already_saved" && existing?.currentSessionId) {
     // Sessionen er gemt, men stoppet blev aldrig bekræftet: fuldfør det i
@@ -439,6 +561,7 @@ export async function cancelStop(db: Db, input: Common & { version: number }) {
             eq(timerStates.userId, userId),
             eq(timerStates.intent, "stopping"),
             eq(timerStates.intentFrom, source),
+            input.stopId ? eq(timerStates.stopId, input.stopId) : undefined,
             sessionMatchSql(savedSessionId),
             currentSessionSavedSql(),
           ),

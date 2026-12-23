@@ -1,0 +1,50 @@
+{
+  "title": "Modules",
+  "subtitle": "Control which modules the organization has access to.",
+  "updated": "Module updated",
+  "bundleApplied": "Bundle applied",
+  "applyFreelance": "Apply freelance bundle",
+  "applyEnterprise": "Apply enterprise bundle",
+  "applyEmpty": "Apply empty bundle",
+  "confirmEmpty": {
+    "title": "Delete all modules?",
+    "description": "All module rows are removed for this organization. On the next deploy, freelance orgs are automatically repopulated with the default bundle. Enterprise orgs are NOT regranted.",
+    "confirm": "Delete all",
+    "cancel": "Cancel"
+  },
+  "info": "<strong>How it works:</strong> Available means the organization can use the module. The organization owner still has to enable it in their own settings (<code>{path}</code>) for it to take effect. This lets you grant modules without changing the organization's current setup.",
+  "loading": "Loading modules...",
+  "columns": {
+    "module": "Module",
+    "available": "Available",
+    "enabledByOrg": "Enabled by org"
+  },
+  "yes": "Yes",
+  "no": "No",
+  "labels": {
+    "projects": "Projects",
+    "reports": "Reports",
+    "clients": "Clients",
+    "invoicing": "Invoicing",
+    "klippekort": "Prepaid packages",
+    "integrations": "Integrations",
+    "tasks": "Tasks",
+    "enterprise": "Enterprise (flex time, leave, absence)",
+    "publicApi": "Public API",
+    "browserExtension": "Browser extension"
+  },
+  "descriptions": {
+    "projects": "Enable project management. Without projects, time is only logged as general working time.",
+    "reports": "Access to reports and export of time data.",
+    "clients": "Enable the client register and the client field on projects and time entries.",
+    "invoicing": "Enable invoicing, recurring invoices and the billable flag.",
+    "klippekort": "Prepaid packages (blocks of prepaid hours) with balance tracking.",
+    "integrations": "Integrations with external accounting systems (Billy, Dinero, e-conomic).",
+    "tasks": "Task management and Pomodoro timer.",
+    "enterprise": "Departments, employee profiles, flex balance, leave, absence, public holidays.",
+    "publicApi": "API keys and programmatic access to your data.",
+    "browserExtension": "Browser extension for quick time tracking."
+  },
+  "featureEnabled": "Feature \"{key}\" is now enabled",
+  "featureDisabled": "Feature \"{key}\" is now disabled"
+}

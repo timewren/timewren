@@ -28,6 +28,7 @@ import {
   adoptMessage,
   type SessionAwareResponse,
   sessionField,
+  stopField,
   type WriteOutcome,
   writeOutcome,
 } from "../lib/timer-session";
@@ -674,6 +675,8 @@ export const useTimerStore = create<TimerStore>((set, get) => ({
     // vores session, og svaret giver sessionens øjebliksbillede (#785).
     let claimedPrepaidChoice: TimerState["prepaidChoice"] = null;
     let claimedSessionId: string | null = null;
+    // Stoppets id (#1340): post, confirm og cancel gælder netop dette claim.
+    let claimedStopId: string | null = null;
     let claimedSnapshot: {
       projectId: string | null;
       clientId: string | null;
@@ -725,6 +728,7 @@ export const useTimerStore = create<TimerStore>((set, get) => ({
       }
       claimedPrepaidChoice = claimResult.prepaidChoice ?? null;
       claimedSessionId = claimResult.sessionId ?? timer.sessionId ?? null;
+      claimedStopId = claimResult.stopId ?? null;
       claimedSnapshot = claimResult.session ?? null;
       set({ serverVersion: claimResult.version });
     } catch (claimError) {
@@ -774,6 +778,7 @@ export const useTimerStore = create<TimerStore>((set, get) => ({
           prepaidChoice,
           prefetchedPackages,
           stopClientId,
+          Math.max(0.01, displayTime / 3600),
         );
         prepaidPackageId = resolution.pkg?.id ?? null;
         if (resolution.pinnedUnavailable) {
@@ -802,6 +807,7 @@ export const useTimerStore = create<TimerStore>((set, get) => ({
       // 2.6.0: én session ⇒ højst én post. Et gentaget gem (også fra
       // offline-køen) returnerer sessionens eksisterende post.
       ...(claimedSessionId ? { timerSessionId: claimedSessionId } : {}),
+      ...stopField(claimedStopId),
     };
     const { serverVersion: claimedVersion } = get();
 
@@ -829,6 +835,7 @@ export const useTimerStore = create<TimerStore>((set, get) => ({
           payload: {
             version: claimedVersion,
             ...sessionField(claimedSessionId),
+            ...stopField(claimedStopId),
           },
           notBefore,
           group: timeEntryData.clientEntryId,
@@ -901,6 +908,7 @@ export const useTimerStore = create<TimerStore>((set, get) => ({
         const cancelResult = await apiClient.cancelStop(
           currentVersion,
           claimedSessionId,
+          claimedStopId,
         );
         // cancelStop bumper rækkens version — uden den fejler næste stop
         // med version_mismatch.
@@ -1003,6 +1011,7 @@ export const useTimerStore = create<TimerStore>((set, get) => ({
             payload: {
               version: claimedVersion,
               ...sessionField(claimedSessionId),
+              ...stopField(claimedStopId),
             },
             group: timeEntryData.clientEntryId,
           },
@@ -1042,6 +1051,7 @@ export const useTimerStore = create<TimerStore>((set, get) => ({
         const confirmResult = await apiClient.confirmStop(
           versionForConfirm,
           claimedSessionId,
+          claimedStopId,
         );
         if (confirmResult.success) {
           confirmed = true;
@@ -1076,6 +1086,7 @@ export const useTimerStore = create<TimerStore>((set, get) => ({
       const payload = {
         version: versionForConfirm,
         ...sessionField(claimedSessionId),
+        ...stopField(claimedStopId),
       };
       await enqueuePersisted([{ type: "confirmStop", payload }]).catch(() => {
         useOfflineStore.getState().addToQueue({ type: "confirmStop", payload });
@@ -1137,6 +1148,7 @@ export const useTimerStore = create<TimerStore>((set, get) => ({
 
     // Claim timer for stop, then confirm without creating a time entry
     let claimedSessionId: string | null = timer.sessionId ?? null;
+    let claimedStopId: string | null = null;
     try {
       const claimResult = await apiClient.claimForStop(
         serverVersion,
@@ -1166,6 +1178,7 @@ export const useTimerStore = create<TimerStore>((set, get) => ({
         return;
       }
       claimedSessionId = claimResult.sessionId ?? claimedSessionId;
+      claimedStopId = claimResult.stopId ?? null;
       set({ serverVersion: claimResult.version });
     } catch (claimError) {
       console.error("Failed to claim timer for cancel:", claimError);
@@ -1182,6 +1195,7 @@ export const useTimerStore = create<TimerStore>((set, get) => ({
       const confirmResult = await apiClient.confirmStop(
         currentVersion,
         claimedSessionId,
+        claimedStopId,
       );
       if (confirmResult.success && confirmResult.version) {
         set({ serverVersion: confirmResult.version });

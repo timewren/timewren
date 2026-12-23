@@ -2,6 +2,7 @@ import { TRPCError } from "@trpc/server";
 import { and, eq, gt, gte, isNull, lt, type SQL, sql } from "drizzle-orm";
 import { z } from "zod";
 import { st, tr } from "@/i18n/server-text";
+import { hasActiveBan } from "@/lib/auth/banned";
 import type { db as dbType } from "@/lib/db";
 import { deviceAuthCodes, extensionTokens, users } from "@/lib/db/schema";
 import {
@@ -74,9 +75,15 @@ function issueTokens(now: Date) {
 async function loadUser(database: Db, userId: string) {
   const user = await database.query.users.findFirst({
     where: eq(users.id, userId),
-    columns: { id: true, name: true, email: true, banned: true },
+    columns: {
+      id: true,
+      name: true,
+      email: true,
+      banned: true,
+      banExpires: true,
+    },
   });
-  if (!user || user.banned) throw invalidCode();
+  if (!user || hasActiveBan(user)) throw invalidCode();
   return { id: user.id, name: user.name, email: user.email };
 }
 

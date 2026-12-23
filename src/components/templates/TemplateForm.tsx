@@ -7,6 +7,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { useModules } from "@/hooks/useModules";
+import { useProjectListSummary } from "@/hooks/useProjectListSummary";
 import { toLocalDateStr } from "@/lib/format";
 import { trpc } from "@/providers/trpc-provider";
 
@@ -123,7 +124,7 @@ export function TemplateForm({
   const { data: clientsList } = trpc.clients.list.useQuery(undefined, {
     enabled: !modulesPlaceholder && isModuleEnabled("clients"),
   });
-  const { data: projectsList } = trpc.projects.list.useQuery(undefined, {
+  const { data: projectsList } = useProjectListSummary({
     enabled: !modulesPlaceholder && isModuleEnabled("projects"),
   });
 

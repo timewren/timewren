@@ -1,11 +1,14 @@
 "use client";
 
 import { AlertTriangle, CheckCircle2, CloudOff, RefreshCw } from "lucide-react";
+import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
+import { ConfirmDialog } from "@/components/ui";
 import { useOfflineQueueSync } from "@/hooks/useOfflineQueueSync";
 import {
   failedCount,
+  isStuck,
   pendingCount,
   queueStatus,
   type StatusTone,
@@ -53,6 +56,7 @@ export function OfflineQueueStatus() {
   const discardFailed = useOfflineQueueStore((s) => s.discardFailed);
 
   const [justSynced, setJustSynced] = useState(false);
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
   useEffect(() => {
     if (!lastSyncedAt) return;
     setJustSynced(true);
@@ -62,26 +66,26 @@ export function OfflineQueueStatus() {
 
   const failed = failedCount(items);
   const pending = pendingCount(items);
+  const stuck = items.filter((i) => isStuck(i, Date.now())).length;
   const status = queueStatus({
     online: isOnline,
     pending,
     failed,
+    stuck,
+    loginRequired: items.some((i) => i.loginRequired),
     syncing: isSyncing,
     justSynced,
   });
-  // Teksten bygges her efter samme regler som queueStatus (lib/offline/queue)
+  const unsendable = failed + stuck;
   const statusLabel = status
-    ? !isOnline
-      ? pending > 0
-        ? t("status.offlinePending", { count: pending })
-        : t("status.offline")
-      : failed > 0
-        ? t("status.failed", { count: failed })
-        : pending > 0
-          ? isSyncing
-            ? t("status.syncing", { count: pending })
-            : t("status.waiting", { count: pending })
-          : t("status.synced")
+    ? t(`status.${status.kind}`, {
+        count:
+          status.kind === "failed"
+            ? failed
+            : status.kind === "stuck"
+              ? stuck
+              : pending,
+      })
     : "";
 
   return (
@@ -92,7 +96,15 @@ export function OfflineQueueStatus() {
         >
           <ToneIcon tone={status.tone} syncing={isSyncing} />
           <span className="whitespace-nowrap">{statusLabel}</span>
-          {status.tone === "error" && (
+          {status.kind === "loginRequired" && (
+            <Link
+              href="/login"
+              className="ml-1 inline-flex min-h-6 items-center rounded px-1.5 underline underline-offset-2 hover:no-underline focus-visible:outline-2 focus-visible:outline-offset-1"
+            >
+              {t("login")}
+            </Link>
+          )}
+          {(status.kind === "failed" || status.kind === "stuck") && (
             <>
               <button
                 type="button"
@@ -106,11 +118,7 @@ export function OfflineQueueStatus() {
               </button>
               <button
                 type="button"
-                onClick={() => {
-                  if (window.confirm(t("discardConfirm", { count: failed }))) {
-                    discardFailed();
-                  }
-                }}
+                onClick={() => setConfirmDiscard(true)}
                 className="min-h-6 rounded px-1.5 underline underline-offset-2 hover:no-underline focus-visible:outline-2 focus-visible:outline-offset-1"
               >
                 {t("discard")}
@@ -119,6 +127,18 @@ export function OfflineQueueStatus() {
           )}
         </div>
       )}
+      <ConfirmDialog
+        isOpen={confirmDiscard}
+        onClose={() => setConfirmDiscard(false)}
+        onConfirm={() => {
+          setConfirmDiscard(false);
+          discardFailed();
+        }}
+        title={t("discardTitle")}
+        description={t("discardConfirm", { count: unsendable })}
+        confirmLabel={t("discard")}
+        variant="danger"
+      />
     </div>
   );
 }

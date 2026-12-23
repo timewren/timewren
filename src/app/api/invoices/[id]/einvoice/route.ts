@@ -10,8 +10,7 @@ import {
 } from "@/lib/einvoice/render";
 import { eInvoiceSourceFromPdfData } from "@/lib/einvoice/source";
 import { buildInvoicePdfProps } from "@/lib/invoice-pdf";
-
-const ISSUED_STATUSES = new Set(["sent", "paid", "overdue"]);
+import { isIssuedInvoiceStatus } from "@/lib/invoices/issued-status";
 
 /**
  * Download an invoice as e-invoice XML (#1359):
@@ -62,7 +61,7 @@ export async function GET(
     // A draft has a placeholder number and can still change; an e-invoice
     // is a legal document, so only issued invoices get one (an allowlist,
     // so a future status is refused until someone decides otherwise).
-    if (!ISSUED_STATUSES.has(data.invoice.status ?? "")) {
+    if (!isIssuedInvoiceStatus(data.invoice.status ?? "")) {
       return NextResponse.json({ issues: ["invoiceIsDraft"] }, { status: 422 });
     }
 

@@ -2,8 +2,6 @@
   "actionBar": {
     "overdueTasks": "{count, plural, one {# forfalden opgave} other {# forfaldne opgaver}}",
     "needsAttention": "Kræver opmærksomhed",
-    "lowBalance": "{count, plural, one {# klippekort med lav saldo} other {# klippekort med lav saldo}}",
-    "lowBalanceSub": "Lav saldo",
     "expiring": "{count, plural, one {# klippekort udløber snart} other {# klippekort udløber snart}}",
     "expiringSub": "Inden for 14 dage",
     "unbilled": "{amount} ufaktureret",
@@ -41,17 +39,18 @@
   },
   "trial": {
     "step": {
-      "hasClient": "Opret din første kunde",
-      "hasTimeEntry": "Track din første time",
-      "hasKlippekort": "Opret et klippekort",
-      "hasInvoice": "Lav din første faktura"
+      "time": "Registrér din første tid",
+      "clientRate": "Giv en kunde en timepris",
+      "billing": "Lav et klippekort eller en faktura",
+      "device": "Hent timeren til computer, telefon eller browser",
+      "invite": "Invitér en kollega"
     },
     "daysLeft": "{count, plural, one {# dag} other {# dage}} tilbage af din gratis prøveperiode",
     "addPayment": "Tilføj betaling",
     "gettingStarted": "Kom godt i gang ({done}/{total})",
     "hide": "Skjul",
     "progressLabel": "Kom godt i gang-fremdrift",
-    "createAccount": "Opret din konto"
+    "optional": "valgfrit"
   },
   "widgets": {
     "atRisk": {
@@ -75,7 +74,7 @@
       "eventsTracked": "{tracked}/{total} events registreret",
       "calendar": "Kalender",
       "tracked": "Registreret",
-      "gap": "{hours}t i kalenderen er ikke registreret",
+      "gap": "{hours} t i kalenderen er ikke registreret",
       "perProject": "Per projekt",
       "moreProjects": "+{count} mere"
     },
@@ -110,7 +109,7 @@
       "details": "Se detaljer",
       "avg": "Gns/dag: ",
       "total": "Total: ",
-      "hoursShort": "{value}t",
+      "hoursShort": "{value} t",
       "day": {
         "0": "sø",
         "1": "ma",
@@ -127,8 +126,8 @@
       "startFailed": "Kunne ikke starte sync",
       "never": "Aldrig",
       "now": "Lige nu",
-      "minutes": "{value}m",
-      "hours": "{value}t",
+      "minutes": "{value} min",
+      "hours": "{value} t",
       "days": "{value}d",
       "startNow": "Start sync nu",
       "statusOk": "OK",
@@ -183,7 +182,6 @@
       "none": "Ingen timer registreret",
       "thisWeek": "Denne uge",
       "lastWeek": "Sidste uge",
-      "format": "tt:mm",
       "increase": "Stigning",
       "decrease": "Fald",
       "vsLastWeek": "sammenlignet med sidste uge"
@@ -213,7 +211,7 @@
       "vs": "vs",
       "vsValue": "vs {value}",
       "hours": "Timer",
-      "hoursValue": "{value}t",
+      "hoursValue": "{value} t",
       "revenue": "Omsætning",
       "entries": "Registreringer"
     },
@@ -284,7 +282,7 @@
         "critical": "Kritisk",
         "warning": "Advarsel"
       },
-      "hoursUsed": "{used} / {budget}t brugt",
+      "hoursUsed": "{used} / {budget} t brugt",
       "budgetAmount": "{amount} kr budget",
       "moreAlerts": "+ {count} flere advarsler",
       "noBudgets": "Ingen projekter med budgetter",
@@ -337,7 +335,7 @@
     },
     "rounding": {
       "title": "Afrundingsbonus",
-      "inactive": "Afrunding er ikke aktiveret. Tjen ekstra ved at runde dine timer op.",
+      "inactive": "Ingen kunder faktureres med afrundede timer. Du slår det til på den enkelte kunde.",
       "enable": "Aktivér afrunding",
       "settings": "Indstillinger",
       "thisMonth": "Denne måned",
@@ -409,7 +407,7 @@
       "createInvoice": "Opret faktura",
       "invoices": "Fakturaer",
       "toSettle": "Moms at afregne",
-      "percentOf": "25% af {amount} faktureret",
+      "ofInvoiced": "af {amount} faktureret ekskl. moms",
       "nextDeadline": "Næste frist",
       "inDays": "(om {count, plural, one {# dag} other {# dage}})",
       "overdue": "(overskredet)",

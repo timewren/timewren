@@ -11,6 +11,7 @@ import { ClientSearchCombobox } from "@/components/ui/ClientSearchCombobox";
 import { ModalWithFooter } from "@/components/ui/Modal";
 import { ProjectSelect } from "@/components/ui/ProjectSelect";
 import { useModules } from "@/hooks/useModules";
+import { useProjectListSummary } from "@/hooks/useProjectListSummary";
 import { toLocalDateStr } from "@/lib/format";
 import { formLaneId } from "@/lib/kanban/lane-category";
 import { trpc } from "@/providers/trpc-provider";
@@ -85,7 +86,7 @@ export function TaskFormModal({
   const { lastProjectId, lastClientId, setLastContext } =
     useTaskPreferencesStore();
 
-  const { data: projects } = trpc.projects.list.useQuery(undefined, {
+  const { data: projects } = useProjectListSummary({
     enabled: isOpen && !modulesPlaceholder && isModuleEnabled("projects"),
   });
   const { data: clients } = trpc.clients.list.useQuery(undefined, {
@@ -187,9 +188,9 @@ export function TaskFormModal({
   const createMutation = trpc.tasks.create.useMutation({
     onSuccess: (newTask) => {
       toast.success(t("taskForm.created"), { description: newTask.title });
-      utils.tasks.list.invalidate();
-      utils.tasks.listByStatus.invalidate();
-      utils.tasks.getStats.invalidate();
+      void utils.tasks.list.invalidate();
+      void utils.tasks.listByStatus.invalidate();
+      void utils.tasks.getStats.invalidate();
       // Remember context
       if (newTask.projectId || newTask.clientId) {
         setLastContext(newTask.projectId || null, newTask.clientId || null);
@@ -206,10 +207,10 @@ export function TaskFormModal({
   const updateMutation = trpc.tasks.update.useMutation({
     onSuccess: () => {
       toast.success(t("taskForm.updated"));
-      utils.tasks.list.invalidate();
-      utils.tasks.listByStatus.invalidate();
-      utils.tasks.getStats.invalidate();
-      utils.tasks.getById.invalidate();
+      void utils.tasks.list.invalidate();
+      void utils.tasks.listByStatus.invalidate();
+      void utils.tasks.getStats.invalidate();
+      void utils.tasks.getById.invalidate();
       onClose();
     },
     onError: (error) => {

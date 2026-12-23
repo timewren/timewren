@@ -39,17 +39,29 @@ vi.mock("@sentry/nextjs", () => ({
 vi.mock("@/lib/telemetry/track", () => ({ trackEvent: vi.fn() }));
 
 import * as schema from "@/lib/db/schema";
-import { extensionTokens, timeEntries, users } from "@/lib/db/schema";
+import {
+  extensionTokens,
+  members,
+  organizations,
+  timeEntries,
+  users,
+} from "@/lib/db/schema";
 import { hashToken } from "@/lib/security/token-hash";
 import { extensionRouter } from "../extension";
 
 const TEST_DATABASE_URL = process.env.TEST_DATABASE_URL;
 
-/** Tabeller `createTimeEntry` rører. Ingen org: begge brugere er solo. */
+/** Tabeller `createTimeEntry` rører. Begge brugere er ejer af hver sin org. */
 const CLONED = [
   "user",
   "members",
   "organizations",
+  "org_period_locks",
+  "period_closings",
+  "timesheet_weeks",
+  "employee_profiles",
+  "organization_modules",
+  "absence_requests",
   "extension_tokens",
   "time_entries",
   "clients",
@@ -71,7 +83,18 @@ describe("extension.createTimeEntry brugerscoping (#760)", () => {
     const dialect = new PgDialect();
     const db = {
       query: {
-        members: { findMany: async () => [] },
+        members: {
+          findMany: async () => [
+            { organizationId: `org-${currentUser}`, role: "owner" },
+          ],
+          findFirst: async () => ({ role: "owner" }),
+        },
+        organizations: { findFirst: async () => undefined },
+        employeeProfiles: { findFirst: async () => undefined },
+        timesheetWeeks: { findMany: async () => [] },
+        organizationModules: { findMany: async () => [] },
+        orgPeriodLocks: { findFirst: async () => undefined },
+        periodClosings: { findMany: async () => [] },
         extensionTokens: {
           findFirst: async () => ({ id: currentUser, userId: currentUser }),
         },
@@ -167,6 +190,15 @@ describe.skipIf(!TEST_DATABASE_URL)(
             email,
             name,
             role: "admin",
+          } as never);
+          await db
+            .insert(organizations)
+            .values({ id: `org-${id}`, name, slug: `org-${id}` } as never);
+          await db.insert(members).values({
+            id: `member-${id}`,
+            organizationId: `org-${id}`,
+            userId: id,
+            role: "owner",
           } as never);
         }
       }

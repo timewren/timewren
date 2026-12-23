@@ -16,6 +16,12 @@ const state = vi.hoisted(() => ({
     }),
   ),
   ownerEmail: "demo-eur-owner@demo.invalid",
+  load: vi.fn(async (_db: unknown, _opts: unknown) => []),
+  visibility: vi.fn(
+    async (): Promise<{ restrictToOwnEntries: boolean } | null> => ({
+      restrictToOwnEntries: false,
+    }),
+  ),
   send: vi.fn(async (_mail: { attachments: { content: Buffer }[] }) => ({
     error: null,
   })),
@@ -39,8 +45,11 @@ vi.mock("@/lib/db", () => ({
     update: () => ({ set: () => ({ where: async () => undefined }) }),
   },
 }));
+vi.mock("@/lib/reports/current-visibility", () => ({
+  currentReportVisibility: state.visibility,
+}));
 vi.mock("@/lib/reports/query", () => ({
-  loadReportEntries: async () => [],
+  loadReportEntries: state.load,
   aggregateReport: state.aggregate,
 }));
 vi.mock("@/lib/email/mail-brand", () => ({
@@ -116,3 +125,40 @@ it.each([
     expect(workbookHeader).toBe(locale === "en" ? "Value (EUR)" : "Værdi");
   },
 );
+
+it("sends only what the owner may see today", async () => {
+  state.schedules = [
+    {
+      id: "csv",
+      userId: "owner",
+      organizationId: "org",
+      restrictToOwnEntries: false,
+      frequency: "monthly",
+      sendDay: Number(copenhagenToday().slice(8, 10)),
+      format: "csv",
+      templateName: "Report",
+      recipients: ["recipient@example.invalid"],
+      config: reportTemplateConfigSchema.parse({
+        columns: ["value"],
+        filters: {},
+        branding: {},
+      }),
+    },
+  ];
+  const run = () =>
+    GET(new Request("http://localhost/api/cron/report-schedules"));
+
+  state.visibility.mockResolvedValueOnce({ restrictToOwnEntries: true });
+  expect(await run()).toMatchObject({ itemsSucceeded: 1 });
+  expect(state.load.mock.calls[0][1]).toMatchObject({
+    restrictToOwnEntries: true,
+  });
+
+  state.send.mockClear();
+  state.visibility.mockResolvedValueOnce(null);
+  expect(await run()).toMatchObject({
+    itemsFailed: 0,
+    metadata: { skippedNoAccess: 1 },
+  });
+  expect(state.send).not.toHaveBeenCalled();
+});

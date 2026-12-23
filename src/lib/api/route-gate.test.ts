@@ -18,6 +18,8 @@ const PUBLIC_ROUTES = new Set([
   "openapi.json/route.ts",
 ]);
 const MCP_ROUTE = "mcp/route.ts";
+// Svarer kun 404 på ukendte stier; testen nedenfor holder den fri for data.
+const UNKNOWN_PATH_ROUTE = "[...path]/route.ts";
 
 const METHODS = ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE"] as const;
 const WRITE_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
@@ -114,7 +116,7 @@ describe("/api/v1: kontoadgang i alle handlere", () => {
     const missing: string[] = [];
     let writes = 0;
     for (const { rel, source } of files) {
-      if (rel === MCP_ROUTE) continue;
+      if (rel === MCP_ROUTE || rel === UNKNOWN_PATH_ROUTE) continue;
       for (const { method, body } of handlers(source)) {
         if (!WRITE_METHODS.has(method)) continue;
         writes++;
@@ -130,7 +132,12 @@ describe("/api/v1: kontoadgang i alle handlere", () => {
   it("alle nøgle-ruter kalder authenticateApiKey, også GET (modulkravet)", () => {
     const missing: string[] = [];
     for (const { rel, source } of files) {
-      if (rel === MCP_ROUTE || PUBLIC_ROUTES.has(rel)) continue;
+      if (
+        rel === MCP_ROUTE ||
+        rel === UNKNOWN_PATH_ROUTE ||
+        PUBLIC_ROUTES.has(rel)
+      )
+        continue;
       for (const { method, body } of handlers(source)) {
         if (!gatesFirst(body)) {
           missing.push(`${method} ${rel}`);
@@ -156,6 +163,15 @@ describe("/api/v1: kontoadgang i alle handlere", () => {
     }
   });
 
+  it("catch-all-ruten rører hverken data eller nøgler", () => {
+    const source = stripComments(
+      files.find((f) => f.rel === UNKNOWN_PATH_ROUTE)?.source ?? "",
+    );
+    const imports = [...source.matchAll(/from "([^"]+)"/g)].map((m) => m[1]);
+    expect(imports).toEqual(["@/lib/api/http"]);
+    expect(source).not.toContain("await");
+  });
+
   it("MCP: nøglen gennem verifyMcpToken, modul-afvisning før protokollen", () => {
     const mcp = files.find((f) => f.rel === MCP_ROUTE)?.source ?? "";
     expect(mcp).toMatch(/withMcpAuth\(gatedHandler,\s*verifyMcpToken/);
@@ -167,12 +183,22 @@ describe("/api/v1: kontoadgang i alle handlere", () => {
 
   it("MCP: alle værktøjer der kan skrive, kræver write (og dermed abonnement)", () => {
     const mcp = files.find((f) => f.rel === MCP_ROUTE)?.source ?? "";
-    const chunks = mcp.split(/registerTool\(\s*"/).slice(1);
+    // Værktøjer registreres også fra moduler ved siden af ruten
+    const modules = readdirSync(__dirname)
+      .filter((name) => /^mcp-.*-tools\.ts$/.test(name))
+      .map((name) => readFileSync(resolve(__dirname, name), "utf8"));
+    const chunks = [mcp, ...modules]
+      .join("\n")
+      .split(/registerTool\(\s*"/)
+      .slice(1);
     expect(chunks.length).toBeGreaterThan(5);
     for (const chunk of chunks) {
       const name = chunk.slice(0, chunk.indexOf('"'));
       if (/readOnlyHint:\s*false/.test(chunk)) {
-        expect(MCP_TOOL_SCOPES[name]?.permission, name).toBe("write");
+        expect(
+          [MCP_TOOL_SCOPES[name]].flat().map((s) => s?.permission),
+          name,
+        ).toContain("write");
       }
     }
   });

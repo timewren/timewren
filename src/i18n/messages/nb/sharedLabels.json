@@ -70,10 +70,10 @@
       "disableFailed": "Kunne ikke slå av automatiske rapporter"
     },
     "taskUndo": {
-      "restored": "Oppgaven er gjenopprettet",
-      "restoreFailed": "Kunne ikke gjenopprette oppgaven",
+      "restored": "Oppgaven er opprettet på nytt",
+      "restoreFailed": "Kunne ikke opprette oppgaven på nytt",
       "deleted": "Oppgaven er slettet",
-      "undo": "Angre"
+      "undo": "Opprett på nytt"
     },
     "timerSync": {
       "otherProject": "et annet prosjekt",

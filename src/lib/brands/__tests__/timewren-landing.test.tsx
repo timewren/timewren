@@ -83,6 +83,7 @@ describe("sprogkataloger", () => {
     "coming",
     "beta",
     "Legal",
+    "Cookies",
     "Web app",
     "Webapp",
     "Docs",
@@ -274,6 +275,8 @@ describe("sider", () => {
           if (/^(https:|mailto:|#)/.test(href)) continue;
           const ok =
             routeSite(cfg, host, href).action === "page" ||
+            // Guides-oversigten (src/lib/brands/timewren-guides.ts).
+            routeSite(cfg, host, href).action === "guides" ||
             docs.has(href) ||
             href === LLMS_TXT_PATH ||
             href === LLMS_FULL_TXT_PATH;

@@ -197,7 +197,6 @@
     "invalidToken": "Jeton non valide",
     "tooManyAttempts": "Trop de tentatives. Réessayez dans {seconds} secondes.",
     "sessionExpired": "La session a expiré ou a été révoquée. Reconnectez-vous.",
-    "tokenExpired": "Jeton expiré",
     "tokenNotFound": "Jeton introuvable",
     "timerChangedElsewhere": "Le chronomètre a été modifié depuis un autre appareil. Réessayez.",
     "datesFormat": "Les dates doivent être au format AAAA-MM-JJ",

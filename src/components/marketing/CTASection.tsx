@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { appLinkHref } from "@/lib/config";
 import { NO_STRINGS, TRIAL_DAYS } from "@/lib/marketing/pricing-copy";
+import { CampaignLink } from "./CampaignLink";
 import { mk } from "./mk";
 
 /**
@@ -31,17 +32,26 @@ export function CTASection({
   /** Forældet: vises ikke længere. */
   checkmarks?: string[];
 }) {
+  const href = primaryHref ?? "/register";
   // /register ligger på app-hosten; relative links ville gå via en redirect
-  const href =
-    !primaryHref || primaryHref === "/register"
-      ? appLinkHref("/register")
-      : primaryHref;
+  const primary = /^\/register(?:$|\?)/.test(href) ? (
+    <CampaignLink
+      href={appLinkHref(href)}
+      data-signup-location="bottom"
+      data-cta=""
+      className={`${mk.btnPrimary}`}
+    >
+      {primaryLabel}
+    </CampaignLink>
+  ) : (
+    <Link href={href} data-cta="" className={`${mk.btnPrimary}`}>
+      {primaryLabel}
+    </Link>
+  );
 
   const buttons = (
     <div className="mt-8 flex flex-wrap items-center gap-3">
-      <Link href={href} data-cta="" className={`${mk.btnPrimary}`}>
-        {primaryLabel}
-      </Link>
+      {primary}
       {secondaryHref && secondaryLabel && (
         <Link href={secondaryHref} data-cta="" className={`${mk.btnSecondary}`}>
           {secondaryLabel}

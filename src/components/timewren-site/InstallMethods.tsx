@@ -12,11 +12,14 @@ export function Command({
   text,
   locale,
   wrap = false,
+  installMethod,
 }: {
   text: string;
   locale: Locale;
   /** Ombryd lange linjer (prompts i stedet for shell-kommandoer). */
   wrap?: boolean;
+  /** Installationskommando: knappen tælles som install_copy (metodenavn). */
+  installMethod?: string;
 }) {
   const t = siteTranslator(locale);
   return (
@@ -24,7 +27,12 @@ export function Command({
       <pre className="code">
         <code>{text}</code>
       </pre>
-      <CopyButton text={text} label={t("home.copy")} done={t("home.copied")} />
+      <CopyButton
+        text={text}
+        installMethod={installMethod}
+        label={t("home.copy")}
+        done={t("home.copied")}
+      />
     </div>
   );
 }
@@ -35,7 +43,11 @@ export function OneLiner({ locale }: { locale: Locale }) {
   return (
     <div className="one-liner">
       <p>{t("home.oneLinerLabel")}</p>
-      <Command text={INSTALL_ONE_LINER} locale={locale} />
+      <Command
+        text={INSTALL_ONE_LINER}
+        locale={locale}
+        installMethod="one-liner"
+      />
     </div>
   );
 }
@@ -56,7 +68,9 @@ export function InstallMethods({
         <li key={m.key}>
           <H>{t(`home.install.methods.${m.key}.name`)}</H>
           <p>{t(`home.install.methods.${m.key}.desc`)}</p>
-          {m.command ? <Command text={m.command} locale={locale} /> : null}
+          {m.command ? (
+            <Command text={m.command} locale={locale} installMethod={m.key} />
+          ) : null}
           <div className="method-links">
             {m.deployUrl ? (
               <a className="btn btn-quiet" href={m.deployUrl} rel="noopener">

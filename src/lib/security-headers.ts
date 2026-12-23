@@ -38,6 +38,8 @@ export interface CspOptions {
   marketingOrigin: string;
   umamiOrigin?: string;
   umamiCollectOrigin?: string;
+  /** Allows the pinned Scalar bundle (only /api/v1/docs sets this). */
+  scalarApiReference?: boolean;
 }
 
 export function buildContentSecurityPolicy({
@@ -45,6 +47,7 @@ export function buildContentSecurityPolicy({
   marketingOrigin,
   umamiOrigin,
   umamiCollectOrigin,
+  scalarApiReference,
 }: CspOptions): string {
   const scriptSrc = [
     "'self'",
@@ -52,7 +55,7 @@ export function buildContentSecurityPolicy({
     "'unsafe-inline'",
     "'wasm-unsafe-eval'",
     ...(umamiOrigin ? [umamiOrigin] : []),
-    "https://cdn.jsdelivr.net",
+    ...(scalarApiReference ? [SCALAR_API_REFERENCE_SCRIPT] : []),
     "https://challenges.cloudflare.com",
     ...GOOGLE_ADS_SCRIPT_SOURCES,
   ];
@@ -80,9 +83,9 @@ export function buildContentSecurityPolicy({
   return [
     "default-src 'self'",
     `script-src ${scriptSrc.join(" ")}`,
-    "style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net",
+    "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: blob: https:",
-    "font-src 'self' data: https://cdn.jsdelivr.net https://fonts.gstatic.com",
+    "font-src 'self' data: https://fonts.gstatic.com",
     `connect-src ${connectSrc.join(" ")}`,
     "frame-src 'self' blob: https://challenges.cloudflare.com",
     "worker-src 'self' blob:",
@@ -116,11 +119,14 @@ export const REPORT_ONLY_CSP_HEADER = "Content-Security-Policy-Report-Only";
 
 /**
  * The only current jsdelivr use: the Scalar bundle on /api/v1/docs
- * (src/app/api/v1/docs/route.ts). Pinned to the exact file, so the
- * report-only policy does not allow the rest of the CDN.
+ * (src/app/api/v1/docs/route.ts). Pinned to the exact file, so neither policy
+ * allows the rest of the CDN. On a version bump, update the hash as well: it
+ * is the SHA-384 of the same file in the npm package.
  */
 export const SCALAR_API_REFERENCE_SCRIPT =
-  "https://cdn.jsdelivr.net/npm/@scalar/api-reference@1.51.0";
+  "https://cdn.jsdelivr.net/npm/@scalar/api-reference@1.51.0/dist/browser/standalone.js";
+export const SCALAR_API_REFERENCE_INTEGRITY =
+  "sha384-17JLgefvguwrDBFp5V9gYsztZW1uijy58bulZwSnqkA2H0D22zHb0oIuB4Ea+DBS";
 
 /**
  * Hash of an empty inline script. /api/v1/docs carries its config in an empty
@@ -152,8 +158,6 @@ export interface ReportOnlyCspOptions extends CspOptions {
   nonce?: string;
   /** Origin of S3_ENDPOINT (public uploads such as logos and attachments). */
   storageOrigin?: string;
-  /** Allows the pinned Scalar bundle (only /api/v1/docs sets this). */
-  scalarApiReference?: boolean;
 }
 
 export function buildReportOnlyContentSecurityPolicy({

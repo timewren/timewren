@@ -112,8 +112,8 @@ export function UserBilling({ userId, activeTab, isAdmin }: UserBillingProps) {
     trpc.admin.deleteSubscriptionDiscount.useMutation({
       onSuccess: () => {
         toast.success(t("billing.discountDeleted"));
-        utils.admin.listSubscriptionDiscounts.invalidate({ userId });
-        utils.admin.getUserBilling.invalidate({ userId });
+        void utils.admin.listSubscriptionDiscounts.invalidate({ userId });
+        void utils.admin.getUserBilling.invalidate({ userId });
       },
       onError: (error) => toast.error(error.message),
     });
@@ -122,7 +122,7 @@ export function UserBilling({ userId, activeTab, isAdmin }: UserBillingProps) {
     onSuccess: (data) => {
       const dateStr = new Date(data.newTrialEnd).toLocaleDateString(intlLocale);
       toast.success(t("billing.trialAdjusted", { date: dateStr }));
-      refetchBilling();
+      void refetchBilling();
       setTrialDays("7");
       setTrialReason("");
     },
@@ -134,9 +134,9 @@ export function UserBilling({ userId, activeTab, isAdmin }: UserBillingProps) {
       toast.success(data.message);
       setManualEndDate("");
       setManualReason("");
-      refetchBilling();
-      utils.admin.getUserBilling.invalidate({ userId });
-      utils.admin.listUsers.invalidate();
+      void refetchBilling();
+      void utils.admin.getUserBilling.invalidate({ userId });
+      void utils.admin.listUsers.invalidate();
     },
     onError: (error) => toast.error(error.message),
   });
@@ -147,7 +147,7 @@ export function UserBilling({ userId, activeTab, isAdmin }: UserBillingProps) {
       setShowDiscountForm(false);
       setDiscountPercent("");
       setDiscountExpiry("");
-      utils.admin.getUserBilling.invalidate({ userId });
+      void utils.admin.getUserBilling.invalidate({ userId });
     },
     onError: (error) => toast.error(error.message),
   });
@@ -155,8 +155,8 @@ export function UserBilling({ userId, activeTab, isAdmin }: UserBillingProps) {
   const removeFoundingMutation = trpc.admin.removeFoundingTier.useMutation({
     onSuccess: (data) => {
       toast.success(data.message);
-      utils.admin.getUserBilling.invalidate({ userId });
-      utils.admin.listUsers.invalidate();
+      void utils.admin.getUserBilling.invalidate({ userId });
+      void utils.admin.listUsers.invalidate();
     },
     onError: (error) => toast.error(error.message),
   });

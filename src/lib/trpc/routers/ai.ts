@@ -5,28 +5,22 @@ import {
   eq,
   inArray,
   isNull,
-  ne,
   notInArray,
   or,
   sql,
 } from "drizzle-orm";
 import { z } from "zod";
 import { tr } from "@/i18n/server-text";
-import {
-  type Client as AIClient,
-  type Project as AIProject,
-  aiPrioritization,
-  categorizeTask,
-  estimateTaskTime,
-  isAIAvailable,
-  parseEmailToTask,
-  parseTextToTask,
-  scorePrioritization,
-} from "@/lib/ai";
+import { isAIAvailable } from "@/lib/ai";
 import { parseTimeEntryWithAI } from "@/lib/ai/time-entry-parser";
+import {
+  type AIMeter,
+  createAIMeter,
+  logModelName,
+  meterAI,
+} from "@/lib/ai/usage";
 import { db } from "@/lib/db";
-import { aiProcessingLogs, clients, projects, tasks } from "@/lib/db/schema";
-import { notCancelledTask } from "@/lib/kanban/lanes-server";
+import { aiProcessingLogs, clients, projects } from "@/lib/db/schema";
 import { parseFreetextEntry } from "@/lib/time/freetext-parser";
 import { rateLimiter, userRateLimitKey } from "@/lib/utils/rate-limiter";
 import { protectedProcedure, router } from "../trpc";
@@ -44,6 +38,19 @@ function sharedAIContext(ctx: {
     userId: ctx.session.user.id,
     orgId: ctx.orgId ?? null,
     allowSystem: true,
+  };
+}
+
+/** Model, token count and organization for an aiProcessingLogs row */
+function logUsage(
+  meter: AIMeter,
+  ctx: { orgId?: string | null },
+  fallbackModel = "rule-based",
+) {
+  return {
+    organizationId: ctx.orgId ?? null,
+    model: logModelName(meter.model ?? fallbackModel),
+    tokenCount: meter.tokens,
   };
 }
 
@@ -145,21 +152,24 @@ export const aiRouter = router({
       }
 
       const startTime = Date.now();
+      const meter = createAIMeter();
       try {
-        const { suggestion, model } = await parseTimeEntryWithAI({
-          userId,
-          orgId: ctx.orgId,
-          text: input.text,
-          today: input.today,
-          clients: clientRows,
-          projects: visibleProjects,
-        });
+        const { suggestion, model } = await meterAI(meter, () =>
+          parseTimeEntryWithAI({
+            userId,
+            orgId: ctx.orgId,
+            text: input.text,
+            today: input.today,
+            clients: clientRows,
+            projects: visibleProjects,
+          }),
+        );
 
         await db.insert(aiProcessingLogs).values({
           userId,
           sourceType: "time_entry",
           operation: "parse_time_entry",
-          model,
+          ...logUsage(meter, ctx, model),
           inputData: {
             textLength: input.text.length,
             missing: deterministic.missing,
@@ -175,7 +185,7 @@ export const aiRouter = router({
           userId,
           sourceType: "time_entry",
           operation: "parse_time_entry",
-          model: "byok",
+          ...logUsage(meter, ctx, "byok"),
           inputData: { textLength: input.text.length },
           status: "error",
           errorMessage:
@@ -186,410 +196,6 @@ export const aiRouter = router({
           code: "BAD_GATEWAY",
           message: await tr("serverErrors", "ai.providerFailed"),
         });
-      }
-    }),
-
-  // Parse natural language text into task data
-  parseText: protectedProcedure
-    .input(
-      z.object({
-        text: z.string().min(1).max(5000),
-      }),
-    )
-    .mutation(async ({ input, ctx }) => {
-      // Rate limiting
-      const rateLimitKey = userRateLimitKey(
-        ctx.session.user.id,
-        "ai.parseText",
-      );
-      await rateLimiter.checkOrThrow(rateLimitKey, "ai");
-
-      const startTime = Date.now();
-
-      try {
-        const result = await parseTextToTask(input.text, {
-          userId: ctx.session.user.id,
-          orgId: ctx.orgId,
-        });
-
-        // Log AI processing
-        await db.insert(aiProcessingLogs).values({
-          userId: ctx.session.user.id,
-          sourceType: "task",
-          operation: "parse_text",
-          model: "gpt-4o-mini",
-          inputData: { text: input.text.slice(0, 500) },
-          outputData: result,
-          confidence: String(result.confidence),
-          status: "success",
-          processingTimeMs: Date.now() - startTime,
-        });
-
-        return result;
-      } catch (error) {
-        // Log error
-        await db.insert(aiProcessingLogs).values({
-          userId: ctx.session.user.id,
-          sourceType: "task",
-          operation: "parse_text",
-          model: "gpt-4o-mini",
-          inputData: { text: input.text.slice(0, 500) },
-          status: "error",
-          errorMessage:
-            error instanceof Error ? error.message : "Unknown error",
-          processingTimeMs: Date.now() - startTime,
-        });
-
-        throw error;
-      }
-    }),
-
-  // Parse email into task data
-  parseEmail: protectedProcedure
-    .input(
-      z.object({
-        subject: z.string(),
-        body: z.string(),
-        from: z.string(),
-        receivedAt: z.string().optional(),
-      }),
-    )
-    .mutation(async ({ input, ctx }) => {
-      // Rate limiting
-      const rateLimitKey = userRateLimitKey(
-        ctx.session.user.id,
-        "ai.parseEmail",
-      );
-      await rateLimiter.checkOrThrow(rateLimitKey, "ai");
-
-      const startTime = Date.now();
-
-      try {
-        const result = await parseEmailToTask(input, sharedAIContext(ctx));
-
-        // Log AI processing
-        await db.insert(aiProcessingLogs).values({
-          userId: ctx.session.user.id,
-          sourceType: "email",
-          operation: "parse_email",
-          model: "gpt-4o-mini",
-          inputData: {
-            subject: input.subject,
-            from: input.from,
-            bodyLength: input.body.length,
-          },
-          outputData: result,
-          confidence: String(result.confidence),
-          status: "success",
-          processingTimeMs: Date.now() - startTime,
-        });
-
-        return result;
-      } catch (error) {
-        await db.insert(aiProcessingLogs).values({
-          userId: ctx.session.user.id,
-          sourceType: "email",
-          operation: "parse_email",
-          model: "gpt-4o-mini",
-          inputData: { subject: input.subject, from: input.from },
-          status: "error",
-          errorMessage:
-            error instanceof Error ? error.message : "Unknown error",
-          processingTimeMs: Date.now() - startTime,
-        });
-
-        throw error;
-      }
-    }),
-
-  // Categorize task (suggest project/client)
-  categorize: protectedProcedure
-    .input(
-      z.object({
-        title: z.string(),
-        description: z.string().optional().nullable(),
-        sender: z.string().optional().nullable(),
-      }),
-    )
-    .mutation(async ({ input, ctx }) => {
-      // Rate limiting
-      const rateLimitKey = userRateLimitKey(
-        ctx.session.user.id,
-        "ai.categorize",
-      );
-      await rateLimiter.checkOrThrow(rateLimitKey, "ai");
-
-      const startTime = Date.now();
-
-      // Brugerens projekter og kunder i den aktive organisation: AI-kaldet
-      // sker under den organisations samtykke, så en anden organisations
-      // data må ikke komme med (#1355)
-      const orgId = ctx.orgId ?? null;
-      const userProjects = await db.query.projects.findMany({
-        where: and(
-          eq(projects.userId, ctx.session.user.id),
-          orgId ? eq(projects.organizationId, orgId) : undefined,
-        ),
-        with: {
-          client: true,
-        },
-      });
-
-      const userClients = await db.query.clients.findMany({
-        where: and(
-          eq(clients.userId, ctx.session.user.id),
-          orgId ? eq(clients.organizationId, orgId) : undefined,
-          eq(clients.isArchived, false),
-        ),
-      });
-
-      // Format for AI
-      const aiProjects: AIProject[] = userProjects.map((p) => {
-        const client = Array.isArray(p.client) ? p.client[0] : p.client;
-        return {
-          id: p.id,
-          name: p.name,
-          clientId: p.clientId,
-          clientName: client?.name,
-          description: p.description,
-        };
-      });
-
-      const aiClients: AIClient[] = userClients.map((c) => ({
-        id: c.id,
-        name: c.name,
-        email: c.email,
-        domain: c.email ? c.email.split("@")[1] : null,
-      }));
-
-      try {
-        const result = await categorizeTask(
-          input,
-          aiProjects,
-          aiClients,
-          sharedAIContext(ctx),
-        );
-
-        // Log AI processing
-        await db.insert(aiProcessingLogs).values({
-          userId: ctx.session.user.id,
-          sourceType: "task",
-          operation: "categorize",
-          model: "gpt-4o-mini",
-          inputData: { title: input.title },
-          outputData: result,
-          confidence: String(
-            Math.max(result.projectConfidence, result.clientConfidence),
-          ),
-          status: "success",
-          processingTimeMs: Date.now() - startTime,
-        });
-
-        return result;
-      } catch (error) {
-        await db.insert(aiProcessingLogs).values({
-          userId: ctx.session.user.id,
-          sourceType: "task",
-          operation: "categorize",
-          model: "gpt-4o-mini",
-          inputData: { title: input.title },
-          status: "error",
-          errorMessage:
-            error instanceof Error ? error.message : "Unknown error",
-          processingTimeMs: Date.now() - startTime,
-        });
-
-        throw error;
-      }
-    }),
-
-  // Get prioritization suggestions
-  prioritize: protectedProcedure
-    .input(
-      z.object({
-        period: z.enum(["day", "week"]).default("day"),
-        availableHours: z.number().min(1).max(24).default(8),
-        useAI: z.boolean().default(true),
-      }),
-    )
-    .query(async ({ input, ctx }) => {
-      // Rate limiting - more restrictive for expensive prioritization
-      const rateLimitKey = userRateLimitKey(
-        ctx.session.user.id,
-        "ai.prioritize",
-      );
-      await rateLimiter.checkOrThrow(rateLimitKey, "aiPrioritize");
-
-      const startTime = Date.now();
-
-      // Brugerens åbne opgaver i den aktive organisation (samtykket er den
-      // organisations, #1355)
-      const userTasks = await db.query.tasks.findMany({
-        where: and(
-          eq(tasks.userId, ctx.session.user.id),
-          ctx.orgId ? eq(tasks.organizationId, ctx.orgId) : undefined,
-          ne(tasks.status, "done"),
-        ),
-        with: {
-          project: true,
-        },
-        orderBy: (tasks, { desc }) => [desc(tasks.createdAt)],
-      });
-
-      // Format for prioritization
-      const tasksForPrioritization = userTasks.map((t) => {
-        const project = Array.isArray(t.project) ? t.project[0] : t.project;
-        return {
-          id: t.id,
-          title: t.title,
-          description: t.description,
-          priority: t.priority as "low" | "medium" | "high" | "urgent",
-          deadline: t.deadline,
-          estimatedMinutes: t.estimatedMinutes,
-          projectName: project?.name,
-          status: t.status,
-        };
-      });
-
-      try {
-        const useAI =
-          input.useAI && (await isAIAvailable(sharedAIContext(ctx)));
-        const result = useAI
-          ? await aiPrioritization(
-              tasksForPrioritization,
-              input.availableHours,
-              input.period,
-              sharedAIContext(ctx),
-            )
-          : scorePrioritization(
-              tasksForPrioritization,
-              input.availableHours * 60,
-            );
-
-        // Log AI processing if AI was used
-        if (useAI) {
-          await db.insert(aiProcessingLogs).values({
-            userId: ctx.session.user.id,
-            sourceType: "task",
-            operation: "prioritize",
-            model: "gpt-4o-mini",
-            inputData: { taskCount: userTasks.length, period: input.period },
-            outputData: {
-              focusCount: result.focusTasks.length,
-              warningCount: result.warnings.length,
-            },
-            status: "success",
-            processingTimeMs: Date.now() - startTime,
-          });
-        }
-
-        return result;
-      } catch (_error) {
-        // Fallback to score-based prioritization
-        return scorePrioritization(
-          tasksForPrioritization,
-          input.availableHours * 60,
-        );
-      }
-    }),
-
-  // Estimate time for a task
-  estimateTime: protectedProcedure
-    .input(
-      z.object({
-        title: z.string(),
-        description: z.string().optional().nullable(),
-        projectId: z.string().uuid().optional().nullable(),
-      }),
-    )
-    .mutation(async ({ input, ctx }) => {
-      // Rate limiting
-      const rateLimitKey = userRateLimitKey(
-        ctx.session.user.id,
-        "ai.estimateTime",
-      );
-      await rateLimiter.checkOrThrow(rateLimitKey, "ai");
-
-      const startTime = Date.now();
-
-      // Get project type if available
-      let projectType: string | null = null;
-      if (input.projectId) {
-        const project = await db.query.projects.findFirst({
-          where: and(
-            eq(projects.id, input.projectId),
-            eq(projects.userId, ctx.session.user.id),
-            // Kun et projekt i den aktive organisation (samtykket, #1355)
-            ctx.orgId ? eq(projects.organizationId, ctx.orgId) : undefined,
-          ),
-        });
-        projectType = project?.name || null;
-      }
-
-      // Get historical average for similar tasks
-      const similarTasks = await db.query.tasks.findMany({
-        where: and(
-          eq(tasks.userId, ctx.session.user.id),
-          eq(tasks.status, "done"),
-          notCancelledTask(),
-        ),
-        orderBy: (tasks, { desc }) => [desc(tasks.completedAt)],
-        limit: 50,
-      });
-
-      // Calculate average actual time
-      const tasksWithActual = similarTasks.filter(
-        (t) => t.actualMinutes && t.actualMinutes > 0,
-      );
-      const historicalAverage =
-        tasksWithActual.length > 0
-          ? Math.round(
-              tasksWithActual.reduce(
-                (sum, t) => sum + (t.actualMinutes || 0),
-                0,
-              ) / tasksWithActual.length,
-            )
-          : null;
-
-      try {
-        const result = await estimateTaskTime(
-          {
-            title: input.title,
-            description: input.description,
-            projectType,
-            historicalAverage,
-          },
-          sharedAIContext(ctx),
-        );
-
-        // Log AI processing
-        await db.insert(aiProcessingLogs).values({
-          userId: ctx.session.user.id,
-          sourceType: "task",
-          operation: "estimate_time",
-          model: "gpt-4o-mini",
-          inputData: { title: input.title },
-          outputData: result,
-          confidence: String(result.confidence),
-          status: "success",
-          processingTimeMs: Date.now() - startTime,
-        });
-
-        return result;
-      } catch (error) {
-        await db.insert(aiProcessingLogs).values({
-          userId: ctx.session.user.id,
-          sourceType: "task",
-          operation: "estimate_time",
-          model: "gpt-4o-mini",
-          inputData: { title: input.title },
-          status: "error",
-          errorMessage:
-            error instanceof Error ? error.message : "Unknown error",
-          processingTimeMs: Date.now() - startTime,
-        });
-
-        throw error;
       }
     }),
 

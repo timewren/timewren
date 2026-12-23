@@ -4,7 +4,7 @@ import { z } from "zod";
 import { tr } from "@/i18n/server-text";
 import { db } from "@/lib/db";
 import { users } from "@/lib/db/schema";
-import { authenticateDevice } from "@/lib/desktop-auth";
+import { authenticateDevice, DeviceAuthError } from "@/lib/desktop-auth";
 import { getDesktopMembership, isOrgAdminRole } from "@/lib/desktop-org";
 import {
   checkRateLimit,
@@ -38,16 +38,16 @@ function reveal(value: string | null): string | null {
 }
 
 /**
- * Device-tokenets bruger, eller `null` når tokenet mangler, er udløbet eller
- * ikke er underskrevet af os. `authenticateDevice` kaster i alle tre tilfælde,
- * og en kaster/token-fejl må aldrig blive en 500 — appen kan ikke gøre noget
- * ved en fejlkode den ikke kender.
+ * Device-tokenets bruger, eller `null` når tokenet mangler, er udløbet, ikke
+ * er underskrevet af os, eller enheden er fjernet. Andre fejl (fx databasen)
+ * kastes videre og bliver til 500, så appen ikke beder om nyt login.
  */
 async function authenticatedUserId(request: Request): Promise<string | null> {
   try {
     return (await authenticateDevice(request)).userId;
-  } catch {
-    return null;
+  } catch (error) {
+    if (error instanceof DeviceAuthError) return null;
+    throw error;
   }
 }
 
@@ -79,11 +79,11 @@ export async function GET(request: Request) {
     return rateLimitResponse();
   }
 
-  // Ethvert auth-problem er en 401 — en ugyldig signatur er ikke en 500.
-  const userId = await authenticatedUserId(request);
-  if (!userId) return unauthorized();
-
   try {
+    // Ethvert auth-problem er en 401 — en ugyldig signatur er ikke en 500.
+    const userId = await authenticatedUserId(request);
+    if (!userId) return unauthorized();
+
     const membership = await getDesktopMembership(userId);
     const orgId = membership?.organizationId ?? null;
 
@@ -253,11 +253,11 @@ export async function PUT(request: Request) {
     return rateLimitResponse();
   }
 
-  // Ethvert auth-problem er en 401 — en ugyldig signatur er ikke en 500.
-  const userId = await authenticatedUserId(request);
-  if (!userId) return unauthorized();
-
   try {
+    // Ethvert auth-problem er en 401 — en ugyldig signatur er ikke en 500.
+    const userId = await authenticatedUserId(request);
+    if (!userId) return unauthorized();
+
     const membership = await getDesktopMembership(userId);
     if (!membership) {
       return NextResponse.json(

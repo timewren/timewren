@@ -11,6 +11,8 @@ import {
 } from "./PersonalEmailLayout";
 
 interface FirstInvoiceEmailProps {
+  /** Synligt afmeldingslink; sættes sammen med List-Unsubscribe-headeren. */
+  unsubscribeUrl?: string;
   userName: string;
   invoiceNumber: string;
   amount: string;
@@ -22,6 +24,7 @@ interface FirstInvoiceEmailProps {
 }
 
 export function FirstInvoiceEmail({
+  unsubscribeUrl,
   mailBrand,
   userName,
   invoiceNumber,
@@ -34,6 +37,7 @@ export function FirstInvoiceEmail({
   const t = mailT("emailsDrip", locale, mailBrand?.key);
   return (
     <PersonalEmailLayout
+      unsubscribeUrl={unsubscribeUrl}
       mailBrand={mailBrand}
       locale={locale}
       preview={t("firstInvoice.preview", {

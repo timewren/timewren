@@ -2,14 +2,17 @@ import { ArrowRight } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Footer } from "@/components/Footer";
+import { BlogBreadcrumbs } from "@/components/marketing/Breadcrumbs";
+import { CampaignLink } from "@/components/marketing/CampaignLink";
 import { Navigation } from "@/components/Navigation";
-import { getMarketingUrl } from "@/lib/config";
+import { appLinkHref, getMarketingUrl } from "@/lib/config";
 
 export const metadata: Metadata = {
   title: "Sådan vælger du det rigtige tidsregistreringssystem i 2026",
   description:
     "Sammenligning af tidsregistreringssystemer for freelancere: Harvest, Toggl, Clockify og TimeTrack. Kriterier, priser og beslutningsramme.",
   openGraph: {
+    images: ["/opengraph-image"],
     title: "Sådan vælger du det rigtige tidsregistreringssystem i 2026",
     description:
       "Sammenligning af tidsregistreringssystemer for freelancere. Kriterier, priser og beslutningsramme.",
@@ -52,12 +55,7 @@ export default function VaelgTidsregistreringPage() {
 
       <article className="mx-auto max-w-2xl px-4 py-16 sm:px-6 sm:py-24">
         <header>
-          <Link
-            href="/blog"
-            className="text-sm text-brand-600 hover:text-brand-700"
-          >
-            ← Tilbage til blog
-          </Link>
+          <BlogBreadcrumbs slug="vaelg-tidsregistrering" />
           <h1 className="mt-4 text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl">
             S&aring;dan v&aelig;lger du det rigtige tidsregistreringssystem i
             2026
@@ -254,13 +252,14 @@ export default function VaelgTidsregistreringPage() {
             Dansk tidsregistrering med klippekort, fakturering og
             regnskabsintegration. Se om det passer til dig.
           </p>
-          <Link
-            href="/register"
+          <CampaignLink
+            data-signup-location="article"
+            href={appLinkHref("/register")}
             className="mt-6 inline-flex items-center gap-2 rounded-xl bg-brand-600 px-8 py-4 font-semibold text-white hover:bg-brand-700"
           >
             Start gratis pr&oslash;veperiode
             <ArrowRight className="h-5 w-5" />
-          </Link>
+          </CampaignLink>
           <p className="mt-2 text-sm text-slate-500">
             Prøv gratis i 30 dage. Intet betalingskort.
           </p>
@@ -291,7 +290,7 @@ export default function VaelgTidsregistreringPage() {
                 href="/blog/tidsregistrering-lov-danmark"
                 className="text-brand-600 hover:text-brand-700"
               >
-                Tidsregistreringslov i Danmark: Hvad du skal vide →
+                Gælder tidsregistreringsloven for freelancere? →
               </Link>
             </li>
           </ul>

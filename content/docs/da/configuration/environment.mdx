@@ -105,6 +105,7 @@ Transporten vælges i denne rækkefølge: `MAIL_TRANSPORT`, hvis den er sat til 
 | `ADMIN_NOTIFICATION_EMAIL` | ingen | nej | nej | Modtager admin-alarmer og -oversigter, kommasepareret. En adresse, der er gemt i admin-indstillingerne, har forrang. |
 | `ADMIN_DISCORD_WEBHOOK_URL` | ingen | nej | nej | Discord-webhook til admin-alarmer og feedback fra appen. Skal være `https://discord.com/api/webhooks/<id>/<token>` (eller det samme på `discordapp.com`); andre værter afvises. En URL, der er gemt i admin-indstillingerne, har forrang. |
 | `FEEDBACK_TO_EMAIL` | ingen | nej | nej | Modtager feedback fra appen på mail. Tom: Feedback går kun til Discord-webhooken. |
+| `FEEDBACK_EXPORT_SECRET` | ingen | nej | ja | Nøgle til `GET /api/feedback/export`, der giver nye fejlrapporter og idéer som tekniske felter. Tom: ruten findes ikke. |
 
 ## Fillager
 
@@ -182,7 +183,7 @@ Billy kræver intet her: Hver bruger indsætter sin egen Billy API-nøgle i appe
 | `OPENAI_API_KEY` | ingen | nej | nej | Slår AI-forslag og kategorisering til. |
 | `AI_PROVIDER` | `openai` | nej | nej | Serverens egen AI-udbyder: `openai`, `anthropic`, `mistral` eller `openai-compatible` (Ollama, vLLM, LM Studio). Se [AI](/da/docs/configuration/ai). |
 | `AI_BASE_URL` | ingen | nej | nej | Adressen på serverens model, fx `http://ollama:11434/v1`. Påkrævet for `openai-compatible`. |
-| `AI_MODEL` | pr. udbyder (`gpt-4o-mini` for OpenAI) | nej | nej | Modelnavn for serverens AI, fx `qwen2.5:3b`. |
+| `AI_MODEL` | pr. udbyder (`gpt-6-luna` for OpenAI) | nej | nej | Modelnavn for serverens AI, fx `qwen2.5:3b`. |
 | `AI_API_KEY` | `OPENAI_API_KEY` for OpenAI | nej | nej | Nøgle til serverens AI-udbyder. Ikke nødvendig for en lokal server. |
 | `AI_SYSTEM_FOR_ALL` | `false` | nej | nej | Sæt til `true` for at lade alle AI-funktioner bruge serverens AI, også dem der ellers kræver en personlig nøgle eller en nøgle for organisationen. Til self-hostede instanser med en lokal model. |
 | `AI_SYSTEM_ONLY` | `false` | nej | nej | Sæt til `true` for kun at bruge serverens AI. Nøgler gemt på organisationer eller af brugere ignoreres, så ingen tekst når en cloududbyder. Sættes af `docker-compose.ollama.yml`. |
@@ -253,12 +254,21 @@ Alle er valgfrie. Standardværdierne er dem, TimeWren bruger, medmindre du ændr
 | `MAX_MONETARY_AMOUNT` | `100000000` | nej | nej | Øvre grænse for et enkelt pengebeløb. |
 | `PDF_ENGINE` | `react-pdf` | nej | nej | Renderer til faktura-PDF'er. `takumi` er et eksperimentelt alternativ. |
 | `CHURN_PLAYBOOKS_DISABLED` | ingen | nej | nej | `1` slår cronjobbet med churn-playbooks fra. |
+| `CHURN_PLAYBOOK_EMAILS` | ingen | nej | nej | Kommasepareret liste over churn-playbooks, der også må sende mail til kunden: `trial_stalling`, `past_due_inactive`. Ikke sat: kun Discord-besked. |
+| `ONBOARDING_BOOKING_URL` | ingen | nej | nej | Bookingside til en opstart på 15 minutter. `trial_stalling`-mailen sendes kun, når dette `https://`-link er sat. |
 | `CRON_LOG_RETENTION_DAYS` | `90` | nej | nej | Antal dage, cronjobbenes kørselshistorik gemmes i `cron_job_logs`. Det daglige job `webhook-cleanup` sletter ældre rækker, og adminpanelets cronoversigt kigger ikke længere tilbage. Værdier under 62 dage (to gange det længste jobinterval) hæves til 62. |
+| `DATABASE_POOL_MAX` | `20` | nej | nej | Højeste antal databaseforbindelser, appen holder åbne. Alle dele af appen deler dem, så bliv et godt stykke under PostgreSQL's `max_connections`, og gå ikke under `10`. |
+| `DATABASE_STATEMENT_TIMEOUT_MS` | ingen | nej | nej | Stopper en forespørgsel fra appen, der kører længere end så mange millisekunder. Ikke sat: ingen grænse. Store eksporter og importer stoppes også, så start højt, fx `120000`. Migrationer og backup påvirkes ikke. |
+| `DATABASE_LOCK_TIMEOUT_MS` | ingen | nej | nej | Stopper en forespørgsel fra appen, der har ventet så mange millisekunder på en lås. Ikke sat: ingen grænse. Migrationer og backup påvirkes ikke. |
 | `MIGRATE_ON_START` | `1` i Compose | nej | nej | `1` kører databasemigreringer ved hver opstart. Uden den springes migreringer over (uden for Compose er standarden slået fra). Se [Opgradering](/da/docs/operations/upgrading). |
 | `MIGRATION_LOCK_TIMEOUT_MS` | `300000` | nej | nej | Hvor længe en container, der starter, venter på, at en anden bliver færdig med at migrere. Ugyldige værdier giver standardværdien. |
+| `MIGRATION_FAILURE` | `stop` i Compose | nej | nej | Hvad der sker, når en migrering fejler ved opstart. `stop`: appen starter ikke, loggen fortæller hvorfor, og den forrige version kan startes igen. `continue`: appen starter på det gamle skema, og sider kan fejle. Sæt også `HEALTH_SCHEMA_CHECK=off`, ellers kan health-tjekket melde det gamle skema som en fejl, og så starter `cron` ikke. Uden variablen (uden for de medfølgende skabeloner) gælder `continue`. Se [Opgradering](/da/docs/operations/upgrading). |
+| `HEALTH_SCHEMA_CHECK` | til | nej | nej | `off` forhindrer `/api/health` i at svare 503, når en databasemigrering mangler. Brug den kun til at komme forbi et forkert resultat. |
 | `SEED_DEMO_ORGS` | `false` | nej | nej | `true` opretter en demo-organisation ved opstart. |
 | `MIN_CLIENT_VERSIONS` | ingen | nej | nej | Mindste klientversioner pr. klienttype, for eksempel `extension=2.5.2,mobile=1.0.0+5,desktop=0.2.21`. Ældre klienter kan stadig læse, men skrivninger til timer og tid afvises. Tom: Intet håndhæves. |
 | `MIN_CLIENT_VERSIONS_MODE` | håndhæv | nej | nej | `observe` evaluerer minimumsversionerne og viser forældede klienter i admin-området uden at afvise noget. |
+| `RECOMMENDED_CLIENT_VERSIONS` | ingen | nej | nej | Anbefalede klientversioner, samme format som `MIN_CLIENT_VERSIONS`. Ældre klienter virker videre, men timerens tilstand fortæller dem, at en opdatering anbefales (`clientUpdate`). |
+| `TRPC_LOG_FIRST_USE` | ingen | nej | nej | `1` logger navnet på hver API-procedure, første gang en proces kører den. |
 | `SYNTHETIC_USER_EMAILS` | ingen | nej | nej | Mailadresser på overvågnings- eller testkonti, der udelades af statistik og mails, kommasepareret. |
 | `SYNTHETIC_USER_IDS` | ingen | nej | nej | Bruger-ID'er på de samme konti, kommasepareret. |
 
@@ -277,6 +287,7 @@ Compose sætter selv nogle af disse. De står her, så du ved, hvor de kommer fr
 | `NEXT_RUNTIME` | sat af Next.js | nej | nej | Sættes af Next.js (`nodejs` eller `edge`). Sæt den aldrig selv. |
 | `CI` | ingen | nej | nej | Gør Sentry-pluginets build-logs tavse, når den er sat. Sættes af CI-systemer. |
 | `CI_SKIP_TYPECHECK` | `false` | nej | ja | Build-argument til Dockerfilen: `true` springer typetjekket over under `next build`. Kun til CI-builds, der typetjekker separat. |
+| `DASHBOARD_SERVER_SHELL` | ingen | nej | nej | `1` henter dashboardets session, profil, organisation, rolle og abonnement på serveren og sender dem med siden, så appen sparer to kald frem og tilbage, før en side henter sine egne data. Slået fra som standard. Læses ved kørsel: genstart for at slå det til eller fra. |
 | `APP_VERSION` | ingen | nej | nej | Deployets versionsstreng, som serveren læser ved kørsel og bruger til at opdage en ny deploy i åbne faner. Dockerfilen sætter den ud fra build-argumentet `APP_VERSION`. En ændring kræver ikke et nyt build. Tom bruger Next.js' build-ID. |
 | `NEXT_PUBLIC_APP_VERSION` | ingen | nej | nej | Gammelt navn for `APP_VERSION`. Læses stadig ved kørsel som fallback, når `APP_VERSION` er tom. |
 
@@ -314,6 +325,7 @@ Compose sætter selv nogle af disse. De står her, så du ved, hvor de kommer fr
 | `STRIPE_TIMEWREN_PORTAL_CONFIGURATION` | tom | nej | nej | Kun multibrand-Cloud: Stripe-kundeportalens opsætning for TimeWren-konti. Tom: findes eller oprettes ud fra metadata `brand=timewren`. |
 | `STRIPE_TIMEWREN_PRIVAT_YEARLY_PRICE_ID`, `STRIPE_TIMEWREN_SOLO_YEARLY_PRICE_ID`, `STRIPE_TIMEWREN_TEAM_YEARLY_PRICE_ID`, `STRIPE_TIMEWREN_BUSINESS_YEARLY_PRICE_ID` | tom | nej | nej | Kun multibrand-Cloud: årspriser i Stripe for TimeWren Cloud (løbende pr. år, EUR, præcis 10 gange månedsprisen). Alle fire eller ingen; tom: kun månedlig betaling. Den automatisk administrerede portal fjerner alle årspriser, hvis en årspris mangler eller ikke består valideringen. |
 | `STORE_BILLING_ENABLED` | ingen | nej | nej | `1` slår betaling til for køb i appen (App Store og Google Play). |
+| `REVENUECAT_TIMETRACK_WEBHOOK_SECRET`, `REVENUECAT_TIMETRACK_API_KEY`, `REVENUECAT_TIMETRACK_PROJECT_ID`, `REVENUECAT_TIMEWREN_API_KEY`, `REVENUECAT_TIMEWREN_PROJECT_ID`, `REVENUECAT_TIMETRACK_IOS_APP_ID`, `REVENUECAT_TIMETRACK_ANDROID_APP_ID`, `REVENUECAT_TIMEWREN_WEBHOOK_SECRET`, `REVENUECAT_TIMEWREN_IOS_APP_ID`, `REVENUECAT_TIMEWREN_ANDROID_APP_ID`, `REVENUECAT_ALLOW_SANDBOX` | – | – | – | Webhook-hemmeligheder og app-id’er til RevenueCat i skyen. Tillad kun sandbox i isolerede testmiljøer. API-nøglen (v2 secret key med kun Customer information: Read & write) og projekt-id’et gør, at kontosletning også sletter kunden hos RevenueCat. |
 | `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON` | ingen | nej | nej | Servicekonto til at verificere køb i Google Play. |
 | `GOOGLE_PLAY_PACKAGE_NAME` | ingen | nej | nej | Android-pakkenavn til Google Play. |
 | `GOOGLE_PLAY_PACKAGE_NAMES` | ingen | nej | nej | Kommaseparerede Android-pakkenavne, hvis køb og notifikationer accepteres. `GOOGLE_PLAY_PACKAGE_NAME` lægges til listen. |

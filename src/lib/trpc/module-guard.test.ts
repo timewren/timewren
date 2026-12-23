@@ -111,3 +111,39 @@ describe("guardedRouter — freelance-moduler i enterprise-bundle (#483)", () =>
     },
   );
 });
+
+describe("guardedRouter — indlejrede routere (sager, jobs.ts)", () => {
+  // jobs = guardedRouter("projects", …) med invoicing = guardedRouter(
+  // "invoicing", …) indeni og kørsel uden for sagen undtaget (index.ts).
+  function makeJobs() {
+    return guardedRouter(
+      "projects",
+      t.router({
+        summary: t.procedure.query(() => "summary"),
+        mileage: t.router({ report: t.procedure.query(() => "report") }),
+        invoicing: guardedRouter(
+          "invoicing",
+          t.router({ createDraft: t.procedure.mutation(() => "draft") }),
+        ),
+      }),
+      { except: ["mileage.report"] },
+    );
+  }
+
+  it("fakturakladden kræver fakturering, selv når projekter er slået til", async () => {
+    const caller = t.createCallerFactory(makeJobs())({
+      modules: makeModules({ projects: { available: true, enabled: true } }),
+    });
+    expect(await caller.summary()).toBe("summary");
+    await expect(caller.invoicing.createDraft()).rejects.toThrow(/invoicing/);
+  });
+
+  it("uden projekter er sagen lukket, men kørselsoversigten åben", async () => {
+    const caller = t.createCallerFactory(makeJobs())({
+      modules: makeModules({ invoicing: { available: true, enabled: true } }),
+    });
+    await expect(caller.summary()).rejects.toThrow(/projects/);
+    await expect(caller.invoicing.createDraft()).rejects.toThrow(/projects/);
+    expect(await caller.mileage.report()).toBe("report");
+  });
+});

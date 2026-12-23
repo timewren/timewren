@@ -100,7 +100,7 @@ export function EmailIntegrationTab() {
 
   const upsertMutation = trpc.emailIntegration.upsertIntegration.useMutation({
     onSuccess: () => {
-      utils.emailIntegration.getIntegration.invalidate();
+      void utils.emailIntegration.getIntegration.invalidate();
       toast.success(t("saved"));
     },
     onError: (error) => {
@@ -119,7 +119,7 @@ export function EmailIntegrationTab() {
 
   const triggerSyncMutation = trpc.emailIntegration.triggerSync.useMutation({
     onSuccess: () => {
-      utils.emailIntegration.getSyncHistory.invalidate();
+      void utils.emailIntegration.getSyncHistory.invalidate();
       toast.success(t("syncStarted"));
     },
     onError: (error) => {
@@ -129,7 +129,7 @@ export function EmailIntegrationTab() {
 
   const backfillMutation = trpc.emailIntegration.triggerBackfill.useMutation({
     onSuccess: () => {
-      utils.emailIntegration.getSyncHistory.invalidate();
+      void utils.emailIntegration.getSyncHistory.invalidate();
       toast.success(t("backfillStarted"));
     },
     onError: (error) => {

@@ -20,7 +20,8 @@ function formatPercent(n: number): string {
 }
 
 export function OnboardingFunnelView() {
-  const t = useTranslations("adminShell.funnel");
+  const t = useTranslations("adminAnalytics.funnelView");
+  const tShell = useTranslations("adminShell.funnel");
   const includeTestAccounts = useIncludeTestAccounts();
   const brand = useAdminBrandFilter();
   const { data: funnel, isLoading } = trpc.admin.getOnboardingFunnel.useQuery({
@@ -62,7 +63,7 @@ export function OnboardingFunnelView() {
         <div className="rounded-lg border border-gray-200 bg-white p-4">
           <div className="flex items-center gap-2">
             <Users className="h-4 w-4 text-gray-400" />
-            <p className="text-sm text-gray-500">Total signups</p>
+            <p className="text-sm text-gray-500">{t("totalSignups")}</p>
           </div>
           <p className="mt-2 text-3xl font-semibold text-gray-900">
             {totalUsers}
@@ -71,36 +72,36 @@ export function OnboardingFunnelView() {
         <div className="rounded-lg border border-gray-200 bg-white p-4">
           <div className="flex items-center gap-2">
             <Sparkles className="h-4 w-4 text-gray-400" />
-            <p className="text-sm text-gray-500">Samlet konvertering</p>
+            <p className="text-sm text-gray-500">{t("overallConversion")}</p>
           </div>
           <p className="mt-2 text-3xl font-semibold text-gray-900">
             {formatPercent(overallConversion)}
           </p>
-          <p className="mt-1 text-xs text-gray-500">signup → sendt faktura</p>
+          <p className="mt-1 text-xs text-gray-500">{t("conversionPath")}</p>
         </div>
         <div className="rounded-lg border border-gray-200 bg-white p-4">
           <div className="flex items-center gap-2">
             <TrendingDown className="h-4 w-4 text-gray-400" />
-            <p className="text-sm text-gray-500">Største drop</p>
+            <p className="text-sm text-gray-500">{t("biggestDrop")}</p>
           </div>
           {worstDropStep ? (
             <>
               <p className="mt-2 text-lg font-semibold text-red-600">
-                {worstDropStep.drop} brugere
+                {t("usersDropped", { count: worstDropStep.drop })}
               </p>
               <p className="mt-1 text-xs text-gray-500">
-                ved "{worstDropStep.label}"
+                {t("atStep", { step: worstDropStep.label })}
               </p>
             </>
           ) : (
-            <p className="mt-2 text-sm text-gray-500">Ingen drops endnu</p>
+            <p className="mt-2 text-sm text-gray-500">{t("noDrops")}</p>
           )}
         </div>
       </div>
 
       <div className="rounded-lg border border-gray-200 bg-white p-6 shadow-sm">
         <h2 className="mb-4 text-sm font-semibold text-gray-900">
-          Visuel funnel
+          {t("visual")}
         </h2>
         <AdminFunnel steps={funnel ?? []} />
       </div>
@@ -110,19 +111,19 @@ export function OnboardingFunnelView() {
           <thead className="bg-gray-50">
             <tr>
               <th className="px-4 py-3 text-left text-xs font-medium text-gray-500">
-                Trin
+                {t("step")}
               </th>
               <th className="px-4 py-3 text-right text-xs font-medium text-gray-500">
-                Brugere
+                {t("users")}
               </th>
               <th className="px-4 py-3 text-right text-xs font-medium text-gray-500">
-                Konvertering fra forrige
+                {t("fromPrevious")}
               </th>
               <th className="px-4 py-3 text-right text-xs font-medium text-gray-500">
-                Drop
+                {t("drop")}
               </th>
               <th className="px-4 py-3 text-right text-xs font-medium text-gray-500">
-                % af signups
+                {t("ofSignups")}
               </th>
             </tr>
           </thead>
@@ -177,7 +178,7 @@ export function OnboardingFunnelView() {
           </tbody>
         </table>
         <p className="border-t border-gray-100 px-4 py-2 text-xs text-gray-500">
-          {t("activatedHint")}
+          {tShell("activatedHint")}
         </p>
       </div>
     </div>

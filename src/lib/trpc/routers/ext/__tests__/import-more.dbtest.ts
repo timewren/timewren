@@ -125,8 +125,9 @@ function bundle() {
           },
           {
             description: "Kørsel",
-            quantity: "1",
-            unitPrice: "150.00",
+            // Tre decimaler: 0,33 × 450,45 ville give 148,65.
+            quantity: "0.333",
+            unitPrice: "450.45",
             amount: "150.00",
           },
         ],
@@ -215,7 +216,7 @@ describe.skipIf(!enabled)("import.run: opgaver, regler, linjer, kort", () => {
     expect(lines.map((l) => [l.description, l.amount, l.timeEntryId])).toEqual([
       ["Udvikling", "1600.00", res.ids.entries["e-1"]],
       ["Møde", "800.00", res.ids.entries["e-2"]],
-      ["Kørsel", "150.00", null],
+      ["Kørsel (0.333 × 450.45)", "150.00", null],
     ]);
     const billed = await db.query.timeEntries.findMany({
       where: eq(timeEntries.invoiceId, invoiceId),

@@ -1,5 +1,6 @@
 import { and, between, eq, gte, lte, or } from "drizzle-orm";
 import { PREPAID_LOW_BALANCE_THRESHOLD } from "@/lib/config";
+import { usersWithTimeOrInvoices } from "@/lib/cron/candidates";
 import { getUserOrgId } from "@/lib/cron/get-user-org";
 import { withCronLogging } from "@/lib/cron/log-cron-run";
 import { db } from "@/lib/db";
@@ -21,7 +22,12 @@ import {
   entryDateFromStr,
   monthStartDateStr,
 } from "@/lib/time/copenhagen";
-import { captureRouteError } from "@/lib/utils/sentry";
+import {
+  type CronFailure,
+  captureCronErrors,
+  cronErrorText,
+  cronFailure,
+} from "@/lib/utils/sentry";
 
 // Cron schedule: 0 8 1 * * (1st of each month at 08:00)
 
@@ -51,8 +57,9 @@ export const GET = withCronLogging("monthly-summary", async (_request) => {
   // Get all users who want monthly reports
   const usersWithPrefs = await db
     .select({
-      user: users,
-      prefs: emailPreferences,
+      // Kun de kolonner, løkken bruger, ikke hele user-rækken (#1115).
+      user: { id: users.id, email: users.email, name: users.name },
+      prefs: { monthlyReport: emailPreferences.monthlyReport },
     })
     .from(users)
     .leftJoin(emailPreferences, eq(users.id, emailPreferences.userId));
@@ -65,9 +72,15 @@ export const GET = withCronLogging("monthly-summary", async (_request) => {
   const yearStart = copenhagenDayStart(`${year}-01-01`);
 
   let sentCount = 0;
-  const errors: string[] = [];
+  const errors: CronFailure[] = [];
+
+  const candidates = await usersWithTimeOrInvoices(
+    lastMonth.start,
+    lastMonth.end,
+  );
 
   for (const { user, prefs } of usersWithPrefs) {
+    if (!candidates.has(user.id)) continue;
     // Skip if user has no email or has disabled monthly reports
     if (!user.email) continue;
     if (prefs && prefs.monthlyReport === false) continue;
@@ -290,19 +303,13 @@ export const GET = withCronLogging("monthly-summary", async (_request) => {
 
       sentCount++;
     } catch (error) {
-      console.error(
-        `Failed to send monthly summary for user ${user.id}:`,
-        error,
-      );
-      errors.push(`User ${user.id}: ${(error as Error).message}`);
+      console.error("Failed to send monthly summary:", cronErrorText(error));
+      errors.push(cronFailure(user.id, error));
     }
   }
 
   if (errors.length > 0) {
-    captureRouteError(new Error(errors.join("; ")), {
-      route: "/api/cron/monthly-summary",
-      type: "cron",
-    });
+    captureCronErrors(errors, "/api/cron/monthly-summary");
   }
 
   return {

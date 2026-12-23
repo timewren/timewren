@@ -96,8 +96,8 @@ export function AluntaMappingForm({
   const createMutation = trpc.aluntaKlippekort.createMapping.useMutation({
     onSuccess: () => {
       toast.success(t("aluntaMapping.form.created"));
-      utils.aluntaKlippekort.getMappingForClient.invalidate({ clientId });
-      utils.aluntaKlippekort.listMappings.invalidate();
+      void utils.aluntaKlippekort.getMappingForClient.invalidate({ clientId });
+      void utils.aluntaKlippekort.listMappings.invalidate();
       onOpenChange(false);
     },
     onError: (error) => {
@@ -110,8 +110,8 @@ export function AluntaMappingForm({
   const updateMutation = trpc.aluntaKlippekort.updateMapping.useMutation({
     onSuccess: () => {
       toast.success(t("aluntaMapping.form.updated"));
-      utils.aluntaKlippekort.getMappingForClient.invalidate({ clientId });
-      utils.aluntaKlippekort.listMappings.invalidate();
+      void utils.aluntaKlippekort.getMappingForClient.invalidate({ clientId });
+      void utils.aluntaKlippekort.listMappings.invalidate();
       onOpenChange(false);
     },
     onError: (error) => {

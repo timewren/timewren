@@ -22,6 +22,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui";
 import { ProjectSelect } from "@/components/ui/ProjectSelect";
 import { useFocusTrap } from "@/hooks/useFocusTrap";
+import { useProjectListSummary } from "@/hooks/useProjectListSummary";
 import { toIntlLocale } from "@/i18n/format-locale";
 import { useActiveOrganization, useSession } from "@/lib/auth-client";
 import {
@@ -132,7 +133,7 @@ export function DayReviewDrawer({
     { date, useAI, activity: activity.length > 0 ? activity : undefined },
     { enabled: isOpen, staleTime: 30_000 },
   );
-  const { data: projects } = trpc.projects.list.useQuery(undefined, {
+  const { data: projects } = useProjectListSummary({
     enabled: isOpen,
   });
   const createEntry = trpc.time.create.useMutation();
@@ -462,7 +463,7 @@ export function DayReviewDrawer({
                     >
                       {t("confidence", { value: s.confidence })}
                     </span>
-                    <span className="tabular-nums text-gray-600 dark:text-gray-400">
+                    <span className="text-gray-600 dark:text-gray-400">
                       {timeFmt.format(new Date(s.start))}–
                       {timeFmt.format(new Date(s.end))} ·{" "}
                       {t("hours", { hours: s.hours })}

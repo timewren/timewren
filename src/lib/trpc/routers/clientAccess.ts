@@ -1,5 +1,6 @@
 import { TRPCError } from "@trpc/server";
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray, isNull, or, type SQL } from "drizzle-orm";
+import type { PgColumn } from "drizzle-orm/pg-core";
 import { z } from "zod";
 import { tr } from "@/i18n/server-text";
 import type { db as dbType } from "@/lib/db";
@@ -66,6 +67,22 @@ export async function getAccessibleClientIds(
     columns: { clientId: true },
   });
   return memberEntries.map((e: { clientId: string }) => e.clientId);
+}
+
+/**
+ * Kundebegrænsningen som WHERE-led til lister og ejerskabsfiltre. Rækker uden
+ * kunde (interne) er ikke begrænset. `undefined` = ingen begrænsning.
+ */
+export async function accessibleClientsFilter(
+  db: Pick<typeof dbType, "query">,
+  userId: string,
+  orgId: string | null,
+  clientColumn: PgColumn,
+): Promise<SQL | undefined> {
+  if (!orgId) return undefined;
+  const accessible = await getAccessibleClientIds(db, userId, orgId);
+  if (accessible === null) return undefined;
+  return or(isNull(clientColumn), inArray(clientColumn, accessible));
 }
 
 export const clientAccessRouter = router({

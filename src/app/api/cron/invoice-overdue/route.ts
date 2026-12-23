@@ -3,7 +3,13 @@ import { withCronLogging } from "@/lib/cron/log-cron-run";
 import { db } from "@/lib/db";
 import { invoices } from "@/lib/db/schema";
 import { sendNotification } from "@/lib/notifications";
+import { channelFailures } from "@/lib/notifications/failures";
 import { copenhagenDayStart, copenhagenToday } from "@/lib/time/copenhagen";
+import {
+  type CronFailure,
+  captureCronErrors,
+  cronFailure,
+} from "@/lib/utils/sentry";
 import { emitWebhookEvent } from "@/lib/webhooks/events";
 
 // Automatisk overdue-status (#201): sendte fakturaer med overskredet
@@ -41,6 +47,7 @@ export const GET = withCronLogging("invoice-overdue", async (_request) => {
       dueDate: invoices.dueDate,
     });
 
+  const errors: CronFailure[] = [];
   // Webhooks pr. faktura + én notifikation pr. bruger (ikke pr. faktura)
   const byUser = new Map<string, typeof marked>();
   for (const inv of marked) {
@@ -57,10 +64,12 @@ export const GET = withCronLogging("invoice-overdue", async (_request) => {
     byUser.set(inv.userId, list);
   }
 
+  // Fakturaer, hvis ejer ikke fik (hele) beskeden.
+  let unnotified = 0;
   for (const [userId, list] of byUser) {
     try {
       const numbers = list.map((i) => i.invoiceNumber).join(", ");
-      await sendNotification({
+      const results = await sendNotification({
         type: "overdue_alert",
         userId,
         i18n: {
@@ -69,8 +78,13 @@ export const GET = withCronLogging("invoice-overdue", async (_request) => {
         },
         url: "/dashboard/invoices?status=overdue",
       });
+      const lost = channelFailures(userId, results, "Notifikation om forfald");
+      if (lost.length > 0) unnotified += list.length;
+      errors.push(...lost);
     } catch (err) {
       console.error("[Invoice Overdue] Notifikation fejlede:", err);
+      unnotified += list.length;
+      errors.push(cronFailure(userId, err, "Notifikation om forfald"));
     }
   }
 
@@ -80,9 +94,15 @@ export const GET = withCronLogging("invoice-overdue", async (_request) => {
     );
   }
 
+  captureCronErrors(errors, "/api/cron/invoice-overdue");
+
   return {
     itemsProcessed: marked.length,
-    itemsSucceeded: marked.length,
-    metadata: { usersNotified: byUser.size },
+    itemsSucceeded: marked.length - unnotified,
+    itemsFailed: unnotified,
+    metadata: {
+      usersNotified: byUser.size,
+      ...(errors.length > 0 && { errors }),
+    },
   };
 });

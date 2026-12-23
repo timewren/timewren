@@ -1,8 +1,10 @@
 import { and, desc, eq, isNull, or } from "drizzle-orm";
 import { z } from "zod";
 import { st, tr } from "@/i18n/server-text";
+import type { db as DbType } from "@/lib/db";
 import { clients, projects, timerTemplates } from "@/lib/db/schema";
 import { protectedProcedure, router } from "../trpc";
+import { assertClientAccess, getAccessibleClientIds } from "./clientAccess";
 
 const timerTemplateInput = z.object({
   name: z.string().min(1, { error: () => st("zod.nameRequired") }),
@@ -28,6 +30,25 @@ function ownTemplate(userId: string, orgId: string | null) {
         )
       : undefined,
   );
+}
+
+/** Må medlemmet se skabelonens kunde, direkte og via projektet? */
+async function templateClientFilter(
+  db: typeof DbType,
+  userId: string,
+  orgId: string | null,
+) {
+  const accessible = orgId
+    ? await getAccessibleClientIds(db, userId, orgId)
+    : null;
+  return (template: {
+    clientId: string | null;
+    project: { clientId: string | null } | null;
+  }) =>
+    accessible === null ||
+    [template.clientId, template.project?.clientId].every(
+      (id) => !id || accessible.includes(id),
+    );
 }
 
 export const timerTemplatesRouter = router({
@@ -65,7 +86,9 @@ export const timerTemplatesRouter = router({
         },
       });
 
-      return templates;
+      return templates.filter(
+        await templateClientFilter(ctx.db, userId, ctx.orgId),
+      );
     }),
 
   // Get template by ID
@@ -89,7 +112,8 @@ export const timerTemplatesRouter = router({
         },
       });
 
-      if (!template) {
+      const visible = await templateClientFilter(ctx.db, userId, ctx.orgId);
+      if (!template || !visible(template)) {
         throw new Error(await tr("serverErrors", "common.templateNotFound"));
       }
 
@@ -115,6 +139,7 @@ export const timerTemplatesRouter = router({
         if (!project) {
           throw new Error(await tr("serverErrors", "common.projectNotFound"));
         }
+        await assertClientAccess(ctx.db, userId, ctx.orgId, project.clientId);
       }
 
       // Verify client belongs to user if provided
@@ -130,6 +155,7 @@ export const timerTemplatesRouter = router({
         if (!client) {
           throw new Error(await tr("serverErrors", "common.clientNotFound"));
         }
+        await assertClientAccess(ctx.db, userId, ctx.orgId, client.id);
       }
 
       const [newTemplate] = await ctx.db
@@ -184,6 +210,7 @@ export const timerTemplatesRouter = router({
         if (!project) {
           throw new Error(await tr("serverErrors", "common.projectNotFound"));
         }
+        await assertClientAccess(ctx.db, userId, ctx.orgId, project.clientId);
       }
 
       // Verify client belongs to user if provided
@@ -199,6 +226,7 @@ export const timerTemplatesRouter = router({
         if (!client) {
           throw new Error(await tr("serverErrors", "common.clientNotFound"));
         }
+        await assertClientAccess(ctx.db, userId, ctx.orgId, client.id);
       }
 
       const [updatedTemplate] = await ctx.db

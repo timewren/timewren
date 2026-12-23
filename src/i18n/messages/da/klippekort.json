@@ -70,6 +70,7 @@
   },
   "list": {
     "tabs": {
+      "label": "Filtrer klippekort",
       "all": "Alle",
       "active": "Aktive",
       "low-balance": "Lav saldo",
@@ -96,7 +97,7 @@
     "shortcut": "Tastaturgenvej: N",
     "createShort": "Klippekort",
     "create": "Opret klippekort",
-    "loadError": "Kunne ikke indlæse klippekort. Prøv igen.",
+    "loadError": "Klippekortene kunne ikke hentes",
     "retry": "Prøv igen",
     "statActive": "Aktive klippekort",
     "statValue": "Total restværdi",
@@ -149,7 +150,8 @@
       "sendFailed": "Klippekortet er fornyet, men fakturaen kunne ikke sendes.",
       "openInvoice": "Åbn fakturaen og prøv igen",
       "approveAndSend": "Godkend og gennemgå afsendelse"
-    }
+    },
+    "sortLabel": "Sortér klippekort"
   },
   "usagePdf": {
     "date": "Dato",
@@ -284,8 +286,8 @@
     "editSubtitle": "Opdater klippekort oplysninger",
     "fromTemplate": "Fra skabelon (valgfri)",
     "chooseTemplate": "Vælg skabelon...",
-    "templateOption": "{name} ({hours}t)",
-    "templateOptionRate": "{name} ({hours}t, {rate} kr/t)",
+    "templateOption": "{name} ({hours} t)",
+    "templateOptionRate": "{name} ({hours} t, {rate} kr/t)",
     "deleteTemplateSelected": "Slet valgte skabelon",
     "templateHint": "Vælg en skabelon for at udfylde timer, pris og klipstørrelse automatisk.",
     "deleteTemplateTitle": "Slet skabelon",
@@ -310,7 +312,7 @@
     "totalPackagePrice": "Total pakkepris",
     "calculatedRate": "Beregnet timepris",
     "formula": "{hours} timer x {rate} kr/time = {total} kr",
-    "usedLeft": "Brugt: {used}t | Tilbage: {left}t",
+    "usedLeft": "Brugt: {used} t | Tilbage: {left} t",
     "usedWarning": "<b>Bemærk:</b> Dette klippekort har {used} timer brugt. Når du ændrer total timer, vil de resterende timer blive genberegnet automatisk.",
     "settings": "Indstillinger",
     "clipSize": "Klipstørrelse",

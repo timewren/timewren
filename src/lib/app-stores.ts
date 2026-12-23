@@ -8,12 +8,13 @@
  * and shows "coming soon" instead, plus the APK (`apkUrl`) where a brand has
  * one.
  *
+ * `extensionUrl` is the brand's browser extension in the Chrome Web Store. A
+ * brand without a listing has none, and must never be sent to another brand's
+ * (#1302).
+ *
  * App Store URLs have no country segment (/us/), so Apple sends visitors to
  * their own store.
  */
-export const EXTENSION_URL =
-  "https://chromewebstore.google.com/detail/omfnfamlmdfaobhcphdfhcnihcllekof";
-
 export type StoreBrand = "timetrack" | "timewren";
 
 interface StoreApp {
@@ -28,6 +29,8 @@ interface StoreApp {
    * Play listing is not public.
    */
   apkUrl?: string;
+  /** The Chrome Web Store listing of the browser extension, once there is one. */
+  extensionUrl?: string;
 }
 
 export const STORE_APPS: Record<StoreBrand, StoreApp> = {
@@ -35,6 +38,8 @@ export const STORE_APPS: Record<StoreBrand, StoreApp> = {
     appStoreId: "6812371822",
     playPackage: "dk.mahoje.timetrack",
     playLive: true,
+    extensionUrl:
+      "https://chromewebstore.google.com/detail/omfnfamlmdfaobhcphdfhcnihcllekof",
   },
   timewren: {
     appStoreId: "6832757501",
@@ -44,6 +49,16 @@ export const STORE_APPS: Record<StoreBrand, StoreApp> = {
       "https://github.com/mahope/timetrack-releases/releases/download/timewren-android-v1.0.2/TimeWren_1.0.2_android.apk",
   },
 };
+
+/** Build-and-load guide for a brand whose extension is in no store yet. */
+export const EXTENSION_GUIDE_URL =
+  "https://timewren.com/docs/apps/browser-extension";
+
+/** The extension's store listing, or undefined when the brand has none. */
+export function extensionStoreUrl(brand: string): string | undefined {
+  return STORE_APPS[brand === "timetrack" ? "timetrack" : "timewren"]
+    .extensionUrl;
+}
 
 export function appStoreUrl(brand: StoreBrand): string {
   return `https://apps.apple.com/app/id${STORE_APPS[brand].appStoreId}`;

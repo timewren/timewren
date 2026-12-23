@@ -2,6 +2,9 @@ import { toIntlLocale } from "@/i18n/format-locale";
 import { resolveSharedLocale, sharedT } from "@/i18n/shared-text";
 import { withDemoCurrency } from "@/lib/demo/currency-messages";
 import { activeDemoCurrency } from "@/lib/demo/demo-mode";
+import { roundMoney } from "@/lib/money";
+
+export { roundMoney };
 
 /**
  * Centralized formatting utilities for TimeTrack
@@ -69,6 +72,22 @@ export function parseLocalDateStr(dateStr: string): Date {
   return new Date(year, month - 1, day);
 }
 
+/**
+ * Decimaltimer til tekst: "7,5" på dansk og "7.5" på engelsk, uden enhed.
+ * Til saldi og totaler. Varigheder skrives med `formatDuration`. Værdier til
+ * talfelter, API'et og eksporter skal beholde punktum og bruger den ikke.
+ */
+export function formatDecimalHours(
+  hours: number | string | null | undefined,
+  options: { decimals?: number; locale?: LocaleArg } = {},
+): string {
+  const value = Number(hours ?? 0);
+  return new Intl.NumberFormat(intl(options.locale), {
+    maximumFractionDigits: options.decimals ?? 2,
+    signDisplay: "negative",
+  }).format(Number.isFinite(value) ? value : 0);
+}
+
 /** "2 t 15 min" / "45 min" / "0 min" (enheder kan gives pr. sprog) */
 export function formatDuration(
   hours: number,
@@ -80,6 +99,26 @@ export function formatDuration(
   if (h === 0) return `${m} ${units.min}`;
   if (m === 0) return `${h} ${units.h}`;
   return `${h} ${units.h} ${m} ${units.min}`;
+}
+
+/** Saldo eller total med enhed: "7,5 t". */
+export function formatHours(
+  hours: number | string | null | undefined,
+  locale?: LocaleArg,
+): string {
+  const unit = sharedT("sharedFormat", "shortHourSuffix", undefined, locale);
+  return `${formatDecimalHours(hours, { locale })} ${unit}`;
+}
+
+/** Varigheden af én registrering med sprogets enheder: "2 t 15 min". */
+export function formatEntryDuration(
+  hours: number | string | null | undefined,
+  locale?: LocaleArg,
+): string {
+  return formatDuration(Number(hours ?? 0) || 0, {
+    h: sharedT("sharedFormat", "shortHourSuffix", undefined, locale),
+    min: "min",
+  });
 }
 
 /**
@@ -172,17 +211,6 @@ export function formatTimeShort(
   return formatTime(hours, {
     suffix: sharedT("sharedFormat", "shortHourSuffix", undefined, locale),
   });
-}
-
-/**
- * Round a monetary amount to 2 decimals (nearest øre). Use this after any
- * multiplication/accumulation that produces fractional DKK before writing
- * to the DB or displaying to the user.
- *
- * Example: `roundMoney(0.1 + 0.2)` → `0.3` (not `0.30000000000000004`).
- */
-export function roundMoney(amount: number): number {
-  return Math.round(amount * 100) / 100;
 }
 
 /**

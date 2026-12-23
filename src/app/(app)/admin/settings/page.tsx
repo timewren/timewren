@@ -179,7 +179,7 @@ function SupportSettingsSection() {
 
   const createInbox = trpc.admin.createInbox.useMutation({
     onSuccess: () => {
-      utils.admin.getInboxes.invalidate();
+      void utils.admin.getInboxes.invalidate();
       setShowNewInbox(false);
       setNewEmail("");
       setNewName("");
@@ -192,7 +192,7 @@ function SupportSettingsSection() {
 
   const updateInbox = trpc.admin.updateInbox.useMutation({
     onSuccess: () => {
-      utils.admin.getInboxes.invalidate();
+      void utils.admin.getInboxes.invalidate();
       setEditingId(null);
       toast.success(t("support.inboxUpdated"));
     },
@@ -201,7 +201,7 @@ function SupportSettingsSection() {
 
   const deleteInbox = trpc.admin.deleteInbox.useMutation({
     onSuccess: () => {
-      utils.admin.getInboxes.invalidate();
+      void utils.admin.getInboxes.invalidate();
       toast.success(t("support.inboxDeleted"));
     },
     onError: (err) => toast.error(err.message),
@@ -209,7 +209,7 @@ function SupportSettingsSection() {
 
   const updateSignature = trpc.admin.updateSignature.useMutation({
     onSuccess: () => {
-      utils.admin.getSignature.invalidate();
+      void utils.admin.getSignature.invalidate();
       toast.success(t("support.signatureSaved"));
     },
     onError: (err) => toast.error(err.message),
@@ -505,7 +505,7 @@ function FeatureFlagsSection() {
   const toggleMutation = trpc.admin.toggleFeatureFlag.useMutation({
     onSuccess: (result) => {
       toast.success(result.message);
-      utils.admin.getFeatureFlags.invalidate();
+      void utils.admin.getFeatureFlags.invalidate();
     },
     onError: (error) => toast.error(error.message),
   });
@@ -593,7 +593,7 @@ function ChangelogSection() {
 
   const createChangelog = trpc.admin.createChangelog.useMutation({
     onSuccess: () => {
-      utils.admin.listChangelogs.invalidate();
+      void utils.admin.listChangelogs.invalidate();
       setVersion("");
       setTitle("");
       setContent("");
@@ -605,7 +605,7 @@ function ChangelogSection() {
 
   const deleteChangelog = trpc.admin.deleteChangelog.useMutation({
     onSuccess: () => {
-      utils.admin.listChangelogs.invalidate();
+      void utils.admin.listChangelogs.invalidate();
       toast.success(t("changelog.deleted"));
     },
     onError: (err) => toast.error(err.message),
@@ -808,7 +808,7 @@ export default function AdminSettingsPage() {
 
   const updateSettings = trpc.admin.updateNotificationSettings.useMutation({
     onSuccess: () => {
-      utils.admin.getNotificationSettings.invalidate();
+      void utils.admin.getNotificationSettings.invalidate();
       setWebhookInput("");
       setRemoveWebhook(false);
       toast.success(t("notifications.saved"));

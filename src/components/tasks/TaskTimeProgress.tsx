@@ -56,7 +56,7 @@ export function TaskTimeChip({
   const tone =
     p.status && p.trackedMinutes > 0
       ? TASK_PROGRESS_TONES[p.status].text
-      : "text-gray-500 dark:text-gray-400";
+      : "text-gray-600 dark:text-gray-300";
   const label =
     p.estimatedMinutes === null
       ? format(p.trackedMinutes)
@@ -66,7 +66,7 @@ export function TaskTimeChip({
 
   return (
     <span
-      className={`shrink-0 flex items-center gap-0.5 text-[10px] font-medium tabular-nums ${tone}`}
+      className={`shrink-0 flex items-center gap-0.5 text-xs font-medium tabular-nums ${tone}`}
       title={beskriv(
         t,
         format,
@@ -116,9 +116,7 @@ export function TaskTimeProgressCell({
   const format = useFormatMinutes();
   const p = getTaskTimeProgress(trackedMinutes, estimatedMinutes);
   if (p.status === null || p.percentage === null) {
-    return (
-      <span className="text-[11px] text-gray-400 dark:text-gray-500">–</span>
-    );
+    return <span className="text-[11px] text-tt-graa">–</span>;
   }
   return (
     <span

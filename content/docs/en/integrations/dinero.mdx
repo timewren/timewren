@@ -22,6 +22,8 @@ The same invoice is never exported twice at once. If you click twice, or retry w
 
 If Dinero does not answer while the email is being sent, or TimeWren is interrupted in the middle of it, TimeWren cannot tell whether the client received the invoice. The invoice page then shows a warning, and the invoice cannot be sent again from TimeWren until you have checked the email status in Dinero and marked whether it was sent.
 
+If Dinero does not answer while the invoice is being created, export it again: TimeWren looks for the draft from the first attempt and uses it. If the invoice has changed since, delete the draft in Dinero first.
+
 If you delete the invoice in Dinero, automatic status sync releases the link in TimeWren, but only when the connected Dinero organization is provably the one the invoice was exported to: TimeWren recorded the organization at the export, or, for an invoice exported before that, the client has not changed since the day before the export and the client's contact still exists in the connected organization. Otherwise TimeWren keeps the link. A draft without a link can be exported again.
 
 ## Server setup

@@ -1,6 +1,7 @@
-import { eq } from "drizzle-orm";
+import { and, eq, isNotNull, notInArray, or, sql } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { Webhook } from "svix";
+import { claimWebhookEvent } from "@/lib/billing/webhook-claim";
 import { db } from "@/lib/db";
 import {
   emailEvents,
@@ -10,6 +11,7 @@ import {
   sentEmails,
   supportInboxes as supportInboxesTable,
   users,
+  webhookEvents,
 } from "@/lib/db/schema";
 import {
   extractInboundEmailId,
@@ -74,7 +76,57 @@ function matchesPattern(pattern: string, email: string): boolean {
   return false;
 }
 
+async function finishClaim(
+  eventId: string,
+  status: "success" | "error",
+  errorMessage: string | null = null,
+) {
+  await db
+    .update(webhookEvents)
+    .set({ status, errorMessage, processedAt: new Date() })
+    .where(eq(webhookEvents.eventId, eventId));
+}
+
+/** Så længe venter vi på mailens tekst, før opgaven laves uden den. */
+const BODY_WAIT_MS = 60 * 60 * 1000;
+
+/**
+ * Mailens tekst, når webhooken ikke har den med. Kan den ikke hentes, kastes
+ * fejlen, så Resend leverer igen lidt efter; er mailen over en time gammel,
+ * er en opgave uden tekst bedre end ingen opgave.
+ */
+async function fetchBody(
+  data: ResendInboundEmail,
+): Promise<{ html?: string; text?: string }> {
+  const { email_id, html, text, created_at } = data;
+  if (html || text) return { html, text };
+  try {
+    const { data: full, error } = await Promise.race([
+      getResend().emails.receiving.get(email_id),
+      new Promise<never>((_, reject) =>
+        setTimeout(
+          () => reject(new Error("resend body fetch timeout")),
+          10_000,
+        ),
+      ),
+    ]);
+    // SDK'en kaster ikke; en fejl står i svaret.
+    if (error || !full) {
+      throw new Error(`resend body fetch failed: ${error?.message ?? "empty"}`);
+    }
+    return { html: full.html || undefined, text: full.text || undefined };
+  } catch (error) {
+    const age = Date.now() - Date.parse(created_at ?? "");
+    if (!(age > BODY_WAIT_MS)) throw error;
+    console.warn(
+      `[Resend Webhook] No body for ${email_id} after an hour; going on without it`,
+    );
+    return {};
+  }
+}
+
 export async function POST(request: Request) {
+  let claimedEventId: string | null = null;
   try {
     const payload = await request.text();
     const webhookSecret = process.env.RESEND_WEBHOOK_SECRET;
@@ -122,6 +174,34 @@ export async function POST(request: Request) {
 
     console.warn(`[Resend Webhook] Received event: ${event.type}`);
 
+    // Kravet udelukker to samtidige leveringer og slipper en ny levering
+    // igennem, når den forrige fejlede. Indgående mail kræves på mailens eget
+    // id, så to endpoints ikke giver to opgaver.
+    claimedEventId =
+      event.type === "email.received"
+        ? `resend-inbound:${event.data.email_id}`
+        : `resend:${svixId}`;
+    const claimed = await claimWebhookEvent(db, {
+      id: claimedEventId,
+      type: event.type,
+      source: "resend",
+    });
+    if (!claimed) {
+      const row = await db.query.webhookEvents.findFirst({
+        where: eq(webhookEvents.eventId, claimedEventId),
+        columns: { status: true },
+      });
+      // Udfaldet er ukendt, mens den anden levering kører: prøv igen senere.
+      const pending = row?.status === "processing";
+      claimedEventId = null;
+      return pending
+        ? NextResponse.json(
+            { error: "Event is being processed" },
+            { status: 409 },
+          )
+        : NextResponse.json({ received: true, duplicate: true });
+    }
+
     switch (event.type) {
       case "email.received":
         await handleInboundEmail(event.data);
@@ -151,9 +231,20 @@ export async function POST(request: Request) {
         console.warn(`[Resend Webhook] Unhandled event: ${event.type}`);
     }
 
+    await finishClaim(claimedEventId, "success");
     return NextResponse.json({ received: true });
   } catch (error) {
     console.error("[Resend Webhook] Error:", error);
+    // 500 nedenfor får Resend til at levere igen; kravet skal kunne tages.
+    if (claimedEventId) {
+      await finishClaim(
+        claimedEventId,
+        "error",
+        error instanceof Error ? error.message : "Unknown error",
+      ).catch((err) =>
+        console.error("[Resend Webhook] Failed to record error:", err),
+      );
+    }
     captureRouteError(error, {
       route: "/api/webhooks/resend",
       type: "webhook",
@@ -168,9 +259,16 @@ export async function POST(request: Request) {
 async function handleInboundEmail(data: ResendInboundEmail) {
   const { email_id, from, to, subject, html, text, attachments } = data;
 
-  // Idempotency check
+  // Mails behandlet, før kravet i POST fandtes. En fejlet opgave eller
+  // supportmail er ikke behandlet.
   const existing = await db.query.emailForwardingLogs.findFirst({
-    where: eq(emailForwardingLogs.resendEmailId, email_id),
+    where: and(
+      eq(emailForwardingLogs.resendEmailId, email_id),
+      or(
+        notInArray(emailForwardingLogs.status, ["failed", "task_failed"]),
+        isNotNull(emailForwardingLogs.ruleId),
+      ),
+    ),
   });
 
   if (existing) {
@@ -192,30 +290,7 @@ async function handleInboundEmail(data: ResendInboundEmail) {
         );
 
         try {
-          // Fetch full email body if not included
-          let emailHtml = html;
-          let emailText = text;
-          if (!emailHtml && !emailText) {
-            try {
-              const resend = getResend();
-              const fullEmail = await Promise.race([
-                resend.emails.receiving.get(email_id),
-                new Promise<never>((_, reject) =>
-                  setTimeout(
-                    () => reject(new Error("resend body fetch timeout")),
-                    10_000,
-                  ),
-                ),
-              ]);
-              emailHtml = fullEmail.data?.html || undefined;
-              emailText = fullEmail.data?.text || undefined;
-            } catch (fetchErr) {
-              console.warn(
-                `[Resend Webhook] Could not fetch email body for ${email_id}:`,
-                fetchErr,
-              );
-            }
-          }
+          const body = await fetchBody(data);
 
           await processSupportEmail(
             inbox.id,
@@ -224,8 +299,8 @@ async function handleInboundEmail(data: ResendInboundEmail) {
               fromName: from.match(/^([^<]+)</)?.[1]?.trim() || from,
               subject: subject || "Ingen emne",
               messageId: data.message_id || email_id,
-              html: emailHtml,
-              text: emailText,
+              html: body.html,
+              text: body.text,
               inReplyTo: (data as unknown as Record<string, unknown>)
                 .in_reply_to as string | undefined,
             },
@@ -260,6 +335,7 @@ async function handleInboundEmail(data: ResendInboundEmail) {
               error instanceof Error ? error.message : "Unknown error",
             receivedAt: new Date(),
           });
+          throw error; // POST svarer 500, så mailen leveres igen
         }
         return; // Handled by support inbox
       }
@@ -272,31 +348,15 @@ async function handleInboundEmail(data: ResendInboundEmail) {
     console.warn(`[Resend Webhook] Task email detected: ${taskAddress}`);
 
     try {
-      // Resend webhook payload may not include body — fetch full email
-      let textBody = text || "";
-      let htmlBody = html;
-
-      if (!textBody && !htmlBody) {
-        try {
-          const resend = getResend();
-          const fullEmail = await resend.emails.receiving.get(email_id);
-          textBody = fullEmail.data?.text || "";
-          htmlBody = fullEmail.data?.html || undefined;
-        } catch (fetchError) {
-          console.warn(
-            `[Resend Webhook] Could not fetch email body for ${email_id}:`,
-            fetchError,
-          );
-        }
-      }
+      const body = await fetchBody(data);
 
       const inboundEmail: InboundEmail = {
         from,
         to,
         subject,
         messageId: data.message_id || email_id,
-        textBody,
-        htmlBody,
+        textBody: body.text || "",
+        htmlBody: body.html,
         date: data.created_at || new Date().toISOString(),
         attachments,
       };
@@ -354,7 +414,7 @@ async function handleInboundEmail(data: ResendInboundEmail) {
         `[Resend Webhook] Task creation failed for ${taskAddress}:`,
         error,
       );
-      return;
+      throw error; // POST svarer 500, så mailen leveres igen
     }
   }
 
@@ -685,40 +745,34 @@ async function handleDeliveryEvent(
   const shortType = eventType.replace("email.", "");
   const occurredAt = createdAt ? new Date(createdAt) : new Date();
 
-  try {
-    // Insert event record
-    await db.insert(emailEvents).values({
-      resendEmailId,
-      eventType: shortType,
-      metadata: data,
-      occurredAt,
-    });
+  // Insert event record
+  await db.insert(emailEvents).values({
+    resendEmailId,
+    eventType: shortType,
+    metadata: data,
+    occurredAt,
+  });
 
-    // Update sentEmails status and timestamps
-    const statusUpdates: Record<string, unknown> = {
-      latestStatus: shortType,
-    };
+  // Tidspunktet gælder altid; status kun fra den nyeste hændelse, så en
+  // forsinket "delivered" ikke skjuler, at mailen siden kom retur.
+  const timestamps: Record<string, unknown> = {
+    delivered: { deliveredAt: occurredAt },
+    opened: { openedAt: occurredAt },
+    bounced: { bouncedAt: occurredAt },
+  };
+  await db
+    .update(sentEmails)
+    .set({
+      latestStatus: sql`CASE WHEN EXISTS (
+        SELECT 1 FROM ${emailEvents}
+        WHERE ${emailEvents.resendEmailId} = ${resendEmailId}
+          AND ${emailEvents.occurredAt} > ${occurredAt.toISOString()}::timestamp
+      ) THEN ${sentEmails.latestStatus} ELSE ${shortType} END`,
+      ...(timestamps[shortType] as Record<string, Date> | undefined),
+    })
+    .where(eq(sentEmails.resendEmailId, resendEmailId));
 
-    if (shortType === "delivered") {
-      statusUpdates.deliveredAt = occurredAt;
-    } else if (shortType === "opened") {
-      statusUpdates.openedAt = occurredAt;
-    } else if (shortType === "bounced") {
-      statusUpdates.bouncedAt = occurredAt;
-    }
-
-    await db
-      .update(sentEmails)
-      .set(statusUpdates)
-      .where(eq(sentEmails.resendEmailId, resendEmailId));
-
-    console.warn(
-      `[Resend Webhook] Tracked ${shortType} event for ${resendEmailId}`,
-    );
-  } catch (err) {
-    console.error(
-      `[Resend Webhook] Failed to persist ${shortType} event for ${resendEmailId}:`,
-      err,
-    );
-  }
+  console.warn(
+    `[Resend Webhook] Tracked ${shortType} event for ${resendEmailId}`,
+  );
 }

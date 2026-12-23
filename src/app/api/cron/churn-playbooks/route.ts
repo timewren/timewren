@@ -1,4 +1,5 @@
 import { and, eq, gte } from "drizzle-orm";
+import { sendChurnPlaybookMail } from "@/lib/admin/churn-playbook-mail";
 import { CHURN_PLAYBOOKS } from "@/lib/admin/churn-playbooks";
 import { calculateChurnRisk } from "@/lib/admin/churn-risk";
 import { isBillingEnabled } from "@/lib/billing/billing-enabled";
@@ -6,10 +7,15 @@ import { withCronLogging } from "@/lib/cron/log-cron-run";
 import { db } from "@/lib/db";
 import { churnPlaybookRuns } from "@/lib/db/schema";
 import { notifyAdmin } from "@/lib/notifications/admin";
+import {
+  type CronFailure,
+  captureCronErrors,
+  cronFailure,
+} from "@/lib/utils/sentry";
 
 // Churn-playbooks (#152): dagligt cron der evaluerer risiko-scoren mod
-// playbook-reglerne og udløser Discord-aktioner m. cooldown pr. bruger
-// pr. playbook. Kill-switch: CHURN_PLAYBOOKS_DISABLED=1.
+// playbook-reglerne og udløser Discord-aktioner (og evt. mail til kunden)
+// m. cooldown pr. bruger pr. playbook. Kill-switch: CHURN_PLAYBOOKS_DISABLED=1.
 // Schedule: dagligt 08:30 (cron-sidecar).
 
 export const GET = withCronLogging("churn-playbooks", async () => {
@@ -42,7 +48,10 @@ export const GET = withCronLogging("churn-playbooks", async () => {
   let triggered = 0;
   let failed = 0;
   let skippedCooldown = 0;
+  let mailed = 0;
+  let mailFailed = 0;
 
+  const errors: CronFailure[] = [];
   for (const user of atRisk) {
     for (const playbook of CHURN_PLAYBOOKS) {
       try {
@@ -61,27 +70,50 @@ export const GET = withCronLogging("churn-playbooks", async () => {
         });
         if (recent) {
           skippedCooldown++;
-          continue;
+        } else {
+          // Log FØRST (cooldown-vinduet skal holde selv hvis Discord
+          // fejler — hellere én mistet ping end daglig spam)
+          await db.insert(churnPlaybookRuns).values({
+            userId: user.userId,
+            playbookKey: playbook.key,
+            riskScore: user.riskScore,
+            reasons: user.reasons,
+          });
         }
 
-        // Log FØRST (cooldown-vinduet skal holde selv hvis Discord
-        // fejler — hellere én mistet ping end daglig spam)
-        await db.insert(churnPlaybookRuns).values({
-          userId: user.userId,
-          playbookKey: playbook.key,
-          riskScore: user.riskScore,
-          reasons: user.reasons,
-        });
+        // Mailen prøves ved hver kørsel, også i cooldown: en udsat eller
+        // fejlet mail må ikke vente, til prøven er udløbet. Den har sine egne
+        // værn mod gentagelser. En fejlet kundemail må aldrig koste pinget.
+        let mailNote = "";
+        let mailSent = false;
+        try {
+          mailSent = await sendChurnPlaybookMail(playbook, user, now);
+          if (mailSent) {
+            mailed++;
+            mailNote = " Mail er sendt til kunden.";
+          }
+        } catch (err) {
+          mailFailed++;
+          mailNote = " Mailen til kunden fejlede.";
+          console.error(
+            `[Churn Playbooks] mail ${playbook.key}/${user.userId} fejlede:`,
+            err instanceof Error ? err.message : err,
+          );
+        }
+
+        // I cooldown pinges kun, når den udsatte mail nu er sendt
+        if (recent && !mailSent) continue;
 
         await notifyAdmin("churn_risk", {
           userName: user.name,
           userEmail: user.email,
           userId: user.userId,
-          reason: `[${playbook.label}] ${playbook.message(user)}`,
+          reason: `[${playbook.label}] ${playbook.message(user)}${mailNote}`,
         });
-        triggered++;
+        if (!recent) triggered++;
       } catch (err) {
         failed++;
+        errors.push(cronFailure(user.userId, err));
         console.error(
           `[Churn Playbooks] ${playbook.key}/${user.userId} fejlede:`,
           err instanceof Error ? err.message : err,
@@ -90,10 +122,18 @@ export const GET = withCronLogging("churn-playbooks", async () => {
     }
   }
 
+  captureCronErrors(errors, "/api/cron/churn-playbooks");
+
   return {
     itemsProcessed: triggered + failed,
     itemsSucceeded: triggered,
     itemsFailed: failed,
-    metadata: { atRiskUsers: atRisk.length, skippedCooldown },
+    metadata: {
+      atRiskUsers: atRisk.length,
+      skippedCooldown,
+      mailed,
+      mailFailed,
+      ...(errors.length > 0 && { errors }),
+    },
   };
 });

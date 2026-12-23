@@ -265,6 +265,7 @@ function invoiceRow(over: Record<string, unknown> = {}) {
 function updateDb(invoice: Record<string, unknown>, maxNum = 41) {
   const sets: Record<string, unknown>[] = [];
   const { tx, executed } = numberingTx(maxNum);
+  let row = invoice;
   const db = {
     query: {
       invoices: { findFirst: async () => invoice },
@@ -283,6 +284,13 @@ function updateDb(invoice: Record<string, unknown>, maxNum = 41) {
     transaction: async (fn: (t: unknown) => Promise<unknown>) =>
       fn({
         ...tx,
+        // storeIssuedValues: afsender og skabelon ved udstedelsen
+        query: {
+          users: { findFirst: async () => undefined },
+          companyProfiles: { findFirst: async () => ({ vatRegistered: true }) },
+          invoiceTemplates: { findFirst: async () => undefined },
+          organizations: { findFirst: async () => undefined },
+        },
         // lockInvoiceStatus (#1110): rækkelåsen læser den aktuelle status
         select: () => ({
           from: () => ({
@@ -301,9 +309,10 @@ function updateDb(invoice: Record<string, unknown>, maxNum = 41) {
           set: (values: Record<string, unknown>) => ({
             where: () => {
               sets.push(values);
+              row = { ...row, ...values };
               // ensureRealInvoiceNumber awaiter uden .returning()
               return Object.assign(Promise.resolve(), {
-                returning: async () => [{ ...invoice, ...values }],
+                returning: async () => [row],
               });
             },
           }),
@@ -331,6 +340,11 @@ describe("invoices.update — statemaskinen", () => {
     expect(sets).toEqual([
       expect.objectContaining({ invoiceNumber: "INV-042" }),
       expect.objectContaining({ status: "sent" }),
+      expect.objectContaining({
+        issuedVatRate: "25.00",
+        issuedCurrency: "DKK",
+        issuedVatRegistered: true,
+      }),
     ]);
     expect(result.status).toBe("sent");
     expect(emitWebhookEvent).toHaveBeenCalledWith(
@@ -476,7 +490,7 @@ describe("fakturaskrivninger kræver skriveadgang til faktura-modulet", () => {
 
     await updateInvoice(db, { status: "sent" });
 
-    expect(sets.at(-1)).toMatchObject({ status: "sent" });
+    expect(sets).toContainEqual(expect.objectContaining({ status: "sent" }));
   });
 
   it("afviser kaldet uden et brugbart abonnement (Cloud uændret)", async () => {
@@ -526,7 +540,11 @@ function entryRow(over: Record<string, unknown> = {}) {
   };
 }
 
-function generateDb(entries: Record<string, unknown>[]) {
+function generateDb(
+  entries: Record<string, unknown>[],
+  clientRounding?: Record<string, unknown>,
+) {
+  const roundInvoiceHours = clientRounding !== undefined;
   const inserts: { table: unknown; values: unknown }[] = [];
   const marked: Record<string, unknown>[] = [];
   const db = {
@@ -536,15 +554,34 @@ function generateDb(entries: Record<string, unknown>[]) {
           id: CLIENT_ID,
           name: "Testkunde ApS",
           paymentTermsDays: 14,
+          roundInvoiceHours,
         }),
       },
       timeEntries: { findMany: async () => entries },
       // Ikke den første faktura: milepæls-mailen er ikke emnet her.
       invoices: { findMany: async () => [{ id: "old" }] },
     },
+    // Afrundingsreglerne pr. post (withInvoiceHours)
+    select: () => {
+      const rows = entries.map((e) => ({
+        id: e.id,
+        project: null,
+        client: clientRounding,
+        user: null,
+      }));
+      const chain = {
+        from: () => chain,
+        leftJoin: () => chain,
+        where: async () => rows,
+      };
+      return chain;
+    },
     transaction: async (fn: (t: unknown) => Promise<unknown>) =>
       fn({
-        query: { invoiceTemplates: { findFirst: async () => undefined } },
+        query: {
+          invoiceTemplates: { findFirst: async () => undefined },
+          timeEntries: { findMany: async () => entries },
+        },
         insert: (table: unknown) => ({
           values: (values: unknown) => ({
             returning: async () => {
@@ -620,6 +657,73 @@ describe("invoices.generateFromTimeEntries — beløbet", () => {
     expect(inserts.map((i) => i.table)).toEqual([invoices, invoiceLines]);
     // Posterne markeres faktureret, så de ikke kan faktureres igen.
     expect(marked).toEqual([{ isBilled: true, invoiceId: INVOICE_ID }]);
+  });
+
+  it('"Brug afrunding på fakturaer" (15 min op) gælder linjens timer og beløb, ikke de registrerede minutter', async () => {
+    const { db, marked } = generateDb(
+      [
+        entryRow({ hours: "0.33", billableRate: "800.00" }),
+        entryRow({
+          id: ENTRY_2,
+          hours: "1.12",
+          billableRate: "800.00",
+          date: new Date("2026-10-02T00:00:00Z"),
+        }),
+      ],
+      { roundingEnabled: true, roundingMinutes: 15, roundingMethod: "up" },
+    );
+
+    const result = await generate(db, [ENTRY_1, ENTRY_2]);
+
+    // 0,33 t → 0,5 t og 1,12 t → 1,25 t: (0,5 + 1,25) × 800 = 1.400
+    expect(result.lines.map((l) => l.quantity)).toEqual(["0.50", "1.25"]);
+    expect(result.lines.map((l) => l.amount)).toEqual(["400.00", "1000.00"]);
+    expect(result.totalAmount).toBe(1400);
+    // De registrerede minutter røres ikke: posterne får kun faktureret-status
+    expect(marked).toEqual([{ isBilled: true, invoiceId: INVOICE_ID }]);
+  });
+
+  it("dialogens oversigt og kladden giver samme beløb (linjer afrundet til øre)", async () => {
+    // 3 × 0,25 t × 100,01 kr. = 75,0075 urundet, men hver linje er 25,00
+    const rows = [ENTRY_1, ENTRY_2, "55555555-5555-4555-8555-555555555555"].map(
+      (id, i) =>
+        entryRow({
+          id,
+          hours: "0.20",
+          billableRate: "100.01",
+          date: new Date(`2026-10-0${i + 1}T00:00:00Z`),
+          client: {
+            id: CLIENT_ID,
+            name: "Testkunde ApS",
+            roundInvoiceHours: true,
+          },
+        }),
+    );
+    const rounding = {
+      roundingEnabled: true,
+      roundingMinutes: 15,
+      roundingMethod: "up",
+    };
+    const { db } = generateDb(rows, rounding);
+    const [summary] = (await caller(db).getUninvoicedSummary()) as {
+      totalAmount: number;
+      totalHours: number;
+      registeredHours: number;
+    }[];
+    const draft = await generate(
+      generateDb(rows, rounding).db,
+      rows.map((r) => r.id as string),
+    );
+
+    expect(draft.lines.map((l) => l.amount)).toEqual([
+      "25.00",
+      "25.00",
+      "25.00",
+    ]);
+    expect(draft.totalAmount).toBe(75);
+    expect(summary.totalHours).toBe(0.75);
+    expect(summary.registeredHours).toBe(0.6);
+    expect(summary.totalAmount).toBe(draft.totalAmount);
   });
 
   it("regner en post uden sats som 0 i stedet for NaN", async () => {

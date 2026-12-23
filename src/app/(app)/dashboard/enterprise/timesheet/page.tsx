@@ -326,7 +326,7 @@ function RowMenu({
         aria-expanded={open}
         disabled={disabled}
         onClick={() => setOpen((o) => !o)}
-        className="rounded p-1 text-gray-400 opacity-100 transition-opacity hover:bg-gray-100 hover:text-gray-700 focus:opacity-100 disabled:opacity-40 sm:opacity-40 sm:group-hover:opacity-100 sm:hover:opacity-100 sm:focus:opacity-100 dark:hover:bg-gray-800 dark:hover:text-gray-200"
+        className="rounded p-1 text-tt-graa opacity-100 transition-opacity hover:bg-gray-100 hover:text-gray-700 focus:opacity-100 disabled:opacity-40 sm:opacity-40 sm:group-hover:opacity-100 sm:hover:opacity-100 sm:focus:opacity-100 dark:hover:bg-gray-800 dark:hover:text-gray-200"
       >
         <MoreHorizontal className="h-4 w-4" />
       </button>
@@ -1083,8 +1083,8 @@ function TimesheetPageContent() {
             <span
               className={`font-semibold ${
                 (data?.flexBalance ?? 0) >= 0
-                  ? "text-green-600 dark:text-green-400"
-                  : "text-amber-600 dark:text-amber-400"
+                  ? "text-green-700 dark:text-green-400"
+                  : "text-amber-700 dark:text-amber-400"
               }`}
             >
               {(data?.flexBalance ?? 0) >= 0 ? "+" : ""}
@@ -1336,7 +1336,7 @@ function TimesheetPageContent() {
                       ? "bg-tt-gran text-tt-paa-gran"
                       : dayTotals[dateStr] > 0
                         ? "bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-200"
-                        : "bg-gray-50 text-gray-400 dark:bg-gray-900 dark:text-gray-500"
+                        : "bg-gray-50 text-gray-500 dark:bg-gray-900 dark:text-gray-400"
                   }`}
                 >
                   {tDays(DAY_KEYS[i])}
@@ -1355,7 +1355,7 @@ function TimesheetPageContent() {
                   <div className="mb-1 font-medium text-gray-900 dark:text-gray-100">
                     {group.projectName}
                     {group.source === "all" && (
-                      <span className="ml-1 text-[10px] font-normal text-gray-400">
+                      <span className="ml-1 text-[10px] font-normal text-tt-graa">
                         {tx("allBadge")}
                       </span>
                     )}
@@ -1492,7 +1492,7 @@ function TimesheetPageContent() {
                           isToday
                             ? "bg-brand-50 text-brand-700 dark:bg-tt-gran-lys dark:text-brand-300"
                             : isWeekend || holiday
-                              ? "text-gray-400 dark:text-gray-500"
+                              ? "text-gray-500 dark:text-gray-400"
                               : "text-gray-500 dark:text-gray-400"
                         }`}
                         title={
@@ -1553,7 +1553,7 @@ function TimesheetPageContent() {
                   );
                   const allBadge = group.source === "all" && (
                     <span
-                      className="text-[10px] font-normal text-gray-400 dark:text-gray-500"
+                      className="text-[10px] font-normal text-tt-graa"
                       title={tx("allBadgeTitle")}
                     >
                       {tx("allBadge")}
@@ -1612,7 +1612,7 @@ function TimesheetPageContent() {
                                       project: group.projectName,
                                     })
                               }
-                              className="rounded p-0.5 text-gray-400 hover:bg-gray-200 hover:text-gray-700 dark:hover:bg-gray-700 dark:hover:text-gray-200"
+                              className="rounded p-0.5 text-tt-graa hover:bg-gray-200 hover:text-gray-700 dark:hover:bg-gray-700 dark:hover:text-gray-200"
                             >
                               <ChevronDown
                                 className={`h-4 w-4 transition-transform ${
@@ -1622,7 +1622,7 @@ function TimesheetPageContent() {
                             </button>
                             <span>{group.projectName}</span>
                             {allBadge}
-                            <span className="text-[10px] font-normal text-gray-400 dark:text-gray-500">
+                            <span className="text-[10px] font-normal text-tt-graa">
                               {tx("activityCount", {
                                 count: group.activityCount,
                               })}
@@ -1805,7 +1805,7 @@ function TimesheetPageContent() {
                       className="px-4 py-1.5 text-xs font-semibold text-gray-500 dark:text-gray-400"
                     >
                       {tx("absenceHeader")}
-                      <span className="ml-2 font-normal normal-case tracking-normal text-gray-400 dark:text-gray-500">
+                      <span className="ml-2 font-normal normal-case tracking-normal text-tt-graa">
                         {tx("absenceRule", {
                           value: formatHours(data?.dailyNorm ?? 0) || "0",
                         })}
@@ -1833,7 +1833,7 @@ function TimesheetPageContent() {
                           <span>{row.name}</span>
                           {row.requiresApproval && (
                             <span
-                              className="text-[10px] text-gray-400 dark:text-gray-500"
+                              className="text-[10px] text-tt-graa"
                               title={tx("requiresApprovalTitle")}
                             >
                               {tx("requiresApproval")}
@@ -1912,10 +1912,10 @@ function TimesheetPageContent() {
                         key={dateStr}
                         className={`px-2 py-2 text-center tabular-nums ${
                           Math.abs(delta) < 0.005
-                            ? "text-gray-400 dark:text-gray-500"
+                            ? "text-gray-500 dark:text-gray-400"
                             : delta > 0
-                              ? "text-green-600 dark:text-green-400"
-                              : "text-amber-600 dark:text-amber-400"
+                              ? "text-green-700 dark:text-green-400"
+                              : "text-amber-700 dark:text-amber-400"
                         }`}
                       >
                         {delta > 0 ? "+" : ""}
@@ -1926,8 +1926,8 @@ function TimesheetPageContent() {
                   <td
                     className={`px-4 py-2 text-right font-medium tabular-nums ${
                       weekFlex >= 0
-                        ? "text-green-600 dark:text-green-400"
-                        : "text-amber-600 dark:text-amber-400"
+                        ? "text-green-700 dark:text-green-400"
+                        : "text-amber-700 dark:text-amber-400"
                     }`}
                   >
                     {weekFlex > 0 ? "+" : ""}
@@ -1998,9 +1998,7 @@ function TimesheetPageContent() {
                 : tx("showHidden", { count: hiddenProjects.length })}
             </button>
           )}
-          <p className="text-xs text-gray-400 dark:text-gray-500">
-            {tx("enterHint")}
-          </p>
+          <p className="text-xs text-tt-graa">{tx("enterHint")}</p>
         </div>
       )}
 
@@ -2040,7 +2038,7 @@ function TimesheetPageContent() {
               autoFocus
               className="mt-3 w-full rounded-lg border border-gray-200 bg-white px-3 py-1.5 text-sm focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500/20 dark:border-gray-700 dark:bg-gray-900 dark:text-white"
             />
-            <div className="mt-1 text-right text-[11px] text-gray-400">
+            <div className="mt-1 text-right text-[11px] text-tt-graa">
               {noteEditor.value.length}/{TIMESHEET_NOTE_MAX_LENGTH}
             </div>
             <div className="mt-3 flex justify-between gap-2">

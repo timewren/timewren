@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { PlanComparison } from "@/components/marketing/PlanComparison";
+import { CloudSelfHostedTable } from "@/components/timewren-site/CloudSelfHostedTable";
+import { JsonLd } from "@/components/timewren-site/JsonLd";
 import {
   type SiteParams,
   SiteShell,
@@ -11,9 +13,11 @@ import {
   TIMEWREN_TRIAL_DAYS,
   TIMEWREN_YEARLY_MONTHS,
 } from "@/lib/billing/timewren-stripe";
+import { softwareApplicationJsonLd } from "@/lib/brands/timewren-jsonld";
 import {
   DEFAULT_CURRENCY,
   formatPrice,
+  lowestMonthlyPrice,
   PRICE_CURRENCIES,
   type TimewrenPlan,
   timewrenPlans,
@@ -50,12 +54,21 @@ const highlights = {
   business: ["attendance", "leave", "flex", "payroll"],
 } as const satisfies Record<TimewrenPlan["tier"], readonly Feature[]>;
 
-const FAQ_KEYS = ["trial", "cancel", "vat", "move"] as const;
+// Selvbetjening fra start til slut: prøve, betaling, faktura, moms, planskift,
+// opsigelse, eksport og sletning (docs/timewren-self-service.md).
+const FAQ_KEYS = [
+  "trial",
+  "trialEnd",
+  "payment",
+  "invoice",
+  "vat",
+  "change",
+  "cancel",
+  "export",
+  "delete",
+  "move",
+] as const;
 
-/** JSON i et <script>: `<` escapes, så teksten aldrig kan lukke tagget. */
-function jsonLd(value: unknown) {
-  return JSON.stringify(value).replace(/</g, "\\u003c");
-}
 export default async function TimewrenPricing(props: SiteParams) {
   const locale = await siteLocale(props);
   const t = siteTranslator(locale);
@@ -63,6 +76,15 @@ export default async function TimewrenPricing(props: SiteParams) {
   const { comparison, plans: names } = getSiteMessages(locale).pricing;
   const selfPoints = t.raw("pricing.selfPoints") as string[];
   const cloudPoints = t.raw("pricing.cloudPoints") as string[];
+  // Samme rækker som forsidens sammenligning: [emne, selvhostet, Cloud].
+  const from = lowestMonthlyPrice(locale);
+  const versusRows = (
+    t.raw("home.compare.rows") as [string, string, string][]
+  ).map(([label, self, cloud]): [string, string, string] => [
+    label,
+    self,
+    cloud.replaceAll("{from}", from),
+  ]);
   const yearly = isTimewrenYearlyEnabled();
   const intervals = yearly
     ? (["month", "year"] as const)
@@ -132,23 +154,11 @@ export default async function TimewrenPricing(props: SiteParams) {
         </a>
       </div>
       <div className="wrap section" style={{ paddingTop: 0 }}>
-        <div className="plans">
-          <section className="plan" aria-labelledby="plan-self">
-            <h2 id="plan-self">{t("pricing.selfTitle")}</h2>
-            <p className="price">{t("pricing.selfPrice")}</p>
-            <p className="per">{t("pricing.selfPer")}</p>
-            <ul className="ticks">
-              {selfPoints.map((p) => (
-                <li key={p}>{p}</li>
-              ))}
-            </ul>
-            <a className="btn" href={sitePath("/self-hosting", locale)}>
-              {t("pricing.selfCta")}
-            </a>
-          </section>
-
+        {/* Cloud først (Mads 20/12-2026); selvhosting er den sekundære vej. */}
+        <div className="plans plans-cloud-first">
           <section className="plan cloud" aria-labelledby="plan-cloud">
             <h2 id="plan-cloud">{t("pricing.cloudTitle")}</h2>
+            <p className="per">{t("pricing.cloudLead")}</p>
             {yearly && (
               <fieldset className="currency interval">
                 <legend>{t("pricing.interval")}</legend>
@@ -239,6 +249,7 @@ export default async function TimewrenPricing(props: SiteParams) {
                       <a
                         href={signupHref(plan, "month")}
                         data-signup-plan={plan.tier}
+                        data-signup-location="pricing_plan"
                       >
                         {t("pricing.freeCta")}
                       </a>
@@ -247,6 +258,7 @@ export default async function TimewrenPricing(props: SiteParams) {
                         <a
                           href={signupHref(plan, i)}
                           data-signup-plan={plan.tier}
+                          data-signup-location="pricing_plan"
                         >
                           {plan.tier === "privat"
                             ? t("pricing.planCta", { plan: names[plan.tier] })
@@ -270,13 +282,43 @@ export default async function TimewrenPricing(props: SiteParams) {
                 <li key={p}>{p}</li>
               ))}
             </ul>
-            <a className="btn" href={cloudSignupUrl()}>
+            <a
+              className="btn"
+              href={cloudSignupUrl()}
+              data-signup-location="pricing_cloud"
+            >
               {t("pricing.cloudCta")}
+            </a>
+          </section>
+
+          <section className="plan plan-self" aria-labelledby="plan-self">
+            <h2 id="plan-self">{t("pricing.selfTitle")}</h2>
+            <p className="price">{t("pricing.selfPrice")}</p>
+            <p className="per">{t("pricing.selfPer")}</p>
+            <ul className="ticks">
+              {selfPoints.map((p) => (
+                <li key={p}>{p}</li>
+              ))}
+            </ul>
+            <a
+              className="btn btn-quiet"
+              href={sitePath("/self-hosting", locale)}
+            >
+              {t("pricing.selfCta")}
             </a>
           </section>
         </div>
         <p className="note">{t("pricing.sameFeatures")}</p>
       </div>
+      <section className="wrap versus" aria-labelledby="versus-title">
+        <h2 id="versus-title">{t("pricing.versusTitle")}</h2>
+        <CloudSelfHostedTable
+          caption={t("home.compare.caption")}
+          cloud={t("home.compare.cloud")}
+          selfHosted={t("home.compare.selfHosted")}
+          rows={versusRows}
+        />
+      </section>
       <div className="wrap">
         <PlanComparison
           brand="timewren"
@@ -286,11 +328,8 @@ export default async function TimewrenPricing(props: SiteParams) {
         />
       </div>
       <section className="section band" aria-labelledby="pricing-faq-title">
-        <script
-          type="application/ld+json"
-          // biome-ignore lint/security/noDangerouslySetInnerHtml: statisk JSON-LD fra egne tekster, `<` escapet
-          dangerouslySetInnerHTML={{ __html: jsonLd(faqSchema) }}
-        />
+        <JsonLd data={faqSchema} />
+        <JsonLd data={softwareApplicationJsonLd(locale)} />
         <div className="wrap">
           <h2 id="pricing-faq-title">{t("pricing.faqTitle")}</h2>
           <div className="faq">

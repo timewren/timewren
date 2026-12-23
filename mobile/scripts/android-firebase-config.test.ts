@@ -67,6 +67,8 @@ function readConfig({ variant, stage, fixtureDir, variables }: {
       ...process.env,
       GOOGLE_SERVICES_JSON: '',
       GOOGLE_SERVICES_JSON_TIMEWREN: '',
+      EXPO_PUBLIC_REVENUECAT_IOS_KEY: 'appl_fixture',
+      EXPO_PUBLIC_REVENUECAT_ANDROID_KEY: 'goog_fixture',
       ...variables,
       APP_VARIANT: variant,
       APP_BUILD_NUMBER: '1',

@@ -2,6 +2,7 @@
 
 import { Calculator, Info } from "lucide-react";
 import { useState } from "react";
+import { freelanceRate } from "@/lib/marketing/work-time";
 import { CalculatorCta } from "./CalculatorCta";
 
 export function TimeprisBeregner() {
@@ -11,12 +12,19 @@ export function TimeprisBeregner() {
   const [monthlyExpenses, setMonthlyExpenses] = useState(5000);
   const [billablePercent, setBillablePercent] = useState(70);
 
-  const workWeeksPerYear = 52 - vacationWeeks;
-  const totalHoursPerYear = hoursPerWeek * workWeeksPerYear;
-  const billableHoursPerYear = totalHoursPerYear * (billablePercent / 100);
-  const yearlyNeed = (monthlyIncome + monthlyExpenses) * 12;
-  const hourlyRateExMoms =
-    billableHoursPerYear > 0 ? yearlyNeed / billableHoursPerYear : 0;
+  const {
+    workWeeksPerYear,
+    totalHoursPerYear,
+    billableHoursPerYear,
+    yearlyNeed,
+    hourlyRateExMoms,
+  } = freelanceRate(
+    monthlyIncome,
+    monthlyExpenses,
+    hoursPerWeek,
+    vacationWeeks,
+    billablePercent,
+  );
   const momsAmount = hourlyRateExMoms * 0.25;
   const hourlyRateInclMoms = hourlyRateExMoms + momsAmount;
 

@@ -66,6 +66,7 @@ import {
 import { deleteTaskImageByUrl, taskImageKeyFromUrl } from "@/lib/upload/s3";
 import { emitWebhookEvent } from "@/lib/webhooks/events";
 import { moduleReadProcedure, moduleWriteProcedure, router } from "../trpc";
+import { assertClientAccess, getAccessibleClientIds } from "./clientAccess";
 
 /**
  * Verify that optional projectId / clientId / parentTaskId references all
@@ -463,6 +464,84 @@ const taskListRelations = {
 } as const;
 
 /**
+ * Medlemmer med begrænset kundeadgang ser kun opgaver for deres kunder,
+ * interne opgaver og dem, de selv har oprettet eller er sat på.
+ */
+export async function taskClientAccess(userId: string, orgId: string | null) {
+  const accessible = orgId
+    ? await getAccessibleClientIds(db, userId, orgId)
+    : null;
+  if (accessible === null) return undefined;
+  return or(
+    eq(tasks.userId, userId),
+    eq(tasks.assignedToUserId, userId),
+    inArray(tasks.clientId, accessible),
+    and(
+      isNull(tasks.clientId),
+      or(
+        isNull(tasks.projectId),
+        inArray(
+          tasks.projectId,
+          db
+            .select({ id: projects.id })
+            .from(projects)
+            .where(
+              or(
+                isNull(projects.clientId),
+                inArray(projects.clientId, accessible),
+              ),
+            ),
+        ),
+      ),
+    ),
+  );
+}
+
+/** Opgaver, medlemmet må ændre: org'ens (uden org: egne) inden for kundeadgangen. */
+async function writableTasks(userId: string, orgId: string | null) {
+  const owned = orgId
+    ? eq(tasks.organizationId, orgId)
+    : eq(tasks.userId, userId);
+  return and(owned, await taskClientAccess(userId, orgId)) ?? owned;
+}
+
+/**
+ * Nye referencer på en opgave skal tilhøre org'en og ligge inden for
+ * medlemmets kundeadgang. Send kun referencer, der ændres.
+ */
+async function assertTaskReferencesAllowed(
+  userId: string,
+  refs: Parameters<typeof assertTaskReferencesOwned>[1],
+  orgId: string | null,
+): Promise<void> {
+  await assertTaskReferencesOwned(userId, refs, orgId);
+  if (!orgId) return;
+  await assertClientAccess(db, userId, orgId, refs.clientId ?? null);
+  if (refs.projectId) {
+    const project = await db.query.projects.findFirst({
+      where: eq(projects.id, refs.projectId),
+      columns: { clientId: true },
+    });
+    await assertClientAccess(db, userId, orgId, project?.clientId ?? null);
+  }
+  if (refs.parentTaskId) {
+    const parent = await db.query.tasks.findFirst({
+      where: and(
+        eq(tasks.id, refs.parentTaskId),
+        await writableTasks(userId, orgId),
+      ),
+      columns: { id: true },
+    });
+    if (!parent) {
+      throw new TRPCError({
+        code: "NOT_FOUND",
+        message: await tr("serverErrors", "tasks.parentNotFound"),
+      });
+    }
+  }
+}
+
+/**
  * Opgaver grupperet efter tavlens kolonner. Delt af Kanban-tavlen
  * (`listByStatus`, kræver opgave-adgang) og opgavevalget i
  * tidsregistreringen (`listForTime`, kræver kun tids-adgang, #1116).
@@ -480,6 +559,8 @@ async function boardTaskScope(
     orgId ? eq(tasks.organizationId, orgId) : eq(tasks.userId, userId),
     isNull(tasks.parentTaskId),
   ];
+  const clientAccess = await taskClientAccess(userId, orgId);
+  if (clientAccess) conditions.push(clientAccess);
 
   if (input?.projectId) {
     conditions.push(eq(tasks.projectId, input.projectId));
@@ -639,6 +720,8 @@ export const tasksRouter = router({
           ? eq(tasks.organizationId, ctx.orgId)
           : eq(tasks.userId, userId),
       ];
+      const clientAccess = await taskClientAccess(userId, ctx.orgId);
+      if (clientAccess) conditions.push(clientAccess);
 
       if (input?.status) {
         conditions.push(eq(tasks.status, input.status));
@@ -822,6 +905,7 @@ export const tasksRouter = router({
           ctx.orgId
             ? eq(tasks.organizationId, ctx.orgId)
             : eq(tasks.userId, userId),
+          await taskClientAccess(userId, ctx.orgId),
         ),
         with: {
           project: true,
@@ -881,6 +965,7 @@ export const tasksRouter = router({
           ctx.orgId
             ? eq(tasks.organizationId, ctx.orgId)
             : eq(tasks.userId, ctx.session.user.id),
+          await taskClientAccess(ctx.session.user.id, ctx.orgId),
         ),
         columns: { id: true, title: true, status: true },
       });
@@ -903,7 +988,7 @@ export const tasksRouter = router({
 
       // Verify referenced project/client/parentTask all belong to user —
       // otherwise tasks.getById would leak cross-tenant relation data.
-      await assertTaskReferencesOwned(
+      await assertTaskReferencesAllowed(
         userId,
         {
           projectId: input.projectId,
@@ -1011,7 +1096,7 @@ export const tasksRouter = router({
       const userId = ctx.session.user.id;
 
       // Verify referenced project/client belong to user
-      await assertTaskReferencesOwned(
+      await assertTaskReferencesAllowed(
         userId,
         {
           projectId: input.projectId,
@@ -1120,9 +1205,7 @@ export const tasksRouter = router({
       } = input;
 
       // Verify ownership
-      const ownershipFilter = ctx.orgId
-        ? eq(tasks.organizationId, ctx.orgId)
-        : eq(tasks.userId, userId);
+      const ownershipFilter = await writableTasks(userId, ctx.orgId);
       const existingTask = await db.query.tasks.findFirst({
         where: and(eq(tasks.id, id), ownershipFilter),
       });
@@ -1134,13 +1217,27 @@ export const tasksRouter = router({
         });
       }
 
-      // Verify any new project/client/parentTask references belong to user
-      await assertTaskReferencesOwned(
+      // Nye referencer, også et accepteret AI-forslag, skal være tilladte. En
+      // uændret reference tjekkes ikke, så en tildelt opgave kan gemmes.
+      const changed = (
+        key: "projectId" | "clientId" | "parentTaskId",
+        accepted?: string | null,
+      ) => {
+        const next = accepted || updateData[key];
+        return next === existingTask[key] ? undefined : next;
+      };
+      await assertTaskReferencesAllowed(
         userId,
         {
-          projectId: updateData.projectId,
-          clientId: updateData.clientId,
-          parentTaskId: updateData.parentTaskId,
+          projectId: changed(
+            "projectId",
+            acceptAiProject ? existingTask.aiSuggestedProject : null,
+          ),
+          clientId: changed(
+            "clientId",
+            acceptAiClient ? existingTask.aiSuggestedClient : null,
+          ),
+          parentTaskId: changed("parentTaskId"),
         },
         ctx.orgId,
       );
@@ -1250,9 +1347,7 @@ export const tasksRouter = router({
       }
 
       // Verify task ownership.
-      const ownershipFilter = ctx.orgId
-        ? eq(tasks.organizationId, ctx.orgId)
-        : eq(tasks.userId, userId);
+      const ownershipFilter = await writableTasks(userId, ctx.orgId);
       const existingTask = await db.query.tasks.findFirst({
         where: and(eq(tasks.id, input.taskId), ownershipFilter),
       });
@@ -1356,9 +1451,7 @@ export const tasksRouter = router({
       const userId = ctx.session.user.id;
 
       // Verify ownership
-      const ownershipFilter = ctx.orgId
-        ? eq(tasks.organizationId, ctx.orgId)
-        : eq(tasks.userId, userId);
+      const ownershipFilter = await writableTasks(userId, ctx.orgId);
       const existingTask = await db.query.tasks.findFirst({
         where: and(eq(tasks.id, input.taskId), ownershipFilter),
       });
@@ -1474,9 +1567,7 @@ export const tasksRouter = router({
     .input(bulkResolutionSchema)
     .mutation(async ({ ctx, input }) => {
       const userId = ctx.session.user.id;
-      const ownership = ctx.orgId
-        ? eq(tasks.organizationId, ctx.orgId)
-        : eq(tasks.userId, userId);
+      const ownership = await writableTasks(userId, ctx.orgId);
       const taskIds = input.tasks.map((task) => task.id);
 
       const rows = await ctx.db
@@ -1510,10 +1601,9 @@ export const tasksRouter = router({
       const userId = ctx.session.user.id;
       const taskIds = input.tasks.map((task) => task.id);
 
+      const ownership = await writableTasks(userId, ctx.orgId);
+
       return ctx.db.transaction(async (tx) => {
-        const ownership = ctx.orgId
-          ? eq(tasks.organizationId, ctx.orgId)
-          : eq(tasks.userId, userId);
         const rows = await tx
           .select(bulkResolutionColumns)
           .from(tasks)
@@ -1611,7 +1701,7 @@ export const tasksRouter = router({
       // Samme reference-validering som create/quickAdd/update. Uden den kunne
       // en bulk-opdatering pege tasks på en fremmed klient/projekt, som
       // bagefter blev læst tilbage via getById's client/project-join.
-      await assertTaskReferencesOwned(userId, input.updates, ctx.orgId);
+      await assertTaskReferencesAllowed(userId, input.updates, ctx.orgId);
 
       const updateData: Record<string, unknown> = {
         ...input.updates,
@@ -1628,9 +1718,7 @@ export const tasksRouter = router({
 
       // Org-aware so bulk edits cover org-shared tasks, consistent with the
       // single-task update/move/delete procedures (not just the caller's own).
-      const bulkOwnership = ctx.orgId
-        ? eq(tasks.organizationId, ctx.orgId)
-        : eq(tasks.userId, userId);
+      const bulkOwnership = await writableTasks(userId, ctx.orgId);
       await db
         .update(tasks)
         .set(updateData)
@@ -1646,17 +1734,18 @@ export const tasksRouter = router({
       const userId = ctx.session.user.id;
 
       // Org-aware ownership, consistent with the single-task delete procedure.
-      const bulkOwnership = ctx.orgId
-        ? eq(tasks.organizationId, ctx.orgId)
-        : eq(tasks.userId, userId);
+      const bulkOwnership = await writableTasks(userId, ctx.orgId);
 
+      // Underopgaver følger hovedopgaven, som i delete.
+      const targets = await db
+        .select({ id: tasks.id })
+        .from(tasks)
+        .where(and(bulkOwnership, inArray(tasks.id, input.taskIds)));
+      const targetIds = targets.map(({ id }) => id);
       await deleteTasksInOrder(
-        and(
-          bulkOwnership,
-          or(
-            inArray(tasks.parentTaskId, input.taskIds),
-            inArray(tasks.id, input.taskIds),
-          ),
+        or(
+          inArray(tasks.parentTaskId, targetIds),
+          inArray(tasks.id, targetIds),
         ),
       );
 
@@ -1670,9 +1759,7 @@ export const tasksRouter = router({
       const userId = ctx.session.user.id;
 
       // Verify ownership
-      const ownershipFilter = ctx.orgId
-        ? eq(tasks.organizationId, ctx.orgId)
-        : eq(tasks.userId, userId);
+      const ownershipFilter = await writableTasks(userId, ctx.orgId);
       const existingTask = await db.query.tasks.findFirst({
         where: and(eq(tasks.id, input.id), ownershipFilter),
       });
@@ -1719,9 +1806,7 @@ export const tasksRouter = router({
     )
     .mutation(async ({ ctx, input }) => {
       const userId = ctx.session.user.id;
-      const ownershipFilter = ctx.orgId
-        ? eq(tasks.organizationId, ctx.orgId)
-        : eq(tasks.userId, userId);
+      const ownershipFilter = await writableTasks(userId, ctx.orgId);
 
       const existingTask = await db.query.tasks.findFirst({
         where: and(eq(tasks.id, input.id), ownershipFilter),
@@ -1820,9 +1905,7 @@ export const tasksRouter = router({
       const userId = ctx.session.user.id;
 
       // Verify ownership
-      const ownershipFilter = ctx.orgId
-        ? eq(tasks.organizationId, ctx.orgId)
-        : eq(tasks.userId, userId);
+      const ownershipFilter = await writableTasks(userId, ctx.orgId);
       const existingTask = await db.query.tasks.findFirst({
         where: and(eq(tasks.id, input.id), ownershipFilter),
       });
@@ -1854,9 +1937,7 @@ export const tasksRouter = router({
       const userId = ctx.session.user.id;
 
       // Verify ownership
-      const ownershipFilter = ctx.orgId
-        ? eq(tasks.organizationId, ctx.orgId)
-        : eq(tasks.userId, userId);
+      const ownershipFilter = await writableTasks(userId, ctx.orgId);
       const existingTask = await db.query.tasks.findFirst({
         where: and(eq(tasks.id, input.id), ownershipFilter),
       });
@@ -1885,6 +1966,7 @@ export const tasksRouter = router({
       ctx.orgId
         ? eq(tasks.organizationId, ctx.orgId)
         : eq(tasks.userId, userId),
+      await taskClientAccess(userId, ctx.orgId),
       isNull(tasks.parentTaskId),
     );
     const now = new Date().toISOString();
@@ -1947,6 +2029,7 @@ export const tasksRouter = router({
         ctx.orgId
           ? eq(tasks.organizationId, ctx.orgId)
           : eq(tasks.userId, userId),
+        await taskClientAccess(userId, ctx.orgId),
         isNull(tasks.parentTaskId),
         sql`${tasks.deadline} IS NOT NULL`,
         gte(tasks.deadline, now),
@@ -1972,6 +2055,7 @@ export const tasksRouter = router({
         ctx.orgId
           ? eq(tasks.organizationId, ctx.orgId)
           : eq(tasks.userId, userId),
+        await taskClientAccess(userId, ctx.orgId),
         isNull(tasks.parentTaskId),
         sql`${tasks.deadline} IS NOT NULL`,
         lt(tasks.deadline, now),
@@ -1999,6 +2083,7 @@ export const tasksRouter = router({
         ctx.orgId
           ? eq(tasks.organizationId, ctx.orgId)
           : eq(tasks.userId, userId),
+        await taskClientAccess(userId, ctx.orgId),
         isNull(tasks.parentTaskId),
         ne(tasks.status, "done"),
       ),
@@ -2068,9 +2153,7 @@ export const tasksRouter = router({
       const parentTask = await db.query.tasks.findFirst({
         where: and(
           eq(tasks.id, input.parentTaskId),
-          ctx.orgId
-            ? eq(tasks.organizationId, ctx.orgId)
-            : eq(tasks.userId, userId),
+          await writableTasks(userId, ctx.orgId),
         ),
       });
 
@@ -2131,9 +2214,7 @@ export const tasksRouter = router({
       const task = await ctx.db.query.tasks.findFirst({
         where: and(
           eq(tasks.id, input.taskId),
-          ctx.orgId
-            ? eq(tasks.organizationId, ctx.orgId)
-            : eq(tasks.userId, ctx.session.user.id),
+          await writableTasks(ctx.session.user.id, ctx.orgId),
         ),
         columns: { id: true },
       });
@@ -2192,6 +2273,7 @@ export const tasksRouter = router({
           ctx.orgId
             ? eq(tasks.organizationId, ctx.orgId)
             : eq(tasks.userId, ctx.session.user.id),
+          await taskClientAccess(ctx.session.user.id, ctx.orgId),
         ),
         columns: { id: true },
       });

@@ -62,6 +62,10 @@ function authAs(scopes: string[], clientId = "key-1") {
 
 type Tool = { name: string; _meta?: Record<string, unknown> };
 
+/** App-visningerne; overblikkene (timetrack://) får alle klienter. */
+const uiResources = (body: { result?: { resources?: { uri: string }[] } }) =>
+  (body.result?.resources ?? []).filter((r) => r.uri.startsWith("ui://"));
+
 describe("MCP Apps over HTTP", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -110,7 +114,7 @@ describe("MCP Apps over HTTP", () => {
     expect(week).toBeDefined();
     expect(week?._meta?.ui).toBeUndefined();
     const res = await rpc("resources/list", { _meta: meta });
-    expect(res.body.result?.resources ?? []).toEqual([]);
+    expect(uiResources(res.body)).toEqual([]);
   });
 
   it("initialize-svaret følger forbindelsen, også ved to forbindelser med samme nøgle", async () => {
@@ -144,13 +148,13 @@ describe("MCP Apps over HTTP", () => {
     ).toBe(true);
     expect(weekUi(plainTools.body)).toBeUndefined();
     const plainRes = await rpc("resources/list", {}, plain.sessionId);
-    expect(plainRes.body.result?.resources ?? []).toEqual([]);
+    expect(uiResources(plainRes.body)).toEqual([]);
 
     // UI-klienten beholder sine.
     const uiTools = await rpc("tools/list", {}, withUi.sessionId);
     expect(weekUi(uiTools.body)).toBeDefined();
     const uiRes = await rpc("resources/list", {}, withUi.sessionId);
-    expect(uiRes.body.result.resources).toHaveLength(2);
+    expect(uiResources(uiRes.body)).toHaveLength(2);
 
     // Nejet bor i forbindelsen, ikke i processen: det gælder også for en
     // anden nøgle (eller en anden instans), der ser samme session-id.

@@ -2,7 +2,7 @@
   "widget": {
     "saveFailed": "Kunne ikke gemme tidsregistreringen",
     "updateFailed": "Kunne ikke opdatere tidsregistreringen",
-    "resumed": "Timer genoptaget fra {hours}t",
+    "resumed": "Timer genoptaget fra {hours} t",
     "selectClientFirst": "Vælg en kunde først",
     "noTimeToSave": "Ingen tid at gemme",
     "offlineExisting": "Du er offline. Tid til en eksisterende registrering kan først gemmes, når forbindelsen er tilbage.",
@@ -23,13 +23,15 @@
     "remaining": "{time} tilbage",
     "clip": "{minutes} min klip",
     "notEnough": "Ikke nok timer",
-    "roundedTo": "Afrundes til {hours}t (klipstørrelse: {minutes} min)",
+    "roundedTo": "Afrundes til {hours} t (klipstørrelse: {minutes} min)",
     "afterThisEntry": "<b>{hours} timer</b> tilbage efter denne postering",
     "moneyShort": "{amount} kr",
     "ratePerHour": "{rate} kr/t",
     "pauseTimer": "Pause timer",
     "startTimer": "Start timer",
-    "stopTimer": "Stop timer"
+    "stopTimer": "Stop timer",
+    "stopOfflineExisting": "Der er ingen forbindelse til serveren, så timeren er ikke stoppet, og intet er gemt. Tiden er bevaret her. Tid til en eksisterende registrering kan først gemmes, når forbindelsen er tilbage.",
+    "stopRejected": "Serveren kunne ikke stoppe timeren, og intet er gemt. Tiden er bevaret her."
   },
   "common": {
     "noDescription": "(Ingen beskrivelse)"
@@ -77,9 +79,9 @@
     "create": "Opret skabelon"
   },
   "recovery": {
-    "hms": "{h}t {m}m {s}s",
-    "ms": "{m}m {s}s",
-    "s": "{s}s",
+    "hms": "{h} t {m} min {s} sek",
+    "ms": "{m} min {s} sek",
+    "s": "{s} sek",
     "resumed": "Timer genoptaget",
     "reset": "Timer nulstillet",
     "title": "Gendannelse af timer",
@@ -110,19 +112,20 @@
     "internal": "Interne projekter",
     "noClients": "Ingen kunder fundet",
     "createClientFirst": "Opret en kunde først",
-    "noResults": "Ingen resultater for \"{query}\""
+    "noResults": "Ingen resultater for \"{query}\"",
+    "typeToCreate": "Skriv kundens navn i søgefeltet for at oprette den."
   },
   "autocomplete": {
     "placeholder": "Hvad arbejder du på?",
     "recentTasks": "Seneste opgaver",
     "noDescription": "(ingen beskrivelse)",
-    "hoursShort": "{hours}t"
+    "hoursShort": "{hours} t"
   },
   "addTime": {
     "title": "Tilføj ekstra tid",
     "closeDialog": "Luk dialog",
     "quickOptions": "Hurtige muligheder",
-    "plusMinutes": "+{mins}m",
+    "plusMinutes": "+{mins} min",
     "addMinutesAria": "Tilføj {mins} minutter",
     "or": "eller",
     "minutes": "Antal minutter",
@@ -185,21 +188,29 @@
     "normalTime": "Normal tid",
     "prepaid": "Klippekort",
     "autoDeductHint": "Auto-træk er slået til for dette klippekort. Vælg Normal tid hvis denne registrering ikke skal trækkes.",
-    "remaining": "{hours}t tilbage",
+    "remaining": "{hours} t tilbage",
     "clip": " · {minutes} min klip",
     "expiresToday": " · udløber i dag",
     "expiresOn": " · udløber {date}",
     "notEnough": "Ikke nok timer",
-    "roundedTo": "Afrundes til {hours}t (klipstørrelse: {minutes} min)",
+    "roundedTo": "Afrundes til {hours} t (klipstørrelse: {minutes} min)",
     "adjustHours": "Tilpas antal timer at trække",
     "defaultPlaceholder": "{hours} (standard)",
     "deduction": "Fradrag",
-    "deductionValue": "{hours}t = {value}",
+    "deductionValue": "{hours} t = {value}",
     "taskAlreadyDone": "Opgaven er allerede færdig",
     "markTaskDone": "Markér opgaven som færdig",
     "saveForLater": "Gem til senere",
     "done": "Færdig",
-    "donePrepaid": "Færdig & Klippekort"
+    "donePrepaid": "Færdig & Klippekort",
+    "firstClient": "Hvem var det til? (valgfrit)",
+    "firstClientHint": "Skriv kundens navn for at oprette kunden. Du kan også gemme uden kunde som intern tid.",
+    "longSession": {
+      "startedAt": "Timeren startede {time}. Glemte du at stoppe den?",
+      "endTime": "Sluttidspunkt",
+      "help": "Ret det, hvis du stoppede tidligere. Tiden regnes om med det samme.",
+      "blocked": "Vælg et sluttidspunkt efter starten, så tiden er under 24 timer."
+    }
   },
   "enhancements": {
     "awayMin": "{minutes} min",
@@ -255,7 +266,7 @@
     "pausedBlock": "Timeren er på pause med tid på den nuværende kunde. Stop og gem den først, eller nulstil timeren.",
     "started": "Timer startet",
     "startedFromTemplate": "Timer startet fra skabelon",
-    "resumedFrom": "Timer genoptaget fra {hours}t",
+    "resumedFrom": "Timer genoptaget fra {hours} t",
     "resumedShortcut": "Timer genoptaget (T)",
     "startedShortcut": "Timer startet (T)",
     "pickClientBeforeSave": "Vælg en kunde før du gemmer",
@@ -267,7 +278,7 @@
     "keyHintSave": "Tryk T for at gemme",
     "keyHintStart": "Tryk T for at starte",
     "todayTotalTitle": "Samlede timer i dag",
-    "todayTotal": "I dag: {hours}t {minutes}m",
+    "todayTotal": "I dag: {hours} t {minutes} min",
     "continueTimer": "Fortsæt timer",
     "startTimer": "Start timer",
     "continue": "Fortsæt",
@@ -292,6 +303,18 @@
     "moreOptions": "Flere muligheder",
     "resetTitle": "Nulstil timer",
     "resetDescription": "Er du sikker på at du vil nulstille timeren? Tid vil ikke blive gemt.",
-    "resetConfirm": "Nulstil"
+    "resetConfirm": "Nulstil",
+    "stopOfflineExisting": "Der er ingen forbindelse til serveren, så timeren er ikke stoppet, og intet er gemt. Tiden er bevaret her. Tid til en eksisterende registrering kan først gemmes, når forbindelsen er tilbage.",
+    "stopRejected": "Serveren kunne ikke stoppe timeren, og intet er gemt. Tiden er bevaret her."
+  },
+  "pausedStart": {
+    "title": "Du har en timer på pause",
+    "description": "Den har {time}, som ikke er gemt endnu. Den nye timer er ikke startet.",
+    "descriptionNamed": "Den har {time} på {name}, som ikke er gemt endnu. Den nye timer er ikke startet.",
+    "save": "Gem tiden, og start den nye timer",
+    "continue": "Fortsæt den pausede timer",
+    "discard": "Kassér tiden, og start den nye timer",
+    "continued": "Den pausede timer kører videre",
+    "discardFailed": "Den pausede tid blev ikke kasseret, fordi serveren ikke bekræftede det. Tiden er bevaret, og den nye timer er ikke startet."
   }
 }

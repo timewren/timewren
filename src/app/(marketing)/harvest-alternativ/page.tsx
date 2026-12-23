@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { CompetitorComparisonPage } from "@/components/marketing/CompetitorComparisonPage";
+import { FREE_MAX_SEATS } from "@/lib/billing/plan-caps";
 import { PLAN_PRICES } from "@/lib/marketing/pricing-copy";
 
 export const metadata: Metadata = {
@@ -17,112 +18,133 @@ export const metadata: Metadata = {
 export default function HarvestAlternativPage() {
   return (
     <CompetitorComparisonPage
-      competitor={{
-        name: "Harvest",
-        description:
-          "Amerikansk tidsregistrering med indbygget fakturering og rapporter.",
-        pricing: [
-          { plan: "Solo", price: 0, period: "md (1 bruger)" },
-          { plan: "Team", price: 85, period: "bruger/md" },
-        ],
-        targetAudience: "Internationale bureauer og freelancere",
-        weaknesses: [
-          "Kun engelsk UI og support",
-          "Ingen dansk fakturering / ingen CVR",
-          "Ingen klippekort",
-          "Ingen Billy/Dinero/e-conomic",
-          "Dyrere end danske alternativer",
-        ],
-      }}
+      competitor={{ name: "Harvest" }}
       hero={{
         title: "Et dansk alternativ til Harvest, med klippekort og Billy",
         subtitle:
-          "Dansk support, klippekort og integration med Billy og Dinero.",
+          "Harvest er stærk til fakturaer og budgetter på engelsk. TimeTrack er på dansk og sender timerne til Billy, Dinero eller e-conomic.",
       }}
+      comparedAt={
+        "Sammenligningen er lavet 22. december 2026 ud fra Harvests egne sider på getharvest.com. Priserne er listepriser i dollar."
+      }
+      sources={[
+        { label: "Harvest: priser", url: "https://www.getharvest.com/pricing" },
+        {
+          label: "Harvest: funktioner",
+          url: "https://www.getharvest.com/features",
+        },
+        {
+          label: "Harvest: integrationer",
+          url: "https://www.getharvest.com/integrations",
+        },
+      ]}
       quickComparison={[
         {
-          feature: "Pris/måned",
+          feature: "Pris for én bruger",
           us: PLAN_PRICES.selvstaendig.price,
-          them: "ca. 85 kr. pr. bruger/md. (Team)",
+          them: "0 eller fra 11 dollar/md.",
         },
-        { feature: "Dansk UI & support", us: true, them: false },
-        { feature: "Klippekort", us: true, them: false },
-        { feature: "Indbygget fakturering", us: true, them: true },
-        { feature: "CVR-opslag", us: true, them: false },
-        { feature: "Billy integration", us: true, them: false },
-        { feature: "Dinero integration", us: true, them: false },
+        {
+          feature: "Gratis plan",
+          us: `Op til ${FREE_MAX_SEATS} brugere`,
+          them: "1 bruger og 2 projekter",
+        },
+        { feature: "Fakturaer ud fra timerne", us: true, them: true },
+        { feature: "Forudbetalte timer", us: true, them: true },
+        { feature: "Dansk sprog og support", us: true, them: "Ikke nævnt" },
+        { feature: "Billy og Dinero", us: true, them: "Ikke nævnt" },
       ]}
       features={[
         {
           category: "Tidsregistrering",
           items: [
-            { name: "Start/stop timer", us: true, them: true },
-            { name: "Tags & kategorier", us: true, them: true },
-            { name: "Browser extension", us: true, them: true },
-            { name: "Pomodoro timer", us: true, them: false },
+            { name: "Start og stop timeren", us: true, them: true },
+            { name: "Browserudvidelse", us: true, them: "Chrome" },
+            { name: "Kalender fra Google eller Outlook", us: true, them: true },
           ],
         },
         {
           category: "Fakturering",
           items: [
-            { name: "Dansk fakturering", us: true, them: false },
-            { name: "Klippekort", us: true, them: false },
-            { name: "Billy integration", us: true, them: false },
-            { name: "Dinero integration", us: true, them: false },
-            { name: "e-conomic integration", us: true, them: false },
+            {
+              name: "Klippekort med saldo i en kundeportal",
+              us: true,
+              them: "Ikke nævnt",
+            },
+            { name: "CVR-opslag på kunder", us: true, them: "Ikke nævnt" },
+            {
+              name: "Billy, Dinero og e-conomic",
+              us: true,
+              them: "Ikke nævnt",
+            },
+            { name: "QuickBooks og Xero", us: false, them: true },
           ],
         },
         {
-          category: "Rapportering",
+          category: "Rapporter",
           items: [
-            { name: "Advanced reporting", us: true, them: true },
-            { name: "CSV/PDF eksport", us: true, them: true },
-            { name: "Realtids omsætning", us: true, them: true },
+            { name: "Rapporter over timer og projekter", us: true, them: true },
+            {
+              name: "Tilpassede rapporter",
+              us: "Virksomhed",
+              them: "Op til 4, ubegrænset på Enterprise",
+            },
           ],
         },
       ]}
       pricingComparison={{
-        scenario: "Som freelancer med 1 bruger",
+        scenario: "Én bruger, listepris",
         usPrice: PLAN_PRICES.selvstaendig.price,
-        themPrice: "ca. 85 kr. pr. bruger/md. (Team)",
-        savings: "Dansk lokalisering og klippekort",
+        themPrice: "Fra 11 dollar/md. (Teams)",
+        savings:
+          "Med årsbetaling koster Teams fra 9 dollar om måneden. Harvest skriver, at ekstra fakturaer, projekter og kunder afregnes efter forbrug.",
       }}
+      betterFit={[
+        "Du fakturerer udenlandske kunder og vil have betaling med Stripe direkte fra fakturaen.",
+        "I bruger QuickBooks eller Xero.",
+        "I vil følge budget, omkostninger og overskud på større projekter.",
+      ]}
       migrationSteps={[
         {
-          title: "Eksportér data fra Harvest",
+          title: "Eksportér dine data fra Harvest",
           description:
-            "Brug Harvests CSV-eksport til at hente tidsregistreringer, kunder og projekter.",
+            "Hent den detaljerede tidsrapport som CSV-fil i Harvest.",
         },
         {
-          title: "Importér til TimeTrack",
+          title: "Importér i TimeTrack",
           description:
-            "Upload CSV-filerne i TimeTracks importer. Kunder, projekter og tidsregistreringer overføres.",
+            "TimeTrack læser Harvests CSV-filer under Integrationer. Kunder, projekter og tidsregistreringer følger med.",
         },
         {
-          title: "Sæt dansk fakturering op",
+          title: "Forbind dit regnskab",
           description:
-            "Forbind Billy, tilføj dit CVR og begynd at sende danske fakturaer direkte fra TimeTrack.",
+            "Forbind Billy eller Dinero, og opret klippekort til dine faste kunder.",
         },
       ]}
       faq={[
         {
           question: "Hvorfor skifte fra Harvest til TimeTrack?",
           answer:
-            "Harvest er et godt internationalt produkt, men har ingen danske funktioner: ingen CVR-opslag, ingen Billy/Dinero-integration, ingen klippekort og kun engelsk support. TimeTrack er bygget til danske freelancere.",
+            "Hvis du fakturerer på dansk og vil have timerne over i Billy, Dinero eller e-conomic uden at taste dem igen. Kunden kan også selv følge sit klippekort i kundeportalen.",
+        },
+        {
+          question: "Har Harvest også klippekort?",
+          answer:
+            "Harvest har det, de kalder Prepaid Hour Packages, hvor timerne trækkes fra en forudbetalt saldo. I TimeTrack kan kunden desuden se saldoen i en kundeportal på dansk.",
         },
         {
           question: "Kan jeg importere fra Harvest?",
           answer:
-            "Ja. Eksportér som CSV fra Harvest og importér i TimeTrack. Kunder, projekter og tidsregistreringer kommer med.",
+            "Ja. Eksportér timerne som CSV-fil fra Harvest, og indlæs den i TimeTrack. Kunder, projekter og tidsregistreringer følger med.",
         },
         {
           question: "Hvad koster TimeTrack i forhold til Harvest?",
-          answer: `Harvest Team koster ca. 12 USD pr. bruger/md., og Harvest Solo er gratis til én bruger. TimeTrack Selvstændig koster ${PLAN_PRICES.selvstaendig.price} ekskl. moms for én bruger, med klippekort, fakturagrundlag og Billy eller Dinero.`,
+          answer: `Harvest har en gratis plan til én bruger og to projekter, og Teams koster fra 11 dollar pr. bruger om måneden. TimeTrack Selvstændig koster ${PLAN_PRICES.selvstaendig.price} ekskl. moms for én bruger.`,
         },
         {
           question: "Hvad er klippekort?",
           answer:
-            "Klippekort er forudbetalte timer, din kunde køber på forhånd. TimeTrack trækker automatisk timerne fra saldoen. Det kan Harvest ikke.",
+            "Klippekort er forudbetalte timer, som din kunde køber på forhånd. TimeTrack trækker automatisk timerne fra saldoen, når du registrerer tid, og kunden kan se resten i kundeportalen.",
         },
       ]}
       relatedComparisons={[

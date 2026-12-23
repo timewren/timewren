@@ -1,3 +1,5 @@
+import type { db as poolDb } from "@/lib/db";
+import { recordConnectionState } from "@/lib/integrations/connection-state";
 import { appUrlEnv } from "@/lib/runtime-env";
 /**
  * e-conomic App Access Grant flow.
@@ -96,6 +98,12 @@ export async function saveEconomicGrant(
       updatedAt: new Date(),
     })
     .where(eq(users.id, userId));
+  await recordConnectionState(
+    db as unknown as typeof poolDb,
+    userId,
+    "economic",
+    true,
+  );
 }
 
 /**

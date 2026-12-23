@@ -3,6 +3,17 @@ import { PgDialect } from "drizzle-orm/pg-core";
 import { describe, expect, it, vi } from "vitest";
 import { users } from "@/lib/db/schema";
 
+// Udvælgelsen før løkken testes mod en rigtig database
+// (src/app/api/cron/route-candidates.integration.test.ts).
+vi.mock("@/lib/cron/candidates", () => {
+  const everyone = async () => ({ has: () => true });
+  return {
+    usersDueForDrip: everyone,
+    usersWithDeadlines: everyone,
+    usersWithTime: everyone,
+    usersWithUnbilledTime: everyone,
+  };
+});
 vi.mock("@/lib/cron/log-cron-run", () => ({
   withCronLogging: (_name: string, handler: (req: Request) => unknown) =>
     handler,

@@ -165,7 +165,7 @@
       "items": {
         "0": {
           "question": "Comment créer une facture ?",
-          "answer": "Allez dans « Factures » et cliquez sur « Nouvelle facture ». Choisissez un client et une période pour les saisies de temps, et le système rassemble automatiquement toutes les heures non facturées. Relisez les lignes, ajoutez d'éventuelles remarques et enregistrez."
+          "answer": "Allez dans « Factures » et cliquez sur « Nouvelle facture ». Choisissez un client et sélectionnez les saisies de temps à inclure. Le montant est calculé à partir des saisies sélectionnées. Ajoutez d'éventuelles remarques et enregistrez."
         },
         "1": {
           "question": "Quelle est la différence entre « Brouillon », « Envoyée » et « Payée » ?",
@@ -177,7 +177,7 @@
         },
         "3": {
           "question": "Puis-je générer une facture à partir de saisies de temps ?",
-          "answer": "Oui, cliquez sur le bouton « À partir des saisies de temps » en créant une nouvelle facture. Choisissez un client et une période, et le système rassemble toutes les saisies de temps non facturées comme lignes de facture."
+          "answer": "Oui, cliquez sur le bouton « À partir des saisies de temps » dans « Factures ». Choisissez un client, et le système rassemble toutes les saisies de temps non facturées comme lignes de facture."
         },
         "4": {
           "question": "Que montre l'aperçu des factures ?",

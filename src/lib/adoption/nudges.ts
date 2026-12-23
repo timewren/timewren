@@ -9,6 +9,8 @@
  * `src/lib/time/copenhagen.ts`), så resultatet ikke afhænger af proces-TZ.
  */
 
+import { lineMoney } from "@/lib/money";
+
 /** Under så mange ufakturerede timer hos én kunde er et nudge støj. */
 export const INVOICE_NUDGE_MIN_HOURS = 5;
 
@@ -198,7 +200,7 @@ export function suggestPrepaidPackage(
   return {
     hours,
     hourlyRate,
-    totalPrice: hourlyRate === null ? null : hours * hourlyRate,
+    totalPrice: hourlyRate === null ? null : lineMoney(hours, hourlyRate),
     avgMonthlyHours: Math.round(avgMonthlyHours * 10) / 10,
     monthsCovered: Math.round((hours / avgMonthlyHours) * 10) / 10,
   };

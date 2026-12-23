@@ -120,7 +120,7 @@
     "renameFailed": "No se pudo renombrar la subtarea",
     "createFailed": "No se pudo crear la subtarea",
     "deleted": "Subtarea eliminada",
-    "undo": "Deshacer",
+    "undo": "Crear de nuevo",
     "deleteFailed": "No se pudo eliminar la subtarea",
     "progress": "{completed}/{total} completadas",
     "markDone": "Marcar «{title}» como completada",

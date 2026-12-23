@@ -2,8 +2,6 @@
   "actionBar": {
     "overdueTasks": "{count, plural, one {# försenad uppgift} other {# försenade uppgifter}}",
     "needsAttention": "Behöver uppmärksamhet",
-    "lowBalance": "{count, plural, one {# timbank med lågt saldo} other {# timbanker med lågt saldo}}",
-    "lowBalanceSub": "Lågt saldo",
     "expiring": "{count, plural, one {# timbank går snart ut} other {# timbanker går snart ut}}",
     "expiringSub": "Inom 14 dagar",
     "unbilled": "{amount} ofakturerat",
@@ -40,18 +38,11 @@
     "reportHint": "Har du stött på en bugg? Använd \"Rapportera en bugg eller en saknad funktion\" i appen."
   },
   "trial": {
-    "step": {
-      "hasClient": "Skapa din första kund",
-      "hasTimeEntry": "Registrera din första timme",
-      "hasKlippekort": "Skapa en timbank",
-      "hasInvoice": "Skapa din första faktura"
-    },
     "daysLeft": "{count, plural, one {# dag} other {# dagar}} kvar av din gratis provperiod",
     "addPayment": "Lägg till betalning",
     "gettingStarted": "Kom igång ({done}/{total})",
     "hide": "Dölj",
-    "progressLabel": "Framsteg för att komma igång",
-    "createAccount": "Skapa ditt konto"
+    "progressLabel": "Framsteg för att komma igång"
   },
   "widgets": {
     "atRisk": {
@@ -183,7 +174,6 @@
       "none": "Inga timmar registrerade",
       "thisWeek": "Denna vecka",
       "lastWeek": "Förra veckan",
-      "format": "hh:mm",
       "increase": "Ökning",
       "decrease": "Minskning",
       "vsLastWeek": "jämfört med förra veckan"
@@ -337,7 +327,7 @@
     },
     "rounding": {
       "title": "Avrundningsbonus",
-      "inactive": "Avrundning är inte aktiverad. Tjäna extra genom att avrunda dina timmar uppåt.",
+      "inactive": "Inga kunder faktureras med avrundade timmar. Du slår på det för varje kund.",
       "enable": "Aktivera avrundning",
       "settings": "Inställningar",
       "thisMonth": "Denna månad",
@@ -409,7 +399,6 @@
       "createInvoice": "Skapa faktura",
       "invoices": "Fakturor",
       "toSettle": "Moms att redovisa",
-      "percentOf": "25 % av {amount} fakturerat",
       "nextDeadline": "Nästa deadline",
       "inDays": "(om {count, plural, one {# dag} other {# dagar}})",
       "overdue": "(försenad)",

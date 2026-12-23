@@ -332,6 +332,19 @@ export function truncateForDiscord(text: string, limit: number): string {
   return `${text.slice(0, limit - 1)}…`;
 }
 
+/**
+ * "Hvem" i en alarm: kun id-præfikser. Discord ligger uden for EU, så navne
+ * og mailadresser hører ikke til i beskeden; linket til brugeren står nederst.
+ */
+export function alertWho(
+  userId: string | null,
+  organizationId: string | null,
+): string | null {
+  if (!userId) return null;
+  const org = organizationId ? ` (org ${organizationId.slice(0, 8)})` : "";
+  return `bruger ${userId.slice(0, 8)}${org}`;
+}
+
 export function formatAlertDescription(params: {
   kind: AlertKind;
   detector: DetectorId;

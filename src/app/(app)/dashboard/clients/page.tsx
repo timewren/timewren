@@ -25,10 +25,13 @@ import { RoleModuleGuard } from "@/components/RoleModuleGuard";
 import { getClientAccent } from "@/components/tasks/client-accent";
 import {
   Button,
+  ButtonLink,
   ClientsPageSkeleton,
   ConfirmDialog,
   ModuleDisabledState,
 } from "@/components/ui";
+import { ErrorState } from "@/components/ui/ErrorState";
+import { FilterPills } from "@/components/ui/FilterPills";
 import { useDebounce } from "@/hooks/useDebounce";
 import { usePermission } from "@/hooks/usePermission";
 import { usePlanGate } from "@/hooks/usePlanGate";
@@ -120,7 +123,7 @@ function StatsStrip({ clients }: { clients: Client[] }) {
           <span
             className={`text-lg sm:text-xl font-semibold tabular-nums ${
               s.accent
-                ? "text-amber-600 dark:text-amber-400"
+                ? "text-amber-700 dark:text-amber-400"
                 : "text-gray-900 dark:text-white"
             }`}
           >
@@ -154,34 +157,16 @@ function PillTabs({
   ];
 
   return (
-    <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
-      {tabs.map((tab) => {
-        const isActive = current === tab;
-        return (
-          <button
-            key={tab}
-            type="button"
-            onClick={() => onChange(tab)}
-            className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1.5 text-sm font-medium transition-colors ${
-              isActive
-                ? "bg-gray-900 text-white dark:bg-white dark:text-gray-900"
-                : "bg-gray-100 text-gray-600 hover:bg-gray-200 dark:bg-gray-800 dark:text-gray-400 dark:hover:bg-gray-700"
-            }`}
-          >
-            {t(`list.tabs.${tab}`)}
-            <span
-              className={`tabular-nums text-xs ${
-                isActive
-                  ? "text-gray-300 dark:text-gray-600"
-                  : "text-gray-400 dark:text-gray-400"
-              }`}
-            >
-              {counts[tab]}
-            </span>
-          </button>
-        );
-      })}
-    </div>
+    <FilterPills
+      label={t("list.tabs.label")}
+      value={current}
+      onChange={onChange}
+      options={tabs.map((tab) => ({
+        value: tab,
+        label: t(`list.tabs.${tab}`),
+        count: counts[tab],
+      }))}
+    />
   );
 }
 
@@ -198,7 +183,7 @@ const SORT_OPTIONS: { value: SortMode; labelKey: string }[] = [
 ];
 
 /* Grid templates — single source of truth for header + rows */
-const GRID_COLS_MOBILE = "32px 1fr 90px 40px";
+const GRID_COLS_MOBILE = "32px 1fr 90px 44px";
 const GRID_COLS_DESKTOP = "32px 1fr 80px 80px 100px 100px 90px 40px";
 
 /* ------------------------------------------------------------------ */
@@ -236,7 +221,7 @@ function RowMenu({
         aria-label={t("list.menu.open")}
         aria-expanded={isOpen}
         aria-haspopup="menu"
-        className="rounded-md p-1.5 text-gray-400 hover:bg-gray-100 hover:text-gray-600 dark:text-gray-500 dark:hover:bg-gray-800 dark:hover:text-gray-300 transition-colors"
+        className="inline-flex items-center justify-center rounded-md p-1.5 text-tt-graa max-sm:size-11 hover:bg-gray-100 hover:text-gray-600 dark:hover:bg-gray-800 dark:hover:text-gray-300 transition-colors"
       >
         <MoreHorizontal className="h-4 w-4" />
       </button>
@@ -264,7 +249,7 @@ function RowMenu({
                 e.stopPropagation();
                 onNavigate(`/dashboard/clients/${client.id}`);
               }}
-              className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800"
+              className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm max-sm:min-h-11 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800"
             >
               <Eye className="h-4 w-4" />
               {t("list.menu.details")}
@@ -278,7 +263,7 @@ function RowMenu({
                 onNavigate(`/dashboard/projects/new?clientId=${client.id}`);
                 onClose();
               }}
-              className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800"
+              className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm max-sm:min-h-11 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800"
             >
               <FolderPlus className="h-4 w-4" />
               {t("list.menu.newProject")}
@@ -293,7 +278,7 @@ function RowMenu({
                   onNavigate(`/dashboard/clients/${client.id}?tab=invoicing`);
                   onClose();
                 }}
-                className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-brand-600 dark:text-brand-400 hover:bg-brand-50 dark:hover:bg-tt-gran-lys"
+                className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm max-sm:min-h-11 text-brand-600 dark:text-brand-400 hover:bg-brand-50 dark:hover:bg-tt-gran-lys"
               >
                 <FileText className="h-4 w-4" />
                 {t("list.menu.newInvoice")}
@@ -310,7 +295,7 @@ function RowMenu({
                     e.stopPropagation();
                     onUnarchive(client.id);
                   }}
-                  className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-green-600 dark:text-green-400 hover:bg-green-50 dark:hover:bg-green-900/20"
+                  className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm max-sm:min-h-11 text-green-700 dark:text-green-400 hover:bg-green-50 dark:hover:bg-green-900/20"
                 >
                   <ArchiveRestore className="h-4 w-4" />
                   {t("list.menu.restore")}
@@ -325,7 +310,7 @@ function RowMenu({
                     onArchive(client);
                     onClose();
                   }}
-                  className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20"
+                  className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm max-sm:min-h-11 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20"
                 >
                   <Archive className="h-4 w-4" />
                   {t("list.menu.archive")}
@@ -633,18 +618,12 @@ function ClientsPageContent() {
       return <ModuleDisabledState />;
     }
     return (
-      <div className="flex flex-col items-center justify-center py-20 text-center">
-        <p className="mb-4 text-gray-500 dark:text-gray-400">
-          {t("list.page.loadError")}
-        </p>
-        <button
-          type="button"
-          onClick={() => refetch()}
-          className="rounded-lg bg-tt-gran px-4 py-2 text-sm font-medium text-tt-paa-gran hover:bg-tt-gran-moerk"
-        >
-          {t("list.page.retry")}
-        </button>
-      </div>
+      <ErrorState
+        compact
+        title={t("list.page.loadError")}
+        error={error}
+        onRetry={() => void refetch()}
+      />
     );
   }
 
@@ -699,18 +678,17 @@ function ClientsPageContent() {
                 <span className="hidden xs:inline">{t("list.page.add")}</span>
               </Button>
             ) : (
-              <Link
+              <ButtonLink
                 href="/dashboard/clients/new"
-                className="shrink-0"
                 data-tour="clients-add-btn"
                 title={t("list.page.shortcut")}
                 aria-keyshortcuts="n"
+                leftIcon={<Plus className="h-4 w-4 sm:h-5 sm:w-5" />}
+                className="shrink-0"
               >
-                <Button leftIcon={<Plus className="h-4 w-4 sm:h-5 sm:w-5" />}>
-                  <span className="xs:hidden">{t("list.page.addShort")}</span>
-                  <span className="hidden xs:inline">{t("list.page.add")}</span>
-                </Button>
-              </Link>
+                <span className="xs:hidden">{t("list.page.addShort")}</span>
+                <span className="hidden xs:inline">{t("list.page.add")}</span>
+              </ButtonLink>
             )}
           </div>
         }
@@ -783,7 +761,7 @@ function ClientsPageContent() {
                 type="button"
                 onClick={() => setShowBulkArchiveConfirm(true)}
                 disabled={bulkArchiveMutation.isPending}
-                className="inline-flex items-center gap-1.5 rounded-md bg-amber-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-amber-700 disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 rounded-md bg-amber-600 px-3 py-1.5 max-sm:min-h-11 text-xs font-medium text-white hover:bg-amber-700 disabled:opacity-50"
               >
                 <Archive className="h-3.5 w-3.5" />
                 {t("list.page.archiveSelected")}
@@ -792,7 +770,7 @@ function ClientsPageContent() {
                 type="button"
                 onClick={() => setShowBulkDeleteConfirm(true)}
                 disabled={bulkDeleteMutation.isPending}
-                className="inline-flex items-center gap-1.5 rounded-md bg-red-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-red-700 disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 rounded-md bg-red-600 px-3 py-1.5 max-sm:min-h-11 text-xs font-medium text-white hover:bg-red-700 disabled:opacity-50"
               >
                 <Trash2 className="h-3.5 w-3.5" />
                 {t("list.page.deletePermanently")}
@@ -803,7 +781,7 @@ function ClientsPageContent() {
           <button
             type="button"
             onClick={() => setSelectedIds(new Set())}
-            className="text-xs text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200"
+            className="text-xs text-gray-500 max-sm:min-h-11 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200"
           >
             {t("list.page.deselectAll")}
           </button>
@@ -855,17 +833,19 @@ function ClientsPageContent() {
             data-grid-header
           >
             <div className="flex items-center justify-center">
-              <input
-                type="checkbox"
-                checked={!!allVisibleSelected}
-                onChange={toggleSelectAll}
-                aria-label={
-                  allVisibleSelected
-                    ? t("list.page.deselectAll")
-                    : t("list.page.selectAll")
-                }
-                className="h-3.5 w-3.5 rounded border-gray-300 text-brand-600 dark:text-brand-400 focus:ring-brand-500 dark:border-gray-600"
-              />
+              <label className="tt-afkryds">
+                <input
+                  type="checkbox"
+                  checked={!!allVisibleSelected}
+                  onChange={toggleSelectAll}
+                  aria-label={
+                    allVisibleSelected
+                      ? t("list.page.deselectAll")
+                      : t("list.page.selectAll")
+                  }
+                  className="h-3.5 w-3.5 rounded border-gray-300 text-brand-600 dark:text-brand-400 focus:ring-brand-500 dark:border-gray-600"
+                />
+              </label>
             </div>
             <div>{t("list.page.colClient")}</div>
             <div className="hidden sm:block text-right">
@@ -908,21 +888,23 @@ function ClientsPageContent() {
                   className="flex items-center justify-center"
                   onClick={(e) => e.stopPropagation()}
                 >
-                  <input
-                    type="checkbox"
-                    checked={selected}
-                    onChange={(e) => {
-                      e.stopPropagation();
-                      toggleSelect(client.id);
-                    }}
-                    onClick={(e) => e.stopPropagation()}
-                    aria-label={
-                      selected
-                        ? t("list.page.deselectClient")
-                        : t("list.page.selectClient")
-                    }
-                    className="h-3.5 w-3.5 rounded border-gray-300 text-brand-600 dark:text-brand-400 focus:ring-brand-500 dark:border-gray-600"
-                  />
+                  <label className="tt-afkryds">
+                    <input
+                      type="checkbox"
+                      checked={selected}
+                      onChange={(e) => {
+                        e.stopPropagation();
+                        toggleSelect(client.id);
+                      }}
+                      onClick={(e) => e.stopPropagation()}
+                      aria-label={
+                        selected
+                          ? t("list.page.deselectClient")
+                          : t("list.page.selectClient")
+                      }
+                      className="h-3.5 w-3.5 rounded border-gray-300 text-brand-600 dark:text-brand-400 focus:ring-brand-500 dark:border-gray-600"
+                    />
+                  </label>
                 </div>
 
                 {/* Client name + company */}
@@ -957,7 +939,7 @@ function ClientsPageContent() {
                 </div>
 
                 {/* Unbilled amount */}
-                <div className="hidden sm:block text-right text-sm tabular-nums text-gray-700 dark:text-gray-300">
+                <div className="hidden sm:block text-right text-sm text-gray-700 dark:text-gray-300">
                   {client.stats.unbilledAmount > 0
                     ? t("list.page.currencyShort", {
                         amount: formatKr(client.stats.unbilledAmount),
@@ -969,8 +951,8 @@ function ClientsPageContent() {
                 <div
                   className={`hidden sm:block text-right text-sm tabular-nums ${
                     client.stats.unbilledHours > 0
-                      ? "text-amber-600 dark:text-amber-400 font-medium"
-                      : "text-gray-400 dark:text-gray-400"
+                      ? "text-amber-700 dark:text-amber-400 font-medium"
+                      : "text-gray-500 dark:text-gray-400"
                   }`}
                 >
                   {client.stats.unbilledHours > 0

@@ -10,7 +10,7 @@ import { PutObjectCommand } from "@aws-sdk/client-s3";
 import { render } from "@react-email/render";
 import { eq } from "drizzle-orm";
 import { FeedbackEmail } from "@/components/email/FeedbackEmail";
-import { getFeedbackRecipient } from "@/lib/config";
+import { getAppUrl, getFeedbackRecipient } from "@/lib/config";
 import type { db as dbType } from "@/lib/db";
 import { feedbackSubmissions, organizations } from "@/lib/db/schema";
 import { mailT } from "@/lib/email/locale";
@@ -25,6 +25,7 @@ import {
   rateLimiter,
   userRateLimitKey,
 } from "@/lib/utils/rate-limiter";
+import { shortReportId } from "./report-id";
 
 export type FeedbackErrorCode = "RATE_LIMITED" | "INVALID_SCREENSHOT";
 
@@ -216,12 +217,14 @@ export async function submitFeedback({
   }
 
   // Discord (notifyAdmin kaster aldrig)
+  const reportNumber = shortReportId(row.id);
   await notifyAdmin("feedback_received", {
-    userName: senderName,
+    // Kun til at springe testadresser over; sendes ikke til Discord
     userEmail: senderEmail ?? undefined,
-    userId: userId ?? undefined,
     feedbackType: subjectLabel,
-    reason: input.message.slice(0, 200),
+    reportNumber,
+    appVersion: input.context.appVersion,
+    link: `${getAppUrl()}/admin/feedback?report=${reportNumber}`,
     locale: adminLocale,
   });
 

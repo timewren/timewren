@@ -1,6 +1,12 @@
 import crypto from "node:crypto";
 import { NextResponse } from "next/server";
-import { summarizeRealtime } from "@/lib/health/summary";
+import { createProbe } from "@/lib/health/probe";
+import {
+  isCronFresh,
+  summarizeCron,
+  summarizeRealtime,
+} from "@/lib/health/summary";
+import { SERVER_VERSION } from "@/lib/version/server-version";
 
 export const dynamic = "force-dynamic";
 
@@ -16,17 +22,63 @@ function isAuthorizedForDetail(request: Request): boolean {
   );
 }
 
+const probeDatabase = createProbe(async () => {
+  const { db } = await import("@/lib/db");
+  await db.execute("SELECT 1");
+});
+
+const probeSchema = createProbe(async () => {
+  const [{ db }, { checkSchema }] = await Promise.all([
+    import("@/lib/db"),
+    import("@/lib/health/schema"),
+  ]);
+  return checkSchema(db);
+});
+
+// Endpointet er offentligt: ét opslag i minuttet rækker.
+const probeLastCronRun = createProbe(async () => {
+  const [{ db }, { queryLastCronRun }] = await Promise.all([
+    import("@/lib/db"),
+    import("@/lib/stability/queries"),
+  ]);
+  return queryLastCronRun(db);
+}, 60_000);
+
+const probeCronDetail = createProbe(async () => {
+  const [{ db }, { queryCronLastRuns }] = await Promise.all([
+    import("@/lib/db"),
+    import("@/lib/stability/queries"),
+  ]);
+  return queryCronLastRuns(db);
+});
+
 export async function GET(request: Request) {
   const checks: Record<string, { status: string }> = {};
 
+  // Samtidigt, så en udtømt pool koster én tidsgrænse og ikke to.
+  const [database, schema, lastCronRun] = await Promise.allSettled([
+    probeDatabase(),
+    probeSchema(),
+    probeLastCronRun(),
+  ]);
+
   // Check database connection — never expose error details publicly
-  try {
-    const { db } = await import("@/lib/db");
-    await db.execute("SELECT 1");
+  if (database.status === "fulfilled") {
     checks.database = { status: "ok" };
-  } catch (error) {
-    console.error("[Health] Database check failed:", error);
+  } else {
+    console.error("[Health] Database check failed:", database.reason);
     checks.database = { status: "error" };
+  }
+
+  // Er databasen bagud i forhold til koden (en fejlet migration), må den nye
+  // version ikke meldes sund: så beholder orkestratoren den gamle container.
+  if (checks.database.status === "ok") {
+    if (schema.status === "fulfilled") {
+      checks.schema = { status: schema.value };
+    } else {
+      console.error("[Health] Schema check failed:", schema.reason);
+      checks.schema = { status: "error" };
+    }
   }
 
   // Check auth module
@@ -57,22 +109,30 @@ export async function GET(request: Request) {
     realtime = { status: "error" };
   }
 
-  const hasErrors = Object.values(checks).some((c) => c.status === "error");
+  // Cron: fælder IKKE health-checket — en genstart af appen hjælper ikke på
+  // en død cron-sidecar, og en ny installation har ingen kørsler endnu.
+  if (lastCronRun.status === "rejected") {
+    console.error("[Health] Cron check failed:", lastCronRun.reason);
+  }
+  const cron = {
+    status:
+      lastCronRun.status === "fulfilled" && isCronFresh(lastCronRun.value, now)
+        ? "ok"
+        : "error",
+  };
+
+  const hasErrors = Object.values(checks).some(
+    (c) => c.status === "error" || c.status === "behind",
+  );
 
   let detail: Record<string, unknown> | undefined;
   const url = new URL(request.url);
   if (url.searchParams.has("detail") && isAuthorizedForDetail(request)) {
     try {
-      const [{ db }, { queryCronLastRuns }, { summarizeCron }, sched] =
-        await Promise.all([
-          import("@/lib/db"),
-          import("@/lib/stability/queries"),
-          import("@/lib/health/summary"),
-          import("@/lib/cron/expected-schedule"),
-        ]);
+      const sched = await import("@/lib/cron/expected-schedule");
       detail = {
         cron: summarizeCron(
-          await queryCronLastRuns(db),
+          await probeCronDetail(),
           sched.EXPECTED_INTERVAL_MINUTES,
           now,
         ),
@@ -88,7 +148,10 @@ export async function GET(request: Request) {
       status: hasErrors ? "unhealthy" : "healthy",
       timestamp: now.toISOString(),
       service: "timetrack",
-      checks: { ...checks, realtime },
+      // Samme værdi som /api/version, så én forespørgsel viser både hvilken
+      // version der svarer, og om den er sund (scripts/release/verify.mjs).
+      version: SERVER_VERSION,
+      checks: { ...checks, realtime, cron },
       ...(detail ? { detail } : {}),
     },
     { status: hasErrors ? 503 : 200 },

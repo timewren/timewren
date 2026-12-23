@@ -119,7 +119,7 @@
     "renameFailed": "Impossibile rinominare la sottoattività",
     "createFailed": "Impossibile creare la sottoattività",
     "deleted": "Sottoattività eliminata",
-    "undo": "Annulla",
+    "undo": "Crea di nuovo",
     "deleteFailed": "Impossibile eliminare la sottoattività",
     "progress": "{completed}/{total} completate",
     "markDone": "Segna \"{title}\" come completata",

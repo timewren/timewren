@@ -364,7 +364,7 @@ export function DataImportWizard({
       setStep("complete");
 
       // Invalidate relevant queries
-      utils.invalidate();
+      void utils.invalidate();
     } catch (err) {
       toast.error(t("importFailed", { message: (err as Error).message }));
       setStep("preview");

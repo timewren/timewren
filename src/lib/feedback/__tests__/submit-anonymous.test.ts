@@ -87,7 +87,7 @@ describe("submitFeedback uden konto", () => {
     );
     expect(notifyAdmin).toHaveBeenCalledWith(
       "feedback_received",
-      expect.objectContaining({ userName: "Uden konto (app)" }),
+      expect.objectContaining({ reportNumber: "fb-1" }),
     );
   });
 
@@ -116,5 +116,34 @@ describe("submitFeedback uden konto", () => {
     await expect(
       submitFeedback({ db, user: null, orgId: null, input }),
     ).rejects.toBeInstanceOf(FeedbackSubmitError);
+  });
+});
+
+describe("Discord-beskeden om feedback", () => {
+  beforeEach(() => {
+    process.env.FEEDBACK_TO_EMAIL = "feedback@example.org";
+    notifyAdmin.mockClear();
+    send.mockReset().mockResolvedValue({});
+    check.mockReset().mockResolvedValue({ allowed: true });
+  });
+
+  it("har nummer, version og link, men ikke navn, mail eller tekst", async () => {
+    await submitFeedback({
+      db,
+      user: { id: "u1", name: "Karen Testesen", email: "karen@firma.example" },
+      orgId: null,
+      input: { ...input, message: "Kunden Hansen kan ikke faktureres" },
+    });
+
+    const [event, data] = notifyAdmin.mock.calls[0];
+    expect(event).toBe("feedback_received");
+    expect(data).toMatchObject({ reportNumber: "fb-1", appVersion: "1.0.0" });
+    expect(data.link).toMatch(/\/admin\/feedback\?report=fb-1$/);
+    expect(data).not.toHaveProperty("userName");
+    expect(data).not.toHaveProperty("reason");
+    expect(JSON.stringify(data)).not.toMatch(/Testesen|Hansen/);
+    // Mailen til administratoren har stadig detaljerne
+    expect(send).toHaveBeenCalledOnce();
+    expect(send.mock.calls[0][0].subject).toContain("Karen Testesen");
   });
 });

@@ -29,7 +29,7 @@
   "name": "Nom",
   "namePlaceholder": "p. ex. Intégration de production",
   "scopes": "Portées (accès)",
-  "expires": "Date d'expiration <hint>(facultatif)</hint>",
+  "expires": "Date d'expiration",
   "cancel": "Annuler",
   "createKey": "Créer la clé",
   "newKeyTitle": "Votre nouvelle clé API",

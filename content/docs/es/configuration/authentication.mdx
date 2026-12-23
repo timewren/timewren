@@ -1,6 +1,6 @@
 ---
 title: "Autenticación"
-description: "Métodos de inicio de sesión en TimeWren: correo y contraseña, enlace mágico, passkeys, 2FA, SMS, proveedores OAuth, la primera cuenta de administrador y rotación de secretos."
+description: "Métodos de inicio de sesión en TimeWren: correo y contraseña, enlace mágico, passkeys, 2FA, SMS, OAuth, primer administrador y rotación de secretos."
 ---
 
 TimeWren usa [Better Auth](https://www.better-auth.com). El inicio de sesión con correo y contraseña siempre funciona. Todo lo demás es opcional y se activa cuando defines las variables correspondientes. Todas las variables están en `.env.example`; consulta también [Variables de entorno](/es/docs/configuration/environment).
@@ -11,7 +11,7 @@ Los usuarios se registran con correo y contraseña. Las contraseñas se restable
 
 La verificación del correo es obligatoria por defecto: un usuario nuevo debe hacer clic en el enlace del correo de verificación (válido durante 72 horas) antes de iniciar sesión. Los correos de verificación necesitan un transporte de correo configurado, consulta [Correo electrónico](/es/docs/configuration/email).
 
-El correo de bienvenida se envía al verificar la dirección. Quienes se registran mediante OAuth con una dirección ya verificada lo reciben de inmediato. Para las cuentas con contraseña sin verificar, TimeWren envía hasta dos recordatorios con nuevos enlaces en la primera ejecución diaria tras 20 y 72 horas, respectivamente. Los recordatorios cesan al verificar la dirección.
+El correo de bienvenida se envía al verificar la dirección. Quienes se registran mediante OAuth con una dirección ya verificada lo reciben de inmediato. Para las cuentas con contraseña sin verificar, TimeWren envía hasta dos recordatorios con nuevos enlaces: el primero aproximadamente una hora después del registro y el segundo al cabo de un día (solo entre las 8:00 y las 20:00, hora de Copenhague). Pasadas 48 horas no se envían recordatorios. Los recordatorios cesan al verificar la dirección.
 
 Ejecuta `drip-emails` cada hora (`0 * * * *`) para comprobar cuándo corresponde enviar el correo del segundo día. Solo la ejecución diaria de las 09:00 (hora de Copenhague) procesa los correos de bienvenida pendientes y los recordatorios de verificación.
 

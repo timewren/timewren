@@ -499,7 +499,7 @@ export function TaskComments({ taskId }: { taskId: string }) {
 
   const createMutation = trpc.taskComments.create.useMutation({
     onSuccess: () => {
-      utils.taskComments.list.invalidate({ taskId });
+      void utils.taskComments.list.invalidate({ taskId });
       newEditor?.commands.clearContent();
     },
     onError: (err) => {
@@ -511,7 +511,7 @@ export function TaskComments({ taskId }: { taskId: string }) {
 
   const updateMutation = trpc.taskComments.update.useMutation({
     onSuccess: () => {
-      utils.taskComments.list.invalidate({ taskId });
+      void utils.taskComments.list.invalidate({ taskId });
       setEditingId(null);
     },
     onError: (err) => {
@@ -523,7 +523,7 @@ export function TaskComments({ taskId }: { taskId: string }) {
 
   const deleteMutation = trpc.taskComments.delete.useMutation({
     onSuccess: () => {
-      utils.taskComments.list.invalidate({ taskId });
+      void utils.taskComments.list.invalidate({ taskId });
       toast.success(t("comments.deleted"));
     },
     onError: (err) => {

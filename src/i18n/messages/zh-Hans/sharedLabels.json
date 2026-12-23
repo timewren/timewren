@@ -70,10 +70,10 @@
       "disableFailed": "无法关闭自动报告"
     },
     "taskUndo": {
-      "restored": "任务已恢复",
-      "restoreFailed": "无法恢复任务",
+      "restored": "任务已重新创建",
+      "restoreFailed": "无法重新创建任务",
       "deleted": "任务已删除",
-      "undo": "撤销"
+      "undo": "重新创建"
     },
     "timerSync": {
       "otherProject": "另一个项目",

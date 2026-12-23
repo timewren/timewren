@@ -47,20 +47,21 @@ Optionen: `--out DIR` wählt das übergeordnete Verzeichnis (Standard `backups` 
 
 ### restore.sh
 
-`restore.sh` ist für einen frischen Stack mit derselben `.env` gedacht. Es:
+`restore.sh` stellt in einem frischen Stack mit derselben `.env` wieder her oder setzt einen laufenden Stack zurück (mit `--force`). Das Ergebnis ist genau die Sicherung, andernfalls bleibt die aktuelle Datenbank unverändert. Es:
 
 1. Prüft die Prüfsummen.
 2. Bricht ab, wenn `ENCRYPTION_KEY` in `.env` vom Schlüssel in der Kopie `env` der Sicherung abweicht.
-3. Stoppt `app` und `cron`, startet `db` und führt `pg_restore --clean --if-exists --no-owner` aus.
-4. Entpackt das Storage-Archiv in das Volume und setzt den Besitzer auf uid 1001.
-5. Vergleicht die Zeilenanzahl jeder Tabelle mit der Sicherung und beendet sich bei jeder Abweichung mit einem Wert ungleich null.
-6. Startet den vollständigen Stack.
+3. Prüft, ob genug Speicherplatz für eine zweite Kopie der Datenbank frei ist, und stellt den Dump in einer neuen, leeren Datenbank wieder her.
+4. Vergleicht die Zeilenanzahl jeder Tabelle mit der Sicherung. Bei jedem Fehler und jeder Abweichung bricht es mit einem Exit-Code ungleich null ab.
+5. Entpackt das Storage-Archiv in das Volume und setzt den Besitzer auf uid 1001.
+6. Stoppt `app` und `cron` und setzt die wiederhergestellte Datenbank an die Stelle der aktuellen. Die ersetzte Datenbank bleibt als `timetrack_before_<Zeit>` erhalten, und das Skript gibt den Befehl aus, der sie entfernt.
+7. Startet den vollständigen Stack.
 
-Optionen: `--yes` überspringt die Rückfrage, `--skip-start` lässt `app` und `cron` gestoppt, und `--force` erlaubt das Entpacken auf ein Storage-Volume, das bereits Dateien enthält (ohne diese Option bricht das Skript ab; vorhandene Dateien bleiben erhalten, Dateien, die nicht in der Sicherung sind, bleiben zurück). Das Sicherungsverzeichnis ist das einzige Argument.
+Optionen: `--yes` überspringt die Rückfrage, `--skip-start` lässt `app` und `cron` gestoppt, und `--force` erlaubt ein Storage-Volume, das bereits Dateien enthält, wie es bei einem Rollback der Fall ist (ohne diese Option bricht das Skript ab). Dateien, die nicht in der Sicherung sind, bleiben auf dem Volume; die wiederhergestellte Datenbank verweist nicht auf sie. Das Sicherungsverzeichnis ist das einzige Argument.
 
 ### test-restore.sh
 
-`scripts/test-restore.sh` beweist, dass sich Sicherungen wiederherstellen lassen. Es legt Testdaten in einem temporären Stack an, sichert sie, stellt sie in einem leeren zweiten Stack wieder her und prüft, dass jede Tabelle dieselbe Zeilenanzahl hat und die Storage-Datei identisch ist. Außerdem prüft es, dass eine beschädigte oder veränderte Sicherung abgelehnt wird. Es braucht Docker und die `node_modules` des Repositorys (`npm ci`), verwendet keine festen Ports und räumt alles weg, was es anlegt. Führe es aus einem Source-Checkout aus.
+`scripts/test-restore.sh` beweist, dass sich Sicherungen wiederherstellen lassen. Es legt Testdaten in einem temporären Stack an, sichert sie, stellt sie in einem leeren zweiten Stack wieder her und prüft, dass jede Tabelle dieselbe Zeilenanzahl hat und die Storage-Datei identisch ist. Außerdem prüft es, dass eine beschädigte oder veränderte Sicherung abgelehnt wird, ohne die Datenbank zu ändern, und dass ein Rollback nach einer Schemaänderung genau die Sicherung ergibt. Es braucht Docker und die `node_modules` des Repositorys (`npm ci`), verwendet keine festen Ports und räumt alles weg, was es anlegt. Führe es aus einem Source-Checkout aus.
 
 ## Manuelle Befehle
 
@@ -75,15 +76,28 @@ cp .env env-backup-$(date +%F)
 
 ## Wiederherstellung
 
-Stelle in einem frischen Stack mit derselben `.env` wieder her:
+Verwende dieselbe `.env` wie zum Zeitpunkt der Sicherung. Der Dump kommt in eine neue Datenbank, die dann die aktuelle ersetzt. Stelle nicht über eine Datenbank in Gebrauch wieder her: Tabellen, die eine neuere Version hinzugefügt hat, können Teile der Wiederherstellung blockieren, sodass sich alte und neue Daten mischen.
+
+Führe die Befehle einzeln aus. Meldet `pg_restore` einen Fehler, brich ab: Die aktuelle Datenbank ist unverändert.
 
 ```bash
 docker compose up -d db
-docker compose exec -T db pg_restore -U timetrack -d timetrack --clean --if-exists --no-owner < timewren-2026-01-01.dump
+docker compose stop app cron
+docker compose exec -T db createdb -U timetrack restored
+docker compose exec -T db pg_restore -U timetrack -d restored --no-owner --exit-on-error < timewren-2026-01-01.dump
+docker compose exec -T db psql -U timetrack -d postgres -v ON_ERROR_STOP=1 \
+  -c 'ALTER DATABASE timetrack RENAME TO before_restore' \
+  -c 'ALTER DATABASE restored RENAME TO timetrack'
 docker run --rm -v timetrack_storage:/data -v "$PWD":/backup alpine \
   tar xzf /backup/storage-2026-01-01.tgz -C /data
 docker run --rm -v timetrack_storage:/data alpine chown -R 1001:1001 /data
 docker compose up -d
+```
+
+Wenn du geprüft hast, dass alles da ist, entferne die ersetzte Datenbank:
+
+```bash
+docker compose exec db dropdb -U timetrack before_restore
 ```
 
 Wenn du `COMPOSE_PROJECT_NAME` in `.env` gesetzt hast, heißt das Volume `<project>_storage` statt `timetrack_storage`.

@@ -1,0 +1,104 @@
+{
+  "list": {
+    "title": "Support",
+    "subtitle": "Administrer support tickets fra kunder",
+    "tabs": {
+      "open": "Aabne",
+      "inProgress": "I gang",
+      "closed": "Lukkede",
+      "all": "Alle"
+    },
+    "time": {
+      "now": "Nu",
+      "minutesAgo": "{count}m siden",
+      "hoursAgo": "{count}t siden",
+      "daysAgo": "{count}d siden"
+    },
+    "searchPlaceholder": "Soeg i emne eller afsender...",
+    "allInboxes": "Alle indbakker",
+    "ticketsFrom": "Tickets fra {inbox}",
+    "empty": "Ingen tickets fundet",
+    "columns": {
+      "status": "Status",
+      "subject": "Emne",
+      "sender": "Afsender",
+      "user": "Bruger",
+      "inbox": "Indbakke",
+      "assigned": "Tildelt",
+      "date": "Dato"
+    }
+  },
+  "ticket": {
+    "status": {
+      "open": "Aaben",
+      "inProgress": "I gang",
+      "closed": "Lukket"
+    },
+    "priority": {
+      "low": "Lav",
+      "normal": "Normal",
+      "high": "Hoej"
+    },
+    "statusUpdated": "Status opdateret",
+    "assignmentUpdated": "Tildeling opdateret",
+    "priorityUpdated": "Prioritet opdateret",
+    "notFound": "Ticket ikke fundet",
+    "back": "Tilbage til oversigt",
+    "from": "Fra: {name} ({email})",
+    "internalNote": "Intern note",
+    "statusHeading": "Status",
+    "priorityHeading": "Prioritet",
+    "assignedHeading": "Tildelt",
+    "unassigned": "Ingen",
+    "detailsHeading": "Detaljer",
+    "createdAt": "Oprettet: {date}",
+    "updatedAt": "Opdateret: {date}",
+    "closedAt": "Lukket: {date}",
+    "matchedUser": "Matchet bruger"
+  },
+  "reply": {
+    "sent": "Svar sendt",
+    "sendFailed": "Kunne ikke sende svar: {message}",
+    "noteSaved": "Intern note gemt",
+    "noteFailed": "Kunne ikke gemme note: {message}",
+    "messageRequired": "Skriv en besked foerst",
+    "noteRequired": "Skriv en note foerst",
+    "placeholder": "Skriv dit svar...",
+    "signature": "Signatur",
+    "saveNote": "Gem som intern note",
+    "send": "Send svar"
+  },
+  "templates": {
+    "insert": "Indsæt skabelon",
+    "system": "System",
+    "mine": "Mine",
+    "created": "Skabelon oprettet",
+    "updated": "Skabelon opdateret",
+    "deleted": "Skabelon slettet",
+    "requiredFields": "Navn og brødtekst er påkrævet",
+    "back": "Tilbage til support",
+    "title": "Svar-skabeloner",
+    "subtitle": "Opret og administrer skabeloner til hurtige support-svar",
+    "new": "Ny skabelon",
+    "systemDescription": "Fælles skabeloner tilgængelige for alle supporters",
+    "mineDescription": "Dine personlige skabeloner",
+    "empty": "Ingen skabeloner endnu. Klik \"Ny skabelon\" for at oprette den første.",
+    "editTitle": "Rediger skabelon",
+    "nameLabel": "Navn",
+    "namePlaceholder": "F.eks. Velkomst-svar",
+    "subjectLabel": "Emne (valgfrit)",
+    "subjectPlaceholder": "Emne til svar-email",
+    "bodyLabel": "Brødtekst",
+    "bodyPlaceholder": "Hej '{name}',\n\nTak for din henvendelse...",
+    "typeLabel": "Type",
+    "personal": "Personlig",
+    "systemAll": "System (alle supporters)",
+    "cancel": "Annuller",
+    "save": "Gem ændringer",
+    "create": "Opret",
+    "subjectLine": "Emne: {subject}",
+    "edit": "Rediger",
+    "delete": "Slet"
+  },
+  "foundingCustomer": "Founding-kunde"
+}

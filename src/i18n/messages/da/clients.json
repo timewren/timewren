@@ -185,7 +185,7 @@
     "vatInvalid": "Skriv momsnummeret med landekode, fx DE123456789",
     "taxIdTooLong": "Skattenummeret må højst være 20 tegn",
     "hourlyRate": "Standardtimepris (kr)",
-    "hourlyRateHint": "Bruges som standard for projekter med denne kunde",
+    "hourlyRateHint": "Bruges som standard for projekter med denne kunde. En ny timepris gælder al tid, du registrerer herefter, også tid med en tidligere dato.",
     "paymentTerms": "Betalingsbetingelser (dage)",
     "paymentTermsHint": "Forfaldsdato sættes automatisk til udstedelsesdato + dette antal dage. Tomt = brug skabelonens/standard (14 dage).",
     "internalLabel": "Intern kunde: tid er ikke-fakturerbar som standard",
@@ -211,6 +211,8 @@
     "roundingUp": "Op (fakturér mere)",
     "roundingNearestMethod": "Nærmeste",
     "roundingDown": "Ned (fakturér mindre)",
+    "roundInvoiceHours": "Brug afrunding på fakturaer",
+    "roundInvoiceHoursHint": "Nye fakturaer bruger de afrundede timer, også i forhåndsvisningen. Fakturaer, der allerede er oprettet, ændres ikke. Har projektet, kunden og medarbejderen ingen afrundingsregel, bruges de registrerede timer.",
     "prepaidAmount": "Beløb på klippekort",
     "prepaidShow": "Vis altid værdi og beløb",
     "prepaidHide": "Skjul værdi og beløb, vis kun timer",
@@ -248,6 +250,16 @@
       "vatExport": "Ingen moms: levering uden for EU",
       "vatHint": "Omvendt betalingspligt og eksport giver 0 % moms på fakturaen og en påtegning.",
       "vatHintEu": "Kunden ligger i EU. Er det en virksomhed med momsnummer, gælder normalt omvendt betalingspligt for ydelser."
+    },
+    "swatches": {
+      "blue": "Blå",
+      "green": "Grøn",
+      "amber": "Ravgul",
+      "red": "Rød",
+      "purple": "Lilla",
+      "pink": "Pink",
+      "cyan": "Turkis",
+      "lime": "Limegrøn"
     }
   },
   "list": {
@@ -258,6 +270,7 @@
       "activeProjects": "Aktive projekter"
     },
     "tabs": {
+      "label": "Filtrer kunder",
       "all": "Alle",
       "active": "Aktive",
       "unbilled": "Med ufaktureret tid",
@@ -301,7 +314,7 @@
       "addShort": "Kunde",
       "add": "Tilføj kunde",
       "shortcut": "Tastaturgenvej: N",
-      "loadError": "Kunne ikke indlæse kunder. Prøv igen.",
+      "loadError": "Kunderne kunne ikke hentes",
       "retry": "Prøv igen",
       "searchPlaceholder": "Søg efter navn eller firma…",
       "searchAria": "Søg efter kunder",
@@ -325,7 +338,7 @@
       "colUnbilled": "Ufaktureret",
       "colUnbilledHours": "Ufakt. timer",
       "colStatus": "Status",
-      "hoursShort": "{value}t",
+      "hoursShort": "{value} t",
       "currencyShort": "{amount} kr",
       "footer": "{count, plural, one {Viser <b>#</b> kunde} other {Viser <b>#</b> kunder}}"
     },
@@ -526,7 +539,7 @@
       "typeLinkHint": "Direkte adgang via link, ingen login",
       "typeAccount": "Konto",
       "typeAccountHint": "Login med email og password",
-      "expiry": "Udløbsdato (valgfrit)",
+      "expiry": "Udløbsdato",
       "expiryNever": "Aldrig (permanent link)",
       "expiryDays": "{count} dage",
       "expiryYear": "1 år",
@@ -543,8 +556,10 @@
       "accountEmail": "Konto: {email}",
       "statusActive": "Aktiv",
       "statusInactive": "Inaktiv",
+      "statusExpired": "Udløbet",
       "portalLink": "Portallink",
       "expires": "Udløber: {date}",
+      "expired": "Linket udløb {date}. Generer et nyt link til kunden.",
       "regenerate": "Generer nyt link",
       "deactivate": "Deaktiver",
       "activate": "Aktiver",

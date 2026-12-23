@@ -98,7 +98,11 @@ import {
 import { loadOrgWorkSettings } from "@/lib/enterprise/work-settings";
 import { loadDayOffCalendar, loadDaysOff } from "@/lib/holidays/load";
 import { notify, resolveManagerRecipientIds } from "@/lib/notifications/bus";
-import { logOrgAudit } from "@/lib/org-audit";
+import {
+  logOrgAudit,
+  logTimeEntryDeletions,
+  logTimeEntryUpdates,
+} from "@/lib/org-audit";
 import { type OrgRole, roleSatisfies } from "@/lib/permissions/org-role";
 import { assertNoEntriesBilled } from "@/lib/time/billed-lock";
 import {
@@ -1127,10 +1131,17 @@ export const enterpriseTimesheetRouter = router({
           for (const extra of rest) {
             await tx.delete(timeEntries).where(eq(timeEntries.id, extra.id));
           }
+          const auditContext = { orgId: ctx.orgId, actorId: userId };
+          await logTimeEntryDeletions(
+            tx,
+            { ...auditContext, reason: "timesheet_cell_merged" },
+            rest,
+          );
           if (targetGridHours <= 0.001) {
             await tx.delete(timeEntries).where(eq(timeEntries.id, first.id));
+            await logTimeEntryDeletions(tx, auditContext, [first]);
           } else {
-            await tx
+            const [updated] = await tx
               .update(timeEntries)
               .set({
                 hours: targetGridHours.toFixed(2),
@@ -1138,7 +1149,11 @@ export const enterpriseTimesheetRouter = router({
                 ...(description !== undefined ? { description } : {}),
                 updatedAt: new Date(),
               })
-              .where(eq(timeEntries.id, first.id));
+              .where(eq(timeEntries.id, first.id))
+              .returning();
+            await logTimeEntryUpdates(tx, auditContext, [
+              { before: first, after: updated },
+            ]);
           }
         } else if (targetGridHours > 0.001) {
           await tx.insert(timeEntries).values({
@@ -1350,8 +1365,8 @@ export const enterpriseTimesheetRouter = router({
                 eq(absenceTypes.organizationId, ctx.orgId),
               ),
             }),
-            // Fridagskalenderen (#526) — læses uden for transaktionen
-            loadDayOffCalendar(ctx.db, { orgId: ctx.orgId, userId }).then(
+            // Fridagskalenderen (#526)
+            loadDayOffCalendar(tx, { orgId: ctx.orgId, userId }).then(
               (calendar) => calendar.lookup(input.date),
             ),
             // Alle aktive anmodninger der dækker dagen (uanset type)

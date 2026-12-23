@@ -141,7 +141,7 @@ export function ProfitabilityWidget() {
                   isRealRateLower
                     ? "text-red-600 dark:text-red-400"
                     : isRealRateHigher
-                      ? "text-emerald-600 dark:text-emerald-400"
+                      ? "text-emerald-700 dark:text-emerald-400"
                       : "text-gray-900 dark:text-white"
                 }`}
               >
@@ -163,7 +163,7 @@ export function ProfitabilityWidget() {
               className={`text-xs font-medium ${
                 isRealRateLower
                   ? "text-red-600 dark:text-red-400"
-                  : "text-emerald-600 dark:text-emerald-400"
+                  : "text-emerald-700 dark:text-emerald-400"
               }`}
             >
               {t("vsAgreed", {
@@ -190,7 +190,7 @@ export function ProfitabilityWidget() {
         )}
 
         {/* Footer stats */}
-        <p className="text-xs text-gray-400 dark:text-gray-500 pt-0.5">
+        <p className="text-xs text-tt-graa pt-0.5">
           {(data?.invoicedAmount ?? 0) > 0
             ? t("footerInvoiced", {
                 total: formatHours(data?.totalHours ?? 0),

@@ -42,14 +42,14 @@ const BOOKING_STYLES: Record<BookingStatus, string> = {
   over: "bg-red-50 text-red-700 dark:bg-red-950/40 dark:text-red-300",
   under: "bg-amber-50 text-amber-800 dark:bg-amber-950/40 dark:text-amber-300",
   ok: "text-green-700 dark:text-green-400",
-  none: "text-gray-400 dark:text-gray-500",
+  none: "text-tt-graa",
 };
 
 const DEVIATION_STYLES: Record<DeviationStatus, string> = {
   over: "font-medium text-red-600 dark:text-red-400",
   under: "font-medium text-amber-700 dark:text-amber-400",
   ok: "text-gray-500 dark:text-gray-400",
-  future: "text-gray-400 dark:text-gray-500",
+  future: "text-tt-graa",
 };
 
 /** "05.10" — mandagens dato under ugenummeret. */
@@ -519,7 +519,7 @@ export function ResourcePlanGrid({
                                 aria-label={t("grid.fillLabel", {
                                   project: r.projectName,
                                 })}
-                                className="flex h-8 w-8 items-center justify-center rounded-md text-gray-400 hover:bg-gray-100 hover:text-gray-700 dark:hover:bg-gray-800 dark:hover:text-gray-200"
+                                className="flex h-8 w-8 items-center justify-center rounded-md text-tt-graa hover:bg-gray-100 hover:text-gray-700 dark:hover:bg-gray-800 dark:hover:text-gray-200"
                               >
                                 <Repeat className="h-3.5 w-3.5" />
                               </button>
@@ -530,7 +530,7 @@ export function ResourcePlanGrid({
                                 aria-label={t("grid.clearLabel", {
                                   project: r.projectName,
                                 })}
-                                className="flex h-8 w-8 items-center justify-center rounded-md text-gray-400 hover:bg-gray-100 hover:text-red-600 dark:hover:bg-gray-800"
+                                className="flex h-8 w-8 items-center justify-center rounded-md text-tt-graa hover:bg-gray-100 hover:text-red-600 dark:hover:bg-gray-800"
                               >
                                 <Eraser className="h-3.5 w-3.5" />
                               </button>

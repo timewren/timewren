@@ -109,3 +109,46 @@ it("passes the calculator only to the new account callback", async () => {
     }),
   );
 });
+
+it.each([
+  ["timewren.com", "alternatives-hubstaff", "&kilde=alternatives-hubstaff"],
+  ["timewren.com", "alternatives-unknown", ""],
+  ["app.timetrack.dk", "alternatives-hubstaff", ""],
+])(
+  "filters landing sources for OAuth on %s (%s)",
+  async (host, source, suffix) => {
+    vi.stubGlobal(
+      "location",
+      new URL(`https://${host}/register?kilde=${source}&private=secret`),
+    );
+    await render("register");
+    await act(async () => container.querySelector("button")?.click());
+    expect(social).toHaveBeenCalledWith(
+      expect.objectContaining({
+        callbackURL: "/dashboard?plan=team",
+        newUserCallbackURL: `/dashboard?signup=oauth&plan=team${suffix}`,
+      }),
+    );
+  },
+);
+
+it.each([
+  ["ref=clockify-alt&statistik=1", "&ref=clockify-alt&statistik=1"],
+  ["ref=fri-tekst&statistik=ja", ""],
+])(
+  "carries only known statistics values through OAuth (%s)",
+  async (query, suffix) => {
+    vi.stubGlobal(
+      "location",
+      new URL(`https://app.timetrack.dk/register?${query}`),
+    );
+    await render("register");
+    await act(async () => container.querySelector("button")?.click());
+    expect(social).toHaveBeenCalledWith(
+      expect.objectContaining({
+        callbackURL: "/dashboard?plan=team",
+        newUserCallbackURL: `/dashboard?signup=oauth&plan=team${suffix}`,
+      }),
+    );
+  },
+);

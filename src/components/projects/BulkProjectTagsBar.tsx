@@ -31,8 +31,8 @@ export function BulkProjectTagsBar({
 
   const save = trpc.tags.setForProjectsBulk.useMutation({
     onSuccess: (res) => {
-      utils.projects.listWithStats.invalidate();
-      utils.tags.list.invalidate();
+      void utils.projects.listWithStats.invalidate();
+      void utils.tags.list.invalidate();
       toast.success(t("bulkTags.updated", { count: res.count }));
       setSelected([]);
       onClear();

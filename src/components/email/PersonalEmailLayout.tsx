@@ -20,6 +20,8 @@ import {
 
 interface PersonalEmailLayoutProps {
   preview: string;
+  /** Overskriften (h1). Udeladt = forhåndsvisningsteksten. */
+  heading?: string;
   children: ReactNode;
   /** Synligt afmeldingslink (markedsførings- og drip-mails) */
   unsubscribeUrl?: string;
@@ -40,6 +42,7 @@ interface PersonalEmailLayoutProps {
  */
 export function PersonalEmailLayout({
   preview,
+  heading = preview,
   children,
   unsubscribeUrl,
   showReplyCta = true,
@@ -83,7 +86,24 @@ export function PersonalEmailLayout({
   );
 
   return (
-    <MailFrame preview={preview} footer={footer} locale={locale}>
+    <MailFrame
+      preview={preview}
+      footer={footer}
+      locale={locale}
+      brandKey={mailBrand?.key}
+    >
+      <h1
+        style={{
+          color: MAIL.text,
+          fontFamily: MAIL_FONT,
+          fontSize: "20px",
+          fontWeight: 700,
+          lineHeight: "26px",
+          margin: "0 0 16px 0",
+        }}
+      >
+        {heading}
+      </h1>
       {children}
 
       {showReplyCta && (

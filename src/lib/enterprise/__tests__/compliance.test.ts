@@ -314,7 +314,7 @@ describe("boundary values", () => {
     expect(violations).toHaveLength(0);
   });
 
-  it("exactly 48h weekly average is a violation", () => {
+  it("exactly 48h weekly average is not a violation (must not exceed 48)", () => {
     // 5 days × 9.6h = 48h/week
     const entries = [
       ...makeWeekEntries(WEEK1_MONDAY, 9.6),
@@ -325,7 +325,7 @@ describe("boundary values", () => {
 
     const result = calculate48hWeeklyAverage(entries);
 
-    expect(result.status).toBe("violation");
+    expect(result.status).toBe("warning");
     expect(result.averageHoursPerWeek).toBe(48);
   });
 });

@@ -23,6 +23,7 @@ import {
   LIMIT_WEEKLY_REST,
 } from "@/lib/enterprise/compliance";
 import { buildCsv, downloadCsv } from "@/lib/enterprise/csv";
+import { formatDecimalHours } from "@/lib/format";
 import { trpc } from "@/providers/trpc-provider";
 
 export default function CompliancePage() {
@@ -466,10 +467,10 @@ function ComplianceContent() {
                         {isExempt
                           ? "-"
                           : t("compliance.hoursPerWeekShort", {
-                              hours:
-                                compliance.weeklyAverage.averageHoursPerWeek.toFixed(
-                                  1,
-                                ),
+                              hours: formatDecimalHours(
+                                compliance.weeklyAverage.averageHoursPerWeek,
+                                { decimals: 1 },
+                              ),
                             })}
                       </td>
                       <td className="hidden px-4 py-3 text-right text-sm tabular-nums text-gray-600 dark:text-gray-300 md:table-cell">

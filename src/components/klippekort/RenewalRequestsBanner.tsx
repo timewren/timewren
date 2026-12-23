@@ -48,8 +48,8 @@ export function RenewalRequestsBanner() {
     } catch (error) {
       toast.error(error instanceof Error ? error.message : t("failed"));
     } finally {
-      utils.prepaid.invalidate();
-      utils.invoices.invalidate();
+      void utils.prepaid.invalidate();
+      void utils.invoices.invalidate();
       inFlight.current = false;
       setBusy(false);
     }

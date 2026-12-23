@@ -165,7 +165,7 @@
       "items": {
         "0": {
           "question": "Como crio uma fatura?",
-          "answer": "Vai a “Faturas” e clica em “Nova fatura”. Escolhe um cliente e um intervalo de datas para os registos de tempo, e o sistema reúne automaticamente todas as horas por faturar. Revê as linhas, adiciona notas, se for caso disso, e guarda."
+          "answer": "Vai a “Faturas” e clica em “Nova fatura”. Escolhe um cliente e seleciona os registos de tempo a incluir. O montante é calculado a partir dos registos selecionados. Adiciona notas, se for caso disso, e guarda."
         },
         "1": {
           "question": "Qual é a diferença entre “Rascunho”, “Enviada” e “Paga”?",
@@ -177,7 +177,7 @@
         },
         "3": {
           "question": "Posso gerar uma fatura a partir de registos de tempo?",
-          "answer": "Sim, clica no botão “A partir de registos de tempo” ao criares uma nova fatura. Escolhe um cliente e um intervalo de datas, e o sistema reúne todos os registos de tempo por faturar como linhas da fatura."
+          "answer": "Sim, clica no botão “A partir de registos de tempo” em “Faturas”. Escolhe um cliente, e o sistema reúne todos os registos de tempo por faturar como linhas da fatura."
         },
         "4": {
           "question": "O que mostra o resumo das faturas?",

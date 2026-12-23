@@ -11,13 +11,16 @@ import { toast } from "sonner";
 import { z } from "zod";
 import { Button, Input, Textarea } from "@/components/ui";
 import { ClientSearchCombobox } from "@/components/ui/ClientSearchCombobox";
+import { useInlineClientCreate } from "@/hooks/useInlineClientCreate";
 import { useModules } from "@/hooks/useModules";
+import { useProjectTerm } from "@/hooks/useProjectTerm";
 import { trpc } from "@/providers/trpc-provider";
 
 const createProjectSchema = (t: (key: string) => string) =>
   z.object({
     name: z.string().min(2, t("form.nameMin")),
     description: z.string().optional(),
+    siteAddress: z.string().max(500).optional(),
     // Valgfri for enterprise-orgs (internt projekt, #467); freelance kræver kunde
     clientId: z.string().uuid(t("form.pickClient")).nullable().optional(),
     hourlyRate: z.string().optional(),
@@ -34,6 +37,8 @@ type ProjectForm = z.infer<ReturnType<typeof createProjectSchema>>;
 function NewProjectPageContent() {
   const t = useTranslations("projects");
   const tc = useTranslations("common");
+  const tj = useTranslations("jobs");
+  const { term, isTrade } = useProjectTerm();
   const projectSchema = useMemo(() => createProjectSchema(t), [t]);
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -43,6 +48,7 @@ function NewProjectPageContent() {
     isPlaceholder,
     isEnabled: isModuleEnabled,
   } = useModules();
+  const { createClient } = useInlineClientCreate();
   const { data: clients } = trpc.clients.list.useQuery(undefined, {
     enabled: !isPlaceholder && isModuleEnabled("clients"),
   });
@@ -71,8 +77,8 @@ function NewProjectPageContent() {
 
   const createMutation = trpc.projects.create.useMutation({
     onSuccess: () => {
-      utils.projects.invalidate();
-      toast.success(t("form.created"));
+      void utils.projects.invalidate();
+      toast.success(isTrade ? tj("jobForm.created") : t("form.created"));
       router.push("/dashboard/projects");
     },
     onError: (error) => {
@@ -103,20 +109,20 @@ function NewProjectPageContent() {
           className="inline-flex items-center gap-2 text-sm text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white"
         >
           <ArrowLeft className="h-4 w-4" />
-          {t("form.back")}
+          {isTrade ? tj("jobForm.back") : t("form.back")}
         </Link>
         <h1 className="mt-3 text-2xl font-semibold text-gray-900 dark:text-white">
-          {t("form.newTitle")}
+          {isTrade ? tj("jobForm.newTitle") : t("form.newTitle")}
         </h1>
         <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
-          {t("form.newDescription")}
+          {isTrade ? tj("jobForm.newDescription") : t("form.newDescription")}
         </p>
       </div>
 
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
         <div className="rounded-xl border border-gray-200/80 dark:border-gray-800 bg-white dark:bg-gray-900 p-6">
           <h2 className="mb-6 text-sm font-semibold text-gray-900 dark:text-white">
-            {t("form.about")}
+            {isTrade ? tj("jobForm.about") : t("form.about")}
           </h2>
 
           <div className="space-y-4">
@@ -131,6 +137,7 @@ function NewProjectPageContent() {
               </label>
               <ClientSearchCombobox
                 clients={clients}
+                onCreate={createClient}
                 value={watch("clientId") || ""}
                 onChange={(id) => setValue("clientId", id || null)}
                 placeholder={
@@ -147,9 +154,13 @@ function NewProjectPageContent() {
             </div>
 
             <Input
-              label={`${t("form.name")} *`}
+              label={`${isTrade ? tj("jobForm.name") : t("form.name")} *`}
               {...register("name")}
-              placeholder={t("form.namePlaceholder")}
+              placeholder={
+                isTrade
+                  ? tj("jobForm.namePlaceholder")
+                  : t("form.namePlaceholder")
+              }
               error={errors.name?.message}
             />
 
@@ -158,6 +169,14 @@ function NewProjectPageContent() {
               {...register("description")}
               rows={4}
               placeholder={t("form.descriptionPlaceholder")}
+            />
+
+            <Input
+              label={tj("siteAddress.label")}
+              {...register("siteAddress")}
+              placeholder={tj("siteAddress.placeholder")}
+              autoComplete="street-address"
+              hint={tj("siteAddress.hint", { term })}
             />
 
             <div className="grid gap-4 sm:grid-cols-2">
@@ -253,7 +272,11 @@ function NewProjectPageContent() {
                 !isSubmitting ? <Save className="h-4 w-4" /> : undefined
               }
             >
-              {isSubmitting ? t("form.savingShort") : t("form.saveNew")}
+              {isSubmitting
+                ? t("form.savingShort")
+                : isTrade
+                  ? tj("jobForm.saveNew")
+                  : t("form.saveNew")}
             </Button>
           </div>
         </div>

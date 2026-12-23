@@ -87,7 +87,13 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
       await connectTestDb(pg);
       await db
         .insert(schema.users)
-        .values({ id: userId, name: "Owner", email: "owner@example.test" });
+        // Admin: sletning af kunder og kort kræver ellers et abonnement
+        .values({
+          id: userId,
+          name: "Owner",
+          email: "owner@example.test",
+          role: "admin",
+        });
       await db
         .insert(schema.desktopDevices)
         .values({ id: deviceId, userId, machineId: deviceId });

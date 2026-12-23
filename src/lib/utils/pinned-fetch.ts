@@ -6,7 +6,7 @@
  * rebinding), slipper derfor igennem. Her går forbindelsen gennem
  * node:http(s) med en `lookup`, der afviser interne adresser: den adresse, der
  * kontrolleres, er den adresse, der forbindes til. Omdirigeringer følges
- * aldrig (svarer til `redirect: "error"`).
+ * aldrig: de fejler, eller med `redirect: "manual"` returneres 3xx-svaret.
  */
 
 import dns from "node:dns";
@@ -23,10 +23,14 @@ type LookupCallback = (
   family?: number,
 ) => void;
 
-/** dns.lookup, der fejler, hvis navnet resolver til en intern adresse */
+/**
+ * dns.lookup, der fejler, hvis navnet resolver til en intern adresse. Bruges
+ * også af IMAP-klienten (`label` styrer fejlteksten).
+ */
 export function createSafeLookup(
   isBlocked: (address: string, family?: number) => boolean = isBlockedAddress,
   baseLookup: typeof dns.lookup = dns.lookup,
+  label = "AI endpoint",
 ): LookupFunction {
   return ((
     hostname: string,
@@ -39,7 +43,7 @@ export function createSafeLookup(
       const blocked = list.find((a) => isBlocked(a.address, a.family));
       if (blocked || list.length === 0) {
         const error: NodeJS.ErrnoException = new Error(
-          `AI endpoint blocked: ${hostname} resolver til en intern adresse`,
+          `${label} blocked: ${hostname} resolver til en intern adresse`,
         );
         error.code = "ESSRFBLOCKED";
         return callback(error, []);
@@ -105,7 +109,7 @@ export function createPinnedFetch(
           // (fx status 600+ eller en ugyldig header, som Response/Headers
           // afviser) ville ellers være ufanget i serverprocessen
           try {
-            resolve(toResponse(res, request.method, maxResponseBytes));
+            resolve(toResponse(res, request, maxResponseBytes));
           } catch (error) {
             res.destroy();
             reject(
@@ -127,11 +131,11 @@ export function createPinnedFetch(
 
 function toResponse(
   res: http.IncomingMessage,
-  method: string,
+  { method, redirect }: Pick<Request, "method" | "redirect">,
   maxBytes: number,
 ): Response {
   const status = res.statusCode ?? 0;
-  if (status >= 300 && status < 400) {
+  if (status >= 300 && status < 400 && redirect !== "manual") {
     res.resume();
     throw new TypeError("AI endpoint blocked: omdirigering afvist");
   }

@@ -8,6 +8,10 @@ import {
   useRef,
   useState,
 } from "react";
+import {
+  STATISTICS_UPDATED,
+  shareLegacyStatisticsRefusal,
+} from "@/lib/statistics-preference";
 import { analyticsAllowed } from "@/lib/umami-events";
 
 export const UmamiToolContext = createContext<
@@ -117,14 +121,12 @@ export function UmamiToolAnalytics({
   collectUrl,
   scriptUrl,
   websiteId,
-  timewren = false,
   onReady,
   children,
 }: {
   collectUrl?: string;
   scriptUrl?: string;
   websiteId: string;
-  timewren?: boolean;
   onReady?: (ready: boolean) => void;
   children: ReactNode;
 }) {
@@ -133,10 +135,8 @@ export function UmamiToolAnalytics({
   const pending = useRef(new Map<object, ToolEvent>());
 
   useEffect(() => {
-    const syncConsent = () => {
-      const allowed =
-        Boolean(websiteId) &&
-        analyticsAllowed(timewren ? location.hostname : undefined);
+    const syncAllowed = () => {
+      const allowed = Boolean(websiteId) && analyticsAllowed();
       if (!allowed) {
         onReady?.(false);
         trackedVisits.current = new WeakSet();
@@ -144,11 +144,17 @@ export function UmamiToolAnalytics({
       }
       setEnabled(allowed);
     };
-    syncConsent();
-    window.addEventListener("cookie-consent-updated", syncConsent);
-    return () =>
-      window.removeEventListener("cookie-consent-updated", syncConsent);
-  }, [websiteId, timewren, onReady]);
+    if (websiteId) shareLegacyStatisticsRefusal();
+    syncAllowed();
+    window.addEventListener(STATISTICS_UPDATED, syncAllowed);
+    window.addEventListener("storage", syncAllowed);
+    window.addEventListener("focus", syncAllowed);
+    return () => {
+      window.removeEventListener(STATISTICS_UPDATED, syncAllowed);
+      window.removeEventListener("storage", syncAllowed);
+      window.removeEventListener("focus", syncAllowed);
+    };
+  }, [websiteId, onReady]);
 
   const canSend = () => Boolean(websiteId) && analyticsAllowed();
 
@@ -238,6 +244,7 @@ export function UmamiToolAnalytics({
           data-exclude-hash="true"
           data-do-not-track="true"
           onReady={() => {
+            if (!canSend()) return;
             flush();
             onReady?.(true);
           }}

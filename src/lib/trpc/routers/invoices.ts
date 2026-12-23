@@ -1,5 +1,5 @@
 import { TRPCError } from "@trpc/server";
-import { and, count, desc, eq, inArray, notInArray, sql } from "drizzle-orm";
+import { and, count, desc, eq, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import { toIntlLocale } from "@/i18n/format-locale";
 import { activeLocale, st, tr } from "@/i18n/server-text";
@@ -10,17 +10,13 @@ import {
 import {
   clients,
   companyProfiles,
-  emailPreferences,
   invoiceLines,
   invoices,
   invoiceTemplates,
   timeEntries,
-  users,
 } from "@/lib/db/schema";
 import { nonDemoTime } from "@/lib/demo/time";
-import { sendFirstInvoiceEmail } from "@/lib/email/engagement";
 import { sendInvoiceEmail } from "@/lib/email/invoice";
-import { getRecipientLocale } from "@/lib/email/recipient-locale";
 import {
   formatCurrency,
   roundMoney,
@@ -37,8 +33,21 @@ import {
   draftInvoiceNumber,
   isDraftInvoiceNumber,
 } from "@/lib/invoices/draft-number";
+import {
+  addDays,
+  resolveDueDate,
+  sendFirstInvoiceMilestone,
+} from "@/lib/invoices/draft-steps";
+import {
+  issuedDates,
+  issuedValues,
+  loadIssuedVatValues,
+  storeIssuedValues,
+} from "@/lib/invoices/issued-values";
+import { storedLineAmount } from "@/lib/invoices/line-amount";
 import { lockInvoiceStatus } from "@/lib/invoices/lock-status";
 import { invoicePdfTotals } from "@/lib/invoices/pdf-totals";
+import { loadInvoicePreviewLines } from "@/lib/invoices/preview-lines";
 import {
   findUncertainProviderEmail,
   getProviderEmailStates,
@@ -49,12 +58,23 @@ import {
   invoiceSendReview,
   reviewedInvoiceSchema,
 } from "@/lib/invoices/send-review";
+import {
+  entryInvoiceLines,
+  findInvoiceableEntries,
+  invoiceableEntriesFilter,
+  isEntryTotal,
+} from "@/lib/invoicing/entry-lines";
+import { withInvoiceHours } from "@/lib/invoicing/entry-rounding";
 import { INVOICE_PREVIEW_PERIODS } from "@/lib/invoicing/invoice-preview";
-import { RESOLVED_CLIENT_ID } from "@/lib/invoicing/unbilled";
+import {
+  RESOLVED_CLIENT_ID,
+  unbilledTimeEntryFilter,
+} from "@/lib/invoicing/unbilled";
+import { releaseJobItems, releaseJobItemsForInvoice } from "@/lib/jobs/billing";
+import { lineMoney } from "@/lib/money";
 import { formatInvoiceSequence } from "@/lib/org/region";
 import { getOrgLanguage, getOrgRegion } from "@/lib/org/region.server";
 import { logOrgAudit } from "@/lib/org-audit";
-import { formatDanishDate } from "@/lib/recurring-invoices/schedule";
 import { trackEvent } from "@/lib/telemetry/track";
 import { copenhagenToday, entryDateFromStr } from "@/lib/time/copenhagen";
 import { rateLimiter, userRateLimitKey } from "@/lib/utils/rate-limiter";
@@ -157,18 +177,6 @@ export async function ensureRealInvoiceNumber(
   return invoiceNumber;
 }
 
-/**
- * Forfaldsdato-fallback (#201): kunde-betingelser -> templatens
- * paymentTermsDays -> 14 dage. Bruges når dueDate ikke angives eksplicit.
- */
-function addDays(base: Date, days: number): Date {
-  // UTC-aritmetik: fakturadatoer gemmes som UTC-midnat, så resultatet må
-  // ikke afhænge af processens TZ eller sommertid (#649)
-  const d = new Date(base);
-  d.setUTCDate(d.getUTCDate() + days);
-  return d;
-}
-
 // Custom validator for monetary amounts
 const monetaryAmount = z
   .string()
@@ -256,14 +264,6 @@ async function findAccessibleInvoice(
         ? eq(invoices.organizationId, ctx.orgId)
         : eq(invoices.userId, userId),
     ),
-    columns: {
-      id: true,
-      userId: true,
-      organizationId: true,
-      clientId: true,
-      billyInvoiceId: true,
-      dineroInvoiceGuid: true,
-    },
   });
   if (!invoice) throw Errors.invoiceNotFound();
   await assertClientAccess(ctx.db, userId, ctx.orgId, invoice.clientId);
@@ -313,6 +313,18 @@ export async function recalcInvoiceTotal(
     .where(eq(invoices.id, invoiceId));
 }
 
+/** Linjens tal, som de gemmes, eller BAD_REQUEST ved et ugyldigt tal. */
+async function requireLineAmount(line: {
+  quantity?: string;
+  unitPrice: string;
+}) {
+  const numbers = storedLineAmount(line);
+  if (!numbers) {
+    throw badRequest(await tr("serverErrors", "invoices.lineNumberInvalid"));
+  }
+  return numbers;
+}
+
 type InvoiceTx = Parameters<
   Parameters<typeof import("@/lib/db").db.transaction>[0]
 >[0];
@@ -341,19 +353,37 @@ export async function markEntriesBilled(
     .where(
       and(
         inArray(timeEntries.id, entryIds),
-        orgId
-          ? eq(timeEntries.organizationId, orgId)
-          : eq(timeEntries.userId, userId),
-        eq(timeEntries.isBilled, false),
+        unbilledTimeEntryFilter({ userId, orgId }),
         nonDemoTime(),
-        eq(timeEntries.isPrepaid, false),
-        // Never bill time that's awaiting approval or was rejected.
-        notInArray(timeEntries.approvalStatus, ["pending", "rejected"]),
         sql`${RESOLVED_CLIENT_ID} = ${clientId}`,
       ),
     )
     .returning({ id: timeEntries.id });
   return marked.length;
+}
+
+/** Tidspostens felter, som en fakturalinje bygges af. */
+const LINE_SOURCE_COLUMNS = {
+  hours: true,
+  billableRate: true,
+  description: true,
+  date: true,
+  projectId: true,
+} as const;
+
+function lineSourceKey(
+  entry: Pick<
+    typeof timeEntries.$inferSelect,
+    keyof typeof LINE_SOURCE_COLUMNS
+  >,
+): string {
+  return JSON.stringify([
+    entry.hours,
+    entry.billableRate,
+    entry.description,
+    entry.date,
+    entry.projectId,
+  ]);
 }
 
 // Release time entries (un-bill) so they can be invoiced again.
@@ -371,7 +401,7 @@ export async function releaseEntries(tx: InvoiceTx, entryIds: string[]) {
  * Timer-first (#91): virksomhedsoplysningerne kræves først, når den første
  * faktura laves, uanset om den laves fra formularen eller fra registreret tid.
  */
-async function assertCompanyProfileForFirstInvoice(
+export async function assertCompanyProfileForFirstInvoice(
   db: Pick<typeof import("@/lib/db").db, "query">,
   userId: string,
   orgId: string | null | undefined,
@@ -623,29 +653,23 @@ export const invoicesRouter = router({
       if (!client) {
         throw Errors.clientNotFound();
       }
+      await assertClientAccess(ctx.db, userId, ctx.orgId, client.id);
 
       // Get all time entries for this client that haven't been invoiced
       const entries = await ctx.db.query.timeEntries.findMany({
         where: and(
-          ctx.orgId
-            ? eq(timeEntries.organizationId, ctx.orgId)
-            : eq(timeEntries.userId, userId),
-          eq(timeEntries.clientId, input.clientId),
-          eq(timeEntries.isBilled, false),
-          nonDemoTime(),
-          // Prepaid time is already paid via klippekort — never invoice it
-          // again (consistent with getUninvoicedSummary).
-          eq(timeEntries.isPrepaid, false),
-          // Don't offer time that's awaiting approval or was rejected.
-          notInArray(timeEntries.approvalStatus, ["pending", "rejected"]),
+          invoiceableEntriesFilter({ userId, orgId: ctx.orgId }),
+          sql`${RESOLVED_CLIENT_ID} = ${input.clientId}`,
         ),
+        // Kostprisen er kun for administratorer (memberRates).
+        columns: { costRate: false },
         orderBy: [desc(timeEntries.date)],
         with: {
           project: true,
         },
       });
 
-      return entries;
+      return withInvoiceHours(ctx.db, client, entries);
     }),
 
   // Create a new invoice
@@ -653,6 +677,7 @@ export const invoicesRouter = router({
     .input(invoiceInput)
     .mutation(async ({ ctx, input }) => {
       const userId = ctx.session.user.id;
+      await assertClientAccess(ctx.db, userId, ctx.orgId, input.clientId);
 
       // Check if this is the user's/org's first invoice (before creating)
       const existingInvoices = await ctx.db.query.invoices.findMany({
@@ -685,6 +710,7 @@ export const invoicesRouter = router({
         if (!client) {
           throw Errors.clientNotFound();
         }
+        await assertClientAccess(tx, userId, ctx.orgId, client.id);
 
         // Template pr. faktura (#201): valgfri, skal tilhøre scope
         if (input.templateId) {
@@ -704,34 +730,43 @@ export const invoicesRouter = router({
           }
         }
 
-        // Forfaldsdato-fallback (#201): kunde -> template -> 14 dage
         const issueDateParsed = new Date(input.issueDate);
-        let dueDate = input.dueDate ? new Date(input.dueDate) : null;
-        if (!dueDate) {
-          let terms: number | null = client.paymentTermsDays ?? null;
-          if (terms == null) {
-            const templateScope = ctx.orgId
-              ? eq(invoiceTemplates.organizationId, ctx.orgId)
-              : eq(invoiceTemplates.userId, userId);
-            const tpl = await tx.query.invoiceTemplates.findFirst({
-              where: input.templateId
-                ? and(eq(invoiceTemplates.id, input.templateId), templateScope)
-                : and(templateScope, eq(invoiceTemplates.isDefault, true)),
-              columns: { paymentTermsDays: true },
-            });
-            terms = tpl?.paymentTermsDays ?? null;
-          }
-          dueDate = addDays(issueDateParsed, terms ?? 14);
-        }
+        const dueDate = await resolveDueDate(
+          tx,
+          { userId, orgId: ctx.orgId },
+          {
+            dueDate: input.dueDate,
+            from: issueDateParsed,
+            clientTerms: client.paymentTermsDays,
+            templateId: input.templateId,
+          },
+        );
+
+        // Every selected entry must be billable now; skipping one would leave
+        // its hours in the amount and still open for the next invoice.
+        const entries = input.timeEntryIds?.length
+          ? await findInvoiceableEntries(
+              tx,
+              { userId, orgId: ctx.orgId, clientId: input.clientId },
+              input.timeEntryIds,
+            )
+          : [];
+        if (!entries) throw Errors.timeEntriesNotFound();
+        const entryLines = entryInvoiceLines(
+          await withInvoiceHours(tx, client, entries),
+        );
+        // A total the user typed instead of the entries' sum stands, without
+        // lines that would add up to something else.
+        const addLines =
+          entryLines.length > 0 &&
+          isEntryTotal(Number.parseFloat(input.amount), entryLines);
 
         // Kladder forbruger ikke numre af den fortlobende serie (#196) —
         // det rigtige nummer tildeles forst ved udstedelse.
         const status = input.status || "draft";
         const invoiceNumber =
           status === "draft"
-            ? draftInvoiceNumber(
-                await getOrgLanguage(ctx.db, ctx.orgId, userId),
-              )
+            ? draftInvoiceNumber(await getOrgLanguage(tx, ctx.orgId, userId))
             : await computeNextInvoiceNumber(tx, userId, ctx.orgId);
 
         // Create the invoice
@@ -742,7 +777,9 @@ export const invoicesRouter = router({
             clientId: input.clientId,
             userId,
             organizationId: ctx.orgId,
-            amount: input.amount,
+            amount: addLines
+              ? sumMoney(entryLines.map((l) => l.amount)).toFixed(2)
+              : input.amount,
             status,
             issueDate: issueDateParsed,
             dueDate,
@@ -750,62 +787,46 @@ export const invoicesRouter = router({
             notes: input.notes || null,
             // Fastfrosset fra kunden (#1359), se invoices.vatTreatment.
             vatTreatment: clientVatTreatmentSql(input.clientId),
+            ...(status !== "draft" &&
+              (await loadIssuedVatValues(tx, {
+                userId,
+                organizationId: ctx.orgId,
+                templateId: input.templateId,
+              }))),
           })
           .returning();
 
-        // If time entries are specified, mark them billed (ineligible ones —
-        // already billed / prepaid — are skipped by the helper).
-        if (input.timeEntryIds && input.timeEntryIds.length > 0) {
-          await markEntriesBilled(
+        if (entries.length > 0) {
+          const marked = await markEntriesBilled(
             tx,
-            input.timeEntryIds,
+            entries.map((e) => e.id),
             invoice.id,
             ctx.orgId,
             userId,
             input.clientId,
           );
+          // A simultaneous invoice took one of them: roll everything back.
+          if (marked !== entries.length) throw Errors.timeEntriesNotFound();
+          if (addLines) {
+            await tx
+              .insert(invoiceLines)
+              .values(entryLines.map((l) => ({ ...l, invoiceId: invoice.id })));
+          }
         }
 
         return { invoice, clientName: client.name };
       });
 
-      // Send first invoice milestone email
       if (isFirstInvoice) {
-        try {
-          const user = await ctx.db.query.users.findFirst({
-            where: eq(users.id, userId),
-          });
-          const prefs = await ctx.db.query.emailPreferences.findFirst({
-            where: eq(emailPreferences.userId, userId),
-          });
-
-          // Only send if user has onboarding milestones enabled (default: true)
-          if (user && prefs?.onboardingMilestones !== false) {
-            // Format amount for Danish locale
-            const formattedAmount = new Intl.NumberFormat(
-              toIntlLocale(await getRecipientLocale({ userId })),
-              {
-                style: "currency",
-                currency: "DKK",
-                minimumFractionDigits: 0,
-                maximumFractionDigits: 0,
-              },
-            ).format(parseFloat(input.amount));
-
-            await sendFirstInvoiceEmail({
-              to: user.email,
-              userName: user.name || "der",
-              invoiceNumber: newInvoice.invoice.invoiceNumber,
-              amount: formattedAmount,
-              clientName: newInvoice.clientName,
-              userId,
-              organizationId: ctx.orgId ?? undefined,
-            });
-          }
-        } catch (error) {
-          // Don't fail the create operation if email fails
-          console.error("Failed to send first invoice email:", error);
-        }
+        await sendFirstInvoiceMilestone(
+          ctx.db,
+          { userId, orgId: ctx.orgId },
+          {
+            invoiceNumber: newInvoice.invoice.invoiceNumber,
+            amount: parseFloat(input.amount),
+            clientName: newInvoice.clientName,
+          },
+        );
       }
 
       emitWebhookEvent({
@@ -832,17 +853,7 @@ export const invoicesRouter = router({
     .mutation(async ({ ctx, input }) => {
       const userId = ctx.session.user.id;
 
-      // Verify invoice belongs to user/org
-      const ownershipFilter = ctx.orgId
-        ? eq(invoices.organizationId, ctx.orgId)
-        : eq(invoices.userId, userId);
-      const invoice = await ctx.db.query.invoices.findFirst({
-        where: and(eq(invoices.id, input.id), ownershipFilter),
-      });
-
-      if (!invoice) {
-        throw Errors.invoiceNotFound();
-      }
+      const invoice = await findAccessibleInvoice(ctx, input.id);
 
       // Validate status transition using state machine
       if (input.status && input.status !== invoice.status) {
@@ -933,20 +944,42 @@ export const invoicesRouter = router({
         updateData.paidDate = new Date();
       }
 
-      const [updatedInvoice] = await ctx.db.transaction(async (tx) => {
+      const updatedInvoice = await ctx.db.transaction(async (tx) => {
         // Valideringen ovenfor er laest uden for transaktionen: laas raekken
         // og afvis hvis statussen er skiftet i mellemtiden (#1110).
         const locked = await lockInvoiceStatus(tx, input.id, invoice.status);
+        // Linjerne ejer beløbet: et andet tal her ville stå i oversigter og
+        // rykkere, mens PDF'en viser linjernes sum.
+        if (
+          input.amount !== undefined &&
+          Number(input.amount) !== Number(invoice.amount)
+        ) {
+          const line = await tx.query.invoiceLines.findFirst({
+            where: eq(invoiceLines.invoiceId, input.id),
+            columns: { id: true },
+          });
+          if (line) {
+            throw badRequest(
+              await tr("serverErrors", "invoices.amountFromLines"),
+            );
+          }
+        }
         // Udstedelse: kladdens UDKAST-nummer erstattes af naeste nummer i
         // den fortlobende serie, atomisk med statusskiftet (#196).
         if (input.status === "sent" && invoice.status === "draft") {
           await ensureRealInvoiceNumber(tx, locked, userId, ctx.orgId);
         }
-        return tx
+        const [row] = await tx
           .update(invoices)
           .set(updateData)
           .where(eq(invoices.id, input.id))
           .returning();
+        // Efter opdateringen: skabelonen kan være skiftet i samme kald.
+        return input.status === "sent" && invoice.status === "draft"
+          ? storeIssuedValues(tx, row, userId, {
+              keepDueDate: input.dueDate !== undefined,
+            })
+          : row;
       });
 
       if (input.status && input.status !== invoice.status) {
@@ -977,22 +1010,7 @@ export const invoicesRouter = router({
   delete: moduleWriteProcedure("invoices")
     .input(z.object({ id: z.string().uuid() }))
     .mutation(async ({ ctx, input }) => {
-      const userId = ctx.session.user.id;
-
-      // Verify invoice belongs to user/org
-      const ownershipFilter = ctx.orgId
-        ? eq(invoices.organizationId, ctx.orgId)
-        : eq(invoices.userId, userId);
-      const invoice = await ctx.db.query.invoices.findFirst({
-        where: and(eq(invoices.id, input.id), ownershipFilter),
-      });
-
-      if (!invoice) {
-        throw Errors.invoiceNotFound();
-      }
-      // Kundeadgang som getById: et medlem må ikke slette en kladde for en
-      // kunde, det ikke kan se.
-      await assertClientAccess(ctx.db, userId, ctx.orgId, invoice.clientId);
+      const invoice = await findAccessibleInvoice(ctx, input.id);
 
       // Only allow deletion of draft invoices
       if (invoice.status !== "draft") {
@@ -1011,6 +1029,8 @@ export const invoicesRouter = router({
           .update(timeEntries)
           .set({ isBilled: false, invoiceId: null })
           .where(eq(timeEntries.invoiceId, input.id));
+        // Materialer og kørsel på kladden kan faktureres igen (håndværk)
+        await releaseJobItemsForInvoice(tx, input.id);
 
         await tx
           .update(invoices)
@@ -1030,9 +1050,18 @@ export const invoicesRouter = router({
 
     // PERF: Aggregate in SQL. Previously loaded every invoice row for the
     // user and iterated 7 times in JavaScript.
-    const scopeFilter = ctx.orgId
-      ? eq(invoices.organizationId, ctx.orgId)
-      : eq(invoices.userId, userId);
+    const accessibleIds = ctx.orgId
+      ? await getAccessibleClientIds(ctx.db, userId, ctx.orgId)
+      : null;
+    // An empty list matches nothing: a member without clients sees zeros.
+    const scopeFilter = and(
+      ctx.orgId
+        ? eq(invoices.organizationId, ctx.orgId)
+        : eq(invoices.userId, userId),
+      accessibleIds !== null
+        ? inArray(invoices.clientId, accessibleIds)
+        : undefined,
+    );
     const rows = await ctx.db
       .select({
         status: invoices.status,
@@ -1054,7 +1083,10 @@ export const invoicesRouter = router({
     for (const r of rows) {
       const amount = parseFloat(r.totalAmount as unknown as string);
       total += r.count;
-      totalInvoiced += amount;
+      // Kladder og slettede fakturaer er ikke faktureret.
+      if (r.status !== "draft" && r.status !== "deleted") {
+        totalInvoiced += amount;
+      }
       if (r.status === "paid") {
         paid = r.count;
         totalPaid += amount;
@@ -1086,19 +1118,20 @@ export const invoicesRouter = router({
     async ({ ctx }) => {
       const userId = ctx.session.user.id;
 
+      const accessibleIds = ctx.orgId
+        ? await getAccessibleClientIds(ctx.db, userId, ctx.orgId)
+        : null;
+      if (accessibleIds !== null && accessibleIds.length === 0) return [];
+
       // Get all unbilled, non-prepaid time entries
       // Kolonne-trim (#186): kun felterne aggregeringen bruger — før blev
       // fulde rækker + fulde client-rækker (2 joins) loadet i hukommelsen.
-      const entries = await ctx.db.query.timeEntries.findMany({
+      const registered = await ctx.db.query.timeEntries.findMany({
         where: and(
-          ctx.orgId
-            ? eq(timeEntries.organizationId, ctx.orgId)
-            : eq(timeEntries.userId, userId),
-          eq(timeEntries.isBilled, false),
-          nonDemoTime(),
-          eq(timeEntries.isPrepaid, false),
-          // Never bill time awaiting approval or rejected by a manager.
-          notInArray(timeEntries.approvalStatus, ["pending", "rejected"]),
+          invoiceableEntriesFilter({ userId, orgId: ctx.orgId }),
+          accessibleIds !== null
+            ? inArray(RESOLVED_CLIENT_ID, accessibleIds)
+            : undefined,
         ),
         columns: {
           id: true,
@@ -1111,12 +1144,31 @@ export const invoicesRouter = router({
           project: {
             columns: { id: true, name: true, clientId: true },
             with: {
-              client: { columns: { id: true, name: true } },
+              client: {
+                columns: { id: true, name: true, roundInvoiceHours: true },
+              },
             },
           },
-          client: { columns: { id: true, name: true } },
+          client: {
+            columns: { id: true, name: true, roundInvoiceHours: true },
+          },
         },
       });
+      const isRounded = (entry: (typeof registered)[number]) =>
+        (entry.client ?? entry.project?.client)?.roundInvoiceHours === true;
+      const rounded = new Map(
+        (
+          await withInvoiceHours(
+            ctx.db,
+            { roundInvoiceHours: true },
+            registered.filter(isRounded),
+          )
+        ).map((entry) => [entry.id, entry]),
+      );
+      const entries = registered.map((entry) => ({
+        ...(rounded.get(entry.id) ?? entry),
+        registeredHours: entry.hours,
+      }));
 
       // Group by client
       const clientSummary = new Map<
@@ -1125,6 +1177,8 @@ export const invoicesRouter = router({
           client: { id: string; name: string };
           entries: typeof entries;
           totalHours: number;
+          /** De registrerede timer før afrunding */
+          registeredHours: number;
           totalAmount: number;
           projects: Map<
             string,
@@ -1134,10 +1188,15 @@ export const invoicesRouter = router({
       >();
 
       for (const entry of entries) {
-        const clientId = entry.project?.clientId || entry.clientId;
-        const clientName = entry.project?.client?.name || entry.client?.name;
+        // Samme rækkefølge som RESOLVED_CLIENT_ID: postens egen kunde først.
+        const clientId = entry.clientId ?? entry.project?.clientId;
+        const clientName = entry.clientId
+          ? entry.client?.name
+          : entry.project?.client?.name;
 
         if (!clientId || !clientName) continue;
+        if (accessibleIds !== null && !accessibleIds.includes(clientId))
+          continue;
 
         let summary = clientSummary.get(clientId);
         if (!summary) {
@@ -1145,6 +1204,7 @@ export const invoicesRouter = router({
             client: { id: clientId, name: clientName },
             entries: [],
             totalHours: 0,
+            registeredHours: 0,
             totalAmount: 0,
             projects: new Map(),
           };
@@ -1154,8 +1214,9 @@ export const invoicesRouter = router({
 
         const hours = parseFloat(entry.hours || "0");
         const rate = entry.billableRate ? parseFloat(entry.billableRate) : 0;
-        const amount = hours * rate;
+        const amount = lineMoney(hours, rate);
 
+        summary.registeredHours += parseFloat(entry.registeredHours || "0");
         summary.totalHours += hours;
         summary.totalAmount += amount;
 
@@ -1177,6 +1238,7 @@ export const invoicesRouter = router({
         client: summary.client,
         entryCount: summary.entries.length,
         totalHours: roundMoney(summary.totalHours),
+        registeredHours: roundMoney(summary.registeredHours),
         totalAmount: roundMoney(summary.totalAmount),
         projects: Array.from(summary.projects.entries()).map(([id, data]) => ({
           id,
@@ -1208,6 +1270,34 @@ export const invoicesRouter = router({
       );
     }),
 
+  // Samme udvalg som forhåndsvisningen nedenfor, linje for linje. En læsning:
+  // udløbne konti og læse-roller må også se den (MCP preview_invoice).
+  previewLines: moduleReadProcedure("invoices")
+    .input(
+      z.object({
+        clientId: z.string().uuid(),
+        period: z.enum(INVOICE_PREVIEW_PERIODS).default("all"),
+      }),
+    )
+    .query(async ({ ctx, input }) => {
+      const preview = await loadInvoicePreview(
+        ctx.db,
+        { userId: ctx.session.user.id, orgId: ctx.orgId },
+        input,
+      );
+      if (!preview) throw Errors.clientNotFound();
+      const lines = await loadInvoicePreviewLines(
+        ctx.db,
+        input.clientId,
+        preview.entryIds,
+      );
+      return {
+        clientName: preview.clientName,
+        timeEntryIds: preview.entryIds,
+        ...lines,
+      };
+    }),
+
   // "Fakturér nu" (#89): forhåndsvisning af periodens ufakturerede tid for
   // én kunde, grupperet pr. projekt. entryIds sendes uændret videre til
   // generateFromTimeEntries.
@@ -1219,6 +1309,12 @@ export const invoicesRouter = router({
       }),
     )
     .query(async ({ ctx, input }) => {
+      await assertClientAccess(
+        ctx.db,
+        ctx.session.user.id,
+        ctx.orgId,
+        input.clientId,
+      );
       const preview = await loadInvoicePreview(
         ctx.db,
         { userId: ctx.session.user.id, orgId: ctx.orgId },
@@ -1269,64 +1365,21 @@ export const invoicesRouter = router({
       await assertClientAccess(ctx.db, userId, ctx.orgId, client.id);
 
       // Get the time entries and verify they belong to this user/org and
-      // client. Exclude already-billed and prepaid entries — billing either
-      // would double-charge (prepaid is already paid via klippekort). The count
-      // check below then rejects the whole request if any id was ineligible.
-      const entries = await ctx.db.query.timeEntries.findMany({
-        where: and(
-          inArray(timeEntries.id, input.timeEntryIds),
-          ctx.orgId
-            ? eq(timeEntries.organizationId, ctx.orgId)
-            : eq(timeEntries.userId, userId),
-          eq(timeEntries.isBilled, false),
-          nonDemoTime(),
-          eq(timeEntries.isPrepaid, false),
-          // Never bill time awaiting approval or rejected by a manager.
-          notInArray(timeEntries.approvalStatus, ["pending", "rejected"]),
-        ),
-        with: {
-          project: {
-            with: { client: true },
-          },
-        },
-      });
-
-      // En kladde til kunde A må aldrig få poster fra kunde B. Postens kunde
-      // er dens egen eller projektets (RESOLVED_CLIENT_ID, som preview).
-      if (
-        entries.length !== input.timeEntryIds.length ||
-        entries.some(
-          (e) => (e.clientId ?? e.project?.clientId) !== input.clientId,
-        )
-      ) {
-        throw Errors.timeEntriesNotFound();
-      }
-      // Linjerne i datoorden (ældste først), som på en timeseddel.
-      entries.sort(
-        (a, b) =>
-          a.date.getTime() - b.date.getTime() ||
-          input.timeEntryIds.indexOf(a.id) - input.timeEntryIds.indexOf(b.id),
+      // client. Billed or prepaid time would be charged twice, and time marked
+      // non-billable was never to be charged, so one such id rejects them all.
+      // En kladde til kunde A må aldrig få poster fra kunde B.
+      const invoiceable = await findInvoiceableEntries(
+        ctx.db,
+        { userId, orgId: ctx.orgId, clientId: input.clientId },
+        input.timeEntryIds,
       );
+      if (!invoiceable) throw Errors.timeEntriesNotFound();
+      const entries = await withInvoiceHours(ctx.db, client, invoiceable);
 
       // Én fakturalinje pr. post (som tilbagevendende fakturaer): så holder
       // invarianten "faktureret ⟺ har en linje", linje-editoren starter med
       // posterne, og beløbet er summen af de afrundede linjer.
-      const invoiceLineRows = entries.map((entry, i) => {
-        const hours = parseFloat(entry.hours || "0");
-        const rate = entry.billableRate ? parseFloat(entry.billableRate) : 0;
-        const dateStr = entry.date.toISOString().slice(0, 10);
-        const projectPrefix = entry.project?.name
-          ? `${entry.project.name}: `
-          : "";
-        return {
-          description: `${formatDanishDate(dateStr)} – ${projectPrefix}${entry.description || "Tidsregistrering"}`,
-          quantity: hours.toFixed(2),
-          unitPrice: rate.toFixed(2),
-          amount: roundMoney(hours * rate).toFixed(2),
-          timeEntryId: entry.id,
-          sortOrder: i,
-        };
-      });
+      const invoiceLineRows = entryInvoiceLines(entries);
 
       // Calculate total amount
       const totalAmount = sumMoney(invoiceLineRows.map((l) => l.amount));
@@ -1342,7 +1395,7 @@ export const invoicesRouter = router({
       for (const entry of entries) {
         const hours = parseFloat(entry.hours || "0");
         const rate = entry.billableRate ? parseFloat(entry.billableRate) : 0;
-        const amount = hours * rate;
+        const amount = lineMoney(hours, rate);
 
         lineItems.push({
           description: entry.description || "Tidsregistrering",
@@ -1373,30 +1426,18 @@ export const invoicesRouter = router({
       const created = await ctx.db.transaction(async (tx) => {
         // Genereres altid som kladde — nummer tildeles ved udstedelse (#196)
         const invoiceNumber = draftInvoiceNumber(
-          await getOrgLanguage(ctx.db, ctx.orgId, userId),
+          await getOrgLanguage(tx, ctx.orgId, userId),
         );
 
-        // Forfaldsdato-fallback (#201)
-        let generatedDueDate = input.dueDate ? new Date(input.dueDate) : null;
-        if (!generatedDueDate) {
-          let terms: number | null = client.paymentTermsDays ?? null;
-          if (terms == null) {
-            const tpl = await tx.query.invoiceTemplates.findFirst({
-              where: and(
-                ctx.orgId
-                  ? eq(invoiceTemplates.organizationId, ctx.orgId)
-                  : eq(invoiceTemplates.userId, userId),
-                eq(invoiceTemplates.isDefault, true),
-              ),
-              columns: { paymentTermsDays: true },
-            });
-            terms = tpl?.paymentTermsDays ?? null;
-          }
-          generatedDueDate = addDays(
-            entryDateFromStr(copenhagenToday()),
-            terms ?? 14,
-          );
-        }
+        const dueDate = await resolveDueDate(
+          tx,
+          { userId, orgId: ctx.orgId },
+          {
+            dueDate: input.dueDate,
+            from: entryDateFromStr(copenhagenToday()),
+            clientTerms: client.paymentTermsDays,
+          },
+        );
 
         // Build notes with line items. Tal og beløb i sprogets format og
         // organisationens valuta ("2,5 t × 850 kr", "2.5 h × 850 EUR").
@@ -1415,7 +1456,7 @@ export const invoicesRouter = router({
                 maximumFractionDigits: 2,
               }),
               rate: money(item.rate),
-              amount: money(roundMoney(item.amount)),
+              amount: money(item.amount),
             }),
           )
           .join("\n");
@@ -1435,7 +1476,7 @@ export const invoicesRouter = router({
             amount: totalAmount.toFixed(2),
             status: "draft",
             issueDate: new Date(),
-            dueDate: generatedDueDate,
+            dueDate,
             notes: fullNotes,
             vatTreatment: clientVatTreatmentSql(input.clientId),
           })
@@ -1444,15 +1485,27 @@ export const invoicesRouter = router({
         // Mark time entries billed and link to invoice (entries were already
         // filtered to eligible ones above; the helper re-asserts the invariant).
         // Fik en samtidig kladde nogle af posterne først, rulles alt tilbage.
+        // Rækkelåsene fra opdateringen holder timerne faste herfra.
         const marked = await markEntriesBilled(
           tx,
-          input.timeEntryIds,
+          entries.map((e) => e.id),
           invoice.id,
           ctx.orgId,
           userId,
           input.clientId,
         );
         if (marked !== entries.length) throw Errors.timeEntriesNotFound();
+        // Linjerne er bygget af en læsning før transaktionen: er en post
+        // rettet imens, passer linjen ikke længere til den.
+        const current = await tx.query.timeEntries.findMany({
+          where: inArray(timeEntries.id, input.timeEntryIds),
+          columns: { id: true, ...LINE_SOURCE_COLUMNS },
+        });
+        // Sammenlign de registrerede timer, ikke kundens afrundede.
+        const read = new Map(invoiceable.map((e) => [e.id, lineSourceKey(e)]));
+        if (current.some((e) => read.get(e.id) !== lineSourceKey(e))) {
+          throw conflict(await tr("serverErrors", "invoices.timeEntryChanged"));
+        }
         const lines = await tx
           .insert(invoiceLines)
           .values(invoiceLineRows.map((l) => ({ ...l, invoiceId: invoice.id })))
@@ -1462,40 +1515,16 @@ export const invoicesRouter = router({
       });
       const result = created.invoice;
 
-      // Send first invoice milestone email
       if (isFirstInvoice) {
-        try {
-          const user = await ctx.db.query.users.findFirst({
-            where: eq(users.id, userId),
-          });
-          const prefs = await ctx.db.query.emailPreferences.findFirst({
-            where: eq(emailPreferences.userId, userId),
-          });
-
-          if (user && prefs?.onboardingMilestones !== false) {
-            const formattedAmount = new Intl.NumberFormat(
-              toIntlLocale(await getRecipientLocale({ userId })),
-              {
-                style: "currency",
-                currency: "DKK",
-                minimumFractionDigits: 0,
-                maximumFractionDigits: 0,
-              },
-            ).format(totalAmount);
-
-            await sendFirstInvoiceEmail({
-              to: user.email,
-              userName: user.name || "der",
-              invoiceNumber: result.invoiceNumber,
-              amount: formattedAmount,
-              clientName: client.name,
-              userId,
-              organizationId: ctx.orgId ?? undefined,
-            });
-          }
-        } catch (error) {
-          console.error("Failed to send first invoice email:", error);
-        }
+        await sendFirstInvoiceMilestone(
+          ctx.db,
+          { userId, orgId: ctx.orgId },
+          {
+            invoiceNumber: result.invoiceNumber,
+            amount: totalAmount,
+            clientName: client.name,
+          },
+        );
       }
 
       emitWebhookEvent({
@@ -1635,6 +1664,9 @@ export const invoicesRouter = router({
             // en faktura på en 0 %-skabelon en kreditnota med standard-
             // skabelonens 25 %.
             templateId: original.templateId,
+            issuedVatRate: original.issuedVatRate,
+            issuedCurrency: original.issuedCurrency,
+            issuedVatRegistered: original.issuedVatRegistered,
             // Dansk dato som UTC-midnat — samme konvention som fakturaer (#649)
             issueDate: entryDateFromStr(copenhagenToday(now)),
             paidDate: now,
@@ -1659,6 +1691,10 @@ export const invoicesRouter = router({
               unitPrice: (-Number.parseFloat(l.unitPrice)).toFixed(2),
               amount: (-Number.parseFloat(l.amount)).toFixed(2),
               sortOrder: l.sortOrder,
+              // Fast pris/a conto på en sag netter mod originalen, så
+              // restbeløbet på sagen bliver rigtigt (jobs.invoicing).
+              lineKind: l.lineKind,
+              projectId: l.projectId,
             })),
           );
         }
@@ -1773,6 +1809,8 @@ export const invoicesRouter = router({
       );
 
       const { invoice, client, pdfProps } = data;
+      // En kladde udstedes ved afsendelsen, så vis datoen, den får dér.
+      const dates = invoice.status === "draft" ? issuedDates(invoice) : invoice;
       // Samme beløb og valuta som PDF'en, der sendes.
       const totals = invoicePdfTotals(pdfProps);
       const review = invoiceSendReview(data, client.email ?? "");
@@ -1794,10 +1832,8 @@ export const invoicesRouter = router({
         currency: totals.currency,
         dueDate:
           input.paymentTermsDays === undefined
-            ? invoice.dueDate
-            : toLocalDateStr(
-                addDays(invoice.issueDate, input.paymentTermsDays),
-              ),
+            ? dates.dueDate
+            : toLocalDateStr(addDays(dates.issueDate, input.paymentTermsDays)),
       };
     }),
 
@@ -1922,19 +1958,29 @@ export const invoicesRouter = router({
         );
         pdfProps.invoice.invoiceNumber = invoice.invoiceNumber;
       }
+      // Kladden udstedes nu: PDF'en viser de værdier, der gemmes nedenfor.
+      const issued =
+        invoice.status === "draft"
+          ? await issuedValues(ctx.db, invoice, userId)
+          : null;
+      if (issued) {
+        Object.assign(invoice, issued);
+        Object.assign(pdfProps.invoice, issued);
+      }
 
       const pdfBuffer = await renderInvoicePdfBuffer(pdfProps);
 
       // Send email — sender identity prefers the org's company profile so the
       // client sees a consistent company (matching the PDF) regardless of
       // which team member sends it.
+      const totals = invoicePdfTotals(pdfProps);
       await sendInvoiceEmail({
-        currency: pdfProps.currency,
+        currency: totals.currency,
         to: recipient,
         organizationId: invoice.organizationId,
         clientName: client.name,
         invoiceNumber: invoice.invoiceNumber,
-        amount: invoice.amount,
+        amount: totals.total.toFixed(2),
         dueDate:
           invoice.dueDate?.toISOString() || invoice.issueDate.toISOString(),
         senderName: companyProfile?.name || user.name,
@@ -1957,7 +2003,7 @@ export const invoicesRouter = router({
       if (invoice.status === "draft") {
         await ctx.db
           .update(invoices)
-          .set({ status: "sent", updatedAt: new Date() })
+          .set({ status: "sent", ...issued, updatedAt: new Date() })
           .where(eq(invoices.id, input.id));
 
         emitWebhookEvent({
@@ -2005,18 +2051,7 @@ export const invoicesRouter = router({
     .mutation(async ({ ctx, input }) => {
       const userId = ctx.session.user.id;
 
-      const invoice = await ctx.db.query.invoices.findFirst({
-        where: and(
-          eq(invoices.id, input.id),
-          ctx.orgId
-            ? eq(invoices.organizationId, ctx.orgId)
-            : eq(invoices.userId, userId),
-        ),
-      });
-
-      if (!invoice) {
-        throw Errors.invoiceNotFound();
-      }
+      const invoice = await findAccessibleInvoice(ctx, input.id);
 
       const currentStatus = invoice.status as InvoiceStatus;
       const newStatus = input.newStatus as InvoiceStatus;
@@ -2042,7 +2077,7 @@ export const invoicesRouter = router({
         updateData.paidDate = new Date();
       }
 
-      const [updatedInvoice] = await ctx.db.transaction(async (tx) => {
+      const updatedInvoice = await ctx.db.transaction(async (tx) => {
         // canTransition blev tjekket mod en laesning uden for transaktionen:
         // laas raekken og afvis hvis statussen er skiftet siden (#1110).
         const locked = await lockInvoiceStatus(tx, input.id, invoice.status);
@@ -2060,11 +2095,14 @@ export const invoicesRouter = router({
             .where(eq(timeEntries.invoiceId, input.id));
         }
 
-        return tx
+        const [row] = await tx
           .update(invoices)
           .set(updateData)
           .where(eq(invoices.id, input.id))
           .returning();
+        return newStatus === "sent" && invoice.status === "draft"
+          ? storeIssuedValues(tx, row, userId)
+          : row;
       });
 
       const transitionEvent =
@@ -2095,21 +2133,7 @@ export const invoicesRouter = router({
   getLines: moduleReadProcedure("invoices")
     .input(z.object({ invoiceId: z.string().uuid() }))
     .query(async ({ ctx, input }) => {
-      const userId = ctx.session.user.id;
-
-      // Verify invoice belongs to user/org
-      const invoiceOwnershipFilter = ctx.orgId
-        ? eq(invoices.organizationId, ctx.orgId)
-        : eq(invoices.userId, userId);
-      const invoice = await ctx.db.query.invoices.findFirst({
-        where: and(eq(invoices.id, input.invoiceId), invoiceOwnershipFilter),
-      });
-
-      if (!invoice) {
-        throw Errors.invoiceNotFound();
-      }
-      // Samme per-medlem klientadgang som getById og linesByInvoice (#186).
-      await assertClientAccess(ctx.db, userId, ctx.orgId, invoice.clientId);
+      await findAccessibleInvoice(ctx, input.invoiceId);
 
       const lines = await ctx.db.query.invoiceLines.findMany({
         where: eq(invoiceLines.invoiceId, input.invoiceId),
@@ -2167,7 +2191,8 @@ export const invoicesRouter = router({
           .min(1, { error: () => st("zod.descriptionRequired") }),
         quantity: z.string().default("1"),
         unitPrice: z.string(),
-        amount: z.string(),
+        /** Ignoreres: beløbet er antal × pris og regnes på serveren. */
+        amount: z.string().optional(),
         timeEntryId: z.string().uuid().optional(),
         taskId: z.string().uuid().optional(),
         sortOrder: z.number().default(0),
@@ -2176,17 +2201,7 @@ export const invoicesRouter = router({
     .mutation(async ({ ctx, input }) => {
       const userId = ctx.session.user.id;
 
-      // Verify invoice belongs to user/org
-      const invoiceOwnershipFilter = ctx.orgId
-        ? eq(invoices.organizationId, ctx.orgId)
-        : eq(invoices.userId, userId);
-      const invoice = await ctx.db.query.invoices.findFirst({
-        where: and(eq(invoices.id, input.invoiceId), invoiceOwnershipFilter),
-      });
-
-      if (!invoice) {
-        throw Errors.invoiceNotFound();
-      }
+      const invoice = await findAccessibleInvoice(ctx, input.invoiceId);
 
       // Only allow editing draft invoices
       if (invoice.status !== "draft") {
@@ -2195,7 +2210,10 @@ export const invoicesRouter = router({
         );
       }
 
+      const numbers = await requireLineAmount(input);
       const line = await ctx.db.transaction(async (tx) => {
+        // Kladden kan være udstedt, siden den blev læst ovenfor (#1110)
+        await lockInvoiceStatus(tx, input.invoiceId, "draft");
         // If the line links a time entry, mark it billed (tenant-scoped; throws
         // if it's ineligible or another tenant's).
         if (input.timeEntryId) {
@@ -2219,9 +2237,7 @@ export const invoicesRouter = router({
           .values({
             invoiceId: input.invoiceId,
             description: input.description,
-            quantity: input.quantity,
-            unitPrice: input.unitPrice,
-            amount: input.amount,
+            ...numbers,
             timeEntryId: input.timeEntryId || null,
             taskId: input.taskId || null,
             sortOrder: input.sortOrder,
@@ -2247,8 +2263,6 @@ export const invoicesRouter = router({
       }),
     )
     .mutation(async ({ ctx, input }) => {
-      const userId = ctx.session.user.id;
-
       // Get line with invoice to verify ownership
       const line = await ctx.db.query.invoiceLines.findFirst({
         where: eq(invoiceLines.id, input.id),
@@ -2258,17 +2272,7 @@ export const invoicesRouter = router({
         throw badRequest(await tr("serverErrors", "invoices.lineNotFound"));
       }
 
-      // Verify invoice belongs to user/org
-      const invoiceOwnershipFilter = ctx.orgId
-        ? eq(invoices.organizationId, ctx.orgId)
-        : eq(invoices.userId, userId);
-      const invoice = await ctx.db.query.invoices.findFirst({
-        where: and(eq(invoices.id, line.invoiceId), invoiceOwnershipFilter),
-      });
-
-      if (!invoice) {
-        throw Errors.invoiceNotFound();
-      }
+      const invoice = await findAccessibleInvoice(ctx, line.invoiceId);
 
       // Only allow editing draft invoices
       if (invoice.status !== "draft") {
@@ -2280,21 +2284,42 @@ export const invoicesRouter = router({
       const updateData: Record<string, unknown> = {};
       if (input.description !== undefined)
         updateData.description = input.description;
-      if (input.quantity !== undefined) updateData.quantity = input.quantity;
-      if (input.unitPrice !== undefined) updateData.unitPrice = input.unitPrice;
-      if (input.amount !== undefined) updateData.amount = input.amount;
       if (input.sortOrder !== undefined) updateData.sortOrder = input.sortOrder;
 
       const updatedLine = await ctx.db.transaction(async (tx) => {
+        // Kladden kan være udstedt, siden den blev læst ovenfor (#1110)
+        await lockInvoiceStatus(tx, line.invoiceId, "draft");
+        const current = await tx.query.invoiceLines.findFirst({
+          where: eq(invoiceLines.id, input.id),
+        });
+        if (!current) {
+          throw badRequest(await tr("serverErrors", "invoices.lineNotFound"));
+        }
+        const pricing =
+          input.quantity !== undefined || input.unitPrice !== undefined;
+        if (pricing) {
+          Object.assign(
+            updateData,
+            await requireLineAmount({
+              quantity: input.quantity ?? current.quantity,
+              unitPrice: input.unitPrice ?? current.unitPrice,
+            }),
+          );
+        } else if (
+          input.amount !== undefined &&
+          Number(input.amount) !== Number(current.amount)
+        ) {
+          throw badRequest(
+            await tr("serverErrors", "invoices.lineAmountCalculated"),
+          );
+        }
+        if (Object.keys(updateData).length === 0) return current;
         const [updated] = await tx
           .update(invoiceLines)
           .set(updateData)
           .where(eq(invoiceLines.id, input.id))
           .returning();
-        // Only the amount affects the total, but recalc is cheap and safe.
-        if (input.amount !== undefined) {
-          await recalcInvoiceTotal(tx, line.invoiceId);
-        }
+        if (pricing) await recalcInvoiceTotal(tx, line.invoiceId);
         return updated;
       });
 
@@ -2305,8 +2330,6 @@ export const invoicesRouter = router({
   deleteLine: moduleWriteProcedure("invoices")
     .input(z.object({ id: z.string().uuid() }))
     .mutation(async ({ ctx, input }) => {
-      const userId = ctx.session.user.id;
-
       // Get line with invoice to verify ownership
       const line = await ctx.db.query.invoiceLines.findFirst({
         where: eq(invoiceLines.id, input.id),
@@ -2316,17 +2339,7 @@ export const invoicesRouter = router({
         throw badRequest(await tr("serverErrors", "invoices.lineNotFound"));
       }
 
-      // Verify invoice belongs to user/org
-      const invoiceOwnershipFilter = ctx.orgId
-        ? eq(invoices.organizationId, ctx.orgId)
-        : eq(invoices.userId, userId);
-      const invoice = await ctx.db.query.invoices.findFirst({
-        where: and(eq(invoices.id, line.invoiceId), invoiceOwnershipFilter),
-      });
-
-      if (!invoice) {
-        throw Errors.invoiceNotFound();
-      }
+      const invoice = await findAccessibleInvoice(ctx, line.invoiceId);
 
       // Only allow editing draft invoices
       if (invoice.status !== "draft") {
@@ -2336,10 +2349,13 @@ export const invoicesRouter = router({
       }
 
       await ctx.db.transaction(async (tx) => {
+        // Kladden kan være udstedt, siden den blev læst ovenfor (#1110)
+        await lockInvoiceStatus(tx, line.invoiceId, "draft");
         // Release the line's time entry so it can be re-invoiced.
         if (line.timeEntryId) {
           await releaseEntries(tx, [line.timeEntryId]);
         }
+        await releaseJobItems(tx, [line]);
         await tx.delete(invoiceLines).where(eq(invoiceLines.id, input.id));
         await recalcInvoiceTotal(tx, line.invoiceId);
       });
@@ -2361,19 +2377,7 @@ export const invoicesRouter = router({
       }),
     )
     .mutation(async ({ ctx, input }) => {
-      const userId = ctx.session.user.id;
-
-      // Verify invoice belongs to user/org
-      const invoiceOwnershipFilter = ctx.orgId
-        ? eq(invoices.organizationId, ctx.orgId)
-        : eq(invoices.userId, userId);
-      const invoice = await ctx.db.query.invoices.findFirst({
-        where: and(eq(invoices.id, input.invoiceId), invoiceOwnershipFilter),
-      });
-
-      if (!invoice) {
-        throw Errors.invoiceNotFound();
-      }
+      const invoice = await findAccessibleInvoice(ctx, input.invoiceId);
 
       // Only allow editing draft invoices
       if (invoice.status !== "draft") {
@@ -2383,6 +2387,8 @@ export const invoicesRouter = router({
       // Update each line's sort order — scope to invoiceId so an attacker
       // cannot pass another invoice's line ids and mutate their ordering.
       await ctx.db.transaction(async (tx) => {
+        // Kladden kan være udstedt, siden den blev læst ovenfor (#1110)
+        await lockInvoiceStatus(tx, input.invoiceId, "draft");
         for (const line of input.lines) {
           await tx
             .update(invoiceLines)
@@ -2410,7 +2416,8 @@ export const invoicesRouter = router({
             description: z.string().min(1),
             quantity: z.string(),
             unitPrice: z.string(),
-            amount: z.string(),
+            /** Ignoreres: beløbet er antal × pris og regnes på serveren. */
+            amount: z.string().optional(),
             timeEntryId: z.string().uuid().optional().nullable(),
             sortOrder: z.number(),
           }),
@@ -2420,17 +2427,7 @@ export const invoicesRouter = router({
     .mutation(async ({ ctx, input }) => {
       const userId = ctx.session.user.id;
 
-      // Verify invoice belongs to user/org
-      const invoiceOwnershipFilter = ctx.orgId
-        ? eq(invoices.organizationId, ctx.orgId)
-        : eq(invoices.userId, userId);
-      const invoice = await ctx.db.query.invoices.findFirst({
-        where: and(eq(invoices.id, input.invoiceId), invoiceOwnershipFilter),
-      });
-
-      if (!invoice) {
-        throw Errors.invoiceNotFound();
-      }
+      const invoice = await findAccessibleInvoice(ctx, input.invoiceId);
 
       // Only allow editing draft invoices
       if (invoice.status !== "draft") {
@@ -2439,7 +2436,16 @@ export const invoicesRouter = router({
         );
       }
 
+      const lines = await Promise.all(
+        input.lines.map(async (line) => ({
+          ...line,
+          ...(await requireLineAmount(line)),
+        })),
+      );
+
       await ctx.db.transaction(async (tx) => {
+        // Kladden kan være udstedt, siden den blev læst ovenfor (#1110)
+        await lockInvoiceStatus(tx, input.invoiceId, "draft");
         // Get existing lines
         const existingLines = await tx.query.invoiceLines.findMany({
           where: eq(invoiceLines.invoiceId, input.invoiceId),
@@ -2447,7 +2453,7 @@ export const invoicesRouter = router({
 
         const existingIds = new Set(existingLines.map((l) => l.id));
         const newIds = new Set(
-          input.lines
+          lines
             .filter((l) => l.id && !l.id.startsWith("temp-"))
             .map((l) => l.id),
         );
@@ -2459,6 +2465,7 @@ export const invoicesRouter = router({
             if (existingLine.timeEntryId) {
               await releaseEntries(tx, [existingLine.timeEntryId]);
             }
+            await releaseJobItems(tx, [existingLine]);
             await tx
               .delete(invoiceLines)
               .where(eq(invoiceLines.id, existingLine.id));
@@ -2466,7 +2473,7 @@ export const invoicesRouter = router({
         }
 
         // Update or insert lines
-        for (const line of input.lines) {
+        for (const line of lines) {
           if (line.id && existingIds.has(line.id)) {
             // Update existing line
             await tx
@@ -2511,7 +2518,7 @@ export const invoicesRouter = router({
 
         // Update invoice total from lines — sumMoney rounds consistently
         // so stored total matches the visible sum of lines.
-        const totalAmount = sumMoney(input.lines.map((l) => l.amount));
+        const totalAmount = sumMoney(lines.map((l) => l.amount));
 
         await tx
           .update(invoices)

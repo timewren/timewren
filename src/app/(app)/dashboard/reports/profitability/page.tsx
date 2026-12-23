@@ -13,6 +13,7 @@ import { useState } from "react";
 import { PageHeader } from "@/components/dashboard-nav";
 import { InlineSpinner } from "@/components/ui/LoadingScreen";
 import { toIntlLocale } from "@/i18n/format-locale";
+import { formatDecimalHours } from "@/lib/format";
 import { trpc } from "@/providers/trpc-provider";
 
 // Reel timepris (#97): "Du siger 500. Du tjener 300." — men beregnet
@@ -69,7 +70,9 @@ export default function ProfitabilityPage() {
               <div>
                 <p className="font-medium text-gray-900 dark:text-white">
                   {t("profitability.internalHours", {
-                    hours: data.internal.hours.toFixed(1),
+                    hours: formatDecimalHours(data.internal.hours, {
+                      decimals: 1,
+                    }),
                   })}
                 </p>
                 {data.internal.lostValue !== null && (
@@ -136,9 +139,12 @@ export default function ProfitabilityPage() {
                             {c.clientName}
                           </Link>
                           {c.unbilledBillableHours > 0.5 && (
-                            <p className="text-xs text-gray-400">
+                            <p className="text-xs text-tt-graa">
                               {t("profitability.unbilledHours", {
-                                hours: c.unbilledBillableHours.toFixed(1),
+                                hours: formatDecimalHours(
+                                  c.unbilledBillableHours,
+                                  { decimals: 1 },
+                                ),
                               })}
                             </p>
                           )}
@@ -148,7 +154,7 @@ export default function ProfitabilityPage() {
                             bad
                               ? "text-red-600 dark:text-red-400"
                               : warn
-                                ? "text-amber-600 dark:text-amber-400"
+                                ? "text-amber-700 dark:text-amber-400"
                                 : "text-gray-900 dark:text-white"
                           }`}
                         >
@@ -164,7 +170,7 @@ export default function ProfitabilityPage() {
                             : "–"}
                         </td>
                         <td className="px-4 py-3 text-right tabular-nums text-gray-500 dark:text-gray-400">
-                          {c.totalHours.toFixed(1)}
+                          {formatDecimalHours(c.totalHours, { decimals: 1 })}
                         </td>
                         <td className="px-4 py-3 text-right tabular-nums text-gray-500 dark:text-gray-400">
                           {t("profitability.amountKr", {
@@ -173,7 +179,7 @@ export default function ProfitabilityPage() {
                         </td>
                         <td className="px-4 py-3">
                           {pct === null ? (
-                            <span className="text-xs text-gray-400">
+                            <span className="text-xs text-tt-graa">
                               {t("profitability.setRate")}
                             </span>
                           ) : bad ? (
@@ -182,12 +188,12 @@ export default function ProfitabilityPage() {
                               {t("profitability.bad", { pct })}
                             </span>
                           ) : warn ? (
-                            <span className="inline-flex items-center gap-1 text-xs font-medium text-amber-600 dark:text-amber-400">
+                            <span className="inline-flex items-center gap-1 text-xs font-medium text-amber-700 dark:text-amber-400">
                               <AlertTriangle className="h-3.5 w-3.5" />
                               {t("profitability.warn", { pct })}
                             </span>
                           ) : (
-                            <span className="text-xs text-green-600 dark:text-green-400">
+                            <span className="text-xs text-green-700 dark:text-green-400">
                               {t("profitability.good", { pct })}
                             </span>
                           )}
@@ -200,7 +206,7 @@ export default function ProfitabilityPage() {
             </div>
           )}
 
-          <p className="text-xs text-gray-400 dark:text-gray-500">
+          <p className="text-xs text-tt-graa">
             {t("profitability.footnote", { from: data.from })}
           </p>
         </>

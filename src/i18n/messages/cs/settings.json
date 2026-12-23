@@ -4,7 +4,7 @@
   "languageDescription": "Vyber preferovaný jazyk",
   "theme": "Motiv",
   "rounding": "Zaokrouhlení času",
-  "roundingDescription": "Zaokrouhlení ovlivňuje jen zobrazení, reporty a fakturaci. Skutečný čas se nikdy nemění.",
+  "roundingDescription": "Zaokrouhlení ovlivňuje zobrazení a reporty. Faktury ho používají jen u klientů, kde je zapnuto „Používat zaokrouhlení na fakturách“. Skutečný čas se nikdy nemění.",
   "roundingEnabled": "Zaokrouhlovat záznamy času",
   "roundingMinutes": "Zaokrouhlit na nejbližší",
   "roundingMethod": "Způsob zaokrouhlení",

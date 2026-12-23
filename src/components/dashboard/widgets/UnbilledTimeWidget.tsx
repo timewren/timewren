@@ -1,7 +1,7 @@
 import { FileText } from "lucide-react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { formatCurrency, formatTime } from "@/lib/format";
+import { formatCurrency, formatHours } from "@/lib/format";
 import { trpc } from "@/providers/trpc-provider";
 import { DashboardWidget } from "../DashboardWidget";
 
@@ -18,7 +18,7 @@ export function UnbilledTimeWidget() {
         }
       >
         <div className="flex items-center justify-center h-full">
-          <p className="text-sm text-gray-500 dark:text-gray-500">
+          <p className="text-sm text-tt-graa">
             {isError ? t("loadFailed") : t("none")}
           </p>
         </div>
@@ -50,7 +50,7 @@ export function UnbilledTimeWidget() {
               {t("totalHours")}
             </p>
             <p className="text-2xl font-bold text-gray-900 dark:text-white">
-              {formatTime(unbilledStats.hours)}
+              {formatHours(unbilledStats.hours)}
             </p>
           </div>
           <div className="text-right">

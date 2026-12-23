@@ -141,12 +141,10 @@
   "renewed": {
     "subject": "Din timbank \"{name}\" har förnyats",
     "body": "Hej {client},\n\nDin timbank \"{name}\" hos {sender} har förnyats. En ny period med nya timmar är redo.",
-    "portal": "Följ ditt saldo i portalen: {url}",
-    "signoff": "Med vänliga hälsningar\n{sender}\n\nSkickat via TimeTrack",
     "fallbackSender": "din frilansare"
   },
   "renewalRequest": {
     "subject": "Begäran om förnyelse: \"{name}\"",
-    "body": "Hej {name},\n\nEn kund har begärt förnyelse av timbanken \"{package}\" via portalen.\n\nGodkänn med ett klick: {url}\n\nTimeTrack"
+    "body": "Hej {name},\n\nEn kund har begärt förnyelse av timbanken \"{package}\" via portalen."
   }
 }

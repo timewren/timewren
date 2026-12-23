@@ -119,7 +119,7 @@
     "renameFailed": "Alt görev yeniden adlandırılamadı",
     "createFailed": "Alt görev oluşturulamadı",
     "deleted": "Alt görev silindi",
-    "undo": "Geri al",
+    "undo": "Yeniden oluştur",
     "deleteFailed": "Alt görev silinemedi",
     "progress": "{completed}/{total} tamamlandı",
     "markDone": "\"{title}\" görevini tamamlandı olarak işaretle",

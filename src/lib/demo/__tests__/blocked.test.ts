@@ -44,7 +44,7 @@ describe("DEMO_BLOCKED_PROCEDURES", () => {
       "subscription.createCheckoutSession",
       "user.updateIntegrations",
       "calendar.getAuthUrl",
-      "ai.parseText",
+      "ai.parseTimeEntry",
       "webhooks.create",
       "portalBranding.setCustomDomain",
       "apiKeys.create",

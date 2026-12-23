@@ -29,7 +29,7 @@
   "name": "Nimi",
   "namePlaceholder": "esim. tuotantointegraatio",
   "scopes": "Oikeudet (pääsy)",
-  "expires": "Voimassaolon päättymispäivä <hint>(valinnainen)</hint>",
+  "expires": "Voimassaolon päättymispäivä",
   "cancel": "Peruuta",
   "createKey": "Luo avain",
   "newKeyTitle": "Uusi API-avaimesi",

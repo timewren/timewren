@@ -88,6 +88,8 @@
     "emailsReports",
     "notifications",
     "forms",
-    "mcpApps"
+    "mcpApps",
+    "legalPages",
+    "legalCopy"
   ]
 }

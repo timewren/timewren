@@ -83,6 +83,7 @@ Headers sent with every delivery:
 | `X-Webhook-Signature` | Hex HMAC-SHA256 of the raw request body |
 | `X-Webhook-Event` | The event type |
 | `X-Webhook-Timestamp` | Same value as `timestamp` in the body |
+| `X-Webhook-Delivery-Id` | Unique id of the delivery, the same for every attempt |
 | `X-Webhook-Delivery-Attempt` | 1 for the first try, then 2, 3, ... |
 | `User-Agent` | `TimeTrack-Webhooks/1.0` |
 
@@ -120,11 +121,11 @@ app.post("/timewren", express.raw({ type: "application/json" }), (req, res) => {
 app.listen(3001);
 ```
 
-The signature does not cover replays. If that matters, also reject payloads whose `timestamp` is too old, and deduplicate on the record id.
+The signature does not cover replays. If that matters, also reject payloads whose `timestamp` is too old, and deduplicate on `X-Webhook-Delivery-Id`.
 
 ## Retries and disabling
 
-The first attempt happens right after the event. If it fails, the delivery is marked `pending_retry` and a cron job (`/api/cron/webhook-retry`, every 5 minutes in the bundled cron container) retries it until `retryCount` attempts have been made, then marks it `failed`. There is no exponential backoff, so a retry waits for the next cron run.
+The first attempt happens right after the event. If it fails, the delivery is marked `pending_retry` and a cron job (`/api/cron/webhook-retry`, every 5 minutes in the bundled cron container) retries it until `retryCount` attempts have been made, then marks it `failed`. The wait before each retry grows: at least 1 minute, then 5 minutes, 30 minutes, 2 hours and 6 hours.
 
 After 10 consecutive failed first attempts a webhook is disabled automatically (`isActive` becomes `false`, with a reason). Re-enable it with `PATCH /webhooks/{id}` and `{"isActive": true}`; this also resets the failure counter. A daily job removes old delivery logs: successful ones after 30 days, failed ones after 90.
 

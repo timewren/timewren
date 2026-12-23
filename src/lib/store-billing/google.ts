@@ -184,7 +184,10 @@ export function createGooglePlayClient(
           continue;
         }
         rememberPackage(purchaseToken, name);
-        return (await res.json()) as GooglePurchaseData;
+        return {
+          ...((await res.json()) as GooglePurchaseData),
+          packageName: name,
+        };
       }
       if (failure) throw failure;
       throw new GooglePlayPurchaseNotFoundError();

@@ -61,7 +61,11 @@
     "calloutUrgentBody": "Opdateres betalingsmetoden ikke inden for de næste par dage, mister du adgangen. Dine data bliver liggende.",
     "calloutWarningBody": "Opdatér din betalingsmetode, så din adgang ikke bliver afbrudt.",
     "subjectUrgent": "Sidste advarsel: din adgang til TimeTrack lukkes snart",
-    "subjectWarning": "Påmindelse: din betaling til TimeTrack mangler stadig"
+    "subjectWarning": "Påmindelse: din betaling til TimeTrack mangler stadig",
+    "previewCardUpdate": "Opdatér dit kort, så du har adgang til {brand}",
+    "headingCardUpdate": "Opdatér dit betalingskort",
+    "bodyCardUpdate": "Din betaling til {brand} mangler stadig. Skyldes det et udløbet eller spærret kort, kan du opdatere det her. Dine data ligger stadig på kontoen.",
+    "subjectCardUpdate": "Opdatér dit betalingskort til {brand}"
   },
   "trial": {
     "whenToday": "i dag",
@@ -156,13 +160,11 @@
   "renewed": {
     "subject": "Dit klippekort \"{name}\" er fornyet",
     "body": "Hej {client},\n\nDit klippekort \"{name}\" hos {sender} er fornyet. En ny periode med friske timer er klar.",
-    "portal": "Følg din saldo på portalen: {url}",
-    "signoff": "Venlig hilsen\n{sender}\n\nSendt via TimeTrack",
     "fallbackSender": "din freelancer"
   },
   "renewalRequest": {
     "subject": "Genkøbs-anmodning: \"{name}\"",
-    "body": "Hej {name},\n\nEn kunde har anmodet om fornyelse af klippekortet \"{package}\" via portalen.\n\nGodkend med ét klik: {url}\n\n— TimeTrack"
+    "body": "Hej {name},\n\nEn kunde har anmodet om fornyelse af klippekortet \"{package}\" via portalen."
   },
   "pause": {
     "preview": "Vi har fået din anmodning om pause",

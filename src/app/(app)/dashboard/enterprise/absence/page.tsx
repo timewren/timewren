@@ -32,8 +32,8 @@ function AbsencePageContent() {
     staleTime: 60_000,
     retry: 1,
   });
-  // hr ser anmodningerne (rang over manager), men hverken registrerer
-  // eller godkender (#464)
+  // hr ser anmodningerne (rang over manager), men godkender ikke (#464).
+  // Knappen til at registrere for andre vises ikke for hr; API'et tillader det.
   const canApprove = roleCanWriteTeam(myRole?.role);
   const canRegisterForOthers =
     roleSatisfies(myRole?.role, "manager") && canApprove;
@@ -56,8 +56,8 @@ function AbsencePageContent() {
   );
 
   const invalidate = () => {
-    utils.enterprise.listRequests.invalidate();
-    utils.enterprise.getVacationBalance.invalidate();
+    void utils.enterprise.listRequests.invalidate();
+    void utils.enterprise.getVacationBalance.invalidate();
   };
 
   const cancelMutation = trpc.enterprise.cancelRequest.useMutation({
@@ -87,7 +87,7 @@ function AbsencePageContent() {
   const reportWellMutation = trpc.enterprise.reportWell.useMutation({
     onSuccess: () => {
       invalidate();
-      utils.enterprise.getBalance.invalidate();
+      void utils.enterprise.getBalance.invalidate();
       toast.success(t("reportedWell"));
     },
     onError: (err) => toast.error(err.message || t("reportWellFailed")),

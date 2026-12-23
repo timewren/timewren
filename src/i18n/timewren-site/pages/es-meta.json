@@ -1,0 +1,67 @@
+{
+  "freelancers": {
+    "label": "Control horario para autónomos",
+    "title": "Control horario para autónomos | UE o servidor propio",
+    "description": "Registra horas de trabajo, vende bonos y factura el tiempo de cada proyecto. Utiliza TimeWren en la UE o instálalo en tu propio servidor."
+  },
+  "consultants": {
+    "label": "Control horario para consultores",
+    "title": "Control horario para consultores | UE o servidor propio",
+    "description": "Registra las horas de consultoría, revisa el saldo de cada bono y factura por proyecto. Aloja TimeWren en la UE o en tu propio servidor."
+  },
+  "agencies": {
+    "label": "Control horario para agencias",
+    "title": "Control horario para agencias | UE o servidor propio",
+    "description": "Coordina las horas del equipo por proyecto, revisa los bonos y factura a cada cliente. Usa TimeWren en la UE o en tu propio servidor."
+  },
+  "prepaidHours": {
+    "label": "Bonos de horas y anticipos",
+    "title": "Bonos de horas y anticipos | UE o servidor propio",
+    "description": "Gestiona bolsas de horas por cliente, ajusta el redondeo y comprueba el saldo. Elige la nube de TimeWren en la UE o tu propio servidor."
+  },
+  "invoicing": {
+    "label": "Registro de horas y facturación",
+    "title": "Registro de horas y facturación | UE o servidor propio",
+    "description": "Convierte horas facturables en facturas y separa el trabajo ya pagado. Usa TimeWren con alojamiento en la UE o en tu propio servidor."
+  },
+  "selfHosted": {
+    "label": "Control horario con Docker en tu servidor",
+    "title": "Control horario con Docker en tu servidor o nube de la UE",
+    "description": "Instala TimeWren con Docker Compose y compara las copias de seguridad, las claves y la gestión del RGPD con la nube alojada en la UE."
+  },
+  "ai": {
+    "label": "Registro de horas con IA, MCP y REST",
+    "title": "Registro de horas con IA, MCP y REST | UE o servidor propio",
+    "description": "Conecta un asistente de IA para registrar horas y consultar bonos por MCP. Usa TimeWren en la UE o instala el software en tu servidor."
+  },
+  "alternatives": {
+    "label": "Alternativas europeas de control horario",
+    "title": "Alternativas europeas de control horario | TimeWren",
+    "description": "Compara Toggl, Clockify, Harvest, Kimai y solidtime con TimeWren. Revisa el alojamiento en la UE, el código abierto y el uso en tu servidor."
+  },
+  "toggl": {
+    "label": "Alternativa europea a Toggl",
+    "title": "Alternativa europea a Toggl de código abierto",
+    "description": "Compara Toggl y TimeWren para gestionar bonos y facturas. Consulta la sede, el alojamiento en la UE y cómo usar tu propio servidor."
+  },
+  "clockify": {
+    "label": "Alternativa europea a Clockify",
+    "title": "Alternativa europea a Clockify de código abierto",
+    "description": "Compara Clockify y TimeWren para gestionar bonos y facturas. Consulta la sede, el alojamiento en la UE y cómo usar tu propio servidor."
+  },
+  "harvest": {
+    "label": "Alternativa europea a Harvest",
+    "title": "Alternativa europea a Harvest de código abierto",
+    "description": "Compara Harvest y TimeWren para gestionar bonos y facturas. Consulta la sede, el alojamiento en la UE y cómo usar tu propio servidor."
+  },
+  "kimai": {
+    "label": "Alternativa europea a Kimai",
+    "title": "Alternativa europea a Kimai de código abierto",
+    "description": "Compara Kimai y TimeWren para gestionar bonos y facturas. Consulta la sede, el alojamiento en la UE y cómo usar tu propio servidor."
+  },
+  "solidtime": {
+    "label": "Alternativa europea a solidtime",
+    "title": "Alternativa europea a solidtime de código abierto",
+    "description": "Compara solidtime y TimeWren para gestionar bonos y facturas. Consulta la sede, el alojamiento en la UE y cómo usar tu propio servidor."
+  }
+}

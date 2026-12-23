@@ -22,6 +22,8 @@ export interface DocsUiCopy {
   /** Mærke for sprog, hvis oversættelse ikke er gennemlæst. */
   beta?: string;
   metaTitleSuffix: string;
+  /** Fuld søgetitel, når den korte navigationstitel kræver mere kontekst. */
+  metaTitles: Record<string, string>;
 }
 
 export const DOCS_UI: Record<DocsLocale, DocsUiCopy> = {
@@ -37,6 +39,9 @@ export const DOCS_UI: Record<DocsLocale, DocsUiCopy> = {
     viewMarkdown: "View as Markdown",
     prompt:
       "Read {url}, the TimeWren documentation for this topic, and help me with my TimeWren setup. Ask me for anything you need to know.",
+    metaTitles: {
+      "configuration/ai": "Configure AI providers and privacy | TimeWren Docs",
+    },
     metaTitleSuffix: "TimeWren Docs",
   },
   da: {
@@ -51,7 +56,16 @@ export const DOCS_UI: Record<DocsLocale, DocsUiCopy> = {
     viewMarkdown: "Vis som Markdown",
     prompt:
       "Læs {url}, TimeWren-dokumentationen om emnet, og hjælp mig med min TimeWren-opsætning. Spørg mig om det, du har brug for at vide.",
-    metaTitleSuffix: "TimeWren-dokumentation",
+    metaTitles: {
+      "configuration/ai":
+        "Opsæt AI og vælg, hvilke data du deler | TimeWren Docs",
+      "integrations/dinero":
+        "Dinero-integration i TimeWren: fakturaer og kontakter",
+      "install/docker-compose": "Kør TimeWren med Docker Compose og PostgreSQL",
+      "configuration/environment":
+        "Miljøvariabler i TimeWren: Sådan opsætter du .env",
+    },
+    metaTitleSuffix: "TimeWren Docs",
   },
   de: {
     displayName: "Deutsch",
@@ -65,7 +79,11 @@ export const DOCS_UI: Record<DocsLocale, DocsUiCopy> = {
     viewMarkdown: "Als Markdown anzeigen",
     prompt:
       "Lies {url}, die TimeWren-Dokumentation zu diesem Thema, und hilf mir mit meiner TimeWren-Installation. Frag mich, wenn du etwas wissen musst.",
-    metaTitleSuffix: "TimeWren-Dokumentation",
+    metaTitles: {
+      "configuration/ai":
+        "KI-Anbieter und Datenschutz konfigurieren | TimeWren Docs",
+    },
+    metaTitleSuffix: "TimeWren Docs",
   },
   es: {
     displayName: "Español",
@@ -79,7 +97,11 @@ export const DOCS_UI: Record<DocsLocale, DocsUiCopy> = {
     viewMarkdown: "Ver como Markdown",
     prompt:
       "Lee {url}, la documentación de TimeWren sobre este tema, y ayúdame con mi instalación de TimeWren. Pregúntame lo que necesites saber.",
-    metaTitleSuffix: "Documentación de TimeWren",
+    metaTitles: {
+      "configuration/ai":
+        "Configurar proveedores de IA y privacidad | TimeWren Docs",
+    },
+    metaTitleSuffix: "TimeWren Docs",
   },
 };
 

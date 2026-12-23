@@ -36,7 +36,16 @@
   "resendFailed": "Senden fehlgeschlagen. Warte einen Moment und versuche es erneut.",
   "wrongEmail": "Falsche E-Mail-Adresse? Ändere sie",
   "title": "Erstelle dein kostenloses Konto",
-  "subtitle": "Gratis-Tarif · Keine Kreditkarte · In einer Minute startklar",
+  "subtitle": "Keine Kreditkarte. In einer Minute startklar.",
+  "trialTimeTrack": "Du testest {plan} {days} Tage kostenlos. Keine Kreditkarte. Danach läuft das Konto im Gratis-Tarif weiter, wenn du keinen Tarif wählst.",
+  "trialTimeWren": "Du startest im Gratis-Tarif, ohne Karte. Den {days}-Tage-Test von {plan} startest du in der App, erst dann gibst du eine Karte an.",
+  "freeTimeWren": "Du startest im Gratis-Tarif, ohne Karte. {plan} kannst du in der App wählen.",
+  "plans": {
+    "privat": "Privat",
+    "solo": "Solo",
+    "team": "Team",
+    "business": "Business"
+  },
   "orWithEmail": "oder mit E-Mail",
   "honeypotLabel": "Website",
   "nameLabel": "Name",

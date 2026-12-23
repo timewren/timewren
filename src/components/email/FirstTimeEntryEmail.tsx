@@ -10,6 +10,8 @@ import {
 } from "./PersonalEmailLayout";
 
 interface FirstTimeEntryEmailProps {
+  /** Synligt afmeldingslink; sættes sammen med List-Unsubscribe-headeren. */
+  unsubscribeUrl?: string;
   userName: string;
   hours: string;
   projectName?: string;
@@ -20,6 +22,7 @@ interface FirstTimeEntryEmailProps {
 }
 
 export function FirstTimeEntryEmail({
+  unsubscribeUrl,
   mailBrand,
   userName,
   hours,
@@ -33,6 +36,7 @@ export function FirstTimeEntryEmail({
 
   return (
     <PersonalEmailLayout
+      unsubscribeUrl={unsubscribeUrl}
       mailBrand={mailBrand}
       locale={locale}
       preview={t("firstTimeEntry.preview")}

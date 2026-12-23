@@ -27,7 +27,7 @@ Wähle diese Methode, wenn du verwaltetes Hosting auf Render willst. Das Bluepri
 | Worker | `timewren-cron` | Gleiches Image, führt `node scripts/cron.mjs` mit `CRON_SECRET` über das private Netzwerk von Render gegen den Web-Dienst aus. Keine Disk, keine Datenbank-Zugangsdaten. |
 | Datenbank | `timewren-db` | PostgreSQL 18, Tarif `basic-256mb`, Datenbank und Benutzer `timetrack`. |
 
-Beide Dienste setzen `TZ` auf `Europe/Copenhagen`. Der Web-Dienst setzt außerdem `NEXT_PUBLIC_BRAND=timewren`, `MIGRATE_ON_START=1`, `STORAGE_DRIVER=local` und `REQUIRE_EMAIL_VERIFICATION=false`.
+Beide Dienste setzen `TZ` auf `Europe/Copenhagen`. Der Web-Dienst setzt außerdem `NEXT_PUBLIC_BRAND=timewren`, `MIGRATE_ON_START=1`, `MIGRATION_FAILURE=stop`, `STORAGE_DRIVER=local` und `REQUIRE_EMAIL_VERIFICATION=false`.
 
 ## Öffentliche URL
 

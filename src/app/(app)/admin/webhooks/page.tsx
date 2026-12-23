@@ -11,21 +11,26 @@ import {
   XCircle,
   Zap,
 } from "lucide-react";
+import { useLocale, useTranslations } from "next-intl";
 import { useState } from "react";
+import { toIntlLocale } from "@/i18n/format-locale";
 import { trpc } from "@/providers/trpc-provider";
 
 type Tab = "billing" | "email" | "resend" | "integrations";
 
-const tabs: { key: Tab; label: string; icon: React.ElementType }[] = [
-  { key: "billing", label: "Billing (Alunta/Stripe)", icon: Webhook },
-  { key: "email", label: "Email leverancer", icon: Mail },
-  { key: "resend", label: "Resend events", icon: Zap },
-  { key: "integrations", label: "Integration sync", icon: Puzzle },
+const tabs: { key: Tab; icon: React.ElementType }[] = [
+  { key: "billing", icon: Webhook },
+  { key: "email", icon: Mail },
+  { key: "resend", icon: Zap },
+  { key: "integrations", icon: Puzzle },
 ];
 
-function formatDateTime(date: Date | string | null | undefined): string {
+function formatDateTime(
+  date: Date | string | null | undefined,
+  locale: string,
+): string {
   if (!date) return "—";
-  return new Date(date).toLocaleString("da-DK", {
+  return new Date(date).toLocaleString(locale, {
     day: "2-digit",
     month: "short",
     hour: "2-digit",
@@ -68,6 +73,8 @@ function StatusBadge({ status }: { status: string }) {
 }
 
 function BillingWebhooksTab() {
+  const t = useTranslations("adminWebhooks");
+  const locale = toIntlLocale(useLocale());
   const [page, setPage] = useState(0);
   const [statusFilter, setStatusFilter] = useState<
     "success" | "error" | "needs_review" | ""
@@ -88,19 +95,19 @@ function BillingWebhooksTab() {
       {data && (
         <div className="grid gap-3 sm:grid-cols-3">
           <div className="rounded-lg border border-gray-200 bg-white p-3">
-            <p className="text-xs text-gray-500">Total (30d)</p>
+            <p className="text-xs text-gray-500">{t("stats.total30d")}</p>
             <p className="mt-1 text-xl font-semibold text-gray-900">
               {data.total}
             </p>
           </div>
           <div className="rounded-lg border border-gray-200 bg-white p-3">
-            <p className="text-xs text-gray-500">Success</p>
+            <p className="text-xs text-gray-500">{t("status.success")}</p>
             <p className="mt-1 text-xl font-semibold text-green-600">
               {data.summary.success}
             </p>
           </div>
           <div className="rounded-lg border border-gray-200 bg-white p-3">
-            <p className="text-xs text-gray-500">Fejl</p>
+            <p className="text-xs text-gray-500">{t("status.error")}</p>
             <p className="mt-1 text-xl font-semibold text-red-600">
               {data.summary.error}
             </p>
@@ -119,10 +126,10 @@ function BillingWebhooksTab() {
           }}
           className="rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm"
         >
-          <option value="">Alle statuser</option>
-          <option value="success">Success</option>
-          <option value="error">Fejl</option>
-          <option value="needs_review">Kræver review</option>
+          <option value="">{t("filters.allStatuses")}</option>
+          <option value="success">{t("status.success")}</option>
+          <option value="error">{t("status.error")}</option>
+          <option value="needs_review">{t("status.needsReview")}</option>
         </select>
       </div>
 
@@ -131,19 +138,19 @@ function BillingWebhooksTab() {
           <thead className="bg-gray-50">
             <tr>
               <th className="px-4 py-3 text-left text-xs font-medium text-gray-500">
-                Tidspunkt
+                {t("columns.time")}
               </th>
               <th className="px-4 py-3 text-left text-xs font-medium text-gray-500">
-                Kilde
+                {t("columns.source")}
               </th>
               <th className="px-4 py-3 text-left text-xs font-medium text-gray-500">
-                Event
+                {t("columns.event")}
               </th>
               <th className="px-4 py-3 text-left text-xs font-medium text-gray-500">
-                Status
+                {t("columns.status")}
               </th>
               <th className="px-4 py-3 text-left text-xs font-medium text-gray-500">
-                Fejlbesked
+                {t("columns.errorMessage")}
               </th>
             </tr>
           </thead>
@@ -159,7 +166,7 @@ function BillingWebhooksTab() {
             ) : data?.events.length === 0 ? (
               <tr>
                 <td colSpan={5} className="px-4 py-8 text-center text-gray-500">
-                  Ingen webhook events i den valgte periode
+                  {t("empty.billing")}
                 </td>
               </tr>
             ) : (
@@ -169,7 +176,7 @@ function BillingWebhooksTab() {
                   className={e.status === "error" ? "bg-red-50/30" : undefined}
                 >
                   <td className="whitespace-nowrap px-4 py-3 text-gray-900">
-                    {formatDateTime(e.createdAt)}
+                    {formatDateTime(e.createdAt, locale)}
                   </td>
                   <td className="whitespace-nowrap px-4 py-3">
                     <span className="rounded bg-gray-100 px-2 py-0.5 text-xs font-medium text-gray-700">
@@ -194,7 +201,10 @@ function BillingWebhooksTab() {
         {totalPages > 1 && (
           <div className="flex items-center justify-between border-t border-gray-200 bg-gray-50 px-4 py-2 text-sm text-gray-600">
             <span>
-              Side {page + 1} af {totalPages}
+              {t("pagination.pageOf", {
+                page: String(page + 1),
+                total: String(totalPages),
+              })}
             </span>
             <div className="flex gap-2">
               <button
@@ -204,7 +214,7 @@ function BillingWebhooksTab() {
                 className="inline-flex items-center gap-1 rounded border border-gray-300 bg-white px-2 py-1 text-xs disabled:opacity-50"
               >
                 <ChevronLeft className="h-3 w-3" />
-                Forrige
+                {t("pagination.previous")}
               </button>
               <button
                 type="button"
@@ -212,7 +222,7 @@ function BillingWebhooksTab() {
                 disabled={page >= totalPages - 1}
                 className="inline-flex items-center gap-1 rounded border border-gray-300 bg-white px-2 py-1 text-xs disabled:opacity-50"
               >
-                Næste
+                {t("pagination.next")}
                 <ChevronRight className="h-3 w-3" />
               </button>
             </div>
@@ -224,6 +234,8 @@ function BillingWebhooksTab() {
 }
 
 function EmailDeliveriesTab() {
+  const t = useTranslations("adminWebhooks");
+  const locale = toIntlLocale(useLocale());
   const [page, setPage] = useState(0);
   const [statusFilter, setStatusFilter] = useState<
     "sent" | "delivered" | "bounced" | "failed" | ""
@@ -244,25 +256,25 @@ function EmailDeliveriesTab() {
       {data && (
         <div className="grid gap-3 sm:grid-cols-4">
           <div className="rounded-lg border border-gray-200 bg-white p-3">
-            <p className="text-xs text-gray-500">Sendt</p>
+            <p className="text-xs text-gray-500">{t("status.sent")}</p>
             <p className="mt-1 text-xl font-semibold text-brand-600">
               {data.statusSummary.sent}
             </p>
           </div>
           <div className="rounded-lg border border-gray-200 bg-white p-3">
-            <p className="text-xs text-gray-500">Leveret</p>
+            <p className="text-xs text-gray-500">{t("status.delivered")}</p>
             <p className="mt-1 text-xl font-semibold text-green-600">
               {data.statusSummary.delivered}
             </p>
           </div>
           <div className="rounded-lg border border-gray-200 bg-white p-3">
-            <p className="text-xs text-gray-500">Bounced</p>
+            <p className="text-xs text-gray-500">{t("status.bounced")}</p>
             <p className="mt-1 text-xl font-semibold text-amber-600">
               {data.statusSummary.bounced}
             </p>
           </div>
           <div className="rounded-lg border border-gray-200 bg-white p-3">
-            <p className="text-xs text-gray-500">Fejlet</p>
+            <p className="text-xs text-gray-500">{t("status.failed")}</p>
             <p className="mt-1 text-xl font-semibold text-red-600">
               {data.statusSummary.failed}
             </p>
@@ -279,11 +291,11 @@ function EmailDeliveriesTab() {
           }}
           className="rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm"
         >
-          <option value="">Alle statuser</option>
-          <option value="sent">Sendt</option>
-          <option value="delivered">Leveret</option>
-          <option value="bounced">Bounced</option>
-          <option value="failed">Fejlet</option>
+          <option value="">{t("filters.allStatuses")}</option>
+          <option value="sent">{t("status.sent")}</option>
+          <option value="delivered">{t("status.delivered")}</option>
+          <option value="bounced">{t("status.bounced")}</option>
+          <option value="failed">{t("status.failed")}</option>
         </select>
         <select
           value={templateFilter}
@@ -293,7 +305,7 @@ function EmailDeliveriesTab() {
           }}
           className="rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm"
         >
-          <option value="">Alle skabeloner</option>
+          <option value="">{t("filters.allTemplates")}</option>
           {data?.templateSummary.map((t) => (
             <option key={t.templateType} value={t.templateType}>
               {t.templateType} ({t.count})
@@ -307,19 +319,19 @@ function EmailDeliveriesTab() {
           <thead className="bg-gray-50">
             <tr>
               <th className="px-4 py-3 text-left text-xs font-medium text-gray-500">
-                Sendt
+                {t("columns.sent")}
               </th>
               <th className="px-4 py-3 text-left text-xs font-medium text-gray-500">
-                Til
+                {t("columns.to")}
               </th>
               <th className="px-4 py-3 text-left text-xs font-medium text-gray-500">
-                Skabelon
+                {t("columns.template")}
               </th>
               <th className="px-4 py-3 text-left text-xs font-medium text-gray-500">
-                Emne
+                {t("columns.subject")}
               </th>
               <th className="px-4 py-3 text-left text-xs font-medium text-gray-500">
-                Status
+                {t("columns.status")}
               </th>
             </tr>
           </thead>
@@ -335,7 +347,7 @@ function EmailDeliveriesTab() {
             ) : data?.events.length === 0 ? (
               <tr>
                 <td colSpan={5} className="px-4 py-8 text-center text-gray-500">
-                  Ingen email-leverancer
+                  {t("empty.email")}
                 </td>
               </tr>
             ) : (
@@ -349,7 +361,7 @@ function EmailDeliveriesTab() {
                   }
                 >
                   <td className="whitespace-nowrap px-4 py-3 text-gray-900">
-                    {formatDateTime(e.sentAt)}
+                    {formatDateTime(e.sentAt, locale)}
                   </td>
                   <td className="whitespace-nowrap px-4 py-3 text-gray-900">
                     {e.to}
@@ -376,6 +388,8 @@ function EmailDeliveriesTab() {
 }
 
 function ResendEventsTab() {
+  const t = useTranslations("adminWebhooks");
+  const locale = toIntlLocale(useLocale());
   const { data, isLoading } = trpc.admin.webhooks.listResendEvents.useQuery({
     limit: 50,
     offset: 0,
@@ -405,13 +419,13 @@ function ResendEventsTab() {
           <thead className="bg-gray-50">
             <tr>
               <th className="px-4 py-3 text-left text-xs font-medium text-gray-500">
-                Tidspunkt
+                {t("columns.time")}
               </th>
               <th className="px-4 py-3 text-left text-xs font-medium text-gray-500">
-                Event
+                {t("columns.event")}
               </th>
               <th className="px-4 py-3 text-left text-xs font-medium text-gray-500">
-                Resend ID
+                {t("columns.resendId")}
               </th>
             </tr>
           </thead>
@@ -427,14 +441,14 @@ function ResendEventsTab() {
             ) : data?.events.length === 0 ? (
               <tr>
                 <td colSpan={3} className="px-4 py-8 text-center text-gray-500">
-                  Ingen Resend events
+                  {t("empty.resend")}
                 </td>
               </tr>
             ) : (
               data?.events.map((e) => (
                 <tr key={e.id}>
                   <td className="whitespace-nowrap px-4 py-3 text-gray-900">
-                    {formatDateTime(e.occurredAt)}
+                    {formatDateTime(e.occurredAt, locale)}
                   </td>
                   <td className="whitespace-nowrap px-4 py-3">
                     <span className="rounded bg-gray-100 px-2 py-0.5 text-xs font-medium text-gray-700">
@@ -455,6 +469,8 @@ function ResendEventsTab() {
 }
 
 function IntegrationSyncsTab() {
+  const t = useTranslations("adminWebhooks");
+  const locale = toIntlLocale(useLocale());
   const { data, isLoading } = trpc.admin.webhooks.listIntegrationSyncs.useQuery(
     { limit: 50, offset: 0, daysBack: 14 },
   );
@@ -465,22 +481,22 @@ function IntegrationSyncsTab() {
         <thead className="bg-gray-50">
           <tr>
             <th className="px-4 py-3 text-left text-xs font-medium text-gray-500">
-              Tidspunkt
+              {t("columns.time")}
             </th>
             <th className="px-4 py-3 text-left text-xs font-medium text-gray-500">
-              Integration
+              {t("columns.integration")}
             </th>
             <th className="px-4 py-3 text-left text-xs font-medium text-gray-500">
-              Operation
+              {t("columns.operation")}
             </th>
             <th className="px-4 py-3 text-left text-xs font-medium text-gray-500">
-              Status
+              {t("columns.status")}
             </th>
             <th className="px-4 py-3 text-left text-xs font-medium text-gray-500">
-              Processed / Failed
+              {t("columns.processedFailed")}
             </th>
             <th className="px-4 py-3 text-left text-xs font-medium text-gray-500">
-              Fejl
+              {t("columns.error")}
             </th>
           </tr>
         </thead>
@@ -496,7 +512,7 @@ function IntegrationSyncsTab() {
           ) : data?.events.length === 0 ? (
             <tr>
               <td colSpan={6} className="px-4 py-8 text-center text-gray-500">
-                Ingen integration-syncs
+                {t("empty.integrations")}
               </td>
             </tr>
           ) : (
@@ -510,7 +526,7 @@ function IntegrationSyncsTab() {
                 }
               >
                 <td className="whitespace-nowrap px-4 py-3 text-gray-900">
-                  {formatDateTime(e.createdAt)}
+                  {formatDateTime(e.createdAt, locale)}
                 </td>
                 <td className="whitespace-nowrap px-4 py-3">
                   <span className="rounded bg-gray-100 px-2 py-0.5 text-xs font-medium text-gray-700">
@@ -539,18 +555,14 @@ function IntegrationSyncsTab() {
 }
 
 export default function WebhooksPage() {
+  const t = useTranslations("adminWebhooks");
   const [activeTab, setActiveTab] = useState<Tab>("billing");
 
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold text-gray-900">
-          Webhooks & leverancer
-        </h1>
-        <p className="mt-1 text-sm text-gray-500">
-          Debug billing-webhooks, email-leverancer og
-          integration-synkroniseringer
-        </p>
+        <h1 className="text-2xl font-semibold text-gray-900">{t("title")}</h1>
+        <p className="mt-1 text-sm text-gray-500">{t("subtitle")}</p>
       </div>
 
       <div className="border-b border-gray-200">
@@ -569,7 +581,7 @@ export default function WebhooksPage() {
                 }`}
               >
                 <Icon className="h-4 w-4" />
-                {tab.label}
+                {t(`tabs.${tab.key}`)}
               </button>
             );
           })}

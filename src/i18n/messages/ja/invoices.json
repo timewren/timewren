@@ -193,7 +193,7 @@
     "entryMeta": "{date} • {hours} 時間",
     "amountKr": "{amount} DKK",
     "selectedOf": "選択中 ({selected} / {total})",
-    "totalAmount": "合計金額",
+    "totalAmount": "未請求の合計",
     "creating": "作成しています…",
     "create": "請求書を作成"
   },

@@ -120,7 +120,7 @@
     "renameFailed": "Teilaufgabe konnte nicht umbenannt werden",
     "createFailed": "Teilaufgabe konnte nicht angelegt werden",
     "deleted": "Teilaufgabe gelöscht",
-    "undo": "Rückgängig",
+    "undo": "Neu anlegen",
     "deleteFailed": "Teilaufgabe konnte nicht gelöscht werden",
     "progress": "{completed}/{total} erledigt",
     "markDone": "„{title}“ als erledigt markieren",

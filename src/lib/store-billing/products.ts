@@ -84,15 +84,30 @@ export function storeProviderLabel(provider: string | null | undefined) {
   return provider === "google" ? "Google Play" : "App Store";
 }
 
-/** Hvor brugeren ændrer eller opsiger et butiksabonnement. */
+/**
+ * Hvor brugeren ændrer eller opsiger et butiksabonnement. Der er to
+ * Android-apps: uden kendt pakkenavn linkes til Plays samlede liste frem for
+ * at gætte på den forkerte app.
+ */
 export function storeManageUrl(
   provider: string | null | undefined,
   productId?: string | null,
+  packageName?: string | null,
 ): string {
   if (provider === "google") {
-    const params = new URLSearchParams({ package: STORE_APP_ID });
+    const url = "https://play.google.com/store/account/subscriptions";
+    if (!packageName) return url;
+    const params = new URLSearchParams({ package: packageName });
     if (productId) params.set("sku", productId);
-    return `https://play.google.com/store/account/subscriptions?${params.toString()}`;
+    return `${url}?${params.toString()}`;
   }
   return "https://apps.apple.com/account/subscriptions";
+}
+
+export function productsForBrand(brand: "timewren" | "timetrack") {
+  if (brand === "timetrack") return STORE_PRODUCTS;
+  return STORE_PRODUCTS.map((p) => ({
+    ...p,
+    productId: `timewren_${p.planTier === "privat" ? "private" : "solo"}_${p.cycle}`,
+  }));
 }

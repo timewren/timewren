@@ -59,7 +59,7 @@ export function UserActions({
   const flagUserMutation = trpc.admin.flagUser.useMutation({
     onSuccess: () => {
       toast.success(t("actions.flag.success"));
-      utils.admin.getUserForSupport.invalidate({ userId });
+      void utils.admin.getUserForSupport.invalidate({ userId });
       onCloseFlag();
       setFlagReason("");
     },
@@ -69,7 +69,7 @@ export function UserActions({
   const manualVerifyMutation = trpc.admin.manuallyVerifyEmail.useMutation({
     onSuccess: () => {
       toast.success(t("actions.verify.success"));
-      utils.admin.getUserForSupport.invalidate({ userId });
+      void utils.admin.getUserForSupport.invalidate({ userId });
       onCloseVerify();
       setVerifyReason("");
     },

@@ -8,10 +8,9 @@ import { UmamiToolAnalytics } from "./UmamiToolAnalytics";
 
 type ScriptProps = Record<string, unknown> & { onReady: () => void };
 
-const { consent, ready, script } = vi.hoisted(() => ({
+const { ready, script } = vi.hoisted(() => ({
   ready: { current: undefined as (() => void) | undefined },
   script: { current: undefined as ScriptProps | undefined },
-  consent: vi.fn(() => ({ analytics: true })),
 }));
 
 vi.mock("next/script", () => ({
@@ -21,7 +20,6 @@ vi.mock("next/script", () => ({
     return null;
   },
 }));
-vi.mock("@/lib/consent", () => ({ readConsent: consent }));
 const container = document.createElement("div");
 const root = createRoot(container);
 const send = vi.fn((_url: URL, _request: RequestInit) =>
@@ -40,7 +38,6 @@ afterEach(async () => {
   script.current = undefined;
   vi.unstubAllGlobals();
   vi.clearAllMocks();
-  consent.mockReturnValue({ analytics: true });
 });
 
 async function renderTools(
@@ -113,27 +110,7 @@ it("sends the first tool change with its original path before navigation", async
   });
 });
 
-it("tracks a fresh action after consent is withdrawn and granted again", async () => {
-  await renderTools();
-  await act(async () => container.querySelector("button")?.click());
-  expect(send).toHaveBeenCalledOnce();
-
-  await act(async () => {
-    consent.mockReturnValue({ analytics: false });
-    window.dispatchEvent(new Event("cookie-consent-updated"));
-    container.querySelector("button")?.click();
-  });
-  expect(send).toHaveBeenCalledOnce();
-  await act(async () => {
-    consent.mockReturnValue({ analytics: true });
-    window.dispatchEvent(new Event("cookie-consent-updated"));
-  });
-  expect(send).toHaveBeenCalledOnce();
-  await act(async () => container.querySelector("button")?.click());
-  expect(send).toHaveBeenCalledTimes(2);
-});
-
-it("honors Do Not Track even with analytics consent", async () => {
+it("honors Do Not Track", async () => {
   vi.stubGlobal("navigator", { doNotTrack: "1" });
   await renderTools();
   await act(async () => container.querySelector("button")?.click());
@@ -287,8 +264,30 @@ it.each([
   expect(send).toHaveBeenCalledTimes(2);
 });
 
-it("loads no tracker without statistics consent", async () => {
-  consent.mockReturnValue({ analytics: false });
+it("loads the tracker when there is no statistics choice", async () => {
+  await renderTools(undefined, true);
+  expect(script.current).toBeDefined();
+});
+
+it("does not load a script or send tool events after a saved refusal", async () => {
+  vi.spyOn(document, "cookie", "get").mockReturnValue(
+    `tt_consent=${encodeURIComponent(JSON.stringify({ analytics: false, marketing: true }))}`,
+  );
+  vi.spyOn(document, "cookie", "set").mockImplementation(() => {});
+  try {
+    await renderTools(undefined, true);
+    expect(script.current).toBeUndefined();
+    await renderTools();
+    await act(async () => container.querySelector("button")?.click());
+    expect(send).not.toHaveBeenCalled();
+  } finally {
+    localStorage.removeItem("tt_statistics");
+    vi.restoreAllMocks();
+  }
+});
+
+it("loads no tracker with Global Privacy Control", async () => {
+  vi.stubGlobal("navigator", { globalPrivacyControl: true });
   await renderTools(undefined, true);
   await act(async () => container.querySelector("button")?.click());
   expect(script.current).toBeUndefined();

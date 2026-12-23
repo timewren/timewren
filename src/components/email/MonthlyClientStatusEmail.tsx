@@ -92,6 +92,7 @@ export function MonthlyClientStatusEmail({
       heading={t("clientStatus.heading", { month: monthLabel })}
       brandLogoUrl={logoUrl}
       brandName={senderName}
+      audience="kunde"
       footerNote={t("clientStatus.footerNote", {
         sender: senderName,
         brand: brand.name,

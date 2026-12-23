@@ -1,4 +1,5 @@
 import { and, desc, eq, ne } from "drizzle-orm";
+import { usersGoneQuiet } from "@/lib/cron/candidates";
 import { getUserOrgId } from "@/lib/cron/get-user-org";
 import { withCronLogging } from "@/lib/cron/log-cron-run";
 import { db } from "@/lib/db";
@@ -12,8 +13,13 @@ import {
 import { sendInactivityEmail } from "@/lib/email/engagement";
 import { wasEmailSentRecently } from "@/lib/email/logger";
 import { isTestEmailRecipient } from "@/lib/email/test-recipient";
+import { loadReminderUnbilled } from "@/lib/invoicing/reminder-figures";
 import { recordActivation } from "@/lib/telemetry/activation";
-import { captureRouteError } from "@/lib/utils/sentry";
+import {
+  type CronFailure,
+  captureCronErrors,
+  captureRouteError,
+} from "@/lib/utils/sentry";
 
 // Cron schedule: 0 10 * * * (Daily at 10:00)
 
@@ -35,7 +41,7 @@ export const GET = withCronLogging("inactivity-check", async (_request) => {
     .leftJoin(emailPreferences, eq(users.id, emailPreferences.userId));
 
   let sentCount = 0;
-  const errors: string[] = [];
+  const errors: CronFailure[] = [];
 
   // Independent of email preferences. A telemetry error must not stop reminders.
   try {
@@ -45,10 +51,13 @@ export const GET = withCronLogging("inactivity-check", async (_request) => {
       route: "/api/cron/inactivity-check",
       type: "cron",
     });
-    errors.push("Failed to record activation");
+    errors.push({ error: "Failed to record activation" });
   }
 
+  const candidates = await usersGoneQuiet(thresholdDate, now);
+
   for (const { user, prefs } of usersWithPrefs) {
+    if (!candidates.has(user.id)) continue;
     // Skip if user has no email or has disabled inactivity reminders
     if (!user.email) continue;
     if (prefs && prefs.inactivityReminder === false) continue;
@@ -123,28 +132,10 @@ export const GET = withCronLogging("inactivity-check", async (_request) => {
       if (daysSinceLastActivity > 29) continue;
 
       // Get unbilled info
-      const unbilledEntries = await db
-        .select({
-          hours: timeEntries.hours,
-          billableRate: timeEntries.billableRate,
-        })
-        .from(timeEntries)
-        .where(
-          and(
-            eq(timeEntries.userId, user.id),
-            ...(orgId ? [eq(timeEntries.organizationId, orgId)] : []),
-            eq(timeEntries.isBilled, false),
-          ),
-        );
-
-      const unbilledHours = unbilledEntries.reduce(
-        (sum, e) => sum + parseFloat(e.hours || "0"),
-        0,
-      );
-      const unbilledValue = unbilledEntries.reduce(
-        (sum, e) =>
-          sum + parseFloat(e.hours || "0") * parseFloat(e.billableRate || "0"),
-        0,
+      const { unbilledHours, unbilledValue } = await loadReminderUnbilled(
+        db,
+        user.id,
+        orgId,
       );
 
       // Get pending tasks count
@@ -182,15 +173,12 @@ export const GET = withCronLogging("inactivity-check", async (_request) => {
       sentCount++;
     } catch {
       console.error("[inactivity-check] Failed to process a recipient");
-      errors.push("Failed to process a recipient");
+      errors.push({ error: "Failed to process a recipient" });
     }
   }
 
   if (errors.length > 0) {
-    captureRouteError(new Error(errors.join("; ")), {
-      route: "/api/cron/inactivity-check",
-      type: "cron",
-    });
+    captureCronErrors(errors, "/api/cron/inactivity-check");
   }
 
   return {

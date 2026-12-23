@@ -8,7 +8,11 @@ import {
   recalculateFlexDay,
 } from "@/lib/enterprise/flex";
 import { isValidDateString } from "@/lib/enterprise/period";
-import { getVisibleScope, profileScopeCondition } from "@/lib/enterprise/scope";
+import {
+  assertUserInScope,
+  getVisibleScope,
+  profileScopeCondition,
+} from "@/lib/enterprise/scope";
 import { router } from "../../trpc";
 import { organizationProcedure, orgManagerReadProcedure } from "./middleware";
 
@@ -89,7 +93,7 @@ export const enterpriseFlexRouter = router({
   /**
    * recalculateDay — recalculate flex for a specific day.
    * Own entries: always allowed.
-   * Other users: requires manager+ AND target.organizationId === ctx.orgId.
+   * Other users: requires manager+ AND target in the caller's scope.
    */
   recalculateDay: organizationProcedure
     .input(
@@ -114,22 +118,13 @@ export const enterpriseFlexRouter = router({
           });
         }
 
-        // SECURITY: verify target user belongs to this org
-        const targetProfile = await ctx.db.query.employeeProfiles.findFirst({
-          where: and(
-            eq(employeeProfiles.userId, input.userId),
-            eq(employeeProfiles.organizationId, ctx.orgId),
-          ),
-        });
-        if (!targetProfile) {
-          throw new TRPCError({
-            code: "NOT_FOUND",
-            message: await tr(
-              "serverErrors",
-              "enterprise.flex.profileNotInOrg",
-            ),
-          });
-        }
+        // NOT_FOUND uden for org, FORBIDDEN uden for lederens scope (#464)
+        await assertUserInScope(
+          ctx.db,
+          ctx,
+          input.userId,
+          await tr("serverErrors", "enterprise.flex.recalcScope"),
+        );
       }
 
       // Shared calculation — also used by the timesheet grid after cell edits

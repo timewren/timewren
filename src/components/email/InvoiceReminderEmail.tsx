@@ -20,7 +20,10 @@ interface InvoiceReminderEmailProps {
   clientName: string;
   senderName: string;
   invoiceNumber: string;
+  /** The total the client owes, as on the PDF (incl. VAT). */
   amount: number;
+  /** The invoice's currency; "kr." when omitted or DKK. */
+  currency?: string;
   dueDate: string; // formateret i modtagerens sprog
   /** null = venlig påmindelse FØR forfald */
   reminder: (ReminderCharges & { daysOverdue: number }) | null;
@@ -35,6 +38,7 @@ export function InvoiceReminderEmail({
   senderName,
   invoiceNumber,
   amount,
+  currency,
   dueDate,
   reminder,
   portalUrl,
@@ -44,17 +48,21 @@ export function InvoiceReminderEmail({
   const brand = mailBrand?.brand ?? buildBrand;
   const t = mailT("emailsBilling", locale, mailBrand?.key);
   const isFriendly = reminder === null;
-  const fmtKr = (n: number) =>
-    t("kr", {
-      amount: new Intl.NumberFormat(toIntlLocale(locale), {
-        minimumFractionDigits: 2,
-        maximumFractionDigits: 2,
-      }).format(n),
-    });
+  const fmtMoney = (n: number) => {
+    const formatted = new Intl.NumberFormat(toIntlLocale(locale), {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    }).format(n);
+    return currency && currency !== "DKK"
+      ? `${formatted} ${currency}`
+      : t("kr", { amount: formatted });
+  };
 
   return (
     <EmailShell
       mailBrand={mailBrand}
+      audience="kunde"
+      brandName={senderName}
       locale={locale}
       preview={
         isFriendly
@@ -86,13 +94,13 @@ export function InvoiceReminderEmail({
           ? t("reminder.bodyFriendly", {
               number: invoiceNumber,
               sender: senderName,
-              amount: fmtKr(amount),
+              amount: fmtMoney(amount),
               due: dueDate,
             })
           : t("reminder.bodyOverdue", {
               number: invoiceNumber,
               sender: senderName,
-              amount: fmtKr(amount),
+              amount: fmtMoney(amount),
               due: dueDate,
               days: reminder.daysOverdue,
             })}
@@ -101,26 +109,30 @@ export function InvoiceReminderEmail({
       {!isFriendly && (
         <EmailKeyValue
           rows={[
-            { label: t("reminder.principal"), value: fmtKr(amount) },
-            {
-              label: t("reminder.fee", { n: reminder.reminderNumber }),
-              value: fmtKr(reminder.totalFees),
-            },
+            { label: t("reminder.principal"), value: fmtMoney(amount) },
+            ...(reminder.totalFees > 0
+              ? [
+                  {
+                    label: t("reminder.fee", { n: reminder.reminderNumber }),
+                    value: fmtMoney(reminder.totalFees),
+                  },
+                ]
+              : []),
             ...(reminder.compensation > 0
               ? [
                   {
                     label: t("reminder.compensation"),
-                    value: fmtKr(reminder.compensation),
+                    value: fmtMoney(reminder.compensation),
                   },
                 ]
               : []),
             {
               label: t("reminder.interest", { days: reminder.daysOverdue }),
-              value: fmtKr(reminder.accruedInterest),
+              value: fmtMoney(reminder.accruedInterest),
             },
             {
               label: t("reminder.total"),
-              value: fmtKr(reminder.totalClaim),
+              value: fmtMoney(reminder.totalClaim),
               strong: true,
             },
           ]}

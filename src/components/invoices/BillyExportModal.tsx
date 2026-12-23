@@ -8,6 +8,7 @@ import {
   SendInvoiceDialog,
 } from "@/components/invoices/SendInvoiceDialog";
 import { Modal } from "@/components/ui/Modal";
+import { toastError } from "@/lib/trpc/error-toast";
 import { trpc } from "@/providers/trpc-provider";
 
 export type BillyExportAction = "draft" | "approve" | "send";
@@ -60,6 +61,7 @@ export function BillyExportModal({
   const fid = useId();
   const t = useTranslations("invoices");
   const tc = useTranslations("common");
+  const tf = useTranslations("common.actionFailed");
   const [review, setReview] = useState<BillyExportSettings | null>(null);
   const [action, setAction] = useState<BillyExportAction>("draft");
   const [productId, setProductId] = useState<string>("");
@@ -85,7 +87,16 @@ export function BillyExportModal({
 
   // Save line settings mutation
   const saveLineSettingsMutation =
-    trpc.integrations.setBillyLineSettings.useMutation();
+    trpc.integrations.setBillyLineSettings.useMutation({
+      onError: (error, variables) => {
+        toastError(
+          error,
+          tf("exportLines"),
+          () => saveLineSettingsMutation.mutate(variables),
+          tf("exportLines"),
+        );
+      },
+    });
 
   // Set defaults when data loads
   useEffect(() => {

@@ -12,12 +12,14 @@ import { appUrlEnv } from "@/lib/runtime-env";
  */
 
 import crypto from "node:crypto";
-import { eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import { createRemoteJWKSet, jwtVerify } from "jose";
 import { syncT } from "@/i18n/sync-text";
+import { db as poolDb, withReservedConnection } from "@/lib/db";
 import { users } from "@/lib/db/schema";
 import { fetchWithTimeout } from "@/lib/integrations/base";
+import { recordConnectionState } from "@/lib/integrations/connection-state";
 import { decrypt, encrypt } from "@/lib/utils/encryption";
 
 const DINERO_CLIENT_ID = process.env.DINERO_CLIENT_ID;
@@ -223,6 +225,22 @@ export async function exchangeDineroCodeForTokens(
   };
 }
 
+/** Visma refused the refresh token: the user must connect Dinero again. */
+class DineroGrantRejectedError extends Error {
+  constructor() {
+    super(syncT("integrations.dinero.expiredReconnect"));
+    this.name = "DineroGrantRejectedError";
+  }
+}
+
+/** Visma could not answer now. The connection is kept; try again later. */
+export class DineroUnavailableError extends Error {
+  constructor() {
+    super(syncT("integrations.dinero.unavailable"));
+    this.name = "DineroUnavailableError";
+  }
+}
+
 /**
  * Refresh an expired access token. Visma rotates refresh tokens —
  * always save the new one immediately after a successful response.
@@ -248,12 +266,19 @@ export async function refreshDineroAccessToken(
       client_id: DINERO_CLIENT_ID,
       client_secret: DINERO_CLIENT_SECRET,
     }),
+  }).catch((error: unknown) => {
+    console.error("[dinero] token refresh: no answer:", error);
+    throw new DineroUnavailableError();
   });
 
   if (!response.ok) {
-    const error = await response.text();
-    console.error("Dinero token refresh failed:", error);
-    throw new Error(syncT("integrations.dinero.expiredReconnect"));
+    const body = await response.json().catch(() => null);
+    const error = typeof body?.error === "string" ? body.error : "no error";
+    console.error(`[dinero] token refresh: ${response.status} (${error})`);
+    // Only invalid_grant means the user's grant is gone. A 5xx, a 429 or a
+    // fault in our own client setup is not something the user can fix.
+    if (error === "invalid_grant") throw new DineroGrantRejectedError();
+    throw new DineroUnavailableError();
   }
 
   const data = await response.json();
@@ -347,6 +372,12 @@ export async function saveDineroConnection(
       updatedAt: new Date(),
     })
     .where(eq(users.id, userId));
+  await recordConnectionState(
+    db as unknown as typeof poolDb,
+    userId,
+    "dinero",
+    true,
+  );
 }
 
 /**
@@ -389,132 +420,142 @@ export async function disconnectDinero(
     .where(eq(users.id, userId));
 }
 
-/**
- * Get a valid Dinero access token, refreshing if expired.
- */
-export async function getValidDineroToken(
-  db: PostgresJsDatabase<Record<string, never>>,
-  userId: string,
-): Promise<{ accessToken: string; organizationId: string } | null> {
-  const user = await db
+type DineroDb = PostgresJsDatabase<Record<string, never>>;
+type DineroToken = { accessToken: string; organizationId: string };
+
+async function readDineroConnection(db: DineroDb, userId: string) {
+  const [row] = await db
     .select({
-      dineroApiKey: users.dineroApiKey,
-      dineroRefreshToken: users.dineroRefreshToken,
-      dineroTokenExpiry: users.dineroTokenExpiry,
-      dineroOrganizationId: users.dineroOrganizationId,
+      apiKey: users.dineroApiKey,
+      refreshToken: users.dineroRefreshToken,
+      expiry: users.dineroTokenExpiry,
+      organizationId: users.dineroOrganizationId,
     })
     .from(users)
-    .where(eq(users.id, userId))
-    .then((rows) => rows[0]);
+    .where(eq(users.id, userId));
+  if (!row?.refreshToken || !row.organizationId) return null;
+  return {
+    ...row,
+    refreshToken: row.refreshToken,
+    organizationId: row.organizationId,
+  };
+}
 
-  if (!user?.dineroRefreshToken || !user?.dineroOrganizationId) {
-    return null;
-  }
+/**
+ * Refresh with one caller at a time per user. Visma replaces the refresh token
+ * on every use, so two callers with the same token would leave one of them
+ * rejected. The one that waited finds the new token in the row and uses it.
+ *
+ * The lock is a session lock on its own connection, or on the caller's when
+ * that is already a reserved one (an invoice export). No transaction is open
+ * during the call to Visma.
+ *
+ * Returns null when the user must connect again, and throws
+ * DineroUnavailableError when Visma cannot answer now.
+ */
+async function refreshOnce(
+  db: DineroDb,
+  userId: string,
+  seenRefreshToken: string,
+): Promise<DineroToken | null> {
+  const run = async (conn: DineroDb): Promise<DineroToken | null> => {
+    const key = `dinero-token:${userId}`;
+    await conn.execute(
+      sql`SELECT pg_advisory_lock(hashtextextended(${key}, 0))`,
+    );
+    try {
+      const row = await readDineroConnection(conn, userId);
+      if (!row) return null;
+      if (row.refreshToken !== seenRefreshToken && row.apiKey) {
+        return {
+          accessToken: decrypt(row.apiKey),
+          organizationId: row.organizationId,
+        };
+      }
+      const tokens = await refreshDineroAccessToken(row.refreshToken);
+      await conn
+        .update(users)
+        .set({
+          dineroApiKey: encrypt(tokens.accessToken),
+          dineroRefreshToken: encrypt(tokens.refreshToken),
+          dineroTokenExpiry: new Date(Date.now() + tokens.expiresIn * 1000),
+          updatedAt: new Date(),
+        })
+        .where(
+          and(
+            eq(users.id, userId),
+            // The user may have connected another account meanwhile.
+            eq(users.dineroRefreshToken, row.refreshToken),
+          ),
+        );
+      await recordConnectionState(
+        conn as unknown as typeof poolDb,
+        userId,
+        "dinero",
+        true,
+      );
+      return {
+        accessToken: tokens.accessToken,
+        organizationId: row.organizationId,
+      };
+    } catch (error) {
+      if (error instanceof DineroGrantRejectedError) {
+        await recordConnectionState(
+          conn as unknown as typeof poolDb,
+          userId,
+          "dinero",
+          false,
+          error.message,
+        );
+        return null;
+      }
+      throw error;
+    } finally {
+      await conn
+        .execute(sql`SELECT pg_advisory_unlock(hashtextextended(${key}, 0))`)
+        .catch((error: unknown) => {
+          console.error("[dinero] advisory unlock failed:", error);
+        });
+    }
+  };
+  return (db as unknown) === poolDb
+    ? withReservedConnection((conn) => run(conn as unknown as DineroDb))
+    : run(db);
+}
+
+/**
+ * Get a valid Dinero access token, refreshing if expired. null = not
+ * connected, or the user must connect again; throws DineroUnavailableError
+ * when Visma cannot answer now.
+ */
+export async function getValidDineroToken(
+  db: DineroDb,
+  userId: string,
+): Promise<DineroToken | null> {
+  const row = await readDineroConnection(db, userId);
+  if (!row) return null;
 
   // Current token still valid (with 60s buffer)
-  const now = new Date(Date.now() + 60_000);
-  if (
-    user.dineroTokenExpiry &&
-    user.dineroTokenExpiry > now &&
-    user.dineroApiKey
-  ) {
+  if (row.apiKey && row.expiry && row.expiry.getTime() > Date.now() + 60_000) {
     return {
-      accessToken: decrypt(user.dineroApiKey),
-      organizationId: user.dineroOrganizationId,
+      accessToken: decrypt(row.apiKey),
+      organizationId: row.organizationId,
     };
   }
-
-  // Expired — refresh
-  try {
-    const tokens = await refreshDineroAccessToken(user.dineroRefreshToken);
-
-    const expiry = new Date(Date.now() + tokens.expiresIn * 1000);
-    await db
-      .update(users)
-      .set({
-        dineroApiKey: encrypt(tokens.accessToken),
-        dineroRefreshToken: encrypt(tokens.refreshToken),
-        dineroTokenExpiry: expiry,
-        updatedAt: new Date(),
-      })
-      .where(eq(users.id, userId));
-
-    return {
-      accessToken: tokens.accessToken,
-      organizationId: user.dineroOrganizationId,
-    };
-  } catch (error) {
-    console.error("Failed to refresh Dinero token:", error);
-
-    // Race-condition guard: another request may have already refreshed.
-    const freshUser = await db
-      .select({
-        dineroApiKey: users.dineroApiKey,
-        dineroTokenExpiry: users.dineroTokenExpiry,
-        dineroOrganizationId: users.dineroOrganizationId,
-      })
-      .from(users)
-      .where(eq(users.id, userId))
-      .then((rows) => rows[0]);
-
-    if (
-      freshUser?.dineroTokenExpiry &&
-      freshUser.dineroTokenExpiry > new Date() &&
-      freshUser.dineroApiKey &&
-      freshUser.dineroOrganizationId
-    ) {
-      return {
-        accessToken: decrypt(freshUser.dineroApiKey),
-        organizationId: freshUser.dineroOrganizationId,
-      };
-    }
-
-    return null;
-  }
+  return refreshOnce(db, userId, row.refreshToken);
 }
 
 /**
  * Force-refresh the Dinero token, ignoring the cached expiry.
- * Used by the retry-on-403 mechanism when the API rejects a supposedly-valid token.
+ * Used by the retry-on-403 mechanism when the API rejects a supposedly-valid
+ * token, and by the cron that refreshes tokens before they expire.
  */
 export async function forceRefreshDineroToken(
-  db: PostgresJsDatabase<Record<string, never>>,
+  db: DineroDb,
   userId: string,
-): Promise<{ accessToken: string; organizationId: string } | null> {
-  const user = await db
-    .select({
-      dineroRefreshToken: users.dineroRefreshToken,
-      dineroOrganizationId: users.dineroOrganizationId,
-    })
-    .from(users)
-    .where(eq(users.id, userId))
-    .then((rows) => rows[0]);
-
-  if (!user?.dineroRefreshToken || !user?.dineroOrganizationId) {
-    return null;
-  }
-
-  try {
-    const tokens = await refreshDineroAccessToken(user.dineroRefreshToken);
-    const expiry = new Date(Date.now() + tokens.expiresIn * 1000);
-    await db
-      .update(users)
-      .set({
-        dineroApiKey: encrypt(tokens.accessToken),
-        dineroRefreshToken: encrypt(tokens.refreshToken),
-        dineroTokenExpiry: expiry,
-        updatedAt: new Date(),
-      })
-      .where(eq(users.id, userId));
-
-    return {
-      accessToken: tokens.accessToken,
-      organizationId: user.dineroOrganizationId,
-    };
-  } catch (error) {
-    console.error("[dinero] Force refresh failed:", error);
-    return null;
-  }
+): Promise<DineroToken | null> {
+  const row = await readDineroConnection(db, userId);
+  return row && refreshOnce(db, userId, row.refreshToken);
 }
 
 /**

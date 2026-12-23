@@ -193,7 +193,7 @@
     "entryMeta": "{date} • {hours}시간",
     "amountKr": "{amount} DKK",
     "selectedOf": "선택됨 ({total}개 중 {selected}개)",
-    "totalAmount": "총액",
+    "totalAmount": "미청구 합계",
     "creating": "만드는 중…",
     "create": "청구서 만들기"
   },

@@ -12,7 +12,8 @@
     "betaNote": "Oversættelsen er ikke gennemlæst endnu.",
     "docs": "Docs",
     "desktop": "Desktop",
-    "download": "Hent appen"
+    "download": "Hent appen",
+    "trial": "Prøv gratis"
   },
   "footer": {
     "tagline": "Open source-tidsregistrering med klippekort og fakturering.",
@@ -20,6 +21,7 @@
     "legal": "Juridisk",
     "privacy": "Privatliv",
     "terms": "Vilkår",
+    "cookies": "Cookies",
     "trademark": "Varemærkepolitik",
     "madeBy": "TimeWren er lavet af Mahope i Danmark. Danske kunder kender det som TimeTrack.",
     "resources": "Ressourcer",
@@ -34,23 +36,27 @@
       "description": "Anmod Mahope om at slette din TimeWren Cloud-konto og de tilknyttede data."
     },
     "home": {
-      "title": "TimeWren: open source-tidsregistrering med klippekort",
-      "description": "Open source-tidsregistrering og kundestyring for freelancere og små teams, bygget op om klippekort. Selvhost gratis med én kommando, eller brug TimeWren Cloud. Apps til iPhone, Mac og Windows."
+      "title": "Europæisk open source-tidsregistrering | TimeWren",
+      "description": "Det europæiske alternativ til Toggl, Clockify og Harvest. Open source-tidsregistrering til freelancere med klippekort. Hostet i EU eller selvhostet."
     },
     "pricing": {
-      "title": "Priser | TimeWren",
+      "title": "Priser: Gratis selvhosting eller TimeWren Cloud",
       "description": "Det er gratis at selvhoste TimeWren, for altid. TimeWren Cloud giver hosting, opdateringer, backup og support. Begge har alle funktioner."
     },
     "selfHosting": {
-      "title": "Selvhost | TimeWren",
+      "title": "Selvhost TimeWren med Docker Compose",
       "description": "Kør TimeWren på din egen server med Docker Compose og ét installationsscript. Krav, hurtig start og link til den fulde vejledning."
     },
     "privacy": {
       "title": "Privatlivspolitik | TimeWren",
       "description": "Sådan behandler Mahope personoplysninger på timewren.com og i TimeWren Cloud: hvad vi indsamler, underdatabehandlere, cookies og dine rettigheder."
     },
+    "cookies": {
+      "title": "Cookiepolitik | TimeWren",
+      "description": "Hvilke cookies timewren.com og TimeWren Cloud bruger: kun nødvendige login- og præferencecookies samt anonym statistik uden cookies."
+    },
     "terms": {
-      "title": "Vilkår | TimeWren",
+      "title": "Brugsvilkår for TimeWren Cloud",
       "description": "Vilkår for TimeWren Cloud, herunder databehandleraftalen, priser og betaling, dine data og ansvar."
     },
     "desktop": {
@@ -63,11 +69,12 @@
     }
   },
   "home": {
-    "title": "Tidsregistrering og kundestyring for freelancere, bygget op om klippekort",
-    "lead": "TimeWren er open source. Registrér din tid, sælg den til kunderne som klippekort, og fakturér fra de samme registreringer. Det passer til én freelancer eller et lille team, på din egen server eller i vores cloud.",
-    "ctaStart": "Start gratis i Cloud",
+    "title": "Det europæiske alternativ til Toggl, Clockify og Harvest",
+    "lead": "Tidsregistrering til freelancere og små teams, bygget op om klippekort. TimeWren Cloud hostes i EU og er klar på et minut, uden en server, du selv skal passe. Open source, så du altid kan køre det selv, hvis du en dag vil.",
+    "ctaStart": "Start gratis prøveperiode",
     "ctaApp": "Hent appen",
-    "cloudFree": "TimeWren Cloud har en gratis plan til op til 3 brugere.",
+    "euBadge": "Lavet og hostet i EU",
+    "euBadgeLink": "Hvad det dækker",
     "selfHostPrompt": "Vil du hellere bruge din egen server?",
     "ctaInstall": "Installér på 5 minutter",
     "or": "eller",
@@ -268,14 +275,18 @@
       }
     },
     "compare": {
-      "title": "Selvhost det, eller lad os drive det",
-      "lead": "Begge kører den samme kode med de samme funktioner. Forskellen er, hvem der passer serveren.",
+      "title": "Lad os køre det, eller kør det selv",
+      "lead": "Cloud og selvhost kører samme kode med de samme funktioner. Forskellen er, hvem der passer serveren.",
       "caption": "Selvhost og TimeWren Cloud sammenlignet",
       "selfHosted": "Selvhost",
       "cloud": "TimeWren Cloud",
       "cloudStatus": "Åben",
       "rows": [
-        ["Pris", "Gratis, for altid", "Månedligt abonnement"],
+        [
+          "Pris",
+          "Gratis, for altid",
+          "Gratis plan, eller en betalt plan fra {from} om måneden"
+        ],
         ["Funktioner", "Dem alle", "Dem alle"],
         ["Hvem driver det", "Dig, på din egen server", "Det gør vi, i EU"],
         [
@@ -345,12 +356,12 @@
       "title": "Spørgsmål",
       "items": [
         [
-          "Er det virkelig gratis at selvhoste?",
-          "Ja. Den selvhostede udgave har alle funktioner, uden tidsgrænse, brugergrænse eller licensnøgle. Du betaler for din egen server."
+          "Hvad koster TimeWren Cloud?",
+          "Der er en gratis plan til op til 3 brugere. Betalte planer starter ved {from} om måneden og faktureres i EUR, og Selvstændig, Team og Virksomhed starter med {days} gratis dage. Priserne er ekskl. moms og står på prissiden."
         ],
         [
-          "Hvad koster TimeWren Cloud?",
-          "Der er en gratis plan til op til 3 brugere. Betalte planer starter ved 4 € om måneden og faktureres månedligt i EUR. Priserne er ekskl. moms og står på prissiden."
+          "Er det virkelig gratis at selvhoste?",
+          "Ja. Den selvhostede udgave har alle funktioner, uden tidsgrænse, brugergrænse eller licensnøgle. Du betaler for din egen server."
         ],
         [
           "Hvad skal jeg bruge for at selvhoste?",
@@ -386,14 +397,21 @@
         ],
         [
           "Hvad har TimeWren med TimeTrack at gøre?",
-          "TimeTrack er det danske produkt på timetrack.dk, som TimeWren er vokset ud af. Det er den samme kode under et nyt navn."
+          "TimeWren sælges som TimeTrack i Danmark, på timetrack.dk. Samme kode og samme funktioner."
         ]
       ]
-    }
+    },
+    "cloudPoints": [
+      "Hostet i EU",
+      "Klar på et minut",
+      "Ingen server at passe",
+      "Klippekort, fakturering og apps"
+    ],
+    "trialNote": "Start på Gratis-planen til op til 3 brugere, uden kort. Prøv Selvstændig, Team eller Virksomhed gratis i {days} dage, når du er klar: du angiver et kort ved betalingen og betaler intet, før prøveperioden slutter."
   },
   "pricing": {
     "title": "Priser",
-    "lead": "Begge muligheder har alle funktioner. Det er gratis at selvhoste, for altid. TimeWren Cloud koster et månedligt beløb for hosting, opdateringer, backup og support.",
+    "lead": "TimeWren Cloud hostes i EU og er klar på et minut, uden en server, du selv skal passe. Alle planer har de samme funktioner; de adskiller sig på brugere og aktive kunder. Vil du hellere have din egen server? Selvhost er gratis, for altid.",
     "selfTitle": "Selvhost",
     "selfPrice": "Gratis",
     "selfPer": "for altid, med alle funktioner",
@@ -426,7 +444,7 @@
       "unlimited": "Ubegrænset antal aktive kunder"
     },
     "vat": "Alle priser er ekskl. moms.",
-    "cloudCta": "Opret en Cloud-konto",
+    "cloudCta": "Start gratis prøveperiode",
     "plans": {
       "free": "Gratis",
       "privat": "Privat",
@@ -451,7 +469,7 @@
       },
       "cancel": {
         "q": "Hvordan opsiger jeg?",
-        "a": "Gå til Indstillinger, derefter Abonnement, og åbn Administrér abonnement. Planen kører til udgangen af den periode, du har betalt for, og derefter går dit arbejdsområde over på Gratis-planen. Dine data bliver liggende."
+        "a": "Gå til Indstillinger, Abonnement, og åbn Administrér abonnement. Din plan kører til udgangen af den periode, du har betalt for, og derefter går dit arbejdsområde over på Gratis-planen. Dine data bliver. Fortryder du, kan du genoptage planen under Administrér abonnement, før perioden slutter."
       },
       "vat": {
         "q": "Er priserne med moms?",
@@ -464,6 +482,30 @@
       "yearly": {
         "q": "Kan jeg betale for et år ad gangen?",
         "a": "Ja. Et år koster det samme som {paid} måneder, så du får {months} måneder gratis. Vælg Årligt, når du vælger plan. Betalende kunder kan skifte under Administrér abonnement."
+      },
+      "trialEnd": {
+        "q": "Hvad sker der, når prøveperioden slutter?",
+        "a": "Vi sender dig en mail 3 dage før med beløb og dato. Når prøveperioden slutter, trækkes den første betaling på det kort, du angav. Opsiger du i prøveperioden, betaler du intet: dit arbejdsområde går over på Gratis-planen, når prøven slutter, og intet bliver slettet."
+      },
+      "payment": {
+        "q": "Hvordan betaler jeg?",
+        "a": "Med kort, gennem Stripe, ved betalingen. Du kan altid skifte kortet under Indstillinger, Abonnement, Administrér abonnement."
+      },
+      "invoice": {
+        "q": "Kan fakturaen vise firmanavn, adresse og momsnummer?",
+        "a": "Ja. Betalingen spørger efter din faktureringsadresse, og du kan tilføje firmanavn og momsnummer. Ret dem senere under Administrér abonnement, hvor du også finder alle fakturaer og kvitteringer."
+      },
+      "change": {
+        "q": "Kan jeg skifte plan eller antal brugere?",
+        "a": "Ja, under Indstillinger, Abonnement, Administrér abonnement. Skift plan, skift mellem måned og år, når årsbetaling tilbydes, eller ret antallet af brugere på Team og Virksomhed. Ændringer afregnes forholdsmæssigt, og i prøveperioden trækkes intet, før den slutter."
+      },
+      "export": {
+        "q": "Hvordan får jeg mine data ud?",
+        "a": "Under Indstillinger, Import og eksport, kan du altid eksportere tidsposter, kunder, projekter og fakturaer som CSV eller JSON. En ejer eller administrator kan også bestille en fuld eksport af organisationen som ZIP; du får en mail med et link, der virker i 7 dage."
+      },
+      "delete": {
+        "q": "Hvordan sletter jeg min konto eller organisation?",
+        "a": "Slet kontoen under Indstillinger, Farlig zone, Slet konto. En ejer kan slette en hel organisation under Organisation & team, Slet organisation. Et betalt abonnement opsiges, når dets arbejdsområde slettes, så du ikke bliver trukket igen."
       }
     },
     "comparison": {
@@ -520,7 +562,9 @@
       "data": "Hent en kopi af dine data"
     },
     "limit": "Op til {n}",
-    "trialCta": "Prøv {plan} gratis i {days} dage"
+    "trialCta": "Prøv {plan} gratis i {days} dage",
+    "cloudLead": "Hostet i EU, klar på et minut, ingen server at passe.",
+    "versusTitle": "Cloud eller selvhost"
   },
   "selfHosting": {
     "title": "Selvhost",
@@ -547,21 +591,28 @@
       ["Backup og gendannelse", "operations/backup-restore"],
       ["Fejlsøgning", "operations/troubleshooting"]
     ],
-    "telemetry": "Telemetri og udgående forbindelser"
+    "telemetry": "Telemetri og udgående forbindelser",
+    "cloudTitle": "Vil du hellere slippe for en server? TimeWren Cloud",
+    "cloudBody": "Samme kode og alle funktioner, hostet i EU, med opdateringer og backup klaret for dig. Klar på et minut.",
+    "cloudCta": "Start gratis prøveperiode"
   },
   "deleteAccount": {
-    "intro": "Mahope (CVR 39413892) driver TimeWren Cloud. Du kan anmode om sletning uden at logge ind eller installere appen.",
-    "requestTitle": "Anmod om sletning via e-mail",
+    "intro": "TimeWren Cloud drives af Mahope (CVR 39413892). Du kan selv slette din konto i appen, når som helst.",
+    "requestTitle": "Kan du ikke logge ind? Bed om sletning på mail",
     "emailLabel": "Skriv til Mahope",
     "request": "Send anmodningen fra den e-mailadresse, du bruger til TimeWren. Bed os om at slette din TimeWren Cloud-konto og de tilknyttede data. Hvis du har mistet adgangen til adressen, kan du skrive til os og fortælle, hvordan vi kan kontakte dig.",
     "appTitle": "Slet din konto i appen",
-    "app": "Åbn TimeWren, og gå til Mere → Profil → Slet konto. Indtast din kontos e-mailadresse, og bekræft. Hvis du er eneste ejer af et fælles team, skal du først overdrage ejerskabet. Opsig dit abonnement i Google Play eller App Store for at stoppe fremtidige opkrævninger. Sletning af kontoen opsiger ikke abonnementet.",
+    "app": "I TimeWren-appen til iPhone, iPad eller Android går du til Mere → Profil → Slet konto, skriver din kontos e-mail og bekræfter. Er du eneste ejer af et delt team, skal du overdrage ejerskabet først.",
     "dataTitle": "Hvad vi sletter eller anonymiserer",
     "data": "Vi fjerner din kontoadgang og sletter eller anonymiserer dine profil- og loginoplysninger. Hvis du er eneste medlem af et arbejdsområde, slettes arbejdsområdet og dets data, fx tidsregistreringer, kunder, projekter, fakturaer og opgaver. Fælles arbejdsområder beholder deres forretningsdata, fx tidsregistreringer, med din kontoidentitet fjernet eller anonymiseret.",
     "retentionTitle": "Hvor længe vi opbevarer dine data",
     "retention": "Som beskrevet i vores privatlivspolitik sletter eller anonymiserer vi dine personoplysninger inden for 30 dage efter kontosletning, medmindre loven kræver længere opbevaring. Vi opbevarer bogføringsmateriale, som vi skal gemme efter bogføringsloven, i op til fem år.",
     "privacy": "TimeWrens privatlivspolitik",
-    "selfHosted": "Hvis du bruger TimeWren på en selvhostet server, skal du kontakte den, der driver serveren, for at anmode om sletning."
+    "selfHosted": "Hvis du bruger TimeWren på en selvhostet server, skal du kontakte den, der driver serveren, for at anmode om sletning.",
+    "web": "I web-appen åbner du Indstillinger og ruller ned til Farlig zone. Vælg Slet konto, skriv din kontos e-mail for at bekræfte, og kontoen slettes med det samme.",
+    "webCta": "Åbn kontoindstillinger",
+    "subscription": "Har dit arbejdsområde et betalt TimeWren Cloud-abonnement, opsiges det, når arbejdsområdet slettes, så du ikke bliver trukket igen.",
+    "organisation": "En ejer kan slette en hel organisation med dens data under Organisation & team, Slet organisation."
   },
   "legal": {
     "englishPrevails": "Ved uoverensstemmelser er den engelske version gældende.",
@@ -607,9 +658,10 @@
           "items": [
             "**Hetzner Online GmbH (Tyskland):** server, database, filer, backup og vores egen mailserver. Databasen ligger i Nürnberg, Tyskland, og filer og backup i Helsinki, Finland. Begge i EU.",
             "**Stripe Payments Europe, Ltd. (Irland):** betaling for betalte planer: kortoplysninger, faktureringsnavn og -adresse, momsnummer, fakturaer og kvitteringer. Bruges kun, når en konto vælger en betalt plan. Data kan overføres til Stripe, Inc. i USA under EU-U.S. Data Privacy Framework og EU's standardkontraktbestemmelser.",
+            "**RevenueCat, Inc. (USA):** holder styr på abonnementer, der er købt i TimeWren-appen via App Store eller Google Play: dit konto-id hos TimeWren, købshistorik og tekniske enhedsoplysninger, men ikke navn, e-mail eller kortoplysninger. Bruges kun, når du køber i appen. Når du sletter din konto, sletter vi også dine købsdata hos RevenueCat. Grundlag: EU-standardkontraktbestemmelser.",
             "**Resend, Inc. (USA):** afsender mails fra TimeWren Cloud (login-links, notifikationer, påmindelser) og modtager mails, du videresender. Resends EU-region i Irland. Grundlag: EU-standardkontraktbestemmelser og EU-U.S. Data Privacy Framework.",
-            "**Functional Software, Inc. / Sentry (USA):** fejlrapportering. En fejlrapport kan indeholde bruger-id, URL og tekniske detaljer; standard-persondata er slået fra. Grundlag: EU-U.S. Data Privacy Framework med EU-standardkontraktbestemmelser som reserve.",
-            "**Discord Inc. (USA):** interne driftsbeskeder til os, herunder navn og e-mail, når en bruger oprettes. Grundlag: EU-U.S. Data Privacy Framework og EU-standardkontraktbestemmelser."
+            "**Fejlspor (drevet af Mahope, Danmark):** fejlrapportering i en selvhostet, Sentry-kompatibel tjeneste, som Mahope selv driver på egne servere hos Hetzner i EU (fejlspor.mahoje.dk). Ingen fejlrapport sendes til Sentrys egen cloud. En fejlrapport kan indeholde bruger-id, URL og tekniske detaljer; standard-persondata er slået fra.",
+            "**Discord Inc. (USA):** interne driftsbeskeder til os om hændelser i tjenesten, uden navn, e-mail og feedbacktekst. Grundlag: EU-U.S. Data Privacy Framework og EU-standardkontraktbestemmelser."
           ]
         },
         {
@@ -635,7 +687,7 @@
           "items": [
             "AI-funktioner (opgaveforslag, tidsestimering, prioritering og kategorisering) er slået fra som standard.",
             "De virker kun, når en bruger selv indsætter sin egen API-nøgle til en AI-udbyder under Indstillinger. TimeWren Cloud har ingen fælles AI-nøgle.",
-            "Kun de nødvendige data sendes (opgavetekster og tidsregistreringer), aldrig adgangskoder, betalingsoplysninger eller personlige beskeder.",
+            "Kun det, funktionen skal bruge, sendes, fx opgavetekster, tidsregistreringer, kalendertitler, programnavne og vinduestitler fra din aktivitetsregistrering og navne på kunder og projekter. Bruger du AI til at lave e-mails om til opgaver, sendes mailens emne, indhold og afsender også, og kunders maildomæner og firmanavne kan blive sendt med for at finde den rigtige kunde. Din adgangskode til TimeWren og dine betalingsoplysninger sendes aldrig.",
             "Du kan slå AI-funktioner fra når som helst under Indstillinger."
           ]
         },
@@ -663,7 +715,8 @@
           "items": [
             "**Login-sessioner:** 7 dage",
             "**Betalingshændelser:** 90 dage",
-            "**Fejlrapporter (Sentry):** 90 dage",
+            "**Fejlrapporter (Fejlspor):** 90 dage",
+            "**AI-log:** 90 dage. Derefter lægges den sammen til daglige tal for AI-funktion, udbyder, model, status, antal kald, tokens og svartid. Tallene kan ikke føres tilbage til dig eller din organisation, og selve loggen slettes.",
             "**Bogføringsdata:** op til 5 år"
           ]
         },
@@ -686,7 +739,7 @@
         {
           "title": "11. Cookies",
           "paragraphs": [
-            "På timewren.com tæller vi anonymt sidebesøg og klik på links, downloads og tilmeldingsknapper med vores egen Umami-server. Vi tæller også, hvor mange der starter og gennemfører en tilmelding, fordelt på tilmeldingsmetode. Statistikken er anonym og bruger ingen cookies. Vi respekterer Do Not Track og dit fravalg af statistik. Vi måler ikke, hvordan du bruger appen. TimeWren Cloud bruger kun nødvendige cookies til login og sessioner."
+            "På timewren.com tæller vi anonymt sidebesøg og klik på links, downloads og tilmeldingsknapper med vores egen Umami-server. Vi tæller også, hvor mange der starter og gennemfører en tilmelding, fordelt på tilmeldingsmetode. Statistikken er anonym og bruger ingen cookies. Statistikken bruger ingen cookies og gemmer ingen persondata, så den kører uden samtykke hos Mahope i EU (stats.mahoje.dk). Vi respekterer Do Not Track, Global Privacy Control og dit fravalg af statistik. Vi måler ikke, hvordan du bruger appen. TimeWren Cloud bruger kun nødvendige cookies til login og sessioner."
           ]
         },
         {
@@ -705,6 +758,49 @@
           "title": "14. Kontakt",
           "paragraphs": [
             "Spørgsmål til politikken: {email}. Mahope, CVR 39413892, Danmark."
+          ]
+        }
+      ]
+    },
+    "cookies": {
+      "title": "Cookiepolitik",
+      "intro": "Her kan du se, hvilke cookies TimeWren bruger på timewren.com og i TimeWren Cloud. Kort fortalt: kun de cookies, der skal til for at logge ind og huske dine valg. Ingen reklamecookies og ingen tredjepartssporing.",
+      "sections": [
+        {
+          "title": "1. Nødvendige cookies",
+          "paragraphs": [
+            "De er nødvendige, for at TimeWren Cloud virker. De sættes, når du logger ind eller ændrer en indstilling, og du kan ikke fravælge dem uden at miste funktionen:"
+          ],
+          "items": [
+            "**Loginsession (better-auth.session_token):** holder dig logget ind. Gælder i 7 dage.",
+            "**Sprog (locale):** husker det sprog, du valgte i appen.",
+            "**Cookievalg (tt_consent):** husker dit svar i cookiebanneret, hvis du er blevet spurgt."
+          ]
+        },
+        {
+          "title": "2. Statistik uden cookies",
+          "paragraphs": [
+            "På timewren.com bruger vi selvhostet Umami til at tælle sidevisninger og klik på links, downloads og tilmeldingsknapper. Umami sætter ingen cookies og gemmer ikke noget id i din browser. Vi respekterer Do Not Track. Vi sporer ikke, hvordan du bruger appen."
+          ]
+        },
+        {
+          "title": "3. Det bruger vi ikke",
+          "items": [
+            "Ingen reklame- eller retargeting-cookies.",
+            "Ingen Google Analytics, Facebook Pixel eller sessionsoptagelser.",
+            "Ingen skrifttyper eller scripts fra tredjeparts-CDN: de leveres fra vores egne servere."
+          ]
+        },
+        {
+          "title": "4. Styr cookies",
+          "paragraphs": [
+            "Du kan til enhver tid slette cookies i din browsers indstillinger. Sletter du logincookien, bliver du logget ud og skal logge ind igen."
+          ]
+        },
+        {
+          "title": "5. Spørgsmål",
+          "paragraphs": [
+            "Læs, hvordan vi behandler personoplysninger, i [privatlivspolitikken](privacy), eller skriv til {email}."
           ]
         }
       ]
@@ -765,7 +861,7 @@
           ],
           "items": [
             "AI-funktioner er slået fra som standard og kræver dit aktive valg",
-            "Relevante opgavetekster og tidsdata sendes til den AI-udbyder, du har valgt, aldrig adgangskoder, betalingsoplysninger eller personlige beskeder",
+            "Relevante opgavetekster og tidsdata sendes til den AI-udbyder, du har valgt. Bruger du AI på e-mails, sendes mailens emne, indhold og afsender også",
             "AI-forslag er vejledende og kan indeholde fejl. Du er selv ansvarlig for at tjekke og godkende dem før brug",
             "Vi er ikke ansvarlige for nøjagtigheden af AI-genereret indhold",
             "Du kan slå AI-funktioner fra når som helst"

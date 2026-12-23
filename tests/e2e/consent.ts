@@ -3,7 +3,7 @@
  * ikke opsnapper klik. Bruges som default i playwright.config.ts og af tests,
  * der skal køre uden login.
  */
-const BASE_URL = "http://localhost:3000";
+export const BASE_URL = process.env.E2E_BASE_URL || "http://localhost:3000";
 
 const consent = {
   necessary: true,

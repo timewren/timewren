@@ -92,6 +92,7 @@ const FIELD_KEYS = [
   "kind",
   "startTime",
   "endTime",
+  "approvalStatus",
 ];
 
 const CATEGORY_COLORS: Record<OrgAuditCategory, string> = {
@@ -326,6 +327,14 @@ export function auditDetailText(
     case "mcp_app_connected":
     case "mcp_app_revoked":
       return (meta.clientName as string) || "";
+    case "mcp_action":
+      // App og værktøj, fx "ChatGPT · create_time_entry × 3"
+      return [
+        meta.appName,
+        Number(meta.count) > 1 ? `${meta.tool} × ${meta.count}` : meta.tool,
+      ]
+        .filter(Boolean)
+        .join(" · ");
     case "time_entry_updated":
     case "time_entry_deleted":
       return meta.date ? fd(meta.date) : "";

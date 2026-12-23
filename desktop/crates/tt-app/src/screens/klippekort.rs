@@ -445,20 +445,22 @@ impl KlippekortScreen {
         );
     }
 
-    /// gendan: kortets forbrug som CSV i eksportmappen.
+    /// gendan: kortets forbrug som CSV (`gem::save`).
     pub fn export_usage(&mut self, card: PunchCard, customer: String, cx: &mut Context<Self>) {
         let today = self.ctx.backend.today();
-        self.ctx.fetch(
+        crate::gem::save(
+            &self.ctx,
             cx,
-            move |b| {
+            move |b, dir| {
                 let usage = b.punch_card_usage(&card.id)?;
                 let csv = usage_csv(&card, &customer, &usage);
-                crate::export::write_unique(&crate::export::export_dir(), &usage_csv_name(&card, today), csv.as_bytes())
+                crate::export::write_unique(dir, &usage_csv_name(&card, today), csv.as_bytes())
                     .map_err(|e| crate::backend::BackendError::Other(e.to_string()))
             },
             |this, res, cx| {
                 this.notice = Some(match res {
-                    Ok(p) => (tf("gendan.klippekort.exported", &[("path", &p.display().to_string())]).into(), false),
+                    Ok(None) => return,
+                    Ok(Some(p)) => (tf("gendan.klippekort.exported", &[("path", &p.display().to_string())]).into(), false),
                     Err(e) => (e.to_string().into(), true),
                 });
                 cx.notify();

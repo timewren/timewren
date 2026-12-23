@@ -1,3 +1,5 @@
+import type { LookupFunction } from "node:net";
+import { isIP } from "node:net";
 import { ImapFlow } from "imapflow";
 import type {
   AddressObject,
@@ -6,6 +8,8 @@ import type {
   StructuredHeader,
 } from "mailparser";
 import { simpleParser } from "mailparser";
+import { createSafeLookup } from "@/lib/utils/pinned-fetch";
+import { isBlockedAddress } from "@/lib/utils/ssrf-protection";
 
 export interface ImapConfig {
   host: string;
@@ -59,14 +63,38 @@ export class ImapClientService {
   private client: ImapFlow;
   private mailbox: string;
   private port: number;
+  private host: string;
+  private blockedHostError: Error | null;
 
-  constructor(config: ImapConfig) {
+  /**
+   * Hosten blev SSRF-tjekket, da den blev gemt, men DNS kan svare anderledes
+   * nu (rebinding). Derfor afvises interne adresser også ved selve
+   * forbindelsen: en IP-literal tjekkes direkte, et navn via `lookup`, så den
+   * adresse, der kontrolleres, er den, der forbindes til. `options.lookup`
+   * findes kun til tests.
+   */
+  constructor(config: ImapConfig, options: { lookup?: LookupFunction } = {}) {
     this.mailbox = config.mailbox;
     this.port = config.port;
+    this.host = config.host;
+    this.blockedHostError = null;
+    if (isIP(config.host) && isBlockedAddress(config.host)) {
+      // Samme kode som createSafeLookup, så kalderen kan oversætte begge
+      const error: NodeJS.ErrnoException = new Error(
+        `IMAP host blocked: ${config.host} er en intern adresse`,
+      );
+      error.code = "ESSRFBLOCKED";
+      this.blockedHostError = error;
+    }
     this.client = new ImapFlow({
       host: config.host,
       port: config.port,
       secure: config.tls,
+      // ImapFlow fletter `tls` ind i både net.connect og tls.connect
+      tls: {
+        lookup:
+          options.lookup ?? createSafeLookup(undefined, undefined, "IMAP host"),
+      },
       auth: {
         user: config.user,
         pass: config.password,
@@ -74,11 +102,22 @@ export class ImapClientService {
       logger: false,
       connectionTimeout: 15_000,
     });
+    // Without a listener, a reset connection is an unhandled error event and
+    // ends the process. The call in progress still rejects on its own.
+    this.client.on("error", (err: Error & { code?: string }) => {
+      console.error(`[IMAP] Connection error: ${err.code ?? err.name}`);
+    });
+  }
+
+  /** IP-literaler slås ikke op (lookup kaldes ikke); de tjekkes her */
+  private async connect(): Promise<void> {
+    if (this.blockedHostError) throw this.blockedHostError;
+    await this.client.connect();
   }
 
   async testConnection(): Promise<void> {
     try {
-      await this.client.connect();
+      await this.connect();
     } catch (err) {
       const code =
         err instanceof Error ? (err as { code?: string }).code : undefined;
@@ -104,18 +143,24 @@ export class ImapClientService {
     }
   }
 
-  async fetchNewEmails(sinceDate: Date): Promise<EmailMessage[]> {
-    await this.client.connect();
+  /** Mails from the date on, and where the next run can continue by UID. */
+  async fetchNewEmails(sinceDate: Date): Promise<UidFetchResult> {
+    await this.connect();
 
     try {
       const lock = await this.client.getMailboxLock(this.mailbox);
       try {
-        const uids = await this.client.search({ since: sinceDate });
-        if (!uids || uids.length === 0) {
-          return [];
-        }
-
-        return await this.parseMessages(uids);
+        const { uidValidity, uidNext } = this.mailboxState();
+        const uids =
+          (await this.client.search({ since: sinceDate }, { uid: true })) || [];
+        const messages =
+          uids.length > 0 ? await this.parseMessages(uids, uidValidity) : [];
+        return {
+          messages,
+          uidValidity,
+          // Older mail than `sinceDate` is left out on purpose.
+          highestUid: Math.max(uidNext - 1, 0, ...uids),
+        };
       } finally {
         lock.release();
       }
@@ -125,20 +170,20 @@ export class ImapClientService {
   }
 
   async fetchNewEmailsByUid(sinceUid: number): Promise<UidFetchResult> {
-    await this.client.connect();
+    await this.connect();
 
     try {
       const lock = await this.client.getMailboxLock(this.mailbox);
       try {
-        const mailboxStatus = this.client.mailbox;
-        const uidValidity =
-          mailboxStatus && typeof mailboxStatus === "object"
-            ? Number(mailboxStatus.uidValidity ?? 0)
-            : 0;
+        const { uidValidity } = this.mailboxState();
 
         // Search for UIDs greater than sinceUid
         const searchUid = sinceUid + 1;
-        const uids = await this.client.search({ uid: `${searchUid}:*` });
+        // Without `uid: true` the answer is sequence numbers, not UIDs.
+        const uids = await this.client.search(
+          { uid: `${searchUid}:*` },
+          { uid: true },
+        );
 
         // Filter out sinceUid itself (IMAP * can match the last UID)
         const filteredUids = Array.isArray(uids)
@@ -149,11 +194,8 @@ export class ImapClientService {
           return { messages: [], uidValidity, highestUid: sinceUid };
         }
 
-        const messages = await this.parseMessages(filteredUids);
-        const highestUid = Math.max(
-          sinceUid,
-          ...messages.map((m) => m.uid || 0),
-        );
+        const messages = await this.parseMessages(filteredUids, uidValidity);
+        const highestUid = Math.max(sinceUid, ...filteredUids);
 
         return { messages, uidValidity, highestUid };
       } finally {
@@ -164,30 +206,54 @@ export class ImapClientService {
     }
   }
 
-  getMailboxUidValidity(): number {
+  private mailboxState(): { uidValidity: number; uidNext: number } {
     const mb = this.client.mailbox;
-    return mb && typeof mb === "object" ? Number(mb.uidValidity ?? 0) : 0;
+    if (!mb || typeof mb !== "object") return { uidValidity: 0, uidNext: 0 };
+    return {
+      uidValidity: Number(mb.uidValidity ?? 0),
+      uidNext: Number(mb.uidNext ?? 0),
+    };
   }
 
-  private async parseMessages(uids: number[]): Promise<EmailMessage[]> {
+  private async parseMessages(
+    uids: number[],
+    uidValidity: number,
+  ): Promise<EmailMessage[]> {
     const messages: EmailMessage[] = [];
 
-    for await (const msg of this.client.fetch(uids, {
-      envelope: true,
-      source: true,
-      uid: true,
-      flags: true,
-    })) {
+    for await (const msg of this.client.fetch(
+      uids,
+      {
+        envelope: true,
+        source: true,
+        uid: true,
+        flags: true,
+      },
+      { uid: true },
+    )) {
       if (!msg.source) continue;
 
-      const parsed = await simpleParser(msg.source);
+      // A mail that cannot be parsed stays that way, so it must not stop the
+      // others.
+      const parsed = await simpleParser(msg.source).catch((err: unknown) => {
+        console.error(
+          `[IMAP] Could not parse mail with UID ${msg.uid}:`,
+          err instanceof Error ? err.name : "unknown error",
+        );
+        return null;
+      });
+      if (!parsed) continue;
 
       const from = parsed.from?.value?.[0];
       const to = flattenAddressObjects(parsed.to);
       const cc = flattenAddressObjects(parsed.cc);
 
-      const messageId = parsed.messageId || msg.envelope?.messageId || "";
-      if (!messageId) continue;
+      // Message-ID is optional. The UID is unique in the mailbox as long as
+      // uidValidity is the same, so it recognises the mail on the next run.
+      const messageId =
+        parsed.messageId ||
+        msg.envelope?.messageId ||
+        `<no-message-id.${uidValidity}.${msg.uid}@${this.host}>`;
 
       const threadId = getHeaderValue(parsed.headers, "x-gm-thrid");
       const inReplyTo = parsed.inReplyTo || null;

@@ -12,7 +12,7 @@ describe("getUpcomingDeadlines", () => {
   describe("sole_prop + quarterly VAT", () => {
     it("returns Q1 and Q2 VAT deadlines within 180-day window from Apr 1", () => {
       // Ref: 1 April 2026 — cutoff is Sep 27 2026
-      // Q1 = Apr 20 (in window), Q2 = Jul 20 (in window), Q3 = Oct 20 (OUTSIDE)
+      // Q1 = Jun 1 (in window), Q2 = Sep 1 (in window), Q3 = Dec 1 (OUTSIDE)
       const results = getUpcomingDeadlines({
         companyType: "sole_prop",
         vatPeriod: "quarterly",
@@ -28,7 +28,7 @@ describe("getUpcomingDeadlines", () => {
 
       expect(vatIds).toContain("vat-q1-2026");
       expect(vatIds).toContain("vat-q2-2026");
-      // Q3 (Oct 20) is outside 180 days from Apr 1
+      // Q3 (Dec 1) is outside 180 days from Apr 1
       expect(vatIds).not.toContain("vat-q3-2026");
     });
 
@@ -202,23 +202,24 @@ describe("getUpcomingDeadlines", () => {
   });
 
   // -------------------------------------------------------------------------
-  // Cross-year boundary: ref date Dec 20 → Q4 VAT in January
+  // Cross-year boundary: ref date Dec 20 → Q4 VAT in March
   // -------------------------------------------------------------------------
   describe("cross-year boundary", () => {
-    it("shows Q4 VAT deadline in January when ref date is late December", () => {
-      const results = getUpcomingDeadlines({
-        companyType: "sole_prop",
-        vatPeriod: "quarterly",
-        fiscalYearEnd: "12-31",
-        hasEmployees: false,
-        refDate: d(2026, 12, 20),
-        lookAheadDays: 60,
-      });
+    it("shows Q4 VAT deadline in March, also when the ref date is in the new year", () => {
+      for (const refDate of [d(2026, 12, 20), d(2027, 2, 10)]) {
+        const results = getUpcomingDeadlines({
+          companyType: "sole_prop",
+          vatPeriod: "quarterly",
+          fiscalYearEnd: "12-31",
+          hasEmployees: false,
+          refDate,
+          lookAheadDays: 80,
+        });
 
-      // Q4 VAT for 2026 is due 20 Jan 2027
-      const q4Vat = results.find((dl) => dl.id === "vat-q4-2026");
-      expect(q4Vat).toBeDefined();
-      expect(q4Vat?.date).toEqual(d(2027, 1, 20));
+        // Q4 VAT for 2026 is due 1 Mar 2027
+        const q4Vat = results.find((dl) => dl.id === "vat-q4-2026");
+        expect(q4Vat?.date).toEqual(d(2027, 3, 1));
+      }
     });
   });
 
@@ -294,10 +295,10 @@ describe("getUpcomingDeadlines", () => {
         lookAheadDays: 60,
       });
 
-      // April period → due 25 May
+      // April period → 25 May is Whit Monday, so due 26 May
       const apr = results.find((dl) => dl.id === "vat-monthly-2026-04");
       expect(apr).toBeDefined();
-      expect(apr?.date).toEqual(d(2026, 5, 25));
+      expect(apr?.date).toEqual(d(2026, 5, 26));
     });
   });
 

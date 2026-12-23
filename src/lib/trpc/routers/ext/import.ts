@@ -14,8 +14,10 @@ import {
   prepaidPackages,
 } from "@/lib/db/schema";
 import { sumMoney } from "@/lib/format";
+import { storedLineAmount } from "@/lib/invoices/line-amount";
 import { publishDataChanged } from "@/lib/realtime";
 import { router } from "../../trpc";
+import { markEntriesBilled } from "../invoices";
 import {
   type DeviceAuth,
   deviceProcedure,
@@ -398,6 +400,30 @@ function missingRef(
     : st(`ext.import.refMissing.${entity}`, { id });
 }
 
+/**
+ * En importeret linje med samme beløb som på desktop-fakturaen. Passer
+ * antal × pris ikke med beløbet (fx timer med flere decimaler), gemmes den
+ * som ét styk med beløbet som pris, og regnestykket står i teksten: en
+ * faktura, kunden har fået, må ikke skifte beløb ved importen.
+ */
+function importedLine(line: {
+  description: string;
+  quantity: string;
+  unitPrice: string;
+  amount: string;
+}) {
+  const { description, quantity, unitPrice, amount } = line;
+  const calculated = storedLineAmount({ quantity, unitPrice })?.amount;
+  if (Number(calculated) === Number(amount)) {
+    return { description, quantity, unitPrice };
+  }
+  return {
+    description: `${description} (${quantity} × ${unitPrice})`,
+    quantity: "1",
+    unitPrice: amount,
+  };
+}
+
 async function runImport(
   ctx: { db: typeof import("@/lib/db").db; web: WebCaller; device: DeviceAuth },
   input: ImportInput,
@@ -620,10 +646,7 @@ async function runImport(
         await ctx.web.invoices.saveLines({
           invoiceId: id,
           lines: lines.map((l, i) => ({
-            description: l.description,
-            quantity: l.quantity,
-            unitPrice: l.unitPrice,
-            amount: l.amount,
+            ...importedLine(l),
             timeEntryId: run.ref("entry", l.entryLocalId),
             sortOrder: i,
           })),
@@ -673,10 +696,21 @@ async function runImport(
           ...inv.data,
           status: lines.length ? "draft" : status === "paid" ? "sent" : status,
           clientId: run.ref("client", inv.clientLocalId) as string,
-          timeEntryIds: entryIds.length ? (entryIds as string[]) : undefined,
           notes:
             [inv.data.notes, note].filter(Boolean).join("\n\n") || undefined,
         });
+        // The amount is the imported one. Entries that cannot be billed (e.g.
+        // non-billable or prepaid) are skipped and do not stop the import.
+        await ctx.db.transaction((tx) =>
+          markEntriesBilled(
+            tx,
+            entryIds as string[],
+            created.id,
+            orgId,
+            ctx.device.userId,
+            created.clientId,
+          ),
+        );
         return created.id;
       },
       missingRef(run, "client", inv.clientLocalId) ??

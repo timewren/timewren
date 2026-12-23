@@ -119,7 +119,7 @@
     "renameFailed": "Alatehtävän nimeäminen uudelleen epäonnistui",
     "createFailed": "Alatehtävän luonti epäonnistui",
     "deleted": "Alatehtävä poistettu",
-    "undo": "Kumoa",
+    "undo": "Luo uudelleen",
     "deleteFailed": "Alatehtävän poisto epäonnistui",
     "progress": "{completed}/{total} valmiina",
     "markDone": "Merkitse \"{title}\" valmiiksi",

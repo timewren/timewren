@@ -98,13 +98,14 @@ describe("SaveTimeEntryModal — markér opgaven som færdig (#1116)", () => {
         </NextIntlClientProvider>,
       ),
     );
-    const checkbox = container.querySelector('input[type="checkbox"]');
-    const done = container.querySelector<HTMLButtonElement>(
+    const checkbox = document.body.querySelector('input[type="checkbox"]');
+    const done = document.body.querySelector<HTMLButtonElement>(
       '[data-testid="save-entry-done"]',
     );
     await act(async () => done?.click());
     return {
-      hasCheckbox: !!checkbox && container.textContent?.includes("Testopgave"),
+      hasCheckbox:
+        !!checkbox && document.body.textContent?.includes("Testopgave"),
     };
   }
 

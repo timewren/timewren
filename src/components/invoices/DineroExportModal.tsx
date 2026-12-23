@@ -8,6 +8,7 @@ import {
   SendInvoiceDialog,
 } from "@/components/invoices/SendInvoiceDialog";
 import { Modal } from "@/components/ui/Modal";
+import { toastError } from "@/lib/trpc/error-toast";
 import { trpc } from "@/providers/trpc-provider";
 
 export type DineroExportAction = "draft" | "book" | "send";
@@ -58,6 +59,7 @@ export function DineroExportModal({
   const fid = useId();
   const t = useTranslations("invoices");
   const tc = useTranslations("common");
+  const tf = useTranslations("common.actionFailed");
   const [review, setReview] = useState<DineroExportSettings | null>(null);
   const [action, setAction] = useState<DineroExportAction>("draft");
   const [accountNumber, setAccountNumber] = useState<number | undefined>(
@@ -85,7 +87,16 @@ export function DineroExportModal({
 
   // Save line settings mutation
   const saveLineSettingsMutation =
-    trpc.integrations.setDineroLineSettings.useMutation();
+    trpc.integrations.setDineroLineSettings.useMutation({
+      onError: (error, variables) => {
+        toastError(
+          error,
+          tf("exportLines"),
+          () => saveLineSettingsMutation.mutate(variables),
+          tf("exportLines"),
+        );
+      },
+    });
 
   // Set defaults when accounts data loads
   useEffect(() => {

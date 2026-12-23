@@ -24,12 +24,16 @@
 #                  Only used when .env is created; read at runtime.
 #   --port PORT    Host port for the app (writes APP_PORT; default 3000). Without
 #                  --url, the URL becomes http://localhost:PORT to match.
-#   --version TAG  GitHub release tag (standalone default: latest release).
+#   --version VER  Release to install, e.g. 1.2.3 or v1.2.3 (standalone default:
+#                  latest release).
 #   --dir PATH     Installation directory (default: checkout root or current dir).
 #   --with-caddy --domain HOST  Add automatic HTTPS; DNS must point here.
 #   --no-start     Create .env and stop before starting the stack.
 #   --timeout SEC  How long to wait for the app to become healthy (default 900).
 #   -h, --help     Show this text.
+#
+# A second instance on the same server needs its own Compose project:
+#   COMPOSE_PROJECT_NAME=second bash install.sh --dir /opt/second --port 3001
 #
 # Full guide: docs/self-hosting.md
 
@@ -51,8 +55,14 @@ say() { printf '%s\n' "$*"; }
 err() { printf 'Error: %s\n' "$*" >&2; }
 die() { err "$*"; exit 1; }
 
+# Releases have two names: the Git tag is v1.2.3, the image tag is 1.2.3.
+# Anything that is not a full version (a branch, "latest") is left as it is.
+SEMVER='[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?'
+image_tag() { if [[ "$1" =~ ^v$SEMVER$ ]]; then say "${1#v}"; else say "$1"; fi; }
+git_ref() { if [[ "$1" =~ ^$SEMVER$ ]]; then say "v$1"; else say "$1"; fi; }
+
 usage() {
-  say 'TimeWren installer: --url URL --port PORT --version TAG --dir PATH'
+  say 'TimeWren installer: --url URL --port PORT --version VERSION --dir PATH'
   say '  --with-caddy --domain HOST  Enable automatic HTTPS (ports 80/443)'
   say '  --no-start --timeout SEC --help'
   say 'Requires Docker Compose >=2.24. Keeps existing .env and secrets.'
@@ -94,7 +104,8 @@ if [ "$WITH_CADDY" -eq 1 ]; then
   [ -z "$APP_URL" ] || [ "$APP_URL" = "https://$DOMAIN" ] || die "--url must match https://DOMAIN with Caddy"
   APP_URL="https://$DOMAIN"
 fi
-[[ -z "$VERSION" || "$VERSION" =~ ^[a-zA-Z0-9][a-zA-Z0-9._-]*$ ]] || die "Invalid --version tag"
+[[ -z "$VERSION" || "$VERSION" =~ ^[a-zA-Z0-9][a-zA-Z0-9._-]*$ ]] || die "Invalid --version"
+VERSION="$(image_tag "$VERSION")"
 
 # BASH_SOURCE is empty when invoked as curl | bash.
 SOURCE="${BASH_SOURCE[0]:-}"
@@ -154,15 +165,16 @@ if [ ! -f docker-compose.yml ] || [ ! -f .env.example ]; then
   if [ -z "$VERSION" ]; then
     VERSION="$(curl -fsSL https://api.github.com/repos/timewren/timewren/releases/latest | sed -n 's/.*"tag_name": *"\([^"]*\)".*/\1/p' | head -n 1)"
   fi
-  [[ "$VERSION" =~ ^[a-zA-Z0-9][a-zA-Z0-9._-]*$ ]] || die "Cannot resolve latest release; pass --version TAG"
+  [[ "$VERSION" =~ ^[a-zA-Z0-9][a-zA-Z0-9._-]*$ ]] || die "Cannot resolve latest release; pass --version, e.g. --version 1.2.3"
+  VERSION="$(image_tag "$VERSION")"
   # Preserve the release on retry if the second download fails.
   printf '%s\n' "$VERSION" > .timewren-release
   for file in docker-compose.yml .env.example; do
     [ -f "$file" ] && continue
     download="$(mktemp "$file.XXXXXX")"
-    if ! curl -fsSL "https://raw.githubusercontent.com/timewren/timewren/$VERSION/$file" -o "$download"; then
+    if ! curl -fsSL "https://raw.githubusercontent.com/timewren/timewren/$(git_ref "$VERSION")/$file" -o "$download"; then
       rm -f "$download"
-      die "Could not download $file for the selected release"
+      die "Could not download $file for release $VERSION. Check that it exists: https://github.com/timewren/timewren/tags"
     fi
     mv "$download" "$file"
   done
@@ -171,11 +183,12 @@ if [ "$WITH_CADDY" -eq 1 ] && [ ! -f docker-compose.caddy.yml ]; then
   if [ -z "$VERSION" ] && [ -f .env ]; then
     VERSION="$(sed -n 's/^TIMEWREN_VERSION=//p' .env | head -n 1)"
   fi
-  [[ "$VERSION" =~ ^[a-zA-Z0-9][a-zA-Z0-9._-]*$ ]] || die "Pass --version TAG to download the Caddy overlay"
+  [[ "$VERSION" =~ ^[a-zA-Z0-9][a-zA-Z0-9._-]*$ ]] || die "Pass --version to download the Caddy overlay"
+  VERSION="$(image_tag "$VERSION")"
   download="$(mktemp docker-compose.caddy.yml.XXXXXX)"
-  if ! curl -fsSL "https://raw.githubusercontent.com/timewren/timewren/${VERSION:-latest}/docker-compose.caddy.yml" -o "$download"; then
+  if ! curl -fsSL "https://raw.githubusercontent.com/timewren/timewren/$(git_ref "$VERSION")/docker-compose.caddy.yml" -o "$download"; then
     rm -f "$download"
-    die "Could not download Caddy overlay; pass --version TAG"
+    die "Could not download Caddy overlay for release $VERSION"
   fi
   mv "$download" docker-compose.caddy.yml
 fi
@@ -190,6 +203,23 @@ gen_secret() {
     head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n'
   fi
 }
+
+# The Compose project decides which containers and volumes are used, not the
+# directory. A new .env gets a new database password, which an existing database
+# would reject, and "up" would replace the other instance's containers.
+[[ -z "${COMPOSE_PROJECT_NAME:-}" || "$COMPOSE_PROJECT_NAME" =~ ^[a-z0-9][a-z0-9_-]*$ ]] \
+  || die "COMPOSE_PROJECT_NAME may only contain lowercase letters, digits, - and _"
+PROJECT="${COMPOSE_PROJECT_NAME:-$(sed -n 's/^name: *"\{0,1\}\([A-Za-z0-9_-]*\).*/\1/p' docker-compose.yml | head -n 1)}"
+if [ ! -e .env ] && [ -n "$PROJECT" ] && docker volume inspect "${PROJECT}_db-data" >/dev/null 2>&1; then
+  owner="$(docker ps -a --filter "label=com.docker.compose.project=$PROJECT" \
+    --format '{{.Label "com.docker.compose.project.working_dir"}}' 2>/dev/null | head -n 1 || true)"
+  err "This server already has a TimeWren database (volume ${PROJECT}_db-data)${owner:+, installed in $owner}."
+  say "Nothing was changed. Choose one:" >&2
+  say "  - Use that instance: run the installer in its directory${owner:+ (--dir $owner)}." >&2
+  say "  - Lost its .env: restore .env from your backup into $ROOT and run again." >&2
+  say "  - Install a second instance: set COMPOSE_PROJECT_NAME to a new name and pass --port with a free port." >&2
+  exit 1
+fi
 
 if [ -e .env ]; then
   say ".env already exists: leaving it untouched (secrets are kept)."
@@ -211,7 +241,7 @@ else
   trap 'rm -f "$tmp"' EXIT
   # Secrets go through the environment, not argv, so they never show up in `ps`.
   PG="$(gen_secret)" AUTH="$(gen_secret)" ENC="$(gen_secret)" CRON="$(gen_secret)" \
-  URL="$APP_URL" PORT="$APP_PORT_ARG" PIN="$VERSION" DOMAIN_VALUE="$DOMAIN" CADDY="$WITH_CADDY" \
+  PROJECT_VALUE="${COMPOSE_PROJECT_NAME:-}" URL="$APP_URL" PORT="$APP_PORT_ARG" PIN="$VERSION" DOMAIN_VALUE="$DOMAIN" CADDY="$WITH_CADDY" \
   awk '
     BEGIN {
       v["POSTGRES_PASSWORD"] = ENVIRON["PG"]
@@ -228,6 +258,7 @@ else
     END {
       if (ENVIRON["PORT"] != "") print "APP_PORT=" ENVIRON["PORT"]
       if (ENVIRON["PIN"] != "") print "TIMEWREN_VERSION=" ENVIRON["PIN"]
+      if (ENVIRON["PROJECT_VALUE"] != "") print "COMPOSE_PROJECT_NAME=" ENVIRON["PROJECT_VALUE"]
       if (ENVIRON["CADDY"] == "1") {
         print "CADDY_DOMAIN=" ENVIRON["DOMAIN_VALUE"]
         print "COMPOSE_FILE=docker-compose.yml:docker-compose.caddy.yml"
@@ -252,41 +283,64 @@ if [ "$START" -eq 0 ]; then
   exit 0
 fi
 
-# --- 3. Start -----------------------------------------------------------------
+# --- 3. Start and wait for health ---------------------------------------------
 
 if [ -f Dockerfile ] && [ -f package.json ]; then
-  say "Building and starting the stack from this checkout."
-  docker compose up -d --build
+  say "Building the image from this checkout."
+  docker compose build
 else
-  say "Pulling images and starting the stack."
-  docker compose pull
-  docker compose up -d
-fi
-
-# --- 4. Wait for health -------------------------------------------------------
-
-say "Waiting for the app to become healthy (up to ${TIMEOUT}s)..."
-deadline=$(( $(date +%s) + TIMEOUT ))
-status="unknown"
-while :; do
-  cid="$(docker compose ps -q app 2>/dev/null || true)"
-  if [ -n "$cid" ]; then
-    status="$(docker inspect -f '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' "$cid" 2>/dev/null || echo unknown)"
-  fi
-  case "$status" in
-    healthy) break ;;
-    exited|dead|unhealthy|restarting)
-      err "The app container is $status. Inspect locally with: docker compose logs app"
-      exit 1
-      ;;
-  esac
-  if [ "$(date +%s)" -ge "$deadline" ]; then
-    err "Timed out after ${TIMEOUT}s (last status: $status)."
-    say "Check progress with: docker compose logs -f app" >&2
+  say "Pulling images."
+  if ! docker compose pull; then
+    err "Could not pull the images."
+    pinned="$(sed -n 's/^TIMEWREN_VERSION=//p' .env | head -n 1)"
+    if [ "$(image_tag "$pinned")" != "$pinned" ]; then
+      say "Image tags have no \"v\": change the line in $ROOT/.env to TIMEWREN_VERSION=$(image_tag "$pinned") and run again." >&2
+    fi
     exit 1
   fi
-  sleep 5
-done
+fi
+
+deadline=$(( $(date +%s) + TIMEOUT ))
+
+# Starts one service without waiting for others, then waits for it to become
+# healthy. A plain "docker compose up -d" would block until the app is healthy,
+# because cron depends on it, and ignore --timeout.
+start_and_wait() {
+  local service="$1" status="unknown" cid
+  if ! docker compose up -d "$service"; then
+    err "Could not start $service. Inspect locally with: docker compose logs $service"
+    exit 1
+  fi
+  while :; do
+    cid="$(docker compose ps -aq "$service" 2>/dev/null || true)"
+    if [ -n "$cid" ]; then
+      # Health is only current while the container runs: a crash loop would
+      # otherwise show as "starting".
+      status="$(docker inspect -f '{{if and .State.Health (eq .State.Status "running")}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' "$cid" 2>/dev/null || echo unknown)"
+    fi
+    case "$status" in
+      healthy) return 0 ;;
+      # "unhealthy" is not final while the container runs: the first start can
+      # take longer than the health check allows.
+      exited|dead|restarting)
+        err "The $service container is $status. Inspect locally with: docker compose logs $service"
+        exit 1
+        ;;
+    esac
+    if [ "$(date +%s)" -ge "$deadline" ]; then
+      err "Timed out after ${TIMEOUT}s waiting for $service (last status: $status)."
+      say "Check progress with: docker compose logs -f $service" >&2
+      exit 1
+    fi
+    sleep 5
+  done
+}
+
+say "Starting the stack (waiting up to ${TIMEOUT}s for it to become healthy)..."
+start_and_wait db
+say "Database ready. Starting the app; the first start creates the schema."
+start_and_wait app
+docker compose up -d
 
 say ""
 say "TimeWren is running."

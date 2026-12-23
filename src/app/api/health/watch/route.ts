@@ -1,7 +1,16 @@
 import { NextResponse } from "next/server";
+import { createProbe } from "@/lib/health/probe";
 import { isWatchFresh, WATCH_STALE_AFTER_MINUTES } from "@/lib/health/summary";
 
 export const dynamic = "force-dynamic";
+
+const probeLastRun = createProbe(async () => {
+  const [{ db }, { queryLastWatchAttempt }] = await Promise.all([
+    import("@/lib/db"),
+    import("@/lib/stability/queries"),
+  ]);
+  return queryLastWatchAttempt(db);
+});
 
 /**
  * Dead-man's switch for stabilitetsvagten. Vagtens egen cron_stale-
@@ -13,11 +22,7 @@ export const dynamic = "force-dynamic";
 export async function GET() {
   const now = new Date();
   try {
-    const [{ db }, { queryLastWatchAttempt }] = await Promise.all([
-      import("@/lib/db"),
-      import("@/lib/stability/queries"),
-    ]);
-    const lastRun = await queryLastWatchAttempt(db);
+    const lastRun = await probeLastRun();
     const fresh = isWatchFresh(lastRun, now);
     return NextResponse.json(
       {

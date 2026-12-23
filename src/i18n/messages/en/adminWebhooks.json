@@ -1,0 +1,68 @@
+{
+  "title": "Webhooks & deliveries",
+  "subtitle": "Debug billing webhooks, email deliveries and integration syncs",
+  "tabs": {
+    "billing": "Billing (Alunta/Stripe)",
+    "email": "Email deliveries",
+    "resend": "Resend events",
+    "integrations": "Integration sync"
+  },
+  "stats": {
+    "total30d": "Total (30d)"
+  },
+  "status": {
+    "success": "Success",
+    "error": "Error",
+    "needsReview": "Needs review",
+    "sent": "Sent",
+    "delivered": "Delivered",
+    "bounced": "Bounced",
+    "failed": "Failed"
+  },
+  "filters": {
+    "allStatuses": "All statuses",
+    "allTemplates": "All templates",
+    "succeeded": "Successful",
+    "failed": "Failed",
+    "eventType": "Filter by event type..."
+  },
+  "columns": {
+    "time": "Time",
+    "source": "Source",
+    "event": "Event",
+    "status": "Status",
+    "errorMessage": "Error message",
+    "sent": "Sent",
+    "to": "To",
+    "template": "Template",
+    "subject": "Subject",
+    "resendId": "Resend ID",
+    "integration": "Integration",
+    "operation": "Operation",
+    "processedFailed": "Processed / Failed",
+    "error": "Error",
+    "responseCode": "Response code",
+    "actions": "Actions"
+  },
+  "empty": {
+    "billing": "No webhook events in the selected period",
+    "email": "No email deliveries",
+    "resend": "No Resend events",
+    "integrations": "No integration syncs",
+    "deliveries": "No webhook deliveries found"
+  },
+  "pagination": {
+    "pageOf": "Page {page} of {total}",
+    "page": "Page {page}",
+    "previous": "Previous",
+    "next": "Next",
+    "nextDeliveries": "Next"
+  },
+  "deliveries": {
+    "replayed": "Webhook replayed",
+    "replay": "Replay",
+    "details": "Details",
+    "created": "Created:",
+    "eventLabel": "Event:"
+  }
+}

@@ -1,3 +1,5 @@
+import { globSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { QueryClient } from "@tanstack/react-query";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
@@ -8,12 +10,14 @@ import {
   INVOICE_DOMAINS,
   invalidateDomains,
   isFormMirroredQuery,
+  localDomainsForMutation,
   orgSharedDomains,
   PREPAID_DOMAINS,
   queryKeyRouter,
   queryMatchesDomains,
   REMOTE_COALESCE_MS,
   remoteInvalidatorFor,
+  TASK_STATUS_DOMAINS,
   TIME_ENTRY_DOMAINS,
 } from "../invalidate-domains";
 
@@ -267,5 +271,89 @@ describe("remoteInvalidatorFor", () => {
     vi.advanceTimersByTime(REMOTE_COALESCE_MS);
     // Én runde: en kald for de almindelige queries + én for formular-queries.
     expect(invalidateQueries).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("localDomainsForMutation: fanens egne ændringer", () => {
+  const STATUS_MUTATIONS = [
+    "tasks.markDone",
+    "tasks.reopen",
+    "tasks.move",
+    "tasks.reorder",
+  ];
+
+  it.each(STATUS_MUTATIONS)(
+    "%s henter opgaver igen, men ikke tid og beløb",
+    (path) => {
+      const domains = localDomainsForMutation(path);
+      const hits = (query: string) =>
+        queryMatchesDomains([query.split("."), {}], domains);
+      for (const query of [
+        "tasks.list",
+        "tasks.listByStatus",
+        "tasks.getById",
+        "tasks.getStats",
+        "tasks.getUpcoming",
+        "tasks.getTodaysFocus",
+        "calendar.getEvents",
+        "search.global",
+        "emailTasks.getRecentEmailTasks",
+      ])
+        expect(hits(query), query).toBe(true);
+      for (const query of [
+        "time.list",
+        "clients.listWithStats",
+        "projects.list",
+        "invoices.getStats",
+        "prepaid.list",
+        "dashboard.homeToday",
+      ])
+        expect(hits(query), query).toBe(false);
+    },
+  );
+
+  it("alt andet henter stadig alt igen", () => {
+    for (const path of [
+      "tasks.create",
+      "tasks.update",
+      "tasks.delete",
+      "tasks.bulkUpdate",
+      "time.create",
+      "invoices.update",
+      "prepaid.create",
+      "ukendt.noget",
+      null,
+    ])
+      expect(localDomainsForMutation(path)).toBe("all");
+  });
+
+  // Læser en ny router opgaver, skal nogen tage stilling til, om den viser
+  // status: enten i TASK_STATUS_DOMAINS eller på listen her.
+  it("dækker hver router, der læser opgavetabellen", () => {
+    const NO_STATUS_IN_WEB = new Set([
+      "ai", // kald på en knap, ikke en visning
+      "admin", // egen flade
+      "dataExport", // filer
+      "enterprise", // import
+      "extension", // udvidelsens egne kald
+      "integrations", // import
+      "taskComments", // kun adgangstjek
+      "time", // kun opgavens titel
+      "timerSync", // kun adgangstjek
+    ]);
+    const root = join(__dirname, "../../trpc/routers");
+    const readers = globSync("**/*.ts", { cwd: root })
+      .filter((file) => !/test|__tests__|^ext\//.test(file))
+      .filter((file) =>
+        /query\.tasks\b|(?:from|update|[jJ]oin)\(\s*tasks\b|linkedTask: true/.test(
+          readFileSync(join(root, file), "utf8"),
+        ),
+      )
+      .map((file) => file.replace(/\.ts$/, "").split("/")[0]);
+    expect(readers).toContain("tasks");
+    const unknown = readers.filter(
+      (r) => !TASK_STATUS_DOMAINS.includes(r) && !NO_STATUS_IN_WEB.has(r),
+    );
+    expect([...new Set(unknown)]).toEqual([]);
   });
 });

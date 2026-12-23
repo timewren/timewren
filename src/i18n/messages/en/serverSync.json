@@ -23,6 +23,9 @@
   "friendly": {
     "network": "No connection to TimeTrack. Check your network and try again.",
     "server": "Something went wrong at TimeTrack. Please try again shortly.",
+    "serverWithId": "Something went wrong at TimeTrack. If it keeps happening, send me the error id {id}.",
+    "copyFailed": "The text was not copied. Your browser did not allow access to the clipboard. Select the text and copy it yourself.",
+    "signOutFailed": "You are still signed in. The server could not be reached, so check your connection before you leave the computer.",
     "validation": "Some fields are not filled in correctly. Check them and try again.",
     "unauthorized": "You are no longer signed in. Please sign in again.",
     "forbidden": "You do not have permission to do this.",
@@ -256,6 +259,7 @@
       "avgWarning": "48-hour rule: the average over the reference period is {avg} h/week and is approaching the limit of {limit} h",
       "weekInfo": "48-hour rule: the week now stands at {week} h; the average over the reference period is still under {limit} h",
       "restBefore": "11-hour rest: only {rest} h of rest before work on {day} (required {limit} h)",
+      "restInDay": "11-hour rest: only {rest} h of unbroken rest in the working day of {day} (required {limit} h)",
       "daySum": "11-hour rest: {total} h recorded on {day} leaves under {limit} h of rest (max {max} h per day)",
       "weeklyRest": "24-hour weekly rest: the longest continuous rest in the week from {day} is {rest} h (required {limit} h)",
       "noFreeDay": "24-hour weekly rest: work is recorded on all 7 days in the week from {day}, with no full day off"
@@ -415,6 +419,7 @@
       "tokenFailed": "Could not get the Dinero token",
       "refreshMissing": "The Dinero refresh token is missing",
       "expiredReconnect": "The Dinero connection has expired. Please reconnect.",
+      "unavailable": "Dinero is not answering right now. Try again shortly.",
       "orgsFailed": "Could not get the Dinero organisations"
     },
     "economic": {
@@ -458,7 +463,8 @@
       "clientLine": "Client: {name}",
       "projectLine": "Project: {name}",
       "hoursLine": "Hours: {hours}",
-      "exportedFrom": "Exported from TimeTrack"
+      "exportedFrom": "Exported from TimeTrack",
+      "temporarilyUnavailable": "Google Calendar is not responding right now. TimeTrack will try again automatically."
     },
     "outlook": {
       "notConnected": "Not connected to Outlook",
@@ -480,5 +486,40 @@
   },
   "tasks": {
     "laneDuplicateName": "A column with that name already exists"
+  },
+  "jobs": {
+    "csv": {
+      "date": "Date",
+      "employee": "Employee",
+      "from": "From",
+      "to": "To",
+      "purpose": "Purpose",
+      "job": "Job",
+      "km": "Km",
+      "rate": "Rate per km",
+      "amount": "Amount",
+      "description": "Description",
+      "quantity": "Quantity",
+      "unit": "Unit",
+      "cost": "Total cost",
+      "sale": "Total sale",
+      "margin": "Margin",
+      "inputVat": "Input VAT",
+      "status": "Status",
+      "invoiced": "Invoiced",
+      "uninvoiced": "Not invoiced",
+      "notBillable": "Not billable"
+    },
+    "invoice": {
+      "timeLine": "{date}: {description}",
+      "timeFallback": "Work",
+      "materialLine": "Materials {date}: {description}",
+      "mileageLine": "Mileage {date}: {km} km {purpose}",
+      "fixedPriceLine": "Fixed price: {project}",
+      "onAccountLine": "On account: {project}",
+      "fixedPriceRemainderLine": "Fixed price, balance after on-account: {project}",
+      "siteAddress": "Site address: {address}",
+      "timesheetSigned": "Timesheet {from}–{to} approved by {name} {date}"
+    }
   }
 }

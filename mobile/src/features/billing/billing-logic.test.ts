@@ -1,7 +1,7 @@
-import type { ProductSubscription } from 'expo-iap';
+import type { PurchasesOfferings } from 'react-native-purchases';
 import type { StoreBillingConfig, StoreProduct } from './store-billing-api';
 import { TRPCClientError } from '@trpc/client';
-import { billingErrorKey, buildOffers, canBuyInApp, findOffer, liveStoreSource, purchaseBlockedKey, purchaseRequest, storePlatform, storeSkus, verifyInput } from './billing-logic';
+import { billingErrorKey, buildOffers, canBuyInApp, findOffer, liveStoreSource, purchaseBlockedKey, storePlatform } from './billing-logic';
 
 jest.mock('~/lib/api', () => {
   const { TRPCClientError: Actual } = jest.requireActual('@trpc/client');
@@ -33,19 +33,6 @@ function trpcError(code: string) {
   return TRPCClientError.from({ error: { message: code, code: -32000, data: { code, httpStatus: 400, path: 'storeBilling.verifyApple' } } } as never);
 }
 
-const iosProduct = (id: string, displayPrice: string) => ({ id, displayPrice, platform: 'ios', type: 'subs' }) as unknown as ProductSubscription;
-
-const androidPrivat = {
-  id: 'privat',
-  platform: 'android',
-  type: 'subs',
-  displayPrice: '29,00 kr.',
-  subscriptionOffers: [
-    { id: '', basePlanIdAndroid: 'monthly', offerTokenAndroid: 'tok-m', displayPrice: '29,00 kr.', price: 29, type: 'promotional' },
-    { id: '', basePlanIdAndroid: 'yearly', offerTokenAndroid: 'tok-y', displayPrice: '290,00 kr.', price: 290, type: 'promotional' },
-  ],
-} as unknown as ProductSubscription;
-
 describe('billing-logic', () => {
   it('viser kun køb, når serveren har slået det til og kontoen ikke har web-abonnement', () => {
     expect(canBuyInApp(undefined, 'ios')).toBe(false);
@@ -70,48 +57,15 @@ describe('billing-logic', () => {
     expect(storePlatform('web')).toBeNull();
   });
 
-  it('android-produkter slås sammen pr. produkt, iOS har ét pr. periode', () => {
-    expect(storeSkus(PRODUCTS, 'android')).toEqual(['privat', 'solo']);
-    expect(storeSkus(PRODUCTS, 'ios')).toHaveLength(3);
-  });
-
-  it('bruger butikkens pris på iOS og udelader produkter butikken ikke kender', () => {
-    const offers = buildOffers(PRODUCTS, 'ios', [iosProduct('dk.timetrack.app.privat.monthly', '29,00 kr.')]);
-    expect(offers).toEqual([expect.objectContaining({ planTier: 'privat', cycle: 'monthly', displayPrice: '29,00 kr.' })]);
-  });
-
-  it('finder basisplanens pris og offerToken på Android', () => {
-    const offers = buildOffers(PRODUCTS, 'android', [androidPrivat]);
-    expect(findOffer(offers, 'privat', 'yearly')).toEqual(expect.objectContaining({ displayPrice: '290,00 kr.', offerToken: 'tok-y', basePlanId: 'yearly' }));
-    expect(findOffer(offers, 'solo', 'monthly')).toBeUndefined();
-  });
-
-  it('binder købet til kontoen på begge platforme', () => {
-    const [offer] = buildOffers(PRODUCTS, 'android', [androidPrivat]);
-    const req = purchaseRequest(offer, 'acct-1');
-    expect(req.type).toBe('subs');
-    expect(req.request.apple).toEqual({ sku: 'privat', appAccountToken: 'acct-1' });
-    expect(req.request.google).toEqual(expect.objectContaining({
-      skus: ['privat'],
-      obfuscatedAccountId: 'acct-1',
-      subscriptionOffers: [{ sku: 'privat', offerToken: 'tok-m' }],
-    }));
-  });
-
-  it('skifter et eksisterende Google Play-abonnement ud ved planskift', () => {
-    const [offer] = buildOffers(PRODUCTS, 'android', [androidPrivat]);
-    const req = purchaseRequest(offer, 'acct-1', { productId: 'solo', purchaseToken: 'old-token' });
-    expect(req.request.google).toEqual(expect.objectContaining({
-      purchaseToken: 'old-token',
-      subscriptionProductReplacementParams: { oldProductId: 'solo', replacementMode: 'with-time-proration' },
-    }));
-  });
-
-  it('sender JWS på iOS og produkt + token på Android til verificering', () => {
-    const purchase = { productId: 'privat', purchaseToken: 'jws-or-token', purchaseState: 'purchased' } as never;
-    expect(verifyInput(purchase, 'ios')).toEqual({ platform: 'ios', signedTransaction: 'jws-or-token' });
-    expect(verifyInput(purchase, 'android')).toEqual({ platform: 'android', productId: 'privat', purchaseToken: 'jws-or-token' });
-    expect(verifyInput({ productId: 'privat', purchaseToken: null } as never, 'ios')).toBeNull();
+  it('matcher plan, periode og baseplan med lokaliseret butikspris', () => {
+    const offerings = { all: { default: {
+      monthly: { product: { identifier: 'dk.timetrack.app.privat.monthly', priceString: 'local' } },
+      annual: { product: { identifier: 'privat:yearly', priceString: 'annual' } },
+    }, solo: { monthly: { product: { identifier: 'privat:monthly', priceString: 'wrong' } } } } } as unknown as PurchasesOfferings;
+    const offers = buildOffers(PRODUCTS, 'android', offerings);
+    expect(offers).toHaveLength(1);
+    expect(findOffer(offers, 'privat', 'yearly')?.displayPrice).toBe('annual');
+    expect(buildOffers(PRODUCTS, 'ios', offerings)[0].displayPrice).toBe('local');
   });
 
   it('oversætter serverens fejlkoder', () => {
@@ -122,10 +76,10 @@ describe('billing-logic', () => {
   });
 
   it('oversætter butikkens fejl og tier ved afbrudt køb', () => {
-    expect(billingErrorKey({ code: 'user-cancelled', message: '' })).toBeNull();
-    expect(billingErrorKey({ code: 'deferred-payment', message: '' })).toBe('billing.status_pending');
-    expect(billingErrorKey({ code: 'already-owned', message: '' })).toBe('billing.errors.already_owned');
-    expect(billingErrorKey({ code: 'network-error', message: '' })).toBe('billing.errors.network');
+    expect(billingErrorKey({ code: '1', message: '' })).toBeNull();
+    expect(billingErrorKey({ code: '20', message: '' })).toBe('billing.status_pending');
+    expect(billingErrorKey({ code: '6', message: '' })).toBe('billing.errors.already_owned');
+    expect(billingErrorKey({ code: '10', message: '' })).toBe('billing.errors.network');
     expect(billingErrorKey({ code: 'noget-nyt', message: '' })).toBe('billing.errors.purchase_failed');
     expect(billingErrorKey(new Error('x'))).toBe('billing.errors.purchase_failed');
   });

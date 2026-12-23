@@ -14,6 +14,8 @@ import {
 } from "./PersonalEmailLayout";
 
 interface DripWelcomeEmailProps {
+  /** Synligt afmeldingslink; sættes sammen med List-Unsubscribe-headeren. */
+  unsubscribeUrl?: string;
   userName: string;
   dashboardUrl?: string;
   locale?: string;
@@ -22,6 +24,7 @@ interface DripWelcomeEmailProps {
 }
 
 export function DripWelcomeEmail({
+  unsubscribeUrl,
   mailBrand,
   userName,
   dashboardUrl = mailBrand
@@ -35,6 +38,7 @@ export function DripWelcomeEmail({
   const t = mailT("emailsDrip", locale, mailBrand?.key);
   return (
     <PersonalEmailLayout
+      unsubscribeUrl={unsubscribeUrl}
       mailBrand={mailBrand}
       locale={locale}
       preview={t("welcome.preview", { name: userName })}

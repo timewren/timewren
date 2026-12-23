@@ -17,115 +17,133 @@ export const metadata: Metadata = {
 export default function TogglAlternativPage() {
   return (
     <CompetitorComparisonPage
-      competitor={{
-        name: "Toggl",
-        description:
-          "Internationalt tidsregistreringssystem med fokus på brugervenlighed.",
-        pricing: [
-          { plan: "Starter", price: 70, period: "bruger/md" },
-          { plan: "Premium", price: 130, period: "bruger/md" },
-        ],
-        targetAudience: "Internationale teams og freelancere",
-        weaknesses: [
-          "Ingen dansk fakturering",
-          "Ingen CVR-opslag",
-          "Ingen klippekort",
-          "Ingen Billy/Dinero/e-conomic integration",
-          "Engelsk UI og support",
-        ],
-      }}
+      competitor={{ name: "Toggl" }}
       hero={{
         title: "Et dansk alternativ til Toggl, med klippekort og Billy",
         subtitle:
-          "Det, Toggl er god til, plus dansk fakturering, klippekort og integration med Billy, Dinero og e-conomic.",
+          "Toggl er god til tidsregistrering og planlægning på engelsk. TimeTrack har klippekort, dansk fakturering og Billy, Dinero og e-conomic.",
       }}
+      comparedAt={
+        "Sammenligningen er lavet 22. december 2026 ud fra Toggls egne sider på toggl.com. Priserne er listepriser i dollar."
+      }
+      sources={[
+        {
+          label: "Toggl: priser og funktioner pr. plan",
+          url: "https://toggl.com/pricing",
+        },
+        { label: "Toggl: funktioner", url: "https://toggl.com/features" },
+      ]}
       quickComparison={[
         {
-          feature: "Pris (freelancer)",
+          feature: "Pris for én bruger",
           us: PLAN_PRICES.selvstaendig.price,
-          them: "ca. 70–130 kr. pr. bruger/md.",
+          them: "0, 12 eller 24 dollar/md.",
         },
-        { feature: "Dansk UI & support", us: true, them: false },
-        { feature: "Klippekort", us: true, them: false },
-        { feature: "Indbygget fakturering", us: true, them: "Premium" },
-        { feature: "CVR-opslag", us: true, them: false },
-        { feature: "Billy integration", us: true, them: false },
-        { feature: "Dinero integration", us: true, them: false },
+        { feature: "Fakturaer ud fra timerne", us: true, them: true },
+        {
+          feature: "Klippekort (forudbetalte timer)",
+          us: true,
+          them: "Ikke nævnt",
+        },
+        { feature: "Dansk sprog og support", us: true, them: "Ikke nævnt" },
+        { feature: "CVR-opslag på kunder", us: true, them: "Ikke nævnt" },
+        { feature: "Billy og Dinero", us: true, them: "Ikke nævnt" },
       ]}
       features={[
         {
           category: "Tidsregistrering",
           items: [
-            { name: "Start/stop timer", us: true, them: true },
-            { name: "Tags & kategorier", us: true, them: true },
-            { name: "Browser extension", us: true, them: true },
-            { name: "Pomodoro timer", us: true, them: false },
-            { name: "Kalendersynkronisering", us: true, them: true },
+            { name: "Start og stop timeren", us: true, them: true },
+            { name: "Browserudvidelse", us: true, them: true },
+            { name: "Pomodoro-timer", us: true, them: true },
+            { name: "Kalender fra Google eller Outlook", us: true, them: true },
           ],
         },
         {
           category: "Fakturering",
           items: [
-            { name: "Dansk fakturering", us: true, them: false },
-            { name: "Klippekort (forudbetalte timer)", us: true, them: false },
-            { name: "Billy integration", us: true, them: false },
-            { name: "Dinero integration", us: true, them: false },
-            { name: "e-conomic integration", us: true, them: false },
+            { name: "Faktura som PDF", us: true, them: true },
+            {
+              name: "Beløb beregnet ud fra timepriser",
+              us: true,
+              them: "Fra Starter",
+            },
+            {
+              name: "Klippekort med saldo til kunden",
+              us: true,
+              them: "Ikke nævnt",
+            },
+            {
+              name: "Billy, Dinero og e-conomic",
+              us: true,
+              them: "Ikke nævnt",
+            },
           ],
         },
         {
-          category: "Kunde & projekt",
+          category: "Kunder og projekter",
           items: [
-            { name: "CVR auto-lookup", us: true, them: false },
-            { name: "Opgavehåndtering", us: true, them: true },
-            { name: "Rate history", us: true, them: false },
-            { name: "Kundeportal", us: true, them: false },
+            { name: "Opgaver og kanban", us: true, them: true },
+            {
+              name: "Kundens egen adgang",
+              us: "Kundeportal",
+              them: "Gæsteadgang til projekter",
+            },
+            {
+              name: "Kapacitetsplanlægning",
+              us: "Ressourceplan på Team",
+              them: "Fra Starter",
+            },
           ],
         },
       ]}
       pricingComparison={{
-        scenario: "Som freelancer med 1 bruger",
+        scenario: "Én bruger, listepris",
         usPrice: PLAN_PRICES.selvstaendig.price,
-        themPrice: "ca. 70–130 kr. pr. bruger/md.",
-        savings: "Dansk lokalisering, klippekort og fakturering",
+        themPrice: "12 dollar/md. (Starter) eller 24 dollar/md. (Premium)",
+        savings:
+          "Med årsbetaling koster Toggl 9 eller 16 dollar om måneden. Toggl har også en gratis plan til et begrænset antal brugere.",
       }}
+      betterFit={[
+        "I er et hold, der vil planlægge kapacitet og projekter samme sted som timerne.",
+        "I arbejder på engelsk og bruger Jira eller Asana.",
+      ]}
       migrationSteps={[
         {
-          title: "Eksportér tidsregistreringer fra Toggl",
-          description:
-            "Brug Togglens CSV-eksport til at hente dine tidsregistreringer, kunder og projekter.",
+          title: "Eksportér dine data fra Toggl",
+          description: "Hent den detaljerede rapport som CSV-fil i Toggl.",
         },
         {
           title: "Importér i TimeTrack",
           description:
-            "Upload CSV-filerne i TimeTrack. TimeTrack oversætter Toggl-strukturen automatisk.",
+            "TimeTrack læser Toggls CSV-filer under Integrationer. Kunder, projekter og tidsregistreringer følger med.",
         },
         {
-          title: "Sæt dansk fakturering op",
+          title: "Forbind dit regnskab",
           description:
-            "Tilføj dit CVR, forbind til Billy og start med at fakturere direkte fra TimeTrack.",
+            "Forbind Billy eller Dinero, og opret klippekort til dine faste kunder.",
         },
       ]}
       faq={[
         {
           question: "Hvorfor skifte fra Toggl til TimeTrack?",
           answer:
-            "Toggl er god til ren tidsregistrering, men mangler alt det danske: fakturering, CVR-opslag, Billy/Dinero-integration og klippekort. TimeTrack er bygget specifikt til danske freelancere.",
+            "Hvis du sælger klippekort eller sender fakturaer gennem Billy eller Dinero. Toggl kan lave en faktura som PDF, men jeg fandt hverken klippekort eller danske regnskabsprogrammer på deres sider.",
         },
         {
           question: "Kan jeg importere mine Toggl-data?",
           answer:
-            "Ja. Eksportér som CSV fra Toggl og importér direkte i TimeTrack. Kunder, projekter og tidsregistreringer overføres.",
+            "Ja. Eksportér timerne som CSV-fil fra Toggl, og indlæs den i TimeTrack. Kunder, projekter og tidsregistreringer følger med.",
         },
         {
-          question: "Har TimeTrack samme UX som Toggl?",
+          question: "Er TimeTrack lige så hurtig at registrere i?",
           answer:
-            "TimeTrack prioriterer også enkel og hurtig registrering med start/stop timer, tags og tastaturgenveje. Oven i det får du danske funktioner.",
+            "Du starter timeren med ét klik i browseren, i browserudvidelsen eller på telefonen. Prøv det i 30 dage, og se, om det passer til din arbejdsgang.",
         },
         {
           question: "Hvad er klippekort?",
           answer:
-            "Klippekort er forudbetalte timer, din kunde køber på forhånd. TimeTrack trækker automatisk timerne, når du registrerer tid. Det har Toggl ikke.",
+            "Klippekort er forudbetalte timer, som din kunde køber på forhånd. TimeTrack trækker automatisk timerne fra saldoen, når du registrerer tid, og kunden kan se resten i kundeportalen.",
         },
       ]}
       relatedComparisons={[

@@ -41,7 +41,7 @@ export async function POST(
       auth.context.rateLimit,
     );
   } catch (error) {
-    return handleTrpcError(error);
+    return handleTrpcError(error, "/api/v1/webhooks/[id]/test");
   }
 }
 

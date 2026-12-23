@@ -1,4 +1,5 @@
 {
+  "filterAria": "Filter projects by status",
   "bulkActivityTypes": {
     "savedAll": "{projects, plural, one {All activities allowed on # project} other {All activities allowed on # projects}}",
     "saved": "{count, plural, one {# activity} other {# activities}} allowed on {projects, plural, one {# project} other {# projects}}",
@@ -270,7 +271,7 @@
     "description": "Description",
     "descriptionPlaceholder": "A short description of the project...",
     "hourlyRate": "Hourly rate (DKK)",
-    "hourlyRateHint": "Overrides the client's default",
+    "hourlyRateHint": "Overrides the client's default. A new rate applies to all time you log from now on, also time with an earlier date.",
     "fixedPrice": "Fixed price (DKK)",
     "budgetHours": "Total hours budget",
     "budgetHoursHintNew": "E.g. 10 hours of optimisation. The project page shows used/total",

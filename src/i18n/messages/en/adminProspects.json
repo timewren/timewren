@@ -1,0 +1,60 @@
+{
+  "title": "Prospects & Demo",
+  "subtitle": "Trials and demo accounts — keep an eye on conversion and demo data",
+  "tabs": {
+    "trials": "Trials",
+    "demos": "Demo accounts"
+  },
+  "urgency": {
+    "expired": "Expired",
+    "days": "{days}d"
+  },
+  "stats": {
+    "activeTrials": "Active trials",
+    "withSubscription": "With subscription",
+    "withoutSubscription": "Without subscription",
+    "expiringSoon": "Expiring <3 days",
+    "expiredNotConverted": "Expired (not converted)",
+    "demoUsers": "Demo users",
+    "organizations": "Organizations",
+    "orphaned": "Orphaned (no org)"
+  },
+  "floating": {
+    "heading": "Without subscription ({count})",
+    "description": "The trial ends without payment unless they upgrade. Obvious candidates for outreach."
+  },
+  "committed": {
+    "heading": "With subscription ({count})",
+    "description": "The trial is linked to an Alunta subscription. Payment starts when the trial ends."
+  },
+  "expired": {
+    "heading": "Expired (not converted) — {count}",
+    "description": "The trial ended without the user setting up payment. They can still reactivate by subscribing — the status flips back to active automatically via the Alunta webhook.",
+    "daysSince": "({days}d ago)"
+  },
+  "noTrials": "No active trials",
+  "columns": {
+    "user": "User",
+    "plan": "Plan",
+    "plannedPlan": "Plan (scheduled)",
+    "trialEnds": "Trial ends",
+    "expiredAt": "Expired",
+    "onboarding": "Onboarding",
+    "aluntaSub": "Alunta sub",
+    "role": "Role",
+    "created": "Created",
+    "lastSignIn": "Last signed in"
+  },
+  "onboardingDone": "Completed",
+  "onboardingNotDone": "Not completed",
+  "details": "Details",
+  "demos": {
+    "updated": "Updated",
+    "excludedNote": "Demo users and their data are excluded from MRR, ARR, active subs, revenue and growth metrics.",
+    "empty": "No demo users marked",
+    "userCount": "{count, plural, one {{count} user} other {{count} users}}",
+    "confirmRemove": "Remove the demo flag from {name}? They will then count in the normal metrics.",
+    "remove": "Remove demo",
+    "noOrganization": "No organisation"
+  }
+}

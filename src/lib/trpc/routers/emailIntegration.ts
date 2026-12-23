@@ -191,6 +191,12 @@ export const emailIntegrationRouter = router({
       try {
         await client.testConnection();
       } catch (err: unknown) {
+        // Hosten peger nu på en intern adresse (SSRF-værnet ved forbindelsen)
+        if ((err as { code?: string } | null)?.code === "ESSRFBLOCKED") {
+          throw new Error(
+            await tr("serverErrors", "emailIntegration.hostBlocked"),
+          );
+        }
         let message = "Unknown IMAP error";
         if (err instanceof Error) {
           // ImapFlow sometimes puts details in code/responseStatus instead of message

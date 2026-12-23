@@ -4,7 +4,7 @@
   "languageDescription": "表示言語を選択してください",
   "theme": "テーマ",
   "rounding": "時間の丸め",
-  "roundingDescription": "丸めは表示・レポート・請求にのみ影響します。実際の時間が変更されることはありません。",
+  "roundingDescription": "丸めは表示とレポートに影響します。請求書では、「請求書で丸めを使う」がオンの顧客にのみ使われます。実際の時間が変更されることはありません。",
   "roundingEnabled": "時間記録を丸める",
   "roundingMinutes": "丸め単位",
   "roundingMethod": "丸め方法",

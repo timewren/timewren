@@ -11,21 +11,41 @@ Updates are manual. Admin → Settings → Instance checks for the latest stable
 2. Read the release notes for what changes.
 3. Pull and restart. The commands depend on how you installed.
 
-**Image install** ([one-line install](/docs/install/quick) or [Docker Compose](/docs/install/docker-compose)): the directory has no git checkout, and `.env` may pin `TIMEWREN_VERSION` (the one-line installer always writes it). Set `NEW` to the release tag you want, then point `.env` at it, fetch that release's stack files and start:
+**Image install** ([one-line install](/docs/install/quick) or [Docker Compose](/docs/install/docker-compose)): run the upgrade script in the directory with `docker-compose.yml` and `.env`:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/timewren/timewren/main/scripts/upgrade.sh | bash
+```
+
+It upgrades to the latest release. To choose one, add `-s -- --version 1.3.0` after `bash`. The script:
+
+- downloads the new stack files and images before it changes anything,
+- takes a backup with `backup.sh` in `backups/`, so you can skip step 1 for this method,
+- changes only the `TIMEWREN_VERSION` line in `.env`,
+- waits for the app, and if the new version does not start or a migration fails, puts the old files and version back and starts those. If the database was already upgraded, it stops and points to [Rolling back](#rolling-back) instead.
+
+If you have edited `docker-compose.yml`, the script stops without changing anything. Move your changes to `docker-compose.override.yml`, or pass `--keep-compose` to keep your file. Other options: `--dir`, `--backup-dir`, `--no-backup` and `--timeout`.
+
+The same steps by hand, after a backup. Set `NEW` to the release without a `v`; the Git tag in the URL has one, the image tag in `.env` does not:
 
 ```bash
 NEW=1.3.0
-sed -i "s|^TIMEWREN_VERSION=.*|TIMEWREN_VERSION=$NEW|" .env
-grep -q '^TIMEWREN_VERSION=' .env || echo "TIMEWREN_VERSION=$NEW" >> .env
-if [ -f .timewren-release ]; then echo "$NEW" > .timewren-release; fi
-curl -fsSLO https://raw.githubusercontent.com/timewren/timewren/$NEW/docker-compose.yml
-curl -fsSL https://raw.githubusercontent.com/timewren/timewren/$NEW/.env.example -o .env.example
-if [ -f docker-compose.caddy.yml ]; then curl -fsSLO https://raw.githubusercontent.com/timewren/timewren/$NEW/docker-compose.caddy.yml; fi
-docker compose pull
-docker compose up -d
+(
+  set -e
+  url=https://raw.githubusercontent.com/timewren/timewren/v$NEW
+  set -- docker-compose.yml .env.example
+  if [ -f docker-compose.caddy.yml ]; then set -- "$@" docker-compose.caddy.yml; fi
+  for f in "$@"; do curl -fsSL "$url/$f" -o "$f.new"; done
+  TIMEWREN_VERSION=$NEW docker compose pull
+  for f in "$@"; do mv "$f.new" "$f"; done
+  if [ -f .timewren-release ]; then echo "$NEW" > .timewren-release; fi
+  grep -q '^TIMEWREN_VERSION=' .env || echo "TIMEWREN_VERSION=$NEW" >> .env
+  sed -i "s|^TIMEWREN_VERSION=.*|TIMEWREN_VERSION=$NEW|" .env
+  docker compose up -d
+)
 ```
 
-On macOS use `sed -i ''` instead of `sed -i`. Compare `.env.example` with your `.env` afterwards to spot new variables; your `.env` itself is not touched. If you deliberately run the `latest` tag without a `TIMEWREN_VERSION` line, `docker compose pull && docker compose up -d` is enough.
+The files and images are downloaded first and `.env` is changed last, so a mistyped version changes nothing. On macOS use `sed -i ''` instead of `sed -i`. Compare `.env.example` with your `.env` afterwards to see new variables. If you deliberately run the `latest` tag without a `TIMEWREN_VERSION` line, `docker compose pull && docker compose up -d` is enough.
 
 **Source checkout** ([from source](/docs/install/from-source)): update the code and rebuild the image:
 
@@ -43,7 +63,7 @@ docker compose ps
 docker compose logs app
 ```
 
-Look for the migration lines described below. `curl -i http://127.0.0.1:3000/api/health` only shows that the app is running. The app also starts after a failed migration, so a healthy answer is not proof that the update succeeded.
+Look for the migration lines described below. The Compose file sets `MIGRATION_FAILURE=stop`, so the app only runs when the migrations succeeded. `curl -i http://127.0.0.1:3000/api/health` should then answer 200. With `MIGRATION_FAILURE=continue` the app also starts after a failed migration, but the endpoint can then answer 503 with `"schema": { "status": "behind" }`.
 
 Compose recreates the containers whose image or configuration changed. The database container is normally left alone, and its volume always is.
 
@@ -59,6 +79,29 @@ docker compose pull && docker compose up -d
 ```
 
 Use a full `X.Y.Z` version, or `X.Y` for the newest patch release of that line. The image is also on Docker Hub as `mahoje/timewren`, and it is published for `linux/amd64` and `linux/arm64`. If you already have a `TIMEWREN_VERSION` line in `.env`, edit it instead of appending a second one.
+
+## Upgrading PostgreSQL itself
+
+A new major version of PostgreSQL cannot read the data files of the old one, and the `db` container then stops with an error about upgrading the underlying database. Do not change the major version of the `postgres` image in `docker-compose.yml` on its own. When a TimeWren release changes it, the release notes say so, and the database moves through a backup:
+
+1. With the old version running, take a backup, stop the stack, and copy the data volume before you remove it:
+
+   ```bash
+   scripts/backup.sh
+   docker compose down
+   docker run --rm -v timetrack_db-data:/from:ro -v timetrack_db-data-old:/to alpine cp -a /from/. /to/
+   docker volume rm timetrack_db-data
+   ```
+
+2. Change the PostgreSQL version, by upgrading the stack files or in an override file, and restore into the new, empty database:
+
+   ```bash
+   scripts/restore.sh --force backups/timetrack-20260101-030000
+   ```
+
+3. When everything works, remove the copy with `docker volume rm timetrack_db-data-old`.
+
+If you set `COMPOSE_PROJECT_NAME`, use it instead of `timetrack` in the volume names.
 
 ## What happens to the database
 
@@ -80,22 +123,24 @@ docker compose logs app
 
 The pending migrations run in one transaction, so a failing migration is not recorded. The script also runs idempotent schema patches (`ADD COLUMN IF NOT EXISTS` and similar) before the migrations, and those are committed separately. The schema can therefore differ slightly from the previous version even when the migration failed. The backup is the only guarantee of the exact previous state.
 
-The app still starts afterwards, running the new code against the old schema. Pages that use new columns or tables can fail until you fix it. If `ADMIN_DISCORD_WEBHOOK_URL` is set, a Discord alert is sent; otherwise the log is the only trace. Check the log after every update.
+With `MIGRATION_FAILURE=stop`, which the Compose file and the other shipped templates set, the app does not start. `docker compose up -d` ends with an error, the container restarts and tries again, and the log says what to do. With `MIGRATION_FAILURE=continue`, or when an older Compose file does not set the variable, the app starts anyway on the old schema, and pages or sign-in can fail. If you choose `continue`, set `HEALTH_SCHEMA_CHECK=off` in `.env` too: the health check can otherwise report the old schema as an error, and `cron` waits for a healthy app. If `ADMIN_DISCORD_WEBHOOK_URL` is set, a Discord alert is sent; otherwise the log is the only trace. When the health check does report it, `/api/health` answers 503 with `schema` set to `behind` until the migration has run, so Docker shows the container as `unhealthy`, and Kubernetes and Docker Swarm keep the previous version running during a rolling update.
 
 To recover, do one of these:
 
 - Fix the cause and retry. Often it is disk space or a database user without rights. Then run `docker compose restart app`, and the migrations are retried on the next start.
-- Go back to the previous version using the backup you took in step 1.
+- Go back to the previous version. The failed migration was rolled back, so it is enough to set `TIMEWREN_VERSION` in `.env` to the version you ran before and run `docker compose up -d`. No restore is needed.
 
 ### Rolling back
 
-Do not roll back only the code after a successful migration. The older code does not know the new schema, and nothing reverses migrations. Restore the database from the backup, then start the previous version:
+Do not roll back only the code after a successful migration. The older code does not know the new schema, and nothing reverses migrations. Restore the backup from before the upgrade, then start the previous version. Everything entered after the backup is lost.
+
+With the [backup scripts](/docs/operations/backup-restore#scripts) in place:
 
 ```bash
-docker compose stop app cron
+scripts/restore.sh --force --skip-start backups/timetrack-20260101-030000
 ```
 
-Restore the dump as described in [Backup and restore](/docs/operations/backup-restore#restore), then set `TIMEWREN_VERSION` in `.env` to the previous version and start again:
+`--force` is needed because the storage volume already has files. The current database is replaced as a whole and kept under another name. To do it by hand, see [Backup and restore](/docs/operations/backup-restore#restore). Then set `TIMEWREN_VERSION` in `.env` to the previous version and start again:
 
 ```bash
 docker compose up -d
@@ -103,6 +148,6 @@ docker compose up -d
 
 If you build yourself, run `git checkout PREVIOUS_TAG_OR_COMMIT` and `docker compose up -d --build` instead.
 
-> **Warning:** Very old installs whose `user.id` column is of type `uuid` are reset by the migration script: all tables are dropped and recreated. A backup before updating such an install is not optional.
+> **Note:** Very old installs whose `user.id` column is of type `uuid` cannot be upgraded. The migration script stops with `Cannot migrate a legacy database with a UUID "user".id` and leaves the data alone.
 
 If a migration keeps failing, report it as an issue on [GitHub](https://github.com/timewren/timewren) with the lines from `docker compose logs app`.

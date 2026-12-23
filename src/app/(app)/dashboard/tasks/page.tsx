@@ -28,6 +28,7 @@ import { toast } from "sonner";
 import { PageHeader } from "@/components/dashboard-nav";
 import { ModuleGuard } from "@/components/ModuleGuard";
 import { ColumnConfigPopover } from "@/components/tasks/ColumnConfigPopover";
+import { DeleteTaskDialog } from "@/components/tasks/DeleteTaskDialog";
 import { DensityToggle } from "@/components/tasks/DensityToggle";
 import { FilterChip } from "@/components/tasks/FilterChip";
 import { FilterPresetBar } from "@/components/tasks/FilterPresetBar";
@@ -40,7 +41,8 @@ import {
   TaskListTable,
 } from "@/components/tasks/TaskListTable";
 import { TaskSidePanel } from "@/components/tasks/TaskSidePanel";
-import { Button, Card, ConfirmDialog } from "@/components/ui";
+import { Button, Card } from "@/components/ui";
+import { ErrorState } from "@/components/ui/ErrorState";
 import { useDebounce } from "@/hooks/useDebounce";
 import { useModules } from "@/hooks/useModules";
 import {
@@ -51,6 +53,7 @@ import { useTaskPages } from "@/hooks/useTaskPages";
 import { toIntlLocale } from "@/i18n/format-locale";
 import { useSession } from "@/lib/auth-client";
 import { formatTaskMinutes } from "@/lib/tasks/time-progress";
+import { copyToClipboard } from "@/lib/user-actions";
 import { trpc } from "@/providers/trpc-provider";
 import { useTaskPreferencesStore } from "@/stores/taskPreferencesStore";
 
@@ -90,11 +93,11 @@ const statusConfig = {
   },
   in_progress: {
     icon: PlayCircle,
-    color: "text-amber-600 bg-amber-100",
+    color: "text-amber-700 dark:text-amber-400 bg-amber-100",
   },
   done: {
     icon: CheckCircle2,
-    color: "text-green-600 bg-green-100",
+    color: "text-green-700 dark:text-green-400 bg-green-100",
   },
 };
 
@@ -108,7 +111,7 @@ const priorityConfig = {
     bg: "bg-blue-100",
   },
   high: {
-    color: "text-orange-600",
+    color: "text-orange-700 dark:text-orange-400",
     bg: "bg-orange-100",
   },
   urgent: {
@@ -563,22 +566,21 @@ function TasksPageContent() {
               </code>
               <button
                 type="button"
-                onClick={() => {
-                  navigator.clipboard.writeText(
-                    emailSettings.inboundEmail || "",
-                  );
-                  toast.success(t("page.emailCopied"));
+                onClick={async () => {
+                  if (await copyToClipboard(emailSettings.inboundEmail || "")) {
+                    toast.success(t("page.emailCopied"));
+                  }
                 }}
-                className="inline-flex items-center gap-1 text-xs text-teal-600 hover:text-teal-800 dark:text-teal-400 dark:hover:text-teal-200"
+                className="inline-flex items-center gap-1 text-xs text-teal-700 hover:text-teal-800 dark:text-teal-400 dark:hover:text-teal-200"
                 title={t("page.copyEmail")}
               >
                 <Copy className="h-3.5 w-3.5" />
                 {t("page.copy")}
               </button>
-              <span className="text-teal-500 dark:text-teal-600">|</span>
+              <span className="text-teal-700 dark:text-teal-600">|</span>
               <Link
                 href="/dashboard/settings/ai"
-                className="inline-flex items-center gap-1 text-xs text-teal-600 hover:text-teal-800 dark:text-teal-400 dark:hover:text-teal-200"
+                className="inline-flex items-center gap-1 text-xs text-teal-700 hover:text-teal-800 dark:text-teal-400 dark:hover:text-teal-200"
               >
                 <Settings className="h-3.5 w-3.5" />
                 {t("page.settings")}
@@ -595,10 +597,10 @@ function TasksPageContent() {
               >
                 {t("page.enableEmailToTask")}
               </Link>
-              <span className="text-teal-500 dark:text-teal-600">|</span>
+              <span className="text-teal-700 dark:text-teal-600">|</span>
               <Link
                 href="/dashboard/settings/email?tab=integration"
-                className="inline-flex items-center gap-1 text-xs text-teal-600 hover:text-teal-800 dark:text-teal-400 dark:hover:text-teal-200"
+                className="inline-flex items-center gap-1 text-xs text-teal-700 hover:text-teal-800 dark:text-teal-400 dark:hover:text-teal-200"
               >
                 {t("page.imapSync")}
               </Link>
@@ -610,7 +612,7 @@ function TasksPageContent() {
               setEmailBannerDismissed(true);
               localStorage.setItem("tasks-email-banner-dismissed", "true");
             }}
-            className="shrink-0 rounded p-1 text-teal-500 hover:bg-teal-100 hover:text-teal-700 dark:text-teal-500 dark:hover:bg-teal-900 dark:hover:text-teal-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-1"
+            className="shrink-0 rounded p-1 text-teal-700 hover:bg-teal-100 hover:text-teal-700 dark:text-teal-500 dark:hover:bg-teal-900 dark:hover:text-teal-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-1"
             title={t("page.hideBanner")}
           >
             <X className="h-4 w-4" />
@@ -637,13 +639,13 @@ function TasksPageContent() {
             <span className="font-medium text-gray-900 dark:text-white">
               {t("page.summaryTasks", { count: stats.total })}
             </span>
-            <span className="text-gray-400">|</span>
-            <span className="text-amber-600 font-medium">
+            <span className="text-tt-graa">|</span>
+            <span className="text-amber-700 dark:text-amber-400 font-medium">
               {t("page.summaryInProgress", { count: stats.inProgress })}
             </span>
             {stats.overdue > 0 && (
               <>
-                <span className="text-gray-400">|</span>
+                <span className="text-tt-graa">|</span>
                 <span className="text-red-600 font-medium">
                   {t("page.summaryOverdue", { count: stats.overdue })}
                 </span>
@@ -651,7 +653,7 @@ function TasksPageContent() {
             )}
             {estimateSummary.estimated > 0 && (
               <>
-                <span className="text-gray-400">|</span>
+                <span className="text-tt-graa">|</span>
                 <span
                   className="tabular-nums text-gray-600 dark:text-gray-300"
                   title={t("page.summaryEstimateTitle")}
@@ -698,7 +700,7 @@ function TasksPageContent() {
                 </div>
               </div>
               <div className="rounded-lg border border-gray-200 bg-white p-2.5 sm:p-4 shadow-sm dark:border-gray-700 dark:bg-gray-800">
-                <div className="text-lg sm:text-2xl font-bold text-amber-600">
+                <div className="text-lg sm:text-2xl font-bold text-amber-700 dark:text-amber-400">
                   {stats.inProgress}
                 </div>
                 <div className="text-sm text-gray-600 dark:text-gray-400">
@@ -706,7 +708,7 @@ function TasksPageContent() {
                 </div>
               </div>
               <div className="rounded-lg border border-gray-200 bg-white p-2.5 sm:p-4 shadow-sm dark:border-gray-700 dark:bg-gray-800">
-                <div className="text-lg sm:text-2xl font-bold text-green-600">
+                <div className="text-lg sm:text-2xl font-bold text-green-700 dark:text-green-400">
                   {stats.done}
                 </div>
                 <div className="text-sm text-gray-600 dark:text-gray-400">
@@ -850,13 +852,11 @@ function TasksPageContent() {
           </div>
 
           {isError ? (
-            <button
-              type="button"
-              className="text-sm underline"
-              onClick={() => void refetch()}
-            >
-              {tc("error")} {t("page.retryLoading")}
-            </button>
+            <ErrorState
+              compact
+              title={t("page.loadError")}
+              onRetry={() => void refetch()}
+            />
           ) : (
             hasNextPage && (
               <p role="status" className="text-sm text-gray-500">
@@ -866,23 +866,25 @@ function TasksPageContent() {
           )}
 
           {/* Task table */}
-          <TaskListTable
-            tasks={(filteredTasks as TaskForList[]) ?? []}
-            isLoading={isLoading}
-            onTaskClick={(task) => setListSidePanelTask(task.id)}
-            onContextMenu={(e, task) => {
-              const x = Math.min(e.clientX, window.innerWidth - 200);
-              const y = Math.min(e.clientY, window.innerHeight - 300);
-              setListContextMenu({ task, x, y });
-            }}
-            selectedTasks={selectedTasks}
-            onSelectionChange={setSelectedTasks}
-            onMarkDone={(id) => markDoneMutation.mutate({ id })}
-            onUpdateTask={(taskId, updates) => {
-              updateTaskMutation.mutate({ id: taskId, ...updates });
-            }}
-            onEditTask={editTask}
-          />
+          {(!isError || (filteredTasks?.length ?? 0) > 0) && (
+            <TaskListTable
+              tasks={(filteredTasks as TaskForList[]) ?? []}
+              isLoading={isLoading}
+              onTaskClick={(task) => setListSidePanelTask(task.id)}
+              onContextMenu={(e, task) => {
+                const x = Math.min(e.clientX, window.innerWidth - 200);
+                const y = Math.min(e.clientY, window.innerHeight - 300);
+                setListContextMenu({ task, x, y });
+              }}
+              selectedTasks={selectedTasks}
+              onSelectionChange={setSelectedTasks}
+              onMarkDone={(id) => markDoneMutation.mutate({ id })}
+              onUpdateTask={(taskId, updates) => {
+                updateTaskMutation.mutate({ id: taskId, ...updates });
+              }}
+              onEditTask={editTask}
+            />
+          )}
 
           {/* Context menu for list view */}
           {listContextMenu && (
@@ -1142,7 +1144,7 @@ function TasksPageContent() {
       />
 
       {/* Bulk Delete Confirmation */}
-      <ConfirmDialog
+      <DeleteTaskDialog
         isOpen={showBulkDeleteConfirm}
         onClose={() => setShowBulkDeleteConfirm(false)}
         onConfirm={() => {
@@ -1153,13 +1155,11 @@ function TasksPageContent() {
         }}
         title={t("page.bulkDeleteTitle")}
         description={t("page.bulkDeleteConfirm", { count: selectedTasks.size })}
-        confirmLabel={t("page.deleteSelected", { count: selectedTasks.size })}
-        variant="danger"
         isLoading={bulkDeleteMutation.isPending}
       />
 
       {/* Single Task Delete Confirmation */}
-      <ConfirmDialog
+      <DeleteTaskDialog
         isOpen={!!deleteConfirmTask}
         onClose={() => setDeleteConfirmTask(null)}
         onConfirm={() => {
@@ -1176,8 +1176,6 @@ function TasksPageContent() {
         description={t("page.deleteConfirm", {
           title: deleteConfirmTask?.title ?? "",
         })}
-        confirmLabel={tc("delete")}
-        variant="danger"
         isLoading={deleteMutation.isPending}
       />
 

@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Footer } from "@/components/Footer";
+import { BlogBreadcrumbs } from "@/components/marketing/Breadcrumbs";
+import { CampaignLink } from "@/components/marketing/CampaignLink";
 import { mk } from "@/components/marketing/mk";
 import { Navigation } from "@/components/Navigation";
 import { appLinkHref, getMarketingUrl } from "@/lib/config";
@@ -14,7 +16,11 @@ const PATH = "/blog/freelancer-timepris-2026";
 export const metadata: Metadata = {
   title: TITLE,
   description: DESCRIPTION,
-  openGraph: { title: TITLE, description: DESCRIPTION },
+  openGraph: {
+    images: ["/opengraph-image"],
+    title: TITLE,
+    description: DESCRIPTION,
+  },
   alternates: { canonical: PATH },
 };
 
@@ -56,12 +62,7 @@ export default function FreelancerTimepris2026Page() {
 
       <article className="mx-auto max-w-2xl px-4 py-16 sm:px-6 sm:py-24">
         <header>
-          <Link
-            href="/blog"
-            className="text-sm font-medium text-tt-gran hover:text-tt-gran-moerk"
-          >
-            ← Tilbage til blog
-          </Link>
+          <BlogBreadcrumbs slug="freelancer-timepris-2026" />
           <h1 className={`${mk.h2} mt-4`}>
             Freelancer timepris 2026: sådan regner du din minimumssats ud
           </h1>
@@ -220,12 +221,13 @@ export default function FreelancerTimepris2026Page() {
             Registrér timerne i en måned, så har du tal at regne med i stedet
             for gæt.
           </p>
-          <Link
+          <CampaignLink
+            data-signup-location="article"
             href={appLinkHref("/register")}
             className={`${mk.btnPrimary} mt-6`}
           >
             Prøv gratis i {TRIAL_DAYS} dage
-          </Link>
+          </CampaignLink>
           <p className={`${mk.fine} mt-4`}>{HOME_PRICE_LINE}</p>
         </div>
 

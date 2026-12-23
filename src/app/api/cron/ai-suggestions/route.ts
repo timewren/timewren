@@ -15,7 +15,11 @@ import {
 } from "@/lib/integrations/notifications";
 import { isChannelActiveToday } from "@/lib/notifications";
 import { decryptChannelWebhooks } from "@/lib/notifications/webhook-secrets";
-import { captureRouteError } from "@/lib/utils/sentry";
+import {
+  type CronFailure,
+  captureCronErrors,
+  cronFailure,
+} from "@/lib/utils/sentry";
 
 // Cron schedule: 30 8 * * 1-5 (Weekdays at 08:30)
 
@@ -57,7 +61,7 @@ export const GET = withCronLogging("ai-suggestions", async (_request) => {
     : [];
 
   let sentCount = 0;
-  const errors: string[] = [];
+  const errors: CronFailure[] = [];
 
   for (const user of allUsers) {
     try {
@@ -254,17 +258,12 @@ export const GET = withCronLogging("ai-suggestions", async (_request) => {
 
       sentCount++;
     } catch (userError) {
-      errors.push(
-        `User ${user.id}: ${userError instanceof Error ? userError.message : "Unknown error"}`,
-      );
+      errors.push(cronFailure(user.id, userError));
     }
   }
 
   if (errors.length > 0) {
-    captureRouteError(new Error(errors.join("; ")), {
-      route: "/api/cron/ai-suggestions",
-      type: "cron",
-    });
+    captureCronErrors(errors, "/api/cron/ai-suggestions");
   }
 
   return {

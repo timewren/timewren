@@ -10,7 +10,7 @@ import {
   minutterTilDecimal,
 } from "@/lib/marketing/tidsomregning";
 
-const TITLE = "Minutter til timer: 45 min = 0,75 timer";
+const TITLE = "Omregn minutter til timer og 100-dele med tabel";
 const DESCRIPTION =
   "15 minutter = 0,25 timer. Del minutter med 60, eller slå 1–60 minutter op i tabellen med hundrededele. Regn også fra decimaltimer til minutter.";
 
@@ -27,6 +27,9 @@ export const metadata: Metadata = {
   ],
   alternates: { canonical: "/minutter-til-timer" },
   openGraph: {
+    images: [
+      `/api/og?badge=Gratis%20beregner&title=${encodeURIComponent(TITLE)}`,
+    ],
     title: TITLE,
     description: DESCRIPTION,
     url: "/minutter-til-timer",

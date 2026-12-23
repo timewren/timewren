@@ -1224,9 +1224,10 @@ impl FakturaerScreen {
                 email: c.email.clone(),
             })
             .unwrap_or_else(|| export::Buyer::named(&self.customer_name(&inv.customer_id)));
-        self.ctx.fetch(
+        crate::gem::save(
+            &self.ctx,
             cx,
-            move |b| {
+            move |b, dir| {
                 let bytes = match b.web_invoice_pdf(&inv.id)? {
                     Some(web) => web,
                     None => {
@@ -1234,15 +1235,12 @@ impl FakturaerScreen {
                         export::invoice_pdf(&inv, &buyer, sender.as_ref())
                     }
                 };
-                export::write_unique(
-                    &export::export_dir(),
-                    &export::invoice_file_name(&inv),
-                    &bytes,
-                )
-                .map_err(|e| crate::backend::BackendError::Other(e.to_string()))
+                export::write_unique(dir, &export::invoice_file_name(&inv), &bytes)
+                    .map_err(|e| crate::backend::BackendError::Other(e.to_string()))
             },
             |this, res, _| match res {
-                Ok(path) => {
+                Ok(None) => {}
+                Ok(Some(path)) => {
                     this.notice = Some((
                         tf(
                             "fakturaer.notice.pdf_saved",

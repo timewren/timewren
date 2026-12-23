@@ -1,5 +1,8 @@
 import { and, eq, like, sql } from "drizzle-orm";
+import { extensionStoreUrl } from "@/lib/app-stores";
 import { isBillingEnabled } from "@/lib/billing/billing-enabled";
+import { brand } from "@/lib/brand";
+import { usersDueForDrip } from "@/lib/cron/candidates";
 import { getUserOrgId } from "@/lib/cron/get-user-org";
 import { withCronLogging } from "@/lib/cron/log-cron-run";
 import { db } from "@/lib/db";
@@ -17,6 +20,7 @@ import {
   timeEntries,
   users,
 } from "@/lib/db/schema";
+import { nonDemoTime } from "@/lib/demo/time";
 import {
   sendDripAiFeaturesEmail,
   sendDripClientNoKlippekortEmail,
@@ -33,15 +37,18 @@ import {
   sendDripWinBack60Email,
 } from "@/lib/email/drip";
 import type { EmailType } from "@/lib/email/logger";
+import { resolveMailBrand } from "@/lib/email/mail-brand";
 import { sendPendingWelcome } from "@/lib/email/signup-welcome";
 import { isTestEmailRecipient } from "@/lib/email/test-recipient";
 import {
   dueReminder,
   remindUnverified,
 } from "@/lib/email/verification-reminder";
+import { loadReminderUnbilled } from "@/lib/invoicing/reminder-figures";
 import {
   ACTIVATION_DRIP_MAX_AGE_DAYS,
   DRIP_COOLDOWN_HOURS,
+  isDayTwoDue,
   isWithinDripSendWindow,
   pickActivationDrip,
   shouldSendKlippekortTips,
@@ -49,7 +56,7 @@ import {
 import { isStoreManaged } from "@/lib/store-billing/state";
 import { isTestAccountEmail } from "@/lib/test-accounts";
 import { copenhagenParts, copenhagenWallTime } from "@/lib/time/copenhagen";
-import { captureRouteError } from "@/lib/utils/sentry";
+import { type CronFailure, captureCronErrors } from "@/lib/utils/sentry";
 
 export const GET = withCronLogging("drip-emails", async (_request) => {
   // Uden betalingsudbyder (selvhost) findes ingen planer eller prøveperioder:
@@ -81,6 +88,8 @@ export const GET = withCronLogging("drip-emails", async (_request) => {
         )
       : new Date(now.getTime() - 24 * hourMs);
   const latest = new Date(now.getTime() - 20 * hourMs);
+  // Bekræftelsespåmindelser (1 og 24 timer efter tilmelding) kører hver time
+  const reminderFloor = new Date(now.getTime() - 48 * hourMs);
   const usersWithPrefs = await db
     .select({
       user: users,
@@ -91,23 +100,27 @@ export const GET = withCronLogging("drip-emails", async (_request) => {
     .where(
       daily
         ? undefined
-        : sql`exists (
+        : sql`(exists (
       select 1 from ${timeEntries} where ${timeEntries.userId} = ${users.id}
       and ${timeEntries.createdAt} between ${earliest.toISOString()} and ${latest.toISOString()}
-    )`,
+    ) or (${users.emailVerified} = false and ${users.signupReminders} in (0, 1)
+      and ${users.createdAt} > ${reminderFloor.toISOString()}))`,
     );
 
   let sentCount = 0;
-  const errors: string[] = [];
+  const errors: CronFailure[] = [];
+
+  const candidates = daily ? await usersDueForDrip(now) : null;
 
   for (const { user, prefs } of usersWithPrefs) {
+    if (candidates && !candidates.has(user.id)) continue;
     // Skip if user has disabled drip emails
     if (prefs && prefs.dripEmails === false) continue;
 
     if (isTestAccountEmail(user.email)) continue;
-    // Hourly runs only handle day two. Signup mail stays on the daily run.
-    if (!daily && (!user.emailVerified || user.signupReminders !== null))
-      continue;
+    // Hourly runs handle day two and verification reminders. The pending
+    // welcome stays on the daily run.
+    if (!daily && user.emailVerified && user.signupReminders !== null) continue;
     if (
       !user.emailVerified &&
       !dueReminder(
@@ -166,15 +179,26 @@ export const GET = withCronLogging("drip-emails", async (_request) => {
         !alreadySent("drip_day_two") &&
         daysSinceSignup <= ACTIVATION_DRIP_MAX_AGE_DAYS
       ) {
-        const entries = await db
-          .select({ entryCreatedAt: timeEntries.createdAt })
+        // Anchor on the first real entry (example data from seedDemoData
+        // does not count); see isDayTwoDue for the return check.
+        const [span] = await db
+          .select({
+            firstEntry: sql<Date | null>`min(${timeEntries.createdAt})`.mapWith(
+              timeEntries.createdAt,
+            ),
+            lastEntry: sql<Date | null>`max(${timeEntries.createdAt})`.mapWith(
+              timeEntries.createdAt,
+            ),
+          })
           .from(timeEntries)
-          .where(eq(timeEntries.userId, user.id))
-          .limit(2);
+          .where(and(eq(timeEntries.userId, user.id), nonDemoTime()));
         if (
-          entries.length === 1 &&
-          entries[0].entryCreatedAt >= earliest &&
-          entries[0].entryCreatedAt <= latest
+          isDayTwoDue(
+            span?.firstEntry ?? null,
+            span?.lastEntry ?? null,
+            earliest,
+            latest,
+          )
         ) {
           await sendDripDayTwoEmail({
             to: user.email,
@@ -366,11 +390,16 @@ export const GET = withCronLogging("drip-emails", async (_request) => {
         continue;
       }
 
-      // 7. Extension tips (day 10+, active)
+      // 7. Extension tips (day 10+, active). Kun brands med en butiksside
+      // (#1302): mailen handler kun om udvidelsen.
       if (
         daysSinceSignup >= 10 &&
         isActive &&
-        !alreadySent("drip_extension_tips")
+        !alreadySent("drip_extension_tips") &&
+        extensionStoreUrl(
+          (await resolveMailBrand({ userId: user.id, email: user.email }))
+            ?.key ?? brand.id,
+        )
       ) {
         await sendDripExtensionTipsEmail({
           to: user.email,
@@ -382,7 +411,12 @@ export const GET = withCronLogging("drip-emails", async (_request) => {
       }
 
       // 8. Need help (day 7+)
-      if (daysSinceSignup >= 7 && !alreadySent("drip_need_help")) {
+      if (
+        daysSinceSignup >= 7 &&
+        !alreadySent("drip_need_help") &&
+        // Churn-playbooken har allerede sendt samme mail med booking (#1297)
+        !alreadySent("drip_trial_booking")
+      ) {
         const hasEntries = await db
           .select({ id: timeEntries.id })
           .from(timeEntries)
@@ -425,15 +459,12 @@ export const GET = withCronLogging("drip-emails", async (_request) => {
       }
     } catch {
       console.error("[drip-emails] Failed to process a recipient");
-      errors.push("Failed to process a recipient");
+      errors.push({ error: "Failed to process a recipient" });
     }
   }
 
   if (errors.length > 0) {
-    captureRouteError(new Error(errors.join("; ")), {
-      route: "/api/cron/drip-emails",
-      type: "cron",
-    });
+    captureCronErrors(errors, "/api/cron/drip-emails");
   }
 
   return {
@@ -570,30 +601,10 @@ async function getLastActivityDate(
 }
 
 async function getUserActivityData(userId: string, orgId: string | null) {
-  const unbilledEntries = await db
-    .select({
-      hours: timeEntries.hours,
-      billableRate: timeEntries.billableRate,
-    })
-    .from(timeEntries)
-    .where(
-      and(
-        eq(timeEntries.userId, userId),
-        ...(orgId ? [eq(timeEntries.organizationId, orgId)] : []),
-        eq(timeEntries.isBilled, false),
-      ),
-    );
-
-  const unbilledHours = unbilledEntries.reduce(
-    (sum, e) => sum + Number.parseFloat(e.hours || "0"),
-    0,
-  );
-  const unbilledValue = unbilledEntries.reduce(
-    (sum, e) =>
-      sum +
-      Number.parseFloat(e.hours || "0") *
-        Number.parseFloat(e.billableRate || "0"),
-    0,
+  const { unbilledHours, unbilledValue } = await loadReminderUnbilled(
+    db,
+    userId,
+    orgId,
   );
 
   const pendingTasksResult = await db

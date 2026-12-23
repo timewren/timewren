@@ -34,10 +34,7 @@
   "countPrepaid": "Stundenpakete",
   "deletionTitle": "Löschung von Daten",
   "deletionText": "Du kannst dein Konto und alle zugehörigen Daten unter <link>Einstellungen</link> im „Gefahrenbereich“ löschen.",
-  "retentionNote": "<b>Hinweis:</b> Nach dem dänischen Buchführungsgesetz (Bogføringsloven) müssen bestimmte buchhaltungsrelevante Daten (Rechnungen und zugehörige Zeiteinträge) mindestens 5 Jahre aufbewahrt werden. Diese Daten werden nach der Löschung des Kontos anonymisiert.",
   "deletionHow": "Bei der Löschung eines Kontos werden die Daten wie folgt behandelt:",
   "deletionProfile": "Profil und Anmeldedaten werden sofort gelöscht",
-  "deletionClients": "Kunden, Projekte und Aufgaben werden innerhalb von 30 Tagen gelöscht",
-  "deletionInvoices": "Rechnungen und zugehörige Zeiteinträge werden anonymisiert und 5 Jahre aufbewahrt",
   "policyLink": "Unsere vollständige DSGVO-Richtlinie lesen →"
 }

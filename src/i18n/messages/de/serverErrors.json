@@ -197,7 +197,6 @@
     "invalidToken": "Ungültiges Token",
     "tooManyAttempts": "Zu viele Versuche. Versuche es in {seconds} Sekunden erneut.",
     "sessionExpired": "Die Sitzung ist abgelaufen oder wurde widerrufen. Melde dich erneut an.",
-    "tokenExpired": "Token abgelaufen",
     "tokenNotFound": "Token nicht gefunden",
     "timerChangedElsewhere": "Der Timer wurde von einem anderen Gerät geändert. Versuche es erneut.",
     "datesFormat": "Daten müssen im Format JJJJ-MM-TT vorliegen",

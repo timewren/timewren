@@ -2,8 +2,6 @@
   "actionBar": {
     "overdueTasks": "期限超過のタスク{count, plural, other {#件}}",
     "needsAttention": "要確認",
-    "lowBalance": "残高が少ない前払いパッケージ{count, plural, other {#件}}",
-    "lowBalanceSub": "残高わずか",
     "expiring": "まもなく期限切れの前払いパッケージ{count, plural, other {#件}}",
     "expiringSub": "14日以内",
     "unbilled": "未請求 {amount}",
@@ -40,18 +38,11 @@
     "reportHint": "不具合に遭遇しましたか？アプリ内の「不具合や機能の要望を報告」をご利用ください。"
   },
   "trial": {
-    "step": {
-      "hasClient": "最初のクライアントを作成",
-      "hasTimeEntry": "最初の1時間を記録",
-      "hasKlippekort": "前払いパッケージを作成",
-      "hasInvoice": "最初の請求書を作成"
-    },
     "daysLeft": "無料トライアルの残り{count, plural, other {#日}}",
     "addPayment": "支払い方法を追加",
     "gettingStarted": "はじめに（{done}/{total}）",
     "hide": "非表示",
-    "progressLabel": "はじめにの進捗",
-    "createAccount": "アカウントを作成"
+    "progressLabel": "はじめにの進捗"
   },
   "widgets": {
     "atRisk": {
@@ -183,7 +174,6 @@
       "none": "記録された時間はありません",
       "thisWeek": "今週",
       "lastWeek": "先週",
-      "format": "hh:mm",
       "increase": "増加",
       "decrease": "減少",
       "vsLastWeek": "先週との比較"
@@ -337,7 +327,7 @@
     },
     "rounding": {
       "title": "端数処理ボーナス",
-      "inactive": "端数処理は有効になっていません。時間を切り上げて収入を増やしましょう。",
+      "inactive": "丸めた時間で請求している顧客はいません。顧客ごとにオンにできます。",
       "enable": "端数処理を有効にする",
       "settings": "設定",
       "thisMonth": "今月",
@@ -409,7 +399,6 @@
       "createInvoice": "請求書を作成",
       "invoices": "請求書",
       "toSettle": "納付するVAT",
-      "percentOf": "請求額{amount}の25%",
       "nextDeadline": "次の期限",
       "inDays": "（{count, plural, other {#日}}後）",
       "overdue": "（期限超過）",

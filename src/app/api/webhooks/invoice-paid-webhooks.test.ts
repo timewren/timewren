@@ -17,9 +17,11 @@ const invoice = vi.hoisted(() => ({
 vi.mock("@/lib/db", () => ({
   db: {
     query: {
-      users: { findFirst: async () => ({ id: "user-1" }) },
-      members: { findFirst: async () => ({ organizationId: "org-1" }) },
-      invoices: { findFirst: async () => ({ ...invoice.current }) },
+      users: { findMany: async () => [{ id: "user-1" }] },
+      members: {
+        findMany: async () => [{ userId: "user-1", organizationId: "org-1" }],
+      },
+      invoices: { findMany: async () => [{ ...invoice.current }] },
     },
     insert: () => ({
       values: () => ({

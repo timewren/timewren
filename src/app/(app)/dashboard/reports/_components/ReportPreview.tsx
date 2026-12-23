@@ -5,7 +5,12 @@ import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
 import { InlineSpinner } from "@/components/ui/LoadingScreen";
 import { toIntlLocale } from "@/i18n/format-locale";
-import { formatCurrency, formatPause, toLocalDateStr } from "@/lib/format";
+import {
+  formatCurrency,
+  formatDecimalHours,
+  formatPause,
+  toLocalDateStr,
+} from "@/lib/format";
 import { showsBudgetColumn } from "@/lib/reports/column-keys";
 import {
   entryColumns,
@@ -94,6 +99,7 @@ export function ReportPreview({
   if (!data) return null;
 
   const { entries, aggregates } = data;
+  const total = aggregates.summary.entriesCount;
   // Gruppe-niveau kolonner (budget) hører kun til i gruppe-tabellen
   const detailColumns = entryColumns(config.columns);
   const showBudget = showsBudgetColumn(config);
@@ -238,7 +244,9 @@ export function ReportPreview({
                     )}
                   </td>
                   <td className="px-4 py-2.5 text-right tabular-nums text-gray-700 dark:text-gray-300">
-                    {t("preview.hoursValue", { hours: g.hours.toFixed(2) })}
+                    {t("preview.hoursValue", {
+                      hours: formatDecimalHours(g.hours),
+                    })}
                   </td>
                   <td className="px-4 py-2.5 text-right tabular-nums text-gray-700 dark:text-gray-300">
                     {formatCurrency(g.revenue)}
@@ -248,7 +256,7 @@ export function ReportPreview({
                       className={`px-4 py-2.5 text-right tabular-nums ${
                         g.budget
                           ? BUDGET_TEXT[g.budget.healthStatus]
-                          : "text-gray-400 dark:text-gray-600"
+                          : "text-gray-500 dark:text-gray-600"
                       }`}
                       title={
                         g.budget
@@ -364,7 +372,7 @@ export function ReportPreview({
                 </tr>
               </thead>
               <tbody>
-                {entries.slice(0, 100).map((e, i) => (
+                {entries.map((e, i) => (
                   <tr
                     // biome-ignore lint/suspicious/noArrayIndexKey: statisk liste, der ikke omsorteres eller har egen tilstand; indekset er identiteten
                     key={`${e.date.toString()}-${e.hours}-${e.description ?? ""}-${i}`}
@@ -395,11 +403,11 @@ export function ReportPreview({
               </tbody>
             </table>
           </div>
-          {entries.length > 100 && (
+          {total > entries.length && (
             <div className="border-t border-gray-200/80 px-4 py-2.5 dark:border-gray-800">
               <p className="text-xs text-gray-500 dark:text-gray-400">
-                {t("preview.showing100", { total: entries.length })}{" "}
-                {entries.length > 10_000
+                {t("preview.showing100", { total })}{" "}
+                {total > 10_000
                   ? t("preview.narrowPeriod")
                   : t("preview.downloadFull")}
               </p>

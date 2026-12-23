@@ -12,11 +12,16 @@
  * (eller to uden udløb) bruges det ÆLDSTE købte kort først — FIFO, som
  * kunden forventer (A1 P2-6). Kort uden købsdato kommer sidst.
  *
+ * Kendes timetallet, springes kort over, der afviser et træk af den
+ * størrelse (politik "block"), når et andet kort kan tage det. Kan intet kort
+ * det, gælder reglen uden timetal, så fladen kan vise, hvad der mangler.
+ *
  * Dette er et FORSLAG i UI'et — serveren trækker aldrig uden et eksplicit
  * prepaidPackageId fra klienten.
  */
 import { canTakePrepaidHours } from "./can-take-hours";
 import { isPrepaidExpired } from "./expiry";
+import { normalizePrepaidDeductionHours } from "./hours";
 
 export interface AutoDeductCandidate {
   autoDeduct?: boolean | null;
@@ -24,6 +29,8 @@ export interface AutoDeductCandidate {
   remainingHours: string | number | null;
   /** block | allow | invoice; et tomt kort med overtræk kan stadig vælges. */
   overdraftPolicy?: string | null;
+  /** Klip-afrunding i minutter: trækket rundes op, før det måles. */
+  clipSizeMinutes?: number | null;
   expiryDate?: Date | string | null;
   isActive?: boolean | null;
   /** Købsdato — tie-break ved samme udløb (ældste først). */
@@ -40,6 +47,7 @@ function expiryMs(value: Date | string | null | undefined): number | null {
 export function pickAutoDeductPackage<T extends AutoDeductCandidate>(
   packages: readonly T[] | undefined,
   now: Date = new Date(),
+  hours?: number,
 ): T | null {
   if (!packages || packages.length === 0) return null;
 
@@ -57,10 +65,17 @@ export function pickAutoDeductPackage<T extends AutoDeductCandidate>(
   // Kort med saldo bruges før kort, der kun kan tage overtræk (#1319): et
   // fornyet kort med timer skal ikke stå ubrugt, mens et gammelt tomt kort
   // samler gæld eller sender tiden til fakturering.
-  const withBalance = candidates.filter(
+  const fitting = candidates.filter((p) =>
+    canTakePrepaidHours(
+      p,
+      hours && normalizePrepaidDeductionHours(hours, p.clipSizeMinutes),
+    ),
+  );
+  const usable = fitting.length > 0 ? fitting : candidates;
+  const withBalance = usable.filter(
     (p) => Number.parseFloat(String(p.remainingHours ?? "0")) > 0,
   );
-  const pool = withBalance.length > 0 ? withBalance : candidates;
+  const pool = withBalance.length > 0 ? withBalance : usable;
 
   // Array.prototype.sort er stabil — kort med samme udløb beholder rækkefølgen
   return [...pool].sort((a, b) => {
@@ -109,10 +124,11 @@ export function resolveTimerPrepaidSelection<
   clientId: string | null | undefined,
   packages: readonly T[] | undefined,
   now: Date = new Date(),
+  hours?: number,
 ): T | null {
   if (choice && clientId && choice.clientId === clientId) {
     if (choice.mode === "none") return null;
     return packages?.find((p) => p.id === choice.packageId) ?? null;
   }
-  return pickAutoDeductPackage(packages, now);
+  return pickAutoDeductPackage(packages, now, hours);
 }

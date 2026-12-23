@@ -81,7 +81,9 @@ the key arrives by email.
 - **Download:** the sales page and the key mail link to the site's `/download` page. It links the installers of the `timewren-stable` release (never the repo's latest release, which is TimeTrack) in the releases repo: `mahope/timetrack-releases` on the TimeTrack build, otherwise `NEXT_PUBLIC_DESKTOP_RELEASES_REPO` (build arg). Without a repo the page shows no installers.
 - **Setup (Mads):** see the report for the Stripe product and price. No new environment
   variables: `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `MULTIBRAND_ENABLED=1` and the existing
-  `checkout.session.completed` and `charge.refunded` webhook events are enough.
+  `checkout.session.completed` and `charge.refunded` webhook events are enough for card payments.
+  Payment methods that settle later also need `checkout.session.async_payment_succeeded` and
+  `checkout.session.async_payment_failed`: the licence is issued when the payment has gone through.
 - **App:** the desktop app opens `https://timewren.com/desktop#buy` to buy and activates against
   `https://timewren.com/api/desktop/license`.
 

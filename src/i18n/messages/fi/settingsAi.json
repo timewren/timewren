@@ -2,12 +2,12 @@
   "presets": {
     "openai": {
       "label": "OpenAI",
-      "description": "GPT-4o, GPT-4o-mini ja muut OpenAI-mallit",
+      "description": "OpenAI:n mallit",
       "note": "Luo API-avain osoitteessa platform.openai.com/api-keys"
     },
     "anthropic": {
       "label": "Anthropic",
-      "description": "Claude Sonnet, Opus ja Haiku OpenAI SDK:n kautta",
+      "description": "Claude Sonnet, Opus ja Haiku",
       "note": "Luo API-avain osoitteessa console.anthropic.com/settings/keys"
     },
     "ordbogen": {
@@ -75,7 +75,7 @@
   "enableHint": "Ota tekoälyominaisuudet käyttöön valitsemalla alla tekoälyn tarjoaja ja antamalla oma API-avaimesi.",
   "providerTitle": "Tekoälyn tarjoaja",
   "providerSub": "Valitse, mikä tekoälyominaisuuksia pyörittää: järjestelmän tekoäly tai oma",
-  "providerIntro": "Ota tekoälyominaisuudet käyttöön valitsemalla tekoälyn tarjoaja ja antamalla oma API-avaimesi. {brand} käyttää OpenAI SDK -muotoa, joka on yhteensopiva monen tarjoajan kanssa.",
+  "providerIntro": "Ota tekoälyominaisuudet käyttöön valitsemalla tekoälyn tarjoaja ja antamalla oma API-avaimesi.",
   "apiKey": "API-avain",
   "configured": "(määritetty)",
   "keyPlaceholder": "API-avain",
@@ -89,7 +89,6 @@
   "urlPlaceholderPreset": "Täytetty valmiiksi esiasetuksesta",
   "urlHelp": "API:n perusosoite. Jätä tyhjäksi käyttääksesi OpenAI:n oletusrajapintaa.",
   "model": "Malli",
-  "modelPlaceholderOpenai": "gpt-4o-mini (oletus)",
   "modelPlaceholderOther": "Mallin nimi",
   "modelHelp": "Määritä malli tai jätä tyhjäksi käyttääksesi oletusta",
   "testConnection": "Testaa yhteys",
@@ -102,7 +101,7 @@
     "odin2": "Avaa tilisi API-osio",
     "odin3": "Luo uusi API-avain",
     "odin4": "Liitä avain yllä kohtaan “OdinCore (Ordbogen)”",
-    "openaiDesc": "GPT-4o-mini on nopea ja edullinen, ja se sopii hyvin tehtävien jäsentämiseen.",
+    "openaiDesc": "OpenAI:n pienet mallit ovat nopeita ja edullisia, ja ne sopivat hyvin tehtävien jäsentämiseen.",
     "openai1": "Siirry osoitteeseen platform.openai.com ja kirjaudu sisään",
     "openai2": "Avaa asetuksistasi “API keys”",
     "openai3": "Napsauta “Create new secret key”",
@@ -133,5 +132,5 @@
   "to": "-",
   "hoursHelp": "Tekoäly käyttää näitä aikoja ehdottaakseen tehtäville parhaita ajankohtia",
   "privacyTitle": "Yksityisyys ja tietoturva",
-  "privacyText": "Sähköpostit käsitellään ja poistetaan heti tehtävän luomisen jälkeen. Säilytämme vain valmiin tehtävän, emme alkuperäistä sähköpostia. Tekoälykäsittely tapahtuu OpenAI:n kautta tiukalla tietojenkäsittelyllä."
+  "privacyText": "Synkronoidut sähköpostit tallennetaan aiheineen, lähettäjineen, vastaanottajineen, sisältöineen ja liitteineen tai liitetietoineen, myös tehtävän luomisen jälkeen. Edelleen lähetetyistä viesteistä tehdään tehtäviä: viestin teksti tai tekoälyn versio siitä tallennetaan tehtävän kuvaukseksi, ja enintään 10 Mt:n liitteet tallennetaan tehtävään. Tekoälyloki säilyttää muun muassa aiheen, lähettäjän, otsikot, mallin vastauksen ja otteita tekstistä, jonka pyydät tekoälyä tulkitsemaan. Kun tekoälyä käytetään, organisaatiolle, omalla avaimellasi tai palvelimella valitulle tarjoajalle lähetetään toiminnosta riippuen: sähköpostit (aihe, sisältö, lähettäjä, vastaanottoaika), tehtävien otsikot, kuvaukset, prioriteetit, määräajat ja arviot, valmiisiin tehtäviisi käytetty keskimääräinen aika, kirjoittamasi teksti, kalenterin otsikot ja ajat, ohjelmien nimet ja ikkunoiden otsikot toiminnan seurannasta, asiakkaiden ja projektien nimet ja tunnisteet sekä asiakkaiden sähköpostiverkkotunnukset. Kun lähettäjä yhdistetään asiakkaaseen, lähetetään enintään 50 asiakkaan sähköpostiverkkotunnukset ja yritysnimet."
 }

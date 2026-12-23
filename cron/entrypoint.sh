@@ -59,6 +59,8 @@ cat > "$CRONTAB" << EOF
 30 * * * * curl -sf --max-time 300 -K "$CURL_AUTH" ${APP_URL}/api/cron/migration-drift
 # Offentlig demo (DEMO_MODE=1): slet demokonti ældre end 24 timer. No-op ellers.
 15 * * * * curl -sf --max-time 300 -K "$CURL_AUTH" ${APP_URL}/api/cron/demo-cleanup
+# TimeWren: opsig Stripe-abonnementer for slettede organisationer (no-op uden Stripe)
+35 * * * * curl -sf --max-time 300 -K "$CURL_AUTH" ${APP_URL}/api/cron/timewren-orphan-subs
 
 # Betalingsjobs (#1014): seat-reconciliation, store-billing-sweep,
 # alunta-duplicate-subs, churn-playbooks, drip-emails, dunning, trial-reminder,

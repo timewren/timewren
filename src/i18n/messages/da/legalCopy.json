@@ -1,0 +1,201 @@
+{
+  "cookies": {
+    "metaDescription": "Hvilke cookies TimeTrack bruger: nødvendige cookies til login og dine valg, og marketingcookies fra Google Ads kun med dit samtykke. Statistikken er uden cookies.",
+    "metaDescriptionNoAds": "Hvilke cookies TimeTrack bruger: kun nødvendige cookies til login og dine valg. Statistikken er uden cookies.",
+    "updated": "Sidst opdateret: 22. december 2026",
+    "summary": "Vi bruger nødvendige cookies til login og dine valg. Marketingcookies fra Google Ads sættes kun, hvis du siger ja til dem. Vores statistik (Umami) bruger ingen cookies.",
+    "summaryNoAds": "Vi bruger kun nødvendige cookies til login og dine valg. Vores statistik (Umami) bruger ingen cookies.",
+    "intro": "{brand} bruger få cookies. De nødvendige får platformen til at fungere og kan ikke fravælges. Resten kræver dit samtykke.",
+    "necessary": {
+      "session": "Holder dig logget ind. Alle loginsystemets cookies har dette navn, i produktion med \"__Secure-\" foran.",
+      "consent": "Husker dit cookievalg. Valget gemmes også i browserens lokale lager.",
+      "statistics": "Husker, om du har slået statistik til eller fra. Sættes kun, når du har valgt.",
+      "locale": "Husker det sprog, du har valgt.",
+      "campaign": "Husker en kampagnekode, du selv er kommet med via et link, så den er udfyldt, når du opretter dig.",
+      "integration": "Sikrer forbindelsen, mens du kobler en integration til, fx Google Kalender eller Dinero.",
+      "sevenDays": "7 dage",
+      "oneYear": "1 år",
+      "thirtyDays": "30 dage",
+      "tenMinutes": "10 minutter"
+    },
+    "statisticsNoCookies": "Ingen cookies til at måle dit besøg. Slår du statistik til eller fra, gemmer vi kun dit valg i cookien tt_statistics",
+    "marketingBadge": "Kun med samtykke",
+    "marketingUnusedBadge": "Ikke i brug",
+    "marketingUnused": "Vi bruger ikke marketingcookies og indlæser ingen annonceværktøjer.",
+    "marketingBody": "Siger du ja til marketing, måler vi, om vores annoncer hos Google fører til tilmeldinger. Siger du nej, eller har du ikke valgt endnu, sættes ingen af cookierne herunder.",
+    "marketingRow": {
+      "attribution": "Hvilken annonce eller side du kom fra, herunder Googles klik-id. Gemmes på din konto, hvis du opretter dig.",
+      "google": "Googles egne cookies til at måle annonceklik.",
+      "ninetyDays": "Op til 90 dage"
+    },
+    "googleTag": "Googles annoncetag (googletagmanager.com) indlæses på siderne, også før du har valgt og efter et nej. Uden dit ja sætter det ingen cookies, men det sender målinger uden cookies til Google. Det betyder, at Google modtager din IP-adresse og oplysninger om din browser.",
+    "notUsed": {
+      "analytics": "Google Analytics: vi bruger Umami i stedet.",
+      "pixel": "Facebook Pixel eller anden sporing fra sociale medier.",
+      "recordings": "Hotjar eller lignende: ingen optagelser af dit besøg.",
+      "fonts": "Google Fonts: alle skrifttyper hentes fra vores egen server."
+    },
+    "manage": "Du kan ændre eller trække dit samtykke tilbage når som helst. Trækker du det tilbage, sletter vi marketingcookierne med det samme.",
+    "manageButton": "Skift cookievalg",
+    "manageBrowser": "Du kan også slette alle cookies i din browser:"
+  },
+  "privacy": {
+    "noTracking": "Vi sælger <b>aldrig</b> dine data til tredjeparter. Vi bruger ikke Google Analytics eller Facebook Pixel. Vi måler vores annoncer med Google Ads, og cookies til det sættes kun, hvis du siger ja til marketing.",
+    "cookies": "Vi bruger nødvendige cookies til login, dit sprog og dine valg. Marketingcookies sættes kun, hvis du siger ja. Googles annoncetag indlæses også uden samtykke, men sætter da ingen cookies. Læs mere i vores <link>cookiepolitik</link>.",
+    "processorTerms": "Placering: {location}. Grundlag: {basis}.",
+    "errorReports": "Fejlrapporter:"
+  },
+  "processors": {
+    "hetzner": {
+      "name": "Hetzner Online GmbH (Tyskland)",
+      "purpose": "Server, database, filer og backup. Også TimeTracks egen mailserver, statistik og fejlrapportering.",
+      "location": "Tyskland (Nürnberg) og Finland (Helsinki)",
+      "basis": "EU, intet tredjelandsgrundlag nødvendigt"
+    },
+    "alunta": {
+      "name": "Alunta (Danmark)",
+      "purpose": "Abonnementer og betaling af planer købt på web.",
+      "location": "Danmark og Tyskland",
+      "basis": "EU, intet tredjelandsgrundlag nødvendigt"
+    },
+    "resend": {
+      "name": "Resend, Inc. (USA)",
+      "purpose": "Sender og modtager e-mails fra TimeTrack, fx login-links, notifikationer og påmindelser.",
+      "location": "Resends EU-region i Irland. Virksomheden er amerikansk",
+      "basis": "EU-U.S. Data Privacy Framework og EU's standardkontraktbestemmelser"
+    },
+    "fejlspor": {
+      "name": "Fejlspor (Mahope, Danmark)",
+      "purpose": "Fejlrapporter, så fejl kan rettes. Mahopes egen tjeneste på egne servere. En rapport kan indeholde bruger-id og teknisk kontekst.",
+      "location": "Hetzner i EU",
+      "basis": "EU, intet tredjelandsgrundlag nødvendigt"
+    },
+    "umami": {
+      "name": "Umami (Mahope, Danmark)",
+      "purpose": "Statistik uden cookies og uden persondata på egne servere. Respekterer Do Not Track og Global Privacy Control.",
+      "location": "Hetzner i EU",
+      "basis": "EU, intet tredjelandsgrundlag nødvendigt"
+    },
+    "discord": {
+      "name": "Discord Inc. (USA)",
+      "purpose": "Interne driftsbeskeder om hændelser i tjenesten, uden navn, e-mail og feedbacktekst.",
+      "location": "USA",
+      "basis": "EU-U.S. Data Privacy Framework og EU's standardkontraktbestemmelser"
+    },
+    "googleAds": {
+      "name": "Google Ads (USA)",
+      "purpose": "Måling af TimeTracks annoncer på timetrack.dk og i appen. Uden dit ja til marketing sætter tagget ingen cookies og sender kun målinger uden cookies.",
+      "location": "USA og EU",
+      "basis": "EU-U.S. Data Privacy Framework"
+    },
+    "cloudflare": {
+      "name": "Cloudflare, Inc. (USA)",
+      "purpose": "DNS for timetrack.dk og netværksbeskyttelse foran statistikserveren. Selve TimeTrack går ikke gennem Cloudflare.",
+      "location": "Globalt netværk",
+      "basis": "EU-U.S. Data Privacy Framework"
+    },
+    "revenuecat": {
+      "name": "RevenueCat, Inc. (USA)",
+      "purpose": "Holder styr på abonnementer købt i appen: konto-id, købshistorik og tekniske enhedsoplysninger, men ikke navn, e-mail eller kortoplysninger. Slettes, når du sletter din konto.",
+      "location": "USA",
+      "basis": "EU's standardkontraktbestemmelser",
+      "when": "Du køber abonnement i mobilappen"
+    },
+    "appStore": {
+      "name": "Apple (App Store)",
+      "purpose": "Betaling i iPhone-appen. Apple sælger abonnementet og håndterer betalingen. TimeTrack modtager købets id, produkt og status, aldrig dine betalingsoplysninger.",
+      "location": "Irland, med behandling i USA",
+      "basis": "Din egen aftale med Apple (App Store-vilkårene)",
+      "when": "Du køber abonnement i iPhone-appen"
+    },
+    "googlePlay": {
+      "name": "Google (Google Play)",
+      "purpose": "Betaling i Android-appen. Google sælger abonnementet og håndterer betalingen. TimeTrack modtager købets id, produkt og status, aldrig dine betalingsoplysninger.",
+      "location": "Irland, med behandling i USA",
+      "basis": "Din egen aftale med Google (Google Play-vilkårene)",
+      "when": "Du køber abonnement i Android-appen"
+    },
+    "stripe": {
+      "name": "Stripe Payments Europe, Ltd. (Irland)",
+      "purpose": "Betaling for en livstidslicens til desktop-appen. TimeTrack får aldrig dit kortnummer.",
+      "location": "Irland, med behandling i USA",
+      "basis": "EU-U.S. Data Privacy Framework",
+      "when": "Du køber en livstidslicens til desktop-appen"
+    },
+    "accounting": {
+      "name": "Billy, Dinero, e-conomic, TimeOps",
+      "purpose": "Bogføring, fakturering og import. TimeTrack sender faktura- og kundedata til det program, du vælger.",
+      "location": "Danmark og EU",
+      "basis": "Din egen aftale med regnskabsprogrammet",
+      "when": "Du forbinder dit regnskab"
+    },
+    "login": {
+      "name": "Google, Apple, GitHub, Discord",
+      "purpose": "Login. TimeTrack modtager kun dit navn og din e-mail.",
+      "location": "USA",
+      "basis": "Din egen aftale med udbyderen",
+      "when": "Du logger ind med en af dem"
+    },
+    "microsoft": {
+      "name": "Microsoft (Entra ID)",
+      "purpose": "Login med Microsoft og SSO.",
+      "location": "EU og USA",
+      "basis": "Din egen aftale med Microsoft",
+      "when": "Din virksomhed bruger login med Microsoft"
+    },
+    "calendar": {
+      "name": "Google Calendar og iCloud-kalender",
+      "purpose": "Kalendersynkronisering fra de kalendere, du vælger.",
+      "location": "USA og EU",
+      "basis": "Din egen aftale med Google eller Apple",
+      "when": "Du forbinder din kalender"
+    },
+    "messagebird": {
+      "name": "MessageBird B.V. (Nederlandene)",
+      "purpose": "Sender engangskoder på SMS til dit telefonnummer.",
+      "location": "Nederlandene",
+      "basis": "EU, intet tredjelandsgrundlag nødvendigt",
+      "when": "Du bruger login med telefonnummer"
+    },
+    "expo": {
+      "name": "650 Industries, Inc. / Expo (USA)",
+      "purpose": "Push-notifikationer til mobilappen, sendt videre via Apple eller Google.",
+      "location": "USA",
+      "basis": "EU-U.S. Data Privacy Framework",
+      "when": "Du slår notifikationer til i mobilappen"
+    },
+    "ai": {
+      "name": "OpenAI, Anthropic, Ordbogen (OdinCore) eller andet AI-endpoint",
+      "purpose": "AI-funktioner som forslag og estimater. TimeTrack har ingen fælles AI-nøgle slået til.",
+      "location": "Typisk USA. Ordbogen: Danmark",
+      "basis": "Din egen aftale med udbyderen",
+      "when": "Du indsætter din egen nøgle"
+    },
+    "webhooks": {
+      "name": "Slack, Microsoft Teams, Discord (webhooks)",
+      "purpose": "Notifikationer til dine egne kanaler. Adresserne gemmes krypteret.",
+      "location": "Afhænger af udbyderen",
+      "basis": "Din egen aftale med udbyderen",
+      "when": "Du opretter en webhook"
+    }
+  },
+  "trust": {
+    "usProcessors": "Mail og interne driftsbeskeder går gennem amerikanske virksomheder, og annoncer måles med Google. De står alle nedenfor med land og grundlag."
+  },
+  "deletion": {
+    "gdpr": "Du kan selv slette din konto. Er du alene i din organisation, slettes alt med det samme, også fakturaer og tidsregistreringer. Er du med i et team, bliver det, du har registreret, hos teamet uden dit navn. Hent dine data først: de kan ikke hentes bagefter.",
+    "backup": "Slettede data forsvinder fra vores backup senest 30 dage efter.",
+    "bookkeeping": "Skal du selv gemme fakturaer og timer i 5 år efter bogføringsloven, så hent dem, før du sletter kontoen. TimeTrack gemmer dem ikke for dig.",
+    "own": "Vi gemmer vores egne bilag for det, du har betalt til os, i 5 år efter bogføringsloven. Har du købt en livstidslicens til desktop-appen, gemmer vi købsmailen på licensen, så den bliver ved med at virke.",
+    "privacy": "Vi gemmer dine data, så længe du har en konto. Når du sletter kontoen, slettes dine data i databasen med det samme. Er du med i et team, bliver det, du har registreret, hos teamet uden dit navn.",
+    "bookkeepingLabel": "Bogføringsbilag:",
+    "backupLabel": "Backup:",
+    "aiLogLabel": "AI-log:",
+    "aiLog": "90 dage. Derefter lægges den sammen til daglige tal for AI-funktion, udbyder, model, status, antal kald, tokens og svartid. Tallene kan ikke føres tilbage til dig eller din organisation, og selve loggen slettes."
+  },
+  "claims": {
+    "auditFeature": "Log over rettelser og sletninger af tid, godkendelser, fravær, medlemmer og indstillinger: hvem, hvornår og hvad.",
+    "approvals": "Ledere godkender timesedler og fravær. Rettelser og godkendelser kan ses i hændelsesloggen.",
+    "lovkravLog": "Hændelseslog over rettelser og sletninger"
+  }
+}

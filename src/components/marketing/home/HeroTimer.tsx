@@ -1,8 +1,8 @@
 "use client";
 
 import { Play, Square } from "lucide-react";
-import Link from "next/link";
 import { useEffect, useState } from "react";
+import { CampaignLink } from "@/components/marketing/CampaignLink";
 import { appLinkHref } from "@/lib/config";
 import { formatClock } from "@/lib/timer/format-clock";
 import { trackVisit } from "@/lib/umami-events";
@@ -220,13 +220,13 @@ export function HeroTimer() {
           <div className="border-t border-tt-streg bg-tt-flade px-5 py-3 text-sm text-tt-graa">
             Timerne her bliver i denne browser og flytter ikke med over i en
             konto.{" "}
-            <Link
+            <CampaignLink
               href={appLinkHref("/register")}
               className="font-medium text-tt-gran underline underline-offset-2"
               data-signup-location="hero_timer"
             >
               Opret en konto
-            </Link>
+            </CampaignLink>
             , så registrerer du fremover på telefonen, i browseren og på
             computeren.
           </div>

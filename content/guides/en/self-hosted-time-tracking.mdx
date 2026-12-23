@@ -1,0 +1,143 @@
+---
+title: "Self-hosted time tracking in 2027: options and setup"
+description: "Compare self-hosted time trackers (Kimai, solidtime, TimeTagger, TimeWren and Traggo), see what hosting costs you in time, and get a setup checklist."
+date: "2026-12-18"
+updated: "2026-12-20"
+related: "billable-hours-tracker, track-time-with-ai-agents"
+---
+
+Who restores your time entries if the server fails on invoice day? That question matters more than how quickly you can start a container. This guide compares five open-source trackers and walks through setup, backups and maintenance.
+
+I build TimeWren at Mahope in Denmark. You can [run the AGPL code](https://github.com/timewren/timewren) on your own server for free with every feature. If you prefer EU hosting, TimeWren Cloud uses a Hetzner database in Nuremberg and stores files and backups in Helsinki.
+
+## Why self-host a time tracker at all
+
+The reasons I hear, roughly in order of how often:
+
+- **Data location and client confidentiality.** Time entries contain client names, project names and descriptions of the work. Some clients, and some countries' rules, make it easier if that data is on your server.
+- **Cost at scale.** Hosted trackers charge per user per month. For a team of ten that is a real line in the budget, while a small VPS costs a few euros.
+- **Longevity.** A tool you run cannot be shut down, pivoted or repriced. You can pin a version for years.
+- **Integration freedom.** With the database and API under your control, you can connect it to anything.
+
+And the reasons not to:
+
+- You become the sysadmin: updates, backups, certificates, monitoring.
+- If it is down on invoice day, it is your problem.
+- For one person with simple needs, a hosted free plan costs you nothing and carries no maintenance.
+
+If you only need a timer and a weekly export, you probably do not need to self-host. If you need to bill prepaid hours, keep data in-house, or give clients access, it starts to make sense.
+
+## The options
+
+The facts below were checked against each project's own GitHub repository on 18 December 2026. Versions and activity change, so check the repository before you commit.
+
+| Tool | Licence | Stack | Latest release | Status |
+| --- | --- | --- | --- | --- |
+| Kimai | AGPL-3.0 | PHP, MariaDB or MySQL | 2.76.0 (17 Dec 2026) | Active |
+| solidtime | AGPL-3.0 | PHP (Laravel) | v0.25.0 (17 Dec 2026) | Active, pre-1.0 |
+| TimeTagger | GPL-3.0 | Python, SQLite | v26.1.3 (2 Feb 2026) | Active |
+| TimeWren | AGPL-3.0 | Next.js, PostgreSQL | See [releases](https://github.com/timewren/timewren/releases) | Active |
+| Traggo | GPL-3.0 | Go | v0.8.3 (1 Mar 2026) | Archived, no longer maintained |
+
+### Kimai
+
+Kimai is the veteran. Its README describes a web-based, multi-user application with timesheets, reports, invoicing, a JSON API, user, customer and project specific rates, time and money budgets and more than 30 translations. It runs on PHP with MariaDB (10.6 or newer) or MySQL (8.4 or newer), there are Docker images, and a hosted cloud version exists if you change your mind.
+
+Its extension model is a plugin store with both free and paid plugins. That is a legitimate way to fund the project, but it means that some extra capabilities can be separate purchases. Read the store before you decide that Kimai is "free".
+
+**Good for:** teams and agencies that want a mature, configurable tracker with a large community, and are comfortable with PHP hosting.
+
+### solidtime
+
+solidtime calls itself a modern open-source time tracker for freelancers and agencies. It supports billable rates at the project, project member, organization member and organization level, and the repository points to self-hosting guides and an examples repository. A hosted cloud is available. It is AGPL-licensed.
+
+The version number is the thing to notice: v0.25.0 is pre-1.0, so expect change. That is not a criticism, only a fact about where the project is, but pin your version and read release notes before upgrading.
+
+**Good for:** freelancers and small agencies that want a clean, current interface and do not mind a young product.
+
+### TimeTagger
+
+TimeTagger takes a deliberately small approach: you tag your time, and it gives you an interactive interface and reports in PDF and CSV. It stores data in SQLite and ships a Docker image via the GitHub container registry. It is GPL-licensed and has a hosted version.
+
+The simplicity is the point. If your needs are "start, stop, tag, report", it is among the lightest things you can run. It focuses on tracking and reporting rather than on clients and invoices.
+
+**Good for:** individuals who want a fast, minimal tracker with almost nothing to maintain.
+
+### Traggo
+
+Traggo is a tag-based tracker written in Go: there are no tasks, only tagged time spans. It is now archived, and its README states that it is no longer maintained. The last release, v0.8.3, is from 1 March 2026.
+
+An archived project can keep working for a long time, but you will get no security fixes. I would not start a new setup on it today, and if you run it already, plan a migration on your own schedule rather than in a hurry.
+
+**Good for:** nothing new. Existing users should plan their exit.
+
+### TimeWren (my own product)
+
+TimeWren is AGPL-licensed and built around prepaid hours: a client buys a block of hours, time you track is deducted from the balance, and alerts go out when it runs low. It also covers clients, projects, tasks and invoicing, with a REST API and an MCP server for AI assistants. It runs as one Docker image with PostgreSQL and a small cron container, and a one-line installer sets it up.
+
+TimeWren Cloud and a self-hosted instance run the same code. Cloud sells operations (hosting, updates, backups, mail delivery), and there are no features locked to Cloud. The honest costs of self-hosting it are the ones in this guide: you run the updates and backups, and you supply your own mail provider and integration keys, or those features stay off.
+
+**Good for:** freelancers and small teams that sell hours in advance and want the whole thing on their own server.
+
+## How to choose
+
+Skip the feature matrix and answer four questions.
+
+1. **Do you sell prepaid hours or retainers?** If yes, check how each tool handles the balance, expiry and alerts. Most trackers have no concept of it, and you end up in a spreadsheet next to the tool.
+2. **Which database do you already run?** If you have PostgreSQL, TimeWren fits. If you run MariaDB for other apps, Kimai fits. If you want no database server at all, TimeTagger's SQLite fits.
+3. **How much change can you tolerate?** Kimai is the most settled. solidtime is pre-1.0. Choose accordingly.
+4. **Who else needs access?** Clients who should see a balance, a team that needs roles, an accountant who needs exports. Roles and portals differ widely, so test with a real second user.
+
+## Setup checklist, whichever you pick
+
+This is what a sensible self-hosted setup looks like. None of it is exotic, and all of it is the part people skip.
+
+**Before you install**
+
+- A small VPS or a spare machine. Two vCPUs and 2 GB of RAM is enough for a small team on most of these. TimeWren's docs ask for 2 vCPU, 2 GB RAM and 10 GB of disk, with 4 GB of RAM more comfortable.
+- A domain name and a way to serve HTTPS. A reverse proxy such as Caddy handles certificates for you.
+- Docker and Docker Compose, if the project ships containers.
+
+**During install**
+
+- Create the admin account immediately, before the instance is reachable by anyone else.
+- Set the public URL correctly. Wrong URLs break emails, OAuth callbacks and API clients.
+- Configure outbound email early. Invitations, password resets and alerts all depend on it.
+
+**After install, before you rely on it**
+
+- **Back up the database and the file volume.** Test a restore at least once. A backup you have never restored is a hope, not a backup.
+- **Keep the secrets safe.** Encryption keys and `.env` files must be in your backup, or connected integrations will not decrypt after a restore.
+- **Pin the version and write down the upgrade steps.** Read release notes before every upgrade. Upgrade on a quiet day, after a backup.
+- **Monitor it.** Even a free uptime check that pings the login page and mails you is enough.
+- **Plan for yourself.** Write down where the server is and how to get in, so that someone else could restore it if you are unavailable.
+
+For TimeWren specifically, the [one-line install](/docs/install/quick) creates the secrets and starts the stack, and the [backup and restore](/docs/operations/backup-restore) and [upgrading](/docs/operations/upgrading) pages cover the maintenance side. The [self-hosting page](/self-hosting) lists the requirements.
+
+## What self-hosting really costs
+
+The server is cheap. The time is the cost. A realistic estimate for a small instance is one to two hours for the initial setup, then ten to thirty minutes a month for updates and a glance at the backups, plus an unplanned hour or two once or twice a year. If that is more than you would spend, a managed service is cheaper once you count your own hours.
+
+That is also why a hosted option from the same project is useful. With TimeWren you can start on <ProductLink href="/pricing">TimeWren Cloud</ProductLink>, which has a free plan, and move to your own server later or the other way round, because both run the same code.
+
+## FAQ
+
+### Is self-hosted time tracking free?
+
+The software is free in all the tools above, but the server, your time and any paid plugins are not. Kimai in particular has a plugin store with paid items, so check what you need before assuming the cost is zero.
+
+### Which self-hosted time tracker is best for freelancers?
+
+For a freelancer who wants minimal maintenance, TimeTagger is the lightest. For one who wants a modern, full-featured tool, solidtime or Kimai fit. For one who sells prepaid hours, TimeWren is built around it. There is no single best, and the questions above narrow it down quickly.
+
+### Can I move my data between time trackers?
+
+Usually through CSV export and import, with some mapping work. Check that your current tool exports clients, projects, rates and entries, and that the new one imports them. Expect to clean up the data by hand.
+
+### Is it safe to expose a self-hosted tracker to the internet?
+
+It can be, if you serve it over HTTPS, keep it updated, use strong passwords or single sign-on, and enable two-factor authentication where offered. If only you use it, you can also keep it on a private network or a VPN and skip public exposure altogether.
+
+### What happens if the project is abandoned?
+
+You keep running the last version, but without security fixes. That is the situation Traggo users are in now. Prefer tools with an open licence, regular releases and an export function, so you can leave without losing data.

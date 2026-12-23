@@ -25,6 +25,7 @@ export const metadata: Metadata = {
   description:
     "TimeTrack browser extension: start/stop timer direkte i browseren, smart projektforslag baseret på websites, keyboard shortcuts og offline support. Gratis til Chrome.",
   openGraph: {
+    images: ["/opengraph-image"],
     title: "Browser Extension til timetracking | TimeTrack",
     description:
       "TimeTrack browser extension: start/stop timer direkte i browseren, smart projektforslag baseret på websites, keyboard shortcuts og offline support. Gratis til Chrome.",

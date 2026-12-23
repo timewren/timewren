@@ -141,12 +141,10 @@
   "renewed": {
     "subject": "前払いパッケージ「{name}」を更新しました",
     "body": "{client}様\n\n{sender}との前払いパッケージ「{name}」を更新しました。新しい期間と新しい時間をご用意しています。",
-    "portal": "残高はポータルでご確認いただけます: {url}",
-    "signoff": "よろしくお願いいたします。\n{sender}\n\nTimeTrackから送信",
     "fallbackSender": "担当のフリーランス"
   },
   "renewalRequest": {
     "subject": "更新リクエスト: 「{name}」",
-    "body": "{name}様\n\nクライアントがポータルから、前払いパッケージ「{package}」の更新をリクエストしました。\n\nワンクリックで承認: {url}\n\nTimeTrack"
+    "body": "{name}様\n\nクライアントがポータルから、前払いパッケージ「{package}」の更新をリクエストしました。"
   }
 }

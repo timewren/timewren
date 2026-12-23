@@ -70,10 +70,10 @@
       "disableFailed": "Automatische rapporten uitschakelen mislukt"
     },
     "taskUndo": {
-      "restored": "Taak hersteld",
-      "restoreFailed": "Taak herstellen mislukt",
+      "restored": "Taak opnieuw aangemaakt",
+      "restoreFailed": "Taak opnieuw aanmaken mislukt",
       "deleted": "Taak verwijderd",
-      "undo": "Ongedaan maken"
+      "undo": "Opnieuw aanmaken"
     },
     "timerSync": {
       "otherProject": "een ander project",

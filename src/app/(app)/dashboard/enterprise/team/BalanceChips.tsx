@@ -56,7 +56,7 @@ const TONE_CLASS: Record<Tone, string> = {
   negative:
     "border-red-200 bg-red-50 text-red-800 hover:bg-red-100 dark:border-red-800 dark:bg-red-900/20 dark:text-red-300 dark:hover:bg-red-900/30",
   muted:
-    "border-dashed border-gray-200 bg-transparent text-gray-400 hover:bg-gray-50 dark:border-gray-700 dark:text-gray-500 dark:hover:bg-gray-800/60",
+    "border-dashed border-gray-200 bg-transparent text-tt-graa hover:bg-gray-50 dark:border-gray-700 dark:hover:bg-gray-800/60",
 };
 
 type Row = { label: string; value: string; emphasis?: boolean };
@@ -142,9 +142,7 @@ function Chip({
               </div>
             ))}
           </dl>
-          <p className="mt-2 text-[11px] text-gray-400 dark:text-gray-500">
-            {footnote}
-          </p>
+          <p className="mt-2 text-[11px] text-tt-graa">{footnote}</p>
           <Link
             href={`/dashboard/enterprise/employees/${profileId}`}
             className="mt-2 inline-flex items-center gap-1 text-[11px] font-medium text-brand-600 hover:underline dark:text-brand-400"

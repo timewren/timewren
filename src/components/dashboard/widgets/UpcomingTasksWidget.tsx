@@ -17,9 +17,7 @@ export function UpcomingTasksWidget() {
         icon={<CalendarClock className="h-5 w-5 text-tt-graa" />}
       >
         <div className="flex items-center justify-center h-full">
-          <p className="text-sm text-gray-500 dark:text-gray-500">
-            {t("none")}
-          </p>
+          <p className="text-sm text-tt-graa">{t("none")}</p>
         </div>
       </DashboardWidget>
     );
@@ -59,7 +57,7 @@ export function UpcomingTasksWidget() {
                     ?.name ||
                   t("noProject")}
               </p>
-              <p className="text-xs text-gray-500 dark:text-gray-500">
+              <p className="text-xs text-tt-graa">
                 {t("deadline", {
                   date: new Date(task.deadline ?? 0).toLocaleDateString(
                     toIntlLocale(locale),

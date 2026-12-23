@@ -26,10 +26,10 @@ function LegacyHolidayList() {
   const { data } = trpc.enterprise.listHolidays.useQuery({ year });
   const deleteMutation = trpc.enterprise.deleteHoliday.useMutation({
     onSuccess: () => {
-      utils.enterprise.invalidate();
-      utils.dayOff.invalidate();
-      utils.coverage.invalidate();
-      utils.reports.getTeamUtilization.invalidate();
+      void utils.enterprise.invalidate();
+      void utils.dayOff.invalidate();
+      void utils.coverage.invalidate();
+      void utils.reports.getTeamUtilization.invalidate();
       toast.success(t("deleted"));
     },
     onError: (err) => toast.error(err.message || t("deleteFailed")),

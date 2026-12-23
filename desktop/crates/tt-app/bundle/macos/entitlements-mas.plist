@@ -15,10 +15,10 @@
   - network.client: web (synkronisering, login, licens), AI-udbydere, hentning
     af den indbyggede model og lokale AI-servere (Ollama, LM Studio) på
     localhost. Appen lytter ikke på nogen port (ingen network.server).
-  - files.user-selected.read-write: gendannelse af en backup, som brugeren
-    selv vælger i en åbn-dialog.
-  - files.downloads.read-write: eksport (CSV, PDF, backup) lægges i
-    Overførsler som i den fulde udgave (export::export_dir).
+  - files.user-selected.read-write: eksport (CSV, PDF, backup) til den fil,
+    brugeren vælger i gem-dialogen (gem::save), og gendannelse af en backup,
+    som brugeren selv vælger i en åbn-dialog. Ingen adgang til Overførsler
+    eller andre mapper (App Review 2.4.5(i), docs/v1/MAC-APP-STORE.md).
   - personal-information.calendars: Indstillinger → Kalender læser systemets
     kalender (EventKit); brugeren godkender stadig selv (TCC).
   Ingen automation.apple-events: App Store-udgaven læser ikke browserens
@@ -31,8 +31,6 @@
   <key>com.apple.security.network.client</key>
   <true/>
   <key>com.apple.security.files.user-selected.read-write</key>
-  <true/>
-  <key>com.apple.security.files.downloads.read-write</key>
   <true/>
   <key>com.apple.security.personal-information.calendars</key>
   <true/>

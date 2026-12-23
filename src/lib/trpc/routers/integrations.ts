@@ -5,13 +5,16 @@ import {
   eq,
   gt,
   inArray,
-  isNotNull,
+  isNull,
+  lt,
   ne,
   or,
   sql,
 } from "drizzle-orm";
 import { z } from "zod";
 import { tr } from "@/i18n/server-text";
+import { syncT } from "@/i18n/sync-text";
+import { resolvePrimaryOrgId } from "@/lib/auth/active-org";
 import {
   convertClipsToHours,
   convertTimeToDecimal,
@@ -29,7 +32,6 @@ import {
   emailIntegrations,
   integrationSyncLogs,
   invoices,
-  members,
   outgoingWebhooks,
   prepaidPackages,
   prepaidUsage,
@@ -56,6 +58,11 @@ import {
   convertToBillyContact,
 } from "@/lib/integrations/billy";
 import {
+  CONNECTION_OPERATION,
+  connectionsNeedingAction,
+  recordConnectionState,
+} from "@/lib/integrations/connection-state";
+import {
   type CvrLookupErrorKind,
   isCvrLookupError,
   lookupCVR,
@@ -65,9 +72,11 @@ import {
 import {
   convertToDineroContact,
   DineroIntegration,
+  type DineroInvoice,
   type DineroProductLine,
 } from "@/lib/integrations/dinero";
 import {
+  DineroUnavailableError,
   disconnectDinero,
   forceRefreshDineroToken,
   getValidDineroToken,
@@ -75,13 +84,15 @@ import {
 } from "@/lib/integrations/dinero-oauth";
 import {
   convertToEconomicCustomer,
-  createInvoiceLinesFromTimeEntries,
   EconomicIntegration,
   type EconomicInvoiceLine,
 } from "@/lib/integrations/economic";
 import { disconnectEconomic } from "@/lib/integrations/economic-grant";
 import { buildInvoicePdfProps } from "@/lib/invoice-pdf";
+import { isDraftInvoiceNumber } from "@/lib/invoices/draft-number";
+import { findBookedEconomicInvoice } from "@/lib/invoices/economic-status";
 import { markInvoicePaid } from "@/lib/invoices/mark-paid";
+import { invoicePdfTotals } from "@/lib/invoices/pdf-totals";
 import {
   findUncertainProviderEmail,
   getProviderEmailState,
@@ -91,44 +102,40 @@ import {
   sendProviderInvoiceEmail,
 } from "@/lib/invoices/provider-export-state";
 import {
+  fillLineTemplate,
+  providerInvoiceLines,
+} from "@/lib/invoices/provider-lines";
+import {
   invoiceSendReview,
   matchesInvoiceReview,
   type ReviewedInvoice,
   reviewedInvoiceSchema,
 } from "@/lib/invoices/send-review";
+import {
+  hadUncertainExport,
+  mayHaveSucceeded,
+  sameNetAmount,
+} from "@/lib/invoices/uncertain-export";
 import { isPrepaidExpired } from "@/lib/prepaid/expiry";
 import {
+  copenhagenToday,
+  entryDateFromStr,
   localDateToEntryDate,
   localWallClockAsCopenhagen,
 } from "@/lib/time/copenhagen";
 import { decrypt } from "@/lib/utils/encryption";
 import { rateLimiter, userRateLimitKey } from "@/lib/utils/rate-limiter";
+import { createRunSlots, RunSlotTimeoutError } from "@/lib/utils/run-slots";
 import { badRequest, conflict, notFound } from "../errors";
 import {
+  moduleWriteNoSubProcedure,
+  moduleWriteProcedure,
   orgAdminProcedure,
   protectedProcedure,
   router,
   subscribedProcedure,
 } from "../trpc";
-import { assertClientAccess } from "./clientAccess";
-
-/**
- * Format decimal hours as readable Danish string: "1 t, 24 min, 30 sek"
- * Omits zero-value parts (e.g. "2 t" instead of "2 t, 0 min, 0 sek")
- */
-function formatHoursReadable(hours: number): string {
-  const totalSeconds = Math.round(hours * 3600);
-  const h = Math.floor(totalSeconds / 3600);
-  const m = Math.floor((totalSeconds % 3600) / 60);
-  const s = totalSeconds % 60;
-
-  const parts: string[] = [];
-  if (h > 0) parts.push(`${h} t`);
-  if (m > 0) parts.push(`${m} min`);
-  if (s > 0) parts.push(`${s} sek`);
-
-  return parts.length > 0 ? parts.join(", ") : "0 min";
-}
+import { accessibleClientsFilter, assertClientAccess } from "./clientAccess";
 
 // Helper to log sync operations
 async function logSync(
@@ -147,16 +154,13 @@ async function logSync(
 ) {
   // Stempl org (#169): uden denne var org-rollup af sync-logs umulig —
   // resolves fra membership så de 13 call sites ikke skal ændres.
-  const membership =
+  const organizationId =
     invoiceOrganizationId === undefined
-      ? await db.query.members.findFirst({
-          where: eq(members.userId, userId),
-          columns: { organizationId: true },
-        })
-      : { organizationId: invoiceOrganizationId };
+      ? await resolvePrimaryOrgId({ db, userId })
+      : invoiceOrganizationId;
   await db.insert(integrationSyncLogs).values({
     userId,
-    organizationId: membership?.organizationId ?? null,
+    organizationId,
     integrationType,
     operation,
     status,
@@ -215,7 +219,13 @@ async function getDineroClient(
   // OAuth flow: has refresh token
   if (user?.dineroRefreshToken) {
     // @ts-expect-error - db type mismatch between drizzle versions
-    const token = await getValidDineroToken(db, userId);
+    const token = await getValidDineroToken(db, userId).catch((error) => {
+      // Ikke en udløbet forbindelse: brugeren skal bare prøve igen.
+      if (error instanceof DineroUnavailableError) {
+        throw badRequest(error.message);
+      }
+      throw error;
+    });
     if (!token) {
       throw badRequest(await tr("serverErrors", "integrations.dinero.expired"));
     }
@@ -354,8 +364,11 @@ function toCvrTrpcError(error: unknown): unknown {
 
 type InvoiceExportDb = typeof DbClient;
 
+/** An export holds its connection while the provider answers, so only a few may. */
+const withExportSlot = createRunSlots(4, { maxWaitMs: 60_000 });
+
 /**
- * Runs one Billy/Dinero export of an invoice on its own reserved connection,
+ * Runs one accounting export of an invoice on its own reserved connection,
  * serialized by a session advisory lock: a second export of the same invoice
  * fails at once instead of waiting, so a double click or a retry cannot
  * create or send twice. The connection runs in autocommit, so the provider
@@ -369,39 +382,47 @@ async function withInvoiceExportLock<T>(
   orgId: string | null,
   fn: (db: InvoiceExportDb) => Promise<T>,
 ): Promise<T> {
-  return withReservedConnection(async (db) => {
-    const key = `invoice-export:${invoiceId.toLowerCase()}`;
-    const [lock] = await db.execute<{ acquired: boolean }>(
-      sql`SELECT pg_try_advisory_lock(hashtextextended(${key}, 0)) AS acquired`,
-    );
-    if (!lock?.acquired) {
-      throw conflict(await tr("serverErrors", "invoices.exportInProgress"));
-    }
-    try {
-      const invoice = await db.query.invoices.findFirst({
-        columns: { clientId: true },
-        where: and(
-          eq(invoices.id, invoiceId),
-          orgId
-            ? eq(invoices.organizationId, orgId)
-            : eq(invoices.userId, userId),
-          ne(invoices.status, "deleted"),
-        ),
-      });
-      if (!invoice) {
-        throw notFound(await tr("serverErrors", "common.invoiceNotFound"));
+  return withExportSlot(() =>
+    withReservedConnection(async (db) => {
+      const key = `invoice-export:${invoiceId.toLowerCase()}`;
+      const [lock] = await db.execute<{ acquired: boolean }>(
+        sql`SELECT pg_try_advisory_lock(hashtextextended(${key}, 0)) AS acquired`,
+      );
+      if (!lock?.acquired) {
+        throw conflict(await tr("serverErrors", "invoices.exportInProgress"));
       }
-      await assertClientAccess(db, userId, orgId, invoice.clientId);
-      return await fn(db);
-    } finally {
-      // An unlock that fails on a broken connection is harmless: postgres.js
-      // closes the connection, and Postgres drops the lock with it.
-      await db
-        .execute(sql`SELECT pg_advisory_unlock(hashtextextended(${key}, 0))`)
-        .catch((error) => {
-          console.error("[Invoice export] advisory unlock failed:", error);
+      try {
+        const invoice = await db.query.invoices.findFirst({
+          columns: { clientId: true },
+          where: and(
+            eq(invoices.id, invoiceId),
+            orgId
+              ? eq(invoices.organizationId, orgId)
+              : eq(invoices.userId, userId),
+            ne(invoices.status, "deleted"),
+          ),
         });
-    }
+        if (!invoice) {
+          throw notFound(await tr("serverErrors", "common.invoiceNotFound"));
+        }
+        await assertClientAccess(db, userId, orgId, invoice.clientId);
+        return await fn(db);
+      } finally {
+        // An unlock that fails on a broken connection is harmless: postgres.js
+        // closes the connection, and Postgres drops the lock with it.
+        await db
+          .execute(sql`SELECT pg_advisory_unlock(hashtextextended(${key}, 0))`)
+          .catch((error) => {
+            console.error("[Invoice export] advisory unlock failed:", error);
+          });
+      }
+    }),
+  ).catch(async (error) => {
+    if (!(error instanceof RunSlotTimeoutError)) throw error;
+    throw new TRPCError({
+      code: "TOO_MANY_REQUESTS",
+      message: await tr("serverErrors", "invoices.exportQueueBusy"),
+    });
   });
 }
 
@@ -416,16 +437,8 @@ async function assertProviderEmailCanSend(
   invoice: ProviderLogInvoice & {
     billyInvoiceId: string | null;
     dineroInvoiceGuid: string | null;
-    vatTreatment: string | null;
   },
 ) {
-  // Billy and Dinero add VAT from their own product settings, while the
-  // PDF and the send review show 0 % for reverse charge and export
-  // (#1359). Sending would mail the client another total than the one
-  // the user confirmed, so only a provider draft is allowed.
-  if (parseVatTreatment(invoice.vatTreatment) !== "standard") {
-    throw badRequest(await tr("serverErrors", "invoices.providerZeroVat"));
-  }
   if (await findUncertainProviderEmail(db, invoice)) {
     throw conflict(await tr("serverErrors", "invoices.providerEmailUncertain"));
   }
@@ -439,6 +452,66 @@ async function assertProviderEmailCanSend(
         "serverErrors",
         `integrations.${provider}.invoiceAlreadyExported`,
       ),
+    );
+  }
+}
+
+/** The one unlinked Billy draft that matches the invoice being exported. */
+async function findEarlierBillyDraft(
+  db: Pick<typeof DbClient, "query">,
+  billy: BillyIntegration,
+  wanted: {
+    contactId: string;
+    entryDate: string;
+    lines: { quantity: number; unitPrice: number }[];
+  },
+) {
+  const drafts = (
+    await billy.getInvoices({
+      contactId: wanted.contactId,
+      state: "draft",
+      minEntryDate: wanted.entryDate,
+      maxEntryDate: wanted.entryDate,
+    })
+  ).filter(
+    (draft) =>
+      draft.id &&
+      draft.state === "draft" &&
+      draft.contactId === wanted.contactId &&
+      draft.entryDate === wanted.entryDate &&
+      sameNetAmount(
+        wanted.lines.map((l) => ({ quantity: l.quantity, price: l.unitPrice })),
+        draft.amount,
+      ),
+  );
+  if (drafts.length === 0) return null;
+  const linked = await db.query.invoices.findMany({
+    where: inArray(
+      invoices.billyInvoiceId,
+      drafts.map((draft) => draft.id as string),
+    ),
+    columns: { billyInvoiceId: true },
+  });
+  const taken = new Set(linked.map((row) => row.billyInvoiceId));
+  const free = drafts.filter((draft) => !taken.has(draft.id ?? null));
+  if (free.length > 1) {
+    throw conflict(
+      await tr("serverErrors", "integrations.earlierDraftDiffers", {
+        provider: "Billy",
+      }),
+    );
+  }
+  return free[0] ?? null;
+}
+
+/**
+ * Regnskabsprogrammerne har deres egne kreditnotaer. Eksporten laver
+ * almindelige fakturaer, så en kreditnota ville havne som en negativ faktura.
+ */
+async function assertNotCreditNote(invoice: { kind: string | null }) {
+  if (invoice.kind === "credit_note") {
+    throw badRequest(
+      await tr("serverErrors", "integrations.creditNoteNotExportable"),
     );
   }
 }
@@ -462,6 +535,29 @@ async function assertProviderSendReview(
   ) {
     throw conflict(await tr("serverErrors", "invoices.sendReviewChanged"));
   }
+}
+
+/**
+ * The invoice's totals and currency as its PDF shows them. Refuses an invoice
+ * the accounting systems would book with another VAT than the PDF: they add
+ * VAT from their own product and customer settings, not from what we send
+ * (#1359), so reverse charge, export and other rates than 25 % cannot be
+ * exported, not even as a draft.
+ */
+async function loadExportTotals(
+  db: InvoiceExportDb,
+  scope: { invoiceId: string; userId: string; orgId: string | null },
+) {
+  const data = await buildInvoicePdfProps({ ...scope, db });
+  if (!data) throw notFound(await tr("serverErrors", "common.invoiceNotFound"));
+  const totals = invoicePdfTotals(data.pdfProps);
+  if (
+    parseVatTreatment(data.invoice.vatTreatment) !== "standard" ||
+    (totals.showVat && totals.vatRate !== 25)
+  ) {
+    throw badRequest(await tr("serverErrors", "invoices.providerVat"));
+  }
+  return totals;
 }
 
 export const integrationsRouter = router({
@@ -552,6 +648,9 @@ export const integrationsRouter = router({
       }
       const billy = new BillyIntegration(apiKey);
       const connected = await billy.testConnection();
+      if (connected) {
+        await recordConnectionState(ctx.db, userId, "billy", true);
+      }
 
       return {
         connected,
@@ -591,6 +690,9 @@ export const integrationsRouter = router({
     try {
       const dinero = await getDineroClient(ctx.db, userId);
       const connected = await dinero.testConnection();
+      if (connected) {
+        await recordConnectionState(ctx.db, userId, "dinero", true);
+      }
 
       return {
         connected,
@@ -675,14 +777,7 @@ export const integrationsRouter = router({
     const userId = ctx.session.user.id;
 
     const dinero = await getDineroClient(ctx.db, userId);
-    // Paginate through all Dinero contacts (Dinero caps pageSize at 1000).
-    const allContacts = [] as Awaited<ReturnType<typeof dinero.getContacts>>;
-    const pageSize = 100;
-    for (let page = 0; page < 50; page++) {
-      const chunk = await dinero.getContacts(page, pageSize);
-      allContacts.push(...chunk);
-      if (chunk.length < pageSize) break;
-    }
+    const allContacts = await dinero.getAllContacts();
 
     const existingClients = await ctx.db.query.clients.findMany({
       where: ctx.orgId
@@ -721,7 +816,7 @@ export const integrationsRouter = router({
   }),
 
   // Sync Billy contacts to TimeTrack
-  syncBillyToTimeTrack: protectedProcedure
+  syncBillyToTimeTrack: moduleWriteNoSubProcedure("clients")
     .input(
       z.object({
         contactIds: z.array(z.string()),
@@ -840,7 +935,7 @@ export const integrationsRouter = router({
     }),
 
   // Sync Dinero contacts to TimeTrack
-  syncDineroToTimeTrack: protectedProcedure
+  syncDineroToTimeTrack: moduleWriteNoSubProcedure("clients")
     .input(
       z.object({
         contactIds: z.array(z.string()),
@@ -850,7 +945,7 @@ export const integrationsRouter = router({
       const userId = ctx.session.user.id;
 
       const dinero = await getDineroClient(ctx.db, userId);
-      const allContacts = await dinero.getContacts();
+      const allContacts = await dinero.getAllContacts();
 
       // Filter to only selected contacts
       const selectedContacts = allContacts.filter((c) =>
@@ -911,7 +1006,12 @@ export const integrationsRouter = router({
         }
       }
 
-      return { imported, total: selectedContacts.length };
+      return {
+        imported,
+        total: selectedContacts.length,
+        /** Chosen contacts that Dinero no longer returns. */
+        notFound: input.contactIds.length - selectedContacts.length,
+      };
     }),
 
   // Get Billy accounts (for account mapping)
@@ -1121,7 +1221,7 @@ export const integrationsRouter = router({
     }),
 
   // Export client to Billy
-  exportClientToBilly: protectedProcedure
+  exportClientToBilly: moduleWriteNoSubProcedure("clients")
     .input(
       z.object({
         clientId: z.string().uuid(),
@@ -1240,7 +1340,7 @@ export const integrationsRouter = router({
     }),
 
   // Export invoice to Billy
-  exportInvoiceToBilly: protectedProcedure
+  exportInvoiceToBilly: moduleWriteNoSubProcedure("invoices")
     .input(
       z.object({
         invoiceId: z.string().uuid(),
@@ -1299,6 +1399,7 @@ export const integrationsRouter = router({
         ),
         with: {
           client: true,
+          lines: true,
           timeEntries: {
             with: {
               project: true,
@@ -1311,6 +1412,7 @@ export const integrationsRouter = router({
       if (!invoice) {
         throw notFound(await tr("serverErrors", "common.invoiceNotFound"));
       }
+      await assertNotCreditNote(invoice);
 
       if (invoice.billyInvoiceId) {
         throw new TRPCError({
@@ -1331,6 +1433,11 @@ export const integrationsRouter = router({
           await tr("serverErrors", "integrations.invoiceMissingClient"),
         );
       }
+      const totals = await loadExportTotals(db, {
+        invoiceId: invoice.id,
+        userId,
+        orgId: ctx.orgId,
+      });
       const recipient = invoiceClient.email?.trim() ?? "";
       if (
         input.expectedRecipient !== undefined &&
@@ -1411,6 +1518,17 @@ export const integrationsRouter = router({
           console.warn("[Billy Export] Client updated in DB");
         }
 
+        // Billy mails to a contact person. Without one with the confirmed
+        // address, stop before anything is created or approved.
+        const contactPerson = sendsEmail
+          ? await billy.findContactPersonByEmail(billyContactId, recipient)
+          : null;
+        if (sendsEmail && !contactPerson?.id) {
+          throw badRequest(
+            await tr("serverErrors", "integrations.billy.noContactPerson"),
+          );
+        }
+
         // Get product IDs for invoice lines (Billy requires productId per line)
         let defaultProductId = input.productId || user?.billyDefaultProductId;
         if (!defaultProductId) {
@@ -1440,117 +1558,22 @@ export const integrationsRouter = router({
           klippekortProductId,
         );
 
-        const resolveProductId = (entry?: {
-          prepaidPackageId?: string | null;
-        }): string => {
-          if (entry?.prepaidPackageId) return klippekortProductId;
-          return defaultProductId;
-        };
-
-        // Helper function to format line description using template
-        const formatLineDescription = (
-          template: string,
-          entry: (typeof invoice.timeEntries)[0],
-          clientName: string,
-        ): string => {
-          const hours = Number.parseFloat(entry.hours);
-          const hoursReadable = formatHoursReadable(hours);
-          const hoursHHMM = `${Math.floor(hours).toString().padStart(2, "0")}:${Math.round(
-            (hours % 1) * 60,
-          )
-            .toString()
-            .padStart(2, "0")}`;
-          const dateFormatted = new Date(entry.date).toLocaleDateString(
-            "da-DK",
-            { timeZone: "Europe/Copenhagen" },
-          );
-
-          return template
-            .replace(/\{\{beskrivelse\}\}/g, entry.description || "")
-            .replace(/\{\{dato\}\}/g, dateFormatted)
-            .replace(/\{\{tidsforbrug\}\}/g, hoursReadable)
-            .replace(/\{\{tid\}\}/g, hoursHHMM)
-            .replace(/\{\{projekt\}\}/g, entry.project?.name || "")
-            .replace(/\{\{klient\}\}/g, clientName)
-            .replace(/\{\{detaljer\}\}/g, entry.notes || "")
-            .trim();
-        };
-
-        // Build invoice lines from time entries
-        // Note: Billy handles VAT via organization settings, not per line
-        console.warn(
-          "[Billy Export] Building invoice lines from",
-          invoice.timeEntries.length,
-          "time entries",
-        );
-        console.warn(
-          "[Billy Export] Line type:",
-          input.lineType,
-          "Template:",
-          input.lineTemplate,
-        );
-
-        let lines: {
-          productId: string;
-          description: string;
-          quantity: number;
-          unitPrice: number;
-        }[] = [];
-
-        if (invoice.timeEntries.length === 0) {
-          // No time entries - create a single line with total amount
-          console.warn("[Billy Export] No time entries, creating single line");
-          lines.push({
-            productId: resolveProductId(),
-            description: invoice.notes || "Konsulentarbejde",
-            quantity: 1,
-            unitPrice: Number.parseFloat(invoice.amount),
-          });
-        } else if (input.lineType === "combined") {
-          // Combined: all entries in one line
-          const totalHours = invoice.timeEntries.reduce(
-            (sum, entry) => sum + Number.parseFloat(entry.hours),
-            0,
-          );
-          const totalAmount = invoice.timeEntries.reduce(
-            (sum, entry) =>
-              sum +
-              Number.parseFloat(entry.hours) *
-                Number.parseFloat(entry.billableRate || "0"),
-            0,
-          );
-          const averageRate = totalHours > 0 ? totalAmount / totalHours : 0;
-
-          // Combine all descriptions
-          const combinedDescription = invoice.timeEntries
-            .map((entry) =>
-              formatLineDescription(
-                input.lineTemplate,
-                entry,
-                invoiceClient.name,
-              ),
-            )
-            .join("\n");
-
-          lines.push({
-            productId: resolveProductId(),
-            description: combinedDescription,
-            quantity: totalHours,
-            unitPrice: averageRate,
-          });
-        } else {
-          // Per entry: one line per time entry (default)
-          lines = invoice.timeEntries.map((entry) => ({
-            productId: resolveProductId(entry),
-            description: formatLineDescription(
+        // Billy adds VAT from its own settings, not per line
+        const lines = providerInvoiceLines(invoice, {
+          lineType: input.lineType,
+          describeEntry: (entry, hours) =>
+            fillLineTemplate(
               input.lineTemplate,
               entry,
+              hours,
               invoiceClient.name,
             ),
-            quantity: Number.parseFloat(entry.hours),
-            unitPrice: Number.parseFloat(entry.billableRate || "0"),
-          }));
-        }
+        }).map((line) => ({
+          productId: line.prepaid ? klippekortProductId : defaultProductId,
+          description: line.description,
+          quantity: line.quantity,
+          unitPrice: line.unitPrice,
+        }));
 
         console.warn(`[Billy Export] ${lines.length} invoice line(s) prepared`);
 
@@ -1570,16 +1593,28 @@ export const integrationsRouter = router({
           "PaymentDays:",
           input.paymentTermsDays,
         );
-        let billyInvoice = await billy.createInvoice({
-          contactId: billyContactId,
-          type: "invoice",
-          state: "draft",
-          currencyId: "DKK",
-          entryDate: toLocalDateStr(entryDate),
-          dueDate: toLocalDateStr(dueDate),
-          lines,
-          contactMessage: input.contactMessage || undefined,
-        });
+        // An earlier attempt may have made the draft without answering us.
+        // Billy stores no reference of ours, so look for a draft for the same
+        // contact and date that no other invoice is linked to.
+        const earlierDraft = (await hadUncertainExport(db, "billy", invoice))
+          ? await findEarlierBillyDraft(db, billy, {
+              contactId: billyContactId,
+              entryDate: toLocalDateStr(entryDate),
+              lines,
+            })
+          : null;
+        let billyInvoice =
+          earlierDraft ??
+          (await billy.createInvoice({
+            contactId: billyContactId,
+            type: "invoice",
+            state: "draft",
+            currencyId: totals.currency,
+            entryDate: toLocalDateStr(entryDate),
+            dueDate: toLocalDateStr(dueDate),
+            lines,
+            contactMessage: input.contactMessage || undefined,
+          }));
         console.warn(`[Billy Export] Invoice created: id=${billyInvoice?.id}`);
 
         if (!billyInvoice?.id) {
@@ -1636,10 +1671,27 @@ export const integrationsRouter = router({
         }
 
         const externalId = billyInvoice.id;
-        const emailSent = shouldSend && Boolean(externalId && recipient);
-        if (emailSent && externalId) {
+        const contactPersonId = contactPerson?.id;
+        const emailSent = shouldSend && Boolean(externalId && contactPersonId);
+        if (emailSent && externalId && contactPersonId) {
+          const number = String(
+            billyInvoice.invoiceNo ?? invoice.invoiceNumber,
+          );
+          const email = {
+            contactPersonId,
+            subject: await tr(
+              "serverErrors",
+              "integrations.billy.emailSubject",
+              { number },
+            ),
+            body:
+              input.contactMessage?.trim() ||
+              (await tr("serverErrors", "integrations.billy.emailBody", {
+                number,
+              })),
+          };
           await sendProviderInvoiceEmail(db, invoice, "billy", externalId, () =>
-            billy.sendInvoice(externalId, recipient),
+            billy.sendInvoice(externalId, email),
           );
           console.warn("[Billy Export] Invoice sent");
         }
@@ -1701,7 +1753,7 @@ export const integrationsRouter = router({
           0,
           1,
           errorMessage,
-          { invoiceId: input.invoiceId },
+          { invoiceId: input.invoiceId, uncertain: mayHaveSucceeded(error) },
           invoice.organizationId,
         );
         if (error instanceof ProviderEmailUncertainError) {
@@ -1709,6 +1761,7 @@ export const integrationsRouter = router({
             await tr("serverErrors", "invoices.providerEmailUncertain"),
           );
         }
+        if (error instanceof TRPCError) throw error;
         // Wrap in a proper Error so tRPC serializes the message correctly
         throw new Error(
           await tr("serverErrors", "integrations.billy.exportFailed", {
@@ -1719,7 +1772,7 @@ export const integrationsRouter = router({
     }),
 
   // Sync Billy invoice status
-  syncBillyInvoiceStatus: protectedProcedure
+  syncBillyInvoiceStatus: moduleWriteNoSubProcedure("invoices")
     .input(
       z.object({
         invoiceId: z.string().uuid(),
@@ -1752,6 +1805,7 @@ export const integrationsRouter = router({
       if (!invoice) {
         throw notFound(await tr("serverErrors", "common.invoiceNotFound"));
       }
+      await assertClientAccess(ctx.db, userId, ctx.orgId, invoice.clientId);
 
       if (!invoice.billyInvoiceId) {
         throw badRequest(
@@ -1804,7 +1858,7 @@ export const integrationsRouter = router({
   }),
 
   // Export client to Dinero
-  exportClientToDinero: protectedProcedure
+  exportClientToDinero: moduleWriteNoSubProcedure("clients")
     .input(
       z.object({
         clientId: z.string().uuid(),
@@ -1833,13 +1887,14 @@ export const integrationsRouter = router({
         // Check if client already exists in Dinero (by CVR if available)
         let dineroContact = client.cvrNumber
           ? await dinero.findContactByVat(client.cvrNumber)
-          : null;
+          : await dinero.findContactByReference(client.id);
 
         if (dineroContact?.contactGuid) {
           // Update existing contact
           dineroContact = await dinero.updateContact(
             dineroContact.contactGuid,
             convertToDineroContact({
+              id: client.id,
               name: client.name,
               email: client.email || undefined,
               phone: client.phone || undefined,
@@ -1853,6 +1908,7 @@ export const integrationsRouter = router({
           // Create new contact
           dineroContact = await dinero.createContact(
             convertToDineroContact({
+              id: client.id,
               name: client.name,
               email: client.email || undefined,
               phone: client.phone || undefined,
@@ -1912,7 +1968,7 @@ export const integrationsRouter = router({
     }),
 
   // Export invoice to Dinero
-  exportInvoiceToDinero: protectedProcedure
+  exportInvoiceToDinero: moduleWriteNoSubProcedure("invoices")
     .input(
       z.object({
         invoiceId: z.string().uuid(),
@@ -1966,6 +2022,7 @@ export const integrationsRouter = router({
         ),
         with: {
           client: true,
+          lines: true,
           timeEntries: {
             with: {
               project: true,
@@ -1978,6 +2035,7 @@ export const integrationsRouter = router({
       if (!invoice) {
         throw notFound(await tr("serverErrors", "common.invoiceNotFound"));
       }
+      await assertNotCreditNote(invoice);
 
       if (invoice.dineroInvoiceGuid) {
         throw new TRPCError({
@@ -1998,6 +2056,11 @@ export const integrationsRouter = router({
           await tr("serverErrors", "integrations.invoiceMissingClient"),
         );
       }
+      const totals = await loadExportTotals(db, {
+        invoiceId: invoice.id,
+        userId,
+        orgId: ctx.orgId,
+      });
       const recipient = invoiceClient.email?.trim() ?? "";
       if (
         input.expectedRecipient !== undefined &&
@@ -2024,6 +2087,7 @@ export const integrationsRouter = router({
 
         if (!dineroContactGuid) {
           const contactData = convertToDineroContact({
+            id: invoiceClient.id,
             name: invoiceClient.name,
             email: invoiceClient.email || undefined,
             phone: invoiceClient.phone || undefined,
@@ -2036,7 +2100,7 @@ export const integrationsRouter = router({
           // Try to find existing contact by CVR first (same fix as Billy)
           let dineroContact = invoiceClient.cvrNumber
             ? await dinero.findContactByVat(invoiceClient.cvrNumber)
-            : null;
+            : await dinero.findContactByReference(invoiceClient.id);
 
           if (dineroContact) {
             // Found existing contact by CVR — use it
@@ -2091,133 +2155,73 @@ export const integrationsRouter = router({
           );
         }
 
-        // Helper function to format line description using template
-        const formatLineDescription = (
-          template: string,
-          entry: (typeof invoice.timeEntries)[0],
-          clientName: string,
-        ): string => {
-          const hours = Number.parseFloat(entry.hours);
-          const hoursReadable = formatHoursReadable(hours);
-          const hoursHHMM = `${Math.floor(hours).toString().padStart(2, "0")}:${Math.round(
-            (hours % 1) * 60,
-          )
-            .toString()
-            .padStart(2, "0")}`;
-          const dateFormatted = new Date(entry.date).toLocaleDateString(
-            "da-DK",
-            { timeZone: "Europe/Copenhagen" },
-          );
-
-          return template
-            .replace(/\{\{beskrivelse\}\}/g, entry.description || "")
-            .replace(/\{\{dato\}\}/g, dateFormatted)
-            .replace(/\{\{tidsforbrug\}\}/g, hoursReadable)
-            .replace(/\{\{tid\}\}/g, hoursHHMM)
-            .replace(/\{\{projekt\}\}/g, entry.project?.name || "")
-            .replace(/\{\{klient\}\}/g, clientName)
-            .replace(/\{\{detaljer\}\}/g, entry.notes || "")
-            .trim();
-        };
-
-        const resolveProductGuid = (entry?: {
-          prepaidPackageId?: string | null;
-        }): string | undefined => {
-          if (!entry) return user?.dineroProductGuidTime ?? undefined;
-          return entry.prepaidPackageId
-            ? (user?.dineroProductGuidKlippekort ?? undefined)
-            : (user?.dineroProductGuidTime ?? undefined);
-        };
-
-        // Build invoice lines from time entries
-        let productLines: DineroProductLine[] = [];
-
-        if (invoice.timeEntries.length === 0) {
-          // No time entries - create a single line with total amount
-          productLines.push({
-            description: invoice.notes || "Konsulentarbejde",
-            quantity: 1,
-            baseAmountValue: Number.parseFloat(invoice.amount),
-            accountNumber,
-            unit: "parts",
-            discount: 0,
-            lineType: "Product",
-            productGuid: resolveProductGuid(),
-          });
-        } else if (input.lineType === "combined") {
-          // Combined: all entries in one line
-          const totalHours = invoice.timeEntries.reduce(
-            (sum, entry) => sum + Number.parseFloat(entry.hours),
-            0,
-          );
-          const totalAmount = invoice.timeEntries.reduce(
-            (sum, entry) =>
-              sum +
-              Number.parseFloat(entry.hours) *
-                Number.parseFloat(entry.billableRate || "0"),
-            0,
-          );
-          const averageRate = totalHours > 0 ? totalAmount / totalHours : 0;
-
-          // Combine all descriptions (capped at 2000 chars for Dinero's field limit)
-          const rawDescription = invoice.timeEntries
-            .map((entry) =>
-              formatLineDescription(
-                input.lineTemplate,
-                entry,
-                invoiceClient.name,
-              ),
-            )
-            .join("\n");
-          const combinedDescription =
-            rawDescription.length > 2000
-              ? `${rawDescription.slice(0, 1997)}...`
-              : rawDescription;
-
-          productLines.push({
-            description: combinedDescription,
-            quantity: totalHours,
-            baseAmountValue: averageRate,
-            accountNumber,
-            unit: "hours",
-            discount: 0,
-            lineType: "Product",
-            productGuid: resolveProductGuid(),
-          });
-        } else {
-          // Per entry: one line per time entry (default)
-          productLines = invoice.timeEntries.map((entry) => ({
-            description: formatLineDescription(
+        const productLines = providerInvoiceLines(invoice, {
+          lineType: input.lineType,
+          describeEntry: (entry, hours) =>
+            fillLineTemplate(
               input.lineTemplate,
               entry,
+              hours,
               invoiceClient.name,
             ),
-            quantity: Number.parseFloat(entry.hours),
-            baseAmountValue: Number.parseFloat(entry.billableRate || "0"),
+        }).map(
+          (line): DineroProductLine => ({
+            // Dinero's field limit is 2000 characters
+            description:
+              line.description.length > 2000
+                ? `${line.description.slice(0, 1997)}...`
+                : line.description,
+            quantity: line.quantity,
+            baseAmountValue: line.unitPrice,
             accountNumber,
-            unit: "hours",
+            unit: line.unit,
             discount: 0,
             lineType: "Product",
-            productGuid: resolveProductGuid(entry),
-          }));
+            productGuid:
+              (line.prepaid
+                ? user?.dineroProductGuidKlippekort
+                : user?.dineroProductGuidTime) ?? undefined,
+          }),
+        );
+
+        // An earlier attempt may have made the draft without answering us.
+        const earlierDraft = (await hadUncertainExport(db, "dinero", invoice))
+          ? await dinero.findDraftByReference(
+              invoice.invoiceNumber,
+              dineroContactGuid,
+            )
+          : null;
+        if (
+          earlierDraft &&
+          !sameNetAmount(
+            productLines.map((l) => ({
+              quantity: l.quantity,
+              price: l.baseAmountValue,
+            })),
+            earlierDraft.totalExclVat,
+          )
+        ) {
+          throw conflict(
+            await tr("serverErrors", "integrations.earlierDraftDiffers", {
+              provider: "Dinero",
+            }),
+          );
         }
 
-        // Calculate due date from payment terms
-        const entryDate = invoice.issueDate;
-        const dueDate = new Date(entryDate);
-        dueDate.setDate(dueDate.getDate() + input.paymentTermsDays);
-
         // Create invoice in Dinero
-        let dineroInvoice = await dinero.createInvoice({
-          contactGuid: dineroContactGuid,
-          currency: "DKK",
-          language: "da-DK",
-          date: toLocalDateStr(invoice.issueDate),
-          paymentDate: toLocalDateStr(dueDate),
-          productLines,
-          externalReference: invoice.invoiceNumber || undefined,
-          comment: input.contactMessage || undefined,
-        });
+        let dineroInvoice: DineroInvoice =
+          earlierDraft ??
+          (await dinero.createInvoice({
+            contactGuid: dineroContactGuid,
+            currency: totals.currency,
+            language: "da-DK",
+            date: toLocalDateStr(invoice.issueDate),
+            paymentConditionType: "Netto",
+            paymentConditionNumberOfDays: input.paymentTermsDays,
+            productLines,
+            externalReference: invoice.invoiceNumber || undefined,
+            comment: input.contactMessage || undefined,
+          }));
 
         // Save external ID immediately — before book/send, so we keep the
         // reference even if those fail or the process dies (the export
@@ -2314,7 +2318,7 @@ export const integrationsRouter = router({
           error instanceof Error
             ? error.message
             : await tr("serverErrors", "common.unknownError"),
-          { invoiceId: input.invoiceId },
+          { invoiceId: input.invoiceId, uncertain: mayHaveSucceeded(error) },
           invoice.organizationId,
         );
         if (error instanceof ProviderEmailUncertainError) {
@@ -2327,7 +2331,7 @@ export const integrationsRouter = router({
     }),
 
   // Sync Dinero invoice status
-  syncDineroInvoiceStatus: protectedProcedure
+  syncDineroInvoiceStatus: moduleWriteNoSubProcedure("invoices")
     .input(
       z.object({
         invoiceId: z.string().uuid(),
@@ -2351,6 +2355,7 @@ export const integrationsRouter = router({
       if (!invoice) {
         throw notFound(await tr("serverErrors", "common.invoiceNotFound"));
       }
+      await assertClientAccess(ctx.db, userId, ctx.orgId, invoice.clientId);
 
       if (!invoice.dineroInvoiceGuid) {
         throw badRequest(
@@ -2372,7 +2377,6 @@ export const integrationsRouter = router({
       return {
         dineroStatus: status.status,
         isPaid: status.isPaid,
-        remainingAmount: status.remainingAmount,
       };
     }),
 
@@ -2409,6 +2413,9 @@ export const integrationsRouter = router({
 
       const economic = new EconomicIntegration(appSecret, agreementGrant);
       const connected = await economic.testConnection();
+      if (connected) {
+        await recordConnectionState(ctx.db, userId, "economic", true);
+      }
 
       return {
         connected,
@@ -2451,7 +2458,7 @@ export const integrationsRouter = router({
     }
 
     const economic = new EconomicIntegration(appSecret, agreementGrant);
-    const result = await economic.getCustomers();
+    const result = { customers: await economic.getAllCustomers() };
 
     const existingClients = await ctx.db.query.clients.findMany({
       where: ctx.orgId
@@ -2495,7 +2502,7 @@ export const integrationsRouter = router({
   }),
 
   // Sync e-conomic customers to TimeTrack
-  syncEconomicToTimeTrack: protectedProcedure
+  syncEconomicToTimeTrack: moduleWriteNoSubProcedure("clients")
     .input(
       z.object({
         customerNumbers: z.array(z.number()),
@@ -2524,10 +2531,10 @@ export const integrationsRouter = router({
       }
 
       const economic = new EconomicIntegration(appSecret, agreementGrant);
-      const result = await economic.getCustomers();
+      const customers = await economic.getAllCustomers();
 
       // Filter to only selected customers
-      const selectedCustomers = result.customers.filter((c) =>
+      const selectedCustomers = customers.filter((c) =>
         input.customerNumbers.includes(c.customerNumber || 0),
       );
 
@@ -2794,7 +2801,7 @@ export const integrationsRouter = router({
     }),
 
   // Export client to e-conomic
-  exportClientToEconomic: protectedProcedure
+  exportClientToEconomic: moduleWriteNoSubProcedure("clients")
     .input(
       z.object({
         clientId: z.string().uuid(),
@@ -2940,7 +2947,7 @@ export const integrationsRouter = router({
     }),
 
   // Export invoice to e-conomic
-  exportInvoiceToEconomic: protectedProcedure
+  exportInvoiceToEconomic: moduleWriteNoSubProcedure("invoices")
     .input(
       z.object({
         invoiceId: z.string().uuid(),
@@ -2951,10 +2958,19 @@ export const integrationsRouter = router({
         lineType: z.enum(["per_entry", "combined"]).optional(),
       }),
     )
+    .use(({ ctx, input, next }) =>
+      withInvoiceExportLock(
+        input.invoiceId,
+        ctx.session.user.id,
+        ctx.orgId,
+        (db) => next({ ctx: { invoiceExportDb: db } }),
+      ),
+    )
     .mutation(async ({ ctx, input }) => {
+      const db = ctx.invoiceExportDb;
       const userId = ctx.session.user.id;
 
-      const user = await ctx.db.query.users.findFirst({
+      const user = await db.query.users.findFirst({
         where: eq(users.id, userId),
       });
 
@@ -2986,7 +3002,7 @@ export const integrationsRouter = router({
         "per_entry";
 
       // Get the invoice with client and time entries — verify ownership to prevent IDOR
-      const invoice = await ctx.db.query.invoices.findFirst({
+      const invoice = await db.query.invoices.findFirst({
         where: and(
           eq(invoices.id, input.invoiceId),
           ctx.orgId
@@ -2995,15 +3011,18 @@ export const integrationsRouter = router({
         ),
         with: {
           client: true,
-          timeEntries: true,
+          lines: true,
+          timeEntries: { with: { project: true } },
         },
       });
 
       if (!invoice) {
         throw notFound(await tr("serverErrors", "common.invoiceNotFound"));
       }
+      await assertClientAccess(ctx.db, userId, ctx.orgId, invoice.clientId);
+      await assertNotCreditNote(invoice);
 
-      if (invoice.economicInvoiceNumber) {
+      if (invoice.economicInvoiceNumber || invoice.economicDraftInvoiceNumber) {
         throw new TRPCError({
           code: "BAD_REQUEST",
           message: await tr(
@@ -3023,11 +3042,30 @@ export const integrationsRouter = router({
         );
       }
 
+      const totals = await loadExportTotals(db, {
+        invoiceId: invoice.id,
+        userId,
+        orgId: ctx.orgId,
+      });
       const economic = new EconomicIntegration(appSecret, agreementGrant);
 
       try {
         // Ensure client exists in e-conomic
         let economicCustomerNumber = invoiceClient.economicCustomerNumber;
+
+        if (!economicCustomerNumber && invoiceClient.cvrNumber) {
+          // Genbrug kunden i e-conomic frem for at oprette en dublet
+          const existing = await economic.findCustomerByCvr(
+            invoiceClient.cvrNumber,
+          );
+          if (existing?.customerNumber) {
+            economicCustomerNumber = existing.customerNumber;
+            await ctx.db
+              .update(clients)
+              .set({ economicCustomerNumber, updatedAt: new Date() })
+              .where(eq(clients.id, invoice.clientId));
+          }
+        }
 
         if (!economicCustomerNumber) {
           // Auto-create client in e-conomic
@@ -3051,65 +3089,56 @@ export const integrationsRouter = router({
           );
           economicCustomerNumber = economicCustomer.customerNumber;
           // Save the customer number back to our DB
-          await ctx.db
+          await db
             .update(clients)
             .set({ economicCustomerNumber, updatedAt: new Date() })
             .where(eq(clients.id, invoiceClient.id));
         }
 
-        // Build invoice lines based on lineType
-        let lines: EconomicInvoiceLine[];
-        if (
-          effectiveLineType === "combined" &&
-          invoice.timeEntries.length > 0
-        ) {
-          const totalHours = invoice.timeEntries.reduce(
-            (sum, e) => sum + Number.parseFloat(e.hours),
-            0,
-          );
-          const totalAmount = Number.parseFloat(invoice.amount);
-          lines = [
-            {
-              lineNumber: 1,
-              description: await tr(
-                "serverErrors",
-                "integrations.economic.consultingLine",
-                { hours: totalHours.toFixed(1) },
-              ),
-              quantity: totalHours,
-              unitNetPrice:
-                totalHours > 0 ? totalAmount / totalHours : totalAmount,
-              product: effectiveProductNumber
-                ? { productNumber: effectiveProductNumber }
-                : undefined,
-            },
-          ];
-        } else {
-          lines = createInvoiceLinesFromTimeEntries(
-            invoice.timeEntries,
-            effectiveProductNumber,
-          );
-        }
-
-        // If no time entries, create a single line with total amount
-        if (lines.length === 0) {
-          lines.push({
-            lineNumber: 1,
-            description: invoice.notes || "Konsulentarbejde",
-            quantity: 1,
-            unitNetPrice: Number.parseFloat(invoice.amount),
+        const totalHours = invoice.timeEntries.length
+          ? await tr("serverErrors", "integrations.economic.consultingLine", {
+              hours: "{hours}",
+            })
+          : "";
+        const lines = providerInvoiceLines(invoice, {
+          lineType: effectiveLineType,
+          describeEntry: (entry, hours) =>
+            entry.description ||
+            syncT("integrations.economic.consultingHours", {
+              hours: hours.toFixed(2),
+            }),
+          describeCombined: (hours) =>
+            totalHours.replace("{hours}", hours.toFixed(1)),
+        }).map(
+          (line, index): EconomicInvoiceLine => ({
+            lineNumber: index + 1,
+            // e-conomic's field limit is 2500 characters
+            description:
+              line.description.length > 2500
+                ? `${line.description.slice(0, 2497)}...`
+                : line.description,
+            quantity: line.quantity,
+            unitNetPrice: line.unitPrice,
             product: effectiveProductNumber
               ? { productNumber: effectiveProductNumber }
               : undefined,
-          });
-        }
+          }),
+        );
+
+        // A draft must carry its recipient and a layout; e-conomic does not
+        // take them from the customer by itself.
+        const customer = await economic.getCustomer(economicCustomerNumber);
+        const layoutNumber =
+          effectiveLayoutNumber ??
+          customer.layout?.layoutNumber ??
+          (await economic.getLayouts())[0]?.layoutNumber;
 
         // Create draft invoice in e-conomic
-        const economicInvoice = await economic.createDraftInvoice({
+        const economicInvoice = await economic.createDraftInvoice(invoice.id, {
           customer: {
             customerNumber: economicCustomerNumber,
           },
-          currency: "DKK",
+          currency: totals.currency,
           date: toLocalDateStr(invoice.issueDate),
           dueDate: invoice.dueDate
             ? toLocalDateStr(invoice.dueDate)
@@ -3117,21 +3146,28 @@ export const integrationsRouter = router({
           paymentTerms: {
             paymentTermsNumber: effectivePaymentTerms,
           },
-          layout: effectiveLayoutNumber
-            ? { layoutNumber: effectiveLayoutNumber }
-            : undefined,
+          recipient: {
+            name: customer.name,
+            address: customer.address,
+            zip: customer.zip,
+            city: customer.city,
+            country: customer.country,
+            vatZone: { vatZoneNumber: customer.vatZone.vatZoneNumber },
+          },
+          layout: layoutNumber ? { layoutNumber } : undefined,
           lines,
-          references: invoice.invoiceNumber
-            ? { other: invoice.invoiceNumber }
-            : undefined,
+          // A placeholder number changes when the invoice is issued.
+          references: isDraftInvoiceNumber(invoice.invoiceNumber)
+            ? undefined
+            : { other: invoice.invoiceNumber },
         });
 
         // Save external ID immediately — before booking, so we keep the reference even if booking fails
         if (economicInvoice.draftInvoiceNumber) {
-          await ctx.db
+          await db
             .update(invoices)
             .set({
-              economicInvoiceNumber: economicInvoice.draftInvoiceNumber,
+              economicDraftInvoiceNumber: economicInvoice.draftInvoiceNumber,
               updatedAt: new Date(),
             })
             .where(eq(invoices.id, input.invoiceId));
@@ -3142,13 +3178,13 @@ export const integrationsRouter = router({
         // Auto-book if requested
         if (input.autoBook && economicInvoice.draftInvoiceNumber) {
           const bookedInvoice = await economic.bookDraftInvoice(
+            invoice.id,
             economicInvoice.draftInvoiceNumber,
           );
           bookedInvoiceNumber = bookedInvoice.bookedInvoiceNumber;
 
-          // Update with booked invoice number (replaces draft number)
           if (bookedInvoiceNumber) {
-            await ctx.db
+            await db
               .update(invoices)
               .set({
                 economicInvoiceNumber: bookedInvoiceNumber,
@@ -3159,7 +3195,7 @@ export const integrationsRouter = router({
         }
 
         await logSync(
-          ctx.db,
+          db,
           userId,
           "economic",
           "export_invoice",
@@ -3187,7 +3223,7 @@ export const integrationsRouter = router({
         };
       } catch (error) {
         await logSync(
-          ctx.db,
+          db,
           userId,
           "economic",
           "export_invoice",
@@ -3204,7 +3240,7 @@ export const integrationsRouter = router({
     }),
 
   // Sync e-conomic invoice status
-  syncEconomicInvoiceStatus: protectedProcedure
+  syncEconomicInvoiceStatus: moduleWriteNoSubProcedure("invoices")
     .input(
       z.object({
         invoiceId: z.string().uuid(),
@@ -3236,25 +3272,44 @@ export const integrationsRouter = router({
             ? eq(invoices.organizationId, ctx.orgId)
             : eq(invoices.userId, userId),
         ),
+        with: { client: { columns: { economicCustomerNumber: true } } },
       });
 
       if (!invoice) {
         throw notFound(await tr("serverErrors", "common.invoiceNotFound"));
       }
+      await assertClientAccess(ctx.db, userId, ctx.orgId, invoice.clientId);
 
-      if (!invoice.economicInvoiceNumber) {
+      if (
+        !invoice.economicInvoiceNumber &&
+        !invoice.economicDraftInvoiceNumber
+      ) {
         throw badRequest(
           await tr("serverErrors", "integrations.economic.invoiceNotExported"),
         );
       }
 
       const economic = new EconomicIntegration(appSecret, agreementGrant);
-      const status = await economic.getInvoiceStatus(
-        invoice.economicInvoiceNumber,
+      const booked = await findBookedEconomicInvoice(
+        economic,
+        invoice,
+        invoice.client?.economicCustomerNumber,
       );
+      if (
+        booked &&
+        booked.bookedInvoiceNumber !== invoice.economicInvoiceNumber
+      ) {
+        await ctx.db
+          .update(invoices)
+          .set({
+            economicInvoiceNumber: booked.bookedInvoiceNumber,
+            updatedAt: new Date(),
+          })
+          .where(eq(invoices.id, invoice.id));
+      }
 
       // Update invoice status if paid
-      if (status.isPaid && invoice.status !== "paid") {
+      if (booked?.isPaid && invoice.status !== "paid") {
         await markInvoicePaid(ctx.db, {
           invoiceId: input.invoiceId,
           paidDate: new Date(),
@@ -3263,8 +3318,9 @@ export const integrationsRouter = router({
       }
 
       return {
-        remainder: status.remainder,
-        isPaid: status.isPaid,
+        /** False while it is a draft in e-conomic, or cannot be identified. */
+        isBooked: !!booked,
+        isPaid: booked?.isPaid ?? false,
       };
     }),
 
@@ -3292,6 +3348,8 @@ export const integrationsRouter = router({
         where: and(
           logScope,
           eq(integrationSyncLogs.integrationType, type),
+          // Loginnets tilstand vises for sig (needsAction).
+          ne(integrationSyncLogs.operation, CONNECTION_OPERATION),
           meaningful,
         ),
         orderBy: (logs, { desc: d }) => [d(logs.createdAt)],
@@ -3313,8 +3371,9 @@ export const integrationsRouter = router({
       webhookRows,
       lastFailedDelivery,
       emailIntegration,
-      calendarConnection,
+      calendars,
       activeApiKeys,
+      needsAction,
     ] = await Promise.all([
       ctx.db.query.users.findFirst({
         where: eq(users.id, userId),
@@ -3323,7 +3382,6 @@ export const integrationsRouter = router({
           dineroApiKey: true,
           dineroOrganizationId: true,
           dineroRefreshToken: true,
-          dineroTokenExpiry: true,
           economicAppSecretToken: true,
           economicAgreementGrantToken: true,
         },
@@ -3374,16 +3432,18 @@ export const integrationsRouter = router({
           consecutiveSyncFailures: true,
         },
       }),
-      ctx.db.query.calendarConnections.findFirst({
+      // Google, Outlook og iCloud; underkalendere deler forælderens login.
+      ctx.db.query.calendarConnections.findMany({
         where: and(
           eq(calendarConnections.userId, userId),
-          eq(calendarConnections.provider, "google"),
+          isNull(calendarConnections.parentConnectionId),
         ),
         columns: {
-          id: true,
+          provider: true,
           providerAccountId: true,
-          tokenExpiry: true,
           calendarName: true,
+          syncEnabled: true,
+          syncError: true,
         },
       }),
       ctx.db.query.apiKeys.findMany({
@@ -3395,13 +3455,14 @@ export const integrationsRouter = router({
         ),
         columns: { id: true, lastUsedAt: true },
       }),
+      connectionsNeedingAction(ctx.db, userId),
     ]);
 
     const accounting = [
       {
         provider: "billy" as const,
         connected: !!user?.billyApiKey,
-        tokenExpired: false,
+        tokenExpired: needsAction.has("billy"),
         lastSync: billyLog ?? null,
       },
       {
@@ -3409,17 +3470,16 @@ export const integrationsRouter = router({
         connected:
           !!user?.dineroRefreshToken ||
           (!!user?.dineroApiKey && !!user?.dineroOrganizationId),
-        tokenExpired:
-          !!user?.dineroRefreshToken &&
-          !!user?.dineroTokenExpiry &&
-          user.dineroTokenExpiry < new Date(),
+        // Adgangstokenet lever kort og fornyes af sig selv; det er kun et
+        // afvist login, brugeren skal gøre noget ved.
+        tokenExpired: needsAction.has("dinero"),
         lastSync: dineroLog ?? null,
       },
       {
         provider: "economic" as const,
         connected:
           !!user?.economicAppSecretToken && !!user?.economicAgreementGrantToken,
-        tokenExpired: false,
+        tokenExpired: needsAction.has("economic"),
         lastSync: economicLog ?? null,
       },
     ];
@@ -3448,16 +3508,15 @@ export const integrationsRouter = router({
               emailIntegration.consecutiveSyncFailures ?? 0,
           }
         : { connected: false },
-      calendar: calendarConnection
-        ? {
-            connected: true,
-            account: calendarConnection.providerAccountId,
-            calendarName: calendarConnection.calendarName,
-            tokenExpired:
-              !!calendarConnection.tokenExpiry &&
-              calendarConnection.tokenExpiry < new Date(),
-          }
-        : { connected: false },
+      calendars: calendars.map((calendar) => ({
+        provider: calendar.provider,
+        account: calendar.providerAccountId,
+        calendarName: calendar.calendarName,
+        // Slået fra med en fejl: loginnet er afvist, og brugeren skal
+        // forbinde igen. En fejl alene prøves igen af sig selv.
+        needsAction: calendar.syncEnabled === false && !!calendar.syncError,
+        error: calendar.syncError,
+      })),
       apiKeys: {
         active: activeApiKeys.length,
         lastUsedAt:
@@ -3509,7 +3568,7 @@ export const integrationsRouter = router({
     }),
 
   // Import data from Effihub CSV exports
-  importEffihub: subscribedProcedure
+  importEffihub: moduleWriteProcedure("clients")
     .input(
       z.object({
         customersCSV: z.string(),
@@ -4008,7 +4067,7 @@ export const integrationsRouter = router({
   // ========== External Tool Import ==========
 
   // Import from Clockify CSV
-  importClockify: subscribedProcedure
+  importClockify: moduleWriteProcedure("clients")
     .input(
       z.object({
         csvContent: z.string(),
@@ -4153,7 +4212,7 @@ export const integrationsRouter = router({
     }),
 
   // Import from Toggl Track CSV
-  importToggl: subscribedProcedure
+  importToggl: moduleWriteProcedure("clients")
     .input(
       z.object({
         csvContent: z.string(),
@@ -4294,7 +4353,7 @@ export const integrationsRouter = router({
     }),
 
   // Import from Harvest CSV
-  importHarvest: subscribedProcedure
+  importHarvest: moduleWriteProcedure("clients")
     .input(
       z.object({
         csvContent: z.string(),
@@ -4406,7 +4465,7 @@ export const integrationsRouter = router({
     }),
 
   // Import from Trello JSON
-  importTrello: subscribedProcedure
+  importTrello: moduleWriteProcedure("projects")
     .input(
       z.object({
         jsonContent: z.string(),
@@ -4551,7 +4610,7 @@ export const integrationsRouter = router({
     }),
 
   // Import from Todoist CSV
-  importTodoist: subscribedProcedure
+  importTodoist: moduleWriteProcedure("projects")
     .input(
       z.object({
         csvContent: z.string(),
@@ -4678,124 +4737,132 @@ export const integrationsRouter = router({
   // ========== Batch Operations ==========
 
   // Batch sync invoice status from accounting systems
-  batchSyncInvoiceStatus: protectedProcedure.mutation(async ({ ctx }) => {
-    const userId = ctx.session.user.id;
+  batchSyncInvoiceStatus: moduleWriteNoSubProcedure("invoices").mutation(
+    async ({ ctx }) => {
+      const userId = ctx.session.user.id;
 
-    const user = await ctx.db.query.users.findFirst({
-      where: eq(users.id, userId),
-    });
+      const user = await ctx.db.query.users.findFirst({
+        where: eq(users.id, userId),
+      });
 
-    if (!user) {
-      throw notFound(await tr("serverErrors", "common.userNotFound"));
-    }
-
-    // Get all outstanding invoices with external IDs
-    const outstandingInvoices = await ctx.db.query.invoices.findMany({
-      where: and(
-        ctx.orgId
-          ? eq(invoices.organizationId, ctx.orgId)
-          : eq(invoices.userId, userId),
-        inArray(invoices.status, ["sent", "overdue"]),
-      ),
-    });
-
-    const billyInvoices = outstandingInvoices.filter(
-      (inv) => inv.billyInvoiceId,
-    );
-    const dineroInvoices = outstandingInvoices.filter(
-      (inv) => inv.dineroInvoiceGuid,
-    );
-
-    let synced = 0;
-    let updated = 0;
-    const errors: string[] = [];
-
-    // Sync Billy invoices
-    if (user.billyApiKey && billyInvoices.length > 0) {
-      try {
-        const billyApiKey = getApiKey(user.billyApiKey);
-        if (!billyApiKey)
-          throw new Error(
-            await tr("serverErrors", "integrations.billy.decryptFailed"),
-          );
-        const billy = new BillyIntegration(billyApiKey);
-
-        for (const invoice of billyInvoices) {
-          const billyInvoiceId = invoice.billyInvoiceId;
-          if (!billyInvoiceId) continue;
-          try {
-            const status = await billy.getInvoiceStatus(billyInvoiceId);
-            synced++;
-
-            if (status.isPaid && invoice.status !== "paid") {
-              const paid = await markInvoicePaid(ctx.db, {
-                invoiceId: invoice.id,
-                paidDate: new Date(),
-                previousStatus: invoice.status,
-              });
-              if (paid) updated++;
-            }
-          } catch (error) {
-            errors.push(`Billy ${invoice.invoiceNumber}: ${String(error)}`);
-          }
-        }
-      } catch (error) {
-        errors.push(`Billy initialization: ${String(error)}`);
+      if (!user) {
+        throw notFound(await tr("serverErrors", "common.userNotFound"));
       }
-    }
 
-    // Sync Dinero invoices
-    if (
-      (user.dineroRefreshToken ||
-        (user.dineroApiKey && user.dineroOrganizationId)) &&
-      dineroInvoices.length > 0
-    ) {
-      try {
-        const dinero = await getDineroClient(ctx.db, userId);
+      // Get all outstanding invoices with external IDs
+      const outstandingInvoices = await ctx.db.query.invoices.findMany({
+        where: and(
+          ctx.orgId
+            ? eq(invoices.organizationId, ctx.orgId)
+            : eq(invoices.userId, userId),
+          inArray(invoices.status, ["sent", "overdue"]),
+          await accessibleClientsFilter(
+            ctx.db,
+            userId,
+            ctx.orgId,
+            invoices.clientId,
+          ),
+        ),
+      });
 
-        for (const invoice of dineroInvoices) {
-          const dineroInvoiceGuid = invoice.dineroInvoiceGuid;
-          if (!dineroInvoiceGuid) continue;
-          try {
-            const status = await dinero.getInvoiceStatus(dineroInvoiceGuid);
-            synced++;
+      const billyInvoices = outstandingInvoices.filter(
+        (inv) => inv.billyInvoiceId,
+      );
+      const dineroInvoices = outstandingInvoices.filter(
+        (inv) => inv.dineroInvoiceGuid,
+      );
 
-            if (status.isPaid && invoice.status !== "paid") {
-              const paid = await markInvoicePaid(ctx.db, {
-                invoiceId: invoice.id,
-                paidDate: new Date(),
-                previousStatus: invoice.status,
-              });
-              if (paid) updated++;
+      let synced = 0;
+      let updated = 0;
+      const errors: string[] = [];
+
+      // Sync Billy invoices
+      if (user.billyApiKey && billyInvoices.length > 0) {
+        try {
+          const billyApiKey = getApiKey(user.billyApiKey);
+          if (!billyApiKey)
+            throw new Error(
+              await tr("serverErrors", "integrations.billy.decryptFailed"),
+            );
+          const billy = new BillyIntegration(billyApiKey);
+
+          for (const invoice of billyInvoices) {
+            const billyInvoiceId = invoice.billyInvoiceId;
+            if (!billyInvoiceId) continue;
+            try {
+              const status = await billy.getInvoiceStatus(billyInvoiceId);
+              synced++;
+
+              if (status.isPaid && invoice.status !== "paid") {
+                const paid = await markInvoicePaid(ctx.db, {
+                  invoiceId: invoice.id,
+                  paidDate: new Date(),
+                  previousStatus: invoice.status,
+                });
+                if (paid) updated++;
+              }
+            } catch (error) {
+              errors.push(`Billy ${invoice.invoiceNumber}: ${String(error)}`);
             }
-          } catch (error) {
-            errors.push(`Dinero ${invoice.invoiceNumber}: ${String(error)}`);
           }
+        } catch (error) {
+          errors.push(`Billy initialization: ${String(error)}`);
         }
-      } catch (error) {
-        errors.push(`Dinero initialization: ${String(error)}`);
       }
-    }
 
-    // Log the sync
-    await logSync(
-      ctx.db,
-      userId,
-      "batch",
-      "sync_invoice_status",
-      errors.length > 0 ? "partial" : "success",
-      synced,
-      errors.length,
-      errors.length > 0 ? errors.join("; ") : undefined,
-      { updated },
-    );
+      // Sync Dinero invoices
+      if (
+        (user.dineroRefreshToken ||
+          (user.dineroApiKey && user.dineroOrganizationId)) &&
+        dineroInvoices.length > 0
+      ) {
+        try {
+          const dinero = await getDineroClient(ctx.db, userId);
 
-    return {
-      checked: synced,
-      updated,
-      errors,
-    };
-  }),
+          for (const invoice of dineroInvoices) {
+            const dineroInvoiceGuid = invoice.dineroInvoiceGuid;
+            if (!dineroInvoiceGuid) continue;
+            try {
+              const status = await dinero.getInvoiceStatus(dineroInvoiceGuid);
+              synced++;
+
+              if (status.isPaid && invoice.status !== "paid") {
+                const paid = await markInvoicePaid(ctx.db, {
+                  invoiceId: invoice.id,
+                  paidDate: new Date(),
+                  previousStatus: invoice.status,
+                });
+                if (paid) updated++;
+              }
+            } catch (error) {
+              errors.push(`Dinero ${invoice.invoiceNumber}: ${String(error)}`);
+            }
+          }
+        } catch (error) {
+          errors.push(`Dinero initialization: ${String(error)}`);
+        }
+      }
+
+      // Log the sync
+      await logSync(
+        ctx.db,
+        userId,
+        "batch",
+        "sync_invoice_status",
+        errors.length > 0 ? "partial" : "success",
+        synced,
+        errors.length,
+        errors.length > 0 ? errors.join("; ") : undefined,
+        { updated },
+      );
+
+      return {
+        checked: synced,
+        updated,
+        errors,
+      };
+    },
+  ),
 
   // Get user's default accounting integration preference
   getDefaultIntegration: protectedProcedure.query(async ({ ctx }) => {
@@ -4862,55 +4929,32 @@ export const integrationsRouter = router({
     }),
 
   // Batch mark invoices as overdue
-  batchMarkOverdue: protectedProcedure.mutation(async ({ ctx }) => {
-    const userId = ctx.session.user.id;
-    const now = new Date();
+  batchMarkOverdue: moduleWriteNoSubProcedure("invoices").mutation(
+    async ({ ctx }) => {
+      const overdue = await ctx.db
+        .update(invoices)
+        .set({ status: "overdue", updatedAt: new Date() })
+        .where(
+          and(
+            ctx.orgId
+              ? eq(invoices.organizationId, ctx.orgId)
+              : eq(invoices.userId, ctx.session.user.id),
+            eq(invoices.status, "sent"),
+            await accessibleClientsFilter(
+              ctx.db,
+              ctx.session.user.id,
+              ctx.orgId,
+              invoices.clientId,
+            ),
+            // Not overdue until the day after the due date
+            lt(invoices.dueDate, entryDateFromStr(copenhagenToday())),
+          ),
+        )
+        .returning({ id: invoices.id });
 
-    // Find all sent invoices with due date in the past
-    const _result = await ctx.db
-      .update(invoices)
-      .set({
-        status: "overdue",
-        updatedAt: now,
-      })
-      .where(
-        and(
-          ctx.orgId
-            ? eq(invoices.organizationId, ctx.orgId)
-            : eq(invoices.userId, userId),
-          eq(invoices.status, "sent"),
-          isNotNull(invoices.dueDate),
-        ),
-      )
-      .returning({ id: invoices.id });
-
-    // Filter to only those actually past due (can't do date comparison in where clause easily)
-    const overdueInvoices = await ctx.db.query.invoices.findMany({
-      where: and(
-        ctx.orgId
-          ? eq(invoices.organizationId, ctx.orgId)
-          : eq(invoices.userId, userId),
-        eq(invoices.status, "sent"),
-        isNotNull(invoices.dueDate),
-      ),
-    });
-
-    let markedOverdue = 0;
-    for (const invoice of overdueInvoices) {
-      if (invoice.dueDate && new Date(invoice.dueDate) < now) {
-        await ctx.db
-          .update(invoices)
-          .set({
-            status: "overdue",
-            updatedAt: now,
-          })
-          .where(eq(invoices.id, invoice.id));
-        markedOverdue++;
-      }
-    }
-
-    return { markedOverdue };
-  }),
+      return { markedOverdue: overdue.length };
+    },
+  ),
 
   // ===== DINERO OAUTH 2.0 =====
   // Connect flow is initiated via GET /api/integrations/dinero/start

@@ -9,14 +9,18 @@ import {
   recurringInvoices,
   timeEntries,
 } from "@/lib/db/schema";
-import { roundMoney, sumMoney } from "@/lib/format";
+import { sumMoney } from "@/lib/format";
 import { clientVatTreatmentSql } from "@/lib/invoices/client-vat-treatment";
 import { draftInvoiceNumber } from "@/lib/invoices/draft-number";
+import { storedLineAmount } from "@/lib/invoices/line-amount";
+import { entryLineDescription } from "@/lib/invoicing/entry-lines";
+import { withInvoiceHours } from "@/lib/invoicing/entry-rounding";
 import {
   notBilledFilter,
   notPrepaidFilter,
   unbilledTimeEntryFilter,
 } from "@/lib/invoicing/unbilled";
+import { lineMoney } from "@/lib/money";
 import { getOrgLanguage } from "@/lib/org/region.server";
 import { addDaysToDateStr, entryDateFromStr } from "@/lib/time/copenhagen";
 import { endOfDayExclusive } from "@/lib/time/date-bounds";
@@ -128,13 +132,13 @@ export async function generateRecurringInvoiceInTx(
   const fixedLines: DraftLine[] = sourceLines
     .filter((l) => l.description.trim() !== "")
     .map((l) => {
-      const qty = Number.parseFloat(l.quantity) || 0;
-      const price = Number.parseFloat(l.unitPrice) || 0;
+      const numbers = storedLineAmount({
+        quantity: Number.parseFloat(l.quantity) || 0,
+        unitPrice: Number.parseFloat(l.unitPrice) || 0,
+      }) ?? { quantity: "0", unitPrice: "0", amount: "0" };
       return {
         description: renderPeriodText(l.description, period),
-        quantity: qty.toString(),
-        unitPrice: price.toString(),
-        amount: roundMoney(qty * price).toFixed(2),
+        ...numbers,
         timeEntryId: null,
       };
     });
@@ -168,7 +172,7 @@ export async function generateRecurringInvoiceInTx(
 
   const client = await tx.query.clients.findFirst({
     where: eq(clients.id, template.clientId),
-    columns: { paymentTermsDays: true },
+    columns: { paymentTermsDays: true, roundInvoiceHours: true },
   });
   let terms: number | null =
     template.paymentTermsDays ?? client?.paymentTermsDays ?? null;
@@ -245,16 +249,19 @@ export async function generateRecurringInvoiceInTx(
         with: { project: { columns: { name: true } } },
         orderBy: [asc(timeEntries.date), asc(timeEntries.createdAt)],
       });
-      for (const e of rows) {
+      const billed = await withInvoiceHours(
+        tx,
+        { roundInvoiceHours: client?.roundInvoiceHours ?? false },
+        rows,
+      );
+      for (const e of billed) {
         const hours = Number.parseFloat(e.hours || "0");
         const rate = Number.parseFloat(e.billableRate || "0");
-        const dateStr = e.date.toISOString().slice(0, 10);
-        const projectPrefix = e.project?.name ? `${e.project.name}: ` : "";
         timeLines.push({
-          description: `${formatDanishDate(dateStr)} – ${projectPrefix}${e.description || "Tidsregistrering"}`,
+          description: entryLineDescription(e),
           quantity: hours.toString(),
           unitPrice: rate.toString(),
-          amount: roundMoney(hours * rate).toFixed(2),
+          amount: lineMoney(hours, rate).toFixed(2),
           timeEntryId: e.id,
         });
       }

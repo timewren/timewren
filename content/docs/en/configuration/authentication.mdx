@@ -11,7 +11,7 @@ Users sign up with email and password. Passwords are reset by mail (the link is 
 
 Email verification is required by default: a new user must click the link in the verification mail (valid for 72 hours) before signing in. Verification mails need a configured mail transport, see [Email](/docs/configuration/email).
 
-The welcome email goes out once the address is verified. Users who sign up with an already verified OAuth address receive it immediately. For unverified password accounts, TimeWren sends up to two reminders with fresh links on the first daily runs after 20 and 72 hours. Reminders stop as soon as the user verifies.
+The welcome email goes out once the address is verified. Users who sign up with an already verified OAuth address receive it immediately. For unverified password accounts, TimeWren sends up to two reminders with fresh links: the first about an hour after signup and the second after a day (only between 08:00 and 20:00 Copenhagen time). No reminders are sent after 48 hours. Reminders stop as soon as the user verifies.
 
 Run `drip-emails` every hour (`0 * * * *`) so it can check when the day-two email is due. Only the daily run at 09:00 Copenhagen time processes pending welcome emails and verification reminders.
 

@@ -197,7 +197,6 @@
     "invalidToken": "Virheellinen tunniste",
     "tooManyAttempts": "Liian monta yritystä. Yritä uudelleen {seconds} sekunnin kuluttua.",
     "sessionExpired": "Istunto on vanhentunut tai peruutettu. Kirjaudu sisään uudelleen.",
-    "tokenExpired": "Tunniste on vanhentunut",
     "tokenNotFound": "Tunnistetta ei löytynyt",
     "timerChangedElsewhere": "Ajastinta muutettiin toiselta laitteelta. Yritä uudelleen.",
     "datesFormat": "Päivämäärien muodon on oltava VVVV-KK-PP",

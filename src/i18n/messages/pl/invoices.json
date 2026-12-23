@@ -193,7 +193,7 @@
     "entryMeta": "{date} • {hours} godz.",
     "amountKr": "{amount} DKK",
     "selectedOf": "Zaznaczono ({selected} z {total})",
-    "totalAmount": "Kwota łączna",
+    "totalAmount": "Niezafakturowane łącznie",
     "creating": "Tworzenie…",
     "create": "Utwórz fakturę"
   },

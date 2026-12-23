@@ -5,13 +5,19 @@ import { ArrowLeft, Banknote, Calendar, FileText, Loader2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
 import { ClientSearchCombobox } from "@/components/ui/ClientSearchCombobox";
 import { toIntlLocale } from "@/i18n/format-locale";
-import { toLocalDateStr } from "@/lib/format";
+import {
+  formatCurrency,
+  formatDecimalHours,
+  roundMoney,
+  sumMoney,
+  toLocalDateStr,
+} from "@/lib/format";
 import { trpc } from "@/providers/trpc-provider";
 
 const createInvoiceSchema = (t: (key: string) => string) =>
@@ -25,7 +31,22 @@ const createInvoiceSchema = (t: (key: string) => string) =>
     status: z.enum(["draft", "sent"]),
   });
 
+/** The entry's invoice line: rounded per entry, as the server does. */
+const entryAmount = (entry: { hours: string; billableRate: string | null }) =>
+  roundMoney(
+    Number.parseFloat(entry.hours) *
+      Number.parseFloat(entry.billableRate || "0"),
+  );
+
 type InvoiceForm = z.infer<ReturnType<typeof createInvoiceSchema>>;
+
+/** "12.500,00": valutaen står i selve teksten. */
+const formatAmount = (amount: number) =>
+  formatCurrency(amount, { decimals: 2, suffix: "" });
+
+const sumEntries = (
+  entries: { hours: string; billableRate: string | null }[],
+) => sumMoney(entries.map(entryAmount)).toFixed(2);
 
 export default function NewInvoicePage() {
   const t = useTranslations("invoices");
@@ -39,6 +60,7 @@ export default function NewInvoicePage() {
   const [selectedTimeEntries, setSelectedTimeEntries] = useState<Set<string>>(
     new Set(),
   );
+  const amountIsAutoFilled = useRef(false);
 
   const utils = trpc.useUtils();
   const { data: clients } = trpc.clients.list.useQuery();
@@ -83,6 +105,13 @@ export default function NewInvoicePage() {
     }
   }, [clientId]);
 
+  // The entries on this invoice: ticked and still uninvoiced.
+  const selectedEntries = useMemo(
+    () => timeEntries?.filter((e) => selectedTimeEntries.has(e.id)) ?? [],
+    [timeEntries, selectedTimeEntries],
+  );
+  const selectedTotal = sumEntries(selectedEntries);
+
   const createMutation = trpc.invoices.create.useMutation({
     onSuccess: (data) => {
       utils.invoices.invalidate();
@@ -99,35 +128,26 @@ export default function NewInvoicePage() {
         ...data,
         dueDate: data.dueDate || undefined,
         templateId: data.templateId || undefined,
-        timeEntryIds: Array.from(selectedTimeEntries),
+        timeEntryIds: selectedEntries.map((entry) => entry.id),
       });
     } catch {
       // Fejlen vises af mutationens onError.
     }
   };
 
-  // Auto-calculate amount when selected entries change
+  // Auto-calculate amount when selected entries change. Afhænger af summen og
+  // ikke af listen, så en refetch med samme tal ikke rører et håndtastet beløb
+  const hasSelection = selectedEntries.length > 0;
   useEffect(() => {
-    if (timeEntries && selectedTimeEntries.size > 0) {
-      const selectedEntryList = timeEntries.filter((entry) =>
-        selectedTimeEntries.has(entry.id),
-      );
-      const total = selectedEntryList.reduce((sum, entry) => {
-        const hours = Number.parseFloat(entry.hours);
-        const rate = Number.parseFloat(entry.billableRate || "0");
-        return sum + hours * rate;
-      }, 0);
-      setValue("amount", total.toFixed(2));
-    } else if (timeEntries && selectedTimeEntries.size === 0) {
-      // If no entries selected, show total of all entries
-      const total = timeEntries.reduce((sum, entry) => {
-        const hours = Number.parseFloat(entry.hours);
-        const rate = Number.parseFloat(entry.billableRate || "0");
-        return sum + hours * rate;
-      }, 0);
-      setValue("amount", total.toFixed(2));
+    if (hasSelection) {
+      setValue("amount", selectedTotal);
+      amountIsAutoFilled.current = true;
+    } else {
+      // Ryd kun et udregnet beløb, aldrig et håndtastet
+      if (amountIsAutoFilled.current) setValue("amount", "");
+      amountIsAutoFilled.current = false;
     }
-  }, [selectedTimeEntries, timeEntries, setValue]);
+  }, [hasSelection, selectedTotal, setValue]);
 
   const handleSelectAll = () => {
     if (timeEntries) {
@@ -247,7 +267,11 @@ export default function NewInvoicePage() {
                   type="number"
                   id="amount"
                   step="0.01"
-                  {...register("amount")}
+                  {...register("amount", {
+                    onChange: () => {
+                      amountIsAutoFilled.current = false;
+                    },
+                  })}
                   className="block w-full rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 py-1.5 pl-10 pr-3 text-sm text-gray-900 dark:text-white focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500/20"
                   placeholder={t("new.amountPlaceholder")}
                 />
@@ -422,56 +446,35 @@ export default function NewInvoicePage() {
                         date: new Date(entry.date).toLocaleDateString(
                           toIntlLocale(locale),
                         ),
-                        hours: entry.hours,
+                        hours: formatDecimalHours(entry.hours),
                       })}
                       {entry.project &&
                         ` • ${(Array.isArray(entry.project) ? entry.project[0] : entry.project)?.name}`}
                     </p>
                   </div>
-                  <div className="text-sm font-medium tabular-nums text-gray-900 dark:text-white">
+                  <div className="text-sm font-medium text-gray-900 dark:text-white">
                     {t("new.amountKr", {
-                      amount: (
-                        Number.parseFloat(entry.hours) *
-                        Number.parseFloat(entry.billableRate || "0")
-                      ).toFixed(2),
+                      amount: formatAmount(entryAmount(entry)),
                     })}
                   </div>
                 </div>
               ))}
               <div className="mt-4 flex items-center justify-between border-t border-gray-200 dark:border-gray-800 pt-4">
                 <span className="text-sm font-semibold text-gray-900 dark:text-white">
-                  {selectedTimeEntries.size > 0
+                  {hasSelection
                     ? t("new.selectedOf", {
-                        selected: selectedTimeEntries.size,
+                        selected: selectedEntries.length,
                         total: timeEntries.length,
                       })
                     : t("new.totalAmount")}
                 </span>
-                <span className="text-lg font-bold tabular-nums text-gray-900 dark:text-white">
+                <span className="text-lg font-bold text-gray-900 dark:text-white">
                   {t("new.amountKr", {
-                    amount:
-                      selectedTimeEntries.size > 0
-                        ? timeEntries
-                            .filter((entry) =>
-                              selectedTimeEntries.has(entry.id),
-                            )
-                            .reduce((sum, entry) => {
-                              const hours = Number.parseFloat(entry.hours);
-                              const rate = Number.parseFloat(
-                                entry.billableRate || "0",
-                              );
-                              return sum + hours * rate;
-                            }, 0)
-                            .toFixed(2)
-                        : timeEntries
-                            .reduce((sum, entry) => {
-                              const hours = Number.parseFloat(entry.hours);
-                              const rate = Number.parseFloat(
-                                entry.billableRate || "0",
-                              );
-                              return sum + hours * rate;
-                            }, 0)
-                            .toFixed(2),
+                    amount: formatAmount(
+                      Number(
+                        hasSelection ? selectedTotal : sumEntries(timeEntries),
+                      ),
+                    ),
                   })}
                 </span>
               </div>

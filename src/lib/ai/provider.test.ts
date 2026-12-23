@@ -67,6 +67,41 @@ describe("createAIClient (AI SDK)", () => {
     expect(body.max_tokens).toBe(50);
   });
 
+  it.each(["ai-sdk", "openai-legacy"] as const)(
+    "Luna via %s bruger moderne tokenloft og valideret JSON-svar",
+    async (engine) => {
+      const fetch = fakeFetch(openAIChatResponse('{"ok":true}'));
+      const ai = createAIClient(
+        { ...base, provider: "openai", model: "gpt-6-luna" },
+        { fetch, engine },
+      );
+      const result = await ai.complete({
+        system: "Svar som JSON",
+        messages: [{ role: "user", content: "Fiktiv opgave" }],
+        json: true,
+        temperature: 0,
+        maxTokens: 50,
+      });
+      const [url, init] = fetch.mock.calls[0];
+      expect(String(url)).toBe("https://api.openai.com/v1/chat/completions");
+      const body = JSON.parse(String(init?.body));
+      expect(body).toMatchObject({
+        model: "gpt-6-luna",
+        reasoning_effort: "none",
+        max_completion_tokens: 50,
+        temperature: 0,
+        response_format: { type: "json_object" },
+        messages: [
+          { role: "developer", content: "Svar som JSON" },
+          { role: "user", content: "Fiktiv opgave" },
+        ],
+      });
+      expect(body).not.toHaveProperty("max_tokens");
+      expect(parseJsonFromModel(result.text)).toEqual({ ok: true });
+      expect(result.usage).toEqual({ inputTokens: 12, outputTokens: 3 });
+    },
+  );
+
   it("lokal OpenAI-kompatibel server (Ollama) uden nøgle", async () => {
     const fetch = fakeFetch(openAIChatResponse("OK"));
     const ai = createAIClient(
@@ -155,9 +190,15 @@ describe("systemAIConfig", () => {
   it("OPENAI_API_KEY alene giver OpenAI som før", () => {
     expect(systemAIConfig({ OPENAI_API_KEY: "sk" })).toMatchObject({
       provider: "openai",
-      model: "gpt-4o-mini",
+      model: "gpt-6-luna",
       source: "system",
     });
+  });
+
+  it("AI_MODEL er stadig et eksplicit valg, også for den gamle model", () => {
+    expect(
+      systemAIConfig({ OPENAI_API_KEY: "sk", AI_MODEL: "gpt-4o-mini" }),
+    ).toMatchObject({ provider: "openai", model: "gpt-4o-mini" });
   });
 
   it("Ollama-only: udbyder + URL uden nøgle", () => {

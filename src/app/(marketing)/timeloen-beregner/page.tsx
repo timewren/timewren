@@ -6,7 +6,7 @@ import { ToolLeadCapture } from "@/components/marketing/ToolLeadCapture";
 import { ToolUsageTracker } from "@/components/marketing/ToolUsageTracker";
 import { calculatorSchema } from "@/lib/marketing/calculator-schema";
 
-const TITLE = "Beregn timeløn fra månedsløn ved 37 timer/uge";
+const TITLE = "Beregn timeløn fra månedsløn og omvendt";
 const DESCRIPTION =
   "Ved 37 timer om ugen får du 218,30 kr. i timen før skat med en månedsløn på 35.000 kr. Beregn timeløn eller månedsløn på fuld tid og deltid.";
 
@@ -22,6 +22,9 @@ export const metadata: Metadata = {
   ],
   alternates: { canonical: "/timeloen-beregner" },
   openGraph: {
+    images: [
+      `/api/og?badge=Gratis%20beregner&title=${encodeURIComponent(TITLE)}`,
+    ],
     title: TITLE,
     description: DESCRIPTION,
     url: "/timeloen-beregner",
@@ -119,7 +122,10 @@ export default function TimeloenBeregnerPage() {
               registrerer timer i TimeTrack
             </Link>
             , eller læs om{" "}
-            <Link href="/tidsregistrering" className="text-brand-600 underline">
+            <Link
+              href="/tidsregistrering-lovkrav"
+              className="text-brand-600 underline"
+            >
               reglerne for tidsregistrering
             </Link>
             .

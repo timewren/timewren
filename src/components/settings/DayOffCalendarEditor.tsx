@@ -80,10 +80,10 @@ export function DayOffCalendarEditor({
 
   const invalidateAll = () => {
     // Fridagene påvirker normtid, flex, dækningsgrad og belægningsgrad
-    utils.dayOff.invalidate();
-    utils.coverage.invalidate();
-    utils.reports.getTeamUtilization.invalidate();
-    utils.enterprise.invalidate();
+    void utils.dayOff.invalidate();
+    void utils.coverage.invalidate();
+    void utils.reports.getTeamUtilization.invalidate();
+    void utils.enterprise.invalidate();
   };
 
   const save = trpc.dayOff.saveCalendar.useMutation({

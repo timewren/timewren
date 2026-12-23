@@ -105,10 +105,10 @@ export function FlexNormSettingsSection({
 
   const mutation = trpc.enterprise.updateFlexNormSettings.useMutation({
     onSuccess: () => {
-      utils.enterprise.get.invalidate();
-      utils.enterprise.getFlexNormSettings.invalidate();
-      utils.enterprise.getFlexNormBalance.invalidate();
-      utils.enterprise.getTeamFlexNormBalances.invalidate();
+      void utils.enterprise.get.invalidate();
+      void utils.enterprise.getFlexNormSettings.invalidate();
+      void utils.enterprise.getFlexNormBalance.invalidate();
+      void utils.enterprise.getTeamFlexNormBalances.invalidate();
       toast.success(t("saved"));
     },
     onError: (e) => toast.error(e.message || t("saveFailed")),
@@ -317,8 +317,8 @@ export function PeriodClosingSettingsSection({
 
   const mutation = trpc.enterprise.updatePeriodClosingSettings.useMutation({
     onSuccess: () => {
-      utils.enterprise.get.invalidate();
-      utils.enterprise.listTeamPeriodClosings.invalidate();
+      void utils.enterprise.get.invalidate();
+      void utils.enterprise.listTeamPeriodClosings.invalidate();
       toast.success(t("closing.saved"));
     },
     onError: (e) => toast.error(e.message || t("closing.saveFailed")),

@@ -18,14 +18,30 @@ import {
 } from "@/lib/db/schema";
 import { sendPortalInvitationEmail } from "@/lib/email/portal";
 import {
+  accessSatisfies,
+  resolveModuleAccess,
+} from "@/lib/permissions/role-access";
+import {
   clearedPortalAccessTokenFields,
   portalAccessTokenFields,
   readPortalAccessToken,
 } from "@/lib/portal/access-token";
+import {
+  PORTAL_LINK_DEFAULT_DAYS,
+  portalLinkExpiresAt,
+} from "@/lib/portal/link-expiry";
 import { hashToken } from "@/lib/security/token-hash";
 import { trackEvent } from "@/lib/telemetry/track";
-import { protectedProcedure, router } from "../trpc";
+import { moduleWriteNoSubProcedure, protectedProcedure, router } from "../trpc";
 import { assertClientAccess, getAccessibleClientIds } from "./clientAccess";
+
+/** Udeladt giver standarden; null er det aktive valg "uden udløb". */
+const portalLinkDaysSchema = z
+  .number()
+  .min(1)
+  .max(365)
+  .nullable()
+  .default(PORTAL_LINK_DEFAULT_DAYS);
 
 // Generate secure token
 function generateToken(): string {
@@ -35,6 +51,28 @@ function generateToken(): string {
 // Generate session token
 function _generateSessionToken(): string {
   return crypto.randomBytes(48).toString("base64url");
+}
+
+/**
+ * Skifter linket eller adgangskoden på en portaladgang og afslutter de
+ * sessioner, der er åbnet med det gamle, i samme transaktion.
+ */
+async function replaceCredentials(
+  db: typeof import("@/lib/db").db,
+  accessId: string,
+  values: Partial<typeof clientPortalAccess.$inferInsert>,
+) {
+  return db.transaction(async (tx) => {
+    const [updated] = await tx
+      .update(clientPortalAccess)
+      .set({ ...values, updatedAt: new Date() })
+      .where(eq(clientPortalAccess.id, accessId))
+      .returning();
+    await tx
+      .delete(clientPortalSessions)
+      .where(eq(clientPortalSessions.portalAccessId, accessId));
+    return updated;
+  });
 }
 
 // Send the portal invitation email. A mail failure must never roll back the
@@ -95,6 +133,38 @@ const SECRET_COLUMNS_HIDDEN = {
   accessTokenEncrypted: false,
   emailVerificationTokenHash: false,
 } as const;
+
+/**
+ * Et portallink viser kundens fakturaer, projekter, timer og klippekort. Den,
+ * der udsteder eller henter det, skal selv have adgang til
+ * de moduler.
+ */
+const portalLinkProcedure = moduleWriteNoSubProcedure("clients").use(
+  async ({ ctx, next }) => {
+    if (ctx.orgId) {
+      for (const key of [
+        "invoices",
+        "projects",
+        "time",
+        "klippekort",
+      ] as const) {
+        const level = await resolveModuleAccess(
+          ctx.db,
+          ctx.session.user.id,
+          ctx.orgId,
+          key,
+        );
+        if (!accessSatisfies(level, "read")) {
+          throw new TRPCError({
+            code: "FORBIDDEN",
+            message: await tr("serverErrors", "core.roleNoAccess"),
+          });
+        }
+      }
+    }
+    return next();
+  },
+);
 
 export const clientPortalAccessRouter = router({
   // List all portal access entries for freelancer's clients
@@ -195,11 +265,11 @@ export const clientPortalAccessRouter = router({
     }),
 
   // Create token-based access for a client
-  createTokenAccess: protectedProcedure
+  createTokenAccess: portalLinkProcedure
     .input(
       z.object({
         clientId: z.string().uuid(),
-        expiresInDays: z.number().min(1).max(365).optional(),
+        expiresInDays: portalLinkDaysSchema,
         permissions: z
           .object({
             canViewInvoices: z.boolean().default(true),
@@ -248,26 +318,19 @@ export const clientPortalAccessRouter = router({
       });
 
       const accessToken = generateToken();
-      const tokenExpiresAt = input.expiresInDays
-        ? new Date(Date.now() + input.expiresInDays * 24 * 60 * 60 * 1000)
-        : null;
+      const tokenExpiresAt = portalLinkExpiresAt(input.expiresInDays);
 
       const portalUrl = `${getMarketingUrl()}/portal/t/${accessToken}`;
 
       if (existing) {
         // Update existing access
-        const [updated] = await ctx.db
-          .update(clientPortalAccess)
-          .set({
-            accessType: "token",
-            ...portalAccessTokenFields(accessToken),
-            tokenExpiresAt,
-            isActive: true,
-            ...input.permissions,
-            updatedAt: new Date(),
-          })
-          .where(eq(clientPortalAccess.id, existing.id))
-          .returning();
+        const updated = await replaceCredentials(ctx.db, existing.id, {
+          accessType: "token",
+          ...portalAccessTokenFields(accessToken),
+          tokenExpiresAt,
+          isActive: true,
+          ...input.permissions,
+        });
         trackEvent({
           userId: ctx.session.user.id,
           orgId: ctx.orgId,
@@ -322,7 +385,7 @@ export const clientPortalAccessRouter = router({
     }),
 
   // Create account-based access for a client
-  createAccountAccess: protectedProcedure
+  createAccountAccess: portalLinkProcedure
     .input(
       z.object({
         clientId: z.string().uuid(),
@@ -381,22 +444,17 @@ export const clientPortalAccessRouter = router({
 
       if (existing) {
         // Update existing access
-        const [updated] = await ctx.db
-          .update(clientPortalAccess)
-          .set({
-            accessType: "account",
-            email: input.email,
-            passwordHash,
-            emailVerified: false,
-            emailVerificationTokenHash: hashToken(emailVerificationToken),
-            ...clearedPortalAccessTokenFields,
-            tokenExpiresAt: null,
-            isActive: true,
-            ...input.permissions,
-            updatedAt: new Date(),
-          })
-          .where(eq(clientPortalAccess.id, existing.id))
-          .returning();
+        const updated = await replaceCredentials(ctx.db, existing.id, {
+          accessType: "account",
+          email: input.email,
+          passwordHash,
+          emailVerified: false,
+          emailVerificationTokenHash: hashToken(emailVerificationToken),
+          ...clearedPortalAccessTokenFields,
+          tokenExpiresAt: null,
+          isActive: true,
+          ...input.permissions,
+        });
 
         const emailSent = await sendInvitation(ctx.db, {
           userId,
@@ -452,11 +510,11 @@ export const clientPortalAccessRouter = router({
     }),
 
   // Regenerate access token
-  regenerateToken: protectedProcedure
+  regenerateToken: portalLinkProcedure
     .input(
       z.object({
         accessId: z.string().uuid(),
-        expiresInDays: z.number().min(1).max(365).optional(),
+        expiresInDays: portalLinkDaysSchema,
       }),
     )
     .mutation(async ({ ctx, input }) => {
@@ -484,25 +542,16 @@ export const clientPortalAccessRouter = router({
       await assertClientAccess(ctx.db, userId, ctx.orgId, access.clientId);
 
       const newToken = generateToken();
-      const tokenExpiresAt = input.expiresInDays
-        ? new Date(Date.now() + input.expiresInDays * 24 * 60 * 60 * 1000)
-        : null;
+      const tokenExpiresAt = portalLinkExpiresAt(input.expiresInDays);
 
-      const [updated] = await ctx.db
-        .update(clientPortalAccess)
-        .set({
-          ...portalAccessTokenFields(newToken),
-          tokenExpiresAt,
-          updatedAt: new Date(),
-        })
-        .where(eq(clientPortalAccess.id, input.accessId))
-        .returning();
-
-      return updated;
+      return replaceCredentials(ctx.db, access.id, {
+        ...portalAccessTokenFields(newToken),
+        tokenExpiresAt,
+      });
     }),
 
   // Update permissions
-  updatePermissions: protectedProcedure
+  updatePermissions: portalLinkProcedure
     .input(
       z.object({
         accessId: z.string().uuid(),
@@ -552,7 +601,7 @@ export const clientPortalAccessRouter = router({
     }),
 
   // Deactivate access
-  deactivate: protectedProcedure
+  deactivate: moduleWriteNoSubProcedure("clients")
     .input(z.object({ accessId: z.string().uuid() }))
     .mutation(async ({ ctx, input }) => {
       const userId = ctx.session.user.id;
@@ -596,7 +645,7 @@ export const clientPortalAccessRouter = router({
     }),
 
   // Reactivate access
-  reactivate: protectedProcedure
+  reactivate: portalLinkProcedure
     .input(z.object({ accessId: z.string().uuid() }))
     .mutation(async ({ ctx, input }) => {
       const userId = ctx.session.user.id;
@@ -648,7 +697,7 @@ export const clientPortalAccessRouter = router({
     }),
 
   // Delete access completely
-  delete: protectedProcedure
+  delete: moduleWriteNoSubProcedure("clients")
     .input(z.object({ accessId: z.string().uuid() }))
     .mutation(async ({ ctx, input }) => {
       const userId = ctx.session.user.id;
@@ -786,7 +835,7 @@ export const clientPortalAccessRouter = router({
     }),
 
   // Get portal URL for a client
-  getPortalUrl: protectedProcedure
+  getPortalUrl: portalLinkProcedure
     .input(z.object({ accessId: z.string().uuid() }))
     .query(async ({ ctx, input }) => {
       const userId = ctx.session.user.id;

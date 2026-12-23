@@ -17,6 +17,7 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { ProjectSelect } from "@/components/ui/ProjectSelect";
 import { useFormDraft } from "@/hooks/useFormDraft";
+import { useProjectListSummary } from "@/hooks/useProjectListSummary";
 import { toLocalDateStr } from "@/lib/format";
 import { trpc } from "@/providers/trpc-provider";
 import { DashboardWidget } from "../DashboardWidget";
@@ -71,7 +72,7 @@ export function QuickActionsWidget() {
     setDraftValues,
   ]);
 
-  const { data: projects } = trpc.projects.list.useQuery();
+  const { data: projects } = useProjectListSummary();
   const utils = trpc.useUtils();
   const createMutation = trpc.time.create.useMutation({
     onSuccess: () => {
@@ -81,8 +82,8 @@ export function QuickActionsWidget() {
       setQuickEntryHours("");
       clearDraft(); // Clear draft on successful save
       setShowQuickEntry(false);
-      utils.time.list.invalidate();
-      utils.time.weeklyGoalProgress.invalidate();
+      void utils.time.list.invalidate();
+      void utils.time.weeklyGoalProgress.invalidate();
     },
     onError: (error) => {
       toast.error(error.message || t("createFailed"));

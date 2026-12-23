@@ -4,6 +4,8 @@ import Link from "next/link";
 import { Footer } from "@/components/Footer";
 import { MarketingHero } from "@/components/marketing/MarketingHero";
 import { Navigation } from "@/components/Navigation";
+import { legalCopyT } from "@/i18n/legal-copy";
+import { subProcessors } from "@/lib/legal/sub-processors";
 
 export const metadata: Metadata = {
   title: "GDPR Compliance",
@@ -13,13 +15,14 @@ export const metadata: Metadata = {
 };
 
 export default function GDPRPage() {
+  const t = legalCopyT();
   return (
     <div className="min-h-screen bg-white">
       <Navigation />
 
       <MarketingHero
         title="GDPR Compliance"
-        subtitle="Sidst opdateret: 1. marts 2026. TimeTrack overholder den europæiske databeskyttelsesforordning (GDPR)"
+        subtitle="Sidst opdateret: 22. december 2026. TimeTrack overholder den europæiske databeskyttelsesforordning (GDPR)"
       />
 
       {/* Content Section */}
@@ -100,16 +103,14 @@ export default function GDPRPage() {
                 3. Ret Til Sletning ("Retten Til At Blive Glemt")
               </h3>
               <p className="text-slate-600">
-                Du kan slette din konto og alle tilhørende data. Vi anonymiserer
-                eller sletter dine oplysninger inden for 30 dage.
+                {t("deletion.gdpr")} {t("deletion.backup")}
               </p>
               <p className="mt-2 text-sm text-slate-500">
                 <strong>Hvordan:</strong> Log ind → Indstillinger → Konto → Slet
                 konto
               </p>
               <p className="mt-1 text-sm text-slate-500">
-                <strong>Bemærk:</strong> Visse data kan opbevares i 7 år i
-                henhold til bogføringsloven
+                <strong>Bemærk:</strong> {t("deletion.bookkeeping")}
               </p>
             </div>
 
@@ -221,10 +222,11 @@ export default function GDPRPage() {
               Cookieløs Analytics
             </h3>
             <p className="text-sm text-slate-700">
-              Vores analytics (Umami) bruger INGEN cookies. Vi tracker dig ikke
-              på tværs af websites, og vi respekterer Do Not Track (DNT)
-              browser-indstillinger. Alle data er anonymiseret og kan ikke
-              bruges til at identificere dig personligt.
+              Vores analytics (Umami) bruger INGEN cookies, og den kører hos
+              Mahope i EU (stats.mahoje.dk). Vi tracker dig ikke på tværs af
+              websites, og vi respekterer Do Not Track (DNT) og Global Privacy
+              Control. Der gemmes ingen persondata, så statistikken indlæses
+              uden samtykke.
             </p>
           </div>
 
@@ -298,61 +300,19 @@ export default function GDPRPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-200">
-                <tr>
-                  <td className="px-6 py-4 text-sm font-medium text-slate-900">
-                    Hetzner
-                  </td>
-                  <td className="px-6 py-4 text-sm text-slate-600">
-                    Hosting og database
-                  </td>
-                  <td className="px-6 py-4 text-sm text-slate-600">
-                    Nürnberg, Tyskland og Helsinki, Finland (EU)
-                  </td>
-                </tr>
-                <tr>
-                  <td className="px-6 py-4 text-sm font-medium text-slate-900">
-                    Stripe
-                  </td>
-                  <td className="px-6 py-4 text-sm text-slate-600">
-                    Betalingsbehandling
-                  </td>
-                  <td className="px-6 py-4 text-sm text-slate-600">
-                    Irland og USA (EU-U.S. DPF). Kun desktop-livstidslicens
-                  </td>
-                </tr>
-                <tr>
-                  <td className="px-6 py-4 text-sm font-medium text-slate-900">
-                    Resend
-                  </td>
-                  <td className="px-6 py-4 text-sm text-slate-600">
-                    Transaktionelle emails
-                  </td>
-                  <td className="px-6 py-4 text-sm text-slate-600">
-                    EU-region (Irland), amerikansk virksomhed (EU-U.S. DPF)
-                  </td>
-                </tr>
-                <tr>
-                  <td className="px-6 py-4 text-sm font-medium text-slate-900">
-                    Sentry
-                  </td>
-                  <td className="px-6 py-4 text-sm text-slate-600">
-                    Fejlovervågning
-                  </td>
-                  <td className="px-6 py-4 text-sm text-slate-600">
-                    USA (EU-U.S. Data Privacy Framework)
-                  </td>
-                </tr>
-                <tr>
-                  <td className="px-6 py-4 text-sm font-medium text-slate-900">
-                    Umami (selvhostet)
-                  </td>
-                  <td className="px-6 py-4 text-sm text-slate-600">
-                    Cookieløs analytics
-                  </td>
-                  <td className="px-6 py-4 text-sm text-slate-600">
-                    Vores egne servere (EU)
-                  </td>
-                </tr>
+                {subProcessors("core").map((p) => (
+                  <tr key={p.id}>
+                    <td className="px-6 py-4 text-sm font-medium text-slate-900">
+                      {p.name}
+                    </td>
+                    <td className="px-6 py-4 text-sm text-slate-600">
+                      {p.purpose}
+                    </td>
+                    <td className="px-6 py-4 text-sm text-slate-600">
+                      {p.location}
+                    </td>
+                  </tr>
+                ))}
               </tbody>
             </table>
           </div>
@@ -376,61 +336,19 @@ export default function GDPRPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-200">
-                <tr>
-                  <td className="px-6 py-4 text-sm font-medium text-slate-900">
-                    OpenAI
-                  </td>
-                  <td className="px-6 py-4 text-sm text-slate-600">
-                    AI-funktioner (forslag, estimering)
-                  </td>
-                  <td className="px-6 py-4 text-sm text-slate-600">
-                    Du aktiverer AI i indstillinger
-                  </td>
-                </tr>
-                <tr>
-                  <td className="px-6 py-4 text-sm font-medium text-slate-900">
-                    Google
-                  </td>
-                  <td className="px-6 py-4 text-sm text-slate-600">
-                    Calendar-sync og/eller OAuth-login
-                  </td>
-                  <td className="px-6 py-4 text-sm text-slate-600">
-                    Du tilslutter Google-konto
-                  </td>
-                </tr>
-                <tr>
-                  <td className="px-6 py-4 text-sm font-medium text-slate-900">
-                    GitHub / Discord
-                  </td>
-                  <td className="px-6 py-4 text-sm text-slate-600">
-                    OAuth-login
-                  </td>
-                  <td className="px-6 py-4 text-sm text-slate-600">
-                    Du vælger login via udbyder
-                  </td>
-                </tr>
-                <tr>
-                  <td className="px-6 py-4 text-sm font-medium text-slate-900">
-                    MessageBird
-                  </td>
-                  <td className="px-6 py-4 text-sm text-slate-600">
-                    SMS-login (OTP)
-                  </td>
-                  <td className="px-6 py-4 text-sm text-slate-600">
-                    Du tilføjer telefonnummer
-                  </td>
-                </tr>
-                <tr>
-                  <td className="px-6 py-4 text-sm font-medium text-slate-900">
-                    Billy / Dinero / e-conomic
-                  </td>
-                  <td className="px-6 py-4 text-sm text-slate-600">
-                    Bogføring og fakturering
-                  </td>
-                  <td className="px-6 py-4 text-sm text-slate-600">
-                    Du konfigurerer integrationen
-                  </td>
-                </tr>
+                {subProcessors("optional").map((p) => (
+                  <tr key={p.id}>
+                    <td className="px-6 py-4 text-sm font-medium text-slate-900">
+                      {p.name}
+                    </td>
+                    <td className="px-6 py-4 text-sm text-slate-600">
+                      {p.purpose}
+                    </td>
+                    <td className="px-6 py-4 text-sm text-slate-600">
+                      {p.when}
+                    </td>
+                  </tr>
+                ))}
               </tbody>
             </table>
           </div>
@@ -462,27 +380,31 @@ export default function GDPRPage() {
           </h2>
           <div className="rounded-2xl border border-amber-200 bg-amber-50 p-6">
             <p className="text-sm text-slate-700">
-              TimeTrack tilbyder valgfrie AI-funktioner drevet af OpenAI. Disse
-              er <strong>deaktiveret som standard</strong>.
+              TimeTrack tilbyder valgfrie AI-funktioner. De er{" "}
+              <strong>deaktiveret som standard</strong> og bruger den
+              AI-udbyder, du selv vælger, med din egen API-nøgle.
             </p>
             <ul className="mt-3 space-y-2 text-sm text-slate-700">
               <li>
-                <strong>Dataminimering:</strong> Kun nødvendige data sendes
-                (opgavetekster, tidsdata), aldrig adgangskoder, betalingsinfo
-                eller private beskeder.
+                <strong>Hvad der sendes:</strong> Kun det, funktionen skal
+                bruge, fx opgavetekster, tidsdata, kalendertitler og navne på
+                kunder og projekter. Bruger du AI til at lave e-mails om til
+                opgaver, sendes mailens emne, indhold og afsender også. Din
+                adgangskode til TimeTrack og dine betalingsoplysninger sendes
+                aldrig.
               </li>
               <li>
-                <strong>Ingen træning:</strong> OpenAI oplyser, at API-data ikke
-                bruges til at træne deres modeller.
-              </li>
-              <li>
-                <strong>BYOK:</strong> Du kan bruge din egen OpenAI API-nøgle,
-                så data håndteres direkte under din egen konto og aftale med
-                OpenAI.
+                <strong>Din aftale med udbyderen:</strong> Data behandles under
+                din egen konto og aftale med udbyderen. Tjek dér, hvor data
+                behandles, og om de bruges til at træne modeller.
               </li>
               <li>
                 <strong>Fravalg:</strong> Du kan deaktivere AI-funktioner når
                 som helst under Indstillinger.
+              </li>
+              <li>
+                <strong>{t("deletion.aiLogLabel")}</strong>{" "}
+                {t("deletion.aiLog")}
               </li>
             </ul>
           </div>

@@ -215,7 +215,11 @@ export const adminFeaturesRouter = router({
 
       return {
         success: true,
-        message: `Feature "${input.key}" er nu ${input.enabled ? "aktiveret" : "deaktiveret"}`,
+        message: await tr(
+          "adminModules",
+          input.enabled ? "featureEnabled" : "featureDisabled",
+          { key: input.key },
+        ),
       };
     }),
 

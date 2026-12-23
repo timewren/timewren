@@ -4,7 +4,7 @@ import { Loader2, Ticket } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { Modal } from "@/components/ui/Modal";
-import { formatTime } from "@/lib/format";
+import { formatHours } from "@/lib/format";
 import { trpc } from "@/providers/trpc-provider";
 import { AssignEntriesModal } from "./AssignEntriesModal";
 
@@ -112,7 +112,7 @@ export function BulkAssignPrepaidModal({
                   </span>
                 </span>
                 <span className="shrink-0 tabular-nums text-tt-graa">
-                  {t("bulk.left", { time: formatTime(pkg.remainingHours) })}
+                  {t("bulk.left", { time: formatHours(pkg.remainingHours) })}
                 </span>
               </button>
             </li>

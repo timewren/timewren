@@ -27,6 +27,8 @@ import {
 import {
   domainsForMutationPath,
   focusRefetchFor,
+  localDomainsForMutation,
+  queryMatchesDomains,
   remoteInvalidatorFor,
 } from "@/lib/query/invalidate-domains";
 import { shouldRetryQuery } from "@/lib/query/retry";
@@ -72,7 +74,14 @@ async function trpcFetch(
   return res;
 }
 
-export function TRPCProvider({ children }: { children: React.ReactNode }) {
+export function TRPCProvider({
+  children,
+  prepareClient,
+}: {
+  children: React.ReactNode;
+  /** Læg data i cachen, før nogen læser den. Kaldes én gang. */
+  prepareClient?: (client: QueryClient) => void;
+}) {
   const [queryClient] = useState(() => {
     const client: QueryClient = new QueryClient({
       defaultOptions: {
@@ -91,7 +100,8 @@ export function TRPCProvider({ children }: { children: React.ReactNode }) {
           retry: shouldRetryQuery,
         },
       },
-      // Sikkerhedsnet: enhver vellykket mutation invaliderer cachen, så en
+      // Sikkerhedsnet: en vellykket mutation invaliderer cachen (alt, eller
+      // de domæner localDomainsForMutation kender), så en
       // glemt utils.x.invalidate() ikke længere betyder "refresh siden".
       // Støjende mutationer (timer-heartbeat m.m.) er undtaget — se
       // src/lib/query-invalidation.ts.
@@ -104,7 +114,14 @@ export function TRPCProvider({ children }: { children: React.ReactNode }) {
         onSuccess: (_data, _variables, _context, mutation) => {
           const key = mutation.options.mutationKey;
           if (shouldInvalidateAfterMutation(key)) {
-            void client.invalidateQueries();
+            const own = localDomainsForMutation(mutationPathFromKey(key));
+            // Egne ændringer henter også detalje-queries igen (modsat
+            // invalidateDomains, der er til signaler udefra).
+            void client.invalidateQueries(
+              own === "all"
+                ? undefined
+                : { predicate: (q) => queryMatchesDomains(q.queryKey, own) },
+            );
             // De andre faner i browseren skal se det samme. Uden domænekort
             // kun mutationens egen router — ikke alt, så åbne formularer i
             // andre faner ikke refetches unødigt.
@@ -118,6 +135,7 @@ export function TRPCProvider({ children }: { children: React.ReactNode }) {
         },
       }),
     });
+    prepareClient?.(client);
     return client;
   });
 

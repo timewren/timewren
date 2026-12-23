@@ -2,8 +2,6 @@
   "actionBar": {
     "overdueTasks": "{count, plural, one {# overdue task} other {# overdue tasks}}",
     "needsAttention": "Needs attention",
-    "lowBalance": "{count, plural, one {# prepaid package with a low balance} other {# prepaid packages with a low balance}}",
-    "lowBalanceSub": "Low balance",
     "expiring": "{count, plural, one {# prepaid package expires soon} other {# prepaid packages expire soon}}",
     "expiringSub": "Within 14 days",
     "unbilled": "{amount} unbilled",
@@ -41,17 +39,18 @@
   },
   "trial": {
     "step": {
-      "hasClient": "Create your first client",
-      "hasTimeEntry": "Track your first hour",
-      "hasKlippekort": "Create a prepaid package",
-      "hasInvoice": "Create your first invoice"
+      "time": "Track your first time",
+      "clientRate": "Give a client an hourly rate",
+      "billing": "Create a prepaid package or an invoice",
+      "device": "Get the timer for your computer, phone or browser",
+      "invite": "Invite a colleague"
     },
     "daysLeft": "{count, plural, one {# day} other {# days}} left of your free trial",
     "addPayment": "Add payment",
     "gettingStarted": "Getting started ({done}/{total})",
     "hide": "Hide",
     "progressLabel": "Getting started progress",
-    "createAccount": "Create your account"
+    "optional": "optional"
   },
   "widgets": {
     "atRisk": {
@@ -183,7 +182,6 @@
       "none": "No hours tracked",
       "thisWeek": "This week",
       "lastWeek": "Last week",
-      "format": "hh:mm",
       "increase": "Increase",
       "decrease": "Decrease",
       "vsLastWeek": "compared with last week"
@@ -337,7 +335,7 @@
     },
     "rounding": {
       "title": "Rounding bonus",
-      "inactive": "Rounding is not enabled. Earn extra by rounding your hours up.",
+      "inactive": "No client is invoiced with rounded hours. You turn it on for each client.",
       "enable": "Enable rounding",
       "settings": "Settings",
       "thisMonth": "This month",
@@ -409,7 +407,7 @@
       "createInvoice": "Create invoice",
       "invoices": "Invoices",
       "toSettle": "VAT to settle",
-      "percentOf": "25% of {amount} invoiced",
+      "ofInvoiced": "of {amount} invoiced excl. VAT",
       "nextDeadline": "Next deadline",
       "inDays": "(in {count, plural, one {# day} other {# days}})",
       "overdue": "(overdue)",

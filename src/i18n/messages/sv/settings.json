@@ -4,7 +4,7 @@
   "languageDescription": "Välj önskat språk",
   "theme": "Tema",
   "rounding": "Avrundning av tid",
-  "roundingDescription": "Avrundningen påverkar bara visning, rapporter och fakturering. Den faktiska tiden ändras aldrig.",
+  "roundingDescription": "Avrundningen påverkar visning och rapporter. Fakturor använder den bara för kunder där ”Använd avrundning på fakturor” är påslaget. Den faktiska tiden ändras aldrig.",
   "roundingEnabled": "Avrunda tidposter",
   "roundingMinutes": "Avrunda till närmaste",
   "roundingMethod": "Avrundningsmetod",

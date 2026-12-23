@@ -36,6 +36,7 @@ export async function patchTimeEntry(
     const packageId = await resolveAutoPrepaidForUpdate(caller, existing, {
       clientId: merged.value.clientId,
       projectId: merged.value.projectId,
+      hours: merged.value.hours,
     });
     if (packageId !== undefined) merged.value.prepaidPackageId = packageId;
   }

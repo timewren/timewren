@@ -26,12 +26,11 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Missing channel ID" }, { status: 400 });
   }
 
-  // Channel ID format: "tt-cal-{connectionId}" — look up the connection
-  // first so we can verify against its per-channel token.
-  const connectionId = channelId.replace("tt-cal-", "");
+  // The connection's current channel, so we can verify its token. A renewal
+  // gives a new channel id; the replaced channel is unknown and just expires.
   const connection = await db.query.calendarConnections.findFirst({
     where: and(
-      eq(calendarConnections.id, connectionId),
+      eq(calendarConnections.webhookChannelId, channelId),
       eq(calendarConnections.provider, "google"),
     ),
   });

@@ -224,6 +224,20 @@ describe("Outlook-callback", () => {
       now: overrides.now,
     });
 
+  it("gemmer forbindelsen i den organisation, brugeren har valgt", async () => {
+    login("user-tw", "timewren");
+    h.getSession.mockResolvedValue({
+      user: { id: "user-tw" },
+      session: { id: "s1", activeOrganizationId: "org-2" },
+      activeOrganizationId: "org-2",
+    });
+    const state = twState();
+    await GET(
+      callback({ state, cookie: state, pkce: VERIFIER, code: "ms-code" }),
+    );
+    expect(h.inserts[0]).toMatchObject({ organizationId: "org-2" });
+  });
+
   it("gyldig state: code + verifier byttes med brandets klient, tokens krypteret", async () => {
     login("user-tw", "timewren");
     const state = twState();

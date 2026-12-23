@@ -1,5 +1,6 @@
 // SPDX-FileCopyrightText: 2025-present Mahope
 // SPDX-License-Identifier: AGPL-3.0-only
+import { round2 } from "@/lib/math/round";
 import {
   addDaysToDateStr,
   copenhagenDayEndExclusive,
@@ -65,8 +66,6 @@ export interface WeekTimesheet {
   /** Ugen havde flere poster end der blev hentet. */
   truncated: boolean;
 }
-
-const round2 = (n: number) => Math.round(n * 100) / 100;
 
 /** ISO-uge og -år for en dato ("yyyy-MM-dd"). */
 export function isoWeekOf(dateStr: string): { week: number; year: number } {

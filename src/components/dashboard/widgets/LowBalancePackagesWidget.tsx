@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { KlippekortHuller } from "@/components/klippekort/KlippekortHuller";
 import { InlineSpinner } from "@/components/ui/LoadingScreen";
-import { formatTime } from "@/lib/format";
+import { formatHours } from "@/lib/format";
 import { prepaidBalanceLevel } from "@/lib/prepaid/balance";
 import { trpc } from "@/providers/trpc-provider";
 import { DashboardWidget } from "../DashboardWidget";
@@ -47,9 +47,7 @@ export function LowBalancePackagesWidget() {
         }
       >
         <div className="flex items-center justify-center h-full">
-          <p className="text-sm text-gray-500 dark:text-gray-500">
-            {t("none")}
-          </p>
+          <p className="text-sm text-tt-graa">{t("none")}</p>
         </div>
       </DashboardWidget>
     );
@@ -63,7 +61,7 @@ export function LowBalancePackagesWidget() {
       actions={
         <Link
           href="/dashboard/klippekort"
-          className="text-sm font-medium text-orange-600 dark:text-orange-400 hover:underline"
+          className="text-sm font-medium text-orange-700 dark:text-orange-400 hover:underline"
         >
           {t("seeAll")}
         </Link>
@@ -101,7 +99,7 @@ export function LowBalancePackagesWidget() {
                   tone={tone}
                 />
                 <p className="mt-1 text-xs tabular-nums text-orange-700 dark:text-orange-400">
-                  {t("left", { time: formatTime(pkg.remainingHours) })}
+                  {t("left", { time: formatHours(pkg.remainingHours) })}
                 </p>
               </Link>
             );

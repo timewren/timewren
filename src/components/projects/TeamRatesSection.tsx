@@ -262,7 +262,7 @@ export function TeamRatesSection({ projectId }: TeamRatesSectionProps) {
                           onClick={() => handleInlineSave(member.memberId)}
                           disabled={setRateMutation.isPending}
                           aria-label={t("teamRates.saveRate")}
-                          className="p-1 text-green-600 hover:text-green-700 dark:text-green-400"
+                          className="p-1 text-green-700 hover:text-green-700 dark:text-green-400"
                         >
                           <Check className="h-4 w-4" />
                         </button>
@@ -273,7 +273,7 @@ export function TeamRatesSection({ projectId }: TeamRatesSectionProps) {
                             setEditRate("");
                           }}
                           aria-label={t("teamRates.cancelEdit")}
-                          className="p-1 text-gray-400 hover:text-gray-500"
+                          className="p-1 text-tt-graa hover:text-gray-500"
                         >
                           <X className="h-4 w-4" />
                         </button>
@@ -293,7 +293,7 @@ export function TeamRatesSection({ projectId }: TeamRatesSectionProps) {
                             })}
                           </span>
                         ) : (
-                          <span className="text-gray-400 dark:text-gray-500 italic">
+                          <span className="text-tt-graa italic">
                             {t("teamRates.notSet")}
                           </span>
                         )}

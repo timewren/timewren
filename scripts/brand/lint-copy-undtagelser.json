@@ -50,12 +50,6 @@
   {
     "fil": "src/app/(marketing)/kundeskab-alternativ/page.tsx",
     "regel": "crm",
-    "tekst": "Dansk CRM til selvstændige",
-    "grund": "Beskriver konkurrenten Kundeskab, som selv kalder sig et CRM. Ikke en påstand om TimeTrack."
-  },
-  {
-    "fil": "src/app/(marketing)/kundeskab-alternativ/page.tsx",
-    "regel": "crm",
     "tekst": "Kundeskab er et CRM med tid",
     "grund": "Konkurrentfakta, der netop skiller TimeTrack fra Kundeskab."
   },

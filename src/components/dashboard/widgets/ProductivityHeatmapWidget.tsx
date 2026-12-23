@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
 import { InlineSpinner } from "@/components/ui/LoadingScreen";
 import { toIntlLocale } from "@/i18n/format-locale";
-import { formatTime, toLocalDateStr } from "@/lib/format";
+import { formatEntryDuration, formatHours, toLocalDateStr } from "@/lib/format";
 import { trpc } from "@/providers/trpc-provider";
 import { DashboardWidget } from "../DashboardWidget";
 
@@ -75,9 +75,7 @@ export function ProductivityHeatmapWidget() {
     >
       {!hasData ? (
         <div className="flex items-center justify-center h-full">
-          <p className="text-sm text-gray-500 dark:text-gray-500">
-            {t("noData")}
-          </p>
+          <p className="text-sm text-tt-graa">{t("noData")}</p>
         </div>
       ) : (
         <div className="space-y-4">
@@ -94,7 +92,7 @@ export function ProductivityHeatmapWidget() {
               <p className="text-2xl font-bold text-gray-900 dark:text-white">
                 {heatmapData.currentStreak}
               </p>
-              <p className="text-xs text-gray-500 dark:text-gray-500">
+              <p className="text-xs text-tt-graa">
                 {heatmapData.currentStreak === 1
                   ? t("streakDay")
                   : t("streakDays")}
@@ -110,11 +108,9 @@ export function ProductivityHeatmapWidget() {
                 </span>
               </div>
               <p className="text-2xl font-bold text-gray-900 dark:text-white">
-                {formatTime(heatmapData.weeklyAverage)}
+                {formatHours(heatmapData.weeklyAverage)}
               </p>
-              <p className="text-xs text-gray-500 dark:text-gray-500">
-                {t("perWeek")}
-              </p>
+              <p className="text-xs text-tt-graa">{t("perWeek")}</p>
             </div>
           </div>
 
@@ -124,7 +120,7 @@ export function ProductivityHeatmapWidget() {
               <span className="text-xs text-gray-600 dark:text-gray-400">
                 {t("last8")}
               </span>
-              <div className="flex items-center gap-1 text-xs text-gray-500 dark:text-gray-500">
+              <div className="flex items-center gap-1 text-xs text-tt-graa">
                 <span>{t("less")}</span>
                 <div className="flex gap-1">
                   <div className="w-3.5 h-3.5 rounded-sm bg-gray-100 dark:bg-gray-800" />
@@ -157,7 +153,7 @@ export function ProductivityHeatmapWidget() {
                             weekday: "short",
                             day: "numeric",
                             month: "short",
-                          })}: ${formatTime(hours)}`}
+                          })}: ${formatEntryDuration(hours)}`}
                         />
                       );
                     })}
@@ -167,7 +163,7 @@ export function ProductivityHeatmapWidget() {
             </div>
 
             {/* Month labels */}
-            <div className="flex justify-between text-xs text-gray-500 dark:text-gray-500 mt-1 px-1">
+            <div className="flex justify-between text-xs text-tt-graa mt-1 px-1">
               {[0, 4, 7].map((weekOffset) => {
                 const date = new Date(today);
                 date.setDate(today.getDate() - (7 - weekOffset) * 7);

@@ -6,9 +6,9 @@ import { SEOPageLayout } from "@/components/marketing/SEOPageLayout";
 import { PAID_FROM_LINE, PLAN_PRICES } from "@/lib/marketing/pricing-copy";
 
 export const metadata: Metadata = {
-  title: "TimeTrack + e-conomic integration",
+  title: "Tidsregistrering til e-conomic",
   description:
-    "e-conomic-integration: forbind TimeTrack med din e-conomic-aftale og hent dine kunder. Registrér tid, og brug rapport eller CSV som fakturagrundlag. Prøv gratis.",
+    "Tidsregistrering til dig, der bruger e-conomic: hent dine kunder, registrér tid pr. kunde og projekt, og få fakturagrundlaget klar. Prøv gratis.",
   alternates: { canonical: "/e-conomic" },
 };
 
@@ -105,6 +105,11 @@ export default function EconomicPage() {
 
   const relatedLinks = [
     {
+      href: "/integrations/economic",
+      title: "Opsætning trin for trin",
+      description: "Forbind din e-conomic-aftale og hent dine kunder.",
+    },
+    {
       href: "/timeregistrering",
       title: "Timeregistrering",
       description: "Registrér timer pr. kunde og projekt.",
@@ -133,7 +138,7 @@ export default function EconomicPage() {
 
   return (
     <SEOPageLayout
-      title="TimeTrack + e-conomic"
+      title="Tidsregistrering til e-conomic"
       subtitle="Forbind TimeTrack med din e-conomic-aftale og hent dine kunder. Registrér tid pr. kunde og projekt, og brug rapport eller CSV som fakturagrundlag."
       badge={
         <div className="mb-6 inline-flex items-center gap-2 rounded-full bg-brand-100 px-4 py-2 text-sm font-medium text-brand-800">

@@ -1,5 +1,12 @@
 import type { NextRequest } from "next/server";
+import { replayedInvoice } from "@/lib/api/idempotency";
+import { idempotentCreate } from "@/lib/api/idempotent-route";
 import {
+  previewEntryInvoice,
+  selectInvoiceEntries,
+} from "@/lib/api/invoice-from-entries";
+import {
+  type ApiContext,
   authenticateApiKey,
   corsPreflightResponse,
   errorResponse,
@@ -30,6 +37,19 @@ export async function POST(request: NextRequest) {
   const scopeErr = requireScope(auth.context, "invoices", "write");
   if (scopeErr) return scopeErr;
 
+  return idempotentCreate(
+    request,
+    auth.context,
+    "api.invoices.fromTime",
+    () => createFromTimeEntries(request, auth),
+    (id) => replayedInvoice(() => auth.context.caller.invoices.getById({ id })),
+  );
+}
+
+async function createFromTimeEntries(
+  request: NextRequest,
+  auth: { context: ApiContext },
+) {
   try {
     let body: unknown;
     try {
@@ -60,74 +80,42 @@ export async function POST(request: NextRequest) {
       b.dryRun === true ||
       request.nextUrl.searchParams.get("dryRun") === "true";
 
-    const explicitIds =
-      Array.isArray(b.timeEntryIds) && b.timeEntryIds.length > 0
-        ? b.timeEntryIds.filter((x): x is string => typeof x === "string")
-        : null;
+    // Only a missing list means "all": an empty or broken one must not
+    const explicitIds = Array.isArray(b.timeEntryIds)
+      ? b.timeEntryIds.filter((x): x is string => typeof x === "string")
+      : null;
+    if (b.timeEntryIds != null && !explicitIds?.length) {
+      return errorResponse(
+        400,
+        "BAD_REQUEST",
+        "timeEntryIds must be a non-empty array of ids. Leave it out to invoice all unbilled billable time.",
+      );
+    }
 
-    // Pull this client's entries, then select either the explicit IDs or all
-    // unbilled billable ones.
-    const listResult = await auth.context.caller.time.list({ clientId });
-    const allEntries = (
-      Array.isArray(listResult)
-        ? listResult
-        : Array.isArray(
-              (listResult as { entries?: unknown[] } | undefined)?.entries,
-            )
-          ? (listResult as { entries: unknown[] }).entries
-          : []
-    ) as Array<{
-      id: string;
-      description: string | null;
-      hours: string | null;
-      roundedHours?: string | null;
-      billableRate: string | null;
-      date: string | Date;
-      isBillable: boolean;
-      isBilled: boolean;
-    }>;
+    // Every invoiceable entry of the client, or exactly the explicit ids.
+    const selected = await selectInvoiceEntries(
+      auth.context.caller.invoices,
+      clientId,
+      explicitIds,
+    );
 
-    const selected = explicitIds
-      ? allEntries.filter((e) => explicitIds.includes(e.id))
-      : allEntries.filter((e) => e.isBillable && !e.isBilled);
-
-    if (selected.length === 0) {
+    if (!selected?.length) {
       return errorResponse(
         400,
         "NO_BILLABLE_ENTRIES",
         explicitIds
-          ? "None of the given timeEntryIds match billable entries for this client."
+          ? "One or more of the given timeEntryIds cannot be invoiced for this client: not found, already billed, prepaid, non-billable or awaiting approval."
           : "No unbilled billable time entries found for this client. Use GET /api/v1/reports/unbilled to see which clients have billable time, or check that the entries are marked billable and have a rate.",
       );
     }
 
     // Dry run: compute the preview without creating anything.
     if (dryRun) {
-      let totalAmount = 0;
-      const lineItems = selected.map((e) => {
-        const hours = Number(e.roundedHours ?? e.hours ?? 0) || 0;
-        const rate = e.billableRate ? Number(e.billableRate) : 0;
-        const amount = hours * rate;
-        totalAmount += amount;
-        return {
-          timeEntryId: e.id,
-          date: (typeof e.date === "string"
-            ? e.date
-            : new Date(e.date).toISOString()
-          ).slice(0, 10),
-          description: e.description || "Tidsregistrering",
-          hours: hours.toFixed(2),
-          rate: rate.toFixed(2),
-          amount: amount.toFixed(2),
-        };
-      });
       return withRateLimitHeaders(
         successResponse({
           dryRun: true,
           clientId,
-          entryCount: lineItems.length,
-          totalAmount: totalAmount.toFixed(2),
-          lineItems,
+          ...previewEntryInvoice(selected),
         }),
         auth.context.rateLimit,
       );
@@ -145,7 +133,7 @@ export async function POST(request: NextRequest) {
       auth.context.rateLimit,
     );
   } catch (error) {
-    return handleTrpcError(error);
+    return handleTrpcError(error, "/api/v1/invoices/from-time-entries");
   }
 }
 

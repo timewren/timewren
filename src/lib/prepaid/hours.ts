@@ -1,5 +1,9 @@
 const PREPAID_HOUR_SCALE = 100;
 
+/**
+ * Rounding for prepaid balances. Not the shared `round2` (lib/math/round.ts):
+ * the epsilon can change the last digit, and stored balances depend on it.
+ */
 export function roundPrepaidHours(hours: number): number {
   return (
     Math.round((hours + Number.EPSILON) * PREPAID_HOUR_SCALE) /

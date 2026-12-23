@@ -1,5 +1,6 @@
 import { toIntlLocale } from "@/i18n/format-locale";
 import { currentSyncLocale, syncT } from "@/i18n/sync-text";
+import { round2 } from "@/lib/math/round";
 
 /**
  * Timeseddel-hærdning (#467) — rene helpers uden DB:
@@ -7,10 +8,6 @@ import { currentSyncLocale, syncT } from "@/i18n/sync-text";
  *  - rullende lås ("kan ikke redigere > N hele uger tilbage")
  *  - cellenote ↔ time_entries.description (bagudkompatibel med "Timeseddel")
  */
-
-function round2(value: number): number {
-  return Math.round(value * 100) / 100;
-}
 
 function parseLocalDate(date: string): Date {
   const [y, m, d] = date.split("-").map(Number);

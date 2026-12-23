@@ -49,7 +49,7 @@ export function TagPicker({
     onSuccess: (newTag) => {
       if (!newTag) return;
       toast.success(t("created", { name: newTag.name }));
-      utils.tags.list.invalidate();
+      void utils.tags.list.invalidate();
       onChange([...selectedTagIds, newTag.id]);
       setSearch("");
     },

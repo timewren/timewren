@@ -1,8 +1,9 @@
 import crypto from "node:crypto";
 import { TRPCError } from "@trpc/server";
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 import { st, tr } from "@/i18n/server-text";
+import { aluntaKlippekortSource } from "@/lib/billing/webhook-claim";
 import { getCallbackBaseUrl } from "@/lib/config";
 import {
   aluntaKlippekortTokens,
@@ -12,7 +13,14 @@ import {
 } from "@/lib/db/schema";
 import { hashToken, revealToken } from "@/lib/security/token-hash";
 import { encryptSecret } from "@/lib/utils/encryption";
-import { protectedProcedure, router } from "../trpc";
+import {
+  moduleReadProcedure,
+  moduleWriteNoSubProcedure,
+  orgAdminProcedure,
+  router,
+  subscribedOrgAdminProcedure,
+} from "../trpc";
+import { assertClientAccess, getAccessibleClientIds } from "./clientAccess";
 
 /** Build the full webhook URL for a given token */
 function webhookUrl(token: string): string {
@@ -61,7 +69,7 @@ export const aluntaKlippekortRouter = router({
   // ──────────────────────────────────────────────
 
   /** Get (or lazily create) the active webhook token */
-  getToken: protectedProcedure.query(async ({ ctx }) => {
+  getToken: orgAdminProcedure.query(async ({ ctx }) => {
     const userId = ctx.session.user.id;
     const orgId = ctx.orgId;
 
@@ -101,7 +109,7 @@ export const aluntaKlippekortRouter = router({
   }),
 
   /** Regenerate the webhook token (deactivates all previous) */
-  regenerateToken: protectedProcedure.mutation(async ({ ctx }) => {
+  regenerateToken: subscribedOrgAdminProcedure.mutation(async ({ ctx }) => {
     const userId = ctx.session.user.id;
     const orgId = ctx.orgId;
 
@@ -135,14 +143,21 @@ export const aluntaKlippekortRouter = router({
   // ──────────────────────────────────────────────
 
   /** List all active plan mappings (with client relation) */
-  listMappings: protectedProcedure.query(async ({ ctx }) => {
+  listMappings: moduleReadProcedure("klippekort").query(async ({ ctx }) => {
     const userId = ctx.session.user.id;
     const orgId = ctx.orgId;
+
+    const accessible = orgId
+      ? await getAccessibleClientIds(ctx.db, userId, orgId)
+      : null;
 
     return ctx.db.query.aluntaPlanMappings.findMany({
       where: and(
         ownerCondition(aluntaPlanMappings, userId, orgId),
         eq(aluntaPlanMappings.isActive, true),
+        accessible
+          ? inArray(aluntaPlanMappings.clientId, accessible)
+          : undefined,
       ),
       with: { client: true },
       orderBy: [desc(aluntaPlanMappings.createdAt)],
@@ -150,11 +165,12 @@ export const aluntaKlippekortRouter = router({
   }),
 
   /** Get the active mapping for a specific client */
-  getMappingForClient: protectedProcedure
+  getMappingForClient: moduleReadProcedure("klippekort")
     .input(z.object({ clientId: z.string().uuid() }))
     .query(async ({ ctx, input }) => {
       const userId = ctx.session.user.id;
       const orgId = ctx.orgId;
+      await assertClientAccess(ctx.db, userId, orgId, input.clientId);
 
       return (
         (await ctx.db.query.aluntaPlanMappings.findFirst({
@@ -169,7 +185,7 @@ export const aluntaKlippekortRouter = router({
     }),
 
   /** Create a new plan → client mapping */
-  createMapping: protectedProcedure
+  createMapping: moduleWriteNoSubProcedure("klippekort")
     .input(
       z.object({
         aluntaPlanUuid: z.string().min(1),
@@ -204,6 +220,8 @@ export const aluntaKlippekortRouter = router({
           message: await tr("serverErrors", "common.clientNotFound"),
         });
       }
+
+      await assertClientAccess(ctx.db, userId, orgId, client.id);
 
       const existingMapping = await ctx.db.query.aluntaPlanMappings.findFirst({
         where: and(
@@ -256,7 +274,7 @@ export const aluntaKlippekortRouter = router({
     }),
 
   /** Update an existing mapping */
-  updateMapping: protectedProcedure
+  updateMapping: moduleWriteNoSubProcedure("klippekort")
     .input(
       z.object({
         id: z.string().uuid(),
@@ -287,6 +305,7 @@ export const aluntaKlippekortRouter = router({
           message: await tr("serverErrors", "alunta.mappingNotFound"),
         });
       }
+      await assertClientAccess(ctx.db, userId, orgId, existing.clientId);
 
       // Build update object — only include defined fields
       const { id: _id, ...updates } = input;
@@ -326,7 +345,7 @@ export const aluntaKlippekortRouter = router({
     }),
 
   /** Delete a mapping */
-  deleteMapping: protectedProcedure
+  deleteMapping: moduleWriteNoSubProcedure("klippekort")
     .input(z.object({ id: z.string().uuid() }))
     .mutation(async ({ ctx, input }) => {
       const userId = ctx.session.user.id;
@@ -346,6 +365,7 @@ export const aluntaKlippekortRouter = router({
           message: await tr("serverErrors", "alunta.mappingNotFound"),
         });
       }
+      await assertClientAccess(ctx.db, userId, orgId, existing.clientId);
 
       await ctx.db
         .update(aluntaPlanMappings)
@@ -360,25 +380,27 @@ export const aluntaKlippekortRouter = router({
   // ──────────────────────────────────────────────
 
   /** Get last 20 webhook events scoped to this user's token */
-  getRecentWebhooks: protectedProcedure.query(async ({ ctx }) => {
-    const userId = ctx.session.user.id;
-    const orgId = ctx.orgId;
+  getRecentWebhooks: moduleReadProcedure("klippekort").query(
+    async ({ ctx }) => {
+      const userId = ctx.session.user.id;
+      const orgId = ctx.orgId;
 
-    const token = await ctx.db.query.aluntaKlippekortTokens.findFirst({
-      where: and(
-        ownerCondition(aluntaKlippekortTokens, userId, orgId),
-        eq(aluntaKlippekortTokens.isActive, true),
-      ),
-      columns: { id: true },
-    });
+      const token = await ctx.db.query.aluntaKlippekortTokens.findFirst({
+        where: and(
+          ownerCondition(aluntaKlippekortTokens, userId, orgId),
+          eq(aluntaKlippekortTokens.isActive, true),
+        ),
+        columns: { id: true },
+      });
 
-    if (!token) return [];
+      if (!token) return [];
 
-    return ctx.db
-      .select()
-      .from(webhookEvents)
-      .where(eq(webhookEvents.source, `alunta-klippekort:${token.id}`))
-      .orderBy(desc(webhookEvents.createdAt))
-      .limit(20);
-  }),
+      return ctx.db
+        .select()
+        .from(webhookEvents)
+        .where(eq(webhookEvents.source, aluntaKlippekortSource(token.id)))
+        .orderBy(desc(webhookEvents.createdAt))
+        .limit(20);
+    },
+  ),
 });

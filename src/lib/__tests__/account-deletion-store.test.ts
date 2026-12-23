@@ -55,6 +55,7 @@ function fakeDb(subs: Array<Record<string, unknown>>) {
     ...db,
     async transaction(run: (tx: unknown) => Promise<void>) {
       await run({
+        query: db.query,
         execute: db.execute,
         select: () => selection,
         insert: () => ({
@@ -88,14 +89,14 @@ describe("deleteUserAccountCompletely: abonnement købt i appen", () => {
     await deleteUserAccountCompletely(db as never, "user_1", {
       storeSubscriptionAcknowledged: true,
     });
-    expect(db.execute).toHaveBeenCalledTimes(2); // sletning + udfald
+    expect(db.execute).toHaveBeenCalledTimes(3); // checkout-lås + sletning + udfald
     expect(mocks.cancel).not.toHaveBeenCalled();
   });
 
   it("et udløbet butiksabonnement kræver ingen bekræftelse", async () => {
     const db = fakeDb([{ ...STORE_ROW, storeStatus: "expired" }]);
     await deleteUserAccountCompletely(db as never, "user_1");
-    expect(db.execute).toHaveBeenCalledTimes(2); // sletning + udfald
+    expect(db.execute).toHaveBeenCalledTimes(3); // checkout-lås + sletning + udfald
   });
 
   it("et web-abonnement kræver ingen bekræftelse og annulleres stadig", async () => {
@@ -104,7 +105,7 @@ describe("deleteUserAccountCompletely: abonnement købt i appen", () => {
     ]);
     mocks.cancel.mockResolvedValue({});
     await deleteUserAccountCompletely(db as never, "user_1");
-    expect(db.execute).toHaveBeenCalledTimes(2); // sletning + udfald
+    expect(db.execute).toHaveBeenCalledTimes(3); // checkout-lås + sletning + udfald
     expect(mocks.cancel).toHaveBeenCalledWith("alunta-gammel");
   });
 });

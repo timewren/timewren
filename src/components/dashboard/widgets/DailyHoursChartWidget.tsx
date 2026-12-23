@@ -5,10 +5,10 @@ import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { useMemo } from "react";
 import { InlineSpinner } from "@/components/ui/LoadingScreen";
+import { useReportPreview } from "@/hooks/useReportPreview";
 import { BRAND_LIGHT } from "@/lib/brand/tokens";
-import { toLocalDateStr } from "@/lib/format";
+import { formatDecimalHours, toLocalDateStr } from "@/lib/format";
 import type { ReportTemplateConfig } from "@/lib/reports/config-schema";
-import { trpc } from "@/providers/trpc-provider";
 import { DashboardWidget } from "../DashboardWidget";
 
 function generateLast14Days(): string[] {
@@ -64,7 +64,7 @@ export function DailyHoursChartWidget() {
     rounding: "useUserSetting",
   };
 
-  const { data, isLoading } = trpc.reports.getReportData.useQuery({ config });
+  const { data, isLoading } = useReportPreview({ config });
 
   const chartData = useMemo(() => {
     const dataMap = new Map<string, number>();
@@ -131,7 +131,9 @@ export function DailyHoursChartWidget() {
           <div>
             <span className="text-gray-500 dark:text-gray-400">{t("avg")}</span>
             <span className="font-semibold text-gray-900 dark:text-white">
-              {t("hoursShort", { value: avgHours.toFixed(1) })}
+              {t("hoursShort", {
+                value: formatDecimalHours(avgHours, { decimals: 1 }),
+              })}
             </span>
           </div>
           <div>
@@ -139,7 +141,9 @@ export function DailyHoursChartWidget() {
               {t("total")}
             </span>
             <span className="font-semibold text-gray-900 dark:text-white">
-              {t("hoursShort", { value: totalHours.toFixed(1) })}
+              {t("hoursShort", {
+                value: formatDecimalHours(totalHours, { decimals: 1 }),
+              })}
             </span>
           </div>
         </div>

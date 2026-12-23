@@ -32,10 +32,10 @@ export function MarkIrrelevantDialog({
 
   const markMutation = trpc.emailTasks.markAsNotRelevant.useMutation({
     onSuccess: () => {
-      utils.tasks.list.invalidate();
-      utils.tasks.listByStatus.invalidate();
-      utils.tasks.getStats.invalidate();
-      utils.emailTasks.getFilterRules.invalidate();
+      void utils.tasks.list.invalidate();
+      void utils.tasks.listByStatus.invalidate();
+      void utils.tasks.getStats.invalidate();
+      void utils.emailTasks.getFilterRules.invalidate();
       toast.success(t("markIrrelevant.done"));
       onSuccess?.();
       onClose();

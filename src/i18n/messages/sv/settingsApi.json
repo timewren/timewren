@@ -29,7 +29,7 @@
   "name": "Namn",
   "namePlaceholder": "t.ex. Produktionsintegration",
   "scopes": "Behörighetsområden (åtkomst)",
-  "expires": "Utgångsdatum <hint>(valfritt)</hint>",
+  "expires": "Utgångsdatum",
   "cancel": "Avbryt",
   "createKey": "Skapa nyckel",
   "newKeyTitle": "Din nya API-nyckel",

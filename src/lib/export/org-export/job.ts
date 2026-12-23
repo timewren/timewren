@@ -16,7 +16,11 @@ import { sendDataExportReady } from "@/lib/email/data-export";
 import { getRecipientLocale } from "@/lib/email/recipient-locale";
 import { revealToken } from "@/lib/security/token-hash";
 import { getOrgRole } from "@/lib/trpc/middleware/org-role";
-import { captureRouteError } from "@/lib/utils/sentry";
+import {
+  type CronFailure,
+  captureCronErrors,
+  cronFailure,
+} from "@/lib/utils/sentry";
 import {
   ORG_EXPORT_DOWNLOADABLE,
   USER_EXPORT_REQUEST_TYPE,
@@ -35,7 +39,7 @@ export interface OrgExportJobResult {
   processed: number;
   succeeded: number;
   failed: number;
-  errors: string[];
+  errors: CronFailure[];
 }
 
 export async function processOrgExports(
@@ -68,9 +72,7 @@ export async function processOrgExports(
         .set({ status: "expired" })
         .where(eq(dataExportRequests.id, id));
     } catch (err) {
-      result.errors.push(
-        `Sletning af eksport ${id}: ${(err as Error).message}`,
-      );
+      result.errors.push(cronFailure(id, err, "Sletning af eksport"));
     }
   }
 
@@ -214,7 +216,11 @@ export async function processOrgExports(
       .where(eq(dataExportRequests.id, request.id));
     result.failed++;
     result.errors.push(
-      `${isUserExport ? "Bruger" : "Organisations"}-eksport ${request.id}: ${message}`,
+      cronFailure(
+        request.id,
+        message,
+        isUserExport ? "Bruger-eksport" : "Organisations-eksport",
+      ),
     );
   }
 
@@ -223,10 +229,7 @@ export async function processOrgExports(
 
 function finish(result: OrgExportJobResult): OrgExportJobResult {
   if (result.errors.length > 0) {
-    captureRouteError(new Error(result.errors.join("; ")), {
-      route: "/api/cron/data-export",
-      type: "cron",
-    });
+    captureCronErrors(result.errors, "/api/cron/data-export");
   }
   return result;
 }

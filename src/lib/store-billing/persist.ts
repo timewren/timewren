@@ -121,8 +121,16 @@ export async function applyStoreSnapshot(
     snap.autoRenew === null ? undefined : live && !snap.autoRenew;
   const willCancel = !live || (cancelAtPeriodEnd ?? row.cancelAtPeriodEnd);
 
+  // Et snapshot uden kendt app (RevenueCat) må ikke slette pakken for det
+  // samme køb; et andet køb må aldrig arve den.
+  const storePackageName = isApple
+    ? null
+    : (snap.packageName ??
+      (row.storePurchaseToken === snap.purchaseToken ? undefined : null));
+
   const storeColumns = {
     storeProductId: snap.productId,
+    storePackageName,
     storeEnvironment: snap.environment,
     storeStatus: snap.storeState,
     storeLastEventAt: snap.eventAt,
@@ -142,7 +150,7 @@ export async function applyStoreSnapshot(
         storeProvider: snap.provider,
         // Ét købs-id ad gangen: skifter brugeren butik, slippes det gamle
         // id, så den gamle butiks notifikationer ikke længere rammer rækken.
-        storeOriginalTransactionId: isApple ? snap.originalTransactionId : null,
+        storeOriginalTransactionId: snap.originalTransactionId ?? null,
         storePurchaseToken: isApple ? null : snap.purchaseToken,
         ...(opts.organizationId && !row.organizationId
           ? { organizationId: opts.organizationId }
@@ -173,7 +181,14 @@ export async function applyStoreSnapshot(
         unchanged(subscriptions.storePurchaseToken, row.storePurchaseToken),
         opts.requireNoActiveWeb
           ? or(
-              isNull(subscriptions.aluntaSubscriptionId),
+              and(
+                isNull(subscriptions.aluntaSubscriptionId),
+                isNull(subscriptions.stripeSubscriptionId),
+              ),
+              and(
+                eq(subscriptions.storeProvider, snap.provider),
+                notInArray(subscriptions.storeStatus, ENDED_STATES),
+              ),
               notInArray(subscriptions.status, WEB_LIVE_STATUSES),
             )
           : undefined,

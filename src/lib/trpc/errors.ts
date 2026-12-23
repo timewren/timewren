@@ -5,6 +5,7 @@
 
 import { TRPCError } from "@trpc/server";
 import { st } from "@/i18n/sync-text";
+import { redactError } from "@/lib/utils/redact-error";
 
 /**
  * Common error codes and their meanings:
@@ -54,7 +55,7 @@ export function internalError(
   cause?: unknown,
 ): TRPCError {
   if (cause) {
-    console.error("Internal error:", cause);
+    console.error("Internal error:", redactError(cause));
   }
   return new TRPCError({
     code: "INTERNAL_SERVER_ERROR",

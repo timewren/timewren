@@ -11,6 +11,7 @@ export const metadata: Metadata = {
   description:
     "Online klippekort til freelancere: sælg timer på forhånd, track forbrug og saldo automatisk. Digitalt klippekort med udløb, advarsler og historik. Prøv gratis.",
   openGraph: {
+    images: ["/opengraph-image"],
     title: "Klippekort-system til freelancere",
     description:
       "Online klippekort til freelancere: sælg timer på forhånd, track forbrug og saldo automatisk. Digitalt klippekort med udløb, advarsler og historik. Prøv gratis.",

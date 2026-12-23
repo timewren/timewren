@@ -317,7 +317,7 @@ export default function DataPage() {
             type="button"
             onClick={handleExport}
             disabled={isExporting}
-            className="inline-flex items-center gap-2 rounded-lg bg-green-600 px-6 py-2.5 font-medium text-white transition-colors hover:bg-green-700 disabled:opacity-50 disabled:cursor-not-allowed"
+            className="inline-flex items-center gap-2 rounded-lg bg-tt-gran px-6 py-2.5 font-medium text-tt-paa-gran transition-colors hover:bg-tt-gran-moerk disabled:opacity-50 disabled:cursor-not-allowed"
           >
             {isExporting ? (
               <>

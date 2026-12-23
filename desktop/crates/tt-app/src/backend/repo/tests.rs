@@ -1249,6 +1249,33 @@ fn server_kan_ikke_skiftes_mens_man_er_logget_ind() {
     assert_eq!(b.server_url().unwrap(), w.mock.base_url());
 }
 
+/// "Slet min konto" må kun melde kontoen slettet, når web afviser login: ikke
+/// når web er væk, og ikke når adgangstokenet bare skal fornyes.
+#[test]
+fn mas_login_gaelder_kun_naar_web_siger_det() {
+    let w = Cloud::new();
+    let b = w.open();
+    assert!(!b.login_still_valid().unwrap(), "lokal tilstand");
+    w.login_pkce(&b);
+    assert!(b.login_still_valid().unwrap());
+
+    w.mock.set_offline(true);
+    assert!(b.login_still_valid().is_err(), "uden svar ved vi det ikke");
+    w.mock.set_offline(false);
+
+    w.mock.expire(&w.secrets.load().unwrap().access_token);
+    assert!(b.login_still_valid().unwrap(), "tokenet er fornyet");
+
+    // Kontoen er slettet: hverken adgangs- eller refresh-tokenet virker.
+    let mut creds = w.secrets.load().unwrap();
+    w.mock.revoke(&creds.access_token);
+    creds.refresh_token = Some("slettet".into());
+    w.secrets.save(&creds);
+    let b = w.open();
+    assert!(!b.login_still_valid().unwrap());
+    wait_until("lokal efter afvist login", || b.mode() == Mode::Local);
+}
+
 #[test]
 fn cloud_login_med_pkce_og_forkert_link() {
     let w = Cloud::new();

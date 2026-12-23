@@ -21,6 +21,7 @@ import {
   it,
   vi,
 } from "vitest";
+import { POST as revenuePost } from "@/app/api/webhooks/revenuecat/route";
 import { connectTestDb, testPostgres } from "@/test/test-db";
 
 const h = vi.hoisted(() => ({ db: undefined as unknown }));
@@ -463,6 +464,31 @@ describe.skipIf(!TEST_DATABASE_URL)(
           storeProvider: "apple",
           storeManageUrl: "https://apps.apple.com/account/subscriptions",
         });
+
+        // Google Play: linket går til den app, købet kom fra.
+        const original = await sub("u-butik");
+        if (!original) throw new Error("Missing subscription fixture");
+        try {
+          await db
+            .update(subscriptions)
+            .set({
+              storeProvider: "google",
+              storeProductId: "solo",
+              storePackageName: "dk.mahoje.timetrack",
+            })
+            .where(eq(subscriptions.userId, "u-butik"));
+          await expect(
+            callerFor(subscriptionRouter, "u-butik").getDetails(),
+          ).resolves.toMatchObject({
+            storeManageUrl:
+              "https://play.google.com/store/account/subscriptions?package=dk.mahoje.timetrack&sku=solo",
+          });
+        } finally {
+          await db
+            .update(subscriptions)
+            .set(original)
+            .where(eq(subscriptions.userId, "u-butik"));
+        }
       });
 
       it("kontosletning kræver bekræftelse af butiksabonnementet", async () => {
@@ -493,11 +519,15 @@ describe.skipIf(!TEST_DATABASE_URL)(
           storeProvider: "google",
           storeOriginalTransactionId: null,
           storePurchaseToken: "tok-orgløs",
+          storeProductId: "solo",
+          storePackageName: "dk.mahoje.timetrack",
         });
+        const manageUrl =
+          "https://play.google.com/store/account/subscriptions?package=dk.mahoje.timetrack&sku=solo";
         await expect(
           callerFor(userRouter, "u-orgløs").getAccountDeletionInfo(),
         ).resolves.toMatchObject({
-          storeSubscription: { storeProvider: "google" },
+          storeSubscription: { storeProvider: "google", manageUrl },
         });
 
         // Udløbet butikskøb: ingen bekræftelse.
@@ -532,6 +562,38 @@ describe.skipIf(!TEST_DATABASE_URL)(
         );
       });
 
+      it("blocks resumable Play subscriptions but permits repurchase after expiry", async () => {
+        vi.stubEnv("STORE_BILLING_ENABLED", "1");
+        const userId = "u-butik";
+        const original = await sub(userId);
+        if (!original) throw new Error("Missing subscription fixture");
+        try {
+          const caller = callerFor(storeBillingRouter, userId);
+          for (const storeStatus of ["paused", "billing_retry", "expired"]) {
+            await db
+              .update(subscriptions)
+              .set({
+                storeStatus,
+                storeProvider: "google",
+                storeProductId: "solo",
+                status: "canceled",
+              })
+              .where(eq(subscriptions.userId, userId));
+            expect(await caller.config({ revenueCat: true })).toMatchObject({
+              canPurchase: storeStatus === "expired",
+              purchaseBlockedReason:
+                storeStatus === "expired" ? null : "store_suspended",
+            });
+          }
+        } finally {
+          vi.unstubAllEnvs();
+          await db
+            .update(subscriptions)
+            .set(original)
+            .where(eq(subscriptions.userId, userId));
+        }
+      });
+
       it("config med STORE_BILLING_ENABLED=1 tillader køb for ejeren", async () => {
         process.env.STORE_BILLING_ENABLED = "1";
         try {
@@ -550,6 +612,105 @@ describe.skipIf(!TEST_DATABASE_URL)(
       });
     });
 
+    it("applies RevenueCat once, ignores stale events and protects Stripe", async () => {
+      vi.stubEnv("STORE_BILLING_ENABLED", "1");
+      vi.stubEnv("REVENUECAT_TIMETRACK_WEBHOOK_SECRET", "fixture");
+      vi.stubEnv("REVENUECAT_TIMETRACK_IOS_APP_ID", "ios");
+      vi.stubEnv("REVENUECAT_TIMETRACK_ANDROID_APP_ID", "android");
+      try {
+        await user("rc-test");
+        await user("rc-web");
+        await db.insert(subscriptions).values({
+          userId: "rc-web",
+          billingCycle: "monthly",
+          status: "active",
+          planTier: "team",
+          stripeSubscriptionId: "stripe",
+          trialEndsAt: new Date(),
+        });
+        const t = Date.now();
+        const post = (over: Record<string, unknown>, token = "fixture") =>
+          revenuePost(
+            new Request("http://t/api/webhooks/revenuecat", {
+              method: "POST",
+              headers: { authorization: `Bearer ${token}` },
+              body: JSON.stringify({
+                event: {
+                  id: "a",
+                  app_id: "ios",
+                  app_user_id: "rc-test",
+                  type: "INITIAL_PURCHASE",
+                  store: "APP_STORE",
+                  environment: "PRODUCTION",
+                  original_transaction_id: "test-tx",
+                  product_id: "dk.timetrack.app.solo.yearly",
+                  event_timestamp_ms: t,
+                  purchased_at_ms: t - 1000,
+                  expiration_at_ms: t + DAY,
+                  ...over,
+                },
+              }),
+            }),
+          );
+        expect((await post({}, "wrong")).status).toBe(401);
+        expect((await post({ app_id: "other" })).status).toBe(403);
+        expect((await post({})).status).toBe(204);
+        expect(await sub("rc-test")).toMatchObject({
+          planTier: "solo",
+          status: "active",
+          currentPeriodEnd: new Date(t + DAY),
+        });
+        for (const event of [
+          { type: "EXPIRATION" },
+          { id: "b", type: "EXPIRATION", event_timestamp_ms: t - 500 },
+          { id: "c", app_user_id: "rc-web", original_transaction_id: "other" },
+        ])
+          expect((await post(event)).status).toBe(204);
+        expect((await sub("rc-test"))?.status).toBe("active");
+        expect(await sub("rc-web")).toMatchObject({
+          planTier: "team",
+          storeProvider: null,
+        });
+        expect(
+          (
+            await post({
+              id: "d",
+              type: "EXPIRATION",
+              event_timestamp_ms: t + 100,
+            })
+          ).status,
+        ).toBe(204);
+        await user("rc-play");
+        const play = {
+          app_id: "android",
+          store: "PLAY_STORE",
+          app_user_id: "rc-play",
+          product_id: "privat:monthly",
+          original_transaction_id: "GPA.1",
+        };
+        for (const evt of [
+          { ...play, id: "p1" },
+          {
+            ...play,
+            id: "p2",
+            product_id: "solo:yearly",
+            original_transaction_id: "GPA.2",
+            purchased_at_ms: t,
+            event_timestamp_ms: t + 1,
+          },
+          { ...play, id: "p3", type: "EXPIRATION", event_timestamp_ms: t + 2 },
+        ])
+          expect((await post(evt)).status).toBe(204);
+        expect(await sub("rc-play")).toMatchObject({
+          status: "active",
+          planTier: "solo",
+          storeOriginalTransactionId: "play:GPA.2",
+        });
+        expect((await sub("rc-test"))?.status).toBe("canceled");
+      } finally {
+        vi.unstubAllEnvs();
+      }
+    });
     describe("webhook-ruterne", () => {
       const req = (url: string, body: unknown) =>
         new Request(url, { method: "POST", body: JSON.stringify(body) });

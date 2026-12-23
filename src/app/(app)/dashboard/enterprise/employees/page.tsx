@@ -81,7 +81,7 @@ function EmployeesPageContent() {
 
   const deactivateMutation = trpc.enterprise.deactivateProfile.useMutation({
     onSuccess: () => {
-      utils.enterprise.listMembers.invalidate();
+      void utils.enterprise.listMembers.invalidate();
       toast.success(t("deactivated"));
     },
     onError: (err) => toast.error(err.message),
@@ -299,9 +299,9 @@ function EmployeesPageContent() {
           onClose={() => setShowForm(false)}
           onSuccess={() => {
             setShowForm(false);
-            utils.enterprise.listMembers.invalidate();
-            utils.enterprise.listDepartments.invalidate();
-            utils.enterprise.listAddableMembers.invalidate();
+            void utils.enterprise.listMembers.invalidate();
+            void utils.enterprise.listDepartments.invalidate();
+            void utils.enterprise.listAddableMembers.invalidate();
             toast.success(editId ? t("profileUpdated") : t("employeeAdded"));
           }}
         />

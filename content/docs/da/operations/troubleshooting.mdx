@@ -23,16 +23,19 @@ Endpointet returnerer HTTP 200, når alt er i orden, og 503, når et tjek fejler
   "status": "healthy",
   "timestamp": "2026-01-01T12:00:00.000Z",
   "service": "timetrack",
+  "version": "1.4.0-3f2a9c1",
   "checks": {
     "database": { "status": "ok" },
     "auth": { "status": "ok" },
+    "schema": { "status": "ok" },
     "signing_secret": { "status": "ok" },
-    "realtime": { "status": "disabled" }
+    "realtime": { "status": "disabled" },
+    "cron": { "status": "ok" }
   }
 }
 ```
 
-`status` er `healthy` eller `unhealthy`. Tjekkene `database`, `auth` og `signing_secret` er `ok` eller `error`, og enhver `error` giver svaret 503. Tjekket `realtime` kan også være `degraded`, hvilket aldrig får health-tjekket til at fejle. Feltet `service` siger `timetrack` af historiske grunde. Et sundt svar beviser ikke, at den seneste migrering lykkedes. Det skal du læse i loggen.
+`status` er `healthy` eller `unhealthy`. Tjekkene `database`, `auth` og `signing_secret` er `ok` eller `error`, og enhver `error` giver svaret 503. Tjekket `schema` er `behind`, når en migrering mangler, og det giver også 503. Det er `unknown`, når databasen ikke har nogen migreringshistorik, og `disabled` med `HEALTH_SCHEMA_CHECK=off`. Ingen af de to får health-tjekket til at fejle. Tjekket `realtime` kan også være `degraded`, hvilket aldrig får health-tjekket til at fejle. Et `database`-tjek, der ikke får svar inden for 3 sekunder, er en `error`. Tjekket `cron` er `error`, når intet planlagt job er startet de seneste 15 minutter, eller når det ikke kunne aflæses. Det får aldrig health-tjekket til at fejle, så kig på `cron`-servicen. Feltet `service` siger `timetrack` af historiske grunde.
 
 Containeren `app` viser `starting`, indtil den er sund. Den første start kan tage et minut eller to, fordi migreringerne kører, før serveren lytter (health-tjekket giver 180 sekunder).
 
@@ -91,7 +94,7 @@ Containeren `cron` kalder appens `/api/cron/*`-endpoints:
 docker compose logs cron
 ```
 
-Et fejlet kald viser kun curl-exitstatus 22, hvilket betyder en HTTP-fejl som 401, 404 eller 500. Tjek først, at `CRON_SECRET` er ens for `app` og `cron`, og genopret derefter begge:
+Et fejlet kald viser `Cron failed: <job>`. Årsagen er som regel en HTTP-fejl som 401, 404 eller 500, eller at appen ikke svarede; detaljerne står i appens egen log. Tjek først, at `CRON_SECRET` er ens for `app` og `cron`, og genopret derefter begge:
 
 ```bash
 docker compose up -d --force-recreate app cron
@@ -99,7 +102,7 @@ docker compose up -d --force-recreate app cron
 
 ## En migrering fejlede
 
-Loggen viser `Migration failed:` med fejlen. Appen kører videre på det gamle skema. Ret årsagen (ofte diskplads), og genstart:
+Loggen viser `Migration failed:` med fejlen. Med `MIGRATION_FAILURE=stop` (standard i Compose-filen) starter appen ikke, før migreringen lykkes; ellers kører den på det gamle skema, og `/api/health` svarer 503, indtil migreringen er kørt (medmindre `HEALTH_SCHEMA_CHECK=off`). Ret årsagen (ofte diskplads), og genstart, eller sæt `TIMEWREN_VERSION` tilbage til den version, du kørte før:
 
 ```bash
 docker compose restart app

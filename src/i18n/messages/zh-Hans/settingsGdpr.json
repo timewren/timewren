@@ -34,10 +34,7 @@
   "countPrepaid": "预付时长包",
   "deletionTitle": "删除数据",
   "deletionText": "你可以在<link>设置</link>的“危险操作区”中删除你的账户及所有相关数据。",
-  "retentionNote": "<b>注意：</b>根据丹麦《账簿法》（Bogføringsloven），某些与会计相关的数据（发票及相关工时记录）必须至少保存 5 年。账户删除后，这些数据会被匿名化。",
   "deletionHow": "账户删除时，数据将按以下方式处理：",
   "deletionProfile": "个人资料和登录信息会被立即删除",
-  "deletionClients": "客户、项目和任务会在 30 天内删除",
-  "deletionInvoices": "发票及相关工时记录会被匿名化，并保存 5 年",
   "policyLink": "阅读我们完整的 GDPR 政策 →"
 }

@@ -1,6 +1,7 @@
 import { verifyPassword } from "better-auth/crypto";
 import { and, eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
+import { hasActiveBan } from "@/lib/auth/banned";
 import { db } from "@/lib/db";
 import {
   accounts,
@@ -80,7 +81,7 @@ export async function POST(request: Request) {
         );
       }
 
-      if (user.banned) {
+      if (hasActiveBan(user)) {
         return NextResponse.json(
           { error: "Account is suspended" },
           { status: 403 },
@@ -177,7 +178,7 @@ export async function POST(request: Request) {
         return NextResponse.json({ error: "User not found" }, { status: 401 });
       }
 
-      if (user.banned) {
+      if (hasActiveBan(user)) {
         return NextResponse.json(
           { error: "Account is suspended" },
           { status: 403 },

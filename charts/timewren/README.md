@@ -21,7 +21,9 @@ The first account becomes admin unless `extraEnv.ADMIN_EMAIL` is set. Mail is
 optional; email verification becomes required when a mail transport is configured.
 
 The app waits for PostgreSQL before starting and sets `MIGRATE_ON_START=1`, like
-Compose. Migrations run through the image's startup script. Take a database and
+Compose. Migrations run through the image's startup script. With the chart's
+`MIGRATION_FAILURE=stop` the pod stops when one fails, and `extraEnv` can set it
+to `continue`. Take a database and
 file backup before upgrades; an image rollback does not roll back schema changes.
 
 ## Secrets and external services

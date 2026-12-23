@@ -113,8 +113,8 @@ function statusLabel(status: string, t: TasksT): string {
 const STATUS_COLORS: Record<string, string> = {
   backlog: "text-gray-500",
   todo: "text-blue-600",
-  in_progress: "text-amber-600",
-  done: "text-green-600",
+  in_progress: "text-amber-700 dark:text-amber-400",
+  done: "text-green-700 dark:text-green-400",
 };
 
 const STATUS_ORDER = ["backlog", "todo", "in_progress", "done"];
@@ -136,7 +136,7 @@ function getDeadlineDisplay(
   );
   if (task.status === "done")
     return (
-      <span className="text-[11px] text-gray-400">
+      <span className="text-[11px] text-tt-graa">
         {d.toLocaleDateString(toIntlLocale(locale), {
           day: "numeric",
           month: "short",
@@ -157,7 +157,7 @@ function getDeadlineDisplay(
     );
   if (daysUntil <= 3)
     return (
-      <span className="text-[11px] font-medium text-amber-600">
+      <span className="text-[11px] font-medium text-amber-700 dark:text-amber-400">
         {t("deadline.inDays", { count: daysUntil })}
       </span>
     );
@@ -828,7 +828,7 @@ export function TaskListTable({
   if (tasks.length === 0) {
     return (
       <div className="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg overflow-hidden">
-        <div className="flex items-center justify-center py-16 text-sm text-gray-400 dark:text-gray-500">
+        <div className="flex items-center justify-center py-16 text-sm text-tt-graa">
           {t("list.empty")}
         </div>
       </div>
@@ -914,7 +914,7 @@ export function TaskListTable({
                   />
                 )}
                 {group.label}
-                <span className="text-gray-400 font-normal ml-1">
+                <span className="text-tt-graa font-normal ml-1">
                   {group.tasks.length}
                 </span>
               </button>
@@ -981,7 +981,7 @@ export function TaskListTable({
                           {task.title}
                         </span>
                         {listDensity !== "compact" && task.description && (
-                          <span className="block text-[11px] text-gray-400 dark:text-gray-500 truncate mt-0.5">
+                          <span className="block text-[11px] text-tt-graa truncate mt-0.5">
                             {task.description}
                           </span>
                         )}
@@ -1094,7 +1094,7 @@ export function TaskListTable({
       })()}
 
       {/* Keyboard hints */}
-      <div className="hidden sm:flex items-center gap-4 px-3 py-1.5 text-[10px] text-gray-400 dark:text-gray-500 border-t border-gray-100 dark:border-gray-800">
+      <div className="hidden sm:flex items-center gap-4 px-3 py-1.5 text-[10px] text-tt-graa border-t border-gray-100 dark:border-gray-800">
         <span>
           <kbd className="px-1 py-0.5 bg-gray-100 dark:bg-gray-700 rounded text-[9px]">
             J

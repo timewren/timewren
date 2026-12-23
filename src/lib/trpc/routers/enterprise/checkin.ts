@@ -12,6 +12,7 @@ import {
   unpaidBreakDeduction,
 } from "@/lib/enterprise/timesheet";
 import { loadOrgWorkSettings } from "@/lib/enterprise/work-settings";
+import { logTimeEntryUpdates } from "@/lib/org-audit";
 import { isBilledLocked } from "@/lib/time/billed-lock";
 import {
   copenhagenDayEndExclusive,
@@ -193,35 +194,42 @@ export const enterpriseCheckInRouter = router({
       // med samme id-reference må aldrig røres.
       let carryApplied = false;
       let remainingCarry = carryOverHours;
-      for (const entryId of earlierEntryIds) {
-        if (remainingCarry <= 0) break;
-        const entry = await ctx.db.query.timeEntries.findFirst({
-          where: and(
-            eq(timeEntries.id, entryId),
-            ownTimeEntriesInOrg(userId, ctx.orgId),
-          ),
-          columns: { id: true, hours: true, isBilled: true, invoiceId: true },
-        });
-        // Fakturerede poster røres ikke (#702) — check-ud må aldrig fejle
-        if (!entry || isBilledLocked(entry)) continue;
-        const entryHours = Number(entry.hours);
-        const take = Math.min(entryHours, remainingCarry);
-        if (take <= 0) continue;
-        await ctx.db
-          .update(timeEntries)
-          .set({
-            hours: (Math.round((entryHours - take) * 100) / 100).toFixed(2),
-            updatedAt: now,
-          })
-          .where(
-            and(
-              eq(timeEntries.id, entry.id),
+      await ctx.db.transaction(async (tx) => {
+        for (const entryId of earlierEntryIds) {
+          if (remainingCarry <= 0) break;
+          const entry = await tx.query.timeEntries.findFirst({
+            where: and(
+              eq(timeEntries.id, entryId),
               ownTimeEntriesInOrg(userId, ctx.orgId),
             ),
+          });
+          // Fakturerede poster røres ikke (#702) — check-ud må aldrig fejle
+          if (!entry || isBilledLocked(entry)) continue;
+          const entryHours = Number(entry.hours);
+          const take = Math.min(entryHours, remainingCarry);
+          if (take <= 0) continue;
+          const [updated] = await tx
+            .update(timeEntries)
+            .set({
+              hours: (Math.round((entryHours - take) * 100) / 100).toFixed(2),
+              updatedAt: now,
+            })
+            .where(
+              and(
+                eq(timeEntries.id, entry.id),
+                ownTimeEntriesInOrg(userId, ctx.orgId),
+              ),
+            )
+            .returning();
+          await logTimeEntryUpdates(
+            tx,
+            { orgId: ctx.orgId, actorId: userId, reason: "break_deduction" },
+            [{ before: entry, after: updated }],
           );
-        remainingCarry = Math.round((remainingCarry - take) * 100) / 100;
-        carryApplied = true;
-      }
+          remainingCarry = Math.round((remainingCarry - take) * 100) / 100;
+          carryApplied = true;
+        }
+      });
 
       // Under ét minut: luk uden tidsregistrering (fejl-klik). Heller ingen
       // post når netto-timerne efter pausefradrag afrundes til 0.

@@ -141,7 +141,9 @@ describe("useTimerSync: serverbekræftelse (#1324)", () => {
             active = "";
           return { success: false };
         });
-      act(() => useTimerStore.getState().startTimer({ projectId: "example" }));
+      act(() => {
+        useTimerStore.getState().startTimer({ projectId: "example" });
+      });
       const { sessionId, startOpId, resetTimer } = useTimerStore.getState();
       expect(startOpId).toBeTruthy();
       act(() => {
@@ -283,7 +285,9 @@ describe("useTimerSync: serverbekræftelse (#1324)", () => {
         opId: "entry",
         entry: { description: "Support", date: "2026-10-01", hours: 1 },
       });
-      act(() => useTimerStore.getState().startTimer({ projectId: "example" }));
+      act(() => {
+        useTimerStore.getState().startTimer({ projectId: "example" });
+      });
       const timer = useTimerStore.getState();
       expect(useOfflineQueueStore.getState().items.map((i) => i.opId)).toEqual([
         "entry",
@@ -309,8 +313,10 @@ describe("useTimerSync: serverbekræftelse (#1324)", () => {
             syncStart,
             createEntry: async () => response,
             getTimerState: vi.fn(),
+            syncState: vi.fn(),
             claimForStop: vi.fn(),
             confirmStop: vi.fn(),
+            cancelStop: vi.fn(),
           },
         );
       });
@@ -344,7 +350,9 @@ describe("useTimerSync: serverbekræftelse (#1324)", () => {
     try {
       useTimerStore.getState().resetTimer();
       act(() => root.render(createElement(Probe)));
-      act(() => useTimerStore.getState().startTimer({ projectId: "example" }));
+      act(() => {
+        useTimerStore.getState().startTimer({ projectId: "example" });
+      });
       const timer = useTimerStore.getState();
       let items = useOfflineQueueStore.getState().items;
       expect(items[0].opId).toBe(timer.startOpId);
@@ -371,8 +379,10 @@ describe("useTimerSync: serverbekræftelse (#1324)", () => {
               return { success: true, version: 1 };
             },
             getTimerState: vi.fn(),
+            syncState: vi.fn(),
             claimForStop: vi.fn(),
             confirmStop: vi.fn(),
+            cancelStop: vi.fn(),
             createEntry: vi.fn(),
           },
         );
@@ -402,7 +412,9 @@ describe("useTimerSync: serverbekræftelse (#1324)", () => {
       useTimerStore.getState().resetTimer();
       h.mutateAsync.mockReset().mockResolvedValue({ success: false });
       act(() => root.render(createElement(Probe)));
-      act(() => useTimerStore.getState().startTimer({ projectId: "example" }));
+      act(() => {
+        useTimerStore.getState().startTimer({ projectId: "example" });
+      });
       const timer = useTimerStore.getState();
       const [start] = useOfflineQueueStore.getState().items;
       if (start?.kind !== "timer.start")
@@ -433,8 +445,10 @@ describe("useTimerSync: serverbekræftelse (#1324)", () => {
         {
           syncStart,
           getTimerState: vi.fn(),
+          syncState: vi.fn(),
           claimForStop: vi.fn(),
           confirmStop: vi.fn(),
+          cancelStop: vi.fn(),
           createEntry: vi.fn(),
         },
       );

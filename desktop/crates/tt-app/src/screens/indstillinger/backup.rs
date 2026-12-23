@@ -15,7 +15,7 @@ use crate::ui::Icon;
 use crate::app::AppCtx;
 use crate::backend::{BackupSummary, Mode};
 use crate::brand::{Brand, brand};
-use crate::export;
+use crate::gem;
 use crate::i18n::{t, tf};
 use crate::ui::{self, Loadable, forms, format};
 
@@ -64,13 +64,15 @@ impl BackupPanel {
 
     fn export(&mut self, cx: &mut Context<Self>) {
         self.busy = true;
-        self.ctx.fetch(
+        gem::save(
+            &self.ctx,
             cx,
-            |b| b.export_backup(&export::export_dir()),
+            |b, dir| b.export_backup(dir),
             |this, res, cx| {
                 this.busy = false;
                 match res {
-                    Ok(p) => {
+                    Ok(None) => {}
+                    Ok(Some(p)) => {
                         this.notice = Some((
                             tf("gendan.backup.exported", &[("path", &p.display().to_string())]).into(),
                             false,

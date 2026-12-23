@@ -1025,6 +1025,11 @@ pub trait Backend: Send + Sync {
     fn begin_login(&self) -> Result<LoginStart>;
     /// Bytter `code` fra deep linket til token. UI'et har tjekket `state`.
     fn complete_login(&self, code: &str) -> Result<Account>;
+    /// Spørger web, om login stadig gælder. `false`: lokal tilstand, eller web
+    /// afviser det (fx fordi kontoen er slettet). `Err`: web kunne ikke svare.
+    fn login_still_valid(&self) -> Result<bool> {
+        Ok(matches!(self.account()?.mode, Mode::Cloud { .. }))
+    }
     /// Aktiverer en livstidslicens. Signaturen tjekkes i datalaget.
     fn activate_license(&self, key: &str) -> Result<License>;
     fn start_trial(&self) -> Result<License>;

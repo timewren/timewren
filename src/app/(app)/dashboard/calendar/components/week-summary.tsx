@@ -1,7 +1,7 @@
 import { Briefcase, Clock, User } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useMemo } from "react";
-import { dkkCurrencyFormatter } from "@/lib/format";
+import { dkkCurrencyFormatter, formatDecimalHours } from "@/lib/format";
 
 interface Entry {
   hours: string;
@@ -150,11 +150,11 @@ export function WeekSummary({ entries, userDefaultRate }: WeekSummaryProps) {
       {/* Revenue */}
       {summary.totalRevenue > 0 && (
         <div className="flex items-center gap-2 rounded-lg border border-green-200 bg-green-50 px-3 py-2 dark:border-green-800 dark:bg-green-950/30">
-          <span className="text-sm font-bold text-green-500">
+          <span className="text-sm font-bold text-green-700 dark:text-green-400">
             {t("weekSummary.currencySymbol")}
           </span>
           <div>
-            <p className="text-xs text-green-600 dark:text-green-400">
+            <p className="text-xs text-green-700 dark:text-green-400">
               {t("weekSummary.revenue")}
             </p>
             <p className="text-sm font-semibold text-green-700 dark:text-green-300">
@@ -174,7 +174,7 @@ export function WeekSummary({ entries, userDefaultRate }: WeekSummaryProps) {
                 className="text-xs text-gray-600 dark:text-gray-300"
               >
                 <span className="font-medium">{c.name}</span>{" "}
-                <span className="text-gray-400">
+                <span className="text-tt-graa">
                   {formatHours(c.hours, hourUnit)}
                   {c.revenue > 0 && ` · ${formatCurrency(c.revenue)}`}
                 </span>
@@ -188,8 +188,7 @@ export function WeekSummary({ entries, userDefaultRate }: WeekSummaryProps) {
 }
 
 function formatHours(h: number, hourUnit: string): string {
-  const rounded = Math.round(h * 10) / 10;
-  return `${rounded.toFixed(1).replace(".0", "")}${hourUnit}`;
+  return `${formatDecimalHours(h, { decimals: 1 })} ${hourUnit}`;
 }
 
 function formatCurrency(amount: number): string {

@@ -13,6 +13,7 @@
 // Med en årsnorm (fx 1924 t for undervisere) fordeles bruttonormen i stedet
 // ligeligt på normårets arbejdsdage, ganget med beskæftigelsesgraden.
 
+import { round2 } from "@/lib/math/round";
 import {
   addDaysToDateStr,
   addMonthsToDateStr,
@@ -98,10 +99,6 @@ export function isNormPeriod(v: unknown): v is NormPeriod {
 
 export function isNormYearStart(v: unknown): v is NormYearStart {
   return (NORM_YEAR_STARTS as readonly unknown[]).includes(v);
-}
-
-export function round2(n: number): number {
-  return Math.round(n * 100) / 100;
 }
 
 // ─── Perioder ────────────────────────────────────────────────────────────────

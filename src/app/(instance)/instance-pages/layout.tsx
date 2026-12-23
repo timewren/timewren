@@ -7,7 +7,7 @@ import {
 import { MarketingIntlProvider } from "@/components/marketing/MarketingIntlProvider";
 import { brandize } from "@/i18n/brandize";
 import { isLocale } from "@/i18n/config";
-import { staticMessages } from "@/i18n/static-catalog";
+import { publicClientMessages } from "@/i18n/public-messages";
 import { getRequestBrand } from "@/lib/brands/request";
 import { getAppUrl } from "@/lib/config";
 
@@ -31,7 +31,7 @@ export default async function InstanceLayout({
   const { brand, host } = await getRequestBrand();
   const locale = await getLocale();
   const messages = brandize(
-    { forms: staticMessages("forms", isLocale(locale) ? locale : "da") },
+    publicClientMessages(isLocale(locale) ? locale : "da"),
     brand.id,
   );
   return (

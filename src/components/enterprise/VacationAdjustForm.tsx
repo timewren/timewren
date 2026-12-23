@@ -34,9 +34,9 @@ export function VacationAdjustForm({
 
   const mutation = trpc.enterprise.adjustVacationBalance.useMutation({
     onSuccess: () => {
-      utils.enterprise.getVacationBalance.invalidate();
-      utils.enterprise.listVacationLedger.invalidate();
-      utils.enterprise.getProfileHistory.invalidate();
+      void utils.enterprise.getVacationBalance.invalidate();
+      void utils.enterprise.listVacationLedger.invalidate();
+      void utils.enterprise.getProfileHistory.invalidate();
       toast.success(t("saved"));
       setDays("");
       setNote("");

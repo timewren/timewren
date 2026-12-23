@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { trpc } from "@/providers/trpc-provider";
+import { DeleteTaskDialog } from "./DeleteTaskDialog";
 
 interface Subtask {
   id: string;
@@ -23,6 +24,7 @@ export function SubtasksSection({ taskId, subtasks }: SubtasksSectionProps) {
   const [newTitle, setNewTitle] = useState("");
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editingTitle, setEditingTitle] = useState("");
+  const [deleting, setDeleting] = useState<Subtask | null>(null);
   const addInputRef = useRef<HTMLInputElement>(null);
 
   const completed = subtasks.filter((s) => s.status === "done").length;
@@ -148,7 +150,7 @@ export function SubtasksSection({ taskId, subtasks }: SubtasksSectionProps) {
                   ? t("subtasks.markNotDone", { title: subtask.title })
                   : t("subtasks.markDone", { title: subtask.title })
               }
-              className="h-4 w-4 rounded border-gray-300 dark:border-gray-600 text-green-600 focus:ring-green-500 accent-green-600 shrink-0"
+              className="h-4 w-4 rounded border-gray-300 dark:border-gray-600 text-green-700 dark:text-green-400 focus:ring-green-500 accent-green-600 shrink-0"
             />
 
             {editingId === subtask.id ? (
@@ -182,7 +184,7 @@ export function SubtasksSection({ taskId, subtasks }: SubtasksSectionProps) {
                 tabIndex={0}
                 className={`flex-1 min-w-0 text-sm cursor-pointer truncate ${
                   subtask.status === "done"
-                    ? "line-through text-gray-400 dark:text-gray-500"
+                    ? "line-through text-gray-500 dark:text-gray-400"
                     : "text-gray-900 dark:text-white"
                 }`}
               >
@@ -192,8 +194,8 @@ export function SubtasksSection({ taskId, subtasks }: SubtasksSectionProps) {
 
             <button
               type="button"
-              onClick={() => deleteMutation.mutate({ id: subtask.id })}
-              className="opacity-0 group-hover:opacity-100 focus:opacity-100 p-0.5 rounded text-gray-400 hover:text-red-500 dark:text-gray-500 dark:hover:text-red-400"
+              onClick={() => setDeleting(subtask)}
+              className="opacity-0 group-hover:opacity-100 focus:opacity-100 p-0.5 rounded text-tt-graa hover:text-red-500 dark:hover:text-red-400"
               aria-label={t("subtasks.deleteLabel", { title: subtask.title })}
             >
               <X className="h-3.5 w-3.5" />
@@ -217,6 +219,19 @@ export function SubtasksSection({ taskId, subtasks }: SubtasksSectionProps) {
           className="flex-1 min-w-0 bg-transparent text-sm text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-gray-500 outline-none"
         />
       </div>
+
+      <DeleteTaskDialog
+        isOpen={!!deleting}
+        onClose={() => setDeleting(null)}
+        onConfirm={() => {
+          if (deleting) deleteMutation.mutate({ id: deleting.id });
+          setDeleting(null);
+        }}
+        title={t("subtasks.deleteTitle")}
+        description={t("subtasks.deleteConfirm", {
+          title: deleting?.title ?? "",
+        })}
+      />
     </div>
   );
 }

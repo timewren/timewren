@@ -48,7 +48,7 @@ export function ShareLinkDialog({ open, config, onClose }: Props) {
 
   const create = trpc.reports.createShareLink.useMutation({
     onSuccess: async (link) => {
-      utils.reports.listShareLinks.invalidate();
+      void utils.reports.listShareLinks.invalidate();
       await copyToClipboard(link.id, link.url);
       setName("");
     },
@@ -57,7 +57,7 @@ export function ShareLinkDialog({ open, config, onClose }: Props) {
 
   const revoke = trpc.reports.revokeShareLink.useMutation({
     onSuccess: () => {
-      utils.reports.listShareLinks.invalidate();
+      void utils.reports.listShareLinks.invalidate();
       toast.success(t("share.revoked"));
     },
     onError: (e) => toast.error(e.message),
@@ -146,23 +146,31 @@ export function ShareLinkDialog({ open, config, onClose }: Props) {
                         : t("share.rollingPeriod")}
                       {" · "}
                       {t("share.views", { count: link.viewCount })}
+                      {link.createdBy && (
+                        <>
+                          {" · "}
+                          {t("share.createdBy", { name: link.createdBy })}
+                        </>
+                      )}
                     </p>
                   </div>
-                  <button
-                    type="button"
-                    title={t("share.copyLink")}
-                    onClick={() =>
-                      link.url && copyToClipboard(link.id, link.url)
-                    }
-                    disabled={!link.url}
-                    className="rounded-md p-1.5 text-gray-500 hover:bg-gray-100 hover:text-gray-700 dark:hover:bg-gray-800"
-                  >
-                    {copiedId === link.id ? (
-                      <Check className="h-4 w-4 text-green-600" />
-                    ) : (
-                      <Copy className="h-4 w-4" />
-                    )}
-                  </button>
+                  {!link.createdBy && (
+                    <button
+                      type="button"
+                      title={t("share.copyLink")}
+                      onClick={() =>
+                        link.url && copyToClipboard(link.id, link.url)
+                      }
+                      disabled={!link.url}
+                      className="rounded-md p-1.5 text-gray-500 hover:bg-gray-100 hover:text-gray-700 dark:hover:bg-gray-800"
+                    >
+                      {copiedId === link.id ? (
+                        <Check className="h-4 w-4 text-green-600" />
+                      ) : (
+                        <Copy className="h-4 w-4" />
+                      )}
+                    </button>
+                  )}
                   <button
                     type="button"
                     title={t("share.revokeLink")}

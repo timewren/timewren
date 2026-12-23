@@ -12,7 +12,8 @@
     "betaNote": "Die Übersetzung ist noch nicht geprüft.",
     "docs": "Doku",
     "desktop": "Desktop",
-    "download": "App holen"
+    "download": "App holen",
+    "trial": "Kostenlos testen"
   },
   "footer": {
     "tagline": "Open-Source-Zeiterfassung mit Stundenkontingenten und Rechnungen.",
@@ -20,6 +21,7 @@
     "legal": "Rechtliches",
     "privacy": "Datenschutz (Englisch)",
     "terms": "AGB (Englisch)",
+    "cookies": "Cookies",
     "trademark": "Markenrichtlinie",
     "madeBy": "TimeWren wird von Mahope in Dänemark entwickelt. Dänische Kunden kennen es als TimeTrack.",
     "resources": "Ressourcen",
@@ -34,20 +36,24 @@
       "description": "Beantragen Sie bei Mahope die Löschung Ihres TimeWren-Cloud-Kontos und der zugehörigen Daten."
     },
     "home": {
-      "title": "TimeWren: Open-Source-Zeiterfassung mit Stundenkontingenten",
-      "description": "Open-Source-Zeiterfassung und Kundenverwaltung für Freelancer und kleine Teams, aufgebaut um Stundenkontingente. Kostenlos selbst hosten mit einem Befehl, oder TimeWren Cloud nutzen. Apps für iPhone, Mac und Windows."
+      "title": "Zeiterfassung in der EU oder selbst hosten | TimeWren",
+      "description": "Die europäische Alternative zu Toggl, Clockify und Harvest. Open-Source-Zeiterfassung für Freelancer mit Stundenkontingenten. EU-Cloud oder Selfhosting."
     },
     "pricing": {
-      "title": "Preise | TimeWren",
+      "title": "Preise: Kostenlos selbst hosten oder TimeWren Cloud",
       "description": "TimeWren selbst zu hosten ist kostenlos, für immer. TimeWren Cloud übernimmt Hosting, Updates, Backups und Support. Beide haben alle Funktionen."
     },
     "selfHosting": {
       "title": "Selbst hosten | TimeWren",
-      "description": "TimeWren mit Docker Compose und einem Installationsskript auf dem eigenen Server betreiben. Anforderungen, Schnellstart und Links zur vollständigen Anleitung."
+      "description": "TimeWren mit Docker Compose auf dem eigenen Server betreiben. Voraussetzungen, Installationsskript und Anleitung für den Schnellstart."
     },
     "privacy": {
       "title": "Datenschutzerklärung | TimeWren",
       "description": "Wie Mahope personenbezogene Daten auf timewren.com und in TimeWren Cloud verarbeitet: was wir erheben, Unterauftragsverarbeiter, Cookies und Ihre Rechte."
+    },
+    "cookies": {
+      "title": "Cookie-Richtlinie | TimeWren",
+      "description": "Welche Cookies timewren.com und TimeWren Cloud nutzen: nur notwendige Login- und Einstellungs-Cookies sowie anonyme Statistik ohne Cookies."
     },
     "terms": {
       "title": "Nutzungsbedingungen | TimeWren",
@@ -63,11 +69,12 @@
     }
   },
   "home": {
-    "title": "Zeiterfassung und Kunden­verwaltung für Freelancer, aufgebaut um Stunden­kontingente",
-    "lead": "TimeWren ist Open Source. Erfasse deine Zeit, verkaufe sie deinen Kunden als Stundenkontingent und stelle die Rechnung aus denselben Einträgen. Es passt für eine Freelancerin oder ein kleines Team, auf deinem eigenen Server oder in unserer Cloud.",
-    "ctaStart": "Kostenlos in der Cloud starten",
+    "title": "Die europäische Alternative zu Toggl, Clockify und Harvest",
+    "lead": "Zeiterfassung für Freelancer und kleine Teams, aufgebaut um Stundenkontingente. TimeWren Cloud wird in der EU gehostet und ist in einer Minute startklar, ohne eigenen Server. Open Source, damit Sie es jederzeit selbst betreiben können, wenn Sie das einmal möchten.",
+    "ctaStart": "Kostenlos testen",
     "ctaApp": "App holen",
-    "cloudFree": "TimeWren Cloud hat einen kostenlosen Tarif für bis zu 3 Nutzer.",
+    "euBadge": "In der EU entwickelt und gehostet",
+    "euBadgeLink": "Was das umfasst",
     "selfHostPrompt": "Lieber auf deinem eigenen Server?",
     "ctaInstall": "In 5 Minuten installieren",
     "or": "oder",
@@ -268,14 +275,18 @@
       }
     },
     "compare": {
-      "title": "Selbst hosten oder von uns betreiben lassen",
-      "lead": "Beides läuft mit demselben Code und denselben Funktionen. Der Unterschied ist, wer sich um den Server kümmert.",
+      "title": "Wir betreiben es, oder Sie selbst",
+      "lead": "Cloud und selbst gehostet laufen mit demselben Code und denselben Funktionen. Der Unterschied ist, wer sich um den Server kümmert.",
       "caption": "Selbst gehostet und TimeWren Cloud im Vergleich",
       "selfHosted": "Selbst gehostet",
       "cloud": "TimeWren Cloud",
       "cloudStatus": "Geöffnet",
       "rows": [
-        ["Preis", "Kostenlos, für immer", "Monatliches Abo"],
+        [
+          "Preis",
+          "Kostenlos, für immer",
+          "Kostenloser Plan oder bezahlter Plan ab {from} im Monat"
+        ],
         ["Funktionen", "Alle", "Alle"],
         ["Wer betreibt es", "Du, auf deinem eigenen Server", "Wir, in der EU"],
         [
@@ -345,12 +356,12 @@
       "title": "Fragen",
       "items": [
         [
-          "Ist Selbsthosten wirklich kostenlos?",
-          "Ja. Die selbst gehostete Version hat alle Funktionen, ohne Zeitlimit, Nutzergrenze oder Lizenzschlüssel. Du bezahlst deinen eigenen Server."
+          "Was kostet TimeWren Cloud?",
+          "Es gibt einen kostenlosen Plan für bis zu 3 Nutzer. Bezahlte Pläne beginnen bei {from} im Monat, abgerechnet in EUR, und Solo, Team und Business starten mit {days} kostenlosen Tagen. Die Preise verstehen sich zzgl. MwSt. und stehen auf der Preisseite."
         ],
         [
-          "Was kostet TimeWren Cloud?",
-          "Es gibt einen kostenlosen Plan für bis zu 3 Nutzer. Bezahlte Pläne beginnen bei 4 € im Monat und werden monatlich in EUR abgerechnet. Die Preise verstehen sich zzgl. MwSt. und stehen auf der Preisseite."
+          "Ist Selbsthosten wirklich kostenlos?",
+          "Ja. Die selbst gehostete Version hat alle Funktionen, ohne Zeitlimit, Nutzergrenze oder Lizenzschlüssel. Du bezahlst deinen eigenen Server."
         ],
         [
           "Was brauche ich zum Selbsthosten?",
@@ -386,14 +397,21 @@
         ],
         [
           "Wie hängt TimeWren mit TimeTrack zusammen?",
-          "TimeTrack ist das dänische Produkt auf timetrack.dk, aus dem TimeWren entstanden ist. Es ist derselbe Code unter neuem Namen."
+          "TimeWren wird in Dänemark als TimeTrack verkauft, auf timetrack.dk. Derselbe Code, dieselben Funktionen."
         ]
       ]
-    }
+    },
+    "cloudPoints": [
+      "In der EU gehostet",
+      "In einer Minute startklar",
+      "Kein Server zu betreuen",
+      "Stundenkontingente, Rechnungen und Apps"
+    ],
+    "trialNote": "Starten Sie mit dem kostenlosen Plan für bis zu 3 Nutzer, ohne Karte. Testen Sie Solo, Team oder Business {days} Tage kostenlos, wenn Sie so weit sind: Sie hinterlegen beim Bezahlen eine Karte und zahlen nichts, bevor die Testphase endet."
   },
   "pricing": {
     "title": "Preise",
-    "lead": "Beide Varianten haben alle Funktionen. Selbst hosten ist kostenlos, für immer. TimeWren Cloud kostet einen monatlichen Betrag für Hosting, Updates, Backups und Support.",
+    "lead": "TimeWren Cloud wird in der EU gehostet und ist in einer Minute startklar, ohne eigenen Server. Alle Pläne haben dieselben Funktionen; sie unterscheiden sich bei Nutzern und aktiven Kunden. Lieber ein eigener Server? Selbst hosten ist kostenlos, für immer.",
     "selfTitle": "Selbst gehostet",
     "selfPrice": "Kostenlos",
     "selfPer": "für immer, mit allen Funktionen",
@@ -426,7 +444,7 @@
       "unlimited": "Unbegrenzt viele aktive Kunden"
     },
     "vat": "Alle Preise zzgl. MwSt.",
-    "cloudCta": "Cloud-Konto erstellen",
+    "cloudCta": "Kostenlos testen",
     "plans": {
       "free": "Kostenlos",
       "privat": "Privat",
@@ -451,7 +469,7 @@
       },
       "cancel": {
         "q": "Wie kündige ich?",
-        "a": "Öffne Einstellungen, dann Abonnement, und wähle Abonnement verwalten. Dein Plan läuft bis zum Ende des bezahlten Zeitraums, danach wechselt dein Arbeitsbereich in den Kostenlos-Plan. Deine Daten bleiben erhalten."
+        "a": "Öffnen Sie Einstellungen, Abonnement, und dann Abonnement verwalten. Ihr Plan läuft bis zum Ende des bezahlten Zeitraums, danach wechselt Ihr Arbeitsbereich in den kostenlosen Plan. Ihre Daten bleiben. Doch anders entschieden? Verlängern Sie den Plan unter Abonnement verwalten, bevor der Zeitraum endet."
       },
       "vat": {
         "q": "Sind die Preise inklusive MwSt.?",
@@ -464,6 +482,30 @@
       "yearly": {
         "q": "Kann ich jährlich bezahlen?",
         "a": "Ja. Ein Jahr kostet so viel wie {paid} Monate, du bekommst also {months} Monate gratis. Wähle Jährlich, wenn du deinen Plan aussuchst. Zahlende Kunden können unter Abonnement verwalten wechseln."
+      },
+      "trialEnd": {
+        "q": "Was passiert, wenn die Testphase endet?",
+        "a": "Wir schicken Ihnen 3 Tage vorher eine E-Mail mit Betrag und Datum. Wenn die Testphase endet, wird die erste Zahlung von der hinterlegten Karte abgebucht. Kündigen Sie in der Testphase, zahlen Sie nichts: Ihr Arbeitsbereich wechselt bei Testende in den kostenlosen Plan, und nichts wird gelöscht."
+      },
+      "payment": {
+        "q": "Wie bezahle ich?",
+        "a": "Per Karte, über Stripe, beim Bezahlen. Die Karte können Sie jederzeit unter Einstellungen, Abonnement, Abonnement verwalten ändern."
+      },
+      "invoice": {
+        "q": "Kann die Rechnung Firmenname, Adresse und USt-IdNr. zeigen?",
+        "a": "Ja. Beim Bezahlen wird Ihre Rechnungsadresse abgefragt, und Sie können Firmennamen und USt-IdNr. angeben. Ändern Sie sie später unter Abonnement verwalten, wo Sie auch alle Rechnungen und Belege finden."
+      },
+      "change": {
+        "q": "Kann ich den Plan oder die Zahl der Nutzer ändern?",
+        "a": "Ja, unter Einstellungen, Abonnement, Abonnement verwalten. Wechseln Sie den Plan, zwischen monatlich und jährlich, wenn jährlich angeboten wird, oder ändern Sie die Zahl der Nutzer bei Team und Business. Änderungen werden anteilig verrechnet, und in der Testphase wird vor ihrem Ende nichts abgebucht."
+      },
+      "export": {
+        "q": "Wie bekomme ich meine Daten heraus?",
+        "a": "Unter Einstellungen, Import und Export, können Sie Zeiteinträge, Kunden, Projekte und Rechnungen jederzeit als CSV oder JSON exportieren. Inhaber oder Administratoren können außerdem einen vollständigen Export der Organisation als ZIP anfordern; Sie erhalten eine E-Mail mit einem Link, der 7 Tage gilt."
+      },
+      "delete": {
+        "q": "Wie lösche ich mein Konto oder meine Organisation?",
+        "a": "Löschen Sie Ihr Konto unter Einstellungen, Gefahrenbereich, Konto löschen. Inhaber können eine ganze Organisation unter Organisation und Team, Organisation löschen, entfernen. Ein bezahltes Abonnement wird gekündigt, wenn sein Arbeitsbereich gelöscht wird, damit nichts mehr abgebucht wird."
       }
     },
     "comparison": {
@@ -520,7 +562,9 @@
       "data": "Eigene Daten herunterladen"
     },
     "limit": "Bis zu {n}",
-    "trialCta": "{plan} {days} Tage kostenlos testen"
+    "trialCta": "{plan} {days} Tage kostenlos testen",
+    "cloudLead": "In der EU gehostet, in einer Minute startklar, kein Server zu betreuen.",
+    "versusTitle": "Cloud oder selbst gehostet"
   },
   "selfHosting": {
     "title": "Selbst hosten",
@@ -547,21 +591,28 @@
       ["Backup und Wiederherstellung", "operations/backup-restore"],
       ["Fehlerbehebung", "operations/troubleshooting"]
     ],
-    "telemetry": "Telemetrie und ausgehende Verbindungen"
+    "telemetry": "Telemetrie und ausgehende Verbindungen",
+    "cloudTitle": "Lieber keinen Server betreiben? TimeWren Cloud",
+    "cloudBody": "Derselbe Code und alle Funktionen, in der EU gehostet, mit Updates und Backups für Sie erledigt. In einer Minute startklar.",
+    "cloudCta": "Kostenlos testen"
   },
   "deleteAccount": {
-    "intro": "TimeWren Cloud wird von Mahope (CVR 39413892) betrieben. Sie können die Löschung beantragen, ohne sich anzumelden oder die App zu installieren.",
-    "requestTitle": "Löschung per E-Mail beantragen",
+    "intro": "TimeWren Cloud wird von Mahope (CVR 39413892) betrieben. Sie können Ihr Konto jederzeit selbst in der App löschen.",
+    "requestTitle": "Keine Anmeldung möglich? Löschung per E-Mail anfordern",
     "emailLabel": "E-Mail an Mahope",
     "request": "Senden Sie die Anfrage von der E-Mail-Adresse, die Sie für TimeWren verwenden. Bitten Sie uns, Ihr TimeWren-Cloud-Konto und die zugehörigen Daten zu löschen. Falls Sie keinen Zugriff mehr auf diese Adresse haben, teilen Sie uns mit, wie wir Sie erreichen können.",
     "appTitle": "Konto in der App löschen",
-    "app": "Öffnen Sie TimeWren und wählen Sie Mehr → Profil → Konto löschen. Geben Sie Ihre Konto-E-Mail-Adresse ein und bestätigen Sie. Wenn Sie alleiniger Inhaber eines gemeinsamen Teams sind, übertragen Sie zuerst die Inhaberschaft. Kündigen Sie Ihr Abonnement in Google Play oder im App Store, um weitere Abbuchungen zu vermeiden. Durch das Löschen des Kontos wird das Abonnement nicht gekündigt.",
+    "app": "In der TimeWren-App für iPhone, iPad oder Android gehen Sie zu Mehr → Profil → Konto löschen, geben die E-Mail-Adresse Ihres Kontos ein und bestätigen. Sind Sie einziger Inhaber eines geteilten Teams, übertragen Sie zuerst die Inhaberschaft.",
     "dataTitle": "Welche Daten wir löschen oder anonymisieren",
     "data": "Wir entfernen Ihren Kontozugang und löschen oder anonymisieren Ihre Profil- und Anmeldedaten. Wenn Sie das einzige Mitglied eines Arbeitsbereichs sind, werden der Arbeitsbereich und seine Daten gelöscht, etwa Zeiteinträge, Kunden, Projekte, Rechnungen und Aufgaben. Gemeinsame Arbeitsbereiche behalten ihre Geschäftsdaten, etwa Zeiteinträge. Ihre Kontoidentität wird dabei entfernt oder anonymisiert.",
     "retentionTitle": "Wie lange wir Ihre Daten aufbewahren",
     "retention": "Wie in unserer Datenschutzerklärung beschrieben, löschen oder anonymisieren wir Ihre personenbezogenen Daten innerhalb von 30 Tagen nach der Kontolöschung, sofern das Gesetz keine längere Aufbewahrung verlangt. Buchführungsunterlagen, die wir nach dänischem Buchführungsgesetz aufbewahren müssen, bewahren wir bis zu fünf Jahre lang auf.",
     "privacy": "TimeWren-Datenschutzerklärung",
-    "selfHosted": "Wenn Sie TimeWren auf einem selbst gehosteten Server nutzen, wenden Sie sich für die Löschung an dessen Betreiber."
+    "selfHosted": "Wenn Sie TimeWren auf einem selbst gehosteten Server nutzen, wenden Sie sich für die Löschung an dessen Betreiber.",
+    "web": "Öffnen Sie in der Web-App die Einstellungen und scrollen Sie zum Gefahrenbereich. Wählen Sie Konto löschen, bestätigen Sie mit der E-Mail-Adresse Ihres Kontos, und das Konto wird sofort gelöscht.",
+    "webCta": "Kontoeinstellungen öffnen",
+    "subscription": "Hat Ihr Arbeitsbereich ein bezahltes TimeWren-Cloud-Abonnement, wird es gekündigt, wenn der Arbeitsbereich gelöscht wird, damit nichts mehr abgebucht wird.",
+    "organisation": "Inhaber können eine ganze Organisation mit ihren Daten unter Organisation und Team, Organisation löschen, entfernen."
   },
   "legal": {
     "englishPrevails": "Bei Unstimmigkeiten ist die englische Version maßgeblich.",
@@ -607,9 +658,10 @@
           "items": [
             "**Hetzner Online GmbH (Deutschland):** Server, Datenbank, Dateien, Backups und unser eigener Mailserver. Die Datenbank befindet sich in Nürnberg, Deutschland, Dateien und Backups in Helsinki, Finnland. Beide Standorte liegen in der EU.",
             "**Stripe Payments Europe, Ltd. (Irland):** Zahlungen für bezahlte Tarife: Kartendaten, Rechnungsname und -adresse, USt-IdNr., Rechnungen und Belege. Wird nur genutzt, wenn ein Konto einen bezahlten Tarif wählt. Daten können auf Grundlage des EU-U.S. Data Privacy Framework und der EU-Standardvertragsklauseln an Stripe, Inc. in den USA übermittelt werden.",
+            "**RevenueCat, Inc. (USA):** verwaltet Abonnements, die in der TimeWren-App über den App Store oder Google Play gekauft wurden: Ihre TimeWren-Konto-ID, Ihre Kaufhistorie und technische Gerätedaten, jedoch nicht Name, E-Mail-Adresse oder Kartendaten. Wird nur genutzt, wenn Sie in der App kaufen. Wenn Sie Ihr Konto löschen, löschen wir auch Ihre Kaufdaten bei RevenueCat. Grundlage: EU-Standardvertragsklauseln.",
             "**Resend, Inc. (USA):** versendet E-Mails aus TimeWren Cloud (Anmeldelinks, Benachrichtigungen, Erinnerungen) und empfängt E-Mails, die Sie dorthin weiterleiten. Resends EU-Region in Irland. Grundlage: EU-Standardvertragsklauseln und das EU-U.S. Data Privacy Framework.",
-            "**Functional Software, Inc. / Sentry (USA):** Fehlerberichterstattung. Ein Bericht kann eine Benutzer-ID, die URL und technische Angaben enthalten; die standardmäßige Erhebung personenbezogener Daten ist deaktiviert. Grundlage: EU-U.S. Data Privacy Framework, mit EU-Standardvertragsklauseln als Auffanglösung.",
-            "**Discord Inc. (USA):** interne Betriebsnachrichten an uns, einschließlich Name und E-Mail-Adresse, wenn ein Benutzer angelegt wird. Grundlage: EU-U.S. Data Privacy Framework und EU-Standardvertragsklauseln."
+            "**Fejlspor (betrieben von Mahope, Dänemark):** Fehlerberichterstattung über einen selbst gehosteten, Sentry-kompatiblen Dienst, den Mahope selbst auf eigenen Servern bei Hetzner in der EU betreibt (fejlspor.mahoje.dk). Kein Fehlerbericht geht an die Cloud von Sentry. Ein Bericht kann eine Benutzer-ID, die URL und technische Angaben enthalten; die standardmäßige Erhebung personenbezogener Daten ist deaktiviert.",
+            "**Discord Inc. (USA):** interne Betriebsnachrichten an uns über Ereignisse im Dienst, ohne Name, E-Mail-Adresse oder Feedbacktext. Grundlage: EU-U.S. Data Privacy Framework und EU-Standardvertragsklauseln."
           ]
         },
         {
@@ -635,7 +687,7 @@
           "items": [
             "KI-Funktionen (Aufgabenvorschläge, Zeitschätzungen, Priorisierung und Kategorisierung) sind standardmäßig deaktiviert.",
             "Sie funktionieren nur, wenn ein Benutzer unter Einstellungen seinen eigenen API-Schlüssel für einen KI-Anbieter eingibt. TimeWren Cloud hat keinen gemeinsamen KI-Schlüssel.",
-            "Es werden nur die benötigten Daten gesendet (Aufgabentexte und Zeiteinträge), niemals Passwörter, Zahlungsdaten oder persönliche Nachrichten.",
+            "Es wird nur gesendet, was die Funktion braucht, zum Beispiel Aufgabentexte, Zeiteinträge, Kalendertitel, Programmnamen und Fenstertitel aus Ihrer Aktivitätserfassung sowie Namen von Kunden und Projekten. Wenn Sie mit KI E-Mails in Aufgaben umwandeln, werden auch Betreff, Inhalt und Absender der E-Mail gesendet; um den richtigen Kunden zu finden, können E-Mail-Domains und Firmennamen von Kunden dabei sein. Ihr TimeWren-Passwort und Ihre Zahlungsdaten senden wir nie.",
             "Sie können KI-Funktionen jederzeit unter Einstellungen deaktivieren."
           ]
         },
@@ -663,7 +715,8 @@
           "items": [
             "**Anmeldesitzungen:** 7 Tage",
             "**Zahlungsereignisse:** 90 Tage",
-            "**Fehlerberichte (Sentry):** 90 Tage",
+            "**Fehlerberichte (Fejlspor):** 90 Tage",
+            "**KI-Protokoll:** 90 Tage. Danach wird es zu Tageswerten für KI-Funktion, Anbieter, Modell, Status, Anzahl der Aufrufe, Tokens und Antwortzeit zusammengefasst. Die Werte lassen sich nicht auf dich oder deine Organisation zurückführen, und das Protokoll selbst wird gelöscht.",
             "**Buchhaltungsunterlagen:** bis zu 5 Jahre"
           ]
         },
@@ -686,7 +739,7 @@
         {
           "title": "11. Cookies",
           "paragraphs": [
-            "Auf timewren.com zählen wir mit unserem eigenen Umami-Server anonym Seitenbesuche und Klicks auf Links, Downloads und Registrierungsschaltflächen. Wir zählen auch, wie viele Personen eine Registrierung beginnen und abschließen, aufgeschlüsselt nach Registrierungsmethode. Diese anonymen Statistiken verwenden keine Cookies. Wir respektieren Do Not Track und Ihre Entscheidung, die Statistik zu deaktivieren. Wir erfassen nicht, wie Sie die App nutzen. TimeWren Cloud verwendet nur notwendige Cookies für Anmeldung und Sitzungen."
+            "Auf timewren.com zählen wir mit unserem eigenen Umami-Server anonym Seitenbesuche und Klicks auf Links, Downloads und Registrierungsschaltflächen. Wir zählen auch, wie viele Personen eine Registrierung beginnen und abschließen, aufgeschlüsselt nach Registrierungsmethode. Diese anonymen Statistiken verwenden keine Cookies. Die Statistik speichert keine personenbezogenen Daten und läuft daher ohne Einwilligung bei Mahope in der EU (stats.mahoje.dk). Wir respektieren Do Not Track, Global Privacy Control und Ihre Entscheidung, die Statistik zu deaktivieren. Wir erfassen nicht, wie Sie die App nutzen. TimeWren Cloud verwendet nur notwendige Cookies für Anmeldung und Sitzungen."
           ]
         },
         {
@@ -705,6 +758,49 @@
           "title": "14. Kontakt",
           "paragraphs": [
             "Fragen zu dieser Erklärung: {email}. Mahope, CVR 39413892, Dänemark."
+          ]
+        }
+      ]
+    },
+    "cookies": {
+      "title": "Cookie-Richtlinie",
+      "intro": "Hier steht, welche Cookies TimeWren auf timewren.com und in TimeWren Cloud verwendet. Kurz gesagt: nur die Cookies, die zum Anmelden und zum Merken deiner Auswahl nötig sind. Keine Werbe-Cookies und kein Tracking durch Dritte.",
+      "sections": [
+        {
+          "title": "1. Notwendige Cookies",
+          "paragraphs": [
+            "Sie sind nötig, damit TimeWren Cloud funktioniert. Sie werden beim Anmelden oder beim Ändern einer Einstellung gesetzt und lassen sich nicht abwählen, ohne die Funktion zu verlieren:"
+          ],
+          "items": [
+            "**Login-Sitzung (better-auth.session_token):** hält dich angemeldet. Gültig für 7 Tage.",
+            "**Sprache (locale):** merkt sich die Sprache, die du in der App gewählt hast.",
+            "**Cookie-Auswahl (tt_consent):** merkt sich deine Antwort im Cookie-Banner, falls du gefragt wurdest."
+          ]
+        },
+        {
+          "title": "2. Statistik ohne Cookies",
+          "paragraphs": [
+            "Auf timewren.com zählen wir mit selbst gehostetem Umami Seitenaufrufe sowie Klicks auf Links, Downloads und Anmelde-Schaltflächen. Umami setzt keine Cookies und speichert keine Kennung in deinem Browser. Wir beachten Do Not Track. Wir erfassen nicht, wie du die App nutzt."
+          ]
+        },
+        {
+          "title": "3. Was wir nicht nutzen",
+          "items": [
+            "Keine Werbe- oder Retargeting-Cookies.",
+            "Kein Google Analytics, kein Facebook Pixel, keine Sitzungsaufzeichnung.",
+            "Keine Schriften oder Skripte von fremden CDNs: Sie kommen von unseren eigenen Servern."
+          ]
+        },
+        {
+          "title": "4. Cookies verwalten",
+          "paragraphs": [
+            "Du kannst Cookies jederzeit in den Browsereinstellungen löschen. Löschst du das Login-Cookie, wirst du abgemeldet und musst dich neu anmelden."
+          ]
+        },
+        {
+          "title": "5. Fragen",
+          "paragraphs": [
+            "Wie wir personenbezogene Daten verarbeiten, steht in der [Datenschutzerklärung](privacy). Oder schreib an {email}."
           ]
         }
       ]
@@ -765,7 +861,7 @@
           ],
           "items": [
             "KI-Funktionen sind standardmäßig deaktiviert und erfordern Ihre aktive Entscheidung",
-            "Relevante Aufgabentexte und Zeitdaten werden an den von Ihnen gewählten KI-Anbieter gesendet, niemals Passwörter, Zahlungsdaten oder persönliche Nachrichten",
+            "Relevante Aufgabentexte und Zeitdaten werden an den von Ihnen gewählten KI-Anbieter gesendet. Wenn Sie KI für E-Mails nutzen, werden auch Betreff, Inhalt und Absender der E-Mail gesendet",
             "KI-Vorschläge dienen als Orientierung und können falsch sein. Sie sind dafür verantwortlich, sie vor der Nutzung zu prüfen und zu genehmigen",
             "Wir sind nicht für die Richtigkeit KI-generierter Inhalte verantwortlich",
             "Sie können KI-Funktionen jederzeit deaktivieren"

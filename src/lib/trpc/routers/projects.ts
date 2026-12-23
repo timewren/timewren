@@ -16,6 +16,10 @@ import { st, tr } from "@/i18n/server-text";
 import {
   clients,
   emailPreferences,
+  jobTimesheets,
+  mileageEntries,
+  projectExpenses,
+  projectFiles,
   projects,
   projectTags,
   rateHistory,
@@ -28,6 +32,7 @@ import {
 import { recordDeletionTombstones } from "@/lib/desktop-sync-tombstones";
 import { sendFirstProjectEmail } from "@/lib/email/engagement";
 import { PROJECT_DEFAULT_LANES } from "@/lib/kanban/default-lanes";
+import { logTimeEntryUpdates, TIME_ENTRY_AUDIT_COLUMNS } from "@/lib/org-audit";
 import {
   PERIOD_KEYS,
   type PeriodKey,
@@ -41,6 +46,7 @@ import {
   monthKeyCopenhagen,
   monthlyBudgetStatus,
 } from "@/lib/projects/budget";
+import { PROJECT_LIST_SUMMARY_COLUMNS } from "@/lib/projects/list-summary";
 import {
   loadMonthlyUsage,
   monthlyUsageScope,
@@ -53,9 +59,12 @@ import {
   moduleWriteProcedure,
   protectedProcedure,
   router,
-  subscribedProcedure,
 } from "../trpc";
-import { assertClientAccess, getAccessibleClientIds } from "./clientAccess";
+import {
+  accessibleClientsFilter,
+  assertClientAccess,
+  getAccessibleClientIds,
+} from "./clientAccess";
 
 const projectInput = z
   .object({
@@ -93,6 +102,9 @@ const projectInput = z
       .nullable()
       .optional(),
     roundingMethod: z.enum(["up", "nearest", "down"]).nullable().optional(),
+    // Sagsadresse (håndværk). Udeladt = uændret ved update; "" eller null
+    // rydder feltet.
+    siteAddress: z.string().trim().max(500).nullable().optional(),
   })
   .superRefine((data, ctx) => {
     if (
@@ -132,38 +144,72 @@ async function assertNoBilledProjectEntries(
       message: await tr("serverErrors", "projects.hasBilledEntries"),
     });
   }
+  // Materialer, kørsel, billeder og timesedler (håndværk) er brugerdata med
+  // bilag og kundens underskrift: sagen kan kun arkiveres.
+  const [jobData] = await db
+    .select({ id: projects.id })
+    .from(projects)
+    .where(
+      and(
+        inArray(projects.id, projectIds),
+        or(
+          sql`exists (select 1 from ${projectExpenses} where ${projectExpenses.projectId} = ${projects.id})`,
+          sql`exists (select 1 from ${mileageEntries} where ${mileageEntries.projectId} = ${projects.id})`,
+          sql`exists (select 1 from ${projectFiles} where ${projectFiles.projectId} = ${projects.id})`,
+          sql`exists (select 1 from ${jobTimesheets} where ${jobTimesheets.projectId} = ${projects.id})`,
+        ),
+      ),
+    )
+    .limit(1);
+  if (jobData) {
+    throw new TRPCError({
+      code: "FORBIDDEN",
+      message: await tr("serverErrors", "projects.hasJobData"),
+    });
+  }
+}
+
+/** Org'ens projekter, skåret ned til de kunder medlemmet har adgang til. */
+async function projectScope(
+  db: typeof import("@/lib/db").db,
+  userId: string,
+  orgId: string | null,
+) {
+  return and(
+    orgId ? eq(projects.organizationId, orgId) : eq(projects.userId, userId),
+    await accessibleClientsFilter(db, userId, orgId, projects.clientId),
+  );
 }
 
 export const projectsRouter = router({
   // Get all projects for the current user
-  list: protectedProcedure.query(async ({ ctx }) => {
-    const userId = ctx.session.user.id;
-    const scopeFilter = ctx.orgId
-      ? eq(projects.organizationId, ctx.orgId)
-      : eq(projects.userId, userId);
+  list: protectedProcedure
+    .input(
+      z
+        .object({
+          /** "summary" (web): kun src/lib/projects/list-summary.ts' kolonner. */
+          view: z.enum(["full", "summary"]).default("full"),
+        })
+        .optional(),
+    )
+    .query(async ({ ctx, input }) => {
+      const summary = input?.view === "summary";
+      const userId = ctx.session.user.id;
+      const scopeFilter = await projectScope(ctx.db, userId, ctx.orgId);
 
-    const allProjects = await ctx.db.query.projects.findMany({
-      where: scopeFilter,
-      orderBy: [asc(sql`lower(${projects.name})`)],
-      with: {
-        client: true,
-      },
-    });
+      const allProjects = await ctx.db.query.projects.findMany({
+        where: scopeFilter,
+        orderBy: [asc(sql`lower(${projects.name})`)],
+        ...(summary && { columns: PROJECT_LIST_SUMMARY_COLUMNS.project }),
+        with: {
+          client: summary
+            ? { columns: PROJECT_LIST_SUMMARY_COLUMNS.client }
+            : true,
+        },
+      });
 
-    // Respect per-member client access: a restricted member only sees projects
-    // for clients they can access (mirrors clients/prepaid/time list scoping).
-    const accessibleIds = ctx.orgId
-      ? await getAccessibleClientIds(ctx.db, ctx.session.user.id, ctx.orgId)
-      : null;
-    const visibleProjects =
-      accessibleIds === null
-        ? allProjects
-        : allProjects.filter(
-            (p) => p.clientId === null || accessibleIds.includes(p.clientId),
-          );
-
-    return visibleProjects.sort((a, b) => a.name.localeCompare(b.name, "da"));
-  }),
+      return allProjects.sort((a, b) => a.name.localeCompare(b.name, "da"));
+    }),
 
   // Get all projects with their stats (hours, revenue, progress)
   listWithStats: moduleReadProcedure("projects")
@@ -461,7 +507,7 @@ export const projectsRouter = router({
     }),
 
   // Create a new project
-  create: subscribedProcedure
+  create: moduleWriteProcedure("projects")
     .input(projectInput)
     .mutation(async ({ ctx, input }) => {
       const userId = ctx.session.user.id;
@@ -481,6 +527,7 @@ export const projectsRouter = router({
         if (!client) {
           throw Errors.clientNotFound();
         }
+        await assertClientAccess(ctx.db, userId, ctx.orgId, client.id);
         clientName = client.name;
       }
 
@@ -514,6 +561,7 @@ export const projectsRouter = router({
             roundingEnabled: input.roundingEnabled,
             roundingMinutes: input.roundingMinutes,
             roundingMethod: input.roundingMethod,
+            siteAddress: input.siteAddress || null,
           })
           .returning();
 
@@ -574,7 +622,7 @@ export const projectsRouter = router({
     }),
 
   // Update a project
-  update: subscribedProcedure
+  update: moduleWriteProcedure("projects")
     .input(
       z.object({
         id: z.string().uuid(),
@@ -585,9 +633,7 @@ export const projectsRouter = router({
       const userId = ctx.session.user.id;
 
       // Verify project belongs to user/org
-      const ownershipFilter = ctx.orgId
-        ? eq(projects.organizationId, ctx.orgId)
-        : eq(projects.userId, userId);
+      const ownershipFilter = await projectScope(ctx.db, userId, ctx.orgId);
       const existingProject = await ctx.db.query.projects.findFirst({
         where: and(eq(projects.id, input.id), ownershipFilter),
       });
@@ -610,6 +656,7 @@ export const projectsRouter = router({
         if (!client) {
           throw Errors.clientNotFound();
         }
+        await assertClientAccess(ctx.db, userId, ctx.orgId, client.id);
       }
 
       // Check if hourly rate changed
@@ -649,6 +696,9 @@ export const projectsRouter = router({
           roundingEnabled: input.data.roundingEnabled,
           roundingMinutes: input.data.roundingMinutes,
           roundingMethod: input.data.roundingMethod,
+          ...(input.data.siteAddress !== undefined && {
+            siteAddress: input.data.siteAddress || null,
+          }),
           updatedAt: new Date(),
         })
         .where(and(eq(projects.id, input.id), ownershipFilter))
@@ -679,9 +729,7 @@ export const projectsRouter = router({
     )
     .query(async ({ ctx, input }) => {
       const userId = ctx.session.user.id;
-      const ownershipFilter = ctx.orgId
-        ? eq(projects.organizationId, ctx.orgId)
-        : eq(projects.userId, userId);
+      const ownershipFilter = await projectScope(ctx.db, userId, ctx.orgId);
 
       const project = await ctx.db.query.projects.findFirst({
         where: and(eq(projects.id, input.projectId), ownershipFilter),
@@ -778,9 +826,7 @@ export const projectsRouter = router({
       const userId = ctx.session.user.id;
 
       // Verify project belongs to user/org
-      const ownershipFilter = ctx.orgId
-        ? eq(projects.organizationId, ctx.orgId)
-        : eq(projects.userId, userId);
+      const ownershipFilter = await projectScope(ctx.db, userId, ctx.orgId);
       const existingProject = await ctx.db.query.projects.findFirst({
         where: and(eq(projects.id, input.id), ownershipFilter),
       });
@@ -813,9 +859,7 @@ export const projectsRouter = router({
     .mutation(async ({ ctx, input }) => {
       const userId = ctx.session.user.id;
 
-      const ownershipFilter = ctx.orgId
-        ? eq(projects.organizationId, ctx.orgId)
-        : eq(projects.userId, userId);
+      const ownershipFilter = await projectScope(ctx.db, userId, ctx.orgId);
       const project = await ctx.db.query.projects.findFirst({
         where: and(eq(projects.id, input.id), ownershipFilter),
       });
@@ -835,10 +879,23 @@ export const projectsRouter = router({
 
       await ctx.db.transaction(async (tx) => {
         // Nullify references that default to RESTRICT
+        const inProject = await tx
+          .select(TIME_ENTRY_AUDIT_COLUMNS)
+          .from(timeEntries)
+          .where(eq(timeEntries.projectId, input.id))
+          .for("update");
         await tx
           .update(timeEntries)
           .set({ projectId: null })
           .where(eq(timeEntries.projectId, input.id));
+        await logTimeEntryUpdates(
+          tx,
+          { orgId: ctx.orgId, actorId: userId, reason: "project_deleted" },
+          inProject.map((before) => ({
+            before,
+            after: { ...before, projectId: null },
+          })),
+        );
         await tx.delete(rateHistory).where(eq(rateHistory.projectId, input.id));
         await tx
           .delete(recurringTimeTemplates)
@@ -862,7 +919,7 @@ export const projectsRouter = router({
     }),
 
   // Update project status only
-  updateStatus: subscribedProcedure
+  updateStatus: moduleWriteProcedure("projects")
     .input(
       z.object({
         id: z.string().uuid(),
@@ -873,9 +930,7 @@ export const projectsRouter = router({
       const userId = ctx.session.user.id;
 
       // Verify project belongs to user/org
-      const ownershipFilter = ctx.orgId
-        ? eq(projects.organizationId, ctx.orgId)
-        : eq(projects.userId, userId);
+      const ownershipFilter = await projectScope(ctx.db, userId, ctx.orgId);
       const existingProject = await ctx.db.query.projects.findFirst({
         where: and(eq(projects.id, input.id), ownershipFilter),
       });
@@ -938,9 +993,7 @@ export const projectsRouter = router({
       const userId = ctx.session.user.id;
 
       // Verify project belongs to user/org
-      const ownershipFilter = ctx.orgId
-        ? eq(projects.organizationId, ctx.orgId)
-        : eq(projects.userId, userId);
+      const ownershipFilter = await projectScope(ctx.db, userId, ctx.orgId);
       const project = await ctx.db.query.projects.findFirst({
         where: and(eq(projects.id, input.projectId), ownershipFilter),
       });
@@ -1023,9 +1076,7 @@ export const projectsRouter = router({
     const userId = ctx.session.user.id;
 
     // Get all active projects
-    const scopeFilter = ctx.orgId
-      ? eq(projects.organizationId, ctx.orgId)
-      : eq(projects.userId, userId);
+    const scopeFilter = await projectScope(ctx.db, userId, ctx.orgId);
     const activeProjects = await ctx.db.query.projects.findMany({
       where: and(scopeFilter, eq(projects.status, "active")),
       with: {
@@ -1107,9 +1158,7 @@ export const projectsRouter = router({
     const userId = ctx.session.user.id;
 
     // Get all active fixed-price projects
-    const scopeFilter = ctx.orgId
-      ? eq(projects.organizationId, ctx.orgId)
-      : eq(projects.userId, userId);
+    const scopeFilter = await projectScope(ctx.db, userId, ctx.orgId);
     const activeProjects = await ctx.db.query.projects.findMany({
       where: and(scopeFilter, eq(projects.status, "active")),
       with: {
@@ -1204,9 +1253,7 @@ export const projectsRouter = router({
     )
     .mutation(async ({ ctx, input }) => {
       const userId = ctx.session.user.id;
-      const ownershipFilter = ctx.orgId
-        ? eq(projects.organizationId, ctx.orgId)
-        : eq(projects.userId, userId);
+      const ownershipFilter = await projectScope(ctx.db, userId, ctx.orgId);
 
       await ctx.db
         .update(projects)
@@ -1224,9 +1271,7 @@ export const projectsRouter = router({
     )
     .mutation(async ({ ctx, input }) => {
       const userId = ctx.session.user.id;
-      const ownershipFilter = ctx.orgId
-        ? eq(projects.organizationId, ctx.orgId)
-        : eq(projects.userId, userId);
+      const ownershipFilter = await projectScope(ctx.db, userId, ctx.orgId);
 
       // Verify all projects belong to user/org
       const ownedProjects = await ctx.db.query.projects.findMany({
@@ -1250,10 +1295,23 @@ export const projectsRouter = router({
 
       await ctx.db.transaction(async (tx) => {
         // Nullify time entry references
+        const inProject = await tx
+          .select(TIME_ENTRY_AUDIT_COLUMNS)
+          .from(timeEntries)
+          .where(inArray(timeEntries.projectId, ownedIds))
+          .for("update");
         await tx
           .update(timeEntries)
           .set({ projectId: null })
           .where(inArray(timeEntries.projectId, ownedIds));
+        await logTimeEntryUpdates(
+          tx,
+          { orgId: ctx.orgId, actorId: userId, reason: "project_deleted" },
+          inProject.map((before) => ({
+            before,
+            after: { ...before, projectId: null },
+          })),
+        );
         // Delete rate history
         await tx
           .delete(rateHistory)

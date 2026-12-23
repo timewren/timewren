@@ -56,7 +56,7 @@ export function UserHeader({
 
   const unflagUserMutation = trpc.admin.unflagUser.useMutation({
     onSuccess: () => {
-      utils.admin.getUserForSupport.invalidate({ userId });
+      void utils.admin.getUserForSupport.invalidate({ userId });
     },
   });
 

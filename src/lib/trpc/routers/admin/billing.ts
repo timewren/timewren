@@ -1,6 +1,8 @@
 import { TRPCError } from "@trpc/server";
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
+import { toIntlLocale } from "@/i18n/format-locale";
+import { activeLocale, tr } from "@/i18n/server-text";
 import { alunta } from "@/lib/alunta";
 import { CLEARED_CANCELLATION_FIELDS } from "@/lib/billing/cancellation";
 import { subscriptions } from "@/lib/db/schema";
@@ -158,16 +160,18 @@ export const adminBillingRouter = router({
 
       const discountMsg =
         input.discountPercent > 0
-          ? `Rabat sat til ${input.discountPercent}%`
-          : "Rabat er fjernet";
+          ? await tr("adminUsers", "billing.discountSet", {
+              percent: input.discountPercent,
+            })
+          : await tr("adminUsers", "billing.discountRemoved");
 
       // Build appropriate sync status message
       let syncNote = "";
       if (sub.aluntaSubscriptionId) {
         if (aluntaSynced) {
-          syncNote = " (synkroniseret til Alunta)";
+          syncNote = ` ${await tr("adminUsers", "billing.syncedSuffix")}`;
         } else {
-          syncNote = " (Alunta sync fejlede — kun lokal)";
+          syncNote = ` ${await tr("adminUsers", "billing.syncFailedSuffix")}`;
         }
       }
 
@@ -223,7 +227,7 @@ export const adminBillingRouter = router({
 
       return {
         success: true,
-        message: "Founding member status er fjernet",
+        message: await tr("adminUsers", "billing.foundingRemoved"),
       };
     }),
 
@@ -326,8 +330,12 @@ export const adminBillingRouter = router({
         success: true,
         endsAt,
         message: endsAt
-          ? `Manuelt abonnement aktiveret til ${endsAt.toLocaleDateString("da-DK", { timeZone: "Europe/Copenhagen" })}`
-          : "Uendeligt manuelt abonnement aktiveret",
+          ? await tr("adminUsers", "billing.manualUntil", {
+              date: endsAt.toLocaleDateString(toIntlLocale(activeLocale()), {
+                timeZone: "Europe/Copenhagen",
+              }),
+            })
+          : await tr("adminUsers", "billing.manualForever"),
       };
     }),
 

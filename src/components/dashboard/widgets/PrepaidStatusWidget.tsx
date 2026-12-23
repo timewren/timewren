@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { KlippekortHuller } from "@/components/klippekort/KlippekortHuller";
 import { InlineSpinner } from "@/components/ui/LoadingScreen";
-import { formatTime } from "@/lib/format";
+import { formatHours } from "@/lib/format";
 import { prepaidBalanceLevel } from "@/lib/prepaid/balance";
 import { trpc } from "@/providers/trpc-provider";
 import { DashboardWidget } from "../DashboardWidget";
@@ -43,9 +43,7 @@ export function PrepaidStatusWidget() {
         icon={<Ticket className="h-5 w-5 text-green-600 dark:text-green-400" />}
       >
         <div className="flex items-center justify-center h-full">
-          <p className="text-sm text-gray-500 dark:text-gray-500">
-            {t("allGood")}
-          </p>
+          <p className="text-sm text-tt-graa">{t("allGood")}</p>
         </div>
       </DashboardWidget>
     );
@@ -61,7 +59,7 @@ export function PrepaidStatusWidget() {
       actions={
         <Link
           href="/dashboard/klippekort"
-          className="text-sm font-medium text-orange-600 dark:text-orange-400 hover:underline"
+          className="text-sm font-medium text-orange-700 dark:text-orange-400 hover:underline"
         >
           {t("seeAll")}
         </Link>
@@ -71,7 +69,7 @@ export function PrepaidStatusWidget() {
         {/* Low balance section */}
         {hasLowBalance && (
           <div>
-            <p className="text-xs font-medium text-orange-600 dark:text-orange-400 mb-1.5">
+            <p className="text-xs font-medium text-orange-700 dark:text-orange-400 mb-1.5">
               {t("lowBalance")}
             </p>
             <div className="space-y-1.5">
@@ -107,10 +105,10 @@ export function PrepaidStatusWidget() {
                         className={`shrink-0 text-xs font-semibold ${
                           isVeryLow
                             ? "text-red-600 dark:text-red-400"
-                            : "text-orange-600 dark:text-orange-400"
+                            : "text-orange-700 dark:text-orange-400"
                         }`}
                       >
-                        {t("left", { time: formatTime(pkg.remainingHours) })}
+                        {t("left", { time: formatHours(pkg.remainingHours) })}
                       </span>
                     </div>
                     <KlippekortHuller
@@ -124,7 +122,7 @@ export function PrepaidStatusWidget() {
                 );
               })}
               {lowBalancePackages.length > 3 && (
-                <p className="text-center text-xs text-gray-500 dark:text-gray-500">
+                <p className="text-center text-xs text-tt-graa">
                   {t("more", { count: lowBalancePackages.length - 3 })}
                 </p>
               )}
@@ -135,7 +133,7 @@ export function PrepaidStatusWidget() {
         {/* Expiring section */}
         {hasExpiring && (
           <div>
-            <p className="text-xs font-medium text-amber-600 dark:text-amber-400 mb-1.5">
+            <p className="text-xs font-medium text-amber-700 dark:text-amber-400 mb-1.5">
               {t("expiringSoon")}
             </p>
             <div className="space-y-1.5">
@@ -171,7 +169,7 @@ export function PrepaidStatusWidget() {
                           className={`text-xs font-semibold ${
                             isUrgent
                               ? "text-red-600 dark:text-red-400"
-                              : "text-amber-600 dark:text-amber-400"
+                              : "text-amber-700 dark:text-amber-400"
                           }`}
                         >
                           {pkg.isExpired
@@ -180,9 +178,9 @@ export function PrepaidStatusWidget() {
                               ? t("today")
                               : t("days", { count: pkg.daysUntilExpiry })}
                         </span>
-                        <div className="flex items-center gap-1 text-xs text-gray-500 dark:text-gray-500">
+                        <div className="flex items-center gap-1 text-xs text-tt-graa">
                           <Clock className="h-3 w-3" />
-                          <span>{formatTime(pkg.remainingHours)}</span>
+                          <span>{formatHours(pkg.remainingHours)}</span>
                         </div>
                       </div>
                     </div>
@@ -190,7 +188,7 @@ export function PrepaidStatusWidget() {
                 );
               })}
               {expiringPackages.length > 3 && (
-                <p className="text-center text-xs text-gray-500 dark:text-gray-500">
+                <p className="text-center text-xs text-tt-graa">
                   {t("more", { count: expiringPackages.length - 3 })}
                 </p>
               )}

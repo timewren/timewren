@@ -12,6 +12,7 @@ import {
 import { toast } from "sonner";
 import { useBrand } from "@/components/BrandContext";
 import { useModules } from "@/hooks/useModules";
+import { useProjectListSummary } from "@/hooks/useProjectListSummary";
 import { parseTaskText } from "@/lib/task-parser";
 import { parseEstimate } from "@/lib/tasks/time-progress";
 import { trpc } from "@/providers/trpc-provider";
@@ -56,7 +57,7 @@ export function QuickAddTask({
 
   const { isEnabled: isModuleEnabled, isPlaceholder: modulesPlaceholder } =
     useModules();
-  const { data: projects } = trpc.projects.list.useQuery(undefined, {
+  const { data: projects } = useProjectListSummary({
     enabled: !modulesPlaceholder && isModuleEnabled("projects"),
   });
   const { data: clients } = trpc.clients.list.useQuery(undefined, {
@@ -73,9 +74,9 @@ export function QuickAddTask({
       toast.success(t("quickAdd.added"), {
         description: task.title,
       });
-      utils.tasks.list.invalidate();
-      utils.tasks.listByStatus.invalidate();
-      utils.tasks.getStats.invalidate();
+      void utils.tasks.list.invalidate();
+      void utils.tasks.listByStatus.invalidate();
+      void utils.tasks.getStats.invalidate();
       // Remember context
       if (task.projectId || task.clientId) {
         setLastContext(task.projectId || null, task.clientId || null);

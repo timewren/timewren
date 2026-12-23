@@ -58,6 +58,7 @@
     "dpa_accepted": "Databehandleraftale accepteret",
     "mcp_app_connected": "AI-app forbundet",
     "mcp_app_revoked": "AI-app afbrudt",
+    "mcp_action": "Ændring via AI-app",
     "ai_settings_updated": "AI-indstillinger ændret",
     "work_plan_created": "Arbejdsplan oprettet",
     "work_plan_updated": "Arbejdsplan ændret",
@@ -75,6 +76,7 @@
     "admin_impersonation_started": "Support loggede ind som bruger"
   },
   "fields": {
+    "approvalStatus": "Godkendelse",
     "role": "Rolle",
     "employmentType": "Ansættelsestype",
     "weeklyHours": "Ugetimer",

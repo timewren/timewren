@@ -2,6 +2,7 @@
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { getLostStopClaim, setLostStopClaim } from "@/lib/timer/web-session";
 import { useOfflineQueueStore } from "@/stores/offlineQueueStore";
 import { useTimerStore } from "@/stores/timerStore";
 
@@ -79,6 +80,7 @@ const { TimerWidget } = await import("../TimerWidget");
 const KUNDE = "00000000-0000-4000-8000-000000000001";
 const SESSION_A = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const SESSION_B = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+const STOP_A = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
 const MIN = 60_000;
 
 function deferred() {
@@ -98,6 +100,7 @@ describe("TimerWidget: stop mod en session, der er afløst (#1333)", () => {
     success: true,
     version: 2,
     sessionId: SESSION_A,
+    stopId: STOP_A,
     session: {
       projectId: null,
       clientId: KUNDE,
@@ -113,6 +116,7 @@ describe("TimerWidget: stop mod en session, der er afløst (#1333)", () => {
       useTimerStore.setState({
         isRunning: true,
         sessionId: SESSION_B,
+        timerKey: "b",
         clientId: KUNDE,
         description: "B",
         startTime: startB,
@@ -148,6 +152,7 @@ describe("TimerWidget: stop mod en session, der er afløst (#1333)", () => {
     for (const fn of Object.values(h.toast)) fn.mockReset();
     for (const fn of Object.values(h.calls)) fn.mockReset();
     useOfflineQueueStore.setState({ items: [] });
+    setLostStopClaim(null);
     useTimerStore.getState().resetTimer();
     startA = Date.now() - 30 * MIN;
     useTimerStore.setState({
@@ -180,6 +185,7 @@ describe("TimerWidget: stop mod en session, der er afløst (#1333)", () => {
     h.calls["timerSync.claimForStop"] = vi.fn(async () => claimSuccessA());
     h.calls["time.create"] = vi.fn(async () => ({ complianceWarnings: [] }));
     h.calls["timerSync.confirmStop"] = vi.fn(async () => ({ success: true }));
+    h.calls["timerSync.sync"] = vi.fn(async () => ({ success: true }));
   });
 
   afterEach(() => {
@@ -204,6 +210,118 @@ describe("TimerWidget: stop mod en session, der er afløst (#1333)", () => {
     } finally {
       window.removeEventListener("timer-stop-shortcut", stop);
     }
+  });
+
+  it.each([
+    ["hands a timer above 12 hours to the save dialog", true],
+    ["saves it directly when there is no save dialog", false],
+  ])("%s", async (_title, hasDialog) => {
+    const stop = vi.fn((event: Event) => {
+      if (hasDialog) event.preventDefault();
+    });
+    window.addEventListener("timer-stop-shortcut", stop);
+    try {
+      act(() => {
+        useTimerStore.setState({ elapsedTime: 13 * 3600 });
+      });
+      await clickStop();
+      await settle();
+      expect(stop).toHaveBeenCalledOnce();
+      expect(h.calls["time.create"]).toHaveBeenCalledTimes(hasDialog ? 0 : 1);
+    } finally {
+      window.removeEventListener("timer-stop-shortcut", stop);
+    }
+  });
+
+  describe("pause", () => {
+    const clickPause = async () => {
+      const button = container.querySelector<HTMLButtonElement>(
+        'button[aria-label="widget.pauseTimer"]',
+      );
+      expect(button).not.toBeNull();
+      await act(async () => {
+        button?.click();
+      });
+      await settle();
+    };
+    /** The timer bar, which queues or sends the state when asked. */
+    const withBar = async (run: (sync: () => void) => Promise<void>) => {
+      const sync = vi.fn((event: Event) => event.preventDefault());
+      window.addEventListener("timer-sync-request", sync);
+      try {
+        await run(sync as unknown as () => void);
+      } finally {
+        window.removeEventListener("timer-sync-request", sync);
+      }
+    };
+    const offline = () =>
+      vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+
+    it("is sent directly when there is a connection", () =>
+      withBar(async (sync) => {
+        await clickPause();
+        expect(h.calls["timerSync.sync"]).toHaveBeenCalledOnce();
+        expect(h.calls["timerSync.sync"].mock.calls[0][0]).toMatchObject({
+          isRunning: false,
+          sessionId: SESSION_A,
+        });
+        expect(sync).not.toHaveBeenCalled();
+      }));
+
+    it("goes through the queue without a connection", () =>
+      withBar(async (sync) => {
+        const onLine = offline();
+        try {
+          await clickPause();
+        } finally {
+          onLine.mockRestore();
+        }
+        expect(sync).toHaveBeenCalledOnce();
+        expect(h.calls["timerSync.sync"]).not.toHaveBeenCalled();
+        expect(useTimerStore.getState().isRunning).toBe(false);
+      }));
+
+    it.each([
+      [
+        "is queued when the connection drops",
+        new TypeError("Failed to fetch"),
+        1,
+      ],
+      ["is not queued when the server refuses it", new Error("refused"), 0],
+    ])("%s", (_title, error, requests) =>
+      withBar(async (sync) => {
+        h.calls["timerSync.sync"].mockRejectedValue(error);
+        await clickPause();
+        expect(sync).toHaveBeenCalledTimes(requests);
+      }),
+    );
+
+    it("is still tried directly when there is no timer bar", async () => {
+      const onLine = offline();
+      try {
+        await clickPause();
+      } finally {
+        onLine.mockRestore();
+      }
+      expect(h.calls["timerSync.sync"]).toHaveBeenCalledOnce();
+    });
+  });
+
+  it("saves the time up to a pause made elsewhere that the tab has not seen", async () => {
+    const claimed = claimSuccessA();
+    h.calls["timerSync.claimForStop"].mockResolvedValue({
+      ...claimed,
+      session: {
+        ...claimed.session,
+        pausedAt: new Date(startA + 15 * MIN).toISOString(),
+        pausedSeconds: 15 * 60,
+      },
+    });
+    await clickStop();
+    await settle();
+    expect(h.calls["time.create"].mock.calls[0][0]).toMatchObject({
+      hours: 0.25,
+    });
   });
 
   it("claimer ikke B, når B adopteres, mens serverens tilstand hentes", async () => {
@@ -250,6 +368,7 @@ describe("TimerWidget: stop mod en session, der er afløst (#1333)", () => {
     expect(h.calls["timerSync.cancelStop"]).toHaveBeenCalledTimes(1);
     expect(h.calls["timerSync.cancelStop"].mock.calls[0][0]).toMatchObject({
       sessionId: SESSION_B,
+      stopId: STOP_A,
       version: 5,
       source: "web",
     });
@@ -394,6 +513,7 @@ describe("TimerWidget: stop mod en session, der er afløst (#1333)", () => {
     expect(h.calls["time.create"]).toHaveBeenCalledTimes(1);
     expect(h.calls["time.create"].mock.calls[0][0]).toMatchObject({
       timerSessionId: SESSION_A,
+      stopId: STOP_A,
       description: "A",
       hours: 0.5,
     });
@@ -405,6 +525,91 @@ describe("TimerWidget: stop mod en session, der er afløst (#1333)", () => {
     expectBUntouched();
     expect(h.calls["timerSync.confirmStop"].mock.calls[0][0]).toMatchObject({
       sessionId: SESSION_A,
+      stopId: STOP_A,
     });
+  });
+
+  it.each([
+    ["claimet", "timerSync.claimForStop", 1],
+    ["hentningen af tilstanden", "timerSync.getState.fetch", undefined],
+  ])("får %s intet svar, lægges stoppet i køen", async (_n, path, version) => {
+    h.calls[path].mockRejectedValue(new TypeError("Failed to fetch"));
+    await clickStop();
+    await settle();
+    const { items } = useOfflineQueueStore.getState();
+    expect(items).toHaveLength(1);
+    expect(items[0]).toMatchObject({
+      kind: "timer.stop",
+      sessionId: SESSION_A,
+      entry: { timerSessionId: SESSION_A, hours: 0.5 },
+    });
+    expect((items[0] as { lostClaimVersion?: number }).lostClaimVersion).toBe(
+      version,
+    );
+    expect(h.toast.error).not.toHaveBeenCalled();
+    expect(h.toast.success).toHaveBeenCalledWith("widget.savedOffline");
+    expect(useTimerStore.getState().isRunning).toBe(false);
+  });
+
+  it("et nyt stop efter et tabt claim-svar frigiver vores eget claim og gemmer", async () => {
+    act(() => {
+      useTimerStore.setState({ continuingEntryId: "entry-1" });
+    });
+    h.calls["timerSync.claimForStop"].mockRejectedValueOnce(
+      new TypeError("Failed to fetch"),
+    );
+    await clickStop();
+    await settle();
+    expect(h.toast.error).toHaveBeenCalledWith("widget.stopOfflineExisting");
+    h.toast.error.mockClear();
+
+    h.calls["timerSync.getState.fetch"].mockResolvedValue({
+      isRunning: true,
+      version: 2,
+      sessionId: SESSION_A,
+      intent: "stopping",
+      intentFrom: "web",
+    });
+    h.calls["timerSync.cancelStop"] = vi.fn(async () => ({
+      success: true,
+      version: 3,
+    }));
+    await clickStop();
+    await settle();
+    expect(h.calls["timerSync.cancelStop"]).toHaveBeenCalledTimes(1);
+    expect(h.calls["timerSync.claimForStop"].mock.lastCall?.[0]).toMatchObject({
+      expectedVersion: 3,
+      sessionId: SESSION_A,
+    });
+    expect(h.toast.error).not.toHaveBeenCalled();
+    expect(h.calls["time.create"]).toHaveBeenCalledTimes(1);
+    expect(getLostStopClaim()).toBeNull();
+  });
+
+  it("er serveren stadig væk ved det nye stop, følger det første claim med i køen", async () => {
+    setLostStopClaim({ sessionId: SESSION_A, version: 1 });
+    h.calls["timerSync.getState.fetch"].mockRejectedValue(
+      new TypeError("Failed to fetch"),
+    );
+    await clickStop();
+    await settle();
+    expect(useOfflineQueueStore.getState().items).toMatchObject([
+      { kind: "timer.stop", claiming: true, lostClaimVersion: 1 },
+    ]);
+    expect(getLostStopClaim()).toBeNull();
+  });
+
+  it("svarer serveren med en fejl, siges det, og timeren bevares", async () => {
+    h.calls["timerSync.claimForStop"].mockRejectedValue(
+      Object.assign(new Error("Boom"), {
+        name: "TRPCClientError",
+        data: { code: "INTERNAL_SERVER_ERROR" },
+      }),
+    );
+    await clickStop();
+    await settle();
+    expect(h.toast.error).toHaveBeenCalledWith("widget.stopRejected");
+    expect(useOfflineQueueStore.getState().items).toEqual([]);
+    expect(useTimerStore.getState().isRunning).toBe(true);
   });
 });

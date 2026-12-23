@@ -255,7 +255,7 @@ function TimelogImportContent() {
             onClick={() => run(false)}
             disabled={running !== null || !dryRunResult?.toImport}
             title={dryRunResult === null ? t("runTestFirst") : undefined}
-            className="inline-flex items-center gap-2 rounded-lg bg-green-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-green-700 disabled:opacity-50"
+            className="inline-flex items-center gap-2 rounded-lg bg-tt-gran px-4 py-2.5 text-sm font-medium text-tt-paa-gran hover:bg-tt-gran-moerk disabled:opacity-50"
           >
             <Upload className="h-4 w-4" />
             {running === "import"

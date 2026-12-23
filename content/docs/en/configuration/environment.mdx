@@ -105,6 +105,7 @@ The transport is chosen in this order: `MAIL_TRANSPORT` if set to a valid value,
 | `ADMIN_NOTIFICATION_EMAIL` | none | no | no | Receives admin alerts and digests, comma separated. An address saved in the admin settings takes precedence. |
 | `ADMIN_DISCORD_WEBHOOK_URL` | none | no | no | Discord webhook for admin alerts and in-app feedback. Must be `https://discord.com/api/webhooks/<id>/<token>` (or the same on `discordapp.com`); other hosts are rejected. A URL saved in the admin settings takes precedence. |
 | `FEEDBACK_TO_EMAIL` | none | no | no | Receives in-app feedback by mail. Empty: feedback goes to the Discord webhook only. |
+| `FEEDBACK_EXPORT_SECRET` | none | no | yes | Secret for `GET /api/feedback/export`, which lists new bug reports and ideas as technical fields. Empty: the route does not exist. |
 
 ## File storage
 
@@ -182,7 +183,7 @@ Billy needs nothing here: each user pastes their own Billy API key in the app. S
 | `OPENAI_API_KEY` | none | no | no | Enables AI suggestions and categorisation. |
 | `AI_PROVIDER` | `openai` | no | no | The server's own AI provider: `openai`, `anthropic`, `mistral` or `openai-compatible` (Ollama, vLLM, LM Studio). See [AI](/docs/configuration/ai). |
 | `AI_BASE_URL` | none | no | no | URL of the server's model, for example `http://ollama:11434/v1`. Required for `openai-compatible`. |
-| `AI_MODEL` | per provider (`gpt-4o-mini` for OpenAI) | no | no | Model name of the server's AI, for example `qwen2.5:3b`. |
+| `AI_MODEL` | per provider (`gpt-6-luna` for OpenAI) | no | no | Model name of the server's AI, for example `qwen2.5:3b`. |
 | `AI_API_KEY` | `OPENAI_API_KEY` for OpenAI | no | no | Key for the server's AI provider. Not needed for a local server. |
 | `AI_SYSTEM_FOR_ALL` | `false` | no | no | Set to `true` to let every AI feature use the server's AI, including those that otherwise need a personal or organisation key. Meant for self-hosted instances with a local model. |
 | `AI_SYSTEM_ONLY` | `false` | no | no | Set to `true` to use only the server's AI. Keys saved on organisations or by users are ignored, so no text reaches a cloud provider. Set by `docker-compose.ollama.yml`. |
@@ -253,12 +254,21 @@ All optional. The defaults are the values used by TimeWren unless you change the
 | `MAX_MONETARY_AMOUNT` | `100000000` | no | no | Upper limit for a single monetary amount. |
 | `PDF_ENGINE` | `react-pdf` | no | no | Invoice PDF renderer. `takumi` is an experimental alternative. |
 | `CHURN_PLAYBOOKS_DISABLED` | none | no | no | `1` switches the churn-playbook cron job off. |
+| `CHURN_PLAYBOOK_EMAILS` | none | no | no | Comma-separated churn playbooks that may also email the customer: `trial_stalling`, `past_due_inactive`. Not set: Discord alerts only. |
+| `ONBOARDING_BOOKING_URL` | none | no | no | Booking page for a 15-minute onboarding call. The `trial_stalling` mail is only sent when this `https://` link is set. |
 | `CRON_LOG_RETENTION_DAYS` | `90` | no | no | Days of cron run history kept in `cron_job_logs`. The daily `webhook-cleanup` job deletes older rows, and the admin cron overview looks no further back. Values below 62 days (twice the longest job interval) are raised to 62. |
+| `DATABASE_POOL_MAX` | `20` | no | no | Most database connections the app keeps open. All parts of the app share them, so stay well below PostgreSQL's `max_connections` and do not go below `10`. |
+| `DATABASE_STATEMENT_TIMEOUT_MS` | none | no | no | Stops an app query that runs longer than this many milliseconds. Not set: no limit. Large exports and imports are stopped too, so start high, for example `120000`. Migrations and backups are not affected. |
+| `DATABASE_LOCK_TIMEOUT_MS` | none | no | no | Stops an app query that has waited this many milliseconds for a lock. Not set: no limit. Migrations and backups are not affected. |
 | `MIGRATE_ON_START` | `1` in Compose | no | no | `1` runs database migrations on every start. Without it migrations are skipped (outside Compose the default is off). See [Upgrading](/docs/operations/upgrading). |
 | `MIGRATION_LOCK_TIMEOUT_MS` | `300000` | no | no | How long a starting container waits for another one to finish migrating. Invalid values use the default. |
+| `MIGRATION_FAILURE` | `stop` in Compose | no | no | What happens when a migration fails at start. `stop`: the app does not start, the log says why, and the previous version can be started again. `continue`: the app starts on the old schema, and pages can fail. Set `HEALTH_SCHEMA_CHECK=off` as well, or the health check can report the old schema as an error, and then `cron` does not start. Without the variable (outside the shipped templates) it is `continue`. See [Upgrading](/docs/operations/upgrading#if-a-migration-fails). |
+| `HEALTH_SCHEMA_CHECK` | on | no | no | `off` stops `/api/health` from answering 503 when a database migration is missing. Use it only to get past a wrong result. |
 | `SEED_DEMO_ORGS` | `false` | no | no | `true` seeds a demo organisation on startup. |
 | `MIN_CLIENT_VERSIONS` | none | no | no | Minimum client versions per client type, for example `extension=2.5.2,mobile=1.0.0+5,desktop=0.2.21`. Older clients can still read but timer and time writes are rejected. Empty: no enforcement. |
 | `MIN_CLIENT_VERSIONS_MODE` | enforce | no | no | `observe` evaluates the minimums and shows outdated clients in the admin area without rejecting anything. |
+| `RECOMMENDED_CLIENT_VERSIONS` | none | no | no | Recommended client versions, same format as `MIN_CLIENT_VERSIONS`. Clients below them keep working, but the timer state tells them an update is recommended (`clientUpdate`). |
+| `TRPC_LOG_FIRST_USE` | none | no | no | `1` logs the name of each API procedure the first time a process runs it. |
 | `SYNTHETIC_USER_EMAILS` | none | no | no | Email addresses of monitoring or test accounts that are excluded from stats and mails, comma separated. |
 | `SYNTHETIC_USER_IDS` | none | no | no | User IDs of those accounts, comma separated. |
 
@@ -277,6 +287,7 @@ Compose sets some of these itself; they are listed so you know where they come f
 | `NEXT_RUNTIME` | set by Next.js | no | no | Set by Next.js (`nodejs` or `edge`). Never set it yourself. |
 | `CI` | none | no | no | Silences build logs of the Sentry plugin when set. Set by CI systems. |
 | `CI_SKIP_TYPECHECK` | `false` | no | yes | Build argument of the Dockerfile: `true` skips the type check during `next build`. Only for CI builds that type-check separately. |
+| `DASHBOARD_SERVER_SHELL` | none | no | no | `1` loads the dashboard's session, profile, organisation, role and subscription on the server and sends them with the page, so the app skips two round trips before a page asks for its own data. Off by default. Read at runtime: restart to switch it on or off. |
 | `APP_VERSION` | none | no | no | Version string of the deploy, read by the server at runtime and used to detect a new deploy in open tabs. The Dockerfile sets it from the `APP_VERSION` build argument; changing it needs no rebuild. Empty uses the Next.js build ID. |
 | `NEXT_PUBLIC_APP_VERSION` | none | no | no | Old name for `APP_VERSION`, still read as a fallback at runtime when `APP_VERSION` is empty. |
 
@@ -314,6 +325,7 @@ Compose sets some of these itself; they are listed so you know where they come f
 | `STRIPE_TIMEWREN_PORTAL_CONFIGURATION` | empty | no | no | Multibrand Cloud only: Stripe billing portal configuration for TimeWren accounts. Empty: found or created by metadata `brand=timewren`. |
 | `STRIPE_TIMEWREN_PRIVAT_YEARLY_PRICE_ID`, `STRIPE_TIMEWREN_SOLO_YEARLY_PRICE_ID`, `STRIPE_TIMEWREN_TEAM_YEARLY_PRICE_ID`, `STRIPE_TIMEWREN_BUSINESS_YEARLY_PRICE_ID` | empty | no | no | Multibrand Cloud only: yearly Stripe prices for TimeWren Cloud (recurring per year, EUR, exactly 10 times the monthly price). All four or none; empty: only monthly billing. The managed portal removes all yearly options if any yearly price is missing or fails validation. |
 | `STORE_BILLING_ENABLED` | none | no | no | `1` turns billing on for in-app purchases (App Store and Google Play). |
+| `REVENUECAT_TIMETRACK_WEBHOOK_SECRET`, `REVENUECAT_TIMETRACK_API_KEY`, `REVENUECAT_TIMETRACK_PROJECT_ID`, `REVENUECAT_TIMEWREN_API_KEY`, `REVENUECAT_TIMEWREN_PROJECT_ID`, `REVENUECAT_TIMETRACK_IOS_APP_ID`, `REVENUECAT_TIMETRACK_ANDROID_APP_ID`, `REVENUECAT_TIMEWREN_WEBHOOK_SECRET`, `REVENUECAT_TIMEWREN_IOS_APP_ID`, `REVENUECAT_TIMEWREN_ANDROID_APP_ID`, `REVENUECAT_ALLOW_SANDBOX` | – | – | – | RevenueCat cloud webhook credentials and app IDs. Allow sandbox events only in isolated test environments. The API key (v2 secret key with only Customer information: Read & write) and project ID let account deletion also delete the RevenueCat customer. |
 | `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON` | none | no | no | Service account for verifying Google Play purchases. |
 | `GOOGLE_PLAY_PACKAGE_NAME` | none | no | no | Android package name for Google Play. |
 | `GOOGLE_PLAY_PACKAGE_NAMES` | none | no | no | Comma-separated Android package names whose purchases and notifications are accepted. `GOOGLE_PLAY_PACKAGE_NAME` is added to the list. |

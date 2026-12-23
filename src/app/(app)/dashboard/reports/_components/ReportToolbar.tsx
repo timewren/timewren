@@ -3,6 +3,7 @@
 import { Calendar } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { ClientSearchCombobox } from "@/components/ui";
+import { FilterPills } from "@/components/ui/FilterPills";
 import { MemberMultiSelect } from "@/components/ui/MemberMultiSelect";
 import { useModules } from "@/hooks/useModules";
 import type { ReportTemplateConfig } from "@/lib/reports/config-schema";
@@ -45,31 +46,15 @@ export function ReportToolbar({ config, onChange }: Props) {
           <Calendar className="h-3.5 w-3.5" />
           {t("toolbar.period")}
         </div>
-        <div
-          role="tablist"
-          aria-label={t("toolbar.choosePeriod")}
-          className="flex flex-wrap gap-1"
-        >
-          {DATE_RANGE_OPTIONS.map((opt) => {
-            const isActive = config.filters.dateRange === opt.value;
-            return (
-              <button
-                key={opt.value}
-                type="button"
-                role="tab"
-                aria-selected={isActive}
-                onClick={() => setFilter({ dateRange: opt.value })}
-                className={`rounded-full px-3 py-1.5 text-xs font-medium transition-colors ${
-                  isActive
-                    ? "bg-gray-900 text-white dark:bg-white dark:text-gray-900"
-                    : "bg-gray-100 text-gray-600 hover:bg-gray-200 dark:bg-gray-800 dark:text-gray-400 dark:hover:bg-gray-700"
-                }`}
-              >
-                {t(`toolbar.${opt.value}`)}
-              </button>
-            );
-          })}
-        </div>
+        <FilterPills
+          label={t("toolbar.choosePeriod")}
+          value={config.filters.dateRange}
+          onChange={(dateRange) => setFilter({ dateRange })}
+          options={DATE_RANGE_OPTIONS.map(({ value }) => ({
+            value,
+            label: t(`toolbar.${value}`),
+          }))}
+        />
       </div>
 
       {/* Custom date range + filters */}

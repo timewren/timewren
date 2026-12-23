@@ -12,17 +12,23 @@ import {
 } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import {
   ActivityTypeSelect,
   useActivityPicker,
 } from "@/components/activity-types/ActivityTypeSelect";
 import { ClientSearchCombobox } from "@/components/ui/ClientSearchCombobox";
 import { useClientProjectSelection } from "@/hooks/useClientProjectSelection";
+import { useInlineClientCreate } from "@/hooks/useInlineClientCreate";
 import { useModules } from "@/hooks/useModules";
 import { usePermission } from "@/hooks/usePermission";
 import { toIntlLocale } from "@/i18n/format-locale";
 import { initialTimerActivity } from "@/lib/activity-types/allowed";
-import { dkkCurrencyFormatter } from "@/lib/format";
+import {
+  dkkCurrencyFormatter,
+  formatDecimalHours,
+  formatEntryDuration,
+} from "@/lib/format";
 import { resolveTimerPrepaidSelection } from "@/lib/prepaid/auto-select";
 import { canTakePrepaidHours } from "@/lib/prepaid/can-take-hours";
 import {
@@ -31,13 +37,15 @@ import {
 } from "@/lib/prepaid/expiry";
 import { normalizePrepaidDeductionHours } from "@/lib/prepaid/hours";
 import { canPreviewRate } from "@/lib/time/preview-rate";
+import { canSaveLongSession } from "@/lib/timer/long-session";
 import { trpc } from "@/providers/trpc-provider";
 import {
   lastActivityFor,
   useActivityPreferencesStore,
 } from "@/stores/activityPreferencesStore";
+import { type LongSession, LongSessionEndTime } from "./LongSessionEndTime";
 
-interface SaveTimeEntryModalProps {
+export interface SaveTimeEntryModalProps {
   isOpen: boolean;
   onClose: () => void;
   onSave: (options: {
@@ -71,6 +79,8 @@ interface SaveTimeEntryModalProps {
   activityChosen?: boolean;
   /** "Fortsæt": den forlængede post beholder sin aktivitet */
   hideActivity?: boolean;
+  /** Set when the timer ran so long that the end time should be checked */
+  longSession?: LongSession | null;
 }
 
 export function SaveTimeEntryModal({
@@ -91,6 +101,7 @@ export function SaveTimeEntryModal({
   activityTypeId: timerActivityTypeId = null,
   hideActivity = false,
   activityChosen = false,
+  longSession = null,
 }: SaveTimeEntryModalProps) {
   const t = useTranslations("timer");
   const tc = useTranslations("common");
@@ -133,6 +144,15 @@ export function SaveTimeEntryModal({
       !modulesPlaceholder &&
       isModuleEnabled("clients"),
   });
+  const { createClient } = useInlineClientCreate();
+  // Ingen kunder endnu (helt ny bruger): tiden kan gemmes som intern tid,
+  // og kunden kan oprettes direkte i feltet. Ellers ender første timer i en
+  // blindgyde med en tom kundeliste.
+  const hasNoClients =
+    !!clients && clients.filter((c) => !c.isArchived).length === 0;
+  const blockSave =
+    (needsProject && !hasNoClients) ||
+    (!!longSession && !canSaveLongSession(hours * 3600));
   const {
     autoSelectedProjectId: inlineAutoProject,
     projects: inlineClientProjects,
@@ -195,16 +215,18 @@ export function SaveTimeEntryModal({
     lastActivityByProject,
   ]);
 
-  // Keyboard handling
-  const handleKeyDown = useCallback(
-    (e: KeyboardEvent) => {
-      if (e.key === "Escape" && !isSaving) {
-        e.preventDefault();
-        onClose();
-      }
-    },
-    [onClose, isSaving],
-  );
+  // Keyboard handling. Forælderen tegnes hvert sekund (timeren) med en ny
+  // onClose; via en ref kører fokus-effekten nedenfor kun ved åbning og lukning.
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+  const isSavingRef = useRef(isSaving);
+  isSavingRef.current = isSaving;
+  const handleKeyDown = useCallback((e: KeyboardEvent) => {
+    if (e.key === "Escape" && !isSavingRef.current) {
+      e.preventDefault();
+      onCloseRef.current();
+    }
+  }, []);
 
   // Focus trap
   const handleTabKey = useCallback((e: KeyboardEvent) => {
@@ -304,6 +326,8 @@ export function SaveTimeEntryModal({
     timerChoice,
     clientId,
     prepaidPackages,
+    undefined,
+    hours,
   );
   // Nøglen sikrer at forvalget afgøres ÉN gang pr. åbning og pr. kunde: uden
   // den ville hvert re-render overskrive brugerens eget valg, og et kort fra
@@ -407,7 +431,11 @@ export function SaveTimeEntryModal({
     ? Math.round(effectivePrepaidHours * selectedPackage.hourlyRate * 100) / 100
     : 0;
 
-  return (
+  // Portal til body: topbjælken er sticky (z-10) og danner sin egen stacking
+  // context, så den svævende timerknap ellers lå over dialogen og tog
+  // klikket på "Færdig" på mobil.
+  if (typeof document === "undefined") return null;
+  return createPortal(
     // biome-ignore lint/a11y/useKeyWithClickEvents: klik udenfor lukker dialogen som musegenvej; tastaturvejen er Escape og dialogens egen luk-knap
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 animate-in fade-in duration-200"
@@ -440,7 +468,7 @@ export function SaveTimeEntryModal({
             type="button"
             onClick={onClose}
             disabled={isSaving}
-            className="rounded-lg p-1.5 text-gray-400 hover:text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors focus:outline-none focus:ring-2 focus:ring-brand-500 focus:ring-offset-2 dark:focus:ring-offset-gray-800 disabled:opacity-50"
+            className="rounded-lg p-1.5 text-tt-graa hover:text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors focus:outline-none focus:ring-2 focus:ring-brand-500 focus:ring-offset-2 dark:focus:ring-offset-gray-800 disabled:opacity-50"
             aria-label={t("save.closeDialog")}
           >
             <X className="h-5 w-5" />
@@ -456,7 +484,7 @@ export function SaveTimeEntryModal({
                 {t("save.time")}
               </span>
               <span className="tabular-nums text-xl font-semibold text-gray-900 dark:text-white">
-                {formatTime(hours)}
+                {formatEntryDuration(hours)}
               </span>
             </div>
             {description && (
@@ -464,11 +492,15 @@ export function SaveTimeEntryModal({
                 {description}
               </p>
             )}
-            <p className="text-xs text-gray-500 dark:text-gray-500 mt-1">
+            <p className="text-xs text-tt-graa mt-1">
               {clientName}
               {projectName && ` → ${projectName}`}
             </p>
           </div>
+
+          {longSession && (
+            <LongSessionEndTime session={longSession} hours={hours} />
+          )}
 
           {/* Inline client-first selector — shown when no project/client is set */}
           {needsProject && (
@@ -476,15 +508,23 @@ export function SaveTimeEntryModal({
               <div className="flex items-center gap-2 mb-3">
                 <AlertCircle className="h-4 w-4 text-amber-600 dark:text-amber-400" />
                 <span className="text-sm font-medium text-amber-800 dark:text-amber-300">
-                  {t("save.selectClient")}
+                  {hasNoClients
+                    ? t("save.firstClient")
+                    : t("save.selectClient")}
                 </span>
               </div>
               <ClientSearchCombobox
                 clients={clients}
                 value={inlineClientId}
                 onChange={setInlineClientId}
+                onCreate={isModuleEnabled("clients") ? createClient : undefined}
                 placeholder={t("save.selectClientPlaceholder")}
               />
+              {hasNoClients && (
+                <p className="mt-2 text-xs text-amber-800 dark:text-amber-300">
+                  {t("save.firstClientHint")}
+                </p>
+              )}
               {inlineClientProjects.length > 1 && (
                 <select
                   className="mt-2 w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 px-3 py-2 text-sm text-gray-900 dark:text-white focus:border-brand-500 focus:outline-none"
@@ -538,12 +578,12 @@ export function SaveTimeEntryModal({
                     <span className="text-sm text-gray-600 dark:text-gray-400">
                       {t("save.totalValue")}
                     </span>
-                    <span className="text-lg font-semibold text-green-600 dark:text-green-400">
+                    <span className="text-lg font-semibold text-green-700 dark:text-green-400">
                       {formatCurrency(ratePreview.totalValue)}
                     </span>
                   </div>
                   {ratePreview.rateSource && (
-                    <p className="text-xs text-gray-500 dark:text-gray-500">
+                    <p className="text-xs text-tt-graa">
                       {t("save.rateFrom", {
                         source: ratePreview.rateSourceName ?? "",
                       })}
@@ -640,7 +680,9 @@ export function SaveTimeEntryModal({
                               }`}
                             >
                               {t("save.remaining", {
-                                hours: pkg.remainingHours.toFixed(1),
+                                hours: formatDecimalHours(pkg.remainingHours, {
+                                  decimals: 1,
+                                }),
                               })}
                             </span>
                           </div>
@@ -658,7 +700,7 @@ export function SaveTimeEntryModal({
                                 <span
                                   className={
                                     expiresSoon
-                                      ? "text-amber-600 dark:text-amber-400 font-medium"
+                                      ? "text-amber-700 dark:text-amber-400 font-medium"
                                       : ""
                                   }
                                 >
@@ -694,7 +736,7 @@ export function SaveTimeEntryModal({
                               return rounded > effectivePrepaidHours ? (
                                 <p className="text-xs text-brand-600 dark:text-brand-400 mt-1">
                                   {t("save.roundedTo", {
-                                    hours: rounded.toFixed(2),
+                                    hours: formatDecimalHours(rounded),
                                     minutes: pkg.clipSizeMinutes ?? 0,
                                   })}
                                 </p>
@@ -716,7 +758,7 @@ export function SaveTimeEntryModal({
                         step="0.01"
                         value={prepaidHoursOverride ?? ""}
                         placeholder={t("save.defaultPlaceholder", {
-                          hours: hours.toFixed(2),
+                          hours: formatDecimalHours(hours),
                         })}
                         onChange={(e) => {
                           const val = e.target.value;
@@ -737,7 +779,7 @@ export function SaveTimeEntryModal({
                           </span>
                           <span className="text-lg font-semibold text-brand-600 dark:text-brand-400">
                             {t("save.deductionValue", {
-                              hours: effectivePrepaidHours.toFixed(2),
+                              hours: formatDecimalHours(effectivePrepaidHours),
                               value: formatCurrency(prepaidValue),
                             })}
                           </span>
@@ -771,7 +813,7 @@ export function SaveTimeEntryModal({
                   checked={taskAlreadyDone ? true : markTaskDone}
                   onChange={(e) => setMarkTaskDone(e.target.checked)}
                   disabled={taskAlreadyDone}
-                  className="mt-0.5 h-4 w-4 rounded border-gray-300 text-green-600 focus:ring-green-500"
+                  className="mt-0.5 h-4 w-4 rounded border-gray-300 text-green-700 dark:text-green-400 focus:ring-green-500"
                 />
                 <div className="min-w-0">
                   <span className="text-sm font-medium text-gray-900 dark:text-white">
@@ -801,9 +843,7 @@ export function SaveTimeEntryModal({
           <button
             type="button"
             onClick={() => handleSave(false)}
-            disabled={
-              isSaving || needsProject || (usePrepaid && !hasEnoughHours)
-            }
+            disabled={isSaving || blockSave || (usePrepaid && !hasEnoughHours)}
             className="flex-1 flex items-center justify-center gap-2 rounded-lg border border-gray-300 dark:border-gray-700 px-3 sm:px-4 py-2.5 font-medium text-gray-700 dark:text-gray-300 transition-colors hover:bg-gray-50 dark:hover:bg-gray-700 disabled:opacity-50 disabled:cursor-not-allowed focus:outline-none focus:ring-2 focus:ring-gray-500 focus:ring-offset-2 dark:focus:ring-offset-gray-800"
           >
             {isSaving ? (
@@ -822,10 +862,8 @@ export function SaveTimeEntryModal({
             type="button"
             onClick={() => handleSave(true)}
             data-testid="save-entry-done"
-            disabled={
-              isSaving || needsProject || (usePrepaid && !hasEnoughHours)
-            }
-            className="flex-1 flex items-center justify-center gap-2 rounded-lg bg-green-600 hover:bg-green-700 px-3 sm:px-4 py-2.5 font-medium text-white transition-colors disabled:opacity-50 disabled:cursor-not-allowed focus:outline-none focus:ring-2 focus:ring-green-500 focus:ring-offset-2 dark:focus:ring-offset-gray-800"
+            disabled={isSaving || blockSave || (usePrepaid && !hasEnoughHours)}
+            className="flex-1 flex items-center justify-center gap-2 rounded-lg bg-tt-gran hover:bg-tt-gran-moerk px-3 sm:px-4 py-2.5 font-medium text-tt-paa-gran transition-colors disabled:opacity-50 disabled:cursor-not-allowed focus:outline-none focus:ring-2 focus:ring-green-500 focus:ring-offset-2 dark:focus:ring-offset-gray-800"
           >
             {isSaving ? (
               <span
@@ -843,6 +881,7 @@ export function SaveTimeEntryModal({
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

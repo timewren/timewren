@@ -1,6 +1,7 @@
 import { and, desc, eq, isNull } from "drizzle-orm";
 import { z } from "zod";
 import { rateHistory } from "@/lib/db/schema";
+import { lookupProjectClientId } from "@/lib/prepaid/entry-sync";
 import { protectedProcedure, router } from "../trpc";
 import { assertClientAccess } from "./clientAccess";
 
@@ -15,6 +16,14 @@ export const rateHistoryRouter = router({
     )
     .query(async ({ ctx, input }) => {
       const userId = ctx.session.user.id;
+      await assertClientAccess(
+        ctx.db,
+        userId,
+        ctx.orgId,
+        input.projectId
+          ? await lookupProjectClientId(ctx.db, input.projectId)
+          : (input.clientId ?? null),
+      );
 
       // Project/client rate history is shared org context (one rate per
       // project/client). Global rate history is the PERSONAL hourly rate, so it

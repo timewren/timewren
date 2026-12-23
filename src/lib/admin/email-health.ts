@@ -5,8 +5,8 @@ import { sentEmails } from "@/lib/db/schema";
  * Mail health for the admin panel reads sent_emails: the logger
  * (src/lib/email/logger.ts) writes one row per tracked send, and the Resend
  * webhook updates latest_status (delivered, opened, clicked, bounced,
- * complained, failed, delivery_delayed). The older email_delivery_logs table
- * is never written, so monitoring built on it always showed 0 failures.
+ * complained, failed, delivery_delayed). Do not read mail health from
+ * email_delivery_logs: it is only the queue for the "trial ended" email.
  *
  * The admin views group the Resend statuses into four buckets.
  */

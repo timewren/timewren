@@ -19,6 +19,7 @@ import {
   it,
   vi,
 } from "vitest";
+import type { CronFailure } from "@/lib/utils/sentry";
 import { connectTestDb, testPostgres } from "@/test/test-db";
 
 const h = vi.hoisted(() => ({
@@ -510,6 +511,42 @@ describe.skipIf(!TEST_DATABASE_URL)(
       const [queued] = await logs();
       return { sub, queued };
     }
+
+    // Fejllisten er det, trial-expire alarmerer på: uden linjen går en tabt
+    // mail til ejeren stille hen.
+    it.each([
+      ["Resend afviser mailen", () => (h.resendDown = true)],
+      ["udfaldet er ukendt", () => (h.resendSilent = 2)],
+    ])("melder rækken som fejlet, når %s", async (_name, arrange) => {
+      const { sub } = await seedQueuedFree();
+      arrange();
+      const failures: CronFailure[] = [];
+
+      await deliverTrialExpiredNotices(new Date(), failures);
+
+      expect(failures.map((f) => f.id)).toEqual([sub.id]);
+    });
+
+    it.each([
+      ["er for gammel", { createdAt: daysAgo(8) }],
+      [
+        "døde efter transporten",
+        { status: "sending", sentAt: new Date(Date.now() - 60 * 60_000) },
+      ],
+    ])("melder rækken som opgivet, når den %s", async (_name, set) => {
+      const { queued } = await seedQueuedFree();
+      await db
+        .update(emailDeliveryLogs)
+        .set(set)
+        .where(eq(emailDeliveryLogs.id, queued.id));
+      const failures: CronFailure[] = [];
+
+      await deliverTrialExpiredNotices(new Date(), failures);
+
+      expect(failures).toEqual([
+        { id: queued.id, error: "trial_expired blev opgivet" },
+      ]);
+    });
 
     it("sender ikke Gratis-beskeden, når ejeren har købt en plan, før køen sendes", async () => {
       const { sub } = await seedQueuedFree();

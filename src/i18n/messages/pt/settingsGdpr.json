@@ -34,10 +34,7 @@
   "countPrepaid": "Bolsas de horas",
   "deletionTitle": "Eliminação de dados",
   "deletionText": "Podes eliminar a tua conta e todos os dados associados em <link>Definições</link>, na secção “Zona de perigo”.",
-  "retentionNote": "<b>Nota:</b> Ao abrigo da lei dinamarquesa da contabilidade (Bogføringsloven), certos dados contabilísticos (faturas e registos de tempo associados) têm de ser conservados durante pelo menos 5 anos. Estes dados serão anonimizados depois de a conta ser eliminada.",
   "deletionHow": "Quando uma conta é eliminada, os dados são tratados da seguinte forma:",
   "deletionProfile": "O perfil e os dados de início de sessão são eliminados de imediato",
-  "deletionClients": "Os clientes, projetos e tarefas são eliminados no prazo de 30 dias",
-  "deletionInvoices": "As faturas e os registos de tempo associados são anonimizados e conservados durante 5 anos",
   "policyLink": "Ler a nossa política de RGPD completa →"
 }

@@ -62,6 +62,7 @@ vi.mock("@/providers/trpc-provider", () => {
     trpc: {
       useUtils: () => ({}),
       invoices: {
+        getLines: emptyQuery,
         getById: {
           useQuery: () => ({
             data: {
@@ -376,7 +377,7 @@ it("formats the manual deduction max like the rest of the page", async () => {
   });
   const { host, close } = await openDeductDialog();
   try {
-    expect(host.textContent).toContain("Max: 0:40");
+    expect(host.textContent).toContain("Max: 0,67 t");
   } finally {
     close();
   }

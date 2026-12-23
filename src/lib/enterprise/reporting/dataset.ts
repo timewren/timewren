@@ -40,6 +40,7 @@ import { toLocalDateStr } from "@/lib/format";
 import { daysOffInRange, isPayrollHoliday } from "@/lib/holidays/danish";
 import { loadDayOffLookupsForUsers, loadDaysOff } from "@/lib/holidays/load";
 import { localizeDayOffName } from "@/lib/holidays/names";
+import { round2 } from "@/lib/math/round";
 import { copenhagenToday, toCopenhagenDateStr } from "@/lib/time/copenhagen";
 import { copenhagenDateSql } from "@/lib/time/date-bounds";
 import { effectiveEndDate } from "../absence-registration";
@@ -87,10 +88,6 @@ export type BuildDatasetParams = {
   /** Org'ens ferieår-start (#461): 1 = kalenderår, 9 = 1/9–31/8 */
   vacationYearStartMonth?: number;
 };
-
-function round2(n: number): number {
-  return Math.round(n * 100) / 100;
-}
 
 function eachDay(from: string, to: string): string[] {
   const out: string[] = [];

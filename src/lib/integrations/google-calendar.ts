@@ -3,16 +3,12 @@ import { calendar as createCalendar } from "@googleapis/calendar";
 import { and, eq, gte, inArray, isNull, lte, or } from "drizzle-orm";
 import { OAuth2Client } from "google-auth-library";
 import { syncT } from "@/i18n/sync-text";
+import { resolvePrimaryOrgId } from "@/lib/auth/active-org";
 import { type BrandKey, DEFAULT_BRAND_KEY } from "@/lib/brands/registry";
 import { passesFilters, type SyncFilters } from "@/lib/calendar/sync-filters";
 import { getCallbackBaseUrl } from "@/lib/config";
 import { db } from "@/lib/db";
-import {
-  calendarConnections,
-  calendarEvents,
-  members,
-  tasks,
-} from "@/lib/db/schema";
+import { calendarConnections, calendarEvents, tasks } from "@/lib/db/schema";
 import { hashToken } from "@/lib/security/token-hash";
 import {
   addDaysToDateStr,
@@ -29,6 +25,7 @@ import {
   encryptSecret,
   encryptSecretOrNull,
 } from "@/lib/utils/encryption";
+import { captureServerMessage } from "@/lib/utils/sentry";
 import {
   calendarAppUrl,
   connectionOAuthBrand,
@@ -47,16 +44,8 @@ import {
   normalizeGrantedScopes,
 } from "./google-calendar-scopes";
 
-/**
- * Resolve org for a user from the members table.
- */
-async function resolveUserOrgId(userId: string): Promise<string | null> {
-  const membership = await db.query.members.findFirst({
-    where: eq(members.userId, userId),
-    columns: { organizationId: true },
-  });
-  return membership?.organizationId ?? null;
-}
+const resolveUserOrgId = (userId: string) =>
+  resolvePrimaryOrgId({ db, userId });
 
 /**
  * Check if Google Calendar integration is configured (TimeTracks klient)
@@ -164,8 +153,17 @@ export async function exchangeCodeForTokens(
   };
 }
 
+/** Googles OAuth-fejlkode (fx invalid_grant) fra en mislykket fornyelse. */
+function googleTokenErrorCode(error: unknown): string | undefined {
+  const code = (error as { response?: { data?: { error?: unknown } } } | null)
+    ?.response?.data?.error;
+  return typeof code === "string" ? code : undefined;
+}
+
 /**
- * Get authenticated OAuth2 client for a user
+ * Get authenticated OAuth2 client for a user. Null when there is no active
+ * connection, or when Google could not renew the token right now; the
+ * connection then stays enabled.
  */
 export async function getAuthenticatedClient(userId: string) {
   // Only primary connections hold OAuth tokens — children read from parent.
@@ -260,6 +258,22 @@ export async function getAuthenticatedClient(userId: string) {
       // Manglende/ugyldig ENCRYPTION_KEY er en serverfejl — slå ikke brugerens
       // sync fra for den.
       if (error instanceof EncryptionKeyError) throw error;
+      // Kun et afvist refresh-token kræver ny forbindelse. Øvrige fejl
+      // (timeout, 429, 5xx, invalid_client) gælder Google eller vores egen
+      // opsætning og prøves igen ved næste synk.
+      const code = googleTokenErrorCode(error);
+      if (code !== "invalid_grant") {
+        if (code === "invalid_client" || code === "unauthorized_client") {
+          captureServerMessage(
+            `Google Calendar OAuth client rejected: ${code}`,
+            {
+              level: "error",
+              tags: { brand: connectionOAuthBrand(connection) },
+            },
+          );
+        }
+        return null;
+      }
       await db
         .update(calendarConnections)
         .set({
@@ -504,9 +518,81 @@ function getResponseStatus(event: {
   return self?.responseStatus || null;
 }
 
+type StoredEvent = { id: string; externalEtag: string | null };
+
+/** The user's stored events for the given Google ids, by Google id. */
+async function loadStoredEvents(userId: string, externalIds: string[]) {
+  const stored = new Map<string, StoredEvent>();
+  const ids = [...new Set(externalIds)];
+  // Chunks keep a very large first sync below Postgres' parameter limit
+  for (let i = 0; i < ids.length; i += 5000) {
+    const rows = await db
+      .select({
+        id: calendarEvents.id,
+        externalId: calendarEvents.externalId,
+        externalEtag: calendarEvents.externalEtag,
+      })
+      .from(calendarEvents)
+      .where(
+        and(
+          eq(calendarEvents.userId, userId),
+          inArray(calendarEvents.externalId, ids.slice(i, i + 5000)),
+        ),
+      );
+    for (const { externalId, ...row } of rows) {
+      if (externalId && !stored.has(externalId)) stored.set(externalId, row);
+    }
+  }
+  return stored;
+}
+
+type ConnectionSyncResult =
+  | {
+      success: true;
+      synced: number;
+      updated: number;
+      deleted: number;
+      filtered: number;
+      total: number;
+      incremental: boolean;
+      error?: undefined;
+    }
+  | {
+      success: false;
+      error: string;
+      synced?: undefined;
+      updated?: undefined;
+      deleted?: undefined;
+      filtered?: undefined;
+      total?: undefined;
+      incremental?: undefined;
+    };
+
+const WINDOW_REFRESH_MS = 7 * 24 * 60 * 60 * 1000;
+
+/**
+ * Is it time to read the full time window again? Incremental syncs only return
+ * changed events, so an unchanged event beyond the window of the last full read
+ * would never appear. True for the first sync in each seven-day period; the
+ * period starts at an offset derived from the connection id, which spreads the
+ * full reads over the week.
+ */
+function isWindowRefreshDue(
+  connectionId: string,
+  lastSynced: Date | null | undefined,
+): boolean {
+  if (!lastSynced) return false;
+  const digest = crypto.createHash("sha256").update(connectionId).digest();
+  const offset = digest.readUInt32BE(0) % WINDOW_REFRESH_MS;
+  const period = (time: number) =>
+    Math.floor((time + offset) / WINDOW_REFRESH_MS);
+  return period(Date.now()) > period(lastSynced.getTime());
+}
+
 /**
  * Sync a single calendar connection's events from Google using incremental sync (syncToken).
- * First sync fetches all events, subsequent syncs only fetch changes.
+ * First sync fetches the whole time window, subsequent syncs only fetch changes, and once
+ * a week the changes are followed by a new read of the window (isWindowRefreshDue).
  *
  * For child connections (parentConnectionId set), OAuth tokens are loaded from the parent connection.
  */
@@ -517,6 +603,7 @@ async function syncSingleConnection(
     id: string;
     calendarId: string | null;
     syncToken: string | null;
+    lastSynced: Date | null;
     syncFilters: unknown;
     privacyMode: string | null;
     accessToken: string | null;
@@ -531,12 +618,14 @@ async function syncSingleConnection(
     timeMax?: Date;
     maxResults?: number;
   } = {},
-) {
+): Promise<ConnectionSyncResult> {
   const calendar = createCalendar({ version: "v3", auth: oauth2Client });
   const filters = (connection.syncFilters as SyncFilters) || null;
   const privacyMode = connection.privacyMode || "off";
 
   const useIncremental = !options.fullSync && !!connection.syncToken;
+  const refreshWindow =
+    useIncremental && isWindowRefreshDue(connection.id, connection.lastSynced);
 
   try {
     // biome-ignore lint/suspicious/noExplicitAny: Google calendar event items type
@@ -582,17 +671,16 @@ async function syncSingleConnection(
     let deleted = 0;
     let filtered = 0;
 
+    const storedEvents = await loadStoredEvents(
+      userId,
+      allEvents.flatMap((event) => (event.id ? [event.id] : [])),
+    );
+
     // Process each event
     for (const event of allEvents) {
       if (!event.id) continue;
 
-      // Check if event already exists
-      const existing = await db.query.calendarEvents.findFirst({
-        where: and(
-          eq(calendarEvents.userId, userId),
-          eq(calendarEvents.externalId, event.id),
-        ),
-      });
+      const existing = storedEvents.get(event.id);
 
       // Handle cancelled events
       if (event.status === "cancelled") {
@@ -651,18 +739,27 @@ async function syncSingleConnection(
             .update(calendarEvents)
             .set(eventData)
             .where(eq(calendarEvents.id, existing.id));
+          existing.externalEtag = eventData.externalEtag;
           updated++;
         }
       } else {
         // Create new event
-        await db.insert(calendarEvents).values({
-          userId,
-          organizationId: orgId,
-          calendarConnectionId: connection.id,
-          externalId: event.id,
-          eventType: "external",
-          syncDirection: "inbound",
-          ...eventData,
+        const [created] = await db
+          .insert(calendarEvents)
+          .values({
+            userId,
+            organizationId: orgId,
+            calendarConnectionId: connection.id,
+            externalId: event.id,
+            eventType: "external",
+            syncDirection: "inbound",
+            ...eventData,
+          })
+          .returning({ id: calendarEvents.id });
+        // Google can return the same event on two pages
+        storedEvents.set(event.id, {
+          id: created.id,
+          externalEtag: eventData.externalEtag,
         });
         synced++;
       }
@@ -670,7 +767,8 @@ async function syncSingleConnection(
 
     // Update connection: last synced + store syncToken for incremental sync
     const connectionUpdate: Record<string, unknown> = {
-      lastSynced: new Date(),
+      // The window read below sets lastSynced, so a failed read stays due.
+      ...(!refreshWindow && { lastSynced: new Date() }),
       syncError: null,
       updatedAt: new Date(),
     };
@@ -681,6 +779,27 @@ async function syncSingleConnection(
       .update(calendarConnections)
       .set(connectionUpdate)
       .where(eq(calendarConnections.id, connection.id));
+
+    // After the changes, not instead of them: a full read leaves out deleted
+    // events and events moved outside the window.
+    if (refreshWindow) {
+      const full = await syncSingleConnection(
+        userId,
+        orgId,
+        connection,
+        oauth2Client,
+        { ...options, fullSync: true },
+      );
+      if (!full.success) return full;
+      return {
+        ...full,
+        synced: synced + full.synced,
+        updated: updated + full.updated,
+        deleted: deleted + full.deleted,
+        filtered: filtered + full.filtered,
+        total: allEvents.length + full.total,
+      };
+    }
 
     return {
       success: true,
@@ -820,7 +939,21 @@ export async function syncCalendarEvents(
   // No specific connectionId — sync all connections for this user
   const auth = await getAuthenticatedClient(userId);
   if (!auth) {
-    return syncError("Not connected to Google Calendar");
+    // Stadig aktiv: fornyelsen fejlede midlertidigt og prøves igen.
+    const active = await db.query.calendarConnections.findFirst({
+      where: and(
+        eq(calendarConnections.userId, userId),
+        eq(calendarConnections.provider, "google"),
+        eq(calendarConnections.syncEnabled, true),
+        isNull(calendarConnections.parentConnectionId),
+      ),
+      columns: { id: true },
+    });
+    return syncError(
+      active
+        ? syncT("integrations.google.temporarilyUnavailable")
+        : "Not connected to Google Calendar",
+    );
   }
 
   const { oauth2Client, connection: primaryConnection } = auth;
@@ -1649,27 +1782,14 @@ export async function registerWebhookChannel(
   const webhookBase =
     brand === DEFAULT_BRAND_KEY ? getCallbackBaseUrl() : calendarAppUrl(brand);
   const webhookUrl = `${webhookBase}/api/webhooks/google-calendar`;
-  const channelId = `tt-cal-${connection.id}`;
+  // Google requires an id that has not been used before.
+  const channelId = `tt-cal-${connection.id}-${crypto.randomBytes(6).toString("hex")}`;
 
   // Generate a per-channel random token. Google echoes this back in
   // X-Goog-Channel-Token on every notification; the webhook verifies
   // it matches the token stored on this connection. A leak of one
   // user's token doesn't compromise other users' channels.
   const webhookToken = crypto.randomBytes(24).toString("base64url");
-
-  // Persist the token BEFORE calling Google's watch API so there is no
-  // window where Google delivers notifications with a token the DB
-  // hasn't seen yet. If watch fails, the token is orphaned but harmless
-  // (Google never knows it, so no notification will ever carry it).
-  // Next renewal simply overwrites.
-  await db
-    .update(calendarConnections)
-    // Kun hashen gemmes (#713); Google får klarteksten i watch-kaldet.
-    .set({
-      webhookTokenHash: hashToken(webhookToken),
-      webhookChannelId: channelId,
-    })
-    .where(eq(calendarConnections.id, connection.id));
 
   try {
     const res = await calendar.events.watch({
@@ -1684,10 +1804,15 @@ export async function registerWebhookChannel(
       },
     });
 
-    // Persist the expiry returned by Google.
+    // Saved only when Google has accepted the channel: until then the previous
+    // one is live, and its token must keep matching. Google's first message
+    // may arrive before this write; it is only the "sync" handshake.
+    // Kun hashen gemmes (#713); Google får klarteksten i watch-kaldet.
     await db
       .update(calendarConnections)
       .set({
+        webhookTokenHash: hashToken(webhookToken),
+        webhookChannelId: channelId,
         webhookExpiry: res.data.expiration
           ? new Date(Number(res.data.expiration))
           : null,

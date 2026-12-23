@@ -197,7 +197,6 @@
     "invalidToken": "Nieprawidłowy token",
     "tooManyAttempts": "Zbyt wiele prób. Spróbuj ponownie za {seconds} s.",
     "sessionExpired": "Sesja wygasła lub została unieważniona. Zaloguj się ponownie.",
-    "tokenExpired": "Token wygasł",
     "tokenNotFound": "Nie znaleziono tokenu",
     "timerChangedElsewhere": "Stoper został zmieniony z innego urządzenia. Spróbuj ponownie.",
     "datesFormat": "Daty muszą mieć format RRRR-MM-DD",

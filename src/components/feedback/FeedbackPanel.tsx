@@ -20,9 +20,11 @@ import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useRef } from "react";
 import { shortReportId } from "@/lib/feedback/report-id";
 import { onFeedbackSignOut } from "@/lib/feedback/sign-out";
+import { trackBugReport } from "@/lib/feedback/track-bug-report";
 import {
   FEEDBACK_USER_HEADER,
   OPEN_FEEDBACK_EVENT,
+  type OpenFeedbackDetail,
   toReportType,
 } from "@/lib/feedback/types";
 import { buildVersion } from "@/lib/pwa/version";
@@ -102,10 +104,34 @@ export function FeedbackPanel({ userId }: { userId: string }) {
     let cancelled = false;
     // Mobilmenuen kan nå at sende eventet, før panelet er hentet
     let openWhenReady = false;
+    let failed = false;
+    let asBug = false;
+    // Fejlen, en rapport fra en fejlside handler om, og siden den skete på
+    let reportedError: { id: string; path: string } | null = null;
     const cleanups: (() => void)[] = [];
 
-    function onOpen() {
-      if (widget) widget.open();
+    function openPanel() {
+      if (!widget) return;
+      widget.open();
+      if (!asBug) return;
+      asBug = false;
+      // Panelet har ingen metode til at vælge type: tryk på "fejl" (sidst i rækken)
+      const types =
+        widget.host.shadowRoot?.querySelectorAll<HTMLButtonElement>(
+          "button.type",
+        );
+      types?.[types.length - 1]?.click();
+    }
+    function onOpen(event: Event) {
+      if (failed) return;
+      event.preventDefault();
+      const detail = (event as CustomEvent<OpenFeedbackDetail | undefined>)
+        .detail;
+      asBug = detail?.type === "bug";
+      reportedError = detail?.errorEventId
+        ? { id: detail.errorEventId, path: window.location.pathname }
+        : null;
+      if (widget) openPanel();
       else openWhenReady = true;
     }
     window.addEventListener(OPEN_FEEDBACK_EVENT, onOpen);
@@ -193,25 +219,24 @@ export function FeedbackPanel({ userId }: { userId: string }) {
           return {
             appVersion: buildVersion() ?? "ukendt",
             timer: { isRunning, projectId, clientId, startTime },
+            ...(reportedError?.path === window.location.pathname
+              ? { errorEventId: reportedError.id }
+              : {}),
           };
         },
         // Ctrl+Shift+B er Chromes bogmærkelinje
         shortcut: false,
         // Ingen toast: panelets bekræftelse med nummer er kvitteringen, og en
         // afvist indsendelse står med rødt i panelet selv
-        onSent: (_id, report) => {
-          if (report.type === "bug") {
-            import("@sentry/nextjs")
-              .then((Sentry) =>
-                Sentry.captureFeedback({ message: report.message }),
-              )
-              .catch(() => {});
-          }
+        onSent: (id, report) => {
+          reportedError = null;
+          if (report.type === "bug" && id) void trackBugReport(id);
         },
       });
       cleanups.push(() => widget?.destroy());
-      if (openWhenReady) widget.open();
+      if (openWhenReady) openPanel();
     })().catch((err) => {
+      failed = true;
       console.warn("[Feedback] Panelet kunne ikke indlæses", err);
     });
 

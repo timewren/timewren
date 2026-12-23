@@ -17,10 +17,12 @@ import { Navigation } from "@/components/Navigation";
 import { getChangelogRepo } from "@/lib/release-repos";
 
 export const metadata: Metadata = {
+  alternates: { canonical: "/changelog" },
   title: "Changelog",
   description:
     "Se de seneste opdateringer, nye funktioner og forbedringer til TimeTrack. Jeg udvikler løbende nye funktioner til freelancere.",
   openGraph: {
+    images: ["/opengraph-image"],
     title: "Changelog",
     description:
       "Se de seneste opdateringer, nye funktioner og forbedringer til TimeTrack. Jeg udvikler løbende nye funktioner til freelancere.",

@@ -317,8 +317,8 @@ describe.skipIf(!TEST_DATABASE_URL)(
         new Date(user.createdAt.getTime() + hours * 3600000);
       const initial = h.verifyLinks[email];
       const results = await Promise.all([
-        remindUnverified(user, at(20)),
-        remindUnverified(user, at(20)),
+        remindUnverified(user, at(1)),
+        remindUnverified(user, at(1)),
       ]);
       expect(results.sort()).toEqual([false, true]);
       const first = h.verifyLinks[email];
@@ -334,13 +334,13 @@ describe.skipIf(!TEST_DATABASE_URL)(
         email: controlEmail,
         id: (await userRow(controlEmail)).id,
       };
-      expect(await remindUnverified(control, at(20))).toBe(true);
+      expect(await remindUnverified(control, at(1))).toBe(true);
       const controlFirst = h.verifyLinks[controlEmail];
       expect(
-        await remindUnverified({ ...user, signupReminders: 1 }, at(72)),
+        await remindUnverified({ ...user, signupReminders: 1 }, at(24)),
       ).toBe(false);
       expect(
-        await remindUnverified({ ...control, signupReminders: 1 }, at(72)),
+        await remindUnverified({ ...control, signupReminders: 1 }, at(24)),
       ).toBe(true);
       expect(h.verifyLinks[controlEmail]).not.toBe(controlFirst);
       expectThreeDayLink(h.verifyLinks[controlEmail]);

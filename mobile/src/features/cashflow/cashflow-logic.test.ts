@@ -34,7 +34,7 @@ function vat(over: Partial<VatNumbers> = {}): VatNumbers {
     periodKind: 'quarterly',
     ytdInvoicedExVat: 0,
     ytdVat: 0,
-    currentPeriod: { label: 'Okt.–dec. 2026', from: '2026-10-01', to: '2026-12-31', invoicedExVat: 0, vat: 0 },
+    currentPeriod: { label: 'Okt.–dec. 2026', from: '2026-10-01', to: '2026-12-31', invoicedExVat: 0, vat: 0, isOngoing: true },
     nextDeadline: { label: '1. feb. 2027', daysUntil: 125, periodLabel: 'Okt.–dec. 2026' },
     recommendedSavings: 0,
     ...over,
@@ -73,7 +73,7 @@ describe('hasVatFigures', () => {
   });
 
   it('ser en faktura i den aktuelle periode', () => {
-    const current = vat({ currentPeriod: { label: 'x', from: 'a', to: 'b', invoicedExVat: 500, vat: 125 } });
+    const current = vat({ currentPeriod: { label: 'x', from: 'a', to: 'b', invoicedExVat: 500, vat: 125, isOngoing: true } });
     expect(hasVatFigures(current)).toBe(true);
   });
 });

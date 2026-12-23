@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import { PageHeader } from "@/components/dashboard-nav";
 import { InlineSpinner } from "@/components/ui/LoadingScreen";
 import { toIntlLocale } from "@/i18n/format-locale";
+import { formatDecimalHours } from "@/lib/format";
 import { trpc } from "@/providers/trpc-provider";
 
 // Team-lønsomhed (#142): omsætning − intern kostpris pr. medarbejder og
@@ -72,7 +73,7 @@ function StatTable({
                   {r.name}
                 </td>
                 <td className="px-4 py-3 text-right tabular-nums text-gray-500 dark:text-gray-400">
-                  {r.hours.toFixed(1)}
+                  {formatDecimalHours(r.hours, { decimals: 1 })}
                 </td>
                 <td className="px-4 py-3 text-right tabular-nums text-gray-900 dark:text-white">
                   {t("teamProfit.amountKr", { amount: fmtKr(r.revenue) })}
@@ -92,7 +93,7 @@ function StatTable({
                 <td
                   className={`px-4 py-3 text-right tabular-nums ${
                     r.marginPct !== null && r.marginPct < 20
-                      ? "text-amber-600 dark:text-amber-400"
+                      ? "text-amber-700 dark:text-amber-400"
                       : "text-gray-500 dark:text-gray-400"
                   }`}
                 >
@@ -169,7 +170,7 @@ export default function TeamProfitabilityPage() {
             emptyText={t("teamProfit.noProjectTime")}
           />
           <CostRatesSection />
-          <p className="flex items-start gap-2 text-xs text-gray-400 dark:text-gray-500">
+          <p className="flex items-start gap-2 text-xs text-tt-graa">
             <Wallet className="mt-0.5 h-3.5 w-3.5 shrink-0" />
             {t("teamProfit.footnote", { from: data.from })}
           </p>

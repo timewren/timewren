@@ -19,6 +19,14 @@ export default function TimeTrackingPage() {
     mainEntity: [
       {
         "@type": "Question",
+        name: "Hvad er forskellen på time tracking og timeregistrering?",
+        acceptedAnswer: {
+          "@type": "Answer",
+          text: "Det er i praksis det samme. Time tracking bruges ofte om værktøjet, og timeregistrering er det danske ord.",
+        },
+      },
+      {
+        "@type": "Question",
         name: "Is this only for Denmark?",
         acceptedAnswer: {
           "@type": "Answer",
@@ -45,6 +53,20 @@ export default function TimeTrackingPage() {
   };
 
   const faqItems = [
+    {
+      question: "Hvad er forskellen på time tracking og timeregistrering?",
+      answer: (
+        <p>
+          Det er i praksis det samme. Time tracking bruges ofte om værktøjet, og
+          timeregistrering er det danske ord. Søger du en app til telefonen, så
+          se{" "}
+          <Link className="underline" href="/timeregistrering-app">
+            tidsregistrerings-appen
+          </Link>
+          .
+        </p>
+      ),
+    },
     {
       question: "Is this only for Denmark?",
       answer: (

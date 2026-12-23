@@ -70,10 +70,10 @@
       "disableFailed": "Nie udało się wyłączyć automatycznych raportów"
     },
     "taskUndo": {
-      "restored": "Przywrócono zadanie",
-      "restoreFailed": "Nie udało się przywrócić zadania",
+      "restored": "Utworzono zadanie ponownie",
+      "restoreFailed": "Nie udało się ponownie utworzyć zadania",
       "deleted": "Usunięto zadanie",
-      "undo": "Cofnij"
+      "undo": "Utwórz ponownie"
     },
     "timerSync": {
       "otherProject": "inny projekt",

@@ -8,7 +8,9 @@ vi.mock("./instance-operations", async (importActual) => ({
   backupStatus: async () => ({ configured: false, lastBackupAt: null }),
 }));
 
-const { adminInstanceOperations } = await import("./capabilities");
+const { adminInstanceInfo, adminInstanceOperations } = await import(
+  "./capabilities"
+);
 
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -44,5 +46,20 @@ describe("adminInstanceOperations update check", () => {
     const { update } = await adminInstanceOperations("off");
     expect(update.enabled).toBe(false);
     expect(latestRelease).not.toHaveBeenCalled();
+  });
+});
+
+describe("adminInstanceInfo", () => {
+  it.each([
+    ["ab".repeat(32), true],
+    ["AB".repeat(32), true],
+    ["short", false],
+    ["zz".repeat(32), false],
+    [undefined, false],
+  ])("tells whether ENCRYPTION_KEY can be used (%s)", (key, valid) => {
+    vi.stubEnv("ENCRYPTION_KEY", key);
+    const info = adminInstanceInfo();
+    expect(info.encryptionKeyValid).toBe(valid);
+    if (key) expect(JSON.stringify(info)).not.toContain(key);
   });
 });

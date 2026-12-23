@@ -60,7 +60,11 @@ async function effectiveClientId(
  */
 export async function resolveAutoPrepaidPackageId(
   caller: Caller,
-  target: { clientId?: string | null; projectId?: string | null },
+  target: {
+    clientId?: string | null;
+    projectId?: string | null;
+    hours?: number;
+  },
 ): Promise<string | null> {
   const clientId = await effectiveClientId(
     caller,
@@ -69,7 +73,7 @@ export async function resolveAutoPrepaidPackageId(
   );
   if (!clientId) return null;
   const packages = await caller.prepaid.getActiveForClient({ clientId });
-  return pickAutoDeductPackage(packages)?.id ?? null;
+  return pickAutoDeductPackage(packages, undefined, target.hours)?.id ?? null;
 }
 
 interface ExistingForAuto {
@@ -94,7 +98,11 @@ interface ExistingForAuto {
 export async function resolveAutoPrepaidForUpdate(
   caller: Caller,
   existing: ExistingForAuto,
-  target: { clientId?: string | null; projectId?: string | null },
+  target: {
+    clientId?: string | null;
+    projectId?: string | null;
+    hours?: number;
+  },
 ): Promise<string | undefined> {
   if (isBilledLocked(existing)) return undefined;
   const clientId = await effectiveClientId(
@@ -111,5 +119,7 @@ export async function resolveAutoPrepaidForUpdate(
     return undefined;
   }
   const packages = await caller.prepaid.getActiveForClient({ clientId });
-  return pickAutoDeductPackage(packages)?.id ?? undefined;
+  return (
+    pickAutoDeductPackage(packages, undefined, target.hours)?.id ?? undefined
+  );
 }

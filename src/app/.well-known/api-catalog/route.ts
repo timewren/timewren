@@ -1,28 +1,27 @@
 import { NextResponse } from "next/server";
-import { getAppUrl } from "@/lib/config";
+import { apiSiteForRequest } from "@/lib/api/api-site";
 
-const BASE_URL = getAppUrl();
-
-export async function GET() {
+export async function GET(request: Request) {
+  const { appUrl } = apiSiteForRequest(request);
   const catalog = {
     linkset: [
       {
-        anchor: `${BASE_URL}/api/v1/`,
+        anchor: `${appUrl}/api/v1/`,
         "service-desc": [
           {
-            href: `${BASE_URL}/api/v1/openapi.json`,
+            href: `${appUrl}/api/v1/openapi.json`,
             type: "application/json",
           },
         ],
         "service-doc": [
           {
-            href: `${BASE_URL}/api/v1/docs`,
+            href: `${appUrl}/api/v1/docs`,
             type: "text/html",
           },
         ],
         status: [
           {
-            href: `${BASE_URL}/api/health`,
+            href: `${appUrl}/api/health`,
             type: "application/json",
           },
         ],

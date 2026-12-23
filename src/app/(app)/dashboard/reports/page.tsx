@@ -1,18 +1,21 @@
 // src/app/dashboard/reports/page.tsx
 "use client";
-import { skipToken } from "@tanstack/react-query";
-import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/dashboard-nav";
 import { ModuleGuard } from "@/components/ModuleGuard";
 import { ModuleDisabledState } from "@/components/ui";
+import { Button } from "@/components/ui/Button";
+import { ErrorState } from "@/components/ui/ErrorState";
 import { LoadingScreen } from "@/components/ui/LoadingScreen";
+import { MoreMenu } from "@/components/ui/MoreMenu";
 import { useDebounce } from "@/hooks/useDebounce";
+import { useReportPreview } from "@/hooks/useReportPreview";
 import { isLocale } from "@/i18n/config";
 import { isModuleDisabledError } from "@/lib/modules/forbidden-error";
 import type { ReportTemplateConfig } from "@/lib/reports/config-schema";
+import { toastError } from "@/lib/trpc/error-toast";
 import { trpc } from "@/providers/trpc-provider";
 import { ExportMenu } from "./_components/ExportMenu";
 import { ReportCustomizePanel } from "./_components/ReportCustomizePanel";
@@ -26,6 +29,7 @@ import { TemplateBar } from "./_components/TemplateBar";
 
 function ReportsPageContent() {
   const t = useTranslations("reports");
+  const tf = useTranslations("common.actionFailed");
   const locale = useLocale();
   const { data: templates } = trpc.reportTemplates.list.useQuery();
   const defaultTpl = useMemo(
@@ -71,6 +75,14 @@ function ReportsPageContent() {
     }
   }, [templates]);
   const update = trpc.reportTemplates.update.useMutation({
+    onError: (error, variables) => {
+      toastError(
+        error,
+        tf("templateSave"),
+        () => update.mutate(variables),
+        tf("templateSave"),
+      );
+    },
     onSuccess: () => {
       utils.reportTemplates.list.invalidate();
       if (config) setOriginalConfig(config);
@@ -108,13 +120,13 @@ function ReportsPageContent() {
     isError: reportError,
     error: reportErrorDetail,
     refetch: refetchReport,
-  } = trpc.reports.getReportData.useQuery(
+  } = useReportPreview(
     debouncedConfig && !isDebouncedCustomIncomplete
       ? {
           config: debouncedConfig,
           locale: isLocale(locale) ? locale : undefined,
         }
-      : skipToken,
+      : null,
     {
       staleTime: 10_000,
     },
@@ -135,45 +147,45 @@ function ReportsPageContent() {
         helpTopicId="reports"
         actions={
           <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setShareOpen(true)}
-              className="rounded-lg border border-gray-300 px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-gray-800"
-            >
+            <Button variant="outline" onClick={() => setShareOpen(true)}>
               {t("page.shareLink")}
-            </button>
-            <Link
-              href="/dashboard/reports/team-utilization"
-              className="rounded-lg border border-gray-300 px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-gray-800"
-            >
-              {t("page.utilization")}
-            </Link>
-            <Link
-              href="/dashboard/reports/team-profitability"
-              className="rounded-lg border border-gray-300 px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-gray-800"
-            >
-              {t("page.teamProfitability")}
-            </Link>
-            <Link
-              href="/dashboard/reports/profitability"
-              className="rounded-lg border border-gray-300 px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-gray-800"
-            >
-              {t("page.realRate")}
-            </Link>
-            <Link
-              href="/dashboard/reports/coverage"
-              className="rounded-lg border border-gray-300 px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-gray-800"
-            >
-              {t("page.coverage")}
-            </Link>
-            <button
-              type="button"
-              onClick={() => setScheduleOpen(true)}
-              className="rounded-lg border border-gray-300 px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-gray-800"
-            >
-              {t("page.schedule")}
-            </button>
+            </Button>
             <ExportMenu config={config} templateId={templateId} />
+            <MoreMenu
+              label={t("page.moreActions")}
+              items={[
+                {
+                  key: "schedule",
+                  label: t("page.schedule"),
+                  onSelect: () => setScheduleOpen(true),
+                },
+                {
+                  key: "utilization",
+                  label: t("page.utilization"),
+                  href: "/dashboard/reports/team-utilization",
+                },
+                {
+                  key: "team-profitability",
+                  label: t("page.teamProfitability"),
+                  href: "/dashboard/reports/team-profitability",
+                },
+                {
+                  key: "real-rate",
+                  label: t("page.realRate"),
+                  href: "/dashboard/reports/profitability",
+                },
+                {
+                  key: "coverage",
+                  label: t("page.coverage"),
+                  href: "/dashboard/reports/coverage",
+                },
+                {
+                  key: "materials",
+                  label: t("page.materials"),
+                  href: "/dashboard/reports/materials",
+                },
+              ]}
+            />
           </div>
         }
       />
@@ -183,18 +195,12 @@ function ReportsPageContent() {
         (isModuleDisabledError(reportErrorDetail) ? (
           <ModuleDisabledState />
         ) : (
-          <div className="flex flex-col items-center gap-2 rounded-xl border border-red-200 dark:border-red-900 bg-red-50 dark:bg-red-900/20 p-6 text-center">
-            <p className="text-sm text-red-700 dark:text-red-300">
-              {t("page.loadError")}
-            </p>
-            <button
-              type="button"
-              onClick={() => refetchReport()}
-              className="rounded-lg border border-red-300 dark:border-red-700 px-3 py-1.5 text-sm font-medium text-red-700 dark:text-red-300 hover:bg-red-100 dark:hover:bg-red-900/40"
-            >
-              {t("page.retry")}
-            </button>
-          </div>
+          <ErrorState
+            compact
+            title={t("page.loadError")}
+            error={reportErrorDetail}
+            onRetry={() => void refetchReport()}
+          />
         ))}
 
       {/* Stats strip */}

@@ -119,7 +119,7 @@
     "renameFailed": "Nie udało się zmienić nazwy podzadania",
     "createFailed": "Nie udało się utworzyć podzadania",
     "deleted": "Podzadanie usunięte",
-    "undo": "Cofnij",
+    "undo": "Utwórz ponownie",
     "deleteFailed": "Nie udało się usunąć podzadania",
     "progress": "Wykonano {completed}/{total}",
     "markDone": "Oznacz „{title}” jako wykonane",

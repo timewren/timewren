@@ -125,7 +125,10 @@
     "createClientNote": ": hvis du endnu ikke har oprettet nogen",
     "writeMe": "Skriv til mig",
     "writeMeNote": ": jeg svarer selv",
-    "missing": "Mangler du noget i TimeTrack? Skriv til mig, og fortæl hvad. Det hjælper mig med at gøre det bedre."
+    "missing": "Mangler du noget i TimeTrack? Skriv til mig, og fortæl hvad. Det hjælper mig med at gøre det bedre.",
+    "bookingSubject": "Skal jeg hjælpe dig i gang, {name}?",
+    "bookingIntro": "Det er nogle dage siden, du sidst registrerede tid, så jeg ville høre, om du vil have en hånd med at komme i gang. Du er velkommen til at booke 15 minutter med mig.",
+    "bookingButton": "Book 15 minutter"
   },
   "winBack30": {
     "preview": "Det er et stykke tid siden, {name}",

@@ -193,7 +193,7 @@
     "entryMeta": "{date} • {hours} timer",
     "amountKr": "{amount} DKK",
     "selectedOf": "Valgt ({selected} av {total})",
-    "totalAmount": "Totalbeløp",
+    "totalAmount": "Ufakturert totalt",
     "creating": "Oppretter…",
     "create": "Opprett faktura"
   },

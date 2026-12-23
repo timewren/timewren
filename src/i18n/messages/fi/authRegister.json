@@ -35,7 +35,7 @@
   "resendFailed": "Lähetys epäonnistui. Odota hetki ja yritä uudelleen.",
   "wrongEmail": "Väärä sähköposti? Vaihda se",
   "title": "Luo ilmainen tilisi",
-  "subtitle": "Ilmainen paketti · Ei luottokorttia · Valmis minuutissa",
+  "subtitle": "Ei luottokorttia. Valmis minuutissa.",
   "orWithEmail": "tai sähköpostilla",
   "honeypotLabel": "Verkkosivusto",
   "nameLabel": "Nimi",

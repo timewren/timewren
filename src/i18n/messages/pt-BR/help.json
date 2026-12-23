@@ -165,7 +165,7 @@
       "items": {
         "0": {
           "question": "Como crio uma fatura?",
-          "answer": "Vá em “Faturas” e clique em “Nova fatura”. Escolha um cliente e um período para os registros de tempo, e o sistema reúne automaticamente todas as horas ainda não faturadas. Revise as linhas, adicione observações, se quiser, e salve."
+          "answer": "Vá em “Faturas” e clique em “Nova fatura”. Escolha um cliente e selecione os registros de tempo que quer incluir. O valor é calculado a partir dos registros selecionados. Adicione observações, se quiser, e salve."
         },
         "1": {
           "question": "Qual é a diferença entre “Rascunho”, “Enviada” e “Paga”?",
@@ -177,7 +177,7 @@
         },
         "3": {
           "question": "Posso gerar uma fatura a partir de registros de tempo?",
-          "answer": "Sim, clique no botão “A partir de registros de tempo” ao criar uma nova fatura. Escolha um cliente e um período, e o sistema reúne todos os registros de tempo não faturados como linhas da fatura."
+          "answer": "Sim, clique no botão “A partir de registros de tempo” em “Faturas”. Escolha um cliente, e o sistema reúne todos os registros de tempo não faturados como linhas da fatura."
         },
         "4": {
           "question": "O que a visão geral das faturas mostra?",

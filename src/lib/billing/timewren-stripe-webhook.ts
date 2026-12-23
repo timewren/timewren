@@ -4,6 +4,7 @@ import { FREE_TIER_SUBSCRIPTION_FIELDS } from "@/lib/billing/plan-limits";
 import type { db as DbHandle } from "@/lib/db";
 import { organizations, subscriptions } from "@/lib/db/schema";
 import { subscriptionSettingsUrl } from "@/lib/org-link";
+import { isStoreManaged } from "@/lib/store-billing/state";
 import {
   invoiceSubscriptionRef,
   isTimewrenStripeEnabled,
@@ -38,6 +39,11 @@ export interface TimewrenWebhookDeps {
   /** Kø "din prøve er slut"-mailen i abonnementets transaktion (#1290). */
   queueTrialExpired(db: Db, sub: { id: string; userId: string }): Promise<void>;
   retrieveSubscription(id: string): Promise<Stripe.Subscription>;
+  /**
+   * Opsiger abonnementet straks i Stripe (organisationen er slettet). Kaster
+   * ved fejl, så webhooken svarer 500, og Stripe genleverer.
+   */
+  cancelSubscription(id: string): Promise<void>;
   /** Frisk faktura: mailen om fejlet betaling afgøres på dens egen status. */
   retrieveInvoice(id: string): Promise<Stripe.Invoice>;
   sendPaymentFailed(args: {
@@ -133,6 +139,15 @@ function idOf(v: string | { id: string } | null | undefined): string | null {
 }
 
 const LIVE = new Set(["active", "trialing", "past_due"]);
+/** Statusser, hvor Stripe stadig kan trække kortet. */
+const STRIPE_BILLABLE = new Set([
+  "active",
+  "trialing",
+  "past_due",
+  "unpaid",
+  "incomplete",
+  "paused",
+]);
 
 export async function handleTimewrenStripeEvent(
   event: Stripe.Event,
@@ -270,6 +285,17 @@ async function syncSubscription(
         cancellationEventId !== undefined,
       ),
   );
+  // Organisationen er slettet (fx et checkout fra en anden fane, der blev
+  // betalt efter sletningen, eller en opsigelse, der fejlede ved sletningen):
+  // abonnementet må ikke blive ved med at trække kortet. Uden for låsen, fordi
+  // kun databasearbejde kører i transaktionen.
+  if (
+    result.outcome === "rejected" &&
+    result.reason === "organization-deleted" &&
+    STRIPE_BILLABLE.has(sub.status)
+  ) {
+    await deps.cancelSubscription(sub.id);
+  }
   if (cancellation && cancellationEventId) {
     const { user, endDate } = cancellation;
     await deps.sendCancellation({
@@ -377,7 +403,10 @@ async function applySubscription(
     where: eq(organizations.id, organizationId),
     columns: { id: true, brand: true },
   });
-  if (!org || org.brand !== TIMEWREN_STRIPE_BRAND) {
+  if (!org) {
+    return { result: { outcome: "rejected", reason: "organization-deleted" } };
+  }
+  if (org.brand !== TIMEWREN_STRIPE_BRAND) {
     return {
       result: { outcome: "rejected", reason: "organization-brand-mismatch" },
     };
@@ -392,6 +421,8 @@ async function applySubscription(
     trialEndsAt: true,
     isTrial: true,
     stripeSubscriptionId: true,
+    storeProvider: true,
+    storeStatus: true,
     cancellationReason: true,
     cancellationFeedback: true,
     cancellationReasonAt: true,
@@ -422,6 +453,8 @@ async function applySubscription(
         })
       : undefined);
 
+  if (row && isStoreManaged(row))
+    return { result: { outcome: "ignored", reason: "store-managed" } };
   if (row?.organizationId && row.organizationId !== org.id) {
     return {
       result: { outcome: "rejected", reason: "row-organization-mismatch" },

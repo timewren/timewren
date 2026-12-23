@@ -9,6 +9,7 @@ import {
   Wallet,
   Webhook,
 } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { toast } from "sonner";
 import { RefreshIndicator } from "@/components/admin";
@@ -33,18 +34,25 @@ type Tab =
 
 const tabs: {
   key: Tab;
-  label: string;
+  labelKey:
+    | "tabs.overview"
+    | "tabs.subscriptions"
+    | "tabs.accrual"
+    | "tabs.forecasts"
+    | "tabs.bookkeeping"
+    | "tabs.webhooks";
   icon: React.ComponentType<{ className?: string }>;
 }[] = [
-  { key: "overblik", label: "Overblik", icon: Wallet },
-  { key: "abonnementer", label: "Abonnementer", icon: CreditCard },
-  { key: "periodisering", label: "Periodisering", icon: Receipt },
-  { key: "prognoser", label: "Prognoser", icon: LineChart },
-  { key: "bogfoering", label: "Bogfoering", icon: BookOpen },
-  { key: "webhooks", label: "Webhooks", icon: Webhook },
+  { key: "overblik", labelKey: "tabs.overview", icon: Wallet },
+  { key: "abonnementer", labelKey: "tabs.subscriptions", icon: CreditCard },
+  { key: "periodisering", labelKey: "tabs.accrual", icon: Receipt },
+  { key: "prognoser", labelKey: "tabs.forecasts", icon: LineChart },
+  { key: "bogfoering", labelKey: "tabs.bookkeeping", icon: BookOpen },
+  { key: "webhooks", labelKey: "tabs.webhooks", icon: Webhook },
 ];
 
 export default function FinancePage() {
+  const t = useTranslations("adminFinance");
   const includeTestAccounts = useIncludeTestAccounts();
   const brand = useAdminBrandFilter();
   const [activeTab, setActiveTab] = useState<Tab>("overblik");
@@ -71,23 +79,27 @@ export default function FinancePage() {
   const syncMutation = trpc.admin.syncFromAlunta.useMutation({
     onSuccess: (result) => {
       toast.success(
-        `Synkroniseret fra Alunta: ${result.synced} opdateret, ${result.created} oprettet, ${result.skipped} sprunget over`,
+        t("sync.done", {
+          synced: result.synced,
+          created: result.created,
+          skipped: result.skipped,
+        }),
       );
       if (result.errors.length > 0)
-        toast.error(`${result.errors.length} fejl under synkronisering`);
+        toast.error(t("sync.errors", { count: result.errors.length }));
       handleRefresh();
     },
-    onError: (err) => toast.error(`Synkronisering fejlede: ${err.message}`),
+    onError: (err) => toast.error(t("sync.failed", { message: err.message })),
     onSettled: () => setIsSyncing(false),
   });
 
   const handleRefresh = () => {
-    utils.admin.getFinanceOverview.invalidate();
-    utils.admin.getMrrHistory.invalidate();
-    utils.admin.getSubscriptionBreakdown.invalidate();
-    utils.admin.getAccrualSchedule.invalidate();
-    utils.admin.getRevenueForecasts.invalidate();
-    utils.admin.getBookkeepingGuide.invalidate();
+    void utils.admin.getFinanceOverview.invalidate();
+    void utils.admin.getMrrHistory.invalidate();
+    void utils.admin.getSubscriptionBreakdown.invalidate();
+    void utils.admin.getAccrualSchedule.invalidate();
+    void utils.admin.getRevenueForecasts.invalidate();
+    void utils.admin.getBookkeepingGuide.invalidate();
   };
 
   return (
@@ -95,10 +107,8 @@ export default function FinancePage() {
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-semibold text-gray-900">Finans</h1>
-          <p className="text-sm text-gray-500">
-            Finansielt overblik over SaaS-forretningen
-          </p>
+          <h1 className="text-2xl font-semibold text-gray-900">{t("title")}</h1>
+          <p className="text-sm text-gray-500">{t("subtitle")}</p>
         </div>
         <div className="flex items-center gap-3">
           <button
@@ -113,7 +123,7 @@ export default function FinancePage() {
             <RefreshCw
               className={`h-4 w-4 ${isSyncing ? "animate-spin" : ""}`}
             />
-            {isSyncing ? "Synkroniserer..." : "Synk fra Alunta"}
+            {isSyncing ? t("sync.syncing") : t("sync.button")}
           </button>
           <RefreshIndicator onRefresh={handleRefresh} />
         </div>
@@ -133,7 +143,7 @@ export default function FinancePage() {
             }`}
           >
             <tab.icon className="h-4 w-4" />
-            {tab.label}
+            {t(tab.labelKey)}
           </button>
         ))}
       </div>

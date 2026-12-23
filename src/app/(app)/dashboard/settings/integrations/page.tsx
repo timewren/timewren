@@ -39,9 +39,13 @@ import { ConnectedAiAppsSection } from "@/components/settings/ConnectedAiAppsSec
 import { ConfirmDialog } from "@/components/ui";
 import { InlineSpinner, LoadingScreen } from "@/components/ui/LoadingScreen";
 import { switchThumb, switchTrack } from "@/components/ui/switch-styles";
+import { useProjectListSummary } from "@/hooks/useProjectListSummary";
 import { toIntlLocale } from "@/i18n/format-locale";
+import { EXTENSION_GUIDE_URL, extensionStoreUrl } from "@/lib/app-stores";
 import { useSession } from "@/lib/auth-client";
 import { DEMO_UNAVAILABLE_CODE } from "@/lib/demo/demo-mode";
+import { EXTENSION_TOKEN_IDLE_DAYS } from "@/lib/security/extension-token-policy";
+import { toastError } from "@/lib/trpc/error-toast";
 import { trpc } from "@/providers/trpc-provider";
 
 interface SyncLog {
@@ -58,8 +62,10 @@ interface SyncLog {
 export default function IntegrationsPage() {
   // Hostens brand (TimeWren på timewren.com), ikke build-brandet.
   const brand = useBrand();
+  const extensionUrl = extensionStoreUrl(brand.id);
   const fid = useId();
   const t = useTranslations("settingsIntegrations");
+  const tf = useTranslations("common.actionFailed");
   const locale = useLocale();
   const intl = toIntlLocale(locale);
   const { data: session, isPending } = useSession();
@@ -339,6 +345,14 @@ export default function IntegrationsPage() {
 
   const setEconomicProductMappingMutation =
     trpc.integrations.setEconomicProductMapping.useMutation({
+      onError: (error, variables) => {
+        toastError(
+          error,
+          tf("productMapping"),
+          () => setEconomicProductMappingMutation.mutate(variables),
+          tf("productMapping"),
+        );
+      },
       onSuccess: () => {
         toast.success(t("productMappingSaved"));
         utils.integrations.getEconomicProductMapping.invalidate();
@@ -346,6 +360,14 @@ export default function IntegrationsPage() {
     });
   const setEconomicDefaultLayoutMutation =
     trpc.integrations.setEconomicDefaultLayout.useMutation({
+      onError: (error, variables) => {
+        toastError(
+          error,
+          tf("defaultLayout"),
+          () => setEconomicDefaultLayoutMutation.mutate(variables),
+          tf("defaultLayout"),
+        );
+      },
       onSuccess: () => {
         toast.success(t("defaultLayoutSaved"));
         utils.integrations.getEconomicLineSettings.invalidate();
@@ -353,6 +375,14 @@ export default function IntegrationsPage() {
     });
   const setEconomicDefaultPaymentTermsMutation =
     trpc.integrations.setEconomicDefaultPaymentTerms.useMutation({
+      onError: (error, variables) => {
+        toastError(
+          error,
+          tf("paymentTerms"),
+          () => setEconomicDefaultPaymentTermsMutation.mutate(variables),
+          tf("paymentTerms"),
+        );
+      },
       onSuccess: () => {
         toast.success(t("paymentTermsSaved"));
         utils.integrations.getEconomicLineSettings.invalidate();
@@ -360,6 +390,14 @@ export default function IntegrationsPage() {
     });
   const setEconomicLineSettingsMutation =
     trpc.integrations.setEconomicLineSettings.useMutation({
+      onError: (error, variables) => {
+        toastError(
+          error,
+          tf("lineSettings"),
+          () => setEconomicLineSettingsMutation.mutate(variables),
+          tf("lineSettings"),
+        );
+      },
       onSuccess: () => {
         toast.success(t("lineSettingsSaved"));
         utils.integrations.getEconomicLineSettings.invalidate();
@@ -832,7 +870,7 @@ export default function IntegrationsPage() {
                               ))}
                             </select>
                           ) : (
-                            <p className="text-xs text-gray-400 italic">
+                            <p className="text-xs text-tt-graa italic">
                               {t("noProductsFoundInDinero")}
                             </p>
                           )}
@@ -868,7 +906,7 @@ export default function IntegrationsPage() {
                               ))}
                             </select>
                           ) : (
-                            <p className="text-xs text-gray-400 italic">
+                            <p className="text-xs text-tt-graa italic">
                               {t("noProductsFoundInDinero")}
                             </p>
                           )}
@@ -1185,7 +1223,7 @@ export default function IntegrationsPage() {
                         ))}
                       </select>
                     ) : (
-                      <p className="text-xs text-gray-400 italic">
+                      <p className="text-xs text-tt-graa italic">
                         {t("noProductsFoundInE")}
                       </p>
                     )}
@@ -1210,7 +1248,7 @@ export default function IntegrationsPage() {
                         ))}
                       </select>
                     ) : (
-                      <p className="text-xs text-gray-400 italic">
+                      <p className="text-xs text-tt-graa italic">
                         {t("noProductsFoundInE")}
                       </p>
                     )}
@@ -1280,7 +1318,7 @@ export default function IntegrationsPage() {
                         }
                         className="w-full rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 px-3 py-1.5 text-sm text-gray-900 dark:text-white focus:border-purple-500 focus:outline-none focus:ring-1 focus:ring-purple-500/20"
                       />
-                      <p className="text-xs text-gray-400 mt-1">
+                      <p className="text-xs text-tt-graa mt-1">
                         Variabler: {"{{beskrivelse}}"}, {"{{dato}}"},{" "}
                         {"{{tidsforbrug}}"}, {"{{sats}}"}
                       </p>
@@ -1657,7 +1695,7 @@ export default function IntegrationsPage() {
                     <button
                       type="button"
                       onClick={handleCopyToken}
-                      className="inline-flex items-center gap-2 rounded-lg bg-green-600 px-3 py-2 text-sm font-medium text-white hover:bg-green-700 transition-colors"
+                      className="inline-flex items-center gap-2 rounded-lg bg-tt-gran px-3 py-2 text-sm font-medium text-tt-paa-gran hover:bg-tt-gran-moerk transition-colors"
                     >
                       <Copy className="h-4 w-4" />
                       {t("copy")}
@@ -1670,9 +1708,12 @@ export default function IntegrationsPage() {
 
           {/* Existing Tokens List */}
           <div>
-            <h3 className="text-sm font-medium text-gray-900 dark:text-white mb-3">
+            <h3 className="text-sm font-medium text-gray-900 dark:text-white mb-1">
               {t("activeTokens")}
             </h3>
+            <p className="text-xs text-gray-500 dark:text-gray-400 mb-3">
+              {t("tokenIdleExpiryHint", { days: EXTENSION_TOKEN_IDLE_DAYS })}
+            </p>
             {tokensLoading ? (
               <div className="flex items-center justify-center py-8">
                 <InlineSpinner className="h-6 w-6" />
@@ -1720,6 +1761,19 @@ export default function IntegrationsPage() {
                                 })}
                               </>
                             )}
+                          {token.idleExpiresAt && (
+                            <>
+                              {" "}
+                              •{" "}
+                              {new Date(token.idleExpiresAt) <= new Date()
+                                ? t("tokenExpired")
+                                : t("tokenExpires", {
+                                    date: new Date(
+                                      token.idleExpiresAt,
+                                    ).toLocaleDateString(intl),
+                                  })}
+                            </>
+                          )}
                         </p>
                       </div>
                     </div>
@@ -1727,7 +1781,7 @@ export default function IntegrationsPage() {
                       type="button"
                       onClick={() => handleRevokeToken(token.id)}
                       disabled={revokeTokenMutation.isPending}
-                      className="p-2 rounded-lg text-gray-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors disabled:opacity-50"
+                      className="p-2 rounded-lg text-tt-graa hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors disabled:opacity-50"
                       title={t("revokeToken")}
                     >
                       <Trash2 className="h-4 w-4" />
@@ -1751,14 +1805,18 @@ export default function IntegrationsPage() {
             </h4>
             <ol className="text-sm text-brand-700 dark:text-brand-300 space-y-1 list-decimal list-inside">
               <li>
-                Installer{" "}
+                {extensionUrl && "Installer "}
                 <a
-                  href="https://chromewebstore.google.com/detail/omfnfamlmdfaobhcphdfhcnihcllekof"
+                  href={extensionUrl ?? EXTENSION_GUIDE_URL}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="underline hover:text-brand-900 dark:hover:text-brand-100"
                 >
-                  {t("timetrackExtensionFromTheChrome", { brand: brand.name })}
+                  {extensionUrl
+                    ? t("timetrackExtensionFromTheChrome", {
+                        brand: brand.name,
+                      })
+                    : t("buildAndLoadTheExtension", { brand: brand.name })}
                 </a>
               </li>
               <li>{t("generateAnApiTokenAbove")}</li>
@@ -1870,8 +1928,12 @@ function AluntaKlippekortSection() {
   const utils = trpc.useUtils();
   const [showRegenerateConfirm, setShowRegenerateConfirm] = useState(false);
 
-  const { data: tokenData, isLoading: tokenLoading } =
-    trpc.aluntaKlippekort.getToken.useQuery();
+  // Kun administratorer må se webhook-URL'en
+  const {
+    data: tokenData,
+    isLoading: tokenLoading,
+    error: tokenError,
+  } = trpc.aluntaKlippekort.getToken.useQuery();
 
   const { data: mappings, isLoading: mappingsLoading } =
     trpc.aluntaKlippekort.listMappings.useQuery();
@@ -1919,43 +1981,45 @@ function AluntaKlippekortSection() {
         </div>
 
         {/* Webhook URL */}
-        <div className="mb-6 rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-900/50 p-4">
-          <h3 className="text-sm font-medium text-gray-900 dark:text-white mb-3">
-            {t("webhookUrl")}
-          </h3>
-          {tokenLoading ? (
-            <div className="h-9 w-full animate-pulse rounded-lg bg-gray-200 dark:bg-gray-700" />
-          ) : (
-            <div className="flex flex-wrap gap-3">
-              <input
-                type="text"
-                readOnly
-                value={tokenData?.webhookUrl ?? ""}
-                aria-label={t("webhookUrl")}
-                className="flex-1 min-w-0 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 px-4 py-2 text-sm text-gray-900 dark:text-white font-mono select-all"
-              />
-              <button
-                type="button"
-                onClick={handleCopyWebhookUrl}
-                className="inline-flex items-center gap-2 rounded-lg bg-gray-100 dark:bg-gray-800 px-3 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700"
-              >
-                <Copy className="h-4 w-4" />
-                {t("copy2")}
-              </button>
-              <button
-                type="button"
-                onClick={() => setShowRegenerateConfirm(true)}
-                className="inline-flex items-center gap-2 rounded-lg bg-gray-100 dark:bg-gray-800 px-3 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700"
-              >
-                <RefreshCw className="h-4 w-4" />
-                {t("regenerate")}
-              </button>
-            </div>
-          )}
-          <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">
-            {t("pasteThisUrlIntoAlunta")}
-          </p>
-        </div>
+        {!tokenError && (
+          <div className="mb-6 rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-900/50 p-4">
+            <h3 className="text-sm font-medium text-gray-900 dark:text-white mb-3">
+              {t("webhookUrl")}
+            </h3>
+            {tokenLoading ? (
+              <div className="h-9 w-full animate-pulse rounded-lg bg-gray-200 dark:bg-gray-700" />
+            ) : (
+              <div className="flex flex-wrap gap-3">
+                <input
+                  type="text"
+                  readOnly
+                  value={tokenData?.webhookUrl ?? ""}
+                  aria-label={t("webhookUrl")}
+                  className="flex-1 min-w-0 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 px-4 py-2 text-sm text-gray-900 dark:text-white font-mono select-all"
+                />
+                <button
+                  type="button"
+                  onClick={handleCopyWebhookUrl}
+                  className="inline-flex items-center gap-2 rounded-lg bg-gray-100 dark:bg-gray-800 px-3 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700"
+                >
+                  <Copy className="h-4 w-4" />
+                  {t("copy2")}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowRegenerateConfirm(true)}
+                  className="inline-flex items-center gap-2 rounded-lg bg-gray-100 dark:bg-gray-800 px-3 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700"
+                >
+                  <RefreshCw className="h-4 w-4" />
+                  {t("regenerate")}
+                </button>
+              </div>
+            )}
+            <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">
+              {t("pasteThisUrlIntoAlunta")}
+            </p>
+          </div>
+        )}
 
         {/* Mappings overview */}
         <div className="mb-6">
@@ -2213,7 +2277,7 @@ function MatchingRulesSection() {
   const t = useTranslations("settingsIntegrations");
   const utils = trpc.useUtils();
   const { data: rules, isLoading } = trpc.calendar.listMatchingRules.useQuery();
-  const { data: allProjects } = trpc.projects.list.useQuery();
+  const { data: allProjects } = useProjectListSummary();
   const [newPattern, setNewPattern] = useState("");
   const [newProjectId, setNewProjectId] = useState("");
   const [showForm, setShowForm] = useState(false);
@@ -2300,7 +2364,7 @@ function MatchingRulesSection() {
                 type="button"
                 onClick={() => deleteRule.mutate({ ruleId: rule.id })}
                 disabled={deleteRule.isPending}
-                className="shrink-0 rounded p-1.5 text-gray-400 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-900/20 dark:hover:text-red-400 disabled:opacity-50"
+                className="shrink-0 rounded p-1.5 text-tt-graa hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-900/20 dark:hover:text-red-400 disabled:opacity-50"
               >
                 <Trash2 className="h-3.5 w-3.5" />
               </button>
@@ -2493,7 +2557,7 @@ function SyncHistorySection({
             <p className="text-lg font-semibold text-green-700 dark:text-green-400">
               {totalSuccess}
             </p>
-            <p className="text-xs text-green-600 dark:text-green-500">
+            <p className="text-xs text-green-700 dark:text-green-500">
               {t("completed")}
             </p>
           </div>
@@ -2520,7 +2584,7 @@ function SyncHistorySection({
       <div className="divide-y divide-gray-100 dark:divide-gray-700">
         {[...grouped.entries()].map(([dateLabel, logs]) => (
           <div key={dateLabel} className="p-4">
-            <p className="mb-3 text-xs font-semibold text-gray-400 dark:text-gray-500">
+            <p className="mb-3 text-xs font-semibold text-tt-graa">
               {dateLabel}
             </p>
             <div className="space-y-2">
@@ -2701,7 +2765,7 @@ function BillyProductSelector() {
         {t("billyRequiresAProductOn")}
       </p>
       {data?.products.length === 0 && (
-        <p className="mt-2 text-xs text-amber-600 dark:text-amber-400">
+        <p className="mt-2 text-xs text-amber-700 dark:text-amber-400">
           {t("youHaveNoProductsIn")}
         </p>
       )}

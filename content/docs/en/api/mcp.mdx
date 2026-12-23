@@ -36,18 +36,65 @@ With an API key, the endpoint also follows the REST API's account rules: if the 
 | `list_clients` | `clients:read` | List clients with default hourly rate and contact info, with search and paging |
 | `get_client` | `clients:read` | Get one client by id |
 | `create_client` | `clients:write` | Create a client |
+| `list_projects` | `projects:read` | Projects with their client and today's hourly rate |
+| `find` | `projects:read` and `clients:read` | Find the client or project behind a few words, at most 10 matches |
 | `list_time_entries` | `time:read` | List time entries, newest first, filtered by client, project, dates, billable and billed |
 | `create_time_entry` | `time:write` | Log time for a client or project, optionally drawing from a prepaid package with `prepaid: "auto"` or `prepaidPackageId` |
+| `create_time_entries` | `time:write` | Log up to 50 entries at once, with `dryRun` for a preview and a result per row |
 | `update_time_entry` | `time:write` | Change fields of a time entry; billed entries are locked |
 | `list_prepaid_packages` | `prepaid:read` | List prepaid packages with total, used and remaining hours, expiry and status |
 | `unbilled_summary` | `reports:read` | Unbilled billable hours and amount per client |
 | `list_invoices` | `invoices:read` | List invoices, optionally for one client or status |
 | `invoice_from_time_entries` | `invoices:write` | Preview (`dryRun`) or create a draft invoice from a client's time entries; creating marks the entries as billed |
 | `send_invoice` | `invoices:write` | Email an invoice to the client, which cannot be undone |
+| `preview_invoice` | `invoices:read` | The lines and total an invoice for a client would have, without creating anything |
 | `week_timesheet` | `time:read` | Your own time entries for one week (Monday to Sunday) per day with totals; an interactive timesheet in clients that support MCP Apps |
 | `klippekort_status` | `prepaid:read` | Prepaid packages with remaining hours, low or critical level and expiry, most urgent first; gauges in clients that support MCP Apps |
+| `list_activity_types` | `time:read` | List the account's activity types, for `activityTypeId` on time entries |
+| `delete_time_entry` | `time:write` | Delete a time entry for good; billed entries are locked |
+| `timer_status` | `time:read` | Whether your timer is running or paused, for how long and on what |
+| `start_timer` | `time:write` | Start your timer; refuses if one is already running |
+| `stop_timer` | `time:write` | Stop the timer and save the time as an entry |
+| `pause_timer` | `time:write` | Pause the timer without saving |
+| `resume_timer` | `time:write` | Continue a paused timer |
+| `switch_timer` | `time:write` | Save the current time and start the timer on something else |
+| `create_project` | `projects:write` | Create a project for a client |
+| `update_project` | `projects:write` | Change a project's name, rate, budget, dates or status |
+| `list_tasks` | `tasks:read` | List tasks with status, priority, deadline and tracked time |
+| `create_task` | `tasks:write` | Create a task |
+| `update_task` | `tasks:write` | Change fields of a task |
+| `complete_task` | `tasks:write` | Mark a task as done |
+| `delete_task` | `tasks:write` | Delete a task and its subtasks for good. Requires `confirm: true` |
+| `klippekort_usage` | `prepaid:read` | One prepaid package: latest use, average per week and the date it is expected to run out |
+| `create_prepaid_package` | `prepaid:write` | Create a prepaid package; does not create an invoice |
+| `top_up_prepaid_package` | `prepaid:write` | Add hours to a prepaid package. `idempotencyKey` is required, so a retry never adds them twice |
+| `get_invoice` | `invoices:read` | One invoice with its lines |
+| `create_invoice` | `invoices:write` | Create a draft invoice with your own lines |
+| `add_invoice_line` | `invoices:write` | Add a line to a draft invoice |
+| `remove_invoice_line` | `invoices:write` | Remove a line from a draft invoice |
+| `mark_invoice_paid` | `invoices:write` | Register that a sent invoice is paid, which cannot be undone |
+| `period_report` | `reports:read` | Hours and revenue for a period, per client or project |
+| `export_time_report` | `reports:read` | The time entries of a period as CSV |
 
-List tools return a note telling the assistant which page to request next when the result is only partial. `invoice_from_time_entries` and `send_invoice` change data or contact your client, so ask your assistant to confirm with you before it calls them.
+The list tools answer with compact rows; ask for `detail: "full"` to get every field, including client contact details.
+
+List tools return a note telling the assistant which page to request next when the result is only partial. `invoice_from_time_entries` and `send_invoice` change data or contact your client, so ask your assistant to confirm with you before it calls them. The creating tools take an optional `idempotencyKey`: the same key within 24 hours returns the first result instead of a duplicate.
+
+Tools that delete, send or mark as paid carry the `destructiveHint` annotation and read tools carry `readOnlyHint`, so your client knows when to ask you first.
+
+## Resources and prompts
+
+Clients that support them can attach these resources to a conversation. They need the same scopes as the tools:
+
+- `timetrack://overview/today`: today's entries and the timer (`time:read`)
+- `timetrack://overview/week`: this week per day (`time:read`)
+- `timetrack://clients/{id}`: a client, with projects, prepaid packages and unbilled time as far as the connection's scopes allow (`clients:read`)
+
+There are three ready-made prompts: `weekly_timesheet`, `unbilled_review` and `clean_up_today`. Tool titles, prompts and resources are in Danish for users whose language is Danish, and in English for everyone else.
+
+## See what an assistant changed
+
+Every change made through MCP is logged with the app or key, the tool and the number of rows, never the content. Under **Settings**, then **Integrations**, **Connected AI apps** shows your own from the last 30 days. Owners and admins find all of them in the organization's audit log.
 
 ## Interactive views (MCP Apps)
 
@@ -128,6 +175,14 @@ bearer_token_env_var = "TIMEWREN_API_KEY"
 ```bash
 export TIMEWREN_API_KEY="YOUR_API_KEY"
 ```
+
+### Other clients
+
+- **ChatGPT:** add a custom MCP server on the **Plugins** page with the endpoint URL, and choose **OAuth**.
+- **VS Code:** run **MCP: Add Server**, choose **HTTP** and enter the endpoint URL.
+- **Gemini CLI:** add the server with `httpUrl` in `~/.gemini/settings.json`, then run `/mcp auth timewren`.
+- **OpenAI Responses API:** use a tool of type `mcp` with `server_url`, and send an API key in `authorization`.
+- **n8n:** use the **MCP Client Tool** node with **Bearer Auth** and an API key.
 
 ## Troubleshooting
 

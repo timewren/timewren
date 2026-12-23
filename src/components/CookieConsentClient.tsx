@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from "react";
 import {
   type CookiePreferences,
   readConsent,
+  readLegacyStatisticsChoice,
   writeConsent,
 } from "@/lib/consent";
 
@@ -25,10 +26,6 @@ export interface CookieConsentLabels {
   necessaryTitle: string;
   alwaysActive: string;
   necessaryBody: string;
-  statsTitle: string;
-  statsToggle: string;
-  statsBody: string;
-  statsLink: string;
   marketingTitle: string;
   marketingBody: string;
   saveChoice: string;
@@ -56,6 +53,9 @@ export function CookieConsentClient({
   // over indhold (QA-fund #6) — der bruges en fuldbredde bundbjælke.
   const pathname = usePathname();
   const isDashboard = (pathname ?? "").startsWith("/dashboard");
+  // På telefonen må bjælken ikke dække heroens knap: de tre valg står på én
+  // række, og "Accepter alle" og "Kun nødvendige" får samme mål.
+  const choice = isDashboard ? "px-4" : "grow justify-center px-3 sm:px-4";
 
   // Dialogen: fokus ind ved åbning, Escape lukker (aria-modal lover det).
   useEffect(() => {
@@ -69,7 +69,6 @@ export function CookieConsentClient({
   }, [showSettings]);
   const [preferences, setPreferences] = useState<CookiePreferences>({
     necessary: true,
-    analytics: false,
     marketing: false,
     timestamp: Date.now(),
   });
@@ -84,9 +83,17 @@ export function CookieConsentClient({
     }
   }, []);
 
+  // Valget kan ændres når som helst, fx fra cookiesiden (openCookieSettings)
+  useEffect(() => {
+    const open = () => setShowSettings(true);
+    window.addEventListener("open-cookie-settings", open);
+    return () => window.removeEventListener("open-cookie-settings", open);
+  }, []);
+
   const savePreferences = (prefs: CookiePreferences) => {
     const toSave = {
       ...prefs,
+      analytics: readLegacyStatisticsChoice(),
       necessary: true, // Always true
       timestamp: Date.now(),
       version: CONSENT_VERSION,
@@ -104,7 +111,6 @@ export function CookieConsentClient({
   const acceptAll = () => {
     savePreferences({
       necessary: true,
-      analytics: true,
       marketing,
       timestamp: Date.now(),
     });
@@ -113,7 +119,6 @@ export function CookieConsentClient({
   const acceptNecessary = () => {
     savePreferences({
       necessary: true,
-      analytics: false,
       marketing: false,
       timestamp: Date.now(),
     });
@@ -167,26 +172,6 @@ export function CookieConsentClient({
               <p className="mt-1 text-sm text-tt-graa">
                 {labels.necessaryBody}
               </p>
-            </div>
-
-            <div className="rounded-lg border border-tt-streg p-4">
-              <div className="flex items-center justify-between gap-4">
-                <h3 className="font-semibold">{labels.statsTitle}</h3>
-                <CookieToggle
-                  label={labels.statsToggle}
-                  checked={preferences.analytics}
-                  onChange={(analytics) =>
-                    setPreferences({ ...preferences, analytics })
-                  }
-                />
-              </div>
-              <p className="mt-1 text-sm text-tt-graa">{labels.statsBody}</p>
-              <Link
-                href="/cookies"
-                className="mt-2 inline-block text-sm font-medium text-tt-gran underline underline-offset-2"
-              >
-                {labels.statsLink}
-              </Link>
             </div>
 
             {marketing && (
@@ -258,14 +243,14 @@ export function CookieConsentClient({
         <button
           type="button"
           onClick={acceptAll}
-          className="inline-flex min-h-11 items-center rounded-lg bg-tt-gran px-4 text-sm font-semibold text-tt-paa-gran transition-colors hover:bg-tt-gran-moerk sm:min-h-9"
+          className={`inline-flex min-h-11 items-center rounded-lg bg-tt-gran text-sm font-semibold text-tt-paa-gran transition-colors hover:bg-tt-gran-moerk sm:min-h-9 ${choice}`}
         >
           {labels.acceptAll}
         </button>
         <button
           type="button"
           onClick={acceptNecessary}
-          className="inline-flex min-h-11 items-center rounded-lg border border-tt-kant px-4 text-sm font-semibold text-tt-blaek transition-colors hover:bg-tt-flade sm:min-h-9"
+          className={`inline-flex min-h-11 items-center rounded-lg border border-tt-kant text-sm font-semibold text-tt-blaek transition-colors hover:bg-tt-flade sm:min-h-9 ${choice}`}
         >
           {labels.necessaryOnly}
         </button>
@@ -274,7 +259,10 @@ export function CookieConsentClient({
           onClick={() => setShowSettings(true)}
           className="inline-flex min-h-11 items-center gap-1.5 px-2 text-sm font-medium text-tt-graa hover:text-tt-blaek sm:min-h-9"
         >
-          <Settings className="h-4 w-4" aria-hidden="true" />
+          <Settings
+            className={`h-4 w-4 ${isDashboard ? "" : "hidden sm:block"}`}
+            aria-hidden="true"
+          />
           {labels.chooseYourself}
         </button>
       </div>

@@ -34,7 +34,7 @@ export function DensityToggle({ value, onChange }: DensityToggleProps) {
             ${
               value === key
                 ? "bg-white dark:bg-gray-700 text-gray-900 dark:text-white shadow-sm"
-                : "text-gray-400 dark:text-gray-500 hover:text-gray-600 dark:hover:text-gray-300"
+                : "text-gray-500 dark:text-gray-400 hover:text-gray-600 dark:hover:text-gray-300"
             }
           `}
         >

@@ -15,6 +15,9 @@ vi.mock("@/lib/cron/log-cron-run", () => ({
     handler,
 }));
 
+const captureException = vi.hoisted(() => vi.fn());
+vi.mock("@sentry/nextjs", () => ({ captureException }));
+
 const state = vi.hoisted(() => ({
   due: [] as Record<string, unknown>[],
   /** Rækken som transaktionen ser den efter `FOR UPDATE` (null = væk). */
@@ -28,7 +31,12 @@ vi.mock("@/lib/db", () => ({
     query: {
       prepaidPackages: { findMany: async () => state.due },
       clients: { findFirst: async () => state.client ?? undefined },
-      companyProfiles: { findFirst: async () => ({ name: "Mit Firma" }) },
+      companyProfiles: {
+        findFirst: async () => ({
+          name: "Mit Firma",
+          email: "firma@example.dk",
+        }),
+      },
     },
     select: () => ({
       from: () => ({
@@ -145,7 +153,12 @@ describe("prepaid-renewals cron", () => {
       }),
     );
     expect(resend.emails.send).toHaveBeenCalledWith(
-      expect.objectContaining({ to: "kontakt@example.com" }),
+      expect.objectContaining({
+        to: "kontakt@example.com",
+        replyTo: "firma@example.dk",
+        html: expect.stringContaining("https://portal.example.com/abc"),
+        text: expect.stringContaining("Mit Firma"),
+      }),
     );
     expect(emitWebhookEvent).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -203,6 +216,22 @@ describe("prepaid-renewals cron", () => {
 
     expect(result).toMatchObject({ itemsSucceeded: 1, itemsFailed: 0 });
     expect(emitWebhookEvent).toHaveBeenCalled();
+  });
+
+  it("alarmerer, når Resend afviser kundemailen, uden id og adresse", async () => {
+    vi.mocked(resend.emails.send).mockResolvedValue({
+      data: null,
+      error: { message: "Invalid `to`: kontakt@example.com" },
+    } as never);
+
+    const result = await run();
+
+    expect(result).toMatchObject({ itemsSucceeded: 1, itemsFailed: 0 });
+    expect(captureException).toHaveBeenCalledOnce();
+    const [error] = captureException.mock.calls[0];
+    expect(error.message).toBe(
+      "Besked til kunden: Resend: Invalid `to`: [email]",
+    );
   });
 
   it("ruller ikke fornyelsen tilbage når notifikationen fejler", async () => {

@@ -12,7 +12,7 @@ import { cleanupTestAccount } from "./cleanup-account";
  * Test helpers and utilities for TimeTrack E2E tests.
  *
  * Kernesættet (core-*.spec.ts, public-pages.spec.ts) bruger `test` herfra:
- * den blokerer alle eksterne requests (Google Ads, Plausible, Sentry …), så en
+ * den blokerer alle eksterne requests (Google Ads, Umami, Sentry …), så en
  * lokal kørsel aldrig rammer produktionstjenester, og giver hver test sin egen
  * x-forwarded-for, så better-auths login-rate-limit (5/15 min pr. IP) ikke
  * rammer ved gentagne kørsler mod samme dev-server.
@@ -264,7 +264,11 @@ export async function login(
  * og brugeren lander på Hjem. Velkomstkortet vises efter kontoens tilstand.
  */
 export async function completeOnboarding(page: Page) {
-  await expect(page.getByRole("region", { name: "Start timer" })).toBeVisible();
+  // Promptfeltet er der for alle. Hurtigstarten kommer først med den første
+  // kunde og er skjult for en ny konto.
+  await expect(
+    page.getByRole("region", { name: "Hvad har du lavet?" }),
+  ).toBeVisible();
 }
 
 /**

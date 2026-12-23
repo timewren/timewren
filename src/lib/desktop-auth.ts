@@ -1,7 +1,10 @@
 import { randomInt } from "node:crypto";
+import { and, eq } from "drizzle-orm";
 import { errors, jwtVerify, SignJWT } from "jose";
 import { NextResponse } from "next/server";
+import { hasActiveBan } from "@/lib/auth/banned";
 import type { BrandKey } from "@/lib/brands/registry";
+import { desktopDevices, users } from "@/lib/db/schema";
 import { licenseKeyPrefix } from "@/lib/desktop-license-brand";
 import { getSigningSecret } from "@/lib/security/signing-secret";
 
@@ -48,7 +51,8 @@ export async function verifyDeviceToken(
 
 /**
  * Extract and verify device token from Authorization header.
- * Returns the decoded payload or throws.
+ * Returns the decoded payload or throws. The device must still be registered
+ * to the token's user, and the user must not be banned.
  */
 export async function authenticateDevice(
   request: Request,
@@ -64,8 +68,9 @@ export async function authenticateDevice(
   // Manglende server-hemmelighed er en konfigurationsfejl (500), ikke et
   // ugyldigt token: kastes uden for try/catch, så den ikke bliver til 401.
   getSigningSecret();
+  let payload: DeviceTokenPayload;
   try {
-    return await verifyDeviceToken(token);
+    payload = await verifyDeviceToken(token);
   } catch (error) {
     if (error instanceof errors.JWTExpired) {
       throw new DeviceAuthError("token_expired", "Device token expired");
@@ -76,6 +81,26 @@ export async function authenticateDevice(
       cause: error,
     });
   }
+
+  // Uden for try/catch: en databasefejl er en serverfejl (500), ikke et
+  // login-problem, ellers logger appen folk ud under et nedbrud.
+  // Importeres her, så licens- og nøglefunktionerne kan bruges uden database.
+  const { db } = await import("@/lib/db");
+  const [device] = await db
+    .select({ banned: users.banned, banExpires: users.banExpires })
+    .from(desktopDevices)
+    .innerJoin(users, eq(desktopDevices.userId, users.id))
+    .where(
+      and(
+        eq(desktopDevices.id, payload.deviceId),
+        eq(desktopDevices.userId, payload.userId),
+      ),
+    )
+    .limit(1);
+  if (!device || hasActiveBan(device)) {
+    throw new DeviceAuthError("invalid_token", "Device is not registered");
+  }
+  return payload;
 }
 
 /**

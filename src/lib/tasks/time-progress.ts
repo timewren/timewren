@@ -25,11 +25,11 @@ export function formatTaskMinutes(
   minutes: number,
   options: { locale?: string; minuteUnit?: string; hourUnit?: string } = {},
 ): string {
-  const { locale = "da-DK", minuteUnit = "m", hourUnit = "t" } = options;
+  const { locale = "da-DK", minuteUnit = "min", hourUnit = "t" } = options;
   const m = Math.max(0, Math.round(minutes));
-  if (m < 60) return `${m}${minuteUnit}`;
+  if (m < 60) return `${m} ${minuteUnit}`;
   const hours = Math.round((m / 60) * 10) / 10;
-  return `${hours.toLocaleString(locale, { maximumFractionDigits: 1 })}${hourUnit}`;
+  return `${hours.toLocaleString(locale, { maximumFractionDigits: 1 })} ${hourUnit}`;
 }
 
 export interface TaskTimeProgress {

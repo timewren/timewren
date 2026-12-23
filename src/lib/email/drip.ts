@@ -55,6 +55,7 @@ export async function sendDripWelcomeEmail({
   const t = mailT("emailsDrip", locale, mb?.key);
   const emailHtml = await render(
     createElement(DripWelcomeEmail, {
+      unsubscribeUrl: buildUnsubscribeUrl(userId, mb?.appUrl),
       mailBrand: mb,
       userName,
       dashboardUrl,
@@ -114,6 +115,7 @@ export async function sendDripGettingStartedEmail({
   const t = mailT("emailsDrip", locale, mb?.key);
   const emailHtml = await render(
     createElement(DripGettingStartedEmail, {
+      unsubscribeUrl: buildUnsubscribeUrl(userId, mb?.appUrl),
       mailBrand: mb,
       locale,
       userName,
@@ -152,6 +154,8 @@ export async function sendDripGettingStartedEmail({
 
 interface DripNeedHelpParams extends DripEmailParams {
   hasTimeEntries: boolean;
+  /** Churn-playbooken (#1297): link til 15 minutters opstart. */
+  bookingUrl?: string;
 }
 
 export async function sendDripNeedHelpEmail({
@@ -159,6 +163,7 @@ export async function sendDripNeedHelpEmail({
   userName,
   userId,
   hasTimeEntries,
+  bookingUrl,
 }: DripNeedHelpParams) {
   const mb = await resolveMailBrand({ userId, email: to });
   const dashboardUrl = `${mb?.appUrl ?? appUrlEnv()}/dashboard`;
@@ -171,18 +176,24 @@ export async function sendDripNeedHelpEmail({
   const t = mailT("emailsDrip", locale, mb?.key);
   const emailHtml = await render(
     createElement(DripNeedHelpEmail, {
+      unsubscribeUrl: buildUnsubscribeUrl(userId, mb?.appUrl),
       mailBrand: mb,
       locale,
       userName,
       hasTimeEntries,
       dashboardUrl,
+      bookingUrl,
     }),
   );
 
-  const subject = t("needHelp.subject", { name: userName });
+  const emailType = bookingUrl ? "drip_trial_booking" : "drip_need_help";
+  const subject = t(
+    bookingUrl ? "needHelp.bookingSubject" : "needHelp.subject",
+    { name: userName },
+  );
 
   return withEmailLogging(
-    { emailType: "drip_need_help", to, subject, userId },
+    { emailType, to, subject, userId },
     async () => {
       const response = await resend.emails.send({
         from: mb?.from ?? PERSONAL_FROM_EMAIL,
@@ -199,7 +210,7 @@ export async function sendDripNeedHelpEmail({
 
       return response;
     },
-    { userId, emailType: "drip_need_help" },
+    { userId, emailType },
   );
 }
 
@@ -223,6 +234,7 @@ export async function sendDripExtensionTipsEmail({
   const t = mailT("emailsDrip", locale, mb?.key);
   const emailHtml = await render(
     createElement(DripExtensionTipsEmail, {
+      unsubscribeUrl: buildUnsubscribeUrl(userId, mb?.appUrl),
       mailBrand: mb,
       userName,
       dashboardUrl,
@@ -274,6 +286,7 @@ export async function sendDripAiFeaturesEmail({
   const t = mailT("emailsDrip", locale, mb?.key);
   const emailHtml = await render(
     createElement(DripAiFeaturesEmail, {
+      unsubscribeUrl: buildUnsubscribeUrl(userId, mb?.appUrl),
       mailBrand: mb,
       userName,
       dashboardUrl,
@@ -334,6 +347,7 @@ export async function sendDripFirstWeekStatsEmail({
   const t = mailT("emailsDrip", locale, mb?.key);
   const emailHtml = await render(
     createElement(DripFirstWeekStatsEmail, {
+      unsubscribeUrl: buildUnsubscribeUrl(userId, mb?.appUrl),
       mailBrand: mb,
       locale,
       userName,
@@ -393,6 +407,7 @@ export async function sendDripUpgradeReminderEmail({
   const t = mailT("emailsDrip", locale, mb?.key);
   const emailHtml = await render(
     createElement(DripUpgradeReminderEmail, {
+      unsubscribeUrl: buildUnsubscribeUrl(userId, mb?.appUrl),
       mailBrand: mb,
       locale,
       userName,
@@ -445,6 +460,7 @@ export async function sendDripKlippekortTipsEmail({
   const t = mailT("emailsDrip", locale, mb?.key);
   const emailHtml = await render(
     createElement(DripKlippekortTipsEmail, {
+      unsubscribeUrl: buildUnsubscribeUrl(userId, mb?.appUrl),
       mailBrand: mb,
       userName,
       dashboardUrl,
@@ -505,6 +521,7 @@ export async function sendDripWinBack30Email({
   const t = mailT("emailsDrip", locale, mb?.key);
   const emailHtml = await render(
     createElement(DripWinBack30Email, {
+      unsubscribeUrl: buildUnsubscribeUrl(userId, mb?.appUrl),
       currencyCode: demoCurrencyForEmail(to),
       mailBrand: mb,
       locale,
@@ -560,6 +577,7 @@ export async function sendDripWinBack60Email({
 
   const emailHtml = await render(
     createElement(DripWinBack60Email, {
+      unsubscribeUrl: buildUnsubscribeUrl(userId, mb?.appUrl),
       mailBrand: mb,
       userName,
       dashboardUrl,

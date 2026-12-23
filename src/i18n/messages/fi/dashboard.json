@@ -2,8 +2,6 @@
   "actionBar": {
     "overdueTasks": "{count, plural, one {# myöhässä oleva tehtävä} other {# myöhässä olevaa tehtävää}}",
     "needsAttention": "Vaatii huomiota",
-    "lowBalance": "{count, plural, one {# tuntipaketti, jonka saldo on alhainen} other {# tuntipakettia, joiden saldo on alhainen}}",
-    "lowBalanceSub": "Alhainen saldo",
     "expiring": "{count, plural, one {# tuntipaketti vanhenee pian} other {# tuntipakettia vanhenee pian}}",
     "expiringSub": "14 päivän sisällä",
     "unbilled": "{amount} laskuttamatta",
@@ -40,18 +38,11 @@
     "reportHint": "Löysitkö virheen? Käytä sovelluksen kohtaa \"Ilmoita virheestä tai puuttuvasta ominaisuudesta\"."
   },
   "trial": {
-    "step": {
-      "hasClient": "Luo ensimmäinen asiakkaasi",
-      "hasTimeEntry": "Kirjaa ensimmäinen tunti",
-      "hasKlippekort": "Luo tuntipaketti",
-      "hasInvoice": "Luo ensimmäinen laskusi"
-    },
     "daysLeft": "{count, plural, one {# päivä} other {# päivää}} jäljellä ilmaisesta kokeilujaksosta",
     "addPayment": "Lisää maksutapa",
     "gettingStarted": "Alkuun pääsy ({done}/{total})",
     "hide": "Piilota",
-    "progressLabel": "Alkuun pääsyn eteneminen",
-    "createAccount": "Luo tilisi"
+    "progressLabel": "Alkuun pääsyn eteneminen"
   },
   "widgets": {
     "atRisk": {
@@ -183,7 +174,6 @@
       "none": "Ei kirjattuja tunteja",
       "thisWeek": "Tämä viikko",
       "lastWeek": "Viime viikko",
-      "format": "hh:mm",
       "increase": "Kasvu",
       "decrease": "Lasku",
       "vsLastWeek": "viime viikkoon verrattuna"
@@ -337,7 +327,7 @@
     },
     "rounding": {
       "title": "Pyöristysbonus",
-      "inactive": "Pyöristys ei ole käytössä. Ansaitse lisää pyöristämällä tuntisi ylöspäin.",
+      "inactive": "Yhtäkään asiakasta ei laskuteta pyöristetyillä tunneilla. Asetus otetaan käyttöön asiakaskohtaisesti.",
       "enable": "Ota pyöristys käyttöön",
       "settings": "Asetukset",
       "thisMonth": "Tässä kuussa",
@@ -409,7 +399,6 @@
       "createInvoice": "Luo lasku",
       "invoices": "Laskut",
       "toSettle": "Tilitettävä ALV",
-      "percentOf": "25 % laskutetusta summasta {amount}",
       "nextDeadline": "Seuraava määräaika",
       "inDays": "({count, plural, one {# päivän} other {# päivän}} päästä)",
       "overdue": "(myöhässä)",

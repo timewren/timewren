@@ -143,7 +143,7 @@ export default function AdminUsersPage() {
   const bulkFlagMutation = trpc.admin.bulkFlagUsers.useMutation({
     onSuccess: (result) => {
       toast.success(t("list.bulk.flagged", { count: result.flagged }));
-      utils.admin.listUsers.invalidate();
+      void utils.admin.listUsers.invalidate();
       setSelectedIds(new Set());
     },
     onError: (error) => toast.error(error.message),
@@ -212,7 +212,7 @@ export default function AdminUsersPage() {
   };
 
   const handleBulkSuccess = () => {
-    utils.admin.listUsers.invalidate();
+    void utils.admin.listUsers.invalidate();
     setSelectedIds(new Set());
   };
 

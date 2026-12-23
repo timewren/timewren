@@ -3,13 +3,16 @@ import {
   afterStartApplied,
   afterStartConflict,
   afterStartRejected,
+  afterStateApplied,
   bindStopToSession,
   type CreateEntryInput,
   classifyError,
   nextRunnable,
+  type PausedTimer,
   type QueueItem,
   type QueueOp,
   type TimerStartPayload,
+  type TimerStatePayload,
 } from "./queue";
 
 /**
@@ -20,7 +23,8 @@ import {
  *  - start: `timerSync.sync` med `clientOpId` (atomisk guard: lander kun på en
  *    række der ikke kører; samme nøgle to gange = én effekt)
  *  - stop: `claimForStop` (version-predikat) → `time.create` med
- *    `clientEntryId` (unikt indeks) → `confirmStop` (version-predikat)
+ *    `clientEntryId` (unikt indeks) → `confirmStop` (claimets stop-id;
+ *    versionen, når svaret på claimet gik tabt)
  *  - oprettelse: `time.create` med `clientEntryId`
  * Læsningerne her afgør kun, HVILKEN atomisk skrivning vi forsøger.
  */
@@ -35,7 +39,16 @@ export interface ServerTimer {
   intentFrom: string | null;
   /** Rækkens aktuelle session (timer-sessioner); null på en ryddet række. */
   sessionId?: string | null;
+  lastSyncedFrom?: string | null;
 }
+
+/** En pause eller genoptagelse, som den sendes til `timerSync.sync`. */
+export type SyncStateInput = TimerStatePayload & {
+  elapsedSeconds: number;
+  sessionId: string;
+  isFreshStart: boolean;
+  isAdoption: boolean;
+};
 
 export type SyncStartResult =
   | {
@@ -52,12 +65,16 @@ export type SyncStartResult =
       reason?: string;
       version?: number;
       runningStartTime?: string | null;
+      paused?: PausedTimer;
     };
 
 export interface ReplayApi {
   syncStart(
     payload: TimerStartPayload & { clientOpId: string },
   ): Promise<SyncStartResult>;
+  syncState(
+    input: SyncStateInput,
+  ): Promise<{ success: boolean; version?: number; reason?: string }>;
   getTimerState(): Promise<ServerTimer>;
   /** Med `sessionId` lander claimet kun på netop den session (#1333). */
   claimForStop(
@@ -68,21 +85,39 @@ export interface ReplayApi {
     version?: number;
     reason?: string;
     sessionId?: string | null;
+    /** Claimets id (#1340). */
+    stopId?: string;
   }>;
   confirmStop(
     version: number,
     sessionId?: string,
+    stopId?: string,
+  ): Promise<{ success: boolean; version?: number; reason?: string }>;
+  /** Frigiv et claim på netop denne session. */
+  cancelStop(
+    version: number,
+    sessionId: string,
   ): Promise<{ success: boolean; version?: number; reason?: string }>;
   createEntry(entry: CreateEntryInput): Promise<unknown>;
 }
 
 export type ReplayOutcome =
   | { kind: "done"; version?: number; sessionId?: string }
-  | { kind: "start_conflict"; otherStart: number | null }
-  | { kind: "stopped_elsewhere" };
+  | {
+      kind: "start_conflict";
+      otherStart: number | null;
+      /** Sat, når det var en pause med ugemt tid, der afviste starten. */
+      paused?: PausedTimer;
+      version?: number;
+    }
+  | { kind: "stopped_elsewhere" }
+  | { kind: "state_superseded" };
 
 /** En forbigående tilstand på serveren — prøv igen senere. */
 export class RetryLaterError extends Error {}
+
+/** Som SERVER_AUTO_PAUSE_FROM i lib/timer/sessions (kun til serveren). */
+const SERVER_AUTO_PAUSE_FROM = "server_auto_pause";
 
 const SAME_START_TOLERANCE_MS = 1_000;
 
@@ -181,10 +216,10 @@ export interface ReplayHooks {
   /** Lige FØR claimForStop sendes — markér elementet (overlever tabt svar). */
   onClaiming?: () => void;
   /**
-   * Claimet er vores — gem versionen på elementet, og sessionens id, hvis
-   * elementet ikke selv havde det (#1333).
+   * Claimet er vores — gem versionen og stop-id'et på elementet, og sessionens
+   * id, hvis elementet ikke selv havde det (#1333, #1340).
    */
-  onClaimed?: (version: number, sessionId?: string) => void;
+  onClaimed?: (version: number, sessionId?: string, stopId?: string) => void;
 }
 
 function sameStart(
@@ -199,6 +234,18 @@ function sameStart(
   );
 }
 
+/** Gem og bekræft et stop, hvis claim har et server-udstedt id (#1340). */
+async function finishClaimedStop(
+  api: ReplayApi,
+  op: Extract<QueueOp, { kind: "timer.stop" }>,
+  version: number,
+  stopId: string,
+): Promise<ReplayOutcome> {
+  await api.createEntry({ ...op.entry, stopId });
+  await api.confirmStop(version, op.sessionId ?? undefined, stopId);
+  return { kind: "done" };
+}
+
 async function replayStop(
   queued: Extract<QueueOp, { kind: "timer.stop" }>,
   api: ReplayApi,
@@ -211,6 +258,12 @@ async function replayStop(
   if (!op.serverKnown) {
     await api.createEntry(op.entry);
     return { kind: "done" };
+  }
+
+  // Vi har claimets id (#1340): serveren afgør, om det stadig er rækkens
+  // aktuelle claim. Der er intet at gætte ud fra version eller starttid.
+  if (op.claimedVersion !== undefined && op.stopId) {
+    return finishClaimedStop(api, op, op.claimedVersion, op.stopId);
   }
 
   // Claimet er allerede vores (et tidligere forsøg døde efter claim): gør
@@ -251,11 +304,15 @@ async function replayStop(
     // forsøg, og id'et kun sessionen. En pauset A i 'stopping' kan være en
     // anden webfanes claim med gemmedialogen åben, så den overtages ikke på
     // id'et alene; den fanes stop (eller cron'ens parkering) afgør den (#1333).
+    // Kender vi versionen i det tabte claim, er rækken på versionen efter også
+    // vores: også pauset, og når fanens starttid ikke er serverens.
     if (
       op.claiming &&
       server.intent === "stopping" &&
       server.intentFrom === "web" &&
-      sameStart(server.startTime, op.serverStartTime) &&
+      (sameStart(server.startTime, op.serverStartTime) ||
+        (op.lostClaimVersion !== undefined &&
+          server.version === op.lostClaimVersion + 1)) &&
       !isOtherSession(server, op)
     ) {
       const bound = bindStopToSession(op, server.sessionId);
@@ -277,7 +334,14 @@ async function replayStop(
     }
     // Claimet ramte rækken, vi læste (versions-prædikat): dens id er vores.
     const bound = bindStopToSession(op, claim.sessionId ?? server.sessionId);
-    hooks.onClaimed?.(claim.version, bound.sessionId ?? undefined);
+    hooks.onClaimed?.(
+      claim.version,
+      bound.sessionId ?? undefined,
+      claim.stopId,
+    );
+    if (claim.stopId) {
+      return finishClaimedStop(api, bound, claim.version, claim.stopId);
+    }
     await api.createEntry(bound.entry);
     await confirmWithRetry(api, claim.version, bound.sessionId ?? undefined);
     return { kind: "done" };
@@ -324,9 +388,100 @@ async function replayStart(
   if (result.reason === "stale_start") {
     return { kind: "stopped_elsewhere" };
   }
+  // Serveren holder pauset, ugemt tid. Der kører ingen anden timer, så vores
+  // tid overlapper ikke og gemmes uklippet.
+  if (result.reason === "paused_session" && result.paused) {
+    return {
+      kind: "start_conflict",
+      otherStart: null,
+      paused: result.paused,
+      version: result.version,
+    };
+  }
   // stopping_in_progress m.fl.: et stop på en anden enhed er undervejs.
   throw new RetryLaterError(
     `Timerstart afvist midlertidigt (${result.reason ?? "ukendt"})`,
+  );
+}
+
+/**
+ * Har ingen anden ændret sessionen, siden vi så den? Heartbeats fra andre
+ * faner flytter kun versionen. Serverens egen auto-pause tæller ikke: den
+ * gætter ud fra sidste livstegn, og brugerens pause er den rigtige.
+ */
+function isUntouched(
+  server: ServerTimer,
+  op: Extract<QueueOp, { kind: "timer.state" }>,
+): boolean {
+  if (op.knownVersion !== null && server.version === op.knownVersion) {
+    return true;
+  }
+  if (server.isRunning) return sameStart(server.startTime, op.serverStartTime);
+  return (
+    server.lastSyncedFrom === SERVER_AUTO_PAUSE_FROM ||
+    (op.payload.isRunning && server.baseSeconds === op.payload.baseSeconds)
+  );
+}
+
+async function replayState(
+  op: Extract<QueueOp, { kind: "timer.state" }>,
+  api: ReplayApi,
+): Promise<ReplayOutcome> {
+  const { payload } = op;
+  const server = await api.getTimerState();
+  const sessionId =
+    op.sessionId ??
+    (sameStart(server.startTime, op.serverStartTime) ? server.sessionId : null);
+  if (!sessionId || server.sessionId !== sessionId) {
+    return { kind: "state_superseded" };
+  }
+  let released = false;
+  if (server.intent === "stopping") {
+    // Kun fanens eget ubesvarede claim (se `lostClaimVersion`) frigives;
+    // ellers er en anden klient ved at stoppe sessionen.
+    const own =
+      server.intentFrom === "web" &&
+      op.lostClaimVersion !== undefined &&
+      server.version === op.lostClaimVersion + 1;
+    if (!own) return { kind: "state_superseded" };
+    const cancel = await api.cancelStop(server.version, sessionId);
+    if (!cancel.success) {
+      if (cancel.reason === "already_saved") {
+        return { kind: "state_superseded" };
+      }
+      throw new RetryLaterError(
+        `Stoppet kunne ikke frigives (${cancel.reason ?? "ukendt"})`,
+      );
+    }
+    released = true;
+  }
+  // Et tidligere forsøg landede, men svaret gik tabt.
+  const landed =
+    !!server.isRunning === payload.isRunning &&
+    server.baseSeconds === payload.baseSeconds &&
+    (!payload.isRunning || sameStart(server.startTime, payload.startTime));
+  if (landed && !released) return { kind: "done", version: server.version };
+  if (!released && !isUntouched(server, op))
+    return { kind: "state_superseded" };
+
+  const result = await api.syncState({
+    ...payload,
+    elapsedSeconds: payload.baseSeconds,
+    sessionId,
+    // En kørende række overtages (også fra extensionen); en pauset genoptages.
+    isAdoption: payload.isRunning && !!server.isRunning,
+    isFreshStart: payload.isRunning && !server.isRunning,
+  });
+  if (result.success) return { kind: "done", version: result.version };
+  if (
+    result.reason === "session_mismatch" ||
+    result.reason === "stopping_in_progress"
+  ) {
+    return { kind: "state_superseded" };
+  }
+  // Rækken skiftede mellem læsning og skrivning: læs den igen næste gang.
+  throw new RetryLaterError(
+    `Timeren ændrede sig under afspilningen (${result.reason ?? "ukendt"})`,
   );
 }
 
@@ -341,6 +496,8 @@ export async function executeOp(
       return replayStart(op, api);
     case "timer.stop":
       return replayStop(op, api, hooks);
+    case "timer.state":
+      return replayState(op, api);
     case "time.create":
       // Markeret som afspilning: en aktivitet der er arkiveret eller ikke
       // længere tilladt imens, droppes på serveren i stedet for at give en
@@ -359,10 +516,12 @@ export interface QueueStoreLike {
 }
 
 export interface DrainEvent {
-  type: "start_conflict" | "stopped_elsewhere" | "failed";
+  type: "start_conflict" | "stopped_elsewhere" | "state_superseded" | "failed";
   item: QueueItem;
   otherStart?: number | null;
   droppedStops?: number;
+  paused?: PausedTimer;
+  version?: number;
 }
 
 export interface DrainResult {
@@ -426,15 +585,16 @@ export async function drainQueue(
       const itemApi = typeof api === "function" ? api(item) : api;
       const outcome = await executeOp(item, itemApi, {
         onClaiming: () => patchStop({ claiming: true }),
-        onClaimed: (version, sessionId) => {
+        onClaimed: (version, sessionId, stopId) => {
           const current = store.getItems().find((i) => i.opId === item.opId);
           patchStop(
             current?.kind === "timer.stop"
               ? {
                   ...bindStopToSession(current, sessionId),
                   claimedVersion: version,
+                  stopId,
                 }
-              : { claimedVersion: version },
+              : { claimedVersion: version, stopId },
           );
         },
       });
@@ -451,6 +611,11 @@ export async function drainQueue(
             ),
           );
           result.establishedSessions.push(item.payload.sessionStartTime);
+        } else if (
+          item.kind === "timer.state" &&
+          outcome.version !== undefined
+        ) {
+          store.setItems(afterStateApplied(remaining, item, outcome.version));
         } else {
           store.setItems(remaining);
         }
@@ -469,13 +634,18 @@ export async function drainQueue(
           item,
           otherStart: outcome.otherStart,
           droppedStops: resolved.droppedStops,
+          paused: outcome.paused,
+          version: outcome.version,
         });
+      } else if (outcome.kind === "state_superseded") {
+        store.setItems(remaining);
+        result.events.push({ type: "state_superseded", item });
       } else {
         // En start der allerede er gemt et andet sted: dens køede stop må
         // ikke gemme samme session igen.
         store.setItems(
           item.kind === "timer.start"
-            ? remaining.filter(
+            ? afterStartRejected(remaining, item).filter(
                 (i) =>
                   !(
                     i.kind === "timer.stop" &&

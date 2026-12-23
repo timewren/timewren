@@ -5,6 +5,7 @@ import { mk } from "@/components/marketing/mk";
 import { SEOPageLayout } from "@/components/marketing/SEOPageLayout";
 import { TimerPrMaanedBeregner } from "@/components/marketing/TimerPrMaanedBeregner";
 import { ToolUsageTracker } from "@/components/marketing/ToolUsageTracker";
+import { CALCULATOR_LINKS } from "@/lib/marketing/calculator-links";
 import { calculatorSchema } from "@/lib/marketing/calculator-schema";
 import {
   averageMonthlyHours,
@@ -31,6 +32,7 @@ export const metadata: Metadata = {
   description: DESCRIPTION,
   alternates: { canonical: "/arbejdstimer-pr-maaned" },
   openGraph: {
+    images: ["/opengraph-image"],
     title: TITLE,
     description: DESCRIPTION,
     url: "/arbejdstimer-pr-maaned",
@@ -141,6 +143,7 @@ export default function ArbejdstimerPrMaanedPage() {
           title: "Registrering af arbejdstid",
           description: "Check ind og ud, ferie og flex for virksomheder.",
         },
+        ...CALCULATOR_LINKS,
       ]}
       ctaTitle="Hold styr på dine faktiske timer"
       ctaSubtitle="Normtimerne siger, hvad du skal arbejde. TimeTrack viser, hvad du faktisk har arbejdet. Gratis at starte, og virksomheder får flex og overtid regnet ud."

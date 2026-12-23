@@ -1,4 +1,5 @@
 import type forms from "@/i18n/messages/da/forms.json";
+import { CALCULATOR_LINKS } from "./calculator-links";
 import type { Calculation } from "./seo-calculations";
 
 type CalculatorMessages = typeof forms.calculator;
@@ -27,6 +28,7 @@ type SeoTool = {
   example: string;
   faq: { question: string; answer: string }[];
   related: { href: string; title: string; description: string };
+  extraLinks?: { href: string; title: string; description: string }[];
   source?: { href: string; label: string };
 };
 
@@ -67,6 +69,7 @@ export const seoTools = {
       title: "Find månedens normtimer",
       description: "Se normtimer ved fuldtid og deltid.",
     },
+    extraLinks: CALCULATOR_LINKS,
   },
   holiday: {
     slug: "feriepenge-beregner",
@@ -144,6 +147,7 @@ export const seoTools = {
       title: "Arbejdstimer pr. måned",
       description: "Find normtimer med danske helligdage.",
     },
+    extraLinks: CALCULATOR_LINKS,
   },
   rounding: {
     slug: "afrunding-af-timer",

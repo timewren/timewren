@@ -70,10 +70,10 @@
       "disableFailed": "Automaattisten raporttien poisto käytöstä epäonnistui"
     },
     "taskUndo": {
-      "restored": "Tehtävä palautettu",
-      "restoreFailed": "Tehtävän palautus epäonnistui",
+      "restored": "Tehtävä luotu uudelleen",
+      "restoreFailed": "Tehtävän luominen uudelleen epäonnistui",
       "deleted": "Tehtävä poistettu",
-      "undo": "Kumoa"
+      "undo": "Luo uudelleen"
     },
     "timerSync": {
       "otherProject": "toinen projekti",

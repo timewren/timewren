@@ -29,6 +29,7 @@ export function LaunchOpenSourceEmail({
   return (
     <PersonalEmailLayout
       preview="For dig ændrer intet sig. Du beholder dine data, dine funktioner og din pris, og du får én måned gratis."
+      heading="Jeg åbner kildekoden til TimeTrack"
       showReplyCta={false}
       footerNote="Du modtager denne mail, fordi du er kunde på TimeTrack."
     >

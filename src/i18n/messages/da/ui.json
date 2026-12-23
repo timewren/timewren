@@ -87,6 +87,10 @@
     "retry": "Prøv igen",
     "loading": "Indlæser..."
   },
+  "loadFailed": {
+    "title": "Siden kunne ikke hentes",
+    "notDeleted": "Det betyder ikke, at noget er slettet."
+  },
   "empty": {
     "clients": {
       "title": "Ingen kunder endnu",
@@ -172,7 +176,11 @@
     "none": "Ingen kunder fundet",
     "frequent": "Ofte brugt",
     "all": "Alle kunder",
-    "entryCount": "{count} reg."
+    "entryCount": "{count} reg.",
+    "create": "Opret kunden “{name}”",
+    "createFailed": "Kunden kunne ikke oprettes",
+    "created": "Kunden “{name}” er oprettet",
+    "fieldValue": "Kunde: {value}"
   },
   "project": {
     "placeholder": "Vælg projekt",
@@ -182,7 +190,8 @@
     "recent": "Sidst brugt",
     "empty": "Ingen projekter fundet",
     "noClient": "Uden kunde",
-    "unknownClient": "Ukendt kunde"
+    "unknownClient": "Ukendt kunde",
+    "fieldValue": "Projekt: {value}"
   },
   "task": {
     "placeholder": "Vælg opgave",
@@ -194,6 +203,8 @@
     "other": "Andet",
     "noMatch": "Ingen opgaver fundet",
     "noActive": "Ingen aktive opgaver",
-    "showMoreBacklog": "Vis {count} flere backlog-opgaver"
-  }
+    "showMoreBacklog": "Vis {count} flere backlog-opgaver",
+    "fieldValue": "Opgave: {value}"
+  },
+  "clearSearch": "Ryd søgning"
 }

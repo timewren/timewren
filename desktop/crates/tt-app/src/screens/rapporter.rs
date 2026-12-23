@@ -318,18 +318,20 @@ impl RapporterScreen {
             return;
         };
         let report = d.report.clone();
-        self.ctx.fetch(
+        crate::gem::save(
+            &self.ctx,
             cx,
-            move |_| {
+            move |_, dir| {
                 export::write_unique(
-                    &export::export_dir(),
+                    dir,
                     &export::report_file_name(&report),
                     export::report_csv(&report).as_bytes(),
                 )
                 .map_err(|e| crate::backend::BackendError::Other(e.to_string()))
             },
             |this, res, _| match res {
-                Ok(p) => {
+                Ok(None) => {}
+                Ok(Some(p)) => {
                     this.notice = Some((
                         tf(
                             "rapporter.notice.csv_saved",

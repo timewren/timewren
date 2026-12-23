@@ -70,10 +70,10 @@
       "disableFailed": "自動レポートを無効にできませんでした"
     },
     "taskUndo": {
-      "restored": "タスクを元に戻しました",
-      "restoreFailed": "タスクを元に戻せませんでした",
+      "restored": "タスクをもう一度作成しました",
+      "restoreFailed": "タスクをもう一度作成できませんでした",
       "deleted": "タスクを削除しました",
-      "undo": "元に戻す"
+      "undo": "もう一度作成"
     },
     "timerSync": {
       "otherProject": "別のプロジェクト",

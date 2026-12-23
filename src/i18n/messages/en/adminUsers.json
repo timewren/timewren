@@ -128,7 +128,14 @@
     "days": "Number of days",
     "trialReasonPlaceholder": "E.g. customer support, feature request...",
     "extend": "+ Extend",
-    "shorten": "- Shorten"
+    "shorten": "- Shorten",
+    "discountSet": "Discount set to {percent}%",
+    "discountRemoved": "The discount has been removed",
+    "syncedSuffix": "(synced to Alunta)",
+    "syncFailedSuffix": "(Alunta sync failed, local only)",
+    "foundingRemoved": "Founding member status has been removed",
+    "manualUntil": "Manual subscription activated until {date}",
+    "manualForever": "Open-ended manual subscription activated"
   },
   "data": {
     "noteAdded": "Note added",
@@ -241,7 +248,17 @@
       "reasonPlaceholder": "E.g. spam domain, disposable email, etc.",
       "submit": "Ban domain"
     },
-    "cancel": "Cancel"
+    "cancel": "Cancel",
+    "roleChanged": "The user’s role has been changed to {role}",
+    "userFlagged": "The user is now flagged as suspicious",
+    "userUnflagged": "The user is no longer flagged",
+    "userDeleted": "User \"{name}\" has been deleted",
+    "userAnonymized": "User \"{name}\" has been deleted and anonymised in their teams",
+    "domainBanned": "Domain \"{domain}\" is now blocked",
+    "domainUnbanned": "Domain \"{domain}\" is no longer blocked",
+    "verificationSent": "Verification email sent to {email}",
+    "passwordResetSent": "Password reset email sent to {email}",
+    "emailVerified": "The user’s email has been verified manually"
   },
   "health": {
     "badgeTitle": "Health score: {score}/100 — {label}",
@@ -261,7 +278,14 @@
     "penaltyFlagged": "• Flagged user (−{n})",
     "penaltyBanned": "• Banned (−{n})",
     "penaltyPastDue": "• Overdue payment (−{n})",
-    "lowScore": "<strong>Low score</strong> — consider personal outreach: email, a support ticket or a demo offer."
+    "lowScore": "<strong>Low score</strong> — consider personal outreach: email, a support ticket or a demo offer.",
+    "bands": {
+      "excellent": "Excellent",
+      "healthy": "Healthy",
+      "atRisk": "At risk",
+      "weak": "Weak",
+      "critical": "Critical"
+    }
   },
   "integrations": {
     "configured": "Configured",
@@ -380,7 +404,8 @@
     "sending": "Sending...",
     "confirmSend": "Confirm send to {count}",
     "send": "{count, plural, one {Send to # user} other {Send to # users}}",
-    "result": "{sent} emails sent, {failed} failed out of {total} in total"
+    "result": "{sent} emails sent, {failed} failed out of {total} in total",
+    "skipped": "{count, plural, one {# user was skipped because they unsubscribed} other {# users were skipped because they unsubscribed}}"
   },
   "bulkRole": {
     "title": "Change role",
@@ -557,5 +582,24 @@
     "colDetails": "Details",
     "minutesBefore": "+{minutes} min before",
     "deleted": "(deleted)"
+  },
+  "timeline": {
+    "founding": "Founding member ({tier}) - {status}",
+    "subscriptionStarted": "Subscription started - {status}",
+    "trialEnds": "Trial ends",
+    "onboardingStarted": "Onboarding started",
+    "onboardingCompleted": "Onboarding completed",
+    "imported": "Data imported from {source}",
+    "firstClient": "First client created: {name}",
+    "firstProject": "First project created: {name}",
+    "firstTimeEntry": "First time entry",
+    "firstInvoice": "First invoice created: {number}",
+    "noNumber": "no number",
+    "twoFactor": "2FA enabled",
+    "passkey": "Passkey added",
+    "passkeyNamed": "Passkey added: {name}",
+    "calendar": "Calendar connected ({provider})",
+    "signup": "User created",
+    "flagged": "User flagged"
   }
 }

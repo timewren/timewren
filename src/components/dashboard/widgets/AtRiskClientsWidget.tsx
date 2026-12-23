@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
 import { InlineSpinner } from "@/components/ui/LoadingScreen";
 import { toIntlLocale } from "@/i18n/format-locale";
-import { formatCurrency } from "@/lib/format";
+import { formatCurrency, formatDecimalHours } from "@/lib/format";
 import { trpc } from "@/providers/trpc-provider";
 import { DashboardWidget } from "../DashboardWidget";
 
@@ -127,10 +127,9 @@ export function AtRiskClientsWidget() {
                   {client.activePrepaidHours > 0 && (
                     <span className="inline-flex items-center rounded-full bg-brand-100 dark:bg-tt-gran-lys px-2 py-0.5 text-xs font-medium text-brand-700 dark:text-brand-300">
                       {t("hoursLeft", {
-                        hours:
-                          client.activePrepaidHours % 1 === 0
-                            ? client.activePrepaidHours
-                            : client.activePrepaidHours.toFixed(1),
+                        hours: formatDecimalHours(client.activePrepaidHours, {
+                          decimals: 1,
+                        }),
                       })}
                     </span>
                   )}

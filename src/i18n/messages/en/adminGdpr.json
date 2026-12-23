@@ -1,0 +1,41 @@
+{
+  "sla": {
+    "breached": "SLA breached",
+    "daysLeft": "{days}d left",
+    "ok": "OK"
+  },
+  "alerts": {
+    "breachedCount": "{count} request(s) over 30 days old",
+    "breachedHint": "GDPR SLA breached. Act immediately",
+    "riskCount": "{count} request(s) over 25 days old",
+    "riskHint": "Approaching the GDPR deadline"
+  },
+  "filters": {
+    "allStatuses": "All statuses",
+    "pending": "Pending",
+    "processing": "Processing",
+    "ready": "Ready",
+    "downloaded": "Downloaded",
+    "expired": "Expired",
+    "failed": "Failed",
+    "onlyRisk": "SLA risk only"
+  },
+  "columns": {
+    "requested": "Requested",
+    "user": "User",
+    "type": "Type",
+    "status": "Status",
+    "sla": "SLA",
+    "actions": "Actions"
+  },
+  "empty": "No GDPR requests",
+  "daysAgo": "{days}d ago",
+  "fileSize": "{size} MB",
+  "fileReady": "ready",
+  "markHandled": "Mark handled",
+  "markedHandled": "Marked as handled",
+  "info": {
+    "title": "GDPR Art. 12",
+    "body": "Requests for data export or deletion must be answered within 30 days of receipt. This dashboard tracks the SLA and highlights at-risk and overdue requests in red."
+  }
+}

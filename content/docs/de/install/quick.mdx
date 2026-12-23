@@ -1,6 +1,7 @@
 ---
 title: "Installation mit einer Zeile"
-description: "TimeWren mit einem Befehl auf einem Linux-Server mit Docker installieren: Das Skript erzeugt Geheimnisse, startet den Stack und wartet, bis die App gesund ist."
+description: "TimeWren mit einem Befehl auf einem Linux-Server mit Docker installieren. Das Skript erzeugt die Schlüssel, startet und prüft die Dienste."
+updated: "2026-11-10"
 ---
 
 Wähle diese Methode, wenn du einen Server mit Docker hast und in wenigen Minuten eine laufende Instanz willst, ohne das Repository zu klonen. Das Skript lädt die Compose-Datei für ein Release herunter, erstellt eine `.env` mit frischen Zufallsgeheimnissen, startet den Stack und wartet, bis er gesund ist.
@@ -21,10 +22,10 @@ Das Skript installiert Docker nicht und ruft nie `sudo` auf. Fehlt Docker oder i
 ## Was das Skript macht
 
 1. Prüft, ob `docker` vorhanden ist, ob `docker compose` v2.24 oder neuer ist und ob der Daemon erreichbar ist.
-2. Wählt das Installationsverzeichnis (siehe unten) und lädt `docker-compose.yml` und `.env.example` von `https://raw.githubusercontent.com/timewren/timewren/<version>/` herunter, falls sie dort fehlen. Die Version wird in `.timewren-release` gespeichert.
+2. Wählt das Installationsverzeichnis (siehe unten) und lädt `docker-compose.yml` und `.env.example` von `https://raw.githubusercontent.com/timewren/timewren/v<version>/` herunter, falls sie dort fehlen. Die Version wird in `.timewren-release` gespeichert.
 3. Erstellt die `.env` aus `.env.example` mit neuen Zufallswerten (je 64 Hex-Zeichen) für `POSTGRES_PASSWORD`, `BETTER_AUTH_SECRET`, `ENCRYPTION_KEY` und `CRON_SECRET`. Die Datei erhält den Modus 600, und die Geheimnisse werden nie ausgegeben.
-4. Führt `docker compose pull` und `docker compose up -d` aus. In einem Quellcode-Checkout (das Verzeichnis enthält `Dockerfile` und `package.json`) führt es stattdessen `docker compose up -d --build` aus und baut das Image aus dem Checkout.
-5. Wartet, bis der Container `app` als gesund meldet, standardmäßig bis zu 900 Sekunden. Beendet sich der Container oder wird ungesund, gibt das Skript als nächsten Schritt `docker compose logs app` aus.
+4. Lädt die Images mit `docker compose pull`. In einem Quellcode-Checkout (das Verzeichnis enthält `Dockerfile` und `package.json`) führt es stattdessen `docker compose build` aus und baut das Image aus dem Checkout.
+5. Startet die Datenbank und die App, wartet, bis der Container `app` sich als gesund meldet, standardmäßig bis zu 900 Sekunden, und startet dann den Scheduler. Beendet sich der Container oder ist er nicht rechtzeitig gesund, gibt das Skript als nächsten Schritt `docker compose logs app` aus.
 
 Ist es fertig, öffne die URL, die du als `NEXT_PUBLIC_APP_URL` gesetzt hast, und lege dein Konto an. Das erste Konto wird zum Instanz-Admin. Migrationen laufen bei jedem Start der App.
 
@@ -42,14 +43,14 @@ curl -fsSL https://timewren.com/install.sh | bash -s -- --help
 | ------ | --------- |
 | `--url URL` | Öffentliche URL, unter der Nutzer die App öffnen. Muss mit `http://` oder `https://` beginnen, keine Zugangsdaten. Standard: `http://localhost:PORT`. |
 | `--port PORT` | Host-Port für die App (wird als `APP_PORT` geschrieben, Standard 3000). Ohne `--url` wird die URL zu `http://localhost:PORT`. |
-| `--version TAG` | Zu installierender GitHub-Release-Tag. Standard: das neueste Release. |
+| `--version VERSION` | Zu installierendes Release, mit oder ohne `v`: `1.2.3` oder `v1.2.3`. Standard: das neueste Release. |
 | `--dir PATH` | Installationsverzeichnis. Standard: das aktuelle Verzeichnis. |
 | `--with-caddy --domain HOST` | Automatisches HTTPS für `HOST` mit Caddy hinzufügen (siehe unten). |
 | `--no-start` | `.env` erstellen und anhalten, bevor der Stack gestartet wird. |
-| `--timeout SEC` | Wie lange auf eine gesunde App gewartet wird. Standard 900. |
+| `--timeout SEC` | Wie lange nach dem Laden der Images auf eine gesunde Datenbank und App gewartet wird. Standard 900. |
 | `-h`, `--help` | Einen kurzen Hilfetext ausgeben. |
 
-Das Skript liest außerdem diese Umgebungsvariablen als Standardwerte: `NEXT_PUBLIC_APP_URL`, `APP_PORT`, `TIMEWREN_VERSION`, `CADDY_DOMAIN` und `TIMEWREN_INSTALL_DIR`.
+Das Skript liest außerdem diese Umgebungsvariablen als Standardwerte: `NEXT_PUBLIC_APP_URL`, `APP_PORT`, `TIMEWREN_VERSION`, `CADDY_DOMAIN`, `TIMEWREN_INSTALL_DIR` und `COMPOSE_PROJECT_NAME`.
 
 Beispiel mit festgelegtem Release in einem eigenen Verzeichnis und eigener URL:
 
@@ -79,6 +80,16 @@ Ohne `--dir` wird alles in dem Verzeichnis angelegt, aus dem du den Befehl ausf�
 ## Erneut ausführen
 
 Das Skript lässt sich gefahrlos wiederholen. Existiert eine `.env`, bleibt sie unangetastet, sodass deine Geheimnisse erhalten bleiben, und der Stack wird einfach erneut geladen und gestartet. In diesem Fall werden `--url`, `--port` und `--version` ignoriert: Bearbeite stattdessen die `.env`. Es bricht mit einem Fehler ab, wenn eines der vier Geheimnisse in der bestehenden `.env` leer ist oder fehlt. Um Caddy mit einer bestehenden `.env` zu aktivieren, setze `CADDY_DOMAIN` und `COMPOSE_FILE` selbst, wie oben gezeigt.
+
+## Zwei Instanzen auf einem Server
+
+Der Name des Compose-Projekts, nicht das Verzeichnis, bestimmt, welche Container und Volumes verwendet werden. Hat der Server für das Projekt bereits eine TimeWren-Datenbank, bricht das Skript ab, bevor es etwas schreibt, und nennt den Ort der vorhandenen Instanz. Für eine zweite Instanz gibst du einen eigenen Projektnamen und Port an:
+
+```bash
+curl -fsSL https://timewren.com/install.sh | COMPOSE_PROJECT_NAME=second bash -s -- --dir /opt/second --port 3001
+```
+
+Der Name wird in der neuen `.env` gespeichert, sodass spätere `docker compose`-Befehle in diesem Verzeichnis die richtige Instanz treffen.
 
 ## Das Skript zuerst lesen
 

@@ -1,0 +1,198 @@
+/*
+ * Guides (timewren.com/guides). Bygger på site.css' farver og skrift
+ * (var(--text), var(--muted), var(--line), var(--band), var(--link)).
+ */
+
+.guide-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 2rem;
+  max-width: 46rem;
+}
+
+.guide-card {
+  border-top: 1px solid var(--line);
+  padding-top: 1.25rem;
+}
+
+.guide-card h3 {
+  font-size: 1.375rem;
+  margin: 0 0 0.5rem;
+}
+
+.guide-card p {
+  margin: 0;
+  color: var(--muted);
+}
+
+.guide-card .guide-card-meta {
+  margin-top: 0.5rem;
+  font-size: 0.9375rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.25rem;
+}
+
+.guide {
+  max-width: 46rem;
+  padding-block: 2.5rem 5rem;
+}
+
+.guide-crumbs {
+  font-size: 0.9375rem;
+  margin-bottom: 1.5rem;
+}
+
+.guide-head h1 {
+  font-size: clamp(2rem, 1.5rem + 2.2vw, 3rem);
+  line-height: 1.15;
+}
+
+.guide-head .lead {
+  margin-top: 1rem;
+}
+
+.guide-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.25rem;
+  margin: 1.25rem 0 0;
+  font-size: 0.9375rem;
+  color: var(--muted);
+}
+
+.guide-toc {
+  margin-top: 2rem;
+  padding: 1.25rem 1.5rem;
+  background: var(--band);
+  border-radius: 8px;
+}
+
+.guide-toc h2 {
+  font-size: 1rem;
+  margin: 0 0 0.5rem;
+}
+
+.guide-toc ol {
+  margin: 0;
+  padding-left: 1.25rem;
+}
+
+.guide-body a {
+  color: var(--link);
+  text-underline-offset: 0.2em;
+}
+
+.guide-toc li a {
+  display: inline-flex;
+  min-height: 32px;
+  align-items: center;
+}
+
+.guide-body {
+  margin-top: 2.5rem;
+  max-width: 42rem;
+  overflow-wrap: break-word;
+}
+
+.guide-body > * + * {
+  margin-top: 1.125rem;
+}
+
+.guide-body h2 {
+  font-size: 1.625rem;
+  margin-top: 2.75rem;
+  scroll-margin-top: 1.5rem;
+}
+
+.guide-body h3 {
+  font-size: 1.25rem;
+  margin-top: 2rem;
+}
+
+.guide-body ul,
+.guide-body ol {
+  padding-left: 1.5rem;
+}
+
+.guide-body li + li {
+  margin-top: 0.4rem;
+}
+
+.guide-body table {
+  display: block;
+  overflow-x: auto;
+  border-collapse: collapse;
+  font-size: 0.9375rem;
+  line-height: 1.45;
+}
+
+.guide-body th,
+.guide-body td {
+  border-bottom: 1px solid var(--line);
+  padding: 0.5rem 0.875rem 0.5rem 0;
+  text-align: left;
+  vertical-align: top;
+}
+
+.guide-body th {
+  font-weight: 600;
+}
+
+.guide-body pre {
+  overflow-x: auto;
+  padding: 1rem 1.25rem;
+  border-radius: 8px;
+  background: var(--code-bg);
+  color: var(--code-text);
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+
+.guide-body :not(pre) > code {
+  font-size: 0.9em;
+  background: var(--band);
+  padding: 0.1em 0.35em;
+  border-radius: 4px;
+}
+
+.guide-body blockquote {
+  margin-inline: 0;
+  padding-left: 1.25rem;
+  border-left: 3px solid var(--line);
+  color: var(--muted);
+}
+
+.guide-cta {
+  margin-top: 3.5rem;
+  padding: 1.75rem;
+  background: var(--band);
+  border-radius: 8px;
+  max-width: 42rem;
+}
+
+.guide-cta h2 {
+  font-size: 1.375rem;
+  margin: 0 0 0.75rem;
+}
+
+.guide-cta p {
+  margin: 0 0 1.25rem;
+}
+
+.guide-cta .guide-cta-note {
+  margin: 1.25rem 0 0;
+  font-size: 0.9375rem;
+  color: var(--muted);
+}
+
+.guide-related {
+  margin-top: 4rem;
+}
+
+.guide-related h2 {
+  font-size: 1.375rem;
+  margin-bottom: 1.25rem;
+}

@@ -11,21 +11,41 @@ Opdateringer er manuelle. Admin → Indstillinger → Instans tjekker som standa
 2. Læs release notes for at se, hvad der ændrer sig.
 3. Hent og genstart. Kommandoerne afhænger af, hvordan du har installeret.
 
-**Image-installation** ([installation med én linje](/da/docs/install/quick) eller [Docker Compose](/da/docs/install/docker-compose)): mappen er ikke en git-checkout, og `.env` kan låse `TIMEWREN_VERSION` (installationen med én linje skriver den altid). Sæt `NEW` til det release-tag, du vil have, og peg så `.env` på det, hent den udgivelses stackfiler og start:
+**Image-installation** ([installation med én linje](/da/docs/install/quick) eller [Docker Compose](/da/docs/install/docker-compose)): kør opgraderingsscriptet i mappen med `docker-compose.yml` og `.env`:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/timewren/timewren/main/scripts/upgrade.sh | bash
+```
+
+Det opgraderer til den seneste udgivelse. Vil du vælge en bestemt, så tilføj `-s -- --version 1.3.0` efter `bash`. Scriptet:
+
+- henter de nye stackfiler og images, før det ændrer noget,
+- tager en backup med `backup.sh` i `backups/`, så du kan springe trin 1 over med denne metode,
+- ændrer kun linjen `TIMEWREN_VERSION` i `.env`,
+- venter på appen, og hvis den nye version ikke starter, eller en migrering fejler, sætter det de gamle filer og den gamle version tilbage og starter dem. Er databasen allerede opgraderet, stopper det i stedet og henviser til [Rul tilbage](#rul-tilbage).
+
+Har du rettet i `docker-compose.yml`, stopper scriptet uden at ændre noget. Flyt dine rettelser til `docker-compose.override.yml`, eller brug `--keep-compose` for at beholde din fil. Andre valgmuligheder: `--dir`, `--backup-dir`, `--no-backup` og `--timeout`.
+
+De samme trin i hånden, efter en backup. Sæt `NEW` til udgivelsen uden `v`; Git-tagget i URL'en har et `v`, image-tagget i `.env` har ikke:
 
 ```bash
 NEW=1.3.0
-sed -i "s|^TIMEWREN_VERSION=.*|TIMEWREN_VERSION=$NEW|" .env
-grep -q '^TIMEWREN_VERSION=' .env || echo "TIMEWREN_VERSION=$NEW" >> .env
-if [ -f .timewren-release ]; then echo "$NEW" > .timewren-release; fi
-curl -fsSLO https://raw.githubusercontent.com/timewren/timewren/$NEW/docker-compose.yml
-curl -fsSL https://raw.githubusercontent.com/timewren/timewren/$NEW/.env.example -o .env.example
-if [ -f docker-compose.caddy.yml ]; then curl -fsSLO https://raw.githubusercontent.com/timewren/timewren/$NEW/docker-compose.caddy.yml; fi
-docker compose pull
-docker compose up -d
+(
+  set -e
+  url=https://raw.githubusercontent.com/timewren/timewren/v$NEW
+  set -- docker-compose.yml .env.example
+  if [ -f docker-compose.caddy.yml ]; then set -- "$@" docker-compose.caddy.yml; fi
+  for f in "$@"; do curl -fsSL "$url/$f" -o "$f.new"; done
+  TIMEWREN_VERSION=$NEW docker compose pull
+  for f in "$@"; do mv "$f.new" "$f"; done
+  if [ -f .timewren-release ]; then echo "$NEW" > .timewren-release; fi
+  grep -q '^TIMEWREN_VERSION=' .env || echo "TIMEWREN_VERSION=$NEW" >> .env
+  sed -i "s|^TIMEWREN_VERSION=.*|TIMEWREN_VERSION=$NEW|" .env
+  docker compose up -d
+)
 ```
 
-På macOS bruger du `sed -i ''` i stedet for `sed -i`. Sammenlign bagefter `.env.example` med din `.env` for at se nye variabler; selve din `.env` røres ikke. Kører du bevidst tagget `latest` uden en `TIMEWREN_VERSION`-linje, er `docker compose pull && docker compose up -d` nok.
+Filer og images hentes først, og `.env` ændres til sidst, så en forkert skrevet version ændrer ingenting. På macOS bruger du `sed -i ''` i stedet for `sed -i`. Sammenlign bagefter `.env.example` med din `.env` for at se nye variabler. Kører du bevidst tagget `latest` uden en `TIMEWREN_VERSION`-linje, er `docker compose pull && docker compose up -d` nok.
 
 **Kildekode-checkout** ([fra kildekode](/da/docs/install/from-source)): opdatér koden og byg imaget igen:
 
@@ -43,7 +63,7 @@ docker compose ps
 docker compose logs app
 ```
 
-Kig efter de migreringslinjer, der er beskrevet nedenfor. `curl -i http://127.0.0.1:3000/api/health` viser kun, at appen kører. Appen starter også efter en fejlet migrering, så et sundt svar er ikke et bevis på, at opdateringen lykkedes.
+Kig efter de migreringslinjer, der er beskrevet nedenfor. Compose-filen sætter `MIGRATION_FAILURE=stop`, så appen kører kun, når migreringerne er lykkedes. `curl -i http://127.0.0.1:3000/api/health` skal så svare 200. Med `MIGRATION_FAILURE=continue` starter appen også efter en fejlet migrering, men så kan adressen svare 503 med `"schema": { "status": "behind" }`.
 
 Compose genopretter de containere, hvis image eller konfiguration er ændret. Databasecontaineren lades normalt i fred, og det gør dens volumen altid.
 
@@ -59,6 +79,29 @@ docker compose pull && docker compose up -d
 ```
 
 Brug en fuld `X.Y.Z`-version eller `X.Y` for den nyeste patch-release i den serie. Imaget ligger også på Docker Hub som `mahoje/timewren` og udgives til `linux/amd64` og `linux/arm64`. Har du allerede en `TIMEWREN_VERSION`-linje i `.env`, så ret den i stedet for at tilføje en til.
+
+## Opgrader selve PostgreSQL
+
+En ny hovedversion af PostgreSQL kan ikke læse den gamles datafiler, og containeren `db` stopper så med en fejl om, at databasen skal opgraderes. Skift ikke hovedversionen af `postgres`-imaget i `docker-compose.yml` på egen hånd. Når en TimeWren-udgivelse ændrer den, står det i release notes, og databasen flyttes via en backup:
+
+1. Tag en backup, mens den gamle version kører, stop stacken, og kopiér datavolumen, før du fjerner den:
+
+   ```bash
+   scripts/backup.sh
+   docker compose down
+   docker run --rm -v timetrack_db-data:/from:ro -v timetrack_db-data-old:/to alpine cp -a /from/. /to/
+   docker volume rm timetrack_db-data
+   ```
+
+2. Skift PostgreSQL-version, enten ved at opgradere stackfilerne eller i en override-fil, og gendan i den nye, tomme database:
+
+   ```bash
+   scripts/restore.sh --force backups/timetrack-20260101-030000
+   ```
+
+3. Når alt virker, fjerner du kopien med `docker volume rm timetrack_db-data-old`.
+
+Har du sat `COMPOSE_PROJECT_NAME`, så brug det navn i stedet for `timetrack` i volumennavnene.
 
 ## Hvad der sker med databasen
 
@@ -80,22 +123,24 @@ docker compose logs app
 
 De ventende migreringer kører i én transaktion, så en fejlet migrering bliver ikke registreret. Scriptet kører også idempotente skemarettelser (`ADD COLUMN IF NOT EXISTS` og lignende) før migreringerne, og de committes separat. Skemaet kan derfor afvige en smule fra den forrige version, selv når migreringen fejlede. Kun backuppen garanterer den præcise tidligere tilstand.
 
-Appen starter stadig bagefter og kører den nye kode mod det gamle skema. Sider, der bruger nye kolonner eller tabeller, kan fejle, indtil du har rettet det. Er `ADMIN_DISCORD_WEBHOOK_URL` sat, sendes en alarm til Discord, ellers er loggen det eneste spor. Tjek loggen efter hver opdatering.
+Med `MIGRATION_FAILURE=stop`, som Compose-filen og de andre medfølgende skabeloner sætter, starter appen ikke. `docker compose up -d` slutter med en fejl, containeren genstarter og prøver igen, og loggen fortæller, hvad du kan gøre. Med `MIGRATION_FAILURE=continue`, eller når en ældre Compose-fil ikke sætter variablen, starter appen alligevel på det gamle skema, og sider eller login kan fejle. Vælger du `continue`, så sæt også `HEALTH_SCHEMA_CHECK=off` i `.env`: ellers kan health-tjekket melde det gamle skema som en fejl, og `cron` venter på en sund app. Er `ADMIN_DISCORD_WEBHOOK_URL` sat, sendes en alarm til Discord, ellers er loggen det eneste spor. Når health-tjekket melder det, svarer `/api/health` 503 med `schema` sat til `behind`, indtil migreringen er kørt. Docker viser derfor containeren som `unhealthy`, og Kubernetes og Docker Swarm lader den forrige version køre videre under en rullende opdatering.
 
 Du kommer videre på en af disse måder:
 
 - Ret årsagen, og prøv igen. Ofte er det diskplads eller en databasebruger uden rettigheder. Kør derefter `docker compose restart app`, så prøves migreringerne igen ved næste start.
-- Gå tilbage til den forrige version med den backup, du tog i trin 1.
+- Gå tilbage til den forrige version. Den fejlede migrering blev rullet tilbage, så det er nok at sætte `TIMEWREN_VERSION` i `.env` til den version, du kørte før, og køre `docker compose up -d`. Du behøver ikke gendanne noget.
 
 ### Rul tilbage
 
-Rul ikke kun koden tilbage efter en vellykket migrering. Den ældre kode kender ikke det nye skema, og intet ruller migreringer tilbage. Gendan databasen fra backuppen, og start derefter den forrige version:
+Rul ikke kun koden tilbage efter en vellykket migrering. Den ældre kode kender ikke det nye skema, og intet ruller migreringer tilbage. Gendan backuppen fra før opgraderingen, og start derefter den forrige version. Alt, der er indtastet efter backuppen, går tabt.
+
+Når du har [backupscriptsene](/da/docs/operations/backup-restore#scripts):
 
 ```bash
-docker compose stop app cron
+scripts/restore.sh --force --skip-start backups/timetrack-20260101-030000
 ```
 
-Gendan dumpet som beskrevet i [Backup og gendannelse](/da/docs/operations/backup-restore), sæt derefter `TIMEWREN_VERSION` i `.env` til den forrige version, og start igen:
+`--force` er nødvendig, fordi lagervolumen allerede har filer. Den nuværende database udskiftes som helhed og gemmes under et andet navn. Vil du gøre det i hånden, så se [Backup og gendannelse](/da/docs/operations/backup-restore#gendannelse). Sæt derefter `TIMEWREN_VERSION` i `.env` til den forrige version, og start igen:
 
 ```bash
 docker compose up -d
@@ -103,6 +148,6 @@ docker compose up -d
 
 Bygger du selv, kører du i stedet `git checkout PREVIOUS_TAG_OR_COMMIT` og `docker compose up -d --build`.
 
-> **Advarsel:** Meget gamle installationer, hvor kolonnen `user.id` har typen `uuid`, nulstilles af migreringsscriptet: Alle tabeller slettes og oprettes igen. En backup før opdatering af sådan en installation er ikke valgfri.
+> **Bemærk:** Meget gamle installationer, hvor kolonnen `user.id` har typen `uuid`, kan ikke opgraderes. Migreringsscriptet stopper med `Cannot migrate a legacy database with a UUID "user".id` og rører ikke dine data.
 
 Bliver en migrering ved med at fejle, så rapportér det som et issue på [GitHub](https://github.com/timewren/timewren) med linjerne fra `docker compose logs app`.

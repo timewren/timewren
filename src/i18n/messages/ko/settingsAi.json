@@ -2,12 +2,12 @@
   "presets": {
     "openai": {
       "label": "OpenAI",
-      "description": "GPT-4o, GPT-4o-mini 및 기타 OpenAI 모델",
+      "description": "OpenAI 모델",
       "note": "platform.openai.com/api-keys에서 API 키를 만드세요"
     },
     "anthropic": {
       "label": "Anthropic",
-      "description": "OpenAI SDK를 통한 Claude Sonnet, Opus, Haiku",
+      "description": "Claude Sonnet, Opus, Haiku",
       "note": "console.anthropic.com/settings/keys에서 API 키를 만드세요"
     },
     "ordbogen": {
@@ -75,7 +75,7 @@
   "enableHint": "AI 기능을 사용하려면 아래에서 AI 제공업체를 선택하고 본인의 API 키를 입력하세요.",
   "providerTitle": "AI 제공업체",
   "providerSub": "AI 기능을 구동할 방식을 선택하세요. 시스템 AI 또는 직접 준비한 AI를 쓸 수 있어요",
-  "providerIntro": "AI 제공업체를 선택하고 본인의 API 키를 입력해 AI 기능을 켜세요. {brand}는 많은 제공업체와 호환되는 OpenAI SDK 형식을 사용해요.",
+  "providerIntro": "AI 제공업체를 선택하고 본인의 API 키를 입력해 AI 기능을 켜세요.",
   "apiKey": "API 키",
   "configured": "(설정됨)",
   "keyPlaceholder": "API 키",
@@ -89,7 +89,6 @@
   "urlPlaceholderPreset": "프리셋에서 자동 입력됨",
   "urlHelp": "API의 기본 URL이에요. OpenAI 기본 엔드포인트를 쓰려면 비워 두세요.",
   "model": "모델",
-  "modelPlaceholderOpenai": "gpt-4o-mini (기본값)",
   "modelPlaceholderOther": "모델 이름",
   "modelHelp": "모델을 지정하세요. 비워 두면 기본값을 사용해요",
   "testConnection": "연결 테스트",
@@ -102,7 +101,7 @@
     "odin2": "계정의 API 섹션으로 이동하세요",
     "odin3": "새 API 키를 만드세요",
     "odin4": "위의 “OdinCore (Ordbogen)”에 키를 붙여넣으세요",
-    "openaiDesc": "GPT-4o-mini는 빠르고 저렴해서 작업 분석에 잘 맞아요.",
+    "openaiDesc": "OpenAI의 소형 모델은 빠르고 저렴해서 작업 분석에 잘 맞아요.",
     "openai1": "platform.openai.com에 접속해 로그인하세요",
     "openai2": "설정에서 “API keys”로 이동하세요",
     "openai3": "“Create new secret key”를 클릭하세요",
@@ -133,5 +132,5 @@
   "to": "~",
   "hoursHelp": "AI는 이 시간을 바탕으로 작업에 가장 알맞은 시간을 제안해요",
   "privacyTitle": "개인정보 및 보안",
-  "privacyText": "이메일은 작업이 만들어진 직후 처리되고 삭제돼요. 완성된 작업만 보관하고 원본 이메일은 보관하지 않아요. AI 처리는 엄격한 데이터 처리 기준에 따라 OpenAI를 통해 이루어져요."
+  "privacyText": "동기화한 이메일은 작업을 만든 뒤에도 제목, 보낸 사람, 받는 사람, 본문, 첨부 파일 또는 첨부 정보와 함께 저장돼요. 전달한 이메일은 작업이 돼요. 이메일 본문 또는 AI가 다듬은 내용이 작업 설명으로 저장되고, 10MB 이하의 첨부 파일은 작업에 저장돼요. AI 로그에는 제목, 보낸 사람, 작업 제목, 모델의 답변, AI에게 해석을 맡긴 텍스트의 일부 등이 남아요. AI를 사용하면 기능에 따라 다음 정보가 조직에서 선택한 제공업체, 본인 키 또는 서버의 제공업체로 전송돼요: 이메일(제목, 본문, 보낸 사람, 받은 시간), 작업 제목, 설명, 우선순위, 마감일, 예상 시간, 완료한 작업의 평균 소요 시간, 직접 입력한 텍스트, 캘린더 제목과 시간, 활동 기록의 프로그램 이름과 창 제목, 고객과 프로젝트의 이름 및 ID, 고객의 이메일 도메인. 보낸 사람을 고객과 연결할 때는 최대 50명 고객의 이메일 도메인과 회사명이 전송돼요."
 }

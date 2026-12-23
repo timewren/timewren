@@ -13,18 +13,20 @@ Choose this method if you want to see and control every step, or already manage 
 
 ## Install
 
-1. Create a directory and download the Compose file and the environment template.
+1. Create a directory and download the Compose file and the environment template of the latest release.
 
    ```bash
    mkdir timewren && cd timewren
-   curl -fsSLO https://raw.githubusercontent.com/timewren/timewren/main/docker-compose.yml
-   curl -fsSLO https://raw.githubusercontent.com/timewren/timewren/main/.env.example
+   VERSION=$(curl -fsSL https://api.github.com/repos/timewren/timewren/releases/latest | sed -n 's/.*"tag_name": *"v\([^"]*\)".*/\1/p')
+   curl -fsSLO https://raw.githubusercontent.com/timewren/timewren/v$VERSION/docker-compose.yml
+   curl -fsSLO https://raw.githubusercontent.com/timewren/timewren/v$VERSION/.env.example
    ```
 
-2. Create `.env` and fill the four required secrets with random values.
+2. Create `.env`, pin the release and fill the four required secrets with random values.
 
    ```bash
    cp .env.example .env
+   echo "TIMEWREN_VERSION=$VERSION" >> .env
    for v in POSTGRES_PASSWORD BETTER_AUTH_SECRET ENCRYPTION_KEY CRON_SECRET; do
      sed -i "s|^$v=.*|$v=$(openssl rand -hex 32)|" .env
    done
@@ -65,13 +67,13 @@ For all variables, see [Environment variables](/docs/configuration/environment).
 
 ## Pin a version
 
-By default the image tag is `latest`. To control upgrades, pin a release in `.env`:
+The steps above pin the release you installed, so it only changes when you upgrade. Without the line, the image tag is `latest`:
 
 ```dotenv
 TIMEWREN_VERSION=1.2.3
 ```
 
-Then `docker compose pull && docker compose up -d` applies it. Both `app` and `cron` use the same tag.
+To change the version, follow [Upgrading](/docs/operations/upgrading), which also updates the Compose file. Both `app` and `cron` use the same tag.
 
 ## Optional: Valkey
 
@@ -90,7 +92,8 @@ Then run `docker compose up -d`. You can also start it for one run with `docker 
 The repository ships an overlay that adds a Caddy reverse proxy on ports 80 and 443. Point a DNS record at the server, open TCP 80 and 443, and download the overlay:
 
 ```bash
-curl -fsSLO https://raw.githubusercontent.com/timewren/timewren/main/docker-compose.caddy.yml
+VERSION=$(sed -n 's/^TIMEWREN_VERSION=//p' .env)
+curl -fsSLO https://raw.githubusercontent.com/timewren/timewren/${VERSION:+v}${VERSION:-main}/docker-compose.caddy.yml
 ```
 
 Add to `.env`:

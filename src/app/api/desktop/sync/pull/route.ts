@@ -9,7 +9,9 @@ import {
   deviceAuthErrorResponse,
 } from "@/lib/desktop-auth";
 import { resolveDesktopOrgId } from "@/lib/desktop-org";
+import { desktopSyncCursor } from "@/lib/desktop-sync-cursor";
 import { readDesktopEntities } from "@/lib/desktop-sync-read";
+import { captureUnexpectedError } from "@/lib/utils/sentry";
 
 /**
  * GET /api/desktop/sync/pull?since=2026-05-23T12:00:00Z
@@ -21,7 +23,7 @@ import { readDesktopEntities } from "@/lib/desktop-sync-read";
  *
  * Returns: {
  *   entities: [{ type, action, data }],
- *   serverTime: "..."
+ *   serverTime: "..." // send back as `since`; a minute before this read began
  * }
  */
 export async function GET(request: NextRequest) {
@@ -58,16 +60,18 @@ export async function GET(request: NextRequest) {
         { status: 403 },
       );
     }
+    const readStartedAt = new Date();
     const entities = await readDesktopEntities(userId, orgId, sinceDate);
 
     return NextResponse.json({
       entities,
-      serverTime: new Date().toISOString(),
+      serverTime: desktopSyncCursor(readStartedAt),
     });
   } catch (error) {
     const authResponse = deviceAuthErrorResponse(error);
     if (authResponse) return authResponse;
     console.error("[Desktop Sync Pull] Error:", error);
+    captureUnexpectedError(error, { route: "/api/desktop/sync/pull" });
     return NextResponse.json({ error: "Sync pull failed" }, { status: 500 });
   }
 }

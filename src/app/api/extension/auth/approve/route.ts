@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { tr } from "@/i18n/server-text";
 import { auth } from "@/lib/auth";
 import { resolvePrimaryOrgId } from "@/lib/auth/active-org";
+import { refuseForeignOrigin } from "@/lib/auth/request-origin";
 import { db } from "@/lib/db";
 import { extensionTokens } from "@/lib/db/schema";
 import {
@@ -26,6 +27,9 @@ import { hashToken } from "@/lib/security/token-hash";
  * Returns: { token: string, defaultOrgId: string | null }
  */
 export async function POST(request: Request) {
+  const refused = await refuseForeignOrigin(request);
+  if (refused) return refused;
+
   // Rate limit: 10 approvals per minute per IP.
   const ip = getClientIp(request);
   if (!(await checkRateLimit(`ext-auth-approve:${ip}`, 10, 60_000))) {

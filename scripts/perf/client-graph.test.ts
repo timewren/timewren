@@ -2,6 +2,8 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
+  APP_ROUTES,
+  CATALOG_MODULES,
   clientGraph,
   findViolations,
   isClientBoundary,
@@ -71,8 +73,8 @@ describe("marketing client graph (#1293)", () => {
         : readFileSync(f, "utf8");
     const violations = findViolations({ probe: [probe] }, { readFile });
     const files = violations.map((v) => v.file);
-    expect(files).toContain("src/i18n/catalogs/serverSync.ts");
-    expect(files).toContain("src/i18n/messages/da/enterpriseReports.json");
+    expect(files).toContain("src/i18n/shared-text.ts");
+    expect(files).toContain("src/i18n/sync-text.ts");
   });
 
   it("keeps every catalog out of the marketing pages and the global client code", () => {
@@ -85,5 +87,47 @@ describe("marketing client graph (#1293)", () => {
       "utf8",
     );
     expect(staticImports(code)).toEqual([]);
+  });
+});
+
+describe("app, portal and form pages", () => {
+  const options = { forbidden: CATALOG_MODULES };
+
+  it("get the text helpers, but none of their catalogs", () => {
+    const files = [...clientGraph(APP_ROUTES["app /dashboard"]).keys()].map(
+      rel,
+    );
+    expect(files).toContain("src/i18n/text-catalogs/browser.ts");
+    expect(files).not.toContain("src/i18n/text-catalogs/server.ts");
+    expect(findViolations(APP_ROUTES, options)).toEqual([]);
+  });
+
+  it("fail when plan-gate imports a full catalog again", () => {
+    const planGate = join(root, "src/lib/billing/plan-gate.ts");
+    const readFile = (f: string) =>
+      f === planGate
+        ? `import labels from "@/i18n/catalogs/sharedLabels";\n${readFileSync(f, "utf8")}`
+        : readFileSync(f, "utf8");
+    const violations = findViolations(
+      { dashboard: APP_ROUTES["app /dashboard"] },
+      { ...options, readFile },
+    );
+    expect(violations.map((v) => v.file)).toEqual(
+      expect.arrayContaining([
+        "src/i18n/catalogs/sharedLabels.ts",
+        "src/i18n/messages/tr/sharedLabels.json",
+      ]),
+    );
+  });
+
+  it("use the server's catalogs outside the browser", () => {
+    const seen: string[] = [];
+    clientGraph(["src/i18n/shared-text.ts"], {
+      readFile: (f) => {
+        seen.push(rel(f));
+        return readFileSync(f, "utf8");
+      },
+    });
+    expect(seen).toContain("src/i18n/text-catalogs/server.ts");
   });
 });

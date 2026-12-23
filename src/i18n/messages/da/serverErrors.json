@@ -41,6 +41,7 @@
     "chooseOnePrepaidOrNone": "Vælg enten et klippekort eller intet klippekort",
     "taskNotFound": "Task not found",
     "entryExists": "Tidsposten findes allerede",
+    "stopSuperseded": "Et andet stop af timeren er i gang og gemmer tiden",
     "prepaidNotFound": "Klippekort ikke fundet",
     "prepaidOtherClient": "Klippekortet tilhører en anden kunde end tidspostens kunde",
     "onInvoiceUnmark": "{count, plural, one {# af de valgte tidsposter står på en faktura. Kreditér fakturaen, eller fjern posterne fra fakturakladden, før markeringen fjernes.} other {# af de valgte tidsposter står på en faktura. Kreditér fakturaen, eller fjern posterne fra fakturakladden, før markeringen fjernes.}}",
@@ -48,7 +49,8 @@
     "importInvalidDate": "Ugyldig dato: \"{date}\"",
     "importNoProjectOrClient": "Kunne ikke finde projekt \"{project}\" eller kunde \"{client}\"",
     "activityTypeArchived": "Aktiviteten er arkiveret og kan ikke vælges",
-    "activityTypeNotAllowed": "Aktiviteten kan ikke bruges på dette projekt"
+    "activityTypeNotAllowed": "Aktiviteten kan ikke bruges på dette projekt",
+    "hoursExceedSpan": "Tidsrummet er for kort til {hours} timer. Ret timetallet samtidig, eller vælg et længere tidsrum."
   },
   "resourcePlan": {
     "needsOrg": "Ressourceplanen kræver en organisation",
@@ -194,7 +196,8 @@
   "emailIntegration": {
     "imapPasswordRequired": "IMAP password is required",
     "cannotDecrypt": "Stored password could not be decrypted. Please re-enter your IMAP password.",
-    "connectionFailed": "IMAP connection failed: {message}"
+    "connectionFailed": "IMAP connection failed: {message}",
+    "hostBlocked": "IMAP-serveren peger på en intern adresse og kan ikke bruges."
   },
   "emailTasks": {
     "taskNotFound": "Opgave ikke fundet",
@@ -206,7 +209,6 @@
     "invalidToken": "Ugyldig token",
     "tooManyAttempts": "For mange forsøg. Prøv igen om {seconds} sekunder.",
     "sessionExpired": "Sessionen er udløbet eller tilbagekaldt. Log ind igen.",
-    "tokenExpired": "Token udløbet",
     "tokenNotFound": "Token ikke fundet",
     "timerChangedElsewhere": "Timeren er ændret fra en anden enhed — prøv igen",
     "datesFormat": "Datoer skal være YYYY-MM-DD",
@@ -238,6 +240,8 @@
     "timerRunningAnyOther": "Der kører allerede en timer på en anden enhed. Stop den først."
   },
   "integrations": {
+    "creditNoteNotExportable": "Kreditnotaer kan ikke eksporteres. Opret kreditnotaen direkte i regnskabsprogrammet.",
+    "earlierDraftDiffers": "Et tidligere forsøg har måske lavet en kladde i {provider}, som ikke passer til fakturaen. Slet kladden i {provider}, og eksportér igen.",
     "dinero": {
       "expired": "Dinero forbindelse udløbet. Forbind venligst igen i Indstillinger.",
       "notConnectedShort": "Dinero ikke forbundet",
@@ -266,7 +270,10 @@
       "invoiceWithoutId": "Billy returnerede en faktura uden ID: {json}",
       "invoiceExported": "Faktura eksporteret til Billy",
       "exportFailed": "Kunne ikke eksportere til Billy: {message}",
-      "invoiceNotExported": "Faktura er ikke eksporteret til Billy"
+      "invoiceNotExported": "Faktura er ikke eksporteret til Billy",
+      "noContactPerson": "Billy har ingen kontaktperson med kundens e-mail, så fakturaen kan ikke sendes derfra. Tilføj kontaktpersonen på kunden i Billy, og prøv igen, eller send fakturaen fra TimeTrack. Intet er oprettet i Billy.",
+      "emailSubject": "Faktura {number}",
+      "emailBody": "Hej\n\nHer er faktura {number}."
     },
     "unknownErrorOccurred": "Ukendt fejl opstod",
     "invoiceMissingClient": "Faktura mangler kunde",
@@ -304,7 +311,11 @@
     "creditNoteNotes": "Kreditnota til faktura {number} af {date}",
     "draftOnlyAddLines": "Kan kun tilføje linjer til kladde-fakturaer",
     "timeEntryNotFound": "Tidspost ikke fundet",
+    "timeEntryChanged": "En tidspost er ændret, mens fakturaen blev lavet. Prøv igen.",
     "lineNotFound": "Fakturalinje ikke fundet",
+    "lineAmountCalculated": "Beløbet på en fakturalinje er antal × pris. Ret antal eller pris i stedet.",
+    "lineNumberInvalid": "Antal og pris på en fakturalinje skal være tal.",
+    "amountFromLines": "Fakturaens beløb er summen af linjerne. Ret linjerne i stedet.",
     "draftOnlyEditLines": "Kan kun redigere linjer på kladde-fakturaer",
     "draftOnlyDeleteLines": "Kan kun slette linjer på kladde-fakturaer",
     "draftOnlyReorder": "Kan kun ændre rækkefølge på kladde-fakturaer",
@@ -312,8 +323,9 @@
     "recipientChanged": "Modtagerens mailadresse er ændret. Åbn bekræftelsen igen.",
     "clientHasNoEmail": "Kunden har ingen email-adresse",
     "exportInProgress": "Fakturaen eksporteres allerede. Prøv igen om lidt.",
+    "exportQueueBusy": "Der er mange fakturaer i kø til regnskabsprogrammet lige nu. Prøv igen om lidt.",
     "providerEmailUncertain": "Vi kunne ikke bekræfte, at regnskabsprogrammet sendte fakturaen. Tjek mailstatus i Billy eller Dinero, og markér resultatet på fakturasiden, før du sender den igen.",
-    "providerZeroVat": "Fakturaen har omvendt betalingspligt eller eksport (0 % moms), men Billy og Dinero lægger moms på efter produktets momssats. Send fakturaen fra TimeTrack, eller opret den som kladde i regnskabsprogrammet og tjek momsen dér, før du sender.",
+    "providerVat": "Fakturaen har omvendt betalingspligt, eksport (0 % moms) eller en anden momssats end 25 %. Regnskabsprogrammet lægger selv moms på efter sine egne indstillinger og ville bogføre et forkert beløb. Send fakturaen fra TimeTrack, og bogfør den direkte i regnskabsprogrammet med den rigtige moms.",
     "sendReviewChanged": "Fakturaen er ændret, efter du bekræftede den. Åbn bekræftelsen igen."
   },
   "logbook": {
@@ -348,6 +360,8 @@
     "verifyFailed": "Domæne kunne ikke verificeres. Tjek at DNS TXT record '_timetrack-verify.{domain}' indeholder token: {token}"
   },
   "prepaid": {
+    "topUpExpired": "Klippekortet er udløbet. Ret udløbsdatoen, før du fylder timer på.",
+    "alreadyDeducted": "Tidsposten er allerede trukket på et klippekort.",
     "invalidHours": "Ugyldigt timetal til klippekort-traek",
     "otherClient": "Klippekortet tilhører en anden kunde end tidspostens klient",
     "inactive": "Klippekort er ikke aktivt",
@@ -368,7 +382,8 @@
   "projects": {
     "hasBilledEntries": "Projektet har fakturerede tidsposter og kan ikke slettes permanent. Arkivér det i stedet.",
     "nameMismatch": "Projektnavnet stemmer ikke overens",
-    "noneFound": "Ingen projekter fundet"
+    "noneFound": "Ingen projekter fundet",
+    "hasJobData": "Projektet har materialer, kørsel, billeder eller timesedler og kan derfor kun arkiveres."
   },
   "portal": {
     "invalidLink": "Ugyldigt eller udløbet link",
@@ -377,6 +392,7 @@
     "noProjectAccess": "Ingen adgang til projekter",
     "noTimeAccess": "Ingen adgang til tidsregistreringer",
     "noPrepaidAccess": "Ingen adgang til klippekort",
+    "sessionExpired": "Din adgang til portalen er udløbet. Åbn linket fra din leverandør igen.",
     "tooManyRequests": "For mange anmodninger — prøv igen senere",
     "prepaidInactive": "Klippekortet er ikke aktivt — kontakt din leverandør",
     "noAccess": "Ingen adgang",
@@ -425,6 +441,7 @@
     "lastLoginMethodDelete": "Du kan ikke slette din sidste login-metode. Tilføj en adgangskode eller forbind en OAuth konto først.",
     "sessionNotFound": "Session ikke fundet",
     "cannotEndCurrent": "Du kan ikke afslutte din nuværende session. Brug log ud i stedet.",
+    "confirmDisable2fa": "To-trins-login er stadig slået til. Slå det fra under Sikkerhed, hvor du bekræfter med din adgangskode.",
     "currentSessionNotFound": "Nuværende session ikke fundet",
     "phoneIsOnlyMethod": "Du kan ikke fjerne dit telefonnummer da det er din eneste login-metode. Tilføj en anden metode først.",
     "deviceNotFound": "Enhed ikke fundet",
@@ -498,7 +515,7 @@
       "noSelfApprove": "Du kan ikke godkende dit eget fravær",
       "rejectOnlyPending": "Anmodningen kan kun afvises når den afventer",
       "typeHasPending": "Kan ikke slette fraværstype med ventende anmodninger. Afvis eller annuller dem først.",
-      "managersOnlyForOthers": "Kun ledere og administratorer kan registrere fravær for andre",
+      "managersOnlyForOthers": "Kun ledere, HR og administratorer kan registrere fravær for andre",
       "endBeforeStart": "Slutdato kan ikke ligge før startdato",
       "endDateRequired": "Slutdato er påkrævet for {type} — kun sygdom og orlov kan registreres uden slutdato",
       "overlapOther": "Medarbejderen har allerede fravær i denne periode",
@@ -575,7 +592,7 @@
       "noActiveOrg": "Ingen aktiv organisation fundet",
       "noEmployeeProfile": "Du har ingen medarbejderprofil i denne organisation. Kontakt en administrator.",
       "twoFactorRequired": "Organisationen kræver totrinsbekræftelse for ledere og administratorer. Aktivér 2FA under Indstillinger → Sikkerhed og prøv igen.",
-      "hrReadOnly": "HR-rollen kan se, men ikke godkende eller redigere",
+      "hrReadOnly": "HR-rollen kan se alt og registrere fravær, men ikke godkende eller redigere her",
       "managerRequired": "Denne handling kræver manager- eller administratorrettigheder",
       "viewRequiresRole": "Denne visning kræver leder-, HR- eller administratorrettigheder",
       "ownersAdminsOnly": "Kun ejere og administratorer har adgang til denne funktion",
@@ -595,6 +612,7 @@
     "overtime": {
       "ownEmployeesOnly": "Du kan kun postere for dine egne medarbejdere",
       "positiveHours": "Angiv et positivt antal timer",
+      "notOwn": "Du kan ikke postere på din egen saldo. Bed din leder eller en administrator om det.",
       "notZero": "Posteringen kan ikke være 0 timer"
     },
     "payroll": {
@@ -814,5 +832,15 @@
     "urlRequired": "En lokal eller OpenAI-kompatibel server kræver en URL.",
     "noOrgModel": "Organisationen har ingen egen AI-model valgt.",
     "keyRequired": "Ny udbyder eller adresse kræver en ny API-nøgle. Den gemte nøgle sendes ikke til en anden server."
+  },
+  "jobs": {
+    "notFound": "Posten findes ikke, eller du har ikke adgang til den.",
+    "alreadyInvoiced": "Posten er faktureret og kan ikke ændres. Fjern den fra fakturakladden først.",
+    "timesheetNotPending": "Timesedlen er allerede underskrevet eller annulleret.",
+    "projectNeedsClient": "Sagen skal have en kunde, før den kan faktureres.",
+    "nothingToInvoice": "Der er intet at fakturere på sagen endnu.",
+    "invoiceConflict": "Nogle af posterne blev faktureret samtidig et andet sted. Prøv igen.",
+    "timesheetLinkInvalid": "Linket til timesedlen er udløbet eller ugyldigt. Bed om et nyt link.",
+    "onAccountTooHigh": "A conto-beløbet er højere end resten af den faste pris ({remaining} kr. ekskl. moms)."
   }
 }

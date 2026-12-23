@@ -34,10 +34,7 @@
   "countPrepaid": "Timbankar",
   "deletionTitle": "Radering av data",
   "deletionText": "Du kan ta bort ditt konto och alla tillhörande data under ”Farlig zon” i <link>Inställningar</link>.",
-  "retentionNote": "<b>Obs!</b> Enligt den danska bokföringslagen (Bogføringsloven) måste vissa bokföringsrelaterade data (fakturor och tillhörande tidposter) sparas i minst 5 år. Dessa data anonymiseras när kontot har tagits bort.",
   "deletionHow": "När ett konto tas bort hanteras data så här:",
   "deletionProfile": "Profil och inloggningsuppgifter tas bort omedelbart",
-  "deletionClients": "Kunder, projekt och uppgifter tas bort inom 30 dagar",
-  "deletionInvoices": "Fakturor och tillhörande tidposter anonymiseras och sparas i 5 år",
   "policyLink": "Läs vår fullständiga GDPR-policy →"
 }

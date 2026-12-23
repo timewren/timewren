@@ -12,6 +12,7 @@ export const metadata: Metadata = {
   description:
     "Artikler om timeregistrering, freelance-fakturering, klippekort og produktivitet. Tips og guides fra TimeTrack.",
   openGraph: {
+    images: ["/opengraph-image"],
     title: "Blog",
     description:
       "Artikler om timeregistrering, freelance-fakturering, klippekort og produktivitet.",
@@ -33,7 +34,7 @@ export default function BlogPage() {
             TimeTrack til freelancere og bureauer
           </Link>{" "}
           eller læs om{" "}
-          <Link href="/tidsregistrering" className={mk.link}>
+          <Link href="/tidsregistrering-lovkrav" className={mk.link}>
             kravene til tidsregistrering
           </Link>
           .

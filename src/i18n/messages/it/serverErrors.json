@@ -197,7 +197,6 @@
     "invalidToken": "Token non valido",
     "tooManyAttempts": "Troppi tentativi. Riprova tra {seconds} secondi.",
     "sessionExpired": "La sessione è scaduta o è stata revocata. Accedi di nuovo.",
-    "tokenExpired": "Token scaduto",
     "tokenNotFound": "Token non trovato",
     "timerChangedElsewhere": "Il timer è stato modificato da un altro dispositivo. Riprova.",
     "datesFormat": "Le date devono essere nel formato AAAA-MM-GG",

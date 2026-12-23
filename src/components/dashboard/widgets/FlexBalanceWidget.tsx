@@ -1,5 +1,6 @@
 import { Clock } from "lucide-react";
 import { useTranslations } from "next-intl";
+import { formatDecimalHours } from "@/lib/format";
 import { trpc } from "@/providers/trpc-provider";
 
 export function FlexBalanceWidget() {
@@ -32,10 +33,10 @@ export function FlexBalanceWidget() {
           {isLoading
             ? "–"
             : t("hours", {
-                value: `${isPositive ? "+" : ""}${balance.toFixed(1)}`,
+                value: `${isPositive ? "+" : ""}${formatDecimalHours(balance, { decimals: 1 })}`,
               })}
         </p>
-        <p className="text-xs text-gray-500 dark:text-gray-500">
+        <p className="text-xs text-tt-graa">
           {t("entries", { count: data?.totalEntries ?? 0 })}
         </p>
       </div>

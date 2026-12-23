@@ -1,0 +1,132 @@
+---
+title: "Stundenkontingent verwalten: Überblick für Freelancer"
+description: "So verwaltest du ein Stundenkontingent: Saldo pro Kunde, Rundung, Verhalten bei Überschreitung und Warnungen, damit keine Stunde verloren geht."
+date: "2026-12-18"
+updated: "2026-12-20"
+related: "zeiterfassung-open-source"
+---
+
+Dein Kunde fragt, wie viele Stunden diesen Monat noch übrig sind. Von 20 Stunden hast du 13 erfasst. Also noch sieben? Dann fallen dir das Telefonat vom Montag und die beiden Korrekturrunden ein, die du noch nicht eingetragen hast.
+
+Hier erfährst du, wie du pro Kunde ein Stundenkonto führst und was du vorab für den Fall vereinbarst, dass das Guthaben aufgebraucht ist. Die Regeln gelten für eine Tabelle genauso wie für TimeWren in der EU-Cloud oder auf deinem eigenen Server.
+
+## Stundenkontingent, Retainer, Stundenpaket: was gemeint ist
+
+Die Begriffe werden durcheinander benutzt. Für das Tracking zählt der Unterschied:
+
+- **Stundenkontingent (Stundenpaket).** Ein Block von Stunden, vorab gekauft, oft mit einer Laufzeit von sechs oder zwölf Monaten. Der Saldo sinkt nur. In Dänemark heißt das "klippekort".
+- **Monatliches Kontingent (Retainer).** Pro Monat eine feste Zahl Stunden oder ein fester Betrag. Nicht genutzte Stunden verfallen am Monatsende oder werden einmal übertragen.
+
+Für beide verwaltest du dieselben vier Dinge pro Kunde:
+
+1. Gekaufte Stunden und Preis pro Stunde.
+2. Bisher verbrauchte Stunden.
+3. Ablaufdatum, falls es eines gibt.
+4. Was passiert, wenn das Kontingent aufgebraucht ist.
+
+Steht eines davon nur in deinem Kopf, gehen dort Stunden verloren. Der vierte Punkt wird am häufigsten übersprungen.
+
+## Schritt 1: Ein eigener Saldo pro Kunde
+
+Der häufigste Fehler ist, Kontingentzeit im selben Topf zu erfassen wie alles andere. Du buchst Stunden auf "Acme", und am Monatsende versuchst du herauszufinden, welche davon zum Kontingent gehörten und welche extra waren.
+
+Führe stattdessen einen Saldo pro Kontingent. Ein Kunde mit 20 Stunden hat einen Zähler, der bei 20,00 startet und sich nur bewegt, wenn du Zeit darauf buchst. Dann hat die Frage nach den Reststunden genau eine Antwort, und du liest sie in einer Sekunde ab.
+
+In TimeWren heißt das Stundenpaket: Ein Kunde kauft einen Block Stunden, und die Zeit, die du für ihn erfasst, wird vom Saldo abgebucht. Arbeitest du mit einer Tabelle, brauchst du mindestens eine Zeile pro Kontingent mit Gesamt, Verbraucht und Rest als getrennten Spalten. "Verbraucht" wird aus deinem Zeitprotokoll berechnet und nie von Hand eingetippt.
+
+## Schritt 2: Die Rundungsregel vor der ersten Stunde festlegen
+
+Wenn du in Viertelstunden abrechnest, sind 50 Minuten Arbeit auf dem Kontingent eine Stunde. Entscheidest du das nicht vorher, rundest du jeden Monat anders, und die Zahlen laufen auseinander.
+
+Ein Beispiel mit 15-Minuten-Einheiten, immer aufgerundet, für einen Kunden mit 20 Stunden:
+
+| Aufgabe | Tatsächliche Zeit | Abgebucht |
+| --- | --- | --- |
+| Kurzer Abstimmungsanruf | 12 Min. | 15 Min. |
+| Fehler im Checkout beheben | 50 Min. | 60 Min. |
+| E-Mail an den Kunden beantworten | 7 Min. | 15 Min. |
+| Staging prüfen | 1 Std. 20 Min. | 1 Std. 30 Min. |
+| **Summe** | **2 Std. 29 Min.** | **3 Std. 0 Min.** |
+
+Der Kunde sieht drei Stunden vom Saldo verschwinden, für knapp zweieinhalb Stunden Arbeit. Das ist der Sinn einer Einheit, denn kleine Unterbrechungen kosten mehr als ihre Uhrzeit. Es funktioniert nur, wenn der Kunde zugestimmt hat. Schreib die Regel in den Vertrag: "Die Abrechnung erfolgt in 15-Minuten-Einheiten, aufgerundet."
+
+Wollen deine Kunden das nicht, rechne minutengenau. Wichtig ist nur, dass du eine Regel wählst und sie auf jeden Eintrag anwendest. In TimeWren wird die Einheit pro Paket festgelegt, zwischen 1 und 480 Minuten. Ein Kunde kann also auf Viertelstunden laufen und ein anderer minutengenau.
+
+## Schritt 3: Festlegen, was bei null passiert
+
+Jedes Kontingent ist irgendwann leer. Du brauchst eine Regel für den nächsten Eintrag, der nicht mehr ins Guthaben passt. Es gibt drei sinnvolle Varianten:
+
+- **Sperren.** Der Eintrag wird abgelehnt, bis der Kunde nachkauft. Am sichersten für dich, aber du unterbrichst die Arbeit oder erledigst sie trotzdem, ohne sie zu erfassen.
+- **Überziehung zulassen.** Der Saldo geht auf null, der Rest wird als Überziehung gebucht und beim nächsten Paket verrechnet. Das passt, wenn du dem Kunden vertraust und Verlängerungen Routine sind.
+- **Mehrverbrauch normal abrechnen.** Es wird nichts mehr abgebucht. Ab diesem Punkt sind die Stunden gewöhnliche abrechenbare Zeit, zum normalen Satz oder zu einem eigenen Satz für Mehrverbrauch.
+
+Die dritte Variante passt für die meisten Kunden. Wer kein Kontingent mehr hat, will meist trotzdem, dass die Arbeit weitergeht, und der Satz für Mehrverbrauch hält das Geld in Bewegung, ohne jedes Mal zu verhandeln. Bei einem Kunden, der wiederholt überzogen hat, stelle ich auf Sperren um, damit das Gespräch über ein neues Paket vor der nächsten Arbeit stattfindet und nicht danach.
+
+TimeWren kennt alle drei als Überziehungsregel des Pakets (`block`, `allow`, `invoice`). Standard ist das Sperren. Entscheidend ist, dass du pro Kunde bewusst wählst, statt deine Regel zu entdecken, wenn ein Eintrag sich nicht speichern lässt.
+
+## Schritt 4: Warnen, bevor der Saldo bei null ist
+
+Teuer ist nicht das Ende des Kontingents, sondern ein Ende, von dem niemand wusste. Ein Kunde, der bei der Rechnung erfährt, dass das Kontingent seit zwei Wochen leer war, wird den Mehrverbrauch anfechten.
+
+Richte zwei Warnungen ein:
+
+- **Niedriger Saldo.** Warne bei 20 Prozent Rest. Bei 20 Stunden sind das vier. Das reicht, damit der Kunde einen Nachkauf freigeben kann, während die Arbeit weiterläuft.
+- **Ablauf.** Verfällt der Block, warne 30 Tage vorher. Stunden, die still verfallen, sind eine klassische Quelle für Streit. Eine E-Mail einen Monat früher verhindert das meiste.
+
+Beides sind Standardwerte in TimeWren: Die Warnung bei niedrigem Saldo geht einmal pro Paket bei 20 Prozent der Gesamtstunden raus, und die Ablaufwarnung läuft täglich für Pakete, die noch Stunden haben und innerhalb von 30 Tagen ablaufen. Du kannst sie an dich, an den Kunden oder an beide schicken. Ohne Tool gehört die Prüfung in deine Freitagsroutine: Jedes Kontingent öffnen und den Saldo lesen.
+
+## Schritt 5: Zeit beim Erfassen auf das Kontingent buchen
+
+Der Saldo ist nur so gut wie die Zeit, die ihn erreicht. Zwei Gewohnheiten zählen mehr als jedes Tool.
+
+**Das Kontingent beim Stoppen des Timers wählen**, nicht am Wochenende. Beim Speichern sollte das Paket vorausgewählt sein, und du änderst es nur, wenn die Arbeit außerhalb des Kontingents liegt. TimeWren schlägt automatisch das Paket vor, das zuerst abläuft.
+
+**Auch Kleinigkeiten erfassen.** Der kurze Anruf und die Zwei-Zeilen-Mail sind das Leck. Ein Timer, der mit zwei Klicks startet, nimmt die Reibung weg. Vergisst du es doch, trage den Eintrag am selben Tag nach, solange du dich erinnerst.
+
+## Schritt 6: Vorab bezahlte Zeit gehört nicht auf die Rechnung
+
+Hat der Kunde 20 Stunden im Voraus bezahlt, darf die Zeit, die davon abgebucht wird, nicht auf der nächsten Rechnung stehen. Sonst zahlt er doppelt, und du verbringst einen Nachmittag mit einer Gutschrift.
+
+Das ist der häufigste Grund, warum Freelancer einer Tabelle bei Kontingenten nicht mehr trauen: Die Rechnung entsteht aus demselben Zeitprotokoll, und niemand denkt daran, die Kontingenteinträge herauszufiltern. Sicherer ist es, wenn Einträge, die mit einem Paket verknüpft sind, beim Erstellen einer Rechnung aus erfasster Zeit ausgeschlossen werden. TimeWren macht genau das. Die Rechnung enthält dann nur Mehrverbrauch und andere abrechenbare Arbeit, und die Kontingentstunden wurden einmal berechnet, nämlich beim Verkauf des Blocks.
+
+## Schritt 7: Verlängern mit Absicht
+
+Am Ende eines Blocks gibt es drei Möglichkeiten: Der Kunde kauft nach, der Kunde hört auf, oder niemand sagt etwas, und die Arbeit rutscht unbemerkt in den Mehrverbrauch. Nur die erste ist ein Plan.
+
+Bei festen Monatskontingenten hilft die automatische Verlängerung. Ein Paket, das monatlich, vierteljährlich oder jährlich verlängert wird, legt die nächste Periode an, und du entscheidest, ob ungenutzte Stunden übertragen werden oder auf den Grundwert zurückgesetzt werden. Für die neue Periode entsteht ein Rechnungsentwurf, den du prüfst und selbst versendest. Es wird nichts hinter dem Rücken des Kunden abgebucht.
+
+Bei einmaligen Blöcken ist die Warnung bei niedrigem Saldo der Auslöser für die Verlängerung. Wenn sie ausgelöst wird, schickst du dem Kunden eine kurze Nachricht mit den Reststunden und dem Preis des nächsten Blocks.
+
+## Die Ein-Seiten-Routine
+
+1. Beim Abschluss festhalten: Stunden, Preis pro Stunde, Einheit, Ablauf und Regel für Mehrverbrauch.
+2. Bei jedem Stoppen des Timers: Kontingent wählen oder keines.
+3. Jeden Freitag: Jedes Kontingent öffnen, Saldo lesen, nach Einträgen ohne Kunde suchen.
+4. Bei 20 Prozent Rest: Den Kunden mit der Zahl der Reststunden informieren.
+5. Am Monatsende: Prüfen, dass keine Kontingenteinträge auf einer Rechnung stehen.
+
+Das dauert bei einer Handvoll Kunden etwa zehn Minuten pro Woche.
+
+Wie Saldo, Rundung, Überziehung und Warnungen in TimeWren funktionieren, steht in der [Dokumentation zu Stundenpaketen](/de/docs/concepts/prepaid-hours). Einen Überblick über die Tarife, darunter einen kostenlosen, findest du unter <ProductLink href="/de/pricing">Preise</ProductLink>. TimeWren ist Open Source, du kannst es also auch [selbst hosten](/de/self-hosting). Wenn du Open-Source-Tools vergleichen willst, hilft [Zeiterfassung Open Source im Vergleich](/de/guides/zeiterfassung-open-source).
+
+## Häufige Fragen
+
+### Was ist ein Stundenkontingent?
+
+Ein Stundenkontingent ist ein Block von Stunden, den ein Kunde im Voraus kauft. Jede Stunde, die du für ihn arbeitest, wird vom Guthaben abgezogen. Ist das Guthaben aufgebraucht, kauft der Kunde nach, oder die weitere Arbeit wird normal abgerechnet.
+
+### Wie viele Stunden sollte ein Kontingent enthalten?
+
+Schau in dein Zeitprotokoll der letzten drei Monate und nimm den monatlichen Durchschnitt für diesen Kunden. Ein Kontingent, das immer leer ist, erzeugt Streit über den Mehrverbrauch, eines, das nie genutzt wird, Streit bei der Verlängerung. Für neue Kunden sind 10 oder 20 Stunden ein überschaubarer Einstieg.
+
+### Was passiert mit nicht genutzten Stunden?
+
+Das ist eine Vertragsfrage und gehört schriftlich geregelt. Üblich sind: Sie verfallen am Ende der Periode, sie werden einmal übertragen, oder sie laufen bis zu einem festen Ablaufdatum. Bei verfallenden Stunden sollte der Kunde vorher gewarnt werden.
+
+### Kann ich ein Stundenkontingent in Excel verwalten?
+
+Ja, viele fangen so an. Es scheitert an drei Stellen: Der Saldo wird von Hand berechnet, Kontingentzeit landet auf Rechnungen, und es gibt keine Warnungen. Ab zwei oder drei Kontingenten lohnt sich ein Tool, das die Abbuchung übernimmt.
+
+### Wie gehe ich mit Stunden über dem Kontingent um?
+
+Lege es vorher fest: weitere Arbeit sperren, bis nachgekauft wird, die Überziehung zulassen und beim nächsten Block verrechnen, oder den Mehrverbrauch zum normalen oder einem eigenen Satz abrechnen. Sag es dem Kunden, bevor das Guthaben leer ist, nicht danach.

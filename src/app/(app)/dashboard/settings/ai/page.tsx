@@ -22,9 +22,13 @@ import { useTranslations } from "next-intl";
 import { useEffect, useId, useState } from "react";
 import { toast } from "sonner";
 import { AutopilotSettingsCard } from "@/components/autopilot/AutopilotSettingsCard";
+import { ModelReplacementNote } from "@/components/autopilot/ModelReplacementNote";
 import { OrgAISettingsCard } from "@/components/autopilot/OrgAISettingsCard";
 import { useBrand } from "@/components/BrandContext";
 import { PageHeader } from "@/components/dashboard-nav";
+import { ANTHROPIC_SONNET_MODEL } from "@/lib/ai/model-replacements";
+import { DEFAULT_OPENAI_MODEL } from "@/lib/ai/openai-models";
+import { copyToClipboard } from "@/lib/user-actions";
 import { trpc } from "@/providers/trpc-provider";
 
 const AI_PROVIDER_PRESETS = [
@@ -32,7 +36,7 @@ const AI_PROVIDER_PRESETS = [
     id: "openai",
     icon: Sparkles,
     baseUrl: "",
-    defaultModel: "gpt-4o-mini",
+    defaultModel: DEFAULT_OPENAI_MODEL,
     dbProvider: "openai" as const,
     hasNote: true,
   },
@@ -40,7 +44,7 @@ const AI_PROVIDER_PRESETS = [
     id: "anthropic",
     icon: Bot,
     baseUrl: "https://api.anthropic.com/v1/",
-    defaultModel: "claude-sonnet-4-5-20250929",
+    defaultModel: ANTHROPIC_SONNET_MODEL,
     dbProvider: "custom" as const,
     hasNote: true,
   },
@@ -184,7 +188,7 @@ export default function AISettingsPage() {
   const enableEmailMutation = trpc.user.enableEmailToTask.useMutation({
     onSuccess: () => {
       toast.success(t("emailEnabled"));
-      utils.user.getEmailToTaskSettings.invalidate();
+      void utils.user.getEmailToTaskSettings.invalidate();
     },
     onError: (error) => {
       toast.error(t("emailEnableFailed"), {
@@ -196,7 +200,7 @@ export default function AISettingsPage() {
   const disableEmailMutation = trpc.user.disableEmailToTask.useMutation({
     onSuccess: () => {
       toast.success(t("emailDisabled"));
-      utils.user.getEmailToTaskSettings.invalidate();
+      void utils.user.getEmailToTaskSettings.invalidate();
     },
     onError: (error) => {
       toast.error(t("emailDisableFailed"), {
@@ -208,7 +212,7 @@ export default function AISettingsPage() {
   const regenerateEmailMutation = trpc.user.regenerateInboundEmail.useMutation({
     onSuccess: () => {
       toast.success(t("addressRegenerated"));
-      utils.user.getEmailToTaskSettings.invalidate();
+      void utils.user.getEmailToTaskSettings.invalidate();
     },
     onError: (error) => {
       toast.error(t("addressRegenerateFailed"), {
@@ -220,7 +224,7 @@ export default function AISettingsPage() {
   const updateAIMutation = trpc.user.updateAISettings.useMutation({
     onSuccess: () => {
       toast.success(t("settingsUpdated"));
-      utils.user.getAISettings.invalidate();
+      void utils.user.getAISettings.invalidate();
     },
     onError: (error) => {
       toast.error(t("settingsUpdateFailed"), {
@@ -231,9 +235,9 @@ export default function AISettingsPage() {
 
   const utils = trpc.useUtils();
 
-  const handleCopyEmail = () => {
+  const handleCopyEmail = async () => {
     if (emailSettings?.inboundEmail) {
-      navigator.clipboard.writeText(emailSettings.inboundEmail);
+      if (!(await copyToClipboard(emailSettings.inboundEmail))) return;
       setCopiedEmail(true);
       toast.success(t("addressCopied"));
       setTimeout(() => setCopiedEmail(false), 2000);
@@ -600,9 +604,9 @@ export default function AISettingsPage() {
                 }
                 placeholder={
                   selectedPreset === "openai"
-                    ? t("modelPlaceholderOpenai")
+                    ? DEFAULT_OPENAI_MODEL
                     : selectedPreset === "anthropic"
-                      ? "claude-sonnet-4-5-20250929"
+                      ? ANTHROPIC_SONNET_MODEL
                       : selectedPreset === "ordbogen"
                         ? "odin-2"
                         : t("modelPlaceholderOther")
@@ -612,6 +616,11 @@ export default function AISettingsPage() {
               <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
                 {t("modelHelp")}
               </p>
+              <ModelReplacementNote
+                provider={byokForm.provider}
+                baseUrl={byokForm.apiUrl}
+                model={byokForm.model}
+              />
             </div>
 
             {/* Actions */}

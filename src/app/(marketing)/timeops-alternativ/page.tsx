@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { CompetitorComparisonPage } from "@/components/marketing/CompetitorComparisonPage";
+import { FREE_MAX_SEATS } from "@/lib/billing/plan-caps";
 import { FREE_LIMITS, PLAN_PRICES } from "@/lib/marketing/pricing-copy";
 
 export const metadata: Metadata = {
@@ -13,122 +14,134 @@ export const metadata: Metadata = {
 export default function TimeOpsAlternativPage() {
   return (
     <CompetitorComparisonPage
-      competitor={{
-        name: "TimeOps",
-        description:
-          "Dansk tidsregistreringssystem rettet mod freelancere og små teams.",
-        // Tjekket på timeops.dk/priser 23. oktober 2026: Free har plads til
-        // 3 brugere og ubegrænsede kunder/projekter, Premium starter ved
-        // 44 kr. pr. bruger/md. ekskl. moms.
-        pricing: [
-          { plan: "Free (3 brugere)", price: 0, period: "md" },
-          { plan: "Premium", price: 44, period: "bruger/md" },
-        ],
-        targetAudience: "Danske freelancere og små teams",
-        weaknesses: [
-          "Ingen klippekort-funktionalitet",
-          "Ingen indbygget fakturering",
-          "Ingen opgavehåndtering",
-          "Ingen nyheder på hjemmesiden siden 2022",
-          "Kræver CVR, blokerer hobbybrugere",
-        ],
-      }}
+      competitor={{ name: "TimeOps" }}
       hero={{
-        title: "Et alternativ til TimeOps for danske freelancere",
+        title: "Et alternativ til TimeOps, med klippekort og fakturering",
         subtitle:
-          "Klippekort, indbygget fakturering og opgavehåndtering, som TimeOps ikke har.",
+          "TimeOps er enkel og billig tidsregistrering. TimeTrack har også klippekort, fakturaer og opgaver.",
       }}
+      comparedAt={
+        "Sammenligningen er lavet 22. december 2026 ud fra TimeOps' egne sider på timeops.dk."
+      }
+      sources={[
+        { label: "TimeOps: priser", url: "https://timeops.dk/priser/" },
+        {
+          label: "TimeOps: funktioner",
+          url: "https://timeops.dk/funktioner-i-timeops/",
+        },
+        {
+          label: "TimeOps: integrationer",
+          url: "https://timeops.dk/integrationer/",
+        },
+      ]}
       quickComparison={[
         {
-          feature: "Pris (freelancer)",
+          feature: "Pris for én bruger",
           us: PLAN_PRICES.selvstaendig.price,
-          them: "44 kr./md.",
+          them: "0 kr., eller fra 44 kr./md. ekskl. moms",
         },
-        { feature: "Klippekort", us: true, them: false },
-        { feature: "Indbygget fakturering", us: true, them: false },
-        { feature: "Opgavehåndtering", us: true, them: false },
-        { feature: "Dansk support", us: true, them: true },
-        { feature: "CVR-opslag", us: true, them: false },
-        { feature: "Aktiv udvikling", us: true, them: false },
+        {
+          feature: "Gratis plan",
+          us: `Op til ${FREE_MAX_SEATS} brugere`,
+          them: "Op til 3 brugere",
+        },
+        {
+          feature: "Klippekort (forudbetalte timer)",
+          us: true,
+          them: "Ikke nævnt",
+        },
+        {
+          feature: "Fakturaer ud fra timerne",
+          us: true,
+          them: "Eksport eller integration",
+        },
+        { feature: "CVR-opslag på kunder", us: true, them: true },
+        { feature: "Kan bruges uden CVR-nummer", us: true, them: false },
       ]}
       features={[
         {
           category: "Tidsregistrering",
           items: [
-            { name: "Start/stop timer", us: true, them: true },
-            { name: "Tags & kategorier", us: true, them: true },
-            { name: "Automatisk afrunding", us: true, them: true },
-            { name: "Kalendersynkronisering", us: true, them: true },
-            { name: "Pomodoro timer", us: true, them: false },
+            { name: "Start og stop timeren", us: true, them: true },
+            {
+              name: "Automatisk registrering på computeren",
+              us: "I desktop-appen",
+              them: "I desktop-appen",
+            },
+            { name: "Automatisk afrunding", us: true, them: "Premium" },
+            { name: "Browserudvidelse", us: true, them: "Ikke nævnt" },
           ],
         },
         {
           category: "Fakturering",
           items: [
-            { name: "Indbygget fakturering", us: true, them: false },
-            { name: "Klippekort (forudbetalte timer)", us: true, them: false },
-            { name: "Billy integration", us: true, them: false },
-            { name: "Dinero integration", us: true, them: true },
             {
-              name: "e-conomic integration",
+              name: "Klippekort med saldo til kunden",
               us: true,
-              them: "I pipeline",
+              them: "Ikke nævnt",
             },
+            { name: "Dinero", us: true, them: "Premium" },
+            { name: "Billy", us: true, them: "Ikke nævnt" },
+            { name: "e-conomic", us: true, them: "Uklart, se kilderne" },
           ],
         },
         {
-          category: "Projektstyring",
+          category: "Kunder og projekter",
           items: [
-            { name: "Opgavehåndtering", us: true, them: false },
-            { name: "Rapporter & eksport", us: true, them: true },
-            { name: "Rate history tracking", us: true, them: false },
-            { name: "Browser extension", us: true, them: false },
+            { name: "Opgaver og kanban", us: true, them: "Ikke nævnt" },
+            { name: "Kundeportal", us: true, them: "Ikke nævnt" },
+            { name: "Rapporter som PDF og CSV", us: true, them: true },
+            { name: "Zapier og API", us: true, them: "Premium" },
           ],
         },
       ]}
       pricingComparison={{
-        scenario: "Som freelancer med 1 bruger",
+        scenario: "Én bruger, listepris",
         usPrice: PLAN_PRICES.selvstaendig.price,
-        themPrice: "44 kr./md.",
+        themPrice: "0 kr., eller fra 44 kr./md. ekskl. moms",
         savings:
-          "Selvstændig koster mere, men har klippekort, fakturering og opgaver, som TimeOps ikke har.",
+          "TimeOps er billigst. TimeTrack Selvstændig koster mere, men har klippekort, fakturaer og opgaver med.",
       }}
+      betterFit={[
+        "Du vil kun registrere tid og hente en rapport.",
+        "I er et lille hold og vil have den laveste pris pr. bruger.",
+        "Prisen er vigtigere end klippekort og fakturering.",
+      ]}
       migrationSteps={[
         {
           title: "Eksportér dine data fra TimeOps",
-          description:
-            "Brug TimeOps' CSV-eksport til at hente dine tidsregistreringer, kunder og projekter.",
+          description: "Hent dine timer som CSV-fil i TimeOps.",
         },
         {
-          title: "Importér til TimeTrack",
+          title: "Importér i TimeTrack",
           description:
-            "Upload CSV-filerne i TimeTracks importværktøj. TimeTrack guider dig gennem hvert trin.",
+            "TimeTrack har en import til TimeOps-filer under Integrationer.",
         },
         {
-          title: "Sæt dine klippekort op",
+          title: "Forbind dit regnskab",
           description:
-            "Opret klippekort for dine faste kunder, og få dem i brug fra dag ét.",
+            "Forbind Billy eller Dinero, og opret klippekort til dine faste kunder.",
         },
       ]}
       faq={[
         {
           question: "Kan jeg importere data fra TimeOps?",
           answer:
-            "Ja, TimeTrack understøtter CSV-import af tidsregistreringer, kunder og projekter direkte fra TimeOps' eksportformat.",
+            "Ja. TimeTrack har en import, der læser TimeOps' eksportfiler.",
         },
         {
-          question: "Hvorfor er TimeTrack dyrere end TimeOps Free?",
-          answer: `TimeOps Free giver op til 3 brugere grundlæggende tidsregistrering, uden klippekort, fakturering eller opgaver. TimeTrack Selvstændig (${PLAN_PRICES.selvstaendig.price} ekskl. moms) har klippekort, fakturagrundlag til Billy eller Dinero og opgavehåndtering. ${FREE_LIMITS}`,
+          question: "Hvorfor er TimeTrack dyrere end TimeOps?",
+          answer: `TimeOps er tidsregistrering. TimeTrack Selvstændig koster ${PLAN_PRICES.selvstaendig.price} ekskl. moms og har klippekort, fakturaer, opgaver og kundeportal med. ${FREE_LIMITS}`,
         },
         {
           question: "Hvad er klippekort?",
           answer:
-            "Klippekort er forudbetalte timer, som din kunde køber på forhånd. Når du registrerer tid på kundens projekter, trækkes timerne automatisk fra klippekortet. Det er det, TimeTrack er bygget omkring.",
+            "Klippekort er forudbetalte timer, som din kunde køber på forhånd. TimeTrack trækker automatisk timerne fra saldoen, når du registrerer tid, og kunden kan se resten i kundeportalen.",
         },
         {
-          question: "Har TimeTrack en mobilapp?",
+          question: "Har TimeOps e-conomic?",
           answer:
-            "TimeTrack fungerer som PWA (Progressive Web App) på mobil med alle funktioner tilgængelige. Appen til iPhone og iPad ligger i App Store, og Android-appen ligger i Google Play.",
+            "Deres prisside nævner en e-conomic-integration i Premium, mens deres integrationsside skriver, at den er på vej. Spørg dem, hvis det er afgørende for dig.",
         },
         {
           question: "Står der en rigtig person bag TimeTrack?",

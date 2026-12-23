@@ -12,11 +12,18 @@
  */
 
 import { createTranslator } from "next-intl";
+import calcDe from "@/i18n/timewren-site/calculators/de.json";
+import calcEn from "@/i18n/timewren-site/calculators/en.json";
+import calcEs from "@/i18n/timewren-site/calculators/es.json";
 import da from "@/i18n/timewren-site/da.json";
 import de from "@/i18n/timewren-site/de.json";
 import en from "@/i18n/timewren-site/en.json";
 import es from "@/i18n/timewren-site/es.json";
+import deMeta from "@/i18n/timewren-site/pages/de-meta.json";
+import enMeta from "@/i18n/timewren-site/pages/en-meta.json";
+import esMeta from "@/i18n/timewren-site/pages/es-meta.json";
 import type { Locale } from "./registry";
+import type { OgKey } from "./timewren-site";
 
 export type SiteMessages = typeof en;
 
@@ -75,7 +82,31 @@ export const LICENSE_URL = `${REPO_URL}/blob/main/LICENSE`;
 export const TELEMETRY_DOCS_URL = `${REPO_URL}/blob/main/docs/telemetry.md`;
 
 /**
- * Dato for de juridiske tekster (privacy, terms), vist som "Last updated".
+ * Dato pr. juridisk tekst (privacy, terms, cookies), vist som "Last updated".
  * Ret den, når teksterne i legal.* ændres.
  */
-export const LEGAL_LAST_UPDATED = "2026-11-17";
+export const LEGAL_LAST_UPDATED: Record<
+  "privacy" | "terms" | "cookies",
+  string
+> = {
+  privacy: "2026-12-22", // Hvad AI-funktioner sender; Fejlspor hos Hetzner i EU
+  terms: "2026-12-22",
+  cookies: "2026-12-18",
+};
+
+export function landingMeta(locale: Locale) {
+  if (locale === "de") return deMeta;
+  if (locale === "es") return { ...enMeta, ...esMeta };
+  return enMeta;
+}
+
+export const calculatorCopy = { en: calcEn, de: calcDe, es: calcEs };
+
+export function siteMetaCopy(locale: Locale, key: Exclude<OgKey, "docs">) {
+  const pages = calculatorCopy[locale === "da" ? "en" : locale].pages;
+  if (Object.hasOwn(pages, key)) return pages[key as keyof typeof pages];
+  const meta = getSiteMessages(locale).meta;
+  return Object.hasOwn(meta, key)
+    ? meta[key as keyof typeof meta]
+    : landingMeta(locale)[key as keyof typeof enMeta];
+}

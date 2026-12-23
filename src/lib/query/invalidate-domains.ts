@@ -115,6 +115,39 @@ export function domainsForMutationPath(path: string): readonly string[] | null {
   return MUTATION_ROUTER_DOMAINS[router] ?? null;
 }
 
+/**
+ * Skift af en opgaves status eller plads i kolonnen: opgaverne selv og de få
+ * andre visninger, der læser status (kalenderens opgaver, søgning, opgaver fra
+ * mails og kolonnerne). Tid, kunder, projekter og beløb kan ikke ændre sig.
+ */
+export const TASK_STATUS_DOMAINS: readonly string[] = [
+  "tasks",
+  "taskStatuses",
+  "calendar",
+  "search",
+  "emailTasks",
+  "emailAnalytics",
+];
+
+const LOCAL_MUTATION_DOMAINS: Readonly<Record<string, readonly string[]>> = {
+  "tasks.markDone": TASK_STATUS_DOMAINS,
+  "tasks.reopen": TASK_STATUS_DOMAINS,
+  "tasks.move": TASK_STATUS_DOMAINS,
+  "tasks.reorder": TASK_STATUS_DOMAINS,
+};
+
+/**
+ * Hvad skal fanen selv hente igen efter sin egen mutation? "all", medmindre
+ * mutationen står på listen ovenfor: en glemt visning viser gamle tal, så en
+ * mutation kommer kun på, når det er slået efter, hvem der læser det, den
+ * skriver (invalidate-domains.test.ts tjekker routerne).
+ */
+export function localDomainsForMutation(
+  path: string | null,
+): readonly string[] | "all" {
+  return (path && LOCAL_MUTATION_DOMAINS[path]) || "all";
+}
+
 /** Den del af domænerne der giver mening for andre i organisationen. */
 export function orgSharedDomains(domains: readonly string[]): string[] {
   return domains.filter((d) => ORG_SHARED_DOMAINS.has(d));

@@ -35,12 +35,20 @@ import {
   demoClientIds,
   seedDemoData,
 } from "@/lib/demo/seed-demo-data";
-import { nonDemoTime } from "@/lib/demo/time";
+import { nonDemoPrepaidPackage, nonDemoTime } from "@/lib/demo/time";
 import { detectDevice } from "@/lib/device-detect";
 import { formatPeppolId, parsePeppolId } from "@/lib/einvoice/identifiers";
 import { decideVat } from "@/lib/invoices/vat-default";
 import { grantEnterpriseForTierSafe } from "@/lib/modules/plan-grants";
 import { isPrimaryUse, PRIMARY_USES } from "@/lib/onboarding/activation";
+import {
+  type ChecklistFacts,
+  doneChecklistSteps,
+} from "@/lib/onboarding/checklist";
+import {
+  loadChecklistFacts,
+  recordChecklistSteps,
+} from "@/lib/onboarding/checklist-facts";
 import { isStoreManaged } from "@/lib/store-billing/state";
 import { badRequest } from "../errors";
 import {
@@ -49,6 +57,7 @@ import {
   router,
   subscribedOrgAdminProcedure,
 } from "../trpc";
+import { getAccessibleClientIds } from "./clientAccess";
 
 /** Onboarding videre fra plan-trinnet til virksomhedsoplysninger. */
 async function markSubscriptionStepDone(db: typeof Db, userId: string) {
@@ -125,58 +134,103 @@ export const onboardingRouter = router({
   // Keep the org checklist separate from the member’s own tracking days.
   activationStatus: protectedProcedure.query(async ({ ctx }) => {
     const userId = ctx.session.user.id;
+    const accessibleClientIds = ctx.orgId
+      ? await getAccessibleClientIds(ctx.db, userId, ctx.orgId)
+      : null;
 
-    const [client, timeEntry, pkg, invoice, progress, teammate, ownDays] =
-      await Promise.all([
-        ctx.db.query.clients.findFirst({
-          where: ctx.orgId
-            ? eq(clients.organizationId, ctx.orgId)
-            : eq(clients.userId, userId),
-          columns: { id: true },
-        }),
-        ctx.db.query.timeEntries.findFirst({
-          where: ctx.orgId
-            ? eq(timeEntries.organizationId, ctx.orgId)
-            : eq(timeEntries.userId, userId),
-          columns: { id: true },
-        }),
-        ctx.db.query.prepaidPackages.findFirst({
-          where: ctx.orgId
+    const [
+      client,
+      timeEntry,
+      pkg,
+      realPkg,
+      invoice,
+      progress,
+      teammate,
+      ownDays,
+      checklistFacts,
+    ] = await Promise.all([
+      ctx.db.query.clients.findFirst({
+        where: ctx.orgId
+          ? eq(clients.organizationId, ctx.orgId)
+          : eq(clients.userId, userId),
+        columns: { id: true },
+      }),
+      ctx.db.query.timeEntries.findFirst({
+        where: ctx.orgId
+          ? eq(timeEntries.organizationId, ctx.orgId)
+          : eq(timeEntries.userId, userId),
+        columns: { id: true },
+      }),
+      ctx.db.query.prepaidPackages.findFirst({
+        where: ctx.orgId
+          ? eq(prepaidPackages.organizationId, ctx.orgId)
+          : eq(prepaidPackages.userId, userId),
+        columns: { id: true },
+      }),
+      // Tjeklisten: eksempelklippekortet fra seedDemoData tæller ikke
+      ctx.db.query.prepaidPackages.findFirst({
+        where: and(
+          ctx.orgId
             ? eq(prepaidPackages.organizationId, ctx.orgId)
             : eq(prepaidPackages.userId, userId),
-          columns: { id: true },
-        }),
-        ctx.db.query.invoices.findFirst({
-          where: ctx.orgId
-            ? eq(invoices.organizationId, ctx.orgId)
-            : eq(invoices.userId, userId),
-          columns: { id: true },
-        }),
-        ctx.db.query.onboardingProgress.findFirst({
-          where: eq(onboardingProgress.userId, userId),
-          columns: { primaryUse: true },
-        }),
-        ctx.orgId
-          ? ctx.db.query.members.findFirst({
-              where: and(
-                eq(members.organizationId, ctx.orgId),
-                ne(members.userId, userId),
-              ),
-              columns: { id: true },
-            })
-          : Promise.resolve(undefined),
-        ctx.db
-          .selectDistinct({ day: sql<string>`${timeEntries.date}::date` })
-          .from(timeEntries)
-          .where(
-            and(
-              eq(timeEntries.userId, userId),
-              ctx.orgId ? eq(timeEntries.organizationId, ctx.orgId) : undefined,
-              nonDemoTime(),
+          nonDemoPrepaidPackage(),
+        ),
+        columns: { id: true },
+      }),
+      ctx.db.query.invoices.findFirst({
+        where: ctx.orgId
+          ? eq(invoices.organizationId, ctx.orgId)
+          : eq(invoices.userId, userId),
+        columns: { id: true },
+      }),
+      ctx.db.query.onboardingProgress.findFirst({
+        where: eq(onboardingProgress.userId, userId),
+        columns: { primaryUse: true, completedSteps: true },
+      }),
+      ctx.orgId
+        ? ctx.db.query.members.findFirst({
+            where: and(
+              eq(members.organizationId, ctx.orgId),
+              ne(members.userId, userId),
             ),
-          )
-          .limit(2),
-      ]);
+            columns: { id: true },
+          })
+        : Promise.resolve(undefined),
+      ctx.db
+        .selectDistinct({ day: sql<string>`${timeEntries.date}::date` })
+        .from(timeEntries)
+        .where(
+          and(
+            eq(timeEntries.userId, userId),
+            ctx.orgId ? eq(timeEntries.organizationId, ctx.orgId) : undefined,
+            nonDemoTime(),
+          ),
+        )
+        .limit(2),
+      loadChecklistFacts(
+        ctx.db,
+        userId,
+        ctx.orgId ?? null,
+        accessibleClientIds,
+      ),
+    ]);
+
+    // Tjeklistens trin er personlige: en kollegas tid og eksempeldata
+    // (seedDemoData) tæller ikke. Org-felterne nedenfor er uændrede.
+    const facts: ChecklistFacts = {
+      hasTimeEntry: ownDays.length > 0,
+      hasKlippekort: !!realPkg,
+      hasInvoice: !!invoice,
+      hasTeammates: !!teammate,
+      ...checklistFacts,
+    };
+    recordChecklistSteps(
+      ctx.db,
+      userId,
+      ctx.orgId ?? null,
+      doneChecklistSteps(facts),
+      progress?.completedSteps,
+    );
 
     return {
       organizationId: ctx.orgId,
@@ -190,6 +244,7 @@ export const onboardingRouter = router({
       hasKlippekort: !!pkg,
       hasInvoice: !!invoice,
       hasTeammates: !!teammate,
+      checklist: facts,
       // Velkomstspørgsmålet (#91) — styrer Hjems "næste skridt"
       primaryUse: isPrimaryUse(progress?.primaryUse)
         ? progress.primaryUse
@@ -334,31 +389,24 @@ export const onboardingRouter = router({
       const existingSubscription = await ctx.db.query.subscriptions.findFirst({
         where: eq(subscriptions.userId, userId),
       });
-      // Betalt i appen: plan, pladser og periode styres af butikken, så en
-      // gentaget onboarding må ikke skrive en anden tier eller prøveperiode.
-      if (existingSubscription && isStoreManaged(existingSubscription)) {
+      // Kun en prøve uden tilknyttet betaling kan ændres her. Alt andet skifter
+      // plan under Abonnement (eller i butikken), så rækken står urørt.
+      if (
+        existingSubscription &&
+        (existingSubscription.status !== "trialing" ||
+          existingSubscription.aluntaSubscriptionId ||
+          existingSubscription.stripeSubscriptionId ||
+          isStoreManaged(existingSubscription))
+      ) {
         return existingSubscription;
       }
 
-      // En kampagnekode gælder kun en prøve, der endnu ikke er betalt for —
-      // ellers kunne en betalende kunde forlænge sin prøve ved at gentage
-      // onboardingen.
-      const campaign =
-        !existingSubscription ||
-        (existingSubscription.status === "trialing" &&
-          !existingSubscription.aluntaSubscriptionId)
-          ? resolveCampaignCode(input.promoCode)
-          : null;
+      const campaign = resolveCampaignCode(input.promoCode);
 
-      // Calculate trial end date (30 days, or the campaign's trial). En
-      // kampagneprøve regnes fra rækkens oprettelse, så den ikke kan
-      // forlænges ved at gentage onboardingen.
+      // Calculate trial end date (30 days, or the campaign's trial). Regnes fra
+      // rækkens oprettelse, så prøven ikke forlænges ved at gentage onboardingen.
       const trialDays = campaign?.trialDays ?? 30;
-      const trialEndsAt = new Date(
-        campaign && existingSubscription
-          ? existingSubscription.createdAt
-          : Date.now(),
-      );
+      let trialEndsAt = new Date(existingSubscription?.createdAt ?? Date.now());
       trialEndsAt.setDate(trialEndsAt.getDate() + trialDays);
 
       // Founding member offer is closed to new users. Existing founding
@@ -371,6 +419,15 @@ export const onboardingRouter = router({
         trialEndsAt.setMonth(
           trialEndsAt.getMonth() + FOUNDING_MEMBER.freeMonths,
         );
+      }
+
+      // Uden en gyldig kampagnekode gælder den gemte slutdato (den kan være
+      // forlænget af support eller en tidligere kode). Den forkortes aldrig.
+      if (
+        existingSubscription &&
+        (!campaign || existingSubscription.trialEndsAt > trialEndsAt)
+      ) {
+        trialEndsAt = existingSubscription.trialEndsAt;
       }
 
       // Tier fields for DB. Founding-rabatten vinder over en kampagnerabat.

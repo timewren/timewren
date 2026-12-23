@@ -12,6 +12,7 @@
 
 import { syncT } from "@/i18n/sync-text";
 import type { DayOff } from "@/lib/holidays/danish";
+import { round2 } from "@/lib/math/round";
 import {
   addDaysToDateStr,
   copenhagenWallTime,
@@ -68,10 +69,6 @@ export function timeOf(minutes: number): string {
   const h = Math.floor(minutes / 60);
   const m = Math.round(minutes % 60);
   return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
-}
-
-function round2(n: number): number {
-  return Math.round(n * 100) / 100;
 }
 
 /** Arbejdstimer for et tidsrum minus pause (aldrig negativ). */

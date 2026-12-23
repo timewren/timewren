@@ -29,7 +29,7 @@
   "name": "Nazwa",
   "namePlaceholder": "np. Integracja produkcyjna",
   "scopes": "Zakresy (dostęp)",
-  "expires": "Data wygaśnięcia <hint>(opcjonalnie)</hint>",
+  "expires": "Data wygaśnięcia",
   "cancel": "Anuluj",
   "createKey": "Utwórz klucz",
   "newKeyTitle": "Twój nowy klucz API",

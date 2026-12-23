@@ -159,10 +159,19 @@ export function FreetextEntryBox({ clients, projects, onApply }: Props) {
 export function FreetextFindings({
   state,
   missingHint,
+  pendingClientName = null,
+  onDropPendingClient,
+  clientOptional = false,
 }: {
   state: FreetextSuggestionState;
   /** Afslutning på "Kunne ikke finde X — …" (n = antal manglende felter) */
   missingHint: (n: number) => string;
+  /** Ny kunde fra teksten, der oprettes ved gem (Hjem). */
+  pendingClientName?: string | null;
+  /** Fortryd den nye kunde (gem uden kunde eller vælg en anden). */
+  onDropPendingClient?: () => void;
+  /** Kunde er valgfri her (kontoen har ingen kunder endnu). */
+  clientOptional?: boolean;
 }) {
   // Hostens brand (TimeWren på timewren.com), ikke build-brandet.
   const brand = useBrand();
@@ -181,6 +190,9 @@ export function FreetextFindings({
   const t = useTranslations("time");
   const locale = useLocale();
   if (!result) return null;
+  const missing = result.missing.filter(
+    (m) => m !== "client" || (!pendingClientName && !clientOptional),
+  );
   return (
     <div className="mt-3 space-y-2 text-xs" aria-live="polite">
       {outcome?.source === "ai" && (
@@ -196,21 +208,44 @@ export function FreetextFindings({
           locale,
         }).join(" · ")}
       </p>
-      {result.missing.length > 0 && (
+      {pendingClientName && (
+        <p className="flex flex-wrap items-center gap-1.5 text-gray-700 dark:text-gray-300">
+          <span>
+            {t.rich("freetext.newClient", {
+              name: pendingClientName,
+              strong: (chunks) => (
+                <span className="font-medium text-gray-900 dark:text-white">
+                  {chunks}
+                </span>
+              ),
+            })}
+          </span>
+          {onDropPendingClient && (
+            <button
+              type="button"
+              onClick={onDropPendingClient}
+              className="min-h-[32px] rounded-md px-2 font-medium text-brand-700 underline-offset-2 hover:underline dark:text-brand-300"
+            >
+              {t("freetext.dropNewClient")}
+            </button>
+          )}
+        </p>
+      )}
+      {missing.length > 0 && (
         <p className="text-amber-700 dark:text-amber-400">
           {t("freetext.missing", {
             items: new Intl.ListFormat(toIntlLocale(locale), {
               style: "long",
               type: "conjunction",
             }).format(
-              result.missing.map((m) =>
+              missing.map((m) =>
                 m === "hours"
                   ? t("freetext.missingHours")
                   : t("freetext.missingClient"),
               ),
             ),
           })}{" "}
-          {missingHint(result.missing.length)}
+          {missingHint(missing.length)}
         </p>
       )}
       {ambiguousClients.length > 0 && (
@@ -227,7 +262,7 @@ export function FreetextFindings({
           onPick={(c) => pickCandidate("project", c)}
         />
       )}
-      {canAskAI && (
+      {canAskAI && missing.length > 0 && (
         <button
           type="button"
           onClick={runAI}
@@ -242,23 +277,21 @@ export function FreetextFindings({
           {t("freetext.askAi")}
         </button>
       )}
-      {outcome?.source === "parser" &&
-        result.missing.length > 0 &&
-        aiDisabled && (
-          <p className="text-gray-500 dark:text-gray-400">
-            {t.rich("freetext.aiKeyHint", {
-              brand: brand.name,
-              link: (chunks) => (
-                <Link
-                  href="/dashboard/settings/ai"
-                  className="underline hover:text-gray-700 dark:hover:text-gray-200"
-                >
-                  {chunks}
-                </Link>
-              ),
-            })}
-          </p>
-        )}
+      {outcome?.source === "parser" && missing.length > 0 && aiDisabled && (
+        <p className="text-gray-500 dark:text-gray-400">
+          {t.rich("freetext.aiKeyHint", {
+            brand: brand.name,
+            link: (chunks) => (
+              <Link
+                href="/dashboard/settings/ai"
+                className="underline hover:text-gray-700 dark:hover:text-gray-200"
+              >
+                {chunks}
+              </Link>
+            ),
+          })}
+        </p>
+      )}
     </div>
   );
 }

@@ -6,23 +6,29 @@
  */
 
 /**
- * Patterns that indicate potential prompt injection attempts
+ * Patterns that indicate potential prompt injection attempts.
+ *
+ * Role markers ("system:") only count at the start of a line, optionally
+ * quoted: mid-line they are ordinary language ("Operating system: Windows").
+ *
+ * The text before a marker is matched within one line only: letting it cross
+ * line breaks makes the check quadratic on long, unbounded mail bodies.
  */
 const INJECTION_PATTERNS = [
   /ignore\s+(all\s+)?(previous|prior|above)\s+(instructions?|prompts?)/i,
   /disregard\s+(all\s+)?(previous|prior|above)/i,
   /forget\s+(all\s+)?(previous|prior|above)/i,
   /new\s+instructions?:/i,
-  /system\s*:\s*/i,
-  /assistant\s*:\s*/i,
-  /human\s*:\s*/i,
-  /user\s*:\s*/i,
+  /^(?:>|[^\S\r\n\u2028\u2029])*system\s*:\s*/im,
+  /^(?:>|[^\S\r\n\u2028\u2029])*assistant\s*:\s*/im,
+  /^(?:>|[^\S\r\n\u2028\u2029])*human\s*:\s*/im,
+  /^(?:>|[^\S\r\n\u2028\u2029])*user\s*:\s*/im,
   /\[INST\]/i,
   /\[\/INST\]/i,
   /<\|im_start\|>/i,
   /<\|im_end\|>/i,
   /```\s*(system|assistant|user)/i,
-  /role\s*:\s*(system|assistant|user)/i,
+  /^(?:>|[^\S\r\n\u2028\u2029])*role\s*:\s*(system|assistant|user)/im,
 ];
 
 /**

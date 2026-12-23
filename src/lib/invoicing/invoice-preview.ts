@@ -6,6 +6,8 @@
  * regnestykke som `invoices.generateFromTimeEntries` skriver fakturaen med.
  */
 
+import { lineMoney, roundMoney } from "@/lib/money";
+
 export interface PreviewEntry {
   id: string;
   hours: string | number | null;
@@ -46,8 +48,6 @@ function num(value: string | number | null | undefined): number {
   return Number.isFinite(n) ? n : 0;
 }
 
-const round2 = (n: number) => Math.round(n * 100) / 100;
-
 export function buildInvoicePreview(entries: PreviewEntry[]): InvoicePreview {
   const groups = new Map<string, PreviewGroup>();
   let totalHours = 0;
@@ -60,7 +60,7 @@ export function buildInvoicePreview(entries: PreviewEntry[]): InvoicePreview {
     const hours = num(entry.hours);
     const rate = num(entry.billableRate);
     // Afrundet pr. post, som fakturalinjerne.
-    const amount = round2(hours * rate);
+    const amount = lineMoney(hours, rate);
     const key = entry.projectId ?? "direct";
 
     let group = groups.get(key);
@@ -94,17 +94,17 @@ export function buildInvoicePreview(entries: PreviewEntry[]): InvoicePreview {
   return {
     entryIds: entries.map((e) => e.id),
     entryCount: entries.length,
-    totalHours: round2(totalHours),
-    totalAmount: round2(totalAmount),
-    hoursWithoutRate: round2(hoursWithoutRate),
+    totalHours: roundMoney(totalHours),
+    totalAmount: roundMoney(totalAmount),
+    hoursWithoutRate: roundMoney(hoursWithoutRate),
     firstDate,
     lastDate,
     groups: [...groups.values()]
       .map((g) => ({
         ...g,
-        hours: round2(g.hours),
-        amount: round2(g.amount),
-        hoursWithoutRate: round2(g.hoursWithoutRate),
+        hours: roundMoney(g.hours),
+        amount: roundMoney(g.amount),
+        hoursWithoutRate: roundMoney(g.hoursWithoutRate),
       }))
       .sort((a, b) => b.amount - a.amount || b.hours - a.hours),
   };

@@ -27,7 +27,7 @@ Vælg denne metode, hvis du vil have administreret hosting på Render. Blueprint
 | Worker | `timewren-cron` | Samme image, kører `node scripts/cron.mjs` mod webservicen over Renders private netværk med `CRON_SECRET`. Ingen disk, ingen databaseloginoplysninger. |
 | Database | `timewren-db` | PostgreSQL 18, plan `basic-256mb`, database og bruger `timetrack`. |
 
-Begge services sætter `TZ` til `Europe/Copenhagen`. Webservicen sætter også `NEXT_PUBLIC_BRAND=timewren`, `MIGRATE_ON_START=1`, `STORAGE_DRIVER=local` og `REQUIRE_EMAIL_VERIFICATION=false`.
+Begge services sætter `TZ` til `Europe/Copenhagen`. Webservicen sætter også `NEXT_PUBLIC_BRAND=timewren`, `MIGRATE_ON_START=1`, `MIGRATION_FAILURE=stop`, `STORAGE_DRIVER=local` og `REQUIRE_EMAIL_VERIFICATION=false`.
 
 ## Offentlig URL
 

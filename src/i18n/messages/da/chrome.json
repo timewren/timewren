@@ -1,7 +1,7 @@
 {
   "cookies": {
     "regionLabel": "Cookies",
-    "bannerText": "{brand} bruger nødvendige cookies og statistik uden cookies. Siger du ja til marketing, måles annoncerne også med Google Ads.",
+    "bannerText": "{brand} bruger nødvendige cookies og cookiefri statistik. Google Ads kun med dit ja.",
     "bannerTextNoAds": "{brand} bruger nødvendige cookies og statistik uden cookies.",
     "readMore": "Læs om cookies",
     "acceptAll": "Accepter alle",
@@ -13,10 +13,6 @@
     "necessaryTitle": "Nødvendige cookies",
     "alwaysActive": "Altid aktiv",
     "necessaryBody": "Nødvendige for at {brand} virker, fx login og session.",
-    "statsTitle": "Statistik (uden cookies)",
-    "statsToggle": "Statistik",
-    "statsBody": "{brand} bruger Umami Analytics på egen server til at se, hvordan siden bliver brugt. Ingen cookies, ingen personlige data, og Do Not Track respekteres.",
-    "statsLink": "Læs om statistik uden cookies",
     "marketingTitle": "Marketing",
     "marketingBody": "Google Ads måler, om annoncerne for {brand} fører til tilmeldinger.",
     "saveChoice": "Gem valg"
@@ -38,7 +34,8 @@
       "allTools": "Alle værktøjer",
       "developerApi": "API til udviklere",
       "phoneApp": "App til telefonen",
-      "workdays2026": "Arbejdsdage 2026",
+      "workdays2027": "Arbejdsdage 2027",
+      "workdaysAll": "Arbejdsdage pr. år",
       "workHoursCalculator": "Arbejdstimer-beregner",
       "workHoursPerMonth": "Arbejdstimer pr. måned",
       "blog": "Blog",

@@ -1,4 +1,5 @@
 import { sql } from "drizzle-orm";
+import { getTx } from "@/i18n/server-text";
 import type { db as DbType } from "@/lib/db";
 import { excludeTestOrganization, excludeTestUsers } from "@/lib/test-accounts";
 import {
@@ -106,7 +107,12 @@ export async function calculateChurnRisk(
     LIMIT ${options.limit ?? 10}
   `);
 
-  return (result as unknown as Array<Record<string, unknown>>).map((r) => {
+  const rows = result as unknown as Array<Record<string, unknown>>;
+  const t = await getTx("adminFinance");
+  const reason = (key: string, values?: Record<string, number>) =>
+    t(`churnReasons.${key}`, values);
+
+  return rows.map((r) => {
     const score = Number(r.risk_score);
     const daysSince = Number(r.days_since_last);
     const entries14d = Number(r.entries_14d);
@@ -115,19 +121,20 @@ export async function calculateChurnRisk(
     const subStatus = r.sub_status as string | null;
 
     const reasons: string[] = [];
-    if (daysSince >= 30) reasons.push(`Ingen aktivitet i ${daysSince} dage`);
+    if (daysSince >= 30)
+      reasons.push(reason("noActivity", { days: daysSince }));
     else if (entries14d <= 1)
-      reasons.push(`Kun ${entries14d} postering(er) de seneste 14 dage`);
+      reasons.push(reason("fewEntries", { count: entries14d }));
     if (subStatus === "trialing" && r.trial_ends_at)
-      reasons.push("Prøveperiode udløber snart");
-    if (subStatus === "past_due") reasons.push("Betaling fejlet");
-    if (subStatus === "canceled") reasons.push("Abonnement opsagt");
+      reasons.push(reason("trialEnding"));
+    if (subStatus === "past_due") reasons.push(reason("paymentFailed"));
+    if (subStatus === "canceled") reasons.push(reason("canceled"));
     if (entriesLastMonth > 0 && entriesThisMonth < entriesLastMonth * 0.5)
-      reasons.push("Faldende aktivitet (>50% drop)");
+      reasons.push(reason("declining"));
 
     return {
       userId: r.user_id as string,
-      name: (r.name as string) || "Unavngivet",
+      name: (r.name as string) || reason("unnamed"),
       email: r.email as string,
       image: (r.image as string) || null,
       riskScore: score,

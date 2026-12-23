@@ -44,13 +44,26 @@ const state = vi.hoisted(() => ({
   deviceId: "",
   /** Param-værdierne i hvert `timeEntries.findFirst`-opslag. */
   timeEntryLookups: [] as unknown[][],
+  /** Antal oprindelsesopslag (db.execute) mod time_entries/timer_events. */
+  originQueries: 0,
 }));
 
+// Arbejdstidsreglerne har egne databasetests (compliance-paths.dbtest.ts)
+vi.mock("@/lib/enterprise/compliance-guard", () => ({
+  assertEntryCompliant: vi.fn(async () => []),
+}));
+// Hændelsesloggen har egne databasetests (time-entry-audit.dbtest.ts)
+vi.mock("@/lib/org-audit", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  logTimeEntryUpdates: vi.fn(),
+  logTimeEntryDeletions: vi.fn(),
+}));
 vi.mock("@/lib/desktop-auth", () => ({
   authenticateDevice: vi.fn(async () => ({
     userId: state.userId,
     deviceId: state.deviceId,
   })),
+  deviceAuthErrorResponse: () => null,
 }));
 
 vi.mock("@/lib/desktop-org", () => ({
@@ -58,6 +71,8 @@ vi.mock("@/lib/desktop-org", () => ({
 }));
 
 vi.mock("@/lib/telemetry/track", () => ({ trackEvent: vi.fn() }));
+const captureException = vi.hoisted(() => vi.fn());
+vi.mock("@sentry/nextjs", () => ({ captureException, setTag: vi.fn() }));
 vi.mock("@/lib/trpc/trpc", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/trpc/trpc")>()),
   resolvePlanTier: vi.fn(async () => "solo"),
@@ -93,6 +108,7 @@ vi.mock("@/lib/enterprise/edit-guard", () => ({
 
 vi.mock("@/lib/trpc/routers/clientAccess", () => ({
   assertClientAccess: vi.fn(async () => {}),
+  accessibleClientsFilter: vi.fn(async () => undefined),
 }));
 
 vi.mock("@/lib/enterprise/period-closing-lock", () => ({
@@ -136,6 +152,11 @@ vi.mock("@/lib/trpc/routers/invoices", () => ({
       return state.markResult;
     },
   ),
+}));
+
+// Rækkelåsen dækkes af invoice-line-amounts.dbtest.ts mod en rigtig database.
+vi.mock("@/lib/invoices/lock-status", () => ({
+  lockInvoiceStatus: vi.fn(async () => {}),
 }));
 
 vi.mock("@/lib/db", () => {
@@ -272,6 +293,13 @@ vi.mock("@/lib/db", () => {
       invoices: {
         findFirst: async () => state.invoice,
       },
+      timeEntrySegments: { findFirst: async () => undefined },
+    },
+    // Oprindelsesopslaget (entry-origin.ts): ingen timerhændelser i mocken,
+    // så kun en timer-source gør posten til en timer-post.
+    execute: async () => {
+      state.originQueries++;
+      return [{ origin: false }];
     },
     delete: makeDelete,
     transaction: async (cb: (tx: unknown) => unknown) => {
@@ -301,6 +329,7 @@ const { POST } = await import("./route");
 const { timeEntries } = await import("@/lib/db/schema");
 const { toCopenhagenDateStr } = await import("@/lib/time/copenhagen");
 const { deductHoursCore } = await import("@/lib/trpc/routers/prepaid");
+const { resolveDefaultBillable } = await import("@/lib/time/default-billable");
 
 function request(entities: unknown[]): Request {
   return new Request("https://app.timetrack.dk/api/desktop/sync/push", {
@@ -343,6 +372,7 @@ beforeEach(() => {
   state.userId = USER;
   state.deviceId = DEVICE;
   state.timeEntryLookups = [];
+  state.originQueries = 0;
   vi.mocked(deductHoursCore).mockClear();
 });
 
@@ -933,6 +963,57 @@ describe("POST /api/desktop/sync/push — update og delete", () => {
     expect(state.updates.some((u) => u.hours === "2.5")).toBe(true);
   });
 
+  describe("timer og tidsrum (hours_mismatch, TIMETRACK-1W/-2G)", () => {
+    const manualRow = () => ({
+      id: SERVER_ID,
+      userId: USER,
+      source: "manual",
+      hours: "3.00",
+      date: new Date("2026-09-30T00:00:00Z"),
+      startTime: new Date("2026-09-30T09:00:00Z"),
+      endTime: new Date("2026-09-30T12:00:00Z"),
+      clientId: CLIENT_ID,
+      isPrepaid: false,
+      prepaidPackageId: null,
+      updatedAt: new Date("2026-09-01T00:00:00Z"),
+    });
+    const push = (data: Record<string, unknown>) =>
+      POST(
+        request([
+          {
+            type: "time_entry",
+            action: "update",
+            data: { id: SERVER_ID, ...data },
+            localUpdatedAt: "2026-09-30T13:00:00Z",
+          },
+        ]),
+      ).then((res) => res.json());
+    const savedStart = () =>
+      state.updates
+        .map((u) => u.startTime)
+        .filter((v): v is Date => v instanceof Date)
+        .map((v) => v.toISOString());
+
+    it("vurderer oprindelsen på den nye source: manuel post bliver desktop", async () => {
+      state.selectRows = [manualRow()];
+      const body = await push({
+        source: "desktop",
+        startTime: "2026-09-30T11:00:00Z",
+      });
+      expect(body.errors).toEqual([]);
+      // 3 timer i 11–12 kan ikke rummes; som timer-post flyttes starten til 09.
+      expect(savedStart()).toEqual(["2026-09-30T09:00:00.000Z"]);
+    });
+
+    it("lader en manuel post være manuel og urørt", async () => {
+      state.selectRows = [manualRow()];
+      const body = await push({ startTime: "2026-09-30T11:00:00Z" });
+      expect(body.errors).toEqual([]);
+      expect(savedStart()).toEqual(["2026-09-30T11:00:00.000Z"]);
+      expect(state.originQueries).toBe(1);
+    });
+  });
+
   it("lader en update ikke flytte posten til en anden organisation", async () => {
     state.selectRows = [
       {
@@ -1456,6 +1537,8 @@ describe("POST /api/desktop/sync/push — ejerskab på fakturalinjer", () => {
     state.invoiceLine = {
       id: LINE_ID,
       invoiceId: INVOICE_ID,
+      quantity: "1.00",
+      unitPrice: "100.00",
       timeEntryId: TIME_ENTRY_ID,
     };
     state.invoice = {
@@ -1573,7 +1656,7 @@ describe("POST /api/desktop/sync/push — ejerskab på fakturalinjer", () => {
         {
           type: "invoice_line",
           action: "update",
-          data: { id: LINE_ID, amount: "250.00" },
+          data: { id: LINE_ID, unitPrice: "250.00", amount: "999.00" },
         },
       ]),
     );
@@ -1588,6 +1671,30 @@ describe("POST /api/desktop/sync/push — ejerskab på fakturalinjer", () => {
     expect(state.recalcs).toEqual([INVOICE_ID]);
   });
 
+  it("afviser en rettelse med ugyldig pris uden at melde en serverfejl", async () => {
+    givenOwnDraftLine();
+    captureException.mockClear();
+
+    const body = await (
+      await POST(
+        request([
+          {
+            type: "invoice_line",
+            action: "update",
+            data: { id: LINE_ID, unitPrice: "abc" },
+          },
+        ]),
+      )
+    ).json();
+
+    expect(body.accepted).toEqual([]);
+    expect(body.errors).toHaveLength(1);
+    expect(body.errors[0].error).toBe(
+      "Antal og pris på en fakturalinje skal være tal.",
+    );
+    expect(captureException).not.toHaveBeenCalled();
+  });
+
   it("flytter ikke en linje til en anden faktura via invoiceId", async () => {
     givenOwnDraftLine();
 
@@ -1598,7 +1705,7 @@ describe("POST /api/desktop/sync/push — ejerskab på fakturalinjer", () => {
           action: "update",
           data: {
             id: LINE_ID,
-            amount: "250.00",
+            unitPrice: "250.00",
             // Uden felt-whitelist kunne appen godkende linjen mod sin egen
             // faktura og flytte den til en fremmende.
             invoiceId: "66666666-6666-6666-6666-666666666666",
@@ -1652,13 +1759,28 @@ describe("POST /api/desktop/sync/push — oprettelse af fakturalinjer", () => {
             description: "Udvikling",
             quantity: "2",
             unitPrice: "800",
-            amount: "1600",
+            // Bruges ikke: serveren regner antal × pris.
+            amount: "999",
             ...data,
           },
         },
       ]),
     );
   }
+
+  it("afviser en linje med ugyldigt antal uden at melde en serverfejl", async () => {
+    state.invoice = { id: INVOICE_ID, status: "draft" };
+    captureException.mockClear();
+
+    const body = await (await createLine({ quantity: "abc" })).json();
+
+    expect(body.accepted).toEqual([]);
+    expect(body.errors).toHaveLength(1);
+    expect(body.errors[0].error).toBe(
+      "Antal og pris på en fakturalinje skal være tal.",
+    );
+    expect(captureException).not.toHaveBeenCalled();
+  });
 
   it("opretter ikke en linje på en faktura i en anden organisation", async () => {
     state.invoice = null; // ejerskabsopslaget finder intet
@@ -1701,7 +1823,7 @@ describe("POST /api/desktop/sync/push — oprettelse af fakturalinjer", () => {
     expect(line).toMatchObject({
       invoiceId: INVOICE_ID,
       timeEntryId: TIME_ENTRY_ID,
-      amount: "1600",
+      amount: "1600.00",
     });
     expect(line).not.toHaveProperty("organizationId");
   });
@@ -1835,5 +1957,118 @@ describe("POST /api/desktop/sync/push — svaret skal kunne afkodes af appen", (
     expect(
       new Set(body.accepted.map((a: { localId: string }) => a.localId)).size,
     ).toBe(2);
+  });
+});
+
+describe("POST /api/desktop/sync/push — fejltekster pr. række", () => {
+  const rows = (n: number) =>
+    Array.from({ length: n }, (_, i) => ({
+      type: "time_entry",
+      action: "create",
+      localId: `lokal-${i}`,
+      data: { description: "x", clientId: CLIENT_ID, duration: 3600 },
+    }));
+
+  it("skjuler databasefejl og rapporterer ens fejl én gang", async () => {
+    captureException.mockClear();
+    const report = vi.spyOn(console, "error").mockImplementation(() => {});
+    const { DrizzleQueryError } = await import("drizzle-orm/errors");
+    vi.mocked(resolveDefaultBillable).mockRejectedValue(
+      new DrizzleQueryError("select 1", ["hemmelig"], new Error("nede")),
+    );
+
+    const body = await (await POST(request(rows(5)))).json();
+
+    expect(body.errors).toHaveLength(5);
+    expect(JSON.stringify(body.errors)).not.toMatch(/Failed query|hemmelig/);
+    expect(report).toHaveBeenCalledOnce();
+    // Svaret nævner den rapport, der faktisk blev sendt, og kun den
+    expect(captureException).toHaveBeenCalledOnce();
+    const [, context] = captureException.mock.calls[0];
+    expect(context.extra.failed).toBe(5);
+    expect(body.errors[0].error).toContain(context.tags.error_id);
+  });
+
+  it("sender en besked skrevet i koden uændret", async () => {
+    vi.mocked(resolveDefaultBillable).mockRejectedValue(
+      new Error("Ikke nok timer på klippekortet"),
+    );
+
+    const body = await (await POST(request(rows(1)))).json();
+
+    expect(body.errors[0].error).toBe("Ikke nok timer på klippekortet");
+  });
+});
+
+describe("POST /api/desktop/sync/push — fejlsporing", () => {
+  const rows = Array.from({ length: 50 }, (_, i) => ({
+    type: "time_entry",
+    action: "create",
+    localId: `local-${i}`,
+    data: {
+      startTime: "2026-03-02T08:00:00.000Z",
+      endTime: "2026-03-02T09:00:00.000Z",
+    },
+  }));
+
+  beforeEach(() => {
+    captureException.mockClear();
+    vi.spyOn(console, "error").mockImplementation(() => {});
+  });
+
+  it("rapporterer 50 rækker med samme fejl én gang, uden værdier", async () => {
+    vi.mocked(resolveDefaultBillable).mockRejectedValue(
+      new Error("Failed query: select 1\nparams: hemmelig-kunde"),
+    );
+
+    const body = await (await POST(request(rows))).json();
+
+    vi.mocked(resolveDefaultBillable).mockResolvedValue(true);
+    expect(body.errors).toHaveLength(50);
+    expect(captureException).toHaveBeenCalledOnce();
+    const [error, context] = captureException.mock.calls[0];
+    expect(error.message).toBe("Failed query: select 1");
+    expect(error.stack).not.toContain("hemmelig-kunde");
+    expect(context).toMatchObject({
+      tags: { route: "/api/desktop/sync/push" },
+      extra: { failed: 50 },
+    });
+  });
+
+  it("rapporterer ikke de afvisninger, appen selv får forklaret", async () => {
+    const body = await (
+      await POST(
+        request([
+          { type: "time_entry", action: "update", data: {} },
+          { type: "time_entry", action: "delete", data: {} },
+        ]),
+      )
+    ).json();
+
+    expect(body.errors).toHaveLength(2);
+    expect(captureException).not.toHaveBeenCalled();
+  });
+
+  it("rapporterer, når hele kaldet fejler", async () => {
+    const { resolveDesktopOrgId } = await import("@/lib/desktop-org");
+    vi.mocked(resolveDesktopOrgId).mockRejectedValueOnce(new Error("db nede"));
+
+    const response = await POST(request([]));
+
+    expect(response.status).toBe(500);
+    expect(captureException).toHaveBeenCalledOnce();
+  });
+
+  it("rapporterer ikke en klient, der sender ugyldig JSON", async () => {
+    const response = await POST(
+      new Request("https://app.timetrack.dk/api/desktop/sync/push", {
+        method: "POST",
+        headers: { Authorization: "Bearer device-token" },
+        body: "{",
+      }),
+    );
+
+    expect(response.status).toBe(500);
+    expect(captureException).not.toHaveBeenCalled();
   });
 });

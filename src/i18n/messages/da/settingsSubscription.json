@@ -16,7 +16,9 @@
     "none": "Intet abonnement fundet. Start ved at vælge en plan.",
     "choosePlan": "Vælg plan",
     "previousWebPayments": "Tidligere betalinger på web",
-    "redirecting": "Redirecter..."
+    "redirecting": "Redirecter...",
+    "loadFailed": "Dit abonnement kunne ikke hentes.",
+    "retry": "Prøv igen"
   },
   "cycle": {
     "monthly": "Månedlig",
@@ -230,6 +232,7 @@
     "seatCount": "{count, plural, one {# bruger} other {# brugere}}",
     "renews": "Fornyes {date}",
     "endsOn": "Slutter {date}. Derefter er du på Gratis.",
+    "trialDaysLeft": "({count, plural, one {# dag} other {# dage}} tilbage)",
     "trialEnds": "Prøveperioden slutter {date}",
     "billedYearly": "Betales årligt",
     "pastDue": "Din seneste betaling gik ikke igennem. Opdatér dit kort for at beholde adgangen.",

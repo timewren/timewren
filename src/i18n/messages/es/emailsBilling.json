@@ -61,7 +61,11 @@
     "calloutUrgentBody": "Si el método de pago no se actualiza en los próximos días, perderás el acceso. Tus datos se conservan.",
     "calloutWarningBody": "Actualiza tu método de pago para que no se interrumpa tu acceso.",
     "subjectUrgent": "Último aviso: tu acceso a TimeTrack se cerrará pronto",
-    "subjectWarning": "Recordatorio: tu pago a TimeTrack sigue pendiente"
+    "subjectWarning": "Recordatorio: tu pago a TimeTrack sigue pendiente",
+    "previewCardUpdate": "Actualiza tu tarjeta para seguir usando {brand}",
+    "headingCardUpdate": "Actualiza tu tarjeta de pago",
+    "bodyCardUpdate": "Tu pago de {brand} sigue pendiente. Si tu tarjeta ha caducado o está bloqueada, puedes actualizarla aquí. Tus datos siguen en tu cuenta.",
+    "subjectCardUpdate": "Actualiza tu tarjeta de pago de {brand}"
   },
   "trial": {
     "whenToday": "hoy",
@@ -155,13 +159,11 @@
   "renewed": {
     "subject": "Su bono de horas \"{name}\" se ha renovado",
     "body": "Estimado/a {client}:\n\nSu bono de horas \"{name}\" con {sender} se ha renovado. Ya tiene un nuevo periodo con horas disponibles.",
-    "portal": "Consulte su saldo en el portal: {url}",
-    "signoff": "Atentamente\n{sender}\n\nEnviado a través de TimeTrack",
     "fallbackSender": "su autónomo"
   },
   "renewalRequest": {
     "subject": "Solicitud de renovación: \"{name}\"",
-    "body": "Hola {name},\n\nUn cliente ha solicitado la renovación del bono de horas \"{package}\" a través del portal.\n\nAprueba con un clic: {url}\n\nTimeTrack"
+    "body": "Hola {name},\n\nUn cliente ha solicitado la renovación del bono de horas \"{package}\" a través del portal."
   },
   "pause": {
     "preview": "Hemos recibido tu solicitud de pausa",

@@ -12,7 +12,7 @@ import {
   timeEntryTags,
 } from "@/lib/db/schema";
 import { orgAdminProcedure, protectedProcedure, router } from "../trpc";
-import { getAccessibleClientIds } from "./clientAccess";
+import { assertClientAccess, getAccessibleClientIds } from "./clientAccess";
 
 const COLOR_REGEX = /^#[0-9a-fA-F]{6}$/;
 
@@ -283,6 +283,12 @@ export const tagsRouter = router({
       });
       if (!project)
         throw new Error(await tr("serverErrors", "tags.projectNotFound"));
+      await assertClientAccess(
+        ctx.db,
+        ctx.session.user.id,
+        ctx.orgId,
+        project.clientId,
+      );
 
       // Verify all provided tags belong to the caller
       if (input.tagIds.length > 0) {
@@ -425,6 +431,12 @@ export const tagsRouter = router({
       });
       if (!client)
         throw new Error(await tr("serverErrors", "tags.clientNotFound"));
+      await assertClientAccess(
+        ctx.db,
+        ctx.session.user.id,
+        ctx.orgId,
+        client.id,
+      );
 
       // Verify all provided tags belong to the caller
       if (input.tagIds.length > 0) {

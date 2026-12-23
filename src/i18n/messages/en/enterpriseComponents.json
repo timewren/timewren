@@ -143,7 +143,7 @@
     "employee": "Employee",
     "chooseEmployee": "Choose employee…",
     "role": "Role",
-    "roleHr": "HR / payroll officer (sees everything, does not approve)",
+    "roleHr": "HR / payroll officer (sees everything, may register absence, does not approve)",
     "employmentType": "Employment type",
     "hoursPerWeek": "Hours per week",
     "workingDays": "Working days",

@@ -99,11 +99,11 @@ export function MyWorkDays({ userId, canEdit }: Props) {
   );
 
   const invalidate = () => {
-    utils.enterprise.workPlanDays.invalidate();
-    utils.enterprise.workPlanDeviationLog.invalidate();
+    void utils.enterprise.workPlanDays.invalidate();
+    void utils.enterprise.workPlanDeviationLog.invalidate();
     // Flex og dækningsgrad bygger på samme dage (tRPC-cache, 5 min)
-    utils.enterprise.getBalance.invalidate();
-    utils.enterprise.getEntries.invalidate();
+    void utils.enterprise.getBalance.invalidate();
+    void utils.enterprise.getEntries.invalidate();
   };
   const clear = trpc.enterprise.workPlanClearDeviation.useMutation({
     onSuccess: () => {

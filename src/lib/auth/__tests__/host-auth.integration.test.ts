@@ -302,6 +302,19 @@ describe.skipIf(!TEST_DATABASE_URL)("auth pr. host (integration)", () => {
       RETURNING id, (SELECT organization_id FROM members WHERE user_id = "user".id) AS org`;
     // Med mailkrav logger signup ikke ind; testmiljøet gør (autoSignIn).
     await pg`DELETE FROM session WHERE "userId" = ${u.id}`;
+    // Uden mailkrav er kontoen bekræftet fra signup, så velkomsten skriver
+    // signup.email_verified. En ubekræftet konto har aldrig den hændelse.
+    // Skrivningen afventes ikke af signup, så vent på rækken her.
+    await vi.waitFor(
+      async () =>
+        expect(
+          await pg`
+            DELETE FROM product_events
+             WHERE user_id = ${u.id} AND event = 'signup.email_verified'
+            RETURNING id`,
+        ).toHaveLength(1),
+      { timeout: 5000 },
+    );
     return { email, ...u };
   }
 

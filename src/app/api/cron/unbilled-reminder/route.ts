@@ -1,5 +1,6 @@
 import { and, eq, sql } from "drizzle-orm";
 import { toIntlLocale } from "@/i18n/format-locale";
+import { usersWithUnbilledTime } from "@/lib/cron/candidates";
 import { getUserOrgId } from "@/lib/cron/get-user-org";
 import { withCronLogging } from "@/lib/cron/log-cron-run";
 import { db } from "@/lib/db";
@@ -18,7 +19,12 @@ import {
   shouldSendUnbilledReminder,
 } from "@/lib/notifications/unbilled-reminder";
 import { decryptChannelWebhooks } from "@/lib/notifications/webhook-secrets";
-import { captureRouteError } from "@/lib/utils/sentry";
+import {
+  type CronFailure,
+  captureCronErrors,
+  cronErrorText,
+  cronFailure,
+} from "@/lib/utils/sentry";
 
 // Cron schedule: 0 10 * * * (dagligt kl. 10 UTC). Hvem der faktisk får mail
 // i dag afgøres pr. bruger af emailPreferences.unbilledReminderFrequency
@@ -47,10 +53,13 @@ export const GET = withCronLogging("unbilled-reminder", async (_request) => {
     .where(sql`${emailPreferences.unbilledReminder} is distinct from false`);
 
   let sentCount = 0;
-  const errors: string[] = [];
+  const errors: CronFailure[] = [];
   const now = new Date();
 
+  const candidates = await usersWithUnbilledTime();
+
   for (const { user, prefs } of usersWithPrefs) {
+    if (!candidates.has(user.id)) continue;
     // Skip if user has disabled unbilled reminders
     if (prefs && prefs.unbilledReminder === false) continue;
 
@@ -215,17 +224,14 @@ export const GET = withCronLogging("unbilled-reminder", async (_request) => {
     } catch (error) {
       console.error(
         `Failed to send unbilled reminder for user ${user.id}:`,
-        error,
+        cronErrorText(error),
       );
-      errors.push(`User ${user.id}: ${(error as Error).message}`);
+      errors.push(cronFailure(user.id, error));
     }
   }
 
   if (errors.length > 0) {
-    captureRouteError(new Error(errors.join("; ")), {
-      route: "/api/cron/unbilled-reminder",
-      type: "cron",
-    });
+    captureCronErrors(errors, "/api/cron/unbilled-reminder");
   }
 
   return {

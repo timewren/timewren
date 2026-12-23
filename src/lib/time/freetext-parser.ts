@@ -8,6 +8,8 @@
  * hvor brugeren bekræfter eller retter.
  */
 
+import { round2 } from "@/lib/math/round";
+
 export interface FreetextClient {
   id: string;
   name: string;
@@ -50,7 +52,20 @@ export interface FreetextSuggestion {
   projectCandidates: FreetextCandidate[];
   /** null = ikke nævnt (formularens/kundens standard gælder) */
   isBillable: boolean | null;
+  /**
+   * Navnet på en kunde, der ikke findes endnu ("2 t på Bager Hansen"):
+   * kun når ingen kunde eller intet projekt matchede. Hjem kan oprette
+   * kunden, når brugeren bekræfter. null = intet nyt navn.
+   */
+  newClientName: string | null;
+  /** Hele teksten som beskrivelse; et gættet kundenavn bliver stående. */
   description: string;
+  /**
+   * Beskrivelsen uden "på Bager Hansen", når kunden faktisk oprettes.
+   * null, når der ikke er noget nyt kundenavn. Kun den, der opretter
+   * kunden (Hjem), må bruge den; ellers ville navnet forsvinde.
+   */
+  newClientDescription: string | null;
   /** Felter parseren ikke kunne udlede */
   missing: Array<"hours" | "client">;
 }
@@ -128,10 +143,6 @@ function isValidDate(y: number, m: number, d: number): boolean {
   if (m < 1 || m > 12 || d < 1 || d > 31) return false;
   const date = new Date(Date.UTC(y, m - 1, d));
   return date.getUTCMonth() === m - 1 && date.getUTCDate() === d;
-}
-
-function round2(n: number): number {
-  return Math.round(n * 100) / 100;
 }
 
 /**
@@ -610,7 +621,7 @@ export function levenshtein(a: string, b: string): number {
 }
 
 /** Antal tilladte tastefejl efter ordets længde */
-function allowedTypos(len: number): number {
+export function allowedTypos(len: number): number {
   if (len < 4) return 0;
   if (len < 8) return 1;
   return 2;
@@ -814,6 +825,42 @@ function cleanDescription(raw: string): string {
 }
 
 // ---------------------------------------------------------------------------
+// Ny kunde ("2 t på Bager Hansen")
+// ---------------------------------------------------------------------------
+
+/** Ord der binder et kundenavn: "på/til/for/hos/med Bager Hansen". */
+const NEW_CLIENT_PREPOSITIONS = "på|til|for|hos|med|at|with";
+/** Et navneord: stort begyndelsesbogstav eller tal, fx "Bager", "A/S", "3D". */
+const NAME_WORD = String.raw`[A-ZÆØÅÉÜ0-9][\p{L}0-9&'./-]*`;
+const NEW_CLIENT_RE = new RegExp(
+  String.raw`(?<![\p{L}0-9])(?:${NEW_CLIENT_PREPOSITIONS})\s+(${NAME_WORD}(?:\s+(?:${NAME_WORD}|&))*)`,
+  "gu",
+);
+
+/**
+ * Finder et kundenavn, der ikke matcher nogen kunde: et forholdsord efterfulgt
+ * af ord med stort begyndelsesbogstav. Søger i originalteksten (store bogstaver
+ * betyder noget), men kun i den del, de andre trin ikke har brugt. Spiser
+ * navnet og forholdsordet (til `newClientDescription`); kald derfor først,
+ * når den almindelige beskrivelse er taget. Står der flere
+ * kandidater ("Møde med Lars til Bager Hansen"), gættes der ikke.
+ */
+function takeNewClientName(ws: Workspace): string | null {
+  const text = ws.remainder();
+  const matches = [...text.matchAll(NEW_CLIENT_RE)];
+  if (matches.length !== 1) return null;
+  const m = matches[0];
+  const name = m[1]
+    .replace(/\s*&\s*$/, "")
+    .replace(/[.,]+$/, "")
+    .trim();
+  if (name.length < 2 || /^[0-9]+$/.test(name)) return null;
+  const start = m.index ?? 0;
+  ws.consume(start, start + m[0].length);
+  return name;
+}
+
+// ---------------------------------------------------------------------------
 // Hovedfunktion
 // ---------------------------------------------------------------------------
 
@@ -872,8 +919,17 @@ export function parseFreetextEntry(
   for (const m of [client, project]) {
     if (m) ws.consume(m.removeStart, m.end);
   }
-
   const description = cleanDescription(ws.remainder());
+  const newClientName =
+    !clientId &&
+    !project &&
+    clientPick.candidates.length === 0 &&
+    projectPick.candidates.length === 0
+      ? takeNewClientName(ws)
+      : null;
+  const newClientDescription = newClientName
+    ? cleanDescription(ws.remainder())
+    : null;
   const hours = range ? range.hours : duration;
 
   const missing: FreetextSuggestion["missing"] = [];
@@ -899,5 +955,7 @@ export function parseFreetextEntry(
     isBillable,
     description,
     missing,
+    newClientName,
+    newClientDescription,
   };
 }

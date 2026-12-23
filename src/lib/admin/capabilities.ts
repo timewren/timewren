@@ -5,6 +5,7 @@ import { isMailTransportConfigured } from "@/lib/email/transport";
 import { isMarketingEnabled } from "@/lib/marketing-guard";
 import { deployedVersion } from "@/lib/pwa/version";
 import { isUmamiConfigured } from "@/lib/umami";
+import { isEncryptionKeyValid } from "@/lib/utils/encryption";
 import {
   backupStatus,
   compareRelease,
@@ -38,6 +39,7 @@ export function adminInstanceInfo() {
     mail: isMailTransportConfigured(),
     analytics: isUmamiConfigured(),
     demo: isDemoMode(),
+    encryptionKeyValid: isEncryptionKeyValid(),
   };
 }
 

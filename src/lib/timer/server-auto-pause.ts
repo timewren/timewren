@@ -3,7 +3,13 @@ import type { db as dbType } from "@/lib/db";
 import { timerEvents } from "@/lib/db/schema";
 import { publishTimerEvent } from "@/lib/realtime";
 import { parseDbTimestamp, toUtcSql } from "@/lib/time/db-timestamp";
-import { abandonedPredicate, lastSeenSql } from "./client-liveness";
+import {
+  abandonedPredicate,
+  CEILING_PAUSE_CAUSE,
+  crossedCeilingSql,
+  INACTIVE_PAUSE_CAUSE,
+  lastSeenSql,
+} from "./client-liveness";
 import { buildTimerEventRow, type TimerEventInput } from "./events";
 import { SERVER_AUTO_PAUSE_FROM, setSessionStatus } from "./sessions";
 
@@ -55,6 +61,7 @@ export function buildServerAutoPauseQuery(now: Date, ids: string[]): SQL {
         last_synced_at, last_synced_from, client_seen_at,
         auto_pause_after_minutes, current_session_id,
         ${lastSeen} AS paused_at,
+        COALESCE(${crossedCeilingSql("timer_states", now)}, false) AS ceiling,
         COALESCE(base_seconds, 0) + GREATEST(0,
           floor(extract(epoch FROM (${lastSeen} - start_time))))::int
           AS paused_seconds
@@ -67,7 +74,8 @@ export function buildServerAutoPauseQuery(now: Date, ids: string[]): SQL {
       old.client_id, old.task_id, old.description,
       old.version AS version_before, t.version AS version_after,
       old.last_synced_at, old.last_synced_from, old.client_seen_at,
-      old.auto_pause_after_minutes, old.current_session_id AS session_id`;
+      old.auto_pause_after_minutes, old.current_session_id AS session_id,
+      old.ceiling`;
 }
 
 export interface ServerPausedTimer {
@@ -90,6 +98,8 @@ export interface ServerPausedTimer {
   clientSeenAt: Date | null;
   autoPauseAfterMinutes: number;
   sessionId: string | null;
+  /** Pauset af loftet (runaway_timer), ikke af tavshed */
+  ceiling: boolean;
 }
 
 function str(v: unknown): string | null {
@@ -126,6 +136,7 @@ export function mapServerPausedTimer(
     clientSeenAt: ts(r.client_seen_at),
     autoPauseAfterMinutes: int(r.auto_pause_after_minutes),
     sessionId: str(r.session_id),
+    ceiling: r.ceiling === true || r.ceiling === "t",
   };
 }
 
@@ -154,6 +165,8 @@ export function serverAutoPauseEventInput(
     clientId: p.clientId,
     detail: {
       reason: SERVER_AUTO_PAUSE_REASON,
+      // Loftsreglen fritager kun en genoptagelse efter en loftspause
+      cause: p.ceiling ? CEILING_PAUSE_CAUSE : INACTIVE_PAUSE_CAUSE,
       sessionId: p.sessionId ?? undefined,
       pausedAt: p.pausedAt?.toISOString() ?? null,
       pausedSeconds: p.pausedSeconds,

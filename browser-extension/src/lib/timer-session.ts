@@ -63,6 +63,13 @@ export function sessionField(
   return sessionId ? { sessionId } : {};
 }
 
+/** `stopId`-feltet (#1340); ældre servere udsteder intet. */
+export function stopField(
+  stopId: string | null | undefined,
+): { stopId: string } | Record<string, never> {
+  return stopId ? { stopId } : {};
+}
+
 /** Brugervendt besked når en skrivning ikke landede. */
 export function adoptMessage(
   outcome: WriteOutcome,

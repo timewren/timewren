@@ -32,7 +32,7 @@
     "totalCount": "{count} i alt",
     "noEntries": "Ingen registreringer at vise.",
     "noDescription": "(ingen beskrivelse)",
-    "hoursShort": "{hours}t",
+    "hoursShort": "{hours} t",
     "live": "live",
     "offline": "offline"
   },

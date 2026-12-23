@@ -2,12 +2,58 @@
 
 import { CreditCard, ExternalLink } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { toIntlLocale } from "@/i18n/format-locale";
+import {
+  clearPortal,
+  PORTAL_RETURN_PARAM,
+  PORTAL_RETURN_VALUE,
+  portalReturnChanges,
+  readPortal,
+  rememberCheckout,
+  rememberPortal,
+} from "@/lib/billing/timewren-funnel";
 import type { RouterOutputs } from "@/lib/trpc/routers";
+import { trackCloudFunnel } from "@/lib/umami-events";
 import { trpc } from "@/providers/trpc-provider";
 import { PauseOffer } from "./PauseOffer";
+
+/** Er siden kundeportalens retur (return_url med ?portal=return)? */
+function isPortalReturn(): boolean {
+  if (typeof window === "undefined") return false;
+  return (
+    new URLSearchParams(window.location.search).get(PORTAL_RETURN_PARAM) ===
+    PORTAL_RETURN_VALUE
+  );
+}
+
+/** Hele dage til prøvens slutning, rundet op (som subscription.getDetails). */
+export function daysUntil(end: Date | string, now = Date.now()): number {
+  return Math.max(0, Math.ceil((new Date(end).getTime() - now) / 86_400_000));
+}
+
+/** Det, tragt-målingen sammenligner før og efter kundeportalen. */
+function snapshotOf(
+  current: {
+    tier: string;
+    billingCycle?: string | null;
+    cancelAtPeriodEnd?: boolean | null;
+    hasLiveSubscription: boolean;
+  },
+  org: string | null,
+) {
+  return {
+    org,
+    plan: current.tier,
+    interval:
+      current.billingCycle === "yearly"
+        ? ("year" as const)
+        : ("month" as const),
+    cancelAtPeriodEnd: !!current.cancelAtPeriodEnd,
+    live: current.hasLiveSubscription,
+  };
+}
 
 type Overview = Extract<
   RouterOutputs["timewrenBilling"]["overview"],
@@ -55,6 +101,36 @@ export function TimewrenBillingPanel({
 
   const checkout = trpc.timewrenBilling.checkout.useMutation();
   const portal = trpc.timewrenBilling.portal.useMutation();
+
+  // Retur fra kundeportalen: plan_changed eller subscription_cancelled, når
+  // abonnementet har ændret sig siden portalen blev åbnet, for samme
+  // organisation og kun på portalens retur. Webhooken kan halte efter
+  // kunden, så abonnementet hentes igen et par gange.
+  const currentSnapshot =
+    data?.enabled === true
+      ? snapshotOf(data.current, data.organizationId)
+      : null;
+  const snapshotKey = currentSnapshot ? JSON.stringify(currentSnapshot) : "";
+  useEffect(() => {
+    if (!snapshotKey) return;
+    const changes = portalReturnChanges(readPortal(), JSON.parse(snapshotKey), {
+      returned: isPortalReturn(),
+    });
+    if (changes.length === 0) return;
+    clearPortal();
+    for (const { event, plan, interval } of changes) {
+      trackCloudFunnel(event, { plan, interval });
+    }
+  }, [snapshotKey]);
+  useEffect(() => {
+    if (!readPortal() || !isPortalReturn()) return;
+    const timers = [4000, 12000].map((ms) =>
+      setTimeout(() => void refetch(), ms),
+    );
+    return () => {
+      for (const timer of timers) clearTimeout(timer);
+    };
+  }, [refetch]);
 
   // Fejler opslaget, må hverken betalingen eller "Fortsæt på Gratis" i
   // plandialogen forsvinde uden forklaring.
@@ -139,6 +215,13 @@ export function TimewrenBillingPanel({
       await afterCheckoutCreated?.().catch((error) =>
         console.error("TimeWren checkout: afterCheckoutCreated failed", error),
       );
+      // Tragten: checkout_started nu, checkout_completed på success-returen.
+      const funnel = {
+        plan: plan.tier,
+        interval: yearly ? ("year" as const) : ("month" as const),
+      };
+      rememberCheckout(funnel);
+      trackCloudFunnel("checkout_started", funnel);
       window.location.href = result.url;
     } catch (error) {
       toast.error(error instanceof Error ? error.message : String(error));
@@ -152,6 +235,7 @@ export function TimewrenBillingPanel({
       const result = await portal.mutateAsync({
         organizationId: boundOrganizationId,
       });
+      rememberPortal(snapshotOf(current, boundOrganizationId));
       window.location.href = result.url;
     } catch (error) {
       toast.error(error instanceof Error ? error.message : String(error));
@@ -203,7 +287,14 @@ export function TimewrenBillingPanel({
               </p>
             )}
             {current.trialEndsAt && (
-              <p>{t("trialEnds", { date: day(current.trialEndsAt) })}</p>
+              <p>
+                {t("trialEnds", { date: day(current.trialEndsAt) })}{" "}
+                <span className="font-medium text-gray-900 dark:text-white">
+                  {t("trialDaysLeft", {
+                    count: daysUntil(current.trialEndsAt),
+                  })}
+                </span>
+              </p>
             )}
             {current.billingCycle === "yearly" && <p>{t("billedYearly")}</p>}
             {!current.isFree &&

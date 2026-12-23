@@ -5,6 +5,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { formatCurrency } from "@/lib/format";
+import { lineMoney } from "@/lib/money";
 import { trpc } from "@/providers/trpc-provider";
 
 interface InvoiceLine {
@@ -73,7 +74,7 @@ export function InvoiceLineEditor({
   const calculateAmount = (quantity: string, unitPrice: string): string => {
     const qty = Number.parseFloat(quantity) || 0;
     const price = Number.parseFloat(unitPrice) || 0;
-    return (qty * price).toFixed(2);
+    return lineMoney(qty, price).toFixed(2);
   };
 
   const totalAmount = lines.reduce(
@@ -173,8 +174,8 @@ export function InvoiceLineEditor({
     });
 
     // Refresh invoice data
-    utils.invoices.getById.invalidate({ id: invoiceId });
-    utils.invoices.getLines.invalidate({ invoiceId });
+    void utils.invoices.getById.invalidate({ id: invoiceId });
+    void utils.invoices.getLines.invalidate({ invoiceId });
   };
 
   if (isLoading) {

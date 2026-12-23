@@ -193,6 +193,21 @@ describe("mainNavGroups", () => {
 });
 
 describe("mobileBottomNavItems", () => {
+  it("har Klippekort, når modulet og flaget er slået til", () => {
+    const visible = (gates: Parameters<typeof isNavItemVisible>[1]) =>
+      mobileBottomNavItems
+        .filter((i) => isNavItemVisible(i, { ...gates, role: "owner" }))
+        .map((i) => i.href);
+    expect(visible(allOn)).toContain("/dashboard/klippekort");
+    for (const off of [
+      { ...allOn, isModuleEnabled: (key: string) => key !== "klippekort" },
+      { ...allOn, isFlagEnabled: (key: string) => key !== "prepaidPackages" },
+    ]) {
+      expect(visible(off)).not.toContain("/dashboard/klippekort");
+      expect(visible(off)).toContain("/dashboard/clients");
+    }
+  });
+
   it("skjuler Hjem for enterprise-medarbejdere (freelancerOnly)", () => {
     const home = mobileBottomNavItems.find((i) => i.href === "/dashboard");
     expect(home?.freelancerOnly).toBe(true);

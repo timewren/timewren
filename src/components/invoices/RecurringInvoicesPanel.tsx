@@ -26,6 +26,7 @@ import { useModules } from "@/hooks/useModules";
 import { usePermission } from "@/hooks/usePermission";
 import { toIntlLocale } from "@/i18n/format-locale";
 import { formatCurrency } from "@/lib/format";
+import { lineMoney } from "@/lib/money";
 import {
   anchorDayOf,
   fixedLinesTotal,
@@ -135,7 +136,7 @@ function rowAmountLabel(
         "0",
     );
     const rate = Number.parseFloat(row.prepaidPackage.hourlyRate || "0");
-    return formatCurrency(hours * rate);
+    return formatCurrency(lineMoney(hours, rate));
   }
   return formatCurrency(0);
 }
@@ -258,7 +259,7 @@ export function RecurringInvoicesPanel({ clientId }: { clientId?: string }) {
                   <p className="text-xs text-gray-600 dark:text-gray-400">
                     {!clientId && row.client ? `${row.client.name} · ` : ""}
                     {rowAmountLabel(row, t)}
-                    <span className="text-gray-400">
+                    <span className="text-tt-graa">
                       {t("recurring.excludingVat")}
                     </span>
                     {" · "}
@@ -289,7 +290,7 @@ export function RecurringInvoicesPanel({ clientId }: { clientId?: string }) {
                           })}
                   </p>
                   {row.lastRun && (
-                    <p className="text-xs text-gray-400 dark:text-gray-500">
+                    <p className="text-xs text-tt-graa">
                       {t("recurring.lastCreated", {
                         start: formatDay(row.lastRun.periodStart),
                         end: formatDay(row.lastRun.periodEnd),
@@ -734,7 +735,7 @@ function RecurringInvoiceFormModal({
                       form.lines.filter((_, j) => j !== i),
                     )
                   }
-                  className="flex h-9 w-9 items-center justify-center rounded-lg text-gray-400 hover:bg-gray-100 hover:text-gray-700 dark:hover:bg-gray-800"
+                  className="flex h-9 w-9 items-center justify-center rounded-lg text-tt-graa hover:bg-gray-100 hover:text-gray-700 dark:hover:bg-gray-800"
                 >
                   <X className="h-4 w-4" />
                 </button>

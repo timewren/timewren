@@ -5,10 +5,13 @@ import { WorkdaysTable } from "@/components/marketing/WorkdaysTable";
 import {
   ARBEJDSDAGE_YEARS,
   arbejdsdageYearMeta,
+  HELLIGDAGE_YEARS,
+  holidayPath,
   hoursPath,
   monthPath,
   yearPath,
 } from "@/lib/marketing/arbejdsdage-seo";
+import { CALCULATOR_LINKS } from "@/lib/marketing/calculator-links";
 import {
   commonDaysOff,
   formatHours,
@@ -40,7 +43,13 @@ export function arbejdsdageMetadata(year: number): Metadata {
     description,
     alternates: { canonical: path },
     robots: { index: true, follow: true },
-    openGraph: { title, description, url: path, type: "website" },
+    openGraph: {
+      images: ["/opengraph-image"],
+      title,
+      description,
+      url: path,
+      type: "website",
+    },
   };
 }
 
@@ -50,6 +59,7 @@ export function ArbejdsdagePage({ year }: { year: number }) {
   const s = yearSummary(year);
   const holidays = officialHolidays(year);
   const extra = commonDaysOff(year);
+  const holidayYear = HELLIGDAGE_YEARS.find((y) => y === year);
 
   const faq = [
     {
@@ -110,6 +120,7 @@ export function ArbejdsdagePage({ year }: { year: number }) {
           title: "Arbejdstimer-beregner",
           description: "Beregn timer mellem to klokkeslæt.",
         },
+        ...CALCULATOR_LINKS,
       ]}
       ctaTitle="Registrér de dage, du faktisk arbejder"
       ctaSubtitle="TimeTrack holder styr på timer, ferie og fravær. Gratis at starte."
@@ -155,6 +166,16 @@ export function ArbejdsdagePage({ year }: { year: number }) {
           >
             Helligdage i {year}
           </h2>
+          {holidayYear && (
+            <p className="mt-3 text-gray-700">
+              <Link
+                href={holidayPath(holidayYear)}
+                className="font-medium text-brand-700 underline"
+              >
+                Helligdage {holidayYear} med dato og ugedag
+              </Link>
+            </p>
+          )}
           <ul className="mt-6 divide-y divide-gray-100 rounded-2xl border border-gray-200">
             {holidays.map((h) => (
               <li

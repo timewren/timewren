@@ -12,6 +12,8 @@ interface PrepaidSelectProps {
   clientId: string | null;
   choice: PrepaidChoice;
   onChange: (choice: PrepaidChoice) => void;
+  /** Timerne, når de kendes: så vises det kort, der kan dække dem. */
+  hours?: number;
 }
 
 /**
@@ -27,18 +29,20 @@ export function PrepaidSelect({
   clientId,
   choice,
   onChange,
+  hours,
 }: PrepaidSelectProps) {
   const { t } = useT();
   const selectId = useId();
 
   if (packages.length === 0) return null;
 
-  const resolution = resolvePrepaidPackage(choice, packages, clientId);
+  const resolution = resolvePrepaidPackage(choice, packages, clientId, hours);
   const resolved = resolution.pkg;
   const autoResolved = resolvePrepaidPackage(
     { mode: "auto" },
     packages,
     clientId,
+    hours,
   ).pkg;
   const value = choice.mode === "package" ? choice.packageId : choice.mode;
 

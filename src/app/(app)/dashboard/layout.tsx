@@ -1,6 +1,7 @@
 import { NextIntlClientProvider } from "next-intl";
 import { getMessages } from "next-intl/server";
-import { withoutServerNamespaces } from "@/i18n/client-messages";
+import { dashboardMessages } from "@/i18n/client-messages";
+import { loadInitialShell } from "@/lib/dashboard/initial-shell";
 import { AppProviders } from "@/providers/app-providers";
 import DashboardShell from "./DashboardShell";
 
@@ -11,10 +12,13 @@ export default async function DashboardLayout({
 }: {
   children: React.ReactNode;
 }) {
-  const messages = await getMessages();
+  const [messages, initialShell] = await Promise.all([
+    getMessages(),
+    loadInitialShell(),
+  ]);
   return (
-    <NextIntlClientProvider messages={withoutServerNamespaces(messages)}>
-      <AppProviders>
+    <NextIntlClientProvider messages={dashboardMessages(messages)}>
+      <AppProviders initialShell={initialShell}>
         <DashboardShell>{children}</DashboardShell>
       </AppProviders>
     </NextIntlClientProvider>

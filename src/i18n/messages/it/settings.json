@@ -4,7 +4,7 @@
   "languageDescription": "Scegli la tua lingua preferita",
   "theme": "Tema",
   "rounding": "Arrotondamento del tempo",
-  "roundingDescription": "L'arrotondamento influisce solo su visualizzazione, report e fatturazione. Il tempo effettivo non viene mai modificato.",
+  "roundingDescription": "L'arrotondamento influisce su visualizzazione e report. Le fatture lo usano solo per i clienti con \"Usa l'arrotondamento nelle fatture\" attivo. Il tempo effettivo non viene mai modificato.",
   "roundingEnabled": "Arrotonda le registrazioni ore",
   "roundingMinutes": "Arrotonda al più vicino",
   "roundingMethod": "Metodo di arrotondamento",

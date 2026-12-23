@@ -51,7 +51,7 @@ See ${baseUrl}/pricing for current prices.
 - ${baseUrl}/faktura-ud-fra-timer
 - ${baseUrl}/klippekort
 - ${baseUrl}/timeregistrering-freelancer
-- ${baseUrl}/konsulent-timeregistrering
+- ${baseUrl}/timeregistrering-konsulent
 
 ## Industry pages (Danish)
 
@@ -89,22 +89,24 @@ See ${baseUrl}/pricing for current prices.
 - ${baseUrl}/integrations/make
 - ${baseUrl}/integrations/n8n
 - ${baseUrl}/integrations/ai (AI assistant access via MCP)
+- ${baseUrl}/integrations/mcp (step-by-step MCP setup per client, in Danish)
 
 ## For AI agents
 
 TimeTrack has first-class agent access:
 
 - MCP endpoint (Model Context Protocol, streamable HTTP):
-  https://app.timetrack.dk/api/v1/mcp. Authenticate with an API key
-  (Bearer token). Tools: whoami, list/create clients, list/create/update
+  https://app.timetrack.dk/api/v1/mcp. Authenticate with OAuth or an API
+  key (Bearer token). Tools: whoami, list/create clients, list/create/update
   time entries, unbilled summary, invoices (list, create from time
   entries, send).
 - REST API v1 with OpenAPI spec: see ${baseUrl}/developers
 - API keys are created by owners/admins under Settings → API, with
   scopes that are enforced per MCP tool (a read-only key cannot write).
-- claude.ai and ChatGPT custom connectors require OAuth, which the MCP
-  endpoint does not support yet; Claude Code, Codex, Claude Desktop (via
-  mcp-remote) and other clients that send an API key header work.
+- claude.ai and ChatGPT custom connectors sign in with OAuth (PKCE,
+  dynamic client registration): add the endpoint URL and log in. OAuth
+  connections require a paid plan. Claude Code, Codex, Claude Desktop (via
+  mcp-remote) and other clients that send an API key header also work.
 - Setup guide: ${baseUrl}/integrations/ai
 
 ## Comparisons (Danish)

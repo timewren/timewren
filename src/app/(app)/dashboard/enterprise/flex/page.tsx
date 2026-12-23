@@ -9,7 +9,7 @@ import { FlexNormPanel } from "@/components/enterprise/FlexNormPanel";
 import { ModuleGuard } from "@/components/ModuleGuard";
 import { Button } from "@/components/ui";
 import { toIntlLocale } from "@/i18n/format-locale";
-import { toLocalDateStr } from "@/lib/format";
+import { formatDecimalHours, toLocalDateStr } from "@/lib/format";
 import { trpc } from "@/providers/trpc-provider";
 
 function getMonthRange(date: Date, intlLocale: string) {
@@ -203,10 +203,14 @@ function FlexPageContent() {
                         )}
                       </td>
                       <td className="px-4 py-2 text-right tabular-nums text-sm text-gray-500 dark:text-gray-400">
-                        {Number(entry.expectedHours).toFixed(1)}
+                        {formatDecimalHours(Number(entry.expectedHours), {
+                          decimals: 1,
+                        })}
                       </td>
                       <td className="px-4 py-2 text-right tabular-nums text-sm text-gray-900 dark:text-gray-100">
-                        {Number(entry.actualHours).toFixed(1)}
+                        {formatDecimalHours(Number(entry.actualHours), {
+                          decimals: 1,
+                        })}
                       </td>
                       <td
                         className={`px-4 py-2 text-right tabular-nums text-sm font-medium ${
@@ -218,7 +222,7 @@ function FlexPageContent() {
                         }`}
                       >
                         {delta > 0 ? "+" : ""}
-                        {delta.toFixed(1)}
+                        {formatDecimalHours(delta, { decimals: 1 })}
                       </td>
                     </tr>
                   );

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Footer } from "@/components/Footer";
 import { AppStoreBadge } from "@/components/marketing/AppStoreBadge";
+import { CampaignLink } from "@/components/marketing/CampaignLink";
 import { FounderNote } from "@/components/marketing/FounderNote";
 import { HeroKlippekort } from "@/components/marketing/home/HeroKlippekort";
 import { HeroTimer } from "@/components/marketing/home/HeroTimer";
@@ -37,11 +38,16 @@ export function SegmentPage({ segment }: { segment: Segment }) {
   const price = PLAN_PRICES[segment.plan];
   const isTeamish = segment.trial === "team";
 
-  const cta = (
-    <div className="mt-8 mb-4 flex flex-wrap items-center gap-3">
-      <a href={signupHref} data-cta="" className={`${mk.btnPrimary}`}>
+  const cta = (location: string, className = "") => (
+    <div className={`mt-8 mb-4 flex flex-wrap items-center gap-3 ${className}`}>
+      <CampaignLink
+        href={signupHref}
+        data-signup-location={location}
+        data-cta=""
+        className={`${mk.btnPrimary}`}
+      >
         Prøv gratis i {TRIAL_DAYS} dage
-      </a>
+      </CampaignLink>
       <Link href="/pricing" className={mk.btnSecondary}>
         Se priser
       </Link>
@@ -59,22 +65,26 @@ export function SegmentPage({ segment }: { segment: Segment }) {
 
       <main>
         {/* Hero */}
-        <section className="pt-28 pb-16 sm:pt-36 sm:pb-20">
+        <section className="pt-20 pb-16 sm:pt-36 sm:pb-20">
           <div className={mk.wrap}>
             <TrustBadge />
             <h1 className={`${mk.h1Small} mt-4 max-w-4xl`}>
               {segment.hero.title}
             </h1>
-            <div className="mt-10 grid items-start gap-12 lg:grid-cols-[0.95fr_1.05fr] lg:gap-16 [&>*]:min-w-0">
-              <div>
-                <p className={`${mk.lead} max-w-xl`}>{segment.hero.subtitle}</p>
+            <div className="mt-5 grid items-start gap-12 sm:mt-10 lg:grid-cols-[0.95fr_1.05fr] lg:gap-16 [&>*]:min-w-0">
+              {/* På telefonen kommer knappen lige efter indledningen, så den
+                  er synlig over cookie-banneret. */}
+              <div className="flex flex-col">
+                <p className={`${mk.lead} max-w-xl sm:-order-2`}>
+                  {segment.hero.subtitle}
+                </p>
+                {cta("hero", "max-sm:mt-5")}
+                <p className={`${mk.fine} max-w-xl`}>{priceLine}</p>
                 {segment.painPoint ? (
-                  <p className={`${mk.body} mt-4 max-w-xl`}>
+                  <p className={`${mk.body} mt-4 max-w-xl sm:-order-1`}>
                     {segment.painPoint}
                   </p>
                 ) : null}
-                {cta}
-                <p className={`${mk.fine} max-w-xl`}>{priceLine}</p>
                 {segment.founder === "standard" ? (
                   <FounderNote className="mt-9 max-w-xl" />
                 ) : null}
@@ -175,7 +185,7 @@ export function SegmentPage({ segment }: { segment: Segment }) {
             <h2 className={`${mk.h2} max-w-3xl`}>
               Prøv det i {TRIAL_DAYS} dage, uden betalingskort
             </h2>
-            {cta}
+            {cta("bottom")}
             {segment.founder === "nedtonet" ? (
               <FounderNote variant="nedtonet" className="mt-6 max-w-2xl" />
             ) : null}

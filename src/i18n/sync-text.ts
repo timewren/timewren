@@ -1,7 +1,6 @@
 import { createTranslator } from "next-intl";
+import { textMessages } from "#i18n/text-catalogs";
 import { brandize } from "./brandize";
-import { catalogMessages } from "./catalog-messages";
-import serverSync from "./catalogs/serverSync";
 import { DEFAULT_LOCALE, isLocale, type Locale } from "./config";
 
 export type TextValues = Record<string, string | number | Date>;
@@ -26,6 +25,7 @@ function ambientLocale(): string | undefined {
 /**
  * Synkron oversættelse fra det lille navneområde `serverSync` (zod-beskeder, tRPC-fejlhjælpere,
  * klientens venlige fejltekster). Kan bruges både på server og i browseren; ingen Node-afhængigheder.
+ * I browseren findes kun de dele, layoutet sender (src/i18n/client-messages.ts), og kun på sidens sprog.
  * Uden sprog: dansk.
  */
 export function syncT(
@@ -40,11 +40,10 @@ export function syncT(
     messages: Record<string, unknown>;
     namespace: string;
   }) => (key: string, values?: TextValues) => string;
+  const texts = textMessages("serverSync", resolved);
   const t = create({
-    locale: resolved,
-    messages: {
-      serverSync: brandize(catalogMessages("serverSync", serverSync, resolved)),
-    },
+    locale: texts.locale,
+    messages: { serverSync: brandize(texts.messages) },
     namespace: "serverSync",
   });
   return t(key, values);

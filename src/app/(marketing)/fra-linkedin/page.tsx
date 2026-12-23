@@ -1,8 +1,9 @@
 import { ArrowRight, Check, Clock, CreditCard, Users } from "lucide-react";
 import type { Metadata } from "next";
-import Link from "next/link";
 import { Footer } from "@/components/Footer";
+import { CampaignLink } from "@/components/marketing/CampaignLink";
 import { Navigation } from "@/components/Navigation";
+import { appLinkHref } from "@/lib/config";
 import { PLAN_PRICES } from "@/lib/marketing/pricing-copy";
 
 export const metadata: Metadata = {
@@ -73,13 +74,16 @@ export default function FraLinkedInPage() {
           <p className="mt-1 text-sm text-slate-500">
             Ekskl. moms. Gratis at starte, intet betalingskort
           </p>
-          <Link
-            href="/register?utm_source=linkedin&utm_medium=social&utm_campaign=landing"
+          <CampaignLink
+            data-signup-location="pricing"
+            href={appLinkHref(
+              "/register?utm_source=linkedin&utm_medium=social&utm_campaign=landing",
+            )}
             className="mt-6 inline-flex items-center gap-2 rounded-xl bg-brand-600 px-8 py-4 text-lg font-semibold text-white transition hover:bg-brand-700 hover:shadow-lg"
           >
             Start gratis
             <ArrowRight className="h-5 w-5" />
-          </Link>
+          </CampaignLink>
         </div>
 
         {/* Trust signals */}

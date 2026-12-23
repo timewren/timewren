@@ -2,8 +2,6 @@
   "actionBar": {
     "overdueTasks": "{count, plural, one {# zadanie po terminie} few {# zadania po terminie} many {# zadań po terminie} other {# zadania po terminie}}",
     "needsAttention": "Wymaga uwagi",
-    "lowBalance": "{count, plural, one {# pakiet godzin z niskim saldem} few {# pakiety godzin z niskim saldem} many {# pakietów godzin z niskim saldem} other {# pakietu godzin z niskim saldem}}",
-    "lowBalanceSub": "Niskie saldo",
     "expiring": "{count, plural, one {# pakiet godzin wkrótce wygasa} few {# pakiety godzin wkrótce wygasają} many {# pakietów godzin wkrótce wygasa} other {# pakietu godzin wkrótce wygasa}}",
     "expiringSub": "W ciągu 14 dni",
     "unbilled": "{amount} niezafakturowane",
@@ -40,18 +38,11 @@
     "reportHint": "Napotkano błąd? Użyj w aplikacji opcji „Zgłoś błąd lub brakującą funkcję”."
   },
   "trial": {
-    "step": {
-      "hasClient": "Utwórz pierwszego klienta",
-      "hasTimeEntry": "Zarejestruj pierwszą godzinę",
-      "hasKlippekort": "Utwórz pakiet godzin",
-      "hasInvoice": "Utwórz pierwszą fakturę"
-    },
     "daysLeft": "{count, plural, one {Został # dzień bezpłatnego okresu próbnego} few {Zostały # dni bezpłatnego okresu próbnego} many {Zostało # dni bezpłatnego okresu próbnego} other {Zostało # dnia bezpłatnego okresu próbnego}}",
     "addPayment": "Dodaj płatność",
     "gettingStarted": "Pierwsze kroki ({done}/{total})",
     "hide": "Ukryj",
-    "progressLabel": "Postęp pierwszych kroków",
-    "createAccount": "Utwórz konto"
+    "progressLabel": "Postęp pierwszych kroków"
   },
   "widgets": {
     "atRisk": {
@@ -183,7 +174,6 @@
       "none": "Nie zarejestrowano godzin",
       "thisWeek": "Ten tydzień",
       "lastWeek": "Zeszły tydzień",
-      "format": "hh:mm",
       "increase": "Wzrost",
       "decrease": "Spadek",
       "vsLastWeek": "w porównaniu z zeszłym tygodniem"
@@ -337,7 +327,7 @@
     },
     "rounding": {
       "title": "Premia z zaokrąglania",
-      "inactive": "Zaokrąglanie nie jest włączone. Zarabiaj więcej, zaokrąglając godziny w górę.",
+      "inactive": "Żaden klient nie jest rozliczany według zaokrąglonych godzin. Opcję włącza się osobno dla każdego klienta.",
       "enable": "Włącz zaokrąglanie",
       "settings": "Ustawienia",
       "thisMonth": "Ten miesiąc",
@@ -409,7 +399,6 @@
       "createInvoice": "Utwórz fakturę",
       "invoices": "Faktury",
       "toSettle": "VAT do rozliczenia",
-      "percentOf": "25% z {amount} zafakturowanych",
       "nextDeadline": "Następny termin",
       "inDays": "({count, plural, one {za # dzień} few {za # dni} many {za # dni} other {za # dnia}})",
       "overdue": "(po terminie)",

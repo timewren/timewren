@@ -128,6 +128,7 @@ export async function sendLowBalanceAlert({
         subject,
         html: emailHtml,
         text,
+        replyTo: recipient === "client" ? senderEmail : undefined,
       });
 
       if (response.error) {
@@ -223,6 +224,7 @@ export async function sendExpiryWarning({
         subject,
         html: emailHtml,
         text,
+        replyTo: recipient === "client" ? senderEmail : undefined,
       });
 
       if (response.error) {

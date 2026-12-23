@@ -97,6 +97,13 @@ export const enterpriseOvertimeRouter = router({
       }),
     )
     .mutation(async ({ ctx, input }) => {
+      // En leder retter ikke sin egen saldo; owner/admin har ingen over sig
+      if (ctx.orgRole === "manager" && input.userId === ctx.session.user.id) {
+        throw new TRPCError({
+          code: "FORBIDDEN",
+          message: await tr("serverErrors", "enterprise.overtime.notOwn"),
+        });
+      }
       // NOT_FOUND uden for org, FORBIDDEN uden for scope (#464)
       await assertUserInScope(
         ctx.db,

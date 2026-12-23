@@ -29,7 +29,7 @@
   "name": "Ad",
   "namePlaceholder": "ör. Üretim entegrasyonu",
   "scopes": "Kapsamlar (erişim)",
-  "expires": "Son kullanma tarihi <hint>(isteğe bağlı)</hint>",
+  "expires": "Son kullanma tarihi",
   "cancel": "İptal",
   "createKey": "Anahtar oluştur",
   "newKeyTitle": "Yeni API anahtarın",

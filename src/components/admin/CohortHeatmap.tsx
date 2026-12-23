@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "next-intl";
+
 type CohortData = {
   month: string;
   cohortSize: number;
@@ -10,26 +12,20 @@ type CohortData = {
   }>;
 };
 
-const DANISH_MONTHS = [
+const MONTH_KEYS = [
   "jan",
   "feb",
   "mar",
   "apr",
-  "maj",
+  "may",
   "jun",
   "jul",
   "aug",
   "sep",
-  "okt",
+  "oct",
   "nov",
   "dec",
-];
-
-function formatCohortMonth(yyyyMm: string): string {
-  const [year, month] = yyyyMm.split("-");
-  const monthIndex = Number.parseInt(month, 10) - 1;
-  return `${DANISH_MONTHS[monthIndex]} ${year}`;
-}
+] as const;
 
 function getCellColor(percentage: number): string {
   if (percentage >= 80) return "bg-green-600 text-white dark:bg-green-500";
@@ -42,6 +38,13 @@ function getCellColor(percentage: number): string {
 }
 
 export function CohortHeatmap({ cohorts }: { cohorts: CohortData[] }) {
+  const t = useTranslations("adminGrowth");
+  const formatCohortMonth = (yyyyMm: string) => {
+    const [year, month] = yyyyMm.split("-");
+    const monthIndex = Number.parseInt(month, 10) - 1;
+    return `${t(`cohort.months.${MONTH_KEYS[monthIndex]}`)} ${year}`;
+  };
+
   if (cohorts.length === 0) {
     return null;
   }
@@ -63,7 +66,7 @@ export function CohortHeatmap({ cohorts }: { cohorts: CohortData[] }) {
         <thead>
           <tr>
             <th className="sticky left-0 z-10 bg-white px-3 py-2 text-left text-xs font-medium text-gray-500 dark:bg-gray-900 dark:text-gray-400">
-              Kohorte
+              {t("cohort.header")}
             </th>
             {headers.map((h) => (
               <th
@@ -110,11 +113,17 @@ export function CohortHeatmap({ cohorts }: { cohorts: CohortData[] }) {
                     <td key={`${cohort.month}-${i}`} className="px-1 py-1">
                       <div
                         className={`group relative mx-auto flex h-8 w-14 items-center justify-center rounded text-xs font-semibold ${getCellColor(r.percentage)}`}
-                        title={`${r.activeCount}/${cohort.cohortSize} brugere aktive`}
+                        title={t("cohort.activeUsers", {
+                          active: r.activeCount,
+                          size: cohort.cohortSize,
+                        })}
                       >
                         {r.percentage}%
                         <div className="pointer-events-none absolute -top-8 left-1/2 z-20 hidden -translate-x-1/2 whitespace-nowrap rounded bg-gray-900 px-2 py-1 text-xs text-white shadow-lg group-hover:block dark:bg-gray-700">
-                          {r.activeCount}/{cohort.cohortSize} brugere aktive
+                          {t("cohort.activeUsers", {
+                            active: r.activeCount,
+                            size: cohort.cohortSize,
+                          })}
                         </div>
                       </div>
                     </td>

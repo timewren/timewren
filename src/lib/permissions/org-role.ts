@@ -10,8 +10,9 @@
  * "member" is the default role.
  *
  * "hr" (#464) er en *parallel* read-all-rolle: HR/lønansvarlig ser alle
- * medarbejdere, fravær, saldi og rapporter i hele organisationen, men har
- * INGEN skriverettigheder på timesedler, fravær, projekter eller profiler.
+ * medarbejdere, fravær, saldi og rapporter i hele organisationen og må
+ * registrere fravær (og raskmelde) for andre i organisationen, men har ingen
+ * øvrige skriverettigheder på timesedler, fravær, projekter eller profiler.
  * Rollen lever kun i employee_profiles.role (members.role forbliver
  * "member"). I rangordenen ligger hr mellem manager og admin, så alle
  * læse-gates med minRole "manager" åbner for hr — skrive-gates
@@ -60,7 +61,7 @@ export function roleSatisfies(
 
 /**
  * Må rollen godkende/afvise timesedler og fravær samt postere overtid?
- * hr er bevidst udeladt — read-all, ingen writes.
+ * hr er bevidst udeladt — hr's eneste skrivning for andre er fraværsregistrering.
  */
 export function roleCanWriteTeam(role: OrgRole | null | undefined): boolean {
   return role === "manager" || role === "admin" || role === "owner";

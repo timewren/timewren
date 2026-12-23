@@ -316,7 +316,7 @@ export function EmployeeProfileForm({
                 className={inputClass}
               />
             </div>
-            <p className="col-span-2 -mt-1 text-xs text-gray-400 dark:text-gray-500">
+            <p className="col-span-2 -mt-1 text-xs text-tt-graa">
               {t("overrideHint")}
             </p>
           </div>

@@ -35,5 +35,19 @@
   "mas.licens.gendan_fejl": "Köpen kunde inte återställas. Försök igen om en stund.",
   "mas.licens.gendan_fejl_detalje": "Köpen kunde inte återställas: {fejl}",
   "mas.licens.valg": "Utan konto. Dina data finns bara här. Gratis för privat bruk.",
-  "mas.licens.fortsaet": "Fortsätt"
+  "mas.licens.fortsaet": "Fortsätt",
+  "mas.login.opret": "Skapa konto",
+  "mas.login.titel": "Logga in",
+  "mas.login.tekst": "Logga in eller skapa ett konto i fönstret som har öppnats och godkänn den här Macen. Sedan fortsätter appen av sig själv.",
+  "mas.login.venter": "Väntar på inloggning …",
+  "mas.login.afbrudt": "Inloggningsfönstret stängdes. Har du precis skapat ett konto eller loggat in där väljer du Logga in för att godkänna den här Macen.",
+  "mas.login.fejl": "Inloggningsfönstret kunde inte öppnas. Försök igen.",
+  "mas.login.fejl_detalje": "Inloggningsfönstret kunde inte öppnas: {fejl}",
+  "mas.konto.slet": "Radera mitt konto",
+  "mas.konto.slet_hjaelp": "Öppnar dina {brand}-inställningar på webben. Kontot och dina data raderas permanent när du har bekräftat med din e-postadress.",
+  "mas.konto.slet_aaben": "Radera kontot i fönstret som har öppnats. Stäng det efteråt, så kontrollerar appen resultatet.",
+  "mas.konto.slettet": "Kontot är raderat och du är utloggad. Du kan fortfarande använda {brand} lokalt.",
+  "mas.konto.ikke_slettet": "Kontot är inte raderat. Du är fortfarande inloggad.",
+  "mas.konto.slet_ukendt": "{brand} kunde inte kontrollera om kontot är raderat. Titta på webben när du är online igen.",
+  "mas.konto.logget_ud": "Du är utloggad. Logga in igen för att radera kontot."
 }

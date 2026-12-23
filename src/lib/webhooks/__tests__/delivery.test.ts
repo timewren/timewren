@@ -36,6 +36,11 @@ vi.mock("@/lib/utils/ssrf-protection", () => ({
   validateUrlForSSRF: ssrfMock,
 }));
 
+const fetchMock = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/utils/pinned-fetch", () => ({
+  createPinnedFetch: () => fetchMock,
+}));
+
 import {
   nextRetryAt,
   retryFailedWebhooks,
@@ -58,17 +63,13 @@ const webhook = {
   timeoutMs: 1000,
 };
 
-const fetchMock = vi.fn();
-
 beforeEach(() => {
   vi.clearAllMocks();
   mocks.updateSets.length = 0;
   mocks.insertValues.length = 0;
-  vi.stubGlobal("fetch", fetchMock);
 });
 
 afterEach(() => {
-  vi.unstubAllGlobals();
   vi.useRealTimers();
 });
 
@@ -205,6 +206,35 @@ describe("retryFailedWebhooks: claim og backoff (#1111)", () => {
     const values = mocks.insertValues[0];
     expect(values.status).toBe("pending_retry");
     expect((values.scheduledFor as Date).getTime()).toBeGreaterThan(Date.now());
+  });
+});
+
+describe("X-Webhook-Delivery-Id", () => {
+  const sentId = () =>
+    new Headers(fetchMock.mock.calls[0][1]?.headers).get(
+      "x-webhook-delivery-id",
+    );
+
+  it("første forsøg sender leveringens id, og et nyt forsøg det samme", async () => {
+    mocks.db.query.outgoingWebhooks.findMany.mockResolvedValue([webhook]);
+    fetchMock.mockResolvedValue(new Response("nej", { status: 500 }));
+    await triggerWebhooks("user-1", "client.created", null, {});
+    const id = mocks.insertValues[0].id;
+    expect(id).toBeTruthy();
+    expect(sentId()).toBe(id);
+
+    fetchMock.mockClear();
+    mocks.db.execute.mockResolvedValue([{ id }]);
+    mocks.db.query.webhookDeliveries.findMany.mockResolvedValue([
+      {
+        id,
+        attemptNumber: 1,
+        payload: { event: "client.created", timestamp: "x", data: {} },
+        webhook,
+      },
+    ]);
+    await retryFailedWebhooks();
+    expect(sentId()).toBe(id);
   });
 });
 

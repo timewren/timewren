@@ -105,26 +105,29 @@ async function aiPoweredMatch(
     return null;
   }
 
-  const aiEnabled = await isAIAvailable(ctx);
-  if (!aiEnabled) {
-    return null;
-  }
-
-  const aiClient = await getAIClient(ctx);
-  const prompt = buildAIMatchPrompt(email, clientsList.slice(0, 50));
-
-  const response = await aiClient.complete({
-    system: "Du matcher en email til en kunde. Svar KUN med JSON objekt.",
-    messages: [{ role: "user", content: prompt }],
-    json: true,
-    temperature: 0.1,
-    maxTokens: 200,
-  });
-
-  const content = response.text;
-  if (!content) return null;
-
+  // Et AI-udfald (nede, udgået model, forkert nøgle) må ikke vælte mail-sync:
+  // uden svar er der blot intet match.
   try {
+    const aiEnabled = await isAIAvailable(ctx);
+    if (!aiEnabled) {
+      return null;
+    }
+
+    const aiClient = await getAIClient(ctx);
+    const candidates = clientsList.slice(0, 50);
+    const prompt = buildAIMatchPrompt(email, candidates);
+
+    const response = await aiClient.complete({
+      system: "Du matcher en email til en kunde. Svar KUN med JSON objekt.",
+      messages: [{ role: "user", content: prompt }],
+      json: true,
+      temperature: 0.1,
+      maxTokens: 200,
+    });
+
+    const content = response.text;
+    if (!content) return null;
+
     const parsed = parseJsonFromModel(content) as {
       clientId: string | null;
       confidence: number;
@@ -133,24 +136,27 @@ async function aiPoweredMatch(
 
     if (!parsed.clientId) return null;
     // Kun kunder fra den liste, modellen fik, kan matches
-    if (!clientsList.some((client) => client.id === parsed.clientId)) {
-      return null;
-    }
+    const match = candidates.find((_, i) => `K${i + 1}` === parsed.clientId);
+    if (!match) return null;
 
     const safeConfidence = Math.max(0, Math.min(1, parsed.confidence || 0));
     return {
-      clientId: parsed.clientId,
+      clientId: match.id,
       confidence: safeConfidence,
       matchReason: parsed.reason || "ai_match",
     };
-  } catch {
+  } catch (error) {
+    console.warn(
+      "[CustomerMatcher] AI match failed:",
+      error instanceof Error ? error.message : "unknown error",
+    );
     return null;
   }
 }
 
 function buildAIMatchPrompt(
   senderEmail: string,
-  clientsList: { id: string; email: string | null; company: string | null }[],
+  clientsList: { email: string | null; company: string | null }[],
 ): string {
   const safeSenderEmail = sanitizeForPrompt(senderEmail, {
     maxLength: 254,
@@ -158,11 +164,12 @@ function buildAIMatchPrompt(
     context: "customer_match_sender_email",
   });
 
+  // Dataminimering: modellen får korte nøgler, firmanavn og domæne
   const list = clientsList
     .map(
-      (client) =>
-        `- id: ${client.id}, email: ${client.email || "n/a"}, company: ${
-          client.company || "n/a"
+      (client, i) =>
+        `- K${i + 1}: company: ${client.company || "n/a"}, domain: ${
+          (client.email && extractDomain(client.email)) || "n/a"
         }`,
     )
     .join("\n");

@@ -3,7 +3,11 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 vi.mock("../trpc", async () => {
   const { initTRPC } = await import("@trpc/server");
   const t = initTRPC.create();
-  return { router: t.router, protectedProcedure: t.procedure };
+  return {
+    router: t.router,
+    protectedProcedure: t.procedure,
+    moduleWriteNoSubProcedure: () => t.procedure,
+  };
 });
 vi.mock("@/lib/hosting/dokploy", () => ({
   registerDomainWithDokploy: vi.fn(),

@@ -35,5 +35,19 @@
   "mas.licens.gendan_fejl": "Purchases couldn't be restored. Try again in a moment.",
   "mas.licens.gendan_fejl_detalje": "Purchases couldn't be restored: {fejl}",
   "mas.licens.valg": "No account. Your data stays on this computer. Free for personal use.",
-  "mas.licens.fortsaet": "Continue"
+  "mas.licens.fortsaet": "Continue",
+  "mas.login.opret": "Create account",
+  "mas.login.titel": "Log in",
+  "mas.login.tekst": "Log in or create an account in the window that has opened, and approve this Mac. The app then continues by itself.",
+  "mas.login.venter": "Waiting for you to log in …",
+  "mas.login.afbrudt": "The login window was closed. If you just created an account or logged in there, choose Log in to approve this Mac.",
+  "mas.login.fejl": "The login window couldn't be opened. Try again.",
+  "mas.login.fejl_detalje": "The login window couldn't be opened: {fejl}",
+  "mas.konto.slet": "Delete my account",
+  "mas.konto.slet_hjaelp": "Opens your {brand} settings on the web. Your account and data are permanently deleted once you confirm with your email.",
+  "mas.konto.slet_aaben": "Delete the account in the window that has opened. Close it afterwards, and the app will check the result.",
+  "mas.konto.slettet": "Your account is deleted, and you are signed out. You can still use {brand} locally.",
+  "mas.konto.ikke_slettet": "Your account has not been deleted. You are still signed in.",
+  "mas.konto.slet_ukendt": "{brand} couldn't check whether your account is deleted. Check on the web when you are online again.",
+  "mas.konto.logget_ud": "You are signed out. Log in again to delete your account."
 }

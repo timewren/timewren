@@ -1,4 +1,4 @@
-import { and, eq, gte, lte, sql } from "drizzle-orm";
+import { and, eq, gte, lt, sql } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { tr } from "@/i18n/server-text";
 import { getUserOrgId } from "@/lib/cron/get-user-org";
@@ -7,6 +7,7 @@ import { db } from "@/lib/db";
 import {
   clients,
   imports,
+  members,
   projects,
   tags,
   timeEntries,
@@ -18,14 +19,19 @@ import {
   createTimeOpsClient,
   type TimeOpsRegistration,
 } from "@/lib/integrations/timeops";
-import { entryDateFromStr, toCopenhagenDateStr } from "@/lib/time/copenhagen";
+import { getRateForTimeEntry } from "@/lib/rates/resolve";
+import {
+  copenhagenDayEndExclusive,
+  copenhagenDayStart,
+  entryDateFromStr,
+  toCopenhagenDateStr,
+} from "@/lib/time/copenhagen";
 import type {
   PreviewClient,
   PreviewData,
   PreviewProject,
   PreviewTag,
 } from "@/lib/trpc/routers/imports";
-import { getRateForTimeEntry } from "@/lib/trpc/routers/time";
 import { decrypt } from "@/lib/utils/encryption";
 import { captureRouteError } from "@/lib/utils/sentry";
 
@@ -214,7 +220,24 @@ async function runPhases(
   };
   const client = createTimeOpsClient(decrypted.apiKey);
 
-  const orgId = await getUserOrgId(importRow.userId);
+  // Den organisation, importen blev startet og matchet i, så længe brugeren
+  // stadig er medlem. Ældre rækker uden organisation bruger den primære.
+  const orgId =
+    importRow.organizationId ?? (await getUserOrgId(importRow.userId));
+  if (importRow.organizationId) {
+    const membership = await db.query.members.findFirst({
+      where: and(
+        eq(members.userId, importRow.userId),
+        eq(members.organizationId, importRow.organizationId),
+      ),
+      columns: { id: true },
+    });
+    if (!membership) {
+      throw new Error(
+        "User is no longer a member of the import's organization",
+      );
+    }
+  }
 
   const previewData = importRow.previewData as PreviewData;
   const resolutions =
@@ -547,11 +570,18 @@ async function runEntriesPhase(
   const previewData = importRow.previewData as PreviewData;
   const dateConditions = [eq(timeEntries.userId, importRow.userId)];
   if (previewData?.dateRange) {
+    // Hele danske døgn: posterne gemmes ved midnat, mens intervallet har
+    // klokkeslæt, så den første dag faldt ellers uden for dubletkontrollen.
+    const day = (iso: string) => toCopenhagenDateStr(new Date(iso));
     dateConditions.push(
-      gte(timeEntries.date, new Date(previewData.dateRange.from)),
-    );
-    dateConditions.push(
-      lte(timeEntries.date, new Date(previewData.dateRange.to)),
+      gte(
+        timeEntries.date,
+        copenhagenDayStart(day(previewData.dateRange.from)),
+      ),
+      lt(
+        timeEntries.date,
+        copenhagenDayEndExclusive(day(previewData.dateRange.to)),
+      ),
     );
   }
 
@@ -799,6 +829,7 @@ async function getOrCreateCatchAllProject(
   const existing = await db.query.projects.findFirst({
     where: and(
       eq(projects.userId, userId),
+      orgId ? eq(projects.organizationId, orgId) : undefined,
       eq(projects.name, "TimeOps Import (ingen projekt)"),
     ),
     columns: { id: true },
@@ -814,6 +845,7 @@ async function getOrCreateCatchAllProject(
     const existingClient = await db.query.clients.findFirst({
       where: and(
         eq(clients.userId, userId),
+        orgId ? eq(clients.organizationId, orgId) : undefined,
         eq(clients.name, "TimeOps Import"),
       ),
       columns: { id: true },

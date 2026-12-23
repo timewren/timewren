@@ -20,6 +20,7 @@ export const metadata: Metadata = {
   ],
   alternates: { canonical: "/timeregistrering-revisor" },
   openGraph: {
+    images: ["/opengraph-image"],
     title: TITLE,
     description: DESCRIPTION,
     url: "/timeregistrering-revisor",

@@ -3,7 +3,9 @@ import { eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { cronJobLogs } from "@/lib/db/schema";
+import { redactError, redactText, redactValue } from "@/lib/utils/redact-error";
 import { captureRouteError } from "@/lib/utils/sentry";
+import { startCronHeartbeat } from "./heartbeat";
 import { startCronRun } from "./run-guard";
 
 interface CronRunResult {
@@ -33,6 +35,9 @@ const runningInProcess = new Set<string>();
  *   jobnavn og varighed. Ruterne skal derfor ikke selv fange, rapportere og
  *   kaste videre; så bliver samme fejl rapporteret to gange.
  *
+ * `prepare` runs after the auth check and before the first database call. Its
+ * result is the handler's second argument.
+ *
  * Usage:
  *   export const GET = withCronLogging("import", async (request) => {
  *     // existing body — must return either a CronRunResult (for JSON success)
@@ -40,9 +45,10 @@ const runningInProcess = new Set<string>();
  *     return { itemsProcessed: 10, itemsSucceeded: 9, itemsFailed: 1 };
  *   });
  */
-export function withCronLogging(
+export function withCronLogging<T = undefined>(
   jobName: string,
-  handler: (request: Request) => Promise<CronRunResult | Response>,
+  handler: (request: Request, prepared: T) => Promise<CronRunResult | Response>,
+  prepare?: () => Promise<T>,
 ): (request: Request) => Promise<Response> {
   return async (request: Request) => {
     const cronSecret = process.env.CRON_SECRET;
@@ -65,7 +71,8 @@ export function withCronLogging(
     if (runningInProcess.has(jobName)) return skippedResponse(jobName);
     runningInProcess.add(jobName);
     try {
-      return await runLogged(jobName, request, handler);
+      const prepared = (await prepare?.()) as T;
+      return await runLogged(jobName, () => handler(request, prepared));
     } finally {
       runningInProcess.delete(jobName);
     }
@@ -80,15 +87,15 @@ function skippedResponse(jobName: string): Response {
 
 async function runLogged(
   jobName: string,
-  request: Request,
-  handler: (request: Request) => Promise<CronRunResult | Response>,
+  handler: () => Promise<CronRunResult | Response>,
 ): Promise<Response> {
   const startedAt = new Date();
   const logRowId = await startCronRun(jobName, startedAt);
   if (!logRowId) return skippedResponse(jobName);
 
+  const stopHeartbeat = startCronHeartbeat(logRowId);
   try {
-    const result = await handler(request);
+    const result = await handler().finally(stopHeartbeat);
 
     // If handler returned a Response object directly, still log success
     // with no item counts
@@ -100,6 +107,7 @@ async function runLogged(
           status: "success",
           completedAt,
           durationMs: completedAt.getTime() - startedAt.getTime(),
+          metadata: null,
         })
         .where(eq(cronJobLogs.id, logRowId));
       return result;
@@ -119,7 +127,7 @@ async function runLogged(
         itemsProcessed: itemsProcessed ?? 0,
         itemsSucceeded: itemsSucceeded ?? 0,
         itemsFailed: itemsFailed ?? 0,
-        metadata: metadata ?? null,
+        metadata: redactValue(metadata) ?? null,
       })
       .where(eq(cronJobLogs.id, logRowId));
 
@@ -133,7 +141,9 @@ async function runLogged(
   } catch (error) {
     const completedAt = new Date();
     const durationMs = completedAt.getTime() - startedAt.getTime();
-    const errorMessage = error instanceof Error ? error.message : String(error);
+    const errorMessage = redactText(
+      error instanceof Error ? error.message : String(error),
+    );
     // Den ene logning af fejlen: konsollen (Grafana/Loki) og Sentry.
     // cron_job_logs alene giver ingen alarm, så en cron der begynder at
     // fejle, opdages først når nogen kigger i admin-monitoringen.
@@ -157,7 +167,10 @@ async function runLogged(
         })
         .where(eq(cronJobLogs.id, logRowId));
     } catch (dbErr) {
-      console.error(`[${jobName}] Failed to log cron error:`, dbErr);
+      console.error(
+        `[${jobName}] Failed to log cron error:`,
+        redactError(dbErr),
+      );
     }
     return NextResponse.json(
       { error: "Internal server error" },

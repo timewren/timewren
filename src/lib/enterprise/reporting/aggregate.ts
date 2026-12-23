@@ -9,6 +9,7 @@
  * detaljerækker — det var bug'en i den gamle lønrapport).
  */
 
+import { round2 } from "@/lib/math/round";
 import { resolveEmploymentAt } from "../employment";
 import { mapFactsToWageLines, wageTypeLabel } from "../payroll/mapping";
 import { vacationPeriodForYear, vacationYearOf } from "../vacation-period";
@@ -73,10 +74,6 @@ export type AggregateResult = {
   };
   employeeCount: number;
 };
-
-function round2(n: number): number {
-  return Math.round(n * 100) / 100;
-}
 
 function parseDate(date: string): Date {
   const [y, m, d] = date.split("-").map(Number);

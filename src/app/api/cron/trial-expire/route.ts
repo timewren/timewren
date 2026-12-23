@@ -11,6 +11,7 @@ import { withCronLogging } from "@/lib/cron/log-cron-run";
 import { db } from "@/lib/db";
 import { subscriptions } from "@/lib/db/schema";
 import { notStoreManaged } from "@/lib/store-billing/persist";
+import { type CronFailure, captureCronErrors } from "@/lib/utils/sentry";
 
 // Cron schedule: 0 2 * * * (every day at 02:00)
 //
@@ -124,7 +125,9 @@ export const GET = withCronLogging("trial-expire", async (_request) => {
   // Tell the owner: what changed, who is paused, one button to the plans.
   // Sends everything in the queue, also mails an earlier run (or the Stripe
   // webhook) could not deliver; a failed one stays queued for the next run.
-  const mail = await deliverTrialExpiredNotices(now);
+  const errors: CronFailure[] = [];
+  const mail = await deliverTrialExpiredNotices(now, errors);
+  captureCronErrors(errors, "/api/cron/trial-expire");
 
   return {
     itemsProcessed: downgraded.length,
@@ -136,6 +139,7 @@ export const GET = withCronLogging("trial-expire", async (_request) => {
       mail_skipped: mail.skipped,
       mail_retry: mail.failed,
       mail_given_up: mail.expired,
+      ...(errors.length > 0 && { errors }),
     },
   };
 });

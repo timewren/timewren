@@ -4,6 +4,7 @@
  * formatting.
  */
 
+import { round2 } from "@/lib/math/round";
 import { entryDateFromStr, toCopenhagenDateStr } from "@/lib/time/copenhagen";
 import {
   DEFAULT_TIMESHEET_VALIDATION_SETTINGS,
@@ -11,10 +12,6 @@ import {
 } from "./timesheet-validation";
 
 const MAX_HOURS = 24;
-
-function round2(value: number): number {
-  return Math.round(value * 100) / 100;
-}
 
 /**
  * Format hours for an editable cell: empty for 0, trailing zeros trimmed,

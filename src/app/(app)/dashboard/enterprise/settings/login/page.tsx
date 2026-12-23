@@ -18,7 +18,7 @@ import { PageHeader } from "@/components/dashboard-nav";
 import { ModuleGuard } from "@/components/ModuleGuard";
 import { RoleGuard } from "@/components/RoleGuard";
 import { DpaCard } from "@/components/settings/DpaCard";
-import { Button } from "@/components/ui";
+import { Button, ConfirmDialog } from "@/components/ui";
 import { toIntlLocale } from "@/i18n/format-locale";
 import type { RouterOutputs } from "@/lib/trpc/routers";
 import { trpc } from "@/providers/trpc-provider";
@@ -86,7 +86,7 @@ function DomainCard({ domain }: { domain: DomainRow }) {
   const utils = trpc.useUtils();
   const verifyMutation = trpc.enterprise.verifyDomain.useMutation({
     onSuccess: (res) => {
-      utils.enterprise.getLoginSettings.invalidate();
+      void utils.enterprise.getLoginSettings.invalidate();
       if (res.ok) toast.success(t("verified", { domain: domain.domain }));
       else if (res.revoked)
         toast.error(t("txtGone", { domain: domain.domain }));
@@ -96,12 +96,13 @@ function DomainCard({ domain }: { domain: DomainRow }) {
   });
   const removeMutation = trpc.enterprise.removeDomain.useMutation({
     onSuccess: (res) => {
-      utils.enterprise.getLoginSettings.invalidate();
+      void utils.enterprise.getLoginSettings.invalidate();
       toast.success(res.requireSsoDisabled ? t("removedSsoOff") : t("removed"));
     },
     onError: (e) => toast.error(e.message),
   });
 
+  const [confirmRemove, setConfirmRemove] = useState(false);
   const verified = domain.status === "verified";
 
   return (
@@ -139,13 +140,7 @@ function DomainCard({ domain }: { domain: DomainRow }) {
           <Button
             size="sm"
             variant="ghost"
-            onClick={() => {
-              if (
-                window.confirm(t("confirmRemove", { domain: domain.domain }))
-              ) {
-                removeMutation.mutate({ id: domain.id });
-              }
-            }}
+            onClick={() => setConfirmRemove(true)}
             disabled={removeMutation.isPending}
             aria-label={t("removeLabel", { domain: domain.domain })}
           >
@@ -195,6 +190,18 @@ function DomainCard({ domain }: { domain: DomainRow }) {
           </p>
         )}
       </div>
+      <ConfirmDialog
+        isOpen={confirmRemove}
+        onClose={() => setConfirmRemove(false)}
+        onConfirm={() => {
+          setConfirmRemove(false);
+          removeMutation.mutate({ id: domain.id });
+        }}
+        title={t("removeLabel", { domain: domain.domain })}
+        description={t("confirmRemove", { domain: domain.domain })}
+        confirmLabel={t("removeLabel", { domain: domain.domain })}
+        variant="danger"
+      />
     </li>
   );
 }
@@ -205,7 +212,7 @@ function DomainsSection({ settings }: { settings: LoginSettings }) {
   const [newDomain, setNewDomain] = useState("");
   const addMutation = trpc.enterprise.addDomain.useMutation({
     onSuccess: (row) => {
-      utils.enterprise.getLoginSettings.invalidate();
+      void utils.enterprise.getLoginSettings.invalidate();
       setNewDomain("");
       toast.success(t("added", { domain: row.domain }));
     },
@@ -275,7 +282,7 @@ function LoginPolicySection({ settings }: { settings: LoginSettings }) {
 
   const updateMutation = trpc.enterprise.updateLoginSettings.useMutation({
     onSuccess: () => {
-      utils.enterprise.getLoginSettings.invalidate();
+      void utils.enterprise.getLoginSettings.invalidate();
       toast.success(t("policySaved"));
     },
     onError: (e) => toast.error(e.message),

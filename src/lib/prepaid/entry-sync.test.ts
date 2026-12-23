@@ -90,7 +90,9 @@ describe("reconcilePrepaidAfterEdit", () => {
       },
       { reverse, deduct } as never,
     );
-    expect(reverse).toHaveBeenCalledWith(tx, "entry-1", "pkg-a");
+    expect(reverse).toHaveBeenCalledWith(tx, "entry-1", "pkg-a", {
+      keepOverdraft: true,
+    });
     expect(deduct).toHaveBeenCalledWith(
       tx,
       "u",
@@ -147,7 +149,9 @@ describe("reconcilePrepaidAfterEdit", () => {
       },
       { reverse, deduct } as never,
     );
-    expect(reverse).toHaveBeenCalledWith(tx, "entry-1", "pkg-a");
+    expect(reverse).toHaveBeenCalledWith(tx, "entry-1", "pkg-a", {
+      keepOverdraft: false,
+    });
     expect(deduct).not.toHaveBeenCalled();
     expect(result.patch).toEqual({ isPrepaid: false, prepaidPackageId: null });
   });
@@ -309,7 +313,9 @@ describe("applySegmentHours (A1 P2-1)", () => {
       { userId: "u", orgId: null, entry: prepaidEntry, newHours: 1.5 },
       { reverse, deduct } as never,
     );
-    expect(reverse).toHaveBeenCalledWith(tx, "entry-1", "pkg-a");
+    expect(reverse).toHaveBeenCalledWith(tx, "entry-1", "pkg-a", {
+      keepOverdraft: true,
+    });
     expect(deduct).toHaveBeenCalledWith(
       tx,
       "u",

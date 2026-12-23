@@ -34,10 +34,7 @@
   "countPrepaid": "Balíčky hodin",
   "deletionTitle": "Mazání dat",
   "deletionText": "Svůj účet a všechna přidružená data můžeš smazat v <link>Nastavení</link> v sekci „Nebezpečná zóna“.",
-  "retentionNote": "<b>Poznámka:</b> Podle dánského zákona o účetnictví (Bogføringsloven) se určitá účetní data (faktury a související záznamy času) musí uchovávat nejméně 5 let. Po smazání účtu budou tato data anonymizována.",
   "deletionHow": "Po smazání účtu se s daty naloží takto:",
   "deletionProfile": "Profil a přihlašovací údaje se smažou okamžitě",
-  "deletionClients": "Klienti, projekty a úkoly se smažou do 30 dnů",
-  "deletionInvoices": "Faktury a související záznamy času se anonymizují a uchovají 5 let",
   "policyLink": "Přečti si naše úplné zásady GDPR →"
 }

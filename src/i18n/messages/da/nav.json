@@ -6,6 +6,7 @@
   "time": "Tidsregistrering",
   "invoices": "Fakturaer",
   "prepaid": "Klippekort",
+  "prepaidShort": "Klippekort",
   "tasks": "Opgaver",
   "calendar": "Kalender",
   "logbook": "Logbog",
@@ -40,5 +41,6 @@
   "departments": "Afdelinger",
   "enterpriseSettings": "Indstillinger",
   "closurePeriods": "Faste ferieuger",
-  "permissions": "Adgangsstyring"
+  "permissions": "Adgangsstyring",
+  "jobs": "Sager"
 }

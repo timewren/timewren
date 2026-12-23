@@ -119,7 +119,7 @@
     "renameFailed": "Kunne ikke endre navn på deloppgaven",
     "createFailed": "Kunne ikke opprette deloppgaven",
     "deleted": "Deloppgaven er slettet",
-    "undo": "Angre",
+    "undo": "Opprett på nytt",
     "deleteFailed": "Kunne ikke slette deloppgaven",
     "progress": "{completed}/{total} ferdig",
     "markDone": "Marker «{title}» som ferdig",

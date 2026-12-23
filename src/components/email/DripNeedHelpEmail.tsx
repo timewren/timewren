@@ -12,21 +12,27 @@ import {
 } from "./PersonalEmailLayout";
 
 interface DripNeedHelpEmailProps {
+  /** Synligt afmeldingslink; sættes sammen med List-Unsubscribe-headeren. */
+  unsubscribeUrl?: string;
   userName: string;
   hasTimeEntries: boolean;
   dashboardUrl?: string;
+  /** Sat = opstartsudgaven til en prøveperiode, der er gået i stå (#1297). */
+  bookingUrl?: string;
   locale?: string;
   /** Multibrand: brandet for modtagerens konto. Udeladt = build-brandet. */
   mailBrand?: MailBrand;
 }
 
 export function DripNeedHelpEmail({
+  unsubscribeUrl,
   mailBrand,
   userName,
   hasTimeEntries,
   dashboardUrl = mailBrand
     ? `${mailBrand.dashboardUrl}`
     : "https://timetrack.dk/dashboard",
+  bookingUrl,
   locale = "da",
 }: DripNeedHelpEmailProps) {
   // Mads skriver fra TimeTrack; TimeWren-konti får brandets supportadresse.
@@ -35,24 +41,29 @@ export function DripNeedHelpEmail({
   const t = mailT("emailsDrip", locale, mailBrand?.key);
   return (
     <PersonalEmailLayout
+      unsubscribeUrl={unsubscribeUrl}
       mailBrand={mailBrand}
       locale={locale}
-      preview={t("needHelp.preview", { name: userName })}
+      preview={t(bookingUrl ? "needHelp.bookingSubject" : "needHelp.preview", {
+        name: userName,
+      })}
       showReplyCta={false}
     >
       <Text style={personalText}>{t("greeting", { name: userName })}</Text>
 
       <Text style={personalText}>
         {t(
-          hasTimeEntries
-            ? "needHelp.introTracking"
-            : "needHelp.introNoTracking",
+          bookingUrl
+            ? "needHelp.bookingIntro"
+            : hasTimeEntries
+              ? "needHelp.introTracking"
+              : "needHelp.introNoTracking",
         )}
       </Text>
 
       <Text style={personalText}>
         {t(
-          hasTimeEntries
+          hasTimeEntries && !bookingUrl
             ? "needHelp.placesTracking"
             : "needHelp.placesNoTracking",
         )}
@@ -79,7 +90,9 @@ export function DripNeedHelpEmail({
         </Text>
       </PersonalBox>
 
-      <PersonalButton href={dashboardUrl}>{t("openApp")}</PersonalButton>
+      <PersonalButton href={bookingUrl ?? dashboardUrl}>
+        {t(bookingUrl ? "needHelp.bookingButton" : "openApp")}
+      </PersonalButton>
 
       <Text style={personalText}>{t("needHelp.missing")}</Text>
     </PersonalEmailLayout>

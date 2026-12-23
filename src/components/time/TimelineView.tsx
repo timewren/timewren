@@ -4,7 +4,7 @@ import { Clock, Info } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useMemo } from "react";
 import { toIntlLocale } from "@/i18n/format-locale";
-import { toLocalDateStr } from "@/lib/format";
+import { formatDecimalHours, toLocalDateStr } from "@/lib/format";
 
 interface TimeEntry {
   id: string;
@@ -173,7 +173,9 @@ export function TimelineView({
           hour: "2-digit",
           minute: "2-digit",
         }),
-        duration: ((endMinutes - startMinutes) / 60).toFixed(1),
+        duration: formatDecimalHours((endMinutes - startMinutes) / 60, {
+          decimals: 1,
+        }),
       };
     });
   }, [timelineEntries, displayStart, displayEnd, locale]);
@@ -199,9 +201,7 @@ export function TimelineView({
           <p className="text-sm text-gray-500 dark:text-gray-400">
             {t("timeline.empty")}
           </p>
-          <p className="text-xs text-gray-400 dark:text-gray-500 mt-1">
-            {t("timeline.emptyHint")}
-          </p>
+          <p className="text-xs text-tt-graa mt-1">{t("timeline.emptyHint")}</p>
         </div>
       </div>
     );
@@ -219,7 +219,9 @@ export function TimelineView({
         </div>
         <div className="text-sm text-gray-600 dark:text-gray-400">
           <span className="font-medium">
-            {t("timeline.hoursShort", { value: totalTrackedHours.toFixed(1) })}
+            {t("timeline.hoursShort", {
+              value: formatDecimalHours(totalTrackedHours, { decimals: 1 }),
+            })}
           </span>{" "}
           {t("timeline.tracked")}
         </div>
@@ -309,7 +311,7 @@ export function TimelineView({
                         {t("timeline.hoursShort", { value: duration })})
                       </p>
                       {entry.description && (
-                        <p className="text-gray-400 max-w-[200px] truncate">
+                        <p className="text-tt-graa max-w-[200px] truncate">
                           {entry.description}
                         </p>
                       )}

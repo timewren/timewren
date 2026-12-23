@@ -15,8 +15,10 @@ import {
   X,
   XCircle,
 } from "lucide-react";
+import { useLocale, useTranslations } from "next-intl";
 import { useState } from "react";
 import { InlineSpinner } from "@/components/ui/LoadingScreen";
+import { toIntlLocale } from "@/i18n/format-locale";
 import { trpc } from "@/providers/trpc-provider";
 
 interface RuleFormData {
@@ -42,6 +44,8 @@ const emptyForm: RuleFormData = {
 };
 
 export default function EmailForwardingPage() {
+  const t = useTranslations("adminEmailForwarding");
+  const locale = toIntlLocale(useLocale());
   const [rulesPage, setRulesPage] = useState(0);
   const [logsPage, setLogsPage] = useState(0);
   const [logStatus, setLogStatus] = useState<
@@ -88,8 +92,8 @@ export default function EmailForwardingPage() {
     onSuccess: () => {
       setShowModal(false);
       setFormData(emptyForm);
-      refetchRules();
-      refetchStats();
+      void refetchRules();
+      void refetchStats();
     },
   });
 
@@ -98,22 +102,22 @@ export default function EmailForwardingPage() {
       setShowModal(false);
       setEditingRuleId(null);
       setFormData(emptyForm);
-      refetchRules();
+      void refetchRules();
     },
   });
 
   const deleteMutation = trpc.emailForwarding.deleteRule.useMutation({
     onSuccess: () => {
       setDeleteConfirm(null);
-      refetchRules();
-      refetchStats();
+      void refetchRules();
+      void refetchStats();
     },
   });
 
   const toggleMutation = trpc.emailForwarding.toggleRule.useMutation({
     onSuccess: () => {
-      refetchRules();
-      refetchStats();
+      void refetchRules();
+      void refetchStats();
     },
   });
 
@@ -176,31 +180,33 @@ export default function EmailForwardingPage() {
 
   const formatDate = (date: Date | string | null) => {
     if (!date) return "-";
-    return new Date(date).toLocaleString("da-DK", {
+    return new Date(date).toLocaleString(locale, {
       dateStyle: "short",
       timeStyle: "short",
     });
   };
 
   const formatRelativeDate = (date: Date | string | null) => {
-    if (!date) return "Aldrig";
+    if (!date) return t("relative.never");
     const d = new Date(date);
     const now = new Date();
     const diffMs = now.getTime() - d.getTime();
     const diffMins = Math.floor(diffMs / 60000);
-    if (diffMins < 1) return "Lige nu";
-    if (diffMins < 60) return `${diffMins} min. siden`;
+    if (diffMins < 1) return t("relative.now");
+    if (diffMins < 60)
+      return t("relative.minutes", { count: String(diffMins) });
     const diffHours = Math.floor(diffMins / 60);
-    if (diffHours < 24) return `${diffHours} t. siden`;
+    if (diffHours < 24)
+      return t("relative.hours", { count: String(diffHours) });
     const diffDays = Math.floor(diffHours / 24);
-    if (diffDays < 7) return `${diffDays} d. siden`;
+    if (diffDays < 7) return t("relative.days", { count: String(diffDays) });
     return formatDate(date);
   };
 
   const refetchAll = () => {
-    refetchRules();
-    refetchStats();
-    refetchLogs();
+    void refetchRules();
+    void refetchStats();
+    void refetchLogs();
   };
 
   return (
@@ -209,10 +215,10 @@ export default function EmailForwardingPage() {
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-bold text-gray-900 dark:text-white">
-            E-mail Videresendelse
+            {t("title")}
           </h1>
           <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
-            Administrer regler for automatisk videresendelse af indgående emails
+            {t("subtitle")}
           </p>
         </div>
         <div className="flex items-center gap-3">
@@ -222,7 +228,7 @@ export default function EmailForwardingPage() {
             className="flex items-center gap-2 rounded-lg border border-gray-200 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-300"
           >
             <RefreshCw className="h-4 w-4" />
-            Opdater
+            {t("refresh")}
           </button>
           <button
             type="button"
@@ -230,7 +236,7 @@ export default function EmailForwardingPage() {
             className="flex items-center gap-2 rounded-lg bg-tt-gran px-4 py-2 text-sm font-medium text-tt-paa-gran hover:bg-tt-gran-moerk"
           >
             <Plus className="h-4 w-4" />
-            Opret regel
+            {t("createRule")}
           </button>
         </div>
       </div>
@@ -242,7 +248,7 @@ export default function EmailForwardingPage() {
             {stats?.activeRules ?? 0}
           </p>
           <p className="text-sm text-brand-700 dark:text-brand-300">
-            Aktive regler
+            {t("stats.activeRules")}
           </p>
         </div>
         <div className="rounded-lg bg-green-50 p-4 dark:bg-green-900/20">
@@ -250,7 +256,7 @@ export default function EmailForwardingPage() {
             {stats?.forwarded ?? 0}
           </p>
           <p className="text-sm text-green-700 dark:text-green-300">
-            Videresendt ({logDaysBack} dage)
+            {t("stats.forwarded", { days: String(logDaysBack) })}
           </p>
         </div>
         <div className="rounded-lg bg-red-50 p-4 dark:bg-red-900/20">
@@ -258,7 +264,7 @@ export default function EmailForwardingPage() {
             {stats?.failed ?? 0}
           </p>
           <p className="text-sm text-red-700 dark:text-red-300">
-            Fejlet ({logDaysBack} dage)
+            {t("stats.failed", { days: String(logDaysBack) })}
           </p>
         </div>
         <div className="rounded-lg bg-amber-50 p-4 dark:bg-amber-900/20">
@@ -266,7 +272,7 @@ export default function EmailForwardingPage() {
             {stats?.no_match ?? 0}
           </p>
           <p className="text-sm text-amber-700 dark:text-amber-300">
-            Umatchede ({logDaysBack} dage)
+            {t("stats.noMatch", { days: String(logDaysBack) })}
           </p>
         </div>
       </div>
@@ -274,7 +280,7 @@ export default function EmailForwardingPage() {
       {/* Rules table */}
       <div>
         <h2 className="mb-3 text-lg font-semibold text-gray-900 dark:text-white">
-          Regler
+          {t("rules.title")}
         </h2>
         <div className="overflow-hidden rounded-lg border border-gray-200 bg-white dark:border-gray-700 dark:bg-gray-800">
           {rulesLoading ? (
@@ -284,13 +290,13 @@ export default function EmailForwardingPage() {
           ) : !rulesData?.rules.length ? (
             <div className="py-12 text-center text-gray-500">
               <Mail className="mx-auto h-12 w-12 text-gray-400" />
-              <p className="mt-2">Ingen regler oprettet endnu</p>
+              <p className="mt-2">{t("rules.empty")}</p>
               <button
                 type="button"
                 onClick={openCreateModal}
                 className="mt-3 text-sm font-medium text-brand-600 dark:text-brand-400 hover:text-brand-700 dark:hover:text-brand-300"
               >
-                Opret din første regel
+                {t("rules.createFirst")}
               </button>
             </div>
           ) : (
@@ -298,25 +304,25 @@ export default function EmailForwardingPage() {
               <thead className="bg-gray-50 dark:bg-gray-900">
                 <tr>
                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400">
-                    Navn
+                    {t("columns.name")}
                   </th>
                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400">
-                    Modtager
+                    {t("columns.recipient")}
                   </th>
                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400">
-                    Videresend til
+                    {t("columns.forwardTo")}
                   </th>
                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400">
-                    Aktiv
+                    {t("columns.active")}
                   </th>
                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400">
-                    Matches
+                    {t("columns.matches")}
                   </th>
                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400">
-                    Sidst matchet
+                    {t("columns.lastMatched")}
                   </th>
                   <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 dark:text-gray-400">
-                    Handlinger
+                    {t("columns.actions")}
                   </th>
                 </tr>
               </thead>
@@ -333,7 +339,7 @@ export default function EmailForwardingPage() {
                         </span>
                         {rule.fromPattern && rule.fromPattern !== "*" && (
                           <span className="ml-2 inline-flex rounded-full bg-gray-100 px-2 py-0.5 text-xs text-gray-600 dark:bg-gray-700 dark:text-gray-400">
-                            fra: {rule.fromPattern}
+                            {t("rules.from", { pattern: rule.fromPattern })}
                           </span>
                         )}
                       </div>
@@ -380,7 +386,7 @@ export default function EmailForwardingPage() {
                           type="button"
                           onClick={() => openEditModal(rule)}
                           className="rounded p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-600 dark:hover:bg-gray-700 dark:hover:text-gray-300"
-                          title="Rediger"
+                          title={t("rules.edit")}
                         >
                           <Pencil className="h-4 w-4" />
                         </button>
@@ -394,14 +400,14 @@ export default function EmailForwardingPage() {
                               disabled={deleteMutation.isPending}
                               className="rounded bg-red-600 px-2 py-1 text-xs text-white hover:bg-red-700"
                             >
-                              Bekræft
+                              {t("rules.confirm")}
                             </button>
                             <button
                               type="button"
                               onClick={() => setDeleteConfirm(null)}
                               className="rounded px-2 py-1 text-xs text-gray-500 hover:text-gray-700"
                             >
-                              Annuller
+                              {t("form.cancel")}
                             </button>
                           </div>
                         ) : (
@@ -409,7 +415,7 @@ export default function EmailForwardingPage() {
                             type="button"
                             onClick={() => setDeleteConfirm(rule.id)}
                             className="rounded p-1 text-gray-400 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-900/20 dark:hover:text-red-400"
-                            title="Slet"
+                            title={t("rules.delete")}
                           >
                             <Trash2 className="h-4 w-4" />
                           </button>
@@ -427,9 +433,13 @@ export default function EmailForwardingPage() {
         {rulesData && rulesData.total > rulesLimit && (
           <div className="mt-3 flex items-center justify-between">
             <p className="text-sm text-gray-600 dark:text-gray-400">
-              Viser {rulesPage * rulesLimit + 1}-
-              {Math.min((rulesPage + 1) * rulesLimit, rulesData.total)} af{" "}
-              {rulesData.total}
+              {t("pagination.showing", {
+                from: String(rulesPage * rulesLimit + 1),
+                to: String(
+                  Math.min((rulesPage + 1) * rulesLimit, rulesData.total),
+                ),
+                total: String(rulesData.total),
+              })}
             </p>
             <div className="flex gap-2">
               <button
@@ -439,7 +449,7 @@ export default function EmailForwardingPage() {
                 className="flex items-center gap-1 rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-300"
               >
                 <ChevronLeft className="h-4 w-4" />
-                Forrige
+                {t("pagination.previous")}
               </button>
               <button
                 type="button"
@@ -447,7 +457,7 @@ export default function EmailForwardingPage() {
                 disabled={(rulesPage + 1) * rulesLimit >= rulesData.total}
                 className="flex items-center gap-1 rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-300"
               >
-                Næste
+                {t("pagination.next")}
                 <ChevronRight className="h-4 w-4" />
               </button>
             </div>
@@ -458,7 +468,7 @@ export default function EmailForwardingPage() {
       {/* Logs section */}
       <div>
         <h2 className="mb-3 text-lg font-semibold text-gray-900 dark:text-white">
-          Logs
+          {t("logs.title")}
         </h2>
 
         {/* Log filters */}
@@ -471,10 +481,10 @@ export default function EmailForwardingPage() {
             }}
             className="rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm dark:border-gray-600 dark:bg-gray-800 dark:text-white"
           >
-            <option value={1}>Sidste 24 timer</option>
-            <option value={7}>Sidste 7 dage</option>
-            <option value={30}>Sidste 30 dage</option>
-            <option value={90}>Sidste 90 dage</option>
+            <option value={1}>{t("logs.last24Hours")}</option>
+            <option value={7}>{t("logs.last7Days")}</option>
+            <option value={30}>{t("logs.last30Days")}</option>
+            <option value={90}>{t("logs.last90Days")}</option>
           </select>
 
           <select
@@ -491,11 +501,11 @@ export default function EmailForwardingPage() {
             }}
             className="rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm dark:border-gray-600 dark:bg-gray-800 dark:text-white"
           >
-            <option value="">Alle statusser</option>
-            <option value="forwarded">Videresendt</option>
-            <option value="failed">Fejlet</option>
-            <option value="no_match">Umatchet</option>
-            <option value="skipped">Sprunget over</option>
+            <option value="">{t("logs.allStatuses")}</option>
+            <option value="forwarded">{t("status.forwarded")}</option>
+            <option value="failed">{t("status.failed")}</option>
+            <option value="no_match">{t("status.noMatch")}</option>
+            <option value="skipped">{t("status.skipped")}</option>
           </select>
         </div>
 
@@ -507,29 +517,29 @@ export default function EmailForwardingPage() {
           ) : !logsData?.logs.length ? (
             <div className="py-12 text-center text-gray-500">
               <MailX className="mx-auto h-12 w-12 text-gray-400" />
-              <p className="mt-2">Ingen logs fundet</p>
+              <p className="mt-2">{t("logs.empty")}</p>
             </div>
           ) : (
             <table className="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
               <thead className="bg-gray-50 dark:bg-gray-900">
                 <tr>
                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400">
-                    Tidspunkt
+                    {t("columns.time")}
                   </th>
                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400">
-                    Fra
+                    {t("columns.from")}
                   </th>
                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400">
-                    Til
+                    {t("columns.to")}
                   </th>
                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400">
-                    Emne
+                    {t("columns.subject")}
                   </th>
                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400">
-                    Status
+                    {t("columns.status")}
                   </th>
                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400">
-                    Regel
+                    {t("columns.rule")}
                   </th>
                 </tr>
               </thead>
@@ -571,12 +581,12 @@ export default function EmailForwardingPage() {
                           <AlertCircle className="h-3 w-3" />
                         )}
                         {log.status === "forwarded"
-                          ? "Videresendt"
+                          ? t("status.forwarded")
                           : log.status === "failed"
-                            ? "Fejlet"
+                            ? t("status.failed")
                             : log.status === "no_match"
-                              ? "Umatchet"
-                              : "Sprunget over"}
+                              ? t("status.noMatch")
+                              : t("status.skipped")}
                       </span>
                       {log.status === "failed" && log.errorMessage && (
                         <p
@@ -601,9 +611,13 @@ export default function EmailForwardingPage() {
         {logsData && logsData.total > logsLimit && (
           <div className="mt-3 flex items-center justify-between">
             <p className="text-sm text-gray-600 dark:text-gray-400">
-              Viser {logsPage * logsLimit + 1}-
-              {Math.min((logsPage + 1) * logsLimit, logsData.total)} af{" "}
-              {logsData.total}
+              {t("pagination.showing", {
+                from: String(logsPage * logsLimit + 1),
+                to: String(
+                  Math.min((logsPage + 1) * logsLimit, logsData.total),
+                ),
+                total: String(logsData.total),
+              })}
             </p>
             <div className="flex gap-2">
               <button
@@ -613,7 +627,7 @@ export default function EmailForwardingPage() {
                 className="flex items-center gap-1 rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-300"
               >
                 <ChevronLeft className="h-4 w-4" />
-                Forrige
+                {t("pagination.previous")}
               </button>
               <button
                 type="button"
@@ -621,7 +635,7 @@ export default function EmailForwardingPage() {
                 disabled={(logsPage + 1) * logsLimit >= logsData.total}
                 className="flex items-center gap-1 rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-300"
               >
-                Næste
+                {t("pagination.next")}
                 <ChevronRight className="h-4 w-4" />
               </button>
             </div>
@@ -635,7 +649,7 @@ export default function EmailForwardingPage() {
           <div className="mx-4 w-full max-w-lg rounded-xl bg-white p-6 shadow-xl dark:bg-gray-800">
             <div className="mb-4 flex items-center justify-between">
               <h3 className="text-lg font-semibold text-gray-900 dark:text-white">
-                {editingRuleId ? "Rediger regel" : "Opret regel"}
+                {editingRuleId ? t("editRule") : t("createRule")}
               </h3>
               <button
                 type="button"
@@ -657,7 +671,7 @@ export default function EmailForwardingPage() {
                   htmlFor="rule-to-pattern"
                   className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300"
                 >
-                  Modtager-adresse *
+                  {t("form.recipientAddress")}
                 </label>
                 <input
                   id="rule-to-pattern"
@@ -671,10 +685,14 @@ export default function EmailForwardingPage() {
                   placeholder="support@timetrack.dk"
                 />
                 <p className="mt-1 text-xs text-gray-500">
-                  Adressen der modtager emails, fx{" "}
-                  <code className="rounded bg-gray-100 px-1 dark:bg-gray-600">
-                    support@timetrack.dk
-                  </code>
+                  {t.rich("form.recipientHint", {
+                    email: "support@timetrack.dk",
+                    code: (chunks) => (
+                      <code className="rounded bg-gray-100 px-1 dark:bg-gray-600">
+                        {chunks}
+                      </code>
+                    ),
+                  })}
                 </p>
               </div>
 
@@ -684,7 +702,7 @@ export default function EmailForwardingPage() {
                   htmlFor="rule-to-address"
                   className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300"
                 >
-                  Videresend til *
+                  {t("form.forwardTo")}
                 </label>
                 <input
                   id="rule-to-address"
@@ -705,7 +723,7 @@ export default function EmailForwardingPage() {
                   htmlFor="rule-name"
                   className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300"
                 >
-                  Navn *
+                  {t("form.name")}
                 </label>
                 <input
                   id="rule-name"
@@ -716,7 +734,7 @@ export default function EmailForwardingPage() {
                     setFormData({ ...formData, name: e.target.value })
                   }
                   className="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm dark:border-gray-600 dark:bg-gray-700 dark:text-white"
-                  placeholder="F.eks. Support-emails"
+                  placeholder={t("form.namePlaceholder")}
                 />
               </div>
 
@@ -730,7 +748,7 @@ export default function EmailForwardingPage() {
                   <ChevronDown
                     className={`h-4 w-4 transition-transform ${showAdvanced ? "rotate-180" : ""}`}
                   />
-                  Avanceret
+                  {t("form.advanced")}
                 </button>
 
                 {showAdvanced && (
@@ -741,7 +759,7 @@ export default function EmailForwardingPage() {
                         htmlFor="rule-from-pattern"
                         className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300"
                       >
-                        Fra-mønster
+                        {t("form.fromPattern")}
                       </label>
                       <input
                         id="rule-from-pattern"
@@ -754,10 +772,10 @@ export default function EmailForwardingPage() {
                           })
                         }
                         className="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm dark:border-gray-600 dark:bg-gray-700 dark:text-white"
-                        placeholder="* (matcher alle afsendere)"
+                        placeholder={t("form.fromPatternPlaceholder")}
                       />
                       <p className="mt-1 text-xs text-gray-500">
-                        Brug * som wildcard. Standard: * (alle afsendere)
+                        {t("form.fromPatternHint")}
                       </p>
                     </div>
 
@@ -767,7 +785,7 @@ export default function EmailForwardingPage() {
                         htmlFor="rule-description"
                         className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300"
                       >
-                        Beskrivelse
+                        {t("form.description")}
                       </label>
                       <textarea
                         id="rule-description"
@@ -780,7 +798,7 @@ export default function EmailForwardingPage() {
                         }
                         rows={2}
                         className="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm dark:border-gray-600 dark:bg-gray-700 dark:text-white"
-                        placeholder="Valgfri beskrivelse"
+                        placeholder={t("form.descriptionPlaceholder")}
                       />
                     </div>
 
@@ -790,7 +808,7 @@ export default function EmailForwardingPage() {
                         htmlFor="rule-subject-prefix"
                         className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300"
                       >
-                        Emne-prefix
+                        {t("form.subjectPrefix")}
                       </label>
                       <input
                         id="rule-subject-prefix"
@@ -821,7 +839,7 @@ export default function EmailForwardingPage() {
                           }
                           className="rounded border-gray-300"
                         />
-                        Videresend vedhæftninger
+                        {t("form.forwardAttachments")}
                       </label>
 
                       <label className="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
@@ -836,7 +854,7 @@ export default function EmailForwardingPage() {
                           }
                           className="rounded border-gray-300"
                         />
-                        Aktiv
+                        {t("form.active")}
                       </label>
                     </div>
                   </div>
@@ -860,7 +878,7 @@ export default function EmailForwardingPage() {
                   }}
                   className="rounded-lg border border-gray-200 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-300"
                 >
-                  Annuller
+                  {t("form.cancel")}
                 </button>
                 <button
                   type="submit"
@@ -870,10 +888,10 @@ export default function EmailForwardingPage() {
                   className="rounded-lg bg-tt-gran px-4 py-2 text-sm font-medium text-tt-paa-gran hover:bg-tt-gran-moerk disabled:opacity-50"
                 >
                   {createMutation.isPending || updateMutation.isPending
-                    ? "Gemmer..."
+                    ? t("form.saving")
                     : editingRuleId
-                      ? "Gem ændringer"
-                      : "Opret regel"}
+                      ? t("form.saveChanges")
+                      : t("createRule")}
                 </button>
               </div>
             </form>

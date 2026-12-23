@@ -26,7 +26,7 @@ export function TaskAttachments({ taskId }: TaskAttachmentsProps) {
   });
   const deleteMutation = trpc.tasks.deleteAttachment.useMutation({
     onSuccess: () => {
-      refetch();
+      void refetch();
       toast.success(t("attachments.deleted"));
     },
     onError: (error) =>

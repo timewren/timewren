@@ -115,7 +115,10 @@ describe("Google Play-klienten med to apps", () => {
 
   it("regression: et køb fra den gamle app slås op mod den gamle app med ét kald", async () => {
     const { client, apiCalls } = setup({ [OLD_PKG]: ACTIVE, [NEW_PKG]: 400 });
-    await expect(client.getSubscription("tok-gammel")).resolves.toEqual(ACTIVE);
+    await expect(client.getSubscription("tok-gammel")).resolves.toEqual({
+      ...ACTIVE,
+      packageName: OLD_PKG,
+    });
     await client.acknowledge("solo", "tok-gammel");
     expect(apiCalls).toEqual([
       `GET /applications/${OLD_PKG}/purchases/subscriptionsv2/tokens/tok-gammel`,
@@ -125,7 +128,10 @@ describe("Google Play-klienten med to apps", () => {
 
   it("et køb fra den nye app findes via det andet pakkenavn og acknowledges dér", async () => {
     const { client, apiCalls } = setup({ [OLD_PKG]: 400, [NEW_PKG]: ACTIVE });
-    await expect(client.getSubscription("tok-ny")).resolves.toEqual(ACTIVE);
+    await expect(client.getSubscription("tok-ny")).resolves.toEqual({
+      ...ACTIVE,
+      packageName: NEW_PKG,
+    });
     await client.acknowledge("privat", "tok-ny");
     expect(apiCalls).toEqual([
       `GET /applications/${OLD_PKG}/purchases/subscriptionsv2/tokens/tok-ny`,
@@ -172,9 +178,10 @@ describe("Google Play-klienten med to apps", () => {
 
   it("manglende adgang til den nye app (403) rammer ikke den gamle, og giver en fejl frem for ukendt køb", async () => {
     const gammel = setup({ [OLD_PKG]: ACTIVE, [NEW_PKG]: 403 });
-    await expect(gammel.client.getSubscription("tok-gammel")).resolves.toEqual(
-      ACTIVE,
-    );
+    await expect(gammel.client.getSubscription("tok-gammel")).resolves.toEqual({
+      ...ACTIVE,
+      packageName: OLD_PKG,
+    });
     const ny = setup({ [OLD_PKG]: 400, [NEW_PKG]: 403 });
     await expect(ny.client.getSubscription("tok-ny")).rejects.toThrow(
       /HTTP 403/,

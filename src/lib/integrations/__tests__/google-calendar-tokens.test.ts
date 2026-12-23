@@ -11,6 +11,7 @@ const mocks = vi.hoisted(() => {
   /** Har callbacken erstattet rækken, rammer en vagtet opdatering intet. */
   const state = { replaced: false };
   const refreshAccessToken = vi.fn();
+  const captureServerMessage = vi.fn();
   /** userinfo-opslaget, der udfylder konto-id på ældre rækker. */
   const request = vi.fn(async () => ({ data: {} as { id?: string } }));
   class FakeOAuth2 {
@@ -24,6 +25,7 @@ const mocks = vi.hoisted(() => {
   const db = {
     query: {
       calendarConnections: { findFirst: vi.fn() },
+      members: { findFirst: vi.fn(async () => undefined) },
     },
     execute: vi.fn(async (_q: unknown) => []),
     transaction: vi.fn(async (run: (tx: unknown) => unknown) => run(db)),
@@ -53,6 +55,7 @@ const mocks = vi.hoisted(() => {
     credentialsSet,
     state,
     refreshAccessToken,
+    captureServerMessage,
     request,
     FakeOAuth2,
   };
@@ -61,6 +64,9 @@ const mocks = vi.hoisted(() => {
 vi.mock("@/lib/db", () => ({ db: mocks.db }));
 vi.mock("google-auth-library", () => ({
   OAuth2Client: mocks.FakeOAuth2,
+}));
+vi.mock("@/lib/utils/sentry", () => ({
+  captureServerMessage: mocks.captureServerMessage,
 }));
 
 import {
@@ -73,6 +79,7 @@ import {
   getAuthenticatedClient,
   readConnectionTokens,
   saveCalendarConnection,
+  syncCalendarEvents,
 } from "../google-calendar";
 
 const ACCESS = "ya29.fresh-access";
@@ -319,6 +326,47 @@ describe("getAuthenticatedClient", () => {
     ]);
     const logged = JSON.stringify(vi.mocked(console.error).mock.calls);
     expect(logged).not.toContain(REFRESH);
+  });
+
+  describe("midlertidige fejl fra Google", () => {
+    const googleError = (status: number, error?: string) =>
+      Object.assign(new Error(`HTTP ${status}`), {
+        name: "GaxiosError",
+        response: { status, data: error ? { error } : "" },
+      });
+
+    beforeEach(() => {
+      mocks.db.query.calendarConnections.findFirst.mockResolvedValue(
+        connectionRow({
+          accessToken: encryptSecret("ya29.expired"),
+          refreshToken: encryptSecret(REFRESH),
+          tokenExpiry: new Date(Date.now() - 1000),
+        }),
+      );
+    });
+
+    it.each([
+      ["503", googleError(503)],
+      ["429", googleError(429, "rate_limit_exceeded")],
+      ["timeout", Object.assign(new Error("aborted"), { name: "AbortError" })],
+      ["forkert klient-secret", googleError(401, "invalid_client")],
+    ])("%s slår ikke kalenderen fra", async (_, error) => {
+      mocks.refreshAccessToken.mockRejectedValue(error);
+      await expect(getAuthenticatedClient("user-1")).resolves.toBeNull();
+      expect(mocks.updates).toEqual([]);
+      expect(mocks.captureServerMessage).toHaveBeenCalledTimes(
+        error.message === "HTTP 401" ? 1 : 0,
+      );
+    });
+
+    it("synken melder en midlertidig fejl, så cronen prøver igen", async () => {
+      mocks.refreshAccessToken.mockRejectedValue(googleError(503));
+      await expect(syncCalendarEvents("user-1")).resolves.toMatchObject({
+        success: false,
+        error: expect.stringContaining("prøver igen"),
+      });
+      expect(mocks.updates).toEqual([]);
+    });
   });
 
   it("udfylder konto-id på en ældre række under brugerens og kontoens lås", async () => {

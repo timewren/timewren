@@ -1,6 +1,6 @@
 ---
 title: "Actualizar"
-description: "Actualiza con seguridad una instancia autoalojada de TimeWren: copia de seguridad, descarga, reinicio, fijación de versiones y recuperación tras una migración fallida."
+description: "Actualiza una instancia autoalojada de TimeWren: copia de seguridad, descarga, reinicio, versiones fijas y recuperación tras una migración fallida."
 ---
 
 Las actualizaciones son manuales. Admin → Configuración → Instancia comprueba por defecto cuál es la última versión estable de TimeWren y la compara con la versión instalada cuando esta se conoce. Al abrir la configuración, el servidor hace una petición GET anónima a `https://api.github.com/repos/timewren/timewren/releases/latest`. La petición no incluye identificadores de instancia, la versión instalada, datos de cuenta ni credenciales. Cada proceso de la aplicación guarda la última versión en caché durante 24 horas y vuelve a intentarlo al cabo de una hora si la consulta falló. La imagen de TimeWren incluye su versión (`APP_VERSION`, por ejemplo `1.4.0-3f2a9c1`), así que la comparación funciona sin configuración adicional. Desactiva la comprobación en Configuración o define `UPDATE_CHECK=off` en el entorno para desactivarla y bloquear el ajuste. La comprobación nunca descarga ni instala actualizaciones. Solo se ejecuta en imágenes compiladas con `BUILD_PROFILE=selfhost`, como la imagen precompilada; una compilación con `BUILD_PROFILE=full` la muestra como no aplicable.
@@ -11,21 +11,41 @@ Las actualizaciones son manuales. Admin → Configuración → Instancia comprue
 2. Lee las notas de la versión para saber qué cambia.
 3. Descarga y reinicia. Los comandos dependen de cómo hayas instalado.
 
-**Instalación con imagen** ([instalación en una línea](/es/docs/install/quick) o [Docker Compose](/es/docs/install/docker-compose)): el directorio no es un checkout de git, y `.env` puede fijar `TIMEWREN_VERSION` (el instalador de una línea siempre la escribe). Pon en `NEW` la etiqueta de la versión que quieres, haz que `.env` apunte a ella, descarga los archivos del stack de esa versión y arranca:
+**Instalación con imagen** ([instalación en una línea](/es/docs/install/quick) o [Docker Compose](/es/docs/install/docker-compose)): ejecuta el script de actualización en el directorio que contiene `docker-compose.yml` y `.env`:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/timewren/timewren/main/scripts/upgrade.sh | bash
+```
+
+Actualiza a la última versión. Para elegir una, añade `-s -- --version 1.3.0` después de `bash`. El script:
+
+- descarga los nuevos archivos del stack y las imágenes antes de cambiar nada,
+- hace una copia de seguridad con `backup.sh` en `backups/`, así que con este método puedes saltarte el paso 1,
+- solo cambia la línea `TIMEWREN_VERSION` de `.env`,
+- espera a la aplicación y, si la versión nueva no arranca o falla una migración, vuelve a poner los archivos y la versión anteriores y los arranca. Si la base de datos ya se había actualizado, se detiene y remite a [Volver atrás](#volver-atrás).
+
+Si has editado `docker-compose.yml`, el script se detiene sin cambiar nada. Pasa tus cambios a `docker-compose.override.yml`, o usa `--keep-compose` para conservar tu archivo. Otras opciones: `--dir`, `--backup-dir`, `--no-backup` y `--timeout`.
+
+Los mismos pasos a mano, después de una copia de seguridad. Pon en `NEW` la versión sin `v`; la etiqueta de Git en la URL la lleva, la de la imagen en `.env` no:
 
 ```bash
 NEW=1.3.0
-sed -i "s|^TIMEWREN_VERSION=.*|TIMEWREN_VERSION=$NEW|" .env
-grep -q '^TIMEWREN_VERSION=' .env || echo "TIMEWREN_VERSION=$NEW" >> .env
-if [ -f .timewren-release ]; then echo "$NEW" > .timewren-release; fi
-curl -fsSLO https://raw.githubusercontent.com/timewren/timewren/$NEW/docker-compose.yml
-curl -fsSL https://raw.githubusercontent.com/timewren/timewren/$NEW/.env.example -o .env.example
-if [ -f docker-compose.caddy.yml ]; then curl -fsSLO https://raw.githubusercontent.com/timewren/timewren/$NEW/docker-compose.caddy.yml; fi
-docker compose pull
-docker compose up -d
+(
+  set -e
+  url=https://raw.githubusercontent.com/timewren/timewren/v$NEW
+  set -- docker-compose.yml .env.example
+  if [ -f docker-compose.caddy.yml ]; then set -- "$@" docker-compose.caddy.yml; fi
+  for f in "$@"; do curl -fsSL "$url/$f" -o "$f.new"; done
+  TIMEWREN_VERSION=$NEW docker compose pull
+  for f in "$@"; do mv "$f.new" "$f"; done
+  if [ -f .timewren-release ]; then echo "$NEW" > .timewren-release; fi
+  grep -q '^TIMEWREN_VERSION=' .env || echo "TIMEWREN_VERSION=$NEW" >> .env
+  sed -i "s|^TIMEWREN_VERSION=.*|TIMEWREN_VERSION=$NEW|" .env
+  docker compose up -d
+)
 ```
 
-En macOS usa `sed -i ''` en lugar de `sed -i`. Después compara `.env.example` con tu `.env` para ver las variables nuevas; tu `.env` no se modifica. Si usas a propósito la etiqueta `latest` sin una línea `TIMEWREN_VERSION`, basta con `docker compose pull && docker compose up -d`.
+Los archivos y las imágenes se descargan primero y `.env` se cambia al final, así que una versión mal escrita no cambia nada. En macOS usa `sed -i ''` en lugar de `sed -i`. Después compara `.env.example` con tu `.env` para ver las variables nuevas. Si usas a propósito la etiqueta `latest` sin una línea `TIMEWREN_VERSION`, basta con `docker compose pull && docker compose up -d`.
 
 **Checkout del código fuente** ([desde el código fuente](/es/docs/install/from-source)): actualiza el código y reconstruye la imagen:
 
@@ -43,7 +63,7 @@ docker compose ps
 docker compose logs app
 ```
 
-Busca las líneas de migración que se describen más abajo. `curl -i http://127.0.0.1:3000/api/health` solo demuestra que la aplicación está en marcha. La aplicación también arranca tras una migración fallida, así que una respuesta saludable no prueba que la actualización haya salido bien.
+Busca las líneas de migración que se describen más abajo. El archivo de Compose define `MIGRATION_FAILURE=stop`, así que la aplicación solo funciona si las migraciones han salido bien. `curl -i http://127.0.0.1:3000/api/health` debe responder entonces 200. Con `MIGRATION_FAILURE=continue` la aplicación también arranca tras una migración fallida, pero entonces la dirección puede responder 503 con `"schema": { "status": "behind" }`.
 
 Compose recrea los contenedores cuya imagen o configuración ha cambiado. El contenedor de la base de datos normalmente se deja como está, y su volumen siempre.
 
@@ -59,6 +79,29 @@ docker compose pull && docker compose up -d
 ```
 
 Usa una versión completa `X.Y.Z`, o `X.Y` para la última versión de parche de esa serie. La imagen también está en Docker Hub como `mahoje/timewren` y se publica para `linux/amd64` y `linux/arm64`. Si ya tienes una línea `TIMEWREN_VERSION` en `.env`, edítala en lugar de añadir una segunda.
+
+## Actualizar PostgreSQL
+
+Una nueva versión principal de PostgreSQL no puede leer los archivos de datos de la anterior, y el contenedor `db` se detiene con un error que indica que hay que actualizar la base de datos. No cambies por tu cuenta la versión principal de la imagen `postgres` en `docker-compose.yml`. Cuando una versión de TimeWren la cambie, lo dirán las notas de la versión, y la base de datos se traslada mediante una copia de seguridad:
+
+1. Con la versión antigua en marcha, haz una copia de seguridad, detén el stack y copia el volumen de datos antes de eliminarlo:
+
+   ```bash
+   scripts/backup.sh
+   docker compose down
+   docker run --rm -v timetrack_db-data:/from:ro -v timetrack_db-data-old:/to alpine cp -a /from/. /to/
+   docker volume rm timetrack_db-data
+   ```
+
+2. Cambia la versión de PostgreSQL, actualizando los archivos del stack o en un archivo override, y restaura en la base de datos nueva y vacía:
+
+   ```bash
+   scripts/restore.sh --force backups/timetrack-20260101-030000
+   ```
+
+3. Cuando todo funcione, elimina la copia con `docker volume rm timetrack_db-data-old`.
+
+Si defines `COMPOSE_PROJECT_NAME`, usa ese nombre en lugar de `timetrack` en los nombres de los volúmenes.
 
 ## Qué ocurre con la base de datos
 
@@ -80,22 +123,24 @@ docker compose logs app
 
 Las migraciones pendientes se ejecutan en una sola transacción, así que una migración que falla no queda registrada. El script también ejecuta parches de esquema idempotentes (`ADD COLUMN IF NOT EXISTS` y similares) antes de las migraciones, y esos se confirman por separado. Por eso el esquema puede diferir ligeramente de la versión anterior aunque la migración haya fallado. La copia de seguridad es la única garantía del estado anterior exacto.
 
-La aplicación arranca de todos modos, ejecutando el código nuevo sobre el esquema antiguo. Las páginas que usan columnas o tablas nuevas pueden fallar hasta que lo soluciones. Si `ADMIN_DISCORD_WEBHOOK_URL` está definida, se envía una alerta a Discord; si no, el log es el único rastro. Revisa el log después de cada actualización.
+Con `MIGRATION_FAILURE=stop`, que definen el archivo de Compose y las demás plantillas incluidas, la aplicación no arranca. `docker compose up -d` termina con un error, el contenedor se reinicia y vuelve a intentarlo, y el log explica qué puedes hacer. Con `MIGRATION_FAILURE=continue`, o si un archivo de Compose antiguo no define la variable, la aplicación arranca de todos modos con el esquema antiguo, y algunas páginas o el inicio de sesión pueden fallar. Si eliges `continue`, define también `HEALTH_SCHEMA_CHECK=off` en `.env`: si no, la comprobación de estado puede tratar el esquema antiguo como un error, y `cron` espera a que la aplicación esté sana. Si `ADMIN_DISCORD_WEBHOOK_URL` está definida, se envía una alerta a Discord; si no, el log es el único rastro. Cuando la comprobación de estado lo detecta, `/api/health` responde 503 con `schema` en `behind` hasta que se ejecute la migración. Por eso Docker muestra el contenedor como `unhealthy`, y Kubernetes y Docker Swarm mantienen la versión anterior en marcha durante una actualización gradual.
 
 Para recuperarte, haz una de estas dos cosas:
 
 - Corrige la causa y vuelve a intentarlo. A menudo es falta de espacio en disco o un usuario de la base de datos sin permisos. Luego ejecuta `docker compose restart app` y las migraciones se reintentan en el siguiente arranque.
-- Vuelve a la versión anterior con la copia de seguridad que hiciste en el paso 1.
+- Vuelve a la versión anterior. La migración fallida se deshizo, así que basta con poner en `TIMEWREN_VERSION`, en `.env`, la versión que tenías antes y ejecutar `docker compose up -d`. No hace falta restaurar nada.
 
 ### Volver atrás
 
-No reviertas solo el código después de una migración correcta. El código antiguo no conoce el esquema nuevo y nada deshace las migraciones. Restaura la base de datos desde la copia de seguridad y después arranca la versión anterior:
+No reviertas solo el código después de una migración correcta. El código antiguo no conoce el esquema nuevo y nada deshace las migraciones. Restaura la copia de seguridad de antes de la actualización y después arranca la versión anterior. Todo lo introducido después de la copia se pierde.
+
+Con los [scripts de copia de seguridad](/es/docs/operations/backup-restore#scripts):
 
 ```bash
-docker compose stop app cron
+scripts/restore.sh --force --skip-start backups/timetrack-20260101-030000
 ```
 
-Restaura el volcado como se describe en [Copia de seguridad y restauración](/es/docs/operations/backup-restore), luego define `TIMEWREN_VERSION` en `.env` con la versión anterior y arranca de nuevo:
+`--force` es necesario porque el volumen de almacenamiento ya tiene archivos. La base de datos actual se sustituye entera y se conserva con otro nombre. Para hacerlo a mano, consulta [Copia de seguridad y restauración](/es/docs/operations/backup-restore#restaurar). Después pon la versión anterior en `TIMEWREN_VERSION`, en `.env`, y arranca de nuevo:
 
 ```bash
 docker compose up -d
@@ -103,6 +148,6 @@ docker compose up -d
 
 Si construyes tú mismo, ejecuta `git checkout PREVIOUS_TAG_OR_COMMIT` y `docker compose up -d --build` en su lugar.
 
-> **Advertencia:** El script de migración reinicia las instalaciones muy antiguas cuya columna `user.id` es de tipo `uuid`: se eliminan y se recrean todas las tablas. Hacer una copia de seguridad antes de actualizar una instalación así no es opcional.
+> **Nota:** Las instalaciones muy antiguas cuya columna `user.id` es de tipo `uuid` no se pueden actualizar. El script de migración se detiene con `Cannot migrate a legacy database with a UUID "user".id` y no toca los datos.
 
 Si una migración sigue fallando, notifícalo como incidencia en [GitHub](https://github.com/timewren/timewren) con las líneas de `docker compose logs app`.

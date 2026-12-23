@@ -10,6 +10,7 @@ import {
   UserPlus,
   Users,
 } from "lucide-react";
+import { useLocale, useTranslations } from "next-intl";
 import { useState } from "react";
 import { toast } from "sonner";
 import { AdminStatCard } from "@/components/admin/AdminStatCard";
@@ -17,16 +18,17 @@ import {
   AdminTable,
   type AdminTableColumn,
 } from "@/components/admin/AdminTable";
+import { toIntlLocale } from "@/i18n/format-locale";
 import { trpc } from "@/providers/trpc-provider";
 
 type BetaStatus = "pending" | "invited" | "registered" | "rejected";
 
-const statusLabels: Record<BetaStatus, string> = {
-  pending: "Afventende",
-  invited: "Inviteret",
-  registered: "Registreret",
-  rejected: "Afvist",
-};
+const statusLabelKeys = {
+  pending: "status.pending",
+  invited: "status.invited",
+  registered: "status.registered",
+  rejected: "status.rejected",
+} as const satisfies Record<BetaStatus, string>;
 
 const statusColors: Record<BetaStatus, string> = {
   pending:
@@ -37,11 +39,14 @@ const statusColors: Record<BetaStatus, string> = {
   rejected: "bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-300",
 };
 
-const toolLabels: Record<string, string> = {
-  effihub: "EffiHub",
-  excel: "Excel/Regneark",
-  andet: "Andet",
-  ingen: "Intet",
+const toolLabelKeys: Record<
+  string,
+  "tool.effihub" | "tool.excel" | "tool.other" | "tool.none"
+> = {
+  effihub: "tool.effihub",
+  excel: "tool.excel",
+  andet: "tool.other",
+  ingen: "tool.none",
 };
 
 type SignupRow = {
@@ -57,6 +62,8 @@ type SignupRow = {
 };
 
 export default function BetaSignupsPage() {
+  const t = useTranslations("adminBetaSignups");
+  const locale = useLocale();
   const utils = trpc.useUtils();
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<"all" | BetaStatus>("all");
@@ -84,34 +91,34 @@ export default function BetaSignupsPage() {
 
   const updateStatusMutation = trpc.betaSignup.adminUpdateStatus.useMutation({
     onSuccess: () => {
-      utils.betaSignup.adminList.invalidate();
-      utils.betaSignup.adminStats.invalidate();
+      void utils.betaSignup.adminList.invalidate();
+      void utils.betaSignup.adminStats.invalidate();
       setSelectedIds(new Set());
-      toast.success("Status opdateret");
+      toast.success(t("toast.statusUpdated"));
     },
     onError: (err) => toast.error(err.message),
   });
 
   const deleteMutation = trpc.betaSignup.adminDelete.useMutation({
     onSuccess: (data) => {
-      utils.betaSignup.adminList.invalidate();
-      utils.betaSignup.adminStats.invalidate();
+      void utils.betaSignup.adminList.invalidate();
+      void utils.betaSignup.adminStats.invalidate();
       setSelectedIds(new Set());
       setDeleteConfirmOpen(false);
-      toast.success(`${data.deleted} tilmelding(er) slettet`);
+      toast.success(t("toast.deleted", { count: data.deleted }));
     },
     onError: (err) => toast.error(err.message),
   });
 
   const sendEmailMutation = trpc.betaSignup.adminSendEmail.useMutation({
     onSuccess: (data) => {
-      utils.betaSignup.adminList.invalidate();
-      utils.betaSignup.adminStats.invalidate();
+      void utils.betaSignup.adminList.invalidate();
+      void utils.betaSignup.adminStats.invalidate();
       setEmailDialogOpen(false);
       setEmailSignup(null);
       setDiscountCode("");
       setCustomMessage("");
-      toast.success(`Invitation sendt til ${data.email}`);
+      toast.success(t("toast.invitationSent", { email: data.email }));
     },
     onError: (err) => toast.error(err.message),
   });
@@ -121,7 +128,7 @@ export default function BetaSignupsPage() {
   const columns: AdminTableColumn<SignupRow>[] = [
     {
       key: "email",
-      header: "Email",
+      header: t("columns.email"),
       render: (row) => (
         <span className="font-medium text-gray-900 dark:text-white">
           {row.email}
@@ -130,7 +137,7 @@ export default function BetaSignupsPage() {
     },
     {
       key: "name",
-      header: "Navn",
+      header: t("columns.name"),
       render: (row) => (
         <span className="text-gray-600 dark:text-gray-300">
           {row.name || "–"}
@@ -139,7 +146,7 @@ export default function BetaSignupsPage() {
     },
     {
       key: "company",
-      header: "Virksomhed",
+      header: t("columns.company"),
       render: (row) => (
         <span className="text-gray-600 dark:text-gray-300">
           {row.company || "–"}
@@ -148,18 +155,20 @@ export default function BetaSignupsPage() {
     },
     {
       key: "currentTool",
-      header: "Værktøj",
+      header: t("columns.tool"),
       render: (row) => (
         <span className="text-gray-600 dark:text-gray-300">
           {row.currentTool
-            ? (toolLabels[row.currentTool] ?? row.currentTool)
+            ? toolLabelKeys[row.currentTool]
+              ? t(toolLabelKeys[row.currentTool])
+              : row.currentTool
             : "–"}
         </span>
       ),
     },
     {
       key: "message",
-      header: "Besked",
+      header: t("columns.message"),
       className: "max-w-[200px]",
       render: (row) => (
         <span
@@ -172,24 +181,24 @@ export default function BetaSignupsPage() {
     },
     {
       key: "status",
-      header: "Status",
+      header: t("columns.status"),
       render: (row) => {
         const status = (row.status as BetaStatus) || "pending";
         return (
           <span
             className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${statusColors[status]}`}
           >
-            {statusLabels[status]}
+            {statusLabelKeys[status] && t(statusLabelKeys[status])}
           </span>
         );
       },
     },
     {
       key: "createdAt",
-      header: "Dato",
+      header: t("columns.date"),
       render: (row) => (
         <span className="text-gray-500 dark:text-gray-400 text-sm whitespace-nowrap">
-          {new Date(row.createdAt).toLocaleDateString("da-DK", {
+          {new Date(row.createdAt).toLocaleDateString(toIntlLocale(locale), {
             day: "numeric",
             month: "short",
             year: "numeric",
@@ -210,7 +219,7 @@ export default function BetaSignupsPage() {
               setEmailDialogOpen(true);
             }}
             className="rounded-lg p-1.5 text-gray-400 hover:bg-brand-50 hover:text-brand-600 dark:hover:bg-tt-gran-lys dark:hover:text-brand-400 transition-colors"
-            title="Send invitation"
+            title={t("email.send")}
           >
             <Send className="h-4 w-4" />
           </button>
@@ -246,35 +255,33 @@ export default function BetaSignupsPage() {
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-bold text-gray-900 dark:text-white">
-          Beta-tilmeldinger
+          {t("title")}
         </h1>
-        <p className="text-gray-500 dark:text-gray-400">
-          Administrer beta-tilmeldinger og send invitationer
-        </p>
+        <p className="text-gray-500 dark:text-gray-400">{t("subtitle")}</p>
       </div>
 
       {/* Stat cards */}
       <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
         <AdminStatCard
-          label="Total"
+          label={t("stats.total")}
           value={stats?.total ?? 0}
           icon={Users}
           color="blue"
         />
         <AdminStatCard
-          label="Afventende"
+          label={t("status.pending")}
           value={stats?.pending ?? 0}
           icon={Clock}
           color="amber"
         />
         <AdminStatCard
-          label="Inviteret"
+          label={t("status.invited")}
           value={stats?.invited ?? 0}
           icon={Mail}
           color="purple"
         />
         <AdminStatCard
-          label="Denne uge"
+          label={t("stats.thisWeek")}
           value={stats?.thisWeek ?? 0}
           icon={CalendarDays}
           color="green"
@@ -288,7 +295,7 @@ export default function BetaSignupsPage() {
             <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
             <input
               type="text"
-              placeholder="Søg email, navn, virksomhed..."
+              placeholder={t("filter.searchPlaceholder")}
               value={search}
               onChange={(e) => {
                 setSearch(e.target.value);
@@ -305,11 +312,11 @@ export default function BetaSignupsPage() {
             }}
             className="rounded-lg border border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-white"
           >
-            <option value="all">Alle statuser</option>
-            <option value="pending">Afventende</option>
-            <option value="invited">Inviteret</option>
-            <option value="registered">Registreret</option>
-            <option value="rejected">Afvist</option>
+            <option value="all">{t("filter.allStatuses")}</option>
+            <option value="pending">{t("status.pending")}</option>
+            <option value="invited">{t("status.invited")}</option>
+            <option value="registered">{t("status.registered")}</option>
+            <option value="rejected">{t("status.rejected")}</option>
           </select>
         </div>
 
@@ -317,7 +324,7 @@ export default function BetaSignupsPage() {
         {selectedIds.size > 0 && (
           <div className="flex items-center gap-2">
             <span className="text-sm text-gray-500 dark:text-gray-400">
-              {selectedIds.size} valgt
+              {t("bulk.selected", { count: selectedIds.size })}
             </span>
             <select
               onChange={(e) => {
@@ -330,12 +337,12 @@ export default function BetaSignupsPage() {
               className="rounded-lg border border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-800 px-3 py-1.5 text-sm text-gray-700 dark:text-gray-200"
             >
               <option value="" disabled>
-                Skift status...
+                {t("bulk.changeStatus")}
               </option>
-              <option value="pending">Afventende</option>
-              <option value="invited">Inviteret</option>
-              <option value="registered">Registreret</option>
-              <option value="rejected">Afvist</option>
+              <option value="pending">{t("status.pending")}</option>
+              <option value="invited">{t("status.invited")}</option>
+              <option value="registered">{t("status.registered")}</option>
+              <option value="rejected">{t("status.rejected")}</option>
             </select>
             <button
               type="button"
@@ -343,7 +350,7 @@ export default function BetaSignupsPage() {
               className="inline-flex items-center gap-1.5 rounded-lg border border-red-200 dark:border-red-800 bg-red-50 dark:bg-red-900/30 px-3 py-1.5 text-sm font-medium text-red-700 dark:text-red-300 hover:bg-red-100 dark:hover:bg-red-900/50 transition-colors"
             >
               <Trash2 className="h-3.5 w-3.5" />
-              Slet
+              {t("bulk.delete")}
             </button>
           </div>
         )}
@@ -359,7 +366,7 @@ export default function BetaSignupsPage() {
         onPageChange={setPage}
         isLoading={isLoading}
         emptyIcon={UserPlus}
-        emptyMessage="Ingen beta-tilmeldinger fundet"
+        emptyMessage={t("empty")}
         rowKey={(row) => row.id}
         selectedIds={selectedIds}
         onSelectChange={setSelectedIds}
@@ -370,10 +377,10 @@ export default function BetaSignupsPage() {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
           <div className="w-full max-w-lg rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 p-6 shadow-xl">
             <h2 className="text-lg font-semibold text-gray-900 dark:text-white mb-1">
-              Send invitation
+              {t("email.send")}
             </h2>
             <p className="text-sm text-gray-500 dark:text-gray-400 mb-4">
-              Til: <strong>{emailSignup.email}</strong>
+              {t("email.to")} <strong>{emailSignup.email}</strong>
               {emailSignup.name && ` (${emailSignup.name})`}
             </p>
 
@@ -383,14 +390,14 @@ export default function BetaSignupsPage() {
                   htmlFor="beta-discount-code"
                   className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1"
                 >
-                  Rabatkode (valgfrit)
+                  {t("email.discountLabel")}
                 </label>
                 <input
                   id="beta-discount-code"
                   type="text"
                   value={discountCode}
                   onChange={(e) => setDiscountCode(e.target.value)}
-                  placeholder="F.eks. BETA50"
+                  placeholder={t("email.discountPlaceholder")}
                   className="w-full rounded-lg border border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-700 px-3 py-2 text-sm text-gray-900 dark:text-white placeholder-gray-400"
                 />
               </div>
@@ -400,18 +407,18 @@ export default function BetaSignupsPage() {
                   htmlFor="beta-custom-message"
                   className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1"
                 >
-                  Brugerdefineret besked (valgfrit)
+                  {t("email.messageLabel")}
                 </label>
                 <textarea
                   id="beta-custom-message"
                   value={customMessage}
                   onChange={(e) => setCustomMessage(e.target.value)}
-                  placeholder="Erstat standard-beskeden med din egen tekst..."
+                  placeholder={t("email.messagePlaceholder")}
                   rows={4}
                   className="w-full rounded-lg border border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-700 px-3 py-2 text-sm text-gray-900 dark:text-white placeholder-gray-400 resize-none"
                 />
                 <p className="mt-1 text-xs text-gray-400">
-                  Lad feltet stå tomt for at bruge standard invitations-teksten.
+                  {t("email.messageHint")}
                 </p>
               </div>
             </div>
@@ -427,7 +434,7 @@ export default function BetaSignupsPage() {
                 }}
                 className="rounded-lg border border-gray-200 dark:border-gray-600 px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
               >
-                Annuller
+                {t("cancel")}
               </button>
               <button
                 type="button"
@@ -436,7 +443,9 @@ export default function BetaSignupsPage() {
                 className="inline-flex items-center gap-2 rounded-lg bg-tt-gran px-4 py-2 text-sm font-medium text-tt-paa-gran hover:bg-tt-gran-moerk disabled:opacity-50 transition-colors"
               >
                 <Send className="h-4 w-4" />
-                {sendEmailMutation.isPending ? "Sender..." : "Send invitation"}
+                {sendEmailMutation.isPending
+                  ? t("email.sending")
+                  : t("email.send")}
               </button>
             </div>
           </div>
@@ -453,10 +462,10 @@ export default function BetaSignupsPage() {
               </div>
               <div>
                 <h2 className="text-lg font-semibold text-gray-900 dark:text-white">
-                  Bekræft sletning
+                  {t("confirmDelete.title")}
                 </h2>
                 <p className="text-sm text-gray-500 dark:text-gray-400">
-                  {selectedIds.size} tilmelding(er) slettes permanent.
+                  {t("confirmDelete.body", { count: selectedIds.size })}
                 </p>
               </div>
             </div>
@@ -466,7 +475,7 @@ export default function BetaSignupsPage() {
                 onClick={() => setDeleteConfirmOpen(false)}
                 className="rounded-lg border border-gray-200 dark:border-gray-600 px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
               >
-                Annuller
+                {t("cancel")}
               </button>
               <button
                 type="button"
@@ -474,7 +483,9 @@ export default function BetaSignupsPage() {
                 disabled={deleteMutation.isPending}
                 className="rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white hover:bg-red-700 disabled:opacity-50 transition-colors"
               >
-                {deleteMutation.isPending ? "Sletter..." : "Slet"}
+                {deleteMutation.isPending
+                  ? t("confirmDelete.deleting")
+                  : t("bulk.delete")}
               </button>
             </div>
           </div>

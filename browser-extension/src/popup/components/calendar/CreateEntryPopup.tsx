@@ -67,9 +67,16 @@ export function CreateEntryPopup({
   const [prepaidChoice, setPrepaidChoice] = useState<PrepaidChoice>({
     mode: "auto",
   });
+  const prepaidHours = times.ok
+    ? (times.endMinutes - times.startMinutes) / 60
+    : undefined;
   const prepaidPackageId =
-    resolvePrepaidPackage(prepaidChoice, packagesForClient, selectedClientId)
-      .pkg?.id ?? null;
+    resolvePrepaidPackage(
+      prepaidChoice,
+      packagesForClient,
+      selectedClientId,
+      prepaidHours,
+    ).pkg?.id ?? null;
 
   const { data: projectsData } = useQuery({
     queryKey: ["projectsAndClients", selectedOrgId],
@@ -252,6 +259,7 @@ export function CreateEntryPopup({
               packages={packagesForClient}
               clientId={selectedClientId}
               choice={prepaidChoice}
+              hours={prepaidHours}
               onChange={setPrepaidChoice}
             />
           )}

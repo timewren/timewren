@@ -20,6 +20,7 @@ import {
   recurringTimeTemplates,
   timeEntries,
 } from "@/lib/db/schema";
+import { getRateForTimeEntry } from "@/lib/rates/resolve";
 import { copenhagenToday, entryDateFromStr } from "@/lib/time/copenhagen";
 import { resolveDefaultBillable } from "@/lib/time/default-billable";
 import { calculateNextDue } from "@/lib/time/recurring-next-due";
@@ -29,7 +30,6 @@ import {
   protectedProcedure,
   router,
 } from "../trpc";
-import { getRateForTimeEntry } from "./time";
 
 const recurringTemplateInput = z.object({
   name: z

@@ -144,9 +144,12 @@ export const USER_EXPORT_TABLES: UserExportTable[] = [
     { kind: "profile" },
     { only: [...USER_PROFILE_COLUMNS], adminOnly: ["defaultHourlyRate"] },
   ),
-  t("organizations", "organisation", {
-    kind: "organization",
-  }),
+  t(
+    "organizations",
+    "organisation",
+    { kind: "organization" },
+    { adminOnly: ["mileageRatePerKm"] },
+  ),
   t(
     "members",
     "medlemskab",
@@ -260,6 +263,22 @@ export const USER_EXPORT_TABLES: UserExportTable[] = [
     columns: ["userId", "assignedToUserId"],
   }),
   own("taskComments", "opgavekommentarer"),
+  // Sager (håndværk): dine egne materialer, ture, billeder og timesedler
+  // Kost- og salgspriser og satser er organisationens forretningsdata.
+  t(
+    "projectExpenses",
+    "materialer",
+    { kind: "own", columns: ["userId"] },
+    { adminOnly: ["unitCost", "unitPrice", "markupPercent", "vatRate"] },
+  ),
+  t(
+    "mileageEntries",
+    "koersel",
+    { kind: "own", columns: ["userId"] },
+    { adminOnly: ["ratePerKm"] },
+  ),
+  own("projectFiles", "sagsbilleder"),
+  own("jobTimesheets", "timesedler-kvittering"),
   t("taskAttachments", "opgave-vedhaeftninger", {
     kind: "ownVia",
     column: "userId",
@@ -514,6 +533,14 @@ export const USER_EXPORT_EXCLUDED: Record<
   helpFeedback: x("timetrack", "Vurderinger af hjælpetekster."),
   productEvents: x("timetrack", "TimeTracks produktstatistik."),
   stabilityFindings: x("timetrack", "TimeTracks driftsovervågning."),
+  timerSyncSeen: x(
+    "timetrack",
+    "Kortlivet optælling af synk mellem enheder (slettes senest 10 min efter timerstart).",
+  ),
+  timerSyncLatency: x(
+    "timetrack",
+    "TimeTracks måling af synk mellem enheder (kun samlede tal).",
+  ),
   churnPlaybookRuns: x("timetrack", "TimeTracks opfølgningsmails."),
   adminUserNotes: x("timetrack", "TimeTracks interne supportnoter."),
   adminActivityLogs: x("timetrack", "TimeTracks interne administrationslog."),
@@ -530,6 +557,7 @@ export const USER_EXPORT_EXCLUDED: Record<
   desktopWaitlist: x("timetrack", "Venteliste til desktop-appen."),
   desktopAnalytics: x("timetrack", "Statistik for desktop-appen."),
   cronJobLogs: x("timetrack", "Driftslog."),
+  aiUsageDaily: x("timetrack", "Anonyme dagstal for AI-brug."),
   emailEvents: x("timetrack", "Leveringshændelser fra mailudbyderen."),
   emailForwardingRules: x("timetrack", "TimeTracks mailvideresendelse."),
   emailForwardingLogs: x("timetrack", "TimeTracks mailvideresendelse."),

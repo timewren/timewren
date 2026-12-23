@@ -9,6 +9,7 @@ export const metadata: Metadata = {
   description: segment.meta.description,
   alternates: { canonical: segment.path },
   openGraph: {
+    images: ["/opengraph-image"],
     title: segment.meta.title,
     description: segment.meta.description,
     url: segment.path,

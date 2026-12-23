@@ -1,0 +1,75 @@
+{
+  "attribution": {
+    "title": "Attribution — hvor kommer brugerne fra (90 dage)",
+    "signups": "{count} signups",
+    "empty": "Ingen attribution endnu.",
+    "topCampaigns": "Top kampagner"
+  },
+  "journey": {
+    "title": "Kunderejse — hvor er brugerne lige nu",
+    "users": "{count} brugere",
+    "more": "+ {count} flere…"
+  },
+  "churnRisk": {
+    "title": "Churn-risiko",
+    "high": "Hoj",
+    "medium": "Middel",
+    "seeAll": "Se alle",
+    "empty": "Ingen brugere med forhojet churn-risiko",
+    "unknownReason": "Ukendt arsag",
+    "sendEmail": "Send email til {name}"
+  },
+  "widget": {
+    "mrr": "MRR",
+    "arpu": "ARPU",
+    "notAvailable": "n/a"
+  },
+  "cohort": {
+    "header": "Kohorte",
+    "activeUsers": "{active}/{size} brugere aktive",
+    "months": {
+      "jan": "jan",
+      "feb": "feb",
+      "mar": "mar",
+      "apr": "apr",
+      "may": "maj",
+      "jun": "jun",
+      "jul": "jul",
+      "aug": "aug",
+      "sep": "sep",
+      "oct": "okt",
+      "nov": "nov",
+      "dec": "dec"
+    }
+  },
+  "stages": {
+    "brandNew": {
+      "label": "Helt ny",
+      "description": "Signup '<'24 timer"
+    },
+    "onboarding": {
+      "label": "Onboarding",
+      "description": "Ikke fuldført onboarding"
+    },
+    "trialIdle": {
+      "label": "Trial inaktiv",
+      "description": "Ingen tidsregistreringer endnu"
+    },
+    "trialActive": {
+      "label": "Trial aktiv",
+      "description": "Har logget tid"
+    },
+    "paying": {
+      "label": "Betalende",
+      "description": "Aktiv subscription + nylig login"
+    },
+    "dormant": {
+      "label": "Dvalende",
+      "description": "Betaler men har ikke logget ind i 30d"
+    },
+    "lapsed": {
+      "label": "Tabt",
+      "description": "Canceled eller past due"
+    }
+  }
+}

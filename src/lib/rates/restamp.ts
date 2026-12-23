@@ -4,10 +4,7 @@
  * scheduled-service.ts.
  */
 
-import {
-  getRateFromCache,
-  type RateLookupCache,
-} from "@/lib/trpc/routers/time";
+import { getRateFromCache, type RateLookupCache } from "@/lib/rates/resolve";
 import { toRateDateKey } from "./scheduled";
 
 export interface RestampCandidate {

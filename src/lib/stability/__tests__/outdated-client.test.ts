@@ -30,11 +30,6 @@ describe("detectOutdatedClients", () => {
     );
   });
 
-  it("sendes ikke til Sentry (forventet driftstilstand, TIMETRACK-1Z)", () => {
-    expect(DETECTORS.outdated_client.sentry).toBe(false);
-    expect(DETECTORS.hours_mismatch.sentry).not.toBe(false);
-  });
-
   it("melder skrivninger under minimum som advarsel pr. org", () => {
     const f = detectOutdatedClients(
       [

@@ -2,12 +2,12 @@
   "presets": {
     "openai": {
       "label": "OpenAI",
-      "description": "GPT-4o, GPT-4o-mini e altri modelli OpenAI",
+      "description": "I modelli di OpenAI",
       "note": "Crea una chiave API su platform.openai.com/api-keys"
     },
     "anthropic": {
       "label": "Anthropic",
-      "description": "Claude Sonnet, Opus e Haiku tramite l'SDK OpenAI",
+      "description": "Claude Sonnet, Opus e Haiku",
       "note": "Crea una chiave API su console.anthropic.com/settings/keys"
     },
     "ordbogen": {
@@ -75,7 +75,7 @@
   "enableHint": "Per attivare le funzioni IA, scegli un provider IA qui sotto e inserisci la tua chiave API.",
   "providerTitle": "Provider IA",
   "providerSub": "Scegli come funzionano le funzioni IA: usa l'IA del sistema o la tua",
-  "providerIntro": "Scegli un provider IA e inserisci la tua chiave API per attivare le funzioni IA. {brand} usa il formato dell'SDK OpenAI, compatibile con molti provider.",
+  "providerIntro": "Scegli un provider IA e inserisci la tua chiave API per attivare le funzioni IA.",
   "apiKey": "Chiave API",
   "configured": "(configurata)",
   "keyPlaceholder": "Chiave API",
@@ -89,7 +89,6 @@
   "urlPlaceholderPreset": "Precompilato dalla preimpostazione",
   "urlHelp": "URL di base dell'API. Lascia vuoto per l'endpoint predefinito di OpenAI.",
   "model": "Modello",
-  "modelPlaceholderOpenai": "gpt-4o-mini (predefinito)",
   "modelPlaceholderOther": "Nome del modello",
   "modelHelp": "Indica un modello o lascia vuoto per usare quello predefinito",
   "testConnection": "Testa la connessione",
@@ -102,7 +101,7 @@
     "odin2": "Vai alla sezione API del tuo account",
     "odin3": "Crea una nuova chiave API",
     "odin4": "Incolla la chiave qui sopra in «OdinCore (Ordbogen)»",
-    "openaiDesc": "GPT-4o-mini è veloce ed economico e va bene per l'analisi delle attività.",
+    "openaiDesc": "I modelli piccoli di OpenAI sono veloci ed economici e vanno bene per l'analisi delle attività.",
     "openai1": "Vai su platform.openai.com e accedi",
     "openai2": "Vai a «API keys» nelle tue impostazioni",
     "openai3": "Clicca su «Create new secret key»",
@@ -133,5 +132,5 @@
   "to": "alle",
   "hoursHelp": "L'IA usa questi orari per suggerire i momenti migliori per le attività",
   "privacyTitle": "Privacy e sicurezza",
-  "privacyText": "Le e-mail vengono elaborate ed eliminate subito dopo la creazione dell'attività. Conserviamo solo l'attività finita, non l'e-mail originale. L'elaborazione IA avviene tramite OpenAI con una gestione rigorosa dei dati."
+  "privacyText": "Le e-mail sincronizzate vengono salvate con oggetto, mittente, destinatari, contenuto e allegati o i relativi dati, anche dopo la creazione dell'attività. Le e-mail inoltrate diventano attività: il testo, o la versione dell'IA, viene salvato come descrizione dell'attività e gli allegati fino a 10 MB vengono salvati nell'attività. Il registro IA conserva tra l'altro oggetto, mittente, titoli, la risposta del modello ed estratti del testo che fai interpretare. Quando si usa l'IA, a seconda della funzione, al provider scelto per l'organizzazione, con la tua chiave o sul server vengono inviati: e-mail (oggetto, contenuto, mittente, ora di ricezione), titoli, descrizioni, priorità, scadenza e stima delle attività, il tempo medio dedicato alle tue attività completate, il testo che scrivi, titoli e orari del calendario, nomi dei programmi e titoli delle finestre dal rilevamento delle attività, nomi e ID di clienti e progetti e i domini e-mail dei clienti. Per associare un mittente a un cliente vengono inviati i domini e-mail e i nomi aziendali di un massimo di 50 clienti."
 }

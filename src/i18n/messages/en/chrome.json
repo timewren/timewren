@@ -1,7 +1,7 @@
 {
   "cookies": {
     "regionLabel": "Cookies",
-    "bannerText": "{brand} uses necessary cookies and cookie-free statistics. If you say yes to marketing, ads are also measured with Google Ads.",
+    "bannerText": "{brand} uses necessary cookies and cookie-free statistics. Google Ads only if you say yes.",
     "bannerTextNoAds": "{brand} uses necessary cookies and cookie-free statistics.",
     "readMore": "Read about cookies",
     "acceptAll": "Accept all",
@@ -13,10 +13,6 @@
     "necessaryTitle": "Necessary cookies",
     "alwaysActive": "Always on",
     "necessaryBody": "Needed for {brand} to work, for example sign-in and session.",
-    "statsTitle": "Statistics (without cookies)",
-    "statsToggle": "Statistics",
-    "statsBody": "{brand} uses Umami Analytics on its own server to see how the site is used. No cookies, no personal data, and Do Not Track is respected.",
-    "statsLink": "Read about statistics without cookies",
     "marketingTitle": "Marketing",
     "marketingBody": "Google Ads measures whether ads for {brand} lead to sign-ups.",
     "saveChoice": "Save choice"
@@ -38,7 +34,8 @@
       "allTools": "All tools",
       "developerApi": "API for developers",
       "phoneApp": "Phone app",
-      "workdays2026": "Working days 2026",
+      "workdays2027": "Working days 2027",
+      "workdaysAll": "Working days by year",
       "workHoursCalculator": "Working hours calculator",
       "workHoursPerMonth": "Working hours per month",
       "blog": "Blog",

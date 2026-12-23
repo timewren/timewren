@@ -8,6 +8,8 @@ export interface BlogPost {
   title: string;
   excerpt: string;
   date: string;
+  /** Sidst ændret, hvis senere end `date`. Bruges som lastmod i sitemappet. */
+  updated?: string;
   readTime: string;
   category: string;
 }
@@ -29,6 +31,7 @@ export const BLOG_POSTS: BlogPost[] = [
     excerpt:
       "Download en klippekort-aftale med antal timer, gyldighed, trækning og udløb, og se de tre ting, der oftest bliver glemt.",
     date: "2026-10-11",
+    updated: "2026-12-18",
     readTime: "5 min",
     category: "Skabelon",
   },
@@ -38,6 +41,7 @@ export const BLOG_POSTS: BlogPost[] = [
     excerpt:
       "Desktop-appen til Mac og Windows kan hentes nu. Den registrerer aktivitet lokalt, foreslår projekter og er med i alle planer, også Gratis.",
     date: "2026-05-24",
+    updated: "2026-10-27",
     readTime: "4 min",
     category: "Produkt",
   },
@@ -89,11 +93,12 @@ export const BLOG_POSTS: BlogPost[] = [
   },
   {
     slug: "tidsregistrering-lov-danmark",
-    title: "Tidsregistreringslov i Danmark: Hvad du skal vide som freelancer",
+    title: "Gælder tidsregistreringsloven for freelancere?",
     excerpt:
-      "Den danske L68-lov om tidsregistrering: hvem den gælder for, hvad der skal registreres, og hvordan du overholder den.",
+      "Selvstændige uden ansatte er ikke omfattet. Se hvornår det ændrer sig, og hvorfor det stadig kan betale sig at registrere tid.",
     date: "2026-03-28",
-    readTime: "6 min",
+    updated: "2026-12-22",
+    readTime: "2 min",
     category: "Lov & Regler",
   },
   {
@@ -111,6 +116,7 @@ export const BLOG_POSTS: BlogPost[] = [
     excerpt:
       "Sådan regner du den timepris ud, du mindst skal tage, ud fra indkomst, udgifter og fakturerbare timer.",
     date: "2026-02-22",
+    updated: "2026-10-12",
     readTime: "5 min",
     category: "Prisguide",
   },
@@ -120,6 +126,7 @@ export const BLOG_POSTS: BlogPost[] = [
     excerpt:
       "Sådan forbinder du Billy, sender timerne som en fakturakladde og undgår de almindelige faldgruber med moms og produkter.",
     date: "2026-02-08",
+    updated: "2026-10-12",
     readTime: "5 min",
     category: "Integration",
   },
@@ -129,6 +136,7 @@ export const BLOG_POSTS: BlogPost[] = [
     excerpt:
       "Hvornår regnearket ikke slår til længere, og hvordan du flytter dine timer over med en CSV-import.",
     date: "2026-01-15",
+    updated: "2026-10-12",
     readTime: "5 min",
     category: "Guide",
   },

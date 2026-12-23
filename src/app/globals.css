@@ -75,6 +75,7 @@
   /* Success colors */
   --color-success-50: #ecfdf5;
   --color-success-100: #d1fae5;
+  --color-success-400: #34d399;
   --color-success-500: #10b981;
   --color-success-600: #059669;
   --color-success-700: #047857;
@@ -84,6 +85,7 @@
   --color-warning-50: #fffbeb;
   --color-warning-100: #fef3c7;
   --color-warning-200: #fde68a;
+  --color-warning-300: #fcd34d;
   --color-warning-400: #fbbf24;
   --color-warning-500: #f59e0b;
   --color-warning-600: #d97706;
@@ -95,6 +97,7 @@
   --color-danger-50: #fef2f2;
   --color-danger-100: #fee2e2;
   --color-danger-300: #fca5a5;
+  --color-danger-400: #f87171;
   --color-danger-500: #ef4444;
   --color-danger-600: #dc2626;
   --color-danger-700: #b91c1c;
@@ -204,6 +207,50 @@ body {
      ((app)/layout.tsx), så marketingsiderne er uændrede. */
   [data-app-shell] svg.lucide[stroke-width="2"] {
     stroke-width: 1.5;
+  }
+}
+
+/* Mobil (BRAND.md): felter er 44 px høje med mindst 16 px tekst, ellers zoomer
+   iPhone ind, når feltet får fokus. Uden for lag, så `text-sm` ikke vinder.
+   Store felter (`text-lg` og op) beholder deres størrelse. */
+@media (width < 40rem) {
+  [data-app-shell]
+    :is(input, select, textarea):is(
+      .text-sm,
+      .text-xs,
+      [class*="text-[1"],
+      :not([class*="text-"])
+    ) {
+    font-size: 1rem;
+  }
+  [data-app-shell]
+    :is(select, input):not(
+      [type="checkbox"],
+      [type="radio"],
+      [type="range"],
+      [type="color"],
+      [type="file"],
+      [type="hidden"],
+      .sr-only
+    ) {
+    min-height: 2.75rem;
+  }
+}
+
+/* Label om en afkrydsningsboks: 24 px trykflade, 44 px på mobil, uden at flytte rækken */
+.tt-afkryds {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  margin: -0.25rem;
+}
+@media (width < 40rem) {
+  .tt-afkryds {
+    width: 2.75rem;
+    height: 2.75rem;
+    margin: -0.875rem;
   }
 }
 

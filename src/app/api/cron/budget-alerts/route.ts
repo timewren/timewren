@@ -12,7 +12,12 @@ import {
   loadMonthlyUsage,
   monthlyUsageScope,
 } from "@/lib/projects/monthly-usage";
-import { captureRouteError } from "@/lib/utils/sentry";
+import {
+  type CronFailure,
+  captureCronErrors,
+  cronErrorText,
+  cronFailure,
+} from "@/lib/utils/sentry";
 import { emitWebhookEvent } from "@/lib/webhooks/events";
 
 // Cron schedule: 45 8 * * * (dagligt kl. 08:45)
@@ -82,7 +87,7 @@ export const GET = withCronLogging("budget-alerts", async (_request) => {
   let processed = 0;
   let sent = 0;
   let failed = 0;
-  const errors: string[] = [];
+  const errors: CronFailure[] = [];
 
   for (const project of withBudget) {
     const budgetHours = Number.parseFloat(project.monthlyBudgetHours ?? "0");
@@ -154,16 +159,16 @@ export const GET = withCronLogging("budget-alerts", async (_request) => {
     } catch (error) {
       failed++;
       const message = (error as Error).message;
-      console.error(`[Budget Alerts] Failed for project ${project.id}:`, error);
-      errors.push(`Project ${project.id}: ${message}`);
+      console.error(
+        `[Budget Alerts] Failed for project ${project.id}:`,
+        cronErrorText(error),
+      );
+      errors.push(cronFailure(project.id, message));
     }
   }
 
   if (errors.length > 0) {
-    captureRouteError(new Error(errors.join("; ")), {
-      route: "/api/cron/budget-alerts",
-      type: "cron",
-    });
+    captureCronErrors(errors, "/api/cron/budget-alerts");
   }
 
   return {

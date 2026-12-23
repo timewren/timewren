@@ -5,11 +5,13 @@ import { describe, expect, it } from "vitest";
 import { pickAutoDeductPackage } from "../../../src/lib/prepaid/auto-select";
 import { canTakePrepaidHours as webCanTake } from "../../../src/lib/prepaid/can-take-hours";
 import { prepaidDaysUntilExpiry } from "../../../src/lib/prepaid/expiry";
+import { normalizePrepaidDeductionHours } from "../../../src/lib/prepaid/hours";
 import type { PrepaidPackage as ExtensionPrepaidPackage } from "../types";
 import {
   canTakePrepaidHours,
   daysUntilPrepaidExpiry,
   pickAutoPrepaid,
+  prepaidDeductionHours,
 } from "./prepaid";
 
 const now = new Date("2026-09-05T10:00:00Z");
@@ -330,5 +332,85 @@ describe("kortets kapacitet — paritet med web (#1319)", () => {
     );
     expect(ext?.id).toBe("fornyet");
     expect(web?.id).toBe("fornyet");
+  });
+});
+
+describe("paritet: kortet skal kunne dække timerne", () => {
+  const pick = (
+    cards: Array<{
+      id: string;
+      remaining: number;
+      expiry: string | null;
+      policy?: string;
+      clip?: number;
+    }>,
+    hours: number,
+  ) => {
+    const web = pickAutoDeductPackage(
+      cards.map((c) => ({
+        id: c.id,
+        autoDeduct: true,
+        isActive: true,
+        remainingHours: c.remaining.toFixed(2),
+        overdraftPolicy: c.policy ?? "block",
+        clipSizeMinutes: c.clip ?? null,
+        expiryDate: c.expiry,
+      })),
+      now,
+      hours,
+    );
+    const ext = pickAutoPrepaid(
+      cards.map(
+        (c): ExtensionPrepaidPackage => ({
+          id: c.id,
+          clientId: "klient-1",
+          clientName: "Eksempel ApS",
+          name: c.id,
+          totalHours: 35,
+          usedHours: 35 - c.remaining,
+          remainingHours: c.remaining,
+          expiresAt: c.expiry,
+          isActive: true,
+          autoDeduct: true,
+          overdraftPolicy: c.policy ?? "block",
+          clipSizeMinutes: c.clip ?? null,
+        }),
+      ),
+      "klient-1",
+      hours,
+    );
+    expect(ext?.id).toBe(web?.id);
+    return web?.id;
+  };
+  const lille = { id: "lille", remaining: 1, expiry: "2026-09-10" };
+  const stort = { id: "stort", remaining: 10, expiry: null };
+
+  it("springer et kort over, der ikke kan dække, når et andet kan", () => {
+    expect(pick([lille, stort], 3)).toBe("stort");
+    expect(pick([lille, stort], 1)).toBe("lille");
+  });
+
+  it("beholder kortet, når intet kort kan dække", () => {
+    expect(pick([lille], 3)).toBe("lille");
+  });
+
+  it("beholder et kort med overtræk tilladt", () => {
+    expect(pick([{ ...lille, policy: "allow" }, stort], 3)).toBe("lille");
+  });
+
+  it("måler efter klip-afrundingen", () => {
+    // 40 min på et kort med klip à 60 min koster 1 time.
+    const klip = { ...lille, remaining: 0.75, clip: 60 };
+    expect(pick([klip, stort], 0.67)).toBe("stort");
+  });
+
+  it("klip-afrundingen er den samme på begge flader", () => {
+    for (const clip of [null, 1, 6, 15, 20, 30, 60]) {
+      for (let h = 1; h <= 800; h++) {
+        expect(prepaidDeductionHours(h / 100, clip)).toBe(
+          normalizePrepaidDeductionHours(h / 100, clip),
+        );
+      }
+    }
   });
 });

@@ -10,12 +10,12 @@ export const CLAIM_STALE_MS = 5 * 60 * 1000;
 /**
  * Et krav før behandling udelukker to samtidige leveringer af samme event. Kravet lykkes
  * for et nyt event, et event der fejlede, og et krav fra en handler, der er
- * død (en 'processing'-række ældre end CLAIM_STALE_MS). Bruges af Stripe og
- * de signerede Billy/Dinero-leveringer.
+ * død (en 'processing'-række ældre end CLAIM_STALE_MS). Bruges af Stripe,
+ * Alunta og de signerede Billy/Dinero-leveringer.
  */
 export async function claimWebhookEvent(
   db: Db,
-  event: { id: string; type: string; source?: "stripe" | "billy" | "dinero" },
+  event: { id: string; type: string; source?: string },
   now: Date = new Date(),
 ): Promise<boolean> {
   const rows = await db
@@ -47,4 +47,12 @@ export async function claimWebhookEvent(
     })
     .returning({ id: webhookEvents.id });
   return rows.length > 0;
+}
+
+/**
+ * `webhook_events.source` for en kundes egen Alunta-webhook. Kolonnen er 50
+ * tegn, og et uuid fylder 36, så præfikset skal være kort.
+ */
+export function aluntaKlippekortSource(tokenId: string): string {
+  return `alunta-kk:${tokenId}`;
 }

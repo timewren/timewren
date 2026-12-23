@@ -61,6 +61,7 @@ function fakeDb(subs: Array<Record<string, unknown>> = []) {
         where: () => selection,
       };
       await run({
+        query: db.query,
         execute: db.execute,
         select: () => selection,
         insert: () => ({
@@ -121,7 +122,7 @@ describe("deleteUserAccountCompletely: Apple authorization code", () => {
         appleAuthorizationCode: "code-1",
       }),
     ).resolves.toEqual({ outcome: "deleted" });
-    expect(db.execute).toHaveBeenCalledTimes(2); // sletning + udfald
+    expect(db.execute).toHaveBeenCalledTimes(3); // checkout-lås + sletning + udfald
     expect(mocks.collect).toHaveBeenCalledWith(db, "user_1", {
       nativeTokenObtained: false,
     });
@@ -136,7 +137,7 @@ describe("deleteUserAccountCompletely: Apple authorization code", () => {
         appleAuthorizationCode: "code-hemmelig",
       }),
     ).resolves.toEqual({ outcome: "deleted" });
-    expect(db.execute).toHaveBeenCalledTimes(2);
+    expect(db.execute).toHaveBeenCalledTimes(3); // checkout-lås + sletning + udfald
     expect(mocks.revoke).toHaveBeenCalledWith([], "user_1");
     const lines = logged(error);
     expect(lines.some((l) => l.includes("MANUEL OPFØLGNING"))).toBe(true);
@@ -154,7 +155,7 @@ describe("deleteUserAccountCompletely: Apple authorization code", () => {
       nativeTokenObtained: false,
     });
     expect(mocks.revoke).toHaveBeenCalledWith([WEB], "user_1");
-    expect(db.execute).toHaveBeenCalledTimes(2);
+    expect(db.execute).toHaveBeenCalledTimes(3); // checkout-lås + sletning + udfald
   });
 
   it("en blokeret sletning bruger ikke engangskoden", async () => {

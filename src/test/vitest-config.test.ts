@@ -1,3 +1,4 @@
+import { globSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 /** Projekterne fra vitest.config.ts, læst med det env, testen har stubbet. */
@@ -12,6 +13,35 @@ async function projects() {
 
 afterEach(() => {
   vi.unstubAllEnvs();
+});
+
+describe("vitest.dbtest.config.ts", () => {
+  async function dbtestConfig() {
+    vi.resetModules();
+    return (await import("../../vitest.dbtest.config")).default.test;
+  }
+
+  it("ignorerer et ugyldigt antal workers", async () => {
+    vi.stubEnv("TT_DBTEST_WORKERS", undefined);
+    const standard = (await dbtestConfig())?.maxWorkers;
+    expect(standard).toBeGreaterThan(0);
+    for (const value of ["", "0", "-1", "abc", "2.5"]) {
+      vi.stubEnv("TT_DBTEST_WORKERS", value);
+      expect((await dbtestConfig())?.maxWorkers, value).toBe(standard);
+    }
+    vi.stubEnv("TT_DBTEST_WORKERS", "7");
+    expect((await dbtestConfig())?.maxWorkers).toBe(7);
+  });
+
+  it("kører hver database-test i præcis ét projekt", async () => {
+    const list = ((await dbtestConfig())?.projects ?? []) as {
+      test: { include: string[] };
+    }[];
+    const included = list.flatMap((p) => p.test.include).sort();
+    expect(included).toEqual(
+      globSync("src/**/*.dbtest.ts", { cwd: process.cwd() }).sort(),
+    );
+  });
 });
 
 describe("vitest.config.ts workers", () => {

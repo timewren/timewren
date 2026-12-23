@@ -14,6 +14,7 @@ import { toast } from "sonner";
 import { PageHeader } from "@/components/dashboard-nav";
 import { InlineSpinner } from "@/components/ui/LoadingScreen";
 import { toIntlLocale } from "@/i18n/format-locale";
+import { formatDecimalHours } from "@/lib/format";
 import { trpc } from "@/providers/trpc-provider";
 
 // Ugens afslutning (#110): 2-minutters fredagsritual — huller, ufaktureret
@@ -69,10 +70,12 @@ export default function WeekReviewPage() {
           <p className="text-sm tabular-nums text-gray-500 dark:text-gray-400">
             {data.weeklyGoal
               ? t("hoursOfGoal", {
-                  hours: data.totalHours.toFixed(1),
-                  goal: data.weeklyGoal.toFixed(0),
+                  hours: formatDecimalHours(data.totalHours, { decimals: 1 }),
+                  goal: formatDecimalHours(data.weeklyGoal),
                 })
-              : t("hoursTotal", { hours: data.totalHours.toFixed(1) })}
+              : t("hoursTotal", {
+                  hours: formatDecimalHours(data.totalHours, { decimals: 1 }),
+                })}
           </p>
         </div>
         <div className="mt-4 flex items-end gap-2">
@@ -82,7 +85,9 @@ export default function WeekReviewPage() {
               className="flex flex-1 flex-col items-center gap-1"
             >
               <span className="text-xs tabular-nums text-gray-600 dark:text-gray-300">
-                {d.hours > 0 ? d.hours.toFixed(1) : ""}
+                {d.hours > 0
+                  ? formatDecimalHours(d.hours, { decimals: 1 })
+                  : ""}
               </span>
               <div className="flex h-24 w-full items-end rounded bg-gray-100 dark:bg-gray-800">
                 <div
@@ -93,7 +98,7 @@ export default function WeekReviewPage() {
                 />
               </div>
               <span
-                className={`text-[11px] ${d.isGap ? "font-semibold text-amber-600 dark:text-amber-400" : "text-gray-400"}`}
+                className={`text-[11px] ${d.isGap ? "font-semibold text-amber-700 dark:text-amber-400" : "text-gray-500"}`}
               >
                 {tDays(DAY_KEYS[i])}
               </span>
@@ -121,7 +126,9 @@ export default function WeekReviewPage() {
           <FileText className="h-8 w-8 text-brand-600 dark:text-brand-400" />
           <div>
             <p className="font-medium text-gray-900 dark:text-white">
-              {t("unbilledHours", { hours: data.unbilledHours.toFixed(1) })}
+              {t("unbilledHours", {
+                hours: formatDecimalHours(data.unbilledHours, { decimals: 1 }),
+              })}
             </p>
             <p className="text-sm text-gray-500 dark:text-gray-400">
               {t("unbilledValue", { amount: fmtKr(data.unbilledValue) })}
@@ -162,9 +169,9 @@ export default function WeekReviewPage() {
         </button>
       )}
 
-      <p className="text-xs text-gray-400 dark:text-gray-500">
+      <p className="text-xs text-tt-graa">
         {data.weeklyGoal
-          ? t("footnoteGoal", { goal: data.weeklyGoal.toFixed(0) })
+          ? t("footnoteGoal", { goal: formatDecimalHours(data.weeklyGoal) })
           : t("footnoteNoGoal")}
       </p>
     </div>

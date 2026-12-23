@@ -7,6 +7,7 @@ import {
   hoursPath,
   yearPath,
 } from "@/lib/marketing/arbejdsdage-seo";
+import { CALCULATOR_LINKS } from "@/lib/marketing/calculator-links";
 import {
   averageMonthlyHours,
   formatHours,
@@ -23,7 +24,13 @@ export function arbejdstimerYearMetadata(year: number): Metadata {
     description,
     alternates: { canonical: path },
     robots: { index: true, follow: true },
-    openGraph: { title, description, url: path, type: "website" },
+    openGraph: {
+      images: ["/opengraph-image"],
+      title,
+      description,
+      url: path,
+      type: "website",
+    },
   };
 }
 
@@ -85,6 +92,7 @@ export function ArbejdstimerYearPage({ year }: { year: number }) {
           title: "Arbejdstimer-beregner",
           description: "Beregn timer mellem to klokkeslæt.",
         },
+        ...CALCULATOR_LINKS,
       ]}
       ctaTitle="Registrér de timer, du faktisk arbejder"
       ctaSubtitle="TimeTrack holder styr på timer, ferie og fravær. Gratis at starte."

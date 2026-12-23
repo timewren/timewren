@@ -40,7 +40,9 @@ import {
 } from "react";
 import { supportEmailOf, useBrand } from "@/components/BrandContext";
 import { goToShortcuts, PageHeader } from "@/components/dashboard-nav";
+import { extensionStoreUrl } from "@/lib/app-stores";
 import { brand as buildBrand } from "@/lib/brand";
+import { toastError } from "@/lib/trpc/error-toast";
 import { trpc } from "@/providers/trpc-provider";
 
 // --- Data ---
@@ -427,6 +429,7 @@ function HelpPageContent() {
   // Hostens brand (TimeWren på timewren.com), ikke build-brandet.
   const brand = useBrand();
   const t = useTranslations("help");
+  const tf = useTranslations("common.actionFailed");
   const tNav = useTranslations("nav");
   const shortcuts = goToShortcuts
     .map(
@@ -437,11 +440,19 @@ function HelpPageContent() {
   const topicTitle = (topicId: string) => t(`topics.${topicId}.title`);
   const questionText = (topicId: string, item: HelpItem) =>
     t(`topics.${topicId}.items.${item.idx}.question`, { brand: brand.name });
-  const answerText = (topicId: string, item: HelpItem) =>
-    t(`topics.${topicId}.items.${item.idx}.answer`, {
+  // Uden en butiksside må svaret ikke sende brugeren til Chrome Web Store
+  // eller timetrack.dk (#1302).
+  const hasExtensionListing = extensionStoreUrl(brand.id) !== undefined;
+  const answerText = (topicId: string, item: HelpItem) => {
+    const key =
+      topicId === "browser-extension" && item.idx === 2 && !hasExtensionListing
+        ? "answerNoStore"
+        : "answer";
+    return t(`topics.${topicId}.items.${item.idx}.${key}`, {
       brand: brand.name,
       shortcuts,
     });
+  };
   const searchParams = useSearchParams();
   const router = useRouter();
 
@@ -457,8 +468,34 @@ function HelpPageContent() {
     undefined,
     { staleTime: 60_000 },
   );
-  const feedbackMutation = trpc.helpFeedback.submit.useMutation();
   const utils = trpc.useUtils();
+  const feedbackMutation = trpc.helpFeedback.submit.useMutation({
+    onMutate: ({ questionKey, value }) => {
+      const before =
+        utils.helpFeedback.myFeedback.getData()?.[questionKey] ?? null;
+      utils.helpFeedback.myFeedback.setData(undefined, (old) => {
+        const next = { ...(old ?? {}) };
+        if (next[questionKey] === value) delete next[questionKey];
+        else next[questionKey] = value;
+        return next;
+      });
+      return { before };
+    },
+    onError: (error, variables, context) => {
+      utils.helpFeedback.myFeedback.setData(undefined, (old) => {
+        const next = { ...(old ?? {}) };
+        if (context?.before) next[variables.questionKey] = context.before;
+        else delete next[variables.questionKey];
+        return next;
+      });
+      toastError(
+        error,
+        tf("helpVote"),
+        () => feedbackMutation.mutate(variables),
+        tf("helpVote"),
+      );
+    },
+  });
 
   const feedback: Record<string, FeedbackValue> = (serverFeedback ??
     {}) as Record<string, FeedbackValue>;
@@ -519,20 +556,9 @@ function HelpPageContent() {
 
   const handleFeedback = useCallback(
     (key: string, value: "up" | "down") => {
-      // Optimistic update
-      utils.helpFeedback.myFeedback.setData(undefined, (old) => {
-        const prev = old ?? {};
-        const next = { ...prev };
-        if (next[key] === value) {
-          delete next[key];
-        } else {
-          next[key] = value;
-        }
-        return next;
-      });
       feedbackMutation.mutate({ questionKey: key, value });
     },
-    [feedbackMutation, utils],
+    [feedbackMutation],
   );
 
   const navigateToQuestion = useCallback(
@@ -925,9 +951,7 @@ function ItemMedia({ item, label }: { item: HelpItem; label: string }) {
           <source src={basePath} type="video/mp4" />
           <source src={webmPath} type="video/webm" />
         </video>
-        <p className="mt-1 text-xs text-gray-400 dark:text-gray-500">
-          {t("videoDemo")}
-        </p>
+        <p className="mt-1 text-xs text-tt-graa">{t("videoDemo")}</p>
       </div>
     );
   }
@@ -965,16 +989,14 @@ function FeedbackButtons({
   const current = feedback[questionKey] ?? null;
   return (
     <div className="mt-3 flex items-center gap-2 pl-8">
-      <span className="text-xs text-gray-400 dark:text-gray-500">
-        {t("wasHelpful")}
-      </span>
+      <span className="text-xs text-tt-graa">{t("wasHelpful")}</span>
       <button
         type="button"
         onClick={() => onFeedback(questionKey, "up")}
         className={`rounded p-1 transition-colors ${
           current === "up"
-            ? "bg-green-100 text-green-600 dark:bg-green-900/30 dark:text-green-400"
-            : "text-gray-400 hover:bg-gray-100 hover:text-gray-600 dark:text-gray-500 dark:hover:bg-gray-700 dark:hover:text-gray-300"
+            ? "bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400"
+            : "text-gray-500 hover:bg-gray-100 hover:text-gray-600 dark:text-gray-400 dark:hover:bg-gray-700 dark:hover:text-gray-300"
         }`}
         title={t("yes")}
       >
@@ -986,7 +1008,7 @@ function FeedbackButtons({
         className={`rounded p-1 transition-colors ${
           current === "down"
             ? "bg-red-100 text-red-600 dark:bg-red-900/30 dark:text-red-400"
-            : "text-gray-400 hover:bg-gray-100 hover:text-gray-600 dark:text-gray-500 dark:hover:bg-gray-700 dark:hover:text-gray-300"
+            : "text-gray-500 hover:bg-gray-100 hover:text-gray-600 dark:text-gray-400 dark:hover:bg-gray-700 dark:hover:text-gray-300"
         }`}
         title={t("no")}
       >

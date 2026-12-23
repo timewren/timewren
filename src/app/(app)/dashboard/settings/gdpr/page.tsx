@@ -75,7 +75,7 @@ export default function GDPRPage() {
   const requestExportMutation = trpc.dataExport.requestFullExport.useMutation({
     onSuccess: () => {
       toast.success(t("exportRequested"));
-      utils.dataExport.listExportRequests.invalidate();
+      void utils.dataExport.listExportRequests.invalidate();
     },
     onError: (error) => {
       toast.error(error.message);
@@ -85,7 +85,7 @@ export default function GDPRPage() {
   const cancelMutation = trpc.dataExport.cancelExportRequest.useMutation({
     onSuccess: () => {
       toast.success(t("requestCancelled"));
-      utils.dataExport.listExportRequests.invalidate();
+      void utils.dataExport.listExportRequests.invalidate();
     },
     onError: (error) => {
       toast.error(error.message);

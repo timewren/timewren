@@ -2,8 +2,6 @@
   "actionBar": {
     "overdueTasks": "{count, plural, other {# 个逾期任务}}",
     "needsAttention": "需要关注",
-    "lowBalance": "{count, plural, other {# 个预付时长包余额不足}}",
-    "lowBalanceSub": "余额不足",
     "expiring": "{count, plural, other {# 个预付时长包即将到期}}",
     "expiringSub": "14 天内",
     "unbilled": "{amount} 未开票",
@@ -40,18 +38,11 @@
     "reportHint": "遇到错误？请使用应用内的“报告错误或缺失功能”。"
   },
   "trial": {
-    "step": {
-      "hasClient": "创建你的第一个客户",
-      "hasTimeEntry": "记录你的第一个工时",
-      "hasKlippekort": "创建预付时长包",
-      "hasInvoice": "创建你的第一张发票"
-    },
     "daysLeft": "免费试用还剩 {count, plural, other {# 天}}",
     "addPayment": "添加付款方式",
     "gettingStarted": "快速上手（{done}/{total}）",
     "hide": "隐藏",
-    "progressLabel": "上手进度",
-    "createAccount": "创建账户"
+    "progressLabel": "上手进度"
   },
   "widgets": {
     "atRisk": {
@@ -183,7 +174,6 @@
       "none": "没有记录工时",
       "thisWeek": "本周",
       "lastWeek": "上周",
-      "format": "hh:mm",
       "increase": "增加",
       "decrease": "减少",
       "vsLastWeek": "与上周相比"
@@ -337,7 +327,7 @@
     },
     "rounding": {
       "title": "取整收益",
-      "inactive": "未启用取整。向上取整工时即可多赚一点。",
+      "inactive": "目前没有客户按取整后的工时开票。可在每个客户中单独启用。",
       "enable": "启用取整",
       "settings": "设置",
       "thisMonth": "本月",
@@ -409,7 +399,6 @@
       "createInvoice": "创建发票",
       "invoices": "发票",
       "toSettle": "待结算增值税",
-      "percentOf": "已开票 {amount} 的 25%",
       "nextDeadline": "下一个截止日期",
       "inDays": "（{count, plural, other {# 天}}后）",
       "overdue": "（已逾期）",

@@ -1,7 +1,8 @@
-import { and, eq, ne } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
-import Stripe from "stripe";
+import type Stripe from "stripe";
 import { toIntlLocale } from "@/i18n/format-locale";
+import { cancelTimewrenSubscription } from "@/lib/billing/timewren-cancel";
 import {
   DESKTOP_BRAND_METADATA_KEY,
   eventBrand,
@@ -30,13 +31,18 @@ import {
 import { sendLicenseKeyEmail } from "@/lib/email/desktop-license";
 import { mailBrandFor } from "@/lib/email/mail-brand";
 import { getRecipientLocale } from "@/lib/email/recipient-locale";
+import { notifyAdmin } from "@/lib/notifications/admin";
+import { createStripe } from "@/lib/stripe";
 import { captureRouteError } from "@/lib/utils/sentry";
 
 /**
  * Stripe Webhook Handler for Desktop License Keys
  *
  * Handles:
- * - checkout.session.completed -> generate license key, link to user, send via email
+ * - checkout.session.completed -> generate license key, link to user, send via
+ *   email, when the session is paid
+ * - checkout.session.async_payment_succeeded -> the same for a payment method
+ *   that settles later; async_payment_failed -> logged, no license
  * - customer.subscription.updated -> update license status
  * - customer.subscription.deleted -> deactivate license
  * - charge.refunded -> revoke license + release devices (30-day money-back)
@@ -44,7 +50,9 @@ import { captureRouteError } from "@/lib/utils/sentry";
  * Setup:
  * 1. Add STRIPE_SECRET_KEY and STRIPE_WEBHOOK_SECRET to env
  * 2. Create webhook endpoint in Stripe dashboard pointing to /api/webhooks/stripe
- * 3. Subscribe to: checkout.session.completed, customer.subscription.updated,
+ * 3. Subscribe to: checkout.session.completed,
+ *    checkout.session.async_payment_succeeded,
+ *    checkout.session.async_payment_failed, customer.subscription.updated,
  *    customer.subscription.deleted, charge.refunded
  * 4. TimeWren Cloud (events with metadata.brand=timewren, see
  *    lib/billing/timewren-stripe-webhook.ts) also needs these four added to
@@ -59,7 +67,7 @@ function getStripe(): Stripe {
   if (!key) {
     throw new Error("STRIPE_SECRET_KEY is not configured");
   }
-  return new Stripe(key);
+  return createStripe(key);
 }
 
 /**
@@ -121,50 +129,56 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Invalid signature" }, { status: 401 });
   }
 
-  // TimeWren Cloud-abonnementer (metadata.brand). Events uden brand er
-  // desktop-licensens og behandles præcis som før. Kravet er brandede events'
-  // idempotenstjek: kun en afsluttet række kvitteres med 200. En 'processing'-
-  // række, der endnu ikke er forældet, svares med 409, så Stripe prøver igen:
-  // udfaldet er ukendt, og dør handleren, overtager et senere forsøg kravet.
-  const brand = eventBrand(event);
-  if (brand !== null) {
-    if (!(await claimWebhookEvent(db, event))) {
-      const row = await db.query.webhookEvents.findFirst({
-        where: eq(webhookEvents.eventId, event.id),
-        columns: { status: true },
-      });
-      if (row?.status === "success") {
-        console.warn(`[Stripe Webhook] Duplicate event ${event.id}, skipping`);
-        return NextResponse.json({ received: true });
-      }
-      console.warn(`[Stripe Webhook] Event ${event.id} is being processed`);
-      return NextResponse.json(
-        { error: "Event is being processed" },
-        { status: 409 },
-      );
+  // Kravet er idempotenstjekket: kun en afsluttet række kvitteres med 200. En
+  // 'processing'-række, der endnu ikke er forældet, svares med 409, så Stripe
+  // prøver igen: udfaldet er ukendt, og dør handleren, overtager et senere
+  // forsøg kravet. En 'error'-række kan kræves igen, for vi svarer 500 på
+  // fejl, og Stripes nye forsøg skal behandles.
+  if (!(await claimWebhookEvent(db, event))) {
+    const row = await db.query.webhookEvents.findFirst({
+      where: eq(webhookEvents.eventId, event.id),
+      columns: { status: true },
+    });
+    if (row?.status === "success") {
+      console.warn(`[Stripe Webhook] Duplicate event ${event.id}, skipping`);
+      return NextResponse.json({ received: true });
     }
-    return handleBrandedEvent(stripe, event, brand);
+    console.warn(`[Stripe Webhook] Event ${event.id} is being processed`);
+    return NextResponse.json(
+      { error: "Event is being processed" },
+      { status: 409 },
+    );
   }
 
-  // Idempotency check. Rows with status 'error' are skipped on purpose: we
-  // answer 500 on failure so Stripe retries, and that retry must be processed.
-  const existing = await db.query.webhookEvents.findFirst({
-    where: and(
-      eq(webhookEvents.eventId, event.id),
-      ne(webhookEvents.status, "error"),
-    ),
-  });
-  if (existing) {
-    console.warn(`[Stripe Webhook] Duplicate event ${event.id}, skipping`);
-    return NextResponse.json({ received: true });
-  }
+  // TimeWren Cloud-abonnementer (metadata.brand). Events uden brand er
+  // desktop-licensens.
+  const brand = eventBrand(event);
+  if (brand !== null) return handleBrandedEvent(stripe, event, brand);
 
   try {
     switch (event.type) {
       case "checkout.session.completed":
-        await handleCheckoutCompleted(
-          stripe,
-          event.data.object as Stripe.Checkout.Session,
+      case "checkout.session.async_payment_succeeded": {
+        const session = event.data.object as Stripe.Checkout.Session;
+        // En betalingsmetode, der gennemføres senere, melder først købet
+        // "completed" uden betaling. Licensen venter på async_payment_succeeded.
+        if (session.payment_status === "unpaid") {
+          console.warn(
+            `[Stripe Webhook] Checkout ${session.id} is not paid yet; no license`,
+          );
+          break;
+        }
+        if (!checkoutEmail(session)) {
+          await rejectEvent(event, "license checkout without an email");
+          return NextResponse.json({ received: true });
+        }
+        await handleCheckoutCompleted(stripe, session);
+        break;
+      }
+
+      case "checkout.session.async_payment_failed":
+        console.warn(
+          `[Stripe Webhook] Delayed payment failed for checkout ${(event.data.object as Stripe.Checkout.Session).id}; no license`,
         );
         break;
 
@@ -215,11 +229,35 @@ export async function POST(request: Request) {
   }
 }
 
+function checkoutEmail(session: Stripe.Checkout.Session): string | null {
+  return session.customer_details?.email || session.customer_email || null;
+}
+
+/**
+ * Nogen kan have betalt uden at få adgang, og samme data hjælper ikke ved et
+ * nyt forsøg: gem eventet som fejl, og alarmér.
+ */
+async function rejectEvent(event: Stripe.Event, reason: string) {
+  console.error(
+    `[Stripe Webhook] Rejected ${event.type} ${event.id}: ${reason}`,
+  );
+  await recordWebhookEvent(event, "error", `rejected: ${reason}`);
+  captureRouteError(new Error(`Stripe event rejected: ${reason}`), {
+    route: "/api/webhooks/stripe",
+    type: "webhook",
+    extra: { eventType: event.type, eventId: event.id },
+  });
+  void notifyAdmin("webhook_rejected", {
+    reason: `Stripe: ${event.type} (${event.id}) blev afvist: ${reason}. Tjek, om kunden har betalt uden at få adgang.`,
+  });
+}
+
 function timewrenDeps(stripe: Stripe): TimewrenWebhookDeps {
   const mb = mailBrandFor(TIMEWREN_STRIPE_BRAND);
   return {
     ...timewrenWebhookDatabase(db),
     retrieveSubscription: (id) => stripe.subscriptions.retrieve(id),
+    cancelSubscription: (id) => cancelTimewrenSubscription(stripe, id),
     retrieveInvoice: (id) => stripe.invoices.retrieve(id),
     sendPaymentFailed: (args) => sendPaymentFailedEmail(args),
     sendCancellation: async ({ endDate, ...args }) => {
@@ -254,7 +292,7 @@ function timewrenDeps(stripe: Stripe): TimewrenWebhookDeps {
 
 /**
  * Events med metadata.brand: kun TimeWren kendes. Et afvist event (forkert
- * brand, ukendt organisation) logges som fejl, men svares med 200, så Stripe
+ * brand, ukendt organisation) gemmes og alarmeres, men svares med 200, så Stripe
  * ikke prøver igen med samme data.
  */
 async function handleBrandedEvent(
@@ -268,10 +306,7 @@ async function handleBrandedEvent(
         ? await handleTimewrenStripeEvent(event, timewrenDeps(stripe))
         : ({ outcome: "rejected", reason: "unknown-brand" } as const);
     if (result.outcome === "rejected") {
-      console.error(
-        `[Stripe Webhook] Rejected ${event.type} ${event.id}: ${result.reason}`,
-      );
-      await recordWebhookEvent(event, "error", `rejected: ${result.reason}`);
+      await rejectEvent(event, result.reason);
       return NextResponse.json({ received: true });
     }
     await recordWebhookEvent(event, "success");
@@ -311,12 +346,8 @@ async function handleCheckoutCompleted(
   stripe: Stripe,
   session: Stripe.Checkout.Session,
 ) {
-  const customerEmail =
-    session.customer_details?.email || session.customer_email;
-  if (!customerEmail) {
-    console.error("[Stripe Webhook] No customer email in checkout session");
-    return;
-  }
+  const customerEmail = checkoutEmail(session);
+  if (!customerEmail) return;
 
   // Extract tier from metadata (set on the Checkout Session or Price)
   const tier =

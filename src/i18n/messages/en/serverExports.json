@@ -158,7 +158,11 @@
     "dashboardPreferences": "Dashboard settings",
     "onboardingProgress": "Getting-started progress",
     "organizationAiSettings": "AI provider and consent",
-    "timeSuggestionDecisions": "Decisions on time suggestions"
+    "timeSuggestionDecisions": "Decisions on time suggestions",
+    "projectExpenses": "Materials and expenses on jobs",
+    "mileageEntries": "Mileage",
+    "projectFiles": "Photos and receipts on jobs",
+    "jobTimesheets": "Timesheets with the client's sign-off"
   },
   "userTables": {
     "users": "Your profile and settings",
@@ -219,7 +223,11 @@
     "desktopDevices": "Your desktop devices",
     "desktopLicenses": "Your licence for the desktop app",
     "desktopLicenseDevices": "Devices on your desktop licence",
-    "timeSuggestionDecisions": "Your decisions on time suggestions"
+    "timeSuggestionDecisions": "Your decisions on time suggestions",
+    "projectExpenses": "Your materials and expenses",
+    "mileageEntries": "Your mileage",
+    "projectFiles": "Your photos and receipts",
+    "jobTimesheets": "Your timesheets with the client's sign-off"
   },
   "userRefTables": {
     "tasks": "Reference: titles of tasks your rows point to",
@@ -277,6 +285,8 @@
     "helpFeedback": "Ratings of TimeTrack's help texts.",
     "productEvents": "TimeTrack's own product statistics.",
     "stabilityFindings": "TimeTrack's own operations monitoring.",
+    "timerSyncSeen": "Short-lived count of sync between devices. Deleted no later than 10 minutes after the timer started.",
+    "timerSyncLatency": "TimeTrack's measurement of sync between devices. Only daily totals, no data about you or your clients.",
     "churnPlaybookRuns": "TimeTrack's own follow-up emails.",
     "adminUserNotes": "TimeTrack's internal support notes.",
     "adminActivityLogs": "TimeTrack's internal administration log.",
@@ -293,6 +303,7 @@
     "desktopWaitlist": "Waiting list for the desktop app.",
     "desktopAnalytics": "TimeTrack's own statistics for the desktop app.",
     "cronJobLogs": "TimeTrack's operations log for scheduled jobs.",
+    "aiUsageDaily": "Anonymous daily figures for AI use, without user or organization.",
     "emailEvents": "TimeTrack's delivery events from the email provider.",
     "emailForwardingRules": "TimeTrack's own email forwarding.",
     "emailForwardingLogs": "TimeTrack's own email forwarding.",

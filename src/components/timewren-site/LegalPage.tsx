@@ -22,6 +22,7 @@ type LegalSection = {
 const PAGE_TARGETS: Record<string, SitePage> = {
   privacy: "/privacy",
   terms: "/terms",
+  cookies: "/cookies",
   pricing: "/pricing",
 };
 
@@ -71,13 +72,13 @@ function Inline({ text, locale }: { text: string; locale: Locale }) {
 /**
  * Privatlivspolitik og vilkår for TimeWren Cloud på en/da/de/es.
  * Teksterne står i src/i18n/timewren-site/*.json
- * under legal.*; datoen i LEGAL_LAST_UPDATED.
+ * under legal.*; datoerne i LEGAL_LAST_UPDATED.
  */
 export function LegalPage({
   kind,
   locale,
 }: {
-  kind: "privacy" | "terms";
+  kind: "privacy" | "terms" | "cookies";
   locale: Locale;
 }) {
   const t = siteTranslator(locale);
@@ -85,26 +86,20 @@ export function LegalPage({
   const date = new Intl.DateTimeFormat(LOCALE_TAGS[locale], {
     dateStyle: "long",
     timeZone: "UTC",
-  }).format(new Date(`${LEGAL_LAST_UPDATED}T00:00:00Z`));
+  }).format(new Date(`${LEGAL_LAST_UPDATED[kind]}T00:00:00Z`));
   return (
-    <SiteShell
-      locale={locale}
-      page={kind === "privacy" ? "/privacy" : "/terms"}
-    >
+    <SiteShell locale={locale} page={`/${kind}`}>
       <article className="wrap page-head legal prose">
         <h1>{t(`legal.${kind}.title`)}</h1>
         <p className="updated">
-          <time dateTime={LEGAL_LAST_UPDATED}>
+          <time dateTime={LEGAL_LAST_UPDATED[kind]}>
             {t("legal.lastUpdated", { date })}
           </time>
         </p>
         {locale === "de" || locale === "es" ? (
           <p>
             {t("legal.englishPrevails")}{" "}
-            <a
-              href={sitePath(kind === "privacy" ? "/privacy" : "/terms", "en")}
-              hrefLang="en"
-            >
+            <a href={sitePath(`/${kind}`, "en")} hrefLang="en">
               {t("legal.englishVersion")}
             </a>
           </p>

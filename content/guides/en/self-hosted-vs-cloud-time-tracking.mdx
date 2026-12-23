@@ -1,0 +1,96 @@
+---
+title: "Self-hosted vs. cloud time tracking: what will it cost?"
+description: "Compare a year of hosting costs with a cloud subscription. Put a price on updates, backups and recovery, then decide who should run your tracker."
+date: "2026-12-21"
+updated: "2026-12-21"
+related: "self-hosted-time-tracking, gdpr-time-tracking, migrate-toggl-clockify-harvest"
+---
+
+The cheapest server I can put in a spreadsheet is the one you already pay for. It has spare capacity, you know how to reach it and adding a time tracker costs nothing extra this month. Now put a second name next to yours. Who can restore the tracker if the disk fills up while you're away?
+
+For a freelancer who wants to start recording hours today, I would choose Cloud. For a team that already runs business applications and needs the records on its own network, I would price a self-hosted installation. The interesting case is the small consultancy in between. Someone there enjoys running servers, but the rest of the team depends on that person every time an invoice is due.
+
+I build TimeWren at Mahope in Denmark. You can run the [open source code under the AGPL](https://github.com/timewren/timewren) yourself or pay us to operate it in the EU. Here is how I would compare the two options with a year's worth of costs.
+
+## Write down what has to work on invoice day
+
+Pick an ordinary task and follow it all the way through. A consultant stops a timer. The entry reduces a client's prepaid balance. A colleague checks the work, downloads a report and sends it to the client. The client asks about a supporting file from last month.
+
+How much of that can you do if the tracker is unavailable for an afternoon? You could record today's hours on paper. You might have a copy of last month's report. Without the current balance, though, you could agree to another afternoon of support after the client has used up the package.
+
+Write down two limits. How long can the team wait for access, and how much recent work could it reconstruct? A nightly backup taken at midnight could leave most of today's entries missing after a failure at five. Even a perfect copy might take longer to restore than your client can wait.
+
+Ask a cloud provider how it handles those situations. If you host the application, run a test and time it. Keep the two answers next to the costs.
+
+## Put the same items on both sides
+
+Use annual figures in one currency and treat tax consistently. For Cloud, check the <ProductLink href="/pricing">current plan prices and limits</ProductLink>. Choose a plan that fits your busiest month. Count the people who need access and the clients you have open at the same time. Allow for a colleague joining halfway through the year.
+
+For self-hosting, collect quotes for the server, storage outside the server, mail delivery and monitoring. Include any increase in your existing backup bill. If you already pay for a service and adding the tracker genuinely costs nothing, put zero in that row. Keep the row so you remember to check it when the contract renews.
+
+Both options take some of your time. You still have to invite people, decide what they can see, set up clients and review invoices. Count that work on both sides or leave it out of both. The difference you want is the extra effort each option requires.
+
+## Work through a first-year budget
+
+Imagine a three-person studio. These are sample figures for the exercise, including a fictional cloud quote. Replace them with your own costs before making a decision.
+
+| Item | Cloud | Own server |
+| --- | ---: | ---: |
+| Subscription at €30 a month for the team | €360 | €0 |
+| Extra server capacity at €8 a month | €0 | €96 |
+| Backup storage and mail at €4 a month | €0 | €48 |
+| Initial technical setup | 1 hour | 4 hours |
+| Routine checks and updates over the year | 2 hours | 6 hours |
+| Recovery exercise and unexpected work | 1 hour | 3 hours |
+
+Cloud costs €216 more in cash. The studio expects to spend four hours on Cloud and thirteen on its own installation. The extra nine hours of self-hosting are worth €24 each at the point where both choices cost the same. Divide €216 by nine to get that figure.
+
+At €60 per hour, the first year comes to €600 for Cloud and €924 for the studio's server. At €15 per hour, the same choices cost €420 and €339. The answer changes without either supplier touching a price.
+
+What is an hour worth here? If Wednesday afternoons are fully booked and you routinely decline work, use the contribution you lose when you move a client session. A <CalculatorLink locale="en" tool="hourly-rate">freelance rate calculator</CalculatorLink> can help you estimate the revenue you need per billable hour. If you have spare time and want the experience, you might happily spend an evening on the installation. Decide separately what an interruption during paid work would cost.
+
+## Recalculate for year two
+
+Remove the setup hours. With the same assumptions, Cloud takes three hours a year and the server takes nine. The cash difference is still €216. Your break-even figure rises to €36 an hour. At €60 an hour the second year costs €540 in Cloud and €684 on the server.
+
+Now suppose the studio already has a managed database and a colleague who tests restores for several applications together. They estimate that adding the tracker costs just two extra hours each year over Cloud. At €60 per hour that is €120 in extra time against a cash saving of €216. Check that the existing contract covers the extra database and files before counting the saving.
+
+Run the calculation once more for a bad year. Add the time it took to resolve the last serious problem on a similar system. For Cloud, count time spent gathering evidence, contacting support and catching up afterwards. A subscription still leaves you with the cost of waiting.
+
+## Decide who owns each maintenance job
+
+On your own installation, give one person responsibility for following releases and another the ability to cover. Put the [upgrade procedure](/docs/operations/upgrading) somewhere accessible when the tracker is down. Record the version you are running and how you would recover the data if an update failed.
+
+For TimeWren, the database holds the entries and the storage volume holds files such as attachments. You also need the original encryption key to read encrypted settings after a restore. Follow the [backup and recovery instructions](/docs/operations/backup-restore) and protect the backup as carefully as the live system.
+
+Try restoring into an isolated environment with outgoing mail disabled. Can the second person find the instructions, open a sample attachment and verify the prepaid balance? A successful database restore alone would miss a lost storage volume. Keep the date and elapsed time of the exercise.
+
+With Cloud, the provider runs the infrastructure and handles updates and backups. You still control who has access to your account. Assign responsibility for removing former colleagues, checking connected services and keeping the records you need for your own business.
+
+## Check where the records can travel
+
+TimeWren Cloud uses a Hetzner database in Nuremberg. Files and backups are in Helsinki. Stripe Payments Europe in Ireland handles payments. If you have a contractual location requirement, check exactly which records it covers and review every service you connect.
+
+A private server can help when access must stay inside a particular network. It also changes how a consultant working at a client site gets in. Test that connection on the device they actually carry. Include mail, exported spreadsheets and support access in the [data protection review](/guides/gdpr-time-tracking).
+
+If you are choosing between projects as well as hosting models, the [self-hosted tracker comparison](/guides/self-hosted-time-tracking) covers the installation options. The [Kimai comparison](/alternatives/kimai) looks more closely at another open source choice.
+
+## Make the choice for one billing cycle
+
+Write a short decision with a review date. For the studio, I would start with Cloud at €60 an hour unless the shared maintenance arrangement is already in place. I would revisit that choice when a client requires private network access or the team changes size.
+
+If you choose your own server, do the recovery exercise before bringing in real client records. If you choose Cloud, export a completed period and check you can understand it without the dashboard. Either way, keep a copy of the figures behind your decision. In three months you can replace the estimates with the time you actually spent.
+
+## FAQ
+
+### Is self-hosting free if I already have a server?
+
+TimeWren has no self-hosting licence fee. Check available disk space, off-site copies, mail and staff time. A server with spare capacity may still need a larger backup plan.
+
+### Can I switch later?
+
+Plan the move like any other change of tracker. Check the export and import formats, attachments, user ownership and open balances first. Running the same code does not by itself transfer your account. The [migration checklist](/guides/migrate-toggl-clockify-harvest) includes a sample reconciliation.
+
+### What should a solo freelancer do during an outage?
+
+Keep a blank timesheet available offline. Record the project, start, stop and a brief description. When access returns, compare the last saved entry with your notes before entering the missing work. Check for a timer that kept running.

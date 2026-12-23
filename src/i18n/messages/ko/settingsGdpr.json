@@ -34,10 +34,7 @@
   "countPrepaid": "선불 패키지",
   "deletionTitle": "데이터 삭제",
   "deletionText": "<link>설정</link>의 \"위험 구역\"에서 계정과 관련된 모든 데이터를 삭제할 수 있어요.",
-  "retentionNote": "<b>참고:</b> 덴마크 회계법(Bogføringsloven)에 따라 회계 관련 데이터(청구서와 관련 시간 기록)는 최소 5년간 보관해야 해요. 이 데이터는 계정을 삭제한 후 익명화돼요.",
   "deletionHow": "계정을 삭제하면 데이터는 다음과 같이 처리돼요.",
   "deletionProfile": "프로필과 로그인 정보는 즉시 삭제돼요",
-  "deletionClients": "클라이언트, 프로젝트, 작업은 30일 이내에 삭제돼요",
-  "deletionInvoices": "청구서와 관련 시간 기록은 익명화되어 5년간 보관돼요",
   "policyLink": "GDPR 정책 전문 보기 →"
 }

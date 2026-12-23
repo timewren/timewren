@@ -3,6 +3,7 @@ import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import * as schema from "@/lib/db/schema";
 import { logOrgAudit } from "@/lib/org-audit";
 import { copenhagenToday } from "@/lib/time/copenhagen";
+import { type CronFailure, cronFailure } from "@/lib/utils/sentry";
 import { employmentIntervals, loadEmploymentPeriods } from "./employment";
 import {
   accruedMonthsForIntervals,
@@ -52,6 +53,7 @@ async function monthlyAccrualOrgs(db: Db): Promise<string[]> {
 export async function runMonthlyVacationAccrual(
   db: Db,
   options: { month?: string; today?: string } = {},
+  failures: CronFailure[] = [],
 ): Promise<AccrualRunResult> {
   const today = options.today ?? copenhagenToday();
   const month = options.month ?? previousMonthKey(today);
@@ -120,6 +122,7 @@ export async function runMonthlyVacationAccrual(
         });
       } catch (err) {
         result.failed++;
+        failures.push(cronFailure(profile.userId, err));
         console.error(
           `[vacation-accrual] ${orgId}/${profile.userId} ${month}:`,
           err,
@@ -336,6 +339,7 @@ export async function rolloverVacationPeriod(
 export async function runVacationYearRollover(
   db: Db,
   options: { today?: string } = {},
+  failures: CronFailure[] = [],
 ): Promise<RolloverRunResult> {
   const today = options.today ?? copenhagenToday();
   const result: RolloverRunResult = {
@@ -379,6 +383,7 @@ export async function runVacationYearRollover(
         else result.skipped++;
       } catch (err) {
         result.failed++;
+        failures.push(cronFailure(balance.userId, err));
         console.error(
           `[vacation-year-rollover] ${orgId}/${balance.userId} ${balance.periodStart}:`,
           err,

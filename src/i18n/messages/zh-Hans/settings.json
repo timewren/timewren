@@ -4,7 +4,7 @@
   "languageDescription": "选择你偏好的语言",
   "theme": "主题",
   "rounding": "工时取整",
-  "roundingDescription": "取整只影响显示、报告和开票，实际工时不会改变。",
+  "roundingDescription": "取整影响显示和报告。只有启用了“在发票上使用取整”的客户，发票才会使用取整。实际工时不会改变。",
   "roundingEnabled": "对工时记录取整",
   "roundingMinutes": "取整到最接近的",
   "roundingMethod": "取整方式",

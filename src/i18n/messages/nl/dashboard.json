@@ -2,8 +2,6 @@
   "actionBar": {
     "overdueTasks": "{count, plural, one {# verlopen taak} other {# verlopen taken}}",
     "needsAttention": "Vraagt aandacht",
-    "lowBalance": "{count, plural, one {# urenpakket met laag saldo} other {# urenpakketten met laag saldo}}",
-    "lowBalanceSub": "Laag saldo",
     "expiring": "{count, plural, one {# urenpakket verloopt binnenkort} other {# urenpakketten verlopen binnenkort}}",
     "expiringSub": "Binnen 14 dagen",
     "unbilled": "{amount} niet gefactureerd",
@@ -40,18 +38,11 @@
     "reportHint": "Een bug tegengekomen? Gebruik \"Report a bug or missing feature\" in de app."
   },
   "trial": {
-    "step": {
-      "hasClient": "Maak je eerste klant",
-      "hasTimeEntry": "Registreer je eerste uur",
-      "hasKlippekort": "Maak een urenpakket",
-      "hasInvoice": "Maak je eerste factuur"
-    },
     "daysLeft": "{count, plural, one {# dag} other {# dagen}} over van je gratis proefperiode",
     "addPayment": "Betaling toevoegen",
     "gettingStarted": "Aan de slag ({done}/{total})",
     "hide": "Verbergen",
-    "progressLabel": "Voortgang van de start",
-    "createAccount": "Maak je account"
+    "progressLabel": "Voortgang van de start"
   },
   "widgets": {
     "atRisk": {
@@ -183,7 +174,6 @@
       "none": "Geen uren geregistreerd",
       "thisWeek": "Deze week",
       "lastWeek": "Vorige week",
-      "format": "hh:mm",
       "increase": "Toename",
       "decrease": "Afname",
       "vsLastWeek": "ten opzichte van vorige week"
@@ -337,7 +327,7 @@
     },
     "rounding": {
       "title": "Afrondingsbonus",
-      "inactive": "Afronding is niet ingeschakeld. Verdien extra door je uren naar boven af te ronden.",
+      "inactive": "Geen enkele klant wordt met afgeronde uren gefactureerd. Je zet dit per klant aan.",
       "enable": "Afronding inschakelen",
       "settings": "Instellingen",
       "thisMonth": "Deze maand",
@@ -409,7 +399,6 @@
       "createInvoice": "Factuur maken",
       "invoices": "Facturen",
       "toSettle": "Af te dragen btw",
-      "percentOf": "25% van {amount} gefactureerd",
       "nextDeadline": "Volgende deadline",
       "inDays": "(over {count, plural, one {# dag} other {# dagen}})",
       "overdue": "(verlopen)",

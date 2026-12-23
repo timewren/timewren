@@ -54,9 +54,7 @@ export function RecentActivityWidget() {
         icon={<Activity className="h-5 w-5 text-gray-600 dark:text-gray-400" />}
       >
         <div className="flex items-center justify-center h-full">
-          <p className="text-sm text-gray-500 dark:text-gray-500">
-            {t("none")}
-          </p>
+          <p className="text-sm text-tt-graa">{t("none")}</p>
         </div>
       </DashboardWidget>
     );
@@ -91,7 +89,7 @@ export function RecentActivityWidget() {
               <p className="text-xs text-gray-600 dark:text-gray-400 truncate">
                 {activity.description}
               </p>
-              <p className="text-xs text-gray-500 dark:text-gray-500 mt-1">
+              <p className="text-xs text-tt-graa mt-1">
                 {formatTimeAgo(new Date(activity.timestamp))}
                 {activity.actorName ? ` · ${activity.actorName}` : ""}
               </p>

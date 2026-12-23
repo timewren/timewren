@@ -17,6 +17,10 @@ Un modelo puede venir de tres sitios, en este orden:
 2. **La clave propia de un miembro** (Ajustes → IA, proveedores predefinidos).
 3. **La IA del servidor**, configurada con variables de entorno. Algunas funciones solo la usan con `AI_SYSTEM_FOR_ALL=true`.
 
+## Modelos retirados
+
+Cuando OpenAI o Anthropic retiran un modelo que sigue guardado en los ajustes o definido en `AI_MODEL` del servidor, la llamada se hace con su sustituto (por ejemplo, `gpt-4o-mini` pasa a `gpt-6-luna` y todos los Claude Sonnet retirados, como `claude-sonnet-4-5`, a `claude-sonnet-5-6`). El ajuste guardado no cambia y la página de ajustes muestra qué modelo se usa. Solo ocurre con las llamadas a la dirección propia del proveedor; los nombres en tu propio servidor o en un proxy se envían tal cual. Las direcciones de OpenAI y Anthropic guardadas como endpoint personalizado se llaman a través de la API del proveedor.
+
 ## IA solo con Ollama
 
 Así todas las llamadas de IA se quedan en tu propio servidor. El complemento de Compose añade un contenedor de Ollama en la red interna y apunta TimeWren hacia él.

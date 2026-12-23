@@ -139,7 +139,7 @@ describe("expected portal errors", () => {
     ["getInvoices", "portal.noInvoiceAccess"],
     ["getProjects", "portal.noProjectAccess"],
     ["getTimeReport", "portal.noTimeAccess"],
-    ["getPrepaidPackages", "portal.noPrepaidAccess"],
+    ["getPrepaidPackages", "portal.sessionExpired"],
     ["getDashboard", "portal.noAccess"],
     ["approveRequest", "portal.notAllowedApprove"],
     ["rejectRequest", "portal.notAllowedReject"],
@@ -150,6 +150,40 @@ describe("expected portal errors", () => {
       }),
       "FORBIDDEN",
       key,
+    );
+  });
+
+  it.each(["requestRenewal", "getPrepaidUsage"] as const)(
+    "%s tells an expired portal link to open the link again (TIMETRACK-27)",
+    async (method) => {
+      const input = {
+        accessToken: "expired",
+        packageId: "00000000-0000-4000-8000-000000000000",
+      };
+      await rejectsWith(
+        resolve(publicPortalRouter[method], db(false), input),
+        "FORBIDDEN",
+        "portal.sessionExpired",
+      );
+    },
+  );
+
+  it("requestRenewal says a valid link has no prepaid rights", async () => {
+    const noPrepaid = {
+      query: {
+        clientPortalAccess: {
+          findFirst: vi.fn(async () => ({ ...access, canViewPrepaid: false })),
+        },
+        clients: { findFirst: vi.fn(async () => ({ organizationId: null })) },
+      },
+    };
+    await rejectsWith(
+      resolve(publicPortalRouter.requestRenewal, noPrepaid, {
+        accessToken: "valid",
+        packageId: "00000000-0000-4000-8000-000000000000",
+      }),
+      "FORBIDDEN",
+      "portal.noPrepaidAccess",
     );
   });
 

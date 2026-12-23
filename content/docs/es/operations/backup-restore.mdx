@@ -47,20 +47,21 @@ Opciones: `--out DIR` elige el directorio padre (por defecto `backups` en el dir
 
 ### restore.sh
 
-`restore.sh` está pensado para una pila nueva con el mismo `.env`. Hace lo siguiente:
+`restore.sh` restaura en una pila nueva con el mismo `.env`, o devuelve una pila en uso a la copia (con `--force`). El resultado es exactamente la copia de seguridad; si algo falla, la base de datos actual queda sin cambios. Hace lo siguiente:
 
 1. Verifica las sumas de comprobación.
 2. Se niega a continuar si `ENCRYPTION_KEY` en `.env` difiere de la que está en la copia `env` de la copia de seguridad.
-3. Detiene `app` y `cron`, arranca `db` y ejecuta `pg_restore --clean --if-exists --no-owner`.
-4. Extrae el archivo de almacenamiento en el volumen y corrige el propietario al uid 1001.
-5. Compara el número de filas de cada tabla con la copia de seguridad y termina con código distinto de cero ante cualquier diferencia.
-6. Arranca la pila completa.
+3. Comprueba que hay espacio en disco para una segunda copia de la base de datos y restaura el volcado en una base de datos nueva y vacía.
+4. Compara el número de filas de cada tabla con la copia de seguridad. Ante cualquier error o diferencia se detiene con un código distinto de cero.
+5. Extrae el archivo de almacenamiento en el volumen y corrige el propietario al uid 1001.
+6. Detiene `app` y `cron` y pone la base de datos restaurada en lugar de la actual. La base de datos sustituida se conserva como `timetrack_before_<hora>`, y el script muestra el comando que la elimina.
+7. Arranca la pila completa.
 
-Opciones: `--yes` omite la confirmación, `--skip-start` deja `app` y `cron` detenidos, y `--force` permite extraer sobre un volumen de almacenamiento que ya tiene archivos (sin ella, el script se detiene; los archivos existentes se conservan y los que no están en la copia de seguridad permanecen). El directorio de la copia de seguridad es el único argumento.
+Opciones: `--yes` omite la confirmación, `--skip-start` deja `app` y `cron` detenidos, y `--force` permite un volumen de almacenamiento que ya tiene archivos, como ocurre al volver atrás (sin ella, el script se detiene). Los archivos que no están en la copia de seguridad permanecen en el volumen; la base de datos restaurada no hace referencia a ellos. El directorio de la copia de seguridad es el único argumento.
 
 ### test-restore.sh
 
-`scripts/test-restore.sh` demuestra que las copias de seguridad se pueden restaurar. Siembra datos de prueba en una pila temporal, hace una copia, restaura en una segunda pila vacía y comprueba que todas las tablas tienen el mismo número de filas y que el archivo de almacenamiento es idéntico. También comprueba que se rechaza una copia dañada o alterada. Necesita Docker y los `node_modules` del repositorio (`npm ci`), no usa puertos fijos y elimina lo que crea. Ejecútalo desde una copia del código fuente.
+`scripts/test-restore.sh` demuestra que las copias de seguridad se pueden restaurar. Siembra datos de prueba en una pila temporal, hace una copia, restaura en una segunda pila vacía y comprueba que todas las tablas tienen el mismo número de filas y que el archivo de almacenamiento es idéntico. También comprueba que se rechaza una copia dañada o alterada sin modificar la base de datos, y que volver atrás tras un cambio de esquema da exactamente la copia de seguridad. Necesita Docker y los `node_modules` del repositorio (`npm ci`), no usa puertos fijos y elimina lo que crea. Ejecútalo desde una copia del código fuente.
 
 ## Comandos manuales
 
@@ -75,15 +76,28 @@ cp .env env-backup-$(date +%F)
 
 ## Restaurar
 
-Restaura en una pila nueva con el mismo `.env`:
+Usa el mismo `.env` que cuando se hizo la copia de seguridad. El volcado va a una base de datos nueva, que después sustituye a la actual. No restaures encima de una base de datos en uso: las tablas que haya añadido una versión más nueva pueden bloquear partes de la restauración y mezclar datos antiguos y nuevos.
+
+Ejecuta los comandos de uno en uno. Si `pg_restore` muestra un error, detente: la base de datos actual no se ha tocado.
 
 ```bash
 docker compose up -d db
-docker compose exec -T db pg_restore -U timetrack -d timetrack --clean --if-exists --no-owner < timewren-2026-01-01.dump
+docker compose stop app cron
+docker compose exec -T db createdb -U timetrack restored
+docker compose exec -T db pg_restore -U timetrack -d restored --no-owner --exit-on-error < timewren-2026-01-01.dump
+docker compose exec -T db psql -U timetrack -d postgres -v ON_ERROR_STOP=1 \
+  -c 'ALTER DATABASE timetrack RENAME TO before_restore' \
+  -c 'ALTER DATABASE restored RENAME TO timetrack'
 docker run --rm -v timetrack_storage:/data -v "$PWD":/backup alpine \
   tar xzf /backup/storage-2026-01-01.tgz -C /data
 docker run --rm -v timetrack_storage:/data alpine chown -R 1001:1001 /data
 docker compose up -d
+```
+
+Cuando hayas comprobado que todo está ahí, elimina la base de datos sustituida:
+
+```bash
+docker compose exec db dropdb -U timetrack before_restore
 ```
 
 Si defines `COMPOSE_PROJECT_NAME` en `.env`, el volumen se llama `<project>_storage` en lugar de `timetrack_storage`.

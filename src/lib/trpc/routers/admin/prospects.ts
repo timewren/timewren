@@ -1,5 +1,6 @@
 import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
+import { tr } from "@/i18n/server-text";
 import {
   members,
   organizations,
@@ -112,11 +113,12 @@ export const adminProspectsRouter = router({
       }
     >();
     const orphanKey = "__orphan__";
+    const noOrganization = await tr("adminProspects", "demos.noOrganization");
 
     for (const u of demoUsers) {
       const m = membershipMap.get(u.id);
       const key = m?.orgId ?? orphanKey;
-      const orgName = m?.orgName ?? "Uden organisation";
+      const orgName = m?.orgName ?? noOrganization;
       let group = byOrg.get(key);
       if (!group) {
         group = { orgId: key, orgName, users: [] };

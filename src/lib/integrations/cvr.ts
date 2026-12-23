@@ -1,3 +1,4 @@
+import * as Sentry from "@sentry/nextjs";
 import { syncT } from "@/i18n/sync-text";
 import { cached } from "@/lib/cache";
 import { CVR_API_TIMEOUT_MS } from "@/lib/config";
@@ -99,6 +100,22 @@ function fromMahope(v: MahopeVirksomhed): CVRCompany {
   };
 }
 
+let rejectedKeyReported = false;
+
+/**
+ * A rejected key makes every lookup fall back to cvrapi.dk and its small
+ * quota, so it must be seen. Reported once per process.
+ */
+function reportRejectedKey(status: number): void {
+  if (rejectedKeyReported) return;
+  rejectedKeyReported = true;
+  console.error(`[cvr] CVR service rejected the key: ${status}`);
+  Sentry.captureMessage("CVR service rejected CVR_SERVICE_API_KEY", {
+    level: "error",
+    extra: { status },
+  });
+}
+
 /**
  * Ask Mahope's own CVR service (a local copy of the whole register, ~1 ms per
  * lookup). Returns `undefined` when the service is not configured or fails, so
@@ -114,6 +131,9 @@ async function mahopeCvr<T>(path: string): Promise<T | null | undefined> {
       signal: AbortSignal.timeout(MAHOPE_CVR_TIMEOUT_MS),
     });
     if (response.status === 404) return null;
+    if (response.status === 401 || response.status === 403) {
+      reportRejectedKey(response.status);
+    }
     if (!response.ok) return undefined;
     return (await response.json()) as T;
   } catch {
@@ -199,7 +219,7 @@ export async function lookupCVR(cvrNumber: string): Promise<CVRCompany | null> {
       country: "Danmark",
       industry: data.industrycode || undefined,
       industryDescription: data.industrydesc || undefined,
-      status: data.status || "Aktiv",
+      status: data.enddate ? "Ophørt" : "Aktiv",
       phoneNumber: data.phone || undefined,
       email: data.email || undefined,
       startDate: data.startdate || undefined,

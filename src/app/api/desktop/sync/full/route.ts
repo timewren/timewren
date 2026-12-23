@@ -9,7 +9,9 @@ import {
   deviceAuthErrorResponse,
 } from "@/lib/desktop-auth";
 import { resolveDesktopOrgId } from "@/lib/desktop-org";
+import { desktopSyncCursor } from "@/lib/desktop-sync-cursor";
 import { readDesktopEntities } from "@/lib/desktop-sync-read";
+import { captureUnexpectedError } from "@/lib/utils/sentry";
 
 /**
  * GET /api/desktop/sync/full
@@ -21,7 +23,7 @@ import { readDesktopEntities } from "@/lib/desktop-sync-read";
  *
  * Returns: {
  *   entities: [{ type, action: "create", data }],
- *   serverTime: "..."
+ *   serverTime: "..." // send back as `since`; a minute before this read began
  * }
  */
 export async function GET(request: NextRequest) {
@@ -73,17 +75,19 @@ export async function GET(request: NextRequest) {
       userProfile.organizationName = org.name;
     }
 
+    const readStartedAt = new Date();
     const entities = await readDesktopEntities(userId, orgId);
 
     return NextResponse.json({
       entities,
-      serverTime: new Date().toISOString(),
+      serverTime: desktopSyncCursor(readStartedAt),
       userProfile,
     });
   } catch (error) {
     const authResponse = deviceAuthErrorResponse(error);
     if (authResponse) return authResponse;
     console.error("[Desktop Sync Full] Error:", error);
+    captureUnexpectedError(error, { route: "/api/desktop/sync/full" });
     return NextResponse.json({ error: "Full sync failed" }, { status: 500 });
   }
 }

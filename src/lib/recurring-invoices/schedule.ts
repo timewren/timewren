@@ -2,7 +2,8 @@
 // kan bruges fra både cron, tRPC og "use client"-komponenter og testes i
 // vitest. Alle datoer er danske kalenderdatoer som "yyyy-MM-dd".
 
-import { roundMoney, sumMoney } from "@/lib/format";
+import { sumMoney } from "@/lib/format";
+import { lineMoney } from "@/lib/money";
 import { addDaysToDateStr, addMonthsToDateStr } from "@/lib/time/copenhagen";
 import { clampDayOfMonth } from "@/lib/time/recurring-next-due";
 
@@ -202,7 +203,7 @@ export function lineAmount(line: {
 }): number {
   const qty = Number.parseFloat(line.quantity) || 0;
   const price = Number.parseFloat(line.unitPrice) || 0;
-  return roundMoney(qty * price);
+  return lineMoney(qty, price);
 }
 
 /** Sum af de faste linjer (eksklusive moms). */

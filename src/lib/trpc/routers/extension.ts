@@ -4,7 +4,6 @@ import {
   and,
   desc,
   eq,
-  gt,
   gte,
   inArray,
   isNull,
@@ -22,6 +21,8 @@ import {
   categorizeTask,
   isAIAvailable,
 } from "@/lib/ai";
+import { orglessForbiddenMessage } from "@/lib/auth/orgless";
+import { clientUpdateStatus } from "@/lib/client-version/status";
 import { getAppUrl } from "@/lib/config";
 import {
   clients,
@@ -37,13 +38,14 @@ import {
 } from "@/lib/db/schema";
 import { scopeClientEntryId } from "@/lib/desktop-sync";
 import { recordDeletionTombstones } from "@/lib/desktop-sync-tombstones";
-import { assertEntriesOutsideClosedPeriods } from "@/lib/enterprise/period-closing-lock";
+import { assertEntryCompliant } from "@/lib/enterprise/compliance-guard";
+import { assertEntryEditable } from "@/lib/enterprise/edit-guard";
 import {
   generateExtensionToken,
   pickExtensionOrgId,
 } from "@/lib/extension-auth";
 import { sendNotification } from "@/lib/notifications";
-import { assertPeriodUnlocked } from "@/lib/org/period-lock";
+import { logTimeEntryDeletions, logTimeEntryUpdates } from "@/lib/org-audit";
 import { findAutoDeductPackageForClient } from "@/lib/prepaid/auto-select.server";
 import {
   lookupProjectClientId,
@@ -53,7 +55,11 @@ import {
 import { prepaidExpiredBefore } from "@/lib/prepaid/expiry";
 import { TIME_ENTRY_DOMAINS } from "@/lib/query/invalidate-domains";
 import { publishDataChanged, publishTimerEvent } from "@/lib/realtime";
-import { hashToken, tokenLookup } from "@/lib/security/token-hash";
+import {
+  activeTokenWhere,
+  extensionTokenEffectiveExpiresAt,
+} from "@/lib/security/extension-token";
+import { hashToken } from "@/lib/security/token-hash";
 import { trackEvent } from "@/lib/telemetry/track";
 import {
   assertBilledPatchAllowed,
@@ -73,11 +79,17 @@ import { resolveDefaultBillable } from "@/lib/time/default-billable";
 import { entryDateStrInput } from "@/lib/time/entry-date-input";
 import { mergeIntoSameSessionEntry } from "@/lib/time/same-session-merge";
 import { stampClientLiveness } from "@/lib/timer/client-liveness";
+import {
+  clampNewSessionStart,
+  futureStartSkewMs,
+  keepRowStartSql,
+} from "@/lib/timer/clock-skew";
 import { entryDateForStart } from "@/lib/timer/entry-date";
 import { normalizeTimerEntryInput } from "@/lib/timer/entry-span";
 import {
   classifyTimerWrite,
   logTimerEvent,
+  pauseTime,
   timerEventOrigin,
 } from "@/lib/timer/events";
 import { claimIdleStamp, stampIdle } from "@/lib/timer/idle-claim";
@@ -113,21 +125,28 @@ import {
   sessionStatusForRow,
   timerSyncSessionMode,
 } from "@/lib/timer/sessions";
-import { cancelStop, claimStop, confirmStop } from "@/lib/timer/stop-protocol";
+import {
+  assertStopNotSuperseded,
+  cancelStop,
+  claimStop,
+  confirmStop,
+} from "@/lib/timer/stop-protocol";
+import { observeTimerRead } from "@/lib/timer/sync-latency";
 import { isCrossClientTimerConflict } from "@/lib/timer-conflict";
 import {
   getClientIp,
   ipRateLimitKey,
   rateLimiter,
 } from "@/lib/utils/rate-limiter";
-import { protectedProcedure, publicProcedure, router } from "../trpc";
-import { assertClientAccess } from "./clientAccess";
+import { protectedProcedure, router } from "../trpc";
+import { accessibleClientsFilter, assertClientAccess } from "./clientAccess";
 import { tokenProcedure } from "./ext/bearer-token";
 import {
   deductHoursCore,
   lockPrepaidPackages,
   prepaidDeductionError,
 } from "./prepaid";
+import { taskClientAccess } from "./tasks";
 
 // Helper to match URL against a pattern
 function matchUrlPattern(url: string, pattern: string): boolean {
@@ -146,35 +165,18 @@ function matchUrlPattern(url: string, pattern: string): boolean {
   }
 }
 
-/**
- * Build the where-clause for an active extension token.
- *
- * Active = matches the bearer token, is not revoked, AND either has no
- * expiration set (long-lived by design) or expiresAt is in the future.
- * Previously several procedures only checked isRevoked and ignored
- * expiresAt, so a token that had been rotated and had an expiry set
- * would still work. Centralizing the filter in one helper means every
- * procedure gets consistent semantics for free.
- */
-export function activeTokenWhere(token: string) {
-  return and(
-    tokenLookup(extensionTokens.tokenHash, token),
-    eq(extensionTokens.isRevoked, false),
-    or(
-      isNull(extensionTokens.expiresAt),
-      gt(extensionTokens.expiresAt, new Date()),
-    ),
-  );
-}
+// Reglen for et aktivt token (tilbagekald, udløb, glidende udløb #1303) bor
+// i lib/security/extension-token.ts; eksporteres herfra som før.
+export { activeTokenWhere };
 
-/** Brugeren bag et aktivt extension-token — ellers UNAUTHORIZED. */
-async function requireExtensionUser(
+/** Et aktivt extension-token (id, bruger og brugstæller) — ellers UNAUTHORIZED. */
+async function requireExtensionToken(
   database: typeof import("@/lib/db").db,
   token: string,
-): Promise<string> {
+) {
   const tokenRecord = await database.query.extensionTokens.findFirst({
     where: activeTokenWhere(token),
-    columns: { userId: true },
+    columns: { id: true, userId: true, usageCount: true },
   });
   if (!tokenRecord) {
     throw new TRPCError({
@@ -182,19 +184,21 @@ async function requireExtensionUser(
       message: await tr("serverErrors", "ext.invalidToken"),
     });
   }
-  return tokenRecord.userId;
+  return tokenRecord;
 }
 
 /**
  * Resolve the org an extension request is scoped to. Honors a per-request
  * `requestedOrgId` if the user is a member; otherwise falls back to the
- * primary org (owner-preferred), matching getExtensionUserOrgId.
+ * primary org (owner-preferred), matching getExtensionUserOrgId. Without a
+ * membership the call is refused, as in isAuthed: the procedures must never
+ * fall back to rows the user created in an org they have left.
  */
 async function resolveExtensionOrg(
   database: typeof import("@/lib/db").db,
   userId: string,
   requestedOrgId?: string | null,
-): Promise<string | null> {
+): Promise<string> {
   const memberships = await database.query.members.findMany({
     where: eq(members.userId, userId),
     columns: { organizationId: true, role: true },
@@ -204,7 +208,14 @@ async function resolveExtensionOrg(
     memberships.find((m) => m.role === "owner")?.organizationId ??
     memberships[0]?.organizationId ??
     null;
-  return pickExtensionOrgId(requestedOrgId, memberOrgIds, primaryOrgId);
+  const orgId = pickExtensionOrgId(requestedOrgId, memberOrgIds, primaryOrgId);
+  if (!orgId) {
+    throw new TRPCError({
+      code: "FORBIDDEN",
+      message: orglessForbiddenMessage(),
+    });
+  }
+  return orgId;
 }
 
 /**
@@ -264,9 +275,10 @@ function timerOrgAfterWriteSql(write: {
 }
 
 /**
- * Per-token write rate limit. Call after the token has been validated (keyed on
- * the token's DB id, never the secret) and before any DB write, so a leaked
- * extension token cannot flood the database with entries/tasks/timer updates.
+ * Per-token write rate limit, keyed on the token's DB id (never the secret), so
+ * a leaked extension token cannot flood the database with entries/tasks/timer
+ * updates. Applied by `tokenWriteProcedure` below and by `deviceProcedure`
+ * (ext/device-procedure.ts); don't call it from individual procedures.
  */
 export async function enforceExtensionWriteLimit(
   tokenId: string,
@@ -284,6 +296,77 @@ export async function enforceExtensionWriteLimit(
     });
   }
 }
+
+/** Timeren, som begge læse-kald (med og uden version) svarer med den. */
+async function readExtensionTimer(
+  database: typeof import("@/lib/db").db,
+  userId: string,
+) {
+  const timerState = await database.query.timerStates.findFirst({
+    where: eq(timerStates.userId, userId),
+    with: {
+      project: { columns: { id: true, name: true, clientId: true } },
+      client: { columns: { id: true, name: true } },
+    },
+  });
+
+  if (!timerState) {
+    return {
+      timerState,
+      response: {
+        isRunning: false,
+        startTime: null,
+        elapsedSeconds: 0,
+        baseSeconds: 0,
+        projectId: null,
+        clientId: null,
+        description: "",
+        project: null,
+        client: null,
+        prepaidChoice: null,
+        sessionId: null as string | null,
+      },
+    };
+  }
+
+  const sessionId = timerState.currentSessionId ?? null;
+  return {
+    timerState,
+    response: {
+      isRunning: timerState.isRunning,
+      startTime: timerState.startTime?.toISOString() || null,
+      elapsedSeconds: timerState.elapsedSeconds,
+      baseSeconds: timerState.baseSeconds,
+      projectId: timerState.projectId,
+      clientId: timerState.clientId,
+      description: timerState.description || "",
+      project: timerState.project,
+      client: timerState.client,
+      // Klippekort-valg for den kørende timer (#422); null = automatisk
+      prepaidChoice: readTimerPrepaidChoice(timerState),
+      // Server-udstedt session (timer-sessioner, fase 1)
+      sessionId,
+      sessionStartedAt: sessionId
+        ? ((
+            await findOwnSession(database, userId, sessionId)
+          )?.startedAt.toISOString() ?? null)
+        : null,
+    },
+  };
+}
+
+/**
+ * Base for every mutation authenticated by an extension token. Validates the
+ * token and applies the write limit before the handler runs, so a new mutation
+ * cannot forget it (#1305). The token row is available as `ctx.tokenRecord`.
+ */
+const tokenWriteProcedure = tokenProcedure
+  .input(z.object({ token: z.string().min(1) }))
+  .use(async ({ ctx, input, next }) => {
+    const tokenRecord = await requireExtensionToken(ctx.db, input.token);
+    await enforceExtensionWriteLimit(tokenRecord.id);
+    return next({ ctx: { ...ctx, tokenRecord } });
+  });
 
 /** Tilstandssvaret fra updateTimerState (også ved en afvist skrivning). */
 function extensionTimerStateResponse(
@@ -323,6 +406,8 @@ function extensionTimerStateResponse(
     sessionId: state?.currentSessionId ?? null,
     // Midt i et stop (extension 2.6.0 viser rækken som stoppende)
     intent: state?.intent ?? null,
+    // Serverens ur: klienten regner sin ur-forskel ud (docs/sync.md)
+    serverTime: new Date().toISOString(),
   };
 }
 
@@ -389,11 +474,24 @@ export const extensionRouter = router({
         deviceName: true,
         deviceOs: true,
         clientKind: true,
+        refreshTokenHash: true,
       },
       orderBy: (tokens, { desc }) => [desc(tokens.createdAt)],
     });
 
-    return tokens;
+    // Hashen forlader aldrig serveren. Enhedslogin-tokens (med refresh-token)
+    // fornyes af klienten selv, så kun de øvrige får en udløbsdato i listen:
+    // hvornår de holder op med at virke uden brug (#1303).
+    return tokens.map(({ refreshTokenHash, ...token }) => ({
+      ...token,
+      idleExpiresAt:
+        refreshTokenHash === null
+          ? extensionTokenEffectiveExpiresAt({
+              ...token,
+              hasRefreshToken: false,
+            })
+          : null,
+    }));
   }),
 
   // Revoke a token
@@ -473,11 +571,6 @@ export const extensionRouter = router({
         return { valid: false, user: null };
       }
 
-      // Check expiration
-      if (tokenRecord.expiresAt && tokenRecord.expiresAt < new Date()) {
-        return { valid: false, user: null };
-      }
-
       return {
         valid: true,
         user: tokenRecord.user,
@@ -489,15 +582,7 @@ export const extensionRouter = router({
   listOrganizations: tokenProcedure
     .input(z.object({ token: z.string().min(1) }))
     .query(async ({ ctx, input }) => {
-      const tokenRecord = await ctx.db.query.extensionTokens.findFirst({
-        where: activeTokenWhere(input.token),
-      });
-      if (!tokenRecord) {
-        throw new TRPCError({
-          code: "UNAUTHORIZED",
-          message: await tr("serverErrors", "ext.invalidToken"),
-        });
-      }
+      const tokenRecord = await requireExtensionToken(ctx.db, input.token);
 
       const rows = await ctx.db
         .select({
@@ -521,108 +606,34 @@ export const extensionRouter = router({
       }),
     )
     .query(async ({ ctx, input }) => {
-      // Validate token and get user
-      const tokenRecord = await ctx.db.query.extensionTokens.findFirst({
-        where: activeTokenWhere(input.token),
-      });
-
-      if (!tokenRecord) {
-        throw new TRPCError({
-          code: "UNAUTHORIZED",
-          message: await tr("serverErrors", "ext.invalidToken"),
-        });
-      }
-
-      // Check expiration
-      if (tokenRecord.expiresAt && tokenRecord.expiresAt < new Date()) {
-        throw new TRPCError({
-          code: "UNAUTHORIZED",
-          message: await tr("serverErrors", "ext.tokenExpired"),
-        });
-      }
-
-      // Update token usage
-      await ctx.db
-        .update(extensionTokens)
-        .set({
-          lastUsedAt: new Date(),
-          usageCount: (tokenRecord.usageCount || 0) + 1,
-        })
-        .where(eq(extensionTokens.id, tokenRecord.id));
+      const tokenRecord = await requireExtensionToken(ctx.db, input.token);
 
       // Livstegn til serverens auto-pause (client-liveness.ts), som i
       // getTimerStateWithVersion. Fejl må aldrig vælte læsningen.
       void stampClientLiveness(ctx.db, tokenRecord.userId).catch(() => {});
 
-      // Get timer state
-      const timerState = await ctx.db.query.timerStates.findFirst({
-        where: eq(timerStates.userId, tokenRecord.userId),
-        with: {
-          project: {
-            columns: {
-              id: true,
-              name: true,
-              clientId: true,
-            },
-          },
-          client: {
-            columns: {
-              id: true,
-              name: true,
-            },
-          },
-        },
-      });
-
-      if (!timerState) {
-        return {
-          isRunning: false,
-          startTime: null,
-          elapsedSeconds: 0,
-          baseSeconds: 0,
-          projectId: null,
-          clientId: null,
-          description: "",
-          project: null,
-          client: null,
-          lastSyncedAt: null,
-          prepaidChoice: null,
-          sessionId: null as string | null,
-        };
-      }
-
+      const { timerState, response } = await readExtensionTimer(
+        ctx.db,
+        tokenRecord.userId,
+      );
+      // Synk-latens (lib/timer/sync-latency.ts); fejl vælter aldrig læsningen
+      observeTimerRead(ctx.db, ctx.headers, "extension", timerState);
       return {
-        isRunning: timerState.isRunning,
-        startTime: timerState.startTime?.toISOString() || null,
-        elapsedSeconds: timerState.elapsedSeconds,
-        baseSeconds: timerState.baseSeconds,
-        projectId: timerState.projectId,
-        clientId: timerState.clientId,
-        description: timerState.description || "",
-        project: timerState.project,
-        client: timerState.client,
-        lastSyncedAt: timerState.lastSyncedAt?.toISOString() || null,
-        // Klippekort-valg for den kørende timer (#422); null = automatisk
-        prepaidChoice: readTimerPrepaidChoice(timerState),
-        sessionId: timerState.currentSessionId ?? null,
-        sessionStartedAt: timerState.currentSessionId
-          ? ((
-              await findOwnSession(
-                ctx.db,
-                tokenRecord.userId,
-                timerState.currentSessionId,
-              )
-            )?.startedAt.toISOString() ?? null)
-          : null,
+        ...response,
+        lastSyncedAt: timerState?.lastSyncedAt?.toISOString() || null,
+        serverTime: new Date().toISOString(),
+        clientUpdate: clientUpdateStatus(
+          ctx.headers,
+          "extension.getTimerState",
+        ),
       };
     }),
 
   // Update timer state (public - extension uses token auth)
   // Supports partial updates - only provided fields will be updated
-  updateTimerState: publicProcedure
+  updateTimerState: tokenWriteProcedure
     .input(
       z.object({
-        token: z.string().min(1),
         organizationId: z.string().optional(),
         isRunning: z.boolean().optional(),
         startTime: z.string().nullable().optional(),
@@ -655,34 +666,7 @@ export const extensionRouter = router({
       }),
     )
     .mutation(async ({ ctx, input }) => {
-      // Validate token and get user
-      const tokenRecord = await ctx.db.query.extensionTokens.findFirst({
-        where: activeTokenWhere(input.token),
-      });
-
-      if (!tokenRecord) {
-        throw new TRPCError({
-          code: "UNAUTHORIZED",
-          message: await tr("serverErrors", "ext.invalidToken"),
-        });
-      }
-
-      // Check expiration
-      if (tokenRecord.expiresAt && tokenRecord.expiresAt < new Date()) {
-        throw new TRPCError({
-          code: "UNAUTHORIZED",
-          message: await tr("serverErrors", "ext.tokenExpired"),
-        });
-      }
-
-      // Update token usage
-      await ctx.db
-        .update(extensionTokens)
-        .set({
-          lastUsedAt: new Date(),
-          usageCount: (tokenRecord.usageCount || 0) + 1,
-        })
-        .where(eq(extensionTokens.id, tokenRecord.id));
+      const { tokenRecord } = ctx;
 
       const userId = tokenRecord.userId;
       const orgId = await resolveExtensionOrg(
@@ -690,8 +674,6 @@ export const extensionRouter = router({
         userId,
         input.organizationId,
       );
-
-      await enforceExtensionWriteLimit(tokenRecord.id);
 
       // Get existing timer state (needed for partial-update merges and the
       // fresh-start guard below) — fetched once, with relations.
@@ -801,13 +783,18 @@ export const extensionRouter = router({
               ? eq(projects.organizationId, orgId)
               : eq(projects.userId, userId),
           ),
-          columns: { id: true },
+          columns: { id: true, clientId: true },
         });
         if (!project) {
           throw new TRPCError({
             code: "NOT_FOUND",
             message: await tr("serverErrors", "common.projectNotFound"),
           });
+        }
+        // Uændret projekt/kunde tjekkes ikke: en timer, der allerede kører,
+        // skal kunne sættes på pause, selv om adgangen siden er fjernet.
+        if (input.projectId !== existing?.projectId) {
+          await assertClientAccess(ctx.db, userId, orgId, project.clientId);
         }
       }
       if (input.clientId) {
@@ -826,12 +813,18 @@ export const extensionRouter = router({
             message: await tr("serverErrors", "common.clientNotFound"),
           });
         }
+        if (input.clientId !== existing?.clientId) {
+          await assertClientAccess(ctx.db, userId, orgId, input.clientId);
+        }
       }
       if (input.taskId) {
         const task = await ctx.db.query.tasks.findFirst({
           where: and(
             eq(tasks.id, input.taskId),
             orgId ? eq(tasks.organizationId, orgId) : eq(tasks.userId, userId),
+            input.taskId === existing?.taskId
+              ? undefined
+              : await taskClientAccess(userId, orgId),
           ),
           columns: { id: true },
         });
@@ -869,10 +862,18 @@ export const extensionRouter = router({
         timerData.intentAt = null;
         timerData.intentFrom = null;
       }
+      // Ur-forskel (lib/timer/clock-skew.ts): en start ude i fremtiden er
+      // enhedens ur. En frisk start får serverens nu; ellers bevares den
+      // kørende rækkes start. Vagterne ser stadig klientens rå værdi.
+      const rawStart = input.startTime ? new Date(input.startTime) : null;
+      const futureSkewMs = futureStartSkewMs(rawStart, now);
       if (input.startTime !== undefined) {
-        timerData.startTime = input.startTime
-          ? new Date(input.startTime)
-          : null;
+        timerData.startTime =
+          futureSkewMs === 0
+            ? rawStart
+            : input.isRunning === true && input.isFreshStart
+              ? now
+              : keepRowStartSql(now);
       }
       if (input.elapsedSeconds !== undefined) {
         timerData.elapsedSeconds = input.elapsedSeconds;
@@ -1028,7 +1029,7 @@ export const extensionRouter = router({
           .values({
             userId,
             isRunning: input.isRunning ?? false,
-            startTime: input.startTime ? new Date(input.startTime) : null,
+            startTime: clampNewSessionStart(rawStart, now),
             elapsedSeconds: input.elapsedSeconds ?? 0,
             baseSeconds: input.baseSeconds ?? 0,
             projectId: input.projectId ?? null,
@@ -1302,6 +1303,11 @@ export const extensionRouter = router({
             clientId: updatedState.clientId,
             detail: {
               kind: writeKind,
+              sessionId: row.currentSessionId ?? undefined,
+              pausedAt:
+                successEvent === "pause"
+                  ? pauseTime(existing, updatedState, now)?.toISOString()
+                  : undefined,
               prevProjectId:
                 successEvent === "client_change"
                   ? (existing?.projectId ?? null)
@@ -1360,93 +1366,33 @@ export const extensionRouter = router({
       }),
     )
     .query(async ({ ctx, input }) => {
-      // Validate token and get user
-      const tokenRecord = await ctx.db.query.extensionTokens.findFirst({
-        where: activeTokenWhere(input.token),
-      });
-
-      if (!tokenRecord) {
-        throw new TRPCError({
-          code: "UNAUTHORIZED",
-          message: await tr("serverErrors", "ext.invalidToken"),
-        });
-      }
-
-      if (tokenRecord.expiresAt && tokenRecord.expiresAt < new Date()) {
-        throw new TRPCError({
-          code: "UNAUTHORIZED",
-          message: await tr("serverErrors", "ext.tokenExpired"),
-        });
-      }
+      const tokenRecord = await requireExtensionToken(ctx.db, input.token);
 
       // Livstegn til serverens auto-pause: extensionen læser kun, så uden
       // stemplet ville en kørende timer se forladt ud (client-liveness.ts).
       // Højst hvert 5. min; fejl må aldrig vælte læsningen.
       void stampClientLiveness(ctx.db, tokenRecord.userId).catch(() => {});
 
-      // Get timer state
-      const timerState = await ctx.db.query.timerStates.findFirst({
-        where: eq(timerStates.userId, tokenRecord.userId),
-        with: {
-          project: {
-            columns: { id: true, name: true, clientId: true },
-          },
-          client: {
-            columns: { id: true, name: true },
-          },
-        },
-      });
-
-      if (!timerState) {
-        return {
-          isRunning: false,
-          startTime: null,
-          elapsedSeconds: 0,
-          baseSeconds: 0,
-          projectId: null,
-          clientId: null,
-          taskId: null as string | null,
-          description: "",
-          project: null,
-          client: null,
-          version: 0,
-          intent: null,
-          intentAt: null,
-          intentFrom: null,
-          prepaidChoice: null,
-          sessionId: null as string | null,
-        };
-      }
-
+      const { timerState, response } = await readExtensionTimer(
+        ctx.db,
+        tokenRecord.userId,
+      );
+      // Synk-latens (lib/timer/sync-latency.ts); fejl vælter aldrig læsningen
+      observeTimerRead(ctx.db, ctx.headers, "extension", timerState);
       return {
-        isRunning: timerState.isRunning,
-        startTime: timerState.startTime?.toISOString() || null,
-        elapsedSeconds: timerState.elapsedSeconds,
-        baseSeconds: timerState.baseSeconds,
-        projectId: timerState.projectId,
-        clientId: timerState.clientId,
-        taskId: timerState.taskId,
-        description: timerState.description || "",
-        project: timerState.project,
-        client: timerState.client,
-        version: timerState.version,
-        intent: timerState.intent,
+        ...response,
+        taskId: timerState?.taskId ?? null,
+        version: timerState?.version ?? 0,
+        intent: timerState?.intent ?? null,
         // Hvornår stop-intentet blev sat — så klienter kan se et forældet
         // (forladt) stop i stedet for at vente på oprydnings-cron'en.
-        intentAt: timerState.intentAt?.toISOString() ?? null,
-        intentFrom: timerState.intentFrom,
-        prepaidChoice: readTimerPrepaidChoice(timerState),
-        // Server-udstedt session (timer-sessioner, fase 1)
-        sessionId: timerState.currentSessionId ?? null,
-        sessionStartedAt: timerState.currentSessionId
-          ? ((
-              await findOwnSession(
-                ctx.db,
-                tokenRecord.userId,
-                timerState.currentSessionId,
-              )
-            )?.startedAt.toISOString() ?? null)
-          : null,
+        intentAt: timerState?.intentAt?.toISOString() ?? null,
+        intentFrom: timerState?.intentFrom ?? null,
+        serverTime: new Date().toISOString(),
+        clientUpdate: clientUpdateStatus(
+          ctx.headers,
+          "extension.getTimerStateWithVersion",
+        ),
       };
     }),
 
@@ -1454,27 +1400,17 @@ export const extensionRouter = router({
   // timerSync.setPrepaidChoice. Svarer { success: false, reason:
   // "not_active" } når der ingen aktiv session er på kunden (fx valg truffet
   // før start); extensionen sender så valget igen efter starten.
-  setPrepaidChoice: publicProcedure
+  setPrepaidChoice: tokenWriteProcedure
     .input(
       z.object({
-        token: z.string().min(1),
         organizationId: z.string().optional(),
         clientId: z.string().uuid(),
         choice: timerPrepaidChoiceInputSchema,
       }),
     )
     .mutation(async ({ ctx, input }) => {
-      const tokenRecord = await ctx.db.query.extensionTokens.findFirst({
-        where: activeTokenWhere(input.token),
-      });
-      if (!tokenRecord) {
-        throw new TRPCError({
-          code: "UNAUTHORIZED",
-          message: await tr("serverErrors", "ext.invalidToken"),
-        });
-      }
+      const { tokenRecord } = ctx;
       const userId = tokenRecord.userId;
-      await enforceExtensionWriteLimit(tokenRecord.id);
       const orgId = await resolveExtensionOrg(
         ctx.db,
         userId,
@@ -1490,10 +1426,9 @@ export const extensionRouter = router({
 
   // Claim timer for stopping (atomic operation) — fælles stop-protokol
   // med timerSync (lib/timer/stop-protocol.ts).
-  claimForStop: publicProcedure
+  claimForStop: tokenWriteProcedure
     .input(
       z.object({
-        token: z.string().min(1),
         expectedVersion: z.number(),
         source: z.enum(["web", "extension"]),
         // Server-udstedt session (timer-sessioner): claimet lander kun på den.
@@ -1501,7 +1436,7 @@ export const extensionRouter = router({
       }),
     )
     .mutation(async ({ ctx, input }) => {
-      const userId = await requireExtensionUser(ctx.db, input.token);
+      const { userId } = ctx.tokenRecord;
       const orgId = await resolveExtensionOrg(ctx.db, userId, null);
       return claimStop(ctx.db, {
         userId,
@@ -1514,17 +1449,18 @@ export const extensionRouter = router({
     }),
 
   // Confirm stop (called after saving time entry)
-  confirmStop: publicProcedure
+  confirmStop: tokenWriteProcedure
     .input(
       z.object({
-        token: z.string().min(1),
         version: z.number(),
         source: z.enum(["web", "extension"]),
         sessionId: z.string().uuid().optional(),
+        // Id'et fra claimet (#1340); mangler fra ældre klienter
+        stopId: z.string().uuid().optional(),
       }),
     )
     .mutation(async ({ ctx, input }) => {
-      const userId = await requireExtensionUser(ctx.db, input.token);
+      const { userId } = ctx.tokenRecord;
       const orgId = await resolveExtensionOrg(ctx.db, userId, null);
       return confirmStop(ctx.db, {
         userId,
@@ -1533,22 +1469,24 @@ export const extensionRouter = router({
         source: input.source,
         version: input.version,
         sessionId: input.sessionId,
+        stopId: input.stopId,
       });
     }),
 
   // Cancel stop (resume from save modal). Afvises med `already_saved`, når
   // sessionen allerede er gemt (#783).
-  cancelStop: publicProcedure
+  cancelStop: tokenWriteProcedure
     .input(
       z.object({
-        token: z.string().min(1),
         version: z.number(),
         source: z.enum(["web", "extension"]),
         sessionId: z.string().uuid().optional(),
+        // Id'et fra claimet (#1340); mangler fra ældre klienter
+        stopId: z.string().uuid().optional(),
       }),
     )
     .mutation(async ({ ctx, input }) => {
-      const userId = await requireExtensionUser(ctx.db, input.token);
+      const { userId } = ctx.tokenRecord;
       const orgId = await resolveExtensionOrg(ctx.db, userId, null);
       return cancelStop(ctx.db, {
         userId,
@@ -1557,6 +1495,7 @@ export const extensionRouter = router({
         source: input.source,
         version: input.version,
         sessionId: input.sessionId,
+        stopId: input.stopId,
       });
     }),
 
@@ -1569,24 +1508,7 @@ export const extensionRouter = router({
       }),
     )
     .query(async ({ ctx, input }) => {
-      // Validate token
-      const tokenRecord = await ctx.db.query.extensionTokens.findFirst({
-        where: activeTokenWhere(input.token),
-      });
-
-      if (!tokenRecord) {
-        throw new TRPCError({
-          code: "UNAUTHORIZED",
-          message: await tr("serverErrors", "ext.invalidToken"),
-        });
-      }
-
-      if (tokenRecord.expiresAt && tokenRecord.expiresAt < new Date()) {
-        throw new TRPCError({
-          code: "UNAUTHORIZED",
-          message: await tr("serverErrors", "ext.tokenExpired"),
-        });
-      }
+      const tokenRecord = await requireExtensionToken(ctx.db, input.token);
 
       const userId = tokenRecord.userId;
       const orgId = await resolveExtensionOrg(
@@ -1601,6 +1523,7 @@ export const extensionRouter = router({
           orgId
             ? eq(clients.organizationId, orgId)
             : eq(clients.userId, userId),
+          await accessibleClientsFilter(ctx.db, userId, orgId, clients.id),
           eq(clients.isArchived, false),
         ),
         columns: {
@@ -1618,6 +1541,12 @@ export const extensionRouter = router({
             ? eq(projects.organizationId, orgId)
             : eq(projects.userId, userId),
           eq(projects.status, "active"),
+          await accessibleClientsFilter(
+            ctx.db,
+            userId,
+            orgId,
+            projects.clientId,
+          ),
         ),
         columns: {
           id: true,
@@ -1685,10 +1614,9 @@ export const extensionRouter = router({
     }),
 
   // Create task from extension (e.g., Gmail integration)
-  createTask: publicProcedure
+  createTask: tokenWriteProcedure
     .input(
       z.object({
-        token: z.string().min(1),
         organizationId: z.string().optional(),
         title: z.string().min(1).max(255),
         description: z.string().optional(),
@@ -1702,33 +1630,7 @@ export const extensionRouter = router({
       }),
     )
     .mutation(async ({ ctx, input }) => {
-      // Validate token
-      const tokenRecord = await ctx.db.query.extensionTokens.findFirst({
-        where: activeTokenWhere(input.token),
-      });
-
-      if (!tokenRecord) {
-        throw new TRPCError({
-          code: "UNAUTHORIZED",
-          message: await tr("serverErrors", "ext.invalidToken"),
-        });
-      }
-
-      if (tokenRecord.expiresAt && tokenRecord.expiresAt < new Date()) {
-        throw new TRPCError({
-          code: "UNAUTHORIZED",
-          message: await tr("serverErrors", "ext.tokenExpired"),
-        });
-      }
-
-      // Update token usage
-      await ctx.db
-        .update(extensionTokens)
-        .set({
-          lastUsedAt: new Date(),
-          usageCount: (tokenRecord.usageCount || 0) + 1,
-        })
-        .where(eq(extensionTokens.id, tokenRecord.id));
+      const { tokenRecord } = ctx;
 
       const userId = tokenRecord.userId;
       const orgId = await resolveExtensionOrg(
@@ -1736,8 +1638,6 @@ export const extensionRouter = router({
         userId,
         input.organizationId,
       );
-
-      await enforceExtensionWriteLimit(tokenRecord.id);
 
       // Samme ejerskabstjek som updateTimerState: et fremmed projekt på
       // opgaven ville kunne læses via tasks.list (project + client).
@@ -1749,7 +1649,7 @@ export const extensionRouter = router({
               ? eq(projects.organizationId, orgId)
               : eq(projects.userId, userId),
           ),
-          columns: { id: true },
+          columns: { id: true, clientId: true },
         });
         if (!project) {
           throw new TRPCError({
@@ -1757,6 +1657,7 @@ export const extensionRouter = router({
             message: await tr("serverErrors", "common.projectNotFound"),
           });
         }
+        await assertClientAccess(ctx.db, userId, orgId, project.clientId);
       }
 
       // AI categorization if requested
@@ -1781,6 +1682,12 @@ export const extensionRouter = router({
                 ? eq(projects.organizationId, orgId)
                 : eq(projects.userId, userId),
               eq(projects.status, "active"),
+              await accessibleClientsFilter(
+                ctx.db,
+                userId,
+                orgId,
+                projects.clientId,
+              ),
             ),
             columns: {
               id: true,
@@ -1897,24 +1804,7 @@ export const extensionRouter = router({
       }),
     )
     .query(async ({ ctx, input }) => {
-      // Validate token
-      const tokenRecord = await ctx.db.query.extensionTokens.findFirst({
-        where: activeTokenWhere(input.token),
-      });
-
-      if (!tokenRecord) {
-        throw new TRPCError({
-          code: "UNAUTHORIZED",
-          message: await tr("serverErrors", "ext.invalidToken"),
-        });
-      }
-
-      if (tokenRecord.expiresAt && tokenRecord.expiresAt < new Date()) {
-        throw new TRPCError({
-          code: "UNAUTHORIZED",
-          message: await tr("serverErrors", "ext.tokenExpired"),
-        });
-      }
+      const tokenRecord = await requireExtensionToken(ctx.db, input.token);
 
       const userId = tokenRecord.userId;
       const orgId = await resolveExtensionOrg(
@@ -1930,6 +1820,12 @@ export const extensionRouter = router({
             ? eq(projects.organizationId, orgId)
             : eq(projects.userId, userId),
           eq(projects.status, "active"),
+          await accessibleClientsFilter(
+            ctx.db,
+            userId,
+            orgId,
+            projects.clientId,
+          ),
         ),
         columns: {
           id: true,
@@ -1982,17 +1878,7 @@ export const extensionRouter = router({
       }),
     )
     .query(async ({ ctx, input }) => {
-      // Validate token
-      const tokenRecord = await ctx.db.query.extensionTokens.findFirst({
-        where: activeTokenWhere(input.token),
-      });
-
-      if (!tokenRecord) {
-        throw new TRPCError({
-          code: "UNAUTHORIZED",
-          message: await tr("serverErrors", "ext.invalidToken"),
-        });
-      }
+      const tokenRecord = await requireExtensionToken(ctx.db, input.token);
 
       const userId = tokenRecord.userId;
       const orgId = await resolveExtensionOrg(
@@ -2008,6 +1894,12 @@ export const extensionRouter = router({
             ? eq(projects.organizationId, orgId)
             : eq(projects.userId, userId),
           eq(projects.status, "active"),
+          await accessibleClientsFilter(
+            ctx.db,
+            userId,
+            orgId,
+            projects.clientId,
+          ),
         ),
         columns: {
           id: true,
@@ -2040,44 +1932,17 @@ export const extensionRouter = router({
   // ============================================
 
   // Report idle state from extension
-  reportIdleState: publicProcedure
+  reportIdleState: tokenWriteProcedure
     .input(
       z.object({
-        token: z.string().min(1),
         isIdle: z.boolean(),
         lastActivityAt: z.string().optional(), // ISO timestamp of last activity
       }),
     )
     .mutation(async ({ ctx, input }) => {
-      // Validate token
-      const tokenRecord = await ctx.db.query.extensionTokens.findFirst({
-        where: activeTokenWhere(input.token),
-      });
-
-      if (!tokenRecord) {
-        throw new TRPCError({
-          code: "UNAUTHORIZED",
-          message: await tr("serverErrors", "ext.invalidToken"),
-        });
-      }
-
-      if (tokenRecord.expiresAt && tokenRecord.expiresAt < new Date()) {
-        throw new TRPCError({
-          code: "UNAUTHORIZED",
-          message: await tr("serverErrors", "ext.tokenExpired"),
-        });
-      }
+      const { tokenRecord } = ctx;
 
       const userId = tokenRecord.userId;
-
-      // Update token usage
-      await ctx.db
-        .update(extensionTokens)
-        .set({
-          lastUsedAt: new Date(),
-          usageCount: (tokenRecord.usageCount || 0) + 1,
-        })
-        .where(eq(extensionTokens.id, tokenRecord.id));
 
       // Get existing timer state
       const timerState = await ctx.db.query.timerStates.findFirst({
@@ -2164,17 +2029,7 @@ export const extensionRouter = router({
       }),
     )
     .query(async ({ ctx, input }) => {
-      // Validate token
-      const tokenRecord = await ctx.db.query.extensionTokens.findFirst({
-        where: activeTokenWhere(input.token),
-      });
-
-      if (!tokenRecord) {
-        throw new TRPCError({
-          code: "UNAUTHORIZED",
-          message: await tr("serverErrors", "ext.invalidToken"),
-        });
-      }
+      const tokenRecord = await requireExtensionToken(ctx.db, input.token);
 
       const userId = tokenRecord.userId;
 
@@ -2203,25 +2058,14 @@ export const extensionRouter = router({
     }),
 
   // Update idle threshold setting
-  updateIdleThreshold: publicProcedure
+  updateIdleThreshold: tokenWriteProcedure
     .input(
       z.object({
-        token: z.string().min(1),
         thresholdMinutes: z.number().int().min(1).max(60),
       }),
     )
     .mutation(async ({ ctx, input }) => {
-      // Validate token
-      const tokenRecord = await ctx.db.query.extensionTokens.findFirst({
-        where: activeTokenWhere(input.token),
-      });
-
-      if (!tokenRecord) {
-        throw new TRPCError({
-          code: "UNAUTHORIZED",
-          message: await tr("serverErrors", "ext.invalidToken"),
-        });
-      }
+      const { tokenRecord } = ctx;
 
       const userId = tokenRecord.userId;
 
@@ -2253,34 +2097,16 @@ export const extensionRouter = router({
   // ============================================
 
   // Quick start timer with optional project auto-detection
-  quickStart: publicProcedure
+  quickStart: tokenWriteProcedure
     .input(
       z.object({
-        token: z.string().min(1),
         organizationId: z.string().optional(),
         url: z.string().url().optional(), // Current page URL for auto-detection
         description: z.string().optional(),
       }),
     )
     .mutation(async ({ ctx, input }) => {
-      // Validate token
-      const tokenRecord = await ctx.db.query.extensionTokens.findFirst({
-        where: activeTokenWhere(input.token),
-      });
-
-      if (!tokenRecord) {
-        throw new TRPCError({
-          code: "UNAUTHORIZED",
-          message: await tr("serverErrors", "ext.invalidToken"),
-        });
-      }
-
-      if (tokenRecord.expiresAt && tokenRecord.expiresAt < new Date()) {
-        throw new TRPCError({
-          code: "UNAUTHORIZED",
-          message: await tr("serverErrors", "ext.tokenExpired"),
-        });
-      }
+      const { tokenRecord } = ctx;
 
       const userId = tokenRecord.userId;
       const orgId = await resolveExtensionOrg(
@@ -2288,15 +2114,6 @@ export const extensionRouter = router({
         userId,
         input.organizationId,
       );
-
-      // Update token usage
-      await ctx.db
-        .update(extensionTokens)
-        .set({
-          lastUsedAt: new Date(),
-          usageCount: (tokenRecord.usageCount || 0) + 1,
-        })
-        .where(eq(extensionTokens.id, tokenRecord.id));
 
       // Only ONE running timer per user. quickStart is always a fresh start,
       // so refuse if a timer is already running anywhere (avoids double
@@ -2340,6 +2157,12 @@ export const extensionRouter = router({
               ? eq(projects.organizationId, orgId)
               : eq(projects.userId, userId),
             eq(projects.status, "active"),
+            await accessibleClientsFilter(
+              ctx.db,
+              userId,
+              orgId,
+              projects.clientId,
+            ),
           ),
           columns: {
             id: true,
@@ -2500,10 +2323,9 @@ export const extensionRouter = router({
     }),
 
   // Quick stop timer
-  quickStop: publicProcedure
+  quickStop: tokenWriteProcedure
     .input(
       z.object({
-        token: z.string().min(1),
         organizationId: z.string().optional(),
         saveEntry: z.boolean().default(false), // Whether to create a time entry
         // Extension 2.6.0: stop kun netop denne session (fx notifikationen
@@ -2512,17 +2334,7 @@ export const extensionRouter = router({
       }),
     )
     .mutation(async ({ ctx, input }) => {
-      // Validate token
-      const tokenRecord = await ctx.db.query.extensionTokens.findFirst({
-        where: activeTokenWhere(input.token),
-      });
-
-      if (!tokenRecord) {
-        throw new TRPCError({
-          code: "UNAUTHORIZED",
-          message: await tr("serverErrors", "ext.invalidToken"),
-        });
-      }
+      const { tokenRecord } = ctx;
 
       const userId = tokenRecord.userId;
       const orgId = await resolveExtensionOrg(
@@ -2530,15 +2342,6 @@ export const extensionRouter = router({
         userId,
         input.organizationId,
       );
-
-      // Update token usage
-      await ctx.db
-        .update(extensionTokens)
-        .set({
-          lastUsedAt: new Date(),
-          usageCount: (tokenRecord.usageCount || 0) + 1,
-        })
-        .where(eq(extensionTokens.id, tokenRecord.id));
 
       // Get current timer state
       const timerState = await ctx.db.query.timerStates.findFirst({
@@ -2771,6 +2574,7 @@ export const extensionRouter = router({
                           orgId,
                           clientId: stopClientId,
                           now,
+                          hours,
                         })
                       )?.id
                   : null;
@@ -2936,24 +2740,7 @@ export const extensionRouter = router({
       }),
     )
     .query(async ({ ctx, input }) => {
-      // Validate token
-      const tokenRecord = await ctx.db.query.extensionTokens.findFirst({
-        where: activeTokenWhere(input.token),
-      });
-
-      if (!tokenRecord) {
-        throw new TRPCError({
-          code: "UNAUTHORIZED",
-          message: await tr("serverErrors", "ext.invalidToken"),
-        });
-      }
-
-      if (tokenRecord.expiresAt && tokenRecord.expiresAt < new Date()) {
-        throw new TRPCError({
-          code: "UNAUTHORIZED",
-          message: await tr("serverErrors", "ext.tokenExpired"),
-        });
-      }
+      const tokenRecord = await requireExtensionToken(ctx.db, input.token);
 
       const userId = tokenRecord.userId;
       const orgId = await resolveExtensionOrg(
@@ -3032,24 +2819,7 @@ export const extensionRouter = router({
       }),
     )
     .query(async ({ ctx, input }) => {
-      // Validate token
-      const tokenRecord = await ctx.db.query.extensionTokens.findFirst({
-        where: activeTokenWhere(input.token),
-      });
-
-      if (!tokenRecord) {
-        throw new TRPCError({
-          code: "UNAUTHORIZED",
-          message: await tr("serverErrors", "ext.invalidToken"),
-        });
-      }
-
-      if (tokenRecord.expiresAt && tokenRecord.expiresAt < new Date()) {
-        throw new TRPCError({
-          code: "UNAUTHORIZED",
-          message: await tr("serverErrors", "ext.tokenExpired"),
-        });
-      }
+      const tokenRecord = await requireExtensionToken(ctx.db, input.token);
 
       const userId = tokenRecord.userId;
       const orgId = await resolveExtensionOrg(
@@ -3057,15 +2827,6 @@ export const extensionRouter = router({
         userId,
         input.organizationId,
       );
-
-      // Update token usage
-      await ctx.db
-        .update(extensionTokens)
-        .set({
-          lastUsedAt: new Date(),
-          usageCount: sql`${extensionTokens.usageCount} + 1`,
-        })
-        .where(eq(extensionTokens.id, tokenRecord.id));
 
       // Danske dagsgrænser uanset processens TZ (#649); slutdato inkl. hele
       // dagen, og uden slutdato hele dagens danske dato (ikke "nu", der
@@ -3156,24 +2917,7 @@ export const extensionRouter = router({
       }),
     )
     .query(async ({ ctx, input }) => {
-      // Validate token
-      const tokenRecord = await ctx.db.query.extensionTokens.findFirst({
-        where: activeTokenWhere(input.token),
-      });
-
-      if (!tokenRecord) {
-        throw new TRPCError({
-          code: "UNAUTHORIZED",
-          message: await tr("serverErrors", "ext.invalidToken"),
-        });
-      }
-
-      if (tokenRecord.expiresAt && tokenRecord.expiresAt < new Date()) {
-        throw new TRPCError({
-          code: "UNAUTHORIZED",
-          message: await tr("serverErrors", "ext.tokenExpired"),
-        });
-      }
+      const tokenRecord = await requireExtensionToken(ctx.db, input.token);
 
       const userId = tokenRecord.userId;
       const orgId = await resolveExtensionOrg(
@@ -3181,15 +2925,6 @@ export const extensionRouter = router({
         userId,
         input.organizationId,
       );
-
-      // Update token usage
-      await ctx.db
-        .update(extensionTokens)
-        .set({
-          lastUsedAt: new Date(),
-          usageCount: sql`${extensionTokens.usageCount} + 1`,
-        })
-        .where(eq(extensionTokens.id, tokenRecord.id));
 
       // Get active prepaid packages (exclude expired). Kortet gælder hele
       // udløbsdagen i dansk tid (#736).
@@ -3199,6 +2934,12 @@ export const extensionRouter = router({
           orgId
             ? eq(prepaidPackages.organizationId, orgId)
             : eq(prepaidPackages.userId, userId),
+          await accessibleClientsFilter(
+            ctx.db,
+            userId,
+            orgId,
+            prepaidPackages.clientId,
+          ),
           eq(prepaidPackages.isActive, true),
           // Include packages with no expiry date OR not yet expired
           or(
@@ -3245,11 +2986,10 @@ export const extensionRouter = router({
 
   // Create time entry from extension (e.g., auto-tracked sessions)
   // Supports either projectId OR clientId (at least one required)
-  createTimeEntry: publicProcedure
+  createTimeEntry: tokenWriteProcedure
     .input(
       z
         .object({
-          token: z.string().min(1),
           organizationId: z.string().optional(),
           projectId: z.string().uuid().optional().nullable(),
           clientId: z.string().uuid().optional().nullable(),
@@ -3271,6 +3011,8 @@ export const extensionRouter = router({
           // Server-udstedt timer-session (fase 2-klar): én session ⇒ højst
           // én post. Et gentaget kald returnerer den eksisterende post.
           timerSessionId: z.string().uuid().optional(),
+          // Stoppet posten gemmer (#1340), som time.create
+          stopId: z.string().uuid().optional(),
         })
         .refine(
           (data) => data.projectId || data.clientId || data.description?.trim(),
@@ -3287,24 +3029,7 @@ export const extensionRouter = router({
         rawInput.source === "auto_track" || rawInput.timerSessionId
           ? normalizeTimerEntryInput(rawInput)
           : rawInput;
-      // Validate token
-      const tokenRecord = await ctx.db.query.extensionTokens.findFirst({
-        where: activeTokenWhere(input.token),
-      });
-
-      if (!tokenRecord) {
-        throw new TRPCError({
-          code: "UNAUTHORIZED",
-          message: await tr("serverErrors", "ext.invalidToken"),
-        });
-      }
-
-      if (tokenRecord.expiresAt && tokenRecord.expiresAt < new Date()) {
-        throw new TRPCError({
-          code: "UNAUTHORIZED",
-          message: await tr("serverErrors", "ext.tokenExpired"),
-        });
-      }
+      const { tokenRecord } = ctx;
 
       const userId = tokenRecord.userId;
       const orgId = await resolveExtensionOrg(
@@ -3313,34 +3038,27 @@ export const extensionRouter = router({
         input.organizationId,
       );
 
-      // Update token usage
-      await ctx.db
-        .update(extensionTokens)
-        .set({
-          lastUsedAt: new Date(),
-          usageCount: sql`${extensionTokens.usageCount} + 1`,
-        })
-        .where(eq(extensionTokens.id, tokenRecord.id));
-
-      await enforceExtensionWriteLimit(tokenRecord.id);
-
-      // Ældre poster brugte den rå UUID. Genfind kun callerens egen række.
-      if (input.clientEntryId) {
-        const legacy = await ctx.db.query.timeEntries.findFirst({
-          where: and(
-            eq(timeEntries.clientEntryId, input.clientEntryId),
-            eq(timeEntries.userId, userId),
-          ),
-          columns: { id: true },
-        });
-        if (legacy) return { id: legacy.id, success: true };
-      }
       const clientEntryId = scopeClientEntryId(
         input.clientEntryId,
         userId,
         "extension",
         true,
       );
+      // En gentagelse af et gemt kald svarer med posten, også når ugen siden
+      // er låst. Ældre poster brugte den rå UUID. Kun callerens egen række.
+      if (input.clientEntryId) {
+        const saved = await ctx.db.query.timeEntries.findFirst({
+          where: and(
+            inArray(
+              timeEntries.clientEntryId,
+              [input.clientEntryId, clientEntryId].filter((k) => k !== null),
+            ),
+            eq(timeEntries.userId, userId),
+          ),
+          columns: { id: true },
+        });
+        if (saved) return { id: saved.id, success: true };
+      }
 
       let finalClientId: string | null = input.clientId || null;
 
@@ -3383,12 +3101,25 @@ export const extensionRouter = router({
         }
       }
 
-      // Org-periodelås (#144) — extension-tokenet må ikke omgå låsen
-      await assertPeriodUnlocked(ctx.db, orgId, [input.date]);
-      // Afsluttede perioder (#518) er låst for alle registreringsveje
-      await assertEntriesOutsideClosedPeriods(ctx.db, orgId, userId, [
-        input.date,
-      ]);
+      await assertClientAccess(ctx.db, userId, orgId, finalClientId);
+
+      // Fælles redigeringsguard (#467): periodelås, ugestatus, rullende lås
+      await assertEntryEditable(ctx.db, { orgId, userId, dates: [input.date] });
+      // Arbejdstidsregler (E11, #469). En stoppet timer er et faktum, så den
+      // gemmes altid; kun en manuel post (uden starttid) kan blive afvist.
+      const complianceWarnings = await assertEntryCompliant(ctx.db, {
+        orgId,
+        userId,
+        candidate: {
+          date: input.date,
+          hours: input.hours,
+          startTime: input.startTime,
+          endTime: input.endTime,
+        },
+        neverBlock:
+          !!input.timerSessionId ||
+          (input.source === "auto_track" && !!input.startTime),
+      });
 
       // Klippekort: kortet skal tilhøre samme kunde som posten, ellers ville
       // en registrering kunne tømme en fremmed kundes saldo. Samme kontrakt
@@ -3466,6 +3197,12 @@ export const extensionRouter = router({
         return { id: legacySaved.id, success: true, alreadySaved: true };
       }
       const timerSessionId = ownSession?.id ?? null;
+      await assertStopNotSuperseded(
+        ctx.db,
+        userId,
+        timerSessionId,
+        input.stopId,
+      );
       const { entry: timeEntry, deduction: prepaidDeduction } = await ctx.db
         .transaction(async (tx) => {
           // En afspilning med en kendt clientEntryId er allerede gemt — den
@@ -3503,7 +3240,12 @@ export const extensionRouter = router({
               incomingClientIdRaw: finalClientId,
               incomingClientId: finalClientId,
               assertEditable: (existing) =>
-                assertPeriodUnlocked(tx, orgId, [existing.date]),
+                assertEntryEditable(tx, {
+                  orgId,
+                  userId,
+                  dates: [existing.date],
+                  entries: [existing],
+                }),
             });
             if (merged) {
               mergedSessionEntryId = merged.entry?.id ?? null;
@@ -3671,13 +3413,13 @@ export const extensionRouter = router({
         id: timeEntry.id,
         success: true,
         prepaidDeduction,
+        complianceWarnings,
       };
     }),
 
-  updateTimeEntry: publicProcedure
+  updateTimeEntry: tokenWriteProcedure
     .input(
       z.object({
-        token: z.string().min(1),
         organizationId: z.string().optional(),
         id: z.string().uuid(),
         description: z.string().optional(),
@@ -3690,16 +3432,7 @@ export const extensionRouter = router({
       }),
     )
     .mutation(async ({ ctx, input }) => {
-      const tokenRecord = await ctx.db.query.extensionTokens.findFirst({
-        where: activeTokenWhere(input.token),
-      });
-
-      if (!tokenRecord) {
-        throw new TRPCError({
-          code: "UNAUTHORIZED",
-          message: await tr("serverErrors", "ext.invalidToken"),
-        });
-      }
+      const { tokenRecord } = ctx;
 
       const userId = tokenRecord.userId;
       const orgId = await resolveExtensionOrg(
@@ -3707,14 +3440,6 @@ export const extensionRouter = router({
         userId,
         input.organizationId,
       );
-
-      await ctx.db
-        .update(extensionTokens)
-        .set({
-          lastUsedAt: new Date(),
-          usageCount: sql`${extensionTokens.usageCount} + 1`,
-        })
-        .where(eq(extensionTokens.id, tokenRecord.id));
 
       const ownershipFilter = and(
         eq(timeEntries.userId, userId),
@@ -3744,18 +3469,42 @@ export const extensionRouter = router({
       });
       if (isBilledLocked(existing)) return { success: true };
 
-      // Org-periodelås (#144): både gammel og ny dato
-      await assertPeriodUnlocked(ctx.db, orgId, [existing.date, input.date]);
-      await assertEntriesOutsideClosedPeriods(ctx.db, orgId, userId, [
-        existing.date,
-        input.date,
-      ]);
+      // Fælles redigeringsguard (#467): både gammel og ny dato
+      await assertEntryEditable(ctx.db, {
+        orgId,
+        userId,
+        dates: [existing.date, input.date],
+        entries: [existing],
+      });
+      // Arbejdstidsregler (E11, #469) — den gamle post regnes ikke med
+      const complianceWarnings = await assertEntryCompliant(ctx.db, {
+        orgId,
+        userId,
+        candidate: {
+          date: input.date,
+          hours: input.hours,
+          startTime: input.startTime || existing.startTime,
+          endTime: input.endTime || existing.endTime,
+        },
+        excludeEntryIds: [existing.id],
+      });
 
       const updateData: Record<string, unknown> = {
         hours: input.hours.toString(),
         date: entryDateFromStr(input.date),
         updatedAt: new Date(),
       };
+
+      // Som time.update: nye timer på en afgjort post skal godkendes igen
+      if (
+        (existing.approvalStatus === "approved" ||
+          existing.approvalStatus === "rejected") &&
+        Number(existing.hours) !== input.hours
+      ) {
+        updateData.approvalStatus = "pending";
+        updateData.approvedAt = null;
+        updateData.approvedBy = null;
+      }
 
       if (input.description !== undefined)
         updateData.description = input.description;
@@ -3783,6 +3532,9 @@ export const extensionRouter = router({
           });
         }
         newProjectClientId = project.clientId ?? null;
+        if (input.projectId !== existing.projectId) {
+          await assertClientAccess(ctx.db, userId, orgId, newProjectClientId);
+        }
       }
       if (input.clientId) {
         const client = await ctx.db.query.clients.findFirst({
@@ -3799,6 +3551,9 @@ export const extensionRouter = router({
             code: "NOT_FOUND",
             message: await tr("serverErrors", "common.clientNotFound"),
           });
+        }
+        if (input.clientId !== existing.clientId) {
+          await assertClientAccess(ctx.db, userId, orgId, input.clientId);
         }
       }
 
@@ -3836,35 +3591,29 @@ export const extensionRouter = router({
           newHours: input.hours,
         });
 
-        await tx
+        const [updated] = await tx
           .update(timeEntries)
           .set({ ...updateData, ...(patch ?? {}) })
-          .where(and(eq(timeEntries.id, input.id), ownershipFilter));
+          .where(and(eq(timeEntries.id, input.id), ownershipFilter))
+          .returning();
+        await logTimeEntryUpdates(tx, { orgId, actorId: userId }, [
+          { before: existing, after: updated },
+        ]);
       });
       void publishDataChanged(userId, orgId, TIME_ENTRY_DOMAINS);
 
-      return { success: true };
+      return { success: true, complianceWarnings };
     }),
 
-  deleteTimeEntry: publicProcedure
+  deleteTimeEntry: tokenWriteProcedure
     .input(
       z.object({
-        token: z.string().min(1),
         organizationId: z.string().optional(),
         id: z.string().uuid(),
       }),
     )
     .mutation(async ({ ctx, input }) => {
-      const tokenRecord = await ctx.db.query.extensionTokens.findFirst({
-        where: activeTokenWhere(input.token),
-      });
-
-      if (!tokenRecord) {
-        throw new TRPCError({
-          code: "UNAUTHORIZED",
-          message: await tr("serverErrors", "ext.invalidToken"),
-        });
-      }
+      const { tokenRecord } = ctx;
 
       const userId = tokenRecord.userId;
       const orgId = await resolveExtensionOrg(
@@ -3872,14 +3621,6 @@ export const extensionRouter = router({
         userId,
         input.organizationId,
       );
-
-      await ctx.db
-        .update(extensionTokens)
-        .set({
-          lastUsedAt: new Date(),
-          usageCount: sql`${extensionTokens.usageCount} + 1`,
-        })
-        .where(eq(extensionTokens.id, tokenRecord.id));
 
       const ownershipFilter = and(
         eq(timeEntries.userId, userId),
@@ -3901,11 +3642,13 @@ export const extensionRouter = router({
       // Fakturerede poster kan ikke slettes (#702)
       assertEntryNotBilled(existing);
 
-      // Org-periodelås (#144)
-      await assertPeriodUnlocked(ctx.db, orgId, [existing.date]);
-      await assertEntriesOutsideClosedPeriods(ctx.db, orgId, userId, [
-        existing.date,
-      ]);
+      // Fælles redigeringsguard (#467)
+      await assertEntryEditable(ctx.db, {
+        orgId,
+        userId,
+        dates: [existing.date],
+        entries: [existing],
+      });
 
       // Som time.delete (A1 P1-2): giv kortet timerne tilbage og ryd
       // usage-/skabelon-rækker først — begge FK'er har ingen ON DELETE i
@@ -3918,6 +3661,7 @@ export const extensionRouter = router({
         await tx
           .delete(timeEntries)
           .where(and(eq(timeEntries.id, input.id), ownershipFilter));
+        await logTimeEntryDeletions(tx, { orgId, actorId: userId }, [existing]);
       });
 
       // Samme sletning fra browserens stopknap: skrivebordsenheden skal høre

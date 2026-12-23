@@ -1,3 +1,1 @@
-import type { RouterOutputs } from "@/lib/trpc/routers";
-
-export type ReportData = RouterOutputs["reports"]["getReportData"];
+export type { ReportPreviewData as ReportData } from "@/hooks/useReportPreview";

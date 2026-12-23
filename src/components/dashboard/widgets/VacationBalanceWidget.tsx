@@ -1,6 +1,6 @@
 import { Palmtree } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { toLocalDateStr } from "@/lib/format";
+import { formatDecimalHours, toLocalDateStr } from "@/lib/format";
 import { trpc } from "@/providers/trpc-provider";
 
 export function VacationBalanceWidget() {
@@ -35,9 +35,9 @@ export function VacationBalanceWidget() {
               : "text-gray-900 dark:text-white"
           }`}
         >
-          {isLoading ? "–" : `${remaining.toFixed(1)}`}
+          {isLoading ? "–" : formatDecimalHours(remaining, { decimals: 1 })}
         </p>
-        <p className="text-xs text-gray-500 dark:text-gray-500">
+        <p className="text-xs text-tt-graa">
           {label ? t("daysLeftIn", { label }) : t("daysLeft")}
         </p>
       </div>

@@ -1,11 +1,19 @@
-import { and, desc, eq, gte } from "drizzle-orm";
+import { and, desc, eq, gte, notInArray, or } from "drizzle-orm";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import { z } from "zod";
+import type { db as dbType } from "@/lib/db";
 import type * as schema from "@/lib/db/schema";
 import { activityLogs } from "@/lib/db/schema";
 import { toLocalDateStr } from "@/lib/format";
+import {
+  accessSatisfies,
+  type PermissionModuleKey,
+  resolveModuleAccess,
+} from "@/lib/permissions/role-access";
+import { canViewAllOrgTime } from "@/lib/permissions/server";
 import { dateUpperBound } from "@/lib/time/date-bounds";
 import { protectedProcedure, router } from "../trpc";
+import { getAccessibleClientIds } from "./clientAccess";
 
 // Type for change tracking
 export interface FieldChange {
@@ -82,6 +90,51 @@ export function detectChanges(
   return changes;
 }
 
+const ENTITY_MODULES: Record<string, PermissionModuleKey> = {
+  client: "clients",
+  project: "projects",
+  invoice: "invoices",
+  klippekort: "klippekort",
+  prepaid_package: "klippekort",
+  task: "tasks",
+};
+
+/**
+ * Loggen indeholder før- og efterværdier (satser, kontaktoplysninger), så den
+ * følger samme adgang som selve listerne: ingen moduler med "none", kollegers
+ * tid kun med indsigt i holdets tid, og med begrænset kundeadgang kun egne
+ * handlinger (en logrække kender ikke sin kunde).
+ */
+async function activityScope(
+  db: typeof dbType,
+  userId: string,
+  orgId: string | null,
+) {
+  if (!orgId) return eq(activityLogs.userId, userId);
+  const org = eq(activityLogs.organizationId, orgId);
+  const hidden: string[] = [];
+  for (const [entityType, module] of Object.entries(ENTITY_MODULES)) {
+    const level = await resolveModuleAccess(db, userId, orgId, module);
+    if (!accessSatisfies(level, "read")) hidden.push(entityType);
+  }
+  const own = eq(activityLogs.userId, userId);
+  const accessible = await getAccessibleClientIds(db, userId, orgId);
+  return and(
+    org,
+    hidden.length > 0 ? notInArray(activityLogs.entityType, hidden) : undefined,
+    accessible !== null ? own : undefined,
+    (await canViewAllOrgTime(db, orgId, userId))
+      ? undefined
+      : or(
+          notInArray(activityLogs.entityType, [
+            "time_entry",
+            "time_approval_request",
+          ]),
+          own,
+        ),
+  );
+}
+
 export const activityRouter = router({
   // Get recent activity
   list: protectedProcedure
@@ -99,11 +152,7 @@ export const activityRouter = router({
     )
     .query(async ({ ctx, input }) => {
       const userId = ctx.session.user.id;
-      const conditions = [
-        ctx.orgId
-          ? eq(activityLogs.organizationId, ctx.orgId)
-          : eq(activityLogs.userId, userId),
-      ];
+      const conditions = [await activityScope(ctx.db, userId, ctx.orgId)];
 
       if (input?.entityType) {
         conditions.push(eq(activityLogs.entityType, input.entityType));
@@ -147,9 +196,7 @@ export const activityRouter = router({
 
       const logs = await ctx.db.query.activityLogs.findMany({
         where: and(
-          ctx.orgId
-            ? eq(activityLogs.organizationId, ctx.orgId)
-            : eq(activityLogs.userId, userId),
+          await activityScope(ctx.db, userId, ctx.orgId),
           eq(activityLogs.entityType, input.entityType),
           eq(activityLogs.entityId, input.entityId),
         ),
@@ -177,9 +224,7 @@ export const activityRouter = router({
 
       const logs = await ctx.db.query.activityLogs.findMany({
         where: and(
-          ctx.orgId
-            ? eq(activityLogs.organizationId, ctx.orgId)
-            : eq(activityLogs.userId, userId),
+          await activityScope(ctx.db, userId, ctx.orgId),
           gte(activityLogs.createdAt, startDate),
         ),
         orderBy: [desc(activityLogs.createdAt)],

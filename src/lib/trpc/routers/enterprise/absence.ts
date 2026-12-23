@@ -81,10 +81,14 @@ type AbsenceCtx = ScopeCtx & {
 };
 
 /**
- * Authorize an absence approval/rejection. Admins and owners may act on anyone
- * in the org; a manager may only act on employees in their scope (afdelinger
- * som lead/deputy ∪ direkte reports, se src/lib/enterprise/scope.ts).
- * orgManagerProcedure already gated out plain members and hr.
+ * Må kalderen håndtere denne medarbejders fravær? hr, admin og owner: alle i
+ * org'en. manager: egne medarbejdere (afdelinger som lead/deputy ∪ direkte
+ * reports, se src/lib/enterprise/scope.ts). member: kun sig selv. Godkend/afvis
+ * er desuden gated med orgManagerProcedure, som afviser hr.
+ *
+ * Forudsætter, at targetUserId kommer fra en række, der allerede er org-tjekket
+ * (også et fjernet medlems anmodninger skal kunne behandles). Kommer id'et fra
+ * klienten, så brug assertCanManageEmployee.
  */
 async function assertCanManageAbsenceOf(
   ctx: AbsenceCtx,
@@ -97,6 +101,31 @@ async function assertCanManageAbsenceOf(
     targetUserId,
     await tr("serverErrors", "enterprise.absence.ownEmployeesOnly"),
   );
+}
+
+/**
+ * Som assertCanManageAbsenceOf, men for et userId fra klienten: "hele org'en"
+ * er kun denne org, så der skal være en medarbejderprofil i den.
+ */
+async function assertCanManageEmployee(
+  ctx: AbsenceCtx,
+  targetUserId: string,
+): Promise<void> {
+  await assertCanManageAbsenceOf(ctx, targetUserId);
+  if (!roleSeesWholeOrg(ctx.orgRole)) return;
+  const profile = await ctx.db.query.employeeProfiles.findFirst({
+    where: and(
+      eq(employeeProfiles.userId, targetUserId),
+      eq(employeeProfiles.organizationId, ctx.orgId),
+    ),
+    columns: { id: true },
+  });
+  if (!profile) {
+    throw new TRPCError({
+      code: "NOT_FOUND",
+      message: await tr("serverErrors", "enterprise.team.employeeNotInOrg"),
+    });
+  }
 }
 
 /**
@@ -563,7 +592,7 @@ export const enterpriseAbsenceRouter = router({
         halfDayEnd: z.boolean().default(false),
         note: z.string().optional(),
         // Registrér på vegne af en medarbejder (leder for egne referencer,
-        // admin/owner for alle). Udeladt = egen anmodning.
+        // hr/admin/owner for alle). Udeladt = egen anmodning.
         userId: z.string().optional(),
         // Delvis fravær: timer pr. dag → totalDays = dage × timer/dagsnorm
         hoursPerDay: z.number().min(0.25).max(24).optional(),
@@ -584,7 +613,7 @@ export const enterpriseAbsenceRouter = router({
             ),
           });
         }
-        await assertCanManageAbsenceOf(ctx, userId);
+        await assertCanManageEmployee(ctx, userId);
       }
 
       if (input.endDate && input.endDate < input.startDate) {
@@ -985,7 +1014,7 @@ export const enterpriseAbsenceRouter = router({
   /**
    * reportWell — raskmelding (#460): luk en åben periode med sidste
    * fraværsdag og genberegn dage/saldo/flex. Medarbejderen selv, dennes leder
-   * eller admin/owner.
+   * eller hr/admin/owner.
    */
   reportWell: organizationProcedure
     .input(
@@ -1332,35 +1361,61 @@ export const enterpriseAbsenceRouter = router({
       }
 
       // SECURITY: en ny fraværstype skal tilhøre org'en (som i createRequest)
+      let absenceType = existing.absenceType;
       if (
         input.absenceTypeId &&
         input.absenceTypeId !== existing.absenceTypeId
       ) {
-        const absenceType = await ctx.db.query.absenceTypes.findFirst({
+        const newType = await ctx.db.query.absenceTypes.findFirst({
           where: eq(absenceTypes.id, input.absenceTypeId),
         });
         if (
-          !absenceType ||
-          absenceType.organizationId !== ctx.orgId ||
-          absenceType.isArchived
+          !newType ||
+          newType.organizationId !== ctx.orgId ||
+          newType.isArchived
         ) {
           throw new TRPCError({
             code: "NOT_FOUND",
             message: await tr("serverErrors", "enterprise.absenceTypeNotFound"),
           });
         }
+        absenceType = newType;
       }
 
       // If dates changed, recalculate working days. Åben periode (endDate
       // NULL) beregnes til og med i dag som i createRequest.
       const startDate = input.startDate ?? existing.startDate;
+      const requestedEnd = input.endDate ?? existing.endDate;
+      if (requestedEnd && requestedEnd < startDate) {
+        throw new TRPCError({
+          code: "BAD_REQUEST",
+          message: await tr(
+            "serverErrors",
+            "enterprise.absence.endBeforeStart",
+          ),
+        });
+      }
+      if (!requestedEnd && !allowsOpenPeriod(absenceType.category)) {
+        throw new TRPCError({
+          code: "BAD_REQUEST",
+          message: await tr(
+            "serverErrors",
+            "enterprise.absence.endDateRequired",
+            { type: absenceType.name },
+          ),
+        });
+      }
       const endDate = effectiveEndDate(
         startDate,
-        input.endDate ?? existing.endDate,
+        requestedEnd,
         copenhagenToday(),
       );
-      const halfDayStart = input.halfDayStart ?? existing.halfDayStart;
-      const halfDayEnd = input.halfDayEnd ?? existing.halfDayEnd;
+      // Delvis fravær i timer udelukker halve dage (som i createRequest)
+      const hoursPerDay = Number(existing.hoursPerDay ?? 0);
+      const halfDayStart =
+        hoursPerDay > 0 ? false : (input.halfDayStart ?? existing.halfDayStart);
+      const halfDayEnd =
+        hoursPerDay > 0 ? false : (input.halfDayEnd ?? existing.halfDayEnd);
 
       // Get employee working days
       const profile = await ctx.db.query.employeeProfiles.findFirst({
@@ -1369,6 +1424,19 @@ export const enterpriseAbsenceRouter = router({
           eq(employeeProfiles.organizationId, ctx.orgId),
         ),
       });
+      // Ansættelseshistorik (#465): vilkårene ved fraværets start
+      const employment = profile
+        ? ((await effectiveProfileAt(ctx.db, {
+            userId: ctx.session.user.id,
+            orgId: ctx.orgId,
+            profile,
+            date: startDate,
+          })) ?? profile)
+        : null;
+      const dailyNorm = calculateDailyNorm(
+        employment ?? { weeklyHours: 37, workingDays: null },
+        await loadOrgWorkSettings(ctx.db, ctx.orgId),
+      );
 
       // Get holidays
       // Fridagskalenderen (#526) — helligdage trækker ikke fra ferien
@@ -1382,27 +1450,137 @@ export const enterpriseAbsenceRouter = router({
         .filter((h) => !h.isHalfDay)
         .map((h) => h.date);
 
-      const totalDays = countWorkingDays(
+      const workingDaysCount = countWorkingDays(
         startDate,
         endDate,
-        profile?.workingDays ?? ["1", "2", "3", "4", "5"],
+        employment?.workingDays ?? ["1", "2", "3", "4", "5"],
         holidayDates,
         halfDayStart ? "morning" : "full",
         halfDayEnd ? "afternoon" : "full",
         orgHolidays.filter((h) => h.isHalfDay).map((h) => h.date),
+        hoursPerDay > 0 ? (dailyNorm > 0 ? hoursPerDay / dailyNorm : 0) : 1,
       );
+      const totalDays =
+        hoursPerDay > 0
+          ? roundToQuarterDay(workingDaysCount)
+          : workingDaysCount;
 
       const { id, ...updateData } = input;
       const updated = await ctx.db.transaction(async (tx) => {
+        // Samme saldo-, årslofts- og overlap-tjek som createRequest: ellers kan
+        // en godkendt dag udvides til tre uger, der kun trækker én feriedag.
+        let deductedDays: number | null = null;
+        if (absenceType.deductsVacation) {
+          const factor = vacationDeductionFactor(
+            await getVacationOrgSettings(tx, ctx.orgId),
+            Number(employment?.weeklyHours ?? 37),
+          );
+          deductedDays = applyConversionFactor(totalDays, factor);
+          const pool = toVacationPool(absenceType.vacationPool);
+          const balance = await lockVacationBalance(
+            tx,
+            existing.userId,
+            ctx.orgId,
+            startDate,
+          );
+          const overdraft = await getVacationOverdraft(tx, ctx.orgId);
+          const remaining = remainingInPool(balance, pool);
+          if (
+            !evaluateVacationGuard(remaining, deductedDays, overdraft).allowed
+          ) {
+            throw new TRPCError({
+              code: "BAD_REQUEST",
+              message: vacationGuardMessage(
+                pool,
+                remaining,
+                deductedDays,
+                overdraft,
+              ),
+            });
+          }
+        }
+
+        if (absenceType.annualCapDays != null) {
+          const capYear = Number(startDate.slice(0, 4));
+          const [used] = await tx
+            .select({
+              days: sql<string>`COALESCE(SUM(${absenceRequests.totalDays}::numeric), 0)`,
+            })
+            .from(absenceRequests)
+            .where(
+              and(
+                eq(absenceRequests.userId, existing.userId),
+                eq(absenceRequests.organizationId, ctx.orgId),
+                eq(absenceRequests.absenceTypeId, absenceType.id),
+                not(eq(absenceRequests.id, id)),
+                inArray(absenceRequests.status, ["pending", "approved"]),
+                gte(absenceRequests.startDate, `${capYear}-01-01`),
+                lte(absenceRequests.startDate, `${capYear}-12-31`),
+              ),
+            );
+          const cap = evaluateAnnualCap({
+            capDays: Number(absenceType.annualCapDays),
+            usedDays: Number(used?.days ?? 0),
+            requestedDays: totalDays,
+          });
+          if (!cap.allowed) {
+            throw new TRPCError({
+              code: "BAD_REQUEST",
+              message: annualCapMessage({
+                typeName: absenceType.name,
+                capDays: Number(absenceType.annualCapDays),
+                remaining: cap.remaining ?? 0,
+                year: capYear,
+              }),
+            });
+          }
+        }
+
+        const overlapping = await tx.query.absenceRequests.findFirst({
+          where: and(
+            eq(absenceRequests.userId, existing.userId),
+            eq(absenceRequests.organizationId, ctx.orgId),
+            not(eq(absenceRequests.id, id)),
+            not(inArray(absenceRequests.status, ["cancelled", "rejected"])),
+            lte(absenceRequests.startDate, endDate),
+            or(
+              isNull(absenceRequests.endDate),
+              gte(absenceRequests.endDate, startDate),
+            ),
+          ),
+          columns: { id: true },
+        });
+        if (overlapping) {
+          throw new TRPCError({
+            code: "BAD_REQUEST",
+            message: await tr("serverErrors", "enterprise.absence.overlapOwn"),
+          });
+        }
+
+        // Prædikat på status: lederen kan have godkendt, siden den blev læst
         const [row] = await tx
           .update(absenceRequests)
           .set({
             ...updateData,
+            halfDayStart,
+            halfDayEnd,
             totalDays: String(totalDays),
+            deductedDays: deductedDays !== null ? String(deductedDays) : null,
             updatedAt: new Date(),
           })
-          .where(eq(absenceRequests.id, id))
+          .where(
+            and(
+              eq(absenceRequests.id, id),
+              eq(absenceRequests.status, "pending"),
+            ),
+          )
           .returning();
+        if (!row) {
+          throw new TRPCError({
+            code: "CONFLICT",
+            message: await tr("serverErrors", "enterprise.handledElsewhere"),
+          });
+        }
 
         const AUDIT_FIELDS = [
           "absenceTypeId",
@@ -1713,7 +1891,7 @@ export const enterpriseAbsenceRouter = router({
     .query(async ({ ctx, input }) => {
       const userId = input?.userId ?? ctx.session.user.id;
       if (userId !== ctx.session.user.id) {
-        await assertCanManageAbsenceOf(ctx, userId);
+        await assertCanManageEmployee(ctx, userId);
       }
       const settings = await getVacationOrgSettings(ctx.db, ctx.orgId);
       // Sørg for at indeværende ferieår altid har en række (#435)
@@ -1773,7 +1951,7 @@ export const enterpriseAbsenceRouter = router({
     .query(async ({ ctx, input }) => {
       const userId = input?.userId ?? ctx.session.user.id;
       if (userId !== ctx.session.user.id) {
-        await assertCanManageAbsenceOf(ctx, userId);
+        await assertCanManageEmployee(ctx, userId);
       }
       const rows = await ctx.db.query.vacationLedger.findMany({
         where: and(

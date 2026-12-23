@@ -18,7 +18,8 @@ type ErrorType = "network" | "server" | "notFound" | "permission" | "unknown";
 interface ErrorStateProps {
   title?: string;
   message?: string;
-  error?: Error | null;
+  // tRPC-fejl er ikke en Error i typerne, men har samme besked
+  error?: { message: string; stack?: string } | null;
   errorType?: ErrorType;
   onRetry?: () => void;
   isRetrying?: boolean;
@@ -36,7 +37,7 @@ const errorConfig: Record<ErrorType, { icon: typeof AlertTriangle }> = {
 };
 
 // Detect error type from error object
-function detectErrorType(error?: Error | null): ErrorType {
+function detectErrorType(error?: { message: string } | null): ErrorType {
   if (!error) return "unknown";
 
   // tRPC-fejl: status fra serveren og netværksfejl via cause, da beskeden
@@ -122,6 +123,7 @@ export function ErrorState({
   if (compact) {
     return (
       <div
+        role="alert"
         className={`flex items-center gap-3 rounded-lg border border-red-200 dark:border-red-800 bg-red-50 dark:bg-red-900/20 p-3 ${className}`}
       >
         <Icon className="h-5 w-5 shrink-0 text-red-600 dark:text-red-400" />
@@ -129,7 +131,7 @@ export function ErrorState({
           <p className="text-sm font-medium text-red-800 dark:text-red-200">
             {displayTitle}
           </p>
-          <p className="text-xs text-red-600 dark:text-red-400 truncate">
+          <p className="text-xs text-red-700 dark:text-red-300">
             {displayMessage}
           </p>
         </div>
@@ -138,11 +140,13 @@ export function ErrorState({
             type="button"
             onClick={onRetry}
             disabled={isRetrying}
-            className="shrink-0 rounded-md bg-red-100 dark:bg-red-800 p-1.5 text-red-700 dark:text-red-300 hover:bg-red-200 dark:hover:bg-red-700 disabled:opacity-50 transition-colors"
+            className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-lg border border-red-300 px-3 text-sm font-medium text-red-800 transition-colors hover:bg-red-100 disabled:opacity-50 sm:min-h-8 dark:border-red-700 dark:text-red-200 dark:hover:bg-red-900/40"
           >
             <RefreshCw
               className={`h-4 w-4 ${isRetrying ? "animate-spin" : ""}`}
+              aria-hidden="true"
             />
+            {isRetrying ? t("retrying") : t("retry")}
           </button>
         )}
       </div>
@@ -151,6 +155,7 @@ export function ErrorState({
 
   return (
     <div
+      role="alert"
       className={`flex flex-col items-center justify-center rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 p-8 text-center ${className}`}
     >
       <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-red-100 dark:bg-red-900/30">

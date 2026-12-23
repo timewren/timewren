@@ -38,6 +38,9 @@ services:
         generateValue: true
       - key: MIGRATE_ON_START
         value: "1"
+      # A failed migration fails the deploy instead of starting a broken app.
+      - key: MIGRATION_FAILURE
+        value: stop
       - key: STORAGE_DRIVER
         value: local
       - key: STORAGE_LOCAL_PATH

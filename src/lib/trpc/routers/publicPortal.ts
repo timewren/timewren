@@ -1,7 +1,7 @@
 import crypto from "node:crypto";
 import { TRPCError } from "@trpc/server";
 import bcrypt from "bcryptjs";
-import { and, desc, eq, gte, inArray, isNull, or } from "drizzle-orm";
+import { and, desc, eq, gt, gte, inArray, isNull, or } from "drizzle-orm";
 import { z } from "zod";
 import { st, tr } from "@/i18n/server-text";
 import { getAppUrl } from "@/lib/config";
@@ -11,6 +11,7 @@ import {
   clients,
   companyProfiles,
   invoices,
+  jobTimesheets,
   portalActivityLogs,
   portalBranding,
   prepaidPackages,
@@ -24,6 +25,8 @@ import {
 import { demoCurrencyForEmail } from "@/lib/demo/demo-mode";
 import { toLocalDateStr } from "@/lib/format";
 import { isUnbilledEntry } from "@/lib/invoicing/unbilled";
+import { signatureSchema, signerNameSchema } from "@/lib/jobs/signature";
+import { publicTimesheetSnapshot } from "@/lib/jobs/timesheet-snapshot";
 import { hashToken, tokenLookup } from "@/lib/security/token-hash";
 import { trackEvent } from "@/lib/telemetry/track";
 import { dateUpperBound } from "@/lib/time/date-bounds";
@@ -50,22 +53,46 @@ async function notifyFreelancerOfRenewalRequest(
   if (!freelancer?.email) return;
   const { mailT } = await import("@/lib/email/locale");
   const { resolveMailBrand } = await import("@/lib/email/mail-brand");
+  const { renderEmail } = await import("@/lib/email/render-email");
+  const { MessageEmail } = await import("@/components/email/MessageEmail");
+  const { createElement } = await import("react");
   const mb = await resolveMailBrand({ userId: freelancerId });
   const t = mailT("emailsBilling", freelancer.locale, mb?.key);
   const response = await resend.emails.send({
     from: mb?.from ?? DEFAULT_FROM_EMAIL,
     to: freelancer.email,
     subject: t("renewalRequest.subject", { name: packageName }),
-    text: t("renewalRequest.body", {
-      name: freelancer.name,
-      package: packageName,
-      url: `${mb?.appUrl ?? getAppUrl()}/dashboard/klippekort`,
-    }),
+    ...(await renderEmail(
+      createElement(MessageEmail, {
+        mailBrand: mb,
+        locale: freelancer.locale ?? undefined,
+        kicker: t("prepaid.kicker"),
+        heading: t("renewalRequest.subject", { name: packageName }),
+        message: t("renewalRequest.body", {
+          name: freelancer.name,
+          package: packageName,
+        }),
+        cta: {
+          label: t("prepaid.renewButton"),
+          url: `${mb?.appUrl ?? getAppUrl()}/dashboard/klippekort`,
+        },
+      }),
+    )),
   });
   if (response.error) {
     console.error("[Portal] renewal-besked afvist:", response.error);
   }
 }
+
+/** De projektfelter, kunden må se. Satser og budgetter er freelancerens egne. */
+const PORTAL_PROJECT_COLUMNS = {
+  id: true,
+  name: true,
+  description: true,
+  status: true,
+  startDate: true,
+  endDate: true,
+} as const;
 
 // Generate session token
 function generateSessionToken(): string {
@@ -139,7 +166,12 @@ export const publicPortalRouter = router({
 
       // Create session
       const sessionToken = generateSessionToken();
-      const expiresAt = new Date(Date.now() + SESSION_DURATION_MS);
+      const maxExpiry = new Date(Date.now() + SESSION_DURATION_MS);
+      // Sessionen lever aldrig længere end linket.
+      const expiresAt =
+        access.tokenExpiresAt && access.tokenExpiresAt < maxExpiry
+          ? access.tokenExpiresAt
+          : maxExpiry;
 
       // Kun hashen gemmes (#713); klienten får tokenet i svaret.
       await ctx.db.insert(clientPortalSessions).values({
@@ -477,6 +509,7 @@ export const publicPortalRouter = router({
             ? eq(projects.organizationId, access.organizationId)
             : eq(projects.userId, access.freelancerId),
         ),
+        columns: PORTAL_PROJECT_COLUMNS,
         orderBy: [desc(projects.updatedAt)],
       });
 
@@ -514,6 +547,7 @@ export const publicPortalRouter = router({
             ? eq(projects.organizationId, access.organizationId)
             : eq(projects.userId, access.freelancerId),
         ),
+        columns: PORTAL_PROJECT_COLUMNS,
       });
 
       if (!project) {
@@ -601,7 +635,7 @@ export const publicPortalRouter = router({
     .query(async ({ ctx, input }) => {
       const access = await validateAccess(ctx.db, input);
       if (!access?.canViewPrepaid) {
-        throw forbidden(await tr("serverErrors", "portal.noPrepaidAccess"));
+        throw await noPrepaidAccess(access);
       }
 
       // SECURITY: Include userId check to prevent IDOR.
@@ -682,7 +716,7 @@ export const publicPortalRouter = router({
     .mutation(async ({ ctx, input }) => {
       const access = await validateAccess(ctx.db, input);
       if (!access?.canViewPrepaid) {
-        throw forbidden(await tr("serverErrors", "portal.noPrepaidAccess"));
+        throw await noPrepaidAccess(access);
       }
 
       // Rate-limit pr. portal-adgang (misbrugsværn på offentlig flade)
@@ -776,7 +810,7 @@ export const publicPortalRouter = router({
     .query(async ({ ctx, input }) => {
       const access = await validateAccess(ctx.db, input);
       if (!access?.canViewPrepaid) {
-        throw forbidden(await tr("serverErrors", "portal.noPrepaidAccess"));
+        throw await noPrepaidAccess(access);
       }
 
       // Pakken skal tilhøre portalens klient (IDOR-guard)
@@ -1088,7 +1122,7 @@ export const publicPortalRouter = router({
     )
     .query(async ({ ctx, input }) => {
       const access = await validateAccess(ctx.db, input);
-      if (!access) {
+      if (!access?.canViewTimeEntries && !access?.canApproveTime) {
         throw forbidden(await tr("serverErrors", "portal.noAccess"));
       }
 
@@ -1102,6 +1136,15 @@ export const publicPortalRouter = router({
             : eq(timeApprovalRequests.userId, access.freelancerId),
           eq(timeApprovalRequests.status, "pending"),
         ),
+        columns: {
+          id: true,
+          type: true,
+          periodStart: true,
+          periodEnd: true,
+          status: true,
+          entryIds: true,
+          createdAt: true,
+        },
         orderBy: [desc(timeApprovalRequests.createdAt)],
       });
 
@@ -1124,8 +1167,8 @@ export const publicPortalRouter = router({
             })
           : [];
 
-      const result = requests.map((request) => {
-        const entryIds = new Set(request.entryIds ?? []);
+      const result = requests.map(({ entryIds: ids, ...request }) => {
+        const entryIds = new Set(ids ?? []);
         return {
           ...request,
           entries: allEntries
@@ -1299,7 +1342,116 @@ export const publicPortalRouter = router({
 
       return { success: true };
     }),
+
+  /**
+   * Timeseddel via link (håndværk): kunden ser det fastfrosne indhold og kan
+   * skrive under uden login. Linket er et engangstoken (kun hashen gemmes,
+   * jobs.timesheets.createLink) og holder til tokenExpiresAt; efter
+   * underskrift vises sedlen stadig som godkendt, men kan ikke underskrives igen.
+   */
+  getJobTimesheet: publicProcedure
+    .input(z.object({ token: z.string().min(20).max(200) }))
+    .query(async ({ ctx, input }) => {
+      const clientIp = ctx.headers ? getClientIp(ctx.headers) : "unknown";
+      await rateLimiter.checkOrThrow(
+        ipRateLimitKey(clientIp, "portal.jobTimesheet"),
+        "jobTimesheetLink",
+      );
+      const sheet = await findJobTimesheetByToken(ctx.db, input.token);
+      if (!sheet) {
+        throw notFound(await tr("serverErrors", "jobs.timesheetLinkInvalid"));
+      }
+      return {
+        status: sheet.status,
+        periodStart: sheet.periodStart,
+        periodEnd: sheet.periodEnd,
+        snapshot: publicTimesheetSnapshot(sheet.snapshot),
+        signerName: sheet.signerName,
+        signedAt: sheet.signedAt,
+      };
+    }),
+
+  signJobTimesheet: publicProcedure
+    .input(
+      z.object({
+        token: z.string().min(20).max(200),
+        signerName: signerNameSchema,
+        signature: signatureSchema,
+      }),
+    )
+    .mutation(async ({ ctx, input }) => {
+      const clientIp = ctx.headers ? getClientIp(ctx.headers) : "unknown";
+      await rateLimiter.checkOrThrow(
+        ipRateLimitKey(clientIp, "portal.jobTimesheet"),
+        "jobTimesheetLink",
+      );
+      const sheet = await findJobTimesheetByToken(ctx.db, input.token);
+      if (!sheet) {
+        throw notFound(await tr("serverErrors", "jobs.timesheetLinkInvalid"));
+      }
+      const [row] = await ctx.db
+        .update(jobTimesheets)
+        .set({
+          status: "signed",
+          signerName: input.signerName,
+          signature: input.signature,
+          signedAt: new Date(),
+          signedVia: "link",
+          updatedAt: new Date(),
+        })
+        .where(
+          and(
+            eq(jobTimesheets.id, sheet.id),
+            eq(jobTimesheets.status, "pending"),
+            // Linket skal stadig være det gældende og ikke udløbet, også hvis
+            // det blev erstattet mellem opslaget og underskriften.
+            tokenLookup(jobTimesheets.tokenHash, input.token),
+            or(
+              isNull(jobTimesheets.tokenExpiresAt),
+              gt(jobTimesheets.tokenExpiresAt, new Date()),
+            ),
+          ),
+        )
+        .returning({ signedAt: jobTimesheets.signedAt });
+      if (!row) {
+        throw badRequest(await tr("serverErrors", "jobs.timesheetNotPending"));
+      }
+      return { success: true, signedAt: row.signedAt };
+    }),
 });
+
+/** Timesedlen bag et link: token matcher, ikke udløbet og ikke annulleret. */
+async function findJobTimesheetByToken(
+  db: typeof import("@/lib/db").db,
+  token: string,
+) {
+  const sheet = await db.query.jobTimesheets.findFirst({
+    where: tokenLookup(jobTimesheets.tokenHash, token),
+  });
+  if (
+    !sheet ||
+    sheet.status === "void" ||
+    (sheet.tokenExpiresAt && sheet.tokenExpiresAt < new Date())
+  ) {
+    return null;
+  }
+  return sheet;
+}
+
+/**
+ * Expected access error for the prepaid endpoints (Sentry TIMETRACK-27): an
+ * expired or revoked portal link tells the client to open the link again;
+ * a valid link without prepaid rights says so. FORBIDDEN is a client error
+ * and never reaches error tracking (errorFormatter in trpc.ts).
+ */
+async function noPrepaidAccess(access: unknown) {
+  return forbidden(
+    await tr(
+      "serverErrors",
+      access ? "portal.noPrepaidAccess" : "portal.sessionExpired",
+    ),
+  );
+}
 
 // Helper function to validate access
 async function validateAccess(

@@ -41,11 +41,11 @@ function ClosurePeriodsContent() {
   }, [absenceTypeId, vacationTypes]);
 
   const invalidateAll = () => {
-    utils.enterprise.listClosurePeriods.invalidate();
-    utils.enterprise.listRequests.invalidate();
-    utils.enterprise.getVacationBalance.invalidate();
-    utils.enterprise.getTimesheetWeek.invalidate();
-    utils.enterprise.getBalance.invalidate();
+    void utils.enterprise.listClosurePeriods.invalidate();
+    void utils.enterprise.listRequests.invalidate();
+    void utils.enterprise.getVacationBalance.invalidate();
+    void utils.enterprise.getTimesheetWeek.invalidate();
+    void utils.enterprise.getBalance.invalidate();
   };
 
   const createMutation = trpc.enterprise.createClosurePeriod.useMutation({

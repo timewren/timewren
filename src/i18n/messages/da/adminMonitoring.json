@@ -162,5 +162,32 @@
       "monthly": "månedligt",
       "everyDays": "hver {days} dage"
     }
-  }
+  },
+  "syncLatency": {
+    "heading": "Synk mellem enheder (7 dage)",
+    "subheading": "Fra start på én enhed til en anden enhedstype ser timeren",
+    "error": "Målingen kunne ikke hentes: {message}",
+    "empty": "Ingen målinger endnu. De kommer, når en timer startet på én enhed læses af en anden inden for 5 min.",
+    "median": "median",
+    "p90": "{value} for 9 ud af 10",
+    "count": "{count, plural, one {# måling} other {# målinger}}",
+    "startedOn": "Startet på",
+    "seenOn": "Set på",
+    "medianColumn": "Median",
+    "p90Column": "90 %",
+    "countColumn": "Målinger",
+    "seconds": "≤ {value} s",
+    "minutes": "≤ {value} min",
+    "kinds": {
+      "web": "Web (fane)",
+      "pwa": "Web (installeret app)",
+      "extension": "Browserudvidelse",
+      "mobile": "Mobilapp",
+      "desktop": "Desktop",
+      "api": "API",
+      "mcp": "MCP",
+      "ukendt": "Ukendt"
+    }
+  },
+  "unknownError": "Ukendt fejl"
 }

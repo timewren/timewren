@@ -57,13 +57,14 @@
     "use_password": "Mit Passwort anmelden"
   },
   "billing": {
-    "account_managed": "Dein Abonnement wird in deinem Konto verwaltet.",
+    "account_managed": "Verwalten auf {{site}}",
     "auto_renew": "Das Abonnement verlängert sich automatisch zum gleichen Preis, bis du kündigst. Kündige spätestens 24 Stunden vor Ablauf des Zeitraums unter Abonnement verwalten.",
     "blocked": {
       "disabled": "Abonnements können derzeit nicht in der App gekauft werden.",
       "multi_member": "Nur die Inhaberin oder der Inhaber einer Organisation mit einer Person kann in der App ein Abonnement kaufen. Deine Organisation hat mehrere Nutzende.",
       "not_owner": "Nur die Inhaberin oder der Inhaber einer Organisation mit einer Person kann in der App ein Abonnement kaufen. Du bist nicht Inhaber:in dieser Organisation.",
-      "other_organization": "Dein Abonnement gehört zu einer anderen deiner Organisationen. Wechsle dorthin, um es zu sehen."
+      "other_organization": "Dein Abonnement gehört zu einer anderen deiner Organisationen. Wechsle dorthin, um es zu sehen.",
+      "store_suspended": "Dein Abo ist pausiert oder der Store versucht erneut, die Zahlung einzuziehen. Prüfe dein Abo im Store, bevor du ein neues abschließt."
     },
     "current_plan": "Dein Tarif",
     "cycle_monthly": "Monatlich",
@@ -94,7 +95,7 @@
     },
     "privacy": "Datenschutzerklärung",
     "products_unavailable": "Die Abonnements können derzeit nicht aus dem Store geladen werden.",
-    "purchase_done": "Danke! Dein Abonnement ist aktiv",
+    "purchase_done": "Kauf eingegangen. Dein Abonnement wird aktualisiert.",
     "renews_on": "Verlängert sich am {{date}}",
     "restore": "Käufe wiederherstellen",
     "restore_done": "Deine Käufe wurden wiederhergestellt",

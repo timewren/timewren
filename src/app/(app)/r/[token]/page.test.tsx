@@ -1,8 +1,12 @@
 import { renderToStaticMarkup } from "react-dom/server";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import PublicReportPage from "./page";
 
-const { owner } = vi.hoisted(() => ({ owner: vi.fn() }));
+const { owner, load, visibility } = vi.hoisted(() => ({
+  owner: vi.fn(),
+  load: vi.fn(async () => []),
+  visibility: vi.fn(),
+}));
 vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
 vi.mock("next-intl/server", () => ({
   getLocale: async () => "en",
@@ -32,11 +36,14 @@ vi.mock("@/lib/db", () => ({
     update: () => ({ set: () => ({ where: async () => undefined }) }),
   },
 }));
+vi.mock("@/lib/reports/current-visibility", () => ({
+  currentReportVisibility: visibility,
+}));
 vi.mock("@/lib/reports/date-range", () => ({
   resolveDateRange: () => ({ start: new Date(0), end: new Date(0) }),
 }));
 vi.mock("@/lib/reports/query", () => ({
-  loadReportEntries: async () => [],
+  loadReportEntries: load,
   aggregateReport: () => ({
     summary: {
       totalHours: 3,
@@ -48,7 +55,12 @@ vi.mock("@/lib/reports/query", () => ({
   }),
 }));
 
+beforeEach(() => {
+  visibility.mockResolvedValue({ restrictToOwnEntries: false });
+});
+
 afterEach(() => {
+  load.mockClear();
   vi.unstubAllEnvs();
   owner.mockReset();
 });
@@ -72,3 +84,19 @@ it.each([
     expect(owner).toHaveBeenCalledTimes(mode === "1" ? 1 : 0);
   },
 );
+
+it("shows what the owner may see today", async () => {
+  visibility.mockResolvedValue({ restrictToOwnEntries: true });
+  const params = Promise.resolve({ token: "report" });
+
+  await PublicReportPage({ params });
+  expect(load).toHaveBeenCalledWith(
+    expect.anything(),
+    expect.objectContaining({ restrictToOwnEntries: true }),
+  );
+
+  load.mockClear();
+  visibility.mockResolvedValue(null);
+  await expect(PublicReportPage({ params })).rejects.toThrow();
+  expect(load).not.toHaveBeenCalled();
+});

@@ -34,10 +34,10 @@
   "countPrepaid": "Prepaid packages",
   "deletionTitle": "Deleting data",
   "deletionText": "You can delete your account and all associated data from <link>Settings</link> under \"Danger zone\".",
-  "retentionNote": "<b>Note:</b> Under the Danish Bookkeeping Act (Bogføringsloven), certain accounting-related data (invoices and related time entries) must be kept for at least 5 years. This data will be anonymised after the account is deleted.",
+  "retentionNote": "<b>Download your data first.</b> If you are alone in your organisation, everything is deleted at once, including invoices and time entries. If you must keep them for 5 years under bookkeeping law, download them before you delete the account. They cannot be downloaded afterwards.",
   "deletionHow": "When an account is deleted, data is handled as follows:",
-  "deletionProfile": "Profile and sign-in details are deleted immediately",
-  "deletionClients": "Clients, projects and tasks are deleted within 30 days",
-  "deletionInvoices": "Invoices and related time entries are anonymised and kept for 5 years",
+  "deletionProfile": "Profile and sign-in details are deleted at once",
+  "deletionClients": "If you are alone in the organisation, clients, projects, time entries and invoices are deleted at once too",
+  "deletionInvoices": "If you are in a team, what you recorded stays with the team without your name",
   "policyLink": "Read our full GDPR policy →"
 }

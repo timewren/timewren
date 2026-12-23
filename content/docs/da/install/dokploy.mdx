@@ -17,8 +17,9 @@ Vælg denne metode, hvis du allerede kører Dokploy. Skabelonen henter det udgiv
 1. Hent de to filer:
 
    ```bash
-   curl -fsSLO https://raw.githubusercontent.com/timewren/timewren/main/deploy/dokploy/docker-compose.yml
-   curl -fsSLO https://raw.githubusercontent.com/timewren/timewren/main/deploy/dokploy/template.toml
+   VERSION=$(curl -fsSL https://api.github.com/repos/timewren/timewren/releases/latest | sed -n 's/.*"tag_name": *"v\([^"]*\)".*/\1/p')
+   curl -fsSLO https://raw.githubusercontent.com/timewren/timewren/v$VERSION/deploy/dokploy/docker-compose.yml
+   curl -fsSLO https://raw.githubusercontent.com/timewren/timewren/v$VERSION/deploy/dokploy/template.toml
    ```
 
 2. Importér dem i Dokploy som en brugerdefineret skabelon (Compose og TOML).

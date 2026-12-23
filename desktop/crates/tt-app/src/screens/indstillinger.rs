@@ -37,6 +37,8 @@ mod opstart;
 pub mod aktivitet_data;
 // ux-vaelger: Sporing → Regler (regler og lærte mønstre).
 pub mod regler;
+// "Slet min konto" (App Store-udgaven).
+pub mod slet_konto;
 // observer: eksport af et anonymiseret testsæt.
 mod testsaet;
 // ux-ai: modeller andre programmer har hentet ("Fundet på denne computer").
@@ -382,6 +384,8 @@ pub struct IndstillingerScreen {
     /// `TT_SETTINGS=regler`: Sporing med reglerne øverst (skærmbilleder).
     rules_first: bool,
     kalender: Entity<kalender::KalenderPanel>,
+    /// App Store-udgaven: "Slet min konto".
+    deletion: slet_konto::Deletion,
     /// gendan: OS'ets autostart (`None` = ikke hentet endnu).
     autostart: Option<bool>,
     /// Talfelterne skal fyldes ved næste render (kræver window).
@@ -482,6 +486,7 @@ impl IndstillingerScreen {
             regler,
             rules_first,
             kalender,
+            deletion: Default::default(),
             autostart: None,
             pending_fill: false,
             focus: cx.focus_handle(),
@@ -684,6 +689,7 @@ impl IndstillingerScreen {
     }
 
     fn logout(&mut self, cx: &mut Context<Self>) {
+        self.deletion = Default::default();
         self.ctx.mutate(
             cx,
             |b| b.logout(),
@@ -1107,6 +1113,11 @@ impl IndstillingerScreen {
                                 .on_click(cx.listener(|this, _, _, cx| this.logout(cx))),
                         ),
                     );
+                // App Review 5.1.1(v): en konto, der kan oprettes i appen,
+                // skal også kunne slettes derfra.
+                if crate::mas::ENABLED {
+                    card = card.child(self.render_slet_konto(b, cx));
+                }
             }
             Mode::Local => {
                 let lic: SharedString = match a.license.as_ref().map(|l| &l.kind) {

@@ -22,6 +22,8 @@ Den samme faktura eksporteres aldrig to gange på én gang. Klikker du to gange,
 
 Svarer Dinero ikke, når mailen sendes, eller afbrydes TimeWren midt i afsendelsen, ved TimeWren ikke, om kunden har fået fakturaen. Fakturasiden viser så en advarsel, og fakturaen kan ikke sendes igen fra TimeWren, før du har tjekket mailstatus i Dinero og markeret, om den blev sendt.
 
+Svarer Dinero ikke, mens fakturaen oprettes, så eksportér den igen: TimeWren leder efter kladden fra første forsøg og bruger den. Er fakturaen ændret siden, skal du først slette kladden i Dinero.
+
 Sletter du fakturaen i Dinero, fjerner den automatiske statussynkronisering koblingen i TimeWren, men kun når det tilknyttede Dinero-regnskab beviseligt er det, fakturaen blev eksporteret til: TimeWren registrerede regnskabet ved eksporten, eller, for en faktura eksporteret før det, kunden er ikke ændret siden døgnet før eksporten, og kundens kontakt findes stadig i det tilknyttede regnskab. Ellers beholder TimeWren koblingen. En kladde uden kobling kan eksporteres igen.
 
 ## Opsætning på serveren

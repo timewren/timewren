@@ -41,9 +41,10 @@ import {
   useState,
 } from "react";
 import { toast } from "sonner";
-import { ConfirmDialog } from "@/components/ui";
+import { ErrorState } from "@/components/ui/ErrorState";
 import { useDebounce } from "@/hooks/useDebounce";
 import { useModules } from "@/hooks/useModules";
+import { useProjectListSummary } from "@/hooks/useProjectListSummary";
 import { useTaskDeleteUndo } from "@/hooks/useTaskDeleteUndo";
 import { useTaskPages } from "@/hooks/useTaskPages";
 import { useTimedFlag } from "@/hooks/useTimedFlag";
@@ -59,11 +60,13 @@ import { flattenTaskPages, groupTaskPageRows } from "@/lib/tasks/task-pages";
 import { parseEstimate } from "@/lib/tasks/time-progress";
 import { VT_MOVE } from "@/lib/view-transitions";
 import { trpc } from "@/providers/trpc-provider";
+import { requestTimerStart } from "@/stores/pausedStartStore";
 import { useTaskPreferencesStore } from "@/stores/taskPreferencesStore";
 import { useTimerStore } from "@/stores/timerStore";
 import { AddLaneModal } from "./AddLaneModal";
 import { CompactTaskRow, type KeyboardMove } from "./CompactTaskRow";
 import { DeleteLaneDialog } from "./DeleteLaneDialog";
+import { DeleteTaskDialog } from "./DeleteTaskDialog";
 import { FilterChip } from "./FilterChip";
 import { KanbanColumn, type KanbanStatus } from "./KanbanColumn";
 import { LaneSettingsDialog } from "./LaneSettingsDialog";
@@ -199,7 +202,7 @@ export function KanbanBoard({
   // Fetch projects and clients for filter dropdowns
   const { isEnabled: isModuleEnabled, isPlaceholder: modulesPlaceholder } =
     useModules();
-  const { data: projectsList } = trpc.projects.list.useQuery(undefined, {
+  const { data: projectsList } = useProjectListSummary({
     enabled: !modulesPlaceholder && isModuleEnabled("projects"),
   });
   const { data: clientsList } = trpc.clients.list.useQuery(undefined, {
@@ -718,13 +721,16 @@ export function KanbanBoard({
     }
 
     if (task.project?.id || task.client?.id) {
-      startTimerFromTask({
-        id: task.id,
-        title: task.title,
-        projectId: task.project?.id || null,
-        clientId: task.client?.id || null,
-      });
-      toast.success(t("board.timerStarted", { title: task.title }));
+      requestTimerStart(
+        () =>
+          startTimerFromTask({
+            id: task.id,
+            title: task.title,
+            projectId: task.project?.id || null,
+            clientId: task.client?.id || null,
+          }),
+        () => toast.success(t("board.timerStarted", { title: task.title })),
+      );
     } else {
       toast.error(t("board.noProjectOrClient"));
     }
@@ -954,13 +960,11 @@ export function KanbanBoard({
       </div>
 
       {isError ? (
-        <button
-          type="button"
-          className="text-sm underline"
-          onClick={() => void refetch()}
-        >
-          {tc("error")} {t("page.retryLoading")}
-        </button>
+        <ErrorState
+          compact
+          title={t("page.loadError")}
+          onRetry={() => void refetch()}
+        />
       ) : (
         hasNextPage && (
           <p role="status" className="text-sm text-gray-500">
@@ -969,7 +973,9 @@ export function KanbanBoard({
         )
       )}
 
-      <div className="flex gap-4 overflow-x-auto pb-4">
+      {/* relative: skjulte skærmlæser-tekster (sr-only er absolute) skal klippes
+          af boardets egen scroll, ellers gør de hele siden bredere */}
+      <div className="relative flex gap-4 overflow-x-auto pb-4">
         {lanesLoading && orderedLanes.length === 0 ? (
           // Render 4 skeleton columns while lanes load
           ["s1", "s2", "s3", "s4"].map((k) => (
@@ -1197,7 +1203,7 @@ export function KanbanBoard({
                 handleQuickComplete(contextMenu.task.id);
                 setContextMenu(null);
               }}
-              className="flex w-full items-center gap-2 px-3 py-1.5 text-sm text-green-600 hover:bg-gray-100 dark:text-green-400 dark:hover:bg-gray-700"
+              className="flex w-full items-center gap-2 px-3 py-1.5 text-sm text-green-700 hover:bg-gray-100 dark:text-green-400 dark:hover:bg-gray-700"
             >
               <CheckCircle className="h-4 w-4" />
               {t("board.markDone")}
@@ -1218,7 +1224,7 @@ export function KanbanBoard({
           </button>
         </div>
       )}
-      <ConfirmDialog
+      <DeleteTaskDialog
         isOpen={!!deleteConfirmTask}
         onClose={() => setDeleteConfirmTask(null)}
         onConfirm={() => {
@@ -1244,8 +1250,6 @@ export function KanbanBoard({
         description={t("board.deleteConfirm", {
           title: deleteConfirmTask?.title ?? "",
         })}
-        confirmLabel={tc("delete")}
-        variant="danger"
         isLoading={deleteMutation.isPending}
       />
       <AddLaneModal

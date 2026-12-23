@@ -2,12 +2,12 @@
   "presets": {
     "openai": {
       "label": "OpenAI",
-      "description": "GPT-4o, GPT-4o-mini und andere OpenAI-Modelle",
+      "description": "Modelle von OpenAI",
       "note": "Erstelle einen API-Schlüssel unter platform.openai.com/api-keys"
     },
     "anthropic": {
       "label": "Anthropic",
-      "description": "Claude Sonnet, Opus und Haiku über das OpenAI SDK",
+      "description": "Claude Sonnet, Opus und Haiku",
       "note": "Erstelle einen API-Schlüssel unter console.anthropic.com/settings/keys"
     },
     "ordbogen": {
@@ -75,7 +75,7 @@
   "enableHint": "Um KI-Funktionen zu aktivieren, wähle unten einen KI-Anbieter und gib deinen eigenen API-Schlüssel an.",
   "providerTitle": "KI-Anbieter",
   "providerSub": "Wähle, wie KI-Funktionen betrieben werden - die KI des Systems oder deine eigene",
-  "providerIntro": "Wähle einen KI-Anbieter und gib deinen eigenen API-Schlüssel an, um KI-Funktionen zu aktivieren. {brand} nutzt das OpenAI-SDK-Format, das mit vielen Anbietern kompatibel ist.",
+  "providerIntro": "Wähle einen KI-Anbieter und gib deinen eigenen API-Schlüssel an, um KI-Funktionen zu aktivieren.",
   "apiKey": "API-Schlüssel",
   "configured": "(konfiguriert)",
   "keyPlaceholder": "API-Schlüssel",
@@ -89,7 +89,6 @@
   "urlPlaceholderPreset": "Aus der Voreinstellung vorausgefüllt",
   "urlHelp": "Basis-URL der API. Für den Standard-Endpunkt von OpenAI leer lassen.",
   "model": "Modell",
-  "modelPlaceholderOpenai": "gpt-4o-mini (Standard)",
   "modelPlaceholderOther": "Modellname",
   "modelHelp": "Gib ein bestimmtes Modell an oder lass das Feld leer, um den Standard zu verwenden",
   "testConnection": "Verbindung testen",
@@ -102,7 +101,7 @@
     "odin2": "Öffne den API-Bereich in deinem Konto",
     "odin3": "Erstelle einen neuen API-Schlüssel",
     "odin4": "Füge den Schlüssel oben unter „OdinCore (Ordbogen)“ ein",
-    "openaiDesc": "GPT-4o-mini ist schnell und günstig und eignet sich gut für die Auswertung von Aufgaben.",
+    "openaiDesc": "Die kleinen Modelle von OpenAI sind schnell und günstig und eignen sich gut für die Auswertung von Aufgaben.",
     "openai1": "Gehe zu platform.openai.com und melde dich an",
     "openai2": "Öffne „API keys“ in deinen Einstellungen",
     "openai3": "Klicke auf „Create new secret key“",
@@ -133,5 +132,5 @@
   "to": "bis",
   "hoursHelp": "Die KI nutzt diese Zeiten, um optimale Zeitpunkte für Aufgaben vorzuschlagen",
   "privacyTitle": "Datenschutz & Sicherheit",
-  "privacyText": "E-Mails werden verarbeitet und unmittelbar nach dem Erstellen der Aufgabe gelöscht. Wir speichern nur die fertige Aufgabe, nicht die ursprüngliche E-Mail. Die KI-Verarbeitung erfolgt über OpenAI mit strenger Datenhandhabung."
+  "privacyText": "Synchronisierte E-Mails werden mit Betreff, Absender, Empfängern, Inhalt und Anhängen bzw. Angaben dazu gespeichert, auch nachdem die Aufgabe erstellt wurde. Weitergeleitete E-Mails werden zu Aufgaben: Der E-Mail-Text oder die Fassung der KI wird als Aufgabenbeschreibung gespeichert, und Anhänge bis 10 MB werden an der Aufgabe gespeichert. Das KI-Protokoll speichert unter anderem Betreff, Absender, Titel, die Antwort des Modells und Auszüge aus Texten, die du von der KI auswerten lässt. Wird KI genutzt, geht je nach Funktion Folgendes an den Anbieter, der für die Organisation, mit deinem eigenen Schlüssel oder auf dem Server gewählt ist: E-Mails (Betreff, Inhalt, Absender, Empfangszeit), Titel, Beschreibungen, Priorität, Frist und Schätzung von Aufgaben, die durchschnittliche Zeit für deine erledigten Aufgaben, von dir eingegebener Text, Titel und Zeiten aus dem Kalender, Programmnamen und Fenstertitel aus deiner Aktivitätserfassung, Namen und IDs von Kunden und Projekten sowie die E-Mail-Domains der Kunden. Um einen Absender einem Kunden zuzuordnen, werden E-Mail-Domains und Firmennamen von bis zu 50 Kunden gesendet."
 }

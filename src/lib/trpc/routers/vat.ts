@@ -1,9 +1,19 @@
-import { and, eq, gte, inArray, lte } from "drizzle-orm";
+import { and, eq, gte, inArray } from "drizzle-orm";
 import { getCompanySettings } from "@/lib/company-settings";
-import { invoices } from "@/lib/db/schema";
-import { copenhagenTodayAnchor } from "@/lib/time/copenhagen";
-import { computeVatOverview, type VatPeriodKind } from "@/lib/vat/compute";
-import { protectedProcedure, router } from "../trpc";
+import { companyProfiles, invoices, invoiceTemplates } from "@/lib/db/schema";
+import { ISSUED_INVOICE_STATUSES } from "@/lib/invoices/issued-status";
+import { invoicePdfTotals } from "@/lib/invoices/pdf-totals";
+import {
+  addDaysToDateStr,
+  copenhagenTodayAnchor,
+  entryDateFromStr,
+} from "@/lib/time/copenhagen";
+import {
+  computeVatOverview,
+  getPeriodToSettle,
+  type VatPeriodKind,
+} from "@/lib/vat/compute";
+import { moduleReadProcedure, router } from "../trpc";
 
 /** Valid non-exempt VAT periods. Matches compute.ts `VatPeriodKind`. */
 const VAT_PERIOD_KINDS: readonly VatPeriodKind[] = [
@@ -22,9 +32,11 @@ export const vatRouter = router({
    *   - 'none' → returns `{ isVatExempt: true }` (widget shows friendly state)
    *   - null/unset → defaults to 'quarterly' (Danish freelancer default)
    *
-   * Only invoices with status 'sent' or 'paid' are included (drafts excluded).
+   * Issued invoices and credit notes count with the VAT their PDF shows:
+   * reverse charge, export, 0 % templates and a business without VAT
+   * registration add none. Drafts and deleted invoices are excluded.
    */
-  getVatOverview: protectedProcedure.query(async ({ ctx }) => {
+  getVatOverview: moduleReadProcedure("invoices").query(async ({ ctx }) => {
     const userId = ctx.session.user.id;
 
     // The org's company profile when it has one, else the user's row
@@ -43,40 +55,63 @@ export const vatRouter = router({
         : "quarterly";
 
     const today = copenhagenTodayAnchor(); // dansk dato uanset proces-TZ (#649)
-    const currentYear = today.getFullYear();
 
-    // Fetch all invoices for the current year that are sent or paid.
-    // We query the full year so we have both YTD and period figures
-    // in a single round-trip.
-    const yearStart = new Date(currentYear, 0, 1);
-    const yearEnd = new Date(currentYear, 11, 31, 23, 59, 59);
+    // The year for the total, and the period to settle, which can be in the
+    // previous year. A day of margin; computeVatOverview decides by date.
+    const { from } = getPeriodToSettle(today, vatPeriod);
+    const yearStart = `${today.getFullYear()}-01-01`;
+    const start = entryDateFromStr(
+      addDaysToDateStr(from < yearStart ? from : yearStart, -1),
+    );
 
-    const rows = await ctx.db
-      .select({
-        issueDate: invoices.issueDate,
-        amount: invoices.amount,
-      })
-      .from(invoices)
-      .where(
-        and(
-          ctx.orgId
-            ? eq(invoices.organizationId, ctx.orgId)
-            : eq(invoices.userId, userId),
-          inArray(invoices.status, ["sent", "paid"]),
-          gte(invoices.issueDate, yearStart),
-          lte(invoices.issueDate, yearEnd),
+    const [rows, templates, companyProfile] = await Promise.all([
+      ctx.db
+        .select({
+          issueDate: invoices.issueDate,
+          amount: invoices.amount,
+          templateId: invoices.templateId,
+          vatTreatment: invoices.vatTreatment,
+          issuedVatRate: invoices.issuedVatRate,
+          issuedVatRegistered: invoices.issuedVatRegistered,
+        })
+        .from(invoices)
+        .where(
+          and(
+            ctx.orgId
+              ? eq(invoices.organizationId, ctx.orgId)
+              : eq(invoices.userId, userId),
+            inArray(invoices.status, [...ISSUED_INVOICE_STATUSES]),
+            gte(invoices.issueDate, start),
+          ),
         ),
-      );
+      ctx.db.query.invoiceTemplates.findMany({
+        where: ctx.orgId
+          ? eq(invoiceTemplates.organizationId, ctx.orgId)
+          : eq(invoiceTemplates.userId, userId),
+        columns: { id: true, isDefault: true, vatRate: true, currency: true },
+      }),
+      ctx.db.query.companyProfiles.findFirst({
+        where: ctx.orgId
+          ? eq(companyProfiles.organizationId, ctx.orgId)
+          : eq(companyProfiles.userId, userId),
+        columns: { vatRegistered: true },
+      }),
+    ]);
 
-    // The `amount` column stores the ex-VAT (excl. moms) total on Danish
-    // invoices — the amount before 25% moms is added.
-    const invoiceData = rows.map((row) => ({
-      issueDate: row.issueDate,
-      amountExVat:
-        typeof row.amount === "string"
-          ? parseFloat(row.amount)
-          : Number(row.amount),
-    }));
+    const invoiceData = rows.map((invoice) => {
+      const { subtotal, vatAmount } = invoicePdfTotals({
+        invoice,
+        companyProfile,
+        template: templates.find((t) =>
+          invoice.templateId ? t.id === invoice.templateId : t.isDefault,
+        ),
+      });
+      return {
+        issueDate: invoice.issueDate,
+        amountExVat: subtotal,
+        vat: vatAmount,
+      };
+    });
 
     return {
       isVatExempt: false as const,

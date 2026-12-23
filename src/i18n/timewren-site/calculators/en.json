@@ -1,0 +1,194 @@
+{
+  "ui": {
+    "hub": "Calculators",
+    "formula": "How it works",
+    "share": "Copy link with values",
+    "copied": "Link copied",
+    "invalid": "Check your entries. Use non-negative numbers and complete both times for each shift. Breaks cannot exceed the shift.",
+    "cloud": "Track these hours automatically.",
+    "tryCloud": "Try TimeWren Cloud free",
+    "skip": "Skip the spreadsheet: track it in TimeWren Cloud.",
+    "position": "The European alternative to Toggl, Clockify and Harvest. Open source, hosted in the EU or on your own server.",
+    "guide": "How to track billable hours",
+    "reset": "Reset",
+    "failed": "Download failed. Try again or use CSV.",
+    "days": [
+      "Monday",
+      "Tuesday",
+      "Wednesday",
+      "Thursday",
+      "Friday",
+      "Saturday",
+      "Sunday"
+    ],
+    "labels": {
+      "start": "Start",
+      "end": "End",
+      "break": "Break (min)",
+      "net": "Hours",
+      "rate": "Hourly pay",
+      "income": "Monthly income target",
+      "expenses": "Monthly expenses",
+      "weekly": "Hours per week",
+      "weeks": "Weeks off per year",
+      "share": "Billable share (%)",
+      "day": "Hours per day",
+      "period": "Pay period",
+      "amount": "Gross pay",
+      "hours": "Hours worked",
+      "limit": "Overtime threshold (hours)",
+      "extra": "Premium (%)",
+      "billable": "Billable hours"
+    },
+    "periods": ["Hourly", "Monthly", "Annual"],
+    "billingRate": "Hourly rate",
+    "range": {
+      "hourly-rate": "Enter a non-negative amount in each field. Use 0 to less than 52 weeks off, 1–100% billable time, and positive hours up to 24 per day and 168 per week.",
+      "hourly-wage": "Enter a non-negative amount in each field. Enter up to 168 hours per week, above zero.",
+      "billable-hours": "Enter a non-negative amount in each field. Billable hours cannot exceed hours worked. Enter more than 0 and up to 168 hours worked.",
+      "overtime": "Enter a non-negative amount in each field."
+    }
+  },
+  "pages": {
+    "calculators": {
+      "title": "Free work hours and pay calculators",
+      "description": "Add up shifts, set a freelance rate or download a weekly timesheet. No account needed. Calculations stay in your browser.",
+      "formula": "Use one currency throughout. A shared link includes the numbers you enter.",
+      "results": [],
+      "faq": [
+        [
+          "Do I need an account?",
+          "No. You can use every tool and download the timesheet without signing up."
+        ],
+        [
+          "Which tool should I use for a night shift?",
+          "The work hours calculator counts an earlier end time as the next day."
+        ],
+        [
+          "Can I share an estimate?",
+          "Copy the link below the result. Anyone with the link can see your inputs."
+        ]
+      ]
+    },
+    "workHours": {
+      "title": "Work hours calculator and weekly time card",
+      "description": "Enter one shift or fill in a week. This hours calculator subtracts breaks and shows decimal hours, net time and optional gross pay.",
+      "formula": "End − start − unpaid break. We add the minutes before dividing by 60 and multiplying by your hourly pay.",
+      "results": ["Weekly hours", "Decimal hours", "Gross pay"],
+      "faq": [
+        [
+          "How do I enter an overnight shift?",
+          "Enter both times on the day you start. From 22:00 to 06:00 with a 30-minute break gives 7:30."
+        ],
+        [
+          "Is 7:30 the same as 7.30 hours?",
+          "No. Half an hour is 0.5 hours, so enter 7.5 on a decimal time card."
+        ],
+        [
+          "Can I leave days empty?",
+          "Yes. Leave both times blank and the break at zero. Leave hourly pay blank to see time only."
+        ]
+      ]
+    },
+    "hourlyRate": {
+      "title": "Hourly rate calculator for freelancers and consultants",
+      "description": "Set a freelance hourly rate and day rate that cover your income target, expenses, vacation and time you cannot bill.",
+      "formula": "Divide 12 × (monthly income + expenses) by (52 − weeks off) × weekly hours × billable share. Multiply the rate by hours per day for a day rate.",
+      "results": ["Hourly rate", "Day rate", "Billable hours per year"],
+      "faq": [
+        [
+          "What counts as billable time?",
+          "Count work you can invoice. If 30 of 40 hours are client work, enter 75%."
+        ],
+        [
+          "How many hours make a day?",
+          "Use the hours you agree with your client. Seven hours at 80 per hour gives a day rate of 560."
+        ],
+        [
+          "Is tax included?",
+          "No. Use a pre-tax target and add applicable taxes separately."
+        ]
+      ]
+    },
+    "hourlyWage": {
+      "title": "Hourly wage calculator: salary to hourly pay",
+      "description": "Convert annual or monthly salary to an hourly wage, or start with hourly pay. Compare gross amounts before tax.",
+      "formula": "Annual pay = hourly wage × weekly hours × 52. Divide by 12 for an average month or reverse the calculation for hourly pay.",
+      "results": ["Hourly wage", "Monthly salary", "Annual salary"],
+      "faq": [
+        [
+          "How many weeks are in a month?",
+          "This estimate uses 52 divided by 12, about 4.33 weeks."
+        ],
+        [
+          "Can I compare part-time jobs?",
+          "Yes. Enter the weekly hours for each job and compare the hourly figures."
+        ],
+        [
+          "Is this take-home pay?",
+          "No. Taxes, deductions, bonuses and overtime are excluded."
+        ]
+      ]
+    },
+    "overtime": {
+      "title": "Overtime calculator for hours and pay",
+      "description": "Choose a threshold and premium to estimate overtime pay. Rules vary by agreement and location.",
+      "formula": "Overtime hours = hours above the threshold, never below zero. Multiply by hourly pay × (1 + premium ÷ 100).",
+      "results": ["Overtime hours", "Premium alone", "Total overtime pay"],
+      "faq": [
+        [
+          "How do I enter time and a half?",
+          "Enter 50 for the premium. Two extra hours at 20 per hour pay 60 in total."
+        ],
+        [
+          "Which threshold should I use?",
+          "Check your agreement and applicable rules. Use the same period for hours worked and the threshold."
+        ],
+        [
+          "What if rates change during a shift?",
+          "Calculate each group separately. For hours already classified as overtime, set the threshold to zero."
+        ]
+      ]
+    },
+    "billableHours": {
+      "title": "Billable hours and utilization rate calculator",
+      "description": "Compare billable hours with your workweek and estimate the value of unbilled time at your hourly rate.",
+      "formula": "Utilization = billable hours ÷ hours worked × 100. Multiply the difference in hours by your rate to value unbilled time.",
+      "results": ["Utilization (%)", "Unbilled hours", "Value at your rate"],
+      "faq": [
+        [
+          "What should I include in hours worked?",
+          "Include both client work and internal work such as proposals and bookkeeping for the same week."
+        ],
+        [
+          "Is unbilled time lost revenue?",
+          "It is a comparison at your rate. Some work keeps your business running and cannot be invoiced."
+        ],
+        [
+          "What does 75% utilization mean?",
+          "In a 40-hour week you billed 30 hours and spent 10 hours on other work."
+        ]
+      ]
+    },
+    "timesheet": {
+      "title": "Free weekly timesheet template for Excel and CSV",
+      "description": "Download a blank timesheet or fill in seven days online. Get an Excel file with formulas or a CSV with the current hours.",
+      "formula": "Each row subtracts the break in minutes from the shift. The weekly total adds all seven days.",
+      "results": ["Weekly hours", "Decimal hours"],
+      "faq": [
+        [
+          "Can I download an empty sheet?",
+          "Yes. Download before entering times to get a blank week."
+        ],
+        [
+          "Which format should I choose?",
+          "Excel recalculates when you edit times. CSV keeps a snapshot of the displayed week."
+        ],
+        [
+          "How do I record breaks?",
+          "Enter unpaid minutes in the break column. For two quarter-hour breaks enter 30."
+        ]
+      ]
+    }
+  }
+}

@@ -19,6 +19,7 @@ import {
   useCanManageOrgSettings,
 } from "@/components/settings/AdminOnlyNotice";
 import { DayOffCalendarEditor } from "@/components/settings/DayOffCalendarEditor";
+import { IndustrySettingsCard } from "@/components/settings/IndustrySettingsCard";
 import { AutoSaveStatus } from "@/components/ui/AutoSaveStatus";
 import { ImageUpload } from "@/components/ui/ImageUpload";
 import { useAutoSave } from "@/hooks/useAutoSave";
@@ -113,14 +114,14 @@ export default function CompanySettingsPage() {
   // Ingen succes-toasts: kortets statusfelt viser "Gemt"
   const updateMutation = trpc.onboarding.updateCompanyProfile.useMutation({
     onSuccess: () => {
-      utils.onboarding.getCompanyProfile.invalidate();
+      void utils.onboarding.getCompanyProfile.invalidate();
     },
   });
 
   const updateCompanyInfoMutation = trpc.user.updateCompanyInfo.useMutation({
     onSuccess: () => {
-      utils.user.getProfile.invalidate();
-      utils.user.getUpcomingDeadlines.invalidate();
+      void utils.user.getProfile.invalidate();
+      void utils.user.getUpcomingDeadlines.invalidate();
     },
   });
 
@@ -892,6 +893,9 @@ export default function CompanySettingsPage() {
           </div>
         </fieldset>
       </form>
+
+      {/* Branche og kørselssats (håndværk) */}
+      <IndustrySettingsCard canManage={canManage} />
 
       {/* Helligdage og firmafridage for hele organisationen (#526) */}
       <div id="fridage" className="scroll-mt-20">

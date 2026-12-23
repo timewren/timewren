@@ -53,7 +53,7 @@ export function SaveAsTemplateModal({
   const createMutation = trpc.recurring.create.useMutation({
     onSuccess: () => {
       toast.success(t("saveAs.created"));
-      utils.recurring.list.invalidate();
+      void utils.recurring.list.invalidate();
       onClose();
     },
     onError: (error) => {

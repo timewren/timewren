@@ -1,0 +1,117 @@
+---
+title: "Track time with AI agents: a practical MCP guide"
+description: "Connect Claude, Cursor or Codex to your time tracker over MCP: log time by chat, check prepaid balances, draft invoices and keep the agent on a leash."
+date: "2026-12-18"
+updated: "2026-12-20"
+related: "billable-hours-tracker, track-retainer-hours"
+---
+
+You finish debugging a checkout issue and type “Log 45 minutes on the Acme checkout bug.” With the Model Context Protocol (MCP), your assistant can send that entry to a time tracker from the editor you already have open.
+
+The examples use TimeWren’s MCP server. It works on TimeWren Cloud in the EU and on your own server. Either way, check what your AI provider receives before sharing client names or project notes. Start with a fictional client and give the assistant only the permissions it needs.
+
+## What MCP is, in two paragraphs
+
+MCP is an open protocol for connecting AI assistants to tools and data. A server publishes a list of tools, each with a name, a description and an input schema. A client, such as Claude Desktop, Claude Code, Cursor or Codex, shows those tools to the model, and when the model decides one is useful, the client calls it and returns the result.
+
+For a time tracker, the tools are the obvious operations: list clients, list time entries, create a time entry, list prepaid packages, summarize unbilled time, draft an invoice. The assistant becomes a natural-language front end to the same functions the app uses, with the same permission checks.
+
+## What it is good for
+
+I have found four uses that are worth the setup.
+
+**Logging time from where the work happens.** If you are in an editor with an AI assistant, you can tell it, "log 45 minutes for Acme on the checkout bug, billable". It looks up the client and creates the entry. This removes the context switch that makes people forget to log.
+
+**Catching up at the end of the day.** "I did two calls with Acme this morning, about an hour each, and a half day on the Nordlys migration" is easier to say than to enter as three forms. The assistant can propose the entries and you confirm.
+
+**Asking questions about your own data.** "What is unbilled this week?" or "how many hours are left on Bageriet's prepaid package?" are questions with exact answers in the database. An agent that can call the right tool gives you the number instead of a guess.
+
+**Preparing, not sending, invoices.** "Draft an invoice for everything unbilled for Acme" is a good task, as long as a human reviews the draft before anything is sent. More on that below.
+
+## What it is not good for
+
+A few things are better done the old way.
+
+- **Measuring time you did not track.** An assistant does not know how long you spent unless you tell it. It can log the number you give it, and it should not invent one. Do not ask it to "estimate how long that took" and bill the result.
+- **Bulk edits you cannot easily check.** "Move all March entries to the new project" is the kind of request where a small misunderstanding touches many rows. Do it in the app where you can see the list.
+- **Anything that contacts your clients.** More on this next.
+
+## Giving an agent access without giving it too much
+
+An agent acts on your behalf, and it can be wrong, confused, or manipulated by text it reads. If your assistant also reads email or web pages, a message can contain instructions aimed at the assistant, and a tool that can send an invoice is a tool someone might try to trigger. Plan for it.
+
+Three controls matter.
+
+**1. Scope the credential.** An API key should carry only the permissions the agent needs. In TimeWren, a key keeps exactly the scopes you gave it when you created it. An agent that only answers questions needs read scopes such as `time:read`, `prepaid:read` and `reports:read`. Add write scopes, for example `time:write`, only if you want it to log time. A key with only `time:read` can show a timesheet but cannot save changes.
+
+**2. Know which tools change things.** In TimeWren's server, two tools are consequential. `invoice_from_time_entries` creates a draft invoice and marks the entries as billed, and `send_invoice` emails an invoice to the client, which cannot be undone. Everything else reads data, creates clients and time entries, or edits entries that are not yet billed. Billed entries are locked.
+
+**3. Keep tool approval on.** Most MCP clients ask you to approve a tool call, or let you approve per tool. Leave approval on for anything that writes, and think twice before choosing "always allow" for the two invoice tools. TimeWren's documentation recommends asking the assistant to confirm with you before it calls them, but that is a request to the model, not a guarantee. The approval prompt in your client is the actual control.
+
+A simple policy: read tools on auto-approve, writes on ask, `send_invoice` never on auto.
+
+## Connecting a client to TimeWren
+
+TimeWren's MCP server uses Streamable HTTP and lives at `/api/v1/mcp` on your instance. There are two ways to authenticate.
+
+**API key.** Create a key in Settings, then API, and send it as a Bearer token. This is the simplest route for Claude Code, Cursor and scripts. For Claude Code the command looks like this, with your own URL and key:
+
+```bash
+claude mcp add --transport http timewren https://timewren.example.com/api/v1/mcp --header "Authorization: Bearer YOUR_API_KEY"
+```
+
+**OAuth.** Clients that support MCP authorization, such as Claude's custom connectors, discover the authorization server from the server's `401` response and let you sign in through the browser. On the consent screen you pick the organization and review the permissions. The connection can then be revoked at any time.
+
+Cursor and Codex use a configuration file instead, and Claude Desktop can use a custom connector. The [MCP documentation](/docs/api/mcp) has the exact snippet for each. The endpoint is rate limited to 120 requests per minute per key or connected app, which is plenty for conversation but means a runaway loop will be stopped.
+
+For a quick check that the connection works, ask the assistant to run `whoami`. It returns your user, organization and scopes, which also tells you whether you gave the key the permissions you intended.
+
+## A worked session
+
+Here is a realistic short session with a read-write key, in an editor assistant:
+
+1. You: "How many hours are left on Acme's package?" The assistant calls `list_prepaid_packages` and answers, say, "7.50 of 20 hours".
+2. You: "Log 1 hour 15 minutes on Acme, project Checkout, billable, for the stripe webhook fix." The assistant calls `create_time_entry`. Because you asked for the prepaid package, it can pass `prepaid: "auto"`, which applies TimeWren's usual rule: the package that expires first, if the client has one that matches. If the client has no matching package, the entry is created without a deduction.
+3. You: "Show me my week." In clients that support MCP Apps, the `week_timesheet` tool shows an interactive timesheet in the conversation, with totals per day. In other clients you get a text summary with the data.
+4. At the end of the month: "What is unbilled?" The assistant calls `unbilled_summary` and lists hours and amount per client.
+5. You: "Draft an invoice for Acme." The assistant calls `invoice_from_time_entries` with `dryRun` to preview, shows you the lines, and waits. Only after you approve does it create the draft.
+
+Note step 5. Even the preview needs the `invoices:write` scope in TimeWren, so an agent that should only look at invoices cannot preview a draft either. Creating the draft marks the entries as billed. Sending is a separate call, and that one I do myself from the app.
+
+## Practical tips
+
+- **Use clear names.** An assistant matches "Acme" to a client by name. If you have "Acme", "Acme ApS" and "Acme Labs", expect it to ask which, or to pick wrong. Clean names help.
+- **Ask for a summary before the write.** "Tell me what you will log, then log it" gives you a confirmation step even if your client auto-approves.
+- **Log durations, not guesses.** Tell the assistant the minutes. If it is unsure, it should ask.
+- **Review what it did.** Open the timesheet at the end of the day. Fixing one wrong entry in the app takes seconds, and the habit catches systematic mistakes early.
+- **Rotate and revoke.** Use a separate key per tool or machine, name it, and delete it when you stop using it.
+
+## Where this is heading
+
+I expect two things. The first is that agents will log time as a by-product of the work they do, and that is where trust matters most: an agent that bills for its own work needs a human review before it reaches a client. The second is that clients will increasingly expect the answer to "how many hours are left?" in seconds, and an assistant with access to the right tool is a plausible way to give it.
+
+Neither changes the basics: log what you did, attach it to a client, and look at the balance.
+
+If you want to try it, <ProductLink href="/pricing">TimeWren Cloud has a free plan</ProductLink>, and the same MCP server runs on a [self-hosted instance](/self-hosting). The full list of tools, scopes and client snippets is in the [MCP documentation](/docs/api/mcp), and [tracking retainer hours](/guides/track-retainer-hours) explains the prepaid side that the assistant is reading from.
+
+## FAQ
+
+### What is MCP in a time tracker?
+
+MCP is a protocol that lets an AI assistant call tools in another application. In a time tracker it exposes operations such as listing clients, creating time entries, checking prepaid balances and drafting invoices, so you can do them in a chat instead of in the app.
+
+### Is it safe to let an AI agent log my time?
+
+It is reasonable with limits. Give the agent a key with only the scopes it needs, keep tool approval on for writes, and never auto-approve tools that send invoices or contact clients. Review the timesheet at the end of the day.
+
+### Which AI clients work with TimeWren's MCP server?
+
+Any client that supports remote MCP over Streamable HTTP. The documentation has setup for Claude Code, Cursor, Claude Desktop and Codex. Clients that support MCP Apps also get interactive views for the week timesheet and the prepaid balance.
+
+### Can the agent send invoices to my clients?
+
+The server has a `send_invoice` tool, so technically yes, if the connection has the `invoices:write` scope. My advice is to keep that tool on manual approval, or to leave the scope off and send invoices from the app yourself.
+
+### Does it work on a self-hosted instance?
+
+Yes. The MCP endpoint is part of the app, so a self-hosted instance exposes it at its own address. Set the public URL correctly in the environment, because the discovery documents are built from it.

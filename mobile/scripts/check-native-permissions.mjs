@@ -5,7 +5,7 @@
 // tilføjer SYSTEM_ALERT_WINDOW på Android. Kører `expo config --type introspect` (ingen prebuild).
 //
 // Dækker Info.plist og app-manifestet, som config-plugins skriver. Tilladelser, som biblioteker
-// fletter ind ved Gradle-byg (fx BILLING fra expo-iap), ses først i den byggede AAB.
+// fletter ind ved Gradle-byg (fx BILLING fra react-native-purchases), ses først i den byggede AAB.
 import { execFileSync } from 'node:child_process';
 import process from 'node:process';
 
@@ -60,6 +60,9 @@ function introspect() {
   const env = {
     ...process.env,
     EXPO_PUBLIC_APP_ENV: 'production',
+    // Fixtures for config introspection only. No native build or SDK connection.
+    EXPO_PUBLIC_REVENUECAT_IOS_KEY: 'appl_fixture',
+    EXPO_PUBLIC_REVENUECAT_ANDROID_KEY: 'goog_fixture',
     EXPO_PUBLIC_API_URL: process.env.EXPO_PUBLIC_API_URL ?? 'https://app.timetrack.dk',
     APP_BUILD_NUMBER: process.env.APP_BUILD_NUMBER ?? '1',
   };

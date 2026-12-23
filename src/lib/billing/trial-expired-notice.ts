@@ -28,6 +28,7 @@ import {
 } from "@/lib/email/billing";
 import { subscriptionSettingsUrl } from "@/lib/org-link";
 import { excludeTestSubscription } from "@/lib/test-accounts";
+import { type CronFailure, cronFailure } from "@/lib/utils/sentry";
 import { subscriptionPreferenceOrder } from "./governing-subscription";
 import type { FreeSeatCandidate } from "./plan-gate";
 import {
@@ -413,6 +414,7 @@ export interface DeliverTrialExpiredNoticesResult {
  */
 export async function deliverTrialExpiredNotices(
   now: Date = new Date(),
+  failures: CronFailure[] = [],
 ): Promise<DeliverTrialExpiredNoticesResult> {
   const cutoff = new Date(now.getTime() - TRIAL_EXPIRED_RETRY_MS);
   const stale = new Date(now.getTime() - TRIAL_EXPIRED_STALE_MS);
@@ -462,6 +464,10 @@ export async function deliverTrialExpiredNotices(
     failed: 0,
     expired: expired.length + abandoned.length,
   };
+  // En opgivet besked når aldrig ejeren.
+  for (const { id } of [...expired, ...abandoned]) {
+    failures.push(cronFailure(id, "trial_expired blev opgivet"));
+  }
   for (const row of queue) {
     // Kun én kørsel kan tage rækken: den skal stå, som den blev læst.
     const [claimed] = await db
@@ -498,6 +504,7 @@ export async function deliverTrialExpiredNotices(
       console.error(
         `[trial-expire] Failed to send trial_expired for ${row.subscriptionId}${unknown ? " (outcome unknown)" : ""}`,
       );
+      failures.push(cronFailure(row.subscriptionId ?? undefined, err));
       if (unknown) {
         // Måske afleveret: et nyt forsøg kunne give ejeren to mails.
         await finish(TRIAL_EXPIRED_SENDING, {

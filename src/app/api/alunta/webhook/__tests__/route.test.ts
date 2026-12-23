@@ -60,7 +60,16 @@ vi.mock("@/lib/db", () => ({
     }),
     insert: () => ({
       values: (v: Record<string, unknown>) => ({
-        onConflictDoUpdate: async () => {
+        // .returning(): kravet før behandling (claimWebhookEvent)
+        onConflictDoUpdate: () => ({
+          returning: async () => [{ id: "claim" }],
+          // biome-ignore lint/suspicious/noThenProperty: drizzle-builder er thenable
+          then: (resolve: (value: unknown) => unknown) => {
+            state.recordedEvents.push(v);
+            return Promise.resolve().then(resolve);
+          },
+        }),
+        onConflictDoNothing: async () => {
           state.recordedEvents.push(v);
         },
       }),
@@ -312,6 +321,16 @@ describe("dedup + replay (fund 5)", () => {
       expect(res.status).toBe(200);
       expect(state.updates.some((u) => u.status === "past_due")).toBe(
         status === "error",
+      );
+      // En forsinket første levering gemmes til et menneske.
+      expect(state.recordedEvents).toEqual(
+        status === "success"
+          ? []
+          : [
+              expect.objectContaining({
+                status: status === "error" ? "success" : "needs_review",
+              }),
+            ],
       );
     },
   );

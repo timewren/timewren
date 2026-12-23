@@ -86,9 +86,9 @@ const CLIENTS = [
   },
   {
     name: "claude.ai og ChatGPT",
-    status: "Ikke endnu",
-    note: "De kræver, at du logger ind via OAuth, når du tilføjer en egen MCP-server. TimeTrack bruger i dag API-nøgler, så de to kan ikke forbindes endnu.",
-    ok: false,
+    status: "Med login",
+    note: "Tilføj MCP-adressen som egen forbindelse, og log ind i TimeTrack (OAuth). Kræver en betalt plan hos TimeTrack; din assistent kan også stille krav til dit abonnement.",
+    ok: true,
   },
 ];
 
@@ -101,12 +101,12 @@ const FAQ = [
   {
     question: "Kan jeg bruge ChatGPT eller claude.ai?",
     answer:
-      "Ikke endnu. Begge kræver login via OAuth, når man tilføjer en egen MCP-server, og TimeTrack bruger i dag API-nøgler. Claude Code, Codex, Claude Desktop og andre klienter, der kan sende en API-nøgle, virker.",
+      "Ja. Tilføj TimeTracks MCP-adresse som egen forbindelse, log ind i TimeTrack, vælg organisation og godkend rettighederne (OAuth). Det kræver en betalt plan. Claude Code, Codex, Claude Desktop og andre klienter, der kan sende en API-nøgle, kan også forbindes med en nøgle.",
   },
   {
     question: "Er det sikkert at give min AI-assistent adgang?",
     answer:
-      "Adgangen styres af en API-nøgle, som en ejer eller administrator opretter under Indstillinger → API og kan tilbagekalde når som helst. Nøglens rettigheder håndhæves for hvert værktøj: en nøgle med kun læseadgang kan ikke oprette tidsposter eller sende fakturaer. Satser, klippekort-træk og validering ligger i TimeTrack, ikke hos assistenten.",
+      "Adgangen styres enten af en API-nøgle, som en ejer eller administrator opretter under Indstillinger → API, eller af de rettigheder, du godkender, når du logger ind. Begge kan tilbagekaldes når som helst; forbundne apps finder du under Indstillinger → Integrationer. Rettighederne håndhæves for hvert værktøj: med kun læseadgang kan assistenten ikke oprette tidsposter eller sende fakturaer. Satser, klippekort-træk og validering ligger i TimeTrack, ikke hos assistenten.",
   },
   {
     question: "Skal jeg bruge AI for at registrere tid hurtigt?",
@@ -116,7 +116,7 @@ const FAQ = [
   {
     question: "Koster AI-adgangen ekstra?",
     answer:
-      "Nej. MCP-serveren, REST API'et og API-nøgler er med på alle planer. Fakturering og klippekort er også med på alle planer, når du bruger dem via din assistent.",
+      "Nej. MCP-serveren, REST API'et og API-nøgler er med på alle planer. Fakturering og klippekort er også med på alle planer, når du bruger dem via din assistent. Forbindelse med login (claude.ai og ChatGPT) kræver en betalt plan.",
   },
 ];
 
@@ -142,6 +142,11 @@ export default function AiIntegrationPage() {
         answer: <p>{f.answer}</p>,
       }))}
       relatedLinks={[
+        {
+          href: "/integrations/mcp",
+          title: "Opsætning trin for trin",
+          description: "Claude, ChatGPT, Gemini, Cursor, VS Code og n8n.",
+        },
         {
           href: "/developers",
           title: "API-dokumentation",
@@ -272,6 +277,11 @@ export default function AiIntegrationPage() {
             />
             Sådan forbinder du
           </h2>
+          <p className="mt-4 text-slate-600">
+            I claude.ai og ChatGPT tilføjer du {MCP_URL} som egen forbindelse og
+            logger ind. Du skal ikke bruge en nøgle. Trinene herunder er til
+            programmer, der sender en API-nøgle.
+          </p>
           <ol className="mt-8 space-y-6">
             <li className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
               <h3 className="font-semibold text-slate-900">

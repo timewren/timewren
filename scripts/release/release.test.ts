@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
   applyBump,
@@ -7,6 +8,8 @@ import {
   formatVersion,
   parseChangelog,
   parseVersion,
+  previousRelease,
+  releaseNotes,
 } from "./lib.mjs";
 
 const v = (s: string) => {
@@ -174,5 +177,55 @@ describe("checkRelease", () => {
     expect(checkRelease({ pkgVersion: "0.2.0", changelog: withNotes })).toEqual(
       [],
     );
+  });
+});
+
+describe("previousRelease", () => {
+  const tags = ["latest", "0.40", "0.9.1", "0.40.0", "0.39.1", "0.41.0-rc.1"];
+  it("finds the newest stable version before the given one", () => {
+    expect(previousRelease(tags, "v0.40.0")).toBe("0.39.1");
+    expect(previousRelease(tags, "0.41.0")).toBe("0.40.0");
+    expect(previousRelease(tags)).toBe("0.40.0");
+    expect(previousRelease(tags, "0.9.1")).toBeNull();
+  });
+});
+
+describe("releaseNotes", () => {
+  const changelog = readFileSync(
+    new URL("../../CHANGELOG.md", import.meta.url),
+    "utf8",
+  );
+  it("includes breaking changes from versions that were never published", () => {
+    const notes = releaseNotes(changelog, {
+      version: "0.39.0",
+      since: "0.37.5",
+    });
+    expect(notes.startsWith("## Breaking\n\n**0.39.0**")).toBe(true);
+    expect(notes.split("## Migration")[0]).toContain("**0.38.0**");
+    expect(notes).toContain("The Docker image and CI run on Node.js 26 LTS");
+    expect(notes).toContain("## 0.39.0\n");
+    expect(notes).not.toContain("## 0.37.5");
+    expect(notes).not.toContain("## 0.39.1");
+  });
+  it("covers only the version itself when nothing is published", () => {
+    const notes = releaseNotes(RELEASED, { version: "v0.2.0" });
+    expect(notes).toBe("## 0.2.0\n\n### Added\n\n- A feature.\n");
+  });
+  it("fails for a version without a section", () => {
+    expect(() => releaseNotes(RELEASED, { version: "0.3.0" })).toThrow(
+      "[0.3.0]",
+    );
+  });
+});
+
+describe("patch releases", () => {
+  const patch = (entry: string) =>
+    RELEASED.replace("[0.2.0]", "[0.1.1]").replace("- A feature.", entry);
+  const check = (entry: string) =>
+    checkRelease({ pkgVersion: "0.1.1", changelog: patch(entry) });
+  it("rejects a feature, unless self-hosters never see it", () => {
+    expect(check("- A feature.").join()).toContain("patch release");
+    expect(check("- Website: a new page.")).toEqual([]);
+    expect(check("- Cloud: yearly prices.")).toEqual([]);
   });
 });

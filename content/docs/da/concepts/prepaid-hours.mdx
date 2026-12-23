@@ -31,7 +31,7 @@ Manuelle træk kan overstige saldoen, når overtræk er tilladt. Det overskydend
 Intet trækkes automatisk bag om ryggen på dig. Serveren trækker kun, når en tidsregistrering gemmes med et eksplicit klippekort-id, eller når du laver et manuelt træk. Apps'ene foreslår et klippekort for dig:
 
 - Et klippekort foreslås, når det er aktivt, har `autoDeduct` slået til, har timer tilbage og ikke er udløbet.
-- Er der flere kandidater, vinder det, der udløber først. Klippekort uden udløbsdato kommer sidst. Ved lighed vinder den ældste købsdato.
+- Er der flere kandidater, vinder det, der udløber først. Klippekort uden udløbsdato kommer sidst. Ved lighed vinder den ældste købsdato. Kendes timetallet, springes et klippekort, der ville afvise det (politikken `block`), over, når et andet kan dække det.
 - I timerens gem-dialog bruger webappen og browserudvidelsen den samme regel. Du kan vælge et andet klippekort eller intet klippekort til enhver registrering.
 - Via REST API'et sender du `"prepaid": "auto"`, når du opretter en tidsregistrering, for at bruge den samme regel. Har kunden intet passende klippekort, oprettes registreringen uden træk. Send enten `prepaid: "auto"` eller `prepaidPackageId`, ikke begge.
 
@@ -90,12 +90,13 @@ Et klippekort kan forny sig selv, når `renewalInterval` er sat til `monthly`, `
 
 - Et nyt klippekort oprettes med en ny købsdato, og det gamle arkiveres og deaktiveres. Kæden spores gennem `renewedFromId`.
 - Timerne pr. periode er konstante (`renewalBaseHours`).
+- Indstillingerne følger med til det nye klippekort, også `autoDeduct` og `hiddenFromPortal`, og det samme gør de tidsskabeloner, der trækker på det.
 - Med `renewalRollover` sat til `carry` overføres de resterende timer til den nye periode. Med `none` starter den nye periode med grundtimerne.
 - Overtræk fra den gamle periode modregnes altid i de nye timer, i begge tilstande. Det logges som en forbrugslinje på det nye klippekort.
 - Der oprettes en fakturakladde på grundtimerne gange timeprisen, og du får en notifikation. Du gennemgår og udsteder den selv. Er klippekortet knyttet til en tilbagevendende faktura, bruges den skabelon i stedet.
 - Der udløses en webhook for det nye klippekort (`prepaid.created`).
 
-Vil du fylde op uden automatisk fornyelse, så opret et nyt klippekort til kunden. Flere aktive klippekort kan findes side om side, og forslagsreglen ovenfor afgør, hvilket der bruges først.
+Vil du fylde op uden automatisk fornyelse, så læg timer på klippekortet, eller opret et nyt til kunden. Et udløbet klippekort skal have en ny udløbsdato, før du kan lægge timer på. Flere aktive klippekort kan findes side om side, og forslagsreglen ovenfor afgør, hvilket der bruges først.
 
 ## Kundeportal
 
@@ -123,7 +124,7 @@ Satsen, der gemmes på en tidsregistrering, afgør, hvad den er værd ved faktur
 3. Kundens standardtimepris.
 4. Din personlige standardtimepris.
 
-Satsen vælges ud fra registreringens dato, så tid, der registreres bagefter, får den sats, der gjaldt den dag. Satsændringer kan planlægges til en fremtidig dato og registreres i satshistorikken for brugeren, kunden eller projektet. En faktureret registrering beholder sin sats, når dens dato redigeres. Klippekortets egen `hourlyRate` er noget andet: det er prisen på de forudbetalte timer og bruges til klippekortets værdi og til fornyelsesfakturaer, ikke til registreringens sats.
+En planlagt satsændring gælder fra sin dato, så satsen vælges ud fra registreringens dato. En almindelig ændring af satsen gælder med det samme: den bruges til al tid, der registreres herefter, også tid med en tidligere dato. Begge dele skrives i satshistorikken for brugeren, kunden eller projektet, som er en log og ikke bruges til at beregne satser. En faktureret registrering beholder sin sats, når dens dato redigeres. Klippekortets egen `hourlyRate` er noget andet: det er prisen på de forudbetalte timer og bruges til klippekortets værdi og til fornyelsesfakturaer, ikke til registreringens sats.
 
 ## Gennemgået eksempel
 

@@ -25,10 +25,10 @@ function formatDay(dateStr: string, locale: string): string {
 }
 
 function pctColor(n: number | null): string {
-  if (n === null) return "text-gray-400";
+  if (n === null) return "text-tt-graa";
   if (n < 50) return "text-red-600 dark:text-red-400";
-  if (n < 70) return "text-amber-600 dark:text-amber-400";
-  return "text-green-600 dark:text-green-400";
+  if (n < 70) return "text-amber-700 dark:text-amber-400";
+  return "text-green-700 dark:text-green-400";
 }
 
 export default function TeamUtilizationPage() {
@@ -117,7 +117,7 @@ export default function TeamUtilizationPage() {
                       }}
                     />
                   </div>
-                  <span className="text-[10px] text-gray-400">{m.month}</span>
+                  <span className="text-[10px] text-tt-graa">{m.month}</span>
                 </div>
               ))}
               {data.trend.length === 0 && (
@@ -205,7 +205,7 @@ export default function TeamUtilizationPage() {
             </table>
           </div>
 
-          <p className="text-xs text-gray-400 dark:text-gray-500">
+          <p className="text-xs text-tt-graa">
             {t("utilization.footnote", {
               from: formatDay(data.from, locale),
               to: formatDay(data.to, locale),

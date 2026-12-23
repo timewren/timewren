@@ -14,7 +14,8 @@ import { mailMarkup } from "./mail-markup";
 
 interface PaymentReminderEmailProps {
   userName: string;
-  urgency: "warning" | "urgent";
+  /** "cardUpdate": churn-playbooken til en inaktiv kunde (#1297). */
+  urgency: "warning" | "urgent" | "cardUpdate";
   daysOverdue: number;
   billingPortalUrl: string;
   locale?: string;
@@ -34,30 +35,37 @@ export function PaymentReminderEmail({
   const t = mailT("emailsBilling", locale, mailBrand?.key);
   const isUrgent = urgency === "urgent";
   const values = { brand: brand.name, days: daysOverdue };
+  const isCardUpdate = urgency === "cardUpdate";
   return (
     <EmailShell
       mailBrand={mailBrand}
       locale={locale}
       preview={
-        isUrgent
-          ? t("paymentReminder.previewUrgent", values)
-          : t("paymentReminder.previewWarning", values)
+        isCardUpdate
+          ? t("paymentReminder.previewCardUpdate", values)
+          : isUrgent
+            ? t("paymentReminder.previewUrgent", values)
+            : t("paymentReminder.previewWarning", values)
       }
       kicker={t("paymentReminder.kicker")}
       heading={
-        isUrgent
-          ? t("paymentReminder.headingUrgent")
-          : t("paymentReminder.headingWarning")
+        isCardUpdate
+          ? t("paymentReminder.headingCardUpdate")
+          : isUrgent
+            ? t("paymentReminder.headingUrgent")
+            : t("paymentReminder.headingWarning")
       }
       footerNote={t("paymentReminder.footerNote")}
     >
       <Text style={emailText}>{t("greeting", { name: userName })}</Text>
       <Text style={emailText}>
-        {isUrgent
-          ? t("paymentReminder.bodyUrgent", values)
-          : t("paymentReminder.bodyWarning", values)}
+        {isCardUpdate
+          ? t("paymentReminder.bodyCardUpdate", values)
+          : isUrgent
+            ? t("paymentReminder.bodyUrgent", values)
+            : t("paymentReminder.bodyWarning", values)}
       </Text>
-      {isUrgent ? (
+      {isCardUpdate ? null : isUrgent ? (
         <EmailCallout
           tone="danger"
           title={t("paymentReminder.calloutUrgentTitle")}

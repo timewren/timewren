@@ -1,0 +1,33 @@
+{
+  "vsBaseline": "vs baseline",
+  "intro": "Baseline: <b>{customers} aktive kunder</b> · <b>{arpu}/md ARPU</b> · <b>{churn}% månedlig churn</b> — hentet fra din aktuelle finance-status.",
+  "assumptions": "Antagelser",
+  "slider": {
+    "priceChange": "Prisændring",
+    "newArpu": "Ny ARPU: {amount}",
+    "churnChange": "Churn ændring",
+    "newChurn": "Ny månedlig churn: {percent}%",
+    "newCustomers": "Nye kunder / måned",
+    "horizon": "Horisont",
+    "percentagePoints": "pp",
+    "months": "mdr"
+  },
+  "kpi": {
+    "mrr": "MRR om {months}m",
+    "arr": "ARR om {months}m",
+    "customers": "Kunder om {months}m",
+    "cumulativeRevenue": "Akk. omsætning 12m"
+  },
+  "chart": {
+    "title": "MRR-udvikling (baseline vs scenario)",
+    "ariaLabel": "MRR udvikling graf",
+    "baseline": "Baseline",
+    "scenario": "Scenario"
+  },
+  "summary": {
+    "title": "Opsummering",
+    "start": "Startpunkt: {customers} kunder · {mrr} MRR",
+    "after": "Efter {months} mdr: <b>{customers} kunder</b> · <b>{mrr} MRR</b>",
+    "difference": "Forskel fra baseline: {delta} MRR"
+  }
+}

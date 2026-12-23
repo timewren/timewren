@@ -8,6 +8,11 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 // (medlemskab/plan i Drizzle) og tRPC-calleren er erstattet.
 
 process.env.NEXT_PUBLIC_APP_URL = "http://localhost:3000";
+// Hjemmesiden på sin egen host, som timetrack.dk ved siden af app.timetrack.dk.
+// Hoisted: pluginet læser den, når det importeres.
+vi.hoisted(() => {
+  process.env.NEXT_PUBLIC_MARKETING_URL = "https://timetrack.test";
+});
 
 const state = vi.hoisted(() => ({
   apiKeyFindFirst: vi.fn(),
@@ -29,7 +34,10 @@ vi.mock("@/lib/api/account-gate", () => ({
 
 vi.mock("@/lib/db", () => ({
   db: {
-    query: { apiKeys: { findFirst: state.apiKeyFindFirst } },
+    query: {
+      apiKeys: { findFirst: state.apiKeyFindFirst },
+      users: { findFirst: async () => ({ banned: false }) },
+    },
     update: () => ({ set: () => ({ where: () => Promise.resolve() }) }),
   },
 }));
@@ -47,8 +55,27 @@ vi.mock("@/lib/trpc/routers/index", () => ({
   appRouter: { createCaller: () => caller },
 }));
 
-vi.mock("@/lib/auth", async () => ({
-  auth: (await import("./mcp-oauth-test-auth")).testAuth,
+vi.mock("@/lib/auth", async () => {
+  const { testAuth: auth } = await import("./mcp-oauth-test-auth");
+  return { auth, authForHost: () => auth };
+});
+
+// The account lookup needs a database; route.format.dbtest.ts covers it
+vi.mock("@/lib/api/mcp-account", () => ({
+  describeAccount: async (
+    userId: string,
+    organizationId: string,
+    scopes: string[],
+  ) => ({
+    userId,
+    organizationId,
+    organizationName: null,
+    currency: "DKK",
+    timeZone: "Europe/Copenhagen",
+    language: "da",
+    today: "2026-01-01",
+    scopes,
+  }),
 }));
 
 vi.mock("@/lib/auth/mcp-oauth-access", async () => {
@@ -167,7 +194,11 @@ function pkce() {
   return { verifier, challenge };
 }
 
-function authorizeQuery(clientId: string, challenge: string) {
+function authorizeQuery(
+  clientId: string,
+  challenge: string,
+  resource = MCP_URL,
+) {
   return new URLSearchParams({
     response_type: "code",
     client_id: clientId,
@@ -176,7 +207,7 @@ function authorizeQuery(clientId: string, challenge: string) {
     state: "xyz",
     code_challenge: challenge,
     code_challenge_method: "S256",
-    resource: MCP_URL,
+    resource,
   });
 }
 
@@ -185,9 +216,10 @@ async function authorizeAndConsent(
   jar: Jar,
   clientId: string,
   challenge: string,
+  resource = MCP_URL,
 ): Promise<{ code: string | null; consentRes: Response }> {
   const auth = await call(
-    `/api/auth/oauth2/authorize?${authorizeQuery(clientId, challenge)}`,
+    `/api/auth/oauth2/authorize?${authorizeQuery(clientId, challenge, resource)}`,
     { jar },
   );
   expect(auth.status).toBe(302);
@@ -204,12 +236,19 @@ async function authorizeAndConsent(
   if (consentRes.status !== 200) return { code: null, consentRes };
   const { url } = (await consentRes.clone().json()) as { url: string };
   const redirect = new URL(url);
+  // RFC 9207: Gemini CLI afviser et svar uden udstederen
+  expect(redirect.searchParams.get("iss")).toBe(`${ORIGIN}/api/auth`);
   expect(redirect.origin + redirect.pathname).toBe(REDIRECT_URI);
   expect(redirect.searchParams.get("state")).toBe("xyz");
   return { code: redirect.searchParams.get("code"), consentRes };
 }
 
-async function exchange(clientId: string, code: string, verifier: string) {
+async function exchange(
+  clientId: string,
+  code: string,
+  verifier: string,
+  resource = MCP_URL,
+) {
   const res = await call("/api/auth/oauth2/token", {
     form: {
       grant_type: "authorization_code",
@@ -217,7 +256,7 @@ async function exchange(clientId: string, code: string, verifier: string) {
       redirect_uri: REDIRECT_URI,
       client_id: clientId,
       code_verifier: verifier,
-      resource: MCP_URL,
+      resource,
     },
   });
   const body = (await res.json()) as {
@@ -313,6 +352,101 @@ describe("OAuth-discovery (RFC 8414/9728)", () => {
     expect(res.headers.get("www-authenticate")).toContain(
       `resource_metadata="${ORIGIN}/.well-known/oauth-protected-resource/api/v1/mcp"`,
     );
+  });
+});
+
+describe("MCP-adressen på hjemmesidens host", () => {
+  const host = "timetrack.test";
+  const address = `https://${host}/api/v1/mcp`;
+
+  it("401 og ressourcens metadata følger den host, klienten kaldte", async () => {
+    const res = await mcpPost(
+      new Request(address, { method: "POST", headers: { host } }),
+    );
+    expect(res.headers.get("www-authenticate")).toContain(
+      `resource_metadata="https://${host}/.well-known/oauth-protected-resource/api/v1/mcp"`,
+    );
+    const meta = await (
+      await protectedResourceMetadata(
+        new Request(`https://${host}/x`, { headers: { host } }),
+      )
+    ).json();
+    expect(meta.resource).toBe(address);
+    expect(meta.authorization_servers).toEqual([`${ORIGIN}/api/auth`]);
+  });
+
+  it("en ukendt host kan ikke vælge sin egen ressource", async () => {
+    const meta = await (
+      await protectedResourceMetadata(
+        new Request("https://ond.example/x", {
+          headers: { host: "ond.example" },
+        }),
+      )
+    ).json();
+    expect(meta.resource).toBe(MCP_URL);
+  });
+
+  it("et andet brands site har kun sin egen adresse", async () => {
+    const { mcpResourceUrlForHost, mcpResourceUrls } = await import(
+      "@/lib/auth/mcp-oauth"
+    );
+    const other = "https://timewren.test";
+    expect(mcpResourceUrls()).toEqual([MCP_URL, address]);
+    expect(mcpResourceUrls(other)).toEqual([`${other}/api/v1/mcp`]);
+    expect(mcpResourceUrlForHost(host, other)).toBe(`${other}/api/v1/mcp`);
+  });
+
+  it("et token til hjemmesidens adresse virker", async () => {
+    const jar = await signUp("host@example.com");
+    testState.paidOrgs.add(await createOrg(jar, "Firma"));
+    const clientId = await registerClient();
+    const { verifier, challenge } = pkce();
+    const { code } = await authorizeAndConsent(
+      jar,
+      clientId,
+      challenge,
+      address,
+    );
+    const { status, body } = await exchange(
+      clientId,
+      code as string,
+      verifier,
+      address,
+    );
+    expect(status).toBe(200);
+    expect((await mcp("tools/list", body.access_token as string)).status).toBe(
+      200,
+    );
+  });
+});
+
+describe("Klienternes egne redirect-adresser kan registreres", () => {
+  // Fra klienternes dokumentation, december 2026
+  it.each([
+    ["Claude", ["https://claude.ai/api/mcp/auth_callback"]],
+    ["ChatGPT", ["https://chatgpt.com/connector/oauth/abc123"]],
+    [
+      "Cursor",
+      [
+        "https://www.cursor.com/agents/mcp/oauth/callback",
+        "http://localhost:8787/callback",
+      ],
+    ],
+    ["VS Code", ["http://127.0.0.1:33418", "https://vscode.dev/redirect"]],
+    ["Claude Code", ["http://localhost:54212/callback"]],
+    ["Gemini CLI", ["http://localhost:7777/oauth/callback"]],
+  ])("%s", async (client_name, redirect_uris) => {
+    const res = await call("/api/auth/oauth2/register", {
+      json: {
+        client_name,
+        redirect_uris,
+        token_endpoint_auth_method: "none",
+        grant_types: ["authorization_code", "refresh_token"],
+        response_types: ["code"],
+      },
+    });
+    expect(await res.json()).toMatchObject({ redirect_uris });
+    expect(res.status).toBe(201);
   });
 });
 
@@ -573,6 +707,18 @@ describe.runIf(process.env.MCP_OAUTH_TEST_PG_URL)(
 );
 
 describe("tk_live_-nøgler virker uændret", () => {
+  // A key only works while its owner is still in the organization
+  beforeAll(async () => {
+    const { memoryDb } = await import("./mcp-oauth-test-auth");
+    memoryDb.member.push({
+      id: "member-key-owner",
+      userId: "user-1",
+      organizationId: "org-1",
+      role: "owner",
+      createdAt: new Date(),
+    });
+  });
+
   it("en gyldig nøgle giver adgang med nøglens scopes og org", async () => {
     state.apiKeyFindFirst.mockResolvedValue({
       id: "key-1",
@@ -589,7 +735,7 @@ describe("tk_live_-nøgler virker uændret", () => {
     });
     expect(res.status).toBe(200);
     const info = JSON.parse(res.body.result.content[0].text);
-    expect(info).toEqual({
+    expect(info).toMatchObject({
       userId: "user-1",
       organizationId: "org-1",
       scopes: ["clients:read"],

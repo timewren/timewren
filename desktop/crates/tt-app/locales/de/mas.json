@@ -35,5 +35,19 @@
   "mas.licens.gendan_fejl": "Die Käufe konnten nicht wiederhergestellt werden. Versuche es gleich noch einmal.",
   "mas.licens.gendan_fejl_detalje": "Die Käufe konnten nicht wiederhergestellt werden: {fejl}",
   "mas.licens.valg": "Ohne Konto. Deine Daten bleiben auf diesem Computer. Für private Nutzung kostenlos.",
-  "mas.licens.fortsaet": "Weiter"
+  "mas.licens.fortsaet": "Weiter",
+  "mas.login.opret": "Konto erstellen",
+  "mas.login.titel": "Anmelden",
+  "mas.login.tekst": "Melde dich im geöffneten Fenster an oder erstelle dort ein Konto, und genehmige diesen Mac. Danach geht es in der App von selbst weiter.",
+  "mas.login.venter": "Warten auf die Anmeldung …",
+  "mas.login.afbrudt": "Das Anmeldefenster wurde geschlossen. Wenn du dort gerade ein Konto erstellt oder dich angemeldet hast, wähle Anmelden, um diesen Mac zu genehmigen.",
+  "mas.login.fejl": "Das Anmeldefenster konnte nicht geöffnet werden. Versuche es erneut.",
+  "mas.login.fejl_detalje": "Das Anmeldefenster konnte nicht geöffnet werden: {fejl}",
+  "mas.konto.slet": "Mein Konto löschen",
+  "mas.konto.slet_hjaelp": "Öffnet deine {brand}-Einstellungen im Web. Konto und Daten werden endgültig gelöscht, sobald du mit deiner E-Mail-Adresse bestätigst.",
+  "mas.konto.slet_aaben": "Lösche das Konto im geöffneten Fenster. Schließe es danach, dann prüft die App das Ergebnis.",
+  "mas.konto.slettet": "Dein Konto ist gelöscht, und du bist abgemeldet. Du kannst {brand} weiterhin lokal nutzen.",
+  "mas.konto.ikke_slettet": "Dein Konto wurde nicht gelöscht. Du bist weiterhin angemeldet.",
+  "mas.konto.slet_ukendt": "{brand} konnte nicht prüfen, ob dein Konto gelöscht ist. Sieh im Web nach, sobald du wieder online bist.",
+  "mas.konto.logget_ud": "Du bist abgemeldet. Melde dich wieder an, um dein Konto zu löschen."
 }

@@ -56,12 +56,14 @@ export function VatOverviewWidget() {
     );
   }
 
-  const title = data ? t(titleKeyForPeriod(data.periodKind)) : t("title");
+  const title = data?.currentPeriod.isOngoing
+    ? t(titleKeyForPeriod(data.periodKind))
+    : t("title");
 
   const hasData =
     data &&
     !data.isVatExempt &&
-    (data.ytdInvoicedExVat > 0 || data.currentPeriod.invoicedExVat > 0);
+    (data.ytdInvoicedExVat !== 0 || data.currentPeriod.invoicedExVat !== 0);
 
   if (!hasData) {
     return (
@@ -115,8 +117,8 @@ export function VatOverviewWidget() {
           <p className="text-2xl font-bold text-brand-700 dark:text-brand-400">
             {formatCurrency(currentPeriod.vat)}
           </p>
-          <p className="mt-0.5 text-xs text-gray-500 dark:text-gray-500">
-            {t("percentOf", {
+          <p className="mt-0.5 text-xs text-tt-graa">
+            {t("ofInvoiced", {
               amount: formatCurrency(currentPeriod.invoicedExVat),
             })}
           </p>
@@ -138,7 +140,7 @@ export function VatOverviewWidget() {
           >
             {nextDeadline.label}
             {nextDeadline.daysUntil >= 0 ? (
-              <span className="text-gray-500 dark:text-gray-500">
+              <span className="text-tt-graa">
                 {" "}
                 {t("inDays", { count: nextDeadline.daysUntil })}
               </span>

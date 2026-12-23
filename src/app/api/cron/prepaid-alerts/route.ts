@@ -11,7 +11,12 @@ import {
   prepaidExpiresWithinBefore,
 } from "@/lib/prepaid/expiry";
 import { countPrepaidIntegrityOrphans } from "@/lib/prepaid/integrity";
-import { captureRouteError } from "@/lib/utils/sentry";
+import {
+  type CronFailure,
+  captureCronErrors,
+  cronErrorText,
+  cronFailure,
+} from "@/lib/utils/sentry";
 import { emitWebhookEvent } from "@/lib/webhooks/events";
 
 // This endpoint is called by Vercel Cron to send expiry warnings
@@ -113,7 +118,7 @@ export const GET = withCronLogging("prepaid-alerts", async (_request) => {
 
   let sentCount = 0;
   let failed = 0;
-  const errors: string[] = [];
+  const errors: CronFailure[] = [];
 
   for (const pkg of packagesToAlert) {
     try {
@@ -168,9 +173,9 @@ export const GET = withCronLogging("prepaid-alerts", async (_request) => {
           failed++;
           console.error(
             `Failed to send expiry alert for package ${pkg.id}:`,
-            error,
+            cronErrorText(error),
           );
-          errors.push(`Package ${pkg.id}: ${(error as Error).message}`);
+          errors.push(cronFailure(pkg.id, error));
         }
       }
 
@@ -181,16 +186,16 @@ export const GET = withCronLogging("prepaid-alerts", async (_request) => {
         .where(eq(prepaidPackages.id, pkg.id));
     } catch (error) {
       failed++;
-      console.error(`[Prepaid Alerts] Failed for package ${pkg.id}:`, error);
-      errors.push(`Package ${pkg.id}: ${(error as Error).message}`);
+      console.error(
+        `[Prepaid Alerts] Failed for package ${pkg.id}:`,
+        cronErrorText(error),
+      );
+      errors.push(cronFailure(pkg.id, error));
     }
   }
 
   if (errors.length > 0) {
-    captureRouteError(new Error(errors.join("; ")), {
-      route: "/api/cron/prepaid-alerts",
-      type: "cron",
-    });
+    captureCronErrors(errors, "/api/cron/prepaid-alerts");
   }
 
   return {

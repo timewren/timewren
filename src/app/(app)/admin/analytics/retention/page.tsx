@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { CohortHeatmap } from "@/components/admin/CohortHeatmap";
 import {
@@ -12,6 +13,7 @@ import { trpc } from "@/providers/trpc-provider";
 const MONTH_OPTIONS = [6, 12, 18, 24] as const;
 
 export default function RetentionPage() {
+  const t = useTranslations("adminAnalytics.retention");
   const includeTestAccounts = useIncludeTestAccounts();
   const brand = useAdminBrandFilter();
   const [months, setMonths] = useState<number>(12);
@@ -26,10 +28,10 @@ export default function RetentionPage() {
     <div className="space-y-4">
       <div>
         <h1 className="text-2xl font-semibold text-gray-900 dark:text-gray-100">
-          Kohort-retention
+          {t("title")}
         </h1>
         <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
-          Andel af brugere med mindst 1 tidsregistrering pr. maaned
+          {t("description")}
         </p>
       </div>
 
@@ -45,7 +47,7 @@ export default function RetentionPage() {
                 : "bg-gray-100 text-gray-700 hover:bg-gray-200 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700"
             }`}
           >
-            {m} mdr
+            {t("months", { count: m })}
           </button>
         ))}
       </div>
@@ -61,11 +63,10 @@ export default function RetentionPage() {
           ) : (
             <div className="flex flex-col items-center justify-center py-16 text-center">
               <p className="text-gray-500 dark:text-gray-400">
-                Ingen kohorte-data fundet for de valgte {months} maaneder.
+                {t("empty", { count: months })}
               </p>
               <p className="mt-1 text-sm text-gray-400 dark:text-gray-500">
-                Der skal vaere brugere med tidsregistreringer for at vise
-                retention.
+                {t("emptyHint")}
               </p>
             </div>
           )}

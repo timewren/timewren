@@ -22,6 +22,8 @@ export async function sendApprovalRequestEmail(params: {
   portalUrl: string;
   /** Freelancerens/ejerens userId — bruges til email-logning. */
   userId: string;
+  /** Kundens svar går hertil, ikke til TimeTrack. */
+  replyTo?: string;
 }) {
   const logContext = {
     emailType: "time_approval_request" as const,
@@ -79,6 +81,7 @@ export async function sendApprovalRequestEmail(params: {
         to: params.to,
         subject,
         html,
+        replyTo: params.replyTo,
       });
       if (response.error) {
         throw new Error(`Resend API error: ${JSON.stringify(response.error)}`);

@@ -1,5 +1,5 @@
 import { TRPCError } from "@trpc/server";
-import { desc, eq, sql } from "drizzle-orm";
+import { and, desc, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { isAvailableLocale, LOCALES } from "@/i18n/config";
 import { st, tr } from "@/i18n/server-text";
@@ -37,9 +37,15 @@ import {
 import { resolveFeatureFlags } from "@/lib/feature-flags";
 import { fridayPreference } from "@/lib/notifications/friday-preferences";
 import { endOfDayEnabled } from "@/lib/onboarding/end-of-day";
+import {
+  accessSatisfies,
+  type PermissionModuleKey,
+  resolveModuleAccess,
+} from "@/lib/permissions/role-access";
 import { canViewAllOrgTime } from "@/lib/permissions/server";
 import { START_PAGE_HREFS, type StartPageHref } from "@/lib/start-page";
 import { isStartPageAccessible } from "@/lib/start-page.server";
+import { trackEventOnce } from "@/lib/telemetry/track";
 import { encryptSecretOrNull } from "@/lib/utils/encryption";
 import {
   orgAdminProcedure,
@@ -47,6 +53,7 @@ import {
   resolvePlanTier,
   router,
 } from "../trpc";
+import { accessibleClientsFilter } from "./clientAccess";
 
 /** Kendte skjulbare bannere/hints (server-side dismissals). Tilføj nye nøgler
  * her — håndhæves som allowlist i dismissBanner. */
@@ -184,6 +191,27 @@ export const userRouter = router({
           updatedAt: new Date(),
         })
         .where(eq(users.id, ctx.session.user.id));
+      // Tragten: velkomstkortet lukket før første tid / tjeklisten lukket
+      if (
+        input.key === "welcome-first-timer" &&
+        !(await ctx.db.query.timeEntries.findFirst({
+          where: eq(timeEntries.userId, ctx.session.user.id),
+          columns: { id: true },
+        }))
+      ) {
+        trackEventOnce({
+          userId: ctx.session.user.id,
+          orgId: ctx.orgId,
+          event: "onboarding.skipped",
+          metadata: { surface: "welcome" },
+        });
+      } else if (input.key === "onboarding-checklist") {
+        trackEventOnce({
+          userId: ctx.session.user.id,
+          orgId: ctx.orgId,
+          event: "checklist.dismissed",
+        });
+      }
       return { success: true };
     }),
 
@@ -582,6 +610,14 @@ export const userRouter = router({
         return { actorName: a?.name ?? null, actorImage: a?.image ?? null };
       };
 
+      // Samme modul- og kundeadgang som fakturaer, kunder og projekter selv
+      const canRead = async (module: PermissionModuleKey) =>
+        !ctx.orgId ||
+        accessSatisfies(
+          await resolveModuleAccess(ctx.db, userId, ctx.orgId, module),
+          "read",
+        );
+
       // Fetch time entries — a regular member only sees their OWN activity;
       // owner/admin see the whole team's (with actor labels). Matches the
       // "members see only own time" model (search/calendar/reports).
@@ -640,11 +676,22 @@ export const userRouter = router({
       }
 
       // Fetch invoices
-      if (input.type === "all" || input.type === "invoices") {
+      if (
+        (input.type === "all" || input.type === "invoices") &&
+        (await canRead("invoices"))
+      ) {
         const recentInvoices = await ctx.db.query.invoices.findMany({
-          where: ctx.orgId
-            ? eq(invoices.organizationId, ctx.orgId)
-            : eq(invoices.userId, userId),
+          where: and(
+            ctx.orgId
+              ? eq(invoices.organizationId, ctx.orgId)
+              : eq(invoices.userId, userId),
+            await accessibleClientsFilter(
+              ctx.db,
+              userId,
+              ctx.orgId,
+              invoices.clientId,
+            ),
+          ),
           orderBy: [desc(invoices.createdAt)],
           limit: input.limit,
           with: {
@@ -676,11 +723,22 @@ export const userRouter = router({
       }
 
       // Fetch clients
-      if (input.type === "all" || input.type === "clients") {
+      if (
+        (input.type === "all" || input.type === "clients") &&
+        (await canRead("clients"))
+      ) {
         const recentClients = await ctx.db.query.clients.findMany({
-          where: ctx.orgId
-            ? eq(clients.organizationId, ctx.orgId)
-            : eq(clients.userId, userId),
+          where: and(
+            ctx.orgId
+              ? eq(clients.organizationId, ctx.orgId)
+              : eq(clients.userId, userId),
+            await accessibleClientsFilter(
+              ctx.db,
+              userId,
+              ctx.orgId,
+              clients.id,
+            ),
+          ),
           orderBy: [desc(clients.createdAt)],
           limit: input.limit,
         });
@@ -705,11 +763,22 @@ export const userRouter = router({
       }
 
       // Fetch projects
-      if (input.type === "all" || input.type === "projects") {
+      if (
+        (input.type === "all" || input.type === "projects") &&
+        (await canRead("projects"))
+      ) {
         const recentProjects = await ctx.db.query.projects.findMany({
-          where: ctx.orgId
-            ? eq(projects.organizationId, ctx.orgId)
-            : eq(projects.userId, userId),
+          where: and(
+            ctx.orgId
+              ? eq(projects.organizationId, ctx.orgId)
+              : eq(projects.userId, userId),
+            await accessibleClientsFilter(
+              ctx.db,
+              userId,
+              ctx.orgId,
+              projects.clientId,
+            ),
+          ),
           orderBy: [desc(projects.createdAt)],
           limit: input.limit,
           with: {

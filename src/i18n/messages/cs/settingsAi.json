@@ -2,12 +2,12 @@
   "presets": {
     "openai": {
       "label": "OpenAI",
-      "description": "GPT-4o, GPT-4o-mini a další modely OpenAI",
+      "description": "Modely OpenAI",
       "note": "Klíč API vytvoříš na platform.openai.com/api-keys"
     },
     "anthropic": {
       "label": "Anthropic",
-      "description": "Claude Sonnet, Opus a Haiku přes OpenAI SDK",
+      "description": "Claude Sonnet, Opus a Haiku",
       "note": "Klíč API vytvoříš na console.anthropic.com/settings/keys"
     },
     "ordbogen": {
@@ -75,7 +75,7 @@
   "enableHint": "Funkce AI zapneš tak, že níže vybereš poskytovatele AI a zadáš vlastní klíč API.",
   "providerTitle": "Poskytovatel AI",
   "providerSub": "Vyber, čím se funkce AI pohánějí: AI systému, nebo vlastní",
-  "providerIntro": "Vyber poskytovatele AI a zadej vlastní klíč API, aby se funkce AI zapnuly. {brand} používá formát OpenAI SDK, který je kompatibilní s mnoha poskytovateli.",
+  "providerIntro": "Vyber poskytovatele AI a zadej vlastní klíč API, aby se funkce AI zapnuly.",
   "apiKey": "Klíč API",
   "configured": "(nastaveno)",
   "keyPlaceholder": "Klíč API",
@@ -89,7 +89,6 @@
   "urlPlaceholderPreset": "Předvyplněno z předvolby",
   "urlHelp": "Základní URL API. Pro výchozí koncový bod OpenAI nech prázdné.",
   "model": "Model",
-  "modelPlaceholderOpenai": "gpt-4o-mini (výchozí)",
   "modelPlaceholderOther": "Název modelu",
   "modelHelp": "Zadej model, nebo nech prázdné pro výchozí",
   "testConnection": "Otestovat připojení",
@@ -102,7 +101,7 @@
     "odin2": "Otevři sekci API ve svém účtu",
     "odin3": "Vytvoř nový klíč API",
     "odin4": "Vlož klíč výše pod „OdinCore (Ordbogen)“",
-    "openaiDesc": "GPT-4o-mini je rychlý a levný a dobře se hodí k analýze úkolů.",
+    "openaiDesc": "Malé modely od OpenAI jsou rychlé a levné a dobře se hodí k analýze úkolů.",
     "openai1": "Přejdi na platform.openai.com a přihlas se",
     "openai2": "V nastavení otevři „API keys“",
     "openai3": "Klikni na „Create new secret key“",
@@ -133,5 +132,5 @@
   "to": "do",
   "hoursHelp": "AI podle těchto časů navrhuje nejvhodnější termíny pro úkoly",
   "privacyTitle": "Soukromí a zabezpečení",
-  "privacyText": "E-maily se zpracují a hned po vytvoření úkolu se smažou. Uchováváme jen hotový úkol, ne původní e-mail. Zpracování AI probíhá přes OpenAI při přísném nakládání s daty."
+  "privacyText": "Synchronizované e-maily se ukládají s předmětem, odesílatelem, příjemci, obsahem a přílohami nebo údaji o nich, a to i po vytvoření úkolu. Z přeposlaných e-mailů vznikají úkoly: text e-mailu nebo jeho verze od AI se uloží jako popis úkolu a přílohy do 10 MB se uloží k úkolu. Protokol AI uchovává mimo jiné předmět, odesílatele, názvy, odpověď modelu a úryvky textu, který necháš AI vyhodnotit. Při použití AI se podle funkce posílá poskytovateli zvolenému pro organizaci, přes tvůj klíč nebo na serveru: e-maily (předmět, obsah, odesílatel, čas přijetí), názvy, popisy, priority, termíny a odhady úkolů, průměrný čas strávený na tvých dokončených úkolech, text, který napíšeš, názvy a časy z kalendáře, názvy programů a titulky oken ze sledování aktivity, názvy a ID klientů a projektů a e-mailové domény klientů. Pro přiřazení odesílatele ke klientovi se posílají e-mailové domény a názvy firem až 50 klientů."
 }

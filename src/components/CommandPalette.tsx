@@ -343,9 +343,7 @@ export function CommandPalette({
                         <Icon className="h-4 w-4 text-gray-600 dark:text-gray-400" />
                         <span className="flex-1">{item.label}</span>
                         {shortcut && (
-                          <kbd className="text-xs text-gray-400">
-                            {shortcut}
-                          </kbd>
+                          <kbd className="text-xs text-tt-graa">{shortcut}</kbd>
                         )}
                       </Command.Item>
                     );
@@ -422,7 +420,7 @@ export function CommandPalette({
                   </span>
                 </div>
                 {showSearchResults && hasSearchResults && (
-                  <span className="text-gray-400 dark:text-gray-500">
+                  <span className="text-tt-graa">
                     {t("resultCount", { count: allResults.length })}
                   </span>
                 )}

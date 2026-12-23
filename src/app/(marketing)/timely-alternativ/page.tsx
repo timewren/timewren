@@ -32,6 +32,7 @@ export const metadata: Metadata = {
   ],
   alternates: { canonical: "/timely-alternativ" },
   openGraph: {
+    images: ["/opengraph-image"],
     title: TITLE,
     description: DESCRIPTION,
     url: "/timely-alternativ",
@@ -42,38 +43,25 @@ export const metadata: Metadata = {
 export default function TimelyAlternativPage() {
   return (
     <CompetitorComparisonPage
-      competitor={{
-        name: "Timely",
-        description:
-          "Automatisk tidsregistrering til konsulenthuse og bureauer fra Timely AS i Oslo (timely.com). Ikke at forveksle med bookingsystemet af samme navn. På engelsk med priser i dollar.",
-        pricing: [
-          {
-            plan: "Starter",
-            price: 9,
-            period: "USD/bruger/md (årligt, maks. 5 brugere)",
-          },
-          {
-            plan: "Premium",
-            price: 16,
-            period: "USD/bruger/md (årligt, maks. 50 brugere)",
-          },
-          { plan: "Unlimited", price: 22, period: "USD/bruger/md (årligt)" },
-        ],
-        targetAudience:
-          "Konsulenthuse og bureauer, der vil have tiden registreret automatisk ud fra det arbejde, der sker på computeren",
-        weaknesses: [
-          "Ingen gratis plan, kun 14 dages prøveperiode",
-          "Ingen integration med Billy, Dinero eller e-conomic",
-          "Ingen klippekort eller forudbetalte timer",
-          "Kun på engelsk og med priser i dollar",
-        ],
-      }}
+      competitor={{ name: "Timely" }}
       hero={{
         title: "Timely eller TimeTrack?",
         subtitle:
           "Timely er stærk til automatisk tidsregistrering og planlægning af kapacitet. TimeTrack er dansk, har en gratis plan og gør timerne til fakturaer i Billy eller Dinero, med fakturagrundlag til e-conomic og klippekort, der trækkes automatisk.",
       }}
       comparedAt={COMPARED_AT}
+      sources={[
+        { label: "Timely: priser", url: "https://www.timely.com/pricing" },
+        {
+          label: "Timely: funktioner",
+          url: "https://www.timely.com/timely-features",
+        },
+      ]}
+      betterFit={[
+        "Tiden skal registreres automatisk ud fra det, du laver på computeren.",
+        "I vil planlægge kapacitet på tværs af et hold.",
+        "I arbejder på engelsk og har ikke brug for danske regnskabsprogrammer.",
+      ]}
       quickComparison={[
         {
           feature: "Gratis plan",
@@ -89,7 +77,11 @@ export default function TimelyAlternativPage() {
         { feature: "Billy, Dinero og e-conomic", us: true, them: false },
         { feature: "Klippekort (forudbetalte timer)", us: true, them: false },
         { feature: "Dansk sprog og priser i kroner", us: true, them: false },
-        { feature: "Kapacitetsplanlægning", us: false, them: "I Unlimited" },
+        {
+          feature: "Kapacitetsplanlægning",
+          us: "Ressourceplan på Team",
+          them: "I Unlimited",
+        },
       ]}
       features={[
         {

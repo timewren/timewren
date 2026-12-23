@@ -10,6 +10,7 @@ export const metadata: Metadata = {
   description: `Flyt kunder, projekter og tidsregistreringer fra TimeOps til TimeTrack med den indbyggede TimeOps-import. Klippekort, fakturagrundlag og Billy/Dinero i Selvstændig. Prøv gratis i ${TRIAL_DAYS} dage.`,
   alternates: { canonical: "/skift-fra-timeops" },
   openGraph: {
+    images: ["/opengraph-image"],
     title: "Skift fra TimeOps til TimeTrack: import på 10 minutter",
     description:
       "Flyt kunder, projekter og tidsregistreringer fra TimeOps med indbygget import. Klippekort og fakturagrundlag i Selvstændig.",

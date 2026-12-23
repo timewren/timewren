@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import dynamic from "next/dynamic";
 import { useLocale, useTranslations } from "next-intl";
+import { copyToClipboard } from "@/lib/user-actions";
 
 const QRCodeSVG = dynamic(
   () => import("qrcode.react").then((mod) => mod.QRCodeSVG),
@@ -35,6 +36,7 @@ const QRCodeSVG = dynamic(
 import { useId, useState } from "react";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/dashboard-nav";
+import { DialogPanel } from "@/components/ui/DialogPanel";
 import { toIntlLocale } from "@/i18n/format-locale";
 import { authClient, useSession } from "@/lib/auth-client";
 import { trpc } from "@/providers/trpc-provider";
@@ -128,9 +130,9 @@ function MicrosoftIcon({ className }: { className?: string }) {
 
 // Security score color helper
 function getScoreColor(score: number): string {
-  if (score >= 80) return "text-green-600 dark:text-green-400";
-  if (score >= 60) return "text-yellow-600 dark:text-yellow-400";
-  if (score >= 40) return "text-orange-600 dark:text-orange-400";
+  if (score >= 80) return "text-green-700 dark:text-green-400";
+  if (score >= 60) return "text-yellow-700 dark:text-yellow-400";
+  if (score >= 40) return "text-orange-700 dark:text-orange-400";
   return "text-red-600 dark:text-red-400";
 }
 
@@ -610,7 +612,7 @@ export default function SecuritySettingsPage() {
                     })}
                   </p>
                   {securitySummary.stats.twoFactorEnabled && (
-                    <p className="text-green-600 dark:text-green-400">
+                    <p className="text-green-700 dark:text-green-400">
                       {t("n2faEnabled")}
                     </p>
                   )}
@@ -676,7 +678,7 @@ export default function SecuritySettingsPage() {
                   type="button"
                   onClick={handleEnable2FA}
                   disabled={isEnabling2FA}
-                  className="flex items-center gap-2 rounded-lg bg-green-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-green-700 disabled:opacity-50"
+                  className="flex items-center gap-2 rounded-lg bg-tt-gran px-4 py-2 text-sm font-medium text-tt-paa-gran transition-colors hover:bg-tt-gran-moerk disabled:opacity-50"
                 >
                   {isEnabling2FA ? (
                     <>
@@ -723,8 +725,20 @@ export default function SecuritySettingsPage() {
             {/* 2FA Setup Modal */}
             {show2FASetup && totpUri && (
               <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
-                <div className="mx-4 w-full max-w-md rounded-xl border border-gray-200/80 dark:border-gray-800 bg-white dark:bg-gray-900 p-6 shadow-xl">
-                  <h3 className="text-sm font-semibold text-gray-900 dark:text-white mb-4">
+                <DialogPanel
+                  labelledBy="two-factor-setup-title"
+                  onClose={() => {
+                    setShow2FASetup(false);
+                    setTotpUri(null);
+                    setVerificationCode("");
+                  }}
+                  closeOnEscape={!isVerifying2FA}
+                  className="mx-4 w-full max-w-md rounded-xl border border-gray-200/80 dark:border-gray-800 bg-white dark:bg-gray-900 p-6 shadow-xl"
+                >
+                  <h3
+                    id="two-factor-setup-title"
+                    className="text-sm font-semibold text-gray-900 dark:text-white mb-4"
+                  >
                     {t("setUpTwoFactorAuthentication")}
                   </h3>
 
@@ -774,8 +788,9 @@ export default function SecuritySettingsPage() {
                                 const url = new URL(totpUri);
                                 const secret = url.searchParams.get("secret");
                                 if (secret) {
-                                  navigator.clipboard.writeText(secret);
-                                  toast.success(t("keyCopied"));
+                                  void copyToClipboard(secret).then((ok) => {
+                                    if (ok) toast.success(t("keyCopied"));
+                                  });
                                 }
                               } catch {
                                 toast.error(t("couldNotCopyTheKey"));
@@ -787,7 +802,7 @@ export default function SecuritySettingsPage() {
                             <Copy className="h-4 w-4 text-gray-600 dark:text-gray-400" />
                           </button>
                         </div>
-                        <p className="text-xs text-gray-400 dark:text-gray-500 mt-2">
+                        <p className="text-xs text-tt-graa mt-2">
                           {t("clickTheKeyToSelect")}
                         </p>
                       </div>
@@ -833,7 +848,7 @@ export default function SecuritySettingsPage() {
                         disabled={
                           verificationCode.length !== 6 || isVerifying2FA
                         }
-                        className="flex-1 rounded-lg bg-green-600 px-4 py-2 text-sm font-medium text-white hover:bg-green-700 disabled:opacity-50"
+                        className="flex-1 rounded-lg bg-tt-gran px-4 py-2 text-sm font-medium text-tt-paa-gran hover:bg-tt-gran-moerk disabled:opacity-50"
                       >
                         {isVerifying2FA ? (
                           <span className="flex items-center justify-center gap-2">
@@ -846,15 +861,26 @@ export default function SecuritySettingsPage() {
                       </button>
                     </div>
                   </div>
-                </div>
+                </DialogPanel>
               </div>
             )}
 
-            {/* Backup Codes Modal */}
+            {/* Backup Codes Modal: koderne vises kun én gang, så Escape lukker ikke */}
             {showBackupCodes && backupCodes && (
               <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
-                <div className="mx-4 w-full max-w-md rounded-xl border border-gray-200/80 dark:border-gray-800 bg-white dark:bg-gray-900 p-6 shadow-xl">
-                  <h3 className="text-sm font-semibold text-gray-900 dark:text-white mb-4">
+                <DialogPanel
+                  labelledBy="backup-codes-title"
+                  onClose={() => {
+                    setShowBackupCodes(false);
+                    setBackupCodes(null);
+                  }}
+                  closeOnEscape={false}
+                  className="mx-4 w-full max-w-md rounded-xl border border-gray-200/80 dark:border-gray-800 bg-white dark:bg-gray-900 p-6 shadow-xl"
+                >
+                  <h3
+                    id="backup-codes-title"
+                    className="text-sm font-semibold text-gray-900 dark:text-white mb-4"
+                  >
                     {t("saveYourBackupCodes")}
                   </h3>
 
@@ -888,15 +914,26 @@ export default function SecuritySettingsPage() {
                       {t("iHaveSavedMyCodes")}
                     </button>
                   </div>
-                </div>
+                </DialogPanel>
               </div>
             )}
 
             {/* 2FA Password Prompt Modal */}
             {show2FAPasswordPrompt && (
               <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
-                <div className="mx-4 w-full max-w-md rounded-xl border border-gray-200/80 dark:border-gray-800 bg-white dark:bg-gray-900 p-6 shadow-xl">
-                  <h3 className="text-sm font-semibold text-gray-900 dark:text-white mb-4">
+                <DialogPanel
+                  labelledBy="two-factor-password-title"
+                  onClose={() => {
+                    setShow2FAPasswordPrompt(false);
+                    setTwoFactorPassword("");
+                  }}
+                  closeOnEscape={!isEnabling2FA && !isDisabling2FA}
+                  className="mx-4 w-full max-w-md rounded-xl border border-gray-200/80 dark:border-gray-800 bg-white dark:bg-gray-900 p-6 shadow-xl"
+                >
+                  <h3
+                    id="two-factor-password-title"
+                    className="text-sm font-semibold text-gray-900 dark:text-white mb-4"
+                  >
                     {twoFactorAction === "enable"
                       ? t("confirmEnable")
                       : t("confirmDisable")}
@@ -956,7 +993,7 @@ export default function SecuritySettingsPage() {
                       </button>
                     </div>
                   </div>
-                </div>
+                </DialogPanel>
               </div>
             )}
           </div>
@@ -1018,7 +1055,7 @@ export default function SecuritySettingsPage() {
                             ? t("hidePassword")
                             : t("showPassword")
                         }
-                        className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
+                        className="absolute right-3 top-1/2 -translate-y-1/2 text-tt-graa hover:text-gray-600"
                       >
                         {showCurrentPassword ? (
                           <EyeOff className="h-4 w-4" />
@@ -1052,7 +1089,7 @@ export default function SecuritySettingsPage() {
                             ? t("hidePassword")
                             : t("showPassword")
                         }
-                        className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
+                        className="absolute right-3 top-1/2 -translate-y-1/2 text-tt-graa hover:text-gray-600"
                       >
                         {showNewPassword ? (
                           <EyeOff className="h-4 w-4" />
@@ -1297,7 +1334,7 @@ export default function SecuritySettingsPage() {
                         <div className="flex items-center gap-2 text-sm text-gray-500 dark:text-gray-400">
                           <span>Oprettet {dateOf(pk.createdAt)}</span>
                           {pk.backedUp && (
-                            <span className="flex items-center gap-1 text-green-600 dark:text-green-400">
+                            <span className="flex items-center gap-1 text-green-700 dark:text-green-400">
                               <Check className="h-3 w-3" />
                               {t("backedUp")}
                             </span>
@@ -1361,7 +1398,7 @@ export default function SecuritySettingsPage() {
                       </p>
                       <p className="text-sm text-gray-500 dark:text-gray-400">
                         {phoneStatus.phoneVerified ? (
-                          <span className="flex items-center gap-1 text-green-600 dark:text-green-400">
+                          <span className="flex items-center gap-1 text-green-700 dark:text-green-400">
                             <Check className="h-3 w-3" />
                             {t("verified")}
                           </span>
@@ -1548,7 +1585,7 @@ export default function SecuritySettingsPage() {
                             {parseUserAgent(sess.userAgent, t)}
                           </p>
                           {sess.isCurrent && (
-                            <span className="rounded-full bg-green-600 px-2 py-0.5 text-xs text-white">
+                            <span className="rounded-full bg-tt-gran px-2 py-0.5 text-xs text-tt-paa-gran">
                               {t("thisDevice")}
                             </span>
                           )}

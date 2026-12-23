@@ -20,13 +20,16 @@ import {
 import { toast } from "sonner";
 import { TimeEntryEditModal } from "@/components/TimeEntryEditModal";
 import { ConfirmDialog } from "@/components/ui";
+import { ErrorState } from "@/components/ui/ErrorState";
 import { toIntlLocale } from "@/i18n/format-locale";
+import { formatDecimalHours } from "@/lib/format";
 import {
   calendarNavigationType,
   transitionWithType,
   VT_CALENDAR_SLIDE,
 } from "@/lib/view-transitions";
 import { trpc } from "@/providers/trpc-provider";
+import { requestTimerStart } from "@/stores/pausedStartStore";
 import { useTimerStore } from "@/stores/timerStore";
 import { AutoTrackBanner } from "./components/auto-track-banner";
 import { BulkRegistrationModal } from "./components/bulk-registration-modal";
@@ -288,37 +291,53 @@ export default function CalendarPage() {
     [selectedDate, view],
   );
 
-  const { data: calendarEvents, isLoading: loadingEvents } =
-    trpc.calendar.getEvents.useQuery(
-      {
-        startDate: dateRange.start.toISOString(),
-        endDate: dateRange.end.toISOString(),
-      },
-      { enabled: !!connectionStatus?.connected },
-    );
+  const {
+    data: calendarEvents,
+    isLoading: loadingEvents,
+    error: eventsError,
+    refetch: refetchEvents,
+    isFetching: fetchingEvents,
+  } = trpc.calendar.getEvents.useQuery(
+    {
+      startDate: dateRange.start.toISOString(),
+      endDate: dateRange.end.toISOString(),
+    },
+    { enabled: !!connectionStatus?.connected },
+  );
 
-  const { data: timeEntryData, isLoading: loadingEntries } =
-    trpc.time.list.useQuery({
-      startDate: toLocalDateStr(dateRange.start),
-      endDate: toLocalDateStr(dateRange.end),
-      // Kalenderen er personlig (tids-blokke + Google-sync) → kun egne poster,
-      // ellers ser owner/admin hele teamets blokke. Jf. Tidsregistrering-default.
-      onlyOwn: true,
-      limit: 100,
-    });
+  const {
+    data: timeEntryData,
+    isLoading: loadingEntries,
+    error: entriesError,
+    refetch: refetchEntries,
+    isFetching: fetchingEntries,
+  } = trpc.time.list.useQuery({
+    startDate: toLocalDateStr(dateRange.start),
+    endDate: toLocalDateStr(dateRange.end),
+    // Kalenderen er personlig (tids-blokke + Google-sync) → kun egne poster,
+    // ellers ser owner/admin hele teamets blokke. Jf. Tidsregistrering-default.
+    onlyOwn: true,
+    limit: 100,
+  });
 
   const handleContinueAsSegment = useCallback(
     (block: TimeBlock) => {
       const entry = timeEntryData?.entries?.find((e) => e.id === block.rawId);
       const { resumeAsSegment } = useTimerStore.getState();
-      resumeAsSegment({
-        entryId: block.rawId,
-        projectId: entry?.project?.id ?? undefined,
-        clientId: entry?.client?.id ?? entry?.clientId ?? undefined,
-        description: block.title.replace(/ →$/, "").replace(/^← /, "").trim(),
-        taskId: block.taskId ?? undefined,
-      });
-      toast.success(t("page.resumed"));
+      requestTimerStart(
+        () =>
+          resumeAsSegment({
+            entryId: block.rawId,
+            projectId: entry?.project?.id ?? undefined,
+            clientId: entry?.client?.id ?? entry?.clientId ?? undefined,
+            description: block.title
+              .replace(/ →$/, "")
+              .replace(/^← /, "")
+              .trim(),
+            taskId: block.taskId ?? undefined,
+          }),
+        () => toast.success(t("page.resumed")),
+      );
       setSelectedBlock(null);
     },
     [timeEntryData, t],
@@ -328,13 +347,19 @@ export default function CalendarPage() {
     (block: TimeBlock) => {
       const entry = timeEntryData?.entries?.find((e) => e.id === block.rawId);
       const { startTimer: start } = useTimerStore.getState();
-      start({
-        description: block.title.replace(/ →$/, "").replace(/^← /, "").trim(),
-        taskId: block.taskId ?? undefined,
-        projectId: entry?.project?.id ?? null,
-        clientId: entry?.client?.id ?? entry?.clientId ?? null,
-      });
-      toast.success(t("page.newEntryStarted"));
+      requestTimerStart(
+        () =>
+          start({
+            description: block.title
+              .replace(/ →$/, "")
+              .replace(/^← /, "")
+              .trim(),
+            taskId: block.taskId ?? undefined,
+            projectId: entry?.project?.id ?? null,
+            clientId: entry?.client?.id ?? entry?.clientId ?? null,
+          }),
+        () => toast.success(t("page.newEntryStarted")),
+      );
       setSelectedBlock(null);
     },
     [timeEntryData, t],
@@ -370,7 +395,9 @@ export default function CalendarPage() {
 
   const createEntry = trpc.calendar.createTimeEntryFromEvent.useMutation({
     onSuccess: (data) => {
-      toast.success(t("page.registeredHours", { hours: data.hours }));
+      toast.success(
+        t("page.registeredHours", { hours: formatDecimalHours(data.hours) }),
+      );
       utils.calendar.getEvents.invalidate();
       utils.time.list.invalidate();
     },
@@ -671,12 +698,15 @@ export default function CalendarPage() {
     (block: TimeBlock) => {
       // Use pre-fetched eventMatches (always available) over async matchResult
       const match = eventMatches[block.rawId] || matchResult?.[0];
-      startTimer({
-        clientId: match?.clientId || null,
-        projectId: match?.projectId || null,
-        description: block.title,
-      });
-      toast.success(t("page.timerStarted", { title: block.title }));
+      requestTimerStart(
+        () =>
+          startTimer({
+            clientId: match?.clientId || null,
+            projectId: match?.projectId || null,
+            description: block.title,
+          }),
+        () => toast.success(t("page.timerStarted", { title: block.title })),
+      );
       setSelectedBlock(null);
     },
     [eventMatches, matchResult, startTimer, t],
@@ -816,6 +846,7 @@ export default function CalendarPage() {
             onClick={() => navigate(-1)}
             onPointerEnter={() => prefetchStep(-1)}
             onFocus={() => prefetchStep(-1)}
+            aria-label={t("page.previous")}
             className="rounded-lg border border-gray-200 p-1.5 hover:bg-gray-50 dark:border-gray-700 dark:hover:bg-gray-800"
           >
             <ChevronLeft className="h-4 w-4" />
@@ -836,11 +867,16 @@ export default function CalendarPage() {
             onClick={() => navigate(1)}
             onPointerEnter={() => prefetchStep(1)}
             onFocus={() => prefetchStep(1)}
+            aria-label={t("page.next")}
             className="rounded-lg border border-gray-200 p-1.5 hover:bg-gray-50 dark:border-gray-700 dark:hover:bg-gray-800"
           >
             <ChevronRight className="h-4 w-4" />
           </button>
-          <span className="ml-2 text-sm font-semibold text-gray-900 dark:text-white">
+          <span
+            className="ml-2 text-sm font-semibold text-gray-900 dark:text-white"
+            data-testid="calendar-range-label"
+            aria-live="polite"
+          >
             {view === "day"
               ? selectedDate.toLocaleDateString(intlLocale, {
                   weekday: "long",
@@ -916,7 +952,27 @@ export default function CalendarPage() {
         </div>
       </div>
 
-      {isLoading ? (
+      {entriesError && (
+        <ErrorState
+          compact
+          title={t("page.loadEntriesError")}
+          error={entriesError}
+          onRetry={() => void refetchEntries()}
+          isRetrying={fetchingEntries}
+        />
+      )}
+      {eventsError && (
+        <ErrorState
+          compact
+          title={t("page.loadEventsError")}
+          error={eventsError}
+          onRetry={() => void refetchEvents()}
+          isRetrying={fetchingEvents}
+        />
+      )}
+
+      {/* En tom uge må ikke ligne en uge uden tid: uden poster vises kun fejlen */}
+      {entriesError && !timeEntryData ? null : isLoading ? (
         <div className="flex items-center justify-center py-20">
           <Loader2 className="h-8 w-8 animate-spin text-brand-500 dark:text-brand-400" />
         </div>
@@ -944,6 +1000,40 @@ export default function CalendarPage() {
               // sticky topbar (se auto-scroll-effekten ovenfor).
               className="min-h-[300px] max-h-[calc(100vh-280px)] overflow-x-auto overflow-y-auto rounded-lg border border-gray-200 bg-white dark:border-gray-700 dark:bg-gray-900"
             >
+              {view === "week" && (
+                // Egen række over gitteret, så kl.-kolonnen og dagene starter i
+                // samme højde. Sticky til kortets egen scroll-container (se
+                // gridScrollRef ovenfor), ikke til vinduet — derfor top-0 uden
+                // konflikt med DashboardShells topbar. z-30: over nu-linjen.
+                <div className="sticky top-0 z-30 flex min-w-[600px]">
+                  <div className="w-14 shrink-0 border-r border-b border-gray-100 bg-white dark:border-gray-800 dark:bg-gray-900" />
+                  {days.map((day) => {
+                    const key = toLocalDateStr(day);
+                    return (
+                      <div
+                        key={key}
+                        data-testid="calendar-week-day-header"
+                        className={`min-w-0 flex-1 border-r border-b px-2 py-1.5 text-center text-xs font-medium last:border-r-0 ${
+                          key === todayStr
+                            ? "border-brand-200 bg-brand-50 text-brand-700 dark:border-brand-600 dark:bg-tt-gran-lys dark:text-brand-300"
+                            : "border-gray-100 bg-gray-50 text-gray-600 dark:border-gray-800 dark:bg-gray-900 dark:text-gray-400"
+                        }`}
+                      >
+                        {dayLabel(day, weekdays)}
+                        {(hoursByDate[key] ?? 0) > 0 && (
+                          <span className="ml-1 font-normal">
+                            ·{" "}
+                            {formatDecimalHours(hoursByDate[key], {
+                              decimals: 1,
+                            })}{" "}
+                            {unitLabels.hour}
+                          </span>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
               <div className="flex min-w-[600px]">
                 <div
                   className="w-14 shrink-0 border-r border-gray-100 dark:border-gray-800"
@@ -956,7 +1046,7 @@ export default function CalendarPage() {
                       className="relative text-right"
                       style={{ height: HOUR_HEIGHT }}
                     >
-                      <span className="absolute -top-2 right-2 text-xs text-gray-400 dark:text-gray-500">
+                      <span className="absolute -top-2 right-2 text-xs text-tt-graa">
                         {String(START_HOUR + i).padStart(2, "0")}:00
                       </span>
                     </div>
@@ -971,27 +1061,6 @@ export default function CalendarPage() {
                       key={key}
                       className={`flex-1 min-w-0 ${view === "week" ? "border-r border-gray-100 last:border-r-0 dark:border-gray-800" : ""}`}
                     >
-                      {view === "week" && (
-                        <div
-                          data-testid="calendar-week-day-header"
-                          // Sticky til kortets egen scroll-container (se
-                          // gridScrollRef ovenfor), ikke til vinduet — derfor
-                          // top-0 uden konflikt med DashboardShells topbar.
-                          className={`sticky top-0 z-20 border-b px-2 py-1.5 text-center text-xs font-medium ${
-                            isToday
-                              ? "border-brand-200 bg-brand-50 text-brand-700 dark:border-brand-600 dark:bg-tt-gran-lys dark:text-brand-300"
-                              : "border-gray-100 bg-gray-50 text-gray-600 dark:border-gray-800 dark:bg-gray-850 dark:text-gray-400"
-                          }`}
-                        >
-                          {dayLabel(day, weekdays)}
-                          {(hoursByDate[key] ?? 0) > 0 && (
-                            <span className="ml-1 opacity-60">
-                              · {hoursByDate[key].toFixed(1).replace(".0", "")}
-                              {unitLabels.hour}
-                            </span>
-                          )}
-                        </div>
-                      )}
                       <CalendarGridColumn
                         blocks={blocksByDate[key] ?? EMPTY_BLOCKS}
                         date={day}

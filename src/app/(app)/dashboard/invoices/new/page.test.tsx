@@ -1,0 +1,185 @@
+// @vitest-environment happy-dom
+import { act } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+
+// Samme reference på tværs af renders; en test skifter den ud som ved en refetch
+const state = vi.hoisted(() => ({
+  entries: [] as Record<string, string>[],
+  create: vi.fn(),
+  selectClient: (_id: string) => {},
+}));
+const entries = (...rows: [string, string, string][]) =>
+  rows.map(([id, hours, billableRate]) => ({
+    id,
+    hours,
+    billableRate,
+    date: "2026-12-01",
+    description: id,
+  }));
+const defaultEntries = () =>
+  entries(["a", "1.50", "600"], ["b", "2.00", "500"]);
+vi.mock("next-intl", () => ({
+  useTranslations: () => (key: string, values?: { amount?: string }) =>
+    values?.amount ? `${key} ${values.amount}` : key,
+  useLocale: () => "da",
+}));
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: vi.fn() }),
+  useSearchParams: () => new URLSearchParams("clientId=c1"),
+}));
+vi.mock("@/components/ui/ClientSearchCombobox", () => ({
+  ClientSearchCombobox: (props: { onChange: (id: string) => void }) => {
+    state.selectClient = props.onChange;
+    return null;
+  },
+}));
+vi.mock("@/providers/trpc-provider", () => {
+  const query = (data?: unknown) => ({ useQuery: () => ({ data }) });
+  return {
+    trpc: {
+      useUtils: () => ({}),
+      clients: { list: query() },
+      invoiceTemplates: { list: query() },
+      onboarding: {
+        getCompanyProfile: query(),
+        activationStatus: query(),
+      },
+      invoices: {
+        getNextInvoiceNumber: query(),
+        getUninvoicedTimeEntries: {
+          useQuery: () => ({ data: state.entries }),
+        },
+        create: { useMutation: () => ({ mutateAsync: state.create }) },
+      },
+    },
+  };
+});
+
+import NewInvoicePage from "./page";
+
+let root: Root;
+let container: HTMLDivElement;
+
+beforeEach(async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  state.entries = defaultEntries();
+  state.create.mockReset();
+  container = document.body.appendChild(document.createElement("div"));
+  root = createRoot(container);
+  await act(async () => root.render(<NewInvoicePage />));
+});
+
+afterEach(async () => {
+  await act(async () => root.unmount());
+  container.remove();
+  vi.unstubAllGlobals();
+});
+
+const amount = () => container.querySelector("#amount") as HTMLInputElement;
+
+const toggle = (index: number) =>
+  act(async () =>
+    container
+      .querySelectorAll<HTMLInputElement>('input[type="checkbox"]')
+      [index].click(),
+  );
+
+// React lytter kun på værdien, når den sættes uden om dens egen setter
+const type = (value: string) =>
+  act(async () => {
+    Object.getOwnPropertyDescriptor(
+      HTMLInputElement.prototype,
+      "value",
+    )?.set?.call(amount(), value);
+    amount().dispatchEvent(new Event("input", { bubbles: true }));
+  });
+
+it("leaves the amount empty while no entries are selected", () => {
+  expect(amount().value).toBe("");
+});
+
+it("calculates the amount from the selected entries only", async () => {
+  await toggle(0);
+  expect(amount().value).toBe("900.00");
+  await toggle(1);
+  expect(amount().value).toBe("1900.00");
+});
+
+it("clears an auto-filled amount when the selection is emptied", async () => {
+  await toggle(0);
+  await toggle(0);
+  expect(amount().value).toBe("");
+});
+
+it("keeps a hand-typed amount when the selection is emptied", async () => {
+  await toggle(0);
+  await type("1234");
+  await toggle(0);
+  expect(amount().value).toBe("1234");
+});
+
+// En timer stoppet i en anden fane genhenter listen med de samme data
+it("keeps a hand-typed amount when the entries are refetched", async () => {
+  await toggle(0);
+  await type("800");
+  state.entries = defaultEntries();
+  await act(async () => root.render(<NewInvoicePage />));
+  expect(amount().value).toBe("800");
+});
+
+it("recalculates when a refetch changes a selected entry", async () => {
+  await toggle(0);
+  state.entries = entries(["a", "2.00", "600"]);
+  await act(async () => root.render(<NewInvoicePage />));
+  expect(amount().value).toBe("1200.00");
+});
+
+it("clears the selection when the client changes", async () => {
+  await toggle(0);
+  await act(async () => state.selectClient("c2"));
+  await act(async () => state.selectClient("c1"));
+  expect(amount().value).toBe("");
+  expect(container.querySelectorAll("input:checked")).toHaveLength(0);
+});
+
+it("shows the same total in the field and in the summary", async () => {
+  state.entries = entries(["a", "0.05", "650.50"]);
+  await act(async () => root.render(<NewInvoicePage />));
+  await toggle(0);
+  const summary = container.querySelector("span.text-lg");
+  // Feltet kræver punktum; opsummeringen skrives som dansk tekst.
+  expect(amount().value).toBe("32.53");
+  expect(summary?.textContent).toBe("new.amountKr 32,53");
+});
+
+it("submits a hand-typed amount without any entries", async () => {
+  await type("5000");
+  // Ikke requestSubmit: happy-dom regner forkert på step="0.01"
+  await act(async () => {
+    container
+      .querySelector("form")
+      ?.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+  });
+  await vi.waitFor(() => expect(state.create).toHaveBeenCalled());
+  expect(state.create).toHaveBeenCalledWith(
+    expect.objectContaining({ amount: "5000", timeEntryIds: [] }),
+  );
+});
+
+it("drops an entry that has been billed elsewhere since it was selected", async () => {
+  await toggle(0);
+  await toggle(1);
+  state.entries = entries(["b", "2.00", "500"]);
+  await act(async () => root.render(<NewInvoicePage />));
+  expect(amount().value).toBe("1000.00");
+  await act(async () => {
+    container
+      .querySelector("form")
+      ?.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+  });
+  await vi.waitFor(() => expect(state.create).toHaveBeenCalled());
+  expect(state.create).toHaveBeenCalledWith(
+    expect.objectContaining({ amount: "1000.00", timeEntryIds: ["b"] }),
+  );
+});

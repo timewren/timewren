@@ -75,7 +75,9 @@ import {
   storeProviderLabel,
 } from "@/lib/store-billing/products";
 import { isStoreManaged } from "@/lib/store-billing/state";
+import { badRequest } from "../errors";
 import {
+  moduleReadProcedure,
   orgAdminProcedure,
   protectedProcedure,
   publicProcedure,
@@ -157,7 +159,7 @@ function getAluntaPlanIdForTier(
     return id;
   }
   if (tier === "free") {
-    throw new Error(st("subscription.freeNotPurchasable"));
+    throw badRequest(st("subscription.freeNotPurchasable"));
   }
   return getAluntaPlanId(billingCycle);
 }
@@ -332,6 +334,7 @@ export const subscriptionRouter = router({
         ? storeManageUrl(
             subscription.storeProvider,
             subscription.storeProductId,
+            subscription.storePackageName,
           )
         : null,
       seatsPlanConfiguredByTier: {
@@ -388,7 +391,7 @@ export const subscriptionRouter = router({
         const requestedTier = input.planTier ?? currentTier;
         const isUpgrade = tierRank(requestedTier) > tierRank(currentTier);
         if (!isUpgrade) {
-          throw new Error(
+          throw badRequest(
             await tr("serverErrors", "subscription.alreadyActive"),
           );
         }
@@ -465,7 +468,7 @@ export const subscriptionRouter = router({
           upgradeExtraSeatsNeeded > 0 &&
           !getAluntaSeatsPlanIdForTier(planTier)
         ) {
-          throw new Error(
+          throw badRequest(
             await tr("serverErrors", "subscription.seatsExceedIncluded", {
               seats: seatCount,
               extra: upgradeExtraSeatsNeeded,
@@ -617,7 +620,7 @@ export const subscriptionRouter = router({
         !isLiveAluntaStatus(subscription.status) ||
         !subscription.aluntaSubscriptionId
       ) {
-        throw new Error(
+        throw badRequest(
           await tr("serverErrors", "subscription.extraSeatsNeedSubscription"),
         );
       }
@@ -638,7 +641,7 @@ export const subscriptionRouter = router({
         seatsInUse,
         priceBook,
       });
-      if (validationError) throw new Error(validationError);
+      if (validationError) throw badRequest(validationError);
 
       const seatsPlanId = getAluntaSeatsPlanIdForTier(tier, priceBook);
 
@@ -719,7 +722,7 @@ export const subscriptionRouter = router({
 
     assertNotStoreManaged(subscription);
     if (!subscription?.aluntaCustomerId) {
-      throw new Error(
+      throw badRequest(
         await tr("serverErrors", "subscription.noActiveAddPayment"),
       );
     }
@@ -746,7 +749,7 @@ export const subscriptionRouter = router({
 
       assertNotStoreManaged(subscription);
       if (!subscription?.aluntaSubscriptionId) {
-        throw new Error(await tr("serverErrors", "subscription.noActive"));
+        throw badRequest(await tr("serverErrors", "subscription.noActive"));
       }
 
       const interval = input.billingCycle === "yearly" ? 12 : 1;
@@ -785,7 +788,7 @@ export const subscriptionRouter = router({
 
       assertNotStoreManaged(subscription);
       if (!subscription?.aluntaSubscriptionId) {
-        throw new Error(await tr("serverErrors", "subscription.noActive"));
+        throw badRequest(await tr("serverErrors", "subscription.noActive"));
       }
 
       await alunta.subscriptions.cancel(subscription.aluntaSubscriptionId);
@@ -967,7 +970,7 @@ export const subscriptionRouter = router({
 
     assertNotStoreManaged(subscription);
     if (!subscription?.aluntaSubscriptionId) {
-      throw new Error(await tr("serverErrors", "subscription.none"));
+      throw badRequest(await tr("serverErrors", "subscription.none"));
     }
 
     await alunta.subscriptions.resume(subscription.aluntaSubscriptionId);
@@ -1083,7 +1086,7 @@ export const subscriptionRouter = router({
   }),
 
   // Get usage/ROI stats (local DB — no external API needed)
-  getUsageStats: protectedProcedure.query(async ({ ctx }) => {
+  getUsageStats: moduleReadProcedure("invoices").query(async ({ ctx }) => {
     const userId = ctx.session.user.id;
 
     const subscription = await resolveActiveSubscription(

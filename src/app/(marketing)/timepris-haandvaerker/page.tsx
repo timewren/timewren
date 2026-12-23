@@ -27,6 +27,7 @@ export const metadata: Metadata = {
   ],
   alternates: { canonical: "/timepris-haandvaerker" },
   openGraph: {
+    images: ["/opengraph-image"],
     title: TITLE,
     description: DESCRIPTION,
     url: "/timepris-haandvaerker",

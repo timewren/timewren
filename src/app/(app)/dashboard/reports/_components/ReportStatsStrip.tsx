@@ -50,19 +50,9 @@ export function ReportStatsStrip({ data, isLoading }: Props) {
   const t = useTranslations("reports");
   const summary = data?.aggregates?.summary;
 
-  // Calculate average daily hours from entries
-  const avgDailyHours = (() => {
-    if (!data?.entries || data.entries.length === 0) return 0;
-    const uniqueDays = new Set(
-      data.entries.map((e) => {
-        const d = new Date(e.date);
-        return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
-      }),
-    );
-    return uniqueDays.size > 0
-      ? (summary?.totalHours ?? 0) / uniqueDays.size
-      : 0;
-  })();
+  const avgDailyHours = data?.activeDays
+    ? data.aggregates.summary.totalHours / data.activeDays
+    : 0;
 
   const values = [
     summary ? formatReportHours(summary.totalHours) : "--",

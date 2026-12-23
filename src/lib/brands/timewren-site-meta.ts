@@ -7,12 +7,22 @@ import {
   docsPath,
 } from "./timewren-docs";
 import {
+  CALCULATOR_KEYS,
+  CALCULATOR_PAGES,
+  LANDING_KEYS,
+  LANDING_PAGES,
+  type OgKey,
+  ogImagePath,
   pageLocales,
   SITE_DEFAULT_LOCALE,
   type SitePage,
   sitePath,
 } from "./timewren-site";
-import { getSiteMessages, LOCALE_TAGS } from "./timewren-site-copy";
+import {
+  LEGAL_LAST_UPDATED,
+  LOCALE_TAGS,
+  siteMetaCopy,
+} from "./timewren-site-copy";
 
 /** https://<primær TimeWren-host> (fra BRANDS_CONFIG, ellers pladsholderen). */
 export function siteBaseUrl(): string {
@@ -28,10 +38,9 @@ export function cloudSignupUrl(): string {
   return `${siteBaseUrl()}/register`;
 }
 
-const META_KEY: Record<
-  SitePage,
-  keyof ReturnType<typeof getSiteMessages>["meta"]
-> = {
+const META_KEY: Record<SitePage, Exclude<OgKey, "docs">> = {
+  ...CALCULATOR_KEYS,
+  ...LANDING_KEYS,
   "/": "home",
   "/pricing": "pricing",
   "/desktop": "desktop",
@@ -39,8 +48,14 @@ const META_KEY: Record<
   "/self-hosting": "selfHosting",
   "/privacy": "privacy",
   "/terms": "terms",
+  "/cookies": "cookies",
   "/delete-account": "deleteAccount",
 };
+
+/** og:locale vil have sprog_OMRÅDE; engelsk har intet område i LOCALE_TAGS. */
+export function ogLocale(locale: Locale): string {
+  return locale === "en" ? "en_US" : LOCALE_TAGS[locale].replace("-", "_");
+}
 
 /**
  * Metadata pr. side og sprog: canonical, hreflang (+ x-default = en),
@@ -48,13 +63,14 @@ const META_KEY: Record<
  */
 export function siteMetadata(page: SitePage, locale: Locale): Metadata {
   const base = siteBaseUrl();
-  const m = getSiteMessages(locale).meta[META_KEY[page]];
+  const m = siteMetaCopy(locale, META_KEY[page]);
   const languages: Record<string, string> = {};
   for (const l of pageLocales(page)) {
     languages[l] = `${base}${sitePath(page, l)}`;
   }
   languages["x-default"] = `${base}${sitePath(page, SITE_DEFAULT_LOCALE)}`;
   const url = `${base}${sitePath(page, locale)}`;
+  const image = ogImagePath(META_KEY[page], locale);
   return {
     metadataBase: new URL(base),
     title: m.title,
@@ -70,22 +86,17 @@ export function siteMetadata(page: SitePage, locale: Locale): Metadata {
       title: m.title,
       description: m.description,
       url,
-      // og:locale vil have sprog_OMRÅDE; engelsk har intet område i LOCALE_TAGS.
-      locale: locale === "en" ? "en_US" : LOCALE_TAGS[locale].replace("-", "_"),
-      images: [
-        {
-          url: "/brand/timewren/og-image.png",
-          width: 1200,
-          height: 630,
-          alt: "TimeWren",
-        },
-      ],
+      locale: ogLocale(locale),
+      alternateLocale: pageLocales(page)
+        .filter((l) => l !== locale)
+        .map(ogLocale),
+      images: [{ url: image, width: 1200, height: 630, alt: m.title }],
     },
     twitter: {
       card: "summary_large_image",
       title: m.title,
       description: m.description,
-      images: ["/brand/timewren/og-image.png"],
+      images: [image],
     },
     icons: {
       icon: [
@@ -109,6 +120,13 @@ export const siteViewport: Viewport = {
 export interface SitemapDocsEntry {
   slugs: string[];
   locales: readonly DocsLocale[];
+  /** Sprog → sidst ændret (ÅÅÅÅ-MM-DD), kun hvor datoen kendes. */
+  lastmod?: Partial<Record<DocsLocale, string>>;
+}
+
+/** <lastmod>-linjen, eller ingenting når datoen ikke kendes. */
+function lastmodLine(date: string | undefined): string {
+  return date ? `\n    <lastmod>${date}</lastmod>` : "";
 }
 
 /**
@@ -119,8 +137,12 @@ export interface SitemapDocsEntry {
 export function siteSitemapXml(
   base: string = siteBaseUrl(),
   docs: readonly SitemapDocsEntry[] = [],
+  /** Færdige <url>-blokke, fx guides (src/lib/timewren-guides/seo.ts). */
+  extraUrls: readonly string[] = [],
 ): string {
   const pages: SitePage[] = [
+    ...CALCULATOR_PAGES,
+    ...LANDING_PAGES,
     "/",
     "/pricing",
     "/desktop",
@@ -128,10 +150,15 @@ export function siteSitemapXml(
     "/self-hosting",
     "/privacy",
     "/terms",
+    "/cookies",
   ];
   const urls: string[] = [];
   for (const page of pages) {
     const locales = pageLocales(page);
+    const legal =
+      page === "/privacy" || page === "/terms" || page === "/cookies"
+        ? LEGAL_LAST_UPDATED[page.slice(1) as keyof typeof LEGAL_LAST_UPDATED]
+        : undefined;
     const alts = locales
       .map(
         (l) =>
@@ -143,11 +170,11 @@ export function siteSitemapXml(
       .join("\n");
     for (const l of locales) {
       urls.push(
-        `  <url>\n    <loc>${base}${sitePath(page, l)}</loc>\n${alts}\n  </url>`,
+        `  <url>\n    <loc>${base}${sitePath(page, l)}</loc>${lastmodLine(legal)}\n${alts}\n  </url>`,
       );
     }
   }
-  for (const { slugs, locales } of docs) {
+  for (const { slugs, locales, lastmod } of docs) {
     if (!locales.length) continue;
     const alts = locales
       .map(
@@ -160,10 +187,11 @@ export function siteSitemapXml(
       .join("\n");
     for (const l of locales) {
       urls.push(
-        `  <url>\n    <loc>${base}${docsPath(slugs, l)}</loc>\n${alts}\n  </url>`,
+        `  <url>\n    <loc>${base}${docsPath(slugs, l)}</loc>${lastmodLine(lastmod?.[l])}\n${alts}\n  </url>`,
       );
     }
   }
+  urls.push(...extraUrls);
   return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">\n${urls.join("\n")}\n</urlset>\n`;
 }
 

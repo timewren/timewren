@@ -13,7 +13,7 @@ import {
 import { tokenLookup } from "@/lib/security/token-hash";
 
 // Portal invoice PDF download. Authenticated with the client's portal session
-// token (query param — the portal has no cookies) and gated by the
+// token as a bearer header (the portal has no cookies) and gated by the
 // canDownloadInvoices permission. The invoice is scoped to the portal
 // client, so a session can never fetch another client's invoice.
 export async function GET(
@@ -22,7 +22,9 @@ export async function GET(
 ) {
   try {
     const { id } = await params;
-    const sessionToken = request.nextUrl.searchParams.get("session");
+    const sessionToken = /^Bearer (.+)$/.exec(
+      request.headers.get("authorization") ?? "",
+    )?.[1];
 
     if (!sessionToken) {
       return new NextResponse("Unauthorized", { status: 401 });

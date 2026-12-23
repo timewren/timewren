@@ -6,6 +6,7 @@
   "time": "Time Tracking",
   "invoices": "Invoices",
   "prepaid": "Prepaid Packages",
+  "prepaidShort": "Prepaid",
   "tasks": "Tasks",
   "calendar": "Calendar",
   "logbook": "Logbook",
@@ -40,5 +41,6 @@
   "departments": "Departments",
   "enterpriseSettings": "Settings",
   "closurePeriods": "Closure weeks",
-  "permissions": "Access Control"
+  "permissions": "Access Control",
+  "jobs": "Jobs"
 }

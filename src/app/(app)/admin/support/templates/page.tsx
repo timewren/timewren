@@ -2,6 +2,7 @@
 
 import { ArrowLeft, Edit2, Loader2, Plus, Trash2, X } from "lucide-react";
 import Link from "next/link";
+import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { toast } from "sonner";
 import { useSession } from "@/lib/auth-client";
@@ -28,6 +29,7 @@ const emptyForm: TemplateForm = {
 };
 
 export default function AdminSupportTemplatesPage() {
+  const t = useTranslations("adminSupport.templates");
   const { data: session } = useSession();
   const isAdmin = (session?.user as Record<string, unknown>)?.role === "admin";
   const utils = trpc.useUtils();
@@ -38,10 +40,10 @@ export default function AdminSupportTemplatesPage() {
   const createMutation = trpc.admin.supportTemplates.createTemplate.useMutation(
     {
       onSuccess: () => {
-        utils.admin.supportTemplates.listTemplates.invalidate();
+        void utils.admin.supportTemplates.listTemplates.invalidate();
         setModalOpen(false);
         setForm(emptyForm);
-        toast.success("Skabelon oprettet");
+        toast.success(t("created"));
       },
       onError: (err) => toast.error(err.message),
     },
@@ -50,11 +52,11 @@ export default function AdminSupportTemplatesPage() {
   const updateMutation = trpc.admin.supportTemplates.updateTemplate.useMutation(
     {
       onSuccess: () => {
-        utils.admin.supportTemplates.listTemplates.invalidate();
+        void utils.admin.supportTemplates.listTemplates.invalidate();
         setModalOpen(false);
         setEditingId(null);
         setForm(emptyForm);
-        toast.success("Skabelon opdateret");
+        toast.success(t("updated"));
       },
       onError: (err) => toast.error(err.message),
     },
@@ -63,8 +65,8 @@ export default function AdminSupportTemplatesPage() {
   const deleteMutation = trpc.admin.supportTemplates.deleteTemplate.useMutation(
     {
       onSuccess: () => {
-        utils.admin.supportTemplates.listTemplates.invalidate();
-        toast.success("Skabelon slettet");
+        void utils.admin.supportTemplates.listTemplates.invalidate();
+        toast.success(t("deleted"));
       },
       onError: (err) => toast.error(err.message),
     },
@@ -75,9 +77,10 @@ export default function AdminSupportTemplatesPage() {
   const [form, setForm] = useState<TemplateForm>(emptyForm);
   const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null);
 
-  const systemTemplates = templates?.filter((t) => t.scope === "system") ?? [];
+  const systemTemplates =
+    templates?.filter((tpl) => tpl.scope === "system") ?? [];
   const personalTemplates =
-    templates?.filter((t) => t.scope === "personal") ?? [];
+    templates?.filter((tpl) => tpl.scope === "personal") ?? [];
 
   const openCreate = () => {
     setEditingId(null);
@@ -85,20 +88,20 @@ export default function AdminSupportTemplatesPage() {
     setModalOpen(true);
   };
 
-  const openEdit = (t: NonNullable<typeof templates>[number]) => {
-    setEditingId(t.id);
+  const openEdit = (tpl: NonNullable<typeof templates>[number]) => {
+    setEditingId(tpl.id);
     setForm({
-      name: t.name,
-      subject: t.subject ?? "",
-      body: t.body,
-      scope: t.scope as "system" | "personal",
+      name: tpl.name,
+      subject: tpl.subject ?? "",
+      body: tpl.body,
+      scope: tpl.scope as "system" | "personal",
     });
     setModalOpen(true);
   };
 
   const handleSubmit = () => {
     if (!form.name.trim() || !form.body.trim()) {
-      toast.error("Navn og brødtekst er påkrævet");
+      toast.error(t("requiredFields"));
       return;
     }
     if (editingId) {
@@ -132,13 +135,13 @@ export default function AdminSupportTemplatesPage() {
             className="mb-2 inline-flex items-center gap-1 text-sm text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
-            Tilbage til support
+            {t("back")}
           </Link>
           <h1 className="text-2xl font-semibold text-gray-900 dark:text-gray-100">
-            Svar-skabeloner
+            {t("title")}
           </h1>
           <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
-            Opret og administrer skabeloner til hurtige support-svar
+            {t("subtitle")}
           </p>
         </div>
         <button
@@ -147,7 +150,7 @@ export default function AdminSupportTemplatesPage() {
           className="flex items-center gap-2 rounded-lg bg-tt-gran px-4 py-2 text-sm font-medium text-tt-paa-gran hover:bg-tt-gran-moerk"
         >
           <Plus className="h-4 w-4" />
-          Ny skabelon
+          {t("new")}
         </button>
       </div>
 
@@ -159,8 +162,8 @@ export default function AdminSupportTemplatesPage() {
         <div className="space-y-8">
           {/* System templates */}
           <TemplateSection
-            title="System"
-            description="Fælles skabeloner tilgængelige for alle supporters"
+            title={t("system")}
+            description={t("systemDescription")}
             templates={systemTemplates}
             canEdit={isAdmin}
             onEdit={openEdit}
@@ -175,8 +178,8 @@ export default function AdminSupportTemplatesPage() {
 
           {/* Personal templates */}
           <TemplateSection
-            title="Mine"
-            description="Dine personlige skabeloner"
+            title={t("mine")}
+            description={t("mineDescription")}
             templates={personalTemplates}
             canEdit={true}
             onEdit={openEdit}
@@ -192,8 +195,7 @@ export default function AdminSupportTemplatesPage() {
           {systemTemplates.length === 0 && personalTemplates.length === 0 && (
             <div className="rounded-lg border border-dashed border-gray-300 p-12 text-center dark:border-gray-600">
               <p className="text-sm text-gray-500 dark:text-gray-400">
-                Ingen skabeloner endnu. Klik &quot;Ny skabelon&quot; for at
-                oprette den første.
+                {t("empty")}
               </p>
             </div>
           )}
@@ -206,7 +208,7 @@ export default function AdminSupportTemplatesPage() {
           <div className="mx-4 w-full max-w-lg rounded-xl bg-white p-6 shadow-2xl dark:bg-gray-800">
             <div className="mb-4 flex items-center justify-between">
               <h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100">
-                {editingId ? "Rediger skabelon" : "Ny skabelon"}
+                {editingId ? t("editTitle") : t("new")}
               </h2>
               <button
                 type="button"
@@ -223,7 +225,7 @@ export default function AdminSupportTemplatesPage() {
                   htmlFor="tpl-name"
                   className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300"
                 >
-                  Navn
+                  {t("nameLabel")}
                 </label>
                 <input
                   id="tpl-name"
@@ -232,7 +234,7 @@ export default function AdminSupportTemplatesPage() {
                   onChange={(e) =>
                     setForm((f) => ({ ...f, name: e.target.value }))
                   }
-                  placeholder="F.eks. Velkomst-svar"
+                  placeholder={t("namePlaceholder")}
                   className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm text-gray-900 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-100"
                 />
               </div>
@@ -242,7 +244,7 @@ export default function AdminSupportTemplatesPage() {
                   htmlFor="tpl-subject"
                   className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300"
                 >
-                  Emne (valgfrit)
+                  {t("subjectLabel")}
                 </label>
                 <input
                   id="tpl-subject"
@@ -251,7 +253,7 @@ export default function AdminSupportTemplatesPage() {
                   onChange={(e) =>
                     setForm((f) => ({ ...f, subject: e.target.value }))
                   }
-                  placeholder="Emne til svar-email"
+                  placeholder={t("subjectPlaceholder")}
                   className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm text-gray-900 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-100"
                 />
               </div>
@@ -261,7 +263,7 @@ export default function AdminSupportTemplatesPage() {
                   htmlFor="tpl-body"
                   className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300"
                 >
-                  Brødtekst
+                  {t("bodyLabel")}
                 </label>
                 <textarea
                   id="tpl-body"
@@ -270,7 +272,7 @@ export default function AdminSupportTemplatesPage() {
                     setForm((f) => ({ ...f, body: e.target.value }))
                   }
                   rows={6}
-                  placeholder="Hej {name},&#10;&#10;Tak for din henvendelse..."
+                  placeholder={t("bodyPlaceholder")}
                   className="w-full resize-y rounded-lg border border-gray-300 px-3 py-2 text-sm text-gray-900 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-100"
                 />
                 {bodyVariables.length > 0 && (
@@ -290,7 +292,7 @@ export default function AdminSupportTemplatesPage() {
               {isAdmin && (
                 <div>
                   <span className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300">
-                    Type
+                    {t("typeLabel")}
                   </span>
                   <div className="flex gap-3">
                     <label className="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
@@ -303,7 +305,7 @@ export default function AdminSupportTemplatesPage() {
                         }
                         className="text-brand-600 dark:text-brand-400"
                       />
-                      Personlig
+                      {t("personal")}
                     </label>
                     <label className="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
                       <input
@@ -315,7 +317,7 @@ export default function AdminSupportTemplatesPage() {
                         }
                         className="text-brand-600 dark:text-brand-400"
                       />
-                      System (alle supporters)
+                      {t("systemAll")}
                     </label>
                   </div>
                 </div>
@@ -328,7 +330,7 @@ export default function AdminSupportTemplatesPage() {
                 onClick={() => setModalOpen(false)}
                 className="rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-700"
               >
-                Annuller
+                {t("cancel")}
               </button>
               <button
                 type="button"
@@ -337,7 +339,7 @@ export default function AdminSupportTemplatesPage() {
                 className="flex items-center gap-2 rounded-lg bg-tt-gran px-4 py-2 text-sm font-medium text-tt-paa-gran hover:bg-tt-gran-moerk disabled:opacity-50"
               >
                 {isMutating && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-                {editingId ? "Gem ændringer" : "Opret"}
+                {editingId ? t("save") : t("create")}
               </button>
             </div>
           </div>
@@ -385,6 +387,7 @@ function TemplateSection({
   onDeleteConfirm: (id: string) => void;
   onDeleteCancel: () => void;
 }) {
+  const t = useTranslations("adminSupport.templates");
   if (templates.length === 0) return null;
 
   return (
@@ -396,26 +399,26 @@ function TemplateSection({
         {description}
       </p>
       <div className="space-y-2">
-        {templates.map((t) => (
+        {templates.map((tpl) => (
           <div
-            key={t.id}
+            key={tpl.id}
             className="flex items-start justify-between rounded-lg border border-gray-200 bg-white p-4 dark:border-gray-700 dark:bg-gray-800"
           >
             <div className="min-w-0 flex-1">
               <p className="font-medium text-gray-900 dark:text-gray-100">
-                {t.name}
+                {tpl.name}
               </p>
-              {t.subject && (
+              {tpl.subject && (
                 <p className="mt-0.5 text-sm text-gray-500 dark:text-gray-400">
-                  Emne: {t.subject}
+                  {t("subjectLine", { subject: tpl.subject })}
                 </p>
               )}
               <p className="mt-1 line-clamp-2 text-sm text-gray-500 dark:text-gray-400">
-                {t.body}
+                {tpl.body}
               </p>
-              {getVariablesArray(t.variables).length > 0 && (
+              {getVariablesArray(tpl.variables).length > 0 && (
                 <div className="mt-2 flex flex-wrap gap-1">
-                  {getVariablesArray(t.variables).map((v) => (
+                  {getVariablesArray(tpl.variables).map((v) => (
                     <span
                       key={v}
                       className="rounded-full bg-brand-100 px-2 py-0.5 text-xs font-medium text-brand-700 dark:bg-tt-gran-lys dark:text-brand-300"
@@ -430,35 +433,35 @@ function TemplateSection({
               <div className="ml-4 flex items-center gap-1">
                 <button
                   type="button"
-                  onClick={() => onEdit(t)}
+                  onClick={() => onEdit(tpl)}
                   className="rounded p-1.5 text-gray-400 hover:bg-gray-100 hover:text-gray-600 dark:hover:bg-gray-700 dark:hover:text-gray-300"
-                  title="Rediger"
+                  title={t("edit")}
                 >
                   <Edit2 className="h-4 w-4" />
                 </button>
-                {deleteConfirmId === t.id ? (
+                {deleteConfirmId === tpl.id ? (
                   <div className="flex items-center gap-1">
                     <button
                       type="button"
-                      onClick={() => onDeleteConfirm(t.id)}
+                      onClick={() => onDeleteConfirm(tpl.id)}
                       className="rounded px-2 py-1 text-xs font-medium text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-900/20"
                     >
-                      Slet
+                      {t("delete")}
                     </button>
                     <button
                       type="button"
                       onClick={onDeleteCancel}
                       className="rounded px-2 py-1 text-xs font-medium text-gray-500 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-700"
                     >
-                      Annuller
+                      {t("cancel")}
                     </button>
                   </div>
                 ) : (
                   <button
                     type="button"
-                    onClick={() => onDelete(t.id)}
+                    onClick={() => onDelete(tpl.id)}
                     className="rounded p-1.5 text-gray-400 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-900/20 dark:hover:text-red-400"
-                    title="Slet"
+                    title={t("delete")}
                   >
                     <Trash2 className="h-4 w-4" />
                   </button>

@@ -10,7 +10,10 @@ const mocks = vi.hoisted(() => ({
 }));
 vi.mock("@/lib/db", () => ({
   db: {
-    query: { tasks: { findFirst: mocks.findTask } },
+    query: {
+      tasks: { findFirst: mocks.findTask },
+      members: { findFirst: async () => ({ id: "m", role: "owner" }) },
+    },
     insert: mocks.insert,
   },
 }));

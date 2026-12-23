@@ -9,6 +9,7 @@ export const metadata: Metadata = {
     "Timeregistrering til selvstændige konsulenter: dokumentér møder, forberedelse og opfølgning pr. kunde, og send specifikation med fakturaen. Gratis at starte.",
   alternates: { canonical: "/timeregistrering-konsulent" },
   openGraph: {
+    images: ["/opengraph-image"],
     title: "Timeregistrering for konsulenter: dokumentation der holder",
     description:
       "Timeregistrering til selvstændige konsulenter: dokumentér møder, forberedelse og opfølgning pr. kunde, og send specifikation med fakturaen. Gratis at starte.",

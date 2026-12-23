@@ -1,6 +1,8 @@
 import { TRPCError } from "@trpc/server";
 import { and, asc, count, desc, eq, gt, gte, inArray, sql } from "drizzle-orm";
+import { createElement } from "react";
 import { z } from "zod";
+import { AdminBulkEmail } from "@/components/email/AdminBulkEmail";
 import { tr } from "@/i18n/server-text";
 import {
   unbannableDomainMessage,
@@ -12,6 +14,7 @@ import {
   computeHealthScore,
   loadHealthScoreInputs,
 } from "@/lib/admin/health-score";
+import { deleteSessionsWithAudit } from "@/lib/admin/impersonation-audit";
 import { listUsersPageQuery } from "@/lib/admin/list-users-query";
 import {
   auditDetailsForRole,
@@ -51,7 +54,12 @@ import {
   users,
 } from "@/lib/db/schema";
 import { recipientMailBrand } from "@/lib/email/mail-brand";
+import { renderEmail } from "@/lib/email/render-email";
 import { escapeHtml } from "@/lib/email/support";
+import {
+  buildUnsubscribeHeaders,
+  buildUnsubscribeUrl,
+} from "@/lib/email/unsubscribe";
 import { PERSONAL_FROM_EMAIL, resend } from "@/lib/resend";
 import { excludeTestUsers } from "@/lib/test-accounts";
 import { parseDbTimestamp } from "@/lib/time/db-timestamp";
@@ -1108,7 +1116,9 @@ export const adminUsersRouter = router({
 
       return {
         success: true,
-        message: `Verifikationsemail sendt til ${user.email}`,
+        message: await tr("adminUsers", "actions.verificationSent", {
+          email: user.email,
+        }),
       };
     }),
 
@@ -1170,7 +1180,9 @@ export const adminUsersRouter = router({
 
       return {
         success: true,
-        message: `Password reset email sendt til ${user.email}`,
+        message: await tr("adminUsers", "actions.passwordResetSent", {
+          email: user.email,
+        }),
       };
     }),
 
@@ -1205,7 +1217,7 @@ export const adminUsersRouter = router({
 
       return {
         success: true,
-        message: "Brugerens email er nu manuelt verificeret",
+        message: await tr("adminUsers", "actions.emailVerified"),
       };
     }),
 
@@ -1246,7 +1258,9 @@ export const adminUsersRouter = router({
 
       return {
         success: true,
-        message: `Brugerens rolle er nu ændret til ${input.role}`,
+        message: await tr("adminUsers", "actions.roleChanged", {
+          role: input.role,
+        }),
       };
     }),
 
@@ -1581,14 +1595,14 @@ export const adminUsersRouter = router({
           id: `signup-${userRow.id}`,
           type: "signup",
           createdAt: userRow.createdAt,
-          label: "Bruger oprettet",
+          label: await tr("adminUsers", "timeline.signup"),
         });
         if (userRow.isFlagged && userRow.flaggedAt) {
           events.push({
             id: `flag-${userRow.id}`,
             type: "flagged",
             createdAt: userRow.flaggedAt,
-            label: "Bruger flagget",
+            label: await tr("adminUsers", "timeline.flagged"),
             reason: userRow.flaggedReason,
           });
         }
@@ -1600,8 +1614,13 @@ export const adminUsersRouter = router({
           type: "subscription_started",
           createdAt: subscriptionRow.createdAt,
           label: subscriptionRow.foundingTier
-            ? `Founding-medlem (${subscriptionRow.foundingTier}) - ${subscriptionRow.status}`
-            : `Abonnement startet - ${subscriptionRow.status}`,
+            ? await tr("adminUsers", "timeline.founding", {
+                tier: subscriptionRow.foundingTier,
+                status: subscriptionRow.status,
+              })
+            : await tr("adminUsers", "timeline.subscriptionStarted", {
+                status: subscriptionRow.status,
+              }),
           details: {
             status: subscriptionRow.status,
             foundingTier: subscriptionRow.foundingTier,
@@ -1612,7 +1631,7 @@ export const adminUsersRouter = router({
             id: `trial-${subscriptionRow.id}`,
             type: "trial_ends",
             createdAt: subscriptionRow.trialEndsAt,
-            label: "Prøveperiode slutter",
+            label: await tr("adminUsers", "timeline.trialEnds"),
           });
         }
       }
@@ -1622,14 +1641,14 @@ export const adminUsersRouter = router({
           id: `onb-start-${onboarding.id}`,
           type: "onboarding_started",
           createdAt: onboarding.createdAt,
-          label: "Onboarding påbegyndt",
+          label: await tr("adminUsers", "timeline.onboardingStarted"),
         });
         if (onboarding.isCompleted && onboarding.completedAt) {
           events.push({
             id: `onb-done-${onboarding.id}`,
             type: "onboarding_completed",
             createdAt: onboarding.completedAt,
-            label: "Onboarding fuldført",
+            label: await tr("adminUsers", "timeline.onboardingCompleted"),
           });
         }
         if (onboarding.importCompletedAt && onboarding.importSource) {
@@ -1637,7 +1656,9 @@ export const adminUsersRouter = router({
             id: `import-${onboarding.id}`,
             type: "import_completed",
             createdAt: onboarding.importCompletedAt,
-            label: `Data importeret fra ${onboarding.importSource}`,
+            label: await tr("adminUsers", "timeline.imported", {
+              source: onboarding.importSource,
+            }),
             source: onboarding.importSource,
           });
         }
@@ -1648,7 +1669,9 @@ export const adminUsersRouter = router({
           id: `first-client-${firstClient[0].id}`,
           type: "first_client",
           createdAt: firstClient[0].createdAt,
-          label: `Første kunde oprettet: ${firstClient[0].name}`,
+          label: await tr("adminUsers", "timeline.firstClient", {
+            name: firstClient[0].name,
+          }),
           ref: firstClient[0].name,
         });
       }
@@ -1657,7 +1680,9 @@ export const adminUsersRouter = router({
           id: `first-project-${firstProject[0].id}`,
           type: "first_project",
           createdAt: firstProject[0].createdAt,
-          label: `Første projekt oprettet: ${firstProject[0].name}`,
+          label: await tr("adminUsers", "timeline.firstProject", {
+            name: firstProject[0].name,
+          }),
           ref: firstProject[0].name,
         });
       }
@@ -1666,7 +1691,7 @@ export const adminUsersRouter = router({
           id: `first-time-${firstTimeEntry[0].id}`,
           type: "first_time_entry",
           createdAt: firstTimeEntry[0].createdAt,
-          label: "Første tidsregistrering",
+          label: await tr("adminUsers", "timeline.firstTimeEntry"),
           ref: null,
         });
       }
@@ -1675,7 +1700,11 @@ export const adminUsersRouter = router({
           id: `first-invoice-${firstInvoice[0].id}`,
           type: "first_invoice",
           createdAt: firstInvoice[0].createdAt,
-          label: `Første faktura oprettet: ${firstInvoice[0].invoiceNumber ?? "uden nummer"}`,
+          label: await tr("adminUsers", "timeline.firstInvoice", {
+            number:
+              firstInvoice[0].invoiceNumber ??
+              (await tr("adminUsers", "timeline.noNumber")),
+          }),
           ref: firstInvoice[0].invoiceNumber,
         });
       }
@@ -1685,7 +1714,7 @@ export const adminUsersRouter = router({
           id: `2fa-${twoFactorRow.id}`,
           type: "two_factor_enabled",
           createdAt: twoFactorRow.createdAt,
-          label: "2FA aktiveret",
+          label: await tr("adminUsers", "timeline.twoFactor"),
         });
       }
 
@@ -1694,7 +1723,9 @@ export const adminUsersRouter = router({
           id: `passkey-${pk.id}`,
           type: "passkey_added",
           createdAt: pk.createdAt,
-          label: pk.name ? `Passkey tilføjet: ${pk.name}` : "Passkey tilføjet",
+          label: pk.name
+            ? await tr("adminUsers", "timeline.passkeyNamed", { name: pk.name })
+            : await tr("adminUsers", "timeline.passkey"),
           passkeyName: pk.name,
         });
       }
@@ -1704,7 +1735,9 @@ export const adminUsersRouter = router({
           id: `cal-${cal.id}`,
           type: "calendar_connected",
           createdAt: cal.createdAt,
-          label: `Kalender forbundet (${cal.provider})`,
+          label: await tr("adminUsers", "timeline.calendar", {
+            provider: cal.provider,
+          }),
           provider: cal.provider,
         });
       }
@@ -1772,6 +1805,7 @@ export const adminUsersRouter = router({
           email: users.email,
           name: users.name,
           brand: users.brand,
+          locale: users.locale,
           company: companyProfiles.name,
         })
         .from(users)
@@ -1784,7 +1818,20 @@ export const adminUsersRouter = router({
       });
       // Render the entire batch before sending, so a validation error cannot
       // leave a partially delivered batch.
-      const messages = targetUsers.map((user) => {
+      // Den, der har afmeldt nyhedsmails, får heller ikke en massemail.
+      const optedOut = new Set(
+        (
+          await ctx.db.query.emailPreferences.findMany({
+            where: and(
+              inArray(emailPreferences.userId, input.userIds),
+              eq(emailPreferences.productUpdates, false),
+            ),
+            columns: { userId: true },
+          })
+        ).map(({ userId }) => userId),
+      );
+      const recipients = targetUsers.filter(({ id }) => !optedOut.has(id));
+      const messages = recipients.map((user) => {
         const variables = {
           name: user.name || user.email,
           email: user.email,
@@ -1794,7 +1841,7 @@ export const adminUsersRouter = router({
         return {
           user,
           subject: render(input.subject, variables),
-          html: render(input.body, variables, escapeHtml).replace(
+          body: render(input.body, variables, escapeHtml).replace(
             /\n/g,
             "<br>",
           ),
@@ -1810,14 +1857,24 @@ export const adminUsersRouter = router({
       let sent = 0;
       let failed = 0;
 
-      for (const { user, subject, html } of messages) {
+      for (const { user, subject, body } of messages) {
         try {
+          // Multibrand: TimeWren-konti får TimeWren-afsenderen.
+          const mb = recipientMailBrand(user.brand);
           const { error } = await resend.emails.send({
-            // Multibrand: TimeWren-konti får TimeWren-afsenderen.
-            from: recipientMailBrand(user.brand)?.from ?? PERSONAL_FROM_EMAIL,
+            from: mb?.from ?? PERSONAL_FROM_EMAIL,
             to: user.email,
             subject,
-            html,
+            ...(await renderEmail(
+              createElement(AdminBulkEmail, {
+                subject,
+                bodyHtml: body,
+                unsubscribeUrl: buildUnsubscribeUrl(user.id, mb?.appUrl),
+                locale: user.locale ?? undefined,
+                mailBrand: mb,
+              }),
+            )),
+            headers: buildUnsubscribeHeaders(user.id, mb?.appUrl),
           });
           if (error) {
             failed++;
@@ -1841,11 +1898,22 @@ export const adminUsersRouter = router({
         ctx.session.user.id,
         "bulk_email",
         null,
-        { subject: input.subject, sent, failed, total: targetUsers.length },
+        {
+          subject: input.subject,
+          sent,
+          failed,
+          skipped: targetUsers.length - recipients.length,
+          total: targetUsers.length,
+        },
         ctx.headers,
       );
 
-      return { sent, failed, total: targetUsers.length };
+      return {
+        sent,
+        failed,
+        skipped: targetUsers.length - recipients.length,
+        total: targetUsers.length,
+      };
     }),
 
   bulkRoleChange: adminProcedure
@@ -2025,13 +2093,25 @@ export const adminUsersRouter = router({
       // Ban existing users from those domains
       if (input.banExistingUsers) {
         for (const domain of input.domains) {
-          const result = await ctx.db.execute(
+          const banned = await ctx.db
+            .update(users)
+            .set({ banned: true, banExpires: null })
             // Exact domain match, and never staff accounts (an admin's own
             // domain must not lock the admins out).
-            sql`UPDATE "user" SET banned = true WHERE split_part(LOWER(email), '@', 2) = ${domain} AND coalesce(role, 'user') = 'user'`,
-          );
-          usersBanned += Number(
-            (result as unknown as { rowCount?: number }).rowCount ?? 0,
+            .where(
+              sql`split_part(LOWER(${users.email}), '@', 2) = ${domain} AND coalesce(${users.role}, 'user') = 'user'`,
+            )
+            .returning({ id: users.id });
+          usersBanned += banned.length;
+          if (banned.length === 0) continue;
+          // Better Auth only checks the ban at sign-in, so end open sessions.
+          await deleteSessionsWithAudit(
+            ctx.db,
+            inArray(
+              sessions.userId,
+              banned.map((user) => user.id),
+            ),
+            { path: "trpc:admin.bulkBanDomain", endedBy: ctx.session.user.id },
           );
         }
       }

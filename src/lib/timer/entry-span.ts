@@ -1,4 +1,4 @@
-import { toCopenhagenDateStr } from "@/lib/time/copenhagen";
+import { entryDateFromStr, toCopenhagenDateStr } from "@/lib/time/copenhagen";
 
 /**
  * Starttiden på en tidspost fra en timer.
@@ -58,6 +58,44 @@ export function timerEntryStart(input: {
 }
 
 /**
+ * Har posten flere timer, end slut − start kan rumme (mere end tolerancen)?
+ * Uden et gyldigt tidsrum: nej.
+ */
+export function hoursExceedSpan(input: {
+  startTime: Date | null;
+  endTime: Date | null;
+  hours: number;
+}): boolean {
+  if (!validDate(input.startTime) || !validDate(input.endTime)) return false;
+  return timerEntryStart(input) !== input.startTime;
+}
+
+/**
+ * En delvis opdatering (desktop-synk) lagt oven på den gemte post: kan det
+ * samlede timetal ikke rummes i det samlede tidsrum, er svaret den start,
+ * posten skal have (slut − timer), som når en timer gemmes. `null` = intet
+ * at flytte. `undefined` i patchen = feltet sendes ikke.
+ */
+export function startForPartialUpdate(
+  existing: {
+    startTime: Date | null;
+    endTime: Date | null;
+    hours: string | number | null;
+  },
+  patch: { startTime?: unknown; endTime?: unknown; hours?: unknown },
+): Date | null {
+  const pick = (value: unknown, fallback: Date | null) =>
+    value === undefined ? fallback : value instanceof Date ? value : null;
+  const merged = {
+    startTime: pick(patch.startTime, existing.startTime),
+    endTime: pick(patch.endTime, existing.endTime),
+    hours: Number.parseFloat(String(patch.hours ?? existing.hours ?? "")),
+  };
+  if (!Number.isFinite(merged.hours) || !hoursExceedSpan(merged)) return null;
+  return timerEntryStart(merged);
+}
+
+/**
  * Normalisér en timer-gemning (ISO-strenge som i tRPC-inputtet). Flyttes
  * starten, følger datoen med, når den stod på den gamle starts danske dato —
  * en dato brugeren selv har valgt (en anden dag) røres ikke.
@@ -85,6 +123,36 @@ export function normalizeTimerEntryInput<
     ...input,
     startTime: next.toISOString(),
     date: datePinnedToStart ? toCopenhagenDateStr(next) : input.date,
+  };
+}
+
+/**
+ * Et rettet timetal på en post med tidsrum (time.quickUpdateHours rører kun
+ * timerne). Kan det nye timetal ikke rummes i slut − start, flyttes starten
+ * som ved en timer-gemning; ellers fik posten flere timer end sit eget
+ * tidsrum, og stabilitetsvagten meldte `hours_mismatch` (Sentry
+ * TIMETRACK-1W, -2G). Datoen følger kun med, når den stod på den gamle
+ * starts danske dag. `null` = intet at flytte.
+ */
+export function spanForEditedHours(
+  entry: { startTime: Date | null; endTime: Date | null; date: Date },
+  hours: number,
+): { startTime: Date; date: Date } | null {
+  const { startTime } = entry;
+  const next = timerEntryStart({
+    startTime,
+    endTime: entry.endTime,
+    hours,
+  });
+  if (!startTime || !next || next === startTime) return null;
+  // `date` er UTC-midnat på den danske dag (copenhagen.ts).
+  const pinnedToStart =
+    entry.date.toISOString().slice(0, 10) === toCopenhagenDateStr(startTime);
+  return {
+    startTime: next,
+    date: pinnedToStart
+      ? entryDateFromStr(toCopenhagenDateStr(next))
+      : entry.date,
   };
 }
 

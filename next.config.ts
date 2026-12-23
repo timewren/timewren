@@ -16,6 +16,18 @@ const isWindows = process.platform === "win32";
 // to change it. src/lib/react-compiler-config.ts.
 const compiler = reactCompilerSettings(process.env);
 
+const contentSecurityPolicy = (scalarApiReference = false) =>
+  buildContentSecurityPolicy({
+    scalarApiReference,
+    isDevelopment: process.env.NODE_ENV === "development",
+    marketingOrigin: originOf(
+      process.env.NEXT_PUBLIC_MARKETING_URL,
+      process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000",
+    ),
+    umamiCollectOrigin: originOf(process.env.NEXT_PUBLIC_UMAMI_COLLECT_URL, ""),
+    umamiOrigin: originOf(process.env.NEXT_PUBLIC_UMAMI_SCRIPT_URL, ""),
+  });
+
 const nextConfig: NextConfig = {
   typescript: {
     tsconfigPath:
@@ -45,7 +57,7 @@ const nextConfig: NextConfig = {
   // content.ts), så filerne skal med i standalone.
   outputFileTracingIncludes: {
     "/timewren-site/install.sh": ["./scripts/install.sh"],
-    "/timewren-site/**/*": ["./content/docs/**/*"],
+    "/timewren-site/**/*": ["./content/docs/**/*", "./content/guides/**/*"],
   },
 
   // Kun kode er sider. createMDX (TimeWren-docs) ville ellers også gøre
@@ -128,6 +140,22 @@ const nextConfig: NextConfig = {
   // Redirects
   async redirects() {
     return [
+      // Sammenlagte dubletsider: én side pr. søgehensigt.
+      {
+        source: "/konsulent-timeregistrering",
+        destination: "/timeregistrering-konsulent",
+        permanent: true,
+      },
+      {
+        source: "/timetracking",
+        destination: "/time-tracking",
+        permanent: true,
+      },
+      {
+        source: "/time-tracking-app",
+        destination: "/time-tracking",
+        permanent: true,
+      },
       {
         source: "/signup",
         destination: "/register",
@@ -142,6 +170,11 @@ const nextConfig: NextConfig = {
         // Kort adresse til AI/MCP-siden; én kanonisk side om emnet (#701).
         source: "/ai",
         destination: "/integrations/ai",
+        permanent: true,
+      },
+      {
+        source: "/integrationer/mcp",
+        destination: "/integrations/mcp",
         permanent: true,
       },
     ];
@@ -191,21 +224,7 @@ const nextConfig: NextConfig = {
           },
           {
             key: "Content-Security-Policy",
-            value: buildContentSecurityPolicy({
-              isDevelopment: process.env.NODE_ENV === "development",
-              marketingOrigin: originOf(
-                process.env.NEXT_PUBLIC_MARKETING_URL,
-                process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000",
-              ),
-              umamiCollectOrigin: originOf(
-                process.env.NEXT_PUBLIC_UMAMI_COLLECT_URL,
-                "",
-              ),
-              umamiOrigin: originOf(
-                process.env.NEXT_PUBLIC_UMAMI_SCRIPT_URL,
-                "",
-              ),
-            }),
+            value: contentSecurityPolicy(),
           },
         ],
       },
@@ -215,6 +234,16 @@ const nextConfig: NextConfig = {
           {
             key: "Cache-Control",
             value: "no-store, must-revalidate",
+          },
+        ],
+      },
+      {
+        // The last match wins: only the API docs may load the pinned bundle.
+        source: "/api/v1/docs",
+        headers: [
+          {
+            key: "Content-Security-Policy",
+            value: contentSecurityPolicy(true),
           },
         ],
       },
@@ -282,8 +311,9 @@ export default withMDX(
         org: "mahope",
         project: "timetrack",
 
-        // Only print logs for uploading source maps in CI
-        silent: !process.env.CI,
+        // Show the upload messages: this branch only runs with a token, and a
+        // failed upload must be visible in the Docker build log (no CI env there).
+        silent: false,
 
         // For all available options, see:
         // https://docs.sentry.io/platforms/javascript/guides/nextjs/manual-setup/

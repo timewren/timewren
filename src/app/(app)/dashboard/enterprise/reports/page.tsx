@@ -15,6 +15,7 @@ import { PageHeader } from "@/components/dashboard-nav";
 import { PayrollWageLinesPanel } from "@/components/enterprise/PayrollWageLinesPanel";
 import { ModuleGuard } from "@/components/ModuleGuard";
 import { RoleGuard } from "@/components/RoleGuard";
+import { ConfirmDialog } from "@/components/ui";
 import { InlineSpinner } from "@/components/ui/LoadingScreen";
 import { toIntlLocale } from "@/i18n/format-locale";
 import { downloadCsv } from "@/lib/enterprise/csv";
@@ -154,9 +155,7 @@ function MultiSelect({
                 }
               />
               <span>{o.name}</span>
-              {o.hint && (
-                <span className="text-xs text-gray-400">{o.hint}</span>
-              )}
+              {o.hint && <span className="text-xs text-tt-graa">{o.hint}</span>}
             </label>
           );
         })}
@@ -192,6 +191,10 @@ function ReportsPageContent() {
     useState<EnterpriseReportConfig | null>(null);
   const [templateId, setTemplateId] = useState<string | null>(null);
   const [saveOpen, setSaveOpen] = useState(false);
+  const [templateToDelete, setTemplateToDelete] = useState<{
+    id: string;
+    name: string;
+  } | null>(null);
   const [scheduleOpen, setScheduleOpen] = useState(false);
 
   const { data: org } = trpc.enterprise.get.useQuery();
@@ -578,7 +581,7 @@ function ReportsPageContent() {
                       title={def.help ? tr(`columns.${key}.help`) : undefined}
                       className={`flex items-center gap-2 text-sm ${
                         disabled
-                          ? "text-gray-400"
+                          ? "text-gray-500"
                           : suggested.has(key)
                             ? "text-gray-900 dark:text-gray-100"
                             : "text-gray-600 dark:text-gray-300"
@@ -699,17 +702,9 @@ function ReportsPageContent() {
                     (tpl.shared && options?.canShareTemplates)) && (
                     <button
                       type="button"
-                      className="text-gray-400 hover:text-red-600"
+                      className="text-tt-graa hover:text-red-600"
                       title={t("deleteTemplate")}
-                      onClick={() => {
-                        if (
-                          confirm(
-                            t("confirmDeleteTemplate", { name: tpl.name }),
-                          )
-                        ) {
-                          deleteTemplate.mutate({ id: tpl.id });
-                        }
-                      }}
+                      onClick={() => setTemplateToDelete(tpl)}
                     >
                       <Trash2 className="h-4 w-4" />
                     </button>
@@ -733,6 +728,21 @@ function ReportsPageContent() {
           }}
         />
       )}
+      <ConfirmDialog
+        isOpen={!!templateToDelete}
+        onClose={() => setTemplateToDelete(null)}
+        onConfirm={() => {
+          if (templateToDelete) {
+            deleteTemplate.mutate({ id: templateToDelete.id });
+          }
+          setTemplateToDelete(null);
+        }}
+        title={t("confirmDeleteTemplate", {
+          name: templateToDelete?.name ?? "",
+        })}
+        confirmLabel={t("deleteTemplate")}
+        variant="danger"
+      />
       {scheduleOpen && templateId && (
         <ScheduleModal
           templateId={templateId}
@@ -740,9 +750,7 @@ function ReportsPageContent() {
         />
       )}
 
-      <p className="text-xs text-gray-400 dark:text-gray-500">
-        {t("footnote")}
-      </p>
+      <p className="text-xs text-tt-graa">{t("footnote")}</p>
     </div>
   );
 }
@@ -1181,7 +1189,7 @@ function SchedulesList() {
             </div>
             <button
               type="button"
-              className="text-gray-400 hover:text-red-600"
+              className="text-tt-graa hover:text-red-600"
               title={t("remove")}
               onClick={() => remove.mutate({ id: s.id })}
             >

@@ -1,8 +1,15 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 
 import { Footer } from "@/components/Footer";
 import { MarketingHero } from "@/components/marketing/MarketingHero";
 import { Navigation } from "@/components/Navigation";
+
+export const metadata: Metadata = {
+  title: "Sitemap",
+  description: "Oversigt over de vigtigste sider på timetrack.dk.",
+  alternates: { canonical: "/sitemap-html" },
+};
 
 type LinkItem = { href: string; label: string; desc?: string };
 
@@ -62,8 +69,8 @@ const sections: { title: string; items: LinkItem[] }[] = [
         label: "Timeregistrering for freelancere",
       },
       {
-        href: "/konsulent-timeregistrering",
-        label: "Konsulent timeregistrering",
+        href: "/timeregistrering-konsulent",
+        label: "Timeregistrering for konsulenter",
       },
       {
         href: "/timeregistrering-advokat",
@@ -72,6 +79,10 @@ const sections: { title: string; items: LinkItem[] }[] = [
       {
         href: "/timeregistrering-revisor",
         label: "Timeregistrering for revisorer",
+      },
+      {
+        href: "/haandvaerker",
+        label: "TimeTrack til håndværkere: sager, materialer og kørsel",
       },
       {
         href: "/timeregistrering-haandvaerker",
@@ -89,6 +100,14 @@ const sections: { title: string; items: LinkItem[] }[] = [
         href: "/fakturering-freelancer",
         label: "Fakturering for freelancere",
       },
+    ],
+  },
+  {
+    title: "Kalender",
+    items: [
+      { href: "/arbejdsdage", label: "Arbejdsdage pr. år og måned" },
+      { href: "/helligdage-2027", label: "Helligdage 2027" },
+      { href: "/helligdage-2028", label: "Helligdage 2028" },
     ],
   },
   {
@@ -114,9 +133,7 @@ const sections: { title: string; items: LinkItem[] }[] = [
     title: "Teknisk",
     items: [
       { href: "/browser-extension", label: "Browser extension" },
-      { href: "/timetracking", label: "Timetracking" },
       { href: "/time-tracking", label: "Time tracking" },
-      { href: "/time-tracking-app", label: "Time tracking app" },
     ],
   },
   {

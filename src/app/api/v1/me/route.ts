@@ -47,7 +47,7 @@ export async function GET(request: NextRequest) {
 
     return withRateLimitHeaders(successResponse(data), auth.context.rateLimit);
   } catch (error) {
-    return handleTrpcError(error);
+    return handleTrpcError(error, "/api/v1/me");
   }
 }
 

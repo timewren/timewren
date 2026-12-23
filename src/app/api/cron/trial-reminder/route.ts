@@ -9,6 +9,11 @@ import { sentEmails, subscriptions, users } from "@/lib/db/schema";
 import { sendTrialEndingEmail } from "@/lib/email/billing";
 import { notStoreManaged } from "@/lib/store-billing/persist";
 import { excludeTestOrganization, excludeTestUsers } from "@/lib/test-accounts";
+import {
+  type CronFailure,
+  captureCronErrors,
+  cronFailure,
+} from "@/lib/utils/sentry";
 
 // Cron schedule: 0 9 * * * (every day at 09:00 Europe/Copenhagen)
 //
@@ -56,6 +61,7 @@ export const GET = withCronLogging("trial-reminder", async (_request) => {
   let skippedDemo = 0;
   let failed = 0;
 
+  const errors: CronFailure[] = [];
   const now = new Date();
 
   for (const window of WINDOWS) {
@@ -164,14 +170,17 @@ export const GET = withCronLogging("trial-reminder", async (_request) => {
         });
         if (window.templateKey === "trial_reminder_7d") sent7d++;
         else sent1d++;
-      } catch {
+      } catch (err) {
         console.error(`[trial-reminder] Failed to send ${window.templateKey}`);
         failed++;
+        errors.push(cronFailure(c.subId, err, window.templateKey));
       }
     }
   }
 
   const totalSent = sent7d + sent1d;
+
+  captureCronErrors(errors, "/api/cron/trial-reminder");
 
   return {
     itemsProcessed:
@@ -190,6 +199,7 @@ export const GET = withCronLogging("trial-reminder", async (_request) => {
       skipped_has_alunta: skippedHasAlunta,
       skipped_has_stripe: skippedHasStripe,
       skipped_demo: skippedDemo,
+      ...(errors.length > 0 && { errors }),
     },
   };
 });

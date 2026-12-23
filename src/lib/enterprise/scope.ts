@@ -3,7 +3,7 @@ import { copenhagenToday } from "@/lib/time/copenhagen";
 /**
  * Leder-scoping (#464): hvem må en bruger se/behandle i organisationen?
  *
- *   owner/admin/hr  → alle profiler i org'en (hr er read-only, se org-role.ts)
+ *   owner/admin/hr  → alle profiler i org'en (hr's skriveadgang: se org-role.ts)
  *   manager         → profiler i afdelinger hvor brugeren er lead/deputy med
  *                     gyldig periode ∪ profiler med managerId = egen profil
  *                     ∪ sig selv

@@ -6,9 +6,270 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 The browser extension, desktop app and mobile app have their own changelogs and version numbers.
 
 Groups: `Breaking` (needs a `Migration` group in the same release), `Added`, `Changed`, `Deprecated`,
-`Removed`, `Fixed`, `Security`.
+`Removed`, `Fixed`, `Security`. Entries that a self-hosted instance never sees start with `Cloud:` or `Website:`.
 
 ## [Unreleased]
+
+## [0.42.0] - 2026-12-23
+
+### Breaking
+
+- Self-hosted: the app no longer starts when a database migration fails. `docker-compose.yml`, the Coolify, Dokploy and Render templates and the Helm chart now set `MIGRATION_FAILURE=stop`; before, the app started on the old schema (reported as unhealthy since 0.41.0) while sign-in could fail. Images without the variable behave as before.
+
+### Migration
+
+- Nothing to do for a normal upgrade. If the app stops after an upgrade, read `docker compose logs app`, then fix the cause or set `TIMEWREN_VERSION` back to the previous version; the failed migration was rolled back. `MIGRATION_FAILURE=continue` together with `HEALTH_SCHEMA_CHECK=off` in `.env` restores the old behaviour.
+
+### Added
+
+- `GET /api/feedback/export` lists new bug reports and ideas as technical fields only, for automations. Off unless `FEEDBACK_EXPORT_SECRET` is set ([docs/observability.md](docs/observability.md)).
+- `DASHBOARD_SERVER_SHELL=1` loads the dashboard's session, profile and subscription on the server, so pages ask for their own data two round trips earlier. Off by default.
+- The REST docs state how the API is versioned and how changes are announced, and `/api/v1/llms.txt` describes the MCP server.
+- MCP tool `delete_task` (`tasks:write`): deletes a task and its subtasks for good, only with `confirm: true`.
+- "Use rounding on invoices" on each client, off by default. When it is on, new invoices, recurring invoices and every preview use the rounded hours, in the web app, the API and MCP (`roundInvoiceHours`, migration 0191). Existing invoices are not changed.
+- MCP clients can connect to timewren.com with OAuth: TimeWren Cloud has its own authorization server, and its tokens work only on timewren.com. API keys work as before.
+- `scripts/upgrade.sh` upgrades a Docker Compose installation with one command: it downloads everything first, takes a backup, changes only the version line in `.env`, and puts the old version back if the new one does not start or a migration fails.
+- The week view shows the time missing per day, and "Fill" copies the latest earlier day with time to an empty workday.
+- The timer bar shows what is left of the prepaid package or monthly budget while the timer runs, and warns when it is nearly used or exceeded.
+- The Monday summary mail shows billable hours, utilization and the hours the week is short.
+- `/admin/stabilitet` shows how fast a started timer reaches other devices. Migration 0185 adds two tables.
+- Timer state responses carry `serverTime` and `clientUpdate`. `RECOMMENDED_CLIENT_VERSIONS` sets the versions below which clients are asked to update.
+- `POST /api/v1/timer` accepts `sessionId`, `clientOpId`, `expectedVersion` and `expectedStartTime`, so a delayed call cannot overwrite a newer timer.
+
+### Changed
+
+- Employee import (CSV): a person who already has an account gets an email invitation instead of being added directly, and the employee profile is created when the import is run again after they accept. Only organisation owners and admins can grant the admin role through the import.
+- The default AI models are now `gpt-6-luna` (OpenAI) and `claude-haiku-5-5` (Anthropic), and the Anthropic preset fills in `claude-sonnet-5-6`, which also replaces every saved Claude Sonnet that has been shut down (3, 3.5, 3.7, 4.0 and 4.5). Sonnet 5.6 always thinks, so calls to it use low effort and allow 1,024 more output tokens. Saved settings that name a model the provider has shut down, or is shutting down, are sent to the replacement, whether the name is saved on the organisation, on your own key or in the server's `AI_MODEL`; the saved value is kept and the settings page says which model is used.
+- REST API: a 500 answer caused by an internal error now has a fixed message with a short error id instead of the technical error text. Quote the id when you contact support.
+- The app, the portal and the calculators load about 265 KB (gzip) less JavaScript: the browser gets helper texts in its own language only.
+- Dashboard pages send about 30 KB (gzip) less HTML, and pages preload one font instead of three. timewren.com loads its heading font once.
+- The invoice list shows 50 invoices at a time, with a button for more. Search, filters and sorting still cover all of them.
+- Home, Overview and the client page appear in one step instead of moving while they load.
+- The report page, project pickers and the invoice page fetch only what they show. The REST API and the apps get the same responses as before.
+- Changing a task's status refetches the task views instead of everything on the page.
+- Google Calendar sync looks events up in one query, and calendar events and login methods have new indexes (migration 0187).
+- The daily, weekly and monthly mail jobs skip users with nothing to report before looking them up one by one.
+- Dinero: the payment terms you choose now reach Dinero, so new invoices can get another due date than before.
+- Invoices only offer and accept time that can be billed: non-billable time and time for internal clients are left out, and time linked to a client only through a project is included. API calls with ids of non-billable time are refused.
+- Credit notes can no longer be exported to Billy, Dinero or e-conomic, where they arrived as ordinary invoices with a negative line. Create them in the accounting software.
+- An issued invoice keeps the VAT rate, currency and VAT registration it was issued with, and so does its credit note. Changing the template or company profile no longer changes older copies. Invoices issued before this release are calculated as before. Migration 0186 adds three nullable columns.
+- A draft from an earlier day is dated the day it is issued, and the due date moves with it. A date you chose yourself is kept.
+- The server calculates the amount of an invoice line as quantity × unit price. API clients that send `amount` no longer decide it, and the total of a draft with lines cannot be set directly.
+- Prepaid packages: when a client has several, a package that cannot cover the hours is skipped if another can, and quick stop picks the same package as the web app (the oldest first). Hours that used to end up as billable are now deducted.
+- An expired prepaid package cannot be topped up until its expiry date is changed.
+- The VAT overview uses each invoice's own VAT, counts overdue invoices, and shows skat.dk's deadlines. A finished period is shown until its deadline has passed. "Important dates" shows the same VAT deadlines.
+- The invoiced total leaves out drafts and deleted invoices.
+- **Behaviour change:** `invoice_from_time_entries` and `POST /api/v1/invoices/from-time-entries` refuse an empty `timeEntryIds` list, and a list with an id they cannot invoice, instead of invoicing all unbilled time or a part of the list. Leave the field out to invoice everything.
+- **Behaviour change:** `DELETE /api/v1/tasks/{id}` deletes the task and its subtasks only with `confirm: true`, in the query (`?confirm=true`) or in a JSON body. Without it the answer is 409 and nothing is deleted. The delete is permanent.
+- Deleting tasks in the web app asks twice: a first question, and then a second step that says what is lost and that it cannot be undone. This also applies to subtasks and to deleting several tasks at once. After a delete, "Undo" is now called "Create again", because comments, attachments and subtasks do not come back.
+- The AI log is kept for 90 days. After that a nightly job adds it up to anonymous daily figures (feature, provider, model, status, calls, tokens and response time) and deletes the rows. Feature, provider, model and status are named only when at least five customers share them that day; the rest is added up as "other". The privacy pages say so. Migration 0190 adds a table.
+- Export to Billy, Dinero and e-conomic is refused, also as a draft, for reverse charge and export invoices and for VAT rates other than 25 %, because those systems add VAT from their own settings.
+- Sending an invoice through Billy requires a contact person in Billy with the client's email address.
+- The rounding bonus on the dashboard counts only clients that are invoiced with rounded hours.
+- Editing a time entry keeps its rate. It is only looked up again when the entry moves to another project or client, or across a scheduled rate change.
+- The privacy, GDPR and terms pages say what AI features send, including the content of emails that AI turns into tasks, and that the data goes to the AI provider you choose.
+- Stability-watch findings go only to Discord and `/admin/stabilitet`, no longer to the error tracker set by `NEXT_PUBLIC_SENTRY_DSN`. A check that fails to run is still reported there.
+- Roles with read-only access to clients or projects can no longer edit them or their rates, also from the desktop app. Invoice export and status sync follow the role's invoice access.
+- Members limited to certain clients see only those clients in search, tasks, activity, prepaid packages, timer templates, the browser extension and totals. They can no longer create, change or delete tasks for other clients, or track time on them from the browser extension.
+- Webhooks and the Alunta webhook address are visible to administrators only.
+- Shared reports and scheduled reports follow the creator's current role and stop when the creator has left. Administrators can revoke links shared by colleagues.
+- Editing a leave request recalculates the days deducted and repeats the balance check. Managers no longer adjust their own overtime balance, and HR may register absence and report recovery for other employees in their organisation. Registering absence or looking up a vacation balance or ledger for a user without an employee profile in the organisation is now refused.
+- Going through onboarding again no longer changes the plan of an active subscription or shortens a trial, also one started with a campaign code. Plans are changed under Subscription.
+- Logos in PDFs: uploaded logos are read from storage, also as WebP. Other addresses must use https on a public host, at most 2 MB, as PNG, JPEG, WebP or GIF. Self-hosters with a logo on an internal or http address should upload it instead.
+- Write calls with a session cookie are accepted only from `NEXT_PUBLIC_APP_URL`, `NEXT_PUBLIC_MARKETING_URL`, the host the call was sent to and `TRUSTED_ORIGINS`. A reverse proxy must pass on the original host (`Host` or `X-Forwarded-Host`).
+- An invitation that has expired is no longer accepted at signup, and resetting a password ends all sessions.
+- The start log shows migration output while it runs, and warns when `ENCRYPTION_KEY` is not 64 hex characters. Admin → Settings → Instance shows the same warning.
+- Images are also published under the name of the Git tag (`v1.2.3`), every published version gets a GitHub release with notes since the previous one, and an image only gets its tags after an upgrade from the previous release has been tested.
+- Prepaid balances, totals and entries on clients, projects, invoices and the overview are written "7.5 h" and "2 h 15 min", with a decimal comma in Danish. The time list, weekly timesheet and team day view keep "2:30". Exports, PDFs and emails are unchanged.
+- Lists share one filter control, the rare report actions sit in one menu, and the alerts at the top of the overview name each prepaid package once. A package with a low balance that expires within 14 days shows both facts in that one alert.
+- Phones: the most used controls are 44 px, fields no longer zoom, Tasks and the project page stay within the screen, and the settings menu opens from a button. Prepaid is in the bottom bar.
+- With auto-pause on, a timer left running is paused after 9 hours 30 minutes, also while a browser tab or app is open.
+
+### Removed
+
+- The unused API procedures `ai.parseText`, `ai.parseEmail`, `ai.categorize`, `ai.prioritize` and `ai.estimateTime`.
+
+### Fixed
+
+- Failed saves, deletions and copies that used to pass silently now show an error, and client, project, task, invoice and edit pages that could not load their data offer a retry.
+- Enterprise pages read and save in the organisation the user has selected, also for members of several organisations.
+- A person whose invitation has expired can be invited again without cancelling the old invitation first.
+- The AI integration page and `llms.txt` on timetrack.dk now say that claude.ai and ChatGPT can connect by signing in (OAuth, paid plan).
+- The privacy text on the AI settings page now states what is stored from emails and what is sent to the AI provider.
+- The seeded development logins work again.
+- Integration health is green again as soon as a refused login works, instead of after the next export or import.
+- Dinero: an existing contact is also found when its VAT number is stored with "DK".
+- Integration health shows Google, Outlook and iCloud calendars, and says "connect again" only when a login was refused, not when a short-lived token has expired.
+- Outgoing webhooks carry `X-Webhook-Delivery-Id`, the same for every attempt, so a receiver can recognise a repeated delivery.
+- Mail sync (IMAP): only new mails are downloaded on each run, one mail that fails no longer stops the others, and mails without a Message-ID are included. The settings page says which providers need an app password.
+- Google Calendar: push updates keep working after the daily renewal, and a user with several calendars is synced once instead of once per calendar.
+- Mail to task and support mail: if a mail cannot be handled, or its text cannot be fetched, the delivery is tried again instead of the mail being lost, and it gives exactly one task or ticket. A late delivery status no longer hides that a mail bounced.
+- Payment webhooks: an event is claimed before it is handled, so two simultaneous deliveries cannot create two desktop licences. A licence is issued only when the checkout is paid, and a checkout without an email is reported.
+- Prepaid packages from Alunta: a delivery that failed can be delivered again and gives exactly one package, and the list of recent webhooks in settings is no longer empty.
+- Rejected TimeWren payment events and late Alunta events are reported, and Stripe's TimeWren subscriptions are compared with ours once a day.
+- Dinero: two requests at the same time no longer make a working connection look expired, a short outage at Visma asks you to try again instead of connecting again, and e-conomic is still synced when Dinero fails.
+- e-conomic: all customers can be imported, and an existing customer with the same CVR number is used when an invoice is exported.
+- CVR lookup shows a closed company as closed, also when it falls back to cvrapi.dk.
+- Dinero: existing contacts are found by VAT number instead of being created again, imported clients get their email and VAT number, and contacts after the first 100 can be imported.
+- Billy and Dinero: if an export ends without an answer, the next attempt finds the draft from the first one instead of creating a second invoice.
+- Accounting integrations: an error from the provider is saved and shown with the provider's own message, a rate limit holds a request for at most 30 seconds, and customer details are no longer written to the server log.
+- A renewed prepaid package keeps "auto-deduct" and "hidden from portal", and recurring time templates follow to the new package.
+- `prepaid.deductHours` refuses a time entry that is already deducted instead of deducting it twice.
+- Editing a time entry while it is being invoiced can no longer leave the invoice line with other hours than the entry.
+- Money is rounded by one rule everywhere (half an øre up, per line and then summed), so the invoice page, previews, summaries and exports show the same amount. Single øre can differ from before.
+- Exports to Billy, Dinero and e-conomic use the invoice's own lines and currency, including fixed lines, discounts and edited hours.
+- Dinero and e-conomic invoices are marked as paid only when the accounting system says so. e-conomic draft numbers are kept apart from booked invoice numbers (migration 0191).
+- The invoice page shows the amount of the invoice line for each time entry, also after the price was edited.
+- Time rounding finds the whole minutes behind stored hours first, so 10 minutes rounded up to 10 minutes stay 10 minutes in reports and on invoices.
+- An e-conomic invoice is created and booked at most once, with the recipient and layout e-conomic requires.
+- Invoice emails and reminders show the total incl. VAT and the invoice's currency.
+- Invoices made through the API and MCP cover every eligible entry in the period, and a dry run shows the same total as the invoice.
+- Members restricted to certain clients see and change only those clients' invoices.
+- Prepaid cards settle overdraft against their own balance, carry the rest over at renewal, and keep their settings when renewed or duplicated.
+- The VAT overview includes overdue invoices and adds no VAT to reverse charge and export invoices.
+- A Google calendar stays connected through temporary errors.
+- The prepaid hours tab in the client portal asks the client to open the link again when their access has expired, instead of saying they have no access to prepaid hours. A package that is not active no longer shows a renew button that always failed.
+- Quick edits and desktop sync no longer leave an entry made with the timer with more hours than its time range. Editing the hours, or syncing from the desktop app, moves the start back; changing the time range to one that is too short is rejected with an explanation. Manual and imported entries, and entries with segments, are not affected.
+- Starting a timer on the web no longer replaces a paused timer whose time has not been saved. You are asked to save, continue or discard it, also when the pause was made on another device, and "Timer started" is only shown when a timer started. Where the timer bar is not shown, a message explains why nothing started. API: `timerSync.sync` accepts the optional `refusePaused` and `discardsSessionId`.
+- Stopping a timer on the web while the server does not answer no longer says that it was stopped from another device. The save dialog opens, and the time is saved once when the connection returns. If the server refuses the stop, the message says that nothing was saved and that the time is kept. Pressing stop again releases the first, unanswered stop instead of reporting another device.
+- `scripts/restore.sh` restores into a new database and swaps it in when the row counts match, so a rollback gives exactly the backup, also when the newer version added tables. A failed restore leaves the current database unchanged, and the replaced database is kept until you remove it.
+- `scripts/install.sh` installs published releases again: it uses the Git tag (`v1.2.3`) for the stack files and the image tag (`1.2.3`) in `.env`, and accepts both forms in `--version`.
+- `scripts/install.sh` stops before it writes anything when the server already has a TimeWren database for the same Compose project, and `COMPOSE_PROJECT_NAME` installs a second instance next to it. `--timeout` now covers the whole wait, and every failed start names the log to read.
+- Accessibility: dialogs can be used from the keyboard, controls have names, secondary text has more contrast, the skip link comes first and the browser tab names the page.
+- A page that fails to load its data shows an error with a retry button instead of an empty account.
+- A timer started on a device whose clock is more than two minutes ahead no longer starts in the future.
+
+### Security
+
+- The browser extension requires membership of an organisation: without one, calls that read or change the organisation's data return 403. Extension and device tokens are revoked when the user is removed from their last organisation.
+- A desktop device is signed out as soon as it is removed, or when the user is banned, and must sign in again.
+- A new client portal link or password ends the client's existing sessions, and a new session never outlasts its link.
+- Cost rates are no longer sent with prepaid hours usage or uninvoiced time. Colleagues' hourly rates and notes in prepaid hours usage require access to the whole team's time.
+- Error reports no longer contain query strings, or the tokens in portal, shared report, data export and password reset links. The budget alert, prepaid alert, unbilled reminder, weekly and monthly summary and data export jobs no longer print the values of a failed database query in the server log.
+- Webhooks and mail sync connect only to the address that was checked, the API reference loads its script with an integrity hash, and a banned account loses API, MCP and extension access at once, until the ban is lifted or expires.
+- Next.js is updated from 16.5.1 to 16.5.3.
+
+## [0.41.0] - 2026-12-22
+
+### Added
+
+- Jobs for tradespeople: a project can hold materials and expenses, mileage, photos and files, and job timesheets the customer signs through a portal link. Materials and mileage are invoiced together with time and included in the Billy, Dinero and e-conomic exports. Projects get a site address, and organisations an industry and a mileage rate. New landing page `/haandvaerker`. Migrations 0177-0184 only add tables and columns (#1502).
+- In-app subscriptions in the TimeTrack and TimeWren mobile apps are handled through RevenueCat, and existing store subscribers keep their subscription (#1496). Deleting an account also deletes the RevenueCat customer (#1501). Both need the new `REVENUECAT_<BRAND>_*` settings; without them the store steps are skipped.
+- New users can create their first client and log their first time entry on Home on day one, guided by a five-step checklist. Unconfirmed sign-ups get a working sign-in link and an earlier reminder (#1499).
+- timewren.com leads with TimeWren Cloud, a trial banner shows the days left, and deleting a workspace cancels its TimeWren subscription (#1498).
+- `/api/health` reports the running version.
+- MCP tools for the rest of the working day: pause, resume and switch the timer, delete a time entry, create and update projects and tasks, create, top up and forecast a klippekort, create draft invoices with your own lines, mark an invoice as paid, and report on or export a period.
+- MCP resources (`timetrack://overview/today`, `timetrack://overview/week`, `timetrack://clients/{id}`) and three ready-made prompts. Tool titles, resources and prompts are in Danish for Danish users.
+- Changes made by AI apps and API keys through MCP are logged and shown under Settings → Integrations → Connected AI apps and in the organization's audit log. Only the app, the tool and the number of rows are stored.
+- A step-by-step guide for connecting Claude, ChatGPT, Claude Code, Cursor, VS Code, Gemini CLI, the OpenAI API and n8n (`/integrations/mcp`).
+- Safe retries: an `Idempotency-Key` header on the REST creates and an `idempotencyKey` input on the MCP create tools return the first result instead of a duplicate.
+- MCP tool `create_time_entries`: log up to 50 entries in one call, with a preview and a result per row.
+- MCP tools `list_projects` and `find`: an assistant can look up the right project and client by name, also with a typo or a genitive, with the hourly rate that applies.
+- MCP tool `preview_invoice` (`invoices:read`): the lines and total the web app would invoice for a client, without creating anything. It also works for expired accounts and read-only roles.
+- MCP tools `timer_status`, `start_timer` and `stop_timer`, and `POST /api/v1/timer/stop`, which stops the timer and saves the time.
+- The OpenAPI document has an `operationId`, a description and the 429 and 500 answers on every operation, typed success bodies where they were missing, and `DELETE /prepaid-packages/{id}`.
+- `TRPC_LOG_FIRST_USE=1` logs the name of each API procedure once per process, to find unused ones. Off by default.
+- `checkout_started` and `checkout_completed` on TimeTrack, with plan and interval only, following the statistics choice on the app host.
+
+### Changed
+
+- `/api/health` answers 503 when the database lacks any migration from 0160 on that the running version was built with, so a rolling update keeps the previous version when a migration fails. Self-hosted instances with a failed migration now show as unhealthy; `HEALTH_SCHEMA_CHECK=off` turns the check off.
+- **Behaviour change:** the MCP tools `list_clients`, `list_time_entries` and `list_invoices` answer with compact rows; pass `detail: "full"` for every field as before. The default page is 200 clients or 100 invoices. `list_invoices` accepts only real statuses.
+- MCP errors are readable ("field: problem", in the user's language), `whoami` includes organization name, currency, time zone, language and today's date, read tools declare an `outputSchema`, and an entry saved without client or project says it is internal time.
+- **Behaviour change:** an API key stops working when its owner is no longer a member of the organization it was made for (403), instead of moving to another organization. On a multibrand instance, MCP now refuses keys and OAuth tokens on the other brand's host, as REST does.
+- **Behaviour change:** `POST /api/v1/invoices/{id}/send` and the MCP tool `send_invoice` send only draft invoices. To email an invoice again, pass `resend: true` (409 without it). All API and MCP sends count towards the limit of 60 an hour. The web app is unchanged.
+- The browser extension follows the same edit rules as the web app: submitted, approved and locked weeks can no longer be changed from it, and new hours on an approved entry need approval again.
+- Working-time rules: a break during the day no longer counts as a breach of the 11-hour rest rule. The rule now looks for one unbroken rest of 11 hours in the 24 hours from the start of work. A week with work on all 7 days also shows in the overview when some entries have no clock times, and an average of exactly 48 hours is not a breach.
+- Working-time rules set to "warn" or "block" now also apply to entries from the browser extension and to quick edits of hours and time range. Desktop sync and stopped timers always save and return a warning.
+- Audit log: every change or deletion of a time entry is logged with the values before and after, in the same transaction as the change. This now includes the weekly timesheet, the browser extension, desktop sync, quick edits, moves between projects, deleting a client or project, and break deductions at check-out.
+- Cookies: the attribution cookie is only set after marketing consent and is removed when consent is refused or withdrawn. The cookie page lists every cookie, describes Google's ad tag and has a button to change the choice.
+- The privacy, GDPR and trust pages show one shared list of sub-processors, and the texts about deletion and bookkeeping describe what happens: deleting an account that is alone in its organisation deletes everything at once. The delete-account section links to the export first.
+- Emails to an end customer (invoice, reminder, portal invitation, monthly status, prepaid) show the sender's company at the top and no longer Mahoje's company line, and replies go to the sender. Every HTML email also has a plain-text version, also through SMTP, and the four text-only emails use the shared layout.
+- Every email with an unsubscribe header also shows an unsubscribe link in the footer. Bulk email from the admin uses the shared layout, has a text version, carries the header and skips users who have unsubscribed.
+- Admin messages to Discord no longer contain names, email addresses or feedback text, only the event and a link to the admin page.
+- Emails: status words, warnings and confirmations keep readable colours in dark mode, key figures stack on narrow screens, personal emails have a heading, and TimeWren emails use TimeWren's green.
+- Deleting an account also removes the name and email address from the user's support tickets and feedback. The tickets stay, without the sender.
+- New API keys expire after one year and new client portal links after 180 days, unless you choose another date or no expiry. Generating a new portal link lets you choose the expiry too. Existing keys and links keep the expiry they have. The API key list shows when each key expires.
+- `/api/health` answers 503 when the database has not replied within 3 seconds, instead of hanging until the caller gives up. The reply has a new `checks.cron` (`ok` or `error`) that is `error` when no scheduled job has run in the last 15 minutes; it does not change the status code. `/api/health/watch` has the same 3-second limit, and the Helm chart's probes now wait 5 seconds (#1314).
+- Signup page: shows the chosen plan and what happens after signup, follows the host brand's colour, and shows the "or with email" divider only below another sign-in method.
+- Signups that start on timetrack.dk are counted in Umami when statistics are allowed there. A stored refusal, Do Not Track and Global Privacy Control still win. See `docs/telemetry.md`.
+- timetrack.dk on phones: signup button in the header, a shorter cookie banner that leaves the main button visible, and a shorter `/features` page.
+- Comparison pages on timetrack.dk: dated, sourced and rechecked, with an answer to when the other product fits better.
+- timewren.com: the same facts about the Free plan, trial and Cloud price on every page.
+
+### Fixed
+
+- The amount on a new invoice stays empty until you select time entries. Before, it was filled in with the total of all unbilled time, although none of it was added to the invoice. An amount you type yourself is kept, also when the list of time entries is reloaded. The total below the list is now labelled as unbilled time until you select entries, and the help page describes the new flow.
+- A paused timer stays paused when the save dialog is closed, also after "Stop at" in the idle dialog, and its entry ends at the pause, also when it was paused on another device, by the server or offline (#1535).
+
+### Fixed
+
+- MCP clients can connect with OAuth on the website's address (`https://timetrack.dk/api/v1/mcp`) as well as the app's. The metadata named the app's address on both, which clients reject.
+- Mail sync keeps running when the AI model fails while matching a sender to a client; the mail is handled without a match.
+- The AI log records the model that answered, the number of tokens and the organization, instead of a fixed model name.
+- An unknown `/api/v1` path answers with a JSON 404 instead of the HTML page.
+- Mail sync no longer drops ordinary mails that contain words like "system:" or "user:" in a sentence. A mail from an unknown sender that looks like an instruction to the AI now becomes a task without any AI processing, instead of being skipped.
+- AI matching of a sender to a client sends each client's company name and email domain under a short key, not the client's id and full address.
+- Timer: every stop now gets its own id from the server. A late confirm or cancel from one tab can no longer end or resume a stop made in another tab, the extension or the desktop app.
+- Inactivity and win-back mails count only time that can be invoiced: no prepaid, non-billable or example time.
+- The onboarding mail about tracked time without an invoice goes only to new users with at least one hour that can be invoiced. Users with only prepaid, non-billable or example time no longer get it, and may get the mail about prepaid cards instead.
+- Subscription actions that are not possible (no active subscription, the plan is already active, too few seats) answer with a normal error instead of a server error.
+- The link for managing a Google Play subscription opens the Android app the purchase was made in. When the app is not known, it opens Google Play's list of all your subscriptions (migration 0188).
+- API and MCP discovery documents use the brand and address of the site they are served from. timewren.com no longer advertises MCP OAuth, which it does not support yet; use an API key there.
+- The MCP server accepts API keys and OAuth tokens only on the site the account belongs to, as the REST API already did.
+- A payment notice from Billy or Dinero now marks the right invoice as paid when several users are connected to the same accounting account, or when the connected user belongs to more than one organisation. Before, the invoice could stay unpaid until the next sync.
+- Google Calendar events that were more than 90 days ahead when the calendar was connected now appear: the sync reads the whole time window again once a week.
+- Dialogs keep focus while you type; before, some lost everything after the first character.
+- The timer's dialogs (quick start, new template, add time, recent tasks) are always drawn above the page, and keep focus while the timer runs.
+- Calendar, week view: the hour labels line up with the grid, so a click beside 10:00 starts an entry at 10:00.
+- Calendar, week view: the weekday headers are dark in dark mode.
+- Signup links on timetrack.dk go straight to the app host and keep click ids and UTM values.
+- The pricing page on timetrack.dk mentions the Android app.
+
+### Security
+
+- The two-factor code is no longer stored in the email log.
+- API keys are revoked when a member leaves an organization, as they already were when an admin removes the member.
+- Error text is cleaned before it reaches the console, the cron run log or an error report: query values are removed and email addresses are masked.
+- The limit of 120 writes per minute per browser extension token now covers every change made with the token, including stopping a timer and editing or deleting time entries. Above the limit the API answers 429; try again later.
+
+## [0.40.2] - 2026-12-22
+
+### Changed
+
+- CI: the first-load JS budgets for the marketing front pages now follow the size measured after the catalog fix (production 265 KB gzip on timetrack.dk, 228 KB on timewren.com): 320 KB for TimeTrack, 280 KB for TimeWren and 90 KB per chunk, down from 420, 390 and 120 KB (#1293).
+
+### Fixed
+
+- The calendar's previous and next arrows have accessible names, and the shown day or week is announced when it changes (#1403).
+
+### Security
+
+- Extension and manual API tokens (those without a refresh token) expire after 90 days without use; every successful call extends them, and tokens from before this change count from their last use or creation. Settings → Integrations shows when each token expires. Every extension procedure, writes included, now accepts the token in `Authorization: Bearer`, the browser extension no longer puts it in the URL, and Sentry masks tokens that older clients still send in query strings (#1303).
+- The IMAP host of an email integration is checked when the connection is made, not only when it is saved, so a DNS change cannot point the mailbox sync at an internal address. The protocol range 192.0.0.0/24 is blocked as internal (#1304).
+
+## [0.40.1] - 2026-12-21
+
+### Added
+
+- Website: timetrack.dk pricing page: a full comparison of what each plan includes, built from the plan limits in code, and the chosen plan follows the signup (#1464).
+- Website: TimeWren on timewren.com: the European, open-source positioning on the front page ("The European alternative to Toggl, Clockify and Harvest"), structured data, share images and its own cookie page (#1467).
+- Website: TimeWren: use-case, feature and alternatives pages (Toggl, Clockify, Harvest, Kimai, solidtime) and `/european-alternative`, in English and German (#1473).
+- Website: TimeWren: nine more alternatives pages with Cloud trial links (#1481).
+- Website: TimeWren: a guide section with seven guides (#1474), and more guides on freelance billing, retainers, prepaid hours and GDPR (#1482).
+- Website: TimeWren: free calculators for work hours, hourly rate, hourly wage, overtime and billable hours, plus a timesheet template; TimeTrack and TimeWren share the calculation code (#1480).
+- Website: Umami events for GitHub clicks, install-command copies, docs searches and the source of a TimeWren signup (#1467).
+
+### Changed
+
+- Umami runs without cookie consent on timetrack.dk and timewren.com: it sets no cookies and stores no personal data. It still respects Do Not Track, Global Privacy Control and the statistics switch. Google Ads keeps Consent Mode denied until marketing consent (#1466).
+- Calculator pages answer the query in the search result and lead to signup; the signup records which calculator it came from (#1463).
+- Landing pages keep gclid and UTM parameters through to signup, and `cta_signup_click` carries the landing page and traffic source (#1465).
+- Error reports go to Mahope's self-hosted Fejlspor in the EU instead of Sentry (build secret `NEXT_PUBLIC_SENTRY_DSN`).
+
+### Removed
+
+- The last Plausible references in tests (#1479).
 
 ## [0.40.0] - 2026-12-18
 
@@ -63,6 +324,15 @@ Groups: `Breaking` (needs a `Migration` group in the same release), `Added`, `Ch
 
 ## [0.39.0] - 2026-12-01
 
+### Breaking
+
+- The REST API (`/api/v1`) and the MCP endpoint with an API key now follow the account's subscription and modules. Every call needs the Public API module (`public_api`) to be enabled for the key's organization, otherwise it returns `403` with `MODULE_DISABLED` (MCP: `403` for the whole request). Writes (`POST`, `PUT`, `PATCH`, `DELETE`, including mark-paid, invoice lines, webhooks and `from-time-entries` with `dryRun`) need an active subscription by the same rule as the app, otherwise they return `402` with `SUBSCRIPTION_REQUIRED` (MCP: write tools return `Subscription required`). Reads keep working after a trial or subscription has expired. Before, switching the module off only hid the API-keys page, and an expired account could still write through an API key wherever the underlying operation did not check the subscription itself, for example the timer (`POST`/`DELETE /timer`) and batch import (`POST /time-entries/batch`); those now return `402` too. Other writes used to fail with a `403 FORBIDDEN` and now return `402 SUBSCRIPTION_REQUIRED`. The OpenAPI document lists the new `402` and `403` responses.
+
+### Migration
+
+- If an API or MCP client gets `403` with `MODULE_DISABLED` after the upgrade, an owner or admin of the organization turns the Public API module on.
+- `402` with `SUBSCRIPTION_REQUIRED` means that the account has no active subscription. Clients that handled the earlier `403 FORBIDDEN` on writes should handle `402` too.
+
 ### Added
 
 - Activity types for every account, not only with the enterprise module: define recurring task types such as bookkeeping, payroll or VAT once under **Settings → Activity types** and pick one when tracking time for any client, on the timer (the top bar next to the project on wide screens, otherwise under "More", and the timer widget), the save dialog after stopping, the quick entry, the new entry page and the edit dialog. A neutral starter set is one click away, the last activity used on a project is preselected, and the time list shows, filters and groups by activity. A project can limit which activity types are allowed, and the server rejects one the project does not allow. Owners and admins manage the list; members pick from it. The public API accepts `activityTypeId` on `POST` and `PATCH /api/v1/time-entries`, and the MCP server has `list_activity_types` and `activityTypeId` on `create_time_entry` and `update_time_entry` (#1418).
@@ -75,7 +345,6 @@ Groups: `Breaking` (needs a `Migration` group in the same release), `Added`, `Ch
 ### Security
 
 - `minimatch` is updated to 11.0.10 for CVE-2026-140008 (quadratic-time pattern matching).
-- Behaviour change for API users: the REST API (`/api/v1`) and the MCP endpoint with an API key now follow the account's subscription and modules. Every call needs the Public API module (`public_api`) to be enabled for the key's organization, otherwise it returns `403` with `MODULE_DISABLED` (MCP: `403` for the whole request). Writes (`POST`, `PUT`, `PATCH`, `DELETE`, including mark-paid, invoice lines, webhooks and `from-time-entries` with `dryRun`) need an active subscription by the same rule as the app, otherwise they return `402` with `SUBSCRIPTION_REQUIRED` (MCP: write tools return `Subscription required`). Reads keep working after a trial or subscription has expired. Before, switching the module off only hid the API-keys page, and an expired account could still write through an API key wherever the underlying operation did not check the subscription itself, for example the timer (`POST`/`DELETE /timer`) and batch import (`POST /time-entries/batch`); those now return `402` too. Other writes used to fail with a `403 FORBIDDEN` and now return `402 SUBSCRIPTION_REQUIRED`. The OpenAPI document lists the new `402` and `403` responses.
 
 ## [0.38.0] - 2026-11-29
 
@@ -319,7 +588,6 @@ Groups: `Breaking` (needs a `Migration` group in the same release), `Added`, `Ch
 - Device login (`/api/ext/device/approve`, `/api/desktop/auth/approve`) sends the app reply to the scheme the client asks for with `redirect_uri` (`timetrack://` or `timewren://`), validated against the existing app-scheme allowlist. A missing or unknown value falls back to the instance brand, so TimeWren desktop and mobile can sign in to TimeWren Cloud and self-hosted instances; web URLs and other schemes are never used.
 - Cloud onboarding waits for the workspace subscription before opening dashboard pages. The core-flow browser test also verifies client creation for a regular user whose session has no active organization (#1037).
 - Cloud onboarding offers a retry when workspace access, subscription, or plan options cannot be loaded.
-
 
 - Initialize empty databases from versioned SQL, restore test-account flags from the audit log when a migration creates the flag column, and from the older metadata marker plus a latest audit entry when a database that recorded 0160 still has every flag at its default (saved flags are never lowered or rewritten, whichever migration command or versioned SQL runs), and run migrations in both database CI jobs (#1119).
 - Preserve Cloud editorial claims, article attribution, and social cards with runtime marketing URLs, and limit the Cloud agreement PDF to Cloud instances (#1017).

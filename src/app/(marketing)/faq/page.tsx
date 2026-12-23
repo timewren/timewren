@@ -17,6 +17,7 @@ export const metadata: Metadata = {
   description:
     "FAQ om TimeTrack: timeregistrering, tidsregistrering, fakturagrundlag, klippekort/prepaid og Billy/Dinero. Gratis at starte.",
   openGraph: {
+    images: ["/opengraph-image"],
     title: "FAQ",
     description:
       "FAQ om TimeTrack: timeregistrering, tidsregistrering, fakturagrundlag, klippekort/prepaid og Billy/Dinero. Gratis at starte.",

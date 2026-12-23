@@ -37,6 +37,7 @@ vi.mock("@/providers/trpc-provider", () => ({
           getStateWithVersion: { query: h.state },
           claimForStop: { mutate: h.claim },
           confirmStop: { mutate: h.confirm },
+          cancelStop: { mutate: vi.fn() },
           sync: { mutate: vi.fn() },
         },
         time: { create: { mutate: h.create } },

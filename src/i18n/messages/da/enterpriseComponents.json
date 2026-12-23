@@ -143,7 +143,7 @@
     "employee": "Medarbejder",
     "chooseEmployee": "Vælg medarbejder...",
     "role": "Rolle",
-    "roleHr": "HR / lønansvarlig (ser alt, godkender ikke)",
+    "roleHr": "HR / lønansvarlig (ser alt, kan registrere fravær, godkender ikke)",
     "employmentType": "Ansættelsestype",
     "hoursPerWeek": "Timer pr. uge",
     "workingDays": "Arbejdsdage",

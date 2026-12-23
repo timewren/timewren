@@ -84,7 +84,7 @@
     "password": "IMAP password",
     "hide": "Hide",
     "show": "Show",
-    "appPassword": "Use an app password if your email provider requires it.",
+    "appPassword": "Gmail and iCloud require an app password. Microsoft 365 and Outlook.com do not allow IMAP with a password; forward emails to your task address there instead.",
     "useSsl": "Use SSL/TLS",
     "testing": "Testing...",
     "testConnection": "Test connection",

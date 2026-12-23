@@ -84,7 +84,11 @@ function Actions({
             </span>
           )}
           {!play && !apk && featured ? (
-            <a className="btn btn-quiet" href={cloudSignupUrl()}>
+            <a
+              className="btn btn-quiet"
+              href={cloudSignupUrl()}
+              data-signup-location="download"
+            >
               {t("download.platforms.web.cloud")}
             </a>
           ) : null}
@@ -119,7 +123,11 @@ function Actions({
     case "web":
       return (
         <div className="actions">
-          <a className="btn" href={cloudSignupUrl()}>
+          <a
+            className="btn"
+            href={cloudSignupUrl()}
+            data-signup-location="download"
+          >
             {t("download.platforms.web.cloud")}
           </a>
           <a className="btn btn-quiet" href={sitePath("/self-hosting", locale)}>

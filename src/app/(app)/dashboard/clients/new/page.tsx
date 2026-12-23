@@ -8,6 +8,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
+import { ColorSwatches } from "@/components/clients/ColorSwatches";
 import {
   checkClientTaxId,
   isDanishClient,
@@ -353,26 +354,10 @@ export default function NewClientPage() {
                   onChange={(e) => setValue("color", e.target.value)}
                   className="h-10 w-14 cursor-pointer rounded-lg border border-gray-200 dark:border-gray-700"
                 />
-                <div className="flex gap-1.5">
-                  {[
-                    "#3b82f6",
-                    "#10b981",
-                    "#f59e0b",
-                    "#ef4444",
-                    "#8b5cf6",
-                    "#ec4899",
-                    "#06b6d4",
-                    "#84cc16",
-                  ].map((c) => (
-                    <button
-                      key={c}
-                      type="button"
-                      onClick={() => setValue("color", c)}
-                      className={`h-7 w-7 rounded-full border-2 transition-shadow hover:ring-2 hover:ring-gray-300 dark:hover:ring-gray-600 ${watch("color") === c ? "border-gray-900 dark:border-white scale-110" : "border-transparent"}`}
-                      style={{ backgroundColor: c }}
-                    />
-                  ))}
-                </div>
+                <ColorSwatches
+                  value={watch("color")}
+                  onChange={(color) => setValue("color", color)}
+                />
                 {watch("color") && (
                   <button
                     type="button"

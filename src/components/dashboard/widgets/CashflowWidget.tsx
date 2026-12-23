@@ -76,9 +76,7 @@ export function CashflowWidget() {
           <p className="text-sm text-gray-500 dark:text-gray-400">
             {t("empty")}
           </p>
-          <p className="text-xs text-gray-400 dark:text-gray-500 mt-1">
-            {t("emptyHint")}
-          </p>
+          <p className="text-xs text-tt-graa mt-1">{t("emptyHint")}</p>
         </div>
       </DashboardWidget>
     );
@@ -164,7 +162,7 @@ export function CashflowWidget() {
                           ? "text-red-600 dark:text-red-400"
                           : week.expectedAmount > 0
                             ? "text-gray-900 dark:text-white"
-                            : "text-gray-400 dark:text-gray-500"
+                            : "text-gray-500 dark:text-gray-400"
                       }`}
                     >
                       {week.expectedAmount > 0
@@ -173,7 +171,7 @@ export function CashflowWidget() {
                     </span>
                     {/* Expand indicator */}
                     {hasItems && (
-                      <span className="text-xs text-gray-400 dark:text-gray-500">
+                      <span className="text-xs text-tt-graa">
                         {isExpanded ? "▲" : "▼"}
                       </span>
                     )}
@@ -191,7 +189,7 @@ export function CashflowWidget() {
                         <span className="text-gray-700 dark:text-gray-300 truncate max-w-[160px]">
                           {inv.invoiceNumber}
                           {inv.confidence === "estimated" && (
-                            <span className="ml-1 text-gray-400 dark:text-gray-500">
+                            <span className="ml-1 text-tt-graa">
                               {t("estimated")}
                             </span>
                           )}

@@ -1,0 +1,20 @@
+{
+  "privacy": {
+    "hostingLabel": "Hosting:",
+    "hosting": "Hetzner. Databasen ligger i Nürnberg, Tyskland, og filer og backup i Helsinki, Finland (begge EU). Enkelte underleverandører, fx til mail, er amerikanske; de står med land og grundlag på <link>Tillid og data</link>.",
+    "errorMonitoringLabel": "Fejlovervågning:",
+    "errorMonitoring": "Fejlspor, Mahopes egen fejlsporing, som kører selvhostet hos Hetzner i EU (fejlspor.mahoje.dk): vi bruger den til at opdage og løse tekniske fejl. En fejlrapport indeholder fejlbesked, side og browser og højst et pseudonymt bruger-id, aldrig navne, e-mails, IP-adresser eller indhold fra dine registreringer. Søgetekst og links i adresser fjernes, før rapporten sendes.",
+    "errorReportsRetentionLabel": "Fejlrapporter (Fejlspor):",
+    "errorReportsRetention": "90 dage"
+  },
+  "gdpr": {
+    "errorMonitoringName": "Fejlspor (selvhostet)",
+    "errorMonitoringPurpose": "Fejlovervågning uden persondata",
+    "errorMonitoringLocation": "Mahope, Hetzner i EU"
+  },
+  "trust": {
+    "hetznerPurpose": "Server, database, filer og backup. Også TimeTracks egen mailserver, statistikserver og fejlsporing (Fejlspor).",
+    "usProcessorsTitle": "Nogle underleverandører er amerikanske",
+    "usProcessors": "Mail, annoncemåling og interne driftsbeskeder. De står alle nedenfor, med land og grundlag."
+  }
+}

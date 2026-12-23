@@ -92,14 +92,14 @@ export default function ResourcePlanPage() {
 
   const setCells = trpc.resourcePlan.setCells.useMutation({
     onSuccess: () => {
-      utils.resourcePlan.grid.invalidate();
+      void utils.resourcePlan.grid.invalidate();
       // Budget-baren på projektsiden viser planlagt fremover
-      utils.projects.getStats.invalidate();
+      void utils.projects.getStats.invalidate();
     },
     onError: (err) => {
       toast.error(err.message || t("saveFailed"));
       setResetKey((k) => k + 1);
-      utils.resourcePlan.grid.invalidate();
+      void utils.resourcePlan.grid.invalidate();
     },
   });
 

@@ -1,5 +1,7 @@
 import type { NextRequest } from "next/server";
+import { idempotentCreate } from "@/lib/api/idempotent-route";
 import {
+  type ApiContext,
   applyPaginationAndSort,
   authenticateApiKey,
   corsPreflightResponse,
@@ -63,7 +65,7 @@ export async function GET(request: NextRequest) {
       auth.context.rateLimit,
     );
   } catch (error) {
-    return handleTrpcError(error);
+    return handleTrpcError(error, "/api/v1/projects");
   }
 }
 
@@ -75,6 +77,19 @@ export async function POST(request: NextRequest) {
   const scopeErr = requireScope(auth.context, "projects", "write");
   if (scopeErr) return scopeErr;
 
+  return idempotentCreate(
+    request,
+    auth.context,
+    "api.projects.create",
+    () => createProject(request, auth),
+    (id) => auth.context.caller.projects.getById({ id }),
+  );
+}
+
+async function createProject(
+  request: NextRequest,
+  auth: { context: ApiContext },
+) {
   try {
     let body: unknown;
     try {
@@ -101,6 +116,8 @@ export async function POST(request: NextRequest) {
       startDate: b.startDate as string | undefined,
       endDate: b.endDate as string | undefined,
       urlPatterns: b.urlPatterns as string[] | undefined,
+      siteAddress:
+        typeof b.siteAddress === "string" ? b.siteAddress : undefined,
     });
 
     return withRateLimitHeaders(
@@ -108,7 +125,7 @@ export async function POST(request: NextRequest) {
       auth.context.rateLimit,
     );
   } catch (error) {
-    return handleTrpcError(error);
+    return handleTrpcError(error, "/api/v1/projects");
   }
 }
 

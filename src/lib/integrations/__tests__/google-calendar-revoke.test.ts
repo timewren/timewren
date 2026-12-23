@@ -67,8 +67,10 @@ afterEach(() => {
 function fakeTx(shared = 0, sharedAtRevoke = shared) {
   const order: string[] = [];
   const execute = vi.fn(async (query: SQL) => {
-    const { params } = dialect.sqlToQuery(query);
-    order.push(`lock ${params[0]}`);
+    const { sql, params } = dialect.sqlToQuery(query);
+    order.push(
+      sql.includes("lock_timeout") ? "limit lock wait" : `lock ${params[0]}`,
+    );
     return [];
   });
   const where = vi.fn(async (_condition: SQL) => {
@@ -146,6 +148,7 @@ describe("revokeGoogleCalendarGrants", () => {
     expect(order).toEqual([
       "lock google-calendar-account:sub-a",
       "count",
+      "limit lock wait",
       "lock google-calendar-account:sub-a",
       "count",
       "revoke",

@@ -70,10 +70,10 @@
       "disableFailed": "Automatische Berichte konnten nicht deaktiviert werden"
     },
     "taskUndo": {
-      "restored": "Aufgabe wiederhergestellt",
-      "restoreFailed": "Die Aufgabe konnte nicht wiederhergestellt werden",
+      "restored": "Aufgabe neu angelegt",
+      "restoreFailed": "Die Aufgabe konnte nicht neu angelegt werden",
       "deleted": "Aufgabe gelöscht",
-      "undo": "Rückgängig"
+      "undo": "Neu anlegen"
     },
     "timerSync": {
       "otherProject": "einem anderen Projekt",

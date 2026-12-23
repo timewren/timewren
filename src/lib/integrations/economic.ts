@@ -7,6 +7,7 @@
  * - Agreement Grant Token: Identifies the customer's agreement
  */
 
+import { createHash } from "node:crypto";
 import { syncT } from "@/i18n/sync-text";
 import { BaseIntegration, fetchWithTimeout } from "./base";
 
@@ -32,6 +33,10 @@ export interface EconomicCustomer {
   customerGroup: {
     customerGroupNumber: number;
   };
+  /** The layout chosen on the customer, if any. */
+  layout?: {
+    layoutNumber: number;
+  };
   balance?: number;
   contacts?: EconomicContact[];
 }
@@ -56,6 +61,17 @@ export interface EconomicInvoice {
   dueDate?: string;
   paymentTerms: {
     paymentTermsNumber: number;
+  };
+  /** Required on a draft: whom the invoice is made out to. */
+  recipient?: {
+    name: string;
+    address?: string;
+    zip?: string;
+    city?: string;
+    country?: string;
+    vatZone: {
+      vatZoneNumber: number;
+    };
   };
   layout?: {
     layoutNumber: number;
@@ -216,6 +232,18 @@ export class EconomicIntegration extends BaseIntegration {
     );
   }
 
+  /** All customers, page by page. */
+  async getAllCustomers(): Promise<EconomicCustomer[]> {
+    const pageSize = 1000;
+    const all: EconomicCustomer[] = [];
+    for (let page = 0; page < 50; page++) {
+      const { customers } = await this.getCustomers(pageSize, String(page));
+      all.push(...customers);
+      if (customers.length < pageSize) break;
+    }
+    return all;
+  }
+
   /**
    * Get a single customer by number
    */
@@ -231,12 +259,23 @@ export class EconomicIntegration extends BaseIntegration {
    * Find customer by CVR number
    */
   async findCustomerByCvr(cvrNumber: string): Promise<EconomicCustomer | null> {
-    const result = await this.getCustomers(1000);
+    const digits = cvrNumber.replace(/\D/g, "");
+    if (!digits) return null;
+    // Both fields are filterable, with or without the country code.
+    const filter = ["corporateIdentificationNumber", "vatNumber"]
+      .flatMap((field) => [`${field}$eq:${digits}`, `${field}$eq:DK${digits}`])
+      .join("$or:");
+    const customers = await this.fetchWithRetry(
+      `${this.baseUrl}/customers?pagesize=10&filter=${encodeURIComponent(filter)}`,
+      { headers: this.getHeaders() },
+      async (response) =>
+        ((await response.json()).collection ?? []) as EconomicCustomer[],
+    );
     return (
-      result.customers.find(
-        (c) =>
-          c.corporateIdentificationNumber === cvrNumber ||
-          c.vatNumber === cvrNumber,
+      customers.find((c) =>
+        [c.corporateIdentificationNumber, c.vatNumber].some(
+          (value) => value?.replace(/\D/g, "") === digits,
+        ),
       ) || null
     );
   }
@@ -279,17 +318,26 @@ export class EconomicIntegration extends BaseIntegration {
   // ===== INVOICES =====
 
   /**
-   * Create a draft invoice in e-conomic
+   * Create a draft invoice in e-conomic. The same invoice with the same
+   * content gets the first answer again for an hour (e-conomic's idempotency
+   * tokens) instead of a second draft.
    */
   async createDraftInvoice(
+    invoiceId: string,
     invoice: Partial<EconomicInvoice>,
   ): Promise<EconomicInvoice> {
+    const body = JSON.stringify(invoice);
     return this.fetchWithRetry(
       `${this.baseUrl}/invoices/drafts`,
       {
         method: "POST",
-        headers: this.getHeaders(),
-        body: JSON.stringify(invoice),
+        headers: {
+          ...this.getHeaders(),
+          "Idempotency-Key": createHash("sha256")
+            .update(`draft:${invoiceId}:${body}`)
+            .digest("hex"),
+        },
+        body,
       },
       async (response) => response.json(),
     );
@@ -321,14 +369,22 @@ export class EconomicIntegration extends BaseIntegration {
   }
 
   /**
-   * Book a draft invoice (finalize it)
+   * Book a draft invoice (finalize it), at most once per draft
    */
-  async bookDraftInvoice(draftInvoiceNumber: number): Promise<EconomicInvoice> {
+  async bookDraftInvoice(
+    invoiceId: string,
+    draftInvoiceNumber: number,
+  ): Promise<EconomicInvoice> {
     return this.fetchWithRetry(
       `${this.baseUrl}/invoices/booked`,
       {
         method: "POST",
-        headers: this.getHeaders(),
+        headers: {
+          ...this.getHeaders(),
+          "Idempotency-Key": createHash("sha256")
+            .update(`book:${invoiceId}:${draftInvoiceNumber}`)
+            .digest("hex"),
+        },
         body: JSON.stringify({
           draftInvoice: {
             draftInvoiceNumber,
@@ -367,16 +423,22 @@ export class EconomicIntegration extends BaseIntegration {
   }
 
   /**
-   * Get invoice status (for syncing payment status)
+   * Booked invoices whose reference is exactly the given text
    */
-  async getInvoiceStatus(
-    bookedInvoiceNumber: number,
-  ): Promise<{ remainder: number; isPaid: boolean }> {
-    const invoice = await this.getBookedInvoice(bookedInvoiceNumber);
-    return {
-      remainder: invoice.remainder || 0,
-      isPaid: (invoice.remainder || 0) === 0,
-    };
+  async findBookedInvoicesByReference(
+    reference: string,
+  ): Promise<EconomicInvoice[]> {
+    // e-conomic's filter syntax escapes its special characters with "$"
+    const value = reference.replace(/[$()*,[\]]/g, "$$$&");
+    const filter = encodeURIComponent(`references.other$eq:${value}`);
+    return this.fetchWithRetry(
+      `${this.baseUrl}/invoices/booked?pagesize=20&filter=${filter}`,
+      { headers: this.getHeaders() },
+      async (response) => {
+        const data = await response.json();
+        return data.collection || [];
+      },
+    );
   }
 
   /**
@@ -510,7 +572,7 @@ export class EconomicIntegration extends BaseIntegration {
     );
   }
 
-  private getHeaders(): HeadersInit {
+  private getHeaders(): Record<string, string> {
     return {
       "X-AppSecretToken": this.appSecretToken,
       "X-AgreementGrantToken": this.agreementGrantToken,
@@ -562,26 +624,4 @@ export function convertToEconomicCustomer(
       vatZoneNumber: options.vatZoneNumber || 1, // 1 is typically "Domestic"
     },
   };
-}
-
-/**
- * Helper function to create invoice lines from time entries
- */
-export function createInvoiceLinesFromTimeEntries(
-  entries: Array<{
-    description?: string | null;
-    hours: string;
-    billableRate?: string | null;
-  }>,
-  productNumber?: string,
-): EconomicInvoiceLine[] {
-  return entries.map((entry, index) => ({
-    lineNumber: index + 1,
-    description:
-      entry.description ||
-      syncT("integrations.economic.consultingHours", { hours: entry.hours }),
-    quantity: Number.parseFloat(entry.hours),
-    unitNetPrice: Number.parseFloat(entry.billableRate || "0"),
-    product: productNumber ? { productNumber } : undefined,
-  }));
 }

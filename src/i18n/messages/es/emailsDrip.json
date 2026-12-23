@@ -113,7 +113,10 @@
     "createClientNote": ": si todavía no has creado ninguno",
     "writeMe": "Escríbeme",
     "writeMeNote": ": respondo yo mismo",
-    "missing": "¿Te falta algo en TimeTrack? Escríbeme y cuéntame qué. Me ayuda a mejorarlo."
+    "missing": "¿Te falta algo en TimeTrack? Escríbeme y cuéntame qué. Me ayuda a mejorarlo.",
+    "bookingSubject": "¿Te ayudo a empezar, {name}?",
+    "bookingIntro": "Hace unos días que no registras tiempo, así que quería preguntarte si te vendría bien una mano para empezar. Puedes reservar 15 minutos conmigo.",
+    "bookingButton": "Reservar 15 minutos"
   },
   "winBack30": {
     "preview": "Ha pasado un tiempo, {name}",

@@ -32,9 +32,13 @@ function failedSyncError(message: string) {
   return sql<string>`CASE WHEN ${calendarConnections.syncEnabled} = false AND ${calendarConnections.syncError} IS NOT NULL THEN ${calendarConnections.syncError} ELSE ${message} END`;
 }
 
+/** No new sync is started after this; the next run takes the rest. */
+const TIME_LIMIT_MS = 4 * 60 * 1000;
+
 /**
  * Cron job to automatically sync Google, Outlook and iCloud calendars
- * Implements exponential backoff for persistent failures
+ * Implements exponential backoff for persistent failures. Takes the
+ * connections that have waited longest first and stops after TIME_LIMIT_MS.
  *
  * Schedule: Every 15 minutes (configured externally)
  */
@@ -53,8 +57,9 @@ export const GET = withCronLogging("calendar-sync", async (_request) => {
 
   // Filter connections based on multiple criteria
   const connectionsToSync = connections.filter((conn) => {
-    // iCloud-kalendere synkes via forælder-forbindelsen (den bærer login)
-    if (conn.provider === "apple" && conn.parentConnectionId) {
+    // Underkalendere (Google og iCloud) synkes med forælder-forbindelsen, der
+    // bærer login; et kald pr. underkalender synkede dem alle hver gang.
+    if (conn.parentConnectionId) {
       return false;
     }
     // Skip if in backoff period
@@ -67,6 +72,9 @@ export const GET = withCronLogging("calendar-sync", async (_request) => {
     }
     return true;
   });
+  const waitingSince = (conn: (typeof connections)[number]) =>
+    conn.lastSynced ? new Date(conn.lastSynced).getTime() : 0;
+  connectionsToSync.sort((a, b) => waitingSince(a) - waitingSince(b));
 
   const inBackoff = connections.filter(
     (conn) => conn.syncDisabledUntil && new Date(conn.syncDisabledUntil) > now,
@@ -82,7 +90,15 @@ export const GET = withCronLogging("calendar-sync", async (_request) => {
   const details: { userId: string; synced: number; updated: number }[] = [];
 
   // Process each connection
-  for (const connection of connectionsToSync) {
+  let remaining = 0;
+  for (const [index, connection] of connectionsToSync.entries()) {
+    if (Date.now() - now.getTime() >= TIME_LIMIT_MS) {
+      remaining = connectionsToSync.length - index;
+      console.warn(
+        `[Calendar Sync] Time limit reached, ${remaining} connections left for the next run`,
+      );
+      break;
+    }
     try {
       console.warn(`[Calendar Sync] Syncing for user ${connection.userId}...`);
 
@@ -186,12 +202,13 @@ export const GET = withCronLogging("calendar-sync", async (_request) => {
   );
 
   return {
-    itemsProcessed: connectionsToSync.length,
+    itemsProcessed: connectionsToSync.length - remaining,
     itemsSucceeded: succeeded,
     itemsFailed: failed,
     metadata: {
       totalConnections: connections.length,
       inBackoff,
+      remaining,
       skipped: connections.length - connectionsToSync.length - inBackoff,
       errors: errors.length > 0 ? errors : undefined,
       details: details.length > 0 ? details : undefined,

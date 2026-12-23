@@ -29,7 +29,7 @@ export async function GET(
     });
     return withRateLimitHeaders(successResponse(lines), auth.context.rateLimit);
   } catch (error) {
-    return handleTrpcError(error);
+    return handleTrpcError(error, "/api/v1/invoices/[id]/lines");
   }
 }
 
@@ -62,7 +62,7 @@ export async function POST(
       description: b.description as string,
       quantity: b.quantity as string | undefined,
       unitPrice: b.unitPrice as string,
-      amount: b.amount as string,
+      amount: b.amount as string | undefined,
       timeEntryId: b.timeEntryId as string | undefined,
       sortOrder: b.sortOrder as number | undefined,
     });
@@ -72,7 +72,7 @@ export async function POST(
       auth.context.rateLimit,
     );
   } catch (error) {
-    return handleTrpcError(error);
+    return handleTrpcError(error, "/api/v1/invoices/[id]/lines");
   }
 }
 

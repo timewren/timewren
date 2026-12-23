@@ -324,9 +324,7 @@ function WorkSettingsSection({
               placeholder="37"
               className={inputClass}
             />
-            <p className="mt-1 text-xs text-gray-400 dark:text-gray-500">
-              {t("work.weeklyHelp")}
-            </p>
+            <p className="mt-1 text-xs text-tt-graa">{t("work.weeklyHelp")}</p>
           </div>
           <div>
             <label className={labelClass} htmlFor="work-daily-norm">
@@ -347,7 +345,7 @@ function WorkSettingsSection({
               }
               className={inputClass}
             />
-            <p className="mt-1 text-xs text-gray-400 dark:text-gray-500">
+            <p className="mt-1 text-xs text-tt-graa">
               {dailyPreview && weeklyPreview && !Number.isNaN(dailyPreview)
                 ? t("work.dailyHelpExample", {
                     value: formatDecimal(
@@ -408,9 +406,7 @@ function WorkSettingsSection({
           </div>
         </fieldset>
 
-        <p className="text-xs text-gray-400 dark:text-gray-500">
-          {t("work.footnote")}
-        </p>
+        <p className="text-xs text-tt-graa">{t("work.footnote")}</p>
 
         <div>
           <Button onClick={save} disabled={mutation.isPending}>
@@ -516,9 +512,7 @@ function TimesheetRulesSection({
               placeholder="24"
               className={inputClass}
             />
-            <p className="mt-1 text-xs text-gray-400 dark:text-gray-500">
-              {t("rules.maxHelp")}
-            </p>
+            <p className="mt-1 text-xs text-tt-graa">{t("rules.maxHelp")}</p>
           </div>
           <div>
             <label className={labelClass} htmlFor="ts-lock-weeks">
@@ -535,9 +529,7 @@ function TimesheetRulesSection({
               placeholder={t("rules.noLockPlaceholder")}
               className={inputClass}
             />
-            <p className="mt-1 text-xs text-gray-400 dark:text-gray-500">
-              {t("rules.lockHelp")}
-            </p>
+            <p className="mt-1 text-xs text-tt-graa">{t("rules.lockHelp")}</p>
           </div>
           <div>
             <label className={labelClass} htmlFor="ts-auto-lock">
@@ -556,7 +548,7 @@ function TimesheetRulesSection({
                 </option>
               ))}
             </select>
-            <p className="mt-1 text-xs text-gray-400 dark:text-gray-500">
+            <p className="mt-1 text-xs text-tt-graa">
               {t("rules.autoLockHelp")}
             </p>
           </div>
@@ -571,7 +563,7 @@ function TimesheetRulesSection({
           />
           <span>
             {t("rules.warnOverNorm")}
-            <span className="block text-xs text-gray-400 dark:text-gray-500">
+            <span className="block text-xs text-tt-graa">
               {t("rules.warnOverNormHelp")}
             </span>
           </span>
@@ -585,7 +577,7 @@ function TimesheetRulesSection({
           />
           <span>
             {t("rules.blockEmpty")}
-            <span className="block text-xs text-gray-400 dark:text-gray-500">
+            <span className="block text-xs text-tt-graa">
               {t("rules.blockEmptyHelp")}
             </span>
           </span>
@@ -677,9 +669,7 @@ function AbsenceTypeFields({
             </option>
           ))}
         </select>
-        <p className="mt-1 text-xs text-gray-400 dark:text-gray-500">
-          {t("categoryHelp")}
-        </p>
+        <p className="mt-1 text-xs text-tt-graa">{t("categoryHelp")}</p>
       </div>
       <div>
         <label className={labelClass} htmlFor={`${idPrefix}-cap`}>
@@ -1103,7 +1093,7 @@ function ActivityTypesSection() {
               <span className="min-w-32 flex-1 text-sm text-gray-900 dark:text-gray-100">
                 {ty.name}
                 {ty.isDefault && (
-                  <span className="ml-2 text-[10px] text-gray-400">
+                  <span className="ml-2 text-[10px] text-tt-graa">
                     {t("default")}
                   </span>
                 )}
@@ -1364,7 +1354,7 @@ function VacationSettingsSection({
                 );
               })}
             </select>
-            <p className="mt-1 text-xs text-gray-400 dark:text-gray-500">
+            <p className="mt-1 text-xs text-tt-graa">
               {t("balanceKept", { range: previewLabel })}
             </p>
           </div>
@@ -1383,11 +1373,9 @@ function VacationSettingsSection({
               <option value="upfront">{t("upfront")}</option>
               <option value="monthly">{t("monthly")}</option>
             </select>
-            <p className="mt-1 text-xs text-gray-400 dark:text-gray-500">
-              {t("monthlyHelp")}
-            </p>
+            <p className="mt-1 text-xs text-tt-graa">{t("monthlyHelp")}</p>
             {mode === "monthly" && org?.vacationAccrualMode !== "monthly" && (
-              <p className="mt-1 text-xs text-amber-600 dark:text-amber-400">
+              <p className="mt-1 text-xs text-amber-700 dark:text-amber-400">
                 {t("switchWarning")}
               </p>
             )}
@@ -1407,9 +1395,7 @@ function VacationSettingsSection({
               placeholder="5"
               className={inputClass}
             />
-            <p className="mt-1 text-xs text-gray-400 dark:text-gray-500">
-              {t("carryOverHelp")}
-            </p>
+            <p className="mt-1 text-xs text-tt-graa">{t("carryOverHelp")}</p>
           </div>
           <label className="flex items-start gap-2 text-sm text-gray-700 dark:text-gray-300">
             <input
@@ -1420,7 +1406,7 @@ function VacationSettingsSection({
             />
             <span>
               {t("payOut")}
-              <span className="block text-xs text-gray-400 dark:text-gray-500">
+              <span className="block text-xs text-tt-graa">
                 {t("payOutHelp")}
               </span>
             </span>
@@ -1525,9 +1511,7 @@ function EnterpriseSettingsContent() {
                 placeholder={t("overtimePlaceholder")}
                 className={inputClass}
               />
-              <p className="mt-1 text-xs text-gray-400 dark:text-gray-500">
-                {t("overtimeHelp")}
-              </p>
+              <p className="mt-1 text-xs text-tt-graa">{t("overtimeHelp")}</p>
             </div>
             <div className="max-w-[260px]">
               <label className={labelClass} htmlFor="vacation-overdraft">
@@ -1542,9 +1526,7 @@ function EnterpriseSettingsContent() {
                 placeholder="0"
                 className={inputClass}
               />
-              <p className="mt-1 text-xs text-gray-400 dark:text-gray-500">
-                {t("overdraftHelp")}
-              </p>
+              <p className="mt-1 text-xs text-tt-graa">{t("overdraftHelp")}</p>
             </div>
             <div>
               <Button

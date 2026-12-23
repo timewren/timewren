@@ -265,14 +265,24 @@ export function ProjectSelect({
     }
   };
 
+  const triggerLabel = selectedProject
+    ? isSingleClient
+      ? selectedProject.name
+      : selectedProject.client?.name
+        ? `${selectedProject.client.name}: ${selectedProject.name}`
+        : selectedProject.name
+    : (placeholder ?? tUi("project.placeholder"));
+
   return (
-    <div ref={containerRef} className={`relative ${className}`} id={id}>
+    <div ref={containerRef} className={`relative ${className}`}>
       <button
+        id={id}
         type="button"
         role="combobox"
         aria-expanded={open}
         aria-haspopup="listbox"
         aria-controls={open ? listboxId : undefined}
+        aria-label={tUi("project.fieldValue", { value: triggerLabel })}
         onClick={() => !disabled && setOpen(!open)}
         onKeyDown={(e) => {
           if (e.key === "ArrowDown" && !open && !disabled) {
@@ -281,18 +291,10 @@ export function ProjectSelect({
           }
         }}
         disabled={disabled}
-        className="flex w-full items-center justify-between rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 px-3 py-1.5 text-left text-sm text-gray-900 dark:text-white focus:border-brand-500 focus:outline-none disabled:opacity-50"
+        className="flex w-full items-center justify-between rounded-md max-sm:min-h-11 border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 px-3 py-1.5 text-left text-sm text-gray-900 dark:text-white focus:border-brand-500 focus:outline-none disabled:opacity-50"
       >
-        <span
-          className={`truncate ${!selectedProject ? "text-gray-400 dark:text-gray-500" : ""}`}
-        >
-          {selectedProject
-            ? isSingleClient
-              ? selectedProject.name
-              : selectedProject.client?.name
-                ? `${selectedProject.client.name}: ${selectedProject.name}`
-                : selectedProject.name
-            : (placeholder ?? tUi("project.placeholder"))}
+        <span className={`truncate ${!selectedProject ? "text-tt-graa" : ""}`}>
+          {triggerLabel}
         </span>
         <ChevronsUpDown className="ml-2 h-3.5 w-3.5 shrink-0 text-gray-400" />
       </button>
@@ -314,6 +316,7 @@ export function ProjectSelect({
                 highlight >= 0 ? `${listboxId}-opt-${highlight}` : undefined
               }
               placeholder={tUi("project.searchPlaceholder")}
+              aria-label={tUi("project.searchPlaceholder")}
               className="w-full bg-transparent px-2 py-2 text-sm text-gray-900 dark:text-white placeholder-gray-400 focus:outline-none"
               // biome-ignore lint/a11y/noAutofocus: search should focus on open
               autoFocus
@@ -322,7 +325,8 @@ export function ProjectSelect({
               <button
                 type="button"
                 onClick={() => setSearch("")}
-                className="p-0.5 text-gray-400 hover:text-gray-600"
+                aria-label={tUi("clearSearch")}
+                className="p-0.5 text-tt-graa hover:text-gray-600"
               >
                 <X className="h-3 w-3" />
               </button>
@@ -344,7 +348,7 @@ export function ProjectSelect({
                 type="button"
                 onClick={() => select(null)}
                 onMouseEnter={() => setHighlight(0)}
-                className={`flex w-full items-center justify-between rounded-md px-3 py-1.5 text-sm text-gray-500 dark:text-gray-400 ${
+                className={`flex w-full items-center justify-between rounded-md px-3 py-1.5 max-sm:min-h-11 text-sm text-gray-500 dark:text-gray-400 ${
                   highlight === 0 ? "bg-brand-50 dark:bg-gray-700" : ""
                 }`}
               >
@@ -358,7 +362,7 @@ export function ProjectSelect({
             {/* Recent section */}
             {recentProjects.length > 0 && !search && (
               <>
-                <p className="px-3 pt-2 pb-1 text-[10px] font-semibold text-gray-400">
+                <p className="px-3 pt-2 pb-1 text-[10px] font-semibold text-tt-graa">
                   {tUi("project.recent")}
                 </p>
                 {recentProjects.slice(0, 5).map((p) => {
@@ -427,7 +431,7 @@ export function ProjectSelect({
               <>
                 {grouped.groups.map(([cId, group]) => (
                   <div key={cId}>
-                    <p className="px-3 pt-2 pb-1 text-[10px] font-semibold text-gray-400">
+                    <p className="px-3 pt-2 pb-1 text-[10px] font-semibold text-tt-graa">
                       {group.clientName}
                     </p>
                     {group.projects.map((p) => {
@@ -450,7 +454,7 @@ export function ProjectSelect({
                 ))}
                 {grouped.noClient.length > 0 && (
                   <div>
-                    <p className="px-3 pt-2 pb-1 text-[10px] font-semibold text-gray-400">
+                    <p className="px-3 pt-2 pb-1 text-[10px] font-semibold text-tt-graa">
                       {tUi("project.noClient")}
                     </p>
                     {grouped.noClient.map((p) => {
@@ -508,7 +512,7 @@ function ProjectOption({
       aria-selected={isSelected}
       onClick={onSelect}
       onMouseEnter={() => onHover(index)}
-      className={`flex w-full items-center justify-between rounded-md px-3 py-1.5 text-sm ${
+      className={`flex w-full items-center justify-between rounded-md px-3 py-1.5 max-sm:min-h-11 text-sm ${
         highlighted ? "bg-brand-50 dark:bg-gray-700" : ""
       } ${
         isSelected
@@ -519,7 +523,7 @@ function ProjectOption({
       <span className="truncate">
         {project.name}
         {showClient && project.client && (
-          <span className="ml-1.5 text-xs text-gray-400">
+          <span className="ml-1.5 text-xs text-tt-graa">
             {project.client.name}
           </span>
         )}

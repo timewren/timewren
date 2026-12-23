@@ -31,7 +31,7 @@ function StoreSubscriptionWarning() {
         className="mt-3 mb-0"
         variant="outline"
         label={translate('billing.manage')}
-        onPress={() => void openSubscriptionStore(source, current?.productId ?? null)}
+        onPress={() => void openSubscriptionStore(source)}
         testID="delete-account-manage-subscription"
       />
     </Card>

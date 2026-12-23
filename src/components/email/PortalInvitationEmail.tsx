@@ -43,6 +43,8 @@ export function PortalInvitationEmail({
       locale={locale}
       preview={t("portalInvite.preview", { sender: senderName })}
       kicker={t("portalInvite.kicker")}
+      audience="kunde"
+      brandName={senderName}
       heading={t("portalInvite.heading")}
       footerNote={t("portalInvite.footerNote", {
         sender: senderName,

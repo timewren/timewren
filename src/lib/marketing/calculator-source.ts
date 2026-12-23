@@ -1,4 +1,15 @@
+export const timewrenTools = [
+  "work-hours",
+  "hourly-rate",
+  "hourly-wage",
+  "overtime",
+  "billable-hours",
+  "timesheet-template",
+] as const;
+export type Tool = (typeof timewrenTools)[number];
+
 const calculators = [
+  ...timewrenTools,
   "arbejdstimer-beregner",
   "arbejdstimer-pr-maaned",
   "minutter-til-timer",

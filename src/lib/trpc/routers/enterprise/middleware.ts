@@ -170,36 +170,15 @@ export async function ensureEnterpriseEmployeeProfile(
  * organizationProcedure — base procedure for all enterprise endpoints.
  *
  * 1. Extends protectedProcedure (user is already authenticated).
- * 2. Resolves the user's active organization from the session or DB.
+ * 2. Uses the active organization isAuthed resolved (ctx.orgId).
  * 3. Verifies the user has an employeeProfile in that org.
  * 4. Injects ctx.orgId, ctx.orgRole, ctx.employeeProfileId.
  */
 export const organizationProcedure = protectedProcedure.use(
   async ({ next, ctx }) => {
-    let orgId: string | null = null;
-    let orgRole: OrgRole | null = null;
-
-    // Try session first (Better-Auth organization plugin stores activeOrganizationId)
-    const sessionData = ctx.session as Record<string, unknown>;
-    if (
-      sessionData.activeOrganizationId &&
-      typeof sessionData.activeOrganizationId === "string"
-    ) {
-      orgId = sessionData.activeOrganizationId;
-    }
-
-    // Fallback: find user's membership from DB
-    if (!orgId) {
-      const membership = await ctx.db.query.members.findFirst({
-        where: eq(members.userId, ctx.session.user.id),
-        orderBy: (members, { desc }) => [desc(members.createdAt)],
-      });
-      if (membership) {
-        orgId = membership.organizationId;
-        orgRole = membership.role as OrgRole;
-      }
-    }
-
+    // The organisation isAuthed resolved and verified. Never pick one here: a
+    // user can be a member of several organisations.
+    const orgId = ctx.orgId;
     if (!orgId) {
       throw new TRPCError({
         code: "FORBIDDEN",
@@ -207,22 +186,19 @@ export const organizationProcedure = protectedProcedure.use(
       });
     }
 
-    // Verify membership and resolve role if not already done
-    if (!orgRole) {
-      const membership = await ctx.db.query.members.findFirst({
-        where: and(
-          eq(members.userId, ctx.session.user.id),
-          eq(members.organizationId, orgId),
-        ),
+    const membership = await ctx.db.query.members.findFirst({
+      where: and(
+        eq(members.userId, ctx.session.user.id),
+        eq(members.organizationId, orgId),
+      ),
+    });
+    if (!membership) {
+      throw new TRPCError({
+        code: "FORBIDDEN",
+        message: await tr("serverErrors", "common.notOrgMember"),
       });
-      if (!membership) {
-        throw new TRPCError({
-          code: "FORBIDDEN",
-          message: await tr("serverErrors", "common.notOrgMember"),
-        });
-      }
-      orgRole = membership.role as OrgRole;
     }
+    let orgRole = membership.role as OrgRole;
 
     // Lazy-create a default profile for org owners/admins whose org was
     // created via Better-Auth's org plugin (which doesn't run our

@@ -1,11 +1,12 @@
 import { FileText, Receipt, Zap } from "lucide-react";
 import type { Metadata } from "next";
-import Link from "next/link";
 import { QuickSignupForm } from "@/components/forms/QuickSignupForm";
+import { CampaignLink } from "@/components/marketing/CampaignLink";
 import { FakturaSkabelon } from "@/components/marketing/FakturaSkabelon";
 import { SEOPageLayout } from "@/components/marketing/SEOPageLayout";
 import { ToolLeadCapture } from "@/components/marketing/ToolLeadCapture";
 import { ToolUsageTracker } from "@/components/marketing/ToolUsageTracker";
+import { appLinkHref } from "@/lib/config";
 import { PAID_FROM_LINE } from "@/lib/marketing/pricing-copy";
 
 export const metadata: Metadata = {
@@ -14,6 +15,7 @@ export const metadata: Metadata = {
     "Lav en faktura gratis i browseren: udfyld firmaoplysninger og linjer med timer og pris, så regnes momsen ud. Gem som PDF eller print. Uden login.",
   alternates: { canonical: "/faktura-skabelon" },
   openGraph: {
+    images: ["/opengraph-image"],
     title: "Lav en faktura gratis: dansk faktura-skabelon som PDF | TimeTrack",
     description:
       "Gratis faktura-skabelon til freelancere. Udfyld, print eller gem som PDF. Dansk layout med automatisk momsberegning.",
@@ -97,9 +99,13 @@ export default function FakturaSkabelonPage() {
       answer: (
         <p>
           Med{" "}
-          <Link className="underline" href="/register">
+          <CampaignLink
+            data-signup-location="tool_text"
+            className="underline"
+            href={appLinkHref("/register")}
+          >
             TimeTrack
-          </Link>{" "}
+          </CampaignLink>{" "}
           kan du tracke timer pr. kunde og projekt og lave fakturaer direkte fra
           dine timeregistreringer. Gratis at starte.
         </p>

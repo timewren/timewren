@@ -3,8 +3,9 @@
 import { LayoutDashboard } from "lucide-react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { DemoDataBanner } from "@/components/dashboard/DemoDataBanner";
+import { FirstLoadHold } from "@/components/dashboard/FirstLoadHold";
 import { TrialActivationBanner } from "@/components/dashboard/TrialActivationBanner";
 import { HomePrompt } from "@/components/home/HomePrompt";
 import { HomeQuickStart } from "@/components/home/HomeQuickStart";
@@ -12,12 +13,26 @@ import { HomeSignals } from "@/components/home/HomeSignals";
 import { HomeToday } from "@/components/home/HomeToday";
 import { HomeWelcome, WELCOME_BANNER_KEY } from "@/components/home/HomeWelcome";
 import { greetingKey } from "@/components/home/home-logic";
+import { StartTimerFromLink } from "@/components/home/StartTimerFromLink";
 import { useEnterpriseLandingRedirect } from "@/hooks/useEnterpriseLandingRedirect";
 import { useModules } from "@/hooks/useModules";
 import { useOrgRole } from "@/hooks/useOrgRole";
 import { useSession } from "@/lib/auth-client";
 import { welcomeCardState } from "@/lib/onboarding/activation";
 import { trpc } from "@/providers/trpc-provider";
+
+/** Det, der afgør hvad der står over promptfeltet, og hvor meget det fylder. */
+const FIRST_LOAD_QUERIES = [
+  "coverage.getSummary",
+  "dashboard.homeToday",
+  "onboarding.activationStatus",
+  "onboarding.demoStatus",
+  "organization.getCurrent",
+  "prepaid.getLowBalance",
+  "subscription.getDetails",
+  "time.unbilledStats",
+  "user.getDismissedBanners",
+];
 
 /**
  * Hjem — landingssiden efter login. Den hurtigste vej til at få tid ind:
@@ -71,70 +86,77 @@ export default function HomePage() {
   const firstName = session?.user?.name?.split(" ")[0];
 
   return (
-    <div className="mx-auto max-w-5xl space-y-4">
-      <DemoDataBanner />
-      <TrialActivationBanner hideChecklist={!!welcome?.visible} />
+    <div className="mx-auto max-w-5xl">
+      <FirstLoadHold queries={FIRST_LOAD_QUERIES} className="space-y-4">
+        <Suspense fallback={null}>
+          <StartTimerFromLink showProjects={showProjects} />
+        </Suspense>
+        <DemoDataBanner />
+        <TrialActivationBanner hideChecklist={!!welcome?.visible} />
 
-      <header className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="text-xl font-semibold text-gray-900 dark:text-white">
-          {greeting
-            ? `${greeting}${firstName ? `, ${firstName}` : ""}`
-            : t("page.title")}
-        </h1>
-        <Link
-          href="/dashboard/overblik"
-          className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg px-3 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-800"
-          data-tour="hjem-overblik-link"
-        >
-          <LayoutDashboard className="h-4 w-4" aria-hidden="true" />
-          {t("page.overview")}
-        </Link>
-      </header>
+        <header className="flex flex-wrap items-center justify-between gap-2">
+          <h1 className="text-xl font-semibold text-gray-900 dark:text-white">
+            {greeting
+              ? `${greeting}${firstName ? `, ${firstName}` : ""}`
+              : t("page.title")}
+          </h1>
+          <Link
+            href="/dashboard/overblik"
+            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg px-3 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-800"
+            data-tour="hjem-overblik-link"
+          >
+            <LayoutDashboard className="h-4 w-4" aria-hidden="true" />
+            {t("page.overview")}
+          </Link>
+        </header>
 
-      {welcome?.visible && activation && (
-        <HomeWelcome
-          key={JSON.stringify([session?.user.id, activation.organizationId])}
-          allowExample={
-            !activation.hasClient &&
-            !activation.hasTeammates &&
-            showClients &&
-            showProjects
-          }
-          showFirstTimer={welcome.showFirstTimer}
-          showSurvey={welcome.showSurvey}
-          primaryUse={activation.primaryUse}
-        />
-      )}
-
-      {(!welcome?.showFirstTimer ||
-        activation?.hasClient ||
-        activation?.hasTeammates) && (
-        <>
-          <HomePrompt
-            showClients={showClients}
-            showProjects={showProjects}
-            showKlippekort={showKlippekort}
+        {welcome?.visible && activation && (
+          <HomeWelcome
+            key={JSON.stringify([session?.user.id, activation.organizationId])}
+            allowExample={
+              !activation.hasClient &&
+              !activation.hasTeammates &&
+              showClients &&
+              showProjects
+            }
+            showFirstTimer={welcome.showFirstTimer}
+            showSurvey={welcome.showSurvey}
+            primaryUse={activation.primaryUse}
           />
+        )}
 
-          {/* grid-cols-1 = minmax(0,1fr): ellers strækker lange beskrivelser (truncate)
+        {/* Promptfeltet vises også før første tidspost: "2 t logo til Bager
+          Hansen" registrerer tiden og opretter kunden på samme skærm. */}
+        <HomePrompt
+          showClients={showClients}
+          showProjects={showProjects}
+          showKlippekort={showKlippekort}
+        />
+
+        {(!welcome?.showFirstTimer ||
+          activation?.hasClient ||
+          activation?.hasTeammates) && (
+          <>
+            {/* grid-cols-1 = minmax(0,1fr): ellers strækker lange beskrivelser (truncate)
           kolonnen ud over skærmen på mobil/tablet */}
-          <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-            {/* Mobil: hurtigstart før dagens poster; desktop: i højre kolonne */}
-            <div className="min-w-0 space-y-4 lg:col-start-3 lg:row-start-1">
-              <HomeQuickStart showProjects={showProjects} />
-              <HomeSignals
-                showKlippekort={showKlippekort}
-                showInvoicing={showInvoicing}
-                showClients={showClients}
-                canManageTeam={roleResolved && canManage}
-              />
+            <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+              {/* Mobil: hurtigstart før dagens poster; desktop: i højre kolonne */}
+              <div className="min-w-0 space-y-4 lg:col-start-3 lg:row-start-1">
+                <HomeQuickStart showProjects={showProjects} />
+                <HomeSignals
+                  showKlippekort={showKlippekort}
+                  showInvoicing={showInvoicing}
+                  showClients={showClients}
+                  canManageTeam={roleResolved && canManage}
+                />
+              </div>
+              <div className="min-w-0 lg:col-span-2 lg:col-start-1 lg:row-start-1">
+                <HomeToday />
+              </div>
             </div>
-            <div className="min-w-0 lg:col-span-2 lg:col-start-1 lg:row-start-1">
-              <HomeToday />
-            </div>
-          </div>
-        </>
-      )}
+          </>
+        )}
+      </FirstLoadHold>
     </div>
   );
 }

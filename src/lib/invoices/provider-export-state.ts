@@ -36,7 +36,7 @@ export function providerInvoiceLogFilter(
  * findFirst rewrites every column in its where clause to the log table's
  * alias, so `${members.userId}` would become "integrationSyncLogs"."user_id".
  */
-function invoiceLogScope(invoice: ProviderLogInvoice) {
+export function invoiceLogScope(invoice: ProviderLogInvoice) {
   if (!invoice.organizationId) {
     return eq(integrationSyncLogs.userId, invoice.userId);
   }

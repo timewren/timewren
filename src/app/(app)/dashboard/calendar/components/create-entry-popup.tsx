@@ -13,9 +13,11 @@ import { ProjectSelect } from "@/components/ui/ProjectSelect";
 import { switchThumb, switchTrack } from "@/components/ui/switch-styles";
 import { TaskSelect } from "@/components/ui/TaskSelect";
 import { useModules } from "@/hooks/useModules";
+import { useProjectListSummary } from "@/hooks/useProjectListSummary";
 import { toIntlLocale } from "@/i18n/format-locale";
+import { formatDecimalHours, formatDuration } from "@/lib/format";
 import { trpc } from "@/providers/trpc-provider";
-import { formatDuration, minutesToDate } from "../utils/calendar-math";
+import { minutesToDate } from "../utils/calendar-math";
 
 interface CreateEntryPopupProps {
   date: Date;
@@ -58,7 +60,7 @@ export function CreateEntryPopup({
   const { data: allClients } = trpc.clients.list.useQuery(undefined, {
     enabled: !modulesPlaceholder && isModuleEnabled("clients"),
   });
-  const { data: allProjects } = trpc.projects.list.useQuery(undefined, {
+  const { data: allProjects } = useProjectListSummary({
     enabled: !modulesPlaceholder && isModuleEnabled("projects"),
   });
   const { data: tasksList } = trpc.tasks.listForTime.useQuery(undefined);
@@ -79,7 +81,7 @@ export function CreateEntryPopup({
           }),
         }),
       );
-      utils.time.list.invalidate();
+      void utils.time.list.invalidate();
       onClose();
     },
     onError: (err) => toast.error(err.message),
@@ -89,12 +91,12 @@ export function CreateEntryPopup({
     onSuccess: (data) => {
       toast.success(
         t("create.registered", {
-          hours: data.hours,
+          hours: formatDecimalHours(data.hours),
           title: fromEvent?.title ?? "",
         }),
       );
-      utils.calendar.getEvents.invalidate();
-      utils.time.list.invalidate();
+      void utils.calendar.getEvents.invalidate();
+      void utils.time.list.invalidate();
       onClose();
     },
     onError: (err) => toast.error(err.message),
@@ -244,9 +246,9 @@ export function CreateEntryPopup({
           </h3>
           <p className="text-xs text-gray-500 dark:text-gray-400">
             {dateLabel} · {startLabel}–{endLabel} ·{" "}
-            {formatDuration(durationMinutes, {
-              hour: t("units.hour"),
-              minute: t("units.minute"),
+            {formatDuration(durationMinutes / 60, {
+              h: t("units.hour"),
+              min: t("units.minute"),
             })}
           </p>
         </div>
@@ -486,7 +488,7 @@ export function CreateEntryPopup({
         type="button"
         onClick={handleSubmit}
         disabled={isPending}
-        className="w-full rounded-md bg-green-600 px-3 py-2 text-sm font-medium text-white hover:bg-green-700 disabled:opacity-50"
+        className="w-full rounded-md bg-tt-gran px-3 py-2 text-sm font-medium text-tt-paa-gran hover:bg-tt-gran-moerk disabled:opacity-50"
       >
         {isPending ? (
           <Loader2 className="mx-auto h-4 w-4 animate-spin" />

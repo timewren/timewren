@@ -327,8 +327,8 @@ const MAIN_BASELINE = {
     encryptOAuthTokens: true,
     accountLinking: {
       enabled: true,
-      // Discord er ikke trusted (#1117): auto-link kun med verificeret e-mail.
-      trustedProviders: ["google", "github"],
+      // Ingen er trusted (#1117): auto-link kun med verificeret e-mail.
+      trustedProviders: [],
     },
   },
   ms: [{ clientId: "ms-id", clientSecret: "ms-secret", tenantId: "common" }],

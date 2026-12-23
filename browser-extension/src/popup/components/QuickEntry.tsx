@@ -88,9 +88,14 @@ export function QuickEntry({
   );
   // Et pinnet kort der ikke længere kan honoreres giver INTET træk (aldrig
   // tavs auto-erstatning) — PrepaidSelect viser selv advarslen.
+  const prepaidHours = Number.parseFloat(hours) || undefined;
   const activePrepaidId =
-    resolvePrepaidPackage(prepaidChoice, packagesForClient, selectedClientId)
-      .pkg?.id ?? null;
+    resolvePrepaidPackage(
+      prepaidChoice,
+      packagesForClient,
+      selectedClientId,
+      prepaidHours,
+    ).pkg?.id ?? null;
 
   // Fetch projects and clients
   const { data: projectsData } = useQuery({
@@ -409,6 +414,7 @@ export function QuickEntry({
                   packages={packagesForClient}
                   clientId={selectedClientId}
                   choice={prepaidChoice}
+                  hours={prepaidHours}
                   onChange={setPrepaidChoice}
                 />
               )}

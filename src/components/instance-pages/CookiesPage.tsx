@@ -1,21 +1,29 @@
 import type { Metadata } from "next";
 
 import Link from "next/link";
+import { CookieSettingsButton } from "@/components/CookieSettingsButton";
 import { Footer } from "@/components/Footer";
 import { MarketingHero } from "@/components/marketing/MarketingHero";
 import { Navigation } from "@/components/Navigation";
+import { legalCopyT } from "@/i18n/legal-copy";
 import { getBrand } from "@/lib/brand";
+import { getGoogleAdsId } from "@/lib/google-ads";
 import { isTimeTrackCloud } from "@/lib/marketing-guard";
 
+// Uden Google Ads-konto (selvhost, demo) findes der ingen marketingcookies
+const usesGoogleAds = Boolean(getGoogleAdsId());
+
 export const metadata: Metadata = {
-  title: "Cookie Politik",
-  description:
-    "Cookie politik for TimeTrack: vi bruger kun nødvendige cookies. Vores analytics (Umami) er cookieløs. Læs mere om cookies og privatliv.",
+  title: "Cookiepolitik",
+  description: legalCopyT()(
+    usesGoogleAds ? "cookies.metaDescription" : "cookies.metaDescriptionNoAds",
+  ),
   alternates: { canonical: "/cookies" },
 };
 
 export default function CookiesPage() {
   const brand = getBrand();
+  const t = legalCopyT();
   const contactEmail = isTimeTrackCloud()
     ? "timetrack@timetrack.dk"
     : brand.supportEmail;
@@ -23,19 +31,14 @@ export default function CookiesPage() {
     <div className="min-h-screen bg-white">
       <Navigation />
 
-      <MarketingHero
-        title="Cookie Politik"
-        subtitle="Sidst opdateret: 1. marts 2026"
-      />
+      <MarketingHero title="Cookiepolitik" subtitle={t("cookies.updated")} />
 
       {/* Content Section */}
       <section className="px-4 py-24 sm:px-6 lg:px-8">
         <div className="typeset typeset-doc mx-auto max-w-4xl">
           <div className="rounded-2xl border border-green-200 bg-green-50 p-6">
             <p className="text-sm text-slate-700">
-              <strong>TL;DR:</strong> Vi bruger kun absolut nødvendige cookies.
-              Ingen tracking, ingen marketing cookies, ingen analytics cookies.
-              Vores analytics (Umami) er 100% cookieløs.
+              {t(usesGoogleAds ? "cookies.summary" : "cookies.summaryNoAds")}
             </p>
           </div>
 
@@ -52,8 +55,7 @@ export default function CookiesPage() {
             Hvilke Cookies Bruger Vi?
           </h2>
           <p className="text-slate-600">
-            {brand.name} har en meget minimal cookie-politik. Vi bruger kun
-            absolut nødvendige cookies til at få platformen til at fungere.
+            {t("cookies.intro", { brand: brand.name })}
           </p>
 
           <div className="mt-8 space-y-6">
@@ -72,42 +74,25 @@ export default function CookiesPage() {
                 disse cookies kan du ikke logge ind eller bruge {brand.name}.
               </p>
 
-              <div className="overflow-hidden rounded-2xl border border-slate-200/60">
+              <div className="overflow-x-auto rounded-2xl border border-slate-200/60">
                 <table className="w-full">
-                  <thead className="bg-slate-50">
-                    <tr>
-                      <th className="px-4 py-3 text-left text-sm font-semibold text-slate-900">
-                        Cookie
-                      </th>
-                      <th className="px-4 py-3 text-left text-sm font-semibold text-slate-900">
-                        Formål
-                      </th>
-                      <th className="px-4 py-3 text-left text-sm font-semibold text-slate-900">
-                        Varighed
-                      </th>
-                    </tr>
-                  </thead>
+                  <CookieTableHead />
                   <tbody className="divide-y divide-slate-200">
-                    <tr>
-                      <td className="px-4 py-3 text-sm font-mono text-slate-900">
-                        session
-                      </td>
-                      <td className="px-4 py-3 text-sm text-slate-600">
-                        Holder dig logget ind
-                      </td>
-                      <td className="px-4 py-3 text-sm text-slate-600">
-                        7 dage
-                      </td>
-                    </tr>
-                    <tr>
-                      <td className="px-4 py-3 text-sm font-mono text-slate-900">
-                        cookie_consent
-                      </td>
-                      <td className="px-4 py-3 text-sm text-slate-600">
-                        Husker dine cookie præferencer
-                      </td>
-                      <td className="px-4 py-3 text-sm text-slate-600">1 år</td>
-                    </tr>
+                    {[
+                      ["better-auth", "session", "sevenDays"],
+                      ["tt_consent", "consent", "oneYear"],
+                      ["tt_statistics", "statistics", "oneYear"],
+                      ["locale", "locale", "oneYear"],
+                      ["tt_kode", "campaign", "thirtyDays"],
+                      ["*_oauth_*, *_grant_state", "integration", "tenMinutes"],
+                    ].map(([name, purpose, duration]) => (
+                      <CookieRow
+                        key={name}
+                        name={name}
+                        purpose={t(`cookies.necessary.${purpose}`)}
+                        duration={t(`cookies.necessary.${duration}`)}
+                      />
+                    ))}
                   </tbody>
                 </table>
               </div>
@@ -125,14 +110,15 @@ export default function CookiesPage() {
               </div>
               <p className="mb-4 text-slate-600">
                 Vi bruger Umami Analytics til at forstå hvordan brugere anvender{" "}
-                {brand.name}. Umami er 100% cookieløs og respekterer dit
-                privatliv.
+                {brand.name}. Umami er 100% cookieløs, gemmer ingen persondata
+                og kører hos Mahope i EU (stats.mahoje.dk). Den indlæses uden
+                samtykke.
               </p>
 
               <div className="space-y-3 text-sm text-slate-700">
                 <div className="flex items-start gap-2">
                   <span className="text-green-600">✓</span>
-                  <span>Ingen cookies - overhovedet</span>
+                  <span>{t("cookies.statisticsNoCookies")}</span>
                 </div>
                 <div className="flex items-start gap-2">
                   <span className="text-green-600">✓</span>
@@ -140,7 +126,9 @@ export default function CookiesPage() {
                 </div>
                 <div className="flex items-start gap-2">
                   <span className="text-green-600">✓</span>
-                  <span>Respekterer Do Not Track (DNT)</span>
+                  <span>
+                    Respekterer Do Not Track (DNT) og Global Privacy Control
+                  </span>
                 </div>
                 <div className="flex items-start gap-2">
                   <span className="text-green-600">✓</span>
@@ -176,54 +164,64 @@ export default function CookiesPage() {
                   Marketing Cookies
                 </h3>
                 <span className="rounded-full bg-slate-100 px-3 py-1 text-sm font-medium text-slate-800">
-                  Ikke i brug
+                  {t(
+                    usesGoogleAds
+                      ? "cookies.marketingBadge"
+                      : "cookies.marketingUnusedBadge",
+                  )}
                 </span>
               </div>
-              <p className="text-slate-600">
-                Vi bruger IKKE marketing cookies. Vi tracker dig ikke med
-                Facebook Pixel, Google Ads, eller andre advertising-værktøjer.
-              </p>
+              {usesGoogleAds ? (
+                <>
+                  <p className="mb-4 text-slate-600">
+                    {t("cookies.marketingBody")}
+                  </p>
+                  <div className="overflow-x-auto rounded-2xl border border-slate-200/60">
+                    <table className="w-full">
+                      <CookieTableHead />
+                      <tbody className="divide-y divide-slate-200">
+                        <CookieRow
+                          name="tt_attr"
+                          purpose={t("cookies.marketingRow.attribution")}
+                          duration={t("cookies.necessary.thirtyDays")}
+                        />
+                        <CookieRow
+                          name="_gcl_*"
+                          purpose={t("cookies.marketingRow.google")}
+                          duration={t("cookies.marketingRow.ninetyDays")}
+                        />
+                      </tbody>
+                    </table>
+                  </div>
+                  <p className="mt-4 text-slate-600">
+                    {t("cookies.googleTag")}
+                  </p>
+                </>
+              ) : (
+                <p className="text-slate-600">{t("cookies.marketingUnused")}</p>
+              )}
             </div>
           </div>
 
           <h2 className="mb-4 mt-12 text-2xl font-bold text-slate-900">
             Hvad Vi IKKE Bruger
           </h2>
-          <p className="text-slate-600">
-            For at være helt transparent, her er en liste over ting vi bevidst
-            har valgt IKKE at bruge:
-          </p>
           <ul className="mt-4 space-y-2 text-slate-600">
-            <li>
-              <strong>✗ Google Analytics</strong> - Vi bruger Umami i stedet
-            </li>
-            <li>
-              <strong>✗ Facebook Pixel</strong> - Ingen social media tracking
-            </li>
-            <li>
-              <strong>✗ Google Ads remarketing</strong> - Vi følger dig ikke
-              rundt på nettet
-            </li>
-            <li>
-              <strong>✗ Hotjar eller lignende</strong> - Ingen session
-              recordings
-            </li>
-            <li>
-              <strong>✗ Google Fonts fra CDN</strong> - Alle fonts hostes lokalt
-            </li>
-            <li>
-              <strong>✗ Tredjeparte CDN scripts</strong> - Alt hostes på vores
-              egne servere
-            </li>
+            {["analytics", "pixel", "recordings", "fonts"].map((key) => (
+              <li key={key}>{t(`cookies.notUsed.${key}`)}</li>
+            ))}
           </ul>
 
           <h2 className="mb-4 mt-12 text-2xl font-bold text-slate-900">
             Administrer Dine Cookie Præferencer
           </h2>
           <p className="text-slate-600">
-            Selvom vi kun bruger nødvendige cookies, kan du altid slette cookies
-            i din browser-indstillinger:
+            {usesGoogleAds && t("cookies.manage")}
           </p>
+          {usesGoogleAds && (
+            <CookieSettingsButton label={t("cookies.manageButton")} />
+          )}
+          <p className="mt-4 text-slate-600">{t("cookies.manageBrowser")}</p>
           <ul className="mt-4 space-y-2 text-slate-600">
             <li>
               <strong>Chrome:</strong> Indstillinger → Privatliv og sikkerhed →
@@ -307,5 +305,43 @@ export default function CookiesPage() {
 
       <Footer />
     </div>
+  );
+}
+
+function CookieTableHead() {
+  return (
+    <thead className="bg-slate-50">
+      <tr>
+        <th className="px-2 py-3 text-left sm:px-4 text-sm font-semibold text-slate-900">
+          Cookie
+        </th>
+        <th className="px-2 py-3 text-left sm:px-4 text-sm font-semibold text-slate-900">
+          Formål
+        </th>
+        <th className="px-2 py-3 text-left sm:px-4 text-sm font-semibold text-slate-900">
+          Varighed
+        </th>
+      </tr>
+    </thead>
+  );
+}
+
+function CookieRow({
+  name,
+  purpose,
+  duration,
+}: {
+  name: string;
+  purpose: string;
+  duration: string;
+}) {
+  return (
+    <tr>
+      <td className="px-2 py-3 text-sm font-mono sm:px-4 text-slate-900">
+        {name}
+      </td>
+      <td className="px-2 py-3 text-sm text-slate-600 sm:px-4">{purpose}</td>
+      <td className="px-2 py-3 text-sm text-slate-600 sm:px-4">{duration}</td>
+    </tr>
   );
 }

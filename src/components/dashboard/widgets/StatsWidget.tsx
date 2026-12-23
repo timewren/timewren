@@ -1,7 +1,7 @@
 import { Banknote, Clock, FolderKanban, Users } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { toIntlLocale } from "@/i18n/format-locale";
-import { formatCurrency } from "@/lib/format";
+import { formatCurrency, formatDecimalHours } from "@/lib/format";
 import { trpc } from "@/providers/trpc-provider";
 import type { WidgetType } from "@/types/dashboard";
 
@@ -65,7 +65,7 @@ export function StatsWidget({ type }: StatsWidgetProps) {
     },
     "stats-hours": {
       name: t("hoursThisMonth"),
-      value: pending ? "…" : (monthlyHours?.toString() ?? "0"),
+      value: pending ? "…" : formatDecimalHours(monthlyHours),
       icon: Clock,
       iconColor: "text-tt-graa",
       iconBg: "bg-tt-flade",

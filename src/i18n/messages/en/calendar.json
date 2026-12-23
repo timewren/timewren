@@ -10,7 +10,7 @@
   },
   "units": {
     "hour": "h",
-    "minute": "m"
+    "minute": "min"
   },
   "reconnect": {
     "synced": "Calendar synced",
@@ -133,6 +133,8 @@
     "settings": "Settings",
     "registerAll": "Log all ({count})",
     "sync": "Sync",
+    "previous": "Previous",
+    "next": "Next",
     "today": "Today",
     "weekRange": "Week {week} · {start}–{end}",
     "viewDay": "Day",
@@ -147,7 +149,9 @@
     "createTaskFirst": "Create a task first to link entries together",
     "mergeTitle": "Link entries together",
     "mergeDescription": "Link \"{moved}\" with \"{target}\" under the same task?",
-    "mergeConfirm": "Link together"
+    "mergeConfirm": "Link together",
+    "loadEntriesError": "Your time entries could not be loaded",
+    "loadEventsError": "Your calendar events could not be loaded"
   },
   "setup": {
     "filterTitle": "Filter your events",

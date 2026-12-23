@@ -27,7 +27,7 @@ Choose this method if you want managed hosting on Render. The Blueprint `render.
 | Worker | `timewren-cron` | Same image, runs `node scripts/cron.mjs` against the web service over Render's private network using `CRON_SECRET`. No disk, no database credentials. |
 | Database | `timewren-db` | PostgreSQL 18, plan `basic-256mb`, database and user `timetrack`. |
 
-Both services set `TZ` to `Europe/Copenhagen`. The web service also sets `NEXT_PUBLIC_BRAND=timewren`, `MIGRATE_ON_START=1`, `STORAGE_DRIVER=local` and `REQUIRE_EMAIL_VERIFICATION=false`.
+Both services set `TZ` to `Europe/Copenhagen`. The web service also sets `NEXT_PUBLIC_BRAND=timewren`, `MIGRATE_ON_START=1`, `MIGRATION_FAILURE=stop`, `STORAGE_DRIVER=local` and `REQUIRE_EMAIL_VERIFICATION=false`.
 
 ## Public URL
 

@@ -47,20 +47,21 @@ Valgmuligheder: `--out DIR` vælger den overordnede mappe (standard er `backups`
 
 ### restore.sh
 
-`restore.sh` er beregnet til en ny stack med den samme `.env`. Den:
+`restore.sh` gendanner i en ny stack med den samme `.env` eller ruller en stack i brug tilbage (med `--force`). Resultatet er præcis backuppen, ellers er den nuværende database uændret. Den:
 
 1. Kontrollerer checksummerne.
 2. Nægter at fortsætte, hvis `ENCRYPTION_KEY` i `.env` afviger fra den i backuppens kopi `env`.
-3. Stopper `app` og `cron`, starter `db` og kører `pg_restore --clean --if-exists --no-owner`.
-4. Pakker lagerarkivet ud i volumen og sætter ejerskabet til uid 1001.
-5. Sammenligner antal rækker i hver tabel med backuppen og afslutter med en exitkode forskellig fra nul ved enhver forskel.
-6. Starter hele stacken.
+3. Tjekker, at der er diskplads til en ekstra kopi af databasen, og gendanner dumpet i en ny, tom database.
+4. Sammenligner antal rækker i hver tabel med backuppen. Ved enhver fejl eller forskel stopper den med en exitkode forskellig fra nul.
+5. Pakker lagerarkivet ud i volumen og sætter ejerskabet til uid 1001.
+6. Stopper `app` og `cron` og sætter den gendannede database ind i stedet for den nuværende. Den udskiftede database gemmes som `timetrack_before_<tidspunkt>`, og scriptet skriver den kommando, der fjerner den.
+7. Starter hele stacken.
 
-Valgmuligheder: `--yes` springer bekræftelsen over, `--skip-start` lader `app` og `cron` forblive stoppet, og `--force` tillader udpakning til en lagervolumen, der allerede har filer (uden den stopper scriptet. Eksisterende filer bevares, og filer, der ikke er i backuppen, bliver liggende). Backupmappen er det eneste argument.
+Valgmuligheder: `--yes` springer bekræftelsen over, `--skip-start` lader `app` og `cron` forblive stoppet, og `--force` tillader en lagervolumen, der allerede har filer, og det har den, når du ruller tilbage (uden den stopper scriptet). Filer, der ikke er i backuppen, bliver liggende på volumen; den gendannede database henviser ikke til dem. Backupmappen er det eneste argument.
 
 ### test-restore.sh
 
-`scripts/test-restore.sh` beviser, at backups kan gendannes. Den opretter testdata i en midlertidig stack, tager backup af den, gendanner i en tom stack nummer to og tjekker, at hver tabel har samme antal rækker, og at lagerfilen er identisk. Den tjekker også, at en beskadiget eller ændret backup afvises. Den kræver Docker og repositoriets `node_modules` (`npm ci`), bruger ingen faste porte og fjerner det, den opretter. Kør den fra et checkout af kildekoden.
+`scripts/test-restore.sh` beviser, at backups kan gendannes. Den opretter testdata i en midlertidig stack, tager backup af den, gendanner i en tom stack nummer to og tjekker, at hver tabel har samme antal rækker, og at lagerfilen er identisk. Den tjekker også, at en beskadiget eller ændret backup afvises, uden at databasen ændres, og at en tilbagerulning efter en skemaændring giver præcis backuppen. Den kræver Docker og repositoriets `node_modules` (`npm ci`), bruger ingen faste porte og fjerner det, den opretter. Kør den fra et checkout af kildekoden.
 
 ## Manuelle kommandoer
 
@@ -75,15 +76,28 @@ cp .env env-backup-$(date +%F)
 
 ## Gendannelse
 
-Gendan i en ny stack med den samme `.env`:
+Brug den samme `.env`, som da backuppen blev taget. Dumpet lægges i en ny database, som derefter tager den nuværendes plads. Gendan ikke oven i en database i brug: tabeller, som en nyere version har tilføjet, kan blokere dele af gendannelsen, så gamle og nye data blandes.
+
+Kør kommandoerne én ad gangen. Melder `pg_restore` en fejl, så stop: den nuværende database er ikke rørt.
 
 ```bash
 docker compose up -d db
-docker compose exec -T db pg_restore -U timetrack -d timetrack --clean --if-exists --no-owner < timewren-2026-01-01.dump
+docker compose stop app cron
+docker compose exec -T db createdb -U timetrack restored
+docker compose exec -T db pg_restore -U timetrack -d restored --no-owner --exit-on-error < timewren-2026-01-01.dump
+docker compose exec -T db psql -U timetrack -d postgres -v ON_ERROR_STOP=1 \
+  -c 'ALTER DATABASE timetrack RENAME TO before_restore' \
+  -c 'ALTER DATABASE restored RENAME TO timetrack'
 docker run --rm -v timetrack_storage:/data -v "$PWD":/backup alpine \
   tar xzf /backup/storage-2026-01-01.tgz -C /data
 docker run --rm -v timetrack_storage:/data alpine chown -R 1001:1001 /data
 docker compose up -d
+```
+
+Når du har tjekket, at alt er der, fjerner du den udskiftede database:
+
+```bash
+docker compose exec db dropdb -U timetrack before_restore
 ```
 
 Har du sat `COMPOSE_PROJECT_NAME` i `.env`, hedder volumen `<project>_storage` i stedet for `timetrack_storage`.

@@ -11,9 +11,11 @@ import {
   splitLocalePrefix,
 } from "@/lib/brands/registry";
 import { isDocsFilePath } from "@/lib/brands/timewren-docs";
+import { isGuidesFilePath } from "@/lib/brands/timewren-guides";
 import {
   isBrandAppEnabled,
   isSiteInternalPath,
+  isSiteOgPath,
   routeSite,
   SITE_PREFIX,
 } from "@/lib/brands/timewren-site";
@@ -28,6 +30,7 @@ import {
   isTimeTrackCloud,
   usesRuntimeInstancePages,
 } from "@/lib/marketing-guard";
+import { unsupportedNextRequest } from "@/lib/next-request-guard";
 import { appUrlEnv, marketingUrlEnv } from "@/lib/runtime-env";
 
 /**
@@ -185,7 +188,11 @@ function siteResponse(
   if (
     route.action === "page" ||
     route.action === "docs" ||
-    route.action === "docs-md"
+    route.action === "docs-md" ||
+    route.action === "guides" ||
+    route.action === "guide" ||
+    route.action === "guides-feed" ||
+    route.action === "og"
   ) {
     headers.set(LOCALE_HEADER, route.locale);
     target.pathname = route.to;
@@ -202,12 +209,22 @@ function siteResponse(
   const indexable =
     route.action === "page" ||
     route.action === "sitemap" ||
-    route.action === "docs";
+    route.action === "docs" ||
+    route.action === "guides" ||
+    route.action === "guide";
   if (!indexable) res.headers.set("X-Robots-Tag", "noindex, nofollow");
   return res;
 }
 
 export function middleware(req: NextRequest): NextResponse {
+  // Server-action-POSTs og ødelagte router-state-headere (TIMETRACK-1S, -2H):
+  // 400 her i stedet for en 500 i Nexts renderer, se next-request-guard.ts.
+  if (unsupportedNextRequest(req)) {
+    return new NextResponse("Bad Request", {
+      status: 400,
+      headers: { "content-type": "text/plain", "cache-control": "no-store" },
+    });
+  }
   // Stricter CSP as report-only on top of the enforced one (#1121).
   return withReportOnlyCsp(
     req,
@@ -281,6 +298,10 @@ function routeRequest(req: NextRequest): NextResponse {
   }
   // Det samme for TimeWren-docs' filstier (llms*.txt, *.md): uændret svar.
   if (isDocsFilePath(req.nextUrl.pathname)) return NextResponse.next();
+  // Og guides-feedet (feed.xml).
+  if (isGuidesFilePath(req.nextUrl.pathname)) return NextResponse.next();
+  // Og TimeWren-delingsbillederne: kun timewren.com svarer (rewrite ovenfor).
+  if (isSiteOgPath(req.nextUrl.pathname)) return NextResponse.next();
 
   // Selvhost uden NEXT_PUBLIC_MARKETING_URL: ingen marketingsider.
   // Roden sendes til appen, resten af marketing-stierne giver 404.
@@ -386,5 +407,8 @@ export const config = {
     "/llms.txt",
     "/llms-full.txt",
     "/((?:[a-z]{2}/)?docs(?:/[a-z0-9/-]*)?\\.md)",
+    "/((?:[a-z]{2}/)?guides/feed\\.xml)",
+    // TimeWren-delingsbilleder (/og/<sprog>/<nøgle>.png); andre hosts uændret.
+    "/og/:locale/:key.png",
   ],
 };

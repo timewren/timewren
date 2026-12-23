@@ -5,11 +5,11 @@ import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
 import { useMemo } from "react";
 import { InlineSpinner } from "@/components/ui/LoadingScreen";
+import { useReportPreview } from "@/hooks/useReportPreview";
 import { toIntlLocale } from "@/i18n/format-locale";
 import { BRAND_LIGHT } from "@/lib/brand/tokens";
 import { formatCurrency, toLocalDateStr } from "@/lib/format";
 import type { ReportTemplateConfig } from "@/lib/reports/config-schema";
-import { trpc } from "@/providers/trpc-provider";
 import { DashboardWidget } from "../DashboardWidget";
 
 const BAR_COLORS = [
@@ -84,7 +84,7 @@ export function RevenueByClientWidget() {
     rounding: "useUserSetting",
   };
 
-  const { data, isLoading, isError } = trpc.reports.getReportData.useQuery({
+  const { data, isLoading, isError } = useReportPreview({
     config,
   });
 
@@ -151,9 +151,7 @@ export function RevenueByClientWidget() {
           </div>
         ) : clients.length === 0 ? (
           <div className="flex items-center justify-center flex-1">
-            <p className="text-sm text-gray-500 dark:text-gray-500">
-              {t("none")}
-            </p>
+            <p className="text-sm text-tt-graa">{t("none")}</p>
           </div>
         ) : (
           <div className="space-y-2.5 flex-1">

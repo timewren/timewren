@@ -57,13 +57,14 @@
     "use_password": "Iniciar sesión con contraseña"
   },
   "billing": {
-    "account_managed": "Tu suscripción se gestiona en tu cuenta.",
+    "account_managed": "Gestionar en {{site}}",
     "auto_renew": "La suscripción se renueva automáticamente al mismo precio hasta que la canceles. Cancélala al menos 24 horas antes de que termine el periodo en Gestionar suscripción.",
     "blocked": {
       "disabled": "Ahora mismo no se pueden comprar suscripciones en la app.",
       "multi_member": "Solo el propietario de una organización con un único usuario puede comprar una suscripción en la app. Tu organización tiene varios usuarios.",
       "not_owner": "Solo el propietario de una organización con un único usuario puede comprar una suscripción en la app. No eres propietario de esta organización.",
-      "other_organization": "Tu suscripción pertenece a otra de tus organizaciones. Cambia a ella para verla."
+      "other_organization": "Tu suscripción pertenece a otra de tus organizaciones. Cambia a ella para verla.",
+      "store_suspended": "Tu suscripción está en pausa o la tienda está intentando cobrar de nuevo. Revisa tu suscripción en la tienda antes de volver a comprar."
     },
     "current_plan": "Tu plan",
     "cycle_monthly": "Mensual",
@@ -94,7 +95,7 @@
     },
     "privacy": "Política de privacidad",
     "products_unavailable": "Ahora mismo no se pueden cargar las suscripciones de la tienda.",
-    "purchase_done": "¡Gracias! Tu suscripción está activa",
+    "purchase_done": "Compra recibida. Estamos actualizando tu suscripción.",
     "renews_on": "Se renueva el {{date}}",
     "restore": "Restaurar compras",
     "restore_done": "Se han restaurado tus compras",

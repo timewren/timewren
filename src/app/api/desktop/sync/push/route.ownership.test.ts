@@ -44,6 +44,12 @@ const state = vi.hoisted(() => ({
   atClientLimit: false,
 }));
 
+// Hændelsesloggen har egne databasetests (time-entry-audit.dbtest.ts)
+vi.mock("@/lib/org-audit", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  logTimeEntryUpdates: vi.fn(),
+  logTimeEntryDeletions: vi.fn(),
+}));
 vi.mock("@/lib/trpc/trpc", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/trpc/trpc")>()),
   resolvePlanTier: vi.fn(async () => "free"),
@@ -217,7 +223,12 @@ vi.mock("@/lib/db", () => {
       set: (values: Row) => {
         const name = getTableName(table as Table);
         state.updates.push({ table: name, values });
-        return { where: async () => undefined };
+        return {
+          where: () =>
+            Object.assign(Promise.resolve(undefined), {
+              returning: async () => [values],
+            }),
+        };
       },
     }),
     transaction: async (fn: (tx: unknown) => Promise<unknown>) => fn(db),

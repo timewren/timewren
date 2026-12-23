@@ -2,8 +2,6 @@
   "actionBar": {
     "overdueTasks": "{count, plural, one {# gecikmiş görev} other {# gecikmiş görev}}",
     "needsAttention": "Dikkat gerektiriyor",
-    "lowBalance": "{count, plural, one {Bakiyesi azalan # ön ödemeli paket} other {Bakiyesi azalan # ön ödemeli paket}}",
-    "lowBalanceSub": "Düşük bakiye",
     "expiring": "{count, plural, one {# ön ödemeli paketin süresi yakında doluyor} other {# ön ödemeli paketin süresi yakında doluyor}}",
     "expiringSub": "14 gün içinde",
     "unbilled": "{amount} faturalanmadı",
@@ -40,18 +38,11 @@
     "reportHint": "Bir hatayla mı karşılaştın? Uygulamanın içindeki \"Hata veya eksik özellik bildir\" seçeneğini kullan."
   },
   "trial": {
-    "step": {
-      "hasClient": "İlk müşterini oluştur",
-      "hasTimeEntry": "İlk saatini takip et",
-      "hasKlippekort": "Ön ödemeli paket oluştur",
-      "hasInvoice": "İlk faturanı oluştur"
-    },
     "daysLeft": "Ücretsiz denemenin bitmesine {count, plural, one {# gün} other {# gün}} kaldı",
     "addPayment": "Ödeme ekle",
     "gettingStarted": "Başlangıç ({done}/{total})",
     "hide": "Gizle",
-    "progressLabel": "Başlangıç ilerlemesi",
-    "createAccount": "Hesabını oluştur"
+    "progressLabel": "Başlangıç ilerlemesi"
   },
   "widgets": {
     "atRisk": {
@@ -183,7 +174,6 @@
       "none": "Takip edilen saat yok",
       "thisWeek": "Bu hafta",
       "lastWeek": "Geçen hafta",
-      "format": "ss:dd",
       "increase": "Artış",
       "decrease": "Azalış",
       "vsLastWeek": "geçen haftaya göre"
@@ -337,7 +327,7 @@
     },
     "rounding": {
       "title": "Yuvarlama bonusu",
-      "inactive": "Yuvarlama etkin değil. Saatlerini yukarı yuvarlayarak ekstra kazan.",
+      "inactive": "Hiçbir müşteri yuvarlanmış saatlerle faturalandırılmıyor. Bu seçenek her müşteri için ayrı açılır.",
       "enable": "Yuvarlamayı etkinleştir",
       "settings": "Ayarlar",
       "thisMonth": "Bu ay",
@@ -409,7 +399,6 @@
       "createInvoice": "Fatura oluştur",
       "invoices": "Faturalar",
       "toSettle": "Ödenecek KDV",
-      "percentOf": "Faturalanan {amount} tutarın %25'i",
       "nextDeadline": "Sonraki son tarih",
       "inDays": "({count, plural, one {# gün} other {# gün}} sonra)",
       "overdue": "(gecikmiş)",

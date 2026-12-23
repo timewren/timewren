@@ -62,12 +62,39 @@ test.describe("Kerneflow", () => {
     await page.goto("/dashboard/time");
     const entry = page.getByText(description, { exact: true });
     await expect(entry).toBeVisible();
-    await entry
-      .locator("xpath=ancestor::div[./input[@type='checkbox']][1]")
-      .getByRole("checkbox")
+    await page
+      .getByRole("checkbox", { name: `Vælg ${description}`, exact: true })
       .check();
     const actions = page.getByRole("button", { name: "Handlinger (1)" });
     await expect(actions).toBeVisible();
+
+    // Kortet klipper sit indhold, så på telefon skal begge knapper ligge i det
+    await page.setViewportSize({ width: 375, height: 812 });
+    for (const control of [
+      page.getByRole("combobox", { name: "Gruppér", exact: true }),
+      actions,
+    ]) {
+      await expect
+        .poll(() =>
+          control.evaluate((element) => {
+            const card = element.closest(".rounded-xl");
+            return (
+              !!card &&
+              element.getBoundingClientRect().right <=
+                card.getBoundingClientRect().right
+            );
+          }),
+        )
+        .toBe(true);
+    }
+    await actions.click();
+    const menuItem = page.getByRole("button", {
+      name: "Markér som faktureret",
+      exact: true,
+    });
+    await expect(menuItem).toBeInViewport({ ratio: 1 });
+    await actions.click();
+    await page.setViewportSize({ width: 1280, height: 720 });
 
     await page.getByRole("button", { name: "Sidste år", exact: true }).click();
     await expect(entry).toBeHidden();

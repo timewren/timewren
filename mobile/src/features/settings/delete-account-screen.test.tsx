@@ -88,7 +88,7 @@ describe('slet konto med et abonnement fra butikken', () => {
     expect(screen.queryByText(translate('settings.delete_account.warning_body'))).toBeNull();
 
     fireEvent.press(screen.getByTestId('delete-account-manage-subscription'));
-    expect(mockOpenSubscriptionStore).toHaveBeenCalledWith(source, productId);
+    expect(mockOpenSubscriptionStore).toHaveBeenCalledWith(source);
   });
 
   it.each(['web', 'none'])('viser ingen butiksadvarsel ved source %s', (source) => {

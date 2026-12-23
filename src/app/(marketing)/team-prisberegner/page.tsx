@@ -87,7 +87,7 @@ export default function TeamPrisBeregnerPage() {
           description: "Ferie, fravær, flex og godkendelser.",
         },
         {
-          href: "/blog/tidsregistrering-lov-danmark",
+          href: "/tidsregistrering-lovkrav",
           title: "Arbejdstidsloven forklaret",
           description: "Hvad kræver loven af jeres tidsregistrering?",
         },

@@ -97,12 +97,7 @@ describe("sitemap drift", () => {
 
   it("sitemappet peger ikke på sider der ikke findes", () => {
     // Månedssiderne ligger i [maaned]-mapper, som route-gennemgangen springer over.
-    const known = new Set([
-      ...publicRoutes,
-      "/",
-      "/llms.txt",
-      ...seoPagePaths(),
-    ]);
+    const known = new Set([...publicRoutes, "/", ...seoPagePaths()]);
     const stale = [...sitemapPaths].filter((path) => !known.has(path));
     expect(stale, `Døde sitemap-indgange: ${stale.join(", ")}`).toEqual([]);
   });

@@ -257,12 +257,12 @@ export function TimeIntervalsOverview({
                       {/* Time range indicator */}
                       <div className="w-24 flex-shrink-0">
                         {entry.hasTimeRange ? (
-                          <span className="inline-flex items-center gap-1 text-xs tabular-nums text-brand-600 dark:text-brand-400">
+                          <span className="inline-flex items-center gap-1 text-xs text-brand-600 dark:text-brand-400">
                             <Clock className="h-3 w-3" />
                             {formatTimeRange(entry.startTime, entry.endTime)}
                           </span>
                         ) : (
-                          <span className="text-xs text-gray-400 dark:text-gray-500">
+                          <span className="text-xs text-tt-graa">
                             {t("intervals.noRange")}
                           </span>
                         )}

@@ -2,6 +2,7 @@ import type { Event, EventHint } from "@sentry/nextjs";
 import { getBrandId, getHostBrandId } from "@/lib/brand-id";
 import { getBrandConfigsSafe, normalizeHost } from "@/lib/brands/registry";
 import { isNetworkError } from "@/lib/offline/queue";
+import { redactText } from "./redact-error";
 
 const MALFORMED_ROUTER_STATE_MESSAGE =
   "The router state header was sent but could not be parsed.";
@@ -184,6 +185,105 @@ export function withoutRequestBody<T extends Event>(event: T): T {
   return { ...event, request };
 }
 
+const REDACTED = "[redacted]";
+
+/**
+ * URL'er, hvor ældre klienter sender extension-tokenet i query-strengen:
+ * `?input=` på tRPC-GET'er til `extension.*` og `?token=` på udvidelsens
+ * shape-proxy. Parameteren erstattes, resten af URL'en bevares (#1303).
+ */
+export function redactExtensionTokenUrl(url: string): string {
+  const query = url.indexOf("?");
+  if (query === -1) return url;
+  const path = url.slice(0, query);
+  const param = /\/api\/trpc\/[^?]*\bextension\./.test(path)
+    ? "input"
+    : /\/api\/shapes\/ext\//.test(path)
+      ? "token"
+      : null;
+  if (!param) return url;
+  const hashAt = url.indexOf("#", query);
+  const search = url.slice(query + 1, hashAt === -1 ? undefined : hashAt);
+  const hash = hashAt === -1 ? "" : url.slice(hashAt);
+  const params = new URLSearchParams(search);
+  if (!params.has(param)) return url;
+  params.set(param, REDACTED);
+  return `${path}?${params.toString()}${hash}`;
+}
+
+type QueryString = NonNullable<Event["request"]>["query_string"];
+
+/**
+ * Sentrys `query_string` kan være en streng, et objekt eller en liste af
+ * par. Alle tre former renses efter samme regel som URL'en (stien afgør
+ * hvilken parameter). Uændret input gives tilbage som samme værdi.
+ */
+function redactQueryString(path: string, qs: QueryString): QueryString {
+  if (!qs) return qs;
+  if (typeof qs === "string") {
+    return redactExtensionTokenUrl(`${path}?${qs}`).slice(path.length + 1);
+  }
+  const pairs: [string, string][] = Array.isArray(qs)
+    ? qs.map(([k, v]) => [k, v])
+    : Object.entries(qs);
+  const search = new URLSearchParams(pairs).toString();
+  const redacted = redactExtensionTokenUrl(`${path}?${search}`);
+  if (redacted === `${path}?${search}`) return qs;
+  const cleaned = new URLSearchParams(redacted.slice(path.length + 1));
+  if (Array.isArray(qs)) return [...cleaned.entries()];
+  return Object.fromEntries(cleaned.entries());
+}
+
+/**
+ * Fjern extension-tokens fra eventets request-URL, query-streng og
+ * breadcrumbs, også hvis `urlQueryParams: false` ikke når dem alle.
+ */
+export function withoutExtensionTokens<T extends Event>(event: T): T {
+  let changed = false;
+  let request = event.request;
+  if (request?.url) {
+    const url = redactExtensionTokenUrl(request.url);
+    const queryString = redactQueryString(
+      request.url.split("?")[0],
+      request.query_string,
+    );
+    if (url !== request.url || queryString !== request.query_string) {
+      request = { ...request, url, query_string: queryString };
+      changed = true;
+    }
+  }
+  const breadcrumbs = event.breadcrumbs?.map((crumb) => {
+    const url = crumb.data?.url;
+    if (typeof url !== "string") return crumb;
+    const redacted = redactExtensionTokenUrl(url);
+    if (redacted === url) return crumb;
+    changed = true;
+    return { ...crumb, data: { ...crumb.data, url: redacted } };
+  });
+  if (!changed) return event;
+  return { ...event, request, breadcrumbs };
+}
+
+/** Removes query values and e-mail addresses from the text of an event. */
+export function withRedactedText<T extends Event>(event: T): T {
+  const clean = { ...event };
+  if (event.message) clean.message = redactText(event.message);
+  if (event.exception?.values) {
+    clean.exception = {
+      ...event.exception,
+      values: event.exception.values.map((e) =>
+        e.value ? { ...e, value: redactText(e.value) } : e,
+      ),
+    };
+  }
+  if (event.breadcrumbs) {
+    clean.breadcrumbs = event.breadcrumbs.map((b) =>
+      b.message ? { ...b, message: redactText(b.message) } : b,
+    );
+  }
+  return clean;
+}
+
 // Scripts, TimeTrack ikke selv indlæser, men som browserudvidelser og
 // oversættelsesværktøjer sprøjter ind (Sentry TIMETRACK-1V: Googles
 // apis.google.com/js/client.js blokeret af CSP eller adblock). Begynder
@@ -270,4 +370,33 @@ export function shouldDropUnhandledTrpcRejection(
   if (error.name !== "TRPCClientError") return false;
   const data = (error as { data?: { httpStatus?: number } | null }).data;
   return typeof data?.httpStatus === "number" || isNetworkError(error);
+}
+
+// Chrome afbryder en view transition, når fanen skjules midt i den
+// (TIMETRACK-2E). React opdaterer DOM'en uden animation, så der er intet
+// tabt; lib/view-transition-guard.ts fanger afvisningen, og filteret her er
+// nettet for andre veje derud. Kun InvalidStateError med præcis disse
+// tekster (de samme, som React selv ignorerer), ikke andre InvalidStateErrors.
+const VIEW_TRANSITION_ABORT =
+  /^(Transition was aborted because of invalid state(\. (Document hidden|Viewport size changed))?\.?|Skipped ViewTransition due to document being hidden|Skipped view transition due to viewport resize|View transition was skipped because document visibility state is hidden\.|Skipping view transition because (document visibility state has become hidden|viewport size changed)\.)$/;
+
+export function shouldDropViewTransitionAbort(event: Event): boolean {
+  return (event.exception?.values ?? []).some(
+    (e) =>
+      e.type === "InvalidStateError" &&
+      VIEW_TRANSITION_ABORT.test(String(e.value ?? "").trim()),
+  );
+}
+
+// Microsoft Outlooks link-scanner (Safe Links) åbner links fra mails i en
+// headless browser og afviser et promise med denne streng fra sin egen
+// automatisering. Den kommer aldrig fra en rigtig bruger (TIMETRACK-21).
+const SAFE_LINKS_SCANNER =
+  /Object Not Found Matching Id:\d+, MethodName:\w+, ParamCount:\d+/;
+
+export function shouldDropLinkScannerEvent(event: Event): boolean {
+  const exceptions = event.exception?.values ?? [];
+  return [event.message, ...exceptions.map((e) => e.value)].some(
+    (text) => !!text && SAFE_LINKS_SCANNER.test(text),
+  );
 }

@@ -141,12 +141,10 @@
   "renewed": {
     "subject": "Váš balíček hodin „{name}“ byl obnoven",
     "body": "Dobrý den, {client},\n\nVáš balíček hodin „{name}“ u {sender} byl obnoven. Nové období s novými hodinami je připraveno.",
-    "portal": "Zůstatek sledujte v portálu: {url}",
-    "signoff": "S pozdravem\n{sender}\n\nOdesláno přes TimeTrack",
     "fallbackSender": "váš freelancer"
   },
   "renewalRequest": {
     "subject": "Žádost o obnovení: „{name}“",
-    "body": "Ahoj {name},\n\nklient požádal přes portál o obnovení balíčku hodin „{package}“.\n\nSchval jedním kliknutím: {url}\n\nTimeTrack"
+    "body": "Ahoj {name},\n\nklient požádal přes portál o obnovení balíčku hodin „{package}“."
   }
 }

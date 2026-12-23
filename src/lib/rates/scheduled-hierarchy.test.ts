@@ -11,7 +11,7 @@ import {
   getRateForTimeEntry,
   getRateFromCache,
   type RateLookupCache,
-} from "@/lib/trpc/routers/time";
+} from "@/lib/rates/resolve";
 import { planRestamp, type RestampCandidate } from "./restamp";
 import {
   indexScheduledChanges,

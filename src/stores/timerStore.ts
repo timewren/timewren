@@ -11,6 +11,23 @@ function forgetTimerActivitySuggestion() {
   useActivityPreferencesStore.getState().markTimerSuggested(null);
 }
 
+/**
+ * Udfaldet af en startaktion. Ved "running" og "paused" er tilstanden urørt:
+ * en kørende timer erstattes ikke, og pauset tid er endnu ikke gemt.
+ */
+export type TimerStartResult = "started" | "running" | "paused";
+
+/** Ny identitet til fanens timer, se `timerKey`. */
+export function newTimerKey(): string {
+  return crypto.randomUUID();
+}
+
+interface LastPause {
+  at: number;
+  elapsedTime: number;
+  sessionStartTime: number | null;
+}
+
 interface TimerState {
   isRunning: boolean;
   startTime: number | null; // Current session start (resets on pause/resume)
@@ -46,8 +63,19 @@ interface TimerState {
   // alle skrivninger til sessionen bærer den, indtil id'et kendes (#786).
   // Persisteret, så en genindlæsning ikke glemmer den.
   startOpId: string | null;
+  // Fanens egen identitet for timeren (#1340): ny ved hver start, nulstilling
+  // og adoption af en anden session. Den skifter ikke, når id'et læres, så et
+  // stop kan kende sin timer, før serveren har givet den et id. Kun lokal.
+  timerKey: string | null;
   // Versionen ved gendannelse af en ældre pause uden sessions-id.
   legacyPauseVersion: number | null;
+  // Den session brugeren senest har kasseret, til serveren har ryddet eller
+  // erstattet den. Følger med næste start, så den må afløse netop den pause.
+  // Overlever resetTimer med vilje.
+  discardedSessionId: string | null;
+  // The latest known pause: made in this browser, or told by the server at a
+  // stop. Read it with `timerPausedAt`: it may belong to an earlier pause.
+  lastPause: LastPause | null;
 
   startTimer: (opts?: {
     example?: boolean;
@@ -56,7 +84,12 @@ interface TimerState {
     description?: string;
     taskId?: string | null;
     activityTypeId?: string | null;
-  }) => void;
+    /**
+     * Kun afstemningen: serverens kørende timer overtages, også når fanen
+     * står på pause (den er genoptaget på en anden enhed).
+     */
+    adoptServerTimer?: boolean;
+  }) => TimerStartResult;
   stopTimer: () => {
     duration: number;
     startTime: number; // Original session start (ISO timestamp)
@@ -71,6 +104,7 @@ interface TimerState {
   resetTimer: () => void;
   setSessionId: (sessionId: string | null) => void;
   setStartOpId: (startOpId: string | null) => void;
+  setDiscardedSessionId: (sessionId: string | null) => void;
   updateDescription: (description: string) => void;
   updateProject: (projectId: string, clientId: string) => void;
   updateTask: (taskId: string | null) => void;
@@ -86,13 +120,13 @@ interface TimerState {
     clientId?: string;
     description: string;
     taskId?: string;
-  }) => void;
+  }) => TimerStartResult;
   startTimerFromTask: (task: {
     id: string;
     title: string;
     projectId?: string | null;
     clientId?: string | null;
-  }) => void;
+  }) => TimerStartResult;
   continueEntry: (entry: {
     entryId: string;
     projectId?: string;
@@ -101,14 +135,14 @@ interface TimerState {
     hours: number;
     // Postens egen aktivitet (#1418); "Fortsæt" ændrer den ikke
     activityTypeId?: string | null;
-  }) => void;
+  }) => TimerStartResult;
   resumeAsSegment: (entry: {
     entryId: string;
     projectId?: string;
     clientId?: string;
     description: string;
     taskId?: string;
-  }) => void;
+  }) => TimerStartResult;
 }
 
 /**
@@ -131,6 +165,34 @@ export function isGenuinePause(state: {
   );
 }
 
+/** Hvorfor en ny timer ikke må starte nu; null når den må. */
+function startBlockedBy(
+  state: Parameters<typeof isGenuinePause>[0],
+): Exclude<TimerStartResult, "started"> | null {
+  if (state.isRunning) return "running";
+  return isGenuinePause(state) ? "paused" : null;
+}
+
+/**
+ * When the paused timer was paused, or null if that is unknown (paused on
+ * another device, and the server has not said when). The recorded pause only
+ * counts while the timer still shows the same time in the same session.
+ */
+export function timerPausedAt(
+  state: Pick<
+    TimerState,
+    "isRunning" | "elapsedTime" | "sessionStartTime" | "lastPause"
+  >,
+): number | null {
+  const pause = state.lastPause;
+  return !state.isRunning &&
+    pause &&
+    pause.elapsedTime === state.elapsedTime &&
+    pause.sessionStartTime === state.sessionStartTime
+    ? pause.at
+    : null;
+}
+
 export const useTimerStore = create<TimerState>()(
   persist(
     (set, get) => ({
@@ -151,11 +213,17 @@ export const useTimerStore = create<TimerState>()(
       resumeEntryId: null,
       sessionId: null,
       startOpId: null,
+      timerKey: null,
       legacyPauseVersion: null,
+      discardedSessionId: null,
+      lastPause: null,
 
       startTimer: (opts = {}) => {
         const prev = get();
-        if (prev.isRunning) return;
+        const blocked = startBlockedBy(prev);
+        if (blocked && !(blocked === "paused" && opts.adoptServerTimer)) {
+          return blocked;
+        }
         const {
           clientId = null,
           projectId = null,
@@ -194,8 +262,10 @@ export const useTimerStore = create<TimerState>()(
           resumeEntryId: null,
           sessionId: null,
           startOpId: null,
+          timerKey: newTimerKey(),
           legacyPauseVersion: null,
         });
+        return "started";
       },
 
       stopTimer: () => {
@@ -228,6 +298,7 @@ export const useTimerStore = create<TimerState>()(
           resumeEntryId: null,
           sessionId: null,
           startOpId: null,
+          timerKey: newTimerKey(),
           legacyPauseVersion: null,
         });
 
@@ -249,6 +320,13 @@ export const useTimerStore = create<TimerState>()(
         set({
           isRunning: false,
           baseTime: state.elapsedTime,
+          ...(state.isRunning && {
+            lastPause: {
+              at: Date.now(),
+              elapsedTime: state.elapsedTime,
+              sessionStartTime: state.sessionStartTime,
+            },
+          }),
         });
       },
 
@@ -259,7 +337,9 @@ export const useTimerStore = create<TimerState>()(
         // (and was saved) on another client — resuming it would ride the old
         // time into the next entry. Guarded here so every call site (and any
         // future one) inherits the rule.
-        if (!state.sessionStartTime) return;
+        // Kører timeren allerede (genoptaget eller adopteret imens), ville en
+        // ny starttid kaste den kørende tid væk.
+        if (!state.sessionStartTime || state.isRunning) return;
         if (state.elapsedTime > 0 || state.baseTime > 0) {
           // Start a new timing session, keeping baseTime
           // Keep sessionStartTime (don't reset on resume)
@@ -289,6 +369,7 @@ export const useTimerStore = create<TimerState>()(
           resumeEntryId: null,
           sessionId: null,
           startOpId: null,
+          timerKey: newTimerKey(),
           legacyPauseVersion: null,
         });
       },
@@ -299,6 +380,10 @@ export const useTimerStore = create<TimerState>()(
 
       setStartOpId: (startOpId) => {
         set({ startOpId });
+      },
+
+      setDiscardedSessionId: (discardedSessionId) => {
+        set({ discardedSessionId });
       },
 
       updateDescription: (description) => {
@@ -349,6 +434,14 @@ export const useTimerStore = create<TimerState>()(
           // Add to baseTime so it persists through ticks
           baseTime: state.baseTime + minutes * 60,
           elapsedTime: state.elapsedTime + minutes * 60,
+          // Time added during a pause does not move the pause
+          ...(state.lastPause &&
+            timerPausedAt(state) !== null && {
+              lastPause: {
+                ...state.lastPause,
+                elapsedTime: state.elapsedTime + minutes * 60,
+              },
+            }),
         }));
       },
 
@@ -361,7 +454,11 @@ export const useTimerStore = create<TimerState>()(
           );
           // Safety: cap at 24 hours (86400 seconds) per session
           // If startTime is corrupted/very old, this prevents huge values
-          const safeSessionTime = Math.min(currentSessionTime, 86400);
+          // A start adopted from a device whose clock is ahead counts as 0
+          const safeSessionTime = Math.max(
+            0,
+            Math.min(currentSessionTime, 86400),
+          );
           const newElapsed = state.baseTime + safeSessionTime;
           // Cap total at 999 hours
           set({ elapsedTime: Math.min(newElapsed, 3596400) });
@@ -369,7 +466,8 @@ export const useTimerStore = create<TimerState>()(
       },
 
       resumeFromEntry: (entry) => {
-        if (get().isRunning) return;
+        const blocked = startBlockedBy(get());
+        if (blocked) return blocked;
         forgetTimerActivitySuggestion();
         const now = Date.now();
         set({
@@ -389,12 +487,15 @@ export const useTimerStore = create<TimerState>()(
           resumeEntryId: null,
           sessionId: null,
           startOpId: null,
+          timerKey: newTimerKey(),
           legacyPauseVersion: null,
         });
+        return "started";
       },
 
       startTimerFromTask: (task) => {
-        if (get().isRunning) return;
+        const blocked = startBlockedBy(get());
+        if (blocked) return blocked;
         forgetTimerActivitySuggestion();
         const now = Date.now();
         set({
@@ -414,12 +515,15 @@ export const useTimerStore = create<TimerState>()(
           resumeEntryId: null,
           sessionId: null,
           startOpId: null,
+          timerKey: newTimerKey(),
           legacyPauseVersion: null,
         });
+        return "started";
       },
 
       continueEntry: (entry) => {
-        if (get().isRunning) return;
+        const blocked = startBlockedBy(get());
+        if (blocked) return blocked;
         const now = Date.now();
         // Den nye session starter på 0. Postens eksisterende timer lægges
         // først til ved gem — postens starttid og dato røres ikke (kunde A:
@@ -443,12 +547,15 @@ export const useTimerStore = create<TimerState>()(
           resumeEntryId: null,
           sessionId: null,
           startOpId: null,
+          timerKey: newTimerKey(),
           legacyPauseVersion: null,
         });
+        return "started";
       },
 
       resumeAsSegment: (entry) => {
-        if (get().isRunning) return;
+        const blocked = startBlockedBy(get());
+        if (blocked) return blocked;
         forgetTimerActivitySuggestion();
         const now = Date.now();
         set({
@@ -468,8 +575,10 @@ export const useTimerStore = create<TimerState>()(
           continuingEntryHours: 0,
           sessionId: null,
           startOpId: null,
+          timerKey: newTimerKey(),
           legacyPauseVersion: null,
         });
+        return "started";
       },
     }),
     {

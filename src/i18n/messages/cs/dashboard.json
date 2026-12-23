@@ -2,8 +2,6 @@
   "actionBar": {
     "overdueTasks": "{count, plural, one {# úkol po termínu} few {# úkoly po termínu} many {# úkolu po termínu} other {# úkolů po termínu}}",
     "needsAttention": "Vyžaduje pozornost",
-    "lowBalance": "{count, plural, one {# balíček hodin s nízkým zůstatkem} few {# balíčky hodin s nízkým zůstatkem} many {# balíčku hodin s nízkým zůstatkem} other {# balíčků hodin s nízkým zůstatkem}}",
-    "lowBalanceSub": "Nízký zůstatek",
     "expiring": "{count, plural, one {# balíček hodin brzy vyprší} few {# balíčky hodin brzy vyprší} many {# balíčku hodin brzy vyprší} other {# balíčků hodin brzy vyprší}}",
     "expiringSub": "Do 14 dnů",
     "unbilled": "Nevyfakturováno: {amount}",
@@ -40,18 +38,11 @@
     "reportHint": "Narazil jsi na chybu? Použij v aplikaci „Nahlásit chybu nebo chybějící funkci“."
   },
   "trial": {
-    "step": {
-      "hasClient": "Vytvoř prvního klienta",
-      "hasTimeEntry": "Zaznamenej první hodinu",
-      "hasKlippekort": "Vytvoř balíček hodin",
-      "hasInvoice": "Vystav první fakturu"
-    },
     "daysLeft": "Do konce zkušební verze zdarma {count, plural, one {zbývá # den} few {zbývají # dny} many {zbývá # dne} other {zbývá # dní}}",
     "addPayment": "Přidat platbu",
     "gettingStarted": "Začínáme ({done}/{total})",
     "hide": "Skrýt",
-    "progressLabel": "Průběh začátků",
-    "createAccount": "Vytvoř si účet"
+    "progressLabel": "Průběh začátků"
   },
   "widgets": {
     "atRisk": {
@@ -183,7 +174,6 @@
       "none": "Žádné zaznamenané hodiny",
       "thisWeek": "Tento týden",
       "lastWeek": "Minulý týden",
-      "format": "hh:mm",
       "increase": "Nárůst",
       "decrease": "Pokles",
       "vsLastWeek": "oproti minulému týdnu"
@@ -337,7 +327,7 @@
     },
     "rounding": {
       "title": "Bonus ze zaokrouhlení",
-      "inactive": "Zaokrouhlení není zapnuté. Zaokrouhluj hodiny nahoru a vydělej navíc.",
+      "inactive": "Žádnému klientovi se nefakturují zaokrouhlené hodiny. Zapíná se u každého klienta zvlášť.",
       "enable": "Zapnout zaokrouhlení",
       "settings": "Nastavení",
       "thisMonth": "Tento měsíc",
@@ -409,7 +399,6 @@
       "createInvoice": "Vystavit fakturu",
       "invoices": "Faktury",
       "toSettle": "DPH k odvedení",
-      "percentOf": "25 % z {amount} vyfakturováno",
       "nextDeadline": "Příští termín",
       "inDays": "({count, plural, one {za # den} few {za # dny} many {za # dne} other {za # dní}})",
       "overdue": "(po termínu)",

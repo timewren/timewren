@@ -80,7 +80,7 @@ export function RateHistory({ clientId, projectId }: RateHistoryProps) {
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-2 text-sm">
                 <CalendarClock className="h-4 w-4 shrink-0 text-brand-600 dark:text-brand-400" />
-                <span className="tabular-nums text-gray-900 dark:text-white">
+                <span className="text-gray-900 dark:text-white">
                   → {money(parseFloat(change.newRate), locale)} kr
                 </span>
               </div>
@@ -115,7 +115,7 @@ export function RateHistory({ clientId, projectId }: RateHistoryProps) {
                   ) : (
                     <TrendingDown className="h-4 w-4 shrink-0 text-red-600 dark:text-red-400" />
                   )}
-                  <span className="tabular-nums text-gray-900 dark:text-white">
+                  <span className="text-gray-900 dark:text-white">
                     {oldRate > 0 ? `${money(oldRate, locale)} kr` : t("noRate")}{" "}
                     → {money(newRate, locale)} kr
                   </span>

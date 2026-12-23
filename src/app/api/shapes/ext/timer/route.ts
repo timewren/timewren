@@ -1,8 +1,11 @@
-import { and, eq, gt, isNull, or } from "drizzle-orm";
 import type { NextRequest } from "next/server";
 import { db } from "@/lib/db";
 import { extensionTokens } from "@/lib/db/schema";
-import { tokenLookup } from "@/lib/security/token-hash";
+import { fetchShapeUpstream } from "@/lib/electric/upstream";
+import {
+  activeTokenWhere,
+  touchTokenWhere,
+} from "@/lib/security/extension-token";
 
 /**
  * ElectricSQL proxy-gatekeeper for the browser EXTENSION's timer shape
@@ -64,26 +67,21 @@ export async function GET(request: NextRequest) {
     return new Response("missing token", { status: 401 });
   }
 
-  // Same active-token rule as the extension tRPC procedures.
+  // Same active-token rule as the extension tRPC procedures, checked on every
+  // long-poll round so a revoked or expired token stops at once (no cache).
   const tokenRow = await db.query.extensionTokens.findFirst({
-    where: and(
-      tokenLookup(extensionTokens.tokenHash, token),
-      eq(extensionTokens.isRevoked, false),
-      or(
-        isNull(extensionTokens.expiresAt),
-        gt(extensionTokens.expiresAt, new Date()),
-      ),
-    ),
+    where: activeTokenWhere(token),
     columns: { userId: true },
   });
-  if (!tokenRow) {
+  const userId = tokenRow?.userId;
+  if (!userId) {
     return new Response("invalid token", { status: 401 });
   }
 
   const upstream = new URL(`${electricUrl.replace(/\/$/, "")}/v1/shape`);
   upstream.searchParams.set("table", "timer_states");
   upstream.searchParams.set("where", '"user_id" = $1');
-  upstream.searchParams.set("params[1]", tokenRow.userId);
+  upstream.searchParams.set("params[1]", userId);
   upstream.searchParams.set("secret", electricSecret);
 
   for (const [key, value] of request.nextUrl.searchParams) {
@@ -92,16 +90,25 @@ export async function GET(request: NextRequest) {
     }
   }
 
-  let electricResponse: Response;
-  try {
-    electricResponse = await fetch(upstream.toString(), {
-      method: "GET",
-      headers: { accept: "application/json" },
-      signal: request.signal,
-    });
-  } catch (err) {
-    console.error("[shapes/ext/timer] upstream fetch failed:", err);
-    return new Response("electric unreachable", { status: 502 });
+  // Lukker extensionen sit long-poll, er det ikke en fejl (499); et
+  // hængende Electric giver 504 efter 60 s (lib/electric/upstream.ts).
+  const result = await fetchShapeUpstream(
+    upstream.toString(),
+    request.signal,
+    "shapes/ext/timer",
+  );
+  if (result.failed) return result.failed;
+  const electricResponse = result.upstream;
+
+  // Brug forlænger det glidende udløb (#1303), også når klienten kun læser
+  // timeren her. Electrics long-poll kalder ofte, så højst én skrivning i
+  // timen (touchTokenWhere); usageCount tælles kun for tRPC-kald.
+  if (electricResponse.ok) {
+    void db
+      .update(extensionTokens)
+      .set({ lastUsedAt: new Date() })
+      .where(touchTokenWhere(token))
+      .catch(() => {});
   }
 
   const responseHeaders = new Headers();

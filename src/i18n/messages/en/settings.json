@@ -4,7 +4,7 @@
   "languageDescription": "Choose your preferred language",
   "theme": "Theme",
   "rounding": "Time Rounding",
-  "roundingDescription": "Rounding only affects display, reports and invoicing. Actual time is never changed.",
+  "roundingDescription": "Rounding affects display and reports. Invoices use it only for clients where \"Use rounding on invoices\" is on. Actual time is never changed.",
   "roundingEnabled": "Round time entries",
   "roundingMinutes": "Round to nearest",
   "roundingMethod": "Rounding method",
@@ -78,7 +78,9 @@
   "danger": {
     "title": "Danger zone",
     "description": "When you delete your account, you permanently lose access to all your data.",
-    "deleteAccount": "Delete account"
+    "deleteAccount": "Delete account",
+    "exportFirst": "Download your data first. It cannot be downloaded once the account is deleted, including invoices you must keep under bookkeeping law.",
+    "exportLink": "Download your data"
   },
   "deleteModal": {
     "title": "Delete account",

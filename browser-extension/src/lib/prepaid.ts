@@ -24,6 +24,29 @@ export function canTakePrepaidHours(
   return hours !== undefined && hours > 0 ? remaining >= hours : remaining > 0;
 }
 
+const roundHours = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
+const snap = (n: number) => Math.round(n * 1e6) / 1e6;
+
+/**
+ * Timerne et træk koster efter klip-afrunding. Spejler
+ * `normalizePrepaidDeductionHours` i src/lib/prepaid/hours.ts (paritetstest i
+ * prepaid-parity.test.ts).
+ */
+export function prepaidDeductionHours(
+  hours: number,
+  clipSizeMinutes?: number | null,
+): number {
+  if (!clipSizeMinutes || clipSizeMinutes <= 0) return roundHours(hours);
+  let clips = Math.ceil(snap((hours * 60) / clipSizeMinutes));
+  if (
+    clips > 1 &&
+    roundHours(((clips - 1) * clipSizeMinutes) / 60) >= roundHours(hours)
+  ) {
+    clips -= 1;
+  }
+  return Math.ceil(snap((clips * clipSizeMinutes * 100) / 60)) / 100;
+}
+
 /** Kundens kort der kan tage et træk (saldo tilbage eller overtræk tilladt). */
 export function packagesForClient(
   packages: PrepaidPackage[] | undefined,
@@ -42,6 +65,8 @@ export function packagesForClient(
  * udløber først, så et kort med udløbsdato bruges op inden det forfalder;
  * kort uden udløb kommer sidst. Ved samme udløb (eller to uden) bruges det
  * ældste købte kort først (FIFO). Returnerer null hvis kunden ingen har.
+ * Kendes timetallet, springes et "block"-kort over, der ikke kan dække det,
+ * når et andet kort kan.
  *
  * Dette er et FORSLAG. Brugeren kan fravælge det, og serveren trækker aldrig
  * uden at extensionen sender et eksplicit kort-id.
@@ -53,6 +78,7 @@ export function packagesForClient(
 export function pickAutoPrepaid(
   packages: PrepaidPackage[] | undefined,
   clientId: string | null | undefined,
+  hours?: number,
 ): PrepaidPackage | null {
   const candidates = packagesForClient(packages, clientId).filter(
     (p) => p.autoDeduct,
@@ -60,8 +86,15 @@ export function pickAutoPrepaid(
   if (candidates.length === 0) return null;
 
   // Kort med saldo før kort, der kun kan tage overtræk (#1319), som web.
-  const withBalance = candidates.filter((p) => Number(p.remainingHours) > 0);
-  const pool = withBalance.length > 0 ? withBalance : candidates;
+  const fitting = candidates.filter((p) =>
+    canTakePrepaidHours(
+      p,
+      hours && prepaidDeductionHours(hours, p.clipSizeMinutes),
+    ),
+  );
+  const usable = fitting.length > 0 ? fitting : candidates;
+  const withBalance = usable.filter((p) => Number(p.remainingHours) > 0);
+  const pool = withBalance.length > 0 ? withBalance : usable;
 
   return [...pool].sort((a, b) => {
     const ea = isoMs(a.expiresAt);
@@ -119,6 +152,7 @@ export function resolvePrepaidPackage(
   choice: PrepaidChoice | null | undefined,
   packages: PrepaidPackage[] | undefined,
   clientId: string | null | undefined,
+  hours?: number,
 ): PrepaidResolution {
   if (choice?.mode === "none") return { pkg: null, pinnedUnavailable: false };
 
@@ -131,7 +165,10 @@ export function resolvePrepaidPackage(
       : { pkg: null, pinnedUnavailable: true };
   }
 
-  return { pkg: pickAutoPrepaid(packages, clientId), pinnedUnavailable: false };
+  return {
+    pkg: pickAutoPrepaid(packages, clientId, hours),
+    pinnedUnavailable: false,
+  };
 }
 
 /**

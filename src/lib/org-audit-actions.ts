@@ -96,6 +96,8 @@ export type OrgAuditAction =
   // AI-apps forbundet via OAuth til MCP-endpointet (#912)
   | "mcp_app_connected"
   | "mcp_app_revoked"
+  // En AI-app eller API-nøgle ændrede noget via MCP (#912)
+  | "mcp_action"
   // AI-udbyder, model og samtykke for organisationen (#1355)
   | "ai_settings_updated";
 
@@ -158,6 +160,7 @@ export const AUDIT_ACTION_LABELS: Record<OrgAuditAction, string> = {
   dpa_accepted: "Databehandleraftale accepteret",
   mcp_app_connected: "AI-app forbundet",
   mcp_app_revoked: "AI-app afbrudt",
+  mcp_action: "Ændring via AI-app",
   ai_settings_updated: "AI-indstillinger ændret",
   work_plan_created: "Arbejdsplan oprettet",
   work_plan_updated: "Arbejdsplan ændret",
@@ -272,6 +275,7 @@ export const AUDIT_ACTION_CATEGORY: Record<OrgAuditAction, OrgAuditCategory> = {
   admin_impersonation_started: "security",
   mcp_app_connected: "security",
   mcp_app_revoked: "security",
+  mcp_action: "security",
   ai_settings_updated: "security",
 };
 

@@ -139,8 +139,16 @@ export function StoreSubscriptionSection() {
       </View>
     );
   }
-  if (!billing.buyable)
-    return null;
+  if (!billing.buyable) {
+    if (!isStoreSource(current))
+      return null;
+    return (
+      <View>
+        <CurrentStorePlan current={current} />
+        <ListRow title={translate('billing.manage')} onPress={billing.manage} last testID="billing-manage" />
+      </View>
+    );
+  }
   const offers = billing.offers.data ?? [];
   const busy = billing.purchasing || billing.restoring;
   // Butikken kender ingen af produkterne (fx før de er godkendt i App Store Connect): hellere

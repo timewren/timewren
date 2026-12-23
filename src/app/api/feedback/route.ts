@@ -12,6 +12,7 @@ import { headers } from "next/headers";
 import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { resolveActiveOrgId } from "@/lib/auth/active-org";
+import { refuseForeignOrigin } from "@/lib/auth/request-origin";
 import { db } from "@/lib/db";
 import { parseBugbottleReport } from "@/lib/feedback/report";
 import { FeedbackSubmitError, submitFeedback } from "@/lib/feedback/submit";
@@ -27,6 +28,9 @@ import { FEEDBACK_USER_HEADER } from "@/lib/feedback/types";
 const MAX_BODY_BYTES = 4 * 1024 * 1024;
 
 export async function POST(request: Request) {
+  const refused = await refuseForeignOrigin(request);
+  if (refused) return refused;
+
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session?.user?.id) {
     return NextResponse.json(

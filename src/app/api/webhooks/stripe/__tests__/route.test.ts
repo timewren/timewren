@@ -80,6 +80,7 @@ vi.mock("@/lib/email/desktop-license", () => ({
     (sendLicenseKeyEmail as (...a: unknown[]) => unknown)(...args),
 }));
 vi.mock("@/lib/utils/sentry", () => ({ captureRouteError: vi.fn() }));
+vi.mock("@/lib/notifications/admin", () => ({ notifyAdmin: vi.fn() }));
 
 // TimeWren-handleren testes for sig (timewren-stripe-webhook.test.ts); her
 // kun at route'en sender brandede events dertil og ikke til desktop-flowet.
@@ -97,6 +98,8 @@ vi.mock("@/lib/billing/timewren-stripe-webhook", async (importOriginal) => ({
 }));
 
 import { db } from "@/lib/db";
+import { notifyAdmin } from "@/lib/notifications/admin";
+import { captureRouteError } from "@/lib/utils/sentry";
 import { POST } from "../route";
 
 const stripe = new Stripe("sk_test_dummy_not_a_real_key");
@@ -251,7 +254,7 @@ describe("POST /api/webhooks/stripe", () => {
     });
     expect(sendLicenseKeyEmail).toHaveBeenCalledTimes(1);
     expect(
-      inserts.find((i) => i.values.eventId === "evt_test_checkout")?.values,
+      inserts.findLast((i) => i.values.eventId === "evt_test_checkout")?.values,
     ).toMatchObject({ source: "stripe", status: "success" });
 
     // Licensnøglen og kundens mail må aldrig havne i loggen.
@@ -335,24 +338,12 @@ describe("POST /api/webhooks/stripe", () => {
   });
 
   it("behandler et event igen, når den tidligere kørsel fejlede", async () => {
-    const findFirst = vi.mocked(db.query.webhookEvents.findFirst);
-    findFirst.mockClear();
     const res = await POST(signedRequest(checkoutCompleted));
     expect(res.status).toBe(200);
 
-    // Dedup må kun matche rækker, der ikke har status 'error'.
-    const arg = findFirst.mock.calls[0]?.[0] as { where: unknown };
-    const seen = new WeakSet<object>();
-    const whereJson = JSON.stringify(arg.where, (_k, v) => {
-      if (typeof v === "object" && v !== null) {
-        if (seen.has(v)) return undefined;
-        seen.add(v);
-      }
-      return v;
-    });
-    expect(whereJson).toContain('"error"');
-    // ...and it must be a "not equal" condition, not eq(status, 'error').
-    expect(whereJson).toContain("<>");
+    // Kravet (claimWebhookEvent) overtager en 'error'-række; se
+    // payment-webhooks.dbtest.ts for det samme mod en rigtig database.
+    expect(claims[0]).toMatchObject({ eventId: "evt_test_checkout" });
 
     // Registreringen er en upsert, så eventId's unique-constraint holder.
     expect(conflicts).toHaveLength(1);
@@ -439,6 +430,72 @@ describe("POST /api/webhooks/stripe", () => {
     );
     expect(whereJson).toContain("stripe_subscription_id");
     expect(whereJson).toContain("sub_test_1");
+  });
+
+  describe("betalingsstatus på licenskøb", () => {
+    const withSession = (
+      type: string,
+      session: Record<string, unknown>,
+      id = "evt_async",
+    ) => ({
+      ...checkoutCompleted,
+      id,
+      type,
+      data: { object: { ...checkoutCompleted.data.object, ...session } },
+    });
+
+    it("et ubetalt køb giver ingen licens, før betalingen er gennemført", async () => {
+      vi.spyOn(console, "warn").mockImplementation(() => {});
+      await POST(
+        signedRequest(
+          withSession("checkout.session.completed", {
+            payment_status: "unpaid",
+          }),
+        ),
+      );
+      expect(inserts.find((i) => "licenseKey" in i.values)).toBeUndefined();
+      expect(sendLicenseKeyEmail).not.toHaveBeenCalled();
+
+      await POST(
+        signedRequest(
+          withSession(
+            "checkout.session.async_payment_succeeded",
+            { payment_status: "paid" },
+            "evt_async_2",
+          ),
+        ),
+      );
+      expect(inserts.filter((i) => "licenseKey" in i.values)).toHaveLength(1);
+    });
+
+    it("en fejlet forsinket betaling giver ingen licens", async () => {
+      vi.spyOn(console, "warn").mockImplementation(() => {});
+      const res = await POST(
+        signedRequest(
+          withSession("checkout.session.async_payment_failed", {
+            payment_status: "unpaid",
+          }),
+        ),
+      );
+      expect(res.status).toBe(200);
+      expect(sendLicenseKeyEmail).not.toHaveBeenCalled();
+    });
+
+    it("et betalt køb uden mail alarmeres og gemmes som fejl", async () => {
+      vi.spyOn(console, "error").mockImplementation(() => {});
+      const res = await POST(
+        signedRequest(
+          withSession("checkout.session.completed", {
+            payment_status: "paid",
+            customer_email: null,
+            customer_details: null,
+          }),
+        ),
+      );
+      expect(res.status).toBe(200);
+      expect(conflicts[0].values).toMatchObject({ status: "error" });
+      expect(notifyAdmin).toHaveBeenCalledTimes(1);
+    });
   });
 
   it("deaktiverer licensen og frigør devices på fuld refundering", async () => {
@@ -591,11 +648,6 @@ describe("POST /api/webhooks/stripe", () => {
       expect(handleTimewren).toHaveBeenCalledTimes(1);
     });
 
-    it("desktop-events uden brand gør ikke krav (flowet er uændret)", async () => {
-      await POST(signedRequest(checkoutCompleted));
-      expect(claims).toHaveLength(0);
-    });
-
     it("afvist (brand-mismatch): logges som fejl, svar 200 uden nyt forsøg", async () => {
       handleTimewren.mockResolvedValueOnce({
         outcome: "rejected",
@@ -608,6 +660,10 @@ describe("POST /api/webhooks/stripe", () => {
         eventId: "evt_tw_checkout",
         status: "error",
         errorMessage: "rejected: organization-brand-mismatch",
+      });
+      expect(captureRouteError).toHaveBeenCalledTimes(1);
+      expect(notifyAdmin).toHaveBeenCalledWith("webhook_rejected", {
+        reason: expect.stringContaining("organization-brand-mismatch"),
       });
     });
 

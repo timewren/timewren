@@ -2,6 +2,7 @@ import { createId } from "@paralleldrive/cuid2";
 import { relations, sql } from "drizzle-orm";
 import {
   type AnyPgColumn,
+  bigint,
   boolean,
   check,
   customType,
@@ -19,6 +20,7 @@ import {
   uuid,
   varchar,
 } from "drizzle-orm/pg-core";
+import type { JobTimesheetSnapshot } from "@/lib/jobs/timesheet-snapshot";
 import type { LaneCategory } from "@/lib/kanban/lane-category";
 
 const bytea = customType<{ data: Buffer; driverData: Buffer }>({
@@ -239,25 +241,29 @@ export const users = pgTable("user", {
 
 // Better-Auth accounts table (for OAuth and password storage)
 // Column names must be camelCase to match Better-Auth expectations
-export const accounts = pgTable("account", {
-  id: text("id").primaryKey(),
-  userId: text("userId")
-    .references(() => users.id)
-    .notNull(),
-  accountId: text("accountId").notNull(),
-  providerId: text("providerId").notNull(),
-  // OAuth tokens (required for social login linking)
-  accessToken: text("accessToken"),
-  refreshToken: text("refreshToken"),
-  accessTokenExpiresAt: timestamp("accessTokenExpiresAt"),
-  refreshTokenExpiresAt: timestamp("refreshTokenExpiresAt"),
-  scope: text("scope"),
-  idToken: text("idToken"),
-  // Password for credential provider
-  password: text("password"),
-  createdAt: timestamp("createdAt").defaultNow().notNull(),
-  updatedAt: timestamp("updatedAt").defaultNow().notNull(),
-});
+export const accounts = pgTable(
+  "account",
+  {
+    id: text("id").primaryKey(),
+    userId: text("userId")
+      .references(() => users.id)
+      .notNull(),
+    accountId: text("accountId").notNull(),
+    providerId: text("providerId").notNull(),
+    // OAuth tokens (required for social login linking)
+    accessToken: text("accessToken"),
+    refreshToken: text("refreshToken"),
+    accessTokenExpiresAt: timestamp("accessTokenExpiresAt"),
+    refreshTokenExpiresAt: timestamp("refreshTokenExpiresAt"),
+    scope: text("scope"),
+    idToken: text("idToken"),
+    // Password for credential provider
+    password: text("password"),
+    createdAt: timestamp("createdAt").defaultNow().notNull(),
+    updatedAt: timestamp("updatedAt").defaultNow().notNull(),
+  },
+  (table) => [index("account_user_id_idx").on(table.userId)],
+);
 
 // Better-Auth sessions table
 // Column names must be camelCase to match Better-Auth expectations
@@ -353,6 +359,9 @@ export const clients = pgTable(
     roundingEnabled: boolean("rounding_enabled"),
     roundingMinutes: integer("rounding_minutes"),
     roundingMethod: varchar("rounding_method", { length: 10 }),
+    // Brug afrundingen på nye fakturaer (0191): opt-in pr. kunde.
+    // Se src/lib/invoicing/entry-rounding.ts.
+    roundInvoiceHours: boolean("round_invoice_hours").default(false).notNull(),
     // Klippekort-beløb pr. kunde: null = arv users.hidePrepaidValue,
     // true = skjul, false = vis altid.
     hidePrepaidValue: boolean("hide_prepaid_value"),
@@ -513,6 +522,10 @@ export const projects = pgTable(
     // Enterprise-timeseddel: projektet står fast i ugegrid'et for ALLE
     // medarbejdere i org'en (ellers kun for dem i project_assignments).
     availableToAll: boolean("available_to_all").default(false).notNull(),
+    // Sagsadresse (håndværk): hvor arbejdet udføres. Fritekst på én linje
+    // ("Vestergade 12, 8000 Aarhus C"); vises på sagen og timesedlen med et
+    // kortlink. Valgfri for alle brancher.
+    siteAddress: varchar("site_address", { length: 500 }),
     createdAt: timestamp("created_at").defaultNow().notNull(),
     updatedAt: timestamp("updated_at").defaultNow().notNull(),
   },
@@ -953,6 +966,13 @@ export const invoices = pgTable(
     // udstedt faktura eller kreditnota ændrer derfor aldrig beløb, når
     // kunden senere skifter momsbehandling. NULL = standardmoms.
     vatTreatment: varchar("vat_treatment", { length: 20 }),
+    // Momssats, valuta og momsregistrering, som fakturaen blev udstedt med
+    // (0186, lib/invoices/issued-values.ts): en udstedt faktura og dens
+    // kreditnota ændrer sig ikke, når skabelon eller virksomhedsprofil gør.
+    // NULL = kladde eller udstedt før kolonnerne; så gælder de aktuelle.
+    issuedVatRate: decimal("issued_vat_rate", { precision: 5, scale: 2 }),
+    issuedCurrency: varchar("issued_currency", { length: 10 }),
+    issuedVatRegistered: boolean("issued_vat_registered"),
     // Automatiske rykkere (#92): venlig påmindelse før forfald.
     // reminderSentAt/reminderCount fandtes allerede og genbruges til
     // rykker-sporingen.
@@ -964,7 +984,11 @@ export const invoices = pgTable(
     // External integration IDs
     billyInvoiceId: varchar("billy_invoice_id", { length: 255 }),
     dineroInvoiceGuid: varchar("dinero_invoice_guid", { length: 255 }),
+    // Bogført nummer. Rækker fra før 0191 kan have et kladdenummer her, så
+    // synken stoler ikke på tallet alene (invoices/economic-status.ts).
     economicInvoiceNumber: integer("economic_invoice_number"),
+    // Kladdenummer (0191): egen nummerserie i e-conomic, aldrig et fakturanummer.
+    economicDraftInvoiceNumber: integer("economic_draft_invoice_number"),
     // Reminder tracking
     reminderSentAt: timestamp("reminder_sent_at"),
     reminderCount: integer("reminder_count").default(0),
@@ -1024,11 +1048,29 @@ export const invoiceLines = pgTable(
     taskId: uuid("task_id").references(() => tasks.id, {
       onDelete: "set null",
     }),
+    // Håndværk (21/12-2026): linjens oprindelse, så faktura-PDF og
+    // regnskabseksporten kan vise materialer og kørsel som egne linjer.
+    // time | material | mileage | fixed_price | on_account; null = manuel/ældre.
+    lineKind: varchar("line_kind", { length: 20 }),
+    expenseId: uuid("expense_id").references(
+      (): AnyPgColumn => projectExpenses.id,
+      { onDelete: "set null" },
+    ),
+    mileageEntryId: uuid("mileage_entry_id").references(
+      (): AnyPgColumn => mileageEntries.id,
+      { onDelete: "set null" },
+    ),
+    // Sagen bag en fast pris- eller a conto-linje, så restbeløbet kan regnes
+    // ud fra det allerede fakturerede (kreditnotaer kopierer feltet og netter).
+    projectId: uuid("project_id").references((): AnyPgColumn => projects.id, {
+      onDelete: "set null",
+    }),
     sortOrder: integer("sort_order").default(0).notNull(),
     createdAt: timestamp("created_at").defaultNow().notNull(),
   },
   (table) => ({
     invoiceIdIdx: index("invoice_lines_invoice_id_idx").on(table.invoiceId),
+    projectIdIdx: index("invoice_lines_project_id_idx").on(table.projectId),
   }),
 );
 
@@ -1619,6 +1661,9 @@ export const subscriptions = pgTable(
     // butikken, ikke Alunta. Se src/lib/store-billing/.
     storeProvider: varchar("store_provider", { length: 20 }), // 'apple' | 'google'
     storeProductId: varchar("store_product_id", { length: 255 }),
+    // Android-appen (pakkenavn) et Google Play-køb hører til; null = ukendt
+    // (Apple, RevenueCat og rækker fra før #1435).
+    storePackageName: varchar("store_package_name", { length: 255 }),
     storeOriginalTransactionId: varchar("store_original_transaction_id", {
       length: 255,
     }),
@@ -2741,6 +2786,15 @@ export const organizations = pgTable("organizations", {
   // Auto-lås (#518): fra denne ISO-ugedag (1 = mandag … 7 = søndag) er
   // forrige uge låst for medarbejdere. null = ingen auto-lås.
   timesheetAutoLockWeekday: integer("timesheet_auto_lock_weekday"),
+  // Branche (håndværk, 21/12-2026): valgfri. Styrer kun standarder (ord som
+  // "sag" i stedet for "projekt", hvilke sagsfelter der vises), aldrig
+  // adgang. freelance_it | kreativ | konsulent | haandvaerk | andet; null =
+  // ikke valgt. Se src/lib/org/industry.ts.
+  industry: varchar("industry", { length: 30 }),
+  // Kørselssats i kr. pr. km til fakturerbar kørsel og godtgørelse. null =
+  // ingen sats sat endnu; appen skriver aldrig en sats ind af sig selv, da
+  // statens takst ændres hvert år (hjælpeteksten peger på Skattestyrelsen).
+  mileageRatePerKm: decimal("mileage_rate_per_km", { precision: 6, scale: 2 }),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
@@ -3501,7 +3555,8 @@ export const extensionTokens = pgTable("extension_tokens", {
   lastUsedIp: varchar("last_used_ip", { length: 45 }),
   usageCount: integer("usage_count").default(0),
 
-  // Expiration (null = never expires)
+  // Absolut udløb (null = intet). Tokens uden refresh-token udløber desuden
+  // efter 90 dage uden brug (lastUsedAt), se lib/security/extension-token.ts.
   expiresAt: timestamp("expires_at"),
 
   // Status
@@ -3603,6 +3658,9 @@ export const timerStates = pgTable("timer_states", {
   intent: varchar("intent", { length: 20 }), // 'stopping', 'paused_for_save', null
   intentAt: timestamp("intent_at"),
   intentFrom: varchar("intent_from", { length: 20 }), // 'web', 'extension'
+  // Server-udstedt id på det aktuelle stop-claim (#1340). Hvert claim skriver
+  // et nyt; gælder kun, mens intent = 'stopping'. Se timer-sessions.md.
+  stopId: uuid("stop_id"),
 
   // Idle detection
   isIdle: boolean("is_idle").default(false),
@@ -3728,6 +3786,46 @@ export const timerSessions = pgTable(
       .on(table.userId, table.startOpId)
       .where(sql`${table.startOpId} IS NOT NULL`),
   }),
+);
+
+// Synk-latens (docs/sync.md, afsnit "Måling"): hvor lang tid går der, fra en
+// timer startes på én enhed, til en ANDEN enhedstype første gang læser den
+// nye session. To tabeller, skrevet i hver sin transaktion, så de hverken har
+// en direkte nøgle eller et fælles xmin. Nabo-xmin eller få observationer kan
+// dog stadig afsløre en måling (docs/sync.md):
+// - `timer_sync_seen`: kortlivet deduplikering. Nøglen er en HMAC af session
+//   og læsende kilde med serverens hemmelighed, så den ikke kan sammenkædes
+//   med timer_sessions i databasen; udløbet er sessionens målevindue rundet
+//   op til hele 5 min, ikke læsetidspunktet. Ryddes af timer-cleanup ved
+//   udløbet.
+// - `timer_sync_latency`: kun aggregerede tællere pr. døgn, retning og
+//   latens-spand. Ingen session, bruger, kunde eller tidspunkt i døgnet.
+//   Ryddes efter 30 dage.
+export const timerSyncSeen = pgTable(
+  "timer_sync_seen",
+  {
+    key: varchar("key", { length: 64 }).primaryKey(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  },
+  (table) => [index("timer_sync_seen_expires_at_idx").on(table.expiresAt)],
+);
+
+export const timerSyncLatency = pgTable(
+  "timer_sync_latency",
+  {
+    /** Døgnet (UTC) for læsningerne */
+    day: date("day").notNull(),
+    startSource: varchar("start_source", { length: 16 }).notNull(),
+    seenSource: varchar("seen_source", { length: 16 }).notNull(),
+    /** Spandens øvre grænse i ms (SYNC_LATENCY_BUCKETS_MS) */
+    bucketMs: integer("bucket_ms").notNull(),
+    count: integer("count").default(0).notNull(),
+  },
+  (table) => [
+    primaryKey({
+      columns: [table.day, table.startSource, table.seenSource, table.bucketMs],
+    }),
+  ],
 );
 
 // Stabilitetsvagten: fund fra cron'en stability-watch (hvert 15. min). Én
@@ -3952,6 +4050,12 @@ export const calendarEvents = pgTable(
     // Fra scripts/migrate-safe.ts (applySchemaPatches) — deklareret her, så
     // db:push/generate ikke foreslår at droppe dem (#1115).
     index("calendar_events_org_id_idx").on(table.organizationId),
+    // Google-synken slår op på Googles id, og kalenderen på ugen (0187).
+    index("calendar_events_user_external_idx").on(
+      table.userId,
+      table.externalId,
+    ),
+    index("calendar_events_user_start_idx").on(table.userId, table.startTime),
   ],
 );
 
@@ -4006,7 +4110,7 @@ export const aiProcessingLogs = pgTable("ai_processing_logs", {
   sourceId: varchar("source_id", { length: 255 }), // ID of the source item
 
   // AI operation
-  operation: varchar("operation", { length: 50 }).notNull(), // 'parse_email', 'categorize', 'prioritize', 'estimate_time'
+  operation: varchar("operation", { length: 50 }).notNull(), // 'parse_email', 'parse_time_entry', ...
   model: varchar("model", { length: 50 }).notNull(), // 'gpt-4o-mini', 'gpt-4', etc.
 
   // Input/Output
@@ -4028,6 +4132,34 @@ export const aiProcessingLogs = pgTable("ai_processing_logs", {
 
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
+
+// Anonymous daily totals of AI log rows older than 90 days (see
+// src/lib/ai/usage-rollup.ts). Never add a column that points to a person, an
+// organization or a single call.
+export const aiUsageDaily = pgTable(
+  "ai_usage_daily",
+  {
+    day: date("day").notNull(),
+    operation: varchar("operation", { length: 50 }).notNull(),
+    provider: varchar("provider", { length: 20 }).notNull(),
+    model: varchar("model", { length: 50 }).notNull(),
+    status: varchar("status", { length: 20 }).notNull(),
+    calls: integer("calls").notNull(),
+    tokens: bigint("tokens", { mode: "number" }).notNull(),
+    processingMs: bigint("processing_ms", { mode: "number" }).notNull(),
+  },
+  (table) => [
+    primaryKey({
+      columns: [
+        table.day,
+        table.operation,
+        table.provider,
+        table.model,
+        table.status,
+      ],
+    }),
+  ],
+);
 
 // ============================================
 // AI Processing Relations
@@ -4807,7 +4939,9 @@ export const cronJobLogs = pgTable(
 // Email Delivery Logs (Email Tracking)
 // ============================================
 
-// Tracks all sent emails for delivery stats
+// In use: the outbox queue for the "trial ended" email (#1290), written and
+// read by src/lib/billing/trial-expired-*.ts. Do not drop it. Mail delivery
+// stats live in sent_emails, not here.
 export const emailDeliveryLogs = pgTable(
   "email_delivery_logs",
   {
@@ -8040,3 +8174,252 @@ export const resourcePlanEntries = pgTable(
     ),
   }),
 );
+
+// Materialer og udlæg på en sag (håndværk, 21/12-2026). Beløb er ekskl.
+// moms; vatRate er købsmomsen på bilaget (til bogføringen), mens fakturaen
+// lægger salgsmoms på efter fakturaens egen momsbehandling. unitPrice er
+// salgsprisen pr. enhed: enten indtastet direkte eller udregnet af kostpris
+// + markupPercent (src/lib/jobs/calc.ts). Arkivér frem for at slette.
+export const projectExpenses = pgTable(
+  "project_expenses",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    organizationId: text("organization_id")
+      .references(() => organizations.id)
+      .notNull(),
+    // Medarbejderen der købte/brugte materialet (ejer af posten)
+    userId: text("user_id")
+      .references(() => users.id)
+      .notNull(),
+    projectId: uuid("project_id")
+      .references(() => projects.id)
+      .notNull(),
+    date: date("date", { mode: "string" }).notNull(),
+    description: varchar("description", { length: 500 }).notNull(),
+    quantity: decimal("quantity", { precision: 10, scale: 2 })
+      .default("1")
+      .notNull(),
+    unit: varchar("unit", { length: 20 }),
+    unitCost: decimal("unit_cost", { precision: 12, scale: 2 })
+      .default("0")
+      .notNull(),
+    markupPercent: decimal("markup_percent", { precision: 6, scale: 2 }),
+    unitPrice: decimal("unit_price", { precision: 12, scale: 2 })
+      .default("0")
+      .notNull(),
+    vatRate: decimal("vat_rate", { precision: 5, scale: 2 })
+      .default("25")
+      .notNull(),
+    billable: boolean("billable").default(true).notNull(),
+    invoiceId: uuid("invoice_id").references(() => invoices.id, {
+      onDelete: "set null",
+    }),
+    invoicedAt: timestamp("invoiced_at"),
+    isArchived: boolean("is_archived").default(false).notNull(),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+    updatedAt: timestamp("updated_at").defaultNow().notNull(),
+  },
+  (table) => [
+    index("project_expenses_org_project_idx").on(
+      table.organizationId,
+      table.projectId,
+    ),
+    index("project_expenses_user_date_idx").on(table.userId, table.date),
+    index("project_expenses_invoice_idx").on(table.invoiceId),
+    check("project_expenses_quantity_positive", sql`quantity > 0`),
+  ],
+);
+
+export const projectExpensesRelations = relations(
+  projectExpenses,
+  ({ one }) => ({
+    project: one(projects, {
+      fields: [projectExpenses.projectId],
+      references: [projects.id],
+    }),
+    user: one(users, {
+      fields: [projectExpenses.userId],
+      references: [users.id],
+    }),
+    invoice: one(invoices, {
+      fields: [projectExpenses.invoiceId],
+      references: [invoices.id],
+    }),
+  }),
+);
+
+// Kørsel (håndværk, 21/12-2026): én række pr. tur. km er turens samlede
+// længde (også retur, hvis medarbejderen kørte frem og tilbage). Satsen
+// gemmes på turen, når den registreres (organisationens mileageRatePerKm), så
+// en senere satsændring ikke ændrer gamle ture eller fakturaer. projectId er
+// valgfri: ture uden sag tæller med i godtgørelsesoversigten, men kan ikke
+// faktureres.
+export const mileageEntries = pgTable(
+  "mileage_entries",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    organizationId: text("organization_id")
+      .references(() => organizations.id)
+      .notNull(),
+    userId: text("user_id")
+      .references(() => users.id)
+      .notNull(),
+    projectId: uuid("project_id").references(() => projects.id),
+    date: date("date", { mode: "string" }).notNull(),
+    fromAddress: varchar("from_address", { length: 300 }),
+    toAddress: varchar("to_address", { length: 300 }),
+    km: decimal("km", { precision: 8, scale: 1 }).notNull(),
+    purpose: varchar("purpose", { length: 300 }),
+    ratePerKm: decimal("rate_per_km", { precision: 6, scale: 2 }),
+    billable: boolean("billable").default(true).notNull(),
+    invoiceId: uuid("invoice_id").references(() => invoices.id, {
+      onDelete: "set null",
+    }),
+    invoicedAt: timestamp("invoiced_at"),
+    isArchived: boolean("is_archived").default(false).notNull(),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+    updatedAt: timestamp("updated_at").defaultNow().notNull(),
+  },
+  (table) => [
+    index("mileage_entries_org_project_idx").on(
+      table.organizationId,
+      table.projectId,
+    ),
+    index("mileage_entries_user_date_idx").on(table.userId, table.date),
+    index("mileage_entries_invoice_idx").on(table.invoiceId),
+    check("mileage_entries_km_range", sql`km > 0 AND km <= 5000`),
+  ],
+);
+
+export const mileageEntriesRelations = relations(mileageEntries, ({ one }) => ({
+  project: one(projects, {
+    fields: [mileageEntries.projectId],
+    references: [projects.id],
+  }),
+  user: one(users, {
+    fields: [mileageEntries.userId],
+    references: [users.id],
+  }),
+  invoice: one(invoices, {
+    fields: [mileageEntries.invoiceId],
+    references: [invoices.id],
+  }),
+}));
+
+// Billeder og bilag på en sag (håndværk, 21/12-2026): før/efter-billeder,
+// dokumentation på en tidspost og kvitteringer til materialer. Samme lager
+// som opgavevedhæftningerne: billeder ligger privat i S3 (storageUrl er en
+// /api/files/task-image/-URL, se src/lib/upload/s3.ts), og PDF-bilag eller
+// billeder uden S3 (selvhost) ligger i content som task_attachments.
+export const projectFiles = pgTable(
+  "project_files",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    organizationId: text("organization_id")
+      .references(() => organizations.id)
+      .notNull(),
+    projectId: uuid("project_id")
+      .references(() => projects.id)
+      .notNull(),
+    userId: text("user_id")
+      .references(() => users.id)
+      .notNull(),
+    timeEntryId: uuid("time_entry_id").references(() => timeEntries.id, {
+      onDelete: "set null",
+    }),
+    expenseId: uuid("expense_id").references(() => projectExpenses.id, {
+      onDelete: "set null",
+    }),
+    // photo | receipt
+    kind: varchar("kind", { length: 20 }).default("photo").notNull(),
+    // before | after | null
+    tag: varchar("tag", { length: 20 }),
+    caption: varchar("caption", { length: 300 }),
+    filename: varchar("filename", { length: 255 }).notNull(),
+    contentType: varchar("content_type", { length: 100 }).notNull(),
+    sizeBytes: integer("size_bytes").notNull(),
+    storageUrl: text("storage_url"),
+    content: bytea("content"),
+    isArchived: boolean("is_archived").default(false).notNull(),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+  },
+  (table) => [
+    index("project_files_org_project_idx").on(
+      table.organizationId,
+      table.projectId,
+    ),
+    index("project_files_time_entry_idx").on(table.timeEntryId),
+    index("project_files_expense_idx").on(table.expenseId),
+    index("project_files_storage_url_idx").on(table.storageUrl),
+  ],
+);
+
+export const projectFilesRelations = relations(projectFiles, ({ one }) => ({
+  project: one(projects, {
+    fields: [projectFiles.projectId],
+    references: [projects.id],
+  }),
+  user: one(users, {
+    fields: [projectFiles.userId],
+    references: [users.id],
+  }),
+  expense: one(projectExpenses, {
+    fields: [projectFiles.expenseId],
+    references: [projectExpenses.id],
+  }),
+}));
+
+// Timeseddel med kundekvittering (håndværk, 21/12-2026). En timeseddel er et
+// fastfrosset udsnit af sagen for en periode (tid, materialer, kørsel i
+// snapshot), så kunden skriver under på præcis det, der blev vist. Kunden
+// godkender på håndværkerens telefon (signedVia "device") eller via et link
+// (signedVia "link", tokenHash som klientportalens adgangslinks).
+// status: pending | signed | void. Underskriften er en SVG-sti (data-URL),
+// tegnet med fingeren.
+export const jobTimesheets = pgTable(
+  "job_timesheets",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    organizationId: text("organization_id")
+      .references(() => organizations.id)
+      .notNull(),
+    projectId: uuid("project_id")
+      .references(() => projects.id)
+      .notNull(),
+    userId: text("user_id")
+      .references(() => users.id)
+      .notNull(),
+    periodStart: date("period_start", { mode: "string" }).notNull(),
+    periodEnd: date("period_end", { mode: "string" }).notNull(),
+    status: varchar("status", { length: 20 }).default("pending").notNull(),
+    snapshot: jsonb("snapshot").$type<JobTimesheetSnapshot>().notNull(),
+    tokenHash: varchar("token_hash", { length: 64 }).unique(),
+    tokenExpiresAt: timestamp("token_expires_at"),
+    signerName: varchar("signer_name", { length: 200 }),
+    signature: text("signature"),
+    signedAt: timestamp("signed_at"),
+    signedVia: varchar("signed_via", { length: 20 }),
+    invoiceId: uuid("invoice_id").references(() => invoices.id, {
+      onDelete: "set null",
+    }),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+    updatedAt: timestamp("updated_at").defaultNow().notNull(),
+  },
+  (table) => [
+    index("job_timesheets_org_project_idx").on(
+      table.organizationId,
+      table.projectId,
+    ),
+  ],
+);
+
+export const jobTimesheetsRelations = relations(jobTimesheets, ({ one }) => ({
+  project: one(projects, {
+    fields: [jobTimesheets.projectId],
+    references: [projects.id],
+  }),
+  user: one(users, {
+    fields: [jobTimesheets.userId],
+    references: [users.id],
+  }),
+}));

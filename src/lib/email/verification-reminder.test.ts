@@ -6,19 +6,20 @@ vi.mock("./verification", () => ({}));
 import { dueReminder } from "./verification-reminder";
 
 it.each([
-  [19.99, 0, null],
-  [20, 0, 1],
-  [20, 1, null],
-  [47, 0, 1],
+  [0.99, 0, null],
+  [1, 0, 1],
+  [1, 1, null],
+  [19.99, 0, 1],
+  [20, 0, null],
+  [23.99, 1, null],
+  [24, 1, 2],
+  [25, 0, 2],
+  [25, 2, null],
+  [47.99, 1, 2],
+  [48, 1, null],
   [48, 0, null],
-  [71, 1, null],
-  [72, 1, 2],
-  [73, 0, 2],
-  [73, 2, null],
-  [99, 1, 2],
-  [100, 1, null],
-  [20, null, null],
-  [72, null, null],
+  [1, null, null],
+  [24, null, null],
 ] as const)(
   "at %s hours with stage %s returns %s",
   (hours, stage, expected) => {

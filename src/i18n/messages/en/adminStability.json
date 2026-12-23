@@ -1,0 +1,93 @@
+{
+  "title": "Stability",
+  "intro": "The stability watch runs every 15 minutes and looks for timer and data errors before customers report them. Warnings and critical findings are sent to Discord and Sentry. <runbook>Runbook</runbook>",
+  "refresh": "Refresh",
+  "tabsLabel": "Status",
+  "tabs": {
+    "open": "Open",
+    "resolved": "Resolved",
+    "ignored": "Ignored"
+  },
+  "severity": {
+    "critical": "Critical",
+    "warning": "Warning",
+    "info": "Info"
+  },
+  "detectors": {
+    "duplicate_session": "Session saved twice",
+    "stale_client": "Outdated client fighting",
+    "runaway_timer": "Runaway timer (over 10 h)",
+    "zombie_timer": "Zombie timer cleared automatically",
+    "time_jump": "Time jump on a running timer",
+    "client_switch": "Client change on a running session",
+    "hours_mismatch": "Hours do not match start/end",
+    "date_mismatch": "Date does not match start time",
+    "prepaid_inconsistency": "Prepaid balance is off",
+    "realtime_down": "Realtime is down",
+    "cron_stale": "Cron job is not running",
+    "cron_failing": "Cron job is failing",
+    "outdated_client": "Old client version is writing",
+    "db_pressure": "Database under pressure"
+  },
+  "counter": "open · {last24h} new/24 h · {last7d}/7 d",
+  "countersHeading": "Findings per detector",
+  "trail": {
+    "loadError": "Could not load the trail: {message}",
+    "empty": "No timer events in the finding's period.",
+    "time": "Time (Danish)",
+    "event": "Event",
+    "source": "Source",
+    "timerStart": "Timer start",
+    "client": "Client",
+    "version": "Version",
+    "details": "Details"
+  },
+  "versions": {
+    "heading": "Client versions (7 days)",
+    "minimum": "Minimum: {value}",
+    "noMinimum": "none (MIN_CLIENT_VERSIONS is empty)",
+    "observeOnly": "· observation only",
+    "loadError": "Could not load versions: {message}",
+    "empty": "No timer writes in the last 7 days.",
+    "client": "Client",
+    "version": "Version",
+    "status": "Status",
+    "events": "Events",
+    "rejected": "Rejected",
+    "users": "Users",
+    "lastSeen": "Last seen",
+    "noHeader": "≤ 2.5.1 (no header)",
+    "note": "Users is the highest count for a single browser/device type, not a distinct total. Only raise the minimum when no active users are below it — see the runbook (section j)."
+  },
+  "kinds": {
+    "web": "Web (tab)",
+    "pwa": "Web (installed app)",
+    "extension": "Browser extension",
+    "mobile": "Mobile app",
+    "desktop": "Desktop",
+    "api": "API",
+    "mcp": "MCP",
+    "ukendt": "Unknown"
+  },
+  "versionStatus": {
+    "ok": "OK",
+    "below": "Below minimum",
+    "unknown": "No version"
+  },
+  "findings": {
+    "resolvedToast": "Marked as resolved",
+    "ignoredToast": "The finding will be ignored from now on",
+    "loadError": "Could not load findings: {message}",
+    "noneOpen": "No open findings. Everything looks stable.",
+    "none": "No findings here.",
+    "seen": "{count}× · first {first} · last {last}",
+    "resolved": "· resolved {date}",
+    "resolvedAuto": "· resolved {date} (automatically)",
+    "resolve": "Mark resolved",
+    "ignore": "Ignore",
+    "timerLog": "The user's timer log",
+    "runbookFor": "Runbook for {detector}",
+    "note": "Note: {note}",
+    "samples": "Examples (JSON)"
+  }
+}

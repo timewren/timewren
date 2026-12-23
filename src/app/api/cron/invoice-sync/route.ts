@@ -12,15 +12,21 @@ import { getUserOrgId } from "@/lib/cron/get-user-org";
 import { withCronLogging } from "@/lib/cron/log-cron-run";
 import { db } from "@/lib/db";
 import { integrationSyncLogs, invoices, users } from "@/lib/db/schema";
+import { IntegrationAuthError, isRateLimited } from "@/lib/integrations/base";
 import { BillyIntegration } from "@/lib/integrations/billy";
 import {
   type AmbiguousMatch,
   matchUnlinkedInvoices,
   toIsoDate,
 } from "@/lib/integrations/billy-match";
+import {
+  type AccountingProvider,
+  recordConnectionState,
+} from "@/lib/integrations/connection-state";
 import { DineroIntegration } from "@/lib/integrations/dinero";
 import { getValidDineroToken } from "@/lib/integrations/dinero-oauth";
 import { EconomicIntegration } from "@/lib/integrations/economic";
+import { findBookedEconomicInvoice } from "@/lib/invoices/economic-status";
 import { markInvoicePaid } from "@/lib/invoices/mark-paid";
 import {
   contactResolves,
@@ -28,7 +34,7 @@ import {
   releaseMissingProviderLink,
 } from "@/lib/invoices/provider-export-state";
 import { decrypt } from "@/lib/utils/encryption";
-import { captureRouteError } from "@/lib/utils/sentry";
+import { captureRouteError, cronErrorText } from "@/lib/utils/sentry";
 
 /**
  * Invoice Sync Cron Job
@@ -162,6 +168,13 @@ export const GET = withCronLogging("invoice-sync", async (_request) => {
   let totalUpdated = 0;
 
   for (const user of usersWithSync) {
+    // Én gang pr. udbyder og kørsel er nok.
+    const checked = new Set<AccountingProvider>();
+    const loginWorks = async (provider: AccountingProvider) => {
+      if (checked.has(provider)) return;
+      checked.add(provider);
+      await recordConnectionState(db, user.id, provider, true);
+    };
     try {
       // Org-scoped cron: invoices are shared org data, use orgId when available
       const orgId = await getUserOrgId(user.id);
@@ -194,11 +207,17 @@ export const GET = withCronLogging("invoice-sync", async (_request) => {
             isNotNull(invoices.billyInvoiceId),
             isNotNull(invoices.dineroInvoiceGuid),
             isNotNull(invoices.economicInvoiceNumber),
+            isNotNull(invoices.economicDraftInvoiceNumber),
           ),
         ),
         with: {
           client: {
-            columns: { billyId: true, dineroId: true, updatedAt: true },
+            columns: {
+              billyId: true,
+              dineroId: true,
+              economicCustomerNumber: true,
+              updatedAt: true,
+            },
           },
         },
       });
@@ -229,6 +248,7 @@ export const GET = withCronLogging("invoice-sync", async (_request) => {
               if (!billyInvoiceId) continue;
               try {
                 const status = await billy.getInvoiceStatus(billyInvoiceId);
+                await loginWorks("billy");
                 totalSynced++;
 
                 if (status.isPaid && invoice.status !== "draft") {
@@ -270,6 +290,18 @@ export const GET = withCronLogging("invoice-sync", async (_request) => {
                     `[Invoice Sync] Billy: Error checking invoice ${invoice.invoiceNumber}:`,
                     error,
                   );
+                  if (error instanceof IntegrationAuthError) {
+                    await recordConnectionState(
+                      db,
+                      user.id,
+                      "billy",
+                      false,
+                      error.message,
+                    );
+                    break;
+                  }
+                  // Kontoens kvote er brugt: resten tages i næste kørsel.
+                  if (isRateLimited(error)) break;
                 }
               }
             }
@@ -298,18 +330,14 @@ export const GET = withCronLogging("invoice-sync", async (_request) => {
               // OAuth user — get valid (possibly refreshed) access token
               // @ts-expect-error - db type mismatch between drizzle versions
               const token = await getValidDineroToken(db, user.id);
-              if (!token) {
-                console.error(
-                  `[Invoice Sync] Dinero: OAuth token expired for user ${user.id}, skipping`,
-                );
-                continue;
-              }
+              // Fanges nedenfor: kun Dinero springes over, ikke e-conomic.
+              if (!token) throw new Error("Dinero must be connected again");
               dineroApiKey = token.accessToken;
             } else if (user.dineroApiKey) {
               // Legacy API key — decrypt before use
               dineroApiKey = decrypt(user.dineroApiKey);
             } else {
-              continue;
+              throw new Error("Dinero is not connected");
             }
             const dinero = new DineroIntegration(
               dineroApiKey,
@@ -321,9 +349,9 @@ export const GET = withCronLogging("invoice-sync", async (_request) => {
               if (!dineroInvoiceGuid) continue;
               try {
                 const status = await dinero.getInvoiceStatus(dineroInvoiceGuid);
+                await loginWorks("dinero");
                 totalSynced++;
 
-                // Dinero reports a draft without a balance as paid.
                 if (status.isPaid && invoice.status !== "draft") {
                   // null: en samtidig webhook/bruger har allerede ændret den
                   const paid = await markInvoicePaid(db, {
@@ -363,6 +391,18 @@ export const GET = withCronLogging("invoice-sync", async (_request) => {
                     `[Invoice Sync] Dinero: Error checking invoice ${invoice.invoiceNumber}:`,
                     error,
                   );
+                  if (error instanceof IntegrationAuthError) {
+                    await recordConnectionState(
+                      db,
+                      user.id,
+                      "dinero",
+                      false,
+                      error.message,
+                    );
+                    break;
+                  }
+                  // Kontoens kvote er brugt: resten tages i næste kørsel.
+                  if (isRateLimited(error)) break;
                 }
               }
             }
@@ -382,7 +422,9 @@ export const GET = withCronLogging("invoice-sync", async (_request) => {
       if (hasEconomic) {
         // Drafts are only checked against Billy/Dinero (see the query above).
         const economicInvoices = outstandingInvoices.filter(
-          (inv) => inv.economicInvoiceNumber && inv.status !== "draft",
+          (inv) =>
+            (inv.economicInvoiceNumber || inv.economicDraftInvoiceNumber) &&
+            inv.status !== "draft",
         );
 
         if (economicInvoices.length > 0) {
@@ -392,15 +434,30 @@ export const GET = withCronLogging("invoice-sync", async (_request) => {
             const economic = new EconomicIntegration(appSecret, agreementGrant);
 
             for (const invoice of economicInvoices) {
-              const economicInvoiceNumber = invoice.economicInvoiceNumber;
-              if (!economicInvoiceNumber) continue;
               try {
-                const status = await economic.getInvoiceStatus(
-                  economicInvoiceNumber,
+                const booked = await findBookedEconomicInvoice(
+                  economic,
+                  invoice,
+                  invoice.client?.economicCustomerNumber,
                 );
+                await loginWorks("economic");
                 totalSynced++;
+                // Still a draft in e-conomic, or not certainly ours: the
+                // link stays, so the invoice cannot be exported twice.
+                if (!booked) continue;
+                if (
+                  booked.bookedInvoiceNumber !== invoice.economicInvoiceNumber
+                ) {
+                  await db
+                    .update(invoices)
+                    .set({
+                      economicInvoiceNumber: booked.bookedInvoiceNumber,
+                      updatedAt: new Date(),
+                    })
+                    .where(eq(invoices.id, invoice.id));
+                }
 
-                if (status.isPaid && invoice.status !== "paid") {
+                if (booked.isPaid) {
                   // null: en samtidig webhook/bruger har allerede ændret den
                   const paid = await markInvoicePaid(db, {
                     invoiceId: invoice.id,
@@ -416,24 +473,22 @@ export const GET = withCronLogging("invoice-sync", async (_request) => {
                   }
                 }
               } catch (error) {
-                const statusCode =
-                  error && typeof error === "object" && "statusCode" in error
-                    ? (error as { statusCode: number }).statusCode
-                    : 0;
-                if (statusCode === 404) {
-                  await db
-                    .update(invoices)
-                    .set({ economicInvoiceNumber: null, updatedAt: new Date() })
-                    .where(eq(invoices.id, invoice.id));
-                  console.warn(
-                    `[Invoice Sync] e-conomic: Invoice ${invoice.invoiceNumber} no longer exists — cleared economicInvoiceNumber`,
+                console.error(
+                  `[Invoice Sync] e-conomic: Error checking invoice ${invoice.invoiceNumber}:`,
+                  error,
+                );
+                if (error instanceof IntegrationAuthError) {
+                  await recordConnectionState(
+                    db,
+                    user.id,
+                    "economic",
+                    false,
+                    error.message,
                   );
-                } else {
-                  console.error(
-                    `[Invoice Sync] e-conomic: Error checking invoice ${invoice.invoiceNumber}:`,
-                    error,
-                  );
+                  break;
                 }
+                // Kontoens kvote er brugt: resten tages i næste kørsel.
+                if (isRateLimited(error)) break;
               }
             }
           } catch (error) {
@@ -449,7 +504,14 @@ export const GET = withCronLogging("invoice-sync", async (_request) => {
         route: "/api/cron/invoice-sync",
         type: "cron",
       });
-      console.error(`[Invoice Sync] Error processing user ${user.id}:`, error);
+      // Bruger-id'et som kontekst, ikke i beskeden; teksten uden query-værdier.
+      console.error(
+        "[Invoice Sync] Error processing user:",
+        cronErrorText(error),
+        {
+          userId: user.id,
+        },
+      );
     }
   }
 

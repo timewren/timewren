@@ -2,12 +2,12 @@
   "presets": {
     "openai": {
       "label": "OpenAI",
-      "description": "GPT-4o, GPT-4o-mini i inne modele OpenAI",
+      "description": "Modele OpenAI",
       "note": "Utwórz klucz API na platform.openai.com/api-keys"
     },
     "anthropic": {
       "label": "Anthropic",
-      "description": "Claude Sonnet, Opus i Haiku przez OpenAI SDK",
+      "description": "Claude Sonnet, Opus i Haiku",
       "note": "Utwórz klucz API na console.anthropic.com/settings/keys"
     },
     "ordbogen": {
@@ -75,7 +75,7 @@
   "enableHint": "Aby włączyć funkcje AI, wybierz poniżej dostawcę AI i podaj własny klucz API.",
   "providerTitle": "Dostawca AI",
   "providerSub": "Wybierz, co napędza funkcje AI: AI systemu czy własna",
-  "providerIntro": "Wybierz dostawcę AI i podaj własny klucz API, aby włączyć funkcje AI. {brand} używa formatu OpenAI SDK, który jest zgodny z wieloma dostawcami.",
+  "providerIntro": "Wybierz dostawcę AI i podaj własny klucz API, aby włączyć funkcje AI.",
   "apiKey": "Klucz API",
   "configured": "(skonfigurowano)",
   "keyPlaceholder": "Klucz API",
@@ -89,7 +89,6 @@
   "urlPlaceholderPreset": "Wstępnie wypełnione z presetu",
   "urlHelp": "Bazowy adres URL API. Zostaw puste, aby użyć domyślnego punktu końcowego OpenAI.",
   "model": "Model",
-  "modelPlaceholderOpenai": "gpt-4o-mini (domyślny)",
   "modelPlaceholderOther": "Nazwa modelu",
   "modelHelp": "Podaj model albo zostaw puste, aby użyć domyślnego",
   "testConnection": "Testuj połączenie",
@@ -102,7 +101,7 @@
     "odin2": "Przejdź do sekcji API na swoim koncie",
     "odin3": "Utwórz nowy klucz API",
     "odin4": "Wklej klucz powyżej w polu „OdinCore (Ordbogen)”",
-    "openaiDesc": "GPT-4o-mini jest szybki i tani oraz dobrze nadaje się do analizy zadań.",
+    "openaiDesc": "Małe modele OpenAI są szybkie i tanie oraz dobrze nadają się do analizy zadań.",
     "openai1": "Wejdź na platform.openai.com i zaloguj się",
     "openai2": "Przejdź do „API keys” w swoich ustawieniach",
     "openai3": "Kliknij „Create new secret key”",
@@ -133,5 +132,5 @@
   "to": "do",
   "hoursHelp": "AI używa tych godzin, aby proponować najlepsze terminy zadań",
   "privacyTitle": "Prywatność i bezpieczeństwo",
-  "privacyText": "E-maile są przetwarzane i usuwane od razu po utworzeniu zadania. Zachowujemy tylko gotowe zadanie, nie oryginalny e-mail. Przetwarzanie przez AI odbywa się za pośrednictwem OpenAI przy rygorystycznym postępowaniu z danymi."
+  "privacyText": "Zsynchronizowane e-maile są przechowywane z tematem, nadawcą, odbiorcami, treścią i załącznikami lub informacjami o nich, także po utworzeniu zadania. Przekazane e-maile stają się zadaniami: treść e-maila lub jej wersja od AI jest zapisywana jako opis zadania, a załączniki do 10 MB są zapisywane przy zadaniu. Dziennik AI przechowuje między innymi temat, nadawcę, tytuły, odpowiedź modelu i fragmenty tekstu, który zlecasz AI do interpretacji. Gdy używana jest AI, w zależności od funkcji do dostawcy wybranego dla organizacji, z Twoim kluczem lub na serwerze, trafiają: e-maile (temat, treść, nadawca, czas otrzymania), tytuły, opisy, priorytety, terminy i szacunki zadań, średni czas poświęcony na ukończone zadania, wpisany tekst, tytuły i godziny z kalendarza, nazwy programów i tytuły okien z rejestru aktywności, nazwy i identyfikatory klientów i projektów oraz domeny e-mail klientów. Aby dopasować nadawcę do klienta, wysyłane są domeny e-mail i nazwy firm maksymalnie 50 klientów."
 }

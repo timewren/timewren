@@ -57,7 +57,7 @@ export function LoadingScreen({
 
         {/* Tip */}
         {showTip && (
-          <p className="max-w-xs text-center text-xs text-gray-400 dark:text-gray-500">
+          <p className="max-w-xs text-center text-xs text-tt-graa">
             {t(`loading.tip.${tipKeys[tipIndex]}`)}
           </p>
         )}

@@ -141,12 +141,10 @@
   "renewed": {
     "subject": "선불 패키지 \"{name}\"이(가) 갱신되었습니다",
     "body": "{client}님, 안녕하세요.\n\n{sender}와(과) 이용 중인 선불 패키지 \"{name}\"이(가) 갱신되었습니다. 새 시간이 채워진 새 기간이 준비되었습니다.",
-    "portal": "포털에서 잔액을 확인하세요: {url}",
-    "signoff": "감사합니다.\n{sender}\n\nTimeTrack으로 발송됨",
     "fallbackSender": "담당 프리랜서"
   },
   "renewalRequest": {
     "subject": "갱신 요청: \"{name}\"",
-    "body": "{name}님, 안녕하세요.\n\n클라이언트가 포털에서 선불 패키지 \"{package}\"의 갱신을 요청했습니다.\n\n클릭 한 번으로 승인하세요: {url}\n\nTimeTrack"
+    "body": "{name}님, 안녕하세요.\n\n클라이언트가 포털에서 선불 패키지 \"{package}\"의 갱신을 요청했습니다."
   }
 }

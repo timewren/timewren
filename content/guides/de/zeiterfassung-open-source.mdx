@@ -1,0 +1,133 @@
+---
+title: "Zeiterfassung Open Source: Kimai, solidtime, TimeWren"
+description: "Zeiterfassung Open Source im Vergleich: Kimai, solidtime, TimeTagger und TimeWren mit Lizenz, Technik, Stand und Hinweisen zur Auswahl für Freelancer."
+date: "2026-12-18"
+updated: "2026-12-20"
+related: "stundenkontingent-verwalten"
+---
+
+Wer stellt deine Zeiteinträge wieder her, wenn der Server kurz vor der Abrechnung ausfällt? Diese Frage lohnt sich schon bei der Auswahl. Hier vergleichst du fünf Open-Source-Lösungen und erfährst, wie du Installation, Backups und Updates planst.
+
+Ich entwickle TimeWren bei Mahope in Dänemark. Du kannst den [AGPL-Code](https://github.com/timewren/timewren) mit allen Funktionen kostenlos auf deinem eigenen Server betreiben. Bei TimeWren Cloud liegt die Datenbank bei Hetzner in Nürnberg. Dateien und Backups liegen in Helsinki.
+
+## Was "Open Source" bei Zeiterfassung bedeutet
+
+Der Begriff wird großzügig benutzt, deshalb zwei Klarstellungen.
+
+**Die Lizenz entscheidet, was du darfst.** Kimai, solidtime und TimeWren stehen unter der AGPL-3.0, TimeTagger und Traggo unter der GPL-3.0. Beide sind Copyleft-Lizenzen. Für dich als Nutzer, der das Tool nur betreibt, ändert das wenig. Es wird relevant, wenn du den Code veränderst und als Dienst für andere anbietest: Dann musst du bei der AGPL deinen Quellcode den Nutzern zur Verfügung stellen.
+
+**Quelloffen heißt nicht kostenlos in jeder Hinsicht.** Du zahlst mit Zeit für Betrieb, Updates und Backups, und manche Projekte verkaufen Erweiterungen oder eine gehostete Variante. Das ist legitim, sollte aber vor der Entscheidung klar sein.
+
+## Die Kandidaten im Überblick
+
+Die Angaben stammen aus den GitHub-Repositories der Projekte (Stand 18. Dezember 2026). Versionen und Aktivität ändern sich, prüfe sie vor einer Entscheidung noch einmal.
+
+| Tool | Lizenz | Technik | Letzte Version | Stand |
+| --- | --- | --- | --- | --- |
+| Kimai | AGPL-3.0 | PHP, MariaDB oder MySQL | 2.76.0 (17.12.2026) | Aktiv |
+| solidtime | AGPL-3.0 | PHP (Laravel) | v0.25.0 (17.12.2026) | Aktiv, vor Version 1.0 |
+| TimeTagger | GPL-3.0 | Python, SQLite | v26.1.3 (2.2.2026) | Aktiv |
+| TimeWren | AGPL-3.0 | Next.js, PostgreSQL | Siehe [Releases](https://github.com/timewren/timewren/releases) | Aktiv |
+| Traggo | GPL-3.0 | Go | v0.8.3 (1.3.2026) | Archiviert, nicht mehr gepflegt |
+
+### Kimai
+
+Kimai ist der Veteran unter den Open-Source-Zeiterfassungen. Laut README ist es eine webbasierte Mehrbenutzeranwendung mit Zeiterfassung, Berichten, Rechnungen, einer JSON-API, Stundensätzen pro Benutzer, Kunde und Projekt, Zeit- und Geldbudgets und mehr als 30 Übersetzungen. Es läuft auf PHP mit MariaDB (ab 10.6) oder MySQL (ab 8.4), es gibt Docker-Images, und wer nicht selbst hosten will, kann die Cloud-Variante nutzen.
+
+Erweiterungen kommen über einen Plugin-Store mit kostenlosen und kostenpflichtigen Plugins. Das ist ein legitimer Weg, das Projekt zu finanzieren. Es bedeutet aber, dass manche Zusatzfunktionen extra kosten können. Sieh dir den Store an, bevor du Kimai als "kostenlos" einplanst.
+
+**Passt zu:** Teams und Agenturen, die ein ausgereiftes, konfigurierbares Tool mit großer Community suchen und mit PHP-Hosting zurechtkommen.
+
+### solidtime
+
+solidtime beschreibt sich als moderne Open-Source-Zeiterfassung für Freelancer und Agenturen. Das Tool unterstützt abrechenbare Stundensätze auf Ebene von Projekt, Projektmitglied, Organisationsmitglied und Organisation. Im Repository verweisen die Autoren auf Anleitungen zum Selbsthosten und ein Beispiel-Repository, und es gibt eine gehostete Cloud-Version.
+
+Auffällig ist die Versionsnummer: v0.25.0 liegt vor Version 1.0, du solltest also mit Änderungen rechnen. Das ist keine Kritik, nur eine Aussage darüber, wo das Projekt steht. Lege die Version fest und lies die Release Notes vor jedem Update.
+
+**Passt zu:** Freelancer und kleine Agenturen, die eine aufgeräumte, aktuelle Oberfläche wollen und ein junges Produkt in Kauf nehmen.
+
+### TimeTagger
+
+TimeTagger geht bewusst klein vor: Du versiehst deine Zeit mit Tags und bekommst eine interaktive Oberfläche und Berichte als PDF und CSV. Die Daten liegen in SQLite, und ein Docker-Image gibt es über die GitHub Container Registry. Die Lizenz ist die GPL-3.0, und es gibt eine gehostete Version.
+
+Die Schlichtheit ist der Punkt. Reicht dir "starten, stoppen, taggen, auswerten", gehört es zum Leichtesten, was du betreiben kannst. Es konzentriert sich auf Erfassung und Berichte, nicht auf Kunden und Rechnungen.
+
+**Passt zu:** Einzelpersonen, die ein schnelles, minimales Tool wollen, das kaum Pflege braucht.
+
+### Traggo
+
+Traggo ist eine tagbasierte Zeiterfassung in Go: Es gibt keine Aufgaben, nur getaggte Zeitspannen. Das Repository ist archiviert, und die README sagt, dass das Projekt nicht mehr gepflegt wird. Die letzte Version, v0.8.3, stammt vom 1. März 2026.
+
+Ein archiviertes Projekt kann lange weiterlaufen, aber es gibt keine Sicherheitsupdates mehr. Ich würde damit heute keine neue Installation beginnen. Wer es schon betreibt, sollte den Umstieg in Ruhe planen.
+
+**Passt zu:** Für neue Installationen nichts. Bestehende Nutzer sollten den Ausstieg vorbereiten.
+
+### TimeWren (mein eigenes Produkt)
+
+TimeWren steht unter der AGPL-3.0 und ist um Stundenkontingente gebaut: Ein Kunde kauft einen Block Stunden, die erfasste Zeit wird vom Saldo abgebucht, und Warnungen gehen raus, wenn das Guthaben knapp wird. Dazu kommen Kunden, Projekte, Aufgaben und Rechnungen, eine REST-API und ein MCP-Server für KI-Assistenten. Es läuft als ein Docker-Image mit PostgreSQL und einem kleinen Cron-Container, ein Einzeiler-Installer richtet es ein.
+
+TimeWren Cloud und eine selbst gehostete Instanz laufen mit demselben Code. Die Cloud verkauft Betrieb (Hosting, Updates, Backups, Mailversand), und es gibt keine Funktionen, die nur in der Cloud existieren. Die ehrlichen Kosten des Selbsthostens sind die, die für jedes Tool hier gelten: Du betreibst Updates und Backups selbst, und du stellst einen eigenen Mailversand und eigene Schlüssel für Integrationen bereit, sonst bleiben diese Funktionen aus.
+
+**Passt zu:** Freelancer und kleine Teams, die Stunden im Voraus verkaufen und alles auf dem eigenen Server haben wollen.
+
+## So wählst du
+
+Eine Funktionsmatrix hilft wenig. Beantworte stattdessen vier Fragen.
+
+1. **Verkaufst du Stundenkontingente oder Retainer?** Wenn ja, prüfe, wie das Tool Saldo, Ablauf und Warnungen behandelt. Die meisten Tools kennen das Konzept nicht, und du landest mit einer Tabelle neben dem Tool. Wie das Verwalten funktioniert, beschreibt der Ratgeber [Stundenkontingent verwalten](/de/guides/stundenkontingent-verwalten).
+2. **Welche Datenbank betreibst du schon?** Hast du PostgreSQL, passt TimeWren. Läuft bei dir MariaDB für andere Anwendungen, passt Kimai. Willst du gar keinen Datenbankserver, passt TimeTagger mit SQLite.
+3. **Wie viel Veränderung verträgst du?** Kimai ist am gesetztesten. solidtime liegt vor Version 1.0. Wähle entsprechend.
+4. **Wer braucht noch Zugriff?** Kunden, die einen Saldo sehen sollen, ein Team mit Rollen, eine Steuerberaterin, die Exporte braucht. Rollen und Portale unterscheiden sich stark, teste also mit einem echten zweiten Nutzer.
+
+## Checkliste für den Betrieb, egal welches Tool
+
+Nichts davon ist exotisch, aber alles wird gern übersprungen.
+
+**Vor der Installation**
+
+- Ein kleiner VPS oder ein freier Rechner. Für ein kleines Team reichen bei den meisten Tools zwei vCPUs und 2 GB RAM. TimeWren nennt in der Dokumentation 2 vCPU, 2 GB RAM und 10 GB Festplatte, mit 4 GB RAM als bequemerem Wert.
+- Eine Domain und HTTPS. Ein Reverse Proxy wie Caddy kümmert sich um die Zertifikate.
+- Docker und Docker Compose, wenn das Projekt Container liefert.
+
+**Bei der Installation**
+
+- Lege das Admin-Konto sofort an, bevor jemand anderes die Instanz erreichen kann.
+- Setze die öffentliche URL korrekt. Falsche URLs brechen E-Mails, OAuth-Rückrufe und API-Clients.
+- Richte den E-Mail-Versand früh ein. Einladungen, Passwort-Resets und Warnungen hängen davon ab.
+
+**Danach, bevor du dich darauf verlässt**
+
+- **Sichere Datenbank und Dateivolumen** und teste die Wiederherstellung mindestens einmal. Ein Backup, das du nie zurückgespielt hast, ist nur eine Hoffnung.
+- **Bewahre die Schlüssel auf.** Verschlüsselungsschlüssel und `.env`-Dateien gehören ins Backup, sonst lassen sich verbundene Integrationen nach einer Wiederherstellung nicht entschlüsseln.
+- **Lege die Version fest** und schreibe die Update-Schritte auf. Lies vor jedem Update die Release Notes, und aktualisiere an einem ruhigen Tag nach einem Backup.
+- **Überwache die Instanz.** Schon eine kostenlose Uptime-Prüfung, die die Login-Seite abfragt und dir eine Mail schickt, genügt.
+
+Für TimeWren erledigt die [Ein-Zeilen-Installation](/de/docs/install/quick) die Schlüssel und startet den Stack. Die Seiten zu [Backup und Wiederherstellung](/de/docs/operations/backup-restore) und zum [Upgrade](/de/docs/operations/upgrading) beschreiben den Betrieb, und auf der Seite [Selbst hosten](/de/self-hosting) stehen die Voraussetzungen.
+
+## Was Selbsthosten wirklich kostet
+
+Der Server ist billig, die Zeit kostet. Für eine kleine Instanz rechne ich mit ein bis zwei Stunden für die Einrichtung, danach zehn bis dreißig Minuten im Monat für Updates und einen Blick auf die Backups, dazu ein- oder zweimal im Jahr eine ungeplante Stunde oder zwei. Ist dir das zu viel, ist ein gehosteter Dienst günstiger, sobald du deine eigene Zeit mitrechnest.
+
+Deshalb ist eine gehostete Variante desselben Projekts nützlich. Bei TimeWren kannst du mit der <ProductLink href="/de/pricing">Cloud</ProductLink> beginnen, die einen kostenlosen Tarif hat, und später auf den eigenen Server wechseln oder umgekehrt, weil beides denselben Code nutzt.
+
+## Häufige Fragen
+
+### Gibt es eine kostenlose Zeiterfassung als Open Source?
+
+Ja. Kimai, solidtime, TimeTagger und TimeWren sind quelloffen und können selbst betrieben werden. Kostenlos ist die Software, nicht der Betrieb: Server, deine Zeit und gegebenenfalls kostenpflichtige Plugins kommen dazu.
+
+### Welche Open-Source-Zeiterfassung ist die beste für Freelancer?
+
+Für wenig Pflege ist TimeTagger am leichtesten. Für ein modernes, umfangreiches Tool passen solidtime oder Kimai. Wer Stundenkontingente verkauft, findet bei TimeWren die passende Grundlage. Ein "Bestes" für alle gibt es nicht, die vier Fragen oben grenzen die Wahl schnell ein.
+
+### Kann ich meine Daten später in ein anderes Tool mitnehmen?
+
+Meistens über CSV-Export und -Import, mit etwas Nacharbeit. Prüfe, ob dein aktuelles Tool Kunden, Projekte, Stundensätze und Einträge exportiert und ob das neue sie importiert. Rechne damit, Daten von Hand aufzuräumen.
+
+### Ist eine selbst gehostete Zeiterfassung sicher im Internet?
+
+Das kann sie sein, wenn du sie über HTTPS betreibst, aktuell hältst, starke Passwörter oder Single Sign-on nutzt und Zwei-Faktor-Authentifizierung aktivierst, falls angeboten. Nutzt nur du sie, kannst du sie auch in einem privaten Netz oder hinter einem VPN betreiben.
+
+### Was passiert, wenn ein Projekt nicht mehr gepflegt wird?
+
+Du kannst die letzte Version weiter betreiben, bekommst aber keine Sicherheitsupdates mehr. So geht es heute den Nutzern von Traggo. Bevorzuge Tools mit offener Lizenz, regelmäßigen Releases und Exportfunktion, damit du ohne Datenverlust wechseln kannst.

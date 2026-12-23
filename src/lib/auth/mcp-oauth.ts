@@ -10,7 +10,7 @@ import {
 } from "better-auth/api";
 import { getT } from "@/i18n/server";
 import { RESOURCES } from "@/lib/api/scopes";
-import { appUrlEnv } from "@/lib/runtime-env";
+import { appUrlEnv, marketingUrlEnv } from "@/lib/runtime-env";
 
 /**
  * OAuth 2.1-autorisationsserver til MCP-endpointet (#912).
@@ -31,21 +31,50 @@ function appUrl(): string {
 }
 
 /** MCP-endpointets kanoniske URL = OAuth-`resource` (RFC 8707/9728). */
-export function mcpResourceUrl(): string {
-  return `${appUrl()}/api/v1/mcp`;
+export function mcpResourceUrl(base = appUrl()): string {
+  return `${base}/api/v1/mcp`;
+}
+
+/**
+ * Alle adresser, MCP-endpointet svarer på: appens og (når de er delt)
+ * hjemmesidens, fx https://timetrack.dk/api/v1/mcp. MCP-klienter afviser en
+ * ressource med en anden origin end den adresse, brugeren indtastede, så hver
+ * adresse skal være sin egen ressource. Samme server, samme tokens. Et andet
+ * brands site (`base`, TimeWren Cloud) har kun sin egen adresse.
+ */
+export function mcpResourceUrls(base = appUrl()): string[] {
+  const marketing =
+    base === appUrl() ? marketingUrlEnv()?.replace(/\/+$/, "") : undefined;
+  return [
+    ...new Set([
+      mcpResourceUrl(base),
+      ...(marketing ? [`${marketing}/api/v1/mcp`] : []),
+    ]),
+  ];
+}
+
+/** Ressourcen for en request-host på sitet `base`; en ukendt host får appens. */
+export function mcpResourceUrlForHost(
+  host?: string | null,
+  base = appUrl(),
+): string {
+  return (
+    mcpResourceUrls(base).find((url) => new URL(url).host === host) ??
+    mcpResourceUrl(base)
+  );
 }
 
 /** Autorisationsserverens issuer (better-auths baseURL + basePath). */
-export function oauthIssuer(): string {
-  return `${appUrl()}/api/auth`;
+export function oauthIssuer(base = appUrl()): string {
+  return `${base}/api/auth`;
 }
 
 /** RFC 9728-stien for MCP-ressourcens metadata (path-indsat efter well-known). */
 export const MCP_RESOURCE_METADATA_PATH =
   "/.well-known/oauth-protected-resource/api/v1/mcp";
 
-export function mcpResourceMetadataUrl(): string {
-  return `${appUrl()}${MCP_RESOURCE_METADATA_PATH}`;
+export function mcpResourceMetadataUrl(base = appUrl()): string {
+  return `${base}${MCP_RESOURCE_METADATA_PATH}`;
 }
 
 /**
@@ -196,9 +225,15 @@ function isNextBuildPhase(): boolean {
   return process.env.NEXT_PHASE === "phase-production-build";
 }
 
-/** Plugins til `betterAuth({ plugins })`. */
-export function mcpOAuthPlugins(deps: McpOAuthDeps): BetterAuthPlugin[] {
-  const resource = mcpResourceUrl();
+/**
+ * Plugins til `betterAuth({ plugins })`. `site` er et andet brands auth-instans
+ * (TimeWren Cloud): dens MCP-adresse er dens eneste ressource, så et token udstedt
+ * dér ikke gælder på standardinstansen og omvendt.
+ */
+export function mcpOAuthPlugins(
+  deps: McpOAuthDeps,
+  site?: { baseURL: string; name: string },
+): BetterAuthPlugin[] {
   return [
     oauthProvider({
       loginPage: "/auth/oauth/login",
@@ -215,8 +250,11 @@ export function mcpOAuthPlugins(deps: McpOAuthDeps): BetterAuthPlugin[] {
       clientRegistrationDefaultApplicationType: "infer",
       resources: isNextBuildPhase()
         ? undefined
-        : [{ identifier: resource, name: "TimeTrack MCP" }],
-      // Én ressource: alle klienter må bede om den.
+        : mcpResourceUrls(site?.baseURL).map((identifier) => ({
+            identifier,
+            name: `${site?.name ?? "TimeTrack"} MCP`,
+          })),
+      // Samme server på alle adresser: alle klienter må bede om dem.
       enforcePerClientResources: false,
       storeTokens: { hash: (token) => hashOAuthToken(token) },
       prefix: OAUTH_TOKEN_PREFIX,

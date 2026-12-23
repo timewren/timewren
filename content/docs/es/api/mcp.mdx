@@ -36,18 +36,65 @@ Con una clave de API, el endpoint también sigue las reglas de cuenta de la API 
 | `list_clients` | `clients:read` | Lista clientes con tarifa por hora por defecto y datos de contacto, con búsqueda y paginación |
 | `get_client` | `clients:read` | Obtiene un cliente por ID |
 | `create_client` | `clients:write` | Crea un cliente |
+| `list_projects` | `projects:read` | Proyectos con su cliente y la tarifa por hora de hoy |
+| `find` | `projects:read` y `clients:read` | Encuentra el cliente o proyecto detrás de unas palabras, como máximo 10 resultados |
 | `list_time_entries` | `time:read` | Lista registros de horas, los más recientes primero, filtrados por cliente, proyecto, fechas, facturable y facturado |
 | `create_time_entry` | `time:write` | Registra horas para un cliente o proyecto, descontándolas opcionalmente de un bono de horas con `prepaid: "auto"` o `prepaidPackageId` |
+| `create_time_entries` | `time:write` | Registra hasta 50 entradas a la vez, con `dryRun` como vista previa y un resultado por fila |
 | `update_time_entry` | `time:write` | Cambia campos de un registro de horas; los registros facturados están bloqueados |
 | `list_prepaid_packages` | `prepaid:read` | Lista bonos de horas con horas totales, usadas y restantes, caducidad y estado |
 | `unbilled_summary` | `reports:read` | Horas facturables sin facturar e importe por cliente |
 | `list_invoices` | `invoices:read` | Lista facturas, opcionalmente de un cliente o con un estado |
 | `invoice_from_time_entries` | `invoices:write` | Previsualiza (`dryRun`) o crea una factura en borrador a partir de los registros de horas de un cliente; al crearla, los registros se marcan como facturados |
 | `send_invoice` | `invoices:write` | Envía una factura por correo al cliente, algo que no se puede deshacer |
+| `preview_invoice` | `invoices:read` | Las líneas y el total que tendría una factura para un cliente, sin crear nada |
 | `week_timesheet` | `time:read` | Tus propios registros de tiempo de una semana (de lunes a domingo) por día con totales; una hoja de horas interactiva en clientes con MCP Apps |
 | `klippekort_status` | `prepaid:read` | Bonos de horas con horas restantes, saldo bajo o crítico y caducidad, los más urgentes primero; indicadores en clientes con MCP Apps |
+| `list_activity_types` | `time:read` | Muestra los tipos de actividad de la cuenta para `activityTypeId` en los registros de tiempo |
+| `delete_time_entry` | `time:write` | Elimina definitivamente un registro de tiempo; los facturados están bloqueados |
+| `timer_status` | `time:read` | Si tu temporizador está en marcha o en pausa, cuánto tiempo y en qué |
+| `start_timer` | `time:write` | Inicia tu temporizador; lo rechaza si ya hay uno en marcha |
+| `stop_timer` | `time:write` | Detiene el temporizador y guarda el tiempo como registro |
+| `pause_timer` | `time:write` | Pone el temporizador en pausa sin guardar |
+| `resume_timer` | `time:write` | Reanuda un temporizador en pausa |
+| `switch_timer` | `time:write` | Guarda el tiempo actual e inicia el temporizador en otra cosa |
+| `create_project` | `projects:write` | Crea un proyecto para un cliente |
+| `update_project` | `projects:write` | Cambia el nombre, la tarifa, el presupuesto, las fechas o el estado de un proyecto |
+| `list_tasks` | `tasks:read` | Muestra tareas con estado, prioridad, fecha límite y tiempo registrado |
+| `create_task` | `tasks:write` | Crea una tarea |
+| `update_task` | `tasks:write` | Cambia campos de una tarea |
+| `complete_task` | `tasks:write` | Marca una tarea como terminada |
+| `delete_task` | `tasks:write` | Elimina definitivamente una tarea y sus subtareas. Requiere `confirm: true` |
+| `klippekort_usage` | `prepaid:read` | Un bono de horas: último uso, media semanal y fecha en que se espera que se agote |
+| `create_prepaid_package` | `prepaid:write` | Crea un bono de horas; no crea ninguna factura |
+| `top_up_prepaid_package` | `prepaid:write` | Añade horas a un bono. `idempotencyKey` es obligatorio, para que un reintento nunca las sume dos veces |
+| `get_invoice` | `invoices:read` | Una factura con sus líneas |
+| `create_invoice` | `invoices:write` | Crea un borrador de factura con tus propias líneas |
+| `add_invoice_line` | `invoices:write` | Añade una línea a un borrador de factura |
+| `remove_invoice_line` | `invoices:write` | Quita una línea de un borrador de factura |
+| `mark_invoice_paid` | `invoices:write` | Registra que una factura enviada está pagada, lo que no se puede deshacer |
+| `period_report` | `reports:read` | Horas e ingresos de un período por cliente o proyecto |
+| `export_time_report` | `reports:read` | Los registros de tiempo de un período en CSV |
 
-Las herramientas de listado devuelven una nota que indica al asistente qué página pedir a continuación cuando el resultado es solo parcial. `invoice_from_time_entries` y `send_invoice` modifican datos o contactan con tu cliente, así que pide a tu asistente que lo confirme contigo antes de llamarlas.
+Las herramientas de listado responden con filas compactas; pide `detail: "full"` para obtener todos los campos, incluidos los datos de contacto del cliente.
+
+Las herramientas de listado devuelven una nota que indica al asistente qué página pedir a continuación cuando el resultado es solo parcial. `invoice_from_time_entries` y `send_invoice` modifican datos o contactan con tu cliente, así que pide a tu asistente que lo confirme contigo antes de llamarlas. Las herramientas que crean aceptan un `idempotencyKey` opcional: la misma clave en 24 horas devuelve el primer resultado en lugar de un duplicado.
+
+Las herramientas que eliminan, envían o marcan como pagado llevan la anotación `destructiveHint` y las de lectura `readOnlyHint`, para que tu cliente sepa cuándo preguntarte antes.
+
+## Recursos y prompts
+
+Los clientes compatibles pueden adjuntar estos recursos a una conversación. Necesitan los mismos scopes que las herramientas:
+
+- `timetrack://overview/today`: los registros de hoy y el temporizador (`time:read`)
+- `timetrack://overview/week`: esta semana día a día (`time:read`)
+- `timetrack://clients/{id}`: un cliente con proyectos, bonos de horas y tiempo sin facturar, hasta donde lleguen los scopes de la conexión (`clients:read`)
+
+Hay tres prompts preparados: `weekly_timesheet`, `unbilled_review` y `clean_up_today`. Los títulos de las herramientas, los prompts y los recursos están en danés para usuarios con el danés como idioma y en inglés para el resto.
+
+## Ver qué ha cambiado un asistente
+
+Cada cambio hecho por MCP se registra con la aplicación o la clave, la herramienta y el número de filas, nunca el contenido. En **Ajustes** e **Integraciones**, **Aplicaciones de IA conectadas** muestra los tuyos de los últimos 30 días. Los propietarios y administradores los encuentran todos en el registro de auditoría de la organización.
 
 ## Vistas interactivas (MCP Apps)
 
@@ -128,6 +175,14 @@ bearer_token_env_var = "TIMEWREN_API_KEY"
 ```bash
 export TIMEWREN_API_KEY="YOUR_API_KEY"
 ```
+
+### Otros clientes
+
+- **ChatGPT:** añade un servidor MCP propio en la página **Plugins** con la URL del endpoint y elige **OAuth**.
+- **VS Code:** ejecuta **MCP: Add Server**, elige **HTTP** e introduce la URL del endpoint.
+- **Gemini CLI:** añade el servidor con `httpUrl` en `~/.gemini/settings.json` y ejecuta `/mcp auth timewren`.
+- **OpenAI Responses API:** usa una herramienta de tipo `mcp` con `server_url` y envía una clave de API en `authorization`.
+- **n8n:** usa el nodo **MCP Client Tool** con **Bearer Auth** y una clave de API.
 
 ## Solución de problemas
 

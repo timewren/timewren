@@ -5,6 +5,7 @@ import {
   applyDueRateChanges,
   createDrizzleApplyStore,
 } from "@/lib/rates/scheduled-service";
+import { captureCronErrors, cronFailure } from "@/lib/utils/sentry";
 
 // Cron schedule: 5 0 * * * (dagligt 00:05 dansk tid)
 // Planlagte satsændringer: forfaldne ændringer (effectiveDate ≤ i dag i dansk
@@ -22,6 +23,10 @@ export const GET = withCronLogging("scheduled-rates", async () => {
       `[Cron] scheduled-rates: kunne ikke anvende ${error.id}: ${error.message}`,
     );
   }
+  captureCronErrors(
+    result.errors.map((error) => cronFailure(error.id, error.message)),
+    "/api/cron/scheduled-rates",
+  );
   return {
     itemsProcessed: result.due,
     itemsSucceeded: result.applied,

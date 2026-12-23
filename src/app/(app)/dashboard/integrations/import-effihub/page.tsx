@@ -13,6 +13,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
+import { toast } from "sonner";
 import type { BillingFilter } from "@/components/import/ImportPage";
 import { trpc } from "@/providers/trpc-provider";
 
@@ -111,7 +112,7 @@ export default function ImportEffihubPage() {
     e.preventDefault();
 
     if (!files.customers || !files.tasks) {
-      alert(t("minFiles"));
+      toast.error(t("minFiles"));
       return;
     }
 

@@ -81,6 +81,7 @@ const dbState = {
     screenshotKey: string | null;
     organizationId?: string | null;
   }[],
+  jobFiles: [] as { storageUrl: string | null }[],
 };
 
 const fakeDb = {
@@ -90,6 +91,7 @@ const fakeDb = {
     taskComments: { findMany: vi.fn(async () => dbState.comments) },
     emailThreads: { findMany: vi.fn(async () => dbState.threads) },
     feedbackSubmissions: { findMany: vi.fn(async () => dbState.feedback) },
+    projectFiles: { findMany: vi.fn(async () => dbState.jobFiles) },
   },
 };
 
@@ -97,6 +99,7 @@ describe("collectUserStorageKeys", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     dbState.attachments = [];
+    dbState.jobFiles = [];
     dbState.comments = [];
     dbState.threads = [];
     dbState.feedback = [];
@@ -217,9 +220,28 @@ describe("collectUserStorageKeys", () => {
       fakeDb.query.taskComments,
       fakeDb.query.emailThreads,
       fakeDb.query.feedbackSubmissions,
+      fakeDb.query.projectFiles,
     ]) {
       expect(table.findMany).toHaveBeenCalledTimes(1);
     }
+  });
+
+  it("samler sagsbilleder (håndværk) fra de orgs der slettes, kun gyldige app-URL'er", async () => {
+    dbState.jobFiles = [
+      { storageUrl: `/api/files/task-image/2026/12/${IMG_C}.jpg` },
+      { storageUrl: "https://evil.example/x.jpg" },
+      { storageUrl: null },
+    ];
+    const keys = await collectUserStorageKeys(fakeDb as never, "user_1", [
+      "org_1",
+    ]);
+    expect(keys).toContain(`timetrack/uploads/images/2026/12/${IMG_C}.jpg`);
+    expect(keys.some((k) => k.includes("evil"))).toBe(false);
+  });
+
+  it("henter ingen sagsbilleder, når ingen orgs slettes", async () => {
+    await collectUserStorageKeys(fakeDb as never, "user_1", []);
+    expect(fakeDb.query.projectFiles.findMany).not.toHaveBeenCalled();
   });
 });
 

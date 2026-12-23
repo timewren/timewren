@@ -1,0 +1,135 @@
+---
+title: "How to track retainer hours (and stop losing billable time)"
+description: "A practical way to track retainer hours: one balance per client, rounding rules, overdraft policy and the alerts that keep unbilled time from piling up."
+date: "2026-12-18"
+updated: "2026-12-20"
+related: "prepaid-hours-vs-monthly-retainer, billable-hours-tracker"
+---
+
+A client asks how many hours are left this month. You sold 20 hours and logged 13, so the answer looks like seven. Then you remember a support call, two revisions and a debugging session that never made it onto the timesheet.
+
+Here is how to keep one balance per client, decide what happens at zero and bill any extra work. The same rules apply whether you use a spreadsheet, TimeWren Cloud in the EU or a copy you host yourself.
+
+## What counts as a retainer, and what you actually track
+
+People use "retainer" for two different arrangements, and the tracking differs.
+
+A **monthly retainer** is a fixed number of hours (or a fixed fee) per month. Unused hours usually expire at the end of the month, or roll over once.
+
+A **prepaid block** is a number of hours bought up front, often valid for six or twelve months. The balance only goes down. In Denmark this is called a klippekort, and I will use "prepaid hours" for it here.
+
+Either way you track the same four things per client:
+
+1. The total hours sold and the price per hour.
+2. The hours used so far.
+3. The expiry date, if there is one.
+4. What happens when the hours run out.
+
+If any of those four lives in your head, that is where hours get lost. The fourth one is the one most freelancers skip, so it comes up again below.
+
+## Step 1: Give every retainer its own balance
+
+The most common mistake is tracking retainer time in the same pool as everything else. You log hours against "Acme", and at the end of the month you try to work out how many of those belonged to the retainer and how many were extra.
+
+Keep one balance per retainer instead. A client with a 20-hour retainer has a counter that starts at 20.00 and only moves when you log time against it. Then "how many hours are left?" has one answer, and you can read it in a second.
+
+In TimeWren this is a prepaid package: a client buys a block of hours, and the time you track for that client is deducted from the balance. If you run your retainers in a spreadsheet instead, the minimum is one row per retainer with total, used and remaining as separate columns, and used calculated from your time log, never typed in by hand.
+
+## Step 2: Decide the rounding rule before the first hour
+
+If you bill in quarter hours, a 50-minute task is 60 minutes on the retainer. If you do not decide this up front, you will round differently every month and the numbers will drift.
+
+I use 15-minute clips. The rule is simple: every entry is rounded up to the next clip. Here is what that does to a typical day for a client with a 20-hour retainer:
+
+| Task | Actual time | Deducted at 15-minute clips |
+| --- | --- | --- |
+| Stand-up call | 12 min | 15 min |
+| Fix checkout bug | 50 min | 60 min |
+| Reply to client email | 7 min | 15 min |
+| Review staging | 1 h 20 min | 1 h 30 min |
+| **Total** | **2 h 29 min** | **3 h 0 min** |
+
+The client sees three hours go off the balance for just under two and a half hours of work. That gap is the point of a clip size, because short interruptions cost more than their clock time. It only works if the client agreed to it in the contract. Put the clip size in writing: "time is billed in 15-minute increments, rounded up".
+
+If your clients would object, use a 1-minute or no rounding. Just choose one and apply it to every entry. In TimeWren the clip size is set per package, from 1 to 480 minutes, so one client can be on quarter hours and another on exact minutes.
+
+## Step 3: Decide what happens at zero
+
+Every retainer eventually runs out. You need a rule for the next entry that does not fit in the balance. There are three sensible policies:
+
+- **Block.** The entry is refused until the client tops up. Safest for you, but it interrupts the work and you may do the work anyway, off the books.
+- **Allow and record the overdraft.** The balance goes to zero and the rest is logged as overdraft. You settle it when the next block is bought. Works when you trust the client and renewals are routine.
+- **Bill the overflow normally.** Nothing more is deducted. From that point the hours are ordinary billable time, at the normal rate or a specific overflow rate.
+
+I use the third for most clients. A client who is out of prepaid hours is still a client who wants the work done, and the overflow rate keeps the money flowing without a negotiation each time. For a client who has repeatedly gone over, I switch to block so the conversation about a new retainer happens before more work, not after.
+
+TimeWren supports all three as the package's overdraft policy (`block`, `allow`, `invoice`). The default is block. The point is to pick one for each client on purpose, rather than discovering your policy when an entry will not save.
+
+## Step 4: Warn before the balance hits zero
+
+The expensive moment is not running out. It is running out without anyone having said so. A client who learns at invoice time that the retainer was exhausted two weeks ago will push back on the overflow.
+
+Set two alerts:
+
+- **Low balance.** I warn at 20 percent remaining. On a 20-hour block that is four hours. That is enough time for the client to approve a top-up while work continues.
+- **Expiry.** If the block expires, warn 30 days ahead. Unused hours that expire silently are a classic source of friction, and an email a month earlier avoids most of it.
+
+Both are defaults in TimeWren: the low-balance email is sent once per package at 20 percent of the total, and the expiry warning runs daily for packages that still have hours and expire within 30 days. You can send them to yourself, to the client, or to both. If you track by hand, put the check in your Friday routine instead: open every retainer and read the balance.
+
+## Step 5: Log time against the retainer when you log it
+
+The balance is only as good as the time that reaches it. Two habits matter more than any tool.
+
+**Pick the retainer at the moment you stop the timer.** Not at the end of the week. When you save an entry, the package should be preselected, and you should only have to change it when the work is outside the retainer. In TimeWren the package that expires first is suggested automatically, and you can choose another one or none.
+
+**Log the small things.** The quick call and the two-line email are what leak. A timer you can start in two clicks, or from a browser extension, removes most of the friction. If you forget, add the entry later the same day while you still remember it, and mark it so you can see it was added after the fact.
+
+## Step 6: Keep prepaid time off the invoice
+
+If the client already paid for 20 hours up front, the time that draws from that block must not appear on the next invoice. Otherwise they pay twice and you spend an afternoon issuing a credit note.
+
+This is the most common reason people stop trusting a spreadsheet for retainers: the invoice is built from the same time log, and nobody remembers to filter out the prepaid entries. The safe design is that entries linked to a prepaid package are excluded when you create an invoice from tracked time. TimeWren does exactly that, so the invoice only contains the overflow and the other billable work, and the prepaid hours were invoiced once, when the block was sold.
+
+## Step 7: Renew on purpose
+
+At the end of a block, there are three outcomes: the client buys another, the client stops, or nobody says anything and the work drifts onto the overflow rate. Only the first is a plan.
+
+For fixed monthly retainers, automatic renewal helps. A package that renews monthly, quarterly or yearly creates the next period, and you choose whether unused hours carry over or reset to the base amount. A draft invoice for the new period is created for you to review, and you send it yourself. Nothing is charged behind the client's back.
+
+For ad hoc blocks, the low-balance alert is the renewal trigger. When it fires, send the client a short note with the remaining hours and the price of the next block.
+
+## A one-page routine
+
+If you take nothing else from this, take the routine:
+
+1. On signing: write down total hours, price per hour, clip size, expiry and the overflow rule.
+2. Every time you stop the timer: select the retainer or choose none.
+3. Every Friday: open each retainer, read the balance, and look for entries without a client.
+4. At 20 percent remaining: tell the client, with the number of hours left.
+5. At month end: check that prepaid entries are not on any invoice.
+
+This takes about ten minutes a week for a handful of clients, and it is the difference between a retainer that earns what you sold and one that quietly runs at a discount.
+
+If you want the balance, rounding, overdraft policy and alerts handled for you, [read how prepaid hours work in TimeWren](/docs/concepts/prepaid-hours), or <ProductLink href="/pricing">see the plans</ProductLink>. TimeWren is open source, so you can also [run it yourself](/self-hosting).
+
+## FAQ
+
+### How many hours should a retainer include?
+
+Start from the work you actually do for the client in a normal month, using your time log from the last three months, then set the retainer slightly below the average so it is reliably used. A retainer that is always exhausted creates overflow friction, and one that is never used creates renewal friction.
+
+### What happens to unused retainer hours?
+
+That is a contract decision, and it should be written down. The three common choices are that they expire at the end of the period, that they roll over once, or that they carry on until a fixed expiry date. Hours that expire should come with a warning before the expiry date so nobody is surprised.
+
+### Should I show clients their remaining balance?
+
+Yes. A balance the client can see removes most disputes, because the number was never a surprise. Send it with the low-balance warning, or give the client access to a portal view of their package.
+
+### Can I track retainer hours in a spreadsheet?
+
+You can, and many freelancers start there. It breaks down in three places: the balance is calculated by hand, the prepaid entries leak onto invoices, and there are no alerts. If you have more than two or three retainers, a tool that deducts time automatically pays for itself quickly.
+
+### What is the difference between a retainer and prepaid hours?
+
+A retainer is usually recurring, with a fixed number of hours per period. Prepaid hours are a one-off block with a balance that only goes down. The tracking is the same, and a package that renews monthly covers both.

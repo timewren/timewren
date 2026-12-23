@@ -9,6 +9,7 @@ import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
 import { InlineSpinner } from "@/components/ui/LoadingScreen";
 import { toIntlLocale } from "@/i18n/format-locale";
+import { formatDecimalHours } from "@/lib/format";
 import { trpc } from "@/providers/trpc-provider";
 import { DashboardWidget } from "../DashboardWidget";
 
@@ -122,8 +123,8 @@ export function ProjectHealthWidget() {
                   <div className="mt-2 flex items-center justify-between text-xs">
                     <span className={alertConfig.textColor}>
                       {t("hoursUsed", {
-                        used: alert.hoursUsed,
-                        budget: alert.budgetHours,
+                        used: formatDecimalHours(alert.hoursUsed),
+                        budget: formatDecimalHours(alert.budgetHours),
                       })}
                     </span>
                     <span className="text-gray-500 dark:text-gray-400">
@@ -166,9 +167,7 @@ export function ProjectHealthWidget() {
         {/* Healthy Projects Section */}
         {!hasProjects ? (
           <div className="flex flex-col items-center justify-center text-center py-4">
-            <p className="text-sm text-gray-500 dark:text-gray-500">
-              {t("noBudgets")}
-            </p>
+            <p className="text-sm text-tt-graa">{t("noBudgets")}</p>
             <Link
               href="/dashboard/projects/new"
               className="mt-2 text-sm text-brand-600 dark:text-brand-400 hover:underline"
@@ -268,8 +267,10 @@ export function ProjectHealthWidget() {
                         <div className="flex justify-between text-xs text-gray-600 dark:text-gray-400">
                           <span>
                             {t("hoursUsed", {
-                              used: project.hoursUsed,
-                              budget: project.estimatedBudget ?? 0,
+                              used: formatDecimalHours(project.hoursUsed),
+                              budget: formatDecimalHours(
+                                project.estimatedBudget,
+                              ),
                             })}
                           </span>
                           <span>

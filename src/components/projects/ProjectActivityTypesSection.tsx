@@ -38,8 +38,8 @@ export function ProjectActivityTypesSection({
       setDirty(false);
       void utils.activityTypes.projectAllowList.invalidate({ projectId });
       void utils.activityTypes.picker.invalidate();
-      utils.enterprise.listProjectActivityTypes.invalidate({ projectId });
-      utils.enterprise.getTimesheetWeek.invalidate();
+      void utils.enterprise.listProjectActivityTypes.invalidate({ projectId });
+      void utils.enterprise.getTimesheetWeek.invalidate();
       toast.success(
         res.count === 0
           ? t("activityTypes.allowedAll")

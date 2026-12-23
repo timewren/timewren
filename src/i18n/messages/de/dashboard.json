@@ -2,8 +2,6 @@
   "actionBar": {
     "overdueTasks": "{count, plural, one {# überfällige Aufgabe} other {# überfällige Aufgaben}}",
     "needsAttention": "Erfordert Aufmerksamkeit",
-    "lowBalance": "{count, plural, one {# Stundenpaket mit niedrigem Restguthaben} other {# Stundenpakete mit niedrigem Restguthaben}}",
-    "lowBalanceSub": "Niedriges Restguthaben",
     "expiring": "{count, plural, one {# Stundenpaket läuft bald ab} other {# Stundenpakete laufen bald ab}}",
     "expiringSub": "Innerhalb von 14 Tagen",
     "unbilled": "{amount} nicht abgerechnet",
@@ -40,18 +38,11 @@
     "reportHint": "Fehler entdeckt? Nutze „Fehler oder Mangel melden“ in der App."
   },
   "trial": {
-    "step": {
-      "hasClient": "Lege deinen ersten Kunden an",
-      "hasTimeEntry": "Erfasse deine erste Stunde",
-      "hasKlippekort": "Lege ein Stundenpaket an",
-      "hasInvoice": "Erstelle deine erste Rechnung"
-    },
     "daysLeft": "{count, plural, one {# Tag} other {# Tage}} deiner kostenlosen Testphase verbleibend",
     "addPayment": "Zahlung hinzufügen",
     "gettingStarted": "Erste Schritte ({done}/{total})",
     "hide": "Ausblenden",
-    "progressLabel": "Fortschritt bei den ersten Schritten",
-    "createAccount": "Konto anlegen"
+    "progressLabel": "Fortschritt bei den ersten Schritten"
   },
   "widgets": {
     "atRisk": {
@@ -183,7 +174,6 @@
       "none": "Keine Stunden erfasst",
       "thisWeek": "Diese Woche",
       "lastWeek": "Letzte Woche",
-      "format": "hh:mm",
       "increase": "Anstieg",
       "decrease": "Rückgang",
       "vsLastWeek": "im Vergleich zur Vorwoche"
@@ -337,7 +327,7 @@
     },
     "rounding": {
       "title": "Rundungsbonus",
-      "inactive": "Die Rundung ist nicht aktiviert. Verdiene mehr, indem du deine Stunden aufrundest.",
+      "inactive": "Kein Kunde wird mit gerundeten Stunden abgerechnet. Du aktivierst das beim jeweiligen Kunden.",
       "enable": "Rundung aktivieren",
       "settings": "Einstellungen",
       "thisMonth": "Diesen Monat",
@@ -409,7 +399,6 @@
       "createInvoice": "Rechnung erstellen",
       "invoices": "Rechnungen",
       "toSettle": "Abzuführende Mehrwertsteuer",
-      "percentOf": "25 % von {amount} abgerechnet",
       "nextDeadline": "Nächste Frist",
       "inDays": "(in {count, plural, one {# Tag} other {# Tagen}})",
       "overdue": "(überfällig)",

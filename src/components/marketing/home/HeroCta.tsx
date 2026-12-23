@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { CampaignLink } from "@/components/marketing/CampaignLink";
 import { mk } from "@/components/marketing/mk";
 import { appLinkHref } from "@/lib/config";
 import { TRIAL_DAYS } from "@/lib/marketing/pricing-copy";
@@ -28,14 +29,14 @@ export function HeroCta({
   return (
     <div className="mt-8 mb-4">
       <div className="flex flex-wrap items-center gap-3">
-        <Link
+        <CampaignLink
           href={appLinkHref("/register")}
           data-signup-location={location}
           data-cta=""
           className={`${mk.btnPrimary}`}
         >
           Prøv gratis i {TRIAL_DAYS} dage
-        </Link>
+        </CampaignLink>
         <Link href={second.href} className={mk.btnSecondary}>
           {second.label}
         </Link>

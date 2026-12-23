@@ -1,0 +1,33 @@
+{
+  "unknownDevice": "Unknown",
+  "stats": {
+    "logins14d": "Logins (14d)",
+    "activeSessions": "Active sessions",
+    "uniqueUsers": "Unique users",
+    "impersonation": "Impersonation",
+    "flagged": "Flagged",
+    "banned": "Banned",
+    "sharedIps": "Shared IPs"
+  },
+  "impersonation": {
+    "title": "Active impersonation",
+    "adminToUser": "Admin → user"
+  },
+  "recentLogins": "Recent logins",
+  "topIps": "Top IP addresses",
+  "shared": "shared",
+  "columns": {
+    "time": "Time",
+    "user": "User",
+    "ip": "IP",
+    "device": "Device",
+    "logins": "Logins",
+    "uniqueUsers": "Unique users"
+  },
+  "audit": {
+    "title": "Security audit trail",
+    "admin": "Admin",
+    "target": "Target:",
+    "empty": "No security actions in this period"
+  }
+}

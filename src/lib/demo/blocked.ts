@@ -77,11 +77,6 @@ export const DEMO_BLOCKED_PROCEDURES: ReadonlySet<string> = new Set([
   "emailIntegration.triggerBackfill",
   // AI (OpenAI-kald)
   "ai.parseTimeEntry",
-  "ai.parseText",
-  "ai.parseEmail",
-  "ai.categorize",
-  "ai.prioritize",
-  "ai.estimateTime",
   "user.updateAISettings",
   "user.testAIConnection",
   "calendar.getAISuggestions",

@@ -139,6 +139,7 @@ describe("server-auto-pause-hændelsen", () => {
     });
     expect(input.detail).toMatchObject({
       reason: SERVER_AUTO_PAUSE_REASON,
+      cause: "inactive",
       pausedSeconds: 120,
       trackedHours: 0,
       lastSyncedFrom: "web",
@@ -392,6 +393,7 @@ describe.skipIf(!TEST_DATABASE_URL)(
       });
       expect(events[0].detail).toMatchObject({
         reason: SERVER_AUTO_PAUSE_REASON,
+        cause: "inactive",
         autoPauseAfterMinutes: 120,
         lastSyncedFrom: "web",
       });
@@ -427,7 +429,8 @@ describe.skipIf(!TEST_DATABASE_URL)(
 
     it("en sync der lander mellem den låsende SELECT og UPDATE, vinder", async () => {
       await seed("racer", { lastSyncedAt: at(2 * MIN) });
-      const now = at(55 * HOUR);
+      // Under loftet (RUN_CEILING_MINUTES): kun livstegnene afgør pausen
+      const now = at(5 * HOUR);
       const client = testPostgres({
         max: 1,
         connection: { search_path: schema },
@@ -595,9 +598,15 @@ describe.skipIf(!TEST_DATABASE_URL)(
         now,
       );
       expect(findings).toHaveLength(5);
+      // 12 t med en klient der stadig læser eller synker, er over loftet
+      // (RUN_CEILING_MINUTES): oprydningen burde have pauset dem også. Den
+      // tavse telefon og den der synkede for 121 min siden, gælder loftet ikke.
       expect(
-        findings.filter((f) => f.severity === "warning").map((f) => f.userId),
-      ).toEqual(["missed"]);
+        findings
+          .filter((f) => f.severity === "warning")
+          .map((f) => f.userId)
+          .sort(),
+      ).toEqual(["missed", "reader", "sync"]);
     });
 
     it("mobilappen i baggrunden (låst telefon): en kørsel startet i appen pauses først efter 16 t", async () => {
@@ -657,7 +666,8 @@ describe.skipIf(!TEST_DATABASE_URL)(
 
     it("et læse-livstegn der committer, mens cron'en venter på rækkelåsen, vinder", async () => {
       await seed("seen-racer", { lastSyncedAt: at(2 * MIN), from: "desktop" });
-      const now = at(55 * HOUR);
+      // Under loftet (RUN_CEILING_MINUTES): kun livstegnene afgør pausen
+      const now = at(5 * HOUR);
       const client = testPostgres({
         max: 1,
         connection: { search_path: schema },

@@ -4,7 +4,7 @@
   "languageDescription": "Kies je voorkeurstaal",
   "theme": "Thema",
   "rounding": "Afronding van tijd",
-  "roundingDescription": "Afronding heeft alleen invloed op weergave, rapporten en facturering. De werkelijke tijd wordt nooit gewijzigd.",
+  "roundingDescription": "Afronding heeft invloed op weergave en rapporten. Facturen gebruiken die alleen bij klanten waarvoor \"Afronding op facturen gebruiken\" aanstaat. De werkelijke tijd wordt nooit gewijzigd.",
   "roundingEnabled": "Tijdboekingen afronden",
   "roundingMinutes": "Afronden op dichtstbijzijnde",
   "roundingMethod": "Afrondingsmethode",

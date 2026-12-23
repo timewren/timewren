@@ -11,7 +11,6 @@ import {
   lt,
   lte,
   ne,
-  or,
   type SQL,
   sql,
 } from "drizzle-orm";
@@ -33,7 +32,6 @@ import {
   emailPreferences,
   generatedTimeEntries,
   invoices,
-  memberRates,
   members,
   prepaidPackages,
   projects,
@@ -45,6 +43,7 @@ import {
   users,
   weekClosures,
 } from "@/lib/db/schema";
+import { nonDemoTime } from "@/lib/demo/time";
 import { recordDeletionTombstones } from "@/lib/desktop-sync-tombstones";
 import { sendFirstTimeEntryEmail } from "@/lib/email/engagement";
 import { assertEntriesEditable } from "@/lib/enterprise/bulk-edit-guard";
@@ -57,7 +56,7 @@ import {
 } from "@/lib/invoicing/unbilled";
 import { recordsFilter } from "@/lib/my-records/filter";
 import { recordsInput } from "@/lib/my-records/records";
-import { auditDiff, logOrgAudit } from "@/lib/org-audit";
+import { logTimeEntryDeletions, logTimeEntryUpdates } from "@/lib/org-audit";
 import { canViewAllOrgTime } from "@/lib/permissions/server";
 import {
   applySegmentHours,
@@ -69,16 +68,12 @@ import {
 } from "@/lib/prepaid/entry-sync";
 import { resolvePrepaidReconcile } from "@/lib/prepaid/reconcile";
 import {
-  emptyScheduledChangeIndex,
-  indexScheduledChanges,
-  resolveRateAtDate,
-  type ScheduledChangeIndex,
-  toRateDateKey,
-} from "@/lib/rates/scheduled";
-import {
-  loadScheduledChangesForScope,
-  loadScheduledChangesForTargets,
-} from "@/lib/rates/scheduled-db";
+  buildRateLookupCache,
+  getRateForTimeEntry,
+  getRateFromCache,
+  type RateLookupCache,
+} from "@/lib/rates/resolve";
+import { toRateDateKey } from "@/lib/rates/scheduled";
 import { trackEvent } from "@/lib/telemetry/track";
 import {
   assertBilledPatchAllowed,
@@ -125,7 +120,12 @@ import { planSegmentAppend } from "@/lib/time/segment-append";
 import { segmentShiftMs } from "@/lib/time/segment-shift";
 import { lockTimeEntryTasks } from "@/lib/time/task-locks";
 import { weekClosureKey, weekClosureStreak } from "@/lib/time/week-closure";
-import { normalizeTimerEntryInput } from "@/lib/timer/entry-span";
+import { hoursMustFitSpan } from "@/lib/timer/entry-origin";
+import {
+  hoursExceedSpan,
+  normalizeTimerEntryInput,
+  spanForEditedHours,
+} from "@/lib/timer/entry-span";
 import { logTimerEvent, timerEventOrigin } from "@/lib/timer/events";
 import {
   findLegacySavedEntry,
@@ -135,6 +135,7 @@ import {
   saveSessionEntry,
   withLegacyStopTarget,
 } from "@/lib/timer/sessions";
+import { assertStopNotSuperseded } from "@/lib/timer/stop-protocol";
 import { resolveRoundingConfig, roundHours } from "@/lib/utils/rounding";
 import { emitWebhookEvent } from "@/lib/webhooks/events";
 import { badRequest, Errors, forbidden, notFound } from "../errors";
@@ -231,6 +232,9 @@ const createTimeEntryInput = timeEntryRefines(
     // Server-udstedt timer-session (fase 1): én session ⇒ højst én post
     // (unikt indeks). Et gentaget kald returnerer den eksisterende post.
     timerSessionId: z.string().uuid().optional(),
+    // Stoppet posten gemmer (#1340): afvises, hvis et andet stop har claimet
+    // sessionen siden. Mangler fra ældre klienter.
+    stopId: z.string().uuid().optional(),
     // Oprindelse ud over "manual": kun tidsseddel-autopilotens autoføring
     // (#1355), så de poster kan skelnes i rapporter og audit
     source: z.enum(["autopilot"]).optional(),
@@ -304,23 +308,14 @@ const updateTimeEntryInput = timeEntryRefines(
     // "Fortsæt" (fase 1): sessionen der forlænger posten. Et gentaget gem af
     // samme session forlænger ikke igen.
     timerSessionId: z.string().uuid().optional(),
+    // Som ved create (#1340)
+    stopId: z.string().uuid().optional(),
     // Udeladt = uændret, null = fjern tidspunktet fra posten (desktop).
     startTime: z.string().datetime({ offset: true }).nullable().optional(),
     endTime: z.string().datetime({ offset: true }).nullable().optional(),
   }),
 );
 
-/**
- * Calculate billable rate based on rate hierarchy:
- * 1. Member-project rate (highest priority, org context only)
- * 2. Member-client rate (org context only)
- * 3. Member-org rate (org context only)
- * 4. Project rate
- * 5. Client rate
- * 6. Global user rate (fallback)
- *
- * @returns The billable rate as a string, or null if no rate is found
- */
 /**
  * Intern kostpris (#142): org-default cost rate for medlemmet (memberRates-
  * rækken uden projekt/klient-scope). Snapshot'es på tidsposten ved
@@ -339,345 +334,28 @@ export async function getCostRateForMember(
   return membership?.costRate ?? null;
 }
 
-export async function getRateForTimeEntry(
-  db: PostgresJsDatabase<typeof schema>,
-  userId: string,
-  projectId: string | null | undefined,
-  clientId: string | null | undefined,
-  orgId?: string | null,
-  // Postens dato. Med dato bruges planlagte/anvendte satsændringer for
-  // klient- og projektniveauet (se lib/rates/scheduled.ts); uden dato bruges
-  // de nuværende satser som hidtil.
-  date?: string | Date | null,
-): Promise<string | null> {
-  // 0. Check member-specific rate (highest priority in org context)
-  if (orgId) {
-    const membership = await db.query.members.findFirst({
-      where: and(eq(members.userId, userId), eq(members.organizationId, orgId)),
-      columns: { id: true },
-    });
-
-    if (membership) {
-      // Single query: fetch all rates for this member, then resolve priority in JS
-      const allRates = await db.query.memberRates.findMany({
-        where: and(
-          eq(memberRates.organizationId, orgId),
-          eq(memberRates.memberId, membership.id),
-        ),
-        columns: { projectId: true, clientId: true, hourlyRate: true },
-      });
-
-      // Priority: project-specific > client-specific > org-default
-      if (projectId) {
-        const projectRate = allRates.find((r) => r.projectId === projectId);
-        if (projectRate) return projectRate.hourlyRate;
-      }
-      if (clientId) {
-        const clientRate = allRates.find(
-          (r) => r.clientId === clientId && !r.projectId,
-        );
-        if (clientRate) return clientRate.hourlyRate;
-      }
-      const orgRate = allRates.find((r) => !r.projectId && !r.clientId);
-      if (orgRate) return orgRate.hourlyRate;
-    }
-  }
-
-  const dateKey = toRateDateKey(date);
-
-  // Try to get project rate first
-  const project = projectId
-    ? await db.query.projects.findFirst({
-        where: and(
-          eq(projects.id, projectId),
-          orgId
-            ? eq(projects.organizationId, orgId)
-            : eq(projects.userId, userId),
-        ),
-        with: {
-          client: true,
-        },
-      })
-    : undefined;
-
-  // Planlagte ændringer hentes kun når posten har en dato — én query for
-  // projektet og begge mulige klienter (projektets og den direkte).
-  const scheduled = dateKey
-    ? indexScheduledChanges(
-        await loadScheduledChangesForTargets(db, {
-          projectIds: project ? [project.id] : [],
-          clientIds: [project?.client?.id, clientId].filter(
-            (id): id is string => !!id,
-          ),
-        }),
-      )
-    : emptyScheduledChangeIndex();
-
-  if (project) {
-    // 1. Project hourly rate (highest priority)
-    const projectRate = resolveRateAtDate(
-      scheduled.byProject.get(project.id) ?? [],
-      project.hourlyRate,
-      dateKey,
-    );
-    if (projectRate) {
-      return projectRate;
-    }
-
-    // 2. Client rate from project's client (medium priority)
-    if (project.client) {
-      const projectClientRate = resolveRateAtDate(
-        scheduled.byClient.get(project.client.id) ?? [],
-        project.client.defaultHourlyRate,
-        dateKey,
-      );
-      if (projectClientRate) {
-        return projectClientRate;
-      }
-    }
-  }
-
-  // If no project or no project rate, try client rate directly
-  if (clientId) {
-    const client = await db.query.clients.findFirst({
-      where: and(
-        eq(clients.id, clientId),
-        orgId ? eq(clients.organizationId, orgId) : eq(clients.userId, userId),
-      ),
-    });
-
-    if (client) {
-      const directClientRate = resolveRateAtDate(
-        scheduled.byClient.get(client.id) ?? [],
-        client.defaultHourlyRate,
-        dateKey,
-      );
-      if (directClientRate) {
-        return directClientRate;
-      }
-    }
-  }
-
-  // 3. Fall back to global user rate
-  const user = await db.query.users.findFirst({
-    where: eq(users.id, userId),
-  });
-
-  return user?.defaultHourlyRate || null;
-}
-
 /**
- * Batch rate lookup using pre-loaded data (avoids N+1 queries)
- * Use this when processing multiple time entries
+ * Satsopslag for poster fra flere medarbejdere: hver post får sin ejers
+ * satser, uanset hvem der retter den.
  */
-export interface MemberRateEntry {
-  projectId: string | null;
-  clientId: string | null;
-  hourlyRate: string;
-}
-
-export interface RateLookupCache {
-  projects: Map<string, { hourlyRate: string | null; clientId: string | null }>;
-  clients: Map<string, string | null>; // clientId -> defaultHourlyRate
-  userDefaultRate: string | null;
-  memberRates: MemberRateEntry[]; // member-specific rates (org context only)
-  // Planlagte/anvendte satsændringer pr. klient og projekt. Valgfri, så
-  // håndbyggede caches (tests) ikke skal kende til dem.
-  scheduled?: ScheduledChangeIndex;
-}
-
-export function getRateFromCache(
-  cache: RateLookupCache,
-  projectId: string | null | undefined,
-  clientId: string | null | undefined,
-  // Postens dato — aktiverer dato-bevidst opslag på klient/projekt-niveau
-  date?: string | Date | null,
-): string | null {
-  // 0. Check member-specific rates (highest priority in org context)
-  if (cache.memberRates.length > 0) {
-    // Member-project rate
-    if (projectId) {
-      const memberProjectRate = cache.memberRates.find(
-        (r) => r.projectId === projectId,
-      );
-      if (memberProjectRate) {
-        return memberProjectRate.hourlyRate;
-      }
-    }
-
-    // Member-client rate (no project scope)
-    if (clientId) {
-      const memberClientRate = cache.memberRates.find(
-        (r) => r.clientId === clientId && r.projectId === null,
-      );
-      if (memberClientRate) {
-        return memberClientRate.hourlyRate;
-      }
-    }
-
-    // Member-org rate (no project or client scope)
-    const memberOrgRate = cache.memberRates.find(
-      (r) => r.projectId === null && r.clientId === null,
-    );
-    if (memberOrgRate) {
-      return memberOrgRate.hourlyRate;
-    }
-  }
-
-  const dateKey = cache.scheduled ? toRateDateKey(date) : undefined;
-  const clientRateAt = (id: string): string | null =>
-    resolveRateAtDate(
-      (dateKey && cache.scheduled?.byClient.get(id)) || [],
-      cache.clients.get(id) ?? null,
-      dateKey,
-    );
-
-  // 1. Try project rate
-  if (projectId) {
-    const project = cache.projects.get(projectId);
-    if (project) {
-      const projectRate = resolveRateAtDate(
-        (dateKey && cache.scheduled?.byProject.get(projectId)) || [],
-        project.hourlyRate,
-        dateKey,
-      );
-      if (projectRate) {
-        return projectRate;
-      }
-    }
-    // Try client rate from project's client
-    if (project?.clientId && cache.clients.has(project.clientId)) {
-      const clientRate = clientRateAt(project.clientId);
-      if (clientRate) {
-        return clientRate;
-      }
-    }
-  }
-
-  // 2. Try direct client rate
-  if (clientId && cache.clients.has(clientId)) {
-    const clientRate = clientRateAt(clientId);
-    if (clientRate) {
-      return clientRate;
-    }
-  }
-
-  // 3. Fall back to user default rate
-  return cache.userDefaultRate;
-}
-
-/**
- * Build rate lookup cache from database
- */
-export async function buildRateLookupCache(
+async function buildOwnerRateCaches(
   db: PostgresJsDatabase<typeof schema>,
-  userId: string,
-  orgId?: string | null,
-  entries?: readonly { projectId: string | null; clientId: string | null }[],
-): Promise<RateLookupCache> {
-  const projectIds = entries
-    ? [
-        ...new Set(
-          entries.flatMap(({ projectId }) => (projectId ? [projectId] : [])),
-        ),
-      ]
-    : undefined;
-  const [userProjects, user] = await Promise.all([
-    db.query.projects.findMany({
-      where: and(
-        orgId
-          ? eq(projects.organizationId, orgId)
-          : eq(projects.userId, userId),
-        projectIds && inArray(projects.id, projectIds),
-      ),
-      columns: { id: true, hourlyRate: true, clientId: true },
-    }),
-    db.query.users.findFirst({
-      where: eq(users.id, userId),
-      columns: { defaultHourlyRate: true },
-    }),
-  ]);
-  const clientIds = entries
-    ? [
-        ...new Set(
-          [...entries, ...userProjects].flatMap(({ clientId }) =>
-            clientId ? [clientId] : [],
-          ),
-        ),
-      ]
-    : undefined;
-  const [userClients, scheduledChanges] = await Promise.all([
-    db.query.clients.findMany({
-      where: and(
-        orgId ? eq(clients.organizationId, orgId) : eq(clients.userId, userId),
-        clientIds && inArray(clients.id, clientIds),
-      ),
-      columns: { id: true, defaultHourlyRate: true },
-    }),
-    loadScheduledChangesForScope(
-      db,
-      userId,
-      orgId,
-      projectIds && clientIds ? { projectIds, clientIds } : undefined,
-    ),
-  ]);
-
-  // Load member-specific rates if in org context
-  let memberRateEntries: MemberRateEntry[] = [];
-  if (orgId) {
-    const membership = await db.query.members.findFirst({
-      where: and(eq(members.userId, userId), eq(members.organizationId, orgId)),
-      columns: { id: true },
-    });
-
-    if (membership) {
-      const rates = await db.query.memberRates.findMany({
-        where: and(
-          eq(memberRates.organizationId, orgId),
-          eq(memberRates.memberId, membership.id),
-          projectIds && clientIds
-            ? or(
-                inArray(memberRates.projectId, projectIds),
-                and(
-                  isNull(memberRates.projectId),
-                  or(
-                    isNull(memberRates.clientId),
-                    inArray(memberRates.clientId, clientIds),
-                  ),
-                ),
-              )
-            : undefined,
-        ),
-        columns: { projectId: true, clientId: true, hourlyRate: true },
-      });
-
-      memberRateEntries = rates.map((r) => ({
-        projectId: r.projectId,
-        clientId: r.clientId,
-        hourlyRate: r.hourlyRate,
-      }));
-    }
+  entries: readonly {
+    userId: string;
+    projectId: string | null;
+    clientId: string | null;
+  }[],
+  orgId: string | null | undefined,
+): Promise<(ownerId: string) => RateLookupCache> {
+  const caches = new Map<string, RateLookupCache>();
+  for (const { userId } of entries) {
+    if (caches.has(userId)) continue;
+    caches.set(userId, await buildRateLookupCache(db, userId, orgId));
   }
-
-  const projectMap = new Map<
-    string,
-    { hourlyRate: string | null; clientId: string | null }
-  >();
-  for (const p of userProjects) {
-    projectMap.set(p.id, { hourlyRate: p.hourlyRate, clientId: p.clientId });
-  }
-
-  const clientMap = new Map<string, string | null>();
-  for (const c of userClients) {
-    clientMap.set(c.id, c.defaultHourlyRate);
-  }
-
-  return {
-    projects: projectMap,
-    clients: clientMap,
-    userDefaultRate: user?.defaultHourlyRate || null,
-    memberRates: memberRateEntries,
-    scheduled: indexScheduledChanges(scheduledChanges),
+  return (ownerId) => {
+    const cache = caches.get(ownerId);
+    if (!cache) throw new Error("No rates loaded for the entry's owner");
+    return cache;
   };
 }
 
@@ -700,6 +378,25 @@ async function resolveTimeOwnershipFilter(
     columns: { role: true },
   });
   if (membership?.role === "owner") {
+    return eq(timeEntries.organizationId, orgId);
+  }
+  return and(
+    eq(timeEntries.organizationId, orgId),
+    eq(timeEntries.userId, userId),
+  );
+}
+
+/**
+ * Læseadgang til poster: ejere/admins (og medlemmer med viewTeamTime) ser hele
+ * org'en, alle andre kun deres egne.
+ */
+async function resolveTimeReadFilter(
+  db: typeof import("@/lib/db").db,
+  orgId: string | null,
+  userId: string,
+) {
+  if (!orgId) return eq(timeEntries.userId, userId);
+  if (await canViewAllOrgTime(db, orgId, userId)) {
     return eq(timeEntries.organizationId, orgId);
   }
   return and(
@@ -747,6 +444,83 @@ async function resolveInitialApprovalStatus(
     approvalClient,
   );
   return approvalMode === "per_entry" ? "pending" : "not_required";
+}
+
+/** Hvor langt tilbage "Udfyld" leder efter en dag med tid. */
+const FILL_DAY_LOOKBACK_DAYS = 14;
+
+/**
+ * Kopiér egne poster `shiftDays` dage frem (copyWeek, fillDayFromPrevious).
+ * Kopierne er nye manuelle poster: sats fra satshierarkiet på den nye dato,
+ * godkendelsesflow og kostpris som i create (#1107), aldrig klippekort-træk
+ * eller faktureret-status. Måldagene må ikke være låst (#467). `db` kan være
+ * en transaktion (fillDayFromPrevious): så går alle opslag gennem den.
+ */
+async function insertCopiedEntries(
+  db: typeof import("@/lib/db").db,
+  userId: string,
+  orgId: string | null | undefined,
+  sourceEntries: (typeof timeEntries.$inferSelect)[],
+  shiftDays: number,
+): Promise<string[]> {
+  if (sourceEntries.length === 0) return [];
+  // Datoen gemmes som UTC-midnat, så hele døgn bevarer ugedagen
+  // uafhængigt af processens TZ og sommertid.
+  const shiftMs = shiftDays * 86_400_000;
+  await assertEntryEditable(db, {
+    orgId,
+    userId,
+    dates: sourceEntries.map((e) => new Date(e.date.getTime() + shiftMs)),
+  });
+
+  // Én rate-cache for alle kopier i stedet for et opslag pr. post
+  const rateCache = await buildRateLookupCache(db, userId, orgId);
+  const costRate = await getCostRateForMember(db, userId, orgId);
+  // Flowet afhænger af klient/projekt, så det slås op pr. par.
+  const approvalByScope = new Map<string, "pending" | "not_required">();
+  const values = [];
+  for (const entry of sourceEntries) {
+    const scopeKey = `${entry.clientId ?? ""}|${entry.projectId ?? ""}`;
+    let approvalStatus = approvalByScope.get(scopeKey);
+    if (!approvalStatus) {
+      approvalStatus = await resolveInitialApprovalStatus(
+        db,
+        userId,
+        entry.clientId,
+        entry.projectId,
+      );
+      approvalByScope.set(scopeKey, approvalStatus);
+    }
+    const newDate = new Date(entry.date.getTime() + shiftMs);
+    values.push({
+      userId,
+      organizationId: orgId,
+      projectId: entry.projectId,
+      clientId: entry.clientId,
+      description: entry.description,
+      notes: entry.notes,
+      date: newDate,
+      hours: entry.hours,
+      billableRate: getRateFromCache(
+        rateCache,
+        entry.projectId,
+        entry.clientId,
+        newDate,
+      ),
+      costRate,
+      isBillable: entry.isBillable,
+      isPrepaid: false,
+      isBilled: false,
+      source: "manual" as const,
+      approvalStatus,
+    });
+  }
+
+  const inserted = await db
+    .insert(timeEntries)
+    .values(values)
+    .returning({ id: timeEntries.id });
+  return inserted.map((r) => r.id);
 }
 
 export const timeRouter = router({
@@ -1224,6 +998,9 @@ export const timeRouter = router({
       z
         .object({
           limit: z.number().min(1).max(10).default(5),
+          // Skip example data (seedDemoData): the day-two link starts a
+          // timer on the last real work, never on a demo project.
+          realOnly: z.boolean().optional(),
         })
         .optional(),
     )
@@ -1238,6 +1015,7 @@ export const timeRouter = router({
         where: and(
           eq(timeEntries.userId, userId),
           eq(timeEntries.isBilled, false),
+          input?.realOnly ? nonDemoTime() : undefined,
         ),
         orderBy: [desc(timeEntries.createdAt)],
         limit: 50,
@@ -1447,6 +1225,12 @@ export const timeRouter = router({
         });
         if (legacy) return asDeduplicatedCreate(legacy);
       }
+      await assertStopNotSuperseded(
+        ctx.db,
+        userId,
+        timerSessionId,
+        resolved.stopId,
+      );
 
       // Verify project or client belongs to user/org
       let projectName: string | undefined;
@@ -1968,6 +1752,12 @@ export const timeRouter = router({
           deduplicated: true,
         };
       }
+      await assertStopNotSuperseded(
+        ctx.db,
+        userId,
+        continuingSession?.id,
+        input.data.stopId,
+      );
       // "Fortsæt" fra en timer: den forlængede post skal stadig kunne rumme
       // sit timetal (lib/timer/entry-span.ts) — fx når der er lagt tid til
       // sessionen. En almindelig redigering røres ikke.
@@ -2114,26 +1904,36 @@ export const timeRouter = router({
           existingEntry.approvalStatus === "rejected") &&
         oldHours !== newHours;
 
-      // Satsen genberegnes efter postens (evt. nye) dato, så en post flyttet
-      // over en planlagt satsændring får satsen for sin nye dato. Uden
-      // planlagte ændringer er resultatet det samme som før.
-      let billableRate = await getRateForTimeEntry(
-        ctx.db,
-        userId,
-        input.data.projectId,
-        input.data.clientId,
-        ctx.orgId,
-        input.data.date,
-      );
-      // En faktureret post må ikke skifte sats fordi datoen rettes — beløbet
-      // står allerede på en faktura. Eksplicit billableRate vinder stadig.
-      const dateChanged =
-        toRateDateKey(existingEntry.date) !== toRateDateKey(input.data.date);
-      const ownerUnchanged =
-        (input.data.projectId || null) === existingEntry.projectId &&
-        (input.data.clientId || null) === existingEntry.clientId;
-      if (existingEntry.isBilled && dateChanged && ownerUnchanged) {
-        billableRate = existingEntry.billableRate;
+      // Satsen er stemplet, da arbejdet blev registreret, og beholdes. Kun et
+      // nyt projekt eller en ny klient giver en ny sats, og en ny dato gør, når
+      // satsen var hierarkiets for den gamle dato (planlagte satsændringer);
+      // en manuel sats følger med posten. Satserne er postens ejers, ikke den
+      // der retter. Eksplicit billableRate vinder stadig nedenfor.
+      const newProjectId = input.data.projectId || null;
+      const targetChanged =
+        newProjectId !== existingEntry.projectId ||
+        (input.data.clientId || projectClientId) !==
+          (existingEntry.clientId ?? projectClientId);
+      const rateAt = (date: string | Date) =>
+        getRateForTimeEntry(
+          ctx.db,
+          existingEntry.userId,
+          newProjectId,
+          input.data.clientId,
+          ctx.orgId,
+          date,
+        );
+      let billableRate = existingEntry.billableRate;
+      if (targetChanged || billableRate === null) {
+        billableRate = await rateAt(input.data.date);
+      } else if (
+        // En faktureret post må ikke skifte sats fordi datoen rettes —
+        // beløbet står allerede på en faktura.
+        !existingEntry.isBilled &&
+        toRateDateKey(existingEntry.date) !== toRateDateKey(input.data.date) &&
+        Number(await rateAt(existingEntry.date)) === Number(billableRate)
+      ) {
+        billableRate = await rateAt(input.data.date);
       }
 
       // Klippekort-reconcile-beslutning (#204). Trækket skal følge posten:
@@ -2236,6 +2036,21 @@ export const timeRouter = router({
           oldTaskId,
           newTaskId,
         ]);
+        // Faktureret-tjekket ovenfor læste uden for transaktionen: lås posten
+        // og tjek igen, så en samtidig faktura ikke står med andre timer.
+        // Posten låses efter kort og opgaver, som ved sletning.
+        const [current] = await tx
+          .select({
+            isBilled: timeEntries.isBilled,
+            invoiceId: timeEntries.invoiceId,
+          })
+          .from(timeEntries)
+          .where(and(eq(timeEntries.id, input.id), ownershipFilter))
+          .for("update");
+        if (!current) throw Errors.timeEntryNotFound();
+        if (!isManualUnbill(current, billedPatch)) {
+          assertEntryNotBilled(current);
+        }
         // The FK may already have cleared an unchanged link while we waited.
         const taskIdForUpdate =
           newTaskId === oldTaskId &&
@@ -2244,9 +2059,13 @@ export const timeRouter = router({
             : newTaskId;
 
         let overflowedToInvoice = false;
+        // Kortets aftalte overtræks-sats, som trækket netop har sat
+        let overdraftRate: string | null | undefined;
         if (needsPrepaidReconcile) {
           if (wasPrepaid && oldPackageId) {
-            await reversePrepaidUsage(tx, input.id, oldPackageId);
+            await reversePrepaidUsage(tx, input.id, oldPackageId, {
+              keepOverdraft: targetPackageId === oldPackageId,
+            });
           }
           if (targetPackageId) {
             const deductResult = await deductHoursCore(tx, userId, ctx.orgId, {
@@ -2261,6 +2080,7 @@ export const timeRouter = router({
             // gen-markere posten som prepaid uden usage-række: timerne
             // ville hverken blive faktureret eller trukket (penge-tab).
             overflowedToInvoice = !!deductResult.overflowedToInvoice;
+            overdraftRate = deductResult.overdraftRate;
           }
         }
 
@@ -2287,7 +2107,8 @@ export const timeRouter = router({
             ...(input.data.endTime !== undefined && {
               endTime: input.data.endTime ? new Date(input.data.endTime) : null,
             }),
-            billableRate: input.data.billableRate ?? billableRate,
+            billableRate:
+              overdraftRate ?? input.data.billableRate ?? billableRate,
             ...(input.data.isBillable !== undefined && {
               isBillable: input.data.isBillable,
             }),
@@ -2307,6 +2128,10 @@ export const timeRouter = router({
           })
           .where(and(eq(timeEntries.id, input.id), ownershipFilter))
           .returning();
+
+        await logTimeEntryUpdates(tx, { orgId: ctx.orgId, actorId: userId }, [
+          { before: existingEntry, after: updated[0] },
+        ]);
 
         // Save in the same transaction so a lost claim rolls back the edit.
         if (continuingSession) {
@@ -2372,28 +2197,6 @@ export const timeRouter = router({
         };
       }
       const [updatedEntry] = txResult;
-
-      if (ctx.orgId) {
-        void logOrgAudit(ctx.db, ctx.orgId, userId, "time_entry_updated", {
-          metadata: {
-            entryId: input.id,
-            diff: auditDiff(
-              {
-                // Numerisk normalisering (review-fund): "8.00" vs "8"
-                // må ikke give falsk diff
-                hours: Number(existingEntry.hours),
-                date: existingEntry.date,
-                description: existingEntry.description,
-              },
-              {
-                hours: input.data.hours,
-                date: entryDateFromStr(input.data.date),
-                description: input.data.description,
-              },
-            ),
-          },
-        });
-      }
 
       // Lav-saldo-alert efter deduktion på (evt. ny) pakke - spejler create.
       if (needsPrepaidReconcile && targetPackageId) {
@@ -2478,6 +2281,9 @@ export const timeRouter = router({
           .where(eq(generatedTimeEntries.timeEntryId, input.id));
 
         await tx.delete(timeEntries).where(eq(timeEntries.id, input.id));
+        await logTimeEntryDeletions(tx, { orgId: ctx.orgId, actorId: userId }, [
+          existingEntry,
+        ]);
 
         if (existingEntry.taskId) {
           const minutesToRemove = Math.round(Number(existingEntry.hours) * 60);
@@ -2508,19 +2314,6 @@ export const timeRouter = router({
         rows: [existingEntry],
       });
 
-      // Audit EFTER succes (review-fund) — må ikke påstå sletning der
-      // blev rullet tilbage
-      if (ctx.orgId) {
-        void logOrgAudit(ctx.db, ctx.orgId, userId, "time_entry_deleted", {
-          metadata: {
-            entryId: input.id,
-            hours: existingEntry.hours,
-            date: existingEntry.date,
-            description: existingEntry.description,
-          },
-        });
-      }
-
       emitWebhookEvent({
         userId,
         orgId: ctx.orgId,
@@ -2549,9 +2342,7 @@ export const timeRouter = router({
       const originalEntry = await ctx.db.query.timeEntries.findFirst({
         where: and(
           eq(timeEntries.id, input.id),
-          ctx.orgId
-            ? eq(timeEntries.organizationId, ctx.orgId)
-            : eq(timeEntries.userId, userId),
+          await resolveTimeReadFilter(ctx.db, ctx.orgId, userId),
         ),
       });
 
@@ -2657,66 +2448,110 @@ export const timeRouter = router({
         return { count: 0 };
       }
 
-      // Målugen må ikke være låst (#467): kopier aldrig ind i en lukket uge
-      await assertEntryEditable(ctx.db, {
-        orgId: ctx.orgId,
+      const ids = await insertCopiedEntries(
+        ctx.db,
         userId,
-        dates: sourceEntries.map(
-          (e) => new Date(e.date.getTime() + 7 * 86_400_000),
-        ),
-      });
+        ctx.orgId,
+        sourceEntries,
+        7,
+      );
+      return { count: ids.length };
+    }),
 
-      // Én rate-cache for hele ugen i stedet for et opslag pr. post
-      const rateCache = await buildRateLookupCache(ctx.db, userId, ctx.orgId);
-      // Kopierne er nye poster: godkendelsesflow og kostpris som i create
-      // (#1107). Flowet afhænger af klient/projekt, så det slås op pr. par.
-      const costRate = await getCostRateForMember(ctx.db, userId, ctx.orgId);
-      const approvalByScope = new Map<string, "pending" | "not_required">();
-      const values = [];
-      for (const entry of sourceEntries) {
-        const scopeKey = `${entry.clientId ?? ""}|${entry.projectId ?? ""}`;
-        let approvalStatus = approvalByScope.get(scopeKey);
-        if (!approvalStatus) {
-          approvalStatus = await resolveInitialApprovalStatus(
-            ctx.db,
-            userId,
-            entry.clientId,
-            entry.projectId,
-          );
-          approvalByScope.set(scopeKey, approvalStatus);
-        }
-        // +7 døgn i UTC: datoen gemmes som UTC-midnat, så ugedagen bevares
-        // uafhængigt af processens TZ og sommertid.
-        const newDate = new Date(entry.date.getTime() + 7 * 86_400_000);
-        // Sats fra satshierarkiet på den nye dato — som duplicate gør
-        const billableRate = getRateFromCache(
-          rateCache,
-          entry.projectId,
-          entry.clientId,
-          newDate,
+  // Udfyld en dag med ét klik (ugevisningens huller): kopiér egne poster fra
+  // den seneste tidligere dag med tid (højst 14 dage tilbage) til dagen.
+  fillDayFromPrevious: subscribedProcedure
+    .input(
+      z.object({
+        /** Dagen der skal udfyldes, YYYY-MM-DD */
+        targetDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+      }),
+    )
+    .mutation(async ({ ctx, input }) => {
+      const userId = ctx.session.user.id;
+      const own = and(
+        eq(timeEntries.userId, userId),
+        ctx.orgId ? eq(timeEntries.organizationId, ctx.orgId) : undefined,
+      );
+      // Datoen gemmes som UTC-midnat på den danske dag (copenhagen.ts)
+      const target = entryDateFromStr(input.targetDate);
+      const earliest = entryDateFromStr(
+        addDaysToDateStr(input.targetDate, -FILL_DAY_LOOKBACK_DAYS),
+      );
+      const nextDay = new Date(target.getTime() + 86_400_000);
+
+      // Udfyld er kun til en TOM dag. To faner (eller et dobbeltklik) må
+      // ikke hver kopiere en hel dag ind: én lås pr. bruger og dato, og
+      // måldagen tjekkes i samme transaktion som indsættelsen.
+      return ctx.db.transaction(async (tx) => {
+        await tx.execute(
+          sql`SELECT pg_advisory_xact_lock(hashtextextended(${`fill-day:${userId}:${input.targetDate}`}, 0))`,
         );
-        values.push({
-          userId,
-          organizationId: ctx.orgId,
-          projectId: entry.projectId,
-          clientId: entry.clientId,
-          description: entry.description,
-          notes: entry.notes,
-          date: newDate,
-          hours: entry.hours,
-          billableRate,
-          costRate,
-          isBillable: entry.isBillable,
-          // Kopier aldrig klippekort-træk eller faktureret-status
-          isPrepaid: false,
-          isBilled: false,
-          source: "manual" as const,
-          approvalStatus,
-        });
-      }
+        const [taken] = await tx
+          .select({ id: timeEntries.id })
+          .from(timeEntries)
+          .where(
+            and(
+              own,
+              gte(timeEntries.date, target),
+              lt(timeEntries.date, nextDay),
+            ),
+          )
+          .limit(1);
+        if (taken) {
+          return {
+            count: 0,
+            ids: [] as string[],
+            sourceDate: null,
+            alreadyFilled: true,
+          };
+        }
 
-      await ctx.db.insert(timeEntries).values(values);
-      return { count: values.length };
+        const [latest] = await tx
+          .select({ date: timeEntries.date })
+          .from(timeEntries)
+          .where(
+            and(
+              own,
+              lt(timeEntries.date, target),
+              gte(timeEntries.date, earliest),
+            ),
+          )
+          .orderBy(desc(timeEntries.date))
+          .limit(1);
+        if (!latest) {
+          return {
+            count: 0,
+            ids: [] as string[],
+            sourceDate: null,
+            alreadyFilled: false,
+          };
+        }
+
+        const sourceEntries = await tx.query.timeEntries.findMany({
+          where: and(own, eq(timeEntries.date, latest.date)),
+          orderBy: [asc(timeEntries.createdAt)],
+        });
+        const shiftDays = Math.round(
+          (target.getTime() - latest.date.getTime()) / 86_400_000,
+        );
+        // Alle opslag og indsættelsen går gennem tx: låseholderen må ikke
+        // vente på en ledig forbindelse i puljen, mens andre venter på låsen.
+        const ids = await insertCopiedEntries(
+          tx as unknown as typeof ctx.db,
+          userId,
+          ctx.orgId,
+          sourceEntries,
+          shiftDays,
+        );
+        // ids: så "Fortryd" i toasten kan slette præcis kopierne
+        return {
+          count: ids.length,
+          ids,
+          sourceDate: latest.date.toISOString().slice(0, 10),
+          alreadyFilled: false,
+        };
+      });
     }),
 
   // Bulk delete time entries
@@ -2771,6 +2606,11 @@ export const timeRouter = router({
         await tx
           .delete(timeEntries)
           .where(and(inArray(timeEntries.id, input.ids), ownershipFilter));
+        await logTimeEntryDeletions(
+          tx,
+          { orgId: ctx.orgId, actorId: userId },
+          existingEntries,
+        );
 
         const minutesByTask = new Map<string, number>();
         for (const entry of existingEntries) {
@@ -2800,22 +2640,6 @@ export const timeRouter = router({
         entityType: "time_entry",
         rows: existingEntries,
       });
-
-      // Audit EFTER succes (review-fund)
-      if (ctx.orgId) {
-        void logOrgAudit(
-          ctx.db,
-          ctx.orgId,
-          userId,
-          "time_entries_bulk_deleted",
-          {
-            metadata: {
-              count: existingEntries.length,
-              entryIds: existingEntries.slice(0, 50).map((e) => e.id),
-            },
-          },
-        );
-      }
 
       return { success: true, count: existingEntries.length };
     }),
@@ -2975,11 +2799,25 @@ export const timeRouter = router({
 
       // Satsen afhænger af postens dato (planlagte satsændringer), så
       // posterne grupperes efter sats og opdateres pr. gruppe.
-      const rateCache = await buildRateLookupCache(ctx.db, userId, ctx.orgId);
+      // Poster, der allerede er på projektet, beholder deres sats.
+      const rateCacheOf = await buildOwnerRateCaches(
+        ctx.db,
+        existingEntries,
+        ctx.orgId,
+      );
       const idsByRate = new Map<string, string[]>();
       for (const entry of existingEntries) {
+        const alreadyThere =
+          entry.projectId === input.projectId &&
+          (entry.clientId ?? project.clientId) === project.clientId;
         const rateKey =
-          getRateFromCache(rateCache, input.projectId, null, entry.date) ??
+          (alreadyThere ? entry.billableRate : null) ??
+          getRateFromCache(
+            rateCacheOf(entry.userId),
+            input.projectId,
+            null,
+            entry.date,
+          ) ??
           "null";
         const ids = idsByRate.get(rateKey) ?? [];
         ids.push(entry.id);
@@ -3071,6 +2909,21 @@ export const timeRouter = router({
         for (const { id, patch } of patches) {
           await tx.update(timeEntries).set(patch).where(eq(timeEntries.id, id));
         }
+
+        const losingActivity = new Set(idsLosingActivity);
+        await logTimeEntryUpdates(
+          tx,
+          { orgId: ctx.orgId, actorId: userId, reason: "moved_to_project" },
+          existingEntries.map((before) => ({
+            before,
+            after: {
+              ...before,
+              projectId: input.projectId,
+              clientId: null,
+              ...(losingActivity.has(before.id) && { activityTypeId: null }),
+            },
+          })),
+        );
       });
 
       return {
@@ -3137,13 +2990,14 @@ export const timeRouter = router({
           ({ projectId }) => projectId !== null,
         );
         if (projectedEntries.length === 0) return { success: true, count: 0 };
-        const rateCache = await buildRateLookupCache(
+        const rateCacheOf = await buildOwnerRateCaches(
           tx,
-          userId,
-          ctx.orgId,
           projectedEntries,
+          ctx.orgId,
         );
+        const changes: Parameters<typeof logTimeEntryUpdates>[2][number][] = [];
         for (const entry of projectedEntries) {
+          const rateCache = rateCacheOf(entry.userId);
           const projectClientId = entry.projectId
             ? (rateCache.projects.get(entry.projectId)?.clientId ?? null)
             : null;
@@ -3171,7 +3025,16 @@ export const timeRouter = router({
               ...patch,
             })
             .where(and(eq(timeEntries.id, entry.id), ownershipFilter));
+          changes.push({
+            before: entry,
+            after: { ...entry, projectId: null, clientId },
+          });
         }
+        await logTimeEntryUpdates(
+          tx,
+          { orgId: ctx.orgId, actorId: userId, reason: "removed_from_project" },
+          changes,
+        );
         return { success: true, count: projectedEntries.length };
       });
     }),
@@ -3208,7 +3071,11 @@ export const timeRouter = router({
         entries: existingEntries.filter((e) => !isBilledLocked(e)),
       });
 
-      const rateCache = await buildRateLookupCache(ctx.db, userId, ctx.orgId);
+      const rateCacheOf = await buildOwnerRateCaches(
+        ctx.db,
+        existingEntries,
+        ctx.orgId,
+      );
 
       const invoicedIds: string[] = [];
       const updatesByRate = new Map<string, string[]>();
@@ -3220,7 +3087,7 @@ export const timeRouter = router({
           continue;
         }
         const newRate = getRateFromCache(
-          rateCache,
+          rateCacheOf(entry.userId),
           entry.projectId,
           entry.clientId,
           entry.date,
@@ -3278,13 +3145,32 @@ export const timeRouter = router({
 
       assertEntryNotBilled(existingEntry);
 
+      // Flere timer end tidsrummet kan rumme: starten flyttes, så en
+      // timer-post ikke får flere timer end slut − start
+      // (lib/timer/entry-span.ts). Poster med segmenter beholder deres
+      // tidsrum (segmenterne bestemmer), og manuelle, importerede og
+      // API-poster må gerne have timer ≠ tidsrum.
+      const movedSpan = (await hoursMustFitSpan(ctx.db, existingEntry))
+        ? spanForEditedHours(existingEntry, input.hours)
+        : null;
+
       // Fælles redigeringsguard (#467)
       await assertEntryEditable(ctx.db, {
         orgId: ctx.orgId,
         userId: existingEntry.userId,
         actorUserId: userId,
-        dates: [existingEntry.date],
+        dates: movedSpan
+          ? [existingEntry.date, movedSpan.date]
+          : [existingEntry.date],
         entries: [existingEntry],
+      });
+
+      // Arbejdstidsregler (E11, #469) — den gamle post regnes ikke med
+      const complianceWarnings = await assertEntryCompliant(ctx.db, {
+        orgId: ctx.orgId,
+        userId: existingEntry.userId,
+        candidate: { ...existingEntry, hours: input.hours },
+        excludeEntryIds: [existingEntry.id],
       });
 
       const oldHours = Number(existingEntry.hours);
@@ -3310,7 +3196,9 @@ export const timeRouter = router({
         if (packageId) await lockPrepaidPackages(tx, [packageId]);
         await lockTimeEntryTasks(tx, [existingEntry.taskId]);
         if (packageId) {
-          await reversePrepaidUsage(tx, input.id, packageId);
+          await reversePrepaidUsage(tx, input.id, packageId, {
+            keepOverdraft: true,
+          });
           await deductHoursCore(tx, userId, ctx.orgId, {
             packageId,
             hours: newHours,
@@ -3324,6 +3212,10 @@ export const timeRouter = router({
           .update(timeEntries)
           .set({
             hours: input.hours.toString(),
+            ...(movedSpan && {
+              startTime: movedSpan.startTime,
+              date: movedSpan.date,
+            }),
             ...(needsReapproval && {
               approvalStatus: "pending",
               approvedAt: null,
@@ -3332,6 +3224,9 @@ export const timeRouter = router({
           })
           .where(and(eq(timeEntries.id, input.id), ownershipFilter))
           .returning();
+        await logTimeEntryUpdates(tx, { orgId: ctx.orgId, actorId: userId }, [
+          { before: existingEntry, after: entry },
+        ]);
 
         if (existingEntry.taskId) {
           const oldMinutes = Math.round(Number(existingEntry.hours) * 60);
@@ -3351,7 +3246,7 @@ export const timeRouter = router({
         return [entry];
       });
 
-      return updatedEntry;
+      return { ...updatedEntry, complianceWarnings };
     }),
 
   // Inline quick update (description only)
@@ -3392,13 +3287,17 @@ export const timeRouter = router({
         entries: [existingEntry],
       });
 
-      const [updatedEntry] = await ctx.db
-        .update(timeEntries)
-        .set({ description: input.description })
-        .where(and(eq(timeEntries.id, input.id), ownershipFilter))
-        .returning();
-
-      return updatedEntry;
+      return ctx.db.transaction(async (tx) => {
+        const [updatedEntry] = await tx
+          .update(timeEntries)
+          .set({ description: input.description })
+          .where(and(eq(timeEntries.id, input.id), ownershipFilter))
+          .returning();
+        await logTimeEntryUpdates(tx, { orgId: ctx.orgId, actorId: userId }, [
+          { before: existingEntry, after: updatedEntry },
+        ]);
+        return updatedEntry;
+      });
     }),
 
   // Toggle billable status
@@ -3502,6 +3401,37 @@ export const timeRouter = router({
         entries: [existingEntry],
       });
 
+      // Delvise opdateringer kan give en timer-post flere timer end sit
+      // eget tidsrum (09-12 forkortet til 11-12 med 3 timer): stabilitets-
+      // vagten melder det som hours_mismatch (TIMETRACK-1W, -2G). De samlede
+      // værdier valideres; brugeren valgte selv tidsrummet, så det afvises
+      // frem for at flytte starten. Manuelle poster må gerne afvige.
+      const finalSpan = {
+        startTime:
+          input.startTime === undefined
+            ? existingEntry.startTime
+            : input.startTime
+              ? new Date(input.startTime)
+              : null,
+        endTime:
+          input.endTime === undefined
+            ? existingEntry.endTime
+            : input.endTime
+              ? new Date(input.endTime)
+              : null,
+        hours: input.hours ?? Number(existingEntry.hours),
+      };
+      if (
+        hoursExceedSpan(finalSpan) &&
+        (await hoursMustFitSpan(ctx.db, { ...existingEntry, ...finalSpan }))
+      ) {
+        throw badRequest(
+          await tr("serverErrors", "time.hoursExceedSpan", {
+            hours: finalSpan.hours,
+          }),
+        );
+      }
+
       const hoursChanged =
         input.hours !== undefined &&
         Number(existingEntry.hours) !== input.hours;
@@ -3537,6 +3467,25 @@ export const timeRouter = router({
         updateData.approvedBy = null;
       }
 
+      // Arbejdstidsregler (E11, #469) — den gamle post regnes ikke med
+      const complianceWarnings = await assertEntryCompliant(ctx.db, {
+        orgId: ctx.orgId,
+        userId: existingEntry.userId,
+        candidate: {
+          date: existingEntry.date,
+          hours: input.hours ?? Number(existingEntry.hours),
+          startTime:
+            updateData.startTime === undefined
+              ? existingEntry.startTime
+              : updateData.startTime,
+          endTime:
+            updateData.endTime === undefined
+              ? existingEntry.endTime
+              : updateData.endTime,
+        },
+        excludeEntryIds: [existingEntry.id],
+      });
+
       // Klienten ændres ikke her — kun tidsrummet/timetallet. Effektiv
       // klient til deductHoursCores kunde-tjek (CodeRabbit, PR #858).
       const entryClientId =
@@ -3555,6 +3504,7 @@ export const timeRouter = router({
             tx,
             input.id,
             existingEntry.prepaidPackageId,
+            { keepOverdraft: true },
           );
           await deductHoursCore(tx, userId, ctx.orgId, {
             packageId: existingEntry.prepaidPackageId,
@@ -3565,14 +3515,18 @@ export const timeRouter = router({
           });
         }
 
-        return tx
+        const updated = await tx
           .update(timeEntries)
           .set(updateData)
           .where(and(eq(timeEntries.id, input.id), ownershipFilter))
           .returning();
+        await logTimeEntryUpdates(tx, { orgId: ctx.orgId, actorId: userId }, [
+          { before: existingEntry, after: updated[0] },
+        ]);
+        return updated;
       });
 
-      return updatedEntry;
+      return { ...updatedEntry, complianceWarnings };
     }),
 
   // Get total hours for today (lightweight query for top bar counter)
@@ -3757,8 +3711,8 @@ export const timeRouter = router({
       const endOfMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0);
 
       const scopeFilter =
-        (input?.scope ?? "personal") === "team" && ctx.orgId
-          ? eq(timeEntries.organizationId, ctx.orgId)
+        (input?.scope ?? "personal") === "team"
+          ? await resolveTimeReadFilter(ctx.db, ctx.orgId, userId)
           : eq(timeEntries.userId, userId);
 
       // PERF: SUM in SQL.
@@ -3793,8 +3747,8 @@ export const timeRouter = router({
       const endOfMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0);
 
       const scopeFilter =
-        (input?.scope ?? "personal") === "team" && ctx.orgId
-          ? eq(timeEntries.organizationId, ctx.orgId)
+        (input?.scope ?? "personal") === "team"
+          ? await resolveTimeReadFilter(ctx.db, ctx.orgId, userId)
           : eq(timeEntries.userId, userId);
 
       const entries = await ctx.db.query.timeEntries.findMany({
@@ -4459,9 +4413,7 @@ export const timeRouter = router({
       const entry = await ctx.db.query.timeEntries.findFirst({
         where: and(
           eq(timeEntries.id, input.timeEntryId),
-          ctx.orgId
-            ? eq(timeEntries.organizationId, ctx.orgId)
-            : eq(timeEntries.userId, userId),
+          await resolveTimeReadFilter(ctx.db, ctx.orgId, userId),
         ),
       });
 
@@ -4821,9 +4773,9 @@ export const timeRouter = router({
       // Fetch invoices issued in the period for this user/org
       const periodInvoices = await ctx.db.query.invoices.findMany({
         where: and(
-          ctx.orgId
-            ? eq(invoices.organizationId, ctx.orgId)
-            : eq(invoices.userId, userId),
+          // Samme afgrænsning som timerne ovenfor: kun kalderens egne.
+          ctx.orgId ? eq(invoices.organizationId, ctx.orgId) : undefined,
+          eq(invoices.userId, userId),
           gte(invoices.issueDate, from),
           lte(invoices.issueDate, to),
         ),
@@ -4919,6 +4871,7 @@ export const timeRouter = router({
                 roundingEnabled: true,
                 roundingMinutes: true,
                 roundingMethod: true,
+                roundInvoiceHours: true,
               },
             },
           },
@@ -4929,6 +4882,7 @@ export const timeRouter = router({
             roundingEnabled: true,
             roundingMinutes: true,
             roundingMethod: true,
+            roundInvoiceHours: true,
           },
         },
       },
@@ -4965,8 +4919,10 @@ export const timeRouter = router({
     let hasRoundingActive = false;
 
     for (const entry of entries) {
-      const clientRounding =
-        entry.client ?? entry.project?.client ?? nullRounding;
+      const client = entry.client ?? entry.project?.client;
+      // Only clients that are invoiced with rounded hours earn anything extra.
+      if (!client?.roundInvoiceHours) continue;
+      const clientRounding = client;
       const projectRounding = entry.project ?? nullRounding;
 
       const config = resolveRoundingConfig(

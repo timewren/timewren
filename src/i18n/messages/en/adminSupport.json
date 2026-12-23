@@ -1,0 +1,104 @@
+{
+  "list": {
+    "title": "Support",
+    "subtitle": "Manage support tickets from customers",
+    "tabs": {
+      "open": "Open",
+      "inProgress": "In progress",
+      "closed": "Closed",
+      "all": "All"
+    },
+    "time": {
+      "now": "Now",
+      "minutesAgo": "{count}m ago",
+      "hoursAgo": "{count}h ago",
+      "daysAgo": "{count}d ago"
+    },
+    "searchPlaceholder": "Search subject or sender...",
+    "allInboxes": "All inboxes",
+    "ticketsFrom": "Tickets from {inbox}",
+    "empty": "No tickets found",
+    "columns": {
+      "status": "Status",
+      "subject": "Subject",
+      "sender": "Sender",
+      "user": "User",
+      "inbox": "Inbox",
+      "assigned": "Assigned",
+      "date": "Date"
+    }
+  },
+  "ticket": {
+    "status": {
+      "open": "Open",
+      "inProgress": "In progress",
+      "closed": "Closed"
+    },
+    "priority": {
+      "low": "Low",
+      "normal": "Normal",
+      "high": "High"
+    },
+    "statusUpdated": "Status updated",
+    "assignmentUpdated": "Assignment updated",
+    "priorityUpdated": "Priority updated",
+    "notFound": "Ticket not found",
+    "back": "Back to overview",
+    "from": "From: {name} ({email})",
+    "internalNote": "Internal note",
+    "statusHeading": "Status",
+    "priorityHeading": "Priority",
+    "assignedHeading": "Assigned",
+    "unassigned": "None",
+    "detailsHeading": "Details",
+    "createdAt": "Created: {date}",
+    "updatedAt": "Updated: {date}",
+    "closedAt": "Closed: {date}",
+    "matchedUser": "Matched user"
+  },
+  "reply": {
+    "sent": "Reply sent",
+    "sendFailed": "Could not send reply: {message}",
+    "noteSaved": "Internal note saved",
+    "noteFailed": "Could not save note: {message}",
+    "messageRequired": "Write a message first",
+    "noteRequired": "Write a note first",
+    "placeholder": "Write your reply...",
+    "signature": "Signature",
+    "saveNote": "Save as internal note",
+    "send": "Send reply"
+  },
+  "templates": {
+    "insert": "Insert template",
+    "system": "System",
+    "mine": "Mine",
+    "created": "Template created",
+    "updated": "Template updated",
+    "deleted": "Template deleted",
+    "requiredFields": "Name and body are required",
+    "back": "Back to support",
+    "title": "Reply templates",
+    "subtitle": "Create and manage templates for quick support replies",
+    "new": "New template",
+    "systemDescription": "Shared templates available to all supporters",
+    "mineDescription": "Your personal templates",
+    "empty": "No templates yet. Click \"New template\" to create the first one.",
+    "editTitle": "Edit template",
+    "nameLabel": "Name",
+    "namePlaceholder": "E.g. Welcome reply",
+    "subjectLabel": "Subject (optional)",
+    "subjectPlaceholder": "Subject for the reply email",
+    "bodyLabel": "Body",
+    "bodyPlaceholder": "Hi '{name}',\n\nThank you for your message...",
+    "typeLabel": "Type",
+    "personal": "Personal",
+    "systemAll": "System (all supporters)",
+    "cancel": "Cancel",
+    "save": "Save changes",
+    "create": "Create",
+    "subjectLine": "Subject: {subject}",
+    "edit": "Edit",
+    "delete": "Delete"
+  },
+  "foundingCustomer": "Founding customer"
+}

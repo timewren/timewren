@@ -27,6 +27,9 @@ vi.mock("@/components/settings/AdminOnlyNotice", () => ({
 vi.mock("@/components/settings/DayOffCalendarEditor", () => ({
   DayOffCalendarEditor: () => null,
 }));
+vi.mock("@/components/settings/IndustrySettingsCard", () => ({
+  IndustrySettingsCard: () => null,
+}));
 vi.mock("@/components/ui/AutoSaveStatus", () => ({
   AutoSaveStatus: () => null,
 }));

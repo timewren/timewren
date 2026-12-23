@@ -10,6 +10,7 @@ import {
   TemplateForm,
   type TemplateFormValues,
 } from "@/components/templates/TemplateForm";
+import { isLoadFailure, LoadFailed } from "@/components/ui/LoadFailed";
 import { LoadingScreen } from "@/components/ui/LoadingScreen";
 import { toLocalDateStr } from "@/lib/format";
 import { trpc } from "@/providers/trpc-provider";
@@ -21,10 +22,14 @@ export default function EditTemplatePage() {
   const id = params.id as string;
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const { data: template, isLoading } = trpc.recurring.getById.useQuery(
-    { id },
-    { enabled: !!id },
-  );
+  const {
+    data: template,
+    isLoading,
+    isFetching,
+    error,
+    isPaused,
+    refetch,
+  } = trpc.recurring.getById.useQuery({ id }, { enabled: !!id });
 
   const updateMutation = trpc.recurring.update.useMutation({
     onSuccess: () => {
@@ -66,6 +71,18 @@ export default function EditTemplatePage() {
 
   if (isLoading) {
     return <LoadingScreen message={t("editLoading")} />;
+  }
+
+  if (!template && isLoadFailure({ error, isPaused })) {
+    return (
+      <LoadFailed
+        error={error}
+        onRetry={() => void refetch()}
+        isRetrying={isFetching}
+        backHref="/dashboard/templates"
+        backLabel={t("backToTemplates")}
+      />
+    );
   }
 
   if (!template) {

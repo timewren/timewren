@@ -3,7 +3,7 @@
 import { ChevronDown, ChevronRight, Loader2, X } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useEffect, useId, useState } from "react";
-import { useEscapeKey } from "@/hooks/useEscapeKey";
+import { DialogPanel } from "@/components/ui/DialogPanel";
 import { trpc } from "@/providers/trpc-provider";
 
 export interface EconomicExportSettings {
@@ -30,7 +30,6 @@ export function EconomicExportModal({
   const fid = useId();
   const t = useTranslations("invoices");
   const tc = useTranslations("common");
-  useEscapeKey(onClose, isOpen);
   const { data: layouts } = trpc.integrations.getEconomicLayouts.useQuery(
     undefined,
     { enabled: isOpen },
@@ -80,17 +79,27 @@ export function EconomicExportModal({
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
       onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
+        if (e.target === e.currentTarget && !isLoading) onClose();
       }}
     >
-      <div className="w-full max-w-md rounded-xl border border-gray-200/80 dark:border-gray-800 bg-white dark:bg-gray-900 shadow-xl">
+      <DialogPanel
+        labelledBy={`${fid}-title`}
+        onClose={onClose}
+        closeOnEscape={!isLoading}
+        className="w-full max-w-md rounded-xl border border-gray-200/80 dark:border-gray-800 bg-white dark:bg-gray-900 shadow-xl"
+      >
         <div className="flex items-center justify-between border-b border-gray-200 dark:border-gray-800 px-6 py-4">
-          <h2 className="text-sm font-semibold text-gray-900 dark:text-white">
+          <h2
+            id={`${fid}-title`}
+            className="text-sm font-semibold text-gray-900 dark:text-white"
+          >
             {t("economic.title")}
           </h2>
           <button
             type="button"
             onClick={onClose}
+            disabled={isLoading}
+            aria-label={tc("close")}
             className="rounded-lg p-1 text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800"
           >
             <X className="h-5 w-5" />
@@ -226,6 +235,7 @@ export function EconomicExportModal({
           <button
             type="button"
             onClick={onClose}
+            disabled={isLoading}
             className="rounded-lg border border-gray-200 dark:border-gray-700 px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800"
           >
             {tc("cancel")}
@@ -256,7 +266,7 @@ export function EconomicExportModal({
             )}
           </button>
         </div>
-      </div>
+      </DialogPanel>
     </div>
   );
 }

@@ -65,6 +65,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
         const deps = {
           ...timewrenWebhookDatabase(db),
           retrieveInvoice: vi.fn(),
+          cancelSubscription: vi.fn(),
           sendCancellation: vi.fn(),
           sendPaymentFailed: vi.fn(),
           previewNextInvoiceAmount: vi.fn(),

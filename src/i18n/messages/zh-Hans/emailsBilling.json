@@ -141,12 +141,10 @@
   "renewed": {
     "subject": "您的预付时长包“{name}”已续订",
     "body": "{client}，您好：\n\n您在 {sender} 处的预付时长包“{name}”已续订，新的周期和新的工时已就绪。",
-    "portal": "在门户中查看您的余额：{url}",
-    "signoff": "此致\n{sender}\n\n通过 TimeTrack 发送",
     "fallbackSender": "您的自由职业者"
   },
   "renewalRequest": {
     "subject": "续订申请：“{name}”",
-    "body": "{name}，你好：\n\n有客户通过门户申请续订预付时长包“{package}”。\n\n一键批准：{url}\n\nTimeTrack"
+    "body": "{name}，你好：\n\n有客户通过门户申请续订预付时长包“{package}”。"
   }
 }

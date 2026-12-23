@@ -7,36 +7,65 @@
 /** Sessionens øjebliksbillede fra et vellykket claim (#785). */
 export interface ClaimSnapshot {
   sessionId: string | null;
+  /** Stoppets id; mangler fra en ældre server under en udrulning (#1340). */
+  stopId: string | null;
   projectId: string | null;
   clientId: string | null;
   taskId: string | null;
   description: string;
   /** Sessionens rigtige start (ISO) */
   startedAt: string;
-}
-
-/** Den session et stop blev startet for: id (hvis kendt) og lokal start. */
-export interface StopTarget {
-  sessionId: string | null;
-  sessionStartTime: number | null;
+  /** When the timer was paused (ISO); null if it ran or it is unknown */
+  pausedAt: string | null;
 }
 
 /**
- * Er fanens timer stadig den session, stoppet blev startet for (#1333)? Et
+ * The pause a stop ran into: the timer was paused elsewhere, and this tab still
+ * counted. Null if it was not, or if the pause is older than the tab's current
+ * run: then the timer was resumed here, and the server has not heard yet.
+ * `endTime` is an earlier end picked by the user; the time after it is cut.
+ */
+export function unseenPause(
+  session: { pausedAt?: string | null; pausedSeconds?: number | null },
+  runStart: number | null,
+  endTime?: number,
+): { at: number; seconds: number } | null {
+  if (!session.pausedAt || typeof session.pausedSeconds !== "number")
+    return null;
+  const pausedAt = new Date(session.pausedAt).getTime();
+  if (runStart === null || pausedAt < runStart) return null;
+  const at = Math.min(pausedAt, endTime ?? pausedAt);
+  const cut = Math.round((pausedAt - at) / 1000);
+  return { at, seconds: Math.max(0, session.pausedSeconds - cut) };
+}
+
+/** Fanens timer: serverens session (hvis kendt) og fanens egen nøgle. */
+export interface LocalTimer {
+  sessionId: string | null;
+  timerKey: string | null;
+}
+
+/** Den timer, et stop blev startet for, og claimets id, når det er taget. */
+export interface StopTarget extends LocalTimer {
+  /** Server-udstedt id på stoppet (#1340); mangler før claimet og offline. */
+  stopId?: string | null;
+}
+
+/**
+ * Er fanens timer stadig den, stoppet blev startet for (#1333, #1340)? Et
  * claim-svar kan lande efter, at afstemningen har adopteret en anden session
  * (B); så må svaret for A hverken skrive A's id og detaljer oven i B eller
- * pause den. Med kendt id afgør id'et. Uden id (tabt svar på starten) er det
- * stadig samme session, hvis den lokale start er uændret, og et id fanen
- * har lært imens er det, claimet fandt.
+ * pause den. Med kendt id afgør id'et. Uden id (tabt svar på starten) afgør
+ * fanens egen nøgle, og et id lært imens skal være det, claimet fandt.
  */
 export function isStillStopTarget(
-  target: StopTarget,
-  local: StopTarget,
+  target: LocalTimer,
+  local: LocalTimer,
   claimedSessionId?: string | null,
 ): boolean {
   if (target.sessionId) return local.sessionId === target.sessionId;
   return (
-    local.sessionStartTime === target.sessionStartTime &&
+    local.timerKey === target.timerKey &&
     (local.sessionId === null || local.sessionId === claimedSessionId)
   );
 }
@@ -62,6 +91,49 @@ export function beginStopClaim(): () => void {
 /** Venter fanen på svar på et stop-claim? */
 export function isStopClaimInFlight(): boolean {
   return stopClaimsInFlight > 0;
+}
+
+/** Et stop-claim, der aldrig fik svar: det kan være landet på serveren. */
+export interface LostStopClaim {
+  sessionId: string | null;
+  /** `expectedVersion` i claimet; et landet claim gav versionen efter. */
+  version: number;
+}
+
+let lostClaim: LostStopClaim | null = null;
+
+/** Husk (eller glem, med null) claimet, til det er frigivet eller lagt i kø. */
+export function setLostStopClaim(claim: LostStopClaim | null): void {
+  lostClaim = claim;
+}
+
+export function getLostStopClaim(): LostStopClaim | null {
+  return lostClaim;
+}
+
+/** Versionen i et tabt claim på netop denne session, hvis der er et. */
+export function lostClaimVersionFor(
+  sessionId: string | null,
+): number | undefined {
+  return lostClaim?.sessionId === sessionId ? lostClaim.version : undefined;
+}
+
+/** Er serverens række i 'stopping' på grund af netop det tabte claim? */
+export function isLostClaimLanded(
+  claim: LostStopClaim,
+  server: {
+    intent?: string | null;
+    intentFrom?: string | null;
+    sessionId?: string | null;
+    version?: number;
+  },
+): boolean {
+  return (
+    server.intent === "stopping" &&
+    server.intentFrom === "web" &&
+    server.version === claim.version + 1 &&
+    (!claim.sessionId || server.sessionId === claim.sessionId)
+  );
 }
 
 /** Tolerance for "samme start" (serveren gemmer ms, men ur/afrunding). */

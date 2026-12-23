@@ -1,6 +1,7 @@
 import { TRPCError } from "@trpc/server";
 import { count, desc, eq, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
+import { tr } from "@/i18n/server-text";
 import {
   unbannableDomainMessage,
   unbannableDomainReason,
@@ -80,7 +81,7 @@ export const adminModerationRouter = router({
 
       return {
         success: true,
-        message: "Bruger er nu flagget som mistænkelig",
+        message: await tr("adminUsers", "actions.userFlagged"),
       };
     }),
 
@@ -109,7 +110,7 @@ export const adminModerationRouter = router({
 
       return {
         success: true,
-        message: "Bruger er ikke længere flagget",
+        message: await tr("adminUsers", "actions.userUnflagged"),
       };
     }),
 
@@ -203,10 +204,13 @@ export const adminModerationRouter = router({
 
       return {
         success: true,
-        message:
+        message: await tr(
+          "adminUsers",
           outcome === "anonymized"
-            ? `Bruger "${userToDelete.name || userToDelete.email}" er slettet og anonymiseret i sine teams`
-            : `Bruger "${userToDelete.name || userToDelete.email}" er slettet`,
+            ? "actions.userAnonymized"
+            : "actions.userDeleted",
+          { name: userToDelete.name || userToDelete.email },
+        ),
         deletedUser: {
           id: userToDelete.id,
           name: userToDelete.name,
@@ -284,7 +288,9 @@ export const adminModerationRouter = router({
 
       return {
         success: true,
-        message: `Domæne "${normalizedDomain}" er nu blokeret`,
+        message: await tr("adminUsers", "actions.domainBanned", {
+          domain: normalizedDomain,
+        }),
         domain: normalizedDomain,
       };
     }),
@@ -315,7 +321,9 @@ export const adminModerationRouter = router({
 
       return {
         success: true,
-        message: `Domæne "${normalizedDomain}" er nu fjernet fra blokering`,
+        message: await tr("adminUsers", "actions.domainUnbanned", {
+          domain: normalizedDomain,
+        }),
         domain: normalizedDomain,
       };
     }),

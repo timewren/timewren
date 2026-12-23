@@ -4,7 +4,9 @@ import { History, Play } from "lucide-react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
+import { ErrorState } from "@/components/ui/ErrorState";
 import { trpc } from "@/providers/trpc-provider";
+import { requestTimerStart } from "@/stores/pausedStartStore";
 import { isGenuinePause, useTimerStore } from "@/stores/timerStore";
 import { quickStartLabel } from "./home-logic";
 
@@ -24,10 +26,16 @@ export function HomeQuickStart({ showProjects }: { showProjects: boolean }) {
   const resumeAsSegment = useTimerStore((s) => s.resumeAsSegment);
   const busy = isRunning || paused;
 
-  const { data: allItems, isLoading } = trpc.dashboard.homeQuickStart.useQuery(
-    undefined,
-    { staleTime: 60_000, refetchOnMount: "always" },
-  );
+  const {
+    data: allItems,
+    isLoading,
+    error,
+    isFetching,
+    refetch,
+  } = trpc.dashboard.homeQuickStart.useQuery(undefined, {
+    staleTime: 60_000,
+    refetchOnMount: "always",
+  });
   const { data: recent } = trpc.time.getRecent.useQuery({ limit: 1 });
   // Projektmodulet slået fra: start aldrig en timer på et projekt herfra
   const items = showProjects ? allItems : allItems?.filter((i) => !i.projectId);
@@ -61,14 +69,17 @@ export function HomeQuickStart({ showProjects }: { showProjects: boolean }) {
           type="button"
           disabled={busy}
           onClick={() => {
-            resumeAsSegment({
-              entryId: last.entryId,
-              projectId: last.projectId ?? undefined,
-              clientId: last.clientId ?? undefined,
-              description: last.description,
-              taskId: last.taskId ?? undefined,
-            });
-            toast.success(t("resumeToast"));
+            requestTimerStart(
+              () =>
+                resumeAsSegment({
+                  entryId: last.entryId,
+                  projectId: last.projectId ?? undefined,
+                  clientId: last.clientId ?? undefined,
+                  description: last.description,
+                  taskId: last.taskId ?? undefined,
+                }),
+              () => toast.success(t("resumeToast")),
+            );
           }}
           className="mt-3 flex min-h-[44px] w-full items-center gap-3 rounded-lg border border-brand-200 bg-brand-50 px-3 py-2 text-left transition-colors hover:bg-brand-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 disabled:cursor-not-allowed disabled:opacity-50 dark:border-brand-600 dark:bg-tt-gran-lys dark:hover:bg-tt-gran-lys"
         >
@@ -116,11 +127,15 @@ export function HomeQuickStart({ showProjects }: { showProjects: boolean }) {
                   type="button"
                   disabled={busy}
                   onClick={() => {
-                    startTimer({
-                      clientId: item.clientId,
-                      projectId: item.projectId,
-                    });
-                    toast.success(t("startedOn", { name: label.primary }));
+                    requestTimerStart(
+                      () =>
+                        startTimer({
+                          clientId: item.clientId,
+                          projectId: item.projectId,
+                        }),
+                      () =>
+                        toast.success(t("startedOn", { name: label.primary })),
+                    );
                   }}
                   title={t("startOn", {
                     name: [label.primary, label.secondary]
@@ -155,8 +170,10 @@ export function HomeQuickStart({ showProjects }: { showProjects: boolean }) {
               type="button"
               disabled={busy}
               onClick={() => {
-                startTimer({});
-                toast.success(tHome("welcome.timerStarted"));
+                requestTimerStart(
+                  () => startTimer({}),
+                  () => toast.success(tHome("welcome.timerStarted")),
+                );
               }}
               className="mt-3 inline-flex min-h-11 items-center gap-2 rounded-lg bg-tt-gran px-4 text-sm font-medium text-tt-paa-gran hover:bg-tt-gran-moerk disabled:cursor-not-allowed disabled:opacity-50"
             >
@@ -164,17 +181,28 @@ export function HomeQuickStart({ showProjects }: { showProjects: boolean }) {
               {t("title")}
             </button>
           )}
-          <p className="mt-3 text-sm text-gray-600 dark:text-gray-400">
-            {t("empty")}{" "}
-            {showProjects && (
-              <Link
-                href="/dashboard/projects/new"
-                className="font-medium text-brand-700 hover:underline dark:text-brand-400"
-              >
-                {t("createProject")}
-              </Link>
-            )}
-          </p>
+          {error ? (
+            <ErrorState
+              compact
+              className="mt-3"
+              title={t("loadError")}
+              error={error}
+              onRetry={() => void refetch()}
+              isRetrying={isFetching}
+            />
+          ) : (
+            <p className="mt-3 text-sm text-gray-600 dark:text-gray-400">
+              {t("empty")}{" "}
+              {showProjects && (
+                <Link
+                  href="/dashboard/projects/new"
+                  className="font-medium text-brand-700 hover:underline dark:text-brand-400"
+                >
+                  {t("createProject")}
+                </Link>
+              )}
+            </p>
+          )}
         </>
       )}
     </section>

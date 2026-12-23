@@ -269,6 +269,8 @@ export function TeamPrisBeregner({
                   href={appLinkHref(
                     `/register?plan=${o.tier}${refQuery ? `&${refQuery}` : ""}`,
                   )}
+                  data-signup-location="team_calculator"
+                  data-signup-plan={o.tier}
                   data-cta=""
                   className={`mt-6 inline-flex w-full items-center justify-center gap-1 rounded-lg px-4 py-2.5 text-sm font-semibold transition-colors ${
                     isRecommended
@@ -291,6 +293,7 @@ export function TeamPrisBeregner({
           også starte på Gratis: {TIER_POINTS.free.join(", ").toLowerCase()}.{" "}
           <CampaignLink
             href={appLinkHref(`/register${refQuery ? `?${refQuery}` : ""}`)}
+            data-signup-location="team_calculator"
             data-cta=""
             className={`font-semibold text-brand-600`}
           >

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { mk } from "@/components/marketing/mk";
+import { legalCopyT } from "@/i18n/legal-copy";
 
 /** /virksomheder: lovkravet og trygheden før founderen (BRAND.md §9.3). */
 export function LovkravKort({ showLink = true }: { showLink?: boolean }) {
@@ -14,7 +15,7 @@ export function LovkravKort({ showLink = true }: { showLink?: boolean }) {
     },
     {
       krav: "Rettelser skal kunne dokumenteres",
-      svar: "Hændelseslog over registreringer og rettelser",
+      svar: legalCopyT()("claims.lovkravLog"),
     },
   ];
   return (
@@ -32,7 +33,7 @@ export function LovkravKort({ showLink = true }: { showLink?: boolean }) {
       </dl>
       {showLink ? (
         <p className="mt-2 border-t border-tt-streg pt-4 text-sm text-tt-graa">
-          <Link href="/blog/tidsregistrering-lov-danmark" className={mk.link}>
+          <Link href="/tidsregistrering-lovkrav" className={mk.link}>
             Læs om reglerne
           </Link>
         </p>

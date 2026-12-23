@@ -18,7 +18,11 @@ const DESCRIPTION =
 export const metadata: Metadata = {
   title: TITLE,
   description: DESCRIPTION,
-  openGraph: { title: TITLE, description: DESCRIPTION },
+  openGraph: {
+    images: ["/opengraph-image"],
+    title: TITLE,
+    description: DESCRIPTION,
+  },
   keywords: [
     "effihub alternativ",
     "effihub vs timetrack",
@@ -31,27 +35,25 @@ export const metadata: Metadata = {
 export default function EffihubAlternativPage() {
   return (
     <CompetitorComparisonPage
-      competitor={{
-        name: "Effihub",
-        description:
-          "Dansk system til projektstyring og tidsregistrering med klippekort, Kanban, kundeportal og fakturagrundlag. Effihub fortsætter med en ny ejer, Effi Tech ApS, efter et ejerskifte i september 2025.",
-        pricing: [
-          { plan: "Månedlig", price: 149, period: "md." },
-          { plan: "Årlig", price: 124, period: "md. (faktureres årligt)" },
-        ],
-        targetAudience:
-          "Konsulenter, webdesignere, tekstforfattere, grafikere og andre kreative fagfolk",
-        weaknesses: [
-          "Ingen browserudvidelse nævnt på effihub.com",
-          "Ingen gratis plan efter prøveperioden",
-          `149 kr./md. mod ${PLAN_PRICES.selvstaendig.price} for Selvstændig i TimeTrack (begge ekskl. moms)`,
-        ],
-      }}
+      competitor={{ name: "Effihub" }}
       hero={{
         title: "Et alternativ til Effihub, med klippekort og browserudvidelse",
         subtitle:
           "Effihub og TimeTrack har meget til fælles: klippekort, kundeportal og Billy, Dinero og e-conomic. TimeTrack koster mindre for én bruger og har en browserudvidelse, så du kan starte timeren, hvor du arbejder.",
       }}
+      comparedAt="Sammenligningen er lavet 22. december 2026 ud fra Effihubs egne sider på effihub.com. Priserne er ekskl. moms."
+      sources={[
+        {
+          label: "Effihub: priser og funktioner",
+          url: "https://effihub.com/priser/",
+        },
+        { label: "Effihub: forside", url: "https://effihub.com/" },
+      ]}
+      betterFit={[
+        "Du sælger abonnementer med klip, der fornyes hver periode, og vil have automatiske mails om dem.",
+        "Du vil have omsætnings- og periodiseringsrapporter til dine klippekort.",
+        "Dine kunder er allerede vant til Effihubs kundeportal.",
+      ]}
       quickComparison={[
         {
           feature: "Pris for én bruger (månedlig)",
@@ -63,7 +65,7 @@ export default function EffihubAlternativPage() {
         { feature: "Billy, Dinero og e-conomic", us: true, them: true },
         { feature: "Kanban", us: true, them: true },
         { feature: "Browserudvidelse", us: true, them: "Ikke nævnt" },
-        { feature: "Gratis plan efter prøven", us: true, them: false },
+        { feature: "Gratis plan efter prøven", us: true, them: "Ikke nævnt" },
       ]}
       features={[
         {

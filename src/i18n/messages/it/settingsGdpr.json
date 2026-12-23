@@ -34,10 +34,7 @@
   "countPrepaid": "Pacchetti ore",
   "deletionTitle": "Eliminazione dei dati",
   "deletionText": "Puoi eliminare il tuo account e tutti i dati associati da <link>Impostazioni</link>, nella sezione \"Zona pericolosa\".",
-  "retentionNote": "<b>Nota:</b> ai sensi della legge danese sulla contabilità (Bogføringsloven), alcuni dati contabili (fatture e relative registrazioni ore) devono essere conservati per almeno 5 anni. Questi dati vengono anonimizzati dopo l'eliminazione dell'account.",
   "deletionHow": "Quando un account viene eliminato, i dati sono trattati così:",
   "deletionProfile": "Il profilo e i dati di accesso vengono eliminati subito",
-  "deletionClients": "Clienti, progetti e attività vengono eliminati entro 30 giorni",
-  "deletionInvoices": "Le fatture e le relative registrazioni ore vengono anonimizzate e conservate per 5 anni",
   "policyLink": "Leggi la nostra informativa GDPR completa →"
 }

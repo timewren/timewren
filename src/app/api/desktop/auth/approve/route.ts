@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { tr } from "@/i18n/server-text";
 import { auth } from "@/lib/auth";
 import { deviceLoginBrand } from "@/lib/auth/device-brand";
+import { refuseForeignOrigin } from "@/lib/auth/request-origin";
 import { db } from "@/lib/db";
 import { desktopDevices, desktopLicenses, members } from "@/lib/db/schema";
 import { generateDeviceToken } from "@/lib/desktop-auth";
@@ -21,6 +22,9 @@ import { resolveDeviceCallback } from "@/lib/device-login";
  * otherwise the instance brand (timewren:// or timetrack://).
  */
 export async function POST(request: Request) {
+  const refused = await refuseForeignOrigin(request);
+  if (refused) return refused;
+
   try {
     // 1. Verify the user is authenticated via Better-Auth session cookie
     const session = await auth.api.getSession({ headers: request.headers });

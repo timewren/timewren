@@ -4,7 +4,7 @@
   "languageDescription": "Valitse haluamasi kieli",
   "theme": "Teema",
   "rounding": "Ajan pyöristys",
-  "roundingDescription": "Pyöristys vaikuttaa vain näyttöön, raportteihin ja laskutukseen. Todellista aikaa ei koskaan muuteta.",
+  "roundingDescription": "Pyöristys vaikuttaa näyttöön ja raportteihin. Laskuissa sitä käytetään vain asiakkailla, joilla ”Käytä pyöristystä laskuissa” on päällä. Todellista aikaa ei koskaan muuteta.",
   "roundingEnabled": "Pyöristä tuntikirjaukset",
   "roundingMinutes": "Pyöristä lähimpään",
   "roundingMethod": "Pyöristystapa",

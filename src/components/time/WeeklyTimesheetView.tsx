@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronLeft, ChevronRight, CopyPlus } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, CopyPlus } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
@@ -11,6 +11,7 @@ import { useTimeListSummary } from "@/hooks/useTimeListSummary";
 import { toIntlLocale } from "@/i18n/format-locale";
 import { useSession } from "@/lib/auth-client";
 import { formatTime, toLocalDateStr } from "@/lib/format";
+import { type DayGap, dayGaps, totalMissingHours } from "@/lib/time/day-gaps";
 import { trpc } from "@/providers/trpc-provider";
 
 function getWeekDates(referenceDate: Date): {
@@ -70,6 +71,60 @@ export function WeeklyTimesheetView(_props: WeeklyTimesheetViewProps) {
     ref.setDate(ref.getDate() + weekOffset * 7);
     return getWeekDates(ref);
   }, [weekOffset]);
+
+  // Huller i ugen i forhold til arbejdsplanen (samme opslag som
+  // CoverageStrip, så det er ét kald)
+  const { data: coverage } = trpc.coverage.getSummary.useQuery(
+    { period: "week", date: toDateStr(start) },
+    { refetchOnMount: "always", refetchOnWindowFocus: true },
+  );
+  const gapsByDate = useMemo(() => {
+    const gaps = coverage
+      ? dayGaps(coverage.days, toDateStr(new Date()))
+      : ([] as DayGap[]);
+    return new Map(gaps.map((g) => [g.date, g]));
+  }, [coverage]);
+  const missingTotal = useMemo(
+    () => totalMissingHours([...gapsByDate.values()]),
+    [gapsByDate],
+  );
+
+  const bulkDeleteMutation = trpc.time.bulkDelete.useMutation({
+    onSuccess: () => {
+      toast.success(t("weekly.undone"));
+      void utils.time.invalidate();
+      void utils.coverage.getSummary.invalidate();
+    },
+    onError: (error) => toast.error(error.message || t("weekly.undoFailed")),
+  });
+  const fillDayMutation = trpc.time.fillDayFromPrevious.useMutation({
+    onSuccess: (result) => {
+      if (result.alreadyFilled) {
+        // En anden fane nåede først: vis dagen som den er
+        toast.info(t("weekly.fillAlreadyFilled"));
+        void utils.time.invalidate();
+        void utils.coverage.getSummary.invalidate();
+        return;
+      }
+      if (result.count === 0 || !result.sourceDate) {
+        toast.info(t("weekly.fillNothing"));
+        return;
+      }
+      const date = new Date(`${result.sourceDate}T12:00:00`).toLocaleDateString(
+        toIntlLocale(locale),
+        { weekday: "long", day: "numeric", month: "short" },
+      );
+      toast.success(t("weekly.filled", { count: result.count, date }), {
+        action: {
+          label: t("weekly.undo"),
+          onClick: () => bulkDeleteMutation.mutate({ ids: result.ids }),
+        },
+      });
+      void utils.time.invalidate();
+      void utils.coverage.getSummary.invalidate();
+    },
+    onError: (error) => toast.error(error.message || t("weekly.fillFailed")),
+  });
 
   // memberId begrænser til egne registreringer — uden den returnerer
   // time.list hele organisationens tid for org-brugere.
@@ -243,7 +298,7 @@ export function WeeklyTimesheetView(_props: WeeklyTimesheetViewProps) {
                       isToday
                         ? "text-brand-600 dark:text-brand-400 bg-brand-50 dark:bg-tt-gran-lys"
                         : "text-gray-600 dark:text-gray-400"
-                    } ${i >= 5 ? "text-gray-400 dark:text-gray-500" : ""}`}
+                    } ${i >= 5 ? "text-gray-500 dark:text-gray-400" : ""}`}
                   >
                     <div>{t(`weekly.dayShort.${i}`)}</div>
                     <div className="text-xs font-normal">
@@ -316,7 +371,7 @@ export function WeeklyTimesheetView(_props: WeeklyTimesheetViewProps) {
             )}
           </tbody>
           {/* Footer totals */}
-          {rows.length > 0 && (
+          {(rows.length > 0 || missingTotal > 0) && (
             <tfoot>
               <tr className="border-t-2 border-gray-200 dark:border-gray-600 bg-gray-50 dark:bg-gray-800/50">
                 <td className="px-4 py-2.5 font-semibold text-gray-900 dark:text-white text-sm">
@@ -343,6 +398,71 @@ export function WeeklyTimesheetView(_props: WeeklyTimesheetViewProps) {
                   {formatTime(grandTotal.toString())}
                 </td>
               </tr>
+              {gapsByDate.size > 0 && (
+                <tr className="border-t border-gray-200 dark:border-gray-700">
+                  <td
+                    className="px-4 py-2 text-sm text-gray-600 dark:text-gray-400"
+                    title={t("weekly.missingRowTitle")}
+                  >
+                    {t("weekly.missingRow")}
+                  </td>
+                  {days.map((day, i) => {
+                    const dateStr = toDateStr(day);
+                    const gap = gapsByDate.get(dateStr);
+                    const filling =
+                      fillDayMutation.isPending &&
+                      fillDayMutation.variables?.targetDate === dateStr;
+                    return (
+                      <td
+                        key={dateStr}
+                        className="px-1 py-2 text-center text-xs tabular-nums"
+                      >
+                        {gap?.state === "done" ? (
+                          <Check
+                            className="mx-auto h-4 w-4 text-brand-600 dark:text-brand-400"
+                            aria-label={t("weekly.dayDone")}
+                          />
+                        ) : gap &&
+                          (gap.state === "short" || gap.state === "empty") ? (
+                          <div className="flex flex-col items-center gap-1">
+                            <span className="font-medium text-amber-700 dark:text-amber-400">
+                              −{formatTime(gap.missingHours.toString())}
+                            </span>
+                            {gap.state === "empty" && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  fillDayMutation.mutate({
+                                    targetDate: dateStr,
+                                  })
+                                }
+                                disabled={fillDayMutation.isPending}
+                                title={t("weekly.fillTitle")}
+                                aria-label={t("weekly.fillAria", {
+                                  day: t(`weekly.dayShort.${i}`),
+                                })}
+                                className="inline-flex min-h-[28px] items-center gap-1 rounded-md border border-gray-300 px-2 text-xs font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-700"
+                              >
+                                {filling ? (
+                                  <InlineSpinner className="h-3 w-3" />
+                                ) : (
+                                  <CopyPlus className="h-3 w-3" />
+                                )}
+                                {t("weekly.fill")}
+                              </button>
+                            )}
+                          </div>
+                        ) : null}
+                      </td>
+                    );
+                  })}
+                  <td className="px-3 py-2 text-center text-sm font-semibold tabular-nums text-amber-700 dark:text-amber-400">
+                    {missingTotal > 0
+                      ? `−${formatTime(missingTotal.toString())}`
+                      : null}
+                  </td>
+                </tr>
+              )}
             </tfoot>
           )}
         </table>

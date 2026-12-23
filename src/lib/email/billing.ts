@@ -10,6 +10,7 @@ import {
 } from "@/components/email/TrialEndingEmail";
 import { TrialExpiredEmail } from "@/components/email/TrialExpiredEmail";
 import { toIntlLocale } from "@/i18n/format-locale";
+import { brand as buildBrand } from "@/lib/brand";
 import { mailT } from "@/lib/email/locale";
 import { brandUrl, resolveMailBrand } from "@/lib/email/mail-brand";
 import { getRecipientLocale } from "@/lib/email/recipient-locale";
@@ -523,7 +524,7 @@ export async function sendPauseRequestedEmail({
 interface SendPaymentReminderEmailParams {
   to: string;
   userName: string;
-  urgency: "warning" | "urgent";
+  urgency: "warning" | "urgent" | "cardUpdate";
   daysOverdue: number;
   billingPortalUrl: string;
   userId?: string;
@@ -541,9 +542,11 @@ export async function sendPaymentReminderEmail({
   // Typen pr. niveau lader dunning-cron'en deduplikere uden at læse det
   // oversatte emne (#1108).
   const emailType =
-    urgency === "urgent"
-      ? ("dunning_urgent" as const)
-      : ("dunning_warning" as const);
+    urgency === "cardUpdate"
+      ? ("churn_card_update" as const)
+      : urgency === "urgent"
+        ? ("dunning_urgent" as const)
+        : ("dunning_warning" as const);
   const logContext = {
     emailType,
     to,
@@ -575,9 +578,13 @@ export async function sendPaymentReminderEmail({
   );
 
   const subject =
-    urgency === "urgent"
-      ? t("paymentReminder.subjectUrgent")
-      : t("paymentReminder.subjectWarning");
+    urgency === "cardUpdate"
+      ? t("paymentReminder.subjectCardUpdate", {
+          brand: (mb?.brand ?? buildBrand).name,
+        })
+      : urgency === "urgent"
+        ? t("paymentReminder.subjectUrgent")
+        : t("paymentReminder.subjectWarning");
 
   return withEmailLogging(
     { ...logContext, subject },

@@ -29,7 +29,7 @@
   "name": "名称",
   "namePlaceholder": "例如：生产环境集成",
   "scopes": "权限范围（访问）",
-  "expires": "到期日期 <hint>（可选）</hint>",
+  "expires": "到期日期",
   "cancel": "取消",
   "createKey": "创建密钥",
   "newKeyTitle": "你的新 API 密钥",

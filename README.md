@@ -15,6 +15,10 @@
 
 TimeWren tracks your hours, keeps an eye on prepaid hour packages and turns time into invoices in your accounting system. The same code runs the Danish TimeTrack Cloud service. There is no closed enterprise edition and no CLA.
 
+[Compare time tracking tools for client billing, attendance and automatic tracking](https://timewren.com/alternatives) or see [where TimeWren Cloud stores your data in the EU](https://timewren.com/european-alternative). See [six options for European freelancers](https://timewren.com/best-time-tracking-europe).
+
+[Free calculators and timesheet templates](https://timewren.com/calculators) cover work hours, freelance rates, gross pay, overtime and utilization. They run in your browser without an account. [Sharing and exports](docs/timewren-calculators.md).
+
 No locked features by design. Cloud sells operations, not code. See [Cloud vs. self-hosting](docs/cloud-vs-selvhost.md) for what differs between Cloud and a self-hosted instance.
 
 ```bash
@@ -27,6 +31,8 @@ curl -fsSL https://timewren.com/install.sh | bash
 | --------------------------------------------------------------------- | ------------------------------------------------------------------------ |
 | ![Time entries, week view](.github/assets/screenshots/time-week.webp) | ![Prepaid hours overview](.github/assets/screenshots/prepaid-hours.webp) |
 | ![An invoice](.github/assets/screenshots/invoice.webp)                | ![The client portal](.github/assets/screenshots/client-portal.webp)      |
+
+Read the [English guides](https://timewren.com/guides) or [German Ratgeber](https://timewren.com/de/guides) for worked examples of prepaid hours, EU invoicing and GDPR checks. The [freelance retainer guide](https://timewren.com/guides/retainer-agreement-for-freelancers) includes a free agreement template. See [how to publish guides and check calculator links](docs/timewren-guides.md). Each index links to its RSS feed.
 
 ## Why TimeWren
 
@@ -47,6 +53,8 @@ curl -fsSL https://timewren.com/install.sh | bash
 New Cloud owners start on Free. The plan picker opens after the first personal time entry or 72 hours, whichever comes first. The browser remembers the plan and billing interval from the signup link separately for each account. Example time does not trigger the picker and is excluded from exports.
 
 Solo, Team and Business include a 14-day trial. A reminder shows the amount and date three days before Stripe charges the card. When a trial ends without a paid plan, the account moves to Free and the owner receives an email explaining what changed and which members are paused.
+
+To leave, owners delete the whole organisation under Organisation and team → Delete organisation, or their account under Settings → Danger zone. Deleting the organisation stops its TimeWren subscription in Stripe; an hourly job (`timewren-orphan-subs`) retries until Stripe confirms. Deleting an account stops the Stripe subscription only for solo workspaces that are actually deleted with it, meaning those where the user is the sole member; a team's subscription keeps running. An App Store or Google Play subscription is never stopped by a deletion and must be cancelled in the store: organisation deletion is refused until it has ended, and account deletion only goes ahead after the user confirms they will cancel it there. Every step from signup to deletion is listed in [docs/timewren-self-service.md](docs/timewren-self-service.md).
 
 To cancel, open subscription settings. TimeWren collects the reason in Stripe's portal. TimeTrack asks in the app and explains the move to Free at the end of the paid period. Active subscribers can request a one- or two-month pause. Billing continues until an administrator arranges the pause. The weekly admin digest counts all cancellations and pause requests and shows up to 50 comments and 50 pause requests.
 
@@ -85,16 +93,19 @@ Choose one of four installation paths. All use the same app image and environmen
    ```
 
    Run in an empty installation directory, or pass `--dir /path/to/timewren`.
-   Use `--version <release-tag>` to choose a release and `--url`/`--port` for
+   Use `--version 1.2.3` to choose a release and `--url`/`--port` for
    a custom origin. No prompts, sudo or source build. Existing `.env` stays
-   untouched on reruns; edit its image pin and pull to upgrade.
+   untouched on reruns. Upgrade with [`scripts/upgrade.sh`](https://timewren.com/docs/operations/upgrading):
+   it backs up first and goes back to the old version if the new one does not start.
 
 2. **Docker Compose**, with the prebuilt image:
 
 ```bash
-curl -fsSLO https://raw.githubusercontent.com/timewren/timewren/main/docker-compose.yml
-curl -fsSLO https://raw.githubusercontent.com/timewren/timewren/main/.env.example
+VERSION=$(curl -fsSL https://api.github.com/repos/timewren/timewren/releases/latest | sed -n 's/.*"tag_name": *"v\([^"]*\)".*/\1/p')
+curl -fsSLO https://raw.githubusercontent.com/timewren/timewren/v$VERSION/docker-compose.yml
+curl -fsSLO https://raw.githubusercontent.com/timewren/timewren/v$VERSION/.env.example
 cp .env.example .env
+echo "TIMEWREN_VERSION=$VERSION" >> .env
 for v in POSTGRES_PASSWORD BETTER_AUTH_SECRET ENCRYPTION_KEY CRON_SECRET; do sed -i "s|^$v=.*|$v=$(openssl rand -hex 32)|" .env; done
 docker compose up -d
 # open http://localhost:3000, the first account becomes admin
@@ -123,11 +134,12 @@ New users can try a temporary client and project timer on Home or start tracking
 
 | Area                 | What you get                                                                                                   |
 | -------------------- | -------------------------------------------------------------------------------------------------------------- |
-| Time tracking        | Live timer with [server auto-pause](docs/architecture/timer-sessions.md), manual entries, segments, CSV import, calendar view                                                |
+| Time tracking        | Live timer with [server auto-pause](docs/architecture/timer-sessions.md) and [sync across web, desktop, mobile and the extension](docs/sync.md), manual entries, segments, CSV import, calendar view |
 | Data exports | Organisation ZIP and legacy JSON/CSV downloads require the requesting owner or administrator to still hold that role in the original organisation. Request a new export for older unscoped links. |
 | Prepaid hours        | Packages per client or project, automatic deduction, low-balance alerts, usage history with CSV and PDF export |
 | Invoicing            | PDF invoices, email delivery, Billy, Dinero and e-conomic sync, e-invoice XML (Peppol BIS 3, OIOUBL 2.1)       |
 | Clients and projects | Lightweight CRM, CVR lookup, rate hierarchy (project, client, default), and client hours by period and project |
+| Jobs for trades | Site address with map link, materials with markup and receipts, mileage per trip at the Danish state rate or your own, with a CSV overview for tax-free allowance, a materials report per job, photos, a timesheet the client signs on your phone or through a link, and a "time and materials" or fixed-price draft invoice that also reaches Billy, Dinero and e-conomic. Choosing the trades industry renames projects to jobs; the features work for everyone. See [docs/jobs-api.md](docs/jobs-api.md) |
 | Tasks                | Kanban board, recurring tasks, email-to-task                                                                   |
 | Client portal        | A portal where clients see hours and balances                                                                  |
 | Teams                | Organisations, roles, team day and week overview                                                               |
@@ -201,6 +213,8 @@ Run `drip-emails` every hour (`0 * * * *`) so it can check when the day-two emai
 
 ### Brand and marketing pages (self-hosting)
 
+- Marketing pages that define `openGraph` must include `images` because Next.js replaces the layout object. Use `["/opengraph-image"]` for the branded default or a page-specific preview such as `/api/og?title=...`. Marketing robots rules allow this image route with query parameters while keeping the rest of `/api/` blocked.
+
 - `NEXT_PUBLIC_BRAND=timewren|timetrack` picks the product name, logo and mail branding. It is runtime configuration: set it as an ordinary environment variable when the container starts (the server reads it per request and hands it to the browser via `/runtime-config.js`), so one image serves any brand and URL without a rebuild. Default (unset) is `timewren`; Mahope's cloud runs with `timetrack`, so set `NEXT_PUBLIC_BRAND=timetrack` in the runtime environment of every TimeTrack Cloud deployment (including beta), or it silently switches to TimeWren.
 - The published image is built with `BUILD_PROFILE=selfhost`, which leaves the Cloud marketing site and the TimeWren website out of the build (`scripts/build.mjs`, [docs/self-hosting.md](docs/self-hosting.md#build-profiles)). The build is shorter and the image about a third smaller. Instance pages and the app are unchanged. `NEXT_PUBLIC_MARKETING_URL` only enables marketing pages in a build made with `BUILD_PROFILE=full` (the default for `npm run build`).
 - `SUPPORT_EMAIL` / `NEXT_PUBLIC_SUPPORT_EMAIL` override the support address shown in the app and mails (default `support@<EMAIL_DOMAIN>`).
@@ -211,19 +225,21 @@ Run `drip-emails` every hour (`0 * * * *`) so it can check when the day-two emai
 A self-hosted instance sends **no telemetry, no analytics and no error reports to the maintainers** by default. Nothing points at Mahope's hosts or accounts unless you set it yourself:
 
 - Web analytics is off by default. See [Umami analytics](#umami-analytics).
-- `NEXT_PUBLIC_SENTRY_DSN` enables Sentry. Unset = Sentry is a no-op.
+- `NEXT_PUBLIC_SENTRY_DSN` enables error reporting to any Sentry-compatible server (Mahope Cloud: Fejlspor, see [docs/observability.md](docs/observability.md)). Unset = no reports. Query strings and token paths are stripped before sending.
 - Set both `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY` at runtime to enable Cloudflare Turnstile for browser password registration and magic-link requests. Allow the app hosts in Cloudflare. Only the site key reaches the browser. Leave either unset to disable the widget and verification.
 - Native Expo and API clients without browser headers (Origin or Sec-Fetch-Site) do not need a challenge. These headers can be omitted by bots. Password signup attempts and all magic-link requests share hourly signup limits of 3 per IP and 15 per IPv4 /24 or IPv6 /64. Above these limits, existing accounts can still receive login links (5 requests per 15 minutes). A new address gets the same response but no email. Delivery runs after the response. Check server logs for cleanup, account lookup or delivery failures. If cleanup fails, the account and brand checks still run. Set `RATE_LIMIT_BACKEND=valkey` for shared counters. Configure a trusted proxy to append the client IP to X-Forwarded-For or overwrite X-Real-IP. Missing or invalid addresses share one bucket.
 - `NEXT_PUBLIC_SENTRY_RELEASE` identifies the build in browser, server and edge events. Cloud CI sets `timetrack@<package version>-<git SHA>`. For local builds pass the same variable at build time (Docker falls back to `APP_VERSION`). Filter on the `brand` tag to separate TimeTrack and TimeWren within production.
 - When a deploy invalidates a lazy chunk, the browser retries with one full reload per tab per minute, even without Sentry. Blocked session storage disables automatic reload. These failures are excluded from error reports.
-- Private source maps are optional. Cloud CI uses the GitHub secret `FEJLSPOR_AUTH_TOKEN` (Fejlspor project write token for `timetrack`) and `SENTRY_URL=https://fejlspor.mahoje.dk/`. Docker requires both the URL build argument and `--secret id=sentry_auth_token,env=SENTRY_AUTH_TOKEN`. Never pass the token as a build argument. The Next.js plugin uploads for the same release (org `mahope`, project `timetrack`). Without credentials Docker skips upload. Public static files exclude maps either way. A release alone cannot decode minified stacks.
-- Auth origins come from `NEXT_PUBLIC_APP_URL`, `NEXT_PUBLIC_MARKETING_URL` and an optional comma-separated `TRUSTED_ORIGINS`. The mobile/desktop app schemes are always allowed.
+- Private source maps are optional. Cloud CI uses the GitHub secret `FEJLSPOR_AUTH_TOKEN` (Fejlspor project write token for `timetrack`) and `SENTRY_URL=https://fejlspor.mahoje.dk/`. Docker requires both the URL build argument and `--secret id=sentry_auth_token,env=SENTRY_AUTH_TOKEN`. Never pass the token as a build argument. The Next.js plugin uploads for the same release (org `mahope`, project `timetrack`). Without credentials Docker skips upload. Public static files exclude maps either way. A release alone cannot decode minified stacks. On a release tag in our own repository, the build stops if the token is empty and fails if Fejlspor cannot verify the maps (docs/RELEASING.md); forks, pull requests and self-hosted builds need no token.
+- Auth origins come from `NEXT_PUBLIC_APP_URL`, `NEXT_PUBLIC_MARKETING_URL` and an optional comma-separated `TRUSTED_ORIGINS`. The same list decides which pages may send write calls with a session cookie to tRPC and the other API routes, so add every extra host that serves the app. The mobile/desktop app schemes are always allowed.
 - `EMAIL_DOMAIN`, `PERSONAL_FROM_EMAIL`, `PERSONAL_REPLY_TO_EMAIL` and `FEEDBACK_TO_EMAIL` control generated mail addresses. Unset = default sender, no Reply-To, and in-app feedback, trial-extension and pause requests are not mailed (feedback goes to Discord only).
 - `TRUSTED_ORIGINS` www-variants are added only for bare two-label domains (`example.com`, not `example.co.uk`); list other variants explicitly.
 
 ### Umami analytics
 
-The shared Cloud image uses Umami on timetrack.dk and timewren.com (including www and TimeWren docs). Custom hosts and app layouts never load the script. TimeTrack requires statistics consent. TimeWren counts anonymous visits and clicks without cookies. Both respect Do Not Track and a saved analytics opt-out. Registration sends only fixed start and completion events with the method (email, OAuth or SMS), without a pageview or app URL. On TimeTrack, compare `calculator_cta_click` (tool) with `signup_completed` (kilde) by calculator slug. Only the result button emits the calculator click event. Permanent signup links retain the source for registration. Only the five supported calculator slugs are accepted. Attribution follows the direct registration link, including the new-account OAuth redirect. No calculator inputs are sent.
+TimeWren keeps the latest signup link’s placement and optional plan alongside validated campaign tokens. See [telemetry](docs/telemetry.md) for the fields sent on clicks and completed signups.
+
+The shared Cloud image uses Umami on timetrack.dk and timewren.com (including www and TimeWren docs). Custom hosts and app layouts never load the script. Umami sets no cookies, uses no cross-site identifiers and stores no personal data, so it runs on both sites without cookie consent. Both respect Do Not Track, Global Privacy Control, `localStorage umami.disabled`, and earlier statistics refusals. The statistics switch at the bottom of the site stores a preference shared with the signup subdomain, independently of Google Ads consent. App signup events are suppressed if no statistics choice is available there. Registration sends only fixed start and completion events with the method (email, OAuth or SMS), without a pageview or app URL. On TimeWren, `signup_completed` records the landing page ID in `page` separately from the CTA placement in `kilde`. Only registered landing IDs pass through email signup and the new-account OAuth callback. On TimeTrack, compare `calculator_cta_click` (tool) with `signup_completed` (kilde) by calculator slug. Only the result button emits the calculator click event. Permanent signup links retain the source for registration. Both brands use the same `calculatorSource` allowlist for `kilde`. It accepts the five Danish TimeTrack calculator slugs and the six English TimeWren tool slugs on either registration URL. Attribution follows the direct registration link, including the new-account OAuth redirect. No calculator inputs are sent.
 
 Pass `NEXT_PUBLIC_UMAMI_SCRIPT_URL` (https://stats.mahoje.dk/script.js), `NEXT_PUBLIC_UMAMI_WEBSITE_ID` (timetrack.dk) and `NEXT_PUBLIC_UMAMI_WEBSITE_ID_TIMEWREN` (timewren.com) at build time. Use different website UUIDs. Set `NEXT_PUBLIC_UMAMI_COLLECT_URL` to the full collector endpoint (https://stats.mahoje.dk/api/c) for direct signup and tool events. Without it, signup assumes `api/send` next to the script and tools use the tracker. Leave all four unset for self-hosting. Rebuild after changes.
 
@@ -264,3 +280,10 @@ The TimeTrack and TimeWren names and logos are not covered by the code license; 
 ---
 
 **TimeWren** · [timewren.com](https://timewren.com) · made in Denmark by [Mahope](https://mahoje.dk)
+
+### Mobile subscriptions
+See [store billing](docs/store-billing.md) for the RevenueCat webhook, the two brand catalogs and coexistence with legacy Apple and Play verification.
+The [import runbook](docs/store-billing.md#one-time-import) defaults to a read-only preview.
+Deploy the compatible storeBilling.config before enabling RevenueCat clients. Older builds retain the original TimeTrack verification path.
+
+Store checkout is blocked during pauses and payment retries to prevent a second subscription.

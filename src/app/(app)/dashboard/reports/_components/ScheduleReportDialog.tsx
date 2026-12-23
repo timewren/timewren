@@ -52,7 +52,7 @@ export function ScheduleReportDialog({
 
   const create = trpc.reports.createSchedule.useMutation({
     onSuccess: () => {
-      utils.reports.listSchedules.invalidate();
+      void utils.reports.listSchedules.invalidate();
       toast.success(t("schedule.created"));
       setRecipients("");
     },
@@ -64,7 +64,7 @@ export function ScheduleReportDialog({
   });
   const remove = trpc.reports.deleteSchedule.useMutation({
     onSuccess: () => {
-      utils.reports.listSchedules.invalidate();
+      void utils.reports.listSchedules.invalidate();
       toast.success(t("schedule.deleted"));
     },
     onError: (e) => toast.error(e.message),

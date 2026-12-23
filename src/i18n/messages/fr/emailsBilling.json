@@ -141,12 +141,10 @@
   "renewed": {
     "subject": "Votre forfait d'heures «  {name}  » a été renouvelé",
     "body": "Bonjour {client},\n\nVotre forfait d'heures «  {name}  » auprès de {sender} a été renouvelé. Une nouvelle période avec de nouvelles heures est prête.",
-    "portal": "Suivez votre solde sur le portail : {url}",
-    "signoff": "Cordialement\n{sender}\n\nEnvoyé via TimeTrack",
     "fallbackSender": "votre freelance"
   },
   "renewalRequest": {
     "subject": "Demande de renouvellement : «  {name}  »",
-    "body": "Bonjour {name},\n\nUn client a demandé le renouvellement du forfait d'heures «  {package}  » via le portail.\n\nValidez en un clic : {url}\n\nTimeTrack"
+    "body": "Bonjour {name},\n\nUn client a demandé le renouvellement du forfait d'heures «  {package}  » via le portail."
   }
 }

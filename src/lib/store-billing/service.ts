@@ -98,7 +98,9 @@ export async function purchaseEligibility(
     }
   }
 
-  const resolved = await resolveActiveSubscription(db, orgId, userId);
+  const resolved = await resolveActiveSubscription(db, orgId, userId, {
+    stripe: true,
+  });
   if (resolved && hasActiveWebSubscription(resolved)) {
     return {
       row: resolved,
@@ -144,7 +146,7 @@ function throwBlock(block: PurchaseBlock): never {
   throw new TRPCError({ code: block.code, message: block.message });
 }
 
-async function ensureOwnRow(
+export async function ensureOwnRow(
   db: Db,
   userId: string,
   orgId: string | null | undefined,

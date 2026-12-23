@@ -1,0 +1,122 @@
+{
+  "title": "Analytics",
+  "subtitle": "Overview of user growth, engagement and feature adoption",
+  "tabs": {
+    "overview": "Overview",
+    "engagement": "Engagement",
+    "adoption": "Adoption",
+    "traffic": "Traffic"
+  },
+  "range": {
+    "day": "24 hours",
+    "sevenDays": "7 days",
+    "thirtyDays": "30 days",
+    "sixMonths": "6 months",
+    "twelveMonths": "12 months"
+  },
+  "duration": "{mins}m {secs}s",
+  "featureUsage": {
+    "title": "Feature usage",
+    "activeTimers": "Active timers",
+    "prepaidPackages": "Prepaid packages",
+    "paidInvoices": "Paid invoices",
+    "calendarSync": "Calendar sync",
+    "extensionUsers": "Extension users"
+  },
+  "userGrowth": "User growth (12 months)",
+  "revenue": {
+    "title": "Revenue (12 months)",
+    "empty": "No revenue data yet",
+    "total": "Total revenue (12 mo):",
+    "zero": "DKK 0"
+  },
+  "activeUsers": {
+    "dau": "DAU (daily active)",
+    "wau": "WAU (weekly active)",
+    "mau": "MAU (monthly active)"
+  },
+  "leaderboard": {
+    "title": "Engagement leaderboard (30 days)",
+    "user": "User",
+    "sessions": "Sessions",
+    "timeEntries": "Time entries",
+    "tasks": "Tasks",
+    "score": "Score"
+  },
+  "cohorts": {
+    "title": "Retention cohorts",
+    "description": "Users who return in the following months",
+    "cohort": "Cohort",
+    "signups": "Signups",
+    "month": "Month {month}"
+  },
+  "funnel": {
+    "title": "Onboarding Funnel",
+    "description": "User journey from signup to first invoice"
+  },
+  "featureAdoption": {
+    "title": "Feature Adoption",
+    "description": "Share of users who have used each feature"
+  },
+  "traffic": {
+    "onlineNow": "{count} online now",
+    "visitors": "Unique visitors",
+    "pageviews": "Page views",
+    "visits": "Visits",
+    "bounceRate": "Bounce rate",
+    "avgVisit": "Avg. visit duration",
+    "visitorsOverTime": "Visitors over time",
+    "noVisitData": "No visit data for this period",
+    "topPages": "Top pages",
+    "sources": "Traffic sources",
+    "noData": "No data",
+    "countries": "Countries",
+    "switchDimension": "Switch dimension",
+    "devices": "Devices",
+    "browsers": "Browsers",
+    "operatingSystems": "Operating systems",
+    "device": "Device",
+    "browser": "Browser",
+    "os": "OS"
+  },
+  "retention": {
+    "title": "Cohort retention",
+    "description": "Share of users with at least 1 time entry per month",
+    "months": "{count} mo",
+    "empty": "No cohort data found for the selected {count} months.",
+    "emptyHint": "Retention is shown once there are users with time entries."
+  },
+  "funnelView": {
+    "totalSignups": "Total signups",
+    "overallConversion": "Overall conversion",
+    "conversionPath": "signup → invoice sent",
+    "biggestDrop": "Biggest drop",
+    "usersDropped": "{count, plural, one {{count} user} other {{count} users}}",
+    "atStep": "at \"{step}\"",
+    "noDrops": "No drops yet",
+    "visual": "Visual funnel",
+    "step": "Step",
+    "users": "Users",
+    "fromPrevious": "Conversion from previous",
+    "drop": "Drop",
+    "ofSignups": "% of signups"
+  },
+  "funnelChart": {
+    "conversion": "{percent}% conversion"
+  },
+  "funnelSteps": {
+    "onboardingCompleted": "Onboarding completed",
+    "clientCreated": "Created a client",
+    "projectCreated": "Created a project",
+    "invoiceCreated": "Created an invoice",
+    "activated": "Activated (time logged within {days} days)"
+  },
+  "featureNames": {
+    "timeTracking": "Time tracking",
+    "invoicing": "Invoicing",
+    "klippekort": "Prepaid packages",
+    "calendarSync": "Calendar sync",
+    "browserExtension": "Browser extension",
+    "tasks": "Task management"
+  }
+}

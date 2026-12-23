@@ -5,7 +5,7 @@
 
 import { syncT } from "@/i18n/sync-text";
 import { billyInvoiceIsPaid } from "@/lib/integrations/billy-match";
-import { BaseIntegration, fetchWithTimeout } from "./base";
+import { BaseIntegration, fetchWithTimeout, responseFields } from "./base";
 
 export interface BillyContactPerson {
   id?: string;
@@ -193,12 +193,12 @@ export class BillyIntegration extends BaseIntegration {
       },
       async (response) => {
         const data = await response.json();
-        console.log("[Billy] createContact response:", JSON.stringify(data));
         // Billy returns contacts array for POST, not a single contact
         const createdContact = data.contact || data.contacts?.[0];
+        this.logWrite("createContact", createdContact?.id);
         if (!createdContact) {
           throw new Error(
-            `Billy createContact returned unexpected format: ${JSON.stringify(data)}`,
+            `Billy createContact returned unexpected format: ${responseFields(data)}`,
           );
         }
         return createdContact;
@@ -222,11 +222,11 @@ export class BillyIntegration extends BaseIntegration {
       },
       async (response) => {
         const data = await response.json();
-        console.log("[Billy] updateContact response:", JSON.stringify(data));
         const updatedContact = data.contact || data.contacts?.[0];
+        this.logWrite("updateContact", updatedContact?.id);
         if (!updatedContact?.id) {
           throw new Error(
-            `Billy updateContact returned unexpected format: ${JSON.stringify(data)}`,
+            `Billy updateContact returned unexpected format: ${responseFields(data)}`,
           );
         }
         return updatedContact;
@@ -284,11 +284,11 @@ export class BillyIntegration extends BaseIntegration {
       },
       async (response) => {
         const data = await response.json();
-        console.log("[Billy] createProduct response:", JSON.stringify(data));
         const createdProduct = data.product || data.products?.[0];
+        this.logWrite("createProduct", createdProduct?.id);
         if (!createdProduct) {
           throw new Error(
-            `Billy createProduct returned unexpected format: ${JSON.stringify(data)}`,
+            `Billy createProduct returned unexpected format: ${responseFields(data)}`,
           );
         }
         return createdProduct;
@@ -337,12 +337,12 @@ export class BillyIntegration extends BaseIntegration {
       },
       async (response) => {
         const data = await response.json();
-        console.log("[Billy] createInvoice response:", JSON.stringify(data));
         // Billy may return invoices array or invoice object
         const createdInvoice = data.invoice || data.invoices?.[0];
+        this.logWrite("createInvoice", createdInvoice?.id);
         if (!createdInvoice) {
           throw new Error(
-            `Billy createInvoice returned unexpected format: ${JSON.stringify(data)}`,
+            `Billy createInvoice returned unexpected format: ${responseFields(data)}`,
           );
         }
         return createdInvoice;
@@ -354,7 +354,13 @@ export class BillyIntegration extends BaseIntegration {
    * Get all invoices from Billy
    */
   async getInvoices(
-    opts: { minEntryDate?: string; pageSize?: number } = {},
+    opts: {
+      minEntryDate?: string;
+      maxEntryDate?: string;
+      contactId?: string;
+      state?: BillyInvoice["state"];
+      pageSize?: number;
+    } = {},
   ): Promise<BillyInvoice[]> {
     // Nyeste først, så en match på dato+beløb rammer indenfor første side
     const params = new URLSearchParams({
@@ -362,7 +368,15 @@ export class BillyIntegration extends BaseIntegration {
       sortDirection: "DESC",
       pageSize: String(opts.pageSize ?? 200),
     });
-    if (opts.minEntryDate) params.set("minEntryDate", opts.minEntryDate);
+    for (const key of [
+      "minEntryDate",
+      "maxEntryDate",
+      "contactId",
+      "state",
+    ] as const) {
+      const value = opts[key];
+      if (value) params.set(key, value);
+    }
     return this.fetchWithRetry(
       `${this.baseUrl}/invoices?${params}`,
       { headers: this.getHeaders() },
@@ -421,11 +435,11 @@ export class BillyIntegration extends BaseIntegration {
       },
       async (response) => {
         const data = await response.json();
-        console.log("[Billy] approveInvoice response:", JSON.stringify(data));
         const approvedInvoice = data.invoice || data.invoices?.[0];
+        this.logWrite("approveInvoice", approvedInvoice?.id);
         if (!approvedInvoice) {
           throw new Error(
-            `Billy approveInvoice returned unexpected format: ${JSON.stringify(data)}`,
+            `Billy approveInvoice returned unexpected format: ${responseFields(data)}`,
           );
         }
         return approvedInvoice;
@@ -434,21 +448,47 @@ export class BillyIntegration extends BaseIntegration {
   }
 
   /**
-   * Send invoice via email
+   * The contact person of a contact with the given email, if any. Billy only
+   * mails invoices to contact persons.
+   */
+  async findContactPersonByEmail(
+    contactId: string,
+    email: string,
+  ): Promise<BillyContactPerson | null> {
+    const persons = await this.fetchWithRetry(
+      `${this.baseUrl}/contactPersons?${new URLSearchParams({ contactId })}`,
+      { headers: this.getHeaders() },
+      async (response): Promise<BillyContactPerson[]> => {
+        const data = await response.json();
+        return data.contactPersons || [];
+      },
+    );
+    const wanted = email.trim().toLowerCase();
+    return (
+      persons.find(
+        (p) => p.id && wanted && p.email?.trim().toLowerCase() === wanted,
+      ) ?? null
+    );
+  }
+
+  /**
+   * Send an approved invoice by email to one of its contact's persons
    */
   async sendInvoice(
     invoiceId: string,
-    email: string,
-    message?: string,
+    email: { contactPersonId: string; subject: string; body: string },
   ): Promise<void> {
     await this.fetchWithRetry(
-      `${this.baseUrl}/invoices/${invoiceId}/send`,
+      `${this.baseUrl}/invoices/${invoiceId}/emails`,
       {
         method: "POST",
         headers: this.getHeaders(),
         body: JSON.stringify({
-          recipientEmail: email,
-          message: message || "",
+          email: {
+            contactPersonId: email.contactPersonId,
+            emailSubject: email.subject,
+            emailBody: email.body,
+          },
         }),
       },
       async () => undefined,

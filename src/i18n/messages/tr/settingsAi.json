@@ -2,12 +2,12 @@
   "presets": {
     "openai": {
       "label": "OpenAI",
-      "description": "GPT-4o, GPT-4o-mini ve diğer OpenAI modelleri",
+      "description": "OpenAI modelleri",
       "note": "platform.openai.com/api-keys adresinden bir API anahtarı oluştur"
     },
     "anthropic": {
       "label": "Anthropic",
-      "description": "OpenAI SDK üzerinden Claude Sonnet, Opus ve Haiku",
+      "description": "Claude Sonnet, Opus ve Haiku",
       "note": "console.anthropic.com/settings/keys adresinden bir API anahtarı oluştur"
     },
     "ordbogen": {
@@ -75,7 +75,7 @@
   "enableHint": "Yapay zeka özelliklerini etkinleştirmek için aşağıdan bir yapay zeka sağlayıcısı seç ve kendi API anahtarını gir.",
   "providerTitle": "Yapay zeka sağlayıcısı",
   "providerSub": "Yapay zeka özelliklerinin nasıl çalışacağını seç: sistemin yapay zekasını ya da kendi anahtarını kullan",
-  "providerIntro": "Yapay zeka özelliklerini etkinleştirmek için bir sağlayıcı seç ve kendi API anahtarını gir. {brand}, birçok sağlayıcıyla uyumlu olan OpenAI SDK biçimini kullanır.",
+  "providerIntro": "Yapay zeka özelliklerini etkinleştirmek için bir sağlayıcı seç ve kendi API anahtarını gir.",
   "apiKey": "API anahtarı",
   "configured": "(yapılandırıldı)",
   "keyPlaceholder": "API anahtarı",
@@ -89,7 +89,6 @@
   "urlPlaceholderPreset": "Hazır ayardan otomatik dolduruldu",
   "urlHelp": "API'nin temel URL'si. OpenAI'nin varsayılan uç noktası için boş bırak.",
   "model": "Model",
-  "modelPlaceholderOpenai": "gpt-4o-mini (varsayılan)",
   "modelPlaceholderOther": "Model adı",
   "modelHelp": "Bir model belirt ya da varsayılanı kullanmak için boş bırak",
   "testConnection": "Bağlantıyı test et",
@@ -102,7 +101,7 @@
     "odin2": "Hesabındaki API bölümüne git",
     "odin3": "Yeni bir API anahtarı oluştur",
     "odin4": "Anahtarı yukarıda “OdinCore (Ordbogen)” altına yapıştır",
-    "openaiDesc": "GPT-4o-mini hızlı ve ucuzdur, görev ayrıştırmaya çok uygundur.",
+    "openaiDesc": "OpenAI'nin küçük modelleri hızlı ve ucuzdur, görev ayrıştırmaya çok uygundur.",
     "openai1": "platform.openai.com adresine git ve oturum aç",
     "openai2": "Ayarlarının altındaki “API keys” bölümüne git",
     "openai3": "“Create new secret key” düğmesine tıkla",
@@ -133,5 +132,5 @@
   "to": "-",
   "hoursHelp": "Yapay zeka bu saatleri, görevler için en uygun zamanları önermek amacıyla kullanır",
   "privacyTitle": "Gizlilik ve güvenlik",
-  "privacyText": "E-postalar işlenir ve görev oluşturulur oluşturulmaz silinir. Yalnızca hazır görevi saklarız, orijinal e-postayı değil. Yapay zeka işleme, sıkı veri yönetimiyle OpenAI üzerinden yapılır."
+  "privacyText": "Eşitlenen e-postalar, görev oluşturulduktan sonra da konu, gönderen, alıcılar, içerik ve ekler veya ek bilgileriyle saklanır. İletilen e-postalar göreve dönüşür: e-posta metni veya yapay zekanın düzenlediği hali görev açıklaması olarak kaydedilir, 10 MB'a kadar ekler de göreve kaydedilir. Yapay zeka günlüğü diğerlerinin yanında konu, gönderen, başlıklar, modelin yanıtı ve yorumlamasını istediğin metinden alıntılar tutar. Yapay zeka kullanıldığında, özelliğe göre şunlar kuruluş için seçilen sağlayıcıya, kendi anahtarınla veya sunucudaki sağlayıcıya gönderilir: e-postalar (konu, içerik, gönderen, alınma zamanı), görevlerin başlıkları, açıklamaları, önceliği, son tarihi ve tahmini süresi, tamamladığın görevlerde harcanan ortalama süre, yazdığın metin, takvim başlıkları ve saatleri, etkinlik kaydındaki program adları ve pencere başlıkları, müşteri ve proje adları ile kimlikleri ve müşterilerin e-posta alan adları. Bir göndereni müşteriyle eşleştirmek için en fazla 50 müşterinin e-posta alan adı ve şirket adı gönderilir."
 }

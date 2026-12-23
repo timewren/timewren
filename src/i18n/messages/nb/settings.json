@@ -4,7 +4,7 @@
   "languageDescription": "Velg foretrukket språk",
   "theme": "Tema",
   "rounding": "Avrunding av tid",
-  "roundingDescription": "Avrunding påvirker bare visning, rapporter og fakturering. Den faktiske tiden endres aldri.",
+  "roundingDescription": "Avrunding påvirker visning og rapporter. Fakturaer bruker den bare for kunder der «Bruk avrunding på fakturaer» er slått på. Den faktiske tiden endres aldri.",
   "roundingEnabled": "Rund av tidsoppføringer",
   "roundingMinutes": "Rund av til nærmeste",
   "roundingMethod": "Avrundingsmetode",

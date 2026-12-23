@@ -17,114 +17,124 @@ export const metadata: Metadata = {
 export default function IntempusAlternativPage() {
   return (
     <CompetitorComparisonPage
-      competitor={{
-        name: "Intempus",
-        description:
-          "Dansk tidsregistreringssystem rettet mod konsulenter og mellemstore virksomheder.",
-        pricing: [
-          { plan: "Standard", price: 149, period: "bruger/md" },
-          { plan: "Pro", price: 199, period: "bruger/md" },
-        ],
-        targetAudience: "Konsulenter og mellemstore virksomheder",
-        weaknesses: [
-          "Ingen klippekort-funktionalitet",
-          "Højere pris per bruger",
-          "Kompleks UI med stejl læringskurve",
-          "Overkill for freelancere",
-          "Ingen moderne integrationer",
-        ],
-      }}
+      competitor={{ name: "Intempus" }}
       hero={{
         title: "Et alternativ til Intempus for freelancere, med klippekort",
         subtitle:
-          "Klippekort, enklere brugerflade og lavere pris for én bruger. Bygget til freelancere, ikke enterprise.",
+          "Intempus er lavet til virksomheder med medarbejdere, løn og overenskomster. TimeTrack er til dig, der sælger dine timer til kunder.",
       }}
+      comparedAt={
+        "Sammenligningen er lavet 22. december 2026 ud fra Intempus' egne sider på intempus.dk."
+      }
+      sources={[
+        {
+          label: "Intempus: priser og funktioner pr. pakke",
+          url: "https://www.intempus.dk/priser/",
+        },
+        {
+          label: "Intempus: integrationer",
+          url: "https://www.intempus.dk/integrationer/",
+        },
+      ]}
       quickComparison={[
         {
-          feature: "Pris/måned",
+          feature: "Pris pr. bruger",
           us: PLAN_PRICES.selvstaendig.price,
-          them: "149–199 kr. pr. bruger/md.",
+          them: "72, 125 eller 139 kr./md.",
         },
-        { feature: "Klippekort", us: true, them: false },
-        { feature: "Indbygget fakturering", us: true, them: true },
-        { feature: "Moderne UI/UX", us: true, them: false },
+        { feature: "Oprettelse", us: "0 kr.", them: "Fra 4.900 kr." },
+        {
+          feature: "Klippekort (forudbetalte timer)",
+          us: true,
+          them: "Ikke nævnt",
+        },
+        {
+          feature: "Fakturaer ud fra timerne",
+          us: true,
+          them: "Gennem regnskabsprogram",
+        },
         { feature: "Dansk support", us: true, them: true },
-        { feature: "CVR-opslag", us: true, them: true },
-        { feature: "Freelance-fokus", us: true, them: false },
+        { feature: "Integration til lønsystem", us: "Løneksport", them: true },
       ]}
       features={[
         {
           category: "Tidsregistrering",
           items: [
-            { name: "Start/stop timer", us: true, them: true },
-            { name: "Manuel registrering", us: true, them: true },
-            { name: "Tags & kategorier", us: true, them: true },
-            { name: "Pomodoro timer", us: true, them: false },
-            { name: "Browser extension", us: true, them: false },
+            { name: "Start og stop i app", us: true, them: true },
+            { name: "Browserudvidelse", us: true, them: "Ikke nævnt" },
+            { name: "Terminal til at komme og gå", us: false, them: true },
+            { name: "Kørsel og udlæg", us: false, them: true },
           ],
         },
         {
-          category: "Kunde- og projektstyring",
+          category: "Kunder og projekter",
           items: [
-            { name: "Klippekort (forudbetalte timer)", us: true, them: false },
-            { name: "Opgavehåndtering", us: true, them: true },
-            { name: "Rate history tracking", us: true, them: false },
-            { name: "Kundeportal", us: true, them: true },
+            { name: "Tid på projekter", us: true, them: "Fra Standard" },
+            {
+              name: "Klippekort med saldo til kunden",
+              us: true,
+              them: "Ikke nævnt",
+            },
+            { name: "Kundeportal", us: true, them: "Ikke nævnt" },
           ],
         },
         {
-          category: "Fakturering & integrationer",
+          category: "Integrationer",
           items: [
-            { name: "Indbygget fakturering", us: true, them: true },
-            { name: "Billy integration", us: true, them: false },
-            { name: "Dinero integration", us: true, them: true },
-            { name: "e-conomic integration", us: true, them: true },
+            { name: "e-conomic", us: true, them: true },
+            { name: "Billy og Dinero", us: true, them: "Ikke nævnt" },
+            { name: "Business Central", us: false, them: true },
           ],
         },
       ]}
       pricingComparison={{
-        scenario: "Som freelancer med 1 bruger",
+        scenario: "Én bruger, månedlig betaling",
         usPrice: PLAN_PRICES.selvstaendig.price,
-        themPrice: "149–199 kr. pr. bruger/md.",
+        themPrice: "72 til 139 kr./md. plus oprettelse",
         savings:
-          "Selvstændig er billigere end begge Intempus-planer for én bruger.",
+          "Intempus' Basis-pakke koster mindre pr. måned, men har et oprettelsesgebyr fra 4.900 kr. og er lavet til virksomheder med ansatte.",
       }}
+      betterFit={[
+        "I har medarbejdere på overenskomst og skal have overtid og tillæg beregnet.",
+        "I skal registrere materiel, varer eller GPS på byggepladser.",
+        "I vil have en terminal, hvor medarbejderne stempler ind og ud.",
+      ]}
       migrationSteps={[
         {
-          title: "Eksportér data fra Intempus",
+          title: "Hent dine timer fra Intempus",
           description:
-            "Kontakt Intempus support for at få en eksport af dine tidsregistreringer, kunder og projekter.",
+            "Hent dine timer ud som en CSV-fil. Kan du ikke finde eksporten, så spørg supporten hos Intempus.",
         },
         {
           title: "Importér i TimeTrack",
           description:
-            "Brug TimeTracks CSV-importer til at indlæse kunder, projekter og tidsregistreringer.",
+            "Tryk på Importér CSV på Tid-siden, og vælg, hvilke kolonner der er dato, timer og beskrivelse. Kunde og projekt kan du også vælge.",
         },
         {
-          title: "Sæt klippekort op",
+          title: "Opret klippekort",
           description:
-            "Konverter dine faste kunder til klippekort-modellen og få bedre overblik over forudbetalte timer.",
+            "Opret klippekort til de kunder, der køber timer på forhånd, og forbind Billy eller Dinero.",
         },
       ]}
       faq={[
         {
           question: "Er TimeTrack billigere end Intempus?",
-          answer: `Ja, for én bruger. TimeTrack Selvstændig koster ${PLAN_PRICES.selvstaendig.price} ekskl. moms, mens Intempus ligger på 149–199 kr. pr. bruger/md.`,
+          answer: `Det kommer an på pakken. TimeTrack Selvstændig koster ${PLAN_PRICES.selvstaendig.price} ekskl. moms for én bruger uden oprettelsesgebyr. Intempus koster 72, 125 eller 139 kr. pr. bruger om måneden plus oprettelse fra 4.900 kr.`,
         },
         {
-          question: "Har TimeTrack enterprise-funktioner?",
+          question: "Hvem er Intempus bedst til?",
           answer:
-            "TimeTrack er bygget til freelancere og små teams. Hvis du har brug for enterprise-workflow med mange godkendere og komplekse rettigheder, er Intempus bedre. Til alt andet er TimeTrack enklere og billigere.",
+            "Virksomheder med medarbejdere på farten, lønsystem og overenskomster. Sælger du selv dine timer, får du ikke brug for det meste af det.",
         },
         {
           question: "Hvad er klippekort?",
           answer:
-            "Klippekort er forudbetalte timer, som din kunde køber på forhånd. TimeTrack trækker automatisk timerne fra saldoen, når du registrerer tid. Det har Intempus ikke.",
+            "Klippekort er forudbetalte timer, som din kunde køber på forhånd. TimeTrack trækker automatisk timerne fra saldoen, når du registrerer tid, og kunden kan se resten i kundeportalen.",
         },
         {
           question: "Kan jeg importere data fra Intempus?",
           answer:
-            "Ja. Kontakt Intempus support for en data-eksport, og brug TimeTracks CSV-importer til at indlæse den.",
+            "Har du timerne i en CSV-fil, kan TimeTrack indlæse den. Spørg Intempus' support, hvis du mangler en eksport.",
         },
       ]}
       relatedComparisons={[

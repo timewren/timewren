@@ -23,6 +23,8 @@ export const EXPECTED_INTERVAL_MINUTES: Record<string, number> = {
   "migration-drift": 60,
   // Offentlig demo: sletter demokonti over 24 timer (no-op uden DEMO_MODE)
   "demo-cleanup": 60,
+  // TimeWren: opsig Stripe-abonnementer for slettede organisationer
+  "timewren-orphan-subs": 60,
   "daily-digest": 24 * 60,
   "webhook-cleanup": 24 * 60,
   "calendar-webhook-renew": 24 * 60,
@@ -102,3 +104,12 @@ export function formatExpectedInterval(minutes: number): string {
   if (minutes >= 30 * 24 * 60) return "månedligt";
   return `hver ${Math.round(minutes / (24 * 60))} dage`;
 }
+
+/**
+ * Et job, der har stået som "running" længere end dette, regnes for dødt
+ * (processen er genstartet midt i kørslen) og blokerer ikke næste kørsel.
+ * Lige over curl's --max-time 300 i cron/entrypoint.sh, så en død kørsel højst
+ * koster ét tick ved 5-minutters-jobs. Et langt job melder sig i live hvert minut
+ * (heartbeat.ts) og regnes først for dødt, når meldingerne er stoppet så længe.
+ */
+export const CRON_RUN_STALE_AFTER_MS = 330 * 1000;

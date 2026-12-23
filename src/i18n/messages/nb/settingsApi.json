@@ -29,7 +29,7 @@
   "name": "Navn",
   "namePlaceholder": "f.eks. Produksjonsintegrasjon",
   "scopes": "Tilgangsomfang",
-  "expires": "Utløpsdato <hint>(valgfritt)</hint>",
+  "expires": "Utløpsdato",
   "cancel": "Avbryt",
   "createKey": "Opprett nøkkel",
   "newKeyTitle": "Din nye API-nøkkel",

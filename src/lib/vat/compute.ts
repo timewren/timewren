@@ -6,7 +6,9 @@
  * it to `computeVatOverview` via the `vatPeriod` input.
  */
 
-export const VAT_RATE = 0.25;
+import { danishPublicHolidays } from "@/lib/holidays/danish";
+import { roundMoney } from "@/lib/money";
+import { addDaysToDateStr, toCopenhagenDateStr } from "@/lib/time/copenhagen";
 
 // -------------------------------------------------------------------------
 // Period types
@@ -54,11 +56,13 @@ export interface VatDeadline {
 }
 
 export interface VatOverviewInput {
-  /** Invoices to consider — only status 'sent' or 'paid' */
+  /** Issued invoices and credit notes ('sent', 'overdue' or 'paid') */
   invoices: Array<{
     issueDate: Date;
     /** Ex-VAT amount (invoices.amount stores ex-VAT totals) */
     amountExVat: number;
+    /** The invoice's own VAT, as on its PDF (0 for reverse charge etc.) */
+    vat: number;
   }>;
   /** Today's date (injected for testability) */
   today: Date;
@@ -76,6 +80,8 @@ export interface VatOverview {
     to: string;
     invoicedExVat: number;
     vat: number;
+    /** False while a finished period is shown until its deadline. */
+    isOngoing: boolean;
   };
   nextDeadline: VatDeadline;
   /** Recommended savings = same as currentPeriod.vat */
@@ -89,11 +95,6 @@ export interface VatOverview {
 /** Zero-pad 2 digits. */
 function pad(n: number): string {
   return String(n).padStart(2, "0");
-}
-
-/** Format a Date to "YYYY-MM-DD" using local time (no UTC shift). */
-function toLocalDateStr(d: Date): string {
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
 
 /** Last day of the given 0-indexed month. */
@@ -129,8 +130,6 @@ export function formatDanishDate(date: Date): string {
 
 /**
  * Return the calendar month containing `date` as a VAT period.
- * Monthly VAT deadline is the 25th of the following month (simplified —
- * SKAT's rule is "last weekday of following month", which we approximate).
  */
 function getMonthlyPeriod(date: Date): VatPeriod {
   const year = date.getFullYear();
@@ -225,32 +224,65 @@ export function getVatPeriodForDate(
 // Deadline resolvers
 // -------------------------------------------------------------------------
 
+/** The date itself, or the next banking day after a weekend or holiday. */
+function nextBankingDay(year: number, month: number, day: number): Date {
+  const holidays = new Set(danishPublicHolidays(year).map((h) => h.date));
+  let dateStr = `${year}-${pad(month)}-${pad(day)}`;
+  for (;;) {
+    const [y, m, d] = dateStr.split("-").map(Number);
+    const date = new Date(y, m - 1, d);
+    const weekend = date.getDay() === 0 || date.getDay() === 6;
+    if (!weekend && !holidays.has(dateStr)) return date;
+    dateStr = addDaysToDateStr(dateStr, 1);
+  }
+}
+
 /**
- * Danish VAT deadline for the period.
+ * Danish VAT deadline for the period, from
+ * https://skat.dk/erhverv/moms/frister-indberet-og-betal-moms
  *
- * - Monthly: 25th of the month after the period (period end + 1 month).
- * - Quarterly: 20th of the month two months after quarter-end (Q1 → 20. april,
- *   Q2 → 20. juli, Q3 → 20. oktober, Q4 → 20. januar next year).
- * - Semi-annual: H1 → 1. september same year · H2 → 1. marts next year.
+ * - Monthly: the 25th of the following month; June is due on 18 August.
+ * - Quarterly: the 1st of the third month after the quarter (Q1 → 1 June,
+ *   Q2 → 1 September, Q3 → 1 December, Q4 → 1 March).
+ * - Semi-annual: H1 → 1 September, H2 → 1 March.
+ *
+ * A deadline on a weekend or public holiday moves to the next banking day.
  */
-export function getNextDeadlineForPeriod(period: VatPeriod): Date {
-  if (period.kind === "monthly") {
-    const month = period.ordinal; // 1-12 current month
-    const deadlineYear = month === 12 ? period.year + 1 : period.year;
-    const deadlineMonth = month === 12 ? 0 : month; // 0-indexed next month
-    return new Date(deadlineYear, deadlineMonth, 25);
+export function getNextDeadlineForPeriod(
+  period: Pick<VatPeriod, "kind" | "year" | "ordinal">,
+): Date {
+  const { kind, year, ordinal } = period;
+  if (kind === "monthly") {
+    if (ordinal === 6) return nextBankingDay(year, 8, 18);
+    return ordinal === 12
+      ? nextBankingDay(year + 1, 1, 25)
+      : nextBankingDay(year, ordinal + 1, 25);
   }
+  const lastMonth = kind === "quarterly" ? ordinal * 3 : ordinal * 6;
+  return lastMonth === 12
+    ? nextBankingDay(year + 1, 3, 1)
+    : nextBankingDay(year, lastMonth + 3, 1);
+}
 
-  if (period.kind === "quarterly") {
-    const q = period.ordinal;
-    if (q === 4) return new Date(period.year + 1, 0, 20); // 20. januar
-    return new Date(period.year, q * 3 + 0, 20); // 20. of (q*3+1)'th month 0-indexed = q*3
-    // Q1(1) → month 3 (april), Q2(2) → 6 (juli), Q3(3) → 9 (oktober)
+/** The period before `period`. */
+function previousPeriod(period: VatPeriod): VatPeriod {
+  const [year, month] = period.from.split("-").map(Number);
+  return getVatPeriodForDate(new Date(year, month - 1, 0), period.kind);
+}
+
+/**
+ * The period to settle next: the oldest one whose deadline has not passed.
+ * The quarter that ended in December is shown until 1 March.
+ */
+export function getPeriodToSettle(today: Date, kind: VatPeriodKind): VatPeriod {
+  let period = getVatPeriodForDate(today, kind);
+  for (;;) {
+    const previous = previousPeriod(period);
+    if (daysUntilDeadline(today, getNextDeadlineForPeriod(previous)) < 0) {
+      return period;
+    }
+    period = previous;
   }
-
-  // semi_annual
-  if (period.ordinal === 1) return new Date(period.year, 8, 1); // 1. september
-  return new Date(period.year + 1, 2, 1); // 1. marts next year
 }
 
 // -------------------------------------------------------------------------
@@ -277,9 +309,6 @@ export function getVatQuarter(date: Date): VatQuarter {
 export function getQuarterDeadline(quarter: VatQuarter): Date {
   return getNextDeadlineForPeriod({
     kind: "quarterly",
-    label: quarter.label,
-    from: quarter.from,
-    to: quarter.to,
     year: quarter.year,
     ordinal: quarter.quarter,
   });
@@ -319,7 +348,7 @@ export function computeVatOverview(input: VatOverviewInput): VatOverview {
   const { invoices, today, vatPeriod = "quarterly" } = input;
 
   const currentYear = today.getFullYear();
-  const currentPeriod = getVatPeriodForDate(today, vatPeriod);
+  const currentPeriod = getPeriodToSettle(today, vatPeriod);
   const deadline = getNextDeadlineForPeriod(currentPeriod);
   const daysUntil = daysUntilDeadline(today, deadline);
 
@@ -327,32 +356,35 @@ export function computeVatOverview(input: VatOverviewInput): VatOverview {
   const ytdFrom = `${currentYear}-01-01`;
   const ytdTo = `${currentYear}-12-31`;
 
-  let ytdInvoicedExVat = 0;
-  let periodInvoicedExVat = 0;
+  const year = { exVat: 0, vat: 0 };
+  const period = { exVat: 0, vat: 0 };
 
   for (const inv of invoices) {
-    const dateStr = toLocalDateStr(inv.issueDate);
+    const dateStr = toCopenhagenDateStr(inv.issueDate);
     if (dateStr >= ytdFrom && dateStr <= ytdTo) {
-      ytdInvoicedExVat += inv.amountExVat;
+      year.exVat += inv.amountExVat;
+      year.vat += inv.vat;
     }
     if (dateStr >= currentPeriod.from && dateStr <= currentPeriod.to) {
-      periodInvoicedExVat += inv.amountExVat;
+      period.exVat += inv.amountExVat;
+      period.vat += inv.vat;
     }
   }
 
-  const ytdVat = Math.round(ytdInvoicedExVat * VAT_RATE * 100) / 100;
-  const periodVat = Math.round(periodInvoicedExVat * VAT_RATE * 100) / 100;
+  const periodVat = roundMoney(period.vat);
 
   return {
     periodKind: vatPeriod,
-    ytdInvoicedExVat: Math.round(ytdInvoicedExVat * 100) / 100,
-    ytdVat,
+    ytdInvoicedExVat: roundMoney(year.exVat),
+    ytdVat: roundMoney(year.vat),
     currentPeriod: {
       label: currentPeriod.label,
       from: currentPeriod.from,
       to: currentPeriod.to,
-      invoicedExVat: Math.round(periodInvoicedExVat * 100) / 100,
+      invoicedExVat: roundMoney(period.exVat),
       vat: periodVat,
+      isOngoing:
+        currentPeriod.from === getVatPeriodForDate(today, vatPeriod).from,
     },
     nextDeadline: {
       label: formatDanishDate(deadline),

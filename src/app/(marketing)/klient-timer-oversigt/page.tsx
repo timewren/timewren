@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import { CampaignLink } from "@/components/marketing/CampaignLink";
 import { ClientHoursTracker } from "@/components/marketing/ClientHoursTracker";
 import { FeatureRows } from "@/components/marketing/FeatureRows";
 import { mk } from "@/components/marketing/mk";
 import { SEOPageLayout } from "@/components/marketing/SEOPageLayout";
 import { ToolLeadCapture } from "@/components/marketing/ToolLeadCapture";
 import { ToolUsageTracker } from "@/components/marketing/ToolUsageTracker";
+import { appLinkHref } from "@/lib/config";
 
 export const metadata: Metadata = {
   title: "Timeoversigt pr. kunde: gratis tidsregistrering",
@@ -13,6 +14,7 @@ export const metadata: Metadata = {
     "Gratis timeoversigt pr. kunde. Tilføj kunder, registrér timer med dato og beskrivelse, og eksportér som CSV. Ingen login påkrævet.",
   alternates: { canonical: "/klient-timer-oversigt" },
   openGraph: {
+    images: ["/opengraph-image"],
     title: "Timeoversigt pr. kunde: gratis | TimeTrack",
     description:
       "Registrér timer pr. kunde gratis. Data gemmes lokalt i din browser. Eksportér som CSV.",
@@ -60,9 +62,13 @@ const FAQ = [
     answer: (
       <p>
         Denne oversigt er et simpelt, gratis værktøj, der gemmer data lokalt.{" "}
-        <Link className={mk.link} href="/register">
+        <CampaignLink
+          data-signup-location="tool_text"
+          className={mk.link}
+          href={appLinkHref("/register")}
+        >
           TimeTrack
-        </Link>{" "}
+        </CampaignLink>{" "}
         gemmer timerne på din konto og har klippekort, fakturering, rapporter og
         samarbejde med dit team.
       </p>

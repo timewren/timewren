@@ -14,6 +14,8 @@ export interface McpAppsContext {
   initializeUi?: boolean;
   brandId: BrandId;
   appUrl: string;
+  /** Brugerens sprog; ukendt giver engelske tekster. */
+  locale?: string;
 }
 
 const store = new AsyncLocalStorage<McpAppsContext>();

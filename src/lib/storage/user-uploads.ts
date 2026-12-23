@@ -3,6 +3,7 @@ import type { db as dbType } from "@/lib/db";
 import {
   emailThreads,
   feedbackSubmissions,
+  projectFiles,
   taskAttachments,
   taskComments,
   tasks,
@@ -83,8 +84,10 @@ const FEEDBACK_FILE_RE = /^[0-9a-f-]{36}\.png$/;
  * - feedback-screenshots (feedbackSubmissions.screenshotKey).
  *
  * SKAL kaldes FØR databasesletningen, fordi rækkerne forsvinder med den.
- * `orgIds` er de solo-orgs der slettes, så opgaverne i dem hører alle til
- * brugeren. Opgaver i teams, brugeren forlader, bevares (#918) — også
+ * `orgIds` er de orgs der slettes (solo-orgs ved kontosletning, den ene org
+ * ved sletning af en organisation): alt i dem forsvinder, også andre
+ * medlemmers opgaver, e-mailtråde og feedback, så deres filer indsamles.
+ * Opgaver i teams, brugeren forlader, bevares (#918) — også
  * brugerens egne vedhæftninger og kommentarer på dem — så deres filer
  * indsamles ikke; brugerens egne opgaver uden org slettes og indsamles. Nøgler valideres strengt; en URL
  * eller sti i databasen kan aldrig udpege andre objekter end de kendte former.
@@ -110,37 +113,61 @@ export async function collectUserStorageKeys(
         : and(eq(tasks.userId, userId), isNull(tasks.organizationId)),
     );
 
-  const [attachments, comments, threads, feedback] = await Promise.all([
-    db.query.taskAttachments.findMany({
-      where: and(
-        isNotNull(taskAttachments.storageUrl),
-        inArray(taskAttachments.taskId, userTasks),
-      ),
-      columns: { storageUrl: true },
-    }),
-    db.query.taskComments.findMany({
-      where: and(
-        like(taskComments.contentHtml, "%/api/files/task-image/%"),
-        or(
-          inArray(taskComments.taskId, userTasks),
-          // Egne kommentarer uden org slettes med kontoen (keep-politikken)
-          and(
-            eq(taskComments.userId, userId),
-            isNull(taskComments.organizationId),
+  const [attachments, comments, threads, feedback, jobFiles] =
+    await Promise.all([
+      db.query.taskAttachments.findMany({
+        where: and(
+          isNotNull(taskAttachments.storageUrl),
+          inArray(taskAttachments.taskId, userTasks),
+        ),
+        columns: { storageUrl: true },
+      }),
+      db.query.taskComments.findMany({
+        where: and(
+          like(taskComments.contentHtml, "%/api/files/task-image/%"),
+          or(
+            inArray(taskComments.taskId, userTasks),
+            // Egne kommentarer uden org slettes med kontoen (keep-politikken)
+            and(
+              eq(taskComments.userId, userId),
+              isNull(taskComments.organizationId),
+            ),
           ),
         ),
-      ),
-      columns: { contentHtml: true },
-    }),
-    db.query.emailThreads.findMany({
-      where: eq(emailThreads.userId, userId),
-      columns: { attachments: true },
-    }),
-    db.query.feedbackSubmissions.findMany({
-      where: eq(feedbackSubmissions.userId, userId),
-      columns: { screenshotKey: true, organizationId: true },
-    }),
-  ]);
+        columns: { contentHtml: true },
+      }),
+      // Også andre medlemmers tråde på opgaver i de slettede orgs: de
+      // forsvinder med opgaven (cascade på task_id).
+      db.query.emailThreads.findMany({
+        where: or(
+          eq(emailThreads.userId, userId),
+          inArray(emailThreads.taskId, userTasks),
+        ),
+        columns: { attachments: true },
+      }),
+      // Også andre medlemmers feedback i de slettede orgs: org-sletningen
+      // fjerner den.
+      db.query.feedbackSubmissions.findMany({
+        where:
+          orgIds.length > 0
+            ? or(
+                eq(feedbackSubmissions.userId, userId),
+                inArray(feedbackSubmissions.organizationId, orgIds),
+              )
+            : eq(feedbackSubmissions.userId, userId),
+        columns: { screenshotKey: true, organizationId: true },
+      }),
+      // Sagsbilleder (håndværk) i de orgs, der slettes
+      orgIds.length > 0
+        ? db.query.projectFiles.findMany({
+            where: and(
+              isNotNull(projectFiles.storageUrl),
+              inArray(projectFiles.organizationId, orgIds),
+            ),
+            columns: { storageUrl: true },
+          })
+        : Promise.resolve([]),
+    ]);
 
   const addTaskImage = (url: unknown) => {
     const key = taskImageKeyFromUrl(url);
@@ -148,6 +175,7 @@ export async function collectUserStorageKeys(
   };
 
   for (const row of attachments) addTaskImage(row.storageUrl);
+  for (const row of jobFiles) addTaskImage(row.storageUrl);
   for (const row of comments) {
     for (const url of row.contentHtml.match(TASK_IMAGE_URL_IN_HTML_RE) ?? []) {
       addTaskImage(url);

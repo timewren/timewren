@@ -16,5 +16,24 @@
   "no": "Nej",
   "settings": "Indstillinger",
   "saved": "Gemt",
-  "error": "Der opstod en fejl"
+  "error": "Der opstod en fejl",
+  "actionFailed": {
+    "taskDone": "Opgaven blev ikke markeret som udført",
+    "templateSave": "Rapportskabelonen blev ikke gemt",
+    "helpVote": "Din vurdering blev ikke gemt",
+    "tagDelete": "Tagget blev ikke slettet",
+    "filterDelete": "Filteret blev ikke slettet",
+    "filterToggle": "Filteret blev ikke ændret",
+    "productMapping": "Produktvalget blev ikke gemt",
+    "defaultLayout": "Layoutet blev ikke gemt",
+    "paymentTerms": "Betalingsbetingelsen blev ikke gemt",
+    "lineSettings": "Linjeindstillingerne blev ikke gemt",
+    "calendarFilters": "Filtrene blev ikke gemt",
+    "calendarSelect": "Kalendervalget blev ikke gemt",
+    "calendarAutoTrack": "Indstillingen for registrering blev ikke gemt",
+    "calendarSync": "Kalenderen blev ikke synkroniseret",
+    "matchingRule": "Kunden blev ikke husket til næste gang",
+    "aiTest": "AI-forbindelsen kunne ikke testes",
+    "exportLines": "Linjeindstillingerne blev ikke husket til næste gang"
+  }
 }

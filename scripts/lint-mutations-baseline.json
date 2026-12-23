@@ -1,0 +1,65 @@
+{
+  "src/app/(app)/admin/email-forwarding/page.tsx": {
+    "emailForwarding.deleteRule": 1,
+    "emailForwarding.toggleRule": 1
+  },
+  "src/app/(app)/admin/roadmap/page.tsx": {
+    "roadmap.reorder": 1
+  },
+  "src/app/(app)/admin/support/[ticketId]/page.tsx": {
+    "admin.updateStatus": 1,
+    "admin.assign": 1,
+    "admin.updatePriority": 1
+  },
+  "src/app/(app)/dashboard/DashboardShell.tsx": {
+    "user.dismissBanner": 1
+  },
+  "src/app/(app)/dashboard/onboarding/page.tsx": {
+    "onboarding.updateStep": 1
+  },
+  "src/components/ChangelogModal.tsx": {
+    "changelog.markSeen": 1
+  },
+  "src/components/TimeTrackingBar.tsx": {
+    "notifications.sendTimerStartNotification": 1
+  },
+  "src/components/TimerEnhancements.tsx": {
+    "timerSync.reportIdle": 1
+  },
+  "src/components/admin/UserHeader.tsx": {
+    "admin.unflagUser": 1,
+    "admin.resendVerificationEmail": 1,
+    "admin.sendPasswordResetForUser": 1,
+    "admin.exportUserData": 1
+  },
+  "src/components/adoption/InvoiceNudge.tsx": {
+    "nudges.dismiss": 1
+  },
+  "src/components/adoption/PrepaidSuggestion.tsx": {
+    "nudges.dismiss": 1
+  },
+  "src/components/adoption/useNudges.ts": {
+    "nudges.track": 1
+  },
+  "src/components/dashboard/DesktopDownloadCard.tsx": {
+    "user.dismissBanner": 1
+  },
+  "src/components/dashboard/TrialActivationBanner.tsx": {
+    "user.dismissBanner": 1
+  },
+  "src/components/home/HomeWelcome.tsx": {
+    "user.dismissBanner": 1
+  },
+  "src/components/notifications/InboxBell.tsx": {
+    "enterprise.markInboxRead": 1
+  },
+  "src/components/onboarding/OnboardingModal.tsx": {
+    "onboarding.updateStep": 1
+  },
+  "src/components/timer/QuickActionsDropdown.tsx": {
+    "timerTemplates.recordUsage": 1
+  },
+  "src/hooks/useTimerSync.ts": {
+    "timerSync.sync": 1
+  }
+}

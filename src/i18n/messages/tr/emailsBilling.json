@@ -141,12 +141,10 @@
   "renewed": {
     "subject": "\"{name}\" ön ödemeli paketiniz yenilendi",
     "body": "Merhaba {client},\n\n{sender} ile olan \"{name}\" ön ödemeli paketiniz yenilendi. Yeni saatlerle dolu yeni bir dönem hazır.",
-    "portal": "Bakiyenizi portaldan takip edin: {url}",
-    "signoff": "Saygılarımızla\n{sender}\n\nTimeTrack ile gönderildi",
     "fallbackSender": "serbest çalışanınız"
   },
   "renewalRequest": {
     "subject": "Yenileme talebi: \"{name}\"",
-    "body": "Merhaba {name},\n\nBir müşteri portal üzerinden \"{package}\" ön ödemeli paketinin yenilenmesini talep etti.\n\nTek tıkla onayla: {url}\n\nTimeTrack"
+    "body": "Merhaba {name},\n\nBir müşteri portal üzerinden \"{package}\" ön ödemeli paketinin yenilenmesini talep etti."
   }
 }

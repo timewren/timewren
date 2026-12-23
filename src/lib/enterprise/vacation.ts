@@ -3,6 +3,7 @@ import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import { syncT } from "@/i18n/sync-text";
 import * as schema from "@/lib/db/schema";
 import { toLocalDateStr } from "@/lib/format";
+import { round2 } from "@/lib/math/round";
 import { resolveUserLabel } from "@/lib/org-audit";
 import { copenhagenToday } from "@/lib/time/copenhagen";
 import {
@@ -371,7 +372,6 @@ export function planRollover(
   carryOverMaxDays: number,
   payOutRemaining: boolean,
 ): RolloverPlan {
-  const round2 = (n: number) => Math.round(n * 100) / 100;
   const rest = round2(remaining);
   if (rest <= 0) return { carry: rest, forfeited: 0, paidOut: 0 };
   const carry = round2(Math.min(rest, Math.max(0, carryOverMaxDays)));
@@ -464,7 +464,6 @@ export function projectVacationBalance(
     atPeriodStart?: boolean | null;
   }>,
 ): BalanceProjection {
-  const round2 = (n: number) => Math.round(n * 100) / 100;
   const acc: Record<VacationPool, PoolProjection & { usedRaw: number }> = {
     vacation: { ...emptyProjection(), usedRaw: 0 },
     extra: { ...emptyProjection(), usedRaw: 0 },
@@ -1043,7 +1042,6 @@ export function applyBalanceDelta(
   total: number,
   delta: number,
 ): { used: number; remaining: number } {
-  const round2 = (n: number) => Math.round(n * 100) / 100;
   const newUsed = Math.max(0, round2(used + delta));
   return { used: newUsed, remaining: round2(total - newUsed) };
 }

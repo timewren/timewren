@@ -103,7 +103,7 @@ export function ActivityView() {
   );
 
   const handleRefresh = () => {
-    utils.admin.getActivityLog.invalidate();
+    void utils.admin.getActivityLog.invalidate();
   };
 
   const totalPages = data ? Math.ceil(data.total / limit) : 0;

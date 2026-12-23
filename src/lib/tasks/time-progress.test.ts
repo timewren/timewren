@@ -84,12 +84,12 @@ describe("getTaskTimeProgress", () => {
 
 describe("formatTaskMinutes", () => {
   it.each([
-    [0, "0m"],
-    [45, "45m"],
-    [60, "1t"],
-    [90, "1,5t"],
-    [100, "1,7t"],
-    [180, "3t"],
+    [0, "0 min"],
+    [45, "45 min"],
+    [60, "1 t"],
+    [90, "1,5 t"],
+    [100, "1,7 t"],
+    [180, "3 t"],
   ])("%i → %s", (minutes, label) => {
     expect(formatTaskMinutes(minutes)).toBe(label);
   });

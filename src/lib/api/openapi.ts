@@ -1,17 +1,18 @@
-import { brand } from "@/lib/brand";
-import { getAppUrl, getMarketingUrl } from "@/lib/config";
-export function buildOpenApiSpec() {
-  const serverUrl = getAppUrl();
+import { type ApiSite, apiSiteForHost } from "./api-site";
+import { withOperationMetadata } from "./openapi-operations";
+
+export function buildOpenApiSpec(site: ApiSite = apiSiteForHost()) {
+  const { brand, appUrl: serverUrl } = site;
 
   const spec = {
     openapi: "3.1.0",
     info: {
       title: `${brand.name} API`,
       version: "1.0.0",
-      description: `Public REST API for ${brand.name}, Danish time tracking with prepaid hour packages (klippekort) for freelancers and small agencies. Manage clients, projects, time entries, invoices, prepaid hour packages (klippekort), and tasks.`,
+      description: `Public REST API for ${brand.name}, ${brand.id === "timetrack" ? "Danish time tracking" : "time tracking"} with prepaid hour packages (klippekort) for freelancers and small agencies. Manage clients, projects, time entries, invoices, prepaid hour packages (klippekort), and tasks. A 500 answer carries a fixed message with a short error id; quote the id when you contact support.`,
       contact: {
         name: `${brand.name} Support`,
-        url: getMarketingUrl(),
+        url: site.marketingUrl,
       },
     },
     servers: [
@@ -431,6 +432,178 @@ export function buildOpenApiSpec() {
           },
         },
       },
+      // Sager (håndværk): materialer og kørsel på et projekt. Se docs/jobs-api.md.
+      "/api/v1/projects/{id}/expenses": {
+        get: {
+          tags: ["Jobs"],
+          summary: "List materials and expenses on a project (job)",
+          description:
+            "Owners and admins see every employee's materials; members see their own. Amounts are excluding VAT.",
+          security: [{ bearerAuth: [] }],
+          parameters: [
+            { $ref: "#/components/parameters/Id" },
+            {
+              name: "includeArchived",
+              in: "query",
+              schema: { type: "boolean" },
+            },
+          ],
+          responses: {
+            "200": {
+              description: "Materials with totals and receipts",
+              content: {
+                "application/json": {
+                  schema: {
+                    type: "object",
+                    properties: {
+                      data: {
+                        type: "array",
+                        items: { $ref: "#/components/schemas/ProjectExpense" },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+            "401": { $ref: "#/components/responses/Unauthorized" },
+            "404": { $ref: "#/components/responses/NotFound" },
+          },
+        },
+        post: {
+          tags: ["Jobs"],
+          summary: "Add a material or expense to a project (scope time:write)",
+          security: [{ bearerAuth: [] }],
+          parameters: [{ $ref: "#/components/parameters/Id" }],
+          requestBody: {
+            required: true,
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["date", "description"],
+                  properties: {
+                    date: { type: "string", format: "date" },
+                    description: { type: "string", maxLength: 500 },
+                    quantity: { type: "number", default: 1 },
+                    unit: { type: "string", maxLength: 20 },
+                    unitCost: {
+                      type: "number",
+                      description: "Cost per unit excluding VAT",
+                    },
+                    markupPercent: { type: "number", nullable: true },
+                    unitPrice: {
+                      type: "number",
+                      nullable: true,
+                      description: "Sale price per unit; overrides markup",
+                    },
+                    costIncludesVat: { type: "boolean" },
+                    vatRate: { type: "number", default: 25 },
+                    billable: { type: "boolean", default: true },
+                  },
+                },
+              },
+            },
+          },
+          responses: {
+            "201": {
+              description: "Created material",
+              content: {
+                "application/json": {
+                  schema: {
+                    type: "object",
+                    properties: {
+                      data: { $ref: "#/components/schemas/ProjectExpense" },
+                    },
+                  },
+                },
+              },
+            },
+            "400": { $ref: "#/components/responses/ValidationError" },
+            "401": { $ref: "#/components/responses/Unauthorized" },
+            "404": { $ref: "#/components/responses/NotFound" },
+          },
+        },
+      },
+      "/api/v1/projects/{id}/mileage": {
+        get: {
+          tags: ["Jobs"],
+          summary: "List mileage trips on a project (job)",
+          security: [{ bearerAuth: [] }],
+          parameters: [
+            { $ref: "#/components/parameters/Id" },
+            {
+              name: "includeArchived",
+              in: "query",
+              schema: { type: "boolean" },
+            },
+          ],
+          responses: {
+            "200": {
+              description: "Trips with amount (km × rate)",
+              content: {
+                "application/json": {
+                  schema: {
+                    type: "object",
+                    properties: {
+                      data: {
+                        type: "array",
+                        items: { $ref: "#/components/schemas/MileageEntry" },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+            "401": { $ref: "#/components/responses/Unauthorized" },
+            "404": { $ref: "#/components/responses/NotFound" },
+          },
+        },
+        post: {
+          tags: ["Jobs"],
+          summary: "Add a mileage trip to a project (scope time:write)",
+          description:
+            "The organisation's rate per km is saved on the trip when it is created.",
+          security: [{ bearerAuth: [] }],
+          parameters: [{ $ref: "#/components/parameters/Id" }],
+          requestBody: {
+            required: true,
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["date", "km"],
+                  properties: {
+                    date: { type: "string", format: "date" },
+                    km: { type: "number", minimum: 0.1, maximum: 5000 },
+                    fromAddress: { type: "string", maxLength: 300 },
+                    toAddress: { type: "string", maxLength: 300 },
+                    purpose: { type: "string", maxLength: 300 },
+                    billable: { type: "boolean", default: true },
+                  },
+                },
+              },
+            },
+          },
+          responses: {
+            "201": {
+              description: "Created trip",
+              content: {
+                "application/json": {
+                  schema: {
+                    type: "object",
+                    properties: {
+                      data: { $ref: "#/components/schemas/MileageEntry" },
+                    },
+                  },
+                },
+              },
+            },
+            "400": { $ref: "#/components/responses/ValidationError" },
+            "401": { $ref: "#/components/responses/Unauthorized" },
+            "404": { $ref: "#/components/responses/NotFound" },
+          },
+        },
+      },
       "/api/v1/time-entries": {
         get: {
           tags: ["Time Entries"],
@@ -622,7 +795,14 @@ export function buildOpenApiSpec() {
           security: [{ bearerAuth: [] }],
           parameters: [{ $ref: "#/components/parameters/Id" }],
           responses: {
-            "200": { description: "Time entry deleted" },
+            "200": {
+              description: "Time entry deleted",
+              content: {
+                "application/json": {
+                  schema: { $ref: "#/components/schemas/Success" },
+                },
+              },
+            },
             "401": { $ref: "#/components/responses/Unauthorized" },
             "404": { $ref: "#/components/responses/NotFound" },
           },
@@ -809,7 +989,14 @@ export function buildOpenApiSpec() {
           security: [{ bearerAuth: [] }],
           parameters: [{ $ref: "#/components/parameters/Id" }],
           responses: {
-            "200": { description: "Invoice deleted" },
+            "200": {
+              description: "Invoice deleted",
+              content: {
+                "application/json": {
+                  schema: { $ref: "#/components/schemas/Success" },
+                },
+              },
+            },
             "401": { $ref: "#/components/responses/Unauthorized" },
             "404": { $ref: "#/components/responses/NotFound" },
           },
@@ -820,7 +1007,7 @@ export function buildOpenApiSpec() {
           tags: ["Invoices"],
           summary: "Generate a draft invoice from time entries",
           description:
-            "Creates a draft invoice with an itemized specification and computed total from a client's time entries, and marks them billed. If `timeEntryIds` is omitted, all unbilled billable entries for the client are used. Requires `invoices:write` scope.",
+            "Creates a draft invoice with an itemized specification and computed total from a client's time entries, and marks them billed. If `timeEntryIds` is omitted, all unbilled billable entries for the client are used; prepaid time and time awaiting approval are left out. If any given id cannot be invoiced, the request is refused. The hours are the registered hours, or the rounded hours when the client has `roundInvoiceHours` on; a dry run shows the same hours and total as the invoice. Requires `invoices:write` scope.",
           security: [{ bearerAuth: [] }],
           requestBody: {
             required: true,
@@ -833,9 +1020,10 @@ export function buildOpenApiSpec() {
                     clientId: { type: "string" },
                     timeEntryIds: {
                       type: "array",
+                      minItems: 1,
                       items: { type: "string", format: "uuid" },
                       description:
-                        "Optional. When omitted, all unbilled billable entries for the client are used.",
+                        "Optional. When omitted, all unbilled billable entries for the client are used. An empty list, or an id that cannot be invoiced, is refused.",
                     },
                     notes: { type: "string" },
                     dueDate: { type: "string", format: "date" },
@@ -862,7 +1050,8 @@ export function buildOpenApiSpec() {
               },
             },
             "400": {
-              description: "No unbilled billable entries found",
+              description:
+                "No unbilled billable entries found, or a given id cannot be invoiced",
             },
           },
         },
@@ -871,10 +1060,39 @@ export function buildOpenApiSpec() {
         post: {
           tags: ["Invoices"],
           summary: "Send an invoice by email",
+          description:
+            "Sends a draft invoice to the client. An invoice that is not a draft is refused with 409 unless the body says resend: true. API and MCP sends share a limit of 60 an hour per organization.",
           security: [{ bearerAuth: [] }],
           parameters: [{ $ref: "#/components/parameters/Id" }],
+          requestBody: {
+            required: false,
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  properties: {
+                    resend: {
+                      type: "boolean",
+                      description:
+                        "Email an invoice that has already been sent",
+                    },
+                  },
+                },
+              },
+            },
+          },
           responses: {
-            "200": { description: "Invoice sent" },
+            "409": {
+              description: "Already sent, or a send is in progress",
+            },
+            "200": {
+              description: "Invoice sent",
+              content: {
+                "application/json": {
+                  schema: { $ref: "#/components/schemas/Success" },
+                },
+              },
+            },
             "401": { $ref: "#/components/responses/Unauthorized" },
             "404": { $ref: "#/components/responses/NotFound" },
           },
@@ -903,7 +1121,19 @@ export function buildOpenApiSpec() {
             },
           },
           responses: {
-            "200": { description: "Invoice marked as paid" },
+            "200": {
+              description: "Invoice marked as paid",
+              content: {
+                "application/json": {
+                  schema: {
+                    type: "object",
+                    properties: {
+                      data: { $ref: "#/components/schemas/Invoice" },
+                    },
+                  },
+                },
+              },
+            },
             "401": { $ref: "#/components/responses/Unauthorized" },
             "404": { $ref: "#/components/responses/NotFound" },
           },
@@ -1063,6 +1293,37 @@ export function buildOpenApiSpec() {
                 "application/json": {
                   schema: {
                     $ref: "#/components/schemas/PrepaidPackage",
+                  },
+                },
+              },
+            },
+            "401": { $ref: "#/components/responses/Unauthorized" },
+            "404": { $ref: "#/components/responses/NotFound" },
+          },
+        },
+        delete: {
+          tags: ["Prepaid Packages"],
+          summary: "Archive a prepaid package",
+          description:
+            "Archives the package. Calling it again on an archived package restores it.",
+          security: [{ bearerAuth: [] }],
+          parameters: [{ $ref: "#/components/parameters/Id" }],
+          responses: {
+            "200": {
+              description: "Whether the package is now archived",
+              content: {
+                "application/json": {
+                  schema: {
+                    type: "object",
+                    properties: {
+                      data: {
+                        type: "object",
+                        properties: {
+                          success: { type: "boolean" },
+                          isArchived: { type: "boolean" },
+                        },
+                      },
+                    },
                   },
                 },
               },
@@ -1245,9 +1506,51 @@ export function buildOpenApiSpec() {
           tags: ["Tasks"],
           summary: "Delete a task",
           security: [{ bearerAuth: [] }],
-          parameters: [{ $ref: "#/components/parameters/Id" }],
+          parameters: [
+            { $ref: "#/components/parameters/Id" },
+            {
+              name: "confirm",
+              in: "query",
+              schema: { type: "boolean" },
+              description:
+                "Must be true to delete the task. Can be sent in the body instead.",
+            },
+          ],
+          requestBody: {
+            required: false,
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  properties: {
+                    confirm: {
+                      type: "boolean",
+                      description:
+                        "Must be true to delete the task. The query parameter wins if both are sent.",
+                    },
+                  },
+                },
+              },
+            },
+          },
           responses: {
-            "200": { description: "Task deleted" },
+            "200": {
+              description: "Task deleted",
+              content: {
+                "application/json": {
+                  schema: { $ref: "#/components/schemas/Success" },
+                },
+              },
+            },
+            "400": { $ref: "#/components/responses/ValidationError" },
+            "409": {
+              description: "confirm is not true, so nothing was deleted",
+              content: {
+                "application/json": {
+                  schema: { $ref: "#/components/schemas/Error" },
+                },
+              },
+            },
             "401": { $ref: "#/components/responses/Unauthorized" },
             "404": { $ref: "#/components/responses/NotFound" },
           },
@@ -1583,7 +1886,14 @@ export function buildOpenApiSpec() {
           security: [{ bearerAuth: [] }],
           parameters: [{ $ref: "#/components/parameters/Id" }],
           responses: {
-            "200": { description: "Webhook deleted" },
+            "200": {
+              description: "Webhook deleted",
+              content: {
+                "application/json": {
+                  schema: { $ref: "#/components/schemas/Success" },
+                },
+              },
+            },
             "401": { $ref: "#/components/responses/Unauthorized" },
             "404": { $ref: "#/components/responses/NotFound" },
           },
@@ -1755,6 +2065,62 @@ export function buildOpenApiSpec() {
           },
         },
       },
+      "/api/v1/timer/stop": {
+        post: {
+          tags: ["Timer"],
+          summary: "Stop the timer and save the time",
+          description:
+            "Saves the tracked time as a time entry and clears the timer. DELETE /api/v1/timer discards the time instead.",
+          security: [{ bearerAuth: [] }],
+          requestBody: {
+            required: false,
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  properties: {
+                    description: { type: "string", maxLength: 500 },
+                  },
+                },
+              },
+            },
+          },
+          responses: {
+            "201": {
+              description: "The saved time entry",
+              content: {
+                "application/json": {
+                  schema: {
+                    type: "object",
+                    properties: {
+                      data: { $ref: "#/components/schemas/TimeEntry" },
+                    },
+                  },
+                },
+              },
+            },
+            "400": {
+              description:
+                "Too little time has been tracked to save, or the body is invalid",
+              content: {
+                "application/json": {
+                  schema: { $ref: "#/components/schemas/Error" },
+                },
+              },
+            },
+            "401": { $ref: "#/components/responses/Unauthorized" },
+            "404": { $ref: "#/components/responses/NotFound" },
+            "409": {
+              description: "The timer changed while stopping",
+              content: {
+                "application/json": {
+                  schema: { $ref: "#/components/schemas/Error" },
+                },
+              },
+            },
+          },
+        },
+      },
       "/api/v1/invoices/{id}/lines": {
         get: {
           tags: ["Invoices"],
@@ -1878,7 +2244,14 @@ export function buildOpenApiSpec() {
             },
           ],
           responses: {
-            "200": { description: "Invoice line deleted" },
+            "200": {
+              description: "Invoice line deleted",
+              content: {
+                "application/json": {
+                  schema: { $ref: "#/components/schemas/Success" },
+                },
+              },
+            },
             "401": { $ref: "#/components/responses/Unauthorized" },
             "404": { $ref: "#/components/responses/NotFound" },
           },
@@ -2494,6 +2867,17 @@ export function buildOpenApiSpec() {
               },
             },
             version: { type: "integer" },
+            sessionId: {
+              type: "string",
+              nullable: true,
+              description: "Server-issued id of the running session",
+            },
+            serverTime: {
+              type: "string",
+              format: "date-time",
+              description:
+                "Server clock; clients compute their clock offset from it",
+            },
           },
         },
         TimerSync: {
@@ -2516,6 +2900,32 @@ export function buildOpenApiSpec() {
             clientId: { type: "string", nullable: true },
             taskId: { type: "string", nullable: true },
             description: { type: "string", default: "" },
+            sessionId: {
+              type: "string",
+              format: "uuid",
+              description:
+                "Only write to this session; otherwise success=false with reason session_mismatch",
+            },
+            clientOpId: {
+              type: "string",
+              format: "uuid",
+              description:
+                "Idempotency key for a start: the same key is the same start",
+            },
+            expectedVersion: {
+              type: "integer",
+              description:
+                "Only write while the timer is still at this version",
+            },
+            expectedStartTime: {
+              type: "integer",
+              description:
+                "Unix ms: only write to the session that started at this time",
+            },
+            isFreshStart: {
+              type: "boolean",
+              description: "True when the user explicitly starts a new timer",
+            },
           },
         },
         InvoiceLine: {
@@ -2534,12 +2944,17 @@ export function buildOpenApiSpec() {
         },
         InvoiceLineCreate: {
           type: "object",
-          required: ["description", "unitPrice", "amount"],
+          required: ["description", "unitPrice"],
           properties: {
             description: { type: "string" },
             quantity: { type: "string", default: "1" },
             unitPrice: { type: "string" },
-            amount: { type: "string" },
+            amount: {
+              type: "string",
+              deprecated: true,
+              description:
+                "Ignored. The server calculates quantity × unitPrice, both with two decimals.",
+            },
             timeEntryId: { type: "string" },
             sortOrder: { type: "integer", default: 0 },
           },
@@ -2684,6 +3099,12 @@ export function buildOpenApiSpec() {
               description:
                 "Default billable flag for new time entries created without an explicit isBillable. Set false for internal clients.",
             },
+            roundInvoiceHours: {
+              type: "boolean",
+              default: false,
+              description:
+                "Use the client's time rounding on new invoices and their previews. Existing invoices are not changed.",
+            },
             isArchived: { type: "boolean" },
             createdAt: { type: "string", format: "date-time" },
             updatedAt: { type: "string", format: "date-time" },
@@ -2713,6 +3134,12 @@ export function buildOpenApiSpec() {
               description:
                 "Set false for internal clients: new time entries without an explicit isBillable become non-billable.",
             },
+            roundInvoiceHours: {
+              type: "boolean",
+              default: false,
+              description:
+                "Use the client's time rounding on new invoices and their previews. Existing invoices are not changed.",
+            },
           },
         },
         Project: {
@@ -2722,6 +3149,11 @@ export function buildOpenApiSpec() {
             clientId: { type: "string" },
             name: { type: "string" },
             description: { type: "string", nullable: true },
+            siteAddress: {
+              type: "string",
+              nullable: true,
+              description: "Site address for the job (trades), one line",
+            },
             hourlyRate: {
               type: "string",
               nullable: true,
@@ -2770,6 +3202,76 @@ export function buildOpenApiSpec() {
             startDate: { type: "string", format: "date" },
             endDate: { type: "string", format: "date" },
             urlPatterns: { type: "array", items: { type: "string" } },
+          },
+        },
+        ProjectExpense: {
+          type: "object",
+          properties: {
+            id: { type: "string", format: "uuid" },
+            projectId: { type: "string", format: "uuid" },
+            userId: { type: "string" },
+            userName: {
+              type: "string",
+              nullable: true,
+              description: "Only in lists",
+            },
+            date: { type: "string", format: "date" },
+            description: { type: "string" },
+            quantity: { type: "string", description: "Decimal as string" },
+            unit: { type: "string", nullable: true },
+            unitCost: { type: "string", description: "Excluding VAT" },
+            markupPercent: { type: "string", nullable: true },
+            unitPrice: { type: "string", description: "Excluding VAT" },
+            vatRate: { type: "string" },
+            billable: { type: "boolean" },
+            invoiceId: { type: "string", format: "uuid", nullable: true },
+            isArchived: { type: "boolean" },
+            totals: {
+              type: "object",
+              description: "Only in lists",
+              properties: {
+                cost: { type: "number" },
+                sale: { type: "number" },
+                margin: { type: "number" },
+                inputVat: { type: "number" },
+              },
+            },
+            receipts: {
+              type: "array",
+              description: "Only in lists",
+              items: {
+                type: "object",
+                properties: {
+                  id: { type: "string", format: "uuid" },
+                  filename: { type: "string" },
+                  contentType: { type: "string" },
+                  url: { type: "string" },
+                },
+              },
+            },
+          },
+        },
+        MileageEntry: {
+          type: "object",
+          properties: {
+            id: { type: "string", format: "uuid" },
+            projectId: { type: "string", format: "uuid", nullable: true },
+            userId: { type: "string" },
+            userName: {
+              type: "string",
+              nullable: true,
+              description: "Only in lists",
+            },
+            date: { type: "string", format: "date" },
+            fromAddress: { type: "string", nullable: true },
+            toAddress: { type: "string", nullable: true },
+            km: { type: "string", description: "Decimal as string" },
+            purpose: { type: "string", nullable: true },
+            ratePerKm: { type: "string", nullable: true },
+            amount: { type: "number", description: "Only in lists" },
+            billable: { type: "boolean" },
+            invoiceId: { type: "string", format: "uuid", nullable: true },
+            isArchived: { type: "boolean" },
           },
         },
         TimeEntry: {
@@ -2912,7 +3414,16 @@ export function buildOpenApiSpec() {
               type: "array",
               items: { type: "string", format: "uuid" },
               description:
-                "Time entry IDs to mark as billed and link to this invoice",
+                "Time entry IDs to mark as billed and link to this invoice. When `amount` equals their total, the invoice gets one line per entry. For a client with `roundInvoiceHours` on, that is the total of the rounded hours. Any other `amount` is kept as sent, without lines; use `/invoices/from-time-entries` to have the total calculated.",
+            },
+          },
+        },
+        Success: {
+          type: "object",
+          properties: {
+            data: {
+              type: "object",
+              properties: { success: { type: "boolean" } },
             },
           },
         },
@@ -3015,8 +3526,26 @@ export function buildOpenApiSpec() {
       },
     },
   } as const;
-  return withAccountGateResponses(spec);
+  return withOperationMetadata(withAccountGateResponses(spec));
 }
+
+const IDEMPOTENT_CREATE_PATHS = [
+  "/api/v1/time-entries",
+  "/api/v1/clients",
+  "/api/v1/projects",
+  "/api/v1/tasks",
+  "/api/v1/invoices",
+  "/api/v1/invoices/from-time-entries",
+];
+
+const IDEMPOTENCY_KEY_PARAMETER = {
+  name: "Idempotency-Key",
+  in: "header",
+  required: false,
+  description:
+    "Send a unique value and reuse it when retrying: within 24 hours the same key returns the object the first call created, instead of a duplicate. 409 while the first call is still running.",
+  schema: { type: "string", minLength: 8, maxLength: 64 },
+};
 
 const WRITE_OPERATIONS = new Set(["post", "put", "patch", "delete"]);
 
@@ -3060,5 +3589,16 @@ function withAccountGateResponses<T extends { paths: object }>(spec: T): T {
       "MODULE_DISABLED: the Public API module is switched off for the organisation. FORBIDDEN: the API key lacks the required scope.",
     content: errorContent,
   };
+  for (const path of IDEMPOTENT_CREATE_PATHS) {
+    const operation = (
+      spec.paths as Record<string, { post?: { parameters?: object[] } }>
+    )[path]?.post;
+    if (!operation) continue;
+    operation.parameters = [
+      ...(operation.parameters ?? []),
+      IDEMPOTENCY_KEY_PARAMETER,
+    ];
+  }
+
   return spec;
 }

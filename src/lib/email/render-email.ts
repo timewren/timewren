@@ -1,4 +1,4 @@
-import { render, type toPlainText } from "@react-email/render";
+import { render, toPlainText } from "@react-email/render";
 import type { ReactElement } from "react";
 
 type HtmlToTextOptions = NonNullable<Parameters<typeof toPlainText>[1]>;
@@ -28,6 +28,11 @@ const htmlToTextOptions: HtmlToTextOptions = {
     { selector: "td.tt-kv-value", format: "inline" },
   ],
 };
+
+/** Tekstversionen af en færdig HTML-mail, med samme regler som renderEmail. */
+export function htmlToMailText(html: string): string {
+  return toPlainText(html, htmlToTextOptions);
+}
 
 /**
  * Renderer en mail til både HTML og en læsbar tekstversion. Send begge til

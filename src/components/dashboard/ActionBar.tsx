@@ -1,6 +1,6 @@
 "use client";
 
-import { AlertTriangle, Clock, CreditCard, FileText } from "lucide-react";
+import { AlertTriangle, Clock, FileText } from "lucide-react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { useMemo } from "react";
@@ -56,32 +56,21 @@ export function ActionBar() {
       });
     }
 
-    // 2. Low balance klippekort
-    if (prepaidPackages) {
-      const lowBalance = prepaidPackages.filter((pkg) => {
-        const remaining = Number.parseFloat(String(pkg.remainingHours));
-        const total = Number.parseFloat(String(pkg.totalHours));
-        return isPrepaidBalanceLow(remaining, total);
-      });
-      if (lowBalance.length > 0) {
-        items.push({
-          id: "low-balance",
-          title: t("lowBalance", { count: lowBalance.length }),
-          subtitle: t("lowBalanceSub"),
-          color: "#f59e0b",
-          icon: CreditCard,
-          href: "/dashboard/klippekort",
-        });
-      }
-    }
-
-    // 3. Expiring klippekort (within 14 days)
+    // 2. Klippekort, der udløber om 8-14 dage. De sidste 7 dage og kort med
+    // lav saldo (også deres udløb) står i KlippekortAlerts øverst på siden.
     if (prepaidPackages) {
       const now = new Date();
-      // Udløbsdagen tæller med (kortet gælder hele dagen, #736)
       const expiring = prepaidPackages.filter((pkg) => {
         const days = prepaidDaysUntilExpiry(pkg.expiryDate, now);
-        return days !== null && days >= 0 && days <= 14;
+        return (
+          days !== null &&
+          days > 7 &&
+          days <= 14 &&
+          !isPrepaidBalanceLow(
+            parseFloat(pkg.remainingHours || "0"),
+            parseFloat(pkg.totalHours || "0"),
+          )
+        );
       });
       if (expiring.length > 0) {
         items.push({
@@ -95,7 +84,7 @@ export function ActionBar() {
       }
     }
 
-    // 4. Unbilled time
+    // 3. Unbilled time
     if (clientsWithStats) {
       const totalUnbilled = clientsWithStats.reduce(
         (sum, client) => sum + (client.stats.unbilledAmount ?? 0),

@@ -1,6 +1,7 @@
 import { and, eq, inArray, lte, sql } from "drizzle-orm";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import * as schema from "@/lib/db/schema";
+import { round2 } from "@/lib/math/round";
 import { getEarnedOvertimeByUser } from "./flex";
 import { type BalanceProjection, projectVacationBalance } from "./vacation";
 
@@ -52,8 +53,6 @@ export type AggregateInput = {
   /** Org'en bruger overtid (ugetærskel sat) eller nogen har saldo */
   overtimeEnabled: boolean;
 };
-
-const round2 = (n: number) => Math.round(n * 100) / 100;
 
 function toPool(p: BalanceProjection["vacation"]): PoolBalance {
   return {

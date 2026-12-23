@@ -249,17 +249,29 @@ describe("TimeWren-prissiden: knap pr. plan, prøve og FAQ (#1294)", () => {
     expect(da).toContain("14 dage gratis på Selvstændig, Team og Virksomhed.");
   });
 
-  it("FAQ: prøve, opsigelse, moms og flytning, også som FAQPage-JSON-LD", async () => {
+  it("FAQ: hele selvbetjeningen fra prøve til sletning, også som FAQPage-JSON-LD", async () => {
     const html = await renderPricing("en");
     const visible = visibleFaq(html);
     expect(visible.map(([q]) => q)).toEqual([
       "Do I have to pay right away?",
-      "How do I cancel?",
+      "What happens when the trial ends?",
+      "How do I pay?",
+      "Can the invoice show my company name, address and VAT number?",
       "Do the prices include VAT?",
+      "Can I change plan or the number of users?",
+      "How do I cancel?",
+      "How do I get my data out?",
+      "How do I delete my account or organisation?",
       "Can I move between self-hosted and Cloud?",
     ]);
     expect(visible[0][1]).toContain("start with 14 days free");
-    expect(visible[2][1]).toContain("VAT number");
+    expect(visible[1][1]).toContain("nothing is deleted");
+    expect(visible[4][1]).toContain("VAT number");
+    expect(visible[6][1]).toContain("Renew the plan");
+    expect(visible[7][1]).toContain("Import and export");
+    expect(visible[8][1]).toContain("Delete organisation");
+    // Selvbetjening: ingen svar beder kunden skrive til os.
+    for (const [, a] of visible) expect(a).not.toMatch(/contact us|email us/i);
     const schema = faqSchema(html);
     expect(schema?.["@type"]).toBe("FAQPage");
     // JSON-LD og den synlige FAQ er de samme spørgsmål og svar.
@@ -271,9 +283,35 @@ describe("TimeWren-prissiden: knap pr. plan, prøve og FAQ (#1294)", () => {
   it.each(["da", "de", "es"])("%s: FAQ og JSON-LD på sproget", async (l) => {
     const html = await renderPricing(l);
     const schema = faqSchema(html);
-    expect(schema?.mainEntity).toHaveLength(4);
+    expect(schema?.mainEntity).toHaveLength(10);
     expect(schema?.mainEntity[0].acceptedAnswer.text).toContain("14");
     expect(schema?.mainEntity[0].name).not.toBe("Do I have to pay right away?");
+  });
+});
+
+describe("TimeWren-prissiden: Cloud først (20/12-2026)", () => {
+  it("Cloud-kortet og dets signup står før selvhosting; sammenligningen viser Cloud først", async () => {
+    const html = await renderPricing("en");
+    const cloud = html.indexOf('id="plan-cloud"');
+    const self = html.indexOf('id="plan-self"');
+    expect(cloud).toBeGreaterThan(-1);
+    expect(self).toBeGreaterThan(cloud);
+    // Header-CTA'en (alle sider) er Cloud-signup; GitHub-linket bliver.
+    expect(html).toContain(
+      '<a class="nav-cta" href="https://timewren.com/register" data-signup-location="header">Start free trial</a>',
+    );
+    expect(html).toContain('href="https://github.com/timewren/timewren"');
+    expect(html).toMatch(
+      /<a class="btn" href="https:\/\/timewren\.com\/register" data-signup-location="pricing_cloud">Start free trial<\/a>/,
+    );
+    const versus = html.slice(html.indexOf('id="versus-title"'));
+    expect(versus).toContain("Cloud or self-hosted");
+    expect(versus.indexOf(">TimeWren Cloud</th>")).toBeLessThan(
+      versus.indexOf(">Self-hosted</th>"),
+    );
+    expect(versus).toMatch(
+      /<th scope="row">Price<\/th><td>Free plan, or a paid plan from €4 a month<\/td><td>Free, forever<\/td>/,
+    );
   });
 });
 
@@ -313,7 +351,7 @@ describe("TimeWren-prissiden: årspriser (#1295)", () => {
     expect(planLinks(html, "free")).toEqual(["https://timewren.com/register"]);
     const yearlyQ = visibleFaq(html).find(([q]) => q === "Can I pay yearly?");
     expect(yearlyQ?.[1]).toContain("the same as 10 months");
-    expect(faqSchema(html)?.mainEntity).toHaveLength(5);
+    expect(faqSchema(html)?.mainEntity).toHaveLength(11);
   });
 
   // Unit-only CI images do not always include a browser.

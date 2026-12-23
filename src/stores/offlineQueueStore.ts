@@ -1,19 +1,24 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
+import { ItemStorage } from "@/lib/offline/item-storage";
 import {
   type CreateEntryInput,
+  discardUnsendable,
   enqueueOp,
   isNetworkError,
   pendingCount,
   type QueueItem,
   type QueueOp,
   resetForRetry,
+  retryNow,
   type TimerStartPayload,
+  type TimerStatePayload,
 } from "@/lib/offline/queue";
 
 /**
- * Persistent offline-kø (#703). Samme persist-mønster som timerStore —
- * localStorage, så køen overlever reload og lukket fane. Logikken bor i
+ * Persistent offline-kø (#703) i localStorage, så køen overlever reload og
+ * lukket fane. Elementerne ligger under hver sin nøgle (lib/offline/
+ * item-storage), resten som zustand `persist`. Logikken bor i
  * `@/lib/offline/queue` (ren og testet); her er kun tilstand.
  */
 interface OfflineQueueState {
@@ -43,9 +48,13 @@ interface OfflineQueueState {
   /** Runtime: sidste vellykkede dræning (epoch-ms). */
   lastSyncedAt: number | null;
 
+  /** Læs køen igen: en anden fane kan have ændret den. */
+  reloadItems: () => void;
   enqueue: (op: QueueOp) => void;
   setItems: (items: QueueItem[]) => void;
   retryAll: () => void;
+  /** Forbindelsen eller login er tilbage: prøv straks. */
+  retryNow: () => void;
   discardFailed: () => void;
   adoptOwner: (userId: string) => void;
   setCurrentOrg: (orgId: string | null) => void;
@@ -58,6 +67,20 @@ interface OfflineQueueState {
 }
 
 export const OFFLINE_QUEUE_STORAGE_KEY = "timetrack-offline-queue";
+
+const itemStorage = new ItemStorage(OFFLINE_QUEUE_STORAGE_KEY, () => {
+  try {
+    return typeof localStorage === "undefined" ? null : localStorage;
+  } catch {
+    return null;
+  }
+});
+/** Is this change a read from storage? Then it is not written back. */
+let reading = false;
+
+export function isQueueItemKey(key: string | null): boolean {
+  return itemStorage.ownsKey(key);
+}
 
 function initialOnline(): boolean {
   return typeof navigator === "undefined" ? true : navigator.onLine !== false;
@@ -76,7 +99,18 @@ export const useOfflineQueueStore = create<OfflineQueueState>()(
       inFlightOpId: null,
       lastSyncedAt: null,
 
-      enqueue: (op) =>
+      reloadItems: () => {
+        const items = itemStorage.read(get().items);
+        if (items === get().items) return;
+        reading = true;
+        try {
+          set({ items });
+        } finally {
+          reading = false;
+        }
+      },
+      enqueue: (op) => {
+        get().reloadItems();
         set({
           items: enqueueOp(
             get().items,
@@ -85,20 +119,36 @@ export const useOfflineQueueStore = create<OfflineQueueState>()(
             get().inFlightOpId,
             get().currentOrgId,
           ),
-        }),
+        });
+      },
       setItems: (items) => set({ items }),
-      retryAll: () =>
+      retryAll: () => {
+        get().reloadItems();
         set({
-          items: get().items.map((i) => (i.failed ? resetForRetry(i) : i)),
-        }),
-      discardFailed: () => set({ items: get().items.filter((i) => !i.failed) }),
+          items: retryNow(get().items).map((i) =>
+            i.failed ? resetForRetry(i) : i,
+          ),
+        });
+      },
+      retryNow: () => {
+        get().reloadItems();
+        const { items } = get();
+        const next = retryNow(items);
+        if (next.some((i, n) => i !== items[n])) set({ items: next });
+      },
+      discardFailed: () => {
+        get().reloadItems();
+        set({ items: discardUnsendable(get().items, Date.now()) });
+      },
       // En anden KENDT ejer tømmer køen; første login overtager den.
-      adoptOwner: (userId) =>
+      adoptOwner: (userId) => {
+        get().reloadItems();
         set((s) =>
           s.ownerUserId && s.ownerUserId !== userId
             ? { ownerUserId: userId, items: [], establishedSessionStart: null }
             : { ownerUserId: userId },
-        ),
+        );
+      },
       setCurrentOrg: (currentOrgId) => set({ currentOrgId }),
       setKnownServerVersion: (knownServerVersion) =>
         set({ knownServerVersion }),
@@ -112,15 +162,36 @@ export const useOfflineQueueStore = create<OfflineQueueState>()(
     {
       name: OFFLINE_QUEUE_STORAGE_KEY,
       partialize: (s) => ({
-        items: s.items,
         ownerUserId: s.ownerUserId,
         knownServerVersion: s.knownServerVersion,
         establishedSessionStart: s.establishedSessionStart,
         currentOrgId: s.currentOrgId,
       }),
+      // Before the items had their own keys they were part of this state
+      merge: (persisted, current) => {
+        const { items: legacy, ...rest } = (persisted ??
+          {}) as Partial<OfflineQueueState>;
+        let items = itemStorage.read(current.items);
+        const seen = new Set(items.map((i) => i.opId));
+        const moving = itemStorage
+          .takeLegacy(legacy ?? [])
+          .filter((i) => !seen.has(i.opId));
+        if (moving.length > 0) {
+          items = [...moving, ...items];
+          itemStorage.write(items);
+          itemStorage.markMoved(moving);
+        }
+        return { ...current, ...rest, items };
+      },
     },
   ),
 );
+
+useOfflineQueueStore.subscribe((state, previous) => {
+  if (!reading && state.items !== previous.items) {
+    itemStorage.write(state.items);
+  }
+});
 
 /** Ny idempotensnøgle pr. operation. */
 export function newOpId(): string {
@@ -133,6 +204,7 @@ export function newOpId(): string {
  * (et stop online før en køet start ville ramme en række, serveren ikke har).
  */
 export function shouldQueueTimerWrites(): boolean {
+  useOfflineQueueStore.getState().reloadItems();
   const s = useOfflineQueueStore.getState();
   const offline =
     typeof navigator !== "undefined" && navigator.onLine === false;
@@ -154,6 +226,46 @@ export function enqueueOfflineStart(
   const s = useOfflineQueueStore.getState();
   if (s.establishedSessionStart === payload.sessionStartTime) return;
   s.enqueue({ kind: "timer.start", opId: opId ?? newOpId(), payload });
+}
+
+/** Pause eller genoptagelse uden net: serveren får den, når nettet er tilbage. */
+export function enqueueOfflineState(op: {
+  sessionId: string | null;
+  serverStartTime: number | null;
+  /** Et online-claim med denne version fik intet svar og kan være landet. */
+  lostClaimVersion?: number;
+  payload: TimerStatePayload;
+}): void {
+  const s = useOfflineQueueStore.getState();
+  s.enqueue({
+    kind: "timer.state",
+    opId: newOpId(),
+    knownVersion: s.knownServerVersion,
+    ...op,
+  });
+}
+
+/** Venter en pause eller genoptagelse af sessionen på at blive sendt? */
+export function hasQueuedState(sessionStartTime: number | null): boolean {
+  return useOfflineQueueStore
+    .getState()
+    .items.some(
+      (i) =>
+        i.kind === "timer.state" &&
+        !i.failed &&
+        i.payload.sessionStartTime === sessionStartTime,
+    );
+}
+
+/** Timeren er nulstillet: dens ventende pause skal ikke sendes. */
+export function dropQueuedState(sessionId: string): void {
+  const queue = useOfflineQueueStore.getState();
+  queue.reloadItems();
+  const { items } = useOfflineQueueStore.getState();
+  const remaining = items.filter(
+    (i) => i.kind !== "timer.state" || i.sessionId !== sessionId,
+  );
+  if (remaining.length !== items.length) queue.setItems(remaining);
 }
 
 // Markeringen skal kunne ses af en anden fane midt i en dræning uden
@@ -184,7 +296,6 @@ export function cancelOfflineStart(opId: string): Promise<void> | undefined {
     }
     // Samme lås som drain: en anden fanes inFlightOpId er ikke delt.
     return navigator.locks.request(OFFLINE_QUEUE_STORAGE_KEY, async () => {
-      await useOfflineQueueStore.persist.rehydrate();
       await removeOfflineStart(opId);
       localStorage.removeItem(cancellationKey(opId));
     });
@@ -193,6 +304,7 @@ export function cancelOfflineStart(opId: string): Promise<void> | undefined {
 }
 
 function removeQueuedStart(opId: string): void {
+  useOfflineQueueStore.getState().reloadItems();
   const queue = useOfflineQueueStore.getState();
   const remaining = queue.items.filter(
     (item) => item.kind !== "timer.start" || item.opId !== opId,
@@ -222,6 +334,8 @@ export function enqueueOfflineStop(args: {
   startTime: number | null;
   /** Den stoppede sessions id (#1333) — claim/confirm lander kun på den. */
   sessionId: string | null;
+  /** Et online-claim med denne version fik intet svar og kan være landet. */
+  lostClaimVersion?: number;
   entry: CreateEntryInput;
 }): void {
   const s = useOfflineQueueStore.getState();
@@ -239,6 +353,9 @@ export function enqueueOfflineStop(args: {
       !!args.sessionId ||
       (args.sessionStartTime !== null &&
         s.establishedSessionStart === args.sessionStartTime),
+    ...(args.lostClaimVersion !== undefined
+      ? { claiming: true, lostClaimVersion: args.lostClaimVersion }
+      : {}),
     entry: args.entry,
   });
 }

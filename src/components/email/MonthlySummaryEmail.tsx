@@ -34,6 +34,8 @@ interface PrepaidStats {
 }
 
 interface MonthlySummaryEmailProps {
+  /** Synligt afmeldingslink; sættes sammen med List-Unsubscribe-headeren. */
+  unsubscribeUrl?: string;
   userName: string;
   monthName: string;
   year: number;
@@ -103,6 +105,7 @@ const tdNum = {
 };
 
 export function MonthlySummaryEmail({
+  unsubscribeUrl,
   mailBrand,
   userName,
   monthName,
@@ -128,6 +131,7 @@ export function MonthlySummaryEmail({
 
   return (
     <EmailShell
+      unsubscribeUrl={unsubscribeUrl}
       mailBrand={mailBrand}
       locale={locale}
       preview={t("monthly.preview", {

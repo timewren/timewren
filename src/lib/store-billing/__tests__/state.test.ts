@@ -59,8 +59,15 @@ describe("produktkatalog (kontrakten)", () => {
     expect(storeManageUrl("apple")).toBe(
       "https://apps.apple.com/account/subscriptions",
     );
-    expect(storeManageUrl("google", "solo")).toBe(
+    expect(storeManageUrl("google", "solo", "dk.timetrack.app")).toBe(
       "https://play.google.com/store/account/subscriptions?package=dk.timetrack.app&sku=solo",
+    );
+    expect(storeManageUrl("google", "solo", "dk.mahoje.timetrack")).toBe(
+      "https://play.google.com/store/account/subscriptions?package=dk.mahoje.timetrack&sku=solo",
+    );
+    // Ukendt app (rækker fra før #1435, RevenueCat): samlet liste, intet gæt.
+    expect(storeManageUrl("google", "solo", null)).toBe(
+      "https://play.google.com/store/account/subscriptions",
     );
   });
 });

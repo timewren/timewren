@@ -11,12 +11,14 @@ import {
   Users,
 } from "lucide-react";
 import Link from "next/link";
+import { useLocale, useTranslations } from "next-intl";
+import { toIntlLocale } from "@/i18n/format-locale";
 import { trpc } from "@/providers/trpc-provider";
 import { BannedDomains } from "./BannedDomains";
 
-function formatDateTime(date: Date | string | null): string {
+function formatDateTime(date: Date | string | null, locale: string): string {
   if (!date) return "—";
-  return new Date(date).toLocaleString("da-DK", {
+  return new Date(date).toLocaleString(locale, {
     day: "2-digit",
     month: "short",
     hour: "2-digit",
@@ -24,8 +26,8 @@ function formatDateTime(date: Date | string | null): string {
   });
 }
 
-function parseUserAgent(ua: string | null): string {
-  if (!ua) return "Ukendt";
+function parseUserAgent(ua: string | null, unknown: string): string {
+  if (!ua) return unknown;
   if (/iPhone|iPad|iPod/.test(ua)) return "iOS";
   if (/Android/.test(ua)) return "Android";
   if (/Macintosh/.test(ua)) return "macOS";
@@ -99,6 +101,8 @@ function Section({
 }
 
 export function SecurityView() {
+  const t = useTranslations("adminSecurity");
+  const locale = toIntlLocale(useLocale());
   const { data, isLoading } = trpc.admin.security.getOverview.useQuery({
     daysBack: 14,
   });
@@ -124,43 +128,43 @@ export function SecurityView() {
           {/* Summary stats */}
           <div className="grid gap-3 sm:grid-cols-4 lg:grid-cols-7">
             <Stat
-              label="Logins (14d)"
+              label={t("stats.logins14d")}
               value={data.summary.totalSessions}
               icon={LogIn}
               color="blue"
             />
             <Stat
-              label="Aktive sessions"
+              label={t("stats.activeSessions")}
               value={data.summary.activeSessions}
               icon={LogIn}
               color="green"
             />
             <Stat
-              label="Unikke brugere"
+              label={t("stats.uniqueUsers")}
               value={data.summary.uniqueLoginUsers}
               icon={Users}
               color="blue"
             />
             <Stat
-              label="Impersonation"
+              label={t("stats.impersonation")}
               value={data.summary.impersonationCount}
               icon={ShieldAlert}
               color="amber"
             />
             <Stat
-              label="Flagget"
+              label={t("stats.flagged")}
               value={data.summary.flaggedUsers}
               icon={Flag}
               color="amber"
             />
             <Stat
-              label="Banned"
+              label={t("stats.banned")}
               value={data.summary.bannedUsers}
               icon={Ban}
               color="red"
             />
             <Stat
-              label="Delte IP'er"
+              label={t("stats.sharedIps")}
               value={data.summary.sharedIpCount}
               icon={Globe}
               color="gray"
@@ -170,7 +174,7 @@ export function SecurityView() {
           {/* Alert if impersonation active */}
           {data.impersonationSessions.length > 0 && (
             <Section
-              title="Aktiv impersonation"
+              title={t("impersonation.title")}
               icon={ShieldAlert}
               count={data.impersonationSessions.length}
             >
@@ -182,7 +186,7 @@ export function SecurityView() {
                   >
                     <div>
                       <p className="font-medium text-gray-900">
-                        Admin → bruger{" "}
+                        {t("impersonation.adminToUser")}{" "}
                         <Link
                           href={`/admin/users/${s.userId}`}
                           className="text-brand-600 hover:underline"
@@ -191,8 +195,9 @@ export function SecurityView() {
                         </Link>
                       </p>
                       <p className="mt-0.5 text-xs text-gray-500">
-                        IP: {s.ipAddress ?? "—"} · {parseUserAgent(s.userAgent)}{" "}
-                        · {formatDateTime(s.createdAt)}
+                        IP: {s.ipAddress ?? "—"} ·{" "}
+                        {parseUserAgent(s.userAgent, t("unknownDevice"))} ·{" "}
+                        {formatDateTime(s.createdAt, locale)}
                       </p>
                     </div>
                   </li>
@@ -203,7 +208,7 @@ export function SecurityView() {
 
           {/* Recent logins */}
           <Section
-            title="Seneste logins"
+            title={t("recentLogins")}
             icon={LogIn}
             count={data.recentLogins.length}
           >
@@ -212,16 +217,16 @@ export function SecurityView() {
                 <thead className="bg-gray-50">
                   <tr>
                     <th className="px-3 py-2 text-left text-xs font-medium text-gray-500">
-                      Tidspunkt
+                      {t("columns.time")}
                     </th>
                     <th className="px-3 py-2 text-left text-xs font-medium text-gray-500">
-                      Bruger
+                      {t("columns.user")}
                     </th>
                     <th className="px-3 py-2 text-left text-xs font-medium text-gray-500">
-                      IP
+                      {t("columns.ip")}
                     </th>
                     <th className="px-3 py-2 text-left text-xs font-medium text-gray-500">
-                      Enhed
+                      {t("columns.device")}
                     </th>
                   </tr>
                 </thead>
@@ -229,7 +234,7 @@ export function SecurityView() {
                   {data.recentLogins.slice(0, 20).map((s) => (
                     <tr key={s.id}>
                       <td className="whitespace-nowrap px-3 py-2 text-gray-600">
-                        {formatDateTime(s.createdAt)}
+                        {formatDateTime(s.createdAt, locale)}
                       </td>
                       <td className="whitespace-nowrap px-3 py-2">
                         <Link
@@ -248,7 +253,7 @@ export function SecurityView() {
                         {s.ipAddress ?? "—"}
                       </td>
                       <td className="whitespace-nowrap px-3 py-2 text-gray-600">
-                        {parseUserAgent(s.userAgent)}
+                        {parseUserAgent(s.userAgent, t("unknownDevice"))}
                       </td>
                     </tr>
                   ))}
@@ -258,19 +263,19 @@ export function SecurityView() {
           </Section>
 
           {/* Top IPs */}
-          <Section title="Top IP-adresser" icon={Globe}>
+          <Section title={t("topIps")} icon={Globe}>
             <div className="overflow-hidden rounded-lg border border-gray-100">
               <table className="min-w-full divide-y divide-gray-100 text-sm">
                 <thead className="bg-gray-50">
                   <tr>
                     <th className="px-3 py-2 text-left text-xs font-medium text-gray-500">
-                      IP
+                      {t("columns.ip")}
                     </th>
                     <th className="px-3 py-2 text-right text-xs font-medium text-gray-500">
-                      Logins
+                      {t("columns.logins")}
                     </th>
                     <th className="px-3 py-2 text-right text-xs font-medium text-gray-500">
-                      Unikke brugere
+                      {t("columns.uniqueUsers")}
                     </th>
                   </tr>
                 </thead>
@@ -289,7 +294,7 @@ export function SecurityView() {
                         {Number(ip.uniqueUsers) > 1 && (
                           <span className="ml-2 inline-flex items-center gap-0.5 rounded-full bg-amber-100 px-1.5 py-0.5 text-xs font-medium text-amber-800">
                             <AlertTriangle className="h-3 w-3" />
-                            delt
+                            {t("shared")}
                           </span>
                         )}
                       </td>
@@ -308,7 +313,7 @@ export function SecurityView() {
 
           {/* Audit trail */}
           <Section
-            title="Sikkerheds-audit trail"
+            title={t("audit.title")}
             icon={ShieldCheck}
             count={auditTrail?.length ?? 0}
           >
@@ -321,14 +326,14 @@ export function SecurityView() {
                   >
                     <div className="min-w-0 flex-1">
                       <p className="font-medium text-gray-900">
-                        {log.adminName || log.adminEmail || "Admin"} ·{" "}
+                        {log.adminName || log.adminEmail || t("audit.admin")} ·{" "}
                         <span className="font-mono text-xs text-gray-600">
                           {log.action}
                         </span>
                       </p>
                       {log.targetUserId && (
                         <p className="mt-0.5 text-xs text-gray-500">
-                          Target:{" "}
+                          {t("audit.target")}{" "}
                           <Link
                             href={`/admin/users/${log.targetUserId}`}
                             className="text-brand-600 hover:underline"
@@ -339,15 +344,13 @@ export function SecurityView() {
                       )}
                     </div>
                     <span className="shrink-0 text-xs text-gray-500">
-                      {formatDateTime(log.createdAt)}
+                      {formatDateTime(log.createdAt, locale)}
                     </span>
                   </li>
                 ))}
               </ul>
             ) : (
-              <p className="text-sm text-gray-500">
-                Ingen sikkerhedshandlinger i perioden
-              </p>
+              <p className="text-sm text-gray-500">{t("audit.empty")}</p>
             )}
           </Section>
         </>

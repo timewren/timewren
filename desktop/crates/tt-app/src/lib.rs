@@ -20,6 +20,8 @@ pub mod diagnose;
 pub mod engine;
 // screens-b: PDF, CSV og kroner uden GPUI.
 pub mod export;
+// Hvor eksporten gemmes: Overførsler eller brugerens valg (App Store-udgaven).
+pub mod gem;
 // D21: genvejsregler (AltGr, konflikter) uden GPUI.
 pub mod genveje;
 pub mod hotkeys;
@@ -29,6 +31,8 @@ pub mod i18n;
 pub mod mas;
 // App Store-udgaven: erhvervslicensen som in-app-køb (StoreKit).
 pub mod store;
+// Login og konto i ASWebAuthenticationSession (App Store-udgaven).
+pub mod web_session;
 // D21: idle-spørgsmål.
 pub mod idle;
 // kalender: kalenderkilder, møder og notifikationernes knapper.

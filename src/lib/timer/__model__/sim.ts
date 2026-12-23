@@ -99,6 +99,8 @@ class SimClient {
    * (timerStore.startOpId, persisteret)
    */
   startOpId: string | null = null;
+  /** web: id på fanens seneste stop-claim (#1340) */
+  stopId?: string;
   pending?: PendingSave;
   /**
    * web: observatør (useTimerSync.observerRef) — fanens keep-alive tabte til
@@ -125,7 +127,12 @@ class SimClient {
   webQueue: Record<string, unknown>[] = [];
   /** extensionens write-ahead-kø: et ubekræftet confirmStop afspilles */
   extQueue: Array<
-    | { type: "confirm"; version: number; sessionId?: string }
+    | {
+        type: "confirm";
+        version: number;
+        sessionId?: string;
+        stopId?: string;
+      }
     | {
         type: "create";
         payload: Record<string, unknown>;
@@ -1069,6 +1076,7 @@ export class Sim {
       reason?: string;
       version?: number;
       sessionId?: string | null;
+      stopId?: string;
       session?: { projectId: string | null; clientId: string | null };
     };
     if (r.version !== undefined) c.knownVersion = r.version;
@@ -1082,6 +1090,7 @@ export class Sim {
       await this.reconcile(c);
       return;
     }
+    c.stopId = r.stopId;
     // #785: gem-dialogen bygger på sessionens øjebliksbillede fra claimet
     if (r.sessionId) {
       c.sessionId = r.sessionId;
@@ -1143,6 +1152,7 @@ export class Sim {
               endTime: new Date(p.endMs).toISOString(),
               fromTimer: true,
               timerSessionId: c.sessionId ?? undefined,
+              stopId: c.stopId,
             },
           }),
         () => this.noteSaved(p),
@@ -1170,6 +1180,7 @@ export class Sim {
             prepaidPackageId: t.prepaidPackageId ?? undefined,
             clientEntryId: key,
             timerSessionId: c.sessionId ?? undefined,
+            stopId: c.stopId,
           }),
         () => this.noteSaved(p),
       );
@@ -1206,6 +1217,7 @@ export class Sim {
             version,
             source: "web",
             sessionId: c.sessionId ?? undefined,
+            stopId: c.stopId,
           }),
       );
       if (res === LOST || res instanceof TRPCError) return;
@@ -1233,6 +1245,7 @@ export class Sim {
         version: c.knownVersion,
         source: "web",
         sessionId: c.sessionId ?? undefined,
+        stopId: c.stopId,
       }),
     );
     c.pending = undefined;
@@ -1259,6 +1272,7 @@ export class Sim {
           version: c.knownVersion,
           source: "web",
           sessionId: c.sessionId ?? undefined,
+          stopId: c.stopId,
         }),
       );
       c.pending = undefined;
@@ -1313,6 +1327,7 @@ export class Sim {
           version: item.version,
           source: "extension",
           sessionId: item.sessionId,
+          stopId: item.stopId,
         }),
       );
     }
@@ -1519,6 +1534,7 @@ export class Sim {
       reason?: string;
       version?: number;
       sessionId?: string | null;
+      stopId?: string;
       session?: { projectId: string | null; clientId: string | null };
     };
     if (r.version !== undefined) c.knownVersion = r.version;
@@ -1529,6 +1545,7 @@ export class Sim {
       return;
     }
     const sessionId = aware ? (r.sessionId ?? ownSession) : undefined;
+    const stopId = aware ? r.stopId : undefined;
     // 2.6.0 (#785): posten gemmes på sessionens øjebliksbillede fra claimet
     const snapKey =
       aware && r.session
@@ -1551,12 +1568,18 @@ export class Sim {
       clientEntryId: randomUUID(),
       prepaidPackageId: tg?.prepaidPackageId ?? null,
       ...(sessionId ? { timerSessionId: sessionId } : {}),
+      ...(stopId ? { stopId } : {}),
     };
     if (closed) {
       // Write-ahead: gem + bekræft ligger i køen FØR netværkskaldet; popup'en
       // lukkes, og baggrunden afspiller dem senere med samme clientEntryId.
       c.extQueue.push({ type: "create", payload, serverStarts });
-      c.extQueue.push({ type: "confirm", version: c.knownVersion, sessionId });
+      c.extQueue.push({
+        type: "confirm",
+        version: c.knownVersion,
+        sessionId,
+        stopId,
+      });
       this.log(`${c.spec.id} popup lukket efter claim — gem ligger i køen`);
       return;
     }
@@ -1574,6 +1597,7 @@ export class Sim {
           type: "confirm",
           version: c.knownVersion,
           sessionId,
+          stopId,
         });
         c.local = { ...IDLE };
         c.sessionId = null;
@@ -1598,6 +1622,7 @@ export class Sim {
             version: c.knownVersion,
             source: "extension",
             sessionId,
+            stopId,
           }),
         );
         if (
@@ -1627,10 +1652,11 @@ export class Sim {
             version,
             source: "extension",
             sessionId,
+            stopId,
           }),
       );
       if (res === LOST) {
-        c.extQueue.push({ type: "confirm", version, sessionId });
+        c.extQueue.push({ type: "confirm", version, sessionId, stopId });
         break;
       }
       if (res instanceof TRPCError) break;

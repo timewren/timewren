@@ -3,6 +3,7 @@ import { type NextRequest, NextResponse } from "next/server";
 import sharp from "sharp";
 import { tr } from "@/i18n/server-text";
 import { auth } from "@/lib/auth";
+import { refuseForeignOrigin } from "@/lib/auth/request-origin";
 import { getPublicUrl, prefixKey, S3_BUCKET, s3 } from "@/lib/s3";
 import { isStorageConfigured } from "@/lib/storage/config";
 import {
@@ -25,6 +26,9 @@ const FOLDER_MAX_SIZES: Record<string, { width: number; height: number }> = {
 };
 
 export async function POST(request: NextRequest) {
+  const refused = await refuseForeignOrigin(request);
+  if (refused) return refused;
+
   const session = await auth.api.getSession({ headers: request.headers });
   if (!session?.user?.id) {
     return NextResponse.json(

@@ -4,12 +4,17 @@ import {
   type CreateEntryInput,
   classifyError,
   clipEntry,
+  discardUnsendable,
   enqueueOp,
+  gotNoServerReply,
   isNetworkError,
+  isStuck,
   nextRunnable,
   type QueueItem,
   type QueueOp,
   queueStatus,
+  retryNow,
+  type TimerStatePayload,
 } from "../queue";
 import {
   drainQueue,
@@ -61,6 +66,10 @@ class FakeServer {
   /** Sessionen claim/confirm blev sendt for (#1333). */
   claimSessionIds: (string | undefined)[] = [];
   confirmSessionIds: (string | undefined)[] = [];
+  confirmStopIds: (string | undefined)[] = [];
+  /** Id, serveren udsteder til næste claim (#1340); null: ældre server. */
+  nextStopId: string | null = null;
+  stopId: string | null = null;
   /** Metoder hvis NÆSTE kald skal lykkes på serveren men miste svaret. */
   loseResponse = new Set<keyof ReplayApi>();
   /** Metoder hvis næste kald fejler før serveren nås. */
@@ -70,6 +79,8 @@ class FakeServer {
    * post (sessionen er stoppet og gemt et andet sted).
    */
   staleStart = false;
+  /** Pauset, ugemt tid på serveren: en ny start afvises (refusePaused). */
+  pausedSession = false;
   /** Id, serveren udsteder til næste nye start (null: ingen sessioner). */
   nextSessionId: string | null = null;
   /** Sker på serveren lige før næste createEntry (en anden klient). */
@@ -127,6 +138,21 @@ class FakeServer {
 
   api: ReplayApi = {
     syncStart: this.wrap("syncStart", async (p) => {
+      if (this.pausedSession) {
+        return {
+          success: false,
+          reason: "paused_session",
+          version: this.row.version,
+          paused: {
+            sessionId: SESSION_B,
+            seconds: 7_200,
+            projectId: null,
+            clientId: null,
+            taskId: null,
+            description: "Pauset",
+          },
+        };
+      }
       if (this.staleStart && !this.row.isRunning) {
         return {
           success: false,
@@ -169,6 +195,21 @@ class FakeServer {
         version: this.row.version,
         sessionId: this.row.sessionId,
       };
+    }),
+    syncState: this.wrap("syncState", async (p) => {
+      if (this.row.sessionId !== p.sessionId)
+        return { success: false, reason: "session_mismatch" };
+      if (p.isAdoption && !this.row.isRunning)
+        return { success: false, reason: "adoption_stale" };
+      this.row = {
+        ...this.row,
+        isRunning: p.isRunning,
+        startTime: p.startTime,
+        elapsedSeconds: p.elapsedSeconds,
+        baseSeconds: p.baseSeconds,
+        version: this.row.version + 1,
+      };
+      return { success: true, version: this.row.version };
     }),
     getTimerState: this.wrap(
       "getTimerState",
@@ -216,33 +257,63 @@ class FakeServer {
           intentFrom: "web",
           version: this.row.version + 1,
         };
+        this.stopId = this.nextStopId;
+        return {
+          success: true,
+          version: this.row.version,
+          stopId: this.stopId ?? undefined,
+        };
+      },
+    ),
+    confirmStop: this.wrap(
+      "confirmStop",
+      async (version, sessionId, stopId) => {
+        this.confirmSessionIds.push(sessionId);
+        this.confirmStopIds.push(stopId);
+        if (sessionId !== undefined && this.row.sessionId !== sessionId) {
+          return { success: false, reason: "session_mismatch" };
+        }
+        if (this.row.intent !== "stopping") {
+          return { success: false, reason: "not_stopping" };
+        }
+        if (stopId !== undefined && this.stopId !== stopId) {
+          return { success: false, reason: "stop_mismatch" };
+        }
+        if (stopId === undefined && this.row.version !== version) {
+          return {
+            success: false,
+            reason: "version_mismatch",
+            version: this.row.version,
+          };
+        }
+        this.row = {
+          ...this.row,
+          isRunning: false,
+          startTime: null,
+          elapsedSeconds: 0,
+          baseSeconds: 0,
+          intent: null,
+          intentFrom: null,
+          sessionId: null,
+          version: this.row.version + 1,
+        };
         return { success: true, version: this.row.version };
       },
     ),
-    confirmStop: this.wrap("confirmStop", async (version, sessionId) => {
-      this.confirmSessionIds.push(sessionId);
-      if (sessionId !== undefined && this.row.sessionId !== sessionId) {
+    cancelStop: this.wrap("cancelStop", async (_version, sessionId) => {
+      if (this.row.intent !== "stopping" || this.row.intentFrom !== "web") {
+        return { success: false, reason: "not_owned" };
+      }
+      if (this.row.sessionId !== sessionId) {
         return { success: false, reason: "session_mismatch" };
       }
-      if (this.row.intent !== "stopping") {
-        return { success: false, reason: "not_stopping" };
-      }
-      if (this.row.version !== version) {
-        return {
-          success: false,
-          reason: "version_mismatch",
-          version: this.row.version,
-        };
+      if (this.entries.some((e) => e.timerSessionId === sessionId)) {
+        return { success: false, reason: "already_saved" };
       }
       this.row = {
         ...this.row,
-        isRunning: false,
-        startTime: null,
-        elapsedSeconds: 0,
-        baseSeconds: 0,
         intent: null,
         intentFrom: null,
-        sessionId: null,
         version: this.row.version + 1,
       };
       return { success: true, version: this.row.version };
@@ -489,6 +560,54 @@ describe("offline-kø: idempotens", () => {
     expect(store.items).toEqual([]);
   });
 
+  it("et claimet stop med stop-id gøres færdigt uden at læse rækken, også når versionen er flyttet (#1340)", async () => {
+    const STOP = "33333333-3333-4333-8333-333333333333";
+    const server = new FakeServer();
+    server.nextStopId = STOP;
+    server.startElsewhere(T0);
+    const store = new MemoryStore();
+    store.add(
+      stopOp("22222222-2222-4222-8222-222222222222", {
+        knownVersion: server.row.version,
+      }),
+    );
+    server.failBefore.add("createEntry");
+    await drainQueue(store, server.api, () => T0);
+    expect(store.items[0]).toMatchObject({ claimedVersion: 2, stopId: STOP });
+
+    server.row = { ...server.row, version: server.row.version + 5 };
+    server.calls = [];
+    await drainQueue(store, server.api, later);
+    expect(server.calls).toEqual(["createEntry", "confirmStop"]);
+    expect(server.entries).toMatchObject([{ stopId: STOP }]);
+    expect(server.confirmStopIds).toEqual([STOP]);
+    expect(server.row.intent).toBeNull();
+    expect(store.items).toEqual([]);
+  });
+
+  it("et gammelt stop-id bekræfter ikke en anden fanes stop (#1340)", async () => {
+    const server = new FakeServer();
+    server.nextStopId = "33333333-3333-4333-8333-333333333333";
+    server.startElsewhere(T0);
+    const store = new MemoryStore();
+    store.add(
+      stopOp("22222222-2222-4222-8222-222222222222", {
+        knownVersion: server.row.version,
+      }),
+    );
+    server.failBefore.add("createEntry");
+    await drainQueue(store, server.api, () => T0);
+
+    // Claimet er parkeret, og en anden fane har startet og claimet B.
+    server.stopElsewhere();
+    server.startAndClaimElsewhere(T0, "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb");
+    server.stopId = "44444444-4444-4444-8444-444444444444";
+    await drainQueue(store, server.api, later);
+    expect(server.entries).toHaveLength(1);
+    expect(server.row.intent).toBe("stopping");
+    expect(server.row.isRunning).toBe(true);
+  });
+
   it("et claim, hvis svar gik tabt, gøres færdigt — tiden tabes ikke", async () => {
     const server = new FakeServer();
     server.startElsewhere(T0);
@@ -509,6 +628,92 @@ describe("offline-kø: idempotens", () => {
     expect(server.entries).toHaveLength(1);
     expect(server.row.isRunning).toBe(false);
     expect(server.row.intent).toBeNull();
+  });
+
+  // Et online-stop, hvis claim døde på nettet: vi ved ikke, om det landede.
+  describe.each([
+    ["kørende", true],
+    ["pauset", false],
+  ])("online-claimet fik intet svar (%s timer)", (_name, running) => {
+    const setup = () => {
+      const server = new FakeServer();
+      server.startElsewhere(T0, SESSION_A);
+      if (!running) {
+        server.row = {
+          ...server.row,
+          isRunning: false,
+          startTime: null,
+          baseSeconds: 3_600,
+          elapsedSeconds: 3_600,
+        };
+      }
+      const claimVersion = server.row.version;
+      const store = new MemoryStore();
+      const op = stopOp("22222222-2222-4222-8222-222222222222", {
+        knownVersion: claimVersion,
+        sessionId: SESSION_A,
+        // Fanen adopterede timeren: dens starttid er ikke serverens.
+        serverStartTime: running ? T0 - 30 * MIN : null,
+        claiming: true,
+        lostClaimVersion: claimVersion,
+      });
+      return { server, store, op, claimVersion };
+    };
+    const expectOneEntry = (server: FakeServer, store: MemoryStore) => {
+      expect(server.entries).toHaveLength(1);
+      expect(server.row).toMatchObject({ intent: null, isRunning: false });
+      expect(server.row.baseSeconds).toBe(0);
+      expect(store.items).toEqual([]);
+    };
+
+    it("claimet nåede aldrig frem: én post", async () => {
+      const { server, store, op } = setup();
+      store.add(op);
+      const result = await drainQueue(store, server.api, later);
+      expect(result.events).toEqual([]);
+      expectOneEntry(server, store);
+    });
+
+    it("claimet landede, men svaret gik tabt: én post", async () => {
+      const { server, store, op, claimVersion } = setup();
+      await server.api.claimForStop(claimVersion, SESSION_A);
+      store.add(op);
+      const result = await drainQueue(store, server.api, later);
+      expect(result.events).toEqual([]);
+      expectOneEntry(server, store);
+    });
+
+    it("oprydningen har allerede parkeret det som pause: én post", async () => {
+      const { server, store, op, claimVersion } = setup();
+      await server.api.claimForStop(claimVersion, SESSION_A);
+      server.row = {
+        ...server.row,
+        isRunning: false,
+        startTime: null,
+        baseSeconds: 3_600,
+        elapsedSeconds: 3_600,
+        intent: null,
+        intentFrom: null,
+        version: server.row.version + 1,
+      };
+      store.add(op);
+      const result = await drainQueue(store, server.api, later);
+      expect(result.events).toEqual([]);
+      expectOneEntry(server, store);
+    });
+  });
+
+  it("skelner et svar fra serveren fra intet svar", () => {
+    const trpc = (message: string, code?: string) =>
+      Object.assign(new Error(message), {
+        name: "TRPCClientError",
+        data: code ? { code } : undefined,
+      });
+    expect(gotNoServerReply(new TypeError("Failed to fetch"))).toBe(true);
+    // En proxy, der svarer HTML, mens serveren genstarter
+    expect(gotNoServerReply(trpc("Unexpected token '<'"))).toBe(true);
+    expect(gotNoServerReply(trpc("Boom", "INTERNAL_SERVER_ERROR"))).toBe(false);
+    expect(gotNoServerReply(new Error("fejl i vores egen kode"))).toBe(false);
   });
 
   it("en online-start uden nøgle, hvis svar gik tabt, er ingen konflikt", async () => {
@@ -574,6 +779,35 @@ describe("offline-kø: konflikter", () => {
     expect(result.events.map((e) => e.type)).not.toContain("start_conflict");
     expect(result.events[0]).toMatchObject({ type: "stopped_elsewhere" });
     expect(server.entries).toHaveLength(0);
+    expect(store.items).toEqual([]);
+  });
+
+  it("start afvist af en pause på serveren: tiden bliver en post, og pausen røres ikke", async () => {
+    const server = new FakeServer();
+    server.pausedSession = true;
+    const store = new MemoryStore();
+    store.add(startOp("11111111-1111-4111-8111-111111111111"));
+    // Stoppet kom til, mens starten var undervejs, så de smelter ikke sammen.
+    store.inFlight = "11111111-1111-4111-8111-111111111111";
+    store.add(stopOp("22222222-2222-4222-8222-222222222222"));
+    store.inFlight = null;
+    const before = { ...server.row };
+
+    const result = await drainQueue(store, server.api, later);
+
+    expect(result).toMatchObject({ stopped: false, failed: 0 });
+    expect(result.events).toMatchObject([
+      {
+        type: "start_conflict",
+        droppedStops: 0,
+        paused: { sessionId: SESSION_B, seconds: 7_200 },
+      },
+    ]);
+    // Hele tiden er gemt som post; der blev ikke claimet noget.
+    expect(server.entries).toHaveLength(1);
+    expect(server.entries[0].hours).toBe(1);
+    expect(server.calls).toEqual(["syncStart", "createEntry"]);
+    expect(server.row).toEqual(before);
     expect(store.items).toEqual([]);
   });
 
@@ -1074,6 +1308,66 @@ describe("offline-kø: hjælpere", () => {
     expect(permanent.failed).toBe(true);
   });
 
+  const coded = (code: string) =>
+    Object.assign(new Error(code), { data: { code } });
+  const queued = () =>
+    enqueueOp([], { kind: "time.create", opId: "a", entry: entry() }, T0)[0];
+
+  it("keeps retrying a server error, at most every five minutes", () => {
+    let item = queued();
+    let now = T0;
+    for (let i = 0; i < 20; i++) {
+      item = afterFailure(item, coded("INTERNAL_SERVER_ERROR"), now);
+      expect(item.failed).toBe(false);
+      expect(item.nextAttemptAt - now).toBeLessThanOrEqual(5 * MIN);
+      now = item.nextAttemptAt;
+    }
+    expect(nextRunnable([item], now)).toBe(item);
+    // The user can step in once it has failed for an hour
+    expect(isStuck(item, T0 + 59 * MIN)).toBe(false);
+    expect(isStuck(item, T0 + 60 * MIN)).toBe(true);
+  });
+
+  it("asks for a login, and retries at once when it is back", () => {
+    const expired = afterFailure(queued(), coded("UNAUTHORIZED"), T0);
+    expect(expired).toMatchObject({ failed: false, loginRequired: true });
+    const [ready] = retryNow([expired]);
+    expect(nextRunnable([ready], T0)).toBe(ready);
+    const offline = afterFailure(ready, new TypeError("Failed to fetch"), T0);
+    expect(offline.loginRequired).toBe(false);
+  });
+
+  it("sends again what an older version gave up on, but not a rejection", () => {
+    const { firstFailedAt: _, ...old } = {
+      ...queued(),
+      failed: true,
+      attempts: 8,
+      nextAttemptAt: Number.MAX_SAFE_INTEGER,
+    } as QueueItem;
+    const rejected = { ...old, opId: "b", attempts: 1 };
+    const [first, second] = retryNow([old, rejected]);
+    expect(first).toMatchObject({ failed: false, nextAttemptAt: 0 });
+    expect(second).toBe(rejected);
+
+    let item = queued();
+    for (let i = 0; i < 9; i++) item = afterFailure(item, coded("TIMEOUT"), T0);
+    item = afterFailure(item, coded("BAD_REQUEST"), T0);
+    expect(retryNow([item])[0].failed).toBe(true);
+  });
+
+  it("discards what is rejected or stuck, and nothing behind it", () => {
+    let items = enqueueOp([], startOp("start"), T0);
+    items = enqueueOp(items, stopOp("stop"), T0, "start");
+    items = items.map((i) =>
+      i.opId === "start" ? afterFailure(i, coded("TIMEOUT"), T0) : i,
+    );
+    expect(discardUnsendable(items, T0 + MIN)).toEqual(items);
+    // The stop saves its own time once its start is gone
+    expect(discardUnsendable(items, T0 + 61 * MIN)).toEqual([
+      expect.objectContaining({ opId: "stop", serverKnown: false }),
+    ]);
+  });
+
   it("klipper en post til et tidspunkt og afviser tomme", () => {
     expect(clipEntry(entry(), T0, T0 + 30 * MIN)).toMatchObject({
       hours: 0.5,
@@ -1082,22 +1376,28 @@ describe("offline-kø: hjælpere", () => {
     expect(clipEntry(entry(), T0, T0 + 120 * MIN)?.hours).toBe(1);
   });
 
-  it("viser status-chippens tekster", () => {
+  it("viser status-chippens tilstand", () => {
     const base = { failed: 0, syncing: false, justSynced: false };
-    expect(queueStatus({ ...base, online: false, pending: 3 })?.label).toBe(
-      "Offline – 3 ændringer venter",
+    expect(queueStatus({ ...base, online: false, pending: 3 })?.kind).toBe(
+      "offlinePending",
     );
-    expect(queueStatus({ ...base, online: false, pending: 1 })?.label).toBe(
-      "Offline – 1 ændring venter",
+    expect(queueStatus({ ...base, online: false, pending: 0 })?.kind).toBe(
+      "offline",
     );
     expect(
       queueStatus({ ...base, online: true, pending: 0, justSynced: true })
-        ?.label,
-    ).toBe("Synkroniseret");
+        ?.kind,
+    ).toBe("synced");
     expect(queueStatus({ ...base, online: true, pending: 0 })).toBeNull();
     expect(
       queueStatus({ ...base, online: true, pending: 0, failed: 2 })?.tone,
     ).toBe("error");
+    expect(
+      queueStatus({ ...base, online: true, pending: 2, stuck: 1 }),
+    ).toMatchObject({ kind: "stuck", tone: "error" });
+    expect(
+      queueStatus({ ...base, online: true, pending: 2, loginRequired: true }),
+    ).toMatchObject({ kind: "loginRequired", tone: "error" });
   });
 });
 
@@ -1154,5 +1454,226 @@ describe("offline-kø: orgskift", () => {
     expect(result.failed).toBe(0);
     expect(usedOrgs).toEqual(["org-a", "org-b"]);
     expect(store.items).toEqual([]);
+  });
+});
+
+describe("offline queue: pause and resume", () => {
+  const HOUR = 60 * MIN;
+  const stateOp = (
+    opId: string,
+    payload: Partial<TimerStatePayload>,
+    over: Partial<Extract<QueueOp, { kind: "timer.state" }>> = {},
+  ): QueueOp => ({
+    kind: "timer.state",
+    opId,
+    sessionId: SESSION_A,
+    serverStartTime: T0,
+    knownVersion: 1,
+    ...over,
+    payload: {
+      isRunning: false,
+      startTime: null,
+      sessionStartTime: T0,
+      baseSeconds: 3600,
+      projectId: null,
+      clientId: null,
+      taskId: null,
+      description: "Support",
+      keepDetails: true,
+      ...payload,
+    },
+  });
+  const running = () => {
+    const server = new FakeServer();
+    server.startElsewhere(T0, SESSION_A);
+    return { server, store: new MemoryStore() };
+  };
+
+  it("pauses the session at the time of the pause", async () => {
+    const { server, store } = running();
+    server.row.version = 9; // heartbeats from another tab since
+    store.add(stateOp("p", {}));
+    await drainQueue(store, server.api, later);
+    expect(server.row).toMatchObject({ isRunning: false, baseSeconds: 3600 });
+    expect(store.items).toEqual([]);
+  });
+
+  it("sends a pause and the resume after it as one change", async () => {
+    const { server, store } = running();
+    store.add(stateOp("p", {}));
+    store.add(stateOp("r", { isRunning: true, startTime: T0 + 2 * HOUR }));
+    expect(store.items).toHaveLength(1);
+    await drainQueue(store, server.api, later);
+    expect(server.row).toMatchObject({
+      isRunning: true,
+      startTime: T0 + 2 * HOUR,
+      baseSeconds: 3600,
+      version: 2,
+    });
+  });
+
+  it.each([undefined, "claimForStop" as const])(
+    "folds a pause into the stop (lost answer: %s)",
+    async (lost) => {
+      const { server, store } = running();
+      store.add(stateOp("p", {}));
+      store.add(stateOp("r", { isRunning: true, startTime: T0 + 2 * HOUR }));
+      store.add(
+        stopOp("s", {
+          sessionId: SESSION_A,
+          serverStartTime: T0 + 2 * HOUR,
+          entry: entry({ hours: 1.5 }),
+        }),
+      );
+      expect(store.items.map((i) => i.opId)).toEqual(["s"]);
+      if (lost) server.loseResponse.add(lost);
+      await drainQueue(store, server.api, later);
+      await drainQueue(store, server.api, () => later() + HOUR);
+      expect(server.entries.map((e) => e.hours)).toEqual([1.5]);
+      expect(server.row.sessionId).toBeNull();
+    },
+  );
+
+  it("follows a start made offline", async () => {
+    const server = new FakeServer();
+    server.nextSessionId = SESSION_A;
+    const store = new MemoryStore();
+    store.add(startOp("start"));
+    store.add(stateOp("p", {}, { sessionId: null, knownVersion: null }));
+    await drainQueue(store, server.api, later);
+    expect(server.row).toMatchObject({ isRunning: false, baseSeconds: 3600 });
+
+    store.add(startOp("start2", T0 + HOUR));
+    store.add(
+      stateOp("p2", { sessionStartTime: T0 + HOUR }, { sessionId: null }),
+    );
+    server.startElsewhere(T0 + 5 * MIN, SESSION_B);
+    const { events } = await drainQueue(store, server.api, later);
+    expect(events.map((e) => e.type)).toEqual(["start_conflict"]);
+    expect(store.items).toEqual([]);
+  });
+
+  it("lands once when the answer is lost", async () => {
+    const { server, store } = running();
+    store.add(stateOp("p", {}));
+    server.loseResponse.add("syncState");
+    await drainQueue(store, server.api, later);
+    expect(store.items).toHaveLength(1);
+    const { events } = await drainQueue(
+      store,
+      server.api,
+      () => later() + HOUR,
+    );
+    expect(events).toEqual([]);
+    expect(server.calls.filter((c) => c === "syncState")).toHaveLength(1);
+  });
+
+  it.each([
+    ["stopped", (s: FakeServer) => s.stopElsewhere()],
+    ["replaced", (s: FakeServer) => s.startElsewhere(T0 + MIN, SESSION_B)],
+    ["resumed", (s: FakeServer) => s.startElsewhere(T0 + MIN, SESSION_A)],
+  ])("is dropped, and says so, when the session was %s", async (_w, change) => {
+    const { server, store } = running();
+    store.add(stateOp("p", {}));
+    change(server);
+    const before = { ...server.row };
+    const { events } = await drainQueue(store, server.api, later);
+    expect(events.map((e) => e.type)).toEqual(["state_superseded"]);
+    expect(server.row).toEqual(before);
+    expect(store.items).toEqual([]);
+  });
+
+  describe("after a stop whose claim got no answer", () => {
+    /** The claim was sent on version 1; `landed` leaves the row stopping. */
+    const lostClaim = (landed: boolean) => {
+      const { server, store } = running();
+      if (landed) {
+        Object.assign(server.row, {
+          intent: "stopping",
+          intentFrom: "web",
+          version: 2,
+        });
+      }
+      store.add(stateOp("p", {}, { lostClaimVersion: 1 }));
+      return { server, store };
+    };
+
+    it.each([true, false])(
+      "pauses the session (claim landed: %s)",
+      async (landed) => {
+        const { server, store } = lostClaim(landed);
+        const { events } = await drainQueue(store, server.api, later);
+        expect(events).toEqual([]);
+        expect(server.row).toMatchObject({
+          isRunning: false,
+          baseSeconds: 3600,
+          intent: null,
+          sessionId: SESSION_A,
+        });
+        expect(store.items).toEqual([]);
+      },
+    );
+
+    it.each(["cancelStop" as const, "syncState" as const])(
+      "lands once when the answer to %s is lost too",
+      async (method) => {
+        const { server, store } = lostClaim(true);
+        server.loseResponse.add(method);
+        await drainQueue(store, server.api, later);
+        expect(store.items).toHaveLength(1);
+        const { events } = await drainQueue(
+          store,
+          server.api,
+          () => later() + HOUR,
+        );
+        expect(events).toEqual([]);
+        expect(server.row).toMatchObject({
+          isRunning: false,
+          baseSeconds: 3600,
+        });
+        expect(server.calls.filter((c) => c === "syncState")).toHaveLength(1);
+      },
+    );
+
+    it.each([
+      ["another tab's claim", { version: 3 }],
+      ["the extension's claim", { intentFrom: "extension" }],
+    ])("leaves %s alone", async (_who, row) => {
+      const { server, store } = lostClaim(true);
+      Object.assign(server.row, row);
+      const before = { ...server.row };
+      const { events } = await drainQueue(store, server.api, later);
+      expect(events.map((e) => e.type)).toEqual(["state_superseded"]);
+      expect(server.row).toEqual(before);
+    });
+
+    it("hands the claim on to a stop that replaces the pause", async () => {
+      const { server, store } = lostClaim(true);
+      // The tab was reloaded: the stop itself does not know of the claim
+      store.add(stopOp("s", { sessionId: SESSION_A }));
+      const { events } = await drainQueue(store, server.api, later);
+      expect(events).toEqual([]);
+      expect(server.entries).toHaveLength(1);
+      expect(server.row.sessionId).toBeNull();
+    });
+  });
+
+  it("tells a stop queued meanwhile where the session now is", async () => {
+    const { server, store } = running();
+    store.add(stateOp("r", { isRunning: true, startTime: T0 + 2 * HOUR }));
+    const send = server.api.syncState;
+    server.api.syncState = async (input) => {
+      store.add(stopOp("s", { sessionId: SESSION_A }));
+      return send(input);
+    };
+    server.failBefore.add("claimForStop");
+    await drainQueue(store, server.api, later);
+    expect(store.items).toEqual([
+      expect.objectContaining({
+        opId: "s",
+        serverStartTime: T0 + 2 * HOUR,
+        knownVersion: 2,
+      }),
+    ]);
   });
 });

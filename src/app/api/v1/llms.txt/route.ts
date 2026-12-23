@@ -1,15 +1,20 @@
+import { apiSiteForRequest } from "@/lib/api/api-site";
+
 // GET /api/v1/llms.txt — concise, machine-readable orientation for AI agents.
-// Public (no auth) so an agent can read it before authenticating.
+// Public (no auth) so an agent can read it before authenticating. The name and
+// base URL follow the request's brand; TimeTrack's text is fixed to its domain.
 
-const LLMS_TXT = `# TimeTrack API: guide for AI agents
+function llmsText(name: string, baseUrl: string) {
+  const timetrack = name === "TimeTrack";
+  return `# ${name} API: guide for AI agents
 
-TimeTrack is Danish time tracking with prepaid hour packages (klippekort) for
+${name} is ${timetrack ? "Danish time tracking" : "time tracking"} with prepaid hour packages (klippekort) for
 freelancers and small agencies. Resources:
 clients, projects, time entries, invoices, prepaid hour packages (klippekort),
 and tasks.
 
 ## Base URL
-https://timetrack.dk/api/v1
+${baseUrl}/api/v1
 
 ## Authentication
 All endpoints except this one require a Bearer API key:
@@ -24,7 +29,7 @@ GET /api/v1/openapi.json (OpenAPI 3.1).
   402 SUBSCRIPTION_REQUIRED: writes (POST/PUT/PATCH/DELETE) need an active
   subscription; reads keep working after it expires.
 - Money and rates are decimal strings (e.g. "850.00"). Dates are YYYY-MM-DD.
-- Pagination: ?page=1&limit=25 (max 100); keep fetching while pagination.hasMore is true (pagination.nextPage). Rate limit: 300 req/min per key
+- Pagination: ?page=1&limit=25 (max 100); keep fetching while pagination.hasMore is true (pagination.nextPage). Rate limit: 300 req/min per user
   (X-RateLimit-* + Retry-After headers on 429).
 
 ## Core resources
@@ -34,10 +39,22 @@ GET/POST    /time-entries       list/create time entries
 PATCH/DELETE /time-entries/{id} update/delete (partial update)
 POST        /time-entries/batch import | delete | markBilled (bulk)
 GET/POST    /invoices           list/create invoices
+DELETE      /tasks/{id}?confirm=true  delete a task and its subtasks for good (409 without confirm)
 POST        /invoices/from-time-entries   generate a draft invoice from entries
-POST        /invoices/{id}/send  email an invoice
+POST        /invoices/{id}/send  email a draft invoice ({ "resend": true } to send again)
+GET/POST/DELETE /timer          read, sync or discard the timer
+POST        /timer/stop         stop the timer and save the time
 GET         /reports/unbilled    unbilled hours+amount per client
 GET         /reports/revenue     revenue breakdown
+
+## MCP server
+${baseUrl}/api/v1/mcp (streamable HTTP, same API key). Tools cover clients,
+projects, time entries, the timer, klippekort, tasks, invoices and reports;
+call tools/list for the current set.
+
+## Safe retries
+Send an Idempotency-Key header (8-64 characters) on creates and reuse it when
+you retry.
 
 ## Time entry filters (GET /time-entries)
 clientId, projectId, from, to (YYYY-MM-DD), isBillable, isBilled, page, limit.
@@ -66,6 +83,7 @@ on effectiveDate via a daily job.
 Omit timeEntryIds to auto-select all unbilled billable entries for the client.
 
 ## Notes for agents
+- Deleting a task is permanent. Ask the human before you send confirm=true.
 - Use ?dryRun=true on /invoices/from-time-entries to show the result before
   committing. Sending an invoice (step 4) is outward-facing and hard to undo.
   Confirm with the human first.
@@ -74,9 +92,16 @@ Omit timeEntryIds to auto-select all unbilled billable entries for the client.
   does not re-stamp existing entries; to change a single entry, PATCH it or
   send billableRate.
 `;
+}
 
-export async function GET() {
-  return new Response(LLMS_TXT, {
+export async function GET(request: Request) {
+  const { brand, appUrl } = apiSiteForRequest(request);
+  // TimeTracks dokument bruger det korte domæne, som også svarer på API'et.
+  const baseUrl =
+    brand.id === "timetrack"
+      ? "https://timetrack.dk"
+      : appUrl.replace(/\/$/, "");
+  return new Response(llmsText(brand.name, baseUrl), {
     status: 200,
     headers: {
       "Content-Type": "text/plain; charset=utf-8",

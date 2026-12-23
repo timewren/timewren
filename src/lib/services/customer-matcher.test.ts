@@ -35,7 +35,7 @@ describe("matchCustomer med organisation (#1355)", () => {
 
   it("spørger AI under mailens organisation med kun dens kunder", async () => {
     complete.mockResolvedValue({
-      text: JSON.stringify({ clientId: "c-a", confidence: 0.8 }),
+      text: JSON.stringify({ clientId: "K1", confidence: 0.8 }),
     });
     const result = await matchCustomer("someone@unknown.example", {
       userId: "u",
@@ -44,15 +44,18 @@ describe("matchCustomer med organisation (#1355)", () => {
     expect(isAIAvailable).toHaveBeenCalledWith({ userId: "u", orgId: "org-a" });
     expect(getAIClient).toHaveBeenCalledWith({ userId: "u", orgId: "org-a" });
     const prompt = complete.mock.calls[0][0].messages[0].content as string;
-    expect(prompt).toContain("c-a");
-    expect(prompt).not.toContain("c-b");
+    // Korte nøgler og domæne: hverken rigtige id'er eller fulde adresser
+    expect(prompt).toContain("- K1: company: A, domain: a.example");
+    expect(prompt).not.toContain("x@a.example");
+    expect(prompt).not.toContain("c-a");
+    expect(prompt).not.toContain("K2");
     expect(prompt).not.toContain("b.example");
     expect(result.clientId).toBe("c-a");
   });
 
   it("afviser et AI-svar med en kunde uden for listen", async () => {
     complete.mockResolvedValue({
-      text: JSON.stringify({ clientId: "c-b", confidence: 0.9 }),
+      text: JSON.stringify({ clientId: "K2", confidence: 0.9 }),
     });
     const result = await matchCustomer("someone@unknown.example", {
       userId: "u",
@@ -68,5 +71,14 @@ describe("matchCustomer med organisation (#1355)", () => {
     });
     expect(complete).not.toHaveBeenCalled();
     expect(result.clientId).toBeNull();
+  });
+
+  it("giver intet match i stedet for en fejl, når AI-kaldet fejler", async () => {
+    complete.mockRejectedValue(new Error("model retired"));
+    const result = await matchCustomer("someone@unknown.example", {
+      userId: "u",
+      orgId: "org-a",
+    });
+    expect(result).toMatchObject({ clientId: null, matchReason: "no_match" });
   });
 });

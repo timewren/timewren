@@ -21,7 +21,7 @@ export function eInvoiceSourceFromPdfData(
     : [];
   return {
     currency,
-    vatRate: template?.vatRate ?? null,
+    vatRate: invoice.issuedVatRate ?? template?.vatRate ?? null,
     invoice: {
       id: invoice.id,
       invoiceNumber: invoice.invoiceNumber,
@@ -59,7 +59,8 @@ export function eInvoiceSourceFromPdfData(
           name: companyProfile.name,
           cvrNumber: companyProfile.cvrNumber,
           vatNumber: companyProfile.vatNumber,
-          vatRegistered: companyProfile.vatRegistered,
+          vatRegistered:
+            invoice.issuedVatRegistered ?? companyProfile.vatRegistered,
           email: companyProfile.email,
           phone: companyProfile.phone,
           address: companyProfile.address,

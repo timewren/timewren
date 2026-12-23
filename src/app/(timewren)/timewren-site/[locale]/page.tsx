@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
 import { AppStoreBadge } from "@/components/timewren-site/AppStoreBadge";
+import { CloudSelfHostedTable } from "@/components/timewren-site/CloudSelfHostedTable";
 import {
   Command,
   InstallMethods,
-  OneLiner,
 } from "@/components/timewren-site/InstallMethods";
+import { JsonLd } from "@/components/timewren-site/JsonLd";
 import { Screen } from "@/components/timewren-site/Screen";
 import {
   PunchCard,
@@ -13,13 +14,16 @@ import {
   siteLocale,
 } from "@/components/timewren-site/SiteShell";
 import { playStoreUrl } from "@/lib/app-stores";
+import { TIMEWREN_TRIAL_DAYS } from "@/lib/billing/timewren-stripe";
+import { softwareApplicationJsonLd } from "@/lib/brands/timewren-jsonld";
 import {
   docsPath,
   LLMS_FULL_TXT_PATH,
   LLMS_TXT_PATH,
   type ScreenName,
 } from "@/lib/brands/timewren-landing";
-import { sitePath } from "@/lib/brands/timewren-site";
+import { lowestMonthlyPrice } from "@/lib/brands/timewren-pricing";
+import { pageLocale, sitePath } from "@/lib/brands/timewren-site";
 import {
   LICENSE_URL,
   REPO_URL,
@@ -62,26 +66,60 @@ export default async function TimewrenHome(props: SiteParams) {
         ? [name, t("home.apps.androidLive"), "available"]
         : [name, desc, state],
   );
-  const rows = t.raw("home.compare.rows") as Triple[];
   const dataPoints = t.raw("home.data.points") as Pair[];
   const devItems = t.raw("home.dev.items") as Pair[];
-  const faq = t.raw("home.faq.items") as Pair[];
+  const cloudPoints = t.raw("home.cloudPoints") as string[];
+  // Prøvedage og laveste månedspris kommer fra koden, ikke fra teksten.
+  const fromPrice = lowestMonthlyPrice(locale);
+  const fill = (s: string) =>
+    s
+      .replaceAll("{days}", String(TIMEWREN_TRIAL_DAYS))
+      .replaceAll("{from}", fromPrice);
+  const rows = (t.raw("home.compare.rows") as Triple[]).map(
+    ([label, self, cloud]): Triple => [label, self, fill(cloud)],
+  );
+  const faq = (t.raw("home.faq.items") as Pair[]).map(
+    ([q, a]): Pair => [fill(q), fill(a)],
+  );
 
   return (
     <SiteShell locale={locale} page="/">
+      <JsonLd data={softwareApplicationJsonLd(locale)} />
       <section className="hero" aria-labelledby="hero-title">
         <div className="wrap">
           <h1 id="hero-title">{t("home.title")}</h1>
           <p className="lead">{t("home.lead")}</p>
           <div className="actions">
-            <a className="btn" href={cloudSignupUrl()}>
+            <a
+              className="btn"
+              href={cloudSignupUrl()}
+              data-signup-location="hero"
+            >
               {t("home.ctaStart")}
             </a>
             <a className="btn btn-quiet" href={sitePath("/download", locale)}>
               {t("home.ctaApp")}
             </a>
           </div>
-          <p className="hero-note">{t("home.cloudFree")}</p>
+          <ul className="hero-points">
+            {cloudPoints.map((p) => (
+              <li key={p}>{p}</li>
+            ))}
+          </ul>
+          <p className="hero-note">
+            {t("home.trialNote", { days: TIMEWREN_TRIAL_DAYS })}
+          </p>
+          <p className="eu-badge">
+            <span>{t("home.euBadge")}</span>{" "}
+            <a
+              href={sitePath(
+                "/european-alternative",
+                pageLocale("/european-alternative", locale),
+              )}
+            >
+              {t("home.euBadgeLink")}
+            </a>
+          </p>
           <p className="hero-alt">
             {t("home.selfHostPrompt")}{" "}
             <a href={docsPath("install/quick", locale)}>
@@ -90,7 +128,6 @@ export default async function TimewrenHome(props: SiteParams) {
             {t("home.or")} <a href={REPO_URL}>{t("home.ctaGithub")}</a>.{" "}
             {t("home.heroNote")}
           </p>
-          <OneLiner locale={locale} />
           <Screen
             name="dashboard"
             mobile="mobile-dashboard"
@@ -221,40 +258,30 @@ export default async function TimewrenHome(props: SiteParams) {
         <div className="wrap">
           <h2 id="compare-title">{t("home.compare.title")}</h2>
           <p className="lead section-lead">{t("home.compare.lead")}</p>
-          <div className="table-scroll">
-            <table className="compare">
-              <caption>{t("home.compare.caption")}</caption>
-              <thead>
-                <tr>
-                  <td />
-                  <th scope="col">{t("home.compare.selfHosted")}</th>
-                  <th scope="col">
-                    {t("home.compare.cloud")}
-                    <span className="status">
-                      {t("home.compare.cloudStatus")}
-                    </span>
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map(([label, self, cloud]) => (
-                  <tr key={label}>
-                    <th scope="row">{label}</th>
-                    <td>{self}</td>
-                    <td>{cloud}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <CloudSelfHostedTable
+            caption={t("home.compare.caption")}
+            cloud={t("home.compare.cloud")}
+            cloudStatus={t("home.compare.cloudStatus")}
+            selfHosted={t("home.compare.selfHosted")}
+            rows={rows}
+          />
           <div className="actions compare-actions">
-            <a className="btn" href={sitePath("/self-hosting", locale)}>
-              {t("home.compare.guide")}
+            <a
+              className="btn"
+              href={cloudSignupUrl()}
+              data-signup-location="compare"
+            >
+              {t("home.ctaStart")}
             </a>
             <a className="btn btn-quiet" href={sitePath("/pricing", locale)}>
               {t("home.compare.pricing")}
             </a>
           </div>
+          <p className="more">
+            <a href={sitePath("/self-hosting", locale)}>
+              {t("home.compare.guide")}
+            </a>
+          </p>
         </div>
       </section>
 

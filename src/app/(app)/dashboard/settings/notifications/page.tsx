@@ -607,6 +607,7 @@ export default function NotificationsSettingsPage() {
                 })
               }
               role="switch"
+              aria-label={t("quietHours")}
               aria-checked={!!emailPrefs?.quietHoursEnabled}
               className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tt-fokus ${switchTrack(!!emailPrefs?.quietHoursEnabled)}`}
             >
@@ -1222,7 +1223,7 @@ export default function NotificationsSettingsPage() {
                 className={`rounded-lg px-4 py-2 text-sm font-medium transition-colors ${
                   periodicSync.isRegistered
                     ? "bg-red-600 text-white hover:bg-red-700 disabled:bg-red-400"
-                    : "bg-green-600 text-white hover:bg-green-700 disabled:bg-green-400"
+                    : "bg-tt-gran text-tt-paa-gran hover:bg-tt-gran-moerk disabled:opacity-50"
                 }`}
               >
                 {periodicSync.isRequesting
@@ -1282,7 +1283,7 @@ export default function NotificationsSettingsPage() {
                   <span className="text-gray-600 dark:text-gray-400">
                     Service Worker
                   </span>
-                  <span className="font-medium text-green-600 dark:text-green-400">
+                  <span className="font-medium text-green-700 dark:text-green-400">
                     {t("active")}
                   </span>
                 </div>
@@ -1293,7 +1294,7 @@ export default function NotificationsSettingsPage() {
                   <span
                     className={`font-medium ${
                       pushNotifications.isSupported
-                        ? "text-green-600 dark:text-green-400"
+                        ? "text-green-700 dark:text-green-400"
                         : "text-gray-400"
                     }`}
                   >
@@ -1309,7 +1310,7 @@ export default function NotificationsSettingsPage() {
                   <span
                     className={`font-medium ${
                       badge.isSupported
-                        ? "text-green-600 dark:text-green-400"
+                        ? "text-green-700 dark:text-green-400"
                         : "text-gray-400"
                     }`}
                   >
@@ -1323,7 +1324,7 @@ export default function NotificationsSettingsPage() {
                   <span
                     className={`font-medium ${
                       periodicSync.isSupported
-                        ? "text-green-600 dark:text-green-400"
+                        ? "text-green-700 dark:text-green-400"
                         : "text-gray-400"
                     }`}
                   >

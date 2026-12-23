@@ -215,6 +215,53 @@ export function classifyTimerWrite(
   return assignmentChanged ? "client_change" : null;
 }
 
+/**
+ * When a running timer was paused: its start plus the time it counted since.
+ * The write itself may come much later (auto-pause at the user's return, a
+ * pause sent from the offline queue). Null if the write is not a pause.
+ */
+export function pauseTime(
+  prev: TimerSnapshot | null | undefined,
+  next: Pick<TimerSnapshot, "isRunning" | "elapsedSeconds" | "baseSeconds">,
+  now: Date,
+): Date | null {
+  if (!prev?.isRunning || !prev.startTime || next.isRunning) return null;
+  const tracked = Math.max(next.elapsedSeconds ?? 0, next.baseSeconds ?? 0);
+  const start = prev.startTime.getTime();
+  const at = start + (tracked - (prev.baseSeconds ?? 0)) * 1000;
+  return new Date(Math.max(start, Math.min(at, now.getTime())));
+}
+
+type TimerRow = TimerSnapshot & {
+  version: number;
+  taskId: string | null;
+  description: string | null;
+};
+
+/**
+ * Did a sync change anything another device shows? A plain heartbeat only
+ * moves the version by one. `prev` is read before the write, so a gap in the
+ * versions means somebody else wrote in between and we may have undone it.
+ */
+export function timerRowChanged(
+  prev: TimerRow | null | undefined,
+  next: TimerRow,
+): boolean {
+  return (
+    !prev ||
+    next.version !== prev.version + 1 ||
+    !!prev.isRunning !== !!next.isRunning ||
+    prev.startTime?.getTime() !== next.startTime?.getTime() ||
+    (prev.baseSeconds ?? 0) !== (next.baseSeconds ?? 0) ||
+    (!next.isRunning &&
+      (prev.elapsedSeconds ?? 0) !== (next.elapsedSeconds ?? 0)) ||
+    prev.projectId !== next.projectId ||
+    prev.clientId !== next.clientId ||
+    prev.taskId !== next.taskId ||
+    (prev.description ?? "") !== (next.description ?? "")
+  );
+}
+
 export interface TimerEventInput {
   userId: string;
   organizationId?: string | null;

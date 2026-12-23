@@ -29,7 +29,7 @@
   "name": "Název",
   "namePlaceholder": "např. Produkční integrace",
   "scopes": "Rozsahy (přístup)",
-  "expires": "Datum vypršení <hint>(volitelné)</hint>",
+  "expires": "Datum vypršení",
   "cancel": "Zrušit",
   "createKey": "Vytvořit klíč",
   "newKeyTitle": "Tvůj nový klíč API",

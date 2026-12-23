@@ -13,7 +13,7 @@ import {
   siteTranslator,
   TELEMETRY_DOCS_URL,
 } from "@/lib/brands/timewren-site-copy";
-import { siteMetadata } from "@/lib/brands/timewren-site-meta";
+import { cloudSignupUrl, siteMetadata } from "@/lib/brands/timewren-site-meta";
 
 export const revalidate = 300;
 
@@ -32,6 +32,15 @@ export default async function TimewrenSelfHosting(props: SiteParams) {
       <div className="wrap page-head">
         <h1>{t("selfHosting.title")}</h1>
         <p className="lead">{t("selfHosting.lead")}</p>
+        <aside className="cloud-hint" aria-labelledby="cloud-hint-title">
+          <h2 id="cloud-hint-title">{t("selfHosting.cloudTitle")}</h2>
+          <p className="cloud-hint-body">
+            {t("selfHosting.cloudBody")}{" "}
+            <a href={cloudSignupUrl()} data-signup-location="self_hosting">
+              {t("selfHosting.cloudCta")}
+            </a>
+          </p>
+        </aside>
       </div>
       <div className="wrap section split">
         <section className="stack" aria-labelledby="req-title">

@@ -193,7 +193,7 @@
     "entryMeta": "{date} • {hours} saat",
     "amountKr": "{amount} DKK",
     "selectedOf": "Seçilen ({selected} / {total})",
-    "totalAmount": "Toplam tutar",
+    "totalAmount": "Faturalanmamış toplam",
     "creating": "Oluşturuluyor…",
     "create": "Fatura oluştur"
   },

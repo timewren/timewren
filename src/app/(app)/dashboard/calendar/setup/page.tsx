@@ -14,6 +14,7 @@ import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useId, useState } from "react";
 import { useBrand } from "@/components/BrandContext";
+import { toastError } from "@/lib/trpc/error-toast";
 import { trpc } from "@/providers/trpc-provider";
 
 type Step = "filters" | "calendars" | "autotrack" | "done";
@@ -24,6 +25,7 @@ export default function CalendarSetupPage() {
   const brand = useBrand();
   const fid = useId();
   const t = useTranslations("calendar");
+  const tf = useTranslations("common.actionFailed");
   const router = useRouter();
   const [step, setStep] = useState<Step>("filters");
 
@@ -44,10 +46,41 @@ export default function CalendarSetupPage() {
     "off" | "suggest" | "auto"
   >("suggest");
 
-  const updateFilters = trpc.calendar.updateSyncFilters.useMutation();
-  const selectCalendars = trpc.calendar.selectCalendars.useMutation();
-  const updateAutoTrack = trpc.calendar.updateAutoTrackMode.useMutation();
-  const syncMutation = trpc.calendar.sync.useMutation();
+  const updateFilters = trpc.calendar.updateSyncFilters.useMutation({
+    onError: (error) => {
+      toastError(
+        error,
+        tf("calendarFilters"),
+        undefined,
+        tf("calendarFilters"),
+      );
+    },
+  });
+  const selectCalendars = trpc.calendar.selectCalendars.useMutation({
+    onError: (error) => {
+      toastError(error, tf("calendarSelect"), undefined, tf("calendarSelect"));
+    },
+  });
+  const updateAutoTrack = trpc.calendar.updateAutoTrackMode.useMutation({
+    onError: (error) => {
+      toastError(
+        error,
+        tf("calendarAutoTrack"),
+        undefined,
+        tf("calendarAutoTrack"),
+      );
+    },
+  });
+  const syncMutation = trpc.calendar.sync.useMutation({
+    onError: (error, variables) => {
+      toastError(
+        error,
+        tf("calendarSync"),
+        () => syncMutation.mutate(variables),
+        tf("calendarSync"),
+      );
+    },
+  });
   const { data: connectionStatus } = trpc.calendar.getConnectionStatus.useQuery(
     undefined,
     { retry: false },
@@ -88,39 +121,43 @@ export default function CalendarSetupPage() {
   const currentStepIndex = STEPS.indexOf(step);
 
   const handleNext = async () => {
-    if (step === "filters") {
-      const words = ignoreWords
-        .split(",")
-        .map((w) => w.trim())
-        .filter(Boolean);
-      await updateFilters.mutateAsync({
-        ignoreWords: words.length > 0 ? words : undefined,
-        minDurationMinutes: minDuration,
-        ignoreAllDay,
-        onlyAccepted,
-      });
-      setStep("calendars");
-    } else if (step === "calendars") {
-      if (isGoogle && calendars) {
-        const selected = calendars
-          .filter((c) => c.id && selectedCalendarIds.has(c.id))
-          .map((c) => ({
-            calendarId: c.id as string,
-            calendarName: c.name || c.id || "Unknown",
-            calendarColor: c.backgroundColor || undefined,
-          }));
-        // Always call — even with empty selection — so previously-created
-        // child connections get cleaned up when the user deselects everything.
-        await selectCalendars.mutateAsync({ calendars: selected });
+    try {
+      if (step === "filters") {
+        const words = ignoreWords
+          .split(",")
+          .map((w) => w.trim())
+          .filter(Boolean);
+        await updateFilters.mutateAsync({
+          ignoreWords: words.length > 0 ? words : undefined,
+          minDurationMinutes: minDuration,
+          ignoreAllDay,
+          onlyAccepted,
+        });
+        setStep("calendars");
+      } else if (step === "calendars") {
+        if (isGoogle && calendars) {
+          const selected = calendars
+            .filter((c) => c.id && selectedCalendarIds.has(c.id))
+            .map((c) => ({
+              calendarId: c.id as string,
+              calendarName: c.name || c.id || "Unknown",
+              calendarColor: c.backgroundColor || undefined,
+            }));
+          // Always call — even with empty selection — so previously-created
+          // child connections get cleaned up when the user deselects everything.
+          await selectCalendars.mutateAsync({ calendars: selected });
+        }
+        setStep("autotrack");
+      } else if (step === "autotrack") {
+        await updateAutoTrack.mutateAsync({ mode: autoTrackMode });
+        // Run initial sync
+        syncMutation.mutate();
+        setStep("done");
+      } else {
+        router.push("/dashboard/calendar");
       }
-      setStep("autotrack");
-    } else if (step === "autotrack") {
-      await updateAutoTrack.mutateAsync({ mode: autoTrackMode });
-      // Run initial sync
-      syncMutation.mutate();
-      setStep("done");
-    } else {
-      router.push("/dashboard/calendar");
+    } catch {
+      // Vist af mutationens onError; brugeren bliver på trinnet
     }
   };
 

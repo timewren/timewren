@@ -191,6 +191,7 @@
       "importN": "Import {count} employees",
       "created": "{count} employees created",
       "createdSkipped": "{count} employees created · {skipped} skipped (already exist)",
+      "invited": "{count, plural, one {# person already has an account and has been invited by email. Run the import again once they accept to create their employee profile:} other {# people already have an account and have been invited by email. Run the import again once they accept to create their employee profiles:}}",
       "goToOverview": "Go to the employee overview"
     }
   },

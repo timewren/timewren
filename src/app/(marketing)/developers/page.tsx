@@ -17,11 +17,13 @@ import {
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Footer } from "@/components/Footer";
+import { CampaignLink } from "@/components/marketing/CampaignLink";
 import { CTASection } from "@/components/marketing/CTASection";
 import { MarketingHero } from "@/components/marketing/MarketingHero";
 import { PillBadge } from "@/components/marketing/PillBadge";
 import { SectionHeader } from "@/components/marketing/SectionHeader";
 import { Navigation } from "@/components/Navigation";
+import { appLinkHref } from "@/lib/config";
 
 export const metadata: Metadata = {
   title: "API til udviklere",
@@ -92,13 +94,14 @@ export default function DevelopersPage() {
             <BookOpen className="h-5 w-5" />
             Interaktiv dokumentation
           </Link>
-          <Link
-            href="/register"
+          <CampaignLink
+            data-signup-location="hero"
+            href={appLinkHref("/register")}
             className="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-8 py-4 font-semibold text-slate-900 transition-colors hover:bg-slate-50"
           >
             Opret konto
             <ArrowRight className="h-5 w-5" />
-          </Link>
+          </CampaignLink>
         </div>
       </MarketingHero>
 

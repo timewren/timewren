@@ -13,10 +13,11 @@ const DSN = import.meta.env.VITE_SENTRY_DSN as string | undefined;
 let initialized = false;
 
 /**
- * The extension token travels in the `input` query param of every GET tRPC
- * request (a tRPC-over-GET constraint). Redact that param from any URL Sentry
- * would otherwise capture (fetch breadcrumbs, request URLs) so the bearer
- * token never reaches Sentry's infrastructure.
+ * The extension token travels in the Authorization header (#1303), but GET
+ * tRPC requests still put their input in the `input` query param. Redact that
+ * param from any URL Sentry would otherwise capture (fetch breadcrumbs,
+ * request URLs), so neither input nor a token from an older build reaches
+ * Sentry's infrastructure.
  */
 function scrubUrl(url: unknown): string | undefined {
   if (typeof url !== "string") return undefined;

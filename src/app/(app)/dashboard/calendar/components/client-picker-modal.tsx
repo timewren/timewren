@@ -5,6 +5,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { useFocusTrap } from "@/hooks/useFocusTrap";
 import { useModules } from "@/hooks/useModules";
+import { useProjectListSummary } from "@/hooks/useProjectListSummary";
+import { formatDecimalHours } from "@/lib/format";
+import { toastError } from "@/lib/trpc/error-toast";
 import { trpc } from "@/providers/trpc-provider";
 import type { ClientMatch, TimeBlock } from "../types";
 import { formatTime } from "../utils/calendar-math";
@@ -17,6 +20,7 @@ export function ClientPickerModal({
   onClose: () => void;
 }) {
   const t = useTranslations("calendar");
+  const tf = useTranslations("common.actionFailed");
   const utils = trpc.useUtils();
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedClientId, setSelectedClientId] = useState<string | null>(null);
@@ -52,7 +56,7 @@ export function ClientPickerModal({
   const { data: allClients } = trpc.clients.list.useQuery(undefined, {
     enabled: !modulesPlaceholder && isModuleEnabled("clients"),
   });
-  const { data: allProjectsData } = trpc.projects.list.useQuery(undefined, {
+  const { data: allProjectsData } = useProjectListSummary({
     enabled: !modulesPlaceholder && isModuleEnabled("projects"),
   });
 
@@ -64,18 +68,29 @@ export function ClientPickerModal({
   const createEntry = trpc.calendar.createTimeEntryFromEvent.useMutation({
     onSuccess: (data) => {
       toast.success(
-        t("picker.registered", { hours: data.hours, title: block.title }),
+        t("picker.registered", {
+          hours: formatDecimalHours(data.hours),
+          title: block.title,
+        }),
       );
-      utils.calendar.getEvents.invalidate();
-      utils.time.list.invalidate();
+      void utils.calendar.getEvents.invalidate();
+      void utils.time.list.invalidate();
       onClose();
     },
     onError: (err) => toast.error(err.message),
   });
 
   const createRule = trpc.calendar.createMatchingRule.useMutation({
+    onError: (error, variables) => {
+      toastError(
+        error,
+        tf("matchingRule"),
+        () => createRule.mutate(variables),
+        tf("matchingRule"),
+      );
+    },
     onSuccess: () => {
-      utils.calendar.listMatchingRules.invalidate();
+      void utils.calendar.listMatchingRules.invalidate();
     },
   });
 

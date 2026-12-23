@@ -18,115 +18,130 @@ export const metadata: Metadata = {
 export default function ClockifyAlternativPage() {
   return (
     <CompetitorComparisonPage
-      competitor={{
-        name: "Clockify",
-        description:
-          "Internationalt tidsregistreringssystem med generøs gratis plan.",
-        pricing: [
-          { plan: "Free", price: 0, period: "md" },
-          { plan: "Pro", price: 65, period: "bruger/md" },
-        ],
-        targetAudience: "Teams og freelancere verden over",
-        weaknesses: [
-          "Ingen dansk fakturering",
-          "Ingen CVR-opslag",
-          "Ingen klippekort",
-          "Begrænsede danske integrationer",
-          "Engelsk UI og support",
-        ],
-      }}
+      competitor={{ name: "Clockify" }}
       hero={{
         title: "Et dansk alternativ til Clockify, med klippekort og Billy",
         subtitle:
-          "Clockify er gratis, men mangler det danske. TimeTrack giver dig klippekort, dansk fakturering og Billy-integration.",
+          "Clockify har en gratis plan og mange funktioner til hold. TimeTrack er på dansk, har klippekort og sender timerne til Billy eller Dinero.",
       }}
+      comparedAt={
+        "Sammenligningen er lavet 22. december 2026 ud fra Clockifys egne sider på clockify.me. Priserne er listepriser i dollar."
+      }
+      sources={[
+        {
+          label: "Clockify: priser og funktioner pr. plan",
+          url: "https://clockify.me/pricing",
+        },
+        { label: "Clockify: apps", url: "https://clockify.me/apps" },
+      ]}
       quickComparison={[
         {
           feature: "Gratis plan",
           us: `Op til ${FREE_MAX_SEATS} brugere`,
           them: true,
         },
-        { feature: "Dansk UI & support", us: true, them: false },
-        { feature: "Klippekort", us: true, them: false },
-        { feature: "Indbygget fakturering", us: true, them: "Pro" },
-        { feature: "CVR-opslag", us: true, them: false },
-        { feature: "Billy integration", us: true, them: false },
-        { feature: "Dinero integration", us: true, them: false },
+        { feature: "Fakturaer ud fra timerne", us: true, them: "Fra Standard" },
+        {
+          feature: "Klippekort (forudbetalte timer)",
+          us: true,
+          them: "Ikke nævnt",
+        },
+        { feature: "Dansk sprog og support", us: true, them: "Ikke nævnt" },
+        { feature: "CVR-opslag på kunder", us: true, them: "Ikke nævnt" },
+        { feature: "Billy og Dinero", us: true, them: "Ikke nævnt" },
       ]}
       features={[
         {
           category: "Tidsregistrering",
           items: [
-            { name: "Start/stop timer", us: true, them: true },
-            { name: "Tags & kategorier", us: true, them: true },
-            { name: "Browser extension", us: true, them: true },
-            { name: "Pomodoro timer", us: true, them: true },
-            { name: "Kalendersynkronisering", us: true, them: true },
+            { name: "Start og stop timeren", us: true, them: true },
+            { name: "Browserudvidelse", us: true, them: true },
+            { name: "Pomodoro-timer", us: true, them: true },
+            { name: "Kalender fra Google eller Outlook", us: true, them: true },
           ],
         },
         {
           category: "Fakturering",
           items: [
-            { name: "Dansk fakturering", us: true, them: false },
-            { name: "Klippekort", us: true, them: false },
-            { name: "Billy integration", us: true, them: false },
-            { name: "Dinero integration", us: true, them: false },
-            { name: "e-conomic integration", us: true, them: false },
+            {
+              name: "Fakturaer ud fra timerne",
+              us: true,
+              them: "Fra Standard",
+            },
+            {
+              name: "Klippekort med saldo til kunden",
+              us: true,
+              them: "Ikke nævnt",
+            },
+            {
+              name: "Billy, Dinero og e-conomic",
+              us: true,
+              them: "Ikke nævnt",
+            },
+            { name: "QuickBooks", us: false, them: "Fra Standard" },
           ],
         },
         {
-          category: "Projekt & kunde",
+          category: "Kunder og projekter",
           items: [
-            { name: "CVR auto-lookup", us: true, them: false },
-            { name: "Opgavehåndtering", us: true, them: true },
-            { name: "Rate history", us: true, them: false },
-            { name: "Kundeportal", us: true, them: false },
+            { name: "Historik over timepriser", us: true, them: true },
+            { name: "Kundeportal", us: true, them: "Ikke nævnt" },
+            {
+              name: "Planlægning af medarbejdere",
+              us: "Ressourceplan på Team",
+              them: "Fra Pro",
+            },
           ],
         },
       ]}
       pricingComparison={{
-        scenario: "Som freelancer med 1 bruger",
+        scenario: "Én bruger, listepris",
         usPrice: PLAN_PRICES.selvstaendig.price,
-        themPrice: "0 kr. (Free) / ca. 65 kr. pr. bruger/md. (Pro)",
-        savings: "Dansk lokalisering, klippekort og fakturering",
+        themPrice: "0 dollar, eller 6,99 dollar/md. for Standard med fakturaer",
+        savings:
+          "Clockify er billigst. Med årsbetaling koster Standard 5,49 dollar om måneden. TimeTrack har klippekort og de danske regnskabsprogrammer med.",
       }}
+      betterFit={[
+        "Du vil have et gratis værktøj til et stort hold, der kun skal registrere tid.",
+        "I arbejder på engelsk og bruger QuickBooks.",
+        "I har brug for vagtplaner, GPS eller stempelur på en fælles skærm.",
+      ]}
       migrationSteps={[
         {
           title: "Eksportér dine data fra Clockify",
-          description:
-            "Brug Clockifys CSV/Excel eksport til at hente tidsregistreringer, kunder og projekter.",
+          description: "Hent den detaljerede rapport som CSV-fil i Clockify.",
         },
         {
-          title: "Importér til TimeTrack",
+          title: "Importér i TimeTrack",
           description:
-            "Upload filerne i TimeTracks importer. Strukturen oversættes automatisk.",
+            "TimeTrack læser Clockifys CSV-filer under Integrationer. Kunder, projekter og tidsregistreringer følger med.",
         },
         {
-          title: "Forbind Billy og sæt klippekort op",
+          title: "Forbind dit regnskab",
           description:
-            "Tilføj dit CVR, forbind Billy og opret klippekort for dine faste kunder.",
+            "Forbind Billy eller Dinero, og opret klippekort til dine faste kunder.",
         },
       ]}
       faq={[
         {
-          question: "Hvorfor betale for TimeTrack når Clockify er gratis?",
+          question: "Hvorfor betale for TimeTrack, når Clockify er gratis?",
           answer:
-            "Clockify Free har grundlæggende tidsregistrering, men ingen dansk fakturering, ingen klippekort, ingen Billy/Dinero-integration og ingen dansk support. For danske freelancere sparer TimeTrack dig tid og gebyrer.",
+            "Skal du kun registrere tid, er Clockifys gratis plan et godt valg, og TimeTrack har også en gratis plan. TimeTrack er til dig, der sælger klippekort, fakturerer på dansk og bruger Billy eller Dinero.",
         },
         {
           question: "Kan jeg importere fra Clockify?",
           answer:
-            "Ja. Brug Clockifys CSV-eksport og upload filerne i TimeTrack. Kunder, projekter og tidsregistreringer overføres.",
+            "Ja. Eksportér timerne som CSV-fil fra Clockify, og indlæs den i TimeTrack. Kunder, projekter og tidsregistreringer følger med.",
         },
         {
           question: "Hvad er klippekort?",
           answer:
-            "Klippekort er forudbetalte timer, din kunde køber på forhånd. TimeTrack trækker automatisk timerne fra saldoen. Det kan Clockify ikke.",
+            "Klippekort er forudbetalte timer, som din kunde køber på forhånd. TimeTrack trækker automatisk timerne fra saldoen, når du registrerer tid, og kunden kan se resten i kundeportalen.",
         },
         {
-          question: "Har TimeTrack samme funktioner som Clockify Pro?",
+          question: "Har TimeTrack de samme funktioner som Clockify Pro?",
           answer:
-            "Ja, og mere til: avancerede rapporter, egne timepriser, kundeportal og danske funktioner som CVR-opslag, Billy-integration og klippekort.",
+            "Nej, ikke alle. Clockify Pro har blandt andet medarbejderplanlægning, GPS og budgetprognoser. TimeTrack har klippekort, kundeportal, CVR-opslag og Billy, Dinero og e-conomic.",
         },
       ]}
       relatedComparisons={[

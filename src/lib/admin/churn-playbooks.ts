@@ -1,9 +1,9 @@
 import type { ChurnRiskUser } from "./churn-risk";
 
 // Churn-playbooks (#152): deterministisk regel-motor — hvis score/
-// betingelse matcher → handling. INGEN AI. V1-handlingen er Discord-
-// alarm til founder (i en one-man-SaaS er den rettidige ping selve
-// automatikken); email-aktioner kommer i fase 2 med admin-UI.
+// betingelse matcher → handling. INGEN AI. Hver udløsning pinger founder
+// på Discord. Nogle playbooks har desuden en mail til kunden (#1297), der
+// kun sendes, når den er slået til (se churn-playbook-mail.ts).
 
 export interface ChurnPlaybook {
   key: string;
@@ -13,6 +13,8 @@ export interface ChurnPlaybook {
   matches: (user: ChurnRiskUser) => boolean;
   /** Discord-beskeden der sendes når playbooken udløses */
   message: (user: ChurnRiskUser) => string;
+  /** Valgfri mail til kunden ud over Discord-pinget */
+  mail?: "trial_booking" | "card_update";
 }
 
 export const CHURN_PLAYBOOKS: ChurnPlaybook[] = [
@@ -31,6 +33,7 @@ export const CHURN_PLAYBOOKS: ChurnPlaybook[] = [
     key: "trial_stalling",
     label: "Trial stagnerer",
     cooldownDays: 7,
+    mail: "trial_booking",
     matches: (u) =>
       u.subscriptionStatus === "trialing" &&
       u.riskScore >= 40 &&
@@ -42,6 +45,7 @@ export const CHURN_PLAYBOOKS: ChurnPlaybook[] = [
     key: "past_due_inactive",
     label: "Past due + inaktiv",
     cooldownDays: 7,
+    mail: "card_update",
     matches: (u) =>
       u.subscriptionStatus === "past_due" && u.daysSinceLastEntry >= 7,
     message: (u) =>

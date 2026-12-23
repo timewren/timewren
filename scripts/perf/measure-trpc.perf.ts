@@ -147,6 +147,11 @@ async function main() {
         }),
     },
     { page: "time", name: "projects.list", call: (c) => c.projects.list() },
+    {
+      page: "time",
+      name: "projects.list (summary)",
+      call: (c) => c.projects.list({ view: "summary" }),
+    },
     { page: "time", name: "clients.list", call: (c) => c.clients.list() },
     {
       page: "time",
@@ -254,6 +259,12 @@ async function main() {
       page: "reports",
       name: "reports.getReportData",
       call: (c) => c.reports.getReportData({ config: reportConfig }),
+    },
+    {
+      page: "reports",
+      name: "reports.getReportData (preview)",
+      call: (c) =>
+        c.reports.getReportData({ config: reportConfig, view: "preview" }),
     },
     {
       page: "reports",

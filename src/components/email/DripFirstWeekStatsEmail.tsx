@@ -13,6 +13,8 @@ import {
 } from "./PersonalEmailLayout";
 
 interface DripFirstWeekStatsEmailProps {
+  /** Synligt afmeldingslink; sættes sammen med List-Unsubscribe-headeren. */
+  unsubscribeUrl?: string;
   userName: string;
   totalHoursTracked: number;
   clientCount: number;
@@ -24,6 +26,7 @@ interface DripFirstWeekStatsEmailProps {
 }
 
 export function DripFirstWeekStatsEmail({
+  unsubscribeUrl,
   mailBrand,
   userName,
   totalHoursTracked,
@@ -42,6 +45,7 @@ export function DripFirstWeekStatsEmail({
 
   return (
     <PersonalEmailLayout
+      unsubscribeUrl={unsubscribeUrl}
       mailBrand={mailBrand}
       locale={locale}
       preview={t("firstWeek.preview")}

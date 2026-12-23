@@ -2,6 +2,7 @@ import { eq } from "drizzle-orm";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import { syncT } from "@/i18n/sync-text";
 import * as schema from "@/lib/db/schema";
+import { round2 } from "@/lib/math/round";
 import { descriptionToNote } from "./timesheet-validation";
 
 /**
@@ -155,10 +156,6 @@ function sortActivities<T extends { name: string; sortOrder: number }>(
   return [...types].sort(
     (a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name, "da"),
   );
-}
-
-function round2(value: number): number {
-  return Math.round(value * 100) / 100;
 }
 
 /**

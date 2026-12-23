@@ -2,8 +2,10 @@
 
 import { Loader2, Sparkles, Trash2 } from "lucide-react";
 import { useTranslations } from "next-intl";
+import { useState } from "react";
 import { toast } from "sonner";
 import { useBrand } from "@/components/BrandContext";
+import { ConfirmDialog } from "@/components/ui";
 import { trpc } from "@/providers/trpc-provider";
 import { isGenuinePause, useTimerStore } from "@/stores/timerStore";
 
@@ -21,6 +23,7 @@ export function DemoDataBanner() {
   const brand = useBrand();
   const t = useTranslations("dashboard.demo");
   const utils = trpc.useUtils();
+  const [confirming, setConfirming] = useState(false);
   const { data } = trpc.onboarding.demoStatus.useQuery(undefined, {
     staleTime: 5 * 60 * 1000,
   });
@@ -63,9 +66,7 @@ export function DemoDataBanner() {
             toast.info(welcome("stopBeforeClear"));
             return;
           }
-          if (window.confirm(t("confirm"))) {
-            clearMutation.mutate();
-          }
+          setConfirming(true);
         }}
         disabled={clearMutation.isPending}
         className="inline-flex shrink-0 items-center gap-2 rounded-lg border border-brand-300 bg-white px-4 py-2 text-sm font-medium text-brand-700 transition-colors hover:bg-brand-100 disabled:opacity-60 dark:bg-transparent dark:text-brand-300"
@@ -77,6 +78,18 @@ export function DemoDataBanner() {
         )}
         {t("clearButton")}
       </button>
+      <ConfirmDialog
+        isOpen={confirming}
+        onClose={() => setConfirming(false)}
+        onConfirm={() => {
+          setConfirming(false);
+          clearMutation.mutate();
+        }}
+        title={t("clearButton")}
+        description={t("confirm")}
+        confirmLabel={t("clearButton")}
+        variant="danger"
+      />
     </div>
   );
 }

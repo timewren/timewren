@@ -29,6 +29,7 @@ import { toast } from "sonner";
 import { Breadcrumbs } from "@/components/dashboard-nav";
 import { SubtasksSection } from "@/components/tasks/SubtasksSection";
 import { TaskAttachments } from "@/components/tasks/TaskAttachments";
+import { isLoadFailure, LoadFailed } from "@/components/ui/LoadFailed";
 
 const TaskNotes = dynamic(
   () => import("@/components/tasks/TaskNotes").then((m) => m.TaskNotes),
@@ -40,14 +41,15 @@ const TaskComments = dynamic(
   { ssr: false },
 );
 
+import { DeleteTaskDialog } from "@/components/tasks/DeleteTaskDialog";
 import { TimeIntervalsOverview } from "@/components/time/TimeIntervalsOverview";
-import { ConfirmDialog } from "@/components/ui";
 import { LoadingScreen } from "@/components/ui/LoadingScreen";
 import { useModules } from "@/hooks/useModules";
 import { useTaskDeleteUndo } from "@/hooks/useTaskDeleteUndo";
 import { toIntlLocale } from "@/i18n/format-locale";
 import { toLocalDateStr } from "@/lib/format";
 import { clockRangeHours, clockRangeToInstants } from "@/lib/time/clock-range";
+import { toastError } from "@/lib/trpc/error-toast";
 import { trpc } from "@/providers/trpc-provider";
 
 const statusConfig = {
@@ -62,12 +64,12 @@ const statusConfig = {
   in_progress: {
     icon: PlayCircle,
     color:
-      "text-amber-600 bg-amber-100 dark:text-amber-400 dark:bg-amber-900/30",
+      "text-amber-700 bg-amber-100 dark:text-amber-400 dark:bg-amber-900/30",
   },
   done: {
     icon: CheckCircle2,
     color:
-      "text-green-600 bg-green-100 dark:text-green-400 dark:bg-green-900/30",
+      "text-green-700 bg-green-100 dark:text-green-400 dark:bg-green-900/30",
   },
 };
 
@@ -81,7 +83,7 @@ const priorityConfig = {
     bg: "bg-blue-100 dark:bg-blue-900/30",
   },
   high: {
-    color: "text-orange-600 dark:text-orange-400",
+    color: "text-orange-700 dark:text-orange-400",
     bg: "bg-orange-100 dark:bg-orange-900/30",
   },
   urgent: {
@@ -103,6 +105,7 @@ export default function TaskDetailPage({
   const { id } = use(params);
   const t = useTranslations("tasks");
   const tc = useTranslations("common");
+  const tf = useTranslations("common.actionFailed");
   const locale = useLocale();
   const intlLocale = toIntlLocale(locale);
   const priorityLabel = (key: (typeof priorityKeys)[number]) =>
@@ -121,7 +124,14 @@ export default function TaskDetailPage({
 
   const utils = trpc.useUtils();
 
-  const { data: task, isLoading } = trpc.tasks.getById.useQuery({ id });
+  const {
+    data: task,
+    isLoading,
+    error: loadError,
+    isPaused: loadPaused,
+    isFetching: loadFetching,
+    refetch: reload,
+  } = trpc.tasks.getById.useQuery({ id });
   const { isEnabled: isModuleEnabled, isPlaceholder: modulesPlaceholder } =
     useModules();
   const { data: clients } = trpc.clients.list.useQuery(undefined, {
@@ -158,6 +168,14 @@ export default function TaskDetailPage({
   });
 
   const markDoneMutation = trpc.tasks.markDone.useMutation({
+    onError: (error, variables) => {
+      toastError(
+        error,
+        tf("taskDone"),
+        () => markDoneMutation.mutate(variables),
+        tf("taskDone"),
+      );
+    },
     onSuccess: () => {
       utils.tasks.getById.invalidate({ id });
       utils.tasks.list.invalidate();
@@ -298,7 +316,7 @@ export default function TaskDetailPage({
       return {
         kind: "soon" as const,
         label: t("deadline.inDays", { count: daysUntil }),
-        color: "text-yellow-600",
+        color: "text-yellow-700 dark:text-yellow-400",
         urgent: true,
       };
     }
@@ -315,6 +333,17 @@ export default function TaskDetailPage({
   }
 
   if (!task) {
+    if (isLoadFailure({ error: loadError, isPaused: loadPaused })) {
+      return (
+        <LoadFailed
+          error={loadError}
+          onRetry={() => void reload()}
+          isRetrying={loadFetching}
+          backHref="/dashboard/tasks"
+          backLabel={t("detail.backToTasks")}
+        />
+      );
+    }
     return (
       <div className="py-12 text-center">
         <p className="text-gray-600 dark:text-gray-400">
@@ -488,7 +517,7 @@ export default function TaskDetailPage({
                     {task.description}
                   </span>
                 ) : (
-                  <span className="italic text-gray-400 dark:text-gray-500">
+                  <span className="italic text-tt-graa">
                     {t("sidePanel.addDescription")}
                   </span>
                 )}
@@ -665,7 +694,7 @@ export default function TaskDetailPage({
                     <button
                       type="button"
                       onClick={() => setEditingField(null)}
-                      className="rounded p-0.5 text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700"
+                      className="rounded p-0.5 text-tt-graa hover:bg-gray-100 dark:hover:bg-gray-700"
                       aria-label={tc("cancel")}
                     >
                       <X className="h-3.5 w-3.5" />
@@ -681,7 +710,7 @@ export default function TaskDetailPage({
                     {task.deadline ? (
                       new Date(task.deadline).toLocaleDateString(intlLocale)
                     ) : (
-                      <span className="text-xs italic text-gray-400">
+                      <span className="text-xs italic text-tt-graa">
                         {t("detail.none")}
                       </span>
                     )}
@@ -707,7 +736,7 @@ export default function TaskDetailPage({
                   {taskClient ? (
                     taskClient.name
                   ) : (
-                    <span className="italic text-gray-400">
+                    <span className="italic text-tt-graa">
                       {t("detail.none")}
                     </span>
                   )}
@@ -763,7 +792,7 @@ export default function TaskDetailPage({
                       {taskProject.name}
                     </Link>
                   ) : (
-                    <span className="italic text-gray-400">
+                    <span className="italic text-tt-graa">
                       {t("detail.none")}
                     </span>
                   )}
@@ -840,7 +869,7 @@ export default function TaskDetailPage({
                   type="button"
                   onClick={handleMarkDone}
                   disabled={markDoneMutation.isPending}
-                  className="inline-flex w-full items-center justify-center gap-2 rounded-lg border border-green-600 bg-white px-3 py-2 text-sm font-medium text-green-600 hover:bg-green-50 disabled:opacity-50 dark:bg-gray-700"
+                  className="inline-flex w-full items-center justify-center gap-2 rounded-lg border border-green-600 bg-white px-3 py-2 text-sm font-medium text-green-700 dark:text-green-400 hover:bg-green-50 disabled:opacity-50 dark:bg-gray-700"
                 >
                   <CheckCircle2 className="h-4 w-4" />
                   {t("detail.markDone")}
@@ -1004,7 +1033,7 @@ export default function TaskDetailPage({
                             className="block text-brand-600 dark:text-brand-400 hover:text-brand-700 dark:hover:text-brand-300"
                           >
                             {attachment.filename}{" "}
-                            <span className="text-gray-400">
+                            <span className="text-tt-graa">
                               ({Math.round((attachment.size || 0) / 1024)} KB)
                             </span>
                           </a>
@@ -1015,7 +1044,7 @@ export default function TaskDetailPage({
                             className="block"
                           >
                             {attachment.filename}{" "}
-                            <span className="text-gray-400">
+                            <span className="text-tt-graa">
                               ({Math.round((attachment.size || 0) / 1024)} KB)
                             </span>
                           </span>
@@ -1030,7 +1059,7 @@ export default function TaskDetailPage({
         </div>
       </div>
 
-      <ConfirmDialog
+      <DeleteTaskDialog
         isOpen={showDeleteConfirm}
         onClose={() => setShowDeleteConfirm(false)}
         onConfirm={async () => {
@@ -1057,8 +1086,6 @@ export default function TaskDetailPage({
         }}
         title={t("page.deleteTitle")}
         description={t("detail.deleteDescription")}
-        confirmLabel={tc("delete")}
-        variant="danger"
         isLoading={deleteMutation.isPending}
       />
     </div>
@@ -1298,7 +1325,7 @@ function TimeTab({
                       className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm dark:border-gray-600 dark:bg-gray-700 dark:text-white focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500/20"
                     />
                   </div>
-                  <span className="mt-5 text-gray-400">–</span>
+                  <span className="mt-5 text-tt-graa">–</span>
                   <div className="flex-1">
                     <label
                       htmlFor="time-end"

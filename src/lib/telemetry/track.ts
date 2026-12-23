@@ -28,7 +28,15 @@ export type ProductEvent =
   // Aktivering (#91): første tidspost nogensinde, med minutter fra signup
   | "activation.first_time_entry"
   | "activation.second_active_day"
-  | "activation.active_week_2";
+  | "activation.active_week_2"
+  // Tragten fra tilmelding til første tid (docs/telemetry.md):
+  // bekræftet adresse (metadata: { minutesSinceSignup }), velkomstkortet
+  // lukket uden at starte (metadata: { surface }), tjeklistens trin
+  // (metadata: { step }) og tjeklisten lukket.
+  | "signup.email_verified"
+  | "onboarding.skipped"
+  | "checklist.step_done"
+  | "checklist.dismissed";
 
 export type ProductEventSource = "web" | "extension" | "desktop" | "api";
 
@@ -57,6 +65,46 @@ export function trackEvent(params: {
   if (params.event === "time_entry.created") {
     trackFirstTimeEntry(params.userId, params.orgId ?? null, params.source);
   }
+}
+
+/**
+ * Transaktionslås pr. bruger og nøgle (fx event eller event + trin). Holdes
+ * til transaktionen slutter, så "indsæt hvis den ikke findes" ikke kan køre
+ * samtidig for samme nøgle (to faner, der lukker samme kort). Kræver ingen
+ * unik indeks, så eksisterende dubletter i product_events er ligegyldige.
+ */
+export function lockEventKey(userId: string, key: string) {
+  return sql`SELECT pg_advisory_xact_lock(hashtext(${userId}), hashtext(${key}))`;
+}
+
+/**
+ * Som trackEvent, men højst én række pr. bruger og event (fx
+ * "signup.email_verified", som kan nås ad flere veje og ved genforsøg).
+ */
+export function trackEventOnce(params: {
+  userId: string;
+  orgId?: string | null;
+  event: ProductEvent;
+  source?: ProductEventSource;
+  metadata?: Record<string, unknown>;
+}): void {
+  db.transaction(async (tx) => {
+    await tx.execute(lockEventKey(params.userId, params.event));
+    await tx.execute(sql`
+      INSERT INTO product_events (user_id, organization_id, event, source, metadata)
+      SELECT ${params.userId}, ${params.orgId ?? null}, ${params.event},
+        ${params.source ?? "web"}, ${params.metadata ? JSON.stringify(params.metadata) : null}::jsonb
+      WHERE NOT EXISTS (
+        SELECT 1 FROM product_events
+        WHERE user_id = ${params.userId} AND event = ${params.event}
+      )
+    `);
+  }).catch((err) => {
+    console.error(
+      `[Telemetry] ${params.event} kunne ikke gemmes:`,
+      err instanceof Error ? err.message : err,
+    );
+  });
 }
 
 /**

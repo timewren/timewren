@@ -4,14 +4,16 @@
     "loading": "Loading reports...",
     "title": "Reports and analysis",
     "description": "Get insight into your hours and revenue",
+    "moreActions": "More reports and actions",
     "shareLink": "Share link",
     "utilization": "Utilisation",
     "teamProfitability": "Team profitability",
     "realRate": "Real hourly rate",
     "coverage": "Coverage",
     "schedule": "Schedule",
-    "loadError": "Could not load the report data.",
-    "retry": "Try again"
+    "loadError": "The report could not be loaded",
+    "retry": "Try again",
+    "materials": "Materials"
   },
   "stats": {
     "label": "Report key figures",
@@ -46,6 +48,7 @@
     "lockedDates": "Locked dates",
     "rollingPeriod": "Rolling period",
     "views": "{count, plural, one {# view} other {# views}}",
+    "createdBy": "shared by {name}",
     "copyLink": "Copy link",
     "revokeLink": "Revoke link"
   },

@@ -14,6 +14,7 @@ import { validateUrlForSSRF } from "@/lib/utils/ssrf-protection";
 import { testWebhook } from "@/lib/webhooks/delivery";
 import { maskWebhookSecret } from "@/lib/webhooks/signing";
 import {
+  orgAdminProcedure,
   protectedProcedure,
   router,
   subscribedOrgAdminProcedure,
@@ -51,7 +52,7 @@ function generateSecret(): string {
 
 export const webhooksRouter = router({
   // List all webhooks for the current user
-  list: protectedProcedure.query(async ({ ctx }) => {
+  list: orgAdminProcedure.query(async ({ ctx }) => {
     const userId = ctx.session.user.id;
 
     const webhooks = await ctx.db.query.outgoingWebhooks.findMany({
@@ -77,7 +78,7 @@ export const webhooksRouter = router({
   }),
 
   // Get a single webhook by ID
-  getById: protectedProcedure
+  getById: orgAdminProcedure
     .input(z.object({ id: z.string().uuid() }))
     .query(async ({ ctx, input }) => {
       const userId = ctx.session.user.id;
@@ -404,7 +405,7 @@ export const webhooksRouter = router({
     }),
 
   // Get delivery history for a webhook
-  getDeliveries: protectedProcedure
+  getDeliveries: orgAdminProcedure
     .input(
       z.object({
         webhookId: z.string().uuid(),
@@ -438,7 +439,7 @@ export const webhooksRouter = router({
     }),
 
   // Get webhook stats
-  getStats: protectedProcedure.query(async ({ ctx }) => {
+  getStats: orgAdminProcedure.query(async ({ ctx }) => {
     const userId = ctx.session.user.id;
 
     const webhooks = await ctx.db.query.outgoingWebhooks.findMany({

@@ -83,6 +83,7 @@ Headere, der sendes med hver levering:
 | `X-Webhook-Signature` | HMAC-SHA256 i hex af den rå forespørgsels-body |
 | `X-Webhook-Event` | Hændelsestypen |
 | `X-Webhook-Timestamp` | Samme værdi som `timestamp` i body'en |
+| `X-Webhook-Delivery-Id` | Leveringens unikke id, det samme ved hvert forsøg |
 | `X-Webhook-Delivery-Attempt` | 1 ved første forsøg, derefter 2, 3, ... |
 | `User-Agent` | `TimeTrack-Webhooks/1.0` |
 
@@ -120,11 +121,11 @@ app.post("/timewren", express.raw({ type: "application/json" }), (req, res) => {
 app.listen(3001);
 ```
 
-Signaturen beskytter ikke mod gentagne afspilninger. Er det vigtigt, så afvis også payloads, hvis `timestamp` er for gammel, og fjern dubletter ud fra postens id.
+Signaturen beskytter ikke mod gentagne afspilninger. Er det vigtigt, så afvis også payloads, hvis `timestamp` er for gammel, og fjern dubletter ud fra `X-Webhook-Delivery-Id`.
 
 ## Genforsøg og deaktivering
 
-Det første forsøg sker lige efter hændelsen. Fejler det, markeres leveringen `pending_retry`, og et cronjob (`/api/cron/webhook-retry`, hvert 5. minut i den medfølgende cron-container) prøver igen, indtil der er gjort `retryCount` forsøg, og markerer den derefter `failed`. Der er ingen eksponentiel backoff, så et genforsøg venter på næste kørsel af cronjobbet.
+Det første forsøg sker lige efter hændelsen. Fejler det, markeres leveringen `pending_retry`, og et cronjob (`/api/cron/webhook-retry`, hvert 5. minut i den medfølgende cron-container) prøver igen, indtil der er gjort `retryCount` forsøg, og markerer den derefter `failed`. Ventetiden før hvert genforsøg vokser: mindst 1 minut, derefter 5 minutter, 30 minutter, 2 timer og 6 timer.
 
 Efter 10 fejlede første forsøg i træk deaktiveres en webhook automatisk (`isActive` bliver `false` med en begrundelse). Aktivér den igen med `PATCH /webhooks/{id}` og `{"isActive": true}`. Det nulstiller også fejltælleren. Et dagligt job fjerner gamle leveringslogs: vellykkede efter 30 dage, fejlede efter 90.
 

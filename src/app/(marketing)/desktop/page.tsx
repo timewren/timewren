@@ -14,6 +14,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { DesktopBuyButton } from "@/components/desktop/DesktopBuyButton";
 import { Footer } from "@/components/Footer";
+import { CampaignLink } from "@/components/marketing/CampaignLink";
 import { CTASection } from "@/components/marketing/CTASection";
 import { FAQAccordion } from "@/components/marketing/FAQAccordion";
 import { FeatureCard } from "@/components/marketing/FeatureCard";
@@ -26,6 +27,7 @@ import {
   FREE_MAX_SEATS,
 } from "@/lib/billing/plan-limits";
 import {
+  appLinkHref,
   BUSINESS_BASE_PRICE_MONTHLY,
   BUSINESS_INCLUDED_SEATS,
   DESKTOP_LIFETIME_MAX_DEVICES,
@@ -48,6 +50,7 @@ export const metadata: Metadata = {
   description:
     "TimeTrack Desktop: auto-tracking med AI, kalender, klippekort og fakturering. Dine data forbliver på din computer. Download til Windows og macOS.",
   openGraph: {
+    images: ["/opengraph-image"],
     title: "TimeTrack Desktop: tidsregistrering der kører på din computer",
     description:
       "Auto-tracking med AI, kalender, klippekort og fakturering. Dine data forbliver på din computer.",
@@ -285,13 +288,14 @@ export default function DesktopPage() {
                   kunder
                 </li>
               </ul>
-              <Link
-                href="/register?ref=desktop-pricing"
+              <CampaignLink
+                data-signup-location="pricing_plan"
+                href={appLinkHref("/register?ref=desktop-pricing")}
                 className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-slate-900 px-6 py-3 font-semibold text-white transition hover:bg-slate-800"
               >
                 Kom i gang gratis
                 <ArrowRight className="h-4 w-4" />
-              </Link>
+              </CampaignLink>
             </div>
 
             {/* Solo Cloud */}
@@ -335,13 +339,14 @@ export default function DesktopPage() {
                   Billy/Dinero-integration
                 </li>
               </ul>
-              <Link
-                href="/register?ref=desktop-pricing"
+              <CampaignLink
+                data-signup-location="pricing_plan"
+                href={appLinkHref("/register?ref=desktop-pricing")}
                 className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-brand-600 px-6 py-3 font-semibold text-white transition hover:bg-brand-700"
               >
                 Start gratis
                 <ArrowRight className="h-4 w-4" />
-              </Link>
+              </CampaignLink>
             </div>
 
             {/* Team Cloud */}
@@ -383,13 +388,14 @@ export default function DesktopPage() {
                   Kundeportal
                 </li>
               </ul>
-              <Link
-                href="/register?plan=team&ref=desktop-pricing"
+              <CampaignLink
+                data-signup-location="pricing_plan"
+                href={appLinkHref("/register?plan=team&ref=desktop-pricing")}
                 className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-slate-900 px-6 py-3 font-semibold text-white transition hover:bg-slate-800"
               >
                 Start gratis
                 <ArrowRight className="h-4 w-4" />
-              </Link>
+              </CampaignLink>
             </div>
 
             {/* Business Cloud */}
@@ -431,13 +437,16 @@ export default function DesktopPage() {
                   Prioriteret support
                 </li>
               </ul>
-              <Link
-                href="/register?plan=business&ref=desktop-pricing"
+              <CampaignLink
+                data-signup-location="pricing_plan"
+                href={appLinkHref(
+                  "/register?plan=business&ref=desktop-pricing",
+                )}
                 className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-slate-900 px-6 py-3 font-semibold text-white transition hover:bg-slate-800"
               >
                 Start gratis
                 <ArrowRight className="h-4 w-4" />
-              </Link>
+              </CampaignLink>
             </div>
           </div>
         </div>

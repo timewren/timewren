@@ -22,6 +22,7 @@ export const metadata: Metadata = {
   ],
   alternates: { canonical: "/belaegningsgrad-beregner" },
   openGraph: {
+    images: ["/opengraph-image"],
     title: TITLE,
     description: DESCRIPTION,
     url: "/belaegningsgrad-beregner",

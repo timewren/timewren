@@ -162,5 +162,32 @@
       "monthly": "monthly",
       "everyDays": "every {days} days"
     }
-  }
+  },
+  "syncLatency": {
+    "heading": "Sync between devices (7 days)",
+    "subheading": "From a start on one device until another device type sees the timer",
+    "error": "The measurement could not be loaded: {message}",
+    "empty": "No measurements yet. They arrive when a timer started on one device is read by another within 5 min.",
+    "median": "median",
+    "p90": "{value} for 9 out of 10",
+    "count": "{count, plural, one {# measurement} other {# measurements}}",
+    "startedOn": "Started on",
+    "seenOn": "Seen on",
+    "medianColumn": "Median",
+    "p90Column": "90%",
+    "countColumn": "Measurements",
+    "seconds": "≤ {value} s",
+    "minutes": "≤ {value} min",
+    "kinds": {
+      "web": "Web (tab)",
+      "pwa": "Web (installed app)",
+      "extension": "Browser extension",
+      "mobile": "Mobile app",
+      "desktop": "Desktop",
+      "api": "API",
+      "mcp": "MCP",
+      "ukendt": "Unknown"
+    }
+  },
+  "unknownError": "Unknown error"
 }

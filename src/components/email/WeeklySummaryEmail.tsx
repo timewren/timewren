@@ -3,6 +3,7 @@ import { toIntlLocale } from "@/i18n/format-locale";
 import type { DemoCurrency } from "@/lib/demo/demo-mode";
 import { formatMailHours, mailT } from "@/lib/email/locale";
 import type { MailBrand } from "@/lib/email/mail-brand";
+import type { WeekOverview } from "@/lib/reports/weekly-overview";
 import { MAIL, MAIL_DASHBOARD_URL, MAIL_FONT } from "./brand";
 import {
   EmailButton,
@@ -20,6 +21,8 @@ interface TopClient {
 }
 
 interface WeeklySummaryEmailProps {
+  /** Synligt afmeldingslink; sættes sammen med List-Unsubscribe-headeren. */
+  unsubscribeUrl?: string;
   userName: string;
   weekNumber: number;
   year: number;
@@ -33,6 +36,8 @@ interface WeeklySummaryEmailProps {
   topClients: TopClient[];
   // Streaks and highlights
   daysTracked: number;
+  /** Fakturerbart, belægning og huller mod normtiden; null = vises ikke */
+  overview?: WeekOverview | null;
   dashboardUrl?: string;
   locale?: string;
   currencyCode?: DemoCurrency;
@@ -41,6 +46,7 @@ interface WeeklySummaryEmailProps {
 }
 
 export function WeeklySummaryEmail({
+  unsubscribeUrl,
   mailBrand,
   userName,
   weekNumber,
@@ -52,6 +58,7 @@ export function WeeklySummaryEmail({
   unbilledAmount,
   topClients,
   daysTracked,
+  overview = null,
   dashboardUrl = mailBrand?.dashboardUrl ?? MAIL_DASHBOARD_URL,
   locale = "da",
   currencyCode = "DKK",
@@ -78,6 +85,7 @@ export function WeeklySummaryEmail({
 
   return (
     <EmailShell
+      unsubscribeUrl={unsubscribeUrl}
       mailBrand={mailBrand}
       locale={locale}
       preview={t("weekly.preview", {
@@ -113,6 +121,53 @@ export function WeeklySummaryEmail({
           },
         ]}
       />
+
+      {overview && (
+        <EmailStats
+          stats={[
+            {
+              label: t("weekly.billableLabel"),
+              value: t("hoursUnit", {
+                hours: fmtHours(overview.billableHours),
+              }),
+              sub: t("weekly.billableSub", { hours: fmtHours(hoursThisWeek) }),
+            },
+            ...(overview.utilizationPct !== null
+              ? [
+                  {
+                    label: t("weekly.utilizationLabel"),
+                    value: t("weekly.utilizationValue", {
+                      pct: overview.utilizationPct,
+                    }),
+                    sub: t("weekly.utilizationSub", {
+                      hours: fmtHours(overview.expectedHours),
+                    }),
+                  },
+                  {
+                    label: t("weekly.missingLabel"),
+                    value:
+                      overview.missingHours > 0
+                        ? t("hoursUnit", {
+                            hours: fmtHours(overview.missingHours),
+                          })
+                        : t("weekly.missingNone"),
+                    sub: t("weekly.missingSub"),
+                  },
+                ]
+              : []),
+          ]}
+        />
+      )}
+
+      {overview && overview.missingHours > 0 && (
+        <Text style={emailText}>
+          {mailMarkup(
+            t("weekly.missingText", {
+              hours: fmtHours(overview.missingHours),
+            }),
+          )}
+        </Text>
+      )}
 
       {unbilledAmount > 0 && (
         <Text style={emailText}>

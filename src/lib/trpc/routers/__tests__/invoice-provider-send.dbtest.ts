@@ -32,7 +32,11 @@ const billy = {
   sends: 0,
   sendMode: "ok" as SendMode,
   delayMs: 150,
-  /** Runs while Billy handles POST /send, before it answers. */
+  /** The bodies of POST /invoices/{id}/emails. */
+  mails: [] as unknown[],
+  /** The contact persons Billy has on the client. */
+  persons: [] as { id: string; email: string }[],
+  /** Runs while Billy handles the mail, before it answers. */
   onSend: undefined as (() => Promise<void>) | undefined,
 };
 
@@ -50,9 +54,14 @@ async function fakeBilly(url: string, init?: RequestInit) {
   if (pathname.endsWith("/v2/organization")) {
     return json({ organization: { id: "billy-org", name: "Billy Org" } });
   }
-  const send = pathname.match(/\/v2\/invoices\/([^/]+)\/send$/);
+  if (pathname.endsWith("/v2/contactPersons")) {
+    return json({ contactPersons: billy.persons });
+  }
+  // Billy's documented address; anything else is a 404, as in the real API.
+  const send = pathname.match(/\/v2\/invoices\/([^/]+)\/emails$/);
   if (send && method === "POST") {
     billy.sends++;
+    billy.mails.push(JSON.parse(String(init?.body)));
     await billy.onSend?.();
     if (billy.sendMode === "fail500") return json({ error: "boom" }, 500);
     if (billy.sendMode === "refuse422") return json({ error: "nope" }, 422);
@@ -177,6 +186,11 @@ describe.skipIf(!enabled)(
     beforeEach(() => {
       billy.creates = 0;
       billy.sends = 0;
+      billy.mails = [];
+      billy.persons = [
+        { id: "person-2", email: "anden@kunde.test" },
+        { id: "person-1", email: "Faktura@kunde.test" },
+      ];
       billy.sendMode = "ok";
       billy.delayMs = 150;
       billy.onSend = undefined;
@@ -231,6 +245,56 @@ describe.skipIf(!enabled)(
         externalId: "b-1",
         accountId: "billy-org",
       });
+    });
+
+    it("mailer til kontaktpersonen med kundens adresse, med emne og tekst", async () => {
+      const { acc, client } = await seedWorld();
+      const api = webCaller(acc).integrations;
+      const first = await seedInvoice(acc, client.id);
+      await api.exportInvoiceToBilly(
+        sendInput(first.id, await reviewOf(acc, first.id)),
+      );
+      const second = await seedInvoice(acc, client.id);
+      await api.exportInvoiceToBilly({
+        ...sendInput(second.id, await reviewOf(acc, second.id)),
+        contactMessage: "Tak for samarbejdet",
+      });
+      expect(billy.mails).toEqual([
+        {
+          email: {
+            contactPersonId: "person-1",
+            emailSubject: "Faktura 77",
+            emailBody: "Hej\n\nHer er faktura 77.",
+          },
+        },
+        {
+          email: {
+            contactPersonId: "person-1",
+            emailSubject: "Faktura 77",
+            emailBody: "Tak for samarbejdet",
+          },
+        },
+      ]);
+    });
+
+    it("uden en kontaktperson med kundens adresse oprettes og godkendes intet", async () => {
+      const { acc, client } = await seedWorld();
+      const invoice = await seedInvoice(acc, client.id);
+      const expected = await reviewOf(acc, invoice.id);
+      billy.persons = [{ id: "person-2", email: "anden@kunde.test" }];
+
+      const err = await errorOf(
+        webCaller(acc).integrations.exportInvoiceToBilly(
+          sendInput(invoice.id, expected),
+        ),
+      );
+      expect(err.code).toBe("BAD_REQUEST");
+      expect(err.message).toContain("kontaktperson");
+      expect(billy.creates).toBe(0);
+      const row = await db.query.invoices.findFirst({
+        where: eq(invoices.id, invoice.id),
+      });
+      expect(row?.billyInvoiceId).toBeNull();
     });
 
     it("en gentagelse efter afsendelsen afvises uden at maile igen", async () => {
@@ -305,7 +369,7 @@ describe.skipIf(!enabled)(
       const expected = await reviewOf(acc, invoice.id);
       const caller = webCaller(acc);
 
-      // Set fra en anden forbindelse, mens Billy behandler POST /send: det er
+      // Set fra en anden forbindelse, mens Billy behandler mailen: det er
       // det, der står tilbage, hvis processen dør lige nu.
       let duringSend:
         | {

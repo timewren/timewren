@@ -120,7 +120,7 @@ function ManagersEditor({
             onChange={(e) => update(i, { validFrom: e.target.value })}
             className={inputClass}
           />
-          <span className="text-xs text-gray-400">–</span>
+          <span className="text-xs text-tt-graa">–</span>
           <input
             type="date"
             value={r.validTo}
@@ -132,7 +132,7 @@ function ManagersEditor({
             type="button"
             aria-label={t("departments.remove")}
             onClick={() => setRows((prev) => prev.filter((_, j) => j !== i))}
-            className="rounded p-1 text-gray-400 hover:text-red-500"
+            className="rounded p-1 text-tt-graa hover:text-red-500"
           >
             <X className="h-4 w-4" />
           </button>
@@ -183,9 +183,7 @@ function ManagersEditor({
           </Button>
         </div>
       </div>
-      <p className="text-[11px] text-gray-400 dark:text-gray-500">
-        {t("departments.periodNote")}
-      </p>
+      <p className="text-[11px] text-tt-graa">{t("departments.periodNote")}</p>
     </div>
   );
 }

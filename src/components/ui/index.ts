@@ -10,6 +10,7 @@ export {
 } from "./Badge";
 export {
   Button,
+  ButtonLink,
   type ButtonSize,
   type ButtonVariant,
   DangerButton,

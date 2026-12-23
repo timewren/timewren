@@ -16,11 +16,12 @@ describe("robots", () => {
     expect(ai?.userAgent).toEqual(
       expect.arrayContaining(["GPTBot", "ClaudeBot", "PerplexityBot"]),
     );
-    expect(ai?.allow).toBe("/");
+    expect(ai?.allow).toContain("/");
   });
 
   it("spærrer de private stier for alle regler", () => {
     for (const rule of cloudRules()) {
+      expect(rule.allow).toEqual(["/", "/api/og?"]);
       expect(rule.disallow).toEqual(
         expect.arrayContaining(["/api/", "/dashboard/", "/portal/"]),
       );

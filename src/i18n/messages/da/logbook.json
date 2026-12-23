@@ -17,7 +17,7 @@
     "sat": "Lørdag",
     "sun": "Søndag"
   },
-  "hoursShort": "{hours}t",
+  "hoursShort": "{hours} t",
   "timerSyntheticNote": "Tidspunkt udledt af timerens varighed. Pauser vises ikke",
   "detail": {
     "noAccess": "Du har ikke adgang til at se detaljer for denne medarbejder.",

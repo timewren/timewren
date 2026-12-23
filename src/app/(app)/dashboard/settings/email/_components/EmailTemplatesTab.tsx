@@ -75,7 +75,7 @@ export function EmailTemplatesTab() {
 
   const duplicateMutation = trpc.emailTemplates.duplicate.useMutation({
     onSuccess: () => {
-      utils.emailTemplates.list.invalidate();
+      void utils.emailTemplates.list.invalidate();
       toast.success(t("duplicated"));
     },
     onError: (error) => {
@@ -85,7 +85,7 @@ export function EmailTemplatesTab() {
 
   const deleteMutation = trpc.emailTemplates.delete.useMutation({
     onSuccess: () => {
-      utils.emailTemplates.list.invalidate();
+      void utils.emailTemplates.list.invalidate();
       toast.success(t("deleted"));
     },
     onError: (error) => {
@@ -95,7 +95,7 @@ export function EmailTemplatesTab() {
 
   const setDefaultMutation = trpc.emailTemplates.setDefault.useMutation({
     onSuccess: () => {
-      utils.emailTemplates.list.invalidate();
+      void utils.emailTemplates.list.invalidate();
       toast.success(t("defaultUpdated"));
     },
     onError: (error) => {
@@ -106,7 +106,7 @@ export function EmailTemplatesTab() {
   const createDefaultsMutation = trpc.emailTemplates.createDefaults.useMutation(
     {
       onSuccess: (data) => {
-        utils.emailTemplates.list.invalidate();
+        void utils.emailTemplates.list.invalidate();
         if (data.created > 0) {
           toast.success(t("defaultsCreated", { count: data.created }));
         } else {

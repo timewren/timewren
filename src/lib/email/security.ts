@@ -202,7 +202,13 @@ export async function sendTwoFactorCodeEmail({
   const subject = t("twoFactor.subject", { code });
 
   return withEmailLogging(
-    { emailType: "two_factor_code", to, subject, userId },
+    // Emnet gemmes i mailloggen; koden må kun stå i den mail, der sendes
+    {
+      emailType: "two_factor_code",
+      to,
+      subject: t("twoFactor.heading"),
+      userId,
+    },
     async () => {
       const response = await resend.emails.send({
         from: mb?.from ?? DEFAULT_FROM_EMAIL,

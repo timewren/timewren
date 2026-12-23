@@ -4,7 +4,7 @@
   "languageDescription": "Escolha seu idioma preferido",
   "theme": "Tema",
   "rounding": "Arredondamento do tempo",
-  "roundingDescription": "O arredondamento afeta apenas a exibição, os relatórios e o faturamento. O tempo real nunca é alterado.",
+  "roundingDescription": "O arredondamento afeta a exibição e os relatórios. As faturas só o usam nos clientes com \"Usar o arredondamento nas faturas\" ativado. O tempo real nunca é alterado.",
   "roundingEnabled": "Arredondar registros de tempo",
   "roundingMinutes": "Arredondar para o mais próximo",
   "roundingMethod": "Método de arredondamento",

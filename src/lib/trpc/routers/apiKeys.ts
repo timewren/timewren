@@ -4,6 +4,7 @@ import { TRPCError } from "@trpc/server";
 import { and, desc, eq } from "drizzle-orm";
 import { z } from "zod";
 import { st, tr } from "@/i18n/server-text";
+import { defaultApiKeyExpiry } from "@/lib/api/key-expiry";
 import { RESOURCES } from "@/lib/api/scopes";
 import { apiKeys } from "@/lib/db/schema";
 import { orgAdminProcedure, protectedProcedure, router } from "../trpc";
@@ -54,7 +55,8 @@ export const apiKeysRouter = router({
       z.object({
         name: z.string().min(1).max(100),
         scopes: scopeSchema,
-        expiresAt: z.date().optional(),
+        /** Udeladt giver et år; null er det aktive valg "uden udløb". */
+        expiresAt: z.date().nullable().optional(),
       }),
     )
     .mutation(async ({ ctx, input }) => {
@@ -69,7 +71,10 @@ export const apiKeysRouter = router({
         keyHash,
         keyPrefix,
         scopes: input.scopes,
-        expiresAt: input.expiresAt,
+        expiresAt:
+          input.expiresAt === undefined
+            ? defaultApiKeyExpiry()
+            : input.expiresAt,
       });
 
       return { key: rawKey, prefix: keyPrefix };

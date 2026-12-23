@@ -23,6 +23,7 @@ export const metadata: Metadata = {
   description: `Dansk tidsregistrering-software: registrér tid pr. kunde og projekt, få rapporter og fakturér direkte. Gratis at starte, ${SUBSCRIPTION_PRICE_MONTHLY} kr./md. ekskl. moms for selvstændige. Integration med Billy, Dinero og e-conomic.`,
   alternates: { canonical: "/tidsregistrering-software" },
   openGraph: {
+    images: ["/opengraph-image"],
     title: "Tidsregistrering-software til freelancere og konsulenter",
     description: `Dansk tidsregistrering-software: registrér tid pr. kunde og projekt, få rapporter og fakturér direkte. Gratis at starte, ${SUBSCRIPTION_PRICE_MONTHLY} kr./md. ekskl. moms for selvstændige.`,
     url: "/tidsregistrering-software",

@@ -119,7 +119,7 @@
     "renameFailed": "De subtaak kon niet worden hernoemd",
     "createFailed": "De subtaak kon niet worden aangemaakt",
     "deleted": "Subtaak verwijderd",
-    "undo": "Ongedaan maken",
+    "undo": "Opnieuw aanmaken",
     "deleteFailed": "De subtaak kon niet worden verwijderd",
     "progress": "{completed}/{total} klaar",
     "markDone": "\"{title}\" als klaar markeren",

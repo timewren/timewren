@@ -1,0 +1,33 @@
+{
+  "unknownDevice": "Ukendt",
+  "stats": {
+    "logins14d": "Logins (14d)",
+    "activeSessions": "Aktive sessions",
+    "uniqueUsers": "Unikke brugere",
+    "impersonation": "Impersonation",
+    "flagged": "Flagget",
+    "banned": "Banned",
+    "sharedIps": "Delte IP'er"
+  },
+  "impersonation": {
+    "title": "Aktiv impersonation",
+    "adminToUser": "Admin → bruger"
+  },
+  "recentLogins": "Seneste logins",
+  "topIps": "Top IP-adresser",
+  "shared": "delt",
+  "columns": {
+    "time": "Tidspunkt",
+    "user": "Bruger",
+    "ip": "IP",
+    "device": "Enhed",
+    "logins": "Logins",
+    "uniqueUsers": "Unikke brugere"
+  },
+  "audit": {
+    "title": "Sikkerheds-audit trail",
+    "admin": "Admin",
+    "target": "Target:",
+    "empty": "Ingen sikkerhedshandlinger i perioden"
+  }
+}

@@ -1,6 +1,7 @@
 import { and, eq, isNull, ne } from "drizzle-orm";
 import type { db as dbType } from "@/lib/db";
 import { invoices } from "@/lib/db/schema";
+import { loadIssuedVatValues } from "@/lib/invoices/issued-values";
 import { emitWebhookEvent } from "@/lib/webhooks/events";
 
 /**
@@ -18,16 +19,30 @@ import { emitWebhookEvent } from "@/lib/webhooks/events";
  * Webhooken sendes til fakturaens ejer/org, ikke den der udløste synken.
  */
 export async function markInvoicePaid(
-  db: Pick<typeof dbType, "update">,
+  db: Pick<typeof dbType, "update" | "select" | "query">,
   params: {
     invoiceId: string;
     paidDate: Date;
     previousStatus: string | null;
   },
 ) {
+  // En kladde, der er eksporteret og betalt i regnskabsprogrammet, er
+  // udstedt dér: lås dens værdier som ved enhver anden udstedelse.
+  const draft =
+    params.previousStatus === "draft"
+      ? await db.query.invoices.findFirst({
+          where: eq(invoices.id, params.invoiceId),
+        })
+      : undefined;
+  const issued = draft ? await loadIssuedVatValues(db, draft) : undefined;
   const [updated] = await db
     .update(invoices)
-    .set({ status: "paid", paidDate: params.paidDate, updatedAt: new Date() })
+    .set({
+      status: "paid",
+      ...issued,
+      paidDate: params.paidDate,
+      updatedAt: new Date(),
+    })
     .where(
       and(
         eq(invoices.id, params.invoiceId),

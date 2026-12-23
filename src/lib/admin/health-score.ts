@@ -43,16 +43,24 @@ export type HealthScoreInputs = {
   calendarConnections: number;
 };
 
-export function healthLabel(score: number) {
+/** Score band; the UI shows it as `adminUsers.health.bands.<band>`. */
+export type HealthBand =
+  | "excellent"
+  | "healthy"
+  | "atRisk"
+  | "weak"
+  | "critical";
+
+export function healthLabel(score: number): HealthBand {
   return score >= 80
-    ? "Fantastisk"
+    ? "excellent"
     : score >= 60
-      ? "Sund"
+      ? "healthy"
       : score >= 40
-        ? "I risiko"
+        ? "atRisk"
         : score >= 20
-          ? "Svag"
-          : "Kritisk";
+          ? "weak"
+          : "critical";
 }
 
 export function computeHealthScore(input: HealthScoreInputs, now: Date) {

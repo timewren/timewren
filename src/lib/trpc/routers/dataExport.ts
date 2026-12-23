@@ -39,6 +39,7 @@ import {
   ZIP_EXPORT_TYPES,
 } from "@/lib/export/org-export/access";
 import { clientVatTreatmentSql } from "@/lib/invoices/client-vat-treatment";
+import { loadIssuedVatValues } from "@/lib/invoices/issued-values";
 import { hashToken, revealToken } from "@/lib/security/token-hash";
 import { dateUpperBound } from "@/lib/time/date-bounds";
 import { encryptSecret } from "@/lib/utils/encryption";
@@ -48,7 +49,6 @@ import {
   orgAdminProcedure,
   protectedProcedure,
   router,
-  subscribedProcedure,
 } from "../trpc";
 
 const dataTypeEnum = z.enum([
@@ -819,7 +819,7 @@ export const dataExportRouter = router({
   /**
    * Bulk import clients
    */
-  bulkImportClients: subscribedProcedure
+  bulkImportClients: moduleWriteProcedure("clients")
     .input(
       z.object({
         entries: z.array(
@@ -896,7 +896,7 @@ export const dataExportRouter = router({
   /**
    * Bulk import projects
    */
-  bulkImportProjects: subscribedProcedure
+  bulkImportProjects: moduleWriteProcedure("projects")
     .input(
       z.object({
         entries: z.array(
@@ -1119,6 +1119,10 @@ export const dataExportRouter = router({
       let imported = 0;
       let skipped = 0;
       const errors: string[] = [];
+      const issued = await loadIssuedVatValues(ctx.db, {
+        userId,
+        organizationId: ctx.orgId,
+      });
 
       for (const entry of input.entries) {
         try {
@@ -1153,6 +1157,7 @@ export const dataExportRouter = router({
             // Fastfrosset fra kunden (#1359) som ved oprettelse, ellers får
             // en importeret faktura til en EU-kunde 25 % moms på PDF'en.
             vatTreatment: clientVatTreatmentSql(clientId),
+            ...((entry.status || "draft") !== "draft" && issued),
           });
           imported++;
           existingSet.add(entry.invoiceNumber);

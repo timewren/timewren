@@ -153,7 +153,14 @@ function main(root) {
   const brands = new Set();
   for (const name of Object.keys(profiles).filter(name => name !== 'base')) {
     const brand = name.startsWith('timewren-') ? 'timewren' : 'timetrack';
-    const env = { ...process.env, APP_VARIANT: 'timetrack', ...profileEnv(profiles, name) };
+    const env = {
+      ...process.env,
+      APP_VARIANT: 'timetrack',
+      ...profileEnv(profiles, name),
+      // Local config evaluation only. Never used by a release build.
+      EXPO_PUBLIC_REVENUECAT_IOS_KEY: 'appl_fixture',
+      EXPO_PUBLIC_REVENUECAT_ANDROID_KEY: 'goog_fixture',
+    };
     brands.add(brand);
     const output = execFileSync(process.execPath, ['--eval', resolveConfig], { cwd: root, env, encoding: 'utf8' });
     problems.push(...findProblems(JSON.parse(output), root, brand).map(problem => `${name}: ${problem}`));

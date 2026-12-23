@@ -10,6 +10,7 @@ import {
   activeSettingsHref,
   searchSettings,
 } from "@/components/dashboard-nav/settings-search";
+import { DialogPanel } from "@/components/ui/DialogPanel";
 import { openSettingsHref, useSettingsAnchor } from "@/hooks/useSettingsAnchor";
 import { useVisibleSettingsGroups } from "@/hooks/useVisibleSettingsGroups";
 
@@ -109,7 +110,7 @@ function SettingsSidebar({
                       go(result.href);
                     }}
                     onMouseEnter={() => setActiveIndex(i)}
-                    className={`block rounded-md px-2 py-1.5 text-sm transition-colors ${
+                    className={`block rounded-md px-2 py-1.5 text-sm transition-colors max-md:py-3 ${
                       i === activeIndex
                         ? "bg-brand-50 text-brand-700 dark:bg-tt-gran-lys dark:text-brand-300"
                         : "text-gray-700 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-700/50"
@@ -141,7 +142,7 @@ function SettingsSidebar({
                         href={item.href}
                         onClick={onNavigate}
                         aria-current={active ? "page" : undefined}
-                        className={`block rounded-md px-2 py-1.5 text-sm transition-colors ${
+                        className={`block rounded-md px-2 py-1.5 text-sm transition-colors max-md:py-3 ${
                           active
                             ? "bg-brand-50 font-medium text-brand-700 dark:bg-tt-gran-lys dark:text-brand-300"
                             : "text-gray-700 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-700/50"
@@ -171,6 +172,7 @@ export function SettingsShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const groups = useVisibleSettingsGroups();
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const menuTitleId = useId();
   useSettingsAnchor();
 
   // Mobilknappen viser, hvilken indstillingsside man står på
@@ -181,37 +183,30 @@ export function SettingsShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div>
-      {/* Mobil: menuen står øverst på forsiden, ellers bag en knap */}
-      <div className="mb-4 md:hidden">
-        {pathname === "/dashboard/settings" ? (
-          <div className="rounded-lg border border-gray-200 bg-white p-4 dark:border-gray-700 dark:bg-gray-900">
-            <SettingsSidebar groups={groups} />
-          </div>
+      {/* Mobil: menuen ligger bag en knap, så siden begynder med indholdet */}
+      <button
+        type="button"
+        onClick={() => setSidebarOpen(true)}
+        aria-label={t("openMenu")}
+        aria-haspopup="dialog"
+        className="mb-4 flex min-h-11 items-center gap-2 rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm font-medium text-gray-700 md:hidden dark:border-gray-700 dark:bg-gray-800 dark:text-gray-300"
+      >
+        <Menu className="h-4 w-4" aria-hidden="true" />
+        {currentLabel ? (
+          <span>
+            {t.rich("currentPage", {
+              page: currentLabel,
+              b: (chunks) => (
+                <span className="font-semibold text-gray-900 dark:text-white">
+                  {chunks}
+                </span>
+              ),
+            })}
+          </span>
         ) : (
-          <button
-            type="button"
-            onClick={() => setSidebarOpen(true)}
-            className="flex min-h-11 items-center gap-2 rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm font-medium text-gray-700 shadow-sm dark:border-gray-700 dark:bg-gray-800 dark:text-gray-300"
-            aria-label={t("openMenu")}
-          >
-            <Menu className="h-4 w-4" />
-            {currentLabel ? (
-              <span>
-                {t.rich("currentPage", {
-                  page: currentLabel ?? "",
-                  b: (chunks) => (
-                    <span className="font-semibold text-gray-900 dark:text-white">
-                      {chunks}
-                    </span>
-                  ),
-                })}
-              </span>
-            ) : (
-              t("menuButton")
-            )}
-          </button>
+          t("menuButton")
         )}
-      </div>
+      </button>
 
       {sidebarOpen && (
         <>
@@ -220,18 +215,22 @@ export function SettingsShell({ children }: { children: React.ReactNode }) {
             onClick={() => setSidebarOpen(false)}
             aria-hidden="true"
           />
-          <aside
+          <DialogPanel
+            labelledBy={menuTitleId}
+            onClose={() => setSidebarOpen(false)}
             className="fixed inset-y-0 left-0 z-50 w-72 overflow-y-auto bg-white p-5 shadow-xl dark:bg-gray-900 md:hidden"
-            aria-label={t("menuButton")}
           >
             <div className="mb-4 flex items-center justify-between">
-              <h2 className="text-sm font-semibold text-gray-900 dark:text-white">
+              <h2
+                id={menuTitleId}
+                className="text-sm font-semibold text-gray-900 dark:text-white"
+              >
                 {t("navLabel")}
               </h2>
               <button
                 type="button"
                 onClick={() => setSidebarOpen(false)}
-                className="rounded-md p-2 text-gray-500 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-800"
+                className="inline-flex size-11 items-center justify-center rounded-md text-gray-500 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-800"
                 aria-label={t("closeMenu")}
               >
                 <X className="h-5 w-5" />
@@ -241,7 +240,7 @@ export function SettingsShell({ children }: { children: React.ReactNode }) {
               groups={groups}
               onNavigate={() => setSidebarOpen(false)}
             />
-          </aside>
+          </DialogPanel>
         </>
       )}
 

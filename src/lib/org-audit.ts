@@ -2,7 +2,7 @@ import { eq } from "drizzle-orm";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import { withImpersonator } from "@/lib/admin/impersonation-context";
 import type * as schema from "@/lib/db/schema";
-import { orgAuditLogs, users } from "@/lib/db/schema";
+import { orgAuditLogs, timeEntries, users } from "@/lib/db/schema";
 import type { OrgAuditAction } from "@/lib/org-audit-actions";
 
 /**
@@ -149,4 +149,152 @@ export async function logOrgAudit(
     // fejlet, så commit afvises — mutationen rulles tilbage sammen med loggen.
     console.error("[org-audit] Failed to log:", error);
   }
+}
+
+// ─── Tidsposter ──────────────────────────────────────────────────────
+
+/** Felter på en tidspost, hvis ændring skal kunne ses i hændelsesloggen. */
+const TIME_ENTRY_AUDIT_FIELDS = [
+  "hours",
+  "date",
+  "startTime",
+  "endTime",
+  "description",
+  "projectId",
+  "clientId",
+  "activityTypeId",
+  "approvalStatus",
+] as const;
+
+type AuditedTimeEntry = Pick<
+  typeof timeEntries.$inferSelect,
+  "id" | "userId" | (typeof TIME_ENTRY_AUDIT_FIELDS)[number]
+>;
+
+/** Kolonnerne herover, til `.returning()` og `columns` hvor rækken ikke hentes hel. */
+export const TIME_ENTRY_AUDIT_COLUMNS = {
+  id: timeEntries.id,
+  userId: timeEntries.userId,
+  hours: timeEntries.hours,
+  date: timeEntries.date,
+  startTime: timeEntries.startTime,
+  endTime: timeEntries.endTime,
+  description: timeEntries.description,
+  projectId: timeEntries.projectId,
+  clientId: timeEntries.clientId,
+  activityTypeId: timeEntries.activityTypeId,
+  approvalStatus: timeEntries.approvalStatus,
+};
+
+function auditedFields(entry: AuditedTimeEntry): Record<string, unknown> {
+  // Numerisk normalisering: "8.00" og "8" må ikke give et falsk diff
+  return {
+    ...pickAuditFields(entry, TIME_ENTRY_AUDIT_FIELDS),
+    hours: Number(entry.hours),
+  };
+}
+
+const AUDIT_ROWS_PER_INSERT = 500;
+
+type TimeEntryAuditContext = {
+  /** Uden organisation findes der ingen hændelseslog; så sker der intet. */
+  orgId: string | null | undefined;
+  actorId: string;
+  /** Hvad der ændrede posten, når det ikke er en redigering af selve posten. */
+  reason?: string;
+};
+
+async function insertTimeEntryAudit(
+  tx: AuditDb,
+  orgId: string,
+  actorId: string,
+  rows: Array<{
+    action: OrgAuditAction;
+    targetUserId?: string;
+    metadata: Record<string, unknown>;
+  }>,
+): Promise<void> {
+  if (rows.length === 0) return;
+  const actorLabel = await resolveUserLabel(tx, actorId);
+  for (let i = 0; i < rows.length; i += AUDIT_ROWS_PER_INSERT) {
+    await tx.insert(orgAuditLogs).values(
+      rows.slice(i, i + AUDIT_ROWS_PER_INSERT).map((row) => ({
+        organizationId: orgId,
+        actorId,
+        actorLabel,
+        action: row.action,
+        targetUserId: row.targetUserId,
+        metadata: withImpersonator(row.metadata),
+      })),
+    );
+  }
+}
+
+/**
+ * Log rettelser af tidsposter: én række pr. post med før og efter. Kald med
+ * den transaktion, der ændrer posterne. I modsætning til `logOrgAudit` kaster
+ * den ved fejl, så en rettelse aldrig gemmes uden spor. En post, hvor intet
+ * af det loggede er ændret, giver ingen række.
+ */
+export async function logTimeEntryUpdates(
+  tx: AuditDb,
+  { orgId, actorId, reason }: TimeEntryAuditContext,
+  changes: ReadonlyArray<{
+    before: AuditedTimeEntry;
+    after: AuditedTimeEntry | undefined;
+  }>,
+): Promise<void> {
+  if (!orgId) return;
+  const rows = changes.flatMap(({ before, after }) => {
+    if (!after) return [];
+    const diff = auditDiff(auditedFields(before), auditedFields(after));
+    if (Object.keys(diff).length === 0) return [];
+    return [
+      {
+        action: "time_entry_updated" as const,
+        targetUserId: before.userId,
+        metadata: { entryId: before.id, diff, ...(reason && { reason }) },
+      },
+    ];
+  });
+  await insertTimeEntryAudit(tx, orgId, actorId, rows);
+}
+
+/** Som `logTimeEntryUpdates`, for poster der slettes: værdierne før gemmes. */
+export async function logTimeEntryDeletions(
+  tx: AuditDb,
+  { orgId, actorId, reason }: TimeEntryAuditContext,
+  entries: readonly AuditedTimeEntry[],
+): Promise<void> {
+  if (!orgId || entries.length === 0) return;
+  const values = entries.map((entry) => ({
+    entryId: entry.id,
+    userId: entry.userId,
+    ...auditedFields(entry),
+  }));
+  if (values.length === 1) {
+    const [{ userId, ...entry }] = values;
+    await insertTimeEntryAudit(tx, orgId, actorId, [
+      {
+        action: "time_entry_deleted",
+        targetUserId: userId,
+        metadata: { ...entry, ...(reason && { reason }) },
+      },
+    ]);
+    return;
+  }
+  // En masse-sletning er én hændelse, delt op så rækken ikke bliver enorm
+  const rows: Parameters<typeof insertTimeEntryAudit>[3] = [];
+  for (let i = 0; i < values.length; i += AUDIT_ROWS_PER_INSERT) {
+    const part = values.slice(i, i + AUDIT_ROWS_PER_INSERT);
+    rows.push({
+      action: "time_entries_bulk_deleted",
+      metadata: {
+        count: part.length,
+        entries: part,
+        ...(reason && { reason }),
+      },
+    });
+  }
+  await insertTimeEntryAudit(tx, orgId, actorId, rows);
 }

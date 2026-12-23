@@ -185,7 +185,7 @@
     "vatInvalid": "Enter the VAT number with its country code, e.g. DE123456789",
     "taxIdTooLong": "The tax number can be at most 20 characters",
     "hourlyRate": "Default hourly rate (DKK)",
-    "hourlyRateHint": "Used as the default for projects with this client",
+    "hourlyRateHint": "Used as the default for projects with this client. A new rate applies to all time you log from now on, also time with an earlier date.",
     "paymentTerms": "Payment terms (days)",
     "paymentTermsHint": "The due date is set automatically to the issue date plus this number of days. Empty = use the template or default (14 days).",
     "internalLabel": "Internal client: time is non-billable by default",
@@ -211,6 +211,8 @@
     "roundingUp": "Up (bill more)",
     "roundingNearestMethod": "Nearest",
     "roundingDown": "Down (bill less)",
+    "roundInvoiceHours": "Use rounding on invoices",
+    "roundInvoiceHoursHint": "New invoices use the rounded hours, also in the preview. Invoices that already exist are not changed. If the project, client and team member have no rounding rule, the registered hours are used.",
     "prepaidAmount": "Amounts on prepaid packages",
     "prepaidShow": "Always show value and amounts",
     "prepaidHide": "Hide value and amounts, show hours only",
@@ -248,6 +250,16 @@
       "vatExport": "No VAT: supply outside the EU",
       "vatHint": "Reverse charge and export put 0 % VAT and a note on the invoice.",
       "vatHintEu": "The client is in the EU. For a business with a VAT number, reverse charge usually applies to services."
+    },
+    "swatches": {
+      "blue": "Blue",
+      "green": "Green",
+      "amber": "Amber",
+      "red": "Red",
+      "purple": "Purple",
+      "pink": "Pink",
+      "cyan": "Cyan",
+      "lime": "Lime"
     }
   },
   "list": {
@@ -258,6 +270,7 @@
       "activeProjects": "Active projects"
     },
     "tabs": {
+      "label": "Filter clients",
       "all": "All",
       "active": "Active",
       "unbilled": "With unbilled time",
@@ -301,7 +314,7 @@
       "addShort": "Client",
       "add": "Add client",
       "shortcut": "Keyboard shortcut: N",
-      "loadError": "Could not load clients. Please try again.",
+      "loadError": "Your clients could not be loaded",
       "retry": "Try again",
       "searchPlaceholder": "Search by name or company…",
       "searchAria": "Search clients",
@@ -526,7 +539,7 @@
       "typeLinkHint": "Direct access via a link, no login",
       "typeAccount": "Account",
       "typeAccountHint": "Sign in with email and password",
-      "expiry": "Expiry (optional)",
+      "expiry": "Expiry",
       "expiryNever": "Never (permanent link)",
       "expiryDays": "{count} days",
       "expiryYear": "1 year",
@@ -543,8 +556,10 @@
       "accountEmail": "Account: {email}",
       "statusActive": "Active",
       "statusInactive": "Inactive",
+      "statusExpired": "Expired",
       "portalLink": "Portal link",
       "expires": "Expires: {date}",
+      "expired": "The link expired on {date}. Generate a new link for the client.",
       "regenerate": "Generate new link",
       "deactivate": "Deactivate",
       "activate": "Activate",

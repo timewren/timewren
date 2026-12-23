@@ -1,5 +1,6 @@
 #!/usr/bin/env node
-// First-load JS budget for the marketing front pages (#1293).
+// First-load JS budget for the marketing front pages (#1293), the app, the
+// portal and the pages with a form.
 //
 //   npm run build
 //   node scripts/perf/check-first-load.mjs [.next]
@@ -22,35 +23,59 @@ const KB = 1024;
 /**
  * Production before #1293 (full build, measured 23/11-2026): timetrack.dk/
  * 17 scripts, 543 KB gzip; timewren.com/ and /en 14 scripts, 513 KB. The
- * catalog chunk was 268 KB gzip, of which about 74 KB was code once the string
- * literals are removed, so the full build is expected at 275-350 KB
- * (TimeTrack) and 245-320 KB (TimeWren) after the fix. The budgets sit above
- * that range and well below "before minus nothing", so the gate neither fails
- * on chunk packing nor lets the catalog chunk back. The CI build runs with
- * SENTRY_DISABLED=1 and so lands below production.
+ * catalog chunk was 268 KB gzip.
  */
 export const BEFORE_GZIP = { timetrack: 543 * KB, timewren: 513 * KB };
 export const CATALOG_CHUNK_GZIP = 268 * KB;
 
+/**
+ * After the fix (measured 20/12-2026): production timetrack.dk/ and
+ * /lp/klippekort 16 scripts, 265 KB gzip; timewren.com/ 13 scripts, 228 KB.
+ * The CI build (SENTRY_DISABLED=1) measured 268 KB and 231 KB, so in practice
+ * it lands at production size. The budgets leave about 50 KB (20 %) for chunk
+ * packing and ordinary growth; a bigger jump is a regression worth a look,
+ * not a budget bump.
+ */
+export const AFTER_GZIP = { timetrack: 268 * KB, timewren: 231 * KB };
+
 export const BUDGETS = [
-  { page: "timetrack /", html: "index.html", totalGzip: 420 * KB },
+  { page: "timetrack /", html: "index.html", totalGzip: 320 * KB },
   {
     page: "timetrack /lp/klippekort",
     html: "lp/klippekort.html",
-    totalGzip: 420 * KB,
+    totalGzip: 320 * KB,
   },
   {
     page: "timewren /en",
     html: "timewren-site/en.html",
-    totalGzip: 390 * KB,
+    totalGzip: 280 * KB,
   },
 ];
 
 /**
- * No single chunk on these pages may be larger than this (gzip). In
- * production the largest chunk apart from the catalog one is 65 KB.
+ * App, portal and form pages are rendered per request, so there is no HTML to
+ * read. Their first-load chunks come from the build's own
+ * `.next/diagnostics/route-bundle-stats.json`. Budgets are about 8% above the
+ * size after the all-language catalogs left the browser (22/12-2026: 409, 339,
+ * 252, 307 and 266 KB). Before, they were 673, 603, 516, 570 and 530 KB.
  */
-export const MAX_CHUNK_GZIP = 120 * KB;
+export const ROUTE_BUDGETS = [
+  { page: "app /dashboard", route: "/dashboard", totalGzip: 442 * KB },
+  { page: "app /admin", route: "/admin", totalGzip: 366 * KB },
+  { page: "app /portal", route: "/portal", totalGzip: 272 * KB },
+  { page: "timetrack /contact", route: "/contact", totalGzip: 331 * KB },
+  {
+    page: "timetrack /minutter-til-timer",
+    route: "/minutter-til-timer",
+    totalGzip: 288 * KB,
+  },
+];
+
+/**
+ * No single chunk on these pages may be larger than this (gzip). The largest
+ * chunk is React DOM at 64 KB, in production and in CI.
+ */
+export const MAX_CHUNK_GZIP = 90 * KB;
 
 /**
  * A chunk with this many distinct catalog texts carries a catalog. One or two
@@ -114,7 +139,25 @@ export function scriptSources(html) {
 
 /** Sizes of one page's scripts, read from the build's static directory. */
 export function measurePage(html, staticDir, markers = []) {
-  const chunks = scriptSources(html).map((src) => {
+  return measureScripts(scriptSources(html), staticDir, markers);
+}
+
+/** First-load scripts of a route in route-bundle-stats.json, or null. */
+export function routeScripts(stats, route) {
+  const row = stats.find((r) => r.route === route);
+  if (!row) return null;
+  return row.firstLoadChunkPaths.map((p) =>
+    p.replace(/^.*?\.next\/static\//, "/_next/static/"),
+  );
+}
+
+/**
+ * @param {string[]} sources
+ * @param {string} staticDir
+ * @param {string[]} [markers]
+ */
+export function measureScripts(sources, staticDir, markers = []) {
+  const chunks = sources.map((src) => {
     const file = path.join(staticDir, src.slice("/_next/static/".length));
     if (!existsSync(file))
       throw new Error(`script ${src} is not in ${staticDir}`);
@@ -186,6 +229,13 @@ if (
     ),
   );
   const failures = [];
+  const check = (budget, measured) => {
+    const biggest = [...measured.chunks].sort((a, b) => b.gzip - a.gzip)[0];
+    console.log(
+      `${budget.page}: ${measured.chunks.length} scripts, ${kb(measured.raw)} raw, ${kb(measured.gzip)} gzip (budget ${kb(budget.totalGzip)}); largest ${biggest?.src} ${kb(biggest?.gzip ?? 0)} gzip`,
+    );
+    failures.push(...overBudget(budget, measured));
+  };
   for (const budget of BUDGETS) {
     const file = path.join(appDir, budget.html);
     if (!existsSync(file)) {
@@ -193,16 +243,21 @@ if (
       failures.push(`${budget.page}: ${budget.html} was not prerendered`);
       continue;
     }
-    const measured = measurePage(
-      readFileSync(file, "utf8"),
-      staticDir,
-      markers,
-    );
-    const biggest = [...measured.chunks].sort((a, b) => b.gzip - a.gzip)[0];
-    console.log(
-      `${budget.page}: ${measured.chunks.length} scripts, ${kb(measured.raw)} raw, ${kb(measured.gzip)} gzip (budget ${kb(budget.totalGzip)}); largest ${biggest?.src} ${kb(biggest?.gzip ?? 0)} gzip`,
-    );
-    failures.push(...overBudget(budget, measured));
+    check(budget, measurePage(readFileSync(file, "utf8"), staticDir, markers));
+  }
+  const stats = JSON.parse(
+    readFileSync(
+      path.join(nextDir, "diagnostics/route-bundle-stats.json"),
+      "utf8",
+    ),
+  );
+  for (const budget of ROUTE_BUDGETS) {
+    const scripts = routeScripts(stats, budget.route);
+    if (!scripts?.length) {
+      failures.push(`${budget.page}: not in route-bundle-stats.json`);
+      continue;
+    }
+    check(budget, measureScripts(scripts, staticDir, markers));
   }
   if (failures.length) {
     for (const f of failures) console.error(`FAIL ${f}`);

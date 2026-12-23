@@ -29,9 +29,9 @@ function StatCard({
 }) {
   const colors = {
     blue: "bg-blue-50 text-blue-600 dark:bg-blue-950 dark:text-blue-400",
-    green: "bg-green-50 text-green-600 dark:bg-green-950 dark:text-green-400",
+    green: "bg-green-50 text-green-700 dark:bg-green-950 dark:text-green-400",
     yellow:
-      "bg-yellow-50 text-yellow-600 dark:bg-yellow-950 dark:text-yellow-400",
+      "bg-yellow-50 text-yellow-700 dark:bg-yellow-950 dark:text-yellow-400",
     red: "bg-red-50 text-red-600 dark:bg-red-950 dark:text-red-400",
     purple:
       "bg-purple-50 text-purple-600 dark:bg-purple-950 dark:text-purple-400",
@@ -111,7 +111,7 @@ function SyncHealthIndicator({
           {t("lastSync", { time: formatTime(lastSyncedAt) })}
         </span>
         {lastHeartbeat && (
-          <span className="ml-2 text-gray-400 dark:text-gray-500">
+          <span className="ml-2 text-tt-graa">
             {t("heartbeat", { time: formatTime(lastHeartbeat) })}
           </span>
         )}
@@ -260,7 +260,7 @@ export function EmailAnalyticsTab() {
             </div>
           </div>
           {syncOverview.uidValidity && (
-            <p className="mt-2 text-xs text-gray-400">
+            <p className="mt-2 text-xs text-tt-graa">
               {t("uid", {
                 validity: syncOverview.uidValidity,
                 uid: syncOverview.highestProcessedUid ?? "–",
@@ -462,9 +462,11 @@ export function EmailAnalyticsTab() {
                     </td>
                     <td className="py-2 text-right">
                       {rule.isActive ? (
-                        <span className="text-green-600">{t("active")}</span>
+                        <span className="text-green-700 dark:text-green-400">
+                          {t("active")}
+                        </span>
                       ) : (
-                        <span className="text-gray-400">{t("inactive")}</span>
+                        <span className="text-tt-graa">{t("inactive")}</span>
                       )}
                     </td>
                   </tr>

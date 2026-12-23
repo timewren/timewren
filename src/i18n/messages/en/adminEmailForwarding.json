@@ -1,0 +1,83 @@
+{
+  "title": "Email forwarding",
+  "subtitle": "Manage rules for automatically forwarding incoming emails",
+  "refresh": "Refresh",
+  "createRule": "Create rule",
+  "editRule": "Edit rule",
+  "stats": {
+    "activeRules": "Active rules",
+    "forwarded": "Forwarded (days: {days})",
+    "failed": "Failed (days: {days})",
+    "noMatch": "Unmatched (days: {days})"
+  },
+  "rules": {
+    "title": "Rules",
+    "empty": "No rules created yet",
+    "createFirst": "Create your first rule",
+    "from": "from: {pattern}",
+    "edit": "Edit",
+    "delete": "Delete",
+    "confirm": "Confirm"
+  },
+  "columns": {
+    "name": "Name",
+    "recipient": "Recipient",
+    "forwardTo": "Forward to",
+    "active": "Active",
+    "matches": "Matches",
+    "lastMatched": "Last matched",
+    "actions": "Actions",
+    "time": "Time",
+    "from": "From",
+    "to": "To",
+    "subject": "Subject",
+    "status": "Status",
+    "rule": "Rule"
+  },
+  "relative": {
+    "never": "Never",
+    "now": "Just now",
+    "minutes": "{count} min ago",
+    "hours": "{count} h ago",
+    "days": "{count} d ago"
+  },
+  "pagination": {
+    "showing": "Showing {from}-{to} of {total}",
+    "previous": "Previous",
+    "next": "Next"
+  },
+  "logs": {
+    "title": "Logs",
+    "last24Hours": "Last 24 hours",
+    "last7Days": "Last 7 days",
+    "last30Days": "Last 30 days",
+    "last90Days": "Last 90 days",
+    "allStatuses": "All statuses",
+    "empty": "No logs found"
+  },
+  "status": {
+    "forwarded": "Forwarded",
+    "failed": "Failed",
+    "noMatch": "Unmatched",
+    "skipped": "Skipped"
+  },
+  "form": {
+    "recipientAddress": "Recipient address *",
+    "recipientHint": "The address that receives the emails, e.g. <code>{email}</code>",
+    "forwardTo": "Forward to *",
+    "name": "Name *",
+    "namePlaceholder": "E.g. Support emails",
+    "advanced": "Advanced",
+    "fromPattern": "From pattern",
+    "fromPatternPlaceholder": "* (matches all senders)",
+    "fromPatternHint": "Use * as a wildcard. Default: * (all senders)",
+    "description": "Description",
+    "descriptionPlaceholder": "Optional description",
+    "subjectPrefix": "Subject prefix",
+    "forwardAttachments": "Forward attachments",
+    "active": "Active",
+    "cancel": "Cancel",
+    "saving": "Saving...",
+    "saveChanges": "Save changes"
+  }
+}

@@ -61,7 +61,11 @@
     "calloutUrgentBody": "If the payment method is not updated within the next few days, you will lose access. Your data stays safe.",
     "calloutWarningBody": "Update your payment method so your access is not interrupted.",
     "subjectUrgent": "Final warning: your access to TimeTrack will be closed soon",
-    "subjectWarning": "Reminder: your payment to TimeTrack is still outstanding"
+    "subjectWarning": "Reminder: your payment to TimeTrack is still outstanding",
+    "previewCardUpdate": "Update your card to keep using {brand}",
+    "headingCardUpdate": "Update your payment card",
+    "bodyCardUpdate": "Your payment for {brand} is still outstanding. If your card has expired or been blocked, you can update it here. Your data is still in your account.",
+    "subjectCardUpdate": "Update your payment card for {brand}"
   },
   "trial": {
     "whenToday": "today",
@@ -156,13 +160,11 @@
   "renewed": {
     "subject": "Your prepaid package \"{name}\" has been renewed",
     "body": "Hi {client},\n\nYour prepaid package \"{name}\" with {sender} has been renewed. A new period with fresh hours is ready.",
-    "portal": "Follow your balance in the portal: {url}",
-    "signoff": "Kind regards\n{sender}\n\nSent via TimeTrack",
     "fallbackSender": "your freelancer"
   },
   "renewalRequest": {
     "subject": "Renewal request: \"{name}\"",
-    "body": "Hi {name},\n\nA client has requested a renewal of the prepaid package \"{package}\" via the portal.\n\nApprove with one click: {url}\n\n— TimeTrack"
+    "body": "Hi {name},\n\nA client has requested a renewal of the prepaid package \"{package}\" via the portal."
   },
   "pause": {
     "preview": "We have received your pause request",

@@ -39,7 +39,20 @@
     "internal": "Gemmes som intern tid.",
     "savedOffline": "Gemt offline. Tidsposteringen bliver sendt, når forbindelsen er tilbage.",
     "registered": "{hours} registreret",
-    "saveFailed": "Kunne ikke gemme tidsposteringen"
+    "saveFailed": "Kunne ikke gemme tidsposteringen",
+    "projectLabel": "Projekt (valgfrit)",
+    "projectPlaceholderPick": "Vælg et projekt eller skriv et nyt navn",
+    "projectPlaceholderNew": "Skriv et navn for at oprette et projekt",
+    "newProject": "Nyt projekt: <strong>{name}</strong> oprettes, når du gemmer.",
+    "projectNameTooShort": "Projektnavnet skal være mindst 2 tegn.",
+    "projectPickOne": "Flere projekter hedder “{name}”. Vælg det rigtige:",
+    "projectPickPlaceholder": "Vælg projekt",
+    "projectPickOption": "{name} (oprettet {created})",
+    "projectPickOptionWithId": "{name} (oprettet {created}, id {id})",
+    "projectPickLost": "Det valgte projekt er ændret. Vælg projektet igen:",
+    "projectPickGone": "Det valgte projekt hedder ikke længere sådan. Ret eller ryd projektfeltet.",
+    "projectCreated": "Projektet “{name}” er oprettet",
+    "projectCreateFailed": "Projektet kunne ikke oprettes"
   },
   "welcome": {
     "title": "Velkommen til {brand}",
@@ -77,7 +90,8 @@
     "startedOn": "Timer startet på {name}",
     "startOn": "Start timer på {name}",
     "empty": "Dine mest brugte projekter dukker op her, når du har registreret lidt tid.",
-    "createProject": "Opret et projekt"
+    "createProject": "Opret et projekt",
+    "loadError": "Dine seneste projekter kunne ikke hentes"
   },
   "signals": {
     "label": "Kræver opmærksomhed",
@@ -112,5 +126,9 @@
   "page": {
     "title": "Hjem",
     "overview": "Overblik"
+  },
+  "startFromLink": {
+    "started": "Timeren kører. Stop den i timerlinjen øverst, når du er færdig.",
+    "alreadyRunning": "Du har allerede en timer i gang."
   }
 }

@@ -12,6 +12,7 @@
 
 import type { CreateEmailOptions, CreateEmailResponse } from "resend";
 import { isDemoMode, logDemoSuppressed } from "@/lib/demo/demo-mode";
+import { htmlToMailText } from "@/lib/email/render-email";
 import { isUndeliverableAddress } from "@/lib/email/undeliverable";
 
 export type MailTransportName = "resend" | "smtp" | "log";
@@ -185,6 +186,16 @@ export function withoutUndeliverable(
 }
 
 /**
+ * Hver HTML-mail får en tekstversion. Afsendere kan give deres egen `text`
+ * (renderEmail); ellers laves den af HTML'en, så også SMTP sender begge dele.
+ */
+export function withTextVersion(payload: SendMailPayload): SendMailPayload {
+  const p = payload as { html?: string; text?: string };
+  if (!p.html || p.text) return payload;
+  return { ...payload, text: htmlToMailText(p.html) } as SendMailPayload;
+}
+
+/**
  * Sender en mail via den valgte transport. Returnerer samme form som
  * Resends SDK (`{ data, error }`), så eksisterende kald virker uændret.
  */
@@ -201,12 +212,13 @@ export async function sendMail(
 
   // Testkonti, demodata og syntetiske konti får aldrig mail. De lander i en
   // catch-all-indbakke eller bouncer og skader afsenderens omdømme.
-  const payload = withoutUndeliverable(original);
-  if (!payload) {
+  const deliverable = withoutUndeliverable(original);
+  if (!deliverable) {
     console.info("[Mail] Suppressed mail to a test address");
     return okResult(`test-${Date.now()}`);
   }
 
+  const payload = withTextVersion(deliverable);
   const transport = getMailTransport(env);
 
   if (transport === "resend") {

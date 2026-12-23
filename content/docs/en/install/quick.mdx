@@ -1,6 +1,7 @@
 ---
 title: "One-line install"
 description: "Install TimeWren on a Linux server with Docker using one command: it generates secrets, starts the stack and waits until the app is healthy."
+updated: "2026-11-10"
 ---
 
 Choose this method if you have a server with Docker and want a running instance in a few minutes without cloning the repository. The script downloads the Compose file for a release, creates a `.env` with fresh random secrets, starts the stack and waits for it to become healthy.
@@ -21,10 +22,10 @@ The script does not install Docker and never calls `sudo`. If Docker is missing 
 ## What the script does
 
 1. Checks that `docker` exists, that `docker compose` is v2.24 or newer, and that the daemon is reachable.
-2. Chooses the installation directory (see below) and, if `docker-compose.yml` or `.env.example` are missing there, downloads them from `https://raw.githubusercontent.com/timewren/timewren/<version>/`. The version is remembered in `.timewren-release`.
+2. Chooses the installation directory (see below) and, if `docker-compose.yml` or `.env.example` are missing there, downloads them from `https://raw.githubusercontent.com/timewren/timewren/v<version>/`. The version is remembered in `.timewren-release`.
 3. Creates `.env` from `.env.example` with new random values (64 hex characters each) for `POSTGRES_PASSWORD`, `BETTER_AUTH_SECRET`, `ENCRYPTION_KEY` and `CRON_SECRET`. The file gets mode 600 and the secrets are never printed.
-4. Runs `docker compose pull` and `docker compose up -d`. Inside a source checkout (the directory has `Dockerfile` and `package.json`) it runs `docker compose up -d --build` instead and builds the image from the checkout.
-5. Waits until the `app` container reports healthy, up to 900 seconds by default. If the container exits or becomes unhealthy, it prints `docker compose logs app` as the next step.
+4. Pulls the images with `docker compose pull`. Inside a source checkout (the directory has `Dockerfile` and `package.json`) it runs `docker compose build` instead and builds the image from the checkout.
+5. Starts the database and the app, waits until the `app` container reports healthy, up to 900 seconds by default, and then starts the scheduler. If the container exits or is not healthy in time, it prints `docker compose logs app` as the next step.
 
 When it finishes, open the URL you set as `NEXT_PUBLIC_APP_URL` and create your account. The first account becomes the instance admin. Migrations run on every start of the app.
 
@@ -42,14 +43,14 @@ curl -fsSL https://timewren.com/install.sh | bash -s -- --help
 | ------ | ------- |
 | `--url URL` | Public URL people will open. Must start with `http://` or `https://`, no credentials. Default: `http://localhost:PORT`. |
 | `--port PORT` | Host port for the app (written as `APP_PORT`, default 3000). Without `--url`, the URL becomes `http://localhost:PORT`. |
-| `--version TAG` | GitHub release tag to install. Default: the latest release. |
+| `--version VERSION` | Release to install, with or without the `v`: `1.2.3` or `v1.2.3`. Default: the latest release. |
 | `--dir PATH` | Installation directory. Default: the current directory. |
 | `--with-caddy --domain HOST` | Add automatic HTTPS for `HOST` with Caddy (see below). |
 | `--no-start` | Create `.env` and stop before starting the stack. |
-| `--timeout SEC` | How long to wait for the app to become healthy. Default 900. |
+| `--timeout SEC` | How long to wait for the database and the app to become healthy, after the images are downloaded. Default 900. |
 | `-h`, `--help` | Print a short usage text. |
 
-The script also reads these environment variables as defaults: `NEXT_PUBLIC_APP_URL`, `APP_PORT`, `TIMEWREN_VERSION`, `CADDY_DOMAIN` and `TIMEWREN_INSTALL_DIR`.
+The script also reads these environment variables as defaults: `NEXT_PUBLIC_APP_URL`, `APP_PORT`, `TIMEWREN_VERSION`, `CADDY_DOMAIN`, `TIMEWREN_INSTALL_DIR` and `COMPOSE_PROJECT_NAME`.
 
 Example with a pinned release in its own directory and a custom URL:
 
@@ -79,6 +80,16 @@ Without `--dir`, everything is created in the directory you run the command from
 ## Running it again
 
 The script is safe to repeat. If `.env` exists it is left untouched, so your secrets are kept, and the stack is simply pulled and started again. In that case `--url`, `--port` and `--version` are ignored: edit `.env` instead. It stops with an error if any of the four secrets is empty or missing in the existing `.env`. To enable Caddy on an existing `.env`, set `CADDY_DOMAIN` and `COMPOSE_FILE` yourself, as shown above.
+
+## Two instances on one server
+
+The Compose project name, not the directory, decides which containers and volumes are used. If the server already has a TimeWren database for the project, the script stops before it writes anything and tells you where that instance is installed. To run a second instance, give it its own project name and port:
+
+```bash
+curl -fsSL https://timewren.com/install.sh | COMPOSE_PROJECT_NAME=second bash -s -- --dir /opt/second --port 3001
+```
+
+The name is saved in the new `.env`, so later `docker compose` commands in that directory use the right instance.
 
 ## Read the script first
 

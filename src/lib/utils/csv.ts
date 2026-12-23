@@ -1,3 +1,4 @@
+import { lineMoney } from "@/lib/money";
 import { escapeCsv } from "@/lib/utils/spreadsheet";
 
 /**
@@ -94,7 +95,7 @@ export function exportTimeEntriesCSV(
   const rows = entries.map((entry) => {
     const hours = Number.parseFloat(entry.hours);
     const rate = Number.parseFloat(entry.billableRate || "0");
-    const amount = (hours * rate).toFixed(2);
+    const amount = lineMoney(hours, rate).toFixed(2);
 
     return [
       new Date(entry.date).toLocaleDateString("da-DK", {

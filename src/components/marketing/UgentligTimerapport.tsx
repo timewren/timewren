@@ -3,6 +3,7 @@
 import { Copy, Plus, Printer, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { isoWeekNumber } from "@/lib/enterprise/week";
+import { copyToClipboard } from "@/lib/user-actions";
 
 const WEEKDAYS = ["Man", "Tir", "Ons", "Tor", "Fre", "Lør", "Søn"] as const;
 
@@ -86,7 +87,7 @@ export function UgentligTimerapport() {
       ...lines,
       totalsLine,
     ].join("\n");
-    navigator.clipboard.writeText(text);
+    void copyToClipboard(text);
   }, [rows, dayTotals, grandTotal, weekNumber, employeeName]);
 
   return (

@@ -14,9 +14,17 @@ const { findFirst, listPage, create } = vi.hoisted(() => ({
   create: vi.fn(async () => ({ id: "c2" })),
 }));
 
+vi.mock("@/lib/auth/mcp-oauth-access", () => ({
+  isOrgMember: vi.fn(async () => true),
+  mcpPlanDenial: vi.fn(async () => null),
+  mcpOAuthDeps: {},
+}));
 vi.mock("@/lib/db", () => ({
   db: {
-    query: { apiKeys: { findFirst } },
+    query: {
+      apiKeys: { findFirst },
+      users: { findFirst: async () => ({ banned: false }) },
+    },
     update: vi.fn(() => ({
       set: vi.fn(() => ({ where: vi.fn(() => Promise.resolve()) })),
     })),

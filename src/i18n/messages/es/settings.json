@@ -4,7 +4,7 @@
   "languageDescription": "Elige tu idioma preferido",
   "theme": "Tema",
   "rounding": "Redondeo de tiempo",
-  "roundingDescription": "El redondeo solo afecta a la visualización, los informes y la facturación. El tiempo real nunca se modifica.",
+  "roundingDescription": "El redondeo afecta a la visualización y los informes. Las facturas solo lo usan con los clientes que tienen activado «Usar el redondeo en las facturas». El tiempo real nunca se modifica.",
   "roundingEnabled": "Redondear registros de tiempo",
   "roundingMinutes": "Intervalo de redondeo",
   "roundingMethod": "Método de redondeo",

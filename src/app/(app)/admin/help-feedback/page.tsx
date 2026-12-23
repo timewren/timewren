@@ -1,6 +1,7 @@
 "use client";
 
 import { MessageSquare, ThumbsDown, ThumbsUp } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { trpc } from "@/providers/trpc-provider";
 
 function parseQuestionKey(key: string) {
@@ -9,6 +10,7 @@ function parseQuestionKey(key: string) {
 }
 
 export default function HelpFeedbackAdminPage() {
+  const t = useTranslations("adminFeedback.help");
   const { data: summary, isLoading } = trpc.helpFeedback.summary.useQuery();
 
   const entries = summary
@@ -36,41 +38,36 @@ export default function HelpFeedbackAdminPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold text-gray-900">Hjælp-feedback</h1>
-        <p className="mt-1 text-sm text-gray-500">
-          Se hvad brugerne synes om hjælp-artiklerne
-        </p>
+        <h1 className="text-2xl font-semibold text-gray-900">{t("title")}</h1>
+        <p className="mt-1 text-sm text-gray-500">{t("subtitle")}</p>
       </div>
 
       {isLoading ? (
         <div className="py-12 text-center text-sm text-gray-500">
-          Indlæser feedback…
+          {t("loading")}
         </div>
       ) : entries.length === 0 ? (
         <div className="rounded-lg border border-dashed border-gray-300 bg-white p-12 text-center">
           <MessageSquare className="mx-auto mb-3 h-10 w-10 text-gray-400" />
-          <p className="text-sm text-gray-500">
-            Ingen feedback endnu. Brugere kan give thumbs up/down på
-            hjælp-artiklerne.
-          </p>
+          <p className="text-sm text-gray-500">{t("empty")}</p>
         </div>
       ) : (
         <>
           <div className="grid gap-4 sm:grid-cols-3">
             <div className="rounded-lg border border-gray-200 bg-white p-4 shadow-sm">
-              <p className="text-sm text-gray-500">Total feedback</p>
+              <p className="text-sm text-gray-500">{t("total")}</p>
               <p className="mt-1 text-2xl font-semibold text-gray-900">
                 {totalFeedback}
               </p>
             </div>
             <div className="rounded-lg border border-gray-200 bg-white p-4 shadow-sm">
-              <p className="text-sm text-gray-500">Gennemsnitlig tilfredshed</p>
+              <p className="text-sm text-gray-500">{t("satisfaction")}</p>
               <p className="mt-1 text-2xl font-semibold text-gray-900">
                 {avgRatio}%
               </p>
             </div>
             <div className="rounded-lg border border-gray-200 bg-white p-4 shadow-sm">
-              <p className="text-sm text-gray-500">Skal forbedres</p>
+              <p className="text-sm text-gray-500">{t("needsImprovement")}</p>
               <p className="mt-1 text-2xl font-semibold text-red-600">
                 {needsImprovement.length}
               </p>
@@ -82,10 +79,10 @@ export default function HelpFeedbackAdminPage() {
               <thead>
                 <tr className="border-b border-gray-200 bg-gray-50">
                   <th className="px-4 py-3 text-left text-xs font-medium text-gray-500">
-                    Spørgsmål
+                    {t("question")}
                   </th>
                   <th className="px-4 py-3 text-left text-xs font-medium text-gray-500">
-                    Emne
+                    {t("topic")}
                   </th>
                   <th className="w-20 px-4 py-3 text-center text-xs font-medium text-gray-500">
                     <ThumbsUp className="mx-auto h-4 w-4" />
@@ -94,7 +91,7 @@ export default function HelpFeedbackAdminPage() {
                     <ThumbsDown className="mx-auto h-4 w-4" />
                   </th>
                   <th className="w-24 px-4 py-3 text-center text-xs font-medium text-gray-500">
-                    Score
+                    {t("score")}
                   </th>
                 </tr>
               </thead>

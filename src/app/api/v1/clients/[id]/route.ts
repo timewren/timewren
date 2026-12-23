@@ -27,7 +27,7 @@ export async function GET(
       auth.context.rateLimit,
     );
   } catch (error) {
-    return handleTrpcError(error);
+    return handleTrpcError(error, "/api/v1/clients/[id]");
   }
 }
 
@@ -84,6 +84,7 @@ export async function PATCH(
       "roundingEnabled",
       "roundingMinutes",
       "roundingMethod",
+      "roundInvoiceHours",
       "approvalWorkflow",
       "defaultBillable",
     ] as const;
@@ -104,7 +105,7 @@ export async function PATCH(
       auth.context.rateLimit,
     );
   } catch (error) {
-    return handleTrpcError(error);
+    return handleTrpcError(error, "/api/v1/clients/[id]");
   }
 }
 
@@ -126,7 +127,7 @@ export async function DELETE(
       auth.context.rateLimit,
     );
   } catch (error) {
-    return handleTrpcError(error);
+    return handleTrpcError(error, "/api/v1/clients/[id]");
   }
 }
 

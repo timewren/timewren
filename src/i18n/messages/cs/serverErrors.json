@@ -197,7 +197,6 @@
     "invalidToken": "Neplatný token",
     "tooManyAttempts": "Příliš mnoho pokusů. Zkus to znovu za {seconds} s.",
     "sessionExpired": "Platnost relace vypršela nebo byla zneplatněna. Přihlas se znovu.",
-    "tokenExpired": "Platnost tokenu vypršela",
     "tokenNotFound": "Token nebyl nalezen",
     "timerChangedElsewhere": "Stopky byly změněny z jiného zařízení. Zkus to znovu.",
     "datesFormat": "Data musí mít tvar RRRR-MM-DD",

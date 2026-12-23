@@ -2,7 +2,7 @@ import { ArrowDown, ArrowUp, TrendingUp } from "lucide-react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { InlineSpinner } from "@/components/ui/LoadingScreen";
-import { formatTime } from "@/lib/format";
+import { formatHours } from "@/lib/format";
 import { trpc } from "@/providers/trpc-provider";
 import { DashboardWidget } from "../DashboardWidget";
 
@@ -42,9 +42,7 @@ export function HoursComparisonWidget() {
     >
       {!hasData ? (
         <div className="flex items-center justify-center h-full">
-          <p className="text-sm text-gray-500 dark:text-gray-500">
-            {t("none")}
-          </p>
+          <p className="text-sm text-tt-graa">{t("none")}</p>
         </div>
       ) : (
         <div className="space-y-4">
@@ -55,10 +53,7 @@ export function HoursComparisonWidget() {
                 {t("thisWeek")}
               </p>
               <p className="text-2xl font-bold text-gray-900 dark:text-white">
-                {formatTime(comparison.currentWeek.hours)}
-              </p>
-              <p className="text-xs text-gray-500 dark:text-gray-500 mt-1">
-                {t("format")}
+                {formatHours(comparison.currentWeek.hours)}
               </p>
             </div>
 
@@ -67,10 +62,7 @@ export function HoursComparisonWidget() {
                 {t("lastWeek")}
               </p>
               <p className="text-2xl font-bold text-gray-900 dark:text-white">
-                {formatTime(comparison.lastWeek.hours)}
-              </p>
-              <p className="text-xs text-gray-500 dark:text-gray-500 mt-1">
-                {t("format")}
+                {formatHours(comparison.lastWeek.hours)}
               </p>
             </div>
           </div>
@@ -103,17 +95,17 @@ export function HoursComparisonWidget() {
                 <p
                   className={`text-2xl font-bold ${
                     isPositive
-                      ? "text-green-600 dark:text-green-400"
+                      ? "text-green-700 dark:text-green-400"
                       : "text-red-600 dark:text-red-400"
                   }`}
                 >
                   {isPositive ? "+" : "-"}
-                  {formatTime(Math.abs(comparison.difference))}
+                  {formatHours(Math.abs(comparison.difference))}
                 </p>
                 <p
                   className={`text-sm font-medium ${
                     isPositive
-                      ? "text-green-600 dark:text-green-400"
+                      ? "text-green-700 dark:text-green-400"
                       : "text-red-600 dark:text-red-400"
                   }`}
                 >

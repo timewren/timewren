@@ -47,20 +47,21 @@ Options: `--out DIR` chooses the parent directory (default `backups` in the stac
 
 ### restore.sh
 
-`restore.sh` is meant for a fresh stack with the same `.env`. It:
+`restore.sh` restores into a fresh stack with the same `.env`, or rolls back a stack in use (with `--force`). The result is exactly the backup, or the current database is left unchanged. It:
 
 1. Verifies the checksums.
 2. Refuses to continue if `ENCRYPTION_KEY` in `.env` differs from the one in the backup's `env` copy.
-3. Stops `app` and `cron`, starts `db`, and runs `pg_restore --clean --if-exists --no-owner`.
-4. Extracts the storage archive into the volume and fixes ownership to uid 1001.
-5. Compares the row count of every table with the backup and exits non-zero on any difference.
-6. Starts the full stack.
+3. Checks that there is disk space for a second copy of the database, and restores the dump into a new, empty database.
+4. Compares the row count of every table with the backup. On any error or difference it stops with a non-zero exit code.
+5. Extracts the storage archive into the volume and fixes ownership to uid 1001.
+6. Stops `app` and `cron` and puts the restored database in place of the current one. The replaced database is kept as `timetrack_before_<time>`, and the script prints the command that removes it.
+7. Starts the full stack.
 
-Options: `--yes` skips the confirmation, `--skip-start` leaves `app` and `cron` stopped, and `--force` allows extracting onto a storage volume that already has files (without it, the script stops; existing files are kept, files not in the backup stay behind). The backup directory is the only argument.
+Options: `--yes` skips the confirmation, `--skip-start` leaves `app` and `cron` stopped, and `--force` allows a storage volume that already has files, which is the case when you roll back (without it, the script stops). Files that are not in the backup stay on the volume; the restored database does not refer to them. The backup directory is the only argument.
 
 ### test-restore.sh
 
-`scripts/test-restore.sh` proves that backups can be restored. It seeds test data in a temporary stack, backs it up, restores into an empty second stack and checks that every table has identical row counts and the storage file is identical. It also checks that a damaged or altered backup is rejected. It needs Docker and the repository's `node_modules` (`npm ci`), uses no fixed ports and removes what it creates. Run it from a source checkout.
+`scripts/test-restore.sh` proves that backups can be restored. It seeds test data in a temporary stack, backs it up, restores into an empty second stack and checks that every table has identical row counts and the storage file is identical. It also checks that a damaged or altered backup is rejected without changing the database, and that a rollback after a schema change gives exactly the backup. It needs Docker and the repository's `node_modules` (`npm ci`), uses no fixed ports and removes what it creates. Run it from a source checkout.
 
 ## Manual commands
 
@@ -75,15 +76,28 @@ cp .env env-backup-$(date +%F)
 
 ## Restore
 
-Restore into a fresh stack with the same `.env`:
+Use the same `.env` as when the backup was taken. The dump goes into a new database, which then takes the place of the current one. Do not restore on top of a database in use: tables a newer version added can block parts of the restore and leave old and new data mixed.
+
+Run the commands one at a time. If `pg_restore` reports an error, stop: the current database has not been touched.
 
 ```bash
 docker compose up -d db
-docker compose exec -T db pg_restore -U timetrack -d timetrack --clean --if-exists --no-owner < timewren-2026-01-01.dump
+docker compose stop app cron
+docker compose exec -T db createdb -U timetrack restored
+docker compose exec -T db pg_restore -U timetrack -d restored --no-owner --exit-on-error < timewren-2026-01-01.dump
+docker compose exec -T db psql -U timetrack -d postgres -v ON_ERROR_STOP=1 \
+  -c 'ALTER DATABASE timetrack RENAME TO before_restore' \
+  -c 'ALTER DATABASE restored RENAME TO timetrack'
 docker run --rm -v timetrack_storage:/data -v "$PWD":/backup alpine \
   tar xzf /backup/storage-2026-01-01.tgz -C /data
 docker run --rm -v timetrack_storage:/data alpine chown -R 1001:1001 /data
 docker compose up -d
+```
+
+When you have checked that everything is there, remove the replaced database:
+
+```bash
+docker compose exec db dropdb -U timetrack before_restore
 ```
 
 If you set `COMPOSE_PROJECT_NAME` in `.env`, the volume is called `<project>_storage` instead of `timetrack_storage`.

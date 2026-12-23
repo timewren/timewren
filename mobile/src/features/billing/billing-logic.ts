@@ -1,4 +1,4 @@
-import type { ProductSubscription, Purchase, PurchaseError, RequestPurchaseProps } from 'expo-iap';
+import type { PurchasesOfferings, PurchasesPackage } from 'react-native-purchases';
 import type { PurchaseBlockedReason, StoreBillingConfig, StoreCycle, StorePlanTier, StorePlatform, StoreProduct, StoreSubscription } from './store-billing-api';
 import type { TxKeyPath } from '~/lib/i18n';
 import { Platform } from 'react-native';
@@ -15,10 +15,9 @@ export type StoreOffer = {
   cycle: StoreCycle;
   productId: string;
   basePlanId?: string;
-  /** Butikkens lokaliserede pris, fx "29,00 kr." Aldrig hardkodet. */
+  /** Butikkens lokaliserede pris. */
   displayPrice: string;
-  /** Android: basisplanens offerToken, som Play Billing kræver ved køb. */
-  offerToken?: string;
+  storePackage: PurchasesPackage;
 };
 
 export const PLAN_TIERS: readonly StorePlanTier[] = ['privat', 'solo'];
@@ -65,6 +64,7 @@ export function canBuyInApp(config: StoreBillingConfig | undefined, platform: St
 
 const BLOCKED_KEYS: Record<PurchaseBlockedReason, TxKeyPath> = {
   disabled: 'billing.blocked.disabled',
+  store_suspended: 'billing.blocked.store_suspended',
   not_owner: 'billing.blocked.not_owner',
   multi_member: 'billing.blocked.multi_member',
   other_organization: 'billing.blocked.other_organization',
@@ -79,113 +79,36 @@ export function purchaseBlockedKey(config: StoreBillingConfig): TxKeyPath | null
   return (reason && BLOCKED_KEYS[reason]) || 'billing.blocked.disabled';
 }
 
-export function platformProducts(products: StoreProduct[], platform: StorePlatform): StoreProduct[] {
-  return products.filter(p => p.platform === platform);
-}
-
-/** Butikkens produkt-id'er (Android: ét produkt pr. plan med to basisplaner). */
-export function storeSkus(products: StoreProduct[], platform: StorePlatform): string[] {
-  return [...new Set(platformProducts(products, platform).map(p => p.productId))];
-}
-
-function androidBasePlanOffer(product: ProductSubscription, basePlanId: string | undefined) {
-  const offers = (product.subscriptionOffers ?? []).filter(o => o.basePlanIdAndroid === basePlanId && o.offerTokenAndroid);
-  // Basisplanen selv har intet offerId; ekstra tilbud på samme basisplan har. Ingen tilbud i v1.
-  return offers.find(o => !o.id || o.id === basePlanId) ?? offers[0];
-}
-
-/** Matcher serverens produkter med butikkens. Produkter butikken ikke kender, udelades. */
-export function buildOffers(products: StoreProduct[], platform: StorePlatform, storeProducts: ProductSubscription[]): StoreOffer[] {
-  const offers: StoreOffer[] = [];
-  for (const p of platformProducts(products, platform)) {
-    const storeProduct = storeProducts.find(s => s.id === p.productId);
-    if (!storeProduct)
-      continue;
-    const base = { planTier: p.planTier, cycle: p.cycle, productId: p.productId, basePlanId: p.basePlanId };
-    if (platform === 'ios') {
-      offers.push({ ...base, displayPrice: storeProduct.displayPrice });
-      continue;
-    }
-    const offer = androidBasePlanOffer(storeProduct, p.basePlanId);
-    if (offer?.offerTokenAndroid)
-      offers.push({ ...base, displayPrice: offer.displayPrice, offerToken: offer.offerTokenAndroid });
-  }
-  return offers;
+export function buildOffers(products: StoreProduct[], platform: StorePlatform, offerings: PurchasesOfferings): StoreOffer[] {
+  return products.filter(p => p.platform === platform).flatMap((p) => {
+    const offering = offerings.all[p.planTier === 'privat' ? 'default' : 'solo'];
+    const pkg = p.cycle === 'monthly' ? offering?.monthly : offering?.annual;
+    const id = platform === 'android' ? `${p.productId}:${p.basePlanId}` : p.productId;
+    if (!pkg?.product.priceString || pkg.product.identifier !== id)
+      return [];
+    return [{ ...p, displayPrice: pkg.product.priceString, storePackage: pkg }];
+  });
 }
 
 export function findOffer(offers: StoreOffer[], planTier: StorePlanTier, cycle: StoreCycle): StoreOffer | undefined {
   return offers.find(o => o.planTier === planTier && o.cycle === cycle);
 }
 
-/** Et eksisterende Google Play-abonnement, der skal skiftes ud (op- eller nedgradering). */
-export type ReplacedPurchase = { productId: string; purchaseToken: string };
-
-/**
- * Købsforespørgsel til expo-iap. Kontoen bindes til købet: `appAccountToken` på iOS og
- * `obfuscatedAccountId` på Android er begge serverens `accountToken`.
- */
-export function purchaseRequest(offer: StoreOffer, accountToken: string, replaces?: ReplacedPurchase): RequestPurchaseProps {
-  return {
-    type: 'subs',
-    request: {
-      apple: { sku: offer.productId, appAccountToken: accountToken },
-      google: {
-        skus: [offer.productId],
-        obfuscatedAccountId: accountToken,
-        subscriptionOffers: offer.offerToken ? [{ sku: offer.productId, offerToken: offer.offerToken }] : undefined,
-        ...(replaces
-          ? {
-              purchaseToken: replaces.purchaseToken,
-              subscriptionProductReplacementParams: { oldProductId: replaces.productId, replacementMode: 'with-time-proration' },
-            }
-          : {}),
-      },
-    },
-  };
-}
-
-export type VerifyInput
-  = | { platform: 'ios'; signedTransaction: string }
-    | { platform: 'android'; productId: string; purchaseToken: string };
-
-/** Det serveren skal bruge for at verificere købet. iOS: StoreKit 2-JWS'en ligger i `purchaseToken`. */
-export function verifyInput(purchase: Purchase, platform: StorePlatform): VerifyInput | null {
-  if (!purchase.purchaseToken)
-    return null;
-  return platform === 'ios'
-    ? { platform, signedTransaction: purchase.purchaseToken }
-    : { platform, productId: purchase.productId, purchaseToken: purchase.purchaseToken };
-}
-
-export function isPendingPurchase(purchase: Purchase): boolean {
-  return purchase.purchaseState === 'pending';
-}
-
 const STORE_ERROR_KEYS: Record<string, TxKeyPath> = {
-  'pending': 'billing.status_pending',
-  'deferred-payment': 'billing.status_pending',
-  'already-owned': 'billing.errors.already_owned',
-  'network-error': 'billing.errors.network',
-  'service-timeout': 'billing.errors.network',
-  'service-disconnected': 'billing.errors.store_unavailable',
-  'billing-unavailable': 'billing.errors.store_unavailable',
-  'iap-not-available': 'billing.errors.store_unavailable',
-  'init-connection': 'billing.errors.store_unavailable',
-  'not-prepared': 'billing.errors.store_unavailable',
-  'item-unavailable': 'billing.errors.unavailable',
-  'sku-not-found': 'billing.errors.unavailable',
+  20: 'billing.status_pending',
+  6: 'billing.errors.already_owned',
+  10: 'billing.errors.network',
+  5: 'billing.errors.unavailable',
 };
 
 const SERVER_ERROR_KEYS: Record<string, TxKeyPath> = {
   CONFLICT: 'billing.errors.web_subscription',
   FORBIDDEN: 'billing.errors.account_mismatch',
   PRECONDITION_FAILED: 'billing.errors.unavailable',
-  // Forbigående fejl hos serveren, Apple eller Google. Verificeringen er idempotent, og
-  // transaktionen er ikke afsluttet, så købet sendes igen senere.
   INTERNAL_SERVER_ERROR: 'billing.errors.verify_later',
 };
 
-function isStoreError(error: unknown): error is PurchaseError {
+function isStoreError(error: unknown): error is { code: string } {
   return typeof error === 'object' && error !== null && typeof (error as { code?: unknown }).code === 'string';
 }
 
@@ -198,11 +121,10 @@ export function billingErrorKey(error: unknown): TxKeyPath | null {
     const code = error.data?.code;
     if (code && SERVER_ERROR_KEYS[code])
       return SERVER_ERROR_KEYS[code];
-    // Offline, timeout eller serverfejl: transaktionen er ikke afsluttet og prøves igen.
     return 'billing.errors.verify_later';
   }
   if (isStoreError(error)) {
-    if (error.code === 'user-cancelled')
+    if (error.code === '1')
       return null;
     return STORE_ERROR_KEYS[error.code] ?? 'billing.errors.purchase_failed';
   }

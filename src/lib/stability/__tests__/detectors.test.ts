@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import da from "@/i18n/messages/da/adminStability.json";
+import en from "@/i18n/messages/en/adminStability.json";
 import {
   type ClientChangeRow,
   DETECTOR_IDS,
@@ -6,7 +8,9 @@ import {
   type DuplicatePairRow,
   detectClientSwitches,
   detectDateMismatch,
+  detectDbPressure,
   detectDuplicateSessions,
+  detectFailingCrons,
   detectHoursMismatch,
   detectPrepaidInconsistency,
   detectRealtimeDown,
@@ -26,11 +30,95 @@ import {
 
 const T = (iso: string) => new Date(iso);
 
+// i18n:check kan ikke se nøglerne, fordi admin-siden slår dem op dynamisk.
+it.each([
+  ["da", da],
+  ["en", en],
+])("hver detektor har et navn på admin-siden (%s)", (_locale, messages) => {
+  expect(Object.keys(messages.detectors).sort()).toEqual(
+    [...DETECTOR_IDS].sort(),
+  );
+});
+
+describe("detectFailingCrons", () => {
+  const now = T("2026-10-01T12:00:00Z");
+  const expected = { "email-sync": 5, "daily-digest": 24 * 60 };
+  const run = (jobName: string, status: string, minutesAgo: number) => ({
+    jobName,
+    status,
+    startedAt: new Date(now.getTime() - minutesAgo * 60_000),
+  });
+  const failing = (rows: ReturnType<typeof run>[]) =>
+    detectFailingCrons(rows, expected, now).map((f) => f.fingerprint);
+
+  it("tre fejlede kørsler i træk for et hyppigt job giver et fund", () => {
+    const fs = detectFailingCrons(
+      [10, 15, 20].map((m) => run("email-sync", "error", m)),
+      expected,
+      now,
+    );
+    expect(fs.map((f) => f.fingerprint)).toEqual(["cron_failing:email-sync"]);
+    expect(fs[0].severity).toBe("warning");
+  });
+
+  it("tre forladte running-rækker tæller som fejl", () => {
+    expect(
+      failing([10, 16, 22].map((m) => run("email-sync", "running", m))),
+    ).toHaveLength(1);
+  });
+
+  it("en lang kørsel med friskt livstegn er ikke fejlet", () => {
+    const long = (heartbeatMinutesAgo: number) => [
+      {
+        ...run("daily-digest", "running", 30),
+        heartbeatAt: run("daily-digest", "running", heartbeatMinutesAgo)
+          .startedAt,
+      },
+    ];
+    expect(failing(long(1))).toEqual([]);
+    // Livstegnet er stoppet: processen døde
+    expect(failing(long(10))).toEqual(["cron_failing:daily-digest"]);
+  });
+
+  it("én fejl mellem to succeser giver intet", () => {
+    expect(
+      failing([
+        run("email-sync", "success", 5),
+        run("email-sync", "error", 10),
+        run("email-sync", "success", 15),
+      ]),
+    ).toEqual([]);
+  });
+
+  it("partial bryder rækken af fejl", () => {
+    expect(
+      failing([
+        run("email-sync", "partial", 5),
+        ...[10, 15, 20].map((m) => run("email-sync", "error", m)),
+      ]),
+    ).toEqual([]);
+  });
+
+  it("én fejlet kørsel af et dagligt job giver et fund", () => {
+    expect(failing([run("daily-digest", "error", 60)])).toHaveLength(1);
+  });
+
+  it("en kørsel der er i gang giver intet og skjuler ikke fejlene før den", () => {
+    expect(failing([run("daily-digest", "running", 1)])).toEqual([]);
+    expect(
+      failing([
+        run("email-sync", "running", 1),
+        ...[5, 10, 15].map((m) => run("email-sync", "error", m)),
+      ]),
+    ).toHaveLength(1);
+  });
+});
+
 describe("DETECTORS-konfiguration", () => {
   it("har konfiguration og runbook-anker for hver detektor", () => {
     for (const id of DETECTOR_IDS) {
       expect(DETECTORS[id].label).toBeTruthy();
-      expect(DETECTORS[id].runbookAnchor).toMatch(/^[a-j]-/);
+      expect(DETECTORS[id].runbookAnchor).toMatch(/^[a-l]-/);
       expect(DETECTORS[id].resolveAfterMinutes).toBeGreaterThan(0);
     }
   });
@@ -832,5 +920,77 @@ describe("i. detectStaleCrons", () => {
         monday,
       ),
     ).toEqual([]);
+  });
+
+  // drip-emails gik fra dagligt kl. 9 til hver time i v0.40.0 (18/12-2026):
+  // lige efter udrulningen var sidste kørsel fra det gamle skema (TIMETRACK-2K).
+  const dripRows = [
+    { jobName: "drip-emails", lastRunAt: T("2026-12-18T08:00:00Z") },
+  ];
+  const hourly = { "drip-emails": 60 };
+
+  it("et strammet interval melder ikke jobbet tavst lige efter udrulningen", () => {
+    expect(
+      detectStaleCrons(dripRows, hourly, T("2026-12-18T19:15:00Z")),
+    ).toEqual([]);
+  });
+
+  it("men melder det, hvis det stadig ikke kører 2× interval efter ændringen", () => {
+    const fs = detectStaleCrons(dripRows, hourly, T("2026-12-18T20:15:00Z"));
+    expect(fs).toHaveLength(1);
+    expect(fs[0].severity).toBe("warning");
+  });
+
+  it("en ændring for ét job giver ikke andre tavse job ny frist", () => {
+    const fs = detectStaleCrons(
+      [{ jobName: "daily-digest", lastRunAt: T("2026-12-16T08:00:00Z") }],
+      { "daily-digest": 24 * 60 },
+      T("2026-12-18T19:15:00Z"),
+      { "drip-emails": T("2026-12-18T17:59:00Z") },
+    );
+    expect(fs).toHaveLength(1);
+    expect(fs[0].fingerprint).toBe("cron_stale:daily-digest");
+  });
+
+  // Fristen hang tidligere på processens start: en daglig genstart nåede
+  // aldrig 48 t, så et job, der allerede var gået i stå, blev aldrig meldt.
+  it("et job, der stopper, meldes uanset hvor ofte appen genstartes", () => {
+    const silent = [
+      { jobName: "daily-digest", lastRunAt: T("2026-12-16T08:00:00Z") },
+    ];
+    for (const now of ["2026-12-18T09:00:00Z", "2026-12-19T09:00:00Z"]) {
+      const fs = detectStaleCrons(silent, { "daily-digest": 24 * 60 }, T(now));
+      expect(fs.map((f) => f.fingerprint)).toEqual(["cron_stale:daily-digest"]);
+    }
+  });
+});
+
+describe("db_pressure", () => {
+  const calm = {
+    busyConnections: 14,
+    waitingForLock: 0,
+    longestTransactionSeconds: 30,
+    poolMax: 20,
+  };
+
+  it("er stille under grænserne", () => {
+    expect(detectDbPressure(calm)).toEqual([]);
+  });
+
+  it.each([
+    ["15 af 20 forbindelser i brug", { busyConnections: 15 }],
+    ["en transaktion over 30 s", { longestTransactionSeconds: 31 }],
+    [
+      "15 af 20 omregnet til en mindre pool",
+      { busyConnections: 6, poolMax: 8 },
+    ],
+  ])("melder %s", (_, change) => {
+    expect(detectDbPressure({ ...calm, ...change })).toEqual([
+      expect.objectContaining({
+        detector: "db_pressure",
+        severity: "warning",
+        sample: { ...calm, ...change },
+      }),
+    ]);
   });
 });

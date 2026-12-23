@@ -34,7 +34,7 @@ export async function GET(request: NextRequest) {
       auth.context.rateLimit,
     );
   } catch (error) {
-    return handleTrpcError(error);
+    return handleTrpcError(error, "/api/v1/rate-history");
   }
 }
 

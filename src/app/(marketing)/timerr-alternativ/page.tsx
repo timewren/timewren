@@ -17,128 +17,124 @@ export const metadata: Metadata = {
 export default function TimerRAlternativPage() {
   return (
     <CompetitorComparisonPage
-      competitor={{
-        name: "Timerr",
-        description:
-          "Dansk tidsregistreringsværktøj der visualiserer 'skjulte omkostninger' og usynligt arbejde for freelancere.",
-        pricing: [
-          { plan: "Hobby", price: 0, period: "md" },
-          { plan: "Freelancer", price: 199, period: "md" },
-          { plan: "Pro", price: 499, period: "md" },
-        ],
-        targetAudience:
-          "Fotografer, konsulenter, designere og andre freelancere",
-        weaknesses: [
-          "Ingen klippekort, kan ikke håndtere forudbetalte timepakker",
-          "Ingen indbygget fakturering (kun integrationer til regnskabssystemer)",
-          "Ingen browser extension",
-          "Ingen native mobilapp",
-          "AI-features er 'Kommer snart' på dyr Pro-plan",
-          "Ingen opgavehåndtering / Kanban",
-          "Freelancer-plan koster 199 kr./md.",
-        ],
-      }}
+      competitor={{ name: "Timerr" }}
       hero={{
         title: "Leder du efter et alternativ til Timerr?",
-        subtitle: `Timerr er god til at vise usynligt arbejde, men mangler klippekort, fakturering og AI. TimeTrack Selvstændig har klippekort og fakturagrundlag til Billy eller Dinero og koster ${PLAN_PRICES.selvstaendig.price} ekskl. moms mod Timerrs 199 kr./md.`,
+        subtitle:
+          "Timerr viser dig den tid, ingen betaler for, og din reelle timepris. TimeTrack holder styr på klippekort og gør timerne til fakturaer.",
       }}
+      comparedAt={
+        "Sammenligningen er lavet 22. december 2026 ud fra Timerrs egne sider på timerr.dk. Priserne er ekskl. moms."
+      }
+      sources={[
+        { label: "Timerr: priser og planer", url: "https://timerr.dk/priser" },
+        { label: "Timerr: funktioner", url: "https://timerr.dk/funktioner" },
+      ]}
       quickComparison={[
         {
-          feature: "Pris (freelancer)",
+          feature: "Pris for én bruger",
           us: PLAN_PRICES.selvstaendig.price,
-          them: "199 kr./md.",
+          them: "0 eller 199 kr./md.",
         },
-        { feature: "Klippekort", us: true, them: false },
-        { feature: "Indbygget fakturering", us: true, them: false },
-        { feature: "Browser extension", us: true, them: false },
-        { feature: "AI email-to-task", us: true, them: "Kommer snart" },
-        { feature: "CVR-opslag", us: true, them: true },
-        { feature: "Dansk support", us: true, them: true },
-        { feature: "Opgavehåndtering", us: true, them: false },
+        {
+          feature: "Klippekort (forudbetalte timer)",
+          us: true,
+          them: "Ikke nævnt",
+        },
+        {
+          feature: "Fakturaer ud fra timerne",
+          us: true,
+          them: "Kladder til regnskabsprogram",
+        },
+        {
+          feature: "Billy og Dinero",
+          us: true,
+          them: "Op til 10 projekter/md. på Core",
+        },
+        { feature: "CVR-opslag på kunder", us: true, them: true },
+        { feature: "Reel timepris pr. kunde", us: true, them: true },
       ]}
       features={[
         {
           category: "Tidsregistrering",
           items: [
-            { name: "Start/stop timer", us: true, them: true },
-            { name: "Manuel tidsregistrering", us: true, them: true },
-            { name: "Pomodoro timer", us: true, them: false },
-            { name: "Browser extension", us: true, them: false },
-            { name: "Kalendersynkronisering", us: true, them: false },
+            { name: "Start og stop timeren", us: true, them: true },
+            { name: "Log tid med tale", us: true, them: "Coach" },
+            { name: "Browserudvidelse", us: true, them: "Ikke nævnt" },
+            { name: "Pomodoro-timer", us: true, them: "Ikke nævnt" },
           ],
         },
         {
-          category: "Fakturering & økonomi",
+          category: "Fakturering",
           items: [
-            { name: "Klippekort (forudbetalte timer)", us: true, them: false },
-            { name: "Indbygget fakturering", us: true, them: false },
-            { name: "Billy integration", us: true, them: true },
-            { name: "Dinero integration", us: true, them: true },
-            { name: "e-conomic integration", us: true, them: false },
+            {
+              name: "Klippekort med saldo til kunden",
+              us: true,
+              them: "Ikke nævnt",
+            },
+            { name: "e-conomic", us: true, them: "Ikke nævnt" },
+            { name: "Tilbud med buffer fra egne tal", us: false, them: true },
+            { name: "Kundeportal", us: true, them: true },
           ],
         },
         {
-          category: "Projektstyring & AI",
+          category: "AI og automatik",
           items: [
-            { name: "Opgavehåndtering", us: true, them: false },
-            { name: "AI email-to-task", us: true, them: "Kommer snart" },
-            { name: "Dashboard-widgets (14 stk)", us: true, them: false },
-            { name: "Rate history tracking", us: true, them: false },
-            { name: "Webhooks & API", us: true, them: true },
+            { name: "Din egen AI-assistent (MCP)", us: true, them: true },
+            { name: "API", us: true, them: true },
+            { name: "Zapier og Make", us: true, them: "Coach" },
           ],
         },
       ]}
       pricingComparison={{
-        scenario: "Som freelancer med 1 bruger",
+        scenario: "Én bruger, listepris",
         usPrice: PLAN_PRICES.selvstaendig.price,
-        themPrice: "199 kr./md. (Freelancer-plan)",
+        themPrice: "0 kr. (Core) eller 199 kr./md. (Coach)",
         savings:
-          "Selvstændig er billigere og har klippekort, fakturering og browserudvidelse.",
+          "Timerrs gratis plan er stærk til én person. Skal du sende mere end 10 projekter om måneden til regnskabet, kræver det Coach.",
       }}
+      betterFit={[
+        "Du arbejder alene og vil se, hvor meget ubetalt tid koster dig.",
+        "Du laver tilbud og vil bruge dine egne tal til at sætte prisen.",
+        "Du vil have foreslået, hvad du kan ændre for at tjene mere pr. time.",
+      ]}
       migrationSteps={[
         {
-          title: "Eksportér dine data fra Timerr",
+          title: "Hent dine timer fra Timerr",
           description:
-            "Brug Timerrs PDF-rapporter og CSV-eksport til at hente dine tidsregistreringer, projekter og kunder.",
+            "Hent dine timer ud som en CSV-fil. Kan du ikke finde eksporten, så spørg supporten hos Timerr.",
         },
         {
-          title: "Importér til TimeTrack",
+          title: "Importér i TimeTrack",
           description:
-            "Upload dine data i TimeTracks importværktøj. Kunder, projekter og tidsregistreringer overføres trin for trin.",
+            "Tryk på Importér CSV på Tid-siden, og vælg, hvilke kolonner der er dato, timer og beskrivelse. Kunde og projekt kan du også vælge.",
         },
         {
-          title: "Sæt klippekort og fakturering op",
+          title: "Forbind dit regnskab",
           description:
-            "Opret klippekort for dine faste kunder og forbind Billy eller Dinero. Du er kørende på under 10 minutter.",
+            "Forbind Billy eller Dinero, og opret klippekort til dine faste kunder.",
         },
       ]}
       faq={[
         {
-          question: "Hvad er klippekort og hvorfor mangler Timerr det?",
+          question: "Har Timerr klippekort?",
           answer:
-            "Klippekort er forudbetalte timer, din kunde køber på forhånd. Når du registrerer tid, trækkes timerne automatisk fra saldoen. Det passer til kunder på retainer og faste månedspakker. Timerr har ikke denne funktion og fokuserer i stedet på at visualisere usynligt arbejde.",
+            "Jeg fandt ikke klippekort på deres sider. I TimeTrack køber kunden timer på forhånd, og hver registrering trækker fra saldoen.",
         },
         {
-          question: "Timerr koster 199 kr./md. Hvad koster TimeTrack?",
-          answer: `Selvstændig koster ${PLAN_PRICES.selvstaendig.price} ekskl. moms for én bruger, med klippekort, fakturagrundlag og Billy eller Dinero. Timerrs Freelancer-plan koster 199 kr./md. og har ikke klippekort eller indbygget fakturering.`,
+          question: "Hvad koster TimeTrack og Timerr?",
+          answer: `TimeTrack Selvstændig koster ${PLAN_PRICES.selvstaendig.price} ekskl. moms for én bruger. Timerr Core er gratis, og Coach koster 199 kr. om måneden ekskl. moms.`,
         },
         {
-          question: "Har TimeTrack Timerrs 'skjulte omkostninger'-funktion?",
+          question: "Har TimeTrack Timerrs overblik over ubetalt tid?",
           answer:
-            "TimeTrack viser profitabilitet pr. projekt og kunde via dashboard-widgets. TimeTrack fokuserer på at gøre hele kundeforholdet profitabelt med klippekort og præcis fakturering, frem for én specifik visualisering.",
+            "Delvist. TimeTrack viser fakturerbare og ikke-fakturerbare timer og din reelle timepris pr. kunde. Timerr deler også den ubetalte tid op efter slags og foreslår, hvad du kan ændre.",
         },
         {
-          question: "Kan jeg importere data fra Timerr til TimeTrack?",
-          answer:
-            "Ja. Eksportér CSV-data fra Timerr og brug TimeTracks importværktøj til at overføre tidsregistreringer, kunder og projekter.",
-        },
-        {
-          question: "Er TimeTrack kun for freelancere?",
-          answer:
-            "Primært. TimeTrack er bygget til den danske freelancer med fokus på klippekort, kunder og fakturering. Men det fungerer også for små teams, der sælger deres tid.",
+          question: "Kan jeg importere data fra Timerr?",
+          answer: "Har du timerne i en CSV-fil, kan TimeTrack indlæse den.",
         },
       ]}
-      ctaText="Start gratis med TimeTrack"
       relatedComparisons={[
         { name: "Effihub alternativ", href: "/effihub-alternativ" },
         { name: "TimeOps alternativ", href: "/timeops-alternativ" },

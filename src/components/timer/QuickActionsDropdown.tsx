@@ -11,7 +11,10 @@ import {
   Zap,
 } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { useEscapeKey } from "@/hooks/useEscapeKey";
+import { useFocusTrap } from "@/hooks/useFocusTrap";
 import { trpc } from "@/providers/trpc-provider";
 
 interface QuickActionsDropdownProps {
@@ -37,63 +40,16 @@ export function QuickActionsDropdown({
   const t = useTranslations("timer");
   const [activeTab, setActiveTab] = useState<Tab>("recent");
   const modalRef = useRef<HTMLDivElement>(null);
-  const previousActiveElement = useRef<HTMLElement | null>(null);
+  useFocusTrap(modalRef, isOpen);
+  useEscapeKey(onClose, isOpen);
 
-  // Keyboard handling
-  const handleKeyDown = useCallback(
-    (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        onClose();
-      }
-    },
-    [onClose],
-  );
-
-  // Focus trap
-  const handleTabKey = useCallback((e: KeyboardEvent) => {
-    if (e.key !== "Tab" || !modalRef.current) return;
-
-    const focusableElements = modalRef.current.querySelectorAll<HTMLElement>(
-      'button:not([disabled]), [tabindex]:not([tabindex="-1"])',
-    );
-
-    if (focusableElements.length === 0) return;
-
-    const firstElement = focusableElements[0];
-    const lastElement = focusableElements[focusableElements.length - 1];
-
-    if (e.shiftKey && document.activeElement === firstElement) {
-      e.preventDefault();
-      lastElement.focus();
-    } else if (!e.shiftKey && document.activeElement === lastElement) {
-      e.preventDefault();
-      firstElement.focus();
-    }
-  }, []);
-
-  // Setup focus management
   useEffect(() => {
-    if (isOpen) {
-      previousActiveElement.current = document.activeElement as HTMLElement;
-      document.addEventListener("keydown", handleKeyDown);
-      document.addEventListener("keydown", handleTabKey);
-      document.body.style.overflow = "hidden";
-
-      setTimeout(() => {
-        modalRef.current?.querySelector<HTMLElement>("button")?.focus();
-      }, 50);
-    }
-
+    if (!isOpen) return;
+    document.body.style.overflow = "hidden";
     return () => {
-      document.removeEventListener("keydown", handleKeyDown);
-      document.removeEventListener("keydown", handleTabKey);
       document.body.style.overflow = "";
-
-      if (!isOpen && previousActiveElement.current) {
-        previousActiveElement.current.focus();
-      }
     };
-  }, [isOpen, handleKeyDown, handleTabKey]);
+  }, [isOpen]);
 
   // Fetch data
   const { data: recentTasks } = trpc.time.getRecent.useQuery(
@@ -158,7 +114,10 @@ export function QuickActionsDropdown({
     },
   ];
 
-  return (
+  // Portal til body: topbjælken er sticky (z-10) og danner sin egen stacking
+  // context, så sidens sticky overskrifter ellers kan ligge over dialogen.
+  if (typeof document === "undefined") return null;
+  return createPortal(
     // biome-ignore lint/a11y/useKeyWithClickEvents: klik udenfor lukker dialogen som musegenvej; tastaturvejen er Escape og dialogens egen luk-knap
     <div
       className="fixed inset-0 z-50 flex items-start justify-center pt-20 sm:pt-24 bg-black/50 animate-in fade-in duration-200"
@@ -395,6 +354,7 @@ export function QuickActionsDropdown({
           </p>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

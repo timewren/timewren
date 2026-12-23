@@ -489,5 +489,37 @@ describe.each(CASES)("%s", (_name, load, interact) => {
       (hit) => !ALLOWED.some((re) => re.test(hit)),
     );
     expect(hits).toEqual([]);
+    // Kun TimeTrack har en udvidelse i en butik (#1302).
+    expect(document.body.innerHTML).not.toContain("chromewebstore.google.com");
+  });
+});
+
+// Svaret er foldet sammen, så sidecasen ovenfor ser det aldrig (#1302).
+describe("hjælpens installationssvar for browserudvidelsen", () => {
+  const click = (root: HTMLElement, label: string) => {
+    const button = [...root.querySelectorAll("button")].find((b) =>
+      b.textContent?.includes(label),
+    );
+    if (!button) throw new Error(`Ingen knap med teksten "${label}"`);
+    button.click();
+  };
+
+  async function installAnswer(brandId: "timetrack" | "timewren") {
+    const { default: Page } = await import("@/app/(app)/dashboard/help/page");
+    return renderAs(brandId, <Page />, async (root) => {
+      await act(async () => click(root, "Browser Extension"));
+      click(root, "Hvordan installerer jeg browser extension?");
+    });
+  }
+
+  it("timetrack: henviser til Chrome Web Store", async () => {
+    expect(await installAnswer("timetrack")).toContain("Chrome Web Store");
+  });
+
+  it("timewren: henviser til byggevejledningen, ikke til TimeTrack", async () => {
+    const text = await installAnswer("timewren");
+    expect(text).toContain("timewren.com/docs/apps/browser-extension");
+    expect(text).not.toContain("Chrome Web Store");
+    expect(text).not.toContain("timetrack.dk");
   });
 });

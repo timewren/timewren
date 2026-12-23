@@ -3,13 +3,17 @@
  *
  *   npx tsx scripts/render-email-previews.tsx [output-dir]
  *
+ * Viser TimeTrack-brandet; sæt NEXT_PUBLIC_BRAND=timewren for TimeWren.
+ *
  * Bruges til visuel kontrol før en skabelon-ændring lander — ingen mails
  * sendes, og der kræves ingen database.
  */
+import "./email-preview-env";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { render } from "@react-email/render";
 import { createElement } from "react";
+import { AdminBulkEmail } from "@/components/email/AdminBulkEmail";
 import { AdminDigestEmail } from "@/components/email/AdminDigestEmail";
 import { AdminNotificationEmail } from "@/components/email/AdminNotificationEmail";
 import { AluntaKlippekortCreatedEmail } from "@/components/email/AluntaKlippekortCreatedEmail";
@@ -42,7 +46,9 @@ import { ImportCompleteEmail } from "@/components/email/ImportCompleteEmail";
 import { InactivityEmail } from "@/components/email/InactivityEmail";
 import { InvoiceEmail } from "@/components/email/InvoiceEmail";
 import { InvoiceReminderEmail } from "@/components/email/InvoiceReminderEmail";
+import { LaunchOpenSourceEmail } from "@/components/email/LaunchOpenSourceEmail";
 import { MagicLinkEmail } from "@/components/email/MagicLinkEmail";
+import { MessageEmail } from "@/components/email/MessageEmail";
 import { MonthlyClientStatusEmail } from "@/components/email/MonthlyClientStatusEmail";
 import { MonthlySummaryEmail } from "@/components/email/MonthlySummaryEmail";
 import { NewLoginEmail } from "@/components/email/NewLoginEmail";
@@ -62,6 +68,7 @@ import { TaskNotificationEmail } from "@/components/email/TaskNotificationEmail"
 import { TimesheetNotificationEmail } from "@/components/email/TimesheetNotificationEmail";
 import { ToolGuideEmail } from "@/components/email/ToolGuideEmail";
 import { TrialEndingEmail } from "@/components/email/TrialEndingEmail";
+import { TrialExpiredEmail } from "@/components/email/TrialExpiredEmail";
 import { TwoFactorCodeEmail } from "@/components/email/TwoFactorCodeEmail";
 import { UnbilledReminderEmail } from "@/components/email/UnbilledReminderEmail";
 import { VerificationEmail } from "@/components/email/VerificationEmail";
@@ -81,7 +88,8 @@ const previews: Record<string, React.ReactElement> = {
   // ─── Konto og sikkerhed ───────────────────────────────────────────
   verification: createElement(VerificationEmail, {
     name: "Mette",
-    verificationUrl: "https://app.timetrack.dk/auth/verify?token=eksempel",
+    verificationUrl:
+      "https://app.timetrack.dk/api/auth/verify-email?token=eksempel",
   }),
   welcome: createElement(WelcomeEmail, { userName: "Mette" }),
   "signup-password": createElement(SignupPasswordEmail, {
@@ -89,7 +97,8 @@ const previews: Record<string, React.ReactElement> = {
     password: PLACEHOLDER_SECRET,
   }),
   "magic-link": createElement(MagicLinkEmail, {
-    magicLinkUrl: "https://app.timetrack.dk/auth/magic?token=eksempel",
+    magicLinkUrl:
+      "https://app.timetrack.dk/api/auth/magic-link/verify?token=eksempel",
   }),
   "password-reset": createElement(PasswordResetEmail, {
     userName: "Mette",
@@ -116,7 +125,7 @@ const previews: Record<string, React.ReactElement> = {
   "organization-invite": createElement(OrganizationInviteEmail, {
     inviterName: "Thomas Nielsen",
     organizationName: "Eksempel ApS",
-    inviteUrl: "https://app.timetrack.dk/accept-invitation/eksempel",
+    inviteUrl: "https://app.timetrack.dk/auth/accept-invitation?token=eksempel",
     role: "member",
   }),
 
@@ -400,13 +409,13 @@ const previews: Record<string, React.ReactElement> = {
   }),
   "data-export": createElement(DataExportReadyEmail, {
     recipientName: "Mette",
-    downloadUrl: "https://app.timetrack.dk/exports/eksempel",
+    downloadUrl: "https://app.timetrack.dk/api/data-export/eksempel",
     expiresAt: "2026-09-23T12:00:00Z",
     format: "csv",
   }),
   "data-export-organisation": createElement(DataExportReadyEmail, {
     recipientName: "Mette",
-    downloadUrl: "https://app.timetrack.dk/exports/eksempel",
+    downloadUrl: "https://app.timetrack.dk/api/data-export/eksempel",
     expiresAt: "2026-10-18T12:00:00Z",
     format: "zip",
     scope: "organization",
@@ -585,14 +594,14 @@ const previews: Record<string, React.ReactElement> = {
   // ─── Marketing og personlige mails ─────────────────────────────────
   "beta-invite": createElement(BetaInviteEmail, {
     recipientName: "Mette",
-    signupUrl: "https://timetrack.dk/beta/signup?token=eksempel",
+    signupUrl: "https://app.timetrack.dk/signup",
     discountCode: "BETA50",
   }),
   "desktop-launch": createElement(DesktopLaunchEmail, {
     heading: "TimeTrack Desktop er klar til download",
     message:
       "Du skrev dig på ventelisten til TimeTrack Desktop. Nu kan du hente den til Mac og Windows.",
-    downloadUrl: "https://timetrack.dk/desktop/download",
+    downloadUrl: "https://timetrack.dk/desktop",
   }),
   "desktop-license": createElement(DesktopLicenseEmail, {
     name: "Mette",
@@ -601,16 +610,43 @@ const previews: Record<string, React.ReactElement> = {
     maxDevices: 5,
     appUrl: "https://timetrack.dk",
   }),
+  "trial-expired": createElement(TrialExpiredEmail, {
+    userName: "Mette",
+    upgradeUrl: "https://app.timetrack.dk/dashboard/settings/subscription",
+    pausedMembers: ["Thomas Nielsen", "Rasmus Holm"],
+    activeClients: 5,
+    maxSeats: 3,
+    maxActiveClients: 3,
+  }),
+  "launch-open-source": createElement(LaunchOpenSourceEmail, {
+    userName: "Mette",
+  }),
+  "admin-bulk": createElement(AdminBulkEmail, {
+    subject: "Nyt i TimeTrack",
+    bodyHtml: "Hej Mette<br><br>Der er kommet en ny version.",
+    unsubscribeUrl: "https://app.timetrack.dk/api/unsubscribe?token=preview",
+  }),
+  "message-customer": createElement(MessageEmail, {
+    heading: "Dit klippekort er fornyet",
+    message:
+      "Hej Lars,\n\nDit klippekort hos Mette Hansen Design er fornyet. En ny periode med friske timer er klar.",
+    audience: "kunde",
+    senderName: "Mette Hansen Design",
+    cta: {
+      label: "Åbn portalen",
+      url: "https://app.timetrack.dk/portal/t/eksempel",
+    },
+  }),
   "rebrand-varsel": createElement(RebrandVarselEmail, {
     userName: "Mette",
     sentAt: new Date("2026-09-16T08:00:00"),
     appsUdgivet: false,
   }),
   "tool-guide": createElement(ToolGuideEmail, {
-    toolName: "Timepriscalculator",
-    guideLabel: "Hent guiden som PDF",
-    guideUrl: "https://timetrack.dk/guides/timepris.pdf",
-    toolUrl: "https://timetrack.dk/vaerktojer/timepriscalculator",
+    toolName: "Ufaktureret tid-beregneren",
+    guideLabel: "Guide: Timeregistrering for freelancere",
+    guideUrl: "https://timetrack.dk/blog/timeregistrering-freelancer-guide",
+    toolUrl: "https://timetrack.dk/ufaktureret-tid-beregner",
     trialUrl: "https://timetrack.dk/signup",
   }),
 };

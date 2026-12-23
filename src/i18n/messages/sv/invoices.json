@@ -193,7 +193,7 @@
     "entryMeta": "{date} • {hours} timmar",
     "amountKr": "{amount} DKK",
     "selectedOf": "Markerade ({selected} av {total})",
-    "totalAmount": "Totalt belopp",
+    "totalAmount": "Ofakturerat totalt",
     "creating": "Skapar…",
     "create": "Skapa faktura"
   },

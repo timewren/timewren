@@ -1,0 +1,140 @@
+---
+title: "Billable hours tracker: a practical guide for consultants"
+description: "Set up a billable hours tracker that holds up: what counts as billable, rates, utilization, weekly reviews and how to get every hour onto an invoice."
+date: "2026-12-18"
+updated: "2026-12-20"
+related: "track-retainer-hours, prepaid-hours-vs-monthly-retainer"
+---
+
+A client calls for ten minutes on Monday. On Friday you remember the call, but can you still say which project it belonged to and whether the client agreed to pay for it? A useful time entry answers both questions before you start the invoice.
+
+This guide walks through a week of consulting work, from setting a rate to checking the invoice. You can follow along in a spreadsheet or use a tracker such as TimeWren, which you can use in the EU cloud or host on your own server.
+
+## Decide what is billable before you track
+
+The first step is a definition, because a tracker with no definition produces numbers you cannot use. I split my time into four buckets:
+
+| Bucket | Examples | Billed? |
+| --- | --- | --- |
+| Billable, client work | Development, design, writing, calls about the project | Yes |
+| Billable, project overhead | Project management, status emails, invoicing a client with a complex invoice | Usually yes, agreed in advance |
+| Non-billable, client-related | Quoting, onboarding calls before signing, fixing your own mistakes | No |
+| Internal | Admin, accounting, learning, marketing, tooling | No |
+
+Two rules keep this honest.
+
+**Track non-billable time too.** If you only log billable hours, you cannot tell whether a quiet week was quiet or whether you worked and forgot to log. Logging internal time separately gives you a full picture of the week, and it is the only way to compute utilization later.
+
+**Fixing your own mistake is not billable.** If the client would reasonably say "that should have worked", log the time as non-billable to that client. You still want to know it happened, because a project where 15 percent of hours are rework is a project with a quoting or quality problem.
+
+## Rates: one number per context
+
+A billable hours tracker multiplies hours by a rate, so the rate must be unambiguous. The simplest model is a hierarchy where the most specific rate wins:
+
+1. A rate on the project, if the project has its own.
+2. Otherwise the client's rate.
+3. Otherwise your default rate.
+
+TimeWren works this way: project rate first, then client rate, then your personal default, and in an organization member rates sit on top. The rate is stamped on the entry by its date, so raising your rate next quarter does not rewrite last quarter, and an entry that has been billed keeps its rate if you edit its date.
+
+A few practical points:
+
+- **Put a rate on every client, even a placeholder.** An entry with no rate is billable at zero, and you will only notice at invoice time.
+- **Change rates with an effective date.** Schedule the new rate rather than editing the old one, so history stays correct.
+- **Keep the rate separate from the price.** If you sell a fixed-price project, still track hours. The effective hourly rate (price divided by hours) tells you whether the quote was good.
+
+## Log as you go, or reconstruct honestly
+
+There are two ways to get the hours in, and you will use both.
+
+**Timer.** Start it when you begin and stop it when you finish. This is the most accurate, and the cost is the discipline of starting it. Make it cheap: a keyboard shortcut, a widget in the browser, an app on the phone. If starting the timer takes more than two seconds, you will skip it for short tasks, and short tasks are where the leak is.
+
+**Manual entry.** For work that happened away from the computer, add it afterwards from memory, a calendar or your message history. The rule I follow is to do it the same day. Reconstruction from memory after a week is wrong, and it is almost always wrong on the low side.
+
+Your calendar is a decent safety net. Meetings are the easiest hours to lose, because they feel like "not real work" and they have no deliverable. A weekly check of the calendar against the time log finds the missing ones in a few minutes.
+
+## The weekly review that catches the leaks
+
+Tracking only pays off if you look at it. Every Friday I spend ten minutes on three checks.
+
+1. **Entries without a client or project.** Time that is not attached to anything cannot be invoiced. In TimeWren, an entry with neither client nor project is treated as internal time, which is right for admin but wrong if it was client work you forgot to file.
+2. **Unbilled billable time per client.** This is the number that drives the invoice run. If a client has 14 unbilled hours on the first of the month and you only invoiced 10 last time, find out why.
+3. **Gaps in the week.** Open the week view and look for empty stretches in working hours. A day with 4 logged hours and a calendar full of meetings means you forgot something.
+
+If you have an AI assistant connected to your tracker, the second check is a one-line question. TimeWren's MCP server has an unbilled summary that returns billable hours and the amount per client, so "what is unbilled this week?" has a direct answer. That is covered in [tracking time with AI agents](/guides/track-time-with-ai-agents).
+
+## Utilization, and why it is lower than you think
+
+Utilization is billable hours divided by total working hours. Most people guess higher than their log shows, because admin, sales and context-switching take more time than they feel like.
+
+Do the arithmetic on an example week. Say you work 40 hours:
+
+| Category | Hours |
+| --- | --- |
+| Billable client work | 24 |
+| Project overhead, billed | 3 |
+| Quoting and sales | 4 |
+| Admin and accounting | 4 |
+| Learning and tooling | 3 |
+| Breaks between tasks, untracked | 2 |
+| **Total** | **40** |
+
+Billable hours are 27 of 40, a utilization of 67.5 percent. At 90 euros an hour that is 2,430 euros for the week. If the 3 hours of learning and 4 hours of sales produce nothing billable, that is fine, they are investments. If the admin hours are creeping up to 8, you have found a problem to fix.
+
+Use utilization as a diagnostic, not a target. Chasing 90 percent leads to burnout and to hiding non-billable work inside client hours.
+
+## From hours to an invoice without losing any
+
+The last mile is where hours go missing. The tracker has 30 hours for a client, and the invoice has 26 because four entries were on a different project, or already invoiced, or entered after the invoice was drafted.
+
+Good practice here:
+
+- **Invoice from the tracked time, not from memory.** Create the invoice from the entries so the lines are the log.
+- **Mark entries as billed when they are invoiced.** An entry that is billed should be locked, so it cannot be edited and then billed twice or changed after the client has seen it. TimeWren locks billed entries.
+- **Exclude prepaid time.** If a client has a prepaid block, entries that draw from it must not appear on the invoice. That is the subject of [tracking retainer hours](/guides/track-retainer-hours).
+- **Push to your accounting system.** Whatever you use, the invoice should end up there without retyping. TimeWren has integrations with Billy, Dinero and e-conomic for this.
+
+Run the invoice cycle on a fixed day, for example the last working day of the month. A fixed day removes the "I will do it when I have time" delay that is responsible for most late payments.
+
+## Choosing a tool
+
+You need five things from a billable hours tracker, and a long feature list does not change that:
+
+1. A timer that is fast to start from wherever you are.
+2. Manual entry that does not feel like a chore.
+3. A rate hierarchy with history.
+4. Clients and projects, so the hours land somewhere invoiceable.
+5. A path from tracked time to an invoice or an export.
+
+If you sell blocks of hours, check how the tracker [deducts prepaid time](/docs/concepts/prepaid-hours). If you need your data on your own server for legal or personal reasons, an open-source tool you can host is worth a look, and [self-hosted time tracking in 2027](/guides/self-hosted-time-tracking) compares the realistic options. <ProductLink href="/pricing">TimeWren has a free plan</ProductLink> that covers a small practice: up to three users and three active clients.
+
+## A short setup checklist
+
+- Write down the four buckets and what goes in each.
+- Add every client with a rate, and projects where the rate differs.
+- Decide the rounding rule and tell the client.
+- Make the timer one click away on every device you use.
+- Block ten minutes on Friday for the weekly review.
+- Fix an invoice day and put it in your calendar.
+
+## FAQ
+
+### What is a billable hours tracker?
+
+It is a tool, or a method, for recording the time you spend on client work so that it can be billed accurately. A good one links each time entry to a client and project, applies the right rate, and gives you a way to turn the hours into an invoice.
+
+### How many billable hours should a consultant aim for?
+
+There is no universal number. Admin, sales and learning take a real share of a full-time week, so utilization well below 100 percent is normal. Track your own for a quarter before setting a target, and treat a fall in the number as a signal to look into, not a failure.
+
+### Should I round time up?
+
+If the client agreed to it, yes. Rounding up to the next 15 minutes is common for short tasks, and it compensates for the interruption cost of small requests. Put the rule in your contract. Without an agreement, bill the actual time.
+
+### How do I track time for work done away from my computer?
+
+Add it manually the same day, using your calendar or messages as the source. For frequent offline work, a phone app with a timer is the easiest way to avoid reconstruction later.
+
+### Is it worth tracking non-billable time?
+
+Yes. It is the only way to calculate utilization, to see how much admin costs you, and to spot work that should have been billed. A week of full tracking usually changes what you think your time is worth.

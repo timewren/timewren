@@ -1,5 +1,6 @@
 import { and, count, desc, eq, gte, inArray, lt, sql } from "drizzle-orm";
 import { z } from "zod";
+import { tr } from "@/i18n/server-text";
 import {
   type CronOverviewDbRow,
   cronOverviewQuery,
@@ -363,10 +364,12 @@ export const adminMonitoringRouter = router({
           .groupBy(sentEmails.latestStatus),
       ]);
 
+      const unknownError = await tr("adminMonitoring", "unknownError");
+
       return {
         cronErrors: cronErrors.map((e) => ({
           source: `Cron: ${e.jobName}`,
-          message: e.errorMessage ?? "Ukendt fejl",
+          message: e.errorMessage ?? unknownError,
           count: Number(e.count),
           lastOccurrence: e.lastOccurrence,
         })),

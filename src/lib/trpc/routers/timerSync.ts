@@ -2,16 +2,31 @@ import { TRPCError } from "@trpc/server";
 import { and, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { tr } from "@/i18n/server-text";
+import { clientUpdateStatus } from "@/lib/client-version/status";
 import { getAppUrl } from "@/lib/config";
-import { clients, projects, tasks, timerStates } from "@/lib/db/schema";
+import {
+  clients,
+  projects,
+  tasks,
+  timerSessions,
+  timerStates,
+} from "@/lib/db/schema";
 import { sendNotification } from "@/lib/notifications";
 import { publishTimerEvent } from "@/lib/realtime";
 import { toUtcSql } from "@/lib/time/db-timestamp";
 import { stampClientLiveness } from "@/lib/timer/client-liveness";
 import {
+  clampNewSessionStart,
+  futureStartSkewMs,
+  isFutureStart,
+  keepRowStartSql,
+} from "@/lib/timer/clock-skew";
+import {
   classifyTimerWrite,
   logTimerEvent,
+  pauseTime,
   timerEventOrigin,
+  timerRowChanged,
 } from "@/lib/timer/events";
 import { isHeartbeatVersionConflict } from "@/lib/timer/heartbeat-version";
 import { claimIdleStamp, stampIdle } from "@/lib/timer/idle-claim";
@@ -27,9 +42,11 @@ import {
   noResurrectionGuardSql,
 } from "@/lib/timer/resurrection";
 import {
+  expectedSessionStartSql,
   expectedStartSql,
   heartbeatSessionGuardSql,
   isLegacyNativeAppRequest,
+  isSameSessionStart,
 } from "@/lib/timer/session-match";
 import {
   closeActiveSessions,
@@ -46,8 +63,10 @@ import {
   sessionStartFromRow,
   sessionStatusForRow,
   timerSyncSessionMode,
+  unsavedPauseSql,
 } from "@/lib/timer/sessions";
 import { cancelStop, claimStop, confirmStop } from "@/lib/timer/stop-protocol";
+import { observeTimerRead } from "@/lib/timer/sync-latency";
 import { protectedProcedure, router } from "../trpc";
 
 // Timer states are per-user (personal timer), but project/client lookups use orgId
@@ -134,6 +153,9 @@ export const timerSyncRouter = router({
       },
     });
 
+    // Synk-latens (lib/timer/sync-latency.ts): første læsning fra en anden
+    // enhedstype af en ny session. Fejl må aldrig vælte læsningen.
+    observeTimerRead(ctx.db, ctx.headers, "web", timerState);
     if (!timerState) {
       return {
         isRunning: false,
@@ -154,6 +176,8 @@ export const timerSyncRouter = router({
         intentFrom: null,
         prepaidChoice: null,
         sessionId: null as string | null,
+        serverTime: new Date().toISOString(),
+        clientUpdate: clientUpdateStatus(ctx.headers, "timerSync.getState"),
       };
     }
 
@@ -178,6 +202,10 @@ export const timerSyncRouter = router({
       prepaidChoice: readTimerPrepaidChoice(timerState),
       // Server-udstedt session (fase 1); null på en ryddet/ældre række
       sessionId: timerState.currentSessionId ?? null,
+      // Serverens ur: klienter regner deres ur-forskel ud (docs/sync.md)
+      serverTime: new Date().toISOString(),
+      // Blød "opdatér appen" før minimummet afviser skrivninger
+      clientUpdate: clientUpdateStatus(ctx.headers, "timerSync.getState"),
     };
   }),
 
@@ -209,6 +237,9 @@ export const timerSyncRouter = router({
       },
     });
 
+    // Synk-latens (lib/timer/sync-latency.ts): første læsning fra en anden
+    // enhedstype af en ny session. Fejl må aldrig vælte læsningen.
+    observeTimerRead(ctx.db, ctx.headers, "web", timerState);
     if (!timerState) {
       return {
         isRunning: false,
@@ -224,8 +255,14 @@ export const timerSyncRouter = router({
         intent: null,
         intentAt: null,
         intentFrom: null,
+        lastSyncedFrom: null,
         prepaidChoice: null,
         sessionId: null as string | null,
+        serverTime: new Date().toISOString(),
+        clientUpdate: clientUpdateStatus(
+          ctx.headers,
+          "timerSync.getStateWithVersion",
+        ),
       };
     }
 
@@ -243,9 +280,15 @@ export const timerSyncRouter = router({
       intent: timerState.intent,
       intentAt: timerState.intentAt?.toISOString() || null,
       intentFrom: timerState.intentFrom,
+      lastSyncedFrom: timerState.lastSyncedFrom,
       prepaidChoice: readTimerPrepaidChoice(timerState),
       // Server-udstedt session (fase 1); null på en ryddet/ældre række
       sessionId: timerState.currentSessionId ?? null,
+      serverTime: new Date().toISOString(),
+      clientUpdate: clientUpdateStatus(
+        ctx.headers,
+        "timerSync.getStateWithVersion",
+      ),
     };
   }),
 
@@ -307,6 +350,8 @@ export const timerSyncRouter = router({
         version: z.number(),
         source: z.enum(["web", "extension"]),
         sessionId: z.string().uuid().optional(),
+        // Id'et fra claimet (#1340); mangler fra ældre klienter
+        stopId: z.string().uuid().optional(),
       }),
     )
     .mutation(({ ctx, input }) =>
@@ -317,6 +362,7 @@ export const timerSyncRouter = router({
         source: input.source,
         version: input.version,
         sessionId: input.sessionId,
+        stopId: input.stopId,
       }),
     ),
 
@@ -328,6 +374,8 @@ export const timerSyncRouter = router({
         version: z.number(),
         source: z.enum(["web", "extension"]),
         sessionId: z.string().uuid().optional(),
+        // Id'et fra claimet (#1340); mangler fra ældre klienter
+        stopId: z.string().uuid().optional(),
       }),
     )
     .mutation(({ ctx, input }) =>
@@ -338,6 +386,7 @@ export const timerSyncRouter = router({
         source: input.source,
         version: input.version,
         sessionId: input.sessionId,
+        stopId: input.stopId,
       }),
     ),
 
@@ -389,6 +438,13 @@ export const timerSyncRouter = router({
         // bevares, så en fane med forældede detaljer ikke overskriver et
         // nyere skift (#786).
         keepDetails: z.boolean().optional(),
+        // Afvis en NY start med `paused_session`, hvis rækken holder pauset,
+        // ugemt tid, i stedet for at erstatte den. Valgfrit: installerede
+        // klienter kender ikke svaret.
+        refusePaused: z.boolean().optional(),
+        // Sessionen brugeren netop har kasseret: starten må erstatte den (og
+        // kun den), også hvis klientens `clear` ikke nåede frem.
+        discardsSessionId: z.string().uuid().optional(),
         // "Fortsæt" (#767): den nye session forlænger denne post ved gem.
         continuesEntryId: z.string().uuid().optional(),
       }),
@@ -469,12 +525,33 @@ export const timerSyncRouter = router({
       const isQueuedStart =
         !!input.clientOpId && input.isRunning && !input.isAdoption;
 
+      // Ur-forskel (lib/timer/clock-skew.ts): en starttid ude i fremtiden er
+      // klientens ur, der går for stærkt. En ny start får serverens nu; en
+      // skrivning til den kørende session beholder rækkens start (se SET
+      // nedenfor), mens vagterne stadig ser klientens rå start.
+      const clockNow = new Date();
+      const rawStart = input.startTime ? new Date(input.startTime) : null;
+      const startsSegment =
+        input.isRunning &&
+        !input.isAdoption &&
+        (input.isFreshStart || !!input.clientOpId);
+      const futureSkewMs = futureStartSkewMs(rawStart, clockNow);
+      const keepRowStart = futureSkewMs > 0 && !startsSegment;
+      const effectiveStart = startsSegment
+        ? clampNewSessionStart(rawStart, clockNow)
+        : rawStart;
+      const sessionStartTime =
+        input.sessionStartTime !== null &&
+        isFutureStart(input.sessionStartTime, clockNow)
+          ? clockNow.getTime()
+          : input.sessionStartTime;
+
       // Hændelseslog (A6): skrives EFTER hver afgørelse, aldrig i en guard.
       const eventBase = {
         userId,
         organizationId: ctx.orgId,
         ...timerEventOrigin(ctx.headers, input.source),
-        startTime: input.startTime ? new Date(input.startTime) : null,
+        startTime: effectiveStart,
         baseSeconds: input.baseSeconds,
         projectId: input.projectId,
         clientId: input.clientId,
@@ -558,7 +635,7 @@ export const timerSyncRouter = router({
 
       const timerData = {
         isRunning: input.isRunning,
-        startTime: input.startTime ? new Date(input.startTime) : null,
+        startTime: effectiveStart,
         elapsedSeconds: input.elapsedSeconds,
         baseSeconds: input.baseSeconds,
         projectId: input.projectId,
@@ -655,7 +732,13 @@ export const timerSyncRouter = router({
       const sessionGuard = isHeartbeat
         ? heartbeatSessionGuardSql({
             expectedStartTime: input.expectedStartTime,
-            legacyNativeApp: isLegacyNativeAppRequest(ctx.headers),
+            // Build 4/5 med versionsheader og Bearer-token ligner ikke den
+            // cookie-baserede app, men har samme mangel: ingen sessionId og
+            // ingen forventet start. Uden vagten genoplivede et forældet
+            // heartbeat en gemt session oven på en ny (client_switch).
+            legacyNativeApp:
+              isLegacyNativeAppRequest(ctx.headers) ||
+              (eventBase.source === "mobile" && !clientSessionId),
           })
         : undefined;
       // Versionstjekket (web, A5) og sessionstjekket (mobil, A7) er
@@ -666,6 +749,84 @@ export const timerSyncRouter = router({
           : undefined;
       const heartbeatGuard =
         and(stillRunningGuard, versionGuard, sessionGuard) ?? stillRunningGuard;
+      // Angivne vagter på ALLE andre skrivninger (REST-kontrakten i
+      // openapi.ts, docs/sync.md): en forsinket pause/rydning med en gammel
+      // `expectedVersion` eller `expectedStartTime` må ikke lande på en nyere
+      // session. Web og mobil sender dem kun på heartbeats (ovenfor), så
+      // deres øvrige skrivninger er uændrede. En angiven start gælder også
+      // ved en ny start ("skriv kun til sessionen der startede da"): den
+      // erstatter kun den forventede session; kører en anden eller ingen,
+      // giver det version_conflict. En genoptagelse bærer den gamle session
+      // videre og matches mod sessionens start.
+      const sessionMode = timerSyncSessionMode({
+        isRunning: input.isRunning,
+        isPauseWrite,
+        isQueuedStart,
+        isFreshStart: input.isFreshStart,
+        isAdoption: input.isAdoption,
+        baseSeconds: input.baseSeconds,
+        hasSessionId: !!clientSessionId,
+      });
+      const explicitVersionGuard =
+        !isHeartbeat && input.expectedVersion !== undefined
+          ? eq(timerStates.version, input.expectedVersion)
+          : undefined;
+      const explicitStartGuard =
+        !isHeartbeat && input.expectedStartTime !== undefined
+          ? expectedSessionStartSql(input.expectedStartTime)
+          : undefined;
+      const explicitGuard = and(explicitVersionGuard, explicitStartGuard);
+
+      // Gælder kun nye starter: et genoptag bærer sin sessions id og ville
+      // ellers blive afvist af sin egen pause.
+      const pausedGuard =
+        input.refusePaused &&
+        input.isRunning &&
+        !input.isAdoption &&
+        !isHeartbeat &&
+        !clientSessionId
+          ? sql`NOT ${unsavedPauseSql(input.discardsSessionId)}`
+          : undefined;
+      /** Var det pausen, der afviste starten? Læses efter skrivningen. */
+      const pausedRefusal = async () => {
+        if (!pausedGuard) return null;
+        const [paused] = await ctx.db
+          .select()
+          .from(timerStates)
+          .where(
+            and(
+              eq(timerStates.userId, userId),
+              unsavedPauseSql(input.discardsSessionId),
+            ),
+          );
+        if (!paused) return null;
+        await logTimerEvent(ctx.db, {
+          ...eventBase,
+          event: "blocked_other_owner",
+          versionAfter: paused.version,
+          detail: {
+            kind: writeKind,
+            clientOpId: input.clientOpId,
+            reason: "paused_session",
+          },
+        });
+        return {
+          success: false as const,
+          reason: "paused_session" as const,
+          version: paused.version,
+          paused: {
+            sessionId: paused.currentSessionId,
+            seconds: Math.max(
+              paused.elapsedSeconds ?? 0,
+              paused.baseSeconds ?? 0,
+            ),
+            projectId: paused.projectId,
+            clientId: paused.clientId,
+            taskId: paused.taskId,
+            description: paused.description ?? "",
+          },
+        };
+      };
 
       const guardWhere = input.isRunning
         ? input.isAdoption
@@ -679,17 +840,9 @@ export const timerSyncRouter = router({
           ? notClearedGuard
           : undefined;
 
-      // Timer-sessioner (fase 1): hvad sker der med rækkens session, og lander
-      // skrivningen kun på klientens session? Begge dele i SAMME upsert.
-      const sessionMode = timerSyncSessionMode({
-        isRunning: input.isRunning,
-        isPauseWrite,
-        isQueuedStart,
-        isFreshStart: input.isFreshStart,
-        isAdoption: input.isAdoption,
-        baseSeconds: input.baseSeconds,
-        hasSessionId: !!clientSessionId,
-      });
+      // Timer-sessioner (fase 1): `sessionMode` (ovenfor) afgør hvad der sker
+      // med rækkens session; lander skrivningen kun på klientens session?
+      // Begge dele i SAMME upsert.
       // En sessionsbevidst skrivning lander heller ikke midt i et stop af
       // sessionen — heller ikke fra samme kilde (en anden fane/enhed): så
       // ville sessionen sidst stå på én kunde, mens stoppet gemmer en anden
@@ -713,6 +866,8 @@ export const timerSyncRouter = router({
           guardWhere ? sql`(${guardWhere})` : undefined,
           sessionPredicate,
           legacyPredicate,
+          pausedGuard,
+          explicitGuard,
         ) ?? undefined;
       const candidateSessionId = newSessionId();
 
@@ -747,70 +902,133 @@ export const timerSyncRouter = router({
       } = writeData;
       const updateData = keepDetails ? updateWithoutDetails : writeData;
 
-      const row = await ctx.db.transaction(async (tx) => {
-        const [written] = await tx
-          .insert(timerStates)
-          .values({
-            userId,
-            ...writeData,
-            currentSessionId: sessionIdInsertValue(
-              sessionMode,
-              candidateSessionId,
-            ),
-            version: 1,
-          })
-          .onConflictDoUpdate({
-            target: timerStates.userId,
-            set: {
-              ...updateData,
-              currentSessionId: sessionIdSetSql(
-                sessionMode,
-                candidateSessionId,
-              ),
-              version: sql`${timerStates.version} + 1`,
+      // setWhere gælder kun konfliktgrenen: uden række ville INSERT ignorere
+      // en angiven vagt (expectedVersion=99 oprettede version 1). Ingen række
+      // matcher en forventet version > 0 eller en forventet start. Opstår
+      // rækken imellem, rammer upsertet konfliktgrenen og dermed vagten.
+      const insertBlockedByGuard =
+        !existing &&
+        ((explicitVersionGuard !== undefined && input.expectedVersion !== 0) ||
+          explicitStartGuard !== undefined);
+
+      const row = insertBlockedByGuard
+        ? undefined
+        : await ctx.db.transaction(async (tx) => {
+            const [written] = await tx
+              .insert(timerStates)
+              .values({
+                userId,
+                ...writeData,
+                currentSessionId: sessionIdInsertValue(
+                  sessionMode,
+                  candidateSessionId,
+                ),
+                version: 1,
+              })
+              .onConflictDoUpdate({
+                target: timerStates.userId,
+                set: {
+                  ...updateData,
+                  ...(keepRowStart
+                    ? {
+                        startTime: keepRowStartSql(now),
+                        mobileRunStart: undefined,
+                      }
+                    : {}),
+                  currentSessionId: sessionIdSetSql(
+                    sessionMode,
+                    candidateSessionId,
+                  ),
+                  version: sql`${timerStates.version} + 1`,
+                },
+                ...(setWhere ? { setWhere } : {}),
+              })
+              .returning({
+                version: timerStates.version,
+                currentSessionId: timerStates.currentSessionId,
+                isRunning: timerStates.isRunning,
+                startTime: timerStates.startTime,
+                baseSeconds: timerStates.baseSeconds,
+                elapsedSeconds: timerStates.elapsedSeconds,
+                intent: timerStates.intent,
+                projectId: timerStates.projectId,
+                clientId: timerStates.clientId,
+                taskId: timerStates.taskId,
+                description: timerStates.description,
+              });
+            if (!written) return written;
+            if (sessionMode === "clear" || !written.currentSessionId) {
+              await closeActiveSessions(tx, userId, "discarded");
+            } else {
+              const isNew = written.currentSessionId === candidateSessionId;
+              await recordSession(tx, {
+                userId,
+                organizationId: ctx.orgId,
+                sessionId: written.currentSessionId,
+                status: sessionStatusForRow(written),
+                startedAt: sessionStartFromRow(written, now, sessionStartTime),
+                projectId: written.projectId,
+                clientId: written.clientId,
+                taskId: written.taskId,
+                description: written.description,
+                source: eventBase.source,
+                clientHint: eventBase.clientHint,
+                startOpId: isNew && isQueuedStart ? input.clientOpId : null,
+                continuesEntryId: isNew ? input.continuesEntryId : null,
+              });
+            }
+            return written;
+          });
+
+      if (!row && explicitGuard) {
+        // Afvist af en angiven vagt? Så er rækken skrevet siden kalderens
+        // læsning (eller bærer en anden session): intet er skrevet, og
+        // kalderen afstemmer. Andre afvisninger klassificeres nedenfor.
+        const current = await ctx.db.query.timerStates.findFirst({
+          where: eq(timerStates.userId, userId),
+          columns: { version: true, startTime: true, currentSessionId: true },
+        });
+        const currentSessionStart = current?.currentSessionId
+          ? (
+              await ctx.db.query.timerSessions.findFirst({
+                where: eq(timerSessions.id, current.currentSessionId),
+                columns: { startedAt: true },
+              })
+            )?.startedAt
+          : undefined;
+        const versionMoved =
+          input.expectedVersion !== undefined &&
+          !isHeartbeat &&
+          (current?.version ?? 0) !== input.expectedVersion;
+        const startMoved =
+          explicitStartGuard !== undefined &&
+          input.expectedStartTime !== undefined &&
+          !isSameSessionStart(
+            current?.startTime,
+            new Date(input.expectedStartTime),
+          ) &&
+          !isSameSessionStart(
+            currentSessionStart,
+            new Date(input.expectedStartTime),
+          );
+        if (versionMoved || startMoved) {
+          await logTimerEvent(ctx.db, {
+            ...eventBase,
+            event: "version_conflict",
+            versionAfter: current?.version ?? null,
+            detail: {
+              kind: writeKind,
+              expectedVersion: input.expectedVersion ?? null,
+              expectedStartTime: input.expectedStartTime ?? null,
             },
-            ...(setWhere ? { setWhere } : {}),
-          })
-          .returning({
-            version: timerStates.version,
-            currentSessionId: timerStates.currentSessionId,
-            isRunning: timerStates.isRunning,
-            startTime: timerStates.startTime,
-            baseSeconds: timerStates.baseSeconds,
-            elapsedSeconds: timerStates.elapsedSeconds,
-            intent: timerStates.intent,
-            projectId: timerStates.projectId,
-            clientId: timerStates.clientId,
-            taskId: timerStates.taskId,
-            description: timerStates.description,
           });
-        if (!written) return written;
-        if (sessionMode === "clear" || !written.currentSessionId) {
-          await closeActiveSessions(tx, userId, "discarded");
-        } else {
-          const isNew = written.currentSessionId === candidateSessionId;
-          await recordSession(tx, {
-            userId,
-            organizationId: ctx.orgId,
-            sessionId: written.currentSessionId,
-            status: sessionStatusForRow(written),
-            startedAt: sessionStartFromRow(
-              written,
-              now,
-              input.sessionStartTime,
-            ),
-            projectId: written.projectId,
-            clientId: written.clientId,
-            taskId: written.taskId,
-            description: written.description,
-            source: eventBase.source,
-            clientHint: eventBase.clientHint,
-            startOpId: isNew && isQueuedStart ? input.clientOpId : null,
-            continuesEntryId: isNew ? input.continuesEntryId : null,
-          });
+          return {
+            success: false,
+            reason: "version_conflict" as const,
+            version: current?.version ?? 0,
+          };
         }
-        return written;
-      });
+      }
 
       if (!row && clientSessionId) {
         // Klassificér (læsning EFTER den atomiske skrivning): bærer rækken en
@@ -932,6 +1150,8 @@ export const timerSyncRouter = router({
           });
           return dedupedStart(current, raceSession);
         }
+        const paused = await pausedRefusal();
+        if (paused) return paused;
         // Rækken kører ikke og er ikke midt i et stop: kun genopstandelses-
         // guarden kan have afvist starten — sessionen er allerede gemt. Det
         // er IKKE en kørende timer et andet sted (offline-køen dropper den).
@@ -1002,6 +1222,11 @@ export const timerSyncRouter = router({
       // genopstandelses-guarden på en ryddet række.
       const isFreshStartWrite =
         input.isRunning && !input.isAdoption && !isQueuedStart && !isHeartbeat;
+
+      if (!row && isFreshStartWrite) {
+        const paused = await pausedRefusal();
+        if (paused) return paused;
+      }
 
       if (!row && (isHeartbeat || isPauseWrite || isFreshStartWrite)) {
         // Blocked heartbeat/pause: the row was stopped/cleared under us (or a
@@ -1139,7 +1364,9 @@ export const timerSyncRouter = router({
         ? ("adopt" as const)
         : (classifyTimerWrite(existing, {
             isRunning: input.isRunning,
-            startTime: timerData.startTime,
+            startTime: keepRowStart
+              ? (row.startTime ?? null)
+              : timerData.startTime,
             elapsedSeconds: input.elapsedSeconds,
             baseSeconds: input.baseSeconds,
             projectId: input.projectId,
@@ -1156,6 +1383,10 @@ export const timerSyncRouter = router({
             kind: writeKind,
             clientOpId: input.clientOpId,
             sessionId: row.currentSessionId ?? undefined,
+            pausedAt:
+              successEvent === "pause"
+                ? pauseTime(existing, input, now)?.toISOString()
+                : undefined,
             prevProjectId:
               successEvent === "client_change"
                 ? (existing?.projectId ?? null)
@@ -1172,24 +1403,37 @@ export const timerSyncRouter = router({
               successEvent === "time_change"
                 ? (existing?.baseSeconds ?? null)
                 : undefined,
+            clockSkewMs: futureSkewMs > 0 ? futureSkewMs : undefined,
           },
         });
       }
 
-      await publishTimerEvent(userId, ctx.orgId, {
-        userId,
-        type: "sync",
-        isRunning: input.isRunning,
-        projectId: row.projectId,
-        clientId: row.clientId,
-        taskId: row.taskId,
-        description: row.description ?? "",
-        version: newVersion,
-      });
+      // Et heartbeat uden ændring får ikke alle åbne faner til at hente
+      // timeren igen. Livstegnet læses af pollingen (lastSyncedAt).
+      if (
+        successEvent ||
+        existing?.organizationId !== ctx.orgId ||
+        timerRowChanged(existing, row)
+      ) {
+        await publishTimerEvent(userId, ctx.orgId, {
+          userId,
+          type: "sync",
+          isRunning: input.isRunning,
+          projectId: row.projectId,
+          clientId: row.clientId,
+          taskId: row.taskId,
+          description: row.description ?? "",
+          version: newVersion,
+        });
+      }
 
       return {
         success: true,
         syncedAt: now.toISOString(),
+        // Serverens ur (docs/sync.md): klienter regner deres ur-forskel ud
+        serverTime: now.toISOString(),
+        // Klientens start lå så mange ms i fremtiden og blev rettet (0 = ok)
+        startCorrectedMs: futureSkewMs,
         version: newVersion,
         // Den session rækken nu bærer (ny ved start, uændret ellers)
         sessionId: row.currentSessionId ?? null,

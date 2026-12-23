@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
+  AFTER_GZIP,
   BEFORE_GZIP,
   BUDGETS,
   CATALOG_CHUNK_GZIP,
@@ -12,6 +13,8 @@ import {
   catalogMarkers,
   measurePage,
   overBudget,
+  ROUTE_BUDGETS,
+  routeScripts,
   scriptSources,
 } from "./check-first-load.mjs";
 
@@ -35,12 +38,41 @@ describe("scriptSources", () => {
       '<script async src="/_next/static/chunks/b.js?dpl=x"></script>',
       '<script src="/_next/static/chunks/a.js"></script>',
       '<script src="/runtime-config.js"></script>',
-      '<script src="https://plausible.io/js/script.js"></script>',
+      '<script src="https://stats.example/s.js"></script>',
       "<script>self.__next_f.push([1])</script>",
     ].join("");
     expect(scriptSources(html)).toEqual([
       "/_next/static/chunks/a.js",
       "/_next/static/chunks/b.js",
+    ]);
+  });
+});
+
+describe("routeScripts", () => {
+  it("reads a route's first-load chunks from the build's bundle stats", () => {
+    const stats = [
+      {
+        route: "/dashboard",
+        firstLoadChunkPaths: [
+          ".next/static/chunks/a.js",
+          "/ci/work/.next/static/chunks/b.js",
+        ],
+      },
+    ];
+    expect(routeScripts(stats, "/dashboard")).toEqual([
+      "/_next/static/chunks/a.js",
+      "/_next/static/chunks/b.js",
+    ]);
+    expect(routeScripts(stats, "/admin")).toBeNull();
+  });
+
+  it("covers the app, the portal, the admin and two pages with a form", () => {
+    expect(ROUTE_BUDGETS.map((b) => b.route)).toEqual([
+      "/dashboard",
+      "/admin",
+      "/portal",
+      "/contact",
+      "/minutter-til-timer",
     ]);
   });
 });
@@ -54,7 +86,7 @@ describe("measurePage and overBudget", () => {
     chunk("big.js", 30 * KB);
     const m = measurePage(html, dir);
     expect(m.raw).toBe(40 * KB);
-    expect(m.chunks.map((c) => c.src)).toEqual([
+    expect(m.chunks.map((c: { src: string }) => c.src)).toEqual([
       "/_next/static/chunks/small.js",
       "/_next/static/chunks/big.js",
     ]);
@@ -160,6 +192,16 @@ describe("BUDGETS", () => {
         : BEFORE_GZIP.timetrack;
       expect(b.totalGzip).toBeLessThan(before - 100 * KB);
       expect(b.totalGzip).toBeLessThan(before - CATALOG_CHUNK_GZIP + 150 * KB);
+    }
+  });
+
+  it("stays within 25 % of the measured size after #1293", () => {
+    for (const b of BUDGETS) {
+      const after = b.page.startsWith("timewren")
+        ? AFTER_GZIP.timewren
+        : AFTER_GZIP.timetrack;
+      expect(b.totalGzip).toBeGreaterThan(after);
+      expect(b.totalGzip).toBeLessThanOrEqual(after * 1.25);
     }
   });
 });

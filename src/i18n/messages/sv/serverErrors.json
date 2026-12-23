@@ -197,7 +197,6 @@
     "invalidToken": "Ogiltig token",
     "tooManyAttempts": "För många försök. Försök igen om {seconds} sekunder.",
     "sessionExpired": "Sessionen har gått ut eller återkallats. Logga in igen.",
-    "tokenExpired": "Token har gått ut",
     "tokenNotFound": "Token hittades inte",
     "timerChangedElsewhere": "Timern ändrades från en annan enhet. Försök igen.",
     "datesFormat": "Datum måste ha formatet ÅÅÅÅ-MM-DD",

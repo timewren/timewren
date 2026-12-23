@@ -2,6 +2,7 @@
 
 import { Briefcase, Building2, Calendar, Clock, UserCog } from "lucide-react";
 import { useTranslations } from "next-intl";
+import { formatDecimalHours } from "@/lib/format";
 
 interface EmployeeHeaderProps {
   name: string;
@@ -68,7 +69,7 @@ export function EmployeeHeader({
             </span>
             <span className="flex items-center gap-1">
               <Clock className="h-3.5 w-3.5" />
-              {t("hoursPerWeek", { hours: weeklyHours })}
+              {t("hoursPerWeek", { hours: formatDecimalHours(weeklyHours) })}
             </span>
             {startDate && (
               <span className="flex items-center gap-1">

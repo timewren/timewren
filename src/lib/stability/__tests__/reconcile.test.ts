@@ -5,6 +5,7 @@ import {
   type DetectorId,
 } from "../detectors";
 import {
+  alertWho,
   computeWindowStart,
   DISCORD_DESCRIPTION_LIMIT,
   formatAlertDescription,
@@ -544,6 +545,15 @@ describe("reconcileFindings: outdated_client alarmerer kun når mængden vokser"
       ],
     );
     expect(p.updates[0].alert).toBe("reminder");
+  });
+});
+
+describe("alertWho", () => {
+  it("viser kun id-præfikser", () => {
+    expect(alertWho("abcdefgh-1234", "99887766-5544")).toBe(
+      "bruger abcdefgh (org 99887766)",
+    );
+    expect(alertWho(null, "99887766")).toBeNull();
   });
 });
 

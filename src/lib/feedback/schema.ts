@@ -72,6 +72,12 @@ export const feedbackContextSchema = z.object({
   viewport: z.string().max(50),
   userAgent: z.string().max(500),
   appVersion: z.string().max(100),
+  /** Fejlsporingens id, når rapporten er åbnet fra en fejlside; ugyldigt droppes */
+  errorEventId: z
+    .string()
+    .regex(/^[0-9a-f]{32}$/)
+    .optional()
+    .catch(undefined),
   timer: z
     .object({
       isRunning: z.boolean(),

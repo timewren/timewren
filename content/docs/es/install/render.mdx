@@ -27,7 +27,7 @@ Elige este método si quieres alojamiento gestionado en Render. El Blueprint `re
 | Worker | `timewren-cron` | La misma imagen, ejecuta `node scripts/cron.mjs` contra el servicio web por la red privada de Render usando `CRON_SECRET`. Sin disco, sin credenciales de la base de datos. |
 | Base de datos | `timewren-db` | PostgreSQL 18, plan `basic-256mb`, base de datos y usuario `timetrack`. |
 
-Ambos servicios definen `TZ` como `Europe/Copenhagen`. El servicio web también define `NEXT_PUBLIC_BRAND=timewren`, `MIGRATE_ON_START=1`, `STORAGE_DRIVER=local` y `REQUIRE_EMAIL_VERIFICATION=false`.
+Ambos servicios definen `TZ` como `Europe/Copenhagen`. El servicio web también define `NEXT_PUBLIC_BRAND=timewren`, `MIGRATE_ON_START=1`, `MIGRATION_FAILURE=stop`, `STORAGE_DRIVER=local` y `REQUIRE_EMAIL_VERIFICATION=false`.
 
 ## URL pública
 

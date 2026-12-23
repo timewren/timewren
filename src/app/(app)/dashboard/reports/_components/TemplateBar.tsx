@@ -29,7 +29,7 @@ export function TemplateBar(props: TemplateBarProps) {
 
   const deleteMutation = trpc.reportTemplates.delete.useMutation({
     onSuccess: () => {
-      utils.reportTemplates.list.invalidate();
+      void utils.reportTemplates.list.invalidate();
       toast.success(t("templateBar.deleted"));
       const remaining = templates?.filter(
         (tpl) => tpl.id !== props.activeTemplateId,

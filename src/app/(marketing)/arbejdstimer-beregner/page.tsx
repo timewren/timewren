@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArbejdstimerBeregner } from "@/components/marketing/ArbejdstimerBeregner";
+import { CampaignLink } from "@/components/marketing/CampaignLink";
 import { FeatureRows } from "@/components/marketing/FeatureRows";
 import { MonthlyWorkHours } from "@/components/marketing/MonthlyWorkHours";
 import { mk } from "@/components/marketing/mk";
@@ -8,10 +9,11 @@ import { SEOPageLayout } from "@/components/marketing/SEOPageLayout";
 import { ToolLeadCapture } from "@/components/marketing/ToolLeadCapture";
 import { ToolUsageTracker } from "@/components/marketing/ToolUsageTracker";
 import { appLinkHref } from "@/lib/config";
+import { CALCULATOR_LINKS } from "@/lib/marketing/calculator-links";
 import { calculatorSchema } from "@/lib/marketing/calculator-schema";
 import { formatDecimaltimer } from "@/lib/marketing/tidsomregning";
 
-const TITLE = "Arbejdstimer: 8–16 med 30 min pause = 7,5 timer";
+const TITLE = "Beregn arbejdstimer for dag- og nattevagter";
 const DESCRIPTION =
   "Kl. 8–16 med en halv times pause giver 7,5 timer. Indtast start, slut og pause, og se arbejdstiden i timer og minutter, også for nattevagter.";
 
@@ -20,6 +22,9 @@ export const metadata: Metadata = {
   description: DESCRIPTION,
   alternates: { canonical: "/arbejdstimer-beregner" },
   openGraph: {
+    images: [
+      `/api/og?badge=Gratis%20beregner&title=${encodeURIComponent(TITLE)}`,
+    ],
     title: TITLE,
     description: DESCRIPTION,
     url: "/arbejdstimer-beregner",
@@ -92,6 +97,7 @@ export default function ArbejdstimerBeregnerPage() {
       title: "Afrund timer til fakturaen",
       description: "Rund en registrering op til fx nærmeste kvarter.",
     },
+    ...CALCULATOR_LINKS,
   ];
 
   return (
@@ -181,12 +187,13 @@ export default function ArbejdstimerBeregnerPage() {
         <div className={mk.wrap}>
           <p className={mk.body}>
             Skal tiden gemmes på en kunde eller opgave?{" "}
-            <Link
+            <CampaignLink
+              data-signup-location="tool_text"
               href={appLinkHref("/register?kilde=arbejdstimer-beregner")}
               className={mk.link}
             >
               Prøv timeren i TimeTrack
-            </Link>
+            </CampaignLink>
             .
           </p>
           <p className={`${mk.fine} mt-2`}>
@@ -195,7 +202,7 @@ export default function ArbejdstimerBeregnerPage() {
               tidsregistrering med TimeTrack
             </Link>{" "}
             eller om{" "}
-            <Link href="/tidsregistrering" className={mk.link}>
+            <Link href="/tidsregistrering-lovkrav" className={mk.link}>
               kravene til registrering af arbejdstid
             </Link>
             .

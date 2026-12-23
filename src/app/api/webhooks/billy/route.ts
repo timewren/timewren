@@ -1,12 +1,15 @@
 import crypto from "node:crypto";
-import { and, eq } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
-import { resolvePrimaryOrgId } from "@/lib/auth/active-org";
 import { db } from "@/lib/db";
-import { integrationSyncLogs, invoices, users } from "@/lib/db/schema";
+import { integrationSyncLogs } from "@/lib/db/schema";
 import { markInvoicePaid } from "@/lib/invoices/mark-paid";
 import { captureRouteError } from "@/lib/utils/sentry";
 import { claimAccountingDelivery } from "@/lib/webhooks/accounting-delivery";
+import {
+  findConnectedUserIds,
+  findLinkedInvoices,
+} from "@/lib/webhooks/accounting-invoices";
 
 /**
  * Billy Webhook Handler
@@ -112,14 +115,12 @@ export async function POST(request: Request) {
 
     console.warn(`[Billy Webhook] Received event: ${data.event}`);
 
-    // Find user by Billy organization ID
-    const user = data.organizationId
-      ? await db.query.users.findFirst({
-          where: eq(users.billyOrganizationId, data.organizationId),
-        })
-      : null;
+    // Find the users connected to the Billy organization
+    const connectedUserIds = data.organizationId
+      ? await findConnectedUserIds("billy", data.organizationId)
+      : [];
 
-    if (!user) {
+    if (connectedUserIds.length === 0) {
       console.warn(
         `[Billy Webhook] No user found for organization ${data.organizationId}. Event logged but not processed.`,
       );
@@ -136,20 +137,26 @@ export async function POST(request: Request) {
       return NextResponse.json({ received: true, duplicate: true });
     }
 
-    // Resolve the connecting user's org. Billy is connected per-user, but in a
-    // team a colleague may have exported the invoice via this user's Billy, so
-    // status webhooks must match invoices org-wide, not just this user's.
-    const orgId = await resolvePrimaryOrgId({ db, userId: user.id });
+    const multipleUsers = connectedUserIds.length > 1;
+    if (multipleUsers) {
+      console.warn(
+        `[Billy Webhook] ${connectedUserIds.length} users are connected to organization ${data.organizationId}`,
+      );
+    }
+    const logMetadata = {
+      payload: data,
+      ...(multipleUsers && { multipleConnectedUsers: true }),
+    };
 
     // Log the webhook for debugging/auditing
     const [logEntry] = await db
       .insert(integrationSyncLogs)
       .values({
-        userId: user.id,
+        userId: connectedUserIds[0],
         integrationType: "billy",
         operation: `webhook_${data.event}`,
         status: "pending",
-        metadata: { payload: data },
+        metadata: logMetadata,
       })
       .returning();
 
@@ -160,40 +167,49 @@ export async function POST(request: Request) {
 
         const billyInvoice = data.data.invoice;
 
-        // Find matching invoice in our system by Billy invoice ID
-        const matchingInvoice = await db.query.invoices.findFirst({
-          where: and(
-            eq(invoices.billyInvoiceId, billyInvoice.id),
-            orgId
-              ? eq(invoices.organizationId, orgId)
-              : eq(invoices.userId, user.id),
-          ),
-        });
+        const linkedInvoices = await findLinkedInvoices(
+          "billy",
+          billyInvoice.id,
+          connectedUserIds,
+        );
 
-        if (matchingInvoice) {
-          // Update invoice status to paid (+ invoice.paid webhook, #1110)
-          await markInvoicePaid(db, {
-            invoiceId: matchingInvoice.id,
-            paidDate: billyInvoice.paymentDate
-              ? new Date(billyInvoice.paymentDate)
-              : new Date(),
-            previousStatus: matchingInvoice.status,
-          });
+        if (linkedInvoices.length > 0) {
+          if (linkedInvoices.length > 1) {
+            console.warn(
+              `[Billy Webhook] ${linkedInvoices.length} invoices are linked to Billy invoice ${billyInvoice.id}`,
+            );
+          }
 
-          console.warn(
-            `[Billy Webhook] Invoice ${matchingInvoice.invoiceNumber} marked as paid (Billy ID: ${billyInvoice.id})`,
-          );
+          for (const invoice of linkedInvoices) {
+            // Update invoice status to paid (+ invoice.paid webhook, #1110)
+            await markInvoicePaid(db, {
+              invoiceId: invoice.id,
+              paidDate: billyInvoice.paymentDate
+                ? new Date(billyInvoice.paymentDate)
+                : new Date(),
+              previousStatus: invoice.status,
+            });
+
+            console.warn(
+              `[Billy Webhook] Invoice ${invoice.invoiceNumber} marked as paid (Billy ID: ${billyInvoice.id})`,
+            );
+          }
+
+          // The log belongs to one user, so it only names an invoice that
+          // user has access to.
+          const [logged] = linkedInvoices;
 
           // Update sync log
           await db
             .update(integrationSyncLogs)
             .set({
+              userId: logged.connectedUserId,
               status: "success",
-              itemsProcessed: 1,
+              itemsProcessed: linkedInvoices.length,
               metadata: {
-                payload: data,
-                invoiceId: matchingInvoice.id,
-                invoiceNumber: matchingInvoice.invoiceNumber,
+                ...logMetadata,
+                invoiceId: logged.id,
+                invoiceNumber: logged.invoiceNumber,
               },
             })
             .where(eq(integrationSyncLogs.id, logEntry.id));
@@ -207,7 +223,7 @@ export async function POST(request: Request) {
               status: "success",
               itemsProcessed: 0,
               metadata: {
-                payload: data,
+                ...logMetadata,
                 warning: "No matching invoice found",
               },
             })

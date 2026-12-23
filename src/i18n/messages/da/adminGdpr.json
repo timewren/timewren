@@ -1,0 +1,41 @@
+{
+  "sla": {
+    "breached": "SLA overskredet",
+    "daysLeft": "{days}d tilbage",
+    "ok": "OK"
+  },
+  "alerts": {
+    "breachedCount": "{count} anmodning(er) over 30 dage",
+    "breachedHint": "GDPR-SLA er brudt — handl straks",
+    "riskCount": "{count} anmodning(er) over 25 dage",
+    "riskHint": "Nærmer sig GDPR-deadline"
+  },
+  "filters": {
+    "allStatuses": "Alle statuser",
+    "pending": "Pending",
+    "processing": "Processing",
+    "ready": "Ready",
+    "downloaded": "Downloaded",
+    "expired": "Expired",
+    "failed": "Failed",
+    "onlyRisk": "Kun SLA-risiko"
+  },
+  "columns": {
+    "requested": "Anmodet",
+    "user": "Bruger",
+    "type": "Type",
+    "status": "Status",
+    "sla": "SLA",
+    "actions": "Handlinger"
+  },
+  "empty": "Ingen GDPR-anmodninger",
+  "daysAgo": "{days}d siden",
+  "fileSize": "{size} MB",
+  "fileReady": "klar",
+  "markHandled": "Markér håndteret",
+  "markedHandled": "Markeret som håndteret",
+  "info": {
+    "title": "GDPR Art. 12",
+    "body": "Anmodninger om data-eksport eller sletning skal besvares inden 30 dage efter modtagelse. Dette dashboard sporer SLA og markerer risiko- og overskredne requests i rødt."
+  }
+}

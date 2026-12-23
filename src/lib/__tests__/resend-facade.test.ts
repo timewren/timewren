@@ -37,15 +37,18 @@ describe("resend.emails (fælles send-lag)", () => {
     process.env = { ...original };
   });
 
-  it("med RESEND_API_KEY går send uændret til Resend-SDK'et (produktion)", async () => {
+  it("med RESEND_API_KEY går send til Resend-SDK'et med en tekstversion (produktion)", async () => {
     process.env.RESEND_API_KEY = "re_test";
     resendSend.mockResolvedValue({ data: { id: "abc" }, error: null });
     const { resend } = await import("@/lib/resend");
     const res = await resend.emails.send(payload, { idempotencyKey: "k" });
-    expect(resendSend).toHaveBeenCalledWith(payload, {
-      idempotencyKey: "k",
-      signal: expect.any(AbortSignal),
-    });
+    expect(resendSend).toHaveBeenCalledWith(
+      { ...payload, text: expect.any(String) },
+      {
+        idempotencyKey: "k",
+        signal: expect.any(AbortSignal),
+      },
+    );
     expect(res.data?.id).toBe("abc");
     expect(smtpSend).not.toHaveBeenCalled();
   });

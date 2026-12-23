@@ -91,6 +91,7 @@ export const FILE_COLUMNS: readonly FileColumn[] = [
   { table: "portalBranding", column: "logoUrl", kind: "publicUpload" },
   { table: "portalBranding", column: "faviconUrl", kind: "publicUpload" },
   { table: "taskAttachments", column: "storageUrl", kind: "taskImage" },
+  { table: "projectFiles", column: "storageUrl", kind: "taskImage" },
   { table: "emailThreads", column: "attachments", kind: "emailAttachment" },
 ];
 

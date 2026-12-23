@@ -181,7 +181,7 @@ export function EmploymentTimeline({
                       {p.position ? ` · ${p.position}` : ""}
                     </p>
                     {(p.dailyNormHours || p.breakMinutes != null) && (
-                      <p className="mt-0.5 text-xs text-gray-500 dark:text-gray-500">
+                      <p className="mt-0.5 text-xs text-tt-graa">
                         {p.dailyNormHours
                           ? t("dailyNorm", { hours: Number(p.dailyNormHours) })
                           : ""}

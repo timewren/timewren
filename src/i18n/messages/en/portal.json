@@ -65,6 +65,7 @@
     "colAmount": "Amount",
     "colStatus": "Status",
     "download": "Download",
+    "downloadFailed": "The PDF could not be downloaded. Try again, or open the portal from your link.",
     "statusPaid": "Paid",
     "statusOverdue": "Overdue",
     "statusPending": "Pending"

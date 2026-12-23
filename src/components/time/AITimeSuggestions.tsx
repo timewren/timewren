@@ -56,7 +56,7 @@ export function AITimeSuggestions() {
   const createMutation = trpc.time.create.useMutation({
     onSuccess: () => {
       toast.success(t("suggestions.created"));
-      utils.time.list.invalidate();
+      void utils.time.list.invalidate();
     },
     onError: (error) => {
       toast.error(error.message || t("suggestions.createFailed"));

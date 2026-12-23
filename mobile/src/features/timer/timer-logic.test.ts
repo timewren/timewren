@@ -117,6 +117,9 @@ const serverBase = {
   intentFrom: null,
   prepaidChoice: null,
   sessionId: null as string | null,
+  lastSyncedFrom: null,
+  serverTime: T0.toISOString(),
+  clientUpdate: { status: 'ok' as const },
 };
 
 describe('serverToLocal', () => {

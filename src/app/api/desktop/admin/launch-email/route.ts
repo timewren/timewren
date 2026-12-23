@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { createElement } from "react";
 import { DesktopLaunchEmail } from "@/components/email/DesktopLaunchEmail";
 import { auth } from "@/lib/auth";
+import { refuseForeignOrigin } from "@/lib/auth/request-origin";
 import { getAppUrl, getPersonalReplyTo } from "@/lib/config";
 import { db } from "@/lib/db";
 import { desktopWaitlist, users } from "@/lib/db/schema";
@@ -37,6 +38,9 @@ async function verifyAdmin(request: Request) {
  * Returns: { sent: number, failed: number }
  */
 export async function POST(request: Request) {
+  const refused = await refuseForeignOrigin(request);
+  if (refused) return refused;
+
   try {
     const admin = await verifyAdmin(request);
     if (!admin) {

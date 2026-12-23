@@ -35,6 +35,11 @@ Brand-delen (navneforslag, blå palette, Inter, slogans og positionering) blev f
 - Validering i feltet (React Hook Form + Zod)
 - Trinviser ved forløb med flere trin
 
+**Fælles komponenter** (`src/components/ui/`)
+- `DialogPanel` til dialoger med eget layout: navn, fokus, Tab-fælde og Escape. Bekræftelser bruger `ConfirmDialog`, aldrig `window.confirm`.
+- `ErrorState`, når data ikke kunne hentes. En tom tilstand vises kun, når kontoen faktisk er tom.
+- `FilterPills` til filtre over lister, `ButtonLink` til links, der ligner knapper, og `MoreMenu` til de sjældne handlinger
+
 ## Tilstande
 
 **Knapper**
@@ -74,6 +79,7 @@ Brugeren kan selv sætte dashboardet sammen af widgets i `src/components/dashboa
 
 - Trykflader mindst 44 × 44 px
 - Navigation, der kan foldes sammen
+- Bundmenuen har højst seks punkter (Hjem, Tid, Opgaver, Kunder, Klippekort, Mere) og skal kunne stå på 360 px. Brug et kort navn fra `nav`-kataloget (`prepaidShort`), hvis det normale er for langt.
 - PWA-optimeret
 
 ## Datavisualisering
@@ -90,3 +96,5 @@ Lucide, outline, 1,5 px streg. 24 px som standard og 16 px i kompakte visninger.
 ## Tal og tid i UI
 
 Notation, `tabular-nums` og saldo som "tilbage" følger `BRAND.md` → Tal, priser og tid ("2 t 15 min", "7,5 t", "7 t tilbage af 20").
+
+Brug `src/lib/format.ts`: `formatHours` til saldi og totaler ("7,5 t"), `formatEntryDuration` til én registrering ("2 t 15 min") og `formatDecimalHours`, når enheden står i kataloget. Aldrig `toFixed` i tekst, for det giver punktum på dansk. Talfelter, API-værdier og eksporter beholder punktum.

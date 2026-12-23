@@ -27,7 +27,6 @@ import {
   X,
 } from "lucide-react";
 import dynamic from "next/dynamic";
-import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
@@ -38,10 +37,19 @@ import {
 } from "@/components/activity-types/ActivityTypeSelect";
 import { PageHeader } from "@/components/dashboard-nav";
 import { PomodoroTimer, TimerWidget } from "@/components/timer";
-import { Button, ClientSearchCombobox, ConfirmDialog } from "@/components/ui";
+import {
+  Button,
+  ButtonLink,
+  ClientSearchCombobox,
+  ConfirmDialog,
+} from "@/components/ui";
+import { ErrorState } from "@/components/ui/ErrorState";
+import { FilterPills } from "@/components/ui/FilterPills";
+import { MoreMenu, type MoreMenuItem } from "@/components/ui/MoreMenu";
 import { ProjectSelect } from "@/components/ui/ProjectSelect";
 import { useDebounce } from "@/hooks/useDebounce";
 import { useModules } from "@/hooks/useModules";
+import { useProjectListSummary } from "@/hooks/useProjectListSummary";
 import { useServerValue } from "@/hooks/useServerValue";
 import { useTimeListSummary } from "@/hooks/useTimeListSummary";
 import { toIntlLocale } from "@/i18n/format-locale";
@@ -54,6 +62,7 @@ import { MAX_PREPAID_ASSIGN_SELECTION } from "@/lib/prepaid/bulk-assign";
 import { canPreviewRate } from "@/lib/time/preview-rate";
 import { toastError } from "@/lib/trpc/error-toast";
 import { trpc } from "@/providers/trpc-provider";
+import { requestTimerStart } from "@/stores/pausedStartStore";
 import {
   type TimeListGroupBy,
   useTimeListPreferences,
@@ -67,18 +76,24 @@ import {
 // Monteres kun på brugerhandling (redigering, "Værktøjer"-panelet eller
 // ugeseddel-visningen) — hentes derfor først når de skal bruges, så bl.a.
 // zod (via redigeringsmodalens formular) ikke er med i sidens første load.
-const TimeEntryEditModal = dynamic(() =>
-  import("@/components/TimeEntryEditModal").then((m) => m.TimeEntryEditModal),
+// ssr: false giver dialogerne deres egen Suspense-grænse. Uden den skjules hele
+// siden, mens koden hentes, og knappen, der åbnede dialogen, mister fokus.
+const TimeEntryEditModal = dynamic(
+  () =>
+    import("@/components/TimeEntryEditModal").then((m) => m.TimeEntryEditModal),
+  { ssr: false },
 );
 const AITimeSuggestions = dynamic(() =>
   import("@/components/time/AITimeSuggestions").then(
     (m) => m.AITimeSuggestions,
   ),
 );
-const DayReviewDrawer = dynamic(() =>
-  import("@/components/autopilot/DayReviewDrawer").then(
-    (m) => m.DayReviewDrawer,
-  ),
+const DayReviewDrawer = dynamic(
+  () =>
+    import("@/components/autopilot/DayReviewDrawer").then(
+      (m) => m.DayReviewDrawer,
+    ),
+  { ssr: false },
 );
 const ProductivityInsights = dynamic(() =>
   import("@/components/time/ProductivityInsights").then(
@@ -416,8 +431,9 @@ function InlineHoursEdit({
       setDisplayValue(hours.toString());
       setIsEditing(false);
     },
-    onSuccess: () => {
+    onSuccess: ({ complianceWarnings }) => {
       toast.success(t("inline.hoursUpdated"));
+      for (const w of complianceWarnings) toast.warning(w);
       // Editing hours can change a klippekort deduction, so refresh prepaid
       // balances too.
       utils.prepaid.getActiveForClient.invalidate();
@@ -498,9 +514,9 @@ function InlineHoursEdit({
         onMouseLeave={() => setShowRatePreview(false)}
         onFocus={() => setShowRatePreview(true)}
         onBlur={() => setShowRatePreview(false)}
-        className={`text-sm tabular-nums font-semibold hover:text-brand-600 dark:hover:text-brand-400 cursor-pointer ${
+        className={`text-sm tabular-nums font-semibold max-sm:min-h-11 max-sm:min-w-11 max-sm:text-right hover:text-brand-600 dark:hover:text-brand-400 cursor-pointer ${
           quickUpdateMutation.isPending
-            ? "text-gray-400 dark:text-gray-500"
+            ? "text-gray-500 dark:text-gray-400"
             : "text-gray-900 dark:text-white"
         }`}
         title={t("inline.clickToEdit")}
@@ -516,7 +532,7 @@ function InlineHoursEdit({
             <Banknote className="h-3 w-3 text-green-400" />
             <span>{formatCurrency(ratePreview.totalValue)}</span>
           </div>
-          <div className="mt-1 text-gray-400 text-[10px]">
+          <div className="mt-1 text-tt-graa text-[10px]">
             {t("inline.ratePerHour", {
               rate: formatCurrency(ratePreview.hourlyRate),
             })}
@@ -622,9 +638,9 @@ function InlineDescriptionEdit({
         setValue(displayValue);
         setIsEditing(true);
       }}
-      className={`text-sm font-medium hover:text-brand-600 dark:hover:text-brand-400 cursor-pointer text-left ${
+      className={`text-sm font-medium max-sm:min-h-11 max-sm:min-w-11 hover:text-brand-600 dark:hover:text-brand-400 cursor-pointer text-left ${
         quickUpdateMutation.isPending
-          ? "text-gray-400 dark:text-gray-500"
+          ? "text-gray-500 dark:text-gray-400"
           : "text-gray-900 dark:text-white"
       }`}
       title={t("inline.clickToEdit")}
@@ -634,6 +650,19 @@ function InlineDescriptionEdit({
     </button>
   );
 }
+
+const DATE_PRESETS = [
+  "today",
+  "yesterday",
+  "thisWeek",
+  "lastWeek",
+  "thisMonth",
+  "lastMonth",
+  "thisQuarter",
+  "lastQuarter",
+  "thisYear",
+  "lastYear",
+] as const satisfies readonly DateRangePreset[];
 
 export default function TimePage() {
   "use memo";
@@ -816,7 +845,7 @@ export default function TimePage() {
   const { data: clients } = trpc.clients.list.useQuery(undefined, {
     enabled: !modulesPlaceholder && isModuleEnabled("clients"),
   });
-  const { data: projects } = trpc.projects.list.useQuery(undefined, {
+  const { data: projects } = useProjectListSummary({
     enabled: !modulesPlaceholder && isModuleEnabled("projects"),
   });
   const { data: orgMembers } = trpc.organization.getMembers.useQuery();
@@ -1127,6 +1156,96 @@ export default function TimePage() {
     },
   });
 
+  type ListEntry = NonNullable<typeof timeEntries>[number];
+
+  const continueSession = (entry: ListEntry) => {
+    requestTimerStart(
+      () =>
+        useTimerStore.getState().resumeAsSegment({
+          entryId: entry.id,
+          projectId: entry.project?.id,
+          clientId: entry.client?.id,
+          description: entry.description || "",
+          taskId: entry.task?.id ?? entry.taskId ?? undefined,
+        }),
+      () => toast.success(t("page.continueStarted")),
+    );
+  };
+
+  const openAsTemplate = (entry: ListEntry) =>
+    setTemplateEntry({
+      description: entry.description || "",
+      projectId: entry.projectId || null,
+      clientId: entry.clientId || entry.project?.client?.id || null,
+      hours: entry.hours || "0",
+    });
+
+  // Mobilmenuen har de samme handlinger og betingelser som ikonerne på desktop
+  const entryActions = (entry: ListEntry): MoreMenuItem[] => [
+    {
+      key: "edit",
+      label: tc("edit"),
+      icon: <Edit2 className="h-4 w-4" aria-hidden="true" />,
+      onSelect: () => setEditingEntryId(entry.id),
+    },
+    // Fakturerede poster er låst (#702) og kan ikke fortsættes
+    ...(entry.isBilled
+      ? []
+      : [
+          {
+            key: "continue",
+            label: t("page.continueSession"),
+            icon: <Play className="h-4 w-4" aria-hidden="true" />,
+            onSelect: () => continueSession(entry),
+          },
+        ]),
+    {
+      key: "billable",
+      label: entry.isBillable
+        ? t("page.markNonBillable")
+        : t("page.markBillable"),
+      icon: <Banknote className="h-4 w-4" aria-hidden="true" />,
+      disabled: toggleBillableMutation.isPending,
+      onSelect: () =>
+        toggleBillableMutation.mutate({
+          id: entry.id,
+          isBillable: !entry.isBillable,
+        }),
+    },
+    {
+      key: "duplicate",
+      label: t("page.duplicateToday"),
+      icon: <Copy className="h-4 w-4" aria-hidden="true" />,
+      disabled: duplicateMutation.isPending,
+      onSelect: () => duplicateMutation.mutate({ id: entry.id }),
+    },
+    {
+      key: "template",
+      label: t("page.saveAsTemplate"),
+      icon: <Bookmark className="h-4 w-4" aria-hidden="true" />,
+      onSelect: () => openAsTemplate(entry),
+    },
+    ...(calendarStatus?.connected
+      ? [
+          {
+            key: "calendar",
+            label: t("page.exportCalendar"),
+            icon: <CalendarPlus className="h-4 w-4" aria-hidden="true" />,
+            disabled: exportToCalendarMutation.isPending,
+            onSelect: () =>
+              exportToCalendarMutation.mutate({ timeEntryId: entry.id }),
+          },
+        ]
+      : []),
+    {
+      key: "delete",
+      label: tc("delete"),
+      icon: <Trash2 className="h-4 w-4" aria-hidden="true" />,
+      danger: true,
+      onSelect: () => setDeleteConfirmEntry(entry.id),
+    },
+  ];
+
   const handleResumeEntry = (entry: {
     id: string;
     hours: string;
@@ -1136,21 +1255,25 @@ export default function TimePage() {
     activityTypeId?: string | null;
   }) => {
     const hours = parseFloat(entry.hours || "0");
-    continueEntry({
-      entryId: entry.id,
-      projectId: entry.projectId || undefined,
-      clientId: entry.clientId || undefined,
-      description: entry.description || "",
-      hours,
-      activityTypeId: entry.activityTypeId ?? null,
-    });
-    toast.success(
-      t("page.resumed", {
-        hours: hours.toLocaleString(toIntlLocale(locale), {
-          minimumFractionDigits: 1,
-          maximumFractionDigits: 1,
+    requestTimerStart(
+      () =>
+        continueEntry({
+          entryId: entry.id,
+          projectId: entry.projectId || undefined,
+          clientId: entry.clientId || undefined,
+          description: entry.description || "",
+          hours,
+          activityTypeId: entry.activityTypeId ?? null,
         }),
-      }),
+      () =>
+        toast.success(
+          t("page.resumed", {
+            hours: hours.toLocaleString(toIntlLocale(locale), {
+              minimumFractionDigits: 1,
+              maximumFractionDigits: 1,
+            }),
+          }),
+        ),
     );
   };
 
@@ -1174,12 +1297,24 @@ export default function TimePage() {
       0,
     ) || 0;
 
-  if (timeEntriesError) {
+  const loadError = timeEntriesError && (
+    <ErrorState
+      compact
+      title={t("page.loadError")}
+      error={timeEntriesError}
+      onRetry={() => void refetch()}
+      isRetrying={isFetching}
+    />
+  );
+  if (loadError && !timeEntriesData) {
     return (
-      <div className="flex min-h-[40vh] flex-col items-center justify-center gap-3 text-center">
-        <p className="text-sm text-red-600 dark:text-red-400">
-          {t("page.loadError")}
-        </p>
+      <div className="space-y-4">
+        <PageHeader
+          title={t("page.title")}
+          description={t("page.description")}
+          helpTopicId="time-tracking"
+        />
+        {loadError}
       </div>
     );
   }
@@ -1214,7 +1349,7 @@ export default function TimePage() {
               <button
                 type="button"
                 onClick={() => setViewMode("list")}
-                className={`p-2 transition-colors ${viewMode === "list" ? "bg-tt-gran text-tt-paa-gran" : "bg-white dark:bg-gray-900 text-gray-500 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-800"}`}
+                className={`inline-flex items-center justify-center p-2 transition-colors max-sm:size-11 ${viewMode === "list" ? "bg-tt-gran text-tt-paa-gran" : "bg-white dark:bg-gray-900 text-gray-500 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-800"}`}
                 title={t("page.listView")}
                 aria-label={t("page.listView")}
                 aria-pressed={viewMode === "list"}
@@ -1224,7 +1359,7 @@ export default function TimePage() {
               <button
                 type="button"
                 onClick={() => setViewMode("timesheet")}
-                className={`p-2 transition-colors ${viewMode === "timesheet" ? "bg-tt-gran text-tt-paa-gran" : "bg-white dark:bg-gray-900 text-gray-500 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-800"}`}
+                className={`inline-flex items-center justify-center p-2 transition-colors max-sm:size-11 ${viewMode === "timesheet" ? "bg-tt-gran text-tt-paa-gran" : "bg-white dark:bg-gray-900 text-gray-500 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-800"}`}
                 title={t("page.weekView")}
                 aria-label={t("page.weekView")}
                 aria-pressed={viewMode === "timesheet"}
@@ -1242,32 +1377,31 @@ export default function TimePage() {
                   hours: "0",
                 })
               }
-              className="inline-flex items-center gap-1.5 rounded-lg border border-gray-200 dark:border-gray-700 px-3 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors"
+              className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-gray-200 dark:border-gray-700 px-3 py-2 text-sm font-medium max-sm:min-h-11 max-sm:min-w-11 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors"
               title={t("page.newTemplate")}
               aria-label={t("page.newTemplate")}
             >
               <Bookmark className="h-4 w-4" />
               <span className="hidden sm:inline">{t("page.newTemplate")}</span>
             </button>
-            <Link
+            <ButtonLink
               href="/dashboard/time/new"
               title={t("page.shortcut")}
               aria-keyshortcuts="n"
+              variant={
+                viewMode === "list" && !timeEntries?.length
+                  ? "outline"
+                  : "primary"
+              }
+              leftIcon={<Plus className="h-4 w-4 sm:h-5 sm:w-5" />}
             >
-              <Button
-                variant={
-                  viewMode === "list" && !timeEntries?.length
-                    ? "outline"
-                    : "primary"
-                }
-                leftIcon={<Plus className="h-4 w-4 sm:h-5 sm:w-5" />}
-              >
-                {t("page.newEntry")}
-              </Button>
-            </Link>
+              {t("page.newEntry")}
+            </ButtonLink>
           </div>
         }
       />
+
+      {loadError}
 
       {/* Active session — only show timer widget when running or paused with time */}
       {(isRunning || elapsedTime > 0) && (
@@ -1283,7 +1417,7 @@ export default function TimePage() {
         <button
           type="button"
           onClick={() => setShowTools(!showTools)}
-          className="inline-flex items-center gap-2 rounded-lg px-3 py-1.5 text-sm font-medium text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
+          className="inline-flex items-center gap-2 rounded-lg px-3 py-1.5 text-sm font-medium max-sm:min-h-11 text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
         >
           <Wrench className="h-4 w-4" />
           {t("page.tools")}
@@ -1360,7 +1494,7 @@ export default function TimePage() {
               <div
                 className={`text-2xl font-semibold tabular-nums mt-1 ${
                   unbilledHoursDecimal > 0
-                    ? "text-amber-600 dark:text-amber-400"
+                    ? "text-amber-700 dark:text-amber-400"
                     : "text-gray-900 dark:text-white"
                 }`}
               >
@@ -1384,71 +1518,45 @@ export default function TimePage() {
               {/* Quick date range filters */}
               <div className="flex flex-wrap items-center gap-2 mb-3">
                 <Calendar className="h-5 w-5 text-gray-400 shrink-0" />
-                {(
-                  [
-                    { key: "today" },
-                    { key: "yesterday" },
-                    { key: "thisWeek" },
-                    { key: "lastWeek" },
-                    { key: "thisMonth" },
-                    { key: "lastMonth" },
-                    "separator",
-                    { key: "thisQuarter" },
-                    { key: "lastQuarter" },
-                    { key: "thisYear" },
-                    { key: "lastYear" },
-                  ] as const
-                ).map((item) =>
-                  item === "separator" ? (
-                    <div
-                      key="sep"
-                      className="h-5 w-px bg-gray-300 dark:bg-gray-600 mx-0.5"
-                    />
-                  ) : (
-                    <button
-                      key={item.key}
-                      type="button"
-                      onClick={() =>
-                        handleDateRangePresetChange(item.key as DateRangePreset)
-                      }
-                      className={`rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${
-                        dateRangePreset === item.key
-                          ? "bg-white dark:bg-gray-700 text-gray-900 dark:text-white shadow-sm"
-                          : "text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800"
-                      }`}
-                    >
-                      {t(`page.preset.${item.key}`)}
-                    </button>
-                  ),
-                )}
+                <FilterPills
+                  label={t("page.presetLabel")}
+                  value={dateRangePreset}
+                  onChange={handleDateRangePresetChange}
+                  options={DATE_PRESETS.map((value) => ({
+                    value,
+                    label: t(`page.preset.${value}`),
+                  }))}
+                />
               </div>
 
               {/* Custom date range & filters row */}
               <div className="flex flex-wrap items-center justify-between gap-4">
-                <div className="flex flex-wrap items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2 max-sm:w-full">
                   {/* Custom date range inputs */}
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-2 max-sm:w-full">
                     <input
                       type="date"
+                      aria-label={t("page.dateFrom")}
                       value={startDate}
                       onChange={(e) =>
                         handleCustomDateChange("start", e.target.value)
                       }
-                      className={`rounded-lg border px-3 py-1.5 text-sm ${
+                      className={`min-w-0 rounded-lg border px-3 max-sm:flex-1 max-sm:px-2 py-1.5 text-sm ${
                         dateRangePreset === "custom"
                           ? "border-brand-500 bg-brand-50 dark:bg-tt-gran-lys"
                           : "border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900"
                       } text-gray-900 dark:text-white`}
                     />
-                    <span className="text-gray-400">→</span>
+                    <span className="text-tt-graa">→</span>
                     <input
                       type="date"
+                      aria-label={t("page.dateTo")}
                       value={endDate}
                       onChange={(e) =>
                         handleCustomDateChange("end", e.target.value)
                       }
                       min={startDate}
-                      className={`rounded-lg border px-3 py-1.5 text-sm ${
+                      className={`min-w-0 rounded-lg border px-3 max-sm:flex-1 max-sm:px-2 py-1.5 text-sm ${
                         dateRangePreset === "custom"
                           ? "border-brand-500 bg-brand-50 dark:bg-tt-gran-lys"
                           : "border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900"
@@ -1460,7 +1568,7 @@ export default function TimePage() {
                   <button
                     type="button"
                     onClick={() => setShowFilters(!showFilters)}
-                    className={`inline-flex items-center gap-2 rounded-lg px-3 py-1.5 text-sm font-medium transition-colors ${
+                    className={`inline-flex items-center gap-2 rounded-lg px-3 py-1.5 text-sm font-medium transition-colors max-sm:min-h-11 ${
                       showFilters ||
                       filterProjectId ||
                       filterClientId ||
@@ -1626,7 +1734,7 @@ export default function TimePage() {
                         <button
                           type="button"
                           onClick={() => setShowTeamTime(false)}
-                          className={`rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${
+                          className={`rounded-md px-3 py-1.5 text-sm font-medium transition-colors max-sm:min-h-11 ${
                             !showTeamTime
                               ? "bg-white dark:bg-gray-700 text-gray-900 dark:text-white shadow-sm"
                               : "text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300"
@@ -1637,7 +1745,7 @@ export default function TimePage() {
                         <button
                           type="button"
                           onClick={() => setShowTeamTime(true)}
-                          className={`rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${
+                          className={`rounded-md px-3 py-1.5 text-sm font-medium transition-colors max-sm:min-h-11 ${
                             showTeamTime
                               ? "bg-white dark:bg-gray-700 text-gray-900 dark:text-white shadow-sm"
                               : "text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300"
@@ -1693,7 +1801,7 @@ export default function TimePage() {
                         setFilterMemberId("");
                         setShowTeamTime(false);
                       }}
-                      className="inline-flex items-center justify-center gap-1 rounded-lg border border-gray-200 dark:border-gray-700 px-3 py-1.5 text-sm font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800"
+                      className="inline-flex items-center justify-center gap-1 rounded-lg max-sm:min-h-11 border border-gray-200 dark:border-gray-700 px-3 py-1.5 text-sm font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800"
                     >
                       <X className="h-4 w-4" />
                       {t("page.clearFilters")}
@@ -1735,7 +1843,7 @@ export default function TimePage() {
                           ? t("page.saveDefaultTitle")
                           : t("page.clearDefaultTitle")
                       }
-                      className="inline-flex items-center justify-center gap-1 rounded-lg border border-gray-200 dark:border-gray-700 px-3 py-1.5 text-sm font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800"
+                      className="inline-flex items-center justify-center gap-1 rounded-lg max-sm:min-h-11 border border-gray-200 dark:border-gray-700 px-3 py-1.5 text-sm font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800"
                     >
                       <Bookmark className="h-4 w-4" />
                       {filterProjectId ||
@@ -1755,26 +1863,29 @@ export default function TimePage() {
           <div
             className={`rounded-xl border border-gray-200/80 bg-white dark:border-gray-800 dark:bg-gray-900 ${showBulkActions && selectedEntries.size > 0 ? "" : "overflow-hidden"}`}
           >
-            <div className="border-b border-gray-200 dark:border-gray-800 px-4 py-3 flex items-center justify-between">
-              <div className="flex items-center gap-3">
+            <div className="border-b border-gray-200 dark:border-gray-800 px-4 py-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+              <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
                 {timeEntries && timeEntries.length > 0 && (
-                  <input
-                    type="checkbox"
-                    checked={
-                      selectedEntries.size === timeEntries.length &&
-                      timeEntries.length > 0
-                    }
-                    onChange={(e) => {
-                      if (e.target.checked) {
-                        setSelectedEntries(
-                          new Set(timeEntries.map((entry) => entry.id)),
-                        );
-                      } else {
-                        setSelectedEntries(new Set());
+                  <label className="tt-afkryds">
+                    <input
+                      type="checkbox"
+                      aria-label={t("page.selectAll")}
+                      checked={
+                        selectedEntries.size === timeEntries.length &&
+                        timeEntries.length > 0
                       }
-                    }}
-                    className="h-4 w-4 rounded border-gray-300 text-brand-600 dark:text-brand-400 focus:ring-brand-500"
-                  />
+                      onChange={(e) => {
+                        if (e.target.checked) {
+                          setSelectedEntries(
+                            new Set(timeEntries.map((entry) => entry.id)),
+                          );
+                        } else {
+                          setSelectedEntries(new Set());
+                        }
+                      }}
+                      className="h-4 w-4 rounded border-gray-300 text-brand-600 dark:text-brand-400 focus:ring-brand-500"
+                    />
+                  </label>
                 )}
                 <h2 className="text-sm font-semibold text-gray-900 dark:text-white">
                   {t("page.entriesTitle")}
@@ -1789,7 +1900,7 @@ export default function TimePage() {
                   onChange={(e) =>
                     setGroupBy(e.target.value as TimeListGroupBy)
                   }
-                  className="ml-2 rounded-lg border border-gray-200 bg-white px-2 py-1.5 text-xs text-gray-700 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300"
+                  className="max-w-full rounded-lg border border-gray-200 bg-white px-2 py-1.5 text-xs text-gray-700 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 sm:ml-2"
                   aria-label={t("page.groupAria")}
                 >
                   <option value="date">{t("page.groupByDate")}</option>
@@ -1809,7 +1920,9 @@ export default function TimePage() {
 
               {/* Bulk Actions Dropdown */}
               {selectedEntries.size > 0 && (
-                <div className={showBulkActions ? "relative z-20" : "relative"}>
+                <div
+                  className={`relative ml-auto ${showBulkActions ? "z-20" : ""}`}
+                >
                   <Button
                     onClick={() => setShowBulkActions(!showBulkActions)}
                     aria-expanded={showBulkActions}
@@ -2026,7 +2139,7 @@ export default function TimePage() {
                           <div className="flex items-center gap-2">
                             <span className="text-sm font-medium tabular-nums text-gray-500 dark:text-gray-400">
                               {formatHoursToTime(group.totalHours.toString())}
-                              <span className="ml-1.5 text-xs text-gray-400 dark:text-gray-500">
+                              <span className="ml-1.5 text-xs text-tt-graa">
                                 {t("page.entryCount", {
                                   count: group.entryCount,
                                 })}
@@ -2039,19 +2152,23 @@ export default function TimePage() {
                                   title={t("page.newOnTask")}
                                   onClick={() => {
                                     const firstEntry = group.entries[0];
-                                    startTimer({
-                                      description:
-                                        firstEntry?.description ||
-                                        group.groupLabel,
-                                      projectId: firstEntry?.project?.id,
-                                      clientId: firstEntry?.client?.id,
-                                      taskId: group.groupKey,
-                                    });
-                                    toast.success(
-                                      t("page.timerStartedForTask"),
+                                    requestTimerStart(
+                                      () =>
+                                        startTimer({
+                                          description:
+                                            firstEntry?.description ||
+                                            group.groupLabel,
+                                          projectId: firstEntry?.project?.id,
+                                          clientId: firstEntry?.client?.id,
+                                          taskId: group.groupKey,
+                                        }),
+                                      () =>
+                                        toast.success(
+                                          t("page.timerStartedForTask"),
+                                        ),
                                     );
                                   }}
-                                  className="rounded p-1 text-gray-400 hover:bg-gray-100 hover:text-brand-600 dark:hover:text-brand-300 dark:hover:bg-gray-700"
+                                  className="rounded p-1 text-tt-graa hover:bg-gray-100 hover:text-brand-600 dark:hover:text-brand-300 dark:hover:bg-gray-700"
                                 >
                                   <Plus className="h-3.5 w-3.5" />
                                 </button>
@@ -2068,20 +2185,27 @@ export default function TimePage() {
                               : ""
                           }`}
                         >
-                          <input
-                            type="checkbox"
-                            checked={selectedEntries.has(entry.id)}
-                            onChange={(e) => {
-                              const newSelected = new Set(selectedEntries);
-                              if (e.target.checked) {
-                                newSelected.add(entry.id);
-                              } else {
-                                newSelected.delete(entry.id);
-                              }
-                              setSelectedEntries(newSelected);
-                            }}
-                            className="h-4 w-4 rounded border-gray-300 text-brand-600 dark:text-brand-400 focus:ring-brand-500"
-                          />
+                          <label className="tt-afkryds">
+                            <input
+                              type="checkbox"
+                              aria-label={t("page.selectEntry", {
+                                name:
+                                  entry.description ||
+                                  t("intervals.noDescription"),
+                              })}
+                              checked={selectedEntries.has(entry.id)}
+                              onChange={(e) => {
+                                const newSelected = new Set(selectedEntries);
+                                if (e.target.checked) {
+                                  newSelected.add(entry.id);
+                                } else {
+                                  newSelected.delete(entry.id);
+                                }
+                                setSelectedEntries(newSelected);
+                              }}
+                              className="h-4 w-4 rounded border-gray-300 text-brand-600 dark:text-brand-400 focus:ring-brand-500"
+                            />
+                          </label>
                           {/* min-w lader handlingerne ombryde til egen linje
                               på mobil i stedet for at klemme teksten */}
                           <div className="min-w-[12rem] flex-1">
@@ -2103,14 +2227,14 @@ export default function TimePage() {
                             {entry.user &&
                               orgMembers &&
                               orgMembers.length > 1 && (
-                                <p className="text-xs text-gray-400 dark:text-gray-500">
+                                <p className="text-xs text-tt-graa">
                                   {t("page.byUser", { name: entry.user.name })}
                                 </p>
                               )}
                             <div className="flex flex-wrap items-center gap-2 mt-1">
                               {/* Only show date per entry in single-day view */}
                               {!isMultiDay && (
-                                <span className="text-xs text-gray-500 dark:text-gray-500">
+                                <span className="text-xs text-tt-graa">
                                   {new Date(entry.date).toLocaleDateString(
                                     toIntlLocale(locale),
                                   )}
@@ -2199,130 +2323,136 @@ export default function TimePage() {
                                 </div>
                               )}
                             </div>
-                            {/* Billable toggle button */}
-                            <button
-                              type="button"
-                              onClick={() =>
-                                toggleBillableMutation.mutate({
-                                  id: entry.id,
-                                  isBillable: !entry.isBillable,
-                                })
-                              }
-                              disabled={toggleBillableMutation.isPending}
-                              className={`p-1 rounded transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-1 ${
-                                entry.isBillable
-                                  ? "text-brand-600 dark:text-brand-400 hover:bg-brand-50 dark:hover:bg-brand-900/20"
-                                  : "text-gray-400 dark:text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-700"
-                              } disabled:opacity-50`}
-                              title={
-                                entry.isBillable
-                                  ? t("page.markNonBillable")
-                                  : t("page.markBillable")
-                              }
-                            >
-                              <Banknote className="h-4 w-4" />
-                            </button>
-                            <div className="flex items-center gap-2">
-                              {/* Fakturerede poster er låst (#702) og kan ikke fortsættes */}
-                              {!entry.isBilled && (
-                                <button
-                                  type="button"
-                                  title={t("page.continueSession")}
-                                  data-testid="entry-continue"
-                                  onClick={() => {
-                                    const { resumeAsSegment } =
-                                      useTimerStore.getState();
-                                    resumeAsSegment({
-                                      entryId: entry.id,
-                                      projectId: entry.project?.id,
-                                      clientId: entry.client?.id,
-                                      description: entry.description || "",
-                                      taskId:
-                                        entry.task?.id ??
-                                        entry.taskId ??
-                                        undefined,
-                                    });
-                                    toast.success(t("page.continueStarted"));
-                                  }}
-                                  className="rounded p-0.5 text-gray-400 hover:bg-gray-100 hover:text-gray-700 dark:text-gray-500 dark:hover:bg-gray-700 dark:hover:text-gray-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-1"
-                                >
-                                  <Play className="h-4 w-4" />
-                                </button>
-                              )}
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  setTemplateEntry({
-                                    description: entry.description || "",
-                                    projectId: entry.projectId || null,
-                                    clientId:
-                                      entry.clientId ||
-                                      entry.project?.client?.id ||
-                                      null,
-                                    hours: entry.hours || "0",
-                                  })
-                                }
-                                className="rounded p-0.5 text-gray-500 hover:bg-gray-100 hover:text-gray-700 dark:text-gray-400 dark:hover:bg-gray-700 dark:hover:text-gray-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-1"
-                                title={t("page.saveAsTemplate")}
-                              >
-                                <Bookmark className="h-4 w-4" />
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  duplicateMutation.mutate({ id: entry.id })
-                                }
-                                disabled={duplicateMutation.isPending}
-                                className="rounded p-0.5 text-gray-500 hover:bg-gray-100 hover:text-gray-700 dark:text-gray-400 dark:hover:bg-gray-700 dark:hover:text-gray-200 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-1"
-                                title={t("page.duplicateToday")}
-                              >
-                                <Copy className="h-4 w-4" />
-                              </button>
-                              {calendarStatus?.connected && (
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    exportToCalendarMutation.mutate({
-                                      timeEntryId: entry.id,
-                                    })
-                                  }
-                                  disabled={exportToCalendarMutation.isPending}
-                                  className="rounded p-0.5 text-gray-500 hover:bg-gray-100 hover:text-gray-700 dark:text-gray-400 dark:hover:bg-gray-700 dark:hover:text-gray-200 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-1"
-                                  title={t("page.exportCalendar")}
-                                  aria-label={t("page.exportCalendar")}
-                                >
-                                  <CalendarPlus className="h-4 w-4" />
-                                </button>
-                              )}
-                              <button
-                                type="button"
-                                onClick={() => setEditingEntryId(entry.id)}
-                                className="rounded p-0.5 text-gray-500 hover:bg-gray-100 hover:text-gray-700 dark:text-gray-400 dark:hover:bg-gray-700 dark:hover:text-gray-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-1"
-                                title={tc("edit")}
-                              >
-                                <Edit2 className="h-4 w-4" />
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => setDeleteConfirmEntry(entry.id)}
-                                className="rounded p-0.5 text-gray-500 hover:bg-red-50 hover:text-red-600 dark:text-gray-400 dark:hover:bg-red-900/20 dark:hover:text-red-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-1"
-                                title={tc("delete")}
-                              >
-                                <Trash2 className="h-4 w-4" />
-                              </button>
-                              {/* Prominent resume — far right, larger, so it's
-                                  easy to re-track a past activity */}
-                              {/* Fakturerede poster er låst (#702) og kan ikke genoptages */}
+                            {/* Mobil: én Start-knap og resten i en menu (44 px) */}
+                            <div className="flex items-center gap-1 sm:hidden">
                               {!entry.isBilled && (
                                 <button
                                   type="button"
                                   onClick={() => handleResumeEntry(entry)}
-                                  className="ml-1.5 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand-600 text-white transition-colors hover:bg-brand-700 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-1"
-                                  title={t("page.resumeEntry")}
+                                  className="inline-flex size-11 shrink-0 items-center justify-center rounded-full bg-tt-gran text-tt-paa-gran hover:bg-tt-gran-moerk"
+                                  aria-label={t("page.resumeEntry")}
                                 >
-                                  <Play className="h-5 w-5 fill-current" />
+                                  <Play
+                                    className="h-5 w-5 fill-current"
+                                    aria-hidden="true"
+                                  />
                                 </button>
                               )}
+                              <MoreMenu
+                                label={t("page.entryActions", {
+                                  name:
+                                    entry.description ||
+                                    t("intervals.noDescription"),
+                                })}
+                                items={entryActions(entry)}
+                              />
+                            </div>
+                            <div className="hidden items-center gap-4 sm:flex">
+                              {/* Billable toggle button */}
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  toggleBillableMutation.mutate({
+                                    id: entry.id,
+                                    isBillable: !entry.isBillable,
+                                  })
+                                }
+                                disabled={toggleBillableMutation.isPending}
+                                className={`p-1 rounded transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-1 ${
+                                  entry.isBillable
+                                    ? "text-brand-600 dark:text-brand-400 hover:bg-brand-50 dark:hover:bg-brand-900/20"
+                                    : "text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700"
+                                } disabled:opacity-50`}
+                                title={
+                                  entry.isBillable
+                                    ? t("page.markNonBillable")
+                                    : t("page.markBillable")
+                                }
+                              >
+                                <Banknote className="h-4 w-4" />
+                              </button>
+                              <div className="flex items-center gap-2">
+                                {/* Fakturerede poster er låst (#702) og kan ikke fortsættes */}
+                                {!entry.isBilled && (
+                                  <button
+                                    type="button"
+                                    title={t("page.continueSession")}
+                                    data-testid="entry-continue"
+                                    onClick={() => continueSession(entry)}
+                                    className="rounded p-0.5 text-tt-graa hover:bg-gray-100 hover:text-gray-700 dark:hover:bg-gray-700 dark:hover:text-gray-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-1"
+                                  >
+                                    <Play className="h-4 w-4" />
+                                  </button>
+                                )}
+                                <button
+                                  type="button"
+                                  onClick={() => openAsTemplate(entry)}
+                                  className="rounded p-0.5 text-gray-500 hover:bg-gray-100 hover:text-gray-700 dark:text-gray-400 dark:hover:bg-gray-700 dark:hover:text-gray-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-1"
+                                  title={t("page.saveAsTemplate")}
+                                >
+                                  <Bookmark className="h-4 w-4" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    duplicateMutation.mutate({ id: entry.id })
+                                  }
+                                  disabled={duplicateMutation.isPending}
+                                  className="rounded p-0.5 text-gray-500 hover:bg-gray-100 hover:text-gray-700 dark:text-gray-400 dark:hover:bg-gray-700 dark:hover:text-gray-200 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-1"
+                                  title={t("page.duplicateToday")}
+                                >
+                                  <Copy className="h-4 w-4" />
+                                </button>
+                                {calendarStatus?.connected && (
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      exportToCalendarMutation.mutate({
+                                        timeEntryId: entry.id,
+                                      })
+                                    }
+                                    disabled={
+                                      exportToCalendarMutation.isPending
+                                    }
+                                    className="rounded p-0.5 text-gray-500 hover:bg-gray-100 hover:text-gray-700 dark:text-gray-400 dark:hover:bg-gray-700 dark:hover:text-gray-200 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-1"
+                                    title={t("page.exportCalendar")}
+                                    aria-label={t("page.exportCalendar")}
+                                  >
+                                    <CalendarPlus className="h-4 w-4" />
+                                  </button>
+                                )}
+                                <button
+                                  type="button"
+                                  onClick={() => setEditingEntryId(entry.id)}
+                                  className="rounded p-0.5 text-gray-500 hover:bg-gray-100 hover:text-gray-700 dark:text-gray-400 dark:hover:bg-gray-700 dark:hover:text-gray-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-1"
+                                  title={tc("edit")}
+                                >
+                                  <Edit2 className="h-4 w-4" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setDeleteConfirmEntry(entry.id)
+                                  }
+                                  className="rounded p-0.5 text-gray-500 hover:bg-red-50 hover:text-red-600 dark:text-gray-400 dark:hover:bg-red-900/20 dark:hover:text-red-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-1"
+                                  title={tc("delete")}
+                                >
+                                  <Trash2 className="h-4 w-4" />
+                                </button>
+                                {/* Prominent resume — far right, larger, so it's
+                                  easy to re-track a past activity */}
+                                {/* Fakturerede poster er låst (#702) og kan ikke genoptages */}
+                                {!entry.isBilled && (
+                                  <button
+                                    type="button"
+                                    onClick={() => handleResumeEntry(entry)}
+                                    className="ml-1.5 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand-600 text-white transition-colors hover:bg-brand-700 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-1"
+                                    title={t("page.resumeEntry")}
+                                  >
+                                    <Play className="h-5 w-5 fill-current" />
+                                  </button>
+                                )}
+                              </div>
                             </div>
                           </div>
                         </div>
@@ -2353,7 +2483,7 @@ export default function TimePage() {
                     <Button
                       className="mt-4 min-h-11"
                       leftIcon={<Play className="h-4 w-4" aria-hidden="true" />}
-                      onClick={() => startTimer({})}
+                      onClick={() => requestTimerStart(() => startTimer({}))}
                     >
                       {t("page.startTimer")}
                     </Button>

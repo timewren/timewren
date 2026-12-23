@@ -12,18 +12,21 @@ import { InvoiceNudge } from "@/components/adoption/InvoiceNudge";
 import { ActionBar } from "@/components/dashboard/ActionBar";
 import { DemoDataBanner } from "@/components/dashboard/DemoDataBanner";
 import { DesktopDownloadCard } from "@/components/dashboard/DesktopDownloadCard";
+import { FirstLoadHold } from "@/components/dashboard/FirstLoadHold";
 import { TrialActivationBanner } from "@/components/dashboard/TrialActivationBanner";
 import { WidgetCatalog } from "@/components/dashboard/WidgetCatalog";
 import { KlippekortAlerts } from "@/components/KlippekortAlerts";
 import { ConfirmDialog } from "@/components/ui";
 import { useEnterpriseLandingRedirect } from "@/hooks/useEnterpriseLandingRedirect";
 import { useModules } from "@/hooks/useModules";
+import { usePermission } from "@/hooks/usePermission";
 import { trpc } from "@/providers/trpc-provider";
 import {
   DEFAULT_ACTIVE_WIDGETS,
   DEFAULT_DASHBOARD_LAYOUT,
   WIDGET_CONFIGS,
   type WidgetType,
+  widgetAllowed,
 } from "@/types/dashboard";
 
 // Widget loading skeleton
@@ -310,11 +313,30 @@ function getResponsiveCols(width: number): number {
   return 4;
 }
 
+/** Beskederne over widgetgitteret, og det gemte layout. */
+const FIRST_LOAD_QUERIES = [
+  "clients.listWithStats",
+  "dashboard.getPreferences",
+  "invoices.nudgeCandidates",
+  "onboarding.activationStatus",
+  "onboarding.demoStatus",
+  "organization.getCurrent",
+  "prepaid.getExpiring",
+  "prepaid.getLowBalance",
+  "prepaid.list",
+  "rolePermissions.getMyPermissions",
+  "subscription.getDetails",
+  "tasks.getStats",
+  "user.getDismissedBanners",
+];
+
 export default function OverblikPage() {
   "use memo";
   const t = useTranslations("overview.page");
   const tWidget = useTranslations("overview.widget");
   const { isEnabled } = useModules();
+  const { canRead, isLoading: permissionLoading } = usePermission("invoices");
+  const canReadInvoices = permissionLoading || canRead;
   const { hold } = useEnterpriseLandingRedirect();
 
   const [isEditMode, setIsEditMode] = useState(false);
@@ -354,7 +376,7 @@ export default function OverblikPage() {
     onSuccess: () => {
       toast.success(t("layoutSaved"));
       setHasUnsavedChanges(false);
-      refetchPreferences();
+      void refetchPreferences();
     },
     onError: (error) => {
       toast.error(error.message || t("layoutSaveFailed"));
@@ -366,7 +388,7 @@ export default function OverblikPage() {
     onSuccess: () => {
       toast.success(t("resetDone"));
       setHasUnsavedChanges(false);
-      refetchPreferences();
+      void refetchPreferences();
     },
     onError: (error) => {
       toast.error(error.message || t("resetFailed"));
@@ -529,14 +551,10 @@ export default function OverblikPage() {
     [t],
   );
 
-  // Helper: is a given widget allowed by current module flags?
+  // Helper: is a given widget allowed by current module flags and role?
   const isWidgetAllowed = useCallback(
-    (widgetId: string) => {
-      const cfg = WIDGET_CONFIGS[widgetId as WidgetType];
-      if (!cfg?.requiresModule) return true;
-      return isEnabled(cfg.requiresModule);
-    },
-    [isEnabled],
+    (widgetId: string) => widgetAllowed(widgetId, isEnabled, canReadInvoices),
+    [isEnabled, canReadInvoices],
   );
 
   // Active widgets filtered to only those whose required module is enabled
@@ -579,7 +597,7 @@ export default function OverblikPage() {
   if (hold) return null;
 
   return (
-    <div className="space-y-4">
+    <FirstLoadHold queries={FIRST_LOAD_QUERIES} className="space-y-4">
       {/* Critical Klippekort Alerts */}
       <KlippekortAlerts />
 
@@ -749,7 +767,7 @@ export default function OverblikPage() {
         onClose={() => setShowDiscardConfirm(false)}
         onConfirm={() => {
           setIsEditMode(false);
-          refetchPreferences();
+          void refetchPreferences();
           setHasUnsavedChanges(false);
           setShowDiscardConfirm(false);
         }}
@@ -758,6 +776,6 @@ export default function OverblikPage() {
         confirmLabel={t("continue")}
         variant="warning"
       />
-    </div>
+    </FirstLoadHold>
   );
 }

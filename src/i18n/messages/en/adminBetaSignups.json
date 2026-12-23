@@ -1,0 +1,60 @@
+{
+  "title": "Beta sign-ups",
+  "subtitle": "Manage beta sign-ups and send invitations",
+  "status": {
+    "pending": "Pending",
+    "invited": "Invited",
+    "registered": "Registered",
+    "rejected": "Rejected"
+  },
+  "tool": {
+    "effihub": "EffiHub",
+    "excel": "Excel/spreadsheet",
+    "other": "Other",
+    "none": "None"
+  },
+  "columns": {
+    "email": "Email",
+    "name": "Name",
+    "company": "Company",
+    "tool": "Tool",
+    "message": "Message",
+    "status": "Status",
+    "date": "Date"
+  },
+  "stats": {
+    "total": "Total",
+    "thisWeek": "This week"
+  },
+  "filter": {
+    "searchPlaceholder": "Search email, name, company...",
+    "allStatuses": "All statuses"
+  },
+  "bulk": {
+    "selected": "{count} selected",
+    "changeStatus": "Change status...",
+    "delete": "Delete"
+  },
+  "empty": "No beta sign-ups found",
+  "toast": {
+    "statusUpdated": "Status updated",
+    "deleted": "{count, plural, one {{count} sign-up deleted} other {{count} sign-ups deleted}}",
+    "invitationSent": "Invitation sent to {email}"
+  },
+  "email": {
+    "send": "Send invitation",
+    "to": "To:",
+    "discountLabel": "Discount code (optional)",
+    "discountPlaceholder": "E.g. BETA50",
+    "messageLabel": "Custom message (optional)",
+    "messagePlaceholder": "Replace the default message with your own text...",
+    "messageHint": "Leave the field empty to use the default invitation text.",
+    "sending": "Sending..."
+  },
+  "cancel": "Cancel",
+  "confirmDelete": {
+    "title": "Confirm deletion",
+    "body": "{count, plural, one {{count} sign-up will be permanently deleted.} other {{count} sign-ups will be permanently deleted.}}",
+    "deleting": "Deleting..."
+  }
+}

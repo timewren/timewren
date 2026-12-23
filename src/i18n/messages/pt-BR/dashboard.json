@@ -2,8 +2,6 @@
   "actionBar": {
     "overdueTasks": "{count, plural, one {# tarefa atrasada} other {# tarefas atrasadas}}",
     "needsAttention": "Requer atenção",
-    "lowBalance": "{count, plural, one {# pacote de horas com saldo baixo} other {# pacotes de horas com saldo baixo}}",
-    "lowBalanceSub": "Saldo baixo",
     "expiring": "{count, plural, one {# pacote de horas vence em breve} other {# pacotes de horas vencem em breve}}",
     "expiringSub": "Nos próximos 14 dias",
     "unbilled": "{amount} a faturar",
@@ -40,18 +38,11 @@
     "reportHint": "Encontrou um bug? Use \"Relatar um bug ou recurso ausente\" dentro do app."
   },
   "trial": {
-    "step": {
-      "hasClient": "Crie seu primeiro cliente",
-      "hasTimeEntry": "Registre sua primeira hora",
-      "hasKlippekort": "Crie um pacote de horas",
-      "hasInvoice": "Crie sua primeira fatura"
-    },
     "daysLeft": "{count, plural, one {Resta # dia} other {Restam # dias}} do seu teste gratuito",
     "addPayment": "Adicionar pagamento",
     "gettingStarted": "Primeiros passos ({done}/{total})",
     "hide": "Ocultar",
-    "progressLabel": "Progresso dos primeiros passos",
-    "createAccount": "Crie sua conta"
+    "progressLabel": "Progresso dos primeiros passos"
   },
   "widgets": {
     "atRisk": {
@@ -183,7 +174,6 @@
       "none": "Nenhuma hora registrada",
       "thisWeek": "Esta semana",
       "lastWeek": "Semana passada",
-      "format": "hh:mm",
       "increase": "Aumento",
       "decrease": "Queda",
       "vsLastWeek": "em relação à semana passada"
@@ -337,7 +327,7 @@
     },
     "rounding": {
       "title": "Bônus de arredondamento",
-      "inactive": "O arredondamento não está ativado. Ganhe mais arredondando suas horas para cima.",
+      "inactive": "Nenhum cliente é faturado com horas arredondadas. A opção é ativada em cada cliente.",
       "enable": "Ativar arredondamento",
       "settings": "Configurações",
       "thisMonth": "Este mês",
@@ -409,7 +399,6 @@
       "createInvoice": "Criar fatura",
       "invoices": "Faturas",
       "toSettle": "IVA a recolher",
-      "percentOf": "25% de {amount} faturados",
       "nextDeadline": "Próximo prazo",
       "inDays": "(em {count, plural, one {# dia} other {# dias}})",
       "overdue": "(atrasado)",

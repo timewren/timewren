@@ -85,7 +85,7 @@ export default function TimeseddelPage() {
     {
       href: "/tidsregistrering",
       title: "Tidsregistrering",
-      description: "Arbejdstid og lovkravet om registrering.",
+      description: "Check ind og ud, fravær og løneksport.",
     },
     {
       href: "/timeregistrering-til-faktura",

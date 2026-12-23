@@ -41,6 +41,7 @@
     "chooseOnePrepaidOrNone": "Choose either a prepaid package or none",
     "taskNotFound": "Task not found",
     "entryExists": "The time entry already exists",
+    "stopSuperseded": "Another stop of the timer is in progress and saves the time",
     "prepaidNotFound": "Prepaid package not found",
     "prepaidOtherClient": "The prepaid package belongs to a different client than the time entry's client",
     "onInvoiceUnmark": "{count, plural, one {# of the selected time entries is on an invoice. Credit the invoice or remove the entries from the draft invoice before removing the mark.} other {# of the selected time entries are on an invoice. Credit the invoice or remove the entries from the draft invoice before removing the mark.}}",
@@ -48,7 +49,8 @@
     "importInvalidDate": "Invalid date: \"{date}\"",
     "importNoProjectOrClient": "Could not find project \"{project}\" or client \"{client}\"",
     "activityTypeArchived": "This activity is archived and can't be selected",
-    "activityTypeNotAllowed": "This activity can't be used on this project"
+    "activityTypeNotAllowed": "This activity can't be used on this project",
+    "hoursExceedSpan": "The time range is too short for {hours} hours. Change the hours as well, or choose a longer range."
   },
   "resourcePlan": {
     "needsOrg": "The resource plan requires an organisation",
@@ -194,7 +196,8 @@
   "emailIntegration": {
     "imapPasswordRequired": "An IMAP password is required",
     "cannotDecrypt": "The stored password could not be decrypted. Please re-enter your IMAP password.",
-    "connectionFailed": "IMAP connection failed: {message}"
+    "connectionFailed": "IMAP connection failed: {message}",
+    "hostBlocked": "The IMAP server points to an internal address and cannot be used."
   },
   "emailTasks": {
     "taskNotFound": "Task not found",
@@ -206,7 +209,6 @@
     "invalidToken": "Invalid token",
     "tooManyAttempts": "Too many attempts. Try again in {seconds} seconds.",
     "sessionExpired": "The session has expired or been revoked. Sign in again.",
-    "tokenExpired": "Token expired",
     "tokenNotFound": "Token not found",
     "timerChangedElsewhere": "The timer was changed from another device. Try again.",
     "datesFormat": "Dates must be YYYY-MM-DD",
@@ -238,6 +240,8 @@
     "timerRunningAnyOther": "A timer is already running on another device. Stop it first."
   },
   "integrations": {
+    "creditNoteNotExportable": "Credit notes cannot be exported. Create the credit note in your accounting software instead.",
+    "earlierDraftDiffers": "An earlier attempt may have created a draft in {provider} that does not match the invoice. Delete the draft in {provider} and export again.",
     "dinero": {
       "expired": "The Dinero connection has expired. Please reconnect in Settings.",
       "notConnectedShort": "Dinero is not connected",
@@ -266,7 +270,10 @@
       "invoiceWithoutId": "Billy returned an invoice without an ID: {json}",
       "invoiceExported": "Invoice exported to Billy",
       "exportFailed": "Could not export to Billy: {message}",
-      "invoiceNotExported": "The invoice has not been exported to Billy"
+      "invoiceNotExported": "The invoice has not been exported to Billy",
+      "noContactPerson": "Billy has no contact person with the client's email, so the invoice cannot be sent from there. Add the contact person to the client in Billy and try again, or send the invoice from TimeTrack. Nothing has been created in Billy.",
+      "emailSubject": "Invoice {number}",
+      "emailBody": "Hello\n\nHere is invoice {number}."
     },
     "unknownErrorOccurred": "An unknown error occurred",
     "invoiceMissingClient": "The invoice has no client",
@@ -304,7 +311,11 @@
     "creditNoteNotes": "Credit note for invoice {number} dated {date}",
     "draftOnlyAddLines": "Lines can only be added to draft invoices",
     "timeEntryNotFound": "Time entry not found",
+    "timeEntryChanged": "A time entry changed while the invoice was being created. Try again.",
     "lineNotFound": "Invoice line not found",
+    "lineAmountCalculated": "An invoice line's amount is quantity × unit price. Change the quantity or unit price instead.",
+    "lineNumberInvalid": "Quantity and unit price on an invoice line must be numbers.",
+    "amountFromLines": "The invoice amount is the sum of its lines. Change the lines instead.",
     "draftOnlyEditLines": "Lines can only be edited on draft invoices",
     "draftOnlyDeleteLines": "Lines can only be deleted from draft invoices",
     "draftOnlyReorder": "The order can only be changed on draft invoices",
@@ -312,8 +323,9 @@
     "recipientChanged": "The recipient’s email has changed. Reopen the confirmation.",
     "clientHasNoEmail": "The client has no email address",
     "exportInProgress": "This invoice is already being exported. Try again in a moment.",
+    "exportQueueBusy": "Many invoices are waiting to be exported right now. Try again in a moment.",
     "providerEmailUncertain": "We couldn't confirm that your accounting system sent the invoice. Check the email status in Billy or Dinero and mark the result on the invoice page before you send it again.",
-    "providerZeroVat": "The invoice has reverse charge or export (0% VAT), but Billy and Dinero add VAT from the product's VAT rate. Send the invoice from TimeTrack, or create it as a draft in your accounting system and check the VAT there before you send it.",
+    "providerVat": "The invoice has reverse charge, export (0% VAT) or a VAT rate other than 25%. The accounting system adds VAT from its own settings and would book the wrong amount. Send the invoice from TimeTrack, and enter it directly in your accounting system with the right VAT.",
     "sendReviewChanged": "The invoice changed after you confirmed it. Open the confirmation again."
   },
   "logbook": {
@@ -348,6 +360,8 @@
     "verifyFailed": "The domain could not be verified. Check that the DNS TXT record '_timetrack-verify.{domain}' contains the token: {token}"
   },
   "prepaid": {
+    "topUpExpired": "The prepaid package has expired. Change its expiry date before you add hours.",
+    "alreadyDeducted": "The time entry has already been deducted from a prepaid package.",
     "invalidHours": "Invalid number of hours for the prepaid deduction",
     "otherClient": "The prepaid package belongs to a different client than the time entry's client",
     "inactive": "Prepaid package is not active",
@@ -368,7 +382,8 @@
   "projects": {
     "hasBilledEntries": "The project has billed time entries and cannot be permanently deleted. Archive it instead.",
     "nameMismatch": "The project name does not match",
-    "noneFound": "No projects found"
+    "noneFound": "No projects found",
+    "hasJobData": "The project has materials, mileage, photos or timesheets, so it can only be archived."
   },
   "portal": {
     "invalidLink": "Invalid or expired link",
@@ -377,6 +392,7 @@
     "noProjectAccess": "No access to projects",
     "noTimeAccess": "No access to time entries",
     "noPrepaidAccess": "No access to prepaid packages",
+    "sessionExpired": "Your portal access has expired. Open the link from your provider again.",
     "tooManyRequests": "Too many requests. Try again later.",
     "prepaidInactive": "The prepaid package is not active. Contact your supplier.",
     "noAccess": "No access",
@@ -425,6 +441,7 @@
     "lastLoginMethodDelete": "You cannot delete your last sign-in method. Add a password or connect an OAuth account first.",
     "sessionNotFound": "Session not found",
     "cannotEndCurrent": "You cannot end your current session. Sign out instead.",
+    "confirmDisable2fa": "Two-step verification is still on. Turn it off under Security, where you confirm with your password.",
     "currentSessionNotFound": "Current session not found",
     "phoneIsOnlyMethod": "You cannot remove your phone number because it is your only sign-in method. Add another method first.",
     "deviceNotFound": "Device not found",
@@ -498,7 +515,7 @@
       "noSelfApprove": "You cannot approve your own absence",
       "rejectOnlyPending": "The request can only be rejected while it is pending",
       "typeHasPending": "An absence type with pending requests cannot be deleted. Reject or cancel them first.",
-      "managersOnlyForOthers": "Only managers and administrators can record absence for others",
+      "managersOnlyForOthers": "Only managers, HR and administrators can record absence for others",
       "endBeforeStart": "The end date cannot be before the start date",
       "endDateRequired": "An end date is required for {type}. Only sickness and leave can be recorded without an end date.",
       "overlapOther": "The employee already has absence in this period",
@@ -575,7 +592,7 @@
       "noActiveOrg": "No active organisation found",
       "noEmployeeProfile": "You have no employee profile in this organisation. Contact an administrator.",
       "twoFactorRequired": "The organisation requires two-factor authentication for managers and administrators. Turn on 2FA under Settings → Security and try again.",
-      "hrReadOnly": "The HR role can view but not approve or edit",
+      "hrReadOnly": "The HR role can view everything and register absence, but not approve or edit here",
       "managerRequired": "This action requires manager or administrator permissions",
       "viewRequiresRole": "This view requires manager, HR or administrator permissions",
       "ownersAdminsOnly": "Only owners and administrators have access to this feature",
@@ -595,6 +612,7 @@
     "overtime": {
       "ownEmployeesOnly": "You can only post for your own employees",
       "positiveHours": "Enter a positive number of hours",
+      "notOwn": "You cannot post to your own balance. Ask your manager or an administrator.",
       "notZero": "The entry cannot be 0 hours"
     },
     "payroll": {
@@ -814,5 +832,15 @@
     "urlRequired": "A local or OpenAI-compatible server needs a URL.",
     "noOrgModel": "The organisation has not picked its own AI model.",
     "keyRequired": "A new provider or address needs a new API key. The saved key is not sent to another server."
+  },
+  "jobs": {
+    "notFound": "The item does not exist, or you don't have access to it.",
+    "alreadyInvoiced": "The item has been invoiced and can't be changed. Remove it from the draft invoice first.",
+    "timesheetNotPending": "The timesheet has already been signed or voided.",
+    "projectNeedsClient": "The job needs a client before it can be invoiced.",
+    "nothingToInvoice": "There is nothing to invoice on this job yet.",
+    "invoiceConflict": "Some of the items were invoiced somewhere else at the same time. Try again.",
+    "timesheetLinkInvalid": "The timesheet link has expired or is invalid. Ask for a new link.",
+    "onAccountTooHigh": "The on-account amount is higher than what is left of the fixed price ({remaining} excl. VAT)."
   }
 }

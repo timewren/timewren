@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import { CampaignLink } from "@/components/marketing/CampaignLink";
 import { appLinkHref } from "@/lib/config";
 import type { seoTools } from "@/lib/marketing/seo-tools";
 import { mk } from "./mk";
@@ -15,6 +15,7 @@ export function seoCalculatorMetadata(tool: Tool): Metadata {
     description: tool.description,
     alternates: { canonical: `/${tool.slug}` },
     openGraph: {
+      images: ["/opengraph-image"],
       title: tool.metaTitle,
       description: tool.description,
       url: `/${tool.slug}`,
@@ -54,6 +55,7 @@ export function SeoCalculatorPage({ tool }: { tool: Tool }) {
       faqItems={tool.faq}
       relatedLinks={[
         tool.related,
+        ...("extraLinks" in tool ? tool.extraLinks : []),
         {
           href: "/vaerktoejer",
           title: "Alle gratis værktøjer",
@@ -73,9 +75,13 @@ export function SeoCalculatorPage({ tool }: { tool: Tool }) {
         </ToolUsageTracker>
         <p className={`${mk.fine} mt-4`}>
           Registrerer du de samme timer hver uge?{" "}
-          <Link href={appLinkHref("/register")} className={mk.link}>
+          <CampaignLink
+            data-signup-location="tool_text"
+            href={appLinkHref("/register")}
+            className={mk.link}
+          >
             Gem dine timer i TimeTrack
-          </Link>
+          </CampaignLink>
           .
         </p>
       </div>

@@ -1,10 +1,10 @@
 export interface CompetitorData {
   name: string;
-  logo?: string;
-  description: string;
-  pricing: Array<{ plan: string; price: number; period: string }>;
-  targetAudience: string;
-  weaknesses: string[];
+}
+
+export interface ComparisonSource {
+  label: string;
+  url: string;
 }
 
 export interface QuickComparisonRow {
@@ -52,7 +52,11 @@ export interface CompetitorComparisonPageProps {
   faq: FAQItem[];
   ctaText?: string;
   /** Hvornår og ud fra hvad sammenligningen er lavet, vist under hero. */
-  comparedAt?: string;
+  comparedAt: string;
+  /** Konkurrentens egne sider, som påstandene kan efterprøves på. */
+  sources: [ComparisonSource, ...ComparisonSource[]];
+  /** "Hvornår passer X bedre?": ærlige grunde til at vælge konkurrenten. */
+  betterFit: [string, ...string[]];
   /** Overskrift på prisafsnittet. Standard: "Spar penge med TimeTrack". */
   pricingTitle?: string;
   relatedComparisons?: Array<{ name: string; href: string }>;

@@ -4,6 +4,7 @@ import {
   cycleListPriceForSubscription,
   monthlyListPriceForSubscription,
 } from "@/lib/config";
+import { round2 } from "@/lib/math/round";
 import { STORE_PRICE_CURRENCY } from "@/lib/store-billing/products";
 
 /**
@@ -138,8 +139,4 @@ export function mrrByCurrency(
     },
     totalDkk: round2(totalDkk),
   };
-}
-
-function round2(n: number) {
-  return Math.round(n * 100) / 100;
 }

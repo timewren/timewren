@@ -4,7 +4,7 @@
   "languageDescription": "Wybierz preferowany język",
   "theme": "Motyw",
   "rounding": "Zaokrąglanie czasu",
-  "roundingDescription": "Zaokrąglanie wpływa tylko na wyświetlanie, raporty i fakturowanie. Rzeczywisty czas nigdy się nie zmienia.",
+  "roundingDescription": "Zaokrąglanie wpływa na wyświetlanie i raporty. Faktury używają go tylko u klientów z włączoną opcją „Używaj zaokrąglania na fakturach”. Rzeczywisty czas nigdy się nie zmienia.",
   "roundingEnabled": "Zaokrąglaj wpisy czasu",
   "roundingMinutes": "Zaokrąglaj do najbliższych",
   "roundingMethod": "Metoda zaokrąglania",

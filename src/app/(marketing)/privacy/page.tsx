@@ -4,6 +4,9 @@ import Link from "next/link";
 import { Footer } from "@/components/Footer";
 import { MarketingHero } from "@/components/marketing/MarketingHero";
 import { Navigation } from "@/components/Navigation";
+import { legalCopyT } from "@/i18n/legal-copy";
+import { legalPagesT } from "@/i18n/legal-text";
+import { type SubProcessor, subProcessors } from "@/lib/legal/sub-processors";
 
 export const metadata: Metadata = {
   title: "Privatlivspolitik",
@@ -13,13 +16,14 @@ export const metadata: Metadata = {
 };
 
 export default function PrivacyPage() {
+  const t = legalCopyT();
   return (
     <div className="min-h-screen bg-white">
       <Navigation />
 
       <MarketingHero
         title="Privatlivspolitik"
-        subtitle="Sidst opdateret: 1. oktober 2026"
+        subtitle="Sidst opdateret: 22. december 2026"
       />
 
       {/* Content Section */}
@@ -117,77 +121,16 @@ export default function PrivacyPage() {
           <h3 className="mb-3 mt-6 text-xl font-semibold text-slate-900">
             4.1 Kernetjenester (altid aktive)
           </h3>
-          <ul className="mt-4 space-y-3 text-slate-600">
-            <li>
-              <strong>Hosting:</strong> Hetzner. Databasen ligger i Nürnberg,
-              Tyskland, og filer og backup i Helsinki, Finland (begge EU).
-              Enkelte underleverandører, fx til mail og fejlrapporter, er
-              amerikanske; de står med land og grundlag på{" "}
-              <a href="/tillid" className="text-brand-600 hover:text-brand-700">
-                Tillid og data
-              </a>
-              .
-            </li>
-            <li>
-              <strong>Email:</strong> Resend (GDPR-compliant): transaktionelle
-              emails som password reset, fakturaer og notifikationer.
-            </li>
-            <li>
-              <strong>Betaling:</strong> Stripe (PCI DSS Level 1-certificeret):
-              behandler kortbetalinger. Vi modtager og gemmer aldrig dit fulde
-              kortnummer. Stripe har indgået EU Standard Contractual Clauses.
-            </li>
-            <li>
-              <strong>Fejlovervågning:</strong> Sentry (GDPR-compliant): vi
-              bruger Sentry til at opdage og løse tekniske fejl. Data kan
-              indeholde IP-adresse og browser-info, men ikke personligt
-              identificerbare forretningsdata.
-            </li>
-            <li>
-              <strong>Analytics:</strong> Umami Analytics (selvhostet): vi kører
-              vores egen instans af Umami. Ingen cookies, ingen persondata, og
-              alle data forbliver på vores egne servere i EU.
-            </li>
-          </ul>
+          <ProcessorList items={subProcessors("core")} />
+          <p className="mt-4 text-slate-600">
+            <strong>{legalPagesT()("privacy.errorMonitoringLabel")}</strong>{" "}
+            {legalPagesT()("privacy.errorMonitoring")}
+          </p>
 
           <h3 className="mb-3 mt-6 text-xl font-semibold text-slate-900">
             4.2 Valgfrie integrationer (kun aktive hvis du vælger dem)
           </h3>
-          <ul className="mt-4 space-y-3 text-slate-600">
-            <li>
-              <strong>AI-funktioner (OpenAI):</strong> Hvis du aktiverer
-              AI-funktioner (opgaveforslag, tidsestimering, kategorisering),
-              sendes relevante opgavetekster og tidsdata til OpenAIs API. Du kan
-              også bruge din egen API-nøgle (BYOK). Se sektion 4.3 for detaljer.
-            </li>
-            <li>
-              <strong>Google Calendar:</strong> Hvis du tilslutter din kalender,
-              henter vi kalenderbegivenheder fra de kalendere, du vælger. Som
-              standard får TimeTrack kun læseadgang. Du kan frakoble når som
-              helst. Se sektion 4.4 for detaljer.
-            </li>
-            <li>
-              <strong>Bogføring:</strong> Billy, Dinero og e-conomic: kun aktive
-              hvis du konfigurerer integrationen. Vi sender faktura- og
-              kundedata til den valgte udbyder.
-            </li>
-            <li>
-              <strong>SMS-login:</strong> MessageBird: kun hvis du vælger
-              telefon-login. Vi sender dit telefonnummer og en engangskode via
-              SMS.
-            </li>
-            <li>
-              <strong>OAuth-login:</strong> Google, GitHub eller Discord: kun
-              hvis du vælger at logge ind via disse udbydere. Vi modtager kun
-              dit navn og email fra udbyderen.
-            </li>
-            <li>
-              <strong>Notifikationer:</strong> Discord/Slack webhooks: kun
-              aktive hvis du konfigurerer dem. Webhook-URL&apos;er (også
-              organisationens Microsoft Teams-webhook) gemmes krypteret i
-              databasen (AES-256-GCM).
-            </li>
-          </ul>
+          <ProcessorList items={subProcessors("optional")} />
 
           <h3 className="mb-3 mt-6 text-xl font-semibold text-slate-900">
             4.3 AI-funktioner og databehandling
@@ -195,9 +138,8 @@ export default function PrivacyPage() {
           <div className="mt-4 rounded-2xl border border-amber-200 bg-amber-50 p-6">
             <p className="text-sm text-slate-700">
               <strong>Vigtigt om AI:</strong> TimeTrack tilbyder valgfrie
-              AI-funktioner drevet af OpenAI. Disse er{" "}
-              <strong>deaktiveret som standard</strong> og kræver dit aktive
-              valg.
+              AI-funktioner. De er <strong>deaktiveret som standard</strong> og
+              bruger den AI-udbyder, du selv vælger, fx OpenAI eller Anthropic.
             </p>
             <ul className="mt-3 space-y-2 text-sm text-slate-700">
               <li>
@@ -205,25 +147,25 @@ export default function PrivacyPage() {
                 prioritering og kategorisering.
               </li>
               <li>
-                Kun nødvendige data sendes (opgavetekster, tidsposteringer),
-                aldrig adgangskoder, betalingsinfo eller personlige beskeder.
+                Kun det, funktionen skal bruge, sendes til udbyderen, fx
+                opgavetekster, tidsposteringer, kalendertitler, programnavne og
+                vinduestitler fra din aktivitetsregistrering og navne på kunder
+                og projekter. Din adgangskode til TimeTrack og dine
+                betalingsoplysninger sendes aldrig.
               </li>
               <li>
-                Du kan bruge din egen OpenAI API-nøgle (BYOK), så data sendes
-                direkte til din egen OpenAI-konto.
+                Bruger du AI til at lave e-mails om til opgaver, sendes mailens
+                emne, indhold og afsender også. For at finde den rigtige kunde
+                kan kunders maildomæner og firmanavne blive sendt med.
               </li>
               <li>
-                OpenAI oplyser, at API-data ikke bruges til at træne deres
-                modeller. Se{" "}
-                <a
-                  href="https://openai.com/enterprise-privacy"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-brand-600 hover:text-brand-700"
-                >
-                  OpenAIs databehandlingspolitik
-                </a>
-                .
+                Data sendes med din egen API-nøgle og behandles under din aftale
+                med udbyderen. Tjek dér, hvor data behandles, og om de bruges
+                til at træne modeller.
+              </li>
+              <li>
+                Vi gemmer en log over AI-kald, bl.a. med e-mailens emne og
+                afsender og modellens svar.
               </li>
               <li>
                 Du kan deaktivere AI-funktioner når som helst under
@@ -273,8 +215,8 @@ export default function PrivacyPage() {
               databehandlere, der er nødvendige for at drive tjenesten (hosting
               hos Hetzner i EU). Har du selv aktiveret AI-funktioner, sendes
               titler og tidspunkter på endnu ikke registrerede begivenheder til
-              OpenAIs API for at foreslå projekter og tidsregistreringer til
-              dig. OpenAI bruger ikke API-data til at træne deres modeller.
+              den AI-udbyder, du har valgt, for at foreslå projekter og
+              tidsregistreringer til dig.
             </li>
             <li>
               <strong>Opbevaring og sletning:</strong> Begivenheder og
@@ -317,20 +259,16 @@ export default function PrivacyPage() {
           </div>
 
           <p className="mt-6 text-slate-600">
-            Vi sælger <strong>aldrig</strong> dine data til tredjeparter. Vi
-            bruger <strong>ikke</strong> Google Analytics, Facebook Pixel eller
-            andre tracking-værktøjer fra tredjepart.
+            {t.rich("privacy.noTracking", {
+              b: (chunks) => <strong>{chunks}</strong>,
+            })}
           </p>
 
           <h2 className="mb-4 mt-12 text-2xl font-bold text-slate-900">
             5. Hvor Længe Gemmer Vi Dine Data?
           </h2>
           <p className="text-slate-600">
-            Vi gemmer dine data så længe du har en aktiv konto hos os. Hvis du
-            sletter din konto, anonymiserer vi eller sletter dine
-            personoplysninger inden for 30 dage, medmindre vi er juridisk
-            forpligtet til at opbevare dem længere (f.eks. 5 års
-            opbevaringspligt for bogføringsdata jf. bogføringsloven).
+            {t("deletion.privacy")} {t("deletion.backup")} {t("deletion.own")}
           </p>
           <ul className="mt-4 space-y-2 text-slate-600">
             <li>
@@ -340,11 +278,14 @@ export default function PrivacyPage() {
               <strong>Betalingshændelser:</strong> 90 dage
             </li>
             <li>
-              <strong>Fejlrapporter (Sentry):</strong> 90 dage
+              <strong>{t("privacy.errorReports")}</strong> 90 dage
             </li>
             <li>
-              <strong>Bogføringsrelaterede data:</strong> Op til 5 år jf.
-              bogføringsloven
+              <strong>{t("deletion.aiLogLabel")}</strong> {t("deletion.aiLog")}
+            </li>
+            <li>
+              <strong>{t("deletion.bookkeepingLabel")}</strong>{" "}
+              {t("deletion.own")}
             </li>
           </ul>
 
@@ -407,8 +348,8 @@ export default function PrivacyPage() {
             <li>
               Adgangstokens, API-nøgler og adgangskoder til integrationer
               (Google Calendar, iCloud-kalender, Billy, Dinero, e-conomic,
-              TimeOps-import, IMAP-mail og din egen OpenAI-nøgle) gemmes
-              krypteret i databasen (AES-256-GCM)
+              TimeOps-import, IMAP-mail og din egen AI-nøgle) gemmes krypteret i
+              databasen (AES-256-GCM)
             </li>
             <li>Krypterede database backups</li>
             <li>Regelmæssige sikkerhedsopdateringer</li>
@@ -419,20 +360,21 @@ export default function PrivacyPage() {
             8. Cookies
           </h2>
           <p className="text-slate-600">
-            Vi bruger kun absolut nødvendige cookies til session management og
-            login. Vi bruger IKKE marketing cookies eller tracking cookies fra
-            tredjeparter. Læs mere i vores{" "}
-            <Link
-              href="/cookies"
-              className="text-brand-600 hover:text-brand-700"
-            >
-              Cookie Politik
-            </Link>
-            .
+            {t.rich("privacy.cookies", {
+              link: (chunks) => (
+                <Link
+                  href="/cookies"
+                  className="text-brand-600 hover:text-brand-700"
+                >
+                  {chunks}
+                </Link>
+              ),
+            })}
           </p>
           <p className="mt-4 text-slate-600">
-            Vores analytics (Umami) er cookieløs og respekterer Do Not Track
-            (DNT) browser-indstillinger.
+            Vores analytics (Umami) er cookieløs, gemmer ingen persondata og
+            indlæses uden samtykke. Den respekterer Do Not Track (DNT) og Global
+            Privacy Control.
           </p>
 
           <h2 className="mb-4 mt-12 text-2xl font-bold text-slate-900">
@@ -470,5 +412,22 @@ export default function PrivacyPage() {
 
       <Footer />
     </div>
+  );
+}
+
+function ProcessorList({ items }: { items: SubProcessor[] }) {
+  const t = legalCopyT();
+  return (
+    <ul className="mt-4 space-y-3 text-slate-600">
+      {items.map((p) => (
+        <li key={p.id}>
+          <strong>{p.name}:</strong> {p.purpose}{" "}
+          {t("privacy.processorTerms", {
+            location: p.location,
+            basis: p.basis,
+          })}
+        </li>
+      ))}
+    </ul>
   );
 }

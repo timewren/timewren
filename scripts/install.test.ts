@@ -56,24 +56,45 @@ function which(name: string): string | null {
   return r.status === 0 ? r.stdout.trim() : null;
 }
 
-type Fake = { compose?: string; health?: string; daemon?: boolean };
+type Fake = {
+  compose?: string;
+  /** App status. Several words are the answers to one check after the other. */
+  health?: string;
+  daemon?: boolean;
+  /** Name of a database volume that already exists. */
+  volume?: string;
+  /** `docker compose pull` fails, as for an unknown image tag. */
+  pullFails?: boolean;
+};
 
 function installFakeDocker({
   compose = "2.40.0",
   health = "healthy",
   daemon = true,
+  volume = "",
+  pullFails = false,
 }: Fake = {}) {
   const script = `#!/bin/sh
 echo "$@" >> "${log}"
 case "$1" in
   --version) echo "Docker version 99" ;;
   info) ${daemon ? "exit 0" : "echo 'permission denied' >&2; exit 1"} ;;
-  inspect) echo "${health}" ;;
+  inspect)
+    # Only the app misbehaves; the database is always healthy.
+    case "$*" in *db-container) echo healthy; exit ;; esac
+    echo x >> "${log}.checks"
+    set -- ${health}
+    n=$(grep -c x "${log}.checks")
+    while [ "$n" -gt 1 ] && [ $# -gt 1 ]; do shift; n=$((n - 1)); done
+    echo "$1" ;;
+  volume) [ -n "${volume}" ] && [ "$3" = "${volume}" ] || exit 1 ;;
+  ps) echo "/srv/first" ;;
   compose)
     case "$2" in
       version) echo "${compose}" ;;
-      ps) echo "fakecontainer" ;;
-      up|logs) exit 0 ;;
+      ps) echo "$4-container" ;;
+      pull) ${pullFails ? "echo 'manifest unknown' >&2; exit 1" : "exit 0"} ;;
+      build|up|logs) exit 0 ;;
     esac ;;
 esac
 `;
@@ -89,18 +110,19 @@ const INSTALL_ENV_KEYS = [
   "TIMEWREN_VERSION",
   "CADDY_DOMAIN",
   "TIMEWREN_INSTALL_DIR",
+  "COMPOSE_PROJECT_NAME",
 ];
 
-function scriptEnv(): NodeJS.ProcessEnv {
+function scriptEnv(extra: Record<string, string> = {}): NodeJS.ProcessEnv {
   const env: NodeJS.ProcessEnv = { ...process.env, PATH: bin, HOME: dir };
   for (const key of INSTALL_ENV_KEYS) delete env[key];
-  return env;
+  return { ...env, ...extra };
 }
 
-function run(args: string[] = []) {
+function run(args: string[] = [], extra: Record<string, string> = {}) {
   return spawnSync("bash", [join(dir, "scripts/install.sh"), ...args], {
     cwd: dir,
-    env: scriptEnv(),
+    env: scriptEnv(extra),
     encoding: "utf8",
     // Under CI load one run has taken over 30 s; the script itself only
     // waits on the fake docker, so a kill here is load, not a failure.
@@ -119,7 +141,7 @@ case "$2" in
 esac
 case "$2" in
   */.env.example) cp "${join(REPO, ".env.example")}" "$4" ;;
-  */docker-compose.yml) echo 'name: standalone' > "$4" ;;
+  */docker-compose.yml) echo 'name: timetrack' > "$4" ;;
   */docker-compose.caddy.yml) echo 'services: {}' > "$4" ;;
 esac
 `,
@@ -178,7 +200,8 @@ describe("scripts/install.sh", () => {
       expect(run().status).toBe(0);
     }
     const calls = readFileSync(log, "utf8");
-    expect(calls.match(/compose up -d --build/g)).toHaveLength(2);
+    expect(calls.match(/compose build/g)).toHaveLength(2);
+    expect(calls.match(/compose up -d$/gm)).toHaveLength(2);
     expect(calls).not.toContain("compose pull");
   }, 200_000);
 
@@ -187,11 +210,52 @@ describe("scripts/install.sh", () => {
     const result = pipeInstall();
     expect(result.stderr).toBe("");
     expect(result.status).toBe(0);
-    expect(envValue("TIMEWREN_VERSION")).toBe("v1.2.3");
+    expect(envValue("TIMEWREN_VERSION")).toBe("1.2.3");
     const downloads = readFileSync(join(dir, "downloads.log"), "utf8");
     expect(downloads).toContain("/v1.2.3/docker-compose.yml");
     expect(downloads).toContain("/v1.2.3/.env.example");
-    expect(readFileSync(log, "utf8")).not.toContain("--build");
+    expect(readFileSync(log, "utf8")).not.toContain("compose build");
+  });
+
+  // Git tags have a "v" (v1.2.3), image tags do not (1.2.3).
+  it.each([
+    ["1.2.3", "v1.2.3", "1.2.3"],
+    ["v1.2.3", "v1.2.3", "1.2.3"],
+    ["v1.3.0-rc.1", "v1.3.0-rc.1", "1.3.0-rc.1"],
+    ["main", "main", "main"],
+  ])(
+    "maps --version %s to Git ref %s and image tag %s",
+    (version, ref, tag) => {
+      fakeDownloads();
+      expect(pipeInstall(["--version", version, "--no-start"]).status).toBe(0);
+      expect(envValue("TIMEWREN_VERSION")).toBe(tag);
+      const downloads = readFileSync(join(dir, "downloads.log"), "utf8");
+      expect(downloads).toContain(`/timewren/${ref}/docker-compose.yml`);
+      expect(downloads).toContain(`/timewren/${ref}/.env.example`);
+    },
+  );
+
+  it("reads the version back from .env and .timewren-release in both forms", () => {
+    fakeDownloads();
+    writeFileSync(join(dir, ".timewren-release"), "v2.0.1\n");
+    expect(pipeInstall(["--no-start"]).status).toBe(0);
+    expect(envValue("TIMEWREN_VERSION")).toBe("2.0.1");
+    rmSync(join(dir, ".timewren-release"));
+    // Second run: only .env knows the version.
+    expect(pipeInstall(["--no-start"]).status).toBe(0);
+    const downloads = readFileSync(join(dir, "downloads.log"), "utf8");
+    expect(downloads.match(/\/v2\.0\.1\/docker-compose\.yml/g)).toHaveLength(2);
+  });
+
+  it("explains a v-prefixed TIMEWREN_VERSION without editing .env", () => {
+    installFakeDocker({ pullFails: true });
+    const own =
+      "POSTGRES_PASSWORD=a\nBETTER_AUTH_SECRET=b\nENCRYPTION_KEY=c\nCRON_SECRET=d\nTIMEWREN_VERSION=v1.2.3\n";
+    writeFileSync(join(dir, ".env"), own);
+    const r = run();
+    expect(r.status).not.toBe(0);
+    expect(r.stderr).toContain("TIMEWREN_VERSION=1.2.3");
+    expect(readFileSync(join(dir, ".env"), "utf8")).toBe(own);
   });
 
   it("downloads an explicit release and optional Caddy overlay with no prompts", () => {
@@ -372,11 +436,21 @@ describe("scripts/install.sh", () => {
 
   it("reports unhealthy without dumping potentially sensitive app logs", () => {
     installFakeDocker({ health: "unhealthy" });
-    const r = run();
+    const r = run(["--timeout", "0"]);
     expect(r.status).not.toBe(0);
     expect(r.stderr).toContain("unhealthy");
     expect(r.stderr).toContain("docker compose logs");
     expect(readFileSync(log, "utf8")).not.toContain("compose logs");
+  });
+
+  it("keeps waiting while a running container is unhealthy", () => {
+    // Docker reports this when the first start outlasts the health check's own limit.
+    rmSync(join(bin, "sleep"));
+    writeFileSync(join(bin, "sleep"), "#!/bin/sh\n", { mode: 0o755 });
+    installFakeDocker({ health: "starting unhealthy unhealthy healthy" });
+    const r = run();
+    expect(r.stderr).toBe("");
+    expect(r.status).toBe(0);
   });
 
   it("times out when the app never becomes healthy", () => {
@@ -384,5 +458,41 @@ describe("scripts/install.sh", () => {
     const r = run(["--timeout", "0"]);
     expect(r.status).not.toBe(0);
     expect(r.stderr).toContain("Timed out");
+  });
+
+  it("stops before writing .env when another instance owns the database volume", () => {
+    installFakeDocker({ volume: "t_db-data" });
+    const r = run();
+    expect(r.status).not.toBe(0);
+    expect(r.stderr).toContain("t_db-data");
+    expect(r.stderr).toContain("/srv/first");
+    expect(r.stderr).toContain("COMPOSE_PROJECT_NAME");
+    expect(existsSync(join(dir, ".env"))).toBe(false);
+    expect(readFileSync(log, "utf8")).not.toMatch(/compose (up|pull)/);
+  });
+
+  it("restarts its own instance although the volume exists", () => {
+    expect(run().status).toBe(0);
+    installFakeDocker({ volume: "t_db-data" });
+    expect(run().status).toBe(0);
+  });
+
+  it("installs next to another instance with COMPOSE_PROJECT_NAME and remembers it", () => {
+    installFakeDocker({ volume: "t_db-data" });
+    const r = run(["--port", "3001"], { COMPOSE_PROJECT_NAME: "second" });
+    expect(r.stderr).toBe("");
+    expect(r.status).toBe(0);
+    expect(envValue("COMPOSE_PROJECT_NAME")).toBe("second");
+  });
+
+  it("waits with its own timer before starting services that depend on the app", () => {
+    installFakeDocker({ health: "starting" });
+    const r = run(["--timeout", "0"]);
+    expect(r.status).not.toBe(0);
+    expect(r.stderr).toContain("docker compose logs");
+    const calls = readFileSync(log, "utf8");
+    expect(calls).toMatch(/^compose up -d app$/m);
+    // A plain "up -d" blocks until the app is healthy, whatever --timeout says.
+    expect(calls).not.toMatch(/^compose up -d$/m);
   });
 });

@@ -39,11 +39,11 @@ export function OutlookCalendarSection() {
   const needsReconnect = !!status?.needsReconnect;
 
   const invalidateAll = () => {
-    utils.calendar.outlookStatus.invalidate();
-    utils.calendar.getConnectionStatus.invalidate();
-    utils.calendar.getEvents.invalidate();
-    utils.calendar.getAutoTrackSuggestions.invalidate();
-    utils.calendar.getAutoTrackSettings.invalidate();
+    void utils.calendar.outlookStatus.invalidate();
+    void utils.calendar.getConnectionStatus.invalidate();
+    void utils.calendar.getEvents.invalidate();
+    void utils.calendar.getAutoTrackSuggestions.invalidate();
+    void utils.calendar.getAutoTrackSettings.invalidate();
   };
 
   const syncMutation = trpc.calendar.sync.useMutation({

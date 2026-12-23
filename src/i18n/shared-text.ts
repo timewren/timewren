@@ -1,28 +1,11 @@
 import { createTranslator } from "next-intl";
+import { textMessages } from "#i18n/text-catalogs";
 import { brandize } from "./brandize";
-import { type Catalogs, catalogMessages } from "./catalog-messages";
-import enterpriseReports from "./catalogs/enterpriseReports";
-import sharedExport from "./catalogs/sharedExport";
-import sharedFormat from "./catalogs/sharedFormat";
-import sharedLabels from "./catalogs/sharedLabels";
-import sharedReports from "./catalogs/sharedReports";
 import { isLocale, type Locale } from "./config";
 import { currentSyncLocale, type TextValues } from "./sync-text";
+import type { TextNamespace } from "./text-catalogs/types";
 
-export type SharedNamespace =
-  | "enterpriseReports"
-  | "sharedExport"
-  | "sharedFormat"
-  | "sharedLabels"
-  | "sharedReports";
-
-const SHARED_CATALOGS: Record<SharedNamespace, Catalogs> = {
-  enterpriseReports,
-  sharedExport,
-  sharedFormat,
-  sharedLabels,
-  sharedReports,
-};
+export type SharedNamespace = Exclude<TextNamespace, "serverSync">;
 
 /**
  * Synkron oversættelse fra de små `shared*`-navneområder (delte hjælpere i lib/ som
@@ -41,14 +24,10 @@ export function sharedT(
     messages: Record<string, unknown>;
     namespace: string;
   }) => (key: string, values?: TextValues) => string;
-  const messages = catalogMessages(
-    namespace,
-    SHARED_CATALOGS[namespace],
-    resolved,
-  );
+  const texts = textMessages(namespace, resolved);
   return create({
-    locale: resolved,
-    messages: { [namespace]: brandize(messages) },
+    locale: texts.locale,
+    messages: { [namespace]: brandize(texts.messages) },
     namespace,
   })(key, values);
 }

@@ -104,6 +104,62 @@ describe.each(Object.entries(INIT_FILES))("Sentry.init i %s", (r, load) => {
     const integrations = (options.integrations ?? []) as { name?: string }[];
     expect(integrations.map((i) => i.name)).not.toContain("Replay");
   });
+
+  // Fejlspor renser ikke fri tekst i URL'er (?q=, Referer) eller tokens i
+  // stien, så hver runtime klipper dem selv før afsendelse.
+  it("klipper query-strenge og tokens i beforeSend og beforeBreadcrumb", async () => {
+    const options = await initOptions();
+    const send = options.beforeSend as (e: unknown, h: object) => unknown;
+    const crumb = options.beforeBreadcrumb as (b: unknown) => unknown;
+    const token = "test-token-000000000000000000000";
+    const sent = send(
+      {
+        request: {
+          url: `https://timetrack.dk/portal/t/${token}?q=Hansens%20VVS`,
+          query_string: "q=Hansens%20VVS",
+          headers: {
+            host: "timetrack.dk",
+            Referer: "https://timetrack.dk/dashboard/clients?search=Hansen",
+          },
+        },
+        exception: {
+          values: [
+            {
+              type: "Error",
+              value:
+                "Failed query: select 1 from tasks where user_id = $1\nparams: user-abc",
+            },
+          ],
+        },
+      },
+      {},
+    );
+    const text = JSON.stringify(sent);
+    expect(text).not.toContain(token);
+    expect(text).not.toContain("Hansen");
+    expect(text).not.toContain("user-abc");
+    expect(text).toContain("/portal/t/[Filtered]");
+    expect(
+      JSON.stringify(
+        crumb({
+          category: "navigation",
+          data: { from: `/r/${token}`, to: "/dashboard?search=Hansen" },
+        }),
+      ),
+    ).not.toMatch(/Hansen|test-token/);
+  });
+
+  // Servermodulerne logger rå fejl til konsollen (Grafana); de linjer må ikke
+  // følge med en fejlrapport. Browseren beholder sine.
+  it.runIf(r !== "browser")("sender ikke konsol-linjer med", async () => {
+    const options = await initOptions();
+    const crumb = options.beforeBreadcrumb as (b: unknown) => unknown;
+
+    expect(
+      crumb({ category: "console", message: "fejl for jens@hansen.invalid" }),
+    ).toBeNull();
+    expect(crumb({ category: "http" })).toEqual({ category: "http" });
+  });
 });
 
 it("reloads stale chunks once across global handlers and drops repeated SDK events", async () => {

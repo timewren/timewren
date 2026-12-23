@@ -15,6 +15,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { useId, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/Button";
+import { DialogPanel } from "@/components/ui/DialogPanel";
 import { toIntlLocale } from "@/i18n/format-locale";
 import { dkkCurrencyFormatter } from "@/lib/format";
 import { formatInvoiceNumber } from "@/lib/invoices/draft-number";
@@ -53,8 +54,11 @@ export function GenerateFromTimeEntriesModal({
   const [dueDate, setDueDate] = useState("");
   const [profileRejected, setProfileRejected] = useState(false);
 
+  // Modalen er altid monteret på fakturasiden; hent først, når den åbnes.
   const { data: uninvoicedSummary, isLoading } =
-    trpc.invoices.getUninvoicedSummary.useQuery();
+    trpc.invoices.getUninvoicedSummary.useQuery(undefined, {
+      enabled: isOpen,
+    });
 
   const generateMutation = trpc.invoices.generateFromTimeEntries.useMutation({
     onSuccess: (result) => {
@@ -100,17 +104,29 @@ export function GenerateFromTimeEntriesModal({
   const formatCurrency = (amount: number) =>
     dkkCurrencyFormatter.format(amount);
 
+  // Fakturaen oprettes stadig, selv om dialogen lukkes, så den bliver stående.
+  const close = () => {
+    if (!generateMutation.isPending) onClose();
+  };
+
   if (!isOpen) return null;
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
-      <div className="relative max-h-[90vh] w-full max-w-2xl overflow-hidden rounded-xl border border-gray-200/80 dark:border-gray-800 bg-white dark:bg-gray-900 shadow-xl">
+      <DialogPanel
+        labelledBy={`${fid}-title`}
+        onClose={close}
+        className="relative max-h-[90vh] w-full max-w-2xl overflow-hidden rounded-xl border border-gray-200/80 dark:border-gray-800 bg-white dark:bg-gray-900 shadow-xl"
+      >
         {/* Header */}
         <div className="flex items-center justify-between border-b border-gray-200 px-6 py-4 dark:border-gray-700">
           <div className="flex items-center gap-3">
             <FileText className="h-6 w-6 text-brand-500 dark:text-brand-400" />
             <div>
-              <h2 className="text-sm font-semibold text-gray-900 dark:text-gray-100">
+              <h2
+                id={`${fid}-title`}
+                className="text-sm font-semibold text-gray-900 dark:text-gray-100"
+              >
                 {t("generate.title")}
               </h2>
               <p className="text-sm text-gray-500 dark:text-gray-400">
@@ -120,7 +136,9 @@ export function GenerateFromTimeEntriesModal({
           </div>
           <button
             type="button"
-            onClick={onClose}
+            onClick={close}
+            disabled={generateMutation.isPending}
+            aria-label={tc("close")}
             className="rounded p-1 hover:bg-gray-100 dark:hover:bg-gray-700"
           >
             <X className="h-5 w-5 text-gray-500" />
@@ -256,6 +274,15 @@ export function GenerateFromTimeEntriesModal({
                     <p className="text-lg font-semibold text-brand-900 dark:text-brand-100">
                       {displayHours(selectedClient?.totalHours ?? 0)}
                     </p>
+                    {selectedClient &&
+                      selectedClient.registeredHours !==
+                        selectedClient.totalHours && (
+                        <p className="mt-0.5 text-xs text-brand-700 dark:text-brand-300">
+                          {t("generate.roundedFrom", {
+                            hours: displayHours(selectedClient.registeredHours),
+                          })}
+                        </p>
+                      )}
                   </div>
                   <div>
                     <p className="text-xs text-brand-700 dark:text-brand-300">
@@ -317,7 +344,11 @@ export function GenerateFromTimeEntriesModal({
 
         {/* Footer */}
         <div className="flex items-center justify-end gap-3 border-t border-gray-200 px-6 py-4 dark:border-gray-700">
-          <Button variant="ghost" onClick={onClose}>
+          <Button
+            variant="ghost"
+            onClick={close}
+            disabled={generateMutation.isPending}
+          >
             {tc("cancel")}
           </Button>
 
@@ -341,7 +372,7 @@ export function GenerateFromTimeEntriesModal({
             </Button>
           )}
         </div>
-      </div>
+      </DialogPanel>
     </div>
   );
 }

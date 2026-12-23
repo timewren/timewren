@@ -87,6 +87,10 @@
     "retry": "Try again",
     "loading": "Loading..."
   },
+  "loadFailed": {
+    "title": "This page could not be loaded",
+    "notDeleted": "This does not mean anything has been deleted."
+  },
   "empty": {
     "clients": {
       "title": "No clients yet",
@@ -172,7 +176,11 @@
     "none": "No clients found",
     "frequent": "Frequently used",
     "all": "All clients",
-    "entryCount": "{count} entries"
+    "entryCount": "{count} entries",
+    "create": "Create the client “{name}”",
+    "createFailed": "The client could not be created",
+    "created": "The client “{name}” was created",
+    "fieldValue": "Client: {value}"
   },
   "project": {
     "placeholder": "Select project",
@@ -182,7 +190,8 @@
     "recent": "Recently used",
     "empty": "No projects found",
     "noClient": "No client",
-    "unknownClient": "Unknown client"
+    "unknownClient": "Unknown client",
+    "fieldValue": "Project: {value}"
   },
   "task": {
     "placeholder": "Select task",
@@ -194,6 +203,8 @@
     "other": "Other",
     "noMatch": "No tasks found",
     "noActive": "No active tasks",
-    "showMoreBacklog": "Show {count} more backlog tasks"
-  }
+    "showMoreBacklog": "Show {count} more backlog tasks",
+    "fieldValue": "Task: {value}"
+  },
+  "clearSearch": "Clear search"
 }

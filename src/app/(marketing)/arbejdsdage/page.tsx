@@ -22,6 +22,7 @@ export const metadata: Metadata = {
   alternates: { canonical: "/arbejdsdage" },
   robots: { index: true, follow: true },
   openGraph: {
+    images: ["/opengraph-image"],
     title: TITLE,
     description: DESCRIPTION,
     url: "/arbejdsdage",

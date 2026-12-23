@@ -158,7 +158,11 @@
     "dashboardPreferences": "Indstillinger for dashboardet",
     "onboardingProgress": "Kom godt i gang-forløb",
     "organizationAiSettings": "AI-udbyder og samtykke",
-    "timeSuggestionDecisions": "Beslutninger om tidsforslag"
+    "timeSuggestionDecisions": "Beslutninger om tidsforslag",
+    "projectExpenses": "Materialer og udlæg på sager",
+    "mileageEntries": "Kørsel",
+    "projectFiles": "Billeder og bilag på sager",
+    "jobTimesheets": "Timesedler med kundens kvittering"
   },
   "userTables": {
     "users": "Din profil og dine indstillinger",
@@ -219,7 +223,11 @@
     "desktopDevices": "Dine desktop-enheder",
     "desktopLicenses": "Din licens til desktop-appen",
     "desktopLicenseDevices": "Enheder på din desktop-licens",
-    "timeSuggestionDecisions": "Dine beslutninger om tidsforslag"
+    "timeSuggestionDecisions": "Dine beslutninger om tidsforslag",
+    "projectExpenses": "Dine materialer og udlæg",
+    "mileageEntries": "Din kørsel",
+    "projectFiles": "Dine billeder og bilag",
+    "jobTimesheets": "Dine timesedler med kundens kvittering"
   },
   "userRefTables": {
     "tasks": "Reference: titler på opgaver, dine rækker peger på",
@@ -277,6 +285,8 @@
     "helpFeedback": "Vurderinger af TimeTracks hjælpetekster.",
     "productEvents": "TimeTracks egen produktstatistik.",
     "stabilityFindings": "TimeTracks egen driftsovervågning.",
+    "timerSyncSeen": "Kortlivet optælling af synk mellem enheder. Slettes senest 10 minutter efter timerstart.",
+    "timerSyncLatency": "TimeTracks måling af synk mellem enheder. Kun samlede tal pr. døgn, ingen data om dig eller dine kunder.",
     "churnPlaybookRuns": "TimeTracks egne opfølgningsmails.",
     "adminUserNotes": "TimeTracks interne supportnoter.",
     "adminActivityLogs": "TimeTracks interne administrationslog.",
@@ -293,6 +303,7 @@
     "desktopWaitlist": "Venteliste til desktop-appen.",
     "desktopAnalytics": "TimeTracks egen statistik for desktop-appen.",
     "cronJobLogs": "TimeTracks driftslog for planlagte job.",
+    "aiUsageDaily": "Anonyme dagstal for AI-brug uden bruger eller organisation.",
     "emailEvents": "TimeTracks leveringshændelser fra mailudbyderen.",
     "emailForwardingRules": "TimeTracks egen mailvideresendelse.",
     "emailForwardingLogs": "TimeTracks egen mailvideresendelse.",

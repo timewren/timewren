@@ -2,14 +2,16 @@
 // en bruger ser og afbryder kun sine egne forbindelser, uanset plan, så en
 // forbindelse altid kan tilbagekaldes.
 import { TRPCError } from "@trpc/server";
-import { and, eq, inArray, isNull, max } from "drizzle-orm";
+import { and, desc, eq, gt, inArray, isNull, max, sql } from "drizzle-orm";
 import { z } from "zod";
 import { tr } from "@/i18n/server-text";
+import { MCP_ACTION } from "@/lib/api/mcp-action-name";
 import {
   oauthAccessTokens,
   oauthClients,
   oauthConsents,
   oauthRefreshTokens,
+  orgAuditLogs,
   organizations,
 } from "@/lib/db/schema";
 import { logOrgAudit } from "@/lib/org-audit";
@@ -72,6 +74,39 @@ export const connectedAppsRouter = router({
           (b.lastUsedAt ?? b.createdAt ?? new Date(0)).getTime() -
           (a.lastUsedAt ?? a.createdAt ?? new Date(0)).getTime(),
       );
+  }),
+
+  /**
+   * Hvad brugerens AI-apps og API-nøgler har ændret via MCP de seneste 30 dage
+   * i den aktive organisation, samlet pr. app, handling og dansk dag:
+   * "ChatGPT oprettede 3 tidsposter".
+   */
+  activity: protectedProcedure.query(async ({ ctx }) => {
+    if (!ctx.orgId) return [];
+    const appName = sql<string | null>`${orgAuditLogs.metadata}->>'appName'`;
+    const tool = sql<string>`${orgAuditLogs.metadata}->>'tool'`;
+    // created_at er UTC uden zone
+    const day = sql<string>`to_char(${orgAuditLogs.createdAt} at time zone 'UTC' at time zone 'Europe/Copenhagen', 'YYYY-MM-DD')`;
+    const latest = max(orgAuditLogs.createdAt);
+    return ctx.db
+      .select({
+        appName,
+        tool,
+        day,
+        count: sql<number>`sum((${orgAuditLogs.metadata}->>'count')::int)::int`,
+      })
+      .from(orgAuditLogs)
+      .where(
+        and(
+          eq(orgAuditLogs.organizationId, ctx.orgId),
+          eq(orgAuditLogs.actorId, ctx.session.user.id),
+          eq(orgAuditLogs.action, MCP_ACTION),
+          gt(orgAuditLogs.createdAt, new Date(Date.now() - 30 * 86_400_000)),
+        ),
+      )
+      .groupBy(appName, tool, day)
+      .orderBy(desc(latest))
+      .limit(30);
   }),
 
   /**

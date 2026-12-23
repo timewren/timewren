@@ -1,9 +1,10 @@
 import { BarChart3, Brain, Clock } from "lucide-react";
 import type { Metadata } from "next";
-import Link from "next/link";
+import { CampaignLink } from "@/components/marketing/CampaignLink";
 import { PomodoroTimer } from "@/components/marketing/PomodoroTimer";
 import { SEOPageLayout } from "@/components/marketing/SEOPageLayout";
 import { ToolUsageTracker } from "@/components/marketing/ToolUsageTracker";
+import { appLinkHref } from "@/lib/config";
 
 export const metadata: Metadata = {
   title: "Pomodoro-timer: gratis pomodoro teknik timer",
@@ -11,6 +12,7 @@ export const metadata: Metadata = {
     "Gratis pomodoro-timer med 25 min arbejde og 5 min pause. Justerbar varighed, visuel progress-ring, lydnotifikation og session-tæller.",
   alternates: { canonical: "/pomodoro-timer" },
   openGraph: {
+    images: ["/opengraph-image"],
     title: "Pomodoro-timer: gratis pomodoro teknik timer | TimeTrack",
     description:
       "Arbejd fokuseret med pomodoro-teknikken. 25 min arbejde, 5 min pause. Gratis og uden login.",
@@ -105,9 +107,13 @@ export default function PomodoroTimerPage() {
       answer: (
         <p>
           Denne pomodoro-timer er et gratis standalone-værktøj.{" "}
-          <Link className="underline" href="/register">
+          <CampaignLink
+            data-signup-location="tool_text"
+            className="underline"
+            href={appLinkHref("/register")}
+          >
             TimeTrack
-          </Link>{" "}
+          </CampaignLink>{" "}
           har en indbygget pomodoro-timer der gemmer dine sessioner pr. kunde og
           projekt, klar til fakturering.
         </p>

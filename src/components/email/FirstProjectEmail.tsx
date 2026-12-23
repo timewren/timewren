@@ -13,6 +13,8 @@ import {
 } from "./PersonalEmailLayout";
 
 interface FirstProjectEmailProps {
+  /** Synligt afmeldingslink; sættes sammen med List-Unsubscribe-headeren. */
+  unsubscribeUrl?: string;
   userName: string;
   projectName: string;
   clientName: string;
@@ -23,6 +25,7 @@ interface FirstProjectEmailProps {
 }
 
 export function FirstProjectEmail({
+  unsubscribeUrl,
   mailBrand,
   userName,
   projectName,
@@ -34,6 +37,7 @@ export function FirstProjectEmail({
   const t = mailT("emailsDrip", locale, mailBrand?.key);
   return (
     <PersonalEmailLayout
+      unsubscribeUrl={unsubscribeUrl}
       mailBrand={mailBrand}
       locale={locale}
       preview={t("firstProject.preview", { project: projectName })}

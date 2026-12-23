@@ -165,7 +165,7 @@
       "items": {
         "0": {
           "question": "Hvordan oppretter jeg en faktura?",
-          "answer": "Gå til «Fakturaer» og klikk på «Ny faktura». Velg en kunde og en periode for tidsoppføringene, så samler systemet automatisk alle ufakturerte timer. Se gjennom linjene, legg til eventuelle merknader og lagre."
+          "answer": "Gå til «Fakturaer» og klikk på «Ny faktura». Velg en kunde og tidsoppføringene som skal med. Beløpet regnes ut fra de valgte oppføringene. Legg til eventuelle merknader og lagre."
         },
         "1": {
           "question": "Hva er forskjellen på «Utkast», «Sendt» og «Betalt»?",
@@ -177,7 +177,7 @@
         },
         "3": {
           "question": "Kan jeg lage en faktura ut fra tidsoppføringer?",
-          "answer": "Ja, klikk på knappen «Fra tidsoppføringer» når du oppretter en ny faktura. Velg en kunde og en periode, så samler systemet alle ufakturerte tidsoppføringer som fakturalinjer."
+          "answer": "Ja, klikk på knappen «Fra tidsoppføringer» under «Fakturaer». Velg en kunde, så samler systemet alle ufakturerte tidsoppføringer som fakturalinjer."
         },
         "4": {
           "question": "Hva viser fakturaoversikten?",

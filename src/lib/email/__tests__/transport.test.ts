@@ -262,3 +262,36 @@ describe("sendMail til testadresser", () => {
     expect(withoutUndeliverable(payload)).toBe(payload);
   });
 });
+
+describe("tekstversion", () => {
+  const smtp = {
+    SMTP_HOST: "smtp.example.com",
+  } as unknown as NodeJS.ProcessEnv;
+
+  beforeEach(() => {
+    resetMailTransportForTests();
+    sendMailMock.mockReset();
+    sendMailMock.mockResolvedValue({ messageId: "1" });
+  });
+
+  it("laver den af HTML'en, når afsenderen ikke giver en, også til SMTP", async () => {
+    const { text: _text, ...htmlOnly } = payload;
+    await sendMail(
+      {
+        ...htmlOnly,
+        html: '<h1>Log ind</h1><p>Din kode er 123456.</p><a href="https://example.com/login?token=abc">Log ind</a>',
+      },
+      undefined,
+      smtp,
+    );
+    const { text } = sendMailMock.mock.calls[0][0];
+    expect(text).toContain("Din kode er 123456.");
+    expect(text).toContain("https://example.com/login?token=abc");
+    expect(text).not.toContain("<");
+  });
+
+  it("beholder afsenderens egen", async () => {
+    await sendMail(payload, undefined, smtp);
+    expect(sendMailMock.mock.calls[0][0].text).toBe("Hej");
+  });
+});

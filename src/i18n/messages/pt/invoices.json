@@ -193,7 +193,7 @@
     "entryMeta": "{date} • {hours} horas",
     "amountKr": "{amount} DKK",
     "selectedOf": "Selecionados ({selected} de {total})",
-    "totalAmount": "Montante total",
+    "totalAmount": "Total por faturar",
     "creating": "A criar…",
     "create": "Criar fatura"
   },

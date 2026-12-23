@@ -185,13 +185,16 @@ else
 fi
 codesign --verify --strict --verbose=1 "$app"
 
-# Signaturen skal have sandkassen og ingen Apple Events eller undtagelser.
+# Signaturen skal have sandkassen og ingen Apple Events, undtagelser eller fast
+# adgang til Overførsler (App Review 2.4.5(i): filer kun via dialogerne).
 codesign -d --entitlements - --xml "$app" 2>/dev/null > "$stage/signed.plist"
 plutil -lint "$stage/signed.plist" >/dev/null
 [[ "$(pb "Print :com.apple.security.app-sandbox" "$stage/signed.plist" 2>/dev/null || true)" == true ]] \
   || { echo "Signaturen mangler com.apple.security.app-sandbox" >&2; exit 1; }
-if grep -q -E 'automation\.apple-events|temporary-exception' "$stage/signed.plist"; then
-  echo "Signaturen har Apple Events eller en temporary exception" >&2
+[[ "$(pb "Print :com.apple.security.files.user-selected.read-write" "$stage/signed.plist" 2>/dev/null || true)" == true ]] \
+  || { echo "Signaturen mangler com.apple.security.files.user-selected.read-write" >&2; exit 1; }
+if grep -q -E 'automation\.apple-events|temporary-exception|files\.downloads' "$stage/signed.plist"; then
+  echo "Signaturen har Apple Events, en temporary exception eller adgang til Overførsler" >&2
   exit 1
 fi
 

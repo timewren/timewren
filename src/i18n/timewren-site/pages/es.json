@@ -1,0 +1,282 @@
+{
+  "/for/freelancers": {
+    "heading": "Control del tiempo para autónomos",
+    "intro": "Estás trabajando en la nueva web de un cliente cuando te llama porque ha dejado de funcionar el formulario de contacto de la antigua. ¿Qué minutos van en la factura de la web y cuáles se descuentan de la bolsa de horas de soporte? TimeWren es una aplicación de código abierto para registrar el tiempo como autónomo. Puedes usarla en la nube con alojamiento en la UE o instalarla en tu propio servidor. Al guardar cada registro decides cómo cobrar el trabajo.",
+    "sections": [
+      [
+        "Un cliente con dos tipos de encargo",
+        "Empieza con un cliente habitual. Crea un proyecto para la nueva web y otro para el soporte técnico. Indica tu tarifa por hora habitual en la ficha del cliente. Si para la web has acordado otro precio, asígnalo a ese proyecto. De esta forma puedes mantener los dos encargos en la misma ficha y distinguirlos al preparar la factura.",
+        "Añade ahora la bolsa de diez horas que el cliente ha comprado por adelantado para el soporte. Indica el precio por hora acordado y la fecha de caducidad, si la hay. La bolsa pertenece al cliente. El proyecto te ayuda a organizar el trabajo, pero su nombre por sí solo no determina si el tiempo se descuenta del saldo."
+      ],
+      [
+        "Registra el cambio de tarea al recibir la llamada",
+        "Supongamos que llevas 45 minutos trabajando en la web cuando suena el teléfono. Detén el temporizador y asigna ese tiempo al proyecto de la web. Antes de guardar, comprueba si TimeWren te propone la bolsa de soporte. En ese caso, quita la selección para este registro. Escribe una descripción que el cliente reconozca, por ejemplo, «Adaptación de la galería de productos a pantallas pequeñas».",
+        "Pon en marcha otro temporizador para el soporte. Cuando el formulario vuelva a funcionar, guarda el registro con la bolsa seleccionada. Anota el origen del problema y el resultado de la prueba. «Sustitución de las credenciales caducadas del formulario y prueba de entrega» le explica al cliente en qué has empleado el tiempo. Evita incluir las credenciales en la descripción. Para retomar el trabajo de la web, inicia un nuevo registro."
+      ],
+      [
+        "Qué saldo consume una llamada corta",
+        "Imagina que entre la llamada y la reparación has dedicado 18 minutos. Si habéis acordado cobrar el soporte por cuartos de hora completos, configura intervalos de 15 minutos en la bolsa. El registro consume dos intervalos, es decir, 30 minutos. De las diez horas iniciales quedan nueve horas y media. En el historial de consumo puedes consultar el registro que dio lugar al descuento.",
+        "El redondeo se aplica a cada registro por separado. Con este acuerdo, dos llamadas de ocho minutos consumen en total 30 minutos. Dos llamadas de seis minutos también consumen 30 minutos, mientras que una sola de doce minutos consume 15. Merece la pena hacer este cálculo con el cliente antes de venderle la bolsa para que los dos sepáis qué esperar de la primera llamada."
+      ],
+      [
+        "Elige cómo registrar el tiempo según la tarea",
+        "Si trabajas principalmente en el navegador, la extensión para Chrome y Firefox te permite consultar el saldo y usar el temporizador desde la barra de herramientas. Si atiendes una llamada lejos del ordenador, al volver puedes pulsar Alt+Shift+N para añadir el tiempo. Elige el cliente y el proyecto mientras recuerdas los detalles y comprueba si la llamada entra en el acuerdo de soporte.",
+        "Si utilizas herramientas de diseño o desarrollo, la aplicación de escritorio para Windows y macOS puede registrar y clasificar la actividad en tu ordenador. Funciona sin conexión y sincroniza los registros de tiempo con tu servidor. Puedes consultar la actividad para reconstruir una parte del día. Si dejaste un archivo de diseño abierto durante la comida, revisa la duración antes de cobrar ese trabajo."
+      ],
+      [
+        "Repasa la semana antes de enviar la factura",
+        "El viernes, dedica unos minutos a comparar los registros de la semana con tu calendario. Busca llamadas que hayas olvidado apuntar, cambios incluidos en un precio cerrado y descripciones que al cliente le costaría interpretar. Si guardaste una intervención de soporte sin seleccionar la bolsa, abre la bolsa y vincula el registro pendiente de facturar. Comprueba el saldo previsto antes de confirmar.",
+        "Crea la factura a partir del tiempo registrado. TimeWren excluye las horas de la bolsa porque el cliente ya las ha pagado. En el ejemplo, la factura de la web debería incluir los 45 minutos de la galería y ningún cargo por la reparación del formulario. Si ha colaborado contigo otra persona del equipo, revisa también su tarifa antes de comparar el importe con tu presupuesto."
+      ]
+    ],
+    "faq": [
+      [
+        "¿Qué ocurre si un cliente tiene varias bolsas de horas?",
+        "TimeWren propone la bolsa disponible que caduca antes. Las que no tienen fecha de caducidad quedan para el final. En caso de empate, tiene prioridad la compra más antigua. Puedes elegir otra bolsa si el trabajo corresponde a un acuerdo distinto."
+      ],
+      [
+        "¿Puede el cliente consultar cuántas horas le quedan?",
+        "Sí. Dale acceso a las bolsas de horas en el portal y comprueba que la bolsa esté visible. Podrá consultar el saldo y el consumo, y solicitar una renovación. Puedes ocultar los importes sin ocultar las horas."
+      ],
+      [
+        "¿Puedo alojar TimeWren por mi cuenta si trabajo en solitario?",
+        "Sí. Puedes utilizar todas las funciones gratis en tu propio servidor. Ten en cuenta el coste del alojamiento y el tiempo que dedicarás a las actualizaciones, las copias de seguridad y la configuración del correo. Con TimeWren Cloud, Mahope se encarga de esas tareas."
+      ]
+    ]
+  },
+  "/for/consultants": {
+    "heading": "Control del tiempo para consultores",
+    "intro": "¿Qué parte del taller del viernes ha pagado ya tu cliente? Con TimeWren puedes consultar las horas de asesoría, el saldo del bono y las facturas en un mismo lugar. Elige TimeWren Cloud, alojado en la UE, o instala el software de código abierto en tu propio servidor.",
+    "sections": [
+      [
+        "Crea un proyecto para cada encargo",
+        "Un cliente te contrata doce horas de asesoría al mes. Esta semana también quiere que impartas un taller con una tarifa por hora distinta. Crea dos proyectos para el mismo cliente, uno para el asesoramiento habitual y otro para el taller. Asigna al taller la tarifa acordada. Pon al bono de doce horas un nombre que puedas reconocer en cuanto pares el temporizador.",
+        "El bono pertenece al cliente, así que también puede aparecer como sugerencia en el proyecto del taller. Comprueba la selección al guardar cada registro. Para la llamada sobre la previsión mensual, elige el bono. Para la preparación del taller, guarda el tiempo sin bono. Al separar los proyectos te resultará más fácil detectar un registro mal asignado antes de facturar."
+      ],
+      [
+        "Anota qué se decidió en la reunión",
+        "Pon en marcha el temporizador en el proyecto de asesoría al empezar la llamada. Cuando termines, anota el resultado. «Revisión del plan de contratación y acuerdo sobre dos escenarios para junio» explica el trabajo al departamento de contabilidad del cliente. Con «Reunión semanal» es probable que te pidan más detalles. Deja las cifras confidenciales en el documento de trabajo y añade una referencia breve en el registro.",
+        "Para el trabajo entre reuniones, la aplicación de escritorio para Windows y macOS puede registrar y clasificar la actividad en tu equipo, incluso sin conexión. Cuando recuperas la conexión, sincroniza los registros de tiempo con tu servidor. Al terminar el día, compáralos con el calendario. Quizá una reunión prevista para una hora acabó a los cuarenta minutos y después dedicaste media hora a redactar las conclusiones."
+      ],
+      [
+        "Calcula cuánto consume una consulta breve",
+        "Imagina que el contrato establece fracciones de quince minutos. Una llamada de veinte minutos consume treinta minutos del bono. Si registras por separado una revisión de diez minutos, se descuentan otros quince. En total has usado tres cuartos de hora del saldo por media hora de trabajo efectivo. Cuando defines una unidad de redondeo en el bono, TimeWren redondea cada registro por separado hacia arriba.",
+        "Repasa este ejemplo con el cliente antes de emitir la primera factura. Si acordáis contar el tiempo real, deja vacía la unidad de redondeo. En ese caso, TimeWren redondea los descuentos a centésimas de hora. Para explicar un saldo en una reunión de seguimiento, abre el historial del bono y revisa los registros vinculados a cada descuento."
+      ],
+      [
+        "Decide qué hacer cuando queda una hora",
+        "Queda una hora en el bono y el cliente te pide una revisión de noventa minutos. Por defecto, TimeWren rechaza un registro que supera el saldo. Puedes pedir al cliente que renueve antes de empezar. Si acordáis adelantar media hora del mes siguiente, permite que se supere el saldo. TimeWren registra esa media hora y la descuenta del nuevo bono al renovarlo.",
+        "Otra posibilidad es facturar el trabajo por separado. Con esa opción, los noventa minutos completos pasan a ser facturables y la hora restante sigue disponible. Confirma este detalle con la persona que autoriza el gasto. Puedes recibir un aviso por correo cuando quede poco saldo, enviárselo al cliente o activar el aviso para ambos."
+      ],
+      [
+        "Revisa la factura con tu equipo",
+        "Pide a cada consultor que revise sus registros del taller antes de crear la factura a partir de las horas trabajadas. Comprueba las fechas, las descripciones y las tarifas. Cada miembro del equipo puede tener una tarifa propia para el proyecto o el cliente, con prioridad sobre la tarifa general del proyecto. Por tanto, una compañera que participó media jornada puede tener una tarifa distinta de la tuya.",
+        "Las horas descontadas del bono quedan fuera de esta factura. Si ves una llamada de asesoría entre las horas pendientes de facturar, abre el bono y vincula el registro correspondiente. Comprueba el descuento previsto y el saldo resultante antes de confirmar. Después vuelve a comparar el total del taller con el encargo original."
+      ],
+      [
+        "Prepara la reunión mensual",
+        "Da acceso al bono en el portal del cliente para que pueda consultar el consumo antes de la reunión. Puedes ocultar los importes si la persona responsable del proyecto revisa las horas y el departamento de compras negocia los precios. El cliente también puede solicitar una renovación desde el portal.",
+        "Para un acuerdo recurrente, configura la renovación mensual y decide si las horas pendientes pasan al mes siguiente. Si quedan dos horas de un bono de doce y se acumulan, el cliente dispondrá de catorce horas el próximo mes. El borrador de factura incluye las doce horas nuevas. Antes de enviarlo, comprueba si ha cambiado el número de pedido del cliente."
+      ]
+    ],
+    "faq": [
+      [
+        "¿Puedo registrar una consulta después de cambiar la tarifa?",
+        "Sí. Indica la fecha en la que hiciste el trabajo. TimeWren aplica la tarifa vigente ese día. El precio acordado para el bono se guarda por separado."
+      ],
+      [
+        "¿Puede un cliente tener varios bonos a la vez?",
+        "Sí. Entre los bonos que cumplen las condiciones, TimeWren sugiere el que caduca antes. Puedes elegir otro al guardar el registro. Usa nombres distintos si los bonos cubren servicios diferentes."
+      ],
+      [
+        "¿Qué necesito para instalar TimeWren en mi servidor?",
+        "Puedes empezar con Docker Compose en Linux. Tendrás que configurar HTTPS, el correo y las copias de seguridad, y encargarte de las actualizaciones. Dispones de las mismas funciones que en la nube, incluido el portal del cliente, los bonos y la facturación."
+      ]
+    ]
+  },
+  "/for/agencies": {
+    "heading": "Control del tiempo para agencias",
+    "intro": "Un diseñador y una desarrolladora pueden dedicar la mañana al mismo cliente y facturar su trabajo de forma distinta. Con TimeWren, cada persona registra el tiempo por proyecto y elige qué horas se descuentan del saldo del cliente. Puedes usar la aplicación de código abierto alojada en la UE o instalarla en tu propio servidor.",
+    "sections": [
+      [
+        "Crea un proyecto para cada encargo",
+        "Un cliente compra veinte horas al mes para el mantenimiento de su web. A mediados de abril encarga además una página para una campaña que se cobrará aparte. Crea dos proyectos para ese cliente y ponles nombres fáciles de distinguir en el menú del temporizador, como «Mantenimiento web» y «Campaña de primavera». Así, quien reciba una petición urgente sabrá dónde registrar el trabajo sin tener que buscar el presupuesto.",
+        "Crea una bolsa de horas para el mantenimiento que el cliente ya ha pagado. La bolsa pertenece al cliente y puede cubrir varios proyectos. Por eso, el nombre del proyecto por sí solo no le dice a TimeWren qué servicios incluye el contrato. Añade a las instrucciones del equipo un ejemplo concreto de lo que se cobra aparte, como crear una página nueva."
+      ],
+      [
+        "Decide quién necesita consultar las tarifas",
+        "Invita a las personas que participan en el encargo a una misma organización. Cada una registra sus horas. Tú decides quién puede ver las horas de los demás, las tarifas y las facturas. Puede que la desarrolladora solo necesite acceder a los clientes con los que trabaja, mientras que quien prepara la factura mensual tendrá que revisar el trabajo de todo el equipo para esa cuenta.",
+        "Antes de emitir la primera factura, comprueba la tarifa en un encargo concreto. Si una persona tiene una tarifa específica para el proyecto, esta tiene prioridad sobre su tarifa para el cliente y sobre su tarifa general en la organización. Las tres tienen prioridad sobre la tarifa predeterminada del proyecto. Si has ofrecido un precio único por hora, comprueba las tarifas personales de quienes se incorporan al equipo."
+      ],
+      [
+        "Registra el trabajo antes de pasar el encargo a otra persona",
+        "El lunes, el diseñador dedica una hora y media a corregir la navegación para móviles. Detiene el temporizador en el navegador, describe el cambio y confirma la bolsa de mantenimiento al guardar. El martes, la desarrolladora dedica dos horas a probar la corrección y elige la misma bolsa. Si no hay otros movimientos ni redondeos, quedan dieciséis horas y media. El historial muestra ambos descuentos.",
+        "Esa tarde, la desarrolladora empieza la página de la campaña. Cambia de proyecto y guarda las tres horas sin seleccionar ninguna bolsa, aunque TimeWren le sugiera la de mantenimiento. Una descripción como «Creación del formulario de registro de la campaña y pruebas de validación» ayuda a la persona responsable de la cuenta a revisar la factura antes de enviarla."
+      ],
+      [
+        "Consulta el saldo antes de comprometerte con una fecha",
+        "A finales de mes quedan cuatro horas. Es el umbral de aviso predeterminado para una bolsa de veinte horas. Puedes enviar el aviso por correo a la persona titular de la cuenta, al cliente o a ambos. Si calculas que el siguiente encargo llevará seis horas, puedes acordar con el cliente cómo cobrar las dos horas adicionales antes de empezar.",
+        "Decide qué hacer cuando un registro supere el saldo disponible. Por defecto, TimeWren lo rechaza. También puedes permitir que se acumulen horas pendientes o facturar el registro completo por separado. Con esta última opción, un registro de seis horas deja intactas las cuatro horas de saldo. Si el cliente quiere agotar primero la bolsa, registra por separado las cuatro horas ya pagadas y las dos adicionales."
+      ],
+      [
+        "Compara la factura con el historial de trabajo",
+        "Al cerrar abril, compara el historial de mantenimiento con los registros de la campaña. Cuando creas una factura a partir de las horas registradas, TimeWren excluye las que están vinculadas a una bolsa. Las tres horas del formulario sí deben aparecer en la factura. El cliente ya ha pagado la corrección de la navegación y las pruebas posteriores.",
+        "Si alguien olvidó seleccionar la bolsa, ábrela y vincula las horas que aún no hayas facturado. Filtra por proyecto y fecha y comprueba el saldo previsto antes de confirmar. Después puedes enviar la factura en PDF con el logotipo de la agencia. Si le has dado acceso, el cliente puede consultar el saldo en su portal."
+      ]
+    ],
+    "faq": [
+      [
+        "¿Puede trabajar el equipo sin conexión?",
+        "Sí. La aplicación de escritorio para Windows y macOS puede registrar y clasificar la actividad en el propio ordenador. Cuando recupera la conexión, sincroniza los registros con el servidor. Si alguien ha cambiado el mismo registro en el servidor, revisa el conflicto antes de facturar."
+      ],
+      [
+        "¿Se pueden pasar las horas sobrantes al mes siguiente?",
+        "Sí. Al configurar la renovación mensual, trimestral o anual, puedes elegir si se conserva el saldo. Por ejemplo, si quedan tres horas y el cliente compra veinte más, dispondrá de veintitrés horas. El borrador de factura solo incluye las veinte nuevas. Revísalo antes de enviarlo."
+      ],
+      [
+        "¿Podemos alojar el portal de clientes en nuestro servidor?",
+        "Sí. Tendrás las mismas funciones. La agencia se ocupará de las actualizaciones, las copias de seguridad y el envío de correo. Prueba una invitación y un aviso de saldo bajo antes de dar acceso a los clientes. Asegúrate también de que alguien del equipo sepa restaurar una copia de seguridad."
+      ]
+    ]
+  },
+  "/features/prepaid-hours": {
+    "heading": "Control de bolsas de horas y cuotas mensuales",
+    "intro": "Puedes vender horas de soporte por adelantado o acordar una bolsa mensual con tu cliente. TimeWren muestra el saldo junto con los trabajos que lo han consumido. Usa el servicio con alojamiento en la UE o instala el software de código abierto en tu propio servidor.",
+    "sections": [
+      [
+        "Define las condiciones al vender la bolsa",
+        "Indica el cliente, el número de horas y la tarifa acordada. Si corresponde, añade una fecha de caducidad y un intervalo de facturación. Si cobras por cuartos de hora completos, una reparación de 35 minutos consume 45 minutos. De una bolsa de diez horas quedan nueve horas y cuarto.",
+        "Al detener el temporizador, revisa la bolsa propuesta. Puedes elegir otra o quitar la selección si el encargo queda fuera del acuerdo. Si le das acceso al portal, el cliente podrá consultar cada descuento."
+      ],
+      [
+        "Decide qué hacer cuando no quede saldo suficiente",
+        "Queda una hora y el siguiente trabajo dura 90 minutos. Por defecto, TimeWren bloquea el registro. Puedes permitir un exceso de 30 minutos o facturar los 90 minutos completos por separado. En este último caso, la hora disponible queda intacta.",
+        "Si la bolsa se renueva cada mes, decide si se acumulan las horas sobrantes. Al renovarla, TimeWren descuenta cualquier exceso del nuevo saldo y prepara un borrador de factura con las horas base acordadas. Revísalo antes de enviarlo."
+      ]
+    ]
+  },
+  "/features/invoicing": {
+    "heading": "Registro de tiempo y facturación de horas",
+    "intro": "Crea la factura del cliente a partir de las horas que has registrado en el proyecto. TimeWren guarda la tarifa de cada registro y excluye las horas de las bolsas ya pagadas. Puedes usar TimeWren Cloud con alojamiento en la UE o instalarlo en tu propio servidor.",
+    "sections": [
+      [
+        "Comprueba la tarifa del día del trabajo",
+        "Si trabajas por tu cuenta, TimeWren busca primero la tarifa del proyecto, después la del cliente y por último tu tarifa habitual. En una organización compartida puede tener prioridad una tarifa específica del miembro del equipo. Lo que cuenta es la fecha del trabajo.",
+        "Imagina que el lunes subes tu tarifa de 80 a 90 euros por hora. El miércoles anotas dos horas del viernes pasado y otras dos del martes. Si no hay tarifas especiales, el importe es de 340 euros antes de impuestos. Haber registrado las cuatro horas el mismo día no altera el cálculo."
+      ],
+      [
+        "Elige las horas que vas a facturar",
+        "Revisa las horas pendientes del cliente y selecciona las del periodo de facturación. Si también has dedicado una hora al mantenimiento ya pagado, comprueba que esté vinculada a la bolsa. TimeWren excluye ese registro al generar la factura a partir de las horas.",
+        "Lee las descripciones y compara el total con lo acordado. Puedes usar tu propia plantilla y tu logotipo para el PDF y enviarlo por correo electrónico. Para importes fijos como una cuota mensual de alojamiento puedes configurar una factura periódica."
+      ]
+    ]
+  },
+  "/features/self-hosted": {
+    "heading": "Registro de tiempo en tu servidor con Docker",
+    "intro": "Elige dónde guardar las horas, los archivos de tus clientes y las copias de seguridad. TimeWren Cloud se aloja en la UE. Si un contrato exige que controles la infraestructura, instala TimeWren en tu propio servidor con Docker Compose. El software es gratuito e incluye todas las funciones.",
+    "sections": [
+      [
+        "Empieza con una instalación privada",
+        "Usa un servidor Linux con Docker Engine y Docker Compose. El instalador crea la configuración, descarga la imagen de la aplicación e inicia los servicios. Crea la primera cuenta mientras el acceso siga restringido, ya que esa cuenta tendrá permisos de administración sobre la instancia.",
+        "Configura HTTPS y el correo electrónico antes de invitar al equipo. Prueba un encargo completo con datos ficticios. Crea un cliente y un proyecto, registra una hora y prepara un borrador de factura. Comprueba que las personas encargadas de la facturación puedan verlo."
+      ],
+      [
+        "Prepara una restauración y una solicitud de acceso a datos",
+        "Haz copias de PostgreSQL, del volumen de almacenamiento y del archivo de configuración que contiene la clave de cifrado. Protege las copias por separado y prueba a restaurarlas en un entorno aislado. Comprueba que puedes abrir un archivo adjunto además de consultar su registro en la base de datos.",
+        "Para revisar el cumplimiento del RGPD, documenta quién tiene acceso, cuánto tiempo guardas las copias y qué servicios externos reciben datos. Los proveedores de correo o de IA pueden tratar información fuera de tu servidor. Contrasta la configuración con los acuerdos de cada cliente."
+      ]
+    ]
+  },
+  "/features/ai": {
+    "heading": "Registro de tiempo con IA y el servidor MCP de TimeWren",
+    "intro": "Pide a tu asistente de IA que revise las horas de la semana, busque trabajo pendiente de facturar o registre una llamada. TimeWren incluye un servidor MCP y una API REST tanto si usas TimeWren Cloud con alojamiento en la UE como si lo instalas en tu propio servidor.",
+    "sections": [
+      [
+        "Empieza con permisos de lectura",
+        "Conecta un cliente MCP a /api/v1/mcp mediante una clave de API limitada a time:read. Prueba a preguntar «¿Cuántas horas he registrado cada día de lunes a domingo?». Compara la respuesta con tu calendario. Con esa clave, el asistente puede consultar las horas, pero no modificar los registros.",
+        "Añade prepaid:read si también quieres saber qué bolsas están a punto de agotarse. Antes de compartir datos de clientes, revisa cómo trata tu proveedor de IA los resultados de las consultas. Aunque alojes TimeWren en tu servidor, el asistente puede procesar la información en otro lugar."
+      ],
+      [
+        "Mantén el control sobre las facturas",
+        "Para tareas repetitivas como importar horas aprobadas en otro sistema, puedes usar la API REST con JSON. Aplica las mismas reglas de tarifas y bolsas de horas que la aplicación web. Asigna una clave a cada integración para poder revocarlas por separado.",
+        "La vista previa de una factura por MCP también requiere permisos de escritura. Mantén activada la confirmación de las acciones y comprueba que la vista previa use dryRun. Crear el borrador marca las horas como facturadas. El envío por correo al cliente es una acción independiente que no se puede deshacer."
+      ]
+    ]
+  },
+  "/alternatives": {
+    "heading": "Alternativas europeas para el control del tiempo",
+    "intro": "¿Estás comparando Toggl, Clockify, Harvest, Kimai o solidtime con TimeWren? Toma como referencia una semana de trabajo habitual. TimeWren es de código abierto. La empresa danesa Mahope ofrece alojamiento en la UE y también puedes instalar el programa gratis en tu propio servidor.",
+    "sections": [
+      [
+        "Prueba el mismo encargo en cada aplicación",
+        "Crea un cliente de prueba con un bono de diez horas y un proyecto aparte que se factura por horas. Descuenta del bono una llamada de asistencia de 45 minutos y registra dos horas de trabajo fuera del bono. Sin redondeo, deberían quedar nueve horas y quince minutos. El borrador de factura debería incluir dos horas.",
+        "Ahora corrige la duración de la llamada a treinta minutos. ¿Vuelve el saldo a nueve horas y media? ¿Puedes explicar el cambio a partir del historial de consumo? En TimeWren, los descuentos del bono están vinculados a los registros de tiempo. Puedes dar al cliente acceso al saldo desde su portal."
+      ],
+      [
+        "Sigue una jornada de trabajo hasta la factura",
+        "Registra una llamada en el navegador, trabaja una tarde sin conexión y añade un registro a la mañana siguiente. La aplicación de escritorio de TimeWren para Windows y macOS puede clasificar la actividad en tu equipo y sincronizar los registros cuando recuperas la conexión. Compara cuánto tardas en revisarlos antes de facturar.",
+        "Si tu equipo utiliza un asistente de IA, empieza con una tarea que solo requiera acceso de lectura. Pídele, por ejemplo, que enumere los registros de tiempo de un proyecto de prueba. TimeWren ofrece un servidor MCP para asistentes compatibles y una API REST para tus propios programas. Comprueba los permisos antes de trabajar con datos reales de clientes."
+      ],
+      [
+        "Compara los costes de funcionamiento",
+        "Calcula cuántas personas y clientes activos tendrás el próximo trimestre. Comprueba cuánto pagarías por un plan en la nube, quién gestiona las copias de seguridad y dónde se alojan la base de datos y los archivos. Si optas por tu propio servidor, incluye el coste del alojamiento, el envío de correo y el tiempo que lleva probar una restauración.",
+        "Las comparaciones distinguen entre la sede de cada empresa y la ubicación de sus servidores. También detallan el acceso al código fuente y las opciones de alojamiento propio por si un futuro contrato te exige instalar el programa en tu servidor."
+      ]
+    ]
+  },
+  "/alternatives/toggl": {
+    "heading": "Una alternativa europea a Toggl Track",
+    "intro": "TimeWren es de código abierto. Puedes elegir el alojamiento en la UE o instalarlo en tu propio servidor. Toggl Track encaja bien si quieres iniciar un temporizador al trabajar y repasar la semana con informes. Si tus clientes compran horas por adelantado, conviene comparar qué ocurre al detener el temporizador.",
+    "sections": [
+      [
+        "¿Cómo se cobra una llamada de soporte?",
+        "A un cliente le quedan cinco horas de saldo y te llama durante media hora. En TimeWren, confirma la bolsa de horas sugerida al guardar la llamada. Sin redondeos, quedan cuatro horas y media. Si le das acceso al portal, el cliente puede consultar el descuento.",
+        "Registra después un encargo de diseño aparte para el mismo cliente. Deja la bolsa sin seleccionar. Al crear la factura a partir de las horas registradas, podrás cobrar el diseño y la llamada ya pagada quedará fuera de la factura. Prueba los dos casos con las condiciones de tus contratos."
+      ]
+    ]
+  },
+  "/alternatives/clockify": {
+    "heading": "Una alternativa europea a Clockify",
+    "intro": "TimeWren ofrece alojamiento en la UE y te permite instalar el software de código abierto en tu propio servidor. Clockify merece la pena si tu equipo rellena partes de horas o ficha en un terminal compartido. Si cada persona trabaja con su ordenador, prueba cómo encaja cada herramienta en una jornada fuera de la oficina.",
+    "sections": [
+      [
+        "Prueba una mañana sin conexión",
+        "La aplicación de escritorio de TimeWren para Windows y macOS puede registrar y clasificar la actividad en el ordenador sin conexión. Al terminar un viaje en tren, vuelve a conectarte y sincroniza los registros. Comprueba que las horas se hayan asignado al proyecto correcto antes de facturar.",
+        "Revisa también dónde se guardan los datos. Clockify permite elegir Alemania como región del espacio de trabajo, aunque esa elección excluye los datos de la cuenta. TimeWren Cloud guarda la base de datos en Alemania y los archivos y las copias de seguridad en Finlandia. Si tu política incluye copias locales, revisa también los portátiles."
+      ]
+    ]
+  },
+  "/alternatives/harvest": {
+    "heading": "Una alternativa europea a Harvest",
+    "intro": "TimeWren es de código abierto y puedes alojarlo en la UE o en tu propio servidor. Harvest es una buena opción si quieres convertir las horas y los gastos registrados en facturas para tus clientes. Si también vendes una bolsa de horas mensual, compara lo que ocurre el día de la renovación.",
+    "sections": [
+      [
+        "¿Qué debe incluir la siguiente factura?",
+        "Un cliente compra diez horas al mes y utiliza ocho en junio. En TimeWren, configura la renovación mensual y elige si las horas sobrantes pasan al mes siguiente. Si se acumulan, el cliente empieza julio con doce horas disponibles. En caso contrario, empieza con diez.",
+        "En ambos casos, el borrador de la renovación incluye las diez horas nuevas a la tarifa acordada para la bolsa. Revísalo antes de enviarlo. Si también impartiste un taller que se cobra aparte, comprueba que hayas registrado el tiempo fuera de la bolsa. Así podrás facturar el taller sin volver a cobrar las ocho horas de junio."
+      ]
+    ]
+  },
+  "/alternatives/kimai": {
+    "heading": "Una alternativa europea a Kimai",
+    "intro": "Tanto TimeWren como Kimai ofrecen alojamiento en la UE y permiten instalar el software de código abierto en tu propio servidor. Kimai tiene su sede en Austria y ofrece alojamiento en Alemania. Su organización por cliente, proyecto y actividad resulta útil para comparar tareas parecidas en varios proyectos.",
+    "sections": [
+      [
+        "Prueba un contrato que cubra dos proyectos",
+        "Un cliente compra una sola bolsa de horas de soporte para dos sitios web. En TimeWren, crea un proyecto por sitio y una bolsa para el cliente. Registra una hora en cada proyecto y selecciona la misma bolsa en ambos casos.",
+        "Revisa los registros de los dos proyectos y el saldo común. De las diez horas iniciales deberían quedar ocho. Registra después un trabajo de diseño que quede fuera del contrato. Guárdalo sin seleccionar la bolsa. Con este ejemplo puedes comparar cómo refleja cada sistema el trabajo que detallas al cliente y las horas que le vendes."
+      ]
+    ]
+  },
+  "/alternatives/solidtime": {
+    "heading": "Una alternativa europea a solidtime",
+    "intro": "TimeWren es de código abierto y ofrece alojamiento en la UE o en tu propio servidor. La aplicación austriaca solidtime también es de código abierto y permite el alojamiento propio. Su calendario, sus partes semanales y su facturación encajan bien si repasas el trabajo al final de cada semana.",
+    "sections": [
+      [
+        "¿Cómo prepararías la reunión del lunes con un cliente?",
+        "Si utilizas un asistente de IA compatible con MCP, prueba a conectarlo a TimeWren mediante una clave de API de solo lectura. Dale acceso a los registros de tiempo y a las bolsas de horas. Pídele los registros de la semana pasada de un proyecto y el saldo de la bolsa del cliente.",
+        "Compara la respuesta con el historial de uso. Puede que otro proyecto del mismo cliente haya consumido horas de esa bolsa. Comprueba qué datos recibe el asistente antes de conectar una cuenta real. Si alojas TimeWren tú mismo, controlas el servidor. El asistente que elijas tiene sus propias condiciones de tratamiento de datos."
+      ]
+    ]
+  }
+}

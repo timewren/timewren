@@ -15,7 +15,7 @@ import { isMailAvailable } from "@/lib/email/transport";
 import { DEFAULT_FROM_EMAIL, PERSONAL_FROM_EMAIL, resend } from "@/lib/resend";
 import { appUrlEnv } from "@/lib/runtime-env";
 import { withEmailLogging } from "./logger";
-import { buildUnsubscribeHeaders } from "./unsubscribe";
+import { buildUnsubscribeHeaders, buildUnsubscribeUrl } from "./unsubscribe";
 
 interface InactivityEmailParams {
   to: string;
@@ -53,6 +53,9 @@ export async function sendInactivityEmail({
 
   const emailHtml = await render(
     createElement(InactivityEmail, {
+      unsubscribeUrl: userId
+        ? buildUnsubscribeUrl(userId, mb?.appUrl)
+        : undefined,
       currencyCode: demoCurrencyForEmail(to),
       mailBrand: mb,
       locale,
@@ -127,6 +130,9 @@ export async function sendFirstClientEmail({
 
   const emailHtml = await render(
     createElement(FirstClientEmail, {
+      unsubscribeUrl: userId
+        ? buildUnsubscribeUrl(userId, mb?.appUrl)
+        : undefined,
       mailBrand: mb,
       locale,
       userName,
@@ -197,6 +203,9 @@ export async function sendFirstProjectEmail({
 
   const emailHtml = await render(
     createElement(FirstProjectEmail, {
+      unsubscribeUrl: userId
+        ? buildUnsubscribeUrl(userId, mb?.appUrl)
+        : undefined,
       mailBrand: mb,
       locale,
       userName,
@@ -268,6 +277,9 @@ export async function sendFirstTimeEntryEmail({
 
   const emailHtml = await render(
     createElement(FirstTimeEntryEmail, {
+      unsubscribeUrl: userId
+        ? buildUnsubscribeUrl(userId, mb?.appUrl)
+        : undefined,
       mailBrand: mb,
       locale,
       userName,
@@ -341,6 +353,9 @@ export async function sendFirstInvoiceEmail({
 
   const emailHtml = await render(
     createElement(FirstInvoiceEmail, {
+      unsubscribeUrl: userId
+        ? buildUnsubscribeUrl(userId, mb?.appUrl)
+        : undefined,
       mailBrand: mb,
       locale,
       userName,

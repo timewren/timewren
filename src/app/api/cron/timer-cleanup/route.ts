@@ -2,16 +2,19 @@ import { and, eq, isNotNull, lt, sql } from "drizzle-orm";
 import { withCronLogging } from "@/lib/cron/log-cron-run";
 import { db } from "@/lib/db";
 import { timerStates } from "@/lib/db/schema";
+import { publishTimerEvent } from "@/lib/realtime";
 import { livenessWarmedUp } from "@/lib/timer/client-liveness";
 import { logTimerEvent } from "@/lib/timer/events";
 import { pauseAbandonedTimers } from "@/lib/timer/server-auto-pause";
 import {
+  type ClearedTimerRow,
   clearEmptyPausedRows,
   clearRowsWithSavedSession,
   closeActiveSessions,
   currentSessionSavedSql,
   setSessionStatus,
 } from "@/lib/timer/sessions";
+import { pruneSyncObservations } from "@/lib/timer/sync-latency";
 import { clearZombieTimers, discardedSeconds } from "@/lib/timer/zombie";
 import { captureRouteError } from "@/lib/utils/sentry";
 
@@ -23,6 +26,19 @@ import { captureRouteError } from "@/lib/utils/sentry";
 // the user's auto-pause limit — see lib/timer/server-auto-pause.ts — and then
 // clears zombie timers (running > 7 days without any liveness, auto-pause
 // off) — see lib/timer/zombie.ts
+
+function publishCleared(row: ClearedTimerRow) {
+  return publishTimerEvent(row.userId, row.organizationId, {
+    userId: row.userId,
+    type: "cleared",
+    isRunning: false,
+    projectId: null,
+    clientId: null,
+    taskId: null,
+    description: "",
+    version: row.version,
+  });
+}
 
 export const GET = withCronLogging("timer-cleanup", async (_request) => {
   // Find and park stale intents (older than 5 minutes)
@@ -37,6 +53,11 @@ export const GET = withCronLogging("timer-cleanup", async (_request) => {
     columns: {
       id: true,
       userId: true,
+      organizationId: true,
+      projectId: true,
+      clientId: true,
+      taskId: true,
+      description: true,
       intent: true,
       intentAt: true,
       intentFrom: true,
@@ -73,6 +94,7 @@ export const GET = withCronLogging("timer-cleanup", async (_request) => {
             intent: null,
             intentAt: null,
             intentFrom: null,
+            stopId: null,
             prepaidChoice: null,
             prepaidPackageId: null,
             prepaidChoiceClientId: null,
@@ -106,6 +128,10 @@ export const GET = withCronLogging("timer-cleanup", async (_request) => {
             intentFrom: timerState.intentFrom,
             intentAt: timerState.intentAt?.toISOString() ?? null,
           },
+        });
+        await publishCleared({
+          ...timerState,
+          version: timerState.version + 1,
         });
         continue;
       }
@@ -142,6 +168,7 @@ export const GET = withCronLogging("timer-cleanup", async (_request) => {
           intent: null,
           intentAt: null,
           intentFrom: null,
+          stopId: null,
           // Uden tid er der intet at parkere: rækken er ryddet, og sessionen
           // kasseres (en ryddet række bærer aldrig en session)
           ...(trackedSeconds > 0 ? {} : { currentSessionId: null }),
@@ -180,10 +207,24 @@ export const GET = withCronLogging("timer-cleanup", async (_request) => {
           baseSeconds: trackedSeconds,
           detail: {
             trackedSeconds,
+            sessionId: timerState.currentSessionId ?? undefined,
+            pausedAt: timerState.isRunning
+              ? new Date(intentAtMs).toISOString()
+              : undefined,
             wasRunning: !!timerState.isRunning,
             intentFrom: timerState.intentFrom,
             intentAt: timerState.intentAt?.toISOString() ?? null,
           },
+        });
+        await publishTimerEvent(timerState.userId, timerState.organizationId, {
+          userId: timerState.userId,
+          type: "sync",
+          isRunning: false,
+          projectId: timerState.projectId,
+          clientId: timerState.clientId,
+          taskId: timerState.taskId,
+          description: timerState.description ?? "",
+          version: timerState.version + 1,
         });
         console.warn(
           `[Timer Cleanup] Parked stale stopping timer as paused (${trackedSeconds}s) for user ${timerState.userId}, was stopping from ${timerState.intentFrom} since ${timerState.intentAt}`,
@@ -215,6 +256,7 @@ export const GET = withCronLogging("timer-cleanup", async (_request) => {
         versionAfter: r.version,
         detail: { clearedSavedSessionLeftover: true },
       });
+      await publishCleared(r);
       console.warn(
         `[Timer Cleanup] Cleared leftover row of a saved session for user ${r.userId}`,
       );
@@ -244,6 +286,7 @@ export const GET = withCronLogging("timer-cleanup", async (_request) => {
         versionAfter: r.version,
         detail: { clearedEmptyPausedRow: true },
       });
+      await publishCleared(r);
       console.warn(
         `[Timer Cleanup] Cleared empty paused row for user ${r.userId}`,
       );
@@ -307,6 +350,14 @@ export const GET = withCronLogging("timer-cleanup", async (_request) => {
       });
       console.error("[Timer Cleanup] Error clearing zombie timers:", err);
     }
+  }
+
+  // Synk-latens-målinger ældre end 30 dage (lib/timer/sync-latency.ts).
+  // Ikke en del af tællingen: det er vedligehold, ikke timere.
+  try {
+    await pruneSyncObservations(db);
+  } catch (err) {
+    console.error("[Timer Cleanup] Error pruning sync observations:", err);
   }
 
   return {

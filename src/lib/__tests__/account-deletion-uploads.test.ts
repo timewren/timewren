@@ -58,6 +58,7 @@ function fakeDb(execute: () => Promise<unknown>) {
         where: () => selection,
       };
       await run({
+        query: db.query,
         execute: db.execute,
         select: () => selection,
         insert: () => ({

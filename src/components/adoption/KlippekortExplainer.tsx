@@ -3,7 +3,7 @@
 import { Calculator, Plus, Ticket } from "lucide-react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { Button } from "@/components/ui/Button";
+import { ButtonLink } from "@/components/ui/Button";
 import { PrepaidSuggestion } from "./PrepaidSuggestion";
 
 const POINT_KEYS = ["point1", "point2", "point3"] as const;
@@ -45,9 +45,12 @@ export function KlippekortExplainer() {
       <PrepaidSuggestion surface="klippekort_empty" limit={3} />
 
       <div className="flex flex-col items-center justify-center gap-3 sm:flex-row">
-        <Link href="/dashboard/klippekort/new">
-          <Button leftIcon={<Plus className="h-4 w-4" />}>{t("create")}</Button>
-        </Link>
+        <ButtonLink
+          href="/dashboard/klippekort/new"
+          leftIcon={<Plus className="h-4 w-4" />}
+        >
+          {t("create")}
+        </ButtonLink>
         <Link
           href="/klippekort-prisberegner"
           target="_blank"

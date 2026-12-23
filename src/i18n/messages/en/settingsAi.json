@@ -2,12 +2,12 @@
   "presets": {
     "openai": {
       "label": "OpenAI",
-      "description": "GPT-4o, GPT-4o-mini and other OpenAI models",
+      "description": "OpenAI's models",
       "note": "Create an API key at platform.openai.com/api-keys"
     },
     "anthropic": {
       "label": "Anthropic",
-      "description": "Claude Sonnet, Opus and Haiku via the OpenAI SDK",
+      "description": "Claude Sonnet, Opus and Haiku",
       "note": "Create an API key at console.anthropic.com/settings/keys"
     },
     "ordbogen": {
@@ -28,7 +28,7 @@
     "ollama": {
       "label": "Local (Ollama)",
       "description": "A model on your own server, nothing leaves the machine",
-      "note": "Needs a running Ollama and AI_ALLOW_PRIVATE_URLS=true on a self-hosted server. See docs/self-hosting-ai.md."
+      "note": "Needs a running Ollama and AI_ALLOW_PRIVATE_URLS=true on a self-hosted server. See /docs/configuration/ai."
     }
   },
   "autonomy": {
@@ -85,7 +85,7 @@
   "enableHint": "To enable AI features, choose an AI provider below and enter your own API key.",
   "providerTitle": "AI provider",
   "providerSub": "Choose how AI features are powered - use the system's AI or your own",
-  "providerIntro": "Choose an AI provider and enter your own API key to enable AI features. {brand} uses the OpenAI SDK format, which is compatible with many providers.",
+  "providerIntro": "Choose an AI provider and enter your own API key to enable AI features.",
   "apiKey": "API key",
   "configured": "(configured)",
   "keyPlaceholder": "API key",
@@ -99,9 +99,9 @@
   "urlPlaceholderPreset": "Pre-filled from the preset",
   "urlHelp": "Base URL for the API. Leave empty for OpenAI's default endpoint.",
   "model": "Model",
-  "modelPlaceholderOpenai": "gpt-4o-mini (default)",
   "modelPlaceholderOther": "Model name",
   "modelHelp": "Specify a model, or leave it empty to use the default",
+  "modelReplaced": "The provider is shutting down {model}. AI calls use {replacement} instead, with your key. The saved setting has not been changed.",
   "testConnection": "Test connection",
   "saveSettings": "Save settings",
   "help": {
@@ -112,7 +112,7 @@
     "odin2": "Go to the API section of your account",
     "odin3": "Create a new API key",
     "odin4": "Paste the key above under “OdinCore (Ordbogen)”",
-    "openaiDesc": "GPT-4o-mini is fast and cheap and suits task parsing well.",
+    "openaiDesc": "OpenAI's small models are fast and cheap and suit task parsing well.",
     "openai1": "Go to platform.openai.com and sign in",
     "openai2": "Go to “API keys” under your settings",
     "openai3": "Click “Create new secret key”",
@@ -143,5 +143,5 @@
   "to": "to",
   "hoursHelp": "AI uses these times to suggest the best times for tasks",
   "privacyTitle": "Privacy & security",
-  "privacyText": "Emails are processed and deleted immediately after the task is created. We only keep the finished task, not the original email. AI processing happens via OpenAI with strict data handling."
+  "privacyText": "Synced emails are stored with subject, sender, recipients, body and attachments or details about them, also after the task has been created. Forwarded emails become tasks: the email text, or the AI's version of it, is saved as the task description, and attachments of up to 10 MB are saved on the task. The AI log keeps, among other things, subject, sender, titles, the model's answer and excerpts of text you ask the AI to interpret. When AI is used, depending on the feature, the following is sent to the provider chosen for the organisation, with your own key or on the server: emails (subject, body, sender, time received), task titles, descriptions, priority, deadline and estimate, the average time spent on your completed tasks, text you type, calendar titles and times, app names and window titles from your activity tracking, names and ids of clients and projects, and clients' email domains. To match a sender to a client, the email domains and company names of up to 50 clients are sent."
 }

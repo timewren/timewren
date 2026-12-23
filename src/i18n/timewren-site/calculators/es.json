@@ -1,0 +1,202 @@
+{
+  "ui": {
+    "hub": "Calculadoras",
+    "formula": "Cómo se calcula",
+    "share": "Copiar enlace con los valores",
+    "copied": "Enlace copiado",
+    "invalid": "Revisa los datos. Usa números no negativos e indica el inicio y el fin del turno. La pausa no puede superar la duración del turno.",
+    "cloud": "Registra estas horas automáticamente.",
+    "tryCloud": "Prueba TimeWren Cloud gratis",
+    "skip": "Olvídate de la hoja de cálculo y registra tu tiempo en TimeWren Cloud.",
+    "position": "La alternativa europea a Toggl, Clockify y Harvest. Código abierto, con alojamiento en la UE o en tu propio servidor.",
+    "guide": "Cómo registrar horas facturables (en inglés)",
+    "reset": "Restablecer",
+    "failed": "Error de descarga. Vuelve a intentarlo o usa CSV.",
+    "days": [
+      "Lunes",
+      "Martes",
+      "Miércoles",
+      "Jueves",
+      "Viernes",
+      "Sábado",
+      "Domingo"
+    ],
+    "labels": {
+      "start": "Inicio",
+      "end": "Fin",
+      "break": "Pausa (min)",
+      "net": "Horas",
+      "rate": "Salario por hora",
+      "income": "Ingresos mensuales deseados",
+      "expenses": "Gastos mensuales",
+      "weekly": "Horas por semana",
+      "weeks": "Semanas libres al año",
+      "share": "Porcentaje facturable (%)",
+      "day": "Horas por día",
+      "period": "Periodo de pago",
+      "amount": "Salario bruto",
+      "hours": "Horas trabajadas",
+      "limit": "Umbral en horas",
+      "extra": "Recargo (%)",
+      "billable": "Horas facturables"
+    },
+    "periods": ["Hora", "Mes", "Año"],
+    "billingRate": "Tarifa por hora",
+    "range": {
+      "hourly-rate": "Introduce un valor no negativo en cada campo. Indica menos de 52 semanas libres, entre un 1 y un 100 % facturable y horas positivas hasta 24 al día y 168 a la semana.",
+      "hourly-wage": "Introduce un valor no negativo en cada campo. Indica más de 0 horas semanales y hasta 168.",
+      "billable-hours": "Introduce un valor no negativo en cada campo. Las horas facturables no pueden superar las trabajadas. Indica más de 0 horas trabajadas y hasta 168.",
+      "overtime": "Introduce un valor no negativo en cada campo."
+    }
+  },
+  "pages": {
+    "calculators": {
+      "title": "Calculadoras gratuitas de horas y salarios",
+      "description": "Suma turnos, calcula tarifas o descarga una hoja de horas semanal. Los cálculos se hacen en tu navegador sin crear una cuenta.",
+      "formula": "Usa la misma moneda en todos los campos. El enlace compartido incluye los valores que introduzcas.",
+      "results": [],
+      "faq": [
+        [
+          "¿Necesito una cuenta?",
+          "No. Las calculadoras y la plantilla son gratuitas y no requieren registro."
+        ],
+        [
+          "¿Cómo anoto un turno nocturno?",
+          "En la calculadora de horas trabajadas, una hora de fin anterior indica el día siguiente."
+        ],
+        [
+          "¿Puedo compartir el resultado?",
+          "Copia el enlace bajo el resultado. Quien lo abra verá los valores introducidos."
+        ]
+      ]
+    },
+    "workHours": {
+      "title": "Calculadora de horas trabajadas por día y semana",
+      "description": "Introduce un turno o una semana completa. Descuenta pausas y consulta las horas en formato decimal y el salario bruto opcional.",
+      "formula": "Fin − inicio − pausa. Sumamos los minutos, dividimos entre 60 y multiplicamos por el salario por hora.",
+      "results": ["Horas semanales", "Horas decimales", "Salario bruto"],
+      "faq": [
+        [
+          "¿Cómo anoto un turno nocturno?",
+          "Indica ambas horas el día de inicio. De 22:00 a 06:00 con 30 minutos de pausa quedan 7:30."
+        ],
+        [
+          "¿Son 7:30 lo mismo que 7,30 horas?",
+          "No. Media hora equivale a 0,5 horas, así que son 7,5 horas."
+        ],
+        [
+          "¿Puedo dejar días vacíos?",
+          "Sí. Deja ambas horas en blanco y la pausa a cero. Omite el salario para ver solo las horas."
+        ]
+      ]
+    },
+    "hourlyRate": {
+      "title": "Calculadora de tarifa por hora y día para autónomos",
+      "description": "Fija tu tarifa por hora y por día según tus objetivos de ingresos, gastos, vacaciones y porcentaje de horas facturables.",
+      "formula": "Divide 12 × (ingresos mensuales + gastos) entre las horas facturables del año, que son (52 − semanas libres) × horas semanales × proporción facturable.",
+      "results": [
+        "Tarifa por hora",
+        "Tarifa por día",
+        "Horas facturables al año"
+      ],
+      "faq": [
+        [
+          "¿Qué porcentaje indico?",
+          "Si facturas 30 de 40 horas, introduce un 75 %."
+        ],
+        [
+          "¿Cómo se calcula la tarifa diaria?",
+          "Multiplica la tarifa por las horas acordadas. Siete horas a 80 euros suman 560 euros."
+        ],
+        [
+          "¿Incluye impuestos?",
+          "No. Introduce los ingresos antes de impuestos. El cálculo no incluye IVA."
+        ]
+      ]
+    },
+    "hourlyWage": {
+      "title": "Calculadora de salario por hora, mes y año",
+      "description": "Convierte el sueldo mensual o anual en salario por hora y viceversa. Compara importes brutos antes de impuestos.",
+      "formula": "Salario anual = salario por hora × horas semanales × 52. Divide entre 12 para obtener la media mensual o invierte el cálculo para obtener el salario por hora.",
+      "results": ["Salario por hora", "Salario mensual", "Salario anual"],
+      "faq": [
+        [
+          "¿Cuántas semanas tiene un mes?",
+          "Usamos la media de 52 entre 12, unas 4,33 semanas."
+        ],
+        [
+          "¿Sirve para jornadas parciales?",
+          "Sí. Indica las horas semanales de cada empleo para comparar."
+        ],
+        [
+          "¿Es el salario neto?",
+          "No. No incluye impuestos, deducciones, primas ni horas extra."
+        ]
+      ]
+    },
+    "overtime": {
+      "title": "Calculadora de horas extra con recargo",
+      "description": "Indica el umbral y el recargo para estimar la remuneración de las horas extra. Las reglas varían según el lugar y el acuerdo.",
+      "formula": "Cuenta solo las horas que superan el umbral. Pago = horas extra × salario por hora × (1 + recargo ÷ 100).",
+      "results": ["Horas extra", "Solo recargo", "Pago total por horas extra"],
+      "faq": [
+        [
+          "¿Cómo indico una tarifa del 150 %?",
+          "Introduce 50 como recargo. Dos horas extra a 20 euros por hora suman 60 euros."
+        ],
+        [
+          "¿Qué umbral debo usar?",
+          "Consulta tu acuerdo y las normas aplicables. Usa el mismo periodo para las horas y el umbral."
+        ],
+        [
+          "¿Y si hay varios recargos?",
+          "Calcula cada grupo por separado. Si ya sabes cuántas horas son extra, indica cero como umbral."
+        ]
+      ]
+    },
+    "billableHours": {
+      "title": "Calculadora de horas facturables y utilización",
+      "description": "Compara las horas facturables con tu semana de trabajo y estima el valor del tiempo sin facturar según tu tarifa.",
+      "formula": "Utilización = horas facturables ÷ horas trabajadas × 100. Multiplica la diferencia de horas por tu tarifa.",
+      "results": [
+        "Utilización (%)",
+        "Horas sin facturar",
+        "Valor según tu tarifa"
+      ],
+      "faq": [
+        [
+          "¿Qué horas debo incluir?",
+          "Suma el trabajo para clientes y las tareas internas de la misma semana."
+        ],
+        [
+          "¿Es dinero perdido?",
+          "Es una referencia. Algunas tareas internas son necesarias aunque no puedas facturarlas."
+        ],
+        [
+          "¿Qué significa un 75 % de utilización?",
+          "De 40 horas has facturado 30 y dedicado 10 a otras tareas."
+        ]
+      ]
+    },
+    "timesheet": {
+      "title": "Plantilla semanal de horas para Excel y CSV",
+      "description": "Descarga una hoja de horas en blanco o rellénala en línea. El archivo de Excel incluye fórmulas y el CSV contiene los valores actuales.",
+      "formula": "Cada fila resta los minutos de pausa del turno. El total semanal suma los siete días.",
+      "results": ["Horas semanales", "Horas decimales"],
+      "faq": [
+        [
+          "¿Cómo descargo una plantilla vacía?",
+          "Descarga el archivo antes de introducir las horas."
+        ],
+        [
+          "¿Qué formato elijo?",
+          "Excel recalcula al editar las horas. El CSV conserva los datos de la semana mostrada."
+        ],
+        [
+          "¿Cómo anoto las pausas?",
+          "Suma los minutos sin remunerar. Para dos pausas de un cuarto de hora indica 30."
+        ]
+      ]
+    }
+  }
+}

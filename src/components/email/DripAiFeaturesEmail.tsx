@@ -10,6 +10,8 @@ import {
 } from "./PersonalEmailLayout";
 
 interface DripAiFeaturesEmailProps {
+  /** Synligt afmeldingslink; sættes sammen med List-Unsubscribe-headeren. */
+  unsubscribeUrl?: string;
   userName: string;
   dashboardUrl?: string;
   locale?: string;
@@ -24,6 +26,7 @@ interface DripAiFeaturesEmailProps {
  * AI er kun en valgfri reserve med brugerens egen nøgle (BYOK).
  */
 export function DripAiFeaturesEmail({
+  unsubscribeUrl,
   mailBrand,
   userName,
   dashboardUrl = mailBrand
@@ -34,6 +37,7 @@ export function DripAiFeaturesEmail({
   const t = mailT("emailsDrip", locale, mailBrand?.key);
   return (
     <PersonalEmailLayout
+      unsubscribeUrl={unsubscribeUrl}
       mailBrand={mailBrand}
       locale={locale}
       preview={t("aiFeatures.preview")}

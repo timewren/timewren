@@ -306,7 +306,7 @@ export default function AdminRoadmapPage() {
   const createMutation = trpc.roadmap.create.useMutation({
     onSuccess: () => {
       toast.success(t("toast.created"));
-      utils.roadmap.invalidate();
+      void utils.roadmap.invalidate();
       setIsCreating(false);
     },
     onError: (error) =>
@@ -316,7 +316,7 @@ export default function AdminRoadmapPage() {
   const updateMutation = trpc.roadmap.update.useMutation({
     onSuccess: () => {
       toast.success(t("toast.updated"));
-      utils.roadmap.invalidate();
+      void utils.roadmap.invalidate();
       setEditingItem(null);
     },
     onError: (error) =>
@@ -326,7 +326,7 @@ export default function AdminRoadmapPage() {
   const deleteMutation = trpc.roadmap.delete.useMutation({
     onSuccess: () => {
       toast.success(t("toast.deleted"));
-      utils.roadmap.invalidate();
+      void utils.roadmap.invalidate();
     },
     onError: (error) =>
       toast.error(t("toast.error", { message: error.message })),

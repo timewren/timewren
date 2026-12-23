@@ -34,10 +34,7 @@
   "countPrepaid": "Forfaits d'heures",
   "deletionTitle": "Suppression des données",
   "deletionText": "Vous pouvez supprimer votre compte et toutes les données associées dans <link>Paramètres</link>, sous « Zone de danger ».",
-  "retentionNote": "<b>Remarque :</b> en vertu de la loi danoise sur la comptabilité (Bogføringsloven), certaines données comptables (factures et saisies de temps associées) doivent être conservées au moins 5 ans. Ces données seront anonymisées après la suppression du compte.",
   "deletionHow": "Lorsqu'un compte est supprimé, les données sont traitées comme suit :",
   "deletionProfile": "Le profil et les identifiants de connexion sont supprimés immédiatement",
-  "deletionClients": "Les clients, projets et tâches sont supprimés sous 30 jours",
-  "deletionInvoices": "Les factures et saisies de temps associées sont anonymisées et conservées 5 ans",
   "policyLink": "Lire notre politique RGPD complète →"
 }

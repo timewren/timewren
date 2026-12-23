@@ -1,0 +1,122 @@
+{
+  "title": "Analytics",
+  "subtitle": "Overblik over brugervaekst, engagement og feature-adoption",
+  "tabs": {
+    "overview": "Oversigt",
+    "engagement": "Engagement",
+    "adoption": "Adoption",
+    "traffic": "Trafik"
+  },
+  "range": {
+    "day": "24 timer",
+    "sevenDays": "7 dage",
+    "thirtyDays": "30 dage",
+    "sixMonths": "6 maaneder",
+    "twelveMonths": "12 maaneder"
+  },
+  "duration": "{mins}m {secs}s",
+  "featureUsage": {
+    "title": "Feature Brug",
+    "activeTimers": "Aktive timers",
+    "prepaidPackages": "Klippekort",
+    "paidInvoices": "Betalte fakturaer",
+    "calendarSync": "Kalender sync",
+    "extensionUsers": "Extension brugere"
+  },
+  "userGrowth": "Brugervaekst (12 maaneder)",
+  "revenue": {
+    "title": "Omsaetning (12 maaneder)",
+    "empty": "Ingen omsaetningsdata endnu",
+    "total": "Total omsaetning (12 mdr):",
+    "zero": "0 DKK"
+  },
+  "activeUsers": {
+    "dau": "DAU (daglige aktive)",
+    "wau": "WAU (ugentlige aktive)",
+    "mau": "MAU (maanedlige aktive)"
+  },
+  "leaderboard": {
+    "title": "Engagement Leaderboard (30 dage)",
+    "user": "Bruger",
+    "sessions": "Sessions",
+    "timeEntries": "Tidsposter",
+    "tasks": "Opgaver",
+    "score": "Score"
+  },
+  "cohorts": {
+    "title": "Retention Kohorter",
+    "description": "Brugere der vender tilbage i efterfoelgende maaneder",
+    "cohort": "Kohorte",
+    "signups": "Signups",
+    "month": "Mdr {month}"
+  },
+  "funnel": {
+    "title": "Onboarding Funnel",
+    "description": "Brugerrejse fra signup til foerste faktura"
+  },
+  "featureAdoption": {
+    "title": "Feature Adoption",
+    "description": "Andel af brugere der har brugt hver feature"
+  },
+  "traffic": {
+    "onlineNow": "{count} online nu",
+    "visitors": "Unikke besoegende",
+    "pageviews": "Sidevisninger",
+    "visits": "Besoeg",
+    "bounceRate": "Bounce rate",
+    "avgVisit": "Gns. besogstid",
+    "visitorsOverTime": "Besoegende over tid",
+    "noVisitData": "Ingen besoegsdata for denne periode",
+    "topPages": "Top sider",
+    "sources": "Trafikkilder",
+    "noData": "Ingen data",
+    "countries": "Lande",
+    "switchDimension": "Skift dimension",
+    "devices": "Enheder",
+    "browsers": "Browsere",
+    "operatingSystems": "Styresystemer",
+    "device": "Enhed",
+    "browser": "Browser",
+    "os": "OS"
+  },
+  "retention": {
+    "title": "Kohort-retention",
+    "description": "Andel af brugere med mindst 1 tidsregistrering pr. maaned",
+    "months": "{count} mdr",
+    "empty": "Ingen kohorte-data fundet for de valgte {count} maaneder.",
+    "emptyHint": "Der skal vaere brugere med tidsregistreringer for at vise retention."
+  },
+  "funnelView": {
+    "totalSignups": "Total signups",
+    "overallConversion": "Samlet konvertering",
+    "conversionPath": "signup → sendt faktura",
+    "biggestDrop": "Største drop",
+    "usersDropped": "{count} brugere",
+    "atStep": "ved \"{step}\"",
+    "noDrops": "Ingen drops endnu",
+    "visual": "Visuel funnel",
+    "step": "Trin",
+    "users": "Brugere",
+    "fromPrevious": "Konvertering fra forrige",
+    "drop": "Drop",
+    "ofSignups": "% af signups"
+  },
+  "funnelChart": {
+    "conversion": "{percent}% konvertering"
+  },
+  "funnelSteps": {
+    "onboardingCompleted": "Onboarding fuldført",
+    "clientCreated": "Oprettet kunde",
+    "projectCreated": "Oprettet projekt",
+    "invoiceCreated": "Oprettet faktura",
+    "activated": "Aktiveret (tid inden for {days} dage)"
+  },
+  "featureNames": {
+    "timeTracking": "Tidsregistrering",
+    "invoicing": "Fakturering",
+    "klippekort": "Klippekort",
+    "calendarSync": "Kalender sync",
+    "browserExtension": "Browser extension",
+    "tasks": "Opgavestyring"
+  }
+}

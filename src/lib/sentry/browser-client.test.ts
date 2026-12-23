@@ -90,6 +90,24 @@ it("captures an uncaught browser error in beta through the global handler", asyn
   });
 });
 
+it("sends the page URL without query string or portal token (Fejlspor)", async () => {
+  vi.resetModules();
+  const token = "test-token-000000000000000000000";
+  window.location.href = `https://timetrack.dk/portal/t/${token}?q=Hansens%20VVS`;
+  vi.stubEnv("NEXT_PUBLIC_SENTRY_DSN", "https://public@example.com/1");
+  vi.stubEnv("NEXT_PUBLIC_SENTRY_BROWSER_ENABLED", "true");
+  await import("../../instrumentation-client");
+  const Sentry = await import("@sentry/browser");
+  Sentry.captureException(new Error("Portal failure"));
+  await Sentry.flush(2000);
+
+  const body = JSON.stringify(envelopes);
+  expect(envelopes).toHaveLength(1);
+  expect(body).toContain("https://timetrack.dk/portal/t/[Filtered]");
+  expect(body).not.toContain(token);
+  expect(body).not.toContain("Hansens");
+});
+
 it("keeps browser reporting disabled when the feature flag is false", async () => {
   vi.resetModules();
   window.location.href = "https://timetrack.dk/";

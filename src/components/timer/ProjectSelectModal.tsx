@@ -1,8 +1,14 @@
 "use client";
 
-import { Search, X } from "lucide-react";
+import { Plus, Search, X } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { useUiText } from "@/components/ui/use-ui-text";
+import {
+  MIN_CLIENT_NAME_LENGTH,
+  useInlineClientCreate,
+} from "@/hooks/useInlineClientCreate";
 
 interface Client {
   id: string;
@@ -45,16 +51,31 @@ export function ClientProjectSelectModal({
   const modalRef = useRef<HTMLDivElement>(null);
   const previousActiveElement = useRef<HTMLElement | null>(null);
   const [search, setSearch] = useState("");
+  const tUi = useUiText();
+  const { createClient, isCreating } = useInlineClientCreate();
+  // Ny kunde direkte fra søgefeltet: ellers er en tom kundeliste en blindgyde
+  const createName = search.trim();
+  const canCreate =
+    createName.length >= MIN_CLIENT_NAME_LENGTH &&
+    !clients?.some(
+      (c) => c.name.trim().toLowerCase() === createName.toLowerCase(),
+    );
+  const handleCreate = async () => {
+    const id = await createClient(createName);
+    if (!id) return;
+    setSearch("");
+    onSelectClientOnly(id);
+  };
 
-  // Keyboard handling
-  const handleKeyDown = useCallback(
-    (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        onClose();
-      }
-    },
-    [onClose],
-  );
+  // Keyboard handling. Forælderen tegnes hvert sekund (timeren) med en ny
+  // onClose; via en ref kører fokus-effekten nedenfor kun ved åbning og lukning.
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+  const handleKeyDown = useCallback((e: KeyboardEvent) => {
+    if (e.key === "Escape") {
+      onCloseRef.current();
+    }
+  }, []);
 
   // Focus trap
   const handleTabKey = useCallback((e: KeyboardEvent) => {
@@ -86,8 +107,13 @@ export function ClientProjectSelectModal({
       document.addEventListener("keydown", handleTabKey);
       document.body.style.overflow = "hidden";
 
+      // Søgefeltet får fokus (ikke luk-knappen), så brugeren kan skrive med
+      // det samme, og tasterne ikke ryger videre til kommandopaletten.
       setTimeout(() => {
-        modalRef.current?.querySelector<HTMLElement>("button")?.focus();
+        const target =
+          modalRef.current?.querySelector<HTMLElement>('input[type="text"]') ??
+          modalRef.current?.querySelector<HTMLElement>("button");
+        target?.focus();
       }, 50);
     }
 
@@ -104,7 +130,11 @@ export function ClientProjectSelectModal({
 
   if (!isOpen) return null;
 
-  return (
+  // Portal til body: topbjælken er sticky (z-10) og danner sin egen stacking
+  // context, så den svævende timerknap ellers lå over dialogen og tog
+  // klikket på "Færdig" på mobil.
+  if (typeof document === "undefined") return null;
+  return createPortal(
     // biome-ignore lint/a11y/useKeyWithClickEvents: klik udenfor lukker dialogen som musegenvej; tastaturvejen er Escape og dialogens egen luk-knap
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 animate-in fade-in duration-200"
@@ -150,6 +180,16 @@ export function ClientProjectSelectModal({
               autoFocus
               value={search}
               onChange={(e) => setSearch(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key !== "Enter" || !canCreate) return;
+                const query = createName.toLowerCase();
+                const anyMatch =
+                  clients?.some((c) => c.name.toLowerCase().includes(query)) ||
+                  projects?.some((p) => p.name.toLowerCase().includes(query));
+                if (anyMatch) return;
+                e.preventDefault();
+                void handleCreate();
+              }}
               placeholder={t("projectSelect.searchPlaceholder")}
               className="w-full rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 py-2 pl-9 pr-3 text-sm text-gray-900 dark:text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-transparent"
             />
@@ -297,13 +337,25 @@ export function ClientProjectSelectModal({
             );
           })()}
 
-          {(!clients || clients.length === 0) && (
+          {(!clients || clients.length === 0) && !canCreate && (
             <div className="text-center py-8 text-gray-500 dark:text-gray-400">
               <p>{t("projectSelect.noClients")}</p>
-              <p className="text-sm mt-1">
-                {t("projectSelect.createClientFirst")}
-              </p>
+              <p className="text-sm mt-1">{t("projectSelect.typeToCreate")}</p>
             </div>
+          )}
+
+          {canCreate && (
+            <button
+              type="button"
+              onClick={() => void handleCreate()}
+              disabled={isCreating}
+              className="flex min-h-11 w-full items-center gap-2 rounded-lg border border-dashed border-brand-300 px-3 py-2 text-left text-sm font-medium text-brand-700 hover:bg-brand-50 disabled:opacity-60 dark:border-brand-600 dark:text-brand-300 dark:hover:bg-gray-800"
+            >
+              <Plus className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span className="min-w-0 truncate">
+                {tUi("client.create", { name: createName })}
+              </span>
+            </button>
           )}
 
           {clients &&
@@ -325,6 +377,7 @@ export function ClientProjectSelectModal({
             )}
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

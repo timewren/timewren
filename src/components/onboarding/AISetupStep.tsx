@@ -15,6 +15,7 @@ import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { toast } from "sonner";
 import { useBrand } from "@/components/BrandContext";
+import { copyToClipboard } from "@/lib/user-actions";
 import { trpc } from "@/providers/trpc-provider";
 
 interface AISetupStepProps {
@@ -52,7 +53,7 @@ export function AISetupStep({ onNext, onBack }: AISetupStepProps) {
     onSuccess: () => {
       setEmailEnabled(true);
       toast.success(t("emailEnabledToast"));
-      utils.user.getEmailToTaskSettings.invalidate();
+      void utils.user.getEmailToTaskSettings.invalidate();
     },
     onError: (error) => {
       toast.error(t("emailEnableFailed"), {
@@ -63,9 +64,9 @@ export function AISetupStep({ onNext, onBack }: AISetupStepProps) {
 
   const updateAIMutation = trpc.user.updateAISettings.useMutation();
 
-  const handleCopyEmail = () => {
+  const handleCopyEmail = async () => {
     if (emailSettings?.inboundEmail) {
-      navigator.clipboard.writeText(emailSettings.inboundEmail);
+      if (!(await copyToClipboard(emailSettings.inboundEmail))) return;
       setCopiedEmail(true);
       toast.success(t("emailCopied"));
       setTimeout(() => setCopiedEmail(false), 2000);

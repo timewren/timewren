@@ -132,6 +132,9 @@ function fakeStripe() {
 const updates: Record<string, unknown>[] = [];
 const db = {
   query: {
+    organizations: {
+      findFirst: vi.fn(async () => ({ id: "org_1" }) as { id: string } | null),
+    },
     users: {
       findFirst: vi.fn(async () => ({
         email: "owner@example.com",
@@ -197,6 +200,20 @@ function checkout(
 }
 
 describe("createTimewrenCheckout", () => {
+  it("slettet organisation (sletningen committede under låsen): intet checkout og ingen kunde", async () => {
+    const orgs = (
+      db as unknown as {
+        query: { organizations: { findFirst: ReturnType<typeof vi.fn> } };
+      }
+    ).query.organizations;
+    orgs.findFirst.mockResolvedValueOnce(null);
+    await expect(
+      checkout({ ...base(), sub: freeRow, tier: "solo" }),
+    ).rejects.toMatchObject({ code: "NOT_FOUND" });
+    expect(stripe.customers.create).not.toHaveBeenCalled();
+    expect(stripe.checkout.sessions.create).not.toHaveBeenCalled();
+  });
+
   it("ny kunde: oprettes med kontoens mail, gemmes, og prøven gives", async () => {
     const res = await checkout({
       ...base(),
@@ -291,6 +308,23 @@ describe("createTimewrenCheckout", () => {
         tier: "business",
       }),
     ).rejects.toMatchObject({ code: "CONFLICT" });
+    expect(stripe.checkout.sessions.create).not.toHaveBeenCalled();
+  });
+
+  it("butiksabonnement i betalingsforsøg (rækken står som canceled): afvist", async () => {
+    await expect(
+      checkout({
+        ...base(),
+        sub: {
+          ...freeRow,
+          status: "canceled",
+          storeProvider: "apple",
+          storeStatus: "billing_retry",
+        },
+        tier: "solo",
+      }),
+    ).rejects.toMatchObject({ code: "CONFLICT" });
+    expect(stripe.customers.create).not.toHaveBeenCalled();
     expect(stripe.checkout.sessions.create).not.toHaveBeenCalled();
   });
 
@@ -451,6 +485,7 @@ describe("createTimewrenCheckout: samtidige kald", () => {
     };
     const sharedDb = {
       query: {
+        organizations: { findFirst: vi.fn(async () => ({ id: "org_1" })) },
         users: {
           findFirst: vi.fn(async () => ({
             email: "x@example.com",
@@ -544,7 +579,8 @@ describe("createTimewrenPortal", () => {
     expect(stripe.billingPortal.sessions.create).toHaveBeenCalledWith({
       customer: "cus_1",
       configuration: "bpc_tw",
-      return_url: "https://timewren.com/dashboard/settings/subscription",
+      return_url:
+        "https://timewren.com/dashboard/settings/subscription?portal=return",
     });
     expect(stripe.billingPortal.configurations.create).not.toHaveBeenCalled();
   });

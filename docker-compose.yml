@@ -54,6 +54,9 @@ services:
       NEXT_PUBLIC_BRAND: ${NEXT_PUBLIC_BRAND:-timewren}
       # Run database migrations on every start (safe on an empty database).
       MIGRATE_ON_START: "1"
+      # If a migration fails, the app stops with the reason in its log, and the
+      # previous version can be started again. "continue" starts it anyway.
+      MIGRATION_FAILURE: ${MIGRATION_FAILURE:-stop}
       # Uploads, attachments and exports on the `storage` volume. For S3/MinIO set
       # STORAGE_DRIVER=s3 in .env and fill in the S3_* variables.
       STORAGE_DRIVER: ${STORAGE_DRIVER:-local}

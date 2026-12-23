@@ -5,9 +5,15 @@ import { recurringInvoices } from "@/lib/db/schema";
 import { runWithOwnerCurrency } from "@/lib/demo/server-currency";
 import { formatCurrency } from "@/lib/format";
 import { sendNotification } from "@/lib/notifications";
+import { channelFailures } from "@/lib/notifications/failures";
 import { ownerAllowsRecurringInvoices } from "@/lib/recurring-invoices/plan";
 import { runDueRecurringInvoice } from "@/lib/recurring-invoices/run";
 import { copenhagenToday } from "@/lib/time/copenhagen";
+import {
+  type CronFailure,
+  captureCronErrors,
+  cronFailure,
+} from "@/lib/utils/sentry";
 
 // Gentagne fakturaer (#198): dagligt cron der opretter KLADDER for skabeloner
 // hvis næste kørselsdato er nået, og giver brugeren besked. Intet sendes til
@@ -49,6 +55,7 @@ export const GET = withCronLogging("recurring-invoices", async () => {
   let skippedPlan = 0;
   let failed = 0;
 
+  const errors: CronFailure[] = [];
   for (const row of due) {
     const planKey = `${row.organizationId ?? ""}:${row.userId}`;
     let allowed = planCache.get(planKey);
@@ -89,6 +96,7 @@ export const GET = withCronLogging("recurring-invoices", async () => {
       }
     } catch (err) {
       failed++;
+      errors.push(cronFailure(row.id, err));
       console.error(
         `[Recurring Invoices] ${row.id} fejlede:`,
         err instanceof Error ? err.message : err,
@@ -100,40 +108,54 @@ export const GET = withCronLogging("recurring-invoices", async () => {
   // vælte kørslen.
   for (const { userId, organizationId, list } of createdByOwner.values()) {
     try {
-      await runWithOwnerCurrency({ userId, organizationId }, () =>
-        sendNotification({
-          type: "recurring_invoice_draft",
-          userId,
-          i18n:
-            list.length === 1
-              ? {
-                  key: "recurringOne",
-                  values: {
-                    name: list[0].name,
-                    amount: formatCurrency(list[0].amount),
+      const results = await runWithOwnerCurrency(
+        { userId, organizationId },
+        () =>
+          sendNotification({
+            type: "recurring_invoice_draft",
+            userId,
+            i18n:
+              list.length === 1
+                ? {
+                    key: "recurringOne",
+                    values: {
+                      name: list[0].name,
+                      amount: formatCurrency(list[0].amount),
+                    },
+                  }
+                : {
+                    key: "recurringMany",
+                    values: {
+                      count: list.length,
+                      list: list
+                        .map((l) => `"${l.name}" (${formatCurrency(l.amount)})`)
+                        .join(", "),
+                    },
                   },
-                }
-              : {
-                  key: "recurringMany",
-                  values: {
-                    count: list.length,
-                    list: list
-                      .map((l) => `"${l.name}" (${formatCurrency(l.amount)})`)
-                      .join(", "),
-                  },
-                },
-          url: "/dashboard/invoices?status=draft",
-        }),
+            url: "/dashboard/invoices?status=draft",
+          }),
+      );
+      errors.push(
+        ...channelFailures(userId, results, "Notifikation om kladde"),
       );
     } catch (err) {
       console.error("[Recurring Invoices] Notifikation fejlede:", err);
+      errors.push(cronFailure(userId, err, "Notifikation om kladde"));
     }
   }
+
+  captureCronErrors(errors, "/api/cron/recurring-invoices");
 
   return {
     itemsProcessed: due.length,
     itemsSucceeded: created,
     itemsFailed: failed,
-    metadata: { created, empty, duplicates, skippedPlan },
+    metadata: {
+      created,
+      empty,
+      duplicates,
+      skippedPlan,
+      ...(errors.length > 0 && { errors }),
+    },
   };
 });

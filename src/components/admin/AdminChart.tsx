@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { InlineSpinner } from "@/components/ui/LoadingScreen";
 
 interface BarData {
@@ -16,7 +17,7 @@ export function AdminChart({
   color = "blue",
   secondaryColor,
   height = 256,
-  emptyMessage = "Ingen data endnu",
+  emptyMessage,
   isLoading = false,
   legend,
 }: {
@@ -28,6 +29,7 @@ export function AdminChart({
   isLoading?: boolean;
   legend?: { primary: string; secondary: string };
 }) {
+  const t = useTranslations("adminFinance");
   const colorMap = {
     blue: "bg-blue-500 hover:bg-blue-600",
     green: "bg-green-500 hover:bg-green-600",
@@ -74,7 +76,7 @@ export function AdminChart({
         className="flex items-center justify-center text-gray-500"
         style={{ height }}
       >
-        {emptyMessage}
+        {emptyMessage ?? t("chart.empty")}
       </div>
     );
   }

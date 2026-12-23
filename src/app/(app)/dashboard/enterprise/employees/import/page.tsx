@@ -35,6 +35,8 @@ function ImportPageContent() {
   const [result, setResult] = useState<{
     created: string[];
     skipped: string[];
+    // Har allerede en konto og skal selv acceptere en invitation
+    invited: string[];
     errors: Array<{ email: string; message: string }>;
     // Manglende ledere efter andet pas (#464) — advarsel, ikke fejl
     warnings?: Array<{ email: string; message: string }>;
@@ -213,7 +215,7 @@ function ImportPageContent() {
             type="button"
             onClick={() => importMutation.mutate({ rows })}
             disabled={importMutation.isPending}
-            className="inline-flex items-center gap-2 rounded-lg bg-green-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-green-700 disabled:opacity-50"
+            className="inline-flex items-center gap-2 rounded-lg bg-tt-gran px-4 py-2.5 text-sm font-medium text-tt-paa-gran hover:bg-tt-gran-moerk disabled:opacity-50"
           >
             <Upload className="h-4 w-4" />
             {importMutation.isPending
@@ -234,6 +236,16 @@ function ImportPageContent() {
                 })
               : t("created", { count: result.created.length })}
           </p>
+          {result.invited.length > 0 && (
+            <div className="text-sm text-gray-600 dark:text-gray-300">
+              <p>{t("invited", { count: result.invited.length })}</p>
+              <ul className="mt-1 space-y-1">
+                {result.invited.map((email) => (
+                  <li key={email}>{email}</li>
+                ))}
+              </ul>
+            </div>
+          )}
           {result.errors.length > 0 && (
             <ul className="space-y-1 text-sm text-amber-700 dark:text-amber-400">
               {result.errors.map((e) => (

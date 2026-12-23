@@ -3,14 +3,10 @@
 import { ArrowRight, Check, Clock, Rocket } from "lucide-react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
+import { useModules } from "@/hooks/useModules";
+import { useOrgRole } from "@/hooks/useOrgRole";
+import { checklistComplete, checklistSteps } from "@/lib/onboarding/checklist";
 import { trpc } from "@/providers/trpc-provider";
-
-const STEPS = [
-  { key: "hasClient", href: "/dashboard/clients" },
-  { key: "hasTimeEntry", href: "/dashboard/time" },
-  { key: "hasKlippekort", href: "/dashboard/klippekort" },
-  { key: "hasInvoice", href: "/dashboard/invoices" },
-] as const;
 
 const CHECKLIST_KEY = "onboarding-checklist";
 
@@ -22,9 +18,11 @@ const CHECKLIST_KEY = "onboarding-checklist";
  * gratis adgang og manuelle abonnementer, som før aldrig så den.
  * Trial-nedtællingen (+ betalings-CTA) er fortsat kun for trials.
  *
- * Best practice: "Opret din konto" er et gratis, allerede fuldført første
- * punkt (synlig quick win), og en progres-bar viser fremdriften. Skjules
- * server-side (users.dismissedBanners), og forsvinder selv når alt er done.
+ * Fem rolige trin for en freelancer (src/lib/onboarding/checklist.ts): første
+ * tid, en kunde med timepris, klippekort eller faktura, timeren på en enhed og
+ * (valgfrit) en kollega. Trin, som moduler eller rolle ikke giver adgang til,
+ * vises ikke. Skjules server-side (users.dismissedBanners) og forsvinder selv,
+ * når de obligatoriske trin er gjort.
  */
 export function TrialActivationBanner({
   hideChecklist = false,
@@ -53,16 +51,25 @@ export function TrialActivationBanner({
   });
   const checklistDismissed = dismissed?.includes(CHECKLIST_KEY) ?? false;
 
-  const doneCount = activation
-    ? STEPS.filter((s) => activation[s.key]).length
-    : 0;
-  const allDone = activation ? doneCount === STEPS.length : false;
+  const { isEnabled, isPlaceholder } = useModules();
+  const { canManage, isResolved: roleResolved } = useOrgRole();
+  const steps = activation
+    ? checklistSteps(activation.checklist, {
+        showClients: !isPlaceholder && isEnabled("clients"),
+        showInvoicing: !isPlaceholder && isEnabled("invoicing"),
+        showKlippekort: !isPlaceholder && isEnabled("klippekort"),
+        canManageTeam: roleResolved && canManage,
+      })
+    : [];
+  const doneCount = steps.filter((s) => s.done).length;
+  const allDone = activation ? checklistComplete(steps) : false;
 
   // Vent på dismissal-listen før checklisten vises — ellers blinker den
   // frem for brugere der allerede har skjult den, indtil querien lander.
   const showChecklist =
     !hideChecklist &&
     !!activation &&
+    !isPlaceholder &&
     dismissed !== undefined &&
     !allDone &&
     !checklistDismissed;
@@ -70,10 +77,9 @@ export function TrialActivationBanner({
 
   if (!showTrialBar && !showChecklist) return null;
 
-  // Inkl. det gratis "Opret din konto"-punkt (altid fuldført)
-  const totalSteps = STEPS.length + 1;
-  const totalDone = doneCount + 1;
-  const progressPct = Math.round((totalDone / totalSteps) * 100);
+  const totalSteps = steps.length;
+  const totalDone = doneCount;
+  const progressPct = Math.round((totalDone / Math.max(totalSteps, 1)) * 100);
 
   return (
     <div className="rounded-lg border border-brand-200 bg-brand-50 p-4 dark:border-brand-600 dark:bg-tt-gran-lys">
@@ -134,29 +140,31 @@ export function TrialActivationBanner({
           </div>
 
           <ul className="mt-3 grid gap-2 sm:grid-cols-2">
-            {/* Gratis quick win — altid fuldført */}
-            <li>
-              <span className="flex items-center gap-2 text-sm text-brand-700 line-through dark:text-brand-400">
-                <Check className="h-4 w-4 shrink-0 text-green-600" />
-                {t("createAccount")}
-              </span>
-            </li>
-            {STEPS.map((step) => {
-              const done = activation[step.key];
+            {steps.map((step) => {
+              const label = (
+                <>
+                  {t(`step.${step.key}`)}
+                  {step.optional && (
+                    <span className="text-xs text-brand-700/80 dark:text-brand-400/80">
+                      ({t("optional")})
+                    </span>
+                  )}
+                </>
+              );
               return (
                 <li key={step.key}>
-                  {done ? (
-                    <span className="flex items-center gap-2 text-sm text-brand-700 line-through dark:text-brand-400">
+                  {step.done ? (
+                    <span className="flex min-h-11 items-center gap-2 text-sm text-brand-700 line-through dark:text-brand-400 sm:min-h-0">
                       <Check className="h-4 w-4 shrink-0 text-green-600" />
-                      {t(`step.${step.key}`)}
+                      {label}
                     </span>
                   ) : (
                     <Link
                       href={step.href}
-                      className="flex items-center gap-2 text-sm text-brand-900 hover:underline dark:text-brand-300"
+                      className="flex min-h-11 items-center gap-2 text-sm text-brand-900 hover:underline dark:text-brand-300 sm:min-h-0"
                     >
                       <span className="h-4 w-4 shrink-0 rounded-full border-2 border-brand-400" />
-                      {t(`step.${step.key}`)}
+                      {label}
                     </Link>
                   )}
                 </li>

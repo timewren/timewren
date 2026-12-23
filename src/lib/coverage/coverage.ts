@@ -1,4 +1,5 @@
 import { syncT } from "@/i18n/sync-text";
+import { round2 } from "@/lib/math/round";
 // Dækningsgrad (#679): hvor stor en del af den normale arbejdstid der er
 // logget, delt i fakturerbar/ikke-fakturerbar og pr. kunde.
 //
@@ -26,10 +27,6 @@ export const MAX_HOURS_PER_DAY = 24;
 export type CoveragePeriod = "day" | "week" | "month";
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
-
-function round2(n: number): number {
-  return Math.round(n * 100) / 100;
-}
 
 function isIsoWeekday(v: string): v is IsoWeekday {
   return (ISO_WEEKDAYS as readonly string[]).includes(v);

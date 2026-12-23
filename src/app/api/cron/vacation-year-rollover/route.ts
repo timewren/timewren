@@ -2,6 +2,7 @@ import { withCronLogging } from "@/lib/cron/log-cron-run";
 import { db } from "@/lib/db";
 import { deactivateEndedEmployments } from "@/lib/enterprise/employment-deactivation";
 import { runVacationYearRollover } from "@/lib/enterprise/vacation-accrual";
+import { type CronFailure, captureCronErrors } from "@/lib/utils/sentry";
 
 // Cron schedule: 30 4 * * * (dagligt, ~06:30 dansk tid)
 // Årsskifte for ferie (#461): saldo-perioder der er udløbet uden rollover i
@@ -9,7 +10,9 @@ import { runVacationYearRollover } from "@/lib/enterprise/vacation-accrual";
 // fortabt. Idempotent via rolled_over_at + rollover-referencer i ledgeren.
 
 export const GET = withCronLogging("vacation-year-rollover", async () => {
-  const result = await runVacationYearRollover(db);
+  const errors: CronFailure[] = [];
+  const result = await runVacationYearRollover(db, {}, errors);
+  captureCronErrors(errors, "/api/cron/vacation-year-rollover");
   // Fratrædelser med fremtidig dato (#465): profilen deaktiveres først når
   // datoen er passeret, så medarbejderen kan registrere til og med sidste dag
   const deactivated = await deactivateEndedEmployments(db);
@@ -17,6 +20,10 @@ export const GET = withCronLogging("vacation-year-rollover", async () => {
     itemsProcessed: result.candidates,
     itemsSucceeded: result.rolledOver,
     itemsFailed: result.failed,
-    metadata: { skipped: result.skipped, deactivated },
+    metadata: {
+      skipped: result.skipped,
+      deactivated,
+      ...(errors.length > 0 && { errors }),
+    },
   };
 });

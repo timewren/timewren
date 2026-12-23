@@ -2,6 +2,7 @@ import { Clock, Plus, X } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { toast } from "sonner";
+import { useProjectListSummary } from "@/hooks/useProjectListSummary";
 import { trpc } from "@/providers/trpc-provider";
 import { formatTime } from "../utils/calendar-math";
 
@@ -13,7 +14,7 @@ export function AutoTrackBanner() {
     { refetchInterval: 60_000 },
   );
   const { data: settings } = trpc.calendar.getAutoTrackSettings.useQuery();
-  const { data: allProjects } = trpc.projects.list.useQuery();
+  const { data: allProjects } = useProjectListSummary();
   const [dismissed, setDismissed] = useState(false);
   const [expandedEventId, setExpandedEventId] = useState<string | null>(null);
   const [dismissedIds, setDismissedIds] = useState<Set<string>>(new Set());
@@ -21,9 +22,9 @@ export function AutoTrackBanner() {
   const autoTrack = trpc.calendar.autoTrackEvents.useMutation({
     onSuccess: (data) => {
       toast.success(t("autoTrack.created", { count: data.created }));
-      utils.calendar.getAutoTrackSuggestions.invalidate();
-      utils.calendar.getEvents.invalidate();
-      utils.time.list.invalidate();
+      void utils.calendar.getAutoTrackSuggestions.invalidate();
+      void utils.calendar.getEvents.invalidate();
+      void utils.time.list.invalidate();
     },
     onError: (err) => toast.error(err.message),
   });
@@ -105,7 +106,7 @@ export function AutoTrackBanner() {
                       setExpandedEventId(isExpanded ? null : ev.id)
                     }
                     disabled={autoTrack.isPending}
-                    className="inline-flex items-center gap-1 rounded-md bg-green-600 px-2 py-1 text-[11px] font-medium text-white hover:bg-green-700 disabled:opacity-50"
+                    className="inline-flex items-center gap-1 rounded-md bg-tt-gran px-2 py-1 text-[11px] font-medium text-tt-paa-gran hover:bg-tt-gran-moerk disabled:opacity-50"
                   >
                     <Plus className="h-3 w-3" />
                     {t("autoTrack.register")}

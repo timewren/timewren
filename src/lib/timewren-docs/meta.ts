@@ -6,8 +6,8 @@ import {
   docsMarkdownPath,
   docsPath,
 } from "@/lib/brands/timewren-docs";
-import { LOCALE_TAGS } from "@/lib/brands/timewren-site-copy";
-import { siteBaseUrl } from "@/lib/brands/timewren-site-meta";
+import { ogImagePath } from "@/lib/brands/timewren-site";
+import { ogLocale, siteBaseUrl } from "@/lib/brands/timewren-site-meta";
 import { isTranslated } from "./content";
 import { DOCS_UI } from "./ui";
 
@@ -37,7 +37,9 @@ export function docsPageMetadata({
     ? locale
     : DOCS_DEFAULT_LOCALE;
   const url = `${base}${docsPath(slugs, canonicalLocale)}`;
-  const fullTitle = `${title} | ${DOCS_UI[locale].metaTitleSuffix}`;
+  const ui = DOCS_UI[locale];
+  const fullTitle =
+    ui.metaTitles[slugs.join("/")] ?? `${title} | ${ui.metaTitleSuffix}`;
   return {
     metadataBase: new URL(base),
     title: fullTitle,
@@ -57,15 +59,22 @@ export function docsPageMetadata({
       title: fullTitle,
       description,
       url,
-      locale: locale === "en" ? "en_US" : LOCALE_TAGS[locale].replace("-", "_"),
+      locale: ogLocale(locale),
+      alternateLocale: translated.filter((l) => l !== locale).map(ogLocale),
       images: [
         {
-          url: "/brand/timewren/og-image.png",
+          url: ogImagePath("docs", locale),
           width: 1200,
           height: 630,
-          alt: "TimeWren",
+          alt: fullTitle,
         },
       ],
+    },
+    twitter: {
+      card: "summary_large_image",
+      title: fullTitle,
+      description,
+      images: [ogImagePath("docs", locale)],
     },
     icons: {
       icon: [

@@ -1,15 +1,17 @@
 import { TRPCClientError } from "@trpc/client";
 import { observable } from "@trpc/server/observable";
 import { describe, expect, it } from "vitest";
+import { syncT } from "@/i18n/sync-text";
 import { isNetworkError } from "@/lib/offline/queue";
 import type { AppRouter } from "@/lib/trpc/routers";
 import {
   errorToastAction,
   friendlyErrorLink,
   friendlyErrorMessage,
-  NETWORK_ERROR_MESSAGE,
-  SERVER_ERROR_MESSAGE,
 } from "../friendly-error";
+
+const NETWORK_ERROR_MESSAGE = syncT("friendly.network");
+const SERVER_ERROR_MESSAGE = syncT("friendly.server");
 
 function serverError(message: string, code: string, httpStatus: number) {
   return TRPCClientError.from<AppRouter>({

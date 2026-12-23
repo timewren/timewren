@@ -24,8 +24,8 @@ import {
   type ReviewedInvoice,
   SendInvoiceDialog,
 } from "@/components/invoices/SendInvoiceDialog";
-import { useEscapeKey } from "@/hooks/useEscapeKey";
-import { formatCurrency, formatTime, toLocalDateStr } from "@/lib/format";
+import { DialogPanel } from "@/components/ui/DialogPanel";
+import { formatCurrency, formatHours, toLocalDateStr } from "@/lib/format";
 import { trpc } from "@/providers/trpc-provider";
 
 interface CreateInvoiceSlideOverProps {
@@ -71,7 +71,7 @@ export function CreateInvoiceSlideOver({
     id: string;
     destination: Exclude<Destination, "draft">;
   } | null>(null);
-  useEscapeKey(onClose, isOpen && !pendingInvoice && !isSubmitting);
+  const titleId = useId();
   const sendMutation = trpc.invoices.sendEmail.useMutation();
 
   const utils = trpc.useUtils();
@@ -286,7 +286,12 @@ export function CreateInvoiceSlideOver({
       />
 
       {/* Slide-over panel */}
-      <div className="fixed inset-y-0 right-0 z-50 w-full max-w-md bg-white dark:bg-gray-900 shadow-xl flex flex-col">
+      <DialogPanel
+        labelledBy={titleId}
+        onClose={onClose}
+        closeOnEscape={!pendingInvoice && !isSubmitting}
+        className="fixed inset-y-0 right-0 z-50 w-full max-w-md bg-white dark:bg-gray-900 shadow-xl flex flex-col"
+      >
         {/* Header */}
         <div className="flex items-center justify-between border-b border-gray-200 dark:border-gray-700 px-6 py-4">
           <div className="flex items-center gap-3">
@@ -294,7 +299,10 @@ export function CreateInvoiceSlideOver({
               <FileText className="h-5 w-5 text-brand-600 dark:text-brand-400" />
             </div>
             <div>
-              <h2 className="text-lg font-semibold text-gray-900 dark:text-white">
+              <h2
+                id={titleId}
+                className="text-lg font-semibold text-gray-900 dark:text-white"
+              >
                 {t("createInvoice.title")}
               </h2>
               <p className="text-sm text-gray-500 dark:text-gray-400">
@@ -331,7 +339,7 @@ export function CreateInvoiceSlideOver({
                   {t("createInvoice.hours")}
                 </p>
                 <p className="text-lg font-semibold text-gray-900 dark:text-white">
-                  {formatTime(totalHours)}
+                  {formatHours(totalHours)}
                 </p>
               </div>
             </div>
@@ -492,7 +500,7 @@ export function CreateInvoiceSlideOver({
             </button>
           </div>
         </div>
-      </div>
+      </DialogPanel>
 
       <SendInvoiceDialog
         invoiceId={

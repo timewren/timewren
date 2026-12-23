@@ -16,7 +16,9 @@
     "none": "No subscription found. Start by choosing a plan.",
     "choosePlan": "Choose a plan",
     "previousWebPayments": "Previous payments on the web",
-    "redirecting": "Redirecting..."
+    "redirecting": "Redirecting...",
+    "loadFailed": "Your subscription could not be loaded.",
+    "retry": "Try again"
   },
   "cycle": {
     "monthly": "Monthly",
@@ -230,6 +232,7 @@
     "seatCount": "{count, plural, one {# user} other {# users}}",
     "renews": "Renews on {date}",
     "endsOn": "Ends on {date}. After that you're on the Free plan.",
+    "trialDaysLeft": "({count, plural, one {# day} other {# days}} left)",
     "trialEnds": "Trial ends on {date}",
     "billedYearly": "Billed yearly",
     "pastDue": "Your latest payment failed. Update your card to keep access.",

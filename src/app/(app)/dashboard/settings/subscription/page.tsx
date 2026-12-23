@@ -35,6 +35,7 @@ import { useBillingEnabled } from "@/hooks/useBillingEnabled";
 import { toIntlLocale } from "@/i18n/format-locale";
 import { useActiveOrganization, useListOrganizations } from "@/lib/auth-client";
 import { PRIVAT_MAX_ACTIVE_CLIENTS } from "@/lib/billing/plan-gate";
+import { checkoutStarted, takeCheckout } from "@/lib/billing/timewren-funnel";
 import {
   basePriceForTier,
   includedSeatsForTier,
@@ -46,6 +47,7 @@ import {
 import { ORG_LINK_PARAM, orgLinkGate } from "@/lib/org-link";
 import { switchActiveOrganization } from "@/lib/org-switch";
 import type { RouterOutputs } from "@/lib/trpc/routers";
+import { trackCloudFunnel } from "@/lib/umami-events";
 import { trpc } from "@/providers/trpc-provider";
 
 /** Rangorden til opgraderings-logik: free < privat < solo < team < business. */
@@ -361,7 +363,14 @@ export default function SubscriptionPage() {
   const isStripe = provider === "stripe";
   const billingQuery = { enabled: billingEnabled && !isStripe };
 
-  const { data: details, isLoading } = trpc.subscription.getDetails.useQuery();
+  const {
+    data: details,
+    isLoading,
+    isError,
+    isPaused,
+    isFetching,
+    refetch: refetchDetails,
+  } = trpc.subscription.getDetails.useQuery();
   const { data: seatInfo } = trpc.organization.checkSeatAvailability.useQuery();
   const { data: foundingOrg } = trpc.organization.getFounding.useQuery();
   const { data: myTier } = trpc.foundingTier.getMyTier.useQuery(
@@ -387,6 +396,11 @@ export default function SubscriptionPage() {
 
   const createCheckoutMutation =
     trpc.subscription.createCheckoutSession.useMutation({
+      onSuccess: (_data, input) =>
+        checkoutStarted(
+          input.planTier,
+          input.billingCycle ?? details?.billingCycle,
+        ),
       onError: (error) => toast.error(error.message),
     });
   const createPortalMutation =
@@ -399,7 +413,7 @@ export default function SubscriptionPage() {
     });
   const changePlanMutation = trpc.subscription.changePlan.useMutation({
     onSuccess: (_data, variables) => {
-      utils.subscription.getDetails.invalidate();
+      void utils.subscription.getDetails.invalidate();
       toast.success(
         variables.billingCycle === "yearly"
           ? t("toast.planChangedYearly")
@@ -410,7 +424,7 @@ export default function SubscriptionPage() {
   });
   const cancelMutation = trpc.subscription.cancel.useMutation({
     onSuccess: () => {
-      utils.subscription.getDetails.invalidate();
+      void utils.subscription.getDetails.invalidate();
       setShowCancelModal(false);
       toast.success(t("toast.canceled"));
     },
@@ -418,7 +432,7 @@ export default function SubscriptionPage() {
   });
   const reactivateMutation = trpc.subscription.reactivate.useMutation({
     onSuccess: () => {
-      utils.subscription.getDetails.invalidate();
+      void utils.subscription.getDetails.invalidate();
       toast.success(t("toast.reactivated"));
     },
     onError: (error) => toast.error(error.message),
@@ -450,21 +464,25 @@ export default function SubscriptionPage() {
         setReseatsReminder(reseats);
         setDesiredExtraSeats(reseats);
       }
-      utils.subscription.getDetails.invalidate();
+      void utils.subscription.getDetails.invalidate();
+      // Cloud-tragten: kun success-returen måler checkout_completed (ikke
+      // webhooken), og kun for et checkout startet i denne fane.
+      const completed = takeCheckout();
+      if (completed) trackCloudFunnel("checkout_completed", completed);
       if (isStripe) {
         // Stripe-webhooken kan lande lidt efter kunden: hent igen om lidt.
-        utils.timewrenBilling.overview.invalidate();
+        void utils.timewrenBilling.overview.invalidate();
         setTimeout(() => {
-          utils.timewrenBilling.overview.invalidate();
-          utils.subscription.getDetails.invalidate();
+          void utils.timewrenBilling.overview.invalidate();
+          void utils.subscription.getDetails.invalidate();
         }, 4000);
       }
       router.replace("/dashboard/settings/subscription");
     }
     if (searchParams.get("seats_success") === "true") {
       toast.success(t("toast.seatsUpdated"));
-      utils.subscription.getDetails.invalidate();
-      utils.organization.checkSeatAvailability.invalidate();
+      void utils.subscription.getDetails.invalidate();
+      void utils.organization.checkSeatAvailability.invalidate();
       router.replace("/dashboard/settings/subscription");
     }
     if (searchParams.get("canceled") === "true") {
@@ -603,6 +621,35 @@ export default function SubscriptionPage() {
           description={t("header.description")}
         />
         <LoadingScreen message={t("states.loading")} />
+      </div>
+    );
+  }
+
+  // Uden et svar (fejl eller offline) ved vi ikke, om kunden har et
+  // abonnement, så der må hverken stå "intet abonnement" eller vises et køb.
+  if (details === undefined && (isError || isPaused)) {
+    return (
+      <div className="mx-auto max-w-4xl space-y-4">
+        <PageHeader
+          title={t("header.title")}
+          description={t("header.description")}
+        />
+        <div
+          role="alert"
+          className="rounded-xl border border-gray-200/80 dark:border-gray-800 bg-white dark:bg-gray-900 p-8 text-center"
+        >
+          <p className="text-gray-600 dark:text-gray-400">
+            {t("states.loadFailed")}
+          </p>
+          <button
+            type="button"
+            onClick={() => refetchDetails()}
+            disabled={isFetching}
+            className="mt-4 inline-flex items-center gap-2 rounded-lg bg-tt-gran px-6 py-2.5 font-medium text-tt-paa-gran transition-colors hover:bg-tt-gran-moerk disabled:opacity-60"
+          >
+            {t("states.retry")}
+          </button>
+        </div>
       </div>
     );
   }

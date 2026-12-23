@@ -10,6 +10,7 @@ import {
   timeEntries,
   users,
 } from "@/lib/db/schema";
+import { type CronFailure, cronFailure } from "@/lib/utils/sentry";
 import { liveDemoUsersWhere } from "./create-demo-account";
 import { DEMO_TTL_MS } from "./demo-mode";
 
@@ -43,6 +44,7 @@ const BATCH_SIZE = 200;
 export async function cleanupExpiredDemoUsers(
   db: Db,
   now: Date = new Date(),
+  failures: CronFailure[] = [],
 ): Promise<DemoCleanupResult> {
   const cutoff = new Date(now.getTime() - DEMO_TTL_MS);
   const expired = await db
@@ -60,6 +62,7 @@ export async function cleanupExpiredDemoUsers(
       deleted++;
     } catch (err) {
       failed++;
+      failures.push(cronFailure(id, err));
       console.error(
         `[Demo] Oprydning af demobruger ${id} fejlede:`,
         err instanceof Error ? err.message : err,
@@ -72,7 +75,7 @@ export async function cleanupExpiredDemoUsers(
 /** Sletter én demokonto helt (se cleanupExpiredDemoUsers). */
 export async function deleteDemoAccount(db: Db, userId: string): Promise<void> {
   await deletePrepaidUsage(db, userId);
-  await deleteUserAccountCompletely(db, userId);
+  await deleteUserAccountCompletely(db, userId, { skipRevenueCat: true });
 }
 
 async function deletePrepaidUsage(db: Db, userId: string): Promise<void> {

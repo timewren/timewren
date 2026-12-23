@@ -4,6 +4,7 @@ import sharp from "sharp";
 import { tr } from "@/i18n/server-text";
 import { auth } from "@/lib/auth";
 import { resolveActiveOrgId } from "@/lib/auth/active-org";
+import { refuseForeignOrigin } from "@/lib/auth/request-origin";
 import { db } from "@/lib/db";
 import {
   readFormDataWithLimit,
@@ -21,6 +22,9 @@ const MAX_SIZE = 10 * 1024 * 1024;
 const ALLOWED_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"];
 
 export async function POST(request: NextRequest) {
+  const refused = await refuseForeignOrigin(request);
+  if (refused) return refused;
+
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session?.user) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });

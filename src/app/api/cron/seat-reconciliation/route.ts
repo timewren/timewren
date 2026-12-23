@@ -18,6 +18,11 @@ import { members, subscriptions } from "@/lib/db/schema";
 import { grantEnterpriseForTierSafe } from "@/lib/modules/plan-grants";
 import { notifyAdmin } from "@/lib/notifications/admin";
 import { isStoreManaged } from "@/lib/store-billing/state";
+import {
+  type CronFailure,
+  captureCronErrors,
+  cronFailure,
+} from "@/lib/utils/sentry";
 
 // Seat-reconciliation (#149): maxSeats opdateres kun af Alunta-webhooks —
 // fejler en webhook, divergerer seats stille (gratis over-seats eller
@@ -68,6 +73,7 @@ export const GET = withCronLogging("seat-reconciliation", async (_request) => {
   let overSeat = 0;
   let failed = 0;
 
+  const errors: CronFailure[] = [];
   for (const sub of active) {
     try {
       // Pladser følger forbrug (8/9-2026): for Team/Business med seats-add-on
@@ -175,12 +181,15 @@ export const GET = withCronLogging("seat-reconciliation", async (_request) => {
       }
     } catch (err) {
       failed++;
+      errors.push(cronFailure(sub.id, err));
       console.error(
         `[Seat Reconciliation] ${sub.id} fejlede:`,
         err instanceof Error ? err.message : err,
       );
     }
   }
+
+  captureCronErrors(errors, "/api/cron/seat-reconciliation");
 
   return {
     itemsProcessed: checked + failed,
@@ -190,6 +199,7 @@ export const GET = withCronLogging("seat-reconciliation", async (_request) => {
       corrected,
       overSeat,
       skippedInactive: subs.length - active.length,
+      ...(errors.length > 0 && { errors }),
     },
   };
 });

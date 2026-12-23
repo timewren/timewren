@@ -1,0 +1,111 @@
+{
+  "title": "Desktop App",
+  "subtitle": "Licenser, enheder, trials, venteliste og analytics for desktop-appen",
+  "tabs": {
+    "licenses": "Licenser",
+    "devices": "Devices",
+    "trials": "Trials",
+    "waitlist": "Venteliste",
+    "analytics": "Analytics"
+  },
+  "stats": {
+    "activeLicenses": "Aktive licenser",
+    "devices": "Registrerede devices",
+    "activeTrials": "Aktive trials",
+    "waitlist": "Venteliste",
+    "events7Days": "Events (7 dage)",
+    "lifetimeRevenue": "Omsætning (livstid)",
+    "amount": "{amount} kr",
+    "refunds": "Refunderinger"
+  },
+  "tier": "Tier",
+  "tiers": {
+    "lifetime": "Lifetime",
+    "solo": "Solo",
+    "team": "Team"
+  },
+  "status": {
+    "active": "Aktiv",
+    "inactive": "Inaktiv",
+    "expired": "Udloebet"
+  },
+  "create": {
+    "title": "Opret ny licens",
+    "created": "Licens oprettet: {key}",
+    "email": "Email (valgfrit)",
+    "emailPlaceholder": "bruger@example.com",
+    "emailHint": "Hvis brugeren findes, tilknyttes licensen automatisk",
+    "maxDevices": "Max devices (valgfrit)",
+    "maxDevicesPlaceholder": "Standard: 3 (lifetime), 2 (solo), 10 (team)",
+    "note": "Note (valgfrit)",
+    "notePlaceholder": "Intern note...",
+    "submit": "Opret licens",
+    "cancel": "Annuller"
+  },
+  "licenses": {
+    "deactivated": "Licens deaktiveret",
+    "reactivated": "Licens reaktiveret",
+    "refunded": "Licens refunderet og deaktiveret",
+    "searchPlaceholder": "Soeg efter noegle eller note...",
+    "allTiers": "Alle tiers",
+    "allStatuses": "Alle status",
+    "create": "Opret licens",
+    "copied": "Kopieret",
+    "copy": "Kopier",
+    "unassigned": "Ikke tildelt",
+    "refundConfirm": "Refunder betalingen i Stripe og deaktiver licensen?",
+    "refund": "Refunder",
+    "deactivate": "Deaktiver",
+    "reactivate": "Reaktiver",
+    "empty": "Ingen licenser fundet"
+  },
+  "columns": {
+    "key": "Noegle",
+    "user": "Bruger",
+    "devices": "Devices",
+    "status": "Status",
+    "created": "Oprettet",
+    "actions": "Handlinger",
+    "device": "Enhed",
+    "machineId": "Machine ID",
+    "os": "OS",
+    "lastSynced": "Sidst synkroniseret",
+    "startDate": "Startdato",
+    "daysLeft": "Dage tilbage",
+    "email": "Email",
+    "signedUp": "Tilmeldt",
+    "event": "Event",
+    "platform": "Platform",
+    "version": "Version",
+    "time": "Tidspunkt"
+  },
+  "devices": {
+    "removed": "Enhed fjernet",
+    "unknown": "Ukendt enhed",
+    "never": "Aldrig",
+    "remove": "Fjern enhed",
+    "empty": "Ingen enheder registreret"
+  },
+  "trials": {
+    "all": "Alle trials",
+    "active": "Aktive",
+    "expired": "Udloebne",
+    "empty": "Ingen trials fundet"
+  },
+  "waitlist": {
+    "exported": "CSV eksporteret",
+    "total": "{count} tilmeldte total",
+    "export": "Eksporter CSV",
+    "empty": "Ingen paa ventelisten"
+  },
+  "analytics": {
+    "lastDays": "Sidste {days} dage",
+    "eventsInPeriod": "{count} events i perioden",
+    "popular": "Populaere events",
+    "noEvents": "Ingen events endnu",
+    "platforms": "Platforme",
+    "unknownPlatform": "Ukendt",
+    "noData": "Ingen data endnu",
+    "recent": "Seneste events"
+  }
+}

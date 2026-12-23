@@ -5,7 +5,7 @@
 //! - Dialogen viser hver post (dato, tid, kunde/projekt og web's fejltekst)
 //!   med "Send igen" og "Kassér" (kræver bekræftelse) og nederst "Send alle
 //!   igen" og "Eksportér CSV". Eksporten gemmes som rapporternes CSV
-//!   (`export::export_dir`, normalt Overførsler), og stien vises.
+//!   (`gem::save`, normalt Overførsler), og stien vises.
 //!
 //! Viewet er sidste barn i app-rodens indholdskolonne (tegnes over skærmen).
 //! Åben fylder det kolonnen
@@ -146,16 +146,18 @@ impl AfvisteView {
     }
 
     fn export_csv(&mut self, cx: &mut Context<Self>) {
-        self.ctx.fetch(
+        crate::gem::save(
+            &self.ctx,
             cx,
-            |b| {
+            |b, dir| {
                 let csv = b.rejected_csv()?;
-                export::write_unique(&export::export_dir(), crate::backend::REJECTED_CSV, csv.as_bytes())
+                export::write_unique(dir, crate::backend::REJECTED_CSV, csv.as_bytes())
                     .map_err(|e| crate::backend::BackendError::Other(e.to_string()))
             },
             |this, res, _| {
                 this.notice = Some(match res {
-                    Ok(p) => (tf("afviste.notice.csv_saved", &[("path", &p.display().to_string())]).into(), false),
+                    Ok(None) => return,
+                    Ok(Some(p)) => (tf("afviste.notice.csv_saved", &[("path", &p.display().to_string())]).into(), false),
                     Err(e) => (tf("afviste.notice.failed", &[("error", &e.to_string())]).into(), true),
                 });
             },

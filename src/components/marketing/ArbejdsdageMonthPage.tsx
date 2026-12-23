@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Breadcrumbs } from "@/components/marketing/Breadcrumbs";
 import { SEOPageLayout } from "@/components/marketing/SEOPageLayout";
 import {
+  ARBEJDSDAGE_YEARS,
   adjacentMonth,
   arbejdsdageMonthMeta,
   type DayKind,
@@ -9,6 +11,7 @@ import {
   monthPath,
   yearPath,
 } from "@/lib/marketing/arbejdsdage-seo";
+import { CALCULATOR_LINKS } from "@/lib/marketing/calculator-links";
 import {
   formatHours,
   MONTH_NAMES,
@@ -35,7 +38,13 @@ export function arbejdsdageMonthMetadata(
     description,
     alternates: { canonical: path },
     robots: { index: true, follow: true },
-    openGraph: { title, description, url: path, type: "website" },
+    openGraph: {
+      images: ["/opengraph-image"],
+      title,
+      description,
+      url: path,
+      type: "website",
+    },
   };
 }
 
@@ -54,6 +63,7 @@ export function ArbejdsdageMonthPage({
   const optional = rows.filter((r) => r.kind === "valgfri");
   const weekdayHolidays = rows.filter((r) => r.kind === "helligdag");
   const onWeekdays = weekdayHolidays.length;
+  const nextYear = ARBEJDSDAGE_YEARS.find((y) => y === year + 1);
   const prev = adjacentMonth(year, month, -1);
   const next = adjacentMonth(year, month, 1);
 
@@ -108,12 +118,22 @@ export function ArbejdsdageMonthPage({
           title: "Arbejdsdage pr. år og måned",
           description: "Oversigt over alle år og måneder.",
         },
+        ...CALCULATOR_LINKS,
       ]}
       ctaTitle="Registrér de timer, du faktisk arbejder"
       ctaSubtitle="TimeTrack holder styr på timer, ferie og fravær. Gratis at starte."
     >
       <section className="px-4 py-16 sm:px-6 lg:px-8">
         <div className="mx-auto max-w-4xl">
+          <div className="mb-6">
+            <Breadcrumbs
+              items={[
+                { name: "Arbejdsdage", path: "/arbejdsdage" },
+                { name: `Arbejdsdage ${year}`, path: yearPath(year) },
+                { name, path: monthPath(year, month) },
+              ]}
+            />
+          </div>
           <div className="rounded-2xl border border-brand-200 bg-brand-50 p-6 text-lg leading-relaxed text-gray-900">
             <strong>Kort svar:</strong> Der er <strong>{m.workdays}</strong>{" "}
             arbejdsdage i {lower} {year}: {m.weekdays} hverdage
@@ -163,6 +183,30 @@ export function ArbejdsdageMonthPage({
               </tbody>
             </table>
           </div>
+
+          <p className="mt-4 text-gray-700">
+            Beregn dine{" "}
+            <Link
+              href="/arbejdstimer-pr-maaned"
+              className="text-brand-700 underline"
+            >
+              arbejdstimer pr. måned
+            </Link>{" "}
+            med din egen ugentlige arbejdstid.
+            {nextYear && (
+              <>
+                {" "}
+                Se også{" "}
+                <Link
+                  href={yearPath(nextYear)}
+                  className="text-brand-700 underline"
+                >
+                  arbejdsdage {nextYear}
+                </Link>
+                .
+              </>
+            )}
+          </p>
 
           <h2 className="mt-16 text-2xl font-semibold tracking-tight text-gray-900 sm:text-3xl">
             Dag for dag i {lower} {year}

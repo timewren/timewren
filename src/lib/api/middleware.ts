@@ -2,6 +2,8 @@ import { createHash } from "node:crypto";
 import { eq } from "drizzle-orm";
 import type { NextRequest, NextResponse } from "next/server";
 import type { Session } from "@/lib/auth";
+import { isUserBanned } from "@/lib/auth/banned";
+import { isOrgMember } from "@/lib/auth/mcp-oauth-access";
 import { withoutOrgOverride } from "@/lib/auth/org-header";
 import { isUserOnOtherBrand } from "@/lib/auth/request-brand";
 import { db } from "@/lib/db";
@@ -22,6 +24,7 @@ import {
   rateLimitResponse,
   withRateLimitHeaders,
 } from "./http";
+import { KEY_OWNER_LEFT_MESSAGE } from "./key-messages";
 import { shouldRecordKeyUse } from "./last-used";
 import { hasScope, type Resource } from "./scopes";
 
@@ -31,6 +34,8 @@ import { hasScope, type Resource } from "./scopes";
 
 export interface ApiContext {
   userId: string;
+  /** The organization the key was made for; null for old keys without one */
+  organizationId: string | null;
   scopes: string[];
   apiKeyId: string;
   caller: ReturnType<typeof appRouter.createCaller>;
@@ -116,11 +121,27 @@ export async function authenticateApiKey(
     };
   }
 
+  if (await isUserBanned(db, keyRecord.userId)) {
+    return {
+      error: errorResponse(401, "UNAUTHORIZED", "Invalid API key"),
+    };
+  }
+
   // Multibrand: en nøgle gælder kun på kontoens eget brand (samme svar som en
   // ukendt nøgle). Uden host-auth-flagene en no-op.
   if (await isUserOnOtherBrand(keyRecord.userId, request.headers.get("host"))) {
     return {
       error: errorResponse(401, "UNAUTHORIZED", "Invalid API key"),
+    };
+  }
+
+  // Uden medlemskabet ville kaldet ellers lande i ejerens anden organisation
+  if (
+    keyRecord.organizationId &&
+    !(await isOrgMember(keyRecord.userId, keyRecord.organizationId))
+  ) {
+    return {
+      error: errorResponse(403, "FORBIDDEN", KEY_OWNER_LEFT_MESSAGE),
     };
   }
 
@@ -199,6 +220,7 @@ export async function authenticateApiKey(
   return {
     context: {
       userId: keyRecord.userId,
+      organizationId: keyRecord.organizationId ?? null,
       scopes: keyRecord.scopes,
       apiKeyId: keyRecord.id,
       caller,

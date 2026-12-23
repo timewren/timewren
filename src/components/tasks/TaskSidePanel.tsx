@@ -21,10 +21,16 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { useFocusTrap } from "@/hooks/useFocusTrap";
 import { useModules } from "@/hooks/useModules";
+import { useProjectListSummary } from "@/hooks/useProjectListSummary";
 import { toIntlLocale } from "@/i18n/format-locale";
-import { parseLocalDateStr, toLocalDateStr } from "@/lib/format";
+import {
+  formatDecimalHours,
+  parseLocalDateStr,
+  toLocalDateStr,
+} from "@/lib/format";
 import { resolveTaskLaneId } from "@/lib/kanban/lane-category";
 import { trpc } from "@/providers/trpc-provider";
+import { requestTimerStart } from "@/stores/pausedStartStore";
 import { useTimerStore } from "@/stores/timerStore";
 import { InlineEdit } from "./InlineEdit";
 import { PillOption, PropertyPill } from "./PropertyPill";
@@ -122,7 +128,7 @@ export function TaskSidePanel({ taskId, onClose }: TaskSidePanelProps) {
   const { data: clientsList } = trpc.clients.list.useQuery(undefined, {
     enabled: !!taskId && !modulesPlaceholder && isModuleEnabled("clients"),
   });
-  const { data: projectsList } = trpc.projects.list.useQuery(undefined, {
+  const { data: projectsList } = useProjectListSummary({
     enabled: !!taskId && !modulesPlaceholder && isModuleEnabled("projects"),
   });
 
@@ -170,20 +176,23 @@ export function TaskSidePanel({ taskId, onClose }: TaskSidePanelProps) {
     onError: () => toast.error(t("sidePanel.assignFailed")),
   });
 
-  // Escape key to close
+  // Escape key to close, unless a dialog on top of the panel is open or was
+  // just closed by the same key press
   useEffect(() => {
     if (!taskId) return;
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
+      if (e.key !== "Escape" || e.defaultPrevented) return;
+      if (!document.querySelector('[aria-modal="true"]')) onClose();
     };
     document.addEventListener("keydown", handleKeyDown);
     return () => document.removeEventListener("keydown", handleKeyDown);
   }, [taskId, onClose]);
 
-  // Backdrop click to close
+  // Backdrop click to close. Clicks in a dialog opened from the panel also
+  // bubble here through its portal, so only the backdrop itself counts.
   const handleBackdropClick = useCallback(
     (e: React.MouseEvent) => {
-      if (panelRef.current && !panelRef.current.contains(e.target as Node)) {
+      if (e.target === e.currentTarget) {
         onClose();
       }
     },
@@ -202,13 +211,16 @@ export function TaskSidePanel({ taskId, onClose }: TaskSidePanelProps) {
       : task.project;
     const client = Array.isArray(task.client) ? task.client[0] : task.client;
     if (project?.id || client?.id) {
-      startTimerFromTask({
-        id: task.id,
-        title: task.title,
-        projectId: project?.id || null,
-        clientId: client?.id || null,
-      });
-      toast.success(t("sidePanel.timerStarted", { title: task.title }));
+      requestTimerStart(
+        () =>
+          startTimerFromTask({
+            id: task.id,
+            title: task.title,
+            projectId: project?.id || null,
+            clientId: client?.id || null,
+          }),
+        () => toast.success(t("sidePanel.timerStarted", { title: task.title })),
+      );
     } else {
       toast.error(t("sidePanel.noProjectOrClient"));
     }
@@ -291,7 +303,7 @@ export function TaskSidePanel({ taskId, onClose }: TaskSidePanelProps) {
                 <button
                   type="button"
                   onClick={onClose}
-                  className="p-1 rounded hover:bg-gray-100 dark:hover:bg-gray-700 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200"
+                  className="p-1 rounded hover:bg-gray-100 dark:hover:bg-gray-700 text-tt-graa hover:text-gray-600 dark:hover:text-gray-200"
                 >
                   <X className="h-4 w-4" />
                 </button>
@@ -601,7 +613,7 @@ export function TaskSidePanel({ taskId, onClose }: TaskSidePanelProps) {
 
               {/* Description */}
               <div>
-                <span className="text-[10px] font-semibold text-gray-400 dark:text-gray-500">
+                <span className="text-[10px] font-semibold text-tt-graa">
                   {t("sidePanel.description")}
                 </span>
                 <InlineEdit
@@ -619,7 +631,7 @@ export function TaskSidePanel({ taskId, onClose }: TaskSidePanelProps) {
 
               {/* Notes */}
               <div>
-                <span className="text-[10px] font-semibold text-gray-400 dark:text-gray-500 mb-1 block">
+                <span className="text-[10px] font-semibold text-tt-graa mb-1 block">
                   {t("sidePanel.notes")}
                 </span>
                 <TaskNotes
@@ -635,7 +647,7 @@ export function TaskSidePanel({ taskId, onClose }: TaskSidePanelProps) {
 
               {/* Subtasks */}
               <div>
-                <span className="text-[10px] font-semibold text-gray-400 dark:text-gray-500 mb-1 block">
+                <span className="text-[10px] font-semibold text-tt-graa mb-1 block">
                   {t("sidePanel.subtasks")}
                 </span>
                 <SubtasksSection taskId={task.id} subtasks={subtasks} />
@@ -659,7 +671,7 @@ export function TaskSidePanel({ taskId, onClose }: TaskSidePanelProps) {
                         )}
                       </span>
                       {task?.estimatedMinutes && (
-                        <span className="text-xs text-gray-400">
+                        <span className="text-xs text-tt-graa">
                           / {formatMinutes(task.estimatedMinutes, t)}
                         </span>
                       )}
@@ -694,13 +706,15 @@ export function TaskSidePanel({ taskId, onClose }: TaskSidePanelProps) {
                         </span>
                         <span>
                           {t("sidePanel.hoursShort", {
-                            hours: Number(entry.hours).toFixed(1),
+                            hours: formatDecimalHours(Number(entry.hours), {
+                              decimals: 1,
+                            }),
                           })}
                         </span>
                       </div>
                     ))}
                     {taskEntries.entries.length > 5 && (
-                      <p className="text-xs text-gray-400">
+                      <p className="text-xs text-tt-graa">
                         {t("sidePanel.moreEntries", {
                           count: taskEntries.entries.length - 5,
                         })}
@@ -714,18 +728,21 @@ export function TaskSidePanel({ taskId, onClose }: TaskSidePanelProps) {
                       onClick={() => {
                         const latest = taskEntries.entries[0];
                         if (latest && taskId) {
-                          resumeAsSegment({
-                            entryId: latest.id,
-                            projectId: latest.project?.id,
-                            clientId: latest.client?.id,
-                            description:
-                              latest.description || task?.title || "",
-                            taskId,
-                          });
-                          toast.success(t("sidePanel.resumed"));
+                          requestTimerStart(
+                            () =>
+                              resumeAsSegment({
+                                entryId: latest.id,
+                                projectId: latest.project?.id,
+                                clientId: latest.client?.id,
+                                description:
+                                  latest.description || task?.title || "",
+                                taskId,
+                              }),
+                            () => toast.success(t("sidePanel.resumed")),
+                          );
                         }
                       }}
-                      className="inline-flex flex-1 items-center justify-center gap-1 rounded-md bg-green-600 px-2 py-1.5 text-xs font-medium text-white hover:bg-green-700"
+                      className="inline-flex flex-1 items-center justify-center gap-1 rounded-md bg-tt-gran px-2 py-1.5 text-xs font-medium text-tt-paa-gran hover:bg-tt-gran-moerk"
                     >
                       <Play className="h-3 w-3" />
                       {t("sidePanel.resume")}
@@ -734,13 +751,17 @@ export function TaskSidePanel({ taskId, onClose }: TaskSidePanelProps) {
                       type="button"
                       onClick={() => {
                         if (task) {
-                          startTimerFromTask({
-                            id: task.id,
-                            title: task.title,
-                            projectId: task.projectId,
-                            clientId: task.clientId,
-                          });
-                          toast.success(t("sidePanel.timerStartedForTask"));
+                          requestTimerStart(
+                            () =>
+                              startTimerFromTask({
+                                id: task.id,
+                                title: task.title,
+                                projectId: task.projectId,
+                                clientId: task.clientId,
+                              }),
+                            () =>
+                              toast.success(t("sidePanel.timerStartedForTask")),
+                          );
                         }
                       }}
                       className="inline-flex flex-1 items-center justify-center gap-1 rounded-md border border-gray-300 px-2 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-700"

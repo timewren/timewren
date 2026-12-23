@@ -10,11 +10,29 @@ const caller = vi.hoisted(() => ({
 }));
 const auth = vi.hoisted(() => ({ verifyMcpToken: vi.fn() }));
 vi.mock("@/lib/db", () => ({ db: {} }));
+// The account lookup needs a database; route.format.dbtest.ts covers it
+vi.mock("@/lib/api/mcp-account", () => ({
+  describeAccount: async (
+    userId: string,
+    organizationId: string,
+    scopes: string[],
+  ) => ({
+    userId,
+    organizationId,
+    organizationName: "Acme",
+    currency: "DKK",
+    language: "da",
+    today: "2026-12-22",
+    timeZone: "Europe/Copenhagen",
+    scopes,
+  }),
+}));
 vi.mock("@/lib/api/mcp-auth", () => auth);
 vi.mock("@/lib/trpc/routers/index", () => ({
   appRouter: { createCaller: () => caller },
 }));
 
+import { MCP_TOOL_SCOPES } from "@/lib/api/mcp-scopes";
 import { POST } from "./route";
 
 const URL_MCP = "http://localhost/api/v1/mcp";
@@ -68,6 +86,31 @@ describe("MCP-endpointet over HTTP", () => {
     expect(status).toBe(401);
   });
 
+  it("401 peger på OAuth-metadata på hostens eget brand", async () => {
+    vi.stubEnv("MULTIBRAND_ENABLED", "1");
+    vi.stubEnv("TIMEWREN_APP_ENABLED", "1");
+    auth.verifyMcpToken.mockResolvedValue(undefined);
+    const challenge = async (host: string) => {
+      const res = await POST(
+        new Request(URL_MCP, { method: "POST", headers: { host } }),
+      );
+      expect(res.status).toBe(401);
+      return res.headers.get("www-authenticate");
+    };
+    try {
+      expect(await challenge("app.timetrack.dk")).toContain(
+        "/.well-known/oauth-protected-resource/api/v1/mcp",
+      );
+      const timewren = await challenge("timewren.com");
+      expect(timewren).toMatch(/^Bearer /);
+      expect(timewren).toContain(
+        'resource_metadata="https://timewren.com/.well-known/oauth-protected-resource/api/v1/mcp"',
+      );
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   it("initialize svarer med serverens navn", async () => {
     const { status, body } = await rpc("initialize", {
       protocolVersion: "2025-06-18",
@@ -85,7 +128,10 @@ describe("MCP-endpointet over HTTP", () => {
       inputSchema: { type: string; properties?: Record<string, unknown> };
     }[];
     expect(tools.map((t) => t.name)).toContain("whoami");
-    expect(tools).toHaveLength(15);
+    // Every tool with a scope mapping is registered, and no others
+    expect(tools.map((t) => t.name).sort()).toEqual(
+      Object.keys(MCP_TOOL_SCOPES).sort(),
+    );
     for (const t of tools) expect(t.inputSchema.type).toBe("object");
     const listClients = tools.find((t) => t.name === "list_clients");
     expect(Object.keys(listClients?.inputSchema.properties ?? {})).toEqual(
@@ -96,7 +142,7 @@ describe("MCP-endpointet over HTTP", () => {
   it("whoami returnerer nøglens bruger, organisation og scopes", async () => {
     authAs(["time:read"]);
     const { body } = await rpc("tools/call", { name: "whoami", arguments: {} });
-    expect(JSON.parse(body.result.content[0].text)).toEqual({
+    expect(JSON.parse(body.result.content[0].text)).toMatchObject({
       userId: "user-1",
       organizationId: "org-1",
       scopes: ["time:read"],

@@ -10,6 +10,7 @@ import { pdfText } from "@/components/pdf/pdf-text";
 import { BRAND_LIGHT, DEFAULT_INVOICE_PRIMARY_COLOR } from "@/lib/brand/tokens";
 import { formatInvoiceNumber } from "@/lib/invoices/draft-number";
 import { invoicePdfTotals } from "@/lib/invoices/pdf-totals";
+import { lineMoney } from "@/lib/money";
 import { TT_IKON_PNG_DATA_URI } from "@/lib/pdf/brand-icon";
 import { registerPdfFonts } from "@/lib/pdf/react-pdf-fonts";
 
@@ -320,7 +321,7 @@ export function InvoicePDF({
             {invoice.timeEntries?.map((entry, index) => {
               const hours = Number.parseFloat(entry.hours);
               const rate = Number.parseFloat(entry.billableRate || "0");
-              const amount = hours * rate;
+              const amount = lineMoney(hours, rate);
               return (
                 <View
                   // biome-ignore lint/suspicious/noArrayIndexKey: statisk liste, der ikke omsorteres eller har egen tilstand; indekset er identiteten

@@ -4,7 +4,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { KlippekortHuller } from "@/components/klippekort/KlippekortHuller";
 import { InlineSpinner } from "@/components/ui/LoadingScreen";
 import { toIntlLocale } from "@/i18n/format-locale";
-import { formatCurrency, formatTime } from "@/lib/format";
+import { formatCurrency, formatHours } from "@/lib/format";
 import { formatPrepaidExpiry } from "@/lib/prepaid/expiry";
 import { trpc } from "@/providers/trpc-provider";
 import { DashboardWidget } from "../DashboardWidget";
@@ -37,7 +37,7 @@ export function ExpiringPackagesWidget() {
       actions={
         <Link
           href="/dashboard/klippekort"
-          className="text-sm font-medium text-amber-600 dark:text-amber-400 hover:underline"
+          className="text-sm font-medium text-amber-700 dark:text-amber-400 hover:underline"
         >
           {t("seeAll")}
         </Link>
@@ -45,12 +45,8 @@ export function ExpiringPackagesWidget() {
     >
       {!hasPackages ? (
         <div className="flex flex-col items-center justify-center h-full text-center">
-          <p className="text-sm text-gray-500 dark:text-gray-500">
-            {t("none")}
-          </p>
-          <p className="text-xs text-gray-400 dark:text-gray-500 mt-1">
-            {t("noneHint")}
-          </p>
+          <p className="text-sm text-tt-graa">{t("none")}</p>
+          <p className="text-xs text-tt-graa mt-1">{t("noneHint")}</p>
         </div>
       ) : (
         <div className="space-y-3">
@@ -73,7 +69,7 @@ export function ExpiringPackagesWidget() {
                     bgColor: "bg-amber-50 dark:bg-amber-900/20",
                     borderColor: "border-amber-200 dark:border-amber-800",
                     textColor: "text-amber-700 dark:text-amber-300",
-                    iconColor: "text-amber-600 dark:text-amber-400",
+                    iconColor: "text-amber-700 dark:text-amber-400",
                     badgeColor: "bg-amber-100 dark:bg-amber-900/30",
                   }
                 : {
@@ -135,7 +131,7 @@ export function ExpiringPackagesWidget() {
                       {t("hoursLeft")}
                     </p>
                     <p className="text-sm font-bold text-gray-900 dark:text-white">
-                      {formatTime(pkg.remainingHours)}
+                      {formatHours(pkg.remainingHours)}
                     </p>
                   </div>
                   <div className="rounded bg-white dark:bg-gray-900 p-2">

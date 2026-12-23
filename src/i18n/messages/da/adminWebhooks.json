@@ -1,0 +1,68 @@
+{
+  "title": "Webhooks & leverancer",
+  "subtitle": "Debug billing-webhooks, email-leverancer og integration-synkroniseringer",
+  "tabs": {
+    "billing": "Billing (Alunta/Stripe)",
+    "email": "Email leverancer",
+    "resend": "Resend events",
+    "integrations": "Integration sync"
+  },
+  "stats": {
+    "total30d": "Total (30d)"
+  },
+  "status": {
+    "success": "Success",
+    "error": "Fejl",
+    "needsReview": "Kræver review",
+    "sent": "Sendt",
+    "delivered": "Leveret",
+    "bounced": "Bounced",
+    "failed": "Fejlet"
+  },
+  "filters": {
+    "allStatuses": "Alle statuser",
+    "allTemplates": "Alle skabeloner",
+    "succeeded": "Succesfulde",
+    "failed": "Fejlede",
+    "eventType": "Filtrer efter event type..."
+  },
+  "columns": {
+    "time": "Tidspunkt",
+    "source": "Kilde",
+    "event": "Event",
+    "status": "Status",
+    "errorMessage": "Fejlbesked",
+    "sent": "Sendt",
+    "to": "Til",
+    "template": "Skabelon",
+    "subject": "Emne",
+    "resendId": "Resend ID",
+    "integration": "Integration",
+    "operation": "Operation",
+    "processedFailed": "Processed / Failed",
+    "error": "Fejl",
+    "responseCode": "Svarkode",
+    "actions": "Handlinger"
+  },
+  "empty": {
+    "billing": "Ingen webhook events i den valgte periode",
+    "email": "Ingen email-leverancer",
+    "resend": "Ingen Resend events",
+    "integrations": "Ingen integration-syncs",
+    "deliveries": "Ingen webhook-leveringer fundet"
+  },
+  "pagination": {
+    "pageOf": "Side {page} af {total}",
+    "page": "Side {page}",
+    "previous": "Forrige",
+    "next": "Næste",
+    "nextDeliveries": "Naeste"
+  },
+  "deliveries": {
+    "replayed": "Webhook genafspillet",
+    "replay": "Genafspil",
+    "details": "Detaljer",
+    "created": "Oprettet:",
+    "eventLabel": "Event:"
+  }
+}

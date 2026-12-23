@@ -106,7 +106,6 @@ describe("buildContentSecurityPolicy: Umami via env (#964)", () => {
       "'self'",
       "'unsafe-inline'",
       "'wasm-unsafe-eval'",
-      "https://cdn.jsdelivr.net",
       "https://challenges.cloudflare.com",
       "https://www.googletagmanager.com",
       "https://www.googleadservices.com",
@@ -170,10 +169,10 @@ describe("Turnstile CSP sources", () => {
     });
     expect(policy.replaceAll(` ${challenge}`, "")).toBe(
       "default-src 'self'; " +
-        "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://stats.example.org https://cdn.jsdelivr.net https://www.googletagmanager.com https://www.googleadservices.com https://googleads.g.doubleclick.net; " +
-        "style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; " +
+        "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://stats.example.org https://www.googletagmanager.com https://www.googleadservices.com https://googleads.g.doubleclick.net; " +
+        "style-src 'self' 'unsafe-inline'; " +
         "img-src 'self' data: blob: https:; " +
-        "font-src 'self' data: https://cdn.jsdelivr.net https://fonts.gstatic.com; " +
+        "font-src 'self' data: https://fonts.gstatic.com; " +
         "connect-src 'self' https://api.resend.com https://distribution.virk.dk https://api.github.com https://stats.example.org https://*.sentry.io https://*.ingest.sentry.io https://fejlspor.mahoje.dk https://fonts.gstatic.com https://www.googletagmanager.com https://www.google.com https://googleads.g.doubleclick.net https://pagead2.googlesyndication.com https://timetrack.dk; " +
         "frame-src 'self' blob:; worker-src 'self' blob:; manifest-src 'self'; " +
         "frame-ancestors 'self'; form-action 'self'; base-uri 'self'",
@@ -209,12 +208,24 @@ describe("buildReportOnlyContentSecurityPolicy (#1121)", () => {
     const scriptSrc = directive(docs, "script-src");
     expect(scriptSrc).toContain(SCALAR_API_REFERENCE_SCRIPT);
     expect(SCALAR_API_REFERENCE_SCRIPT).toMatch(
-      /^https:\/\/cdn\.jsdelivr\.net\/npm\/@scalar\/api-reference@\d+\.\d+\.\d+$/,
+      /^https:\/\/cdn\.jsdelivr\.net\/npm\/@scalar\/api-reference@\d+\.\d+\.\d+\/dist\/browser\/standalone\.js$/,
     );
     expect(scriptSrc).toContain(`'${EMPTY_INLINE_SCRIPT_HASH}'`);
     expect(directive(docs, "style-src")).not.toContain(
       "https://cdn.jsdelivr.net",
     );
+  });
+
+  it("lets only the API docs load the Scalar bundle in the enforced policy", () => {
+    expect(buildContentSecurityPolicy(PROD)).not.toContain("jsdelivr");
+    const docs = buildContentSecurityPolicy({
+      ...PROD,
+      scalarApiReference: true,
+    });
+    expect(directive(docs, "script-src")).toContain(
+      SCALAR_API_REFERENCE_SCRIPT,
+    );
+    expect(docs).not.toMatch(/https:\/\/cdn\.jsdelivr\.net[ ;]/);
   });
 
   it("matches the hash of an empty inline script", () => {

@@ -13,18 +13,20 @@ Vælg denne metode, hvis du vil se og styre hvert skridt, eller hvis du allerede
 
 ## Installation
 
-1. Opret en mappe, og hent Compose-filen og skabelonen til miljøvariablerne.
+1. Opret en mappe, og hent den seneste udgivelses Compose-fil og skabelon til miljøvariablerne.
 
    ```bash
    mkdir timewren && cd timewren
-   curl -fsSLO https://raw.githubusercontent.com/timewren/timewren/main/docker-compose.yml
-   curl -fsSLO https://raw.githubusercontent.com/timewren/timewren/main/.env.example
+   VERSION=$(curl -fsSL https://api.github.com/repos/timewren/timewren/releases/latest | sed -n 's/.*"tag_name": *"v\([^"]*\)".*/\1/p')
+   curl -fsSLO https://raw.githubusercontent.com/timewren/timewren/v$VERSION/docker-compose.yml
+   curl -fsSLO https://raw.githubusercontent.com/timewren/timewren/v$VERSION/.env.example
    ```
 
-2. Opret `.env`, og udfyld de fire påkrævede hemmeligheder med tilfældige værdier.
+2. Opret `.env`, lås udgivelsen fast, og udfyld de fire påkrævede hemmeligheder med tilfældige værdier.
 
    ```bash
    cp .env.example .env
+   echo "TIMEWREN_VERSION=$VERSION" >> .env
    for v in POSTGRES_PASSWORD BETTER_AUTH_SECRET ENCRYPTION_KEY CRON_SECRET; do
      sed -i "s|^$v=.*|$v=$(openssl rand -hex 32)|" .env
    done
@@ -65,13 +67,13 @@ Alle variabler står i [Miljøvariabler](/da/docs/configuration/environment).
 
 ## Lås en version fast
 
-Som standard er image-tagget `latest`. Vil du styre opgraderinger, så lås en udgivelse fast i `.env`:
+Trinnene ovenfor låser den udgivelse, du installerede, så den kun ændres, når du opgraderer. Uden linjen er image-tagget `latest`:
 
 ```dotenv
 TIMEWREN_VERSION=1.2.3
 ```
 
-Derefter tager `docker compose pull && docker compose up -d` den i brug. Både `app` og `cron` bruger det samme tag.
+Vil du skifte version, så følg [Opgradering](/da/docs/operations/upgrading), som også opdaterer Compose-filen. Både `app` og `cron` bruger det samme tag.
 
 ## Valgfrit: Valkey
 
@@ -90,7 +92,8 @@ Kør derefter `docker compose up -d`. Du kan også starte den for en enkelt kør
 Repositoryet indeholder et overlay, der tilføjer en Caddy-reverse proxy på port 80 og 443. Peg en DNS-post på serveren, åbn TCP 80 og 443, og hent overlayet:
 
 ```bash
-curl -fsSLO https://raw.githubusercontent.com/timewren/timewren/main/docker-compose.caddy.yml
+VERSION=$(sed -n 's/^TIMEWREN_VERSION=//p' .env)
+curl -fsSLO https://raw.githubusercontent.com/timewren/timewren/${VERSION:+v}${VERSION:-main}/docker-compose.caddy.yml
 ```
 
 Tilføj til `.env`:

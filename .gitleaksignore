@@ -18,3 +18,14 @@ src/i18n/messages/fi/settingsSecurity.json:asana-client-secret:37
 # field, which gives the extension a fixed id). It is public, not a secret. The
 # entry is by file and line, so the store's key can replace it on the same line.
 browser-extension/companion-newtab/manifest.json:generic-api-key:7
+# Fake portal token in the Sentry scrubbing tests (PR #1500). It was never a real
+# secret; the tests now use a low-entropy "test-token-…" value.
+cc86775b97d9aa075a11c620726ac62449e95c4f:src/lib/sentry/browser-client.test.ts:generic-api-key:95
+cc86775b97d9aa075a11c620726ac62449e95c4f:src/lib/sentry/init-config.test.ts:generic-api-key:114
+cc86775b97d9aa075a11c620726ac62449e95c4f:src/lib/sentry/scrub-urls.test.ts:generic-api-key:10
+5e5c6e5fbdc175919155d72ba90c7eb52ae55650:src/lib/sentry/server-event.test.ts:generic-api-key:34
+# Fake password typed into the register form in a unit test, not a secret.
+772f5c2ed10a50880f08d9ecec5d7c066450ebc4:src/app/(app)/register/page.test.tsx:generic-api-key:131
+# Fake password typed into the reset form in a database test (PR #1513), not a
+# secret; the test now builds a value that does not look like a key.
+a8479f480396ada95ee1282aa3773ea16b427a04:src/lib/auth/__tests__/account-takeover.dbtest.ts:generic-api-key:41

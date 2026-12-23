@@ -1,8 +1,8 @@
 "use client";
 
-import Link from "next/link";
 import { useState } from "react";
-import { SUBSCRIPTION_PRICE_MONTHLY } from "@/lib/config";
+import { CampaignLink } from "@/components/marketing/CampaignLink";
+import { appLinkHref, SUBSCRIPTION_PRICE_MONTHLY } from "@/lib/config";
 import { formatCurrency } from "@/lib/format";
 import { calculateYearlyHiddenCost } from "@/lib/marketing/hidden-cost";
 import { PLAN_PRICES } from "@/lib/marketing/pricing-copy";
@@ -135,12 +135,13 @@ export function HiddenCostCalculator({
           </div>
 
           <div className="mt-8 text-center">
-            <Link
-              href={ctaHref}
+            <CampaignLink
+              data-signup-location="hidden_cost_calculator"
+              href={appLinkHref(ctaHref)}
               className="inline-flex items-center justify-center rounded-xl bg-tt-gran px-8 py-4 text-base font-semibold text-tt-paa-gran shadow-lg transition hover:bg-tt-gran-moerk focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600"
             >
               {ctaLabel}
-            </Link>
+            </CampaignLink>
             <p className="mt-3 text-sm text-slate-500 dark:text-slate-400">
               Intet betalingskort. Gratis at starte.
             </p>

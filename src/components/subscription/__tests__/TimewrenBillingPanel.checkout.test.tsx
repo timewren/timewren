@@ -13,7 +13,10 @@ const mocks = vi.hoisted(() => ({
   checkout: vi.fn(async (_input: unknown) => ({
     url: "https://checkout.stripe.com/c/1",
   })),
+  track: vi.fn(),
 }));
+
+vi.mock("@/lib/umami-events", () => ({ trackCloudFunnel: mocks.track }));
 
 vi.mock("next-intl", () => ({
   useTranslations: () => (key: string) => key,
@@ -70,6 +73,7 @@ import { TimewrenBillingPanel } from "../TimewrenBillingPanel";
 afterEach(() => {
   document.body.innerHTML = "";
   mocks.checkout.mockClear();
+  mocks.track.mockClear();
 });
 
 async function clickCheckout(
@@ -138,6 +142,23 @@ describe("TimewrenBillingPanel: checkout fra onboardingen", () => {
     const root = await clickCheckout(after);
     expect(mocks.checkout).toHaveBeenCalledTimes(1);
     expect(after).not.toHaveBeenCalled();
+    expect(mocks.track).not.toHaveBeenCalled();
+    act(() => root.unmount());
+  });
+
+  it("Cloud-tragten: checkout_started med plan og interval, husket til success-returen", async () => {
+    sessionStorage.clear();
+    const root = await clickCheckout(async () => undefined);
+    expect(mocks.track).toHaveBeenCalledWith("checkout_started", {
+      plan: "solo",
+      interval: "month",
+    });
+    expect(
+      JSON.parse(sessionStorage.getItem("timewren.funnel.checkout") ?? "null"),
+    ).toEqual({
+      plan: "solo",
+      interval: "month",
+    });
     act(() => root.unmount());
   });
 });

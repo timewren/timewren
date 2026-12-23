@@ -165,7 +165,7 @@
       "items": {
         "0": {
           "question": "Hur skapar jag en faktura?",
-          "answer": "Gå till 'Fakturor' och klicka på 'Ny faktura'. Välj en kund och ett datumintervall för tidposter, så samlar systemet automatiskt in alla ofakturerade timmar. Granska raderna, lägg till eventuella anteckningar och spara."
+          "answer": "Gå till 'Fakturor' och klicka på 'Ny faktura'. Välj en kund och de tidposter som ska med. Beloppet räknas ut från de valda posterna. Lägg till eventuella anteckningar och spara."
         },
         "1": {
           "question": "Vad är skillnaden mellan 'Utkast', 'Skickad' och 'Betald'?",
@@ -177,7 +177,7 @@
         },
         "3": {
           "question": "Kan jag skapa en faktura utifrån tidposter?",
-          "answer": "Ja, klicka på knappen 'Från tidposter' när du skapar en ny faktura. Välj en kund och ett datumintervall, så samlar systemet alla ofakturerade tidposter som fakturarader."
+          "answer": "Ja, klicka på knappen 'Från tidposter' under 'Fakturor'. Välj en kund, så samlar systemet alla ofakturerade tidposter som fakturarader."
         },
         "4": {
           "question": "Vad visar fakturaöversikten?",

@@ -2,18 +2,20 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { SEOPageLayout } from "@/components/marketing/SEOPageLayout";
 import { BUSINESS_SEAT_PRICE_MONTHLY, getMarketingUrl } from "@/lib/config";
+import { LOVKRAV_UPDATED } from "@/lib/marketing/content-dates";
 
-// Retstilstanden er tjekket 1/10-2026 mod lovbekendtgørelse nr. 982 af
-// 12/08/2024 på retsinformation.dk (status: gældende). Opdatér datoen og
+// Retstilstanden er tjekket 22/12-2026 mod lovbekendtgørelse nr. 982 af
+// 12/08/2024 og arbejdsmiljølovens § 50 i nr. 442 af 24/04/2026 på retsinformation.dk (status: gældende). Opdatér datoen og
 // teksten, når siden revideres, eller hvis loven ændres.
-const OPDATERET_ISO = "2026-10-01";
-const OPDATERET_TEKST = "1. oktober 2026";
+const OPDATERET_ISO = LOVKRAV_UPDATED;
+const OPDATERET_TEKST = "22. december 2026";
 
 const KILDER = {
   lbk: "https://www.retsinformation.dk/eli/lta/2024/982",
   aendringslov: "https://www.retsinformation.dk/eli/lta/2024/89",
   lovforslag: "https://www.ft.dk/samling/20231/lovforslag/L68/index.htm",
   eudom: "https://curia.europa.eu/juris/liste.jsf?num=C-55/18",
+  arbejdsmiljoeloven: "https://www.retsinformation.dk/eli/lta/2026/442",
 };
 
 const TITLE = "Lovkrav om tidsregistrering af medarbejdere";
@@ -33,6 +35,7 @@ export const metadata: Metadata = {
   ],
   alternates: { canonical: "/tidsregistrering-lovkrav" },
   openGraph: {
+    images: ["/opengraph-image"],
     title: TITLE,
     description: DESCRIPTION,
     url: "/tidsregistrering-lovkrav",
@@ -122,6 +125,16 @@ export default function TidsregistreringLovkravPage() {
       relatedTitle="Relaterede sider"
       relatedSubtitle="Videre herfra:"
       relatedLinks={[
+        {
+          href: "/tidsregistrering",
+          title: "Tidsregistrering i TimeTrack",
+          description: "Systemet til medarbejdere og selvstændige.",
+        },
+        {
+          href: "/blog/tidsregistrering-lov-danmark",
+          title: "Gælder loven for freelancere?",
+          description: "Kort svar til selvstændige uden ansatte.",
+        },
         {
           href: "/virksomheder",
           title: "TimeTrack til virksomheder",
@@ -239,7 +252,11 @@ export default function TidsregistreringLovkravPage() {
             </li>
             <li>
               <strong>Daglig og ugentlig hvile:</strong> reglerne om 11 timers
-              hvile i døgnet og et ugentligt fridøgn står i arbejdsmiljøloven.
+              hvile i døgnet og et ugentligt fridøgn står i{" "}
+              <a href={KILDER.arbejdsmiljoeloven} {...ekstern}>
+                arbejdsmiljøloven
+              </a>{" "}
+              (§ 50 og § 51).
             </li>
           </ul>
           <h3 className="pt-2 text-xl font-semibold text-slate-900">
@@ -457,6 +474,12 @@ export default function TidsregistreringLovkravPage() {
                 EU-Domstolens dom af 14. maj 2019 i sag C-55/18, CCOO
               </a>{" "}
               (curia.europa.eu)
+            </li>
+            <li>
+              <a href={KILDER.arbejdsmiljoeloven} {...ekstern}>
+                Lovbekendtgørelse nr. 442 af 24. april 2026 om arbejdsmiljø
+              </a>{" "}
+              (§§ 50-51 om hvileperiode og fridøgn)
             </li>
           </ul>
         </div>

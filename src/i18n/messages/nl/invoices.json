@@ -193,7 +193,7 @@
     "entryMeta": "{date} • {hours} uur",
     "amountKr": "{amount} DKK",
     "selectedOf": "Geselecteerd ({selected} van {total})",
-    "totalAmount": "Totaalbedrag",
+    "totalAmount": "Totaal niet gefactureerd",
     "creating": "Aanmaken...",
     "create": "Factuur aanmaken"
   },

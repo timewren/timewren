@@ -31,6 +31,14 @@ vi.mock("@sentry/nextjs", async (importOriginal) => {
 
 const Sentry = await import("@sentry/nextjs");
 
+const PORTAL_TOKEN = "test-token-000000000000000000000";
+const ROUTER_TREE = encodeURIComponent(
+  JSON.stringify([
+    "",
+    { children: [["token", PORTAL_TOKEN, "d", null], {}, null, null] },
+  ]),
+);
+
 // Request, som Next-SDK'et lægger den på scopet (wrapRouteHandlerWithSentry,
 // captureRequestError), med alt det, v11 ellers sender med: cookies, en body,
 // query-parametre og identificerende headere.
@@ -41,6 +49,8 @@ const NORMALIZED_REQUEST = {
   headers: {
     host: "timetrack.dk",
     rsc: "1",
+    // Fra en navigation væk fra /portal/t/[token]: tokenet står i træet.
+    "next-router-state-tree": ROUTER_TREE,
     cookie: "theme=dark; locale=da",
     "user-agent": "Mozilla/5.0 (X11; Linux x86_64)",
     "x-forwarded-for": "203.0.113.7",
@@ -128,6 +138,7 @@ describe("Sentry på serveren", () => {
 
     expect(headers.host).toBe("timetrack.dk");
     expect(headers.rsc).toBe("1");
+    expect(headers).not.toHaveProperty("next-router-state-tree");
     for (const name of ["cookie", "user-agent", "x-forwarded-for", "referer"]) {
       expect([undefined, "[Filtered]"]).toContain(headers[name]);
     }
@@ -155,6 +166,7 @@ describe("Sentry på serveren", () => {
       "Mozilla",
       "acme",
       "Møde med kunden",
+      PORTAL_TOKEN,
     ]) {
       expect(serialized).not.toContain(secret);
     }

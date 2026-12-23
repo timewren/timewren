@@ -1,6 +1,7 @@
 //! Indstillinger → Sporing → "Eksportér anonymiseret testsæt": de seneste 30
 //! dages aktivitet med posterne som facit, uden navne (tt-matcher
-//! `anonymize`). Filen lægges i Overførsler, så brugeren selv kan sende den.
+//! `anonymize`). Filen gemmes som en eksport (`gem::save`), så brugeren selv
+//! kan sende den.
 
 use gpui_kit::component::button::Button;
 use gpui_kit::component::Sizable as _;
@@ -9,17 +10,19 @@ use gpui_kit::*;
 use super::{IndstillingerScreen, row};
 use crate::ui::Icon;
 use crate::brand::Brand;
-use crate::export;
+use crate::gem;
 use crate::i18n::{t, tf};
 
 impl IndstillingerScreen {
     fn export_test_set(&mut self, cx: &mut Context<Self>) {
-        self.ctx.fetch(
+        gem::save(
+            &self.ctx,
             cx,
-            |b| b.export_test_set(&export::export_dir()),
+            |b, dir| b.export_test_set(dir),
             |this, res, cx| {
                 this.notice = Some(match res {
-                    Ok(path) => (
+                    Ok(None) => return,
+                    Ok(Some(path)) => (
                         tf("observer.eksport.gemt", &[("sti", &path.display().to_string())]).into(),
                         false,
                     ),

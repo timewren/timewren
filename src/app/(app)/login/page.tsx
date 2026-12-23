@@ -8,6 +8,7 @@ import { Suspense, useState } from "react";
 import { DashboardBackdrop } from "@/components/auth/DashboardBackdrop";
 import { LocaleSwitcher } from "@/components/auth/LocaleSwitcher";
 import { SocialAuthButtons } from "@/components/auth/SocialAuthButtons";
+import { UnverifiedLoginHelp } from "@/components/auth/UnverifiedLoginHelp";
 import { BrandLogo as Logo } from "@/components/BrandContext";
 import { DemoLogin } from "@/components/demo/DemoLogin";
 import { safeRedirectPath, translateAuthError } from "@/lib/auth/login-helpers";
@@ -30,6 +31,8 @@ function LoginForm() {
     return "";
   });
   const [isLoading, setIsLoading] = useState(false);
+  // Ubekræftet adresse: vis en vej videre i stedet for en fejl
+  const [unverifiedEmail, setUnverifiedEmail] = useState<string | null>(null);
   const [isRedirecting, setIsRedirecting] = useState(false);
 
   // Get redirect URL from query params or default to dashboard
@@ -39,6 +42,7 @@ function LoginForm() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError("");
+    setUnverifiedEmail(null);
     setIsLoading(true);
 
     try {
@@ -59,6 +63,11 @@ function LoginForm() {
       };
 
       // Check for error first
+      if (resultAny.error?.code === "EMAIL_NOT_VERIFIED") {
+        setUnverifiedEmail(email.trim());
+        setIsLoading(false);
+        return;
+      }
       if (resultAny.error) {
         setError(
           translateAuthError(
@@ -106,9 +115,9 @@ function LoginForm() {
           <Link href={marketingUrl("/")} className="inline-block">
             <Logo size="lg" />
           </Link>
-          <h2 className="mt-6 text-3xl font-bold tracking-tight text-gray-900 dark:text-white">
+          <h1 className="mt-6 text-3xl font-bold tracking-tight text-gray-900 dark:text-white">
             {t("title")}
-          </h2>
+          </h1>
           <p className="mt-2 text-sm text-gray-600 dark:text-gray-400">
             {t.rich("orRegister", {
               link: (chunks) => (
@@ -142,6 +151,12 @@ function LoginForm() {
 
         {/* Login Form */}
         <form className="space-y-6" onSubmit={handleSubmit}>
+          {unverifiedEmail && (
+            <UnverifiedLoginHelp
+              email={unverifiedEmail}
+              callbackURL={redirectTo}
+            />
+          )}
           {error && (
             <div className="flex items-center gap-2 rounded-lg bg-red-50 dark:bg-red-900/20 p-4 text-sm text-red-800 dark:text-red-400">
               <AlertCircle className="h-5 w-5 shrink-0" />

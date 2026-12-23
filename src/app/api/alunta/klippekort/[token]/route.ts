@@ -2,6 +2,11 @@ import { and, eq, inArray } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { toIntlLocale } from "@/i18n/format-locale";
 import { tr } from "@/i18n/server-text";
+import { WEBHOOK_STATUS_NEEDS_REVIEW } from "@/lib/billing/duplicate-subscriptions";
+import {
+  aluntaKlippekortSource,
+  claimWebhookEvent,
+} from "@/lib/billing/webhook-claim";
 import { db } from "@/lib/db";
 import {
   aluntaKlippekortTokens,
@@ -14,6 +19,7 @@ import {
 } from "@/lib/db/schema";
 import { sendAluntaKlippekortCreatedEmail } from "@/lib/email/alunta-klippekort";
 import { getRecipientLocale } from "@/lib/email/recipient-locale";
+import { lineMoney } from "@/lib/money";
 import { tokenLookup } from "@/lib/security/token-hash";
 import {
   addDaysToDateStr,
@@ -68,7 +74,12 @@ export async function POST(
     }
 
     // 2. Parse payload
-    const payload: AluntaKlippekortPayload = await request.json();
+    const payload: AluntaKlippekortPayload | null = await request
+      .json()
+      .catch(() => null);
+    if (!payload?.data) {
+      return NextResponse.json({ error: "Invalid JSON" }, { status: 400 });
+    }
     const eventType = payload.event;
 
     // Kun eventtypen: payload.data indeholder kundens navn, CVR og mail.
@@ -82,10 +93,14 @@ export async function POST(
       "";
     const eventId = `alunta-klippekort-${eventType}-${payload.timestamp}-${resourceId}`;
 
-    const existing = await db.query.webhookEvents.findFirst({
-      where: eq(webhookEvents.eventId, eventId),
+    // Kravet udelukker to samtidige leveringer og slipper en levering
+    // igennem, når den forrige fejlede.
+    const claimed = await claimWebhookEvent(db, {
+      id: eventId,
+      type: eventType,
+      source: aluntaKlippekortSource(tokenRecord.id),
     });
-    if (existing) {
+    if (!claimed) {
       console.warn(`[Alunta Klippekort] Duplicate event ${eventId}, skipping`);
       return NextResponse.json({ received: true, duplicate: true });
     }
@@ -120,20 +135,31 @@ export async function POST(
       });
     }
 
-    // 5. Record event (source includes tokenId for per-user scoping)
-    try {
-      await db.insert(webhookEvents).values({
-        eventId,
-        source: `alunta-klippekort:${tokenRecord.id}`,
-        eventType,
-        status: processingError ? "error" : "success",
+    // 5. Record the outcome. Fakturaens id (unikt indeks) gør et nyt forsøg
+    // sikkert. En faktura uden id kan ikke genkendes, så den prøves ikke igen
+    // af sig selv, men venter på et menneske.
+    const canRetry =
+      eventType !== "invoice.created" || !!payload.data.invoice?.uuid;
+    await db
+      .update(webhookEvents)
+      .set({
+        status: !processingError
+          ? "success"
+          : canRetry
+            ? "error"
+            : WEBHOOK_STATUS_NEEDS_REVIEW,
         errorMessage: processingError,
-      });
-    } catch (insertErr) {
-      console.error("[Alunta Klippekort] Failed to record event:", insertErr);
-    }
+        processedAt: new Date(),
+      })
+      .where(eq(webhookEvents.eventId, eventId));
 
-    // 6. Always return 200 to avoid Alunta retrying
+    // 6. En fejl svares med 500, så Alunta kan levere eventet igen.
+    if (processingError && canRetry) {
+      return NextResponse.json(
+        { error: "Webhook processing failed" },
+        { status: 500 },
+      );
+    }
     return NextResponse.json({ received: true });
   } catch (error) {
     console.error("[Alunta Klippekort] Error:", error);
@@ -141,8 +167,10 @@ export async function POST(
       route: "/api/alunta/klippekort/[token]",
       type: "webhook",
     });
-    // Still return 200 to avoid Alunta retrying
-    return NextResponse.json({ received: true });
+    return NextResponse.json(
+      { error: "Internal server error" },
+      { status: 500 },
+    );
   }
 }
 
@@ -273,7 +301,7 @@ async function handleInvoiceCreated(
     }
 
     const totalHours = baseHours + bonusHours;
-    const totalValue = totalHours * hourlyRate;
+    const totalValue = lineMoney(totalHours, hourlyRate);
 
     const [created] = await tx
       .insert(prepaidPackages)

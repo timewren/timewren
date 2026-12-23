@@ -10,6 +10,8 @@ import { BaseIntegration, fetchWithTimeout } from "./base";
 // Required: CountryKey, IsMember, IsPerson, Name, UseCvr.
 export interface DineroContact {
   contactGuid?: string;
+  /** Our client id, so a contact can be found again after a timeout. */
+  externalReference?: string;
   name: string;
   street?: string;
   zipCode?: string;
@@ -83,19 +85,15 @@ export interface DineroInvoice {
   description?: string;
   comment?: string;
   date: string;
-  paymentDate?: string;
+  /** Dinero has no due date on create; it is the date plus these days. */
+  paymentConditionType?: "Netto" | "NettoCash" | "CurrentMonthOut" | "Paid";
+  paymentConditionNumberOfDays?: number;
   productLines: DineroProductLine[];
-  status?:
-    | "Draft"
-    | "Booked"
-    | "Sent"
-    | "Paid"
-    | "PartiallyPaid"
-    | "Credited"
-    | "Cancelled";
+  status?: "Draft" | "Booked";
+  /** Read only: Draft, Booked, Paid, OverPaid or Overdue. */
+  paymentStatus?: string;
   totalExclVat?: number;
   totalInclVat?: number;
-  remainingAmount?: number;
 }
 
 // Source: Dinero swagger InvoiceLinesCreateModel
@@ -145,6 +143,66 @@ export interface DineroProduct {
   unit: DineroLineUnit | null;
   externalReference: string | null;
   comment: string | null;
+}
+
+const CONTACT_FIELDS = [
+  "contactGuid",
+  "externalReference",
+  "name",
+  "street",
+  "zipCode",
+  "city",
+  "countryKey",
+  "phone",
+  "email",
+  "webpage",
+  "attPerson",
+  "vatNumber",
+  "isPerson",
+] as const;
+
+/** Dinero answers with PascalCase or the casing asked for in `fields`. */
+function lowerFirstKeys(raw: Record<string, unknown>): Record<string, unknown> {
+  return Object.fromEntries(
+    Object.entries(raw).map(([key, value]) => [
+      key.charAt(0).toLowerCase() + key.slice(1),
+      value,
+    ]),
+  );
+}
+
+/** The one place a contact from Dinero gets our shape. */
+function toDineroContact(raw: Record<string, unknown>): DineroContact {
+  const values = lowerFirstKeys(raw);
+  const text = (field: string) => {
+    const value = values[field];
+    return typeof value === "string" && value !== "" ? value : undefined;
+  };
+  return {
+    contactGuid: text("contactGuid"),
+    externalReference: text("externalReference"),
+    name: text("name") ?? "",
+    street: text("street"),
+    zipCode: text("zipCode"),
+    city: text("city"),
+    countryKey: text("countryKey") ?? "",
+    phone: text("phone"),
+    email: text("email"),
+    webpage: text("webpage"),
+    attPerson: text("attPerson"),
+    vatNumber: text("vatNumber"),
+    isPerson: values.isPerson === true,
+    isMember: values.isMember === true,
+    useCvr: values.useCvr === true,
+  };
+}
+
+/** "DK 12 34 56 78" and "12345678" are the same Danish number. */
+function normalizeVat(value: string | undefined): string {
+  return (value ?? "")
+    .replace(/[^0-9a-z]/gi, "")
+    .toUpperCase()
+    .replace(/^DK(?=\d{8}$)/, "");
 }
 
 export class DineroIntegration extends BaseIntegration {
@@ -206,6 +264,8 @@ export class DineroIntegration extends BaseIntegration {
       page: String(page),
       pageSize: String(pageSize),
     });
+    // Without `fields` Dinero returns only name and GUID.
+    params.set("fields", CONTACT_FIELDS.join(","));
     if (queryFilter) {
       params.set("queryFilter", queryFilter);
     }
@@ -214,9 +274,23 @@ export class DineroIntegration extends BaseIntegration {
       { headers: this.getHeaders() },
       async (response) => {
         const data = await response.json();
-        return data.Collection ?? data.collection ?? [];
+        const rows: Record<string, unknown>[] =
+          data.Collection ?? data.collection ?? [];
+        return rows.map(toDineroContact);
       },
     );
+  }
+
+  /** All contacts, page by page. */
+  async getAllContacts(): Promise<DineroContact[]> {
+    const pageSize = 100;
+    const all: DineroContact[] = [];
+    for (let page = 0; page < 50; page++) {
+      const chunk = await this.getContacts(page, pageSize);
+      all.push(...chunk);
+      if (chunk.length < pageSize) break;
+    }
+    return all;
   }
 
   /**
@@ -226,19 +300,83 @@ export class DineroIntegration extends BaseIntegration {
     return this.fetchWithRetry(
       `${this.baseUrl}/${this.organizationId}/contacts/${contactGuid}`,
       { headers: this.getHeaders() },
-      async (response) => response.json(),
+      async (response) => toDineroContact(await response.json()),
     );
   }
 
   /**
    * Find contact by VAT number (CVR).
    * Uses server-side queryFilter to avoid fetching the entire contacts list.
+   * A Danish number may be stored with or without "DK", so both are tried.
    */
   async findContactByVat(vatNumber: string): Promise<DineroContact | null> {
     // Dinero queryFilter syntax: `PropertyName op 'value'`
-    const filter = `VatNumber eq '${vatNumber.replace(/'/g, "")}'`;
-    const contacts = await this.getContacts(0, 100, filter);
-    return contacts.find((c) => c.vatNumber === vatNumber) || null;
+    const wanted = normalizeVat(vatNumber);
+    const forms = /^\d{8}$/.test(wanted) ? [wanted, `DK${wanted}`] : [wanted];
+    for (const form of forms) {
+      const contacts = await this.getContacts(0, 100, `VatNumber eq '${form}'`);
+      const match = contacts.find((c) => normalizeVat(c.vatNumber) === wanted);
+      if (match) return match;
+    }
+    return null;
+  }
+
+  /** Find a contact we created earlier, by our client id. */
+  async findContactByReference(
+    reference: string,
+  ): Promise<DineroContact | null> {
+    const contacts = await this.getContacts(
+      0,
+      10,
+      `ExternalReference eq '${reference}'`,
+    );
+    return contacts.find((c) => c.externalReference === reference) || null;
+  }
+
+  /**
+   * Find a draft from an earlier attempt, by the reference we sent with it.
+   * The timestamp is needed to book it.
+   */
+  async findDraftByReference(
+    reference: string,
+    contactGuid: string,
+  ): Promise<(DineroInvoice & { totalExclVat?: number }) | null> {
+    const params = new URLSearchParams({
+      fields: "guid,externalReference,contactGuid,status",
+      queryFilter: `ExternalReference eq '${reference.replace(/'/g, "")}'`,
+    });
+    const rows = await this.fetchWithRetry(
+      `${this.baseUrl}/${this.organizationId}/invoices?${params}`,
+      { headers: this.getHeaders() },
+      async (response) => {
+        const data = await response.json();
+        return (data.Collection ?? data.collection ?? []) as Record<
+          string,
+          unknown
+        >[];
+      },
+    );
+    const match = rows
+      .map(lowerFirstKeys)
+      .find(
+        (row) =>
+          row.externalReference === reference &&
+          row.contactGuid === contactGuid &&
+          row.status === "Draft",
+      );
+    if (typeof match?.guid !== "string") return null;
+    return this.fetchWithRetry(
+      `${this.baseUrl}/${this.organizationId}/invoices/${match.guid}`,
+      { headers: this.getHeaders() },
+      async (response) => {
+        const raw = lowerFirstKeys(await response.json());
+        return {
+          ...raw,
+          guid: match.guid,
+          timestamp: raw.timeStamp ?? raw.timestamp,
+        } as DineroInvoice;
+      },
+    );
   }
 
   /**
@@ -257,8 +395,6 @@ export class DineroIntegration extends BaseIntegration {
       },
       async (response) => {
         const raw: unknown = await response.json();
-        console.log("[Dinero] createContact response:", JSON.stringify(raw));
-
         let guid: string | undefined;
         if (typeof raw === "string" && raw.length > 0) {
           guid = raw.replace(/^"|"$/g, "");
@@ -273,12 +409,7 @@ export class DineroIntegration extends BaseIntegration {
             (obj.id as string | undefined);
         }
 
-        if (!guid) {
-          console.error(
-            "[Dinero] createContact: could not extract GUID from response:",
-            JSON.stringify(raw),
-          );
-        }
+        this.logWrite("createContact", guid);
 
         return {
           ...contact,
@@ -303,7 +434,8 @@ export class DineroIntegration extends BaseIntegration {
         headers: this.getHeaders(),
         body: JSON.stringify(contact),
       },
-      async (response) => response.json(),
+      // The answer may be empty; the GUID is the one we updated.
+      async () => ({ ...contact, contactGuid }) as DineroContact,
     );
   }
 
@@ -427,7 +559,7 @@ export class DineroIntegration extends BaseIntegration {
       },
       async (response) => {
         const raw = (await response.json()) as Record<string, unknown>;
-        console.log("[Dinero] createInvoice response:", JSON.stringify(raw));
+        this.logWrite("createInvoice", raw.Guid ?? raw.guid);
         return {
           ...invoice,
           guid: (raw.Guid ?? raw.guid) as string | undefined,
@@ -464,6 +596,8 @@ export class DineroIntegration extends BaseIntegration {
         const raw = await response.json();
         return {
           ...raw,
+          status: raw.Status ?? raw.status,
+          paymentStatus: raw.PaymentStatus ?? raw.paymentStatus,
           totalInclVat: raw.TotalInclVat ?? raw.totalInclVat,
           currency: raw.Currency ?? raw.currency,
         };
@@ -472,16 +606,19 @@ export class DineroIntegration extends BaseIntegration {
   }
 
   /**
-   * Get invoice status (for syncing payment status)
+   * Get invoice status (for syncing payment status). Dinero has no remaining
+   * amount, and `Status` is only Draft or Booked; payment is in
+   * `PaymentStatus`. A missing or unknown value is never read as paid.
    */
   async getInvoiceStatus(
     invoiceGuid: string,
-  ): Promise<{ status: string; remainingAmount: number; isPaid: boolean }> {
+  ): Promise<{ status: string; isPaid: boolean }> {
     const invoice = await this.getInvoice(invoiceGuid);
     return {
       status: invoice.status || "Draft",
-      remainingAmount: invoice.remainingAmount || 0,
-      isPaid: invoice.status === "Paid" || (invoice.remainingAmount || 0) === 0,
+      isPaid:
+        invoice.paymentStatus === "Paid" ||
+        invoice.paymentStatus === "OverPaid",
     };
   }
 
@@ -551,6 +688,8 @@ export class DineroIntegration extends BaseIntegration {
  * Helper function to convert TimeTrack client to Dinero contact format
  */
 export function convertToDineroContact(client: {
+  /** Our client id; sent as Dinero's external reference. */
+  id?: string;
   name: string;
   email?: string;
   phone?: string;
@@ -560,6 +699,7 @@ export function convertToDineroContact(client: {
   cvrNumber?: string;
 }): DineroContact {
   return {
+    externalReference: client.id,
     name: client.name,
     street: client.address,
     zipCode: client.postalCode,

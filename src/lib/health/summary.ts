@@ -81,3 +81,14 @@ export function isWatchFresh(lastRun: Date | null, now: Date): boolean {
     now.getTime() - lastRun.getTime() <= WATCH_STALE_AFTER_MINUTES * 60_000
   );
 }
+
+/**
+ * Det hyppigste cron-job kører hvert 2. minut. Er der slet ingen kørsel i 15
+ * minutter, er cron-sidecaren død eller kan ikke nå appen.
+ */
+export const CRON_STALE_AFTER_MINUTES = 15;
+
+export function isCronFresh(lastRun: Date | null, now: Date): boolean {
+  if (!lastRun) return false;
+  return now.getTime() - lastRun.getTime() <= CRON_STALE_AFTER_MINUTES * 60_000;
+}

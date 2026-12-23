@@ -13,7 +13,8 @@ import { marketingUrlEnv } from "@/lib/runtime-env";
 
 export interface CookiePreferences {
   necessary: boolean;
-  analytics: boolean;
+  /** Older consent records contain a separate statistics decision. */
+  analytics?: boolean;
   marketing: boolean;
   timestamp: number;
   version?: string;
@@ -77,6 +78,39 @@ export function readConsent(): CookiePreferences | null {
     if (stored) return JSON.parse(stored) as CookiePreferences;
   } catch {}
   return null;
+}
+
+// Preserve local-only legacy choices even if an Ads-only cookie now exists.
+export function readLegacyStatisticsChoice(): boolean | undefined {
+  const preferred = readConsent()?.analytics;
+  if (typeof preferred === "boolean") return preferred;
+  try {
+    const local = localStorage.getItem(COOKIE_CONSENT_KEY);
+    const analytics = local ? JSON.parse(local)?.analytics : undefined;
+    if (typeof analytics === "boolean") return analytics;
+  } catch {}
+  return undefined;
+}
+
+export const ATTRIBUTION_COOKIE = "tt_attr";
+
+/** Attributionen og Google Ads' egne cookies kræver marketingsamtykke. */
+export function hasMarketingConsent(): boolean {
+  return readConsent()?.marketing === true;
+}
+
+/** Fjerner de cookies, der kun må findes med marketingsamtykke. */
+export function clearMarketingCookies(): void {
+  if (typeof document === "undefined") return;
+  const domain = sharedCookieDomain();
+  for (const pair of document.cookie.split("; ")) {
+    const name = pair.split("=")[0];
+    if (name !== ATTRIBUTION_COOKIE && !name.startsWith("_gcl_")) continue;
+    for (const scope of ["", ...(domain ? [`; domain=${domain}`] : [])]) {
+      // biome-ignore lint/suspicious/noDocumentCookie: Cookie Store API mangler i Safari/Firefox
+      document.cookie = `${name}=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT${scope}`;
+    }
+  }
 }
 
 export function writeConsent(prefs: CookiePreferences): void {

@@ -2,6 +2,8 @@ import { ArrowRight, Download } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Footer } from "@/components/Footer";
+import { BlogBreadcrumbs } from "@/components/marketing/Breadcrumbs";
+import { CampaignLink } from "@/components/marketing/CampaignLink";
 import { mk } from "@/components/marketing/mk";
 import { Navigation } from "@/components/Navigation";
 import { appLinkHref, getMarketingUrl } from "@/lib/config";
@@ -13,7 +15,11 @@ const DESCRIPTION =
 export const metadata: Metadata = {
   title: TITLE,
   description: DESCRIPTION,
-  openGraph: { title: TITLE, description: DESCRIPTION },
+  openGraph: {
+    images: ["/opengraph-image"],
+    title: TITLE,
+    description: DESCRIPTION,
+  },
   alternates: { canonical: "/blog/klippekort-skabelon" },
 };
 
@@ -48,12 +54,7 @@ export default function KlippekortSkabelonPage() {
 
       <article className="mx-auto max-w-2xl px-4 py-16 sm:px-6 sm:py-24">
         <header>
-          <Link
-            href="/blog"
-            className="text-sm text-brand-600 hover:text-brand-700"
-          >
-            ← Tilbage til blog
-          </Link>
+          <BlogBreadcrumbs slug="klippekort-skabelon" />
           <h1 className="mt-4 text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl">
             Klippekort-skabelon til kunder: gratis aftale i Word
           </h1>
@@ -260,13 +261,14 @@ export default function KlippekortSkabelonPage() {
             Tiden trækkes fra saldoen, kunden ser forbruget selv, og du får
             besked før pakken er brugt.
           </p>
-          <Link
+          <CampaignLink
+            data-signup-location="article"
             href={appLinkHref("/register")}
             className="mt-6 inline-flex min-h-11 items-center gap-2 rounded-lg bg-tt-gran px-4 py-3 font-semibold text-tt-paa-gran hover:bg-tt-gran-moerk"
           >
             Prøv klippekort i TimeTrack
             <ArrowRight className="h-5 w-5" />
-          </Link>
+          </CampaignLink>
         </div>
       </article>
 

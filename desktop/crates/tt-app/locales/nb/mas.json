@@ -35,5 +35,19 @@
   "mas.licens.gendan_fejl": "Kjøpene kunne ikke gjenopprettes. Prøv igjen om litt.",
   "mas.licens.gendan_fejl_detalje": "Kjøpene kunne ikke gjenopprettes: {fejl}",
   "mas.licens.valg": "Uten konto. Dataene dine ligger bare her. Gratis til personlig bruk.",
-  "mas.licens.fortsaet": "Fortsett"
+  "mas.licens.fortsaet": "Fortsett",
+  "mas.login.opret": "Opprett konto",
+  "mas.login.titel": "Logg inn",
+  "mas.login.tekst": "Logg inn eller opprett en konto i vinduet som er åpnet, og godkjenn denne Mac-en. Da fortsetter appen av seg selv.",
+  "mas.login.venter": "Venter på innlogging …",
+  "mas.login.afbrudt": "Innloggingsvinduet ble lukket. Har du nettopp opprettet en konto eller logget inn der, trykker du på Logg inn for å godkjenne denne Mac-en.",
+  "mas.login.fejl": "Innloggingsvinduet kunne ikke åpnes. Prøv igjen.",
+  "mas.login.fejl_detalje": "Innloggingsvinduet kunne ikke åpnes: {fejl}",
+  "mas.konto.slet": "Slett kontoen min",
+  "mas.konto.slet_hjaelp": "Åpner {brand}-innstillingene dine på nettet. Kontoen og dataene dine slettes permanent når du har bekreftet med e-postadressen din.",
+  "mas.konto.slet_aaben": "Slett kontoen i vinduet som er åpnet. Lukk det etterpå, så sjekker appen resultatet.",
+  "mas.konto.slettet": "Kontoen er slettet, og du er logget ut. Du kan fortsatt bruke {brand} lokalt.",
+  "mas.konto.ikke_slettet": "Kontoen er ikke slettet. Du er fortsatt logget inn.",
+  "mas.konto.slet_ukendt": "{brand} kunne ikke sjekke om kontoen er slettet. Se etter på nettet når du er tilkoblet igjen.",
+  "mas.konto.logget_ud": "Du er logget ut. Logg inn igjen for å slette kontoen."
 }

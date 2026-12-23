@@ -15,12 +15,14 @@ import { sql } from "drizzle-orm";
 import type { db as DbClient } from "@/lib/db";
 import { parseDbTimestamp } from "@/lib/time/db-timestamp";
 import { abandonedPredicate } from "@/lib/timer/client-liveness";
+import { timerOriginSql } from "@/lib/timer/entry-origin";
 import { TIMER_REJECTION_EVENTS } from "@/lib/timer/event-names";
 import { ZOMBIE_REASON } from "@/lib/timer/zombie";
 import type {
   ClientChangeRow,
   ClientVersionRow,
   CronLastRunRow,
+  CronRunRow,
   DuplicatePairRow,
   EntryDateRow,
   EntrySpanRow,
@@ -37,7 +39,6 @@ import {
   RUNAWAY_HOURS,
   SESSION_OVERLAP_MIN_SECONDS,
   STALE_CLIENT_EVENTS,
-  TIMER_ENTRY_SOURCES,
 } from "./detectors";
 
 type Db = Pick<typeof DbClient, "execute">;
@@ -74,28 +75,6 @@ function str(v: unknown): string | null {
 
 async function rows(db: Db, query: ReturnType<typeof sql>) {
   return (await db.execute(query)) as unknown as Record<string, unknown>[];
-}
-
-/**
- * SQL: posten (alias `t`) stammer fra en timer — source i
- * TIMER_ENTRY_SOURCES, eller en timer-hændelse har samme sessionsstart
- * (±3 s). Web-timerens stop gemmer med source "manual", så source alene er
- * ikke nok. Opslaget bruger timer_events_user_created_idx.
- */
-function timerOriginSql(t: string) {
-  const alias = sql.raw(t);
-  const sources = sql.join(
-    TIMER_ENTRY_SOURCES.map((s) => sql`${s}`),
-    sql`, `,
-  );
-  return sql`(${alias}.source IN (${sources}) OR EXISTS (
-    SELECT 1 FROM timer_events ev
-    WHERE ev.user_id = ${alias}.user_id
-      AND ev.created_at >= ${alias}.start_time - interval '1 day'
-      AND ev.created_at <= ${alias}.created_at + interval '5 minutes'
-      AND ev.start_time BETWEEN ${alias}.start_time - interval '3 seconds'
-                            AND ${alias}.start_time + interval '3 seconds'
-  ))`;
 }
 
 function bool(v: unknown): boolean {
@@ -591,6 +570,40 @@ export async function queryCronLastRuns(db: Db): Promise<CronLastRunRow[]> {
     jobName: String(r.job_name),
     lastRunAt: ts(r.last_run_at),
   }));
+}
+
+// l. De seneste kørsler pr. cron-job. Fire rækker: tre til dommen plus en, der
+// stadig kan være i gang.
+export async function queryCronRecentRuns(db: Db): Promise<CronRunRow[]> {
+  const result = await rows(
+    db,
+    sql`SELECT job_name, status, started_at, heartbeat_at
+        FROM (
+          SELECT job_name, status, started_at,
+                 metadata->>'heartbeatAt' AS heartbeat_at,
+                 row_number() OVER (
+                   PARTITION BY job_name ORDER BY started_at DESC
+                 ) AS rn
+          FROM cron_job_logs
+          WHERE started_at >= (now() AT TIME ZONE 'UTC') - interval '70 days'
+        ) recent
+        WHERE rn <= 4`,
+  );
+  return result.map((r) => ({
+    jobName: String(r.job_name),
+    status: String(r.status),
+    startedAt: ts(r.started_at),
+    heartbeatAt: ts(r.heartbeat_at),
+  }));
+}
+
+/** Seneste kørsel af et hvilket som helst cron-job (/api/health). */
+export async function queryLastCronRun(db: Db): Promise<Date | null> {
+  const result = await rows(
+    db,
+    sql`SELECT max(started_at) AS last_run FROM cron_job_logs`,
+  );
+  return ts(result[0]?.last_run);
 }
 
 /** Seneste kørsel af stabilitetsvagten uanset status (dead-man's switch). */

@@ -14,7 +14,11 @@ const DESCRIPTION =
 export const metadata: Metadata = {
   title: "Om TimeTrack",
   description: DESCRIPTION,
-  openGraph: { title: "Om TimeTrack", description: DESCRIPTION },
+  openGraph: {
+    images: ["/opengraph-image"],
+    title: "Om TimeTrack",
+    description: DESCRIPTION,
+  },
   alternates: { canonical: "/about" },
 };
 

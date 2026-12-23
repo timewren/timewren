@@ -48,7 +48,7 @@ async function assertLineBelongsToInvoice(
     }
     return null;
   } catch (error) {
-    return handleTrpcError(error);
+    return handleTrpcError(error, "/api/v1/invoices/[id]/lines/[lineId]");
   }
 }
 
@@ -93,7 +93,7 @@ export async function PATCH(
       auth.context.rateLimit,
     );
   } catch (error) {
-    return handleTrpcError(error);
+    return handleTrpcError(error, "/api/v1/invoices/[id]/lines/[lineId]");
   }
 }
 
@@ -124,7 +124,7 @@ export async function DELETE(
       auth.context.rateLimit,
     );
   } catch (error) {
-    return handleTrpcError(error);
+    return handleTrpcError(error, "/api/v1/invoices/[id]/lines/[lineId]");
   }
 }
 

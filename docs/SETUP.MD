@@ -20,7 +20,13 @@ Alle tabeller (ca. 170) er defineret i `src/lib/db/schema.ts` (Drizzle). Det er 
   Drizzle bruger det aktuelle klokkeslæt som `when` i `drizzle/meta/_journal.json`.
   Hvis den nye posts `when` er mindre end eller lig med den foregående posts,
   sæt den nye værdi til den foregående plus 1, inden du kører migrationen.
-  Kontrollér journalen med `node scripts/check-migration-journal.mjs`.
+  Er der imens kommet en nyere migration på `main`, så flyt din post sidst i journalen, og sæt dens `when` højere end den nyeste på `main`. Ellers springer Drizzle den over uden fejl i databaser, der er opdateret.
+  Kontrollér journalen med `node scripts/check-migration-journal.mjs`; den sammenligner også med `origin/main`.
+  Drizzle nummererer efter den sidste posts `idx` plus 1, ikke efter filnavnene, så nummeret kan være brugt, og en ældre `drizzle/meta/NNNN_snapshot.json` kan blive overskrevet. Kontrollér derfor `git status` lige efter `db:generate`:
+  1. Omdøb den nye SQL-fil, dens snapshot og dens `tag` i journalen til det højeste nummer blandt filerne i `drizzle/` og `drizzle/meta/` plus 1.
+  2. Blev en eksisterende snapshot-fil overskrevet, så gendan den bagefter med `git restore drizzle/meta/NNNN_snapshot.json`.
+  3. Kør `npm run db:generate` igen. Den skal svare "No schema changes"; Drizzle sammenligner med det snapshot, der står sidst i navneorden.
+- Nye migrationer skal være expand-only: `node scripts/check-migration-safety.mjs` (regler og undtagelser i [RELEASING.md](RELEASING.md)).
 - Kør migrationer: `npm run db:migrate` (sikker tilstand). `db:push` er kun til lokal udvikling.
 - Container og Helm sætter `MIGRATE_ON_START=1` (se `docker-compose.yml` og `charts/timewren/templates/app.yaml`), så migrationer kører ved opstart. Uden variablen kører de ikke af sig selv. Kør dem da i containeren med `node scripts/runtime/migrate-safe.mjs` (arbejdsmappe `/app`, fx `docker compose exec app node scripts/runtime/migrate-safe.mjs`); imaget har hverken npm eller tsx. Fra en kildekode-checkout bruges `npm run deploy:migrate`.
 
@@ -28,3 +34,16 @@ Alle tabeller (ca. 170) er defineret i `src/lib/db/schema.ts` (Drizzle). Det er 
 
 - `npm test`: enhedstests (Vitest), ingen database nødvendig.
 - `npm run test:e2e`: Playwright-kernesættet, kræver Postgres. Se [tests/e2e/README.md](../tests/e2e/README.md).
+
+## Dashboardets skal fra serveren (`DASHBOARD_SERVER_SHELL`)
+
+Slået fra som standard. Uden flaget henter browseren først sessionen, så profil
+og abonnement, og først derefter sidens egne data. Med `DASHBOARD_SERVER_SHELL=1`
+slår `src/lib/dashboard/initial-shell.ts` skallens data op, mens HTML'en laves,
+og browseren begynder med dem i cachen. Den tjekker stadig selv sessionen
+bagefter. Fejler ét af opslagene, eller tager de over et sekund, følger siden den
+almindelige vej. Sessionens token sendes aldrig med.
+
+Flaget læses ved kørsel, så det kan slås til og fra med en genstart. Kør
+`tests/e2e/dashboard-shell.spec.ts` begge veje, når skallen eller login ændres:
+med `E2E_SERVER_SHELL=1`, når serveren kører med flaget.

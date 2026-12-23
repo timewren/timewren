@@ -1,5 +1,8 @@
 import type { SegmentSlug } from "@/lib/marketing/segments";
 
+/** Prøveperiode på TimeWren Cloud ved første checkout. Privat har ingen. */
+export const TIMEWREN_TRIAL_DAYS = 14;
+
 /**
  * Tiers en ny bruger kan starte en prøveperiode på i onboardingen.
  * "free" er ikke et trial-valg — den lander man på, når en trial udløber.

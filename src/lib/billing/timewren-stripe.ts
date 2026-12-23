@@ -2,6 +2,7 @@ import type Stripe from "stripe";
 import { isHostAuthEnabled } from "@/lib/auth/host-auth";
 import { cancellationFieldsFromStripe } from "@/lib/billing/cancellation";
 import { FREE_TIER_SUBSCRIPTION_FIELDS } from "@/lib/billing/plan-limits";
+import { TIMEWREN_TRIAL_DAYS } from "@/lib/billing/signup-plan";
 import type { BrandKey } from "@/lib/brands/registry";
 import {
   clampSeats,
@@ -92,8 +93,7 @@ export const TIMEWREN_DESKTOP_LOOKUP_KEY = "timewren_desktop_lifetime_eur";
  */
 export const DESKTOP_BRAND_METADATA_KEY = "desktop_brand";
 
-/** Prøveperiode ved første checkout. Privat har ingen. */
-export const TIMEWREN_TRIAL_DAYS = 14;
+export { TIMEWREN_TRIAL_DAYS };
 
 export function isPerSeatTier(tier: string): boolean {
   return tier === "team" || tier === "business";

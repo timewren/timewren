@@ -12,6 +12,7 @@ export const metadata: Metadata = {
   title: "Dinero-integration: timeregistrering",
   description: DESCRIPTION,
   openGraph: {
+    images: ["/opengraph-image"],
     title: "Dinero-integration: timeregistrering",
     description: DESCRIPTION,
   },

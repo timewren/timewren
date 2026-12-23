@@ -9,6 +9,7 @@ import * as schema from "@/lib/db/schema";
 import { notify, resolveManagerRecipientIds } from "@/lib/notifications/bus";
 import { logOrgAudit } from "@/lib/org-audit";
 import { copenhagenToday } from "@/lib/time/copenhagen";
+import { type CronFailure, cronFailure } from "@/lib/utils/sentry";
 import { isEmployedInRange, loadEmploymentPeriods } from "./employment";
 import {
   balanceStart,
@@ -268,6 +269,7 @@ async function notifyManagersOfClosings(
 export async function runPeriodClosingCron(
   db: Db,
   today: string = copenhagenToday(),
+  failures: CronFailure[] = [],
 ): Promise<{ orgs: number; created: number; failed: number }> {
   const orgs = await db.query.organizations.findMany({
     columns: { id: true, periodClosingInterval: true },
@@ -290,6 +292,7 @@ export async function runPeriodClosingCron(
     } catch (error) {
       failed++;
       console.error(`[period-closing] org ${org.id} fejlede`, error);
+      failures.push(cronFailure(org.id, error));
     }
   }
   return { orgs: processed, created, failed };

@@ -10,34 +10,38 @@ describe("isStillStopTarget (#1333)", () => {
   const A = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
   const B = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
 
-  it("med kendt id afgør id'et", () => {
-    const target = { sessionId: A, sessionStartTime: 1000 };
-    expect(
-      isStillStopTarget(target, { sessionId: A, sessionStartTime: 1000 }),
-    ).toBe(true);
-    expect(
-      isStillStopTarget(target, { sessionId: B, sessionStartTime: 1000 }),
-    ).toBe(false);
+  it("med kendt id afgør id'et, også når fanens nøgle er en anden", () => {
+    const target = { sessionId: A, timerKey: "k1" };
+    expect(isStillStopTarget(target, { sessionId: A, timerKey: "k2" })).toBe(
+      true,
+    );
+    expect(isStillStopTarget(target, { sessionId: B, timerKey: "k1" })).toBe(
+      false,
+    );
     // Nulstillet af afstemningen, før B er adopteret
-    expect(
-      isStillStopTarget(target, { sessionId: null, sessionStartTime: null }),
-    ).toBe(false);
+    expect(isStillStopTarget(target, { sessionId: null, timerKey: "k2" })).toBe(
+      false,
+    );
   });
 
-  it("uden id: samme start, og et id lært imens er claimets", () => {
-    const target = { sessionId: null, sessionStartTime: 1000 };
-    expect(
-      isStillStopTarget(target, { sessionId: null, sessionStartTime: 1000 }),
-    ).toBe(true);
-    expect(
-      isStillStopTarget(target, { sessionId: A, sessionStartTime: 1000 }, A),
-    ).toBe(true);
-    expect(
-      isStillStopTarget(target, { sessionId: B, sessionStartTime: 1000 }, A),
-    ).toBe(false);
-    expect(
-      isStillStopTarget(target, { sessionId: null, sessionStartTime: 2000 }),
-    ).toBe(false);
+  it("uden id: samme timer i fanen, og et id lært imens er claimets (#1340)", () => {
+    const target = { sessionId: null, timerKey: "k1" };
+    expect(isStillStopTarget(target, { sessionId: null, timerKey: "k1" })).toBe(
+      true,
+    );
+    expect(isStillStopTarget(target, { sessionId: A, timerKey: "k1" }, A)).toBe(
+      true,
+    );
+    expect(isStillStopTarget(target, { sessionId: B, timerKey: "k1" }, A)).toBe(
+      false,
+    );
+    expect(isStillStopTarget(target, { sessionId: null, timerKey: "k2" })).toBe(
+      false,
+    );
+    // Claimet var ubundet og ramte den B, fanen imens har adopteret
+    expect(isStillStopTarget(target, { sessionId: B, timerKey: "k2" }, B)).toBe(
+      false,
+    );
   });
 });
 

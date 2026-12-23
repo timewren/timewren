@@ -14,7 +14,7 @@ import {
   phoneNumber,
   twoFactor,
 } from "better-auth/plugins";
-import { and, desc, eq, gt, sql } from "drizzle-orm";
+import { and, desc, eq, gt, notExists, sql } from "drizzle-orm";
 import { after } from "next/server";
 import { tr } from "@/i18n/server-text";
 import { brand, getBrand } from "@/lib/brand";
@@ -45,6 +45,7 @@ import {
 import { mcpOAuthPlugins } from "./auth/mcp-oauth";
 import { mcpOAuthDeps } from "./auth/mcp-oauth-access";
 import { microsoftEntra } from "./auth/microsoft-entra";
+import { revokeOrgApiKeys } from "./auth/revoke-org-api-keys";
 import { checkSignupLimit, signupGuard } from "./auth/signup-guard";
 import { signupLocaleFromRequest } from "./auth/signup-locale";
 import { microsoftTenant, socialClient } from "./auth/social-providers";
@@ -81,6 +82,7 @@ import {
 import { seedNewOrgModules } from "./modules/bundles";
 import { notifyAdmin } from "./notifications/admin";
 import { defaultWorkspaceName } from "./org/default-workspace-name";
+import { type Industry, industryFromCookieHeader } from "./org/industry";
 import { newOrgRegionMetadata } from "./org/new-org-region";
 import { logOrgAudit } from "./org-audit";
 import {
@@ -161,6 +163,12 @@ async function createPersonalWorkspace(user: {
   brand?: string | null;
   /** users.locale. Arbejdsområdets navn følger ejerens sprog. */
   locale?: string | null;
+  /**
+   * Branche fra signup-linket (`?branche=`, cookie tt_branche i selve
+   * signup-requesten). Sættes kun her, på den arbejdsplads, der oprettes til
+   * den nye konto, aldrig på en eksisterende organisation.
+   */
+  industry?: Industry | null;
 }): Promise<void> {
   // Auto-create personal workspace organization for the new user
   try {
@@ -208,6 +216,7 @@ async function createPersonalWorkspace(user: {
         slug,
         // Valuta, land og sprog efter ejerens sprog (fund 11, 18, 19).
         metadata: { type: "freelance", ...newOrgRegionMetadata(user) },
+        ...(user.industry && { industry: user.industry }),
         // Kun ikke-standardbrands skrives; timetrack bruger kolonnens default.
         ...(toBrandKey(user.brand) !== DEFAULT_BRAND_KEY && {
           brand: toBrandKey(user.brand),
@@ -525,6 +534,8 @@ const authOptions = defineOptions((b: BrandAuthParams) => ({
       });
     },
     resetPasswordTokenExpiresIn: 60 * 60, // 1 hour
+    // En ny adgangskode afslutter alle åbne sessioner.
+    revokeSessionsOnPasswordReset: true,
   },
 
   emailVerification: {
@@ -597,9 +608,9 @@ const authOptions = defineOptions((b: BrandAuthParams) => ({
     encryptOAuthTokens: true,
     accountLinking: {
       enabled: true,
-      // Discord er ikke trusted: dens konti linkes kun, når Discord selv
+      // Ingen udbyder er trusted: en konto linkes kun, når udbyderen selv
       // melder e-mailen verificeret (#1117).
-      trustedProviders: ["google", "github"],
+      trustedProviders: [],
     },
   },
 
@@ -737,11 +748,12 @@ const authOptions = defineOptions((b: BrandAuthParams) => ({
             );
           }
 
-          // Reject if a pending invitation already exists for this email.
+          // Reject if a valid pending invitation already exists for this email.
           const existingInvite = await db.query.invitations.findFirst({
             where: and(
               eq(schema.invitations.organizationId, orgId),
               eq(schema.invitations.status, "pending"),
+              gt(schema.invitations.expiresAt, new Date()),
               sql`lower(${schema.invitations.email}) = ${email}`,
             ),
             columns: { id: true },
@@ -936,6 +948,27 @@ const authOptions = defineOptions((b: BrandAuthParams) => ({
             );
           }
         },
+        // employeeProfiles.role holdes op mod members.role (den højeste vinder,
+        // se maxOrgRole), så en nedgraderet admin beholdt ellers admin-adgangen
+        // i enterprise via sin profil.
+        async afterUpdateMemberRole({ member, previousRole }) {
+          const isAdmin = (role: string) =>
+            role === "owner" || role === "admin";
+          if (!isAdmin(previousRole) || isAdmin(member.role)) return;
+          await db
+            .update(schema.employeeProfiles)
+            .set({ role: "member" })
+            .where(
+              and(
+                eq(schema.employeeProfiles.userId, member.userId),
+                eq(
+                  schema.employeeProfiles.organizationId,
+                  member.organizationId,
+                ),
+                eq(schema.employeeProfiles.role, "admin"),
+              ),
+            );
+        },
         // Revoke the removed member's org-scoped API keys so a departed member
         // can't keep programmatic access to the org's data.
         async afterRemoveMember({ member, organization: org }) {
@@ -949,14 +982,27 @@ const authOptions = defineOptions((b: BrandAuthParams) => ({
               ),
           );
 
+          await revokeOrgApiKeys(db, {
+            userId: member.userId,
+            organizationId: org.id,
+          });
+
+          // Extension and device tokens follow the user across organisations
+          // and check the membership on each call. Revoke them when no
+          // membership is left.
           await db
-            .update(schema.apiKeys)
+            .update(schema.extensionTokens)
             .set({ isRevoked: true, revokedAt: new Date() })
             .where(
               and(
-                eq(schema.apiKeys.userId, member.userId),
-                eq(schema.apiKeys.organizationId, org.id),
-                eq(schema.apiKeys.isRevoked, false),
+                eq(schema.extensionTokens.userId, member.userId),
+                eq(schema.extensionTokens.isRevoked, false),
+                notExists(
+                  db
+                    .select({ id: schema.members.id })
+                    .from(schema.members)
+                    .where(eq(schema.members.userId, member.userId)),
+                ),
               ),
             );
 
@@ -1144,7 +1190,12 @@ const authOptions = defineOptions((b: BrandAuthParams) => ({
 
     // OAuth 2.1-autorisationsserver til MCP-endpointet (#912): DCR, CIMD,
     // PKCE, refresh, revoke og samtykke med org-valg. Se auth/mcp-oauth.ts.
-    ...mcpOAuthPlugins(mcpOAuthDeps),
+    ...mcpOAuthPlugins(
+      mcpOAuthDeps,
+      b.key === DEFAULT_BRAND_KEY
+        ? undefined
+        : { baseURL: b.baseURL, name: b.appName },
+    ),
   ],
 
   hooks: {
@@ -1225,6 +1276,23 @@ const authOptions = defineOptions((b: BrandAuthParams) => ({
     // login bagefter kan oprette kontoen rent (Microsoft er bevidst ikke
     // trusted provider → auto-link på e-mail ville ellers fejle).
     after: createAuthMiddleware(async (ctx) => {
+      // Better-Auth kalder ikke afterRemoveMember, når et medlem selv forlader
+      // organisationen. Svaret er det slettede medlemskab, ellers en fejl.
+      if (ctx.path === "/organization/leave") {
+        const left = ctx.context.returned as
+          | { userId?: unknown; organizationId?: unknown }
+          | undefined;
+        if (
+          typeof left?.userId === "string" &&
+          typeof left.organizationId === "string"
+        ) {
+          await revokeOrgApiKeys(db, {
+            userId: left.userId,
+            organizationId: left.organizationId,
+          });
+        }
+        return;
+      }
       if (!microsoftLoginConfigured(b.key)) return;
       if (!callbackBypassesSso(ctx.path, ctx.params, ctx.body)) return;
       const newSession = ctx.context.newSession;
@@ -1455,6 +1523,7 @@ const authOptions = defineOptions((b: BrandAuthParams) => ({
             .where(
               and(
                 eq(schema.invitations.status, "pending"),
+                gt(schema.invitations.expiresAt, new Date()),
                 sql`lower(${schema.invitations.email}) = ${user.email.toLowerCase()}`,
                 isHostAuthEnabled()
                   ? eq(schema.organizations.brand, signupBrand)
@@ -1535,6 +1604,9 @@ const authOptions = defineOptions((b: BrandAuthParams) => ({
             ...user,
             brand: signupBrand,
             locale: (user as { locale?: string | null }).locale ?? savedLocale,
+            industry: industryFromCookieHeader(
+              (context?.headers ?? context?.request?.headers)?.get?.("cookie"),
+            ),
           });
         },
       },

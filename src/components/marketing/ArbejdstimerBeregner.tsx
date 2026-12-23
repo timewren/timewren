@@ -2,6 +2,7 @@
 
 import { Clock, Info } from "lucide-react";
 import { useState } from "react";
+import { elapsedMinutes } from "@/lib/marketing/work-time";
 import { CalculatorCta } from "./CalculatorCta";
 
 export function ArbejdstimerBeregner() {
@@ -10,17 +11,7 @@ export function ArbejdstimerBeregner() {
   const [breakMinutes, setBreakMinutes] = useState(30);
   const [hourlyRate, setHourlyRate] = useState(0);
 
-  const parseMinutes = (time: string) => {
-    const [h, m] = time.split(":").map(Number);
-    return h * 60 + m;
-  };
-
-  const startMinutes = parseMinutes(startTime);
-  const endMinutes = parseMinutes(endTime);
-  const totalMinutesRaw =
-    endMinutes >= startMinutes
-      ? endMinutes - startMinutes
-      : 24 * 60 - startMinutes + endMinutes; // overnight
+  const totalMinutesRaw = elapsedMinutes(startTime, endTime);
   const totalMinutes = Math.max(0, totalMinutesRaw - breakMinutes);
   const totalHours = totalMinutes / 60;
   const weeklyHours = totalHours * 5;

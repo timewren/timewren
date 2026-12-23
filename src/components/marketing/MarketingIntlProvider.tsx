@@ -2,6 +2,7 @@
 
 import { NextIntlClientProvider } from "next-intl";
 import type { ReactNode } from "react";
+import { ClientTexts } from "@/i18n/ClientTexts";
 
 /**
  * Klientkomponenternes oversættelser på marketingsiderne (fx tilmeldings- og
@@ -24,7 +25,7 @@ export function MarketingIntlProvider({
       messages={messages}
       timeZone="Europe/Copenhagen"
     >
-      {children}
+      <ClientTexts>{children}</ClientTexts>
     </NextIntlClientProvider>
   );
 }

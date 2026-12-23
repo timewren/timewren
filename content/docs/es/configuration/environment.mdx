@@ -1,6 +1,6 @@
 ---
 title: "Variables de entorno"
-description: "Referencia completa de todas las variables de entorno de TimeWren: valores por defecto, cuáles son obligatorias, cuáles se fijan al compilar y qué hace cada una."
+description: "Referencia de todas las variables de entorno de TimeWren: valores por defecto, cuáles son obligatorias, cuáles se fijan al compilar y qué hace."
 ---
 
 TimeWren se configura por completo mediante variables de entorno. Esta página lista todas las variables que lee el código, agrupadas por finalidad. La mayoría de las instancias autoalojadas solo necesitan la configuración mínima y, más adelante, el correo y el almacenamiento.
@@ -105,6 +105,7 @@ El transporte se elige en este orden: `MAIL_TRANSPORT` si tiene un valor válido
 | `ADMIN_NOTIFICATION_EMAIL` | ninguno | no | no | Recibe las alertas y resúmenes de administración, separadas por comas. Una dirección guardada en los ajustes de administración tiene prioridad. |
 | `ADMIN_DISCORD_WEBHOOK_URL` | ninguno | no | no | Webhook de Discord para las alertas de administración y los comentarios dentro de la aplicación. Debe ser `https://discord.com/api/webhooks/<id>/<token>` (o lo mismo en `discordapp.com`); se rechazan otros hosts. Una URL guardada en los ajustes de administración tiene prioridad. |
 | `FEEDBACK_TO_EMAIL` | ninguno | no | no | Recibe por correo los comentarios enviados desde la aplicación. Vacía: los comentarios solo van al webhook de Discord. |
+| `FEEDBACK_EXPORT_SECRET` | ninguno | no | sí | Clave de `GET /api/feedback/export`, que lista los informes de errores e ideas nuevos como campos técnicos. Vacía: la ruta no existe. |
 
 ## Almacenamiento de archivos
 
@@ -182,7 +183,7 @@ Billy no necesita nada aquí: cada usuario pega su propia clave de API de Billy 
 | `OPENAI_API_KEY` | ninguno | no | no | Activa las sugerencias y la categorización con IA. |
 | `AI_PROVIDER` | `openai` | no | no | Proveedor de IA propio del servidor: `openai`, `anthropic`, `mistral` u `openai-compatible` (Ollama, vLLM, LM Studio). Consulta [IA](/es/docs/configuration/ai). |
 | `AI_BASE_URL` | ninguno | no | no | Dirección del modelo del servidor, por ejemplo `http://ollama:11434/v1`. Obligatoria para `openai-compatible`. |
-| `AI_MODEL` | según el proveedor (`gpt-4o-mini` para OpenAI) | no | no | Nombre del modelo de la IA del servidor, por ejemplo `qwen2.5:3b`. |
+| `AI_MODEL` | según el proveedor (`gpt-6-luna` para OpenAI) | no | no | Nombre del modelo de la IA del servidor, por ejemplo `qwen2.5:3b`. |
 | `AI_API_KEY` | `OPENAI_API_KEY` para OpenAI | no | no | Clave del proveedor de IA del servidor. No hace falta con un servidor local. |
 | `AI_SYSTEM_FOR_ALL` | `false` | no | no | Ponla en `true` para que todas las funciones de IA usen la IA del servidor, también las que normalmente necesitan una clave personal o de la organización. Pensada para instancias autoalojadas con un modelo local. |
 | `AI_SYSTEM_ONLY` | `false` | no | no | Ponla en `true` para usar solo la IA del servidor. Las claves guardadas en organizaciones o por usuarios se ignoran, así que ningún texto llega a un proveedor en la nube. La pone `docker-compose.ollama.yml`. |
@@ -253,12 +254,21 @@ Todas son opcionales. Los valores por defecto son los que usa TimeWren salvo que
 | `MAX_MONETARY_AMOUNT` | `100000000` | no | no | Límite superior de un importe monetario individual. |
 | `PDF_ENGINE` | `react-pdf` | no | no | Motor de renderizado del PDF de las facturas. `takumi` es una alternativa experimental. |
 | `CHURN_PLAYBOOKS_DISABLED` | ninguno | no | no | `1` desactiva la tarea cron de los playbooks de churn. |
+| `CHURN_PLAYBOOK_EMAILS` | ninguno | no | no | Playbooks de churn, separados por comas, que también pueden enviar un correo al cliente: `trial_stalling`, `past_due_inactive`. Sin definir: solo aviso en Discord. |
+| `ONBOARDING_BOOKING_URL` | ninguno | no | no | Página de reserva para una llamada de inicio de 15 minutos. El correo de `trial_stalling` solo se envía si este enlace `https://` está definido. |
 | `CRON_LOG_RETENTION_DAYS` | `90` | no | no | Días de historial de ejecuciones cron que se conservan en `cron_job_logs`. La tarea diaria `webhook-cleanup` borra las filas más antiguas, y la vista general de cron del área de administración no mira más atrás. Los valores por debajo de 62 días (el doble del intervalo de tarea más largo) se elevan a 62. |
+| `DATABASE_POOL_MAX` | `20` | no | no | Número máximo de conexiones a la base de datos que la app mantiene abiertas. Todas las partes de la app las comparten: quédate muy por debajo de `max_connections` de PostgreSQL y no bajes de `10`. |
+| `DATABASE_STATEMENT_TIMEOUT_MS` | ninguno | no | no | Detiene una consulta de la app que dura más de estos milisegundos. Sin definir: sin límite. También detiene exportaciones e importaciones grandes, así que empieza alto, por ejemplo `120000`. No afecta a las migraciones ni a las copias de seguridad. |
+| `DATABASE_LOCK_TIMEOUT_MS` | ninguno | no | no | Detiene una consulta de la app que ha esperado estos milisegundos por un bloqueo. Sin definir: sin límite. No afecta a las migraciones ni a las copias de seguridad. |
 | `MIGRATE_ON_START` | `1` en Compose | no | no | `1` ejecuta las migraciones de la base de datos en cada arranque. Sin ella se omiten las migraciones (fuera de Compose el valor por defecto es desactivado). Consulta [Actualizar](/es/docs/operations/upgrading). |
 | `MIGRATION_LOCK_TIMEOUT_MS` | `300000` | no | no | Cuánto espera un contenedor que arranca a que otro termine de migrar. Los valores no válidos usan el valor por defecto. |
+| `MIGRATION_FAILURE` | `stop` en Compose | no | no | Qué ocurre cuando una migración falla al arrancar. `stop`: la aplicación no arranca, el log explica el motivo y se puede volver a arrancar la versión anterior. `continue`: la aplicación arranca con el esquema antiguo y algunas páginas pueden fallar. Define también `HEALTH_SCHEMA_CHECK=off`; si no, la comprobación de estado puede tratar el esquema antiguo como un error, y entonces `cron` no arranca. Sin la variable (fuera de las plantillas incluidas) se aplica `continue`. Consulta [Actualizar](/es/docs/operations/upgrading). |
+| `HEALTH_SCHEMA_CHECK` | activado | no | no | `off` evita que `/api/health` responda 503 cuando falta una migración de la base de datos. Úsala solo para sortear un resultado erróneo. |
 | `SEED_DEMO_ORGS` | `false` | no | no | `true` siembra una organización de demostración al arrancar. |
 | `MIN_CLIENT_VERSIONS` | ninguno | no | no | Versiones mínimas de cliente por tipo de cliente, por ejemplo `extension=2.5.2,mobile=1.0.0+5,desktop=0.2.21`. Los clientes más antiguos aún pueden leer, pero se rechazan las escrituras de temporizador y de horas. Vacía: sin aplicación de mínimos. |
 | `MIN_CLIENT_VERSIONS_MODE` | enforce | no | no | `observe` evalúa los mínimos y muestra los clientes obsoletos en el área de administración sin rechazar nada. |
+| `RECOMMENDED_CLIENT_VERSIONS` | ninguno | no | no | Versiones de cliente recomendadas, mismo formato que `MIN_CLIENT_VERSIONS`. Los clientes más antiguos siguen funcionando, pero el estado del temporizador les indica que se recomienda actualizar (`clientUpdate`). |
+| `TRPC_LOG_FIRST_USE` | ninguno | no | no | `1` registra el nombre de cada procedimiento de la API la primera vez que un proceso lo ejecuta. |
 | `SYNTHETIC_USER_EMAILS` | ninguno | no | no | Direcciones de correo de las cuentas de monitorización o de prueba que se excluyen de las estadísticas y los correos, separadas por comas. |
 | `SYNTHETIC_USER_IDS` | ninguno | no | no | IDs de usuario de esas cuentas, separados por comas. |
 
@@ -277,6 +287,7 @@ Compose define algunas de estas variables por sí mismo; se listan para que sepa
 | `NEXT_RUNTIME` | la define Next.js | no | no | La define Next.js (`nodejs` o `edge`). No la definas nunca tú. |
 | `CI` | ninguno | no | no | Cuando está definida, silencia los logs de compilación del plugin de Sentry. La definen los sistemas de CI. |
 | `CI_SKIP_TYPECHECK` | `false` | no | sí | Argumento de compilación del Dockerfile: `true` omite la comprobación de tipos durante `next build`. Solo para compilaciones de CI que comprueban los tipos por separado. |
+| `DASHBOARD_SERVER_SHELL` | ninguno | no | no | `1` carga en el servidor la sesión, el perfil, la organización, el rol y la suscripción del panel y los envía con la página, de modo que la aplicación se ahorra dos peticiones antes de que una página pida sus propios datos. Desactivado por defecto. Se lee en tiempo de ejecución: reinicia para activarlo o desactivarlo. |
 | `APP_VERSION` | ninguno | no | no | Cadena de versión del despliegue, que el servidor lee en tiempo de ejecución para detectar un nuevo despliegue en las pestañas abiertas. El Dockerfile la define a partir del argumento de compilación `APP_VERSION`; cambiarla no requiere recompilar. Vacía usa el ID de compilación de Next.js. |
 | `NEXT_PUBLIC_APP_VERSION` | ninguno | no | no | Nombre antiguo de `APP_VERSION`; se sigue leyendo en tiempo de ejecución como respaldo cuando `APP_VERSION` está vacía. |
 
@@ -314,6 +325,7 @@ Compose define algunas de estas variables por sí mismo; se listan para que sepa
 | `STRIPE_TIMEWREN_PORTAL_CONFIGURATION` | vacío | no | no | Solo Cloud multimarca: configuración del portal de clientes de Stripe para cuentas TimeWren. Vacío: se busca o se crea por los metadatos `brand=timewren`. |
 | `STRIPE_TIMEWREN_PRIVAT_YEARLY_PRICE_ID`, `STRIPE_TIMEWREN_SOLO_YEARLY_PRICE_ID`, `STRIPE_TIMEWREN_TEAM_YEARLY_PRICE_ID`, `STRIPE_TIMEWREN_BUSINESS_YEARLY_PRICE_ID` | vacío | no | no | Solo Cloud multimarca: precios anuales de Stripe para TimeWren Cloud (recurrentes por año, EUR, exactamente 10 veces el precio mensual). Los cuatro o ninguno; vacío: solo pago mensual. El portal gestionado automáticamente elimina todas las opciones anuales si falta un precio anual o no supera la validación. |
 | `STORE_BILLING_ENABLED` | ninguno | no | no | `1` activa la facturación para las compras dentro de la aplicación (App Store y Google Play). |
+| `REVENUECAT_TIMETRACK_WEBHOOK_SECRET`, `REVENUECAT_TIMETRACK_API_KEY`, `REVENUECAT_TIMETRACK_PROJECT_ID`, `REVENUECAT_TIMEWREN_API_KEY`, `REVENUECAT_TIMEWREN_PROJECT_ID`, `REVENUECAT_TIMETRACK_IOS_APP_ID`, `REVENUECAT_TIMETRACK_ANDROID_APP_ID`, `REVENUECAT_TIMEWREN_WEBHOOK_SECRET`, `REVENUECAT_TIMEWREN_IOS_APP_ID`, `REVENUECAT_TIMEWREN_ANDROID_APP_ID`, `REVENUECAT_ALLOW_SANDBOX` | – | – | – | Secretos de webhook e identificadores de aplicaciones de RevenueCat en la nube. Permite eventos de prueba solo en entornos aislados. Con la clave API (secret key v2 solo con Customer information: Read & write) y el ID de proyecto, al eliminar una cuenta también se elimina el cliente en RevenueCat. |
 | `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON` | ninguno | no | no | Cuenta de servicio para verificar las compras de Google Play. |
 | `GOOGLE_PLAY_PACKAGE_NAME` | ninguno | no | no | Nombre del paquete de Android en Google Play. |
 | `GOOGLE_PLAY_PACKAGE_NAMES` | ninguno | no | no | Nombres de paquete de Android, separados por comas, cuyas compras y notificaciones se aceptan. `GOOGLE_PLAY_PACKAGE_NAME` se añade a la lista. |

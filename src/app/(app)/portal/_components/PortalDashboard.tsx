@@ -26,6 +26,7 @@ import { formatInvoiceNumber } from "@/lib/invoices/draft-number";
 import { prepaidBalanceLevel } from "@/lib/prepaid/balance";
 import { prepaidDaysUntilExpiry } from "@/lib/prepaid/expiry";
 import { trpc } from "@/providers/trpc-provider";
+import { downloadPortalInvoice } from "./download-invoice";
 import {
   PortalEmpty,
   PortalLoading,
@@ -36,6 +37,7 @@ import {
   portalTable,
   usePortalFormat,
 } from "./PortalShell";
+import { isActivePortalPackage } from "./package-state";
 
 interface PortalDashboardProps {
   sessionToken: string;
@@ -423,6 +425,17 @@ function InvoicesTab({
   currency: DemoCurrency;
 }) {
   const t = useTranslations("portal.invoices");
+  const [downloadingId, setDownloadingId] = useState<string | null>(null);
+  const download = async (invoiceId: string) => {
+    setDownloadingId(invoiceId);
+    try {
+      await downloadPortalInvoice(invoiceId, sessionToken);
+    } catch {
+      toast.error(t("downloadFailed"));
+    } finally {
+      setDownloadingId(null);
+    }
+  };
   const f = usePortalFormat(currency);
   const {
     data: invoices,
@@ -514,14 +527,15 @@ function InvoicesTab({
                   </td>
                   {canDownload && (
                     <td className="px-4 py-2.5 text-right">
-                      <a
-                        href={`/api/portal/invoices/${invoice.id}/pdf?session=${encodeURIComponent(sessionToken)}`}
-                        className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-gray-600 hover:bg-gray-100 hover:text-gray-900 dark:text-gray-300 dark:hover:bg-gray-800 dark:hover:text-white"
-                        download
+                      <button
+                        type="button"
+                        onClick={() => download(invoice.id)}
+                        disabled={downloadingId !== null}
+                        className="disabled:opacity-50 inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-gray-600 hover:bg-gray-100 hover:text-gray-900 dark:text-gray-300 dark:hover:bg-gray-800 dark:hover:text-white"
                       >
                         <Download className="h-3.5 w-3.5" />
                         PDF
-                      </a>
+                      </button>
                     </td>
                   )}
                 </tr>
@@ -724,11 +738,9 @@ function PrepaidTab({ sessionToken }: { sessionToken: string }) {
   // Deaktiverede kort (isActive=false) må ikke stå side om side med de
   // aktive — kunden læser dem som "timer jeg stadig har". De samles i en
   // foldet sektion, så historikken stadig kan ses.
-  const activePackages = (packages ?? []).filter(
-    (pkg) => pkg.isActive !== false,
-  );
+  const activePackages = (packages ?? []).filter(isActivePortalPackage);
   const previousPackages = (packages ?? []).filter(
-    (pkg) => pkg.isActive === false,
+    (pkg) => !isActivePortalPackage(pkg),
   );
   const [showPrevious, setShowPrevious] = useState(false);
 
@@ -852,9 +864,15 @@ function PrepaidPackageCard({
   const f = usePortalFormat();
   const [showHistory, setShowHistory] = useState(false);
   const [renewalRequested, setRenewalRequested] = useState(false);
+  const utils = trpc.useUtils();
   const requestRenewal = trpc.publicPortal.requestRenewal.useMutation({
     onSuccess: () => setRenewalRequested(true),
-    onError: (e) => toast.error(e.message || t("renewalFailed")),
+    onError: (e) => {
+      toast.error(e.message || t("renewalFailed"));
+      // Kortet kan være stoppet, siden siden blev hentet: hent listen igen,
+      // så forny-knappen forsvinder fra et kort, der ikke kan fornyes.
+      void utils.publicPortal.getPrepaidPackages.invalidate();
+    },
   });
   const remaining = Number(pkg.remainingHours);
   const total = Number(pkg.totalHours);
@@ -863,7 +881,7 @@ function PrepaidPackageCard({
   // (remaining <= 0) håndteres separat nedenfor.
   const lowBalance =
     remaining > 0 && prepaidBalanceLevel(remaining, total) !== "ok";
-  const inactive = pkg.isActive === false;
+  const inactive = !isActivePortalPackage(pkg);
   const overdraft = Number(pkg.overdraftHours ?? 0);
 
   // Hele danske kalenderdage; kortet gælder hele udløbsdagen (#736)

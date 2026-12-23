@@ -36,18 +36,65 @@ Med en API-nøgle følger endpointet også REST-API'ets regler for kontoen: har 
 | `list_clients` | `clients:read` | Viser kunder med standardtimepris og kontaktoplysninger, med søgning og sideinddeling |
 | `get_client` | `clients:read` | Henter én kunde ud fra id |
 | `create_client` | `clients:write` | Opretter en kunde |
+| `list_projects` | `projects:read` | Projekter med kunde og dagens timesats |
+| `find` | `projects:read` og `clients:read` | Find kunden eller projektet bag et par ord, højst 10 træf |
 | `list_time_entries` | `time:read` | Viser tidsregistreringer, nyeste først, filtreret på kunde, projekt, datoer, fakturerbar og faktureret |
 | `create_time_entry` | `time:write` | Registrerer tid for en kunde eller et projekt og kan trække fra et klippekort med `prepaid: "auto"` eller `prepaidPackageId` |
+| `create_time_entries` | `time:write` | Registrér op til 50 poster på én gang, med `dryRun` som forhåndsvisning og et svar pr. række |
 | `update_time_entry` | `time:write` | Ændrer felter i en tidsregistrering. Fakturerede registreringer er låst |
 | `list_prepaid_packages` | `prepaid:read` | Viser klippekort med samlede, brugte og resterende timer, udløb og status |
 | `unbilled_summary` | `reports:read` | Ikke-fakturerede fakturerbare timer og beløb pr. kunde |
 | `list_invoices` | `invoices:read` | Viser fakturaer, eventuelt for én kunde eller status |
 | `invoice_from_time_entries` | `invoices:write` | Viser en forhåndsvisning (`dryRun`) af eller opretter en fakturakladde ud fra en kundes tidsregistreringer. Oprettelse markerer registreringerne som faktureret |
 | `send_invoice` | `invoices:write` | Sender en faktura på mail til kunden, hvilket ikke kan fortrydes |
+| `preview_invoice` | `invoices:read` | Linjer og total, som en faktura til en kunde ville få, uden at oprette noget |
 | `week_timesheet` | `time:read` | Dine egne tidsregistreringer for én uge (mandag til søndag) pr. dag med totaler; en interaktiv ugeseddel i klienter med MCP Apps |
 | `klippekort_status` | `prepaid:read` | Klippekort med resterende timer, lav eller kritisk saldo og udløb, de mest akutte først; målere i klienter med MCP Apps |
+| `list_activity_types` | `time:read` | Viser kontoens aktivitetstyper til `activityTypeId` på tidsregistreringer |
+| `delete_time_entry` | `time:write` | Sletter en tidsregistrering permanent. Fakturerede registreringer er låst |
+| `timer_status` | `time:read` | Om din timer kører eller er på pause, hvor længe og på hvad |
+| `start_timer` | `time:write` | Starter din timer. Afviser, hvis der allerede kører en |
+| `stop_timer` | `time:write` | Stopper timeren og gemmer tiden som en registrering |
+| `pause_timer` | `time:write` | Sætter timeren på pause uden at gemme |
+| `resume_timer` | `time:write` | Fortsætter en timer på pause |
+| `switch_timer` | `time:write` | Gemmer den nuværende tid og starter timeren på noget andet |
+| `create_project` | `projects:write` | Opretter et projekt på en kunde |
+| `update_project` | `projects:write` | Ændrer et projekts navn, sats, budget, datoer eller status |
+| `list_tasks` | `tasks:read` | Viser opgaver med status, prioritet, frist og registreret tid |
+| `create_task` | `tasks:write` | Opretter en opgave |
+| `update_task` | `tasks:write` | Ændrer felter på en opgave |
+| `complete_task` | `tasks:write` | Markerer en opgave som færdig |
+| `delete_task` | `tasks:write` | Sletter en opgave og dens delopgaver permanent. Kræver `confirm: true` |
+| `klippekort_usage` | `prepaid:read` | Ét klippekort: seneste forbrug, gennemsnit pr. uge og den dato, det forventes at løbe tør |
+| `create_prepaid_package` | `prepaid:write` | Opretter et klippekort. Der laves ingen faktura |
+| `top_up_prepaid_package` | `prepaid:write` | Lægger timer på et klippekort. `idempotencyKey` er påkrævet, så et genforsøg aldrig lægger dem på to gange |
+| `get_invoice` | `invoices:read` | Én faktura med linjer |
+| `create_invoice` | `invoices:write` | Opretter en fakturakladde med egne linjer |
+| `add_invoice_line` | `invoices:write` | Tilføjer en linje til en fakturakladde |
+| `remove_invoice_line` | `invoices:write` | Fjerner en linje fra en fakturakladde |
+| `mark_invoice_paid` | `invoices:write` | Registrerer, at en sendt faktura er betalt, hvilket ikke kan fortrydes |
+| `period_report` | `reports:read` | Timer og omsætning for en periode pr. kunde eller projekt |
+| `export_time_report` | `reports:read` | Periodens tidsregistreringer som CSV |
 
-Listeværktøjer returnerer en note, der fortæller assistenten, hvilken side den skal bede om næste gang, når resultatet kun er delvist. `invoice_from_time_entries` og `send_invoice` ændrer data eller kontakter din kunde, så bed din assistent om at få din bekræftelse, før den kalder dem.
+Listeværktøjerne svarer med kompakte rækker; brug `detail: "full"` for at få alle felter, også kundens kontaktoplysninger.
+
+Listeværktøjer returnerer en note, der fortæller assistenten, hvilken side den skal bede om næste gang, når resultatet kun er delvist. `invoice_from_time_entries` og `send_invoice` ændrer data eller kontakter din kunde, så bed din assistent om at få din bekræftelse, før den kalder dem. Værktøjer, der opretter, tager en valgfri `idempotencyKey`: samme nøgle inden for 24 timer giver det første resultat i stedet for en dublet.
+
+Værktøjer, der sletter, sender eller markerer som betalt, har annotationen `destructiveHint`, og læseværktøjer har `readOnlyHint`, så din klient ved, hvornår den skal spørge dig først.
+
+## Ressourcer og prompts
+
+Klienter, der understøtter det, kan vedhæfte disse ressourcer til en samtale. De kræver de samme scopes som værktøjerne:
+
+- `timetrack://overview/today`: dagens registreringer og timeren (`time:read`)
+- `timetrack://overview/week`: ugen dag for dag (`time:read`)
+- `timetrack://clients/{id}`: en kunde med projekter, klippekort og ufaktureret tid, så langt forbindelsens scopes rækker (`clients:read`)
+
+Der er tre færdige prompts: `weekly_timesheet`, `unbilled_review` og `clean_up_today`. Værktøjernes titler, prompts og ressourcer er på dansk for brugere med dansk som sprog og ellers på engelsk.
+
+## Se, hvad en assistent har ændret
+
+Hver ændring via MCP logges med appen eller nøglen, værktøjet og antallet af rækker, aldrig indholdet. Under **Indstillinger** og **Integrationer** viser **Forbundne AI-apps** dine egne fra de seneste 30 dage. Ejere og administratorer finder dem alle i organisationens hændelseslog.
 
 ## Interaktive visninger (MCP Apps)
 
@@ -128,6 +175,14 @@ bearer_token_env_var = "TIMEWREN_API_KEY"
 ```bash
 export TIMEWREN_API_KEY="YOUR_API_KEY"
 ```
+
+### Andre klienter
+
+- **ChatGPT:** tilføj en egen MCP-server på siden **Plugins** med endpointets URL, og vælg **OAuth**.
+- **VS Code:** kør **MCP: Add Server**, vælg **HTTP**, og indtast endpointets URL.
+- **Gemini CLI:** tilføj serveren med `httpUrl` i `~/.gemini/settings.json`, og kør `/mcp auth timewren`.
+- **OpenAI Responses API:** brug et værktøj af typen `mcp` med `server_url`, og send en API-nøgle i `authorization`.
+- **n8n:** brug noden **MCP Client Tool** med **Bearer Auth** og en API-nøgle.
 
 ## Fejlfinding
 

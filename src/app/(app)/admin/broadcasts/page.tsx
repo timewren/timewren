@@ -69,7 +69,7 @@ export default function BroadcastsPage() {
       setName("");
       setSubject("");
       setHtml("");
-      utils.broadcasts.list.invalidate();
+      void utils.broadcasts.list.invalidate();
     },
     onError: (err) => toast.error(err.message),
   });
@@ -79,7 +79,7 @@ export default function BroadcastsPage() {
       toast.success(t("toast.sent"));
       setConfirmSendId(null);
       setConfirmSendName("");
-      utils.broadcasts.list.invalidate();
+      void utils.broadcasts.list.invalidate();
     },
     onError: (err) => toast.error(err.message),
   });
@@ -87,7 +87,7 @@ export default function BroadcastsPage() {
   const removeMutation = trpc.broadcasts.remove.useMutation({
     onSuccess: () => {
       toast.success(t("toast.removed"));
-      utils.broadcasts.list.invalidate();
+      void utils.broadcasts.list.invalidate();
     },
     onError: (err) => toast.error(err.message),
   });

@@ -20,6 +20,7 @@
     "descriptionEmpty": "The description cannot be empty"
   },
   "page": {
+    "presetLabel": "Choose period",
     "deleteFailed": "Could not delete the time entry",
     "restored": "Time entry restored",
     "restoreFailed": "Could not restore the time entry",
@@ -40,7 +41,7 @@
     "recalculateFailed": "Could not recalculate rates",
     "billableToggleFailed": "Could not update the billable status",
     "resumed": "Timer resumed from {hours}h",
-    "loadError": "Could not load time entries. Try reloading the page.",
+    "loadError": "Your time entries could not be loaded",
     "title": "Time tracking",
     "description": "Log time on your clients and projects",
     "importShort": "CSV",
@@ -134,6 +135,7 @@
     "duplicateToday": "Duplicate to today",
     "exportCalendar": "Export to Google Calendar",
     "resumeEntry": "Resume this time entry",
+    "entryActions": "More actions for {name}",
     "emptyForDate": "No time entries for {date}",
     "emptyForRange": "No time entries from {from} to {to}",
     "startTimer": "Start timer",
@@ -146,7 +148,11 @@
     "deleteDescription": "Are you sure you want to delete this time entry?",
     "bulkDeleteTitle": "Delete time entries",
     "bulkDeleteDescription": "Are you sure you want to delete the {count} selected time entries? This cannot be undone.",
-    "groupByActivity": "Group by activity"
+    "groupByActivity": "Group by activity",
+    "dateFrom": "From date",
+    "dateTo": "To date",
+    "selectAll": "Select all entries on this page",
+    "selectEntry": "Select {name}"
   },
   "validation": {
     "descriptionRequired": "A description is required",
@@ -248,7 +254,9 @@
     "hours": "{h} h",
     "hoursMin": "{h} h {m} min",
     "nonBillable": "non-billable",
-    "billable": "billable"
+    "billable": "billable",
+    "newClient": "New client: <strong>{name}</strong> is created when you save.",
+    "dropNewClient": "Don’t create"
   },
   "duration": {
     "m": "{m}m",
@@ -312,6 +320,17 @@
     "dismiss": "Dismiss suggestion",
     "accepted": "{count, plural, one {# suggestion accepted} other {# suggestions accepted}}"
   },
+  "timerBalance": {
+    "prepaidLeft": "{time} left on the prepaid package",
+    "prepaidOver": "{time} over the prepaid package",
+    "budgetLeft": "{time} left of this month's budget",
+    "budgetOver": "{time} over this month's budget",
+    "budgetTitle": "The project's hour budget for the month",
+    "prepaidLowToast": "The prepaid package \"{name}\" is almost used up. Talk to the client about a new one before the hours run over.",
+    "prepaidOverToast": "The timer is now over the prepaid package \"{name}\". Remember to agree the extra hours with the client.",
+    "budgetLowToast": "The project's budget for the month is almost used up.",
+    "budgetOverToast": "The timer is now over the project's budget for the month."
+  },
   "weekly": {
     "dayShort": {
       "0": "Mon",
@@ -336,6 +355,19 @@
     "previousWeek": "Previous week",
     "thisWeek": "This week",
     "nextWeek": "Next week",
+    "missingRow": "Missing",
+    "missingRowTitle": "Time missing compared with your work schedule",
+    "dayDone": "Work schedule covered",
+    "fill": "Fill",
+    "fillTitle": "Copy the entries from the latest day with time to this day",
+    "fillAria": "Fill {day} with the entries from the latest day with time",
+    "filled": "{count, plural, one {# entry} other {# entries}} copied from {date}",
+    "fillNothing": "No time in the last 14 days to copy",
+    "fillAlreadyFilled": "The day already has time, so nothing was copied",
+    "fillFailed": "The day could not be filled",
+    "undo": "Undo",
+    "undone": "The copies were removed",
+    "undoFailed": "Could not remove the copies",
     "colProject": "Project",
     "colTask": "Task",
     "total": "Total",

@@ -3,8 +3,10 @@
 import { Check, Palette, Star, X } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { toast } from "sonner";
 import { useModules } from "@/hooks/useModules";
+import { useProjectListSummary } from "@/hooks/useProjectListSummary";
 import { trpc } from "@/providers/trpc-provider";
 
 interface CreateTemplateModalProps {
@@ -41,15 +43,15 @@ export function CreateTemplateModal({
   const previousActiveElement = useRef<HTMLElement | null>(null);
   const nameInputRef = useRef<HTMLInputElement>(null);
 
-  // Keyboard handling
-  const handleKeyDown = useCallback(
-    (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        onClose();
-      }
-    },
-    [onClose],
-  );
+  // Keyboard handling. Forælderen tegnes hvert sekund (timeren) med en ny
+  // onClose; via en ref kører fokus-effekten nedenfor kun ved åbning og lukning.
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+  const handleKeyDown = useCallback((e: KeyboardEvent) => {
+    if (e.key === "Escape") {
+      onCloseRef.current();
+    }
+  }, []);
 
   // Focus trap
   const handleTabKey = useCallback((e: KeyboardEvent) => {
@@ -112,7 +114,7 @@ export function CreateTemplateModal({
   const { data: clients } = trpc.clients.list.useQuery(undefined, {
     enabled: isOpen && !modulesPlaceholder && isModuleEnabled("clients"),
   });
-  const { data: projects } = trpc.projects.list.useQuery(undefined, {
+  const { data: projects } = useProjectListSummary({
     enabled: isOpen && !modulesPlaceholder && isModuleEnabled("projects"),
   });
 
@@ -120,7 +122,7 @@ export function CreateTemplateModal({
   const createTemplate = trpc.timerTemplates.create.useMutation({
     onSuccess: () => {
       toast.success(t("createTemplate.created"));
-      utils.timerTemplates.list.invalidate();
+      void utils.timerTemplates.list.invalidate();
       handleClose();
     },
     onError: (error) => {
@@ -170,7 +172,10 @@ export function CreateTemplateModal({
   const selectedProject = projects?.find((p) => p.id === projectId);
   const effectiveClientId = projectId ? selectedProject?.clientId : clientId;
 
-  return (
+  // Portal til body: topbjælken er sticky (z-10) og danner sin egen stacking
+  // context, så sidens sticky overskrifter ellers kan ligge over dialogen.
+  if (typeof document === "undefined") return null;
+  return createPortal(
     // biome-ignore lint/a11y/useKeyWithClickEvents: klik udenfor lukker dialogen som musegenvej; tastaturvejen er Escape og dialogens egen luk-knap
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 animate-in fade-in duration-200"
@@ -386,6 +391,7 @@ export function CreateTemplateModal({
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

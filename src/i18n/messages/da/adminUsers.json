@@ -128,7 +128,14 @@
     "days": "Antal dage",
     "trialReasonPlaceholder": "F.eks. kundesupport, feature-request...",
     "extend": "+ Udvid",
-    "shorten": "- Forkort"
+    "shorten": "- Forkort",
+    "discountSet": "Rabat sat til {percent}%",
+    "discountRemoved": "Rabat er fjernet",
+    "syncedSuffix": "(synkroniseret til Alunta)",
+    "syncFailedSuffix": "(Alunta sync fejlede — kun lokal)",
+    "foundingRemoved": "Founding member status er fjernet",
+    "manualUntil": "Manuelt abonnement aktiveret til {date}",
+    "manualForever": "Uendeligt manuelt abonnement aktiveret"
   },
   "data": {
     "noteAdded": "Note tilfojet",
@@ -241,7 +248,17 @@
       "reasonPlaceholder": "F.eks. Spam-domaene, disposable email, etc.",
       "submit": "Ban domaene"
     },
-    "cancel": "Annuller"
+    "cancel": "Annuller",
+    "roleChanged": "Brugerens rolle er nu ændret til {role}",
+    "userFlagged": "Bruger er nu flagget som mistænkelig",
+    "userUnflagged": "Bruger er ikke længere flagget",
+    "userDeleted": "Bruger \"{name}\" er slettet",
+    "userAnonymized": "Bruger \"{name}\" er slettet og anonymiseret i sine teams",
+    "domainBanned": "Domæne \"{domain}\" er nu blokeret",
+    "domainUnbanned": "Domæne \"{domain}\" er nu fjernet fra blokering",
+    "verificationSent": "Verifikationsemail sendt til {email}",
+    "passwordResetSent": "Password reset email sendt til {email}",
+    "emailVerified": "Brugerens email er nu manuelt verificeret"
   },
   "health": {
     "badgeTitle": "Health score: {score}/100 — {label}",
@@ -261,7 +278,14 @@
     "penaltyFlagged": "• Flagget bruger (−{n})",
     "penaltyBanned": "• Banned (−{n})",
     "penaltyPastDue": "• Past due betaling (−{n})",
-    "lowScore": "<strong>Lav score</strong> — overvej en personlig outreach: email, support-ticket eller demo-tilbud."
+    "lowScore": "<strong>Lav score</strong> — overvej en personlig outreach: email, support-ticket eller demo-tilbud.",
+    "bands": {
+      "excellent": "Fantastisk",
+      "healthy": "Sund",
+      "atRisk": "I risiko",
+      "weak": "Svag",
+      "critical": "Kritisk"
+    }
   },
   "integrations": {
     "configured": "Konfigureret",
@@ -380,7 +404,8 @@
     "sending": "Sender...",
     "confirmSend": "Bekraeft send til {count}",
     "send": "Send til {count} brugere",
-    "result": "{sent} emails sendt, {failed} fejlede af {total} i alt"
+    "result": "{sent} emails sendt, {failed} fejlede af {total} i alt",
+    "skipped": "{count, plural, one {# bruger er sprunget over, fordi de har afmeldt mails} other {# brugere er sprunget over, fordi de har afmeldt mails}}"
   },
   "bulkRole": {
     "title": "Skift rolle",
@@ -557,5 +582,24 @@
     "colDetails": "Detaljer",
     "minutesBefore": "+{minutes} min før",
     "deleted": "(slettet)"
+  },
+  "timeline": {
+    "founding": "Founding-medlem ({tier}) - {status}",
+    "subscriptionStarted": "Abonnement startet - {status}",
+    "trialEnds": "Prøveperiode slutter",
+    "onboardingStarted": "Onboarding påbegyndt",
+    "onboardingCompleted": "Onboarding fuldført",
+    "imported": "Data importeret fra {source}",
+    "firstClient": "Første kunde oprettet: {name}",
+    "firstProject": "Første projekt oprettet: {name}",
+    "firstTimeEntry": "Første tidsregistrering",
+    "firstInvoice": "Første faktura oprettet: {number}",
+    "noNumber": "uden nummer",
+    "twoFactor": "2FA aktiveret",
+    "passkey": "Passkey tilføjet",
+    "passkeyNamed": "Passkey tilføjet: {name}",
+    "calendar": "Kalender forbundet ({provider})",
+    "signup": "Bruger oprettet",
+    "flagged": "Bruger flagget"
   }
 }

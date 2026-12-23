@@ -17,6 +17,7 @@ import { useParams, useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useId, useState } from "react";
 import { toast } from "sonner";
+import { isLoadFailure, LoadFailed } from "@/components/ui/LoadFailed";
 import { useSession } from "@/lib/auth-client";
 import { trpc } from "@/providers/trpc-provider";
 
@@ -67,6 +68,7 @@ type Translator = ReturnType<typeof useTranslations>;
 export default function EditEmailTemplatePage() {
   const t = useTranslations("settingsEmailTemplates.editor");
   const t2 = useTranslations("settingsEmailTemplates");
+  const tc = useTranslations("common");
   const { data: session, isPending } = useSession();
   const router = useRouter();
   const params = useParams();
@@ -76,7 +78,14 @@ export default function EditEmailTemplatePage() {
   const utils = trpc.useUtils();
 
   // Template data
-  const { data: template, isLoading } = trpc.emailTemplates.getById.useQuery(
+  const {
+    data: template,
+    isLoading,
+    isFetching,
+    error,
+    isPaused,
+    refetch,
+  } = trpc.emailTemplates.getById.useQuery(
     { id: templateId },
     { enabled: !isNew && !!templateId },
   );
@@ -136,7 +145,7 @@ export default function EditEmailTemplatePage() {
   // Mutations
   const createMutation = trpc.emailTemplates.create.useMutation({
     onSuccess: (data) => {
-      utils.emailTemplates.list.invalidate();
+      void utils.emailTemplates.list.invalidate();
       toast.success(t("created"));
       router.push(`/dashboard/settings/email-templates/${data?.id}`);
     },
@@ -147,8 +156,8 @@ export default function EditEmailTemplatePage() {
 
   const updateMutation = trpc.emailTemplates.update.useMutation({
     onSuccess: () => {
-      utils.emailTemplates.list.invalidate();
-      utils.emailTemplates.getById.invalidate({ id: templateId });
+      void utils.emailTemplates.list.invalidate();
+      void utils.emailTemplates.getById.invalidate({ id: templateId });
       toast.success(t("saved"));
     },
     onError: (error) => {
@@ -255,6 +264,19 @@ export default function EditEmailTemplatePage() {
 
   if (!session) {
     return null;
+  }
+
+  // Uden skabelonen må den tomme formular ikke vises: et gem ville skrive over
+  if (!isNew && !template && isLoadFailure({ error, isPaused })) {
+    return (
+      <LoadFailed
+        error={error}
+        onRetry={() => void refetch()}
+        isRetrying={isFetching}
+        backHref="/dashboard/settings/email?tab=skabeloner"
+        backLabel={tc("back")}
+      />
+    );
   }
 
   const selectedBlockData = blocks.find((b) => b.id === selectedBlock);

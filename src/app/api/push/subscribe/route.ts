@@ -2,6 +2,7 @@ import { and, eq } from "drizzle-orm";
 import { headers } from "next/headers";
 import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
+import { refuseForeignOrigin } from "@/lib/auth/request-origin";
 import { db } from "@/lib/db";
 import { pushSubscriptions } from "@/lib/db/schema";
 
@@ -10,6 +11,9 @@ import { pushSubscriptions } from "@/lib/db/schema";
  * Subscribe to push notifications
  */
 export async function POST(request: Request) {
+  const refused = await refuseForeignOrigin(request);
+  if (refused) return refused;
+
   try {
     const session = await auth.api.getSession({
       headers: await headers(),

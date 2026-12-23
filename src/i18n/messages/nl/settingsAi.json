@@ -2,12 +2,12 @@
   "presets": {
     "openai": {
       "label": "OpenAI",
-      "description": "GPT-4o, GPT-4o-mini en andere OpenAI-modellen",
+      "description": "Modellen van OpenAI",
       "note": "Maak een API-sleutel aan op platform.openai.com/api-keys"
     },
     "anthropic": {
       "label": "Anthropic",
-      "description": "Claude Sonnet, Opus en Haiku via de OpenAI SDK",
+      "description": "Claude Sonnet, Opus en Haiku",
       "note": "Maak een API-sleutel aan op console.anthropic.com/settings/keys"
     },
     "ordbogen": {
@@ -75,7 +75,7 @@
   "enableHint": "Kies hieronder een AI-aanbieder en vul je eigen API-sleutel in om AI-functies in te schakelen.",
   "providerTitle": "AI-aanbieder",
   "providerSub": "Kies hoe AI-functies worden aangedreven: met de AI van het systeem of je eigen",
-  "providerIntro": "Kies een AI-aanbieder en vul je eigen API-sleutel in om AI-functies in te schakelen. {brand} gebruikt het OpenAI SDK-formaat, dat door veel aanbieders wordt ondersteund.",
+  "providerIntro": "Kies een AI-aanbieder en vul je eigen API-sleutel in om AI-functies in te schakelen.",
   "apiKey": "API-sleutel",
   "configured": "(ingesteld)",
   "keyPlaceholder": "API-sleutel",
@@ -89,7 +89,6 @@
   "urlPlaceholderPreset": "Vooraf ingevuld vanuit de voorinstelling",
   "urlHelp": "Basis-URL voor de API. Laat leeg voor het standaardendpoint van OpenAI.",
   "model": "Model",
-  "modelPlaceholderOpenai": "gpt-4o-mini (standaard)",
   "modelPlaceholderOther": "Modelnaam",
   "modelHelp": "Geef een model op, of laat leeg voor het standaardmodel",
   "testConnection": "Verbinding testen",
@@ -102,7 +101,7 @@
     "odin2": "Ga naar het API-gedeelte van je account",
     "odin3": "Maak een nieuwe API-sleutel aan",
     "odin4": "Plak de sleutel hierboven bij \"OdinCore (Ordbogen)\"",
-    "openaiDesc": "GPT-4o-mini is snel en goedkoop en geschikt voor het verwerken van taken.",
+    "openaiDesc": "De kleine modellen van OpenAI zijn snel en goedkoop en geschikt voor het verwerken van taken.",
     "openai1": "Ga naar platform.openai.com en log in",
     "openai2": "Ga naar \"API keys\" onder je instellingen",
     "openai3": "Klik op \"Create new secret key\"",
@@ -133,5 +132,5 @@
   "to": "tot",
   "hoursHelp": "AI gebruikt deze tijden om de beste momenten voor taken voor te stellen",
   "privacyTitle": "Privacy en beveiliging",
-  "privacyText": "E-mails worden verwerkt en direct na het maken van de taak verwijderd. We bewaren alleen de afgeronde taak, niet de oorspronkelijke e-mail. De AI-verwerking gebeurt via OpenAI met strikte gegevensverwerking."
+  "privacyText": "Gesynchroniseerde e-mails worden opgeslagen met onderwerp, afzender, ontvangers, inhoud en bijlagen of gegevens daarover, ook nadat de taak is aangemaakt. Doorgestuurde e-mails worden een taak: de tekst, of de versie van de AI, wordt als taakbeschrijving opgeslagen en bijlagen tot 10 MB worden bij de taak opgeslagen. Het AI-logboek bewaart onder meer onderwerp, afzender, titels, het antwoord van het model en fragmenten van tekst die je laat interpreteren. Wanneer AI wordt gebruikt, gaat afhankelijk van de functie het volgende naar de aanbieder die is gekozen voor de organisatie, met je eigen sleutel of op de server: e-mails (onderwerp, inhoud, afzender, ontvangsttijd), titels, beschrijvingen, prioriteit, deadline en schatting van taken, de gemiddelde tijd besteed aan je afgeronde taken, tekst die je typt, titels en tijden uit de agenda, programmanamen en venstertitels uit je activiteitenregistratie, namen en ID's van klanten en projecten en de e-maildomeinen van klanten. Om een afzender aan een klant te koppelen worden de e-maildomeinen en bedrijfsnamen van maximaal 50 klanten verstuurd."
 }

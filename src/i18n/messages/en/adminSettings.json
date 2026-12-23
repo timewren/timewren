@@ -145,6 +145,7 @@
     "description": "Version and which services this installation has set up",
     "version": "Version",
     "unknownVersion": "unknown (APP_VERSION is not set)",
+    "encryptionKeyInvalid": "ENCRYPTION_KEY on the server is not valid. It must be exactly 64 hex characters. Until it is corrected, integrations cannot save or read their keys. If you moved or restored this instance, use the key from the old .env.",
     "demo": "Demo mode",
     "on": "On",
     "off": "Off",

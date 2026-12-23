@@ -1,0 +1,75 @@
+{
+  "attribution": {
+    "title": "Attribution — where users come from (90 days)",
+    "signups": "{count, plural, one {{count} signup} other {{count} signups}}",
+    "empty": "No attribution yet.",
+    "topCampaigns": "Top campaigns"
+  },
+  "journey": {
+    "title": "Customer journey — where users are right now",
+    "users": "{count, plural, one {{count} user} other {{count} users}}",
+    "more": "+ {count} more…"
+  },
+  "churnRisk": {
+    "title": "Churn risk",
+    "high": "High",
+    "medium": "Medium",
+    "seeAll": "See all",
+    "empty": "No users with elevated churn risk",
+    "unknownReason": "Unknown reason",
+    "sendEmail": "Send email to {name}"
+  },
+  "widget": {
+    "mrr": "MRR",
+    "arpu": "ARPU",
+    "notAvailable": "n/a"
+  },
+  "cohort": {
+    "header": "Cohort",
+    "activeUsers": "{active}/{size} users active",
+    "months": {
+      "jan": "Jan",
+      "feb": "Feb",
+      "mar": "Mar",
+      "apr": "Apr",
+      "may": "May",
+      "jun": "Jun",
+      "jul": "Jul",
+      "aug": "Aug",
+      "sep": "Sep",
+      "oct": "Oct",
+      "nov": "Nov",
+      "dec": "Dec"
+    }
+  },
+  "stages": {
+    "brandNew": {
+      "label": "Brand new",
+      "description": "Signed up '<'24 hours ago"
+    },
+    "onboarding": {
+      "label": "Onboarding",
+      "description": "Onboarding not completed"
+    },
+    "trialIdle": {
+      "label": "Idle trial",
+      "description": "No time entries yet"
+    },
+    "trialActive": {
+      "label": "Active trial",
+      "description": "Has logged time"
+    },
+    "paying": {
+      "label": "Paying",
+      "description": "Active subscription + recent login"
+    },
+    "dormant": {
+      "label": "Dormant",
+      "description": "Paying but no login for 30d"
+    },
+    "lapsed": {
+      "label": "Lapsed",
+      "description": "Canceled or past due"
+    }
+  }
+}

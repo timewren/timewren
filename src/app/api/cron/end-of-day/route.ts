@@ -32,7 +32,11 @@ import {
   endOfDayEnabled,
   REMINDER_PERIOD_MS,
 } from "@/lib/onboarding/end-of-day";
-import { captureRouteError } from "@/lib/utils/sentry";
+import {
+  type CronFailure,
+  captureCronErrors,
+  cronFailure,
+} from "@/lib/utils/sentry";
 
 // Cron schedule: */15 * * * * (Every 15 minutes, checks user's endOfDayTime)
 
@@ -80,7 +84,7 @@ export const GET = withCronLogging("end-of-day", async (_request) => {
     );
 
   let sentCount = 0;
-  const errors: string[] = [];
+  const errors: CronFailure[] = [];
 
   for (const { user, prefs } of usersWithPrefs) {
     // Resolve current time AND date in the user's timezone so "17:00"
@@ -312,17 +316,12 @@ export const GET = withCronLogging("end-of-day", async (_request) => {
 
       sentCount++;
     } catch (userError) {
-      errors.push(
-        `User ${user.id}: ${userError instanceof Error ? userError.message : "Unknown error"}`,
-      );
+      errors.push(cronFailure(user.id, userError));
     }
   }
 
   if (errors.length > 0) {
-    captureRouteError(new Error(errors.join("; ")), {
-      route: "/api/cron/end-of-day",
-      type: "cron",
-    });
+    captureCronErrors(errors, "/api/cron/end-of-day");
   }
 
   const friday = await sendFridayReminders(now, isInQuietHours);

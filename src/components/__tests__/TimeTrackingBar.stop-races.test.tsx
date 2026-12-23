@@ -3,8 +3,9 @@ import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { drainQueue } from "@/lib/offline/replay";
+import { setLostStopClaim } from "@/lib/timer/web-session";
 import { useOfflineQueueStore } from "@/stores/offlineQueueStore";
-import { useTimerStore } from "@/stores/timerStore";
+import { timerPausedAt, useTimerStore } from "@/stores/timerStore";
 
 /**
  * Stopvejen gennem den rigtige TimeTrackingBar og den rigtige useTimerSync
@@ -16,9 +17,13 @@ const h = vi.hoisted(() => ({
   refetch: null as null | ReturnType<typeof vi.fn>,
   claim: null as null | ReturnType<typeof vi.fn>,
   cancel: null as null | ReturnType<typeof vi.fn>,
+  create: null as null | ReturnType<typeof vi.fn>,
+  confirm: null as null | ReturnType<typeof vi.fn>,
   saveModal: null as null | {
     isOpen: boolean;
     onClose: () => unknown;
+    hours: number;
+    longSession?: { endTime: Date } | null;
     projectId: string | null;
     clientId: string | null;
     onProjectChange: (projectId: string, clientId: string) => void;
@@ -54,7 +59,11 @@ vi.mock("@/providers/trpc-provider", () => {
         ? h.claim
         : path === "timerSync.cancelStop"
           ? h.cancel
-          : async () => undefined,
+          : path === "time.create"
+            ? h.create
+            : path === "timerSync.confirmStop"
+              ? h.confirm
+              : async () => undefined,
     isPending: false,
   });
   const query = (path: string) =>
@@ -115,6 +124,7 @@ const { TimeTrackingBar } = await import("../TimeTrackingBar");
 
 const SESSION_A = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const SESSION_B = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+const STOP_A = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
 const MIN = 60_000;
 
 describe("TimeTrackingBar: stop mod en session, der er afløst (#1333)", () => {
@@ -182,6 +192,7 @@ describe("TimeTrackingBar: stop mod en session, der er afløst (#1333)", () => {
     sessionStorage.clear();
     for (const fn of Object.values(h.toast)) fn.mockReset();
     h.saveModal = null;
+    setLostStopClaim(null);
     useOfflineQueueStore.setState({ items: [] });
     useTimerStore.getState().resetTimer();
     startA = Date.now() - 30 * MIN;
@@ -198,6 +209,8 @@ describe("TimeTrackingBar: stop mod en session, der er afløst (#1333)", () => {
     serverSays(serverRunning(SESSION_A, startA, 1, "project-a"));
     h.claim = vi.fn();
     h.cancel = vi.fn(async () => ({ success: true, version: 9 }));
+    h.create = vi.fn(async () => ({ id: "entry-a" }));
+    h.confirm = vi.fn(async () => ({ success: true, version: 9 }));
     container = document.createElement("div");
     document.body.appendChild(container);
     root = createRoot(container);
@@ -214,6 +227,134 @@ describe("TimeTrackingBar: stop mod en session, der er afløst (#1333)", () => {
     vi.useRealTimers();
     useTimerStore.getState().resetTimer();
     useOfflineQueueStore.setState({ items: [] });
+  });
+
+  it("a timer paused on another device stays paused and ends at its pause", async () => {
+    // An empty browser takes over the server's paused timer.
+    const pausedAt = Date.now() - 10 * 60 * MIN;
+    const seconds = 13 * 3600;
+    const { data } = serverRunning(SESSION_A, startA, 5, "project-a");
+    serverSays({
+      isSuccess: true,
+      data: {
+        ...data,
+        isRunning: false,
+        startTime: null as unknown as string,
+        sessionStartTime: null as unknown as string,
+        baseSeconds: seconds,
+        elapsedSeconds: seconds,
+      },
+    });
+    act(() => useTimerStore.getState().resetTimer());
+    await reconcile();
+    expect(useTimerStore.getState()).toMatchObject({
+      isRunning: false,
+      elapsedTime: seconds,
+    });
+
+    h.claim?.mockResolvedValue({
+      success: true,
+      version: 6,
+      sessionId: SESSION_A,
+      session: {
+        projectId: "project-a",
+        clientId: null,
+        taskId: null,
+        description: "",
+        startedAt: new Date(pausedAt - seconds * 1000).toISOString(),
+        pausedAt: new Date(pausedAt).toISOString(),
+      },
+    });
+    for (let i = 0; i < 2; i++) {
+      await clickStop();
+      expect(h.saveModal).toMatchObject({ isOpen: true, hours: 13 });
+      expect(h.saveModal?.longSession?.endTime.getTime()).toBe(pausedAt);
+      await act(async () => {
+        await h.saveModal?.onClose();
+      });
+      expect(useTimerStore.getState().isRunning).toBe(false);
+    }
+  });
+
+  describe("a timer paused elsewhere before this tab has noticed", () => {
+    // The tab has counted 30 minutes since startA.
+    const claimSaysPaused = (pausedAt: number, seconds: number) =>
+      h.claim?.mockResolvedValue({
+        success: true,
+        version: 3,
+        sessionId: SESSION_A,
+        session: {
+          projectId: "project-a",
+          clientId: "client-a",
+          taskId: null,
+          description: "",
+          startedAt: new Date(startA).toISOString(),
+          pausedAt: new Date(pausedAt).toISOString(),
+          pausedSeconds: seconds,
+        },
+      });
+    const closeDialog = () =>
+      act(async () => {
+        await h.saveModal?.onClose();
+      });
+
+    it("shows the paused time and stays paused when the dialog is closed", async () => {
+      claimSaysPaused(startA + 20 * MIN, 20 * 60);
+      for (let i = 0; i < 2; i++) {
+        await clickStop();
+        expect(h.saveModal).toMatchObject({ isOpen: true, hours: 20 / 60 });
+        await closeDialog();
+        expect(useTimerStore.getState()).toMatchObject({
+          isRunning: false,
+          elapsedTime: 20 * 60,
+        });
+        expect(timerPausedAt(useTimerStore.getState())).toBe(startA + 20 * MIN);
+      }
+    });
+
+    it.each([
+      ["after the user left", 20, 10, 10],
+      ["before the user left", 8, 8, 8],
+    ])(
+      "also after a stop from the idle dialog, paused %s",
+      async (_title, paused, end, minutes) => {
+        useTimerStore.setState({ clientId: "client-a" });
+        claimSaysPaused(startA + paused * MIN, paused * 60);
+        // The idle dialog has cut the time to 10 minutes.
+        void act(() =>
+          useTimerStore.setState({
+            startTime: Date.now() - 10 * MIN,
+            elapsedTime: 10 * 60,
+          }),
+        );
+        await act(async () => {
+          window.dispatchEvent(
+            new CustomEvent("timer-stop-shortcut", {
+              detail: { endTime: startA + 10 * MIN, runStart: startA },
+            }),
+          );
+          await vi.advanceTimersByTimeAsync(0);
+        });
+        expect(h.saveModal).toMatchObject({
+          isOpen: true,
+          hours: minutes / 60,
+        });
+        await closeDialog();
+        expect(useTimerStore.getState().isRunning).toBe(false);
+        expect(timerPausedAt(useTimerStore.getState())).toBe(
+          startA + end * MIN,
+        );
+      },
+    );
+
+    it("runs on when the pause is older than the run in this tab", async () => {
+      // Resumed here, and the server has not heard of it yet.
+      claimSaysPaused(startA - 5 * MIN, 10 * 60);
+      await clickStop();
+      expect(h.saveModal).toMatchObject({ isOpen: true, hours: 0.5 });
+      await closeDialog();
+      expect(useTimerStore.getState().isRunning).toBe(true);
+    });
   });
 
   it("et forsinket claim-svar for A rammer ikke B, som afstemningen har adopteret", async () => {
@@ -244,6 +385,7 @@ describe("TimeTrackingBar: stop mod en session, der er afløst (#1333)", () => {
         success: true,
         version: 2,
         sessionId: SESSION_A,
+        stopId: STOP_A,
         session: {
           projectId: "project-a",
           clientId: null,
@@ -358,6 +500,7 @@ describe("TimeTrackingBar: stop mod en session, der er afløst (#1333)", () => {
       useTimerStore.setState({
         isRunning: true,
         sessionId: SESSION_B,
+        timerKey: "b",
         projectId: "project-b",
         startTime: startB,
         sessionStartTime: startB,
@@ -370,6 +513,7 @@ describe("TimeTrackingBar: stop mod en session, der er afløst (#1333)", () => {
         success: true,
         version: 5,
         sessionId: SESSION_B,
+        stopId: STOP_A,
         session: {
           projectId: "project-b",
           clientId: null,
@@ -385,6 +529,7 @@ describe("TimeTrackingBar: stop mod en session, der er afløst (#1333)", () => {
     expect(h.cancel).toHaveBeenCalledTimes(1);
     expect(h.cancel?.mock.calls[0][0]).toMatchObject({
       sessionId: SESSION_B,
+      stopId: STOP_A,
       version: 5,
       source: "web",
     });
@@ -416,6 +561,7 @@ describe("TimeTrackingBar: stop mod en session, der er afløst (#1333)", () => {
         success: true,
         version: 2,
         sessionId: SESSION_A,
+        stopId: STOP_A,
         session: {
           projectId: "project-a",
           clientId: null,
@@ -439,6 +585,7 @@ describe("TimeTrackingBar: stop mod en session, der er afløst (#1333)", () => {
       success: true,
       version: 2,
       sessionId: SESSION_A,
+      stopId: STOP_A,
       session: {
         projectId: "project-a",
         clientId: null,
@@ -454,6 +601,7 @@ describe("TimeTrackingBar: stop mod en session, der er afløst (#1333)", () => {
       useTimerStore.setState({
         isRunning: false,
         sessionId: SESSION_B,
+        timerKey: "b",
         projectId: "project-b",
         startTime: null,
         sessionStartTime: startB,
@@ -472,11 +620,82 @@ describe("TimeTrackingBar: stop mod en session, der er afløst (#1333)", () => {
     });
 
     expect(h.cancel).toHaveBeenCalledTimes(1);
-    expect(h.cancel?.mock.calls[0][0]).toMatchObject({ sessionId: SESSION_A });
+    expect(h.cancel?.mock.calls[0][0]).toMatchObject({
+      sessionId: SESSION_A,
+      stopId: STOP_A,
+    });
     expect(useTimerStore.getState()).toMatchObject({
       sessionId: SESSION_B,
       isRunning: false,
       elapsedTime: 120,
+    });
+  });
+
+  it("gem efter at B er adopteret sender A's stop-id på post og confirm (#1340)", async () => {
+    await stopAThenAdoptPausedB();
+    await act(async () => {
+      await h.saveModal?.onSave({ usePrepaid: false, isBillable: true });
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    expect(h.create?.mock.calls[0][0]).toMatchObject({
+      timerSessionId: SESSION_A,
+      stopId: STOP_A,
+    });
+    expect(h.confirm).toHaveBeenCalledTimes(1);
+    expect(h.confirm?.mock.calls[0][0]).toMatchObject({
+      sessionId: SESSION_A,
+      stopId: STOP_A,
+    });
+    expect(useTimerStore.getState()).toMatchObject({
+      sessionId: SESSION_B,
+      elapsedTime: 120,
+    });
+  });
+
+  it("et stop af en timer uden id rammer ikke B, som den rigtige afstemning adopterer (#1340)", async () => {
+    // Hverken id eller startnøgle: kun fanens egen nøgle kender A.
+    useTimerStore.setState({ sessionId: null, startOpId: null });
+    online = false;
+    await clickStop();
+    expect(h.saveModal?.isOpen).toBe(true);
+    online = true;
+    // 5 s fra: ikke fanens egen landede start, så B adopteres som en ny timer.
+    serverSays(serverRunning(SESSION_B, startA - 5_000, 4, "project-b"));
+    await reconcile();
+    expect(useTimerStore.getState().sessionId).toBe(SESSION_B);
+
+    await act(async () => {
+      await h.saveModal?.onSave({ usePrepaid: false, isBillable: true });
+    });
+    expect(useTimerStore.getState()).toMatchObject({
+      sessionId: SESSION_B,
+      projectId: "project-b",
+      isRunning: true,
+    });
+  });
+
+  it("gem nulstiller fanen, når afstemningen imens fandt fanens egen start uden id (#1340)", async () => {
+    // Svaret på A's start gik tabt; A stoppes offline, og nettet kommer igen.
+    useTimerStore.setState({ sessionId: null, startOpId: null });
+    online = false;
+    await clickStop();
+    expect(h.saveModal?.isOpen).toBe(true);
+    online = true;
+    serverSays(serverRunning(SESSION_A, startA, 4, "project-a"));
+    await reconcile();
+    expect(useTimerStore.getState()).toMatchObject({
+      sessionId: SESSION_A,
+      isRunning: true,
+    });
+
+    await act(async () => {
+      await h.saveModal?.onSave({ usePrepaid: false, isBillable: true });
+    });
+    expect(useOfflineQueueStore.getState().items).toHaveLength(1);
+    expect(useTimerStore.getState()).toMatchObject({
+      sessionId: null,
+      isRunning: false,
+      elapsedTime: 0,
     });
   });
 
@@ -494,7 +713,10 @@ describe("TimeTrackingBar: stop mod en session, der er afløst (#1333)", () => {
       );
       expect(cancelCall).toBeDefined();
       const body = JSON.parse(String(cancelCall?.[1]?.body));
-      expect(body.json.sessionId).toBe(SESSION_A);
+      expect(body.json).toMatchObject({
+        sessionId: SESSION_A,
+        stopId: STOP_A,
+      });
     } finally {
       fetchSpy.mockRestore();
     }
@@ -608,6 +830,7 @@ describe("TimeTrackingBar: stop mod en session, der er afløst (#1333)", () => {
     // Det rigtige køelement afspilles mod en server, der kører B.
     const api = {
       syncStart: vi.fn(),
+      syncState: vi.fn(),
       getTimerState: vi.fn(async () => ({
         ...b.data,
         intent: null,
@@ -615,6 +838,7 @@ describe("TimeTrackingBar: stop mod en session, der er afløst (#1333)", () => {
       })),
       claimForStop: vi.fn(),
       confirmStop: vi.fn(),
+      cancelStop: vi.fn(),
       createEntry: vi.fn(),
     };
     const result = await drainQueue(
@@ -629,5 +853,248 @@ describe("TimeTrackingBar: stop mod en session, der er afløst (#1333)", () => {
     expect(api.createEntry).not.toHaveBeenCalled();
     expect(api.claimForStop).not.toHaveBeenCalled();
     expect(api.confirmStop).not.toHaveBeenCalled();
+  });
+
+  describe("claimet får intet svar", () => {
+    const noReply = () =>
+      h.claim?.mockRejectedValue(new TypeError("Failed to fetch"));
+
+    it("åbner gem-dialogen, lægger ét stop i køen og siger ikke 'stoppet fra en anden enhed'", async () => {
+      noReply();
+      await clickStop();
+      expect(h.saveModal?.isOpen).toBe(true);
+      expect(h.toast.error).not.toHaveBeenCalled();
+
+      await act(async () => {
+        await h.saveModal?.onSave({ usePrepaid: false, isBillable: true });
+      });
+      expect(useOfflineQueueStore.getState().items).toMatchObject([
+        {
+          kind: "timer.stop",
+          sessionId: SESSION_A,
+          claiming: true,
+          lostClaimVersion: 1,
+          entry: { timerSessionId: SESSION_A, hours: 0.5 },
+        },
+      ]);
+      expect(h.toast.success).toHaveBeenCalledWith(
+        expect.stringContaining("bar.savedOffline"),
+      );
+    });
+
+    it("genvejsstoppet går samme vej", async () => {
+      noReply();
+      act(() => {
+        useTimerStore.setState({ clientId: "client-a" });
+      });
+      await act(async () => {
+        window.dispatchEvent(new CustomEvent("timer-stop-shortcut"));
+        await vi.advanceTimersByTimeAsync(0);
+      });
+      expect(h.saveModal?.isOpen).toBe(true);
+      expect(h.toast.error).not.toHaveBeenCalled();
+    });
+
+    it("annulleres dialogen, frigives det claim, der alligevel landede", async () => {
+      noReply();
+      await clickStop();
+      const landed = serverRunning(SESSION_A, startA, 2, "project-a");
+      landed.data.intent = "stopping";
+      landed.data.intentFrom = "web";
+      serverSays(landed);
+      await act(async () => {
+        await h.saveModal?.onClose();
+        await vi.advanceTimersByTimeAsync(0);
+      });
+      expect(h.cancel).toHaveBeenCalledTimes(1);
+      expect(h.cancel?.mock.calls[0][0]).toMatchObject({
+        sessionId: SESSION_A,
+      });
+      expect(useTimerStore.getState()).toMatchObject({
+        isRunning: true,
+        sessionId: SESSION_A,
+      });
+    });
+
+    it("rører ikke en anden fanes claim, når dialogen annulleres", async () => {
+      noReply();
+      await clickStop();
+      const other = serverRunning(SESSION_A, startA, 7, "project-a");
+      other.data.intent = "stopping";
+      other.data.intentFrom = "web";
+      serverSays(other);
+      await act(async () => {
+        await h.saveModal?.onClose();
+        await vi.advanceTimersByTimeAsync(0);
+      });
+      expect(h.cancel).not.toHaveBeenCalled();
+    });
+
+    /** Rækken i serverens tabel efter vores claim: svaret nåede aldrig frem. */
+    const serverHoldsOurClaim = (paused = false) => {
+      const row = serverRunning(SESSION_A, startA, 2, "project-a");
+      row.data.intent = "stopping";
+      row.data.intentFrom = "web";
+      if (paused) {
+        row.data.isRunning = false;
+        row.data.baseSeconds = 1_800;
+        row.data.elapsedSeconds = 1_800;
+      }
+      let released = false;
+      h.refetch?.mockImplementation(async () =>
+        released
+          ? {
+              ...row,
+              data: { ...row.data, intent: null, intentFrom: null, version: 3 },
+            }
+          : row,
+      );
+      h.cancel?.mockImplementation(async () => {
+        released = true;
+        return { success: true, version: 3 };
+      });
+      h.claim?.mockImplementation(async () =>
+        released
+          ? {
+              success: true,
+              version: 4,
+              sessionId: SESSION_A,
+              session: {
+                projectId: "project-a",
+                clientId: null,
+                taskId: null,
+                description: "",
+                startedAt: new Date(startA).toISOString(),
+              },
+            }
+          : {
+              success: false,
+              reason: "already_stopping",
+              version: 2,
+              sessionId: SESSION_A,
+            },
+      );
+    };
+    const serverUnreachable = () => {
+      noReply();
+      h.refetch?.mockImplementation(async () => ({
+        isSuccess: false,
+        data: undefined,
+      }));
+    };
+
+    it.each([
+      ["kørende timer på en eksisterende post", false, "entry-1"],
+      ["pauset timer på en eksisterende post", true, "entry-1"],
+      ["kørende timer, hvor dialogen blev annulleret", false, null],
+    ])(
+      "et nyt stop frigiver vores eget claim og gemmer: %s",
+      async (_n, paused, entry) => {
+        act(() => {
+          useTimerStore.setState({
+            continuingEntryId: entry,
+            ...(paused
+              ? { isRunning: false, startTime: null, baseTime: 1_800 }
+              : {}),
+          });
+        });
+        serverUnreachable();
+        await clickStop();
+        if (!entry) {
+          await act(async () => {
+            await h.saveModal?.onClose();
+            await vi.advanceTimersByTimeAsync(0);
+          });
+        }
+        h.toast.error.mockClear();
+
+        serverHoldsOurClaim(paused);
+        await clickStop();
+        expect(h.toast.error).not.toHaveBeenCalled();
+        expect(h.cancel).toHaveBeenCalledTimes(1);
+        expect(h.claim?.mock.lastCall?.[0]).toMatchObject({
+          expectedVersion: 3,
+          sessionId: SESSION_A,
+        });
+        expect(h.saveModal?.isOpen).toBe(true);
+      },
+    );
+
+    it("er serveren stadig væk ved det nye stop, huskes det første claim i køen", async () => {
+      serverUnreachable();
+      await clickStop();
+      await act(async () => {
+        await h.saveModal?.onClose();
+        await vi.advanceTimersByTimeAsync(0);
+      });
+      await clickStop();
+      await act(async () => {
+        await h.saveModal?.onSave({ usePrepaid: false, isBillable: true });
+      });
+      expect(h.toast.error).not.toHaveBeenCalled();
+      expect(useOfflineQueueStore.getState().items).toMatchObject([
+        { kind: "timer.stop", claiming: true, lostClaimVersion: 1 },
+      ]);
+    });
+
+    it("er browseren offline ved det nye stop, huskes det første claim i køen", async () => {
+      serverUnreachable();
+      await clickStop();
+      await act(async () => {
+        await h.saveModal?.onClose();
+        await vi.advanceTimersByTimeAsync(0);
+      });
+      online = false;
+      await clickStop();
+      await act(async () => {
+        await h.saveModal?.onSave({ usePrepaid: false, isBillable: true });
+      });
+      expect(useOfflineQueueStore.getState().items).toMatchObject([
+        { kind: "timer.stop", claiming: true, lostClaimVersion: 1 },
+      ]);
+    });
+
+    it("tid til en eksisterende post kan ikke køes: timeren bevares, og årsagen siges", async () => {
+      noReply();
+      act(() => {
+        useTimerStore.setState({ continuingEntryId: "entry-1" });
+      });
+      await clickStop();
+      expect(h.saveModal?.isOpen).toBe(false);
+      expect(h.toast.error).toHaveBeenCalledWith("bar.stopOfflineExisting");
+      expect(useTimerStore.getState()).toMatchObject({
+        isRunning: true,
+        sessionId: SESSION_A,
+      });
+    });
+  });
+
+  it("skrev et heartbeat på rækken lige før claimet, siges det ikke, at en anden enhed stoppede", async () => {
+    h.claim?.mockResolvedValue({
+      success: false,
+      reason: "version_mismatch",
+      version: 2,
+    });
+    await clickStop();
+    expect(h.toast.error.mock.calls).toEqual([["bar.stopRejected"]]);
+    expect(h.saveModal?.isOpen).toBe(false);
+    expect(useTimerStore.getState()).toMatchObject({
+      isRunning: true,
+      sessionId: SESSION_A,
+    });
+  });
+
+  it("svarer serveren med en fejl, siges det, og timeren kører videre", async () => {
+    h.claim?.mockRejectedValue(
+      Object.assign(new Error("Boom"), {
+        name: "TRPCClientError",
+        data: { code: "INTERNAL_SERVER_ERROR" },
+      }),
+    );
+    await clickStop();
+    expect(h.toast.error).toHaveBeenCalledWith("bar.stopRejected");
+    expect(h.saveModal?.isOpen).toBe(false);
+    expect(useOfflineQueueStore.getState().items).toEqual([]);
+    expect(useTimerStore.getState().isRunning).toBe(true);
   });
 });

@@ -19,13 +19,15 @@ vi.mock("next/script", () => ({
   },
 }));
 vi.mock("next/navigation", () => ({ usePathname: () => "/pricing" }));
-const consent = vi.hoisted(() =>
-  vi.fn<() => { analytics: boolean } | null>(() => ({ analytics: true })),
-);
-vi.mock("@/lib/consent", () => ({ readConsent: consent }));
-const root = createRoot(document.createElement("div"));
+const container = document.createElement("div");
+const root = createRoot(container);
 beforeEach(() => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  let pref = "";
+  vi.spyOn(document, "cookie", "get").mockImplementation(() => pref);
+  vi.spyOn(document, "cookie", "set").mockImplementation((value) => {
+    pref = value.split(";")[0];
+  });
   vi.stubEnv("NEXT_PUBLIC_UMAMI_SCRIPT_URL", "https://stats.example/script.js");
   vi.stubEnv("NEXT_PUBLIC_UMAMI_COLLECT_URL", "https://stats.example/api/c");
 });
@@ -34,14 +36,12 @@ afterEach(async () => {
   vi.restoreAllMocks();
   vi.unstubAllEnvs();
   vi.unstubAllGlobals();
+  localStorage.clear();
   script.mockClear();
-  consent.mockReturnValue({ analytics: true });
 });
 async function render(host: string) {
   vi.stubGlobal("location", new URL(`https://${host}/pricing`));
-  await act(async () =>
-    root.render(<MarketingAnalytics timewren={host === "timewren.com"} />),
-  );
+  await act(async () => root.render(<MarketingAnalytics />));
 }
 it.each([
   ["timetrack.dk", "tt"],
@@ -81,14 +81,47 @@ it("fails closed without a script URL", async () => {
   await render("timetrack.dk");
   expect(script).not.toHaveBeenCalled();
 });
-it.each([
-  [null, 1],
-  [{ analytics: false }, 0],
-] as const)(
-  "checks stored TimeWren choice %j before loading",
-  async (choice, count) => {
-    consent.mockReturnValue(choice);
-    await render("timewren.com");
-    expect(script).toHaveBeenCalledTimes(count);
+it.each(["timetrack.dk", "timewren.com"])(
+  "does not load the tracker on %s after a saved statistics refusal",
+  async (host) => {
+    localStorage.setItem(
+      "timetrack_cookie_consent",
+      JSON.stringify({ analytics: false, marketing: true }),
+    );
+    await render(host);
+    expect(script).not.toHaveBeenCalled();
+    expect(container.querySelector("input")?.checked).toBe(false);
   },
 );
+it("disables page events with the site switch without changing Ads consent", async () => {
+  localStorage.setItem(
+    "timetrack_cookie_consent",
+    JSON.stringify({ marketing: true }),
+  );
+  await render("timetrack.dk");
+  expect(script).toHaveBeenCalledOnce();
+  const track = vi.fn();
+  vi.stubGlobal("umami", { track });
+  await act(async () => script.mock.calls[0][0].onReady());
+  expect(track).toHaveBeenCalledOnce();
+  const checkbox = container.querySelector("input");
+  expect(checkbox?.checked).toBe(true);
+  await act(async () => checkbox?.click());
+  expect(checkbox?.checked).toBe(false);
+  expect(document.cookie).toBe("tt_statistics=off");
+  expect(localStorage.getItem("timetrack_cookie_consent")).toBe(
+    JSON.stringify({ marketing: true }),
+  );
+  const link = document.createElement("a");
+  link.href = "https://timetrack.dk/register";
+  link.onclick = (event) => event.preventDefault();
+  document.body.append(link);
+  link.click();
+  link.remove();
+  expect(track).toHaveBeenCalledOnce();
+});
+it("respects Global Privacy Control", async () => {
+  vi.stubGlobal("navigator", { globalPrivacyControl: true });
+  await render("timetrack.dk");
+  expect(script).not.toHaveBeenCalled();
+});

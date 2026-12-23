@@ -145,6 +145,7 @@
     "description": "Version og hvilke tjenester denne installation har sat op",
     "version": "Version",
     "unknownVersion": "ukendt (APP_VERSION er ikke sat)",
+    "encryptionKeyInvalid": "ENCRYPTION_KEY på serveren er ugyldig. Den skal være præcis 64 hex-tegn. Indtil den er rettet, kan integrationer ikke gemme eller læse deres nøgler. Har du flyttet eller gendannet instansen, så brug nøglen fra den gamle .env.",
     "demo": "Demotilstand",
     "on": "Til",
     "off": "Fra",

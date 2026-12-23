@@ -4,7 +4,7 @@ import { Archive, CalendarClock, Pencil, Plus } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { toast } from "sonner";
-import { Button, Input, Modal, Select } from "@/components/ui";
+import { Button, ConfirmDialog, Input, Modal, Select } from "@/components/ui";
 import {
   validateWeeks,
   WORK_PLAN_PRESET_DEFS,
@@ -48,6 +48,7 @@ function currentVersion(versions: Version[], today: string): Version | null {
 
 export function WorkPlanAdmin() {
   const t = useTranslations("enterpriseComponents.workPlan");
+  const tc = useTranslations("common");
   const fmtHours = useFmtHours();
   const { data, isLoading } = trpc.enterprise.workPlanList.useQuery();
   const utils = trpc.useUtils();
@@ -57,11 +58,15 @@ export function WorkPlanAdmin() {
     | null
   >(null);
   const [viewUser, setViewUser] = useState("");
+  const [toArchive, setToArchive] = useState<{
+    id: string;
+    name: string;
+  } | null>(null);
 
   const archive = trpc.enterprise.workPlanArchive.useMutation({
     onSuccess: () => {
-      utils.enterprise.workPlanList.invalidate();
-      utils.enterprise.workPlanDays.invalidate();
+      void utils.enterprise.workPlanList.invalidate();
+      void utils.enterprise.workPlanDays.invalidate();
       toast.success(t("admin.archived"));
     },
     onError: (e) => toast.error(e.message),
@@ -163,15 +168,7 @@ export function WorkPlanAdmin() {
                         size="sm"
                         aria-label={t("admin.archive", { name: p.name })}
                         disabled={archive.isPending}
-                        onClick={() => {
-                          if (
-                            window.confirm(
-                              t("admin.confirmArchive", { name: p.name }),
-                            )
-                          ) {
-                            archive.mutate({ planId: p.id });
-                          }
-                        }}
+                        onClick={() => setToArchive({ id: p.id, name: p.name })}
                       >
                         <Archive className="h-4 w-4" />
                       </Button>
@@ -242,6 +239,19 @@ export function WorkPlanAdmin() {
         {viewUser && <MyWorkDays userId={viewUser} canEdit={data.canWrite} />}
       </section>
 
+      <ConfirmDialog
+        isOpen={!!toArchive}
+        onClose={() => setToArchive(null)}
+        onConfirm={() => {
+          if (toArchive) archive.mutate({ planId: toArchive.id });
+          setToArchive(null);
+        }}
+        title={t("admin.archive", { name: toArchive?.name ?? "" })}
+        description={t("admin.confirmArchive", { name: toArchive?.name ?? "" })}
+        confirmLabel={tc("archive")}
+        variant="warning"
+      />
+
       {editor && (
         <PlanEditor
           initial={editor}
@@ -269,8 +279,8 @@ function AssignForm({
   const [validFrom, setValidFrom] = useState(copenhagenToday());
   const assign = trpc.enterprise.workPlanAssign.useMutation({
     onSuccess: () => {
-      utils.enterprise.workPlanList.invalidate();
-      utils.enterprise.workPlanDays.invalidate();
+      void utils.enterprise.workPlanList.invalidate();
+      void utils.enterprise.workPlanDays.invalidate();
       toast.success(t("admin.assigned"));
       setTarget("");
     },
@@ -371,8 +381,8 @@ function PlanEditor({
   );
 
   const done = () => {
-    utils.enterprise.workPlanList.invalidate();
-    utils.enterprise.workPlanDays.invalidate();
+    void utils.enterprise.workPlanList.invalidate();
+    void utils.enterprise.workPlanDays.invalidate();
     onClose();
   };
   const create = trpc.enterprise.workPlanCreate.useMutation({

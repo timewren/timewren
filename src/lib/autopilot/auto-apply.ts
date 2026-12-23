@@ -17,6 +17,7 @@ import {
   users,
 } from "@/lib/db/schema";
 import { addDaysToDateStr, copenhagenToday } from "@/lib/time/copenhagen";
+import { createRunSlots } from "@/lib/utils/run-slots";
 import { clientEntryIdFor } from "./entry-id";
 import { autoApplicable, type DaySuggestion } from "./score";
 import { suggestDay } from "./suggest-day";
@@ -212,24 +213,7 @@ function asDb(tx: Tx): typeof dbType {
 
 /** Højst så mange autoføringer holder en forbindelse ad gangen pr. proces */
 export const MAX_CONCURRENT_RUNS = 4;
-let activeRuns = 0;
-const waiting: (() => void)[] = [];
-
-async function withRunSlot<T>(fn: () => Promise<T>): Promise<T> {
-  if (activeRuns >= MAX_CONCURRENT_RUNS) {
-    // Pladsen overdrages af den, der slutter (activeRuns tælles ikke ned)
-    await new Promise<void>((resolve) => waiting.push(resolve));
-  } else {
-    activeRuns++;
-  }
-  try {
-    return await fn();
-  } finally {
-    const next = waiting.shift();
-    if (next) next();
-    else activeRuns--;
-  }
-}
+const withRunSlot = createRunSlots(MAX_CONCURRENT_RUNS);
 
 async function applySure(
   db: typeof dbType,

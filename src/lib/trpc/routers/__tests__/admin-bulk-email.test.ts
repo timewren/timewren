@@ -30,6 +30,7 @@ function context(
   targets: Array<
     Omit<typeof recipient, "company"> & { company: string | null }
   >,
+  optedOut: Array<{ userId: string }> = [],
 ) {
   const audit = vi.fn();
   const select = vi.fn(() => ({
@@ -42,6 +43,7 @@ function context(
     db: {
       query: {
         users: { findFirst: async () => ({ role: "admin", name: "Agent" }) },
+        emailPreferences: { findMany: async () => optedOut },
       },
       select,
       insert: () => ({ values: audit }),
@@ -95,7 +97,7 @@ it("counts a returned transport error as failed in the response and audit", asyn
     error: { name: "validation_error", message: "Rejected", statusCode: 422 },
     headers: null,
   });
-  const result = { sent: 0, failed: 1, total: 1 };
+  const result = { sent: 0, failed: 1, skipped: 0, total: 1 };
   await expect(
     caller.admin.bulkEmail({
       userIds: ["first"],
@@ -104,7 +106,10 @@ it("counts a returned transport error as failed in the response and audit", asyn
     }),
   ).resolves.toEqual(result);
   expect(send).toHaveBeenCalledWith(
-    expect.objectContaining({ subject: "Hi Ada", html: "From Agent" }),
+    expect.objectContaining({
+      subject: "Hi Ada",
+      html: expect.stringContaining("From Agent"),
+    }),
   );
   expect(audit).toHaveBeenCalledWith(
     expect.objectContaining({
@@ -112,4 +117,39 @@ it("counts a returned transport error as failed in the response and audit", asyn
       details: expect.objectContaining(result),
     }),
   );
+});
+
+it("sends in the shared layout with a visible unsubscribe link, header and text", async () => {
+  vi.stubEnv("NEXT_PUBLIC_APP_URL", "https://app.timetrack.dk");
+  const { caller } = context([recipient]);
+  send.mockResolvedValue({ data: { id: "1" }, error: null, headers: null });
+  await caller.admin.bulkEmail({
+    userIds: ["first"],
+    subject: "Hi",
+    body: "Line one\nLine two",
+  });
+  vi.unstubAllEnvs();
+  const mail = send.mock.calls[0][0];
+  const url = mail.headers?.["List-Unsubscribe"]?.slice(1, -1) ?? "missing";
+  expect(url).toContain("/api/unsubscribe?token=");
+  expect(mail.html).toContain(`href="${url}"`);
+  expect(mail.text).toContain("Line two");
+  expect(mail.text).toContain(url);
+});
+
+it("skips a user who has unsubscribed", async () => {
+  const { caller } = context(
+    [recipient, { ...recipient, id: "second", email: "second@example.test" }],
+    [{ userId: "second" }],
+  );
+  send.mockResolvedValue({ data: { id: "1" }, error: null, headers: null });
+  await expect(
+    caller.admin.bulkEmail({
+      userIds: ["first", "second"],
+      subject: "Hi",
+      body: "Text",
+    }),
+  ).resolves.toEqual({ sent: 1, failed: 0, skipped: 1, total: 2 });
+  expect(send).toHaveBeenCalledTimes(1);
+  expect(send.mock.calls[0][0].to).toBe("first@example.test");
 });

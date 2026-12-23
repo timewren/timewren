@@ -3,7 +3,9 @@ import { and, eq, sql } from "drizzle-orm";
 import type Stripe from "stripe";
 import { tr } from "@/i18n/server-text";
 import type { db as DbHandle } from "@/lib/db";
-import { members, subscriptions, users } from "@/lib/db/schema";
+import { members, organizations, subscriptions, users } from "@/lib/db/schema";
+import { isStoreManaged } from "@/lib/store-billing/state";
+import { createRunSlots, RunSlotTimeoutError } from "@/lib/utils/run-slots";
 import { countSeatUsage } from "./seat-usage";
 import {
   checkoutQuantity,
@@ -30,6 +32,8 @@ type Db = typeof DbHandle;
 const LIVE = new Set(["active", "trialing", "past_due"]);
 
 export interface GoverningSubscription {
+  storeProvider?: string | null;
+  storeStatus?: string | null;
   id: string;
   status: string;
   stripeCustomerId: string | null;
@@ -134,27 +138,38 @@ export interface TimewrenCheckoutOptions {
   returnPath?: string;
 }
 
+/** A checkout holds its connection while Stripe answers, so only a few may. */
+const withCheckoutSlot = createRunSlots(4, { maxWaitMs: 20_000 });
+
 export async function withTimewrenCheckoutLock<T>(
   db: Db,
   orgId: string,
   fn: (db: Db) => Promise<T>,
 ): Promise<T> {
-  const result = await db.transaction(async (tx) => {
-    const [row] = await tx.execute<{ locked: boolean }>(
-      sql`select pg_try_advisory_xact_lock(hashtext(${`timewren-checkout:${orgId}`})) as locked`,
-    );
-    if (!row?.locked) return { outcome: "busy" } as const;
-    // Commit the Stripe customer ID even if a later Stripe call failed.
-    // Holding the lock and writing through the same connection avoids
-    // borrowing a second connection from the pool while the lock is held.
-    try {
-      return {
-        outcome: "success",
-        value: await fn(tx as unknown as Db),
-      } as const;
-    } catch (error) {
-      return { outcome: "error", error } as const;
-    }
+  const result = await withCheckoutSlot(() =>
+    db.transaction(async (tx) => {
+      const [row] = await tx.execute<{ locked: boolean }>(
+        sql`select pg_try_advisory_xact_lock(hashtext(${`timewren-checkout:${orgId}`})) as locked`,
+      );
+      if (!row?.locked) return { outcome: "busy" } as const;
+      // Commit the Stripe customer ID even if a later Stripe call failed.
+      // Holding the lock and writing through the same connection avoids
+      // borrowing a second connection from the pool while the lock is held.
+      try {
+        return {
+          outcome: "success",
+          value: await fn(tx as unknown as Db),
+        } as const;
+      } catch (error) {
+        return { outcome: "error", error } as const;
+      }
+    }),
+  ).catch(async (error) => {
+    if (!(error instanceof RunSlotTimeoutError)) throw error;
+    throw new TRPCError({
+      code: "TOO_MANY_REQUESTS",
+      message: await tr("serverErrors", "subscription.stripeUnavailable"),
+    });
   });
   if (result.outcome === "busy") {
     throw new TRPCError({
@@ -180,9 +195,21 @@ async function createCheckoutLocked(
   sub: GoverningSubscription | null,
 ): Promise<{ url: string }> {
   const { stripe, userId, orgId } = opts;
+  // Under låsen: en sletning, der lige har committet, må ikke efterfølges af
+  // et checkout for en organisation, der ikke findes mere.
+  const org = await db.query.organizations.findFirst({
+    where: eq(organizations.id, orgId),
+    columns: { id: true },
+  });
+  if (!org) {
+    throw new TRPCError({
+      code: "NOT_FOUND",
+      message: await tr("serverErrors", "common.notOrgMember"),
+    });
+  }
   // Planskift og sæder på et løbende abonnement sker i portalen, så der
   // aldrig oprettes et abonnement nummer to.
-  if (hasLiveStripeSubscription(sub)) {
+  if ((sub && isStoreManaged(sub)) || hasLiveStripeSubscription(sub)) {
     throw new TRPCError({
       code: "CONFLICT",
       message: await tr("serverErrors", "subscription.stripeAlreadyActive"),
@@ -304,7 +331,9 @@ export async function createTimewrenPortal(opts: {
         opts.stripe,
         opts.appUrl,
       ),
-      return_url: `${opts.appUrl}/dashboard/settings/subscription`,
+      // ?portal=return: tragt-målingen tæller kun ændringer på portalens
+      // retur (PORTAL_RETURN_PARAM i timewren-funnel.ts).
+      return_url: `${opts.appUrl}/dashboard/settings/subscription?portal=return`,
     });
     return { url: portal.url };
   } catch {

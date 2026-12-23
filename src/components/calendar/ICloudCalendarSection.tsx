@@ -62,12 +62,12 @@ export function ICloudCalendarSection() {
   }, [calendarsQuery.data, selected]);
 
   const invalidateAll = () => {
-    utils.calendar.icloudStatus.invalidate();
-    utils.calendar.icloudListCalendars.invalidate();
-    utils.calendar.getConnectionStatus.invalidate();
-    utils.calendar.getEvents.invalidate();
-    utils.calendar.getAutoTrackSuggestions.invalidate();
-    utils.calendar.getAutoTrackSettings.invalidate();
+    void utils.calendar.icloudStatus.invalidate();
+    void utils.calendar.icloudListCalendars.invalidate();
+    void utils.calendar.getConnectionStatus.invalidate();
+    void utils.calendar.getEvents.invalidate();
+    void utils.calendar.getAutoTrackSuggestions.invalidate();
+    void utils.calendar.getAutoTrackSettings.invalidate();
   };
 
   const connectMutation = trpc.calendar.icloudConnect.useMutation({

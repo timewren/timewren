@@ -165,7 +165,7 @@
       "items": {
         "0": {
           "question": "Miten luon laskun?",
-          "answer": "Siirry kohtaan 'Laskut' ja napsauta 'Uusi lasku'. Valitse asiakas ja tuntikirjausten aikaväli, niin järjestelmä kerää kaikki laskuttamattomat tunnit automaattisesti. Tarkista rivit, lisää mahdolliset huomautukset ja tallenna."
+          "answer": "Siirry kohtaan 'Laskut' ja napsauta 'Uusi lasku'. Valitse asiakas ja laskutettavat tuntikirjaukset. Summa lasketaan valituista kirjauksista. Lisää mahdolliset huomautukset ja tallenna."
         },
         "1": {
           "question": "Mitä eroa on tiloilla 'Luonnos', 'Lähetetty' ja 'Maksettu'?",
@@ -177,7 +177,7 @@
         },
         "3": {
           "question": "Voinko luoda laskun tuntikirjauksista?",
-          "answer": "Voit, napsauta painiketta 'Tuntikirjauksista' luodessasi uutta laskua. Valitse asiakas ja aikaväli, niin järjestelmä kerää kaikki laskuttamattomat tuntikirjaukset laskuriveiksi."
+          "answer": "Voit, napsauta kohdassa 'Laskut' painiketta 'Tuntikirjauksista'. Valitse asiakas, niin järjestelmä kerää kaikki laskuttamattomat tuntikirjaukset laskuriveiksi."
         },
         "4": {
           "question": "Mitä laskujen yleiskatsaus näyttää?",

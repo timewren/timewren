@@ -5,6 +5,7 @@
   "time": "시간 추적",
   "invoices": "청구서",
   "prepaid": "선불 패키지",
+  "prepaidShort": "선불",
   "tasks": "작업",
   "calendar": "캘린더",
   "logbook": "운행 일지",

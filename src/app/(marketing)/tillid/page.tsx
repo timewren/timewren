@@ -3,11 +3,13 @@ import Link from "next/link";
 import { Footer } from "@/components/Footer";
 import { MarketingHero } from "@/components/marketing/MarketingHero";
 import { Navigation } from "@/components/Navigation";
+import { legalCopyT } from "@/i18n/legal-copy";
+import { type SubProcessor, subProcessors } from "@/lib/legal/sub-processors";
 
 // Opgjort ud fra den faktiske drift (prod-server, Dokploy, prod-env og kode).
 // Kilder og åbne punkter står i PR'en til issue #682. Ændres driften — ny
 // udbyder, ny region, ny backup — skal siden opdateres samtidig.
-const LAST_UPDATED = "23. oktober 2026";
+const LAST_UPDATED = "22. december 2026";
 const CONTACT_EMAIL = "timetrack@timetrack.dk";
 
 const TITLE = "Tillid og data: hvor ligger dine data?";
@@ -19,6 +21,7 @@ export const metadata: Metadata = {
   description: DESCRIPTION,
   alternates: { canonical: "/tillid" },
   openGraph: {
+    images: ["/opengraph-image"],
     title: TITLE,
     description: DESCRIPTION,
     url: "/tillid",
@@ -33,143 +36,12 @@ export const metadata: Metadata = {
   },
 };
 
-type Processor = {
-  name: string;
-  purpose: string;
-  location: string;
-  basis: string;
-  outsideEu: boolean;
-};
-
-const CORE_PROCESSORS: Processor[] = [
-  {
-    name: "Hetzner Online GmbH (Tyskland)",
-    purpose:
-      "Server, database, filer og backup. Også TimeTracks egen mailserver og statistikserver.",
-    location: "Tyskland (Nürnberg) og Finland (Helsinki)",
-    basis: "EU, intet tredjelandsgrundlag nødvendigt",
-    outsideEu: false,
-  },
-  {
-    name: "Alunta (Danmark)",
-    purpose: "Abonnementer og betaling af planer.",
-    location: "Danmark og Tyskland",
-    basis: "EU, intet tredjelandsgrundlag nødvendigt",
-    outsideEu: false,
-  },
-  {
-    name: "Resend, Inc. (USA)",
-    purpose:
-      "Sender og modtager e-mails fra TimeTrack, fx login-links, notifikationer og påmindelser.",
-    location:
-      "Mails sendes og modtages via Resends EU-region i Irland. Virksomheden er amerikansk.",
-    basis: "EU-U.S. Data Privacy Framework",
-    outsideEu: true,
-  },
-  {
-    name: "Functional Software, Inc. / Sentry (USA)",
-    purpose:
-      "Fejlrapporter, så fejl kan rettes. En rapport kan indeholde bruger-id og teknisk kontekst.",
-    location: "USA",
-    basis: "EU-U.S. Data Privacy Framework",
-    outsideEu: true,
-  },
-  {
-    name: "Discord Inc. (USA)",
-    purpose:
-      "Interne driftsbeskeder til mig, fx navn og e-mail når en ny bruger opretter sig.",
-    location: "USA",
-    basis: "EU-U.S. Data Privacy Framework og EU's standardkontrakter",
-    outsideEu: true,
-  },
-  {
-    name: "Google (USA)",
-    purpose:
-      "Måling af TimeTracks annoncer (Google Ads) på timetrack.dk og i appen. Uden dit ja til marketing sætter tagget ingen cookies og sender kun cookieløse målinger.",
-    location: "USA og EU",
-    basis: "EU-U.S. Data Privacy Framework",
-    outsideEu: true,
-  },
-  {
-    name: "Cloudflare, Inc. (USA)",
-    purpose:
-      "DNS for timetrack.dk og netværksbeskyttelse foran statistikserveren. Selve TimeTrack går ikke gennem Cloudflare.",
-    location: "Globalt netværk",
-    basis: "EU-U.S. Data Privacy Framework",
-    outsideEu: true,
-  },
-];
-
-const OPTIONAL_PROCESSORS: Processor[] = [
-  {
-    name: "Billy, Dinero, e-conomic",
-    purpose: "Bogføring og fakturering, når du forbinder dit regnskab.",
-    location: "Danmark / EU",
-    basis: "Din egen aftale med regnskabsprogrammet",
-    outsideEu: false,
-  },
-  {
-    name: "Ordbogen A/S (Danmark)",
-    purpose:
-      "AI-funktioner, hvis du vælger OdinCore (Ordbogen) og indsætter din egen nøgle.",
-    location: "Danmark",
-    basis: "Din egen aftale med Ordbogen",
-    outsideEu: false,
-  },
-  {
-    name: "OpenAI, Anthropic eller andet AI-endpoint",
-    purpose:
-      "AI-funktioner, hvis du selv indsætter en nøgle til en af disse udbydere.",
-    location: "Typisk USA",
-    basis: "Din egen aftale med udbyderen",
-    outsideEu: true,
-  },
-  {
-    name: "Google, Apple, GitHub, Discord",
-    purpose:
-      "Login, hvis du vælger at logge ind med en af dem. Google også til kalendersynkronisering, hvis du forbinder den.",
-    location: "USA",
-    basis: "EU-U.S. Data Privacy Framework",
-    outsideEu: true,
-  },
-  {
-    name: "650 Industries, Inc. / Expo (USA)",
-    purpose: "Push-notifikationer til mobilappen, hvis du slår dem til.",
-    location: "USA",
-    basis: "EU-U.S. Data Privacy Framework",
-    outsideEu: true,
-  },
-  {
-    name: "Stripe",
-    purpose: "Betaling, kun hvis du køber en livstidslicens til desktop-appen.",
-    location: "Stripe Payments Europe (Irland), med behandling i USA",
-    basis: "EU-U.S. Data Privacy Framework",
-    outsideEu: true,
-  },
-  {
-    name: "Apple (App Store)",
-    purpose:
-      "Betaling, kun hvis du køber abonnementet i iPhone-appen. Apple sælger abonnementet og håndterer betalingen. TimeTrack modtager købets id, produkt og status, aldrig dine betalingsoplysninger.",
-    location: "Apple Distribution International (Irland), med behandling i USA",
-    basis: "Din egen aftale med Apple (App Store-vilkårene)",
-    outsideEu: true,
-  },
-  {
-    name: "Google (Google Play)",
-    purpose:
-      "Betaling, kun hvis du køber abonnementet i Android-appen. Google sælger abonnementet og håndterer betalingen. TimeTrack modtager købets id, produkt og status, aldrig dine betalingsoplysninger.",
-    location: "Google Commerce Limited (Irland), med behandling i USA",
-    basis: "Din egen aftale med Google (Google Play-vilkårene)",
-    outsideEu: true,
-  },
-];
-
-function ProcessorList({ items }: { items: Processor[] }) {
+function ProcessorList({ items }: { items: SubProcessor[] }) {
   return (
     <ul className="mt-6 divide-y divide-gray-200 overflow-hidden rounded-xl border border-gray-200">
       {items.map((p) => (
         <li
-          key={p.name}
+          key={p.id}
           className="grid gap-3 bg-white p-5 sm:grid-cols-[1.1fr_1.4fr_1fr] sm:gap-6"
         >
           <div>
@@ -225,6 +97,7 @@ function Section({
 }
 
 export default function TillidPage() {
+  const t = legalCopyT();
   return (
     <div className="min-h-screen bg-white">
       <Navigation />
@@ -255,8 +128,7 @@ export default function TillidPage() {
                 Nogle underleverandører er amerikanske
               </p>
               <p className="mt-2 text-sm leading-relaxed text-gray-700">
-                Mail, fejlrapporter, annoncemåling og interne driftsbeskeder. De
-                står alle nedenfor, med land og grundlag.
+                {t("trust.usProcessors")}
               </p>
             </div>
             <div className="rounded-xl border border-gray-200 bg-gray-50 p-5">
@@ -378,12 +250,12 @@ export default function TillidPage() {
             <h3 className="pt-4 text-lg font-semibold text-gray-900">
               Altid i brug
             </h3>
-            <ProcessorList items={CORE_PROCESSORS} />
+            <ProcessorList items={subProcessors("core")} />
 
             <h3 className="pt-8 text-lg font-semibold text-gray-900">
               Kun hvis du selv slår det til
             </h3>
-            <ProcessorList items={OPTIONAL_PROCESSORS} />
+            <ProcessorList items={subProcessors("optional")} />
 
             <p className="pt-4">
               TimeTrack har ingen fælles AI-nøgle slået til. AI-funktioner
@@ -403,15 +275,6 @@ export default function TillidPage() {
               amerikanske udbydere, jeg selv har valgt:
             </p>
             <ul className="list-disc space-y-2 pl-6">
-              <li>
-                <strong>Sentry:</strong> Sentry tilbyder datalagring i EU
-                (Tyskland). Planen er at flytte fejlrapporteringen dertil.
-              </li>
-              <li>
-                <strong>Discord:</strong> De interne driftsbeskeder skal ikke
-                længere indeholde navn og e-mail. Personoplysningerne sendes kun
-                på mail fra TimeTracks egen server.
-              </li>
               <li>
                 <strong>Resend:</strong> Mails sendes allerede fra Resends
                 EU-region. Jeg undersøger en europæisk afsender.
@@ -441,9 +304,8 @@ export default function TillidPage() {
               <li>
                 Adgangstokens, API-nøgler og adgangskoder til integrationer
                 (Google Calendar, iCloud-kalender, Billy, Dinero, e-conomic,
-                TimeOps-import, IMAP-mail og din egen OpenAI-nøgle) gemmes
-                krypteret i databasen med AES-256-GCM. Nøglen ligger ikke i
-                databasen.
+                TimeOps-import, IMAP-mail og din egen AI-nøgle) gemmes krypteret
+                i databasen med AES-256-GCM. Nøglen ligger ikke i databasen.
               </li>
               <li>
                 Du kan slå totrinsbekræftelse og passkeys til på din konto.

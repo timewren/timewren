@@ -36,7 +36,16 @@
   "resendFailed": "Could not send. Wait a moment and try again.",
   "wrongEmail": "Wrong email? Change it",
   "title": "Create your free account",
-  "subtitle": "Free plan · No credit card · Ready in a minute",
+  "subtitle": "No credit card. Ready in a minute.",
+  "trialTimeTrack": "You try {plan} free for {days} days. No credit card. After that the account continues on Free unless you choose a plan.",
+  "trialTimeWren": "You start on the Free plan, with no card. Start your {days}-day {plan} trial inside the app; you add a card then.",
+  "freeTimeWren": "You start on the Free plan, with no card. You can choose {plan} inside the app.",
+  "plans": {
+    "privat": "Personal",
+    "solo": "Solo",
+    "team": "Team",
+    "business": "Business"
+  },
   "orWithEmail": "or with email",
   "honeypotLabel": "Website",
   "nameLabel": "Name",
@@ -53,5 +62,13 @@
   "acceptTerms": "By creating an account you accept the <terms>terms</terms> and the <privacy>privacy policy</privacy>.",
   "haveAccount": "Already have an account?",
   "login": "Sign in",
-  "backToHome": "Back to the home page"
+  "backToHome": "Back to the home page",
+  "openMail": {
+    "gmail": "Open Gmail",
+    "outlook": "Open Outlook",
+    "icloud": "Open iCloud Mail",
+    "yahoo": "Open Yahoo Mail",
+    "proton": "Open Proton Mail"
+  },
+  "autoContinue": "If you click the link in this browser, this page continues by itself."
 }

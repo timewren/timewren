@@ -81,6 +81,7 @@ function fakeDb({
     async transaction(run: (tx: unknown) => Promise<void>) {
       mocks.calls.push("transaction");
       await run({
+        query: db.query,
         execute,
         select: () => select(isTestInTx),
         insert: () => ({
@@ -114,7 +115,7 @@ describe("deleteUserAccountCompletely: Alunta-listen fejler", () => {
     ).resolves.toEqual({ outcome: "deleted" });
     expect(mocks.calls).toEqual(["listAll", "transaction"]);
     expect(inserted).toEqual([{ subscriptionId: "sub-local" }]);
-    expect(execute).toHaveBeenCalledTimes(2); // sletning + udfald
+    expect(execute).toHaveBeenCalledTimes(3); // checkout-lås + sletning + udfald
   });
 
   it("henter listen én gang før transaktionen og bruger den", async () => {

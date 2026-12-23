@@ -63,6 +63,7 @@ export function FloatingTimerButton() {
   const handlePauseResume = () => {
     if (isRunning) {
       pauseTimer();
+      window.dispatchEvent(new Event("timer-sync-request"));
     } else if (useTimerStore.getState().sessionStartTime) {
       // Only genuine paused sessions may resume — leftover elapsed without a
       // sessionStartTime is an already-saved session parked by the sync.
@@ -103,8 +104,10 @@ export function FloatingTimerButton() {
         />
       )}
 
-      {/* FAB Container */}
-      <div className="fixed bottom-20 lg:bottom-6 right-6 z-50 flex flex-col-reverse items-end gap-3">
+      {/* FAB Container. z-40 (efter sin egen baggrund i DOM'en): over
+          indholdet, men under dialogerne (z-50), så knappen aldrig dækker
+          fx "Færdig" i gem-dialogen på mobil. */}
+      <div className="fixed bottom-20 lg:bottom-6 right-6 z-40 flex flex-col-reverse items-end gap-3">
         {/* Expanded actions */}
         {isExpanded && hasActiveTimer && (
           <div className="flex flex-col-reverse items-end gap-2 animate-in slide-in-from-bottom-4 duration-200">
@@ -112,7 +115,7 @@ export function FloatingTimerButton() {
             <button
               type="button"
               onClick={handleStop}
-              className="flex items-center gap-2 rounded-full bg-green-600 px-4 py-2.5 text-white shadow-lg hover:bg-green-700 active:scale-95 transition"
+              className="flex items-center gap-2 rounded-full bg-tt-gran px-4 py-2.5 text-tt-paa-gran shadow-lg hover:bg-tt-gran-moerk active:scale-95 transition"
             >
               <Square className="h-4 w-4 fill-current" />
               <span className="text-sm font-medium">{t("floating.save")}</span>
@@ -175,7 +178,7 @@ export function FloatingTimerButton() {
                 startTimer({ clientId, projectId, description });
                 setIsExpanded(false);
               }}
-              className="flex items-center gap-2 rounded-full bg-green-600 px-4 py-2.5 text-white shadow-lg hover:bg-green-700 active:scale-95 transition"
+              className="flex items-center gap-2 rounded-full bg-tt-gran px-4 py-2.5 text-tt-paa-gran shadow-lg hover:bg-tt-gran-moerk active:scale-95 transition"
             >
               <Play className="h-4 w-4" />
               <span className="text-sm font-medium">

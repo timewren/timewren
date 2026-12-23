@@ -70,10 +70,10 @@
       "disableFailed": "Não foi possível desativar os relatórios automáticos"
     },
     "taskUndo": {
-      "restored": "Tarefa restaurada",
-      "restoreFailed": "Não foi possível restaurar a tarefa",
+      "restored": "Tarefa criada de novo",
+      "restoreFailed": "Não foi possível criar a tarefa de novo",
       "deleted": "Tarefa eliminada",
-      "undo": "Anular"
+      "undo": "Criar de novo"
     },
     "timerSync": {
       "otherProject": "outro projeto",

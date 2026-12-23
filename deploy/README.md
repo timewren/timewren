@@ -26,14 +26,33 @@ The old source-built `cron/` container remains available for source deployments.
 
 ## Upgrades and persistence
 
+`/api/health` reports the running `version` next to `status`, so one request
+shows whether an upgrade is live and healthy:
+
+```bash
+curl -s http://127.0.0.1:3000/api/health
+```
+
 Back up PostgreSQL, uploaded files and `.env`/the platform secrets before an
 upgrade. Preserve `ENCRYPTION_KEY`: replacing it makes saved integration tokens
-unreadable. Keep one app replica when using local storage. Migration failure
-behavior is inherited from the image: the app currently starts after reporting
-a failed migration, so inspect startup logs during upgrades.
+unreadable. Keep one app replica when using local storage. The templates
+here set `MIGRATION_FAILURE=stop`: when a migration fails, the app does not
+start and its log says why. Set the previous version back to run again (the
+failed migration was rolled back), or set `MIGRATION_FAILURE=continue` to start
+on the old schema. Set `HEALTH_SCHEMA_CHECK=off` with it: the health check can
+otherwise report the old schema as an error, and `cron` waits for a healthy app.
+With `continue` and the check on, `/api/health` answers 503 with
+`"schema": { "status": "behind" }`. Platforms that wait for the health check
+(Swarm, Kubernetes) then keep the previous version running; with plain Compose the
+container shows as `unhealthy`. Traefik's Docker provider, which Dokploy and
+Coolify use, normally sends no traffic to an unhealthy container, so the site can
+be unreachable until the migration is fixed. Read the startup log for the error,
+fix it and restart. A database that is newer than the image, as after a rollback,
+stays healthy.
 
-For Compose, change `TIMEWREN_VERSION` in `.env`, then run `docker compose pull`
-and `docker compose up -d`. The installer never overwrites an existing `.env`.
+For Compose, run `scripts/upgrade.sh` in the installation directory: it backs up,
+replaces the stack files and the `TIMEWREN_VERSION` line in `.env`, and goes back
+if the new version does not start. The installer never overwrites an existing `.env`.
 The installer rebuilds on each run when the installation directory contains
 `Dockerfile` and `package.json`; standalone installations only pull images.
 Cron schedules always use Europe/Copenhagen, independently of the app's `TZ`.

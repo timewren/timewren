@@ -4,7 +4,7 @@ import { tr } from "@/i18n/server-text";
 import { auth } from "@/lib/auth";
 import { resolvePrimaryOrgId } from "@/lib/auth/active-org";
 import { deviceLoginBrand } from "@/lib/auth/device-brand";
-import { getAppUrl } from "@/lib/config";
+import { isSameOrigin } from "@/lib/auth/request-origin";
 import { db } from "@/lib/db";
 import { deviceAuthCodes, members } from "@/lib/db/schema";
 import {
@@ -139,17 +139,5 @@ export async function POST(request: Request) {
       { error: await tr("serverErrors", "api.approvalFailed") },
       { status: 500 },
     );
-  }
-}
-
-function isSameOrigin(origin: string, request: Request): boolean {
-  try {
-    const o = new URL(origin);
-    if (o.origin === new URL(getAppUrl()).origin) return true;
-    const host =
-      request.headers.get("x-forwarded-host") ?? request.headers.get("host");
-    return !!host && o.host === host;
-  } catch {
-    return false;
   }
 }

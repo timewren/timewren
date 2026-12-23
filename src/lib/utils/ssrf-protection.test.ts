@@ -77,6 +77,15 @@ describe("validateUrlForSSRF (#203)", () => {
     expect(await validateUrlForSSRF("https://223.255.255.254/")).toBeNull();
   });
 
+  it("afviser 192.0.0.0/24 (IETF-protokoltildelinger), men ikke naboerne (#1304)", async () => {
+    expect(await validateUrlForSSRF("https://192.0.0.1/")).toBeTruthy();
+    expect(await validateUrlForSSRF("https://192.0.0.170/")).toBeTruthy();
+    expect(isBlockedAddress("192.0.0.8", 4)).toBe(true);
+    expect(isBlockedAddress("::ffff:192.0.0.9", 6)).toBe(true);
+    expect(isBlockedAddress("192.0.1.1", 4)).toBe(false);
+    expect(isBlockedAddress("191.255.255.255", 4)).toBe(false);
+  });
+
   it("ved forbindelsen: isBlockedAddress dækker de samme intervaller", () => {
     expect(isBlockedAddress("64:ff9b::a00:1", 6)).toBe(true);
     expect(isBlockedAddress("2002:7f00:1::", 6)).toBe(true);

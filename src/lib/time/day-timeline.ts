@@ -18,6 +18,7 @@ import type { db as defaultDb } from "@/lib/db";
 import { timeEntries, timeEntrySegments } from "@/lib/db/schema";
 import { usersTimeEntriesInOrg } from "@/lib/enterprise/time-entry-scope";
 import { toLocalDateStr } from "@/lib/format";
+import { round2 } from "@/lib/math/round";
 import { startOfNextDay } from "@/lib/time/date-bounds";
 
 type Db = typeof defaultDb;
@@ -116,8 +117,6 @@ export interface BuildDayTimelineOptions {
    */
   excludeRejected?: boolean;
 }
-
-const round2 = (n: number) => Math.round(n * 100) / 100;
 
 /**
  * Fold entries + segmenter ud til dags-tidslinjer.

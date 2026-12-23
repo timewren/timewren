@@ -1,4 +1,5 @@
 // src/lib/reports/query.ts
+
 import { and, eq, exists, gte, inArray, lt, sql } from "drizzle-orm";
 import { sharedT } from "@/i18n/shared-text";
 import type { db as defaultDb } from "@/lib/db";
@@ -14,6 +15,7 @@ import {
   ownTimeEntriesInOrg,
 } from "@/lib/enterprise/time-entry-scope";
 import { isUnbilledEntry } from "@/lib/invoicing/unbilled";
+import { lineMoney } from "@/lib/money";
 import {
   type BudgetHealthStatus,
   monthKeyCopenhagen,
@@ -24,12 +26,29 @@ import {
   monthlyUsageScope,
 } from "@/lib/projects/monthly-usage";
 import { entryMatchesEffectiveClients } from "@/lib/time/client-scope";
-import { resolveRoundingConfig, roundHours } from "@/lib/utils/rounding";
+import {
+  resolveRoundingConfig,
+  roundHours,
+  STORED_MINUTE_TOLERANCE,
+} from "@/lib/utils/rounding";
 import type { ReportEntry } from "./columns";
 import type { ReportTemplateConfig } from "./config-schema";
 import { computeReportPauses, type ReportPauses } from "./pauses";
 
 type Db = typeof defaultDb;
+
+const ROUNDING_COLUMNS = {
+  roundingEnabled: true,
+  roundingMinutes: true,
+  roundingMethod: true,
+} as const;
+
+const CLIENT_COLUMNS = {
+  id: true,
+  name: true,
+  defaultBillable: true,
+  ...ROUNDING_COLUMNS,
+} as const;
 
 // Re-exported from ./date-range so existing server-side imports keep working;
 // client components import from ./date-range directly (no drizzle in bundle).
@@ -416,7 +435,10 @@ export function reportRoundedHoursSql() {
     else ${users.roundingMethod}
   end, 'up')`;
   const hours = sql`${timeEntries.hours}::double precision`;
-  const units = sql`(${hours} * 60 / ${minutes})`;
+  // Same snap to the stored whole minute as storedMinutes() in rounding.ts
+  const rawMinutes = sql`(${hours} * 60)`;
+  const snapped = sql`(case when abs(${rawMinutes} - round(${rawMinutes})) <= ${sql.raw(String(STORED_MINUTE_TOLERANCE))} then round(${rawMinutes}) else ${rawMinutes} end)`;
+  const units = sql`(${snapped} / ${minutes})`;
 
   return sql`case when ${enabled} and ${minutes} is not null then
     case ${method}
@@ -529,10 +551,34 @@ export async function loadReportEntries(
   const [rows, userRow] = await Promise.all([
     db.query.timeEntries.findMany({
       where: and(...where),
+      columns: {
+        id: true,
+        date: true,
+        startTime: true,
+        endTime: true,
+        hours: true,
+        billableRate: true,
+        description: true,
+        isBilled: true,
+        isBillable: true,
+        isPrepaid: true,
+        isFromTemplate: true,
+        source: true,
+        approvalStatus: true,
+      },
+      // Kun de kolonner, ReportEntry og afrundingen læser.
       with: {
-        project: { with: { client: true } },
-        client: true,
-        prepaidPackage: true,
+        project: {
+          columns: {
+            id: true,
+            name: true,
+            monthlyBudgetHours: true,
+            ...ROUNDING_COLUMNS,
+          },
+          with: { client: { columns: CLIENT_COLUMNS } },
+        },
+        client: { columns: CLIENT_COLUMNS },
+        prepaidPackage: { columns: { id: true, name: true } },
         // Segmenter: gap-kernen bruger dem til de rigtige tidspunkter når en
         // timer er blevet sat på pause (#593). Joines KUN når pause-sektionen
         // er slået til — ellers er det et unødigt join på hver rapport.
@@ -547,7 +593,10 @@ export async function loadReportEntries(
               },
             }
           : {}),
-        tags: { with: { tag: true } },
+        tags: {
+          columns: {},
+          with: { tag: { columns: { id: true, name: true } } },
+        },
         task: {
           columns: {
             id: true,
@@ -622,7 +671,7 @@ export async function loadReportEntries(
         durationMinutes: sg.durationMinutes,
       })),
       _rounded: rounded,
-      _value: rounded * rate,
+      _value: lineMoney(rounded, rate),
       client: clientRef ? { id: clientRef.id, name: clientRef.name } : null,
       project: r.project
         ? {

@@ -51,7 +51,7 @@ export function SubscriptionScreen() {
                     <Card className="p-0">
                       <ListRow title={translate('settings.subscription.plan')} right={sub.planName} />
                       <ListRow title={translate('settings.subscription.status')} right={<Badge label={statusLabel(sub.status)} tone={tone} />} />
-                      <ListRow title={translate('settings.subscription.price')} right={sub.displayPrice} />
+                      {!sub.storeManaged ? <ListRow title={translate('settings.subscription.price')} right={sub.displayPrice} /> : null}
                       <ListRow title={translate('settings.subscription.seats')} right={String(sub.seatCount ?? sub.includedSeats)} />
                       <ListRow
                         title={translate('settings.subscription.next_billing')}

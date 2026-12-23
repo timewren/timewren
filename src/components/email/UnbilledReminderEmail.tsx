@@ -23,6 +23,8 @@ interface UnbilledClient {
 }
 
 interface UnbilledReminderEmailProps {
+  /** Synligt afmeldingslink; sættes sammen med List-Unsubscribe-headeren. */
+  unsubscribeUrl?: string;
   userName: string;
   totalUnbilledHours: number;
   totalUnbilledValue: number;
@@ -61,6 +63,7 @@ const tdNum = {
 };
 
 export function UnbilledReminderEmail({
+  unsubscribeUrl,
   mailBrand,
   userName,
   totalUnbilledHours,
@@ -87,6 +90,7 @@ export function UnbilledReminderEmail({
   }[frequency];
   return (
     <EmailShell
+      unsubscribeUrl={unsubscribeUrl}
       mailBrand={mailBrand}
       locale={locale}
       preview={t("unbilled.preview", {

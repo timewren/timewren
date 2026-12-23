@@ -51,6 +51,7 @@ import { ClientRevenueWidget } from "@/components/clients/ClientRevenueWidget";
 import { CreateInvoiceSlideOver } from "@/components/clients/CreateInvoiceSlideOver";
 import { OpenInvoicesWidget } from "@/components/clients/OpenInvoicesWidget";
 import { UnbilledEntriesTable } from "@/components/clients/UnbilledEntriesTable";
+import { FirstLoadHold } from "@/components/dashboard/FirstLoadHold";
 import { Breadcrumbs } from "@/components/dashboard-nav";
 import { RecurringInvoicesPanel } from "@/components/invoices/RecurringInvoicesPanel";
 import { KlippekortHuller } from "@/components/klippekort/KlippekortHuller";
@@ -67,12 +68,20 @@ import {
 } from "@/hooks/useTimeListSummary";
 import { toIntlLocale } from "@/i18n/format-locale";
 import { useActiveOrganization, useSession } from "@/lib/auth-client";
-import { formatCurrency, formatTime, toLocalDateStr } from "@/lib/format";
+import {
+  formatCurrency,
+  formatEntryDuration,
+  formatHours,
+  toLocalDateStr,
+} from "@/lib/format";
 import { isModuleDisabledError } from "@/lib/modules/forbidden-error";
+import { lineMoney } from "@/lib/money";
+import { PORTAL_LINK_DEFAULT_DAYS } from "@/lib/portal/link-expiry";
 import { sumUsablePrepaidHours } from "@/lib/prepaid/usable-balance";
 import { toastError } from "@/lib/trpc/error-toast";
 import type { RouterOutputs } from "@/lib/trpc/routers";
 import { trpc } from "@/providers/trpc-provider";
+import { requestTimerStart } from "@/stores/pausedStartStore";
 import { useTimerStore } from "@/stores/timerStore";
 import { ApprovalsTab } from "./_components/ApprovalsTab";
 import { ClientPeriodHours } from "./_components/ClientPeriodHours";
@@ -86,6 +95,18 @@ type TabType =
   | "prepaid"
   | "portal"
   | "history";
+
+/** Nudgen over fanerne og tallene i oversigten. */
+const FIRST_LOAD_QUERIES = [
+  "clients.getPeriodHours",
+  "invoices.list",
+  "invoices.nudgeCandidates",
+  "organization.getCurrent",
+  "prepaid.list",
+  "projects.getByClient",
+  "rolePermissions.getMyPermissions",
+  "time.list",
+];
 
 export default function ClientDetailPage({
   params,
@@ -242,6 +263,7 @@ export default function ClientDetailPage({
           <div className="flex gap-2">
             <Link
               href={`/dashboard/clients/${id}/edit`}
+              aria-label={t("detail.actions.edit")}
               className="inline-flex items-center gap-2 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 px-3 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 transition-colors hover:bg-gray-50 dark:hover:bg-gray-800"
             >
               <Edit className="h-4 w-4" />
@@ -254,6 +276,7 @@ export default function ClientDetailPage({
                 type="button"
                 onClick={handleArchive}
                 disabled={archiveMutation.isPending}
+                aria-label={t("detail.actions.archive")}
                 className="inline-flex items-center gap-2 rounded-lg border border-red-300 dark:border-red-800 bg-white dark:bg-transparent px-3 py-2 text-sm font-medium text-red-600 dark:text-red-400 transition-colors hover:bg-red-50 dark:hover:bg-red-900/20 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 <Archive className="h-4 w-4" />
@@ -276,11 +299,14 @@ export default function ClientDetailPage({
                 projects?.filter((p) => p.status === "active") ?? [];
               const autoProjectId =
                 activeProjects.length === 1 ? activeProjects[0].id : null;
-              useTimerStore.getState().startTimer({
-                clientId: id,
-                projectId: autoProjectId,
-              });
-              toast.success(t("detail.actions.timerStarted"));
+              requestTimerStart(
+                () =>
+                  useTimerStore.getState().startTimer({
+                    clientId: id,
+                    projectId: autoProjectId,
+                  }),
+                () => toast.success(t("detail.actions.timerStarted")),
+              );
             }}
             className="inline-flex items-center gap-2 rounded-lg bg-tt-gran px-4 py-2 text-sm font-medium text-tt-paa-gran transition-colors hover:bg-tt-gran-moerk"
           >
@@ -324,89 +350,92 @@ export default function ClientDetailPage({
         </div>
       </div>
 
-      <ClientNudges clientId={id} />
-      {canInvoiceNow && (
-        <InvoiceNowDialog
-          clientId={id}
-          clientName={client.name}
-          isOpen={invoiceNowOpen}
-          onClose={() => setInvoiceNowOpen(false)}
-          origin="client_page"
-        />
-      )}
-
-      {/* Tabs */}
-      <div className="border-b border-gray-200 dark:border-gray-700">
-        <nav className="-mb-px flex gap-2 sm:gap-6 overflow-x-auto">
-          {tabs.map((tab) => {
-            const Icon = tab.icon;
-            const isActive = activeTab === tab.id;
-            return (
-              <button
-                type="button"
-                key={tab.id}
-                onClick={() => handleTabChange(tab.id)}
-                className={`flex items-center gap-1 sm:gap-2 border-b-2 px-1 py-3 sm:py-4 text-xs sm:text-sm font-medium transition-colors whitespace-nowrap ${
-                  isActive
-                    ? "border-brand-600 dark:border-brand-400 text-brand-600 dark:text-brand-400"
-                    : "border-transparent text-gray-600 dark:text-gray-400 hover:border-gray-300 dark:hover:border-gray-600 hover:text-gray-900 dark:hover:text-white"
-                }`}
-              >
-                <Icon className="h-4 w-4 sm:h-5 sm:w-5" />
-                <span className="hidden sm:inline">{tab.label}</span>
-              </button>
-            );
-          })}
-        </nav>
-      </div>
-
-      {/* Tab Content */}
-      <div className="min-h-[400px]">
-        {activeTab === "overview" && (
-          <OverviewTab
-            client={client}
-            clientId={id}
-            totalHours={totalHours}
-            totalRevenue={totalRevenue}
-            projectsCount={projects?.length || 0}
-            activePrepaid={activePrepaid}
-            totalPrepaidHours={totalPrepaidHours}
-            timeEntries={clientTimeEntries}
-            onNavigateToInvoicing={() => handleTabChange("invoicing")}
-          />
-        )}
-
-        {activeTab === "projects" && (
-          <ProjectsTab projects={projects || []} clientId={id} />
-        )}
-
-        {activeTab === "time" && (
-          <TimeEntriesTab
-            timeEntries={clientTimeEntries}
-            projects={projects || []}
-            clientId={id}
-          />
-        )}
-
-        {activeTab === "invoicing" && (
-          <InvoicingTab
+      <FirstLoadHold queries={FIRST_LOAD_QUERIES} className="space-y-4">
+        <ClientNudges clientId={id} />
+        {canInvoiceNow && (
+          <InvoiceNowDialog
             clientId={id}
             clientName={client.name}
-            clientEmail={client.email}
-            timeEntries={clientTimeEntries}
+            isOpen={invoiceNowOpen}
+            onClose={() => setInvoiceNowOpen(false)}
+            origin="client_page"
           />
         )}
 
-        {activeTab === "prepaid" && (
-          <PrepaidTab packages={prepaidPackages || []} clientId={id} />
-        )}
+        {/* Tabs */}
+        <div className="border-b border-gray-200 dark:border-gray-700">
+          <nav className="-mb-px flex gap-4 sm:gap-6 overflow-x-auto">
+            {tabs.map((tab) => {
+              const Icon = tab.icon;
+              const isActive = activeTab === tab.id;
+              return (
+                <button
+                  type="button"
+                  key={tab.id}
+                  onClick={() => handleTabChange(tab.id)}
+                  aria-current={isActive ? "true" : undefined}
+                  className={`flex items-center gap-1 sm:gap-2 border-b-2 px-1 py-3 sm:py-4 text-sm font-medium transition-colors whitespace-nowrap ${
+                    isActive
+                      ? "border-brand-600 dark:border-brand-400 text-brand-600 dark:text-brand-400"
+                      : "border-transparent text-gray-600 dark:text-gray-400 hover:border-gray-300 dark:hover:border-gray-600 hover:text-gray-900 dark:hover:text-white"
+                  }`}
+                >
+                  <Icon className="h-4 w-4 sm:h-5 sm:w-5" aria-hidden="true" />
+                  {tab.label}
+                </button>
+              );
+            })}
+          </nav>
+        </div>
 
-        {activeTab === "approvals" && <ApprovalsTab clientId={id} />}
+        {/* Tab Content */}
+        <div className="min-h-[400px]">
+          {activeTab === "overview" && (
+            <OverviewTab
+              client={client}
+              clientId={id}
+              totalHours={totalHours}
+              totalRevenue={totalRevenue}
+              projectsCount={projects?.length || 0}
+              activePrepaid={activePrepaid}
+              totalPrepaidHours={totalPrepaidHours}
+              timeEntries={clientTimeEntries}
+              onNavigateToInvoicing={() => handleTabChange("invoicing")}
+            />
+          )}
 
-        {activeTab === "portal" && <PortalTab clientId={id} />}
+          {activeTab === "projects" && (
+            <ProjectsTab projects={projects || []} clientId={id} />
+          )}
 
-        {activeTab === "history" && <HistoryTab clientId={id} />}
-      </div>
+          {activeTab === "time" && (
+            <TimeEntriesTab
+              timeEntries={clientTimeEntries}
+              projects={projects || []}
+              clientId={id}
+            />
+          )}
+
+          {activeTab === "invoicing" && (
+            <InvoicingTab
+              clientId={id}
+              clientName={client.name}
+              clientEmail={client.email}
+              timeEntries={clientTimeEntries}
+            />
+          )}
+
+          {activeTab === "prepaid" && (
+            <PrepaidTab packages={prepaidPackages || []} clientId={id} />
+          )}
+
+          {activeTab === "approvals" && <ApprovalsTab clientId={id} />}
+
+          {activeTab === "portal" && <PortalTab clientId={id} />}
+
+          {activeTab === "history" && <HistoryTab clientId={id} />}
+        </div>
+      </FirstLoadHold>
 
       {/* Team access section — only rendered for org admin/owner */}
       <TeamAccessSection clientId={id} />
@@ -502,7 +531,7 @@ function OverviewTab({
                 </div>
                 <div>
                   <p className="text-xl font-bold text-gray-900 dark:text-white">
-                    {formatTime(totalHours)}
+                    {formatHours(totalHours)}
                   </p>
                   <p className="text-xs text-gray-600 dark:text-gray-400">
                     {t("detail.overview.hoursTotal")}
@@ -534,7 +563,7 @@ function OverviewTab({
                 </div>
                 <div>
                   <p className="text-xl font-bold text-gray-900 dark:text-white">
-                    {formatTime(totalPrepaidHours)}
+                    {formatHours(totalPrepaidHours)}
                   </p>
                   <p className="text-xs text-gray-600 dark:text-gray-400">
                     {t("detail.overview.prepaidHours")}
@@ -856,7 +885,7 @@ function ProjectsTab({
                     <p className="font-medium text-gray-900 dark:text-white">
                       {project.name}
                     </p>
-                    <p className="text-xs text-gray-500 dark:text-gray-500 capitalize">
+                    <p className="text-xs text-tt-graa capitalize">
                       {t.has(`detail.projectStatus.${project.status}`)
                         ? t(`detail.projectStatus.${project.status}`)
                         : project.status}
@@ -903,7 +932,7 @@ function ProjectsTab({
                     <p className="font-medium text-gray-900 dark:text-white">
                       {project.name}
                     </p>
-                    <p className="text-xs text-gray-500 dark:text-gray-500 capitalize">
+                    <p className="text-xs text-tt-graa capitalize">
                       {t.has(`detail.projectStatus.${project.status}`)
                         ? t(`detail.projectStatus.${project.status}`)
                         : project.status}
@@ -1162,7 +1191,7 @@ function TimeEntriesTab({
               })
             }
             disabled={bulkMarkBilledMutation.isPending}
-            className="inline-flex items-center gap-1.5 rounded-md bg-green-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-green-700 disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 rounded-md bg-tt-gran px-3 py-1.5 text-xs font-medium text-tt-paa-gran hover:bg-tt-gran-moerk disabled:opacity-50"
           >
             <Check className="h-3.5 w-3.5" />
             {t("detail.timeTab.markBilled")}
@@ -1266,7 +1295,7 @@ function TimeEntriesTab({
                 {new Date(entry.date).toLocaleDateString(toIntlLocale(locale))}
               </span>
               <span className="font-semibold text-gray-900 dark:text-white">
-                {formatTime(entry.hours)}
+                {formatEntryDuration(entry.hours)}
               </span>
             </div>
             {/* Action buttons */}
@@ -1366,7 +1395,7 @@ function TimeEntriesTab({
                   {entry.project?.name || "-"}
                 </td>
                 <td className="whitespace-nowrap px-6 py-4 text-right text-sm font-medium text-gray-900 dark:text-white">
-                  {formatTime(entry.hours)}
+                  {formatEntryDuration(entry.hours)}
                 </td>
                 <td className="whitespace-nowrap px-6 py-4 text-right text-sm">
                   {getTypeBadge(entry)}
@@ -1581,7 +1610,7 @@ function PrepaidTab({
                       {pkg.name}
                     </p>
                     <div className="flex items-center gap-1.5">
-                      <p className="text-xs text-gray-500 dark:text-gray-500">
+                      <p className="text-xs text-tt-graa">
                         {pkg.isActive
                           ? t("detail.prepaidTab.active")
                           : t("detail.prepaidTab.inactive")}
@@ -1628,6 +1657,44 @@ function PrepaidTab({
   );
 }
 
+function PortalLinkExpirySelect({
+  id,
+  value,
+  onChange,
+}: {
+  id: string;
+  value: number | null;
+  onChange: (days: number | null) => void;
+}) {
+  const t = useTranslations("clients");
+  return (
+    <>
+      <label
+        htmlFor={id}
+        className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2"
+      >
+        {t("detail.portalTab.expiry")}
+      </label>
+      <select
+        id={id}
+        value={value ?? ""}
+        onChange={(e) =>
+          onChange(e.target.value ? Number.parseInt(e.target.value, 10) : null)
+        }
+        className="w-full rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 px-3 py-1.5 text-sm text-gray-900 dark:text-white focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500/20"
+      >
+        {[7, 30, 90, PORTAL_LINK_DEFAULT_DAYS].map((days) => (
+          <option key={days} value={days}>
+            {t("detail.portalTab.expiryDays", { count: days })}
+          </option>
+        ))}
+        <option value="365">{t("detail.portalTab.expiryYear")}</option>
+        <option value="">{t("detail.portalTab.expiryNever")}</option>
+      </select>
+    </>
+  );
+}
+
 // Portal Tab Component
 function PortalTab({ clientId }: { clientId: string }) {
   const fid = useId();
@@ -1638,8 +1705,8 @@ function PortalTab({ clientId }: { clientId: string }) {
   const [newPassword, setNewPassword] = useState("");
   const [newEmail, setNewEmail] = useState("");
   const [accessType, setAccessType] = useState<"token" | "account">("token");
-  const [expiresInDays, setExpiresInDays] = useState<number | undefined>(
-    undefined,
+  const [expiresInDays, setExpiresInDays] = useState<number | null>(
+    PORTAL_LINK_DEFAULT_DAYS,
   );
   const [copiedUrl, setCopiedUrl] = useState(false);
   const [showDeletePortalConfirm, setShowDeletePortalConfirm] = useState(false);
@@ -1855,34 +1922,11 @@ function PortalTab({ clientId }: { clientId: string }) {
           {/* Token options */}
           {accessType === "token" && (
             <div className="mb-6">
-              <label
-                htmlFor={`${fid}-f1`}
-                className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2"
-              >
-                {t("detail.portalTab.expiry")}
-              </label>
-              <select
+              <PortalLinkExpirySelect
                 id={`${fid}-f1`}
-                value={expiresInDays || ""}
-                onChange={(e) =>
-                  setExpiresInDays(
-                    e.target.value ? parseInt(e.target.value, 10) : undefined,
-                  )
-                }
-                className="w-full rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 px-3 py-1.5 text-sm text-gray-900 dark:text-white focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500/20"
-              >
-                <option value="">{t("detail.portalTab.expiryNever")}</option>
-                <option value="7">
-                  {t("detail.portalTab.expiryDays", { count: 7 })}
-                </option>
-                <option value="30">
-                  {t("detail.portalTab.expiryDays", { count: 30 })}
-                </option>
-                <option value="90">
-                  {t("detail.portalTab.expiryDays", { count: 90 })}
-                </option>
-                <option value="365">{t("detail.portalTab.expiryYear")}</option>
-              </select>
+                value={expiresInDays}
+                onChange={setExpiresInDays}
+              />
             </div>
           )}
 
@@ -1929,7 +1973,7 @@ function PortalTab({ clientId }: { clientId: string }) {
                         ? t("detail.portalTab.hidePassword")
                         : t("detail.portalTab.showPassword")
                     }
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-tt-graa hover:text-gray-600"
                   >
                     {showPassword ? (
                       <EyeOff className="h-4 w-4" />
@@ -1967,6 +2011,10 @@ function PortalTab({ clientId }: { clientId: string }) {
       </div>
     );
   }
+
+  const portalLinkExpired =
+    !!portalAccess.tokenExpiresAt &&
+    new Date(portalAccess.tokenExpiresAt) < new Date();
 
   // Access exists - show management UI
   return (
@@ -2011,14 +2059,18 @@ function PortalTab({ clientId }: { clientId: string }) {
           <div className="flex items-center gap-2">
             <span
               className={`inline-flex items-center rounded-full px-3 py-1 text-xs font-medium ${
-                portalAccess.isActive
-                  ? "bg-green-100 dark:bg-green-900/30 text-green-800 dark:text-green-400"
-                  : "bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-400"
+                !portalAccess.isActive
+                  ? "bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-400"
+                  : portalLinkExpired
+                    ? "bg-amber-100 dark:bg-amber-900/30 text-amber-700 dark:text-amber-400"
+                    : "bg-green-100 dark:bg-green-900/30 text-green-800 dark:text-green-400"
               }`}
             >
-              {portalAccess.isActive
-                ? t("detail.portalTab.statusActive")
-                : t("detail.portalTab.statusInactive")}
+              {!portalAccess.isActive
+                ? t("detail.portalTab.statusInactive")
+                : portalLinkExpired
+                  ? t("detail.portalTab.statusExpired")
+                  : t("detail.portalTab.statusActive")}
             </span>
           </div>
         </div>
@@ -2062,13 +2114,28 @@ function PortalTab({ clientId }: { clientId: string }) {
             </div>
             {portalAccess.tokenExpiresAt && (
               <p className="mt-2 text-xs text-gray-500">
-                {t("detail.portalTab.expires", {
-                  date: new Date(
-                    portalAccess.tokenExpiresAt,
-                  ).toLocaleDateString(toIntlLocale(locale)),
-                })}
+                {t(
+                  portalLinkExpired
+                    ? "detail.portalTab.expired"
+                    : "detail.portalTab.expires",
+                  {
+                    date: new Date(
+                      portalAccess.tokenExpiresAt,
+                    ).toLocaleDateString(toIntlLocale(locale)),
+                  },
+                )}
               </p>
             )}
+          </div>
+        )}
+
+        {portalAccess.accessType === "token" && portalAccess.isActive && (
+          <div className="mb-4 max-w-xs">
+            <PortalLinkExpirySelect
+              id={`${fid}-f5`}
+              value={expiresInDays}
+              onChange={setExpiresInDays}
+            />
           </div>
         )}
 
@@ -2078,7 +2145,10 @@ function PortalTab({ clientId }: { clientId: string }) {
             <button
               type="button"
               onClick={() =>
-                regenerateTokenMutation.mutate({ accessId: portalAccess.id })
+                regenerateTokenMutation.mutate({
+                  accessId: portalAccess.id,
+                  expiresInDays,
+                })
               }
               disabled={regenerateTokenMutation.isPending}
               className="inline-flex items-center gap-2 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 px-3 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800"
@@ -2097,7 +2167,7 @@ function PortalTab({ clientId }: { clientId: string }) {
                 deactivateMutation.mutate({ accessId: portalAccess.id })
               }
               disabled={deactivateMutation.isPending}
-              className="inline-flex items-center gap-2 rounded-lg border border-orange-300 dark:border-orange-800 bg-white dark:bg-transparent px-3 py-2 text-sm font-medium text-orange-600 dark:text-orange-400 hover:bg-orange-50 dark:hover:bg-orange-900/20"
+              className="inline-flex items-center gap-2 rounded-lg border border-orange-300 dark:border-orange-800 bg-white dark:bg-transparent px-3 py-2 text-sm font-medium text-orange-700 dark:text-orange-400 hover:bg-orange-50 dark:hover:bg-orange-900/20"
             >
               <Shield className="h-4 w-4" />
               {t("detail.portalTab.deactivate")}
@@ -2109,7 +2179,7 @@ function PortalTab({ clientId }: { clientId: string }) {
                 reactivateMutation.mutate({ accessId: portalAccess.id })
               }
               disabled={reactivateMutation.isPending}
-              className="inline-flex items-center gap-2 rounded-lg border border-green-300 dark:border-green-800 bg-white dark:bg-transparent px-3 py-2 text-sm font-medium text-green-600 dark:text-green-400 hover:bg-green-50 dark:hover:bg-green-900/20"
+              className="inline-flex items-center gap-2 rounded-lg border border-green-300 dark:border-green-800 bg-white dark:bg-transparent px-3 py-2 text-sm font-medium text-green-700 dark:text-green-400 hover:bg-green-50 dark:hover:bg-green-900/20"
             >
               <Check className="h-4 w-4" />
               {t("detail.portalTab.activate")}
@@ -2327,7 +2397,7 @@ function InvoicingTab({
     const totalValue = selectedEntries.reduce((sum, e) => {
       const hours = parseFloat(e.hours || "0");
       const rate = parseFloat(e.billableRate || "0");
-      return sum + hours * rate;
+      return sum + lineMoney(hours, rate);
     }, 0);
 
     return {
@@ -2460,13 +2530,16 @@ function HistoryTab({ clientId }: { clientId: string }) {
         date: new Date(entry.date),
         title: entry.description || t("detail.history.timeEntry"),
         description: entryProject?.name || t("detail.history.noProject"),
-        value: entry.isBillable && !entry.isPrepaid ? hours * rate : undefined,
+        value:
+          entry.isBillable && !entry.isPrepaid
+            ? lineMoney(hours, rate)
+            : undefined,
         icon: Clock,
         iconBg: entry.isPrepaid
           ? "bg-orange-100 dark:bg-orange-900/30"
           : "bg-brand-100 dark:bg-tt-gran-lys",
         iconColor: entry.isPrepaid
-          ? "text-orange-600 dark:text-orange-400"
+          ? "text-orange-700 dark:text-orange-400"
           : "text-brand-600 dark:text-brand-400",
       });
     }
@@ -2523,7 +2596,7 @@ function HistoryTab({ clientId }: { clientId: string }) {
           value: parseFloat(invoice.amount || "0"),
           icon: Check,
           iconBg: "bg-green-100 dark:bg-green-900/30",
-          iconColor: "text-green-600 dark:text-green-400",
+          iconColor: "text-green-700 dark:text-green-400",
         });
       }
     }
@@ -2541,7 +2614,7 @@ function HistoryTab({ clientId }: { clientId: string }) {
             t("detail.history.rateFrom", { rate: change.oldRate || 0 }),
           icon: Banknote,
           iconBg: "bg-amber-100 dark:bg-amber-900/30",
-          iconColor: "text-amber-600 dark:text-amber-400",
+          iconColor: "text-amber-700 dark:text-amber-400",
         });
       }
     }
@@ -2810,7 +2883,7 @@ function TeamAccessSection({ clientId }: { clientId: string }) {
                     </td>
                     <td className="py-3">
                       {isPrivileged ? (
-                        <div className="flex items-center gap-1.5 text-sm text-gray-400 dark:text-gray-500">
+                        <div className="flex items-center gap-1.5 text-sm text-tt-graa">
                           <Lock className="h-3.5 w-3.5" />
                           <span>{t("detail.teamAccess.fullAccess")}</span>
                         </div>

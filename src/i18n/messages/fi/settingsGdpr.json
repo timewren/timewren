@@ -34,10 +34,7 @@
   "countPrepaid": "Tuntipaketit",
   "deletionTitle": "Tietojen poistaminen",
   "deletionText": "Voit poistaa tilisi ja kaikki siihen liittyvät tiedot kohdasta <link>Asetukset</link>, osiosta \"Vaaravyöhyke\".",
-  "retentionNote": "<b>Huomio:</b> Tanskan kirjanpitolain (Bogføringsloven) mukaan tietyt kirjanpitoon liittyvät tiedot (laskut ja niihin liittyvät tuntikirjaukset) on säilytettävä vähintään 5 vuotta. Nämä tiedot anonymisoidaan tilin poistamisen jälkeen.",
   "deletionHow": "Kun tili poistetaan, tietoja käsitellään seuraavasti:",
   "deletionProfile": "Profiili ja kirjautumistiedot poistetaan heti",
-  "deletionClients": "Asiakkaat, projektit ja tehtävät poistetaan 30 päivän kuluessa",
-  "deletionInvoices": "Laskut ja niihin liittyvät tuntikirjaukset anonymisoidaan ja säilytetään 5 vuotta",
   "policyLink": "Lue koko GDPR-käytäntömme →"
 }

@@ -1,0 +1,111 @@
+{
+  "title": "Desktop App",
+  "subtitle": "Licenses, devices, trials, waitlist and analytics for the desktop app",
+  "tabs": {
+    "licenses": "Licenses",
+    "devices": "Devices",
+    "trials": "Trials",
+    "waitlist": "Waitlist",
+    "analytics": "Analytics"
+  },
+  "stats": {
+    "activeLicenses": "Active licenses",
+    "devices": "Registered devices",
+    "activeTrials": "Active trials",
+    "waitlist": "Waitlist",
+    "events7Days": "Events (7 days)",
+    "lifetimeRevenue": "Revenue (lifetime)",
+    "amount": "DKK {amount}",
+    "refunds": "Refunds"
+  },
+  "tier": "Tier",
+  "tiers": {
+    "lifetime": "Lifetime",
+    "solo": "Solo",
+    "team": "Team"
+  },
+  "status": {
+    "active": "Active",
+    "inactive": "Inactive",
+    "expired": "Expired"
+  },
+  "create": {
+    "title": "Create new license",
+    "created": "License created: {key}",
+    "email": "Email (optional)",
+    "emailPlaceholder": "user@example.com",
+    "emailHint": "If the user exists, the license is linked automatically",
+    "maxDevices": "Max devices (optional)",
+    "maxDevicesPlaceholder": "Default: 3 (lifetime), 2 (solo), 10 (team)",
+    "note": "Note (optional)",
+    "notePlaceholder": "Internal note...",
+    "submit": "Create license",
+    "cancel": "Cancel"
+  },
+  "licenses": {
+    "deactivated": "License deactivated",
+    "reactivated": "License reactivated",
+    "refunded": "License refunded and deactivated",
+    "searchPlaceholder": "Search by key or note...",
+    "allTiers": "All tiers",
+    "allStatuses": "All statuses",
+    "create": "Create license",
+    "copied": "Copied",
+    "copy": "Copy",
+    "unassigned": "Unassigned",
+    "refundConfirm": "Refund the payment in Stripe and deactivate the license?",
+    "refund": "Refund",
+    "deactivate": "Deactivate",
+    "reactivate": "Reactivate",
+    "empty": "No licenses found"
+  },
+  "columns": {
+    "key": "Key",
+    "user": "User",
+    "devices": "Devices",
+    "status": "Status",
+    "created": "Created",
+    "actions": "Actions",
+    "device": "Device",
+    "machineId": "Machine ID",
+    "os": "OS",
+    "lastSynced": "Last synced",
+    "startDate": "Start date",
+    "daysLeft": "Days left",
+    "email": "Email",
+    "signedUp": "Signed up",
+    "event": "Event",
+    "platform": "Platform",
+    "version": "Version",
+    "time": "Time"
+  },
+  "devices": {
+    "removed": "Device removed",
+    "unknown": "Unknown device",
+    "never": "Never",
+    "remove": "Remove device",
+    "empty": "No devices registered"
+  },
+  "trials": {
+    "all": "All trials",
+    "active": "Active",
+    "expired": "Expired",
+    "empty": "No trials found"
+  },
+  "waitlist": {
+    "exported": "CSV exported",
+    "total": "{count} signed up in total",
+    "export": "Export CSV",
+    "empty": "Nobody on the waitlist"
+  },
+  "analytics": {
+    "lastDays": "Last {days} days",
+    "eventsInPeriod": "{count, plural, one {{count} event in the period} other {{count} events in the period}}",
+    "popular": "Popular events",
+    "noEvents": "No events yet",
+    "platforms": "Platforms",
+    "unknownPlatform": "Unknown",
+    "noData": "No data yet",
+    "recent": "Recent events"
+  }
+}

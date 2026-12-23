@@ -24,22 +24,30 @@ import {
 import { toast } from "sonner";
 import { useActivityPicker } from "@/components/activity-types/ActivityTypeSelect";
 import { TimerActivitySelect } from "@/components/activity-types/TimerActivitySelect";
-import { useBrand } from "@/components/BrandContext";
+import { PageTitle } from "@/components/PageTitle";
+import { TimerBalanceChip } from "@/components/timer/TimerBalanceChip";
 import { ConfirmDialog } from "@/components/ui";
 import { useModules } from "@/hooks/useModules";
+import { useProjectListSummary } from "@/hooks/useProjectListSummary";
 import { useTimerShortcuts } from "@/hooks/useTimerShortcuts";
 import { useTimerSync } from "@/hooks/useTimerSync";
 import { toIntlLocale } from "@/i18n/format-locale";
-import { toLocalDateStr } from "@/lib/format";
+import { formatDecimalHours, toLocalDateStr } from "@/lib/format";
 import { showPrepaidDeductionToast } from "@/lib/prepaidToast";
 import { buildContinuedEntryPatch } from "@/lib/timer/continue-entry";
 import { stoppedTimerStart } from "@/lib/timer/entry-span";
+import { durationUntil, isLongSession } from "@/lib/timer/long-session";
 import {
   createLongTimerReminder,
   longTimerKey,
 } from "@/lib/timer/long-timer-reminder";
 import { timerSaveKeys } from "@/lib/timer/save-key";
-import { isStillStopTarget, type StopTarget } from "@/lib/timer/web-session";
+import {
+  isStillStopTarget,
+  lostClaimVersionFor,
+  type StopTarget,
+  setLostStopClaim,
+} from "@/lib/timer/web-session";
 import { VT_POP } from "@/lib/view-transitions";
 import { trpc } from "@/providers/trpc-provider";
 import { useActivityPreferencesStore } from "@/stores/activityPreferencesStore";
@@ -47,7 +55,16 @@ import {
   enqueueOfflineStop,
   shouldQueueTimerWrites,
 } from "@/stores/offlineQueueStore";
-import { isGenuinePause, useTimerStore } from "@/stores/timerStore";
+import {
+  type PendingStart,
+  requestTimerStart,
+  usePausedStartStore,
+} from "@/stores/pausedStartStore";
+import {
+  isGenuinePause,
+  timerPausedAt,
+  useTimerStore,
+} from "@/stores/timerStore";
 import {
   AddTimeModal,
   ClientProjectSelectModal,
@@ -59,6 +76,7 @@ import {
   SaveTimeEntryModal,
 } from "./timer";
 import type { RecentEntrySelection } from "./timer/DescriptionAutocomplete";
+import { PausedStartDialog } from "./timer/PausedStartDialog";
 
 // Timer milestone thresholds (in seconds)
 const MILESTONES = [
@@ -77,10 +95,52 @@ const MILESTONES = [
 function offlineStopMeta(): {
   sessionStartTime: number | null;
   startTime: number | null;
+  lostClaimVersion?: number;
 } | null {
   if (!shouldQueueTimerWrites()) return null;
-  const { sessionStartTime, startTime } = useTimerStore.getState();
-  return { sessionStartTime, startTime };
+  const { sessionId, sessionStartTime, startTime } = useTimerStore.getState();
+  return {
+    sessionStartTime,
+    startTime,
+    // Et tidligere claim uden svar kan stadig være landet.
+    lostClaimVersion: lostClaimVersionFor(sessionId),
+  };
+}
+
+interface StopShortcutDetail {
+  /** "Stop timeren kl. …" fra idle-dialogen sender sluttidspunktet med */
+  endTime?: number;
+  /** When the current run started, before the idle dialog cut the time */
+  runStart?: number | null;
+  /** Picked in the timer widget, but not yet on the timer */
+  clientId?: string;
+}
+
+/**
+ * What the save dialog starts from. `timer` is the state before the stop
+ * paused it. A timer that was already paused ended at its pause; the hours
+ * since then are not work and must not be cut from it again.
+ */
+function stoppedSession(
+  timer: ReturnType<typeof useTimerStore.getState>,
+  duration: number,
+  endOverride?: number,
+) {
+  const pausedAt = timerPausedAt(timer);
+  const endTime = new Date(pausedAt ?? endOverride ?? Date.now());
+  return {
+    duration,
+    // Sessionens første start, men aldrig senere end slut − sporet tid:
+    // tid lagt til og en start sat til seneste genoptagelse må ikke give en
+    // post med flere timer end tidsrummet (lib/timer/entry-span.ts)
+    startTime: stoppedTimerStart(
+      timer.sessionStartTime ? new Date(timer.sessionStartTime) : endTime,
+      endTime,
+      duration,
+    ),
+    endTime,
+    endKnown: timer.isRunning || !!endOverride || pausedAt !== null,
+  };
 }
 
 /**
@@ -88,10 +148,11 @@ function offlineStopMeta(): {
  * åben, mens afstemningen adopterer en anden session; posten, confirm og
  * offline-køen skal stadig bære den stoppede sessions id.
  */
-function currentStopTarget(): StopSnapshot {
+function currentStopTarget(stopId: string | null): StopSnapshot {
   const {
+    isRunning,
     sessionId,
-    sessionStartTime,
+    timerKey,
     projectId,
     clientId,
     taskId,
@@ -101,8 +162,10 @@ function currentStopTarget(): StopSnapshot {
     resumeEntryId,
   } = useTimerStore.getState();
   return {
+    wasRunning: isRunning,
     sessionId,
-    sessionStartTime,
+    timerKey,
+    stopId,
     projectId,
     clientId,
     taskId,
@@ -118,6 +181,8 @@ function currentStopTarget(): StopSnapshot {
  * valg af projekt og kunde.
  */
 type StopSnapshot = StopTarget & {
+  /** False if the timer was already paused before the stop */
+  wasRunning: boolean;
   projectId: string | null;
   clientId: string | null;
   taskId: string | null;
@@ -133,18 +198,25 @@ function stopTargetMoved(target: StopTarget | null): boolean {
   return !!target && !isStillStopTarget(target, live, live.sessionId);
 }
 
+/**
+ * The save dialog was closed without saving: the timer goes back to what it
+ * was before the stop. A paused timer stays paused, so its end stays known.
+ */
+function resumeAfterCancelledStop(target: StopSnapshot | null) {
+  if (target?.wasRunning === false) return;
+  useTimerStore.getState().resumeTimer();
+}
+
 /** Nulstil fanens timer, men kun hvis den stadig er den stoppede session. */
 function resetIfStillStopTarget(target: StopTarget | null) {
   const store = useTimerStore.getState();
-  // Uden id afgør starten alene: et id lært imens er samme sessions.
+  // Uden id afgør fanens nøgle alene: et id lært imens er samme sessions.
   if (!target || isStillStopTarget(target, store, store.sessionId)) {
     store.resetTimer();
   }
 }
 
 export function TimeTrackingBar() {
-  // Hostens brand (TimeWren på timewren.com), ikke build-brandet.
-  const brand = useBrand();
   const t = useTranslations("timer");
   const tc = useTranslations("common");
   const locale = useLocale();
@@ -207,6 +279,10 @@ export function TimeTrackingBar() {
     duration: number;
     startTime: Date;
     endTime: Date;
+    /** False when the timer was paused at an unknown time */
+    endKnown: boolean;
+    /** As the timer was stopped, once the end time has been corrected */
+    stopped?: { duration: number; startTime: Date; endTime: Date };
   } | null>(null);
 
   // Track milestones that have been shown
@@ -245,7 +321,7 @@ export function TimeTrackingBar() {
   const { data: clients } = trpc.clients.list.useQuery(undefined, {
     enabled: !modulesPlaceholder && isModuleEnabled("clients"),
   });
-  const { data: allProjects } = trpc.projects.list.useQuery(undefined, {
+  const { data: allProjects } = useProjectListSummary({
     enabled: !modulesPlaceholder && isModuleEnabled("projects"),
   });
   const { data: recentTasks } = trpc.time.getRecent.useQuery({ limit: 10 });
@@ -411,19 +487,6 @@ export function TimeTrackingBar() {
   const displaySeconds =
     elapsedTime + Math.round((continuingEntryHours ?? 0) * 3600);
 
-  // Update document title with timer when running
-  useEffect(() => {
-    if (isRunning) {
-      document.title = `${formatTime(displaySeconds)} - ${brand.name}`;
-    } else {
-      document.title = t("bar.documentTitle", { brand: brand.name });
-    }
-
-    return () => {
-      document.title = t("bar.documentTitle", { brand: brand.name });
-    };
-  }, [isRunning, displaySeconds, formatTime, t, brand.name]);
-
   // Lukkes fanen mens gem-dialogen står åben, ville stop-claimet blive
   // hængende i "stopping": extensionen viser timeren som stoppet med det
   // samme, og oprydnings-cron'en parker den som pauset fem minutter efter.
@@ -441,7 +504,48 @@ export function TimeTrackingBar() {
   const offlineStopRef = useRef<{
     sessionStartTime: number | null;
     startTime: number | null;
+    /** Online-claimet fik intet svar og kan være landet (web-session.ts). */
+    lostClaimVersion?: number;
   } | null>(null);
+  /**
+   * Gør klar til stop: claim sessionen, eller fang den til offline-køen.
+   * Giver claimets stop-id (#1340), som mangler, når stoppet går via køen.
+   * Null, når stoppet ikke kan gennemføres; brugeren har så fået årsagen.
+   */
+  const prepareStop = async (stop?: {
+    endTime?: number;
+    runStart?: number | null;
+  }): Promise<{ stopId: string | null } | null> => {
+    offlineStopRef.current = offlineStopMeta();
+    if (offlineStopRef.current) return { stopId: null };
+    // Claim timer atomically BEFORE pausing to prevent race conditions
+    const claimed = await timerSync.claimTimerForStop(stop);
+    const st = useTimerStore.getState();
+    if (claimed === "network" && (st.continuingEntryId || st.resumeEntryId)) {
+      toast.error(t("bar.stopOfflineExisting"));
+      return null;
+    }
+    if (!claimed || claimed === "failed") {
+      toast.error(t(claimed ? "bar.stopRejected" : "bar.stoppedElsewhere"));
+      // Refresh state from server
+      void timerSync.checkAndRecoverFromServer();
+      return null;
+    }
+    if (claimed === "unsynced" || claimed === "network") {
+      // Starten nåede aldrig serveren (review P2-2), eller claimet fik intet
+      // svar: gem via offline-stoppet
+      offlineStopRef.current = {
+        sessionStartTime: st.sessionStartTime,
+        startTime: st.startTime,
+        lostClaimVersion:
+          claimed === "network" ? lostClaimVersionFor(st.sessionId) : undefined,
+      };
+      return { stopId: null };
+    }
+    return { stopId: claimed.stopId };
+  };
+  const prepareStopRef = useRef(prepareStop);
+  prepareStopRef.current = prepareStop;
   useEffect(() => {
     if (!showSaveModal) return;
     const handlePageHide = () => {
@@ -451,14 +555,14 @@ export function TimeTrackingBar() {
     };
     // Kommer siden tilbage fra bfcache (tilbage-knappen) står dialogen der
     // stadig, men claimet er frigivet — et gem nu ville oprette posteringen
-    // uden at kunne rydde serverens timer (dobbelt tid). Luk dialogen og lad
-    // timeren køre videre; brugeren stopper den igen.
+    // uden at kunne rydde serverens timer (dobbelt tid). Luk dialogen og sæt
+    // timeren tilbage til før stoppet; brugeren stopper den igen.
     const handlePageShow = (e: PageTransitionEvent) => {
       if (!e.persisted) return;
       setShowSaveModal(false);
       setPendingSaveData(null);
       if (stopTargetMoved(stopTargetRef.current)) return;
-      useTimerStore.getState().resumeTimer();
+      resumeAfterCancelledStop(stopTargetRef.current);
       timerSync.syncToServer();
     };
     window.addEventListener("pagehide", handlePageHide);
@@ -468,6 +572,14 @@ export function TimeTrackingBar() {
       window.removeEventListener("pageshow", handlePageShow);
     };
   }, [showSaveModal, timerSync.cancelStopOnUnload, timerSync.syncToServer]);
+
+  /** Send timer start notification (async, don't await). */
+  const notifyStarted = (startedProjectId: string | null, text: string) => {
+    sendTimerStartNotification.mutate({
+      projectName: allProjects?.find((p) => p.id === startedProjectId)?.name,
+      description: text || undefined,
+    });
+  };
 
   const handleStart = () => {
     // The buttons render from a deferred copy of the timer state (#1360), so
@@ -482,14 +594,10 @@ export function TimeTrackingBar() {
       resumeTimer();
       return;
     }
-    startTimer({ clientId, projectId, description });
-
-    // Send timer start notification (async, don't await)
-    const projectName = allProjects?.find((p) => p.id === projectId)?.name;
-    sendTimerStartNotification.mutate({
-      projectName,
-      description: description || undefined,
-    });
+    requestTimerStart(
+      () => startTimer({ clientId, projectId, description }),
+      () => notifyStarted(projectId, description),
+    );
   };
 
   const handleReset = async () => {
@@ -502,8 +610,14 @@ export function TimeTrackingBar() {
     const { sessionId, startOpId, legacyPauseVersion } =
       useTimerStore.getState();
     resetTimer();
-    // Clear server state to ensure all devices see the reset
-    await timerSync.clearServerState(sessionId, startOpId, legacyPauseVersion);
+    // Clear server state to ensure all devices see the reset. Offline sendes
+    // rydningen først, når nettet er tilbage; det må dialogen ikke vente på.
+    const clearing = timerSync.clearServerState(
+      sessionId,
+      startOpId,
+      legacyPauseVersion,
+    );
+    if (navigator.onLine !== false) await clearing;
     toast.info(t("bar.resetToast"));
     setShowResetConfirm(false);
   }, [timerSync, resetTimer, t]);
@@ -526,56 +640,99 @@ export function TimeTrackingBar() {
     );
   }, [clients]);
 
-  const handleStop = async () => {
+  /** Åbnede gem-dialogen, eller blev en eksempeltimer kasseret i stedet? */
+  const handleStop = async (): Promise<"dialog" | "discarded" | "failed"> => {
     if (isExample()) {
       await handleResetConfirm();
-      return;
+      return "discarded";
     }
     // Offline: intet claim nu — stoppet lægges i offline-køen ved gem og
     // claimes, når nettet er tilbage (#703).
-    offlineStopRef.current = offlineStopMeta();
-    if (!offlineStopRef.current) {
-      // Claim timer atomically BEFORE pausing to prevent race conditions
-      const claimed = await timerSync.claimTimerForStop();
-      if (!claimed) {
-        toast.error(t("bar.stoppedElsewhere"));
-        // Refresh state from server
-        timerSync.checkAndRecoverFromServer();
-        return;
-      }
-      if (claimed === "unsynced") {
-        // Starten nåede aldrig serveren (review P2-2): gem via offline-stoppet
-        const st = useTimerStore.getState();
-        offlineStopRef.current = {
-          sessionStartTime: st.sessionStartTime,
-          startTime: st.startTime,
-        };
-      }
-    }
+    const prepared = await prepareStop();
+    if (!prepared) return "failed";
 
     // Get the actual session start time from timer store before pausing
     const timerState = useTimerStore.getState();
-    const sessionStartTime = timerState.sessionStartTime;
-    stopTargetRef.current = currentStopTarget();
+    stopTargetRef.current = currentStopTarget(prepared.stopId);
     setStopDetails(stopTargetRef.current);
 
     // Pause timer and capture state for save modal
     pauseTimer();
-    const endTime = new Date();
-    setPendingSaveData({
-      duration: elapsedTime,
-      // Sessionens første start, men aldrig senere end slut − sporet tid:
-      // tid lagt til og en start sat til seneste genoptagelse må ikke give en
-      // post med flere timer end tidsrummet (lib/timer/entry-span.ts)
-      startTime: stoppedTimerStart(
-        sessionStartTime ? new Date(sessionStartTime) : endTime,
-        endTime,
-        elapsedTime,
-      ),
-      endTime,
-    });
+    setPendingSaveData(stoppedSession(timerState, timerState.elapsedTime));
     // Open save modal directly — project/client can be selected inside
     setShowSaveModal(true);
+    return "dialog";
+  };
+
+  // En ny timer ville erstatte pauset, ugemt tid (pausedStartStore): brugeren
+  // gemmer, fortsætter eller kasserer den først.
+  const pendingStart = usePausedStartStore((s) => s.pending);
+  const setPendingStart = usePausedStartStore((s) => s.setPending);
+  useEffect(() => {
+    usePausedStartStore.setState({ hasDialog: true });
+    return () =>
+      usePausedStartStore.setState({ hasDialog: false, pending: null });
+  }, []);
+  // Starten, der venter på, at gem-dialogen gemmer den pausede tid.
+  const startAfterSaveRef = useRef<PendingStart | null>(null);
+  const runStartAfterSave = () => {
+    const next = startAfterSaveRef.current;
+    startAfterSaveRef.current = null;
+    if (next) requestTimerStart(next.start, next.onStarted);
+  };
+
+  const handlePausedSave = async () => {
+    const next = pendingStart;
+    setPendingStart(null);
+    startAfterSaveRef.current = next;
+    const outcome = await handleStop();
+    if (outcome === "discarded") runStartAfterSave();
+    if (outcome === "failed") startAfterSaveRef.current = null;
+  };
+
+  const handlePausedContinue = () => {
+    setPendingStart(null);
+    resumeTimer();
+    toast.success(t("pausedStart.continued"));
+  };
+
+  const handlePausedDiscard = async () => {
+    const next = pendingStart;
+    setPendingStart(null);
+    const paused = useTimerStore.getState();
+    const refuse = () => {
+      toast.error(t("pausedStart.discardFailed"));
+      timerSync.checkAndRecoverFromServer();
+    };
+    // Uden net venter kaldet til serveren på forbindelsen i stedet for at
+    // fejle. En ældre pause kan kun ryddes dér, så intet må sendes senere,
+    // når brugeren har fået at vide, at tiden er bevaret.
+    const offline = navigator.onLine === false;
+    if (
+      offline &&
+      !paused.sessionId &&
+      !paused.startOpId &&
+      paused.legacyPauseVersion !== null
+    ) {
+      refuse();
+      return;
+    }
+    const clearing = timerSync.clearServerState(
+      paused.sessionId,
+      paused.startOpId,
+      paused.legacyPauseVersion,
+    );
+    // Med et id bærer den nye start selv, hvilken session den erstatter. En
+    // ældre pause kan kun ryddes her, så dér venter starten på serverens svar.
+    // Offline findes en session uden id kun i køen, som rydningen fjerner den
+    // fra med det samme.
+    if (!paused.sessionId && !offline && !(await clearing)) {
+      refuse();
+      return;
+    }
+    const now = useTimerStore.getState();
+    if (isGenuinePause(now) && now.sessionId === paused.sessionId) resetTimer();
+    if (next) requestTimerStart(next.start, next.onStarted);
   };
   stopFromReminderRef.current = () => void handleStop();
 
@@ -618,6 +775,7 @@ export function TimeTrackingBar() {
     // sessions, ikke en session adopteret imens (#1333).
     const stopTarget = stopTargetRef.current;
     const timerSessionId = stopTarget?.sessionId ?? undefined;
+    const stopId = stopTarget?.stopId ?? undefined;
     // Detaljerne er den stoppede sessions (#1333), ikke en adopteret imens.
     const {
       projectId,
@@ -703,6 +861,7 @@ export function TimeTrackingBar() {
             isBillable: options.isBillable,
             fromTimer: true,
             timerSessionId,
+            stopId,
           },
         });
       } else {
@@ -735,6 +894,7 @@ export function TimeTrackingBar() {
             pendingSaveData.startTime.getTime(),
           ),
           timerSessionId,
+          stopId,
         });
       }
 
@@ -785,7 +945,7 @@ export function TimeTrackingBar() {
       }
 
       // Confirm stop on server - this clears the timer state permanently
-      await timerSync.confirmStop(timerSessionId);
+      await timerSync.confirmStop(stopTarget);
 
       // Reset timer state - use resetTimer() as it always works
       // (stopTimer() has a guard that returns early if sessionStartTime is null)
@@ -793,6 +953,7 @@ export function TimeTrackingBar() {
       timerSaveKeys.reset();
       setPendingSaveData(null);
       setShowSaveModal(false);
+      runStartAfterSave();
     } catch (error) {
       console.error("Failed to save time entry:", error);
     } finally {
@@ -862,6 +1023,7 @@ export function TimeTrackingBar() {
       sessionStartTime: meta.sessionStartTime,
       startTime: meta.startTime,
       sessionId: timerSessionId ?? null,
+      lostClaimVersion: meta.lostClaimVersion,
       entry: {
         projectId: details.projectId || undefined,
         clientId: !details.projectId
@@ -890,22 +1052,27 @@ export function TimeTrackingBar() {
       },
     });
     offlineStopRef.current = null;
+    // Stoppet i køen ejer nu et claim, der måske landede.
+    setLostStopClaim(null);
     resetIfStillStopTarget(stopTarget);
     setPendingSaveData(null);
     setShowSaveModal(false);
-    toast.success(t("bar.savedOffline", { hours: hours.toFixed(2) }));
+    toast.success(t("bar.savedOffline", { hours: formatDecimalHours(hours) }));
     if (options.markTaskDone && details.taskId) {
       toast.info(t("bar.taskDoneOnline"));
     }
+    runStartAfterSave();
   };
 
   const handleSaveModalClose = async () => {
+    startAfterSaveRef.current = null;
     setShowSaveModal(false);
     setPendingSaveData(null);
     if (offlineStopRef.current) {
-      // Intet claim at frigive — timeren kører bare videre lokalt.
+      // Timeren fortsætter lokalt som før stoppet. Fik claimet intet svar,
+      // frigiver synken det først, hvis det alligevel landede.
       offlineStopRef.current = null;
-      resumeTimer();
+      resumeAfterCancelledStop(stopTargetRef.current);
       timerSync.syncToServer();
       return;
     }
@@ -923,9 +1090,8 @@ export function TimeTrackingBar() {
     // Er fanen skiftet til en anden session, hører den ikke til dette stop og
     // må ikke genoptages herfra.
     if (stopTargetMoved(stopTarget)) return;
-    // Resume the timer since user cancelled
-    resumeTimer();
-    // Sync the resumed state to server
+    resumeAfterCancelledStop(stopTarget);
+    // Sync the state to server
     timerSync.syncToServer();
   };
 
@@ -1004,49 +1170,45 @@ export function TimeTrackingBar() {
     clientId: string | null;
     description: string;
   }) => {
-    useTimerStore.getState().resumeFromEntry({
-      projectId: task.projectId || undefined,
-      clientId: task.clientId || undefined,
-      description: task.description,
-    });
     setShowRecentTasks(false);
-    toast.success(t("bar.started"));
-
-    // Send timer start notification (async, don't await)
-    const projectName = allProjects?.find((p) => p.id === task.projectId)?.name;
-    sendTimerStartNotification.mutate({
-      projectName,
-      description: task.description || undefined,
-    });
+    requestTimerStart(
+      () =>
+        useTimerStore.getState().resumeFromEntry({
+          projectId: task.projectId || undefined,
+          clientId: task.clientId || undefined,
+          description: task.description,
+        }),
+      () => {
+        toast.success(t("bar.started"));
+        notifyStarted(task.projectId, task.description);
+      },
+    );
   };
 
   const handleContinueRecentEntry = (entry: RecentEntrySelection) => {
     const hours = parseFloat(entry.hours);
-    continueEntry({
-      entryId: entry.entryId,
-      projectId: entry.projectId || undefined,
-      clientId: entry.clientId || undefined,
-      description: entry.description,
-      hours,
-      activityTypeId: entry.activityTypeId ?? null,
-    });
-    toast.success(
-      t("bar.resumedFrom", {
-        hours: hours.toLocaleString(toIntlLocale(locale), {
-          minimumFractionDigits: 1,
-          maximumFractionDigits: 1,
+    requestTimerStart(
+      () =>
+        continueEntry({
+          entryId: entry.entryId,
+          projectId: entry.projectId || undefined,
+          clientId: entry.clientId || undefined,
+          description: entry.description,
+          hours,
+          activityTypeId: entry.activityTypeId ?? null,
         }),
-      }),
+      () => {
+        toast.success(
+          t("bar.resumedFrom", {
+            hours: hours.toLocaleString(toIntlLocale(locale), {
+              minimumFractionDigits: 1,
+              maximumFractionDigits: 1,
+            }),
+          }),
+        );
+        notifyStarted(entry.projectId, entry.description);
+      },
     );
-
-    // Send timer start notification (async, don't await)
-    const projectName = allProjects?.find(
-      (p) => p.id === entry.projectId,
-    )?.name;
-    sendTimerStartNotification.mutate({
-      projectName,
-      description: entry.description || undefined,
-    });
   };
 
   const handleQuickActionStart = (options: {
@@ -1055,24 +1217,21 @@ export function TimeTrackingBar() {
     description: string;
     templateId?: string;
   }) => {
-    useTimerStore.getState().resumeFromEntry({
-      projectId: options.projectId || undefined,
-      clientId: options.clientId || undefined,
-      description: options.description,
-    });
     setShowQuickActions(false);
-    toast.success(
-      options.templateId ? t("bar.startedFromTemplate") : t("bar.started"),
+    requestTimerStart(
+      () =>
+        useTimerStore.getState().resumeFromEntry({
+          projectId: options.projectId || undefined,
+          clientId: options.clientId || undefined,
+          description: options.description,
+        }),
+      () => {
+        toast.success(
+          options.templateId ? t("bar.startedFromTemplate") : t("bar.started"),
+        );
+        notifyStarted(options.projectId, options.description);
+      },
     );
-
-    // Send timer start notification (async, don't await)
-    const projectName = allProjects?.find(
-      (p) => p.id === options.projectId,
-    )?.name;
-    sendTimerStartNotification.mutate({
-      projectName,
-      description: options.description || undefined,
-    });
   };
 
   // Listen for keyboard shortcut events from layout (T key)
@@ -1090,72 +1249,60 @@ export function TimeTrackingBar() {
         toast.success(t("bar.resumedShortcut"));
         return;
       }
-      startTimer({ clientId, projectId, description });
-      toast.success(t("bar.startedShortcut"));
+      requestTimerStart(
+        () => startTimer({ clientId, projectId, description }),
+        () => toast.success(t("bar.startedShortcut")),
+      );
     };
 
     const onStopShortcut = async (event?: Event) => {
+      const {
+        clientId: pickedClientId,
+        endTime: endOverride,
+        runStart,
+      } = (event as CustomEvent<StopShortcutDetail | null> | undefined)
+        ?.detail ?? {};
       if (isExample()) {
         await handleResetConfirm();
         return;
       }
-      if (!clientId) {
+      if (!clientId && !pickedClientId) {
         setShowProjectSelect(true);
         toast.error(t("bar.pickClientBeforeSave"));
         return;
       }
 
       // Claim timer atomically BEFORE pausing (offline: claimes ved synk)
-      offlineStopRef.current = offlineStopMeta();
-      if (!offlineStopRef.current) {
-        const claimed = await timerSync.claimTimerForStop();
-        if (!claimed) {
-          toast.error(t("bar.stoppedElsewhere"));
-          timerSync.checkAndRecoverFromServer();
-          return;
-        }
-        if (claimed === "unsynced") {
-          // Starten nåede aldrig serveren (review P2-2): gem via offline-stoppet
-          const st = useTimerStore.getState();
-          offlineStopRef.current = {
-            sessionStartTime: st.sessionStartTime,
-            startTime: st.startTime,
-          };
-        }
-      }
+      const prepared = await prepareStopRef.current({
+        endTime: endOverride,
+        runStart,
+      });
+      if (!prepared) return;
 
       // Get the actual session start time from timer store before pausing.
       // Elapsed læses fra STORE'n, ikke fra closurens `elapsedTime` — idle-
       // dialogen kan lige have trimmet tiden (#588), og en stale closure ville
       // gemme det inaktive tidsrum med alligevel.
       const timerState = useTimerStore.getState();
-      const sessionStartTime = timerState.sessionStartTime;
-      const duration = timerState.elapsedTime;
-      stopTargetRef.current = currentStopTarget();
+      // After the claim, so the change cannot overtake it
+      if (!timerState.clientId && pickedClientId) {
+        updateProject(timerState.projectId ?? "", pickedClientId);
+      }
+      stopTargetRef.current = currentStopTarget(prepared.stopId);
       setStopDetails(stopTargetRef.current);
-      // "Stop timeren kl. …" fra idle-dialogen sender sluttidspunktet med.
-      const endOverride = (
-        event as CustomEvent<{ endTime?: number }> | undefined
-      )?.detail?.endTime;
 
       // Pause timer and open save modal
       pauseTimer();
-      const endTime = endOverride ? new Date(endOverride) : new Date();
-      setPendingSaveData({
-        duration,
-        // Som handleStop: første start, højst slut − sporet tid
-        startTime: stoppedTimerStart(
-          sessionStartTime ? new Date(sessionStartTime) : endTime,
-          endTime,
-          duration,
-        ),
-        endTime,
-      });
+      setPendingSaveData(
+        stoppedSession(timerState, timerState.elapsedTime, endOverride),
+      );
       setShowSaveModal(true);
     };
 
     // addEventListener ignores the returned promise; say so explicitly.
     const onStopShortcutEvent = (event: Event) => {
+      // Tells the timer widget that the save dialog takes over from here
+      event.preventDefault();
       void onStopShortcut(event);
     };
 
@@ -1179,9 +1326,9 @@ export function TimeTrackingBar() {
     startTimer,
     pauseTimer,
     resumeTimer,
+    updateProject,
     elapsedTime,
     isRunning,
-    timerSync,
     description,
     t,
   ]);
@@ -1191,7 +1338,9 @@ export function TimeTrackingBar() {
   // through the shared isSyncing guard instead of racing from a second
   // mutation instance.
   useEffect(() => {
-    const onSyncRequest = () => {
+    const onSyncRequest = (event: Event) => {
+      // Tells the sender that the bar takes care of it
+      event.preventDefault();
       void timerSync.syncToServer();
     };
     window.addEventListener("timer-sync-request", onSyncRequest);
@@ -1209,6 +1358,25 @@ export function TimeTrackingBar() {
   // Gem-dialogen viser den stoppede sessions detaljer, også når fanen imens
   // har adopteret en anden session (#1333).
   const dialogDetails = saveDetails(showSaveModal ? stopDetails : null);
+  const stoppedAt = pendingSaveData?.stopped ?? pendingSaveData;
+  const longSession =
+    stoppedAt && pendingSaveData?.endKnown && isLongSession(stoppedAt.duration)
+      ? {
+          startTime: stoppedAt.startTime,
+          endTime: stoppedAt.endTime,
+          onEndTimeChange: (endTime: Date) =>
+            setPendingSaveData({
+              startTime: stoppedAt.startTime,
+              endTime,
+              endKnown: true,
+              duration: durationUntil(
+                { ...stoppedAt, durationSeconds: stoppedAt.duration },
+                endTime,
+              ),
+              stopped: stoppedAt,
+            }),
+        }
+      : null;
   const dialogProject = allProjects?.find(
     (p) => p.id === dialogDetails.projectId,
   );
@@ -1223,6 +1391,7 @@ export function TimeTrackingBar() {
         isRunning ? "running" : elapsedTime > 0 ? "paused" : "idle"
       }
     >
+      <PageTitle clock={isRunning ? formatTime(displaySeconds) : null} />
       {/* Screen reader announcements */}
       <output aria-live="polite" aria-atomic="true" className="sr-only">
         {isRunning
@@ -1351,7 +1520,7 @@ export function TimeTrackingBar() {
                     : t("bar.saveEntry")
               }
               aria-busy={saveTimeEntryMutation.isPending}
-              className="flex items-center justify-center gap-1 rounded-lg bg-green-600 px-1.5 sm:px-2 md:px-3 py-1.5 text-xs sm:text-sm font-medium text-white transition-colors hover:bg-green-700 shrink-0 disabled:opacity-50 min-h-[44px] min-w-[44px] sm:min-w-0"
+              className="flex items-center justify-center gap-1 rounded-lg bg-tt-gran px-1.5 sm:px-2 md:px-3 py-1.5 text-xs sm:text-sm font-medium text-tt-paa-gran transition-colors hover:bg-tt-gran-moerk shrink-0 disabled:opacity-50 min-h-[44px] min-w-[44px] sm:min-w-0"
             >
               <StopIcon
                 className="h-3.5 w-3.5 sm:h-4 sm:w-4"
@@ -1423,6 +1592,14 @@ export function TimeTrackingBar() {
           </button>
         )}
 
+        {/* Klippekort/budget i realtid med advarsel før det er brugt */}
+        <TimerBalanceChip
+          clientId={clientId}
+          projectId={projectId}
+          elapsedSeconds={elapsedTime}
+          isRunning={isRunning}
+        />
+
         {/* Aktivitet (#1418) - ved siden af projektet først fra 2xl, hvor der
             er plads til den; under 2xl ligger den i "Mere"-arket. Kun når
             org'en har typer. */}
@@ -1435,7 +1612,7 @@ export function TimeTrackingBar() {
 
         {/* Description Input with autocomplete - visible on md and up */}
         <div
-          className={`hidden md:block flex-1 min-w-0 relative${hasActivityTypes ? " md:min-w-[6rem] lg:min-w-[8rem]" : ""}`}
+          className={`hidden md:block flex-1 min-w-0 relative ${hasActivityTypes ? "md:min-w-[6rem] lg:min-w-[8rem]" : "xl:peer-[.timer-balance]:min-w-[8rem]"}`}
         >
           <DescriptionAutocomplete
             value={description}
@@ -1447,11 +1624,12 @@ export function TimeTrackingBar() {
         </div>
 
         {/* Quick Time Presets - visible on lg and up when timer has time;
-            with activity types from 2xl, as the description needs the room
+            with activity types or a balance (.timer-balance) from 2xl, as the
+            description needs the room
             ("Mere" adds time at any width) (#1418) */}
         {elapsedTime > 0 && (
           <div
-            className={`hidden ${hasActivityTypes ? "2xl:flex" : "lg:flex"} items-center gap-1`}
+            className={`hidden ${hasActivityTypes ? "2xl:flex" : "lg:flex xl:max-2xl:peer-[.timer-balance]:hidden"} items-center gap-1`}
           >
             {[5, 15, 30].map((mins) => (
               <button
@@ -1586,6 +1764,17 @@ export function TimeTrackingBar() {
         activityTypeId={timerActivityTypeId ?? null}
         activityChosen={timerActivityChosen}
         hideActivity={!!dialogDetails.continuingEntryId}
+        longSession={longSession}
+      />
+
+      <PausedStartDialog
+        isOpen={pendingStart !== null}
+        time={formatTime(displaySeconds)}
+        name={currentProject?.name ?? currentClient?.name}
+        onClose={() => setPendingStart(null)}
+        onSave={() => void handlePausedSave()}
+        onContinue={handlePausedContinue}
+        onDiscard={() => void handlePausedDiscard()}
       />
 
       <QuickActionsDropdown

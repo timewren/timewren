@@ -25,18 +25,9 @@ export function DesktopLaunchEmail({
     <PersonalEmailLayout
       locale={locale}
       preview={message}
+      heading={heading}
       footerNote={t("desktopLaunch.footerNote")}
     >
-      <Text
-        style={{
-          ...personalText,
-          fontSize: "22px",
-          fontWeight: 700,
-          lineHeight: "28px",
-        }}
-      >
-        {heading}
-      </Text>
       <Text style={personalText}>{message}</Text>
       <PersonalButton href={downloadUrl}>
         {t("desktopLaunch.button")}

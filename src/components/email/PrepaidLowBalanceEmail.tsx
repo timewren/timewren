@@ -62,6 +62,8 @@ export function PrepaidLowBalanceEmail({
   return (
     <EmailShell
       mailBrand={mailBrand}
+      audience={isCustomer ? "kunde" : "bruger"}
+      brandName={isCustomer ? senderName : undefined}
       locale={locale}
       preview={t("low.preview", {
         remaining: formatMailHours(remaining, locale),

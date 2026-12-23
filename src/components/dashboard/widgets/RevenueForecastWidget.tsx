@@ -65,9 +65,7 @@ export function RevenueForecastWidget() {
     >
       {!hasData ? (
         <div className="flex items-center justify-center h-full">
-          <p className="text-sm text-gray-500 dark:text-gray-500">
-            {t("none")}
-          </p>
+          <p className="text-sm text-tt-graa">{t("none")}</p>
         </div>
       ) : (
         <div className="space-y-4">
@@ -83,7 +81,7 @@ export function RevenueForecastWidget() {
                     amount: forecast.forecastRevenue.toLocaleString(intlLocale),
                   })}
                 </p>
-                <p className="text-xs text-gray-500 dark:text-gray-500 mt-1">
+                <p className="text-xs text-tt-graa mt-1">
                   {t("basedOn", {
                     day: forecast.dayOfMonth,
                     total: forecast.daysInMonth,
@@ -105,7 +103,7 @@ export function RevenueForecastWidget() {
                 <span
                   className={`text-xs font-medium ${
                     isPositiveTrend
-                      ? "text-green-600 dark:text-green-400"
+                      ? "text-green-700 dark:text-green-400"
                       : "text-red-600 dark:text-red-400"
                   }`}
                 >
@@ -188,7 +186,7 @@ export function RevenueForecastWidget() {
                 <span
                   // biome-ignore lint/suspicious/noArrayIndexKey: statisk liste, der ikke omsorteres eller har egen tilstand; indekset er identiteten
                   key={index}
-                  className="text-xs text-gray-500 dark:text-gray-500"
+                  className="text-xs text-tt-graa"
                 >
                   {month.month}
                 </span>

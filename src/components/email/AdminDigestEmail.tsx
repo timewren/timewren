@@ -1,12 +1,13 @@
 import { Text } from "@react-email/components";
 import { brand } from "@/lib/brand";
 import { mailT } from "@/lib/email/locale";
-import { MAIL, MAIL_STATUS } from "./brand";
+import { MAIL } from "./brand";
 import {
   EmailButton,
   EmailCallout,
   EmailKeyValue,
   EmailShell,
+  EmailStatusText,
   emailMuted,
   emailText,
 } from "./EmailShell";
@@ -54,12 +55,6 @@ export function AdminDigestEmail({
   locale = "da",
 }: AdminDigestEmailProps) {
   const t = mailT("emailsReports", locale);
-  const changeColor =
-    mrrChangeTone === "up"
-      ? MAIL.brand
-      : mrrChangeTone === "down"
-        ? MAIL_STATUS.danger.text
-        : MAIL.muted;
   return (
     <EmailShell
       locale={locale}
@@ -90,7 +85,18 @@ export function AdminDigestEmail({
               { label: "MRR", value: mrr, strong: true },
               {
                 label: t("admin.mrrChange"),
-                value: <span style={{ color: changeColor }}>{mrrChange}</span>,
+                value:
+                  mrrChangeTone === "up" || mrrChangeTone === "down" ? (
+                    <EmailStatusText
+                      tone={mrrChangeTone === "up" ? "success" : "danger"}
+                    >
+                      {mrrChange}
+                    </EmailStatusText>
+                  ) : (
+                    <span className="tt-muted" style={{ color: MAIL.muted }}>
+                      {mrrChange}
+                    </span>
+                  ),
               },
               {
                 label: t("admin.activeSubs"),

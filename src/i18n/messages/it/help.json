@@ -165,7 +165,7 @@
       "items": {
         "0": {
           "question": "Come creo una fattura?",
-          "answer": "Vai su 'Fatture' e clicca su 'Nuova fattura'. Scegli un cliente e un intervallo di date per le registrazioni ore, e il sistema raccoglie automaticamente tutte le ore non fatturate. Controlla le righe, aggiungi eventuali note e salva."
+          "answer": "Vai su 'Fatture' e clicca su 'Nuova fattura'. Scegli un cliente e seleziona le registrazioni ore da includere. L'importo viene calcolato dalle registrazioni selezionate. Aggiungi eventuali note e salva."
         },
         "1": {
           "question": "Qual è la differenza tra 'Bozza', 'Inviata' e 'Pagata'?",
@@ -177,7 +177,7 @@
         },
         "3": {
           "question": "Posso generare una fattura dalle registrazioni ore?",
-          "answer": "Sì, clicca sul pulsante 'Dalle registrazioni ore' quando crei una nuova fattura. Scegli un cliente e un intervallo di date, e il sistema raccoglie tutte le registrazioni ore non fatturate come righe di fattura."
+          "answer": "Sì, clicca sul pulsante 'Dalle registrazioni ore' in 'Fatture'. Scegli un cliente e il sistema raccoglie tutte le registrazioni ore non fatturate come righe di fattura."
         },
         "4": {
           "question": "Cosa mostra la panoramica delle fatture?",

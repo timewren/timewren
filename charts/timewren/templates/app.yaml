@@ -56,7 +56,7 @@ spec:
             - secretRef:
                 name: {{ include "timewren.secretName" . }}
           env:
-            {{- $env := dict "NEXT_PUBLIC_APP_URL" .Values.appUrl "NEXT_PUBLIC_BRAND" "timewren" "MIGRATE_ON_START" "1" "REQUIRE_EMAIL_VERIFICATION" "false" }}
+            {{- $env := dict "NEXT_PUBLIC_APP_URL" .Values.appUrl "NEXT_PUBLIC_BRAND" "timewren" "MIGRATE_ON_START" "1" "MIGRATION_FAILURE" "stop" "REQUIRE_EMAIL_VERIFICATION" "false" }}
             {{- if .Values.persistence.enabled }}
             {{- $_ := set $env "STORAGE_DRIVER" "local" }}
             {{- $_ := set $env "STORAGE_LOCAL_PATH" "/app/data/storage" }}
@@ -74,16 +74,19 @@ spec:
               port: http
             periodSeconds: 5
             failureThreshold: 120
+            timeoutSeconds: 5
           readinessProbe:
             httpGet:
               path: /api/health
               port: http
             periodSeconds: 10
+            timeoutSeconds: 5
           livenessProbe:
             httpGet:
               path: /api/health
               port: http
             periodSeconds: 30
+            timeoutSeconds: 5
           resources:
             {{- toYaml .Values.resources | nindent 12 }}
           {{- if .Values.persistence.enabled }}

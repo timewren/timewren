@@ -105,7 +105,7 @@ export function ClientRevenueWidget({
 
   const trendColor =
     stats.trendPercentage > 0
-      ? "text-green-600 dark:text-green-400"
+      ? "text-green-700 dark:text-green-400"
       : stats.trendPercentage < 0
         ? "text-red-600 dark:text-red-400"
         : "text-gray-500 dark:text-gray-400";
@@ -162,7 +162,7 @@ export function ClientRevenueWidget({
             <span className="text-sm text-gray-600 dark:text-gray-400">
               {t("revenue.paid")}
             </span>
-            <span className="text-lg font-semibold text-green-600 dark:text-green-400">
+            <span className="text-lg font-semibold text-green-700 dark:text-green-400">
               {formatCurrency(stats.paidRevenue)}
             </span>
           </div>

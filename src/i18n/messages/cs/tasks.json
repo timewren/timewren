@@ -119,7 +119,7 @@
     "renameFailed": "Podúkol se nepodařilo přejmenovat",
     "createFailed": "Podúkol se nepodařilo vytvořit",
     "deleted": "Podúkol byl smazán",
-    "undo": "Zpět",
+    "undo": "Vytvořit znovu",
     "deleteFailed": "Podúkol se nepodařilo smazat",
     "progress": "{completed}/{total} hotovo",
     "markDone": "Označit „{title}“ jako hotové",

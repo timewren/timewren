@@ -2,6 +2,7 @@
 
 import { Clock } from "lucide-react";
 import { useTranslations } from "next-intl";
+import { formatDecimalHours } from "@/lib/format";
 
 interface FlexBalanceProps {
   balance: number;
@@ -31,7 +32,7 @@ export function FlexBalance({ balance, label }: FlexBalanceProps) {
         }`}
       >
         {isPositive ? "+" : ""}
-        {balance.toFixed(1)}
+        {formatDecimalHours(balance, { decimals: 1 })}
         <span className="ml-1 text-base font-normal text-gray-500 dark:text-gray-400">
           {t("hours")}
         </span>

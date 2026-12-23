@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import { CampaignLink } from "@/components/marketing/CampaignLink";
 import { FeatureRows } from "@/components/marketing/FeatureRows";
 import { mk } from "@/components/marketing/mk";
 import { OnlineStopwatch } from "@/components/marketing/OnlineStopwatch";
 import { SEOPageLayout } from "@/components/marketing/SEOPageLayout";
 import { ToolUsageTracker } from "@/components/marketing/ToolUsageTracker";
+import { appLinkHref } from "@/lib/config";
 import { PAID_FROM_LINE } from "@/lib/marketing/pricing-copy";
 
 export const metadata: Metadata = {
@@ -33,9 +34,13 @@ const FAQ = [
     answer: (
       <p>
         Stopuret på denne side gemmer ikke tider. Opret en gratis{" "}
-        <Link className={mk.link} href="/register">
+        <CampaignLink
+          data-signup-location="tool_text"
+          className={mk.link}
+          href={appLinkHref("/register")}
+        >
           TimeTrack-konto
-        </Link>{" "}
+        </CampaignLink>{" "}
         for at gemme timer pr. kunde og projekt.
       </p>
     ),

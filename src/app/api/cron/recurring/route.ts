@@ -10,6 +10,7 @@ import {
   tasks,
 } from "@/lib/db/schema";
 import { insertRecurringTimeEntry } from "@/lib/prepaid/entry-sync";
+import { getRateForTimeEntry } from "@/lib/rates/resolve";
 import { copenhagenToday, entryDateFromStr } from "@/lib/time/copenhagen";
 import { resolveDefaultBillable } from "@/lib/time/default-billable";
 import { calculateNextDue } from "@/lib/time/recurring-next-due";
@@ -17,7 +18,6 @@ import {
   checkAndSendLowBalanceAlert,
   type DeductResult,
 } from "@/lib/trpc/routers/prepaid";
-import { getRateForTimeEntry } from "@/lib/trpc/routers/time";
 import { captureRouteError } from "@/lib/utils/sentry";
 
 export const GET = withCronLogging("recurring", async (_request) => {
@@ -147,29 +147,53 @@ export const GET = withCronLogging("recurring", async (_request) => {
       // transaktionen
       const alerts: { packageId: string; deduction: DeductResult }[] = [];
 
+      // Sats og fakturerbar-default pr. kunde læses, før transaktionen åbnes:
+      // rene læsninger, der ikke skal rulles tilbage, og som ellers ville
+      // bede poolen om en ekstra forbindelse, mens transaktionen holder én.
+      const createsEntry = template.templateType !== "task";
+      const assignments: {
+        clientId: string | null;
+        projectId: string | null;
+        currentRate: string | null;
+        isBillable: boolean;
+      }[] = [];
+      for (const { clientId, projectId } of clientList) {
+        assignments.push({
+          clientId,
+          projectId,
+          // Calculate current billable rate using rate hierarchy (project → client → user)
+          // We must NOT use the stale template.billableRate — it was captured at template
+          // creation time and may be null if the project had no rate then.
+          currentRate: createsEntry
+            ? await getRateForTimeEntry(
+                db,
+                template.userId,
+                projectId,
+                clientId,
+                orgId,
+                now,
+              )
+            : null,
+          isBillable: createsEntry
+            ? await resolveDefaultBillable(db, { projectId, clientId })
+            : false,
+        });
+      }
+
       // Alle skrivninger for skabelonen, inkl. nextDue, i én transaktion
       // (#1108): fejler kunde N, rulles kunde 1..N-1 tilbage, og skabelonen
       // prøves igen som helhed næste time i stedet for at give dubletter og
       // dobbelte klippekort-træk.
       const nextDue = await db.transaction(async (tx) => {
         // Iterate over each client assignment
-        for (const { clientId, projectId } of clientList) {
+        for (const {
+          clientId,
+          projectId,
+          currentRate,
+          isBillable,
+        } of assignments) {
           // Create time entry if templateType is 'time_entry' or 'both'
-          if (template.templateType !== "task") {
-            // Calculate current billable rate using rate hierarchy (project → client → user)
-            // We must NOT use the stale template.billableRate — it was captured at template
-            // creation time and may be null if the project had no rate then.
-            // Sats og fakturerbar-default læses bevidst med `db`, ikke `tx`:
-            // rene læsninger, der ikke skal rulles tilbage.
-            const currentRate = await getRateForTimeEntry(
-              db,
-              template.userId,
-              projectId,
-              clientId,
-              orgId,
-              now,
-            );
-
+          if (createsEntry) {
             // Posten indsættes som almindelig tid; kun et lykket træk gør den
             // prepaid. Et fejlet træk (tomt blok-kort, udløbet eller fornyet
             // kort) efterlader den fakturerbar i stedet for en "prepaid"-post
@@ -195,10 +219,7 @@ export const GET = withCronLogging("recurring", async (_request) => {
                 // kørslen kl. 00-02 dansk tid lå ellers på gårsdagen (#649).
                 date: entryDateFromStr(copenhagenToday(now)),
                 billableRate: currentRate,
-                isBillable: await resolveDefaultBillable(db, {
-                  projectId,
-                  clientId,
-                }),
+                isBillable,
                 isBilled: false,
                 isFromTemplate: true,
                 source: "recurring",

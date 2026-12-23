@@ -162,6 +162,9 @@ export default function IntegrationsSyncPage() {
     trpc.integrations.syncDineroToTimeTrack.useMutation({
       onSuccess: (data) => {
         toast.success(t("m.importedFromDinero", { imported: data.imported }));
+        if (data.notFound > 0) {
+          toast.warning(t("m.dineroNotFound", { count: data.notFound }));
+        }
         setSelectedDineroContacts(new Set());
         // Refetch to update alreadyImported status
         importDineroMutation.mutate();
@@ -521,7 +524,7 @@ export default function IntegrationsSyncPage() {
           ? !i.billyInvoiceId
           : exportTarget === "dinero"
             ? !i.dineroInvoiceGuid
-            : !i.economicInvoiceNumber),
+            : !i.economicInvoiceNumber && !i.economicDraftInvoiceNumber),
     );
     if (selectedInvoicesToExport.size === exportableInvoices.length) {
       setSelectedInvoicesToExport(new Set());
@@ -1468,7 +1471,10 @@ export default function IntegrationsSyncPage() {
                               ? !!invoice.billyInvoiceId
                               : exportTarget === "dinero"
                                 ? !!invoice.dineroInvoiceGuid
-                                : !!invoice.economicInvoiceNumber;
+                                : !!(
+                                    invoice.economicInvoiceNumber ||
+                                    invoice.economicDraftInvoiceNumber
+                                  );
                           return (
                             <div
                               key={invoice.id}

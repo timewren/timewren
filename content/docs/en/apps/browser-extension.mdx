@@ -1,6 +1,6 @@
 ---
 title: "Browser extension"
-description: "The TimeWren browser extension for Chrome and Firefox: timer, quick entries and prepaid balance in the toolbar. Connects to TimeWren Cloud or your own server."
+description: "Track time, add entries and check prepaid hours in Chrome or Firefox. Connect the TimeWren extension to TimeWren Cloud or your own server."
 ---
 
 The browser extension puts a timer in your toolbar. You can start, pause and stop a timer, add time entries with project and client pickers, and see the status of your prepaid hour packages. It also has an overview page and keyboard shortcuts: Alt+Shift+T opens the popup, Alt+Shift+S pauses or resumes the timer, and Alt+Shift+N opens quick entry. The interface is available in Danish, English, German and Spanish.
@@ -48,6 +48,10 @@ The extension authenticates with a token, not with your password:
 3. Paste it into the extension popup.
 
 You can see when each token was last used and revoke it in the same place. A revoked token stops working at once.
+
+A token expires after 90 days without use. Every request from the extension extends it, so a token you use keeps working; the Integrations page shows when each token expires. Tokens created before this rule count from their last use, or from when they were created if they were never used. When a token has expired, the extension shows the sign-in screen: generate a new token as above and paste it in.
+
+The extension sends the token in a request header, never in a URL. On your own server, the extension needs a version from late October 2026 or later to read data this way. With an older server, signing in fails until you update it.
 
 ## Minimum versions
 

@@ -45,22 +45,27 @@ vi.mock("@/lib/db", async () => {
          * lejers faktura betalt uden at en test sagde noget.
          */
         users: {
-          findFirst: async (args: { where: unknown }) => {
+          findMany: async (args: { where: unknown }) => {
             state.userQueries.push(args.where);
-            if (!state.user) return undefined;
+            if (!state.user) return [];
             // biome-ignore lint/suspicious/noExplicitAny: SQL-typen er ikke i scope her
             const { sql, params } = dialect.sqlToQuery(args.where as any);
             const matches =
               sql.includes("dinero_organization_id") &&
               params.includes(state.user.dineroOrganizationId);
-            return matches ? state.user : undefined;
+            return matches ? [state.user] : [];
           },
         },
-        members: { findFirst: async () => state.membership ?? undefined },
+        members: {
+          findMany: async () =>
+            state.membership
+              ? [{ userId: state.user?.id, ...state.membership }]
+              : [],
+        },
         invoices: {
-          findFirst: async (args: { where: unknown }) => {
+          findMany: async (args: { where: unknown }) => {
             state.invoiceQueries.push(args.where);
-            return state.invoice ?? undefined;
+            return state.invoice ? [state.invoice] : [];
           },
         },
       },

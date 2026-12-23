@@ -13,7 +13,7 @@ import {
 
 const system: AIConfig = {
   provider: "openai",
-  model: "gpt-4o-mini",
+  model: "gpt-6-luna",
   apiKey: "sk-server",
   baseUrl: null,
   source: "system",
@@ -92,7 +92,35 @@ describe("pickAIConfig: samtykke er porten", () => {
       allowSystem: false,
       system,
     });
-    expect(cfg).toMatchObject({ provider: "openai", source: "user" });
+    expect(cfg).toMatchObject({
+      provider: "openai",
+      model: "gpt-6-luna",
+      source: "user",
+    });
+  });
+
+  it("ændrer ikke eksplicit valgte OpenAI-modeller for org eller bruger", () => {
+    const inputs = { orgId: "org1", allowSystem: true, system };
+    const retired = "gpt-4o-mini-2024-07-18";
+    expect(
+      pickAIConfig({
+        ...inputs,
+        org: {
+          ...consentOnly,
+          provider: "openai",
+          apiKey: "k",
+          model: retired,
+        },
+        user: userKey,
+      }),
+    ).toMatchObject({ model: retired, source: "org" });
+    expect(
+      pickAIConfig({
+        ...inputs,
+        org: consentOnly,
+        user: { ...userKey, aiModel: "gpt-4o-mini" },
+      }),
+    ).toMatchObject({ model: "gpt-4o-mini", source: "user" });
   });
 
   it("serverens AI kun når funktionen tillader det", () => {

@@ -8,9 +8,11 @@ import { useTranslations } from "next-intl";
 import { use, useMemo } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
+import { isLoadFailure, LoadFailed } from "@/components/ui/LoadFailed";
 import { LoadingScreen } from "@/components/ui/LoadingScreen";
 import { ProjectSelect } from "@/components/ui/ProjectSelect";
 import { useModules } from "@/hooks/useModules";
+import { useProjectListSummary } from "@/hooks/useProjectListSummary";
 import { toLocalDateStr } from "@/lib/format";
 import { trpc } from "@/providers/trpc-provider";
 
@@ -43,10 +45,17 @@ export default function EditTaskPage({
   );
   const router = useRouter();
 
-  const { data: task, isLoading } = trpc.tasks.getById.useQuery({ id });
+  const {
+    data: task,
+    isLoading,
+    error: loadError,
+    isPaused: loadPaused,
+    isFetching: loadFetching,
+    refetch: reload,
+  } = trpc.tasks.getById.useQuery({ id });
   const { isEnabled: isModuleEnabled, isPlaceholder: modulesPlaceholder } =
     useModules();
-  const { data: projects } = trpc.projects.list.useQuery(undefined, {
+  const { data: projects } = useProjectListSummary({
     enabled: !modulesPlaceholder && isModuleEnabled("projects"),
   });
   const { data: clients } = trpc.clients.list.useQuery(undefined, {
@@ -113,6 +122,17 @@ export default function EditTaskPage({
   }
 
   if (!task) {
+    if (isLoadFailure({ error: loadError, isPaused: loadPaused })) {
+      return (
+        <LoadFailed
+          error={loadError}
+          onRetry={() => void reload()}
+          isRetrying={loadFetching}
+          backHref="/dashboard/tasks"
+          backLabel={t("taskPage.backToTasks")}
+        />
+      );
+    }
     return (
       <div className="py-12 text-center">
         <p className="text-gray-600 dark:text-gray-400">

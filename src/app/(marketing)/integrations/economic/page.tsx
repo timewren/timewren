@@ -20,9 +20,9 @@ import { Navigation } from "@/components/Navigation";
 import { PLAN_PRICES } from "@/lib/marketing/pricing-copy";
 
 export const metadata: Metadata = {
-  title: "e-conomic-integration: TimeTrack",
+  title: "Opsæt e-conomic-integrationen",
   description:
-    "Forbind TimeTrack med din e-conomic-aftale og hent dine kunder. Brug rapport eller CSV fra TimeTrack som fakturagrundlag i e-conomic.",
+    "Opsætningsguide: installér e-conomic-integrationen i tre trin, godkend adgangen, og hent de kunder, du vil bruge i TimeTrack.",
   alternates: { canonical: "/integrations/economic" },
 };
 
@@ -119,11 +119,7 @@ export default function EconomicIntegrationPage() {
 
       <MarketingHero
         badge={<PillBadge>e-conomic integration</PillBadge>}
-        title={
-          <>
-            TimeTrack <span className="text-teal-600">+</span> e-conomic
-          </>
-        }
+        title="Opsæt e-conomic-integrationen"
         subtitle={
           <>
             Forbind din TimeTrack-konto med e-conomic, og hent dine kunder ind.
@@ -146,7 +142,7 @@ export default function EconomicIntegrationPage() {
             className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100"
           >
             <BookOpen className="h-4 w-4" />
-            Læs om e-conomic-flow i TimeTrack
+            Se hvad du får ud af TimeTrack med e-conomic
           </Link>
         </div>
         <p className="mt-4 text-sm text-slate-500 dark:text-slate-400">

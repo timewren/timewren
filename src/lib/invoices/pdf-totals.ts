@@ -19,6 +19,10 @@ export interface InvoicePdfTotalsInput {
     amount: string;
     lines?: { amount: string }[] | null;
     vatTreatment?: string | null;
+    /** Værdierne ved udstedelsen; mangler de, gælder de aktuelle. */
+    issuedVatRate?: string | null;
+    issuedCurrency?: string | null;
+    issuedVatRegistered?: boolean | null;
   };
   companyProfile?: { vatRegistered: boolean | null } | null;
   template?: { vatRate: string | null; currency: string | null } | null;
@@ -43,14 +47,18 @@ export function invoicePdfTotals({
   template,
   currency: accountCurrency,
 }: InvoicePdfTotalsInput): InvoicePdfTotals {
-  const currency = accountCurrency || template?.currency || "DKK";
-  const showVat = companyProfile?.vatRegistered === true;
+  const currency =
+    invoice.issuedCurrency || accountCurrency || template?.currency || "DKK";
+  const showVat =
+    invoice.issuedVatRegistered ?? companyProfile?.vatRegistered === true;
   const treatment = showVat
     ? parseVatTreatment(invoice.vatTreatment)
     : "standard";
   const vatRate =
     treatment === "standard"
-      ? Number.parseFloat(template?.vatRate || "25.00")
+      ? Number.parseFloat(
+          invoice.issuedVatRate ?? (template?.vatRate || "25.00"),
+        )
       : 0;
   const lines = invoice.lines ?? [];
   // Rounded to øre with the e-invoice's round2, so the PDF, the send

@@ -7,6 +7,8 @@ import {
 } from "@/lib/ai/email-classifier";
 import { detectInjectionAttempt, sanitizeForPrompt } from "@/lib/ai/sanitize";
 import { analyzeAttachments } from "@/lib/ai/task-parser";
+import { createAIMeter, logModelName, meterAI } from "@/lib/ai/usage";
+import { resolvePrimaryOrgId } from "@/lib/auth/active-org";
 import { db } from "@/lib/db";
 import {
   aiProcessingLogs,
@@ -14,7 +16,6 @@ import {
   emailIntegrations,
   emailSyncQueue,
   emailThreads,
-  members,
   tasks,
   users,
 } from "@/lib/db/schema";
@@ -34,6 +35,9 @@ import { failStaleProcessingJobs } from "@/lib/workers/email-sync-queue-maintena
 
 const DEFAULT_SYNC_LOOKBACK_DAYS = 7;
 const MATCH_CONFIDENCE_THRESHOLD = 0.5;
+/** Så mange kørsler prøver en mail, der fejler, før den opgives. */
+const MAX_EMAIL_ATTEMPTS = 3;
+const MAX_INT4 = 2_147_483_647;
 
 export type EmailSyncJobType = "incremental_sync" | "process_email";
 
@@ -87,7 +91,8 @@ export async function processEmailSyncQueue(): Promise<{ processed: number }> {
 
   for (const job of pending) {
     const startedAt = new Date();
-    await db
+    // Kravet er selve opdateringen: to samtidige kørsler får ikke samme job.
+    const [claimed] = await db
       .update(emailSyncQueue)
       .set({
         status: "processing",
@@ -95,7 +100,14 @@ export async function processEmailSyncQueue(): Promise<{ processed: number }> {
         attemptCount: sql`${emailSyncQueue.attemptCount} + 1`,
         updatedAt: startedAt,
       })
-      .where(eq(emailSyncQueue.id, job.id));
+      .where(
+        and(
+          eq(emailSyncQueue.id, job.id),
+          eq(emailSyncQueue.status, "pending"),
+        ),
+      )
+      .returning({ id: emailSyncQueue.id });
+    if (!claimed) continue;
 
     try {
       if (job.jobType === "incremental_sync") {
@@ -247,11 +259,7 @@ async function runIncrementalSync(
   }
 
   // Resolve org for task inserts
-  const orgMembership = await db.query.members.findFirst({
-    where: eq(members.userId, userId),
-    columns: { organizationId: true },
-  });
-  const orgId = orgMembership?.organizationId ?? null;
+  const orgId = await resolvePrimaryOrgId({ db, userId });
   // AI-kald sker under samme organisation som opgaven, mailen lander i:
   // det er den organisations samtykke, der gælder (#1355). Nye opgaver lander
   // i orgId; svar i en eksisterende tråd følger trådens opgave (se løkken).
@@ -263,14 +271,16 @@ async function runIncrementalSync(
     );
   }
 
-  const client = new ImapClientService({
-    host: integration.imapHost,
-    port: integration.imapPort,
-    user: integration.imapUsername,
-    password: decryptedPassword,
-    tls: integration.imapUseSSL,
-    mailbox: integration.targetMailbox,
-  });
+  const connect = () =>
+    new ImapClientService({
+      host: integration.imapHost,
+      port: integration.imapPort,
+      user: integration.imapUsername,
+      password: decryptedPassword,
+      tls: integration.imapUseSSL,
+      mailbox: integration.targetMailbox,
+    });
+  const client = connect();
 
   const startedAt = new Date();
   let processedCount = 0;
@@ -283,53 +293,27 @@ async function runIncrementalSync(
 
   try {
     // F3: UID-based fetch if uidValidity matches, else date-based fallback
-    let emails: EmailMessage[];
-    let newUidValidity: number | undefined;
-    let newHighestUid: number | undefined;
-
-    const canUseUid =
+    // Dato-vejen bruges første gang, ved nyt uidValidity og ved et bedt
+    // tilbageblik; den gemmer, hvor UID-vejen fortsætter.
+    const sinceDate = overrideSinceDays
+      ? new Date(Date.now() - overrideSinceDays * 24 * 60 * 60 * 1000)
+      : integration.lastSyncedAt
+        ? new Date(integration.lastSyncedAt)
+        : new Date(
+            Date.now() - DEFAULT_SYNC_LOOKBACK_DAYS * 24 * 60 * 60 * 1000,
+          );
+    let fetched =
       !overrideSinceDays &&
       integration.uidValidity &&
-      integration.highestProcessedUid;
-
-    if (canUseUid && integration.highestProcessedUid) {
-      const uidResult = await client.fetchNewEmailsByUid(
-        integration.highestProcessedUid,
-      );
-
-      if (uidResult.uidValidity === integration.uidValidity) {
-        emails = uidResult.messages;
-        newHighestUid = uidResult.highestUid;
-        newUidValidity = uidResult.uidValidity;
-      } else {
-        // UIDVALIDITY changed — full date-based resync
-        const sinceDate = integration.lastSyncedAt
-          ? new Date(integration.lastSyncedAt)
-          : new Date(
-              Date.now() - DEFAULT_SYNC_LOOKBACK_DAYS * 24 * 60 * 60 * 1000,
-            );
-        emails = await client.fetchNewEmails(sinceDate);
-        newUidValidity = uidResult.uidValidity;
-        newHighestUid =
-          emails.length > 0
-            ? Math.max(...emails.map((e) => e.uid || 0))
-            : undefined;
-      }
-    } else {
-      const sinceDate = overrideSinceDays
-        ? new Date(Date.now() - overrideSinceDays * 24 * 60 * 60 * 1000)
-        : integration.lastSyncedAt
-          ? new Date(integration.lastSyncedAt)
-          : new Date(
-              Date.now() - DEFAULT_SYNC_LOOKBACK_DAYS * 24 * 60 * 60 * 1000,
-            );
-      emails = await client.fetchNewEmails(sinceDate);
-      // Try to capture UID info for future syncs
-      newHighestUid =
-        emails.length > 0
-          ? Math.max(...emails.map((e) => e.uid || 0))
-          : undefined;
+      integration.highestProcessedUid
+        ? await client.fetchNewEmailsByUid(integration.highestProcessedUid)
+        : null;
+    if (!fetched || fetched.uidValidity !== integration.uidValidity) {
+      // En ny klient: imapflow kan ikke forbinde igen efter logout.
+      fetched = await (fetched ? connect() : client).fetchNewEmails(sinceDate);
     }
+    const emails = fetched.messages;
+    let highestUid = fetched.highestUid;
 
     // F4: Domain cache for known customer fast-path
     const domainCache = new Map<
@@ -337,7 +321,7 @@ async function runIncrementalSync(
       { isKnown: boolean; clientId: string | null }
     >();
 
-    for (const email of emails) {
+    const handleEmail = async (email: EmailMessage): Promise<void> => {
       const senderEmail = email.from.email.toLowerCase();
       const senderDomain = senderEmail.split("@")[1] || "";
 
@@ -384,13 +368,13 @@ async function runIncrementalSync(
 
       // Client domains only mode: skip emails from non-client domains
       if (integration.clientDomainsOnly && !isKnownCustomer) {
-        continue;
+        return;
       }
 
       // For unknown senders: full filter pipeline
       if (!isKnownCustomer) {
         if (!passesEmailFilters(integration, email.from.email, email.subject)) {
-          continue;
+          return;
         }
         const passesLearned = await passesLearnedRules(
           userId,
@@ -398,7 +382,7 @@ async function runIncrementalSync(
           email.subject,
         );
         if (!passesLearned) {
-          continue;
+          return;
         }
       }
 
@@ -410,7 +394,7 @@ async function runIncrementalSync(
         ),
       });
       if (existing) {
-        continue;
+        return;
       }
 
       // F2: Resolve conversation/thread
@@ -439,6 +423,7 @@ async function runIncrementalSync(
       if (injectionDetected) {
         await db.insert(aiProcessingLogs).values({
           userId,
+          organizationId: emailAiContext.orgId,
           sourceType: "email",
           sourceId: email.messageId,
           operation: "parse_email",
@@ -455,9 +440,7 @@ async function runIncrementalSync(
           processingTimeMs: Date.now() - parseStart,
         });
 
-        if (!isKnownCustomer) continue;
-
-        // Sanitize content for known customers — still create task, but with clean content
+        // The mail is still handled, but by rules only and with clean content
         email.subject = sanitizeForPrompt(email.subject, {
           maxLength: 500,
           allowNewlines: false,
@@ -469,7 +452,7 @@ async function runIncrementalSync(
           context: "email-body",
         });
         console.warn(
-          `[EmailSync] Injection detected from known customer ${senderEmail} — content sanitized`,
+          `[EmailSync] Injection suspected in mail ${email.messageId} — content sanitized, AI skipped`,
         );
       }
 
@@ -481,8 +464,9 @@ async function runIncrementalSync(
         (await isAIAvailable(emailAiContext));
       // Den faktiske model til aiProcessingLogs (ikke en fast OpenAI-model)
       const aiModel = shouldUseAI
-        ? ((await aiModelFor(emailAiContext)) ?? "unknown")
+        ? logModelName((await aiModelFor(emailAiContext)) ?? "unknown")
         : "rule-based";
+      const parseMeter = createAIMeter();
 
       let parsed: Awaited<ReturnType<typeof parseEmailToTask>>;
       let senderPriority: "high" | "normal" = "normal";
@@ -490,15 +474,17 @@ async function runIncrementalSync(
       if (isKnownCustomer) {
         // F4: Fast-path for known customers — skip classification, always create task
         senderPriority = "high";
-        parsed = await parseEmailToTask(
-          {
-            subject: email.subject,
-            body: email.bodyText,
-            from: email.from.email,
-            receivedAt: email.receivedDate.toISOString(),
-            headers: email.headers,
-          },
-          shouldUseAI ? emailAiContext : undefined,
+        parsed = await meterAI(parseMeter, () =>
+          parseEmailToTask(
+            {
+              subject: email.subject,
+              body: email.bodyText,
+              from: email.from.email,
+              receivedAt: email.receivedDate.toISOString(),
+              headers: email.headers,
+            },
+            shouldUseAI ? emailAiContext : undefined,
+          ),
         );
       } else {
         // Pre-fetch sender reputation for rule-based classification
@@ -507,16 +493,18 @@ async function runIncrementalSync(
           senderDomain,
         );
 
-        parsed = await parseEmailToTask(
-          {
-            subject: email.subject,
-            body: email.bodyText,
-            from: email.from.email,
-            receivedAt: email.receivedDate.toISOString(),
-            headers: email.headers,
-          },
-          shouldUseAI ? emailAiContext : undefined,
-          { senderReputation: cachedReputation },
+        parsed = await meterAI(parseMeter, () =>
+          parseEmailToTask(
+            {
+              subject: email.subject,
+              body: email.bodyText,
+              from: email.from.email,
+              receivedAt: email.receivedDate.toISOString(),
+              headers: email.headers,
+            },
+            shouldUseAI ? emailAiContext : undefined,
+            { senderReputation: cachedReputation },
+          ),
         );
 
         // F1: AI fallback for uncertain classifications
@@ -534,11 +522,14 @@ async function runIncrementalSync(
               }
             } else {
               // AI quick classify
-              const aiResult = await aiQuickClassify(
-                email.subject,
-                email.bodyText.slice(0, 300),
-                email.from.email,
-                emailAiContext,
+              const classifyMeter = createAIMeter();
+              const aiResult = await meterAI(classifyMeter, () =>
+                aiQuickClassify(
+                  email.subject,
+                  email.bodyText.slice(0, 300),
+                  email.from.email,
+                  emailAiContext,
+                ),
               );
 
               // Update cache
@@ -559,7 +550,9 @@ async function runIncrementalSync(
                 sourceType: "email",
                 sourceId: email.messageId,
                 operation: "quick_classify",
+                organizationId: emailAiContext.orgId,
                 model: aiModel,
+                tokenCount: classifyMeter.tokens,
                 inputData: {
                   subject: email.subject,
                   from: email.from.email,
@@ -583,199 +576,209 @@ async function runIncrementalSync(
             confidence: 0.9,
             matchReason: "domain_cache",
           }
-        : await matchCustomer(email.from.email, emailAiContext);
-
-      let taskId = existingTaskId;
-
-      // F2: If this email belongs to an existing thread, update the task instead of creating
-      if (existingTaskId) {
-        const existingTask = await db.query.tasks.findFirst({
-          where: eq(tasks.id, existingTaskId),
-          columns: {
-            priority: true,
-            status: true,
-            threadEmailCount: true,
-            lastThreadUpdate: true,
-            description: true,
-          },
-        });
-
-        const updates: Record<string, unknown> = {
-          threadEmailCount: sql`COALESCE(${tasks.threadEmailCount}, 1) + 1`,
-          lastThreadUpdate: new Date(),
-          updatedAt: new Date(),
-        };
-
-        // K1: Priority escalation — only for non-automated emails, max once per 24h
-        const isAutoReply =
-          email.headers.autoSubmitted !== null ||
-          email.headers.xAutoResponseSuppress !== null ||
-          email.headers.precedence === "bulk";
-
-        const lastUpdate = existingTask?.lastThreadUpdate
-          ? new Date(existingTask.lastThreadUpdate).getTime()
-          : 0;
-        const hoursSinceLastEscalation =
-          (Date.now() - lastUpdate) / (1000 * 60 * 60);
-
-        if (
-          existingTask &&
-          existingTask.status !== "done" &&
-          existingTask.priority &&
-          !isAutoReply &&
-          hoursSinceLastEscalation >= 24
-        ) {
-          const escalation: Record<string, string> = {
-            low: "medium",
-            medium: "high",
-            high: "urgent",
-          };
-          const newPriority =
-            escalation[existingTask.priority] || existingTask.priority;
-          if (newPriority !== existingTask.priority) {
-            updates.priority = newPriority;
-          }
-        }
-
-        // K2: Thread summary — bounded to prevent unlimited growth
-        const emailCount = (existingTask?.threadEmailCount ?? 1) + 1;
-        const currentDescLen = existingTask?.description?.length ?? 0;
-        if (currentDescLen < 8000) {
-          const summaryLine = `\n\n---\n📧 ${emailCount} emails i tråden. Seneste (${toLocalDateStr(email.receivedDate)}): ${email.subject}`;
-          updates.description = sql`COALESCE(${tasks.description}, '') || ${summaryLine}`;
-        }
-
-        await db.update(tasks).set(updates).where(eq(tasks.id, existingTaskId));
-      } else if (parsed.isActionable) {
-        // Near-duplicate detection: same sender + similar subject within 10 minutes
-        const tenMinutesAgo = new Date(
-          email.receivedDate.getTime() - 10 * 60 * 1000,
-        );
-        const dupHash = hashSubjectDomain(email.subject, senderDomain);
-        // Kun i den organisation, hvis AI-samtykke mailen er behandlet under
-        // og som en ny opgave ville blive oprettet i (#1355)
-        const nearDuplicateTaskId = await findNearDuplicateTaskId(db, {
-          userId,
-          orgId: emailAiContext.orgId,
-          subjectDomainHash: dupHash,
-          since: tenMinutesAgo,
-        });
-        const nearDuplicate = nearDuplicateTaskId
-          ? { taskId: nearDuplicateTaskId }
-          : undefined;
-
-        if (nearDuplicate?.taskId) {
-          // Merge into existing task instead of creating new
-          await db
-            .update(tasks)
-            .set({
-              threadEmailCount: sql`COALESCE(${tasks.threadEmailCount}, 1) + 1`,
-              lastThreadUpdate: new Date(),
-              updatedAt: new Date(),
-            })
-            .where(eq(tasks.id, nearDuplicate.taskId));
-          taskId = nearDuplicate.taskId;
-        }
-
-        if (!nearDuplicate?.taskId) {
-          // Attachment-aware prioritization
-          const attachmentHint = analyzeAttachments(
-            email.attachments.map((a) => ({
-              filename: a.filename,
-              contentType: a.contentType,
-              size: a.size,
-            })),
-          );
-
-          let taskTitle = parsed.title;
-          let taskPriority = parsed.priority;
-
-          if (
-            attachmentHint.titlePrefix &&
-            !taskTitle.toLowerCase().includes("faktura") &&
-            !taskTitle.toLowerCase().includes("kontrakt")
-          ) {
-            taskTitle = `${attachmentHint.titlePrefix}${taskTitle}`;
-          }
-          if (attachmentHint.priorityBoost) {
-            const priorityOrder = ["low", "medium", "high", "urgent"];
-            const currentIdx = priorityOrder.indexOf(taskPriority);
-            const boostIdx = priorityOrder.indexOf(
-              attachmentHint.priorityBoost,
-            );
-            if (boostIdx > currentIdx) {
-              taskPriority =
-                attachmentHint.priorityBoost as typeof taskPriority;
-            }
-          }
-
-          const maxPositionResult = await db
-            .select({ maxPos: sql<number>`COALESCE(MAX(position), 0)` })
-            .from(tasks)
-            .where(eq(tasks.userId, userId));
-          const position = (maxPositionResult[0]?.maxPos ?? 0) + 1;
-
-          const [createdTask] = await db
-            .insert(tasks)
-            .values({
-              userId,
-              organizationId: orgId,
-              title: taskTitle.slice(0, 255),
-              description: parsed.description || email.bodyText.slice(0, 2000),
-              priority: taskPriority,
-              deadline: parsed.deadline ? new Date(parsed.deadline) : null,
-              estimatedMinutes: parsed.estimatedMinutes || null,
-              status: "backlog",
-              position,
-              sourceType: "email",
-              sourceId: email.messageId,
-              aiConfidence: String(parsed.confidence),
-              aiProcessedAt: new Date(),
-              aiSuggestedClient: matched.clientId,
-              clientId:
-                matched.clientId &&
-                matched.confidence >= MATCH_CONFIDENCE_THRESHOLD
-                  ? matched.clientId
-                  : null,
-            })
-            .returning({ id: tasks.id });
-
-          taskId = createdTask.id;
-        } // end !nearDuplicate
-      }
+        : await matchCustomer(email.from.email, emailAiContext, {
+            skipAi: injectionDetected,
+          });
 
       const storedAttachments = await storeAttachments(
         email.attachments,
         email.messageId,
       );
 
-      // Store email thread record with F2 conversation tracking
-      // senderDomain already defined above in the loop
-      await db.insert(emailThreads).values({
-        userId,
-        taskId,
-        messageId: email.messageId,
-        threadId: email.threadId,
-        inReplyTo: email.inReplyTo || null,
-        references: email.references,
-        conversationId,
-        threadPosition,
-        senderPriority,
-        subject: email.subject,
-        fromEmail: email.from.email,
-        fromName: email.from.name || null,
-        toEmails: email.to,
-        ccEmails: email.cc,
-        receivedDate: email.receivedDate,
-        bodyText: email.bodyText,
-        bodyHtml: email.bodyHtml,
-        attachments: storedAttachments,
-        isProcessed: true,
-        matchedClientId: matched.clientId,
-        matchConfidence: String(matched.confidence),
-        subjectDomainHash: hashSubjectDomain(email.subject, senderDomain),
-        createdAt: new Date(),
-        updatedAt: new Date(),
+      // Opgaven og tråden sammen: tråden er det, der kender mailen næste gang,
+      // så en opgave uden tråd ville blive lavet igen.
+      await db.transaction(async (tx) => {
+        let taskId = existingTaskId;
+
+        // F2: If this email belongs to an existing thread, update the task instead of creating
+        if (existingTaskId) {
+          const existingTask = await tx.query.tasks.findFirst({
+            where: eq(tasks.id, existingTaskId),
+            columns: {
+              priority: true,
+              status: true,
+              threadEmailCount: true,
+              lastThreadUpdate: true,
+              description: true,
+            },
+          });
+
+          const updates: Record<string, unknown> = {
+            threadEmailCount: sql`COALESCE(${tasks.threadEmailCount}, 1) + 1`,
+            lastThreadUpdate: new Date(),
+            updatedAt: new Date(),
+          };
+
+          // K1: Priority escalation — only for non-automated emails, max once per 24h
+          const isAutoReply =
+            email.headers.autoSubmitted !== null ||
+            email.headers.xAutoResponseSuppress !== null ||
+            email.headers.precedence === "bulk";
+
+          const lastUpdate = existingTask?.lastThreadUpdate
+            ? new Date(existingTask.lastThreadUpdate).getTime()
+            : 0;
+          const hoursSinceLastEscalation =
+            (Date.now() - lastUpdate) / (1000 * 60 * 60);
+
+          if (
+            existingTask &&
+            existingTask.status !== "done" &&
+            existingTask.priority &&
+            !isAutoReply &&
+            hoursSinceLastEscalation >= 24
+          ) {
+            const escalation: Record<string, string> = {
+              low: "medium",
+              medium: "high",
+              high: "urgent",
+            };
+            const newPriority =
+              escalation[existingTask.priority] || existingTask.priority;
+            if (newPriority !== existingTask.priority) {
+              updates.priority = newPriority;
+            }
+          }
+
+          // K2: Thread summary — bounded to prevent unlimited growth
+          const emailCount = (existingTask?.threadEmailCount ?? 1) + 1;
+          const currentDescLen = existingTask?.description?.length ?? 0;
+          if (currentDescLen < 8000) {
+            const summaryLine = `\n\n---\n📧 ${emailCount} emails i tråden. Seneste (${toLocalDateStr(email.receivedDate)}): ${email.subject}`;
+            updates.description = sql`COALESCE(${tasks.description}, '') || ${summaryLine}`;
+          }
+
+          await tx
+            .update(tasks)
+            .set(updates)
+            .where(eq(tasks.id, existingTaskId));
+        } else if (parsed.isActionable) {
+          // Near-duplicate detection: same sender + similar subject within 10 minutes
+          const tenMinutesAgo = new Date(
+            email.receivedDate.getTime() - 10 * 60 * 1000,
+          );
+          const dupHash = hashSubjectDomain(email.subject, senderDomain);
+          // Kun i den organisation, hvis AI-samtykke mailen er behandlet under
+          // og som en ny opgave ville blive oprettet i (#1355)
+          const nearDuplicateTaskId = await findNearDuplicateTaskId(tx, {
+            userId,
+            orgId: emailAiContext.orgId,
+            subjectDomainHash: dupHash,
+            since: tenMinutesAgo,
+          });
+          const nearDuplicate = nearDuplicateTaskId
+            ? { taskId: nearDuplicateTaskId }
+            : undefined;
+
+          if (nearDuplicate?.taskId) {
+            // Merge into existing task instead of creating new
+            await tx
+              .update(tasks)
+              .set({
+                threadEmailCount: sql`COALESCE(${tasks.threadEmailCount}, 1) + 1`,
+                lastThreadUpdate: new Date(),
+                updatedAt: new Date(),
+              })
+              .where(eq(tasks.id, nearDuplicate.taskId));
+            taskId = nearDuplicate.taskId;
+          }
+
+          if (!nearDuplicate?.taskId) {
+            // Attachment-aware prioritization
+            const attachmentHint = analyzeAttachments(
+              email.attachments.map((a) => ({
+                filename: a.filename,
+                contentType: a.contentType,
+                size: a.size,
+              })),
+            );
+
+            let taskTitle = parsed.title;
+            let taskPriority = parsed.priority;
+
+            if (
+              attachmentHint.titlePrefix &&
+              !taskTitle.toLowerCase().includes("faktura") &&
+              !taskTitle.toLowerCase().includes("kontrakt")
+            ) {
+              taskTitle = `${attachmentHint.titlePrefix}${taskTitle}`;
+            }
+            if (attachmentHint.priorityBoost) {
+              const priorityOrder = ["low", "medium", "high", "urgent"];
+              const currentIdx = priorityOrder.indexOf(taskPriority);
+              const boostIdx = priorityOrder.indexOf(
+                attachmentHint.priorityBoost,
+              );
+              if (boostIdx > currentIdx) {
+                taskPriority =
+                  attachmentHint.priorityBoost as typeof taskPriority;
+              }
+            }
+
+            const maxPositionResult = await tx
+              .select({ maxPos: sql<number>`COALESCE(MAX(position), 0)` })
+              .from(tasks)
+              .where(eq(tasks.userId, userId));
+            const position = (maxPositionResult[0]?.maxPos ?? 0) + 1;
+
+            const [createdTask] = await tx
+              .insert(tasks)
+              .values({
+                userId,
+                organizationId: orgId,
+                title: taskTitle.slice(0, 255),
+                description:
+                  parsed.description || email.bodyText.slice(0, 2000),
+                priority: taskPriority,
+                deadline: parsed.deadline ? new Date(parsed.deadline) : null,
+                estimatedMinutes: parsed.estimatedMinutes || null,
+                status: "backlog",
+                position,
+                sourceType: "email",
+                sourceId: email.messageId,
+                aiConfidence: String(parsed.confidence),
+                aiProcessedAt: new Date(),
+                aiSuggestedClient: matched.clientId,
+                clientId:
+                  matched.clientId &&
+                  matched.confidence >= MATCH_CONFIDENCE_THRESHOLD
+                    ? matched.clientId
+                    : null,
+              })
+              .returning({ id: tasks.id });
+
+            taskId = createdTask.id;
+          } // end !nearDuplicate
+        }
+
+        // Store email thread record with F2 conversation tracking
+        // senderDomain already defined above in the loop
+        await tx.insert(emailThreads).values({
+          userId,
+          taskId,
+          messageId: email.messageId,
+          threadId: email.threadId,
+          inReplyTo: email.inReplyTo || null,
+          references: email.references,
+          conversationId,
+          threadPosition,
+          senderPriority,
+          subject: email.subject,
+          fromEmail: email.from.email,
+          fromName: email.from.name || null,
+          toEmails: email.to,
+          ccEmails: email.cc,
+          receivedDate: email.receivedDate,
+          bodyText: email.bodyText,
+          bodyHtml: email.bodyHtml,
+          attachments: storedAttachments,
+          isProcessed: true,
+          matchedClientId: matched.clientId,
+          matchConfidence: String(matched.confidence),
+          subjectDomainHash: hashSubjectDomain(email.subject, senderDomain),
+          createdAt: new Date(),
+          updatedAt: new Date(),
+        });
       });
 
       await db.insert(aiProcessingLogs).values({
@@ -783,7 +786,9 @@ async function runIncrementalSync(
         sourceType: "email",
         sourceId: email.messageId,
         operation: "parse_email",
+        organizationId: emailAiContext.orgId,
         model: aiModel,
+        tokenCount: parseMeter.tokens,
         inputData: {
           subject: email.subject,
           from: email.from.email,
@@ -798,6 +803,19 @@ async function runIncrementalSync(
       });
 
       processedCount++;
+    };
+
+    for (const email of emails) {
+      try {
+        await handleEmail(email);
+      } catch (error) {
+        // Én mail må ikke spærre for resten. Den prøves igen i de næste
+        // kørsler og opgives efter MAX_EMAIL_ATTEMPTS.
+        const attempts = await recordEmailFailure(userId, email, error);
+        if (attempts < MAX_EMAIL_ATTEMPTS && email.uid) {
+          highestUid = Math.min(highestUid, email.uid - 1);
+        }
+      }
     }
 
     // Update integration with sync results and UID tracking
@@ -812,11 +830,15 @@ async function runIncrementalSync(
       updatedAt: new Date(),
     };
 
-    if (newUidValidity) {
-      updateData.uidValidity = newUidValidity;
-    }
-    if (newHighestUid && newHighestUid > 0) {
-      updateData.highestProcessedUid = newHighestUid;
+    // UID'er er 32-bit uden fortegn, kolonnerne er med. Uden for området
+    // bruges dato-vejen fortsat.
+    if (
+      fetched.uidValidity > 0 &&
+      highestUid > 0 &&
+      Math.max(fetched.uidValidity, highestUid) <= MAX_INT4
+    ) {
+      updateData.uidValidity = fetched.uidValidity;
+      updateData.highestProcessedUid = highestUid;
     }
 
     await db
@@ -861,6 +883,33 @@ async function runIncrementalSync(
 
     throw error;
   }
+}
+
+/** Gem den fejlede mail, og svar, hvor mange gange den nu er fejlet. */
+async function recordEmailFailure(
+  userId: string,
+  email: EmailMessage,
+  error: unknown,
+): Promise<number> {
+  const message = error instanceof Error ? error.message : "Unknown error";
+  console.error(`[EmailSync] Mail with UID ${email.uid} failed: ${message}`);
+  await db.insert(aiProcessingLogs).values({
+    userId,
+    sourceType: "email",
+    sourceId: email.messageId.slice(0, 255),
+    operation: "sync_email",
+    model: "rule-based",
+    status: "error",
+    errorMessage: message,
+  });
+  return db.$count(
+    aiProcessingLogs,
+    and(
+      eq(aiProcessingLogs.userId, userId),
+      eq(aiProcessingLogs.operation, "sync_email"),
+      eq(aiProcessingLogs.sourceId, email.messageId.slice(0, 255)),
+    ),
+  );
 }
 
 async function passesLearnedRules(

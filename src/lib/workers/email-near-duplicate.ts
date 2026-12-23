@@ -27,7 +27,7 @@ export function nearDuplicateWhere(params: {
 
 /** Opgaven, en nær-dublet skal flettes ind i, i samme organisation */
 export async function findNearDuplicateTaskId(
-  database: typeof dbType,
+  database: Pick<typeof dbType, "select">,
   params: Parameters<typeof nearDuplicateWhere>[0],
 ): Promise<string | null> {
   const [row] = await database

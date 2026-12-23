@@ -37,7 +37,7 @@ function isIgnorable(text: string) {
     // Eksterne requests afvises bevidst af fixturen.
     text.includes("net::ERR_FAILED") ||
     text.includes("net::ERR_BLOCKED_BY_CLIENT") ||
-    /googletagmanager|googlesyndication|google-analytics|analytics\.holstjensen/.test(
+    /googletagmanager|googlesyndication|google-analytics|stats\.mahoje\.dk/.test(
       text,
     ) ||
     isKnownDevNoise(text)

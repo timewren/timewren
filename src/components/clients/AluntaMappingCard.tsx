@@ -31,8 +31,8 @@ export function AluntaMappingCard({ clientId }: AluntaMappingCardProps) {
           ? t("aluntaMapping.resumed")
           : t("aluntaMapping.paused"),
       );
-      utils.aluntaKlippekort.getMappingForClient.invalidate({ clientId });
-      utils.aluntaKlippekort.listMappings.invalidate();
+      void utils.aluntaKlippekort.getMappingForClient.invalidate({ clientId });
+      void utils.aluntaKlippekort.listMappings.invalidate();
     },
     onError: (error) => {
       toast.error(t("aluntaMapping.updateFailed"), {
@@ -44,8 +44,8 @@ export function AluntaMappingCard({ clientId }: AluntaMappingCardProps) {
   const deleteMutation = trpc.aluntaKlippekort.deleteMapping.useMutation({
     onSuccess: () => {
       toast.success(t("aluntaMapping.deleted"));
-      utils.aluntaKlippekort.getMappingForClient.invalidate({ clientId });
-      utils.aluntaKlippekort.listMappings.invalidate();
+      void utils.aluntaKlippekort.getMappingForClient.invalidate({ clientId });
+      void utils.aluntaKlippekort.listMappings.invalidate();
       setConfirmDelete(false);
     },
     onError: (error) => {

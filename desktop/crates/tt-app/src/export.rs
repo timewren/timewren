@@ -424,7 +424,8 @@ pub fn invoice_file_name(inv: &Invoice) -> String {
     }
 }
 
-/// Mappen, eksport gemmes i: Overførsler/Downloads, ellers hjemmemappen.
+/// Mappen, den fulde udgave gemmer eksport i: Overførsler/Downloads, ellers
+/// hjemmemappen. App Store-udgaven spørger i stedet (`gem::save`).
 /// `TT_EXPORT_DIR` tvinger en mappe (tests og skærmbilleder).
 pub fn export_dir() -> std::path::PathBuf {
     if let Some(dir) = std::env::var_os("TT_EXPORT_DIR") {

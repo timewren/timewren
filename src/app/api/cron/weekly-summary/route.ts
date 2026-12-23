@@ -1,4 +1,6 @@
 import { and, between, eq, isNull, ne, or } from "drizzle-orm";
+import { isEnterpriseEnabled, loadWorkTimeContext } from "@/lib/coverage/load";
+import { usersWithTime } from "@/lib/cron/candidates";
 import { getUserOrgId } from "@/lib/cron/get-user-org";
 import { withCronLogging } from "@/lib/cron/log-cron-run";
 import { db } from "@/lib/db";
@@ -20,6 +22,7 @@ import {
 import { notCancelledTask } from "@/lib/kanban/lanes-server";
 import { isChannelActiveToday } from "@/lib/notifications";
 import { decryptChannelWebhooks } from "@/lib/notifications/webhook-secrets";
+import { type WeekOverview, weekOverview } from "@/lib/reports/weekly-overview";
 import {
   addDaysToDateStr,
   copenhagenDayEndExclusive,
@@ -29,7 +32,12 @@ import {
   toCopenhagenDateStr,
   weekStartDateStr,
 } from "@/lib/time/copenhagen";
-import { captureRouteError } from "@/lib/utils/sentry";
+import {
+  type CronFailure,
+  captureCronErrors,
+  cronErrorText,
+  cronFailure,
+} from "@/lib/utils/sentry";
 
 // Cron schedule: 0 8 * * 1 (Every Monday at 08:00)
 
@@ -49,6 +57,8 @@ function getWeekNumber(date: Date): number {
  * vises som samme dato både i UTC og i Europe/Copenhagen.
  */
 function getWeekBounds(weeksAgo: number): {
+  /** Ugens danske datoer, mandag til søndag */
+  dates: string[];
   start: Date;
   end: Date;
   labelStart: Date;
@@ -60,6 +70,7 @@ function getWeekBounds(weeksAgo: number): {
   );
   const sunday = addDaysToDateStr(monday, 6);
   return {
+    dates: Array.from({ length: 7 }, (_, i) => addDaysToDateStr(monday, i)),
     start: copenhagenDayStart(monday),
     end: new Date(copenhagenDayEndExclusive(sunday).getTime() - 1),
     labelStart: entryDateFromStr(monday),
@@ -97,9 +108,12 @@ export const GET = withCronLogging("weekly-summary", async (_request) => {
   const year = lastWeek.labelStart.getUTCFullYear();
 
   let sentCount = 0;
-  const errors: string[] = [];
+  const errors: CronFailure[] = [];
+
+  const candidates = await usersWithTime(lastWeek.start, lastWeek.end);
 
   for (const { user } of usersWithPrefs) {
+    if (!candidates.has(user.id)) continue;
     try {
       // Dedup: never send more than one weekly summary per ~week, even if the
       // cron is re-triggered (redeploy / manual run).
@@ -124,6 +138,7 @@ export const GET = withCronLogging("weekly-summary", async (_request) => {
           date: timeEntries.date,
           clientId: timeEntries.clientId,
           isBilled: timeEntries.isBilled,
+          isBillable: timeEntries.isBillable,
         })
         .from(timeEntries)
         .where(
@@ -229,6 +244,30 @@ export const GET = withCronLogging("weekly-summary", async (_request) => {
         .sort((a, b) => b.hours - a.hours)
         .slice(0, 3);
 
+      // Fakturerbart, belægningsgrad og huller mod normtiden
+      // (lib/reports/weekly-overview.ts). Fejler arbejdstiden, sendes
+      // mailen uden de tre tal.
+      let overview: WeekOverview | null = null;
+      try {
+        const wt = await loadWorkTimeContext(db, user.id, orgId, {
+          enterpriseEnabled: await isEnterpriseEnabled(db, orgId),
+        });
+        overview = weekOverview(
+          lastWeekEntries.map((e) => ({
+            hours: parseFloat(e.hours || "0"),
+            isBillable: e.isBillable,
+            date: toCopenhagenDateStr(e.date),
+          })),
+          lastWeek.dates,
+          wt.hoursFor,
+        );
+      } catch (overviewError) {
+        console.error(
+          `Weekly overview unavailable for user ${user.id}:`,
+          overviewError,
+        );
+      }
+
       // Send email
       await sendWeeklySummaryEmail({
         to: user.email,
@@ -242,6 +281,7 @@ export const GET = withCronLogging("weekly-summary", async (_request) => {
         unbilledAmount,
         topClients,
         daysTracked,
+        overview,
         userId: user.id,
       });
 
@@ -326,19 +366,13 @@ export const GET = withCronLogging("weekly-summary", async (_request) => {
 
       sentCount++;
     } catch (error) {
-      console.error(
-        `Failed to send weekly summary for user ${user.id}:`,
-        error,
-      );
-      errors.push(`User ${user.id}: ${(error as Error).message}`);
+      console.error("Failed to send weekly summary:", cronErrorText(error));
+      errors.push(cronFailure(user.id, error));
     }
   }
 
   if (errors.length > 0) {
-    captureRouteError(new Error(errors.join("; ")), {
-      route: "/api/cron/weekly-summary",
-      type: "cron",
-    });
+    captureCronErrors(errors, "/api/cron/weekly-summary");
   }
 
   return {

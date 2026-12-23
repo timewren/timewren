@@ -98,7 +98,7 @@ function SettingsSection({ data }: { data: Settings }) {
   );
   const mutation = trpc.enterprise.updatePayrollSettings.useMutation({
     onSuccess: () => {
-      utils.enterprise.getPayrollSettings.invalidate();
+      void utils.enterprise.getPayrollSettings.invalidate();
       toast.success(t("settings.saved"));
     },
     onError: (e) => toast.error(e.message),
@@ -225,9 +225,9 @@ function WageTypesSection({ data }: { data: Settings }) {
   const [showArchived, setShowArchived] = useState(false);
 
   const invalidate = () => {
-    utils.enterprise.getPayrollSettings.invalidate();
-    utils.enterprise.previewPayrollExport.invalidate();
-    utils.enterprise.runReport.invalidate();
+    void utils.enterprise.getPayrollSettings.invalidate();
+    void utils.enterprise.previewPayrollExport.invalidate();
+    void utils.enterprise.runReport.invalidate();
   };
   const create = trpc.enterprise.createWageType.useMutation({
     onSuccess: () => {
@@ -493,9 +493,9 @@ function RulesSection({ data }: { data: Settings }) {
   }, [draft.wageTypeId, activeWageTypes]);
 
   const invalidate = () => {
-    utils.enterprise.getPayrollSettings.invalidate();
-    utils.enterprise.previewPayrollExport.invalidate();
-    utils.enterprise.runReport.invalidate();
+    void utils.enterprise.getPayrollSettings.invalidate();
+    void utils.enterprise.previewPayrollExport.invalidate();
+    void utils.enterprise.runReport.invalidate();
   };
   const create = trpc.enterprise.createMappingRule.useMutation({
     onSuccess: () => {
@@ -849,11 +849,11 @@ function FallbackCodesSection({ data }: { data: Settings }) {
   const t = useTranslations("enterprisePayroll");
   const utils = trpc.useUtils();
   const invalidate = () => {
-    utils.enterprise.getPayrollSettings.invalidate();
-    utils.enterprise.previewPayrollExport.invalidate();
-    utils.enterprise.listActivityTypes.invalidate();
-    utils.enterprise.listTypes.invalidate();
-    utils.enterprise.runReport.invalidate();
+    void utils.enterprise.getPayrollSettings.invalidate();
+    void utils.enterprise.previewPayrollExport.invalidate();
+    void utils.enterprise.listActivityTypes.invalidate();
+    void utils.enterprise.listTypes.invalidate();
+    void utils.enterprise.runReport.invalidate();
   };
   const setAbsence = trpc.enterprise.setAbsenceTypePayrollCode.useMutation({
     onSuccess: () => {
@@ -1008,9 +1008,9 @@ function EmployeeNumbersSection({ data }: { data: Settings }) {
   const [filter, setFilter] = useState("");
   const mutation = trpc.enterprise.setEmployeePayrollIds.useMutation({
     onSuccess: () => {
-      utils.enterprise.getPayrollSettings.invalidate();
-      utils.enterprise.previewPayrollExport.invalidate();
-      utils.enterprise.runReport.invalidate();
+      void utils.enterprise.getPayrollSettings.invalidate();
+      void utils.enterprise.previewPayrollExport.invalidate();
+      void utils.enterprise.runReport.invalidate();
       toast.success(t("employees.saved"));
     },
     onError: (e) => toast.error(e.message),

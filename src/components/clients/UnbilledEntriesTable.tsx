@@ -12,7 +12,8 @@ import {
 import { useLocale, useTranslations } from "next-intl";
 import { useMemo, useState } from "react";
 import { toIntlLocale } from "@/i18n/format-locale";
-import { formatCurrency, formatTime } from "@/lib/format";
+import { formatCurrency, formatEntryDuration, formatHours } from "@/lib/format";
+import { lineMoney } from "@/lib/money";
 
 interface TimeEntry {
   id: string;
@@ -88,7 +89,7 @@ export function UnbilledEntriesTable({
       const hours = parseFloat(entry.hours || "0");
       const rate = parseFloat(entry.billableRate || "0");
       group.totalHours += hours;
-      group.totalValue += hours * rate;
+      group.totalValue += lineMoney(hours, rate);
     }
 
     // Sort entries within each group by date (newest first)
@@ -116,7 +117,7 @@ export function UnbilledEntriesTable({
     const totalValue = selectedEntries.reduce((sum, e) => {
       const hours = parseFloat(e.hours || "0");
       const rate = parseFloat(e.billableRate || "0");
-      return sum + hours * rate;
+      return sum + lineMoney(hours, rate);
     }, 0);
 
     return {
@@ -135,7 +136,7 @@ export function UnbilledEntriesTable({
     const totalValue = unbilledEntries.reduce((sum, e) => {
       const hours = parseFloat(e.hours || "0");
       const rate = parseFloat(e.billableRate || "0");
-      return sum + hours * rate;
+      return sum + lineMoney(hours, rate);
     }, 0);
 
     return {
@@ -244,7 +245,7 @@ export function UnbilledEntriesTable({
               {t("unbilled.unbilledLabel")}
             </div>
             <div className="font-semibold text-gray-900 dark:text-white">
-              {formatTime(overallStats.totalHours)} ={" "}
+              {formatHours(overallStats.totalHours)} ={" "}
               {formatCurrency(overallStats.totalValue)}
             </div>
           </div>
@@ -337,7 +338,7 @@ export function UnbilledEntriesTable({
                 {/* Project totals */}
                 <div className="flex items-center gap-2 sm:gap-4 text-sm">
                   <span className="text-gray-600 dark:text-gray-400">
-                    {formatTime(group.totalHours)}
+                    {formatHours(group.totalHours)}
                   </span>
                   <span className="font-medium text-gray-900 dark:text-white">
                     {formatCurrency(group.totalValue)}
@@ -352,7 +353,7 @@ export function UnbilledEntriesTable({
                     const isSelected = selectedIds.includes(entry.id);
                     const hours = parseFloat(entry.hours || "0");
                     const rate = parseFloat(entry.billableRate || "0");
-                    const value = hours * rate;
+                    const value = lineMoney(hours, rate);
 
                     return (
                       // biome-ignore lint/a11y/noStaticElementInteractions: række-klik er musegenvej; knapperne i rækken er tastaturvejen
@@ -401,7 +402,7 @@ export function UnbilledEntriesTable({
                         <div className="w-14 sm:w-16 flex-shrink-0 text-right">
                           <span className="inline-flex items-center gap-1 text-sm text-gray-600 dark:text-gray-400">
                             <Clock className="h-3.5 w-3.5" />
-                            {formatTime(hours)}
+                            {formatEntryDuration(hours)}
                           </span>
                         </div>
 
@@ -437,7 +438,7 @@ export function UnbilledEntriesTable({
                   •
                 </span>
                 <span className="text-brand-700 dark:text-brand-300">
-                  {formatTime(selectedStats.totalHours)} ={" "}
+                  {formatHours(selectedStats.totalHours)} ={" "}
                   {formatCurrency(selectedStats.totalValue)}
                 </span>
               </div>

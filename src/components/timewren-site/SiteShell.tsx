@@ -16,10 +16,15 @@ export async function siteLocale({ params }: SiteParams): Promise<Locale> {
 export function SiteShell({
   locale,
   page,
+  guidesLocales,
+  guideSlug,
   children,
 }: {
   locale: Locale;
   page: SitePage;
+  /** Guide-sider: sprogene, siden findes på (sprogmenuen følger dem). */
+  guidesLocales?: readonly Locale[];
+  guideSlug?: string;
   children: React.ReactNode;
 }) {
   const t = siteTranslator(locale);
@@ -28,7 +33,15 @@ export function SiteShell({
       <a className="skip" href="#main">
         {t("nav.skip")}
       </a>
-      <SiteHeader locale={locale} page={page} />
+      <SiteHeader
+        locale={locale}
+        page={page}
+        guide={
+          guidesLocales
+            ? { locales: guidesLocales, slug: guideSlug }
+            : undefined
+        }
+      />
       <main id="main">{children}</main>
       <SiteFooter locale={locale} />
     </>

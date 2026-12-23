@@ -19,6 +19,7 @@ export const metadata: Metadata = {
   ],
   alternates: { canonical: "/timeregistrering-haandvaerker" },
   openGraph: {
+    images: ["/opengraph-image"],
     title: TITLE,
     description: DESCRIPTION,
     url: "/timeregistrering-haandvaerker",
@@ -30,7 +31,7 @@ const FAQ = [
   {
     question: "Er TimeTrack et ordrestyringssystem?",
     answer:
-      "Nej. TimeTrack har ikke materialestyring, varekataloger, fotodokumentation eller kvalitetssikring. Har du brug for det, er et ordrestyringssystem som Ordrestyring, Minuba eller Apacta et bedre valg. TimeTrack passer til den lille virksomhed, der primært skal have timerne registreret og faktureret uden papir og SMS’er.",
+      "Nej. TimeTrack har timer, materialer, kørsel, billeder og kundens kvittering på sagen, men ingen varekataloger fra grossister, ingen tilbudsmodul og ingen kvalitetssikring. Har du brug for det, er et ordrestyringssystem som Ordrestyring, Minuba eller Apacta et bedre valg. TimeTrack passer til den lille virksomhed, der vil have timer og materialer fra pladsen til fakturaen uden papir og SMS’er.",
   },
   {
     question: "Hvad koster det for et lille firma?",
@@ -176,8 +177,8 @@ export default function TimeregistreringHaandvaerkerPage() {
               <Link href="/e-conomic" className="text-brand-600 underline">
                 e-conomic
               </Link>{" "}
-              er der integration og fakturagrundlag. Materialer lægger du på i
-              regnskabsprogrammet.
+              er der integration og fakturagrundlag. Materialer og kørsel på
+              sagen kommer med på fakturaen som egne linjer.
             </li>
           </ol>
         </div>
@@ -213,18 +214,21 @@ export default function TimeregistreringHaandvaerkerPage() {
             Hvad TimeTrack ikke er
           </h2>
           <p>
-            TimeTrack er timeregistrering og fakturering, ikke ordrestyring. Der
-            er ingen materialestyring, ingen varekataloger fra grossister, ingen
-            fotodokumentation og ingen KLS. Har du brug for det, er et
-            ordrestyringssystem som Ordrestyring, Minuba eller Apacta et bedre
-            valg, selv om det koster mere.
+            TimeTrack er timeregistrering og fakturering, ikke ordrestyring. Du
+            kan skrive materialer, kørsel og billeder på sagen og få kundens
+            underskrift på timesedlen, men der er ingen varekataloger fra
+            grossister og ingen KLS. Se{" "}
+            <Link href="/haandvaerker" className="text-brand-600 underline">
+              TimeTrack til håndværkere
+            </Link>
+            . Har du brug for det, er et ordrestyringssystem som Ordrestyring,
+            Minuba eller Apacta et bedre valg, selv om det koster mere.
           </p>
           <p>
-            TimeTrack passer, når I er få mand, materialerne allerede håndteres
-            i regnskabsprogrammet, og det, der mangler, er at få timerne fra
-            byggepladsen til fakturaen uden papir. Har du ansatte, skal deres
-            arbejdstid desuden registreres efter reglerne fra 1. juli 2024. Det
-            klarer planen{" "}
+            TimeTrack passer, når I er få mand, og det, der mangler, er at få
+            timer og materialer fra byggepladsen til fakturaen uden papir. Har
+            du ansatte, skal deres arbejdstid desuden registreres efter reglerne
+            fra 1. juli 2024. Det klarer planen{" "}
             <Link href="/virksomheder" className="text-brand-600 underline">
               Virksomhed
             </Link>{" "}

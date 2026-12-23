@@ -28,9 +28,57 @@ export interface TimerStartPayload {
   clientId: string | null;
   taskId: string | null;
   description: string;
+  /**
+   * Må starten ikke erstatte en pause på serveren? Falsk, når den genoptager
+   * en ældre pause uden id. Mangler på elementer lagt i køen før.
+   */
+  refusePaused?: boolean;
+  /** Pauset session, brugeren kasserede før starten: den må erstattes. */
+  discardsSessionId?: string;
+}
+
+/** Pausen på serveren, som en start blev afvist af (`paused_session`). */
+export interface PausedTimer {
+  sessionId: string | null;
+  seconds: number;
+  projectId: string | null;
+  clientId: string | null;
+  taskId: string | null;
+  description: string;
+}
+
+/**
+ * Sessionen, som brugeren satte den uden net: pauset (startTime null) eller
+ * genoptaget. Kun den seneste tilstand betyder noget for serveren, så der er
+ * højst ét ventende element pr. session.
+ */
+export interface TimerStatePayload {
+  isRunning: boolean;
+  /** Tidspunktet for genoptagelsen; null på pause. */
+  startTime: number | null;
+  sessionStartTime: number;
+  /** Optjent tid før `startTime` (hele tiden på en pause). */
+  baseSeconds: number;
+  projectId: string | null;
+  clientId: string | null;
+  taskId: string | null;
+  description: string;
+  /** Detaljerne er dem, serveren sidst viste: behold rækkens nyere. */
+  keepDetails: boolean;
 }
 
 export type QueueOp =
+  | {
+      kind: "timer.state";
+      opId: string;
+      sessionId: string | null;
+      /** Rækkens start og version, som vi så dem før ændringen. */
+      serverStartTime: number | null;
+      knownVersion: number | null;
+      /** Som på `timer.stop`: et ubesvaret claim, der kan være landet. */
+      lostClaimVersion?: number;
+      payload: TimerStatePayload;
+    }
   | {
       kind: "timer.start";
       opId: string;
@@ -58,8 +106,18 @@ export type QueueOp =
       serverKnown: boolean;
       /** Sat lige før claimet sendes — et tabt svar efterlader os ellers blinde. */
       claiming?: boolean;
+      /**
+       * Versionen i et online-claim, der aldrig fik svar. Landede det, står
+       * rækken i 'stopping' på netop versionen efter, og claimet er vores.
+       */
+      lostClaimVersion?: number;
       /** Sat når claimet er taget — beviset på, at retten til at gemme er vores. */
       claimedVersion?: number;
+      /**
+       * Claimets server-udstedte id (#1340): gem og confirm gælder netop det.
+       * Mangler på elementer claimet før, og når svaret på claimet gik tabt.
+       */
+      stopId?: string;
       /** Posten, der gemmes. `clientEntryId` er altid `opId`. */
       entry: CreateEntryInput;
     }
@@ -73,6 +131,10 @@ export type QueueItem = QueueOp & {
   /** Epoch-ms for enqueue. */
   createdAt: number;
   attempts: number;
+  /** Første mislykkede forsøg (epoch-ms). Mangler på ældre elementer. */
+  firstFailedAt?: number;
+  /** Sidste forsøg blev afvist, fordi login er udløbet. */
+  loginRequired?: boolean;
   lastError: string | null;
   /** Prøv ikke igen før (epoch-ms). */
   nextAttemptAt: number;
@@ -86,11 +148,14 @@ export type QueueItem = QueueOp & {
   orgId?: string | null;
 };
 
-export const MAX_ATTEMPTS = 8;
 const BASE_DELAY_MS = 2_000;
-const MAX_DELAY_MS = 2 * 60_000;
+export const MAX_DELAY_MS = 5 * 60_000;
+/** Så længe må et element fejle, før brugeren får "Prøv igen" / "Kassér". */
+export const STUCK_AFTER_MS = 60 * 60_000;
+/** Ældre versioner opgav forbigående fejl efter så mange forsøg. */
+const LEGACY_MAX_ATTEMPTS = 8;
 
-/** Eksponentiel backoff: 2 s, 4 s, 8 s … (loft 2 min). */
+/** Eksponentiel backoff: 2 s, 4 s, 8 s … (loft 5 min). */
 export function backoffDelay(attempts: number): number {
   if (attempts <= 0) return 0;
   return Math.min(BASE_DELAY_MS * 2 ** (attempts - 1), MAX_DELAY_MS);
@@ -98,8 +163,32 @@ export function backoffDelay(attempts: number): number {
 
 function withKey(op: QueueOp): QueueOp {
   // Posten bærer altid operationens nøgle, så serveren kan genkende den.
-  if (op.kind === "timer.start") return op;
+  if (op.kind === "timer.start" || op.kind === "timer.state") return op;
   return { ...op, entry: { ...op.entry, clientEntryId: op.opId } };
+}
+
+function isSameLocalSession(
+  a: QueueOp,
+  b: Extract<QueueOp, { kind: "timer.state" | "timer.stop" }>,
+): boolean {
+  if (a.kind !== "timer.state" && a.kind !== "timer.stop") return false;
+  if (a.sessionId && b.sessionId) return a.sessionId === b.sessionId;
+  const start = (op: typeof a) =>
+    op.kind === "timer.state"
+      ? op.payload.sessionStartTime
+      : op.sessionStartTime;
+  return start(a) !== null && start(a) === start(b);
+}
+
+/** Hører elementet til sessionen, denne start begyndte? */
+function isStateOf(
+  item: QueueOp,
+  start: Extract<QueueOp, { kind: "timer.start" }>,
+): item is Extract<QueueOp, { kind: "timer.state" }> {
+  return (
+    item.kind === "timer.state" &&
+    item.payload.sessionStartTime === start.payload.sessionStartTime
+  );
 }
 
 /**
@@ -112,6 +201,8 @@ function withKey(op: QueueOp): QueueOp {
  *   aldrig set sessionen, så der er ingen timer at stoppe — og en afspillet
  *   start efterfulgt af et stop ville bare blinke en timer frem på de andre
  *   enheder.
+ * - en pause eller genoptagelse oven på en, der venter → den nye erstatter den,
+ *   og et stop fjerner den: posten har allerede den rigtige tid
  */
 export function enqueueOp(
   items: readonly QueueItem[],
@@ -135,6 +226,54 @@ export function enqueueOp(
       )
     ) {
       return next;
+    }
+  }
+
+  if (toAdd.kind === "timer.state") {
+    const added = toAdd;
+    const waiting = next.find(
+      (i) =>
+        i.kind === "timer.state" &&
+        !i.failed &&
+        i.opId !== inFlightOpId &&
+        isSameLocalSession(i, added),
+    );
+    if (waiting) {
+      return next.map((i) =>
+        i === waiting && i.kind === "timer.state"
+          ? {
+              ...i,
+              payload: added.payload,
+              lostClaimVersion: added.lostClaimVersion ?? i.lostClaimVersion,
+              nextAttemptAt: 0,
+            }
+          : i,
+      );
+    }
+  }
+
+  if (toAdd.kind === "timer.stop") {
+    const stop = toAdd;
+    const waiting = next.find(
+      (i) =>
+        i.kind === "timer.state" &&
+        i.opId !== inFlightOpId &&
+        isSameLocalSession(i, stop),
+    );
+    if (waiting?.kind === "timer.state") {
+      next = next.filter((i) => i !== waiting);
+      // Serveren har aldrig set pausen: den kender stadig starten fra før
+      toAdd = {
+        ...stop,
+        serverStartTime: waiting.serverStartTime ?? stop.serverStartTime,
+        knownVersion: waiting.knownVersion ?? stop.knownVersion,
+        // Efter en genindlæsning kender kun pausen det ubesvarede claim
+        ...(stop.lostClaimVersion === undefined &&
+          waiting.lostClaimVersion !== undefined && {
+            claiming: true,
+            lostClaimVersion: waiting.lostClaimVersion,
+          }),
+      };
     }
   }
 
@@ -199,6 +338,15 @@ export function failedCount(items: readonly QueueItem[]): number {
   return items.filter((i) => i.failed).length;
 }
 
+/** Har elementet fejlet i over en time? Det prøves stadig igen. */
+export function isStuck(item: QueueItem, now: number): boolean {
+  return (
+    !item.failed &&
+    item.firstFailedAt !== undefined &&
+    now - item.firstFailedAt >= STUCK_AFTER_MS
+  );
+}
+
 export type ErrorKind = "permanent" | "transient";
 
 const PERMANENT_CODES = new Set([
@@ -241,6 +389,19 @@ export function isNetworkError(error: unknown): boolean {
   );
 }
 
+/**
+ * Fik kaldet intet svar fra vores server? Forbindelsen døde, eller en proxy
+ * svarede i stedet (fx mens serveren genstarter). Kaldet kan være landet.
+ */
+export function gotNoServerReply(error: unknown): boolean {
+  if (isNetworkError(error)) return true;
+  return (
+    error instanceof Error &&
+    error.name === "TRPCClientError" &&
+    !errorCode(error)
+  );
+}
+
 export function describeError(error: unknown): string {
   if (error instanceof Error) return error.message || error.name;
   return String(error);
@@ -253,11 +414,14 @@ export function afterFailure(
   now: number,
 ): QueueItem {
   const attempts = item.attempts + 1;
-  const failed =
-    classifyError(error) === "permanent" || attempts >= MAX_ATTEMPTS;
+  // Kun en afvisning af indholdet er endelig. Alt andet prøves igen, til det
+  // lykkes: et langt udfald må ikke koste brugeren tiden.
+  const failed = classifyError(error) === "permanent";
   return {
     ...item,
     attempts,
+    firstFailedAt: item.firstFailedAt ?? now,
+    loginRequired: errorCode(error) === "UNAUTHORIZED",
     lastError: describeError(error),
     failed,
     nextAttemptAt: failed
@@ -271,10 +435,41 @@ export function resetForRetry(item: QueueItem): QueueItem {
   return {
     ...item,
     attempts: 0,
+    firstFailedAt: undefined,
+    loginRequired: false,
     lastError: null,
     failed: false,
     nextAttemptAt: 0,
   };
+}
+
+/**
+ * Forbindelsen eller login er tilbage: glem ventetiden. Elementer, en ældre
+ * version opgav på en forbigående fejl, kommer med igen.
+ */
+export function retryNow(items: readonly QueueItem[]): QueueItem[] {
+  return items.map((i) => {
+    if (!i.failed) return i.nextAttemptAt > 0 ? { ...i, nextAttemptAt: 0 } : i;
+    const givenUp =
+      i.firstFailedAt === undefined && i.attempts >= LEGACY_MAX_ATTEMPTS;
+    return givenUp ? resetForRetry(i) : i;
+  });
+}
+
+/**
+ * "Kassér": fjern det, der er afvist eller har siddet fast i over en time.
+ * Elementer, der blot venter bag det, bliver.
+ */
+export function discardUnsendable(
+  items: readonly QueueItem[],
+  now: number,
+): QueueItem[] {
+  const gone = items.filter((i) => i.failed || isStuck(i, now));
+  let next = items.filter((i) => !gone.includes(i));
+  for (const item of gone) {
+    if (item.kind === "timer.start") next = afterStartRejected(next, item);
+  }
+  return next;
 }
 
 /**
@@ -290,17 +485,45 @@ export function afterStartApplied(
   sessionId?: string,
 ): QueueItem[] {
   return items.map((i) =>
-    i.kind === "timer.stop" &&
-    i.sessionStartTime === start.payload.sessionStartTime
-      ? bindStopToSession(
-          {
-            ...i,
-            knownVersion: version,
-            serverStartTime: start.payload.startTime,
-            serverKnown: true,
-          },
-          sessionId,
-        )
+    isStateOf(i, start)
+      ? {
+          ...i,
+          sessionId: i.sessionId ?? sessionId ?? null,
+          serverStartTime: start.payload.startTime,
+          knownVersion: version,
+        }
+      : i.kind === "timer.stop" &&
+          i.sessionStartTime === start.payload.sessionStartTime
+        ? bindStopToSession(
+            {
+              ...i,
+              knownVersion: version,
+              serverStartTime: start.payload.startTime,
+              serverKnown: true,
+            },
+            sessionId,
+          )
+        : i,
+  );
+}
+
+/**
+ * Pausen eller genoptagelsen er landet: det, der blev lagt i køen for samme
+ * session imens, skal kende rækken, som den ser ud nu.
+ */
+export function afterStateApplied(
+  items: readonly QueueItem[],
+  applied: Extract<QueueOp, { kind: "timer.state" }>,
+  version: number,
+): QueueItem[] {
+  return items.map((i) =>
+    (i.kind === "timer.state" || i.kind === "timer.stop") &&
+    isSameLocalSession(i, applied)
+      ? {
+          ...i,
+          knownVersion: version,
+          serverStartTime: applied.payload.startTime,
+        }
       : i,
   );
 }
@@ -335,12 +558,14 @@ export function afterStartRejected(
   items: readonly QueueItem[],
   start: Extract<QueueOp, { kind: "timer.start" }>,
 ): QueueItem[] {
-  return items.map((i) =>
-    i.kind === "timer.stop" &&
-    i.sessionStartTime === start.payload.sessionStartTime
-      ? { ...i, serverKnown: false }
-      : i,
-  );
+  return items
+    .filter((i) => !isStateOf(i, start))
+    .map((i) =>
+      i.kind === "timer.stop" &&
+      i.sessionStartTime === start.payload.sessionStartTime
+        ? { ...i, serverKnown: false }
+        : i,
+    );
 }
 
 /**
@@ -384,7 +609,7 @@ export function afterStartConflict(
   let droppedStops = 0;
   const next: QueueItem[] = [];
   for (const item of items) {
-    if (item.opId === start.opId) continue;
+    if (item.opId === start.opId || isStateOf(item, start)) continue;
     if (item.kind === "timer.stop" && item.sessionStartTime === sessionStart) {
       const clipped =
         otherStart === null
@@ -406,6 +631,9 @@ export interface StatusInput {
   online: boolean;
   pending: number;
   failed: number;
+  /** Heraf ventende, der har fejlet i over en time. */
+  stuck?: number;
+  loginRequired?: boolean;
   syncing: boolean;
   /** Er der netop synkroniseret (vises kort)? */
   justSynced: boolean;
@@ -413,37 +641,33 @@ export interface StatusInput {
 
 export type StatusTone = "offline" | "pending" | "error" | "ok";
 
-function changes(n: number): string {
-  return n === 1 ? "1 ændring" : `${n} ændringer`;
-}
+export type StatusKind =
+  | "offline"
+  | "offlinePending"
+  | "failed"
+  | "loginRequired"
+  | "syncing"
+  | "stuck"
+  | "waiting"
+  | "synced";
 
-/** Tekst og tone til status-chippen — null betyder: vis ingenting. */
+/** Status-chippens slags og tone — null betyder: vis ingenting. */
 export function queueStatus(
   input: StatusInput,
-): { label: string; tone: StatusTone } | null {
+): { kind: StatusKind; tone: StatusTone } | null {
   if (!input.online) {
     return {
-      label:
-        input.pending > 0
-          ? `Offline – ${changes(input.pending)} venter`
-          : "Offline",
+      kind: input.pending > 0 ? "offlinePending" : "offline",
       tone: "offline",
     };
   }
-  if (input.failed > 0) {
-    return {
-      label: `${changes(input.failed)} kunne ikke synkroniseres`,
-      tone: "error",
-    };
-  }
+  if (input.failed > 0) return { kind: "failed", tone: "error" };
   if (input.pending > 0) {
-    return {
-      label: input.syncing
-        ? `Synkroniserer ${changes(input.pending)}…`
-        : `${changes(input.pending)} venter`,
-      tone: "pending",
-    };
+    if (input.syncing) return { kind: "syncing", tone: "pending" };
+    if (input.loginRequired) return { kind: "loginRequired", tone: "error" };
+    return input.stuck
+      ? { kind: "stuck", tone: "error" }
+      : { kind: "waiting", tone: "pending" };
   }
-  if (input.justSynced) return { label: "Synkroniseret", tone: "ok" };
-  return null;
+  return input.justSynced ? { kind: "synced", tone: "ok" } : null;
 }

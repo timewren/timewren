@@ -14,7 +14,7 @@ remaining items are GitHub issues with the label `admin-panel`.
 | `/admin/support` (+ `[ticketId]`, `templates`) | ticket inbox, ticket thread, reply templates | `admin.list`, `getTicket`, `reply`, `supportTemplates.*` | supporter |
 | `/admin/finance` | MRR, Alunta revenue, subscriptions, accruals, bookkeeping guide, billing webhooks | `getFinanceOverview`, `getAluntaRevenue`, `getMrrHistory`, `getAccrualSchedule` … | supporter (some tabs admin), billing |
 | `/admin/growth` (tabs overview, funnel, scenarios) | journey stages, attribution, onboarding funnel, what-if | `getJourneyStages`, `getAttributionBreakdown`, `getOnboardingFunnel` | supporter |
-| `/admin/analytics` (+ `retention`) | usage, engagement, adoption, Plausible traffic, cohorts | `getUserGrowthData`, `getFeatureUsageStats`, `plausible.*`, `getCohortRetention` | supporter |
+| `/admin/analytics` (+ `retention`) | usage, engagement, adoption, Umami traffic, cohorts | `getUserGrowthData`, `getFeatureUsageStats`, `umami.*`, `getCohortRetention` | supporter |
 | `/admin/broadcasts` | in-app/mail broadcasts | `broadcasts.*` | admin |
 | `/admin/monitoring` (+ `cron`) | health score, cron log, mail log, error summary, silent crons | `getSystemHealth`, `getCronJobLogs`, `webhooks.listEmailDeliveries`, `getCronJobsOverview` | supporter for system status, admin for job and delivery details |
 | `/admin/stabilitet` | stability detector findings, client versions, timer trail | `admin.stability.*` | admin |
@@ -209,7 +209,7 @@ Effort: S < half a day, M 1-2 days, L more.
 | Duplicate standalone pages for tabs | `/admin/security`, `gdpr`, `activity`, `scenarios`, `onboarding-funnel` | one place per view; redirects keep links | S | Done |
 | Unused procedures | `getWebhookDelivery`, `getFoundingTierStatus`, `bulkDeleteUsers`, `getCalendarHealth` | less surface (an unused bulk delete) | S | Done |
 | Unused components | `SystemStatusCard`, `BetaSignupForm` | dead code | S | Done |
-| Dead table `email_delivery_logs` | schema, export registry, account deletion | drop after a release with no readers | S | Issue |
+| Table `email_delivery_logs` | schema, `src/lib/billing/trial-expired-*.ts` | keep: since #1290 it is the queue for the trial-ended email, so it is not dead (#1364) | S | Kept |
 | Duplicate cron/mail procedures | `monitoring.ts`, `webhooks.ts` | one source per number | M | Done |
 | Second `logAdminAction` in `emailForwarding.ts` | `src/lib/trpc/routers/emailForwarding.ts` | one audit path (throttling, actions list) | S | Done |
 

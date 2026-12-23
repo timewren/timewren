@@ -38,15 +38,6 @@ export function dayLabel(
   return `${days[d.getDay()]} ${d.getDate()}/${d.getMonth() + 1}`;
 }
 
-export function formatDuration(
-  mins: number,
-  units: { hour: string; minute: string } = { hour: "t", minute: "m" },
-): string {
-  const h = Math.floor(mins / 60);
-  const m = mins % 60;
-  return `${h}${units.hour} ${m > 0 ? `${m}${units.minute}` : ""}`.trim();
-}
-
 export function getWeekNumber(d: Date): number {
   const date = new Date(d);
   date.setHours(0, 0, 0, 0);

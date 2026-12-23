@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import type { AIChatRequest, AIClient } from "./provider";
+import { type AIChatRequest, type AIClient, createAIClient } from "./provider";
 import { parseTimeEntryWithAI } from "./time-entry-parser";
 
 // client.ts åbner en DB-forbindelse ved import; klienten injiceres i testene
@@ -34,6 +34,71 @@ const projects = [
 ];
 
 describe("parseTimeEntryWithAI", () => {
+  it("henter fiktiv tidsregistrering gennem Luna-adapteren uden netværk", async () => {
+    const fetch = vi.fn(
+      async (_url: string | URL | Request, _init?: RequestInit) =>
+        Response.json({
+          id: "chatcmpl-fixture",
+          object: "chat.completion",
+          created: 1,
+          model: "gpt-6-luna",
+          choices: [
+            {
+              index: 0,
+              message: {
+                role: "assistant",
+                content: JSON.stringify({
+                  hours: 0.75,
+                  client: "k1",
+                  project: "p1",
+                  description: "Test af prototypen",
+                }),
+              },
+              finish_reason: "stop",
+            },
+          ],
+          usage: { prompt_tokens: 40, completion_tokens: 20, total_tokens: 60 },
+        }),
+    );
+    const actual = createAIClient(
+      {
+        provider: "openai",
+        model: "gpt-6-luna",
+        source: "user",
+        apiKey: "fixture-not-a-secret",
+        baseUrl: null,
+      },
+      { fetch, engine: "ai-sdk" },
+    );
+    const result = await parseTimeEntryWithAI({
+      userId: "synthetic-user",
+      text: "45 minutter til test af prototypen hos Kunde Alfa",
+      today: "2026-12-21",
+      clients: [{ id: "synthetic-client-id", name: "Kunde Alfa" }],
+      projects: [
+        {
+          id: "synthetic-project-id",
+          name: "Projekt Alfa",
+          clientId: "synthetic-client-id",
+        },
+      ],
+      getClient: async () => actual,
+    });
+    expect(result.model).toBe("gpt-6-luna");
+    expect(result.suggestion).toMatchObject({
+      hours: 0.75,
+      clientId: "synthetic-client-id",
+      projectId: "synthetic-project-id",
+    });
+    const body = String(fetch.mock.calls[0][1]?.body);
+    expect(body).not.toContain("synthetic-client-id");
+    expect(body).not.toContain("synthetic-project-id");
+    expect(JSON.parse(body)).toMatchObject({
+      reasoning_effort: "none",
+      max_completion_tokens: 300,
+    });
+  });
+
   it("sender kun tekst, dato og navne under korte nøgler — ingen id'er", async () => {
     const { create, getClient } = fakeClient(
       JSON.stringify({ hours: 0.25, client: "k1", description: "Opkald" }),

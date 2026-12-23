@@ -32,6 +32,7 @@ import { DEFAULT_WORKING_DAYS } from "@/lib/enterprise/timesheet";
 import { calculateConversionFactor } from "@/lib/enterprise/vacation";
 import { auditDiff, logOrgAudit, pickAuditFields } from "@/lib/org-audit";
 import { copenhagenToday } from "@/lib/time/copenhagen";
+import { getOrgRole } from "../../middleware/org-role";
 import { router } from "../../trpc";
 import {
   orgAdminProcedure,
@@ -1245,6 +1246,11 @@ export const enterpriseEmployeeRouter = router({
    * Afdelinger oprettes on-the-fly hvis de ikke findes. Ledere slås op via
    * managerEmail — placér ledere før deres medarbejdere i filen, ellers
    * importeres medarbejderen uden leder (rapporteret i errors, ikke en hård fejl).
+   *
+   * Har personen allerede en konto uden at være medlem, sendes en invitation
+   * med samme regler som invitationsdialogen (pladser, domæner, brand), og
+   * rækken står i `invited`. Profilen oprettes, når importen køres igen efter
+   * accept.
    */
   importEmployees: orgAdminProcedure
     .input(
@@ -1272,6 +1278,7 @@ export const enterpriseEmployeeRouter = router({
       const now = new Date();
       const created: string[] = [];
       const skipped: string[] = [];
+      const invited: string[] = [];
       const errors: Array<{ email: string; message: string }> = [];
       // Fremtidige lukkeperioder der IKKE kunne materialiseres for en ny
       // medarbejder (overlap / ingen arbejdsdage / for lille saldo / fejl)
@@ -1320,12 +1327,22 @@ export const enterpriseEmployeeRouter = router({
       const profileIdByUserId = new Map(
         existingProfiles.map((p) => [p.userId, p.id]),
       );
+      // Kun en admin i organisationen kan give admin i organisationen; en
+      // admin-rolle på medarbejderprofilen rækker ikke (som ved invitation).
+      const callerOrgRole = await getOrgRole(
+        ctx.db,
+        ctx.session.user.id,
+        ctx.orgId,
+      );
+      const canGrantOrgAdmin =
+        callerOrgRole === "owner" || callerOrgRole === "admin";
 
       for (const row of input.rows) {
         const email = row.email.toLowerCase();
         try {
           // 1. Bruger: find eller opret (uden adgangskode — sætter selv senere)
           let userId = userIdByEmail.get(email);
+          const hasAccount = userId !== undefined;
           if (!userId) {
             userId = randomUUID().replace(/-/g, "").slice(0, 24);
             await ctx.db.insert(users).values({
@@ -1356,13 +1373,24 @@ export const enterpriseEmployeeRouter = router({
             columns: { id: true },
           });
           if (!membership) {
+            // members.role kender kun owner/admin/member; hr og manager
+            // lever i employee_profiles.role (se org-role.ts)
+            const memberRole =
+              row.role === "admin" && canGrantOrgAdmin ? "admin" : "member";
+            if (hasAccount) {
+              const { authForHost } = await import("@/lib/auth");
+              await authForHost(ctx.headers?.get("host")).api.createInvitation({
+                headers: ctx.headers ?? new Headers(),
+                body: { email, role: memberRole, organizationId: ctx.orgId },
+              });
+              invited.push(row.email);
+              continue;
+            }
             await ctx.db.insert(members).values({
               id: crypto.randomUUID(),
               organizationId: ctx.orgId,
               userId,
-              // members.role kender kun owner/admin/member; hr og manager
-              // lever i employee_profiles.role (se org-role.ts)
-              role: row.role === "admin" ? "admin" : "member",
+              role: memberRole,
             });
           }
 
@@ -1484,6 +1512,6 @@ export const enterpriseEmployeeRouter = router({
         }),
       }));
 
-      return { created, skipped, errors, warnings, closureSkipped };
+      return { created, skipped, invited, errors, warnings, closureSkipped };
     }),
 });

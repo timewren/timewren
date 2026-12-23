@@ -28,7 +28,9 @@ vi.mock("@/lib/email/engagement", () => ({
 }));
 vi.mock("@/lib/org-audit", () => ({
   logOrgAudit: vi.fn(),
-  auditDiff: vi.fn(() => ({})),
+  logTimeEntryUpdates: vi.fn(),
+  logTimeEntryDeletions: vi.fn(),
+  TIME_ENTRY_AUDIT_COLUMNS: {},
 }));
 vi.mock("@/lib/webhooks/events", () => ({ emitWebhookEvent: vi.fn() }));
 vi.mock("@/lib/enterprise/edit-guard", () => ({
@@ -106,6 +108,9 @@ function makeDb(args: {
     where: () => Promise.resolve([]),
   };
   const tx = {
+    select: () => ({
+      from: () => ({ where: () => ({ for: async () => [] }) }),
+    }),
     insert: recordInsert,
     update: () => ({ set: () => ({ where: () => Promise.resolve([]) }) }),
     delete: () => ({ where: () => Promise.resolve([]) }),
@@ -124,7 +129,7 @@ function makeDb(args: {
       organizationModules: { findMany: vi.fn(async () => []) },
       members: {
         findFirst: vi.fn(async () => ({ role: "member" })),
-        findMany: vi.fn(async () => []),
+        findMany: vi.fn(async () => [{ organizationId: ORG, role: "member" }]),
       },
       timeEntries: {
         findFirst: vi.fn(async () => timeEntries[0]),

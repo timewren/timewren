@@ -1,8 +1,8 @@
 //! Windows: indlejr brand-ikonet og versionsoplysninger i exe'en
 //! (`bundle/windows/timetrack.rc` eller, med featuren `brand-timewren`,
 //! `timewren.rc`). Ikonet bruges af Stifinder og af GPUI som vinduets ikon i
-//! titellinjen. macOS med featuren `mas`: StoreKit 2-broen til in-app-købet
-//! (`src/store/bridge.swift`). Andre platforme: intet.
+//! titellinjen. macOS med featuren `mas`: Swift-broerne til in-app-købet
+//! (`src/store/bridge.swift`) og login-vinduet (`src/web_session/session.swift`). Andre platforme: intet.
 
 fn main() {
     // Brandet vælges med cargo-featuren `brand-timewren` (se tt-core/src/edition.rs).
@@ -31,11 +31,11 @@ fn main() {
             .manifest_optional()
             .expect("Windows-ressourcerne (ikon) kunne ikke indlejres");
     }
-    // App Store-udgaven på macOS: StoreKit 2-broen (src/store/bridge.swift).
+    // App Store-udgaven på macOS: Swift-broerne (StoreKit og login-vinduet).
     let macos = std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("macos");
     let mas = std::env::var_os("CARGO_FEATURE_MAS").is_some();
     if mas && macos {
-        swift_store_bridge();
+        swift_bridges();
     }
     // Apples Foundation Models (featuren apple-fm): tt-ai linker Swift-broen
     // ind, men en afhængigheds build.rs kan ikke sætte linkerflag på tt-app's
@@ -47,18 +47,20 @@ fn main() {
     }
 }
 
-/// Oversæt `src/store/bridge.swift` til et statisk bibliotek og link det med
-/// Swift-runtime fra systemet (`/usr/lib/swift`, macOS 13+) og StoreKit.
+/// Oversæt App Store-udgavens Swift-broer til ét statisk bibliotek og link det
+/// med Swift-runtime fra systemet (`/usr/lib/swift`, macOS 13+) og frameworks.
 /// Kræver Xcode eller Command Line Tools (`xcrun swiftc`).
-fn swift_store_bridge() {
+fn swift_bridges() {
     use std::process::Command;
-    let src = "src/store/bridge.swift";
-    println!("cargo:rerun-if-changed={src}");
+    let sources = ["src/store/bridge.swift", "src/web_session/session.swift"];
+    for src in sources {
+        println!("cargo:rerun-if-changed={src}");
+    }
     println!("cargo:rerun-if-env-changed=MACOSX_DEPLOYMENT_TARGET");
     let arch = match std::env::var("CARGO_CFG_TARGET_ARCH").as_deref() {
         Ok("aarch64") => "arm64",
         Ok("x86_64") => "x86_64",
-        other => panic!("StoreKit-broen: ukendt arkitektur {other:?}"),
+        other => panic!("Swift-broerne: ukendt arkitektur {other:?}"),
     };
     // StoreKit 2 kræver macOS 12; App Store-udgaven kræver 13.
     let min = std::env::var("MACOSX_DEPLOYMENT_TARGET")
@@ -101,7 +103,8 @@ fn swift_store_bridge() {
         &target,
         "-sdk",
         &sdk,
-        src,
+        sources[0],
+        sources[1],
         "-o",
         lib.to_str().expect("OUT_DIR er UTF-8"),
     ]);
@@ -129,7 +132,8 @@ fn swift_store_bridge() {
     println!("cargo:rustc-link-search=native={sdk}/usr/lib/swift");
     println!("cargo:rustc-link-search=native={}", out.display());
     println!("cargo:rustc-link-lib=static=ttstore");
-    println!("cargo:rustc-link-lib=framework=StoreKit");
-    println!("cargo:rustc-link-lib=framework=Foundation");
+    for framework in ["StoreKit", "AuthenticationServices", "AppKit", "Foundation"] {
+        println!("cargo:rustc-link-lib=framework={framework}");
+    }
     println!("cargo:rustc-link-arg=-Wl,-rpath,/usr/lib/swift");
 }

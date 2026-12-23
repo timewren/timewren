@@ -138,6 +138,11 @@ export function TimerEnhancements() {
         startTime: null,
         baseTime: target,
         elapsedTime: target,
+        lastPause: {
+          at: idleAtMs,
+          elapsedTime: target,
+          sessionStartTime: store.sessionStartTime,
+        },
       });
       pushTimerStateToServer();
     },
@@ -307,17 +312,30 @@ export function TimerEnhancements() {
     const target = q.autoPaused
       ? store.elapsedTime
       : elapsedAtIdle(store.elapsedTime, q.awaySeconds);
-    useTimerStore.setState({
-      isRunning: true,
-      startTime: Date.now() - target * 1000,
-      baseTime: 0,
-      elapsedTime: target,
-    });
+    // The bar puts the timer back as it was before the stop, so a paused timer
+    // must not be started here.
+    useTimerStore.setState(
+      store.isRunning
+        ? {
+            startTime: Date.now() - target * 1000,
+            baseTime: 0,
+            elapsedTime: target,
+          }
+        : {
+            baseTime: target,
+            elapsedTime: target,
+            lastPause: {
+              at: q.idleAtMs,
+              elapsedTime: target,
+              sessionStartTime: store.sessionStartTime,
+            },
+          },
+    );
     closeIdleDialog();
     // TimeTrackingBar ejer stop+gem-flowet (claim, save-modal).
     window.dispatchEvent(
       new CustomEvent("timer-stop-shortcut", {
-        detail: { endTime: q.idleAtMs },
+        detail: { endTime: q.idleAtMs, runStart: store.startTime },
       }),
     );
   }, [closeIdleDialog]);

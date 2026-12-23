@@ -213,7 +213,7 @@ export function AbsenceRequestList({
                     </p>
                     <p className="text-sm text-gray-700 dark:text-gray-300">
                       {r.absenceType.name}
-                      <span className="mx-1.5 text-gray-400">&middot;</span>
+                      <span className="mx-1.5 text-tt-graa">&middot;</span>
                       {period}
                       {extra && (
                         <span className="ml-1 text-gray-500">({extra})</span>
@@ -235,9 +235,7 @@ export function AbsenceRequestList({
                   </p>
                 )}
                 {r.note && (
-                  <p className="mt-0.5 text-xs text-gray-400 dark:text-gray-500 italic">
-                    {r.note}
-                  </p>
+                  <p className="mt-0.5 text-xs text-tt-graa italic">{r.note}</p>
                 )}
               </div>
             </div>

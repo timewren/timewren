@@ -108,7 +108,7 @@ export function ChangelogModal({
         { changelogId: unseen[0].id },
         {
           onSuccess: () => {
-            utils.changelog.getUnseen.invalidate();
+            void utils.changelog.getUnseen.invalidate();
           },
         },
       );

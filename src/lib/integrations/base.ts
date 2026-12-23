@@ -9,12 +9,34 @@ import { syncT } from "@/i18n/sync-text";
  * - Request/response logging
  */
 
-export interface IntegrationError {
+/**
+ * A failed call to a provider. A real Error, so callers that test
+ * `instanceof Error` save the provider's own message instead of "unknown".
+ */
+export class IntegrationError extends Error {
   code: string;
-  message: string;
   statusCode?: number;
   retryable: boolean;
   originalError?: unknown;
+  constructor(details: {
+    code: string;
+    message: string;
+    statusCode?: number;
+    retryable: boolean;
+    originalError?: unknown;
+  }) {
+    super(details.message);
+    this.name = "IntegrationError";
+    this.code = details.code;
+    this.statusCode = details.statusCode;
+    this.retryable = details.retryable;
+    this.originalError = details.originalError;
+  }
+}
+
+/** The provider still answered 429 after the retries: stop asking for now. */
+export function isRateLimited(error: unknown): boolean {
+  return error instanceof IntegrationError && error.statusCode === 429;
 }
 
 export class IntegrationAuthError extends Error {
@@ -48,6 +70,18 @@ export async function fetchWithTimeout(
   } finally {
     clearTimeout(timeoutId);
   }
+}
+
+/** Query strings can hold search terms such as names and CVR numbers. */
+function withoutQuery(url: string): string {
+  return url.split("?", 1)[0];
+}
+
+/** Field names of an unexpected response, for error messages without data. */
+export function responseFields(data: unknown): string {
+  return typeof data === "object" && data !== null
+    ? Object.keys(data).join(", ") || "empty"
+    : typeof data;
 }
 
 export interface RetryConfig {
@@ -123,15 +157,19 @@ export abstract class BaseIntegration {
   }
 
   /**
-   * Parse rate limit headers and return wait time in ms
+   * Parse rate limit headers and return wait time in ms. Never more than
+   * `maxDelay`: a request or a cron run must not be held for as long as the
+   * provider likes.
    */
   protected parseRateLimitHeaders(response: Response): number | null {
-    // Check for Retry-After header (in seconds)
-    const retryAfter = response.headers.get("Retry-After");
+    // Retry-After is either seconds or an HTTP date
+    const retryAfter = response.headers.get("Retry-After")?.trim();
     if (retryAfter) {
-      const seconds = Number.parseInt(retryAfter, 10);
-      if (!Number.isNaN(seconds)) {
-        return seconds * 1000;
+      const waitTime = /^\d+$/.test(retryAfter)
+        ? Number(retryAfter) * 1000
+        : new Date(retryAfter).getTime() - Date.now();
+      if (!Number.isNaN(waitTime)) {
+        return Math.min(Math.max(waitTime, 0), this.retryConfig.maxDelay);
       }
     }
 
@@ -186,7 +224,7 @@ export abstract class BaseIntegration {
         // Handle retryable errors
         if (!response.ok) {
           console.error(
-            `[${this.integrationName}] Failed ${options.method || "GET"} ${url} → ${response.status} (final URL: ${response.url})`,
+            `[${this.integrationName}] Failed ${options.method || "GET"} ${withoutQuery(url)} → ${response.status}`,
           );
 
           if (response.status === 401 || response.status === 403) {
@@ -254,11 +292,12 @@ export abstract class BaseIntegration {
 
     // Should never reach here, but just in case
     throw (
-      lastError || {
+      lastError ||
+      new IntegrationError({
         code: "MAX_RETRIES",
         message: "Maximum retries exceeded",
         retryable: false,
-      }
+      })
     );
   }
 
@@ -272,9 +311,6 @@ export abstract class BaseIntegration {
 
     try {
       const body = await response.text();
-      // Log full response body for debugging
-      console.error(`[${this.integrationName}] Error response body:`, body);
-
       const json = JSON.parse(body);
       // Different APIs return errors in different formats
       message =
@@ -293,19 +329,19 @@ export abstract class BaseIntegration {
       // Could not parse error body
     }
 
-    return {
+    return new IntegrationError({
       code: `HTTP_${response.status}`,
       message,
       statusCode: response.status,
       retryable: this.isRetryable(response.status),
-    };
+    });
   }
 
   /**
    * Normalize any error to IntegrationError
    */
   protected normalizeError(error: unknown): IntegrationError {
-    if (this.isIntegrationError(error)) {
+    if (error instanceof IntegrationError) {
       return error;
     }
 
@@ -318,33 +354,20 @@ export abstract class BaseIntegration {
         error.message.includes("ECONNREFUSED") ||
         error.message.includes("ETIMEDOUT");
 
-      return {
+      return new IntegrationError({
         code: "NETWORK_ERROR",
         message: error.message,
         retryable: isNetworkError,
         originalError: error,
-      };
+      });
     }
 
-    return {
+    return new IntegrationError({
       code: "UNKNOWN_ERROR",
       message: String(error),
       retryable: false,
       originalError: error,
-    };
-  }
-
-  /**
-   * Type guard for IntegrationError
-   */
-  protected isIntegrationError(error: unknown): error is IntegrationError {
-    return (
-      typeof error === "object" &&
-      error !== null &&
-      "code" in error &&
-      "message" in error &&
-      "retryable" in error
-    );
+    });
   }
 
   /**
@@ -380,14 +403,20 @@ export abstract class BaseIntegration {
   }
 
   /**
-   * Log error
+   * Log error. The provider's message can quote names and addresses, so it is
+   * only on the error itself; network errors carry our own text.
    */
   protected logError(error: IntegrationError, attempt: number): void {
     console.error(
       `[${this.integrationName}] Error on attempt ${attempt}:`,
-      error.message,
       error.code,
+      ...(error.statusCode === undefined ? [error.message] : []),
     );
+  }
+
+  /** Log a write: operation and the provider's id, never the response. */
+  protected logWrite(operation: string, id: unknown): void {
+    console.log(`[${this.integrationName}] ${operation}: ${id ?? "no id"}`);
   }
 
   /**

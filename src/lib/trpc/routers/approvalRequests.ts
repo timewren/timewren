@@ -12,6 +12,7 @@ import {
   timeEntries,
 } from "@/lib/db/schema";
 import { sendApprovalRequestEmail } from "@/lib/email/approval-request";
+import { customerReplyTo } from "@/lib/email/customer-sender";
 import { readPortalAccessToken } from "@/lib/portal/access-token";
 import { moduleReadProcedure, moduleWriteProcedure, router } from "../trpc";
 import { assertClientAccess } from "./clientAccess";
@@ -237,6 +238,10 @@ export const approvalRequestsRouter = router({
         input.periodEnd ?? null,
       );
 
+      const replyTo = await customerReplyTo(ctx.db, {
+        userId: ctx.session.user.id,
+        organizationId: ctx.orgId,
+      });
       let notified = 0;
       for (const pa of portalAccesses) {
         if (!pa.email) continue;
@@ -247,6 +252,7 @@ export const approvalRequestsRouter = router({
             : `${baseUrl}/portal/login`;
         try {
           await sendApprovalRequestEmail({
+            replyTo,
             to: pa.email,
             recipientName: pa.email,
             freelancerName,

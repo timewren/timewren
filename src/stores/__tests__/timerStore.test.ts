@@ -1,5 +1,5 @@
-import { beforeEach, describe, expect, it } from "vitest";
-import { isGenuinePause, useTimerStore } from "../timerStore";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { isGenuinePause, timerPausedAt, useTimerStore } from "../timerStore";
 
 describe("timerStore — fortsat postering og kundeskift", () => {
   beforeEach(() => {
@@ -183,5 +183,51 @@ describe("timerStore.addMinutes — quick-add skal kunne stables", () => {
     expect(state.elapsedTime).toBe(30 * 60);
     expect(state.continuingEntryHours).toBe(1);
     expect(state.continuingEntryId).toBe("entry-a");
+  });
+});
+
+describe("timerPausedAt", () => {
+  const T0 = Date.UTC(2026, 11, 21, 8);
+  const timer = () => useTimerStore.getState();
+  const pausedAt = () => timerPausedAt(timer());
+  const runUntil = (minutes: number) => {
+    vi.setSystemTime(T0 + minutes * 60_000);
+    timer().tick();
+  };
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"], now: T0 });
+    timer().resetTimer();
+    timer().startTimer({ clientId: "a" });
+    runUntil(60);
+    timer().pauseTimer();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("is the latest pause, also when paused again or given more time", () => {
+    vi.setSystemTime(T0 + 90 * 60_000);
+    timer().pauseTimer();
+    timer().addMinutes(15);
+    expect(pausedAt()).toBe(T0 + 60 * 60_000);
+
+    timer().resumeTimer();
+    expect(pausedAt()).toBeNull();
+    runUntil(120);
+    timer().pauseTimer();
+    expect(pausedAt()).toBe(T0 + 120 * 60_000);
+  });
+
+  it("is unknown once another device has paused the timer", () => {
+    timer().resumeTimer();
+    runUntil(120);
+    useTimerStore.setState({ isRunning: false, startTime: null });
+    expect(pausedAt()).toBeNull();
+  });
+
+  it("does not follow into another session of the same length", () => {
+    useTimerStore.setState({ sessionStartTime: T0 + 1 });
+    expect(pausedAt()).toBeNull();
   });
 });

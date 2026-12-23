@@ -165,7 +165,7 @@
       "items": {
         "0": {
           "question": "¿Cómo creo una factura?",
-          "answer": "Ve a «Facturas» y haz clic en «Nueva factura». Elige un cliente y un intervalo de fechas, y el sistema reúne automáticamente todas las horas sin facturar. Revisa las líneas, añade notas si quieres y guarda."
+          "answer": "Ve a «Facturas» y haz clic en «Nueva factura». Elige un cliente y selecciona los registros de tiempo que quieras incluir. El importe se calcula a partir de los registros seleccionados. Añade notas si quieres y guarda."
         },
         "1": {
           "question": "¿Cuál es la diferencia entre «Borrador», «Enviada» y «Pagada»?",
@@ -177,7 +177,7 @@
         },
         "3": {
           "question": "¿Puedo generar una factura a partir de registros de tiempo?",
-          "answer": "Sí, haz clic en el botón «Desde registros de tiempo» al crear una factura nueva. Elige cliente e intervalo de fechas, y el sistema reúne todos los registros sin facturar como líneas de factura."
+          "answer": "Sí, haz clic en el botón «Desde registros de tiempo» en «Facturas». Elige un cliente y el sistema reúne todos los registros sin facturar como líneas de factura."
         },
         "4": {
           "question": "¿Qué muestra el resumen de facturas?",
@@ -236,7 +236,8 @@
         },
         "2": {
           "question": "¿Cómo instalo la extensión del navegador?",
-          "answer": "Instala la extensión de {brand} desde Chrome Web Store (busca «{brand} Tidsregistrering» o ve a timetrack.dk/browser-extension). Genera un token de API en Ajustes → Extensión del navegador y pégalo en la ventana de la extensión. La extensión se conecta automáticamente a tu cuenta de {brand}."
+          "answer": "Instala la extensión de {brand} desde Chrome Web Store (busca «{brand} Tidsregistrering» o ve a timetrack.dk/browser-extension). Genera un token de API en Ajustes → Extensión del navegador y pégalo en la ventana de la extensión. La extensión se conecta automáticamente a tu cuenta de {brand}.",
+          "answerNoStore": "La extensión de {brand} todavía no está en ninguna tienda de navegadores. Compílala y cárgala tú mismo con la guía de timewren.com/docs/apps/browser-extension. Después genera un token de API en Ajustes → Extensión del navegador y pégalo en la ventana de la extensión."
         }
       }
     },

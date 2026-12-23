@@ -11,7 +11,7 @@ Brugere opretter sig med e-mail og adgangskode. Adgangskoder nulstilles via mail
 
 Bekræftelse af e-mail er påkrævet som standard: en ny bruger skal klikke på linket i bekræftelsesmailen (gyldigt i 72 timer), før vedkommende kan logge ind. Bekræftelsesmails kræver en konfigureret mailtransport, se [E-mail](/da/docs/configuration/email).
 
-Velkomstmailen sendes, når brugeren har bekræftet adressen. Brugere, der tilmelder sig med en allerede bekræftet OAuth-adresse, får den med det samme. Ved tilmelding med adgangskode sender TimeWren op til to påmindelser med nye links ved første daglige kørsel efter henholdsvis 20 og 72 timer. Påmindelserne stopper, så snart brugeren bekræfter adressen.
+Velkomstmailen sendes, når brugeren har bekræftet adressen. Brugere, der tilmelder sig med en allerede bekræftet OAuth-adresse, får den med det samme. Ved tilmelding med adgangskode sender TimeWren op til to påmindelser med nye links: den første cirka en time efter tilmeldingen og den anden efter et døgn (kun mellem kl. 8 og 20 dansk tid). Efter 48 timer sendes ingen påmindelser. Påmindelserne stopper, så snart brugeren bekræfter adressen.
 
 Kør `drip-emails` hver time (`0 * * * *`), så jobbet kan tjekke, hvornår dag 2-mailen skal sendes. Kun den daglige kørsel kl. 09 dansk tid behandler ventende velkomstmails og påmindelser om at bekræfte e-mailadressen.
 

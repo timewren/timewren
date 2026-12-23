@@ -22,6 +22,8 @@ export async function findAutoDeductPackageForClient(
     orgId: string | null;
     clientId: string;
     now?: Date;
+    /** Timerne, der skal trækkes. */
+    hours?: number;
   },
 ): Promise<{ id: string } | null> {
   const scopeFilter = params.orgId
@@ -36,6 +38,8 @@ export async function findAutoDeductPackageForClient(
       // Et tomt kort med overtræk tilladt kan stadig auto-vælges (#1319)
       overdraftPolicy: prepaidPackages.overdraftPolicy,
       expiryDate: prepaidPackages.expiryDate,
+      purchaseDate: prepaidPackages.purchaseDate,
+      clipSizeMinutes: prepaidPackages.clipSizeMinutes,
       isActive: prepaidPackages.isActive,
     })
     .from(prepaidPackages)
@@ -48,6 +52,6 @@ export async function findAutoDeductPackageForClient(
     )
     .orderBy(desc(prepaidPackages.purchaseDate));
 
-  const picked = pickAutoDeductPackage(packages, params.now);
+  const picked = pickAutoDeductPackage(packages, params.now, params.hours);
   return picked ? { id: picked.id } : null;
 }

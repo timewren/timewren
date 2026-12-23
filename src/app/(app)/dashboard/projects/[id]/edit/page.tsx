@@ -12,8 +12,10 @@ import { z } from "zod";
 import { PageHeader } from "@/components/dashboard-nav";
 import { TagPicker } from "@/components/tags/TagPicker";
 import { ClientSearchCombobox } from "@/components/ui/ClientSearchCombobox";
+import { isLoadFailure, LoadFailed } from "@/components/ui/LoadFailed";
 import { LoadingScreen } from "@/components/ui/LoadingScreen";
 import { useModules } from "@/hooks/useModules";
+import { useProjectTerm } from "@/hooks/useProjectTerm";
 import { toLocalDateStr } from "@/lib/format";
 import { trpc } from "@/providers/trpc-provider";
 
@@ -21,6 +23,7 @@ const createProjectSchema = (t: (key: string) => string) =>
   z.object({
     name: z.string().min(2, t("form.nameMin")),
     description: z.string().optional(),
+    siteAddress: z.string().max(500).optional(),
     // Valgfri for enterprise-orgs (internt projekt, #467); freelance kræver kunde
     clientId: z.string().uuid(t("form.pickClient")).nullable().optional(),
     hourlyRate: z.string().optional(),
@@ -55,10 +58,19 @@ export default function EditProjectPage({
   const { id } = use(params);
   const t = useTranslations("projects");
   const tc = useTranslations("common");
+  const tj = useTranslations("jobs");
+  const { term } = useProjectTerm();
   const projectSchema = useMemo(() => createProjectSchema(t), [t]);
   const router = useRouter();
 
-  const { data: project, isLoading } = trpc.projects.getById.useQuery({ id });
+  const {
+    data: project,
+    isLoading,
+    error: loadError,
+    isPaused: loadPaused,
+    isFetching: loadFetching,
+    refetch: reload,
+  } = trpc.projects.getById.useQuery({ id });
   const {
     orgProfile,
     isPlaceholder,
@@ -72,6 +84,7 @@ export default function EditProjectPage({
     ? {
         name: project.name,
         description: project.description || "",
+        siteAddress: project.siteAddress || "",
         clientId: project.clientId,
         hourlyRate: project.hourlyRate || "",
         fixedPrice: project.fixedPrice || "",
@@ -152,7 +165,7 @@ export default function EditProjectPage({
   const utils = trpc.useUtils();
   const updateMutation = trpc.projects.update.useMutation({
     onSuccess: () => {
-      utils.projects.invalidate();
+      void utils.projects.invalidate();
     },
   });
 
@@ -181,6 +194,17 @@ export default function EditProjectPage({
   }
 
   if (!project) {
+    if (isLoadFailure({ error: loadError, isPaused: loadPaused })) {
+      return (
+        <LoadFailed
+          error={loadError}
+          onRetry={() => void reload()}
+          isRetrying={loadFetching}
+          backHref="/dashboard/projects"
+          backLabel={t("form.back")}
+        />
+      );
+    }
     return (
       <div className="py-12 text-center">
         <p className="text-gray-600 dark:text-gray-400">{t("form.notFound")}</p>
@@ -277,6 +301,25 @@ export default function EditProjectPage({
                 className="w-full rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 px-3 py-1.5 text-sm text-gray-900 dark:text-white focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500/20"
                 placeholder={t("form.descriptionPlaceholder")}
               />
+            </div>
+
+            <div>
+              <label
+                htmlFor="siteAddress"
+                className="mb-1.5 block text-xs font-medium text-gray-700 dark:text-gray-300"
+              >
+                {tj("siteAddress.label")}
+              </label>
+              <input
+                id="siteAddress"
+                {...register("siteAddress")}
+                autoComplete="street-address"
+                className="w-full rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 px-3 py-1.5 text-sm text-gray-900 dark:text-white focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500/20"
+                placeholder={tj("siteAddress.placeholder")}
+              />
+              <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
+                {tj("siteAddress.hint", { term })}
+              </p>
             </div>
 
             <div className="grid gap-4 sm:grid-cols-2">

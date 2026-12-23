@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { AppStoreBadge } from "@/components/marketing/AppStoreBadge";
+import { CampaignLink } from "@/components/marketing/CampaignLink";
 import { SEOPageLayout } from "@/components/marketing/SEOPageLayout";
 import { playStoreUrl } from "@/lib/app-stores";
 import {
@@ -8,16 +9,21 @@ import {
   FREE_MAX_SEATS,
   PRIVAT_MAX_ACTIVE_CLIENTS,
 } from "@/lib/billing/plan-limits";
-import { PRIVAT_PRICE_MONTHLY, SUBSCRIPTION_PRICE_MONTHLY } from "@/lib/config";
+import {
+  appLinkHref,
+  PRIVAT_PRICE_MONTHLY,
+  SUBSCRIPTION_PRICE_MONTHLY,
+} from "@/lib/config";
 
-const TITLE = "Tidsregistrering-app til iPhone, Android og browser";
-const DESCRIPTION = `Tidsregistrering-app, der er gratis at starte: start timeren på telefonen, i browseren eller på computeren, og se timerne samme sted. Betalte planer fra ${PRIVAT_PRICE_MONTHLY} kr./md. ekskl. moms.`;
+const TITLE = "Tidsregistrering app gratis: iPhone og Android";
+const DESCRIPTION = `Gratis app til tidsregistrering: op til ${FREE_MAX_SEATS} brugere og ${FREE_MAX_ACTIVE_CLIENTS} kunder koster 0 kr. Start timeren på telefonen, i browseren eller på computeren.`;
 
 export const metadata: Metadata = {
   title: { absolute: `${TITLE} | TimeTrack` },
   description: DESCRIPTION,
   alternates: { canonical: "/timeregistrering-app" },
   openGraph: {
+    images: ["/opengraph-image"],
     title: TITLE,
     description: DESCRIPTION,
     url: "/timeregistrering-app",
@@ -109,15 +115,37 @@ export default function TimeregistreringAppPage() {
 
   return (
     <SEOPageLayout
-      title="Tidsregistrering-app, der er med overalt"
-      subtitle="Start timeren på telefonen, i browseren eller på computeren. Timerne samles ét sted, og appen er gratis at starte."
+      title="Gratis app til tidsregistrering"
+      subtitle={`Gratis for op til ${FREE_MAX_SEATS} brugere og ${FREE_MAX_ACTIVE_CLIENTS} kunder. Start timeren på telefonen, i browseren eller på computeren, og se timerne samme sted.`}
+      showHeroCta={false}
+      heroExtra={
+        <div className="mt-8 flex flex-wrap items-center gap-x-5 gap-y-3">
+          <AppStoreBadge brand="timetrack" height={48} eager />
+          {googlePlay ? (
+            <a
+              href={googlePlay}
+              className="inline-flex min-h-12 items-center rounded-lg border border-brand-200 bg-white px-5 py-2.5 font-medium text-brand-700 transition-colors hover:bg-brand-50"
+            >
+              Hent i Google Play
+            </a>
+          ) : null}
+          <CampaignLink
+            data-signup-location="hero"
+            href={appLinkHref("/register")}
+            data-cta=""
+            className="font-medium text-brand-700 underline underline-offset-4"
+          >
+            Eller opret en konto i browseren
+          </CampaignLink>
+        </div>
+      }
       jsonLd={schema}
       faqItems={FAQ}
       relatedLinks={[
         {
           href: "/tidsregistrering",
           title: "Tidsregistrering",
-          description: "Regler, krav og hvordan I kommer i gang.",
+          description: "Systemet til medarbejdere og selvstændige.",
         },
         {
           href: "/online-stopur",

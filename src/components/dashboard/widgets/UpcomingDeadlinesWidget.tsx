@@ -67,7 +67,7 @@ function DaysUntilBadge({ days }: { days: number }) {
   }
   if (days < 30) {
     return (
-      <span className="text-xs font-medium text-amber-600 dark:text-amber-400 whitespace-nowrap">
+      <span className="text-xs font-medium text-amber-700 dark:text-amber-400 whitespace-nowrap">
         {t("days", { count: days })}
       </span>
     );
@@ -179,7 +179,7 @@ export function UpcomingDeadlinesWidget() {
                 className={`mt-0.5 ${
                   isUrgent
                     ? "text-red-500 dark:text-red-400"
-                    : "text-gray-400 dark:text-gray-500"
+                    : "text-gray-500 dark:text-gray-400"
                 }`}
               >
                 <CategoryIcon category={deadline.category} />

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Logo } from "@/components/Logo";
+import { CampaignLink } from "@/components/marketing/CampaignLink";
 import { appLinkHref } from "@/lib/config";
 
 export interface NavigationLabels {
@@ -72,7 +73,7 @@ export function NavigationClient({ labels }: { labels: NavigationLabels }) {
       }`}
     >
       <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
-        <div className="flex h-16 items-center justify-between gap-6">
+        <div className="flex h-16 items-center justify-between gap-3 lg:gap-6">
           <Link href="/" aria-label={labels.homeLabel} className="rounded-lg">
             <Logo size="md" />
           </Link>
@@ -94,29 +95,38 @@ export function NavigationClient({ labels }: { labels: NavigationLabels }) {
             >
               {labels.login}
             </Link>
-            <Link
+            <CampaignLink
               href={appLinkHref("/register")}
               data-signup-location="nav_desktop"
               className="inline-flex min-h-10 items-center rounded-lg bg-tt-gran px-4 text-[15px] font-semibold text-tt-paa-gran transition-colors hover:bg-tt-gran-moerk"
             >
               {labels.tryFree}
-            </Link>
+            </CampaignLink>
           </div>
 
-          <button
-            type="button"
-            aria-expanded={mobileOpen}
-            aria-controls="nav-mobile"
-            aria-label={mobileOpen ? labels.closeMenu : labels.openMenu}
-            onClick={() => setMobileOpen((v) => !v)}
-            className="inline-flex h-11 w-11 items-center justify-center rounded-lg text-tt-blaek hover:bg-tt-flade lg:hidden"
-          >
-            {mobileOpen ? (
-              <X className="h-6 w-6" aria-hidden="true" />
-            ) : (
-              <Menu className="h-6 w-6" aria-hidden="true" />
-            )}
-          </button>
+          <div className="flex items-center gap-1 lg:hidden">
+            <CampaignLink
+              href={appLinkHref("/register")}
+              data-signup-location="nav_mobile_top"
+              className="inline-flex min-h-11 items-center whitespace-nowrap rounded-lg bg-tt-gran px-3 sm:px-4 text-[15px] font-semibold text-tt-paa-gran transition-colors hover:bg-tt-gran-moerk"
+            >
+              {labels.tryFree}
+            </CampaignLink>
+            <button
+              type="button"
+              aria-expanded={mobileOpen}
+              aria-controls="nav-mobile"
+              aria-label={mobileOpen ? labels.closeMenu : labels.openMenu}
+              onClick={() => setMobileOpen((v) => !v)}
+              className="-mr-1 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-tt-blaek hover:bg-tt-flade"
+            >
+              {mobileOpen ? (
+                <X className="h-6 w-6" aria-hidden="true" />
+              ) : (
+                <Menu className="h-6 w-6" aria-hidden="true" />
+              )}
+            </button>
+          </div>
         </div>
       </div>
 
@@ -152,13 +162,13 @@ export function NavigationClient({ labels }: { labels: NavigationLabels }) {
             ))}
           </ul>
           <div className="mt-5 grid gap-3">
-            <Link
+            <CampaignLink
               href={appLinkHref("/register")}
               data-signup-location="nav_mobile"
               className="inline-flex min-h-11 items-center justify-center rounded-lg bg-tt-gran px-4 text-base font-semibold text-tt-paa-gran"
             >
               {labels.tryFree}
-            </Link>
+            </CampaignLink>
             <Link
               href={appLinkHref("/login")}
               className="inline-flex min-h-11 items-center justify-center rounded-lg border border-tt-kant px-4 text-base font-semibold text-tt-blaek"

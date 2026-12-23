@@ -3,6 +3,7 @@ import type { NextRequest } from "next/server";
 import { auth } from "@/lib/auth";
 import { resolveActiveOrgId } from "@/lib/auth/active-org";
 import { db } from "@/lib/db";
+import { fetchShapeUpstream } from "@/lib/electric/upstream";
 
 /**
  * ElectricSQL proxy-gatekeeper for live "read" shapes (issue #260, beta spike).
@@ -114,17 +115,14 @@ export async function GET(
     }
   }
 
-  let electricResponse: Response;
-  try {
-    electricResponse = await fetch(upstream.toString(), {
-      method: "GET",
-      headers: { accept: "application/json" },
-      signal: request.signal,
-    });
-  } catch (err) {
-    console.error(`[shapes/${resource}] upstream fetch failed:`, err);
-    return new Response("electric unreachable", { status: 502 });
-  }
+  // Samme long-poll-regler som extensionens shape (lib/electric/upstream.ts)
+  const result = await fetchShapeUpstream(
+    upstream.toString(),
+    request.signal,
+    `shapes/${resource}`,
+  );
+  if (result.failed) return result.failed;
+  const electricResponse = result.upstream;
 
   const responseHeaders = new Headers();
   for (const name of PASSTHROUGH_RESPONSE_HEADERS) {

@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { brand as buildBrand, getBrand } from "@/lib/brand";
 import { getHostBrandId } from "@/lib/brand-id";
+import { globalErrorLocale } from "@/lib/i18n-global-error-locale";
 import { reloadOnChunkError } from "@/lib/pwa/chunk-reload";
 
 /**
@@ -26,8 +27,8 @@ const css = `
 `;
 
 // Rod-layoutet (og dermed udbyderen af oversættelser) er nede, så siden har sin
-// egen lille ordbog. Sproget læses fra cookien `locale` efter mount; før da, og
-// uden cookie, står der dansk.
+// egen lille ordbog. Sproget læses fra cookien `locale` efter mount (se
+// globalErrorLocale); før da står der dansk.
 const TEXT = {
   da: {
     title: "{brand} kunne ikke starte",
@@ -53,12 +54,6 @@ const TEXT = {
 
 type GlobalErrorLocale = keyof typeof TEXT;
 
-function localeFromCookie(): GlobalErrorLocale {
-  const match = document.cookie.match(/(?:^|;\s*)locale=([a-z]{2})/);
-  const code = match?.[1];
-  return code && code in TEXT ? (code as GlobalErrorLocale) : "da";
-}
-
 export default function GlobalError({
   error,
 }: {
@@ -72,11 +67,19 @@ export default function GlobalError({
   const text = TEXT[locale];
 
   useEffect(() => {
-    setLocale(localeFromCookie());
+    const languages = Object.keys(TEXT) as GlobalErrorLocale[];
     const showHostBrand = () => {
       const hostBrand = getHostBrandId();
       if (hostBrand) setBrandName(getBrand(hostBrand).name);
+      setLocale(
+        globalErrorLocale(
+          document.cookie,
+          hostBrand ?? buildBrand.id,
+          languages,
+        ),
+      );
     };
+    setLocale(globalErrorLocale(document.cookie, buildBrand.id, languages));
     if (window.__TT_CONFIG__) {
       showHostBrand();
       return;

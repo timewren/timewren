@@ -11,16 +11,22 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui";
 import { toastError } from "@/lib/trpc/error-toast";
 import { trpc } from "@/providers/trpc-provider";
+import { ModelReplacementNote } from "./ModelReplacementNote";
 
 type Provider = "openai" | "anthropic" | "mistral" | "openai-compatible";
 
 export function OrgAISettingsCard() {
   const t = useTranslations("autopilot.org");
+  const tf = useTranslations("common.actionFailed");
   const id = useId();
   const utils = trpc.useUtils();
   const { data, isLoading } = trpc.autopilot.getOrgAISettings.useQuery();
   const update = trpc.autopilot.updateOrgAISettings.useMutation();
-  const test = trpc.autopilot.testOrgAI.useMutation();
+  const test = trpc.autopilot.testOrgAI.useMutation({
+    onError: (error) => {
+      toastError(error, tf("aiTest"), undefined, tf("aiTest"));
+    },
+  });
 
   const [consent, setConsent] = useState(false);
   const [provider, setProvider] = useState<Provider | "">("");
@@ -72,7 +78,9 @@ export function OrgAISettingsCard() {
   }
 
   async function runTest() {
-    const res = await test.mutateAsync();
+    // Fejl i selve kaldet vises af mutationens onError
+    const res = await test.mutateAsync().catch(() => null);
+    if (!res) return;
     if (res.success) {
       toast.success(t("testOk", { model: res.model, ms: res.latencyMs }));
     } else {
@@ -158,6 +166,11 @@ export function OrgAISettingsCard() {
             placeholder={provider ? data.defaultModels[provider] : ""}
             onChange={(e) => setModel(e.target.value)}
             className="mt-1 w-full rounded-md border border-gray-300 bg-white px-3 py-2 dark:border-gray-700 dark:bg-gray-800"
+          />
+          <ModelReplacementNote
+            provider={provider}
+            baseUrl={baseUrl}
+            model={model}
           />
         </label>
         {(needsUrl || provider === "mistral") && (

@@ -526,6 +526,16 @@ export const mobileBottomNavItems: NavItem[] = [
     requiresModule: "clients",
   },
   {
+    name: "Klippekort",
+    // Kort navn: seks punkter skal kunne stå på 360 px
+    translationKey: "prepaidShort",
+    href: "/dashboard/klippekort",
+    permissionModule: "klippekort",
+    icon: Ticket,
+    featureFlag: "prepaidPackages",
+    requiresModule: "klippekort",
+  },
+  {
     name: "Mere",
     translationKey: "more",
     href: "/dashboard/settings",

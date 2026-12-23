@@ -10,6 +10,7 @@ import { maxSeatsForTier, seatPriceForTier } from "@/lib/config";
 import {
   members,
   organizationModules,
+  organizations,
   orgPeriodLocks,
   subscriptions,
 } from "@/lib/db/schema";
@@ -19,8 +20,10 @@ import { invalidateOrgModules } from "@/lib/modules/cache";
 import { FREELANCE_BUNDLE, MODULE_KEYS } from "@/lib/modules/constants";
 import { resolveOrgProfile } from "@/lib/modules/org-profile";
 import { shouldMakeModuleAvailable } from "@/lib/modules/toggle";
+import { INDUSTRIES } from "@/lib/org/industry";
 import { DEFAULT_ORG_REGION, orgRegionFromMetadata } from "@/lib/org/region";
 import { logOrgAudit } from "@/lib/org-audit";
+import { deleteOrganizationCompletely } from "@/lib/organization-deletion";
 import type { OrgRole } from "@/lib/permissions/org-role";
 import { resolveEffectiveOrgRole } from "@/lib/permissions/role-access";
 import { orgAdminProcedure, protectedProcedure, router } from "../trpc";
@@ -105,6 +108,8 @@ export const organizationRouter = router({
         orgProfile: "freelance" as const,
         teamSize: null,
         region: DEFAULT_ORG_REGION,
+        industry: null,
+        mileageRatePerKm: null,
         modules: FREELANCE_FALLBACK_MODULES,
       };
     }
@@ -133,6 +138,9 @@ export const organizationRouter = router({
       orgProfile,
       teamSize: seats.total,
       region: orgRegionFromMetadata(org?.metadata),
+      // Branche og kørselssats (håndværk): kun standarder, se org/industry.ts
+      industry: org?.industry ?? null,
+      mileageRatePerKm: org?.mileageRatePerKm ?? null,
       modules: moduleRows.map((r) => ({
         key: r.moduleKey,
         isAvailable: r.isAvailable,
@@ -140,6 +148,68 @@ export const organizationRouter = router({
       })),
     };
   }),
+
+  /**
+   * Branche (håndværk m.fl.). Kun standarder (ord og hvilke felter der vises),
+   * aldrig adgang. `onlyIfUnset` bruges af onboardingen, så den aldrig
+   * overskriver brugerens eget valg. Signup-linket (`?branche=`) sætter
+   * branchen på serveren ved oprettelsen (createPersonalWorkspace).
+   */
+  setIndustry: orgAdminProcedure
+    .input(
+      z.object({
+        industry: z.enum(INDUSTRIES).nullable(),
+        onlyIfUnset: z.boolean().optional(),
+      }),
+    )
+    .mutation(async ({ ctx, input }) => {
+      if (!ctx.orgId) {
+        throw new TRPCError({
+          code: "FORBIDDEN",
+          message: await tr("serverErrors", "organization.noActiveOrg"),
+        });
+      }
+      const [row] = await ctx.db
+        .update(organizations)
+        .set({ industry: input.industry })
+        .where(
+          and(
+            eq(organizations.id, ctx.orgId),
+            input.onlyIfUnset ? isNull(organizations.industry) : undefined,
+          ),
+        )
+        .returning({ industry: organizations.industry });
+      return { industry: row?.industry ?? null, changed: Boolean(row) };
+    }),
+
+  /**
+   * Kørselssats i kr. pr. km (fakturerbar kørsel og godtgørelsesoversigt).
+   * null = statens takst for turens år (src/lib/jobs/mileage-rates.ts, med
+   * hvert år, og hjælpeteksten peger på Skattestyrelsen.
+   */
+  setMileageRate: orgAdminProcedure
+    .input(
+      z.object({
+        ratePerKm: z
+          .string()
+          .regex(/^\d{1,3}([.,]\d{1,2})?$/)
+          .nullable(),
+      }),
+    )
+    .mutation(async ({ ctx, input }) => {
+      if (!ctx.orgId) {
+        throw new TRPCError({
+          code: "FORBIDDEN",
+          message: await tr("serverErrors", "organization.noActiveOrg"),
+        });
+      }
+      const rate = input.ratePerKm ? input.ratePerKm.replace(",", ".") : null;
+      await ctx.db
+        .update(organizations)
+        .set({ mileageRatePerKm: rate })
+        .where(eq(organizations.id, ctx.orgId));
+      return { mileageRatePerKm: rate };
+    }),
 
   /** Founding-kunde-mærket for den aktive organisation (kun visning). */
   getFounding: protectedProcedure.query(async ({ ctx }) => ({
@@ -301,6 +371,27 @@ export const organizationRouter = router({
       });
 
       return { success: true };
+    }),
+
+  /**
+   * Selvbetjening: ejeren sletter en hel organisation med dens data og
+   * stopper et løbende abonnement (lib/organization-deletion.ts). Bevidst
+   * protectedProcedure: en kunde med udløbet prøve eller opsagt plan skal
+   * stadig kunne slette. Ejerskab og navn tjekkes i sletningen.
+   */
+  deleteOrganization: protectedProcedure
+    .input(
+      z.object({
+        organizationId: z.string().min(1).max(64),
+        confirmName: z.string().min(1).max(200),
+      }),
+    )
+    .mutation(async ({ ctx, input }) => {
+      return deleteOrganizationCompletely(ctx.db, {
+        organizationId: input.organizationId,
+        userId: ctx.session.user.id,
+        confirmName: input.confirmName,
+      });
     }),
 
   /**

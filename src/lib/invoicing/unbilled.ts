@@ -1,4 +1,5 @@
 // src/lib/invoicing/unbilled.ts
+
 import {
   and,
   eq,
@@ -14,6 +15,7 @@ import {
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import type * as schema from "@/lib/db/schema";
 import { clients, timeEntries } from "@/lib/db/schema";
+import { lineMoney } from "@/lib/money";
 
 type Db = PostgresJsDatabase<typeof schema>;
 
@@ -237,7 +239,7 @@ export function unbilledEntryValue(entry: {
       : Number.parseFloat(entry.hours || "0");
   const rate = Number.parseFloat(entry.billableRate || "0");
   if (!Number.isFinite(hours) || !Number.isFinite(rate)) return 0;
-  return hours * rate;
+  return lineMoney(hours, rate);
 }
 
 export interface UnbilledSummary {
@@ -258,7 +260,7 @@ export async function loadUnbilledSummary(
     .select({
       count: sql<string>`COUNT(*)`,
       hours: sql<string>`COALESCE(SUM(CAST(${timeEntries.hours} AS DECIMAL)), 0)`,
-      value: sql<string>`COALESCE(SUM(CAST(${timeEntries.hours} AS DECIMAL) * CAST(COALESCE(${timeEntries.billableRate}, '0') AS DECIMAL)), 0)`,
+      value: sql<string>`COALESCE(SUM(ROUND(CAST(${timeEntries.hours} AS DECIMAL) * CAST(COALESCE(${timeEntries.billableRate}, '0') AS DECIMAL), 2)), 0)`,
     })
     .from(timeEntries)
     .where(unbilledTimeEntryFilter(opts));
@@ -294,7 +296,7 @@ export async function loadUnbilledByClient(
       clientId: sql<string>`${RESOLVED_CLIENT_ID}`,
       entryCount: sql<string>`COUNT(*)`,
       hours: sql<string>`COALESCE(SUM(CAST(${timeEntries.hours} AS DECIMAL)), 0)`,
-      value: sql<string>`COALESCE(SUM(CAST(${timeEntries.hours} AS DECIMAL) * CAST(COALESCE(${timeEntries.billableRate}, '0') AS DECIMAL)), 0)`,
+      value: sql<string>`COALESCE(SUM(ROUND(CAST(${timeEntries.hours} AS DECIMAL) * CAST(COALESCE(${timeEntries.billableRate}, '0') AS DECIMAL), 2)), 0)`,
     })
     .from(timeEntries)
     .where(unbilledTimeEntryFilter(opts))

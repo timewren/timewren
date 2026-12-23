@@ -18,8 +18,10 @@ import { toast } from "sonner";
 import { useBrand } from "@/components/BrandContext";
 import { PageHeader } from "@/components/dashboard-nav";
 import { ConfirmDialog, ModuleDisabledState } from "@/components/ui";
+import { DialogPanel } from "@/components/ui/DialogPanel";
 import { LoadingScreen } from "@/components/ui/LoadingScreen";
 import { toIntlLocale } from "@/i18n/format-locale";
+import { defaultApiKeyExpiry } from "@/lib/api/key-expiry";
 import { RESOURCES, type Scope } from "@/lib/api/scopes";
 import { isModuleDisabledError } from "@/lib/modules/forbidden-error";
 import { trpc } from "@/providers/trpc-provider";
@@ -45,6 +47,18 @@ function relativeTime(date: Date | null | undefined, t: Translator): string {
 function formatDate(date: Date | string, locale: string): string {
   return new Date(date).toLocaleDateString(toIntlLocale(locale));
 }
+
+/** Lokal dato til et datofelt (YYYY-MM-DD). */
+function dateInputValue(date: Date): string {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+}
+
+/** Nøglen gælder til og med den valgte dag i brugerens tidszone. */
+function endOfDay(value: string): Date {
+  return new Date(`${value}T23:59:59`);
+}
+
+const defaultExpiryValue = () => dateInputValue(defaultApiKeyExpiry());
 
 const PERMISSION_KEYS: Record<string, string> = {
   read: "permRead",
@@ -162,14 +176,16 @@ function CreateKeyDialog({
   const utils = trpc.useUtils();
   const [name, setName] = useState("");
   const [scopes, setScopes] = useState<string[]>(["*"]);
-  const [expiresAt, setExpiresAt] = useState("");
+  const [expiresAt, setExpiresAt] = useState(defaultExpiryValue);
+  const [neverExpires, setNeverExpires] = useState(false);
 
   const createMutation = trpc.apiKeys.create.useMutation({
     onSuccess: (data) => {
       utils.apiKeys.list.invalidate();
       setName("");
       setScopes(["*"]);
-      setExpiresAt("");
+      setExpiresAt(defaultExpiryValue());
+      setNeverExpires(false);
       onCreated(data.key);
     },
     onError: (err) => {
@@ -189,10 +205,16 @@ function CreateKeyDialog({
       toast.error(t("scopeRequired"));
       return;
     }
+    const expiryDate = neverExpires ? null : endOfDay(expiresAt);
+    // En ugyldig dato bliver til null undervejs, og null betyder uden udløb.
+    if (expiryDate && Number.isNaN(expiryDate.getTime())) {
+      toast.error(t("expiryRequired"));
+      return;
+    }
     createMutation.mutate({
       name: name.trim(),
       scopes: scopes as Scope[],
-      expiresAt: expiresAt ? new Date(expiresAt) : undefined,
+      expiresAt: expiryDate,
     });
   }
 
@@ -202,11 +224,20 @@ function CreateKeyDialog({
         type="button"
         className="absolute inset-0 bg-black/50 cursor-default"
         onClick={onClose}
+        disabled={createMutation.isPending}
         aria-label={t("closeDialog")}
       />
-      <div className="relative bg-white dark:bg-gray-900 rounded-xl shadow-xl w-full max-w-lg max-h-[90vh] overflow-y-auto">
+      <DialogPanel
+        labelledBy="create-key-title"
+        onClose={onClose}
+        closeOnEscape={!createMutation.isPending}
+        className="relative bg-white dark:bg-gray-900 rounded-xl shadow-xl w-full max-w-lg max-h-[90vh] overflow-y-auto"
+      >
         <div className="p-6 border-b border-gray-200 dark:border-gray-700">
-          <h2 className="text-sm font-semibold text-gray-900 dark:text-white">
+          <h2
+            id="create-key-title"
+            className="text-sm font-semibold text-gray-900 dark:text-white"
+          >
             {t("createTitle")}
           </h2>
           <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
@@ -244,23 +275,27 @@ function CreateKeyDialog({
               htmlFor="expires-at"
               className="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-1.5"
             >
-              {t.rich("expires", {
-                hint: (chunks) => (
-                  <span className="text-gray-400 font-normal">{chunks}</span>
-                ),
-              })}
+              {t("expires")}
             </label>
             <input
               id="expires-at"
               type="date"
               value={expiresAt}
               onChange={(e) => setExpiresAt(e.target.value)}
-              min={(() => {
-                const today = new Date();
-                return `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
-              })()}
-              className="w-full px-3 py-1.5 text-sm border border-gray-200 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-900 text-gray-900 dark:text-white focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500/20"
+              min={dateInputValue(new Date())}
+              max="9999-12-31"
+              disabled={neverExpires}
+              className="w-full disabled:opacity-50 px-3 py-1.5 text-sm border border-gray-200 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-900 text-gray-900 dark:text-white focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500/20"
             />
+            <label className="mt-2 flex items-center gap-2 cursor-pointer text-sm text-gray-700 dark:text-gray-300">
+              <input
+                type="checkbox"
+                checked={neverExpires}
+                onChange={(e) => setNeverExpires(e.target.checked)}
+                className="w-4 h-4 rounded border-gray-300 text-emerald-600 focus:ring-emerald-500"
+              />
+              {t("neverExpires")}
+            </label>
           </div>
 
           <div className="flex justify-end gap-3 pt-2">
@@ -284,7 +319,7 @@ function CreateKeyDialog({
             </button>
           </div>
         </form>
-      </div>
+      </DialogPanel>
     </div>
   );
 }
@@ -311,14 +346,23 @@ function NewKeyReveal({
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
       <div className="absolute inset-0 bg-black/50" />
-      <div className="relative bg-white dark:bg-gray-900 rounded-xl shadow-xl w-full max-w-lg">
+      {/* Nøglen vises kun én gang, så Escape lukker ikke */}
+      <DialogPanel
+        labelledBy="new-key-title"
+        onClose={onDismiss}
+        closeOnEscape={false}
+        className="relative bg-white dark:bg-gray-900 rounded-xl shadow-xl w-full max-w-lg"
+      >
         <div className="p-6">
           <div className="flex items-start gap-3 mb-4">
             <div className="flex-shrink-0 w-10 h-10 bg-amber-100 dark:bg-amber-900/30 rounded-full flex items-center justify-center">
               <AlertTriangle className="w-5 h-5 text-amber-600 dark:text-amber-400" />
             </div>
             <div>
-              <h2 className="text-sm font-semibold text-gray-900 dark:text-white">
+              <h2
+                id="new-key-title"
+                className="text-sm font-semibold text-gray-900 dark:text-white"
+              >
                 {t("newKeyTitle")}
               </h2>
               <p className="mt-1 text-sm text-amber-700 dark:text-amber-400">
@@ -369,7 +413,7 @@ function NewKeyReveal({
             </button>
           </div>
         </div>
-      </div>
+      </DialogPanel>
     </div>
   );
 }
@@ -573,6 +617,9 @@ export default function ApiKeysPage() {
                       {t("colCreated")}
                     </th>
                     <th className="text-left px-4 py-3 text-xs font-medium text-gray-500 dark:text-gray-400">
+                      {t("colExpires")}
+                    </th>
+                    <th className="text-left px-4 py-3 text-xs font-medium text-gray-500 dark:text-gray-400">
                       {t("colStatus")}
                     </th>
                     <th className="px-4 py-3" />
@@ -603,11 +650,22 @@ export default function ApiKeysPage() {
                       <td className="px-4 py-3 text-gray-500 dark:text-gray-400 whitespace-nowrap">
                         {formatDate(k.createdAt, locale)}
                       </td>
+                      <td className="px-4 py-3 text-gray-500 dark:text-gray-400 whitespace-nowrap">
+                        {k.expiresAt
+                          ? formatDate(k.expiresAt, locale)
+                          : t("noExpiry")}
+                      </td>
                       <td className="px-4 py-3">
                         {k.isRevoked ? (
                           <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400">
                             <XCircle className="w-3 h-3" />
                             {t("statusRevoked")}
+                          </span>
+                        ) : k.expiresAt &&
+                          new Date(k.expiresAt) < new Date() ? (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400">
+                            <AlertTriangle className="w-3 h-3" />
+                            {t("statusExpired")}
                           </span>
                         ) : (
                           <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400">

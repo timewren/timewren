@@ -13,6 +13,15 @@ import {
   toCopenhagenDateStr,
 } from "@/lib/time/copenhagen";
 import { entryDateFromInput } from "@/lib/time/entry-date-input";
+import { timerEntryStart } from "@/lib/timer/entry-span";
+
+/**
+ * En post, appen får afvist med en forklaring (ukendt id, låst faktura,
+ * manglende adgang). Forventet, så den sendes ikke til fejlsporingen.
+ */
+export class SyncRejection extends Error {
+  override name = "SyncRejection";
+}
 
 /**
  * Fields on prepaid_packages the client may never write — balances are
@@ -237,18 +246,44 @@ export function normalizeTimeEntryTiming(
   const clean: Record<string, unknown> = { ...data };
   for (const field of TIME_ENTRY_LOCAL_FIELDS) delete clean[field];
 
-  const start = parseTimestamp(data.startTime);
+  let start = parseTimestamp(data.startTime);
   const end = parseTimestamp(data.endTime);
 
   const explicitHours = toPositiveNumber(data.hours);
   if (explicitHours === null || explicitHours <= 0) {
     const derived = deriveHoursFromTiming(data, start, end);
     if (derived === null) {
-      throw new Error(
+      throw new SyncRejection(
         "Kan ikke udlede timetal: send hours, eller startTime+endTime, eller duration",
       );
     }
     clean.hours = roundHours(derived);
+  }
+
+  // hours_mismatch: appen registrerer via en timer. Kan et sendt timetal
+  // ikke rummes i tidsrummet (starten er seneste genoptagelse), flyttes
+  // starten til slut − timer, som time.create gør for timer-gemninger
+  // (lib/timer/entry-span.ts). Færre timer end tidsrummet (pause) røres ikke.
+  if (explicitHours !== null && explicitHours > 0 && start && end) {
+    const moved = timerEntryStart({
+      startTime: start,
+      endTime: end,
+      hours: explicitHours,
+    });
+    if (moved && moved !== start) {
+      const explicitDate = entryDateFromInput(data.date);
+      const datePinnedToStart =
+        !explicitDate ||
+        explicitDate.getTime() ===
+          entryDateFromStr(toCopenhagenDateStr(start)).getTime();
+      clean.startTime =
+        data.startTime instanceof Date ? moved : moved.toISOString();
+      start = moved;
+      if (datePinnedToStart) {
+        clean.date = entryDateFromStr(toCopenhagenDateStr(moved));
+        return clean;
+      }
+    }
   }
 
   // `date` gemmes altid som UTC-midnat på den danske dag (copenhagen.ts).

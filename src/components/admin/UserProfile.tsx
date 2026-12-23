@@ -4,6 +4,7 @@ import { Copy } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { toast } from "sonner";
 import { toIntlLocale } from "@/i18n/format-locale";
+import { copyToClipboard } from "@/lib/user-actions";
 import { trpc } from "@/providers/trpc-provider";
 
 interface UserProfileProps {
@@ -60,9 +61,8 @@ function CopyText({ value }: { value: string | null | undefined }) {
       <span className="text-gray-900">{value}</span>
       <button
         type="button"
-        onClick={() => {
-          navigator.clipboard.writeText(value);
-          toast.success(t("profile.copied"));
+        onClick={async () => {
+          if (await copyToClipboard(value)) toast.success(t("profile.copied"));
         }}
         className="text-gray-400 hover:text-gray-600"
         title={t("profile.copy")}

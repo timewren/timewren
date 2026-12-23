@@ -93,7 +93,7 @@ async function main() {
       `);
       await db.execute(sql`
         INSERT INTO "account" (id, "userId", "accountId", "providerId", password, "createdAt", "updatedAt")
-        VALUES (${adminAccountId}, ${adminId}, 'admin@timetrack.dk', 'credential', ${adminPasswordHash}, ${now}, ${now})
+        VALUES (${adminAccountId}, ${adminId}, ${adminId}, 'credential', ${adminPasswordHash}, ${now}, ${now})
       `);
       // Email preferences for admin
       await db.execute(sql`
@@ -115,7 +115,7 @@ async function main() {
       `);
       await db.execute(sql`
         INSERT INTO "account" (id, "userId", "accountId", "providerId", password, "createdAt", "updatedAt")
-        VALUES (${freelancerAccountId}, ${freelancerId}, 'freelancer@test.dk', 'credential', ${freelancerPasswordHash}, ${now}, ${now})
+        VALUES (${freelancerAccountId}, ${freelancerId}, ${freelancerId}, 'credential', ${freelancerPasswordHash}, ${now}, ${now})
       `);
       // Email preferences for freelancer
       await db.execute(sql`

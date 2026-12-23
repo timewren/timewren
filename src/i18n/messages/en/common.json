@@ -16,5 +16,24 @@
   "no": "No",
   "settings": "Settings",
   "saved": "Saved",
-  "error": "An error occurred"
+  "error": "An error occurred",
+  "actionFailed": {
+    "taskDone": "The task was not marked as done",
+    "templateSave": "The report template was not saved",
+    "helpVote": "Your rating was not saved",
+    "tagDelete": "The tag was not deleted",
+    "filterDelete": "The filter was not deleted",
+    "filterToggle": "The filter was not changed",
+    "productMapping": "The product choice was not saved",
+    "defaultLayout": "The layout was not saved",
+    "paymentTerms": "The payment terms were not saved",
+    "lineSettings": "The line settings were not saved",
+    "calendarFilters": "The filters were not saved",
+    "calendarSelect": "The calendar choice was not saved",
+    "calendarAutoTrack": "The tracking setting was not saved",
+    "calendarSync": "The calendar was not synced",
+    "matchingRule": "The client was not remembered for next time",
+    "aiTest": "The AI connection could not be tested",
+    "exportLines": "The line settings were not remembered for next time"
+  }
 }

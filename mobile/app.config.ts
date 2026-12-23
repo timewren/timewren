@@ -57,6 +57,14 @@ if (!Number.isInteger(APP_BUILD_NUMBER) || APP_BUILD_NUMBER < 1)
 if (Env.EXPO_PUBLIC_APP_ENV === 'production' && !process.env.APP_BUILD_NUMBER)
   console.warn('⚠️  APP_BUILD_NUMBER er ikke sat — production-build får buildNumber/versionCode 1');
 
+if (Env.EXPO_PUBLIC_APP_ENV === 'production') {
+  const target = process.env.EAS_BUILD_PLATFORM;
+  if (target !== 'android' && !Env.EXPO_PUBLIC_REVENUECAT_IOS_KEY?.startsWith('appl_'))
+    throw new Error('Production requires EXPO_PUBLIC_REVENUECAT_IOS_KEY');
+  if (target !== 'ios' && !Env.EXPO_PUBLIC_REVENUECAT_ANDROID_KEY?.startsWith('goog_'))
+    throw new Error('Production requires EXPO_PUBLIC_REVENUECAT_ANDROID_KEY');
+}
+
 const appIconBadgeConfig: AppIconBadgeConfig = {
   enabled: Env.EXPO_PUBLIC_APP_ENV !== 'production',
   badges: [
@@ -153,7 +161,6 @@ const plugins: ExpoConfig['plugins'] = [
   ],
   'expo-apple-authentication',
   // Køb i appen (StoreKit 2 og Play Billing). Serveren verificerer købene selv.
-  'expo-iap',
   // Explicit, ellers lægger Expos automatiske plugins engelske standardtekster ind for kamera,
   // mikrofon og Face ID ("Allow $(PRODUCT_NAME) to access…"), som appen ikke bruger. Ubrugte og
   // generiske formålstekster er en klassisk afvisning (App Store 5.1.1). false fjerner nøglen

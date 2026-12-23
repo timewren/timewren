@@ -8,11 +8,12 @@ import {
   TrendingUp,
   Users,
 } from "lucide-react";
-import { useFormatter, useTranslations } from "next-intl";
+import { useFormatter, useLocale, useTranslations } from "next-intl";
 import { AdminChart, AdminStatCard } from "@/components/admin";
+import { toIntlLocale } from "@/i18n/format-locale";
 
-function formatDkk(amount: number): string {
-  return amount.toLocaleString("da-DK", {
+function formatDkk(amount: number, locale: string): string {
+  return amount.toLocaleString(locale, {
     minimumFractionDigits: 0,
     maximumFractionDigits: 2,
   });
@@ -67,31 +68,35 @@ export function RevenueOverview({
 }: RevenueOverviewProps) {
   const t = useTranslations("adminShell.growthWidget");
   const format = useFormatter();
+  const tf = useTranslations("adminFinance");
+  const locale = toIntlLocale(useLocale());
   const byCurrency = overview.mrrByCurrency;
   return (
     <div className="space-y-6">
       {/* Primary KPIs */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <AdminStatCard
-          label="MRR (faktisk)"
-          value={`${formatDkk(overview.mrrActual)} kr`}
+          label={tf("overview.mrrActual")}
+          value={tf("amount", {
+            amount: formatDkk(overview.mrrActual, locale),
+          })}
           icon={Banknote}
           color="green"
         />
         <AdminStatCard
-          label="ARR"
-          value={`${formatDkk(overview.arr)} kr`}
+          label={tf("arr")}
+          value={tf("amount", { amount: formatDkk(overview.arr, locale) })}
           icon={TrendingUp}
           color="blue"
         />
         <AdminStatCard
-          label="Aktive abonnenter"
+          label={tf("overview.activeSubscribers")}
           value={overview.counts.active}
           icon={Users}
           color="purple"
         />
         <AdminStatCard
-          label="Churn rate (30d)"
+          label={tf("overview.churnRate")}
           value={`${overview.churnRate}%`}
           icon={AlertTriangle}
           color={overview.churnRate > 5 ? "rose" : "green"}
@@ -120,26 +125,30 @@ export function RevenueOverview({
       {/* Secondary KPIs */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <AdminStatCard
-          label="Potentiel MRR (trials)"
-          value={`+${formatDkk(overview.potentialMrr)} kr`}
+          label={tf("overview.potentialMrr")}
+          value={`+${tf("amount", {
+            amount: formatDkk(overview.potentialMrr, locale),
+          })}`}
           icon={TrendingUp}
           color="amber"
         />
         <AdminStatCard
-          label="Proeverperiode"
+          label={tf("overview.trialing")}
           value={overview.counts.trialing}
           icon={Users}
           color="amber"
         />
         <AdminStatCard
-          label="Konverteringsrate"
+          label={tf("overview.conversionRate")}
           value={`${overview.conversionRate}%`}
           icon={TrendingUp}
           color="green"
         />
         <AdminStatCard
-          label="ARPU"
-          value={`${formatDkk(overview.arpu)} kr/md`}
+          label={tf("overview.arpu")}
+          value={tf("amountPerMonth", {
+            amount: formatDkk(overview.arpu, locale),
+          })}
           icon={Banknote}
           color="blue"
         />
@@ -149,19 +158,23 @@ export function RevenueOverview({
       {aluntaRevenue && (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
           <AdminStatCard
-            label="Faktureret revenue (12 mdr)"
-            value={`${formatDkk(aluntaRevenue.totalRevenue)} kr`}
+            label={tf("overview.invoicedRevenue")}
+            value={tf("amount", {
+              amount: formatDkk(aluntaRevenue.totalRevenue, locale),
+            })}
             icon={Receipt}
             color="green"
           />
           <AdminStatCard
-            label="Kommende (ufaktureret)"
-            value={`${formatDkk(aluntaRevenue.upcomingRevenue)} kr`}
+            label={tf("overview.upcoming")}
+            value={tf("amount", {
+              amount: formatDkk(aluntaRevenue.upcomingRevenue, locale),
+            })}
             icon={TrendingUp}
             color="amber"
           />
           <AdminStatCard
-            label="Transaktioner"
+            label={tf("overview.transactions")}
             value={aluntaRevenue.transactionCount}
             icon={Banknote}
             color="blue"
@@ -173,23 +186,23 @@ export function RevenueOverview({
       {overview.trialConversions.length > 0 && (
         <div className="rounded-lg border border-brand-200 bg-brand-50 p-5">
           <h3 className="mb-3 font-semibold text-brand-800">
-            Kommende trial-udloeb
+            {tf("overview.upcomingTrialEnds")}
           </h3>
           <div className="flex flex-wrap gap-2">
-            {overview.trialConversions.map((t, i) => {
-              const date = new Date(t.trialEndsAt);
+            {overview.trialConversions.map((trial, i) => {
+              const date = new Date(trial.trialEndsAt);
               const daysLeft = Math.max(
                 0,
                 Math.ceil(
                   (date.getTime() - Date.now()) / (1000 * 60 * 60 * 24),
                 ),
               );
-              const base = t.billingCycle === "yearly" ? 990 / 12 : 99;
-              const mrr = base * (1 - t.discountPercent / 100);
+              const base = trial.billingCycle === "yearly" ? 990 / 12 : 99;
+              const mrr = base * (1 - trial.discountPercent / 100);
               return (
                 <span
                   // biome-ignore lint/suspicious/noArrayIndexKey: statisk liste, der ikke omsorteres eller har egen tilstand; indekset er identiteten
-                  key={`trial-${t.trialEndsAt}-${i}`}
+                  key={`trial-${trial.trialEndsAt}-${i}`}
                   className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-sm font-medium ${
                     daysLeft <= 3
                       ? "bg-red-100 text-red-800"
@@ -198,12 +211,16 @@ export function RevenueOverview({
                         : "bg-brand-100 text-brand-800"
                   }`}
                 >
-                  {daysLeft === 0 ? "I dag" : `${daysLeft}d`} ·{" "}
-                  {formatDkk(Math.round(mrr))} kr/md
-                  {t.billingCycle === "yearly" ? " (aarlig)" : ""}
-                  {t.discountPercent > 0
-                    ? ` · ${t.discountPercent}% rabat`
-                    : ""}
+                  {tf("overview.trialPill", {
+                    when:
+                      daysLeft === 0
+                        ? tf("overview.today")
+                        : tf("overview.daysShort", { days: daysLeft }),
+                    amount: formatDkk(Math.round(mrr), locale),
+                    cycle: trial.billingCycle === "yearly" ? "yearly" : "other",
+                    hasDiscount: trial.discountPercent > 0 ? "yes" : "no",
+                    percent: trial.discountPercent,
+                  })}
                 </span>
               );
             })}
@@ -218,18 +235,16 @@ export function RevenueOverview({
             <Percent className="h-6 w-6 text-amber-600" />
           </div>
           <div className="flex-1">
-            <h3 className="font-semibold text-amber-800">Rabat-paavirkning</h3>
+            <h3 className="font-semibold text-amber-800">
+              {tf("overview.discountImpact")}
+            </h3>
             <p className="text-sm text-amber-700">
-              MRR-tab fra rabatter:{" "}
-              <span className="font-bold">
-                {formatDkk(overview.discountLoss)} kr/md
-              </span>
-              {" · "}MRR uden rabat:{" "}
-              <span className="font-bold">
-                {formatDkk(overview.mrrFullPrice)} kr/md
-              </span>
-              {" · "}Gns. rabat:{" "}
-              <span className="font-bold">{overview.avgDiscount}%</span>
+              {tf.rich("overview.discountSummary", {
+                loss: formatDkk(overview.discountLoss, locale),
+                full: formatDkk(overview.mrrFullPrice, locale),
+                avg: overview.avgDiscount,
+                b: (chunks) => <span className="font-bold">{chunks}</span>,
+              })}
             </p>
           </div>
         </div>
@@ -239,7 +254,7 @@ export function RevenueOverview({
       {mrrHistory && mrrHistory.length > 0 && (
         <div className="space-y-4">
           <h2 className="text-lg font-semibold text-gray-900">
-            MRR-trend (12 mdr)
+            {tf("overview.mrrTrend")}
           </h2>
           <AdminChart
             data={mrrHistory.map((m) => ({
@@ -247,23 +262,25 @@ export function RevenueOverview({
               value: m.mrr,
               secondaryValue:
                 m.potentialMrr > m.mrr ? m.potentialMrr : undefined,
-              displayValue: `${formatDkk(m.mrr)} kr`,
+              displayValue: tf("amount", { amount: formatDkk(m.mrr, locale) }),
               secondaryDisplayValue:
                 m.potentialMrr > m.mrr
-                  ? `${formatDkk(m.potentialMrr - m.mrr)} kr`
+                  ? tf("amount", {
+                      amount: formatDkk(m.potentialMrr - m.mrr, locale),
+                    })
                   : undefined,
             }))}
             color="green"
             secondaryColor="amber"
             legend={{
-              primary: "Faktisk MRR",
-              secondary: "Potentiel MRR (trials)",
+              primary: tf("overview.legendActualMrr"),
+              secondary: tf("overview.potentialMrr"),
             }}
             isLoading={loadingMrrHistory}
           />
 
           <h2 className="text-lg font-semibold text-gray-900">
-            Abonnent-antal (12 mdr)
+            {tf("overview.subscriberCount")}
           </h2>
           <AdminChart
             data={mrrHistory.map((m) => ({
@@ -272,13 +289,15 @@ export function RevenueOverview({
               secondaryValue:
                 m.trialingSubs > 0 ? m.subscribers + m.trialingSubs : undefined,
               secondaryDisplayValue:
-                m.trialingSubs > 0 ? `${m.trialingSubs} trials` : undefined,
+                m.trialingSubs > 0
+                  ? tf("overview.trials", { count: m.trialingSubs })
+                  : undefined,
             }))}
             color="blue"
             secondaryColor="amber"
             legend={{
-              primary: "Aktive abonnenter",
-              secondary: "Trials der konverterer",
+              primary: tf("overview.activeSubscribers"),
+              secondary: tf("overview.legendConvertingTrials"),
             }}
             isLoading={loadingMrrHistory}
           />

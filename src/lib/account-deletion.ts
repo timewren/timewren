@@ -12,6 +12,10 @@ import {
   collectAluntaMembershipIds,
   hasMatchingAluntaSubscription,
 } from "@/lib/billing/alunta-membership-ids";
+import {
+  closeTimewrenBillingForDeletedOrgs,
+  readTimewrenBillingUnderCheckoutLock,
+} from "@/lib/billing/timewren-cancel";
 import type { db as defaultDb } from "@/lib/db";
 import {
   members,
@@ -34,6 +38,7 @@ import {
   storeManageUrl,
   storeProviderLabel,
 } from "@/lib/store-billing/products";
+import { deleteRevenueCatCustomer } from "@/lib/store-billing/revenuecat-customer";
 import { isStoreManaged } from "@/lib/store-billing/state";
 import { excludeTestSubscription } from "@/lib/test-accounts";
 
@@ -131,6 +136,11 @@ export const USER_REFERENCE_POLICY: Record<string, UserReferenceAction> = {
   "portal_activity_logs.freelancer_id": "delete",
   // Organisationens data: bevares i andre orgs
   "time_entries.user_id": "keep",
+  // Sager (håndværk): materialer, kørsel, billeder og timesedler
+  "project_expenses.user_id": "keep",
+  "mileage_entries.user_id": "keep",
+  "project_files.user_id": "keep",
+  "job_timesheets.user_id": "keep",
   // Bevares (tidsposter peger på dem), men deaktiveres i buildDeletionSql
   "recurring_time_templates.user_id": "keep",
   "timer_sessions.user_id": "keep",
@@ -347,7 +357,11 @@ export async function findActiveStoreSubscription(
   if (!sub?.storeProvider) return null;
   return {
     storeProvider: sub.storeProvider,
-    manageUrl: storeManageUrl(sub.storeProvider, sub.storeProductId),
+    manageUrl: storeManageUrl(
+      sub.storeProvider,
+      sub.storeProductId,
+      sub.storePackageName,
+    ),
   };
 }
 
@@ -397,6 +411,8 @@ export async function deleteUserAccountCompletely(
      * koden er eneste vej til at tilbagekalde Apple-login (5.1.1(v)).
      */
     appleAuthorizationCode?: string;
+    /** Demokonti kan ikke købe i appen; oprydningen kalder ikke RevenueCat. */
+    skipRevenueCat?: boolean;
   } = {},
 ): Promise<{ outcome: "deleted" | "anonymized" }> {
   if (!ID_PATTERN.test(userId)) {
@@ -535,7 +551,16 @@ export async function deleteUserAccountCompletely(
 
   // 2. Transaktionel sletning/anonymisering
   const deletion = sql.raw(buildDeletionSql(userId, soloOrgIds, sharedOrgIds));
+  // Sættes i transaktionen (under checkout-låsen), bruges efter commit.
+  let stripeBilling: Awaited<
+    ReturnType<typeof readTimewrenBillingUnderCheckoutLock>
+  > = { rows: [], subscriptionIds: [], customerIds: [] };
   const googleRevokes = await db.transaction(async (tx) => {
+    // TimeWren Cloud betaler med Stripe, kun solo-orgs (et teams abonnement
+    // består). Id'erne læses her EFTER checkout-låsen (samme lås, som
+    // DO-blokken tager): et checkout, der lige nu opretter solo-org'ens
+    // første Stripe-kunde, har gemt kunde-id'et, før det læses.
+    stripeBilling = await readTimewrenBillingUnderCheckoutLock(tx, soloOrgIds);
     // Google Calendar: rækkerne låses her under brugerens lås, så en samtidig
     // OAuth-callback enten har gemt før (og rækken slettes med) eller venter
     // og bagefter ikke kan gemme, fordi brugeren er væk. Om bevillingen må
@@ -598,8 +623,23 @@ export async function deleteUserAccountCompletely(
     }
   }
 
+  // Stripe (TimeWren): kendte abonnementer plus kundens i Stripe (også en
+  // kunde uden lokal række, fundet på organisations-id); åbne checkouts
+  // udløbes. Fejler Stripe nu, opsiger afstemningen
+  // (timewren-orphan-subs) abonnementet, fordi organisationen er væk.
+  await closeTimewrenBillingForDeletedOrgs({
+    subscriptionIds: stripeBilling.subscriptionIds,
+    customerIds: stripeBilling.customerIds,
+    organizationIds: soloOrgIds,
+    context: "Account Deletion",
+  });
+
   // Apple: best effort, logger selv MANUEL OPFØLGNING og kaster ikke
   await revokeAppleTokens(appleTokens, userId);
+
+  // RevenueCat: appen logger ind med kontoens id, så købshistorikken
+  // slettes sammen med kontoen. Best effort, kaster ikke.
+  if (!opts.skipRevenueCat) await deleteRevenueCatCustomer(userId);
 
   // Slet brugerens filer fra S3 (alle versioner) EFTER vellykket
   // sletning — en rollback må aldrig efterlade en levende konto uden filer.
@@ -641,101 +681,26 @@ export async function deleteUserAccountCompletely(
 }
 
 /**
- * PL/pgSQL-blokken der udfører selve sletningen/anonymiseringen. Id'erne
- * SKAL være regex-validerede ([A-Za-z0-9_-]+) — de indsættes som quotede
- * literaler. Eksporteret så SQL'en kan testes isoleret (unit + integration).
+ * Samme advisory-lås som TimeWren-checkout (withTimewrenCheckoutLock i
+ * timewren-checkout.ts) for hver org i `v_orgs`, i fast rækkefølge og FØR
+ * række-låsene (checkout tager også advisory-låsen først). Et checkout under
+ * oprettelse bliver færdigt først (dets session udløbes efter commit), eller
+ * ser bagefter, at organisationen er væk. Checkout holder låsen under
+ * Stripe-kald, derfor en længere lock_timeout her.
  */
-export function buildDeletionSql(
-  userId: string,
-  soloOrgIds: string[],
-  sharedOrgIds: string[] = [],
-): string {
-  const allIds = [userId, ...soloOrgIds, ...sharedOrgIds];
-  if (allIds.some((id) => !ID_PATTERN.test(id))) {
-    throw new Error("Ugyldigt id til sletnings-SQL");
-  }
-  const arrayLiteral = (ids: string[]) =>
-    ids.length > 0
-      ? `ARRAY[${ids.map((id) => `'${id}'`).join(",")}]::text[]`
-      : "ARRAY[]::text[]";
-  // Fast låserækkefølge, så to samtidige sletninger ikke deadlocker
-  const lockOrder = [...new Set([...soloOrgIds, ...sharedOrgIds])].sort();
-  const retentionTables = AUDIT_RETENTION_TABLES.map(
-    (t) => `'${t}'::regclass`,
-  ).join(", ");
-  const policyRows = Object.entries(USER_REFERENCE_POLICY)
-    .map(([key, action]) => {
-      const [tbl, col] = key.split(".");
-      return `('${tbl}', '${col}', '${action}')`;
-    })
-    .join(",\n        ");
-  const deletedEmail = deletedUserEmail(userId);
+export const TIMEWREN_CHECKOUT_LOCK_SQL = `  PERFORM set_config('lock_timeout', '30000', true);
+  FOREACH v_org IN ARRAY ARRAY(SELECT unnest(v_orgs) ORDER BY 1) LOOP
+    PERFORM pg_advisory_xact_lock(hashtext('timewren-checkout:' || v_org));
+  END LOOP;`;
 
-  return `
-DO $deletion$
-DECLARE
-  v_user text := '${userId}';
-  v_orgs text[] := ${arrayLiteral(soloOrgIds)};
-  v_shared text[] := ${arrayLiteral(sharedOrgIds)};
-  v_lock_order text[] := ${arrayLiteral(lockOrder)};
-  v_org text;
-  r record;
-  n bigint;
-  pass int;
-  progress boolean;
-  blocked int;
-  remaining boolean := false;
-  v_set text;
-  v_action text;
-BEGIN
-  -- Afgrænset køretid; en anden session med lås må ikke hænge sletningen
-  PERFORM set_config('statement_timeout', '120000', true);
-  PERFORM set_config('lock_timeout', '10000', true);
-
-  -- TOCTOU-guard: lås org-rækkerne og verificér planen igen (fejl-lukket)
-  FOREACH v_org IN ARRAY v_lock_order LOOP
-    PERFORM 1 FROM organizations WHERE id = v_org FOR UPDATE;
-  END LOOP;
-  -- Medlemsrækkerne låses også: et samtidigt ejerskifte (transferOwnership)
-  -- ændrer kun members.role og rammer ikke org-låsen
-  PERFORM 1 FROM members
-   WHERE organization_id = ANY(v_lock_order)
-   ORDER BY organization_id, id
-     FOR UPDATE;
-  FOREACH v_org IN ARRAY v_orgs LOOP
-    IF EXISTS (
-      SELECT 1 FROM members
-       WHERE organization_id = v_org AND user_id <> v_user
-    ) THEN
-      RAISE EXCEPTION 'Org % fik andre medlemmer under sletningen — afbrudt', v_org;
-    END IF;
-  END LOOP;
-  FOREACH v_org IN ARRAY v_shared LOOP
-    IF NOT EXISTS (
-      SELECT 1 FROM members
-       WHERE organization_id = v_org AND user_id <> v_user
-    ) THEN
-      RAISE EXCEPTION 'Team % mistede sine øvrige medlemmer under sletningen — afbrudt', v_org;
-    END IF;
-    IF EXISTS (
-      SELECT 1 FROM members
-       WHERE organization_id = v_org AND user_id = v_user AND role = 'owner'
-    ) AND NOT EXISTS (
-      SELECT 1 FROM members
-       WHERE organization_id = v_org AND user_id <> v_user AND role = 'owner'
-    ) THEN
-      RAISE EXCEPTION 'Brugeren er eneste ejer af team % — ejerskabet skal overdrages først', v_org;
-    END IF;
-  END LOOP;
-  IF EXISTS (
-    SELECT 1 FROM members
-     WHERE user_id = v_user
-       AND NOT (organization_id = ANY(v_orgs) OR organization_id = ANY(v_shared))
-  ) THEN
-    RAISE EXCEPTION 'Brugeren fik nye medlemskaber under sletningen — afbrudt';
-  END IF;
-
-  -- Børn uden egen org-kolonne: koblinger til slettede skabeloner/poster
+/**
+ * Sletter organisationerne i `v_orgs` med alle deres data, FK-drevet i flere
+ * gennemløb (tabeller uden cascade mod organizations). Fælles for
+ * kontosletning (solo-orgs) og sletning af en organisation
+ * (organization-deletion.ts). Forudsætter variablerne v_user (må være NULL),
+ * v_orgs, v_org, r, n, pass, progress og blocked i den omgivende DO-blok.
+ */
+export const ORG_DATA_DELETION_SQL = `  -- Børn uden egen org-kolonne: koblinger til slettede skabeloner/poster
   DELETE FROM generated_time_entries
    WHERE recurring_template_id IN (
            SELECT id FROM recurring_time_templates
@@ -786,7 +751,106 @@ BEGIN
     END IF;
     DELETE FROM organizations WHERE id = v_org;
   END LOOP;
+`;
 
+/**
+ * PL/pgSQL-blokken der udfører selve sletningen/anonymiseringen. Id'erne
+ * SKAL være regex-validerede ([A-Za-z0-9_-]+) — de indsættes som quotede
+ * literaler. Eksporteret så SQL'en kan testes isoleret (unit + integration).
+ */
+export function buildDeletionSql(
+  userId: string,
+  soloOrgIds: string[],
+  sharedOrgIds: string[] = [],
+): string {
+  const allIds = [userId, ...soloOrgIds, ...sharedOrgIds];
+  if (allIds.some((id) => !ID_PATTERN.test(id))) {
+    throw new Error("Ugyldigt id til sletnings-SQL");
+  }
+  const arrayLiteral = (ids: string[]) =>
+    ids.length > 0
+      ? `ARRAY[${ids.map((id) => `'${id}'`).join(",")}]::text[]`
+      : "ARRAY[]::text[]";
+  // Fast låserækkefølge, så to samtidige sletninger ikke deadlocker
+  const lockOrder = [...new Set([...soloOrgIds, ...sharedOrgIds])].sort();
+  const retentionTables = AUDIT_RETENTION_TABLES.map(
+    (t) => `'${t}'::regclass`,
+  ).join(", ");
+  const policyRows = Object.entries(USER_REFERENCE_POLICY)
+    .map(([key, action]) => {
+      const [tbl, col] = key.split(".");
+      return `('${tbl}', '${col}', '${action}')`;
+    })
+    .join(",\n        ");
+  const deletedEmail = deletedUserEmail(userId);
+
+  return `
+DO $deletion$
+DECLARE
+  v_user text := '${userId}';
+  v_email text := (SELECT email FROM "user" WHERE id = '${userId}');
+  v_orgs text[] := ${arrayLiteral(soloOrgIds)};
+  v_shared text[] := ${arrayLiteral(sharedOrgIds)};
+  v_lock_order text[] := ${arrayLiteral(lockOrder)};
+  v_org text;
+  r record;
+  n bigint;
+  pass int;
+  progress boolean;
+  blocked int;
+  remaining boolean := false;
+  v_set text;
+  v_action text;
+BEGIN
+  -- Afgrænset køretid; en anden session med lås må ikke hænge sletningen
+  PERFORM set_config('statement_timeout', '120000', true);
+${TIMEWREN_CHECKOUT_LOCK_SQL}
+  PERFORM set_config('lock_timeout', '10000', true);
+
+  -- TOCTOU-guard: lås org-rækkerne og verificér planen igen (fejl-lukket)
+  FOREACH v_org IN ARRAY v_lock_order LOOP
+    PERFORM 1 FROM organizations WHERE id = v_org FOR UPDATE;
+  END LOOP;
+  -- Medlemsrækkerne låses også: et samtidigt ejerskifte (transferOwnership)
+  -- ændrer kun members.role og rammer ikke org-låsen
+  PERFORM 1 FROM members
+   WHERE organization_id = ANY(v_lock_order)
+   ORDER BY organization_id, id
+     FOR UPDATE;
+  FOREACH v_org IN ARRAY v_orgs LOOP
+    IF EXISTS (
+      SELECT 1 FROM members
+       WHERE organization_id = v_org AND user_id <> v_user
+    ) THEN
+      RAISE EXCEPTION 'Org % fik andre medlemmer under sletningen — afbrudt', v_org;
+    END IF;
+  END LOOP;
+  FOREACH v_org IN ARRAY v_shared LOOP
+    IF NOT EXISTS (
+      SELECT 1 FROM members
+       WHERE organization_id = v_org AND user_id <> v_user
+    ) THEN
+      RAISE EXCEPTION 'Team % mistede sine øvrige medlemmer under sletningen — afbrudt', v_org;
+    END IF;
+    IF EXISTS (
+      SELECT 1 FROM members
+       WHERE organization_id = v_org AND user_id = v_user AND role = 'owner'
+    ) AND NOT EXISTS (
+      SELECT 1 FROM members
+       WHERE organization_id = v_org AND user_id <> v_user AND role = 'owner'
+    ) THEN
+      RAISE EXCEPTION 'Brugeren er eneste ejer af team % — ejerskabet skal overdrages først', v_org;
+    END IF;
+  END LOOP;
+  IF EXISTS (
+    SELECT 1 FROM members
+     WHERE user_id = v_user
+       AND NOT (organization_id = ANY(v_orgs) OR organization_id = ANY(v_shared))
+  ) THEN
+    RAISE EXCEPTION 'Brugeren fik nye medlemskaber under sletningen — afbrudt';
+  END IF;
+
+${ORG_DATA_DELETION_SQL}
   -- Audit-/hændelsesspor (#479): 5 års retention — rækkerne består i de
   -- orgs der overlever; aktør/medarbejder NULLes og labelen anonymiseres.
   UPDATE org_audit_logs
@@ -820,6 +884,26 @@ BEGIN
       (v_org, NULL, '${DELETED_USER_LABEL}', 'member_removed', v_user,
        '${DELETED_USER_LABEL}', jsonb_build_object('name', '${DELETED_USER_LABEL}', 'reason', 'account_deleted'));
   END LOOP;
+
+  -- Support og feedback: sagerne består, men uden afsenderens navn og mail.
+  -- Også henvendelser fra samme adresse, der aldrig blev knyttet til kontoen.
+  -- FK-løkken nedenfor NULLer bagefter user_id.
+  IF to_regclass('support_tickets') IS NOT NULL THEN
+    UPDATE support_messages m
+       SET from_name = '${DELETED_USER_LABEL}', from_email = '${deletedEmail}'
+      FROM support_tickets t
+     WHERE m.ticket_id = t.id
+       AND m.direction = 'inbound'
+       AND (t.user_id = v_user OR lower(t.sender_email) = lower(v_email));
+    UPDATE support_tickets
+       SET sender_name = '${DELETED_USER_LABEL}', sender_email = '${deletedEmail}'
+     WHERE user_id = v_user OR lower(sender_email) = lower(v_email);
+  END IF;
+  IF to_regclass('feedback_submissions') IS NOT NULL THEN
+    UPDATE feedback_submissions SET contact_email = NULL
+     WHERE contact_email IS NOT NULL
+       AND (user_id = v_user OR lower(contact_email) = lower(v_email));
+  END IF;
 
   -- Faste tidsposter i teams bevares (teamets poster peger på dem), men
   -- må ikke blive ved med at generere tid for en slettet bruger

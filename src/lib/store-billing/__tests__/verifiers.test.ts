@@ -135,6 +135,7 @@ describe("Google Play-klient (fetch injiceret)", () => {
     ]);
     await expect(client.getSubscription("tok/1")).resolves.toEqual({
       subscriptionState: "SUBSCRIPTION_STATE_ACTIVE",
+      packageName: "dk.timetrack.app",
     });
     await client.acknowledge("solo", "tok/1");
 

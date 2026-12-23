@@ -58,11 +58,16 @@ it.each([
     const anchors = Array.from(document.querySelectorAll("a"));
     const plain = text.replace(/\s+/g, " ");
     for (const [label, url] of [
-      [button, `${mb.dashboardUrl}#hjem-hurtigstart`],
-      [
-        extension,
-        "https://chromewebstore.google.com/detail/omfnfamlmdfaobhcphdfhcnihcllekof",
-      ],
+      [button, `${mb.dashboardUrl}?start=timer#hjem-hurtigstart`],
+      // Only TimeTrack has a store listing (#1302).
+      ...(key === "timetrack"
+        ? [
+            [
+              extension,
+              "https://chromewebstore.google.com/detail/omfnfamlmdfaobhcphdfhcnihcllekof",
+            ],
+          ]
+        : []),
       [ios, `https://apps.apple.com/app/id${id}`],
       [
         "Android",
@@ -76,6 +81,10 @@ it.each([
           ?.getAttribute("href"),
       ).toBe(url);
       expect(plain).toContain(`${label} ${url}`);
+    }
+    if (key === "timewren") {
+      expect(html).not.toContain("chromewebstore.google.com");
+      expect(plain).not.toContain(extension);
     }
     expect(html).toContain(`href="${unsubscribeUrl}"`);
     expect(text).toContain(unsubscribeUrl);

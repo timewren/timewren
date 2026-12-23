@@ -2,14 +2,17 @@ import { ArrowRight } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Footer } from "@/components/Footer";
+import { BlogBreadcrumbs } from "@/components/marketing/Breadcrumbs";
+import { CampaignLink } from "@/components/marketing/CampaignLink";
 import { Navigation } from "@/components/Navigation";
-import { getMarketingUrl } from "@/lib/config";
+import { appLinkHref, getMarketingUrl } from "@/lib/config";
 
 export const metadata: Metadata = {
   title: "Dinero + TimeTrack: Automatisk fakturering for freelancere",
   description:
     "Lær hvordan du forbinder Dinero med TimeTrack og automatiserer fakturering baseret på dine timer. Trin-for-trin guide til opsætning og daglig brug.",
   openGraph: {
+    images: ["/opengraph-image"],
     title: "Dinero + TimeTrack: Automatisk fakturering for freelancere",
     description:
       "Forbind Dinero med TimeTrack og automatiser fakturering baseret på dine registrerede timer.",
@@ -53,12 +56,7 @@ export default function DineroTimeregistreringGuidePage() {
 
       <article className="mx-auto max-w-2xl px-4 py-16 sm:px-6 sm:py-24">
         <header>
-          <Link
-            href="/blog"
-            className="text-sm text-brand-600 hover:text-brand-700"
-          >
-            ← Tilbage til blog
-          </Link>
+          <BlogBreadcrumbs slug="dinero-timeregistrering-guide" />
           <h1 className="mt-4 text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl">
             Dinero + TimeTrack: Automatisk fakturering for freelancere
           </h1>
@@ -255,13 +253,14 @@ export default function DineroTimeregistreringGuidePage() {
             Forbind TimeTrack med Dinero og g&aring; fra tidsregistrering til
             faktura p&aring; f&aring; klik.
           </p>
-          <Link
-            href="/register"
+          <CampaignLink
+            data-signup-location="article"
+            href={appLinkHref("/register")}
             className="mt-6 inline-flex items-center gap-2 rounded-xl bg-brand-600 px-8 py-4 font-semibold text-white hover:bg-brand-700"
           >
             Start gratis pr&oslash;veperiode
             <ArrowRight className="h-5 w-5" />
-          </Link>
+          </CampaignLink>
           <p className="mt-2 text-sm text-slate-500">
             Prøv gratis i 30 dage. Intet betalingskort.
           </p>

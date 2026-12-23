@@ -17,6 +17,10 @@ There are three places a model can come from, checked in this order:
 2. **A member's own key** (Settings → AI, provider presets).
 3. **The server's AI**, configured with environment variables. Some features only use it when `AI_SYSTEM_FOR_ALL=true`.
 
+## Retired models
+
+When OpenAI or Anthropic shut down a model that is still saved in the settings or set in the server's `AI_MODEL`, the call is made with its replacement instead (for example `gpt-4o-mini` becomes `gpt-6-luna`, and every retired Claude Sonnet, such as `claude-sonnet-4-5`, becomes `claude-sonnet-5-6`). The saved setting is not changed, and the settings page shows which model is used. This only happens for calls to the vendor's own address; names on your own or a proxy endpoint are sent as written. OpenAI's and Anthropic's addresses saved as a custom endpoint are called through the vendor's own API.
+
 ## AI with Ollama only
 
 This keeps every AI call on your own server. The compose overlay adds an Ollama container on the internal network and points TimeWren at it.

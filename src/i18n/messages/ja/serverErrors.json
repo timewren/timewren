@@ -197,7 +197,6 @@
     "invalidToken": "無効なトークンです",
     "tooManyAttempts": "試行回数が多すぎます。{seconds}秒後にもう一度お試しください。",
     "sessionExpired": "セッションの期限が切れたか、無効化されました。もう一度ログインしてください。",
-    "tokenExpired": "トークンの期限が切れました",
     "tokenNotFound": "トークンが見つかりません",
     "timerChangedElsewhere": "タイマーが別のデバイスで変更されました。もう一度お試しください。",
     "datesFormat": "日付はYYYY-MM-DD形式で指定してください",

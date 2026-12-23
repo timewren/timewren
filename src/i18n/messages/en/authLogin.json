@@ -39,5 +39,16 @@
     "useEmailCode": "Get a code by email",
     "useBackupCode": "Use a backup code",
     "backToLogin": "Back to sign in"
+  },
+  "unverified": {
+    "title": "Confirm your email to sign in",
+    "text": "We’ll send a new confirmation link to {email}. Click it and you’re signed in.",
+    "resend": "Send the confirmation email again",
+    "sending": "Sending…",
+    "sent": "Sent. Check your inbox and your spam folder.",
+    "failed": "Could not send it. Wait a moment and try again.",
+    "magicLink": "Send a sign-in link instead",
+    "magicLinkNote": "The sign-in link also confirms your email, but the password you chose at signup is removed for security reasons. You can choose a new one in Settings.",
+    "magicLinkSent": "The sign-in link is on its way. It works for 15 minutes."
   }
 }

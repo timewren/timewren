@@ -8,6 +8,7 @@ import {
   successResponse,
   withRateLimitHeaders,
 } from "@/lib/api/middleware";
+import { periodReportConfig } from "@/lib/api/report-config";
 
 export async function GET(request: NextRequest) {
   const auth = await authenticateApiKey(request);
@@ -50,35 +51,13 @@ export async function GET(request: NextRequest) {
     const projectId = params.get("projectId") || undefined;
 
     const result = await auth.context.caller.reports.getReportData({
-      config: {
-        audience: "internal",
-        filters: {
-          dateRange: "custom",
-          customStart: startDate,
-          customEnd: endDate,
-          clientIds: clientId ? [clientId] : [],
-          projectIds: projectId ? [projectId] : [],
-          memberIds: [],
-          tagIds: [],
-          billable: "all",
-          billedStatus: "all",
-          includePrepaid: true,
-        },
+      config: periodReportConfig({
+        from: startDate,
+        to: endDate,
+        clientId,
+        projectId,
         grouping: "none",
-        sortBy: "date",
-        sortDir: "desc",
-        columns: ["date", "client", "project", "hours", "value"],
-        branding: {
-          showLogo: false,
-          primaryColor: "#3b82f6",
-          title: "Tidsrapport",
-          showSummaryCards: true,
-          showClientBreakdown: true,
-          showProjectBreakdown: false,
-          showEntriesTable: true,
-        },
-        rounding: "useUserSetting",
-      },
+      }),
     });
 
     const s = result.aggregates.summary;
@@ -96,7 +75,7 @@ export async function GET(request: NextRequest) {
       auth.context.rateLimit,
     );
   } catch (error) {
-    return handleTrpcError(error);
+    return handleTrpcError(error, "/api/v1/reports/time-summary");
   }
 }
 

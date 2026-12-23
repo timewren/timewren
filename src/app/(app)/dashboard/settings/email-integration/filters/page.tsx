@@ -16,6 +16,7 @@ import { toast } from "sonner";
 import { LoadingScreen } from "@/components/ui/LoadingScreen";
 import { toIntlLocale } from "@/i18n/format-locale";
 import { useSession } from "@/lib/auth-client";
+import { toastError } from "@/lib/trpc/error-toast";
 import { trpc } from "@/providers/trpc-provider";
 
 const RULE_TYPE_KEYS: Record<string, string> = {
@@ -27,6 +28,7 @@ const RULE_TYPE_KEYS: Record<string, string> = {
 export default function EmailFiltersPage() {
   const fid = useId();
   const t = useTranslations("settingsEmailIntegration.filters");
+  const tf = useTranslations("common.actionFailed");
   const { data: session, isPending } = useSession();
   const utils = trpc.useUtils();
 
@@ -37,21 +39,37 @@ export default function EmailFiltersPage() {
   const [showAddForm, setShowAddForm] = useState(false);
 
   const deleteMutation = trpc.emailTasks.deleteFilterRule.useMutation({
+    onError: (error, variables) => {
+      toastError(
+        error,
+        tf("filterDelete"),
+        () => deleteMutation.mutate(variables),
+        tf("filterDelete"),
+      );
+    },
     onSuccess: () => {
-      utils.emailTasks.getFilterRules.invalidate();
+      void utils.emailTasks.getFilterRules.invalidate();
       toast.success(t("deleted"));
     },
   });
 
   const toggleMutation = trpc.emailTasks.toggleFilterRule.useMutation({
+    onError: (error, variables) => {
+      toastError(
+        error,
+        tf("filterToggle"),
+        () => toggleMutation.mutate(variables),
+        tf("filterToggle"),
+      );
+    },
     onSuccess: () => {
-      utils.emailTasks.getFilterRules.invalidate();
+      void utils.emailTasks.getFilterRules.invalidate();
     },
   });
 
   const addManualMutation = trpc.emailTasks.addManualRule.useMutation({
     onSuccess: () => {
-      utils.emailTasks.getFilterRules.invalidate();
+      void utils.emailTasks.getFilterRules.invalidate();
       toast.success(t("created"));
       setNewPattern("");
       setShowAddForm(false);

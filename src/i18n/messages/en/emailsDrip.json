@@ -125,7 +125,10 @@
     "createClientNote": ": if you have not created one yet",
     "writeMe": "Write to me",
     "writeMeNote": ": I reply myself",
-    "missing": "Missing something in TimeTrack? Write to me and tell me what. It helps me make it better."
+    "missing": "Missing something in TimeTrack? Write to me and tell me what. It helps me make it better.",
+    "bookingSubject": "Shall I help you get started, {name}?",
+    "bookingIntro": "It has been a few days since you last tracked any time, so I wanted to ask whether you'd like a hand getting started. You're welcome to book 15 minutes with me.",
+    "bookingButton": "Book 15 minutes"
   },
   "winBack30": {
     "preview": "It has been a while, {name}",

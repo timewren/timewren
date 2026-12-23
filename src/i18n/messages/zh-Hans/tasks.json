@@ -119,7 +119,7 @@
     "renameFailed": "无法重命名子任务",
     "createFailed": "无法创建子任务",
     "deleted": "子任务已删除",
-    "undo": "撤销",
+    "undo": "重新创建",
     "deleteFailed": "无法删除子任务",
     "progress": "已完成 {completed}/{total}",
     "markDone": "将“{title}”标记为已完成",

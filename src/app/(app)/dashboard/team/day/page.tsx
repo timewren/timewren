@@ -177,7 +177,7 @@ function StatTile({
       <div
         className={`mt-1 text-2xl font-bold tabular-nums ${
           tone === "live"
-            ? "text-green-600 dark:text-green-400"
+            ? "text-green-700 dark:text-green-400"
             : "text-gray-900 dark:text-white"
         }`}
       >
@@ -582,7 +582,7 @@ function TeamDayContent() {
                         key === todayStr
                           ? "text-brand-600 dark:text-brand-400"
                           : weekend
-                            ? "text-gray-400 dark:text-gray-600"
+                            ? "text-gray-500 dark:text-gray-600"
                             : ""
                       }`}
                     >
@@ -627,7 +627,7 @@ function TeamDayContent() {
                         className={`font-medium ${
                           m.totalHours > 0
                             ? "text-gray-900 dark:text-white"
-                            : "text-gray-400 dark:text-gray-500"
+                            : "text-gray-500 dark:text-gray-400"
                         }`}
                       >
                         {m.name}
@@ -749,7 +749,7 @@ function TeamDayContent() {
                         {clock(member.firstStart)}
                         {member.lastEnd ? `–${clock(member.lastEnd)}` : ""}
                         {presence > 0 && (
-                          <span className="text-gray-400 dark:text-gray-500">
+                          <span className="text-tt-graa">
                             ({formatTime(presence)})
                           </span>
                         )}
@@ -768,7 +768,7 @@ function TeamDayContent() {
                       {formatTime(member.totalHours)}
                       {live && (
                         <span
-                          className="ml-1 font-normal text-green-600 dark:text-green-400"
+                          className="ml-1 font-normal text-green-700 dark:text-green-400"
                           title={t("liveTitle")}
                         >
                           +{formatTime(liveSeconds(live, nowMs) / 3600)}
@@ -812,7 +812,7 @@ function TeamDayContent() {
                             </span>
                             <span className="text-gray-600 dark:text-gray-300">
                               {entry.description || (
-                                <span className="text-gray-400 dark:text-gray-500">
+                                <span className="text-tt-graa">
                                   {t("noDescription")}
                                 </span>
                               )}
@@ -844,7 +844,7 @@ function TeamDayContent() {
                         </span>
                         <span className="text-gray-600 dark:text-gray-300">
                           {live.description || (
-                            <span className="text-gray-400 dark:text-gray-500">
+                            <span className="text-tt-graa">
                               {t("noDescription")}
                             </span>
                           )}
@@ -883,9 +883,7 @@ function TeamDayContent() {
         </div>
       )}
 
-      <p className="text-xs text-gray-400 dark:text-gray-500">
-        {t("footnote")}
-      </p>
+      <p className="text-xs text-tt-graa">{t("footnote")}</p>
     </div>
   );
 }

@@ -2,7 +2,7 @@ import { Target } from "lucide-react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { InlineSpinner } from "@/components/ui/LoadingScreen";
-import { formatTime } from "@/lib/format";
+import { formatHours } from "@/lib/format";
 import { trpc } from "@/providers/trpc-provider";
 import { DashboardWidget } from "../DashboardWidget";
 
@@ -119,9 +119,9 @@ export function WeeklyGoalTrackerWidget() {
             <span className={`text-3xl font-bold ${progressColor}`}>
               {goalProgress.progressPercentage}%
             </span>
-            <span className="text-xs text-gray-500 dark:text-gray-500 mt-1">
-              {formatTime(goalProgress.hoursWorked)} /{" "}
-              {formatTime(goalProgress.weeklyGoal)}
+            <span className="text-xs text-tt-graa mt-1">
+              {formatHours(goalProgress.hoursWorked)} /{" "}
+              {formatHours(goalProgress.weeklyGoal)}
             </span>
           </div>
         </div>
@@ -146,7 +146,7 @@ export function WeeklyGoalTrackerWidget() {
             <div className="text-center">
               <p className="text-sm text-gray-600 dark:text-gray-400">
                 {t.rich("remaining", {
-                  time: formatTime(goalProgress.hoursRemaining),
+                  time: formatHours(goalProgress.hoursRemaining),
                   b: (chunks) => (
                     <span className="font-semibold text-gray-900 dark:text-white">
                       {chunks}
@@ -155,9 +155,9 @@ export function WeeklyGoalTrackerWidget() {
                 })}
               </p>
               {goalProgress.daysRemaining > 0 && (
-                <p className="text-xs text-gray-500 dark:text-gray-500">
+                <p className="text-xs text-tt-graa">
                   {t("perDay", {
-                    time: formatTime(goalProgress.hoursPerDayNeeded),
+                    time: formatHours(goalProgress.hoursPerDayNeeded),
                     count: goalProgress.daysRemaining,
                   })}
                 </p>

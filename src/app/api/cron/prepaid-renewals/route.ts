@@ -1,14 +1,24 @@
 import { and, eq, isNotNull, lte } from "drizzle-orm";
+import { createElement } from "react";
+import { MessageEmail } from "@/components/email/MessageEmail";
 import { withCronLogging } from "@/lib/cron/log-cron-run";
 import { db } from "@/lib/db";
 import { clients, companyProfiles, prepaidPackages } from "@/lib/db/schema";
+import { customerReplyTo } from "@/lib/email/customer-sender";
 import { mailT } from "@/lib/email/locale";
 import { resolveMailBrand } from "@/lib/email/mail-brand";
 import { getRecipientLocale } from "@/lib/email/recipient-locale";
+import { renderEmail } from "@/lib/email/render-email";
 import { sendNotification } from "@/lib/notifications";
+import { channelFailures } from "@/lib/notifications/failures";
 import { getClientPortalUrl } from "@/lib/portal/client-url";
 import { renewPackageInTx } from "@/lib/prepaid/renew-package";
 import { DEFAULT_FROM_EMAIL, resend } from "@/lib/resend";
+import {
+  type CronFailure,
+  captureCronErrors,
+  cronFailure,
+} from "@/lib/utils/sentry";
 import { emitWebhookEvent } from "@/lib/webhooks/events";
 
 // Periodiske klippekort (#79): dagligt cron der fornyer pakker med
@@ -31,6 +41,7 @@ export const GET = withCronLogging("prepaid-renewals", async () => {
   let renewed = 0;
   let failed = 0;
 
+  const errors: CronFailure[] = [];
   for (const pkg of due) {
     try {
       const renewal = await db.transaction(async (tx) => {
@@ -60,13 +71,15 @@ export const GET = withCronLogging("prepaid-renewals", async () => {
       // så den bliver gennemset og udstedt. Fejl må ikke vælte fornyelsen.
       if (renewal.draftInvoiceId) {
         try {
-          await sendNotification({
+          const results = await sendNotification({
             type: "recurring_invoice_draft",
             userId: pkg.userId,
             i18n: { key: "renewalDraft", values: { name: pkg.name } },
             url: `/dashboard/invoices/${renewal.draftInvoiceId}`,
           });
+          errors.push(...channelFailures(pkg.id, results, "Besked om kladde"));
         } catch (notifyErr) {
+          errors.push(cronFailure(pkg.id, notifyErr, "Besked om kladde"));
           console.error(
             `[Prepaid Renewals] notifikation for ${pkg.id} fejlede:`,
             notifyErr instanceof Error ? notifyErr.message : notifyErr,
@@ -102,19 +115,41 @@ export const GET = withCronLogging("prepaid-renewals", async () => {
             from: mb?.from ?? DEFAULT_FROM_EMAIL,
             to: client.email,
             subject: t("renewed.subject", { name: pkg.name }),
-            text: [
-              t("renewed.body", {
-                client: client.name,
-                name: pkg.name,
-                sender: senderName,
+            ...(await renderEmail(
+              createElement(MessageEmail, {
+                mailBrand: mb,
+                locale,
+                audience: "kunde",
+                senderName,
+                kicker: t("prepaid.kicker"),
+                heading: t("renewed.subject", { name: pkg.name }),
+                message: t("renewed.body", {
+                  client: client.name,
+                  name: pkg.name,
+                  sender: senderName,
+                }),
+                cta: portalUrl
+                  ? {
+                      label: mailT(
+                        "emailsReports",
+                        locale,
+                        mb?.key,
+                      )("clientStatus.portalButton"),
+                      url: portalUrl,
+                    }
+                  : undefined,
               }),
-              portalUrl ? t("renewed.portal", { url: portalUrl }) : "",
-              t("renewed.signoff", { sender: senderName }),
-            ]
-              .filter(Boolean)
-              .join("\n\n"),
+            )),
+            replyTo: await customerReplyTo(db, pkg),
           });
           if (mailResponse.error) {
+            errors.push(
+              cronFailure(
+                pkg.id,
+                `Resend: ${mailResponse.error.message}`,
+                "Besked til kunden",
+              ),
+            );
             console.error(
               `[Prepaid Renewals] kunde-besked afvist af Resend for ${pkg.id}:`,
               mailResponse.error,
@@ -122,6 +157,7 @@ export const GET = withCronLogging("prepaid-renewals", async () => {
           }
         }
       } catch (mailErr) {
+        errors.push(cronFailure(pkg.id, mailErr, "Besked til kunden"));
         console.error(
           `[Prepaid Renewals] kunde-besked for ${pkg.id} fejlede:`,
           mailErr instanceof Error ? mailErr.message : mailErr,
@@ -143,6 +179,7 @@ export const GET = withCronLogging("prepaid-renewals", async () => {
       });
     } catch (err) {
       failed++;
+      errors.push(cronFailure(pkg.id, err));
       console.error(
         `[Prepaid Renewals] ${pkg.id} fejlede:`,
         err instanceof Error ? err.message : err,
@@ -150,10 +187,12 @@ export const GET = withCronLogging("prepaid-renewals", async () => {
     }
   }
 
+  captureCronErrors(errors, "/api/cron/prepaid-renewals");
+
   return {
     itemsProcessed: renewed + failed,
     itemsSucceeded: renewed,
     itemsFailed: failed,
-    metadata: { duePackages: due.length },
+    metadata: { duePackages: due.length, ...(errors.length > 0 && { errors }) },
   };
 });

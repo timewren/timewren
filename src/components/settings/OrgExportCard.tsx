@@ -41,7 +41,7 @@ export function OrgExportCard() {
   const request = trpc.dataExport.requestOrgExport.useMutation({
     onSuccess: () => {
       toast.success(tx("ordered"));
-      utils.dataExport.listOrgExports.invalidate();
+      void utils.dataExport.listOrgExports.invalidate();
     },
     onError: (err) => toast.error(err.message),
   });
@@ -49,7 +49,7 @@ export function OrgExportCard() {
   const cancel = trpc.dataExport.cancelExportRequest.useMutation({
     onSuccess: () => {
       toast.success(tx("cancelled"));
-      utils.dataExport.listOrgExports.invalidate();
+      void utils.dataExport.listOrgExports.invalidate();
     },
     onError: (err) => toast.error(err.message),
   });

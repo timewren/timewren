@@ -19,6 +19,7 @@
  *   - Afrunding sker først når linjerne summeres (summarizeWageLines), så
  *     0,333 + 0,333 + 0,334 bliver 1,00 og ikke 0,99.
  */
+import { round2 } from "@/lib/math/round";
 import type {
   AbsenceFact,
   CalendarDay,
@@ -496,9 +497,7 @@ export function mapFactsToWageLines(input: MappingInput): MappingResult {
   return { lines, unmapped };
 }
 
-export function roundQuantity(n: number): number {
-  return Math.round(n * 100) / 100;
-}
+export const roundQuantity = round2;
 
 export type WageLineTotal = {
   userId: string;

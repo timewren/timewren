@@ -16,13 +16,17 @@ import {
  */
 
 /**
- * Indeværende år ±2. Vinduet er en konstant (ikke `new Date()`), fordi hvert
- * år har sine egne route-filer; flyt vinduet ved årsskiftet og tilføj filerne
- * (testen i arbejdsdage-seo.test.ts fejler, hvis de mangler).
+ * Vinduet er en konstant (ikke `new Date()`), fordi hvert år har sine egne
+ * route-filer; tilføj et år ved årsskiftet sammen med filerne (testen i
+ * arbejdsdage-seo.test.ts fejler, hvis de mangler). Fjern aldrig et år uden en
+ * permanent redirect: siderne har trafik og links.
  */
-export const ARBEJDSDAGE_YEARS = [2024, 2025, 2026, 2027, 2028] as const;
+export const ARBEJDSDAGE_YEARS = [2024, 2025, 2026, 2027, 2028, 2029] as const;
 
 export const HOURS_PER_WEEK = 37;
+
+/** År med egen /helligdage-<år>-side (route-filer i src/app/(marketing)). */
+export const HELLIGDAGE_YEARS = [2027, 2028] as const;
 
 export type SeoMeta = { title: string; description: string; path: string };
 
@@ -45,6 +49,18 @@ export function monthPath(year: number, month: number): string {
 }
 export function hoursPath(year: number): string {
   return `/arbejdstimer-${year}`;
+}
+export function holidayPath(year: number): string {
+  return `/helligdage-${year}`;
+}
+
+export function helligdageMeta(year: number): SeoMeta {
+  const s = yearSummary(year, HOURS_PER_WEEK);
+  return {
+    path: holidayPath(year),
+    title: `Helligdage ${year}: alle danske datoer`,
+    description: `Se alle danske helligdage i ${year} med dato og ugedag. ${s.weekdayHolidays} falder på en hverdag. Grundlovsdag og juleaften er vist for sig.`,
+  };
 }
 
 export function arbejdsdageYearMeta(year: number): SeoMeta {

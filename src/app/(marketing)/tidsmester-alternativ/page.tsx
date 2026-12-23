@@ -18,147 +18,138 @@ export const metadata: Metadata = {
 export default function TidsmesterAlternativPage() {
   return (
     <CompetitorComparisonPage
-      competitor={{
-        name: "Tidsmester",
-        description:
-          "Dansk compliance-fokuseret tidsregistrering til SMV (2-200 medarbejdere). Specialiseret i EU-arbejdstidsdirektivet og lovpligtig 5-års backup.",
-        pricing: [
-          { plan: "Basis", price: 10, period: "bruger/md" },
-          { plan: "Standard", price: 15, period: "bruger/md" },
-          { plan: "Pro", price: 30, period: "bruger/md" },
-        ],
-        targetAudience:
-          "Små danske virksomheder (2-200 ansatte) i byggeri, retail, kontor, fabrik og andre brancher",
-        weaknesses: [
-          "Ingen klippekort eller forudbetalte timepakker",
-          "Ingen fakturering eller kundeoverblik",
-          "Ingen Billy/Dinero/e-conomic integration (kun rå API)",
-          "Ingen AI-features",
-          "Ingen browser extension",
-          "Ikke bygget til freelancere, mangler kunderelationer",
-          "Fokus på compliance, ikke på at tjene penge",
-        ],
-      }}
+      competitor={{ name: "Tidsmester" }}
       hero={{
         title: "Tidsmester eller TimeTrack: hvad har du brug for?",
         subtitle:
-          "Tidsmester dækker lønstyring og EU-compliance for ansatte. TimeTrack dækker kundearbejde, klippekort og fakturering for freelancere. Det er to forskellige behov.",
+          "Tidsmester er billig registrering af arbejdstid for virksomheder med ansatte. TimeTrack er til dig, der sælger timer til kunder og sender fakturaer.",
       }}
+      comparedAt={
+        "Sammenligningen er lavet 22. december 2026 ud fra Tidsmesters egne sider på tidsmester.dk."
+      }
+      sources={[
+        {
+          label: "Tidsmester: priser og funktioner",
+          url: "https://tidsmester.dk/",
+        },
+      ]}
       quickComparison={[
         {
-          feature: "Primær målgruppe",
-          us: "Freelancere & konsulenter",
-          them: "SMV med ansatte",
+          feature: "Pris pr. bruger",
+          us: PLAN_PRICES.selvstaendig.price,
+          them: "10, 15 eller 30 kr./md.",
         },
-        { feature: "Klippekort", us: true, them: false },
-        { feature: "Fakturering", us: true, them: false },
-        { feature: "Kundeoverblik", us: true, them: false },
         {
-          feature: "Billy/Dinero/e-conomic",
+          feature: "Klippekort (forudbetalte timer)",
           us: true,
-          them: "Kun rå API",
+          them: "Ikke nævnt",
         },
         {
-          feature: "EU-arbejdstidsdirektiv compliance",
-          us: false,
-          them: true,
+          feature: "Fakturaer ud fra timerne",
+          us: true,
+          them: "Eksport af timer til fakturering",
         },
-        { feature: "Lovpligtig 5-års backup", us: false, them: true },
-        { feature: "AI email-to-task", us: true, them: false },
-        { feature: "Browser extension", us: true, them: false },
+        { feature: "Tid på kunder og projekter", us: true, them: true },
+        { feature: "Check ind og ud", us: "Virksomhed", them: true },
+        { feature: "48-timers-reglen", us: "Virksomhed", them: true },
       ]}
       features={[
         {
-          category: "Freelancer-behov",
+          category: "Kunder og fakturering",
           items: [
-            { name: "Klippekort (forudbetalte timer)", us: true, them: false },
-            { name: "Fakturering", us: true, them: false },
-            { name: "Kundeoverblik", us: true, them: false },
-            { name: "Projektstyring", us: true, them: "Basis" },
-            { name: "Klippekort-saldo til kunden", us: true, them: false },
+            {
+              name: "Klippekort med saldo til kunden",
+              us: true,
+              them: "Ikke nævnt",
+            },
+            { name: "Kundeportal", us: true, them: "Ikke nævnt" },
+            {
+              name: "Billy, Dinero og e-conomic",
+              us: true,
+              them: "Ikke nævnt",
+            },
           ],
         },
         {
-          category: "SMV/compliance-behov",
+          category: "Arbejdstid for ansatte",
           items: [
+            { name: "Check ind med QR-kode", us: false, them: true },
+            { name: "Fælles tablet som stempelur", us: false, them: true },
             {
-              name: "EU-arbejdstidsdirektiv compliance",
-              us: false,
+              name: "Automatisk registrering efter fast arbejdstid",
+              us: "Virksomhed",
               them: true,
             },
-            { name: "Lovpligtig 5-års backup", us: false, them: true },
-            {
-              name: "Stempelur / kiosk-tilstand",
-              us: false,
-              them: true,
-            },
-            { name: "CSV-eksport til lønsystem", us: "Delvis", them: true },
-            { name: "E-mail ved lovbrud", us: false, them: true },
+            { name: "Eksport til løn", us: "Virksomhed", them: "CSV og PDF" },
           ],
         },
         {
-          category: "Integrationer & AI",
+          category: "Værktøjer",
           items: [
-            { name: "Billy integration", us: true, them: false },
-            { name: "Dinero integration", us: true, them: false },
-            { name: "e-conomic integration", us: true, them: false },
-            { name: "AI email-to-task", us: true, them: false },
-            { name: "Browser extension", us: true, them: false },
-            { name: "Webhooks & API", us: true, them: "Pro-plan" },
+            { name: "Browserudvidelse", us: true, them: "Ikke nævnt" },
+            {
+              name: "App i App Store og Google Play",
+              us: true,
+              them: "Web-app",
+            },
+            { name: "API", us: true, them: "Pro" },
           ],
         },
       ]}
       pricingComparison={{
-        scenario: "1 freelancer vs. 1 medarbejder",
+        scenario: "Én bruger, månedlig betaling",
         usPrice: PLAN_PRICES.selvstaendig.price,
-        themPrice: "10–30 kr. pr. bruger/md.",
+        themPrice: "10 til 30 kr./md.",
         savings:
-          "Tidsmester er billigst pr. bruger, men mangler det, du har brug for som freelancer.",
+          "Tidsmester er klart billigst, hvis I kun skal registrere arbejdstid. TimeTrack har kunder, klippekort og fakturering med.",
       }}
+      betterFit={[
+        "I har ansatte og skal kun opfylde lovkravet om registrering af arbejdstid.",
+        "Prisen pr. medarbejder er det vigtigste.",
+        "Medarbejderne skal stemple ind på en fælles tablet eller med en QR-kode.",
+      ]}
       migrationSteps={[
         {
-          title: "Eksportér dine tidsregistreringer fra Tidsmester",
-          description:
-            "Brug Tidsmester CSV-eksport til at hente dine tidsregistreringer og projekter.",
+          title: "Eksportér dine timer fra Tidsmester",
+          description: "Hent timerne som CSV-fil i Tidsmester.",
         },
         {
-          title: "Importér til TimeTrack",
+          title: "Importér i TimeTrack",
           description:
-            "Upload CSV-filerne i TimeTracks importværktøj. Vælg de projekter og perioder du vil overføre.",
+            "Tryk på Importér CSV på Tid-siden, og vælg, hvilke kolonner der er dato, timer og beskrivelse. Kunde og projekt kan du også vælge.",
         },
         {
-          title: "Opret kunder og sæt klippekort op",
+          title: "Opret kunder og klippekort",
           description:
-            "Tilføj dine kunder, forbind Billy eller Dinero og opret klippekort for dine faste retainer-kunder.",
+            "Tilføj dine kunder med CVR-opslag, og opret klippekort til dem, der køber timer på forhånd.",
         },
       ]}
       faq={[
         {
-          question: "Er Tidsmester og TimeTrack egentlig konkurrenter?",
+          question: "Er Tidsmester og TimeTrack konkurrenter?",
           answer:
-            "Kun delvist. Tidsmester er bygget til SMV-virksomheder med ansatte, der skal overholde EU-arbejdstidsdirektivet. TimeTrack er bygget til freelancere og konsulenter der sælger tid til kunder via klippekort og fakturering. Mange brugere har præcis ét behov, ikke begge.",
+            "Kun delvist. Tidsmester hjælper virksomheder med ansatte med at registrere arbejdstid efter loven. TimeTrack er bygget til at gøre timer til fakturaer og klippekort.",
         },
         {
           question: "Tidsmester er meget billigere. Hvorfor vælge TimeTrack?",
-          answer: `Tidsmester koster 10–30 kr. pr. bruger/md., men har ingen fakturering, ingen klippekort og intet kundeoverblik. Som freelancer er din forretning bygget på kundeforhold og fakturering, og det understøtter Tidsmester ikke. TimeTrack Selvstændig koster ${PLAN_PRICES.selvstaendig.price} ekskl. moms og har klippekort og fakturagrundlag til Billy eller Dinero.`,
+          answer: `Skal I kun registrere arbejdstid, så vælg Tidsmester. TimeTrack Selvstændig koster ${PLAN_PRICES.selvstaendig.price} ekskl. moms og giver mening, når du har kunder, der skal have en faktura eller et klippekort.`,
         },
         {
-          question: "Hvad er klippekort, og har Tidsmester det?",
+          question: "Hvad er klippekort?",
           answer:
-            "Klippekort er forudbetalte timer, din kunde køber på forhånd. Når du registrerer tid, trækkes timerne automatisk fra saldoen. Det passer til kunder på retainer og faste månedspakker. Tidsmester har ikke denne funktion.",
+            "Klippekort er forudbetalte timer, som din kunde køber på forhånd. TimeTrack trækker automatisk timerne fra saldoen, når du registrerer tid, og kunden kan se resten i kundeportalen.",
         },
         {
-          question: "Kan jeg overholde EU-arbejdstidsdirektivet med TimeTrack?",
+          question: "Kan TimeTrack også bruges til lovkravet om arbejdstid?",
           answer:
-            "TimeTrack registrerer al arbejdstid og kan eksportere rapporter. Til specialiseret EU-compliance med juridisk backup og stempelursmodul er Tidsmester bedre egnet til virksomheder med mange ansatte. For freelancere er EU-direktivet sjældent relevant.",
+            "Ja. Planen Virksomhed har check ind og ud, ferie, fravær, flekssaldo og kontrol af 48-timers-reglen.",
         },
         {
-          question: "Hvad hvis jeg er freelancer OG har ansatte?",
+          question: "Hvad hvis jeg både har kunder og ansatte?",
           answer:
-            "Så har du brug for begge: TimeTrack til kunderelationer, klippekort og fakturering, og eventuelt Tidsmester eller et lønsystem til dine ansattes fremmøderegistrering.",
+            "Så kan Virksomhed-planen dække begge dele. Er prisen pr. medarbejder vigtigst, kan I bruge Tidsmester til arbejdstiden og TimeTrack til kundetimerne.",
         },
       ]}
-      ctaText="Start gratis med TimeTrack"
       relatedComparisons={[
         { name: "Timerr alternativ", href: "/timerr-alternativ" },
         { name: "Effihub alternativ", href: "/effihub-alternativ" },

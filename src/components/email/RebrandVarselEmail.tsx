@@ -83,6 +83,7 @@ export function RebrandVarselEmail({
   return (
     <PersonalEmailLayout
       preview={rebrandVarselPreview(dato)}
+      heading={REBRAND_VARSEL_SUBJECT}
       showReplyCta={false}
       footerNote="Du modtager denne mail, fordi du har en konto på TimeTrack, og ændringer i vilkårene skal varsles på mail."
     >

@@ -31,6 +31,12 @@ const PROVIDER_LABELS: Record<string, string> = {
   economic: "e-conomic",
 };
 
+const CALENDAR_LABELS: Record<string, string> = {
+  google: "Google Calendar",
+  outlook: "Outlook",
+  apple: "iCloud",
+};
+
 function StatusDot({ status }: { status: Status }) {
   if (status === "ok")
     return <CheckCircle2 className="h-5 w-5 shrink-0 text-green-500" />;
@@ -245,32 +251,44 @@ function IntegrationHealthContent() {
           hrefLabel={t("manage")}
         />
 
-        <HealthCard
-          icon={
-            <Calendar className="h-5 w-5 text-brand-600 dark:text-brand-400" />
-          }
-          title={t("calendar")}
-          status={
-            !data.calendar.connected
-              ? "none"
-              : data.calendar.tokenExpired
-                ? "warning"
-                : "ok"
-          }
-          lines={[
-            !data.calendar.connected
-              ? t("notConnected")
-              : t("account", {
-                  account: data.calendar.account ?? t("unknown"),
-                }),
-            data.calendar.connected && data.calendar.calendarName
-              ? t("calendarName", { name: data.calendar.calendarName })
-              : null,
-            data.calendar.tokenExpired ? t("calendarTokenExpired") : null,
-          ]}
-          href="/dashboard/calendar/setup"
-          hrefLabel={t("manage")}
-        />
+        {(data.calendars.length > 0 ? data.calendars : [null]).map(
+          (calendar) => (
+            <HealthCard
+              key={calendar?.provider ?? "calendar"}
+              icon={
+                <Calendar className="h-5 w-5 text-brand-600 dark:text-brand-400" />
+              }
+              title={
+                calendar
+                  ? (CALENDAR_LABELS[calendar.provider] ?? calendar.provider)
+                  : t("calendars")
+              }
+              status={
+                !calendar
+                  ? "none"
+                  : calendar.needsAction
+                    ? "error"
+                    : calendar.error
+                      ? "warning"
+                      : "ok"
+              }
+              lines={[
+                calendar
+                  ? t("account", { account: calendar.account ?? t("unknown") })
+                  : t("notConnected"),
+                calendar?.calendarName
+                  ? t("calendarName", { name: calendar.calendarName })
+                  : null,
+                calendar?.needsAction ? t("tokenExpired") : null,
+                calendar?.error && !calendar.needsAction
+                  ? t("tryingAgain")
+                  : null,
+              ]}
+              href="/dashboard/calendar/setup"
+              hrefLabel={t("manage")}
+            />
+          ),
+        )}
 
         <HealthCard
           icon={

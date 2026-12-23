@@ -141,6 +141,18 @@ async function getToken(): Promise<string | null> {
   return typeof token === "string" ? token : null;
 }
 
+/**
+ * Headere til et kald med tokenet. Tokenet sendes som `Authorization:
+ * Bearer`, så det aldrig står i en URL (#1303).
+ */
+export function requestHeaders(token: string): Record<string, string> {
+  return {
+    "Content-Type": "application/json",
+    Authorization: `Bearer ${token}`,
+    ...clientHeaders(),
+  };
+}
+
 async function getSelectedOrgId(): Promise<string | null> {
   const result = await chrome.storage.local.get(["selectedOrgId"]);
   return typeof result.selectedOrgId === "string" ? result.selectedOrgId : null;
@@ -158,20 +170,17 @@ export async function trpcQuery<T>(
 
   const apiUrl = await resolveApiUrl();
 
-  // tRPC queries MUST use GET — the HTTP adapter rejects POST for query
-  // procedures with "Unsupported POST-request to query procedure".
-  // The token is included in the input object (required by the server's
-  // extension procedures) and ends up in the URL query string. This is
-  // a tRPC architectural constraint — the alternative would be server-
-  // side middleware that extracts the token from a header instead.
+  // tRPC-queries er GET, så input står i URL'en (og dermed i proxy- og
+  // adgangslogs). Tokenet sendes derfor kun i Authorization-headeren, som
+  // serverens tokenProcedure læser (#1303), og aldrig i `?input=`.
   const orgId = await getSelectedOrgId();
-  const inputWithToken = {
+  const { token: _ignored, ...rest } = input ?? {};
+  const queryInput = {
     ...(orgId ? { organizationId: orgId } : {}),
-    ...input,
-    token,
+    ...rest,
   };
   const url = new URL(`${apiUrl}/${procedure}`);
-  url.searchParams.set("input", JSON.stringify({ json: inputWithToken }));
+  url.searchParams.set("input", JSON.stringify({ json: queryInput }));
 
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
@@ -181,10 +190,7 @@ export async function trpcQuery<T>(
       url.toString(),
       {
         method: "GET",
-        headers: {
-          "Content-Type": "application/json",
-          ...clientHeaders(),
-        },
+        headers: requestHeaders(token),
         signal: controller.signal,
       },
       token,
@@ -230,7 +236,9 @@ async function trpcMutationRequest<T>(
     throw new Error(t("errors.notLoggedIn"));
   }
 
-  // Include token in input for extension endpoints that require it
+  // Tokenet går i Authorization-headeren. En POST-body står ikke i URL'en,
+  // så det sendes også i input, så servere fra før #1303 (hvor mutationer
+  // kun læste input) stadig virker.
   const orgId = await getSelectedOrgId();
   const inputWithToken = {
     ...(orgId ? { organizationId: orgId } : {}),
@@ -248,10 +256,7 @@ async function trpcMutationRequest<T>(
       `${apiUrl}/${procedure}`,
       {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          ...clientHeaders(),
-        },
+        headers: requestHeaders(token),
         body: JSON.stringify({ json: inputWithToken }),
         signal: controller.signal,
       },
@@ -284,7 +289,8 @@ export const apiClient = {
     const apiUrl = await resolveApiUrl();
     const url = new URL(`${apiUrl}/extension.validateToken`);
     // SuperJSON format: wrap input in { json: ... }
-    url.searchParams.set("input", JSON.stringify({ json: { token } }));
+    // Tokenet i headeren, aldrig i URL'en (#1303).
+    url.searchParams.set("input", JSON.stringify({ json: {} }));
 
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
@@ -294,10 +300,7 @@ export const apiClient = {
         url.toString(),
         {
           method: "GET",
-          headers: {
-            "Content-Type": "application/json",
-            ...clientHeaders(),
-          },
+          headers: requestHeaders(token),
           signal: controller.signal,
         },
         token,
@@ -339,7 +342,8 @@ export const apiClient = {
   listOrganizations: async (token: string) => {
     const apiUrl = await resolveApiUrl();
     const url = new URL(`${apiUrl}/extension.listOrganizations`);
-    url.searchParams.set("input", JSON.stringify({ json: { token } }));
+    // Tokenet i headeren, aldrig i URL'en (#1303).
+    url.searchParams.set("input", JSON.stringify({ json: {} }));
 
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
@@ -349,7 +353,7 @@ export const apiClient = {
         url.toString(),
         {
           method: "GET",
-          headers: { "Content-Type": "application/json", ...clientHeaders() },
+          headers: requestHeaders(token),
           signal: controller.signal,
         },
         token,
@@ -426,6 +430,8 @@ export const apiClient = {
       prepaidChoice?: ServerPrepaidChoice;
       /** Den claimede session (eller rækkens, ved session_mismatch). */
       sessionId?: string | null;
+      /** Id på netop dette stop (#1340); mangler fra ældre servere. */
+      stopId?: string;
       /** Sessionens øjebliksbillede i stop-øjeblikket (#785). */
       session?: {
         id: string | null;
@@ -448,17 +454,35 @@ export const apiClient = {
       { clientId, choice },
     ),
 
-  confirmStop: (version: number, sessionId?: string | null) =>
+  confirmStop: (
+    version: number,
+    sessionId?: string | null,
+    stopId?: string | null,
+  ) =>
     trpcMutation<{ success: boolean; reason?: string; version?: number }>(
       "extension.confirmStop",
-      { version, source: "extension", ...(sessionId ? { sessionId } : {}) },
+      {
+        version,
+        source: "extension",
+        ...(sessionId ? { sessionId } : {}),
+        ...(stopId ? { stopId } : {}),
+      },
     ),
 
   /** `already_saved`: sessionen ER gemt (tabt svar) — serveren har ryddet. */
-  cancelStop: (version: number, sessionId?: string | null) =>
+  cancelStop: (
+    version: number,
+    sessionId?: string | null,
+    stopId?: string | null,
+  ) =>
     trpcMutation<{ success: boolean; reason?: string; version?: number }>(
       "extension.cancelStop",
-      { version, source: "extension", ...(sessionId ? { sessionId } : {}) },
+      {
+        version,
+        source: "extension",
+        ...(sessionId ? { sessionId } : {}),
+        ...(stopId ? { stopId } : {}),
+      },
     ),
 
   // Projects & Clients
@@ -484,6 +508,8 @@ export const apiClient = {
     prepaidPackageId?: string | null;
     /** Timer-sessionen posten gemmer (2.6.0): én session ⇒ højst én post. */
     timerSessionId?: string;
+    /** Stoppet posten gemmer (#1340). */
+    stopId?: string;
   }) =>
     trpcMutation<{
       /** null når sessionen allerede var gemt af en anden klient (2.6.0) */

@@ -29,7 +29,7 @@
   "name": "Naam",
   "namePlaceholder": "bijv. Productie-integratie",
   "scopes": "Scopes (toegang)",
-  "expires": "Vervaldatum <hint>(optioneel)</hint>",
+  "expires": "Vervaldatum",
   "cancel": "Annuleren",
   "createKey": "Sleutel aanmaken",
   "newKeyTitle": "Je nieuwe API-sleutel",

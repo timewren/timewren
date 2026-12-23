@@ -46,11 +46,14 @@ describe.skipIf(!TEST_DATABASE_URL)("nudge-data (integration)", () => {
   beforeAll(async () => {
     await connectTestDb(admin);
     await admin.unsafe(`CREATE SCHEMA ${schema}`);
-    // Kun de kolonner loaderne læser
+    // Kun de kolonner loaderne læser (afrundingen: entry-rounding.ts)
     await admin.unsafe(`
       CREATE TABLE ${schema}."user" (
         id text PRIMARY KEY,
-        dismissed_banners text[] DEFAULT '{}'
+        dismissed_banners text[] DEFAULT '{}',
+        rounding_enabled boolean,
+        rounding_minutes integer,
+        rounding_method varchar(10)
       );
       CREATE TABLE ${schema}.clients (
         id uuid PRIMARY KEY,
@@ -58,13 +61,20 @@ describe.skipIf(!TEST_DATABASE_URL)("nudge-data (integration)", () => {
         user_id text NOT NULL,
         organization_id text,
         default_billable boolean DEFAULT true NOT NULL,
+        round_invoice_hours boolean DEFAULT false NOT NULL,
         default_hourly_rate numeric(10,2),
-        is_archived boolean DEFAULT false
+        is_archived boolean DEFAULT false,
+        rounding_enabled boolean,
+        rounding_minutes integer,
+        rounding_method varchar(10)
       );
       CREATE TABLE ${schema}.projects (
         id uuid PRIMARY KEY,
         name varchar(255) NOT NULL,
-        client_id uuid
+        client_id uuid,
+        rounding_enabled boolean,
+        rounding_minutes integer,
+        rounding_method varchar(10)
       );
       CREATE TABLE ${schema}.time_entries (
         id uuid PRIMARY KEY DEFAULT gen_random_uuid(),

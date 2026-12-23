@@ -1,0 +1,81 @@
+---
+title: "GDPR-compliant time tracking: what to check in a tool"
+description: "Test a time tracker with dummy records. Check access, data processing terms, transfers, retention and what clients see on their invoices."
+date: "2026-12-20"
+updated: "2026-12-20"
+related: "self-hosted-time-tracking, track-time-with-ai-agents"
+---
+
+Before you connect a calendar to a time tracker, put a fictional appointment called “Private appointment, reference 417” in it. Log the next hour against a test project. Open the client's report, download the invoice and look at the project manager's weekly email. Does reference 417 appear anywhere you didn't expect?
+
+That small test tells you something a vendor's privacy page can't. It shows where details travel in your particular setup. You can run most of the checks below with two test accounts, a fictional client and a mailbox you control.
+
+I build TimeWren at Mahope in Denmark. These are the questions I'd use to evaluate any tracker, including mine. This is a practical checklist, not legal advice. Whether your use complies with the [EU General Data Protection Regulation](https://eur-lex.europa.eu/eli/reg/2016/679/oj/eng) depends on your purposes, your settings and the rules that apply to your work.
+
+## Start with the decision each person needs to make
+
+Imagine a small design studio. A project lead needs to know whether a job has enough hours left for another revision. Accounts needs to know what to charge. An employee needs to correct a missed break. Give each person a blank page and ask them to sketch the report they need.
+
+The project lead might need only a project code, the hours used and the budget. Accounts might need a date, an approved description, a duration and a rate. The employee needs access to their own start and finish times. Putting all those fields on one shared dashboard would give each person information they never asked for.
+
+For every report, write down its purpose, whose data it contains, the lawful basis you rely on and who receives it. Check Articles 5 and 6. If you rely on a legal obligation, identify the actual rule and the records it requires. A duty to record working hours doesn't by itself explain why you'd collect screenshots or the titles of open documents.
+
+Give people clear information before collection. Explain what happens when someone forgets to stop a timer, whether managers can see live activity and who can change a record. Check the information requirements in Articles 13 and 14, including where you obtain data from another source. Local employment rules may require further steps.
+
+For a baseline, fill in a blank <CalculatorLink locale="en" tool="timesheet-template">weekly timesheet</CalculatorLink> with fictional hours. Cross out every column the recipient can do without. Compare what remains with the fields in the default export.
+
+## Follow one entry from capture to payment
+
+Create a project called P417 and enter 45 minutes for “Review page proofs”. Put a distinct fictional phrase in any field labelled private or internal. Make a list of the places you find each phrase. Include places where text appears briefly, such as a phone notification on a locked screen.
+
+1. Start a timer from a calendar event. Check which fields arrive automatically and whether you can edit them before saving.
+2. Open the project as a second team member. Check search suggestions, recent items and reports as well as the project page.
+3. Preview a client statement and send it to your test mailbox. Open the attachment separately. A short email can carry a surprisingly detailed spreadsheet.
+4. Correct the description. Check whether a previously shared link now shows the correction and which copies remain unchanged.
+5. Remove the second member from the project. Test an existing session and an old report link, then check scheduled emails.
+
+If a private phrase appears on the invoice, find out whether you can prevent it for every new project. A default that someone must remember to change every Friday is a poor fit for a busy studio. Article 25 covers data protection by design and by default.
+
+## Find out who handles each copy
+
+Ask the supplier for its data processing terms and current list of subprocessors. Where a provider processes personal data on your instructions, Article 28 requires a binding arrangement with specific terms. Check the types of data covered, confidentiality, security measures, help with rights requests, audit provisions and what happens at the end of the service.
+
+Ask how you will hear about new subprocessors. Where the provider relies on general written authorisation, check how you can object to a proposed change. Name a person who reads those notices even when the account owner is on holiday.
+
+Draw separate lines for hosting, support, transactional email, payments and any optional services. For each one, ask which entity receives which fields, from where staff can access them and where copies are stored. Identify any transfers outside the European Economic Area and check the applicable Chapter V arrangements, including any further safeguards needed.
+
+For example, TimeWren Cloud uses a Hetzner database in Nuremberg, Germany. Files and backups are in Helsinki, Finland. Stripe Payments Europe in Ireland handles payments. Those facts help you start the drawing. You still need to account for the services you connect yourself. If an assistant reads your time entries, include its provider in the review. The [guide to tracking time with AI agents](/guides/track-time-with-ai-agents) explains what an assistant can request.
+
+## Separate retention dates for different records
+
+Take a completed job and list the signed invoice, the approved time report, the original calendar event, any imported notes and the copy a colleague downloaded for review. Beside each one, write the reason to keep it, the event that starts the retention period and the person responsible for clearing it.
+
+An obligation to retain an invoice may leave you free to discard a working spreadsheet much earlier. Check local requirements and any outstanding dispute before deleting records. If your tracker can only archive a project, ask the provider what archiving does to search results, exports, backups and eventual deletion.
+
+Run one request for access using a test identity. Can you locate the records you hold about that person without handing over another worker's pay rate or private notes? Ask someone else to check the proposed response. A bulk account export can be useful for the search, but it can also include data you have no reason to disclose.
+
+## Rehearse a mistake while the account is empty
+
+Suppose a monthly report goes to the wrong address. Can you stop the next delivery, revoke a link, identify the fields disclosed and reach someone at the provider? Write down who assesses the risk and who records the decision. Include a contact route that still works if you lose access to the tracker.
+
+Under Article 33, a processor must alert the controller without undue delay after becoming aware of a personal data breach. The controller must notify the competent supervisory authority without undue delay, where feasible within 72 hours of awareness, unless risk to people's rights and freedoms is unlikely. Document breaches, including those you decide need no notification. Article 34 separately addresses informing affected people where the risk is high, subject to exceptions.
+
+Ask about account protection, restoration tests and access logs. Choose safeguards proportionate to your risks under Article 32. If your proposed processing is likely to pose a high risk to people, carry out a data protection impact assessment before you start. Check Article 35 and the relevant supervisory authority's guidance, especially if you plan to monitor staff systematically.
+
+## Keep a short record of the choice
+
+For each candidate, save the date, plan, settings, test results and outstanding questions. If you are [comparing Clockify and TimeWren](/alternatives/clockify), run the same fictional project through both and check the <ProductLink href="/pricing">TimeWren plans</ProductLink> against the number of people taking part. Repeat the test when you enable a new integration or change who receives reports.
+
+## FAQ
+
+### Does EU hosting settle the GDPR question?
+
+No. It answers part of the location question. You still need a lawful basis, appropriate access and retention rules, and a clear picture of recipients and transfers.
+
+### Is a project code anonymous?
+
+Usually someone can connect it to a person using a project list, a calendar or a contract. Treat linkable records as personal data. A code can still limit what someone learns from a notification.
+
+### Would running the tracker myself help?
+
+It can give you control over storage and network access. It also leaves you responsible for updates, restores and access to the server. Include external hosting and email providers in your assessment. The [self-hosting guide](/guides/self-hosted-time-tracking) covers the operational work.

@@ -141,12 +141,10 @@
   "renewed": {
     "subject": "Uw urenpakket \"{name}\" is verlengd",
     "body": "Beste {client},\n\nUw urenpakket \"{name}\" bij {sender} is verlengd. Er staat een nieuwe periode met nieuwe uren voor u klaar.",
-    "portal": "Volg uw saldo in het portaal: {url}",
-    "signoff": "Met vriendelijke groet,\n{sender}\n\nVerzonden via TimeTrack",
     "fallbackSender": "uw freelancer"
   },
   "renewalRequest": {
     "subject": "Verlengingsverzoek: \"{name}\"",
-    "body": "Hallo {name},\n\nEen klant heeft via het portaal gevraagd om verlenging van het urenpakket \"{package}\".\n\nKeur goed met één klik: {url}\n\nTimeTrack"
+    "body": "Hallo {name},\n\nEen klant heeft via het portaal gevraagd om verlenging van het urenpakket \"{package}\"."
   }
 }

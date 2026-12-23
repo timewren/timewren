@@ -70,13 +70,15 @@ function fakeDb(others = 0) {
   const execute = vi.fn(async (query: SQL) => {
     const { sql, params } = dialect.sqlToQuery(query);
     statements.push(
-      sql.includes("pg_advisory_xact_lock")
+      // Sletningsblokken tager selv checkout-låsen; den er ikke et låsekald
+      sql.includes("pg_advisory_xact_lock") && !sql.trim().startsWith("DO ")
         ? `lock ${params[0]}`
         : sql.trim().split(/\s+/).slice(0, 3).join(" "),
     );
     return undefined;
   });
   const tx = {
+    query: { subscriptions: { findMany: vi.fn(async () => []) } },
     execute,
     select: (columns: Record<string, unknown>) => ({
       from: () => ({
@@ -151,19 +153,23 @@ describe("deleteUserAccountCompletely: Google Calendar", () => {
       deleteUserAccountCompletely(db as never, "user_1"),
     ).resolves.toEqual({ outcome: "deleted" });
 
-    expect(statements.slice(0, 7)).toEqual([
+    expect(statements.slice(0, 9)).toEqual([
+      // Checkout-låsen først, så solo-org'ens Stripe-id'er læses committede
+      "lock timewren-checkout:org_1",
       "lock google-calendar-user:user_1",
       "select for update",
       "lock google-calendar-account:sub-a",
       "count others",
       "DO $deletion$ DECLARE",
-      // Efter commit: kontoens lås og en ny optælling, før Google kaldes
+      // Efter commit: kontoens lås (med en grænse for ventetiden) og en ny
+      // optælling, før Google kaldes
+      "SELECT set_config('lock_timeout', $1,",
       "lock google-calendar-account:sub-a",
       "count others",
     ]);
     // Den primære forbindelses eget token; barnet har ingen
     expect(revokedTokens()).toEqual([TOKEN]);
-    expect(execute.mock.invocationCallOrder[2]).toBeLessThan(
+    expect(execute.mock.invocationCallOrder[3]).toBeLessThan(
       commit.mock.invocationCallOrder[0],
     );
     // Google kaldes først efter sletningens commit, mens kontoens lås holdes

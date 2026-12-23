@@ -9,6 +9,12 @@ const state = vi.hoisted(() => ({
 
 // Push-ruten læser rækken via select().from().where(), opdaterer enheden og
 // skriver sync-log. Alt andet end det må ikke ske for en faktureret post.
+// Hændelsesloggen har egne databasetests (time-entry-audit.dbtest.ts)
+vi.mock("@/lib/org-audit", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  logTimeEntryUpdates: vi.fn(),
+  logTimeEntryDeletions: vi.fn(),
+}));
 vi.mock("@/lib/db", () => {
   const chain = () => ({
     set: (values: Record<string, unknown>) => {
@@ -48,7 +54,12 @@ vi.mock("@/lib/db", () => {
         update: () => ({
           set: (values: Record<string, unknown>) => {
             state.txSets.push(values);
-            return { where: async () => undefined };
+            return {
+              where: () =>
+                Object.assign(Promise.resolve(undefined), {
+                  returning: async () => [{ ...state.existing, ...values }],
+                }),
+            };
           },
         }),
       };

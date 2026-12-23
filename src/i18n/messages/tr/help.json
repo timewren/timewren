@@ -165,7 +165,7 @@
       "items": {
         "0": {
           "question": "Fatura nasıl oluştururum?",
-          "answer": "'Faturalar'a git ve 'Yeni fatura'ya tıkla. Bir müşteri ve zaman kayıtları için tarih aralığı seç; sistem faturalanmamış tüm saatleri otomatik toplar. Kalemleri gözden geçir, varsa not ekle ve kaydet."
+          "answer": "'Faturalar'a git ve 'Yeni fatura'ya tıkla. Bir müşteri seç ve eklenecek zaman kayıtlarını işaretle. Tutar, seçilen kayıtlardan hesaplanır. Varsa not ekle ve kaydet."
         },
         "1": {
           "question": "'Taslak', 'Gönderildi' ve 'Ödendi' arasındaki fark nedir?",
@@ -177,7 +177,7 @@
         },
         "3": {
           "question": "Zaman kayıtlarından fatura oluşturabilir miyim?",
-          "answer": "Evet, yeni fatura oluştururken 'Zaman kayıtlarından' düğmesine tıkla. Bir müşteri ve tarih aralığı seç; sistem faturalanmamış tüm zaman kayıtlarını fatura kalemleri olarak toplar."
+          "answer": "Evet, 'Faturalar' altındaki 'Zaman kayıtlarından' düğmesine tıkla. Bir müşteri seç; sistem faturalanmamış tüm zaman kayıtlarını fatura kalemleri olarak toplar."
         },
         "4": {
           "question": "Fatura genel bakışı ne gösterir?",

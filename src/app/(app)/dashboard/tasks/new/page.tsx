@@ -11,6 +11,7 @@ import { toast } from "sonner";
 import { z } from "zod";
 import { ProjectSelect } from "@/components/ui/ProjectSelect";
 import { useModules } from "@/hooks/useModules";
+import { useProjectListSummary } from "@/hooks/useProjectListSummary";
 import { trpc } from "@/providers/trpc-provider";
 
 type TaskSchemaMessages = { titleMin: string };
@@ -45,7 +46,7 @@ export default function NewTaskPage() {
   const utils = trpc.useUtils();
   const { isEnabled: isModuleEnabled, isPlaceholder: modulesPlaceholder } =
     useModules();
-  const { data: projects } = trpc.projects.list.useQuery(undefined, {
+  const { data: projects } = useProjectListSummary({
     enabled: !modulesPlaceholder && isModuleEnabled("projects"),
   });
   const { data: clients } = trpc.clients.list.useQuery(undefined, {
@@ -75,7 +76,7 @@ export default function NewTaskPage() {
 
   const createMutation = trpc.tasks.create.useMutation({
     onSuccess: () => {
-      utils.tasks.invalidate();
+      void utils.tasks.invalidate();
       toast.success(t("taskPage.created"));
       router.push("/dashboard/tasks");
     },

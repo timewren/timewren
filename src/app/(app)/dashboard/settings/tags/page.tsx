@@ -5,6 +5,8 @@ import { useTranslations } from "next-intl";
 import { useId, useState } from "react";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/dashboard-nav";
+import { ConfirmDialog } from "@/components/ui";
+import { toastError } from "@/lib/trpc/error-toast";
 import { trpc } from "@/providers/trpc-provider";
 
 const TAG_COLORS = [
@@ -25,24 +27,37 @@ const TAG_COLORS = [
 export default function TagsSettingsPage() {
   const fid = useId();
   const t = useTranslations("settingsTags");
+  const tf = useTranslations("common.actionFailed");
+  const tc = useTranslations("common");
   const utils = trpc.useUtils();
   const { data: tags } = trpc.tags.list.useQuery();
   const [name, setName] = useState("");
   const [color, setColor] = useState(TAG_COLORS[9]);
+  const [toDelete, setToDelete] = useState<{ id: string; name: string } | null>(
+    null,
+  );
 
   const create = trpc.tags.create.useMutation({
     onSuccess: () => {
       toast.success(t("created"));
-      utils.tags.list.invalidate();
+      void utils.tags.list.invalidate();
       setName("");
     },
     onError: (e) => toast.error(e.message),
   });
 
   const del = trpc.tags.delete.useMutation({
+    onError: (error, variables) => {
+      toastError(
+        error,
+        tf("tagDelete"),
+        () => del.mutate(variables),
+        tf("tagDelete"),
+      );
+    },
     onSuccess: () => {
       toast.success(t("deleted"));
-      utils.tags.list.invalidate();
+      void utils.tags.list.invalidate();
     },
   });
 
@@ -142,9 +157,7 @@ export default function TagsSettingsPage() {
                   <button
                     type="button"
                     onClick={() => {
-                      if (confirm(t("confirmDelete", { name: tag.name }))) {
-                        del.mutate({ id: tag.id });
-                      }
+                      setToDelete(tag);
                     }}
                     className="text-red-500 hover:text-red-700"
                     aria-label={t("delete", { name: tag.name })}
@@ -167,6 +180,18 @@ export default function TagsSettingsPage() {
           </tbody>
         </table>
       </div>
+
+      <ConfirmDialog
+        isOpen={!!toDelete}
+        onClose={() => setToDelete(null)}
+        onConfirm={() => {
+          if (toDelete) del.mutate({ id: toDelete.id });
+          setToDelete(null);
+        }}
+        title={t("confirmDelete", { name: toDelete?.name ?? "" })}
+        confirmLabel={tc("delete")}
+        variant="danger"
+      />
     </div>
   );
 }

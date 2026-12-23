@@ -24,7 +24,7 @@ function BalanceBadge({ value }: { value: number }) {
     <span
       className={`font-semibold tabular-nums ${
         value > 0
-          ? "text-green-600 dark:text-green-400"
+          ? "text-green-700 dark:text-green-400"
           : value < 0
             ? "text-red-600 dark:text-red-400"
             : "text-gray-500 dark:text-gray-400"
@@ -93,7 +93,7 @@ function OvertimePageContent() {
                 <BalanceBadge value={mine?.balance ?? 0} />
               </p>
             </div>
-            <p className="ml-auto max-w-xs text-xs text-gray-400 dark:text-gray-500">
+            <p className="ml-auto max-w-xs text-xs text-tt-graa">
               {t("overtime.balanceNote")}
             </p>
           </div>

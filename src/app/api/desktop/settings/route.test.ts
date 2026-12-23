@@ -21,6 +21,8 @@ const state = vi.hoisted(() => ({
   userRow: null as Record<string, unknown> | null,
   /** Device-tokenets medlemskab (null = ikke medlem af nogen org). */
   membership: null as { organizationId: string; role: string | null } | null,
+  /** Enhedsopslaget i `authenticateDevice` fejler (databasen er nede). */
+  deviceLookupFails: false,
   /** `set()`-værdierne i hvert update-kald. */
   updates: [] as Record<string, unknown>[],
   /** Værdierne i `where()` på hvert update-kald. */
@@ -64,6 +66,15 @@ vi.mock("@/lib/db", () => {
 
   function selectFrom() {
     return {
+      // Enhedsopslaget i authenticateDevice: tokenets enhed er registreret.
+      innerJoin: () => ({
+        where: () => ({
+          limit: async () => {
+            if (state.deviceLookupFails) throw new Error("db nede");
+            return [{ banned: false }];
+          },
+        }),
+      }),
       // Rækkerne er kun brugerens egne: et opslag på et andet id giver intet,
       // ellers ville mocken finde en nøgle hos hvem som helst.
       where: (condition: unknown) => {
@@ -166,6 +177,7 @@ beforeAll(() => {
 beforeEach(() => {
   state.userRow = userRow();
   state.membership = { organizationId: ORG, role: "owner" };
+  state.deviceLookupFails = false;
   state.updates = [];
   state.updateTargets = [];
   state.userLookups = [];
@@ -193,6 +205,14 @@ describe("GET /api/desktop/settings", () => {
       )) as never,
     );
     expect(res.status).toBe(401);
+  });
+
+  it("giver 500, ikke 401, når databasen fejler i enhedsopslaget", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    state.deviceLookupFails = true;
+    const read = await GET((await authedRequest("GET")) as never);
+    const write = await PUT((await authedRequest("PUT", {})) as never);
+    expect([read.status, write.status]).toEqual([500, 500]);
   });
 
   it("svarer med nøgler, mappings og den organisation enheden arbejder i", async () => {

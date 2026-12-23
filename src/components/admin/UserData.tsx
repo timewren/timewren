@@ -54,7 +54,7 @@ export function UserData({ userId, activeTab }: UserDataProps) {
   const addNoteMutation = trpc.admin.addUserNote.useMutation({
     onSuccess: () => {
       toast.success(t("data.noteAdded"));
-      refetchNotes();
+      void refetchNotes();
       setNewNote("");
       setNoteImportant(false);
     },
@@ -64,7 +64,7 @@ export function UserData({ userId, activeTab }: UserDataProps) {
   const deleteNoteMutation = trpc.admin.deleteUserNote.useMutation({
     onSuccess: () => {
       toast.success(t("data.noteDeleted"));
-      refetchNotes();
+      void refetchNotes();
     },
     onError: (error) => toast.error(error.message),
   });

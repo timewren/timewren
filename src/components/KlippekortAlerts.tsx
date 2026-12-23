@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { useModules } from "@/hooks/useModules";
+import { formatDecimalHours } from "@/lib/format";
 import { prepaidBalanceLevel } from "@/lib/prepaid/balance";
 import { prepaidDaysUntilExpiry } from "@/lib/prepaid/expiry";
 import { trpc } from "@/providers/trpc-provider";
@@ -44,11 +45,15 @@ export function KlippekortAlerts() {
 
   // Build alerts from data
   const alerts: AlertProps[] = [];
+  const expiringIds = new Set<string>();
+  const lowIds = new Set(lowBalancePackages?.map((pkg) => pkg.id));
 
-  // Critical: Expiring within 7 days
+  // Udløb inden for 7 dage, og inden for 14 dage for kort med lav saldo.
+  // Øvrige kort, der udløber om 8-14 dage, står i ActionBar.
   expiringPackages
-    ?.filter((pkg) => pkg.daysUntilExpiry <= 7)
+    ?.filter((pkg) => pkg.daysUntilExpiry <= (lowIds.has(pkg.id) ? 14 : 7))
     .forEach((pkg) => {
+      expiringIds.add(pkg.id);
       alerts.push({
         id: `expiring-${pkg.id}`,
         type: "expiring",
@@ -67,18 +72,24 @@ export function KlippekortAlerts() {
             }),
         message: t("alerts.hoursLeft", {
           client: pkg.clientName ?? "",
-          hours: pkg.remainingHours,
+          hours: formatDecimalHours(pkg.remainingHours),
         }),
         link: `/dashboard/klippekort/${pkg.id}`,
         urgency:
-          pkg.isExpired || pkg.daysUntilExpiry <= 3 ? "critical" : "warning",
+          pkg.isExpired ||
+          pkg.daysUntilExpiry <= 3 ||
+          prepaidBalanceLevel(pkg.remainingHours, pkg.totalHours) === "critical"
+            ? "critical"
+            : "warning",
       });
     });
 
   // Lav saldo — lowBalancePackages er allerede filtreret til "low"/"critical"
   // på serveren (samme regel som resten af UI'et og lav-saldo-mailen, #881);
-  // urgency afspejler bare hvilket af de to niveauer kortet er på.
+  // urgency afspejler bare hvilket af de to niveauer kortet er på. Kort med en
+  // udløbslinje springes over: den linje viser allerede timerne tilbage.
   lowBalancePackages?.forEach((pkg) => {
+    if (expiringIds.has(pkg.id)) return;
     const remaining = parseFloat(pkg.remainingHours);
     const level = prepaidBalanceLevel(remaining, parseFloat(pkg.totalHours));
     alerts.push({
@@ -86,7 +97,7 @@ export function KlippekortAlerts() {
       type: "lowBalance",
       title: t("alerts.lowBalanceTitle", {
         name: pkg.name,
-        hours: remaining.toFixed(1),
+        hours: formatDecimalHours(remaining, { decimals: 1 }),
       }),
       message: t("alerts.lowBalanceMessage", {
         client:
@@ -153,9 +164,7 @@ export function KlippekortAlerts() {
               <p className={`font-medium text-sm ${styles.text}`}>
                 {alert.title}
               </p>
-              <p className={`text-xs mt-0.5 opacity-80 ${styles.text}`}>
-                {alert.message}
-              </p>
+              <p className={`text-xs mt-0.5 ${styles.text}`}>{alert.message}</p>
             </div>
 
             <div className="flex items-center gap-2 shrink-0">
@@ -220,7 +229,9 @@ export function KlippekortInlineAlert({
       <AlertTriangle className="h-4 w-4 text-amber-600 dark:text-amber-400 shrink-0" />
       <span className="text-amber-800 dark:text-amber-200">
         {isLowBalance &&
-          t("alerts.onlyLeft", { hours: remainingHours.toFixed(1) })}
+          t("alerts.onlyLeft", {
+            hours: formatDecimalHours(remainingHours, { decimals: 1 }),
+          })}
         {isLowBalance && isExpiringSoon && " • "}
         {isExpiringSoon &&
           daysUntilExpiry !== null &&

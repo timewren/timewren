@@ -1,23 +1,25 @@
 "use client";
 
 import { Calculator, Info, TrendingDown, TrendingUp } from "lucide-react";
+import { useLocale, useTranslations } from "next-intl";
 import { useId, useMemo, useState } from "react";
 import {
   useAdminBrandFilter,
   useIncludeTestAccounts,
 } from "@/components/admin/TestAccountFilter";
+import { toIntlLocale } from "@/i18n/format-locale";
 import { trpc } from "@/providers/trpc-provider";
 
-function formatDKK(amount: number): string {
-  return new Intl.NumberFormat("da-DK", {
+function formatDKK(amount: number, locale: string): string {
+  return new Intl.NumberFormat(toIntlLocale(locale), {
     style: "currency",
     currency: "DKK",
     maximumFractionDigits: 0,
   }).format(amount);
 }
 
-function formatNumber(n: number): string {
-  return Math.round(n).toLocaleString("da-DK");
+function formatNumber(n: number, locale: string): string {
+  return Math.round(n).toLocaleString(toIntlLocale(locale));
 }
 
 /**
@@ -144,6 +146,7 @@ function KPI({
   scenario: number;
   format: (n: number) => string;
 }) {
+  const t = useTranslations("adminScenarios");
   const delta = scenario - baseline;
   const percent = baseline !== 0 ? (delta / baseline) * 100 : 0;
   const trendUp = delta > 0;
@@ -155,7 +158,7 @@ function KPI({
         {format(scenario)}
       </p>
       <div className="mt-1 flex items-center gap-1 text-xs">
-        <span className="text-gray-400">vs baseline</span>
+        <span className="text-gray-400">{t("vsBaseline")}</span>
         {neutral ? (
           <span className="text-gray-500">—</span>
         ) : (
@@ -179,6 +182,10 @@ function KPI({
 }
 
 export function ScenariosView() {
+  const t = useTranslations("adminScenarios");
+  const locale = useLocale();
+  const dkk = (amount: number) => formatDKK(amount, locale);
+  const num = (n: number) => formatNumber(n, locale);
   const includeTestAccounts = useIncludeTestAccounts();
   const brand = useAdminBrandFilter();
   const { data: finance } = trpc.admin.getFinanceOverview.useQuery({
@@ -243,10 +250,12 @@ export function ScenariosView() {
       <div className="flex items-start gap-2 rounded-lg border border-brand-100 bg-brand-50/50 p-3 text-sm text-brand-900">
         <Info className="mt-0.5 h-4 w-4 shrink-0" />
         <p>
-          Baseline: <strong>{baselineCustomers} aktive kunder</strong> ·{" "}
-          <strong>{formatDKK(baselineArpu)}/md ARPU</strong> ·{" "}
-          <strong>{baselineChurn.toFixed(1)}% månedlig churn</strong> — hentet
-          fra din aktuelle finance-status.
+          {t.rich("intro", {
+            b: (chunks) => <strong>{chunks}</strong>,
+            customers: String(baselineCustomers),
+            arpu: dkk(baselineArpu),
+            churn: baselineChurn.toFixed(1),
+          })}
         </p>
       </div>
 
@@ -254,33 +263,37 @@ export function ScenariosView() {
         {/* Controls */}
         <div className="space-y-5 rounded-lg border border-gray-200 bg-white p-5 shadow-sm">
           <h2 className="flex items-center gap-2 text-sm font-semibold text-gray-900">
-            <Calculator className="h-4 w-4" /> Antagelser
+            <Calculator className="h-4 w-4" /> {t("assumptions")}
           </h2>
 
           <Slider
-            label="Prisændring"
+            label={t("slider.priceChange")}
             value={priceChange}
             onChange={setPriceChange}
             min={-50}
             max={100}
             step={1}
             suffix="%"
-            help={`Ny ARPU: ${formatDKK(scenario.pricePerCustomer)}`}
+            help={t("slider.newArpu", {
+              amount: dkk(scenario.pricePerCustomer),
+            })}
           />
 
           <Slider
-            label="Churn ændring"
+            label={t("slider.churnChange")}
             value={churnChange}
             onChange={setChurnChange}
             min={-5}
             max={10}
             step={0.1}
-            suffix="pp"
-            help={`Ny månedlig churn: ${Math.max(0, baselineChurn + churnChange).toFixed(1)}%`}
+            suffix={t("slider.percentagePoints")}
+            help={t("slider.newChurn", {
+              percent: Math.max(0, baselineChurn + churnChange).toFixed(1),
+            })}
           />
 
           <Slider
-            label="Nye kunder / måned"
+            label={t("slider.newCustomers")}
             value={newCustomers}
             onChange={setNewCustomers}
             min={0}
@@ -289,13 +302,13 @@ export function ScenariosView() {
           />
 
           <Slider
-            label="Horisont"
+            label={t("slider.horizon")}
             value={horizon}
             onChange={setHorizon}
             min={3}
             max={36}
             step={1}
-            suffix="mdr"
+            suffix={t("slider.months")}
           />
         </div>
 
@@ -303,35 +316,35 @@ export function ScenariosView() {
         <div className="space-y-4">
           <div className="grid gap-3 sm:grid-cols-4">
             <KPI
-              label={`MRR om ${horizon}m`}
+              label={t("kpi.mrr", { months: String(horizon) })}
               baseline={baseline.finalMrr}
               scenario={scenario.finalMrr}
-              format={formatDKK}
+              format={dkk}
             />
             <KPI
-              label={`ARR om ${horizon}m`}
+              label={t("kpi.arr", { months: String(horizon) })}
               baseline={baseline.finalArr}
               scenario={scenario.finalArr}
-              format={formatDKK}
+              format={dkk}
             />
             <KPI
-              label={`Kunder om ${horizon}m`}
+              label={t("kpi.customers", { months: String(horizon) })}
               baseline={baseline.finalCustomers}
               scenario={scenario.finalCustomers}
-              format={formatNumber}
+              format={num}
             />
             <KPI
-              label="Akk. omsætning 12m"
+              label={t("kpi.cumulativeRevenue")}
               baseline={baseline.cumulative12mo}
               scenario={scenario.cumulative12mo}
-              format={formatDKK}
+              format={dkk}
             />
           </div>
 
           {/* Chart */}
           <div className="rounded-lg border border-gray-200 bg-white p-5 shadow-sm">
             <h2 className="mb-4 text-sm font-semibold text-gray-900">
-              MRR-udvikling (baseline vs scenario)
+              {t("chart.title")}
             </h2>
 
             <div className="relative h-64">
@@ -339,7 +352,7 @@ export function ScenariosView() {
                 viewBox={`0 0 ${(horizon + 1) * 20} 200`}
                 preserveAspectRatio="none"
                 className="h-full w-full"
-                aria-label="MRR udvikling graf"
+                aria-label={t("chart.ariaLabel")}
               >
                 {/* Baseline line */}
                 <polyline
@@ -370,32 +383,37 @@ export function ScenariosView() {
             <div className="mt-3 flex items-center gap-4 text-xs text-gray-600">
               <span className="flex items-center gap-1.5">
                 <span className="inline-block h-0.5 w-6 border-t-2 border-dashed border-gray-400" />
-                Baseline
+                {t("chart.baseline")}
               </span>
               <span className="flex items-center gap-1.5">
                 <span className="inline-block h-0.5 w-6 border-t-2 border-brand-600" />
-                Scenario
+                {t("chart.scenario")}
               </span>
             </div>
           </div>
 
           {/* Summary */}
           <div className="rounded-lg border border-gray-200 bg-gray-50 p-4 text-sm text-gray-700">
-            <p className="font-medium text-gray-900">Opsummering</p>
+            <p className="font-medium text-gray-900">{t("summary.title")}</p>
             <ul className="mt-1 space-y-0.5 text-xs text-gray-600">
               <li>
-                Startpunkt: {baselineCustomers} kunder ·{" "}
-                {formatDKK(baselineMrr)} MRR
+                {t("summary.start", {
+                  customers: String(baselineCustomers),
+                  mrr: dkk(baselineMrr),
+                })}
               </li>
               <li>
-                Efter {horizon} mdr:{" "}
-                <strong>{formatNumber(scenario.finalCustomers)} kunder</strong>{" "}
-                · <strong>{formatDKK(scenario.finalMrr)} MRR</strong>
+                {t.rich("summary.after", {
+                  b: (chunks) => <strong>{chunks}</strong>,
+                  months: String(horizon),
+                  customers: num(scenario.finalCustomers),
+                  mrr: dkk(scenario.finalMrr),
+                })}
               </li>
               <li>
-                Forskel fra baseline:{" "}
-                {scenario.finalMrr - baseline.finalMrr >= 0 ? "+" : ""}
-                {formatDKK(scenario.finalMrr - baseline.finalMrr)} MRR
+                {t("summary.difference", {
+                  delta: `${scenario.finalMrr - baseline.finalMrr >= 0 ? "+" : ""}${dkk(scenario.finalMrr - baseline.finalMrr)}`,
+                })}
               </li>
             </ul>
           </div>

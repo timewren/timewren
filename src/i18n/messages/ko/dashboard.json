@@ -2,8 +2,6 @@
   "actionBar": {
     "overdueTasks": "{count, plural, other {기한이 지난 작업 #개}}",
     "needsAttention": "확인이 필요해요",
-    "lowBalance": "{count, plural, other {잔액이 부족한 선불 패키지 #개}}",
-    "lowBalanceSub": "잔액 부족",
     "expiring": "{count, plural, other {곧 만료되는 선불 패키지 #개}}",
     "expiringSub": "14일 이내",
     "unbilled": "미청구 {amount}",
@@ -40,18 +38,11 @@
     "reportHint": "버그를 발견했나요? 앱 안의 \"버그 또는 누락된 기능 신고\"를 이용하세요."
   },
   "trial": {
-    "step": {
-      "hasClient": "첫 클라이언트 만들기",
-      "hasTimeEntry": "첫 시간 추적하기",
-      "hasKlippekort": "선불 패키지 만들기",
-      "hasInvoice": "첫 청구서 만들기"
-    },
     "daysLeft": "무료 체험 {count, plural, other {#일}} 남음",
     "addPayment": "결제 수단 추가",
     "gettingStarted": "시작하기 ({done}/{total})",
     "hide": "숨기기",
-    "progressLabel": "시작하기 진행률",
-    "createAccount": "계정 만들기"
+    "progressLabel": "시작하기 진행률"
   },
   "widgets": {
     "atRisk": {
@@ -183,7 +174,6 @@
       "none": "추적된 시간 없음",
       "thisWeek": "이번 주",
       "lastWeek": "지난주",
-      "format": "hh:mm",
       "increase": "증가",
       "decrease": "감소",
       "vsLastWeek": "지난주 대비"
@@ -337,7 +327,7 @@
     },
     "rounding": {
       "title": "반올림 보너스",
-      "inactive": "반올림이 꺼져 있어요. 시간을 올림하면 추가 수익을 얻을 수 있어요.",
+      "inactive": "반올림한 시간으로 청구하는 고객이 없어요. 고객별로 켤 수 있어요.",
       "enable": "반올림 켜기",
       "settings": "설정",
       "thisMonth": "이번 달",
@@ -409,7 +399,6 @@
       "createInvoice": "청구서 만들기",
       "invoices": "청구서",
       "toSettle": "납부할 부가세",
-      "percentOf": "청구액 {amount}의 25%",
       "nextDeadline": "다음 마감",
       "inDays": "({count, plural, other {#일}} 후)",
       "overdue": "(기한 초과)",

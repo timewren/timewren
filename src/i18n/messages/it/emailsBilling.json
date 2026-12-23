@@ -141,12 +141,10 @@
   "renewed": {
     "subject": "Il suo pacchetto ore \"{name}\" è stato rinnovato",
     "body": "Gentile {client},\n\nIl suo pacchetto ore \"{name}\" con {sender} è stato rinnovato. È pronto un nuovo periodo con ore nuove.",
-    "portal": "Segua il suo saldo nel portale: {url}",
-    "signoff": "Cordiali saluti\n{sender}\n\nInviato tramite TimeTrack",
     "fallbackSender": "il suo freelance"
   },
   "renewalRequest": {
     "subject": "Richiesta di rinnovo: \"{name}\"",
-    "body": "Ciao {name},\n\nUn cliente ha richiesto tramite il portale il rinnovo del pacchetto ore \"{package}\".\n\nApprova con un clic: {url}\n\nTimeTrack"
+    "body": "Ciao {name},\n\nUn cliente ha richiesto tramite il portale il rinnovo del pacchetto ore \"{package}\"."
   }
 }

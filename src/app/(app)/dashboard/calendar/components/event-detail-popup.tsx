@@ -77,8 +77,8 @@ export function EventDetailPopup({
         <p>
           {formatTime(block.startTime)} – {formatTime(block.endTime)}
           {" · "}
-          {hours > 0 ? `${hours}${t("units.hour")} ` : ""}
-          {mins > 0 ? `${mins}${t("units.minute")}` : ""}
+          {hours > 0 ? `${hours} ${t("units.hour")} ` : ""}
+          {mins > 0 ? `${mins} ${t("units.minute")}` : ""}
         </p>
         {block.projectName && (
           <p>{t("popup.project", { name: block.projectName })}</p>
@@ -118,7 +118,7 @@ export function EventDetailPopup({
             <button
               type="button"
               onClick={() => onCreateEntry(block)}
-              className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-md bg-green-600 px-2.5 py-1.5 text-xs font-medium text-white hover:bg-green-700"
+              className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-md bg-tt-gran px-2.5 py-1.5 text-xs font-medium text-tt-paa-gran hover:bg-tt-gran-moerk"
             >
               <Plus className="h-3 w-3" />
               {t("popup.logTime")}
@@ -172,7 +172,7 @@ export function EventDetailPopup({
                   onContinueAsSegment(block);
                   onClose();
                 }}
-                className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-md bg-green-600 px-2.5 py-1.5 text-xs font-medium text-white hover:bg-green-700"
+                className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-md bg-tt-gran px-2.5 py-1.5 text-xs font-medium text-tt-paa-gran hover:bg-tt-gran-moerk"
               >
                 <Play className="h-3 w-3" />
                 {t("popup.resume")}

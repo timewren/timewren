@@ -57,7 +57,7 @@ function CompletenessBadge({
     );
   }
   return (
-    <span className="inline-flex items-center gap-1 text-xs font-medium text-gray-400 dark:text-gray-500">
+    <span className="inline-flex items-center gap-1 text-xs font-medium text-tt-graa">
       <XCircle className="h-3.5 w-3.5" /> {t("notFilled")}
     </span>
   );
@@ -444,7 +444,7 @@ function TeamPageContent() {
               type="button"
               onClick={approveSelected}
               disabled={approve.isPending}
-              className="inline-flex items-center gap-2 rounded-lg bg-green-600 px-3 py-2 text-sm font-medium text-white hover:bg-green-700 disabled:opacity-50"
+              className="inline-flex items-center gap-2 rounded-lg bg-tt-gran px-3 py-2 text-sm font-medium text-tt-paa-gran hover:bg-tt-gran-moerk disabled:opacity-50"
             >
               <Check className="h-4 w-4" />
               {t("approveSelected", { count: selected.size })}
@@ -479,7 +479,7 @@ function TeamPageContent() {
                     key={dateStr}
                     className={`px-2 py-3 text-center font-medium ${
                       i >= 5
-                        ? "text-gray-400 dark:text-gray-500"
+                        ? "text-gray-500 dark:text-gray-400"
                         : "text-gray-500 dark:text-gray-400"
                     }`}
                   >
@@ -575,7 +575,7 @@ function TeamPageContent() {
                       })}
                       <td className="px-3 py-2 text-right font-medium tabular-nums">
                         {formatTotal(m.total)}
-                        <span className="ml-1 text-xs font-normal text-gray-400">
+                        <span className="ml-1 text-xs font-normal text-tt-graa">
                           / {formatTotal(m.norm)}
                         </span>
                       </td>
@@ -587,7 +587,7 @@ function TeamPageContent() {
                             onClick={() =>
                               setExpandedUserId(expanded ? null : m.userId)
                             }
-                            className={`rounded p-0.5 text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 ${expanded ? "text-gray-700 dark:text-gray-200" : ""}`}
+                            className={`rounded p-0.5 text-gray-500 hover:text-gray-700 dark:hover:text-gray-200 ${expanded ? "text-gray-700 dark:text-gray-200" : ""}`}
                             title={t("showEvents")}
                             aria-expanded={expanded}
                             aria-label={t("eventsFor", { name: m.name })}
@@ -629,7 +629,7 @@ function TeamPageContent() {
                                 })
                               }
                               disabled={approve.isPending}
-                              className="inline-flex items-center gap-1 rounded-lg bg-green-600 px-2 py-1 text-xs font-medium text-white hover:bg-green-700 disabled:opacity-50"
+                              className="inline-flex items-center gap-1 rounded-lg bg-tt-gran px-2 py-1 text-xs font-medium text-tt-paa-gran hover:bg-tt-gran-moerk disabled:opacity-50"
                             >
                               <Check className="h-3 w-3" /> {t("approve")}
                             </button>
@@ -760,9 +760,7 @@ function TeamPageContent() {
         </div>
       )}
 
-      <p className="text-xs text-gray-400 dark:text-gray-500">
-        {t("footnote")}
-      </p>
+      <p className="text-xs text-tt-graa">{t("footnote")}</p>
     </div>
   );
 }

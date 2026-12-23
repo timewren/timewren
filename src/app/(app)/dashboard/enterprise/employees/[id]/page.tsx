@@ -15,8 +15,9 @@ import { VacationBalance } from "@/components/enterprise/VacationBalance";
 import { VacationLedgerList } from "@/components/enterprise/VacationLedgerList";
 import { ModuleGuard } from "@/components/ModuleGuard";
 import { RoleGuard } from "@/components/RoleGuard";
-import { Button } from "@/components/ui";
+import { ButtonLink } from "@/components/ui";
 import { useSession } from "@/lib/auth-client";
+import { formatDecimalHours } from "@/lib/format";
 import { roleSatisfies } from "@/lib/permissions/org-role";
 import { trpc } from "@/providers/trpc-provider";
 
@@ -132,12 +133,14 @@ function EmployeeDetailContent({ id }: { id: string }) {
         <PageHeader title={t("employee")} />
         <div className="rounded-xl border border-dashed border-gray-200 p-12 text-center dark:border-gray-800">
           <p className="text-gray-500 dark:text-gray-400">{t("notFound")}</p>
-          <Link href="/dashboard/enterprise/employees">
-            <Button variant="ghost" className="mt-4">
-              <ArrowLeft className="mr-2 h-4 w-4" />
-              {t("backToEmployees")}
-            </Button>
-          </Link>
+          <ButtonLink
+            href="/dashboard/enterprise/employees"
+            variant="ghost"
+            className="mt-4"
+          >
+            <ArrowLeft className="mr-2 h-4 w-4" />
+            {t("backToEmployees")}
+          </ButtonLink>
         </div>
       </div>
     );
@@ -148,12 +151,10 @@ function EmployeeDetailContent({ id }: { id: string }) {
       <PageHeader
         title={profile.user?.name ?? t("employee")}
         actions={
-          <Link href="/dashboard/enterprise/employees">
-            <Button variant="ghost">
-              <ArrowLeft className="mr-2 h-4 w-4" />
-              {t("back")}
-            </Button>
-          </Link>
+          <ButtonLink href="/dashboard/enterprise/employees" variant="ghost">
+            <ArrowLeft className="mr-2 h-4 w-4" />
+            {t("back")}
+          </ButtonLink>
         }
       />
 
@@ -260,10 +261,10 @@ function EmployeeDetailContent({ id }: { id: string }) {
                       </p>
                       <p className="text-sm font-semibold text-gray-900 dark:text-white">
                         {t("hoursPerWeek", {
-                          hours:
-                            compliance.weeklyAverage.averageHoursPerWeek.toFixed(
-                              1,
-                            ),
+                          hours: formatDecimalHours(
+                            compliance.weeklyAverage.averageHoursPerWeek,
+                            { decimals: 1 },
+                          ),
                         })}
                       </p>
                     </div>

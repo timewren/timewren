@@ -70,10 +70,10 @@
       "disableFailed": "Automatické reporty se nepodařilo vypnout"
     },
     "taskUndo": {
-      "restored": "Úkol byl obnoven",
-      "restoreFailed": "Úkol se nepodařilo obnovit",
+      "restored": "Úkol byl znovu vytvořen",
+      "restoreFailed": "Úkol se nepodařilo znovu vytvořit",
       "deleted": "Úkol byl smazán",
-      "undo": "Zpět"
+      "undo": "Vytvořit znovu"
     },
     "timerSync": {
       "otherProject": "jiném projektu",

@@ -2,6 +2,7 @@
 
 import { Activity, Heart, ShieldAlert } from "lucide-react";
 import { useTranslations } from "next-intl";
+import type { HealthBand } from "@/lib/admin/health-score";
 import { trpc } from "@/providers/trpc-provider";
 
 interface UserHealthScoreProps {
@@ -66,7 +67,7 @@ function CategoryRow({
 export function UserHealthBadge({
   health,
 }: {
-  health: { score: number; label: string } | null | undefined;
+  health: { score: number; label: HealthBand } | null | undefined;
 }) {
   const t = useTranslations("adminUsers");
   if (health === null) return null;
@@ -80,7 +81,7 @@ export function UserHealthBadge({
       className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium ${scoreBgClass(health.score)}`}
       title={t("health.badgeTitle", {
         score: health.score,
-        label: health.label,
+        label: t(`health.bands.${health.label}`),
       })}
     >
       <Heart className="h-3 w-3" />
@@ -126,7 +127,7 @@ export function UserHealthScore({
         <span
           className={`rounded-full px-2 py-0.5 text-xs font-medium ${scoreBgClass(score)}`}
         >
-          {label}
+          {t(`health.bands.${label}`)}
         </span>
       </div>
 

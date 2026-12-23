@@ -84,7 +84,7 @@
     "password": "IMAP password",
     "hide": "Skjul",
     "show": "Vis",
-    "appPassword": "Brug en app-adgangskode hvis din mailudbyder kræver det.",
+    "appPassword": "Gmail og iCloud kræver en app-adgangskode. Microsoft 365 og Outlook.com tillader ikke IMAP med adgangskode, så dér skal du i stedet videresende mails til din opgaveadresse.",
     "useSsl": "Brug SSL/TLS",
     "testing": "Tester...",
     "testConnection": "Test forbindelse",

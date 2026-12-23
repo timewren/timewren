@@ -141,12 +141,10 @@
   "renewed": {
     "subject": "Pakiet godzin „{name}” został odnowiony",
     "body": "Dzień dobry, {client},\n\nPakiet godzin „{name}” u {sender} został odnowiony. Nowy okres ze świeżymi godzinami jest gotowy.",
-    "portal": "Saldo można śledzić w portalu: {url}",
-    "signoff": "Z poważaniem\n{sender}\n\nWysłano przez TimeTrack",
     "fallbackSender": "Państwa freelancer"
   },
   "renewalRequest": {
     "subject": "Prośba o odnowienie: „{name}”",
-    "body": "Cześć {name},\n\nKlient poprosił przez portal o odnowienie pakietu godzin „{package}”.\n\nZatwierdź jednym kliknięciem: {url}\n\nTimeTrack"
+    "body": "Cześć {name},\n\nKlient poprosił przez portal o odnowienie pakietu godzin „{package}”."
   }
 }

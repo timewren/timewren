@@ -15,6 +15,7 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { categorizeTask } from "@/lib/ai/categorizer";
+import { DEFAULT_OPENAI_MODEL } from "@/lib/ai/openai-models";
 import {
   type AIChatResult,
   type AIClient,
@@ -41,14 +42,14 @@ interface ModelSpec {
   price: [number, number];
 }
 
-// Priser pr. 28/11-2026 fra udbydernes prissider (se rapporten for kilder).
+// Historiske priser fra spike-rapporten. Luna: OpenAI-modelsiden, december 2026.
 const MODELS: ModelSpec[] = [
   {
-    label: "gpt-4o-mini",
+    label: DEFAULT_OPENAI_MODEL,
     provider: "openai",
-    model: "gpt-4o-mini",
+    model: DEFAULT_OPENAI_MODEL,
     keyEnv: "OPENAI_API_KEY",
-    price: [0.15, 0.6],
+    price: [0.1, 0.5],
   },
   {
     label: "gpt-5-mini",

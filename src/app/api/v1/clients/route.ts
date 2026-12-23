@@ -1,6 +1,8 @@
 import type { NextRequest } from "next/server";
+import { idempotentCreate } from "@/lib/api/idempotent-route";
 import { pageOffset } from "@/lib/api/list-query";
 import {
+  type ApiContext,
   authenticateApiKey,
   corsPreflightResponse,
   errorResponse,
@@ -50,7 +52,7 @@ export async function GET(request: NextRequest) {
       auth.context.rateLimit,
     );
   } catch (error) {
-    return handleTrpcError(error);
+    return handleTrpcError(error, "/api/v1/clients");
   }
 }
 
@@ -61,6 +63,19 @@ export async function POST(request: NextRequest) {
   const scopeErr = requireScope(auth.context, "clients", "write");
   if (scopeErr) return scopeErr;
 
+  return idempotentCreate(
+    request,
+    auth.context,
+    "api.clients.create",
+    () => createClient(request, auth),
+    (id) => auth.context.caller.clients.getById({ id }),
+  );
+}
+
+async function createClient(
+  request: NextRequest,
+  auth: { context: ApiContext },
+) {
   try {
     let body: unknown;
     try {
@@ -77,7 +92,7 @@ export async function POST(request: NextRequest) {
       auth.context.rateLimit,
     );
   } catch (error) {
-    return handleTrpcError(error);
+    return handleTrpcError(error, "/api/v1/clients");
   }
 }
 

@@ -26,14 +26,14 @@
     "buildNote": "{brand} builds the file in the background and emails you a link. The link works for 7 days and only for you, and then the file is deleted.",
     "order": "Request my data",
     "recentHeading": "Your recent exports of your own data",
-    "unavailable": "The full export is not available in this version yet. Use the data download on the GDPR page under Settings, or write to us if you need your data now."
+    "unavailable": "The full export is not available in this environment. Download your own data on the GDPR page under Settings instead."
   },
   "org": {
     "titleAll": "Get all the organisation's data",
     "titleSolo": "Get all your data",
     "intro": "One ZIP file with everything, ready to keep or move to another system.",
     "adminOnly": "Only owners and administrators can get the whole organisation's data. You can get your own data in the card above.",
-    "unavailable": "The full export is not available in this version yet. Use \"Export data\" below to get individual data types, or write to us if you need everything at once.",
+    "unavailable": "The full export is not available in this environment. Use \"Export data\" below to download each data type as CSV or JSON.",
     "included": "Time entries for all users, clients, projects, tasks, prepaid packages and usage, invoices and invoice basis, absence, timesheets with approval history, the event log, settings and attached files.",
     "fileHeading": "What the file looks like",
     "fileData": "<b>data.json</b> with everything",

@@ -1,3 +1,5 @@
+import { useTranslations } from "next-intl";
+import { formatDuration } from "@/lib/format";
 import type { DragState } from "../hooks/use-calendar-drag";
 import { minutesToPercent } from "../utils/calendar-math";
 
@@ -11,14 +13,8 @@ function formatMinutesAsTime(totalMinutes: number): string {
   return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
 }
 
-function formatDurationLabel(mins: number): string {
-  if (mins < 60) return `${mins} min`;
-  const h = Math.floor(mins / 60);
-  const m = mins % 60;
-  return m > 0 ? `${h}t ${m}m` : `${h}t`;
-}
-
 export function DragOverlay({ dragState }: DragOverlayProps) {
+  const t = useTranslations("calendar");
   if (dragState.type !== "create") return null;
 
   const startMin = Math.min(dragState.startMinutes, dragState.endMinutes);
@@ -28,7 +24,7 @@ export function DragOverlay({ dragState }: DragOverlayProps) {
   const height = bottom - top;
   const durationMinutes = endMin - startMin;
 
-  const timeLabel = `${formatMinutesAsTime(startMin)}–${formatMinutesAsTime(endMin)} (${formatDurationLabel(durationMinutes)})`;
+  const timeLabel = `${formatMinutesAsTime(startMin)}–${formatMinutesAsTime(endMin)} (${formatDuration(durationMinutes / 60, { h: t("units.hour"), min: t("units.minute") })})`;
 
   const isShort = durationMinutes < 20;
 

@@ -12,6 +12,7 @@ import {
   timeEntries,
   users,
 } from "@/lib/db/schema";
+import { withInvoiceHours } from "@/lib/invoicing/entry-rounding";
 import {
   buildInvoicePreview,
   type InvoicePreview,
@@ -104,7 +105,7 @@ export async function loadInvoiceNudges(
     .select({
       clientId: sql<string>`${RESOLVED_CLIENT_ID}`,
       hours: sql<string>`COALESCE(SUM(CAST(${timeEntries.hours} AS DECIMAL)), 0)`,
-      value: sql<string>`COALESCE(SUM(CAST(${timeEntries.hours} AS DECIMAL) * CAST(COALESCE(${timeEntries.billableRate}, '0') AS DECIMAL)), 0)`,
+      value: sql<string>`COALESCE(SUM(ROUND(CAST(${timeEntries.hours} AS DECIMAL) * CAST(COALESCE(${timeEntries.billableRate}, '0') AS DECIMAL), 2)), 0)`,
       // Dansk dato som tekst direkte fra SQL: rå sql-aggregater mappes ikke
       // af Drizzle, og en tidszone-løs streng ville blive parset i proces-TZ.
       // time_entries.date er UTC-midnat på den danske dato.
@@ -191,7 +192,7 @@ export async function loadInvoicePreview(
         ? eq(clients.organizationId, scope.orgId)
         : eq(clients.userId, scope.userId),
     ),
-    columns: { id: true, name: true },
+    columns: { id: true, name: true, roundInvoiceHours: true },
   });
   if (!client) return null;
 
@@ -239,7 +240,10 @@ export async function loadInvoicePreview(
   return {
     clientName: client.name,
     ...buildInvoicePreview(
-      rows.map((r) => ({ ...r, date: toDateStr(r.date) })),
+      (await withInvoiceHours(db, client, rows)).map((r) => ({
+        ...r,
+        date: toDateStr(r.date),
+      })),
     ),
   };
 }
@@ -291,7 +295,7 @@ export async function loadPrepaidSuggestions(
       clientId: sql<string>`${RESOLVED_CLIENT_ID}`,
       month: sql<string>`to_char(${timeEntries.date}, 'YYYY-MM')`,
       hours: sql<string>`COALESCE(SUM(CAST(${timeEntries.hours} AS DECIMAL)), 0)`,
-      value: sql<string>`COALESCE(SUM(CAST(${timeEntries.hours} AS DECIMAL) * CAST(COALESCE(${timeEntries.billableRate}, '0') AS DECIMAL)), 0)`,
+      value: sql<string>`COALESCE(SUM(ROUND(CAST(${timeEntries.hours} AS DECIMAL) * CAST(COALESCE(${timeEntries.billableRate}, '0') AS DECIMAL), 2)), 0)`,
       ratedHours: sql<string>`COALESCE(SUM(CASE WHEN CAST(COALESCE(${timeEntries.billableRate}, '0') AS DECIMAL) > 0 THEN CAST(${timeEntries.hours} AS DECIMAL) ELSE 0 END), 0)`,
     })
     .from(timeEntries)

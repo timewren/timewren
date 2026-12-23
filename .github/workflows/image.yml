@@ -181,8 +181,43 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
-  merge:
+  # Upgrades the previous release to the new image before it gets any tag, so a
+  # broken upgrade never reaches an installation. amd64 only.
+  upgrade-smoke:
     needs: [prepare, build]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: ${{ runner.temp }}/digests
+          pattern: digests-linux-amd64
+
+      - uses: docker/login-action@dbcb813823bdd20940b903addbd779551569679f # v4.6.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Upgrade the previous release to this image
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
+          DIGESTS_DIR: ${{ runner.temp }}/digests
+        run: |
+          set -euo pipefail
+          digest=$(find "$DIGESTS_DIR" -type f -printf '%f\n')
+          [ "$(printf '%s\n' "$digest" | grep -c .)" = 1 ]
+          node scripts/ci/upgrade-smoke.mjs --version "$VERSION" --image "$GHCR_IMAGE@sha256:$digest"
+
+  merge:
+    needs: [prepare, build, upgrade-smoke]
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
@@ -216,11 +251,12 @@ jobs:
           images: |
             ${{ env.GHCR_IMAGE }}
             ${{ needs.prepare.outputs.hub-enabled == 'true' && env.DOCKERHUB_IMAGE || '' }}
-          # vX.Y.Z -> X.Y.Z and X.Y. `latest` is added for stable versions only
+          # vX.Y.Z -> X.Y.Z, X.Y and vX.Y.Z. `latest` is added for stable versions only
           # (metadata-action skips it for prereleases).
           tags: |
             type=semver,pattern={{version}},value=${{ needs.prepare.outputs.version }}
             type=semver,pattern={{major}}.{{minor}},value=${{ needs.prepare.outputs.version }}
+            type=semver,pattern=v{{version}},value=${{ needs.prepare.outputs.version }}
           flavor: |
             latest=auto
           labels: |
@@ -258,3 +294,59 @@ jobs:
             [ -n "$image" ] || continue
             docker buildx imagetools inspect "$image:$VERSION_TAG"
           done
+
+  # The installer and the update check in Admin -> Settings read releases/latest,
+  # so a version without a GitHub release is not offered to anyone.
+  release:
+    needs: [prepare, merge]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+
+      - name: Create the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          set -euo pipefail
+          if gh release view "$VERSION" >/dev/null 2>&1; then
+            echo "::notice::$VERSION already has a release, so it is left alone."
+            exit 0
+          fi
+          published=$(gh release list --exclude-drafts --exclude-pre-releases --limit 1000 --json tagName --jq 'map(.tagName) | join(",")')
+          node scripts/release/notes.mjs --version "$VERSION" --published "$published" > "$RUNNER_TEMP/notes.md"
+          flags=(--verify-tag --title "$VERSION" --notes-file "$RUNNER_TEMP/notes.md")
+          case "$VERSION" in
+            *-*) flags+=(--prerelease --latest=false) ;;
+          esac
+          gh release create "$VERSION" "${flags[@]}"
+
+  # The command from the documentation, on an empty machine.
+  install-smoke:
+    needs: [prepare, release]
+    if: ${{ !contains(needs.prepare.outputs.version, '-') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+
+      - name: Install with scripts/install.sh
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          set -euo pipefail
+          bash -s -- --dir "$RUNNER_TEMP/timewren" --version "$VERSION" --timeout 300 < scripts/install.sh
+          cd "$RUNNER_TEMP/timewren"
+          grep -Fxq "TIMEWREN_VERSION=${VERSION#v}" .env
+          curl -fsS http://localhost:3000/api/health >/dev/null
+          docker compose down -v

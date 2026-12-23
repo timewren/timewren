@@ -42,6 +42,7 @@ const PROJECT_FIELDS = [
   "roundingEnabled",
   "roundingMinutes",
   "roundingMethod",
+  "siteAddress",
 ] as const;
 
 const PROJECT_AMOUNTS = new Set<string>([
@@ -57,6 +58,7 @@ const PROJECT_NULLABLE = new Set<string>([
   "roundingEnabled",
   "roundingMinutes",
   "roundingMethod",
+  "siteAddress",
 ]);
 
 export function mergeProjectPatch(existing: Row, body: Row): Row {

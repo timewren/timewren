@@ -1,52 +1,45 @@
 import { NextResponse } from "next/server";
+import { apiSiteForRequest } from "@/lib/api/api-site";
 import {
   UI_EXTENSION_ID,
   UI_SERVER_CAPABILITY,
 } from "@/lib/api/mcp-apps/ui-extension";
-import {
-  mcpResourceMetadataUrl,
-  mcpResourceUrl,
-  oauthIssuer,
-} from "@/lib/auth/mcp-oauth";
-import { getAppUrl } from "@/lib/config";
+import { mcpResourceMetadataUrl, oauthIssuer } from "@/lib/auth/mcp-oauth";
 
-const BASE_URL = getAppUrl();
-
-export async function GET() {
+export async function GET(request: Request) {
+  const { appUrl, brand } = apiSiteForRequest(request);
+  const baseUrl = appUrl.replace(/\/+$/, "");
+  const apiKeyAuth = {
+    type: "bearer",
+    description: `A tk_live_ API key from Settings → API in the ${brand.name} dashboard.`,
+  };
   const card = {
     serverInfo: {
-      name: "timetrack",
-      title: "TimeTrack",
+      name: brand.id,
+      title: brand.name,
       version: "1.0.0",
-      description:
-        "MCP server for Danish freelance time tracking, clients, prepaid hours (klippekort) and invoicing. Connect with OAuth (sign in to TimeTrack) or a tk_live_ API key as Bearer token.",
+      description: `MCP server for Danish freelance time tracking, clients, prepaid hours (klippekort) and invoicing. Connect with OAuth (sign in to ${brand.name}) or a tk_live_ API key as Bearer token.`,
     },
     capabilities: {
       tools: true,
-      // ui://-visninger til MCP Apps (#1357)
+      // Overblik (timetrack://) og ui://-visninger til MCP Apps (#1357)
       resources: true,
-      prompts: false,
+      prompts: true,
       extensions: {
         [UI_EXTENSION_ID]: UI_SERVER_CAPABILITY,
       },
     },
     transport: {
       type: "streamable-http",
-      url: mcpResourceUrl(),
+      url: `${baseUrl}/api/v1/mcp`,
     },
     authentication: {
       type: "oauth2",
-      authorizationServer: oauthIssuer(),
-      protectedResourceMetadata: mcpResourceMetadataUrl(),
-      alternatives: [
-        {
-          type: "bearer",
-          description:
-            "A tk_live_ API key from Settings → API in the TimeTrack dashboard.",
-        },
-      ],
+      authorizationServer: oauthIssuer(baseUrl),
+      protectedResourceMetadata: mcpResourceMetadataUrl(baseUrl),
+      alternatives: [apiKeyAuth],
     },
-    documentation: `${BASE_URL}/api/v1/docs`,
+    documentation: `${appUrl}/api/v1/docs`,
   };
 
   return NextResponse.json(card, {

@@ -1,9 +1,10 @@
 import { Bell, Clock, Target } from "lucide-react";
 import type { Metadata } from "next";
-import Link from "next/link";
+import { CampaignLink } from "@/components/marketing/CampaignLink";
 import { DeadlineCountdown } from "@/components/marketing/DeadlineCountdown";
 import { SEOPageLayout } from "@/components/marketing/SEOPageLayout";
 import { ToolUsageTracker } from "@/components/marketing/ToolUsageTracker";
+import { appLinkHref } from "@/lib/config";
 
 export const metadata: Metadata = {
   title: "Nedtælling til deadline: gratis countdown timer",
@@ -11,6 +12,7 @@ export const metadata: Metadata = {
     "Gratis nedtælling til deadline. Indtast dato og projektnavn, og se dage, timer, minutter og sekunder til deadline. Med visuel urgency-indikator.",
   alternates: { canonical: "/nedtaelling-deadline" },
   openGraph: {
+    images: ["/opengraph-image"],
     title: "Nedtælling til deadline: gratis countdown timer | TimeTrack",
     description:
       "Se præcis hvor lang tid der er til din deadline. Dage, timer, minutter og sekunder med farvet urgency-indikator.",
@@ -87,9 +89,13 @@ export default function NedtaellingDeadlinePage() {
         <p>
           Du kan ændre projektnavn og deadline når som helst. Vil du tracke
           flere deadlines samtidig? Opret en gratis{" "}
-          <Link className="underline" href="/register">
+          <CampaignLink
+            data-signup-location="tool_text"
+            className="underline"
+            href={appLinkHref("/register")}
+          >
             TimeTrack-konto
-          </Link>{" "}
+          </CampaignLink>{" "}
           og hold styr på alle dine projekter.
         </p>
       ),

@@ -34,10 +34,7 @@
   "countPrepaid": "Pakiety godzin",
   "deletionTitle": "Usuwanie danych",
   "deletionText": "Możesz usunąć konto i wszystkie powiązane dane w <link>Ustawieniach</link>, w sekcji „Strefa zagrożenia”.",
-  "retentionNote": "<b>Uwaga:</b> Zgodnie z duńską ustawą o rachunkowości (Bogføringsloven) niektóre dane księgowe (faktury i powiązane wpisy czasu) trzeba przechowywać co najmniej 5 lat. Po usunięciu konta te dane zostaną zanonimizowane.",
   "deletionHow": "Po usunięciu konta dane są traktowane w następujący sposób:",
   "deletionProfile": "Profil i dane logowania są usuwane natychmiast",
-  "deletionClients": "Klienci, projekty i zadania są usuwane w ciągu 30 dni",
-  "deletionInvoices": "Faktury i powiązane wpisy czasu są anonimizowane i przechowywane przez 5 lat",
   "policyLink": "Przeczytaj pełną politykę RODO →"
 }

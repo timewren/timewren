@@ -2,9 +2,11 @@ import { type inferRouterInputs, TRPCError } from "@trpc/server";
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { tr } from "@/i18n/server-text";
+import { hasActiveBan } from "@/lib/auth/banned";
 import { withoutOrgOverride } from "@/lib/auth/org-header";
 import type { db as dbType } from "@/lib/db";
 import { extensionTokens, members, users } from "@/lib/db/schema";
+import { activeTokenStateWhere } from "@/lib/security/extension-token";
 import { activeTokenWhere, enforceExtensionWriteLimit } from "../extension";
 import { tokenProcedure } from "./bearer-token";
 import type { webRouterShape } from "./web-router-shape";
@@ -99,9 +101,15 @@ async function resolveDeviceAuth(
 ): Promise<DeviceAuth> {
   const user = await database.query.users.findFirst({
     where: eq(users.id, tokenRecord.userId),
-    columns: { id: true, name: true, email: true, banned: true },
+    columns: {
+      id: true,
+      name: true,
+      email: true,
+      banned: true,
+      banExpires: true,
+    },
   });
-  if (!user || user.banned) {
+  if (!user || hasActiveBan(user)) {
     throw new TRPCError({
       code: "UNAUTHORIZED",
       message: await tr("serverErrors", "ext.invalidToken"),
@@ -166,7 +174,8 @@ export async function authenticateDeviceToken(
  * Strømmens løbende tjek bruger den: når klienten fornyer sit
  * adgangstoken, roteres tokenstrengen på den samme række, så et check på
  * strengen ville tage strømmen for død. Det er tilbagekaldelsen i web
- * (isRevoked) — og et udløbet adgangstoken — der skal lukke strømmen.
+ * (isRevoked), et udløbet adgangstoken og et token, der har været ubrugt i
+ * 90 dage (#1303), der skal lukke strømmen.
  */
 export async function authenticateDeviceTokenById(
   database: Db,
@@ -175,23 +184,18 @@ export async function authenticateDeviceTokenById(
   /** false = kun gyldighedstjek (SSE-strømmens løbende tjek tæller ikke). */
   opts: { recordUse?: boolean } = {},
 ): Promise<DeviceAuth> {
+  // Samme gyldighedsregler som activeTokenWhere (også det glidende udløb,
+  // #1303), bare efter id: en åben strøm alene forlænger ikke tokenet.
   const tokenRecord = await database.query.extensionTokens.findFirst({
-    where: eq(extensionTokens.id, tokenId),
+    where: and(eq(extensionTokens.id, tokenId), activeTokenStateWhere()),
     columns: {
       id: true,
       userId: true,
       organizationId: true,
       usageCount: true,
-      isRevoked: true,
-      expiresAt: true,
     },
   });
-  const now = new Date();
-  if (
-    !tokenRecord ||
-    tokenRecord.isRevoked ||
-    (tokenRecord.expiresAt !== null && tokenRecord.expiresAt <= now)
-  ) {
+  if (!tokenRecord) {
     throw new TRPCError({
       code: "UNAUTHORIZED",
       message: await tr("serverErrors", "ext.invalidToken"),
@@ -231,7 +235,10 @@ export const deviceProcedure = tokenProcedure
         message: await tr("serverErrors", "ext.invalidToken"),
       });
     }
-    const auth = await authenticateDeviceToken(ctx.db, token, organizationId);
+    // Brug registreres af tokenProcedure efter et vellykket kald.
+    const auth = await authenticateDeviceToken(ctx.db, token, organizationId, {
+      recordUse: false,
+    });
     if (type === "mutation") await enforceExtensionWriteLimit(auth.tokenId);
     const web = await createWebCaller(ctx.db, ctx.headers, auth);
     return next({ ctx: { ...ctx, device: auth, web } });

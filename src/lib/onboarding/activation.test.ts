@@ -87,6 +87,31 @@ describe("activationNudge", () => {
     },
   );
 
+  it("sender aldrig TimeWren til TimeTracks udvidelse (#1302)", () => {
+    const facts = {
+      ...noFacts,
+      device: "unknown" as const,
+      hasTwoEntryDays: false,
+    };
+    expect(
+      activationNudge({
+        ...allOn,
+        brand: "timewren",
+        primaryUse: "time",
+        facts,
+      }),
+    ).toBeNull();
+    // Næste skridt fra velkomstsvaret står ikke i skyggen af installationen.
+    expect(
+      activationNudge({
+        ...allOn,
+        brand: "timewren",
+        primaryUse: "invoicing",
+        facts: { ...facts, hasTimeEntry: true },
+      })?.key,
+    ).toBe("first-invoice");
+  });
+
   it("viser intet uden svar eller ved 'time'", () => {
     expect(
       activationNudge({ primaryUse: null, facts: noFacts, ...allOn }),

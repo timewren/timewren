@@ -184,6 +184,11 @@ Cloud** to return to the default server.
 Access tokens are bound to the origin of the server. API calls and the Electric
 stream do not follow redirects with a token. If the permission is missing or
 revoked, the call stops; the extension never sends the token to Cloud instead.
+The token travels in the `Authorization: Bearer` header, never in a URL; write
+calls also carry it in the POST body for servers older than #1303. Reads need a
+server that accepts the header (#911, late October 2026, or later). A token
+expires after 90 days without use and every call extends it; when it expires,
+the extension shows the sign-in screen.
 
 Browsers do not tell an invalid certificate apart from other network errors, so
 the error text asks you to check both the address and the certificate.

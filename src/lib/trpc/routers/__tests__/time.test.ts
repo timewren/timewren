@@ -12,6 +12,11 @@ vi.mock("@/lib/email/prepaid", () => ({
 }));
 
 import {
+  getRateForTimeEntry,
+  getRateFromCache,
+  type RateLookupCache,
+} from "@/lib/rates/resolve";
+import {
   makeClient,
   makeProject,
   makeUser,
@@ -20,11 +25,6 @@ import {
   TEST_PROJECT_ID,
   TEST_USER_ID,
 } from "@/test/fixtures";
-import {
-  getRateForTimeEntry,
-  getRateFromCache,
-  type RateLookupCache,
-} from "../time";
 
 // Type alias for mock DB to avoid `as any` lint warnings
 type MockDb = Parameters<typeof getRateForTimeEntry>[0];

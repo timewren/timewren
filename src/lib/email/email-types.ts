@@ -42,6 +42,9 @@ export const EMAIL_TYPES = [
   "drip_no_time_48h",
   "drip_time_no_invoice",
   "drip_client_no_klippekort",
+  // Churn-playbooks (#1297). drip_-præfikset tæller med i drip-pausen.
+  "drip_trial_booking",
+  "churn_card_update",
   "beta_invite",
   "payment_failed",
   "trial_ending",
@@ -131,6 +134,8 @@ export const EMAIL_TYPE_AUDIENCE = {
   drip_no_time_48h: "personal",
   drip_time_no_invoice: "personal",
   drip_client_no_klippekort: "personal",
+  drip_trial_booking: "personal",
+  churn_card_update: "personal",
   beta_invite: "personal",
   payment_failed: "personal",
   trial_ending: "personal",

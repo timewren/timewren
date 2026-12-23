@@ -1,6 +1,6 @@
 ---
 title: "Browser-Erweiterung"
-description: "Die TimeWren-Browser-Erweiterung für Chrome und Firefox: Timer, Schnelleinträge und Stundenpaket-Guthaben in der Symbolleiste. Verbindet sich mit TimeWren Cloud oder deinem eigenen Server."
+description: "Die TimeWren-Browser-Erweiterung für Chrome und Firefox: Timer, Schnelleinträge und Stundenpaket-Guthaben. Verbindet sich mit Cloud oder eigenem Server."
 ---
 
 Die Browser-Erweiterung legt einen Timer in deine Symbolleiste. Du kannst einen Timer starten, pausieren und stoppen, Zeiteinträge mit Projekt- und Kundenauswahl hinzufügen und den Status deiner Stundenpakete sehen. Außerdem hat sie eine Übersicht und Tastenkürzel: Alt+Shift+T öffnet das Popup, Alt+Shift+S pausiert oder setzt den Timer fort, und Alt+Shift+N öffnet den Schnelleintrag. Die Oberfläche gibt es auf Dänisch, Englisch, Deutsch und Spanisch.
@@ -48,6 +48,10 @@ Die Erweiterung authentifiziert sich mit einem Token, nicht mit deinem Passwort:
 3. Füge es im Popup der Erweiterung ein.
 
 Du siehst dort, wann jedes Token zuletzt verwendet wurde, und kannst es am selben Ort widerrufen. Ein widerrufenes Token funktioniert sofort nicht mehr.
+
+Ein Token läuft nach 90 Tagen ohne Nutzung ab. Jede Anfrage der Erweiterung verlängert es, ein Token, das du nutzt, funktioniert also weiter. Unter Integrationen steht, wann jedes Token abläuft. Tokens von vor dieser Regel zählen ab ihrer letzten Nutzung oder, wenn sie nie genutzt wurden, ab ihrer Erstellung. Ist ein Token abgelaufen, zeigt die Erweiterung den Anmeldebildschirm: Erzeuge wie oben ein neues Token und füge es ein.
+
+Die Erweiterung sendet das Token in einem Header, nie in einer URL. Auf deinem eigenen Server braucht sie dafür eine Version von Ende Oktober 2026 oder neuer, um Daten zu lesen. Mit einem älteren Server schlägt die Anmeldung fehl, bis du ihn aktualisierst.
 
 ## Mindestversionen
 

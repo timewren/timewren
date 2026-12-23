@@ -14,10 +14,12 @@ import emailsReports from "../catalogs/emailsReports";
 import notifications from "../catalogs/notifications";
 import forms from "../catalogs/forms";
 import mcpApps from "../catalogs/mcpApps";
+import legalPages from "../catalogs/legalPages";
+import legalCopy from "../catalogs/legalCopy";
 
 import type { Locale } from "../config";
 
-export const STATIC_NAMESPACES = ["serverSync","sharedExport","sharedFormat","sharedLabels","sharedReports","enterpriseReports","pdf","emails","emailsAuth","emailsBilling","emailsDrip","emailsReports","notifications","forms","mcpApps"] as const;
+export const STATIC_NAMESPACES = ["serverSync","sharedExport","sharedFormat","sharedLabels","sharedReports","enterpriseReports","pdf","emails","emailsAuth","emailsBilling","emailsDrip","emailsReports","notifications","forms","mcpApps","legalPages","legalCopy"] as const;
 export type StaticNamespace = (typeof STATIC_NAMESPACES)[number];
 
 type Catalogs = Partial<Record<Locale, Record<string, unknown>>>;
@@ -38,4 +40,6 @@ export const STATIC_RAW: Record<StaticNamespace, Catalogs> = {
   "notifications": notifications,
   "forms": forms,
   "mcpApps": mcpApps,
+  "legalPages": legalPages,
+  "legalCopy": legalCopy,
 };

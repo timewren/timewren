@@ -1,0 +1,201 @@
+{
+  "cookies": {
+    "metaDescription": "Which cookies TimeTrack uses: necessary cookies for login and your choices, and marketing cookies from Google Ads only with your consent. Statistics run without cookies.",
+    "metaDescriptionNoAds": "Which cookies TimeTrack uses: only necessary cookies for login and your choices. Statistics run without cookies.",
+    "updated": "Last updated: 22 December 2026",
+    "summary": "We use necessary cookies for login and your choices. Marketing cookies from Google Ads are only set if you accept them. Our statistics (Umami) use no cookies.",
+    "summaryNoAds": "We only use necessary cookies for login and your choices. Our statistics (Umami) use no cookies.",
+    "intro": "{brand} uses few cookies. The necessary ones make the platform work and cannot be turned off. The rest need your consent.",
+    "necessary": {
+      "session": "Keeps you logged in. All cookies from the login system have this name, in production with \"__Secure-\" in front.",
+      "consent": "Remembers your cookie choice. The choice is also kept in the browser's local storage.",
+      "statistics": "Remembers whether you turned statistics on or off. Only set once you have chosen.",
+      "locale": "Remembers the language you chose.",
+      "campaign": "Remembers a campaign code you brought through a link, so it is filled in when you sign up.",
+      "integration": "Protects the connection while you connect an integration, such as Google Calendar or Dinero.",
+      "sevenDays": "7 days",
+      "oneYear": "1 year",
+      "thirtyDays": "30 days",
+      "tenMinutes": "10 minutes"
+    },
+    "statisticsNoCookies": "No cookies to measure your visit. If you turn statistics on or off, we only store that choice in the tt_statistics cookie",
+    "marketingBadge": "Only with consent",
+    "marketingUnusedBadge": "Not in use",
+    "marketingUnused": "We use no marketing cookies and load no advertising tools.",
+    "marketingBody": "If you accept marketing, we measure whether our ads on Google lead to signups. If you decline, or have not chosen yet, none of the cookies below are set.",
+    "marketingRow": {
+      "attribution": "Which ad or page you came from, including Google's click ID. Saved on your account if you sign up.",
+      "google": "Google's own cookies for measuring ad clicks.",
+      "ninetyDays": "Up to 90 days"
+    },
+    "googleTag": "Google's ad tag (googletagmanager.com) loads on the pages, also before you have chosen and after you decline. Without your consent it sets no cookies, but it sends measurements without cookies to Google. That means Google receives your IP address and information about your browser.",
+    "notUsed": {
+      "analytics": "Google Analytics: we use Umami instead.",
+      "pixel": "Facebook Pixel or other tracking from social media.",
+      "recordings": "Hotjar or similar: no recordings of your visit.",
+      "fonts": "Google Fonts: all fonts are served from our own server."
+    },
+    "manage": "You can change or withdraw your consent at any time. If you withdraw it, we delete the marketing cookies at once.",
+    "manageButton": "Change cookie choice",
+    "manageBrowser": "You can also delete all cookies in your browser:"
+  },
+  "privacy": {
+    "noTracking": "We <b>never</b> sell your data to third parties. We do not use Google Analytics or Facebook Pixel. We measure our ads with Google Ads, and cookies for that are only set if you accept marketing.",
+    "cookies": "We use necessary cookies for login, your language and your choices. Marketing cookies are only set if you accept them. Google's ad tag also loads without consent, but then sets no cookies. Read more in our <link>cookie policy</link>.",
+    "processorTerms": "Location: {location}. Basis: {basis}.",
+    "errorReports": "Error reports:"
+  },
+  "processors": {
+    "hetzner": {
+      "name": "Hetzner Online GmbH (Germany)",
+      "purpose": "Server, database, files and backup. Also TimeTrack's own mail server, statistics and error reporting.",
+      "location": "Germany (Nuremberg) and Finland (Helsinki)",
+      "basis": "EU, no third-country basis needed"
+    },
+    "alunta": {
+      "name": "Alunta (Denmark)",
+      "purpose": "Subscriptions and payment for plans bought on the web.",
+      "location": "Denmark and Germany",
+      "basis": "EU, no third-country basis needed"
+    },
+    "resend": {
+      "name": "Resend, Inc. (USA)",
+      "purpose": "Sends and receives email from TimeTrack, such as login links, notifications and reminders.",
+      "location": "Resend's EU region in Ireland. The company is American",
+      "basis": "EU-U.S. Data Privacy Framework and EU standard contractual clauses"
+    },
+    "fejlspor": {
+      "name": "Fejlspor (Mahope, Denmark)",
+      "purpose": "Error reports, so errors can be fixed. Mahope's own service on its own servers. A report can contain a user ID and technical context.",
+      "location": "Hetzner in the EU",
+      "basis": "EU, no third-country basis needed"
+    },
+    "umami": {
+      "name": "Umami (Mahope, Denmark)",
+      "purpose": "Statistics without cookies and without personal data on our own servers. Respects Do Not Track and Global Privacy Control.",
+      "location": "Hetzner in the EU",
+      "basis": "EU, no third-country basis needed"
+    },
+    "discord": {
+      "name": "Discord Inc. (USA)",
+      "purpose": "Internal operations messages about events in the service, without name, email or feedback text.",
+      "location": "USA",
+      "basis": "EU-U.S. Data Privacy Framework and EU standard contractual clauses"
+    },
+    "googleAds": {
+      "name": "Google Ads (USA)",
+      "purpose": "Measures TimeTrack's ads on timetrack.dk and in the app. Unless you accept marketing, the tag sets no cookies and only sends measurements without cookies.",
+      "location": "USA and EU",
+      "basis": "EU-U.S. Data Privacy Framework"
+    },
+    "cloudflare": {
+      "name": "Cloudflare, Inc. (USA)",
+      "purpose": "DNS for timetrack.dk and network protection in front of the statistics server. TimeTrack itself does not go through Cloudflare.",
+      "location": "Global network",
+      "basis": "EU-U.S. Data Privacy Framework"
+    },
+    "revenuecat": {
+      "name": "RevenueCat, Inc. (USA)",
+      "purpose": "Keeps track of subscriptions bought in the app: account ID, purchase history and technical device details, but not name, email or card details. Deleted when you delete your account.",
+      "location": "USA",
+      "basis": "EU standard contractual clauses",
+      "when": "You buy a subscription in the mobile app"
+    },
+    "appStore": {
+      "name": "Apple (App Store)",
+      "purpose": "Payment in the iPhone app. Apple sells the subscription and handles the payment. TimeTrack receives the purchase ID, product and status, never your payment details.",
+      "location": "Ireland, with processing in the USA",
+      "basis": "Your own agreement with Apple (App Store terms)",
+      "when": "You buy a subscription in the iPhone app"
+    },
+    "googlePlay": {
+      "name": "Google (Google Play)",
+      "purpose": "Payment in the Android app. Google sells the subscription and handles the payment. TimeTrack receives the purchase ID, product and status, never your payment details.",
+      "location": "Ireland, with processing in the USA",
+      "basis": "Your own agreement with Google (Google Play terms)",
+      "when": "You buy a subscription in the Android app"
+    },
+    "stripe": {
+      "name": "Stripe Payments Europe, Ltd. (Ireland)",
+      "purpose": "Payment for a lifetime licence to the desktop app. TimeTrack never receives your card number.",
+      "location": "Ireland, with processing in the USA",
+      "basis": "EU-U.S. Data Privacy Framework",
+      "when": "You buy a lifetime licence for the desktop app"
+    },
+    "accounting": {
+      "name": "Billy, Dinero, e-conomic, TimeOps",
+      "purpose": "Accounting, invoicing and import. TimeTrack sends invoice and customer data to the program you choose.",
+      "location": "Denmark and the EU",
+      "basis": "Your own agreement with the accounting program",
+      "when": "You connect your accounting"
+    },
+    "login": {
+      "name": "Google, Apple, GitHub, Discord",
+      "purpose": "Login. TimeTrack only receives your name and email.",
+      "location": "USA",
+      "basis": "Your own agreement with the provider",
+      "when": "You log in with one of them"
+    },
+    "microsoft": {
+      "name": "Microsoft (Entra ID)",
+      "purpose": "Login with Microsoft and SSO.",
+      "location": "EU and USA",
+      "basis": "Your own agreement with Microsoft",
+      "when": "Your company uses login with Microsoft"
+    },
+    "calendar": {
+      "name": "Google Calendar and iCloud Calendar",
+      "purpose": "Calendar sync from the calendars you choose.",
+      "location": "USA and EU",
+      "basis": "Your own agreement with Google or Apple",
+      "when": "You connect your calendar"
+    },
+    "messagebird": {
+      "name": "MessageBird B.V. (Netherlands)",
+      "purpose": "Sends one-time codes by SMS to your phone number.",
+      "location": "Netherlands",
+      "basis": "EU, no third-country basis needed",
+      "when": "You log in with a phone number"
+    },
+    "expo": {
+      "name": "650 Industries, Inc. / Expo (USA)",
+      "purpose": "Push notifications to the mobile app, passed on through Apple or Google.",
+      "location": "USA",
+      "basis": "EU-U.S. Data Privacy Framework",
+      "when": "You turn on notifications in the mobile app"
+    },
+    "ai": {
+      "name": "OpenAI, Anthropic, Ordbogen (OdinCore) or another AI endpoint",
+      "purpose": "AI features such as suggestions and estimates. TimeTrack has no shared AI key turned on.",
+      "location": "Usually USA. Ordbogen: Denmark",
+      "basis": "Your own agreement with the provider",
+      "when": "You add your own key"
+    },
+    "webhooks": {
+      "name": "Slack, Microsoft Teams, Discord (webhooks)",
+      "purpose": "Notifications to your own channels. The addresses are stored encrypted.",
+      "location": "Depends on the provider",
+      "basis": "Your own agreement with the provider",
+      "when": "You create a webhook"
+    }
+  },
+  "trust": {
+    "usProcessors": "Email and internal operations messages go through American companies, and ads are measured with Google. They are all listed below with country and legal basis."
+  },
+  "deletion": {
+    "gdpr": "You can delete your account yourself. If you are alone in your organisation, everything is deleted at once, including invoices and time entries. If you are in a team, what you recorded stays with the team without your name. Download your data first: it cannot be downloaded afterwards.",
+    "backup": "Deleted data disappears from our backups within 30 days.",
+    "bookkeeping": "If you must keep invoices and hours for 5 years under bookkeeping law, download them before you delete the account. TimeTrack does not keep them for you.",
+    "own": "We keep our own records of what you have paid us for 5 years under the Danish Bookkeeping Act. If you bought a lifetime licence for the desktop app, we keep the purchase email on the licence so it keeps working.",
+    "privacy": "We keep your data as long as you have an account. When you delete the account, your data in the database is deleted at once. If you are in a team, what you recorded stays with the team without your name.",
+    "bookkeepingLabel": "Bookkeeping records:",
+    "backupLabel": "Backup:",
+    "aiLogLabel": "AI log:",
+    "aiLog": "90 days. It is then added up to daily figures for AI feature, provider, model, status, number of calls, tokens and response time. The figures cannot be traced to you or your organisation, and the log itself is deleted."
+  },
+  "claims": {
+    "auditFeature": "Log of changes and deletions of time, approvals, absence, members and settings: who, when and what.",
+    "approvals": "Managers approve timesheets and absence. Changes and approvals can be seen in the audit log.",
+    "lovkravLog": "Audit log of changes and deletions"
+  }
+}

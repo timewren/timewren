@@ -17,6 +17,7 @@ import { Button } from "@/components/ui/Button";
 import { useBillingEnabled } from "@/hooks/useBillingEnabled";
 import { signOut } from "@/lib/auth-client";
 import { FREE_MEMBER_LOCKED_MESSAGE } from "@/lib/billing/plan-gate";
+import { checkoutStarted } from "@/lib/billing/timewren-funnel";
 import { planNameForTier, totalPriceForTierSeats } from "@/lib/config";
 import { kr } from "@/lib/marketing/pricing-copy";
 import { trpc } from "@/providers/trpc-provider";
@@ -52,7 +53,8 @@ export function TrialExpiredWall({ subscription }: TrialExpiredWallProps) {
   const { data: myTier } = trpc.foundingTier.getMyTier.useQuery();
 
   const createCheckout = trpc.subscription.createCheckoutSession.useMutation({
-    onSuccess: (data) => {
+    onSuccess: (data, input) => {
+      checkoutStarted(input.planTier, input.billingCycle);
       if (data.url) {
         window.location.href = data.url;
       }

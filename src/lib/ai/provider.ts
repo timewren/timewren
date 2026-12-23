@@ -14,6 +14,14 @@ import { createAnthropic } from "@ai-sdk/anthropic";
 import { createOpenAI } from "@ai-sdk/openai";
 import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
 import { generateText, type LanguageModel, Output } from "ai";
+import {
+  ANTHROPIC_SONNET_MODEL,
+  aiVendor,
+  DEFAULT_ANTHROPIC_MODEL,
+  modelReplacement,
+  VENDOR_BASE_URLS,
+} from "./model-replacements";
+import { DEFAULT_OPENAI_MODEL } from "./openai-models";
 
 export const AI_PROVIDERS = [
   "openai",
@@ -97,8 +105,8 @@ export function toAIContext(input: AIContextInput): AIContext | null {
 
 /** Standardmodel pr. udbyder, når intet er valgt */
 export const DEFAULT_MODELS: Record<AIProviderKind, string> = {
-  openai: "gpt-4o-mini",
-  anthropic: "claude-haiku-4-5",
+  openai: DEFAULT_OPENAI_MODEL,
+  anthropic: DEFAULT_ANTHROPIC_MODEL,
   mistral: "mistral-small-latest",
   "openai-compatible": "qwen3:4b",
 };
@@ -227,6 +235,46 @@ export function createLanguageModel(
   }
 }
 
+function isOpenAILuna(config: AIConfig): boolean {
+  return config.provider === "openai" && DEFAULT_OPENAI_MODEL === config.model;
+}
+
+/** Tænkning er slået til som standard og ville æde de små tokenlofter. */
+function isAnthropicDefault(config: AIConfig): boolean {
+  return (
+    config.provider === "anthropic" && config.model === DEFAULT_ANTHROPIC_MODEL
+  );
+}
+
+function isAnthropicSonnet(config: AIConfig): boolean {
+  return (
+    config.provider === "anthropic" && config.model === ANTHROPIC_SONNET_MODEL
+  );
+}
+
+/**
+ * Sonnet 5.6 tænker altid, og tænkningen tæller med i max_tokens. Anthropics
+ * anbefalede ekstra plads til korte kald ved effort "low".
+ */
+const SONNET_THINKING_HEADROOM = 1024;
+
+/**
+ * Konfigurationen, kaldet faktisk laves med: lukkede modeller erstattes, og
+ * OpenAIs eller Anthropics adresse gemt som "andet endpoint" bruger
+ * udbyderens egen adapter (Anthropics OpenAI-lag afviser temperature og
+ * json_object på nye modeller).
+ */
+export function resolveCallConfig(config: AIConfig): AIConfig {
+  const vendor = aiVendor(config.provider, config.baseUrl);
+  if (!vendor) return config;
+  const model =
+    modelReplacement(config.provider, config.baseUrl, config.model) ??
+    config.model;
+  return config.provider === "openai-compatible"
+    ? { ...config, provider: vendor, model, baseUrl: VENDOR_BASE_URLS[vendor] }
+    : { ...config, model };
+}
+
 async function completeWithAISDK(
   config: AIConfig,
   request: AIChatRequest,
@@ -237,10 +285,30 @@ async function completeWithAISDK(
     model: createLanguageModel(config, options),
     system: request.system,
     messages: request.messages,
-    temperature: request.temperature,
-    maxOutputTokens: request.maxTokens,
+    // Sonnet-leddet er et værn: AI SDK'en udelader selv temperature i dag.
+    temperature:
+      isAnthropicDefault(config) || isAnthropicSonnet(config)
+        ? undefined
+        : request.temperature,
+    maxOutputTokens:
+      isAnthropicSonnet(config) && request.maxTokens !== undefined
+        ? request.maxTokens + SONNET_THINKING_HEADROOM
+        : request.maxTokens,
     abortSignal: AbortSignal.timeout(AI_REQUEST_TIMEOUT_MS),
-    ...(request.json ? { output: Output.json() } : {}),
+    // Anthropic har ingen json-tilstand uden skema; prompten beder om JSON.
+    // Med Output.json() ville SDK'en afvise et svar pakket i ```json.
+    ...(request.json && config.provider !== "anthropic"
+      ? { output: Output.json() }
+      : {}),
+    ...(isOpenAILuna(config)
+      ? { providerOptions: { openai: { reasoningEffort: "none" } } }
+      : {}),
+    ...(isAnthropicDefault(config)
+      ? { providerOptions: { anthropic: { thinking: { type: "disabled" } } } }
+      : {}),
+    ...(isAnthropicSonnet(config)
+      ? { providerOptions: { anthropic: { effort: "low" } } }
+      : {}),
   });
   return {
     text: result.text,
@@ -269,17 +337,28 @@ async function completeWithLegacyOpenAI(
     ...(options.fetch ? { fetch: options.fetch } : {}),
   });
   const started = Date.now();
+  const luna = isOpenAILuna(config);
   const response = await client.chat.completions.create({
     model: config.model,
     messages: [
       ...(request.system
-        ? [{ role: "system" as const, content: request.system }]
+        ? [
+            {
+              role: luna ? ("developer" as const) : ("system" as const),
+              content: request.system,
+            },
+          ]
         : []),
       ...request.messages,
     ],
     ...(request.json ? { response_format: { type: "json_object" } } : {}),
     temperature: request.temperature,
-    max_tokens: request.maxTokens,
+    ...(luna
+      ? {
+          reasoning_effort: "none" as const,
+          max_completion_tokens: request.maxTokens,
+        }
+      : { max_tokens: request.maxTokens }),
   });
   return {
     text: response.choices[0]?.message?.content ?? "",
@@ -299,14 +378,19 @@ export function createAIClient(
   options: { fetch?: typeof fetch; engine?: "ai-sdk" | "openai-legacy" } = {},
 ): AIClient {
   const engine = options.engine ?? aiEngine();
+  const call = resolveCallConfig(config);
   return {
     provider: config.provider,
-    model: config.model,
+    model: call.model,
     source: config.source,
-    complete: (request) =>
-      engine === "openai-legacy" && config.provider !== "anthropic"
-        ? completeWithLegacyOpenAI(config, request, options)
-        : completeWithAISDK(config, request, options),
+    complete: async (request) => {
+      const result =
+        engine === "openai-legacy" && call.provider !== "anthropic"
+          ? await completeWithLegacyOpenAI(call, request, options)
+          : await completeWithAISDK(call, request, options);
+      // Udadtil er det stadig den udbyder, der er gemt i indstillingen
+      return { ...result, provider: config.provider };
+    },
   };
 }
 

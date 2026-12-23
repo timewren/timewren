@@ -11,10 +11,11 @@ import {
   ShieldAlert,
 } from "lucide-react";
 import Link from "next/link";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { InlineSpinner } from "@/components/ui/LoadingScreen";
+import { toIntlLocale } from "@/i18n/format-locale";
 import {
   DETECTOR_IDS,
   DETECTORS,
@@ -23,35 +24,40 @@ import {
 } from "@/lib/stability/detectors";
 import { TIMER_REJECTION_EVENTS } from "@/lib/timer/event-names";
 import { trpc } from "@/providers/trpc-provider";
+import { SyncLatency } from "./SyncLatency";
 
 const RUNBOOK_URL =
   "https://github.com/mahope/timetrack/blob/main/docs/runbooks/timer-fejlsoegning.md";
 
 type Status = "open" | "resolved" | "ignored";
 
-const STATUS_TABS: { id: Status; label: string }[] = [
-  { id: "open", label: "Åbne" },
-  { id: "resolved", label: "Løste" },
-  { id: "ignored", label: "Ignorerede" },
-];
+const STATUS_TABS = [
+  { id: "open", labelKey: "tabs.open" },
+  { id: "resolved", labelKey: "tabs.resolved" },
+  { id: "ignored", labelKey: "tabs.ignored" },
+] as const;
 
 const SEVERITY_META: Record<
   Severity,
-  { label: string; className: string; icon: typeof Info }
+  {
+    labelKey: `severity.${Severity}`;
+    className: string;
+    icon: typeof Info;
+  }
 > = {
   critical: {
-    label: "Kritisk",
+    labelKey: "severity.critical",
     className: "bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400",
     icon: ShieldAlert,
   },
   warning: {
-    label: "Advarsel",
+    labelKey: "severity.warning",
     className:
       "bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400",
     icon: AlertTriangle,
   },
   info: {
-    label: "Info",
+    labelKey: "severity.info",
     className:
       "bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400",
     icon: Info,
@@ -64,43 +70,50 @@ const SEVERITY_ORDER: Record<string, number> = {
   info: 2,
 };
 
-const timeFmt = new Intl.DateTimeFormat("da-DK", {
-  timeZone: "Europe/Copenhagen",
-  day: "2-digit",
-  month: "2-digit",
-  hour: "2-digit",
-  minute: "2-digit",
-  second: "2-digit",
-});
+function useFmt() {
+  const timeFmt = new Intl.DateTimeFormat(toIntlLocale(useLocale()), {
+    timeZone: "Europe/Copenhagen",
+    day: "2-digit",
+    month: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+  });
 
-function fmt(value: Date | string | null | undefined): string {
-  if (!value) return "–";
-  const d = typeof value === "string" ? new Date(value) : value;
-  return Number.isNaN(d.getTime()) ? "–" : timeFmt.format(d);
+  return (value: Date | string | null | undefined): string => {
+    if (!value) return "–";
+    const d = typeof value === "string" ? new Date(value) : value;
+    return Number.isNaN(d.getTime()) ? "–" : timeFmt.format(d);
+  };
 }
 
 function shortId(id: string): string {
   return id.slice(0, 8);
 }
 
-function detectorLabel(id: string): string {
-  return DETECTORS[id as DetectorId]?.label ?? id;
+// Detektorernes egne navne i detectors.ts er danske og bruges også i alarmer.
+function useDetectorLabel() {
+  const t = useTranslations("adminStability.detectors");
+  return (id: string): string => (id in DETECTORS ? t(id as DetectorId) : id);
 }
 
 function SeverityBadge({ severity }: { severity: string }) {
   const meta = SEVERITY_META[severity as Severity] ?? SEVERITY_META.info;
   const Icon = meta.icon;
+  const t = useTranslations("adminStability");
   return (
     <span
       className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium ${meta.className}`}
     >
       <Icon className="h-3 w-3" aria-hidden />
-      {meta.label}
+      {t(meta.labelKey)}
     </span>
   );
 }
 
 function Trail({ findingId }: { findingId: string }) {
+  const t = useTranslations("adminStability.trail");
+  const fmt = useFmt();
   const { data, isLoading, error } = trpc.admin.stability.trail.useQuery({
     findingId,
   });
@@ -108,27 +121,25 @@ function Trail({ findingId }: { findingId: string }) {
   if (error)
     return (
       <p className="text-xs text-red-600">
-        Sporet kunne ikke hentes: {error.message}
+        {t("loadError", { message: error.message })}
       </p>
     );
   if (!data || data.length === 0)
     return (
-      <p className="text-xs text-gray-500 dark:text-gray-400">
-        Ingen timer-hændelser i fundets periode.
-      </p>
+      <p className="text-xs text-gray-500 dark:text-gray-400">{t("empty")}</p>
     );
   return (
     <div className="overflow-x-auto">
       <table className="w-full text-xs">
         <thead>
           <tr className="text-left text-gray-500 dark:text-gray-400">
-            <th className="py-1 pr-3 font-medium">Tid (dansk)</th>
-            <th className="py-1 pr-3 font-medium">Hændelse</th>
-            <th className="py-1 pr-3 font-medium">Kilde</th>
-            <th className="py-1 pr-3 font-medium">Timerstart</th>
-            <th className="py-1 pr-3 font-medium">Kunde</th>
-            <th className="py-1 pr-3 font-medium">Version</th>
-            <th className="py-1 font-medium">Detaljer</th>
+            <th className="py-1 pr-3 font-medium">{t("time")}</th>
+            <th className="py-1 pr-3 font-medium">{t("event")}</th>
+            <th className="py-1 pr-3 font-medium">{t("source")}</th>
+            <th className="py-1 pr-3 font-medium">{t("timerStart")}</th>
+            <th className="py-1 pr-3 font-medium">{t("client")}</th>
+            <th className="py-1 pr-3 font-medium">{t("version")}</th>
+            <th className="py-1 font-medium">{t("details")}</th>
           </tr>
         </thead>
         <tbody className="divide-y divide-gray-100 dark:divide-gray-800">
@@ -171,35 +182,38 @@ function Trail({ findingId }: { findingId: string }) {
   );
 }
 
-const KIND_LABELS: Record<string, string> = {
-  web: "Web (fane)",
-  pwa: "Web (installeret app)",
-  extension: "Browserudvidelse",
-  mobile: "Mobilapp",
-  desktop: "Desktop",
-  api: "API",
-  mcp: "MCP",
-  ukendt: "Ukendt",
-};
+const KIND_LABEL_KEYS = {
+  web: "kinds.web",
+  pwa: "kinds.pwa",
+  extension: "kinds.extension",
+  mobile: "kinds.mobile",
+  desktop: "kinds.desktop",
+  api: "kinds.api",
+  mcp: "kinds.mcp",
+  ukendt: "kinds.ukendt",
+} as const;
 
-const VERSION_STATUS: Record<string, { label: string; className: string }> = {
+const VERSION_STATUS = {
   ok: {
-    label: "OK",
+    labelKey: "versionStatus.ok",
     className:
       "bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400",
   },
   below: {
-    label: "Under minimum",
+    labelKey: "versionStatus.below",
     className: "bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400",
   },
   unknown: {
-    label: "Uden version",
+    labelKey: "versionStatus.unknown",
     className: "bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300",
   },
-};
+} as const;
 
 /** Klienttyper og -versioner der har skrevet de seneste 7 dage. */
 function ClientVersions() {
+  const t = useTranslations("adminStability");
+  const locale = toIntlLocale(useLocale());
+  const fmt = useFmt();
   const { data, isLoading, error } =
     trpc.admin.stability.clientVersions.useQuery(undefined, {
       refetchInterval: 5 * 60_000,
@@ -215,15 +229,17 @@ function ClientVersions() {
           id="client-versions-heading"
           className="text-sm font-semibold text-gray-900 dark:text-white"
         >
-          Klientversioner (7 dage)
+          {t("versions.heading")}
         </h2>
         <p className="text-xs text-gray-500 dark:text-gray-400">
-          Minimum:{" "}
-          {minimums.length === 0
-            ? "ingen (MIN_CLIENT_VERSIONS er tom)"
-            : minimums.map(([k, v]) => `${k} ${v}`).join(", ")}
+          {t("versions.minimum", {
+            value:
+              minimums.length === 0
+                ? t("versions.noMinimum")
+                : minimums.map(([k, v]) => `${k} ${v}`).join(", "),
+          })}
           {minimums.length > 0 && data && !data.enforced
-            ? " · kun observation"
+            ? ` ${t("versions.observeOnly")}`
             : ""}
         </p>
       </div>
@@ -233,52 +249,70 @@ function ClientVersions() {
         </div>
       ) : error ? (
         <p className="py-3 text-sm text-red-600">
-          Versioner kunne ikke hentes: {error.message}
+          {t("versions.loadError", { message: error.message })}
         </p>
       ) : !data || data.rows.length === 0 ? (
         <p className="py-3 text-sm text-gray-500 dark:text-gray-400">
-          Ingen timer-skrivninger de seneste 7 dage.
+          {t("versions.empty")}
         </p>
       ) : (
         <div className="mt-2 overflow-x-auto">
           <table className="w-full text-xs">
             <thead>
               <tr className="text-left text-gray-500 dark:text-gray-400">
-                <th className="py-1 pr-3 font-medium">Klient</th>
-                <th className="py-1 pr-3 font-medium">Version</th>
-                <th className="py-1 pr-3 font-medium">Status</th>
-                <th className="py-1 pr-3 text-right font-medium">Hændelser</th>
-                <th className="py-1 pr-3 text-right font-medium">Afvist</th>
-                <th className="py-1 pr-3 text-right font-medium">Brugere</th>
-                <th className="py-1 font-medium">Sidst set</th>
+                <th className="py-1 pr-3 font-medium">
+                  {t("versions.client")}
+                </th>
+                <th className="py-1 pr-3 font-medium">
+                  {t("versions.version")}
+                </th>
+                <th className="py-1 pr-3 font-medium">
+                  {t("versions.status")}
+                </th>
+                <th className="py-1 pr-3 text-right font-medium">
+                  {t("versions.events")}
+                </th>
+                <th className="py-1 pr-3 text-right font-medium">
+                  {t("versions.rejected")}
+                </th>
+                <th className="py-1 pr-3 text-right font-medium">
+                  {t("versions.users")}
+                </th>
+                <th className="py-1 font-medium">{t("versions.lastSeen")}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100 dark:divide-gray-800">
               {data.rows.map((r) => {
-                const st = VERSION_STATUS[r.status] ?? VERSION_STATUS.unknown;
+                const st =
+                  VERSION_STATUS[r.status as keyof typeof VERSION_STATUS] ??
+                  VERSION_STATUS.unknown;
                 return (
                   <tr key={`${r.kind}|${r.version ?? ""}`}>
                     <td className="py-1 pr-3 text-gray-800 dark:text-gray-200">
-                      {KIND_LABELS[r.kind] ?? r.kind}
+                      {r.kind in KIND_LABEL_KEYS
+                        ? t(
+                            KIND_LABEL_KEYS[
+                              r.kind as keyof typeof KIND_LABEL_KEYS
+                            ],
+                          )
+                        : r.kind}
                     </td>
                     <td className="py-1 pr-3 font-mono text-gray-700 dark:text-gray-300">
                       {r.version ??
-                        (r.kind === "extension"
-                          ? "≤ 2.5.1 (uden header)"
-                          : "–")}
+                        (r.kind === "extension" ? t("versions.noHeader") : "–")}
                     </td>
                     <td className="py-1 pr-3">
                       <span
                         className={`inline-flex rounded-full px-2 py-0.5 text-xs font-medium ${st.className}`}
                       >
-                        {st.label}
+                        {t(st.labelKey)}
                       </span>
                     </td>
                     <td className="py-1 pr-3 text-right tabular-nums text-gray-700 dark:text-gray-300">
-                      {r.writes.toLocaleString("da-DK")}
+                      {r.writes.toLocaleString(locale)}
                     </td>
                     <td className="py-1 pr-3 text-right tabular-nums text-gray-700 dark:text-gray-300">
-                      {r.rejected.toLocaleString("da-DK")}
+                      {r.rejected.toLocaleString(locale)}
                     </td>
                     <td className="py-1 pr-3 text-right tabular-nums text-gray-700 dark:text-gray-300">
                       {r.users}
@@ -292,9 +326,7 @@ function ClientVersions() {
             </tbody>
           </table>
           <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">
-            Brugere er det højeste antal på én browser/enhedstype, ikke en
-            distinkt sum. Hæv først minimummet, når ingen aktive brugere står
-            under det — se runbooken (afsnit j).
+            {t("versions.note")}
           </p>
         </div>
       )}
@@ -303,7 +335,10 @@ function ClientVersions() {
 }
 
 export default function StabilityPage() {
-  const t = useTranslations("adminShell");
+  const t = useTranslations("adminStability");
+  const tShell = useTranslations("adminShell");
+  const fmt = useFmt();
+  const detectorLabel = useDetectorLabel();
   const [status, setStatus] = useState<Status>("open");
   const [expanded, setExpanded] = useState<string | null>(null);
   const utils = trpc.useUtils();
@@ -323,19 +358,19 @@ export default function StabilityPage() {
   );
 
   const invalidate = () => {
-    utils.admin.stability.list.invalidate();
-    utils.admin.stability.counters.invalidate();
+    void utils.admin.stability.list.invalidate();
+    void utils.admin.stability.counters.invalidate();
   };
   const resolve = trpc.admin.stability.resolve.useMutation({
     onSuccess: () => {
-      toast.success("Markeret som løst");
+      toast.success(t("findings.resolvedToast"));
       invalidate();
     },
     onError: (e) => toast.error(e.message),
   });
   const ignore = trpc.admin.stability.ignore.useMutation({
     onSuccess: () => {
-      toast.success("Fundet ignoreres fremover");
+      toast.success(t("findings.ignoredToast"));
       invalidate();
     },
     onError: (e) => toast.error(e.message),
@@ -354,20 +389,21 @@ export default function StabilityPage() {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="text-xl font-semibold text-gray-900 dark:text-white">
-            Stabilitet
+            {t("title")}
           </h1>
           <p className="mt-1 max-w-2xl text-sm text-gray-500 dark:text-gray-400">
-            Stabilitetsvagten kører hvert 15. minut og leder efter timer- og
-            datafejl, før kunderne melder dem. Advarsler og kritiske fund sendes
-            til Discord og Sentry.{" "}
-            <a
-              href={RUNBOOK_URL}
-              target="_blank"
-              rel="noreferrer"
-              className="text-brand-600 hover:underline dark:text-brand-400"
-            >
-              Runbook
-            </a>
+            {t.rich("intro", {
+              runbook: (chunks) => (
+                <a
+                  href={RUNBOOK_URL}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="text-brand-600 hover:underline dark:text-brand-400"
+                >
+                  {chunks}
+                </a>
+              ),
+            })}
           </p>
         </div>
         <button
@@ -376,14 +412,14 @@ export default function StabilityPage() {
           className="inline-flex min-h-9 items-center gap-2 rounded-md border border-gray-200 bg-white px-3 text-sm text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200 dark:hover:bg-gray-800"
         >
           <RefreshCw className="h-4 w-4" aria-hidden />
-          Opdatér
+          {t("refresh")}
         </button>
       </div>
 
       {/* Tællere pr. detektor */}
       <section aria-labelledby="counters-heading">
         <h2 id="counters-heading" className="sr-only">
-          Fund pr. detektor
+          {t("countersHeading")}
         </h2>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
           {DETECTOR_IDS.map((id) => {
@@ -395,13 +431,16 @@ export default function StabilityPage() {
                 className={`rounded-lg border p-3 ${open > 0 ? "border-amber-300 bg-amber-50 dark:border-amber-800 dark:bg-amber-950/30" : "border-gray-200 bg-white dark:border-gray-800 dark:bg-gray-900"}`}
               >
                 <p className="text-xs font-medium text-gray-600 dark:text-gray-300">
-                  {DETECTORS[id].label}
+                  {detectorLabel(id)}
                 </p>
                 <p className="mt-1 text-xs tabular-nums text-gray-500 dark:text-gray-400">
                   <span className="text-base font-semibold text-gray-900 dark:text-white">
                     {open}
                   </span>{" "}
-                  åbne · {c?.last24h ?? 0} nye/24 t · {c?.last7d ?? 0}/7 d
+                  {t("counter", {
+                    last24h: String(c?.last24h ?? 0),
+                    last7d: String(c?.last7d ?? 0),
+                  })}
                 </p>
               </div>
             );
@@ -411,23 +450,25 @@ export default function StabilityPage() {
 
       <ClientVersions />
 
+      <SyncLatency />
+
       {/* Fundliste */}
       <section className="rounded-lg border border-gray-200 bg-white dark:border-gray-800 dark:bg-gray-900">
         <div
           role="tablist"
-          aria-label="Status"
+          aria-label={t("tabsLabel")}
           className="flex gap-1 border-b border-gray-200 px-3 pt-2 dark:border-gray-800"
         >
-          {STATUS_TABS.map((t) => (
+          {STATUS_TABS.map((tab) => (
             <button
-              key={t.id}
+              key={tab.id}
               type="button"
               role="tab"
-              aria-selected={status === t.id}
-              onClick={() => setStatus(t.id)}
-              className={`min-h-9 border-b-2 px-3 text-sm font-medium ${status === t.id ? "border-brand-600 dark:border-brand-400 text-brand-700 dark:text-brand-400" : "border-transparent text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-gray-200"}`}
+              aria-selected={status === tab.id}
+              onClick={() => setStatus(tab.id)}
+              className={`min-h-9 border-b-2 px-3 text-sm font-medium ${status === tab.id ? "border-brand-600 dark:border-brand-400 text-brand-700 dark:text-brand-400" : "border-transparent text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-gray-200"}`}
             >
-              {t.label}
+              {t(tab.labelKey)}
             </button>
           ))}
         </div>
@@ -438,14 +479,12 @@ export default function StabilityPage() {
           </div>
         ) : list.error ? (
           <p className="p-6 text-sm text-red-600">
-            Fund kunne ikke hentes: {list.error.message}
+            {t("findings.loadError", { message: list.error.message })}
           </p>
         ) : rows.length === 0 ? (
           <div className="flex items-center gap-2 p-6 text-sm text-gray-500 dark:text-gray-400">
             <CheckCircle2 className="h-4 w-4 text-green-600" aria-hidden />
-            {status === "open"
-              ? "Ingen åbne fund. Alt ser stabilt ud."
-              : "Ingen fund her."}
+            {status === "open" ? t("findings.noneOpen") : t("findings.none")}
           </div>
         ) : (
           <ul className="divide-y divide-gray-100 dark:divide-gray-800">
@@ -484,10 +523,18 @@ export default function StabilityPage() {
                           {f.title}
                         </span>
                         <span className="mt-1 block text-xs tabular-nums text-gray-500 dark:text-gray-400">
-                          {f.count}× · først {fmt(f.firstSeen)} · sidst{" "}
-                          {fmt(f.lastSeen)}
+                          {t("findings.seen", {
+                            count: String(f.count),
+                            first: fmt(f.firstSeen),
+                            last: fmt(f.lastSeen),
+                          })}
                           {f.resolvedAt
-                            ? ` · løst ${fmt(f.resolvedAt)}${f.resolvedBy === "auto" ? " (automatisk)" : ""}`
+                            ? ` ${t(
+                                f.resolvedBy === "auto"
+                                  ? "findings.resolvedAuto"
+                                  : "findings.resolved",
+                                { date: fmt(f.resolvedAt) },
+                              )}`
                             : ""}
                         </span>
                       </span>
@@ -501,7 +548,7 @@ export default function StabilityPage() {
                           className="font-mono text-brand-600 hover:underline dark:text-brand-400"
                           title={f.userId}
                         >
-                          {t("stabilityUser", { id: shortId(f.userId) })}
+                          {tShell("stabilityUser", { id: shortId(f.userId) })}
                         </Link>
                         {f.organizationName ? ` · ${f.organizationName}` : ""}
                       </span>
@@ -515,7 +562,7 @@ export default function StabilityPage() {
                           className="inline-flex min-h-9 items-center gap-1 rounded-md bg-green-600 px-3 text-xs font-medium text-white hover:bg-green-700 disabled:opacity-50"
                         >
                           <CheckCircle2 className="h-3.5 w-3.5" aria-hidden />
-                          Markér løst
+                          {t("findings.resolve")}
                         </button>
                         {status === "open" && (
                           <button
@@ -525,7 +572,7 @@ export default function StabilityPage() {
                             className="inline-flex min-h-9 items-center gap-1 rounded-md border border-gray-200 px-3 text-xs font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50 dark:border-gray-700 dark:text-gray-200 dark:hover:bg-gray-800"
                           >
                             <EyeOff className="h-3.5 w-3.5" aria-hidden />
-                            Ignorér
+                            {t("findings.ignore")}
                           </button>
                         )}
                       </div>
@@ -540,7 +587,7 @@ export default function StabilityPage() {
                             href={`/admin/users/${f.userId}?tab=timerlog`}
                             className="text-brand-600 hover:underline dark:text-brand-400"
                           >
-                            Brugerens timerlog
+                            {t("findings.timerLog")}
                           </Link>
                         )}
                         <a
@@ -549,7 +596,7 @@ export default function StabilityPage() {
                           rel="noreferrer"
                           className="text-brand-600 hover:underline dark:text-brand-400"
                         >
-                          Runbook for {f.detector}
+                          {t("findings.runbookFor", { detector: f.detector })}
                         </a>
                         <span className="font-mono text-gray-400">
                           {f.fingerprint}
@@ -557,12 +604,12 @@ export default function StabilityPage() {
                       </div>
                       {f.resolutionNote && (
                         <p className="text-xs text-gray-600 dark:text-gray-300">
-                          Note: {f.resolutionNote}
+                          {t("findings.note", { note: f.resolutionNote })}
                         </p>
                       )}
                       <details>
                         <summary className="cursor-pointer text-xs text-gray-500 dark:text-gray-400">
-                          Eksempler (JSON)
+                          {t("findings.samples")}
                         </summary>
                         <pre className="mt-2 max-h-64 overflow-auto rounded bg-gray-50 p-2 text-xs text-gray-700 dark:bg-gray-950 dark:text-gray-300">
                           {JSON.stringify(f.sample, null, 2)}

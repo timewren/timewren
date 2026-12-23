@@ -12,6 +12,7 @@ export const metadata: Metadata = {
     "Gratis freelance budgetplanlægger. Beregn indkomst, udgifter, overskud og skat. Få overblik over din freelance-økonomi med det samme.",
   alternates: { canonical: "/freelance-budget" },
   openGraph: {
+    images: ["/opengraph-image"],
     title: "Freelance budget: gratis budgetplanlægger | TimeTrack",
     description:
       "Beregn indkomst, udgifter, overskud og skat som freelancer. Gratis og uden login.",

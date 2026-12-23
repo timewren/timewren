@@ -9,6 +9,7 @@ export const metadata: Metadata = {
     "Timeregistrering til freelanceudviklere: ét-kliks timer, tid pr. kunde/projekt, klippekort til support-aftaler og faktura direkte fra timerne. Gratis at starte.",
   alternates: { canonical: "/timeregistrering-udvikler" },
   openGraph: {
+    images: ["/opengraph-image"],
     title: "Timeregistrering for udviklere: fang support og småfixes",
     description:
       "Timeregistrering til freelanceudviklere: ét-kliks timer, tid pr. kunde/projekt, klippekort til support-aftaler og faktura direkte fra timerne. Gratis at starte.",

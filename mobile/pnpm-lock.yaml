@@ -30,6 +30,9 @@ overrides:
   ws@8: ^8.23.0
 
 patchedDependencies:
+  '@expo/cli@54.0.27':
+    hash: 840f5a587ab990d321788b180bae6c9204292b5ae678cc1d6b0ff2ee628d093f
+    path: patches/@expo__cli@54.0.27.patch
   eslint-plugin-i18n-json@4.0.1:
     hash: e343f02263a07db281df27e050394297ec3cfc684164ca0256039b47557b0d80
     path: patches/eslint-plugin-i18n-json@4.0.1.patch
@@ -9059,7 +9062,7 @@ snapshots:
 
   '@expo-google-fonts/inter@0.4.2': {}
 
-  '@expo/cli@54.0.27(@typescript/typescript6@6.0.2)(expo-router@6.0.24)(expo@54.0.37)(react-native@0.81.5(@babel/core@7.29.7)(@types/react@19.1.17)(react@19.1.0))':
+  '@expo/cli@54.0.27(patch_hash=840f5a587ab990d321788b180bae6c9204292b5ae678cc1d6b0ff2ee628d093f)(@typescript/typescript6@6.0.2)(expo-router@6.0.24)(expo@54.0.37)(react-native@0.81.5(@babel/core@7.29.7)(@types/react@19.1.17)(react@19.1.0))':
     dependencies:
       '@0no-co/graphql.web': 1.3.2
       '@expo/code-signing-certificates': 0.0.6
@@ -12833,7 +12836,7 @@ snapshots:
   expo@54.0.37(@babel/core@7.29.7)(@expo/metro-runtime@6.1.2)(@typescript/typescript6@6.0.2)(expo-router@6.0.24)(react-native@0.81.5(@babel/core@7.29.7)(@types/react@19.1.17)(react@19.1.0))(react@19.1.0):
     dependencies:
       '@babel/runtime': 7.29.7
-      '@expo/cli': 54.0.27(@typescript/typescript6@6.0.2)(expo-router@6.0.24)(expo@54.0.37)(react-native@0.81.5(@babel/core@7.29.7)(@types/react@19.1.17)(react@19.1.0))
+      '@expo/cli': 54.0.27(patch_hash=840f5a587ab990d321788b180bae6c9204292b5ae678cc1d6b0ff2ee628d093f)(@typescript/typescript6@6.0.2)(expo-router@6.0.24)(expo@54.0.37)(react-native@0.81.5(@babel/core@7.29.7)(@types/react@19.1.17)(react@19.1.0))
       '@expo/config': 12.0.14
       '@expo/config-plugins': 54.0.5
       '@expo/devtools': 0.1.8(react-native@0.81.5(@babel/core@7.29.7)(@types/react@19.1.17)(react@19.1.0))(react@19.1.0)

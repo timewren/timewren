@@ -18,7 +18,6 @@ import {
 import { z } from "zod";
 import { st, tr } from "@/i18n/server-text";
 import { containsPattern } from "@/lib/api/list-query";
-import { assertCanAddActiveClient } from "@/lib/billing/plan-limits";
 import { normalizeClientDomains } from "@/lib/clients/domains";
 import {
   clientPortalAccess,
@@ -42,6 +41,7 @@ import { eInvoiceClientFields } from "@/lib/einvoice/client-fields";
 import { isValidGln, parsePeppolId } from "@/lib/einvoice/identifiers";
 import { VAT_TREATMENTS } from "@/lib/einvoice/model";
 import { sendFirstClientEmail } from "@/lib/email/engagement";
+import { addActiveClient } from "@/lib/imports/client-capacity";
 import {
   revenueFilter,
   unbilledTimeEntryFilter,
@@ -707,13 +707,6 @@ export const clientsRouter = router({
     .mutation(async ({ ctx, input }) => {
       const userId = ctx.session.user.id;
 
-      // Gratis-tier: max 3 aktive kunder.
-      await assertCanAddActiveClient(ctx.db, {
-        planTier: ctx.planTier,
-        orgId: ctx.orgId,
-        userId,
-      });
-
       // Check if this is the user's first client (before creating)
       const existingClients = await ctx.db.query.clients.findMany({
         where: ctx.orgId
@@ -725,37 +718,43 @@ export const clientsRouter = router({
       // Uden land: Danmark for en dansk organisation (som før), ellers tomt (fund 19).
       const defaultCountry = await defaultClientCountryFor(ctx.db, ctx.orgId);
 
-      const [newClient] = await ctx.db
-        .insert(clients)
-        .values({
-          userId,
-          organizationId: ctx.orgId,
-          name: input.name,
-          email: input.email || null,
-          phone: input.phone || null,
-          company: input.company || null,
-          address: input.address || null,
-          city: input.city || null,
-          postalCode: input.postalCode || null,
-          country: input.country || defaultCountry,
-          cvrNumber: input.cvrNumber || null,
-          ...eInvoiceClientFields(input),
-          notes: input.notes || null,
-          defaultHourlyRate: input.defaultHourlyRate || null,
-          paymentTermsDays: input.paymentTermsDays ?? null,
-          color: input.color ?? null,
-          roundingEnabled: input.roundingEnabled,
-          roundingMinutes: input.roundingMinutes,
-          roundingMethod: input.roundingMethod,
-          roundInvoiceHours: input.roundInvoiceHours ?? false,
-          hidePrepaidValue: input.hidePrepaidValue ?? null,
-          defaultBillable: input.defaultBillable ?? true,
-          approvalWorkflow: input.approvalWorkflow ?? null,
-          domains: normalizeClientDomains(input.domains ?? []).domains,
-          isActive: true,
-          isArchived: false,
-        })
-        .returning();
+      // Gratis-tier: max 3 aktive kunder.
+      const [newClient] = await addActiveClient(
+        ctx.db,
+        { planTier: ctx.planTier, orgId: ctx.orgId, userId },
+        (db) =>
+          db
+            .insert(clients)
+            .values({
+              userId,
+              organizationId: ctx.orgId,
+              name: input.name,
+              email: input.email || null,
+              phone: input.phone || null,
+              company: input.company || null,
+              address: input.address || null,
+              city: input.city || null,
+              postalCode: input.postalCode || null,
+              country: input.country || defaultCountry,
+              cvrNumber: input.cvrNumber || null,
+              ...eInvoiceClientFields(input),
+              notes: input.notes || null,
+              defaultHourlyRate: input.defaultHourlyRate || null,
+              paymentTermsDays: input.paymentTermsDays ?? null,
+              color: input.color ?? null,
+              roundingEnabled: input.roundingEnabled,
+              roundingMinutes: input.roundingMinutes,
+              roundingMethod: input.roundingMethod,
+              roundInvoiceHours: input.roundInvoiceHours ?? false,
+              hidePrepaidValue: input.hidePrepaidValue ?? null,
+              defaultBillable: input.defaultBillable ?? true,
+              approvalWorkflow: input.approvalWorkflow ?? null,
+              domains: normalizeClientDomains(input.domains ?? []).domains,
+              isActive: true,
+              isArchived: false,
+            })
+            .returning(),
+      );
 
       // Log activity
       await logActivity(
@@ -1374,23 +1373,26 @@ export const clientsRouter = router({
         throw Errors.clientNotFound();
       }
 
+      const restore = async (db: typeof ctx.db) => {
+        await db
+          .update(clients)
+          .set({
+            isArchived: false,
+            isActive: true,
+            updatedAt: new Date(),
+          })
+          .where(and(eq(clients.id, input.id), ownershipFilter));
+      };
       // Gratis-tier: en genoprettet kunde tæller som aktiv igen.
       if (existingClient.isArchived) {
-        await assertCanAddActiveClient(ctx.db, {
-          planTier: ctx.planTier,
-          orgId: ctx.orgId,
-          userId,
-        });
+        await addActiveClient(
+          ctx.db,
+          { planTier: ctx.planTier, orgId: ctx.orgId, userId },
+          restore,
+        );
+      } else {
+        await restore(ctx.db);
       }
-
-      await ctx.db
-        .update(clients)
-        .set({
-          isArchived: false,
-          isActive: true,
-          updatedAt: new Date(),
-        })
-        .where(and(eq(clients.id, input.id), ownershipFilter));
 
       // Log activity
       await logActivity(

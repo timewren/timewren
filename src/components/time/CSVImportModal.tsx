@@ -90,13 +90,17 @@ export function CSVImportModal({
     [entries],
   );
 
+  const latestReader = useRef<FileReader>(null);
   const handleFileUpload = useCallback(
     (event: React.ChangeEvent<HTMLInputElement>) => {
       const file = event.target.files?.[0];
       if (!file) return;
 
       const reader = new FileReader();
+      latestReader.current = reader;
       reader.onload = (e) => {
+        // Another file was chosen, or the modal closed, while this one was read
+        if (latestReader.current !== reader) return;
         const content = e.target?.result as string;
         const { headers: parsedHeaders, rows: parsedRows } = parseCSV(content);
 
@@ -173,6 +177,7 @@ export function CSVImportModal({
   }, [validEntries, defaultProjectId, skipDuplicates, bulkImportMutation]);
 
   const handleClose = useCallback(() => {
+    latestReader.current = null;
     setStep("upload");
     setHeaders([]);
     setRows([]);

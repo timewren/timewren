@@ -57,7 +57,8 @@
     "createdActivities": "Created {count, plural, one {# new activity type} other {# new activity types}}: {list}",
     "willCreateActivities": "Will create {count, plural, one {# new activity type} other {# new activity types}}: {list}",
     "warning": "Warning: {message}",
-    "hoursPerProject": "Hours per project"
+    "hoursPerProject": "Hours per project",
+    "partial": "The import stopped along the way. {count, plural, one {# entry was} other {# entries were}} imported. Run the test again to continue. What has already been imported is skipped."
   },
   "login": {
     "verified": "{domain} has been verified",

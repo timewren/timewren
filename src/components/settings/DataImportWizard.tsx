@@ -11,8 +11,15 @@ import {
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
+import {
+  ImportCapacityPanel,
+  isPlanLimitError,
+  OmittedClients,
+} from "@/components/import/ImportCapacity";
+import { useImportCheck } from "@/components/import/useImportCheck";
 import { InlineSpinner } from "@/components/ui/LoadingScreen";
 import { Modal } from "@/components/ui/Modal";
+import type { ImportClient } from "@/lib/imports/client-groups";
 import { parseCSV } from "@/lib/utils/csv-import";
 import { trpc } from "@/providers/trpc-provider";
 
@@ -141,6 +148,7 @@ export function DataImportWizard({
   onClose,
 }: DataImportWizardProps) {
   const t = useTranslations("settingsData.wizard");
+  const tPage = useTranslations("importer.page");
   const fieldLabel = useCallback(
     (field: string) =>
       FIELD_KEYS.includes(field) ? t(`fields.${field}`) : field,
@@ -159,11 +167,16 @@ export function DataImportWizard({
     imported: number;
     skipped: number;
     errors: string[];
+    omittedClients?: ImportClient[];
   } | null>(null);
+  const importCheck = useImportCheck();
+  const { preview, choice, isChecking, reset } = importCheck;
+  const needsCheck = dataType === "clients" && importCheck.needsCheck;
 
   const utils = trpc.useUtils();
 
   const clientsMutation = trpc.dataExport.bulkImportClients.useMutation();
+  const previewMutation = trpc.dataExport.previewBulkClients.useMutation();
   const projectsMutation = trpc.dataExport.bulkImportProjects.useMutation();
   const tasksMutation = trpc.dataExport.bulkImportTasks.useMutation();
   const invoicesMutation = trpc.dataExport.bulkImportInvoices.useMutation();
@@ -172,8 +185,12 @@ export function DataImportWizard({
 
   // Parse file on mount
   useEffect(() => {
+    let replaced = false;
     const readFile = async () => {
       const text = await file.text();
+      if (replaced) return;
+      // The rows are read anew: a check of the earlier ones no longer holds
+      reset();
 
       if (file.name.endsWith(".json")) {
         try {
@@ -218,7 +235,10 @@ export function DataImportWizard({
     };
 
     readFile();
-  }, [file, dataType, onClose, t]);
+    return () => {
+      replaced = true;
+    };
+  }, [file, dataType, onClose, t, reset]);
 
   // Parse and validate rows for CSV
   const validatedRows = useMemo(() => {
@@ -266,33 +286,41 @@ export function DataImportWizard({
   const validCount = validatedRows.filter((r) => r.isValid).length;
   const invalidCount = validatedRows.filter((r) => !r.isValid).length;
 
-  const handleImport = useCallback(async () => {
-    setStep("importing");
-
+  const handleImport = async () => {
     const validEntries = validatedRows
       .filter((r) => r.isValid)
       .map((r) => r.data);
+    const clientEntries = () =>
+      validEntries.map((e) => ({
+        name: e.name || "",
+        email: e.email,
+        phone: e.phone,
+        company: e.company,
+        address: e.address,
+        city: e.city,
+        postalCode: e.postalCode,
+        country: e.country,
+        cvrNumber: e.cvrNumber,
+        notes: e.notes,
+        defaultHourlyRate: e.defaultHourlyRate,
+      }));
 
     try {
-      let result: { imported: number; skipped: number; errors: string[] };
+      const goOn = await importCheck.prepare(
+        async () => clientEntries(),
+        (entries) => previewMutation.mutateAsync({ entries, skipDuplicates }),
+        needsCheck,
+      );
+      if (!goOn) return;
+      setStep("importing");
+      let result: NonNullable<typeof importResult>;
 
       switch (dataType) {
         case "clients":
           result = await clientsMutation.mutateAsync({
-            entries: validEntries.map((e) => ({
-              name: e.name || "",
-              email: e.email,
-              phone: e.phone,
-              company: e.company,
-              address: e.address,
-              city: e.city,
-              postalCode: e.postalCode,
-              country: e.country,
-              cvrNumber: e.cvrNumber,
-              notes: e.notes,
-              defaultHourlyRate: e.defaultHourlyRate,
-            })),
+            entries: clientEntries(),
             skipDuplicates,
+            newClients: choice?.newClients,
           });
           break;
 
@@ -366,21 +394,12 @@ export function DataImportWizard({
       // Invalidate relevant queries
       void utils.invalidate();
     } catch (err) {
+      // The room changed since the check: check the file again
+      if (isPlanLimitError(err)) importCheck.roomChanged();
       toast.error(t("importFailed", { message: (err as Error).message }));
       setStep("preview");
     }
-  }, [
-    validatedRows,
-    dataType,
-    skipDuplicates,
-    clientsMutation,
-    projectsMutation,
-    tasksMutation,
-    invoicesMutation,
-    prepaidMutation,
-    utils,
-    t,
-  ]);
+  };
 
   const typeLabel =
     dataType === "prepaidPackages"
@@ -487,12 +506,13 @@ export function DataImportWizard({
                       <select
                         id={`mapping-${field}`}
                         value={columnMapping[field] || ""}
-                        onChange={(e) =>
+                        onChange={(e) => {
                           setColumnMapping((prev) => ({
                             ...prev,
                             [field]: e.target.value,
-                          }))
-                        }
+                          }));
+                          reset();
+                        }}
                         className="flex-1 rounded border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-900 dark:text-white px-2 py-1 text-xs"
                       >
                         <option value="">{t("choose")}</option>
@@ -514,7 +534,10 @@ export function DataImportWizard({
                 <input
                   type="checkbox"
                   checked={skipDuplicates}
-                  onChange={(e) => setSkipDuplicates(e.target.checked)}
+                  onChange={(e) => {
+                    setSkipDuplicates(e.target.checked);
+                    reset();
+                  }}
                   className="rounded border-gray-300 dark:border-gray-600"
                 />
                 {t("skipDuplicates")}
@@ -587,8 +610,17 @@ export function DataImportWizard({
               )}
             </div>
 
+            {preview && choice && (
+              <ImportCapacityPanel
+                preview={preview}
+                choice={choice}
+                onToggle={importCheck.toggle}
+                headingRef={importCheck.headingRef}
+              />
+            )}
+
             {/* Actions */}
-            <div className="flex justify-end gap-3 pt-2">
+            <div className="flex flex-wrap justify-end gap-3 pt-2">
               <button
                 type="button"
                 onClick={onClose}
@@ -599,11 +631,19 @@ export function DataImportWizard({
               <button
                 type="button"
                 onClick={handleImport}
-                disabled={validCount === 0}
+                disabled={
+                  validCount === 0 || isChecking || choice?.canImport === false
+                }
                 className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-tt-paa-gran bg-tt-gran rounded-lg hover:bg-tt-gran-moerk disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 <Upload className="h-4 w-4" />
-                {t("importRows", { count: validCount })}
+                {isChecking
+                  ? tPage("checking")
+                  : needsCheck
+                    ? tPage("check")
+                    : preview
+                      ? tPage("importNow")
+                      : t("importRows", { count: validCount })}
               </button>
             </div>
           </>
@@ -655,6 +695,8 @@ export function DataImportWizard({
                 </p>
               </div>
             </div>
+
+            <OmittedClients clients={importResult.omittedClients} />
 
             {importResult.errors.length > 0 && (
               <div className="max-h-32 overflow-auto rounded-lg bg-red-50 dark:bg-red-900/20 p-3">

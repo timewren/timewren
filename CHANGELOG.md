@@ -12,14 +12,19 @@ Groups: `Breaking` (needs a `Migration` group in the same release), `Added`, `Ch
 
 ### Added
 
+- When a plan limit stops something, the error now carries a link to the subscription page: `upgradeUrl` in the desktop import report, desktop sync, the REST API (`error.details.upgradeUrl`) and tRPC errors, and in the text from the MCP server.
+- Cloud: On the Free plan, every import in the web app now shows how many new clients the file has and how many there is room for, before anything is imported. When they do not all fit, you choose which clients to include, and the result lists the ones left out with the number of projects, time entries, tasks and prepaid packages that belonged to them. Clients you already have do not count as new, and their time can always be imported.
 - Credit notes can be exported to Billy, Dinero and e-conomic, where they become credit notes. Billy and Dinero link them to the original invoice; e-conomic has no field for it, so the original's number is written on the credit note. A linked credit note is booked in the same place as its invoice, also when the client's country or the settings have changed since. On an ordinary 25 % invoice, a line that cannot be matched with the invoice, or whose product or account can no longer be used, gets the one in the settings. A note after the export says when the invoice's place was used instead of the one chosen, or when a line could not follow the invoice.
 - Invoices with reverse charge, export, 0 % or another VAT rate than 25 %, and invoices from sellers without VAT registration, can be exported to Billy, Dinero and e-conomic. Where each kind of sale is booked is chosen once under Settings → Integrations, and found by itself when only one place is right ([docs/integrations/accounting-vat.md](docs/integrations/accounting-vat.md)). Migration 0192 adds two nullable columns.
 - Billy and Dinero: a sale without VAT to an EU business is not exported when the contact there has another VAT number than the client. The number is never overwritten, and nothing is created.
 - The export asks whether a sale to another country is services or goods when the invoice does not show it.
-- When a plan limit stops something, the error now carries a link to the subscription page: `upgradeUrl` in the desktop import report, desktop sync, the REST API (`error.details.upgradeUrl`) and tRPC errors, and in the text from the MCP server.
 
 ### Changed
 
+- Every invoice exported to Billy, Dinero or e-conomic is read back and compared with the PDF before it is booked or sent. If net, VAT, total or currency differs, the draft is deleted there and the message says what differs. A rounding difference on an ordinary 25 % invoice does not stop the export: 0.01 in Billy and e-conomic, and half an øre per line in Dinero, which rounds the VAT of every line. A note shows both amounts, and the invoice still becomes paid when the customer has paid the amount on it.
+- Errors from Billy, Dinero and e-conomic say what to do when the accounting year is missing, the client's VAT number is refused or there are too many requests. Other errors show the provider's own reason instead of only "Validation failed", and never the whole answer.
+- When an exported draft could not be booked, the message says that it is a draft in the accounting system and must be booked there. Exporting it again says the same.
+- The stability watch now warns, with a daily reminder, when a scheduled job has not run at all, for example because the cron sidecar runs an old image. The warning comes one interval (plus at most two days) after the watch first misses the job.
 - Editing the hours of a time segment sends an approved time entry back for approval, as editing the entry itself does.
 - Revenue figures no longer include non-billable time. This applies to reports (also shared, exported, scheduled and in the API), top clients, client and project pages, the revenue widgets, real hourly rates and the end-of-day, weekly and monthly emails. The hours still count. Figures for past periods can be lower than before. An entry saved from the timer with "Save for later" is non-billable, so it no longer counts as revenue, unless it was deducted from a prepaid package. To count and invoice it, mark it as billable in the time list.
 - Reports leave the hourly rate empty on non-billable entries that have no value.
@@ -27,13 +32,25 @@ Groups: `Breaking` (needs a `Migration` group in the same release), `Added`, `Ch
 - Editing an entry in the browser extension or the desktop app follows the same rate rule as the web app: the rate stays, unless the project or client changes. An empty rate is filled in, and moving the date can give the entry a new scheduled rate.
 - New time entries from the browser extension, desktop sync and calendar events follow your approval setting. If entries need approval, they must be approved before they can be invoiced.
 - An owner's "team" revenue this month uses the hourly rate saved on each colleague's time entries. It can be lower than before, because colleagues' entries without a rate count as 0. The rounding bonus counts only your own time entries.
-- Every invoice exported to Billy, Dinero or e-conomic is read back and compared with the PDF before it is booked or sent. If net, VAT, total or currency differs, the draft is deleted there and the message says what differs. A rounding difference on an ordinary 25 % invoice does not stop the export: 0.01 in Billy and e-conomic, and half an øre per line in Dinero, which rounds the VAT of every line. A note shows both amounts, and the invoice still becomes paid when the customer has paid the amount on it.
-- Errors from Billy, Dinero and e-conomic say what to do when the accounting year is missing, the client's VAT number is refused or there are too many requests. Other errors show the provider's own reason instead of only "Validation failed", and never the whole answer.
-- When an exported draft could not be booked, the message says that it is a draft in the accounting system and must be booked there. Exporting it again says the same.
-- The stability watch now warns, with a daily reminder, when a scheduled job has not run at all, for example because the cron sidecar runs an old image. The warning comes one interval (plus at most two days) after the watch first misses the job.
 
 ### Fixed
 
+- Cloud: Imports in the web app could create more active clients than the Free plan allows. The server now refuses such an import before anything is created, also when two imports run at the same time, or a client is created or restored during an import.
+- Cloud: Restoring an archived client through a sync from the desktop app now follows the client limit of the Free plan, as creating one does. The app shows why it was refused and keeps the change.
+- Importing time from a CSV file: a file that was replaced by another one, or whose window was closed, while it was read no longer overwrites the newer choice. The same goes for a browser history file in the suggestions for the day.
+- Clients, time entries and prepaid packages imported from Effihub now belong to the organisation. Clients were created without it before, so their time entries and prepaid packages were not attached to them.
+- The import from Clockify, Toggl and Harvest now reports how many clients and projects it created. It always said 0 before.
+- The client import from e-conomic now skips customers that have already been imported.
+- Resending an expired invitation in an organisation with no free seats now says why it failed and has a button to the plans. The same goes for a new invitation when an extra seat could not be added automatically. Before, both gave only a general error.
+- An invoice the client has overpaid in Dinero is now marked as paid. Before, it stayed as sent and could get a reminder.
+- Dinero: the default account can be chosen again under Settings → Integrations. The list was empty, so exports without an account stopped.
+- Dinero: an ordinary 25 % invoice to a new client in another country is no longer refused because the client was created as Danish. e-conomic gets the client's real country too.
+- Billy: the lines are shown in the same order as on the invoice.
+- e-conomic: "Sync now" under Settings → Integrations also checks invoices exported to e-conomic. Before, it only checked Billy and Dinero.
+- Website: the older timetrack.dk pages, page descriptions and `llms.txt` show the minimum number of users next to the prices per user for Team and Virksomhed.
+- Website: the structured data on timetrack.dk and timewren.com states the smallest purchase for plans priced per user, so search engines no longer read the price of one seat as the price of the plan.
+- Signing in with Google, Microsoft, GitHub, Discord, a magic link, a passkey or SMS continues to the `redirect` target (such as the desktop app's device approval) instead of the dashboard, and the "Create account" link on the login page keeps it. New OAuth accounts that continue to an app page are still counted as signups.
+- Creating an account with Google, Microsoft, GitHub or Discord while connecting an AI app over OAuth continues to the approval. Before, the page said the request had expired.
 - Hours deducted from a prepaid package count as revenue in team profitability and the calendar's week summary, also when the entry is non-billable. The end-of-day and weekly summaries no longer show prepaid hours as unbilled.
 - Billable time entries from the browser extension, desktop sync, calendar events and timesheet cells get an hourly rate and a cost rate when they are created, so new billable time is no longer invoiced at 0. Non-billable calendar events and timesheet cells get their rate if they are marked as billable later.
 - Calendar events and new timesheet cells can only be put on clients the member has access to.
@@ -47,16 +64,6 @@ Groups: `Breaking` (needs a `Migration` group in the same release), `Added`, `Ch
 - Employee import creates the account and the membership together, so a failed row can be imported again.
 - Client portal login ignores upper and lower case in the email address.
 - TimeWren Cloud: deleting an account also cancels a subscription that is not linked to an organization, and the admin sync keeps the live subscription when an older one is canceled.
-- An invoice the client has overpaid in Dinero is now marked as paid. Before, it stayed as sent and could get a reminder.
-- Dinero: the default account can be chosen again under Settings → Integrations. The list was empty, so exports without an account stopped.
-- Dinero: an ordinary 25 % invoice to a new client in another country is no longer refused because the client was created as Danish. e-conomic gets the client's real country too.
-- Billy: the lines are shown in the same order as on the invoice.
-- e-conomic: "Sync now" under Settings → Integrations also checks invoices exported to e-conomic. Before, it only checked Billy and Dinero.
-- Website: the older timetrack.dk pages, page descriptions and `llms.txt` show the minimum number of users next to the prices per user for Team and Virksomhed.
-- Website: the structured data on timetrack.dk and timewren.com states the smallest purchase for plans priced per user, so search engines no longer read the price of one seat as the price of the plan.
-- Resending an expired invitation in an organisation with no free seats now says why it failed and has a button to the plans. The same goes for a new invitation when an extra seat could not be added automatically. Before, both gave only a general error.
-- Signing in with Google, Microsoft, GitHub, Discord, a magic link, a passkey or SMS continues to the `redirect` target (such as the desktop app's device approval) instead of the dashboard, and the "Create account" link on the login page keeps it. New OAuth accounts that continue to an app page are still counted as signups.
-- Creating an account with Google, Microsoft, GitHub or Discord while connecting an AI app over OAuth continues to the approval. Before, the page said the request had expired.
 
 ### Security
 

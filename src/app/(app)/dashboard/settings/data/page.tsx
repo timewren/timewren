@@ -9,7 +9,7 @@ import {
   Upload,
 } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { toast } from "sonner";
 import { useBrand } from "@/components/BrandContext";
 import { PageHeader } from "@/components/dashboard-nav";
@@ -108,6 +108,11 @@ export default function DataPage() {
   const [showImportWizard, setShowImportWizard] = useState(false);
   const [importFile, setImportFile] = useState<File | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  // Stable: the wizard reads the file again when it changes
+  const closeImportWizard = useCallback(() => {
+    setShowImportWizard(false);
+    setImportFile(null);
+  }, []);
 
   const exportQuery = trpc.dataExport.exportData.useQuery(
     {
@@ -423,10 +428,7 @@ export default function DataPage() {
         <DataImportWizard
           file={importFile}
           dataType={importType}
-          onClose={() => {
-            setShowImportWizard(false);
-            setImportFile(null);
-          }}
+          onClose={closeImportWizard}
         />
       )}
     </div>

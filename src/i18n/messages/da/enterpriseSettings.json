@@ -57,7 +57,8 @@
     "createdActivities": "Oprettede {count, plural, one {# ny aktivitetstype} other {# nye aktivitetstyper}}: {list}",
     "willCreateActivities": "Opretter {count, plural, one {# ny aktivitetstype} other {# nye aktivitetstyper}}: {list}",
     "warning": "Advarsel: {message}",
-    "hoursPerProject": "Timer pr. projekt"
+    "hoursPerProject": "Timer pr. projekt",
+    "partial": "Importen stoppede undervejs. {count, plural, one {# registrering nåede} other {# registreringer nåede}} at komme med. Kør testen igen for at fortsætte. Det, der allerede er importeret, springes over."
   },
   "login": {
     "verified": "{domain} er verificeret",

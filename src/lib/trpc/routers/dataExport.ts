@@ -38,6 +38,12 @@ import {
   USER_EXPORT_REQUEST_TYPE,
   ZIP_EXPORT_TYPES,
 } from "@/lib/export/org-export/access";
+import {
+  createImportClients,
+  type ImportCandidate,
+  type MatchOptions,
+  previewImportClients,
+} from "@/lib/imports/client-capacity";
 import { clientVatTreatmentSql } from "@/lib/invoices/client-vat-treatment";
 import { loadIssuedVatValues } from "@/lib/invoices/issued-values";
 import { hashToken, revealToken } from "@/lib/security/token-hash";
@@ -62,6 +68,50 @@ const dataTypeEnum = z.enum([
   "prepaidUsage",
   "rateHistory",
 ]);
+
+const bulkClientsInput = z.object({
+  entries: z.array(
+    z.object({
+      name: z.string().min(1),
+      email: z.string().optional(),
+      phone: z.string().optional(),
+      company: z.string().optional(),
+      address: z.string().optional(),
+      city: z.string().optional(),
+      postalCode: z.string().optional(),
+      country: z.string().optional(),
+      cvrNumber: z.string().optional(),
+      notes: z.string().optional(),
+      defaultHourlyRate: z.string().optional(),
+    }),
+  ),
+  skipDuplicates: z.boolean().default(true),
+});
+
+/** One candidate per row, identified by its place in the file. */
+const bulkClientCandidates = (
+  entries: z.infer<typeof bulkClientsInput>["entries"],
+): ImportCandidate[] =>
+  entries.map((entry, i) => ({
+    client: { key: String(i), name: entry.name },
+    values: {
+      name: entry.name,
+      email: entry.email || null,
+      phone: entry.phone || null,
+      company: entry.company || null,
+      address: entry.address || null,
+      city: entry.city || null,
+      postalCode: entry.postalCode || null,
+      country: entry.country || "Danmark",
+      cvrNumber: entry.cvrNumber || null,
+      notes: entry.notes || null,
+      defaultHourlyRate: entry.defaultHourlyRate || null,
+    },
+  }));
+
+const bulkClientMatch = (skipDuplicates: boolean): MatchOptions => ({
+  identify: (c) => (skipDuplicates ? [c.name.toLowerCase()] : []),
+});
 
 export const dataExportRouter = router({
   /**
@@ -816,81 +866,57 @@ export const dataExportRouter = router({
     };
   }),
 
+  /** The new clients in the file, and how many the plan has room for. */
+  previewBulkClients: moduleWriteProcedure("clients")
+    .input(bulkClientsInput)
+    .mutation(({ ctx, input }) =>
+      previewImportClients(
+        ctx.db,
+        {
+          planTier: ctx.planTier,
+          orgId: ctx.orgId,
+          userId: ctx.session.user.id,
+        },
+        bulkClientCandidates(input.entries),
+        bulkClientMatch(input.skipDuplicates),
+      ),
+    ),
+
   /**
    * Bulk import clients
    */
   bulkImportClients: moduleWriteProcedure("clients")
     .input(
-      z.object({
-        entries: z.array(
-          z.object({
-            name: z.string().min(1),
-            email: z.string().optional(),
-            phone: z.string().optional(),
-            company: z.string().optional(),
-            address: z.string().optional(),
-            city: z.string().optional(),
-            postalCode: z.string().optional(),
-            country: z.string().optional(),
-            cvrNumber: z.string().optional(),
-            notes: z.string().optional(),
-            defaultHourlyRate: z.string().optional(),
-          }),
-        ),
-        skipDuplicates: z.boolean().default(true),
+      bulkClientsInput.extend({
+        /** The user's choice among the new clients (keys from the preview). */
+        newClients: z.array(z.string()).optional(),
       }),
     )
     .mutation(async ({ ctx, input }) => {
-      const userId = ctx.session.user.id;
-
-      const existingClients = await ctx.db.query.clients.findMany({
-        where: ctx.orgId
-          ? eq(clients.organizationId, ctx.orgId)
-          : eq(clients.userId, userId),
-        columns: { name: true, email: true, cvrNumber: true },
-      });
-
-      const existingSet = new Set(
-        existingClients.map((c) => c.name.toLowerCase()),
+      const result = await createImportClients(
+        ctx.db,
+        {
+          planTier: ctx.planTier,
+          orgId: ctx.orgId,
+          userId: ctx.session.user.id,
+        },
+        bulkClientCandidates(input.entries),
+        bulkClientMatch(input.skipDuplicates),
+        input.newClients,
       );
-
-      let imported = 0;
-      let skipped = 0;
-      const errors: string[] = [];
-
-      for (const entry of input.entries) {
-        try {
-          if (
-            input.skipDuplicates &&
-            existingSet.has(entry.name.toLowerCase())
-          ) {
-            skipped++;
-            continue;
-          }
-
-          await ctx.db.insert(clients).values({
-            userId,
-            organizationId: ctx.orgId,
-            name: entry.name,
-            email: entry.email || null,
-            phone: entry.phone || null,
-            company: entry.company || null,
-            address: entry.address || null,
-            city: entry.city || null,
-            postalCode: entry.postalCode || null,
-            country: entry.country || "Danmark",
-            cvrNumber: entry.cvrNumber || null,
-            notes: entry.notes || null,
-            defaultHourlyRate: entry.defaultHourlyRate || null,
-          });
-          imported++;
-          existingSet.add(entry.name.toLowerCase());
-        } catch (err) {
-          errors.push(`${entry.name}: ${(err as Error).message}`);
-        }
-      }
-
-      return { imported, skipped, errors };
+      return {
+        imported: result.created.length,
+        skipped:
+          input.entries.length -
+          result.created.length -
+          result.omitted.length -
+          result.failed.length,
+        omittedClients: result.omitted,
+        errors: result.failed.map(
+          ({ key, error }) =>
+            `${input.entries[Number(key)].name}: ${(error as Error).message}`,
+        ),
+      };
     }),
 
   /**

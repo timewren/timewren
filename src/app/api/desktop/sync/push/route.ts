@@ -63,6 +63,10 @@ import {
 } from "@/lib/desktop-sync-tombstones";
 import { assertEntryCompliant } from "@/lib/enterprise/compliance-guard";
 import { assertEntryEditable } from "@/lib/enterprise/edit-guard";
+import {
+  assertRoomForClients,
+  lockClientCapacity,
+} from "@/lib/imports/client-capacity";
 import { draftInvoiceNumber } from "@/lib/invoices/draft-number";
 import { storedLineAmount } from "@/lib/invoices/line-amount";
 import { lockInvoiceStatus } from "@/lib/invoices/lock-status";
@@ -749,9 +753,6 @@ async function handleCreate(
   const { table } = entityDef;
 
   const planTier = await assertEntityWritable(type, userId, orgId);
-  if (type === "client") {
-    await assertCanAddActiveClient(db, { planTier, orgId, userId });
-  }
 
   if (type === "invoice_line") {
     return createInvoiceLine(data, userId, deviceId, orgId, localId);
@@ -848,6 +849,11 @@ async function handleCreate(
   }
 
   const inserted = await db.transaction(async (tx) => {
+    if (type === "client") {
+      const scope = { planTier, orgId, userId };
+      await lockClientCapacity(tx, scope);
+      await assertCanAddActiveClient(tx as unknown as typeof db, scope);
+    }
     // The insert may lock the referenced task before deducting from the card.
     if (requestedPackageId) {
       await lockPrepaidPackages(tx, [requestedPackageId], { userId, orgId });
@@ -1210,7 +1216,7 @@ async function handleUpdateOnConnection(
   }
 
   if (taskReferenceError) throw taskReferenceError;
-  await assertEntityWritable(
+  const planTier = await assertEntityWritable(
     type,
     userId,
     orgId,
@@ -1512,11 +1518,43 @@ async function handleUpdateOnConnection(
   // biome-ignore lint/suspicious/noExplicitAny: dynamic table query
   const updateWhere = [eq(idCol as any, remoteId)];
   if (type === "invoice_draft") updateWhere.push(eq(invoices.status, "draft"));
-  await db
-    // biome-ignore lint/suspicious/noExplicitAny: dynamic table query
-    .update(table as any)
-    .set({ ...updateData, updatedAt: new Date() })
-    .where(and(...updateWhere));
+  const write = async (conn: UpdateConnection) => {
+    await conn
+      // biome-ignore lint/suspicious/noExplicitAny: dynamic table query
+      .update(table as any)
+      .set({ ...updateData, updatedAt: new Date() })
+      .where(and(...updateWhere));
+  };
+  // En genaktiveret kunde tæller med i kundeloftet på Gratis. Betalte planer
+  // stoppes ikke her, heller ikke Privat, ligesom i importerne.
+  // postgres.js gemmer alt andet end `true` som false.
+  const mayRestoreClient =
+    type === "client" &&
+    planTier === "free" &&
+    updateData.isArchived !== undefined &&
+    updateData.isArchived !== true;
+  if (mayRestoreClient) {
+    await db.transaction(async (tx) => {
+      const scope = { planTier, orgId, userId };
+      await lockClientCapacity(tx, scope);
+      // Kunden kan være arkiveret, efter at `existing` blev læst
+      const [current] = await tx
+        .select({ isArchived: clients.isArchived })
+        .from(clients)
+        .where(eq(clients.id, remoteId))
+        .for("update");
+      if (current?.isArchived) {
+        await assertRoomForClients(
+          tx as unknown as typeof import("@/lib/db").db,
+          scope,
+          1,
+        );
+      }
+      await write(tx);
+    });
+  } else {
+    await write(db);
+  }
 
   // Log sync action
   await db.insert(desktopSyncLog).values({

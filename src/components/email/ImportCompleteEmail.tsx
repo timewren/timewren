@@ -20,6 +20,7 @@ interface ImportCompleteEmailProps {
   importedEntries: number;
   skippedEntries: number;
   failedEntries: number;
+  omittedEntries?: number;
   totalEntries: number;
   timeUrl: string;
   locale?: string;
@@ -36,6 +37,7 @@ export function ImportCompleteEmail({
   importedEntries,
   skippedEntries,
   failedEntries,
+  omittedEntries = 0,
   totalEntries,
   timeUrl,
   locale = "da",
@@ -75,6 +77,9 @@ export function ImportCompleteEmail({
             : []),
           ...(failedEntries > 0
             ? [{ label: t("import.rowFailed"), value: n(failedEntries) }]
+            : []),
+          ...(omittedEntries > 0
+            ? [{ label: t("import.rowOmitted"), value: n(omittedEntries) }]
             : []),
           { label: t("import.rowTotal"), value: n(totalEntries), strong: true },
         ]}

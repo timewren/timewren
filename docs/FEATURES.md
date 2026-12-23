@@ -10,6 +10,10 @@ En ny bruger kan registrere tid på Hjem med det samme: skriv “2 t logo til Ba
 
 Administratorer og ejere kan teste og importere CSV under Enterprise → Indstillinger. Medarbejdere matches på e-mail i organisationen. Kunder, projekter, afsluttede opgaver og aktiviteter oprettes efter behov. Gentagne rækker springes over. Tomme beskrivelser og rækker med teksten “Importeret fra TimeLog” holdes adskilt på tværs af portioner.
 
+## Import og kundeloftet på Gratis
+
+Importerne på web (Toggl, Clockify, Harvest, Effihub, Trello, Todoist, TimeOps, TimeLog, kunder fra CSV og kontakter fra Billy, Dinero og e-conomic) viser, hvor mange nye kunder der er, og hvor mange der er plads til. Er der ikke plads til alle, vælger brugeren selv. Kunder, der allerede findes, tæller ikke som nye, og deres tid kan altid importeres. Trello og Todoist samler opgaverne under én kunde, så de afvises, hvis den ikke findes, og der ikke er plads til den. TimeOps fortæller ikke på forhånd, om der er tid uden projekt, så her kan man importere uden at vælge nye kunder: kun den tid og det, der hører til nuværende kunder, kommer med. Har en kunde flere rækker i filen, og kan den første ikke gemmes, prøves den næste; kunden tæller kun én gang. Resultatet viser de udeladte kunder og det, der hørte til dem.
+
 ## Sager til håndværkere
 
 En sag er et projekt med de felter, en håndværker har brug for på pladsen. Alt virker for alle, men vælger organisationen branchen **Håndværk** (Indstillinger → Virksomhed, eller via signup-linket fra `/haandvaerker`), hedder projekter "sager", og felterne står åbne på sagen. Andre brancher finder dem i en fold-ud nederst på projektsiden. API og datamodel: [jobs-api.md](jobs-api.md).

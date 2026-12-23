@@ -200,6 +200,7 @@
     "rowImported": "Importeret",
     "rowSkipped": "Sprunget over (dubletter)",
     "rowFailed": "Fejlede",
+    "rowOmitted": "Udeladt (kunder uden plads)",
     "rowTotal": "I alt",
     "button": "Se dine registreringer"
   },

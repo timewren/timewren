@@ -13,8 +13,17 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
+import { PlanNote, planNoteClientLimit } from "@/components/billing/PlanNote";
 import type { DateFormat } from "@/lib/import-parsers/date-parser";
+import type { ImportClientPreview } from "@/lib/imports/client-capacity";
+import type { ImportClient } from "@/lib/imports/client-groups";
 import { trpc } from "@/providers/trpc-provider";
+import {
+  ImportCapacityPanel,
+  isPlanLimitError,
+  OmittedClients,
+} from "./ImportCapacity";
+import { useImportCheck } from "./useImportCheck";
 
 export type BillingFilter = "all" | "unbilled" | "billed";
 
@@ -32,7 +41,15 @@ interface ImportPageProps {
     dateFormat?: DateFormat,
     billingFilter?: BillingFilter,
     markAllAsBilled?: boolean,
+    /** The user's choice when the plan has no room for every new client */
+    newClients?: string[],
   ) => Promise<TimeImportResult | TaskImportResult>;
+  /** The clients in the file, before anything is imported */
+  onPreview: (
+    fileContent: string,
+    dateFormat?: DateFormat,
+    billingFilter?: BillingFilter,
+  ) => Promise<ImportClientPreview>;
   /** Whether to show date format picker (for Clockify/Toggl) */
   showDateFormatPicker?: boolean;
   /** Whether to show billing filter (for sources that detect isBilled) */
@@ -48,6 +65,7 @@ interface ImportPageProps {
 export interface TimeImportResult {
   type: "time";
   clients: number;
+  omittedClients: ImportClient[];
   projects: number;
   timeEntries: number;
   timeEntriesBilled: number;
@@ -70,7 +88,9 @@ export function ImportPage({
   instructions,
   fileAccept,
   fileLabel,
+  importType,
   onImport,
+  onPreview,
   showDateFormatPicker = false,
   showBillingFilter = false,
   showMarkAllAsBilled = false,
@@ -90,8 +110,16 @@ export function ImportPage({
   const [importResult, setImportResult] = useState<{
     success: boolean;
     message: string;
+    planLimit?: boolean;
     data?: TimeImportResult | TaskImportResult;
   } | null>(null);
+  const importCheck = useImportCheck();
+  const { preview, choice, isChecking, reset } = importCheck;
+  /** The file or its options changed: an earlier check no longer holds. */
+  const inputChanged = () => {
+    setImportResult(null);
+    reset();
+  };
 
   const updateOnboardingMutation =
     trpc.onboarding.updateImportInfo.useMutation();
@@ -108,17 +136,24 @@ export function ImportPage({
       return;
     }
 
-    setIsImporting(true);
     setImportResult(null);
 
     try {
-      const content = await file.text();
+      const format = dateFormat ? (dateFormat as DateFormat) : undefined;
+      const content = await importCheck.prepare(
+        () => file.text(),
+        (text) => onPreview(text, format, billingFilter),
+      );
+      if (content === null) return;
+      setIsImporting(true);
       const result = await onImport(
         content,
-        dateFormat ? (dateFormat as DateFormat) : undefined,
+        format,
         billingFilter,
         markAllAsBilled,
+        choice?.newClients,
       );
+      reset();
 
       setImportResult({
         success: true,
@@ -139,13 +174,19 @@ export function ImportPage({
         } catch {
           // Still redirect even if onboarding update fails
         }
+        // Stay on the page when something was left out, so it can be read
+        if (result.type === "time" && result.omittedClients.length > 0) return;
         setTimeout(() => {
           router.push("/dashboard/onboarding?step=complete");
         }, 2000);
       }
     } catch (error) {
+      const planLimit = isPlanLimitError(error);
+      // The room changed since the check: check the file again
+      if (planLimit) importCheck.roomChanged();
       setImportResult({
         success: false,
+        planLimit,
         message: error instanceof Error ? error.message : t("failed"),
       });
     } finally {
@@ -224,10 +265,10 @@ export function ImportPage({
               {fileLabel}{" "}
               <span className="text-red-600 dark:text-red-400">*</span>
             </label>
-            <div className="flex items-center gap-3">
+            <div className="flex flex-wrap items-center gap-3">
               <label
                 htmlFor="import-file"
-                className="flex cursor-pointer items-center gap-2 rounded-lg border border-gray-200 bg-white px-4 py-2 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 dark:hover:bg-gray-800"
+                className="relative flex cursor-pointer items-center gap-2 rounded-lg border focus-within:ring-2 focus-within:ring-brand-500 border-gray-200 bg-white px-4 py-2 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 dark:hover:bg-gray-800"
               >
                 <FileUp className="h-4 w-4" />
                 {t("chooseFile")}
@@ -235,21 +276,25 @@ export function ImportPage({
                   id="import-file"
                   type="file"
                   accept={fileAccept}
-                  className="hidden"
+                  className="sr-only"
                   onChange={(e) => {
                     setFile(e.target.files?.[0] || null);
-                    setImportResult(null);
+                    inputChanged();
                   }}
                 />
               </label>
               {file ? (
-                <div className="flex items-center gap-2">
-                  <span className="text-sm text-gray-700 dark:text-gray-300">
+                <div className="flex min-w-0 items-center gap-2">
+                  <span className="min-w-0 break-all text-sm text-gray-700 dark:text-gray-300">
                     {file.name}
                   </span>
                   <button
                     type="button"
-                    onClick={() => setFile(null)}
+                    onClick={() => {
+                      setFile(null);
+                      inputChanged();
+                    }}
+                    aria-label={t("removeFile")}
                     className="text-red-600 hover:text-red-700"
                   >
                     <X className="h-4 w-4" />
@@ -276,9 +321,10 @@ export function ImportPage({
               <select
                 id="date-format"
                 value={dateFormat}
-                onChange={(e) =>
-                  setDateFormat(e.target.value as DateFormat | "")
-                }
+                onChange={(e) => {
+                  setDateFormat(e.target.value as DateFormat | "");
+                  inputChanged();
+                }}
                 className="w-full rounded-lg border border-gray-200 bg-white px-3 py-1.5 text-sm focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500/20 dark:border-gray-700 dark:bg-gray-900 dark:text-white"
               >
                 <option value="">{t("chooseFormat")}</option>
@@ -317,7 +363,10 @@ export function ImportPage({
                       name="billingFilter"
                       value={value}
                       checked={billingFilter === value}
-                      onChange={() => setBillingFilter(value)}
+                      onChange={() => {
+                        setBillingFilter(value);
+                        inputChanged();
+                      }}
                       className="text-brand-600 dark:text-brand-400 focus:ring-brand-500"
                     />
                     {label}
@@ -337,7 +386,10 @@ export function ImportPage({
                 <input
                   type="checkbox"
                   checked={markAllAsBilled}
-                  onChange={(e) => setMarkAllAsBilled(e.target.checked)}
+                  onChange={(e) => {
+                    setMarkAllAsBilled(e.target.checked);
+                    importCheck.cancelPending();
+                  }}
                   className="rounded text-brand-600 dark:text-brand-400 focus:ring-brand-500"
                 />
                 <Receipt className="h-4 w-4" />
@@ -350,9 +402,22 @@ export function ImportPage({
           )}
         </div>
 
+        {preview && choice && (
+          <div className="mt-6">
+            <ImportCapacityPanel
+              preview={preview}
+              choice={choice}
+              onToggle={importCheck.toggle}
+              headingRef={importCheck.headingRef}
+              collecting={importType === "tasks"}
+            />
+          </div>
+        )}
+
         {/* Import Result */}
         {importResult && (
           <div
+            role={importResult.success ? "status" : "alert"}
             className={`mt-6 rounded-lg p-4 ${
               importResult.success
                 ? "bg-green-50 text-green-800 dark:bg-green-950 dark:text-green-200"
@@ -436,22 +501,54 @@ export function ImportPage({
           </div>
         )}
 
+        {importResult?.planLimit && (
+          <div className="mt-3">
+            <PlanNote>{planNoteClientLimit("free")}</PlanNote>
+          </div>
+        )}
+        {importResult?.data?.type === "time" &&
+          importResult.data.omittedClients.length > 0 && (
+            <div className="mt-3 space-y-3">
+              <OmittedClients clients={importResult.data.omittedClients} />
+              {isOnboarding && (
+                <Link
+                  href="/dashboard/onboarding?step=complete"
+                  className="inline-block text-sm font-medium text-brand-600 hover:text-brand-700 dark:text-brand-400 dark:hover:text-brand-300"
+                >
+                  {t("continueOnboarding")}
+                </Link>
+              )}
+            </div>
+          )}
+
         {/* Submit Button */}
         <div className="mt-6 flex items-center gap-4">
           <button
             type="submit"
-            disabled={!file || isImporting}
+            disabled={
+              !file || isImporting || isChecking || choice?.canImport === false
+            }
             className="flex items-center gap-2 rounded-lg bg-tt-gran px-4 py-2 text-sm font-medium text-tt-paa-gran transition-colors hover:bg-tt-gran-moerk disabled:cursor-not-allowed disabled:opacity-50"
           >
-            {isImporting ? (
+            {isImporting || isChecking ? (
               <>
                 <Loader2 className="h-5 w-5 animate-spin" />
-                {t("importing")}
+                {t(
+                  isChecking && importCheck.needsCheck
+                    ? "checking"
+                    : "importing",
+                )}
               </>
             ) : (
               <>
                 <Upload className="h-5 w-5" />
-                {t("start")}
+                {t(
+                  preview
+                    ? "importNow"
+                    : importCheck.needsCheck
+                      ? "check"
+                      : "start",
+                )}
               </>
             )}
           </button>

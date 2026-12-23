@@ -50,6 +50,37 @@
     "warnTitle": "Good to know:",
     "warn1": "The import cannot be undone",
     "warn2": "Existing data is not overwritten",
-    "warn3": "We skip duplicates"
+    "warn3": "We skip duplicates",
+    "check": "Check the file",
+    "checking": "Checking the file...",
+    "importNow": "Import",
+    "removeFile": "Remove the file",
+    "continueOnboarding": "Continue onboarding"
+  },
+  "capacity": {
+    "found": "{count, plural, =0 {The file has no new clients} one {The file has # new client} other {The file has # new clients}}",
+    "room": "{remaining, plural, =0 {There is no room for more clients.} one {There is room for # new client.} other {There is room for # new clients.}}",
+    "usage": "You use {active} of {limit} active clients on the Free plan.",
+    "existing": "{count, plural, one {# client in the file already exists. It does not count as new and is always included.} other {# clients in the file already exist. They do not count as new and are always included.}}",
+    "choose": "Choose the clients to include",
+    "chosen": "{selected} of {remaining} chosen.",
+    "chosenFull": "Untick a client to include another one.",
+    "chooseOne": "Choose at least one client to import.",
+    "fullExisting": "You can still import what belongs to the clients you have. The new clients are left out.",
+    "fullNothing": "The file cannot be imported now. Archive a client or change plan.",
+    "allLeftOut": "All new clients are left out, with their projects and time.",
+    "timeWithoutProject": "Time without a project in TimeOps is always included. We can only see during the import whether there is any.",
+    "contents": {
+      "projects": "{count, plural, one {# project} other {# projects}}",
+      "timeEntries": "{count, plural, one {# time entry} other {# time entries}}",
+      "tasks": "{count, plural, one {# task} other {# tasks}}",
+      "prepaidPackages": "{count, plural, one {# prepaid package} other {# prepaid packages}}"
+    },
+    "omitted": "{count, plural, one {# client was left out} other {# clients were left out}}",
+    "omittedBody": "The clients were not created, and what belongs to them in the file was not imported.",
+    "contactsChosen": "You have chosen {selected}.",
+    "contactsOver": "{over, plural, one {Untick # to import.} other {Untick # to import.}}",
+    "collecting": "The import creates the client “{name}” for the tasks",
+    "roomGone": "There is no longer room for the new clients, so nothing was imported. Start the import again to choose anew."
   }
 }

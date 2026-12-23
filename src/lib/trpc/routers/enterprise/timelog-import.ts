@@ -3,6 +3,7 @@ import { and, eq, gte, inArray, lt, sql } from "drizzle-orm";
 import { z } from "zod";
 import { toIntlLocale } from "@/i18n/format-locale";
 import { activeLocale, tr } from "@/i18n/server-text";
+import type { db as DbClient } from "@/lib/db";
 import {
   activityTypes,
   clients,
@@ -17,9 +18,15 @@ import { weekStartOf } from "@/lib/enterprise/edit-guard";
 import { timeLogLabel } from "@/lib/enterprise/import";
 import {
   indexTimeLogEntry,
+  timeLogClients,
   timeLogHierarchy,
   unseen,
 } from "@/lib/enterprise/timelog";
+import {
+  assertRoomForClients,
+  clientCapacity,
+  lockClientCapacity,
+} from "@/lib/imports/client-capacity";
 import { getEffectivePeriodLock } from "@/lib/org/period-lock";
 import { resolveModuleAccess } from "@/lib/permissions/role-access";
 import {
@@ -65,6 +72,12 @@ export const enterpriseTimelogImportRouter = router({
           .min(1)
           .max(2000),
         dryRun: z.boolean().default(true),
+        /**
+         * New clients to create, by name. Rows for other new clients are left
+         * out. Send the whole choice with every portion of a large file, so
+         * the first portion is refused if the choice does not fit the plan.
+         */
+        newClients: z.array(z.string().max(255)).max(20_000).optional(),
       }),
     )
     .mutation(async ({ ctx, input }) => {
@@ -92,12 +105,19 @@ export const enterpriseTimelogImportRouter = router({
           });
         }
       }
+      const scope = {
+        planTier: ctx.planTier,
+        orgId: ctx.orgId,
+        userId: ctx.session.user.id,
+      };
       return ctx.db.transaction(async (tx) => {
+        const handle = tx as unknown as typeof DbClient;
         // Serialize concurrent replays before reading names or duplicate keys.
         if (!input.dryRun)
           await tx.execute(
             sql`select pg_advisory_xact_lock(hashtextextended(${`timelog:${ctx.orgId}`},0))`,
           );
+        if (!input.dryRun) await lockClientCapacity(handle, scope);
         const activityKey = (name: string | null | undefined): string =>
           (name ?? "").trim().toLowerCase();
         // 1. Match medarbejdere på email (kun org-medlemmer med profil)
@@ -120,15 +140,30 @@ export const enterpriseTimelogImportRouter = router({
         );
         const unknownEmails = emails.filter((e) => !userIdByEmail.has(e));
 
-        const validRows = input.rows.filter((r) =>
+        const knownRows = input.rows.filter((r) =>
           userIdByEmail.has(r.email.toLowerCase()),
         );
 
+        // Kunder, der ikke findes endnu, tæller mod planens kundeloft
+        const orgClients = await tx.query.clients.findMany({
+          where: eq(clients.organizationId, ctx.orgId),
+          columns: { id: true, name: true },
+        });
+        const clientKey = (name: string) => name.trim().toLowerCase();
+        const existingNames = new Set(orgClients.map((c) => clientKey(c.name)));
+        const isNewClient = (name: string | null | undefined): name is string =>
+          !!name && !existingNames.has(clientKey(name));
+        const chosen =
+          input.newClients &&
+          new Set(input.newClients.filter(isNewClient).map(clientKey));
+        const isOmitted = (r: { clientName?: string | null }) =>
+          !!chosen &&
+          isNewClient(r.clientName) &&
+          !chosen.has(clientKey(r.clientName));
+        const validRows = knownRows.filter((r) => !isOmitted(r));
+
         const hierarchy = timeLogHierarchy(
-          await tx.query.clients.findMany({
-            where: eq(clients.organizationId, ctx.orgId),
-            columns: { id: true, name: true },
-          }),
+          orgClients,
           await tx.query.projects.findMany({
             where: eq(projects.organizationId, ctx.orgId),
             columns: { id: true, name: true, clientId: true },
@@ -293,7 +328,12 @@ export const enterpriseTimelogImportRouter = router({
           totalRows: input.rows.length,
           toImport: toImport.length,
           skippedDuplicates,
-          skippedUnknown: input.rows.length - validRows.length,
+          skippedUnknown: input.rows.length - knownRows.length,
+          newClients: timeLogClients(
+            validRows.filter((r) => isNewClient(r.clientName)),
+          ),
+          omittedClients: timeLogClients(knownRows.filter(isOmitted)),
+          capacity: await clientCapacity(handle, scope),
           unknownEmails,
           projectPaths: hierarchy.projectPaths,
           projectsToCreate: hierarchy.projectPaths.map(timeLogLabel),
@@ -306,9 +346,13 @@ export const enterpriseTimelogImportRouter = router({
               : null,
         };
 
-        if (input.dryRun || toImport.length === 0) {
-          return summary;
-        }
+        if (input.dryRun) return summary;
+        await assertRoomForClients(
+          handle,
+          scope,
+          chosen?.size ?? hierarchy.newClients.length,
+        );
+        if (toImport.length === 0) return summary;
 
         // 4. Skriv: manglende projekter → entries (batched)
         const now = new Date();

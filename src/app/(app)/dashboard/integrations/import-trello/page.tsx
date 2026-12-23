@@ -10,6 +10,7 @@ import { trpc } from "@/providers/trpc-provider";
 export default function ImportTrelloPage() {
   const t = useTranslations("integrations.trello");
   const importMutation = trpc.integrations.importTrello.useMutation();
+  const previewMutation = trpc.integrations.previewImportTasks.useMutation();
 
   const handleImport = async (content: string): Promise<TaskImportResult> => {
     const result = await importMutation.mutateAsync({
@@ -17,6 +18,9 @@ export default function ImportTrelloPage() {
     });
     return { type: "tasks", ...result };
   };
+
+  const handlePreview = (content: string) =>
+    previewMutation.mutateAsync({ source: "trello", content });
 
   return (
     <ImportPage
@@ -30,6 +34,7 @@ export default function ImportTrelloPage() {
       fileLabel={t("fileLabel")}
       importType="tasks"
       onImport={handleImport}
+      onPreview={handlePreview}
       extraWarnings={[t("warning1"), t("warning2")]}
       importSource="trello"
     />

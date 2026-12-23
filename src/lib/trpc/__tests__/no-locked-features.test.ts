@@ -515,6 +515,10 @@ describe("ingen låste funktioner: nye tier-beslutninger i routerne", () => {
   // "deviation" med henvisning).
   const ALLOWED: Record<string, string> = {
     "clients.ts": "capacity: aktive kunder (planLimits)",
+    "dataExport.ts": "capacity: aktive kunder i CSV-import (client-capacity)",
+    "enterprise/timelog-import.ts":
+      "capacity: aktive kunder i TimeLog-import (client-capacity)",
+    "integrations.ts": "capacity: aktive kunder i importer (client-capacity)",
     "subscription.ts": "capacity: viser pladslås og abonnement, låser intet",
   };
   const PATTERN =

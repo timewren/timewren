@@ -17,7 +17,6 @@ import { syncT } from "@/i18n/sync-text";
 import { resolvePrimaryOrgId } from "@/lib/auth/active-org";
 import {
   convertClipsToHours,
-  convertTimeToDecimal,
   parseDanishDate,
   parseEffihubCSV,
   sanitizeString,
@@ -48,10 +47,28 @@ import {
   type DateFormat,
   detectDateFormat,
 } from "@/lib/import-parsers/date-parser";
+import {
+  effihubClients,
+  effihubOtherNames,
+  matchesBillingFilter,
+  parseEffihubFiles,
+  parseEffihubTimeRow,
+} from "@/lib/import-parsers/effihub";
 import { parseHarvestCSV } from "@/lib/import-parsers/harvest";
 import { parseTodoistCSV } from "@/lib/import-parsers/todoist";
 import { parseTogglCSV } from "@/lib/import-parsers/toggl";
 import { parseTrelloJSON } from "@/lib/import-parsers/trello";
+import {
+  byName,
+  type CreatedImportClients,
+  clientCapacity,
+  createImportClients,
+  type ImportCandidate,
+  type ImportScope,
+  type MatchOptions,
+  previewImportClients,
+} from "@/lib/imports/client-capacity";
+import { groupByClient, type ImportClient } from "@/lib/imports/client-groups";
 import { IntegrationAuthError, responseFields } from "@/lib/integrations/base";
 import {
   BillyIntegration,
@@ -176,6 +193,7 @@ import {
   moduleWriteProcedure,
   orgAdminProcedure,
   protectedProcedure,
+  resolveImportPlanTier,
   router,
   subscribedProcedure,
 } from "../trpc";
@@ -298,48 +316,170 @@ export async function getDineroClient(
 }
 
 // Shared helpers for time-tracker importers
-async function getOrCreateClient(
-  db: typeof import("@/lib/db").db,
-  userId: string,
-  clientName: string,
-  cache: Map<string, string>,
-  organizationId?: string | null,
-): Promise<string> {
-  // Check cache first
-  const cached = cache.get(clientName);
-  if (cached) return cached;
 
-  // Check DB by name + userId/orgId
-  const existing = await db.query.clients.findFirst({
-    where: (c, { and: andOp, eq: eqOp }) =>
-      andOp(
-        organizationId
-          ? eqOp(c.organizationId, organizationId)
-          : eqOp(c.userId, userId),
-        eqOp(c.name, clientName),
-      ),
-    columns: { id: true },
-  });
+/** The user's choice among the new clients in a file, by ImportClient.key. */
+const newClientsInput = z.array(z.string()).optional();
 
-  if (existing) {
-    cache.set(clientName, existing.id);
-    return existing.id;
+const csvDateFormat = z.enum([
+  "YYYY-MM-DD",
+  "MM/DD/YYYY",
+  "DD/MM/YYYY",
+  "DD.MM.YYYY",
+  "M/D/YYYY",
+]);
+
+/** The provided date format, or the one the first rows of the file show. */
+async function resolveDateFormat(
+  csvContent: string,
+  provided?: DateFormat,
+): Promise<DateFormat> {
+  if (provided) return provided;
+  const samples = csvContent
+    .split("\n")
+    .slice(1, 20)
+    .map((l) =>
+      l
+        .split(",")
+        .find((p) =>
+          /^\d{1,4}[-/.]\d{1,2}[-/.]\d{2,4}$/.test(p.trim().replace(/"/g, "")),
+        ),
+    )
+    .filter(Boolean) as string[];
+  const detected = detectDateFormat(samples);
+  if (detected === "ambiguous") {
+    throw badRequest(
+      await tr("serverErrors", "integrations.import.ambiguousDate"),
+    );
   }
+  return detected;
+}
 
-  // Create new client
-  const [newClient] = await db
-    .insert(clients)
-    .values({
-      userId,
-      organizationId,
-      name: clientName,
-      isActive: true,
-      isArchived: false,
-    })
-    .returning({ id: clients.id });
+async function requireRows<T>(entries: T[]): Promise<T[]> {
+  if (entries.length === 0) {
+    throw badRequest(
+      await tr("serverErrors", "integrations.import.noValidRows"),
+    );
+  }
+  return entries;
+}
 
-  cache.set(clientName, newClient.id);
-  return newClient.id;
+type CsvInput = { csvContent: string; dateFormat?: DateFormat };
+const readClockify = async (input: CsvInput) =>
+  requireRows(
+    parseClockifyCSV(
+      input.csvContent,
+      await resolveDateFormat(input.csvContent, input.dateFormat),
+    ),
+  );
+const readToggl = async (input: CsvInput) =>
+  requireRows(
+    parseTogglCSV(
+      input.csvContent,
+      await resolveDateFormat(input.csvContent, input.dateFormat),
+    ),
+  );
+const readHarvest = async (input: { csvContent: string }) =>
+  requireRows(parseHarvestCSV(input.csvContent));
+
+/** The clients in a time export, with the projects and entries of each. */
+async function timeRowClients(
+  entries: ReadonlyArray<{ client: string; project: string }>,
+) {
+  const unknownClient = await tr(
+    "serverErrors",
+    "integrations.import.unknownClient",
+  );
+  const unknownProject = await tr("serverErrors", "common.unknownProjectName");
+  const clientNameOf = (e: { client: string }) => e.client || unknownClient;
+  const projectNameOf = (e: { project: string }) => e.project || unknownProject;
+  const candidates = nameCandidates(
+    groupByClient(entries, clientNameOf, (rows) => ({
+      projects: new Set(rows.map(projectNameOf)).size,
+      timeEntries: rows.length,
+    })),
+  );
+  return { candidates, clientNameOf, projectNameOf };
+}
+
+/** Clients an importer knows only by name. */
+const nameCandidates = (list: ImportClient[]): ImportCandidate[] =>
+  list.map((client) => ({
+    client,
+    values: { name: client.name, isActive: true, isArchived: false },
+  }));
+
+function logFailedClients(source: string, result: CreatedImportClients) {
+  for (const { error } of result.failed) {
+    console.error(`${source} import client error:`, error);
+  }
+}
+
+const importScope = (ctx: {
+  planTier: string | null;
+  orgId: string | null;
+  session: { user: { id: string } };
+}): ImportScope => ({
+  planTier: ctx.planTier,
+  orgId: ctx.orgId,
+  userId: ctx.session.user.id,
+});
+
+/** Same as importScope where the caller may lack a subscription. */
+const contactScope = async (ctx: {
+  db: typeof DbClient;
+  orgId: string | null;
+  session: { user: { id: string } };
+}): Promise<ImportScope> => {
+  const caller = { orgId: ctx.orgId, userId: ctx.session.user.id };
+  return {
+    ...caller,
+    planTier: await resolveImportPlanTier({ db: ctx.db, ...caller }),
+  };
+};
+
+/**
+ * Create the chosen accounting contacts as clients. A contact that is already
+ * a client, by its id in the system or by CVR number, is skipped.
+ */
+async function createContactClients(
+  ctx: Parameters<typeof contactScope>[0],
+  source: string,
+  contacts: ImportCandidate["values"][],
+  match: MatchOptions,
+): Promise<{ imported: number; existing: number }> {
+  const result = await createImportClients(
+    ctx.db,
+    await contactScope(ctx),
+    contacts.map((values, i) => ({
+      client: { key: String(i), name: values.name },
+      values,
+    })),
+    match,
+  );
+  logFailedClients(source, result);
+  return {
+    imported: result.created.length,
+    existing: contacts.length - result.created.length - result.failed.length,
+  };
+}
+
+const cvrKey = (cvr: string | null | undefined) =>
+  !!cvr && `cvr:${cvr.replace(/\s/g, "")}`;
+
+/** The client that gets tasks from a tool without clients (Trello, Todoist). */
+async function collectingClient(
+  ctx: Parameters<typeof importScope>[0] & { db: typeof DbClient },
+  name: string,
+): Promise<string> {
+  const result = await createImportClients(
+    ctx.db,
+    importScope(ctx),
+    nameCandidates([{ key: name, name }]),
+    byName,
+  );
+  const id = result.ids.get(name);
+  if (!id) throw result.failed[0]?.error;
+  return id;
 }
 
 async function getOrCreateProject(
@@ -349,6 +489,7 @@ async function getOrCreateProject(
   clientId: string,
   cache: Map<string, string>,
   organizationId?: string | null,
+  onCreate?: () => void,
 ): Promise<string> {
   const cacheKey = `${clientId}::${projectName}`;
   const cached = cache.get(cacheKey);
@@ -385,6 +526,7 @@ async function getOrCreateProject(
     .returning({ id: projects.id });
 
   cache.set(cacheKey, newProject.id);
+  onCreate?.();
   return newProject.id;
 }
 
@@ -1329,6 +1471,7 @@ export const integrationsRouter = router({
     return {
       count: contacts.length,
       importedCount,
+      capacity: await clientCapacity(ctx.db, importScope(ctx)),
       contacts: contacts.map((contact) => ({
         ...contact,
         alreadyImported: isAlreadyImported(contact),
@@ -1374,6 +1517,7 @@ export const integrationsRouter = router({
     return {
       count: allContacts.length,
       importedCount,
+      capacity: await clientCapacity(ctx.db, importScope(ctx)),
       contacts: allContacts.map((c) => ({
         ...c,
         alreadyImported: isAlreadyImported(c),
@@ -1401,7 +1545,6 @@ export const integrationsRouter = router({
         );
       }
 
-      // Get all Billy contacts first to check CVR numbers
       const apiKey = getApiKey(user?.billyApiKey || null);
       if (!apiKey)
         throw badRequest(
@@ -1415,59 +1558,15 @@ export const integrationsRouter = router({
         input.contactIds.includes(c.id),
       );
 
-      // Get existing clients to check for matches by billyId or CVR
-      const existingClients = await ctx.db.query.clients.findMany({
-        where: ctx.orgId
-          ? eq(clients.organizationId, ctx.orgId)
-          : eq(clients.userId, userId),
-        columns: { billyId: true, cvrNumber: true },
-      });
-
-      // Create sets for fast lookup
-      const existingBillyIds = new Set(
-        existingClients.map((c) => c.billyId).filter(Boolean),
-      );
-      const existingCvrNumbers = new Set(
-        existingClients
-          .map((c) => c.cvrNumber?.replace(/\s/g, ""))
-          .filter(Boolean),
-      );
-
-      // Check if contact is already imported (by billyId or CVR)
-      const isAlreadyImported = (contact: (typeof allContacts)[0]) => {
-        if (existingBillyIds.has(contact.id)) return true;
-        if (contact.registrationNo) {
-          const normalizedCvr = contact.registrationNo.replace(/\s/g, "");
-          if (existingCvrNumbers.has(normalizedCvr)) return true;
-        }
-        return false;
-      };
-
-      // Filter out already imported contacts
-      const newContacts = selectedContacts.filter((c) => !isAlreadyImported(c));
-      const skippedCount = selectedContacts.length - newContacts.length;
-
-      if (newContacts.length === 0) {
-        return {
-          imported: 0,
-          skipped: skippedCount,
-          total: input.contactIds.length,
-        };
-      }
-
-      let imported = 0;
-
-      // Import each new contact as a TimeTrack client
-      for (const contact of newContacts) {
-        try {
+      const { imported, existing } = await createContactClients(
+        ctx,
+        "Billy",
+        selectedContacts.map((contact) => {
           // Get email from primary contact person if available
           const primaryContactPerson =
             contact.contactPersons?.find((p) => p.isPrimary) ||
             contact.contactPersons?.[0];
-
-          await ctx.db.insert(clients).values({
-            userId,
-            organizationId: ctx.orgId,
+          return {
             name: contact.name,
             email: primaryContactPerson?.email || null,
             phone: contact.phone || null,
@@ -1480,22 +1579,20 @@ export const integrationsRouter = router({
             billyId: contact.id, // Save Billy ID for tracking
             isActive: true,
             isArchived: false,
-          });
-          imported++;
-
-          // Add to existing sets so we don't import duplicates within same batch
-          existingBillyIds.add(contact.id);
-          if (contact.registrationNo) {
-            existingCvrNumbers.add(contact.registrationNo.replace(/\s/g, ""));
-          }
-        } catch (error) {
-          console.error(`Failed to import contact ${contact.id}:`, error);
-        }
-      }
+          };
+        }),
+        {
+          identify: (c) => [
+            !!c.billyId && `id:${c.billyId}`,
+            cvrKey(c.cvrNumber),
+          ],
+          withinFile: false,
+        },
+      );
 
       return {
         imported,
-        skipped: skippedCount,
+        skipped: existing,
         total: input.contactIds.length,
       };
     }),
@@ -1518,59 +1615,30 @@ export const integrationsRouter = router({
         input.contactIds.includes(c.contactGuid || ""),
       );
 
-      let imported = 0;
-
-      // Import each contact as a TimeTrack client
-      for (const contact of selectedContacts) {
-        try {
-          // Dedup: skip if a client with the same dineroId or CVR already exists
-          const dedupeConditions = [];
-          if (contact.contactGuid) {
-            dedupeConditions.push(eq(clients.dineroId, contact.contactGuid));
-          }
-          if (contact.vatNumber) {
-            dedupeConditions.push(eq(clients.cvrNumber, contact.vatNumber));
-          }
-
-          if (dedupeConditions.length > 0) {
-            const existing = await ctx.db.query.clients.findFirst({
-              where: and(
-                ctx.orgId
-                  ? eq(clients.organizationId, ctx.orgId)
-                  : eq(clients.userId, userId),
-                or(...dedupeConditions),
-              ),
-              columns: { id: true },
-            });
-            if (existing) {
-              continue;
-            }
-          }
-
-          await ctx.db.insert(clients).values({
-            userId,
-            organizationId: ctx.orgId,
-            name: contact.name,
-            email: contact.email || null,
-            phone: contact.phone || null,
-            company: !contact.isPerson ? contact.name : null,
-            address: contact.street || null,
-            city: contact.city || null,
-            postalCode: contact.zipCode || null,
-            country: contact.countryKey === "DK" ? "Danmark" : null,
-            cvrNumber: contact.vatNumber || null,
-            dineroId: contact.contactGuid || null,
-            isActive: true,
-            isArchived: false,
-          });
-          imported++;
-        } catch (error) {
-          console.error(
-            `Failed to import contact ${contact.contactGuid}:`,
-            error,
-          );
-        }
-      }
+      const { imported } = await createContactClients(
+        ctx,
+        "Dinero",
+        selectedContacts.map((contact) => ({
+          name: contact.name,
+          email: contact.email || null,
+          phone: contact.phone || null,
+          company: !contact.isPerson ? contact.name : null,
+          address: contact.street || null,
+          city: contact.city || null,
+          postalCode: contact.zipCode || null,
+          country: contact.countryKey === "DK" ? "Danmark" : null,
+          cvrNumber: contact.vatNumber || null,
+          dineroId: contact.contactGuid || null,
+          isActive: true,
+          isArchived: false,
+        })),
+        {
+          identify: (c) => [
+            !!c.dineroId && `id:${c.dineroId}`,
+            cvrKey(c.cvrNumber),
+          ],
+        },
+      );
 
       return {
         imported,
@@ -3293,10 +3361,9 @@ export const integrationsRouter = router({
     const isAlreadyImported = (c: (typeof result.customers)[number]) => {
       if (c.customerNumber && existingEconomicNumbers.has(c.customerNumber))
         return true;
-      if (c.corporateIdentificationNumber) {
-        const normalized = c.corporateIdentificationNumber.replace(/\s/g, "");
-        if (existingCvrNumbers.has(normalized)) return true;
-      }
+      // Same number as syncEconomicToTimeTrack saves on the client
+      const cvr = c.corporateIdentificationNumber || c.vatNumber;
+      if (cvr && existingCvrNumbers.has(cvr.replace(/\s/g, ""))) return true;
       return false;
     };
 
@@ -3305,6 +3372,7 @@ export const integrationsRouter = router({
     return {
       count: result.customers.length,
       importedCount,
+      capacity: await clientCapacity(ctx.db, importScope(ctx)),
       customers: result.customers.map((c) => ({
         customerNumber: c.customerNumber,
         name: c.name,
@@ -3353,38 +3421,34 @@ export const integrationsRouter = router({
         input.customerNumbers.includes(c.customerNumber || 0),
       );
 
-      let imported = 0;
-
-      // Import each customer as a TimeTrack client
-      for (const customer of selectedCustomers) {
-        try {
-          await ctx.db.insert(clients).values({
-            userId,
-            organizationId: ctx.orgId,
-            name: customer.name,
-            email: customer.email || null,
-            phone: customer.telephoneAndFaxNumber || null,
-            company: customer.name,
-            address: customer.address || null,
-            city: customer.city || null,
-            postalCode: customer.zip || null,
-            country: customer.country || "Danmark",
-            cvrNumber:
-              customer.corporateIdentificationNumber ||
-              customer.vatNumber ||
-              null,
-            economicCustomerNumber: customer.customerNumber || null,
-            isActive: true,
-            isArchived: false,
-          });
-          imported++;
-        } catch (error) {
-          console.error(
-            `Failed to import customer ${customer.customerNumber}:`,
-            error,
-          );
-        }
-      }
+      const { imported } = await createContactClients(
+        ctx,
+        "e-conomic",
+        selectedCustomers.map((customer) => ({
+          name: customer.name,
+          email: customer.email || null,
+          phone: customer.telephoneAndFaxNumber || null,
+          company: customer.name,
+          address: customer.address || null,
+          city: customer.city || null,
+          postalCode: customer.zip || null,
+          country: customer.country || "Danmark",
+          cvrNumber:
+            customer.corporateIdentificationNumber ||
+            customer.vatNumber ||
+            null,
+          economicCustomerNumber: customer.customerNumber || null,
+          isActive: true,
+          isArchived: false,
+        })),
+        {
+          identify: (c) => [
+            !!c.economicCustomerNumber && `id:${c.economicCustomerNumber}`,
+            cvrKey(c.cvrNumber),
+          ],
+          withinFile: false,
+        },
+      );
 
       return { imported, total: selectedCustomers.length };
     }),
@@ -4519,6 +4583,106 @@ export const integrationsRouter = router({
       });
     }),
 
+  /**
+   * The clients in a file before it is imported: which are new, and how many
+   * the plan has room for. Creates nothing. A mutation because of the file.
+   */
+  previewImportClients: moduleWriteProcedure("clients")
+    .input(
+      z.discriminatedUnion("source", [
+        z.object({
+          source: z.enum(["clockify", "toggl"]),
+          csvContent: z.string(),
+          dateFormat: csvDateFormat.optional(),
+        }),
+        z.object({
+          source: z.literal("harvest"),
+          csvContent: z.string(),
+          billingFilter: z.enum(["all", "unbilled", "billed"]).default("all"),
+        }),
+        z.object({
+          source: z.literal("effihub"),
+          customersCSV: z.string(),
+          tasksCSV: z.string(),
+          prepaidPlansCSV: z.string().nullable(),
+          billingFilter: z.enum(["all", "unbilled", "billed"]).default("all"),
+        }),
+      ]),
+    )
+    .mutation(async ({ ctx, input }) => {
+      let candidates: ImportCandidate[];
+      if (input.source === "effihub") {
+        const files = parseEffihubFiles(input);
+        const inFile = effihubClients(files, input.billingFilter).map(
+          (c) => c.client,
+        );
+        // Time for a client the organisation has is imported, even when the
+        // customer file leaves it out. Such a name never creates a client.
+        const others = effihubOtherNames(files);
+        const preview = await previewImportClients(
+          ctx.db,
+          importScope(ctx),
+          nameCandidates([
+            ...inFile,
+            ...others.map((name) => ({ key: name, name })),
+          ]),
+          byName,
+        );
+        return {
+          ...preview,
+          newClients: preview.newClients.filter(
+            (c) => !others.includes(c.name),
+          ),
+        };
+      } else {
+        let entries: Array<{ client: string; project: string }>;
+        if (input.source === "harvest") {
+          entries = (await readHarvest(input)).filter((e) =>
+            matchesBillingFilter(input.billingFilter, e.isBilled),
+          );
+        } else {
+          entries = await (input.source === "clockify"
+            ? readClockify(input)
+            : readToggl(input));
+        }
+        ({ candidates } = await timeRowClients(entries));
+      }
+      return previewImportClients(ctx.db, importScope(ctx), candidates, byName);
+    }),
+
+  /** As previewImportClients, for tools whose tasks land on one client. */
+  previewImportTasks: moduleWriteProcedure("projects")
+    .input(
+      z.object({ source: z.enum(["trello", "todoist"]), content: z.string() }),
+    )
+    .mutation(async ({ ctx, input }) => {
+      let client: ImportClient;
+      if (input.source === "trello") {
+        const { projects: lists, tasks: cards } = parseTrelloJSON(
+          input.content,
+        );
+        client = {
+          key: "Trello Import",
+          name: "Trello Import",
+          projects: lists.length,
+          tasks: cards.length,
+        };
+      } else {
+        client = {
+          key: "Todoist Import",
+          name: "Todoist Import",
+          projects: 1,
+          tasks: parseTodoistCSV(input.content, "Todoist Import").tasks.length,
+        };
+      }
+      return previewImportClients(
+        ctx.db,
+        importScope(ctx),
+        nameCandidates([client]),
+        byName,
+      );
+    }),
+
   // Import data from Effihub CSV exports
   importEffihub: moduleWriteProcedure("clients")
     .input(
@@ -4530,25 +4694,21 @@ export const integrationsRouter = router({
         planTemplatesCSV: z.string().nullable(),
         labelsCSV: z.string().nullable(),
         billingFilter: z.enum(["all", "unbilled", "billed"]).default("all"),
+        newClients: newClientsInput,
       }),
     )
     .mutation(async ({ ctx, input }) => {
       const userId = ctx.session.user.id;
 
       // Parse all CSV files
-      const customers = parseEffihubCSV(input.customersCSV);
-      const tasks = parseEffihubCSV(input.tasksCSV);
-      const prepaidPlans = input.prepaidPlansCSV
-        ? parseEffihubCSV(input.prepaidPlansCSV)
-        : [];
+      const files = parseEffihubFiles(input);
+      const { tasks, prepaidPlans, planLookup: prepaidPlanLookup } = files;
       const usersData = input.usersCSV ? parseEffihubCSV(input.usersCSV) : [];
       const labelsData = input.labelsCSV
         ? parseEffihubCSV(input.labelsCSV)
         : [];
 
       // Statistics
-      let clientsImported = 0;
-      let clientsEnriched = 0;
       let prepaidPackagesImported = 0;
       let timeEntriesImported = 0;
       let timeEntriesBilled = 0;
@@ -4591,21 +4751,6 @@ export const integrationsRouter = router({
         labelMap.set(kundeId, existing);
       }
 
-      // prepaidPlans → Map<klippekortId, {clipValue, clipUnit, name}> for klip→hours conversion
-      const prepaidPlanLookup = new Map<
-        string,
-        { clipValue: number; clipUnit: string; name: string }
-      >();
-      for (const plan of prepaidPlans) {
-        const effihubId = sanitizeString(plan["Klippekort ID"]);
-        if (!effihubId) continue;
-        prepaidPlanLookup.set(effihubId, {
-          clipValue: Number.parseFloat(plan["Klip værdi"]) || 1,
-          clipUnit: sanitizeString(plan["Klip enhed"]) || "timer",
-          name: sanitizeString(plan["Klippekort navn"]) || "",
-        });
-      }
-
       // Scan tasks for earliest date per Klippekort ID (for purchaseDate)
       const earliestDateByPrepaid = new Map<string, Date>();
       for (const task of tasks) {
@@ -4620,31 +4765,19 @@ export const integrationsRouter = router({
         }
       }
 
-      // Step 1: Import clients and create lookup map
-      const clientIdMap = new Map<string, string>(); // Effihub ID -> TimeTrack UUID
-
-      for (const customer of customers) {
-        try {
+      // Step 1: Import clients
+      const enriched = new Set<string>();
+      const candidates = effihubClients(files, input.billingFilter)
+        .flatMap(({ client, rows }) =>
+          rows.map((customer, i) => ({
+            // Time and klippekort find the client by the first row's key
+            client: i ? { ...client, key: `${client.key}\n${i}` } : client,
+            customer,
+          })),
+        )
+        .map(({ client, customer }): ImportCandidate => {
+          const { name } = client;
           const effihubId = sanitizeString(customer["Kunde ID"]);
-          const name = sanitizeString(customer.Kunde);
-
-          if (!effihubId || !name) continue;
-
-          // Check if client already exists by name (simple duplicate detection)
-          const existingClient = await ctx.db.query.clients.findFirst({
-            where: (clients, { and, eq }) =>
-              and(
-                ctx.orgId
-                  ? eq(clients.organizationId, ctx.orgId)
-                  : eq(clients.userId, userId),
-                eq(clients.name, name),
-              ),
-          });
-
-          if (existingClient) {
-            clientIdMap.set(effihubId, existingClient.id);
-            continue;
-          }
 
           // Build address from parts
           const addressParts = [
@@ -4660,17 +4793,14 @@ export const integrationsRouter = router({
           let email = sanitizeString(customer["E-mail"]) || null;
           let phone = sanitizeString(customer.Telefon) || null;
           const contact = userContactMap.get(effihubId);
-          let enriched = false;
-
           if (!email && contact?.email) {
             email = contact.email;
-            enriched = true;
+            enriched.add(client.key);
           }
           if (!phone && contact?.phone) {
             phone = contact.phone;
-            enriched = true;
+            enriched.add(client.key);
           }
-          if (enriched) clientsEnriched++;
 
           // Kundetype: "Firma" → company = name, "Privatperson" → company = null
           const kundeType = sanitizeString(customer.Kundetype);
@@ -4701,11 +4831,9 @@ export const integrationsRouter = router({
 
           const notes = noteParts.length > 0 ? noteParts.join("\n") : null;
 
-          // Insert client
-          const [newClient] = await ctx.db
-            .insert(clients)
-            .values({
-              userId,
+          return {
+            client,
+            values: {
               name,
               email,
               phone,
@@ -4718,17 +4846,21 @@ export const integrationsRouter = router({
               notes,
               isActive: true,
               isArchived: false,
-            })
-            .returning();
-
-          if (newClient) {
-            clientIdMap.set(effihubId, newClient.id);
-            clientsImported++;
-          }
-        } catch (error) {
-          console.error("Failed to import customer:", error);
-        }
-      }
+            },
+          };
+        });
+      const imported = await createImportClients(
+        ctx.db,
+        importScope(ctx),
+        candidates,
+        byName,
+        input.newClients,
+      );
+      logFailedClients("Effihub", imported);
+      const omitted = new Set(imported.omitted.map((c) => c.key));
+      const clientsEnriched = imported.created.filter((k) =>
+        enriched.has(k),
+      ).length;
 
       // Step 2: Import prepaid packages (klippekort)
       const prepaidIdMap = new Map<string, string>(); // Effihub ID -> TimeTrack UUID
@@ -4745,6 +4877,7 @@ export const integrationsRouter = router({
           const status = sanitizeString(plan["Klip status"]);
 
           if (!effihubId || !customerName || clips === 0) continue;
+          if (omitted.has(customerName)) continue;
 
           // Find client by name
           const client = await ctx.db.query.clients.findFirst({
@@ -4836,17 +4969,27 @@ export const integrationsRouter = router({
       // Step 3: Import time entries
       for (const task of tasks) {
         try {
-          const customerName = sanitizeString(task.Kunde);
-          const timeString = sanitizeString(task.Forbrug);
-          const consumptionUnit = sanitizeString(task.Forbrugsenhed);
+          const row = parseEffihubTimeRow(task, prepaidPlanLookup);
+          if (!row) continue;
+          const { customerName, klippekortId, hours, date } = row;
+          const { isBillable, isBilled } = row;
           const description = sanitizeString(task.Opgavebeskrivelse);
-          const dateString = sanitizeString(task.Dato);
-          const klippekortId = sanitizeString(task["Klippekort ID"]);
           const taskType = sanitizeString(task["Opgave type"]);
-          const billingStatus = sanitizeString(task.Faktureringsstatus);
           const taskDetails = sanitizeString(task["Opgave detaljer"]);
 
-          if (!customerName || !dateString) continue;
+          if (hours === 0 || !date) {
+            timeEntriesSkipped++;
+            continue;
+          }
+          const filteredOut = !matchesBillingFilter(
+            input.billingFilter,
+            isBilled,
+          );
+          if (omitted.has(customerName)) {
+            // Counted per client in omittedClients
+            if (filteredOut) timeEntriesFilteredOut++;
+            continue;
+          }
 
           // Find client by name
           const client = await ctx.db.query.clients.findFirst({
@@ -4864,79 +5007,13 @@ export const integrationsRouter = router({
             continue;
           }
 
-          // Convert consumption to decimal hours based on unit
-          let hours = 0;
-          const isClipBased =
-            consumptionUnit.toLowerCase().includes("klip") ||
-            taskType.toLowerCase() === "klippekort";
-
-          if (isClipBased) {
-            // Klip-based: look up clip value from prepaid plan
-            const clipCount = Number.parseFloat(timeString) || 0;
-            if (clipCount === 0) {
-              timeEntriesSkipped++;
-              continue;
-            }
-            const planInfo = klippekortId
-              ? prepaidPlanLookup.get(klippekortId)
-              : null;
-            if (planInfo) {
-              hours = convertClipsToHours(
-                clipCount,
-                planInfo.clipValue,
-                planInfo.clipUnit,
-              );
-            } else {
-              // Fallback: assume 1 klip = 1 hour
-              hours = clipCount;
-            }
-          } else {
-            // Time-based (HH:MM or HH:MM:SS)
-            hours = convertTimeToDecimal(timeString);
-          }
-
-          if (hours === 0) {
-            timeEntriesSkipped++;
-            continue;
-          }
-
-          // Parse date
-          const date = parseDanishDate(dateString);
-          if (!date) {
-            timeEntriesSkipped++;
-            continue;
-          }
-
           // Find prepaid package if klippekort is linked
           const prepaidPackageId =
             klippekortId && klippekortId !== "---"
               ? prepaidIdMap.get(klippekortId)
               : null;
 
-          // Map Faktureringsstatus → isBillable + isBilled
-          let isBillable = true;
-          let isBilled = false;
-          const statusLower = billingStatus.toLowerCase();
-          if (statusLower === "faktureret" || statusLower === "betalt") {
-            isBillable = true;
-            isBilled = true;
-          } else if (statusLower === "fakturerbart" || statusLower === "") {
-            isBillable = true;
-            isBilled = false;
-          } else if (
-            statusLower === "ikke fakturerbart" ||
-            statusLower === "gratis"
-          ) {
-            isBillable = false;
-            isBilled = false;
-          }
-
-          // Apply billing filter
-          if (input.billingFilter === "unbilled" && isBilled) {
-            timeEntriesFilteredOut++;
-            continue;
-          }
-          if (input.billingFilter === "billed" && !isBilled) {
+          if (filteredOut) {
             timeEntriesFilteredOut++;
             continue;
           }
@@ -5005,8 +5082,9 @@ export const integrationsRouter = router({
       }
 
       return {
-        clients: clientsImported,
+        clients: imported.created.length,
         clientsEnriched,
+        omittedClients: imported.omitted,
         prepaidPackages: prepaidPackagesImported,
         timeEntries: timeEntriesImported,
         timeEntriesBilled,
@@ -5023,59 +5101,28 @@ export const integrationsRouter = router({
     .input(
       z.object({
         csvContent: z.string(),
-        dateFormat: z
-          .enum([
-            "YYYY-MM-DD",
-            "MM/DD/YYYY",
-            "DD/MM/YYYY",
-            "DD.MM.YYYY",
-            "M/D/YYYY",
-          ])
-          .optional(),
+        dateFormat: csvDateFormat.optional(),
         markAllAsBilled: z.boolean().default(false),
+        newClients: newClientsInput,
       }),
     )
     .mutation(async ({ ctx, input }) => {
       const userId = ctx.session.user.id;
 
-      // Auto-detect or use provided date format
-      let dateFormat: DateFormat;
-      if (input.dateFormat) {
-        dateFormat = input.dateFormat;
-      } else {
-        // Sample dates from first few rows for auto-detection
-        const lines = input.csvContent.split("\n").slice(1, 20);
-        const samples = lines
-          .map((l) => {
-            const parts = l.split(",");
-            // Start Date is typically around column index 7-9
-            return parts.find((p) =>
-              /^\d{1,4}[-/.]\d{1,2}[-/.]\d{2,4}$/.test(
-                p.trim().replace(/"/g, ""),
-              ),
-            );
-          })
-          .filter(Boolean) as string[];
+      const entries = await readClockify(input);
 
-        const detected = detectDateFormat(samples);
-        if (detected === "ambiguous") {
-          throw badRequest(
-            await tr("serverErrors", "integrations.import.ambiguousDate"),
-          );
-        }
-        dateFormat = detected;
-      }
-
-      const entries = parseClockifyCSV(input.csvContent, dateFormat);
-      if (entries.length === 0) {
-        throw badRequest(
-          await tr("serverErrors", "integrations.import.noValidRows"),
-        );
-      }
-
-      const clientCache = new Map<string, string>();
+      const { candidates, clientNameOf, projectNameOf } =
+        await timeRowClients(entries);
+      const imported = await createImportClients(
+        ctx.db,
+        importScope(ctx),
+        candidates,
+        byName,
+        input.newClients,
+      );
+      logFailedClients("Clockify", imported);
+      const omitted = new Set(imported.omitted.map((c) => c.key));
       const projectCache = new Map<string, string>();
-      let clientsCreated = 0;
       let projectsCreated = 0;
       let timeEntriesImported = 0;
       let timeEntriesBilled = 0;
@@ -5083,38 +5130,25 @@ export const integrationsRouter = router({
       let totalHoursImported = 0;
 
       for (const entry of entries) {
+        const clientName = clientNameOf(entry);
+        if (omitted.has(clientName)) continue;
         try {
-          const clientName =
-            entry.client ||
-            (await tr("serverErrors", "integrations.import.unknownClient"));
-          const clientId = await getOrCreateClient(
-            ctx.db,
-            userId,
-            clientName,
-            clientCache,
-            ctx.orgId,
-          );
-          if (!clientCache.has(clientName)) {
-            clientsCreated++;
-            clientCache.set(clientName, clientId);
+          const clientId = imported.ids.get(clientName);
+          if (!clientId) {
+            timeEntriesSkipped++;
+            continue;
           }
-
-          const projectName =
-            entry.project ||
-            (await tr("serverErrors", "common.unknownProjectName"));
-          const projectKey = `${clientId}::${projectName}`;
           const projectId = await getOrCreateProject(
             ctx.db,
             userId,
-            projectName,
+            projectNameOf(entry),
             clientId,
             projectCache,
             ctx.orgId,
+            () => {
+              projectsCreated++;
+            },
           );
-          if (!projectCache.has(projectKey)) {
-            projectsCreated++;
-            projectCache.set(projectKey, projectId);
-          }
 
           // Build notes from Task + Tags
           const noteParts: string[] = [];
@@ -5154,7 +5188,8 @@ export const integrationsRouter = router({
       }
 
       return {
-        clients: clientsCreated,
+        clients: imported.created.length,
+        omittedClients: imported.omitted,
         projects: projectsCreated,
         timeEntries: timeEntriesImported,
         timeEntriesBilled,
@@ -5168,56 +5203,28 @@ export const integrationsRouter = router({
     .input(
       z.object({
         csvContent: z.string(),
-        dateFormat: z
-          .enum([
-            "YYYY-MM-DD",
-            "MM/DD/YYYY",
-            "DD/MM/YYYY",
-            "DD.MM.YYYY",
-            "M/D/YYYY",
-          ])
-          .optional(),
+        dateFormat: csvDateFormat.optional(),
         markAllAsBilled: z.boolean().default(false),
+        newClients: newClientsInput,
       }),
     )
     .mutation(async ({ ctx, input }) => {
       const userId = ctx.session.user.id;
 
-      let dateFormat: DateFormat;
-      if (input.dateFormat) {
-        dateFormat = input.dateFormat;
-      } else {
-        const lines = input.csvContent.split("\n").slice(1, 20);
-        const samples = lines
-          .map((l) => {
-            const parts = l.split(",");
-            return parts.find((p) =>
-              /^\d{1,4}[-/.]\d{1,2}[-/.]\d{2,4}$/.test(
-                p.trim().replace(/"/g, ""),
-              ),
-            );
-          })
-          .filter(Boolean) as string[];
+      const entries = await readToggl(input);
 
-        const detected = detectDateFormat(samples);
-        if (detected === "ambiguous") {
-          throw badRequest(
-            await tr("serverErrors", "integrations.import.ambiguousDate"),
-          );
-        }
-        dateFormat = detected;
-      }
-
-      const entries = parseTogglCSV(input.csvContent, dateFormat);
-      if (entries.length === 0) {
-        throw badRequest(
-          await tr("serverErrors", "integrations.import.noValidRows"),
-        );
-      }
-
-      const clientCache = new Map<string, string>();
+      const { candidates, clientNameOf, projectNameOf } =
+        await timeRowClients(entries);
+      const imported = await createImportClients(
+        ctx.db,
+        importScope(ctx),
+        candidates,
+        byName,
+        input.newClients,
+      );
+      logFailedClients("Toggl", imported);
+      const omitted = new Set(imported.omitted.map((c) => c.key));
       const projectCache = new Map<string, string>();
-      let clientsCreated = 0;
       let projectsCreated = 0;
       let timeEntriesImported = 0;
       let timeEntriesBilled = 0;
@@ -5225,38 +5232,25 @@ export const integrationsRouter = router({
       let totalHoursImported = 0;
 
       for (const entry of entries) {
+        const clientName = clientNameOf(entry);
+        if (omitted.has(clientName)) continue;
         try {
-          const clientName =
-            entry.client ||
-            (await tr("serverErrors", "integrations.import.unknownClient"));
-          const clientId = await getOrCreateClient(
-            ctx.db,
-            userId,
-            clientName,
-            clientCache,
-            ctx.orgId,
-          );
-          if (!clientCache.has(clientName)) {
-            clientsCreated++;
-            clientCache.set(clientName, clientId);
+          const clientId = imported.ids.get(clientName);
+          if (!clientId) {
+            timeEntriesSkipped++;
+            continue;
           }
-
-          const projectName =
-            entry.project ||
-            (await tr("serverErrors", "common.unknownProjectName"));
-          const projectKey = `${clientId}::${projectName}`;
           const projectId = await getOrCreateProject(
             ctx.db,
             userId,
-            projectName,
+            projectNameOf(entry),
             clientId,
             projectCache,
             ctx.orgId,
+            () => {
+              projectsCreated++;
+            },
           );
-          if (!projectCache.has(projectKey)) {
-            projectsCreated++;
-            projectCache.set(projectKey, projectId);
-          }
 
           const noteParts: string[] = [];
           if (entry.task) noteParts.push(`Opgave: ${entry.task}`);
@@ -5295,7 +5289,8 @@ export const integrationsRouter = router({
       }
 
       return {
-        clients: clientsCreated,
+        clients: imported.created.length,
+        omittedClients: imported.omitted,
         projects: projectsCreated,
         timeEntries: timeEntriesImported,
         timeEntriesBilled,
@@ -5310,70 +5305,56 @@ export const integrationsRouter = router({
       z.object({
         csvContent: z.string(),
         billingFilter: z.enum(["all", "unbilled", "billed"]).default("all"),
+        newClients: newClientsInput,
       }),
     )
     .mutation(async ({ ctx, input }) => {
       const userId = ctx.session.user.id;
 
-      const entries = parseHarvestCSV(input.csvContent);
-      if (entries.length === 0) {
-        throw badRequest(
-          await tr("serverErrors", "integrations.import.noValidRows"),
-        );
-      }
+      const allEntries = await readHarvest(input);
+      const entries = allEntries.filter((e) =>
+        matchesBillingFilter(input.billingFilter, e.isBilled),
+      );
+      const timeEntriesFilteredOut = allEntries.length - entries.length;
 
-      const clientCache = new Map<string, string>();
+      const { candidates, clientNameOf, projectNameOf } =
+        await timeRowClients(entries);
+      const imported = await createImportClients(
+        ctx.db,
+        importScope(ctx),
+        candidates,
+        byName,
+        input.newClients,
+      );
+      logFailedClients("Harvest", imported);
+      const omitted = new Set(imported.omitted.map((c) => c.key));
       const projectCache = new Map<string, string>();
-      let clientsCreated = 0;
       let projectsCreated = 0;
       let timeEntriesImported = 0;
       let timeEntriesBilled = 0;
       let timeEntriesSkipped = 0;
-      let timeEntriesFilteredOut = 0;
       let totalHoursImported = 0;
 
       for (const entry of entries) {
+        const clientName = clientNameOf(entry);
+        if (omitted.has(clientName)) continue;
         try {
-          // Apply billing filter
-          if (input.billingFilter === "unbilled" && entry.isBilled) {
-            timeEntriesFilteredOut++;
+          const clientId = imported.ids.get(clientName);
+          if (!clientId) {
+            timeEntriesSkipped++;
             continue;
           }
-          if (input.billingFilter === "billed" && !entry.isBilled) {
-            timeEntriesFilteredOut++;
-            continue;
-          }
-          const clientName =
-            entry.client ||
-            (await tr("serverErrors", "integrations.import.unknownClient"));
-          const clientId = await getOrCreateClient(
-            ctx.db,
-            userId,
-            clientName,
-            clientCache,
-            ctx.orgId,
-          );
-          if (!clientCache.has(clientName)) {
-            clientsCreated++;
-            clientCache.set(clientName, clientId);
-          }
-
-          const projectName =
-            entry.project ||
-            (await tr("serverErrors", "common.unknownProjectName"));
-          const projectKey = `${clientId}::${projectName}`;
           const projectId = await getOrCreateProject(
             ctx.db,
             userId,
-            projectName,
+            projectNameOf(entry),
             clientId,
             projectCache,
             ctx.orgId,
+            () => {
+              projectsCreated++;
+            },
           );
-          if (!projectCache.has(projectKey)) {
-            projectsCreated++;
-            projectCache.set(projectKey, projectId);
-          }
 
           // Harvest-specific: append external URL to notes
           const noteParts: string[] = [];
@@ -5406,7 +5387,8 @@ export const integrationsRouter = router({
       }
 
       return {
-        clients: clientsCreated,
+        clients: imported.created.length,
+        omittedClients: imported.omitted,
         projects: projectsCreated,
         timeEntries: timeEntriesImported,
         timeEntriesBilled,
@@ -5451,14 +5433,7 @@ export const integrationsRouter = router({
         }
         clientId = input.clientId;
       } else {
-        const cache = new Map<string, string>();
-        clientId = await getOrCreateClient(
-          ctx.db,
-          userId,
-          "Trello Import",
-          cache,
-          ctx.orgId,
-        );
+        clientId = await collectingClient(ctx, "Trello Import");
       }
 
       // Create projects (one per Trello list)
@@ -5597,14 +5572,7 @@ export const integrationsRouter = router({
         }
         clientId = input.clientId;
       } else {
-        const cache = new Map<string, string>();
-        clientId = await getOrCreateClient(
-          ctx.db,
-          userId,
-          "Todoist Import",
-          cache,
-          ctx.orgId,
-        );
+        clientId = await collectingClient(ctx, "Todoist Import");
       }
 
       // Create project

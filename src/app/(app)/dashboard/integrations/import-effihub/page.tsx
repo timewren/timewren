@@ -14,7 +14,15 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { toast } from "sonner";
+import { PlanNote, planNoteClientLimit } from "@/components/billing/PlanNote";
+import {
+  ImportCapacityPanel,
+  isPlanLimitError,
+  OmittedClients,
+} from "@/components/import/ImportCapacity";
 import type { BillingFilter } from "@/components/import/ImportPage";
+import { useImportCheck } from "@/components/import/useImportCheck";
+import type { ImportClient } from "@/lib/imports/client-groups";
 import { trpc } from "@/providers/trpc-provider";
 
 interface FileUploadState {
@@ -46,8 +54,10 @@ export default function ImportEffihubPage() {
   const [importResult, setImportResult] = useState<{
     success: boolean;
     message: string;
+    planLimit?: boolean;
     stats?: {
       clients: number;
+      omittedClients: ImportClient[];
       clientsEnriched: number;
       prepaidPackages: number;
       timeEntries: number;
@@ -57,6 +67,10 @@ export default function ImportEffihubPage() {
       totalHoursImported: number;
     };
   } | null>(null);
+
+  const importCheck = useImportCheck();
+  const { preview, choice, isChecking, reset } = importCheck;
+  const previewMutation = trpc.integrations.previewImportClients.useMutation();
 
   // Update onboarding progress mutation
   const updateOnboardingMutation =
@@ -70,6 +84,7 @@ export default function ImportEffihubPage() {
         stats: data,
       });
       setIsImporting(false);
+      reset();
 
       // If coming from onboarding, update progress and redirect back
       if (isOnboarding) {
@@ -81,12 +96,16 @@ export default function ImportEffihubPage() {
             prepaidPackagesImported: data.prepaidPackages,
           });
 
+          // Stay on the page when something was left out, so it can be read
+          if (data.omittedClients.length > 0) return;
+
           // Wait a moment to show success message, then redirect
           setTimeout(() => {
             router.push("/dashboard/onboarding?step=complete");
           }, 2000);
         } catch (error) {
           console.error("Failed to update onboarding:", error);
+          if (data.omittedClients.length > 0) return;
           // Still redirect even if onboarding update fails
           setTimeout(() => {
             router.push("/dashboard/onboarding?step=complete");
@@ -95,17 +114,26 @@ export default function ImportEffihubPage() {
       }
     },
     onError: (error) => {
-      setImportResult({
-        success: false,
-        message: error.message || tPage("failed"),
-      });
-      setIsImporting(false);
+      showError(error);
     },
   });
+
+  const showError = (error: unknown) => {
+    const planLimit = isPlanLimitError(error);
+    // The room changed since the check: check the files again
+    if (planLimit) importCheck.roomChanged();
+    setImportResult({
+      success: false,
+      planLimit,
+      message: (error instanceof Error && error.message) || tPage("failed"),
+    });
+    setIsImporting(false);
+  };
 
   const handleFileChange = (key: keyof FileUploadState, file: File | null) => {
     setFiles((prev) => ({ ...prev, [key]: file }));
     setImportResult(null);
+    reset();
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -116,29 +144,44 @@ export default function ImportEffihubPage() {
       return;
     }
 
-    setIsImporting(true);
+    setImportResult(null);
+
+    const { customers, tasks } = files;
+    const textOf = async (file: File | null) => (file ? file.text() : null);
+    const readFiles = async () => ({
+      customersCSV: await customers.text(),
+      usersCSV: await textOf(files.users),
+      tasksCSV: await tasks.text(),
+      prepaidPlansCSV: await textOf(files.prepaidPlans),
+      planTemplatesCSV: await textOf(files.planTemplates),
+      labelsCSV: await textOf(files.labels),
+    });
+
+    let content: Awaited<ReturnType<typeof readFiles>> | null;
+    try {
+      content = await importCheck.prepare(
+        readFiles,
+        ({ customersCSV, tasksCSV, prepaidPlansCSV }) =>
+          previewMutation.mutateAsync({
+            source: "effihub",
+            customersCSV,
+            tasksCSV,
+            prepaidPlansCSV,
+            billingFilter,
+          }),
+      );
+    } catch (error) {
+      showError(error);
+      return;
+    }
+    if (!content) return;
 
     try {
-      // Read all files as text
-      const customersText = await files.customers.text();
-      const usersText = files.users ? await files.users.text() : null;
-      const tasksText = await files.tasks.text();
-      const prepaidPlansText = files.prepaidPlans
-        ? await files.prepaidPlans.text()
-        : null;
-      const planTemplatesText = files.planTemplates
-        ? await files.planTemplates.text()
-        : null;
-      const labelsText = files.labels ? await files.labels.text() : null;
-
+      setIsImporting(true);
       await importMutation.mutateAsync({
-        customersCSV: customersText,
-        usersCSV: usersText,
-        tasksCSV: tasksText,
-        prepaidPlansCSV: prepaidPlansText,
-        planTemplatesCSV: planTemplatesText,
-        labelsCSV: labelsText,
+        ...content,
         billingFilter,
+        newClients: choice?.newClients,
       });
     } catch (error) {
       console.error("Import error:", error);
@@ -147,7 +190,10 @@ export default function ImportEffihubPage() {
   };
 
   const canImport =
-    (files.customers !== null || files.tasks !== null) && !isImporting;
+    (files.customers !== null || files.tasks !== null) &&
+    !isImporting &&
+    !isChecking &&
+    choice?.canImport !== false;
 
   return (
     <div className="mx-auto max-w-4xl space-y-4">
@@ -299,7 +345,11 @@ export default function ImportEffihubPage() {
                   name="billingFilter"
                   value={value}
                   checked={billingFilter === value}
-                  onChange={() => setBillingFilter(value)}
+                  onChange={() => {
+                    setBillingFilter(value);
+                    setImportResult(null);
+                    reset();
+                  }}
                   className="text-brand-600 dark:text-brand-400 focus:ring-brand-500"
                 />
                 {label}
@@ -311,9 +361,21 @@ export default function ImportEffihubPage() {
           </p>
         </div>
 
+        {preview && choice && (
+          <div className="mt-6">
+            <ImportCapacityPanel
+              preview={preview}
+              choice={choice}
+              onToggle={importCheck.toggle}
+              headingRef={importCheck.headingRef}
+            />
+          </div>
+        )}
+
         {/* Import Result */}
         {importResult && (
           <div
+            role={importResult.success ? "status" : "alert"}
             className={`mt-6 rounded-lg p-4 ${
               importResult.success
                 ? "bg-green-50 text-green-800 dark:bg-green-950 dark:text-green-200"
@@ -381,6 +443,25 @@ export default function ImportEffihubPage() {
           </div>
         )}
 
+        {importResult?.planLimit && (
+          <div className="mt-3">
+            <PlanNote>{planNoteClientLimit("free")}</PlanNote>
+          </div>
+        )}
+        {!!importResult?.stats?.omittedClients.length && (
+          <div className="mt-3 space-y-3">
+            <OmittedClients clients={importResult.stats.omittedClients} />
+            {isOnboarding && (
+              <Link
+                href="/dashboard/onboarding?step=complete"
+                className="inline-block text-sm font-medium text-brand-600 hover:text-brand-700 dark:text-brand-400 dark:hover:text-brand-300"
+              >
+                {tPage("continueOnboarding")}
+              </Link>
+            )}
+          </div>
+        )}
+
         {/* Submit Button */}
         <div className="mt-6 flex items-center gap-4">
           <button
@@ -388,15 +469,25 @@ export default function ImportEffihubPage() {
             disabled={!canImport}
             className="flex items-center gap-2 rounded-lg bg-tt-gran px-6 py-3 font-medium text-tt-paa-gran transition-colors hover:bg-tt-gran-moerk disabled:cursor-not-allowed disabled:opacity-50"
           >
-            {isImporting ? (
+            {isImporting || isChecking ? (
               <>
                 <Loader2 className="h-5 w-5 animate-spin" />
-                {tPage("importing")}
+                {tPage(
+                  isChecking && importCheck.needsCheck
+                    ? "checking"
+                    : "importing",
+                )}
               </>
             ) : (
               <>
                 <Upload className="h-5 w-5" />
-                {tPage("start")}
+                {tPage(
+                  preview
+                    ? "importNow"
+                    : importCheck.needsCheck
+                      ? "check"
+                      : "start",
+                )}
               </>
             )}
           </button>
@@ -459,10 +550,10 @@ function FileUploadField({
         {label}{" "}
         {required && <span className="text-red-600 dark:text-red-400">*</span>}
       </label>
-      <div className="flex items-center gap-3">
+      <div className="flex flex-wrap items-center gap-3">
         <label
           htmlFor={id}
-          className="flex cursor-pointer items-center gap-2 rounded-lg border border-gray-200 bg-white px-4 py-2 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 dark:hover:bg-gray-800"
+          className="relative flex cursor-pointer items-center gap-2 rounded-lg border focus-within:ring-2 focus-within:ring-brand-500 border-gray-200 bg-white px-4 py-2 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 dark:hover:bg-gray-800"
         >
           <FileUp className="h-4 w-4" />
           {tPage("chooseFile")}
@@ -470,7 +561,7 @@ function FileUploadField({
             id={id}
             type="file"
             accept={accept}
-            className="hidden"
+            className="sr-only"
             onChange={(e) => {
               const selectedFile = e.target.files?.[0] || null;
               onChange(selectedFile);
@@ -485,6 +576,7 @@ function FileUploadField({
             <button
               type="button"
               onClick={() => onChange(null)}
+              aria-label={tPage("removeFile")}
               className="text-red-600 hover:text-red-700"
             >
               <X className="h-4 w-4" />

@@ -2,11 +2,18 @@ import { TRPCError } from "@trpc/server";
 import { and, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 import { tr } from "@/i18n/server-text";
+import type { db as DbClient } from "@/lib/db";
 import { clients, imports, projects, users } from "@/lib/db/schema";
+import {
+  assertRoomForClients,
+  clientCapacity,
+  type ImportScope,
+} from "@/lib/imports/client-capacity";
 import {
   ACTIVE_IMPORT_STATUSES,
   CANCELLABLE_IMPORT_STATUSES,
 } from "@/lib/imports/status";
+import { timeOpsNewClients } from "@/lib/imports/timeops-clients";
 import {
   classifyTimeOpsError,
   createTimeOpsClient,
@@ -16,7 +23,7 @@ import {
 } from "@/lib/integrations/timeops";
 import { appUrlEnv } from "@/lib/runtime-env";
 import { encrypt } from "@/lib/utils/encryption";
-import { protectedProcedure, router } from "../trpc";
+import { protectedProcedure, resolveImportPlanTier, router } from "../trpc";
 
 // ============================================
 // Types stored in JSONB columns
@@ -63,6 +70,18 @@ function logTriggerFailure(error: unknown): void {
     "[Import] Straks-start fejlede; næste cron-kørsel tager importen:",
     error instanceof Error ? error.message : error,
   );
+}
+
+async function importScope(ctx: {
+  db: typeof DbClient;
+  orgId: string | null;
+  session: { user: { id: string } };
+}): Promise<ImportScope> {
+  const caller = { orgId: ctx.orgId, userId: ctx.session.user.id };
+  return {
+    ...caller,
+    planTier: await resolveImportPlanTier({ db: ctx.db, ...caller }),
+  };
 }
 
 export const importsRouter = router({
@@ -323,6 +342,7 @@ export const importsRouter = router({
         id: importRow.id,
         status: importRow.status,
         previewData: importRow.previewData as PreviewData | null,
+        capacity: await clientCapacity(ctx.db, await importScope(ctx)),
         conflictResolutions: importRow.conflictResolutions,
         totalEntries: importRow.totalEntries,
         createdAt: importRow.createdAt,
@@ -336,7 +356,7 @@ export const importsRouter = router({
         conflictResolutions: z.object({
           clients: z.record(
             z.string(),
-            z.enum(["skip", "create_new", "merge"]),
+            z.enum(["skip", "create_new", "merge", "omit"]),
           ),
           projects: z.record(
             z.string(),
@@ -368,6 +388,20 @@ export const importsRouter = router({
           }),
         });
       }
+
+      // Afvis med det samme, så valget kan rettes. Cron-kørslen tjekker igen
+      // under lås, før den opretter noget.
+      const { clients: choices } = input.conflictResolutions;
+      const preview = importRow.previewData as PreviewData | null;
+      await assertRoomForClients(
+        ctx.db,
+        await importScope(ctx),
+        preview
+          ? timeOpsNewClients(preview, choices).filter(
+              (c) => choices[c.key] !== "omit",
+            ).length
+          : 0,
+      );
 
       await ctx.db
         .update(imports)

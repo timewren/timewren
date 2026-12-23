@@ -11,20 +11,30 @@ import { trpc } from "@/providers/trpc-provider";
 export default function ImportTogglPage() {
   const t = useTranslations("integrations.toggl");
   const importMutation = trpc.integrations.importToggl.useMutation();
+  const previewMutation = trpc.integrations.previewImportClients.useMutation();
 
   const handleImport = async (
     content: string,
     dateFormat?: DateFormat,
     _billingFilter?: unknown,
     markAllAsBilled?: boolean,
+    newClients?: string[],
   ): Promise<TimeImportResult> => {
     const result = await importMutation.mutateAsync({
       csvContent: content,
       dateFormat,
       markAllAsBilled: markAllAsBilled ?? false,
+      newClients,
     });
     return { type: "time", ...result };
   };
+
+  const handlePreview = (csvContent: string, dateFormat?: DateFormat) =>
+    previewMutation.mutateAsync({
+      source: "toggl",
+      csvContent,
+      dateFormat,
+    });
 
   return (
     <ImportPage
@@ -38,6 +48,7 @@ export default function ImportTogglPage() {
       fileLabel={t("fileLabel")}
       importType="time"
       onImport={handleImport}
+      onPreview={handlePreview}
       showDateFormatPicker
       showMarkAllAsBilled
       importSource="toggl"

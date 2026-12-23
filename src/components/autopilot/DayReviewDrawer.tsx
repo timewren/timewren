@@ -118,13 +118,19 @@ export function DayReviewDrawer({
     [history, date],
   );
 
+  const latestFile = useRef<File>(null);
   async function loadHistory(file: File | undefined) {
     if (!file) return;
+    latestFile.current = file;
     try {
-      const visits = parseBrowserHistory(JSON.parse(await file.text()));
+      const text = await file.text();
+      // En nyere fil er valgt, mens denne blev læst
+      if (latestFile.current !== file) return;
+      const visits = parseBrowserHistory(JSON.parse(text));
       if (visits.length === 0) throw new Error("empty");
       setHistory({ file: file.name, visits });
     } catch {
+      if (latestFile.current !== file) return;
       toast.error(t("history.failed"));
     }
   }

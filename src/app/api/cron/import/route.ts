@@ -14,7 +14,18 @@ import {
   timeEntryTags,
   users,
 } from "@/lib/db/schema";
+import {
+  byName,
+  createImportClients,
+  type ImportCandidate,
+} from "@/lib/imports/client-capacity";
+import type { ImportClient } from "@/lib/imports/client-groups";
 import { failStaleProcessingImports } from "@/lib/imports/status";
+import {
+  type ClientResolution,
+  timeOpsNewClients,
+  usesExistingClient,
+} from "@/lib/imports/timeops-clients";
 import {
   createTimeOpsClient,
   type TimeOpsRegistration,
@@ -26,12 +37,13 @@ import {
   entryDateFromStr,
   toCopenhagenDateStr,
 } from "@/lib/time/copenhagen";
+import { appCodeOf, upgradeUrlOf } from "@/lib/trpc/app-code";
 import type {
-  PreviewClient,
   PreviewData,
   PreviewProject,
   PreviewTag,
 } from "@/lib/trpc/routers/imports";
+import { resolveImportPlanTier } from "@/lib/trpc/trpc";
 import { decrypt } from "@/lib/utils/encryption";
 import { captureRouteError } from "@/lib/utils/sentry";
 
@@ -51,7 +63,7 @@ const TAG_COLORS = [
 ];
 
 interface ConflictResolutions {
-  clients: Record<string, "skip" | "create_new" | "merge">;
+  clients: Record<string, ClientResolution>;
   projects: Record<string, "skip" | "create_new" | "merge">;
 }
 
@@ -66,6 +78,8 @@ interface ImportError {
   sourceId?: string;
   message: string;
   timestamp: string;
+  /** Link to the plans when the client limit stopped the import. */
+  upgradeUrl?: string;
 }
 
 interface ImportResults {
@@ -73,6 +87,8 @@ interface ImportResults {
   projects: { imported: number; skipped: number; merged: number };
   tags: { imported: number; skipped: number };
   entries: { imported: number; skipped: number; failed: number };
+  /** New clients the user left out, with what belonged to them. */
+  omittedClients?: ImportClient[];
 }
 
 export const GET = withCronLogging("import", async (_request) => {
@@ -141,6 +157,7 @@ export const GET = withCronLogging("import", async (_request) => {
   } catch (err) {
     console.error(`[Cron][import] Import ${importRow.id} failed:`, err);
     const existingErrors = (importRow.errors as ImportError[]) ?? [];
+    const link = upgradeUrlOf(err);
     await db
       .update(imports)
       .set({
@@ -151,6 +168,7 @@ export const GET = withCronLogging("import", async (_request) => {
             resource: "entry",
             message: err instanceof Error ? err.message : String(err),
             timestamp: new Date().toISOString(),
+            ...(link && { upgradeUrl: link }),
           },
         ],
         completedAt: new Date(),
@@ -183,6 +201,11 @@ export const GET = withCronLogging("import", async (_request) => {
       }
     } catch (emailErr) {
       console.error("[Cron][import] Failed to send failure email:", emailErr);
+    }
+
+    // A full plan is an expected answer to the user, not a fault to report
+    if (appCodeOf(err) === "PLAN_LIMIT_REACHED") {
+      return { itemsProcessed: 1, itemsSucceeded: 0, itemsFailed: 1 };
     }
 
     // Return a Response directly so the helper logs it as success=true
@@ -259,6 +282,13 @@ async function runPhases(
     entries: { imported: 0, skipped: 0, failed: 0 },
   };
 
+  const planTier = await resolveImportPlanTier({
+    db,
+    userId: importRow.userId,
+    orgId,
+  });
+  const omitted = new OmittedClients(previewData, resolutions.clients, results);
+
   // Helper to bail out early if the user cancelled mid-import.
   const isCancelled = async () => {
     const row = await db.query.imports.findFirst({
@@ -268,11 +298,14 @@ async function runPhases(
     return row?.status === "cancelled";
   };
 
-  // Phase 1: Tags
-  await runTagsPhase(
+  // Phase 1: Clients. First, because a full plan stops the import here, before
+  // anything else is created.
+  await runClientsPhase(
     importRow.userId,
     orgId,
-    previewData.tags,
+    previewData,
+    resolutions.clients,
+    planTier,
     idMapping,
     results,
     errors,
@@ -280,12 +313,11 @@ async function runPhases(
   await persistProgress(importRow.id, { idMapping, results, errors });
   if (await isCancelled()) return;
 
-  // Phase 2: Clients
-  await runClientsPhase(
+  // Phase 2: Tags
+  await runTagsPhase(
     importRow.userId,
     orgId,
-    previewData.clients,
-    resolutions.clients,
+    previewData.tags,
     idMapping,
     results,
     errors,
@@ -299,6 +331,7 @@ async function runPhases(
     orgId,
     previewData.projects,
     resolutions.projects,
+    omitted,
     idMapping,
     results,
     errors,
@@ -307,7 +340,15 @@ async function runPhases(
   if (await isCancelled()) return;
 
   // Phase 4: Entries (per-page cancel check is inside runEntriesPhase)
-  await runEntriesPhase(importRow, orgId, client, idMapping, results, errors);
+  await runEntriesPhase(
+    importRow,
+    { userId: importRow.userId, orgId, planTier },
+    client,
+    idMapping,
+    results,
+    errors,
+    omitted,
+  );
 
   // Re-check status before overwriting — if the user cancelled during
   // entry processing, runEntriesPhase returned early but we must NOT
@@ -348,6 +389,10 @@ async function runPhases(
         importedEntries: results.entries.imported,
         skippedEntries: results.entries.skipped,
         failedEntries: results.entries.failed,
+        omittedEntries: (results.omittedClients ?? []).reduce(
+          (sum, c) => sum + (c.timeEntries ?? 0),
+          0,
+        ),
         totalEntries: importRow.totalEntries,
         source: importRow.source === "timeops" ? "TimeOps" : importRow.source,
       });
@@ -438,21 +483,59 @@ async function runTagsPhase(
   }
 }
 
+/**
+ * Clients the user left out because the plan has no room for them. Their
+ * projects and entries are counted here instead of being reported as errors.
+ */
+class OmittedClients {
+  private readonly byProject = new Map<string, ImportClient>();
+
+  constructor(
+    preview: PreviewData,
+    resolutions: Record<string, ClientResolution>,
+    results: ImportResults,
+  ) {
+    results.omittedClients = timeOpsNewClients(preview, resolutions)
+      .filter((c) => resolutions[c.key] === "omit")
+      .map((c) => ({ ...c, timeEntries: 0 }));
+    const byClient = new Map(results.omittedClients.map((c) => [c.key, c]));
+    for (const p of preview.projects) {
+      const client = byClient.get(p.sourceCustomerId);
+      if (client) this.byProject.set(p.sourceId, client);
+    }
+  }
+
+  hasProject(sourceId: string): boolean {
+    return this.byProject.has(sourceId);
+  }
+
+  /** Count the entry and return true when its project was left out. */
+  takesEntry(projectId: number | string | null): boolean {
+    const client =
+      projectId == null ? undefined : this.byProject.get(String(projectId));
+    if (client) client.timeEntries = (client.timeEntries ?? 0) + 1;
+    return !!client;
+  }
+}
+
 async function runClientsPhase(
   userId: string,
   orgId: string | null,
-  previewClients: PreviewClient[],
-  resolutions: Record<string, "skip" | "create_new" | "merge">,
+  preview: PreviewData,
+  resolutions: Record<string, ClientResolution>,
+  planTier: string | null,
   idMapping: IdMapping,
   results: ImportResults,
   errors: ImportError[],
 ): Promise<void> {
-  for (const client of previewClients) {
-    const resolution = resolutions[client.sourceId] ?? "create_new";
+  const candidates: ImportCandidate[] = [];
+  for (const client of preview.clients) {
+    const resolution = resolutions[client.sourceId];
+    if (resolution === "omit") continue;
 
     // If there's a conflict and user chose skip or merge, reuse existing.
     // Both map to the existing client — the difference is the counter.
-    if (client.conflict && (resolution === "skip" || resolution === "merge")) {
+    if (client.conflict && usesExistingClient(client, resolution)) {
       idMapping.clients[client.sourceId] = client.conflict.existingClientId;
       if (resolution === "skip") {
         results.clients.skipped++;
@@ -461,30 +544,36 @@ async function runClientsPhase(
       }
       continue;
     }
+    const name = client.name ?? "Unnamed";
+    candidates.push({
+      client: { key: client.sourceId, name },
+      values: {
+        name,
+        cvrNumber: client.vatNumber,
+        defaultHourlyRate:
+          client.defaultRate != null ? String(client.defaultRate) : null,
+      },
+    });
+  }
 
-    // Create new client
-    try {
-      const [created] = await db
-        .insert(clients)
-        .values({
-          userId,
-          organizationId: orgId,
-          name: client.name ?? "Unnamed",
-          cvrNumber: client.vatNumber,
-          defaultHourlyRate:
-            client.defaultRate != null ? String(client.defaultRate) : null,
-        })
-        .returning({ id: clients.id });
-      idMapping.clients[client.sourceId] = created.id;
-      results.clients.imported++;
-    } catch (err) {
-      errors.push({
-        resource: "client",
-        sourceId: client.sourceId,
-        message: err instanceof Error ? err.message : String(err),
-        timestamp: new Date().toISOString(),
-      });
-    }
+  // The user has already decided which clients are new: match none of them.
+  const created = await createImportClients(
+    db,
+    { userId, orgId, planTier },
+    candidates,
+    { identify: () => [] },
+  );
+  for (const key of created.created) {
+    idMapping.clients[key] = created.ids.get(key) as string;
+    results.clients.imported++;
+  }
+  for (const { key, error } of created.failed) {
+    errors.push({
+      resource: "client",
+      sourceId: key,
+      message: error instanceof Error ? error.message : String(error),
+      timestamp: new Date().toISOString(),
+    });
   }
 }
 
@@ -493,11 +582,13 @@ async function runProjectsPhase(
   orgId: string | null,
   previewProjects: PreviewProject[],
   resolutions: Record<string, "skip" | "create_new" | "merge">,
+  omitted: OmittedClients,
   idMapping: IdMapping,
   results: ImportResults,
   errors: ImportError[],
 ): Promise<void> {
   for (const project of previewProjects) {
+    if (omitted.hasProject(project.sourceId)) continue;
     const resolution = resolutions[project.sourceId] ?? "create_new";
 
     if (project.conflict && (resolution === "skip" || resolution === "merge")) {
@@ -549,11 +640,12 @@ async function runProjectsPhase(
 
 async function runEntriesPhase(
   importRow: typeof imports.$inferSelect,
-  orgId: string | null,
+  scope: TimeOpsScope,
   client: ReturnType<typeof createTimeOpsClient>,
   idMapping: IdMapping,
   results: ImportResults,
   errors: ImportError[],
+  omitted: OmittedClients,
 ): Promise<void> {
   const pageSize = 100;
   const totalEntries = importRow.totalEntries;
@@ -635,10 +727,13 @@ async function runEntriesPhase(
     }
 
     for (const entry of batch) {
+      if (omitted.takesEntry(entry.projectId)) {
+        processed++;
+        continue;
+      }
       try {
         await processEntry(
-          importRow.userId,
-          orgId,
+          scope,
           entry,
           idMapping,
           existingHashes,
@@ -674,15 +769,21 @@ async function runEntriesPhase(
   }
 }
 
+interface TimeOpsScope {
+  userId: string;
+  orgId: string | null;
+  planTier: string | null;
+}
+
 async function processEntry(
-  userId: string,
-  orgId: string | null,
+  scope: TimeOpsScope,
   entry: TimeOpsRegistration,
   idMapping: IdMapping,
   existingHashes: Set<string>,
   results: ImportResults,
   errors: ImportError[],
 ): Promise<void> {
+  const { userId, orgId } = scope;
   // Validate duration
   if (!entry.stoppedAt) {
     errors.push({
@@ -736,7 +837,7 @@ async function processEntry(
     projectId = mapped;
   } else {
     // H3: Create or reuse a catch-all project for orphan entries.
-    projectId = await getOrCreateCatchAllProject(userId, orgId, idMapping);
+    projectId = await getOrCreateCatchAllProject(scope, idMapping);
   }
 
   // Resolve client from the project
@@ -814,12 +915,14 @@ async function processEntry(
 /**
  * Get or create a "TimeOps Import" catch-all project for entries that
  * have no project in TimeOps. Uses idMapping to cache across entries.
+ * Without room for its client the project is internal (no client), so the
+ * entries are still imported.
  */
 async function getOrCreateCatchAllProject(
-  userId: string,
-  orgId: string | null,
+  scope: TimeOpsScope,
   idMapping: IdMapping,
 ): Promise<string> {
+  const { userId, orgId } = scope;
   const CATCH_ALL_KEY = "__no_project__";
   if (idMapping.projects[CATCH_ALL_KEY]) {
     return idMapping.projects[CATCH_ALL_KEY];
@@ -840,7 +943,8 @@ async function getOrCreateCatchAllProject(
   }
 
   // Need a client too — get or create a catch-all client
-  let catchAllClientId = idMapping.clients[CATCH_ALL_KEY];
+  let catchAllClientId: string | null =
+    idMapping.clients[CATCH_ALL_KEY] ?? null;
   if (!catchAllClientId) {
     const existingClient = await db.query.clients.findFirst({
       where: and(
@@ -853,13 +957,21 @@ async function getOrCreateCatchAllProject(
     if (existingClient) {
       catchAllClientId = existingClient.id;
     } else {
-      const [created] = await db
-        .insert(clients)
-        .values({ userId, organizationId: orgId, name: "TimeOps Import" })
-        .returning({ id: clients.id });
-      catchAllClientId = created.id;
+      const name = "TimeOps Import";
+      try {
+        const created = await createImportClients(
+          db,
+          scope,
+          [{ client: { key: name, name }, values: { name } }],
+          byName,
+        );
+        if (created.failed[0]) throw created.failed[0].error;
+        catchAllClientId = created.ids.get(name) ?? null;
+      } catch (err) {
+        if (appCodeOf(err) !== "PLAN_LIMIT_REACHED") throw err;
+      }
     }
-    idMapping.clients[CATCH_ALL_KEY] = catchAllClientId;
+    if (catchAllClientId) idMapping.clients[CATCH_ALL_KEY] = catchAllClientId;
   }
 
   const [created] = await db

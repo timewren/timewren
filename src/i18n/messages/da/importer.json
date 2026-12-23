@@ -50,6 +50,37 @@
     "warnTitle": "Vigtigt at vide:",
     "warn1": "Importen kan ikke fortrydes",
     "warn2": "Eksisterende data bliver ikke overskrevet",
-    "warn3": "Duplikater springer vi over"
+    "warn3": "Duplikater springer vi over",
+    "check": "Tjek filen",
+    "checking": "Tjekker filen...",
+    "importNow": "Importér",
+    "removeFile": "Fjern filen",
+    "continueOnboarding": "Fortsæt onboarding"
+  },
+  "capacity": {
+    "found": "{count, plural, =0 {Filen har ingen nye kunder} one {Filen har # ny kunde} other {Filen har # nye kunder}}",
+    "room": "{remaining, plural, =0 {Der er ikke plads til flere kunder.} one {Der er plads til # ny kunde.} other {Der er plads til # nye kunder.}}",
+    "usage": "Du bruger {active} af {limit} aktive kunder på Gratis.",
+    "existing": "{count, plural, one {# kunde i filen findes allerede. Den tæller ikke som ny og kommer altid med.} other {# kunder i filen findes allerede. De tæller ikke som nye og kommer altid med.}}",
+    "choose": "Vælg de kunder, der skal med",
+    "chosen": "{selected} af {remaining} valgt.",
+    "chosenFull": "Fravælg en kunde, hvis du vil have en anden med.",
+    "chooseOne": "Vælg mindst én kunde for at importere.",
+    "fullExisting": "Du kan stadig importere det, der hører til dine nuværende kunder. De nye kunder bliver udeladt.",
+    "fullNothing": "Filen kan ikke importeres nu. Arkivér en kunde, eller skift plan.",
+    "allLeftOut": "Alle nye kunder bliver udeladt med deres projekter og tid.",
+    "timeWithoutProject": "Tid uden projekt i TimeOps kommer altid med. Vi kan først se under importen, om der er noget.",
+    "contents": {
+      "projects": "{count, plural, one {# projekt} other {# projekter}}",
+      "timeEntries": "{count, plural, one {# tidspost} other {# tidsposter}}",
+      "tasks": "{count, plural, one {# opgave} other {# opgaver}}",
+      "prepaidPackages": "{count, plural, one {# klippekort} other {# klippekort}}"
+    },
+    "omitted": "{count, plural, one {# kunde er udeladt} other {# kunder er udeladt}}",
+    "omittedBody": "Kunderne er ikke oprettet, og det, der hører til dem i filen, er ikke importeret.",
+    "contactsChosen": "Du har valgt {selected}.",
+    "contactsOver": "{over, plural, one {Fravælg # for at importere.} other {Fravælg # for at importere.}}",
+    "collecting": "Importen opretter kunden “{name}” til opgaverne",
+    "roomGone": "Der er ikke længere plads til de nye kunder, så intet blev importeret. Start importen igen for at vælge om."
   }
 }

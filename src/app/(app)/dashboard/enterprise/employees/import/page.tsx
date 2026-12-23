@@ -27,6 +27,7 @@ function ImportPageContent() {
   const t = useTranslations("enterprise.employees.import");
   const intl = toIntlLocale(useLocale());
   const fileInput = useRef<HTMLInputElement>(null);
+  const latestReader = useRef<FileReader>(null);
   const [rows, setRows] = useState<EmployeeImportRow[]>([]);
   const [parseErrors, setParseErrors] = useState<
     Array<{ line: number; message: string }>
@@ -56,8 +57,12 @@ function ImportPageContent() {
   function handleFile(file: File) {
     setResult(null);
     setFileName(file.name);
+    setRows([]);
     const reader = new FileReader();
+    latestReader.current = reader;
     reader.onload = () => {
+      // Another file was chosen while this one was read
+      if (latestReader.current !== reader) return;
       const parsed = parseEmployeeImport(String(reader.result ?? ""));
       setRows(parsed.rows);
       setParseErrors(parsed.errors);

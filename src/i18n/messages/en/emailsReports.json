@@ -200,6 +200,7 @@
     "rowImported": "Imported",
     "rowSkipped": "Skipped (duplicates)",
     "rowFailed": "Failed",
+    "rowOmitted": "Left out (no room for the client)",
     "rowTotal": "Total",
     "button": "See your time entries"
   },

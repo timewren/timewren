@@ -24,6 +24,11 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { useBrand } from "@/components/BrandContext";
 import {
+  ContactCapacityNote,
+  exceedsCapacity,
+  isPlanLimitError,
+} from "@/components/import/ImportCapacity";
+import {
   BillyExportModal,
   type BillyExportSettings,
 } from "@/components/invoices/BillyExportModal";
@@ -160,6 +165,7 @@ export default function IntegrationsSyncPage() {
         importBillyMutation.mutate();
       },
       onError: (error) => {
+        if (isPlanLimitError(error)) importBillyMutation.mutate();
         toast.error(error.message || t("m.importContactsFailed"));
       },
     });
@@ -176,6 +182,7 @@ export default function IntegrationsSyncPage() {
         importDineroMutation.mutate();
       },
       onError: (error) => {
+        if (isPlanLimitError(error)) importDineroMutation.mutate();
         toast.error(error.message || t("m.importContactsFailed"));
       },
     });
@@ -198,6 +205,7 @@ export default function IntegrationsSyncPage() {
         importEconomicMutation.mutate();
       },
       onError: (error) => {
+        if (isPlanLimitError(error)) importEconomicMutation.mutate();
         toast.error(error.message || t("m.importClientsFailed"));
       },
     });
@@ -773,6 +781,10 @@ export default function IntegrationsSyncPage() {
 
                   {importBillyMutation.data && (
                     <>
+                      <ContactCapacityNote
+                        capacity={importBillyMutation.data.capacity}
+                        selected={selectedBillyContacts.size}
+                      />
                       {/* Summary and controls */}
                       <div className="mb-4 rounded-lg bg-green-50 dark:bg-green-900/20 p-4">
                         <div className="flex flex-wrap items-center justify-between gap-4">
@@ -884,7 +896,13 @@ export default function IntegrationsSyncPage() {
                           <button
                             type="button"
                             onClick={handleSyncBillyToTimeTrack}
-                            disabled={syncBillyToTimeTrackMutation.isPending}
+                            disabled={
+                              syncBillyToTimeTrackMutation.isPending ||
+                              exceedsCapacity(
+                                importBillyMutation.data.capacity,
+                                selectedBillyContacts.size,
+                              )
+                            }
                             className="inline-flex items-center gap-2 rounded-lg bg-green-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-green-700 disabled:cursor-not-allowed disabled:opacity-50"
                           >
                             {syncBillyToTimeTrackMutation.isPending ? (
@@ -968,6 +986,10 @@ export default function IntegrationsSyncPage() {
 
                   {importDineroMutation.data && (
                     <>
+                      <ContactCapacityNote
+                        capacity={importDineroMutation.data.capacity}
+                        selected={selectedDineroContacts.size}
+                      />
                       <div className="mb-4 flex items-center justify-between rounded-lg bg-brand-50 dark:bg-tt-gran-lys p-4">
                         <p className="text-sm text-brand-800 dark:text-brand-300">
                           {t.rich("m.contactsFound", {
@@ -1043,7 +1065,13 @@ export default function IntegrationsSyncPage() {
                           <button
                             type="button"
                             onClick={handleSyncDineroToTimeTrack}
-                            disabled={syncDineroToTimeTrackMutation.isPending}
+                            disabled={
+                              syncDineroToTimeTrackMutation.isPending ||
+                              exceedsCapacity(
+                                importDineroMutation.data.capacity,
+                                selectedDineroContacts.size,
+                              )
+                            }
                             className="inline-flex items-center gap-2 rounded-lg bg-tt-gran px-4 py-2 text-sm font-medium text-tt-paa-gran transition-colors hover:bg-tt-gran-moerk disabled:cursor-not-allowed disabled:opacity-50"
                           >
                             {syncDineroToTimeTrackMutation.isPending ? (
@@ -1099,6 +1127,10 @@ export default function IntegrationsSyncPage() {
 
                   {importEconomicMutation.data && (
                     <>
+                      <ContactCapacityNote
+                        capacity={importEconomicMutation.data.capacity}
+                        selected={selectedEconomicContacts.size}
+                      />
                       <div className="mb-4 flex items-center justify-between rounded-lg bg-purple-50 dark:bg-purple-900/20 p-4">
                         <p className="text-sm text-purple-800 dark:text-purple-300">
                           {t.rich("m.clientsFound", {
@@ -1179,7 +1211,13 @@ export default function IntegrationsSyncPage() {
                           <button
                             type="button"
                             onClick={handleSyncEconomicToTimeTrack}
-                            disabled={syncEconomicToTimeTrackMutation.isPending}
+                            disabled={
+                              syncEconomicToTimeTrackMutation.isPending ||
+                              exceedsCapacity(
+                                importEconomicMutation.data.capacity,
+                                selectedEconomicContacts.size,
+                              )
+                            }
                             className="inline-flex items-center gap-2 rounded-lg bg-purple-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-purple-700 disabled:cursor-not-allowed disabled:opacity-50"
                           >
                             {syncEconomicToTimeTrackMutation.isPending ? (

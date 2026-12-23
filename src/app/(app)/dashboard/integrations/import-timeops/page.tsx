@@ -5,7 +5,22 @@ import { useLocale, useTranslations } from "next-intl";
 import { useState } from "react";
 import { toast } from "sonner";
 import { useBrand } from "@/components/BrandContext";
+import { PlanNote, planNoteClientLimit } from "@/components/billing/PlanNote";
+import {
+  ImportCapacityPanel,
+  isPlanLimitError,
+  OmittedClients,
+} from "@/components/import/ImportCapacity";
+import { useTickedClients } from "@/components/import/useImportCheck";
 import { toIntlLocale } from "@/i18n/format-locale";
+import type { ClientCapacity } from "@/lib/imports/client-capacity";
+import { importChoice } from "@/lib/imports/client-choice";
+import type { ImportClient } from "@/lib/imports/client-groups";
+import {
+  type ClientResolution,
+  timeOpsNewClients,
+} from "@/lib/imports/timeops-clients";
+import type { PreviewData } from "@/lib/trpc/routers/imports";
 import { trpc } from "@/providers/trpc-provider";
 
 type Step = "connect" | "preview" | "conflicts" | "import";
@@ -47,9 +62,12 @@ export default function TimeOpsImportPage() {
     onError: (err) => toast.error(err.message),
   });
 
+  const utils = trpc.useUtils();
   const startImport = trpc.imports.startImport.useMutation({
     onSuccess: () => setStep("import"),
     onError: (err) => {
+      // The room changed since the preview was read: show the new number
+      if (isPlanLimitError(err)) void utils.imports.getPreview.invalidate();
       toast.error(t("importFailedToStart", { message: err.message }));
       // Stay on current step so user can retry
     },
@@ -96,13 +114,13 @@ export default function TimeOpsImportPage() {
         <PreviewStep
           importId={importId}
           onNext={() => setStep("conflicts")}
-          onNextSkipConflicts={() => {
-            // No conflicts → still need to call startImport with empty
-            // resolutions so the cron job picks it up. Defaulting all
-            // entities to "create_new" matches the non-conflict path.
+          onNextSkipConflicts={(clients) => {
+            // No conflicts → still need to call startImport so the cron job
+            // picks it up. Entities without a resolution are created; the
+            // clients the user left out are marked "omit".
             startImport.mutate({
               importId,
-              conflictResolutions: { clients: {}, projects: {} },
+              conflictResolutions: { clients, projects: {} },
             });
           }}
           submitting={startImport.isPending}
@@ -126,7 +144,7 @@ function StepIndicator({ currentStep }: { currentStep: Step }) {
   return (
     <div className="flex items-center gap-2">
       {steps.map((s, idx) => (
-        <div key={s.key} className="flex flex-1 items-center gap-2">
+        <div key={s.key} className="flex items-center gap-2 sm:flex-1">
           <div
             className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-semibold ${
               idx < currentIdx
@@ -142,7 +160,7 @@ function StepIndicator({ currentStep }: { currentStep: Step }) {
             className={`text-sm ${
               idx === currentIdx
                 ? "font-semibold text-gray-900 dark:text-white"
-                : "text-gray-500 dark:text-gray-400"
+                : "sr-only text-gray-500 sm:not-sr-only dark:text-gray-400"
             }`}
           >
             {s.label}
@@ -251,11 +269,12 @@ function PreviewStep({
 }: {
   importId: string;
   onNext: () => void;
-  onNextSkipConflicts: () => void;
+  onNextSkipConflicts: (clients: Record<string, ClientResolution>) => void;
   submitting?: boolean;
 }) {
   const t = useTranslations("integrations.timeops");
   const { data, isLoading } = trpc.imports.getPreview.useQuery({ importId });
+  const { ticked, toggle } = useTickedClients();
 
   if (isLoading || !data || !data.previewData) {
     return (
@@ -273,6 +292,12 @@ function PreviewStep({
   const projectConflicts = preview.projects.filter((p) => p.conflict);
   const hasConflicts =
     clientConflicts.length > 0 || projectConflicts.length > 0;
+  // With conflicts the next step decides which clients are new
+  const { capacityPreview, choice, maybeOtherTime, omit } = clientChoice(
+    data,
+    {},
+    ticked,
+  );
 
   return (
     <div className="space-y-4">
@@ -306,11 +331,20 @@ function PreviewStep({
         />
       </div>
 
+      {!hasConflicts && (
+        <ImportCapacityPanel
+          preview={capacityPreview}
+          choice={choice}
+          maybeOtherTime={maybeOtherTime}
+          onToggle={toggle}
+        />
+      )}
+
       <div className="flex justify-end">
         <button
           type="button"
-          onClick={hasConflicts ? onNext : onNextSkipConflicts}
-          disabled={submitting}
+          onClick={hasConflicts ? onNext : () => onNextSkipConflicts(omit)}
+          disabled={submitting || (!hasConflicts && !choice.canImport)}
           className="inline-flex items-center gap-1 rounded-md bg-tt-gran px-4 py-2 text-sm font-medium text-tt-paa-gran hover:bg-tt-gran-moerk disabled:opacity-50"
         >
           {submitting ? (
@@ -364,6 +398,41 @@ function PreviewCard({
 
 type Resolution = "skip" | "create_new" | "merge";
 
+/** New clients with these resolutions, and "omit" for those left out. */
+function clientChoice(
+  data: {
+    previewData: PreviewData | null;
+    capacity: ClientCapacity;
+  },
+  resolutions: Record<string, ClientResolution>,
+  ticked: ReadonlySet<string>,
+) {
+  const clients = data.previewData?.clients ?? [];
+  const newClients = timeOpsNewClients(
+    { clients, projects: data.previewData?.projects ?? [] },
+    resolutions,
+  );
+  const existingClients = clients.length - newClients.length;
+  const capacityPreview = {
+    newClients,
+    existingClients,
+    capacity: data.capacity,
+  };
+  // TimeOps does not say beforehand whether any time is without a project
+  const maybeOtherTime = (data.previewData?.entryCount ?? 0) > 0;
+  const choice = importChoice(
+    capacityPreview,
+    ticked,
+    existingClients > 0 || maybeOtherTime,
+  );
+  const omit: Record<string, ClientResolution> = {};
+  if (choice.newClients) {
+    const kept = new Set(choice.newClients);
+    for (const c of newClients) if (!kept.has(c.key)) omit[c.key] = "omit";
+  }
+  return { capacityPreview, choice, maybeOtherTime, omit };
+}
+
 function ConflictsStep({
   importId,
   onNext,
@@ -371,13 +440,14 @@ function ConflictsStep({
 }: {
   importId: string;
   onNext: (resolutions: {
-    clients: Record<string, Resolution>;
+    clients: Record<string, ClientResolution>;
     projects: Record<string, Resolution>;
   }) => void;
   submitting?: boolean;
 }) {
   const t = useTranslations("integrations.timeops");
   const { data } = trpc.imports.getPreview.useQuery({ importId });
+  const { ticked, toggle } = useTickedClients();
   const [clientResolutions, setClientResolutions] = useState<
     Record<string, Resolution>
   >({});
@@ -397,21 +467,27 @@ function ConflictsStep({
   const clientConflicts = preview.clients.filter((c) => c.conflict);
   const projectConflicts = preview.projects.filter((p) => p.conflict);
 
+  // Full resolution map: conflicts get user choice, non-conflicts get "create_new"
+  const clients: Record<string, ClientResolution> = {};
+  for (const c of preview.clients) {
+    clients[c.sourceId] = c.conflict
+      ? (clientResolutions[c.sourceId] ?? "merge")
+      : "create_new";
+  }
+  const { capacityPreview, choice, maybeOtherTime, omit } = clientChoice(
+    data,
+    clients,
+    ticked,
+  );
+
   const handleSubmit = () => {
-    // Build full resolution map: conflicts get user choice, non-conflicts get "create_new"
-    const clients: Record<string, Resolution> = {};
-    for (const c of preview.clients) {
-      clients[c.sourceId] = c.conflict
-        ? (clientResolutions[c.sourceId] ?? "merge")
-        : "create_new";
-    }
     const projects: Record<string, Resolution> = {};
     for (const p of preview.projects) {
       projects[p.sourceId] = p.conflict
         ? (projectResolutions[p.sourceId] ?? "merge")
         : "create_new";
     }
-    onNext({ clients, projects });
+    onNext({ clients: { ...clients, ...omit }, projects });
   };
 
   return (
@@ -501,11 +577,18 @@ function ConflictsStep({
         </div>
       )}
 
+      <ImportCapacityPanel
+        preview={capacityPreview}
+        choice={choice}
+        maybeOtherTime={maybeOtherTime}
+        onToggle={toggle}
+      />
+
       <div className="flex justify-end">
         <button
           type="button"
           onClick={handleSubmit}
-          disabled={submitting}
+          disabled={submitting || !choice.canImport}
           className="inline-flex items-center gap-1 rounded-md bg-tt-gran px-4 py-2 text-sm font-medium text-tt-paa-gran hover:bg-tt-gran-moerk disabled:opacity-50"
         >
           {submitting ? (
@@ -523,6 +606,7 @@ function ConflictsStep({
 }
 
 function ImportStep({ importId }: { importId: string }) {
+  const tCapacity = useTranslations("importer.capacity");
   const t = useTranslations("integrations.timeops");
   const intlLocale = toIntlLocale(useLocale());
   const { data } = trpc.imports.getStatus.useQuery(
@@ -561,6 +645,11 @@ function ImportStep({ importId }: { importId: string }) {
     data.status === "completed_with_errors" ||
     data.status === "failed" ||
     data.status === "cancelled";
+
+  // Set by the server when the plan had no room and nothing was imported
+  const planLimitReached = (
+    (data.errors ?? []) as Array<{ upgradeUrl?: string }>
+  ).some((e) => e.upgradeUrl);
 
   const progressPct =
     data.totalEntries > 0
@@ -648,10 +737,23 @@ function ImportStep({ importId }: { importId: string }) {
           <p className="mt-2 text-sm text-gray-600 dark:text-gray-300">
             {t("failedBody")}
           </p>
-          {Array.isArray(data.errors) && data.errors.length > 0 && (
-            <pre className="mt-3 max-h-48 overflow-y-auto rounded bg-gray-50 p-2 text-xs text-gray-700 dark:bg-gray-900 dark:text-gray-300">
-              {JSON.stringify(data.errors, null, 2)}
-            </pre>
+          {planLimitReached ? (
+            <div className="mt-3 space-y-3">
+              <p
+                role="alert"
+                className="text-sm text-gray-700 dark:text-gray-300"
+              >
+                {tCapacity("roomGone")}
+              </p>
+              <PlanNote>{planNoteClientLimit("free")}</PlanNote>
+            </div>
+          ) : (
+            Array.isArray(data.errors) &&
+            data.errors.length > 0 && (
+              <pre className="mt-3 max-h-48 overflow-y-auto rounded bg-gray-50 p-2 text-xs text-gray-700 dark:bg-gray-900 dark:text-gray-300">
+                {JSON.stringify(data.errors, null, 2)}
+              </pre>
+            )
           )}
         </div>
       )}
@@ -674,6 +776,7 @@ function ResultSummary({
     projects: { imported: number; skipped: number; merged: number };
     tags: { imported: number; skipped: number };
     entries: { imported: number; skipped: number; failed: number };
+    omittedClients?: ImportClient[];
   } | null;
   const errors = (data.errors as Array<{ message: string }>) ?? [];
   const t = useTranslations("integrations.timeops");
@@ -711,6 +814,11 @@ function ResultSummary({
             })}
           </li>
         </ul>
+      )}
+      {!!results?.omittedClients?.length && (
+        <div className="mt-3">
+          <OmittedClients clients={results.omittedClients} />
+        </div>
       )}
       {status === "completed_with_errors" && errors.length > 0 && (
         <details className="mt-3">

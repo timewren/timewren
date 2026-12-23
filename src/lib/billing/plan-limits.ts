@@ -149,12 +149,13 @@ export function isFreeSubscription(sub: {
   );
 }
 
-/** True hvis endnu en aktiv kunde kan tilføjes givet det nuværende antal. */
+/** True hvis `adding` aktive kunder kan tilføjes givet det nuværende antal. */
 export function canAddActiveClient(
   tier: PlanTier | string | null | undefined,
   activeClients: number,
+  adding = 1,
 ): boolean {
-  return activeClients < planLimits(tier).maxActiveClients;
+  return activeClients + adding <= planLimits(tier).maxActiveClients;
 }
 
 /**
@@ -182,7 +183,7 @@ export async function countActiveClients(
 }
 
 /**
- * Kast FORBIDDEN hvis tieren ikke har plads til endnu en aktiv kunde. En org
+ * Kast FORBIDDEN hvis tieren ikke har plads til `adding` aktive kunder mere. En org
  * over loftet (fx Privat med 7 kunder fra før) mister intet: ingen arkiveres
  * og ingen låses, den kan blot ikke tilføje eller genaktivere flere. Springer
  * DB-opslaget over for tiers uden grænse, så betalende kunder ikke betaler en
@@ -195,11 +196,12 @@ export async function assertCanAddActiveClient(
     orgId: string | null | undefined;
     userId: string;
   },
+  adding = 1,
 ): Promise<void> {
-  if (!capacityLimitsApply()) return;
-  if (!Number.isFinite(planLimits(opts.planTier).maxActiveClients)) return;
+  if (adding <= 0) return;
+  if (displayedMaxActiveClients(opts.planTier) === null) return;
   const active = await countActiveClients(db, opts.orgId, opts.userId);
-  if (!canAddActiveClient(opts.planTier, active)) {
+  if (!canAddActiveClient(opts.planTier, active, adding)) {
     throw appCodeError(
       "FORBIDDEN",
       "PLAN_LIMIT_REACHED",

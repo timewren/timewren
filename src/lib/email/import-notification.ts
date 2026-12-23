@@ -16,6 +16,8 @@ interface SendImportCompleteEmailParams {
   importedEntries: number;
   skippedEntries: number;
   failedEntries: number;
+  /** Entries of clients the user left out because the plan was full. */
+  omittedEntries?: number;
   totalEntries: number;
   source: string;
 }
@@ -28,6 +30,7 @@ export async function sendImportCompleteEmail({
   importedEntries,
   skippedEntries,
   failedEntries,
+  omittedEntries,
   totalEntries,
   source,
 }: SendImportCompleteEmailParams) {
@@ -62,6 +65,7 @@ export async function sendImportCompleteEmail({
       importedEntries,
       skippedEntries,
       failedEntries,
+      omittedEntries,
       totalEntries,
       timeUrl: `${mb?.appUrl ?? getAppUrl()}/dashboard/time`,
     }),

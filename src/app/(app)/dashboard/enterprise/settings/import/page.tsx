@@ -11,6 +11,12 @@ import { useLocale, useTranslations } from "next-intl";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/dashboard-nav";
+import {
+  ImportCapacityPanel,
+  isPlanLimitError,
+  OmittedClients,
+} from "@/components/import/ImportCapacity";
+import { useTickedClients } from "@/components/import/useImportCheck";
 import { ModuleGuard } from "@/components/ModuleGuard";
 import { RoleGuard } from "@/components/RoleGuard";
 import { toIntlLocale } from "@/i18n/format-locale";
@@ -21,6 +27,13 @@ import {
   timeLogLabel,
   uniqueTimeLogProjects,
 } from "@/lib/enterprise/import";
+import {
+  mergeTimeLogClients,
+  type TimeLogClient,
+} from "@/lib/enterprise/timelog";
+import type { ClientCapacity } from "@/lib/imports/client-capacity";
+import { importChoice } from "@/lib/imports/client-choice";
+import type { ImportClient } from "@/lib/imports/client-groups";
 import { trpc } from "@/providers/trpc-provider";
 
 const CHUNK_SIZE = 2000;
@@ -37,7 +50,18 @@ interface Summary {
   /** Låse-advarsler (#467) — importen gennemføres alligevel */
   warnings: string[];
   dateRange: { from: string; to: string } | null;
+  /** Nye kunder i filen, og de nye kunder brugeren har udeladt */
+  newClients: TimeLogClient[];
+  omittedClients: TimeLogClient[];
+  capacity: ClientCapacity | null;
 }
+
+const asImportClient = (c: TimeLogClient): ImportClient => ({
+  key: c.name,
+  name: c.name,
+  projects: c.projectNames.length,
+  timeEntries: c.timeEntries,
+});
 
 function emptySummary(): Summary {
   return {
@@ -50,6 +74,9 @@ function emptySummary(): Summary {
     perProject: {},
     warnings: [],
     dateRange: null,
+    newClients: [],
+    omittedClients: [],
+    capacity: null,
   };
 }
 
@@ -79,6 +106,12 @@ function mergeSummary(a: Summary, b: Summary): Summary {
     perProject,
     warnings: Array.from(new Set([...a.warnings, ...b.warnings])),
     dateRange: from && to ? { from, to } : null,
+    newClients: mergeTimeLogClients([...a.newClients, ...b.newClients]),
+    omittedClients: mergeTimeLogClients([
+      ...a.omittedClients,
+      ...b.omittedClients,
+    ]),
+    capacity: b.capacity,
   };
 }
 
@@ -86,6 +119,7 @@ function TimelogImportContent() {
   const t = useTranslations("enterpriseSettings.timelog");
   const intl = toIntlLocale(useLocale());
   const fileInput = useRef<HTMLInputElement>(null);
+  const latestReader = useRef<FileReader>(null);
   const [rows, setRows] = useState<TimeEntryImportRow[]>([]);
   const [parseErrors, setParseErrors] = useState<
     Array<{ line: number; message: string }>
@@ -95,6 +129,22 @@ function TimelogImportContent() {
   const [importResult, setImportResult] = useState<Summary | null>(null);
   const [running, setRunning] = useState<"dryrun" | "import" | null>(null);
   const [progress, setProgress] = useState(0);
+  // Registreringer fra de portioner, der nåede med, før importen stoppede
+  const [partial, setPartial] = useState(0);
+  const { ticked, toggle, clear } = useTickedClients();
+  const capacityPreview = dryRunResult?.capacity && {
+    newClients: dryRunResult.newClients.map(asImportClient),
+    capacity: dryRunResult.capacity,
+  };
+  const choice =
+    dryRunResult && capacityPreview
+      ? importChoice(
+          capacityPreview,
+          ticked,
+          dryRunResult.toImport >
+            dryRunResult.newClients.reduce((sum, c) => sum + c.timeEntries, 0),
+        )
+      : null;
 
   const importMutation = trpc.enterprise.importTimeEntries.useMutation();
 
@@ -102,9 +152,13 @@ function TimelogImportContent() {
     setRows([]);
     setDryRunResult(null);
     setImportResult(null);
+    setPartial(0);
     setFileName(file.name);
     const reader = new FileReader();
+    latestReader.current = reader;
     reader.onload = () => {
+      // Another file was chosen while this one was read
+      if (latestReader.current !== reader) return;
       const parsed = parseTimeEntryImport(String(reader.result ?? ""));
       if (parsed.rows.length > MAX_ROWS) {
         setParseErrors([
@@ -128,6 +182,7 @@ function TimelogImportContent() {
   async function run(dryRun: boolean) {
     setRunning(dryRun ? "dryrun" : "import");
     setProgress(0);
+    setPartial(0);
     let summary = emptySummary();
     // Filter across chunk boundaries before the server checks persisted rows.
     const distinct = new Map(
@@ -153,11 +208,17 @@ function TimelogImportContent() {
         const result = await importMutation.mutateAsync({
           rows: chunk,
           dryRun,
+          // Hele valget med hver portion: passer det ikke, afvises den første
+          newClients: dryRun
+            ? undefined
+            : (choice?.newClients ??
+              dryRunResult?.newClients.map((c) => c.name)),
         });
         summary = mergeSummary(summary, result);
         setProgress(Math.min(i + CHUNK_SIZE, rows.length));
       }
       if (dryRun) {
+        clear();
         setDryRunResult(summary);
         toast.success(t("testDone"));
       } else {
@@ -167,6 +228,10 @@ function TimelogImportContent() {
         toast.success(t("imported", { count: summary.toImport }));
       }
     } catch (e) {
+      // Pladsen er ændret siden testen: kør den igen
+      const written = dryRun ? 0 : summary.toImport;
+      if (written > 0 || isPlanLimitError(e)) setDryRunResult(null);
+      setPartial(written);
       toast.error(e instanceof Error ? e.message : t("failed"));
     } finally {
       setRunning(null);
@@ -238,7 +303,7 @@ function TimelogImportContent() {
       )}
 
       {rows.length > 0 && (
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
           <button
             type="button"
             onClick={() => run(true)}
@@ -253,7 +318,11 @@ function TimelogImportContent() {
           <button
             type="button"
             onClick={() => run(false)}
-            disabled={running !== null || !dryRunResult?.toImport}
+            disabled={
+              running !== null ||
+              !dryRunResult?.toImport ||
+              choice?.canImport === false
+            }
             title={dryRunResult === null ? t("runTestFirst") : undefined}
             className="inline-flex items-center gap-2 rounded-lg bg-tt-gran px-4 py-2.5 text-sm font-medium text-tt-paa-gran hover:bg-tt-gran-moerk disabled:opacity-50"
           >
@@ -264,6 +333,26 @@ function TimelogImportContent() {
           </button>
         </div>
       )}
+
+      {partial > 0 && (
+        <p
+          role="alert"
+          className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-200"
+        >
+          {t("partial", { count: partial })}
+        </p>
+      )}
+
+      {capacityPreview && choice && (
+        <ImportCapacityPanel
+          preview={capacityPreview}
+          choice={choice}
+          onToggle={toggle}
+        />
+      )}
+      <OmittedClients
+        clients={importResult?.omittedClients.map(asImportClient)}
+      />
 
       {activeSummary && (
         <div className="space-y-3 rounded-lg border border-gray-200 bg-white p-4 dark:border-gray-700 dark:bg-gray-800">

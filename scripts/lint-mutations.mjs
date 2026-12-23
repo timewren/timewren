@@ -9,7 +9,7 @@
 //   - every <name>.mutateAsync(...) call is inside a try with a catch, or has
 //     .catch(...) in its promise chain, or is inside useAutoSave (which shows
 //     its own toast), or is in a named function that is only called that way
-//     or handed to a shared component that shows the error (onImport)
+//     or handed to a shared component that shows the error (onImport, onPreview)
 // Anything the script cannot follow counts as unhandled.
 //
 // Deliberate background calls, and the findings that existed when the check
@@ -28,7 +28,7 @@ const root = resolve(fileURLToPath(new URL("..", import.meta.url)));
 const BASELINE = resolve(root, "scripts/lint-mutations-baseline.json");
 const ROOTS = ["src/app", "src/components", "src/hooks"];
 // Props whose receiver catches and shows the error from the function passed in
-const ERROR_SHOWING_PROPS = new Set(["onImport"]);
+const ERROR_SHOWING_PROPS = new Set(["onImport", "onPreview"]);
 const SKIP = /(\.test\.|\.dbtest\.|__tests__)/;
 
 function files(dir) {

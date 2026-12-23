@@ -1,5 +1,3 @@
-import { randomUUID } from "node:crypto";
-
 import type { TimeLogProjectPath } from "./import";
 
 type Named = { id: string; name: string };
@@ -46,7 +44,7 @@ export function timeLogHierarchy(
       taskId = null;
     if (row.clientName) {
       const k = key(row.clientName);
-      clientId = clientIds.get(k) ?? randomUUID();
+      clientId = clientIds.get(k) ?? crypto.randomUUID();
       if (!clientIds.has(k)) {
         clientIds.set(k, clientId);
         newClients.push({ id: clientId, name: row.clientName });
@@ -54,7 +52,7 @@ export function timeLogHierarchy(
     }
     if (row.projectName) {
       const k = key(row.projectName, clientId);
-      projectId = projectIds.get(k) ?? randomUUID();
+      projectId = projectIds.get(k) ?? crypto.randomUUID();
       if (!projectIds.has(k)) {
         projectIds.set(k, projectId);
         projectPaths.push([row.clientName ?? null, row.projectName]);
@@ -63,7 +61,7 @@ export function timeLogHierarchy(
     }
     if (row.taskName) {
       const k = taskKey(row.taskName, projectId, clientId);
-      taskId = taskIds.get(k) ?? randomUUID();
+      taskId = taskIds.get(k) ?? crypto.randomUUID();
       if (!taskIds.has(k)) {
         taskIds.set(k, taskId);
         newTasks.push({ id: taskId, title: row.taskName, projectId, clientId });
@@ -72,6 +70,58 @@ export function timeLogHierarchy(
     return { clientId, projectId, taskId };
   }
   return { resolve, newClients, newProjects, projectPaths, newTasks };
+}
+
+export interface TimeLogClient {
+  name: string;
+  /** Distinct projects, so portions of a file can be added together. */
+  projectNames: string[];
+  timeEntries: number;
+}
+
+/** Rows and projects per client, in the order they appear in the file. */
+export function timeLogClients(rows: readonly Row[]): TimeLogClient[] {
+  return mergeTimeLogClients(
+    rows.flatMap((r) =>
+      r.clientName
+        ? [
+            {
+              name: r.clientName,
+              projectNames: r.projectName ? [r.projectName] : [],
+              timeEntries: 1,
+            },
+          ]
+        : [],
+    ),
+  );
+}
+
+/** Add up clients that appear more than once, ignoring case. */
+export function mergeTimeLogClients(
+  list: readonly TimeLogClient[],
+): TimeLogClient[] {
+  const byName = new Map<
+    string,
+    { name: string; projects: Map<string, string>; timeEntries: number }
+  >();
+  for (const c of list) {
+    const k = key(c.name);
+    const client = byName.get(k) ?? {
+      name: c.name,
+      projects: new Map(),
+      timeEntries: 0,
+    };
+    byName.set(k, client);
+    client.timeEntries += c.timeEntries;
+    for (const p of c.projectNames) {
+      if (!client.projects.has(key(p))) client.projects.set(key(p), p);
+    }
+  }
+  return [...byName.values()].map((c) => ({
+    name: c.name,
+    projectNames: [...c.projects.values()],
+    timeEntries: c.timeEntries,
+  }));
 }
 
 type TimeLogEntry = {

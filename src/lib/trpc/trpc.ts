@@ -22,6 +22,7 @@ import { accountBrand } from "../auth/account-brand";
 import { resolveActiveOrgId, resolveRequestedOrgId } from "../auth/active-org";
 import { orglessForbiddenMessage } from "../auth/orgless";
 import { isBillingEnabled } from "../billing/billing-enabled";
+import { capacityLimitsApply } from "../billing/capacity-gate";
 import { resolveActiveSubscription } from "../billing/governing-subscription";
 import { isPastDueWithinGrace } from "../billing/plan-gate";
 import {
@@ -456,6 +457,29 @@ export async function resolvePlanTier(ctx: {
   }
 
   return isFree ? "free" : (sub.planTier ?? "solo");
+}
+
+/**
+ * Tier til plangrænser i importer, der også er åbne uden aktivt abonnement
+ * (kontakter fra regnskab, TimeOps). Som resolvePlanTier, men et udløbet eller
+ * manglende abonnement er ingen fejl: adgangen er uændret, kun loftet på
+ * Gratis gælder. Null = ingen grænser.
+ */
+export async function resolveImportPlanTier(ctx: {
+  db: typeof dbType;
+  memo?: RequestMemo;
+  userId: string;
+  orgId: string | null;
+}): Promise<string | null> {
+  if (!capacityLimitsApply()) return null;
+  if ((await getUserRole(ctx.db, ctx.memo, ctx.userId)) === "admin") {
+    return null;
+  }
+  const sub = await resolveActiveSubscription(ctx.db, ctx.orgId, ctx.userId, {
+    stripe: isStripeBillingBrand(await accountBrand(ctx.db, ctx.userId)),
+  });
+  if (!sub) return null;
+  return isFreeSubscription(sub) ? "free" : (sub.planTier ?? "solo");
 }
 
 // Org role guard — requires admin or owner role within the active organization.

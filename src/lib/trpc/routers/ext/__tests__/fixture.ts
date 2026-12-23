@@ -49,7 +49,7 @@ export async function setActiveOrg(userId: string, orgId: string) {
 }
 
 export async function seedAccount(
-  plan: "free" | "solo" = "solo",
+  plan: "free" | "privat" | "solo" = "solo",
 ): Promise<Account> {
   const suffix = randomUUID();
   const userId = `dev-${suffix}`;

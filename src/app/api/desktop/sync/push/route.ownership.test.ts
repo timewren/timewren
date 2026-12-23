@@ -62,6 +62,7 @@ vi.mock("@/lib/permissions/role-access", async (importOriginal) => ({
   resolveModuleAccess: vi.fn(async () => state.access),
 }));
 vi.mock("@/lib/billing/plan-limits", () => ({
+  displayedMaxActiveClients: () => null,
   assertCanAddActiveClient: vi.fn(async () => {
     if (state.atClientLimit) throw new Error("Kundegrænse nået");
   }),

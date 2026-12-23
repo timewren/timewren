@@ -90,10 +90,8 @@
     "updated": "Faktura opdateret",
     "updateFailedWith": "Kunne ikke opdatere: {message}",
     "updateFailed": "Kunne ikke opdatere faktura",
-    "billyExported": "Faktura eksporteret til Billy",
     "unknownError": "Ukendt fejl",
     "billyExportFailed": "Kunne ikke eksportere til Billy: {message}",
-    "dineroExported": "Faktura eksporteret til Dinero",
     "dineroExportFailed": "Kunne ikke eksportere til Dinero: {message}",
     "pdfFailed": "Kunne ikke generere PDF",
     "pdfFilePrefix": "Faktura",
@@ -457,5 +455,16 @@
       "invoiceIsDraft": "Udsted fakturaen først. En kladde kan ikke blive til en e-faktura."
     },
     "exportedNote": "Fakturaen ligger også i {provider}. Sender {provider} den som e-faktura, så send ikke denne fil, ellers får kunden den to gange."
+  },
+  "exportQuestions": {
+    "supplyType": "Har du solgt ydelser eller varer?",
+    "supplyTypeFor": "Har du solgt ydelser eller varer på {number}?",
+    "supplyTypeHint": "Svaret afgør, hvor salget skal stå i dit momsregnskab. Arbejde, rådgivning og licenser er ydelser.",
+    "services": "Ydelser",
+    "goods": "Varer",
+    "unlinked": "Eksportér kreditnotaen uden kobling til fakturaen",
+    "unlinkedFor": "Eksportér kreditnota {number} uden kobling til fakturaen",
+    "notExportedHint": "Faktura {number} er ikke eksporteret til {provider} herfra. Eksportér og bogfør den først, så bliver de to koblet sammen. Sæt kun hak, hvis du selv har skrevet fakturaen ind i {provider}.",
+    "exportedHint": "Kreditnotaen bliver koblet til faktura {number}. Sæt kun hak, hvis fakturaen er slettet i {provider}."
   }
 }

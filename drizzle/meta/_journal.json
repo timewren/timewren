@@ -1282,6 +1282,13 @@
       "when": 1797976940626,
       "tag": "0185_timer_sync_latency",
       "breakpoints": true
+    },
+    {
+      "idx": 192,
+      "version": "7",
+      "when": 1798008991859,
+      "tag": "0192_accounting_vat_choices",
+      "breakpoints": true
     }
   ]
 }

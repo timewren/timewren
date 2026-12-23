@@ -180,11 +180,12 @@ export function CreateInvoiceSlideOver({
 
     setIsSubmitting(true);
     try {
-      await exportToBillyMutation.mutateAsync({
+      const exported = await exportToBillyMutation.mutateAsync({
         invoiceId: pendingInvoice.id,
         action: settings.action,
         expectedRecipient: settings.expectedRecipient,
         expectedInvoice: settings.expectedInvoice,
+        ...settings.answers,
         productId: settings.productId,
         paymentTermsDays: settings.paymentTermsDays,
         contactMessage: settings.contactMessage || undefined,
@@ -196,6 +197,7 @@ export function CreateInvoiceSlideOver({
       } else {
         toast.success(t("createInvoice.exportedBilly"));
       }
+      if (exported.note) toast.info(exported.note, { duration: 15_000 });
 
       // Invalidate relevant queries
       utils.invoices.list.invalidate();
@@ -224,11 +226,12 @@ export function CreateInvoiceSlideOver({
 
     setIsSubmitting(true);
     try {
-      await exportToDineroMutation.mutateAsync({
+      const exported = await exportToDineroMutation.mutateAsync({
         invoiceId: pendingInvoice.id,
         action: settings.action,
         expectedRecipient: settings.expectedRecipient,
         expectedInvoice: settings.expectedInvoice,
+        ...settings.answers,
         accountNumber: settings.accountNumber,
         paymentTermsDays: settings.paymentTermsDays,
         contactMessage: settings.contactMessage || undefined,
@@ -240,6 +243,7 @@ export function CreateInvoiceSlideOver({
       } else {
         toast.success(t("createInvoice.exportedDinero"));
       }
+      if (exported.note) toast.info(exported.note, { duration: 15_000 });
 
       // Invalidate relevant queries
       utils.invoices.list.invalidate();

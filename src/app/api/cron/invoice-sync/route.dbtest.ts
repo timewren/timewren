@@ -1,7 +1,7 @@
 /**
  * e-conomic payment sync against a real Postgres and a fake e-conomic, where
  * drafts and booked invoices have separate number series as in the real one.
- * Each case runs through both the cron and the manual status check.
+ * Each case runs through the cron, the manual status check and the batch check.
  */
 import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -114,6 +114,10 @@ const syncs: [string, (acc: Account, invoiceId: string) => Promise<unknown>][] =
       "manual check",
       (acc, invoiceId) =>
         webCaller(acc).integrations.syncEconomicInvoiceStatus({ invoiceId }),
+    ],
+    [
+      "batch check",
+      (acc) => webCaller(acc).integrations.batchSyncInvoiceStatus(),
     ],
   ];
 

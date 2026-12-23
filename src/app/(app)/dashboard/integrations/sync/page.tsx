@@ -32,6 +32,10 @@ import {
   type EconomicExportSettings,
 } from "@/components/invoices/EconomicExportModal";
 import {
+  ExportQuestions,
+  useExportQuestions,
+} from "@/components/invoices/ExportQuestions";
+import {
   type ReviewedInvoice,
   SendInvoiceDialog,
 } from "@/components/invoices/SendInvoiceDialog";
@@ -82,6 +86,8 @@ export default function IntegrationsSyncPage() {
     success: number;
     failed: number;
     errors: string[];
+    /** Rounding differences the export let through. */
+    notes?: string[];
   } | null>(null);
 
   // Billy export modal state
@@ -341,6 +347,11 @@ export default function IntegrationsSyncPage() {
     await executeInvoiceExport();
   };
 
+  const exportQuestions = useExportQuestions(
+    exportTarget,
+    Array.from(selectedInvoicesToExport),
+  );
+
   const executeInvoiceExport = async (
     billySettings?: BillyExportSettings,
     econSettings?: EconomicExportSettings,
@@ -349,21 +360,34 @@ export default function IntegrationsSyncPage() {
     setExportingInvoices(true);
     setExportResults(null);
 
-    const results = { success: 0, failed: 0, errors: [] as string[] };
-    const invoiceIds =
-      confirmed?.map(({ id }) => id) ?? Array.from(selectedInvoicesToExport);
+    const results = {
+      success: 0,
+      failed: 0,
+      errors: [] as string[],
+      notes: [] as string[],
+    };
+    const nameOf = (id: string) =>
+      invoices?.find((invoice) => invoice.id === id)?.invoiceNumber || id;
+    // A credit note is linked to its invoice, so the invoices go first.
+    const isCreditNote = (id: string) =>
+      invoices?.find((invoice) => invoice.id === id)?.kind === "credit_note";
+    const invoiceIds = (
+      confirmed?.map(({ id }) => id) ?? Array.from(selectedInvoicesToExport)
+    ).sort((a, b) => Number(isCreditNote(a)) - Number(isCreditNote(b)));
     const recipients = new Map(
       confirmed?.map((confirmation) => [confirmation.id, confirmation]),
     );
 
     for (const invoiceId of invoiceIds) {
       try {
+        let exported: { note: string | null };
         if (exportTarget === "billy" && billySettings) {
           const confirmation = recipients.get(invoiceId);
           const expectedRecipient = confirmation?.email;
           if (billySettings.action === "send" && !expectedRecipient) continue;
-          await exportInvoiceToBillyMutation.mutateAsync({
+          exported = await exportInvoiceToBillyMutation.mutateAsync({
             invoiceId,
+            ...exportQuestions.answersFor(invoiceId),
             action: billySettings.action,
             expectedRecipient,
             expectedInvoice: confirmation?.invoice,
@@ -376,27 +400,35 @@ export default function IntegrationsSyncPage() {
           if (expectedRecipient)
             toast.success(sendText("sent", { email: expectedRecipient }));
         } else if (exportTarget === "economic") {
-          await exportInvoiceToEconomicMutation.mutateAsync({
+          exported = await exportInvoiceToEconomicMutation.mutateAsync({
             invoiceId,
+            ...exportQuestions.answersFor(invoiceId),
             paymentTermsNumber: econSettings?.paymentTermsNumber,
             layoutNumber: econSettings?.layoutNumber,
             productNumber: econSettings?.productNumber,
             autoBook: econSettings?.autoBook ?? false,
           });
         } else {
-          await exportInvoiceToDineroMutation.mutateAsync({
+          exported = await exportInvoiceToDineroMutation.mutateAsync({
             invoiceId,
+            ...exportQuestions.answersFor(invoiceId),
             autoBook: true,
           });
         }
         results.success++;
+        if (exported.note) {
+          results.notes.push(
+            t("m.invoiceError", {
+              name: nameOf(invoiceId),
+              message: exported.note,
+            }),
+          );
+        }
       } catch (error) {
         results.failed++;
-        const invoice = invoices?.find((i) => i.id === invoiceId);
-        const invoiceName = invoice?.invoiceNumber || invoiceId;
         results.errors.push(
           t("m.invoiceError", {
-            name: invoiceName,
+            name: nameOf(invoiceId),
             message: (error as Error).message,
           }),
         );
@@ -1276,6 +1308,13 @@ export default function IntegrationsSyncPage() {
                           ))}
                         </ul>
                       )}
+                      {!!exportResults.notes?.length && (
+                        <ul className="mt-2 space-y-1 text-sm text-gray-600 dark:text-gray-400">
+                          {exportResults.notes.map((note) => (
+                            <li key={note}>{note}</li>
+                          ))}
+                        </ul>
+                      )}
                     </div>
                   </div>
                 </div>
@@ -1498,9 +1537,12 @@ export default function IntegrationsSyncPage() {
                               <div className="flex-1">
                                 <div className="flex items-center gap-2">
                                   <p className="font-medium text-gray-900 dark:text-white">
-                                    {t("m.invoiceNumber", {
-                                      number: invoice.invoiceNumber,
-                                    })}
+                                    {t(
+                                      invoice.kind === "credit_note"
+                                        ? "m.creditNoteNumber"
+                                        : "m.invoiceNumber",
+                                      { number: invoice.invoiceNumber },
+                                    )}
                                   </p>
                                   {alreadyExported && (
                                     <span className="inline-flex items-center gap-1 rounded bg-green-100 dark:bg-green-900/30 px-2 py-0.5 text-xs text-green-700 dark:text-green-400">
@@ -1534,6 +1576,12 @@ export default function IntegrationsSyncPage() {
                         })}
                     </div>
 
+                    {exportQuestions.questions.length > 0 && (
+                      <div className="mt-6">
+                        <ExportQuestions state={exportQuestions} showNumbers />
+                      </div>
+                    )}
+
                     {selectedInvoicesToExport.size > 0 && (
                       <div className="mt-6 flex items-center justify-between rounded-lg bg-brand-50 dark:bg-tt-gran-lys p-4">
                         <p className="text-sm font-medium text-brand-900 dark:text-brand-300">
@@ -1544,7 +1592,7 @@ export default function IntegrationsSyncPage() {
                         <button
                           type="button"
                           onClick={handleExportInvoices}
-                          disabled={exportingInvoices}
+                          disabled={exportingInvoices || !exportQuestions.ready}
                           className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium text-white transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
                             exportTarget === "billy"
                               ? "bg-green-600 hover:bg-green-700"

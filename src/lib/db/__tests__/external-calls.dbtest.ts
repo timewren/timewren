@@ -16,6 +16,10 @@ import {
   lockGoogleCalendarAccount,
 } from "@/lib/integrations/google-calendar-revoke";
 import {
+  registerForVat,
+  withReadBack,
+} from "@/lib/trpc/routers/__tests__/provider-read-back";
+import {
   seedAccount,
   webCaller,
 } from "@/lib/trpc/routers/ext/__tests__/fixture";
@@ -121,6 +125,7 @@ describe.skipIf(!enabled)(
 
     it("leaves connections free during invoice exports", async () => {
       const account = await seedAccount();
+      await registerForVat(account);
       await db
         .update(users)
         .set({ billyApiKey: encrypt("billy-test-key") } as never)
@@ -161,17 +166,19 @@ describe.skipIf(!enabled)(
       vi.spyOn(console, "warn").mockImplementation(() => {});
       vi.stubGlobal(
         "fetch",
-        vi.fn(async (url: string, init?: RequestInit) => {
-          const create =
-            new URL(url).pathname.endsWith("/v2/invoices") &&
-            init?.method === "POST";
-          if (create) await slowService();
-          return Response.json(
-            create
-              ? { invoices: [{ id: randomUUID(), state: "draft" }] }
-              : { organization: { id: "org", name: "Org" } },
-          );
-        }),
+        vi.fn(
+          withReadBack(async (url, init) => {
+            const create =
+              new URL(url).pathname.endsWith("/v2/invoices") &&
+              init?.method === "POST";
+            if (create) await slowService();
+            return Response.json(
+              create
+                ? { invoices: [{ id: randomUUID(), state: "draft" }] }
+                : { organization: { id: "org", name: "Org" } },
+            );
+          }),
+        ),
       );
       const { waitedMs, errors } = await queryDuring(
         rows.map(

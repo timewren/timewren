@@ -241,5 +241,57 @@
   "paused": "Pauset",
   "paymentTermOption": "{name} ({days, plural, one {# dag} other {# dage}})",
   "productsLoadFailed": "Kunne ikke hente produkter: {message}",
-  "outlookConnected": "Outlook-kalenderen er nu forbundet"
+  "outlookConnected": "Outlook-kalenderen er nu forbundet",
+  "vat": {
+    "cases": {
+      "eu_services": {
+        "name": "Ydelser til en virksomhed i et andet EU-land",
+        "help": "For eksempel konsulenttimer til et firma i Tyskland. Kunden betaler selv momsen."
+      },
+      "eu_goods": {
+        "name": "Varer til en virksomhed i et andet EU-land",
+        "help": "Du sender en vare til et firma i for eksempel Sverige. Kunden betaler selv momsen."
+      },
+      "domestic_reverse_charge": {
+        "name": "Omvendt betalingspligt i Danmark",
+        "help": "Salg til en dansk virksomhed, hvor kunden selv betaler momsen, for eksempel mobiltelefoner og metalskrot."
+      },
+      "export_services": {
+        "name": "Ydelser til en kunde uden for EU",
+        "help": "For eksempel konsulenttimer til et firma i USA eller Norge."
+      },
+      "export_goods": {
+        "name": "Varer til en kunde uden for EU",
+        "help": "Du sender en vare ud af EU."
+      },
+      "zero_rate": {
+        "name": "Andet salg med 0 % moms",
+        "help": "Fakturaer, hvor momssatsen er sat til 0 %, selv om du er momsregistreret, for eksempel momsfri undervisning."
+      },
+      "not_registered": {
+        "name": "Du er ikke momsregistreret",
+        "help": "Fakturaer uden moms, fordi din virksomhed ikke er registreret for moms."
+      },
+      "rate": {
+        "name": "Salg med {rate} % moms",
+        "help": "Fakturaer med en anden momssats end 25 %."
+      }
+    },
+    "title": "Salg uden almindelig moms",
+    "intro": "Fakturaer med 25 % moms virker af sig selv. Her vælger du én gang, hvor {provider} skal bogføre de andre slags salg. Er du i tvivl, så spørg din bogholder.",
+    "choose": "Vælg",
+    "automatic": "Fundet automatisk: {name}",
+    "missing": "Ikke valgt endnu. Det kan vente, til du får brug for det.",
+    "noOptions": "{provider} har ikke noget med {rate} % moms. Opret det dér, og kom tilbage.",
+    "noVatCode": "uden momskode",
+    "saved": "Gemt",
+    "loadFailed": "Kunne ikke hente momsopsætningen fra {provider}.",
+    "placeBilly": "Produkt i Billy",
+    "placeDinero": "Konto i Dinero",
+    "product": "Vare i e-conomic",
+    "zone": "Momszone",
+    "chooseProduct": "Vælg en vare",
+    "zoneHint": "En momszone er e-conomics navn for, hvilken slags moms salget har.",
+    "saveFailed": "Valget blev ikke gemt."
+  }
 }

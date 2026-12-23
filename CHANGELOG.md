@@ -12,14 +12,26 @@ Groups: `Breaking` (needs a `Migration` group in the same release), `Added`, `Ch
 
 ### Added
 
+- Credit notes can be exported to Billy, Dinero and e-conomic, where they become credit notes. Billy and Dinero link them to the original invoice; e-conomic has no field for it, so the original's number is written on the credit note. A linked credit note is booked in the same place as its invoice, also when the client's country or the settings have changed since. On an ordinary 25 % invoice, a line that cannot be matched with the invoice, or whose product or account can no longer be used, gets the one in the settings. A note after the export says when the invoice's place was used instead of the one chosen, or when a line could not follow the invoice.
+- Invoices with reverse charge, export, 0 % or another VAT rate than 25 %, and invoices from sellers without VAT registration, can be exported to Billy, Dinero and e-conomic. Where each kind of sale is booked is chosen once under Settings → Integrations, and found by itself when only one place is right ([docs/integrations/accounting-vat.md](docs/integrations/accounting-vat.md)). Migration 0192 adds two nullable columns.
+- Billy and Dinero: a sale without VAT to an EU business is not exported when the contact there has another VAT number than the client. The number is never overwritten, and nothing is created.
+- The export asks whether a sale to another country is services or goods when the invoice does not show it.
 - When a plan limit stops something, the error now carries a link to the subscription page: `upgradeUrl` in the desktop import report, desktop sync, the REST API (`error.details.upgradeUrl`) and tRPC errors, and in the text from the MCP server.
 
 ### Changed
 
+- Every invoice exported to Billy, Dinero or e-conomic is read back and compared with the PDF before it is booked or sent. If net, VAT, total or currency differs, the draft is deleted there and the message says what differs. A rounding difference on an ordinary 25 % invoice does not stop the export: 0.01 in Billy and e-conomic, and half an øre per line in Dinero, which rounds the VAT of every line. A note shows both amounts, and the invoice still becomes paid when the customer has paid the amount on it.
+- Errors from Billy, Dinero and e-conomic say what to do when the accounting year is missing, the client's VAT number is refused or there are too many requests. Other errors show the provider's own reason instead of only "Validation failed", and never the whole answer.
+- When an exported draft could not be booked, the message says that it is a draft in the accounting system and must be booked there. Exporting it again says the same.
 - The stability watch now warns, with a daily reminder, when a scheduled job has not run at all, for example because the cron sidecar runs an old image. The warning comes one interval (plus at most two days) after the watch first misses the job.
 
 ### Fixed
 
+- An invoice the client has overpaid in Dinero is now marked as paid. Before, it stayed as sent and could get a reminder.
+- Dinero: the default account can be chosen again under Settings → Integrations. The list was empty, so exports without an account stopped.
+- Dinero: an ordinary 25 % invoice to a new client in another country is no longer refused because the client was created as Danish. e-conomic gets the client's real country too.
+- Billy: the lines are shown in the same order as on the invoice.
+- e-conomic: "Sync now" under Settings → Integrations also checks invoices exported to e-conomic. Before, it only checked Billy and Dinero.
 - Website: the older timetrack.dk pages, page descriptions and `llms.txt` show the minimum number of users next to the prices per user for Team and Virksomhed.
 - Website: the structured data on timetrack.dk and timewren.com states the smallest purchase for plans priced per user, so search engines no longer read the price of one seat as the price of the plan.
 - Resending an expired invitation in an organisation with no free seats now says why it failed and has a button to the plans. The same goes for a new invitation when an extra seat could not be added automatically. Before, both gave only a general error.

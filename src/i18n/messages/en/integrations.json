@@ -214,6 +214,7 @@
       "alreadyExported": "Already exported",
       "unknownClient": "Unknown client",
       "invoiceNumber": "Invoice #{number}",
+      "creditNoteNumber": "Credit note #{number}",
       "exporting": "Exporting...",
       "exportTo": "Export to {target}",
       "tip1": "Clients with a CVR number are matched automatically with existing contacts",

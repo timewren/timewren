@@ -36,6 +36,7 @@ import { ICloudCalendarSection } from "@/components/calendar/ICloudCalendarSecti
 import { OutlookCalendarSection } from "@/components/calendar/OutlookCalendarSection";
 import { PageHeader } from "@/components/dashboard-nav";
 import { ConnectedAiAppsSection } from "@/components/settings/ConnectedAiAppsSection";
+import { VatChoices } from "@/components/settings/VatChoices";
 import { ConfirmDialog } from "@/components/ui";
 import { InlineSpinner, LoadingScreen } from "@/components/ui/LoadingScreen";
 import { switchThumb, switchTrack } from "@/components/ui/switch-styles";
@@ -653,6 +654,9 @@ export default function IntegrationsPage() {
 
             {/* Billy Product Selector */}
             {billyConnectionStatus?.connected && <BillyProductSelector />}
+            {billyConnectionStatus?.connected && (
+              <VatChoices provider="billy" />
+            )}
           </div>
         </IntegrationCard>
 
@@ -976,6 +980,10 @@ export default function IntegrationsPage() {
                       </div>
                     </>
                   )}
+
+                {integrationStatus?.dineroConnected && (
+                  <VatChoices provider="dinero" />
+                )}
 
                 {/* Pending org selection — user has multiple pro orgs */}
                 {pendingDineroOrgs &&
@@ -1339,6 +1347,8 @@ export default function IntegrationsPage() {
                   </button>
                 </div>
               </div>
+
+              <VatChoices provider="economic" />
 
               {/* Disconnect */}
               <div className="flex gap-3 pt-2">

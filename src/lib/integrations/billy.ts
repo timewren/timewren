@@ -5,6 +5,11 @@
 
 import { syncT } from "@/i18n/sync-text";
 import { billyInvoiceIsPaid } from "@/lib/integrations/billy-match";
+import {
+  bookedRounding,
+  type InvoicedAmount,
+  isPaidButRounding,
+} from "@/lib/invoices/provider-check";
 import { BaseIntegration, fetchWithTimeout, responseFields } from "./base";
 
 export interface BillyContactPerson {
@@ -36,7 +41,19 @@ export interface BillyInvoice {
   id?: string;
   invoiceNo?: number;
   contactId: string;
-  type: "invoice";
+  /**
+   * The documentation names the two types but not how "credit note" is
+   * spelled, so the type is read back after creating (invoices/provider-export).
+   */
+  type: "invoice" | "creditNote";
+  /** The invoice a credit note credits. */
+  creditedInvoiceId?: string;
+  /** Whether unit prices include VAT; the organization's default if unset. */
+  taxMode?: "incl" | "excl";
+  /** Base currency per unit; the day's rate when it is left out. */
+  exchangeRate?: number;
+  /** Read only: the VAT Billy calculated. */
+  tax?: number;
   state: "draft" | "approved" | "sent" | "paid" | "voided";
   currencyId?: string; // Billy uses currencyId, not currency (e.g., "DKK")
   entryDate: string;
@@ -59,9 +76,37 @@ export interface BillyInvoiceLine {
   description?: string;
   quantity: number;
   unitPrice: number;
+  /** The line's place on the invoice; without it Billy orders them freely. */
+  priority?: number;
   // Note: Billy does NOT accept taxRate directly on lines
   // Tax is handled via organization settings or product settings
   discount?: number;
+  /** Read only: the VAT rate Billy chose from the product and the contact. */
+  taxRateId?: string;
+}
+
+export interface BillyVatContact {
+  countryId: string;
+  type: "company" | "person";
+}
+
+/** A product with the VAT rate it gets for one kind of contact. */
+export interface BillyProductVat {
+  id: string;
+  name: string;
+  taxRateId: string;
+  taxRateName: string;
+  /** Percent. */
+  rate: number;
+}
+
+interface BillyTaxRule {
+  countryId?: string | null;
+  stateId?: string | null;
+  countryGroupId?: string | null;
+  contactType?: string | null;
+  taxRateId?: string | null;
+  priority?: number | null;
 }
 
 export interface BillyProduct {
@@ -71,6 +116,7 @@ export interface BillyProduct {
   productNo?: string;
   salesPrice?: number;
   isArchived?: boolean;
+  salesTaxRulesetId?: string | null;
 }
 
 export interface BillyAccount {
@@ -271,6 +317,81 @@ export class BillyIntegration extends BaseIntegration {
     );
   }
 
+  private async getList<T>(path: string, key: string): Promise<T[]> {
+    return this.fetchWithRetry(
+      `${this.baseUrl}/${path}`,
+      { headers: this.getHeaders() },
+      async (response) => (await response.json())[key] ?? [],
+    );
+  }
+
+  /**
+   * Reads what is needed to say which VAT rate Billy gives each active product
+   * for a contact; the returned function answers it for any contact. The rate
+   * comes from the product's tax ruleset: the first rule by priority that
+   * fits the contact's country and type, else the ruleset's fallback rate. A
+   * product whose rate cannot be read this way is left out.
+   */
+  async loadProductVat(): Promise<
+    (contact: BillyVatContact) => BillyProductVat[]
+  > {
+    const [products, rulesets, taxRates, countryGroups] = await Promise.all([
+      this.getProducts(),
+      this.getList<{
+        id: string;
+        fallbackTaxRateId?: string | null;
+        rules?: BillyTaxRule[];
+      }>(
+        "salesTaxRulesets?include=salesTaxRuleset.rules:embed",
+        "salesTaxRulesets",
+      ),
+      this.getList<{ id: string; name: string; rate: number }>(
+        "taxRates",
+        "taxRates",
+      ),
+      // Documented as text, but answered as a list.
+      this.getList<{
+        id: string;
+        memberCountryIds?: string | string[] | null;
+      }>("countryGroups", "countryGroups"),
+    ]);
+    return (contact) => {
+      const inGroup = (groupId: string) => {
+        const members =
+          countryGroups.find((g) => g.id === groupId)?.memberCountryIds ?? [];
+        return (
+          Array.isArray(members) ? members : members.split(/[^A-Za-z]+/)
+        ).includes(contact.countryId);
+      };
+      const fits = (rule: BillyTaxRule) =>
+        !rule.stateId &&
+        (!rule.contactType || rule.contactType === contact.type) &&
+        (!rule.countryId || rule.countryId === contact.countryId) &&
+        (!rule.countryGroupId || inGroup(rule.countryGroupId));
+      return products.flatMap((product) => {
+        const ruleset = rulesets.find(
+          (r) => r.id === product.salesTaxRulesetId,
+        );
+        if (product.isArchived || !ruleset) return [];
+        const rule = [...(ruleset.rules ?? [])]
+          .sort((a, b) => (a.priority ?? 0) - (b.priority ?? 0))
+          .find(fits);
+        const id = rule ? rule.taxRateId : ruleset.fallbackTaxRateId;
+        const taxRate = taxRates.find((t) => t.id === id);
+        if (!taxRate) return [];
+        return [
+          {
+            id: product.id,
+            name: product.name,
+            taxRateId: taxRate.id,
+            taxRateName: taxRate.name,
+            rate: Math.round(taxRate.rate * 10_000) / 100,
+          },
+        ];
+      });
+    };
+  }
+
   /**
    * Create a product in Billy
    */
@@ -401,11 +522,30 @@ export class BillyIntegration extends BaseIntegration {
     );
   }
 
+  /** An invoice or credit note with its lines, to check a new draft. */
+  async getInvoiceWithLines(invoiceId: string): Promise<BillyInvoice> {
+    return this.fetchWithRetry(
+      `${this.baseUrl}/invoices/${invoiceId}?include=invoice.lines:embed`,
+      { headers: this.getHeaders() },
+      async (response) => (await response.json()).invoice,
+    );
+  }
+
+  async deleteInvoice(invoiceId: string): Promise<void> {
+    await this.fetchWithRetry(
+      `${this.baseUrl}/invoices/${invoiceId}`,
+      { method: "DELETE", headers: this.getHeaders() },
+      async () => undefined,
+    );
+  }
+
   /**
    * Get invoice status (for syncing payment status)
    */
   async getInvoiceStatus(
     invoiceId: string,
+    /** Our invoice, so one booked 0.01 off is paid when its total is. */
+    invoiced?: InvoicedAmount,
   ): Promise<{ state: string; balance: number; isPaid: boolean }> {
     const invoice = await this.getInvoice(invoiceId);
     // Billy har ingen "paid"-state (kun draft/approved/voided); betaling
@@ -413,7 +553,17 @@ export class BillyIntegration extends BaseIntegration {
     return {
       state: invoice.state,
       balance: invoice.balance ?? 0,
-      isPaid: billyInvoiceIsPaid(invoice),
+      isPaid:
+        billyInvoiceIsPaid(invoice) ||
+        (!!invoiced &&
+          invoice.state === "approved" &&
+          isPaidButRounding(
+            bookedRounding(
+              invoiced,
+              (invoice.amount ?? Number.NaN) + (invoice.tax ?? Number.NaN),
+            ),
+            invoice.balance,
+          )),
     };
   }
 
@@ -515,12 +665,14 @@ export function convertToBillyContact(client: {
   city?: string;
   postalCode?: string;
   cvrNumber?: string;
+  /** ISO code; Denmark by default. */
+  countryId?: string;
 }): Partial<BillyContact> {
   const contact: Partial<BillyContact> = {
     name: client.name,
     type: client.cvrNumber ? "company" : "person",
     registrationNo: client.cvrNumber || undefined,
-    countryId: "DK",
+    countryId: client.countryId ?? "DK",
     street: client.address || undefined,
     cityText: client.city || undefined,
     zipcodeText: client.postalCode || undefined,

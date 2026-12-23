@@ -4,6 +4,11 @@ import { ChevronDown, ChevronUp, Loader2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useEffect, useId, useRef, useState } from "react";
 import {
+  ExportQuestions,
+  type InvoiceExportAnswers,
+  useExportQuestions,
+} from "@/components/invoices/ExportQuestions";
+import {
   type ReviewedInvoice,
   SendInvoiceDialog,
 } from "@/components/invoices/SendInvoiceDialog";
@@ -18,6 +23,8 @@ export interface BillyExportSettings {
   action: BillyExportAction;
   expectedRecipient?: string;
   expectedInvoice?: ReviewedInvoice;
+  /** Set for one invoice; a list of invoices is asked about by the parent. */
+  answers?: InvoiceExportAnswers;
   productId: string;
   paymentTermsDays: number;
   contactMessage: string;
@@ -70,6 +77,12 @@ export function BillyExportModal({
   const [lineType, setLineType] = useState<BillyLineType>("per_entry");
   const [lineTemplate, setLineTemplate] = useState<string>(DEFAULT_TEMPLATE);
   const [showLineSettings, setShowLineSettings] = useState(false);
+
+  const exportQuestions = useExportQuestions(
+    "billy",
+    invoiceId ? [invoiceId] : [],
+    isOpen && !reviewInParent && !!invoiceId,
+  );
 
   const templateInputRef = useRef<HTMLTextAreaElement>(null);
 
@@ -160,6 +173,7 @@ export function BillyExportModal({
 
     const settings: BillyExportSettings = {
       action,
+      answers: exportQuestions.answersFor(invoiceId),
       productId,
       paymentTermsDays,
       contactMessage,
@@ -239,6 +253,8 @@ export function BillyExportModal({
       size="lg"
     >
       <form onSubmit={handleSubmit} className="space-y-6">
+        <ExportQuestions state={exportQuestions} />
+
         {/* Action/Handling */}
         <div>
           <label
@@ -446,7 +462,12 @@ export function BillyExportModal({
           </button>
           <button
             type="submit"
-            disabled={isLoading || !productId || productsLoading}
+            disabled={
+              isLoading ||
+              !productId ||
+              productsLoading ||
+              !exportQuestions.ready
+            }
             className="px-4 py-2 text-sm font-medium text-tt-paa-gran bg-tt-gran rounded-lg hover:bg-tt-gran-moerk transition-colors disabled:opacity-50 flex items-center gap-2"
           >
             {isLoading && <Loader2 className="h-4 w-4 animate-spin" />}

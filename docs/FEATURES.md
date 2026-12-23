@@ -113,7 +113,7 @@ Ugeopsummeringen, der sendes mandag kl. 8 (cron `weekly-summary`), har fået en 
 
 - **Billy.dk integration** - Synkroniser kunder, projekter og send fakturaer direkte til Billy
 - **Dinero.dk integration** - Alternativ til Billy med samme funktionalitet
-- **Eksport med fakturaens egne linjer** - Billy, Dinero og e-conomic får de linjer og den valuta, PDF'en viser. Fakturaer uden dansk moms eller med en anden sats end 25 % oprettes direkte i regnskabsprogrammet
+- **Eksport med fakturaens egne linjer** - Billy, Dinero og e-conomic får de linjer og den valuta, PDF'en viser. Det gælder også kreditnotaer, omvendt betalingspligt, eksport og andre momssatser end 25 %: du vælger én gang under Indstillinger → Integrationer, hvor den slags salg hører til, og kladden sammenlignes med PDF'en, før den bogføres ([detaljer](integrations/accounting-vat.md))
 - **Fakturakladde fra timer** - Generer fakturaer automatisk baseret på ikke-fakturerede timer. På **Ny faktura** er ingen timer valgt på forhånd: beløbet er tomt, indtil man vælger tidsposter, og udregnes da kun af de valgte. Man kan også selv taste beløbet til en faktura uden tidsposter.
 - **Fakturering af klippekort** - Opret fakturaer for solgte klippekort
 - **Fakturering af klippekort-rest** - Fakturer ikke-forbrugte timer på udløbne klippekort (valgfrit)

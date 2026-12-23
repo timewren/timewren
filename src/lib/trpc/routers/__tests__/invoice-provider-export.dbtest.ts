@@ -8,7 +8,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { db } from "@/lib/db";
 import {
   clients,
-  companyProfiles,
   invoiceLines,
   invoices,
   invoiceTemplates,
@@ -18,6 +17,7 @@ import {
 } from "@/lib/db/schema";
 import { encrypt } from "@/lib/utils/encryption";
 import { type Account, seedAccount, webCaller } from "../ext/__tests__/fixture";
+import { registerForVat, withReadBack } from "./provider-read-back";
 
 const enabled = process.env.TT_DB_TESTS === "1";
 process.env.ENCRYPTION_KEY ??= "a".repeat(64);
@@ -94,6 +94,7 @@ async function fakeProvider(url: string, init?: RequestInit) {
 
 async function seedWorld() {
   const acc = await seedAccount();
+  await registerForVat(acc);
   await db
     .update(users)
     .set({
@@ -221,7 +222,7 @@ describe.skipIf(!enabled)("invoice export to accounting systems", () => {
   beforeEach(() => {
     api.calls = [];
     api.delayMs = 0;
-    vi.stubGlobal("fetch", vi.fn(fakeProvider));
+    vi.stubGlobal("fetch", vi.fn(withReadBack(fakeProvider)));
     for (const method of ["log", "warn", "error"] as const) {
       vi.spyOn(console, method).mockImplementation(() => {});
     }
@@ -348,60 +349,6 @@ describe.skipIf(!enabled)("invoice export to accounting systems", () => {
       const invoiceId = await seedMixedInvoice(world);
       await exportTo(world.acc, provider, invoiceId);
       expect(sentInvoice(provider).currency).toBe("EUR");
-    });
-
-    it.each(["reverse_charge", "export"])(
-      "is not contacted for an invoice with %s, also not for a draft",
-      async (vatTreatment) => {
-        const world = await seedWorld();
-        const invoiceId = await seedMixedInvoice(world);
-        await db
-          .update(invoices)
-          .set({ vatTreatment } as never)
-          .where(eq(invoices.id, invoiceId));
-        for (const final of [false, true]) {
-          await expect(
-            exportTo(world.acc, provider, invoiceId, { final }),
-          ).rejects.toMatchObject({
-            code: "BAD_REQUEST",
-            message: expect.stringContaining("omvendt betalingspligt"),
-          });
-        }
-        expect(api.calls).toEqual([]);
-      },
-    );
-
-    it("is not contacted when the template has another VAT rate than 25 %", async () => {
-      const world = await seedWorld();
-      await db.insert(companyProfiles).values({
-        userId: world.acc.userId,
-        organizationId: world.acc.orgId,
-        name: "Firma",
-        email: "firma@test.dk",
-        vatRegistered: true,
-      } as never);
-      const invoiceId = await seedMixedInvoice(world);
-      const [template] = await db
-        .insert(invoiceTemplates)
-        .values({
-          userId: world.acc.userId,
-          organizationId: world.acc.orgId,
-          name: "Nul",
-          vatRate: "0.00",
-          isDefault: true,
-        } as never)
-        .returning();
-      await expect(
-        exportTo(world.acc, provider, invoiceId),
-      ).rejects.toMatchObject({ code: "BAD_REQUEST" });
-      expect(api.calls).toEqual([]);
-
-      await db
-        .update(invoiceTemplates)
-        .set({ vatRate: "25.00" } as never)
-        .where(eq(invoiceTemplates.id, template.id));
-      await exportTo(world.acc, provider, invoiceId);
-      expect(sentInvoice(provider).currency).toBe("DKK");
     });
   });
 });

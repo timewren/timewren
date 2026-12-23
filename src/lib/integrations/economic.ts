@@ -9,7 +9,9 @@
 
 import { createHash } from "node:crypto";
 import { syncT } from "@/i18n/sync-text";
+import { isEuVatFormat, normalizeVatNumber } from "@/lib/org/region";
 import { BaseIntegration, fetchWithTimeout } from "./base";
+import type { ProviderError } from "./provider-error";
 
 export interface EconomicCustomer {
   customerNumber?: number;
@@ -85,6 +87,8 @@ export interface EconomicInvoice {
   references?: {
     other?: string;
   };
+  /** Base currency per 100 units; the day's rate when it is left out. */
+  exchangeRate?: number;
   grossAmount?: number;
   netAmount?: number;
   vatAmount?: number;
@@ -111,6 +115,18 @@ export interface EconomicInvoiceLine {
   discountPercentage?: number;
 }
 
+/** The VAT a product gets in a VAT zone, from its group's sales account. */
+export interface EconomicSalesVat {
+  vatZoneNumber: number;
+  zoneName: string;
+  /** Null when the sales account has no VAT code. */
+  vatCode: string | null;
+  vatName: string | null;
+  /** The product cannot be invoiced. */
+  barred: boolean;
+  rate: number;
+}
+
 export interface EconomicProduct {
   productNumber: string;
   name: string;
@@ -125,6 +141,8 @@ export interface EconomicProduct {
   productGroup: {
     productGroupNumber: number;
   };
+  /** A barred product cannot be invoiced. */
+  barred?: boolean;
 }
 
 export interface EconomicLayout {
@@ -168,6 +186,13 @@ export class EconomicIntegration extends BaseIntegration {
     }
     this.appSecretToken = appSecretToken;
     this.agreementGrantToken = agreementGrantToken;
+  }
+
+  protected knownErrorText({ codes, texts }: ProviderError) {
+    return codes.includes("E04041") ||
+      texts.some((text) => /accounting year not found/i.test(text))
+      ? syncT("integrations.economic.noAccountingYear")
+      : undefined;
   }
 
   /**
@@ -261,9 +286,13 @@ export class EconomicIntegration extends BaseIntegration {
   async findCustomerByCvr(cvrNumber: string): Promise<EconomicCustomer | null> {
     const digits = cvrNumber.replace(/\D/g, "");
     if (!digits) return null;
+    // A foreign number keeps its country: "FI12345678" is not CVR 12345678.
+    const normalized = normalizeVatNumber(cvrNumber);
+    const foreign = isEuVatFormat(normalized) && !normalized.startsWith("DK");
+    const forms = foreign ? [normalized] : [digits, `DK${digits}`];
     // Both fields are filterable, with or without the country code.
     const filter = ["corporateIdentificationNumber", "vatNumber"]
-      .flatMap((field) => [`${field}$eq:${digits}`, `${field}$eq:DK${digits}`])
+      .flatMap((field) => forms.map((form) => `${field}$eq:${form}`))
       .join("$or:");
     const customers = await this.fetchWithRetry(
       `${this.baseUrl}/customers?pagesize=10&filter=${encodeURIComponent(filter)}`,
@@ -273,8 +302,10 @@ export class EconomicIntegration extends BaseIntegration {
     );
     return (
       customers.find((c) =>
-        [c.corporateIdentificationNumber, c.vatNumber].some(
-          (value) => value?.replace(/\D/g, "") === digits,
+        [c.corporateIdentificationNumber, c.vatNumber].some((value) =>
+          foreign
+            ? normalizeVatNumber(value ?? "") === normalized
+            : value?.replace(/\D/g, "") === digits,
         ),
       ) || null
     );
@@ -320,11 +351,14 @@ export class EconomicIntegration extends BaseIntegration {
   /**
    * Create a draft invoice in e-conomic. The same invoice with the same
    * content gets the first answer again for an hour (e-conomic's idempotency
-   * tokens) instead of a second draft.
+   * tokens) instead of a second draft. `removedDrafts` is how many drafts of
+   * the invoice TimeTrack has deleted: without it the first answer would name
+   * a draft that is gone.
    */
   async createDraftInvoice(
     invoiceId: string,
     invoice: Partial<EconomicInvoice>,
+    removedDrafts = 0,
   ): Promise<EconomicInvoice> {
     const body = JSON.stringify(invoice);
     return this.fetchWithRetry(
@@ -334,7 +368,9 @@ export class EconomicIntegration extends BaseIntegration {
         headers: {
           ...this.getHeaders(),
           "Idempotency-Key": createHash("sha256")
-            .update(`draft:${invoiceId}:${body}`)
+            .update(
+              `draft:${invoiceId}:${removedDrafts ? `${removedDrafts}:` : ""}${body}`,
+            )
             .digest("hex"),
         },
         body,
@@ -365,6 +401,21 @@ export class EconomicIntegration extends BaseIntegration {
       `${this.baseUrl}/invoices/drafts/${draftInvoiceNumber}`,
       { headers: this.getHeaders() },
       async (response) => response.json(),
+    );
+  }
+
+  /** Drafts whose reference is exactly the given text */
+  async findDraftInvoicesByReference(
+    reference: string,
+  ): Promise<EconomicInvoice[]> {
+    return this.findByReference("drafts", reference);
+  }
+
+  async deleteDraftInvoice(draftInvoiceNumber: number): Promise<void> {
+    await this.fetchWithRetry(
+      `${this.baseUrl}/invoices/drafts/${draftInvoiceNumber}`,
+      { method: "DELETE", headers: this.getHeaders() },
+      async () => undefined,
     );
   }
 
@@ -428,11 +479,18 @@ export class EconomicIntegration extends BaseIntegration {
   async findBookedInvoicesByReference(
     reference: string,
   ): Promise<EconomicInvoice[]> {
+    return this.findByReference("booked", reference);
+  }
+
+  private async findByReference(
+    list: "drafts" | "booked",
+    reference: string,
+  ): Promise<EconomicInvoice[]> {
     // e-conomic's filter syntax escapes its special characters with "$"
     const value = reference.replace(/[$()*,[\]]/g, "$$$&");
     const filter = encodeURIComponent(`references.other$eq:${value}`);
     return this.fetchWithRetry(
-      `${this.baseUrl}/invoices/booked?pagesize=20&filter=${filter}`,
+      `${this.baseUrl}/invoices/${list}?pagesize=20&filter=${filter}`,
       { headers: this.getHeaders() },
       async (response) => {
         const data = await response.json();
@@ -512,6 +570,56 @@ export class EconomicIntegration extends BaseIntegration {
         return data.collection || [];
       },
     );
+  }
+
+  /**
+   * The VAT a product gets in each VAT zone. e-conomic takes it from the
+   * sales account of the product's group, never from the invoice.
+   */
+  async getProductVat(productNumber: string): Promise<EconomicSalesVat[]> {
+    const get = <T>(path: string) =>
+      this.fetchWithRetry(
+        `${this.baseUrl}${path}`,
+        { headers: this.getHeaders() },
+        async (response) => (await response.json()) as T,
+      );
+    const product = await get<EconomicProduct>(
+      `/products/${encodeURIComponent(productNumber)}`,
+    );
+    const [sales, vat] = await Promise.all([
+      get<{
+        collection?: {
+          salesAccount?: { vatAccount?: { vatCode?: string } };
+          vatZone?: { vatZoneNumber: number; name?: string };
+        }[];
+      }>(
+        `/product-groups/${product.productGroup.productGroupNumber}/sales-accounts?pagesize=1000`,
+      ),
+      get<{
+        collection?: {
+          vatCode: string;
+          name?: string;
+          ratePercentage?: number;
+        }[];
+      }>("/vat-accounts?pagesize=1000"),
+    ]);
+    return (sales.collection ?? []).flatMap(({ salesAccount, vatZone }) => {
+      if (!salesAccount || !vatZone) return [];
+      const vatCode = salesAccount.vatAccount?.vatCode ?? null;
+      const account = vat.collection?.find((v) => v.vatCode === vatCode);
+      // A code that cannot be looked up has an unknown rate.
+      if (vatCode && account?.ratePercentage === undefined) return [];
+      return [
+        {
+          vatZoneNumber: vatZone.vatZoneNumber,
+          zoneName: vatZone.name ?? String(vatZone.vatZoneNumber),
+          vatCode,
+          vatName: account?.name ?? null,
+          barred: product.barred === true,
+          rate: account?.ratePercentage ?? 0,
+        },
+      ];
+    });
   }
 
   // ===== ACCOUNTS =====
@@ -601,6 +709,8 @@ export function convertToEconomicCustomer(
     paymentTermsNumber: number;
     vatZoneNumber?: number;
     currency?: string;
+    /** The client's country as written on the client; Denmark by default. */
+    country?: string;
   },
 ): Partial<EconomicCustomer> {
   return {
@@ -608,7 +718,7 @@ export function convertToEconomicCustomer(
     address: client.address,
     zip: client.postalCode,
     city: client.city,
-    country: "Danmark",
+    country: options.country || "Danmark",
     email: client.email,
     telephoneAndFaxNumber: client.phone,
     corporateIdentificationNumber: client.cvrNumber,

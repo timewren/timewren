@@ -12,7 +12,7 @@ export type ProviderLogInvoice = {
 };
 
 export function providerInvoiceLogFilter(
-  provider: InvoiceProvider,
+  provider: InvoiceProvider | "economic",
   operation: string,
   metadata: Record<string, unknown>,
 ) {

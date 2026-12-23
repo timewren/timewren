@@ -240,7 +240,6 @@
     "timerRunningAnyOther": "A timer is already running on another device. Stop it first."
   },
   "integrations": {
-    "creditNoteNotExportable": "Credit notes cannot be exported. Create the credit note in your accounting software instead.",
     "earlierDraftDiffers": "An earlier attempt may have created a draft in {provider} that does not match the invoice. Delete the draft in {provider} and export again.",
     "dinero": {
       "expired": "The Dinero connection has expired. Please reconnect in Settings.",
@@ -256,7 +255,8 @@
       "invoiceNotExported": "The invoice has not been exported to Dinero",
       "noPending": "No pending Dinero connection found. Try connecting again.",
       "invalidOrg": "Invalid organisation selected",
-      "tokensDecryptFailed": "Could not decrypt the tokens. Try connecting again."
+      "tokensDecryptFailed": "Could not decrypt the tokens. Try connecting again.",
+      "creditNoteExported": "Credit note exported to Dinero"
     },
     "billy": {
       "noApiKey": "Billy API key is not set",
@@ -273,7 +273,8 @@
       "invoiceNotExported": "The invoice has not been exported to Billy",
       "noContactPerson": "Billy has no contact person with the client's email, so the invoice cannot be sent from there. Add the contact person to the client in Billy and try again, or send the invoice from TimeTrack. Nothing has been created in Billy.",
       "emailSubject": "Invoice {number}",
-      "emailBody": "Hello\n\nHere is invoice {number}."
+      "emailBody": "Hello\n\nHere is invoice {number}.",
+      "creditNoteExported": "Credit note exported to Billy"
     },
     "unknownErrorOccurred": "An unknown error occurred",
     "invoiceMissingClient": "The invoice has no client",
@@ -288,12 +289,63 @@
       "consultingLine": "Consulting work: {hours} hours",
       "invoiceBooked": "Invoice booked in e-conomic",
       "invoiceDraftCreated": "Invoice created as a draft in e-conomic",
-      "invoiceNotExported": "The invoice has not been exported to e-conomic"
+      "invoiceNotExported": "The invoice has not been exported to e-conomic",
+      "creditNoteBooked": "Credit note booked in e-conomic",
+      "creditNoteDraftCreated": "Credit note created as a draft in e-conomic",
+      "credits": "Credits invoice {number}",
+      "creditsBooked": "Credits invoice {number} (no. {booked} in e-conomic)"
     },
     "import": {
       "ambiguousDate": "AMBIGUOUS_DATE_FORMAT: Could not detect the date format automatically. Please choose it manually.",
       "noValidRows": "No valid rows found in the CSV file.",
       "unknownClient": "Unknown client"
+    },
+    "check": {
+      "net": "amount before VAT {provider} instead of {invoice}",
+      "vat": "VAT {provider} instead of {invoice}",
+      "total": "total {provider} instead of {invoice}",
+      "currency": "currency {provider} instead of {invoice}",
+      "kind": "the invoice and the credit note are not linked correctly",
+      "placement": "the VAT was put somewhere other than you chose",
+      "differsRemoved": "{provider} arrived at something other than the invoice in TimeTrack: {differences}. The draft has therefore been deleted in {provider}, and nothing was booked or sent. Correct the VAT in {provider} or your choice under Settings → Integrations, and export again.",
+      "differsKept": "{provider} arrived at something other than the invoice in TimeTrack: {differences}. Nothing was booked or sent, but the draft is still in {provider}. Correct it or delete it there.",
+      "unread": "The draft was created in {provider}, but TimeTrack could not read its amounts to check them. It was neither booked nor sent. Check the draft in {provider}, and finish it there.",
+      "booked": "the credit note must have the same amounts as the booked invoice ({differences})"
+    },
+    "rounding": {
+      "net": "amount before VAT {provider} in {system} and {invoice} in TimeTrack",
+      "vat": "VAT {provider} in {system} and {invoice} in TimeTrack",
+      "total": "total {provider} in {system} and {invoice} in TimeTrack",
+      "note": "The amounts are rounded differently: {differences}. The export went through, and there is nothing you need to do."
+    },
+    "creditNote": {
+      "heading": "Credit note",
+      "emailSubject": "Credit note {number}",
+      "emailBody": "Hi\n\nHere is credit note {number}.",
+      "originalMissing": "Invoice {number}, which this credit note belongs to, was not exported to {provider} from TimeTrack. Export and book the invoice first, so the two are linked. If you entered the invoice in {provider} yourself, you can choose to export the credit note without a link instead.",
+      "originalDraft": "Invoice {number} is still a draft in {provider}. Book it there first, then export the credit note. If the invoice is not needed at all, you can delete the draft in {provider}, and there is nothing to credit.",
+      "originalDiffers": "Invoice {number} has other amounts in {provider} than in TimeTrack ({differences}). A credit note from here would not balance it. Create the credit note directly on the invoice in {provider}.",
+      "originalPlace": "TimeTrack cannot put the credit note in the same place in the VAT accounts as invoice {number}. This can happen when the client, the products or the VAT was changed in {provider} after the invoice was booked. Create the credit note directly on the invoice in {provider}. Nothing was created in {provider}.",
+      "placedLikeInvoice": "The credit note uses the same product or account as invoice {number} in {provider}, not the one chosen in the export or under Settings.",
+      "placedBySettings": "One or more lines on the credit note could not be put in the same place as on invoice {number}. They use the product or account chosen in the export or under Settings. Check the credit note in {provider}."
+    },
+    "vat": {
+      "supplyTypeNeeded": "Choose whether the invoice is for services or goods. It decides where the sale belongs in the VAT accounts. You do that in TimeTrack on the web: on the invoice when you export to Billy or Dinero, and under Integrations → Sync when you export to e-conomic.",
+      "countryMissing": "The client's country is missing or not recognised. Correct the country on the client, and export again. It decides where the sale belongs in the VAT accounts.",
+      "vatNumberMissing": "The client's EU VAT number is missing or does not match the client's country. Enter it on the client with the country code, for example DE123456789, and export again.",
+      "exportInsideEu": "The invoice was made as an export out of the EU, but the client is in an EU country. Correct the country on the client. If the country is right, make a credit note and a new invoice with the right VAT.",
+      "exportInDenmark": "The invoice was made as an export out of the EU, but the client is in Denmark. Correct the country on the client. If the country is right, make a credit note and a new invoice with the right VAT.",
+      "chooseInSettings": "TimeTrack does not know where {provider} should book this kind of sale: {vatCase}. Choose it once under Settings → Integrations → {provider}, and export again. Nothing was created in {provider}.",
+      "customerCountryDiffers": "The client has another country in {provider} than in TimeTrack. Correct one of them so they match, and export again.",
+      "customerNumberDiffers": "The client has another VAT number in {provider} than in TimeTrack. Correct one of them so they match, and export again. The number is needed for the EU sales list. Nothing was created in {provider}.",
+      "customerNumberMissing": "The client's EU VAT number is missing in {provider} or is not the one in TimeTrack. Enter the same number in both places, and export again. It is needed for the EU sales list.",
+      "notConnected": "{provider} is not connected. Connect it under Settings → Integrations.",
+      "optionGone": "The choice no longer exists in {provider} or has another VAT rate now. Choose again."
+    },
+    "booking": {
+      "failed": "The export is a draft in {provider}, but was not booked. Book it in {provider}.{sync, select, yes { Then press Sync now under Settings → Integrations in TimeTrack.} other {}} Do not export it again. Reason: {message}",
+      "uncertain": "The export was created in {provider}, but TimeTrack does not know whether it was booked too. Check it in {provider}, and book it there if it is still a draft.{sync, select, yes { Then press Sync now under Settings → Integrations in TimeTrack.} other {}} Do not export it again. Reason: {message}",
+      "waits": "It is already a draft in {provider}. Book it there.{sync, select, yes { Then press Sync now under Settings → Integrations in TimeTrack.} other {}}"
     }
   },
   "invoices": {
@@ -325,7 +377,6 @@
     "exportInProgress": "This invoice is already being exported. Try again in a moment.",
     "exportQueueBusy": "Many invoices are waiting to be exported right now. Try again in a moment.",
     "providerEmailUncertain": "We couldn't confirm that your accounting system sent the invoice. Check the email status in Billy or Dinero and mark the result on the invoice page before you send it again.",
-    "providerVat": "The invoice has reverse charge, export (0% VAT) or a VAT rate other than 25%. The accounting system adds VAT from its own settings and would book the wrong amount. Send the invoice from TimeTrack, and enter it directly in your accounting system with the right VAT.",
     "sendReviewChanged": "The invoice changed after you confirmed it. Open the confirmation again."
   },
   "logbook": {

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { entryInvoiceLines } from "@/lib/invoicing/entry-lines";
 import {
+  creditedPlaces,
   fillLineTemplate,
   type ProviderEntry,
   type ProviderInvoice,
@@ -196,5 +197,49 @@ describe("fillLineTemplate", () => {
     ).toBe(
       "Pris $& {{tid}} | 3.11.2026 | 1 t, 30 min | 01:30 | Site | Kunde | Note",
     );
+  });
+});
+
+describe("creditedPlaces", () => {
+  const line = (description: string, quantity: number, unitPrice: number) => ({
+    description,
+    quantity,
+    unitPrice,
+  });
+  const booked = [
+    { ...line("Design", 2, 500), place: "time" },
+    { ...line("Design", 1, 800), place: "card" },
+    { ...line("Fast pris", 1, 2000), place: "time" },
+  ];
+
+  it("gives every line the invoice's only place", () => {
+    const [first, , third] = booked;
+    const text = { ...line("Bemærk", 1, 0), place: undefined };
+    expect(
+      creditedPlaces([line("Nedslag", 1, 10)], [first, third, text]),
+    ).toEqual(["time"]);
+  });
+
+  it("matches the text, then the size, whatever the sign", () => {
+    expect(
+      creditedPlaces(
+        [
+          line("Fast\r\npris ", 0.5, 2000),
+          line("Design", -1, 800),
+          line("Design", 2, -500),
+        ],
+        booked,
+      ),
+    ).toEqual(["time", "card", "time"]);
+  });
+
+  it("does not guess from the size alone or between equal lines", () => {
+    const twin = { ...line("Design", 2, 500), place: "card" };
+    expect(
+      creditedPlaces(
+        [line("Nedslag", 1, 800), line("Design", 2, 500)],
+        [...booked, twin],
+      ),
+    ).toEqual([null, null]);
   });
 });

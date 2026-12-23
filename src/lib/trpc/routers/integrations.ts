@@ -52,9 +52,10 @@ import { parseHarvestCSV } from "@/lib/import-parsers/harvest";
 import { parseTodoistCSV } from "@/lib/import-parsers/todoist";
 import { parseTogglCSV } from "@/lib/import-parsers/toggl";
 import { parseTrelloJSON } from "@/lib/import-parsers/trello";
-import { IntegrationAuthError } from "@/lib/integrations/base";
+import { IntegrationAuthError, responseFields } from "@/lib/integrations/base";
 import {
   BillyIntegration,
+  type BillyInvoice,
   convertToBillyContact,
 } from "@/lib/integrations/billy";
 import {
@@ -71,6 +72,7 @@ import {
 } from "@/lib/integrations/cvr";
 import {
   convertToDineroContact,
+  countProductLines,
   DineroIntegration,
   type DineroInvoice,
   type DineroProductLine,
@@ -85,18 +87,41 @@ import {
 import {
   convertToEconomicCustomer,
   EconomicIntegration,
+  type EconomicInvoice,
   type EconomicInvoiceLine,
 } from "@/lib/integrations/economic";
 import { disconnectEconomic } from "@/lib/integrations/economic-grant";
 import { buildInvoicePdfProps } from "@/lib/invoice-pdf";
 import { isDraftInvoiceNumber } from "@/lib/invoices/draft-number";
-import { findBookedEconomicInvoice } from "@/lib/invoices/economic-status";
+import {
+  findBookedEconomicInvoice,
+  loadBookedEconomicInvoice,
+} from "@/lib/invoices/economic-status";
 import { markInvoicePaid } from "@/lib/invoices/mark-paid";
-import { invoicePdfTotals } from "@/lib/invoices/pdf-totals";
+import {
+  alreadyExported,
+  bookDraft,
+  checkDraft,
+  countRemovedDrafts,
+  type ExportPlan,
+  type ForeignClient,
+  findCreditedExport,
+  followsOriginal,
+  foreignClient,
+  joinNotes,
+  negated,
+  originalPlace,
+  pickVatOption,
+  placeNote,
+  placesLikeOriginal,
+  planExport,
+  withCreditedTime,
+} from "@/lib/invoices/provider-export";
 import {
   findUncertainProviderEmail,
   getProviderEmailState,
   type InvoiceProvider,
+  isProviderNotFound,
   ProviderEmailUncertainError,
   type ProviderLogInvoice,
   sendProviderInvoiceEmail,
@@ -105,6 +130,19 @@ import {
   fillLineTemplate,
   providerInvoiceLines,
 } from "@/lib/invoices/provider-lines";
+import {
+  type AccountingProviderId,
+  PROVIDER_NAMES,
+  readVatChoices,
+  type VatOption,
+} from "@/lib/invoices/provider-vat";
+import {
+  billyVatOptions,
+  dineroVatOptions,
+  economicVatId,
+  economicVatOptions,
+  parseEconomicVatId,
+} from "@/lib/invoices/provider-vat-options";
 import {
   invoiceSendReview,
   matchesInvoiceReview,
@@ -116,6 +154,12 @@ import {
   mayHaveSucceeded,
   sameNetAmount,
 } from "@/lib/invoices/uncertain-export";
+import {
+  isSameVatNumber,
+  SUPPLY_TYPES,
+  type VatCase,
+} from "@/lib/invoices/vat-case";
+import { normalizeVatNumber } from "@/lib/org/region";
 import { isPrepaidExpired } from "@/lib/prepaid/expiry";
 import {
   copenhagenToday,
@@ -172,7 +216,7 @@ async function logSync(
 }
 
 // Helper to get decrypted API key
-function getApiKey(encryptedKey: string | null): string | null {
+export function getApiKey(encryptedKey: string | null): string | null {
   if (!encryptedKey) return null;
   return decrypt(encryptedKey);
 }
@@ -203,7 +247,7 @@ async function withIntegrationErrorHandling<T>(
  * Get a Dinero client, supporting both OAuth (new) and API key (legacy).
  * OAuth users get automatic token refresh; legacy users use stored API key.
  */
-async function getDineroClient(
+export async function getDineroClient(
   db: typeof DbClient,
   userId: string,
 ): Promise<DineroIntegration> {
@@ -464,6 +508,7 @@ async function findEarlierBillyDraft(
     contactId: string;
     entryDate: string;
     lines: { quantity: number; unitPrice: number }[];
+    creditNote: boolean;
   },
 ) {
   const drafts = (
@@ -479,9 +524,12 @@ async function findEarlierBillyDraft(
       draft.state === "draft" &&
       draft.contactId === wanted.contactId &&
       draft.entryDate === wanted.entryDate &&
+      ((draft.type ?? "invoice") !== "invoice") === wanted.creditNote &&
       sameNetAmount(
         wanted.lines.map((l) => ({ quantity: l.quantity, price: l.unitPrice })),
-        draft.amount,
+        wanted.creditNote && draft.amount !== undefined
+          ? Math.abs(draft.amount)
+          : draft.amount,
       ),
   );
   if (drafts.length === 0) return null;
@@ -505,18 +553,6 @@ async function findEarlierBillyDraft(
 }
 
 /**
- * Regnskabsprogrammerne har deres egne kreditnotaer. Eksporten laver
- * almindelige fakturaer, så en kreditnota ville havne som en negativ faktura.
- */
-async function assertNotCreditNote(invoice: { kind: string | null }) {
-  if (invoice.kind === "credit_note") {
-    throw badRequest(
-      await tr("serverErrors", "integrations.creditNoteNotExportable"),
-    );
-  }
-}
-
-/**
  * The invoice the user confirmed in SendInvoiceDialog must still be the one
  * TimeTrack would send: same number, total incl. VAT, currency, line count
  * and recipient. Read on the export connection, after the lock.
@@ -537,27 +573,557 @@ async function assertProviderSendReview(
   }
 }
 
-/**
- * The invoice's totals and currency as its PDF shows them. Refuses an invoice
- * the accounting systems would book with another VAT than the PDF: they add
- * VAT from their own product and customer settings, not from what we send
- * (#1359), so reverse charge, export and other rates than 25 % cannot be
- * exported, not even as a draft.
- */
-async function loadExportTotals(
-  db: InvoiceExportDb,
-  scope: { invoiceId: string; userId: string; orgId: string | null },
+/** The answers an export dialog can send along (planExport). */
+const exportAnswersInput = {
+  /** Services or goods sold abroad without VAT, when the lines do not show it. */
+  supplyType: z.enum(SUPPLY_TYPES).optional(),
+  /** Export a credit note although its invoice is not in the system. */
+  allowUnlinkedCreditNote: z.boolean().optional(),
+};
+
+const economicAmounts = (invoice: EconomicInvoice) => ({
+  net: invoice.netAmount,
+  vat: invoice.vatAmount,
+  total: invoice.grossAmount,
+  currency: invoice.currency,
+});
+
+/** The product and VAT zone for a special VAT situation in e-conomic. */
+async function pickEconomicVat(
+  economic: EconomicIntegration,
+  vatCase: VatCase,
+  current: {
+    choices: unknown;
+    productNumber: string | undefined;
+    zoneNumber: number;
+  },
 ) {
-  const data = await buildInvoicePdfProps({ ...scope, db });
-  if (!data) throw notFound(await tr("serverErrors", "common.invoiceNotFound"));
-  const totals = invoicePdfTotals(data.pdfProps);
-  if (
-    parseVatTreatment(data.invoice.vatTreatment) !== "standard" ||
-    (totals.showVat && totals.vatRate !== 25)
-  ) {
-    throw badRequest(await tr("serverErrors", "invoices.providerVat"));
+  const saved = parseEconomicVatId(
+    readVatChoices(current.choices, "economic")[vatCase]?.id,
+  );
+  const productNumber = saved?.productNumber ?? current.productNumber;
+  const option = await pickVatOption(
+    "economic",
+    vatCase,
+    current.choices,
+    productNumber ? await economicVatOptions(economic, productNumber) : [],
+    productNumber ? economicVatId(productNumber, current.zoneNumber) : null,
+  );
+  return parseEconomicVatId(option?.id);
+}
+
+/** The credited invoice in e-conomic, booked or still a draft. */
+async function readEconomicOriginal(
+  economic: EconomicIntegration,
+  original: ExportPlan["original"],
+  customerNumber: number | null,
+) {
+  if (!original) return null;
+  const booked = await loadBookedEconomicInvoice(
+    economic,
+    original,
+    customerNumber,
+  );
+  const invoice =
+    booked ??
+    (original.economicDraftInvoiceNumber
+      ? await economic.getDraftInvoice(original.economicDraftInvoiceNumber)
+      : null);
+  if (!invoice) return null;
+  return {
+    // The list of booked invoices leaves out the lines.
+    invoice:
+      invoice.lines || !invoice.bookedInvoiceNumber
+        ? invoice
+        : await economic.getBookedInvoice(invoice.bookedInvoiceNumber),
+    booked: !!booked,
+    amounts: economicAmounts(invoice),
+  };
+}
+
+/**
+ * The country as written on a client abroad. e-conomic only prints it: the VAT
+ * comes from the zone.
+ */
+const countryAbroad = (
+  client: Pick<typeof clients.$inferSelect, "country" | "cvrNumber">,
+) => (foreignClient(client) && client.country) || undefined;
+
+/** The product and VAT zone the credited invoice was booked with. */
+async function economicPlaceOf(plan: ExportPlan, credited: EconomicInvoice) {
+  return {
+    zoneNumber: await originalPlace("economic", plan, [
+      credited.recipient?.vatZone?.vatZoneNumber,
+    ]),
+    productNumber: await originalPlace(
+      "economic",
+      plan,
+      (credited.lines ?? []).map((line) => line.product?.productNumber),
+    ),
+  };
+}
+
+/**
+ * An ordinary credit note's lines and VAT zone, as its invoice was booked. The
+ * zone is only taken over when every line's product has 25 % VAT there.
+ */
+async function placeLikeEconomicInvoice(
+  economic: EconomicIntegration,
+  plan: ExportPlan,
+  credited: EconomicInvoice,
+  lines: EconomicInvoiceLine[],
+  customerZone: number,
+) {
+  const zoneNumber = credited.recipient?.vatZone?.vatZoneNumber ?? customerZone;
+  const booked = (credited.lines ?? []).map((line) => ({
+    description: line.description,
+    quantity: line.quantity,
+    unitPrice: line.unitNetPrice,
+    place: line.product?.productNumber,
+  }));
+  const current = lines.map((line) => line.product?.productNumber);
+  const withVat = async (products: (string | undefined)[]) => {
+    const usable: string[] = [];
+    for (const number of new Set(products)) {
+      if (!number) continue;
+      const sales = await economic.getProductVat(number).catch((error) => {
+        if (isProviderNotFound(error)) return [];
+        throw error;
+      });
+      if (
+        sales.some(
+          (s) => s.vatZoneNumber === zoneNumber && s.rate === 25 && !s.barred,
+        )
+      ) {
+        usable.push(number);
+      }
+    }
+    return usable;
+  };
+  const { places, note } = await placesLikeOriginal({
+    provider: "economic",
+    plan,
+    lines: lines.map((line) => ({
+      description: line.description,
+      quantity: line.quantity,
+      unitPrice: line.unitNetPrice,
+    })),
+    booked,
+    current,
+    usable: () => withVat(booked.map((line) => line.place)),
+  });
+  if (zoneNumber !== customerZone) {
+    const usable = await withVat(places);
+    if (!places.every((place) => place && usable.includes(place))) {
+      return {
+        lines,
+        zoneNumber: customerZone,
+        note: await placeNote("placedBySettings", "economic", plan),
+      };
+    }
   }
-  return totals;
+  return {
+    lines: lines.map((line, i) => {
+      const productNumber = places[i];
+      return {
+        ...line,
+        product: productNumber ? { productNumber } : undefined,
+      };
+    }),
+    zoneNumber,
+    note,
+  };
+}
+
+/** The draft an earlier attempt made for the same customer, if any. */
+async function findEarlierEconomicDraft(
+  economic: EconomicIntegration,
+  reference: string,
+  customerNumber: number,
+) {
+  const drafts = (
+    await economic.findDraftInvoicesByReference(reference)
+  ).filter(
+    (draft) =>
+      draft.references?.other === reference &&
+      draft.customer.customerNumber === customerNumber,
+  );
+  if (drafts.length > 1) {
+    throw conflict(
+      await tr("serverErrors", "integrations.earlierDraftDiffers", {
+        provider: "e-conomic",
+      }),
+    );
+  }
+  return drafts[0] ?? null;
+}
+
+const billyAmounts = (invoice: BillyInvoice) => ({
+  net: invoice.amount,
+  vat: invoice.tax,
+  total:
+    invoice.amount === undefined || invoice.tax === undefined
+      ? undefined
+      : invoice.amount + invoice.tax,
+  currency: invoice.currencyId,
+});
+
+const dineroAmounts = (invoice: DineroInvoice) => ({
+  net: invoice.totalExclVat,
+  vat: invoice.totalVat,
+  total: invoice.totalInclVat,
+  currency: invoice.currency,
+});
+
+/**
+ * What a contact abroad must be changed to before the invoice is made.
+ * TimeTrack used to create every contact as Danish, so that is corrected; any
+ * other country, and any VAT number, was chosen by the user and is not
+ * overwritten.
+ */
+async function foreignContactChanges(
+  provider: AccountingProviderId,
+  plan: ExportPlan,
+  contact: { country: string; vatNumber: string | undefined } | null,
+  ourNumber: string | null,
+) {
+  if (!plan.foreign || !contact) return null;
+  const { country, vatNumber } = plan.foreign;
+  if (contact.country && !["DK", country].includes(contact.country)) {
+    throw badRequest(
+      await tr("serverErrors", "integrations.vat.customerCountryDiffers", {
+        provider: PROVIDER_NAMES[provider],
+      }),
+    );
+  }
+  const isEuSale = !!plan.vatCase?.startsWith("eu_");
+  const hasNumber = !!normalizeVatNumber(contact.vatNumber ?? "");
+  const isSameNumber = isSameVatNumber(contact.vatNumber, ourNumber);
+  // The EU sales list is reported per VAT number.
+  if (isEuSale && hasNumber && !isSameNumber) {
+    throw badRequest(
+      await tr("serverErrors", "integrations.vat.customerNumberDiffers", {
+        provider: PROVIDER_NAMES[provider],
+      }),
+    );
+  }
+  const needsNumber = isEuSale && !!vatNumber && !hasNumber;
+  return contact.country !== country || needsNumber
+    ? { country, needsNumber, keepsNumber: hasNumber && !isSameNumber }
+    : null;
+}
+
+type ExportClient = Pick<
+  typeof clients.$inferSelect,
+  "id" | "country" | "cvrNumber" | "billyId" | "dineroId"
+>;
+
+/**
+ * The credited invoice's product. Refused when it no longer gives the tax rate
+ * the invoice was booked with, e.g. because the contact's country changed.
+ */
+async function billyPlaceOf(
+  plan: ExportPlan,
+  credited: BillyInvoice,
+  options: VatOption[],
+  prepaidProductId: string | null,
+) {
+  const lines = credited.lines ?? [];
+  const taxRateId = await originalPlace(
+    "billy",
+    plan,
+    lines.map((line) => line.taxRateId),
+  );
+  const used = options.filter(
+    (o) =>
+      o.vatCode === taxRateId && lines.some((line) => line.productId === o.id),
+  );
+  const option = used.find((o) => o.id !== prepaidProductId) ?? used[0];
+  await originalPlace("billy", plan, [option?.id]);
+  return option;
+}
+
+/** Billy chooses the VAT from the line's product and the contact's country. */
+async function prepareBillyVat(
+  billy: BillyIntegration,
+  plan: ExportPlan,
+  vatCase: VatCase,
+  client: ExportClient,
+  current: {
+    choices: unknown;
+    productId: string | null;
+    prepaidProductId: string | null;
+  },
+  credited: BillyInvoice | null,
+) {
+  const original = followsOriginal(plan) ? credited : null;
+  const contactId = client.billyId ?? original?.contactId;
+  const contact = contactId
+    ? await billy.getContact(contactId)
+    : client.cvrNumber
+      ? await billy.findContactByCvr(client.cvrNumber)
+      : null;
+  // A credit note keeps the contact as it was invoiced.
+  const changes = original
+    ? null
+    : await foreignContactChanges(
+        "billy",
+        plan,
+        contact && {
+          country: contact.countryId,
+          vatNumber: contact.registrationNo,
+        },
+        client.cvrNumber,
+      );
+  const options = (await billyVatOptions(billy))({
+    countryId:
+      (original ? null : plan.foreign?.country) ?? contact?.countryId ?? "DK",
+    type: contact?.type ?? (client.cvrNumber ? "company" : "person"),
+  });
+  const option = original
+    ? await billyPlaceOf(plan, original, options, current.prepaidProductId)
+    : await pickVatOption(
+        "billy",
+        vatCase,
+        current.choices,
+        options,
+        current.productId,
+      );
+  return {
+    contact,
+    contactChanges: changes && {
+      countryId: changes.country,
+      ...(changes.needsNumber && {
+        registrationNo: normalizeVatNumber(client.cvrNumber ?? ""),
+      }),
+    },
+    productId: option?.id ?? null,
+    taxRateId: option?.vatCode ?? null,
+    /** The products with the same VAT, e.g. the one for prepaid hours. */
+    sameVat: options
+      .filter((o) => o.vatCode === option?.vatCode)
+      .map((o) => o.id),
+  };
+}
+
+/** An ordinary credit note's lines, on the products its invoice was booked on. */
+async function placeLikeBillyInvoice<L extends BillyInvoice["lines"][number]>(
+  billy: BillyIntegration,
+  plan: ExportPlan,
+  credited: BillyInvoice,
+  lines: L[],
+  contactId: string,
+): Promise<{ lines: L[]; note: string | null }> {
+  const { places, note } = await placesLikeOriginal({
+    provider: "billy",
+    plan,
+    lines: lines.map((line) => ({
+      ...line,
+      description: line.description ?? "",
+    })),
+    booked: (credited.lines ?? []).map((line) => ({
+      ...line,
+      description: line.description ?? "",
+      place: line.productId,
+    })),
+    current: lines.map((line) => line.productId),
+    usable: async () => {
+      const [contact, optionsFor] = await Promise.all([
+        billy.getContact(contactId),
+        billyVatOptions(billy),
+      ]);
+      return optionsFor({
+        countryId: contact.countryId ?? "DK",
+        type: contact.type ?? "company",
+      }).flatMap((option) => (option.rate === 25 ? option.id : []));
+    },
+  });
+  return {
+    lines: lines.map((line, i) => ({
+      ...line,
+      productId: places[i] ?? line.productId,
+    })),
+    note,
+  };
+}
+
+async function readBillyOriginal(
+  billy: BillyIntegration,
+  original: ExportPlan["original"],
+) {
+  if (!original?.billyInvoiceId) return null;
+  const invoice = await billy.getInvoiceWithLines(original.billyInvoiceId);
+  if (invoice.state === "voided") return null;
+  return {
+    invoice: { ...invoice, id: original.billyInvoiceId },
+    booked: invoice.state !== "draft",
+    amounts: billyAmounts(invoice),
+  };
+}
+
+/** Dinero chooses the VAT from the line's account. */
+async function prepareDineroVat(
+  dinero: DineroIntegration,
+  plan: ExportPlan,
+  vatCase: VatCase,
+  client: ExportClient,
+  current: { choices: unknown; accountNumber: number | null },
+  credited: DineroInvoice | null,
+) {
+  if (credited && followsOriginal(plan)) {
+    return {
+      contact: await dinero.getContact(client.dineroId ?? credited.contactGuid),
+      // A credit note keeps the contact as it was invoiced.
+      contactChanges: null,
+      accountNumber: await originalPlace(
+        "dinero",
+        plan,
+        credited.productLines.map((line) => line.accountNumber),
+      ),
+    };
+  }
+  const contact = client.dineroId
+    ? await dinero.getContact(client.dineroId)
+    : await findDineroContact(
+        dinero,
+        plan.foreign ?? foreignClient(client),
+        client,
+      );
+  const changes = await foreignContactChanges(
+    "dinero",
+    plan,
+    contact && { country: contact.countryKey, vatNumber: contact.vatNumber },
+    client.cvrNumber,
+  );
+  const option = await pickVatOption(
+    "dinero",
+    vatCase,
+    current.choices,
+    await dineroVatOptions(dinero),
+    current.accountNumber ? String(current.accountNumber) : null,
+  );
+  return {
+    contact,
+    contactChanges: changes && {
+      countryKey: changes.country,
+      vatNumber: changes.keepsNumber
+        ? undefined
+        : (plan.foreign?.vatNumber ?? undefined),
+    },
+    accountNumber: option ? Number(option.id) : null,
+  };
+}
+
+/** An ordinary credit note's lines, on the accounts its invoice was booked on. */
+async function placeLikeDineroInvoice(
+  dinero: DineroIntegration,
+  plan: ExportPlan,
+  credited: DineroInvoice,
+  lines: DineroProductLine[],
+): Promise<{ lines: DineroProductLine[]; note: string | null }> {
+  const asLine = (line: DineroProductLine) => ({
+    description: line.description,
+    quantity: line.quantity,
+    unitPrice: line.baseAmountValue,
+    place: line.accountNumber,
+  });
+  const { places, note } = await placesLikeOriginal({
+    provider: "dinero",
+    plan,
+    lines: lines.map(asLine),
+    booked: credited.productLines
+      .filter((line) => line.lineType !== "Text")
+      .map(asLine),
+    current: lines.map((line) => line.accountNumber),
+    usable: async () =>
+      (await dineroVatOptions(dinero)).flatMap((option) =>
+        option.rate === 25 ? Number(option.id) : [],
+      ),
+  });
+  return {
+    lines: lines.map((line, i) =>
+      places[i] === line.accountNumber
+        ? line
+        : // The user's products can belong to the account in the settings.
+          { ...line, accountNumber: places[i], productGuid: undefined },
+    ),
+    note,
+  };
+}
+
+/** Eight digits can be both a Danish and a foreign number: check the country. */
+async function findDineroContact(
+  dinero: DineroIntegration,
+  foreign: ForeignClient | null,
+  client: Pick<ExportClient, "id" | "cvrNumber">,
+) {
+  const numbers = [foreign?.vatNumber, client.cvrNumber].filter(
+    (n): n is string => !!n,
+  );
+  for (const number of numbers) {
+    const found = await dinero.findContactByVat(number);
+    if (
+      found &&
+      (!foreign ||
+        found.countryKey === foreign.country ||
+        found.externalReference === client.id)
+    ) {
+      return found;
+    }
+  }
+  return dinero.findContactByReference(client.id);
+}
+
+async function readDineroOriginal(
+  dinero: DineroIntegration,
+  original: ExportPlan["original"],
+) {
+  if (!original?.dineroInvoiceGuid) return null;
+  const invoice = await dinero.getVoucher(
+    original.dineroInvoiceGuid,
+    "invoice",
+  );
+  return {
+    invoice,
+    booked: invoice.status !== "Draft",
+    amounts: dineroAmounts(invoice),
+    productLines: countProductLines(invoice),
+  };
+}
+
+/** Saves the booked number, and the payment when e-conomic shows it. */
+async function syncEconomicInvoice(
+  db: typeof DbClient,
+  economic: EconomicIntegration,
+  invoice: Parameters<typeof findBookedEconomicInvoice>[1] & {
+    id: string;
+    status: string | null;
+    client: { economicCustomerNumber: number | null } | null;
+  },
+) {
+  const booked = await findBookedEconomicInvoice(
+    economic,
+    invoice,
+    invoice.client?.economicCustomerNumber,
+  );
+  if (booked && booked.bookedInvoiceNumber !== invoice.economicInvoiceNumber) {
+    await db
+      .update(invoices)
+      .set({
+        economicInvoiceNumber: booked.bookedInvoiceNumber,
+        updatedAt: new Date(),
+      })
+      .where(eq(invoices.id, invoice.id));
+  }
+  const paid =
+    booked?.isPaid && invoice.status !== "paid"
+      ? await markInvoicePaid(db, {
+          invoiceId: invoice.id,
+          paidDate: new Date(),
+          previousStatus: invoice.status,
+        })
+      : null;
+  return { booked, updated: !!paid };
 }
 
 export const integrationsRouter = router({
@@ -1257,6 +1823,13 @@ export const integrationsRouter = router({
 
       const billy = new BillyIntegration(apiKey);
 
+      // Billy takes the VAT from the contact's country, so a client abroad who
+      // is billed Danish VAT must stay Danish there.
+      const countryId =
+        parseVatTreatment(client.vatTreatment) === "standard"
+          ? undefined
+          : foreignClient(client)?.country;
+
       try {
         // Check if client already exists in Billy (by CVR if available)
         let billyContact = client.cvrNumber
@@ -1275,6 +1848,7 @@ export const integrationsRouter = router({
               city: client.city || undefined,
               postalCode: client.postalCode || undefined,
               cvrNumber: client.cvrNumber || undefined,
+              countryId,
             }),
           );
         } else {
@@ -1288,6 +1862,7 @@ export const integrationsRouter = router({
               city: client.city || undefined,
               postalCode: client.postalCode || undefined,
               cvrNumber: client.cvrNumber || undefined,
+              countryId,
             }),
           );
         }
@@ -1364,6 +1939,7 @@ export const integrationsRouter = router({
         // server rebuilds it under the export lock and refuses the send when
         // it changed. Billy may still compute its own VAT on the lines.
         expectedInvoice: reviewedInvoiceSchema.optional(),
+        ...exportAnswersInput,
       }),
     )
     .use(({ ctx, input, next }) =>
@@ -1412,16 +1988,17 @@ export const integrationsRouter = router({
       if (!invoice) {
         throw notFound(await tr("serverErrors", "common.invoiceNotFound"));
       }
-      await assertNotCreditNote(invoice);
 
-      if (invoice.billyInvoiceId) {
-        throw new TRPCError({
-          code: "BAD_REQUEST",
-          message: await tr(
-            "serverErrors",
-            "integrations.billy.invoiceAlreadyExported",
-          ),
-        });
+      const { billyInvoiceId } = invoice;
+      if (billyInvoiceId) {
+        throw await alreadyExported(
+          "billy",
+          invoice.kind === "credit_note",
+          async () => {
+            const billy = new BillyIntegration(apiKey);
+            return (await billy.getInvoice(billyInvoiceId)).state === "draft";
+          },
+        );
       }
 
       // Normalize Drizzle relation types
@@ -1433,11 +2010,16 @@ export const integrationsRouter = router({
           await tr("serverErrors", "integrations.invoiceMissingClient"),
         );
       }
-      const totals = await loadExportTotals(db, {
-        invoiceId: invoice.id,
-        userId,
-        orgId: ctx.orgId,
-      });
+      const scope = { userId, orgId: ctx.orgId };
+      const plan = await planExport(
+        db,
+        "billy",
+        invoice,
+        invoiceClient,
+        scope,
+        input,
+      );
+      const { totals } = plan;
       const recipient = invoiceClient.email?.trim() ?? "";
       if (
         input.expectedRecipient !== undefined &&
@@ -1452,7 +2034,7 @@ export const integrationsRouter = router({
           await assertProviderSendReview(
             db,
             input.expectedInvoice,
-            { invoiceId: invoice.id, userId, orgId: ctx.orgId },
+            { invoiceId: invoice.id, ...scope },
             recipient,
           );
         }
@@ -1469,6 +2051,34 @@ export const integrationsRouter = router({
         );
         console.warn("[Billy Export] Client billyId:", billyContactId);
 
+        // Settled before anything is created in Billy
+        const creditedExport = plan.isCreditNote
+          ? await findCreditedExport({
+              db,
+              provider: "billy",
+              plan,
+              scope,
+              answers: input,
+              read: () => readBillyOriginal(billy, plan.original),
+            })
+          : null;
+        const credited = creditedExport?.invoice ?? null;
+        const vat = plan.vatCase
+          ? await prepareBillyVat(
+              billy,
+              plan,
+              plan.vatCase,
+              invoiceClient,
+              {
+                choices: user?.accountingVatChoices,
+                productId:
+                  input.productId || user?.billyDefaultProductId || null,
+                prepaidProductId: user?.billyKlippekortProductId ?? null,
+              },
+              credited,
+            )
+          : null;
+
         if (!billyContactId) {
           // Try to find existing contact by CVR first
           const clientData = convertToBillyContact({
@@ -1479,11 +2089,14 @@ export const integrationsRouter = router({
             city: invoiceClient.city || undefined,
             postalCode: invoiceClient.postalCode || undefined,
             cvrNumber: invoiceClient.cvrNumber || undefined,
+            countryId: plan.foreign?.country,
           });
 
-          let billyContact = invoiceClient.cvrNumber
-            ? await billy.findContactByCvr(invoiceClient.cvrNumber)
-            : null;
+          let billyContact = vat
+            ? vat.contact
+            : invoiceClient.cvrNumber
+              ? await billy.findContactByCvr(invoiceClient.cvrNumber)
+              : null;
 
           if (billyContact) {
             // Found existing contact by CVR — reuse its ID
@@ -1518,6 +2131,10 @@ export const integrationsRouter = router({
           console.warn("[Billy Export] Client updated in DB");
         }
 
+        if (vat?.contactChanges) {
+          await billy.updateContact(billyContactId, vat.contactChanges);
+        }
+
         // Billy mails to a contact person. Without one with the confirmed
         // address, stop before anything is created or approved.
         const contactPerson = sendsEmail
@@ -1530,7 +2147,8 @@ export const integrationsRouter = router({
         }
 
         // Get product IDs for invoice lines (Billy requires productId per line)
-        let defaultProductId = input.productId || user?.billyDefaultProductId;
+        let defaultProductId =
+          vat?.productId || input.productId || user?.billyDefaultProductId;
         if (!defaultProductId) {
           console.warn(
             "[Billy Export] No product specified, getting or creating default...",
@@ -1539,7 +2157,7 @@ export const integrationsRouter = router({
           if (!defaultProduct?.id) {
             throw new Error(
               await tr("serverErrors", "integrations.billy.productWithoutId", {
-                json: JSON.stringify(defaultProduct),
+                json: responseFields(defaultProduct),
               }),
             );
           }
@@ -1550,7 +2168,11 @@ export const integrationsRouter = router({
             .where(eq(users.id, userId));
         }
         const klippekortProductId =
-          user?.billyKlippekortProductId || defaultProductId;
+          user?.billyKlippekortProductId &&
+          (!vat?.productId ||
+            vat.sameVat.includes(user.billyKlippekortProductId))
+            ? user.billyKlippekortProductId
+            : defaultProductId;
         console.warn(
           "[Billy Export] Using defaultProductId:",
           defaultProductId,
@@ -1559,21 +2181,39 @@ export const integrationsRouter = router({
         );
 
         // Billy adds VAT from its own settings, not per line
-        const lines = providerInvoiceLines(invoice, {
-          lineType: input.lineType,
-          describeEntry: (entry, hours) =>
-            fillLineTemplate(
-              input.lineTemplate,
-              entry,
-              hours,
-              invoiceClient.name,
-            ),
-        }).map((line) => ({
+        const providerLines = providerInvoiceLines(
+          { ...invoice, ...(await withCreditedTime(db, invoice, plan)) },
+          {
+            lineType: input.lineType,
+            describeEntry: (entry, hours) =>
+              fillLineTemplate(
+                input.lineTemplate,
+                entry,
+                hours,
+                invoiceClient.name,
+              ),
+          },
+        );
+        const currentLines = (
+          plan.isCreditNote ? negated(providerLines) : providerLines
+        ).map((line, index) => ({
+          // Without it Billy shows the lines in no particular order.
+          priority: index + 1,
           productId: line.prepaid ? klippekortProductId : defaultProductId,
           description: line.description,
           quantity: line.quantity,
           unitPrice: line.unitPrice,
         }));
+        const { lines, note: placement } =
+          credited && !plan.vatCase
+            ? await placeLikeBillyInvoice(
+                billy,
+                plan,
+                credited,
+                currentLines,
+                billyContactId,
+              )
+            : { lines: currentLines, note: null };
 
         console.warn(`[Billy Export] ${lines.length} invoice line(s) prepared`);
 
@@ -1601,26 +2241,35 @@ export const integrationsRouter = router({
               contactId: billyContactId,
               entryDate: toLocalDateStr(entryDate),
               lines,
+              creditNote: plan.isCreditNote,
             })
           : null;
         let billyInvoice =
           earlierDraft ??
           (await billy.createInvoice({
             contactId: billyContactId,
-            type: "invoice",
+            type: plan.isCreditNote ? "creditNote" : "invoice",
             state: "draft",
             currencyId: totals.currency,
             entryDate: toLocalDateStr(entryDate),
-            dueDate: toLocalDateStr(dueDate),
+            dueDate: plan.isCreditNote ? undefined : toLocalDateStr(dueDate),
             lines,
             contactMessage: input.contactMessage || undefined,
+            // Left out on an ordinary invoice, which is sent as before.
+            ...((plan.isCreditNote || plan.vatCase) && { taxMode: "excl" }),
+            ...(plan.isCreditNote && {
+              creditedInvoiceId: credited?.id,
+              // The invoice's own rate, so the two cancel out in kroner too.
+              exchangeRate:
+                totals.currency === "DKK" ? undefined : credited?.exchangeRate,
+            }),
           }));
         console.warn(`[Billy Export] Invoice created: id=${billyInvoice?.id}`);
 
         if (!billyInvoice?.id) {
           throw new Error(
             await tr("serverErrors", "integrations.billy.invoiceWithoutId", {
-              json: JSON.stringify(billyInvoice),
+              json: responseFields(billyInvoice),
             }),
           );
         }
@@ -1632,6 +2281,7 @@ export const integrationsRouter = router({
           .update(invoices)
           .set({
             billyInvoiceId: billyInvoice.id,
+            vatSupplyType: plan.supplyType ?? invoice.vatSupplyType,
             updatedAt: new Date(),
           })
           .where(eq(invoices.id, input.invoiceId));
@@ -1657,6 +2307,31 @@ export const integrationsRouter = router({
           invoice.organizationId,
         );
 
+        const draftId = billyInvoice.id;
+        const note = await checkDraft({
+          db,
+          provider: "billy",
+          invoice,
+          userId,
+          externalId: draftId,
+          plan,
+          reversed: creditedExport?.reversed,
+          createdNow: !earlierDraft,
+          read: async () => {
+            const read = await billy.getInvoiceWithLines(draftId);
+            return {
+              amounts: billyAmounts(read),
+              isCreditNote:
+                (read.type ?? "invoice") !== "invoice" &&
+                (!credited || read.creditedInvoiceId === credited.id),
+              placedRight:
+                !vat?.taxRateId ||
+                read.lines.every((line) => line.taxRateId === vat.taxRateId),
+            };
+          },
+          remove: () => billy.deleteInvoice(draftId),
+        });
+
         // Handle action: approve or send
         const shouldApprove =
           input.action === "approve" ||
@@ -1666,7 +2341,9 @@ export const integrationsRouter = router({
 
         if (shouldApprove && billyInvoice.id) {
           console.warn("[Billy Export] Approving invoice...");
-          billyInvoice = await billy.approveInvoice(billyInvoice.id);
+          billyInvoice = await bookDraft("billy", plan.isCreditNote, () =>
+            billy.approveInvoice(draftId),
+          );
           console.warn("[Billy Export] Invoice approved");
         }
 
@@ -1681,14 +2358,20 @@ export const integrationsRouter = router({
             contactPersonId,
             subject: await tr(
               "serverErrors",
-              "integrations.billy.emailSubject",
+              plan.isCreditNote
+                ? "integrations.creditNote.emailSubject"
+                : "integrations.billy.emailSubject",
               { number },
             ),
             body:
               input.contactMessage?.trim() ||
-              (await tr("serverErrors", "integrations.billy.emailBody", {
-                number,
-              })),
+              (await tr(
+                "serverErrors",
+                plan.isCreditNote
+                  ? "integrations.creditNote.emailBody"
+                  : "integrations.billy.emailBody",
+                { number },
+              )),
           };
           await sendProviderInvoiceEmail(db, invoice, "billy", externalId, () =>
             billy.sendInvoice(externalId, email),
@@ -1721,8 +2404,12 @@ export const integrationsRouter = router({
           state: billyInvoice.state,
           message: await tr(
             "serverErrors",
-            "integrations.billy.invoiceExported",
+            plan.isCreditNote
+              ? "integrations.billy.creditNoteExported"
+              : "integrations.billy.invoiceExported",
           ),
+          /** Where a credit note was booked, and any rounding difference let through. */
+          note: joinNotes(placement, note),
         };
       } catch (error) {
         console.error("[Billy Export] ERROR:", error);
@@ -1814,7 +2501,10 @@ export const integrationsRouter = router({
       }
 
       const billy = new BillyIntegration(apiKey);
-      const status = await billy.getInvoiceStatus(invoice.billyInvoiceId);
+      const status = await billy.getInvoiceStatus(
+        invoice.billyInvoiceId,
+        invoice,
+      );
 
       // Update invoice status if paid
       if (status.isPaid && invoice.status !== "paid") {
@@ -1848,10 +2538,7 @@ export const integrationsRouter = router({
           isDefaultSalesAccount: a.isDefaultSalesAccount ?? false,
         }));
       } catch (error) {
-        const msg = error instanceof Error ? error.message : String(error);
-        if (msg.includes("Not Found") || msg.includes("HTTP_404")) {
-          return [];
-        }
+        if (isProviderNotFound(error)) return [];
         throw error;
       }
     });
@@ -1884,10 +2571,13 @@ export const integrationsRouter = router({
       }
 
       try {
+        const foreign = foreignClient(client);
         // Check if client already exists in Dinero (by CVR if available)
-        let dineroContact = client.cvrNumber
-          ? await dinero.findContactByVat(client.cvrNumber)
-          : await dinero.findContactByReference(client.id);
+        let dineroContact = foreign
+          ? await findDineroContact(dinero, foreign, client)
+          : client.cvrNumber
+            ? await dinero.findContactByVat(client.cvrNumber)
+            : await dinero.findContactByReference(client.id);
 
         if (dineroContact?.contactGuid) {
           // Update existing contact
@@ -1902,6 +2592,7 @@ export const integrationsRouter = router({
               city: client.city || undefined,
               postalCode: client.postalCode || undefined,
               cvrNumber: client.cvrNumber || undefined,
+              foreign,
             }),
           );
         } else {
@@ -1916,6 +2607,7 @@ export const integrationsRouter = router({
               city: client.city || undefined,
               postalCode: client.postalCode || undefined,
               cvrNumber: client.cvrNumber || undefined,
+              foreign,
             }),
           );
         }
@@ -1992,6 +2684,7 @@ export const integrationsRouter = router({
         // server rebuilds it under the export lock and refuses the send when
         // it changed. Dinero may still compute its own VAT on the lines.
         expectedInvoice: reviewedInvoiceSchema.optional(),
+        ...exportAnswersInput,
       }),
     )
     .use(({ ctx, input, next }) =>
@@ -2035,16 +2728,20 @@ export const integrationsRouter = router({
       if (!invoice) {
         throw notFound(await tr("serverErrors", "common.invoiceNotFound"));
       }
-      await assertNotCreditNote(invoice);
 
-      if (invoice.dineroInvoiceGuid) {
-        throw new TRPCError({
-          code: "BAD_REQUEST",
-          message: await tr(
-            "serverErrors",
-            "integrations.dinero.invoiceAlreadyExported",
-          ),
-        });
+      const { dineroInvoiceGuid } = invoice;
+      if (dineroInvoiceGuid) {
+        throw await alreadyExported(
+          "dinero",
+          invoice.kind === "credit_note",
+          async () => {
+            const exported = await dinero.getVoucher(
+              dineroInvoiceGuid,
+              invoice.kind === "credit_note" ? "creditNote" : "invoice",
+            );
+            return exported.status === "Draft";
+          },
+        );
       }
 
       // Normalize Drizzle relation types
@@ -2056,11 +2753,17 @@ export const integrationsRouter = router({
           await tr("serverErrors", "integrations.invoiceMissingClient"),
         );
       }
-      const totals = await loadExportTotals(db, {
-        invoiceId: invoice.id,
-        userId,
-        orgId: ctx.orgId,
-      });
+      const scope = { userId, orgId: ctx.orgId };
+      const plan = await planExport(
+        db,
+        "dinero",
+        invoice,
+        invoiceClient,
+        scope,
+        input,
+      );
+      const { totals } = plan;
+      const kind = plan.isCreditNote ? "creditNote" : "invoice";
       const recipient = invoiceClient.email?.trim() ?? "";
       if (
         input.expectedRecipient !== undefined &&
@@ -2075,7 +2778,7 @@ export const integrationsRouter = router({
           await assertProviderSendReview(
             db,
             input.expectedInvoice,
-            { invoiceId: invoice.id, userId, orgId: ctx.orgId },
+            { invoiceId: invoice.id, ...scope },
             recipient,
           );
         }
@@ -2085,7 +2788,38 @@ export const integrationsRouter = router({
         // Ensure client exists in Dinero
         let dineroContactGuid = invoiceClient.dineroId;
 
+        // Settled before anything is created in Dinero
+        const creditedExport = plan.isCreditNote
+          ? await findCreditedExport({
+              db,
+              provider: "dinero",
+              plan,
+              scope,
+              answers: input,
+              read: () => readDineroOriginal(dinero, plan.original),
+            })
+          : null;
+        const credited = creditedExport?.invoice ?? null;
+        const vat = plan.vatCase
+          ? await prepareDineroVat(
+              dinero,
+              plan,
+              plan.vatCase,
+              invoiceClient,
+              {
+                choices: user?.accountingVatChoices,
+                accountNumber:
+                  input.accountNumber ||
+                  user?.dineroDefaultAccountNumber ||
+                  null,
+              },
+              credited,
+            )
+          : null;
+
         if (!dineroContactGuid) {
+          // Dinero refuses a foreign number on a contact in Denmark.
+          const foreign = plan.foreign ?? foreignClient(invoiceClient);
           const contactData = convertToDineroContact({
             id: invoiceClient.id,
             name: invoiceClient.name,
@@ -2095,12 +2829,17 @@ export const integrationsRouter = router({
             city: invoiceClient.city || undefined,
             postalCode: invoiceClient.postalCode || undefined,
             cvrNumber: invoiceClient.cvrNumber || undefined,
+            foreign,
           });
 
           // Try to find existing contact by CVR first (same fix as Billy)
-          let dineroContact = invoiceClient.cvrNumber
-            ? await dinero.findContactByVat(invoiceClient.cvrNumber)
-            : await dinero.findContactByReference(invoiceClient.id);
+          let dineroContact = vat
+            ? vat.contact
+            : foreign
+              ? await findDineroContact(dinero, foreign, invoiceClient)
+              : invoiceClient.cvrNumber
+                ? await dinero.findContactByVat(invoiceClient.cvrNumber)
+                : await dinero.findContactByReference(invoiceClient.id);
 
           if (dineroContact) {
             // Found existing contact by CVR — use it
@@ -2133,9 +2872,16 @@ export const integrationsRouter = router({
           );
         }
 
+        if (vat?.contactChanges) {
+          await dinero.moveContactAbroad(dineroContactGuid, vat.contactChanges);
+        }
+
         // Resolve account number: per-invoice > user default > Dinero default sales account
         let accountNumber =
-          input.accountNumber || user?.dineroDefaultAccountNumber || undefined;
+          vat?.accountNumber ||
+          input.accountNumber ||
+          user?.dineroDefaultAccountNumber ||
+          undefined;
 
         if (!accountNumber) {
           try {
@@ -2155,16 +2901,22 @@ export const integrationsRouter = router({
           );
         }
 
-        const productLines = providerInvoiceLines(invoice, {
-          lineType: input.lineType,
-          describeEntry: (entry, hours) =>
-            fillLineTemplate(
-              input.lineTemplate,
-              entry,
-              hours,
-              invoiceClient.name,
-            ),
-        }).map(
+        const providerLines = providerInvoiceLines(
+          { ...invoice, ...(await withCreditedTime(db, invoice, plan)) },
+          {
+            lineType: input.lineType,
+            describeEntry: (entry, hours) =>
+              fillLineTemplate(
+                input.lineTemplate,
+                entry,
+                hours,
+                invoiceClient.name,
+              ),
+          },
+        );
+        const currentLines = (
+          plan.isCreditNote ? negated(providerLines) : providerLines
+        ).map(
           (line): DineroProductLine => ({
             // Dinero's field limit is 2000 characters
             description:
@@ -2177,18 +2929,25 @@ export const integrationsRouter = router({
             unit: line.unit,
             discount: 0,
             lineType: "Product",
-            productGuid:
-              (line.prepaid
-                ? user?.dineroProductGuidKlippekort
-                : user?.dineroProductGuidTime) ?? undefined,
+            // The user's products are for ordinary VAT, on another account.
+            productGuid: vat?.accountNumber
+              ? undefined
+              : ((line.prepaid
+                  ? user?.dineroProductGuidKlippekort
+                  : user?.dineroProductGuidTime) ?? undefined),
           }),
         );
+        const { lines: productLines, note: placement } =
+          credited && !plan.vatCase
+            ? await placeLikeDineroInvoice(dinero, plan, credited, currentLines)
+            : { lines: currentLines, note: null };
 
         // An earlier attempt may have made the draft without answering us.
         const earlierDraft = (await hadUncertainExport(db, "dinero", invoice))
           ? await dinero.findDraftByReference(
               invoice.invoiceNumber,
               dineroContactGuid,
+              kind,
             )
           : null;
         if (
@@ -2211,26 +2970,35 @@ export const integrationsRouter = router({
         // Create invoice in Dinero
         let dineroInvoice: DineroInvoice =
           earlierDraft ??
-          (await dinero.createInvoice({
-            contactGuid: dineroContactGuid,
-            currency: totals.currency,
-            language: "da-DK",
-            date: toLocalDateStr(invoice.issueDate),
-            paymentConditionType: "Netto",
-            paymentConditionNumberOfDays: input.paymentTermsDays,
-            productLines,
-            externalReference: invoice.invoiceNumber || undefined,
-            comment: input.contactMessage || undefined,
-          }));
+          (await dinero.createInvoice(
+            {
+              contactGuid: dineroContactGuid,
+              currency: totals.currency,
+              language: "da-DK",
+              date: toLocalDateStr(invoice.issueDate),
+              ...(plan.isCreditNote
+                ? { creditNoteFor: credited?.guid }
+                : {
+                    paymentConditionType: "Netto" as const,
+                    paymentConditionNumberOfDays: input.paymentTermsDays,
+                  }),
+              productLines,
+              externalReference: invoice.invoiceNumber || undefined,
+              comment: input.contactMessage || undefined,
+            },
+            kind,
+          ));
 
         // Save external ID immediately — before book/send, so we keep the
         // reference even if those fail or the process dies (the export
         // connection runs in autocommit).
+        let note: string | null = null;
         if (dineroInvoice.guid) {
           await db
             .update(invoices)
             .set({
               dineroInvoiceGuid: dineroInvoice.guid,
+              vatSupplyType: plan.supplyType ?? invoice.vatSupplyType,
               updatedAt: new Date(),
             })
             .where(eq(invoices.id, input.invoiceId));
@@ -2252,6 +3020,33 @@ export const integrationsRouter = router({
             },
             invoice.organizationId,
           );
+          const draftGuid = dineroInvoice.guid;
+          note = await checkDraft({
+            db,
+            provider: "dinero",
+            invoice,
+            userId,
+            externalId: draftGuid,
+            plan,
+            reversed: creditedExport?.reversed,
+            createdNow: !earlierDraft,
+            read: async () => {
+              const read = await dinero.getVoucher(draftGuid, kind);
+              return {
+                amounts: dineroAmounts(read),
+                productLines: countProductLines(read),
+                isCreditNote:
+                  plan.isCreditNote &&
+                  (!credited || read.creditNoteFor === credited.guid),
+                placedRight:
+                  !vat?.accountNumber ||
+                  read.productLines.every(
+                    (line) => line.accountNumber === vat.accountNumber,
+                  ),
+              };
+            },
+            remove: () => dinero.deleteVoucher(draftGuid, kind),
+          });
         }
 
         // Handle action: book or send (with legacy compat)
@@ -2259,22 +3054,34 @@ export const integrationsRouter = router({
           input.action === "book" || input.action === "send" || input.autoBook;
         const shouldSend = input.action === "send" || input.sendEmail;
 
-        if (shouldBook && dineroInvoice.guid && dineroInvoice.timestamp) {
-          dineroInvoice = await dinero.bookInvoice(
-            dineroInvoice.guid,
-            dineroInvoice.timestamp,
+        const { guid, timestamp } = dineroInvoice;
+        if (shouldBook && guid && timestamp) {
+          dineroInvoice = await bookDraft("dinero", plan.isCreditNote, () =>
+            dinero.bookInvoice(guid, timestamp, kind),
           );
         }
 
         const externalId = dineroInvoice.guid;
         const emailSent = shouldSend && Boolean(externalId && recipient);
         if (emailSent && externalId) {
+          const subject = plan.isCreditNote
+            ? await tr("serverErrors", "integrations.creditNote.emailSubject", {
+                number: invoice.invoiceNumber,
+              })
+            : undefined;
           await sendProviderInvoiceEmail(
             db,
             invoice,
             "dinero",
             externalId,
-            () => dinero.sendInvoice(externalId, recipient),
+            () =>
+              dinero.sendInvoice(
+                externalId,
+                recipient,
+                subject,
+                undefined,
+                kind,
+              ),
           );
         }
 
@@ -2303,8 +3110,12 @@ export const integrationsRouter = router({
           status: dineroInvoice.status,
           message: await tr(
             "serverErrors",
-            "integrations.dinero.invoiceExported",
+            plan.isCreditNote
+              ? "integrations.dinero.creditNoteExported"
+              : "integrations.dinero.invoiceExported",
           ),
+          /** Where a credit note was booked, and any rounding difference let through. */
+          note: joinNotes(placement, note),
         };
       } catch (error) {
         await logSync(
@@ -2363,7 +3174,11 @@ export const integrationsRouter = router({
         );
       }
 
-      const status = await dinero.getInvoiceStatus(invoice.dineroInvoiceGuid);
+      const status = await dinero.getInvoiceStatus(
+        invoice.dineroInvoiceGuid,
+        invoice.kind === "credit_note" ? "creditNote" : "invoice",
+        invoice,
+      );
 
       // Update invoice status if paid
       if (status.isPaid && invoice.status !== "paid") {
@@ -2872,6 +3687,7 @@ export const integrationsRouter = router({
               {
                 customerGroupNumber: effectiveCustomerGroup,
                 paymentTermsNumber: effectivePaymentTerms,
+                country: countryAbroad(client),
               },
             ),
           );
@@ -2891,6 +3707,7 @@ export const integrationsRouter = router({
               {
                 customerGroupNumber: effectiveCustomerGroup,
                 paymentTermsNumber: effectivePaymentTerms,
+                country: countryAbroad(client),
               },
             ),
           );
@@ -2956,6 +3773,7 @@ export const integrationsRouter = router({
         productNumber: z.string().optional(),
         autoBook: z.boolean().default(false),
         lineType: z.enum(["per_entry", "combined"]).optional(),
+        ...exportAnswersInput,
       }),
     )
     .use(({ ctx, input, next }) =>
@@ -3012,7 +3830,7 @@ export const integrationsRouter = router({
         with: {
           client: true,
           lines: true,
-          timeEntries: { with: { project: true } },
+          timeEntries: { with: { project: true, prepaidPackage: true } },
         },
       });
 
@@ -3020,16 +3838,23 @@ export const integrationsRouter = router({
         throw notFound(await tr("serverErrors", "common.invoiceNotFound"));
       }
       await assertClientAccess(ctx.db, userId, ctx.orgId, invoice.clientId);
-      await assertNotCreditNote(invoice);
 
       if (invoice.economicInvoiceNumber || invoice.economicDraftInvoiceNumber) {
-        throw new TRPCError({
-          code: "BAD_REQUEST",
-          message: await tr(
-            "serverErrors",
-            "integrations.economic.invoiceAlreadyExported",
-          ),
-        });
+        const { economicInvoiceNumber, economicDraftInvoiceNumber } = invoice;
+        throw await alreadyExported(
+          "economic",
+          invoice.kind === "credit_note",
+          async () => {
+            if (economicInvoiceNumber || !economicDraftInvoiceNumber)
+              return false;
+            // A booked draft is gone, and e-conomic answers 404.
+            await new EconomicIntegration(
+              appSecret,
+              agreementGrant,
+            ).getDraftInvoice(economicDraftInvoiceNumber);
+            return true;
+          },
+        );
       }
 
       // Normalize Drizzle relation types
@@ -3042,11 +3867,16 @@ export const integrationsRouter = router({
         );
       }
 
-      const totals = await loadExportTotals(db, {
-        invoiceId: invoice.id,
-        userId,
-        orgId: ctx.orgId,
-      });
+      const scope = { userId, orgId: ctx.orgId };
+      const plan = await planExport(
+        db,
+        "economic",
+        invoice,
+        invoiceClient,
+        scope,
+        input,
+      );
+      const { totals } = plan;
       const economic = new EconomicIntegration(appSecret, agreementGrant);
 
       try {
@@ -3066,6 +3896,52 @@ export const integrationsRouter = router({
               .where(eq(clients.id, invoice.clientId));
           }
         }
+        const existingCustomer = economicCustomerNumber
+          ? await economic.getCustomer(economicCustomerNumber)
+          : null;
+
+        // Settled before anything is created in e-conomic
+        const creditedExport = plan.isCreditNote
+          ? await findCreditedExport({
+              db,
+              provider: "economic",
+              plan,
+              scope,
+              answers: input,
+              read: () =>
+                readEconomicOriginal(
+                  economic,
+                  plan.original,
+                  economicCustomerNumber,
+                ),
+            })
+          : null;
+        const credited = creditedExport?.invoice ?? null;
+        const originalVat =
+          credited && followsOriginal(plan)
+            ? await economicPlaceOf(plan, credited)
+            : null;
+        const vatOption =
+          originalVat ??
+          (plan.vatCase
+            ? await pickEconomicVat(economic, plan.vatCase, {
+                choices: user?.accountingVatChoices,
+                productNumber: effectiveProductNumber,
+                zoneNumber: existingCustomer?.vatZone.vatZoneNumber ?? 1,
+              })
+            : null);
+        if (
+          !originalVat &&
+          plan.vatCase?.startsWith("eu_") &&
+          existingCustomer &&
+          !isSameVatNumber(existingCustomer.vatNumber, invoiceClient.cvrNumber)
+        ) {
+          throw badRequest(
+            await tr("serverErrors", "integrations.vat.customerNumberMissing", {
+              provider: "e-conomic",
+            }),
+          );
+        }
 
         if (!economicCustomerNumber) {
           // Auto-create client in e-conomic
@@ -3084,6 +3960,8 @@ export const integrationsRouter = router({
                 customerGroupNumber: 1,
                 paymentTermsNumber:
                   user?.economicDefaultPaymentTermsNumber ?? 1,
+                vatZoneNumber: vatOption?.zoneNumber,
+                country: countryAbroad(invoiceClient),
               },
             ),
           );
@@ -3095,12 +3973,18 @@ export const integrationsRouter = router({
             .where(eq(clients.id, invoiceClient.id));
         }
 
-        const totalHours = invoice.timeEntries.length
+        const source = {
+          ...invoice,
+          ...(await withCreditedTime(db, invoice, plan)),
+        };
+        const productNumber =
+          vatOption?.productNumber ?? effectiveProductNumber;
+        const totalHours = source.timeEntries.length
           ? await tr("serverErrors", "integrations.economic.consultingLine", {
               hours: "{hours}",
             })
           : "";
-        const lines = providerInvoiceLines(invoice, {
+        const currentLines = providerInvoiceLines(source, {
           lineType: effectiveLineType,
           describeEntry: (entry, hours) =>
             entry.description ||
@@ -3117,24 +4001,41 @@ export const integrationsRouter = router({
               line.description.length > 2500
                 ? `${line.description.slice(0, 2497)}...`
                 : line.description,
-            quantity: line.quantity,
-            unitNetPrice: line.unitPrice,
-            product: effectiveProductNumber
-              ? { productNumber: effectiveProductNumber }
-              : undefined,
+            // A credit note is a draft with a negative amount. The price stays
+            // positive, so it reads as units given back.
+            ...(plan.isCreditNote && line.unitPrice < 0
+              ? { quantity: -line.quantity, unitNetPrice: -line.unitPrice }
+              : { quantity: line.quantity, unitNetPrice: line.unitPrice }),
+            product: productNumber ? { productNumber } : undefined,
           }),
         );
 
         // A draft must carry its recipient and a layout; e-conomic does not
         // take them from the customer by itself.
-        const customer = await economic.getCustomer(economicCustomerNumber);
+        const customer =
+          existingCustomer ??
+          (await economic.getCustomer(economicCustomerNumber));
+        const currentZone =
+          vatOption?.zoneNumber ?? customer.vatZone.vatZoneNumber;
+        const {
+          lines,
+          zoneNumber,
+          note: placement,
+        } = credited && !plan.vatCase
+          ? await placeLikeEconomicInvoice(
+              economic,
+              plan,
+              credited,
+              currentLines,
+              currentZone,
+            )
+          : { lines: currentLines, zoneNumber: currentZone, note: null };
         const layoutNumber =
           effectiveLayoutNumber ??
           customer.layout?.layoutNumber ??
           (await economic.getLayouts())[0]?.layoutNumber;
 
-        // Create draft invoice in e-conomic
-        const economicInvoice = await economic.createDraftInvoice(invoice.id, {
+        const draft: Partial<EconomicInvoice> = {
           customer: {
             customerNumber: economicCustomerNumber,
           },
@@ -3151,8 +4052,12 @@ export const integrationsRouter = router({
             address: customer.address,
             zip: customer.zip,
             city: customer.city,
-            country: customer.country,
-            vatZone: { vatZoneNumber: customer.vatZone.vatZoneNumber },
+            country: originalVat
+              ? credited?.recipient?.country
+              : plan.foreign
+                ? invoiceClient.country
+                : customer.country,
+            vatZone: { vatZoneNumber: zoneNumber },
           },
           layout: layoutNumber ? { layoutNumber } : undefined,
           lines,
@@ -3160,26 +4065,96 @@ export const integrationsRouter = router({
           references: isDraftInvoiceNumber(invoice.invoiceNumber)
             ? undefined
             : { other: invoice.invoiceNumber },
-        });
+          ...(plan.isCreditNote && {
+            // e-conomic has no field for the credited invoice.
+            notes: {
+              heading: await tr(
+                "serverErrors",
+                "integrations.creditNote.heading",
+              ),
+              textLine1: await tr(
+                "serverErrors",
+                credited
+                  ? "integrations.economic.creditsBooked"
+                  : "integrations.economic.credits",
+                {
+                  number: plan.original?.invoiceNumber ?? "",
+                  booked: String(credited?.bookedInvoiceNumber ?? ""),
+                },
+              ),
+            },
+            // The invoice's own rate, so the two cancel out in kroner too.
+            exchangeRate:
+              totals.currency === "DKK" ? undefined : credited?.exchangeRate,
+          }),
+        };
+
+        // An earlier attempt may have made the draft without answering us.
+        const earlierDraft =
+          draft.references?.other &&
+          (await hadUncertainExport(db, "economic", invoice))
+            ? await findEarlierEconomicDraft(
+                economic,
+                draft.references.other,
+                economicCustomerNumber,
+              )
+            : null;
+        const economicInvoice =
+          earlierDraft ??
+          (await economic.createDraftInvoice(
+            invoice.id,
+            draft,
+            await countRemovedDrafts(db, "economic", invoice),
+          ));
 
         // Save external ID immediately — before booking, so we keep the reference even if booking fails
+        let note: string | null = null;
         if (economicInvoice.draftInvoiceNumber) {
           await db
             .update(invoices)
             .set({
               economicDraftInvoiceNumber: economicInvoice.draftInvoiceNumber,
+              vatSupplyType: plan.supplyType ?? invoice.vatSupplyType,
               updatedAt: new Date(),
             })
             .where(eq(invoices.id, input.invoiceId));
+          const draftNumber = economicInvoice.draftInvoiceNumber;
+          note = await checkDraft({
+            db,
+            provider: "economic",
+            invoice,
+            userId,
+            externalId: draftNumber,
+            plan,
+            reversed: creditedExport?.reversed,
+            createdNow: !earlierDraft,
+            read: async () => {
+              const read = await economic.getDraftInvoice(draftNumber);
+              return {
+                amounts: economicAmounts(read),
+                placedRight:
+                  !vatOption ||
+                  (read.recipient?.vatZone.vatZoneNumber ===
+                    vatOption.zoneNumber &&
+                    read.lines.every(
+                      (line) =>
+                        line.product?.productNumber === vatOption.productNumber,
+                    )),
+              };
+            },
+            remove: () => economic.deleteDraftInvoice(draftNumber),
+          });
         }
 
         let bookedInvoiceNumber: number | undefined;
 
         // Auto-book if requested
-        if (input.autoBook && economicInvoice.draftInvoiceNumber) {
-          const bookedInvoice = await economic.bookDraftInvoice(
-            invoice.id,
-            economicInvoice.draftInvoiceNumber,
+        const { draftInvoiceNumber } = economicInvoice;
+        if (input.autoBook && draftInvoiceNumber) {
+          const bookedInvoice = await bookDraft(
+            "economic",
+            plan.isCreditNote,
+            () => economic.bookDraftInvoice(invoice.id, draftInvoiceNumber),
           );
           bookedInvoiceNumber = bookedInvoice.bookedInvoiceNumber;
 
@@ -3208,18 +4183,19 @@ export const integrationsRouter = router({
             draftInvoiceNumber: economicInvoice.draftInvoiceNumber,
             bookedInvoiceNumber,
           },
+          invoice.organizationId,
         );
 
         return {
           success: true,
           draftInvoiceNumber: economicInvoice.draftInvoiceNumber,
           bookedInvoiceNumber,
-          message: bookedInvoiceNumber
-            ? await tr("serverErrors", "integrations.economic.invoiceBooked")
-            : await tr(
-                "serverErrors",
-                "integrations.economic.invoiceDraftCreated",
-              ),
+          message: await tr(
+            "serverErrors",
+            `integrations.economic.${plan.isCreditNote ? "creditNote" : "invoice"}${bookedInvoiceNumber ? "Booked" : "DraftCreated"}`,
+          ),
+          /** Where a credit note was booked, and any rounding difference let through. */
+          note: joinNotes(placement, note),
         };
       } catch (error) {
         await logSync(
@@ -3233,7 +4209,8 @@ export const integrationsRouter = router({
           error instanceof Error
             ? error.message
             : await tr("serverErrors", "common.unknownError"),
-          { invoiceId: input.invoiceId },
+          { invoiceId: input.invoiceId, uncertain: mayHaveSucceeded(error) },
+          invoice.organizationId,
         );
         throw error;
       }
@@ -3290,32 +4267,7 @@ export const integrationsRouter = router({
       }
 
       const economic = new EconomicIntegration(appSecret, agreementGrant);
-      const booked = await findBookedEconomicInvoice(
-        economic,
-        invoice,
-        invoice.client?.economicCustomerNumber,
-      );
-      if (
-        booked &&
-        booked.bookedInvoiceNumber !== invoice.economicInvoiceNumber
-      ) {
-        await ctx.db
-          .update(invoices)
-          .set({
-            economicInvoiceNumber: booked.bookedInvoiceNumber,
-            updatedAt: new Date(),
-          })
-          .where(eq(invoices.id, invoice.id));
-      }
-
-      // Update invoice status if paid
-      if (booked?.isPaid && invoice.status !== "paid") {
-        await markInvoicePaid(ctx.db, {
-          invoiceId: input.invoiceId,
-          paidDate: new Date(),
-          previousStatus: invoice.status,
-        });
-      }
+      const { booked } = await syncEconomicInvoice(ctx.db, economic, invoice);
 
       return {
         /** False while it is a draft in e-conomic, or cannot be identified. */
@@ -4763,6 +5715,7 @@ export const integrationsRouter = router({
             invoices.clientId,
           ),
         ),
+        with: { client: { columns: { economicCustomerNumber: true } } },
       });
 
       const billyInvoices = outstandingInvoices.filter(
@@ -4770,6 +5723,9 @@ export const integrationsRouter = router({
       );
       const dineroInvoices = outstandingInvoices.filter(
         (inv) => inv.dineroInvoiceGuid,
+      );
+      const economicInvoices = outstandingInvoices.filter(
+        (inv) => inv.economicInvoiceNumber || inv.economicDraftInvoiceNumber,
       );
 
       let synced = 0;
@@ -4790,7 +5746,10 @@ export const integrationsRouter = router({
             const billyInvoiceId = invoice.billyInvoiceId;
             if (!billyInvoiceId) continue;
             try {
-              const status = await billy.getInvoiceStatus(billyInvoiceId);
+              const status = await billy.getInvoiceStatus(
+                billyInvoiceId,
+                invoice,
+              );
               synced++;
 
               if (status.isPaid && invoice.status !== "paid") {
@@ -4823,7 +5782,11 @@ export const integrationsRouter = router({
             const dineroInvoiceGuid = invoice.dineroInvoiceGuid;
             if (!dineroInvoiceGuid) continue;
             try {
-              const status = await dinero.getInvoiceStatus(dineroInvoiceGuid);
+              const status = await dinero.getInvoiceStatus(
+                dineroInvoiceGuid,
+                "invoice",
+                invoice,
+              );
               synced++;
 
               if (status.isPaid && invoice.status !== "paid") {
@@ -4840,6 +5803,41 @@ export const integrationsRouter = router({
           }
         } catch (error) {
           errors.push(`Dinero initialization: ${String(error)}`);
+        }
+      }
+
+      // Sync e-conomic invoices
+      if (
+        user.economicAppSecretToken &&
+        user.economicAgreementGrantToken &&
+        economicInvoices.length > 0
+      ) {
+        try {
+          const appSecret = getApiKey(user.economicAppSecretToken);
+          const agreementGrant = getApiKey(user.economicAgreementGrantToken);
+          if (!appSecret || !agreementGrant)
+            throw new Error(
+              await tr("serverErrors", "integrations.economic.noTokens"),
+            );
+          const economic = new EconomicIntegration(appSecret, agreementGrant);
+
+          for (const invoice of economicInvoices) {
+            try {
+              const result = await syncEconomicInvoice(
+                ctx.db,
+                economic,
+                invoice,
+              );
+              synced++;
+              if (result.updated) updated++;
+            } catch (error) {
+              errors.push(
+                `e-conomic ${invoice.invoiceNumber}: ${String(error)}`,
+              );
+            }
+          }
+        } catch (error) {
+          errors.push(`e-conomic initialization: ${String(error)}`);
         }
       }
 

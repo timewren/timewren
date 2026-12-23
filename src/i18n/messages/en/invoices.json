@@ -90,10 +90,8 @@
     "updated": "Invoice updated",
     "updateFailedWith": "Could not update: {message}",
     "updateFailed": "Could not update the invoice",
-    "billyExported": "Invoice exported to Billy",
     "unknownError": "Unknown error",
     "billyExportFailed": "Could not export to Billy: {message}",
-    "dineroExported": "Invoice exported to Dinero",
     "dineroExportFailed": "Could not export to Dinero: {message}",
     "pdfFailed": "Could not generate the PDF",
     "pdfFilePrefix": "Invoice",
@@ -457,5 +455,16 @@
       "invoiceIsDraft": "Issue the invoice first. A draft cannot become an e-invoice."
     },
     "exportedNote": "This invoice is also in {provider}. If {provider} sends it as an e-invoice, do not send this file too, or the client gets it twice."
+  },
+  "exportQuestions": {
+    "supplyType": "Did you sell services or goods?",
+    "supplyTypeFor": "Did you sell services or goods on {number}?",
+    "supplyTypeHint": "The answer decides where the sale belongs in your VAT accounts. Work, advice and licences are services.",
+    "services": "Services",
+    "goods": "Goods",
+    "unlinked": "Export the credit note without linking it to the invoice",
+    "unlinkedFor": "Export credit note {number} without linking it to the invoice",
+    "notExportedHint": "Invoice {number} was not exported to {provider} from here. Export and book it first, and the two are linked. Only tick this if you entered the invoice in {provider} yourself.",
+    "exportedHint": "The credit note will be linked to invoice {number}. Only tick this if the invoice was deleted in {provider}."
   }
 }

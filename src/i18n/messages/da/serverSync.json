@@ -420,12 +420,14 @@
       "refreshMissing": "Dinero refresh token mangler",
       "expiredReconnect": "Dinero forbindelse udløbet. Forbind venligst igen.",
       "unavailable": "Dinero svarer ikke lige nu. Prøv igen om lidt.",
-      "orgsFailed": "Kunne ikke hente Dinero organisationer"
+      "orgsFailed": "Kunne ikke hente Dinero organisationer",
+      "vatNumberRefused": "Dinero godkender ikke kundens CVR- eller momsnummer. Ret nummeret og landet på kunden i TimeTrack, og prøv igen."
     },
     "economic": {
       "secretRequired": "e-conomic App Secret Token er påkrævet",
       "grantRequired": "e-conomic Agreement Grant Token er påkrævet",
-      "consultingHours": "Konsulentarbejde: {hours} timer"
+      "consultingHours": "Konsulentarbejde: {hours} timer",
+      "noAccountingYear": "e-conomic har intet åbent regnskabsår for fakturaens dato. Opret eller åbn regnskabsåret i e-conomic først."
     },
     "timeops": {
       "invalidKey": "API-nøglen er ugyldig eller udløbet",
@@ -469,6 +471,10 @@
     "outlook": {
       "notConnected": "Ikke forbundet til Outlook",
       "syncFailed": "Outlook-synkronisering fejlede"
+    },
+    "errors": {
+      "tooManyRequests": "{name} har fået for mange forespørgsler på kort tid. Vent et par minutter, og prøv igen.",
+      "unknown": "{name} svarede med en fejl ({status}) uden at forklare den."
     }
   },
   "activity": {

@@ -247,7 +247,10 @@ export const GET = withCronLogging("invoice-sync", async (_request) => {
               const billyInvoiceId = invoice.billyInvoiceId;
               if (!billyInvoiceId) continue;
               try {
-                const status = await billy.getInvoiceStatus(billyInvoiceId);
+                const status = await billy.getInvoiceStatus(
+                  billyInvoiceId,
+                  invoice,
+                );
                 await loginWorks("billy");
                 totalSynced++;
 
@@ -348,7 +351,11 @@ export const GET = withCronLogging("invoice-sync", async (_request) => {
               const dineroInvoiceGuid = invoice.dineroInvoiceGuid;
               if (!dineroInvoiceGuid) continue;
               try {
-                const status = await dinero.getInvoiceStatus(dineroInvoiceGuid);
+                const status = await dinero.getInvoiceStatus(
+                  dineroInvoiceGuid,
+                  "invoice",
+                  invoice,
+                );
                 await loginWorks("dinero");
                 totalSynced++;
 

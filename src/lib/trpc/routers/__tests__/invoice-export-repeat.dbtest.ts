@@ -11,6 +11,7 @@ import { db } from "@/lib/db";
 import { clients, invoices, users } from "@/lib/db/schema";
 import { encrypt } from "@/lib/utils/encryption";
 import { type Account, seedAccount, webCaller } from "../ext/__tests__/fixture";
+import { ordinaryAmounts, registerForVat } from "./provider-read-back";
 
 const enabled = process.env.TT_DB_TESTS === "1";
 process.env.ENCRYPTION_KEY ??= "a".repeat(64);
@@ -46,19 +47,15 @@ class FakeDinero {
     if (path === "/invoices" && method === "POST") {
       this.created.push(body);
       const Guid = `invoice-${this.created.length}`;
-      const lines = body.productLines as {
-        quantity: number;
-        baseAmountValue: number;
-      }[];
+      const { net, vat, total } = ordinaryAmounts(body.productLines as Row[]);
       this.invoices.push({
         ...pascal(body),
         Guid,
         TimeStamp: `ts-${Guid}`,
         Status: "Draft",
-        TotalExclVat: lines.reduce(
-          (sum, l) => sum + l.quantity * l.baseAmountValue,
-          0,
-        ),
+        TotalExclVat: net,
+        TotalVat: vat,
+        TotalInclVat: total,
       });
       if (this.loseNextInvoiceAnswer) {
         this.loseNextInvoiceAnswer = false;
@@ -111,14 +108,12 @@ class FakeBilly {
     if (path === "/organization") return json({ organization: { id: "o" } });
     if (path === "/invoices" && method === "POST") {
       const { invoice } = JSON.parse(String(init?.body));
+      const { net, vat } = ordinaryAmounts(invoice.lines);
       const draft = {
         ...invoice,
         id: `${this.prefix}-${this.drafts.length + 1}`,
-        amount: invoice.lines.reduce(
-          (sum: number, l: { quantity: number; unitPrice: number }) =>
-            sum + l.quantity * l.unitPrice,
-          0,
-        ),
+        amount: net,
+        tax: vat,
       };
       this.drafts.push(draft);
       if (this.loseNextInvoiceAnswer) {
@@ -128,12 +123,15 @@ class FakeBilly {
       return json({ invoices: [draft] });
     }
     if (path === "/invoices") return json({ invoices: this.drafts });
+    const one = this.drafts.find((i) => path === `/invoices/${i.id}`);
+    if (one) return json({ invoice: one });
     return json({ message: "Not found" }, 404);
   }
 }
 
 async function seedWorld(client: Row = {}) {
   const acc = await seedAccount();
+  await registerForVat(acc);
   await db
     .update(users)
     .set({

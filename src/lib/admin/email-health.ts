@@ -6,7 +6,8 @@ import { sentEmails } from "@/lib/db/schema";
  * (src/lib/email/logger.ts) writes one row per tracked send, and the Resend
  * webhook updates latest_status (delivered, opened, clicked, bounced,
  * complained, failed, delivery_delayed). Do not read mail health from
- * email_delivery_logs: it is only the queue for the "trial ended" email.
+ * email_delivery_logs: it is only the queue for the "trial ended" email and
+ * the once-per-trial claim for the TimeWren trial charge notice.
  *
  * The admin views group the Resend statuses into four buckets.
  */

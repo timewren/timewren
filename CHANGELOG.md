@@ -12,16 +12,26 @@ Groups: `Breaking` (needs a `Migration` group in the same release), `Added`, `Ch
 
 ### Changed
 
+- Stopping a web timer that has run for over 10 hours with no activity for longer than the auto-pause limit now asks whether to save up to the last activity (the default, shown as "Gem til sidste aktivitet (kl. HH:MM)") or the whole time. It covers timers the server has not auto-paused itself. All web stops ask: the timer bar, the reminder, shortcuts, the command palette, focus mode and the timer on the time page. The server accepts an optional end time on `timerSync.claimForStop` (not before the last resume, not in the future); desktop, mobile and the extension stop as before. The stop is bound to the session the user stopped, and the end time is checked again against a fresh read right before the claim, so a newer session or later activity is never cut off. If an open web tab has kept the timer alive for more than 15 minutes after the quiet period, there is no question and the whole time is saved. Closing the save dialog without saving leaves the timer as it was, so the next stop asks again.
 - Website: timetrack.dk: the buying pages show the app, the exact limits of the free plan and one next step. The klippekort and timesheet templates also come as PDF, calculators pass their result on to the first time entry or a month sheet, the holiday pages have a calendar file, and `/dinero-timeregistrering` redirects to `/dinero`.
 
 ### Fixed
 
+- A paused timer stopped offline is saved with the project and details you chose, also when the connection drops while the stop is being sent. Before, it could be reported as stopped on another device without being saved. If the timer is resumed on another device before a stop made offline comes through, the time stays on the timer and you are told. Before, the time after the resume was lost.
+- Website: docs pages no longer fail hydration (React error #418), and their HTML now includes the links to the previous and next page.
+- URL-encoded form POSTs to pages, which bots send, get a 400 instead of a 500 that was reported as an error. Forms and integrations that post to `/api` are not affected.
+- The `migration-drift` job no longer posts an hourly alarm to Discord when the database has newer migrations than the running version, which is normal during a release. After 24 hours it posts a calm notice, at most once every 24 hours. A database behind the code still raises the red alarm every hour.
+- The timer card on the time page fits on phones, so pause and stop can be reached while the timer runs. On narrow phones the top bar shows the running time only in the floating timer button, and its buttons no longer cover the user menu.
 - Signing up with Google, Microsoft, GitHub, Discord or SMS ends on the page the sign-up link points to, for example an invitation. Before, only sign-up by email did.
+- The trial-ended email checks the plan and the owner right before it is sent, so an upgrade or a change of owner while the email is being prepared stops it, and a run interrupted during preparation is retried the next night.
+- TimeWren Cloud: the notice before a trial charges the card is claimed once per trial in `email_delivery_logs` before it is sent, so overlapping Stripe events cannot send it twice.
+- TimeWren Cloud: checkout for an organization without a plan is refused when your account is already linked to a plan in another organization. Before, the card could be charged without the plan being given. If checkouts for two organizations are open at the same time, the trial that cannot get a plan is canceled before the card is charged.
+- A timer started on the web and then opened in the mobile app is no longer paused by the server after the user's auto-pause limit while the phone is locked. It gets the same 16 hours of silence as a timer started in the app, also if the computer is used afterwards.
 - Website: timetrack.dk: prices per user for Team and Virksomhed show the minimum number of users next to the price, and the PDF templates use the brand font.
 
 ### Security
 
-- `domutils` under `sanitize-html` is updated to 4.1.2 (CVE-2026-145164 and CVE-2026-145165). TimeWren never called the affected functions.
+- `domutils`, used by the libraries that read and render emails, is updated to 4.1.2, which fixes six denial-of-service issues, among them CVE-2026-145164 and CVE-2026-145165. TimeTrack never called the affected functions.
 
 ## [0.42.0] - 2026-12-23
 

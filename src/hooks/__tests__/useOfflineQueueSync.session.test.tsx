@@ -92,6 +92,12 @@ describe("useOfflineQueueSync: offline-stop bundet til sin session (#1333)", () 
       sessionStartTime: start,
       startTime: start,
       sessionId: SESSION_A,
+      origin: {
+        startTime: start,
+        seconds: 1800,
+        version: 5,
+        serverStartTime: start,
+      },
       entry: {
         description: "Support",
         date: "2026-11-24",

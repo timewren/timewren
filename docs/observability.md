@@ -26,7 +26,7 @@ Fejlspor keeps events for `RETENTION_DAYS` (90 days by default, see the Fejlspor
 Expected conditions are not errors and are filtered or answered before they reach error tracking:
 
 - Browser noise: scripts from extensions and other origins, `Script error.`, extension runtime messages, Outlook Safe Links scanner rejections, aborted view transitions in background tabs (`src/lib/utils/sentry-filter.ts`, `src/lib/view-transition-guard.ts`), and handled tRPC rejections.
-- Server-action POSTs and broken `Next-Router-State-Tree` headers get a 400 in the middleware (`src/lib/next-request-guard.ts`). The app has no server actions.
+- Server-action POSTs, URL-encoded form POSTs to pages and broken `Next-Router-State-Tree` headers get a 400 in the middleware (`src/lib/next-request-guard.ts`). On `/api`, `/.well-known` and paths with a file extension, the two POST rules only apply when the request also has an `RSC` header, which is when Next.js would fail. The app has no server actions.
 - Expected tRPC errors (4xx codes) are never reported; only `INTERNAL_SERVER_ERROR` and `TIMEOUT`.
 - Stability-watch findings (`/api/cron/stability-watch`) are about single users' data, not code. They go to Discord and `/admin/stabilitet`. Only a detector that fails is reported ([runbook](runbooks/timer-fejlsoegning.md#alarmflow)).
 

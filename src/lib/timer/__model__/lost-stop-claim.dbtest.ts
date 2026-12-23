@@ -119,6 +119,12 @@ describe.skipIf(!ENABLED)("stop whose claim got no reply", () => {
         serverKnown: true,
         claiming: true,
         lostClaimVersion: version,
+        // Timeren ved stoppet: intet her må ligne en genoptagelse
+        claimingFrom: {
+          startTime: timer === "running" ? start - 5_000 : null,
+          seconds: 3_600,
+          version,
+        },
         entry: {
           projectId: fx.targets.B.projectId,
           description: "Arbejde",

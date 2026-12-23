@@ -1,7 +1,8 @@
 import { parseAndValidateFlightRouterState } from "next/dist/server/app-render/parse-and-validate-flight-router-state";
+import { unstable_doesMiddlewareMatch } from "next/experimental/testing/server";
 import { NextRequest } from "next/server";
 import { describe, expect, it } from "vitest";
-import { middleware } from "@/middleware";
+import { config, middleware } from "@/middleware";
 import {
   isMalformedRouterStateHeader,
   unsupportedNextRequest,
@@ -164,8 +165,55 @@ describe("middleware answers Next-crashing requests with 400", () => {
     expect(res.status).toBe(400);
   });
 
+  // With "RSC: 1" Next throws "Expected RSC response, got text/html" (#1441).
+  // Next hides the RSC header from middleware, so the content type decides.
+  it.each([
+    "application/x-www-form-urlencoded",
+    "Application/X-WWW-Form-Urlencoded; charset=UTF-8",
+  ])("POST / with a form body (%s)", (contentType) => {
+    const res = middleware(
+      req("https://timetrack.dk/", {
+        method: "POST",
+        headers: { rsc: "1", "content-type": contentType },
+      }),
+    );
+    expect(res.status).toBe(400);
+  });
+
+  it("lets the PWA share target's multipart POST through", () => {
+    const res = middleware(
+      req("https://timetrack.dk/dashboard/time/new", {
+        method: "POST",
+        headers: { "content-type": "multipart/form-data; boundary=b" },
+      }),
+    );
+    expect(res.status).not.toBe(400);
+  });
+
   it("does not touch a normal page request", () => {
     const res = middleware(req("https://timetrack.dk/priser"));
     expect(res.status).not.toBe(400);
+  });
+});
+
+describe("middleware matcher on paths it otherwise skips", () => {
+  const FORM = "application/x-www-form-urlencoded";
+  const matches = (path: string, headers: Record<string, string>) =>
+    unstable_doesMiddlewareMatch({
+      config,
+      url: `https://timetrack.dk${path}`,
+      headers,
+    });
+  const paths = ["/wp-login.php", "/xmlrpc.php", "/.well-known/x", "/api/x"];
+
+  it.each(paths)("runs for the POSTs Next crashes on: %s", (path) => {
+    expect(matches(path, { rsc: "1", "content-type": FORM })).toBe(true);
+    expect(matches(path, { rsc: "1", "next-action": "x" })).toBe(true);
+  });
+
+  it.each(paths)("still skips everything else: %s", (path) => {
+    expect(matches(path, {})).toBe(false);
+    expect(matches(path, { rsc: "1" })).toBe(false);
+    expect(matches(path, { "content-type": FORM })).toBe(false);
   });
 });

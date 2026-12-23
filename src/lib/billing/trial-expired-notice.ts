@@ -269,7 +269,8 @@ type TrialExpiredNotice =
  * email_delivery_logs, så en genkørsel eller en genstartet prøve ikke sender
  * mailen igen inden for 30 dage.
  *
- * Lige før mailen gives til transporten, flytter én UPDATE rækken fra
+ * Når mailen er renderet og alle opslag er lavet, også mailfunktionens egne,
+ * flytter én UPDATE umiddelbart før transporten (handOver) rækken fra
  * "preparing" til "sending", men kun hvis forsøget stadig er dette, rækken
  * stadig er på Gratis, modtageren stadig er organisationens ejer, og ingen
  * anden række er sendt. Et køb, et ejerskifte eller en anden kørsel, der
@@ -334,19 +335,40 @@ async function notifyTrialExpired(
     sub.organizationId,
     isStripeBillingBrand(await accountBrand(db, recipient.id)),
   );
-  const [handedOver] = await db
-    .update(emailDeliveryLogs)
-    .set({ status: TRIAL_EXPIRED_SENDING })
-    .where(
-      and(
-        attempt(logId, claimedAt, TRIAL_EXPIRED_PREPARING),
-        freeAtHandover,
-        isOwner,
-        notExists(sentBefore(sub.id, logId)),
-      ),
-    )
-    .returning({ id: emailDeliveryLogs.id });
-  if (!handedOver) {
+  let refused = false;
+  const handOver = async () => {
+    const [handedOver] = await db
+      .update(emailDeliveryLogs)
+      .set({ status: TRIAL_EXPIRED_SENDING })
+      .where(
+        and(
+          attempt(logId, claimedAt, TRIAL_EXPIRED_PREPARING),
+          freeAtHandover,
+          isOwner,
+          notExists(sentBefore(sub.id, logId)),
+        ),
+      )
+      .returning({ id: emailDeliveryLogs.id });
+    refused = !handedOver;
+    return !refused;
+  };
+
+  const delivered = await sendTrialExpiredEmail({
+    to,
+    userName: recipient.name || to,
+    upgradeUrl: sub.organizationId
+      ? subscriptionSettingsUrl(getAppUrl(), sub.organizationId)
+      : `${getAppUrl()}/dashboard/settings/subscription`,
+    userId: recipient.id,
+    organizationId: sub.organizationId,
+    pausedMembers: pausedMemberNames(memberRows),
+    activeClients,
+    maxSeats: FREE_MAX_SEATS,
+    maxActiveClients: FREE_MAX_ACTIVE_CLIENTS,
+    idempotencyKey: `trial-expired/${logId}/${claimedAt.getTime()}`,
+    handOver,
+  });
+  if (refused) {
     // Hvad ændrede sig under opslagene?
     const [mine] = await db
       .select({ id: emailDeliveryLogs.id })
@@ -362,21 +384,6 @@ async function notifyTrialExpired(
     if (sent) return { result: "skipped_already_sent" };
     return { result: "owner_changed" };
   }
-
-  const delivered = await sendTrialExpiredEmail({
-    to,
-    userName: recipient.name || to,
-    upgradeUrl: sub.organizationId
-      ? subscriptionSettingsUrl(getAppUrl(), sub.organizationId)
-      : `${getAppUrl()}/dashboard/settings/subscription`,
-    userId: recipient.id,
-    organizationId: sub.organizationId,
-    pausedMembers: pausedMemberNames(memberRows),
-    activeClients,
-    maxSeats: FREE_MAX_SEATS,
-    maxActiveClients: FREE_MAX_ACTIVE_CLIENTS,
-    idempotencyKey: `trial-expired/${logId}/${claimedAt.getTime()}`,
-  });
   if (!delivered) return { result: "skipped_not_sent" };
   return {
     result: "sent",

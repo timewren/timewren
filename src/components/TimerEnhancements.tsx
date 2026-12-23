@@ -21,6 +21,7 @@ import {
   openIdleStampChannel,
 } from "@/lib/timer/idle-stamp-channel";
 import { trpc } from "@/providers/trpc-provider";
+import { captureStopOrigin } from "@/stores/offlineQueueStore";
 import { useTimerStore } from "@/stores/timerStore";
 
 /**
@@ -309,6 +310,9 @@ export function TimerEnhancements() {
     const q = questionRef.current;
     if (!q) return closeIdleDialog();
     const store = useTimerStore.getState();
+    // The offline queue compares the server's row with this. The row has never
+    // seen the cut below.
+    const origin = captureStopOrigin();
     const target = q.autoPaused
       ? store.elapsedTime
       : elapsedAtIdle(store.elapsedTime, q.awaySeconds);
@@ -335,7 +339,7 @@ export function TimerEnhancements() {
     // TimeTrackingBar ejer stop+gem-flowet (claim, save-modal).
     window.dispatchEvent(
       new CustomEvent("timer-stop-shortcut", {
-        detail: { endTime: q.idleAtMs, runStart: store.startTime },
+        detail: { endTime: q.idleAtMs, runStart: store.startTime, origin },
       }),
     );
   }, [closeIdleDialog]);

@@ -55,11 +55,15 @@ const testRouter = router({
   timerSync: timerSyncRouter,
 });
 
-const caller = (db: ReturnType<typeof makeDb>, userId?: string) =>
+const caller = (
+  db: ReturnType<typeof makeDb>,
+  userId?: string,
+  headers: Headers | null = null,
+) =>
   testRouter.createCaller({
     session: userId ? { user: { id: userId }, session: {} } : null,
     db,
-    headers: null,
+    headers,
   } as never);
 
 beforeEach(() => mocks.stampClientLiveness.mockClear());
@@ -77,11 +81,23 @@ describe("livstegn ved læsning af timeren", () => {
     expect(mocks.stampClientLiveness).toHaveBeenCalledWith(db, "ext-user");
   });
 
-  it("mobilappens timerSync.getStateWithVersion stempler brugerens timer", async () => {
-    const db = makeDb();
-    await caller(db, "mobile-user").timerSync.getStateWithVersion();
-    expect(mocks.stampClientLiveness).toHaveBeenCalledWith(db, "mobile-user");
-  });
+  it.each([
+    ["mobile/1.0.0+6", "mobile"],
+    ["web/abc123", "web"],
+  ])(
+    "timerSync.getStateWithVersion fra %s stempler brugerens timer som %s",
+    async (client, source) => {
+      const db = makeDb();
+      const headers = new Headers({ "x-timetrack-client": client });
+      await caller(db, "app-user", headers).timerSync.getStateWithVersion();
+      expect(mocks.stampClientLiveness).toHaveBeenCalledWith(
+        db,
+        "app-user",
+        expect.any(Date),
+        source,
+      );
+    },
+  );
 
   it("et fejlet stempel vælter ikke læsningen", async () => {
     mocks.stampClientLiveness.mockRejectedValueOnce(new Error("db nede"));

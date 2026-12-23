@@ -288,5 +288,16 @@
     "resetTitle": "Timer zurücksetzen",
     "resetDescription": "Möchtest du den Timer wirklich zurücksetzen? Die Zeit wird nicht gespeichert.",
     "resetConfirm": "Zurücksetzen"
+  },
+  "stopAtActivity": {
+    "title": "Der Timer läuft seit {hours} Stunden",
+    "description": "Seit {date} um {time} wurde keine Aktivität am Timer erfasst. Möchtest du die Zeit bis dahin speichern?",
+    "saveToActivity": "Bis zur letzten Aktivität speichern ({time})",
+    "saveAll": "Die ganze Zeit speichern",
+    "hoursToActivity": "{hours} Std. bis zur letzten Aktivität",
+    "hoursAll": "{hours} Std. für die ganze Zeit",
+    "cancel": "Abbrechen",
+    "rejected": "Der Timer konnte nicht bei der letzten Aktivität gestoppt werden. Er läuft weiter, versuche es erneut oder speichere die ganze Zeit.",
+    "changed": "Seit der letzten Aktivität hat sich am Timer etwas geändert, er läuft deshalb weiter. Stoppe ihn erneut, um die neue Auswahl zu sehen."
   }
 }

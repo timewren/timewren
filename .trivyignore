@@ -12,15 +12,3 @@ KSV-0014
 # @parcel/watcher) med faste mønstre fra koden, aldrig med brugerinput.
 # Udløber, så fundet kommer igen, hvis der stadig ikke er en rettelse.
 CVE-2026-112366 exp:2026-12-31
-
-# CVE-2026-145164 (getFeed/parseFeed) og CVE-2026-145165 (removeSubsets) i
-# domutils 3.2.2. Rettet i 4.1.0, men der er ingen rettelse til 3.x, og
-# htmlparser2 8 og 10 (html-to-text, mailparser) kræver 3.x. sanitize-html har
-# 4.1.2. Funktionerne kan ikke nås med fremmed input: mailparser og
-# sanitize-html bruger kun htmlparser2's Parser, html-to-text kun
-# parseDocument, og hverken src/ eller andre pakker kalder getFeed, parseFeed
-# eller removeSubsets. Tjekket i koden og ved at sende en HTML-mail med
-# RSS/Atom gennem simpleParser og toPlainText (0 kald).
-# Udløber, så fundet kommer igen, hvis der stadig ikke er en rettelse.
-CVE-2026-145164 exp:2027-03-31
-CVE-2026-145165 exp:2027-03-31

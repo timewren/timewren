@@ -443,7 +443,8 @@
     "stripeAlreadyActive": "Ya tienes una suscripción activa. Usa «Gestionar suscripción» para cambiar de plan o de número de usuarios.",
     "stripeNoCustomer": "Todavía no hay ninguna suscripción de pago. Elige primero un plan.",
     "noOrganization": "Tu cuenta no tiene espacio de trabajo. Recarga la página e inténtalo de nuevo.",
-    "organizationChanged": "La organización activa ha cambiado desde que abriste la página. Vuelve a cargar la página e inténtalo de nuevo."
+    "organizationChanged": "La organización activa ha cambiado desde que abriste la página. Vuelve a cargar la página e inténtalo de nuevo.",
+    "planInOtherOrganization": "Tu cuenta ya está vinculada a un plan de otra organización. Otra persona propietaria o administradora de esta organización puede elegir el plan, o escríbenos."
   },
   "tags": {
     "nameExists": "Ya existe una etiqueta llamada «{name}»",
@@ -787,6 +788,7 @@
     }
   },
   "timer": {
-    "prepaidOtherClient": "El bono de horas pertenece a un cliente distinto al del cronómetro"
+    "prepaidOtherClient": "El bono de horas pertenece a un cliente distinto al del cronómetro",
+    "stopEndRejected": "La hora de fin no coincide con el temporizador. Sigue en marcha sin cambios, deténlo de nuevo."
   }
 }

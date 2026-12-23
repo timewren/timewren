@@ -52,6 +52,9 @@ interface FakeState {
   users: Array<{ id: string; email: string; name: string }>;
 }
 
+/** email_delivery_logs i hukommelsen; SQL'en testes i integrationstesten. */
+let noticeLog: Map<string, string>;
+
 // Drizzles callback-form (`where: (t, ops) => …`) evalueres mod rækkerne, så
 // testene fanger en forkert kolonne eller et forkert vindue i forespørgslen.
 type Pred = (r: Record<string, unknown>) => boolean;
@@ -178,6 +181,8 @@ let deps: TimewrenWebhookDeps & {
   sendCancellation: ReturnType<typeof vi.fn>;
   queueTrialExpired: ReturnType<typeof vi.fn>;
   sendTrialEnding: ReturnType<typeof vi.fn>;
+  claimTrialEnding: ReturnType<typeof vi.fn>;
+  finishTrialEnding: ReturnType<typeof vi.fn>;
   previewNextInvoiceAmount: ReturnType<typeof vi.fn>;
   retrieveSubscription: ReturnType<typeof vi.fn>;
   retrieveInvoice: ReturnType<typeof vi.fn>;
@@ -204,6 +209,7 @@ beforeEach(() => {
     ],
   };
   current = stripeSub();
+  noticeLog = new Map();
   deps = {
     db: fakeDb(state) as unknown as TimewrenWebhookDeps["db"],
     readSyncStartedAt: async () => "2027-01-10 12:00:00",
@@ -217,7 +223,21 @@ beforeEach(() => {
     sendPaymentFailed: vi.fn(async () => undefined),
     sendCancellation: vi.fn(async () => undefined),
     queueTrialExpired: vi.fn(async () => undefined),
-    sendTrialEnding: vi.fn(async () => undefined),
+    sendTrialEnding: vi.fn(async () => ({ data: { id: "re_1" } })),
+    claimTrialEnding: vi.fn(async ({ trialKey }) => {
+      const status = noticeLog.get(trialKey);
+      if (status === "sent") return { outcome: "already_sent" as const };
+      if (status === "sending") return { outcome: "in_progress" as const };
+      noticeLog.set(trialKey, "sending");
+      return {
+        outcome: "claimed" as const,
+        id: trialKey,
+        claimedAt: new Date(0),
+      };
+    }),
+    finishTrialEnding: vi.fn(async (claim, result) => {
+      noticeLog.set(claim.id, result.status);
+    }),
     previewNextInvoiceAmount: vi.fn(async () => 1375),
     appUrl: "https://timewren.com",
     formatAmount: (c: number) => `€${(c / 100).toFixed(2)}`,
@@ -731,8 +751,35 @@ describe("TimeWren Stripe-webhook", () => {
       outcome: "rejected",
       reason: "row-organization-mismatch",
     });
+    expect(deps.cancelSubscription).not.toHaveBeenCalled();
     expect(state.updates).toHaveLength(0);
   });
+
+  it.each([
+    ["trialing", 1],
+    ["active", 0],
+    ["canceled", 0],
+  ])(
+    "køberens række er taget af en anden organisation: %s opsiges %i gange",
+    async (status, times) => {
+      current = stripeSub({ status });
+      state.lookups = [
+        undefined,
+        undefined,
+        { ...existingRow, organizationId: "org_other" },
+      ];
+      const res = await handleTimewrenStripeEvent(
+        event("customer.subscription.created", current),
+        deps,
+      );
+      expect(res).toEqual({
+        outcome: "rejected",
+        reason: "plan-in-other-organization",
+      });
+      expect(deps.cancelSubscription).toHaveBeenCalledTimes(times);
+      expect(state.updates).toHaveLength(0);
+    },
+  );
 
   it("ingen række: opretter én til køberen", async () => {
     state.lookups = [undefined, undefined, undefined];
@@ -832,23 +879,80 @@ describe("TimeWren Stripe-webhook: customer.subscription.trial_will_end", () => 
     });
   });
 
-  it("slutdatoen flyttes mellem to overlappende events: samme nøgle, så Resend kun sender én", async () => {
-    // Begge læser sent_emails, før den første afsendelse er logget.
-    await fire();
-    state.lookups.push(trialingRow());
-    current = stripeSub({
+  const movedEnd = () =>
+    stripeSub({
       status: "trialing",
       trial_end: TRIAL_END + 86_400,
       trial_start: TRIAL_START,
     });
+
+  it("slutdatoen flyttes, efter at varslet er sendt: email_delivery_logs stopper en ny mail", async () => {
+    // sent_emails er tom: kun leveringsloggen kender den første afsendelse.
+    await fire();
+    expect(deps.finishTrialEnding).toHaveBeenCalledWith(
+      expect.objectContaining({ outcome: "claimed" }),
+      { status: "sent", messageId: "re_1" },
+    );
+    state.lookups.push(trialingRow());
+    current = movedEnd();
+    await expect(fire()).resolves.toMatchObject({ outcome: "applied" });
+    expect(deps.sendTrialEnding).toHaveBeenCalledTimes(1);
+  });
+
+  it("to overlappende events: det andet sender ikke, men kastes, så Stripe genleverer", async () => {
+    const entered = Promise.withResolvers<void>();
+    const release = Promise.withResolvers<void>();
+    deps.sendTrialEnding.mockImplementationOnce(async () => {
+      entered.resolve();
+      await release.promise;
+      return { data: { id: "re_1" } };
+    });
+    const first = fire();
+    await entered.promise;
+    state.lookups.push(trialingRow());
+    current = movedEnd();
+    await expect(fire()).rejects.toThrow("already being sent");
+    release.resolve();
+    await first;
+    expect(deps.sendTrialEnding).toHaveBeenCalledTimes(1);
+  });
+
+  it("en ny prøve på samme abonnement får sit eget varsel", async () => {
+    await fire();
+    state.lookups.push(trialingRow());
+    current = stripeSub({
+      status: "trialing",
+      trial_end: TRIAL_END,
+      trial_start: TRIAL_START + 86_400,
+    });
     await fire();
     expect(deps.sendTrialEnding).toHaveBeenCalledTimes(2);
-    expect(deps.sendTrialEnding.mock.calls[1]?.[0].trialEnd).toEqual(
-      new Date((TRIAL_END + 86_400) * 1000),
-    );
-    expect(deps.sendTrialEnding.mock.calls[0]?.[0].idempotencyKey).toBe(
-      deps.sendTrialEnding.mock.calls[1]?.[0].idempotencyKey,
-    );
+  });
+
+  it("modtageren må ikke få mail: loggen siger skipped, ikke sent", async () => {
+    deps.sendTrialEnding.mockResolvedValueOnce({ data: null, skipped: true });
+    await fire();
+    expect([...noticeLog.values()]).toEqual(["skipped"]);
+    // Testkonto: afsenderen svarer uden resultat.
+    noticeLog.clear();
+    state.lookups.push(trialingRow());
+    deps.sendTrialEnding.mockResolvedValueOnce(undefined);
+    await fire();
+    expect([...noticeLog.values()]).toEqual(["skipped"]);
+  });
+
+  it("afsendt uden Resend-id (SMTP) er stadig sendt", async () => {
+    deps.sendTrialEnding.mockResolvedValueOnce({ data: null, error: null });
+    await fire();
+    expect([...noticeLog.values()]).toEqual(["sent"]);
+  });
+
+  it("loggen kan ikke skrives efter afsendelsen: eventet fejler ikke", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    deps.finishTrialEnding.mockRejectedValueOnce(new Error("db down"));
+    await expect(fire()).resolves.toMatchObject({ outcome: "applied" });
+    expect(error).toHaveBeenCalledTimes(1);
+    error.mockRestore();
   });
 
   it("afgør på det friske abonnement: eventets gamle trialing-kopi sender ikke", async () => {
@@ -990,6 +1094,7 @@ describe("TimeWren Stripe-webhook: customer.subscription.trial_will_end", () => 
   it("en afsendelsesfejl kastes, så Stripe genleverer med samme nøgle", async () => {
     deps.sendTrialEnding.mockRejectedValueOnce(new Error("mail unavailable"));
     await expect(fire()).rejects.toThrow("mail unavailable");
+    expect([...noticeLog.values()]).toEqual(["failed"]);
     state.lookups.push(trialingRow());
     await fire();
     expect(deps.sendTrialEnding).toHaveBeenCalledTimes(2);

@@ -316,5 +316,16 @@
     "discard": "Kassér tiden, og start den nye timer",
     "continued": "Den pausede timer kører videre",
     "discardFailed": "Den pausede tid blev ikke kasseret, fordi serveren ikke bekræftede det. Tiden er bevaret, og den nye timer er ikke startet."
+  },
+  "stopAtActivity": {
+    "title": "Timeren har kørt i {hours} timer",
+    "description": "Der er ikke registreret aktivitet på timeren siden {date} kl. {time}. Vil du gemme tiden frem til da?",
+    "saveToActivity": "Gem til sidste aktivitet (kl. {time})",
+    "saveAll": "Gem hele tiden",
+    "hoursToActivity": "{hours} t frem til sidste aktivitet",
+    "hoursAll": "{hours} t med hele tiden",
+    "cancel": "Annullér",
+    "rejected": "Timeren kunne ikke stoppes ved sidste aktivitet. Den kører videre. Prøv igen, eller gem hele tiden.",
+    "changed": "Der er sket noget på timeren siden sidste aktivitet, så den kører videre. Stop den igen for at se det nye valg."
   }
 }

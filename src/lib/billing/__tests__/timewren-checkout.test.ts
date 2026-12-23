@@ -1,3 +1,4 @@
+import { PgDialect } from "drizzle-orm/pg-core";
 import type Stripe from "stripe";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -144,6 +145,11 @@ const db = {
     members: {
       findFirst: vi.fn(async () => null as { userId: string } | null),
     },
+    subscriptions: {
+      findFirst: vi.fn(
+        async () => null as { organizationId: string | null } | null,
+      ),
+    },
   },
   update: () => ({
     set: (v: Record<string, unknown>) => ({
@@ -212,6 +218,35 @@ describe("createTimewrenCheckout", () => {
     ).rejects.toMatchObject({ code: "NOT_FOUND" });
     expect(stripe.customers.create).not.toHaveBeenCalled();
     expect(stripe.checkout.sessions.create).not.toHaveBeenCalled();
+  });
+
+  it("brugerens abonnement hører til en anden organisation: afvist, for webhooken kunne ikke give planen", async () => {
+    const subs = (
+      db as unknown as {
+        query: { subscriptions: { findFirst: ReturnType<typeof vi.fn> } };
+      }
+    ).query.subscriptions;
+    subs.findFirst.mockResolvedValueOnce({ organizationId: "org_tw_2" });
+    await expect(
+      checkout({ ...base(), sub: null, tier: "solo" }),
+    ).rejects.toMatchObject({
+      code: "CONFLICT",
+      message: "subscription.planInOtherOrganization",
+    });
+    const { where } = subs.findFirst.mock.lastCall?.[0] ?? {};
+    expect(new PgDialect().sqlToQuery(where)).toMatchObject({
+      sql: '"subscriptions"."user_id" = $1',
+      params: ["user_tw_1"],
+    });
+    expect(stripe.customers.create).not.toHaveBeenCalled();
+    expect(stripe.checkout.sessions.create).not.toHaveBeenCalled();
+  });
+
+  it("uden abonnementsrække: checkout går til organisationen", async () => {
+    await checkout({ ...base(), sub: null, tier: "solo" });
+    expect(stripe.checkout.sessions.create.mock.calls[0][0]).toMatchObject({
+      metadata: { organizationId: "org_tw_1" },
+    });
   });
 
   it("ny kunde: oprettes med kontoens mail, gemmes, og prøven gives", async () => {

@@ -18,6 +18,7 @@ const h = vi.hoisted(() => ({
   sendOptions: [] as Array<Record<string, unknown> | undefined>,
   testRecipient: false,
   mailAvailable: true,
+  handOver: true,
   transport: "resend" as "resend" | "smtp" | "log",
 }));
 
@@ -58,10 +59,12 @@ vi.mock("./logger", () => ({
     ctx: Record<string, unknown>,
     fn: () => unknown,
     tracking?: Record<string, unknown>,
+    beforeSend?: () => Promise<boolean>,
   ) => {
     h.contexts.push(ctx);
     h.tracking.push(tracking);
-    return fn();
+    if (!beforeSend) return fn();
+    return beforeSend().then((ok) => (ok ? fn() : { skipped: true }));
   },
   logEmailSkipped: (_ctx: unknown, reason: string) => {
     h.skipped.push(reason);
@@ -128,6 +131,7 @@ describe("sendTrialExpiredEmail", () => {
       maxSeats: 3,
       maxActiveClients: 3,
       idempotencyKey: "trial-expired/row-1/123",
+      handOver: async () => h.handOver,
     });
 
   beforeEach(() => {
@@ -137,6 +141,7 @@ describe("sendTrialExpiredEmail", () => {
     h.sendOptions = [];
     h.testRecipient = false;
     h.mailAvailable = true;
+    h.handOver = true;
     h.sendResult = { data: { id: "re_1" }, error: null };
     h.queuedResults = [];
     h.transport = "resend";
@@ -146,6 +151,12 @@ describe("sendTrialExpiredEmail", () => {
     data: null,
     error: { name: "application_error", statusCode: null, message: "x" },
   };
+
+  it("sender intet, når køen siger nej lige før transporten", async () => {
+    h.handOver = false;
+    await expect(expired()).resolves.toBeNull();
+    expect(h.sends).toEqual([]);
+  });
 
   it("sender med køens idempotensnøgle", async () => {
     await expired();

@@ -42,6 +42,17 @@ import {
 } from "@/lib/timer/server-confirmation";
 import { elapsedFromServer, timingFromServer } from "@/lib/timer/server-timing";
 import {
+  bindStop,
+  browserSilenceStorage,
+  confirmLastActivity,
+  isStopEndRejected,
+  isStopRequestCurrent,
+  noteServerTimer,
+  type ServerTimerView,
+  type StopRequest,
+  stopRequestOf,
+} from "@/lib/timer/stop-at-last-activity";
+import {
   shouldSendBackgroundTimerWrite,
   shouldTakeOverOnHandover,
 } from "@/lib/timer/tab-owner";
@@ -182,8 +193,6 @@ export function useTimerSync() {
   // Starttiden på serverens kørende session ved sidste afstemning — et skift
   // betyder at en session er stoppet+gemt og en ny startet et andet sted.
   const prevServerStartRef = useRef<number | null>(null);
-  // Starten på serverens kørende række, sidst vi skrev eller læste den.
-  const serverRunStartRef = useRef<number | null>(null);
   // Tracks whether the server timer was running/stopping on the previous
   // reconcile, so we can detect a remote stop (running → stopped) and refresh
   // the data a cross-client save produced (new entry, klippekort balance…).
@@ -326,7 +335,8 @@ export function useTimerSync() {
       if (!paused && !resumed) return;
       enqueueOfflineState({
         sessionId: state.sessionId,
-        serverStartTime: serverRunStartRef.current ?? state.startTime,
+        serverStartTime:
+          useOfflineQueueStore.getState().knownServerStart ?? state.startTime,
         lostClaimVersion: lostClaimVersionFor(state.sessionId),
         payload: {
           isRunning: state.isRunning,
@@ -593,7 +603,6 @@ export function useTimerSync() {
           ) {
             unsyncedSelectionRef.current = null;
           }
-          serverRunStartRef.current = state.isRunning ? state.startTime : null;
           if (state.isRunning) {
             // Med keepDetails er serverens detaljer dem vi lige har spejlet
             lastServerDetailsRef.current =
@@ -610,7 +619,10 @@ export function useTimerSync() {
             serverVersionRef.current = result.version;
             useOfflineQueueStore
               .getState()
-              .setKnownServerVersion(result.version);
+              .setKnownServerRow(
+                result.version,
+                state.isRunning ? state.startTime : null,
+              );
           }
         } else if (result.reason === "session_mismatch") {
           // Vores session er afsluttet (eller afløst) et andet sted. Intet er
@@ -850,20 +862,36 @@ export function useTimerSync() {
   // succes. "network": intet svar, så claimet kan være landet eller ej, og
   // stoppet skal gennem køen. "failed": serveren afviste, og timeren er urørt.
   // false: sessionen er stoppet eller afløst et andet sted.
-  // `stop` comes from the idle dialog, which has already cut the local time:
-  // the end it picked, and when the run started before the cut.
+  // `endTime`/`runStart` comes from the idle dialog, which has already cut the
+  // local time: the end it picked, and when the run started before the cut.
+  // `endAt` ("Gem til sidste aktivitet"): serveren validerer det og svarer med
+  // tiden i `stopEnd`; afviser den det, er svaret "end_rejected", og timeren
+  // kører videre. Er det ikke længere sidste aktivitet i serverens friske
+  // tilstand, er svaret "end_changed" (intet claim).
+  // `request`: sessionen ved klikket, når brugeren har svaret på et valg siden.
   const claimTimerForStop = useCallback(
     async (stop?: {
       endTime?: number;
       runStart?: number | null;
-    }): Promise<ClaimSnapshot | "unsynced" | "network" | "failed" | false> => {
+      endAt?: number;
+      request?: StopRequest;
+    }): Promise<
+      | ClaimSnapshot
+      | "unsynced"
+      | "network"
+      | "failed"
+      | "end_rejected"
+      | "end_changed"
+      | false
+    > => {
       // Stopmålet er sessionen ved klikket, læst FØR refetch'et (#1333): en
       // afstemning, der adopterer en anden session imens, må ikke gøre den til
       // målet.
-      const clicked = useTimerStore.getState();
-      const target = {
-        sessionId: clicked.sessionId,
-        timerKey: clicked.timerKey,
+      const clicked = stop?.request ?? stopRequestOf(useTimerStore.getState());
+      // Idle-dialogen har flyttet den lokale start; serveren har den gamle
+      const request = {
+        ...clicked,
+        startTime: stop?.runStart ?? clicked.startTime,
       };
       let claimVersion: number | null = null;
       try {
@@ -872,10 +900,11 @@ export function useTimerSync() {
         // sted". Kan det ikke afgøres, er serveren stadig væk.
         if (getLostStopClaim() && !(await releaseLostClaimOnce())) {
           const live = useTimerStore.getState();
-          return isStillStopTarget(target, live, live.sessionId)
-            ? "network"
-            : false;
+          return isStopRequestCurrent(request, live) ? "network" : false;
         }
+        // Serverens friske række; undefined = ukendt (læsningen fejlede)
+        let freshServer: ServerTimerView | null | undefined;
+        let unreachable = false;
         // Refetch the CURRENT server version right before claiming. The cached
         // serverVersionRef can lag an in-flight heartbeat's version bump, and a
         // claim with that stale version fails with a false "stopped from another
@@ -885,33 +914,46 @@ export function useTimerSync() {
           if (fresh.data?.version !== undefined) {
             serverVersionRef.current = fresh.data.version;
           }
-          // En start hvis svar gik tabt, men som landede: det er vores
-          // session — claim den med dens id (timer-sessioner). Har vi
-          // startnøglen, finder claimet sessionen med den i stedet (#1333):
-          // en anden session startet inden for et sekund af vores ligner vores.
-          const before = useTimerStore.getState();
-          if (
-            !before.sessionId &&
-            !before.startOpId &&
-            before.isRunning &&
-            fresh.data?.isRunning &&
-            fresh.data.sessionId &&
-            isOwnLandedStart(fresh.data.startTime, before.startTime)
-          ) {
-            before.setSessionId(fresh.data.sessionId);
-          }
-        } catch {
+          if (!fresh.error) freshServer = fresh.data ?? null;
+          else unreachable = gotNoServerReply(fresh.error);
+        } catch (error) {
+          unreachable = gotNoServerReply(error);
           // Fall back to the cached version — worst case the claim reports
           // version_mismatch and the user retries.
         }
 
         const local = useTimerStore.getState();
-        // Et id lært ovenfor er målets eget (samme timer i fanen).
-        if (!isStillStopTarget(target, local, local.sessionId)) {
+        // Uden svar kan sidste aktivitet ikke kontrolleres, og en række uden
+        // id ikke bindes. Intet claim er sendt: stoppet går via køen (offline).
+        if (
+          unreachable &&
+          isStopRequestCurrent(request, local) &&
+          (stop?.endAt !== undefined || !bindStop(request, local, undefined))
+        ) {
+          return "network";
+        }
+        const bound = bindStop(request, local, freshServer);
+        if (!bound) {
           console.log(
-            "[Timer Sync] Fanen skiftede session, før stoppet blev claimet",
+            "[Timer Sync] Stoppet kan ikke bindes til den stoppede session",
           );
           return false;
+        }
+        // Serveren svarede med en fejl: om der er sket noget siden, vides ikke
+        if (stop?.endAt !== undefined && freshServer === undefined) {
+          return "failed";
+        }
+        // "Gem til sidste aktivitet" kun på et tidspunkt, der stadig er det
+        if (
+          stop?.endAt !== undefined &&
+          !confirmLastActivity(
+            browserSilenceStorage(),
+            freshServer,
+            stop.endAt,
+            Date.now(),
+          )
+        ) {
+          return "end_changed";
         }
         setLostStopClaim(null);
         claimVersion = serverVersionRef.current;
@@ -921,13 +963,11 @@ export function useTimerSync() {
         >;
         try {
           result = await claimForStopMutation.mutateAsync({
-            expectedVersion: serverVersionRef.current,
+            expectedVersion: claimVersion,
             source: "web",
-            // Kun netop vores session må claimes (#788) — kendes id'et ikke
-            // endnu (tabt svar på starten), så sessionen startnøglen oprettede
-            sessionId: local.sessionId ?? undefined,
-            sessionOpId:
-              !local.sessionId && local.startOpId ? local.startOpId : undefined,
+            // Kun netop vores session må claimes (#788)
+            ...bound,
+            endAt: stop?.endAt,
           });
         } finally {
           endClaim();
@@ -980,6 +1020,9 @@ export function useTimerSync() {
             description: result.session.description,
             startedAt: result.session.startedAt,
             pausedAt: result.session.pausedAt ?? null,
+            ...("stopEnd" in result && result.stopEnd
+              ? { stopEnd: result.stopEnd }
+              : {}),
           };
           const live = useTimerStore.getState();
           const pause = live.isRunning
@@ -1043,9 +1086,10 @@ export function useTimerSync() {
         }
         return result.reason === "version_mismatch" ? "failed" : false;
       } catch (error) {
+        if (isStopEndRejected(error)) return "end_rejected";
         console.error("Failed to claim timer for stop:", error);
         const live = useTimerStore.getState();
-        if (!isStillStopTarget(target, live, live.sessionId)) return false;
+        if (!isStopRequestCurrent(request, live)) return false;
         if (claimVersion === null || !gotNoServerReply(error)) return "failed";
         setLostStopClaim({ sessionId: live.sessionId, version: claimVersion });
         return "network";
@@ -1089,7 +1133,7 @@ export function useTimerSync() {
               serverVersionRef.current = result.version;
               useOfflineQueueStore
                 .getState()
-                .setKnownServerVersion(result.version);
+                .setKnownServerRow(result.version, null);
             }
             return true;
           }
@@ -1296,7 +1340,12 @@ export function useTimerSync() {
           serverVersionRef.current = serverData.version;
           useOfflineQueueStore
             .getState()
-            .setKnownServerVersion(serverData.version);
+            .setKnownServerRow(
+              serverData.version,
+              serverData.isRunning && serverData.startTime
+                ? new Date(serverData.startTime).getTime()
+                : null,
+            );
         }
         const remoteChange =
           typeof serverData.version === "number" &&
@@ -1317,10 +1366,12 @@ export function useTimerSync() {
           ownerSeenAtRef.current = Date.now();
         }
         serverLastSyncedAtRef.current = syncedAtMs;
-        serverRunStartRef.current =
-          serverData.isRunning && serverData.startTime
-            ? new Date(serverData.startTime).getTime()
-            : null;
+        // Bevist stilhed til "Gem til sidste aktivitet" — før fanens egne
+        // heartbeats flytter lastSyncedAt (lib/timer/stop-at-last-activity)
+        const silenceStorage = browserSilenceStorage();
+        if (silenceStorage && result.isSuccess) {
+          noteServerTimer(silenceStorage, serverData, Date.now());
+        }
         lastServerDetailsRef.current = serverData.isRunning
           ? normalizeDetails(serverData)
           : null;

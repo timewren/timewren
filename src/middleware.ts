@@ -217,8 +217,9 @@ function siteResponse(
 }
 
 export function middleware(req: NextRequest): NextResponse {
-  // Server-action-POSTs og ødelagte router-state-headere (TIMETRACK-1S, -2H):
-  // 400 her i stedet for en 500 i Nexts renderer, se next-request-guard.ts.
+  // Server-action-POSTs, URL-encodede formular-POSTs til sider og ødelagte
+  // router-state-headere (TIMETRACK-1S, -2H, #1441): 400 her i stedet for en
+  // 500 i Nexts renderer, se next-request-guard.ts.
   if (unsupportedNextRequest(req)) {
     return new NextResponse("Bad Request", {
       status: 400,
@@ -410,5 +411,26 @@ export const config = {
     "/((?:[a-z]{2}/)?guides/feed\\.xml)",
     // TimeWren-delingsbilleder (/og/<sprog>/<nøgle>.png); andre hosts uændret.
     "/og/:locale/:key.png",
+    // The POSTs Next crashes on (next-request-guard.ts), on every path, also
+    // those skipped above: bots send them to /wp-login.php and the like (#1441).
+    // The matcher still sees the RSC header, and no real client sends these pairs.
+    {
+      source: "/:path*",
+      has: [
+        { type: "header", key: "rsc" },
+        {
+          type: "header",
+          key: "content-type",
+          value: "application/x-www-form-urlencoded",
+        },
+      ],
+    },
+    {
+      source: "/:path*",
+      has: [
+        { type: "header", key: "rsc" },
+        { type: "header", key: "next-action" },
+      ],
+    },
   ],
 };

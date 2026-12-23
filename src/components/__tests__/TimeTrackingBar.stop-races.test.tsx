@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { act, createElement } from "react";
+import { act, createElement, Fragment, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { drainQueue } from "@/lib/offline/replay";
@@ -19,6 +19,9 @@ const h = vi.hoisted(() => ({
   cancel: null as null | ReturnType<typeof vi.fn>,
   create: null as null | ReturnType<typeof vi.fn>,
   confirm: null as null | ReturnType<typeof vi.fn>,
+  autoPause: 120 as number | null,
+  onActive: null as null | (() => void),
+  idleDetectedAt: null as null | string,
   saveModal: null as null | {
     isOpen: boolean;
     onClose: () => unknown;
@@ -44,6 +47,7 @@ const h = vi.hoisted(() => ({
 
 vi.mock("sonner", () => ({ toast: h.toast }));
 vi.mock("@tanstack/react-query", () => ({
+  onlineManager: { isOnline: () => true },
   useQueryClient: () => ({
     invalidateQueries: async () => {},
     setQueryData: () => {},
@@ -52,6 +56,8 @@ vi.mock("@tanstack/react-query", () => ({
   }),
 }));
 vi.mock("@/providers/trpc-provider", () => {
+  const readServer = () =>
+    (h.refetch as unknown as () => Promise<{ data: unknown }>)();
   const mutation = (path: string) => ({
     mutate: () => {},
     mutateAsync:
@@ -63,7 +69,9 @@ vi.mock("@/providers/trpc-provider", () => {
             ? h.create
             : path === "timerSync.confirmStop"
               ? h.confirm
-              : async () => undefined,
+              : path === "timerSync.reportIdle"
+                ? async () => ({ idleDetectedAt: h.idleDetectedAt })
+                : async () => undefined,
     isPending: false,
   });
   const query = (path: string) =>
@@ -76,6 +84,11 @@ vi.mock("@/providers/trpc-provider", () => {
         const key = path.join(".");
         if (prop === "useQuery") return () => query(key);
         if (prop === "useMutation") return () => mutation(key);
+        // Opslagene før et langt stop (StopAtLastActivityDialog)
+        if (prop === "fetch" && key.endsWith("timerSync.getIdleSettings"))
+          return async () => ({ autoPauseAfterMinutes: h.autoPause });
+        if (prop === "fetch" && key.endsWith("timerSync.getState"))
+          return async () => (await readServer()).data;
         return node([...path, String(prop)]);
       },
     });
@@ -97,12 +110,23 @@ vi.mock("@/hooks/useModules", () => ({
 vi.mock("@/components/BrandContext", () => ({
   useBrand: () => ({ id: "timetrack", name: "TimeTrack" }),
 }));
-vi.mock("next-intl", () => ({
+vi.mock("next-intl", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("next-intl")>()),
   useLocale: () => "da",
   useTranslations: () => (key: string, values?: Record<string, unknown>) =>
     values ? `${key}:${JSON.stringify(values)}` : key,
 }));
-vi.mock("@/components/ui", () => ({ ConfirmDialog: () => null }));
+vi.mock("@/components/ui", () => ({
+  ConfirmDialog: () => null,
+  Modal: (props: { isOpen: boolean; children: ReactNode }) =>
+    props.isOpen ? props.children : null,
+}));
+vi.mock("@/hooks/useIdleDetection", () => ({
+  useIdleDetection: (options: { onActive: () => void }) => {
+    h.onActive = options.onActive;
+    return { isIdle: false };
+  },
+}));
 vi.mock("@/components/timer", () => {
   const none = () => null;
   return {
@@ -121,6 +145,7 @@ vi.mock("@/components/timer", () => {
 });
 
 const { TimeTrackingBar } = await import("../TimeTrackingBar");
+const { TimerEnhancements } = await import("../TimerEnhancements");
 
 const SESSION_A = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const SESSION_B = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
@@ -357,6 +382,258 @@ describe("TimeTrackingBar: stop mod en session, der er afløst (#1333)", () => {
     });
   });
 
+  describe("Gem til sidste aktivitet", () => {
+    // 11 t, sidst skrevet 2 min efter start
+    let start: number;
+    let lastSync: number;
+    const choose = async (key: "saveToActivity" | "saveAll") => {
+      const button = [
+        ...document.querySelectorAll<HTMLButtonElement>(
+          '[role="dialog"] button',
+        ),
+      ].find((b) => b.textContent?.includes(`stopAtActivity.${key}`));
+      expect(button).toBeDefined();
+      await act(async () => {
+        button?.click();
+        await vi.advanceTimersByTimeAsync(0);
+      });
+    };
+    /** Serverens claim: tiden regnes af serveren, ikke af fanen */
+    const claimSucceeds = (seconds?: number) =>
+      h.claim?.mockImplementation(async (input: { endAt?: number }) => ({
+        success: true,
+        version: 3,
+        sessionId: SESSION_A,
+        stopId: STOP_A,
+        session: {
+          projectId: "project-a",
+          clientId: null,
+          taskId: null,
+          description: "",
+          startedAt: new Date(start).toISOString(),
+        },
+        ...(input.endAt !== undefined && {
+          stopEnd: {
+            endAt: new Date(input.endAt).toISOString(),
+            elapsedSeconds: seconds,
+          },
+        }),
+      }));
+
+    beforeEach(() => {
+      start = Date.now() - 11 * 60 * MIN;
+      lastSync = start + 2 * MIN;
+      h.autoPause = 120;
+      localStorage.removeItem("timetrack:timer-silence");
+      void act(() =>
+        useTimerStore.setState({
+          startTime: start,
+          sessionStartTime: start,
+          elapsedTime: 11 * 3600,
+        }),
+      );
+      const answer = serverRunning(SESSION_A, start, 2, "project-a");
+      answer.data.lastSyncedAt = new Date(lastSync).toISOString();
+      serverSays(answer);
+    });
+    afterEach(() => localStorage.removeItem("timetrack:timer-silence"));
+
+    it("sender endAt med claimet og gemmer serverens tid og sluttidspunkt", async () => {
+      // 125 s, så serverens tid kan skelnes fra fanens egen (120 s)
+      claimSucceeds(125);
+      await clickStop();
+      expect(h.claim).not.toHaveBeenCalled();
+      await choose("saveToActivity");
+
+      expect(h.claim).toHaveBeenCalledTimes(1);
+      expect(h.claim?.mock.calls[0][0]).toMatchObject({
+        sessionId: SESSION_A,
+        endAt: lastSync,
+      });
+      expect(h.saveModal).toMatchObject({ isOpen: true, hours: 125 / 3600 });
+      await act(async () => {
+        await h.saveModal?.onSave({ usePrepaid: false, isBillable: true });
+      });
+      expect(h.create?.mock.calls[0][0]).toMatchObject({
+        hours: 125 / 3600,
+        endTime: new Date(lastSync).toISOString(),
+      });
+    });
+
+    it("genvejen (kommandopalet, fokus-tilstand) går samme vej", async () => {
+      claimSucceeds(125);
+      // Genvejen kræver en valgt kunde
+      void act(() => useTimerStore.setState({ clientId: "client-a" }));
+      await act(async () => {
+        window.dispatchEvent(new CustomEvent("timer-stop-shortcut"));
+        await vi.advanceTimersByTimeAsync(0);
+      });
+      await choose("saveToActivity");
+      expect(h.claim?.mock.calls[0][0]).toMatchObject({ endAt: lastSync });
+      expect(h.saveModal).toMatchObject({ isOpen: true, hours: 125 / 3600 });
+    });
+
+    it("'Gem hele tiden' claimer uden endAt og gemmer alle 11 t", async () => {
+      claimSucceeds();
+      await clickStop();
+      await choose("saveAll");
+      expect(h.claim).toHaveBeenCalledTimes(1);
+      expect(h.claim?.mock.calls[0][0].endAt).toBeUndefined();
+      expect(h.saveModal?.isOpen).toBe(true);
+      expect(h.saveModal?.hours).toBeCloseTo(11, 1);
+    });
+
+    describe("gem-dialogen annulleres", () => {
+      const closeDialog = () =>
+        act(async () => {
+          await h.saveModal?.onClose();
+          await vi.advanceTimersByTimeAsync(0);
+        });
+      const expectSameRun = () => {
+        const state = useTimerStore.getState();
+        expect(state).toMatchObject({
+          isRunning: true,
+          sessionId: SESSION_A,
+          startTime: start,
+          baseTime: 0,
+        });
+        expect(state.elapsedTime).toBeGreaterThanOrEqual(11 * 3600);
+        expect(state.elapsedTime).toBeLessThan(11 * 3600 + 60);
+      };
+
+      it.each(["saveToActivity", "saveAll"] as const)(
+        "efter %s: timeren er som før stoppet, og næste stop spørger igen",
+        async (first) => {
+          claimSucceeds(125);
+          await clickStop();
+          await choose(first);
+          await closeDialog();
+          expect(h.cancel).toHaveBeenCalledTimes(1);
+          expectSameRun();
+
+          await clickStop();
+          await choose("saveToActivity");
+          expect(h.claim?.mock.calls[1][0]).toMatchObject({
+            endAt: lastSync,
+          });
+        },
+      );
+
+      it("også når claimet ikke fik svar", async () => {
+        h.claim?.mockRejectedValue(new TypeError("Failed to fetch"));
+        await clickStop();
+        await choose("saveToActivity");
+        await closeDialog();
+        expectSameRun();
+      });
+
+      it("tid lagt til imens bevares", async () => {
+        claimSucceeds(125);
+        await clickStop();
+        await choose("saveToActivity");
+        void act(() => useTimerStore.getState().addMinutes(15));
+        await closeDialog();
+        const state = useTimerStore.getState();
+        expect(state.isRunning).toBe(true);
+        expect(state.baseTime).toBe(11 * 3600 + 15 * 60);
+      });
+    });
+
+    it("fejler serverens svar på læsningen efter valget, siges det ikke, at timeren er ændret", async () => {
+      await clickStop();
+      h.refetch?.mockImplementation(async () => ({
+        isSuccess: false,
+        data: undefined,
+        error: Object.assign(new Error("Boom"), {
+          name: "TRPCClientError",
+          data: { code: "INTERNAL_SERVER_ERROR" },
+        }),
+      }));
+      await choose("saveToActivity");
+      expect(h.claim).not.toHaveBeenCalled();
+      expect(h.toast.error.mock.calls).toEqual([["bar.stopRejected"]]);
+      expect(useTimerStore.getState().isRunning).toBe(true);
+    });
+
+    it("end_changed: desktop har skrevet siden, så intet claimes, og timeren kører videre", async () => {
+      claimSucceeds(125);
+      await clickStop();
+      const later = serverRunning(SESSION_A, start, 3, "project-a");
+      Object.assign(later.data, { lastSyncedFrom: "desktop" });
+      serverSays(later);
+      await choose("saveToActivity");
+
+      expect(h.claim).not.toHaveBeenCalled();
+      expect(h.toast.error).toHaveBeenCalledWith("stopAtActivity.changed");
+      expect(h.saveModal?.isOpen).not.toBe(true);
+      expect(useTimerStore.getState().isRunning).toBe(true);
+    });
+
+    it("end_rejected: serveren afviser sluttidspunktet, og timeren kører videre", async () => {
+      h.claim?.mockRejectedValue(
+        Object.assign(new Error("afvist"), {
+          data: { appCode: "STOP_END_REJECTED" },
+        }),
+      );
+      await clickStop();
+      await choose("saveToActivity");
+
+      expect(h.claim).toHaveBeenCalledTimes(1);
+      expect(h.toast.error).toHaveBeenCalledWith("stopAtActivity.rejected");
+      expect(h.saveModal?.isOpen).not.toBe(true);
+      expect(useTimerStore.getState().isRunning).toBe(true);
+    });
+
+    const saveAndReadQueue = async () => {
+      expect(h.toast.error).not.toHaveBeenCalled();
+      expect(h.saveModal).toMatchObject({ isOpen: true, hours: 120 / 3600 });
+      await act(async () => {
+        await h.saveModal?.onSave({ usePrepaid: false, isBillable: true });
+      });
+      return useOfflineQueueStore.getState().items;
+    };
+
+    it("claimet får intet svar: stoppet i køen slutter stadig ved sidste aktivitet", async () => {
+      h.claim?.mockRejectedValue(new TypeError("Failed to fetch"));
+      await clickStop();
+      await choose("saveToActivity");
+      expect(h.claim).toHaveBeenCalledTimes(1);
+      expect(await saveAndReadQueue()).toMatchObject([
+        {
+          kind: "timer.stop",
+          lostClaimVersion: 2,
+          entry: {
+            hours: 120 / 3600,
+            endTime: new Date(lastSync).toISOString(),
+          },
+        },
+      ]);
+    });
+
+    it("nettet falder ud efter valget: stoppet køes og meldes ikke som ændret", async () => {
+      await clickStop();
+      h.refetch?.mockImplementation(async () => ({
+        isSuccess: false,
+        data: undefined,
+        error: new TypeError("Failed to fetch"),
+      }));
+      await choose("saveToActivity");
+      // Uden frisk læsning kan tidspunktet ikke kontrolleres: intet claim
+      expect(h.claim).not.toHaveBeenCalled();
+      const [item] = await saveAndReadQueue();
+      expect(item).toMatchObject({
+        kind: "timer.stop",
+        entry: {
+          hours: 120 / 3600,
+          endTime: new Date(lastSync).toISOString(),
+        },
+      });
+      expect(
+        (item as { lostClaimVersion?: number }).lostClaimVersion,
+      ).toBeUndefined();
+    });
+  });
+
   it("et forsinket claim-svar for A rammer ikke B, som afstemningen har adopteret", async () => {
     let answerClaim: (v: unknown) => void = () => {};
     h.claim?.mockImplementation(
@@ -479,10 +756,15 @@ describe("TimeTrackingBar: stop mod en session, der er afløst (#1333)", () => {
   });
 
   it("et claim, der lykkes, men afvises bagefter, frigives bundet til den claimede session (#1333)", async () => {
-    // Hverken id eller startnøgle: claimet er ubundet og rammer rækkens B.
+    // Hverken id eller startnøgle, og rækken har heller intet id: claimet er
+    // ubundet, og svaret viser sig at være for B.
     useTimerStore.setState({ sessionId: null, startOpId: null });
     const startB = Date.now() - 2 * MIN;
-    serverSays(serverRunning(SESSION_B, startB, 4, "project-b"));
+    const legacy = serverRunning(SESSION_A, startA, 4, "project-a");
+    serverSays({
+      ...legacy,
+      data: { ...legacy.data, sessionId: null },
+    } as unknown as typeof legacy);
     let answerClaim: (v: unknown) => void = () => {};
     h.claim?.mockImplementation(
       () =>
@@ -533,6 +815,37 @@ describe("TimeTrackingBar: stop mod en session, der er afløst (#1333)", () => {
       version: 5,
       source: "web",
     });
+  });
+
+  it.each([
+    [
+      "pauset B",
+      {
+        isRunning: false,
+        startTime: null,
+        baseSeconds: 60,
+        elapsedSeconds: 60,
+      },
+    ],
+    ["B startet 500 ms efter A", null],
+  ])(
+    "en ældre timer uden id og startnøgle claimer ikke %s",
+    async (_navn, paused) => {
+      useTimerStore.setState({ sessionId: null, startOpId: null });
+      const b = serverRunning(SESSION_B, startA + 500, 4, "project-b");
+      serverSays({ ...b, data: { ...b.data, ...paused } } as typeof b);
+      await clickStop();
+
+      expect(h.claim).not.toHaveBeenCalled();
+      expect(h.saveModal?.isOpen).toBe(false);
+      expect(h.toast.error).toHaveBeenCalledWith("bar.stoppedElsewhere");
+    },
+  );
+
+  it("en ældre timer uden id claimes med rækkens id, når starten er præcis dens", async () => {
+    useTimerStore.setState({ sessionId: null, startOpId: null });
+    await clickStop();
+    expect(h.claim?.mock.calls[0][0]).toMatchObject({ sessionId: SESSION_A });
   });
 
   it("et stop uden id gennemføres, når afstemningen ser fanens eget claim som 'stopping' før svaret (#1333)", async () => {
@@ -853,6 +1166,207 @@ describe("TimeTrackingBar: stop mod en session, der er afløst (#1333)", () => {
     expect(api.createEntry).not.toHaveBeenCalled();
     expect(api.claimForStop).not.toHaveBeenCalled();
     expect(api.confirmStop).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["genoptaget på en anden enhed, mens dialogen er åben", true],
+    ["ikke rørt imens", false],
+  ])("et offline-stop af A, som er %s", async (_, resumed) => {
+    online = false;
+    await clickStop();
+    online = true;
+    const row = resumed
+      ? serverRunning(SESSION_A, Date.now() - 2 * MIN, 3, "project-a")
+      : serverRunning(SESSION_A, startA, 1, "project-a");
+    serverSays(row);
+    await reconcile();
+    await act(async () => {
+      await h.saveModal?.onSave({ usePrepaid: false, isBillable: true });
+    });
+    expect(useOfflineQueueStore.getState().items).toHaveLength(1);
+
+    const api = {
+      syncStart: vi.fn(),
+      syncState: vi.fn(),
+      getTimerState: vi.fn(async () => row.data),
+      claimForStop: vi.fn(async () => ({ success: true, version: 9 })),
+      confirmStop: vi.fn(async () => ({ success: true })),
+      cancelStop: vi.fn(),
+      createEntry: vi.fn(),
+    };
+    const { events } = await drainQueue(
+      {
+        getItems: () => useOfflineQueueStore.getState().items,
+        setItems: (items) => useOfflineQueueStore.setState({ items }),
+        setInFlight: () => {},
+      },
+      api,
+    );
+    expect(events.map((e) => e.type)).toEqual(
+      resumed ? ["stop_superseded"] : [],
+    );
+    expect(api.claimForStop).toHaveBeenCalledTimes(resumed ? 0 : 1);
+    expect(api.createEntry).toHaveBeenCalledTimes(resumed ? 0 : 1);
+  });
+
+  describe("a stop from the idle dialog, sent from the queue", () => {
+    // Started 30 minutes ago, and the user left after 10.
+    const answerIdle = async (answer: "stopAt" | "removeAway") => {
+      act(() => {
+        useTimerStore.setState({ clientId: "client-a" });
+        root.render(
+          createElement(
+            Fragment,
+            null,
+            createElement(TimeTrackingBar),
+            createElement(TimerEnhancements),
+          ),
+        );
+      });
+      h.idleDetectedAt = new Date(startA + 10 * MIN).toISOString();
+      await act(async () => {
+        h.onActive?.();
+        await vi.advanceTimersByTimeAsync(0);
+      });
+      const button = [...container.querySelectorAll("button")].find((b) =>
+        b.textContent?.includes(`enhancements.${answer}`),
+      );
+      expect(button).toBeDefined();
+      await act(async () => {
+        button?.click();
+        await vi.advanceTimersByTimeAsync(0);
+      });
+    };
+    const save = async () => {
+      expect(h.saveModal?.isOpen).toBe(true);
+      await act(async () => {
+        await h.saveModal?.onSave({ usePrepaid: false, isBillable: false });
+      });
+      expect(useOfflineQueueStore.getState().items).toHaveLength(1);
+    };
+    const stopAtIdle = async () => {
+      await answerIdle("stopAt");
+      await save();
+    };
+
+    const replay = async (row: Record<string, unknown>) => {
+      const api = {
+        syncStart: vi.fn(),
+        syncState: vi.fn(),
+        getTimerState: vi.fn(async () => ({
+          ...serverRunning(SESSION_A, startA, 1, "project-a").data,
+          ...row,
+        })),
+        claimForStop: vi.fn(async () => ({ success: true, version: 9 })),
+        confirmStop: vi.fn(async () => ({ success: true })),
+        cancelStop: vi.fn(),
+        createEntry: vi.fn(),
+      };
+      const { events } = await drainQueue(
+        {
+          getItems: () => useOfflineQueueStore.getState().items,
+          setItems: (items) => useOfflineQueueStore.setState({ items }),
+          setInFlight: () => {},
+        },
+        api,
+      );
+      return { events: events.map((e) => e.type), api };
+    };
+
+    const expectTenMinutes = ({
+      events,
+      api,
+    }: Awaited<ReturnType<typeof replay>>) => {
+      expect(events).toEqual([]);
+      expect(api.createEntry).toHaveBeenCalledTimes(1);
+      expect(api.createEntry).toHaveBeenCalledWith(
+        expect.objectContaining({
+          hours: 10 / 60,
+          endTime: new Date(startA + 10 * MIN).toISOString(),
+          isBillable: false,
+          timerSessionId: SESSION_A,
+        }),
+      );
+      expect(api.confirmStop).toHaveBeenCalledTimes(1);
+    };
+
+    const loseClaimReply = () =>
+      h.claim?.mockRejectedValue(new TypeError("Failed to fetch"));
+
+    it("saves 10 minutes when only a heartbeat has moved the row", async () => {
+      online = false;
+      await stopAtIdle();
+      expectTenMinutes(await replay({ version: 2 }));
+    });
+
+    it("saves a stop made after the time away was removed", async () => {
+      online = false;
+      await answerIdle("removeAway");
+      await clickStop();
+      await save();
+      const { events, api } = await replay({ version: 2 });
+      expect(events).toEqual([]);
+      expect(api.createEntry).toHaveBeenCalledWith(
+        expect.objectContaining({ hours: 10 / 60 }),
+      );
+    });
+
+    it("keeps a timer resumed elsewhere before the time away was removed", async () => {
+      online = false;
+      await answerIdle("removeAway");
+      await clickStop();
+      await save();
+      const { events, api } = await replay({
+        version: 4,
+        startTime: new Date(startA + 15 * MIN).toISOString(),
+        baseSeconds: 600,
+      });
+      expect(events).toEqual(["stop_superseded"]);
+      expect(api.claimForStop).not.toHaveBeenCalled();
+      expect(api.createEntry).not.toHaveBeenCalled();
+    });
+
+    it("saves 10 minutes when the lost claim was parked with the whole run", async () => {
+      loseClaimReply();
+      await stopAtIdle();
+      expectTenMinutes(
+        await replay({
+          version: 3,
+          isRunning: false,
+          startTime: null,
+          baseSeconds: 1800,
+          elapsedSeconds: 1800,
+        }),
+      );
+    });
+
+    it("takes over the lost claim while it still holds the row", async () => {
+      loseClaimReply();
+      await stopAtIdle();
+      expectTenMinutes(
+        await replay({ version: 5, intent: "stopping", intentFrom: "web" }),
+      );
+    });
+
+    it.each([
+      // Resumed after the user left, but before they answered the dialog
+      ["while the user was away", () => startA + 15 * MIN, 600],
+      ["after the stop", () => Date.now() + MIN, 1800],
+    ])(
+      "keeps a timer that was resumed elsewhere %s",
+      async (_, start, base) => {
+        online = false;
+        await stopAtIdle();
+        const { events, api } = await replay({
+          version: 4,
+          startTime: new Date(start()).toISOString(),
+          baseSeconds: base,
+        });
+        expect(events).toEqual(["stop_superseded"]);
+        expect(api.claimForStop).not.toHaveBeenCalled();
+        expect(api.createEntry).not.toHaveBeenCalled();
+      },
+    );
   });
 
   describe("claimet får intet svar", () => {

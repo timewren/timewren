@@ -57,6 +57,13 @@ reload" prompt read it.
    The running production version keeps working on the migrated database. A
    migration that fails on real data stops beta, not production: fix it on
    `main`, then take a new backup and repeat this step before you tag.
+
+   Until production is deployed, the hourly `migration-drift` job sees a
+   database ahead of the running image. It only logs that for the first 24
+   hours. After that it posts a calm notice in Discord at most once every 24
+   hours: deploy the release, or check whether an old container is still
+   running. A red alarm means that the database is behind the code or could not
+   be read, and is never expected here.
 4. In a PR (`chore: Release vX.Y.Z`): move the `[Unreleased]` entries of
    `CHANGELOG.md` into `## [X.Y.Z] - YYYY-MM-DD`, run
    `npm version X.Y.Z --no-git-tag-version`, and check with

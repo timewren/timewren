@@ -237,9 +237,12 @@ describe("stop at the time the user went idle", () => {
   it("lets a running timer run on without the time away", async () => {
     await comeBack(13 * HOUR, 13 * HOUR + 30 * MINUTE);
     await click("enhancements.stopAt");
+    // Fraværet er afgjort i idle-dialogen: intet nyt valg, intet endAt
     expect(h.sync?.claimTimerForStop).toHaveBeenCalledWith({
       endTime: at(13 * HOUR),
       runStart: startedAt,
+      endAt: undefined,
+      request: expect.objectContaining({ sessionId: "s1" }),
     });
     expect(h.dialog?.hours).toBe(13);
     expect(h.dialog?.longSession?.endTime.getTime()).toBe(at(13 * HOUR));

@@ -1495,7 +1495,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
           data-testid="dashboard-topbar"
           className="sticky top-0 z-10 border-b border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 shadow-sm"
         >
-          <div className="flex h-14 items-center gap-2 sm:gap-3 md:gap-4 px-2 sm:px-4 md:px-6 lg:px-8">
+          <div className="flex h-14 items-center gap-2 max-[359px]:gap-1 sm:gap-3 md:gap-4 px-2 max-[359px]:px-1 sm:px-4 md:px-6 lg:px-8">
             {/* Mobile menu button */}
             <button
               ref={mobileNavButtonRef}

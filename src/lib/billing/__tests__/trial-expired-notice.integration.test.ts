@@ -34,6 +34,8 @@ const h = vi.hoisted(() => ({
   mailAvailable: true,
   /** Kører midt i køens opslag (før kundetællingen). */
   duringLookup: undefined as (() => Promise<void>) | undefined,
+  /** Kører i mailfunktionens sidste opslag, lige før transporten. */
+  duringSuppressionCheck: undefined as (() => Promise<void>) | undefined,
   /** Kører i Resend-kaldet, før svaret. */
   duringSend: undefined as (() => Promise<void>) | undefined,
 }));
@@ -44,6 +46,20 @@ vi.mock("@/lib/db", () => ({
     {
       get(_t, prop) {
         const real = h.db as Record<string | symbol, unknown>;
+        if (prop === "query") {
+          const query = real.query as {
+            sentEmails: { findFirst: (...args: unknown[]) => unknown };
+          };
+          return {
+            ...query,
+            sentEmails: {
+              findFirst: async (...args: unknown[]) => {
+                await h.duringSuppressionCheck?.();
+                return query.sentEmails.findFirst(...args);
+              },
+            },
+          };
+        }
         const value = real[prop];
         return typeof value === "function" ? value.bind(real) : value;
       },
@@ -192,6 +208,7 @@ describe.skipIf(!TEST_DATABASE_URL)(
       h.resendSilent = 0;
       h.mailAvailable = true;
       h.duringLookup = undefined;
+      h.duringSuppressionCheck = undefined;
       h.duringSend = undefined;
       vi.useRealTimers();
     });
@@ -801,6 +818,65 @@ describe.skipIf(!TEST_DATABASE_URL)(
       expect(h.keys).toEqual([]);
       const skipped = (await logs()).find((l) => l.status === "skipped");
       expect(skipped?.errorMessage).toBe("skipped_already_sent");
+    });
+
+    it("er ikke givet til transporten under mailfunktionens egne opslag, så en død kørsel dér prøves igen", async () => {
+      await seedQueuedFree();
+      const during: string[] = [];
+      h.duringSuppressionCheck = async () => {
+        during.push(...(await logs()).map((l) => l.status));
+      };
+      const atSend: string[] = [];
+      h.duringSend = async () => {
+        atSend.push(...(await logs()).map((l) => l.status));
+      };
+
+      await deliverTrialExpiredNotices();
+
+      expect(during).toEqual(["preparing"]);
+      expect(atSend).toEqual(["sending"]);
+      expect(h.sent).toHaveLength(1);
+    });
+
+    it("sender ikke Gratis-beskeden, når ejeren køber en plan, mens mailen forberedes", async () => {
+      const { sub } = await seedQueuedFree();
+      h.duringSuppressionCheck = async () => {
+        await db
+          .update(subscriptions)
+          .set({ status: "active", planTier: "team" })
+          .where(eq(subscriptions.id, sub.id));
+      };
+
+      const res = await deliverTrialExpiredNotices();
+
+      expect(res).toMatchObject({ sent: 0, skipped: 1 });
+      expect(h.keys).toEqual([]);
+      expect((await logs()).map((l) => [l.status, l.errorMessage])).toEqual([
+        ["skipped", "skipped_not_free"],
+      ]);
+      // Mailen blev ikke sendt, så den står heller ikke som sendt.
+      expect(await db.select().from(sentEmails)).toEqual([]);
+    });
+
+    it("sender ikke til den gamle ejer, når ejerskabet skifter, mens mailen forberedes", async () => {
+      await seedQueuedFree();
+      h.duringSuppressionCheck = async () => {
+        h.duringSuppressionCheck = undefined;
+        await db
+          .update(members)
+          .set({ role: "owner" })
+          .where(eq(members.userId, "u-m1"));
+        await db.delete(members).where(eq(members.userId, "u-owner"));
+      };
+
+      const first = await deliverTrialExpiredNotices();
+
+      expect(first).toMatchObject({ sent: 0, failed: 1 });
+      expect(h.keys).toEqual([]);
+      expect((await logs()).map((l) => l.status)).toEqual(["pending"]);
+
+      await deliverTrialExpiredNotices();
+      expect(h.sent.map((s) => s.to)).toEqual(["u-m1@kunde.example.dk"]);
     });
 
     it("prøver igen, når mailtransporten midlertidigt mangler", async () => {

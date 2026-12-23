@@ -233,7 +233,7 @@ export function ClientSearchCombobox(props: ClientSearchComboboxProps) {
         className="flex w-full items-center justify-between rounded-lg max-sm:min-h-11 border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 px-4 py-2 text-left text-gray-900 dark:text-white focus:border-brand-500 focus:outline-none disabled:opacity-50"
       >
         <span
-          className={hasSelection ? "" : "text-gray-500 dark:text-gray-400"}
+          className={`min-w-0 break-words ${hasSelection ? "" : "text-gray-500 dark:text-gray-400"}`}
         >
           {triggerLabel}
         </span>

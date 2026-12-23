@@ -52,7 +52,9 @@ export const CLEARED_PREPAID_CHOICE = {
  *
  * - en frisk start (brugerens "start ny timer") eller en køet start — men
  *   kun uden opsparet tid: web-appen sender også isFreshStart, når en
- *   pauset timer genoptages, og dér skal valget blive stående
+ *   pauset timer genoptages, og dér skal valget blive stående. Det samme
+ *   gælder en skrivning, der bærer sin sessions id (`keepsSession`): et
+ *   annulleret stop kan genoptage den uden opsparet tid
  * - en fuld nulstilling: stoppet uden tid tilbage
  *
  * Heartbeats, pauser, genoptag og adoption af den kørende timer rører det
@@ -64,6 +66,7 @@ export function writeResetsPrepaidChoice(write: {
   isFreshStart?: boolean;
   isAdoption?: boolean;
   isQueuedStart?: boolean;
+  keepsSession?: boolean;
   elapsedSeconds?: number;
   baseSeconds?: number;
 }): boolean {
@@ -72,6 +75,7 @@ export function writeResetsPrepaidChoice(write: {
     return (
       !!write.isFreshStart &&
       !write.isAdoption &&
+      !write.keepsSession &&
       (write.baseSeconds ?? 0) === 0
     );
   }

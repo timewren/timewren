@@ -443,7 +443,8 @@
     "stripeAlreadyActive": "Du hast bereits ein aktives Abonnement. Nutze „Abonnement verwalten“, um Plan oder Nutzerzahl zu ändern.",
     "stripeNoCustomer": "Es gibt noch kein bezahltes Abonnement. Wähle zuerst einen Plan.",
     "noOrganization": "Dein Konto hat keinen Arbeitsbereich. Lade die Seite neu und versuche es noch einmal.",
-    "organizationChanged": "Die aktive Organisation hat sich geändert, seit du die Seite geöffnet hast. Lade die Seite neu und versuche es erneut."
+    "organizationChanged": "Die aktive Organisation hat sich geändert, seit du die Seite geöffnet hast. Lade die Seite neu und versuche es erneut.",
+    "planInOtherOrganization": "Dein Konto ist bereits mit einem Tarif in einer anderen Organisation verknüpft. Eine andere Person mit Inhaber- oder Adminrolle in dieser Organisation kann den Tarif wählen, oder schreib uns."
   },
   "tags": {
     "nameExists": "Ein Tag mit dem Namen „{name}“ existiert bereits",
@@ -787,6 +788,7 @@
     }
   },
   "timer": {
-    "prepaidOtherClient": "Das Stundenpaket gehört zu einem anderen Kunden als der Timer"
+    "prepaidOtherClient": "Das Stundenpaket gehört zu einem anderen Kunden als der Timer",
+    "stopEndRejected": "Die Endzeit passt nicht zum Timer. Er läuft unverändert weiter, stoppe ihn erneut."
   }
 }

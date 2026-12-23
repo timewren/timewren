@@ -50,7 +50,7 @@ Se [cronjobs uden betaling](cron-uden-betaling.md) for forskelle mellem TimeTrac
 | `/api/cron/idle-warning` | `*/15 * * * *` | Tid | Advarer om timere, der har kørt for længe. |
 | `/api/cron/stability-watch` | `*/15 * * * *` | Drift | Finder stabilitetsfejl, udeblevne cronjobs og en presset database og alarmerer ved tilstandsskift. |
 | `/api/cron/recurring` | `0 * * * *` | Tid | Opretter tidsregistreringer fra gentagelsesskabeloner. |
-| `/api/cron/migration-drift` | `30 * * * *` | Drift | Kontrollerer afvigelser i databasens migrationshistorik. |
+| `/api/cron/migration-drift` | `30 * * * *` | Drift | Kontrollerer afvigelser i databasens migrationshistorik, se [Migrationsafvigelser](#migrationsafvigelser). |
 | `/api/cron/demo-cleanup` | `15 * * * *` | Drift | Sletter demokonti efter 24 timer, kun med `DEMO_MODE=1`. |
 | `/api/cron/timewren-orphan-subs` | `35 * * * *` | Abonnementer | Opsiger TimeWren-abonnementer i Stripe, hvis organisation er slettet (genforsøg efter sletning, checkout betalt efter sletning). Kl. 06:35 UTC sammenlignes Stripes TimeWren-abonnementer også med vores (kun læsning), og forskelle alarmeres. No-op uden Stripe. |
 | `/api/cron/scheduled-rates` | `5 0 * * *` | Tid | Anvender forfaldne satsændringer. |
@@ -95,6 +95,20 @@ En kørsel springes over, mens forrige kørsel af samme job er i gang. Et job, d
 arbejder, melder sig i live hvert minut (`heartbeatAt` i rækkens `metadata` i
 `cron_job_logs`). Er der ingen melding i 5,5 minutter, regnes processen for død,
 og næste kørsel må starte.
+
+### Migrationsafvigelser
+
+`migration-drift` sammenligner antallet af migrationer i det kørende image med
+antallet i databasen. Hver kørsel gemmer tallene i `metadata` i `cron_job_logs`.
+
+- **Databasen er bagud, eller opslaget fejler:** rød alarm i Discord hver time, til det er løst.
+- **Databasen er foran:** normalt mellem beta-migrationen og deployet (se [RELEASING.md](RELEASING.md)). De første 24 timer bliver det kun logget. Derefter kommer der en rolig besked, højst én gang i døgnet.
+
+Alderen regnes fra den første kørsel i `cron_job_logs`, der så databasen foran,
+så den nulstilles ikke af en genstart. `created_at` i
+`drizzle.__drizzle_migrations` kan ikke bruges: den indeholder journalens `when`,
+ikke tidspunktet for migreringen. `aheadSince` og `aheadNoticeSent` i `metadata`
+viser, hvornår perioden begyndte, og om kørslen sendte beskeden.
 
 ### Compliance forecast (#513)
 

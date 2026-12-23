@@ -216,6 +216,25 @@ async function createCheckoutLocked(
     });
   }
 
+  // En bruger har højst én abonnementsrække. Hører den til en anden
+  // organisation, kan webhooken ikke skrive planen på denne, og kortet ville
+  // blive trukket uden at give noget.
+  if (!sub) {
+    const own = await db.query.subscriptions.findFirst({
+      where: eq(subscriptions.userId, userId),
+      columns: { organizationId: true },
+    });
+    if (own?.organizationId && own.organizationId !== orgId) {
+      throw new TRPCError({
+        code: "CONFLICT",
+        message: await tr(
+          "serverErrors",
+          "subscription.planInOtherOrganization",
+        ),
+      });
+    }
+  }
+
   const yearly = opts.interval === "year";
   if (yearly && !isTimewrenYearlyEnabled()) {
     throw new TRPCError({

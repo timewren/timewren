@@ -316,5 +316,16 @@
     "discard": "Discard the time and start the new timer",
     "continued": "The paused timer is running again",
     "discardFailed": "The paused time was not discarded because the server did not confirm it. The time is kept, and the new timer has not started."
+  },
+  "stopAtActivity": {
+    "title": "The timer has been running for {hours} hours",
+    "description": "No activity has been recorded on the timer since {date} at {time}. Do you want to save the time up to then?",
+    "saveToActivity": "Save up to last activity ({time})",
+    "saveAll": "Save the whole time",
+    "hoursToActivity": "{hours} h up to last activity",
+    "hoursAll": "{hours} h for the whole time",
+    "cancel": "Cancel",
+    "rejected": "The timer could not be stopped at the last activity. It keeps running, so try again or save the whole time.",
+    "changed": "Something changed on the timer since the last activity, so it keeps running. Stop it again to see the new choice."
   }
 }

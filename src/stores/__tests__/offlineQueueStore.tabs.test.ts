@@ -40,7 +40,7 @@ describe("offline queue across tabs", () => {
     const a = await openTab();
     const b = await openTab();
     a.tab().enqueue(create("a"));
-    b.tab().setKnownServerVersion(7);
+    b.tab().setKnownServerRow(7, null);
     expect((await openTab()).ids()).toEqual(["a"]);
   });
 

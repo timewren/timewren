@@ -67,6 +67,17 @@ export interface TimerStatePayload {
   keepDetails: boolean;
 }
 
+export interface StopOrigin {
+  startTime: number | null;
+  seconds: number;
+  /**
+   * Rækkens version, som fanen kendte den ved stoppet. Er den uændret, har
+   * ingen genoptaget timeren, uanset om serveren har set fanens egen start
+   * eller pause. Mangler, når rækken er læst lige før køens claim.
+   */
+  version?: number | null;
+}
+
 export type QueueOp =
   | {
       kind: "timer.state";
@@ -111,6 +122,13 @@ export type QueueOp =
        * rækken i 'stopping' på netop versionen efter, og claimet er vores.
        */
       lostClaimVersion?: number;
+      /**
+       * Timeren, som den stod, da brugeren stoppede den, og siden rækken, som
+       * den stod, da køen sendte sit claim: starten (null på pause) og tiden
+       * på den. Har den siden fået mere tid, er sessionen genoptaget, og
+       * stoppet gælder ikke længere. Mangler på elementer fra før.
+       */
+      claimingFrom?: StopOrigin;
       /** Sat når claimet er taget — beviset på, at retten til at gemme er vores. */
       claimedVersion?: number;
       /**
@@ -165,6 +183,16 @@ function withKey(op: QueueOp): QueueOp {
   // Posten bærer altid operationens nøgle, så serveren kan genkende den.
   if (op.kind === "timer.start" || op.kind === "timer.state") return op;
   return { ...op, entry: { ...op.entry, clientEntryId: op.opId } };
+}
+
+/** Stoppets øjebliksbillede, når rækken i mellemtiden har fået `version`. */
+function withOriginVersion(
+  stop: Extract<QueueOp, { kind: "timer.stop" }>,
+  version: number | null,
+): Pick<typeof stop, "claimingFrom"> {
+  return stop.claimingFrom
+    ? { claimingFrom: { ...stop.claimingFrom, version } }
+    : {};
 }
 
 function isSameLocalSession(
@@ -267,6 +295,7 @@ export function enqueueOp(
         ...stop,
         serverStartTime: waiting.serverStartTime ?? stop.serverStartTime,
         knownVersion: waiting.knownVersion ?? stop.knownVersion,
+        ...withOriginVersion(stop, waiting.knownVersion ?? stop.knownVersion),
         // Efter en genindlæsning kender kun pausen det ubesvarede claim
         ...(stop.lostClaimVersion === undefined &&
           waiting.lostClaimVersion !== undefined && {
@@ -497,6 +526,7 @@ export function afterStartApplied(
         ? bindStopToSession(
             {
               ...i,
+              ...withOriginVersion(i, version),
               knownVersion: version,
               serverStartTime: start.payload.startTime,
               serverKnown: true,
@@ -521,6 +551,7 @@ export function afterStateApplied(
     isSameLocalSession(i, applied)
       ? {
           ...i,
+          ...(i.kind === "timer.stop" && withOriginVersion(i, version)),
           knownVersion: version,
           serverStartTime: applied.payload.startTime,
         }

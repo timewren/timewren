@@ -288,5 +288,16 @@
     "resetTitle": "Restablecer cronómetro",
     "resetDescription": "¿Seguro que quieres restablecer el cronómetro? El tiempo no se guardará.",
     "resetConfirm": "Restablecer"
+  },
+  "stopAtActivity": {
+    "title": "El temporizador lleva {hours} horas en marcha",
+    "description": "No se ha registrado actividad en el temporizador desde el {date} a las {time}. ¿Quieres guardar el tiempo hasta entonces?",
+    "saveToActivity": "Guardar hasta la última actividad ({time})",
+    "saveAll": "Guardar todo el tiempo",
+    "hoursToActivity": "{hours} h hasta la última actividad",
+    "hoursAll": "{hours} h con todo el tiempo",
+    "cancel": "Cancelar",
+    "rejected": "No se pudo detener el temporizador en la última actividad. Sigue en marcha, inténtalo de nuevo o guarda todo el tiempo.",
+    "changed": "Algo ha cambiado en el temporizador desde la última actividad, así que sigue en marcha. Detenlo de nuevo para ver la nueva opción."
   }
 }

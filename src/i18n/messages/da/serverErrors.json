@@ -472,7 +472,8 @@
     "stripeAlreadyActive": "Du har allerede et aktivt abonnement. Brug \"Administrér abonnement\" til at skifte plan eller antal brugere.",
     "stripeNoCustomer": "Der er intet betalt abonnement endnu. Vælg en plan først.",
     "noOrganization": "Din konto har intet arbejdsområde. Genindlæs siden, og prøv igen.",
-    "organizationChanged": "Den aktive organisation er skiftet, siden du åbnede siden. Genindlæs siden, og prøv igen."
+    "organizationChanged": "Den aktive organisation er skiftet, siden du åbnede siden. Genindlæs siden, og prøv igen.",
+    "planInOtherOrganization": "Din konto er allerede knyttet til en plan i en anden organisation. En anden ejer eller administrator i denne organisation kan vælge planen, eller skriv til os."
   },
   "tags": {
     "nameExists": "En tag med navnet \"{name}\" findes allerede",
@@ -820,7 +821,8 @@
     }
   },
   "timer": {
-    "prepaidOtherClient": "Klippekortet tilhører en anden kunde end timeren"
+    "prepaidOtherClient": "Klippekortet tilhører en anden kunde end timeren",
+    "stopEndRejected": "Sluttidspunktet passer ikke med timeren. Den kører videre uændret, så stop den igen."
   },
   "demo": {
     "notAvailable": "Det er ikke muligt i demoen."

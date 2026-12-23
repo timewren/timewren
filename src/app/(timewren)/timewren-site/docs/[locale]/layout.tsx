@@ -1,9 +1,9 @@
 import { MarketingAnalytics } from "@/components/marketing/MarketingAnalytics";
 import "./docs.css";
 import { DocsLayout } from "fumadocs-ui/layouts/docs";
-import { RootProvider } from "fumadocs-ui/provider/next";
 import { Bricolage_Grotesque } from "next/font/google";
 import { notFound } from "next/navigation";
+import { DocsProvider } from "@/components/timewren-docs/DocsProvider";
 import { JsonLd } from "@/components/timewren-site/JsonLd";
 import {
   DOCS_LOCALES,
@@ -78,7 +78,7 @@ export default async function TimewrenDocsLayout({
     >
       <body className="flex min-h-screen flex-col">
         <JsonLd data={organizationJsonLd()} />
-        <RootProvider
+        <DocsProvider
           search={{ options: { api: DOCS_SEARCH_PATH } }}
           i18n={{
             locale,
@@ -104,7 +104,7 @@ export default async function TimewrenDocsLayout({
           >
             {children}
           </DocsLayout>
-        </RootProvider>
+        </DocsProvider>
         <MarketingAnalytics timewren docsSearchPath={DOCS_SEARCH_PATH} />
       </body>
     </html>

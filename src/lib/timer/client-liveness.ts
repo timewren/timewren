@@ -2,6 +2,7 @@ import { type SQL, sql } from "drizzle-orm";
 import { EXPECTED_INTERVAL_MINUTES } from "@/lib/cron/expected-schedule";
 import type { db as dbType } from "@/lib/db";
 import { toUtcSql } from "@/lib/time/db-timestamp";
+import type { TimerEventSource } from "./events";
 
 /**
  * Livstegn fra klienter, der læser timeren uden at skrive den, til serverens
@@ -20,6 +21,11 @@ import { toUtcSql } from "@/lib/time/db-timestamp";
  * Kun en kørende række stemples, og højst én gang pr. CLIENT_SEEN_STAMP_MS
  * (prædikatet i WHERE), så pollingen ikke skriver hvert minut. Version og
  * last_synced_* røres ikke: et livstegn er ingen ændring af timeren.
+ *
+ * Læser mobilappen en kørende timer, overtager den visningen (notifikation
+ * med stopknap) uden at skrive og bliver tavs, når telefonen låses. Læsningen
+ * sætter derfor også `mobile_run_start`, så perioden får mobilfristen. Den
+ * sættes uden om 5-minutters-loftet, men kun én gang pr. periode.
  */
 
 export const CLIENT_SEEN_STAMP_MS = 5 * 60_000;
@@ -47,7 +53,7 @@ export function runawayWatchReady(uptimeMs = process.uptime() * 1000): boolean {
   );
 }
 
-/** Mindste tavshed før en kørsel, mobilappen har startet, pauses */
+/** Mindste tavshed før en kørsel, mobilappen har startet eller læst, pauses */
 export const MOBILE_MIN_SILENCE_MINUTES = 16 * 60;
 const STAMP_SLACK_SECONDS = Math.ceil(CLIENT_SEEN_STAMP_MS / 1000);
 
@@ -62,7 +68,7 @@ function aliveUntilSql(t: SQL): SQL {
     ${t}.client_seen_at + make_interval(secs => ${STAMP_SLACK_SECONDS}::int))`;
 }
 
-/** Mobilappen har startet, genoptaget eller ændret netop den kørende periode */
+/** Mobilappen har startet, genoptaget, ændret eller læst netop den kørende periode */
 function mobileRunSql(t: SQL): SQL {
   // Loggen dækker perioder startet før mobile_run_start blev indført.
   return sql`(${t}.mobile_run_start IS NOT DISTINCT FROM ${t}.start_time OR EXISTS (SELECT 1 FROM timer_events e
@@ -153,13 +159,19 @@ export async function stampClientLiveness(
   db: Db,
   userId: string,
   now: Date = new Date(),
+  source?: TimerEventSource,
 ): Promise<void> {
   const nowSql = sql`${toUtcSql(now)}::timestamp`;
   const staleBefore = sql`${toUtcSql(new Date(now.getTime() - CLIENT_SEEN_STAMP_MS))}::timestamp`;
+  const isMobile = source === "mobile";
+  const markRun = isMobile ? sql`, mobile_run_start = start_time` : sql``;
+  const unmarkedRun = isMobile
+    ? sql` OR mobile_run_start IS DISTINCT FROM start_time`
+    : sql``;
   await db.execute(
-    sql`UPDATE timer_states SET client_seen_at = ${nowSql}
+    sql`UPDATE timer_states SET client_seen_at = ${nowSql}${markRun}
       WHERE user_id = ${userId}
         AND is_running = true
-        AND (client_seen_at IS NULL OR client_seen_at < ${staleBefore})`,
+        AND (client_seen_at IS NULL OR client_seen_at < ${staleBefore}${unmarkedRun})`,
   );
 }

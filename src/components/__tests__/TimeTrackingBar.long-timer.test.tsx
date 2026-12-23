@@ -6,6 +6,7 @@ import {
   createServerConfirmation,
   type ServerConfirmation,
 } from "@/lib/timer/server-confirmation";
+import { stopRequestOf } from "@/lib/timer/stop-at-last-activity";
 import { useTimerStore } from "@/stores/timerStore";
 import type { SaveTimeEntryModalProps } from "../timer/SaveTimeEntryModal";
 
@@ -43,6 +44,17 @@ vi.mock("next-intl", () => ({
     values ? `${key}:${JSON.stringify(values)}` : key,
 }));
 vi.mock("@/components/ui", () => ({ ConfirmDialog: () => null }));
+// Opslaget før et langt stop har sin egen test (TimerWidget.stopAtActivity);
+// her er svaret altid "hele tiden".
+vi.mock("../timer/StopAtLastActivityDialog", () => ({
+  useStopEndChoice: () => ({
+    ask: async () => ({
+      kind: "full",
+      request: stopRequestOf(useTimerStore.getState()),
+    }),
+    dialog: null,
+  }),
+}));
 vi.mock("@/components/timer", () => {
   const none = () => null;
   return {

@@ -47,7 +47,8 @@
     "defaultDescription": "Time tracking",
     "pausedSaved": "You have a paused timer with time that has not been saved. The new timer was therefore ended: the time {from}–{to} is saved as a time entry, and the pause is kept.",
     "pausedStopSaved": "You have a paused timer with time that has not been saved. It is kept, and your offline time is saved as a separate time entry.",
-    "stateSuperseded": "The timer was changed on another device while you were offline, so your pause was not sent. Check the time before you save."
+    "stateSuperseded": "The timer was changed on another device while you were offline, so your pause was not sent. Check the time before you save.",
+    "stopSuperseded": "The timer was resumed before your stop came through, so the stop was not saved. The time is still on the timer."
   },
   "unknownError": "Unknown error",
   "hooks": {

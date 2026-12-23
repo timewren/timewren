@@ -472,7 +472,8 @@
     "stripeAlreadyActive": "You already have an active subscription. Use 'Manage subscription' to change plan or users.",
     "stripeNoCustomer": "No subscription with payment found. Choose a plan first.",
     "noOrganization": "Your account has no workspace. Reload the page and try again.",
-    "organizationChanged": "The active organization has changed since you opened this page. Reload the page and try again."
+    "organizationChanged": "The active organization has changed since you opened this page. Reload the page and try again.",
+    "planInOtherOrganization": "Your account is already linked to a plan in another organization. Another owner or admin of this organization can choose the plan, or contact us."
   },
   "tags": {
     "nameExists": "A tag named \"{name}\" already exists",
@@ -820,7 +821,8 @@
     }
   },
   "timer": {
-    "prepaidOtherClient": "The prepaid package belongs to a different client than the timer"
+    "prepaidOtherClient": "The prepaid package belongs to a different client than the timer",
+    "stopEndRejected": "The end time does not match the timer. It keeps running unchanged, so stop it again."
   },
   "demo": {
     "notAvailable": "This isn't available in the demo."

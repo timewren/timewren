@@ -548,6 +548,34 @@ describe.skipIf(!TEST_DATABASE_URL)(
       expect((await read("stamp-paused")).seen).toBeNull();
     });
 
+    it("en webtimer, appen har læst, får mobilfristen — også lige efter et andet læsestempel, men kun for den periode", async () => {
+      await seed("takeover", { lastSyncedAt: at(2 * MIN) });
+      // Extensionen har lige stemplet; appens læsning skal alligevel tælle
+      await stampClientLiveness(db, "takeover", at(3 * MIN));
+      await stampClientLiveness(db, "takeover", at(4 * MIN), "mobile");
+      expect(await pause(at(3 * HOUR))).toEqual([]);
+      expect(await pause(at(16 * HOUR))).toEqual([]);
+      const paused = await pause(at(17 * HOUR));
+      expect(paused.map((p) => p.userId)).toEqual(["takeover"]);
+      // Pausen sættes stadig ved sidste livstegn
+      expect(paused[0].pausedSeconds).toBe(4 * 60);
+
+      // En ny webperiode arver ikke fristen
+      await admin.unsafe(
+        `UPDATE ${schema}.timer_states SET is_running = true,
+           start_time = $1::text::timestamp, last_synced_at = $1::text::timestamp
+         WHERE user_id = 'takeover'`,
+        [utc(at(18 * HOUR))],
+      );
+      expect(await pause(at(21 * HOUR))).toHaveLength(1);
+    });
+
+    it("en læsning fra web eller extension giver ingen mobilfrist", async () => {
+      await seed("reader-web", { lastSyncedAt: at(2 * MIN) });
+      await stampClientLiveness(db, "reader-web", at(4 * MIN), "web");
+      expect(await pause(at(3 * HOUR))).toHaveLength(1);
+    });
+
     it("et læsestempel tæller med stempel-intervallet: en læser pauses aldrig før grænsen efter sin sidste læsning", async () => {
       // Stemplet 0:30; læseren kan have læst indtil 0:35 uden nyt stempel
       await seed("stamp-slack", { lastSyncedAt: at(2 * MIN), from: "desktop" });

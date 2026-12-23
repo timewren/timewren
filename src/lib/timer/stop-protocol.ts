@@ -111,6 +111,48 @@ function clearedRowSet(now: Date, source: Source) {
 }
 
 /**
+ * Et eksplicit sluttidspunkt på et stop ("Gem til sidste aktivitet", web)
+ * blev afvist: kun en kørende timer, tidligst ved seneste genoptagelse
+ * (sessionens sidste pausegrænse, som også er efter starten) og aldrig i
+ * fremtiden. Claimet rulles tilbage — timeren kører videre uændret.
+ */
+export class StopEndRejectedError extends Error {
+  constructor(readonly reason: "not_running" | "before_start" | "in_future") {
+    super(`Stop end time rejected: ${reason}`);
+    this.name = "StopEndRejectedError";
+  }
+}
+
+/** Afgør et eksplicit sluttidspunkt mod rækken. Ren funktion. */
+export function validateStopEnd(
+  row: {
+    isRunning: boolean | null;
+    startTime: Date | null;
+    baseSeconds: number | null;
+  },
+  endAtMs: number,
+  now: Date,
+): { endAt: Date; elapsedSeconds: number } {
+  if (!row.isRunning || !row.startTime) {
+    throw new StopEndRejectedError("not_running");
+  }
+  // startTime er det løbende segments start (seneste genoptagelse); tiden
+  // før den står i baseSeconds
+  if (endAtMs < row.startTime.getTime()) {
+    throw new StopEndRejectedError("before_start");
+  }
+  if (endAtMs > now.getTime()) {
+    throw new StopEndRejectedError("in_future");
+  }
+  return {
+    endAt: new Date(endAtMs),
+    elapsedSeconds:
+      (row.baseSeconds ?? 0) +
+      Math.floor((endAtMs - row.startTime.getTime()) / 1000),
+  };
+}
+
+/**
  * When the paused session was paused, from the event log; the timer row does
  * not hold it. Null if unknown: an event from before the time was logged, or
  * a log entry that is gone. Time cut from the timer since then (idle time) is
@@ -153,7 +195,16 @@ async function sessionPausedAt(
 
 export async function claimStop(
   db: Db,
-  input: Common & { expectedVersion: number; expectedStartTime?: number },
+  input: Common & {
+    expectedVersion: number;
+    expectedStartTime?: number;
+    /**
+     * Valgfrit (web): sessionen slutter her i stedet for nu. Valideres i
+     * claimets transaktion (validateStopEnd); svaret bærer den tid, posten
+     * skal gemmes med. Udeladt = som før (desktop, mobil, extension).
+     */
+    endAt?: number;
+  },
 ) {
   const { userId, orgId, source } = input;
   const now = new Date();
@@ -204,6 +255,11 @@ export async function claimStop(
         // Klippekort-valget der gælder for dette stop (#422)
         ...prepaidChoiceReturning,
       });
+    // Afvises sluttidspunktet, rulles claimet tilbage (kaster i transaktionen)
+    const stopEnd =
+      row && input.endAt !== undefined
+        ? validateStopEnd(row, input.endAt, now)
+        : null;
     if (row?.currentSessionId) {
       await recordSession(tx, {
         userId,
@@ -219,7 +275,7 @@ export async function claimStop(
         clientHint: origin.clientHint,
       });
     }
-    return row;
+    return row ? { ...row, stopEnd } : row;
   });
 
   if (!claimed) {
@@ -274,7 +330,10 @@ export async function claimStop(
     versionAfter: claimed.version,
     projectId: claimed.projectId,
     clientId: claimed.clientId,
-    detail: { sessionId: sessionId ?? undefined },
+    detail: {
+      sessionId: sessionId ?? undefined,
+      endAt: claimed.stopEnd?.endAt.toISOString(),
+    },
   });
 
   const pausedSeconds = claimed.isRunning
@@ -317,6 +376,15 @@ export async function claimStop(
       // Time on the paused timer; null if it ran
       pausedSeconds,
     },
+    // Kun når et sluttidspunkt blev sendt: posten gemmes med denne tid
+    ...(claimed.stopEnd
+      ? {
+          stopEnd: {
+            endAt: claimed.stopEnd.endAt.toISOString(),
+            elapsedSeconds: claimed.stopEnd.elapsedSeconds,
+          },
+        }
+      : {}),
   };
 }
 

@@ -113,6 +113,10 @@ function reportEvents(events: DrainEvent[]) {
       toast.info(sharedT("sharedLabels", "offlineSync.stateSuperseded"), {
         duration: 10_000,
       });
+    } else if (event.type === "stop_superseded") {
+      toast.warning(sharedT("sharedLabels", "offlineSync.stopSuperseded"), {
+        duration: 12_000,
+      });
     } else if (event.type === "stopped_elsewhere") {
       toast.info(sharedT("sharedLabels", "offlineSync.stoppedElsewhere"), {
         duration: 10_000,

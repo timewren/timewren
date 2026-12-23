@@ -47,7 +47,8 @@
     "defaultDescription": "Tidsregistrering",
     "pausedSaved": "Du har en timer på pause med tid, som ikke er gemt. Derfor kører den nye timer ikke videre: tiden {from}–{to} gemmes som en tidspost, og pausen er bevaret.",
     "pausedStopSaved": "Du har en timer på pause med tid, som ikke er gemt. Den er bevaret, og din offline-tid gemmes som en selvstændig tidspost.",
-    "stateSuperseded": "Timeren blev ændret på en anden enhed, mens du var offline. Din pause blev derfor ikke sendt. Tjek tiden, før du gemmer."
+    "stateSuperseded": "Timeren blev ændret på en anden enhed, mens du var offline. Din pause blev derfor ikke sendt. Tjek tiden, før du gemmer.",
+    "stopSuperseded": "Timeren blev genoptaget, før dit stop nåede frem. Stoppet blev derfor ikke gemt, og tiden står stadig på timeren."
   },
   "unknownError": "Ukendt fejl",
   "hooks": {

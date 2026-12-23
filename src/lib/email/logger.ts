@@ -262,6 +262,11 @@ export async function withEmailLogging<T>(
   context: EmailLogContext,
   sendFn: () => Promise<T>,
   tracking?: TrackingContext,
+  /**
+   * Sidste tjek efter alle opslag, umiddelbart før afsendelsen. Giver den
+   * false, sendes mailen ikke, og den gemmes ikke som sendt.
+   */
+  beforeSend?: () => Promise<boolean>,
 ): Promise<T> {
   const startTime = Date.now();
 
@@ -283,6 +288,11 @@ export async function withEmailLogging<T>(
       logEmailSkipped(context, "recipient_suppressed_bounce_or_complaint");
       return { data: null, error: null, skipped: true } as unknown as T;
     }
+  }
+
+  if (beforeSend && !(await beforeSend())) {
+    logEmailSkipped(context, "stopped_before_send");
+    return { data: null, error: null, skipped: true } as unknown as T;
   }
 
   logEmailSending(context);

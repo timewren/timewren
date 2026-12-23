@@ -10,10 +10,18 @@
 // a broken Next-Router-State-Tree header on any request. Both are client
 // errors, so they get a 400 and never reach error tracking.
 //
-// Starting to use server actions means removing the Next-Action rule.
+// A URL-encoded form POST to a page is the same: Next takes it for a possible
+// server action, and with "RSC: 1" it fails with "Expected RSC response, got
+// text/html" (#1441). Next hides the RSC header from middleware, so the rule
+// covers every such POST. Our own forms post to /api, where the middleware
+// only runs for requests that also have an RSC header (see its matcher).
+// Multipart is let through: the PWA share target posts it to a page.
+//
+// Starting to use server actions means removing the two POST rules.
 
 const ROUTER_STATE_HEADER = "next-router-state-tree";
 const ACTION_HEADER = "next-action";
+const FORM_CONTENT_TYPE = "application/x-www-form-urlencoded";
 // Next's own limit (parse-and-validate-flight-router-state.js).
 const MAX_ROUTER_STATE_LENGTH = 20 * 2000;
 const MAX_DEPTH = 64;
@@ -105,14 +113,18 @@ export function isMalformedRouterStateHeader(value: string): boolean {
 
 /**
  * Why the request must be rejected with 400, or null when it is fine.
- * Only looks at the method and two Next headers, never at the body.
+ * Only looks at the method and three headers, never at the body.
  */
 export function unsupportedNextRequest(req: {
   method: string;
   headers: Headers;
-}): "server-action" | "router-state" | null {
+}): "server-action" | "form-post" | "router-state" | null {
   if (req.method === "POST" && req.headers.has(ACTION_HEADER)) {
     return "server-action";
+  }
+  const contentType = req.headers.get("content-type")?.toLowerCase();
+  if (req.method === "POST" && contentType?.startsWith(FORM_CONTENT_TYPE)) {
+    return "form-post";
   }
   const routerState = req.headers.get(ROUTER_STATE_HEADER);
   if (routerState !== null && isMalformedRouterStateHeader(routerState)) {

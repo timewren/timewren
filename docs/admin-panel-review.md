@@ -209,7 +209,7 @@ Effort: S < half a day, M 1-2 days, L more.
 | Duplicate standalone pages for tabs | `/admin/security`, `gdpr`, `activity`, `scenarios`, `onboarding-funnel` | one place per view; redirects keep links | S | Done |
 | Unused procedures | `getWebhookDelivery`, `getFoundingTierStatus`, `bulkDeleteUsers`, `getCalendarHealth` | less surface (an unused bulk delete) | S | Done |
 | Unused components | `SystemStatusCard`, `BetaSignupForm` | dead code | S | Done |
-| Table `email_delivery_logs` | schema, `src/lib/billing/trial-expired-*.ts` | keep: since #1290 it is the queue for the trial-ended email, so it is not dead (#1364) | S | Kept |
+| Table `email_delivery_logs` | schema, `src/lib/billing/trial-expired-*.ts` | keep: since #1290 it is the queue for the trial-ended email, and since #1291 the once-per-trial claim for the TimeWren trial charge notice (`trial-ending-notice.ts`), so it is not dead (#1364) | S | Kept |
 | Duplicate cron/mail procedures | `monitoring.ts`, `webhooks.ts` | one source per number | M | Done |
 | Second `logAdminAction` in `emailForwarding.ts` | `src/lib/trpc/routers/emailForwarding.ts` | one audit path (throttling, actions list) | S | Done |
 

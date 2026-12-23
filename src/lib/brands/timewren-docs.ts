@@ -54,6 +54,19 @@ export function docsMarkdownPath(
 }
 
 /**
+ * Den offentlige sti til en intern docs-sti: "/timewren-site/docs/da/x" →
+ * "/da/docs/x". Andre stier (også offentlige) returneres uændret.
+ */
+export function publicDocsPath(pathname: string): string {
+  if (!pathname.startsWith(`${DOCS_INTERNAL}/`)) return pathname;
+  const [locale, ...slugs] = pathname
+    .slice(DOCS_INTERNAL.length + 1)
+    .split("/")
+    .filter(Boolean);
+  return locale && isDocsLocale(locale) ? docsPath(slugs, locale) : pathname;
+}
+
+/**
  * Foretrækker klienten Markdown? Kun når Accept nævner text/markdown med
  * højere (eller samme) vægt end text/html, så browsere altid får HTML.
  */

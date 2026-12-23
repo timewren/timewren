@@ -65,8 +65,14 @@ import {
   timerSyncSessionMode,
   unsavedPauseSql,
 } from "@/lib/timer/sessions";
-import { cancelStop, claimStop, confirmStop } from "@/lib/timer/stop-protocol";
+import {
+  cancelStop,
+  claimStop,
+  confirmStop,
+  StopEndRejectedError,
+} from "@/lib/timer/stop-protocol";
 import { observeTimerRead } from "@/lib/timer/sync-latency";
+import { appCodeError } from "../app-code";
 import { protectedProcedure, router } from "../trpc";
 
 // Timer states are per-user (personal timer), but project/client lookups use orgId
@@ -216,7 +222,10 @@ export const timerSyncRouter = router({
     // Livstegn til serverens auto-pause: mobilappen læser her hvert 30. s i
     // forgrunden uden at skrive (client-liveness.ts). Fejl må aldrig vælte
     // læsningen.
-    void stampClientLiveness(ctx.db, userId).catch(() => {});
+    const { source } = timerEventOrigin(ctx.headers, "web");
+    void stampClientLiveness(ctx.db, userId, new Date(), source).catch(
+      () => {},
+    );
 
     const timerState = await ctx.db.query.timerStates.findFirst({
       where: eq(timerStates.userId, userId),
@@ -325,23 +334,43 @@ export const timerSyncRouter = router({
         sessionId: z.string().uuid().optional(),
         // Ukendt id (tabt svar på starten): sessionen startnøglen oprettede
         sessionOpId: z.string().uuid().optional(),
+        // "Gem til sidste aktivitet" (web): sessionen slutter her (ms) i
+        // stedet for nu. Tidligst ved seneste genoptagelse og aldrig i
+        // fremtiden — ellers BAD_REQUEST, og claimet rulles tilbage. Svaret
+        // bærer `stopEnd` med tiden, posten gemmes med. Udeladt = som før.
+        endAt: z.number().int().positive().optional(),
       }),
     )
-    .mutation(async ({ ctx, input }) =>
-      claimStop(ctx.db, {
-        userId: ctx.session.user.id,
-        orgId: ctx.orgId,
-        headers: ctx.headers,
-        source: input.source,
-        expectedVersion: input.expectedVersion,
-        expectedStartTime: input.expectedStartTime,
-        sessionId: await resolveClientSessionId(
-          ctx.db,
-          ctx.session.user.id,
-          input,
-        ),
-      }),
-    ),
+    .mutation(async ({ ctx, input }) => {
+      try {
+        return await claimStop(ctx.db, {
+          userId: ctx.session.user.id,
+          orgId: ctx.orgId,
+          headers: ctx.headers,
+          source: input.source,
+          expectedVersion: input.expectedVersion,
+          expectedStartTime: input.expectedStartTime,
+          endAt: input.endAt,
+          sessionId: await resolveClientSessionId(
+            ctx.db,
+            ctx.session.user.id,
+            input,
+          ),
+        });
+      } catch (err) {
+        if (
+          err instanceof StopEndRejectedError ||
+          (err instanceof Error && err.name === "StopEndRejectedError")
+        ) {
+          throw appCodeError(
+            "BAD_REQUEST",
+            "STOP_END_REJECTED",
+            await tr("serverErrors", "timer.stopEndRejected"),
+          );
+        }
+        throw err;
+      }
+    }),
 
   // Confirm stop - called after successfully saving time entry
   confirmStop: protectedProcedure
@@ -874,7 +903,11 @@ export const timerSyncRouter = router({
       // Klippekort-valget (#422) hører til sessionen: en ny session (frisk
       // eller køet start) og en fuld nulstilling starter forfra på automatisk.
       // Heartbeats, pauser og adoption rører det ikke.
-      const sessionData = writeResetsPrepaidChoice({ ...input, isQueuedStart })
+      const sessionData = writeResetsPrepaidChoice({
+        ...input,
+        isQueuedStart,
+        keepsSession: sessionMode === "keep",
+      })
         ? { ...timerData, ...CLEARED_PREPAID_CHOICE }
         : timerData;
       // En køet start kan afløse et forladt stop (P2-1): stop-intentet dør

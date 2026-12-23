@@ -15,6 +15,8 @@ export interface ClaimSnapshot {
   description: string;
   /** Sessionens rigtige start (ISO) */
   startedAt: string;
+  /** Stoppet slutter ved sidste aktivitet: tiden posten gemmes med */
+  stopEnd?: { endAt: string; elapsedSeconds: number };
   /** When the timer was paused (ISO); null if it ran or it is unknown */
   pausedAt: string | null;
 }

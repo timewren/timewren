@@ -11,9 +11,11 @@ import {
   type QueueOp,
   resetForRetry,
   retryNow,
+  type StopOrigin,
   type TimerStartPayload,
   type TimerStatePayload,
 } from "@/lib/offline/queue";
+import { useTimerStore } from "./timerStore";
 
 /**
  * Persistent offline-kø (#703) i localStorage, så køen overlever reload og
@@ -27,6 +29,12 @@ interface OfflineQueueState {
   ownerUserId: string | null;
   /** Timer-rækkens version, som web sidst så den (bruges af offline-stop). */
   knownServerVersion: number | null;
+  /**
+   * Starten på rækkens kørende periode, som web sidst så eller skrev den; null
+   * når den ikke kørte. Fanen kan have flyttet sin egen start siden (fravær
+   * fjernet i idle-dialogen), uden at serveren har fået det.
+   */
+  knownServerStart: number | null;
   /**
    * Sessionsstart (sessionStartTime) for den session, serveren senest har
    * bekræftet. En session serveren kender, får aldrig en køet start — og et
@@ -58,7 +66,8 @@ interface OfflineQueueState {
   discardFailed: () => void;
   adoptOwner: (userId: string) => void;
   setCurrentOrg: (orgId: string | null) => void;
-  setKnownServerVersion: (version: number) => void;
+  /** Rækken, som serveren netop viste eller tog imod den. */
+  setKnownServerRow: (version: number, runStart: number | null) => void;
   setEstablishedSession: (sessionStart: number | null) => void;
   setOnline: (online: boolean) => void;
   setSyncing: (syncing: boolean) => void;
@@ -92,6 +101,7 @@ export const useOfflineQueueStore = create<OfflineQueueState>()(
       items: [],
       ownerUserId: null,
       knownServerVersion: null,
+      knownServerStart: null,
       establishedSessionStart: null,
       currentOrgId: null,
       isOnline: initialOnline(),
@@ -150,8 +160,8 @@ export const useOfflineQueueStore = create<OfflineQueueState>()(
         );
       },
       setCurrentOrg: (currentOrgId) => set({ currentOrgId }),
-      setKnownServerVersion: (knownServerVersion) =>
-        set({ knownServerVersion }),
+      setKnownServerRow: (knownServerVersion, knownServerStart) =>
+        set({ knownServerVersion, knownServerStart }),
       setEstablishedSession: (establishedSessionStart) =>
         set({ establishedSessionStart }),
       setOnline: (isOnline) => set({ isOnline }),
@@ -164,6 +174,7 @@ export const useOfflineQueueStore = create<OfflineQueueState>()(
       partialize: (s) => ({
         ownerUserId: s.ownerUserId,
         knownServerVersion: s.knownServerVersion,
+        knownServerStart: s.knownServerStart,
         establishedSessionStart: s.establishedSessionStart,
         currentOrgId: s.currentOrgId,
       }),
@@ -324,6 +335,31 @@ function removeOfflineStart(opId: string): Promise<void> | undefined {
   });
 }
 
+/** Øjebliksbilledet og den start, serveren kendte, da det blev taget. */
+export interface CapturedStopOrigin extends StopOrigin {
+  serverStartTime: number | null;
+}
+
+/**
+ * Timeren, som den står nu. Tages, når brugeren stopper, før pausen og før
+ * gem-dialogen: imens kan fanen nå at se, at en anden enhed har genoptaget den.
+ */
+export function captureStopOrigin(): CapturedStopOrigin {
+  const { isRunning, startTime, baseTime, elapsedTime } =
+    useTimerStore.getState();
+  const { knownServerVersion, knownServerStart } =
+    useOfflineQueueStore.getState();
+  const running = isRunning && startTime !== null;
+  return {
+    startTime: running ? startTime : null,
+    seconds: running
+      ? baseTime + Math.max(0, (Date.now() - startTime) / 1000)
+      : elapsedTime,
+    version: knownServerVersion,
+    serverStartTime: knownServerStart,
+  };
+}
+
 /**
  * Timerstop uden net: posten gemmes, når nettet er tilbage. Kender serveren
  * sessionen, claimes dens række først (samme koreografi som online); ellers
@@ -336,14 +372,18 @@ export function enqueueOfflineStop(args: {
   sessionId: string | null;
   /** Et online-claim med denne version fik intet svar og kan være landet. */
   lostClaimVersion?: number;
+  /** Timeren ved stoppet: er den genoptaget siden, gælder stoppet ikke. */
+  origin: CapturedStopOrigin;
   entry: CreateEntryInput;
 }): void {
+  const { serverStartTime, ...claimingFrom } = args.origin;
   const s = useOfflineQueueStore.getState();
   s.enqueue({
     kind: "timer.stop",
     opId: newOpId(),
     sessionStartTime: args.sessionStartTime,
-    serverStartTime: args.startTime,
+    // Fanens egen start kan være flyttet, uden at serveren har fået det.
+    serverStartTime: serverStartTime ?? args.startTime,
     sessionId: args.sessionId,
     knownVersion: s.knownServerVersion,
     // Et server-udstedt id betyder, at serveren kender sessionen, også når
@@ -356,6 +396,7 @@ export function enqueueOfflineStop(args: {
     ...(args.lostClaimVersion !== undefined
       ? { claiming: true, lostClaimVersion: args.lostClaimVersion }
       : {}),
+    claimingFrom,
     entry: args.entry,
   });
 }

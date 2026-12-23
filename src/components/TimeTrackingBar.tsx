@@ -42,7 +42,9 @@ import {
   longTimerKey,
 } from "@/lib/timer/long-timer-reminder";
 import { timerSaveKeys } from "@/lib/timer/save-key";
+import { elapsedUntil, stopRequestOf } from "@/lib/timer/stop-at-last-activity";
 import {
+  type ClaimSnapshot,
   isStillStopTarget,
   lostClaimVersionFor,
   type StopTarget,
@@ -52,6 +54,8 @@ import { VT_POP } from "@/lib/view-transitions";
 import { trpc } from "@/providers/trpc-provider";
 import { useActivityPreferencesStore } from "@/stores/activityPreferencesStore";
 import {
+  type CapturedStopOrigin,
+  captureStopOrigin,
   enqueueOfflineStop,
   shouldQueueTimerWrites,
 } from "@/stores/offlineQueueStore";
@@ -77,6 +81,10 @@ import {
 } from "./timer";
 import type { RecentEntrySelection } from "./timer/DescriptionAutocomplete";
 import { PausedStartDialog } from "./timer/PausedStartDialog";
+import {
+  type StopEndChoice,
+  useStopEndChoice,
+} from "./timer/StopAtLastActivityDialog";
 
 // Timer milestone thresholds (in seconds)
 const MILESTONES = [
@@ -92,18 +100,20 @@ const MILESTONES = [
  * Skal stoppet gå gennem offline-køen (#703)? Så fanges sessionens tider nu,
  * FØR pause (pause nulstiller startTime) — ellers null og normalt claim.
  */
-function offlineStopMeta(): {
+function offlineStopMeta(idleOrigin?: CapturedStopOrigin): {
   sessionStartTime: number | null;
   startTime: number | null;
   lostClaimVersion?: number;
+  origin: CapturedStopOrigin;
 } | null {
   if (!shouldQueueTimerWrites()) return null;
   const { sessionId, sessionStartTime, startTime } = useTimerStore.getState();
   return {
     sessionStartTime,
-    startTime,
+    startTime: idleOrigin?.startTime ?? startTime,
     // Et tidligere claim uden svar kan stadig være landet.
     lostClaimVersion: lostClaimVersionFor(sessionId),
+    origin: idleOrigin ?? captureStopOrigin(),
   };
 }
 
@@ -112,6 +122,8 @@ interface StopShortcutDetail {
   endTime?: number;
   /** When the current run started, before the idle dialog cut the time */
   runStart?: number | null;
+  /** The timer before the idle dialog cut the time */
+  origin?: CapturedStopOrigin;
   /** Picked in the timer widget, but not yet on the timer */
   clientId?: string;
 }
@@ -148,9 +160,15 @@ function stoppedSession(
  * åben, mens afstemningen adopterer en anden session; posten, confirm og
  * offline-køen skal stadig bære den stoppede sessions id.
  */
-function currentStopTarget(stopId: string | null): StopSnapshot {
+function currentStopTarget(
+  stopId: string | null,
+  endOffered: boolean,
+): StopSnapshot {
   const {
     isRunning,
+    startTime,
+    baseTime,
+    elapsedTime,
     sessionId,
     timerKey,
     projectId,
@@ -163,6 +181,7 @@ function currentStopTarget(stopId: string | null): StopSnapshot {
   } = useTimerStore.getState();
   return {
     wasRunning: isRunning,
+    offeredRun: endOffered ? { startTime, baseTime, elapsedTime } : null,
     sessionId,
     timerKey,
     stopId,
@@ -183,6 +202,15 @@ function currentStopTarget(stopId: string | null): StopSnapshot {
 type StopSnapshot = StopTarget & {
   /** False if the timer was already paused before the stop */
   wasRunning: boolean;
+  /**
+   * The run before the stop, when the user was asked where the entry ends
+   * ("Gem til sidste aktivitet"). Null if there was no question.
+   */
+  offeredRun: {
+    startTime: number | null;
+    baseTime: number;
+    elapsedTime: number;
+  } | null;
   projectId: string | null;
   clientId: string | null;
   taskId: string | null;
@@ -201,10 +229,30 @@ function stopTargetMoved(target: StopTarget | null): boolean {
 /**
  * The save dialog was closed without saving: the timer goes back to what it
  * was before the stop. A paused timer stays paused, so its end stays known.
+ *
+ * After the last-activity question the run also keeps its start: a new start
+ * would count the quiet hours as work, and the next stop could not offer the
+ * last activity, which would lie before the run. The server row still has the
+ * old start. Without a session id, or if the time was changed meanwhile, the
+ * timer resumes the ordinary way.
  */
 function resumeAfterCancelledStop(target: StopSnapshot | null) {
   if (target?.wasRunning === false) return;
-  useTimerStore.getState().resumeTimer();
+  const live = useTimerStore.getState();
+  const run = target?.offeredRun;
+  if (
+    run &&
+    live.sessionId &&
+    live.sessionStartTime &&
+    !live.isRunning &&
+    live.startTime === run.startTime &&
+    live.baseTime === run.elapsedTime
+  ) {
+    useTimerStore.setState({ isRunning: true, baseTime: run.baseTime });
+    live.tick();
+    return;
+  }
+  live.resumeTimer();
 }
 
 /** Nulstil fanens timer, men kun hvis den stadig er den stoppede session. */
@@ -300,6 +348,8 @@ export function TimeTrackingBar() {
 
   // Server sync hook - syncs timer state every 30 seconds when running
   const timerSync = useTimerSync();
+  // "Gem til sidste aktivitet / Gem hele tiden" før et langt stop
+  const { ask: askStopEnd, dialog: stopEndDialog } = useStopEndChoice();
 
   // Tid tilføjet med quick-add er kun nået i lokal state indtil en sync er
   // bekræftet. Forlader brugeren siden imens, skubbes den sidste tilstand med
@@ -506,21 +556,70 @@ export function TimeTrackingBar() {
     startTime: number | null;
     /** Online-claimet fik intet svar og kan være landet (web-session.ts). */
     lostClaimVersion?: number;
+    origin: CapturedStopOrigin;
   } | null>(null);
   /**
    * Gør klar til stop: claim sessionen, eller fang den til offline-køen.
    * Giver claimets stop-id (#1340), som mangler, når stoppet går via køen.
-   * Null, når stoppet ikke kan gennemføres; brugeren har så fået årsagen.
+   * Null, når stoppet ikke gennemføres; brugeren har så fået årsagen eller
+   * selv fortrudt.
+   *
+   * Har timeren kørt længe uden aktivitet, vælger brugeren først, om posten
+   * slutter ved sidste aktivitet (lib/timer/stop-at-last-activity); så bærer
+   * svaret `stopEnd`. Idle-dialogen (`idleStop.endTime`) har allerede afgjort
+   * fraværet, så der spørges ikke igen.
    */
-  const prepareStop = async (stop?: {
+  const prepareStop = async (idleStop?: {
     endTime?: number;
     runStart?: number | null;
-  }): Promise<{ stopId: string | null } | null> => {
-    offlineStopRef.current = offlineStopMeta();
-    if (offlineStopRef.current) return { stopId: null };
+    origin?: CapturedStopOrigin;
+  }): Promise<{
+    stopId: string | null;
+    stopEnd?: ClaimSnapshot["stopEnd"];
+    /** The user was asked where the entry ends */
+    endOffered: boolean;
+  } | null> => {
+    const choice: StopEndChoice = idleStop?.endTime
+      ? {
+          kind: "full",
+          request: stopRequestOf(useTimerStore.getState()),
+        }
+      : await askStopEnd();
+    if (choice.kind === "cancel") return null;
+    const endAt = choice.kind === "lastActivity" ? choice.endAt : undefined;
+    const endOffered = choice.kind === "lastActivity" || !!choice.offered;
+    // Stoppet går via køen: tiden regnes her, som serveren ville gøre det
+    const queued = () => ({
+      stopId: null,
+      endOffered,
+      ...(endAt !== undefined && {
+        stopEnd: {
+          endAt: new Date(endAt).toISOString(),
+          elapsedSeconds: elapsedUntil(useTimerStore.getState(), endAt),
+        },
+      }),
+    });
+    offlineStopRef.current = offlineStopMeta(idleStop?.origin);
+    if (offlineStopRef.current) return queued();
     // Claim timer atomically BEFORE pausing to prevent race conditions
-    const claimed = await timerSync.claimTimerForStop(stop);
+    const claimed = await timerSync.claimTimerForStop({
+      endTime: idleStop?.endTime,
+      runStart: idleStop?.runStart,
+      request: choice.request,
+      endAt,
+    });
     const st = useTimerStore.getState();
+    if (claimed === "end_changed" || claimed === "end_rejected") {
+      // Intet claim (eller det er rullet tilbage): timeren kører videre
+      toast.error(
+        t(
+          claimed === "end_changed"
+            ? "stopAtActivity.changed"
+            : "stopAtActivity.rejected",
+        ),
+      );
+      return null;
+    }
     if (claimed === "network" && (st.continuingEntryId || st.resumeEntryId)) {
       toast.error(t("bar.stopOfflineExisting"));
       return null;
@@ -536,13 +635,14 @@ export function TimeTrackingBar() {
       // svar: gem via offline-stoppet
       offlineStopRef.current = {
         sessionStartTime: st.sessionStartTime,
-        startTime: st.startTime,
+        startTime: idleStop?.origin?.startTime ?? st.startTime,
         lostClaimVersion:
           claimed === "network" ? lostClaimVersionFor(st.sessionId) : undefined,
+        origin: idleStop?.origin ?? captureStopOrigin(),
       };
-      return { stopId: null };
+      return queued();
     }
-    return { stopId: claimed.stopId };
+    return { stopId: claimed.stopId, stopEnd: claimed.stopEnd, endOffered };
   };
   const prepareStopRef = useRef(prepareStop);
   prepareStopRef.current = prepareStop;
@@ -653,12 +753,24 @@ export function TimeTrackingBar() {
 
     // Get the actual session start time from timer store before pausing
     const timerState = useTimerStore.getState();
-    stopTargetRef.current = currentStopTarget(prepared.stopId);
+    stopTargetRef.current = currentStopTarget(
+      prepared.stopId,
+      prepared.endOffered,
+    );
     setStopDetails(stopTargetRef.current);
 
     // Pause timer and capture state for save modal
     pauseTimer();
-    setPendingSaveData(stoppedSession(timerState, timerState.elapsedTime));
+    // "Gem til sidste aktivitet": serverens tid og sluttidspunkt
+    setPendingSaveData(
+      stoppedSession(
+        timerState,
+        prepared.stopEnd?.elapsedSeconds ?? timerState.elapsedTime,
+        prepared.stopEnd
+          ? new Date(prepared.stopEnd.endAt).getTime()
+          : undefined,
+      ),
+    );
     // Open save modal directly — project/client can be selected inside
     setShowSaveModal(true);
     return "dialog";
@@ -1024,6 +1136,7 @@ export function TimeTrackingBar() {
       startTime: meta.startTime,
       sessionId: timerSessionId ?? null,
       lostClaimVersion: meta.lostClaimVersion,
+      origin: meta.origin,
       entry: {
         projectId: details.projectId || undefined,
         clientId: !details.projectId
@@ -1260,6 +1373,7 @@ export function TimeTrackingBar() {
         clientId: pickedClientId,
         endTime: endOverride,
         runStart,
+        origin,
       } = (event as CustomEvent<StopShortcutDetail | null> | undefined)
         ?.detail ?? {};
       if (isExample()) {
@@ -1276,6 +1390,7 @@ export function TimeTrackingBar() {
       const prepared = await prepareStopRef.current({
         endTime: endOverride,
         runStart,
+        origin,
       });
       if (!prepared) return;
 
@@ -1288,13 +1403,23 @@ export function TimeTrackingBar() {
       if (!timerState.clientId && pickedClientId) {
         updateProject(timerState.projectId ?? "", pickedClientId);
       }
-      stopTargetRef.current = currentStopTarget(prepared.stopId);
+      stopTargetRef.current = currentStopTarget(
+        prepared.stopId,
+        prepared.endOffered,
+      );
       setStopDetails(stopTargetRef.current);
 
       // Pause timer and open save modal
       pauseTimer();
+      // "Gem til sidste aktivitet": serverens tid og sluttidspunkt
       setPendingSaveData(
-        stoppedSession(timerState, timerState.elapsedTime, endOverride),
+        stoppedSession(
+          timerState,
+          prepared.stopEnd?.elapsedSeconds ?? timerState.elapsedTime,
+          prepared.stopEnd
+            ? new Date(prepared.stopEnd.endAt).getTime()
+            : endOverride,
+        ),
       );
       setShowSaveModal(true);
     };
@@ -1403,9 +1528,12 @@ export function TimeTrackingBar() {
 
       {/* Compact Bar */}
       <div className="flex items-center gap-1 sm:gap-1.5 md:gap-2">
-        {/* Timer Display */}
+        {/* Timer Display. Narrow phones have no room for the digits next to the
+            buttons; the floating timer button shows the time there */}
         <div
-          className="flex shrink-0 items-center gap-1 sm:gap-1.5"
+          className={`flex shrink-0 items-center gap-1 sm:gap-1.5 ${
+            shownTimerState === "idle" ? "" : "max-[429px]:sr-only"
+          }`}
           role="timer"
           aria-label={t("bar.elapsedAria", {
             time: formatTime(displaySeconds),
@@ -1804,6 +1932,8 @@ export function TimeTrackingBar() {
         confirmLabel={t("bar.resetConfirm")}
         variant="warning"
       />
+
+      {stopEndDialog}
     </section>
   );
 }

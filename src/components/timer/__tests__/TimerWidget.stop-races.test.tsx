@@ -353,6 +353,12 @@ describe("TimerWidget: stop mod en session, der er afløst (#1333)", () => {
   it("frigiver et claim, der lykkes, men afvises bagefter, bundet til den claimede session (#1333)", async () => {
     // Hverken id eller startnøgle, og rækken kører uden session: ubundet claim.
     useTimerStore.setState({ sessionId: null, startOpId: null });
+    h.calls["timerSync.getState.fetch"].mockResolvedValue({
+      isRunning: true,
+      version: 1,
+      sessionId: null,
+      startTime: new Date(startA).toISOString(),
+    });
     const claim = deferred();
     h.calls["timerSync.claimForStop"].mockImplementation(() => claim.promise);
     h.calls["timerSync.cancelStop"] = vi.fn(async () => ({
@@ -541,6 +547,10 @@ describe("TimerWidget: stop mod en session, der er afløst (#1333)", () => {
     expect(items[0]).toMatchObject({
       kind: "timer.stop",
       sessionId: SESSION_A,
+      claimingFrom: {
+        startTime: expect.any(Number),
+        seconds: expect.closeTo(1800, -1),
+      },
       entry: { timerSessionId: SESSION_A, hours: 0.5 },
     });
     expect((items[0] as { lostClaimVersion?: number }).lostClaimVersion).toBe(
@@ -570,10 +580,17 @@ describe("TimerWidget: stop mod en session, der er afløst (#1333)", () => {
       intent: "stopping",
       intentFrom: "web",
     });
-    h.calls["timerSync.cancelStop"] = vi.fn(async () => ({
-      success: true,
-      version: 3,
-    }));
+    h.calls["timerSync.cancelStop"] = vi.fn(async () => {
+      // Rækken efter frigivelsen
+      h.calls["timerSync.getState.fetch"].mockResolvedValue({
+        isRunning: true,
+        version: 3,
+        sessionId: SESSION_A,
+        intent: null,
+        intentFrom: null,
+      });
+      return { success: true, version: 3 };
+    });
     await clickStop();
     await settle();
     expect(h.calls["timerSync.cancelStop"]).toHaveBeenCalledTimes(1);

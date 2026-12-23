@@ -75,6 +75,11 @@ describe("enforceClientVersion", () => {
       thrown = err;
     }
     expect((thrown as TRPCError).code).toBe("SERVICE_UNAVAILABLE");
+    // 2.5.1 kender ikke appCode og har SERVICE_UNAVAILABLE uden for sin
+    // kodeoversættelse, så den viser serverens tekst — den skal sige "opdatér"
+    expect((thrown as TRPCError).message).toBe(
+      "Din TimeTrack-udvidelse er for gammel — opdatér for at fortsætte",
+    );
     expect(clientTooOldCause(thrown)?.legacy).toBe(true);
     expect(clientTooOldRetryAfterSeconds([thrown as TRPCError])).toBe(
       LEGACY_RETRY_AFTER_SECONDS,

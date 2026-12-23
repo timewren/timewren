@@ -225,6 +225,11 @@ interface SendTrialExpiredEmailParams {
   maxActiveClients: number;
   /** Samme nøgle ved et genoptaget forsøg, så Resend ikke sender to gange. */
   idempotencyKey: string;
+  /**
+   * Køens overdragelse: kaldes, når mailen er klar, umiddelbart før
+   * transporten. Giver den false, sendes intet.
+   */
+  handOver: () => Promise<boolean>;
 }
 
 /**
@@ -262,7 +267,7 @@ export interface TrialExpiredDelivery {
  * køen i trial-expire-cronen (deliverTrialExpiredNotices), som også skriver
  * leveringsloggen. Giver emne og Resend-id, når mailen er afleveret, null når
  * den ikke skal sendes til modtageren (testkonto, syntetisk eller undertrykt
- * adresse), og kaster, når Resend afviser den eller transporten mangler, så
+ * adresse, eller handOver sagde nej), og kaster, når Resend afviser den eller transporten mangler, så
  * køen prøver igen. Uden svar fra Resend prøves én gang til med samme nøgle
  * (Resend sender den højst én gang); er udfaldet stadig ukendt, kastes
  * MailOutcomeUnknownError.
@@ -278,6 +283,7 @@ export async function sendTrialExpiredEmail({
   maxSeats,
   maxActiveClients,
   idempotencyKey,
+  handOver,
 }: SendTrialExpiredEmailParams): Promise<TrialExpiredDelivery | null> {
   if (
     await isTestEmailRecipientOrAllow(to, userId, organizationId ?? undefined)
@@ -355,6 +361,7 @@ export async function sendTrialExpiredEmail({
       organizationId: organizationId ?? undefined,
       emailType: "trial_expired",
     },
+    handOver,
   );
 
   return delivered;

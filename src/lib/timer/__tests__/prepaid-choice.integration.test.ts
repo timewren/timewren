@@ -139,6 +139,18 @@ describe("writeResetsPrepaidChoice (#422)", () => {
     ).toBe(false);
   });
 
+  it("bevarer valget når skrivningen bærer sin sessions id, også uden opsparet tid", () => {
+    expect(
+      writeResetsPrepaidChoice({
+        isRunning: true,
+        isFreshStart: true,
+        keepsSession: true,
+        elapsedSeconds: 900,
+        baseSeconds: 0,
+      }),
+    ).toBe(false);
+  });
+
   it("bevarer valget ved heartbeat, pause, genoptag og adoption", () => {
     expect(writeResetsPrepaidChoice({ isRunning: true })).toBe(false);
     expect(

@@ -7,6 +7,7 @@ import {
   docsPath,
   isDocsFilePath,
   prefersMarkdown,
+  publicDocsPath,
   routeDocs,
 } from "../timewren-docs";
 
@@ -32,6 +33,19 @@ beforeEach(() => {
   vi.stubEnv("TIMEWREN_APP_ENABLED", "");
 });
 afterEach(() => vi.unstubAllEnvs());
+
+describe("publicDocsPath", () => {
+  it.each(["/docs", "/docs/api/rest", "/da/docs", "/es/docs/install/quick"])(
+    "undoes the rewrite of %s and leaves the public path alone",
+    (path) => {
+      const route = routeDocs(path);
+      const internal = route?.action === "docs" ? route.to : "";
+      expect(internal).toContain("/timewren-site/docs/");
+      expect(publicDocsPath(internal)).toBe(path);
+      expect(publicDocsPath(path)).toBe(path);
+    },
+  );
+});
 
 describe("routeDocs", () => {
   it.each([

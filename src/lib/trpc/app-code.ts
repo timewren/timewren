@@ -9,6 +9,8 @@ export type AppErrorCode =
   | "MODULE_DISABLED"
   | "PLAN_TIER_REQUIRED"
   | "COMPANY_PROFILE_REQUIRED"
+  /** Et stop med eksplicit sluttidspunkt blev afvist (timeren kører videre) */
+  | "STOP_END_REJECTED"
   // Klippekortet kan ikke tage trækket (tomt, udløbet, inaktivt, anden
   // kunde, ukendt kort). Udvidelsen gemmer så tiden uden kort (#1320).
   | "PREPAID_DEDUCTION_FAILED";

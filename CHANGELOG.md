@@ -10,6 +10,8 @@ Groups: `Breaking` (needs a `Migration` group in the same release), `Added`, `Ch
 
 ## [Unreleased]
 
+## [0.42.1] - 2026-12-23
+
 ### Changed
 
 - Stopping a web timer that has run for over 10 hours with no activity for longer than the auto-pause limit now asks whether to save up to the last activity (the default, shown as "Gem til sidste aktivitet (kl. HH:MM)") or the whole time. It covers timers the server has not auto-paused itself. All web stops ask: the timer bar, the reminder, shortcuts, the command palette, focus mode and the timer on the time page. The server accepts an optional end time on `timerSync.claimForStop` (not before the last resume, not in the future); desktop, mobile and the extension stop as before. The stop is bound to the session the user stopped, and the end time is checked again against a fresh read right before the claim, so a newer session or later activity is never cut off. If an open web tab has kept the timer alive for more than 15 minutes after the quiet period, there is no question and the whole time is saved. Closing the save dialog without saving leaves the timer as it was, so the next stop asks again.

@@ -38,6 +38,12 @@ Groups: `Breaking` (needs a `Migration` group in the same release), `Added`, `Ch
 - Signing in with Google, Microsoft, GitHub, Discord, a magic link, a passkey or SMS continues to the `redirect` target (such as the desktop app's device approval) instead of the dashboard, and the "Create account" link on the login page keeps it. New OAuth accounts that continue to an app page are still counted as signups.
 - Creating an account with Google, Microsoft, GitHub or Discord while connecting an AI app over OAuth continues to the approval. Before, the page said the request had expired.
 
+## [0.42.2] - 2026-12-23
+
+### Fixed
+
+- Sign-in and account requests have a size limit of 64 KB. Larger ones are answered with 413.
+
 ## [0.42.1] - 2026-12-23
 
 ### Changed

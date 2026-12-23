@@ -5,7 +5,10 @@ mod common;
 
 use common::*;
 use futures_lite::future::block_on;
-use tt_data::import::{dry_run, export_local};
+use tt_data::import::{
+    EntityReport, ExportBundle, ServerImportError, ServerImportReport, ServerImportResult, dry_run, export_local, merge_results,
+    server_batches,
+};
 use tt_data::*;
 
 struct Fixture {
@@ -301,4 +304,232 @@ fn broken_references_stop_the_import() {
     let (mock, cloud) = common::cloud(&clock);
     assert!(matches!(block_on(cloud.import_bundle(&bundle, false)), Err(DataError::Validation(_))));
     assert_eq!(mock.calls("extension.import.run"), 0);
+}
+
+/// Én gyldig række af hver slags, som testene nedenfor bryder eller kopierer.
+fn small_bundle() -> ExportBundle {
+    let clock = FakeClock::new();
+    let local = local(&clock);
+    block_on(async {
+        let c = local
+            .create_client(NewClient { name: "Bageriet".into(), default_hourly_rate: Some(d("600")), ..Default::default() })
+            .await
+            .unwrap();
+        let p = local
+            .create_project(NewProject { name: "Webshop".into(), client_id: Some(c.id.clone()), ..Default::default() })
+            .await
+            .unwrap();
+        local
+            .create_klippekort(NewPrepaidPackage {
+                name: "Supportkort".into(),
+                client_id: c.id.clone(),
+                total_hours: d("10"),
+                hourly_rate: d("600"),
+                purchase_date: "2026-08-01".into(),
+                ..Default::default()
+            })
+            .await
+            .unwrap();
+        local
+            .create_task(NewTask { title: "Ny forside".into(), project_id: Some(p.id.clone()), ..Default::default() })
+            .await
+            .unwrap();
+        local
+            .upsert_rule(MatchingRule {
+                id: String::new(),
+                kind: RuleKind::Domain,
+                pattern: "bageriet.dk".into(),
+                project_id: Some(p.id.clone()),
+                client_id: None,
+                source: RuleSource::User,
+                confirmations: 0,
+                not_work: false,
+                updated_at: None,
+            })
+            .await
+            .unwrap();
+        let e = local
+            .create_entry(NewTimeEntry {
+                project_id: Some(p.id),
+                description: "Design".into(),
+                hours: d("1.5"),
+                date: day(),
+                ..Default::default()
+            })
+            .await
+            .unwrap();
+        local
+            .create_invoice_draft(NewInvoiceDraft { client_id: c.id, time_entry_ids: vec![e.entry.id], ..Default::default() })
+            .await
+            .unwrap();
+    });
+    export_local(&local, "dev-test", clock.now()).unwrap()
+}
+
+/// Hver slags ødelagt reference stopper importen for sig og siger hvor.
+#[test]
+fn each_broken_reference_is_named_and_stops_the_import() {
+    let missing = || Some("findes-ikke".to_owned());
+    type Break = Box<dyn Fn(&mut ExportBundle)>;
+    let cases: Vec<(&str, Break)> = vec![
+        ("Projektet \"Webshop\"", Box::new(move |b| b.projects[0].item.client_id = missing())),
+        ("Klippekortet \"Supportkort\"", Box::new(|b| b.klippekort[0].item.client_id = "findes-ikke".into())),
+        ("Opgaven \"Ny forside\"", Box::new(move |b| b.tasks[0].item.project_id = missing())),
+        ("Opgaven \"Ny forside\"", Box::new(move |b| b.tasks[0].item.client_id = missing())),
+        ("Reglen \"bageriet.dk\"", Box::new(move |b| b.rules[0].item.project_id = missing())),
+        ("Reglen \"bageriet.dk\"", Box::new(move |b| b.rules[0].item.client_id = missing())),
+        ("Posten \"Design\"", Box::new(move |b| b.time_entries[0].item.project_id = missing())),
+        ("Posten \"Design\"", Box::new(move |b| b.time_entries[0].item.prepaid_package_id = missing())),
+        ("Posten \"Design\"", Box::new(move |b| b.time_entries[0].item.task_id = missing())),
+        ("En linje på faktura", Box::new(move |b| b.invoices[0].item.lines[0].time_entry_id = missing())),
+        ("mangler beskrivelse", Box::new(|b| b.time_entries[0].item.description = Some("  ".into()))),
+        ("Ukendt eksportformat", Box::new(|b| b.version += 1)),
+    ];
+    let valid = small_bundle();
+    assert_eq!(dry_run(&valid).errors, Vec::<String>::new());
+    for (n, (expected, break_it)) in cases.iter().enumerate() {
+        let mut bundle = valid.clone();
+        break_it(&mut bundle);
+        let report = dry_run(&bundle);
+        assert_eq!(report.errors.len(), 1, "sag {n} ({expected}): {:?}", report.errors);
+        assert!(report.errors[0].contains(expected), "sag {n} ({expected}): {:?}", report.errors);
+        assert!(!report.can_import());
+    }
+}
+
+/// Tallene, brugeren godkender importen på.
+#[test]
+fn dry_run_reports_hours_period_and_warnings() {
+    let mut bundle = small_bundle();
+    let template = bundle.time_entries[0].clone();
+    let clients = bundle.clients[0].clone();
+    // (timer, dage før, faktureret, har mål)
+    for (i, (hours, back, billed, target)) in
+        [("24", 40, true, true), ("24.25", 3, false, true), ("2", 10, false, false), ("4", 1, false, false)].into_iter().enumerate()
+    {
+        let mut k = template.clone();
+        k.item.id = format!("ekstra-{i}");
+        k.item.hours = d(hours);
+        k.item.date = day() - chrono::Duration::days(back);
+        k.item.is_billed = Some(billed);
+        if !target {
+            k.item.project_id = None;
+            k.item.client_id = None;
+        }
+        bundle.time_entries.push(k);
+    }
+    let mut twin = clients;
+    twin.item.id = "tvilling".into();
+    twin.item.name = " BAGERIET ".into();
+    bundle.clients.push(twin);
+
+    let r = dry_run(&bundle);
+    assert_eq!(r.errors, Vec::<String>::new());
+    assert_eq!(r.total_hours, d("55.75"));
+    assert_eq!(r.billed_hours, d("25.5"), "1,5 på kladden + 24");
+    assert_eq!(r.first_date, Some(day() - chrono::Duration::days(40)));
+    assert_eq!(r.last_date, Some(day()));
+    assert_eq!(
+        r.warnings,
+        [
+            "2 kunder hedder \"bageriet\". De importeres hver for sig",
+            "2 poster har hverken kunde eller projekt",
+            "1 poster er længere end 24 timer",
+        ],
+        "præcis 24 timer er ikke for langt, og en kladde får ikke nyt nummer"
+    );
+}
+
+/// Tre fakturaer á 200 poster, en kreditnota og 501 løse poster: en faktura
+/// må aldrig komme i et andet kald end sine poster, og ingen post må mangle
+/// eller sendes to gange.
+#[test]
+fn invoices_travel_with_their_entries_and_no_entry_is_lost_or_doubled() {
+    let mut bundle = small_bundle();
+    let entry = bundle.time_entries.remove(0);
+    let invoice = bundle.invoices.remove(0);
+    let add_entry = |b: &mut ExportBundle, id: String, billed: bool| {
+        let mut k = entry.clone();
+        k.item.id = id;
+        k.item.is_billed = Some(billed);
+        b.time_entries.push(k);
+    };
+    for (name, n, amount) in [("a", 200, "2.01"), ("b", 200, "2.01"), ("c", 200, "2.01"), ("kredit", 1, "-600")] {
+        let mut k = invoice.clone();
+        k.item.invoice.id = name.into();
+        // Beløbet på fakturaen er forældet; linjernes sum gælder.
+        k.item.invoice.amount = d(if name == "kredit" { "-600" } else { "1" });
+        k.item.lines = (0..n)
+            .map(|i| {
+                add_entry(&mut bundle, format!("{name}-{i}"), true);
+                InvoiceLine { time_entry_id: Some(format!("{name}-{i}")), amount: d(amount), ..invoice.item.lines[0].clone() }
+            })
+            .collect();
+        bundle.invoices.push(k);
+    }
+    for i in 0..501 {
+        add_entry(&mut bundle, format!("fri-{i}"), false);
+    }
+
+    let calls = server_batches(&bundle, false).unwrap();
+    let ids = |v: &serde_json::Value, key: &str| -> Vec<String> {
+        v.as_array().unwrap().iter().map(|x| x[key].as_str().unwrap().to_owned()).collect()
+    };
+    // a+b (400), c (200), så 502 resterende: 500 + 2.
+    assert_eq!(calls.iter().map(|c| c["entries"].as_array().unwrap().len()).collect::<Vec<_>>(), [400, 200, 500, 2]);
+    assert_eq!(calls.iter().map(|c| ids(&c["invoices"], "localId")).collect::<Vec<_>>(), [vec!["a", "b"], vec!["c"], vec![], vec![]]);
+    let mut sent = Vec::new();
+    for call in &calls {
+        let here = ids(&call["entries"], "localId");
+        for inv in call["invoices"].as_array().unwrap() {
+            let refs = inv["entryLocalIds"].as_array().unwrap();
+            assert_eq!(refs.len(), 200);
+            assert!(refs.iter().all(|r| here.iter().any(|h| h == r)), "{}: post i et andet kald", inv["localId"]);
+            assert_eq!(inv["data"]["amount"], "402.00", "200 linjer á 2,01");
+        }
+        sent.extend(here);
+    }
+    sent.sort();
+    let mut expected: Vec<String> = bundle.time_entries.iter().map(|k| k.item.id.clone()).collect();
+    expected.sort();
+    assert_eq!(sent, expected);
+    // Kreditnotaens post kan ikke faktureres igen i web.
+    let marked: Vec<&serde_json::Value> =
+        calls.iter().flat_map(|c| c["entries"].as_array().unwrap()).filter(|e| e["data"]["isBilled"] == true).collect();
+    assert_eq!(marked.iter().map(|e| e["localId"].as_str().unwrap()).collect::<Vec<_>>(), ["kredit-0"]);
+}
+
+/// Resultatet over flere kald: grunddata tælles én gang, poster og fakturaer
+/// lægges sammen, og samme fejl fra to kald vises én gang.
+#[test]
+fn merged_result_counts_each_row_once() {
+    let mut bundle = small_bundle();
+    bundle.invoices[0].item.invoice.amount = d("0");
+    bundle.rules[0].item.project_id = None;
+    let report = |created, existing, failed| EntityReport { total: created + existing + failed, created, existing, failed };
+    let error = |entity: &str| ServerImportError { entity: entity.into(), local_id: "x".into(), message: "Planens grænse".into() };
+    let call = |clients, entries, invoices, errors| ServerImportResult {
+        report: ServerImportReport { clients, entries, invoices, ..Default::default() },
+        errors,
+        ..Default::default()
+    };
+    let r = merge_results(
+        &bundle,
+        false,
+        &[
+            call(report(3, 1, 1), report(400, 5, 2), report(2, 0, 0), vec![error("client")]),
+            call(report(0, 4, 1), report(90, 0, 7), report(1, 0, 1), vec![error("client"), error("entry")]),
+        ],
+    );
+    assert_eq!((r.created.clients, r.skipped.clients, r.failed.clients), (3, 1, 1), "kun første kald");
+    assert_eq!((r.created.time_entries, r.skipped.time_entries, r.failed.time_entries), (490, 5, 9));
+    assert_eq!((r.created.invoices, r.failed.invoices), (3, 1));
+    assert_eq!(r.errors, ["client x: Planens grænse", "entry x: Planens grænse"]);
+    assert_eq!(
+        r.warnings,
+        [
+            "1 fakturaer uden positivt beløb (fx kreditnotaer) kan ikke importeres til web",
+            "1 regler uden kunde eller projekt kommer ikke med",
+        ]
+    );
 }

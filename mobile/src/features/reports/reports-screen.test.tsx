@@ -31,6 +31,10 @@ jest.mock('~/lib/api', () => ({
 jest.mock('~/features/capabilities/use-capabilities', () => ({
   useCapabilities: () => ({ isEnabled: () => true }),
 }));
+jest.mock('./components/schedule-link', () => {
+  const { View } = jest.requireActual('react-native');
+  return { ScheduleLink: () => <View testID="schedule-link" /> };
+});
 jest.mock('./components/share-report-sheet', () => ({ ShareReportSheet: () => null }));
 jest.mock('~/lib/notify', () => ({
   showMessage: (...args: unknown[]) => mockToast(...args),
@@ -65,6 +69,14 @@ beforeEach(() => {
 
 afterEach(() => {
   jest.restoreAllMocks();
+});
+
+it('har vejen til planlagte rapporter, også når perioden er tom', () => {
+  mockReport.mockReturnValue({ data: { period: currentPeriod, entries: [] } });
+  renderReports();
+
+  expect(screen.getByText(translate('reports.empty_title'))).toBeOnTheScreen();
+  expect(screen.getByTestId('schedule-link')).toBeOnTheScreen();
 });
 
 it.each([

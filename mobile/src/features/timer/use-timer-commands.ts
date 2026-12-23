@@ -1,3 +1,4 @@
+import type { SessionRef } from './long-session';
 import type { TimerSelection } from './timer-logic';
 import type { StartResult } from './timer-service';
 import type { trpc } from '~/lib/api';
@@ -20,6 +21,8 @@ import {
 import { getTimerState, timerActions } from './timer-store';
 
 export type StartOptions = Partial<TimerSelection>;
+
+export type StopOptions = { endAt?: Date; session?: SessionRef };
 
 type Utils = ReturnType<typeof trpc.useUtils>;
 
@@ -159,8 +162,10 @@ function useStart({ setBusy, utils, reconcile }: CommandDeps) {
 function useStop({ setBusy, utils, reconcile }: CommandDeps) {
   // Samme kæde som stop-knappen i notifikationen bruger — den kalder
   // `stopTimerNow` uden React, og de to må aldrig komme til at divergere.
+  // `endAt` er det rettede sluttidspunkt fra spørgsmålet ved en lang session
+  // (#89) — det går gennem præcis samme kæde, journal og kø som et almindeligt stop.
   return React.useCallback(
-    () => stopTimerNow({ setBusy, invalidate: () => invalidateAfterStop(utils), reconcile }),
+    (opts?: StopOptions) => stopTimerNow({ setBusy, invalidate: () => invalidateAfterStop(utils), reconcile, endAt: opts?.endAt, session: opts?.session }),
     [reconcile, setBusy, utils],
   );
 }

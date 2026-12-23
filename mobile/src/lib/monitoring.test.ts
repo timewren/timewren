@@ -4,8 +4,9 @@ import type { init as initSdk } from '@sentry/react-native/dist/js/sdk';
 import { withScope } from '@sentry/core';
 import { init } from '@sentry/react-native';
 import { RN_GLOBAL_OBJ } from '@sentry/react-native/dist/js/utils/worldwide';
+import Constants from 'expo-constants';
 import { Platform } from 'react-native';
-import { initMonitoring } from './monitoring';
+import { initMonitoring, PUSH_FIREBASE_WARNING } from './monitoring';
 
 jest.mock('@sentry/react-native', () => ({ init: jest.fn() }));
 jest.mock('@sentry/react-native/dist/js/utils/environment', () => ({
@@ -16,6 +17,7 @@ jest.mock('@sentry/react-native/dist/js/utils/environment', () => ({
 jest.mock('expo-constants', () => ({ expoConfig: { extra: {} } }));
 jest.mock('env', () => ({
   EXPO_PUBLIC_SENTRY_DSN: 'https://public@sentry.example.invalid/1',
+  EXPO_PUBLIC_SENTRY_DSN_TIMEWREN: 'https://public@sentry.example.invalid/2',
   EXPO_PUBLIC_APP_ENV: 'production',
   EXPO_PUBLIC_VERSION: '1.2.3',
 }));
@@ -172,6 +174,17 @@ it.each(['ios', 'android'] as const)('sender kun tekniske felter fra et JavaScri
       settings: { infer_ip: 'never' },
     }),
   }]]);
+});
+
+it.each([
+  ['TimeTrack', {}, 'timetrack-app@1.2.3'],
+  ['TimeWren', { timewren: {} }, 'timewren-app@1.2.3'],
+])('release i %s er brandets egen, også på Firebase-advarslen', async (name, extra, release) => {
+  jest.replaceProperty(Platform, 'OS', 'android');
+  jest.replaceProperty(Constants, 'expoConfig', { name, slug: name, extra });
+  const options = monitoringOptions();
+  expect(options.release).toBe(release);
+  expect(await options.beforeSend!({ type: undefined, message: PUSH_FIREBASE_WARNING }, {})).toMatchObject({ release });
 });
 
 it('deaktiverer breadcrumbs, native rapporter og sessionsporing uden at slå traces til', () => {

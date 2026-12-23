@@ -1,3 +1,4 @@
+import i18n from '~/lib/i18n';
 import {
   dateKey,
   entriesOnDay,
@@ -17,6 +18,10 @@ import {
 
 // Lørdag 5. september 2026 (lokal tid) — fast dato, aldrig "i dag"
 const SAT = new Date(2026, 8, 5, 12, 0, 0);
+
+beforeAll(async () => {
+  await i18n.changeLanguage('da');
+});
 
 describe('period', () => {
   it('weekRange starter mandag og slutter søndag', () => {
@@ -115,5 +120,22 @@ describe('period', () => {
     expect(intensity(3)).toBe(2);
     expect(intensity(5)).toBe(3);
     expect(intensity(8)).toBe(4);
+  });
+});
+
+describe('periodTitle på engelsk', () => {
+  beforeAll(async () => {
+    await i18n.changeLanguage('en');
+  });
+  afterAll(async () => {
+    await i18n.changeLanguage('da');
+  });
+
+  it('har hverken danske navne eller punktum efter dagen', () => {
+    expect(periodTitle('day', SAT)).toBe('Saturday 5 September');
+    expect(periodTitle('week', new Date(2026, 10, 4))).toBe('Week 45 · 2–8 Nov');
+    expect(periodTitle('week', SAT)).toBe('Week 36 · 31 Aug–6 Sep');
+    expect(periodTitle('month', new Date(2026, 9, 5))).toBe('October 2026');
+    expect(periodTitle('day', new Date())).toMatch(/^Today · /);
   });
 });

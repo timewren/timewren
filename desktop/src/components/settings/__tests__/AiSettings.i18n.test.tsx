@@ -105,7 +105,13 @@ async function aabn(lang: Lang) {
   cleanup();
   await i18n.changeLanguage(lang);
   const { container } = render(<AiSettings />);
-  await waitFor(() => expect(container.textContent ?? "").not.toBe(""));
+  // Skærmen har tekst fra første render, men udbyder og regler hentes bagefter.
+  // Vent på begge svar, ellers er testen flaky på en travl maskine.
+  await waitFor(() => {
+    const tekst = container.textContent ?? "";
+    expect(tekst).toContain(provider === "ollama" ? "Ollama" : "OpenAI");
+    expect(tekst).toContain(REGEL.condition_value);
+  });
   return container;
 }
 

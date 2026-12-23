@@ -24,7 +24,7 @@ uuid = { version = "=1.29.0", features = ["v4", "serde"] }
 rust_decimal = { version = "=1.43.0", default-features = false, features = ["std", "serde", "serde-with-float"] }
 rusqlite = { workspace = true, features = ["bundled", "backup"] }
 ureq.workspace = true
-url = "=2.5.8"
+url = "=2.5.9"
 sha2.workspace = true
 base64 = "=0.22.1"
 parking_lot = "=0.12.5"

@@ -10,6 +10,20 @@ describe('routeForNotification', () => {
     expect(routeForNotification({ url: '/dashboard/team' })).toBe('/team');
   });
 
+  it.each([
+    ['/dashboard/projects', '/projects'],
+    ['/dashboard/projects/', '/projects'],
+    ['/dashboard/projects/p-1', '/projects/p-1'],
+    ['/dashboard/projects/p-1/edit', '/projects/p-1'],
+    ['/dashboard/tasks', '/tasks'],
+    ['/dashboard/tasks/t-1', '/tasks/t-1'],
+    ['https://app.timewren.com/dashboard/tasks/t-1?x=1#y', '/tasks/t-1'],
+    ['/dashboard/organization', '/settings/organization'],
+    ['/dashboard/organization/permissions', '/settings/organization'],
+  ])('%s åbner %s', (url, route) => {
+    expect(routeForNotification({ url })).toBe(route);
+  });
+
   it('matcher hele segmenter — ikke "/dashboard/timer" som "/dashboard/time"', () => {
     expect(routeForNotification({ url: '/dashboard/timer' })).toBe('/');
   });

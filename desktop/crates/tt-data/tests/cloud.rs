@@ -602,6 +602,28 @@ fn invoice_issue_without_mail_mail_send_and_draft_delete() {
     );
 }
 
+/// "Gem PDF", når web ikke kan svare: kun 401 logger brugeren ud.
+#[test]
+fn failed_invoice_pdf_logs_out_only_on_401() {
+    let clock = FakeClock::new();
+    let (mock, repo) = cloud(&clock);
+    let c = mock.web_create_client("Kunde");
+    let e = block_on(repo.create_entry(NewTimeEntry { client_id: Some(c.id.clone()), ..entry("Design") })).unwrap().entry;
+    let draft = NewInvoiceDraft { client_id: c.id, time_entry_ids: vec![e.id], ..Default::default() };
+    let inv = block_on(repo.create_invoice_draft(draft)).unwrap();
+    let fail = |status| {
+        mock.set_pdf_status(Some(status));
+        block_on(repo.invoice_pdf(&inv.id)).unwrap_err()
+    };
+    assert_eq!(fail(404), DataError::NotFound);
+    assert_eq!(fail(503), DataError::Server { status: 503 });
+    let busy = fail(429);
+    assert!(busy.code() == Some("TOO_MANY_REQUESTS") && busy.is_transient(), "{busy:?}");
+    assert!(repo.is_logged_in());
+    assert_eq!(fail(401), DataError::Unauthorized);
+    assert!(!repo.is_logged_in());
+}
+
 /// Cloud's "Gem PDF" og moms: web's tal fra `totals` og web's egen PDF fra
 /// `pdfLink` (præcis de bytes, ruten svarer), med web's fejl.
 #[test]

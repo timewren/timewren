@@ -8,10 +8,13 @@ import { useUniwind } from 'uniwind';
 import { Button, Card, colors, Text, useModal } from '~/components/ui';
 import { formatDuration } from '~/lib/format';
 import { translate } from '~/lib/i18n';
+import { isLongSession } from '../long-session';
 import { spokenElapsed } from '../timer-a11y';
 import { selectionNames } from '../timer-logic';
+import { useLongSessionSheet } from '../use-long-session-sheet';
 import { useTimerTicker } from '../use-timer-ticker';
 import { FavoritesRow } from './favorites-row';
+import { LongSessionSheet } from './long-session-sheet';
 import { ProjectPickerModal } from './project-picker-modal';
 
 /**
@@ -22,6 +25,10 @@ import { ProjectPickerModal } from './project-picker-modal';
 export function TimerCard({ controller }: { controller: UseTimer }) {
   const { isRunning, timer, isBusy, start, stop, discard, updateDescription, switchTo } = controller;
   const picker = useModal();
+  const longSheet = useLongSessionSheet(timer, (answer) => {
+    void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    void stop(answer);
+  });
   const selectionTriggerRef = React.useRef<View>(null);
   const startTriggerRef = React.useRef<View>(null);
   const { theme } = useUniwind();
@@ -51,6 +58,11 @@ export function TimerCard({ controller }: { controller: UseTimer }) {
   };
 
   const onStop = async () => {
+    // Glemt timer (#89): over grænsen spørger vi, før noget gemmes.
+    if (isLongSession(timer)) {
+      longSheet.open(timer);
+      return;
+    }
     void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     await stop();
   };
@@ -103,6 +115,14 @@ export function TimerCard({ controller }: { controller: UseTimer }) {
       <TimerActions isRunning={isRunning} isBusy={isBusy} startRef={startTriggerRef} onStart={onStart} onStop={onStop} onDiscard={onDiscard} muted={muted} />
 
       <ProjectPickerModal ref={picker.ref} onDismiss={picker.restoreFocus} onSelect={onPicked} />
+      <LongSessionSheet
+        ref={longSheet.ref}
+        session={longSheet.asked?.session ?? null}
+        openedAt={longSheet.asked?.openedAt ?? null}
+        onKeepAll={longSheet.keepAll}
+        onSaveEnd={longSheet.saveEnd}
+        onDismiss={longSheet.onDismiss}
+      />
     </Card>
   );
 }

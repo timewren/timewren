@@ -59,6 +59,8 @@ export function openFromResponse(response: Notifications.NotificationResponse | 
     // Stop-kæden tjekker selv mod serveren, at det er den samme session, før
     // noget stoppes. Kører der bagefter intet lokalt (stoppet her, stoppet på
     // en anden enhed, eller intet at stoppe), må notifikationen ikke hænge.
+    // En lang session (#89) gemmes her med hele tiden: knappen kan ikke spørge,
+    // og serveren har intet felt til at markere posten til gennemsyn.
     void stopTimerNow().then(rydSvar, rydSvar).finally(() => {
       if (!isTimerRunning(getTimerState()))
         void dismissStaleRunningTimers();

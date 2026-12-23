@@ -22,6 +22,8 @@ mod uden_ai;
 mod aktivitet;
 /// Observatøren, manuelle valg, gren → opgave og eksporten.
 mod observatoer;
+/// Måling af et vindueskift (kun på bestilling).
+mod maaling;
 
 fn day() -> NaiveDate {
     NaiveDate::from_ymd_opt(2026, 10, 20).unwrap()

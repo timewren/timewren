@@ -136,6 +136,8 @@ function AppStack() {
       <Stack.Screen name="tasks/[id]" options={{ title: translate('navigation.task') }} />
       <Stack.Screen name="tasks/new" options={{ title: translate('tasks.new'), presentation: 'modal' }} />
       <Stack.Screen name="reports/index" options={{ title: translate('reports.title') }} />
+      <Stack.Screen name="reports/schedule/index" options={{ title: translate('reports.schedule.title') }} />
+      <Stack.Screen name="reports/schedule/new" options={{ title: translate('reports.schedule.new') }} />
       <Stack.Screen name="week-review" options={{ title: translate('week_review.title') }} />
       <Stack.Screen name="settings" options={{ title: translate('navigation.settings') }} />
       <Stack.Screen name="search" options={{ title: translate('search.title'), presentation: 'modal' }} />

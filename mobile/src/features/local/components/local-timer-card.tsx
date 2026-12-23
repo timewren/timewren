@@ -5,10 +5,14 @@ import * as React from 'react';
 import { Alert, Pressable, TextInput, View } from 'react-native';
 import { useUniwind } from 'uniwind';
 import { Button, Card, colors, Text } from '~/components/ui';
+import { LongSessionSheet } from '~/features/timer/components/long-session-sheet';
+import { isLongSession } from '~/features/timer/long-session';
+import { useLongSessionSheet } from '~/features/timer/use-long-session-sheet';
 import { useTimerTicker } from '~/features/timer/use-timer-ticker';
 import { formatDuration } from '~/lib/format';
 import { translate } from '~/lib/i18n';
 import { showMessage } from '~/lib/notify';
+import { atLeastMinEntry } from '../local-logic';
 import { localStore, useLocalStore } from '../local-store';
 import { SelectionFields } from './selection-fields';
 
@@ -27,8 +31,8 @@ export function LocalTimerCard() {
     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     localStore().startTimer();
   };
-  const stop = () => {
-    const entry = localStore().stopTimer();
+  const save = (endAt?: Date) => {
+    const entry = localStore().stopTimer(endAt);
     if (entry) {
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       showMessage({ message: `${translate('local.saved')} · ${formatDuration((Date.parse(entry.endedAt) - Date.parse(entry.startedAt)) / 1000)}`, type: 'success' });
@@ -36,6 +40,15 @@ export function LocalTimerCard() {
     else {
       showMessage({ message: translate('local.discarded_short'), type: 'info' });
     }
+  };
+  const session = { startTime: timer?.startedAt ?? null, baseSeconds: 0, sessionId: null };
+  const longSheet = useLongSessionSheet(session, ({ endAt }) => save(endAt && session.startTime ? atLeastMinEntry(session.startTime, endAt) : endAt));
+  const stop = () => {
+    // Glemt timer (#89): samme spørgsmål som med konto, for posten kan senere overføres og faktureres.
+    if (isLongSession(session))
+      longSheet.open(session);
+    else
+      save();
   };
   const discard = () => {
     Alert.alert(translate('timer.discard_title'), translate('timer.discard_body'), [
@@ -84,6 +97,14 @@ export function LocalTimerCard() {
               </Button>
             )}
       </View>
+      <LongSessionSheet
+        ref={longSheet.ref}
+        session={longSheet.asked?.session ?? null}
+        openedAt={longSheet.asked?.openedAt ?? null}
+        onKeepAll={longSheet.keepAll}
+        onSaveEnd={longSheet.saveEnd}
+        onDismiss={longSheet.onDismiss}
+      />
     </Card>
   );
 }

@@ -3,6 +3,9 @@ import { UploadCloud } from 'lucide-react-native';
 import * as React from 'react';
 import { Alert, View } from 'react-native';
 import { Button, Card, colors, ListRow, Screen, Text } from '~/components/ui';
+import { LongSessionSheet } from '~/features/timer/components/long-session-sheet';
+import { isLongSession } from '~/features/timer/long-session';
+import { useLongSessionSheet } from '~/features/timer/use-long-session-sheet';
 import { errorMessage } from '~/lib/api';
 import { formatHoursClock } from '~/lib/format';
 import { translate } from '~/lib/i18n';
@@ -22,12 +25,22 @@ export function LocalImportScreen() {
   const counts = importCounts({ clients, projects, tags, entries, timer });
   const job = useLocalImport();
 
-  const run = async () => {
-    const ok = await job.start();
+  const transfer = async (timerEndAt?: Date) => {
+    const ok = await job.start(timerEndAt);
     if (ok) {
       showMessage({ message: translate('local.import.done'), type: 'success' });
       router.replace('/');
     }
+  };
+
+  const session = { startTime: timer?.startedAt ?? null, baseSeconds: 0, sessionId: null };
+  const longSheet = useLongSessionSheet(session, ({ endAt }) => void transfer(endAt));
+  const run = () => {
+    // Glemt timer (#89): overførslen stopper timeren, så den spørger som Stop-knappen.
+    if (isLongSession(session))
+      longSheet.open(session);
+    else
+      void transfer();
   };
 
   const later = () => {
@@ -76,6 +89,14 @@ export function LocalImportScreen() {
       <Button label={translate('local.import.cta')} onPress={run} loading={job.running} testID="local-import-run" />
       <Button variant="ghost" label={translate('local.import.later')} onPress={later} disabled={job.running} testID="local-import-later" />
       <Button variant="ghost" size="sm" label={translate('local.import.delete')} onPress={discard} disabled={job.running} testID="local-import-delete" />
+      <LongSessionSheet
+        ref={longSheet.ref}
+        session={longSheet.asked?.session ?? null}
+        openedAt={longSheet.asked?.openedAt ?? null}
+        onKeepAll={longSheet.keepAll}
+        onSaveEnd={longSheet.saveEnd}
+        onDismiss={longSheet.onDismiss}
+      />
     </Screen>
   );
 }

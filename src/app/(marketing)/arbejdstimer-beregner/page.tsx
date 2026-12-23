@@ -68,6 +68,11 @@ export default function ArbejdstimerBeregnerPage() {
 
   const relatedLinks = [
     {
+      href: "/timeseddel-skabelon",
+      title: "Timeseddel-skabelon",
+      description: "Gratis timeseddel i Excel og PDF.",
+    },
+    {
       href: "/online-stopur",
       title: "Online stopur",
       description: "Start et stopur med et klik.",

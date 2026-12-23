@@ -7,7 +7,8 @@ import {
   VACATION_DAYS,
   yearSummary,
 } from "@/lib/marketing/workdays";
-import { CalculatorCta } from "./CalculatorCta";
+import { CalculatorCta, NextStepRow } from "./CalculatorCta";
+import { MonthTimesheet } from "./MonthTimesheet";
 
 const PRESETS = [37, 32, 30, 25, 20];
 
@@ -111,7 +112,19 @@ export function TimerPrMaanedBeregner({ years }: { years: number[] }) {
         {year} har {summary.workdays} arbejdsdage, når de officielle helligdage
         er trukket fra.
       </p>
-      {valid && <CalculatorCta tool="arbejdstimer-pr-maaned" />}
+      {valid && (
+        <CalculatorCta tool="arbejdstimer-pr-maaned">
+          <NextStepRow
+            text={`Hent en timeseddel for en måned i ${year} med datoer, helligdage og din norm på ${formatHours(hoursPerWeek / 5)} timer om dagen udfyldt.`}
+          >
+            <MonthTimesheet
+              tool="arbejdstimer-pr-maaned"
+              year={year}
+              hoursPerWeek={hoursPerWeek}
+            />
+          </NextStepRow>
+        </CalculatorCta>
+      )}
     </div>
   );
 }

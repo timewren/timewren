@@ -5,6 +5,14 @@ import { useState } from "react";
 
 const PACKAGE_PRESETS = [5, 10, 20] as const;
 
+// One formatter for all amounts: building one per amount slows hydration.
+const DKK = new Intl.NumberFormat("da-DK", {
+  style: "currency",
+  currency: "DKK",
+  maximumFractionDigits: 0,
+});
+const formatDKK = (n: number) => DKK.format(n);
+
 /**
  * Klippekort-prisberegner: hvad skal din timepakke koste? Kerneprodukt-nær
  * lead magnet (issue #105) — fører direkte ind i klippekort-differentiatoren.
@@ -24,13 +32,6 @@ export function KlippekortPrisBeregner() {
   // (likviditet + ingen debitor-risiko + committet kunde).
   const suggestedDiscount =
     packageHours >= 20 ? 15 : packageHours >= 10 ? 10 : 5;
-
-  const formatDKK = (n: number) =>
-    n.toLocaleString("da-DK", {
-      style: "currency",
-      currency: "DKK",
-      maximumFractionDigits: 0,
-    });
 
   return (
     <div className="mx-auto max-w-3xl">
@@ -59,7 +60,7 @@ export function KlippekortPrisBeregner() {
                   min={0}
                   className="w-full rounded-lg border border-slate-300 px-4 py-2.5 pr-12 text-slate-900 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20"
                 />
-                <span className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-sm text-slate-400">
+                <span className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-sm text-slate-600">
                   kr/t
                 </span>
               </div>
@@ -119,7 +120,7 @@ export function KlippekortPrisBeregner() {
                   <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" />
                   Tommelfingerregel for {packageHours} timer: ca.{" "}
                   {suggestedDiscount}%. Forudbetalingen er rabatten værd
-                  (likviditet, ingen rykkere, committet kunde).
+                  (pengene kommer først, og du slipper for rykkere).
                 </p>
               )}
             </div>
@@ -131,8 +132,8 @@ export function KlippekortPrisBeregner() {
           <h3 className="mb-6 text-lg font-semibold text-slate-900">
             Dit klippekort
           </h3>
-          <dl className="space-y-4">
-            <div>
+          <dl className="grid grid-cols-2 gap-4">
+            <div className="col-span-2">
               <dt className="text-sm text-slate-600">
                 Pakkepris (ekskl. moms)
               </dt>
@@ -140,25 +141,23 @@ export function KlippekortPrisBeregner() {
                 {formatDKK(packagePrice)}
               </dd>
             </div>
-            <div>
+            <div className="col-span-2 border-b border-brand-200 pb-4">
               <dt className="text-sm text-slate-600">Pakkepris inkl. moms</dt>
               <dd className="text-xl font-semibold text-slate-900">
                 {formatDKK(packagePriceInclMoms)}
               </dd>
             </div>
-            <div className="grid grid-cols-2 gap-4 border-t border-brand-200 pt-4">
-              <div>
-                <dt className="text-sm text-slate-600">Effektiv timepris</dt>
-                <dd className="text-lg font-semibold text-slate-900">
-                  {formatDKK(effectiveRate)}
-                </dd>
-              </div>
-              <div>
-                <dt className="text-sm text-slate-600">Kundens besparelse</dt>
-                <dd className="text-lg font-semibold text-green-700">
-                  {formatDKK(customerSaving)}
-                </dd>
-              </div>
+            <div>
+              <dt className="text-sm text-slate-600">Effektiv timepris</dt>
+              <dd className="text-lg font-semibold text-slate-900">
+                {formatDKK(effectiveRate)}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-sm text-slate-600">Kundens besparelse</dt>
+              <dd className="text-lg font-semibold text-green-700">
+                {formatDKK(customerSaving)}
+              </dd>
             </div>
           </dl>
           <p className="mt-6 text-xs text-slate-500">

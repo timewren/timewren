@@ -100,7 +100,7 @@ const ROWS: Row[] = [
   {
     name: "TimeTrack",
     url: "/pricing",
-    price: `${TEAM_SEAT_PRICE_MONTHLY} eller ${BUSINESS_SEAT_PRICE_MONTHLY} kr. pr. bruger/md. ekskl. moms`,
+    price: `${TEAM_SEAT_PRICE_MONTHLY} eller ${BUSINESS_SEAT_PRICE_MONTHLY} kr. pr. bruger/md. ekskl. moms (mindst ${TEAM_INCLUDED_SEATS} eller ${BUSINESS_INCLUDED_SEATS} brugere)`,
     setup: "Intet oprettelsesgebyr",
     trial: `30 dage, gratis plan: ${FREE_MAX_SEATS} brugere, ${FREE_MAX_ACTIVE_CLIENTS} kunder`,
   },
@@ -368,7 +368,11 @@ export default function TidsregistreringMedarbejdereSystemerPage() {
           </h2>
           <p className="mt-2 text-slate-600">
             {FREE_TRIAL_DAYS} dage med alle funktioner, intet betalingskort og
-            intet oprettelsesgebyr.
+            intet oprettelsesgebyr. Se først, hvad{" "}
+            <Link href="/virksomheder" className="underline">
+              TimeTrack til virksomheder
+            </Link>{" "}
+            kan.
           </p>
           <CampaignLink
             data-signup-location="article"

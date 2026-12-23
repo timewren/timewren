@@ -1,5 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { HolidayCalendar } from "@/components/marketing/HolidayCalendar";
+import { HolidayLawSource } from "@/components/marketing/HolidayLawSource";
+import { MonthTimesheet } from "@/components/marketing/MonthTimesheet";
 import { SEOPageLayout } from "@/components/marketing/SEOPageLayout";
 import { WorkdaysTable } from "@/components/marketing/WorkdaysTable";
 import {
@@ -144,6 +147,20 @@ export function ArbejdsdagePage({ year }: { year: number }) {
             en hverdag. De er ikke helligdage og tæller med som arbejdsdage.
           </p>
 
+          <div className="mt-10 border-t border-tt-streg pt-6">
+            <h2 className="text-xl font-semibold tracking-tight text-gray-900">
+              Timeseddel for en måned i {year}
+            </h2>
+            <p className="mt-2 max-w-[60ch] leading-relaxed text-gray-700">
+              Dato, ugedag, helligdage og norm ved 37 timer om ugen er udfyldt.
+              Skriv dine timer i Excel, og hent filen ind i TimeTrack, når du
+              vil have dem samlet pr. kunde.
+            </p>
+            <div className="mt-4">
+              <MonthTimesheet tool="arbejdsdage" year={year} />
+            </div>
+          </div>
+
           <h2 className="mt-16 text-2xl font-semibold tracking-tight text-gray-900 sm:text-3xl">
             Arbejdsdage måned for måned i {year}
           </h2>
@@ -186,12 +203,14 @@ export function ArbejdsdagePage({ year }: { year: number }) {
                 <span className="text-gray-600">
                   {WEEKDAY_NAMES[weekdayOf(h.date)]} {formatDate(h.date)}
                   {isWeekend(h.date) ? (
-                    <span className="ml-2 text-gray-400">(weekend)</span>
+                    <span className="ml-2 text-gray-600">(weekend)</span>
                   ) : null}
                 </span>
               </li>
             ))}
           </ul>
+
+          <HolidayCalendar year={year} />
 
           <h2 className="mt-16 text-2xl font-semibold tracking-tight text-gray-900 sm:text-3xl">
             Dage, mange har fri
@@ -215,10 +234,8 @@ export function ArbejdsdagePage({ year }: { year: number }) {
           </ul>
 
           <p className="mt-12 leading-relaxed text-gray-700">
-            Helligdagene følger kalenderen for danske helligdage (påske beregnes
-            efter den gregorianske påskeregel; kilde: folkekirkens kalender hos
-            Kirkeministeriet, og store bededag er afskaffet som helligdag fra
-            2024). Vil du samle{" "}
+            Påsken og de dage, der følger den, er beregnet. <HolidayLawSource />{" "}
+            Vil du samle{" "}
             <Link
               href="/tidsregistrering"
               className="font-medium text-brand-700 underline"

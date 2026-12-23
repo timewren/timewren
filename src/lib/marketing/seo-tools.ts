@@ -69,7 +69,14 @@ export const seoTools = {
       title: "Find månedens normtimer",
       description: "Se normtimer ved fuldtid og deltid.",
     },
-    extraLinks: CALCULATOR_LINKS,
+    extraLinks: [
+      {
+        href: "/tidsregistrering",
+        title: "Tidsregistrering",
+        description: "Når timerne skal gemmes fra dag til dag.",
+      },
+      ...CALCULATOR_LINKS,
+    ],
   },
   holiday: {
     slug: "feriepenge-beregner",
@@ -106,6 +113,13 @@ export const seoTools = {
       title: "Beregn timeløn",
       description: "Regn mellem time-, måneds- og årsløn.",
     },
+    extraLinks: [
+      {
+        href: "/timeseddel-skabelon",
+        title: "Timeseddel-skabelon",
+        description: "Gratis timeseddel i Excel og PDF.",
+      },
+    ],
     source: {
       href: "https://www.borger.dk/arbejde-dagpenge-ferie/Oversigt-ferie/loenmodtager-og-ferie",
       label: "Borger.dk om feriepenge",
@@ -147,7 +161,14 @@ export const seoTools = {
       title: "Arbejdstimer pr. måned",
       description: "Find normtimer med danske helligdage.",
     },
-    extraLinks: CALCULATOR_LINKS,
+    extraLinks: [
+      {
+        href: "/tidsregistrering",
+        title: "Tidsregistrering",
+        description: "Når timerne skal gemmes fra dag til dag.",
+      },
+      ...CALCULATOR_LINKS,
+    ],
   },
   rounding: {
     slug: "afrunding-af-timer",
@@ -227,6 +248,13 @@ export const seoTools = {
       title: "Beregn projektets deadline",
       description: "Regn videre på kapacitet og tid frem til levering.",
     },
+    extraLinks: [
+      {
+        href: "/timeregistrering-konsulent",
+        title: "Timeregistrering for konsulenter",
+        description: "Fra møde og forberedelse til faktura.",
+      },
+    ],
   },
   effective: {
     slug: "effektiv-timepris-beregner",
@@ -264,5 +292,12 @@ export const seoTools = {
       title: "Find din fremtidige timepris",
       description: "Beregn hvad du skal tage for næste opgave.",
     },
+    extraLinks: [
+      {
+        href: "/timeregistrering-freelancer",
+        title: "Timeregistrering for freelancere",
+        description: "Timer, klippekort og faktura samme sted.",
+      },
+    ],
   },
 } satisfies Record<Calculation, SeoTool>;

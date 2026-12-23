@@ -40,6 +40,7 @@ const MAIN: FooterColumn[] = [
       { href: "/timeregistrering-udvikler", labelKey: "developers" },
       { href: "/timeregistrering-fotograf", labelKey: "photographers" },
       { href: "/timeregistrering-oversaetter", labelKey: "translators" },
+      { href: "/haandvaerker", labelKey: "tradespeople" },
     ],
   },
   {
@@ -58,6 +59,7 @@ const MAIN: FooterColumn[] = [
       { href: "/skabeloner", labelKey: "templates" },
       { href: "/arbejdstimer-pr-maaned", labelKey: "workHoursPerMonth" },
       { href: "/arbejdsdage-2027", labelKey: "workdays2027" },
+      { href: "/helligdage-2027", labelKey: "holidays2027" },
       { href: "/arbejdsdage", labelKey: "workdaysAll" },
       { href: "/faq", labelKey: "faq" },
       { href: "/changelog", labelKey: "news" },
@@ -104,6 +106,7 @@ const COMPACT: FooterColumn[] = [
       { href: "/arbejdstimer-beregner", labelKey: "workHoursCalculator" },
       { href: "/timepris-beregner", labelKey: "hourlyRateCalculator" },
       { href: "/klippekort-prisberegner", labelKey: "prepaidPriceCalculator" },
+      { href: "/blog/klippekort-skabelon", labelKey: "prepaidTemplate" },
       { href: "/timeseddel-skabelon", labelKey: "timesheetTemplate" },
       { href: "/faktura-skabelon", labelKey: "invoiceTemplate" },
       { href: "/moms-beregner", labelKey: "vatCalculator" },

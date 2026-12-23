@@ -4,6 +4,7 @@ import { BelaegningsgradBeregner } from "@/components/marketing/BelaegningsgradB
 import { SEOPageLayout } from "@/components/marketing/SEOPageLayout";
 import { ToolLeadCapture } from "@/components/marketing/ToolLeadCapture";
 import { ToolUsageTracker } from "@/components/marketing/ToolUsageTracker";
+import { PLAN_PRICES } from "@/lib/marketing/pricing-copy";
 
 const TITLE = "Belægningsgrad-beregner for konsulenter og bureauer";
 const DESCRIPTION =
@@ -82,6 +83,11 @@ export default function BelaegningsgradBeregnerPage() {
       relatedTitle="Relaterede værktøjer"
       relatedSubtitle="Regn videre på timer og priser:"
       relatedLinks={[
+        {
+          href: "/timeregistrering-konsulent",
+          title: "Timeregistrering for konsulenter",
+          description: "Fra møde og forberedelse til faktura.",
+        },
         {
           href: "/timepris-beregner",
           title: "Timepris-beregner",
@@ -211,9 +217,9 @@ export default function BelaegningsgradBeregnerPage() {
             >
               Team
             </Link>{" "}
-            koster 49 kr. pr. bruger om måneden, og Gratis dækker op til 3
-            brugere, så et lille bureau kan måle belægningen, før der skal
-            betales.
+            koster {PLAN_PRICES.team.price} ({PLAN_PRICES.team.extra}), og
+            Gratis dækker op til 3 brugere, så et lille bureau kan måle
+            belægningen, før der skal betales.
           </p>
         </div>
       </section>

@@ -108,7 +108,7 @@ export function ArbejdstimerBeregner() {
                   placeholder="0"
                   className="w-full rounded-lg border border-slate-300 px-4 py-2.5 pr-12 text-slate-900 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20"
                 />
-                <span className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-sm text-slate-400">
+                <span className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-sm text-slate-600">
                   kr/t
                 </span>
               </div>
@@ -215,7 +215,9 @@ export function ArbejdstimerBeregner() {
           </div>
         </div>
       </div>
-      {totalMinutes > 0 && <CalculatorCta tool="arbejdstimer-beregner" />}
+      {totalMinutes > 0 && (
+        <CalculatorCta tool="arbejdstimer-beregner" minutes={totalMinutes} />
+      )}
     </div>
   );
 }

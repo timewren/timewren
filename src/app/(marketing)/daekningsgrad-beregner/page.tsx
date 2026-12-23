@@ -83,6 +83,11 @@ export default function DaekningsgradBeregnerPage() {
       relatedSubtitle="Regn videre på din forretning:"
       relatedLinks={[
         {
+          href: "/timeregistrering-haandvaerker",
+          title: "Timeregistrering for håndværkere",
+          description: "Timer, materialer og kørsel fra telefonen.",
+        },
+        {
           href: "/belaegningsgrad-beregner",
           title: "Belægningsgrad-beregner",
           description: "Hvor stor en del af tiden bliver faktureret?",

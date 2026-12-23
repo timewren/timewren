@@ -114,6 +114,11 @@ export default function UgentligTimerapportPage() {
 
   const relatedLinks = [
     {
+      href: "/timeregistrering-konsulent",
+      title: "Timeregistrering for konsulenter",
+      description: "Fra møde og forberedelse til faktura.",
+    },
+    {
       href: "/arbejdstimer-beregner",
       title: "Arbejdstimer-beregner",
       description: "Beregn timer mellem to tidspunkter.",

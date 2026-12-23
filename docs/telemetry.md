@@ -51,6 +51,19 @@ Each click on a signup link sends `cta_signup_click` with its placement (for exa
 
 TimeWren adds a few events, all without cookies and never with typed text: `github_click` (a link to github.com/timewren), `install_copy` (a copied install command, with the install method and page), `docs_search` (only the number of results, never the search text), `cta_signup_click` (placement, landing page, traffic source and optional plan) and, on `signup_completed`, the placement (`kilde`), the plan and the `utm_source`, `utm_medium` and `utm_campaign` of the visit. The click source from the URL or attribution cookie must pass the same token check as the stored campaign values. Each signup click replaces both placement and plan, so a link without a plan clears a previous selection. The utm values are remembered in the tab's session storage, only after the analytics check passes, and only short tokens of letters, digits, dot, dash and underscore are kept.
 
+### The TimeTrack sign-up funnel
+
+The steps on timetrack.dk, by landing page. `landing` is the path of the first page of the visit. It is kept in memory only, limited to words and a year between 2000 and 2099, so an id or a query can never be sent (`landingPath` in `src/lib/marketing/signup-refs.ts`), and follows the sign-up link to app.timetrack.dk as the parameter `landing`. TimeWren sends none of these extra fields.
+
+| Step | Event | Data | Sent by |
+| --- | --- | --- | --- |
+| Use a calculator | `tool_used` | tool | `UmamiToolAnalytics` |
+| Click the next step under a result | `calculator_cta_click` | tool; step `signup`, `timesheet` (download a month sheet) or `rate` (on to the hourly rate calculator) | `trackCalculatorStep`, `trackLink` |
+| Click a sign-up link | `cta_signup_click` | landing, placement, page with the link, traffic source, optional plan | `trackLink` |
+| Open and finish sign-up | `signup_started`, `signup_completed` | landing, method; `kilde`, `ref` and plan on completion | `trackSignup` |
+
+What a visitor types in a calculator is never in an event or an address. How to read the numbers, and what they leave out: [marketing/seo-round-2026-12.md](marketing/seo-round-2026-12.md#reading-the-funnel).
+
 ### The TimeWren Cloud funnel
 
 The steps from the site to a paying customer, in order. Every step after signup is sent from the app on timewren.com in the same way as `signup_completed`: one direct POST to the collector with a fixed path (`/dashboard/settings/subscription`), no tracker script, no referrer, no cookies, and only when the statistics check passes (`trackCloudFunnel` in `src/lib/umami-events.ts`). Event data is limited to a known plan (`free`, `privat`, `solo`, `team`, `business`), an interval (`month`, `year`) and a whole number of days; anything else is dropped (`funnelEventData`). No names, emails, organisation ids, amounts or free text.

@@ -2,15 +2,17 @@
 
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef } from "react";
-import { STATISTICS_PARAM } from "@/lib/marketing/signup-refs";
+import { LANDING_PARAM, STATISTICS_PARAM } from "@/lib/marketing/signup-refs";
 import { trackSignup } from "@/lib/umami-events";
 
 /**
  * Fyrer signup-konverteringen for OAuth-signups. Email-flowet tracker på
  * /register, men OAuth redirecter direkte til dashboardet — nye
  * OAuth-brugere lander derfor med ?signup=oauth (newUserCallbackURL i
- * SocialAuthButtons) og trackes her. Parametret fjernes fra URL'en efter
- * første fyring så en reload ikke dobbelt-tæller.
+ * SocialAuthButtons) og trackes her. Ligger i DashboardShell og på
+ * invitationssiden, de to steder `redirect` fra /register peger på.
+ * Parametret fjernes fra URL'en efter første fyring, så en reload ikke
+ * dobbelt-tæller.
  */
 function OAuthSignupTrackerInner() {
   const searchParams = useSearchParams();
@@ -33,6 +35,7 @@ function OAuthSignupTrackerInner() {
     params.delete("kilde");
     params.delete("ref");
     params.delete(STATISTICS_PARAM);
+    params.delete(LANDING_PARAM);
     const query = params.toString();
     router.replace(query ? `${pathname}?${query}` : pathname, {
       scroll: false,

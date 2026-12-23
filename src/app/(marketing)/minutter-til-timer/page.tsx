@@ -106,6 +106,11 @@ export default function MinutterTilTimerPage() {
       relatedSubtitle="Flere gratis værktøjer til dig, der arbejder på timer:"
       relatedLinks={[
         {
+          href: "/timeregistrering-excel",
+          title: "Timeregistrering i Excel",
+          description: "Gratis månedsark med kunde, timepris og beløb.",
+        },
+        {
           href: "/afrunding-af-timer",
           title: "Afrund timer til fakturaen",
           description: "Rund en tidsregistrering op til et aftalt interval.",

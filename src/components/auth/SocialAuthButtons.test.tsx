@@ -28,14 +28,19 @@ afterEach(async () => {
   vi.unstubAllGlobals();
   vi.clearAllMocks();
 });
-async function render(mode: "register" | "login") {
+async function render(mode: "register" | "login", redirectTo?: string) {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   vi.stubGlobal("fetch", async () =>
     Response.json({ microsoft: true, phone: true }),
   );
   await act(async () =>
     root.render(
-      <SocialAuthButtons mode={mode} planTier="team" onSuccess={vi.fn()} />,
+      <SocialAuthButtons
+        mode={mode}
+        planTier={redirectTo ? undefined : "team"}
+        redirectTo={redirectTo}
+        onSuccess={redirectTo ? undefined : vi.fn()}
+      />,
     ),
   );
 }
@@ -49,6 +54,55 @@ it("keeps the plan and marks only new Microsoft accounts", async () => {
   });
   expect(trackSignup).toHaveBeenCalledWith("signup_started", "oauth");
 });
+it.each([
+  [
+    "/dashboard/klippekort/new",
+    "/dashboard/klippekort/new?signup=oauth&ref=klippekort-skabelon&statistik=1&landing=%2Fblog%2Fklippekort-skabelon",
+  ],
+  [
+    "/auth/accept-invitation?token=abc",
+    "/auth/accept-invitation?token=abc&signup=oauth&ref=klippekort-skabelon&statistik=1&landing=%2Fblog%2Fklippekort-skabelon",
+  ],
+])(
+  "sends OAuth accounts to the page they signed up for (%s)",
+  async (to, url) => {
+    vi.stubGlobal(
+      "location",
+      new URL(
+        "https://app.timetrack.dk/register?ref=klippekort-skabelon&statistik=1&landing=%2Fblog%2Fklippekort-skabelon",
+      ),
+    );
+    await render("register", to);
+    await act(async () => container.querySelector("button")?.click());
+    expect(social).toHaveBeenCalledWith({
+      provider: "microsoft-entra-id",
+      callbackURL: to,
+      newUserCallbackURL: url,
+    });
+  },
+);
+
+it("sends SMS accounts to the page they signed up for", async () => {
+  const location = { href: "https://app.timetrack.dk/register", search: "" };
+  await render("register", "/dashboard/klippekort/new");
+  vi.stubGlobal("location", location);
+  verify.mockResolvedValue({});
+  await act(async () =>
+    Array.from(container.querySelectorAll("button"))
+      .find((b) => b.textContent === "sms")
+      ?.click(),
+  );
+  for (let step = 0; step < 2; step++)
+    await act(async () => {
+      container
+        .querySelector("form")
+        ?.dispatchEvent(
+          new Event("submit", { bubbles: true, cancelable: true }),
+        );
+    });
+  expect(location.href).toBe("/dashboard/klippekort/new");
+});
+
 it.each([
   ["register", true, 2],
   ["register", false, 1],

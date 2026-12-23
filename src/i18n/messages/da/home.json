@@ -13,6 +13,7 @@
   "noName": "Uden navn",
   "noDescription": "Uden beskrivelse",
   "prompt": {
+    "fromCalculator": "Tiden kommer fra beregneren. Skriv, hvad du lavede, og hvem det var for, fx “logo til Bager Hansen”. Intet er gemt endnu.",
     "label": "Hvad har du lavet?",
     "placeholder": "fx 2 timer på hjemmeside til Jensen i går",
     "interpret": "Fortolk",

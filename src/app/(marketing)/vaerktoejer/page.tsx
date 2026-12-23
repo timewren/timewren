@@ -40,7 +40,7 @@ export const metadata: Metadata = {
     type: "website",
     images: [
       {
-        url: "/api/og?badge=Gratis%20v%C3%A6rkt%C3%B8jer&title=Gratis%20v%C3%A6rkt%C3%B8jer%20til%20freelancere&subtitle=15%20beregnere%2C%20skabeloner%20og%20timere%20%E2%80%94%20ingen%20login",
+        url: "/api/og?badge=Gratis%20v%C3%A6rkt%C3%B8jer&title=Gratis%20v%C3%A6rkt%C3%B8jer%20til%20freelancere&subtitle=Beregnere%2C%20skabeloner%20og%20kalendere%20uden%20login",
         width: 1200,
         height: 630,
       },
@@ -49,7 +49,7 @@ export const metadata: Metadata = {
   twitter: {
     card: "summary_large_image",
     images: [
-      "/api/og?badge=Gratis%20v%C3%A6rkt%C3%B8jer&title=Gratis%20v%C3%A6rkt%C3%B8jer%20til%20freelancere&subtitle=15%20beregnere%2C%20skabeloner%20og%20timere%20%E2%80%94%20ingen%20login",
+      "/api/og?badge=Gratis%20v%C3%A6rkt%C3%B8jer&title=Gratis%20v%C3%A6rkt%C3%B8jer%20til%20freelancere&subtitle=Beregnere%2C%20skabeloner%20og%20kalendere%20uden%20login",
     ],
   },
 };
@@ -101,8 +101,7 @@ const CATEGORIES: { title: string; tools: Tool[] }[] = [
       {
         href: "/ufaktureret-tid-beregner",
         title: "Ufaktureret tid-beregner",
-        description:
-          "Se hvad glemte timer koster dig om året. De fleste taber 2-5 timer om ugen.",
+        description: "Se, hvad glemte timer koster dig om året.",
         icon: TrendingDown,
       },
       {
@@ -154,7 +153,7 @@ const CATEGORIES: { title: string; tools: Tool[] }[] = [
         href: "/skabeloner",
         title: "Skabelon-bibliotek",
         description:
-          "Download timeseddel, faktura, klippekort-aftale og tilbud som Excel/Word.",
+          "Hent timeseddel, faktura, klippekort-aftale og tilbud i Excel, Word og PDF.",
         icon: FileText,
       },
       {
@@ -167,8 +166,22 @@ const CATEGORIES: { title: string; tools: Tool[] }[] = [
       {
         href: "/timeseddel-skabelon",
         title: "Timeseddel-skabelon",
-        description: "Klassisk timeseddel til print eller regneark.",
+        description: "Timeseddel til en uge i Excel eller som PDF til print.",
         icon: FileSpreadsheet,
+      },
+      {
+        href: "/timeregistrering-excel",
+        title: "Timeregistrering i Excel",
+        description:
+          "Månedsark med kunde, timepris og beløb, og hvordan du bruger det.",
+        icon: FileSpreadsheet,
+      },
+      {
+        href: "/blog/klippekort-skabelon",
+        title: "Klippekort-skabelon",
+        description:
+          "Aftale om forudbetalte timer i Word og PDF, og et saldoark i Excel.",
+        icon: CreditCard,
       },
       {
         href: "/ugentlig-timerapport",
@@ -231,6 +244,19 @@ const CATEGORIES: { title: string; tools: Tool[] }[] = [
         href: "/arbejdsdage",
         title: "Arbejdsdage pr. år og måned",
         description: "Arbejdsdage og helligdage for hvert år og hver måned.",
+        icon: CalendarClock,
+      },
+      {
+        href: "/arbejdsdage-2027",
+        title: "Arbejdsdage 2027",
+        description: "Arbejdsdage og normtimer for hver måned i 2027.",
+        icon: CalendarClock,
+      },
+      {
+        href: "/helligdage-2027",
+        title: "Helligdage 2027",
+        description:
+          "Alle danske helligdage i 2027, og en fil til din kalender.",
         icon: CalendarClock,
       },
       {

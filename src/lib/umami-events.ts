@@ -1,7 +1,12 @@
 import { readAttributionSource } from "@/components/AttributionCapture";
 import { timewrenLandingSource } from "@/lib/brands/timewren-landings";
 import { calculatorSource } from "@/lib/marketing/calculator-source";
-import { STATISTICS_PARAM, signupOrigin } from "@/lib/marketing/signup-refs";
+import {
+  LANDING_PARAM,
+  landingPath,
+  STATISTICS_PARAM,
+  signupOrigin,
+} from "@/lib/marketing/signup-refs";
 import { statisticsEnabled } from "@/lib/statistics-preference";
 import { marketingSite } from "@/lib/umami-site";
 
@@ -25,6 +30,13 @@ type Tracker = {
   track: (update: (defaults: object) => object) => Promise<void> | void;
 };
 
+/**
+ * TimeTrack: the first page of this visit, so signups can be read per landing
+ * page (docs/telemetry.md). Kept in memory only: nothing is stored on the
+ * device, and a reload starts over from the current page.
+ */
+let landing: string | undefined;
+
 // Keep query strings, hashes and referring paths out of pageviews and events.
 export function trackVisit(name?: string, data?: Props) {
   if (
@@ -33,6 +45,8 @@ export function trackVisit(name?: string, data?: Props) {
     !analyticsAllowed()
   )
     return;
+  if (!name && !isTimewrenHost(location.hostname))
+    landing ??= landingPath(location.pathname);
   const tracker = (window as Window & { umami?: Tracker }).umami;
   try {
     const referrer = document.referrer ? new URL(document.referrer).origin : "";
@@ -217,6 +231,14 @@ function isOwnAppHost(host: string) {
   );
 }
 
+/**
+ * A next step after a calculator that is not a signup link: a downloaded
+ * timesheet or a second calculator. Fixed names only, never what was entered.
+ */
+export function trackCalculatorStep(tool: string, step: "timesheet" | "rate") {
+  trackVisit("calculator_cta_click", { tool, step });
+}
+
 export function trackLink(event: MouseEvent) {
   const link =
     event.target instanceof Element ? event.target.closest("a") : null;
@@ -224,13 +246,17 @@ export function trackLink(event: MouseEvent) {
   const signup = link.pathname === "/register";
   const tool = signup ? calculatorSource(link.search) : undefined;
   if (tool && link.hasAttribute("data-calculator-result"))
-    trackVisit("calculator_cta_click", { tool });
+    trackVisit("calculator_cta_click", {
+      tool,
+      ...(isTimewrenHost(location.hostname) ? {} : { step: "signup" }),
+    });
   if (signup || link.hasAttribute("data-cta") || link.classList.contains("btn"))
     trackVisit("CTA Click");
   // Signup on the app host: carry over that statistics are allowed here.
   if (signup && isOwnAppHost(link.hostname) && analyticsAllowed()) {
     const target = new URL(link.href);
     target.searchParams.set(STATISTICS_PARAM, "1");
+    if (landing) target.searchParams.set(LANDING_PARAM, landing);
     link.href = target.href;
   }
   if (signup) {
@@ -244,6 +270,7 @@ export function trackLink(event: MouseEvent) {
       location: link.dataset.signupLocation ?? location.pathname,
       lp,
       kilde: signupTrafficSource(),
+      ...(landing ? { landing } : {}),
       ...(link.dataset.signupPlan ? { plan: link.dataset.signupPlan } : {}),
     });
     if (marketingSite(location.hostname) && isTimewrenHost(location.hostname)) {
@@ -386,6 +413,9 @@ export function trackSignup(
         ? signupOrigin(location.search)
         : {};
     const kilde = calculator ?? placement;
+    const firstPage = isTimewrenHost(host)
+      ? undefined
+      : landingPath(new URLSearchParams(location.search).get(LANDING_PARAM));
     const page =
       name === "signup_completed" ? timewrenLandingSource(location) : undefined;
     const endpoint = new URL(
@@ -412,6 +442,7 @@ export function trackSignup(
             ...(page ? { page } : {}),
             ...attribution,
             ...origin,
+            ...(firstPage ? { landing: firstPage } : {}),
           },
         },
       }),

@@ -147,6 +147,11 @@ const nextConfig: NextConfig = {
         permanent: true,
       },
       {
+        source: "/dinero-timeregistrering",
+        destination: "/dinero",
+        permanent: true,
+      },
+      {
         source: "/timetracking",
         destination: "/time-tracking",
         permanent: true,

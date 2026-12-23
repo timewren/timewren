@@ -6,6 +6,7 @@ import sitemap from "./sitemap";
 
 const MOVED = [
   ["/konsulent-timeregistrering", "/timeregistrering-konsulent"],
+  ["/dinero-timeregistrering", "/dinero"],
   ["/timetracking", "/time-tracking"],
   ["/time-tracking-app", "/time-tracking"],
 ] as const;

@@ -33,6 +33,20 @@ describe("middleware: app-host og søgemaskiner", () => {
     );
   });
 
+  it.each([undefined, "", "308", "301", "abc"])(
+    "svarer 308 på /tidsregistrering, når SUBDOMAIN_REDIRECT_STATUS er %j",
+    (value) => {
+      vi.stubEnv("SUBDOMAIN_REDIRECT_STATUS", value);
+      const res = middleware(
+        request("https://app.timetrack.dk/tidsregistrering"),
+      );
+      expect(res.status).toBe(308);
+      expect(res.headers.get("location")).toBe(
+        "https://timetrack.dk/tidsregistrering",
+      );
+    },
+  );
+
   it("kan sættes tilbage til midlertidige redirects", () => {
     vi.stubEnv("SUBDOMAIN_REDIRECT_STATUS", "307");
     const res = middleware(request("https://app.timetrack.dk/online-stopur"));

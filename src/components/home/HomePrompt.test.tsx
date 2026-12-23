@@ -92,11 +92,16 @@ describe("HomePrompt: første registrering på én skærm", () => {
     vi.unstubAllGlobals();
   });
 
-  async function render() {
+  async function render(prefill?: string) {
     await act(async () =>
       root.render(
         <NextIntlClientProvider locale="da" messages={messages}>
-          <HomePrompt showClients showProjects showKlippekort={false} />
+          <HomePrompt
+            showClients
+            showProjects
+            showKlippekort={false}
+            prefill={prefill}
+          />
         </NextIntlClientProvider>,
       ),
     );
@@ -127,6 +132,31 @@ describe("HomePrompt: første registrering på én skærm", () => {
     [...host.querySelectorAll<HTMLButtonElement>("button")].find((b) =>
       b.textContent?.startsWith("Gem"),
     );
+
+  it("tiden fra en beregner er et forslag, som brugeren selv gemmer", async () => {
+    api.clients = [];
+    await render("1 t 45 min");
+    const input = host.querySelector<HTMLInputElement>(
+      'input[name="freetext"]',
+    );
+    expect(input?.value).toBe("1 t 45 min ");
+    expect(host.textContent).toContain("Tiden kommer fra beregneren");
+    expect(api.createEntry).not.toHaveBeenCalled();
+
+    await write("1 t 45 min opkald");
+    await act(async () => saveButton()?.click());
+    expect(api.createEntry).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ hours: 1.75 }),
+    );
+  });
+
+  it("uden beregner er feltet tomt og uden ekstra tekst", async () => {
+    await render();
+    expect(
+      host.querySelector<HTMLInputElement>('input[name="freetext"]')?.value,
+    ).toBe("");
+    expect(host.textContent).not.toContain("beregneren");
+  });
 
   it("opretter kunden fra teksten og gemmer tiden på den", async () => {
     api.clients = [];

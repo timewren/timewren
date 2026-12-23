@@ -1,6 +1,7 @@
 import { CreditCard, ShieldCheck, Wallet } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { KlippekortNextStep } from "@/components/marketing/KlippekortNextStep";
 import { KlippekortPrisBeregner } from "@/components/marketing/KlippekortPrisBeregner";
 import { SEOPageLayout } from "@/components/marketing/SEOPageLayout";
 import { ToolLeadCapture } from "@/components/marketing/ToolLeadCapture";
@@ -132,7 +133,7 @@ export default function KlippekortPrisBeregnerPage() {
         {
           href: "/blog/klippekort-skabelon",
           title: "Gratis klippekortskabelon",
-          description: "Hent en aftale i Word og et saldoark i Excel.",
+          description: "Aftale i Word og PDF, og et saldoark i Excel.",
         },
         {
           href: "/klippekort",
@@ -158,6 +159,7 @@ export default function KlippekortPrisBeregnerPage() {
           <ToolUsageTracker tool="klippekort-prisberegner">
             <KlippekortPrisBeregner />
           </ToolUsageTracker>
+          <KlippekortNextStep signupRef="klippekort-prisberegner" />
           <ToolLeadCapture tool="klippekort-prisberegner" />
         </div>
       </section>

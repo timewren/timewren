@@ -166,6 +166,13 @@ export default function DesktopAppComingSoonPost() {
             <p className="mb-4 font-semibold text-slate-900">
               Vil du prøve TimeTrack i browseren først?
             </p>
+            <p className="mb-4 text-slate-700">
+              Er du mest på farten, så se{" "}
+              <Link href="/timeregistrering-app" className="underline">
+                appen til tidsregistrering på telefonen
+              </Link>
+              .
+            </p>
             <Link
               href="/pricing"
               className="inline-flex items-center gap-2 rounded-lg bg-brand-600 px-6 py-3 font-medium text-white transition-colors hover:bg-brand-700"

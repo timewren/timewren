@@ -1,16 +1,20 @@
-import { ArrowRight, Download } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Footer } from "@/components/Footer";
 import { BlogBreadcrumbs } from "@/components/marketing/Breadcrumbs";
-import { CampaignLink } from "@/components/marketing/CampaignLink";
-import { mk } from "@/components/marketing/mk";
+import { FAQAccordion } from "@/components/marketing/FAQAccordion";
+import { KlippekortNextStep } from "@/components/marketing/KlippekortNextStep";
+import { KlippekortPrisBeregner } from "@/components/marketing/KlippekortPrisBeregner";
+import { SHOTS, Shot } from "@/components/marketing/Shot";
+import { TemplateDownloads } from "@/components/marketing/TemplateDownloads";
+import { ToolUsageTracker } from "@/components/marketing/ToolUsageTracker";
 import { Navigation } from "@/components/Navigation";
-import { appLinkHref, getMarketingUrl } from "@/lib/config";
+import { getMarketingUrl } from "@/lib/config";
+import { FREE_LIMITS, PLAN_PRICES } from "@/lib/marketing/pricing-copy";
 
 const TITLE = "Klippekort-skabelon til kunder: gratis aftale i Word";
 const DESCRIPTION =
-  "Gratis klippekort-skabelon til virksomheder og freelancere, der sælger forudbetalte timer. Download aftalen i Word, se hvad den skal indeholde, og hvordan du holder styr på saldoen.";
+  "Gratis klippekort-skabelon til dig, der sælger timer på forhånd: aftale i Word og PDF og et saldoark i Excel. Se, hvad der skal stå, og regn prisen ud.";
 
 export const metadata: Metadata = {
   title: TITLE,
@@ -22,6 +26,28 @@ export const metadata: Metadata = {
   },
   alternates: { canonical: "/blog/klippekort-skabelon" },
 };
+
+const FAQ = [
+  {
+    question: "Skal der moms på et klippekort?",
+    answer:
+      "Aftalen og beregneren regner uden moms og viser prisen med 25 % moms ved siden af. Hvornår momsen skal afregnes på forudbetalte timer, afhænger af, hvad kortet kan bruges til. Spørg din revisor, før du sender den første faktura.",
+  },
+  {
+    question: "Hvor længe skal et klippekort gælde?",
+    answer:
+      "Det bestemmer I selv i aftalen. Skabelonen foreslår 12 måneder og et varsel 30 dage før udløb, så kunden når at bruge timerne.",
+  },
+  {
+    question: "Hvad gør jeg, når alle timer er brugt?",
+    answer:
+      "Sig det til kunden, før kortet er tomt, og aftal, om der skal købes et nyt, eller om resten afregnes efter timepris. Skriv det gerne ind i aftalen fra starten.",
+  },
+  {
+    question: "Hvad koster klippekort i TimeTrack?",
+    answer: `Klippekort er med på alle planer. ${FREE_LIMITS} Selvstændig koster ${PLAN_PRICES.selvstaendig.price} ekskl. moms og har ubegrænset antal kunder.`,
+  },
+];
 
 export default function KlippekortSkabelonPage() {
   const schema = {
@@ -36,11 +62,21 @@ export default function KlippekortSkabelonPage() {
       url: "https://timetrack.dk",
     },
     datePublished: "2026-10-11",
-    dateModified: "2026-12-18",
+    dateModified: "2026-12-22",
     mainEntityOfPage: {
       "@type": "WebPage",
       "@id": new URL("/blog/klippekort-skabelon", getMarketingUrl()).href,
     },
+  };
+
+  const faqSchema = {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    mainEntity: FAQ.map((f) => ({
+      "@type": "Question",
+      name: f.question,
+      acceptedAnswer: { "@type": "Answer", text: f.answer },
+    })),
   };
 
   return (
@@ -49,6 +85,11 @@ export default function KlippekortSkabelonPage() {
         type="application/ld+json"
         // biome-ignore lint/security/noDangerouslySetInnerHtml: statisk JSON-LD
         dangerouslySetInnerHTML={{ __html: JSON.stringify(schema) }}
+      />
+      <script
+        type="application/ld+json"
+        // biome-ignore lint/security/noDangerouslySetInnerHtml: statisk JSON-LD
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(faqSchema) }}
       />
       <Navigation />
 
@@ -70,39 +111,17 @@ export default function KlippekortSkabelonPage() {
           </div>
         </header>
 
-        <section className="mt-6 rounded-2xl border border-tt-streg bg-tt-flade p-5">
+        <section className="mt-8">
           <h2 className="text-xl font-semibold text-tt-blaek">
             Hent gratis skabeloner til klippekort
           </h2>
-          <p className="mt-2 text-tt-graa">
-            Tilpas aftalen i Word. Skriv de købte timer og dit forbrug i Excel,
-            så regner arket ud, hvor mange timer kunden har tilbage.
+          <p className="mt-2 mb-4 text-tt-graa">
+            Ret aftalen til i Word, eller print PDF&apos;en og udfyld den i
+            hånden. Du skal ikke logge ind.
           </p>
-          <div className="mt-4 flex flex-wrap gap-3">
-            <a
-              href="/skabeloner/klippekort-aftale.docx"
-              download
-              className={`${mk.btnPrimary} gap-2`}
-            >
-              <Download aria-hidden="true" className="h-4 w-4" />
-              Hent aftalen i Word
-            </a>
-            <a
-              href="/skabeloner/klippekort-saldo.xlsx"
-              download
-              className={`${mk.btnSecondary} gap-2`}
-            >
-              <Download aria-hidden="true" className="h-4 w-4" />
-              Hent saldoarket i Excel
-            </a>
-          </div>
-          <p className="mt-4 text-tt-graa">
-            Vil du have timerne trukket fra automatisk?{" "}
-            <Link href="/klippekort" className={mk.link}>
-              Se, hvordan klippekort virker i TimeTrack
-            </Link>
-            .
-          </p>
+          <TemplateDownloads
+            keys={["klippekort-aftale", "klippekort-saldo", "klippekort-pdf"]}
+          />
         </section>
 
         <div className="prose-article mt-12 space-y-8 text-slate-700 leading-relaxed">
@@ -188,21 +207,24 @@ export default function KlippekortSkabelonPage() {
             det, eller om de selv kan se saldoen i en kundeportal.
           </p>
 
-          <h2 className="text-2xl font-bold text-slate-900">
+          <h2
+            id="pris"
+            className="scroll-mt-24 text-2xl font-bold text-slate-900"
+          >
             Hvad skal klippekortet koste?
           </h2>
           <p>
-            De fleste giver 5 til 15 procent rabat, fordi kunden betaler på
-            forhånd. Jo større pakken er, jo større rabat. Brug{" "}
-            <Link
-              href="/klippekort-prisberegner"
-              className="text-brand-600 underline hover:text-brand-700"
-            >
-              klippekort-prisberegneren
-            </Link>{" "}
-            til at finde pakkeprisen og den effektive timepris, før du skriver
-            tallet ind i aftalen. Er du i tvivl om selve timeprisen, så start
-            med{" "}
+            Kunden betaler på forhånd, så du kan give lidt rabat uden at tabe på
+            det. Skriv din timepris, og se, hvad pakken koster, før du sætter
+            tallet ind i aftalen. Tallene bliver i din browser.
+          </p>
+          <ToolUsageTracker tool="klippekort-prisberegner">
+            <KlippekortPrisBeregner />
+          </ToolUsageTracker>
+          <p>
+            Et eksempel: 20 timer til 800 kr. er 16.000 kr. Med 10 procent rabat
+            bliver det 14.400 kr. ekskl. moms, altså 720 kr. i timen. Er du i
+            tvivl om selve timeprisen, så start med{" "}
             <Link
               href="/timepris-beregner"
               className="text-brand-600 underline hover:text-brand-700"
@@ -228,11 +250,14 @@ export default function KlippekortSkabelonPage() {
             >
               TimeTrack
             </Link>{" "}
-            trækkes registreret tid automatisk fra kundens klippekort. Du får
-            besked, når saldoen er lav, og kunden kan selv se forbrug og
-            restsaldo i kundeportalen. Skabelonen dækker aftalen, og systemet
-            holder styr på timerne bagefter.
+            trækkes registreret tid fra kundens klippekort. Du får besked, når
+            saldoen er lav, og kunden kan selv se forbrug og restsaldo i
+            kundeportalen.
           </p>
+          <Shot
+            shot={SHOTS.klippekort}
+            caption="Klippekort i TimeTrack, med opdigtede testkunder."
+          />
           <p>
             Vil du læse mere om modellen, så se{" "}
             <Link
@@ -252,24 +277,19 @@ export default function KlippekortSkabelonPage() {
           </p>
         </div>
 
-        {/* CTA */}
-        <div className="mt-16 rounded-2xl bg-slate-50 p-8 text-center">
-          <h2 className="text-2xl font-bold text-slate-900">
-            Hold styr på klippekortene automatisk
+        <KlippekortNextStep signupRef="klippekort-skabelon" />
+
+        <section className="mt-16">
+          <h2 className="mb-6 text-2xl font-bold text-slate-900">
+            Spørgsmål og svar
           </h2>
-          <p className="mt-2 text-slate-600">
-            Tiden trækkes fra saldoen, kunden ser forbruget selv, og du får
-            besked før pakken er brugt.
-          </p>
-          <CampaignLink
-            data-signup-location="article"
-            href={appLinkHref("/register")}
-            className="mt-6 inline-flex min-h-11 items-center gap-2 rounded-lg bg-tt-gran px-4 py-3 font-semibold text-tt-paa-gran hover:bg-tt-gran-moerk"
-          >
-            Prøv klippekort i TimeTrack
-            <ArrowRight className="h-5 w-5" />
-          </CampaignLink>
-        </div>
+          <FAQAccordion
+            items={FAQ.map((f) => ({
+              question: f.question,
+              answer: <p>{f.answer}</p>,
+            }))}
+          />
+        </section>
       </article>
 
       <Footer />

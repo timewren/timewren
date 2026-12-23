@@ -4,8 +4,12 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AD_LANDINGS } from "@/lib/marketing/ad-landings";
 import { SEGMENTS } from "@/lib/marketing/segments";
-import { signupRef } from "@/lib/marketing/signup-refs";
-import { trackLink, trackSignup } from "./umami-events";
+import {
+  landingPath,
+  signupCallbackQuery,
+  signupRef,
+} from "@/lib/marketing/signup-refs";
+import { trackCalculatorStep, trackLink, trackSignup } from "./umami-events";
 
 vi.mock("./umami-site", () => ({
   marketingSite: (host: string) =>
@@ -191,5 +195,118 @@ describe("placering, plan og kilde", () => {
     expect(all.filter((ref) => signupRef(ref) !== ref)).toEqual([]);
     expect(signupRef("fri-tekst")).toBeUndefined();
     expect(signupRef("constructor")).toBeUndefined();
+  });
+});
+
+describe("tragten pr. landingsside", () => {
+  // Landingssiden huskes i modulets hukommelse: hvert forløb får sit eget.
+  async function visit(pages: string[]) {
+    vi.resetModules();
+    const events = await import("./umami-events");
+    for (const page of pages) {
+      vi.stubGlobal("location", new URL(page));
+      events.trackVisit();
+    }
+    const a = document.createElement("a");
+    a.href = "https://app.timetrack.dk/register?kilde=minutter-til-timer";
+    a.dataset.calculatorResult = "";
+    a.addEventListener("click", (e) => {
+      e.preventDefault();
+      events.trackLink(e);
+    });
+    a.click();
+    return { events, target: a.href };
+  }
+  const event = (name: string) =>
+    track.mock.results.map((r) => r.value).find((e) => e.name === name);
+
+  it("følger første side fra klik til gennemført tilmelding", async () => {
+    const { events, target } = await visit([
+      "https://timetrack.dk/minutter-til-timer?q=hemmeligt",
+      "https://timetrack.dk/pricing",
+    ]);
+    expect(event("calculator_cta_click").data).toEqual({
+      tool: "minutter-til-timer",
+      step: "signup",
+    });
+    expect(event("cta_signup_click").data).toMatchObject({
+      lp: "/pricing",
+      landing: "/minutter-til-timer",
+    });
+    vi.stubGlobal("location", new URL(target));
+    events.trackSignup("signup_started", "email");
+    events.trackSignup("signup_completed", "email");
+    expect(sent().map((p) => p.data)).toEqual([
+      { method: "email", landing: "/minutter-til-timer" },
+      {
+        method: "email",
+        kilde: "minutter-til-timer",
+        landing: "/minutter-til-timer",
+      },
+    ]);
+    expect(JSON.stringify([track.mock.results, sent()])).not.toContain(
+      "hemmeligt",
+    );
+  });
+
+  it("uden statistik følger siden ikke med", async () => {
+    cookie.value = "tt_statistics=off";
+    const { target } = await visit(["https://timetrack.dk/dinero"]);
+    expect(target).toBe(
+      "https://app.timetrack.dk/register?kilde=minutter-til-timer",
+    );
+  });
+
+  it("TimeWrens klik er uændrede", async () => {
+    await visit(["https://timewren.com/pricing"]);
+    expect(event("calculator_cta_click").data).toEqual({
+      tool: "minutter-til-timer",
+    });
+    expect(event("cta_signup_click").data).not.toHaveProperty("landing");
+  });
+
+  it("OAuth bærer siden videre, men kun sammen med markøren", () => {
+    expect(signupCallbackQuery("?statistik=1&landing=/dinero")).toBe(
+      "&statistik=1&landing=%2Fdinero",
+    );
+    expect(signupCallbackQuery("?landing=/dinero")).toBe("");
+    expect(signupCallbackQuery("?statistik=1&landing=/a@b.dk")).toBe(
+      "&statistik=1",
+    );
+  });
+
+  it.each([
+    "/portal/3f2a9c71",
+    "/navn@firma.dk",
+    "/invite/Abc",
+    "/a b",
+    "//ondt.dk",
+    "https://ondt.dk/x",
+    "/x?email=a",
+    `/${"a".repeat(90)}`,
+    "",
+    null,
+  ])("afviser %j som landingsside", (path) => {
+    expect(landingPath(path)).toBeUndefined();
+  });
+
+  it("kender alle sider i sitemappet", async () => {
+    vi.stubEnv("NEXT_PUBLIC_APP_URL", "https://app.timetrack.dk");
+    vi.stubEnv("NEXT_PUBLIC_MARKETING_URL", "https://timetrack.dk");
+    const { default: sitemap } = await import("@/app/sitemap");
+    const paths = sitemap().map((e) => new URL(e.url).pathname);
+    expect(paths.length).toBeGreaterThan(150);
+    expect(
+      paths.filter((p) => !p.endsWith(".txt") && landingPath(p) !== p),
+    ).toEqual([]);
+  });
+
+  it("næste skridt på siden sender kun faste navne", () => {
+    vi.stubGlobal("location", new URL("https://timetrack.dk/arbejdsdage-2027"));
+    trackCalculatorStep("arbejdsdage", "timesheet");
+    expect(event("calculator_cta_click")).toMatchObject({
+      url: "/arbejdsdage-2027",
+      data: { tool: "arbejdsdage", step: "timesheet" },
+    });
   });
 });

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Breadcrumbs } from "@/components/marketing/Breadcrumbs";
+import { HolidayLawSource } from "@/components/marketing/HolidayLawSource";
 import { SEOPageLayout } from "@/components/marketing/SEOPageLayout";
 import {
   ARBEJDSDAGE_YEARS,
@@ -251,9 +252,8 @@ export function ArbejdsdageMonthPage({
           <p className="mt-3 text-sm text-gray-500">
             Valgfri fridage (grundlovsdag, juleaftensdag og nytårsaftensdag) er
             ikke officielle helligdage og tæller med som arbejdsdage i tallene.
-            Helligdagene er beregnet ud fra påskedag; store bededag er afskaffet
-            fra 2024 ved lov vedtaget i 2023. Kilde: folkekirkens kalender
-            (Kirkeministeriet) og lovgivningen om store bededag.
+            Helligdagene er beregnet ud fra påskedag. Store bededag er afskaffet
+            fra 2024. <HolidayLawSource />
           </p>
 
           <p className="mt-10 flex flex-wrap gap-x-6 gap-y-2 text-sm font-medium">

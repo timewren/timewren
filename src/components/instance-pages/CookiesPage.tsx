@@ -84,6 +84,10 @@ export default function CookiesPage() {
                       ["tt_statistics", "statistics", "oneYear"],
                       ["locale", "locale", "oneYear"],
                       ["tt_kode", "campaign", "thirtyDays"],
+                      // Beregnerne findes kun på timetrack.dk.
+                      ...(brand.id === "timetrack"
+                        ? [["tt_udkast", "draft", "oneDay"]]
+                        : []),
                       ["*_oauth_*, *_grant_state", "integration", "tenMinutes"],
                     ].map(([name, purpose, duration]) => (
                       <CookieRow

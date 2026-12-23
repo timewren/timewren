@@ -1,21 +1,29 @@
-import { ArrowRight } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Footer } from "@/components/Footer";
 import { BlogBreadcrumbs } from "@/components/marketing/Breadcrumbs";
-import { CampaignLink } from "@/components/marketing/CampaignLink";
+import { CTASection } from "@/components/marketing/CTASection";
+import { mk } from "@/components/marketing/mk";
+import { SHOTS, Shot } from "@/components/marketing/Shot";
 import { Navigation } from "@/components/Navigation";
-import { appLinkHref, getMarketingUrl } from "@/lib/config";
+import { getMarketingUrl } from "@/lib/config";
+import {
+  FREE_LIMITS,
+  PLAN_PRICES,
+  VAT_NOTE,
+} from "@/lib/marketing/pricing-copy";
+
+const TITLE = "Dinero + TimeTrack: Automatisk fakturering for freelancere";
+const DESCRIPTION =
+  "Forbind Dinero med TimeTrack trin for trin: hent dine kunder, vælg konto, send fakturaen som kladde eller bogført, og se, hvornår den er betalt.";
 
 export const metadata: Metadata = {
-  title: "Dinero + TimeTrack: Automatisk fakturering for freelancere",
-  description:
-    "Lær hvordan du forbinder Dinero med TimeTrack og automatiserer fakturering baseret på dine timer. Trin-for-trin guide til opsætning og daglig brug.",
+  title: TITLE,
+  description: DESCRIPTION,
   openGraph: {
     images: ["/opengraph-image"],
-    title: "Dinero + TimeTrack: Automatisk fakturering for freelancere",
-    description:
-      "Forbind Dinero med TimeTrack og automatiser fakturering baseret på dine registrerede timer.",
+    title: TITLE,
+    description: DESCRIPTION,
   },
   alternates: { canonical: "/blog/dinero-timeregistrering-guide" },
 };
@@ -24,20 +32,16 @@ export default function DineroTimeregistreringGuidePage() {
   const schema = {
     "@context": "https://schema.org",
     "@type": "BlogPosting",
-    headline: "Dinero + TimeTrack: Automatisk fakturering for freelancere",
-    description:
-      "Lær hvordan du forbinder Dinero med TimeTrack og automatiserer fakturering baseret på dine timer.",
-    author: {
-      "@type": "Person",
-      name: "Mads Holst Jensen",
-    },
+    headline: TITLE,
+    description: DESCRIPTION,
+    author: { "@type": "Person", name: "Mads Holst Jensen" },
     publisher: {
       "@type": "Organization",
       name: "TimeTrack",
       url: "https://timetrack.dk",
     },
     datePublished: "2026-04-05",
-    dateModified: "2026-04-05",
+    dateModified: "2026-12-22",
     mainEntityOfPage: {
       "@type": "WebPage",
       "@id": new URL("/blog/dinero-timeregistrering-guide", getMarketingUrl())
@@ -46,7 +50,7 @@ export default function DineroTimeregistreringGuidePage() {
   };
 
   return (
-    <div className="min-h-screen bg-white">
+    <div className={mk.page}>
       <script
         type="application/ld+json"
         // biome-ignore lint/security/noDangerouslySetInnerHtml: statisk JSON-LD
@@ -57,240 +61,155 @@ export default function DineroTimeregistreringGuidePage() {
       <article className="mx-auto max-w-2xl px-4 py-16 sm:px-6 sm:py-24">
         <header>
           <BlogBreadcrumbs slug="dinero-timeregistrering-guide" />
-          <h1 className="mt-4 text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl">
-            Dinero + TimeTrack: Automatisk fakturering for freelancere
+          <h1 className="mt-4 text-3xl font-bold tracking-tight sm:text-4xl">
+            {TITLE}
           </h1>
-          <p className="mt-4 text-lg text-slate-600">
-            Stop med at taste timer manuelt ind i Dinero. Her er hvordan du
-            forbinder de to systemer og sparer tid p&aring; fakturering.
+          <p className="mt-4 text-lg text-tt-graa">
+            Slip for at skrive de samme timer to gange. Her er, hvordan du
+            forbinder de to programmer, og hvad der sker med fakturaen bagefter.
           </p>
-          <div className="mt-4 flex items-center gap-4 text-sm text-slate-500">
-            <span>Af Mads Holst Jensen</span>
-            <span>5. april 2026</span>
-            <span>6 min l&aelig;setid</span>
-          </div>
+          <p className="mt-4 text-sm text-tt-graa">
+            Af Mads Holst Jensen. Opdateret 22. december 2026.
+          </p>
         </header>
 
-        <div className="prose-article mt-12 space-y-8 text-slate-700 leading-relaxed">
-          <h2 className="text-2xl font-bold text-slate-900">
-            Problemet: Dobbeltarbejde med timer og fakturaer
+        <div className={`${mk.body} mt-10 space-y-6`}>
+          <p>
+            Kort fortalt: TimeTrack holder styr på timerne, og Dinero holder
+            styr på regnskabet. Når måneden er slut, laver du fakturaen ud fra
+            timerne i TimeTrack og sender den til Dinero. Vil du kun have
+            overblikket og prisen, så se siden om{" "}
+            <Link href="/dinero" className={mk.link}>
+              timeregistrering til Dinero
+            </Link>
+            .
+          </p>
+
+          <h2 className="pt-6 text-2xl font-bold text-tt-blaek">
+            Forbind Dinero med TimeTrack
           </h2>
-          <p>
-            De fleste freelancere kender det: Du registrerer flittigt dine timer
-            i et tidsregistreringssystem. N&aring;r m&aring;neden er omme,
-            &aring;bner du Dinero, opretter en faktura og taster de samme timer
-            ind igen. Manuelt. Linje for linje.
-          </p>
-          <p>
-            Det er spild af tid, og det giver risiko for fejl. Glemte du den
-            ekstra time torsdag? Var det 800 eller 850 kr/t for den kunde? Med
-            en integration mellem dit tidsregistreringssystem og Dinero
-            forsvinder de sp&oslash;rgsm&aring;l.
-          </p>
-
-          <h2 className="text-2xl font-bold text-slate-900">Hvad er Dinero?</h2>
-          <p>
-            Dinero er et af Danmarks mest popul&aelig;re regnskabsprogrammer for
-            sm&aring; virksomheder og freelancere. Det h&aring;ndterer
-            fakturering, bogf&oslash;ring, moms og &aring;rsregnskab. Mange
-            danske freelancere bruger allerede Dinero som deres
-            &oslash;konomisystem.
-          </p>
-          <p>
-            TimeTrack integrerer direkte med Dinero via OAuth, s&aring; du kan
-            sende fakturaer baseret p&aring; dine registrerede timer uden at
-            forlade TimeTrack.
-          </p>
-
-          <h2 className="text-2xl font-bold text-slate-900">
-            S&aring;dan forbinder du Dinero med TimeTrack
-          </h2>
-
-          <h3 className="text-xl font-semibold text-slate-900">
-            1. G&aring; til Integrationer
-          </h3>
-          <p>
-            I TimeTrack finder du integrationsmenuen under Indstillinger →
-            Integrationer. Her kan du se alle tilg&aelig;ngelige
-            bogf&oslash;ringssystemer.
-          </p>
-
-          <h3 className="text-xl font-semibold text-slate-900">
-            2. V&aelig;lg Dinero og godkend adgang
-          </h3>
-          <p>
-            Klik p&aring; &quot;Forbind med Dinero&quot;. Du bliver sendt til
-            Dineros login-side, hvor du logger ind og godkender at TimeTrack
-            m&aring; oprette fakturaer p&aring; dine vegne. Dette bruger OAuth.
-            TimeTrack f&aring;r aldrig dit Dinero-password.
-          </p>
-
-          <h3 className="text-xl font-semibold text-slate-900">
-            3. V&aelig;lg standardindstillinger
-          </h3>
-          <p>
-            N&aring;r forbindelsen er oprettet, kan du v&aelig;lge
-            standardindstillinger: hvilken produktlinje i Dinero dine timer skal
-            knyttes til, om du vil sende fakturaer som kladde eller direkte, og
-            om betalingsbetingelser skal styres fra TimeTrack eller Dinero.
-          </p>
-
-          <h2 className="text-2xl font-bold text-slate-900">
-            Fra tidsregistrering til faktura: Daglig arbejdsgang
-          </h2>
-
-          <h3 className="text-xl font-semibold text-slate-900">
-            Trin 1: Registr&eacute;r tid som normalt
-          </h3>
-          <p>
-            Du arbejder og registrerer dine timer i TimeTrack, enten med
-            timeren, manuelt eller via kalenderen. Hver tidsregistrering knyttes
-            til en kunde og et projekt.
-          </p>
-
-          <h3 className="text-xl font-semibold text-slate-900">
-            Trin 2: Opret faktura fra timer
-          </h3>
-          <p>
-            N&aring;r du er klar til at fakturere, g&aring;r du til
-            fakturamodulet. Her kan du v&aelig;lge en kunde og en periode.
-            TimeTrack samler automatisk alle ufakturerede timer og viser dem som
-            fakturalinjer.
-          </p>
-          <p>
-            Du kan redigere linjerne, sl&aring; timer sammen eller
-            tilf&oslash;je ekstra poster f&oslash;r du sender. N&aring;r
-            fakturaen ser rigtig ud, klikker du &quot;Send til Dinero&quot;.
-          </p>
-
-          <h3 className="text-xl font-semibold text-slate-900">
-            Trin 3: Fakturaen oprettes i Dinero
-          </h3>
-          <p>
-            TimeTrack opretter fakturaen i Dinero med alle linjer, bel&oslash;b
-            og kundeoplysninger. Afh&aelig;ngigt af dine indstillinger oprettes
-            den som kladde (s&aring; du kan gennemse den i Dinero f&oslash;rst)
-            eller sendes direkte til kunden.
-          </p>
-
-          <h2 className="text-2xl font-bold text-slate-900">
-            Afstemning og overblik
-          </h2>
-          <p>
-            N&aring;r en faktura er sendt til Dinero, markeres de
-            tilh&oslash;rende timer automatisk som fakturerede i TimeTrack. Det
-            giver dig fuldt overblik over:
-          </p>
-          <ul className="list-disc space-y-2 pl-6">
+          <ol className="list-decimal space-y-3 pl-6">
             <li>
-              <strong>Ufakturerede timer:</strong> timer du har registreret men
-              endnu ikke faktureret
+              Tjek, at du har Dinero Pro. Har din virksomhed et andet abonnement
+              hos Dinero, bliver forbindelsen afvist.
             </li>
             <li>
-              <strong>Fakturerede timer:</strong> timer der allerede er sendt
-              til Dinero
+              Åbn Indstillinger og derefter Integrationer i TimeTrack, og vælg
+              Dinero.
             </li>
             <li>
-              <strong>Fakturastatus:</strong> om fakturaen er betalt, afventer
-              eller forfaldent
+              Log ind hos Dinero, og giv TimeTrack adgang. Du logger ind på
+              Dineros egen side, så TimeTrack får aldrig din adgangskode.
+            </li>
+            <li>
+              Hent dine kontakter ind som kunder. Så er navn, adresse og CVR på
+              plads, når du skal fakturere.
+            </li>
+            <li>
+              Vælg den konto i Dinero, som dine timer skal bogføres på. Er du i
+              tvivl, så spørg din revisor eller bogholder.
+            </li>
+          </ol>
+
+          <h2 className="pt-6 text-2xl font-bold text-tt-blaek">
+            Fra timer til faktura
+          </h2>
+          <p>
+            Registrér tiden, som du plejer: med timeren, fra telefonen eller
+            bagefter. Når du vil fakturere, går du til Fakturaer og trykker Fra
+            tidsregistreringer. Vælg kunden og perioden, så står de timer, du
+            ikke har faktureret endnu, som linjer. Ret teksten, hvis kunden skal
+            have det forklaret bedre.
+          </p>
+          <Shot
+            shot={SHOTS.fakturaer}
+            caption="Fakturaer i TimeTrack, med opdigtede testkunder."
+          />
+          <p>
+            Tryk derefter Send til Dinero, og vælg, hvor langt fakturaen skal:
+          </p>
+          <ul className="list-disc space-y-3 pl-6">
+            <li>
+              <strong className="text-tt-blaek">Kladde.</strong> Fakturaen
+              ligger i Dinero, til du selv bogfører den. Det er standard og det
+              sikreste valg de første gange.
+            </li>
+            <li>
+              <strong className="text-tt-blaek">Bogført.</strong> Fakturaen får
+              nummer i Dinero, men bliver ikke sendt til kunden.
+            </li>
+            <li>
+              <strong className="text-tt-blaek">Bogført og sendt.</strong>{" "}
+              Dinero sender fakturaen til kunden på mail.
             </li>
           </ul>
           <p>
-            Det betyder at du aldrig glemmer at fakturere timer, og aldrig
-            fakturerer de samme timer to gange.
+            Timerne på fakturaen bliver mærket som fakturerede, så de ikke
+            kommer med igen næste måned.
           </p>
 
-          <h2 className="text-2xl font-bold text-slate-900">
+          <h2 className="pt-6 text-2xl font-bold text-tt-blaek">
+            Når kunden har betalt
+          </h2>
+          <p>
+            Slå automatisk synkronisering til, så henter TimeTrack
+            betalingsstatus fra Dinero og markerer fakturaen som betalt. Retter
+            du beløb eller linjer i en kladde inde i Dinero, kommer rettelserne
+            derimod ikke tilbage til TimeTrack. Ret derfor helst fakturaen, før
+            du sender den.
+          </p>
+
+          <h2 className="pt-6 text-2xl font-bold text-tt-blaek">
             Klippekort og Dinero
           </h2>
           <p>
-            Bruger du klippekort (forudbetalte timer), er flowet lidt
-            anderledes. Klippekortet faktureres n&aring;r kunden k&oslash;ber
-            det, og timerne tr&aelig;kkes l&oslash;bende fra saldoen. Her
-            beh&oslash;ver du ikke oprette l&oslash;bende fakturaer for
-            individuelle timer, men kun n&aring;r klippekortet er brugt op og
-            kunden skal k&oslash;be et nyt.
+            Sælger du timer på forhånd, er rækkefølgen omvendt. Kunden får
+            fakturaen, når{" "}
+            <Link href="/klippekort" className={mk.link}>
+              klippekortet
+            </Link>{" "}
+            bliver købt, og bagefter trækkes timerne fra saldoen. Der skal ikke
+            laves faktura for hver opgave, før kunden køber et nyt kort. Mangler
+            du en aftale, kan du hente{" "}
+            <Link href="/blog/klippekort-skabelon" className={mk.link}>
+              klippekort-skabelonen
+            </Link>
+            .
           </p>
 
-          <h2 className="text-2xl font-bold text-slate-900">
-            Ofte stillede sp&oslash;rgsm&aring;l
+          <h2 className="pt-6 text-2xl font-bold text-tt-blaek">
+            Moms og andre ting, du skal vide
           </h2>
-
-          <h3 className="text-xl font-semibold text-slate-900">
-            Virker det med andre regnskabssystemer?
-          </h3>
-          <p>
-            Ja. Billy virker p&aring; samme m&aring;de som Dinero. TimeTrack har
-            ogs&aring; en integration med e-conomic, hvor du kan hente dine
-            kunder ind og eksportere fakturagrundlaget.
-          </p>
-
-          <h3 className="text-xl font-semibold text-slate-900">
-            Hvad hvis jeg har flere organisationer i Dinero?
-          </h3>
-          <p>
-            Under OAuth-forbindelsen v&aelig;lger du hvilken organisation i
-            Dinero du vil forbinde. Du kan kun forbinde &eacute;n ad gangen pr.
-            TimeTrack-konto.
-          </p>
-
-          <h3 className="text-xl font-semibold text-slate-900">
-            Kan jeg redigere fakturaen i Dinero bagefter?
-          </h3>
-          <p>
-            Ja. Hvis du opretter fakturaen som kladde, kan du redigere den frit
-            i Dinero f&oslash;r du sender den. &AElig;ndringer i Dinero
-            synkroniseres dog ikke tilbage til TimeTrack.
-          </p>
-        </div>
-
-        {/* CTA */}
-        <div className="mt-16 rounded-2xl bg-slate-50 p-8 text-center">
-          <h2 className="text-2xl font-bold text-slate-900">
-            Automatiser din fakturering
-          </h2>
-          <p className="mt-2 text-slate-600">
-            Forbind TimeTrack med Dinero og g&aring; fra tidsregistrering til
-            faktura p&aring; f&aring; klik.
-          </p>
-          <CampaignLink
-            data-signup-location="article"
-            href={appLinkHref("/register")}
-            className="mt-6 inline-flex items-center gap-2 rounded-xl bg-brand-600 px-8 py-4 font-semibold text-white hover:bg-brand-700"
-          >
-            Start gratis pr&oslash;veperiode
-            <ArrowRight className="h-5 w-5" />
-          </CampaignLink>
-          <p className="mt-2 text-sm text-slate-500">
-            Prøv gratis i 30 dage. Intet betalingskort.
-          </p>
-        </div>
-
-        {/* Related */}
-        <div className="mt-12 border-t border-slate-200 pt-8">
-          <h3 className="font-semibold text-slate-900">Relaterede artikler</h3>
-          <ul className="mt-4 space-y-2">
+          <ul className="list-disc space-y-3 pl-6">
             <li>
-              <Link
-                href="/blog/timeregistrering-freelancer-guide"
-                className="text-brand-600 hover:text-brand-700"
-              >
-                Timeregistrering som freelancer: Den komplette guide →
-              </Link>
+              Fakturaer med 0 % moms sender du direkte fra TimeTrack og ikke
+              gennem Dinero.
             </li>
             <li>
-              <Link
-                href="/blog/klippekort-freelancer"
-                className="text-brand-600 hover:text-brand-700"
-              >
-                Klippekort til kunder: S&aring;dan s&aelig;lger du forudbetalte
-                timer →
+              Integrationen er med på alle planer i TimeTrack, men kræver Dinero
+              Pro. {FREE_LIMITS} Selvstændig koster{" "}
+              {PLAN_PRICES.selvstaendig.price} og har ubegrænset antal kunder.{" "}
+              {VAT_NOTE}
+            </li>
+            <li>
+              Bruger du{" "}
+              <Link href="/billy" className={mk.link}>
+                Billy
               </Link>
+              , er arbejdsgangen den samme. Til{" "}
+              <Link href="/e-conomic" className={mk.link}>
+                e-conomic
+              </Link>{" "}
+              kan du hente kunder ind og eksportere fakturagrundlaget.
             </li>
           </ul>
         </div>
       </article>
 
+      <CTASection
+        title="Prøv det med din næste faktura"
+        subtitle="Forbind Dinero, registrér en uges timer, og send fakturaen over som kladde."
+      />
       <Footer />
     </div>
   );

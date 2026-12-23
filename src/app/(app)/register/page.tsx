@@ -418,6 +418,7 @@ export default function RegisterPage() {
               <SocialAuthButtons
                 mode="register"
                 planTier={redirectTo ? undefined : planParam}
+                redirectTo={redirectTo}
                 divider={
                   <div className="relative">
                     <div className="absolute inset-0 flex items-center">

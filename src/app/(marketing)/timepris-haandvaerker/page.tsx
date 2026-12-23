@@ -88,6 +88,11 @@ export default function TimeprisHaandvaerkerPage() {
       relatedSubtitle="Regn videre på timerne:"
       relatedLinks={[
         {
+          href: "/haandvaerker",
+          title: "TimeTrack til håndværkere",
+          description: "Sager, materialer, kørsel og underskrift.",
+        },
+        {
           href: "/timeregistrering-haandvaerker",
           title: "Timeregistrering for håndværkere",
           description: "Fra timeseddel på pladsen til faktura uden papir.",

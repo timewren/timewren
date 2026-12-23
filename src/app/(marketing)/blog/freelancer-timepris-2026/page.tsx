@@ -233,10 +233,13 @@ export default function FreelancerTimepris2026Page() {
 
         {/* Related links */}
         <div className="mt-12 border-t border-tt-streg pt-8">
-          <h2 className="text-xl font-bold text-tt-blaek">
-            Relaterede artikler
-          </h2>
+          <h2 className="text-xl font-bold text-tt-blaek">Læs videre</h2>
           <ul className="mt-4 space-y-2">
+            <li>
+              <Link href="/timeregistrering-konsulent" className={mk.link}>
+                Timeregistrering for konsulenter
+              </Link>
+            </li>
             <li>
               <Link
                 href="/blog/timeregistrering-freelancer-guide"

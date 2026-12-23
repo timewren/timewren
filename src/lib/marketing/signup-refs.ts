@@ -33,6 +33,8 @@ const SIGNUP_REFS = [
   "hidden-cost-calc-page",
   "hidden-cost-calc-timepris",
   "desktop-pricing",
+  "klippekort-skabelon",
+  "klippekort-prisberegner",
 ] as const;
 
 export function signupRef(value: string | null | undefined) {
@@ -61,16 +63,40 @@ export function hasStatisticsMarker(search: string): boolean {
   return new URLSearchParams(search).get(STATISTICS_PARAM) === "1";
 }
 
-/** Fjerner markøren fra adressen, så et delt link ikke bærer den videre. */
+/**
+ * Den første side i besøget på marketing-hosten, fx "/minutter-til-timer".
+ * Følger med signup-linket sammen med markøren, så tilmeldinger kan ses pr.
+ * landingsside. Kun en sti med små bogstaver og bindestreger (og et årstal
+ * til sidst) går igennem, så hverken id'er, tokens eller søgetekst kan komme
+ * med til statistikken.
+ */
+export const LANDING_PARAM = "landing";
+const LANDING_PART = "(?:n8n|[a-z]+)(?:-[a-z]+|-20\\d\\d|-365)*";
+const LANDING_PATH = new RegExp(
+  `^/(?:${LANDING_PART}(?:/${LANDING_PART}){0,2})?$`,
+);
+
+export function landingPath(value: string | null | undefined) {
+  return value && value.length <= 80 && LANDING_PATH.test(value)
+    ? value
+    : undefined;
+}
+
+/** Fjerner målingens parametre, så et delt link ikke bærer dem videre. */
 export function forgetStatisticsMarker() {
   const url = new URL(window.location.href);
   if (!url.searchParams.has(STATISTICS_PARAM)) return;
   url.searchParams.delete(STATISTICS_PARAM);
+  url.searchParams.delete(LANDING_PARAM);
   window.history.replaceState(window.history.state, "", url);
 }
 
 /** Det, en OAuth-tilmelding skal bære gennem udbyderen for at blive talt. */
 export function signupCallbackQuery(search: string): string {
   const { ref } = signupOrigin(search);
-  return `${ref ? `&ref=${ref}` : ""}${hasStatisticsMarker(search) ? `&${STATISTICS_PARAM}=1` : ""}`;
+  const marker = hasStatisticsMarker(search);
+  const landing = marker
+    ? landingPath(new URLSearchParams(search).get(LANDING_PARAM))
+    : undefined;
+  return `${ref ? `&ref=${ref}` : ""}${marker ? `&${STATISTICS_PARAM}=1` : ""}${landing ? `&${LANDING_PARAM}=${encodeURIComponent(landing)}` : ""}`;
 }

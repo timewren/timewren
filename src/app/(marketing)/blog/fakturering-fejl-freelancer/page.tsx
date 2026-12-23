@@ -313,8 +313,24 @@ export default function FaktureringFejlFreelancerPage() {
 
         {/* Related links */}
         <div className="mt-12 border-t border-slate-200 pt-8">
-          <h3 className="font-semibold text-slate-900">Relaterede artikler</h3>
+          <h3 className="font-semibold text-slate-900">Læs videre</h3>
           <ul className="mt-4 space-y-2">
+            <li>
+              <Link
+                href="/timeregistrering-til-faktura"
+                className="text-brand-600 hover:text-brand-700"
+              >
+                Fra timer til faktura i TimeTrack
+              </Link>
+            </li>
+            <li>
+              <Link
+                href="/dinero"
+                className="text-brand-600 hover:text-brand-700"
+              >
+                Timeregistrering til Dinero
+              </Link>
+            </li>
             <li>
               <Link
                 href="/blog/timeregistrering-freelancer-guide"

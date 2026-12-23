@@ -29,9 +29,9 @@ export const BLOG_POSTS: BlogPost[] = [
     slug: "klippekort-skabelon",
     title: "Klippekort-skabelon til kunder: gratis aftale i Word",
     excerpt:
-      "Download en klippekort-aftale med antal timer, gyldighed, trækning og udløb, og se de tre ting, der oftest bliver glemt.",
+      "Hent en klippekort-aftale i Word eller PDF og et saldoark i Excel, regn prisen ud, og se de tre ting, der oftest bliver glemt.",
     date: "2026-10-11",
-    updated: "2026-12-18",
+    updated: "2026-12-22",
     readTime: "5 min",
     category: "Skabelon",
   },
@@ -86,8 +86,9 @@ export const BLOG_POSTS: BlogPost[] = [
     slug: "dinero-timeregistrering-guide",
     title: "Dinero + TimeTrack: Automatisk fakturering for freelancere",
     excerpt:
-      "Sæt Dinero-integrationen op og lad dine timer flyde direkte ind i dine fakturaer. Trin-for-trin.",
+      "Forbind Dinero trin for trin, og send fakturaen som kladde eller bogført ud fra dine timer.",
     date: "2026-04-05",
+    updated: "2026-12-22",
     readTime: "5 min",
     category: "Integration",
   },

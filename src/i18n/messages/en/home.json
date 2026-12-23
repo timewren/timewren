@@ -13,6 +13,7 @@
   "noName": "Unnamed",
   "noDescription": "No description",
   "prompt": {
+    "fromCalculator": "The time comes from the calculator. Add what you did and for whom, for example “logo for Hansen Bakery”. Nothing is saved yet.",
     "label": "What have you been working on?",
     "placeholder": "e.g. 2 hours on the website for Jensen yesterday",
     "interpret": "Interpret",

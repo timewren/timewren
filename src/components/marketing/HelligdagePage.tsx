@@ -1,7 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { HelligdageTable } from "@/components/marketing/HelligdageTable";
+import { HolidayCalendar } from "@/components/marketing/HolidayCalendar";
+import { HolidayLawSource } from "@/components/marketing/HolidayLawSource";
 import { SEOPageLayout } from "@/components/marketing/SEOPageLayout";
+import { WorkdaysTable } from "@/components/marketing/WorkdaysTable";
 import {
   HELLIGDAGE_YEARS,
   helligdageMeta,
@@ -102,8 +105,10 @@ export function HelligdagePage({ year }: { year: number }) {
           </div>
           <p className="mt-4 text-gray-700">
             Store bededag er ikke med, fordi den blev afskaffet som helligdag
-            fra 2024.
+            fra 2024. <HolidayLawSource />
           </p>
+
+          <HolidayCalendar year={year} />
 
           <h2 className="mt-14 text-2xl font-semibold tracking-tight text-gray-900 sm:text-3xl">
             Dage, mange har fri
@@ -115,6 +120,20 @@ export function HelligdagePage({ year }: { year: number }) {
             <HelligdageTable year={year} optional />
           </div>
 
+          <h2 className="mt-14 text-2xl font-semibold tracking-tight text-gray-900 sm:text-3xl">
+            Arbejdsdage pr. måned i {year}
+          </h2>
+          <p className="mt-3 text-gray-600">
+            Hverdage fra mandag til fredag, når helligdagene er trukket fra.
+          </p>
+          <div className="mt-6">
+            <WorkdaysTable year={year} />
+          </div>
+          <p className="mt-3 text-sm text-gray-600">
+            * Grundlovsdag, juleaftensdag og nytårsaftensdag, når de falder på
+            en hverdag. De tæller med som arbejdsdage.
+          </p>
+
           <p className="mt-10 leading-relaxed text-gray-700">
             Vil du se, hvad helligdagene betyder for din arbejdstid, så se{" "}
             <Link
@@ -124,7 +143,14 @@ export function HelligdagePage({ year }: { year: number }) {
               arbejdsdage {year}
             </Link>
             : {s.workdays} arbejdsdage, når helligdagene på hverdage er trukket
-            fra.
+            fra. Skal timerne skrives ned undervejs, kan du hente en{" "}
+            <Link
+              href="/timeseddel-skabelon"
+              className="font-medium text-brand-700 underline"
+            >
+              gratis timeseddel
+            </Link>
+            .
           </p>
         </div>
       </section>

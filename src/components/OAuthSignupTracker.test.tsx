@@ -13,7 +13,7 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({ replace }),
   useSearchParams: () =>
     new URLSearchParams(
-      "signup=oauth&plan=team&ref=clockify-alt&statistik=1&kilde=x",
+      "signup=oauth&plan=team&ref=clockify-alt&statistik=1&landing=%2Fminutter-til-timer&kilde=x",
     ),
 }));
 vi.mock("@/lib/umami-events", () => ({ trackSignup }));

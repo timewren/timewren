@@ -82,6 +82,11 @@ export default function BillyPage() {
 
   const relatedLinks = [
     {
+      href: "/billy-timeregistrering",
+      title: "Timeregistrering til Billy",
+      description: "Fra registreret tid til kladde i Billy.",
+    },
+    {
       href: "/timeregistrering",
       title: "Timeregistrering",
       description: "Track timer pr. kunde/projekt.",

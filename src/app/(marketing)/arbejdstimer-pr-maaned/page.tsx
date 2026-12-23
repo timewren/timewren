@@ -99,6 +99,11 @@ export default function ArbejdstimerPrMaanedPage() {
       faqItems={FAQ}
       relatedLinks={[
         {
+          href: "/gratis-tidsregistrering",
+          title: "Gratis tidsregistrering",
+          description: "Hvad der er med uden betaling.",
+        },
+        {
           href: "/arbejdsdage-2027",
           title: "Arbejdsdage 2027",
           description: "Se datoer for alle helligdage i 2027.",

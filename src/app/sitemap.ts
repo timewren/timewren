@@ -74,7 +74,12 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { path: "/timeforbrug", changeFrequency: "monthly", priority: 0.7 },
     { path: "/timepris", changeFrequency: "monthly", priority: 0.7 },
     { path: "/timeseddel", changeFrequency: "monthly", priority: 0.7 },
-    { path: "/timeseddel-skabelon", changeFrequency: "monthly", priority: 0.7 },
+    {
+      path: "/timeseddel-skabelon",
+      updated: DECEMBER_REWRITE_UPDATED,
+      changeFrequency: "monthly",
+      priority: 0.7,
+    },
 
     // Use cases
     {
@@ -126,6 +131,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     },
     {
       path: "/timeregistrering-haandvaerker",
+      updated: DECEMBER_REWRITE_UPDATED,
       changeFrequency: "monthly",
       priority: 0.7,
     },
@@ -163,14 +169,14 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { path: "/integrations/ai", changeFrequency: "monthly", priority: 0.7 },
     { path: "/integrations/mcp", changeFrequency: "monthly", priority: 0.7 },
     { path: "/billy", changeFrequency: "monthly", priority: 0.75 },
-    { path: "/dinero", changeFrequency: "monthly", priority: 0.75 },
     {
-      path: "/billy-timeregistrering",
+      path: "/dinero",
+      updated: DECEMBER_REWRITE_UPDATED,
       changeFrequency: "monthly",
-      priority: 0.7,
+      priority: 0.75,
     },
     {
-      path: "/dinero-timeregistrering",
+      path: "/billy-timeregistrering",
       changeFrequency: "monthly",
       priority: 0.7,
     },
@@ -200,7 +206,12 @@ export default function sitemap(): MetadataRoute.Sitemap {
       priority: 0.7,
     })),
     { path: "/vaerktoejer", changeFrequency: "monthly", priority: 0.8 },
-    { path: "/skabeloner", changeFrequency: "monthly", priority: 0.75 },
+    {
+      path: "/skabeloner",
+      updated: DECEMBER_REWRITE_UPDATED,
+      changeFrequency: "monthly",
+      priority: 0.75,
+    },
     {
       path: "/freelance-health-check",
       changeFrequency: "monthly",
@@ -210,6 +221,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { path: "/timepris-beregner", changeFrequency: "monthly", priority: 0.7 },
     {
       path: "/klippekort-prisberegner",
+      updated: DECEMBER_REWRITE_UPDATED,
       changeFrequency: "monthly",
       priority: 0.7,
     },
@@ -232,6 +244,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     },
     {
       path: "/gratis-tidsregistrering",
+      updated: DECEMBER_REWRITE_UPDATED,
       changeFrequency: "monthly",
       priority: 0.8,
     },
@@ -302,6 +315,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { path: "/kundeportal", changeFrequency: "monthly", priority: 0.65 },
     {
       path: "/timeregistrering-excel",
+      updated: DECEMBER_REWRITE_UPDATED,
       changeFrequency: "monthly",
       priority: 0.6,
     },

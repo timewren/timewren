@@ -14,6 +14,7 @@ import { HomeToday } from "@/components/home/HomeToday";
 import { HomeWelcome, WELCOME_BANNER_KEY } from "@/components/home/HomeWelcome";
 import { greetingKey } from "@/components/home/home-logic";
 import { StartTimerFromLink } from "@/components/home/StartTimerFromLink";
+import { useCalculatorDraft } from "@/hooks/useCalculatorDraft";
 import { useEnterpriseLandingRedirect } from "@/hooks/useEnterpriseLandingRedirect";
 import { useModules } from "@/hooks/useModules";
 import { useOrgRole } from "@/hooks/useOrgRole";
@@ -70,6 +71,8 @@ export default function HomePage() {
             : null,
         })
       : null;
+
+  const draft = useCalculatorDraft(activation?.hasTimeEntry);
 
   // Hilsen beregnes først i browseren (brugerens ur) — undgår hydration-skift
   const [greeting, setGreeting] = useState<string | null>(null);
@@ -131,6 +134,7 @@ export default function HomePage() {
           showClients={showClients}
           showProjects={showProjects}
           showKlippekort={showKlippekort}
+          prefill={draft}
         />
 
         {(!welcome?.showFirstTimer ||

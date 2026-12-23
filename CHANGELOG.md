@@ -10,6 +10,19 @@ Groups: `Breaking` (needs a `Migration` group in the same release), `Added`, `Ch
 
 ## [Unreleased]
 
+### Changed
+
+- Website: timetrack.dk: the buying pages show the app, the exact limits of the free plan and one next step. The klippekort and timesheet templates also come as PDF, calculators pass their result on to the first time entry or a month sheet, the holiday pages have a calendar file, and `/dinero-timeregistrering` redirects to `/dinero`.
+
+### Fixed
+
+- Signing up with Google, Microsoft, GitHub, Discord or SMS ends on the page the sign-up link points to, for example an invitation. Before, only sign-up by email did.
+- Website: timetrack.dk: prices per user for Team and Virksomhed show the minimum number of users next to the price, and the PDF templates use the brand font.
+
+### Security
+
+- `domutils` under `sanitize-html` is updated to 4.1.2 (CVE-2026-145164 and CVE-2026-145165). TimeWren never called the affected functions.
+
 ## [0.42.0] - 2026-12-23
 
 ### Breaking

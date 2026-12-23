@@ -109,6 +109,11 @@ export default function UfaktureretTidBeregnerPage() {
       faqItems={faqItems}
       relatedLinks={[
         {
+          href: "/timeregistrering-freelancer",
+          title: "Timeregistrering for freelancere",
+          description: "Timer, klippekort og faktura samme sted.",
+        },
+        {
           href: "/timepris-beregner",
           title: "Timepris-beregner",
           description: "Find din rigtige timepris.",

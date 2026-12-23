@@ -82,6 +82,16 @@ export default function OnlineStopurPage() {
 
   const relatedLinks = [
     {
+      href: "/timeregistrering-app",
+      title: "App til tidsregistrering",
+      description: "Gratis til iPhone, Android og browseren.",
+    },
+    {
+      href: "/gratis-tidsregistrering",
+      title: "Gratis tidsregistrering",
+      description: "Hvad der er med uden betaling.",
+    },
+    {
       href: "/timeregistrering",
       title: "Timeregistrering",
       description: "Registrér timer pr. kunde og projekt.",

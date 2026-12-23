@@ -134,6 +134,11 @@ interface SocialAuthButtonsProps {
   onSuccess?: () => void;
   /** Plan der skal forvælges i onboardingen efter signup (?plan= på /dashboard). */
   planTier?: string;
+  /**
+   * Intern sti, en ny konto skal lande på (?redirect= på /register), fx en
+   * invitation eller Nyt klippekort. Skal være renset med safeRedirectPath.
+   */
+  redirectTo?: string | null;
   /** Vises under knapperne, når der er mindst én at vise. */
   divider?: ReactNode;
 }
@@ -142,6 +147,7 @@ export function SocialAuthButtons({
   mode,
   onSuccess,
   planTier,
+  redirectTo,
   divider,
 }: SocialAuthButtonsProps) {
   const t = useTranslations("auth");
@@ -155,9 +161,11 @@ export function SocialAuthButtons({
   const dashboardUrl =
     mode === "login"
       ? "/dashboard/start"
-      : planQuery
-        ? `/dashboard?${planQuery}`
-        : "/dashboard";
+      : (redirectTo ?? (planQuery ? `/dashboard?${planQuery}` : "/dashboard"));
+  // Hvor en ny OAuth-konto lander; signup=oauth lægges på i handleOAuthSignIn.
+  const newUserUrl = redirectTo
+    ? `${redirectTo}${redirectTo.includes("?") ? "&" : "?"}`
+    : "/dashboard?";
   const [activeMethod, setActiveMethod] = useState<AuthMethod | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const challenge = useSignupChallenge();
@@ -215,8 +223,9 @@ export function SocialAuthButtons({
         callbackURL: dashboardUrl,
         // Nye OAuth-brugere lander med ?signup=oauth så dashboardet kan
         // fyre signup-konverteringen (email-flowet fyrer på /register,
-        // men OAuth-flowet ramte aldrig det kodepath).
-        newUserCallbackURL: `/dashboard?signup=oauth${planQuery ? `&${planQuery}` : ""}${source ? `&kilde=${source}` : ""}${mode === "register" ? signupCallbackQuery(location.search) : ""}`,
+        // men OAuth-flowet ramte aldrig det kodepath). OAuthSignupTracker
+        // skal derfor være på den side, redirectTo peger på.
+        newUserCallbackURL: `${newUserUrl}signup=oauth${planQuery && !redirectTo ? `&${planQuery}` : ""}${source ? `&kilde=${source}` : ""}${mode === "register" ? signupCallbackQuery(location.search) : ""}`,
       });
     } catch (err) {
       setError(

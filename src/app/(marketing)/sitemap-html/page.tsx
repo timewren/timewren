@@ -59,6 +59,8 @@ const sections: { title: string; items: LinkItem[] }[] = [
         href: "/timeseddel-skabelon",
         label: "Timeseddel skabelon",
       },
+      { href: "/projektstyring", label: "Projektstyring" },
+      { href: "/projektplanlaegning", label: "Projektplanlægning" },
     ],
   },
   {
@@ -115,6 +117,14 @@ const sections: { title: string; items: LinkItem[] }[] = [
     items: [
       { href: "/klippekort", label: "Klippekort" },
       { href: "/prepaid-timer", label: "Prepaid timer" },
+      {
+        href: "/blog/klippekort-skabelon",
+        label: "Klippekort-skabelon i Word, Excel og PDF",
+      },
+      {
+        href: "/klippekort-prisberegner",
+        label: "Klippekort-prisberegner",
+      },
     ],
   },
   {
@@ -123,10 +133,10 @@ const sections: { title: string; items: LinkItem[] }[] = [
       { href: "/billy", label: "Billy" },
       { href: "/dinero", label: "Dinero" },
       { href: "/billy-timeregistrering", label: "Billy timeregistrering" },
-      {
-        href: "/dinero-timeregistrering",
-        label: "Dinero timeregistrering",
-      },
+      { href: "/integrations/make", label: "Make" },
+      { href: "/integrations/n8n", label: "n8n" },
+      { href: "/integrations/zapier", label: "Zapier" },
+      { href: "/integrations/mcp", label: "MCP" },
     ],
   },
   {
@@ -149,6 +159,8 @@ const sections: { title: string; items: LinkItem[] }[] = [
       { href: "/timelog-alternativ", label: "Timelog alternativ" },
       { href: "/hourtick-alternativ", label: "Hourtick alternativ" },
       { href: "/timely-alternativ", label: "Timely alternativ" },
+      { href: "/skift-fra-toggl", label: "Skift fra Toggl" },
+      { href: "/skift-fra-timeops", label: "Skift fra TimeOps" },
     ],
   },
   {
@@ -160,6 +172,7 @@ const sections: { title: string; items: LinkItem[] }[] = [
       { href: "/cookies", label: "Cookie politik" },
       { href: "/gdpr", label: "GDPR" },
       { href: "/tillid", label: "Tillid og data" },
+      { href: "/slet-konto", label: "Slet din konto" },
     ],
   },
 ];

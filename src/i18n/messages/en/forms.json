@@ -2,6 +2,7 @@
   "calculator": {
     "nextStep": {
       "register": "Create free account",
+      "carry": "Take {time} with you. Create an account and the time is ready for your first entry. Just add what you did.",
       "arbejdstimer-beregner": "Record your hours as you work. You won’t have to subtract breaks afterwards.",
       "arbejdstimer-pr-maaned": "Compare your monthly target with the hours you actually worked.",
       "minutter-til-timer": "Include short calls on your invoice. Log the minutes against the customer.",

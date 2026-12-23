@@ -25,6 +25,42 @@ export const SHOTS = {
     height: 354,
     alt: "Teamoverblikket med timer pr. medarbejder og dag for en uge.",
   },
+  klippekort: {
+    src: "/screenshots/marketing/klippekort-oversigt.webp",
+    width: 1600,
+    height: 879,
+    alt: "Klippekortene i TimeTrack med timer tilbage, forbrug og udløb pr. kunde. To er mærket lav saldo.",
+  },
+  fakturaer: {
+    src: "/screenshots/marketing/fakturaer.webp",
+    width: 1600,
+    height: 879,
+    alt: "Fakturasiden i TimeTrack med knappen Fra tidsregistreringer og status på sendte og betalte fakturaer.",
+  },
+  tid: {
+    src: "/screenshots/marketing/tidsregistrering.webp",
+    width: 1600,
+    height: 1112,
+    alt: "Tidsregistreringen i TimeTrack med dagens poster, fakturerbar tid og timer trukket fra klippekort.",
+  },
+  mobil: {
+    src: "/screenshots/marketing/mobil-hjem.webp",
+    width: 780,
+    height: 1688,
+    alt: "TimeTrack på en telefon med feltet til at skrive tid ind og en liste over projekter, timeren kan startes på.",
+  },
+  sag: {
+    src: "/screenshots/marketing/haandvaerker-sag.webp",
+    width: 780,
+    height: 1688,
+    alt: "En sag på telefonen med arbejdsadresse, materialer og kørsel.",
+  },
+  kvittering: {
+    src: "/screenshots/marketing/haandvaerker-kvittering.webp",
+    width: 780,
+    height: 1688,
+    alt: "Timesedlen på telefonen, som kunden skriver under på med fingeren.",
+  },
   extension: {
     src: "/screenshots/extension/popup-dashboard.png",
     width: 400,

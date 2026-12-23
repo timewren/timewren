@@ -1,14 +1,18 @@
 "use client";
 
 import { ArrowLeftRight, Clock } from "lucide-react";
+import Link from "next/link";
 import { useState } from "react";
+import { rememberWage } from "@/lib/marketing/calculator-draft";
 import {
   maanedsloenTilTimeloen,
   timeloenTilMaanedsloen,
   timerPrMaaned,
 } from "@/lib/marketing/loen";
 import { parseDanskTal } from "@/lib/marketing/noegletal";
-import { CalculatorCta } from "./CalculatorCta";
+import { trackCalculatorStep } from "@/lib/umami-events";
+import { CalculatorCta, NextStepRow } from "./CalculatorCta";
+import { mk } from "./mk";
 
 const inputClass =
   "w-full rounded-lg border border-slate-300 px-4 py-2.5 pr-14 text-slate-900 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20";
@@ -50,7 +54,7 @@ function Felt({
           onChange={(e) => onChange(e.target.value)}
           className={inputClass}
         />
-        <span className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-sm text-slate-400">
+        <span className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-sm text-slate-600">
           {suffix}
         </span>
       </div>
@@ -62,6 +66,8 @@ function Felt({
 export function TimeloenBeregner() {
   const [editedTimeloen, setEditedTimeloen] = useState(false);
   const [editedMaanedsloen, setEditedMaanedsloen] = useState(false);
+  // Den beregning, der sidst blev rettet, er den løn, der følger med videre.
+  const [fraTimeloen, setFraTimeloen] = useState(false);
   const [maanedsloen, setMaanedsloen] = useState("35000");
   const [timerA, setTimerA] = useState("37");
   const [timeloen, setTimeloen] = useState("200");
@@ -77,13 +83,22 @@ export function TimeloenBeregner() {
     parseDanskTal(timeloen),
     parseDanskTal(timerB),
   );
+  const loen = fraTimeloen
+    ? { monthly: tilMaanedsloen, hoursPerWeek: parseDanskTal(timerB) }
+    : {
+        monthly: parseDanskTal(maanedsloen),
+        hoursPerWeek: parseDanskTal(timerA),
+      };
   const timer = (n: number) =>
     n.toLocaleString("da-DK", { maximumFractionDigits: 2 });
 
   return (
     <div className="mx-auto grid max-w-5xl gap-6 lg:grid-cols-2">
       <div
-        onChangeCapture={() => setEditedTimeloen(true)}
+        onChangeCapture={() => {
+          setEditedTimeloen(true);
+          setFraTimeloen(false);
+        }}
         className="rounded-2xl border border-slate-200/60 bg-white p-6 shadow-sm"
       >
         <h2 className="mb-5 flex items-center gap-2 text-lg font-semibold text-slate-900">
@@ -119,7 +134,10 @@ export function TimeloenBeregner() {
       </div>
 
       <div
-        onChangeCapture={() => setEditedMaanedsloen(true)}
+        onChangeCapture={() => {
+          setEditedMaanedsloen(true);
+          setFraTimeloen(true);
+        }}
         className="rounded-2xl border border-slate-200/60 bg-white p-6 shadow-sm"
       >
         <h2 className="mb-5 flex items-center gap-2 text-lg font-semibold text-slate-900">
@@ -158,7 +176,22 @@ export function TimeloenBeregner() {
       </div>
       {((editedTimeloen && (tilTimeloen ?? 0) > 0) ||
         (editedMaanedsloen && tilMaanedsloen > 0)) && (
-        <CalculatorCta tool="timeloen-beregner" />
+        <CalculatorCta tool="timeloen-beregner">
+          <NextStepRow
+            text={`Hvad skal du tage i timen som selvstændig for at tjene ${kr(loen.monthly)} om måneden? Lønnen er udfyldt, når du klikker.`}
+          >
+            <Link
+              href="/timepris-beregner"
+              onClick={() => {
+                rememberWage(loen);
+                trackCalculatorStep("timeloen-beregner", "rate");
+              }}
+              className={mk.btnPrimary}
+            >
+              Regn timeprisen ud
+            </Link>
+          </NextStepRow>
+        </CalculatorCta>
       )}
     </div>
   );

@@ -67,6 +67,11 @@ export default function TimeprisBeregnerPage() {
 
   const relatedLinks = [
     {
+      href: "/timeregistrering-konsulent",
+      title: "Timeregistrering for konsulenter",
+      description: "Fra møde og forberedelse til faktura.",
+    },
+    {
       href: "/effektiv-timepris-beregner",
       title: "Beregn effektiv timepris",
       description: "Se hvad en afsluttet opgave gav pr. arbejdstime.",

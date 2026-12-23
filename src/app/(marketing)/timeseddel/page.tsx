@@ -78,6 +78,11 @@ export default function TimeseddelPage() {
 
   const relatedLinks = [
     {
+      href: "/timeseddel-skabelon",
+      title: "Timeseddel-skabelon",
+      description: "Gratis timeseddel i Excel og PDF.",
+    },
+    {
       href: "/timeregistrering",
       title: "Timeregistrering",
       description: "Timer pr. kunde og projekt.",

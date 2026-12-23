@@ -124,6 +124,11 @@ export default function MomsBeregnerPage() {
 
   const relatedLinks = [
     {
+      href: "/dinero",
+      title: "Timeregistrering til Dinero",
+      description: "Send timerne som faktura til Dinero.",
+    },
+    {
       href: "/timepris-beregner",
       title: "Timepris-beregner",
       description: "Beregn din freelance timepris.",

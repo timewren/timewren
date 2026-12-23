@@ -2,6 +2,7 @@
   "calculator": {
     "nextStep": {
       "register": "Opret gratis konto",
+      "carry": "Tag {time} med videre. Opret en konto, så står tiden klar til din første registrering, og du skriver bare, hvad du lavede.",
       "arbejdstimer-beregner": "Registrér timerne, mens du arbejder. Så slipper du for at regne pauserne fra bagefter.",
       "arbejdstimer-pr-maaned": "Sammenlign månedens norm med de timer, du faktisk har arbejdet.",
       "minutter-til-timer": "Få også de korte opkald med på fakturaen. Registrér minutterne på kunden.",

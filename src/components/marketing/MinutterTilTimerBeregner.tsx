@@ -24,6 +24,8 @@ export function MinutterTilTimerBeregner() {
   const [editedMinutes, setEditedMinutes] = useState(false);
   const [editedDecimal, setEditedDecimal] = useState(false);
   const [editedRate, setEditedRate] = useState(false);
+  // Det felt, der sidst blev rettet, er det resultat, der følger med videre.
+  const [fromDecimal, setFromDecimal] = useState(false);
   const [timer, setTimer] = useState("1");
   const [minutter, setMinutter] = useState("45");
   const [decimal, setDecimal] = useState("2,3");
@@ -39,7 +41,10 @@ export function MinutterTilTimerBeregner() {
   return (
     <div className="mx-auto grid max-w-4xl gap-6 md:grid-cols-2">
       <div
-        onChangeCapture={() => setEditedMinutes(true)}
+        onChangeCapture={() => {
+          setEditedMinutes(true);
+          setFromDecimal(false);
+        }}
         className="rounded-2xl border border-slate-200/60 bg-white p-6 shadow-sm"
       >
         <h2 className="mb-5 flex items-center gap-2 text-lg font-semibold text-slate-900">
@@ -94,7 +99,10 @@ export function MinutterTilTimerBeregner() {
       </div>
 
       <div
-        onChangeCapture={() => setEditedDecimal(true)}
+        onChangeCapture={() => {
+          setEditedDecimal(true);
+          setFromDecimal(true);
+        }}
         className="rounded-2xl border border-slate-200/60 bg-white p-6 shadow-sm"
       >
         <h2 className="mb-5 flex items-center gap-2 text-lg font-semibold text-slate-900">
@@ -177,7 +185,10 @@ export function MinutterTilTimerBeregner() {
       {((editedMinutes && totalMinutter > 0) ||
         (editedDecimal && parseTal(decimal) > 0) ||
         (editedRate && beloeb > 0)) && (
-        <CalculatorCta tool="minutter-til-timer" />
+        <CalculatorCta
+          tool="minutter-til-timer"
+          minutes={fromDecimal ? parseTal(decimal) * 60 : totalMinutter}
+        />
       )}
     </div>
   );

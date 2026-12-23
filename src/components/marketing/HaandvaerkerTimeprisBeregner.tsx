@@ -44,7 +44,7 @@ function Felt({
           onChange={(e) => onChange(e.target.value)}
           className={inputClass}
         />
-        <span className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-sm text-slate-400">
+        <span className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-sm text-slate-600">
           {suffix}
         </span>
       </div>

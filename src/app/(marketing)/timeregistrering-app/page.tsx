@@ -2,7 +2,11 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { AppStoreBadge } from "@/components/marketing/AppStoreBadge";
 import { CampaignLink } from "@/components/marketing/CampaignLink";
+import { FeatureRows } from "@/components/marketing/FeatureRows";
+import { mk } from "@/components/marketing/mk";
+import { PlanRows, ShotSection } from "@/components/marketing/PlanRows";
 import { SEOPageLayout } from "@/components/marketing/SEOPageLayout";
+import { SHOTS, Shot } from "@/components/marketing/Shot";
 import { playStoreUrl } from "@/lib/app-stores";
 import {
   FREE_MAX_ACTIVE_CLIENTS,
@@ -166,6 +170,66 @@ export default function TimeregistreringAppPage() {
       ctaTitle="Start timeren i dag"
       ctaSubtitle="Opret en gratis konto på under et minut. Du behøver ikke et betalingskort."
     >
+      <ShotSection
+        title="Sådan ser appen ud"
+        intro="Tryk på et projekt for at starte timeren, eller skriv tiden ind bagefter. Timerne ligger på computeren med det samme."
+      >
+        <div className="grid items-start gap-8 lg:grid-cols-[320px_1fr] [&>*]:min-w-0">
+          <Shot
+            shot={SHOTS.mobil}
+            caption="Forsiden på telefonen, med opdigtede testkunder."
+            framed
+            maxWidth={260}
+          />
+          <Shot
+            shot={SHOTS.tid}
+            caption="De samme timer på computeren. Tid på et klippekort er trukket fra saldoen."
+          />
+        </div>
+      </ShotSection>
+
+      <FeatureRows
+        title="Fra timeren på telefonen til fakturaen"
+        intro="Mange gratis apps stopper ved timerne. Er du selvstændig, er det først halvdelen af arbejdet."
+        tone="flade"
+        items={[
+          {
+            title: "Glemt at starte timeren?",
+            text: "Skriv det, som du ville sige det: “2 timer på hjemmeside til Jensen i går”. TimeTrack finder kunden, projektet og datoen, og du godkender.",
+          },
+          {
+            title: "Kunder med klippekort",
+            text: (
+              <>
+                Har kunden betalt for 10 eller 20 timer på forhånd, trækkes
+                tiden fra{" "}
+                <Link href="/klippekort" className={mk.link}>
+                  klippekortet
+                </Link>
+                , når du gemmer. Du får besked, før det er brugt op.
+              </>
+            ),
+          },
+          {
+            title: "Faktura ud fra timerne",
+            text: (
+              <>
+                Vælg kunde og periode, så bliver de timer, du ikke har
+                faktureret endnu, til{" "}
+                <Link href="/timeregistrering-til-faktura" className={mk.link}>
+                  linjer på fakturaen
+                </Link>
+                . Bruger du Billy eller Dinero, kan den sendes dertil.
+              </>
+            ),
+          },
+          {
+            title: "Uden netforbindelse",
+            text: "Appen gemmer timerne på telefonen, indtil der er forbindelse igen. Så mangler timen i kælderen eller toget ikke bagefter.",
+          },
+        ]}
+      />
+
       <section className="px-4 py-16 sm:px-6 lg:px-8">
         <div className="mx-auto max-w-4xl">
           <h2 className="text-balance text-2xl font-semibold tracking-tight text-gray-900 sm:text-3xl">
@@ -222,32 +286,10 @@ export default function TimeregistreringAppPage() {
               ) : null}
             </div>
           </div>
-
-          <h2 className="mt-16 text-balance text-2xl font-semibold tracking-tight text-gray-900 sm:text-3xl">
-            Hvad skal en god app til tidsregistrering kunne?
-          </h2>
-          <ul className="mt-6 list-disc space-y-2 pl-6 text-lg leading-relaxed text-gray-700">
-            <li>Starte timeren med ét tryk</li>
-            <li>Lade dig skrive tid ind bagefter, når du har glemt timeren</li>
-            <li>
-              Vise ugens og månedens timer uden at du skal lave en rapport
-            </li>
-            <li>Synkronisere med computeren, så du ikke registrerer dobbelt</li>
-            <li>Virke uden netforbindelse</li>
-          </ul>
-          <p className="mt-6 text-lg leading-relaxed text-gray-700">
-            TimeTrack er bygget til præcis det, og er du selvstændig, bliver
-            timerne også til{" "}
-            <Link
-              href="/timeregistrering-til-faktura"
-              className="font-medium text-brand-700 underline underline-offset-2"
-            >
-              fakturagrundlag
-            </Link>
-            .
-          </p>
         </div>
       </section>
+
+      <PlanRows plans={["gratis", "privat", "selvstaendig"]} tone="flade" />
     </SEOPageLayout>
   );
 }

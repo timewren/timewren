@@ -1,7 +1,8 @@
 "use client";
 
 import { Calculator, Info } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { takeWage } from "@/lib/marketing/calculator-draft";
 import { freelanceRate } from "@/lib/marketing/work-time";
 import { CalculatorCta } from "./CalculatorCta";
 
@@ -11,6 +12,15 @@ export function TimeprisBeregner() {
   const [vacationWeeks, setVacationWeeks] = useState(5);
   const [monthlyExpenses, setMonthlyExpenses] = useState(5000);
   const [billablePercent, setBillablePercent] = useState(70);
+  const [fromWage, setFromWage] = useState(false);
+
+  useEffect(() => {
+    const wage = takeWage();
+    if (!wage) return;
+    setMonthlyIncome(wage.monthly);
+    setHoursPerWeek(wage.hoursPerWeek);
+    setFromWage(true);
+  }, []);
 
   const {
     workWeeksPerYear,
@@ -44,6 +54,12 @@ export function TimeprisBeregner() {
             <Calculator className="h-5 w-5 text-brand-600" />
             Dine tal
           </h3>
+          {fromWage && (
+            <p className="mb-5 text-sm text-slate-600">
+              Løn og timer kommer fra timelønsberegneren. Ret udgifter og
+              fakturerbar tid, så de passer til dig.
+            </p>
+          )}
 
           <div className="space-y-5">
             <div>
@@ -61,7 +77,7 @@ export function TimeprisBeregner() {
                   onChange={(e) => setMonthlyIncome(Number(e.target.value))}
                   className="w-full rounded-lg border border-slate-300 px-4 py-2.5 pr-16 text-slate-900 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20"
                 />
-                <span className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-sm text-slate-400">
+                <span className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-sm text-slate-600">
                   kr./md.
                 </span>
               </div>
@@ -118,7 +134,7 @@ export function TimeprisBeregner() {
                   onChange={(e) => setMonthlyExpenses(Number(e.target.value))}
                   className="w-full rounded-lg border border-slate-300 px-4 py-2.5 pr-16 text-slate-900 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20"
                 />
-                <span className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-sm text-slate-400">
+                <span className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-sm text-slate-600">
                   kr./md.
                 </span>
               </div>

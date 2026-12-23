@@ -109,6 +109,16 @@ export default function TimeregistreringPage() {
 
   const relatedLinks = [
     {
+      href: "/timeregistrering-app",
+      title: "App til tidsregistrering",
+      description: "Gratis til iPhone, Android og browseren.",
+    },
+    {
+      href: "/gratis-tidsregistrering",
+      title: "Gratis tidsregistrering",
+      description: "Hvad der er med uden betaling.",
+    },
+    {
       href: "/timeregistrering-til-faktura",
       title: "Timeregistrering til faktura",
       description: "Fra timer til specifikation og faktura.",

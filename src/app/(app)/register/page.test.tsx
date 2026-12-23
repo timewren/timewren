@@ -18,9 +18,11 @@ vi.mock("next/navigation", () => ({
 const signUpEmail = vi.hoisted(() =>
   vi.fn(async () => ({ data: { token: null }, error: null })),
 );
+const social = vi.hoisted(() => vi.fn(async () => ({})));
 vi.mock("@/lib/auth-client", async (original) => ({
   ...(await original<typeof import("@/lib/auth-client")>()),
   signUp: { email: signUpEmail },
+  authClient: { signIn: { social } },
 }));
 vi.mock("@/content/testimonials", async () => {
   const { FIXTURE_TESTIMONIALS } = await import(
@@ -137,6 +139,30 @@ describe("adressen efter en tilmelding med e-mail", () => {
     });
     expect(signUpEmail).toHaveBeenCalledOnce();
     expect(window.location.search).toBe("?plan=team");
+  });
+});
+
+describe("siden efter en tilmelding med Google", () => {
+  it.each([
+    ["/dashboard/klippekort/new", "/dashboard/klippekort/new"],
+    // Kun interne stier må følge med.
+    ["https://evil.example", "/dashboard"],
+    ["//evil.example", "/dashboard"],
+  ])("redirect=%s ender på %s", async (redirect, landing) => {
+    social.mockClear();
+    const { el } = await render(
+      "timetrack",
+      `redirect=${encodeURIComponent(redirect)}`,
+    );
+    const google = [...el.querySelectorAll("button")].find((b) =>
+      b.textContent?.includes("Google"),
+    );
+    await act(async () => google?.click());
+    expect(social).toHaveBeenCalledExactlyOnceWith({
+      provider: "google",
+      callbackURL: landing,
+      newUserCallbackURL: `${landing}?signup=oauth`,
+    });
   });
 });
 

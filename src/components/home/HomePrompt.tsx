@@ -35,6 +35,8 @@ interface Props {
   showProjects: boolean;
   /** Klippekort-modul slået til OG planen har klippekort */
   showKlippekort: boolean;
+  /** Tid fra en beregner på timetrack.dk (useCalculatorDraft), fx "1 t 45 min". */
+  prefill?: string | null;
 }
 
 /**
@@ -46,6 +48,7 @@ export function HomePrompt({
   showClients,
   showProjects,
   showKlippekort,
+  prefill,
 }: Props) {
   const t = useTranslations("home.prompt");
   const format = useFormatter();
@@ -90,6 +93,11 @@ export function HomePrompt({
   const projectInputId = useId();
   const projectListId = useId();
   const projectPickId = useId();
+
+  // Udfyldes én gang og aldrig oven i det, brugeren selv har skrevet.
+  useEffect(() => {
+    if (prefill) setText((current) => current || `${prefill} `);
+  }, [prefill, setText]);
 
   // Fokus i feltet ved åbning — kun med mus/trackpad, så telefonens
   // tastatur ikke springer op og dækker siden.
@@ -517,6 +525,12 @@ export function HomePrompt({
           })
         )}
       </p>
+
+      {prefill && text.startsWith(prefill) && !result && (
+        <p className="mt-2 text-sm text-gray-800 dark:text-gray-200">
+          {t("fromCalculator")}
+        </p>
+      )}
 
       {/* Kun start/stop annonceres — ikke hver foreløbig tale-stump */}
       <span className="sr-only" aria-live="polite">

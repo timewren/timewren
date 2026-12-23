@@ -1,9 +1,10 @@
-import { AlertCircle, Calculator, CreditCard } from "lucide-react";
 import Link from "next/link";
-import { QuickSignupForm } from "@/components/forms/QuickSignupForm";
 import type { Branche } from "@/lib/marketing/brancher";
-import { PLAN_PRICES } from "@/lib/marketing/pricing-copy";
+import { FeatureRows } from "./FeatureRows";
+import { mk } from "./mk";
+import { PlanRows, ShotSection, StepRows } from "./PlanRows";
 import { SEOPageLayout } from "./SEOPageLayout";
+import { SHOTS, Shot } from "./Shot";
 
 /**
  * Delt skabelon for branchesiderne (/timeregistrering-<branche>).
@@ -11,8 +12,6 @@ import { SEOPageLayout } from "./SEOPageLayout";
  * datasættet i src/lib/marketing/brancher.ts.
  */
 export function BranchePage({ branche }: { branche: Branche }) {
-  const [minPris, maxPris] = branche.timeprisInterval;
-
   const faqSchema = {
     "@context": "https://schema.org",
     "@type": "FAQPage",
@@ -35,6 +34,11 @@ export function BranchePage({ branche }: { branche: Branche }) {
       }))}
       relatedLinks={[
         {
+          href: "/timeregistrering-freelancer",
+          title: "Timeregistrering for freelancere",
+          description: "Det, der er ens, uanset hvad du laver.",
+        },
+        {
           href: "/timepris-beregner",
           title: "Timepris-beregner",
           description: `Find din rigtige timepris som ${branche.ental}.`,
@@ -53,77 +57,71 @@ export function BranchePage({ branche }: { branche: Branche }) {
       ctaTitle={`Prøv TimeTrack som ${branche.ental}`}
       ctaSubtitle="Gratis at starte. Registrér tid pr. kunde og fakturér uden at gætte."
     >
-      <section className="border-t bg-white px-4 py-16 sm:px-6 lg:px-8">
-        <div className="mx-auto max-w-6xl">
-          <h2 className="text-center text-3xl font-bold text-slate-900">
-            Dér taber {branche.flertal} timerne
-          </h2>
-          <div className="mt-12 grid gap-8 md:grid-cols-3">
-            {branche.pains.map((pain) => (
-              <div
-                key={pain.title}
-                className="rounded-2xl border border-slate-200/60 bg-white p-6 shadow-sm"
-              >
-                <AlertCircle className="mb-4 h-8 w-8 text-brand-600" />
-                <h3 className="mb-2 text-xl font-semibold text-slate-900">
-                  {pain.title}
-                </h3>
-                <p className="text-slate-600">{pain.text}</p>
-              </div>
-            ))}
-          </div>
+      <FeatureRows
+        title={`Dér taber ${branche.flertal} timerne`}
+        items={branche.pains}
+      />
 
-          <div className="mt-16 grid items-center gap-10 lg:grid-cols-2">
-            <div className="rounded-2xl border border-slate-200/60 bg-slate-50 p-8">
-              <div className="flex items-center gap-3">
-                <Calculator className="h-8 w-8 text-brand-600" />
-                <h2 className="text-2xl font-bold text-slate-900">
-                  Timepris for {branche.flertal}
-                </h2>
-              </div>
-              <p className="mt-4 text-slate-700">
-                Danske {branche.flertal} ligger typisk i intervallet{" "}
-                <strong>
-                  {minPris.toLocaleString("da-DK")}&ndash;
-                  {maxPris.toLocaleString("da-DK")} kr/time ekskl. moms
-                </strong>{" "}
-                afhængigt af speciale og erfaring. Det afgørende er dog din{" "}
-                <em>effektive</em> timepris: det du reelt får, når al
-                ufaktureret tid regnes med.
-              </p>
-              <Link
-                href="/timepris-beregner"
-                className="mt-4 inline-block font-semibold text-brand-600 hover:text-brand-700"
-              >
-                Beregn din timepris →
+      <ShotSection
+        title="Ugen pr. kunde og projekt"
+        intro="Start timeren, eller skriv tiden ind bagefter. Ugeoversigten viser, hvor timerne blev brugt, og hvad der mangler."
+        tone="flade"
+      >
+        <Shot
+          shot={SHOTS.uge}
+          caption="Ugeoversigten i TimeTrack, med opdigtede testkunder."
+        />
+      </ShotSection>
+
+      {branche.arbejdsgang && (
+        <StepRows
+          title={branche.arbejdsgang.title}
+          intro={branche.arbejdsgang.intro}
+          steps={branche.arbejdsgang.steps}
+        >
+          <p className={`${mk.body} mt-6`}>
+            Sælger du timer på forhånd, trækkes de fra kundens{" "}
+            <Link href="/klippekort" className={mk.link}>
+              klippekort
+            </Link>
+            . Bruger du Billy eller{" "}
+            <Link href="/dinero" className={mk.link}>
+              Dinero
+            </Link>
+            , sender du fakturaen dertil.
+          </p>
+        </StepRows>
+      )}
+
+      <section
+        className={`${mk.section} ${branche.arbejdsgang ? "bg-tt-flade" : ""}`}
+      >
+        <div
+          className={`${mk.wrap} grid gap-10 lg:grid-cols-[1fr_2fr] lg:gap-16 [&>*]:min-w-0`}
+        >
+          <h2 className={mk.h2}>Timepris for {branche.flertal}</h2>
+          <div className={`${mk.body} space-y-4`}>
+            <p>
+              Den timepris, der står på fakturaen, er ikke den, du tjener. Skal
+              du bruge 40 timer på arbejdet og kun kan fakturere 28 af dem,
+              bliver 1.000 kr. i timen til 700 kr. Derfor skal også den tid, du
+              ikke fakturerer, registreres.
+            </p>
+            <p>
+              Regn din egen pris ud fra løn, udgifter og fakturerbare timer i{" "}
+              <Link href="/timepris-beregner" className={mk.link}>
+                timepris-beregneren
               </Link>
-              <div className="mt-6 flex items-start gap-3 rounded-xl border border-brand-200 bg-brand-50/60 p-4">
-                <CreditCard className="mt-0.5 h-5 w-5 shrink-0 text-brand-600" />
-                <p className="text-sm text-slate-700">
-                  <strong>Tip:</strong> Faste kunder med løbende behov? Sælg et{" "}
-                  <Link className="underline" href="/klippekort">
-                    klippekort
-                  </Link>{" "}
-                  med forudbetalte timer og automatisk saldo.
-                </p>
-              </div>
-            </div>
-            <div className="rounded-2xl border border-slate-200/60 bg-white p-8 shadow-sm">
-              <h3 className="text-xl font-semibold text-slate-900">
-                Kom i gang på 2 minutter
-              </h3>
-              <p className="mt-2 text-sm text-slate-600">
-                Gratis at starte, intet betalingskort. Selvstændig koster{" "}
-                {PLAN_PRICES.selvstaendig.price} ekskl. moms, når du får brug
-                for mere.
-              </p>
-              <div className="mt-6">
-                <QuickSignupForm variant="hero" />
-              </div>
-            </div>
+              .
+            </p>
           </div>
         </div>
       </section>
+
+      <PlanRows
+        plans={["gratis", "selvstaendig", "team"]}
+        tone={branche.arbejdsgang ? "papir" : "flade"}
+      />
     </SEOPageLayout>
   );
 }

@@ -31,7 +31,7 @@
 # TT_MAS_BUILD_NUMBER: CFBundleVersion (skal stige ved hver upload; standard
 #   versionen fra crates/tt-app/Cargo.toml).
 # TT_SKIP_BUILD=1 bruger allerede byggede binærer (target/<target>/release/timetrack,
-#   bygget med --features mas).
+#   bygget med --features mas og MACOSX_DEPLOYMENT_TARGET=13.0).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 root="$PWD"
@@ -122,6 +122,12 @@ for a in $archs; do
   want=$([[ $a == aarch64 ]] && echo arm64 || echo x86_64)
   lipo -archs "$exe" | tr ' ' '\n' | grep -qx "$want" || { echo "Binæren mangler arkitekturen $want" >&2; exit 1; }
 done
+# Binæren skal være bygget til samme minimum som Info.plist, også når den er
+# bygget uden for scriptet (TT_SKIP_BUILD). Under macOS 12 linker Swift-broerne
+# til @rpath/libswift_Concurrency.dylib i stedet for /usr/lib/swift.
+minos="$(otool -arch all -l "$exe" | awk '$1 == "minos" { print $2 }' | sort -u)"
+[[ "$minos" == "$min_macos" ]] \
+  || { echo "Binæren er bygget til macOS '$minos', ikke $min_macos (MACOSX_DEPLOYMENT_TARGET)" >&2; exit 1; }
 # Kun systembiblioteker (som bundle-macos.sh). otool skriver en overskrift
 # ("sti (architecture x):") pr. arkitektur i en universal-binær; de filtreres fra.
 foreign="$(otool -L "$exe" | grep -v ':$' | awk '{print $1}' | grep -v -E '^(/System/Library/|/usr/lib/)' || true)"

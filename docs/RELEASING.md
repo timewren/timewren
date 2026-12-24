@@ -184,6 +184,12 @@ idempotent, because other databases then run it a second time.
 
 ## Source maps
 
+Only tag builds get the upload token. Fejlspor deletes maps after 7 days, except
+those of the 3 newest builds that sent any, so uploads from main could push out
+those of the version in production. A main build therefore runs without `withSentryConfig`
+(`next.config.ts`), and an error from an unreleased `:main` image has an
+untranslated stack trace.
+
 Tag builds in `mahope/timetrack` check that the release can be debugged:
 
 1. Before the build: the GitHub secret `FEJLSPOR_AUTH_TOKEN` (project write

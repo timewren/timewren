@@ -1,7 +1,8 @@
 import type { StatTone } from '~/components/ui/stat-tile';
 import type { TxKeyPath } from '~/lib/i18n';
 import { addDays, addWeeks, endOfDay, isValid, parse, startOfDay } from 'date-fns';
-import { formatWords, intlLocale } from '~/lib/locale';
+import { formatNumber, parseLeadingDecimal } from '~/lib/format';
+import { formatWords } from '~/lib/locale';
 
 export type TaskPriority = 'low' | 'medium' | 'high' | 'urgent';
 export type TaskLegacyStatus = 'backlog' | 'todo' | 'in_progress' | 'done';
@@ -83,15 +84,12 @@ export function formatMinutes(minutes: number | null | undefined): string {
   if (!minutes)
     return '–';
   const hours = Math.round((minutes / 60) * 100) / 100;
-  return `${hours.toLocaleString(intlLocale(), { maximumFractionDigits: 2 })} ${formatWords().hourUnit}`;
+  return `${formatNumber(hours, { maximumFractionDigits: 2 })} ${formatWords().hourUnit}`;
 }
 
 /** "1,5" / "1.5" / "2" → minutter; tom eller ugyldig → null */
 export function parseHoursToMinutes(text: string): number | null {
-  const normalized = text.trim().replace(',', '.');
-  if (!normalized)
-    return null;
-  const n = Number.parseFloat(normalized);
+  const n = parseLeadingDecimal(text);
   if (!Number.isFinite(n) || n <= 0)
     return null;
   return Math.round(n * 60);

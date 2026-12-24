@@ -120,14 +120,15 @@ import {
   loadBookedEconomicInvoice,
 } from "@/lib/invoices/economic-status";
 import {
-  type BookedInvoice,
   followBookedInvoice,
   followMark,
   isFollowed,
   LINK_OPERATION,
   loadFollowedExports,
 } from "@/lib/invoices/follow-export";
+import { invoiceLabel } from "@/lib/invoices/invoice-label";
 import { markInvoicePaid } from "@/lib/invoices/mark-paid";
+import { type ReadInvoice, readDueDate } from "@/lib/invoices/provider-check";
 import {
   alreadyExported,
   bookDraft,
@@ -155,6 +156,7 @@ import {
   isProviderNotFound,
   ProviderEmailUncertainError,
   type ProviderLogInvoice,
+  saveExportedDueDate,
   sendProviderInvoiceEmail,
 } from "@/lib/invoices/provider-export-state";
 import {
@@ -634,11 +636,15 @@ async function withInvoiceExportLock<T>(
 
 /**
  * Filled in by an export the moment the accounting system has booked it, with
- * the link of the draft that was booked and the amounts that were read back and
- * checked before.
+ * the link of the draft that was booked, the amounts that were read back and
+ * checked before, and the due date it has there.
  */
 interface ExportBooking {
-  booked?: { link: ProviderLink; there: BookedInvoice };
+  booked?: {
+    link: ProviderLink;
+    externalId: string | number;
+    there: ReadInvoice;
+  };
 }
 
 /**
@@ -654,8 +660,14 @@ async function followExport(
   booking: ExportBooking,
 ) {
   if (!booking.booked) return;
-  const { link, there } = booking.booked;
+  const { link, externalId, there } = booking.booked;
   try {
+    await saveExportedDueDate(
+      db,
+      link.provider,
+      { invoiceId, externalId },
+      there.dueDate,
+    );
     await followBookedInvoice(db, link, invoiceId, there);
   } catch (error) {
     console.error(
@@ -1386,7 +1398,7 @@ async function applyProviderStatus(
   db: typeof DbClient,
   link: ProviderLink,
   invoice: { id: string; status: string | null },
-  there: BookedInvoice & { isBooked: boolean; isPaid: boolean },
+  there: ReadInvoice & { isBooked: boolean; isPaid: boolean },
   unsentDraft?: "leave",
 ): Promise<boolean> {
   let sent = false;
@@ -2204,14 +2216,10 @@ export const integrationsRouter = router({
 
       const { billyInvoiceId } = invoice;
       if (billyInvoiceId) {
-        throw await alreadyExported(
-          "billy",
-          invoice.kind === "credit_note",
-          async () => {
-            const billy = new BillyIntegration(apiKey);
-            return (await billy.getInvoice(billyInvoiceId)).state === "draft";
-          },
-        );
+        throw await alreadyExported("billy", invoice, async () => {
+          const billy = new BillyIntegration(apiKey);
+          return (await billy.getInvoice(billyInvoiceId)).state === "draft";
+        });
       }
 
       // Normalize Drizzle relation types
@@ -2535,6 +2543,7 @@ export const integrationsRouter = router({
             const read = await billy.getInvoiceWithLines(draftId);
             return {
               amounts: billyAmounts(read),
+              dueDate: readDueDate(read.dueDate),
               isCreditNote:
                 (read.type ?? "invoice") !== "invoice" &&
                 (!credited || read.creditedInvoiceId === credited.id),
@@ -2555,12 +2564,16 @@ export const integrationsRouter = router({
 
         if (shouldApprove && billyInvoice.id) {
           console.warn("[Billy Export] Approving invoice...");
-          billyInvoice = await bookDraft("billy", plan.isCreditNote, () =>
+          billyInvoice = await bookDraft("billy", invoice, () =>
             billy.approveInvoice(draftId),
           );
           ctx.booking.booked = checked && {
             link: { provider: "billy", externalId: draftId },
-            there: checked,
+            externalId: draftId,
+            there: {
+              ...checked,
+              dueDate: readDueDate(billyInvoice.dueDate) ?? checked.dueDate,
+            },
           };
           console.warn("[Billy Export] Invoice approved");
         }
@@ -2950,17 +2963,13 @@ export const integrationsRouter = router({
 
       const { dineroInvoiceGuid } = invoice;
       if (dineroInvoiceGuid) {
-        throw await alreadyExported(
-          "dinero",
-          invoice.kind === "credit_note",
-          async () => {
-            const exported = await dinero.getVoucher(
-              dineroInvoiceGuid,
-              invoice.kind === "credit_note" ? "creditNote" : "invoice",
-            );
-            return exported.status === "Draft";
-          },
-        );
+        throw await alreadyExported("dinero", invoice, async () => {
+          const exported = await dinero.getVoucher(
+            dineroInvoiceGuid,
+            invoice.kind === "credit_note" ? "creditNote" : "invoice",
+          );
+          return exported.status === "Draft";
+        });
       }
 
       // Normalize Drizzle relation types
@@ -3280,11 +3289,13 @@ export const integrationsRouter = router({
 
         const { guid, timestamp } = dineroInvoice;
         if (shouldBook && guid && timestamp) {
-          dineroInvoice = await bookDraft("dinero", plan.isCreditNote, () =>
+          dineroInvoice = await bookDraft("dinero", invoice, () =>
             dinero.bookInvoice(guid, timestamp, kind),
           );
           ctx.booking.booked = checked && {
             link: { provider: "dinero", externalId: guid },
+            externalId: guid,
+            // Dinero does not answer a booking with the payment terms.
             there: checked.read,
           };
         }
@@ -4044,20 +4055,16 @@ export const integrationsRouter = router({
 
       if (invoice.economicInvoiceNumber || invoice.economicDraftInvoiceNumber) {
         const { economicInvoiceNumber, economicDraftInvoiceNumber } = invoice;
-        throw await alreadyExported(
-          "economic",
-          invoice.kind === "credit_note",
-          async () => {
-            if (economicInvoiceNumber || !economicDraftInvoiceNumber)
-              return false;
-            // A booked draft is gone, and e-conomic answers 404.
-            await new EconomicIntegration(
-              appSecret,
-              agreementGrant,
-            ).getDraftInvoice(economicDraftInvoiceNumber);
-            return true;
-          },
-        );
+        throw await alreadyExported("economic", invoice, async () => {
+          if (economicInvoiceNumber || !economicDraftInvoiceNumber)
+            return false;
+          // A booked draft is gone, and e-conomic answers 404.
+          await new EconomicIntegration(
+            appSecret,
+            agreementGrant,
+          ).getDraftInvoice(economicDraftInvoiceNumber);
+          return true;
+        });
       }
 
       // Normalize Drizzle relation types
@@ -4396,6 +4403,7 @@ export const integrationsRouter = router({
               const read = await economic.getDraftInvoice(draftNumber);
               return {
                 amounts: economicAmounts(read),
+                dueDate: readDueDate(read.dueDate),
                 placedRight:
                   !vatOption ||
                   (read.recipient?.vatZone.vatZoneNumber ===
@@ -4414,10 +4422,8 @@ export const integrationsRouter = router({
         // Auto-book if requested
         const { draftInvoiceNumber } = economicInvoice;
         if (input.autoBook && draftInvoiceNumber) {
-          const bookedInvoice = await bookDraft(
-            "economic",
-            plan.isCreditNote,
-            () => economic.bookDraftInvoice(invoice.id, draftInvoiceNumber),
+          const bookedInvoice = await bookDraft("economic", invoice, () =>
+            economic.bookDraftInvoice(invoice.id, draftInvoiceNumber),
           );
           ctx.booking.booked = checked && {
             link: {
@@ -4425,7 +4431,13 @@ export const integrationsRouter = router({
               draftNumber: draftInvoiceNumber,
               bookedNumber: null,
             },
-            there: checked.read,
+            externalId: draftInvoiceNumber,
+            // Worked out by e-conomic from the payment terms, not ours.
+            there: {
+              ...checked.read,
+              dueDate:
+                readDueDate(bookedInvoice.dueDate) ?? checked.read.dueDate,
+            },
           };
           bookedInvoiceNumber = bookedInvoice.bookedInvoiceNumber;
 
@@ -5889,7 +5901,9 @@ export const integrationsRouter = router({
             invoices.clientId,
           ),
         ),
-        with: { client: { columns: { economicCustomerNumber: true } } },
+        with: {
+          client: { columns: { name: true, economicCustomerNumber: true } },
+        },
       });
 
       const followed = await loadFollowedExports(
@@ -5909,6 +5923,12 @@ export const integrationsRouter = router({
       let synced = 0;
       let updated = 0;
       const errors: string[] = [];
+      const syncError = async (
+        provider: string,
+        { invoiceNumber, client }: (typeof candidates)[number],
+        error: unknown,
+      ) =>
+        `${provider}, ${await invoiceLabel({ invoiceNumber, clientName: client.name })}: ${String(error)}`;
 
       // Sync Billy invoices
       if (user.billyApiKey && billyInvoices.length > 0) {
@@ -5938,7 +5958,7 @@ export const integrationsRouter = router({
               );
               if (changed) updated++;
             } catch (error) {
-              errors.push(`Billy ${invoice.invoiceNumber}: ${String(error)}`);
+              errors.push(await syncError("Billy", invoice, error));
             }
           }
         } catch (error) {
@@ -5974,7 +5994,7 @@ export const integrationsRouter = router({
               );
               if (changed) updated++;
             } catch (error) {
-              errors.push(`Dinero ${invoice.invoiceNumber}: ${String(error)}`);
+              errors.push(await syncError("Dinero", invoice, error));
             }
           }
         } catch (error) {
@@ -6008,9 +6028,7 @@ export const integrationsRouter = router({
               synced++;
               if (result.updated) updated++;
             } catch (error) {
-              errors.push(
-                `e-conomic ${invoice.invoiceNumber}: ${String(error)}`,
-              );
+              errors.push(await syncError("e-conomic", invoice, error));
             }
           }
         } catch (error) {

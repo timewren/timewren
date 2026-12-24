@@ -168,6 +168,14 @@ export function markPushRegistered(): void {
 }
 
 /**
+ * Sessionen er væk (også uden log ud, fx en udløbet cookie): næste login skal
+ * registrere tokenet på ny. Ellers fik telefonen fortsat den gamle brugers push.
+ */
+export function forgetPushSession(): void {
+  registeredThisSession = false;
+}
+
+/**
  * Ved log ud: tokenet hører til den bruger, der går. Uden afmelding fik
  * telefonen fortsat hans push — også i "uden konto" og efter et login med en
  * anden konto, som så selv blev sprunget over, fordi sessionen allerede var
@@ -175,6 +183,6 @@ export function markPushRegistered(): void {
  * Skal kaldes, mens login-cookien stadig findes.
  */
 export async function releasePushForSignOut(): Promise<void> {
-  registeredThisSession = false;
+  forgetPushSession();
   await forgetToken();
 }

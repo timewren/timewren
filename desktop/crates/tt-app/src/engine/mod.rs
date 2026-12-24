@@ -286,9 +286,10 @@ impl Engine {
     }
 
     /// Advarslen, Apples model dækker over, når den ikke er klar lige nu.
+    /// Tilgængeligheden caches kort, fordi UI'et læser advarslerne ofte.
     fn apple_covered_warning(&self) -> Option<String> {
         let w = lock(&self.ai_apple_covered).clone()?;
-        (!tai::apple_fm::availability().is_available()).then_some(w)
+        (!tai::apple_fm::availability_cached().is_available()).then_some(w)
     }
 
     pub fn tracking_state(&self) -> TrackingState {
@@ -744,8 +745,17 @@ impl Detection for Engine {
                 // Forslagene kommer stadig fra regler og mønstre; brugeren
                 // får beskeden i Indstillinger → AI. Kun hvis kæden stadig er
                 // den aktuelle (indstillingerne kan være ændret imens).
+                //
+                // Dækker Apples model over den manglende indbyggede model og
+                // er ikke klar, er kæden kun Apple, og fejlen er bare "ikke
+                // klar": den gemmes ikke, så den ikke hænger ved, når Apple
+                // Intelligence bliver klar (#107). Advarslen om den manglende
+                // model vises i stedet.
                 if self.chain().is_some_and(|c| Arc::ptr_eq(&c, &chain)) {
-                    *lock(&self.ai_failure) = Some(last.clone());
+                    *lock(&self.ai_failure) = match self.apple_covered_warning() {
+                        Some(_) => None,
+                        None => Some(last.clone()),
+                    };
                 }
             } else if adapter.new_questions() > 0
                 && self.chain().is_some_and(|c| Arc::ptr_eq(&c, &chain))
@@ -915,10 +925,12 @@ impl Detection for Engine {
     }
 
     fn ai_problem(&self) -> Option<String> {
-        lock(&self.ai_failure)
-            .clone()
+        // Uden hentet model og uden en klar Apple Intelligence er "hent en
+        // model" det, brugeren kan gøre noget ved; Apples "ikke klar" er kun
+        // følgen (#107).
+        self.apple_covered_warning()
+            .or_else(|| lock(&self.ai_failure).clone())
             .or_else(|| lock(&self.ai_warnings).first().cloned())
-            .or_else(|| self.apple_covered_warning())
     }
 
     fn download_model(&self, id: &str) -> Result<()> {

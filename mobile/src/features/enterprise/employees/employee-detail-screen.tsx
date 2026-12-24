@@ -15,9 +15,8 @@ import {
 } from '~/components/ui';
 import { useCapabilities } from '~/features/capabilities/use-capabilities';
 import { errorMessage, trpc } from '~/lib/api';
-import { formatDateShort, formatHours } from '~/lib/format';
+import { formatDateShort, formatHours, formatNumber } from '~/lib/format';
 import { translate } from '~/lib/i18n';
-import { intlLocale } from '~/lib/locale';
 import { screenLoad, useAnnounceLoaded } from '~/lib/notify';
 import { employmentTypeKey, formatWorkingDays, roleKey } from './employees-logic';
 
@@ -61,7 +60,7 @@ export function EmployeeDetailScreen() {
                   <ListRow title={translate('enterprise.employees.working_days')} right={formatWorkingDays(p.workingDays)} />
                   <ListRow title={translate('enterprise.employees.break_minutes')} right={p.breakMinutes != null ? `${p.breakMinutes} min` : '—'} />
                   <ListRow title={translate('enterprise.employees.vacation_days')} right={String(p.vacationDaysPerYear ?? '—')} />
-                  <ListRow title={translate('enterprise.employees.conversion_factor')} right={p.conversionFactor ? String(Number(p.conversionFactor).toLocaleString(intlLocale())) : '—'} last />
+                  <ListRow title={translate('enterprise.employees.conversion_factor')} right={p.conversionFactor ? formatNumber(Number(p.conversionFactor)) : '—'} last />
                 </Card>
                 <SectionHeader title={translate('enterprise.employees.employment')} />
                 <Card className="p-0">

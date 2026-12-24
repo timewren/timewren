@@ -12,6 +12,8 @@
   "rapporter.group.customer": "Kunde",
   "rapporter.group.project": "Projekt",
   "rapporter.group.day": "Dag",
+  "rapporter.group.week": "Uge",
+  "rapporter.group.month": "Måned",
   "rapporter.group.label": "Tid pr.",
   "rapporter.err.from": "Fra-datoen er ugyldig. Brug dd.mm.åååå",
   "rapporter.err.to": "Til-datoen er ugyldig. Brug dd.mm.åååå",

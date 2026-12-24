@@ -28,7 +28,7 @@ use crate::backend::{
     CardChoice, Customer, Entry, EntryInput, Id, PunchCard, Project, Task,
 };
 use crate::brand::{Brand, brand};
-use crate::i18n::{t, tf};
+use crate::i18n::{t, tf, tf_n};
 use crate::ui::forms::{self, Choice, ChoiceState};
 use crate::ui::icons;
 use crate::ui::maal::PickTarget;
@@ -79,6 +79,8 @@ impl Global for ShowInvoiced {}
 /// Geometri og træk. Rene funktioner over minutter fra midnat.
 // gendan: månedsvisning.
 mod farver;
+// Kopiér forrige uge (web's kopiér uge).
+pub mod kopier;
 mod legend;
 mod maaned;
 
@@ -451,6 +453,9 @@ pub struct KalenderScreen {
     invoiced: InvoicedFilter,
     /// `TT_DEMO=editor`: åbn editoren, når data er hentet (skærmbilleder).
     demo_editor: bool,
+    /// "Kopiér forrige uge" venter på det andet tryk (`forms::confirm_twice`).
+    confirm_copy: Option<String>,
+    copying: bool,
     _subs: Vec<Subscription>,
 }
 
@@ -482,6 +487,8 @@ impl KalenderScreen {
             notice: None,
             invoiced: InvoicedFilter::default(),
             demo_editor: std::env::var("TT_DEMO").as_deref() == Ok("editor"),
+            confirm_copy: None,
+            copying: false,
             _subs: subs,
         };
         this.scroll_to_now();
@@ -585,6 +592,41 @@ impl KalenderScreen {
         self.entries = Loadable::Loading;
         self.reload(cx);
         cx.notify();
+    }
+
+    /// "Kopiér forrige uge": første tryk spørger, andet kopierer ugen før
+    /// den viste uge ind i den (`kopier::plan`).
+    pub fn copy_previous_week(&mut self, cx: &mut Context<Self>) {
+        if self.copying {
+            return;
+        }
+        let week_start = geo::week_start(self.anchor);
+        let key = week_start.to_string();
+        if !forms::confirm_twice(&mut self.confirm_copy, &key) {
+            self.notice = Some((t("kalender.kopier.spoerg").into(), false));
+            cx.notify();
+            return;
+        }
+        self.copying = true;
+        cx.notify();
+        self.ctx.mutate(
+            cx,
+            move |b| kopier::copy_previous_week(b, week_start),
+            |this, res, cx| {
+                super::hjem::radar::forget();
+                this.copying = false;
+                this.notice = Some(match res {
+                    Ok((0, None)) => (t("kalender.kopier.intet").into(), false),
+                    Ok((n, None)) => (tf_n("kalender.kopier.kopieret", n, &[]).into(), false),
+                    Ok((n, Some(err))) => (
+                        tf("kalender.kopier.delvis", &[("n", &n.to_string()), ("error", &err)]).into(),
+                        true,
+                    ),
+                    Err(e) => (e.to_string().into(), true),
+                });
+                cx.notify();
+            },
+        );
     }
 
     fn go_today(&mut self, cx: &mut Context<Self>) {
@@ -851,6 +893,7 @@ impl KalenderScreen {
             },
             move |this, res, cx| match res {
                 Ok(e) => {
+                    super::hjem::radar::forget();
                     this.editor = None;
                     this.cursor = Some(e.id.clone());
                     this.notice = Some((t("kalender.besked.gemt").into(), false));
@@ -890,6 +933,7 @@ impl KalenderScreen {
             move |b| b.delete_entry(&id),
             |this, res, _| match res {
                 Ok(()) => {
+                    super::hjem::radar::forget();
                     this.editor = None;
                     this.cursor = None;
                     this.notice = Some((t("kalender.besked.slettet").into(), false));
@@ -1096,6 +1140,7 @@ impl KalenderScreen {
             move |b| b.update_entry(&id, input),
             |this, res, cx| match res {
                 Ok(e) => {
+                    super::hjem::radar::forget();
                     this.notice = Some((
                         tf(
                             "kalender.besked.flyttet",
@@ -1294,6 +1339,23 @@ impl KalenderScreen {
                     }
                 },
             ))
+            .when(self.week && !self.month, |row| {
+                let confirming = self.confirm_copy.as_deref() == Some(geo::week_start(self.anchor).to_string().as_str());
+                row.child(
+                    Button::new("kalender-kopier-uge")
+                        .icon(Icon::Copy)
+                        // Kun ikon, så værktøjslinjen ikke vokser; teksten ses
+                        // i tooltip og navnet, og "Ja, kopiér" ved bekræftelse.
+                        .when(confirming, |b| b.label(t("kalender.kopier.bekraeft")))
+                        .accessibility_label(if confirming { t("kalender.kopier.bekraeft") } else { t("kalender.kopier.knap") })
+                        .small()
+                        .when(confirming, |b| b.primary())
+                        .when(!confirming, |b| b.outline())
+                        .disabled(self.copying)
+                        .tooltip(t("kalender.kopier.tip"))
+                        .on_click(cx.listener(|this, _, _, cx| this.copy_previous_week(cx))),
+                )
+            })
             .child(
                 Button::new("kalender-ny")
                     .icon(Icon::Plus)
@@ -2245,6 +2307,36 @@ mod probe {
         cx.update_window(h, |_, w, cx| w.click("kalender-forrige", cx)).unwrap();
         cx.run_until_parked();
         assert!(testing::a11y(cx, h).has_label("søndag 25. oktober 2026"));
+    }
+
+    /// Kopiér forrige uge: første tryk spørger, andet kopierer, og et nyt
+    /// forsøg giver ingen dubletter.
+    #[gpui_kit::test]
+    fn kopier_forrige_uge(cx: &mut TestAppContext) {
+        let mock = testing::mock();
+        let (h, app) = testing::open_app(cx, mock.clone());
+        testing::navigate(cx, h, &app, Screen::Kalender);
+        let week_start = super::geo::week_start(testing::today());
+        let this_week = DateRange { from: week_start, to: week_start + chrono::Days::new(6) };
+        let before = mock.entries(this_week).unwrap();
+        let previous = mock.entries(super::kopier::previous_week(week_start)).unwrap();
+        let expected = super::kopier::plan(&previous, &before, week_start).len();
+
+        cx.update_window(h, |_, w, cx| w.click("kalender-kopier-uge", cx)).unwrap();
+        cx.run_until_parked();
+        assert_eq!(mock.entries(this_week).unwrap().len(), before.len(), "første tryk spørger kun");
+        assert!(testing::a11y(cx, h).has_label("Ja, kopiér"));
+        cx.update_window(h, |_, w, cx| w.click("kalender-kopier-uge", cx)).unwrap();
+        cx.run_until_parked();
+        assert_eq!(mock.entries(this_week).unwrap().len(), before.len() + expected);
+
+        for _ in 0..2 {
+            cx.update_window(h, |_, w, cx| w.click("kalender-kopier-uge", cx)).unwrap();
+            cx.run_until_parked();
+            testing::render(cx, h);
+        }
+        assert_eq!(mock.entries(this_week).unwrap().len(), before.len() + expected, "ingen dubletter");
+        assert!(testing::a11y(cx, h).has_label_containing("Intet at kopiere"));
     }
 
     /// ux-vaelger: editorens mål vælges i den fælles vælger, også projekt og opgave.

@@ -1,3 +1,4 @@
+import { isStoreDisconnected } from '~/lib/store-disconnected';
 import { isTRPCClientError } from './trpc';
 
 /** Kendetegn på en forbigående netværksfejl — appen kan intet, og det er ikke en fejl i appen. */
@@ -27,7 +28,7 @@ export function isNetworkFailure(error: unknown): boolean {
  * Kun uventede serverfejl og ukendte fejl rapporteres — tabt net og brugerfejl er støj.
  */
 export function shouldReportError(error: unknown): boolean {
-  if (isNetworkFailure(error))
+  if (isStoreDisconnected(error) || isNetworkFailure(error))
     return false;
 
   if (isTRPCClientError(error) && error.data?.code && USER_ERROR_CODES.has(error.data.code))

@@ -230,7 +230,8 @@ export default ({ config, projectRoot }: ConfigContext): ExpoConfig => ({
     infoPlist: {
       ...(isTimeWren ? { NSAppTransportSecurity: { NSAllowsArbitraryLoads: true, NSAllowsLocalNetworking: true } } : {}),
       ITSAppUsesNonExemptEncryption: false,
-      CFBundleDevelopmentRegion: 'da',
+      // iOS' egne tekster falder tilbage hertil: TimeWren sælges internationalt (en-US i App Store).
+      CFBundleDevelopmentRegion: isTimeWren ? 'en' : 'da',
       CFBundleLocalizations: ['da', 'en', 'de', 'es'],
       UIBackgroundModes: ['remote-notification'],
       // NSPhotoLibraryUsageDescription sættes af expo-image-picker-pluginet ovenfor

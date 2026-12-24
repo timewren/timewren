@@ -25,7 +25,7 @@ process.env.ENCRYPTION_KEY ??= "a".repeat(64);
 
 const CLIENT_EMAIL = "faktura@kunde.test";
 
-type SendMode = "ok" | "fail500" | "refuse422";
+type SendMode = "ok" | "fail500" | "refuse422" | "page403";
 
 /** Billy's API: counts creates and sends, slow enough to overlap calls. */
 const billy = {
@@ -66,6 +66,12 @@ async function fakeBilly(url: string, init?: RequestInit) {
     await billy.onSend?.();
     if (billy.sendMode === "fail500") return json({ error: "boom" }, 500);
     if (billy.sendMode === "refuse422") return json({ error: "nope" }, 422);
+    if (billy.sendMode === "page403") {
+      return new Response("<html><title>403 Forbidden</title></html>", {
+        status: 403,
+        headers: { "content-type": "text/html" },
+      });
+    }
     return json({});
   }
   if (pathname.endsWith("/v2/invoices") && method === "POST") {
@@ -401,22 +407,33 @@ describe.skipIf(!enabled)(
       });
     });
 
-    it("et sikkert afslag fra Billy efterlader intet usikkert forsøg", async () => {
-      const { acc, client } = await seedWorld();
-      const invoice = await seedInvoice(acc, client.id);
-      const expected = await reviewOf(acc, invoice.id);
-      billy.sendMode = "refuse422";
+    it.each([
+      ["et afslag", "refuse422", "nope"],
+      [
+        "en webside fra load balanceren",
+        "page403",
+        "Billy svarer ikke lige nu",
+      ],
+    ] as const)(
+      "%s fra Billy efterlader intet usikkert forsøg",
+      async (_, mode, text) => {
+        const { acc, client } = await seedWorld();
+        const invoice = await seedInvoice(acc, client.id);
+        const expected = await reviewOf(acc, invoice.id);
+        billy.sendMode = mode;
 
-      await errorOf(
-        webCaller(acc).integrations.exportInvoiceToBilly(
-          sendInput(invoice.id, expected),
-        ),
-      );
-      expect(await mailAttempts(invoice.id)).toEqual([]);
-      await expect(
-        webCaller(acc).invoices.providerEmailState({ id: invoice.id }),
-      ).resolves.toEqual({ billy: "available", dinero: "available" });
-    });
+        const error = await errorOf(
+          webCaller(acc).integrations.exportInvoiceToBilly(
+            sendInput(invoice.id, expected),
+          ),
+        );
+        expect(error.message).toContain(text);
+        expect(await mailAttempts(invoice.id)).toEqual([]);
+        await expect(
+          webCaller(acc).invoices.providerEmailState({ id: invoice.id }),
+        ).resolves.toEqual({ billy: "available", dinero: "available" });
+      },
+    );
 
     it("afviser, når fakturaen er ændret efter bekræftelsen, før noget oprettes i Billy", async () => {
       const { acc, client } = await seedWorld();

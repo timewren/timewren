@@ -36,6 +36,9 @@ pub struct DeadLetter {
     pub error_code: Option<String>,
     /// Web's danske fejltekst.
     pub error_message: String,
+    /// Link til abonnementssiden på appens egen server, når planens grænse
+    /// er årsagen, og serveren sendte et.
+    pub upgrade_url: Option<String>,
     /// HTTP-status fra web, hvis kendt.
     pub status: Option<u16>,
     /// Seneste afvisning.

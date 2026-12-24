@@ -18,7 +18,7 @@ import {
 import { useCapabilities } from '~/features/capabilities/use-capabilities';
 import { projectHref } from '~/features/clients/hrefs';
 import { errorMessage, trpc } from '~/lib/api';
-import { formatHours } from '~/lib/format';
+import { formatHours, formatPercentValue } from '~/lib/format';
 import { translate } from '~/lib/i18n';
 import { useAnnounceLoaded } from '~/lib/notify';
 import {
@@ -78,7 +78,7 @@ export function ProjectHealthScreen() {
     <Screen
       back
       title={translate('project_health.title')}
-      subtitle={attention > 0 ? translate(attentionCaptionKey(attention), { count: attention, pct: ALERT_CRITICAL }) : undefined}
+      subtitle={attention > 0 ? translate(attentionCaptionKey(attention), { count: attention, pct: formatPercentValue(ALERT_CRITICAL) }) : undefined}
       refreshing={refreshing}
       onRefresh={refresh}
     >
@@ -132,7 +132,7 @@ function AlertRow({ alert, last, onPress }: { alert: BudgetAlert; last: boolean;
       onPress={onPress}
       className={twMerge('active:bg-muted', last ? '' : 'border-b border-border')}
       accessibilityRole="button"
-      accessibilityLabel={`${alert.projectName}. ${label}. ${usage}. ${alert.budgetPercentage} %`}
+      accessibilityLabel={`${alert.projectName}. ${label}. ${usage}. ${formatPercentValue(alert.budgetPercentage)}`}
       testID={`project-health-alert-${alert.id}`}
     >
       <View className="flex-row items-center gap-3 px-4 py-3">
@@ -140,7 +140,7 @@ function AlertRow({ alert, last, onPress }: { alert: BudgetAlert; last: boolean;
           <Text className="text-[15px] font-medium text-foreground" numberOfLines={1}>{alert.projectName}</Text>
           <Text className="text-[13px] text-muted-foreground" numberOfLines={1}>{usage}</Text>
         </View>
-        <Badge label={`${label} · ${alert.budgetPercentage} %`} tone={alertTone(alert.severity)} />
+        <Badge label={`${label} · ${formatPercentValue(alert.budgetPercentage)}`} tone={alertTone(alert.severity)} />
       </View>
     </Pressable>
   );

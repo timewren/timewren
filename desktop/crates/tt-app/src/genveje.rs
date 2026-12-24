@@ -221,10 +221,12 @@ pub fn default_global(action: &str, os: Os) -> Option<&'static str> {
         ("timer.stop", Os::Mac) => "ctrl-alt-s",
         ("app.show", Os::Mac) => "ctrl-alt-v",
         ("tracking.toggle", Os::Mac) => "ctrl-alt-p",
+        ("entry.quick", Os::Mac) => "ctrl-alt-n",
         ("timer.toggle", Os::Windows) => "ctrl-shift-t",
         ("timer.stop", Os::Windows) => "ctrl-shift-f9",
         ("app.show", Os::Windows) => "ctrl-shift-f10",
         ("tracking.toggle", Os::Windows) => "ctrl-shift-space",
+        ("entry.quick", Os::Windows) => "ctrl-shift-f11",
         _ => return None,
     })
 }
@@ -415,7 +417,7 @@ mod tests {
     fn standarderne_er_gyldige_paa_deres_os_og_unikke() {
         for os in [Os::Mac, Os::Windows] {
             let mut seen = vec![];
-            for a in ["timer.toggle", "timer.stop", "app.show", "tracking.toggle"] {
+            for a in ["timer.toggle", "timer.stop", "app.show", "tracking.toggle", "entry.quick"] {
                 let k = default_global(a, os).unwrap();
                 assert_eq!(check_keys(k, os, true), Ok(()), "{a} {os:?}");
                 assert!(to_hotkey(k, os).is_ok());

@@ -26,12 +26,12 @@ export function useOfflineSync() {
   const pending = pendingCount(items);
   const caps = useCapabilities();
   // undefined = capabilities ikke kendt endnu: de hentes ikke (kolde start
-  // uden net), eller hentningen fejlede. Køen filtreres da ikke, så en
-  // registrering der er lagt i køen første gang efter kolde start ikke sidder
-  // fast — og intet stemples med `null`, som `inActiveOrg` ikke kan holde (se
-  // `orgToStamp`). Før la `isLoading` alene være afgørende, så et fejlet kald
+  // uden net), eller hentningen fejlede. Da sendes kun ustemplede elementer
+  // (`sendableItems`): et stemplet kan høre til en anden org og venter, til
+  // org'en er kendt. Intet stemples med `null`, som `inActiveOrg` ikke kan holde
+  // (se `orgToStamp`). Før la `isLoading` alene være afgørende, så et fejlet kald
   // stemplede køen med `null` og posten lå strandet for evigt.
-  const orgId = caps.isLoading || caps.isError ? undefined : caps.orgId;
+  const orgId = !caps.hasData || caps.isError ? undefined : caps.orgId;
 
   // Stempl nye elementer med den aktive org, så et org-skift ikke dræner dem
   // mod den nye organisations data.
@@ -41,10 +41,9 @@ export function useOfflineSync() {
   }, [orgId, setActiveOrgId]);
 
   const sync = React.useCallback(async () => {
-    const activeOrgId = offlineQueue().activeOrgId;
     if (!onlineManager.isOnline() || pendingCount(offlineQueue().items) === 0)
       return;
-    const result = await drainQueue({ activeOrgId });
+    const result = await drainQueue();
     if (result.succeeded > 0) {
       void utils.time.invalidate();
       void utils.prepaid.invalidate();

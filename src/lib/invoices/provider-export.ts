@@ -19,6 +19,7 @@ import { countryToIso } from "@/lib/einvoice/country";
 import { round2 } from "@/lib/einvoice/model";
 import { buildInvoicePdfProps } from "@/lib/invoice-pdf";
 import { badRequest, notFound } from "@/lib/trpc/errors";
+import { isDraftInvoiceNumber } from "./draft-number";
 import { type InvoicePdfTotals, invoicePdfTotals } from "./pdf-totals";
 import {
   type AmountDifference,
@@ -35,6 +36,7 @@ import {
   isProviderNotFound,
   type ProviderLogInvoice,
   providerInvoiceLogFilter,
+  saveExportedDueDate,
 } from "./provider-export-state";
 import {
   type BookedLine,
@@ -495,14 +497,30 @@ export const placeNote = (
 export const joinNotes = (...notes: (string | false | null | undefined)[]) =>
   notes.filter(Boolean).join(" ") || null;
 
+type ExportedInvoice = Pick<InvoiceRow, "kind" | "invoiceNumber">;
+
+/**
+ * What is left to do in TimeTrack when the user has booked the draft there. A
+ * credit note is settled from the start. No sync finds a draft in e-conomic
+ * that has only a placeholder number here, since that number is not sent.
+ */
+const afterBooking = (
+  provider: AccountingProviderId,
+  invoice: ExportedInvoice,
+): "nothing" | "mark" | "sync" =>
+  invoice.kind === "credit_note"
+    ? "nothing"
+    : provider === "economic" && isDraftInvoiceNumber(invoice.invoiceNumber)
+      ? "mark"
+      : "sync";
+
 /**
  * Books the exported draft. When that fails, the draft is still linked and a
- * new export is refused, so the user is told where to finish it. A credit note
- * is settled from the start, so there is nothing to sync afterwards.
+ * new export is refused, so the user is told where to finish it.
  */
 export async function bookDraft<T>(
   provider: AccountingProviderId,
-  isCreditNote: boolean,
+  invoice: ExportedInvoice,
   book: () => Promise<T>,
 ): Promise<T> {
   try {
@@ -516,7 +534,7 @@ export async function bookDraft<T>(
           : "integrations.booking.failed",
         {
           provider: PROVIDER_NAMES[provider],
-          sync: isCreditNote ? "no" : "yes",
+          next: afterBooking(provider, invoice),
           message:
             error instanceof Error
               ? error.message
@@ -530,7 +548,7 @@ export async function bookDraft<T>(
 /** The refusal of a second export; a draft must be booked in the system. */
 export async function alreadyExported(
   provider: AccountingProviderId,
-  isCreditNote: boolean,
+  invoice: ExportedInvoice,
   isDraft: () => Promise<boolean>,
 ) {
   const waits = await isDraft().catch((error) => {
@@ -541,7 +559,7 @@ export async function alreadyExported(
     waits
       ? await tr("serverErrors", "integrations.booking.waits", {
           provider: PROVIDER_NAMES[provider],
-          sync: isCreditNote ? "no" : "yes",
+          next: afterBooking(provider, invoice),
         })
       : await tr(
           "serverErrors",
@@ -609,6 +627,12 @@ export async function checkDraft(opts: {
     return null;
   });
   if (!read) throw await unread();
+  await saveExportedDueDate(
+    db,
+    opts.provider,
+    { invoiceId: invoice.id, externalId: opts.externalId },
+    read.dueDate,
+  );
 
   // e-conomic has no document type: there the sign makes the credit note.
   const signless = plan.isCreditNote && opts.provider !== "economic";

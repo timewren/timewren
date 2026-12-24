@@ -6,9 +6,8 @@ import { useUniwind } from 'uniwind';
 import { Avatar, Badge, Button, colors, ErrorState, ListRow, Modal, SectionHeader, Text } from '~/components/ui';
 import { BottomSheetScrollView, BottomSheetTextInput } from '~/components/ui/bottom-sheet';
 import { errorMessage, trpc } from '~/lib/api';
-import { formatAgo, formatDateShort, formatHours } from '~/lib/format';
+import { formatAgo, formatDateShort, formatHours, formatNumber } from '~/lib/format';
 import { translate } from '~/lib/i18n';
-import { intlLocale } from '~/lib/locale';
 import { formatDelta, weekStatusKey, weekStatusTone } from '../../timesheet/week';
 import { completenessTone, weekActions } from '../team-logic';
 
@@ -172,9 +171,9 @@ function BalanceChips({ balances }: { balances: MemberBalances | undefined }) {
     return null;
   const chips: Array<{ label: string; value: string; tone: 'violet' | 'default' | 'warning' | 'success' }> = [];
   if (balances.vacation)
-    chips.push({ label: translate('enterprise.team.balances.vacation'), value: `${balances.vacation.remaining.toLocaleString(intlLocale())} d`, tone: 'violet' });
+    chips.push({ label: translate('enterprise.team.balances.vacation'), value: `${formatNumber(balances.vacation.remaining)} d`, tone: 'violet' });
   if (balances.extraDays)
-    chips.push({ label: translate('enterprise.team.balances.extra_days'), value: `${balances.extraDays.remaining.toLocaleString(intlLocale())} d`, tone: 'violet' });
+    chips.push({ label: translate('enterprise.team.balances.extra_days'), value: `${formatNumber(balances.extraDays.remaining)} d`, tone: 'violet' });
   chips.push({ label: translate('enterprise.team.balances.flex'), value: formatDelta(balances.flexHours), tone: balances.flexHours < 0 ? 'warning' : 'default' });
   if (balances.overtimeHours !== null)
     chips.push({ label: translate('enterprise.team.balances.overtime'), value: formatHours(balances.overtimeHours), tone: 'success' });

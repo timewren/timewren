@@ -6,6 +6,8 @@
  * `requests` records every call. Never contacts the network.
  */
 
+import { addDaysToDateStr } from "@/lib/time/copenhagen";
+
 export type Row = Record<string, unknown>;
 
 export interface FakeRequest {
@@ -149,6 +151,8 @@ export class AccountingFakes {
   };
 
   economic = {
+    /** The payment terms: e-conomic ignores the due date it is sent. */
+    daysOfCredit: 14,
     customers: [] as Row[],
     drafts: [] as Row[],
     booked: [] as Row[],
@@ -558,6 +562,10 @@ export class AccountingFakes {
         const draft = {
           exchangeRate: r.body.currency === "DKK" ? 100 : 746,
           ...r.body,
+          dueDate: addDaysToDateStr(
+            String(r.body.date),
+            this.economic.daysOfCredit,
+          ),
           draftInvoiceNumber: this.numbers,
           netAmount: net,
           vatAmount: vat,

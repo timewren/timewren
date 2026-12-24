@@ -119,16 +119,20 @@ pub fn hours_field(minutes: u32) -> String {
     crate::ui::format::hours_number(minutes as i64)
 }
 
-/// CVR: 8 cifre, mellemrum tilladt. Tomt felt = `None`.
+/// CVR- eller momsnummer som web (fri tekst, højst 20 tegn), så også
+/// udenlandske numre ("SE556677889901") kan skrives. Er det kun cifre,
+/// fjernes mellemrummene ("1234 5678" → "12345678"). Tomt felt = `None`.
 pub fn parse_cvr(s: &str) -> Result<Option<String>, &'static str> {
-    let digits: String = s.chars().filter(|c| !c.is_whitespace()).collect();
-    if digits.is_empty() {
+    let s = s.trim();
+    if s.is_empty() {
         return Ok(None);
     }
-    if digits.len() != 8 || !digits.chars().all(|c| c.is_ascii_digit()) {
+    let only_digits = s.chars().all(|c| c.is_ascii_digit() || c.is_whitespace());
+    let v: String = if only_digits { s.chars().filter(|c| !c.is_whitespace()).collect() } else { s.to_owned() };
+    if v.chars().count() > 20 {
         return Err(t("ui.form.cvr"));
     }
-    Ok(Some(digits))
+    Ok(Some(v))
 }
 
 /// Enkel kontrol af e-mail. Tomt felt = `None`.
@@ -545,8 +549,9 @@ mod tests {
     fn cvr_og_email() {
         assert_eq!(parse_cvr(""), Ok(None));
         assert_eq!(parse_cvr("1234 5678"), Ok(Some("12345678".into())));
-        assert!(parse_cvr("1234567").is_err());
-        assert!(parse_cvr("1234567a").is_err());
+        assert_eq!(parse_cvr(" SE556677889901 "), Ok(Some("SE556677889901".into())), "udenlandsk momsnummer");
+        assert_eq!(parse_cvr("DE 123 456 789"), Ok(Some("DE 123 456 789".into())));
+        assert!(parse_cvr("123456789012345678901").is_err(), "højst 20 tegn som web");
         assert_eq!(parse_email(" "), Ok(None));
         assert_eq!(parse_email("a@b.dk"), Ok(Some("a@b.dk".into())));
         assert!(parse_email("a@b").is_err());

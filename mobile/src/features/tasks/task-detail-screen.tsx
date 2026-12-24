@@ -19,7 +19,7 @@ import {
   Text,
 } from '~/components/ui';
 import { errorMessage, trpc } from '~/lib/api';
-import { formatDateRelative, toISODate } from '~/lib/format';
+import { formatDateRelative, formatDecimalInput, isUnreadableNumber, toISODate } from '~/lib/format';
 import { translate } from '~/lib/i18n';
 import { showMessage, useAnnounceLoaded } from '~/lib/notify';
 import { TaskAttachments } from './components/task-attachments';
@@ -228,12 +228,14 @@ function TaskEditForm({ task, onDone }: { task: Task; onDone: () => void }) {
   const [description, setDescription] = React.useState(task.description ?? '');
   const [priority, setPriority] = React.useState<TaskPriority>((task.priority as TaskPriority) ?? 'medium');
   const [deadline, setDeadline] = React.useState<Date | null>(() => (task.deadline ? new Date(task.deadline) : null));
-  const [estimate, setEstimate] = React.useState(() => (task.estimatedMinutes ? String(Math.round((task.estimatedMinutes / 60) * 100) / 100).replace('.', ',') : ''));
+  const [estimate, setEstimate] = React.useState(() => (task.estimatedMinutes ? formatDecimalInput(task.estimatedMinutes / 60) : ''));
   const update = useTaskUpdate(task.id);
   const priorityOptions = React.useMemo(() => TASK_PRIORITIES.map(p => ({ value: p, label: translate(`tasks.priority.${p}`) })), []);
 
+  const estimateError = isUnreadableNumber(estimate) ? translate('projects.error_number') : undefined;
+
   const save = () => {
-    if (!title.trim())
+    if (!title.trim() || estimateError)
       return;
     update.mutate(
       {
@@ -254,8 +256,8 @@ function TaskEditForm({ task, onDone }: { task: Task; onDone: () => void }) {
       <Input label={translate('tasks.form.description')} value={description} onChangeText={setDescription} multiline testID="task-edit-description" />
       <Select label={translate('tasks.form.priority')} options={priorityOptions} value={priority} onSelect={v => setPriority(v as TaskPriority)} testID="task-edit-priority" />
       <DeadlineField value={deadline} onChange={setDeadline} initialText={deadline ? toISODate(deadline) : ''} />
-      <Input label={translate('tasks.form.estimate')} value={estimate} onChangeText={setEstimate} keyboardType="decimal-pad" testID="task-edit-estimate" />
-      <Button label={translate('tasks.save')} onPress={save} loading={update.isPending} disabled={!title.trim()} testID="task-edit-save" />
+      <Input label={translate('tasks.form.estimate')} value={estimate} onChangeText={setEstimate} keyboardType="decimal-pad" error={estimateError} testID="task-edit-estimate" />
+      <Button label={translate('tasks.save')} onPress={save} loading={update.isPending} disabled={!title.trim() || !!estimateError} testID="task-edit-save" />
       <Button variant="ghost" label={translate('tasks.cancel')} onPress={onDone} />
     </Card>
   );

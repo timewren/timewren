@@ -18,6 +18,7 @@
       "too_many_attempts": "Zu viele Versuche. Warte kurz und versuche es erneut.",
       "user_exists": "Es gibt bereits ein Konto mit dieser E-Mail. Melde dich stattdessen an."
     },
+    "link_ignored": "Der Link wurde nicht verwendet. Er ist abgelaufen oder wurde nicht auf diesem Handy angefordert. Melde dich in der App an oder fordere hier einen neuen Anmeldelink an.",
     "link_sent_body": "Wir haben einen Anmeldelink an {{email}} gesendet. Öffne ihn auf diesem Handy.",
     "link_sent_title": "Schau in dein Postfach",
     "no_account_hint": "Noch kein Konto? Hier erstellen",
@@ -34,6 +35,7 @@
       "sent_title": "Bestätige deine E-Mail",
       "submit": "Konto erstellen",
       "subtitle": "30 Tage kostenlos testen, ohne Karte.",
+      "subtitle_neutral": "Erstelle ein Konto, um loszulegen.",
       "terms": "Mit der Kontoerstellung akzeptierst du die Nutzungsbedingungen und die Datenschutzerklärung auf {{site}}.",
       "title": "Konto erstellen"
     },
@@ -687,8 +689,8 @@
     "errors": {
       "date_invalid": "Wähle ein gültiges Datum",
       "description_required": "Schreibe eine Beschreibung",
-      "hours_invalid": "Ungültige Stundenzahl, z. B. 1,5 · 1:30 · 90m",
-      "hours_min": "Gib mindestens 0,01 Stunden an",
+      "hours_invalid": "Ungültige Stundenzahl, z. B. {{example}} · 1:30 · 90m",
+      "hours_min": "Gib mindestens {{min}} Stunden an",
       "range_invalid": "Gib eine gültige Start- und Endzeit an (hh:mm)"
     },
     "filter_billable": "Abrechenbar",
@@ -702,7 +704,7 @@
       "description_placeholder": "Was hast du gemacht?",
       "end": "Ende",
       "hours": "Stunden",
-      "hours_placeholder": "z. B. 1,5 oder 1:30",
+      "hours_placeholder": "z. B. {{example}} oder 1:30",
       "internal_hint": "Ohne Kunde und Projekt wird die Zeit als interne Zeit erfasst.",
       "mode_duration": "Dauer",
       "mode_range": "Start/Ende",
@@ -837,12 +839,14 @@
     "line_unit_price": "Einzelpreis",
     "lines": "Positionen",
     "lines_add": "Position hinzufügen",
+    "lines_missing_number": "Fülle Menge und Preis bei allen Positionen aus.",
     "lines_move_down": "Position nach unten verschieben",
     "lines_move_up": "Position nach oben verschieben",
     "lines_problem": "Fülle die Beschreibung bei allen Positionen aus oder lösche die, die nicht dazugehört.",
     "lines_remove": "Position löschen",
     "lines_save": "Änderungen speichern",
     "lines_saved": "Rechnungspositionen gespeichert",
+    "lines_unreadable": "Korrigiere die Mengen und Preise, die nicht als Zahl lesbar sind.",
     "module_off_body": "Die Rechnungsstellung ist für deine Organisation ausgeschaltet. Eine Administratorin oder ein Administrator kann das Modul in den Einstellungen im Web einschalten.",
     "module_off_title": "Rechnungsstellung ist nicht aktiv",
     "net": "Netto",
@@ -882,7 +886,7 @@
     "time_entries": "Einträge",
     "title": "Rechnungen",
     "updated_ok": "Rechnung aktualisiert",
-    "vat": "MwSt. ({{rate}} %)"
+    "vat": "MwSt. ({{rate}})"
   },
   "local": {
     "account_body": "Deine Zeit wird nur auf diesem Handy gespeichert. Erstelle ein kostenloses Konto für Backup, Synchronisierung mit dem Web und Rechnungsstellung.",
@@ -1269,6 +1273,7 @@
     "history": "Verbrauchsverlauf",
     "hourly_rate": "Stundensatz",
     "hours": "Stunden",
+    "hours_placeholder": "z. B. 5",
     "low_balance": "Niedriger Saldo",
     "manual_entry": "Manueller Abzug",
     "module_disabled_body": "Schalte das Modul unter Einstellungen auf {{webHost}} ein.",
@@ -1303,8 +1308,8 @@
     "empty_body": "Lege ein Projekt mit Festpreis an, damit wir das Budget im Blick behalten können.",
     "empty_title": "Keine aktiven Projekte",
     "health_title": "Budget aller Projekte",
-    "needs_attention_one": "1 Projekt hat mindestens {{pct}} % seines Budgets verbraucht",
-    "needs_attention_other": "{{count}} Projekte haben mindestens {{pct}} % ihres Budgets verbraucht",
+    "needs_attention_one": "1 Projekt hat mindestens {{pct}} seines Budgets verbraucht",
+    "needs_attention_other": "{{count}} Projekte haben mindestens {{pct}} ihres Budgets verbraucht",
     "no_budget": "Kein Budgetpreis",
     "no_module_body": "Projekte sind für dieses Konto ausgeschaltet.",
     "no_module_title": "Keine Projekte zum Anzeigen",
@@ -1387,7 +1392,7 @@
     "error_day": "Wähle den Tag, an dem sich die Vorlage wiederholt.",
     "error_description": "Schreibe, wofür die Zeit verwendet wird.",
     "error_end_before_start": "Das Enddatum muss nach dem Startdatum liegen.",
-    "error_hours": "Schreibe die Stunden, z. B. 6 oder 1,5.",
+    "error_hours": "Schreibe die Stunden, z. B. 6 oder {{example}}.",
     "error_name": "Schreibe einen Namen mit mindestens zwei Zeichen.",
     "form_active": "Vorlage ausführen",
     "form_client": "Kunde",
@@ -1398,7 +1403,7 @@
     "form_end_date": "Enddatum (optional)",
     "form_frequency": "Wiederholt sich",
     "form_hours": "Stunden",
-    "form_hours_hint": "6 oder 1,5",
+    "form_hours_hint": "6 oder {{example}}",
     "form_multi_hint": "Die Vorlage hat mehrere Kunden. Sie bleiben erhalten, lassen sich aber nur im Web ändern.",
     "form_name": "Name",
     "form_name_placeholder": "z. B. „Montags Support bei Acme“",
@@ -1783,7 +1788,7 @@
       "title": "Deine Firma"
     },
     "done": {
-      "body": "Dein Testzeitraum ist aktiv. Starte einen Timer oder erkunde die App.",
+      "body": "Dein Arbeitsbereich ist bereit. Starte einen Timer oder erkunde die App.",
       "cta": "Zur App",
       "title": "Du bist startklar!"
     },
@@ -1791,6 +1796,7 @@
     "skip": "Überspringen",
     "start": {
       "body": "Wir richten deinen Arbeitsbereich mit 30 Tagen kostenloser Testphase ein. Keine Karte, keine Bindung.",
+      "body_neutral": "Wir richten deinen Arbeitsbereich ein, damit du sofort mit der Zeiterfassung loslegen kannst.",
       "cta": "Loslegen",
       "title": "Willkommen bei {{appName}}"
     }

@@ -51,6 +51,8 @@ Documentation: <https://restdocs.e-conomic.com/>
 - **Accounting year (seen):** the invoice date must be in an open accounting year.
   Otherwise e-conomic answers `E04041`, "Accounting Year not found", inside
   `errors`; the outer message is only "Validation failed. 1 error found."
+- **Due date (seen):** e-conomic works it out from the payment terms and ignores the
+  one it is sent. TimeTrack reads it back, see "A booked draft becomes sent".
 - **What decides the VAT:** product, then its product group, then the group's sales
   account for the invoice's VAT zone, then that account's VAT code.
 - **Can be read:** `/vat-zones`, `/vat-accounts`, `/products/:n`,
@@ -158,8 +160,10 @@ Documentation: <https://api.dinero.dk/openapi/v1/swagger.json> and
 6. Books the draft, if the user asked for it. If that fails, the draft stays linked
    and the user is told to book it in the accounting system and then press "Sync
    now" under Settings → Integrations, which checks open invoices in all three
-   systems. A credit note is settled from the start and needs no sync. A new export
-   says the same as long as it is a draft there.
+   systems. For a draft in e-conomic with only a placeholder number, which no sync can
+   find, the user is told to mark the invoice as sent in TimeTrack instead. It then
+   follows the due date in TimeTrack (#1600). A credit note is settled from the start
+   and needs neither. A new export says the same as long as it is a draft there.
 
 The choices are kept in `user.accounting_vat_choices`.
 
@@ -221,6 +225,15 @@ by the `invoice-sync` job (automatic status sync) and by a payment webhook.
   or already overdue, it is not marked as overdue and no reminder is sent for ten
   days. When the client got a later due date from the accounting system, that date
   counts, also in the reminder. Both are kept in the `mark_invoice_sent` log.
+- **The due date is the accounting system's own.** It is taken from the answer to the
+  booking (Billy and e-conomic), else from the draft that was read back. Dinero
+  answers the invoice date and the days of payment. It also replaces the date we sent
+  in the `link_invoice_draft` log, for a later sync whose answer has no date. A date
+  that is missing or cannot be read is ignored: the date in TimeTrack and the ten days
+  above apply then. An invoice the user marks as sent by hand follows the date in
+  TimeTrack.
+- **Names in the activity log:** a draft is called "The draft for" and the client's
+  name, since its placeholder number is not shown on the screens.
 
 ### The VAT number of an existing contact
 
@@ -331,11 +344,19 @@ What reads the booked amount later (`bookedRounding` and `isPaidButRounding` in
 | e-conomic has no open accounting year for the invoice date | Create or open the year in e-conomic |
 | Dinero does not accept the client's CVR or VAT number | Correct the number and the country on the client |
 | The system has had too many requests | Wait a few minutes and try again |
-| The draft was made, but could not be booked | Book it in the accounting system, then press "Sync now" (not for a credit note) |
+| The draft was made, but could not be booked | Book it in the accounting system, then press "Sync now" (not for a credit note). In e-conomic, mark a draft with a placeholder number as sent in TimeTrack instead |
+| The system is not responding | Try again in a little while |
 | The amounts differ by more than a rounding difference, or cannot be read back | Correct the VAT setup, or finish the draft there |
 
 Other errors show the provider's innermost message (`provider-error.ts`), never the
 whole answer.
+
+**403 during an outage (seen):** on 24 December 2026 Billy's load balancer answered 403
+with a web page to every call. A 403 with HTML is therefore "not responding right now",
+not a refused login: the user is not asked to connect again, the call is not repeated,
+and links to invoices are kept. An invoice mail that got this answer was not sent and
+can be sent again. A 401, and a 403 with any other answer or none, is still
+a refused login (`base.ts`).
 
 ## Proving it in a test account
 

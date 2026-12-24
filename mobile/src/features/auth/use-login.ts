@@ -4,6 +4,7 @@ import * as React from 'react';
 import { isTimeWren } from '~/features/server/server-config';
 import { isAppleCancel, signInWithApple } from '~/lib/auth/apple';
 import { authClient } from '~/lib/auth/client';
+import { expectAuthLink } from '~/lib/auth/expected-link';
 import { translate } from '~/lib/i18n';
 import { showMessage } from '~/lib/notify';
 import { authErrorMessage } from './auth-errors';
@@ -101,6 +102,7 @@ export function useLogin() {
   const twoFactor = useTwoFactorStep(run, afterLogin);
 
   const sendMagicLink = () => run('magic', async () => {
+    expectAuthLink();
     const { error } = await authClient.signIn.magicLink({ email: normalizedEmail, callbackURL: '/' });
     if (error)
       throw error;
@@ -129,6 +131,7 @@ export function useLogin() {
       }
     }
     else {
+      expectAuthLink();
       const result = provider === 'microsoft'
         ? await authClient.signIn.oauth2({ providerId: 'microsoft-entra-id', callbackURL: '/' })
         : await authClient.signIn.social({ provider, callbackURL: '/' });

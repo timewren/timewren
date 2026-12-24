@@ -1,5 +1,4 @@
 import { reloadAppAsync } from 'expo';
-import * as SecureStore from 'expo-secure-store';
 import * as React from 'react';
 import { View } from 'react-native';
 import { Button, Input, Text } from '~/components/ui';
@@ -8,6 +7,7 @@ import { signOut } from '~/features/auth/use-auth-store';
 import { offlineQueue } from '~/features/offline/queue-store';
 import { queryClient } from '~/lib/api/provider';
 import { translate } from '~/lib/i18n';
+import { SecureStore } from '~/lib/secure-store';
 import { changeServer } from './change-server';
 import { authStoragePrefix, getApiUrl, isTimeWren, SERVER_KEY, timewrenBrand } from './server-config';
 import { checkServer, normalizeServerUrl } from './server-logic';

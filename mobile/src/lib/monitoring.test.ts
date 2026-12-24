@@ -2,18 +2,19 @@ import type { Envelope } from '@sentry/core';
 import type { ReactNativeOptions } from '@sentry/react-native';
 import type { init as initSdk } from '@sentry/react-native/dist/js/sdk';
 import { withScope } from '@sentry/core';
-import { init } from '@sentry/react-native';
+import { captureException, init } from '@sentry/react-native';
 import { RN_GLOBAL_OBJ } from '@sentry/react-native/dist/js/utils/worldwide';
 import Constants from 'expo-constants';
 import { Platform } from 'react-native';
-import { initMonitoring, PUSH_FIREBASE_WARNING } from './monitoring';
+import { captureError, initMonitoring, PUSH_FIREBASE_WARNING } from './monitoring';
 
-jest.mock('@sentry/react-native', () => ({ init: jest.fn() }));
+jest.mock('@sentry/react-native', () => ({ captureException: jest.fn(), init: jest.fn() }));
 jest.mock('@sentry/react-native/dist/js/utils/environment', () => ({
   ...jest.requireActual('@sentry/react-native/dist/js/utils/environment'),
   isExpo: () => true,
   isHermesEnabled: () => true,
 }));
+jest.mock('expo-application', () => ({ nativeApplicationVersion: '1.2.3', nativeBuildVersion: '47' }));
 jest.mock('expo-constants', () => ({ expoConfig: { extra: {} } }));
 jest.mock('env', () => ({
   EXPO_PUBLIC_SENTRY_DSN: 'https://public@sentry.example.invalid/1',
@@ -158,7 +159,8 @@ it.each(['ios', 'android'] as const)('sender kun tekniske felter fra et JavaScri
     event_id: expect.stringMatching(/^[a-f0-9]{32}$/),
     timestamp: expect.any(Number),
     environment: 'production',
-    release: 'timetrack-app@1.2.3',
+    release: 'timetrack-app@1.2.3+47',
+    tags: { brand: 'timetrack' },
     platform: 'javascript',
     level: 'fatal',
     exception: {
@@ -177,8 +179,8 @@ it.each(['ios', 'android'] as const)('sender kun tekniske felter fra et JavaScri
 });
 
 it.each([
-  ['TimeTrack', {}, 'timetrack-app@1.2.3'],
-  ['TimeWren', { timewren: {} }, 'timewren-app@1.2.3'],
+  ['TimeTrack', {}, 'timetrack-app@1.2.3+47'],
+  ['TimeWren', { timewren: {} }, 'timewren-app@1.2.3+47'],
 ])('release i %s er brandets egen, også på Firebase-advarslen', async (name, extra, release) => {
   jest.replaceProperty(Platform, 'OS', 'android');
   jest.replaceProperty(Constants, 'expoConfig', { name, slug: name, extra });
@@ -205,4 +207,38 @@ it('afviser fritstående beskeder og erstatter ukendte exception-navne', async (
   expect(await beforeSend({ type: undefined, message: 'synthetic-private-message' }, {})).toBeNull();
   const event = { type: undefined, exception: { values: [{ type: 'synthetic-private-name' }] } };
   expect(await beforeSend(event, {})).toMatchObject({ exception: { values: [{ type: 'Error' }] } });
+});
+
+it('grupperer fejl med faste tekster uden at videresende vilkårlige beskeder', async () => {
+  const options = monitoringOptions();
+  const values = [
+    { type: 'Error', value: 'timer.stop: claim_failed ?token=private' },
+    { type: 'Error', mechanism: { type: 'onunhandledrejection', handled: false } },
+    { type: 'Error', value: 'https://example.invalid/?access_token=private' },
+  ];
+  const event = await options.beforeSend!({ type: undefined, exception: { values } }, {});
+  expect(event?.exception?.values?.map(e => e.value)).toEqual([
+    'timer.stop: claim_failed',
+    'Unhandled promise rejection',
+    'JavaScript error',
+  ]);
+  expect(JSON.stringify(event)).not.toContain('private');
+  expect(options.beforeBreadcrumb?.({ message: 'Bearer private' }, {})).toBeNull();
+});
+
+it('giver afvisninger uden Error en fast besked', () => {
+  captureError({ token: 'private' });
+  expect(captureException).toHaveBeenCalledWith(new Error('Non-Error rejection'));
+});
+
+it('frasorterer mistet butiksforbindelse', () => {
+  jest.mocked(captureException).mockClear();
+  captureError(Object.assign(new Error('Store problem'), { code: '2', userInfo: { underlyingErrorMessage: '' } }));
+  expect(captureException).not.toHaveBeenCalled();
+});
+
+it('rapporterer uventede fejl fra butikken', () => {
+  const error = Object.assign(new Error('Invalid billing setup'), { code: '23', userInfo: { underlyingErrorMessage: '' } });
+  captureError(error);
+  expect(captureException).toHaveBeenCalledWith(error);
 });

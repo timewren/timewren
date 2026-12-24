@@ -15,6 +15,8 @@
  * `sumMoney`, så forhåndsvisningen er den samme sum serveren gemmer.
  */
 
+import { decimalText, formatMoney, isUnreadableNumber, parseLeadingDecimal } from '~/lib/format';
+
 export type DraftLine = {
   /** Serverens id, eller `temp-…` for en linje der endnu ikke er gemt. */
   id: string;
@@ -47,18 +49,16 @@ export function roundMoney(n: number): number {
 }
 
 /**
- * Tal-felt læses på dansk. `parseFloat('7,5')` er 7 — en bruger med dansk
- * tastatur ville få et beløb der er 500 kr. for lavt uden at se en fejl. Derfor
- * erstattes komma med punktum, inden vi parser. Ét decimaltegn ad gangen, så
- * et tusindtal-separatorformateret felt heller ikke bliver til 1.
+ * Tal-felt læses med komma eller punktum. `parseFloat('7,5')` er 7 — en bruger
+ * med dansk tastatur ville få et beløb der er 500 kr. for lavt uden at se en
+ * fejl, og "1.234,50" ville blive til 1.
  */
 function toNumber(value: string | number | null | undefined): number {
   if (typeof value !== 'string') {
     const n = value ?? 0;
     return Number.isFinite(n) ? n : 0;
   }
-  const normalized = value.trim().replace(',', '.');
-  const n = Number.parseFloat(normalized);
+  const n = parseLeadingDecimal(value);
   return Number.isFinite(n) ? n : 0;
 }
 
@@ -82,6 +82,26 @@ export function newLine(): DraftLine {
 /** Samlet nettopbeløb, rundet som serverens `sumMoney` over linjernes beløb. */
 export function totalOf(lines: DraftLine[]): number {
   return roundMoney(lines.reduce((sum, l) => sum + toNumber(lineAmount(l.quantity, l.unitPrice)), 0));
+}
+
+/** Står der et antal eller en pris, som ikke kan læses ("5½", "1:30")? Så må intet sendes. */
+export function hasUnreadableNumber(lines: DraftLine[]): boolean {
+  return lines.some(l => isUnreadableNumber(l.quantity) || isUnreadableNumber(l.unitPrice));
+}
+
+/** Er feltet tomt? Samme regel som serverens `storedLineAmount`, der afviser tekst uden andet end mellemrum. */
+export function isMissingNumber(value: string): boolean {
+  return value.trim() === '';
+}
+
+/** Mangler en linje sit antal eller sin pris? En uberørt linje har "1" og "0" og rammes ikke. */
+export function hasMissingNumber(lines: DraftLine[]): boolean {
+  return lines.some(l => isMissingNumber(l.quantity) || isMissingNumber(l.unitPrice));
+}
+
+/** Linjernes samlede beløb til visning. "—" ved et ulæseligt tal, som ellers ville tælle som 0. */
+export function amountText(lines: DraftLine[]): string {
+  return hasUnreadableNumber(lines) ? '—' : formatMoney(totalOf(lines), { decimals: 2 });
 }
 
 export function updateLine(lines: DraftLine[], id: string, patch: Partial<DraftLine>): DraftLine[] {
@@ -186,10 +206,17 @@ export function saveIsLocked(key: string, sent: SentSave | null): boolean {
   return sent !== null && sent.key === key && sent.mayHaveLanded;
 }
 
+/** Tal med punktum. Tekst efter tallet ("5 stk.") tåles i beløbet og sendes derfor ikke med. */
+function numberText(value: string): string {
+  const n = parseLeadingDecimal(value);
+  return decimalText(value) ?? (Number.isNaN(n) ? value : String(n));
+}
+
 /**
  * Klar til `saveLines`. Ubrugte felter tabes, temp-id sendes som `undefined`
  * (serveren skal indsætte dem), og `sortOrder` følger rækkefølgen. To kald med
  * samme input er derfor ens — se `payloadKey` for hvorfor det betyder noget.
+ * Tal sendes med punktum; serveren afviser "7,5".
  */
 export function savedLines(lines: DraftLine[]): SavedLine[] {
   return lines
@@ -197,8 +224,8 @@ export function savedLines(lines: DraftLine[]): SavedLine[] {
     .map((l, index) => ({
       id: tempId(l.id) ? undefined : l.id,
       description: l.description.trim(),
-      quantity: l.quantity,
-      unitPrice: l.unitPrice,
+      quantity: numberText(l.quantity),
+      unitPrice: numberText(l.unitPrice),
       amount: lineAmount(l.quantity, l.unitPrice),
       timeEntryId: l.timeEntryId,
       sortOrder: index,

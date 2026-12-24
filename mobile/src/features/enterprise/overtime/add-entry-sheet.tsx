@@ -11,6 +11,7 @@ import { Select } from '~/components/ui/select';
 import { Text } from '~/components/ui/text';
 import { haptic } from '~/features/enterprise/absence/use-approval';
 import { errorMessage, trpc } from '~/lib/api';
+import { formatDecimalInput } from '~/lib/format';
 import { translate } from '~/lib/i18n';
 import { showMessage } from '~/lib/notify';
 import { parseOvertimeHours } from './overtime-logic';
@@ -85,7 +86,7 @@ export function AddEntrySheet({ sheetRef, members }: Props) {
         />
         <Input
           label={translate('enterprise.overtime.hours')}
-          placeholder={type === 'adjustment' ? '−1,5 / 2' : '2,5'}
+          placeholder={type === 'adjustment' ? `−${formatDecimalInput(1.5)} / 2` : formatDecimalInput(2.5)}
           keyboardType="numbers-and-punctuation"
           value={hoursText}
           onChangeText={setHoursText}

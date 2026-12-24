@@ -20,10 +20,17 @@ use crate::types::{
 };
 use serde_json::Value;
 use std::sync::Mutex;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 /// Sand, når broen er bygget ind (macOS og featuren `apple-fm`).
 pub const COMPILED: bool = cfg!(all(target_os = "macos", feature = "apple-fm"));
+
+/// Tidsgrænsen pr. spørgsmål. Et svar er højst 160 tokens; når den rammes,
+/// returnerer broen med det samme (genereringen stoppes i baggrunden), og
+/// kæden prøver den indbyggede model. Kortere end llama.cpp's 20 s, fordi
+/// Apples model står foran den i kæden og ellers holder baggrundstråden fast,
+/// længe efter at forespørgslens AI-budget (8 s) er brugt (#107).
+pub const DEFAULT_TIMEOUT: Duration = Duration::from_secs(10);
 
 /// Modelnavnet i [`ProviderInfo`] og cachen.
 pub const MODEL_NAME: &str = "apple-foundation-model";
@@ -95,6 +102,48 @@ pub fn availability() -> Availability {
     }
 }
 
+/// Hvor længe [`availability_cached`] genbruger et svar.
+pub const AVAILABILITY_TTL: Duration = Duration::from_secs(5);
+
+/// Som [`availability`], men højst ét systemkald pr. [`AVAILABILITY_TTL`].
+/// Til UI'ets advarsler, der læses ved hver gentegning (#107); kæden selv
+/// spørger systemet direkte før hvert spørgsmål.
+pub fn availability_cached() -> Availability {
+    if !COMPILED {
+        return Availability::Unsupported;
+    }
+    static CACHE: AvailabilityCache = AvailabilityCache::new(AVAILABILITY_TTL);
+    CACHE.get(Instant::now(), availability)
+}
+
+/// Seneste svar og hvornår det blev hentet.
+pub struct AvailabilityCache {
+    ttl: Duration,
+    last: Mutex<Option<(Instant, Availability)>>,
+}
+
+impl AvailabilityCache {
+    pub const fn new(ttl: Duration) -> Self {
+        Self {
+            ttl,
+            last: Mutex::new(None),
+        }
+    }
+
+    /// Svaret fra cachen, eller `probe()`, når det er ældre end `ttl`.
+    pub fn get(&self, now: Instant, probe: impl FnOnce() -> Availability) -> Availability {
+        let mut last = self.last.lock().unwrap_or_else(|p| p.into_inner());
+        match *last {
+            Some((at, a)) if now.saturating_duration_since(at) < self.ttl => a,
+            _ => {
+                let a = probe();
+                *last = Some((now, a));
+                a
+            }
+        }
+    }
+}
+
 /// Apples model som [`Classifier`].
 pub struct AppleFoundationModel {
     timeout: Duration,
@@ -107,7 +156,7 @@ pub struct AppleFoundationModel {
 impl Default for AppleFoundationModel {
     fn default() -> Self {
         Self {
-            timeout: Duration::from_secs(20),
+            timeout: DEFAULT_TIMEOUT,
             max_tokens: 160,
             lock: Mutex::new(()),
         }
@@ -214,6 +263,9 @@ pub fn status_to_result(status: i32, text: String, timeout: Duration) -> Result<
         5 => Err(AiError::Model(
             "prompten er for lang til Apples model".into(),
         )),
+        // Et tidligere spørgsmål ramte tidsgrænsen og genererer stadig. Som
+        // tidsgrænse: kæden prøver den næste model.
+        7 => Err(AiError::Timeout(timeout)),
         _ => Err(AiError::Model(format!("Apples model fejlede: {text}"))),
     }
 }
@@ -363,6 +415,52 @@ mod tests {
         ));
         let e = status_to_result(6, "decodingFailure".into(), t).unwrap_err();
         assert!(e.to_string().contains("decodingFailure"));
+        // Optaget efter en tidsgrænse: kæden skal prøve den næste model.
+        assert!(matches!(
+            status_to_result(7, "optaget".into(), t),
+            Err(AiError::Timeout(d)) if d == t
+        ));
+    }
+
+    #[test]
+    fn tidsgraensen_er_inden_for_et_rimeligt_budget() {
+        assert_eq!(AppleFoundationModel::default().timeout, DEFAULT_TIMEOUT);
+        assert!(DEFAULT_TIMEOUT <= Duration::from_secs(10));
+    }
+
+    #[test]
+    fn tilgaengeligheden_caches_kort() {
+        use std::cell::Cell;
+        let cache = AvailabilityCache::new(Duration::from_secs(5));
+        let calls = Cell::new(0);
+        let probe = |a| {
+            calls.set(calls.get() + 1);
+            a
+        };
+        let t0 = Instant::now();
+        assert_eq!(
+            cache.get(t0, || probe(Availability::ModelNotReady)),
+            Availability::ModelNotReady
+        );
+        // Inden for ttl: intet nyt systemkald, også selv om svaret ville ændre sig.
+        assert_eq!(
+            cache.get(t0 + Duration::from_secs(4), || probe(
+                Availability::Available
+            )),
+            Availability::ModelNotReady
+        );
+        assert_eq!(calls.get(), 1);
+        // Efter ttl: spørg igen.
+        assert_eq!(
+            cache.get(t0 + Duration::from_secs(5), || probe(
+                Availability::Available
+            )),
+            Availability::Available
+        );
+        assert_eq!(calls.get(), 2);
+        if !COMPILED {
+            assert_eq!(availability_cached(), Availability::Unsupported);
+        }
     }
 
     #[test]

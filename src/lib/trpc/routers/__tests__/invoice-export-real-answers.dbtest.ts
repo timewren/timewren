@@ -268,6 +268,45 @@ describe.skipIf(!enabled)("what the real accounting systems answered", () => {
         expect(fakes.requests.filter(isBooking)).toHaveLength(1);
       });
 
+      it("says what to do with a draft that has only a placeholder number", async () => {
+        const seeded = await seedInvoice(fakes);
+        await db
+          .update(invoices)
+          .set({
+            status: "draft",
+            invoiceNumber: `UDKAST-${seeded.acc.userId}`,
+          })
+          .where(eq(invoices.id, seeded.invoice.id));
+        // No sync finds it in e-conomic, which did not get the number.
+        const [wanted, unwanted] =
+          provider === "economic"
+            ? ["Markér så selv fakturaen som sendt", "Synkroniser nu"]
+            : ["Tryk så på Synkroniser nu", "Markér"];
+        const messages: string[] = [];
+        refuse(() => Response.json(NO_ACCOUNTING_YEAR, { status: 400 }));
+        messages.push((await failure(send(seeded, provider))).message);
+        fakes.intercept = undefined;
+        messages.push((await failure(send(seeded, provider))).message);
+
+        const other = await seedInvoice(fakes);
+        await db
+          .update(invoices)
+          .set({ status: "draft", invoiceNumber: `DRAFT-${other.acc.userId}` })
+          .where(eq(invoices.id, other.invoice.id));
+        refuse(() => new Response("{}", { status: 501 }));
+        messages.push((await failure(send(other, provider))).message);
+
+        expect(messages[0]).toContain("men blev ikke bogført");
+        expect(messages[1]).toContain("ligger allerede som kladde");
+        expect(messages[2]).toContain("ved ikke, om");
+        for (const message of messages) {
+          expect(message).toContain(wanted);
+          expect(message).not.toContain(unwanted);
+          // A date corrected on the draft can move when it is issued (#1600).
+          expect(message).not.toContain("forfaldsdato");
+        }
+      });
+
       it("does not ask for a sync of a credit note, which is settled", async () => {
         const seeded = await seedInvoice(fakes);
         await send(seeded, provider);

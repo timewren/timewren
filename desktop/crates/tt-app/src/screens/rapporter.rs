@@ -166,22 +166,30 @@ fn grouping_label(g: ReportGrouping) -> &'static str {
         ReportGrouping::Customer => t("rapporter.group.customer"),
         ReportGrouping::Project => t("rapporter.group.project"),
         ReportGrouping::Day => t("rapporter.group.day"),
+        ReportGrouping::Week => t("rapporter.group.week"),
+        ReportGrouping::Month => t("rapporter.group.month"),
     }
 }
 
-const GROUPINGS: [ReportGrouping; 3] = [
+const GROUPINGS: [ReportGrouping; 5] = [
     ReportGrouping::Customer,
     ReportGrouping::Project,
     ReportGrouping::Day,
+    ReportGrouping::Week,
+    ReportGrouping::Month,
 ];
 
 // gendan: momsoverblik og rå CSV.
 mod gendan;
+// portering: sammenligning med forrige periode (Tauri #4).
+mod sammenlign;
 
 // ---------- Skærmen ----------
 
 struct Data {
     report: Report,
+    /// Sammenligningsperioden og dens rapport, når en sammenligning er valgt.
+    previous: Option<(DateRange, Report)>,
     cards: Vec<PunchCard>,
     customers: Vec<Customer>,
     entries: Vec<Entry>,
@@ -196,6 +204,8 @@ pub struct RapporterScreen {
     kind: PeriodKind,
     range: DateRange,
     grouping: ReportGrouping,
+    /// Sammenlign med forrige periode eller samme periode sidste måned.
+    compare: Option<tt_core::sammenligning::Comparison>,
     data: Loadable<Data>,
     custom_from: Entity<InputState>,
     custom_to: Entity<InputState>,
@@ -235,6 +245,7 @@ impl RapporterScreen {
             kind: PeriodKind::Week,
             range,
             grouping: ReportGrouping::Customer,
+            compare: None,
             data: Loadable::Loading,
             custom_from,
             custom_to,
@@ -250,12 +261,22 @@ impl RapporterScreen {
     }
 
     fn reload(&mut self, cx: &mut Context<Self>) {
-        let (range, grouping) = (self.range, self.grouping);
+        let (range, grouping, compare) = (self.range, self.grouping, self.compare);
         self.ctx.fetch(
             cx,
             move |b| {
+                let previous = match compare
+                    .and_then(|m| tt_core::sammenligning::comparison_range(range.from, range.to, m))
+                {
+                    Some((from, to)) => {
+                        let r = DateRange { from, to };
+                        Some((r, b.report(r, grouping)?))
+                    }
+                    None => None,
+                };
                 Ok(Data {
                     report: b.report(range, grouping)?,
+                    previous,
                     cards: b.punch_cards(None)?,
                     customers: b.customers(true)?,
                     entries: b.entries(range)?,
@@ -378,11 +399,7 @@ impl RapporterScreen {
         let groups = ui::segment(
             "rapport-gruppering",
             t("rapporter.group.label"),
-            &[
-                t("rapporter.group.customer"),
-                t("rapporter.group.project"),
-                t("rapporter.group.day"),
-            ],
+            &GROUPINGS.map(grouping_label),
             GROUPINGS
                 .iter()
                 .position(|g| *g == self.grouping)
@@ -496,6 +513,13 @@ impl RapporterScreen {
                             .items_center()
                             .child(ui::muted(b, "rapport-tid-pr", t("rapporter.group.label")))
                             .child(groups),
+                    )
+                    .child(
+                        h_flex()
+                            .gap_2()
+                            .items_center()
+                            .child(ui::muted(b, "rapport-sammenlign-etiket", t("portering.sammenlign.label")))
+                            .child(self.render_compare_choice(cx)),
                     )
                     .child(
                         Button::new("rapport-csv")
@@ -896,6 +920,7 @@ impl Render for RapporterScreen {
             Loadable::Ready(d) => v_flex()
                 .gap_4()
                 .child(self.render_summary(&b, &d.report))
+                .children(self.render_comparison(&b, d))
                 .child(self.render_chart_and_table(&b, &d.report))
                 .children(self.render_cards(&b, d))
                 .child(self.render_gendan(&b, d, cx))
@@ -1067,6 +1092,17 @@ mod probe_tests {
         p.click(cx, "rapport-gruppering-2");
         p.assert_label(cx, "Tid pr. dag");
         p.assert_label(cx, "Klippekort-forbrug");
+    }
+
+    #[gpui_kit::test]
+    fn uge_og_maaned_som_raekker(cx: &mut TestAppContext) {
+        let p = open(cx, testing::mock(), Screen::Rapporter);
+        p.assert_label(cx, "Uge 44, 2026");
+        p.click(cx, "rapport-gruppering-4");
+        p.assert_label(cx, "Tid pr. måned");
+        p.assert_label(cx, "Oktober 2026");
+        p.click(cx, "rapport-gruppering-3");
+        p.assert_label(cx, "Tid pr. uge");
     }
 
     #[gpui_kit::test]

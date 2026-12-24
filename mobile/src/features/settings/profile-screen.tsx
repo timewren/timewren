@@ -5,6 +5,7 @@ import { View } from 'react-native';
 import { Button, Card, ErrorState, Input, ListSkeleton, Screen, Text } from '~/components/ui';
 import { useCapabilities } from '~/features/capabilities/use-capabilities';
 import { errorMessage, trpc } from '~/lib/api';
+import { isUnreadableNumber } from '~/lib/format';
 import { translate } from '~/lib/i18n';
 import { showMessage, useAnnounceLoaded } from '~/lib/notify';
 import { displayDecimal, normalizeDecimal } from './normalize-decimal';
@@ -35,6 +36,9 @@ function ProfileForm({ profile }: { profile: Profile }) {
   const [rate, setRate] = React.useState(() => displayDecimal(profile.defaultHourlyRate));
   const [goal, setGoal] = React.useState(() => displayDecimal(profile.weeklyHourGoal));
   const nameError = name.trim().length < 2 ? translate('settings.profile.name_error') : undefined;
+  const rateError = isUnreadableNumber(rate) ? translate('projects.error_number') : undefined;
+  const goalError = isUnreadableNumber(goal) ? translate('projects.error_number') : undefined;
+  const invalid = !!(nameError || goalError || (showRate && rateError));
 
   const update = trpc.user.updateProfile.useMutation({
     onSuccess: async () => {
@@ -45,7 +49,7 @@ function ProfileForm({ profile }: { profile: Profile }) {
   });
 
   const save = () => {
-    if (nameError)
+    if (invalid)
       return;
     update.mutate({
       name: name.trim(),
@@ -76,6 +80,7 @@ function ProfileForm({ profile }: { profile: Profile }) {
                 value={rate}
                 onChangeText={setRate}
                 keyboardType="decimal-pad"
+                error={rateError}
                 testID="profile-rate"
               />
             )
@@ -85,11 +90,12 @@ function ProfileForm({ profile }: { profile: Profile }) {
           value={goal}
           onChangeText={setGoal}
           keyboardType="decimal-pad"
+          error={goalError}
           testID="profile-goal"
         />
         <Input label={translate('settings.profile.timezone')} value={profile.timezone ?? 'Europe/Copenhagen'} editable={false} />
       </Card>
-      <Button label={translate('settings.profile.save')} onPress={save} loading={update.isPending} disabled={!!nameError} testID="profile-save" />
+      <Button label={translate('settings.profile.save')} onPress={save} loading={update.isPending} disabled={invalid} testID="profile-save" />
       <Button
         variant="ghost"
         label={translate('settings.profile.delete_account')}

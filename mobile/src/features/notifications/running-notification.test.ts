@@ -15,6 +15,8 @@ import {
 
 jest.mock('~/lib/i18n', () => ({ translate: (key: string) => key }));
 
+jest.mock('~/features/server/server-config', () => ({ isTimeWren: false }));
+
 jest.mock('expo-notifications', () => ({
   AndroidImportance: { LOW: 4, DEFAULT: 5 },
   AndroidNotificationPriority: { LOW: 'low', DEFAULT: 'default' },

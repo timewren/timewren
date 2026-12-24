@@ -15,6 +15,8 @@ use crate::ui::Icon;
 use crate::app::AppCtx;
 use crate::backend::{BackendError, Customer, Id, Project, ProjectInput, ProjectStatus};
 use crate::brand::{Brand, brand};
+use tt_core::budget::{BudgetLevel, BudgetStatus, budget_status};
+
 use crate::i18n::{t, tf};
 use crate::ui::forms::{self, Choice, ChoiceList, ChoiceState};
 use crate::ui::pickers;
@@ -25,6 +27,32 @@ use crate::ui::{self, Loadable, Tone, format};
 pub struct Data {
     pub customers: Vec<Customer>,
     pub projects: Vec<Project>,
+    /// Forbrug mod budgettet for de projekter, der har et (`tt_core::budget`).
+    pub budgets: std::collections::HashMap<Id, BudgetStatus>,
+}
+
+/// Forbruget for hvert projekt med budget. Alle posterne hentes kun, hvis et
+/// aktivt projekt har et budget.
+pub fn load_budgets(
+    b: &dyn crate::backend::Backend,
+    projects: &[Project],
+) -> crate::backend::Result<std::collections::HashMap<Id, BudgetStatus>> {
+    let budgeted = |p: &&Project| p.budget_minutes.is_some_and(|m| m > 0);
+    if !projects.iter().filter(budgeted).any(|p| p.status != ProjectStatus::Archived) {
+        return Ok(Default::default());
+    }
+    let today = b.today();
+    let from = chrono::NaiveDate::from_ymd_opt(2000, 1, 1).expect("gyldig dato");
+    let all = b.entries(crate::backend::DateRange { from, to: today })?;
+    Ok(projects
+        .iter()
+        .filter(budgeted)
+        .filter_map(|p| {
+            let own = all.iter().filter(|e| e.project_id.as_deref() == Some(p.id.as_str()));
+            let used = own.clone().map(|e| e.minutes).sum();
+            budget_status(used, p.budget_minutes, own.map(|e| e.date).min(), today).map(|s| (p.id.clone(), s))
+        })
+        .collect())
 }
 
 /// Fejl pr. felt i projektformularen.
@@ -155,6 +183,18 @@ pub fn rate_text(p: &Project) -> String {
         .unwrap_or_else(|| t("projekter.sats.kundens").into())
 }
 
+/// [`budget_text`], med forbruget i procent, når det kendes: "Budget 40 t, 85 % brugt".
+pub fn budget_text_with(p: &Project, status: Option<&BudgetStatus>) -> String {
+    match status {
+        Some(s) => format!(
+            "{}, {}",
+            budget_text(p),
+            tf("portering.budget.brugt", &[("procent", &s.percent_floor().to_string())])
+        ),
+        None => budget_text(p),
+    }
+}
+
 /// "Budget 40 t" eller "Intet budget".
 pub fn budget_text(p: &Project) -> String {
     p.budget_minutes
@@ -217,9 +257,12 @@ impl ProjekterScreen {
         self.ctx.fetch(
             cx,
             |b| {
+                let projects = b.projects(None, true)?;
                 Ok(Data {
                     customers: b.customers(true)?,
-                    projects: b.projects(None, true)?,
+                    // Forbrugstallene er en ekstra; fejler hentningen, vises listen uden.
+                    budgets: load_budgets(b, &projects).unwrap_or_default(),
+                    projects,
                 })
             },
             |this, res, cx| {
@@ -435,7 +478,13 @@ impl ProjekterScreen {
     fn render_row(&self, b: &Brand, p: &Project, cx: &mut Context<Self>) -> AnyElement {
         let archived = p.status == ProjectStatus::Archived;
         let rate = rate_text(p);
-        let budget = budget_text(p);
+        let status = self.data.ready().and_then(|d| d.budgets.get(&p.id)).copied();
+        let budget = budget_text_with(p, status.as_ref());
+        let budget_tone = match status.map(|s| s.level) {
+            Some(BudgetLevel::Limit) => b.danger,
+            Some(BudgetLevel::Warning) => b.warning,
+            _ => b.grey,
+        };
         let edit_id = p.id.clone();
         let status_id = p.id.clone();
         let next = if archived { ProjectStatus::Active } else { ProjectStatus::Archived };
@@ -449,7 +498,8 @@ impl ProjekterScreen {
                     ("navn", &p.name),
                     ("status", status_label(p.status)),
                     ("sats", &rate),
-                    ("budget", &budget),
+                    // Rækkens navn er uændret; procenten står kun i kolonnen.
+                    ("budget", &budget_text(p)),
                 ],
             ),
         )
@@ -468,7 +518,7 @@ impl ProjekterScreen {
             status_tone(p.status),
         )))
         .child(div().w(px(120.)).text_color(b.grey).child(rate))
-        .child(div().w(px(110.)).text_color(b.grey).child(budget))
+        .child(div().w(px(170.)).text_color(budget_tone).child(budget))
         .child(
             h_flex()
                 .gap_2()

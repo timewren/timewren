@@ -9,6 +9,7 @@ import {
   Text,
   View,
 } from '~/components/ui';
+import { useTrialOffer } from '~/features/billing/trial-offer';
 import { isTimeWren } from '~/features/server/server-config';
 import { ServerSelector } from '~/features/server/server-selector';
 import { translate } from '~/lib/i18n';
@@ -23,6 +24,8 @@ const SOCIAL_LOGIN_ENABLED = !isTimeWren;
 export function SignupScreen() {
   const s = useSignup();
   const status = useAuthStore.use.status();
+  // Prøveperioden loves kun, når serveren tager betaling (TimeWren og selvhost gør ikke).
+  const trialOffer = useTrialOffer({ signedIn: false });
   // Bekræftelseslinket logger ind udefra, mens skærmen står åben.
   if (status === 'signIn')
     return <Redirect href="/" />;
@@ -32,7 +35,7 @@ export function SignupScreen() {
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} className="flex-1">
         <ScrollView contentContainerClassName="flex-grow justify-center px-6 py-10" keyboardShouldPersistTaps="handled">
           <Text className="text-3xl font-bold text-foreground" tx="auth.signup.title" />
-          <Text className="mt-1 mb-6 text-muted-foreground" tx="auth.signup.subtitle" />
+          <Text className="mt-1 mb-6 text-muted-foreground" tx={trialOffer ? 'auth.signup.subtitle' : 'auth.signup.subtitle_neutral'} testID="signup-subtitle" />
           <ServerSelector />
           {s.sent
             ? (

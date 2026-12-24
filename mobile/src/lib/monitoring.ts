@@ -1,8 +1,10 @@
 import * as Sentry from '@sentry/react-native';
 import Env from 'env';
+import * as Application from 'expo-application';
 import Constants from 'expo-constants';
 import { Platform } from 'react-native';
 import { cleanErrorEvent } from './monitoring-privacy';
+import { isStoreDisconnected } from './store-disconnected';
 
 export const PUSH_FIREBASE_WARNING = 'Android-push er utilgængelig, fordi Firebase ikke er konfigureret i buildet.';
 
@@ -21,23 +23,31 @@ export function initMonitoring(): void {
   if (!dsn)
     return;
   const warningOnly = isTimeWren();
+  const brand = warningOnly ? 'timewren' : 'timetrack';
+  const version = Application.nativeApplicationVersion ?? Env.EXPO_PUBLIC_VERSION;
+  const buildNumber = Application.nativeBuildVersion;
   const build = {
     environment: Env.EXPO_PUBLIC_APP_ENV,
-    release: `${warningOnly ? 'timewren' : 'timetrack'}-app@${Env.EXPO_PUBLIC_VERSION}`,
+    release: `${brand}-app@${version}${buildNumber ? `+${buildNumber}` : ''}`,
+    tags: { brand },
   };
   Sentry.init({
     dsn,
-    ...build,
+    environment: build.environment,
+    release: build.release,
     // Native events can bypass the JavaScript beforeSend hook.
     enableNative: false,
     enableAutoSessionTracking: false,
     ...(warningOnly && { defaultIntegrations: false }),
     sendClientReports: false,
     maxBreadcrumbs: 0,
+    beforeBreadcrumb: () => null,
     sendDefaultPii: false,
     // Kun fejl: ingen performance-traces (mindre data i App Privacy/Data safety).
     beforeSend(event, hint) {
       hint.attachments = [];
+      if (isStoreDisconnected(hint.originalException))
+        return null;
       if (Platform.OS === 'android' && event.message === PUSH_FIREBASE_WARNING) {
         return {
           type: undefined,
@@ -64,5 +74,7 @@ export function capturePushFirebaseWarning(): void {
 export function captureError(error: unknown): void {
   if (isTimeWren() || !Env.EXPO_PUBLIC_SENTRY_DSN)
     return;
-  Sentry.captureException(error);
+  if (isStoreDisconnected(error))
+    return;
+  Sentry.captureException(error instanceof Error ? error : new Error('Non-Error rejection'));
 }

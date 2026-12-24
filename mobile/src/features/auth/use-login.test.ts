@@ -1,9 +1,20 @@
 import type { AuthSession } from '~/lib/auth/client';
 import { act, renderHook } from '@testing-library/react-native';
 import { authClient } from '~/lib/auth/client';
+import { clearExpectedAuthLink, isAuthLinkExpected } from '~/lib/auth/expected-link';
 import { translate } from '~/lib/i18n';
 import { useLogin } from './use-login';
 
+jest.mock('~/lib/storage', () => {
+  const values = new Map<string, string>();
+  return {
+    storage: {
+      getString: (key: string) => values.get(key),
+      set: (key: string, value: string) => values.set(key, value),
+      remove: (key: string) => values.delete(key),
+    },
+  };
+});
 const mockReplace = jest.fn();
 jest.mock('expo-router', () => ({ useRouter: () => ({ replace: mockReplace }) }));
 const mockShowMessage = jest.fn();
@@ -28,6 +39,31 @@ function renderLogin() {
 describe('useLogin', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    clearExpectedAuthLink();
+  });
+
+  it('venter kun på et login-link, når brugeren selv har bedt om det', async () => {
+    const { result } = renderLogin();
+    expect(isAuthLinkExpected()).toBe(false);
+
+    await act(() => result.current.sendMagicLink());
+
+    expect(isAuthLinkExpected()).toBe(true);
+  });
+
+  it.each(['google', 'microsoft'] as const)('venter på et link, før socialt login med %s åbner browseren', async (provider) => {
+    const start = jest.mocked(provider === 'microsoft' ? authClient.signIn.oauth2 : authClient.signIn.social);
+    let expectedAtStart = false;
+    start.mockImplementationOnce((async () => {
+      expectedAtStart = isAuthLinkExpected();
+      return { error: null };
+    }) as never);
+    const { result } = renderLogin();
+
+    await act(() => result.current.signInSocial(provider));
+
+    expect(start).toHaveBeenCalledTimes(1);
+    expect(expectedAtStart).toBe(true);
   });
 
   it('beder om tofaktorkoden i stedet for at melde "ingen session"', async () => {

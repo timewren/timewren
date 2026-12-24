@@ -355,6 +355,8 @@ describe("isDefiniteSendFailure", () => {
     [{ statusCode: 401 }, true],
     [{ statusCode: 409 }, true],
     [{ statusCode: 503 }, false],
+    [Object.assign(new Error("down"), { code: "UNAVAILABLE" }), true],
+    [Object.assign(new Error("gave up"), { code: "MAX_RETRIES" }), false],
     [new Error("network"), false],
     [undefined, false],
   ])("%o -> %s", (error, expected) => {

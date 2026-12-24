@@ -1,5 +1,6 @@
 import type { RouterOutputs } from '~/api/app-router';
 import { addDays, format as dfFormat, endOfMonth, startOfMonth, startOfWeek, subMonths } from 'date-fns';
+import { formatNumber } from '~/lib/format';
 import { dateFnsLocale, dayOfMonth, formatWords, intlLocale } from '~/lib/locale';
 
 export type WasteLog = RouterOutputs['logbook']['wasteLog'];
@@ -57,7 +58,7 @@ export function toHours(minutes: number): number {
 
 /** "1,6 t" — én decimal, så en leder kan se den store orden uden at regne om. */
 export function formatGapHours(minutes: number): string {
-  return `${toHours(minutes).toLocaleString(intlLocale(), { minimumFractionDigits: 0, maximumFractionDigits: 1 })} ${formatWords().hourUnit}`;
+  return `${formatNumber(toHours(minutes), { minimumFractionDigits: 0, maximumFractionDigits: 1 })} ${formatWords().hourUnit}`;
 }
 
 /** i18n-nøglen for antal pauser — i18next vælger varianten på `_one`/`_other`. */

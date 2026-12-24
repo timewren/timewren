@@ -34,6 +34,8 @@ pub fn stop(ctx: &AppCtx, cx: &mut App) {
             .await;
         cx.update(|cx| match res {
             Ok(saved) => {
+                // En timer over midnat gemmes på dagen, den startede.
+                crate::screens::hjem::radar::forget();
                 me.changed(cx);
                 if let Some(msg) = stop_notice(saved.as_ref()) {
                     me.notify_user(msg, cx);

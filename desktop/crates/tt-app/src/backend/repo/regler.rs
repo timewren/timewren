@@ -76,7 +76,8 @@ impl RepoBackend {
             customer_id: customer.clone(),
             project_id: project_id.clone(),
             task_id: None,
-            description: "Uden beskrivelse".into(),
+            // Udfyldes med projektets eller kundens navn (`fill_description`).
+            description: String::new(),
             billable: true,
             remember: false,
         };
@@ -101,9 +102,10 @@ impl RepoBackend {
             let free = subtract_spans(&runs, &registered);
             let mut done = Vec::new();
             for &(a, b) in &free {
-                let Some(input) = entry_input(date, a, b, &template) else {
+                let Some(mut input) = entry_input(date, a, b, &template) else {
                     continue;
                 };
+                self.fill_description(&mut input);
                 let e = self.create_entry(input)?;
                 out.entries += 1;
                 out.minutes += e.minutes;

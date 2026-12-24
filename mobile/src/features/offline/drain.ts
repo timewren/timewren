@@ -217,12 +217,6 @@ type DrainDeps = {
   /** Lokal reaktion på en afspillet timerstart (timer-store, besked). */
   onTimerStart?: (item: StartItem, outcome: ExecuteOutcome, dropped: number) => void;
   now?: () => number;
-  /**
-   * Aktiv organisation. Elementer markeret med en anden org springes over, så en
-   * ventende registrering fra org A ikke oprettes i org B efter et org-skift.
-   * `undefined` = ukendt (bruges kun i tests) → intet filtreres.
-   */
-  activeOrgId?: string | null;
 };
 
 /**
@@ -230,6 +224,10 @@ type DrainDeps = {
  * dræningen (vi er sandsynligvis offline igen) — elementet får backoff og
  * køen forsøges ved næste online-/forgrund-event. Permanente fejl markeres
  * og springes over, så resten af køen ikke blokeres.
+ *
+ * Elementer markeret med en anden org end den aktive springes over, så en
+ * ventende registrering fra org A ikke oprettes i org B efter et org-skift.
+ * Org'en læses fra storen for hvert element: skiftet kan ske under dræningen.
  */
 export async function drainQueue(deps: DrainDeps = {}): Promise<DrainResult> {
   const store = deps.store ?? offlineQueue;
@@ -248,7 +246,7 @@ export async function drainQueue(deps: DrainDeps = {}): Promise<DrainResult> {
     // et øjebliksbillede fra før ville stadig sende dem.
     const attempted = new Set<string>();
     for (;;) {
-      const item = runnableItems(store().items, now(), deps.activeOrgId).find(i => !attempted.has(i.id));
+      const item = runnableItems(store().items, now(), store().activeOrgId).find(i => !attempted.has(i.id));
       if (!item)
         break;
       attempted.add(item.id);

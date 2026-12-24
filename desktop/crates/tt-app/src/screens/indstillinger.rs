@@ -1412,6 +1412,30 @@ impl IndstillingerScreen {
                         })),
                 ),
             )
+            // Fejlrapportering (opt-in, Tauri #24): kun i udgaver med en fejlspor-DSN.
+            .when(crate::fejlrapport::available(), |c| {
+                c.child(
+                    row(
+                        b,
+                        "sporing-fejlrapport",
+                        t("portering.fejl.titel"),
+                        t("portering.fejl.hjaelp"),
+                    )
+                    .child(
+                        Switch::new("sporing-fejlrapport-kontakt")
+                            .checked(d.settings.privacy.error_reports)
+                            .accessibility_label(t("portering.fejl.titel"))
+                            .on_click(cx.listener(|this, checked: &bool, _, cx| {
+                                let on = *checked;
+                                this.update(
+                                    if on { t("portering.fejl.til") } else { t("portering.fejl.fra") },
+                                    move |s| s.privacy.error_reports = on,
+                                    cx,
+                                );
+                            })),
+                    ),
+                )
+            })
             .child(
                 row(
                     b,

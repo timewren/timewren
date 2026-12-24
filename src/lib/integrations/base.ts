@@ -78,6 +78,21 @@ export async function fetchWithTimeout(
   }
 }
 
+/**
+ * A 403 with a web page comes from something in front of the provider's API,
+ * such as its load balancer during an outage, and says nothing about the login.
+ * Any other answer, also an empty one, counts as the provider's own.
+ */
+async function isBlockedBeforeApi(response: Response): Promise<boolean> {
+  if (response.status !== 403) return false;
+  const body = (await response.text().catch(() => "")).trim();
+  return (
+    /^<(!doctype\s+html|html)\b/i.test(body) ||
+    (body.startsWith("<") &&
+      /^text\/html\b/i.test(response.headers.get("content-type") ?? ""))
+  );
+}
+
 /** Query strings can hold search terms such as names and CVR numbers. */
 function withoutQuery(url: string): string {
   return url.split("?", 1)[0];
@@ -234,6 +249,17 @@ export abstract class BaseIntegration {
           );
 
           if (response.status === 401 || response.status === 403) {
+            if (await isBlockedBeforeApi(response)) {
+              // Never repeated here, so no write is. Without a status code,
+              // since callers read 403 as a refused login.
+              throw new IntegrationError({
+                code: "UNAVAILABLE",
+                message: syncT("integrations.errors.unavailable", {
+                  name: this.integrationName,
+                }),
+                retryable: false,
+              });
+            }
             if (this.authRefreshFn) {
               const refreshed = await this.authRefreshFn();
               if (refreshed) {

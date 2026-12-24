@@ -23,7 +23,7 @@ export type NewEntryScreenProps = {
 
 export function NewEntryScreen({ initialState, title, intro }: NewEntryScreenProps = {}) {
   const router = useRouter();
-  const params = useLocalSearchParams<{ date?: string; clientId?: string; projectId?: string }>();
+  const params = useLocalSearchParams<{ date?: string; clientId?: string; projectId?: string; taskId?: string }>();
   const caps = useCapabilities();
   const invalidate = useInvalidateEntries();
   const [submitting, setSubmitting] = React.useState(false);
@@ -31,6 +31,7 @@ export function NewEntryScreen({ initialState, title, intro }: NewEntryScreenPro
     ...initialFormState(params.date),
     clientId: params.clientId ?? null,
     projectId: params.projectId ?? null,
+    taskId: params.taskId ?? null,
   });
 
   const create = trpc.time.create.useMutation({

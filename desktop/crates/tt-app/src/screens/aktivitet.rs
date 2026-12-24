@@ -477,6 +477,8 @@ impl AktivitetScreen {
         self.busy = true;
         self.notice = None;
         self.ctx.mutate(cx, op, move |this, res, _| {
+            // Også ved fejl: de første poster kan være gemt.
+            super::hjem::radar::forget();
             this.busy = false;
             match res {
                 Ok(_) => {
@@ -633,6 +635,7 @@ impl AktivitetScreen {
             cx,
             move |b| b.apply_rule_backward(&scope, target.customer_id.clone(), target.project_id.clone()),
             |this, res, _| {
+                super::hjem::radar::forget();
                 this.busy = false;
                 this.notice = Some(match res {
                     Ok(r) if r.entries == 0 => (t("maal.bagud.ingen").into(), false),
@@ -759,6 +762,7 @@ impl AktivitetScreen {
                 Ok((out, rule))
             },
             move |this, res, _| {
+                super::hjem::radar::forget();
                 this.busy = false;
                 match res {
                     Ok((out, rule)) => {

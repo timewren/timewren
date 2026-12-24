@@ -223,6 +223,8 @@ export type EnqueueResult = { items: QueueItem[]; added: boolean };
  * - identisk mutation allerede i kø → ingen ændring
  * - update på et id med ventende update → erstat (seneste vinder, bevarer plads)
  * - toggle på et id med ventende toggle → erstat (seneste vinder)
+ * - begge dele under en dræning → læg bagest: det ventende kan være på vej til
+ *   serveren og fjernes ved svaret, og så forsvandt den nyeste rettelse med
  * - delete på et id → fjern ventende updates/toggles på samme id
  * - en post fra et stop af en session, hvis start stadig ligger i køen →
  *   fjern starten: serveren har aldrig set sessionen, så der er ingen timer
@@ -230,6 +232,20 @@ export type EnqueueResult = { items: QueueItem[]; added: boolean };
  */
 export function enqueueItem(items: QueueItem[], next: QueueItem, opts: { draining?: boolean } = {}): EnqueueResult {
   const key = dedupKey(next);
+  const target = targetEntryId(next);
+  if (target && (next.type === 'time.update' || next.type === 'time.toggleBillable')) {
+    const idx = items.findLastIndex(i => i.type === next.type && i.payload.id === target && !i.failed);
+    if (idx >= 0) {
+      const pending = items[idx]!;
+      if (dedupKey(pending) === key)
+        return { items, added: false };
+      if (opts.draining)
+        return { items: [...items, next], added: true };
+      const replaced = [...items];
+      replaced[idx] = { ...next, id: pending.id, createdAt: pending.createdAt };
+      return { items: replaced, added: true };
+    }
+  }
   if (items.some(i => dedupKey(i) === key))
     return { items, added: false };
 
@@ -243,15 +259,6 @@ export function enqueueItem(items: QueueItem[], next: QueueItem, opts: { drainin
       return { items: [...items.filter(i => i.id !== start.id), next], added: true };
   }
 
-  const target = targetEntryId(next);
-  if (target && (next.type === 'time.update' || next.type === 'time.toggleBillable')) {
-    const idx = items.findIndex(i => i.type === next.type && i.payload.id === target && !i.failed);
-    if (idx >= 0) {
-      const replaced = [...items];
-      replaced[idx] = { ...next, id: items[idx]!.id, createdAt: items[idx]!.createdAt };
-      return { items: replaced, added: true };
-    }
-  }
   if (next.type === 'time.delete' && target) {
     // En sletning efter en ventende rettelse eller toggle: begge dele rammer en
     // post, der ikke findes mere, så de ville bare fejle med NOT_FOUND.
@@ -305,6 +312,19 @@ export function inActiveOrg(items: readonly QueueItem[], activeOrgId: string | n
 }
 
 /**
+ * Elementer, der må sendes nu. Er den aktive org ukendt (kold start, midt i et
+ * org-skift), kan et stemplet element høre til en anden org end den, serveren
+ * har aktiv. Det holdes, og det gør alt efter det også: køen er strengt
+ * ordnet, så et stop ikke må overhale sin egen start.
+ */
+function sendableItems(items: readonly QueueItem[], activeOrgId: string | null | undefined): readonly QueueItem[] {
+  if (activeOrgId !== undefined)
+    return inActiveOrg(items, activeOrgId);
+  const held = items.findIndex(i => !i.failed && i.orgId !== undefined);
+  return held < 0 ? items : items.slice(0, held);
+}
+
+/**
  * Elementer der er klar til at blive kørt nu, i indsættelsesrækkefølge.
  *
  * Strengt ordnet (#703): et element i backoff blokerer dem efter sig. Ellers
@@ -312,9 +332,8 @@ export function inActiveOrg(items: readonly QueueItem[], activeOrgId: string | n
  * en nyere. Permanent fejlede elementer venter på brugeren og springes over.
  */
 export function runnableItems(items: readonly QueueItem[], now: number, activeOrgId?: string | null): QueueItem[] {
-  const scoped = activeOrgId === undefined ? items : inActiveOrg(items, activeOrgId);
   const runnable: QueueItem[] = [];
-  for (const item of scoped) {
+  for (const item of sendableItems(items, activeOrgId)) {
     if (item.failed)
       continue;
     if (item.nextAttemptAt > now)
@@ -441,7 +460,7 @@ export function stoppedSessionsInQueue(items: readonly QueueItem[]): string[] {
 export function nextWakeupAt(items: readonly QueueItem[], now: number, activeOrgId?: string | null): number | null {
   // Køen er strengt ordnet: kun det forreste ventende element kan blokere,
   // så det er dets ventetid, der afgør hvornår vi vågner.
-  for (const item of activeOrgId === undefined ? items : inActiveOrg(items, activeOrgId)) {
+  for (const item of sendableItems(items, activeOrgId)) {
     if (item.failed)
       continue;
     return item.nextAttemptAt > now ? item.nextAttemptAt : null;

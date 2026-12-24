@@ -5,10 +5,11 @@
 use chrono::{DateTime, Duration, Local, NaiveDate, NaiveTime, TimeZone, Utc};
 use rust_decimal::prelude::ToPrimitive;
 use rust_decimal::{Decimal, RoundingStrategy};
+use tt_core::afrunding::ClientRounding;
 use tt_data as td;
 
 use crate::backend::{
-    BackendError, Customer, CustomerInput, Entry, EntryInput, Invoice, InvoiceLine, InvoiceStatus,
+    BackendError, CardChoice, Customer, CustomerInput, Entry, EntryInput, Invoice, InvoiceLine, InvoiceStatus,
     Project, ProjectInput, ProjectStatus, PunchCard, PunchCardInput, PunchUsage, Report, ReportGrouping, StoredLine,
     LaneCategory, ReportRow, Task, TaskInput, TaskLane, TaskPriority, TaskStatus, TimerState, TimerStatus,
     WebInvoiceTotals,
@@ -115,6 +116,13 @@ pub fn customer(c: &td::Client) -> Customer {
         domains: c.domains.clone(),
         internal: !c.default_billable,
         payment_terms_days: c.payment_terms_days.and_then(|d| u32::try_from(d).ok()),
+        address: crate::backend::CustomerAddress {
+            street: non_empty(&c.address),
+            postal_code: non_empty(&c.postal_code),
+            city: non_empty(&c.city),
+            country: non_empty(&c.country),
+        },
+        rounding: ClientRounding::from_fields(c.rounding_enabled, c.rounding_minutes, c.rounding_method.as_deref()),
     }
 }
 
@@ -124,7 +132,11 @@ pub fn is_hex_color(s: &str) -> bool {
 }
 
 pub fn new_client(input: &CustomerInput) -> td::NewClient {
+    let (rounding_enabled, rounding_minutes, rounding_method) = input.rounding.to_fields();
     td::NewClient {
+        rounding_enabled,
+        rounding_minutes,
+        rounding_method: rounding_method.map(str::to_owned),
         name: input.name.trim().to_owned(),
         email: non_empty(&input.email),
         cvr_number: non_empty(&input.cvr),
@@ -135,6 +147,10 @@ pub fn new_client(input: &CustomerInput) -> td::NewClient {
         domains: input.domains.clone().unwrap_or_default(),
         payment_terms_days: input.payment_terms_days.map(|d| d as i32),
         default_billable: input.internal.then_some(false),
+        address: input.address.as_ref().and_then(|a| non_empty(&a.street)),
+        postal_code: input.address.as_ref().and_then(|a| non_empty(&a.postal_code)),
+        city: input.address.as_ref().and_then(|a| non_empty(&a.city)),
+        country: input.address.as_ref().and_then(|a| non_empty(&a.country)),
         ..td::NewClient::default()
     }
 }
@@ -162,6 +178,18 @@ pub fn client_patch(input: &CustomerInput, existing: &td::Client) -> td::ClientP
         payment_terms_days: (input.payment_terms_days.map(|d| d as i32) != existing.payment_terms_days)
             .then_some(input.payment_terms_days.map(|d| d as i32)),
         default_billable: (input.internal == existing.default_billable).then_some(!input.internal),
+        address: input.address.as_ref().and_then(|a| text(&a.street, &existing.address)),
+        postal_code: input.address.as_ref().and_then(|a| text(&a.postal_code, &existing.postal_code)),
+        city: input.address.as_ref().and_then(|a| text(&a.city, &existing.city)),
+        country: input.address.as_ref().and_then(|a| text(&a.country, &existing.country)),
+        // Kun en ændring sendes, så en kunde, der er rettet i web, ikke overskrives.
+        rounding: (input.rounding
+            != ClientRounding::from_fields(
+                existing.rounding_enabled,
+                existing.rounding_minutes,
+                existing.rounding_method.as_deref(),
+            ))
+        .then_some(input.rounding),
         ..td::ClientPatch::default()
     }
 }
@@ -632,7 +660,22 @@ pub fn to_report_grouping(g: ReportGrouping) -> td::ReportGrouping {
         ReportGrouping::Customer => td::ReportGrouping::Client,
         ReportGrouping::Project => td::ReportGrouping::Project,
         ReportGrouping::Day => td::ReportGrouping::Day,
+        ReportGrouping::Week => td::ReportGrouping::Week,
+        ReportGrouping::Month => td::ReportGrouping::Month,
     }
+}
+
+/// Uge- og månedsrækker får appens oversatte navn ("Uge 44, 2026",
+/// "Oktober 2026") i stedet for datalagets danske. Nøglen er uændret.
+fn period_label(grouping: ReportGrouping, key: &str, label: &str) -> String {
+    let date = match grouping {
+        ReportGrouping::Week => key
+            .split_once("-W")
+            .and_then(|(y, w)| NaiveDate::from_isoywd_opt(y.parse().ok()?, w.parse().ok()?, chrono::Weekday::Mon)),
+        ReportGrouping::Month => NaiveDate::parse_from_str(&format!("{key}-01"), "%Y-%m-%d").ok(),
+        _ => None,
+    };
+    date.and_then(|d| grouping.period_key(d)).map(|(_, l)| l).unwrap_or_else(|| label.to_owned())
 }
 
 pub fn report(
@@ -648,7 +691,7 @@ pub fn report(
             .iter()
             .map(|row| ReportRow {
                 key: row.key.clone(),
-                label: row.label.clone(),
+                label: period_label(grouping, &row.key, &row.label),
                 minutes: hours_to_minutes(row.hours),
                 billable_minutes: hours_to_minutes(row.billable_hours),
                 amount: kroner_to_ore(row.amount),
@@ -679,6 +722,20 @@ pub fn timer(t: &td::TimerState) -> TimerState {
             .map(|s| s.with_timezone(&Local)),
         accumulated_secs: t.base_seconds.max(0) as u64,
         version: t.version.max(0) as u64,
+        card: match &t.prepaid_choice {
+            None => CardChoice::Auto,
+            Some(td::PrepaidChoice::None) => CardChoice::None,
+            Some(td::PrepaidChoice::Package { package_id }) => CardChoice::Card(package_id.clone()),
+        },
+    }
+}
+
+/// Timerens kortvalg som datalaget gemmer det (`None` = automatisk).
+pub fn prepaid_choice(c: &CardChoice) -> Option<td::PrepaidChoice> {
+    match c {
+        CardChoice::Auto => None,
+        CardChoice::None => Some(td::PrepaidChoice::None),
+        CardChoice::Card(id) => Some(td::PrepaidChoice::Package { package_id: id.clone() }),
     }
 }
 
@@ -893,6 +950,33 @@ mod tests {
     }
 
     #[test]
+    fn kundens_afrunding_mappes_begge_veje_og_sendes_kun_ved_aendring() {
+        use tt_core::afrunding::RoundingMethod;
+        let rule = ClientRounding::On { minutes: 30, method: RoundingMethod::Down };
+        let web = td::Client {
+            rounding_enabled: Some(true),
+            rounding_minutes: Some(30),
+            rounding_method: Some("down".into()),
+            ..td::Client::default()
+        };
+        assert_eq!(customer(&web).rounding, rule);
+        assert_eq!(customer(&td::Client::default()).rounding, ClientRounding::Inherit);
+
+        let nc = new_client(&CustomerInput { name: "Ny".into(), rounding: rule, ..Default::default() });
+        assert_eq!((nc.rounding_enabled, nc.rounding_minutes), (Some(true), Some(30)));
+        assert_eq!(nc.rounding_method.as_deref(), Some("down"));
+        let off = new_client(&CustomerInput { name: "Ny".into(), rounding: ClientRounding::Off, ..Default::default() });
+        assert_eq!((off.rounding_enabled, off.rounding_minutes, off.rounding_method), (Some(false), None, None));
+
+        let unchanged = client_patch(&CustomerInput { name: "X".into(), rounding: rule, ..Default::default() }, &web);
+        assert_eq!(unchanged.rounding, None, "uændret valg rører ikke web");
+        let changed = client_patch(&CustomerInput { name: "X".into(), rounding: ClientRounding::Off, ..Default::default() }, &web);
+        assert_eq!(changed.rounding, Some(ClientRounding::Off));
+        let cleared = client_patch(&CustomerInput { name: "X".into(), ..Default::default() }, &web);
+        assert_eq!(cleared.rounding, Some(ClientRounding::Inherit));
+    }
+
+    #[test]
     fn kunde_med_cvr_og_sats() {
         let input = CustomerInput {
             name: "  Café Åbrinken ".into(),
@@ -948,6 +1032,44 @@ mod tests {
         assert_eq!(p.email.as_deref(), Some(""), "gammel mail ryddes");
         assert_eq!(p.cvr_number, None, "intet CVR før og nu: uændret");
         assert_eq!(p.name.as_deref(), Some("X"));
+    }
+
+    /// Adressen følger web's clientInput. `address: None` (fx når kun
+    /// "Intern kunde" ændres andre steder) rører den ikke; formularen sender
+    /// alle fire felter, og et tømt felt sendes som tom streng.
+    #[test]
+    fn kundens_adresse_til_og_fra_web() {
+        let existing = td::Client {
+            address: Some("Bagergade 1".into()),
+            city: Some("Aarhus C".into()),
+            ..td::Client::default()
+        };
+        let c = customer(&existing);
+        assert_eq!(c.address.one_line().as_deref(), Some("Bagergade 1, Aarhus C"));
+        let untouched = client_patch(&CustomerInput { name: "X".into(), ..Default::default() }, &existing);
+        assert_eq!((untouched.address, untouched.city), (None, None));
+        let edited = client_patch(
+            &CustomerInput {
+                name: "X".into(),
+                address: Some(crate::backend::CustomerAddress {
+                    street: None,
+                    postal_code: Some("8000".into()),
+                    city: Some("Aarhus C".into()),
+                    country: None,
+                }),
+                ..Default::default()
+            },
+            &existing,
+        );
+        assert_eq!(edited.address.as_deref(), Some(""), "tømt gade ryddes");
+        assert_eq!(edited.postal_code.as_deref(), Some("8000"));
+        assert_eq!(edited.country, None, "intet land før og nu: uændret");
+        let nc = new_client(&CustomerInput {
+            name: "Ny".into(),
+            address: Some(crate::backend::CustomerAddress { city: Some(" Odense ".into()), ..Default::default() }),
+            ..Default::default()
+        });
+        assert_eq!((nc.city.as_deref(), nc.address), (Some("Odense"), None));
     }
 
     #[test]
@@ -1256,6 +1378,7 @@ mod tests {
             code: "FORBIDDEN".into(),
             message: "Ingen adgang".into(),
             app_code: None,
+            upgrade_url: None,
             status: 403,
         };
         assert_eq!(
@@ -1269,6 +1392,7 @@ mod tests {
             code: "TOO_MANY_REQUESTS".into(),
             message: "For mange forsøg".into(),
             app_code: None,
+            upgrade_url: None,
             status: 429,
         };
         let too_many = txt(too_many, WebInvoicePart::Pdf);
@@ -1356,6 +1480,16 @@ mod tests {
     }
 
     #[test]
+    fn uge_og_maaned_faar_appens_navn() {
+        assert_eq!(period_label(ReportGrouping::Week, "2026-W44", "Uge 44 2026"), "Uge 44, 2026");
+        assert_eq!(period_label(ReportGrouping::Month, "2026-10", "oktober 2026"), "Oktober 2026");
+        assert_eq!(period_label(ReportGrouping::Week, "rod", "Rå"), "Rå", "ukendt nøgle beholder navnet");
+        let d = NaiveDate::from_ymd_opt(2027, 1, 1).unwrap();
+        assert_eq!(ReportGrouping::Week.period_key(d).unwrap().0, "2026-W53", "ISO-år");
+        assert_eq!(to_report_grouping(ReportGrouping::Month), td::ReportGrouping::Month);
+    }
+
+    #[test]
     fn fejl_paa_dansk() {
         use td::DataError as D;
         assert_eq!(error(D::Offline, "x"), BackendError::Offline);
@@ -1385,6 +1519,7 @@ mod tests {
             code: code.into(),
             message: "Besked".into(),
             app_code: None,
+            upgrade_url: None,
             status: 403,
         };
         assert_eq!(

@@ -1,5 +1,5 @@
 import { storage } from '~/lib/storage';
-import { getStoredPushToken, hasDeclinedPush, markPushRegistered, releasePushForSignOut, shouldRegisterPush } from './push-registration';
+import { forgetPushSession, getStoredPushToken, hasDeclinedPush, markPushRegistered, releasePushForSignOut, shouldRegisterPush } from './push-registration';
 
 const mockUnregister = jest.fn(async (_input: { token: string }) => ({ removed: true }));
 
@@ -50,6 +50,17 @@ describe('push ved log ud', () => {
 
     expect(hasDeclinedPush()).toBe(false);
     expect(shouldRegisterPush()).toBe(true);
+  });
+
+  it('lader næste login registrere igen, når sessionen udløb uden log ud', () => {
+    storage.set('push.expoToken', 'ExponentPushToken[abc]');
+    markPushRegistered();
+
+    forgetPushSession();
+
+    expect(shouldRegisterPush()).toBe(true);
+    // Uden cookie kan tokenet ikke afmeldes; næste registrering flytter det.
+    expect(getStoredPushToken()).toBe('ExponentPushToken[abc]');
   });
 
   it('logger ud, selv om serveren ikke svarer', async () => {

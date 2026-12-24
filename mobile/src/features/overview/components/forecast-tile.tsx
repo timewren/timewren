@@ -2,7 +2,7 @@ import { TrendingDown, TrendingUp } from 'lucide-react-native';
 import * as React from 'react';
 import { StatTile } from '~/components/ui';
 import { trpc } from '~/lib/api';
-import { formatMoney } from '~/lib/format';
+import { formatMoney, formatPercentValue } from '~/lib/format';
 import { translate } from '~/lib/i18n';
 import { SectionState } from './section-state';
 
@@ -10,7 +10,7 @@ import { SectionState } from './section-state';
 export function ForecastTile() {
   const query = trpc.time.revenueForecast.useQuery();
   const trend = query.data?.trendPercentage ?? 0;
-  const trendText = `${trend >= 0 ? '+' : ''}${Math.round(trend)} %`;
+  const trendText = `${trend >= 0 ? '+' : ''}${formatPercentValue(Math.round(trend))}`;
 
   return (
     <SectionState isLoading={query.isLoading} isError={query.isError} error={query.error} onRetry={() => void query.refetch()} tiles={1}>

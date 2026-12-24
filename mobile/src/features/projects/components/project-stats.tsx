@@ -4,7 +4,7 @@ import * as React from 'react';
 import { View } from 'react-native';
 import { Card, StatTile, Text } from '~/components/ui';
 import { BalanceBar } from '~/features/prepaid/components/prepaid-card';
-import { formatHours, formatMoney } from '~/lib/format';
+import { formatHours, formatMoney, formatPercentValue } from '~/lib/format';
 import { translate } from '~/lib/i18n';
 import { healthTone, projectBudget } from '../project-logic';
 
@@ -42,7 +42,7 @@ export function ProjectStats({ project, stats, monthly, isLoading }: Props) {
         <StatTile label={translate('projects.stat_entries')} value={String(stats?.entriesCount ?? 0)} icon={ListChecks} loading={isLoading} />
         <StatTile
           label={translate('projects.budget_used')}
-          value={budget.percentage === null ? '—' : `${budget.percentage} %`}
+          value={budget.percentage === null ? '—' : formatPercentValue(budget.percentage)}
           hint={budget.budgetHours === null ? undefined : translate('projects.stat_budget_hint', { used: formatHours(budget.usedHours), budget: formatHours(budget.budgetHours) })}
           icon={Gauge}
           tone={healthTone(budget.health)}

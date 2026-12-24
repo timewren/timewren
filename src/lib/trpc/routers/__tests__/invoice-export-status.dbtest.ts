@@ -609,6 +609,9 @@ describe.skipIf(!enabled)("a booked export is sent in TimeTrack", () => {
         expect(logs).toHaveLength(1);
         expect(logs[0].status).toBe("error");
         expect(logs[0].errorMessage).toContain(reason);
+        // As on the screens, where the placeholder number is not shown.
+        expect(logs[0].errorMessage).toMatch(/^Kladden til Kunde ApS er /);
+        expect(logs[0].errorMessage).not.toContain("UDKAST");
         expect(events).toEqual([]);
         expect(mails).toEqual([]);
       },
@@ -737,6 +740,7 @@ describe.skipIf(!enabled)("a booked export is sent in TimeTrack", () => {
       expect((await read(seeded.invoice.id)).status).toBe("draft");
       const [shown] = await stayedDraft(seeded, provider);
       expect(shown.errorMessage).toContain("kunne ikke læse");
+      expect(shown.errorMessage).toMatch(/^Faktura 2026-A er /);
 
       const { invoices: billy } = fakes.billy;
       const row = {
@@ -747,6 +751,47 @@ describe.skipIf(!enabled)("a booked export is sent in TimeTrack", () => {
       row[VAT_FIELD[provider]] = 925;
       await syncs["sync now"](seeded);
       expect((await read(seeded.invoice.id)).status).toBe("sent");
+    });
+
+    it("a failed sync names the draft by its client", async () => {
+      const seeded = await seedDraft();
+      await exportTo(provider, seeded, false);
+      if (provider === "economic") {
+        // Only one with a booked number is looked up there.
+        await db
+          .update(invoices)
+          .set({ economicInvoiceNumber: 900_001 })
+          .where(eq(invoices.id, seeded.invoice.id));
+      }
+      fakes.intercept = () => Response.json({}, { status: 400 });
+      const { errors } = await syncs["sync now"](seeded);
+      expect(errors).toHaveLength(1);
+      expect(errors[0]).toContain("Kladden til Kunde ApS");
+      expect(errors[0]).not.toContain("UDKAST");
+    });
+
+    it("a web page with 403 is an outage: the link and the login are kept", async () => {
+      const seeded = await seedDraft({ invoiceNumber: "2026-A" });
+      await exportTo(provider, seeded, false);
+      const link = await read(seeded.invoice.id);
+      fakes.requests.length = 0;
+      fakes.intercept = () =>
+        new Response("<html><head><title>403 Forbidden</title></head></html>", {
+          status: 403,
+          headers: { "content-type": "text/html", server: "awselb/2.0" },
+        });
+      const { errors } = await syncs["sync now"](seeded);
+      expect(errors.join()).toContain("svarer ikke lige nu");
+      await syncs.cron();
+      expect(fakes.requests.length).toBeGreaterThan(1);
+      expect(await read(seeded.invoice.id)).toEqual(link);
+      const logs = await db.query.integrationSyncLogs.findMany({
+        where: and(
+          eq(integrationSyncLogs.userId, seeded.acc.userId),
+          eq(integrationSyncLogs.operation, "connection"),
+        ),
+      });
+      expect(logs).toEqual([]);
     });
 
     it("an invoice already paid there becomes paid, with a number", async () => {
@@ -969,6 +1014,8 @@ describe.skipIf(!enabled)("a booked export is sent in TimeTrack", () => {
         const [shown] = await shownFailures(seeded);
         expect(shown.errorMessage).toContain("3.800,00");
         expect(shown.errorMessage).toContain("Ret beløbet");
+        expect(shown.errorMessage).toMatch(/^Kladden til Kunde ApS er betalt/);
+        expect(shown.errorMessage).not.toContain("UDKAST");
         expect(shown.itemsFailed).toBe(1);
       });
 
@@ -1276,6 +1323,7 @@ describe.skipIf(!enabled)("a booked export is sent in TimeTrack", () => {
 
     it("the friendly reminder does not go out for one that is nearly due", async () => {
       const seeded = await seedDraft({ dueDate: day(2) });
+      fakes.economic.daysOfCredit = 3;
       await remind(seeded);
       await exportTo("economic", seeded, true);
       await crons(0);
@@ -1313,6 +1361,130 @@ describe.skipIf(!enabled)("a booked export is sent in TimeTrack", () => {
       await crons(30);
       expect(mails).toEqual([]);
     });
+
+    /** Answers a call with some fields of the invoice changed. */
+    const answerWith = (
+      matches: (method: string, path: string) => boolean,
+      over: Row,
+    ) => {
+      fakes.intercept = async (request, answer) => {
+        if (!matches(request.method, request.path)) return undefined;
+        const response = answer();
+        const body = (await response.json()) as Row;
+        const change = (row: Row) => ({ ...row, ...over });
+        return Response.json(
+          body.invoice
+            ? { invoice: change(body.invoice as Row) }
+            : body.invoices
+              ? { invoices: (body.invoices as Row[]).map(change) }
+              : change(body),
+          { status: response.status },
+        );
+      };
+    };
+    const isBooking = (method: string, path: string) =>
+      method === "PUT" ||
+      (method === "POST" && /\/book$|\/invoices\/booked$/.test(path));
+    const dueIn = (days: number) => addDaysToDateStr(today(), days);
+    /** The due date later syncs find in the export's log. */
+    const markedDueDate = async ({ invoice }: Seeded) => {
+      const [log] = await db
+        .select({ metadata: integrationSyncLogs.metadata })
+        .from(integrationSyncLogs)
+        .where(
+          and(
+            eq(integrationSyncLogs.operation, "link_invoice_draft"),
+            sql`${integrationSyncLogs.metadata}->>'invoiceId' = ${invoice.id}`,
+          ),
+        );
+      return (log.metadata as Row).dueDate;
+    };
+    /** Due three days ago here. */
+    const LATE = { issueDate: day(-12), dueDate: day(-3) };
+
+    it("e-conomic: nothing goes out before the due date it worked out itself", async () => {
+      const seeded = await seedDraft(LATE);
+      fakes.economic.daysOfCredit = 38;
+      await remind(seeded);
+      await exportTo("economic", seeded, true);
+      expect(await markedDueDate(seeded)).toBe(dueIn(26));
+
+      // Past the ten days a late invoice waits, and up to the due date.
+      for (const offset of [0, 11, 22]) await crons(offset);
+      expect([mails, notices, events]).toEqual([[], [], []]);
+      await crons(26);
+      expect((await read(seeded.invoice.id)).status).toBe("sent");
+
+      mails.length = 0;
+      await crons(27);
+      expect((await read(seeded.invoice.id)).status).toBe("overdue");
+      expect(mails).toHaveLength(1);
+    });
+
+    it.each(["billy", "economic"] as const)(
+      "%s: the date in the answer to the booking counts most",
+      async (provider) => {
+        const seeded = await seedDraft(LATE);
+        await remind(seeded);
+        answerWith(isBooking, { dueDate: dueIn(40) });
+        await exportTo(provider, seeded, true);
+        expect(await markedDueDate(seeded)).toBe(dueIn(40));
+        for (const offset of [11, 36]) await crons(offset);
+        expect((await read(seeded.invoice.id)).status).toBe("sent");
+        expect(mails).toEqual([]);
+      },
+    );
+
+    it.each([
+      ["billy", { dueDate: dueIn(26) }],
+      ["dinero", { PaymentConditionNumberOfDays: 38 }],
+      ["economic", { dueDate: dueIn(26) }],
+    ] as const)(
+      "%s: a date changed there is read back with the draft",
+      async (provider, over) => {
+        const seeded = await seedDraft(LATE);
+        await remind(seeded);
+        answerWith((method) => method === "GET", over);
+        await exportTo(provider, seeded, false);
+        expect(await markedDueDate(seeded)).toBe(dueIn(26));
+
+        const booked = await seedDraft(LATE);
+        await remind(booked);
+        answerWith(() => true, over);
+        await exportTo(provider, booked, true);
+        for (const offset of [11, 22]) await crons(offset);
+        expect((await read(booked.invoice.id)).status).toBe("sent");
+        expect(mails).toEqual([]);
+      },
+    );
+
+    it("e-conomic: a later sync knows the date when the booked invoice has none", async () => {
+      const seeded = await seedDraft({ ...LATE, invoiceNumber: "2026-A" });
+      fakes.economic.daysOfCredit = 38;
+      await remind(seeded);
+      await exportTo("economic", seeded, false);
+      bookThere("economic", { dueDate: undefined });
+      await syncs["sync now"](seeded);
+      for (const offset of [11, 22]) await crons(offset);
+      expect((await read(seeded.invoice.id)).status).toBe("sent");
+      expect(mails).toEqual([]);
+    });
+
+    it.each([undefined, null, "", "18/1 2027", "2027-02-31", 20270118])(
+      "e-conomic: with an unreadable due date (%s) the reminders are as before",
+      async (dueDate) => {
+        const seeded = await seedDraft(LATE);
+        await remind(seeded);
+        answerWith(() => true, { dueDate });
+        await exportTo("economic", seeded, true);
+        for (const offset of [0, 9]) await crons(offset);
+        expect((await read(seeded.invoice.id)).status).toBe("sent");
+        expect(mails).toEqual([]);
+        await crons(10);
+        expect((await read(seeded.invoice.id)).status).toBe("overdue");
+        expect(mails).toHaveLength(1);
+      },
+    );
 
     it("an invoice with time left follows the usual dates", async () => {
       const seeded = await seedDraft({ issueDate: day(0), dueDate: day(14) });

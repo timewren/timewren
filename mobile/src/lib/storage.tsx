@@ -4,7 +4,14 @@ export const storage = createMMKV();
 
 export function getItem<T>(key: string): T | null {
   const value = storage.getString(key);
-  return value ? JSON.parse(value) || null : null;
+  if (!value?.trim())
+    return null;
+  try {
+    return JSON.parse(value) ?? null;
+  }
+  catch {
+    return null;
+  }
 }
 
 export async function setItem<T>(key: string, value: T) {

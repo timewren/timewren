@@ -108,12 +108,19 @@ export function buildPayload(state: EntryFormState, opts: { klippekort: boolean 
   return { ok: true, payload };
 }
 
-/** Til `time.update`: som create, men null fjerner et klippekort-træk (undefined = uændret). */
-export function toUpdateData(payload: CreatePayload, state: EntryFormState, klippekort: boolean): UpdateData {
+/**
+ * Til `time.update`: som create, men et udeladt felt betyder «uændret». Det
+ * brugeren har fjernet, skal derfor sendes: null for klippekort og tidsrum, tom
+ * tekst for noten. `opts.original` er posten før redigeringen.
+ */
+export function toUpdateData(payload: CreatePayload, state: EntryFormState, opts: { klippekort: boolean; original: Pick<TimeEntryDetail, 'startTime' | 'endTime'> }): UpdateData {
   const { prepaidPackageId: _ignored, prepaidHoursOverride: _ignored2, ...rest } = payload;
+  const rangeRemoved = state.timeMode === 'duration' && !!opts.original.startTime && !!opts.original.endTime;
   return {
     ...rest,
-    prepaidPackageId: klippekort ? (state.prepaidPackageId ?? null) : undefined,
+    notes: payload.notes ?? '',
+    ...(rangeRemoved && { startTime: null, endTime: null }),
+    prepaidPackageId: opts.klippekort ? (state.prepaidPackageId ?? null) : undefined,
   };
 }
 

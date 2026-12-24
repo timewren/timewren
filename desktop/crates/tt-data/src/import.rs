@@ -24,6 +24,7 @@ use chrono::{DateTime, Utc};
 use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
+use tt_core::afrunding::ClientRounding;
 
 use crate::cloud::CloudRepo;
 use crate::error::{DataError, Result};
@@ -122,6 +123,8 @@ pub struct ImportResult {
     pub warnings: Vec<String>,
     /// Web's fejl pr. element (de første 200 pr. kald).
     pub errors: Vec<String>,
+    /// Link til abonnementssiden, når planens grænse stoppede noget.
+    pub upgrade_url: Option<String>,
 }
 
 /// Web's svar fra `extension.import.run`.
@@ -134,6 +137,8 @@ pub struct ServerImportResult {
     pub report: ServerImportReport,
     pub error_count: usize,
     pub errors: Vec<ServerImportError>,
+    /// Sat, når planens grænse stoppede noget. Ældre servere sender det ikke.
+    pub upgrade_url: Option<String>,
     pub ids: Value,
 }
 
@@ -165,6 +170,7 @@ pub struct ServerImportError {
     pub entity: String,
     pub local_id: String,
     pub message: String,
+    pub upgrade_url: Option<String>,
 }
 
 fn keyed<T>(device: &str, kind: &str, id: &str, item: T) -> Keyed<T> {
@@ -373,11 +379,13 @@ fn client_item(c: &Client) -> Value {
     if !c.domains.is_empty() {
         d.insert("domains".into(), json!(c.domains));
     }
-    if c.rounding_enabled == Some(true) && c.rounding_minutes.is_some() && c.rounding_method.is_some() {
-        d.insert("roundingEnabled".into(), json!(true));
-        d.insert("roundingMinutes".into(), json!(c.rounding_minutes));
-        d.insert("roundingMethod".into(), json!(c.rounding_method));
-    }
+    // Også et bevidst "ingen" (false) sendes, ellers arver kunden brugerens
+    // afrunding i web.
+    let (enabled, minutes, method) =
+        ClientRounding::from_fields(c.rounding_enabled, c.rounding_minutes, c.rounding_method.as_deref()).to_fields();
+    put(&mut d, "roundingEnabled", enabled.map(|x| json!(x)));
+    put(&mut d, "roundingMinutes", minutes.map(|x| json!(x)));
+    put(&mut d, "roundingMethod", method.map(|x| json!(x)));
     d.insert("defaultBillable".into(), json!(c.default_billable));
     json!({ "localId": c.id, "isArchived": c.archived(), "data": d })
 }
@@ -648,6 +656,9 @@ pub fn merge_results(bundle: &ExportBundle, dry_run: bool, results: &[ServerImpo
     set(&mut out.created, &|r| r.created);
     set(&mut out.skipped, &|r| r.existing);
     set(&mut out.failed, &|r| r.failed);
+    out.upgrade_url = results
+        .iter()
+        .find_map(|r| r.upgrade_url.clone().or_else(|| r.errors.iter().find_map(|e| e.upgrade_url.clone())));
     let mut seen = HashSet::new();
     for r in results {
         for e in &r.errors {
@@ -685,6 +696,8 @@ impl CloudRepo {
         for body in server_batches(bundle, dry_run)? {
             results.push(self.import_call(body).await?);
         }
-        Ok(merge_results(bundle, dry_run, &results))
+        let mut out = merge_results(bundle, dry_run, &results);
+        out.upgrade_url = self.own_server_link(out.upgrade_url.as_deref());
+        Ok(out)
     }
 }

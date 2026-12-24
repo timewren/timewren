@@ -326,7 +326,7 @@ export function classifyTimeOpsError(error: unknown): {
   }
   if (typeof error === "object" && error !== null && "code" in error) {
     const code = (error as IntegrationError).code;
-    if (code === "NETWORK_ERROR" || code === "MAX_RETRIES") {
+    if (["NETWORK_ERROR", "MAX_RETRIES", "UNAVAILABLE"].includes(code)) {
       return {
         code: "network",
         message: syncT("integrations.timeops.network"),

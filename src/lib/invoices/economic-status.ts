@@ -10,6 +10,7 @@ import {
   isOneOreOrLess,
   isPaidButRounding,
   type ReadAmounts,
+  readDueDate,
 } from "./provider-check";
 import { isProviderNotFound } from "./provider-export-state";
 
@@ -95,7 +96,7 @@ export async function findBookedEconomicInvoice(
   if (!booked?.bookedInvoiceNumber) return null;
   return {
     bookedInvoiceNumber: booked.bookedInvoiceNumber,
-    dueDate: booked.dueDate?.slice(0, 10),
+    dueDate: readDueDate(booked.dueDate),
     amounts: economicAmounts(booked),
     // A missing balance is unknown, never paid.
     isPaid:

@@ -165,6 +165,15 @@ pub struct NewClient {
     /// standard (web's `defaultBillable`). `None` = fakturerbar.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub default_billable: Option<bool>,
+    /// Kundens afrunding af fakturatid (web's `roundingEnabled`,
+    /// `roundingMinutes`, `roundingMethod`). Intet sat = arv fra brugeren.
+    /// Se [`tt_core::afrunding::ClientRounding::to_fields`].
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub rounding_enabled: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub rounding_minutes: Option<i32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub rounding_method: Option<String>,
 }
 
 /// Delvis rettelse. `None` = uændret.
@@ -179,6 +188,15 @@ pub struct ClientPatch {
     pub phone: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub company: Option<String>,
+    /// Adresse, postnr., by og land (web's clientInput). `Some("")` rydder.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub address: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub postal_code: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub city: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub country: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub cvr_number: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -196,6 +214,9 @@ pub struct ClientPatch {
     pub payment_terms_days: Option<Option<i32>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub default_billable: Option<bool>,
+    /// `Some` = nyt afrundingsvalg (også "arv" og "ingen"); `None` = uændret.
+    #[serde(skip)]
+    pub rounding: Option<tt_core::afrunding::ClientRounding>,
 }
 
 /// Kundens domæner som web's `normalizeClientDomains`: små bogstaver, uden

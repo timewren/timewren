@@ -66,6 +66,8 @@ const MIGRATIONS: &[&str] = &[r#"
     );
     CREATE INDEX dead_letter_user_idx ON dead_letter(user_id);
 "#,
+    // 4: web's link til abonnementssiden, når planens grænse gav afvisningen.
+    "ALTER TABLE dead_letter ADD COLUMN upgrade_url TEXT;",
 ];
 
 /// En række i `dead_letter`. Navnene er fra afvisningen og kan mangle.
@@ -74,6 +76,8 @@ pub struct DeadRow {
     pub user_id: String,
     pub error_code: Option<String>,
     pub error_message: String,
+    /// Web's link til abonnementssiden, som det blev gemt.
+    pub upgrade_url: Option<String>,
     pub status: Option<u16>,
     pub rejected_at: DateTime<Utc>,
     pub attempts: u32,
@@ -89,6 +93,7 @@ pub struct Rejection<'a> {
     pub project_name: Option<&'a str>,
     pub code: Option<&'a str>,
     pub message: &'a str,
+    pub upgrade_url: Option<&'a str>,
     pub status: Option<u16>,
     pub at: DateTime<Utc>,
 }
@@ -288,10 +293,11 @@ impl Cache {
         let mut conn = self.conn.lock();
         let tx = conn.transaction()?;
         tx.execute(
-            "INSERT INTO dead_letter (op_id, op, created_at, organization_id, user_id, error_code, error_message, status, rejected_at, client_name, project_name)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)
+            "INSERT INTO dead_letter (op_id, op, created_at, organization_id, user_id, error_code, error_message, status, rejected_at, client_name, project_name, upgrade_url)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)
              ON CONFLICT(op_id) DO UPDATE SET error_code = excluded.error_code,
                  error_message = excluded.error_message, status = excluded.status,
+                 upgrade_url = excluded.upgrade_url,
                  rejected_at = excluded.rejected_at, attempts = dead_letter.attempts + 1,
                  client_name = COALESCE(excluded.client_name, dead_letter.client_name),
                  project_name = COALESCE(excluded.project_name, dead_letter.project_name)",
@@ -307,6 +313,7 @@ impl Cache {
                 r.at.to_rfc3339(),
                 r.client_name,
                 r.project_name,
+                r.upgrade_url,
             ],
         )?;
         tx.execute("DELETE FROM outbox WHERE seq = ?1", [seq])?;
@@ -320,7 +327,7 @@ impl Cache {
         let conn = self.conn.lock();
         let mut stmt = conn.prepare(
             "SELECT op_id, op, created_at, organization_id, user_id, error_code, error_message, status, rejected_at, attempts,
-                    client_name, project_name
+                    client_name, project_name, upgrade_url
              FROM dead_letter WHERE user_id = ?1 AND op_id NOT IN (SELECT op_id FROM outbox) ORDER BY seq",
         )?;
         let rows = stmt.query_map([user_id], |r| {
@@ -337,13 +344,27 @@ impl Cache {
                 r.get::<_, u32>(9)?,
                 r.get::<_, Option<String>>(10)?,
                 r.get::<_, Option<String>>(11)?,
+                r.get::<_, Option<String>>(12)?,
             ))
         })?;
         let time = |s: &str| DateTime::parse_from_rfc3339(s).map(|d| d.with_timezone(&Utc)).unwrap_or_default();
         let mut out = Vec::new();
         for row in rows {
-            let (op_id, op, created, organization_id, user_id, error_code, error_message, status, rejected, attempts, client_name, project_name) =
-                row?;
+            let (
+                op_id,
+                op,
+                created,
+                organization_id,
+                user_id,
+                error_code,
+                error_message,
+                status,
+                rejected,
+                attempts,
+                client_name,
+                project_name,
+                upgrade_url,
+            ) = row?;
             // En ulæselig række (nyere format) springes over, men slettes ikke.
             let Ok(op) = serde_json::from_str(&op) else { continue };
             out.push(DeadRow {
@@ -351,6 +372,7 @@ impl Cache {
                 user_id,
                 error_code,
                 error_message,
+                upgrade_url,
                 status,
                 rejected_at: time(&rejected),
                 attempts,

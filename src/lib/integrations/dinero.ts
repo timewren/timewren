@@ -10,6 +10,7 @@ import {
   type InvoicedAmount,
   isPaidButRounding,
   type ReadInvoice,
+  readDueDate,
 } from "@/lib/invoices/provider-check";
 import { addDaysToDateStr } from "@/lib/time/copenhagen";
 import { BaseIntegration, fetchWithTimeout, IntegrationError } from "./base";
@@ -120,7 +121,18 @@ const VOUCHER_PATH: Record<DineroVoucherKind, string> = {
 const countProductLines = ({ productLines }: DineroInvoice): number =>
   productLines.filter((line) => line.lineType !== "Text").length;
 
-/** The amounts of an invoice, and what decides how they were rounded. */
+/** Dinero answers the invoice date and the days, not the due date itself. */
+function dineroDueDate(invoice: DineroInvoice): string | undefined {
+  const date = readDueDate(invoice.date);
+  const days = invoice.paymentConditionNumberOfDays;
+  return date &&
+    invoice.paymentConditionType === "Netto" &&
+    Number.isInteger(days)
+    ? addDaysToDateStr(date, days as number)
+    : undefined;
+}
+
+/** The amounts and due date, and what decides how the amounts were rounded. */
 export const readDineroInvoice = (invoice: DineroInvoice): ReadInvoice => ({
   amounts: {
     net: invoice.totalExclVat,
@@ -129,6 +141,7 @@ export const readDineroInvoice = (invoice: DineroInvoice): ReadInvoice => ({
     currency: invoice.currency,
   },
   productLines: countProductLines(invoice),
+  dueDate: dineroDueDate(invoice),
 });
 
 /** A sales account with the VAT its lines get. */
@@ -792,7 +805,6 @@ export class DineroIntegration extends BaseIntegration {
       status: string;
       isPaid: boolean;
       isBooked: boolean;
-      dueDate?: string;
     } & ReadInvoice
   > {
     const invoice = await this.getVoucher(invoiceGuid, kind);
@@ -810,15 +822,6 @@ export class DineroIntegration extends BaseIntegration {
       isBooked: ["booked", "paid", "overpaid", "overdue"].includes(
         invoice.status?.toLowerCase() ?? "",
       ),
-      dueDate:
-        invoice.paymentConditionType === "Netto" &&
-        invoice.date &&
-        invoice.paymentConditionNumberOfDays !== undefined
-          ? addDaysToDateStr(
-              invoice.date.slice(0, 10),
-              invoice.paymentConditionNumberOfDays,
-            )
-          : undefined,
       ...readDineroInvoice(invoice),
       isPaid:
         invoice.paymentStatus === "Paid" ||

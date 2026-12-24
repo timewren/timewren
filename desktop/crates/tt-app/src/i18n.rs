@@ -86,6 +86,8 @@ const FILES: &[(&str, [&str; 6])] = areas![
     "design",
     // Mac App Store-udgaven (feature mas): forklaringer og link til den fulde udgave.
     "mas",
+    // portering: funktioner porteret fra Tauri-appen (afrunding, radar, budget, sammenligning, fejlrapport).
+    "portering",
 ];
 
 type Catalog = HashMap<&'static str, &'static str>;

@@ -11,6 +11,8 @@ jest.mock('~/lib/storage', () => ({
 
 jest.mock('~/lib/i18n', () => ({ translate: (key: string) => key }));
 
+jest.mock('~/features/server/server-config', () => ({ isTimeWren: false }));
+
 jest.mock('react-native-flash-message', () => ({ showMessage: jest.fn() }));
 
 jest.mock('~/lib/api/provider', () => ({

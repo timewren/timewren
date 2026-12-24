@@ -4,6 +4,7 @@
  * anything is booked or sent.
  */
 import { round2 } from "@/lib/einvoice/model";
+import { isDateStr } from "@/lib/time/copenhagen";
 import {
   type InvoicePdfTotals,
   type InvoicePdfTotalsInput,
@@ -28,6 +29,17 @@ export interface ReadInvoice {
   amounts: ReadAmounts;
   /** Dinero: how many lines have VAT that was rounded. */
   productLines?: number;
+  /** YYYY-MM-DD; missing when it was not answered, or cannot be read. */
+  dueDate?: string;
+}
+
+/**
+ * The calendar date an accounting system answered. Anything else counts as no
+ * answer, so the date we know is used and no reminder goes out because of it.
+ */
+export function readDueDate(value: unknown): string | undefined {
+  const date = typeof value === "string" ? value.slice(0, 10) : "";
+  return isDateStr(date) ? date : undefined;
 }
 
 export interface AmountDifference {

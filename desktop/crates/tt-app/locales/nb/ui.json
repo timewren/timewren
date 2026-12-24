@@ -1,4 +1,5 @@
 {
+  "ui.upgrade.link": "Se abonnementer",
   "ui.unit.hour": "t",
   "ui.span.from": "fra {time}",
   "ui.span.none": "Uten tidspunkt",
@@ -42,7 +43,7 @@
   "ui.form.amount_empty": "Skriv et beløp i {currency_word}, f.eks. 850",
   "ui.form.amount_decimals": "Maks to desimaler, f.eks. 850,50",
   "ui.form.amount_too_big": "Beløpet er for stort",
-  "ui.form.cvr": "CVR-nummeret må være 8 sifre",
+  "ui.form.cvr": "CVR- eller MVA-nummeret kan være maks 20 tegn",
   "ui.form.email": "Ugyldig e-post, f.eks. navn@firma.no",
   "ui.form.payment_terms": "Skriv et helt antall dager fra 0 til 365",
   "ui.form.search": "Søk",

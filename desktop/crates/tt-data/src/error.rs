@@ -18,6 +18,10 @@ pub enum DataError {
         message: String,
         /// Serverens stabile app-kode, fx `CLIENT_TOO_OLD`.
         app_code: Option<String>,
+        /// Serverens link til abonnementssiden, når en plangrænse er nået
+        /// (`data.upgradeUrl`). Valgfrit, og kun sat, når det er et
+        /// https-link til appens egen server (`links::own_server_link`).
+        upgrade_url: Option<String>,
         status: u16,
     },
     #[error("Ikke fundet")]

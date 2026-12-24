@@ -5,9 +5,8 @@ import { twMerge } from 'tailwind-merge';
 import { useUniwind } from 'uniwind';
 import { Button, colors, Modal, Text } from '~/components/ui';
 import { BottomSheetTextInput, BottomSheetView } from '~/components/ui/bottom-sheet';
-import { formatDateLong, formatHours } from '~/lib/format';
+import { formatDateLong, formatDecimalInput, formatHours } from '~/lib/format';
 import { translate } from '~/lib/i18n';
-import { intlLocale } from '~/lib/locale';
 import { parseHoursInput } from '../week';
 
 export type CellTarget = {
@@ -33,7 +32,7 @@ const QUICK = [0.5, 1, 2, 4, 7.4] as const;
 const INPUT_CLS = 'rounded-xl border border-border bg-muted px-4 py-3 text-base text-foreground';
 
 function toText(hours: number): string {
-  return hours > 0 ? hours.toLocaleString(intlLocale(), { maximumFractionDigits: 2 }) : '';
+  return hours > 0 ? formatDecimalInput(hours) : '';
 }
 
 /** Tal-sheet for én celle: hurtigknapper, input med decimalkomma, note. */

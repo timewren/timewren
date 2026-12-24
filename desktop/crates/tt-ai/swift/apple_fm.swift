@@ -13,7 +13,8 @@
 //     manglede ved byggeriet), 5 ukendt årsag
 //   tt_fm_respond(instruktioner, prompt, kandidater, max_tokens, timeout, &ud) -> Int32
 //     0 ok (ud = JSON), 1 ikke tilgængelig, 2 tidsgrænse, 3 guardrail,
-//     4 sproget understøttes ikke, 5 prompten er for lang, 6 anden fejl
+//     4 sproget understøttes ikke, 5 prompten er for lang, 6 anden fejl,
+//     7 optaget (et tidligere spørgsmål, der ramte tidsgrænsen, kører stadig)
 //   tt_fm_free(ud)
 //
 // Svaret er bundet af et skema (guided generation): `candidate` er "1".."n"
@@ -108,6 +109,14 @@ private func code(for error: Error) -> (Int32, String) {
 }
 #endif
 
+/// Højst én generering ad gangen i processen (systemmodellen afviser
+/// samtidige forespørgsler). Porten slippes af opgaven, når genereringen
+/// faktisk er færdig, ikke når kalderen giver op ved tidsgrænsen.
+private let gate = DispatchSemaphore(value: 1)
+
+/// Så længe venter et nyt spørgsmål højst på et tidligere, der stadig kører.
+private let busyWaitSecs = 2.0
+
 /// Resultatet krydser fra opgaven til den ventende tråd via semaforen.
 private final class Outcome: @unchecked Sendable {
     var status: Int32 = 2
@@ -129,6 +138,13 @@ public func ttFmRespond(
         out.pointee = dup("ikke tilgængelig")
         return 1
     }
+    // Kører et tidligere spørgsmål stadig (det ramte tidsgrænsen, men
+    // genereringen er ikke stoppet endnu), venter vi kort og svarer ellers
+    // "optaget", så kæden kan prøve den næste model.
+    if gate.wait(timeout: .now() + min(busyWaitSecs, max(timeoutSecs, 0))) == .timedOut {
+        out.pointee = dup("optaget")
+        return 7
+    }
     let instructions = String(cString: instructions)
     let prompt = String(cString: prompt)
     let outcome = Outcome()
@@ -143,14 +159,16 @@ public func ttFmRespond(
         } catch {
             (outcome.status, outcome.text) = code(for: error)
         }
+        // Porten før `done`: når kalderen har svaret, er porten allerede fri.
+        gate.signal()
         done.signal()
     }
     if done.wait(timeout: .now() + timeoutSecs) == .timedOut {
+        // Opgaven får besked på at stoppe og slipper selv porten, når den
+        // faktisk er færdig. Kalderen venter ikke på det (#107): før ventede
+        // broen op til 5 s ekstra, og næste spørgsmål kunne alligevel ramme en
+        // generering, der ikke var stoppet.
         task.cancel()
-        // Vent kort på, at genereringen faktisk stopper, så næste spørgsmål
-        // (Rust-låsen frigives, når vi returnerer) ikke overlapper den og
-        // bliver afvist som samtidig forespørgsel.
-        _ = done.wait(timeout: .now() + 5)
         out.pointee = dup("tidsgrænse")
         return 2
     }

@@ -541,6 +541,27 @@ fn lokal_kontrakt_kunder_projekter_poster_klippekort() {
     assert_eq!(b.tasks(None).unwrap()[0].logged_minutes, 60);
 }
 
+/// Kundens afrunding overlever, når kladden deles i én linje pr. post.
+#[test]
+fn kladde_pr_post_beholder_kundens_afrunding() {
+    use tt_core::afrunding::{ClientRounding, RoundingMethod};
+    let dir = tempfile::tempdir().unwrap();
+    let b = local(dir.path(), Arc::new(NoDetection), None);
+    let c = b
+        .create_customer(CustomerInput {
+            hourly_rate: Some(80_000),
+            rounding: ClientRounding::On { minutes: 15, method: RoundingMethod::Up },
+            ..customer_input("Afrundet")
+        })
+        .unwrap();
+    let e = b.create_entry(entry_input(&c.id, None, 66, "Møde")).unwrap();
+    let draft = b.create_invoice_draft(&c.id, std::slice::from_ref(&e.id)).unwrap();
+    assert_eq!(draft.subtotal(), 100_000, "1,1 t bliver 1,25 t à 800 kr.");
+    let lines = crate::screens::fakturaer::per_entry_lines(&draft.lines, &[e], &Default::default());
+    let saved = b.update_invoice_lines(&draft.id, lines).unwrap();
+    assert_eq!((saved.lines[0].minutes, saved.subtotal()), (75, 100_000));
+}
+
 #[test]
 fn lokal_kontrakt_timer_faktura_rapport() {
     let dir = tempfile::tempdir().unwrap();
@@ -1113,6 +1134,44 @@ fn lokal_kontrakt_forslag_via_detektion() {
     ));
     // Intet er oprettet af det forkerte kald
     assert_eq!(b.entries(DateRange::day(day())).unwrap().len(), 4);
+}
+
+/// Et forslag uden tekst får projektets navn, ellers kundens, som web's
+/// timer-stop. Før stod der "Uden beskrivelse", som havnede på fakturalinjen.
+#[test]
+fn forslag_uden_tekst_faar_projekt_eller_kunde() {
+    let dir = tempfile::tempdir().unwrap();
+    let det = Arc::new(FakeDetection::default());
+    let b = local(dir.path(), det.clone(), None);
+    let c = b.create_customer(customer_input("Bageriet")).unwrap();
+    let p = b
+        .create_project(ProjectInput {
+            customer_id: c.id.clone(),
+            name: "Webshop".into(),
+            hourly_rate: None,
+            budget_minutes: None,
+        })
+        .unwrap();
+    let suggestion = |id: &str, project: Option<&str>, from: u32| Suggestion {
+        id: id.into(),
+        date: day(),
+        start: t(from, 0),
+        end: t(from + 1, 0),
+        customer_id: Some(c.id.clone()),
+        project_id: project.map(Into::into),
+        reason: "  ".into(),
+        confidence: 0.9,
+        task_id: None,
+        task_title: None,
+    };
+    *det.suggestions.lock().unwrap() = vec![suggestion("p", Some(&p.id), 8), suggestion("k", None, 10)];
+    assert_eq!(b.confirm_suggestion("p", None).unwrap().description, "Webshop");
+    assert_eq!(b.confirm_suggestion("k", None).unwrap().description, "Bageriet");
+    // En manuel post uden tekst afvises stadig, som i web.
+    assert!(matches!(
+        b.create_entry(entry_input(&c.id, None, 30, " ")),
+        Err(BackendError::Validation(_))
+    ));
 }
 
 #[test]
@@ -3730,4 +3789,49 @@ fn bagud_tager_ikke_andet_arbejde_imellem() {
         back.minutes, 17,
         "de 3 minutter på nyheder.example er ikke med: {back:?}"
     );
+}
+
+/// Planens kundeloft ved import: web's link når rapporten, og en ældre server
+/// uden feltet giver den samme rapport uden link.
+#[test]
+fn cloud_import_viser_links_til_abonnementer_ved_plangraense() {
+    let w = Cloud::new();
+    let b = w.open();
+    b.create_customer(customer_input("Lokal kunde")).unwrap();
+    w.login_pkce(&b);
+    w.mock.set_client_limit(Some(0));
+    let old = b.import_local_to_cloud(true).unwrap();
+    assert_eq!((old.failed, old.upgrade_url), (1, None));
+    let link = format!("{}/dashboard/settings/subscription", w.mock.base_url().replace("http://", "https://"));
+    w.mock.set_upgrade_url(Some(&link));
+    let r = b.import_local_to_cloud(false).unwrap();
+    assert_eq!((r.failed, r.upgrade_url), (1, Some(link)));
+}
+
+/// Et omdøbt klippekort, web afviser som konflikt (saldoen er ændret på
+/// serveren imens): fejlen går til formularen, som stadig har navnet, og
+/// kortet på serveren er urørt. Ændringen lægges hverken i køen eller blandt
+/// de afviste.
+#[test]
+fn cloud_klippekort_konflikt_ved_omdoebning_meldes_til_formularen() {
+    let w = Cloud::new();
+    let b = w.open();
+    w.login_pkce(&b);
+    let c = b.create_customer(customer_input("Bageriet")).unwrap();
+    let kort = |name: &str| PunchCardInput {
+        customer_id: c.id.clone(),
+        name: name.into(),
+        total_minutes: 600,
+        price: 900_000,
+        expires: None,
+    };
+    let card = b.create_punch_card(kort("10 timer")).unwrap();
+    w.mock.reject_when("extension.klippekort.update", "Nyt navn", "CONFLICT", "Saldoen er ændret");
+    assert_eq!(
+        b.update_punch_card(&card.id, kort("Nyt navn")).unwrap_err(),
+        BackendError::Conflict("Saldoen er ændret".into())
+    );
+    assert_eq!(b.rejected_count(), 0);
+    let server = futures_lite::future::block_on(w.mock.repo().list_klippekort(None, true)).unwrap();
+    assert_eq!(server.iter().map(|k| k.name.as_str()).collect::<Vec<_>>(), ["10 timer"]);
 }

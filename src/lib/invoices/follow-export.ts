@@ -8,6 +8,7 @@ import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import { tr } from "@/i18n/server-text";
 import type { db as dbType } from "@/lib/db";
 import {
+  clients,
   integrationSyncLogs,
   invoiceLines,
   invoices,
@@ -18,6 +19,7 @@ import {
   copenhagenToday,
   toCopenhagenDateStr,
 } from "@/lib/time/copenhagen";
+import { invoiceLabel } from "./invoice-label";
 import { issuedValues } from "./issued-values";
 import { ensureRealInvoiceNumber } from "./numbering";
 import { invoicePdfTotals } from "./pdf-totals";
@@ -51,7 +53,10 @@ export const LINK_OPERATION = "link_invoice_draft";
 const SENT_OPERATION = "mark_invoice_sent";
 const FOLLOW_OPERATION = "follow_invoice";
 
-/** The mark in the link log. `dueDate` (YYYY-MM-DD) is the one exported. */
+/**
+ * The mark in the link log. `dueDate` (YYYY-MM-DD) is the one we sent, until the
+ * accounting system's own is read (saveExportedDueDate).
+ */
 export const followMark = (dueDate?: string) => ({
   followsStatus: true,
   ...(dueDate && { dueDate }),
@@ -66,7 +71,7 @@ const linkedId = (provider: AccountingProviderId, invoice: LinkedInvoice) =>
 
 const loggedInvoiceId = sql<string>`${integrationSyncLogs.metadata}->>'invoiceId'`;
 
-/** Provider, invoice and external id -> the due date it was exported with. */
+/** Provider, invoice and external id -> the due date in the mark. */
 export type FollowedExports = Map<string, string | undefined>;
 
 const followKey = (
@@ -130,11 +135,6 @@ export function isFollowed(
   );
 }
 
-/** A booked invoice, as it was read in the accounting system. */
-export interface BookedInvoice extends ReadInvoice {
-  dueDate?: string;
-}
-
 export interface FollowResult {
   sent: boolean;
   /**
@@ -164,7 +164,7 @@ export async function markExportedInvoiceSent(
   db: Pick<Database, "transaction">,
   link: ProviderLink,
   invoiceId: string,
-  there: BookedInvoice,
+  there: ReadInvoice,
 ): Promise<FollowResult> {
   const { provider } = link;
   return db.transaction(async (tx) => {
@@ -247,18 +247,23 @@ async function logStaysDraft(
 ) {
   const [invoice] = await db
     .select({
-      number: invoices.invoiceNumber,
+      invoiceNumber: invoices.invoiceNumber,
+      clientName: clients.name,
       userId: invoices.userId,
       organizationId: invoices.organizationId,
       locale: users.locale,
     })
     .from(invoices)
     .innerJoin(users, eq(users.id, invoices.userId))
+    .innerJoin(clients, eq(clients.id, invoices.clientId))
     .where(eq(invoices.id, invoiceId));
   if (!invoice) return;
   const name = PROVIDER_NAMES[provider];
   const locale = invoice.locale ?? undefined;
-  const values = { number: invoice.number, provider: name };
+  const values = {
+    invoice: await invoiceLabel(invoice, locale),
+    provider: name,
+  };
   const errorMessage =
     blocked === "unread"
       ? await tr(
@@ -309,7 +314,7 @@ export async function followBookedInvoice(
   db: Pick<Database, "transaction" | "select" | "insert">,
   link: ProviderLink,
   invoiceId: string,
-  there: BookedInvoice,
+  there: ReadInvoice,
 ): Promise<FollowResult> {
   const result = await markExportedInvoiceSent(db, link, invoiceId, there);
   if (result.blocked) {

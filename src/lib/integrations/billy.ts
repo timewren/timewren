@@ -10,6 +10,7 @@ import {
   type InvoicedAmount,
   isPaidButRounding,
   type ReadAmounts,
+  readDueDate,
 } from "@/lib/invoices/provider-check";
 import { BaseIntegration, fetchWithTimeout, responseFields } from "./base";
 
@@ -563,7 +564,7 @@ export class BillyIntegration extends BaseIntegration {
       balance: invoice.balance ?? 0,
       // Neither a draft nor voided; an unknown state is not booked.
       isBooked: ["approved", "sent", "paid"].includes(invoice.state),
-      dueDate: invoice.dueDate?.slice(0, 10),
+      dueDate: readDueDate(invoice.dueDate),
       amounts: billyAmounts(invoice),
       isPaid:
         billyInvoiceIsPaid(invoice) ||

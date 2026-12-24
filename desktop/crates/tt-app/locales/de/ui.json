@@ -1,4 +1,5 @@
 {
+  "ui.upgrade.link": "Tarife ansehen",
   "ui.unit.hour": "h",
   "ui.span.from": "ab {time}",
   "ui.span.none": "Ohne Uhrzeit",
@@ -42,7 +43,7 @@
   "ui.form.amount_empty": "Gib einen Betrag in {currency_word} ein, z. B. 850",
   "ui.form.amount_decimals": "Höchstens zwei Dezimalstellen, z. B. 850,50",
   "ui.form.amount_too_big": "Der Betrag ist zu groß",
-  "ui.form.cvr": "Die CVR-Nummer muss 8 Ziffern haben",
+  "ui.form.cvr": "Die CVR- oder USt-IdNr. darf höchstens 20 Zeichen haben",
   "ui.form.email": "Ungültige E-Mail, z. B. name@firma.dk",
   "ui.form.payment_terms": "Gib eine ganze Zahl von Tagen zwischen 0 und 365 ein",
   "ui.form.search": "Suchen",

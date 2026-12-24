@@ -126,6 +126,8 @@ done
 # ("sti (architecture x):") pr. arkitektur i en universal-binær; de filtreres fra.
 foreign="$(otool -L "$exe" | grep -v ':$' | awk '{print $1}' | grep -v -E '^(/System/Library/|/usr/lib/)' || true)"
 [[ -z "$foreign" ]] || { echo "Binæren linker til ikke-system-biblioteker:" >&2; echo "$foreign" >&2; exit 1; }
+# Med apple-fm: FoundationModels (macOS 26) skal være svagt linket (#107).
+scripts/check-weak-foundationmodels.sh "$exe"
 
 cp "crates/tt-app/bundle/macos/$icns" "$app/Contents/Resources/$icns"
 printf 'APPL????' > "$app/Contents/PkgInfo"

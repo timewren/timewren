@@ -358,6 +358,7 @@ mod tests {
             started_at: Some(started.with_timezone(&Local)),
             accumulated_secs: 0,
             version: 1,
+            card: crate::backend::CardChoice::Auto,
         }
     }
 

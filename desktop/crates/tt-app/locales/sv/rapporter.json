@@ -12,6 +12,8 @@
   "rapporter.group.customer": "Kund",
   "rapporter.group.project": "Projekt",
   "rapporter.group.day": "Dag",
+  "rapporter.group.week": "Vecka",
+  "rapporter.group.month": "Månad",
   "rapporter.group.label": "Tid per",
   "rapporter.err.from": "Från-datumet är ogiltigt. Använd dd.mm.åååå",
   "rapporter.err.to": "Till-datumet är ogiltigt. Använd dd.mm.åååå",

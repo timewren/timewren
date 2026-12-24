@@ -5,14 +5,82 @@ import {
   isToday,
   isYesterday,
 } from 'date-fns';
-import { dateFnsLocale, dayOfMonth, formatWords, hourUnit, intlLocale } from '~/lib/locale';
+import { isTimeWren } from '~/features/server/server-config';
+import { dateFnsLocale, dayOfMonth, formatWords, hourUnit, intlNumberLocale } from '~/lib/locale';
+
+/** Et tal i brandets og sprogets format: "1.234,5", i TimeWren på engelsk "1,234.5". */
+export function formatNumber(n: number, options?: Intl.NumberFormatOptions): string {
+  return n.toLocaleString(intlNumberLocale(), options);
+}
+
+/** Tal som serveren skriver det. TimeTrack viser det råt; TimeWren følger sproget. */
+export function formatRawNumber(value: number | string): string {
+  const n = Number(value);
+  return isTimeWren && Number.isFinite(n) ? formatNumber(n) : String(value);
+}
+
+/** Tal til et inputfelt: højst 2 decimaler og ingen tusindtalsskilletegn. */
+export function formatDecimalInput(n: number): string {
+  return formatNumber(n, { maximumFractionDigits: 2, useGrouping: false });
+}
+
+/** Serverens "850.00" til et inputfelt. TimeWren viser sprogets decimaltegn; cifrene bevares. */
+export function localizeDecimalText(text: string): string {
+  return isTimeWren && formatNumber(0.5).includes(',') ? text.replace('.', ',') : text;
+}
+
+/** Almindeligt, hårdt og smalt hårdt mellemrum: de tegn, sprogene bruger mellem tusinder. */
+const GROUP_SPACE_RE = /[ \u00A0\u202F]/g;
+const SPACE_GROUPED_RE = /^[+-]?\d{1,3}(?:[ \u00A0\u202F]\d{3})+(?:[.,]\d*)?$/;
+/** "5/2", "5½" og "1:30": tegn, der ændrer tallets værdi, så det ikke må læses delvist. */
+const FRACTION_OR_CLOCK_RE = /[/\u2044\u00BC-\u00BE\u2150-\u215E\u2189]|\d:\d/;
+const LEADING_NUMBER_RE = /^[+-]?[\d.,\s]+/;
+const DECIMAL_RE = /^[+-]?(?:\d+[.,]?\d*|[.,]\d+)$/;
+const GROUPED_RE = /^[+-]?\d{1,3}(?:(?:\.\d{3})+(?:,\d+)?|(?:,\d{3})+(?:\.\d+)?)$/;
+
+/**
+ * Indtastet tal → tekst med punktum, klar til `Number` og API'et; `null` hvis det ikke kan læses.
+ *
+ * Ét komma eller punktum er altid decimaltegnet, uanset sprog: "1.5" og "1,5" er 1.5, og "1,234"
+ * er 1.234. Tusindtal læses kun, når de er entydige: "1.234,50", "1,234.50" og "1.234.567".
+ * Et mellemrum er kun et tusindtalsskilletegn foran præcis tre cifre: "1 234,50", men ikke "5 1".
+ */
+export function decimalText(input: string): string | null {
+  const trimmed = input.trim();
+  const text = SPACE_GROUPED_RE.test(trimmed) ? trimmed.replace(GROUP_SPACE_RE, '') : trimmed;
+  if (DECIMAL_RE.test(text))
+    return text.replace(',', '.');
+  if (!GROUPED_RE.test(text))
+    return null;
+  const comma = text.lastIndexOf(',');
+  const dot = text.lastIndexOf('.');
+  if (comma < 0 || dot < 0)
+    return text.replaceAll(/[.,]/g, '');
+  return comma > dot ? text.replaceAll('.', '').replace(',', '.') : text.replaceAll(',', '');
+}
+
+/**
+ * Som `decimalText`, men tåler tekst efter tallet ("5 t" → 5). `NaN` uden et læseligt tal, fx
+ * "1.2.3", ved en brøk ("5 1/2", "5½") og ved et klokkeslæt ("1:30").
+ */
+export function parseLeadingDecimal(input: string): number {
+  if (FRACTION_OR_CLOCK_RE.test(input))
+    return Number.NaN;
+  const number = LEADING_NUMBER_RE.exec(input.trim())?.[0] ?? '';
+  return Number.parseFloat(decimalText(number) ?? '');
+}
+
+/** Er der skrevet noget, som ikke kan læses som et tal? Et tomt felt er ikke en fejl. */
+export function isUnreadableNumber(input: string): boolean {
+  return input.trim() !== '' && Number.isNaN(parseLeadingDecimal(input));
+}
 
 /** 7.5 → "7,5 t"; 0.25 → "0,25 t"; 8 → "8 t" */
 export function formatHours(hours: number | string | null | undefined, opts: { unit?: boolean } = {}): string {
   const n = typeof hours === 'string' ? Number.parseFloat(hours) : (hours ?? 0);
   const safe = Number.isFinite(n) ? n : 0;
   const rounded = Math.round(safe * 100) / 100;
-  const text = rounded.toLocaleString(intlLocale(), { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+  const text = formatNumber(rounded, { minimumFractionDigits: 0, maximumFractionDigits: 2 });
   return opts.unit === false ? text : `${text} ${hourUnit()}`;
 }
 
@@ -38,11 +106,18 @@ export function formatMoney(amount: number | string | null | undefined, opts: { 
   const n = typeof amount === 'string' ? Number.parseFloat(amount) : (amount ?? 0);
   const safe = Number.isFinite(n) ? n : 0;
   const decimals = opts.decimals ?? (Number.isInteger(safe) ? 0 : 2);
-  return `${safe.toLocaleString(intlLocale(), { minimumFractionDigits: decimals, maximumFractionDigits: decimals })} kr.`;
+  return `${formatNumber(safe, { minimumFractionDigits: decimals, maximumFractionDigits: decimals })} kr.`;
 }
 
+/** 0.25 → "25 %" */
 export function formatPercent(fraction: number): string {
-  return `${Math.round(fraction * 100)} %`;
+  return formatPercentValue(Math.round(fraction * 100));
+}
+
+/** 25 → "25 %", i TimeWren på engelsk "25%". */
+export function formatPercentValue(percent: number): string {
+  const space = isTimeWren && intlNumberLocale().startsWith('en') ? '' : ' ';
+  return `${formatRawNumber(percent)}${space}%`;
 }
 
 function toDate(d: Date | string | number): Date {

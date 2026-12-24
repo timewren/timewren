@@ -1,4 +1,5 @@
 import type { RouterInputs, RouterOutputs } from '~/api/app-router';
+import { decimalText, localizeDecimalText } from '~/lib/format';
 import { translate } from '~/lib/i18n';
 import { blankToUndefined, isHexColor } from './client-logic';
 
@@ -36,7 +37,7 @@ export const EMPTY_CLIENT: ClientFormValues = {
 };
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const RATE_RE = /^\d+([.,]\d{1,2})?$/;
+const RATE_RE = /^\d+(\.\d{1,2})?$/;
 const WHITESPACE_RE = /\s/g;
 
 export function fromClient(client: Client): ClientFormValues {
@@ -49,7 +50,7 @@ export function fromClient(client: Client): ClientFormValues {
     address: client.address ?? '',
     postalCode: client.postalCode ?? '',
     city: client.city ?? '',
-    defaultHourlyRate: client.defaultHourlyRate ?? '',
+    defaultHourlyRate: localizeDecimalText(client.defaultHourlyRate ?? ''),
     color: client.color ?? null,
     notes: client.notes ?? '',
   };
@@ -62,12 +63,16 @@ export function validateClient(v: ClientFormValues): ClientFormErrors {
     errors.name = translate('clients.error_name');
   if (v.email.trim() && !EMAIL_RE.test(v.email.trim()))
     errors.email = translate('clients.error_email');
-  if (v.defaultHourlyRate.trim() && !RATE_RE.test(v.defaultHourlyRate.trim()))
+  if (v.defaultHourlyRate.trim() && !RATE_RE.test(decimalText(v.defaultHourlyRate) ?? ''))
     errors.defaultHourlyRate = translate('clients.error_rate');
   return errors;
 }
 
-export function toClientInput(v: ClientFormValues): ClientInput {
+/**
+ * `clients.update` erstatter hele rækken, så et felt formularen ikke viser, skal
+ * sendes uændret med fra `existing`. Ellers nulstiller en redigering det.
+ */
+export function toClientInput(v: ClientFormValues, existing: Pick<Client, 'country'> | undefined): ClientInput {
   return {
     name: v.name.trim(),
     company: blankToUndefined(v.company),
@@ -77,7 +82,8 @@ export function toClientInput(v: ClientFormValues): ClientInput {
     address: blankToUndefined(v.address),
     postalCode: blankToUndefined(v.postalCode),
     city: blankToUndefined(v.city),
-    defaultHourlyRate: blankToUndefined(v.defaultHourlyRate.replace(',', '.')),
+    country: existing?.country ?? undefined,
+    defaultHourlyRate: blankToUndefined(decimalText(v.defaultHourlyRate) ?? ''),
     color: isHexColor(v.color) ? v.color : null,
     notes: blankToUndefined(v.notes),
   };

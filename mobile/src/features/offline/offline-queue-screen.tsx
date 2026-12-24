@@ -3,7 +3,6 @@ import { CloudOff } from 'lucide-react-native';
 import * as React from 'react';
 import { Alert, View } from 'react-native';
 import { Badge, Button, Card, EmptyState, ListRow, Screen, SectionHeader, Text } from '~/components/ui';
-import { useCapabilities } from '~/features/capabilities/use-capabilities';
 import { formatHours, formatTime } from '~/lib/format';
 import { translate } from '~/lib/i18n';
 import { failedCount, pendingCount } from './queue-logic';
@@ -75,8 +74,7 @@ export function OfflineQueueScreen() {
   const isSyncing = useOfflineQueue.use.isSyncing();
   const retryAll = useOfflineQueue.use.retryAll();
   const { sync } = useOfflineSync();
-  const caps = useCapabilities();
-  const activeOrgId = caps.isLoading ? undefined : caps.orgId;
+  const activeOrgId = useOfflineQueue.use.activeOrgId();
   const pending = pendingCount(items);
   // "Synkronisér nu" prøver også fejlede igen (`retryAll`), så de tæller med.
   const sendable = pending + failedCount(items);

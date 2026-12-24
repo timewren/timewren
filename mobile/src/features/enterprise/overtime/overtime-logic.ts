@@ -1,5 +1,6 @@
 import type { StatTone } from '~/components/ui/stat-tile';
 import type { TxKeyPath } from '~/lib/i18n';
+import { parseLeadingDecimal } from '~/lib/format';
 
 export type OvertimePostType = 'used' | 'payout' | 'adjustment';
 
@@ -29,7 +30,7 @@ export function overtimeTypeTone(type: string): StatTone {
  * Returnerer null når inputtet ikke er gyldigt.
  */
 export function parseOvertimeHours(text: string, type: OvertimePostType): number | null {
-  const n = Number.parseFloat(text.trim().replace(',', '.'));
+  const n = parseLeadingDecimal(text);
   if (!Number.isFinite(n))
     return null;
   const rounded = Math.round(n * 100) / 100;

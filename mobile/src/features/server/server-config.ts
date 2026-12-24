@@ -1,7 +1,7 @@
 import type { Brand } from '../../../config/brands';
 import Env from 'env';
 import Constants from 'expo-constants';
-import * as SecureStore from 'expo-secure-store';
+import { SecureStore } from '~/lib/secure-store';
 import { timetrack } from '../../../config/brands';
 import { normalizeServerUrl, webHostFromUrl } from './server-logic';
 

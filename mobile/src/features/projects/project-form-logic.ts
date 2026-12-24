@@ -1,6 +1,7 @@
 import type { ProjectStatus } from './project-logic';
 import type { RouterInputs, RouterOutputs } from '~/api/app-router';
 import { blankToUndefined } from '~/features/clients/client-logic';
+import { decimalText, localizeDecimalText } from '~/lib/format';
 import { translate } from '~/lib/i18n';
 
 type ProjectInput = RouterInputs['projects']['create'];
@@ -18,7 +19,7 @@ export type ProjectFormValues = {
 
 export type ProjectFormErrors = Partial<Record<keyof ProjectFormValues, string>>;
 
-const NUMBER_RE = /^\d+([.,]\d{1,2})?$/;
+const NUMBER_RE = /^\d+(\.\d{1,2})?$/;
 const NUMERIC_FIELDS = ['hourlyRate', 'fixedPrice', 'monthlyBudgetHours'] as const;
 
 export function emptyProject(clientId: string | null): ProjectFormValues {
@@ -29,9 +30,9 @@ export function fromProject(p: Project): ProjectFormValues {
   return {
     name: p.name,
     clientId: p.clientId,
-    hourlyRate: p.hourlyRate ?? '',
-    fixedPrice: p.fixedPrice ?? '',
-    monthlyBudgetHours: p.monthlyBudgetHours ?? '',
+    hourlyRate: localizeDecimalText(p.hourlyRate ?? ''),
+    fixedPrice: localizeDecimalText(p.fixedPrice ?? ''),
+    monthlyBudgetHours: localizeDecimalText(p.monthlyBudgetHours ?? ''),
     status: (p.status as ProjectStatus | null) ?? 'active',
     description: p.description ?? '',
   };
@@ -43,20 +44,27 @@ export function validateProject(v: ProjectFormValues): ProjectFormErrors {
   if (v.name.trim().length < 2)
     errors.name = translate('projects.error_name');
   for (const key of NUMERIC_FIELDS) {
-    if (v[key].trim() && !NUMBER_RE.test(v[key].trim()))
+    if (v[key].trim() && !NUMBER_RE.test(decimalText(v[key]) ?? ''))
       errors[key] = translate('projects.error_number');
   }
   return errors;
 }
 
-export function toProjectInput(v: ProjectFormValues): ProjectInput {
-  const numeric = (s: string) => blankToUndefined(s.replace(',', '.'));
+/**
+ * `projects.update` erstatter hele rækken, så et felt formularen ikke viser, skal
+ * sendes uændret med fra `existing`. Ellers sletter en redigering det.
+ */
+export function toProjectInput(v: ProjectFormValues, existing: Pick<Project, 'budgetHours' | 'startDate' | 'endDate'> | undefined): ProjectInput {
+  const numeric = (s: string) => blankToUndefined(decimalText(s) ?? '');
   return {
     name: v.name.trim(),
     clientId: v.clientId,
     hourlyRate: numeric(v.hourlyRate),
     fixedPrice: numeric(v.fixedPrice),
     monthlyBudgetHours: numeric(v.monthlyBudgetHours),
+    budgetHours: existing?.budgetHours ?? undefined,
+    startDate: existing?.startDate?.toISOString(),
+    endDate: existing?.endDate?.toISOString(),
     status: v.status,
     description: blankToUndefined(v.description),
   };

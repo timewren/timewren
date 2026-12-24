@@ -165,6 +165,11 @@ pub fn real() -> Startup {
             std::process::exit(1);
         }
     };
+    // Samtykket til fejlrapportering: det gemte valg. Kan indstillingerne ikke
+    // læses, forbliver det "ukendt", og så sendes intet.
+    if let Ok(s) = repo.settings() {
+        crate::fejlrapport::set_consent(s.privacy.error_reports);
+    }
     // Sproget: det gemte, ellers systemets (første start, se Settings::first_start).
     let migration_notice = migration_notice(migration, repo.settings().ok().map(|s| s.language));
     // gendan: "Start sporing ved opstart".

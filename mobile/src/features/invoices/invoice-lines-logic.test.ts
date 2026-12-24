@@ -1,5 +1,6 @@
 import type { DraftLine, SentSave } from './invoice-lines-logic';
 import {
+  amountText,
   findProblems,
   lineAmount,
   mayHaveLanded,
@@ -59,6 +60,21 @@ describe('totalOf', () => {
     const lines = ['a', 'b', 'c'].map(id => line({ id, quantity: '1', unitPrice: '33.333' }));
     expect(savedLines(lines).map(l => l.amount)).toEqual(['33.33', '33.33', '33.33']);
     expect(totalOf(lines)).toBe(99.99);
+  });
+});
+
+describe('amountText', () => {
+  it('viser intet beløb, når et antal eller en pris ikke kan læses', () => {
+    for (const text of ['5 1/2', '5½', '1:30', 'abc']) {
+      expect(amountText([line(), line({ id: 'b', quantity: text })])).toBe('—');
+      expect(amountText([line(), line({ id: 'b', unitPrice: text })])).toBe('—');
+    }
+  });
+
+  it('regner tomme felter, nul og negative tal som før', () => {
+    expect(amountText([line({ quantity: '' })])).toBe('0,00 kr.');
+    expect(amountText([line({ unitPrice: '0' })])).toBe('0,00 kr.');
+    expect(amountText([line(), line({ id: 'b', quantity: '-0,5' })])).toBe('750,00 kr.');
   });
 });
 
@@ -164,6 +180,11 @@ describe('savedLines', () => {
   it('sender beløb, antal, pris og registrering', () => {
     const out = savedLines([line({ timeEntryId: 'e9', quantity: '3', unitPrice: '650' })]);
     expect(out[0]).toMatchObject({ quantity: '3', unitPrice: '650', amount: '1950.00', timeEntryId: 'e9' });
+  });
+
+  it('sender det tal, beløbet er regnet af, når der står tekst efter tallet', () => {
+    const out = savedLines([line({ quantity: '5 stk.', unitPrice: '1.234,50 kr.' })]);
+    expect(out[0]).toMatchObject({ quantity: '5', unitPrice: '1234.5', amount: '6172.50' });
   });
 
   it('taber det tomme ubrugte felt, så det ikke bliver en tom linje på fakturaen', () => {

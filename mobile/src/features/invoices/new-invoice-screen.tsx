@@ -8,11 +8,11 @@ import { Button, Card, Screen, SectionHeader, Select, Text } from '~/components/
 import { useCapabilities } from '~/features/capabilities/use-capabilities';
 import { requiresConnection } from '~/features/entries/use-entries';
 import { errorMessage, trpc } from '~/lib/api';
-import { formatDateLong, formatMoney, toISODate } from '~/lib/format';
+import { formatDateLong, toISODate } from '~/lib/format';
 import { translate } from '~/lib/i18n';
 import { showMessage } from '~/lib/notify';
 import { DraftLineRow } from './draft-line-row';
-import { findProblems, movedLines, newLine, removeLine, totalOf, updateLine } from './invoice-lines-logic';
+import { amountText, findProblems, movedLines, newLine, removeLine, updateLine } from './invoice-lines-logic';
 import { createPlan, planKey, retryAfterFailure } from './new-invoice-logic';
 
 /** Hvad der mangler, før der kan trykkes — serverens zod ville sige det samme. */
@@ -20,6 +20,8 @@ const BLOCKER_TX: Record<Blocker, TxKeyPath> = {
   no_client: 'invoices.new.block_client',
   no_lines: 'invoices.new.block_lines',
   line_problem: 'invoices.lines_problem',
+  unreadable_number: 'invoices.lines_unreadable',
+  missing_number: 'invoices.lines_missing_number',
   bad_total: 'invoices.new.block_amount',
 };
 
@@ -85,7 +87,7 @@ function NewInvoiceForm() {
       />
       <View className="mt-4 flex-row items-center justify-between border-t border-border pt-3">
         <Text className="text-sm font-medium text-muted-foreground" tx="invoices.net" />
-        <Text className="text-lg font-semibold text-foreground">{formatMoney(totalOf(lines), { decimals: 2 })}</Text>
+        <Text className="text-lg font-semibold text-foreground">{amountText(lines)}</Text>
       </View>
       <CreateFooter
         plan={plan}

@@ -44,6 +44,7 @@ pub fn start_last(b: &dyn Backend) -> Result<String> {
 /// "Bekræft" på et forslag.
 pub fn confirm(b: &dyn Backend, id: &str) -> Result<String> {
     let e = b.confirm_suggestion(id, None)?;
+    crate::screens::hjem::radar::forget();
     Ok(tf("handling.confirmed", &[("minutes", &e.minutes.to_string())]))
 }
 
@@ -78,6 +79,7 @@ pub fn register_on(
     let entry = m.entry(customer_id, project_id);
     match b.create_entry(entry.clone()) {
         Ok(_) => {
+            crate::screens::hjem::radar::forget();
             k.meeting_registered(&m, &entry);
             let name = b
                 .customers(true)

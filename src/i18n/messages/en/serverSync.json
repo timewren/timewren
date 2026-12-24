@@ -474,6 +474,7 @@
     },
     "errors": {
       "tooManyRequests": "{name} has received too many requests in a short time. Wait a few minutes, and try again.",
+      "unavailable": "{name} is not responding right now. Try again in a little while.",
       "unknown": "{name} answered with an error ({status}) without explaining it."
     }
   },

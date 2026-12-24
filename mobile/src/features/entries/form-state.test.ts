@@ -17,6 +17,9 @@ const base: EntryFormState = {
   tagIds: [],
 };
 
+const noRange = { startTime: null, endTime: null };
+const hadRange = { startTime: new Date('2026-09-05T07:00:00.000Z'), endTime: new Date('2026-09-05T08:00:00.000Z') };
+
 describe('form-state', () => {
   it('normalizeClock indsætter kolon', () => {
     expect(normalizeClock('0900')).toBe('09:00');
@@ -82,10 +85,49 @@ describe('form-state', () => {
     const r = buildPayload(base, { klippekort: true });
     if (!r.ok)
       throw new Error('forventede ok');
-    expect(toUpdateData(r.payload, base, true).prepaidPackageId).toBeNull();
-    expect(toUpdateData(r.payload, { ...base, prepaidPackageId: 'pp1' }, true).prepaidPackageId).toBe('pp1');
-    expect(toUpdateData(r.payload, { ...base, prepaidPackageId: 'pp1' }, false).prepaidPackageId).toBeUndefined();
-    expect(toUpdateData(r.payload, base, true)).not.toHaveProperty('prepaidHoursOverride');
+    expect(toUpdateData(r.payload, base, { klippekort: true, original: noRange }).prepaidPackageId).toBeNull();
+    expect(toUpdateData(r.payload, { ...base, prepaidPackageId: 'pp1' }, { klippekort: true, original: noRange }).prepaidPackageId).toBe('pp1');
+    expect(toUpdateData(r.payload, { ...base, prepaidPackageId: 'pp1' }, { klippekort: false, original: noRange }).prepaidPackageId).toBeUndefined();
+    expect(toUpdateData(r.payload, base, { klippekort: true, original: noRange })).not.toHaveProperty('prepaidHoursOverride');
+  });
+
+  it('toUpdateData: en slettet note sendes som tom, for undefined lader den gamle stå', () => {
+    const r = buildPayload(base, { klippekort: false });
+    if (!r.ok)
+      throw new Error('forventede ok');
+    expect(toUpdateData(r.payload, base, { klippekort: false, original: noRange }).notes).toBe('');
+  });
+
+  it('toUpdateData: skift fra tidsrum til varighed fjerner det gamle tidsrum', () => {
+    // Ellers beholder posten 9-10 sammen med de nye 3 timer, og næste
+    // redigering gemmer det gamle tidsrums timer.
+    const state: EntryFormState = { ...base, hoursText: '3', startText: '09:00', endText: '10:00' };
+    const r = buildPayload(state, { klippekort: false });
+    if (!r.ok)
+      throw new Error('forventede ok');
+    expect(toUpdateData(r.payload, state, { klippekort: false, original: hadRange })).toMatchObject({ hours: 3, startTime: null, endTime: null });
+  });
+
+  it('toUpdateData: tidsrummet fjernes også, når starttiden er slettet før skiftet til varighed', () => {
+    const state: EntryFormState = { ...base, hoursText: '3', startText: '', endText: '10:00' };
+    const r = buildPayload(state, { klippekort: false });
+    if (!r.ok)
+      throw new Error('forventede ok');
+    expect(toUpdateData(r.payload, state, { klippekort: false, original: hadRange })).toMatchObject({ hours: 3, startTime: null, endTime: null });
+  });
+
+  it('toUpdateData: et tidsrum bevares, og en post uden fuldt tidsrum røres ikke', () => {
+    const range: EntryFormState = { ...base, timeMode: 'range', startText: '09:00', endText: '10:00' };
+    const r = buildPayload(range, { klippekort: false });
+    if (!r.ok)
+      throw new Error('forventede ok');
+    expect(toUpdateData(r.payload, range, { klippekort: false, original: hadRange }).startTime).toBe(r.payload.startTime);
+
+    const onlyStart: EntryFormState = { ...base, startText: '09:00' };
+    const r2 = buildPayload(onlyStart, { klippekort: false });
+    if (!r2.ok)
+      throw new Error('forventede ok');
+    expect(toUpdateData(r2.payload, onlyStart, { klippekort: false, original: { ...hadRange, endTime: null } }).startTime).toBeUndefined();
   });
 });
 

@@ -22,7 +22,7 @@
  */
 import type { DraftLine, SavedLine } from './invoice-lines-logic';
 import { isNetworkFailure } from '~/lib/api/error-reporting';
-import { findProblems, payloadKey, savedLines, totalOf } from './invoice-lines-logic';
+import { findProblems, hasMissingNumber, hasUnreadableNumber, payloadKey, savedLines, totalOf } from './invoice-lines-logic';
 
 export type CreateInput = {
   clientId: string;
@@ -31,7 +31,7 @@ export type CreateInput = {
   status: 'draft';
 };
 
-export type Blocker = 'no_client' | 'no_lines' | 'line_problem' | 'bad_total';
+export type Blocker = 'no_client' | 'no_lines' | 'line_problem' | 'unreadable_number' | 'missing_number' | 'bad_total';
 
 export type Plan
   = | { ok: true; create: CreateInput; lines: SavedLine[] }
@@ -49,6 +49,10 @@ export function createPlan(clientId: string | undefined, issueDate: string, line
     return { ok: false, blocker: 'no_lines' };
   if (findProblems(lines).length > 0)
     return { ok: false, blocker: 'line_problem' };
+  if (hasUnreadableNumber(lines))
+    return { ok: false, blocker: 'unreadable_number' };
+  if (hasMissingNumber(lines))
+    return { ok: false, blocker: 'missing_number' };
 
   const total = totalOf(lines);
   if (!(total > 0) || total > MAX_AMOUNT)

@@ -46,6 +46,10 @@ fn probe_skaermbilleder() {
         app::bind_keys(cx);
     });
     let backend = testing::mock();
+    // Som i appens demo (`startup`): TT_DEMO=afviste-vis viser listen.
+    if std::env::var("TT_DEMO").is_ok_and(|d| d.contains("afviste")) {
+        backend.set_rejected(crate::backend::MockRejected::demo(testing::today()));
+    }
     let (handle, view) = cx.update(|cx| {
         gpui_kit::open_window(
             WindowOptions {

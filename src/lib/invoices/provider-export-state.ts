@@ -24,6 +24,26 @@ export function providerInvoiceLogFilter(
 }
 
 /**
+ * Keeps the due date the accounting system has in the export's mark, instead of
+ * the one we sent: e-conomic works it out from the customer's payment terms. A
+ * later sync uses it when the invoice is answered without a date.
+ */
+export async function saveExportedDueDate(
+  database: Pick<typeof db, "update">,
+  provider: InvoiceProvider | "economic",
+  link: { invoiceId: string; externalId: string | number },
+  dueDate: string | undefined,
+): Promise<void> {
+  if (!dueDate) return;
+  await database
+    .update(integrationSyncLogs)
+    .set({
+      metadata: sql`${integrationSyncLogs.metadata} || jsonb_build_object('dueDate', ${dueDate}::text)`,
+    })
+    .where(providerInvoiceLogFilter(provider, "link_invoice_draft", link));
+}
+
+/**
  * Invoice export logs are stamped with the invoice's organization (or, for a
  * solo user, null + the owner), so lookups can use the organization index.
  * Logs written before that were stamped with the exporting user's first
@@ -129,10 +149,15 @@ export async function findUncertainProviderEmail(
  * HTTP answers where Billy/Dinero definitely did not send the mail: the
  * request was rejected before anything went out. Anything else (timeouts,
  * network errors, 5xx) may have been sent and is recorded as uncertain.
+ * UNAVAILABLE is a 403 from in front of the provider's API, which the request
+ * never reached (base.ts).
  */
 const DEFINITE_SEND_FAILURES = [400, 401, 403, 404, 409, 422, 429];
 
 export function isDefiniteSendFailure(error: unknown) {
+  if (error instanceof Error && "code" in error) {
+    if (error.code === "UNAVAILABLE") return true;
+  }
   const statusCode =
     error && typeof error === "object" && "statusCode" in error
       ? error.statusCode

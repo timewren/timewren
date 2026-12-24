@@ -39,6 +39,7 @@ actions!(
         StopTimer,
         LukDagen,
         SkiftMenu,
+        HurtigRegistrering,
     ]
 );
 
@@ -275,6 +276,7 @@ fn fallback_actions(cx: &mut App) {
     );
     on::<AabnPalet>(cx, |a, w, cx| a.open_palette(w, cx));
     on::<LukDagen>(cx, |a, w, cx| a.close_day(w, cx));
+    on::<HurtigRegistrering>(cx, |a, w, cx| a.quick_entry(w, cx));
     on::<SkiftMenu>(cx, |a, w, cx| a.toggle_nav(w, cx));
     on::<StartPauseTimer>(cx, |a, _, cx| timer::toggle(&a.ctx, cx));
     on::<StopTimer>(cx, |a, _, cx| timer::stop(&a.ctx, cx));
@@ -441,6 +443,19 @@ impl AppView {
                 s.focus_handle().focus(window, cx);
                 s.open_close_day(cx);
             });
+        }
+    }
+
+    /// Global genvej "Hurtig registrering": Hjem med markøren i timefeltet.
+    pub fn quick_entry(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.navigate(Screen::Hjem, window, cx);
+        if let Some(v) = self
+            .views
+            .get(&Screen::Hjem)
+            .cloned()
+            .and_then(|v| v.downcast::<screens::hjem::HjemScreen>().ok())
+        {
+            v.update(cx, |s, cx| s.focus_quick(window, cx));
         }
     }
 
@@ -619,6 +634,8 @@ impl AppView {
                 .spawn(async move { crate::idle::resolve(&*backend, &prompt, choice) })
                 .await;
             cx.update(|cx| {
+                // Fradraget gemmer posten på dagen, timeren startede.
+                crate::screens::hjem::radar::forget();
                 match res {
                     Ok(out) if choice != IdleChoice::Keep => ctx.notify_user(out.message(), cx),
                     Ok(_) => {}
@@ -1055,6 +1072,7 @@ impl Render for AppView {
                 this.navigate(Screen::Aktivitet, w, cx)
             }))
             .on_action(cx.listener(|this, _: &LukDagen, w, cx| this.close_day(w, cx)))
+            .on_action(cx.listener(|this, _: &HurtigRegistrering, w, cx| this.quick_entry(w, cx)))
             .on_action(
                 cx.listener(|this, _: &GaTilKunder, w, cx| this.navigate(Screen::Kunder, w, cx)),
             )

@@ -31,6 +31,7 @@ use serde_json::{Value, json};
 use uuid::Uuid;
 
 use crate::error::{DataError, Result};
+use crate::links::own_server_link;
 use crate::events::{Entity, Event, Events, LogoutReason};
 use crate::local::Clock;
 use crate::model::*;
@@ -262,6 +263,11 @@ impl CloudRepo {
             Ok(i.cache.pending_count())
         })
         .await
+    }
+
+    /// `candidate`, hvis det er et https-link til denne server.
+    pub(crate) fn own_server_link(&self, candidate: Option<&str>) -> Option<String> {
+        own_server_link(&self.inner.cfg.base_url, candidate)
     }
 
     /// `extension.import.run` (se `import.rs`).
@@ -590,6 +596,7 @@ impl CloudInner {
                     &cache::Rejection {
                         code: Some(dead_letter::OTHER_USER),
                         message: "Gemt offline, mens en anden bruger var logget ind. Ikke sendt.",
+                        upgrade_url: None,
                         status: None,
                         at: now,
                         client_name: client.as_deref(),
@@ -650,6 +657,8 @@ impl CloudInner {
                     user_id: r.user_id,
                     error_code: r.error_code,
                     error_message: r.error_message,
+                    // Serveren kan være skiftet, siden linket blev gemt.
+                    upgrade_url: own_server_link(&self.cfg.base_url, r.upgrade_url.as_deref()),
                     status: r.status,
                     rejected_at: r.rejected_at,
                     attempts: r.attempts,
@@ -942,6 +951,10 @@ impl CloudInner {
                         result = Err(e);
                     } else {
                         let (code, message, status) = dead_letter::error_parts(&e);
+                        let upgrade_url = match &e {
+                            DataError::Rejected { upgrade_url, .. } => upgrade_url.as_deref(),
+                            _ => None,
+                        };
                         let (client, project) = self.names_for(&q.op);
                         self.cache.dead_letter(
                             seq,
@@ -950,6 +963,7 @@ impl CloudInner {
                             &cache::Rejection {
                                 code: code.as_deref(),
                                 message: &message,
+                                upgrade_url,
                                 status,
                                 at: self.now(),
                                 client_name: client.as_deref(),
@@ -1186,7 +1200,9 @@ impl CloudInner {
         }
         let mut t: TimerState = decode(v)?;
         // Svaret har ikke klippekort-valget: behold det fra samme session.
-        if t.session_id.is_some() && t.session_id == cur.session_id {
+        // Et valgt kort hører til timerens kunde: skifter kunden, nulstilles
+        // valget til automatisk, ellers afvises stoppet.
+        if t.session_id.is_some() && t.session_id == cur.session_id && t.client_id == cur.client_id {
             t.prepaid_choice = t.prepaid_choice.or(cur.prepaid_choice.clone());
         }
         let _ =self.cache.put("timer", Entity::Timer, &serde_json::to_value(&t)?, self.now(), generation);
@@ -1259,7 +1275,22 @@ impl CloudInner {
         if let Some(s) = &cur.session_id {
             body["sessionId"] = json!(s);
         }
-        self.write_timer(body, &cur)
+        let mut t = self.write_timer(body, &cur)?;
+        // Et valgt kort hører til den kunde, det blev valgt for: ved kundeskift
+        // sættes valget tilbage til automatisk på serveren, ellers afviser
+        // stoppet kortet. Fejl her må ikke fortryde selve målskiftet.
+        if cur.prepaid_choice.is_some()
+            && cur.client_id != t.client_id
+            && let Some(cid) = t.effective_client_id()
+        {
+            let reset: Result<Value> =
+                self.mutate("extension.setPrepaidChoice", json!({ "clientId": cid, "choice": { "mode": "auto" } }));
+            if reset.is_ok() {
+                self.cache.invalidate(&[Entity::Timer]);
+                t.prepaid_choice = None;
+            }
+        }
+        Ok(t)
     }
 
     fn timer_resume(&self) -> Result<TimerState> {
@@ -1331,11 +1362,42 @@ impl CloudInner {
                     self.rules.pick_auto_deduct_package(&pkgs, cid, date).map(|p| p.id.clone())
                 }),
             };
-            let description = input
-                .description
-                .filter(|d| !d.trim().is_empty())
-                .or_else(|| Some(session.description.clone()).filter(|d| !d.trim().is_empty()))
-                .unwrap_or_else(|| "Uden beskrivelse".into());
+            // Uden tekst: projektets navn, ellers kundens, ellers
+            // "Tidsregistrering" (web's TimerWidget). Navnene kommer fra
+            // timeren, men kun når sessionen stadig peger på samme mål.
+            let project_name = cur
+                .project
+                .as_ref()
+                .filter(|p| session.project_id.as_deref() == Some(p.id.as_str()))
+                .map(|p| p.name.as_str());
+            let typed_or_timer = [input.description.as_deref(), Some(session.description.as_str())]
+                .into_iter()
+                .flatten()
+                .any(|d| !d.trim().is_empty());
+            // Kundens navn slås kun op (i cachen), når det faktisk skal bruges.
+            let client_name = cur
+                .client
+                .as_ref()
+                .filter(|c| client_id.as_deref() == Some(c.id.as_str()))
+                .map(|c| c.name.clone())
+                .or_else(|| {
+                    if typed_or_timer || project_name.is_some() {
+                        return None;
+                    }
+                    let cid = client_id.as_deref()?;
+                    let clients: Vec<Client> = self
+                        .cached("clients:true", Entity::Clients, || {
+                            self.call(Kind::Query, "extension.clients.list", json!({ "includeArchived": true }), &[], REQUEST_TIMEOUT)
+                        })
+                        .ok()?;
+                    clients.into_iter().find(|c| c.id == cid).map(|c| c.name)
+                });
+            let description = tt_core::beskrivelse::entry_description(
+                input.description.as_deref(),
+                Some(&session.description),
+                project_name,
+                client_name.as_deref(),
+            );
             let new = NewTimeEntry {
                 project_id: session.project_id.clone(),
                 client_id,

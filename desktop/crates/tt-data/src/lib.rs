@@ -17,6 +17,7 @@ pub mod core_rules;
 pub mod error;
 pub mod events;
 pub mod import;
+pub mod links;
 pub mod local;
 #[cfg(feature = "mock")]
 pub mod mock;

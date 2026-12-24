@@ -1,9 +1,9 @@
 import type { StatTone } from '~/components/ui/stat-tile';
 import type { TxKeyPath } from '~/lib/i18n';
 import { addDays, format, parseISO, startOfWeek } from 'date-fns';
-import { formatDateLong, formatDateShort } from '~/lib/format';
+import { formatDateLong, formatDateShort, formatNumber } from '~/lib/format';
 import { translate } from '~/lib/i18n';
-import { formatWords, intlLocale } from '~/lib/locale';
+import { formatWords } from '~/lib/locale';
 
 export type AbsenceStatus = 'pending' | 'approved' | 'rejected' | 'cancelled';
 
@@ -79,7 +79,7 @@ export function allowsOpenPeriod(category: string | null | undefined): boolean {
 export function formatDays(days: number | string | null | undefined): string {
   const n = typeof days === 'string' ? Number.parseFloat(days) : (days ?? 0);
   const safe = Number.isFinite(n) ? n : 0;
-  const text = safe.toLocaleString(intlLocale(), { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+  const text = formatNumber(safe, { minimumFractionDigits: 0, maximumFractionDigits: 2 });
   return `${text} ${safe === 1 ? formatWords().day : formatWords().days}`;
 }
 

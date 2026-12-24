@@ -3,7 +3,7 @@ import { onlineManager } from '@tanstack/react-query';
 import { TRPCClientError } from '@trpc/client';
 import { create } from 'zustand';
 import { forgetQuickStart } from '~/features/home/quick-start';
-import { releasePushForSignOut } from '~/features/notifications/push-registration';
+import { forgetPushSession, releasePushForSignOut } from '~/features/notifications/push-registration';
 import { offlineQueue } from '~/features/offline/queue-store';
 import { getApiUrl } from '~/features/server/server-config';
 import { setPendingStop } from '~/features/timer/timer-recovery';
@@ -13,6 +13,7 @@ import { cookieProof } from '~/lib/api/offline-read-storage';
 import { queryClient } from '~/lib/api/provider';
 import { trpcClient } from '~/lib/api/trpc';
 import { authClient, getSessionCookie } from '~/lib/auth/client';
+import { clearExpectedAuthLink } from '~/lib/auth/expected-link';
 import { createSelectors } from '~/lib/utils';
 
 type AuthStatus = 'idle' | 'signOut' | 'signIn';
@@ -50,6 +51,7 @@ function rydBrugerBundetState() {
   // overleve, ellers starter næste konto på enheden en fremmed kundes
   // arbejde med ét tryk.
   forgetQuickStart();
+  forgetPushSession();
   clearReadContext();
 }
 
@@ -110,8 +112,10 @@ const _useAuthStore = create<AuthState>((set, get) => ({
       rydBrugerBundetState();
     else if (changed)
       clearReadContext();
-    if (userId)
+    if (userId) {
+      clearExpectedAuthLink();
       offlineQueue().adoptOwner(userId);
+    }
     set(state => ({
       session,
       status: session ? 'signIn' : 'signOut',
@@ -309,6 +313,9 @@ export async function changeActiveOrganization(change: () => Promise<void>) {
   _useAuthStore.setState({ checking: true });
   forgetQuickStart();
   clearReadContext();
+  // Køen må ikke sendes, mens serverens aktive org er på vej til at skifte.
+  // `useOfflineSync` melder org'en igen, når navigationen er bygget op på ny.
+  offlineQueue().setActiveOrgId(undefined);
   try {
     await change();
   }

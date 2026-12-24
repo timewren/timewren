@@ -4,6 +4,7 @@
   "palette.cmd.discard": "Kassera timern …",
   "palette.cmd.confirm_day": "Bekräfta alla dagens förslag",
   "palette.cmd.show": "Visa {brand}",
+  "palette.cmd.quick_entry": "Snabbregistrering",
   "palette.cmd.go": "Gå till {screen}",
   "palette.cmd.go_keywords": "vy sida {key}",
   "palette.cmd.start_on": "Starta timer: {customer}",

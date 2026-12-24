@@ -75,6 +75,8 @@ pub enum DraftGrouping {
 
 /// Deler kladdens projektlinjer op i én linje pr. post. Prisen følger den
 /// projektlinje, posten lå i (datalaget har allerede brugt timepris-hierarkiet).
+/// Har linjen kun én post, følger tid og beløb også linjen: den er afrundet
+/// efter kundens regel, mens posten har den rå tid.
 pub fn per_entry_lines(
     draft: &[InvoiceLine],
     entries: &[Entry],
@@ -82,6 +84,7 @@ pub fn per_entry_lines(
 ) -> Vec<InvoiceLine> {
     let mut out: Vec<(NaiveDate, InvoiceLine)> = vec![];
     for line in draft {
+        let single = line.entry_ids.len() == 1;
         for id in &line.entry_ids {
             let Some(e) = entries.iter().find(|e| &e.id == id) else {
                 continue;
@@ -101,10 +104,10 @@ pub fn per_entry_lines(
                 e.date,
                 InvoiceLine {
                     description: format!("{}, {what}", format::date_short(e.date)),
-                    minutes: e.minutes,
+                    minutes: if single { line.minutes } else { e.minutes },
                     rate: line.rate,
                     entry_ids: vec![e.id.clone()],
-                    stored: None,
+                    stored: line.stored.clone().filter(|_| single),
                 },
             ));
         }
@@ -866,6 +869,7 @@ impl FakturaerScreen {
             cx,
             move |b| b.delete_invoice_draft(&id),
             |this, res, cx| {
+                super::hjem::radar::forget();
                 this.busy = false;
                 this.confirm_delete = false;
                 match res {
@@ -1019,16 +1023,16 @@ impl FakturaerScreen {
                     b.update_invoice_details(&id, d)?;
                 }
                 let inv = b.update_invoice_lines(&id, lines)?;
-                let preview = match confirm {
-                    Some(_) => Some(b.invoice_send_preview(&inv.id)?),
-                    None => None,
-                };
-                Ok((inv, preview))
+                // Linjerne er gemt, også hvis bekræftelsen ikke kan hentes.
+                Ok(confirm.map(|_| b.invoice_send_preview(&inv.id)))
             },
             move |this, res, cx| {
+                // En fjernet linje giver sin tid fri igen. Også ved fejl: linjerne
+                // kan være gemt, før fakturaen ikke kunne hentes igen.
+                super::hjem::radar::forget();
                 this.busy = false;
                 match (res, confirm) {
-                    (Ok((_, Some(preview))), Some(kind)) => {
+                    (Ok(Some(Ok(preview))), Some(kind)) => {
                         // En mail kræver en modtager; uden mail er "Udsted" nok.
                         let kind = if preview.sends_mail {
                             kind
@@ -1044,10 +1048,12 @@ impl FakturaerScreen {
                         });
                         this.refocus = Some(Refocus::Cancel);
                     }
+                    (Ok(Some(Err(e))), _) | (Err(e), _) => {
+                        this.notice = Some((e.to_string().into(), true))
+                    }
                     (Ok(_), _) => {
                         this.notice = Some((t("fakturaer.notice.lines_saved").into(), false));
                     }
-                    (Err(e), _) => this.notice = Some((e.to_string().into(), true)),
                 }
                 cx.notify();
             },
@@ -1307,6 +1313,8 @@ impl FakturaerScreen {
                 }
             },
             |this, res, cx| {
+                // Også ved fejl: kladden kan være oprettet, før linjerne fejlede.
+                super::hjem::radar::forget();
                 this.busy = false;
                 match res {
                     Ok(inv) => {
@@ -2470,7 +2478,7 @@ mod tests {
         Filter, InvoiceStatus, hours_input, in_period, kroner_input, parse_kroner, parse_paid_date,
         parse_quantity, per_entry_lines,
     };
-    use crate::backend::{BackendError, Entry, Invoice, InvoiceLine, Mode, can_remind};
+    use crate::backend::{BackendError, Entry, Invoice, InvoiceLine, Mode, StoredLine, can_remind};
     use chrono::NaiveDate;
 
     #[test]
@@ -2626,6 +2634,23 @@ mod tests {
         let sum: u32 = lines.iter().map(|l| l.minutes).sum();
         assert_eq!(sum, 180, "ingen tid tabt");
         assert_eq!(in_period(&entries, d(21), d(22)).len(), 2);
+    }
+
+    /// Kundens afrunding ligger på kladdens linje, ikke på posten.
+    #[test]
+    fn en_linje_pr_post_beholder_den_afrundede_tid() {
+        let entries = [entry("e1", 22, None, "Møde", 66)];
+        let stored = StoredLine { minutes: 75, rate: 80_000, hours: "1.25".parse().unwrap(), amount: 100_000 };
+        let draft = [InvoiceLine {
+            description: "Møde".into(),
+            minutes: 75,
+            rate: 80_000,
+            entry_ids: vec!["e1".into()],
+            stored: Some(stored.clone()),
+        }];
+        let lines = per_entry_lines(&draft, &entries, &HashMap::new());
+        assert_eq!((lines[0].minutes, lines[0].amount()), (75, 100_000));
+        assert_eq!(lines[0].stored, Some(stored));
     }
 
     #[test]
@@ -2789,6 +2814,77 @@ mod probe_tests {
         // Kladder: ingen endnu → tom tilstand.
         p.click(cx, "faktura-filter-1");
         p.assert_label(cx, "Ingen fakturaer her");
+    }
+
+    /// Hjem viser den frigivne tid, så snart en linje er fjernet og gemt, og
+    /// ikke først når den gemte radar udløber. Posten er fra en tidligere dag,
+    /// for dagens poster ændrer selv aftrykket.
+    #[gpui_kit::test]
+    fn fjernet_linje_er_straks_ufaktureret_paa_hjem(cx: &mut TestAppContext) {
+        use crate::screens::hjem::{HjemScreen, radar};
+
+        radar::use_cache_in_test();
+        let mock = testing::mock();
+        let (customer, old) = mock
+            .customers(false)
+            .unwrap()
+            .into_iter()
+            .find_map(|c| {
+                let mut e = mock.uninvoiced_entries(&c.id).unwrap();
+                e.retain(|e| e.date < testing::today());
+                e.pop().map(|e| (c, e))
+            })
+            .expect("en ufaktureret post fra en tidligere dag");
+        let draft = mock
+            .create_invoice_draft(&customer.id, std::slice::from_ref(&old.id))
+            .unwrap();
+        let p = open(cx, mock, Screen::Hjem);
+        let hjem = p.screen::<HjemScreen>(cx, Screen::Hjem);
+        let shown = |cx: &mut TestAppContext| {
+            hjem.read_with(cx, |h, _| h.shown_radar().expect("hjem er hentet").minutes)
+        };
+        let before = shown(cx);
+
+        testing::navigate(cx, p.handle, &p.app, Screen::Fakturaer);
+        let screen = p.screen::<FakturaerScreen>(cx, Screen::Fakturaer);
+        cx.update_window(p.handle, |_, window, cx| {
+            screen.update(cx, |s, cx| s.open(draft.id.clone(), window, cx))
+        })
+        .unwrap();
+        p.settle(cx);
+        p.click(cx, ("linje-fjern", 0usize));
+        assert_eq!(shown(cx), before, "intet er frigivet, før linjerne er gemt");
+        p.click(cx, "faktura-gem");
+
+        assert_eq!(shown(cx), before + old.minutes);
+
+        // Samme, når linjerne er gemt, men svaret er en fejl (fakturaen kunne
+        // ikke hentes igen). I samme test, for cachen er fælles.
+        let refresh = |cx: &mut TestAppContext| {
+            let ctx = p.app.read_with(cx, |a, _| a.ctx.clone());
+            cx.update(|cx| ctx.changed(cx));
+            p.settle(cx);
+        };
+        let draft = p
+            .mock
+            .create_invoice_draft(&customer.id, std::slice::from_ref(&old.id))
+            .unwrap();
+        radar::forget();
+        refresh(cx);
+        assert_eq!(shown(cx), before, "posten er på en kladde igen");
+        cx.update_window(p.handle, |_, window, cx| {
+            screen.update(cx, |s, cx| s.open(draft.id.clone(), window, cx))
+        })
+        .unwrap();
+        p.settle(cx);
+        p.click(cx, ("linje-fjern", 0usize));
+        p.mock.update_invoice_lines(&draft.id, vec![]).unwrap();
+        p.mock.set_failure(Some(BackendError::Offline));
+        p.click(cx, "faktura-gem");
+        p.mock.set_failure(None);
+        refresh(cx);
+
+        assert_eq!(shown(cx), before + old.minutes, "gemt, men svaret fejlede");
     }
 
     #[gpui_kit::test]

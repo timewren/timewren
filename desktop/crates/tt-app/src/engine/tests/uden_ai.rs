@@ -182,6 +182,44 @@ fn builtin_ai_without_a_model_is_explained_in_settings() {
     the_rule_still_suggests(&e);
 }
 
+/// Builtin uden hentet model på en Mac, hvor Apple Intelligence ikke er klar
+/// (slået fra eller ved at blive gjort klar): kæden er kun Apples model, og
+/// hvert spørgsmål fejler. Brugeren skal stadig se "hent en model", ikke
+/// Apples fejl, og fejlen må ikke hænge ved, når Apple bliver klar (#107).
+/// Apples model er her en udbyder, der altid fejler.
+#[test]
+fn a_missing_builtin_model_is_shown_before_apples_failure() {
+    if tai::apple_fm::availability_cached().is_available() {
+        // Apple svarer på denne Mac; advarslen skjules med vilje.
+        return;
+    }
+    let dir = tempfile::tempdir().unwrap();
+    mixed_day(dir.path());
+    let e = engine(dir.path());
+    e.set_ai_chain(Some(Arc::new(tai::ProviderChain::new(vec![
+        FakeProvider::failing(),
+    ]))));
+    *lock(&e.ai_apple_covered) = Some(super::ai::NO_MODEL_MESSAGE.to_string());
+    the_rule_still_suggests(&e);
+    assert_eq!(
+        e.ai_problem().as_deref(),
+        Some(super::ai::NO_MODEL_MESSAGE),
+        "advarslen om den manglende model skal vises først"
+    );
+    assert_eq!(*lock(&e.ai_failure), None, "Apples fejl gemmes ikke");
+    assert!(
+        e.warnings()
+            .iter()
+            .any(|w| w == super::ai::NO_MODEL_MESSAGE)
+    );
+
+    // Uden den dækkede advarsel (en anden kæde) vises fejlen som før.
+    *lock(&e.ai_apple_covered) = None;
+    the_rule_still_suggests(&e);
+    let problem = e.ai_problem().expect("fejlen skal vises");
+    assert_ne!(problem, super::ai::NO_MODEL_MESSAGE);
+}
+
 /// En modelfil, der er gået i stykker efter hentningen (forkert indhold,
 /// rigtig størrelse): llama.cpp må ikke tage appen med sig i faldet.
 #[cfg(feature = "local-llm")]

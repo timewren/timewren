@@ -17,13 +17,16 @@ jest.mock('~/lib/storage', () => ({
 
 const mockClearQueue = jest.fn();
 const mockAdoptOwner = jest.fn();
-jest.mock('~/features/offline/queue-store', () => ({ offlineQueue: () => ({ clearAll: mockClearQueue, adoptOwner: mockAdoptOwner }) }));
+const mockSetActiveOrgId = jest.fn();
+jest.mock('~/features/offline/queue-store', () => ({ offlineQueue: () => ({ clearAll: mockClearQueue, adoptOwner: mockAdoptOwner, setActiveOrgId: mockSetActiveOrgId }) }));
 const mockSetPendingStop = jest.fn();
 jest.mock('~/features/timer/timer-recovery', () => ({ setPendingStop: (...a: unknown[]) => mockSetPendingStop(...a) }));
 const mockResetTimer = jest.fn();
 jest.mock('~/features/timer/timer-store', () => ({ timerActions: () => ({ reset: (...a: unknown[]) => mockResetTimer(...a) }) }));
 const mockOrder: string[] = [];
+const mockForgetPushSession = jest.fn();
 jest.mock('~/features/notifications/push-registration', () => ({
+  forgetPushSession: () => mockForgetPushSession(),
   releasePushForSignOut: jest.fn(async () => {
     mockOrder.push('push');
   }),
@@ -39,6 +42,8 @@ import type { AuthSession } from '~/lib/auth/client';
 import { readQuickStart, rememberQuickStart } from '~/features/home/quick-start';
 // eslint-disable-next-line import/first
 import { authClient } from '~/lib/auth/client';
+// eslint-disable-next-line import/first
+import { expectAuthLink, isAuthLinkExpected } from '~/lib/auth/expected-link';
 // eslint-disable-next-line import/first
 import { __setCookie } from '../../../__mocks__/auth-client';
 // eslint-disable-next-line import/first
@@ -63,6 +68,8 @@ beforeEach(() => {
   __setCookie('');
   mockClearQueue.mockClear();
   mockAdoptOwner.mockClear();
+  mockSetActiveOrgId.mockClear();
+  mockForgetPushSession.mockClear();
   mockSetPendingStop.mockClear();
   mockResetTimer.mockClear();
   mockClearQueries.mockClear();
@@ -141,6 +148,24 @@ it('genopbygger navigationen i stedet for at afvise organisationsskiftet, når c
   cookieSpy.mockRestore();
 });
 
+it('holder køen tilbage, FØR organisationen skifter på serveren', async () => {
+  useAuthStore.setState({ status: 'signIn', session: sessionFor('bruger-1'), checking: false });
+  // Ellers sender en dræning, der kører under skiftet, org A's poster til org B.
+  const change = jest.fn(async () => {
+    expect(mockSetActiveOrgId).toHaveBeenCalledWith(undefined);
+  });
+
+  await changeActiveOrganization(change);
+
+  expect(change).toHaveBeenCalledTimes(1);
+});
+
+it('venter ikke længere på et login-link, når en konto er logget ind', () => {
+  expectAuthLink();
+  setSession(sessionFor('bruger-1'));
+  expect(isAuthLinkExpected()).toBe(false);
+});
+
 describe('signOut', () => {
   it('glemmer den hurtige start, så næste konto ikke starter den forrige kundes arbejde', async () => {
     rememberQuickStart(task);
@@ -177,6 +202,15 @@ describe('session, der forsvinder under os', () => {
     expect(mockSetPendingStop).toHaveBeenCalledWith(null);
     expect(mockResetTimer).toHaveBeenCalled();
     expect(mockClearQueries).toHaveBeenCalled();
+  });
+
+  it('lader næste konto registrere sit eget push-token', () => {
+    setSession(sessionFor('bruger-1'));
+    mockForgetPushSession.mockClear();
+
+    setSession(null);
+
+    expect(mockForgetPushSession).toHaveBeenCalled();
   });
 
   it('beholder den usendte offline-kø — en udløbet session er ikke et valg', async () => {

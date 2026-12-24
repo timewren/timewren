@@ -7,12 +7,15 @@ import { Button, Modal, Text } from '~/components/ui';
 import { BottomSheetView } from '~/components/ui/bottom-sheet';
 import { requiresConnection } from '~/features/entries/use-entries';
 import { errorMessage, isTRPCClientError, trpc } from '~/lib/api';
-import { formatMoney } from '~/lib/format';
+import { localizeDecimalText } from '~/lib/format';
 import { translate } from '~/lib/i18n';
 import { showMessage } from '~/lib/notify';
 import { DraftLineRow } from './draft-line-row';
 import {
+  amountText,
   findProblems,
+  hasMissingNumber,
+  hasUnreadableNumber,
   mayHaveLanded,
   movedLines,
   newLine,
@@ -22,7 +25,6 @@ import {
   sameLines,
   savedLines,
   saveIsLocked,
-  totalOf,
   updateLine,
 } from './invoice-lines-logic';
 
@@ -37,8 +39,8 @@ function toDraft(lines: RouterOutputs['invoices']['getLines']): DraftLine[] {
   return lines.map(l => ({
     id: l.id,
     description: l.description,
-    quantity: l.quantity,
-    unitPrice: l.unitPrice,
+    quantity: localizeDecimalText(l.quantity),
+    unitPrice: localizeDecimalText(l.unitPrice),
     timeEntryId: l.timeEntryId,
   }));
 }
@@ -65,6 +67,8 @@ export function InvoiceLinesEditor({ ref, invoiceId, lines, onSaved }: Props) {
   }
 
   const problems = React.useMemo(() => findProblems(draft), [draft]);
+  const unreadable = hasUnreadableNumber(draft);
+  const missingNumber = hasMissingNumber(draft);
   const dirty = !sameLines(draft, original);
   // Nøglen af det vi sendte sidst, og om serveren kan have gemt det. Et gem der
   // er identisk med et der kan have landet, ville indsætte de nye linjer igen,
@@ -140,20 +144,29 @@ export function InvoiceLinesEditor({ ref, invoiceId, lines, onSaved }: Props) {
         />
         <View className="mt-4 flex-row items-center justify-between border-t border-border pt-3">
           <Text className="text-sm font-medium text-muted-foreground" tx="invoices.net" />
-          <Text className="text-lg font-semibold text-foreground">{formatMoney(totalOf(draft), { decimals: 2 })}</Text>
+          <Text className="text-lg font-semibold text-foreground">{amountText(draft)}</Text>
         </View>
-        {problems.length > 0
-          ? <Text className="mt-2 text-sm text-danger-600" tx="invoices.lines_problem" />
-          : null}
+        <SaveBlockers missingDescription={problems.length > 0} unreadable={unreadable} missingNumber={missingNumber} />
         <Button
           className="mt-4"
           label={translate('invoices.lines_save')}
-          disabled={!dirty || problems.length > 0 || locked}
+          disabled={!dirty || problems.length > 0 || unreadable || missingNumber || locked}
           loading={save.isPending}
           onPress={confirmAndSave}
           testID="line-save"
         />
       </BottomSheetView>
     </Modal>
+  );
+}
+
+/** Hvorfor gem-knappen er låst. */
+function SaveBlockers({ missingDescription, unreadable, missingNumber }: { missingDescription: boolean; unreadable: boolean; missingNumber: boolean }) {
+  return (
+    <>
+      {missingDescription ? <Text className="mt-2 text-sm text-danger-600" tx="invoices.lines_problem" /> : null}
+      {unreadable ? <Text className="mt-2 text-sm text-danger-600" tx="invoices.lines_unreadable" /> : null}
+      {missingNumber ? <Text className="mt-2 text-sm text-danger-600" tx="invoices.lines_missing_number" /> : null}
+    </>
   );
 }

@@ -474,6 +474,7 @@
     },
     "errors": {
       "tooManyRequests": "{name} har fået for mange forespørgsler på kort tid. Vent et par minutter, og prøv igen.",
+      "unavailable": "{name} svarer ikke lige nu. Prøv igen om lidt.",
       "unknown": "{name} svarede med en fejl ({status}) uden at forklare den."
     }
   },

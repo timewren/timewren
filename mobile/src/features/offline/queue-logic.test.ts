@@ -149,6 +149,32 @@ describe('enqueueItem', () => {
     expect((items[0] as { payload: { data: { description?: string } } }).payload.data.description).toBe('b');
   });
 
+  describe('under dræning kan det ventende element være på vej til serveren', () => {
+    const update = (id: string, description: string) => item({ id, type: 'time.update', payload: { id: 'e1', data: { ...createPayload, description } } });
+
+    it('en ny rettelse lægges bagest, så den ikke fjernes sammen med den afsendte', () => {
+      const { items, added } = enqueueItem([update('1', 'a')], update('2', 'b'), { draining: true });
+      expect(added).toBe(true);
+      expect(items.map(i => i.id)).toEqual(['1', '2']);
+    });
+
+    it('en rettelse tilbage til den afsendte værdi er stadig den nyeste', () => {
+      const { items, added } = enqueueItem([update('1', 'a'), update('2', 'b')], update('3', 'a'), { draining: true });
+      expect(added).toBe(true);
+      expect(items.map(i => i.id)).toEqual(['1', '2', '3']);
+    });
+
+    it('to ens tryk giver stadig kun ét element', () => {
+      expect(enqueueItem([update('1', 'a')], update('2', 'a'), { draining: true }).added).toBe(false);
+    });
+  });
+
+  it('erstatter den SENESTE ventende rettelse, når der ligger flere', () => {
+    const update = (id: string, description: string) => item({ id, type: 'time.update', payload: { id: 'e1', data: { ...createPayload, description } } });
+    const { items } = enqueueItem([update('1', 'a'), update('2', 'b')], update('3', 'c'));
+    expect(items.map(i => (i as { payload: { data: { description?: string } } }).payload.data.description)).toEqual(['a', 'c']);
+  });
+
   it('delete fjerner ventende updates på samme post', () => {
     let items: QueueItem[] = [];
     items = enqueueItem(items, item({ id: '1', type: 'time.update', payload: { id: 'e1', data: { ...createPayload, description: 'a' } } })).items;

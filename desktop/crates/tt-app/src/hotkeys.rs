@@ -36,14 +36,17 @@ pub enum HotkeyCmd {
     ShowApp,
     /// Pause eller genoptag den automatiske sporing (indstillingen).
     ToggleTracking,
+    /// Vis vinduet med markøren i hurtig registrering (Hjem).
+    QuickEntry,
 }
 
 impl HotkeyCmd {
-    pub const ALL: [HotkeyCmd; 4] = [
+    pub const ALL: [HotkeyCmd; 5] = [
         HotkeyCmd::ToggleTimer,
         HotkeyCmd::StopTimer,
         HotkeyCmd::ShowApp,
         HotkeyCmd::ToggleTracking,
+        HotkeyCmd::QuickEntry,
     ];
 
     pub fn label(self) -> &'static str {
@@ -52,6 +55,7 @@ impl HotkeyCmd {
             HotkeyCmd::StopTimer => t("palette.cmd.stop"),
             HotkeyCmd::ShowApp => t("palette.cmd.show"),
             HotkeyCmd::ToggleTracking => t("palette.cmd.tracking"),
+            HotkeyCmd::QuickEntry => t("palette.cmd.quick_entry"),
         }
     }
 
@@ -62,6 +66,7 @@ impl HotkeyCmd {
             HotkeyCmd::StopTimer => "timer.stop",
             HotkeyCmd::ShowApp => "app.show",
             HotkeyCmd::ToggleTracking => "tracking.toggle",
+            HotkeyCmd::QuickEntry => "entry.quick",
         }
     }
 
@@ -412,6 +417,14 @@ pub fn run(cmd: HotkeyCmd, ctx: &AppCtx, cx: &mut App) {
         // Vinduet kan være skjult (X eller autostart): vis det, ikke kun appen.
         HotkeyCmd::ShowApp => crate::vindue::show(cx),
         HotkeyCmd::ToggleTracking => toggle_tracking(ctx, cx),
+        HotkeyCmd::QuickEntry => {
+            crate::vindue::show(cx);
+            if let Some(w) = cx.windows().first().copied() {
+                let _ = w.update(cx, |_, window, cx| {
+                    window.dispatch_action(Box::new(crate::app::HurtigRegistrering), cx)
+                });
+            }
+        }
     }
 }
 
@@ -549,14 +562,14 @@ mod tests {
     }
 
     #[test]
-    fn fire_unikke_standarder_uden_altgr_paa_windows() {
+    fn unikke_standarder_uden_altgr_paa_windows() {
         for os in [Os::Mac, Os::Windows] {
             let b = default_bindings(os);
-            assert_eq!(b.len(), 4);
+            assert_eq!(b.len(), HotkeyCmd::ALL.len());
             let mut ids: Vec<u32> = b.iter().map(|b| b.hotkey.id()).collect();
             ids.sort();
             ids.dedup();
-            assert_eq!(ids.len(), 4);
+            assert_eq!(ids.len(), HotkeyCmd::ALL.len());
         }
         for x in default_bindings(Os::Windows) {
             use global_hotkey::hotkey::Modifiers;
@@ -572,6 +585,20 @@ mod tests {
         assert_eq!(default_bindings(Os::Windows)[0].display, "Ctrl+Shift+T");
         assert_eq!(default_bindings(Os::Windows)[3].cmd, HotkeyCmd::ToggleTracking);
         assert_eq!(default_bindings(Os::Windows)[3].keys, "ctrl-shift-space");
+    }
+
+    /// Hurtig registrering er en global genvej på begge OS'er, også for
+    /// brugere, hvis gemte indstillinger er fra før den fandtes.
+    #[test]
+    fn hurtig_registrering_er_global_paa_begge_os() {
+        assert_eq!(default_bindings(Os::Mac)[4].display, "⌃⌥N");
+        assert_eq!(default_bindings(Os::Windows)[4].display, "Ctrl+Shift+F11");
+        let old = [sc("timer.toggle", "ctrl-shift-t"), sc("app.show", "ctrl-shift-f10")];
+        let (b, notes) = from_settings(&old, Os::Windows);
+        let q = b.iter().find(|x| x.cmd == HotkeyCmd::QuickEntry).expect("standarden");
+        assert_eq!(q.keys, "ctrl-shift-f11");
+        assert!(notes.is_empty(), "{notes:?}");
+        assert_eq!(HotkeyCmd::from_action("entry.quick"), Some(HotkeyCmd::QuickEntry));
     }
 
     #[test]

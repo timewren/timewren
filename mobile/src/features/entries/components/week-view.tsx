@@ -6,7 +6,7 @@ import { Alert, Pressable, View } from 'react-native';
 import { twMerge } from 'tailwind-merge';
 import { useUniwind } from 'uniwind';
 import { Button, Card, colors, ListSkeleton, StatTile, Text } from '~/components/ui';
-import { formatHours } from '~/lib/format';
+import { formatHours, formatPercentValue } from '~/lib/format';
 import { useToday } from '~/lib/hooks/use-today';
 import { translate } from '~/lib/i18n';
 import { dateFnsLocale, dayOfMonth } from '~/lib/locale';
@@ -79,7 +79,7 @@ export function WeekView({ date, entries, isLoading, goal, onSelectDay, onCopyWe
           ? (
               <StatTile
                 label={translate('entries.week_goal')}
-                value={`${goal.progressPercentage} %`}
+                value={formatPercentValue(goal.progressPercentage)}
                 hint={translate('entries.week_goal_hint', { goal: formatHours(goal.weeklyGoal) })}
                 tone={goal.progressPercentage >= 100 ? 'success' : 'default'}
                 testID="week-goal"

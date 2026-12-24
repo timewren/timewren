@@ -203,17 +203,22 @@ describe('armCreateForSend', () => {
 });
 
 describe('drainQueue — org-scoping', () => {
+  const inOrg = (orgId: string | undefined, items: QueueItem[]) => {
+    const fake = fakeStore(items);
+    fake.state.activeOrgId = orgId;
+    return fake;
+  };
   const record = (order: string[]) => async (i: QueueItem) => {
     order.push(i.id);
   };
 
   it('dræner IKKE elementer markeret med en anden organisation', async () => {
-    const { store, state } = fakeStore([
+    const { store, state } = inOrg('org-a', [
       item('a', 'time.delete', { orgId: 'org-b' }),
       item('b', 'time.delete', { orgId: 'org-a' }),
     ]);
     const order: string[] = [];
-    const result = await drainQueue({ store, execute: record(order), now: () => 0, activeOrgId: 'org-a' });
+    const result = await drainQueue({ store, execute: record(order), now: () => 0 });
     expect(order).toEqual(['b']);
     // Det holdte element bliver liggende — tiden må ikke forsvinde.
     expect(state.items.map(i => i.id)).toEqual(['a']);
@@ -221,27 +226,53 @@ describe('drainQueue — org-scoping', () => {
   });
 
   it('en fejl i den aktive org stopper ikke dem, der hører til en anden', async () => {
-    const { store } = fakeStore([
+    const { store } = inOrg('org-a', [
       item('a', 'time.delete', { orgId: 'org-b' }),
       item('b', 'time.delete', { orgId: 'org-a' }),
     ]);
     const order: string[] = [];
-    await drainQueue({ store, execute: record(order), now: () => 0, activeOrgId: 'org-a' });
+    await drainQueue({ store, execute: record(order), now: () => 0 });
     expect(order).toEqual(['b']);
   });
 
   it('elementer uden orgId drænes stadig (aldrig strandre tid fra før markeringen)', async () => {
-    const { store } = fakeStore([item('legacy')]);
+    const { store } = inOrg('org-a', [item('legacy')]);
     const execute = jest.fn(async () => {});
-    await drainQueue({ store, execute, now: () => 0, activeOrgId: 'org-a' });
+    await drainQueue({ store, execute, now: () => 0 });
     expect(execute).toHaveBeenCalledTimes(1);
   });
 
-  it('ukendt org (undefined) filtrerer ikke', async () => {
-    const { store } = fakeStore([item('a', 'time.delete', { orgId: 'org-b' })]);
+  it('ukendt org: et stemplet element holdes, for det kan høre til en anden org', async () => {
+    const { store, state } = inOrg(undefined, [item('a', 'time.delete', { orgId: 'org-b' })]);
     const execute = jest.fn(async () => {});
-    await drainQueue({ store, execute, now: () => 0, activeOrgId: undefined });
-    expect(execute).toHaveBeenCalledTimes(1);
+    await drainQueue({ store, execute, now: () => 0 });
+    expect(execute).not.toHaveBeenCalled();
+    expect(state.items.map(i => i.id)).toEqual(['a']);
+  });
+
+  it('ukendt org: et ustemplet element overhaler ikke et stemplet (strengt ordnet)', async () => {
+    const { store } = inOrg(undefined, [item('ustemplet-1'), item('a', 'time.delete', { orgId: 'org-b' }), item('ustemplet-2')]);
+    const order: string[] = [];
+    await drainQueue({ store, execute: record(order), now: () => 0 });
+    expect(order).toEqual(['ustemplet-1']);
+  });
+
+  it('stopper med at sende, når organisationen skifter under dræningen', async () => {
+    const { store, state } = inOrg('org-a', [
+      item('a', 'time.delete', { orgId: 'org-a' }),
+      item('b', 'time.delete', { orgId: 'org-a' }),
+    ]);
+    const order: string[] = [];
+    await drainQueue({
+      store,
+      now: () => 0,
+      execute: async (i) => {
+        order.push(i.id);
+        state.activeOrgId = undefined;
+      },
+    });
+    expect(order).toEqual(['a']);
+    expect(state.items.map(i => i.id)).toEqual(['b']);
   });
 });
 

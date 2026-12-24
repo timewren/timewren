@@ -101,7 +101,9 @@ pub fn settings_path(dir: &Path) -> PathBuf {
 }
 
 pub fn load_settings(dir: &Path) -> Result<Settings> {
-    Ok(read_json(&settings_path(dir), "Indstillingerne")?.unwrap_or_else(Settings::first_start))
+    let mut s: Settings = read_json(&settings_path(dir), "Indstillingerne")?.unwrap_or_else(Settings::first_start);
+    s.add_missing_shortcuts();
+    Ok(s)
 }
 
 pub fn store_settings(dir: &Path, settings: &Settings) -> Result<()> {

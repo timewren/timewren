@@ -88,7 +88,7 @@ pub struct Customer {
     /// Timepris i øre. `None` = brug global sats.
     pub hourly_rate: Option<i64>,
     pub archived: bool,
-    /// CVR-nummer (8 cifre). // screens-a
+    /// CVR- eller momsnummer, fri tekst op til 20 tegn (som web). // screens-a
     pub cvr: Option<String>,
     /// Web's `clients.color` ("#RRGGBB"). `None` = farven udledes af id'et
     /// (`ui::farver::customer_color`). // ux-vaelger
@@ -102,6 +102,40 @@ pub struct Customer {
     pub internal: bool,
     /// Dage til forfald på kundens fakturaer. `None` = standarden.
     pub payment_terms_days: Option<u32>,
+    /// Adresse, postnr., by og land (web's `clients.address` m.fl.).
+    pub address: CustomerAddress,
+    /// Afrunding af fakturatid på kunden (arv, ingen eller en regel).
+    pub rounding: tt_core::afrunding::ClientRounding,
+}
+
+/// Kundens postadresse som i web. Tomme felter er `None`.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct CustomerAddress {
+    pub street: Option<String>,
+    pub postal_code: Option<String>,
+    pub city: Option<String>,
+    pub country: Option<String>,
+}
+
+impl CustomerAddress {
+    /// "Bagergade 1, 8000 Aarhus C, Danmark" uden tomme dele. `None`, når
+    /// intet er udfyldt.
+    pub fn one_line(&self) -> Option<String> {
+        let town = [self.postal_code.as_deref(), self.city.as_deref()]
+            .into_iter()
+            .flatten()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .collect::<Vec<_>>()
+            .join(" ");
+        let parts: Vec<&str> = [self.street.as_deref(), Some(town.as_str()), self.country.as_deref()]
+            .into_iter()
+            .flatten()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .collect();
+        (!parts.is_empty()).then(|| parts.join(", "))
+    }
 }
 
 /// Er en ny post på kunden fakturerbar som standard? Som web's
@@ -118,7 +152,7 @@ pub struct CustomerInput {
     pub name: String,
     pub email: Option<String>,
     pub hourly_rate: Option<i64>,
-    /// CVR-nummer (8 cifre). // screens-a
+    /// CVR- eller momsnummer, fri tekst op til 20 tegn (som web). // screens-a
     pub cvr: Option<String>,
     /// "#RRGGBB". Tom = ingen farve. // ux-vaelger
     pub color: Option<String>,
@@ -130,6 +164,10 @@ pub struct CustomerInput {
     pub internal: bool,
     /// Dage til forfald. `None` = standarden.
     pub payment_terms_days: Option<u32>,
+    /// `None` = uændret adresse ved rettelse (ingen ved oprettelse).
+    pub address: Option<CustomerAddress>,
+    /// Se `Customer::rounding`.
+    pub rounding: tt_core::afrunding::ClientRounding,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -646,6 +684,44 @@ pub enum ReportGrouping {
     Customer,
     Project,
     Day,
+    /// ISO-uge. Rækkens nøgle er `2026-W05`.
+    Week,
+    /// Kalendermåned. Rækkens nøgle er `2026-01`.
+    Month,
+}
+
+impl ReportGrouping {
+    /// Grupperinger efter tid (sorteres kronologisk, ikke efter timer).
+    pub fn is_period(self) -> bool {
+        matches!(self, ReportGrouping::Day | ReportGrouping::Week | ReportGrouping::Month)
+    }
+
+    /// Rækkens nøgle og navn for en dag, når grupperingen er en periode:
+    /// "26.10.2026", "Uge 44, 2026", "Oktober 2026". Bruges af både
+    /// datalaget og demo-backenden, så navnene er ens og oversatte.
+    pub fn period_key(self, d: NaiveDate) -> Option<(String, String)> {
+        use chrono::Datelike;
+        match self {
+            ReportGrouping::Day => Some((d.to_string(), d.format("%d.%m.%Y").to_string())),
+            ReportGrouping::Week => {
+                let w = d.iso_week();
+                Some((
+                    format!("{}-W{:02}", w.year(), w.week()),
+                    crate::i18n::tf(
+                        "rapporter.period.week",
+                        &[("week", &w.week().to_string()), ("year", &w.year().to_string())],
+                    ),
+                ))
+            }
+            ReportGrouping::Month => {
+                let m = crate::ui::format::month(d.month());
+                let mut c = m.chars();
+                let first: String = c.next().map(|f| f.to_uppercase().collect()).unwrap_or_default();
+                Some((format!("{}-{:02}", d.year(), d.month()), format!("{first}{} {}", c.as_str(), d.year())))
+            }
+            ReportGrouping::Customer | ReportGrouping::Project => None,
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -694,6 +770,9 @@ pub struct TimerState {
     /// Sekunder fra tidligere kørsler før seneste pause.
     pub accumulated_secs: u64,
     pub version: u64,
+    /// Klippekortet, timerens post trækkes fra ved stop (#46). `Auto` =
+    /// det kort, der udløber først (`tt_core::klippekort::pick_auto_deduct`).
+    pub card: CardChoice,
 }
 
 impl TimerState {
@@ -707,6 +786,7 @@ impl TimerState {
             started_at: None,
             accumulated_secs: 0,
             version: 0,
+            card: CardChoice::Auto,
         }
     }
 
@@ -897,6 +977,10 @@ pub trait Backend: Send + Sync {
     fn timer_resume(&self) -> Result<TimerState>;
     /// Ændrer kunde/projekt/beskrivelse på en kørende timer.
     fn timer_set_target(&self, target: TimerTarget) -> Result<TimerState>;
+    /// Vælger, hvilket klippekort den kørende timers post trækkes fra ved stop
+    /// (`Auto` = det, der udløber først; `None` = intet kort). Et kort, der ikke
+    /// findes på timerens kunde, afvises.
+    fn timer_set_card(&self, choice: CardChoice) -> Result<TimerState>;
     /// Stopper og gemmer som post. `None` hvis tiden var under ét minut.
     fn timer_stop(&self) -> Result<Option<Entry>>;
     /// Kasserer uden at gemme.

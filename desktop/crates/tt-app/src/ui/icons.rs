@@ -83,6 +83,7 @@ icons! {
     Pencil => "pencil",
     Trash2 => "trash",
     Archive => "archive",
+    Copy => "copy", // kalender: kopiér forrige uge
     Download => "download",
     Upload => "upload",
     RefreshCw => "refresh-cw",

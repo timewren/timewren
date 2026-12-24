@@ -18,6 +18,8 @@ pub mod deeplink;
 // aktfix: `--diagnose-activity` (tal om Aktivitet, intet UI).
 pub mod diagnose;
 pub mod engine;
+// portering: fejlrapportering til fejlspor, kun efter samtykke (Tauri #24).
+pub mod fejlrapport;
 // screens-b: PDF, CSV og kroner uden GPUI.
 pub mod export;
 // Hvor eksporten gemmes: Overførsler eller brugerens valg (App Store-udgaven).
@@ -47,6 +49,7 @@ pub mod notify;
 pub mod paamindelser;
 // Pakning: import fra den gamle Tauri-app (0.2.x) ved første start.
 pub mod migrate;
+pub mod opgrader;
 pub mod palette;
 pub mod pomodoro;
 // Integration: vinduets rod (onboarding, deep links, hændelser) og opstart.
@@ -85,6 +88,8 @@ pub fn run() {
         diagnose::print_activity();
         return;
     }
+    // Paniker rapporteres kun efter samtykke; krogen sender intet, før valget er læst.
+    fejlrapport::install();
     // Deep links (timetrack://auth/callback?…) kommer uden for GPUI's
     // kontekst; de sendes videre gennem en kanal og afleveres til roden.
     let (url_tx, url_rx) = async_channel::unbounded::<deeplink::Message>();

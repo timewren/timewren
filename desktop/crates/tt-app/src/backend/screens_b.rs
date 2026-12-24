@@ -271,6 +271,18 @@ pub struct Settings {
     /// Kalenderkilder og mødedetektion. // kalender
     #[serde(default)]
     pub calendar: crate::kalenderkilder::CalendarSettings,
+    /// Privatliv: fejlrapportering er opt-in (Tauri #24). Ældre indstillingsfiler
+    /// har ikke feltet og får "fra".
+    #[serde(default)]
+    pub privacy: PrivacySettings,
+}
+
+/// Privatliv. Alt er slået fra, til brugeren selv slår det til.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct PrivacySettings {
+    /// Send anonyme fejlrapporter (kun hvor og hvornår appen går ned) til fejlspor.
+    pub error_reports: bool,
 }
 
 /// Format for CSV-eksport af poster og moms. // gendan
@@ -284,6 +296,19 @@ pub struct ExportSettings {
 }
 
 impl Settings {
+    /// Genveje, der er kommet til siden indstillingerne blev gemt (fx
+    /// "Hurtig registrering"), tilføjes med deres standard, så de kan ses
+    /// og ændres i Indstillinger → Genveje. Gemte genveje røres ikke.
+    pub fn add_missing_shortcuts(&mut self) {
+        for d in default_shortcuts() {
+            if self.shortcuts.iter().all(|s| s.action != d.action) {
+                let at = self.shortcuts.iter().rposition(|s| s.global).map_or(0, |i| i + 1);
+                let at = if d.global { at } else { self.shortcuts.len() };
+                self.shortcuts.insert(at, d);
+            }
+        }
+    }
+
     /// Standarderne ved første start: som `defaults`, men på systemets sprog.
     pub fn first_start() -> Self {
         Settings {
@@ -322,6 +347,7 @@ impl Settings {
             d21: D21Settings::default(),
             export: ExportSettings::default(),
             calendar: Default::default(),
+            privacy: PrivacySettings::default(),
         }
     }
 }
@@ -338,6 +364,7 @@ fn default_shortcuts() -> Vec<Shortcut> {
         ("timer.stop", "Stop og gem timeren", global("timer.stop"), true),
         ("app.show", show.as_str(), global("app.show"), true),
         ("tracking.toggle", "Pause eller genoptag sporingen", global("tracking.toggle"), true),
+        ("entry.quick", "Hurtig registrering", global("entry.quick"), true),
         ("palette.open", "Åbn kommandopaletten", format!("{m}-k"), false),
         ("entry.new", "Ny registrering", format!("{m}-n"), false),
     ]
@@ -561,6 +588,8 @@ pub struct ImportReport {
     pub failed: u32,
     /// Web's fejl pr. element.
     pub errors: Vec<String>,
+    /// Link til abonnementssiden, når planens grænse stoppede noget.
+    pub upgrade_url: Option<String>,
 }
 
 impl ImportReport {
@@ -872,6 +901,41 @@ pub fn mask_key(key: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Gemte indstillinger fra før "Hurtig registrering" får genvejen med
+    /// standarden efter de andre globale, uden at røre de gemte genveje.
+    #[test]
+    fn nye_genveje_tilfoejes_gemte_indstillinger() {
+        let mut s = Settings::defaults();
+        s.shortcuts.retain(|x| x.action != "entry.quick");
+        s.shortcuts[0].keys = "ctrl-shift-y".into();
+        s.add_missing_shortcuts();
+        let i = s.shortcuts.iter().position(|x| x.action == "entry.quick").expect("tilføjet");
+        assert!(s.shortcuts[..i].iter().all(|x| x.global), "efter de globale");
+        assert!(s.shortcuts[i].global);
+        assert_eq!(s.shortcuts[0].keys, "ctrl-shift-y", "gemt genvej uændret");
+        let n = s.shortcuts.len();
+        s.add_missing_shortcuts();
+        assert_eq!(s.shortcuts.len(), n, "kun én gang");
+        assert_eq!(Settings::defaults().shortcuts.len(), n);
+    }
+
+    /// Tauri #24: fejlrapportering er opt-in. Standarden er fra, og en
+    /// indstillingsfil fra før feltet fandtes (eller med et ukendt felt) giver
+    /// også fra og ikke et fejlslagent opslag.
+    #[test]
+    fn fejlrapportering_er_fra_som_standard_og_i_gamle_filer() {
+        assert!(!Settings::defaults().privacy.error_reports);
+        assert!(!Settings::first_start().privacy.error_reports);
+        let mut v = serde_json::to_value(Settings::defaults()).unwrap();
+        v.as_object_mut().unwrap().remove("privacy");
+        let old: Settings = serde_json::from_value(v).unwrap();
+        assert!(!old.privacy.error_reports);
+        let mut on = Settings::defaults();
+        on.privacy.error_reports = true;
+        let back: Settings = serde_json::from_str(&serde_json::to_string(&on).unwrap()).unwrap();
+        assert!(back.privacy.error_reports);
+    }
 
     #[test]
     fn standard_indstillinger_er_gyldige() {

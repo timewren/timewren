@@ -132,6 +132,7 @@ impl BackupPanel {
                 this.busy = false;
                 match res {
                     Ok(r) => {
+                        crate::screens::hjem::radar::forget();
                         this.chosen = None;
                         this.notice = Some((
                             tf(

@@ -98,6 +98,7 @@ impl ImportPanel {
         let op = move |b: &dyn crate::backend::Backend| b.import_local_to_cloud(dry_run);
         let done =
             |this: &mut Self, res: crate::backend::Result<ImportReport>, _: &mut Context<Self>| {
+                super::hjem::radar::forget();
                 this.state = match res {
                     Ok(r) => ImportState::Report(r),
                     Err(e) => ImportState::Failed(e.to_string().into()),
@@ -166,6 +167,9 @@ impl Render for ImportPanel {
                             .text_color(b.danger)
                             .child(e.clone())
                     }))
+                    .children(
+                        crate::opgrader::button("import-opgrader", r.upgrade_url.as_deref()).map(|k| h_flex().child(k)),
+                    )
                     .children(r.warnings.iter().enumerate().map(|(i, w)| {
                         ui::el(("import-advarsel", i), Role::Note, w.clone())
                             .text_sm()
@@ -1600,6 +1604,37 @@ mod probe_tests {
         assert!(has(cx, h, "Alt er allerede flyttet"));
         click(cx, h, "import-faerdig");
         assert!(done.get(), "OnboardingDone sendt");
+    }
+
+    /// Importrapporten viser web's link, når planens grænse stoppede noget.
+    /// En ældre server sender det ikke: så er der kun fejlteksten.
+    #[gpui_kit::test]
+    #[cfg(not(feature = "mas"))]
+    fn importrapport_har_link_til_abonnementer(cx: &mut TestAppContext) {
+        let (h, v) = open_onboarding(cx, testing::mock());
+        let url = "https://example.com/dashboard/settings/subscription";
+        for link in [None, Some(url)] {
+            v.update(cx, |v, cx| {
+                v.chosen = Some(super::Chosen::Cloud);
+                v.go(Step::Import, cx);
+                v.import.update(cx, |p, cx| {
+                    p.state = super::ImportState::Report(crate::backend::ImportReport {
+                        dry_run: true,
+                        customers: 5,
+                        failed: 1,
+                        errors: vec!["client c6: Din plan tillader højst 5 aktive kunder".into()],
+                        upgrade_url: link.map(str::to_owned),
+                        ..Default::default()
+                    });
+                    cx.notify();
+                });
+            });
+            settle(cx, h);
+            assert!(has(cx, h, "højst 5 aktive kunder"));
+            assert_eq!(has(cx, h, "Se abonnementer"), link.is_some());
+        }
+        click(cx, h, "import-opgrader");
+        assert_eq!(cx.opened_url().as_deref(), Some(url));
     }
 
     #[gpui_kit::test]

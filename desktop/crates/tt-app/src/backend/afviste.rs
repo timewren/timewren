@@ -29,6 +29,8 @@ pub struct Rejected {
     pub project: Option<String>,
     /// Web's fejltekst (dansk).
     pub error: String,
+    /// Link til abonnementssiden, når planens grænse er årsagen.
+    pub upgrade_url: Option<String>,
     pub rejected_at: DateTime<Local>,
 }
 
@@ -79,6 +81,9 @@ pub struct MockRejected {
     pub retry_error: Option<String>,
 }
 
+/// Abonnementssiden i demoen.
+pub const DEMO_UPGRADE_URL: &str = "https://example.com/dashboard/settings/subscription";
+
 impl MockRejected {
     /// Tre afviste omkring `today` (til skærmbilleder).
     pub fn demo(today: NaiveDate) -> Vec<Rejected> {
@@ -102,6 +107,7 @@ impl MockRejected {
                 customer: Some("Bageriet på Hjørnet".into()),
                 project: Some("Ny webshop".into()),
                 error: "Din plan er låst. Opgradér for at registrere ny tid".into(),
+                upgrade_url: None,
                 rejected_at: at(today, 8, 12),
             },
             Rejected {
@@ -116,6 +122,7 @@ impl MockRejected {
                 customer: Some("Klinik Søndergade".into()),
                 project: Some("Booking-modul".into()),
                 error: "Perioden er låst for ændringer".into(),
+                upgrade_url: None,
                 rejected_at: at(today, 8, 12),
             },
             Rejected {
@@ -130,6 +137,7 @@ impl MockRejected {
                 customer: None,
                 project: None,
                 error: "Din plan tillader højst 5 aktive kunder".into(),
+                upgrade_url: Some(DEMO_UPGRADE_URL.into()),
                 rejected_at: at(today, 8, 13),
             },
         ]
@@ -168,6 +176,7 @@ impl super::MockBackend {
             match &retry_error {
                 Some(e) => {
                     r.error = e.clone();
+                    r.upgrade_url = None;
                     r.rejected_at = Local::now();
                     out.rejected += 1;
                     kept.push(r);

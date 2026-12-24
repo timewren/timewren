@@ -199,6 +199,7 @@ impl MockBackend {
             started_at: Some(now - chrono::Duration::seconds(elapsed_secs)),
             accumulated_secs: 0,
             version: v,
+            card: CardChoice::Auto,
         };
     }
 
@@ -1125,6 +1126,8 @@ impl Backend for MockBackend {
                 domains: input.domains.unwrap_or_default(),
                 internal: input.internal,
                 payment_terms_days: input.payment_terms_days,
+                address: input.address.unwrap_or_default(),
+                rounding: input.rounding,
             };
             s.customers.push(c.clone());
             Ok(c)
@@ -1152,6 +1155,16 @@ impl Backend for MockBackend {
             }
             c.internal = input.internal;
             c.payment_terms_days = input.payment_terms_days;
+            if let Some(a) = input.address {
+                let blank = |v: Option<String>| v.filter(|x| !x.trim().is_empty());
+                c.address = crate::backend::CustomerAddress {
+                    street: blank(a.street),
+                    postal_code: blank(a.postal_code),
+                    city: blank(a.city),
+                    country: blank(a.country),
+                };
+            }
+            c.rounding = input.rounding;
             Ok(c.clone())
         })
     }
@@ -1580,7 +1593,18 @@ impl Backend for MockBackend {
                 return Err(BackendError::Validation("Kun kladder kan rettes".into()));
             }
             inv.lines = lines;
-            Ok(inv.clone())
+            let inv = inv.clone();
+            // Som datalaget: poster, hvis linje er fjernet, er ufaktureret igen.
+            for e in s
+                .entries
+                .iter_mut()
+                .filter(|e| e.invoice_id.as_deref() == Some(id))
+            {
+                if !inv.lines.iter().any(|l| l.entry_ids.contains(&e.id)) {
+                    e.invoice_id = None;
+                }
+            }
+            Ok(inv)
         })
     }
 
@@ -1834,9 +1858,7 @@ impl Backend for MockBackend {
                                 .unwrap_or_else(|| "Uden projekt".into()),
                         )
                     }
-                    ReportGrouping::Day => {
-                        (e.date.to_string(), e.date.format("%d.%m.%Y").to_string())
-                    }
+                    g => g.period_key(e.date).unwrap_or_default(),
                 };
                 let amount = if e.billable {
                     (s.rate_for(&e.customer_id, e.project_id.as_deref()) * e.minutes as i64 + 30)
@@ -1861,7 +1883,7 @@ impl Backend for MockBackend {
                 }
             }
             match grouping {
-                ReportGrouping::Day => rows.sort_by(|a, b| a.key.cmp(&b.key)),
+                g if g.is_period() => rows.sort_by(|a, b| a.key.cmp(&b.key)),
                 _ => rows.sort_by(|a, b| b.minutes.cmp(&a.minutes).then(a.label.cmp(&b.label))),
             }
             Ok(Report {
@@ -1892,6 +1914,7 @@ impl Backend for MockBackend {
                 started_at: Some(now),
                 accumulated_secs: 0,
                 version: v,
+                card: CardChoice::Auto,
             };
             s.bump_timer();
             Ok(s.timer.clone())
@@ -1925,8 +1948,32 @@ impl Backend for MockBackend {
         })
     }
 
+    fn timer_set_card(&self, choice: CardChoice) -> Result<TimerState> {
+        self.with(|s| {
+            if s.timer.status == TimerStatus::Idle {
+                return Err(BackendError::Conflict("timeren kører ikke".into()));
+            }
+            if let CardChoice::Card(id) = &choice {
+                let ok = s
+                    .punch_cards
+                    .iter()
+                    .any(|c| &c.id == id && Some(&c.customer_id) == s.timer.customer_id.as_ref());
+                if !ok {
+                    return Err(BackendError::Validation("Klippekortet hører ikke til kunden".into()));
+                }
+            }
+            s.timer.card = choice;
+            s.bump_timer();
+            Ok(s.timer.clone())
+        })
+    }
+
     fn timer_set_target(&self, target: TimerTarget) -> Result<TimerState> {
         self.with(|s| {
+            // Et valgt kort gælder kun for timerens kunde.
+            if s.timer.customer_id != target.customer_id {
+                s.timer.card = CardChoice::Auto;
+            }
             s.timer.customer_id = target.customer_id;
             s.timer.project_id = target.project_id;
             s.timer.task_id = target.task_id;
@@ -2570,7 +2617,8 @@ impl MockBackend {
                 .map(|e| e - chrono::Duration::minutes(i64::from(total)))
                 .filter(|st| Some(*st) < stopped);
             let end = start.map(|st| st + chrono::Duration::minutes(i64::from(minutes)));
-            let entry = s.insert_entry(
+            let card = s.timer.card.clone();
+            let entry = s.insert_entry_with_card(
                 EntryInput {
                     customer_id,
                     project_id: s.timer.project_id.clone(),
@@ -2583,6 +2631,7 @@ impl MockBackend {
                     billable: true,
                 },
                 today,
+                card,
             )?;
             reset(s);
             Ok(Some(entry))

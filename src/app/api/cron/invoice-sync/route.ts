@@ -28,12 +28,12 @@ import { getValidDineroToken } from "@/lib/integrations/dinero-oauth";
 import { EconomicIntegration } from "@/lib/integrations/economic";
 import { findBookedEconomicInvoice } from "@/lib/invoices/economic-status";
 import {
-  type BookedInvoice,
   followBookedInvoice,
   isFollowed,
   loadFollowedExports,
 } from "@/lib/invoices/follow-export";
 import { markInvoicePaid } from "@/lib/invoices/mark-paid";
+import type { ReadInvoice } from "@/lib/invoices/provider-check";
 import {
   contactResolves,
   isProviderNotFound,
@@ -243,7 +243,7 @@ export const GET = withCronLogging("invoice-sync", async (_request) => {
       const followStatus = async (
         link: ProviderLink,
         invoice: (typeof outstandingInvoices)[number],
-        there: BookedInvoice & { isBooked: boolean },
+        there: ReadInvoice & { isBooked: boolean },
       ) => {
         if (
           invoice.status !== "draft" ||

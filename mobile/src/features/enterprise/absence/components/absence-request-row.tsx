@@ -5,6 +5,7 @@ import { Avatar } from '~/components/ui/avatar';
 import { Badge } from '~/components/ui/badge';
 import { ColorDot, ListRow } from '~/components/ui/list-row';
 import { Text } from '~/components/ui/text';
+import { formatRawNumber } from '~/lib/format';
 import { translate } from '~/lib/i18n';
 import { formatWords } from '~/lib/locale';
 import { absenceStatusKey, absenceStatusTone, formatDays, requestPeriodText } from '../absence-logic';
@@ -16,7 +17,7 @@ function halfDayHint(r: AbsenceRequest): string {
   if (r.halfDayEnd)
     parts.push(translate('enterprise.absence.half_day_end_short'));
   if (r.hoursPerDay)
-    parts.push(`${r.hoursPerDay} ${formatWords().hourUnit}/${formatWords().day}`);
+    parts.push(`${formatRawNumber(r.hoursPerDay)} ${formatWords().hourUnit}/${formatWords().day}`);
   return parts.length ? ` · ${parts.join(', ')}` : '';
 }
 

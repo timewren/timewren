@@ -15,9 +15,12 @@ use gpui_kit::*;
 
 use crate::ui::Icon;
 use crate::app::AppCtx;
-use crate::backend::{BackendError, Customer, CustomerInput, Entry, Id, PunchCard, Project};
+use crate::backend::{BackendError, Customer, CustomerAddress, CustomerInput, Entry, Id, PunchCard, Project};
 use crate::brand::{Brand, brand};
-use crate::i18n::{t, tf};
+use tt_core::afrunding::ClientRounding;
+
+use crate::backend::Language;
+use crate::i18n::{self, t, tf};
 use crate::ui::forms::{self, matches_query};
 use crate::ui::{self, Loadable, Tone, format};
 
@@ -41,9 +44,13 @@ pub struct CustomerErrors {
     /// Datalagets tekst om domænerne (dansk, som web's).
     pub domains: Option<String>,
     pub payment_terms: Option<&'static str>,
+    pub rounding: Option<&'static str>,
 }
 
 /// Validerer formularens felter. Ren funktion, så den kan testes.
+// Formularfejlene er et fladt sæt af valgfri tekster; de tre validatorer kaldes
+// kun ved gem, så størrelsen af `Err` (136 byte) er ligegyldig.
+#[allow(clippy::result_large_err)]
 pub fn validate_customer(
     name: &str,
     cvr: &str,
@@ -75,25 +82,39 @@ pub fn validate_customer(
     })
 }
 
-/// Betalingsfrist og intern kunde (web's `paymentTermsDays` og
-/// `defaultBillable`) oven på de øvrige felter.
+/// Betalingsfrist, intern kunde og afrunding af fakturatid (web's
+/// `paymentTermsDays`, `defaultBillable` og `rounding*`) oven på de øvrige felter.
+#[allow(clippy::result_large_err)]
 pub fn validate_billing(
     mut input: CustomerInput,
     payment_terms: &str,
     internal: bool,
+    rounding: &str,
 ) -> Result<CustomerInput, CustomerErrors> {
     input.internal = internal;
+    let mut err = CustomerErrors::default();
     match forms::parse_payment_terms(payment_terms) {
         Ok(d) => input.payment_terms_days = d,
-        Err(e) => {
-            return Err(CustomerErrors { payment_terms: Some(e), ..Default::default() });
-        }
+        Err(e) => err.payment_terms = Some(e),
+    }
+    match tt_core::afrunding::ClientRounding::parse_input(rounding) {
+        Some(r) => input.rounding = r,
+        None => err.rounding = Some(t("kunder.fejl.afrunding")),
+    }
+    if err != CustomerErrors::default() {
+        return Err(err);
     }
     Ok(input)
 }
 
+/// Afrundingen med de ord, vejledningen på sproget bruger.
+fn rounding_text(r: ClientRounding, lang: Language) -> String {
+    r.to_input(lang == Language::Da)
+}
+
 /// Farve, telefon, noter og domæner oven på de grundlæggende felter.
 /// Domænerne skrives adskilt af komma, mellemrum eller linjeskift.
+#[allow(clippy::result_large_err)]
 pub fn validate_extras(
     mut input: CustomerInput,
     color: &str,
@@ -122,6 +143,12 @@ pub fn validate_extras(
         return Err(err);
     }
     Ok(input)
+}
+
+/// Adressefelterne som web (fri tekst, tomme felter = intet).
+pub fn address_from_fields(street: &str, postal_code: &str, city: &str, country: &str) -> CustomerAddress {
+    let v = |s: &str| Some(s.trim().to_string()).filter(|s| !s.is_empty());
+    CustomerAddress { street: v(street), postal_code: v(postal_code), city: v(city), country: v(country) }
 }
 
 /// Kunderne på den valgte fane, filtreret på søgningen (navn, e-mail, CVR).
@@ -156,6 +183,13 @@ struct CustomerForm {
     domains: Entity<InputState>,
     /// Dage til forfald (tom = standarden) og intern kunde.
     payment_terms: Entity<InputState>,
+    /// Adresse, postnr., by og land (web's clientInput).
+    street: Entity<InputState>,
+    postal_code: Entity<InputState>,
+    city: Entity<InputState>,
+    country: Entity<InputState>,
+    /// Afrunding af fakturatid: tom = arv, "ingen", eller fx "15 op".
+    rounding: Entity<InputState>,
     internal: bool,
     archived: bool,
     errors: CustomerErrors,
@@ -378,6 +412,21 @@ impl KunderScreen {
                 window,
                 cx,
             ),
+            street: forms::input(
+                t("kunder.formular.adresse_placeholder"),
+                c.and_then(|c| c.address.street.as_deref()).unwrap_or(""),
+                window,
+                cx,
+            ),
+            postal_code: forms::input(t("kunder.formular.postnr_placeholder"), c.and_then(|c| c.address.postal_code.as_deref()).unwrap_or(""), window, cx),
+            city: forms::input(t("kunder.formular.by_placeholder"), c.and_then(|c| c.address.city.as_deref()).unwrap_or(""), window, cx),
+            country: forms::input(t("kunder.formular.land_placeholder"), c.and_then(|c| c.address.country.as_deref()).unwrap_or(""), window, cx),
+            rounding: forms::input(
+                t("kunder.formular.afrunding_placeholder"),
+                &c.map(|c| rounding_text(c.rounding, i18n::current())).unwrap_or_default(),
+                window,
+                cx,
+            ),
             internal: c.is_some_and(|c| c.internal),
             archived: c.is_some_and(|c| c.archived),
             errors: CustomerErrors::default(),
@@ -416,6 +465,13 @@ impl KunderScreen {
             CustomerInput::default(),
             &forms::value(&form.payment_terms, cx),
             form.internal,
+            &forms::value(&form.rounding, cx),
+        );
+        let address = address_from_fields(
+            &forms::value(&form.street, cx),
+            &forms::value(&form.postal_code, cx),
+            &forms::value(&form.city, cx),
+            &forms::value(&form.country, cx),
         );
         // Alle fejl på én gang: de grundlæggende og de nye felters.
         let res = match (base, extras, billing) {
@@ -426,6 +482,8 @@ impl KunderScreen {
                 domains: x.domains,
                 internal: p.internal,
                 payment_terms_days: p.payment_terms_days,
+                address: Some(address),
+                rounding: p.rounding,
                 ..b
             }),
             (b, x, p) => {
@@ -436,6 +494,7 @@ impl KunderScreen {
                 }
                 if let Err(pe) = p {
                     e.payment_terms = pe.payment_terms;
+                    e.rounding = pe.rounding;
                 }
                 Err(e)
             }
@@ -628,10 +687,12 @@ impl KunderScreen {
         .into_iter()
         // ux-vaelger: telefon og domæner, når de findes.
         .chain(c.phone.clone().map(|p| (t("maal.kunde.telefon"), p)))
+        .chain(c.address.one_line().map(|a| (t("kunder.kort.adresse"), a)))
         .chain((!c.domains.is_empty()).then(|| (t("maal.kunde.domaener"), c.domains.join(", "))))
         .chain(c.payment_terms_days.map(|d| {
             (t("kunder.kort.betalingsfrist"), tf("kunder.kort.dage", &[("n", &d.to_string())]))
         }))
+        .chain((c.rounding != ClientRounding::Inherit).then(|| (t("kunder.kort.afrunding"), rounding_text(c.rounding, i18n::current()))))
         .chain(c.internal.then(|| (t("kunder.kort.intern_navn"), t("kunder.kort.intern").to_string())))
         .collect::<Vec<_>>();
         let confirming = self.confirm_archive.as_deref() == Some(c.id.as_str());
@@ -959,6 +1020,15 @@ impl KunderScreen {
                             .child(forms::text_field(b, "kunde-email", t("kunder.formular.email"), &f.email, err(f.errors.email)))
                             .child(forms::text_field(b, "kunde-telefon", t("maal.kunde.telefon"), &f.phone, None)),
                     )
+                    .child(forms::text_field(b, "kunde-adresse", t("kunder.formular.adresse"), &f.street, None))
+                    .child(
+                        h_flex()
+                            .gap_3()
+                            .items_start()
+                            .child(forms::text_field(b, "kunde-postnr", t("kunder.formular.postnr"), &f.postal_code, None))
+                            .child(forms::text_field(b, "kunde-by", t("kunder.formular.by"), &f.city, None))
+                            .child(forms::text_field(b, "kunde-land", t("kunder.formular.land"), &f.country, None)),
+                    )
                     .child(self.render_color(b, f, cx))
                     .child(
                         forms::text_field(
@@ -1002,6 +1072,16 @@ impl KunderScreen {
                                 )
                                 .child(ui::muted(b, "kunde-intern-hjaelp", t("kunder.formular.intern_hjaelp")).text_xs()),
                             ),
+                    )
+                    .child(
+                        forms::text_field(
+                            b,
+                            "kunde-afrunding",
+                            t("kunder.formular.afrunding"),
+                            &f.rounding,
+                            err(f.errors.rounding),
+                        )
+                        .child(ui::muted(b, "kunde-afrunding-hjaelp", t("kunder.formular.afrunding_hjaelp")).text_xs()),
                     )
                     .children(f.editing.is_some().then(|| {
                         ui::a11y_button(
@@ -1134,7 +1214,7 @@ impl Render for KunderScreen {
 
 #[cfg(test)]
 mod tests {
-    use super::{validate_customer, validate_extras, visible};
+    use super::{ClientRounding, Language, i18n, rounding_text, validate_customer, validate_extras, visible};
     use crate::backend::CustomerInput;
     use crate::backend::Customer;
 
@@ -1150,6 +1230,37 @@ mod tests {
         }
     }
 
+    /// Feltet og kundekortet skriver afrundingen med de ord, sprogets egen
+    /// vejledning bruger.
+    #[test]
+    fn afrundingen_vises_med_vejledningens_ord() {
+        for lang in Language::ALL {
+            let help = i18n::t_in(lang, "kunder.fejl.afrunding");
+            for (up, down, nearest, none) in [("15 op", "30 ned", "10 nærmeste", "ingen"), ("15 up", "30 down", "10 nearest", "none")] {
+                if !help.contains(up) {
+                    continue;
+                }
+                for word in [up, down, nearest, none] {
+                    assert!(help.contains(word), "{lang:?}: {word}");
+                    let r = ClientRounding::parse_input(word).unwrap();
+                    assert_eq!(rounding_text(r, lang), word, "{lang:?}");
+                }
+            }
+            assert!(help.contains("15 op") || help.contains("15 up"), "{lang:?}: {help}");
+        }
+    }
+
+    /// Web's clientInput har adresse, postnr., by og land; desktop kunne
+    /// ikke skrive dem. Tomme felter er intet, og kortet viser én linje.
+    #[test]
+    fn adresse_som_web() {
+        let a = super::address_from_fields(" Bagergade 1 ", "8000", "Aarhus C", "");
+        assert_eq!(a.country, None);
+        assert_eq!(a.one_line().as_deref(), Some("Bagergade 1, 8000 Aarhus C"));
+        assert_eq!(super::address_from_fields("", "", "", " ").one_line(), None);
+        assert_eq!(super::address_from_fields("", "", "Malmö", "Sverige").one_line().as_deref(), Some("Malmö, Sverige"));
+    }
+
     /// Web's clientInput: `name.min(2)`. Før sendte desktop et navn på ét
     /// tegn, og web afviste det først ved gem.
     #[test]
@@ -1161,7 +1272,7 @@ mod tests {
 
     #[test]
     fn validering_samler_alle_fejl() {
-        let e = validate_customer(" ", "123", "x@", "abc").unwrap_err();
+        let e = validate_customer(" ", "123456789012345678901", "x@", "abc").unwrap_err();
         assert_eq!(e.name, Some("Skriv kundens navn"));
         assert!(e.cvr.is_some() && e.email.is_some() && e.rate.is_some());
         let ok = validate_customer(" Bageriet ", "1234 5678", "", "850,5").unwrap();
@@ -1360,7 +1471,7 @@ mod probe {
         // Tom formular: fejl under navnet.
         cx.update_window(h, |_, w, cx| {
             w.click("kunde-cvr", cx);
-            w.input("123", cx);
+            w.input("123456789012345678901", cx);
             w.click("kunde-formular-gem", cx);
         })
         .unwrap();
@@ -1368,7 +1479,7 @@ mod probe {
         let a = testing::a11y(cx, h);
         assert_eq!(a.count("Dialog"), 1);
         assert!(a.has_label("Skriv kundens navn"));
-        assert!(a.has_label("CVR-nummeret skal være 8 cifre"));
+        assert!(a.has_label("CVR- eller momsnummeret må højst være 20 tegn"));
         // Udfyld og gem.
         cx.update_window(h, |_, w, cx| {
             w.click("kunde-navn", cx);

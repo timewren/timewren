@@ -1,4 +1,5 @@
 {
+  "ui.upgrade.link": "View plans",
   "ui.unit.hour": "h",
   "ui.span.from": "from {time}",
   "ui.span.none": "No time",
@@ -42,7 +43,7 @@
   "ui.form.amount_empty": "Enter an amount in {currency_word}, e.g. 850",
   "ui.form.amount_decimals": "At most two decimals, e.g. 850,50",
   "ui.form.amount_too_big": "The amount is too large",
-  "ui.form.cvr": "The CVR number must be 8 digits",
+  "ui.form.cvr": "The CVR or VAT number can be at most 20 characters",
   "ui.form.email": "Invalid email, e.g. name@company.dk",
   "ui.form.payment_terms": "Enter a whole number of days from 0 to 365",
   "ui.form.search": "Search",

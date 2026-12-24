@@ -55,7 +55,7 @@ function ClientForm({ existing }: { existing: Client | undefined }) {
     setErrors(next);
     if (Object.keys(next).length > 0)
       return;
-    const data = toClientInput(values);
+    const data = toClientInput(values, existing);
     if (existing)
       update.mutate({ id: existing.id, data });
     else

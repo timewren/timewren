@@ -4,6 +4,7 @@
   "palette.cmd.discard": "Discard the timer …",
   "palette.cmd.confirm_day": "Confirm all of today's suggestions",
   "palette.cmd.show": "Show {brand}",
+  "palette.cmd.quick_entry": "Quick entry",
   "palette.cmd.go": "Go to {screen}",
   "palette.cmd.go_keywords": "screen page {key}",
   "palette.cmd.start_on": "Start timer: {customer}",

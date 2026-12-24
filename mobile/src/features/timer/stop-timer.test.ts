@@ -412,6 +412,17 @@ describe('forældet lokal session (stoppet/skiftet på en anden enhed)', () => {
     expect(showMessage).toHaveBeenCalledWith(expect.objectContaining({ message: 'timer.session_changed' }));
   });
 
+  it('session_changed efter vores EGET afbrudte stop: journalen beholdes, så afstemningen kan redde tiden', async () => {
+    // Cronen har lagt vores ubekræftede stop til side som pause. Journalen er
+    // det eneste, `recoverPendingStop` kan genoprette posten fra.
+    const startTime = (mockState.current as State).startTime;
+    (getPendingStop as jest.Mock).mockReturnValueOnce({ stoppedAt: '2026-09-29T09:30:00.000Z', state: { startTime } });
+    setStopResult({ kind: 'session_changed' });
+    expect(await stopTimerNow({ invalidate: mock.invalidate, reconcile: mock.reconcile })).toBe(false);
+    expect(setPendingStop).not.toHaveBeenCalledWith(null);
+    expect(mock.reconcile).toHaveBeenCalledTimes(1);
+  });
+
   it('advarer når klippekortet ikke kunne trækkes', async () => {
     setStopResult({ kind: 'saved', hours: 2, complianceWarnings: [], prepaidSkipped: true });
     expect(await stopTimerNow()).toBe(true);

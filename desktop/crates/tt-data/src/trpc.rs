@@ -84,6 +84,16 @@ pub fn app_code(body: &Value) -> Option<String> {
         .then(|| "CLIENT_TOO_OLD".to_owned())
 }
 
+/// Web's link til abonnementssiden (`data.upgradeUrl`), rå som sendt. Ældre
+/// servere sender det ikke. Tjekkes i `Api::call`, før det gives videre.
+pub fn upgrade_url(body: &Value) -> Option<String> {
+    let err = body.get("error")?;
+    [err.pointer("/json/data/upgradeUrl"), err.pointer("/data/upgradeUrl")]
+        .into_iter()
+        .flatten()
+        .find_map(|u| u.as_str().map(str::to_owned))
+}
+
 /// Fejlsvar → `DataError`. `body` er None, når svaret ikke var JSON (fx
 /// proxyens HTML-side ved 502/504).
 pub fn error_from_response(status: u16, body: Option<&Value>) -> DataError {
@@ -117,6 +127,7 @@ pub fn error_from_response(status: u16, body: Option<&Value>) -> DataError {
         code: code.unwrap_or_else(|| "HTTP".into()),
         message: error_message(body).unwrap_or_else(|| format!("Serveren svarede {status}")),
         app_code: app_code(body),
+        upgrade_url: upgrade_url(body),
         status,
     }
 }

@@ -58,3 +58,25 @@ describe('shouldReportError', () => {
     expect(shouldReportError('ukendt')).toBe(true);
   });
 });
+
+/** Som React Native bygger en afvist native promise: en Error med `code`, `message` og `userInfo`. */
+function nativeError(code: string, userInfo: object | null) {
+  return Object.assign(new Error('Butiksfejl'), { code, userInfo });
+}
+
+it.each(['2', '10', '32', '35'])('udelader afbrudt butiksforbindelse (RevenueCat-kode %s)', (code) => {
+  expect(shouldReportError(nativeError(code, { readableErrorCode: 'StoreProblemError', underlyingErrorMessage: '' }))).toBe(false);
+});
+
+it('udelader også fejlen, når RevenueCats felt ligger øverst som i SDK\'ets type', () => {
+  expect(shouldReportError(Object.assign(new Error('Butiksfejl'), { code: '10', underlyingErrorMessage: '' }))).toBe(false);
+  expect(shouldReportError(Object.assign(nativeError('10', null), { underlyingErrorMessage: '' }))).toBe(false);
+  expect(shouldReportError(Object.assign(new Error('Butiksfejl'), { code: '23', underlyingErrorMessage: '' }))).toBe(true);
+});
+
+it('rapporterer uventede butiksfejl og fremmede fejl med samme kode', () => {
+  expect(shouldReportError(nativeError('23', { underlyingErrorMessage: '' }))).toBe(true);
+  expect(shouldReportError(Object.assign(new Error('x'), { code: '2' }))).toBe(true);
+  expect(shouldReportError(nativeError('2', null))).toBe(true);
+  expect(shouldReportError(nativeError('2', {}))).toBe(true);
+});

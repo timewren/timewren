@@ -240,15 +240,17 @@
     "timerRunningAnyOther": "Der kører allerede en timer på en anden enhed. Stop den først."
   },
   "integrations": {
-    "paymentAmountDiffers": "Faktura {number} er betalt i {provider}, men beløbet uden moms er {there} dér og {here} her. Den er stadig en kladde. Ret beløbet, eller markér den selv som sendt og betalt.",
-    "paymentNotRead": "Faktura {number} er betalt i {provider}, men beløbet kunne ikke kontrolleres. Den er stadig en kladde. Tryk Synkroniser nu, eller markér den selv som sendt og betalt.",
-    "paymentAmountDiffersUnfollowed": "Faktura {number} er betalt i {provider}, men beløbet uden moms er {there} dér og {here} her. Den er stadig en kladde. Kontrollér beløbet, og markér den selv som sendt og betalt.",
-    "paymentNotReadUnfollowed": "Faktura {number} er betalt i {provider}, men beløbet kunne ikke kontrolleres. Den er stadig en kladde. Kontrollér den i {provider}, og markér den selv som sendt og betalt.",
-    "paymentNotIssued": "Faktura {number} er betalt i {provider}, men kunne ikke markeres som sendt og betalt her. Den er stadig en kladde. Tryk Synkroniser nu, eller markér den selv som sendt og betalt.",
-    "paymentDiffers": "Faktura {number} er betalt i {provider}, men tallene er forskellige: {differences}. Den er stadig en kladde. Ret TimeTrack, så tallene passer, og tryk Synkroniser nu, eller markér den selv som sendt og betalt.",
+    "invoiceNumbered": "Faktura {number}",
+    "draftFor": "Kladden til {client}",
+    "paymentAmountDiffers": "{invoice} er betalt i {provider}, men beløbet uden moms er {there} dér og {here} her. Den er stadig en kladde. Ret beløbet, eller markér den selv som sendt og betalt.",
+    "paymentNotRead": "{invoice} er betalt i {provider}, men beløbet kunne ikke kontrolleres. Den er stadig en kladde. Tryk Synkroniser nu, eller markér den selv som sendt og betalt.",
+    "paymentAmountDiffersUnfollowed": "{invoice} er betalt i {provider}, men beløbet uden moms er {there} dér og {here} her. Den er stadig en kladde. Kontrollér beløbet, og markér den selv som sendt og betalt.",
+    "paymentNotReadUnfollowed": "{invoice} er betalt i {provider}, men beløbet kunne ikke kontrolleres. Den er stadig en kladde. Kontrollér den i {provider}, og markér den selv som sendt og betalt.",
+    "paymentNotIssued": "{invoice} er betalt i {provider}, men kunne ikke markeres som sendt og betalt her. Den er stadig en kladde. Tryk Synkroniser nu, eller markér den selv som sendt og betalt.",
+    "paymentDiffers": "{invoice} er betalt i {provider}, men tallene er forskellige: {differences}. Den er stadig en kladde. Ret TimeTrack, så tallene passer, og tryk Synkroniser nu, eller markér den selv som sendt og betalt.",
     "staysDraft": {
-      "differs": "Faktura {number} er bogført i {provider}, men tallene er forskellige: {differences}. Derfor er den stadig en kladde i TimeTrack. Ret TimeTrack, så tallene passer, og tryk Synkroniser nu, eller markér den selv som sendt.",
-      "unread": "Faktura {number} er bogført i {provider}, men TimeTrack kunne ikke læse alle beløb og kontrollere dem. Derfor er den stadig en kladde. Tryk Synkroniser nu, eller markér den selv som sendt."
+      "differs": "{invoice} er bogført i {provider}, men tallene er forskellige: {differences}. Derfor er den stadig en kladde i TimeTrack. Ret TimeTrack, så tallene passer, og tryk Synkroniser nu, eller markér den selv som sendt.",
+      "unread": "{invoice} er bogført i {provider}, men TimeTrack kunne ikke læse alle beløb og kontrollere dem. Derfor er den stadig en kladde. Tryk Synkroniser nu, eller markér den selv som sendt."
     },
     "earlierDraftDiffers": "Et tidligere forsøg har måske lavet en kladde i {provider}, som ikke passer til fakturaen. Slet kladden i {provider}, og eksportér igen.",
     "dinero": {
@@ -354,9 +356,9 @@
       "optionGone": "Valget findes ikke længere i {provider} eller har fået en anden momssats. Vælg igen."
     },
     "booking": {
-      "failed": "Eksporten ligger som kladde i {provider}, men blev ikke bogført. Bogfør den i {provider}.{sync, select, yes { Tryk så på Synkroniser nu under Indstillinger → Integrationer i TimeTrack.} other {}} Den skal ikke eksporteres igen. Årsag: {message}",
-      "uncertain": "Eksporten er oprettet i {provider}, men TimeTrack ved ikke, om den også blev bogført. Tjek den i {provider}, og bogfør den dér, hvis den stadig er en kladde.{sync, select, yes { Tryk så på Synkroniser nu under Indstillinger → Integrationer i TimeTrack.} other {}} Den skal ikke eksporteres igen. Årsag: {message}",
-      "waits": "Den ligger allerede som kladde i {provider}. Bogfør den dér.{sync, select, yes { Tryk så på Synkroniser nu under Indstillinger → Integrationer i TimeTrack.} other {}}"
+      "failed": "Eksporten ligger som kladde i {provider}, men blev ikke bogført. Bogfør den i {provider}.{next, select, sync { Tryk så på Synkroniser nu under Indstillinger → Integrationer i TimeTrack.} mark { Markér så selv fakturaen som sendt i TimeTrack.} other {}} Den skal ikke eksporteres igen. Årsag: {message}",
+      "uncertain": "Eksporten er oprettet i {provider}, men TimeTrack ved ikke, om den også blev bogført. Tjek den i {provider}, og bogfør den dér, hvis den stadig er en kladde.{next, select, sync { Tryk så på Synkroniser nu under Indstillinger → Integrationer i TimeTrack.} mark { Markér så selv fakturaen som sendt i TimeTrack.} other {}} Den skal ikke eksporteres igen. Årsag: {message}",
+      "waits": "Den ligger allerede som kladde i {provider}. Bogfør den dér.{next, select, sync { Tryk så på Synkroniser nu under Indstillinger → Integrationer i TimeTrack.} mark { Markér så selv fakturaen som sendt i TimeTrack.} other {}}"
     }
   },
   "invoices": {

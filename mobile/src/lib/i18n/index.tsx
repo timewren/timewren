@@ -1,19 +1,21 @@
 /* eslint-disable react-refresh/only-export-components */
+import type { Language } from './resources';
 import { getLocales } from 'expo-localization';
 import i18n from 'i18next';
 import { initReactI18next } from 'react-i18next';
+
 import { I18nManager } from 'react-native';
+import { isTimeWren } from '~/features/server/server-config';
 
 import { brandVariables } from './brand-variables';
+import { detectLanguage } from './detect-language';
 import { resources } from './resources';
 import { getLanguage } from './utils';
 
 export * from './utils';
 
-// Dansk-first: gemt sprogvalg > enhedens sprog (hvis understøttet) > dansk
-const deviceLanguage = getLocales()[0]?.languageCode;
-const defaultLanguage
-  = deviceLanguage && deviceLanguage in resources ? deviceLanguage : 'da';
+// Gemt sprogvalg > første understøttede sprog i enhedens liste > dansk (TimeTrack) / engelsk (TimeWren)
+const defaultLanguage = detectLanguage(getLocales(), Object.keys(resources) as Language[], isTimeWren);
 
 i18n.use(initReactI18next).init({
   resources,

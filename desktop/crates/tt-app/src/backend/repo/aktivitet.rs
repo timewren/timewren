@@ -79,13 +79,10 @@ impl RepoBackend {
         let free = subtract_spans(&join_spans(&spans, JOIN_GAP_SECS), &registered);
         let mut entries = Vec::new();
         for (a, b) in free {
-            let Some(input) = entry_input(date, a, b, &input) else {
+            let Some(mut input) = entry_input(date, a, b, &input) else {
                 continue;
             };
-            let mut input = input;
-            if input.description.trim().is_empty() {
-                input.description = "Uden beskrivelse".into();
-            }
+            self.fill_description(&mut input);
             entries.push(self.create_entry(input)?);
         }
         if entries.is_empty() {

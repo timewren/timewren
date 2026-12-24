@@ -4,7 +4,7 @@ import * as React from 'react';
 import { Pressable, View } from 'react-native';
 import { Button, Input, Screen, Select, Text } from '~/components/ui';
 import { errorMessage, trpc } from '~/lib/api';
-import { formatDateRelative, toISODate } from '~/lib/format';
+import { formatDateRelative, formatDecimalInput, isUnreadableNumber, toISODate } from '~/lib/format';
 import { translate } from '~/lib/i18n';
 import { showMessage } from '~/lib/notify';
 import { dateForChip, parseHoursToMinutes, parseISODateInput, TASK_PRIORITIES } from './task-logic';
@@ -40,8 +40,10 @@ export function TaskFormScreen() {
   );
   const priorityOptions = React.useMemo(() => TASK_PRIORITIES.map(p => ({ value: p, label: translate(`tasks.priority.${p}`) })), []);
 
+  const estimateError = isUnreadableNumber(estimate) ? translate('projects.error_number') : undefined;
+
   const submit = () => {
-    if (!title.trim())
+    if (!title.trim() || estimateError)
       return;
     create.mutate({
       title: title.trim(),
@@ -59,9 +61,9 @@ export function TaskFormScreen() {
       <Select label={translate('tasks.form.project')} options={projectOptions} value={projectId} error={projects.isError ? translate('common.error_load') : undefined} onSelect={v => setProjectId(String(v))} placeholder={translate('tasks.no_project')} testID="task-form-project" />
       <Select label={translate('tasks.form.priority')} options={priorityOptions} value={priority} onSelect={v => setPriority(v as TaskPriority)} testID="task-form-priority" />
       <DeadlineField value={deadline} onChange={setDeadline} />
-      <Input label={translate('tasks.form.estimate')} value={estimate} onChangeText={setEstimate} keyboardType="decimal-pad" placeholder="1,5" testID="task-form-estimate" />
+      <Input label={translate('tasks.form.estimate')} value={estimate} onChangeText={setEstimate} keyboardType="decimal-pad" placeholder={formatDecimalInput(1.5)} error={estimateError} testID="task-form-estimate" />
       <Input label={translate('tasks.form.description')} value={description} onChangeText={setDescription} multiline testID="task-form-description" />
-      <Button label={translate('tasks.form.save')} onPress={submit} loading={create.isPending} disabled={!title.trim()} testID="task-form-save" />
+      <Button label={translate('tasks.form.save')} onPress={submit} loading={create.isPending} disabled={!title.trim() || !!estimateError} testID="task-form-save" />
     </Screen>
   );
 }

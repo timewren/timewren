@@ -7,12 +7,14 @@ use gpui_kit::component::{h_flex, v_flex};
 use gpui_kit::*;
 
 use super::{HjemScreen, Snapshot};
-use crate::backend::{Backend, DateRange, Entry, Project, ProjectStatus, ReportGrouping};
+use tt_core::budget::{BudgetLevel, BudgetStatus, budget_status};
+
+use crate::backend::{Backend, DateRange, Entry, Project, ProjectStatus};
 use crate::brand::Brand;
 use crate::i18n::{t, tf};
 use crate::ui::{self, format};
 
-/// Et projekt over budget.
+/// Et projekt, der har brugt 80 % af budgettet eller mere (`tt_core::budget`).
 #[derive(Clone, Debug, PartialEq)]
 pub struct OverBudget {
     pub project_id: String,
@@ -20,11 +22,23 @@ pub struct OverBudget {
     pub customer_id: String,
     pub used_minutes: u32,
     pub budget_minutes: u32,
+    pub status: BudgetStatus,
 }
 
 impl OverBudget {
     pub fn percent(&self) -> u32 {
-        (self.used_minutes as u64 * 100 / self.budget_minutes.max(1) as u64) as u32
+        self.status.percent_floor()
+    }
+}
+
+/// "Budgettet er brugt omkring 12/3" eller "Budgettet blev brugt 3/2"; tom uden prognose.
+pub fn forecast_text(s: &BudgetStatus) -> String {
+    match s.forecast {
+        Some(d) => tf(
+            if s.is_reached() { "portering.budget.naaet" } else { "portering.budget.prognose" },
+            &[("dato", &format::date_short(d))],
+        ),
+        None => String::new(),
     }
 }
 
@@ -58,24 +72,31 @@ pub fn per_day(entries: &[Entry], monday: NaiveDate) -> [u32; 7] {
     days
 }
 
-/// Projekter med budget, der har brugt mere end 100 % (som 0.2), mest over først.
-pub fn over_budget(projects: &[Project], used: impl Fn(&str) -> u32) -> Vec<OverBudget> {
+/// Projekter med budget, der er nået advarselsgrænsen (80 %) eller budgettet
+/// (100 %), som Tauri-appens projektbudgetter (#17), mest brugt først.
+/// `usage` giver projektets brugte minutter og dagen for dets første post.
+pub fn over_budget(
+    projects: &[Project],
+    today: NaiveDate,
+    usage: impl Fn(&str) -> (u32, Option<NaiveDate>),
+) -> Vec<OverBudget> {
     let mut v: Vec<OverBudget> = projects
         .iter()
         .filter(|p| p.status != ProjectStatus::Archived)
         .filter_map(|p| {
-            let budget = p.budget_minutes.filter(|b| *b > 0)?;
-            let used = used(&p.id);
-            (used > budget).then(|| OverBudget {
+            let (used, first) = usage(&p.id);
+            let status = budget_status(used, p.budget_minutes, first, today)?;
+            (status.level != BudgetLevel::Ok).then(|| OverBudget {
                 project_id: p.id.clone(),
                 project: p.name.clone(),
                 customer_id: p.customer_id.clone(),
                 used_minutes: used,
-                budget_minutes: budget,
+                budget_minutes: status.budget_minutes,
+                status,
             })
         })
         .collect();
-    v.sort_by_key(|o| std::cmp::Reverse(o.percent()));
+    v.sort_by(|a, b| b.status.percent.total_cmp(&a.status.percent).then_with(|| a.project.cmp(&b.project)));
     v
 }
 
@@ -92,8 +113,11 @@ pub fn load(b: &dyn Backend, today: NaiveDate, projects: &[Project]) -> crate::b
         .any(|p| p.budget_minutes.is_some_and(|m| m > 0) && p.status != ProjectStatus::Archived);
     let over = if budgeted {
         let from = NaiveDate::from_ymd_opt(2000, 1, 1).expect("gyldig dato");
-        let r = b.report(DateRange { from, to: today }, ReportGrouping::Project)?;
-        over_budget(projects, |id| r.rows.iter().find(|row| row.key == id).map_or(0, |row| row.minutes))
+        let all = b.entries(DateRange { from, to: today })?;
+        over_budget(projects, today, |id| {
+            let own = all.iter().filter(|e| e.project_id.as_deref() == Some(id));
+            (own.clone().map(|e| e.minutes).sum(), own.map(|e| e.date).min())
+        })
     } else {
         vec![]
     };
@@ -176,16 +200,22 @@ impl HjemScreen {
                     ("percent", &o.percent().to_string()),
                 ],
             );
-            let tone = if o.percent() >= 150 { b.danger } else { b.warning };
+            let tone = if o.status.level == BudgetLevel::Limit { b.danger } else { b.warning };
+            let forecast = forecast_text(&o.status);
+            let label = if forecast.is_empty() { label } else { format!("{label}. {forecast}") };
             ui::list_row(b, ("over-budget", i), label)
                 .child(div().flex_1().min_w_0().truncate().child(format!(
                     "{} · {}",
                     d.customer_name(&o.customer_id),
                     o.project
                 )))
-                .child(div().text_sm().text_color(b.grey).child(tf(
-                    "gendan.hjem.over_hours",
-                    &[("used", &format::hours(o.used_minutes)), ("budget", &format::hours(o.budget_minutes))],
+                .child(div().text_sm().text_color(b.grey).child(format!(
+                    "{}{}",
+                    tf(
+                        "gendan.hjem.over_hours",
+                        &[("used", &format::hours(o.used_minutes)), ("budget", &format::hours(o.budget_minutes))],
+                    ),
+                    if forecast.is_empty() { String::new() } else { format!(" · {forecast}") },
                 )))
                 .child(
                     div()
@@ -197,7 +227,7 @@ impl HjemScreen {
                 )
         });
         Some(
-            ui::titled_card(b, "over-budget", t("gendan.hjem.over_title"), div())
+            ui::titled_card(b, "over-budget", t("portering.budget.titel"), div())
                 .child(ui::list("over-budget-liste", t("gendan.hjem.over_title")).children(rows))
                 .into_any_element(),
         )
@@ -208,7 +238,9 @@ impl HjemScreen {
 mod tests {
     use chrono::NaiveDate;
 
-    use super::{monday, over_budget, per_day};
+    use tt_core::budget::{BudgetLevel, budget_status};
+
+    use super::{forecast_text, monday, over_budget, per_day};
     use crate::backend::{Entry, Project, ProjectStatus};
 
     fn d(day: u32) -> NaiveDate {
@@ -253,22 +285,45 @@ mod tests {
     }
 
     #[test]
-    fn over_budget_er_strengt_over_hundrede_procent() {
+    fn budgetvarsel_fra_80_procent_mest_brugt_foerst() {
         let projects = vec![
             project("praecis", Some(600), ProjectStatus::Active),
             project("over", Some(600), ProjectStatus::Active),
+            project("advarsel", Some(600), ProjectStatus::Active),
+            project("under", Some(600), ProjectStatus::Active),
             project("langt", Some(60), ProjectStatus::Completed),
             project("arkiv", Some(60), ProjectStatus::Archived),
             project("uden", None, ProjectStatus::Active),
         ];
+        let first = Some(d(1));
         let used = |id: &str| match id {
-            "praecis" => 600,
-            "over" => 660,
-            _ => 6000,
+            "praecis" => (600, first),
+            "over" => (660, first),
+            "advarsel" => (480, first),
+            "under" => (479, first),
+            _ => (6000, first),
         };
-        let v = over_budget(&projects, used);
+        let v = over_budget(&projects, d(5), used);
         let ids: Vec<&str> = v.iter().map(|o| o.project_id.as_str()).collect();
-        assert_eq!(ids, ["langt", "over"], "mest over først, arkiverede og uden budget springes over");
+        assert_eq!(
+            ids,
+            ["langt", "over", "praecis", "advarsel"],
+            "mest brugt først; under 80 %, arkiverede og uden budget springes over"
+        );
         assert_eq!(v[1].percent(), 110);
+        assert_eq!(v[2].status.level, BudgetLevel::Limit, "præcis 100 % er grænsen nået");
+        assert_eq!(v[3].status.level, BudgetLevel::Warning);
+        // 80 % efter 5 dage → brugt omkring dag 7.
+        assert_eq!(v[3].status.forecast, Some(d(7)));
+    }
+
+    #[test]
+    fn prognosetekst_skelner_mellem_naaet_og_forventet() {
+        let reached = budget_status(120, Some(60), Some(d(1)), d(5)).unwrap();
+        let warn = budget_status(48, Some(60), Some(d(1)), d(5)).unwrap();
+        assert!(reached.is_reached() && !warn.is_reached());
+        let none = budget_status(48, Some(60), None, d(5)).unwrap();
+        assert_eq!(forecast_text(&none), "");
+        assert_ne!(forecast_text(&reached), forecast_text(&warn));
     }
 }

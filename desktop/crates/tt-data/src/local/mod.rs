@@ -25,7 +25,7 @@ use crate::model::*;
 use crate::repo::Repository;
 use crate::report::{Names, build_report};
 use crate::core_rules::CoreRules;
-use crate::rules::BusinessRules;
+use crate::rules::{BusinessRules, RoundingConfig};
 use sql::*;
 
 pub type Clock = Arc<dyn Fn() -> DateTime<Utc> + Send + Sync>;
@@ -611,6 +611,15 @@ fn invoice_lines_of(conn: &Connection, invoice_id: &str) -> Result<Vec<InvoiceLi
     INVOICE_LINES.query(conn, "WHERE invoice_id = ?1 ORDER BY sort_order", vec![text(invoice_id)])
 }
 
+/// Afrundingsindstillingen på en kunde eller et projekt, som reglerne læser den.
+fn rounding_config(enabled: Option<bool>, minutes: Option<i32>, method: &Option<String>) -> RoundingConfig {
+    RoundingConfig {
+        enabled,
+        minutes,
+        method: method.as_deref().map(crate::rules::RoundingMethod::parse),
+    }
+}
+
 fn uninvoiced(conn: &Connection, client_id: Option<&str>) -> Result<Vec<TimeEntry>> {
     let mut tail = String::from(
         "WHERE is_billed = 0 AND is_prepaid = 0 AND is_billable = 1 AND invoice_id IS NULL",
@@ -702,6 +711,9 @@ impl Repository for LocalRepo {
                     notes: input.notes,
                     default_hourly_rate: input.default_hourly_rate,
                     payment_terms_days: input.payment_terms_days,
+                    rounding_enabled: input.rounding_enabled,
+                    rounding_minutes: input.rounding_minutes,
+                    rounding_method: input.rounding_method,
                     default_billable: input.default_billable.unwrap_or(true),
                     color: input.color,
                     domains,
@@ -709,7 +721,6 @@ impl Repository for LocalRepo {
                     is_archived: Some(false),
                     created_at: Some(now),
                     updated_at: Some(now),
-                    ..Client::default()
                 };
                 CLIENTS.insert(c, &client)?;
                 Ok(client)
@@ -731,7 +742,7 @@ impl Repository for LocalRepo {
                     client.name = v.trim().to_owned();
                 }
                 macro_rules! set { ($($f:ident),*) => { $( if patch.$f.is_some() { client.$f = patch.$f; } )* } }
-                set!(email, phone, company, cvr_number, notes, color);
+                set!(email, phone, company, address, postal_code, city, country, cvr_number, notes, color);
                 if let Some(v) = patch.default_hourly_rate {
                     client.default_hourly_rate = v;
                 }
@@ -740,6 +751,12 @@ impl Repository for LocalRepo {
                 }
                 if let Some(v) = patch.default_billable {
                     client.default_billable = v;
+                }
+                if let Some(r) = patch.rounding {
+                    let (enabled, minutes, method) = r.to_fields();
+                    client.rounding_enabled = enabled;
+                    client.rounding_minutes = minutes;
+                    client.rounding_method = method.map(str::to_owned);
                 }
                 if let Some(v) = &patch.domains {
                     client.domains = normalize_client_domains(v).map_err(DataError::Validation)?;
@@ -1236,6 +1253,11 @@ impl Repository for LocalRepo {
                 if !t.is_active() {
                     return Err(DataError::Conflict { reason: "not_active".into() });
                 }
+                // Et valgt klippekort hører til timerens kunde: ved kundeskift
+                // nulstilles valget til automatisk.
+                if t.client_id != target.client_id {
+                    t.prepaid_choice = None;
+                }
                 t.project_id = target.project_id;
                 t.client_id = target.client_id;
                 t.task_id = target.task_id;
@@ -1268,11 +1290,23 @@ impl Repository for LocalRepo {
                     let started = now - chrono::Duration::seconds(seconds);
                     let end = started + chrono::Duration::seconds(kept);
                     let date = started.with_timezone(&Local).date_naive();
-                    let description = input
-                        .description
-                        .filter(|d| !d.trim().is_empty())
-                        .or_else(|| Some(t.description.clone()).filter(|d| !d.trim().is_empty()))
-                        .unwrap_or_else(|| "Uden beskrivelse".into());
+                    // Uden tekst: projekt, kunde, "Tidsregistrering" (som web).
+                    let mut named_t = t.clone();
+                    named(&tx, &mut named_t);
+                    let client_name = named_t.client.as_ref().map(|c| c.name.clone()).or_else(|| {
+                        named_t
+                            .project
+                            .as_ref()
+                            .and_then(|p| p.client_id.as_ref())
+                            .and_then(|cid| CLIENTS.get::<Client>(&tx, cid).ok())
+                            .map(|c| c.name)
+                    });
+                    let description = tt_core::beskrivelse::entry_description(
+                        input.description.as_deref(),
+                        Some(&t.description),
+                        named_t.project.as_ref().map(|p| p.name.as_str()),
+                        client_name.as_deref(),
+                    );
                     let prepaid_package_id = match &t.prepaid_choice {
                         Some(PrepaidChoice::None) => None,
                         Some(PrepaidChoice::Package { package_id }) => Some(package_id.clone()),
@@ -1521,17 +1555,33 @@ impl Repository for LocalRepo {
                 }
                 let now = (inner.clock)();
                 let invoice_id = new_id();
+                // Afrunding (projekt → kunde → bruger) rammer kun fakturalinjen;
+                // posten beholder sin rå tid. Lokalt findes intet bruger-niveau.
+                let client_rounding =
+                    rounding_config(client.rounding_enabled, client.rounding_minutes, &client.rounding_method);
                 let lines: Vec<InvoiceLine> = picked
                     .iter()
                     .enumerate()
                     .map(|(i, e)| {
                         let price = e.billable_rate.unwrap_or_default();
+                        let project_rounding = e
+                            .project_id
+                            .as_ref()
+                            .and_then(|id| PROJECTS.get::<Project>(&tx, id).ok())
+                            .map(|p| rounding_config(p.rounding_enabled, p.rounding_minutes, &p.rounding_method))
+                            .unwrap_or_default();
+                        let hours = inner.rules.round_hours(
+                            e.hours,
+                            RoundingConfig::default(),
+                            client_rounding,
+                            project_rounding,
+                        );
                         InvoiceLine {
                             id: Some(new_id()),
                             description: e.description.clone().unwrap_or_default(),
-                            quantity: e.hours,
+                            quantity: hours,
                             unit_price: price,
-                            amount: (e.hours * price).round_dp(2),
+                            amount: (hours * price).round_dp(2),
                             time_entry_id: Some(e.id.clone()),
                             sort_order: i as i32,
                         }

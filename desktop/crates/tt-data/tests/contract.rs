@@ -448,6 +448,24 @@ async fn timer_klippekort(repo: &dyn Repository, clock: &FakeClock) {
     let out = repo.timer_stop(StopTimer::default()).await.unwrap().entry.unwrap();
     assert_eq!(out.entry.prepaid_package_id, None);
     assert!(out.prepaid_deduction.is_none());
+
+    // Et valgt kort hører til timerens kunde: skifter kunden, nulstilles
+    // valget, og stoppet gemmer i stedet for at afvise kortet.
+    let other = new_client(repo, "Anden kunde", Some("500")).await;
+    repo.timer_start(StartTimer { client_id: Some(c.id.clone()), description: "Skift".into(), ..Default::default() })
+        .await
+        .unwrap();
+    repo.set_prepaid_choice(Some(PrepaidChoice::Package { package_id: k.id.clone() })).await.unwrap();
+    let t = repo
+        .timer_set_target(StartTimer { client_id: Some(other.id.clone()), description: "Skift".into(), ..Default::default() })
+        .await
+        .unwrap();
+    assert_eq!(t.prepaid_choice, None);
+    assert_eq!(repo.timer().await.unwrap().prepaid_choice, None);
+    clock.advance_minutes(30);
+    let out = repo.timer_stop(StopTimer::default()).await.unwrap().entry.unwrap();
+    assert_eq!(out.entry.client_id.as_deref(), Some(other.id.as_str()));
+    assert_eq!(out.entry.prepaid_package_id, None);
 }
 
 async fn klippekort_edge_cases(repo: &dyn Repository, clock: &FakeClock) {
@@ -746,6 +764,64 @@ async fn timer_stop_subtracts_idle(repo: &dyn Repository, clock: &FakeClock) {
     assert!(!all.timer.is_active());
 }
 
+/// Kundens adresse (web's clientInput: address, postalCode, city, country)
+/// og CVR/momsnummer som fri tekst. En rettelse, der ikke nævner adressen,
+/// lader den stå; en tom tekst rydder feltet.
+async fn client_address(repo: &dyn Repository, _: &FakeClock) {
+    let c = new_client(repo, "Bageriet", None).await;
+    let u = repo
+        .update_client(
+            &c.id,
+            ClientPatch {
+                address: Some("Bagergade 1".into()),
+                postal_code: Some("8000".into()),
+                city: Some("Aarhus C".into()),
+                country: Some("Danmark".into()),
+                cvr_number: Some("SE556677889901".into()),
+                ..Default::default()
+            },
+        )
+        .await
+        .unwrap();
+    assert_eq!(u.address.as_deref(), Some("Bagergade 1"));
+    repo.update_client(&c.id, ClientPatch { phone: Some("12345678".into()), ..Default::default() }).await.unwrap();
+    let got = repo.get_client(&c.id).await.unwrap();
+    assert_eq!(
+        (got.address.as_deref(), got.postal_code.as_deref(), got.city.as_deref(), got.country.as_deref()),
+        (Some("Bagergade 1"), Some("8000"), Some("Aarhus C"), Some("Danmark")),
+        "uændret"
+    );
+    assert_eq!(got.cvr_number.as_deref(), Some("SE556677889901"));
+    repo.update_client(&c.id, ClientPatch { address: Some(String::new()), ..Default::default() }).await.unwrap();
+    let got = repo.get_client(&c.id).await.unwrap();
+    assert!(got.address.as_deref().unwrap_or("").is_empty(), "ryddet: {:?}", got.address);
+    assert_eq!(got.city.as_deref(), Some("Aarhus C"));
+}
+
+/// Timer stoppet uden tekst (web's TimerWidget): projektets navn, ellers
+/// kundens navn, ellers "Tidsregistrering". Aldrig "Uden beskrivelse", der
+/// ellers havner på fakturalinjen.
+async fn timer_stop_without_text_uses_names(repo: &dyn Repository, clock: &FakeClock) {
+    let c = new_client(repo, "Bageriet", None).await;
+    let p = repo
+        .create_project(NewProject { name: "Ny webshop".into(), client_id: Some(c.id.clone()), ..Default::default() })
+        .await
+        .unwrap();
+    let stop = |target: StartTimer| async move {
+        repo.timer_start(target).await.unwrap();
+        clock.advance_minutes(30);
+        repo.timer_stop(StopTimer::default()).await.unwrap().entry.expect("posten").entry
+    };
+    let e = stop(StartTimer { project_id: Some(p.id.clone()), ..Default::default() }).await;
+    assert_eq!(e.description.as_deref(), Some("Ny webshop"));
+    let e = stop(StartTimer { client_id: Some(c.id.clone()), ..Default::default() }).await;
+    assert_eq!(e.description.as_deref(), Some("Bageriet"));
+    let e = stop(StartTimer::default()).await;
+    assert_eq!(e.description.as_deref(), Some(tt_core::beskrivelse::fallback_label()));
+    let e = stop(StartTimer { description: "Møde".into(), project_id: Some(p.id.clone()), ..Default::default() }).await;
+    assert_eq!(e.description.as_deref(), Some("Møde"), "egen tekst vinder");
+}
+
 /// Betalingsfrist og intern kunde (web's `paymentTermsDays` og
 /// `defaultBillable`): sat ved oprettelse, uændret, når en rettelse ikke
 /// nævner dem, og `Some(None)` fjerner fristen. Tid på en intern kunde er
@@ -828,5 +904,7 @@ contract!(
     client_domains_and_site_mappings,
     account,
     timer_stop_subtracts_idle,
+    timer_stop_without_text_uses_names,
+    client_address,
     client_payment_terms_and_internal,
 );

@@ -85,6 +85,9 @@ fi
 # signeres for sig og lægges i Frameworks, ellers afviser notariseringen pakken.
 foreign="$(otool -L "$bin" | grep -v ':$' | awk '{print $1}' | grep -v -E '^(/System/Library/|/usr/lib/)' || true)"
 [[ -z "$foreign" ]] || { echo "Binæren linker til ikke-system-biblioteker:" >&2; echo "$foreign" >&2; exit 1; }
+# Med apple-fm: FoundationModels (macOS 26) skal være svagt linket, ellers
+# starter appen ikke på ældre macOS (#107). Uden featuren er der intet at tjekke.
+scripts/check-weak-foundationmodels.sh "$bin"
 
 echo "Pakker $name $version ($target) i $out"
 rm -rf "$out"

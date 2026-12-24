@@ -1,5 +1,5 @@
 import type { StatTone } from '~/components/ui/stat-tile';
-import { formatDateShort } from '~/lib/format';
+import { decimalText, formatDateShort } from '~/lib/format';
 import { translate } from '~/lib/i18n';
 import { prepaidDaysUntilExpiry, prepaidExpiryDisplayDate } from '~/lib/prepaid-expiry';
 
@@ -141,8 +141,8 @@ export function isISODate(value: string): boolean {
 
 /** "7,5" / "7.5" → 7.5; ugyldigt → null */
 export function parseDecimal(value: string): number | null {
-  const cleaned = value.trim().replace(',', '.');
-  if (cleaned === '')
+  const cleaned = decimalText(value);
+  if (cleaned === null)
     return null;
   const n = Number(cleaned);
   return Number.isFinite(n) ? n : null;

@@ -12,6 +12,8 @@
   "rapporter.group.customer": "Cliente",
   "rapporter.group.project": "Proyecto",
   "rapporter.group.day": "Día",
+  "rapporter.group.week": "Semana",
+  "rapporter.group.month": "Mes",
   "rapporter.group.label": "Tiempo por",
   "rapporter.err.from": "La fecha de inicio no es válida. Usa dd.mm.aaaa",
   "rapporter.err.to": "La fecha de fin no es válida. Usa dd.mm.aaaa",

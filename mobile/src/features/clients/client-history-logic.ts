@@ -1,7 +1,6 @@
 import type { TxKeyPath } from '~/lib/i18n';
-import { formatDateRelative, formatMoney, formatTime } from '~/lib/format';
+import { formatDateRelative, formatMoney, formatNumber, formatTime } from '~/lib/format';
 import { translate } from '~/lib/i18n';
-import { intlLocale } from '~/lib/locale';
 
 /**
  * Kundehistorikken (feature-kø F5): hvem der har rørt kunden, hvad de
@@ -100,7 +99,7 @@ export function formatValue(field: string, value: unknown): string {
   if (typeof value === 'boolean')
     return translate(value ? 'common.yes' : 'common.no');
   if (typeof value === 'number')
-    return Number.isFinite(value) ? (MONEY_FIELDS.has(field) ? formatMoney(value) : value.toLocaleString(intlLocale())) : '—';
+    return Number.isFinite(value) ? (MONEY_FIELDS.has(field) ? formatMoney(value) : formatNumber(value)) : '—';
   if (typeof value !== 'string')
     return '—';
   const text = value.trim();

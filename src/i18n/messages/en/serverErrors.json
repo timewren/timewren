@@ -240,15 +240,17 @@
     "timerRunningAnyOther": "A timer is already running on another device. Stop it first."
   },
   "integrations": {
-    "paymentAmountDiffers": "Invoice {number} is paid in {provider}, but the amount without VAT is {there} there and {here} here. It is still a draft. Correct the amount, or mark it as sent and paid yourself.",
-    "paymentNotRead": "Invoice {number} is paid in {provider}, but the amount could not be checked. It is still a draft. Press Sync now, or mark it as sent and paid yourself.",
-    "paymentAmountDiffersUnfollowed": "Invoice {number} is paid in {provider}, but the amount without VAT is {there} there and {here} here. It is still a draft. Check the amount, and mark it as sent and paid yourself.",
-    "paymentNotReadUnfollowed": "Invoice {number} is paid in {provider}, but the amount could not be checked. It is still a draft. Check it in {provider}, and mark it as sent and paid yourself.",
-    "paymentNotIssued": "Invoice {number} is paid in {provider}, but could not be marked as sent and paid here. It is still a draft. Press Sync now, or mark it as sent and paid yourself.",
-    "paymentDiffers": "Invoice {number} is paid in {provider}, but the amounts are different: {differences}. It is still a draft. Correct TimeTrack so the amounts match, and press Sync now, or mark it as sent and paid yourself.",
+    "invoiceNumbered": "Invoice {number}",
+    "draftFor": "The draft for {client}",
+    "paymentAmountDiffers": "{invoice} is paid in {provider}, but the amount without VAT is {there} there and {here} here. It is still a draft. Correct the amount, or mark it as sent and paid yourself.",
+    "paymentNotRead": "{invoice} is paid in {provider}, but the amount could not be checked. It is still a draft. Press Sync now, or mark it as sent and paid yourself.",
+    "paymentAmountDiffersUnfollowed": "{invoice} is paid in {provider}, but the amount without VAT is {there} there and {here} here. It is still a draft. Check the amount, and mark it as sent and paid yourself.",
+    "paymentNotReadUnfollowed": "{invoice} is paid in {provider}, but the amount could not be checked. It is still a draft. Check it in {provider}, and mark it as sent and paid yourself.",
+    "paymentNotIssued": "{invoice} is paid in {provider}, but could not be marked as sent and paid here. It is still a draft. Press Sync now, or mark it as sent and paid yourself.",
+    "paymentDiffers": "{invoice} is paid in {provider}, but the amounts are different: {differences}. It is still a draft. Correct TimeTrack so the amounts match, and press Sync now, or mark it as sent and paid yourself.",
     "staysDraft": {
-      "differs": "Invoice {number} is booked in {provider}, but the amounts are different: {differences}. It is therefore still a draft in TimeTrack. Correct TimeTrack so the amounts match, and press Sync now, or mark it as sent yourself.",
-      "unread": "Invoice {number} is booked in {provider}, but TimeTrack could not read every amount to check them. It is therefore still a draft. Press Sync now, or mark it as sent yourself."
+      "differs": "{invoice} is booked in {provider}, but the amounts are different: {differences}. It is therefore still a draft in TimeTrack. Correct TimeTrack so the amounts match, and press Sync now, or mark it as sent yourself.",
+      "unread": "{invoice} is booked in {provider}, but TimeTrack could not read every amount to check them. It is therefore still a draft. Press Sync now, or mark it as sent yourself."
     },
     "earlierDraftDiffers": "An earlier attempt may have created a draft in {provider} that does not match the invoice. Delete the draft in {provider} and export again.",
     "dinero": {
@@ -354,9 +356,9 @@
       "optionGone": "The choice no longer exists in {provider} or has another VAT rate now. Choose again."
     },
     "booking": {
-      "failed": "The export is a draft in {provider}, but was not booked. Book it in {provider}.{sync, select, yes { Then press Sync now under Settings → Integrations in TimeTrack.} other {}} Do not export it again. Reason: {message}",
-      "uncertain": "The export was created in {provider}, but TimeTrack does not know whether it was booked too. Check it in {provider}, and book it there if it is still a draft.{sync, select, yes { Then press Sync now under Settings → Integrations in TimeTrack.} other {}} Do not export it again. Reason: {message}",
-      "waits": "It is already a draft in {provider}. Book it there.{sync, select, yes { Then press Sync now under Settings → Integrations in TimeTrack.} other {}}"
+      "failed": "The export is a draft in {provider}, but was not booked. Book it in {provider}.{next, select, sync { Then press Sync now under Settings → Integrations in TimeTrack.} mark { Then mark the invoice as sent in TimeTrack yourself.} other {}} Do not export it again. Reason: {message}",
+      "uncertain": "The export was created in {provider}, but TimeTrack does not know whether it was booked too. Check it in {provider}, and book it there if it is still a draft.{next, select, sync { Then press Sync now under Settings → Integrations in TimeTrack.} mark { Then mark the invoice as sent in TimeTrack yourself.} other {}} Do not export it again. Reason: {message}",
+      "waits": "It is already a draft in {provider}. Book it there.{next, select, sync { Then press Sync now under Settings → Integrations in TimeTrack.} mark { Then mark the invoice as sent in TimeTrack yourself.} other {}}"
     }
   },
   "invoices": {

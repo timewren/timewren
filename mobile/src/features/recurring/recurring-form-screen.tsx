@@ -17,7 +17,7 @@ import {
 } from '~/components/ui';
 import { useCapabilities } from '~/features/capabilities/use-capabilities';
 import { errorMessage, trpc } from '~/lib/api';
-import { formatHours } from '~/lib/format';
+import { formatDecimalInput, formatHours } from '~/lib/format';
 import { translate } from '~/lib/i18n';
 import { createInFlight } from '~/lib/in-flight';
 import { showMessage, useReportLoad } from '~/lib/notify';
@@ -346,7 +346,7 @@ function TimeSection({ values, errors, set }: SectionProps) {
         onChangeText={set('hours')}
         error={errors.hours}
         keyboardType="decimal-pad"
-        placeholder={translate('recurring.form_hours_hint')}
+        placeholder={translate('recurring.form_hours_hint', { example: formatDecimalInput(1.5) })}
         testID="recurring-hours"
       />
       <Select

@@ -32,7 +32,7 @@ function EditForm({ entry }: { entry: TimeEntryDetail }) {
       showMessage({ message: translate(result.error), type: 'danger' });
       return;
     }
-    const input = { id: entry.id, data: toUpdateData(result.payload, form.state, klippekort) };
+    const input = { id: entry.id, data: toUpdateData(result.payload, form.state, { klippekort, original: entry }) };
     // `time.update` kender ikke tags, så de sættes i et eget kald — og kun
     // når de faktisk er ændret, så en redigering af beskrivelsen ikke rører dem.
     const tagsChanged = !sameTags(form.state.tagIds, manualTagIds(entry));

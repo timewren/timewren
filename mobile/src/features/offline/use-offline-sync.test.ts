@@ -13,10 +13,10 @@ jest.mock('expo-crypto', () => ({ randomUUID: () => `uuid-${++mockCounter.n}` })
 
 jest.mock('expo-network', () => ({ addNetworkStateListener: jest.fn(() => ({ remove: jest.fn() })) }));
 
-const mockDrain = jest.fn(async (_opts: { activeOrgId: string | null | undefined }) => ({ succeeded: 0 }));
-jest.mock('./drain', () => ({ drainQueue: (opts: { activeOrgId: string | null | undefined }) => mockDrain(opts) }));
+const mockDrain = jest.fn(async () => ({ succeeded: 0 }));
+jest.mock('./drain', () => ({ drainQueue: () => mockDrain() }));
 
-const mockCaps = { isLoading: false, isError: false, orgId: 'org-a' as string | null };
+const mockCaps = { hasData: true, isLoading: false, isError: false, orgId: 'org-a' as string | null };
 jest.mock('~/features/capabilities/use-capabilities', () => ({ useCapabilities: () => mockCaps }));
 
 jest.mock('~/features/auth/use-auth-store', () => ({ useAuthStore: { use: { status: () => 'signIn' } } }));
@@ -48,6 +48,7 @@ describe('useOfflineSync', () => {
   beforeEach(() => {
     mockMemory.clear();
     mockDrain.mockClear();
+    mockCaps.hasData = true;
     mockCaps.isLoading = false;
     mockCaps.orgId = 'org-a';
     useOfflineQueue.setState({ items: [], isOnline: false, isSyncing: false, ownerUserId: undefined, activeOrgId: undefined });
@@ -74,15 +75,27 @@ describe('useOfflineSync', () => {
 
   it('prøver igen, når organisationen bliver kendt efter kold start', async () => {
     onlineManager.setOnline(true);
+    mockCaps.hasData = false;
     mockCaps.isLoading = true;
     offlineQueue().enqueue({ type: 'time.create', payload: createPayload });
     const { rerender } = renderHook(() => useOfflineSync());
     await flush();
     mockDrain.mockClear();
 
+    mockCaps.hasData = true;
     mockCaps.isLoading = false;
     rerender({});
     await flush();
-    expect(mockDrain).toHaveBeenCalledWith({ activeOrgId: 'org-a' });
+    expect(mockDrain).toHaveBeenCalled();
+    expect(offlineQueue().activeOrgId).toBe('org-a');
+  });
+
+  it('regner organisationen for ukendt, mens hentningen er på pause uden net', async () => {
+    // Et kald på pause er hverken `isLoading` eller `isError`, og `orgId` er null.
+    mockCaps.hasData = false;
+    mockCaps.orgId = null;
+    renderHook(() => useOfflineSync());
+    await flush();
+    expect(offlineQueue().activeOrgId).toBeUndefined();
   });
 });

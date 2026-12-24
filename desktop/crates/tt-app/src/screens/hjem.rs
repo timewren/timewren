@@ -14,6 +14,8 @@ use gpui_kit::*;
 mod uge;
 // observer: "Lær TimeTrack at kende".
 pub mod laer;
+// portering: ufaktureret-radaren (Tauri #15).
+pub(crate) mod radar;
 
 use crate::app::AppCtx;
 use crate::backend::{
@@ -51,6 +53,8 @@ pub struct Snapshot {
     pub cards: Vec<PunchCard>,
     /// gendan: ugens total og projekter over budget.
     pub week: uge::WeekStats,
+    /// portering: ufaktureret tid pr. kunde og projekt.
+    pub radar: tt_core::radar::Radar,
     /// aktivitet: dagens blokke uden kunde (antal, sekunder).
     pub unclear: (usize, u32),
 }
@@ -59,13 +63,17 @@ impl Snapshot {
     fn load(b: &dyn Backend) -> crate::backend::Result<Snapshot> {
         let today = b.today();
         let projects = b.projects(None, true)?;
+        let customers = b.customers(true)?;
+        let entries = b.entries(crate::backend::DateRange::day(today))?;
         Ok(Snapshot {
             today,
             timer: b.timer()?,
-            customers: b.customers(true)?,
             week: uge::load(b, today, &projects)?,
+            // Radaren er en ekstra; fejler den, vises hjem uden.
+            radar: radar::load_cached(b, &customers, &projects, &entries).unwrap_or_default(),
+            customers,
             projects,
-            entries: b.entries(crate::backend::DateRange::day(today))?,
+            entries,
             suggestions: b.suggestions(today)?,
             cards: b.punch_cards(None)?,
             // Aktiviteten er en ekstra; fejler den, vises kortet uden.
@@ -496,6 +504,70 @@ impl HjemScreen {
         }
     }
 
+    /// Vælg, hvilket klippekort den kørende timers post trækkes fra ved stop
+    /// (Tauri #46): automatisk, intet kort eller et bestemt kort.
+    pub fn set_timer_card(&mut self, choice: crate::backend::CardChoice, cx: &mut Context<Self>) {
+        self.mutate(cx, move |b| b.timer_set_card(choice));
+    }
+
+    /// Kortene, timeren kan trække fra: kundens aktive kort.
+    fn timer_cards<'a>(&self, d: &'a Snapshot) -> Vec<&'a PunchCard> {
+        let tm = &d.timer;
+        if tm.status == TimerStatus::Idle {
+            return vec![];
+        }
+        let Some(customer) = tm.customer_id.as_deref() else {
+            return vec![];
+        };
+        let mut cards: Vec<&PunchCard> = d
+            .cards
+            .iter()
+            .filter(|c| c.customer_id == customer && c.is_active(d.today))
+            .collect();
+        cards.sort_by_key(|c| (c.expires.is_none(), c.expires, c.purchased));
+        cards
+    }
+
+    /// Valget af klippekort under en kørende timer. `None`, når kunden ikke har
+    /// et aktivt kort at vælge imellem.
+    fn render_card_choice(&self, d: &Snapshot, cx: &mut Context<Self>) -> Option<AnyElement> {
+        use crate::backend::CardChoice;
+        let cards = self.timer_cards(d);
+        if cards.is_empty() {
+            return None;
+        }
+        let mut options: Vec<String> = vec![
+            t("portering.timer.kort_auto").to_string(),
+            t("portering.timer.kort_intet").to_string(),
+        ];
+        options.extend(cards.iter().map(|c| c.name.clone()));
+        let selected = match &d.timer.card {
+            CardChoice::Auto => 0,
+            CardChoice::None => 1,
+            CardChoice::Card(id) => cards.iter().position(|c| &c.id == id).map_or(0, |i| i + 2),
+        };
+        let ids: Vec<crate::backend::Id> = cards.iter().map(|c| c.id.clone()).collect();
+        let weak = cx.entity().downgrade();
+        let opts: Vec<&str> = options.iter().map(String::as_str).collect();
+        Some(
+            ui::segment(
+                "timer-klippekort",
+                t("portering.timer.kort_label"),
+                &opts,
+                selected,
+                move |i, _, cx| {
+                    let choice = match i {
+                        0 => CardChoice::Auto,
+                        1 => CardChoice::None,
+                        n => CardChoice::Card(ids[n - 2].clone()),
+                    };
+                    let _ = weak.update(cx, |s, cx| s.set_timer_card(choice, cx));
+                },
+            )
+            .into_any_element(),
+        )
+    }
+
     pub fn stop_timer(&mut self, cx: &mut Context<Self>) {
         let update = self.unsaved_description(cx);
         self.error = None;
@@ -509,6 +581,8 @@ impl HjemScreen {
             },
             |this, res, cx| match res {
                 Ok(saved) => {
+                    // En timer over midnat gemmes på dagen, den startede.
+                    radar::forget();
                     if let Some(msg) = crate::timer::stop_notice(saved.as_ref()) {
                         this.ctx.notify_user(msg, cx);
                     }
@@ -571,6 +645,12 @@ impl HjemScreen {
     }
 
     // ---------- Hurtig registrering ----------
+
+    /// Markøren i hurtig registrerings timefelt (global genvej).
+    pub fn focus_quick(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.quick.hours.update(cx, |s, cx| s.focus(window, cx));
+        cx.notify();
+    }
 
     pub fn submit_quick(&mut self, _window: &mut Window, cx: &mut Context<Self>) {
         let hours = self.quick.hours.read(cx).value();
@@ -752,6 +832,7 @@ impl HjemScreen {
                                 .id("timer-beskrivelse")
                                 .aria_label(t("hjem.timer.beskrivelse_label")),
                         )
+                        .children(self.render_card_choice(d, cx))
                         .child(buttons),
                 ),
         )
@@ -1292,6 +1373,7 @@ impl Render for HjemScreen {
                                 .min_w_0()
                                 .gap(px(tk::GAP_SECTION))
                                 .children(self.render_laer(&d, &b, cx))
+                                .children(self.render_radar(&d, &b))
                                 .child(self.render_suggestions(&d, &b, cx))
                                 .child(self.render_entries(&d, &b))
                                 .child(self.render_week(&d, &b))
@@ -1372,6 +1454,42 @@ mod tests {
         assert_eq!(pos(13.0), 0.5);
         assert_eq!(pos(22.0), 1.0);
     }
+
+    /// Tauri #46: valget på timeren afgør, hvilket kort posten trækkes fra.
+    #[test]
+    fn timerens_kortvalg_afgoer_hvilket_kort_der_traekkes_fra() {
+        use crate::backend::{CardChoice, TimerTarget};
+        let m = MockBackend::with_today(NaiveDate::from_ymd_opt(2026, 10, 26).unwrap());
+        let card = m
+            .punch_cards(None)
+            .unwrap()
+            .into_iter()
+            .find(|c| c.is_active(m.today()))
+            .expect("demoen har et aktivt klippekort");
+        let used = |m: &MockBackend| {
+            m.punch_cards(None).unwrap().into_iter().find(|c| c.id == card.id).unwrap().used_minutes
+        };
+        let target = TimerTarget { customer_id: Some(card.customer_id.clone()), ..Default::default() };
+
+        // Intet kort: kortet røres ikke.
+        m.demo_timer(target.clone(), 30 * 60);
+        m.timer_set_card(CardChoice::None).unwrap();
+        assert_eq!(m.timer().unwrap().card, CardChoice::None);
+        m.timer_stop().unwrap();
+        assert_eq!(used(&m), card.used_minutes);
+
+        // Et bestemt kort: det trækkes fra.
+        m.demo_timer(target, 30 * 60);
+        m.timer_set_card(CardChoice::Card(card.id.clone())).unwrap();
+        m.timer_stop().unwrap();
+        assert_eq!(used(&m), card.used_minutes + 30);
+
+        // Et kort fra en anden kunde afvises, og uden timer er der intet at vælge til.
+        m.demo_timer(TimerTarget { customer_id: Some("en_anden".into()), ..Default::default() }, 60);
+        assert!(m.timer_set_card(CardChoice::Card(card.id.clone())).is_err());
+        m.timer_discard().unwrap();
+        assert!(m.timer_set_card(CardChoice::None).is_err());
+    }
 }
 
 /// Headless tests af hele skærmen: `cargo test --features probe hjem`.
@@ -1442,7 +1560,7 @@ mod probe_tests {
         let a = testing::a11y(cx, h);
         assert!(a.has_label_containing("Denne uge: "), "{:?}", a.labels);
         assert!(a.has_label_containing("i forhold til sidste uge") || a.has_label_containing("som sidste uge"));
-        assert!(a.has_label_containing("Over budget"));
+        assert!(a.has_label_containing("Budget"));
         assert!(a.has_label_containing(&format!("{}: ", p.name)) || a.has_label_containing(&p.name));
         assert!(a.has_label_containing("af 1 t"));
     }

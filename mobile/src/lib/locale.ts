@@ -1,11 +1,12 @@
 import type { Locale } from 'date-fns';
 import { da, de, enGB, es } from 'date-fns/locale';
 import i18n from 'i18next';
+import { isTimeWren } from '~/features/server/server-config';
 
 /**
  * Sprogets Intl-kode og date-fns-locale til tal, datoer og sortering.
- * Dansk er kildesprog. Datoer og faste ord følger altid appens sprog; tal på engelsk beholder
- * dansk talformat (appen er til danske freelancere), mens tysk og spansk følger deres eget sprog.
+ * Dansk er kildesprog. Datoer og faste ord følger altid appens sprog. I TimeTrack beholder tal på
+ * engelsk dansk format (appen er til danske freelancere); i TimeWren følger tal også sproget.
  */
 type FormatLanguage = 'da' | 'en' | 'de' | 'es';
 
@@ -25,9 +26,14 @@ const INTL_DATE_LOCALES: Record<FormatLanguage, string> = { ...INTL_LOCALES, en:
 
 const DATE_FNS_LOCALES: Record<FormatLanguage, Locale> = { da, en: enGB, de, es };
 
-/** Intl-kode til tal: `toLocaleString`, `localeCompare` og `toLocaleLowerCase`. */
+/** Intl-kode til sortering og søgning: `localeCompare` og `toLocaleLowerCase`. Tal: `intlNumberLocale`. */
 export function intlLocale(): string {
   return INTL_LOCALES[formatLanguage()];
+}
+
+/** Intl-kode til tal. Bruges gennem hjælperne i `~/lib/format`, ikke direkte. */
+export function intlNumberLocale(): string {
+  return isTimeWren ? intlDateLocale() : intlLocale();
 }
 
 /** Intl-kode til datoer og klokkeslæt (`Intl.DateTimeFormat`). */

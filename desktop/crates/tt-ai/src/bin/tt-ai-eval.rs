@@ -7,7 +7,8 @@
 //! tt-ai-eval <labelset.json> --backend none        kun spørgsmålene (antal, kandidater)
 //!   [--max N]          højst N spørgsmål (jævnt fordelt over sættet)
 //!   [--json <fil>]     resultatet som JSON (til docs/)
-//!   [--detaljer]       én linje pr. spørgsmål (kun syntetiske sæt: titler vises)
+//!   [--detaljer]       én linje pr. spørgsmål (titler og kundenavne kun for
+//!                      syntetiske sæt; ellers program, titlens længde og id'er)
 //! ```
 //!
 //! Matcheren kører på sættet uden læring (som `tt-matcher-eval`), og de
@@ -100,6 +101,7 @@ fn run(args: &[String]) -> Result<(), String> {
         .transpose()?;
     let raw = std::fs::read_to_string(path).map_err(|e| format!("{path}: {e}"))?;
     let set: Labelset = serde_json::from_str(&raw).map_err(|e| format!("{path}: {e}"))?;
+    let show_text = shows_text(&set.name);
 
     let all = questions(&set);
     let total = all.len();
@@ -188,24 +190,10 @@ fn run(args: &[String]) -> Result<(), String> {
             }
         }
         if details {
-            let name = |id: Option<&str>| {
-                q.candidates
-                    .iter()
-                    .find(|c| Some(c.client_id.as_str()) == id)
-                    .map(|c| c.client_name.clone())
-                    .unwrap_or_else(|| "-".into())
-            };
+            let facit = q.expected.as_ref().and_then(|e| e.client_id.as_deref());
             eprintln!(
-                "[{i}] {} | {} | {} | {:?} -> facit {} / svar {}",
-                q.block.app,
-                q.block.title,
-                q.block.domain.as_deref().unwrap_or(""),
-                q.block.path,
-                name(q.expected.as_ref().and_then(|e| e.client_id.as_deref())),
-                match &answer_view {
-                    Some(id) => name(Some(id)),
-                    None => "ingen".into(),
-                }
+                "[{i}] {}",
+                detail_line(q, facit, answer_view.as_deref(), show_text)
             );
         }
         if (i + 1) % 25 == 0 {
@@ -315,6 +303,47 @@ fn build_local(_args: &[String]) -> Result<Built, String> {
     Err("bygget uden featuren local-llm".into())
 }
 
+/// `--detaljer` viser kun titler, domæner, stier og kundenavne for de
+/// syntetiske sæt i `crates/tt-matcher/testdata` (navnet begynder med
+/// "Syntetisk"). Et sæt fra rigtig aktivitet (eller et anonymiseret sæt) viser
+/// kun programmet, titlens længde og kunde-id'er (#107).
+fn shows_text(set_name: &str) -> bool {
+    set_name
+        .trim_start()
+        .to_lowercase()
+        .starts_with("syntetisk")
+}
+
+/// Én linje til `--detaljer` (uden spørgsmålets nummer).
+fn detail_line(q: &Question, facit: Option<&str>, answer: Option<&str>, show_text: bool) -> String {
+    let who = |id: Option<&str>| match id {
+        None => "ingen".to_string(),
+        Some(id) if !show_text => id.to_string(),
+        Some(id) => q
+            .candidates
+            .iter()
+            .find(|c| c.client_id == id)
+            .map(|c| c.client_name.clone())
+            .unwrap_or_else(|| id.to_string()),
+    };
+    let block = if show_text {
+        format!(
+            "{} | {} | {} | {:?}",
+            q.block.app,
+            q.block.title,
+            q.block.domain.as_deref().unwrap_or(""),
+            q.block.path
+        )
+    } else {
+        format!(
+            "{} | titel {} tegn (skjult: ikke et syntetisk sæt)",
+            q.block.app,
+            q.block.title.chars().count()
+        )
+    };
+    format!("{block} -> facit {} / svar {}", who(facit), who(answer))
+}
+
 fn percentile(sorted: &[u128], p: f64) -> u128 {
     if sorted.is_empty() {
         return 0;
@@ -378,4 +407,54 @@ fn write_json(args: &[String], r: &EvalResult) -> Result<(), String> {
         std::fs::write(out, json + "\n").map_err(|e| format!("{out}: {e}"))?;
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn question() -> Question {
+        Question {
+            block: BlockSummary {
+                app: "Safari".into(),
+                title: "Faktura til Bageriet Hjørnet".into(),
+                domain: Some("bageriet.dk".into()),
+                path: Some("/Users/x/kunder/bageriet".into()),
+                ..Default::default()
+            },
+            candidates: vec![Candidate {
+                client_id: "c1".into(),
+                client_name: "Bageriet Hjørnet".into(),
+                ..Default::default()
+            }],
+            expected: None,
+        }
+    }
+
+    #[test]
+    fn kun_syntetiske_saet_viser_tekst() {
+        assert!(shows_text("Syntetisk sæt v2 (10 dage)"));
+        assert!(shows_text("syntetisk labelset"));
+        assert!(!shows_text("Mads' uge 47"));
+        assert!(!shows_text("Anonymiseret testsæt"));
+        assert!(!shows_text(""));
+    }
+
+    #[test]
+    fn detaljer_fra_et_rigtigt_saet_viser_ingen_titler_eller_navne() {
+        let q = question();
+        let line = detail_line(&q, Some("c1"), None, false);
+        for secret in ["Faktura", "Bageriet", "bageriet.dk", "/Users"] {
+            assert!(!line.contains(secret), "{secret} i {line}");
+        }
+        assert!(line.contains("Safari"), "{line}");
+        assert!(line.contains("facit c1 / svar ingen"), "{line}");
+
+        let synthetic = detail_line(&q, Some("c1"), Some("c1"), true);
+        assert!(
+            synthetic.contains("Faktura til Bageriet Hjørnet"),
+            "{synthetic}"
+        );
+        assert!(synthetic.contains("svar Bageriet Hjørnet"), "{synthetic}");
+    }
 }

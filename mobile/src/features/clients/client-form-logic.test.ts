@@ -23,13 +23,20 @@ describe('client-form-logic', () => {
   });
 
   it('toClientInput: tomme felter bliver undefined, komma bliver punktum', () => {
-    const input = toClientInput({ ...EMPTY_CLIENT, name: ' Kunde ', defaultHourlyRate: '850,5', color: '#2563EB', phone: ' ' });
+    const input = toClientInput({ ...EMPTY_CLIENT, name: ' Kunde ', defaultHourlyRate: '850,5', color: '#2563EB', phone: ' ' }, undefined);
     expect(input.name).toBe('Kunde');
     expect(input.defaultHourlyRate).toBe('850.5');
     expect(input.color).toBe('#2563EB');
     expect(input.phone).toBeUndefined();
     expect(input.company).toBeUndefined();
     expect(input.email).toBe('');
+  });
+
+  it('toClientInput: en redigering beholder kundens land, som formularen ikke viser', () => {
+    // `clients.update` erstatter hele rækken: et udeladt land bliver nulstillet.
+    const existing = { country: 'Tyskland' } as Parameters<typeof toClientInput>[1];
+    expect(toClientInput({ ...EMPTY_CLIENT, name: 'Kunde' }, existing).country).toBe('Tyskland');
+    expect(toClientInput({ ...EMPTY_CLIENT, name: 'Kunde' }, undefined).country).toBeUndefined();
   });
 
   it('cvr: normalisering og opslagsgrænser', () => {

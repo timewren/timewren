@@ -5,7 +5,7 @@ import { Pressable, View } from 'react-native';
 import { Card, EmptyState, SectionHeader, Text } from '~/components/ui';
 import { href } from '~/features/more/links';
 import { trpc } from '~/lib/api';
-import { formatHours } from '~/lib/format';
+import { formatHours, formatPercentValue } from '~/lib/format';
 import { translate } from '~/lib/i18n';
 import { SectionState } from './section-state';
 
@@ -58,7 +58,7 @@ export function BarRow({ label, value, share, onPress }: BarRowProps) {
       <View className="flex-row items-center justify-between">
         <Text className="flex-1 text-sm text-foreground" numberOfLines={1}>{label}</Text>
         <Text className="text-sm font-medium text-foreground">{value}</Text>
-        <Text className="ml-2 w-10 text-right text-xs text-muted-foreground">{`${pct} %`}</Text>
+        <Text className="ml-2 w-10 text-right text-xs text-muted-foreground">{formatPercentValue(pct)}</Text>
       </View>
       <View className="mt-1 h-2 overflow-hidden rounded-full bg-muted">
         <View className="h-2 rounded-full bg-primary-600 dark:bg-primary-400" style={{ width: `${Math.max(2, pct)}%` }} />

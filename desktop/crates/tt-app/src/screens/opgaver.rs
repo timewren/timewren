@@ -1478,6 +1478,7 @@ impl OpgaverScreen {
             move |b| b.create_entry_with_card(input, crate::backend::CardChoice::Auto),
             move |this, res, cx| match res {
                 Ok(e) => {
+                    super::hjem::radar::forget();
                     this.log = None;
                     this.notice = Some((
                         tf("opx.log.saved", &[("time", &mins(e.minutes)), ("title", &title)]).into(),

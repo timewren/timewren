@@ -3,6 +3,8 @@
  * (src/lib/enterprise/timesheet.ts) så "1,5", "1:30", "90m", "1t30" giver det samme.
  */
 
+import { formatDecimalInput } from '~/lib/format';
+
 export const MAX_HOURS = 24;
 
 const COLON_RE = /^(\d{1,2}):(\d{1,2})$/;
@@ -10,6 +12,7 @@ const HOURS_MINUTES_RE = /^(\d{1,2})[th](\d{1,2})?m?$/;
 const MINUTES_ONLY_RE = /^(\d{1,4})m$/;
 const DECIMAL_RE = /^\d+([.,]\d+)?$/;
 const WHITESPACE_RE = /\s+/g;
+const SPLIT_DIGITS_RE = /\d\s+\d/;
 
 function round2(n: number): number {
   return Math.round(n * 100) / 100;
@@ -17,8 +20,11 @@ function round2(n: number): number {
 
 /**
  * "1,5" → 1.5 · "1:30" → 1.5 · "90m" → 1.5 · "1t30" → 1.5 · "" → 0 · ugyldigt → null.
+ * "1 2" er ikke 12: et mellemrum mellem to cifre gør teksten ugyldig.
  */
 export function parseHoursInput(input: string): number | null {
+  if (SPLIT_DIGITS_RE.test(input))
+    return null;
   const trimmed = input.trim().toLowerCase().replace(WHITESPACE_RE, '');
   if (trimmed === '')
     return 0;
@@ -55,11 +61,11 @@ export function parseHoursInput(input: string): number | null {
   return round2(value);
 }
 
-/** 1.5 → "1,5" (til tal-feltet: decimalkomma, max 2 decimaler). */
+/** 1.5 → "1,5" (til tal-feltet: sprogets decimaltegn, max 2 decimaler). */
 export function formatHoursInput(hours: number): string {
   if (!Number.isFinite(hours))
     return '';
-  return String(round2(hours)).replace('.', ',');
+  return formatDecimalInput(round2(hours));
 }
 
 /** "09:00" → { h: 9, m: 0 } — null ved ugyldigt. */

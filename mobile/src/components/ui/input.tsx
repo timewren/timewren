@@ -42,12 +42,14 @@ const inputTv = tv({
 
 export type NInputProps = {
   label?: string;
+  /** Sæt den til 1, når felter står side om side og skal flugte. */
+  labelNumberOfLines?: number;
   disabled?: boolean;
   error?: string;
 } & TextInputProps;
 
 export function Input({ ref, ...props }: NInputProps & { ref?: React.Ref<NTextInput | null> }) {
-  const { label, error, testID, onBlur: onBlurProp, onFocus: onFocusProp, accessibilityLabel, accessibilityHint, ...inputProps } = props;
+  const { label, labelNumberOfLines, error, testID, onBlur: onBlurProp, onFocus: onFocusProp, accessibilityLabel, accessibilityHint, ...inputProps } = props;
   const [isFocussed, setIsFocussed] = React.useState(false);
 
   const onBlur = React.useCallback(
@@ -78,6 +80,7 @@ export function Input({ ref, ...props }: NInputProps & { ref?: React.Ref<NTextIn
         <Text
           testID={testID ? `${testID}-label` : undefined}
           className={styles.label()}
+          numberOfLines={labelNumberOfLines}
           accessible={false}
         >
           {label}

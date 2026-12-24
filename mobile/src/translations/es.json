@@ -18,6 +18,7 @@
       "too_many_attempts": "Demasiados intentos. Espera un momento e inténtalo de nuevo.",
       "user_exists": "Ya existe una cuenta con este correo. Inicia sesión."
     },
+    "link_ignored": "No se ha usado el enlace. Ha caducado o no se solicitó en este teléfono. Inicia sesión en la app o solicita aquí un nuevo enlace de inicio de sesión.",
     "link_sent_body": "Hemos enviado un enlace de inicio de sesión a {{email}}. Ábrelo en este teléfono.",
     "link_sent_title": "Revisa tu bandeja de entrada",
     "no_account_hint": "¿Aún no tienes cuenta? Créala aquí",
@@ -34,6 +35,7 @@
       "sent_title": "Confirma tu correo electrónico",
       "submit": "Crear cuenta",
       "subtitle": "30 días de prueba gratis, sin tarjeta.",
+      "subtitle_neutral": "Crea una cuenta para empezar.",
       "terms": "Al crear una cuenta aceptas los términos y la política de privacidad en {{site}}.",
       "title": "Crear cuenta"
     },
@@ -687,8 +689,8 @@
     "errors": {
       "date_invalid": "Elige una fecha válida",
       "description_required": "Escribe una descripción",
-      "hours_invalid": "Número de horas no válido, por ejemplo 1,5 · 1:30 · 90m",
-      "hours_min": "Indica al menos 0,01 horas",
+      "hours_invalid": "Número de horas no válido, por ejemplo {{example}} · 1:30 · 90m",
+      "hours_min": "Indica al menos {{min}} horas",
       "range_invalid": "Indica una hora de inicio y de fin válidas (hh:mm)"
     },
     "filter_billable": "Facturable",
@@ -702,7 +704,7 @@
       "description_placeholder": "¿Qué has hecho?",
       "end": "Fin",
       "hours": "Horas",
-      "hours_placeholder": "p. ej., 1,5 o 1:30",
+      "hours_placeholder": "p. ej., {{example}} o 1:30",
       "internal_hint": "Sin cliente ni proyecto, el tiempo se registra como tiempo interno.",
       "mode_duration": "Duración",
       "mode_range": "Inicio/fin",
@@ -837,12 +839,14 @@
     "line_unit_price": "Precio unitario",
     "lines": "Líneas",
     "lines_add": "Añadir línea",
+    "lines_missing_number": "Rellena la cantidad y el precio en todas las líneas.",
     "lines_move_down": "Mover línea hacia abajo",
     "lines_move_up": "Mover línea hacia arriba",
     "lines_problem": "Rellena la descripción en todas las líneas o elimina la que no deba incluirse.",
     "lines_remove": "Eliminar línea",
     "lines_save": "Guardar cambios",
     "lines_saved": "Líneas de factura guardadas",
+    "lines_unreadable": "Corrige las cantidades y los precios que no se pueden leer como números.",
     "module_off_body": "La facturación está desactivada para tu organización. Un administrador puede activar el módulo en los ajustes de la web.",
     "module_off_title": "La facturación no está activa",
     "net": "Neto",
@@ -882,7 +886,7 @@
     "time_entries": "Registros",
     "title": "Facturas",
     "updated_ok": "Factura actualizada",
-    "vat": "IVA ({{rate}} %)"
+    "vat": "IVA ({{rate}})"
   },
   "local": {
     "account_body": "Tu tiempo se guarda solo en este teléfono. Crea una cuenta gratuita para tener copia de seguridad, sincronización con la web y facturación.",
@@ -1269,6 +1273,7 @@
     "history": "Historial de consumo",
     "hourly_rate": "Tarifa por hora",
     "hours": "Horas",
+    "hours_placeholder": "p. ej., 5",
     "low_balance": "Saldo bajo",
     "manual_entry": "Descuento manual",
     "module_disabled_body": "Activa el módulo en Ajustes en {{webHost}}.",
@@ -1303,8 +1308,8 @@
     "empty_body": "Crea un proyecto con precio fijo para que podamos vigilar el presupuesto.",
     "empty_title": "Sin proyectos activos",
     "health_title": "Presupuesto de todos los proyectos",
-    "needs_attention_one": "1 proyecto ha usado al menos el {{pct}} % de su presupuesto",
-    "needs_attention_other": "{{count}} proyectos han usado al menos el {{pct}} % de su presupuesto",
+    "needs_attention_one": "1 proyecto ha usado al menos el {{pct}} de su presupuesto",
+    "needs_attention_other": "{{count}} proyectos han usado al menos el {{pct}} de su presupuesto",
     "no_budget": "Sin precio de presupuesto",
     "no_module_body": "Los proyectos están desactivados para esta cuenta.",
     "no_module_title": "No hay proyectos que mostrar",
@@ -1387,7 +1392,7 @@
     "error_day": "Elige el día en que se repite.",
     "error_description": "Escribe en qué se emplea el tiempo.",
     "error_end_before_start": "La fecha de fin debe ser posterior a la de inicio.",
-    "error_hours": "Escribe cuántas horas, por ejemplo 6 o 1,5.",
+    "error_hours": "Escribe cuántas horas, por ejemplo 6 o {{example}}.",
     "error_name": "Escribe un nombre de al menos dos caracteres.",
     "form_active": "Ejecutar la plantilla",
     "form_client": "Cliente",
@@ -1398,7 +1403,7 @@
     "form_end_date": "Fecha de fin (opcional)",
     "form_frequency": "Se repite",
     "form_hours": "Horas",
-    "form_hours_hint": "6 o 1,5",
+    "form_hours_hint": "6 o {{example}}",
     "form_multi_hint": "La plantilla tiene varios clientes. Se conservan, pero solo se pueden cambiar en la web.",
     "form_name": "Nombre",
     "form_name_placeholder": "p. ej., «Soporte de los lunes en Acme»",
@@ -1783,7 +1788,7 @@
       "title": "Tu empresa"
     },
     "done": {
-      "body": "Tu periodo de prueba está activo. Inicia un temporizador o explora la app.",
+      "body": "Tu espacio de trabajo está listo. Inicia un temporizador o explora la app.",
       "cta": "Ir a la app",
       "title": "¡Todo listo!"
     },
@@ -1791,6 +1796,7 @@
     "skip": "Omitir",
     "start": {
       "body": "Preparamos tu espacio de trabajo con 30 días de prueba gratuita. Sin tarjeta, sin compromiso.",
+      "body_neutral": "Preparamos tu espacio de trabajo para que puedas empezar a registrar tiempo enseguida.",
       "cta": "Empezar",
       "title": "Te damos la bienvenida a {{appName}}"
     }

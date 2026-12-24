@@ -3,6 +3,7 @@ import { useRouter } from 'expo-router';
 import * as React from 'react';
 import { isAppleCancel, signInWithApple } from '~/lib/auth/apple';
 import { authClient } from '~/lib/auth/client';
+import { expectAuthLink } from '~/lib/auth/expected-link';
 import { translate } from '~/lib/i18n';
 import { showMessage } from '~/lib/notify';
 import { authErrorMessage } from './auth-errors';
@@ -56,6 +57,7 @@ export function useSignup() {
   }, [router]);
 
   const signUpWithEmail = () => run('email', async () => {
+    expectAuthLink();
     const { data, error } = await authClient.signUp.email({
       name: name.trim(),
       email: email.trim().toLowerCase(),
@@ -83,6 +85,7 @@ export function useSignup() {
       }
     }
     else {
+      expectAuthLink();
       const result = provider === 'microsoft'
         ? await authClient.signIn.oauth2({ providerId: 'microsoft-entra-id', callbackURL: '/' })
         : await authClient.signIn.social({ provider, callbackURL: '/' });

@@ -186,15 +186,20 @@ impl MoedeKort {
                 self.ctx.mutate(
                     cx,
                     move |b| crate::idle::resolve_assign(b, &p, &target),
-                    move |_, res, cx| match res {
-                        Ok(out) => ctx.notify_user(out.message(), cx),
-                        Err(e) => {
-                            // Intet er ændret: stil spørgsmålet igen, så det kan besvares.
-                            ctx.hub.update(cx, |h, cx| {
-                                h.idle.push(again);
-                                cx.notify();
-                            });
-                            ctx.notify_user(e.to_string(), cx);
+                    move |_, res, cx| {
+                        // Også ved fejl: posten kan være gemt, selv om timeren ikke
+                        // startede igen, eller posten ikke kunne fjernes igen.
+                        crate::screens::hjem::radar::forget();
+                        match res {
+                            Ok(out) => ctx.notify_user(out.message(), cx),
+                            Err(e) => {
+                                // Stil spørgsmålet igen, så det kan besvares.
+                                ctx.hub.update(cx, |h, cx| {
+                                    h.idle.push(again);
+                                    cx.notify();
+                                });
+                                ctx.notify_user(e.to_string(), cx);
+                            }
                         }
                     },
                 );

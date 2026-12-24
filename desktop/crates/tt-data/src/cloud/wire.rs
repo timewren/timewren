@@ -35,10 +35,10 @@ pub fn client_update_data(cur: &Client, p: &ClientPatch) -> Value {
     put(&mut m, "email", pick(&p.email, &cur.email));
     put(&mut m, "phone", pick(&p.phone, &cur.phone));
     put(&mut m, "company", pick(&p.company, &cur.company));
-    put(&mut m, "address", s(&cur.address));
-    put(&mut m, "city", s(&cur.city));
-    put(&mut m, "postalCode", s(&cur.postal_code));
-    put(&mut m, "country", s(&cur.country));
+    put(&mut m, "address", pick(&p.address, &cur.address));
+    put(&mut m, "city", pick(&p.city, &cur.city));
+    put(&mut m, "postalCode", pick(&p.postal_code, &cur.postal_code));
+    put(&mut m, "country", pick(&p.country, &cur.country));
     put(&mut m, "cvrNumber", pick(&p.cvr_number, &cur.cvr_number));
     put(&mut m, "notes", pick(&p.notes, &cur.notes));
     // Udeladt = ryddet i web (`|| null`): så fjernes satsen.
@@ -57,6 +57,19 @@ pub fn client_update_data(cur: &Client, p: &ClientPatch) -> Value {
         m.insert("paymentTermsDays".into(), json!(days));
     }
     put(&mut m, "defaultBillable", p.default_billable.map(|b| json!(b)));
+    // Afrundingen følger med, ellers rydder web den ved hver rettelse af kunden
+    // (web erstatter hele kunden, som for projekter nedenfor). En ny værdi
+    // vinder; "arv" sender ingen af de tre felter.
+    let (enabled, minutes, method) = match p.rounding {
+        Some(r) => {
+            let (e, mi, me) = r.to_fields();
+            (e, mi, me.map(str::to_owned))
+        }
+        None => (cur.rounding_enabled, cur.rounding_minutes, cur.rounding_method.clone()),
+    };
+    put(&mut m, "roundingEnabled", enabled.map(|x| json!(x)));
+    put(&mut m, "roundingMinutes", minutes.map(|x| json!(x)));
+    put(&mut m, "roundingMethod", method.map(|x| json!(x)));
     Value::Object(m)
 }
 
@@ -73,7 +86,7 @@ pub fn client_update_data(cur: &Client, p: &ClientPatch) -> Value {
 /// om fra projekt/kunde, så en rettet beskrivelse ville ændre en særpris.
 pub fn entry_update_data(e: &TimeEntry, keep_rate: bool, clear_times: bool) -> Value {
     let mut m = Map::new();
-    let description = e.description.as_deref().map(str::trim).filter(|d| !d.is_empty()).unwrap_or("Uden beskrivelse");
+    let description = e.description.as_deref().map(str::trim).filter(|d| !d.is_empty()).unwrap_or(tt_core::beskrivelse::fallback_label());
     m.insert("description".into(), json!(description));
     m.insert("hours".into(), json!(e.hours.round_dp(2).to_string().parse::<f64>().unwrap_or(0.0)));
     m.insert("date".into(), json!(e.date.format("%Y-%m-%d").to_string()));
@@ -302,6 +315,38 @@ mod tests {
         assert!(client_update_data(&cur, &p).get("color").is_none());
         let p = ClientPatch { color: Some("blå".into()), ..ClientPatch::default() };
         assert!(client_update_data(&cur, &p).get("color").is_none());
+    }
+
+    #[test]
+    fn kundens_afrunding_bevares_og_kan_rettes() {
+        use tt_core::afrunding::{ClientRounding, RoundingMethod};
+        let cur = Client {
+            name: "Bageriet".into(),
+            rounding_enabled: Some(true),
+            rounding_minutes: Some(30),
+            rounding_method: Some("down".into()),
+            ..Client::default()
+        };
+        // En rettelse af noget andet må ikke rydde afrundingen i web.
+        let d = client_update_data(&cur, &ClientPatch { name: Some("Nyt".into()), ..ClientPatch::default() });
+        assert_eq!(
+            (&d["roundingEnabled"], &d["roundingMinutes"], &d["roundingMethod"]),
+            (&json!(true), &json!(30), &json!("down"))
+        );
+        // Nyt valg.
+        let p = ClientPatch {
+            rounding: Some(ClientRounding::On { minutes: 15, method: RoundingMethod::Nearest }),
+            ..ClientPatch::default()
+        };
+        let d = client_update_data(&cur, &p);
+        assert_eq!((&d["roundingMinutes"], &d["roundingMethod"]), (&json!(15), &json!("nearest")));
+        // Bevidst ingen afrunding.
+        let d = client_update_data(&cur, &ClientPatch { rounding: Some(ClientRounding::Off), ..ClientPatch::default() });
+        assert_eq!(d["roundingEnabled"], json!(false));
+        assert!(d.get("roundingMinutes").is_none());
+        // Arv: ingen af felterne sendes.
+        let d = client_update_data(&cur, &ClientPatch { rounding: Some(ClientRounding::Inherit), ..ClientPatch::default() });
+        assert!(d.get("roundingEnabled").is_none() && d.get("roundingMethod").is_none());
     }
 
     #[test]

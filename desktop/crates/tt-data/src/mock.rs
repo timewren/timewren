@@ -75,6 +75,11 @@ struct State {
     /// (procedure, tekst i input, tRPC-kode, besked): kald, hvis input
     /// indeholder teksten, afvises, til reglen fjernes (`reject_when`).
     reject_rules: Mutex<Vec<(String, String, String, String)>>,
+    /// Linket, afvisninger fra `reject_rules` og kundeloftet bærer (web's
+    /// `upgradeUrl`). None: en ældre server, der ikke sender feltet.
+    upgrade_url: Mutex<Option<String>>,
+    /// Importens loft for aktive kunder (web's plangrænse).
+    client_limit: Mutex<Option<usize>>,
     /// Svar på `extension.entitlements.get` i stedet for standarden (betalt).
     entitlements: Mutex<Option<Value>>,
     /// procedure → antal: kaldet behandles, men svaret går tabt.
@@ -129,6 +134,8 @@ impl MockWeb {
             inject: Mutex::new(HashMap::new()),
             patterns: Mutex::new(Vec::new()),
             reject_rules: Mutex::new(Vec::new()),
+            upgrade_url: Mutex::new(None),
+            client_limit: Mutex::new(None),
             entitlements: Mutex::new(None),
             drop_of: Mutex::new(HashMap::new()),
             bearer: Mutex::new(Vec::new()),
@@ -329,6 +336,17 @@ impl MockWeb {
         rules.push((procedure.to_owned(), needle.to_owned(), code.to_owned(), message.to_owned()));
     }
 
+    /// Send `url` som `upgradeUrl` med afvisninger fra `reject_when` og
+    /// importens kundeloft (`set_client_limit`). None: feltet udelades.
+    pub fn set_upgrade_url(&self, url: Option<&str>) {
+        *self.state.upgrade_url.lock() = url.map(str::to_owned);
+    }
+
+    /// Importen afviser aktive kunder ud over `limit`, som web's plangrænse.
+    pub fn set_client_limit(&self, limit: Option<usize>) {
+        *self.state.client_limit.lock() = limit;
+    }
+
     pub fn clear_rejections(&self) {
         self.state.reject_rules.lock().clear();
     }
@@ -521,7 +539,11 @@ fn handle(state: Arc<State>, sock: TcpStream) {
                 DataError::Rejected { code, .. } => code.as_str(),
                 _ => "INTERNAL_SERVER_ERROR",
             };
-            (trpc::status_for_code(code), trpc::error_body(code, &e.to_string(), None))
+            let mut body = trpc::error_body(code, &e.to_string(), None);
+            if let DataError::Rejected { upgrade_url: Some(url), .. } = &e {
+                body["error"]["json"]["data"]["upgradeUrl"] = json!(url);
+            }
+            (trpc::status_for_code(code), body)
         }
     };
     respond(sock, status, "application/json", &body.to_string());
@@ -632,7 +654,7 @@ fn timer_json(t: &TimerState) -> Value {
 fn check_task(state: &State, input: &Value) -> std::result::Result<(), DataError> {
     match s(input, "taskId") {
         Some(tid) if block_on(state.repo.list_tasks(TaskFilter::default()))?.iter().all(|t| t.id != tid) => {
-            Err(DataError::Rejected { code: "NOT_FOUND".into(), message: "Opgave ikke fundet".into(), app_code: None, status: 404 })
+            Err(DataError::Rejected { code: "NOT_FOUND".into(), message: "Opgave ikke fundet".into(), app_code: None, upgrade_url: None, status: 404 })
         }
         _ => Ok(()),
     }
@@ -673,6 +695,7 @@ fn matching_rejection(state: &State, procedure: &str, input: &Value) -> Option<D
         code: code.clone(),
         message: message.clone(),
         app_code: None,
+        upgrade_url: state.upgrade_url.lock().clone(),
         status: trpc::status_for_code(code),
     })
 }
@@ -681,7 +704,7 @@ fn matching_rejection(state: &State, procedure: &str, input: &Value) -> Option<D
 /// med samme nøgle giver det første svar igen. Nøglen skal være 8-64 tegn.
 fn dispatch_idempotent(state: &State, procedure: &str, input: &Value) -> Res {
     if let Some(code) = take_injected(state, procedure) {
-        return Err(DataError::Rejected { code: code.clone(), message: format!("Injiceret {code}"), app_code: None, status: trpc::status_for_code(&code) });
+        return Err(DataError::Rejected { code: code.clone(), message: format!("Injiceret {code}"), app_code: None, upgrade_url: None, status: trpc::status_for_code(&code) });
     }
     if let Some(e) = matching_rejection(state, procedure, input) {
         return Err(e);
@@ -736,6 +759,7 @@ fn dispatch(state: &State, procedure: &str, input: &Value) -> Res {
                     code: "UNAUTHORIZED".into(),
                     message: "Login-koden er ugyldig eller udløbet. Log ind igen.".into(),
                     app_code: None,
+                    upgrade_url: None,
                     status: 401,
                 }),
             };
@@ -803,6 +827,10 @@ fn dispatch(state: &State, procedure: &str, input: &Value) -> Res {
             p.phone = blank("phone");
             p.company = blank("company");
             p.cvr_number = blank("cvrNumber");
+            p.address = blank("address");
+            p.postal_code = blank("postalCode");
+            p.city = blank("city");
+            p.country = blank("country");
             p.notes = blank("notes");
             // `defaultHourlyRate || null`: udeladt eller "" fjerner satsen.
             p.default_hourly_rate = Some(money(&d, "defaultHourlyRate"));
@@ -1363,7 +1391,7 @@ fn upsert_web_rule(repo: &LocalRepo, mut rule: MatchingRule) -> std::result::Res
 }
 
 fn not_found(message: &str) -> DataError {
-    DataError::Rejected { code: "NOT_FOUND".into(), message: message.into(), app_code: None, status: 404 }
+    DataError::Rejected { code: "NOT_FOUND".into(), message: message.into(), app_code: None, upgrade_url: None, status: 404 }
 }
 
 /// Web's mønsternøgle (`patternKey`): kind + de felter, typen kræver.
@@ -1543,6 +1571,7 @@ fn no_procedure(procedure: &str) -> DataError {
         code: "NOT_FOUND".into(),
         message: format!("No procedure found on path \"{procedure}\""),
         app_code: None,
+        upgrade_url: None,
         status: 404,
     }
 }
@@ -1741,6 +1770,9 @@ fn finish_stop(state: &State, input: &Value, confirm: bool) -> Res {
 /// Opretter ét import-element; `Err` er web's fejlbesked.
 type CreateItem<'a> = dyn FnMut(&Value, &HashMap<String, String>) -> std::result::Result<String, String> + 'a;
 
+/// Web's tekst, når planens kundeloft er nået.
+const CLIENT_LIMIT: &str = "Din plan tillader højst 5 aktive kunder";
+
 /// Som web's `extension.import.run`: `{ dryRun, clients, projects,
 /// prepaidPackages, entries, invoices }` med `localId`, `data` (web's
 /// create-input) og lokale referencer. Idempotent pr. `localId`.
@@ -1810,7 +1842,17 @@ fn import(state: &State, input: &Value) -> Res {
     };
     let err = |e: DataError| e.to_string();
 
+    // Pladser tilbage under plangrænsen; opbrugt også ved dry-run.
+    let mut room = match *state.client_limit.lock() {
+        Some(limit) => Some(limit.saturating_sub(block_on(repo.list_clients(false))?.len())),
+        None => None,
+    };
     run("client", "clients", list("clients"), &mut keys, &mut |item, _| {
+        match &mut room {
+            Some(0) => return Err(CLIENT_LIMIT.into()),
+            Some(n) => *n -= 1,
+            None => {}
+        }
         let new: NewClient = parse(item.get("data")).map_err(err)?;
         if new.name.chars().count() < 2 {
             return Err("name: mindst 2 tegn".into());
@@ -1970,7 +2012,15 @@ fn import(state: &State, input: &Value) -> Res {
         }
     }
     let error_count = errors.len();
-    Ok(json!({
+    // Som web: linket står på hvert ramt element og øverst i svaret.
+    let mut link = None;
+    if let Some(url) = state.upgrade_url.lock().clone() {
+        for e in errors.iter_mut().filter(|e| e["message"] == CLIENT_LIMIT) {
+            e["upgradeUrl"] = json!(url);
+            link = Some(url.clone());
+        }
+    }
+    let mut out = json!({
         "dryRun": dry,
         "organizationId": MOCK_ORG_ID,
         "plan": "solo",
@@ -1978,5 +2028,9 @@ fn import(state: &State, input: &Value) -> Res {
         "errorCount": error_count,
         "errors": errors,
         "ids": ids,
-    }))
+    });
+    if let Some(url) = link {
+        out["upgradeUrl"] = json!(url);
+    }
+    Ok(out)
 }

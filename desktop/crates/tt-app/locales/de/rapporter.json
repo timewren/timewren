@@ -12,6 +12,8 @@
   "rapporter.group.customer": "Kunde",
   "rapporter.group.project": "Projekt",
   "rapporter.group.day": "Tag",
+  "rapporter.group.week": "Woche",
+  "rapporter.group.month": "Monat",
   "rapporter.group.label": "Zeit pro",
   "rapporter.err.from": "Das Von-Datum ist ungültig. Nimm TT.MM.JJJJ",
   "rapporter.err.to": "Das Bis-Datum ist ungültig. Nimm TT.MM.JJJJ",

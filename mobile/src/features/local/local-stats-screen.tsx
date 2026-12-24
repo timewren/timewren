@@ -8,7 +8,7 @@ import { DateField } from '~/features/entries/components/date-field';
 import { PrivateBadge, PrivatePlanSheet } from '~/features/plan/private-plan';
 import { usePlan } from '~/features/plan/use-plan';
 import { brand } from '~/features/server/server-config';
-import { formatHoursClock } from '~/lib/format';
+import { formatHoursClock, formatPercent } from '~/lib/format';
 import { translate } from '~/lib/i18n';
 import { dateFnsLocale, dayOfMonth } from '~/lib/locale';
 import { computeStats, entriesToCsv, groupDaysByMonth, groupDaysForChart, periodRange, shiftAnchor } from './local-logic';
@@ -197,7 +197,7 @@ function Breakdown({ title, buckets, total }: { title: string; buckets: Bucket[]
             <View className="flex-row justify-between">
               <Text className="flex-1 text-sm text-foreground" numberOfLines={1}>{b.name}</Text>
               <Text className="text-sm font-medium text-foreground" style={{ fontVariant: ['tabular-nums'] }}>
-                {`${hm(b.seconds)} · ${Math.round((b.seconds / total) * 100)} %`}
+                {`${hm(b.seconds)} · ${formatPercent(b.seconds / total)}`}
               </Text>
             </View>
             <View className="mt-1 h-2 overflow-hidden rounded-full bg-muted">

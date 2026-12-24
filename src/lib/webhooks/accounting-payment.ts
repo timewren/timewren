@@ -1,7 +1,7 @@
 import { and, eq } from "drizzle-orm";
 import { tr } from "@/i18n/server-text";
 import { db } from "@/lib/db";
-import { integrationSyncLogs, invoices, users } from "@/lib/db/schema";
+import { clients, integrationSyncLogs, invoices, users } from "@/lib/db/schema";
 import { formatCurrency } from "@/lib/format";
 import { BillyIntegration } from "@/lib/integrations/billy";
 import { DineroIntegration } from "@/lib/integrations/dinero";
@@ -12,6 +12,7 @@ import {
   loadFollowedExports,
   markExportedInvoiceSent,
 } from "@/lib/invoices/follow-export";
+import { invoiceLabel } from "@/lib/invoices/invoice-label";
 import { markInvoicePaid } from "@/lib/invoices/mark-paid";
 import { isOneOreOrLess } from "@/lib/invoices/provider-check";
 import { describeDifferences } from "@/lib/invoices/provider-export";
@@ -91,6 +92,10 @@ async function logUnregisteredPayment(
     where: eq(users.id, connectedUserId),
     columns: { locale: true },
   });
+  const client = await db.query.clients.findFirst({
+    where: eq(clients.id, draft.clientId),
+    columns: { name: true },
+  });
   const money = (amount: number | string) =>
     formatCurrency(amount, { decimals: 2, suffix: "", locale: user?.locale });
   await db.insert(integrationSyncLogs).values({
@@ -104,7 +109,10 @@ async function logUnregisteredPayment(
       "serverErrors",
       `integrations.${reason}`,
       {
-        number: draft.invoiceNumber,
+        invoice: await invoiceLabel(
+          { ...draft, clientName: client?.name ?? "" },
+          user?.locale,
+        ),
         provider: PROVIDER_NAME[source],
         ...(netThere !== undefined && {
           there: money(netThere),

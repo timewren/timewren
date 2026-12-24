@@ -396,3 +396,115 @@ fn a_busy_server_never_costs_a_queued_entry() {
         assert_eq!(descriptions(&mock), ["Afvist post", "Først", "Sidst"], "{code}");
     }
 }
+
+/// `https://<mock-serverens vært og port>/…`, som web's `upgradeUrl`.
+fn own_link(mock: &MockWeb) -> String {
+    format!("{}/dashboard/settings/subscription", mock.base_url().replace("http://", "https://"))
+}
+
+/// Web's link til abonnementssiden følger med afvisningen, overlever en
+/// genstart og erstattes af næste forsøgs svar.
+#[test]
+fn upgrade_link_is_kept_with_the_rejection() {
+    let mock = MockWeb::start(TOKEN);
+    let disk = Disk::new(&mock);
+    let store: Arc<dyn SecretStore> = Arc::new(MemorySecretStore::with(credentials()));
+    let repo = disk.open(store.clone());
+    queue_three(&mock, &repo);
+    let link = own_link(&mock);
+    mock.set_upgrade_url(Some(&link));
+    mock.reject_when(CREATE, "Afvist post", "FORBIDDEN", "Planen er låst");
+    block_on(repo.sync_now()).unwrap();
+    assert_eq!(repo.dead_letters().unwrap()[0].upgrade_url.as_deref(), Some(link.as_str()));
+    drop(repo);
+
+    let repo = disk.open(store);
+    assert_eq!(repo.dead_letters().unwrap()[0].upgrade_url.as_deref(), Some(link.as_str()), "efter genstart");
+
+    // Nyt forsøg, afvist uden link (fx en låst periode): det gamle er væk.
+    mock.set_upgrade_url(None);
+    assert_eq!(block_on(repo.retry_dead_letters(None)).unwrap().rejected, 1);
+    let dead = repo.dead_letters().unwrap();
+    assert_eq!((dead.len(), dead[0].upgrade_url.as_deref()), (1, None));
+}
+
+/// Links til andre servere eller uden https når aldrig appen, og fejlteksten
+/// er der stadig.
+#[test]
+fn foreign_upgrade_links_are_dropped() {
+    // Med mock-serverens port, så det er værten og skemaet, der afgør det.
+    for link in ["https://evil.example:PORT/betal", "http://127.0.0.1:PORT/x", "javascript:alert(1)"] {
+        let clock = FakeClock::new();
+        let (mock, repo) = cloud(&clock);
+        queue_three(&mock, &repo);
+        let link = link.replace("PORT", mock.base_url().rsplit(':').next().unwrap());
+        mock.set_upgrade_url(Some(&link));
+        mock.reject_when(CREATE, "Afvist post", "FORBIDDEN", "Planen er låst");
+        block_on(repo.sync_now()).unwrap();
+        let dead = repo.dead_letters().unwrap();
+        assert_eq!((dead[0].error_message.as_str(), dead[0].upgrade_url.as_deref()), ("Planen er låst", None), "{link}");
+    }
+}
+
+/// Et gemt link gælder kun den server, det kom fra.
+#[test]
+fn stored_upgrade_link_is_checked_against_the_current_server() {
+    let mock = MockWeb::start(TOKEN);
+    let mut disk = Disk::new(&mock);
+    let store: Arc<dyn SecretStore> = Arc::new(MemorySecretStore::with(credentials()));
+    let repo = disk.open(store.clone());
+    queue_three(&mock, &repo);
+    mock.set_upgrade_url(Some(&own_link(&mock)));
+    mock.reject_when(CREATE, "Afvist post", "FORBIDDEN", "Planen er låst");
+    block_on(repo.sync_now()).unwrap();
+    assert!(repo.dead_letters().unwrap()[0].upgrade_url.is_some());
+    drop(repo);
+    disk.cfg.base_url = "http://127.0.0.1:1".into();
+    let dead = disk.open(store).dead_letters().unwrap();
+    assert_eq!((dead.len(), dead[0].upgrade_url.as_deref()), (1, None));
+}
+
+/// Cachen fra den udgivne 0.2.33 (skema 3) opgraderes uden tab: køen, de
+/// afviste, id'erne og hvem køen tilhører er der stadig, og en tom database
+/// ender på samme skema.
+#[test]
+fn cache_from_the_released_version_is_upgraded_without_loss() {
+    let mock = MockWeb::start(TOKEN);
+    let disk = Disk::new(&mock);
+    let path = disk.dir.join("cache.db");
+    {
+        let c = rusqlite::Connection::open(&path).unwrap();
+        c.execute_batch(include_str!("fixtures/cache-0.2.33.sql")).unwrap();
+    }
+    mock.set_offline(true);
+    let store: Arc<dyn SecretStore> = Arc::new(MemorySecretStore::with(credentials()));
+    let repo = disk.open(store);
+    assert_eq!(repo.pending_count(), 1);
+    let dead = repo.dead_letters().unwrap();
+    assert_eq!(dead.len(), 1);
+    let d0 = &dead[0];
+    assert_eq!((d0.op_id(), d0.error_message.as_str(), d0.status, d0.attempts), ("op-afvist", "Planen er låst", Some(403), 2));
+    assert_eq!((d0.client_name.as_deref(), d0.upgrade_url.as_deref()), (Some("Bageriet"), None));
+    assert_eq!(d0.entry().unwrap().description.as_deref(), Some("Afvist før opdateringen"));
+
+    // Begge poster kan stadig sendes.
+    mock.set_offline(false);
+    assert_eq!(block_on(repo.sync_now()).unwrap(), 0);
+    assert_eq!(block_on(repo.retry_dead_letters(None)).unwrap().sent, 1);
+    assert_eq!(descriptions(&mock), ["Afvist før opdateringen", "I køen før opdateringen"]);
+    drop(repo);
+
+    // Samme skema som en ny installation.
+    let schema = |p: &std::path::Path| {
+        let c = rusqlite::Connection::open(p).unwrap();
+        let v: u32 = c.query_row("PRAGMA user_version", [], |r| r.get(0)).unwrap();
+        let mut s = c.prepare("SELECT m.name, p.name, p.type, p.\"notnull\" FROM sqlite_master m, pragma_table_info(m.name) p WHERE m.type = 'table' ORDER BY 1, 2").unwrap();
+        let cols: Vec<(String, String, String, bool)> =
+            s.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?))).unwrap().map(Result::unwrap).collect();
+        (v, cols)
+    };
+    let fresh = Disk::new(&mock);
+    drop(fresh.open(Arc::new(MemorySecretStore::new())));
+    assert_eq!(schema(&path), schema(&fresh.dir.join("cache.db")));
+    assert_eq!(schema(&path).0, 4);
+}

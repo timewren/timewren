@@ -120,6 +120,7 @@ impl AfvisteView {
             cx,
             move |b| b.retry_rejected(id.as_deref()),
             |this, res, cx| {
+                crate::screens::hjem::radar::forget();
                 this.busy = false;
                 this.notice = Some(match res {
                     Ok(r) => (retry_text(r).into(), r.rejected > 0),
@@ -211,6 +212,10 @@ impl AfvisteView {
                     .child(div().font_weight(FontWeight::MEDIUM).child(headline))
                     .when(!context.is_empty(), |d| d.child(div().text_xs().text_color(b.grey).child(context)))
                     .child(div().text_xs().text_color(b.danger).child(error))
+                    .children(
+                        crate::opgrader::button(format!("afviste-opgrader-{ix}"), r.upgrade_url.as_deref())
+                            .map(|k| h_flex().child(k)),
+                    )
                     .when(confirming, |d| {
                         d.child(
                             h_flex()
@@ -486,6 +491,33 @@ mod probe_tests {
         p.click(cx, "afviste-luk");
         p.assert_no_label(cx, "Serveren: Din plan er låst");
         p.assert_label(cx, "3 registreringer blev afvist af serveren");
+    }
+
+    /// Plangrænsen har web's link til abonnementssiden; andre afvisninger og
+    /// svar fra en ældre server har ingen knap.
+    #[gpui_kit::test]
+    #[cfg(not(feature = "mas"))]
+    fn plangraense_har_link_til_abonnementer(cx: &mut TestAppContext) {
+        let p = open(cx, with_rejected(), Screen::Hjem);
+        p.click(cx, "afviste-vis");
+        assert_eq!(p.a11y(cx).labels.iter().filter(|l| l.1.contains("Se abonnementer")).count(), 1);
+        assert_eq!(cx.opened_url(), None);
+        p.click(cx, "afviste-opgrader-2");
+        assert_eq!(cx.opened_url().as_deref(), Some(crate::backend::DEMO_UPGRADE_URL));
+        // Afvist igen uden link: knappen er væk, fejlteksten er der.
+        p.mock.set_retry_error(Some("Stadig låst"));
+        p.click(cx, "afviste-send-2");
+        p.assert_label(cx, "Serveren: Stadig låst");
+        p.assert_no_label(cx, "Se abonnementer");
+    }
+
+    #[gpui_kit::test]
+    #[cfg(feature = "mas")]
+    fn app_store_udgaven_linker_ikke_til_koeb(cx: &mut TestAppContext) {
+        let p = open(cx, with_rejected(), Screen::Hjem);
+        p.click(cx, "afviste-vis");
+        p.assert_label(cx, "Din plan tillader højst 5 aktive kunder");
+        p.assert_no_label(cx, "Se abonnementer");
     }
 
     #[gpui_kit::test]

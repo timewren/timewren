@@ -9,7 +9,6 @@ import { offlineQueue, useOfflineQueue } from './queue-store';
 
 const mockSync = jest.fn(async () => {});
 jest.mock('./use-offline-sync', () => ({ useOfflineSync: () => ({ sync: mockSync }) }));
-jest.mock('~/features/capabilities/use-capabilities', () => ({ useCapabilities: () => ({ isLoading: false, isError: false, orgId: null }) }));
 jest.mock('expo-router', () => ({ useRouter: () => ({ back: jest.fn(), canGoBack: () => true }) }));
 
 function failedCreate(): QueueItem {
@@ -27,7 +26,7 @@ function failedCreate(): QueueItem {
 
 describe('offlineQueueScreen', () => {
   beforeEach(() => {
-    useOfflineQueue.setState({ items: [failedCreate()], isOnline: true, isSyncing: false });
+    useOfflineQueue.setState({ items: [failedCreate()], isOnline: true, isSyncing: false, activeOrgId: null });
     jest.spyOn(Alert, 'alert').mockImplementation(() => {});
   });
 
@@ -47,6 +46,15 @@ describe('offlineQueueScreen', () => {
     const buttons = (Alert.alert as jest.Mock).mock.calls[0][2] as AlertButton[];
     act(() => buttons.find(b => b.style === 'destructive')?.onPress?.());
     expect(offlineQueue().items).toHaveLength(0);
+  });
+
+  it('viser kun en post som en anden organisations, når den aktive er kendt', () => {
+    useOfflineQueue.setState({ items: [{ ...failedCreate(), orgId: 'org-a' }], activeOrgId: undefined });
+    render(<OfflineQueueScreen />);
+    expect(screen.queryAllByText(translate('offline.other_org'))).toHaveLength(0);
+
+    act(() => useOfflineQueue.setState({ activeOrgId: 'org-b' }));
+    expect(screen.queryAllByText(translate('offline.other_org')).length).toBeGreaterThan(0);
   });
 
   it('lader "Synkronisér nu" prøve fejlede ændringer igen', () => {

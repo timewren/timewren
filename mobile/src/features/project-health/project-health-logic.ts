@@ -1,7 +1,7 @@
 import type { RouterOutputs } from '~/api/app-router';
 import type { StatTone } from '~/components/ui/stat-tile';
 import { healthTone } from '~/features/projects/project-logic';
-import { formatDateShort, formatMoney } from '~/lib/format';
+import { formatDateShort, formatMoney, formatPercentValue } from '~/lib/format';
 
 export type ProjectHealth = RouterOutputs['projects']['healthStatus'][number];
 export type BudgetAlert = RouterOutputs['projects']['getBudgetAlerts'][number];
@@ -75,7 +75,7 @@ export function usageText(project: ProjectHealth | null | undefined): string {
   if (!hasBudget(project))
     return '—';
   const pct = project!.budgetPercentage;
-  return typeof pct === 'number' && Number.isFinite(pct) ? `${pct} %` : '—';
+  return typeof pct === 'number' && Number.isFinite(pct) ? formatPercentValue(pct) : '—';
 }
 
 /** 0–1 til budget-bjælken; over 100 % låses på 1, så bjælken ikke løber ud. */

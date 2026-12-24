@@ -366,6 +366,30 @@ fn small_bundle() -> ExportBundle {
     export_local(&local, "dev-test", clock.now()).unwrap()
 }
 
+/// Kundens afrundingsvalg følger med: "ingen" skal sendes, ellers arver kunden
+/// brugerens afrunding i web. Kun arv udelades.
+#[test]
+fn client_rounding_choice_is_exported() {
+    use serde_json::{Value, json};
+    use tt_core::afrunding::{ClientRounding, RoundingMethod};
+    let on = ClientRounding::On { minutes: 30, method: RoundingMethod::Down };
+    for (rounding, want) in [
+        (ClientRounding::Off, [json!(false), Value::Null, Value::Null]),
+        (on, [json!(true), json!(30), json!("down")]),
+        (ClientRounding::Inherit, [Value::Null, Value::Null, Value::Null]),
+    ] {
+        let mut bundle = small_bundle();
+        let c = &mut bundle.clients[0].item;
+        let (enabled, minutes, method) = rounding.to_fields();
+        (c.rounding_enabled, c.rounding_minutes, c.rounding_method) = (enabled, minutes, method.map(Into::into));
+        let batches = serde_json::to_value(server_batches(&bundle, false).unwrap()).unwrap();
+        let data = &batches[0]["clients"][0]["data"];
+        assert_eq!(data["name"], "Bageriet");
+        let got = ["roundingEnabled", "roundingMinutes", "roundingMethod"].map(|k| data[k].clone());
+        assert_eq!(got, want, "{rounding:?}");
+    }
+}
+
 /// Hver slags ødelagt reference stopper importen for sig og siger hvor.
 #[test]
 fn each_broken_reference_is_named_and_stops_the_import() {
@@ -507,7 +531,7 @@ fn merged_result_counts_each_row_once() {
     bundle.invoices[0].item.invoice.amount = d("0");
     bundle.rules[0].item.project_id = None;
     let report = |created, existing, failed| EntityReport { total: created + existing + failed, created, existing, failed };
-    let error = |entity: &str| ServerImportError { entity: entity.into(), local_id: "x".into(), message: "Planens grænse".into() };
+    let error = |entity: &str| ServerImportError { entity: entity.into(), local_id: "x".into(), message: "Planens grænse".into(), upgrade_url: None };
     let call = |clients, entries, invoices, errors| ServerImportResult {
         report: ServerImportReport { clients, entries, invoices, ..Default::default() },
         errors,
@@ -532,4 +556,34 @@ fn merged_result_counts_each_row_once() {
             "1 regler uden kunde eller projekt kommer ikke med",
         ]
     );
+}
+
+/// Planens kundeloft: web's link kommer med i rapporten, også ved prøven.
+/// Uden feltet (ældre server) eller med et fremmed link er der intet.
+#[test]
+fn plan_limit_link_reaches_the_report() {
+    let clock = FakeClock::new();
+    let local = local(&clock);
+    build(&local);
+    let bundle = export_local(&local, "dev-test", clock.now()).unwrap();
+    let (mock, cloud) = common::cloud(&clock);
+    mock.set_client_limit(Some(1));
+    let link = format!("{}/dashboard/settings/subscription", mock.base_url().replace("http://", "https://"));
+    for (sent, shown) in [
+        (None, None),
+        (Some("https://evil.example/betal"), None),
+        (Some(link.as_str()), Some(link.as_str())),
+    ] {
+        mock.set_upgrade_url(sent);
+        let r = block_on(cloud.import_bundle(&bundle, true)).unwrap();
+        assert!(r.failed.clients > 0, "{r:?}");
+        assert!(r.errors.iter().any(|e| e.contains("højst 5 aktive kunder")), "{:?}", r.errors);
+        assert_eq!(r.upgrade_url.as_deref(), shown);
+    }
+    let done = block_on(cloud.import_bundle(&bundle, false)).unwrap();
+    assert_eq!(done.upgrade_url.as_deref(), Some(link.as_str()));
+    // Ingen grænse ramt: intet link.
+    mock.set_client_limit(None);
+    let again = block_on(cloud.import_bundle(&bundle, false)).unwrap();
+    assert_eq!((again.failed.total(), again.upgrade_url), (0, None));
 }

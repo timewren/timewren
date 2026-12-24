@@ -29,7 +29,7 @@ jest.mock('~/lib/api/provider', () => ({ queryClient: new (jest.requireActual('@
 }) }));
 jest.mock('~/lib/api/trpc', () => ({ trpcClient: { mobile: { getCapabilities: { query: () => mockCapabilities() } } } }));
 jest.mock('~/features/server/server-config', () => ({ getApiUrl: () => 'https://example.test' }));
-jest.mock('~/features/offline/queue-store', () => ({ offlineQueue: () => ({ adoptOwner: jest.fn(), clearAll: jest.fn() }) }));
+jest.mock('~/features/offline/queue-store', () => ({ offlineQueue: () => ({ adoptOwner: jest.fn(), clearAll: jest.fn(), setActiveOrgId: jest.fn() }) }));
 jest.mock('~/features/home/quick-start', () => ({ forgetQuickStart: jest.fn() }));
 jest.mock('~/features/timer/timer-recovery', () => ({ setPendingStop: jest.fn() }));
 jest.mock('~/features/timer/timer-store', () => ({ timerActions: () => ({ reset: jest.fn() }) }));

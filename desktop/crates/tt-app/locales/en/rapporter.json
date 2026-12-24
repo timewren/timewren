@@ -12,6 +12,8 @@
   "rapporter.group.customer": "Customer",
   "rapporter.group.project": "Project",
   "rapporter.group.day": "Day",
+  "rapporter.group.week": "Week",
+  "rapporter.group.month": "Month",
   "rapporter.group.label": "Time per",
   "rapporter.err.from": "The from date is invalid. Use dd.mm.yyyy",
   "rapporter.err.to": "The to date is invalid. Use dd.mm.yyyy",

@@ -564,6 +564,29 @@ impl RepoBackend {
         Some(InvoiceDelivery { at, to })
     }
 
+    /// En post uden tekst får projektets navn, ellers kundens, ellers
+    /// "Tidsregistrering", som web og timer-stop (`tt_core::beskrivelse`).
+    /// Kun for poster, appen selv laver (bekræftede forslag, aktivitet og
+    /// regler bagud); en manuel post uden tekst afvises stadig som i web.
+    /// Navnene slås kun op, når teksten mangler; arkiverede tæller med.
+    pub(super) fn fill_description(&self, input: &mut EntryInput) {
+        if !input.description.trim().is_empty() {
+            return;
+        }
+        let project = input.project_id.as_deref().and_then(|pid| {
+            self.projects(None, true).ok()?.into_iter().find(|p| p.id == pid).map(|p| p.name)
+        });
+        let customer = if project.is_some() || input.customer_id.is_empty() {
+            None
+        } else {
+            self.customers(true)
+                .ok()
+                .and_then(|cs| cs.into_iter().find(|c| c.id == input.customer_id).map(|c| c.name))
+        };
+        input.description =
+            tt_core::beskrivelse::entry_description(None, None, project.as_deref(), customer.as_deref());
+    }
+
     /// Kunder og projekter, detektionen kan foreslå (kun aktive).
     fn catalog(&self) -> Result<(Vec<Customer>, Vec<Project>)> {
         let customers = self.customers(false)?;
@@ -1392,6 +1415,25 @@ impl Backend for RepoBackend {
         Ok(map::timer(&t))
     }
 
+    fn timer_set_card(&self, choice: CardChoice) -> Result<TimerState> {
+        let cur = self.timer()?;
+        if cur.status == TimerStatus::Idle {
+            return Err(BackendError::Conflict("timeren kører ikke".into()));
+        }
+        if cur.card == choice {
+            return Ok(cur);
+        }
+        if let CardChoice::Card(id) = &choice {
+            // Et valgt kort skal høre til timerens kunde (datalaget afviser også).
+            let cards = self.punch_cards(cur.customer_id.as_deref())?;
+            if cur.customer_id.is_none() || !cards.iter().any(|c| &c.id == id) {
+                return Err(BackendError::Validation("Klippekortet hører ikke til kunden".into()));
+            }
+        }
+        self.run("Timeren", self.repo().set_prepaid_choice(map::prepaid_choice(&choice)))?;
+        self.timer()
+    }
+
     fn timer_stop(&self) -> Result<Option<Entry>> {
         let out = self.run("Timeren", self.repo().timer_stop(td::StopTimer::default()))?;
         Ok(out.entry.map(|c| map::entry(&c.entry)))
@@ -1548,12 +1590,10 @@ impl Backend for RepoBackend {
     ) -> Result<Entry> {
         self.gate(Action::Write)?;
         let detection = &self.shared.opts.detection;
-        let mut input = detection.entry_for(id, correction.as_ref())?;
         // Forslaget har ingen beskrivelse, og både web's time.create og den
-        // lokale database kræver en (som timer-stop og update i tt-data).
-        if input.description.trim().is_empty() {
-            input.description = "Uden beskrivelse".into();
-        }
+        // lokale database kræver en: projektets eller kundens navn.
+        let mut input = detection.entry_for(id, correction.as_ref())?;
+        self.fill_description(&mut input);
         let entry = self.create_entry(input)?;
         detection.confirmed(id, correction.as_ref(), &entry.id);
         self.shared.trigger_pattern_sync();
@@ -2081,6 +2121,7 @@ impl Backend for RepoBackend {
         Ok(ImportReport {
             failed: failed as u32,
             errors: result.errors.clone(),
+            upgrade_url: result.upgrade_url.clone(),
             ..from_counts(&result.created, result.skipped.total(), warnings)
         })
     }
@@ -2219,6 +2260,7 @@ fn map_rejected(d: &tt_data::DeadLetter) -> Rejected {
         customer: d.client_name.clone(),
         project: d.project_name.clone(),
         error: d.error_message.clone(),
+        upgrade_url: d.upgrade_url.clone(),
         rejected_at: d.rejected_at.with_timezone(&Local),
     }
 }
@@ -2241,6 +2283,8 @@ impl RepoBackend {
 
     fn apply_settings(&self, settings: &Settings) {
         let mut applied = lock(&self.shared.settings_applied);
+        // Samtykket til fejlrapportering gælder med det samme, også for en fejl, der kommer bagefter.
+        crate::fejlrapport::set_consent(settings.privacy.error_reports);
         self.shared.opts.detection.apply_settings(settings);
         *applied += 1;
     }

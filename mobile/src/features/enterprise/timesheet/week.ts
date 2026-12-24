@@ -1,8 +1,8 @@
 import type { StatTone } from '~/components/ui/stat-tile';
 import { addDays, format, startOfWeek } from 'date-fns';
-import { formatDateLong, formatHours, toISODate } from '~/lib/format';
+import { formatDateLong, formatHours, formatNumber, toISODate } from '~/lib/format';
 import { translate } from '~/lib/i18n';
-import { dateFnsLocale, dayOfMonth, formatWords, intlLocale } from '~/lib/locale';
+import { dateFnsLocale, dayOfMonth, formatWords } from '~/lib/locale';
 
 /** Timeseddel-ugestatus (timesheet_weeks.status). null = kladde. */
 export type WeekStatus = 'submitted' | 'approved' | 'rejected' | 'reopened' | null;
@@ -181,7 +181,7 @@ export function deltaTone(registered: number, expected: number): StatTone {
 /** "+1,5 t" / "−2 t" / "0 t" */
 export function formatDelta(delta: number): string {
   const abs = Math.abs(delta);
-  const text = abs.toLocaleString(intlLocale(), { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+  const text = formatNumber(abs, { minimumFractionDigits: 0, maximumFractionDigits: 2 });
   if (delta > 0.001)
     return `+${text} ${formatWords().hourUnit}`;
   if (delta < -0.001)

@@ -20,7 +20,7 @@ describe('createPlan', () => {
       ok: true,
       create: { clientId: 'klient-1', amount: '7750.00', issueDate: ISSUE, status: 'draft' },
       lines: [
-        { id: undefined, description: 'Rådgivning', quantity: '7,5', unitPrice: '1000', amount: '7500.00', timeEntryId: null, sortOrder: 0 },
+        { id: undefined, description: 'Rådgivning', quantity: '7.5', unitPrice: '1000', amount: '7500.00', timeEntryId: null, sortOrder: 0 },
         { id: undefined, description: 'Ret', quantity: '1', unitPrice: '250', amount: '250.00', timeEntryId: null, sortOrder: 1 },
       ],
     });
@@ -40,6 +40,11 @@ describe('createPlan', () => {
   it('afviser en linje med beløb men uden beskrivelse', () => {
     const plan = createPlan('klient-1', ISSUE, [line(), line({ id: 'temp-2', description: '   ' })]);
     expect(plan).toEqual({ ok: false, blocker: 'line_problem' });
+  });
+
+  it('afviser tomt antal og tom pris, som serverens storedLineAmount gør', () => {
+    for (const patch of [{ quantity: '' }, { quantity: '  ' }, { unitPrice: '' }, { unitPrice: '  ' }])
+      expect(createPlan('klient-1', ISSUE, [line(), line({ id: 'temp-2', ...patch })])).toEqual({ ok: false, blocker: 'missing_number' });
   });
 
   it('afviser et beløb på 0 — serverens monetaryAmount ville afvise det', () => {

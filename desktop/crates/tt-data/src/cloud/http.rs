@@ -7,6 +7,7 @@ use std::time::Duration;
 
 use serde_json::Value;
 
+use crate::links::own_server_link;
 use crate::error::{DataError, Result};
 use crate::trpc;
 
@@ -96,7 +97,11 @@ impl Api {
         let text = response.body_mut().read_to_string().map_err(map_ureq_error)?;
         let json: Option<Value> = serde_json::from_str(&text).ok();
         if !(200..300).contains(&status) {
-            return Err(trpc::error_from_response(status, json.as_ref()));
+            let mut e = trpc::error_from_response(status, json.as_ref());
+            if let DataError::Rejected { upgrade_url, .. } = &mut e {
+                *upgrade_url = own_server_link(&self.base_url, upgrade_url.as_deref());
+            }
+            return Err(e);
         }
         let json = json.ok_or_else(|| DataError::InvalidResponse("svaret var ikke JSON".into()))?;
         trpc::decode_result(&json)
@@ -135,6 +140,7 @@ impl Api {
                 code: "FORBIDDEN".into(),
                 message: "Ingen adgang".into(),
                 app_code: None,
+                upgrade_url: None,
                 status,
             }),
             404 => Err(DataError::NotFound),
@@ -144,6 +150,7 @@ impl Api {
                 code: "TOO_MANY_REQUESTS".into(),
                 message: "For mange forsøg".into(),
                 app_code: None,
+                upgrade_url: None,
                 status,
             }),
             s if s >= 500 => Err(DataError::Server { status: s }),

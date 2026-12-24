@@ -193,7 +193,7 @@ async function runStop(deps: StopDeps): Promise<boolean> {
       return true;
     }
     if (result.kind === 'stopped_elsewhere' || result.kind === 'session_changed' || result.kind === 'claim_failed')
-      return handleNotStopped(result, { invalidate, reconcile });
+      return handleNotStopped(result, { invalidate, reconcile, ownClaim });
     // save_failed: journalen ryddes KUN når serveren afviste endeligt — ellers
     // kan et genkald ikke genkende den post, kaldet må have oprettet (se
     // `mayHaveSaved`). Endelig afvisning: cancelStop er sendt, timeren kører
@@ -228,9 +228,13 @@ type NotStopped = Extract<StopResult, { kind: 'stopped_elsewhere' | 'session_cha
 /** Stop-kæden endte uden at gemme noget — serverens række er urørt eller allerede ryddet. */
 function handleNotStopped(
   result: NotStopped,
-  { invalidate, reconcile }: { invalidate: () => void; reconcile: () => Promise<void> },
+  { invalidate, reconcile, ownClaim }: { invalidate: () => void; reconcile: () => Promise<void>; ownClaim: boolean },
 ): false {
-  setPendingStop(null);
+  // Var stoppet allerede vores (`ownClaim`), kan serverens cron have lagt
+  // sessionen til side som pause. Så er journalen det eneste, posten kan
+  // genoprettes fra: afstemningen herunder afgør det og rydder den selv.
+  if (!(ownClaim && result.kind === 'session_changed'))
+    setPendingStop(null);
   if (result.kind === 'stopped_elsewhere') {
     timerActions().reset();
     showMessage({ message: translate('timer.stopped_elsewhere'), type: 'danger' });
@@ -250,8 +254,7 @@ function handleNotStopped(
     showMessage({ message: translate('timer.claim_failed'), type: 'danger' });
   }
   // Bevidst ikke awaited: afstemningen går via `recoverPendingStop`, som
-  // står i samme kø som dette kald. Journalen er ryddet, så den finder
-  // intet og gør straks videre.
+  // står i samme kø som dette kald.
   void reconcile();
   return false;
 }

@@ -104,6 +104,8 @@ impl HjemScreen {
             cx,
             move |b| b.answer_observer(&id, reply),
             |this, res, cx| {
+                // Svaret kan registrere tid på tidligere dage.
+                super::radar::forget();
                 if let Err(e) = res {
                     this.laer.busy = false;
                     this.laer.error = Some(e.to_string().into());

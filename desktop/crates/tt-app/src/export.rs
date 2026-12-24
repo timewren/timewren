@@ -59,6 +59,8 @@ pub fn report_csv(report: &Report) -> String {
         ReportGrouping::Customer => t("export.csv.customer"),
         ReportGrouping::Project => t("export.csv.project"),
         ReportGrouping::Day => t("export.csv.date"),
+        ReportGrouping::Week => t("rapporter.group.week"),
+        ReportGrouping::Month => t("rapporter.group.month"),
     };
     let mut out = String::from("\u{feff}");
     out.push_str(&format!(

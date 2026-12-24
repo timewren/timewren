@@ -4,6 +4,7 @@
   "palette.cmd.discard": "Forkast timeren …",
   "palette.cmd.confirm_day": "Bekreft alle forslag for dagen",
   "palette.cmd.show": "Vis {brand}",
+  "palette.cmd.quick_entry": "Rask registrering",
   "palette.cmd.go": "Gå til {screen}",
   "palette.cmd.go_keywords": "skjerm side {key}",
   "palette.cmd.start_on": "Start timer: {customer}",

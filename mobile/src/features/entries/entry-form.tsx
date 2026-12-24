@@ -10,7 +10,7 @@ import { OfflineReadNotice } from '~/features/offline/components/offline-read-no
 import { normalizeTaskList } from '~/features/tasks/normalize-task-list';
 import { trpc } from '~/lib/api';
 import { useClientChoices, useProjectChoices } from '~/lib/api/use-offline-read';
-import { formatHours } from '~/lib/format';
+import { formatDecimalInput, formatHours } from '~/lib/format';
 import { translate } from '~/lib/i18n';
 import { DateField } from './components/date-field';
 import { PickerField } from './components/picker-field';
@@ -168,7 +168,9 @@ function TimeFields({ state, onChange, error }: Pick<EntryFormProps, 'state' | '
     { value: 'range' as TimeMode, label: translate('entries.form.mode_range') },
   ], []);
   const hours = effectiveHours(state);
-  const hoursError = error?.field === 'hours' ? translate(error.key) : undefined;
+  const hoursError = error?.field === 'hours'
+    ? translate(error.key, { example: formatDecimalInput(1.5), min: formatDecimalInput(0.01) })
+    : undefined;
   const rangeError = error?.field === 'range' ? translate(error.key) : undefined;
   return (
     <View>
@@ -181,7 +183,7 @@ function TimeFields({ state, onChange, error }: Pick<EntryFormProps, 'state' | '
                 label={translate('entries.form.hours')}
                 value={state.hoursText}
                 onChangeText={hoursText => onChange({ hoursText })}
-                placeholder={translate('entries.form.hours_placeholder')}
+                placeholder={translate('entries.form.hours_placeholder', { example: formatDecimalInput(1.5) })}
                 keyboardType="decimal-pad"
                 error={hoursError}
                 testID="field-hours"

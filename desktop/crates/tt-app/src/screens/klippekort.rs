@@ -1668,6 +1668,31 @@ mod probe {
         assert!(testing::a11y(cx, h).has_label("Intet forbrug endnu"));
     }
 
+    /// Web svarer konflikt, mens kortet omdøbes: formularen bliver åben med
+    /// det nye navn og fejlen, så ændringen ikke forsvinder uden besked.
+    #[gpui_kit::test]
+    fn konflikt_ved_omdoebning_beholder_det_skrevne(cx: &mut TestAppContext) {
+        let mock = testing::mock();
+        let (h, app) = testing::open_app(cx, mock.clone());
+        testing::navigate(cx, h, &app, Screen::Klippekort);
+        cx.update_window(h, |_, w, cx| w.click("kort-ret-kort_bageriet", cx)).unwrap();
+        cx.run_until_parked();
+        let s = screen(cx, &app);
+        cx.update_window(h, |_, w, cx| {
+            let name = s.read(cx).form.as_ref().expect("form").name.clone();
+            name.update(cx, |i, cx| i.set_value("Nyt navn", w, cx));
+        })
+        .unwrap();
+        mock.set_failure(Some(crate::backend::BackendError::Conflict("Saldoen er ændret".into())));
+        cx.update(|cx| s.update(cx, |s, cx| s.save_form(cx)));
+        cx.run_until_parked();
+        let a = testing::a11y(cx, h);
+        assert_eq!(a.count("Dialog"), 1, "formularen er stadig åben");
+        assert!(a.has_label_containing("Saldoen er ændret"), "{:?}", a.labels);
+        let name = cx.update(|cx| crate::ui::forms::value(&s.read(cx).form.as_ref().expect("form").name, cx));
+        assert_eq!(name, "Nyt navn");
+    }
+
     #[gpui_kit::test]
     fn ret_og_fyld_kort_op(cx: &mut TestAppContext) {
         let mock = testing::mock();

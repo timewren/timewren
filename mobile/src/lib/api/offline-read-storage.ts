@@ -1,7 +1,7 @@
 import * as Crypto from 'expo-crypto';
-import * as SecureStore from 'expo-secure-store';
 import { Platform } from 'react-native';
 import { createMMKV } from 'react-native-mmkv';
+import { SecureStore } from '~/lib/secure-store';
 
 const KEY = 'offline-read-key-v1';
 const SNAPSHOT = 'snapshot';

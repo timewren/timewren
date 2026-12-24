@@ -2,7 +2,7 @@ import type { Block } from './recurring-logic';
 import type { RouterInputs, RouterOutputs } from '~/api/app-router';
 import { parseHoursInput } from '~/features/entries/duration';
 import { isISODate } from '~/features/prepaid/prepaid-logic';
-import { toISODate } from '~/lib/format';
+import { formatDecimalInput, localizeDecimalText, toISODate } from '~/lib/format';
 import { translate } from '~/lib/i18n';
 
 type CreateInput = RouterInputs['recurring']['create'];
@@ -67,7 +67,7 @@ export function recurringFromTemplate(t: Existing, today = new Date()): Recurrin
     ...base,
     name: t.name,
     description: t.description,
-    hours: String(t.hours),
+    hours: localizeDecimalText(String(t.hours)),
     projectId: t.projectId ?? null,
     prepaidPackageId: t.prepaidPackageId ?? null,
     isPrepaid: t.isPrepaid === true,
@@ -136,7 +136,7 @@ export function validateRecurring(v: RecurringFormValues): RecurringFormErrors {
   // også når skabelonen kun laver en opgave.
   const hours = parseHoursInput(v.hours);
   if (hours === null || hours < 0.25)
-    errors.hours = translate('recurring.error_hours');
+    errors.hours = translate('recurring.error_hours', { example: formatDecimalInput(1.5) });
   if (v.frequency && !v.clientId && !v.projectId)
     errors.clientId = translate('recurring.error_client');
   if (v.frequency === 'weekly' && v.dayOfWeek === null)

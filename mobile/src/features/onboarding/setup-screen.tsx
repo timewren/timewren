@@ -1,3 +1,4 @@
+import type { CompanyValues } from './company-setup-logic';
 import type { TxKeyPath } from '~/lib/i18n';
 import { useRouter } from 'expo-router';
 import { Building2, Check, Sparkles, UserPlus } from 'lucide-react-native';
@@ -11,16 +12,21 @@ import {
   Text,
   View,
 } from '~/components/ui';
+import { useTrialOffer } from '~/features/billing/trial-offer';
+import { canLookupCvr, normalizeCvr } from '~/features/clients/client-form-logic';
+import { isTimeWren } from '~/features/server/server-config';
 import { errorMessage, trpc, useInvalidateDirectory } from '~/lib/api';
 import { translate } from '~/lib/i18n';
 import { showMessage } from '~/lib/notify';
+import { applyCvrToCompany, EMPTY_COMPANY, toCompanyInput } from './company-setup-logic';
 
 type Step = 'start' | 'company' | 'client' | 'done';
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 /**
  * Første-gangs-opsætning i appen (erstatter web's onboarding-modal for nye brugere):
- * 1) gratis prøveperiode (30 dage, uden kort) oprettes automatisk,
+ * 1) arbejdspladsen oprettes; tager serveren betaling, med en gratis prøveperiode (30 dage,
+ *    uden kort), og kun dér nævner teksten den (useTrialOffer),
  * 2) firmaoplysninger (kan springes over), 3) første kunde (kan springes over),
  * 4) færdig → onboarding.complete. Alt kan gøres igen på web.
  */
@@ -90,24 +96,43 @@ function StepHeader({ icon: Icon, titleKey, bodyKey }: { icon: typeof Sparkles; 
 }
 
 function StartStep({ busy, onNext }: { busy: boolean; onNext: () => void }) {
+  const trialOffer = useTrialOffer({ signedIn: true });
   return (
     <View>
-      <StepHeader icon={Sparkles} titleKey="setup.start.title" bodyKey="setup.start.body" />
+      <StepHeader icon={Sparkles} titleKey="setup.start.title" bodyKey={trialOffer ? 'setup.start.body' : 'setup.start.body_neutral'} />
       <Button label={translate('setup.start.cta')} onPress={onNext} loading={busy} testID="setup-start" />
     </View>
   );
 }
 
-function CompanyStep({ onNext }: { onNext: () => void }) {
-  const [name, setName] = React.useState('');
-  const [email, setEmail] = React.useState('');
-  const [cvr, setCvr] = React.useState('');
+export function CompanyStep({ onNext }: { onNext: () => void }) {
+  const [form, setForm] = React.useState({ values: EMPTY_COMPANY, manual: EMPTY_COMPANY });
+  const { values } = form;
+  const set = (key: keyof CompanyValues) => (value: string) => setForm((prev) => {
+    const manual = { ...prev.manual, [key]: value };
+    const changedCvr = key === 'cvrNumber' && normalizeCvr(value) !== normalizeCvr(prev.values.cvrNumber);
+    return { manual, values: changedCvr ? manual : { ...prev.values, [key]: value } };
+  });
   const save = trpc.onboarding.saveCompanyProfile.useMutation();
-  const valid = name.trim().length >= 2 && EMAIL_RE.test(email.trim());
+  const lookupFailed = () => showMessage({ message: translate('clients.cvr_lookup_failed'), type: 'danger' });
+  const lookup = trpc.integrations.cvrLookup.useMutation({
+    onSuccess: (company) => {
+      if (!company)
+        return lookupFailed();
+      setForm(prev => ({ ...prev, values: applyCvrToCompany(prev.values, company) }));
+      showMessage({ message: translate('clients.cvr_lookup_ok'), type: 'success' });
+    },
+    onError: (error) => {
+      if (error.data?.code === 'NOT_FOUND')
+        return lookupFailed();
+      showMessage({ message: errorMessage(error), type: 'danger' });
+    },
+  });
+  const valid = values.name.trim().length >= 2 && EMAIL_RE.test(values.email.trim());
 
   async function submit() {
     try {
-      await save.mutateAsync({ name: name.trim(), email: email.trim(), cvrNumber: cvr.trim() || undefined });
+      await save.mutateAsync(toCompanyInput(values));
       onNext();
     }
     catch (e) {
@@ -118,10 +143,35 @@ function CompanyStep({ onNext }: { onNext: () => void }) {
   return (
     <View>
       <StepHeader icon={Building2} titleKey="setup.company.title" bodyKey="setup.company.body" />
-      <Input label={translate('setup.company.name')} value={name} onChangeText={setName} testID="setup-company-name" />
-      <Input label={translate('setup.company.email')} value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" testID="setup-company-email" />
-      <Input label={translate('setup.company.cvr')} value={cvr} onChangeText={setCvr} keyboardType="number-pad" testID="setup-company-cvr" />
-      <Button label={translate('setup.next')} onPress={submit} loading={save.isPending} disabled={!valid} testID="setup-company-next" />
+      <Input label={translate('setup.company.name')} value={values.name} onChangeText={set('name')} testID="setup-company-name" />
+      <Input label={translate('setup.company.email')} value={values.email} onChangeText={set('email')} autoCapitalize="none" keyboardType="email-address" testID="setup-company-email" />
+      <View className="flex-row items-end gap-2">
+        <View className="flex-1">
+          <Input label={translate('setup.company.cvr')} editable={!lookup.isPending} value={values.cvrNumber} onChangeText={set('cvrNumber')} keyboardType="number-pad" testID="setup-company-cvr" />
+        </View>
+        {!isTimeWren && (
+          <Button
+            variant="outline"
+            fullWidth={false}
+            label={translate('clients.cvr_lookup')}
+            loading={lookup.isPending}
+            disabled={save.isPending || lookup.isPending || !canLookupCvr(values.cvrNumber)}
+            onPress={() => lookup.mutate({ cvrNumber: normalizeCvr(values.cvrNumber) })}
+            className="mb-2 rounded-xl"
+            testID="setup-company-cvr-lookup"
+          />
+        )}
+      </View>
+      <Input label={translate('clients.address')} value={values.address} onChangeText={set('address')} testID="setup-company-address" />
+      <View className="flex-row gap-2">
+        <View className="w-28">
+          <Input label={translate('clients.postal_code')} value={values.postalCode} onChangeText={set('postalCode')} keyboardType={isTimeWren ? 'default' : 'number-pad'} testID="setup-company-postal" />
+        </View>
+        <View className="flex-1">
+          <Input label={translate('clients.city')} value={values.city} onChangeText={set('city')} testID="setup-company-city" />
+        </View>
+      </View>
+      <Button label={translate('setup.next')} onPress={submit} loading={save.isPending} disabled={!valid || lookup.isPending} testID="setup-company-next" />
       <Button variant="ghost" label={translate('setup.skip')} onPress={onNext} testID="setup-company-skip" />
     </View>
   );

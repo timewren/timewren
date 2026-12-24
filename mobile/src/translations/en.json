@@ -18,6 +18,7 @@
       "too_many_attempts": "Too many attempts. Wait a moment and try again.",
       "user_exists": "An account with this email already exists. Sign in instead."
     },
+    "link_ignored": "The link was not used. It has expired or was not requested on this phone. Sign in to the app, or request a new sign-in link here.",
     "link_sent_body": "We sent a sign-in link to {{email}}. Open it on this phone.",
     "link_sent_title": "Check your inbox",
     "no_account_hint": "No account yet? Create one here",
@@ -34,6 +35,7 @@
       "sent_title": "Confirm your email",
       "submit": "Create account",
       "subtitle": "30-day free trial — no card required.",
+      "subtitle_neutral": "Create an account to get started.",
       "terms": "By creating an account you accept the terms and privacy policy at {{site}}.",
       "title": "Create account"
     },
@@ -687,8 +689,8 @@
     "errors": {
       "date_invalid": "Pick a valid date",
       "description_required": "Write a description",
-      "hours_invalid": "Invalid hours — try 1.5 · 1:30 · 90m",
-      "hours_min": "Enter at least 0.01 hours",
+      "hours_invalid": "Invalid hours — try {{example}} · 1:30 · 90m",
+      "hours_min": "Enter at least {{min}} hours",
       "range_invalid": "Enter a valid start and end time (hh:mm)"
     },
     "filter_billable": "Billable",
@@ -702,7 +704,7 @@
       "description_placeholder": "What did you work on?",
       "end": "End",
       "hours": "Hours",
-      "hours_placeholder": "e.g. 1.5 or 1:30",
+      "hours_placeholder": "e.g. {{example}} or 1:30",
       "internal_hint": "Without a client and project the time is logged as internal time.",
       "mode_duration": "Duration",
       "mode_range": "Start/end",
@@ -837,12 +839,14 @@
     "line_unit_price": "Unit price",
     "lines": "Lines",
     "lines_add": "Add line",
+    "lines_missing_number": "Fill in the quantity and price on every line.",
     "lines_move_down": "Move the line down",
     "lines_move_up": "Move the line up",
     "lines_problem": "Fill in the description on every line, or delete the ones that should not be there.",
     "lines_remove": "Delete the line",
     "lines_save": "Save changes",
     "lines_saved": "Invoice lines saved",
+    "lines_unreadable": "Correct the quantities and prices that cannot be read as numbers.",
     "module_off_body": "Invoicing is disabled for your organisation. An administrator can enable the module in the web settings.",
     "module_off_title": "Invoicing is not active",
     "net": "Net",
@@ -882,7 +886,7 @@
     "time_entries": "Time entries",
     "title": "Invoices",
     "updated_ok": "Invoice updated",
-    "vat": "VAT ({{rate}} %)"
+    "vat": "VAT ({{rate}})"
   },
   "local": {
     "account_body": "Your time is only stored on this phone. Create a free account for backup, sync to the web and invoicing.",
@@ -1269,6 +1273,7 @@
     "history": "Usage history",
     "hourly_rate": "Hourly rate",
     "hours": "Hours",
+    "hours_placeholder": "e.g. 5",
     "low_balance": "Low balance",
     "manual_entry": "Manual deduction",
     "module_disabled_body": "Enable the module under Settings at {{webHost}}.",
@@ -1303,8 +1308,8 @@
     "empty_body": "Create a project with a fixed price, so we can keep an eye on the budget.",
     "empty_title": "No active projects",
     "health_title": "Budget in all projects",
-    "needs_attention_one": "1 project has used at least {{pct}} % of its budget",
-    "needs_attention_other": "{{count}} projects have used at least {{pct}} % of their budget",
+    "needs_attention_one": "1 project has used at least {{pct}} of its budget",
+    "needs_attention_other": "{{count}} projects have used at least {{pct}} of their budget",
     "no_budget": "No fixed price",
     "no_module_body": "Projects are turned off for this account.",
     "no_module_title": "No projects to show",
@@ -1387,7 +1392,7 @@
     "error_day": "Choose the day it repeats on.",
     "error_description": "Write what the time is spent on.",
     "error_end_before_start": "The end date must be after the start date.",
-    "error_hours": "Write how many hours, e.g. 6 or 1.5.",
+    "error_hours": "Write how many hours, e.g. 6 or {{example}}.",
     "error_name": "Write a name of at least two characters.",
     "form_active": "Run the template",
     "form_client": "Client",
@@ -1398,7 +1403,7 @@
     "form_end_date": "End date (optional)",
     "form_frequency": "Repeats",
     "form_hours": "Hours",
-    "form_hours_hint": "6 or 1.5",
+    "form_hours_hint": "6 or {{example}}",
     "form_multi_hint": "The template has several clients. They are kept, but can only be changed on the web.",
     "form_name": "Name",
     "form_name_placeholder": "e.g. \"Monday support for Acme\"",
@@ -1783,7 +1788,7 @@
       "title": "Your company"
     },
     "done": {
-      "body": "Your trial is active. Start a timer or explore the app.",
+      "body": "Your workspace is ready. Start a timer or explore the app.",
       "cta": "Go to the app",
       "title": "You're all set!"
     },
@@ -1791,6 +1796,7 @@
     "skip": "Skip",
     "start": {
       "body": "We'll set up your workspace with a 30-day free trial. No card, no commitment.",
+      "body_neutral": "We'll set up your workspace so you can start tracking time right away.",
       "cta": "Get started",
       "title": "Welcome to {{appName}}"
     }

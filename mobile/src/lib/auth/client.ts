@@ -7,9 +7,9 @@ import {
 } from 'better-auth/client/plugins';
 import { createAuthClient } from 'better-auth/react';
 import Env from 'env';
-import * as SecureStore from 'expo-secure-store';
 import { authStoragePrefix, getApiUrl, timewrenBrand } from '~/features/server/server-config';
 import { clientVersionHeaders } from '~/lib/api/client-version';
+import { SecureStore } from '~/lib/secure-store';
 
 /**
  * better-auth-klient til native. Sessionscookien gemmes i Keychain/Keystore
@@ -40,7 +40,9 @@ export const authClient = createAuthClient({
 export type AuthSession = typeof authClient.$Infer.Session;
 
 /** Sessionscookie fra SecureStore (tom streng når logget ud). */
-export function getSessionCookie(): Promise<string> {
+export async function getSessionCookie(): Promise<string> {
+  if (!await SecureStore.isAvailableAsync())
+    return '';
   return authClient.getCookie();
 }
 

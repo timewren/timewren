@@ -6,7 +6,7 @@ import * as React from 'react';
 import { KeyboardAvoidingView, Platform } from 'react-native';
 import { Button, ErrorState, Input, ListSkeleton, Screen, Select, Text } from '~/components/ui';
 import { errorMessage, trpc, useInvalidateDirectory } from '~/lib/api';
-import { formatMoney } from '~/lib/format';
+import { decimalText, formatMoney } from '~/lib/format';
 import { translate } from '~/lib/i18n';
 import { showMessage, useAnnounceLoaded } from '~/lib/notify';
 import { emptyProject, fromProject, toProjectInput, validateProject } from './project-form-logic';
@@ -61,7 +61,7 @@ function ProjectForm({ existing, initialClientId }: { existing: Project | undefi
     setErrors(next);
     if (Object.keys(next).length > 0)
       return;
-    const data = toProjectInput(values);
+    const data = toProjectInput(values, existing);
     if (existing)
       update.mutate({ id: existing.id, data });
     else
@@ -104,7 +104,7 @@ function RateHint({ projectRate, clientId }: { projectRate: string; clientId: st
   const client = trpc.clients.getById.useQuery({ id: clientId ?? '' }, { enabled: !!clientId });
   const profile = trpc.user.getProfile.useQuery();
   const resolved = resolveRate({
-    projectRate: projectRate.replace(',', '.'),
+    projectRate: decimalText(projectRate) ?? projectRate,
     clientRate: client.data?.defaultHourlyRate,
     globalRate: profile.data?.defaultHourlyRate,
   });

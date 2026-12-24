@@ -16,9 +16,8 @@ import {
   Text,
 } from '~/components/ui';
 import { errorMessage, trpc } from '~/lib/api';
-import { formatDateShort, formatHours, formatMoney } from '~/lib/format';
+import { formatDateShort, formatHours, formatMoney, formatNumber, formatPercentValue } from '~/lib/format';
 import { translate } from '~/lib/i18n';
-import { intlLocale } from '~/lib/locale';
 import { showMessage, useAnnounceLoaded } from '~/lib/notify';
 import { InvoiceLinesEditor } from './invoice-lines-editor';
 import { canTransition, computeTotals, effectiveStatus, statusTone, statusTx } from './invoice-logic';
@@ -131,7 +130,7 @@ function InvoiceLines({ lines, amount, vatRate }: LinesProps) {
               <ListRow
                 key={line.id}
                 title={line.description}
-                subtitle={`${Number.parseFloat(line.quantity).toLocaleString(intlLocale())} × ${formatMoney(line.unitPrice)}`}
+                subtitle={`${formatNumber(Number.parseFloat(line.quantity))} × ${formatMoney(line.unitPrice)}`}
                 right={formatMoney(line.amount)}
                 last={i === lines.length - 1}
               />
@@ -139,7 +138,7 @@ function InvoiceLines({ lines, amount, vatRate }: LinesProps) {
       </Card>
       <Card className="mt-3">
         <TotalRow label={translate('invoices.net')} value={formatMoney(totals.net, { decimals: 2 })} />
-        <TotalRow label={translate('invoices.vat', { rate: totals.vatRate })} value={formatMoney(totals.vat, { decimals: 2 })} />
+        <TotalRow label={translate('invoices.vat', { rate: formatPercentValue(totals.vatRate) })} value={formatMoney(totals.vat, { decimals: 2 })} />
         <View className="mt-2 border-t border-border pt-2">
           <TotalRow label={translate('invoices.gross')} value={formatMoney(totals.gross, { decimals: 2 })} bold />
         </View>

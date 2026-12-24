@@ -57,10 +57,12 @@ export type CapabilityHelpers = {
   isEnterprise: boolean;
   isLoading: boolean;
   isError: boolean;
+  /** Er der hentet data? `isLoading` er false for et kald på pause (uden net). */
+  hasData: boolean;
   refetch: () => void;
 };
 
-export function deriveCapabilities(data: Capabilities | undefined): Omit<CapabilityHelpers, 'isLoading' | 'isError' | 'refetch'> {
+export function deriveCapabilities(data: Capabilities | undefined): Omit<CapabilityHelpers, 'isLoading' | 'isError' | 'hasData' | 'refetch'> {
   const role = data?.role ?? 'member';
   const modules = data?.modules ?? {};
   const hasOrg = !!data?.org;
@@ -96,6 +98,7 @@ export function useCapabilities(): CapabilityHelpers {
       ...deriveCapabilities(data),
       isLoading,
       isError,
+      hasData: data !== undefined,
       refetch: () => void refetch(),
     }),
     [data, isLoading, isError, refetch],

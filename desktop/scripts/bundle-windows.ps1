@@ -91,20 +91,17 @@ New-Item -ItemType Directory -Force -Path $stage | Out-Null
 $exe = "$($b.exeName).exe"
 Copy-Item $bin (Join-Path $stage $exe)
 
-$azureVars = 'AZURE_CLIENT_ID', 'AZURE_CLIENT_SECRET', 'AZURE_TENANT_ID', 'AZURE_ENDPOINT', 'AZURE_ACCOUNT_NAME', 'AZURE_PROFILE_NAME'
-$canSign = -not ($azureVars | Where-Object { -not [Environment]::GetEnvironmentVariable($_) })
+. (Join-Path $PSScriptRoot 'windows-signing.ps1')
+$canSign = Test-WindowsSigningConfigured
 if ($canSign -and -not (Get-Command trusted-signing-cli -ErrorAction SilentlyContinue)) {
-    throw 'Azure-secrets er sat, men trusted-signing-cli findes ikke (cargo install trusted-signing-cli)'
+    throw 'Azure-secrets er sat, men trusted-signing-cli findes ikke (cargo install trusted-signing-cli --locked)'
 }
-function Sign-Authenticode([string]$file) {
-    if (-not $canSign) { return }
-    Invoke-Checked "Authenticode-signering af $file" {
-        trusted-signing-cli -e $env:AZURE_ENDPOINT -a $env:AZURE_ACCOUNT_NAME -c $env:AZURE_PROFILE_NAME -d $($b.name) $file
-    }
-}
+# Signerer og tjekker, at resultatet er en gyldig, tidsstemplet Authenticode-signatur
+# (scripts/windows-signing.ps1); en fejl her stopper bygget, aldrig en usigneret fil.
+function Sign-File([string]$file) { Sign-Authenticode $file $b.name }
 if ($canSign) { Write-Host 'Signerer med Azure Artifact Signing' }
 else { Write-Host 'ADVARSEL: Azure-secrets mangler. Installeren er USIGNERET (SmartScreen advarer).' }
-Sign-Authenticode (Join-Path $stage $exe)
+Sign-File (Join-Path $stage $exe)
 
 # makensis: PATH, standardinstallation eller Tauri-CLI'ens kopi fra 0.2.x-builds.
 $makensis = (Get-Command makensis.exe -ErrorAction SilentlyContinue).Source
@@ -118,7 +115,7 @@ Push-Location (Join-Path $root 'crates\tt-app\bundle\windows')
 try {
     Invoke-Checked 'makensis' { & $makensis -V2 "-DBRAND=$brand" "-DVERSION=$version" "-DVIVERSION=$viVersion" "-DSRC=$stage" "-DOUTFILE=$setup" installer.nsi }
 } finally { Pop-Location }
-Sign-Authenticode $setup
+Sign-File $setup
 
 if ($env:TAURI_SIGNING_PRIVATE_KEY) {
     Invoke-Checked 'tauri signer sign' { npx --yes '@tauri-apps/cli@2.11.2' signer sign $setup }

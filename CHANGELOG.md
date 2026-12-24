@@ -10,6 +10,8 @@ Groups: `Breaking` (needs a `Migration` group in the same release), `Added`, `Ch
 
 ## [Unreleased]
 
+## [0.43.1] - 2026-12-24
+
 ### Changed
 
 - Cloud: Google's ad tag loads only after marketing consent, only on public pages and the pages where signups are measured. If consent is withdrawn, it stops right away.

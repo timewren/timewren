@@ -9,6 +9,7 @@ import {
   type InvoicePdfTotalsInput,
   invoicePdfTotals,
 } from "./pdf-totals";
+import type { AccountingProviderId } from "./provider-vat";
 
 export interface CheckedAmounts {
   net: number;
@@ -21,6 +22,13 @@ export interface CheckedAmounts {
 export type ReadAmounts = {
   [K in keyof CheckedAmounts]: CheckedAmounts[K] | undefined;
 };
+
+/** An invoice's amounts as they were read in the accounting system. */
+export interface ReadInvoice {
+  amounts: ReadAmounts;
+  /** Dinero: how many lines have VAT that was rounded. */
+  productLines?: number;
+}
 
 export interface AmountDifference {
   field: keyof CheckedAmounts;
@@ -82,6 +90,40 @@ export function isRoundingDifference(
       Math.abs(toOre(provider) - toOre(invoice)) <=
         (field === "net" ? 1 : limit),
   );
+}
+
+/** Dinero rounds per line; Billy and e-conomic the document, like the PDF. */
+export const roundingLimit = (
+  provider: AccountingProviderId,
+  productLines = 0,
+) => (provider === "dinero" ? dineroRoundingLimit(productLines) : 1);
+
+export const toAmounts = (totals: InvoicePdfTotals): CheckedAmounts => ({
+  net: totals.subtotal,
+  vat: totals.vatAmount,
+  total: totals.total,
+  currency: totals.currency,
+});
+
+/**
+ * The differences between an invoice and the accounting system that are more
+ * than the rounding an ordinary 25 % invoice may have (see checkDraft). Null
+ * when the answer lacks an amount.
+ */
+export function realDifferences(
+  provider: AccountingProviderId,
+  totals: InvoicePdfTotals,
+  there: ReadInvoice,
+): AmountDifference[] | null {
+  const differences = amountDifferences(toAmounts(totals), there.amounts);
+  return differences &&
+    isOrdinary(totals) &&
+    isRoundingDifference(
+      differences,
+      roundingLimit(provider, there.productLines),
+    )
+    ? []
+    : differences;
 }
 
 /** Two amounts that are the same apart from one øre. */

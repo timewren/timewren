@@ -44,4 +44,17 @@ describe("generateJSON", () => {
       },
     ]);
   });
+
+  it("writes the rate as null on non-billable entries without a value", () => {
+    const opts = { columns: ["description", "rate", "value"] as const };
+    const nonBillable = { ...mk(), isBillable: false, _value: 0 };
+    expect(
+      JSON.parse(
+        generateJSON([mk(), { ...nonBillable, description: null }], opts),
+      ),
+    ).toEqual([
+      { description: "Work", rate: 500, value: 1000 },
+      { description: "", rate: null, value: 0 },
+    ]);
+  });
 });

@@ -200,7 +200,18 @@ export default function IntegrationsSyncPage() {
   const syncEconomicToTimeTrackMutation =
     trpc.integrations.syncEconomicToTimeTrack.useMutation({
       onSuccess: (data) => {
-        toast.success(t("m.importedFromEconomic", { imported: data.imported }));
+        if (data.skipped > 0) {
+          toast.success(
+            t("m.importedFromEconomicSkipped", {
+              imported: data.imported,
+              skipped: data.skipped,
+            }),
+          );
+        } else {
+          toast.success(
+            t("m.importedFromEconomic", { imported: data.imported }),
+          );
+        }
         setSelectedEconomicContacts(new Set());
         importEconomicMutation.mutate();
       },

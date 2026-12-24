@@ -75,7 +75,7 @@ function parseCSVLine(line: string): string[] {
  * Supports HH:MM:SS (Stopur/Projekt) and HH:MM (Timeseddel) formats
  * Example: "01:30:00" => 1.5, "00:12" => 0.2
  */
-export function convertTimeToDecimal(timeString: string): number {
+function convertTimeToDecimal(timeString: string): number {
   if (!timeString || timeString === "---") return 0;
 
   const parts = timeString.split(":");
@@ -121,6 +121,17 @@ export function convertClipsToHours(
 }
 
 /**
+ * The hours in Effihub's "Forbrug": a time, or a number of hours or minutes.
+ * A number with another unit is not time, and gives 0.
+ */
+export function convertConsumptionToHours(text: string, unit: string): number {
+  if (text.includes(":")) return convertTimeToDecimal(text);
+  return /^(timer|hours|minutter|minutes)$/i.test(unit)
+    ? convertClipsToHours(parseDanishNumber(text), 1, unit)
+    : 0;
+}
+
+/**
  * Parse Danish date format (DD.MM.YYYY) to Date object
  * Example: "29.01.2027" => Date(2027, 0, 29)
  * Validates day/month ranges to prevent invalid dates
@@ -161,15 +172,28 @@ export function parseDanishDate(dateString: string): Date | null {
 }
 
 /**
- * Convert Danish number format to decimal
- * Example: "22.500" => 22500
+ * Read a number as Effihub or a spreadsheet writes it. The last of comma and dot
+ * is the decimal separator; dots alone are thousand separators only when they
+ * split the number in groups of three. Anything unreadable is 0.
+ * Example: "7,5" and "7.5" => 7.5, "1.234,5" => 1234.5, "22.500" => 22500
  */
-export function parseDanishNumber(numberString: string): number {
-  if (!numberString || numberString === "---") return 0;
+export function parseDanishNumber(text: string | undefined): number {
+  // Not the dot in "kr.500"
+  const digits = (text ?? "")
+    .replace(/(?<=\d)\s(?=\d)/g, "")
+    .match(/-?(?:(?<!\p{L})[.,])?\d[\d.,]*/u)?.[0]
+    .replace(/[.,]+$/, "");
+  if (!digits) return 0;
 
-  // Remove thousand separators (dots) and convert comma to decimal point
-  const cleaned = numberString.replace(/\./g, "").replace(",", ".");
-  return Number.parseFloat(cleaned) || 0;
+  const isEnglish = digits.lastIndexOf(".") > digits.lastIndexOf(",");
+  const isThousands = /^-?[1-9]\d{0,2}(\.\d{3})+$/.test(digits);
+  return (
+    Number(
+      isEnglish && !isThousands
+        ? digits.replace(/,/g, "")
+        : digits.replace(/\./g, "").replace(",", "."),
+    ) || 0
+  );
 }
 
 /**

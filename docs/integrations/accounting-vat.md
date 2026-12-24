@@ -59,6 +59,11 @@ Documentation: <https://restdocs.e-conomic.com/>
   Domestic, EU, Abroad and Domestic exempt, but the documentation does not promise
   the numbers, and users add their own. **Seen:** there are also zones per country.
   They are therefore never guessed.
+- **Prepaid hours:** lines with prepaid hours get the product chosen for them in the
+  settings, otherwise the default product. With other VAT than 25 % it is only used
+  when it leads to the same VAT code in the zone. If it is barred or deleted, the
+  export stops before anything is created. "Combined" merges all hours into one line
+  on the default product, so the product is not used or checked there.
 - **Currency:** `exchangeRate` is optional. A credit note reuses the original's.
 - The list of booked invoices has no lines, so the original is read again by number.
 - **Read back and delete:** `GET` and `DELETE /invoices/drafts/:n`. Booking is
@@ -158,6 +163,65 @@ Documentation: <https://api.dinero.dk/openapi/v1/swagger.json> and
 
 The choices are kept in `user.accounting_vat_choices`.
 
+### A booked draft becomes sent
+
+An invoice that is still a draft in TimeTrack becomes sent when it is booked,
+approved or sent in the accounting system (`src/lib/invoices/follow-export.ts`).
+It is seen by the export itself, by "Sync now", by the status check of one invoice,
+by the `invoice-sync` job (automatic status sync) and by a payment webhook.
+
+- **Same rules as marking it as sent by hand:** a placeholder number becomes the next
+  number in the series, the date moves to today when the draft still has the day it
+  was made on, the due date moves with it, and VAT rate, currency and VAT
+  registration are locked. The accounting system keeps the date it was exported
+  with, so the two dates can differ.
+- **Only from draft.** The row is locked, and any other status is left alone. Credit
+  notes are never touched.
+- **Same link.** An answer only counts for the link it was asked with
+  (`src/lib/invoices/provider-link.ts`). When the invoice has got another link while
+  the answer was on its way, for example because it was exported again, nothing is
+  changed and nothing is logged. The link is checked on the locked row, both when a
+  draft becomes sent and when an invoice becomes paid. In e-conomic the link is the
+  draft number, which stays when the draft is booked. An older invoice without one is
+  known by its booked number. The two are separate series and are never compared.
+- **Same amounts.** Net, VAT, total and currency must be the ones in the accounting
+  system, apart from the rounding the export allows (`realDifferences` in
+  `provider-check.ts`, see "Rounding differences"). They are compared under the row
+  lock with the VAT rate, currency and VAT registration that are about to be locked,
+  so an edit of the lines, or of the VAT settings, after the export keeps the invoice
+  a draft. The net amount must also be within 0.01 of `invoices.amount`. The export
+  compares with the amounts it read back before booking, which also catches an edit
+  made while the invoice was being booked.
+- **When the amounts differ, or one cannot be read,** the invoice stays a draft, and
+  the activity log under Settings → Integrations says why (`follow_invoice`). The same
+  reason is written once, not at every sync. Correct TimeTrack and press "Sync now",
+  or mark the invoice as sent by hand. The next sync tries again by itself.
+- **Payment webhooks** do not carry the amounts, so the invoice is read in Billy or
+  Dinero first (`src/lib/webhooks/accounting-payment.ts`). When it stays a draft, the
+  activity log says that the payment was not registered, and why. For a draft
+  with the mark (see below), the next sync or delivery tries again. No sync looks at a
+  draft without it, so there the log only says to mark it as sent and paid by hand.
+- **Paid there:** a draft with the mark becomes paid only when its amounts match, since
+  paid locks them too. Else it stays a draft, and the log says why.
+- **Exception, as before the rule:** when the invoice is paid there, the status check
+  of one invoice marks a draft without the mark as paid, also with other amounts. It
+  keeps its placeholder number. A payment webhook does the same, but only with the same
+  net amount. "Sync now" and `invoice-sync` leave it.
+- **Only exports made since the rule.** The export writes `followsStatus` and the
+  external id in its `link_invoice_draft` log. A draft without that mark, or whose
+  link has changed since, is not changed, and "Sync now" does not look it up.
+  `scripts/count-unfollowed-exports.mjs` counts the older ones (read only).
+- **e-conomic** follows the same rule when the export books the invoice. A draft
+  booked in e-conomic by hand is found through our number in `references.other`, but a
+  draft in TimeTrack has only a placeholder number, which is not sent. It therefore
+  stays a draft, and the user marks it as sent. Only older drafts with a real number
+  are found.
+- **No mail, no `invoice.sent` webhook.** The user did not mark it in TimeTrack.
+- **Automatic reminders** (`reminderHold`): when the invoice is due within three days
+  or already overdue, it is not marked as overdue and no reminder is sent for ten
+  days. When the client got a later due date from the accounting system, that date
+  counts, also in the reminder. Both are kept in the `mark_invoice_sent` log.
+
 ### The VAT number of an existing contact
 
 A sale to an EU business is reported per VAT number. When the contact in Billy or
@@ -178,7 +242,8 @@ defaults in the settings have changed since (`placesLikeOriginal`):
   the place of the booked line with the same text, or with the same text and amount.
 - A line that cannot be matched this way uses the settings. So does one whose old
   place is archived, hidden, barred or deleted, or no longer gives 25 % VAT.
-  Such a credit note is never refused for its place.
+  Such a credit note is not refused for its place, except in e-conomic when the
+  settings then give the product for prepaid hours, and it is barred or deleted.
 - In Dinero, a line on another account than the one in the settings is sent without
   a product, since the product can belong to the new account.
 - The VAT zone in e-conomic is only taken from the invoice when every line's product
@@ -259,7 +324,8 @@ What reads the booked amount later (`bookedRounding` and `isPaidButRounding` in
 | The client has another country in the accounting system | Correct one of them |
 | Credit note for an invoice that was not exported | Export and book the invoice first, or choose to export without a link |
 | Credit note for an invoice that is still a draft there | Book the invoice, or delete the draft |
-| The original was booked in several places, or its Billy product now gives another VAT rate | Create the credit note in the accounting system |
+| The original was booked in several places (in e-conomic: on products with different VAT codes), or its Billy product now gives another VAT rate | Create the credit note in the accounting system |
+| e-conomic's product for prepaid hours is barred or deleted | Choose another in the settings, or open it in e-conomic |
 | The original has other amounts there | Create the credit note in the accounting system |
 | The credit note would not get the same amounts as the booked invoice | Create the credit note in the accounting system |
 | e-conomic has no open accounting year for the invoice date | Create or open the year in e-conomic |

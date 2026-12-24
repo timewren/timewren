@@ -2616,13 +2616,13 @@ function SyncLogItem({ log }: { log: SyncLog }) {
   const getStatusIcon = () => {
     switch (log.status) {
       case "success":
-        return <CheckCircle2 className="h-5 w-5 text-green-500" />;
+        return <CheckCircle2 className="h-5 w-5 shrink-0 text-green-500" />;
       case "error":
-        return <XCircle className="h-5 w-5 text-red-500" />;
+        return <XCircle className="h-5 w-5 shrink-0 text-red-500" />;
       case "partial":
-        return <AlertCircle className="h-5 w-5 text-amber-500" />;
+        return <AlertCircle className="h-5 w-5 shrink-0 text-amber-500" />;
       default:
-        return <Clock className="h-5 w-5 text-gray-400" />;
+        return <Clock className="h-5 w-5 shrink-0 text-gray-400" />;
     }
   };
 
@@ -2650,12 +2650,14 @@ function SyncLogItem({ log }: { log: SyncLog }) {
       export_invoice: t("opExportInvoice"),
       import_contacts: t("opImportContacts"),
       sync_status: t("opSyncStatus"),
+      register_payment: t("opRegisterPayment"),
+      follow_invoice: t("opFollowInvoice"),
     };
     return opMap[op] || op;
   };
 
   return (
-    <div className="flex items-center justify-between rounded-lg border border-gray-100 dark:border-gray-700 bg-gray-50 dark:bg-gray-900/50 p-4">
+    <div className="flex items-center justify-between gap-3 rounded-lg border border-gray-100 dark:border-gray-700 bg-gray-50 dark:bg-gray-900/50 p-4">
       <div className="flex items-center gap-4">
         {getStatusIcon()}
         <div>
@@ -2678,7 +2680,7 @@ function SyncLogItem({ log }: { log: SyncLog }) {
           </p>
         </div>
       </div>
-      <span className="text-xs text-gray-500 dark:text-gray-400">
+      <span className="shrink-0 text-right text-xs text-gray-500 max-sm:w-12 dark:text-gray-400">
         {new Date(log.createdAt).toLocaleString(intl, {
           day: "numeric",
           month: "short",

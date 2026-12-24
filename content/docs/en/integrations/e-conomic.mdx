@@ -7,9 +7,10 @@ e-conomic is a Danish accounting system. You register your own app at the e-cono
 
 ## What it does
 
-- Imports e-conomic customers as clients.
+- Imports e-conomic customers as clients. A customer that already is a client, by customer number or CVR number, is skipped.
 - Exports a client to e-conomic.
-- Exports an invoice. You choose layout, payment terms, product, and one line per entry or a combined line. Optionally the invoice is booked on export.
+- Exports an invoice. You choose layout, payment terms, product, and one line per entry or a combined line. With one line per entry, prepaid hours get the product you chose for them. Optionally the invoice is booked on export.
+- Marks a draft in TimeWren as sent when it is booked in e-conomic by the export. If you book it in e-conomic later, mark it as sent in TimeWren yourself: e-conomic does not tell which draft a booked invoice came from.
 - Syncs payment status back to TimeWren.
 
 ## Server setup

@@ -61,7 +61,7 @@ vi.mock("@/lib/invoice-pdf", () => ({
 vi.mock("@/lib/email/transport", () => ({
   isMailAvailable: mocks.isMailAvailable,
 }));
-vi.mock("@/lib/trpc/routers/invoices", () => ({
+vi.mock("@/lib/invoices/numbering", () => ({
   ensureRealInvoiceNumber: mocks.ensureRealInvoiceNumber,
 }));
 vi.mock("@/lib/resend", () => ({

@@ -18,6 +18,7 @@ import {
 import { z } from "zod";
 import { st, tr } from "@/i18n/server-text";
 import { containsPattern } from "@/lib/api/list-query";
+import { assertCanAddActiveClient } from "@/lib/billing/plan-limits";
 import { normalizeClientDomains } from "@/lib/clients/domains";
 import {
   clientPortalAccess,
@@ -41,7 +42,10 @@ import { eInvoiceClientFields } from "@/lib/einvoice/client-fields";
 import { isValidGln, parsePeppolId } from "@/lib/einvoice/identifiers";
 import { VAT_TREATMENTS } from "@/lib/einvoice/model";
 import { sendFirstClientEmail } from "@/lib/email/engagement";
-import { addActiveClient } from "@/lib/imports/client-capacity";
+import {
+  addActiveClient,
+  lockClientCapacity,
+} from "@/lib/imports/client-capacity";
 import {
   revenueFilter,
   unbilledTimeEntryFilter,
@@ -1373,8 +1377,20 @@ export const clientsRouter = router({
         throw Errors.clientNotFound();
       }
 
-      const restore = async (db: typeof ctx.db) => {
-        await db
+      const scope = { planTier: ctx.planTier, orgId: ctx.orgId, userId };
+      await ctx.db.transaction(async (tx) => {
+        await lockClientCapacity(tx, scope);
+        // Et samtidigt kald kan have genoprettet kunden, efter at den blev læst
+        const [current] = await tx
+          .select({ isArchived: clients.isArchived })
+          .from(clients)
+          .where(and(eq(clients.id, input.id), ownershipFilter))
+          .for("update");
+        // Gratis-tier: en genoprettet kunde tæller som aktiv igen.
+        if (current?.isArchived) {
+          await assertCanAddActiveClient(tx as unknown as typeof ctx.db, scope);
+        }
+        await tx
           .update(clients)
           .set({
             isArchived: false,
@@ -1382,17 +1398,7 @@ export const clientsRouter = router({
             updatedAt: new Date(),
           })
           .where(and(eq(clients.id, input.id), ownershipFilter));
-      };
-      // Gratis-tier: en genoprettet kunde tæller som aktiv igen.
-      if (existingClient.isArchived) {
-        await addActiveClient(
-          ctx.db,
-          { planTier: ctx.planTier, orgId: ctx.orgId, userId },
-          restore,
-        );
-      } else {
-        await restore(ctx.db);
-      }
+      });
 
       // Log activity
       await logActivity(

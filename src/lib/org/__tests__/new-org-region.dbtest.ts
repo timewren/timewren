@@ -17,11 +17,11 @@ import { describe, expect, it } from "vitest";
 import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { organizationModules, organizations, users } from "@/lib/db/schema";
+import { computeNextInvoiceNumber } from "@/lib/invoices/numbering";
 import { orgRegionFromMetadata } from "@/lib/org/region";
 import { clearOrgRegionCache } from "@/lib/org/region.server";
 import { enterpriseOrganizationRouter } from "@/lib/trpc/routers/enterprise/organization";
 import { seedAccount } from "@/lib/trpc/routers/ext/__tests__/fixture";
-import { computeNextInvoiceNumber } from "@/lib/trpc/routers/invoices";
 
 const enabled = process.env.TT_DB_TESTS === "1";
 

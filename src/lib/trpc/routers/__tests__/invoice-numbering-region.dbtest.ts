@@ -15,10 +15,10 @@ import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { db } from "@/lib/db";
 import { clients, invoices, organizations } from "@/lib/db/schema";
+import { computeNextInvoiceNumber } from "@/lib/invoices/numbering";
 import { regionForNewOrg, regionMetadata } from "@/lib/org/region";
 import { clearOrgRegionCache } from "@/lib/org/region.server";
 import { deviceCaller, seedAccount } from "../ext/__tests__/fixture";
-import { computeNextInvoiceNumber } from "../invoices";
 
 const enabled = process.env.TT_DB_TESTS === "1";
 

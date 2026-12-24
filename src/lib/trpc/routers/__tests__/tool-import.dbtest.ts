@@ -346,7 +346,7 @@ Kunde ApS;01:00;timer;G dato;ikke en dato;---;Timeseddel;;`;
         labelsCSV: LABELS,
         ...input,
       } as never);
-    // The time entries below need a client that is already in the organisation
+    /** A client that was there before the import. */
     const seedClient = async () => {
       await db
         .insert(clients)
@@ -428,6 +428,51 @@ Kunde ApS;01:00;timer;G dato;ikke en dato;---;Timeseddel;;`;
         timeEntries: expected,
         timeEntriesFilteredOut: 4 - expected,
       });
+    });
+
+    it("puts new clients in the organisation, with their cards and time", async () => {
+      expect(await run()).toMatchObject({
+        clients: 2,
+        prepaidPackages: 1,
+        timeEntries: 4,
+        timeEntriesSkipped: 3,
+      });
+      const mine = await db
+        .select()
+        .from(clients)
+        .where(eq(clients.userId, acc.userId));
+      expect(mine.map((c) => c.organizationId)).toEqual([acc.orgId, acc.orgId]);
+    });
+
+    it.each([
+      ["with a comma", "7,5", "1.234,5"],
+      ["with a dot", "7.5", "1234.5"],
+    ])("reads decimals %s", async (_name, value, large) => {
+      await run({
+        prepaidPlansCSV: `${PLANS.split("\n")[0]}
+K1;Kunde ApS;${large};${value};timer;${value};Aktiv;${large};---;Stort;
+K2;Kunde ApS;${value};1;timer;0;Aktiv;${value};---;Lille;`,
+        tasksCSV: `${TASK_HEADER}
+Kunde ApS;${value};klip;A klip;20.11.2026;K1;Klippekort;;
+Kunde ApS;${value};klip;B uden kort;20.11.2026;---;Klippekort;;
+Kunde ApS;${value};timer;C timer;20.11.2026;---;Timeseddel;;`,
+      });
+      const cards = await db
+        .select()
+        .from(prepaidPackages)
+        .where(eq(prepaidPackages.userId, acc.userId))
+        .orderBy(asc(prepaidPackages.name));
+      expect(
+        cards.map((c) => [c.name, c.totalHours, c.usedHours, c.totalValue]),
+      ).toEqual([
+        ["Lille", "7.50", "0.00", "7.50"],
+        ["Stort", "9258.75", "56.25", "1234.50"],
+      ]);
+      expect((await entriesOf(acc)).map((e) => e.hours)).toEqual([
+        "56.25",
+        "7.50",
+        "7.50",
+      ]);
     });
 
     it("creates nothing from a file with other columns", async () => {

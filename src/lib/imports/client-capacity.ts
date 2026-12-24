@@ -113,7 +113,7 @@ export async function lockClientCapacity(
 }
 
 /**
- * Create or restore one client by hand, if the plan has room for it. On the
+ * Create one client by hand, if the plan has room for it. On the
  * free plan `write` shares the importers' lock, in its transaction. On other
  * plans it runs straight on `db`, with no extra queries.
  */

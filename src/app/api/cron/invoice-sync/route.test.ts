@@ -73,6 +73,9 @@ vi.mock("@/lib/db", () => {
   const linked = (r: Row) => open(r) || r.status === "draft";
   return {
     db: {
+      // Ingen kladde er mærket til at følge med (follow-export.ts); det
+      // prøves mod en rigtig database i invoice-export-status.dbtest.ts.
+      select: () => ({ from: () => ({ where: async () => [] }) }),
       query: {
         users: {
           findMany: async () => [

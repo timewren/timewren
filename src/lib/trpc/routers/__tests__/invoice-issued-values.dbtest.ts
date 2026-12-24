@@ -169,8 +169,13 @@ describe.skipIf(!enabled)("værdier låst ved udstedelse", () => {
       issueDate: "2026-11-02",
     });
     const draft = await seedDraft(acc, client.id);
+    await db
+      .update(invoices)
+      .set({ billyInvoiceId: draft.id })
+      .where(eq(invoices.id, draft.id));
     await markInvoicePaid(db, {
       invoiceId: draft.id,
+      link: { provider: "billy", externalId: draft.id },
       paidDate: new Date(),
       previousStatus: "draft",
     });

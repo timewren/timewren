@@ -517,7 +517,11 @@ export class AccountingFakes {
         customers.push(customer);
         return json(customer, 201);
       }
-      if (!second) return json({ collection: [] });
+      // The search by CVR number finds none; the plain list has them all.
+      if (!second) {
+        const isSearch = r.query.includes("filter=");
+        return json({ collection: isSearch ? [] : customers });
+      }
       const found = customers.find((c) => String(c.customerNumber) === second);
       if (!found) return notFound();
       if (r.method === "PUT") Object.assign(found, r.body);

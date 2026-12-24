@@ -2,6 +2,8 @@ import { and, eq, isNull, ne } from "drizzle-orm";
 import type { db as dbType } from "@/lib/db";
 import { invoices } from "@/lib/db/schema";
 import { loadIssuedVatValues } from "@/lib/invoices/issued-values";
+import { isOneOreOrLess } from "@/lib/invoices/provider-check";
+import { hasLink, type ProviderLink } from "@/lib/invoices/provider-link";
 import { emitWebhookEvent } from "@/lib/webhooks/events";
 
 /**
@@ -16,46 +18,74 @@ import { emitWebhookEvent } from "@/lib/webhooks/events";
  * mønster som lockInvoiceStatus). Returnerer den opdaterede faktura, eller
  * null hvis intet blev ændret.
  *
+ * `link` er det link, regnskabsprogrammet blev spurgt med. Har fakturaen fået
+ * et andet, mens svaret var undervejs, handler svaret ikke om den, og intet
+ * ændres.
+ *
+ * En kladde låses, mens dens beløb og moms læses, og den betales. `netThere` er
+ * nettobeløbet i regnskabsprogrammet: er kladdens et andet, ændres intet.
+ *
  * Webhooken sendes til fakturaens ejer/org, ikke den der udløste synken.
  */
 export async function markInvoicePaid(
-  db: Pick<typeof dbType, "update" | "select" | "query">,
+  db: Pick<typeof dbType, "update" | "transaction">,
   params: {
     invoiceId: string;
+    link: ProviderLink;
     paidDate: Date;
     previousStatus: string | null;
+    netThere?: number;
   },
 ) {
+  const save = async (
+    tx: Pick<typeof dbType, "update">,
+    issued?: Awaited<ReturnType<typeof loadIssuedVatValues>>,
+  ) => {
+    const [row] = await tx
+      .update(invoices)
+      .set({
+        status: "paid",
+        ...issued,
+        paidDate: params.paidDate,
+        updatedAt: new Date(),
+      })
+      .where(
+        and(
+          eq(invoices.id, params.invoiceId),
+          hasLink(params.link),
+          // `status <> 'paid'` er NULL for status NULL, så den gren vagtes alene
+          params.previousStatus === null
+            ? isNull(invoices.status)
+            : and(
+                ne(invoices.status, "paid"),
+                eq(invoices.status, params.previousStatus),
+              ),
+        ),
+      )
+      .returning();
+    return row;
+  };
+
   // En kladde, der er eksporteret og betalt i regnskabsprogrammet, er
   // udstedt dér: lås dens værdier som ved enhver anden udstedelse.
-  const draft =
+  const updated =
     params.previousStatus === "draft"
-      ? await db.query.invoices.findFirst({
-          where: eq(invoices.id, params.invoiceId),
+      ? await db.transaction(async (tx) => {
+          const [draft] = await tx
+            .select()
+            .from(invoices)
+            .where(and(eq(invoices.id, params.invoiceId), hasLink(params.link)))
+            .for("update");
+          if (
+            draft?.status !== "draft" ||
+            (params.netThere !== undefined &&
+              !isOneOreOrLess(params.netThere - Number(draft.amount)))
+          ) {
+            return undefined;
+          }
+          return save(tx, await loadIssuedVatValues(tx, draft));
         })
-      : undefined;
-  const issued = draft ? await loadIssuedVatValues(db, draft) : undefined;
-  const [updated] = await db
-    .update(invoices)
-    .set({
-      status: "paid",
-      ...issued,
-      paidDate: params.paidDate,
-      updatedAt: new Date(),
-    })
-    .where(
-      and(
-        eq(invoices.id, params.invoiceId),
-        // `status <> 'paid'` er NULL for status NULL, så den gren vagtes alene
-        params.previousStatus === null
-          ? isNull(invoices.status)
-          : and(
-              ne(invoices.status, "paid"),
-              eq(invoices.status, params.previousStatus),
-            ),
-      ),
-    )
-    .returning();
+      : await save(db);
 
   if (!updated) return null;
 

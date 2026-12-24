@@ -9,6 +9,7 @@
 
 import { createHash } from "node:crypto";
 import { syncT } from "@/i18n/sync-text";
+import type { ReadAmounts } from "@/lib/invoices/provider-check";
 import { isEuVatFormat, normalizeVatNumber } from "@/lib/org/region";
 import { BaseIntegration, fetchWithTimeout } from "./base";
 import type { ProviderError } from "./provider-error";
@@ -583,9 +584,7 @@ export class EconomicIntegration extends BaseIntegration {
         { headers: this.getHeaders() },
         async (response) => (await response.json()) as T,
       );
-    const product = await get<EconomicProduct>(
-      `/products/${encodeURIComponent(productNumber)}`,
-    );
+    const product = await this.getProduct(productNumber);
     const [sales, vat] = await Promise.all([
       get<{
         collection?: {
@@ -649,6 +648,14 @@ export class EconomicIntegration extends BaseIntegration {
 
   // ===== PRODUCTS =====
 
+  async getProduct(productNumber: string): Promise<EconomicProduct> {
+    return this.fetchWithRetry(
+      `${this.baseUrl}/products/${encodeURIComponent(productNumber)}`,
+      { headers: this.getHeaders() },
+      async (response) => (await response.json()) as EconomicProduct,
+    );
+  }
+
   /**
    * Get all products
    */
@@ -689,6 +696,13 @@ export class EconomicIntegration extends BaseIntegration {
     };
   }
 }
+
+export const economicAmounts = (invoice: EconomicInvoice): ReadAmounts => ({
+  net: invoice.netAmount,
+  vat: invoice.vatAmount,
+  total: invoice.grossAmount,
+  currency: invoice.currency,
+});
 
 /**
  * Helper function to convert TimeTrack client to e-conomic customer format

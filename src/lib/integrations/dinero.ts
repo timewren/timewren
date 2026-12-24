@@ -9,7 +9,9 @@ import {
   dineroRoundingLimit,
   type InvoicedAmount,
   isPaidButRounding,
+  type ReadInvoice,
 } from "@/lib/invoices/provider-check";
+import { addDaysToDateStr } from "@/lib/time/copenhagen";
 import { BaseIntegration, fetchWithTimeout, IntegrationError } from "./base";
 import type { ProviderError } from "./provider-error";
 
@@ -115,8 +117,19 @@ const VOUCHER_PATH: Record<DineroVoucherKind, string> = {
 };
 
 /** The lines Dinero calculates VAT of; a text line has no amount. */
-export const countProductLines = ({ productLines }: DineroInvoice): number =>
+const countProductLines = ({ productLines }: DineroInvoice): number =>
   productLines.filter((line) => line.lineType !== "Text").length;
+
+/** The amounts of an invoice, and what decides how they were rounded. */
+export const readDineroInvoice = (invoice: DineroInvoice): ReadInvoice => ({
+  amounts: {
+    net: invoice.totalExclVat,
+    vat: invoice.totalVat,
+    total: invoice.totalInclVat,
+    currency: invoice.currency,
+  },
+  productLines: countProductLines(invoice),
+});
 
 /** A sales account with the VAT its lines get. */
 export interface DineroAccountVat {
@@ -774,7 +787,14 @@ export class DineroIntegration extends BaseIntegration {
     invoiceGuid: string,
     kind: DineroVoucherKind = "invoice",
     invoiced?: InvoicedAmount,
-  ): Promise<{ status: string; isPaid: boolean }> {
+  ): Promise<
+    {
+      status: string;
+      isPaid: boolean;
+      isBooked: boolean;
+      dueDate?: string;
+    } & ReadInvoice
+  > {
     const invoice = await this.getVoucher(invoiceGuid, kind);
     const rounding =
       kind === "invoice" && invoiced && invoice.status === "Booked"
@@ -786,6 +806,20 @@ export class DineroIntegration extends BaseIntegration {
         : 0;
     return {
       status: invoice.status || "Draft",
+      // An unknown status is not booked.
+      isBooked: ["booked", "paid", "overpaid", "overdue"].includes(
+        invoice.status?.toLowerCase() ?? "",
+      ),
+      dueDate:
+        invoice.paymentConditionType === "Netto" &&
+        invoice.date &&
+        invoice.paymentConditionNumberOfDays !== undefined
+          ? addDaysToDateStr(
+              invoice.date.slice(0, 10),
+              invoice.paymentConditionNumberOfDays,
+            )
+          : undefined,
+      ...readDineroInvoice(invoice),
       isPaid:
         invoice.paymentStatus === "Paid" ||
         // The API answers "Overpaid"; its documentation says "OverPaid".

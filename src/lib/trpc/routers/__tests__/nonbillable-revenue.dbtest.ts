@@ -5,7 +5,7 @@
 import { eq } from "drizzle-orm";
 import { describe, expect, it, vi } from "vitest";
 import { db } from "@/lib/db";
-import { timeEntries, users } from "@/lib/db/schema";
+import { notificationChannels, timeEntries, users } from "@/lib/db/schema";
 import { aggregateReport, loadReportEntries } from "@/lib/reports/query";
 import {
   addDaysToDateStr,
@@ -18,6 +18,7 @@ const mails = vi.hoisted(() => ({
   monthly: [] as Record<string, unknown>[],
   sent: [] as Record<string, unknown>[],
 }));
+const slack = vi.hoisted(() => [] as { url: string; text: string }[]);
 vi.mock("@/lib/cron/log-cron-run", () => ({
   withCronLogging: (_name: string, handler: unknown) => handler,
 }));
@@ -26,6 +27,13 @@ vi.mock("@/lib/email/reports", () => ({
     mails.weekly.push(m),
   sendMonthlySummaryEmail: async (m: Record<string, unknown>) =>
     mails.monthly.push(m),
+}));
+vi.mock("@/lib/integrations/notifications", async (original) => ({
+  ...(await original<typeof import("@/lib/integrations/notifications")>()),
+  sendSlackMessage: async (url: string, message: unknown) => {
+    slack.push({ url, text: JSON.stringify(message) });
+    return { success: true };
+  },
 }));
 vi.mock("@/lib/resend", async (original) => ({
   ...(await original<typeof import("@/lib/resend")>()),
@@ -172,6 +180,22 @@ describe.skipIf(!enabled)("omsætning uden ikke-fakturerbar tid", () => {
     });
   });
 
+  it("værdien af den registrerede tid på abonnementssiden", async () => {
+    const { owner, client, caller } = await seedMixed();
+    const entry = { clientId: client.id, billableRate: "500.00" };
+    // Klippekorttid og gamle poster uden markering tæller med
+    await seedEntry(owner, {
+      ...entry,
+      hours: "4.00",
+      isBillable: false,
+      isPrepaid: true,
+    });
+    await seedEntry(owner, { ...entry, hours: "1.00", isBillable: null });
+    expect(await caller.subscription.getUsageStats()).toMatchObject({
+      totalTrackedValue: 3500,
+    });
+  });
+
   it("månedsmailen", async () => {
     const [y, m] = copenhagenToday().split("-").map(Number);
     const lastMonth = await seedMixed(new Date(Date.UTC(y, m - 2, 15)));
@@ -280,6 +304,31 @@ describe.skipIf(!enabled)("klippekorttid gemt som ikke-fakturerbar", () => {
       );
     },
   );
+
+  it("er ikke ufaktureret i ugebeskeden til Slack", async () => {
+    const lastWeek = addDaysToDateStr(copenhagenToday(), -7);
+    const { owner, project } = await seedPrepaid(lastWeek, true);
+    await seedEntry(owner, {
+      clientId: project.clientId,
+      projectId: project.id,
+      billableRate: "500.00",
+      date: entryDateFromStr(lastWeek),
+      hours: "3.00",
+      isBillable: true,
+    });
+    const url = `https://slack.invalid/${owner.userId}`;
+    await db.insert(notificationChannels).values({
+      userId: owner.userId,
+      channelType: "slack",
+      slackWebhookUrl: url,
+      sendWeeklyReview: true,
+      activeDays: [0, 1, 2, 3, 4, 5, 6],
+    });
+    await runCron(weekly);
+    const [message] = slack.filter((m) => m.url === url);
+    // 5 timer i alt, hvoraf de 2 er trukket på klippekortet
+    expect(message.text).toMatch(/Ufaktureret:\*\\n3[^"]* - 1\.500/);
+  });
 });
 
 describe.skipIf(!enabled)("en post uden sats bliver fakturerbar", () => {

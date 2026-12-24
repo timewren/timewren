@@ -2,6 +2,7 @@ import { and, eq, isNotNull, lt } from "drizzle-orm";
 import { withCronLogging } from "@/lib/cron/log-cron-run";
 import { db } from "@/lib/db";
 import { invoices } from "@/lib/db/schema";
+import { notHeldBack } from "@/lib/invoices/follow-export";
 import { sendNotification } from "@/lib/notifications";
 import { channelFailures } from "@/lib/notifications/failures";
 import { copenhagenDayStart, copenhagenToday } from "@/lib/time/copenhagen";
@@ -24,7 +25,8 @@ export const GET = withCronLogging("invoice-overdue", async (_request) => {
   // OpenInvoicesWidget der viser "Forfalder i dag" ved diffDays === 0).
   // Sammenlign derfor mod midnat i dag: kun dueDate FØR i dag rammes.
   // Dansk midnat uanset processens TZ (#649).
-  const startOfToday = copenhagenDayStart(copenhagenToday(now));
+  const today = copenhagenToday(now);
+  const startOfToday = copenhagenDayStart(today);
 
   const marked = await db
     .update(invoices)
@@ -35,6 +37,8 @@ export const GET = withCronLogging("invoice-overdue", async (_request) => {
         eq(invoices.kind, "invoice"),
         isNotNull(invoices.dueDate),
         lt(invoices.dueDate, startOfToday),
+        // En faktura, som en eksport lige har markeret som sendt, venter
+        notHeldBack(today),
       ),
     )
     .returning({

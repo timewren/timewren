@@ -80,6 +80,42 @@ async function duringImport<T>(
   return running;
 }
 
+/**
+ * Restore the same client twice at once: both calls have seen it as archived
+ * before the first of them restores it.
+ */
+async function restoreTwice(
+  acc: Account,
+  id: string,
+  restore: () => Promise<unknown>,
+) {
+  const { running } = await db.transaction(async (tx) => {
+    await lockClientCapacity(tx, {
+      planTier: "free",
+      orgId: acc.orgId,
+      userId: acc.userId,
+    });
+    await tx
+      .select({ id: clients.id })
+      .from(clients)
+      .where(eq(clients.id, id))
+      .for("update");
+    const running = Promise.allSettled([restore(), restore()]);
+    await vi.waitUntil(
+      async () => {
+        const waiting = await db.execute(
+          sql`SELECT 1 FROM pg_stat_activity
+            WHERE datname = current_database() AND wait_event_type = 'Lock'`,
+        );
+        return waiting.length === 2;
+      },
+      { timeout: 30_000, interval: 20 },
+    );
+    return { running };
+  });
+  return running;
+}
+
 const createInApp = {
   action: "create",
   localId: "kunde",
@@ -154,6 +190,41 @@ describe.skipIf(!enabled)("the client limit during an import", () => {
       api.unarchive({ id: old.id }),
     );
     expect(appCodeOf(error)).toBe("PLAN_LIMIT_REACHED");
+    expect(await activeClients(acc)).toBe(3);
+  });
+
+  it.each([
+    ["free", 2],
+    ["privat", PRIVAT_MAX_ACTIVE_CLIENTS - 1],
+  ] as const)(
+    "%s: restoring the same client twice at once uses one place",
+    async (tier, others) => {
+      const acc = await seedAccount(tier);
+      for (let i = 0; i < others; i++) {
+        await seedClient(acc, { name: `Kunde ${i}` });
+      }
+      const old = await seedClient(acc, { name: "Gammel", isArchived: true });
+      const api = webCaller(acc).clients;
+      const results = await restoreTwice(acc, old.id, () =>
+        api.unarchive({ id: old.id }),
+      );
+      expect(results.map((r) => r.status)).toEqual(["fulfilled", "fulfilled"]);
+      expect(await activeClients(acc)).toBe(others + 1);
+    },
+  );
+
+  it("the desktop app restoring the same client twice at once uses one place", async () => {
+    const acc = await seedAccount("free");
+    for (const name of ["Et", "To"]) await seedClient(acc, { name });
+    const old = await seedClient(acc, { name: "Gammel", isArchived: true });
+    const results = await restoreTwice(acc, old.id, async () => {
+      const { errors } = await pushClient(
+        acc,
+        updateInApp(old.id, { isArchived: false }),
+      );
+      expect(errors).toEqual([]);
+    });
+    expect(results.map((r) => r.status)).toEqual(["fulfilled", "fulfilled"]);
     expect(await activeClients(acc)).toBe(3);
   });
 

@@ -21,7 +21,10 @@ vi.mock("@/lib/db", () => ({
       members: {
         findMany: async () => [{ userId: "user-1", organizationId: "org-1" }],
       },
-      invoices: { findMany: async () => [{ ...invoice.current }] },
+      invoices: {
+        findMany: async () => [{ ...invoice.current }],
+        findFirst: async () => ({ ...invoice.current }),
+      },
     },
     insert: () => ({
       values: () => ({

@@ -27,12 +27,22 @@ import { DineroIntegration } from "@/lib/integrations/dinero";
 import { getValidDineroToken } from "@/lib/integrations/dinero-oauth";
 import { EconomicIntegration } from "@/lib/integrations/economic";
 import { findBookedEconomicInvoice } from "@/lib/invoices/economic-status";
+import {
+  type BookedInvoice,
+  followBookedInvoice,
+  isFollowed,
+  loadFollowedExports,
+} from "@/lib/invoices/follow-export";
 import { markInvoicePaid } from "@/lib/invoices/mark-paid";
 import {
   contactResolves,
   isProviderNotFound,
   releaseMissingProviderLink,
 } from "@/lib/invoices/provider-export-state";
+import {
+  type ProviderLink,
+  saveEconomicBookedNumber,
+} from "@/lib/invoices/provider-link";
 import { decrypt } from "@/lib/utils/encryption";
 import { captureRouteError, cronErrorText } from "@/lib/utils/sentry";
 
@@ -197,8 +207,9 @@ export const GET = withCronLogging("invoice-sync", async (_request) => {
       }
 
       // Invoices with an external ID: sent/overdue ones are checked for
-      // payment; drafts only for a Billy/Dinero draft that no longer exists,
-      // so their link is released and the draft can be exported again.
+      // payment. A draft becomes sent when it is booked there and its export
+      // is marked for it (follow-export.ts); a Billy/Dinero draft that no
+      // longer exists has its link released, so it can be exported again.
       const outstandingInvoices = await db.query.invoices.findMany({
         where: and(
           scope,
@@ -224,6 +235,31 @@ export const GET = withCronLogging("invoice-sync", async (_request) => {
 
       if (outstandingInvoices.length === 0) continue;
 
+      const drafts = outstandingInvoices.filter(
+        (inv) => inv.status === "draft",
+      );
+      const followed = await loadFollowedExports(db, drafts);
+      /** The status here after a draft has followed the provider's. */
+      const followStatus = async (
+        link: ProviderLink,
+        invoice: (typeof outstandingInvoices)[number],
+        there: BookedInvoice & { isBooked: boolean },
+      ) => {
+        if (
+          invoice.status !== "draft" ||
+          !there.isBooked ||
+          !isFollowed(followed, link.provider, invoice) ||
+          !(await followBookedInvoice(db, link, invoice.id, there)).sent
+        ) {
+          return invoice.status;
+        }
+        console.warn(
+          `[Invoice Sync] ${link.provider}: Invoice ${invoice.id} is booked, marked as sent`,
+        );
+        totalUpdated++;
+        return "sent";
+      };
+
       console.warn(
         `[Invoice Sync] User ${user.id}: Checking ${outstandingInvoices.length} outstanding invoices`,
       );
@@ -246,6 +282,10 @@ export const GET = withCronLogging("invoice-sync", async (_request) => {
             for (const invoice of billyInvoices) {
               const billyInvoiceId = invoice.billyInvoiceId;
               if (!billyInvoiceId) continue;
+              const link = {
+                provider: "billy",
+                externalId: billyInvoiceId,
+              } as const;
               try {
                 const status = await billy.getInvoiceStatus(
                   billyInvoiceId,
@@ -254,12 +294,14 @@ export const GET = withCronLogging("invoice-sync", async (_request) => {
                 await loginWorks("billy");
                 totalSynced++;
 
-                if (status.isPaid && invoice.status !== "draft") {
+                const current = await followStatus(link, invoice, status);
+                if (status.isPaid && current !== "draft") {
                   // null: en samtidig webhook/bruger har allerede ændret den
                   const paid = await markInvoicePaid(db, {
                     invoiceId: invoice.id,
+                    link,
                     paidDate: new Date(),
-                    previousStatus: invoice.status,
+                    previousStatus: current,
                   });
 
                   if (paid) {
@@ -350,6 +392,10 @@ export const GET = withCronLogging("invoice-sync", async (_request) => {
             for (const invoice of dineroInvoices) {
               const dineroInvoiceGuid = invoice.dineroInvoiceGuid;
               if (!dineroInvoiceGuid) continue;
+              const link = {
+                provider: "dinero",
+                externalId: dineroInvoiceGuid,
+              } as const;
               try {
                 const status = await dinero.getInvoiceStatus(
                   dineroInvoiceGuid,
@@ -359,12 +405,14 @@ export const GET = withCronLogging("invoice-sync", async (_request) => {
                 await loginWorks("dinero");
                 totalSynced++;
 
-                if (status.isPaid && invoice.status !== "draft") {
+                const current = await followStatus(link, invoice, status);
+                if (status.isPaid && current !== "draft") {
                   // null: en samtidig webhook/bruger har allerede ændret den
                   const paid = await markInvoicePaid(db, {
                     invoiceId: invoice.id,
+                    link,
                     paidDate: new Date(),
-                    previousStatus: invoice.status,
+                    previousStatus: current,
                   });
 
                   if (paid) {
@@ -427,11 +475,11 @@ export const GET = withCronLogging("invoice-sync", async (_request) => {
       const economicAgreementGrantToken = user.economicAgreementGrantToken;
       const hasEconomic = economicAppSecretToken && economicAgreementGrantToken;
       if (hasEconomic) {
-        // Drafts are only checked against Billy/Dinero (see the query above).
+        // A draft's link is never released here, so only marked ones are read.
         const economicInvoices = outstandingInvoices.filter(
           (inv) =>
             (inv.economicInvoiceNumber || inv.economicDraftInvoiceNumber) &&
-            inv.status !== "draft",
+            (inv.status !== "draft" || isFollowed(followed, "economic", inv)),
         );
 
         if (economicInvoices.length > 0) {
@@ -452,24 +500,25 @@ export const GET = withCronLogging("invoice-sync", async (_request) => {
                 // Still a draft in e-conomic, or not certainly ours: the
                 // link stays, so the invoice cannot be exported twice.
                 if (!booked) continue;
-                if (
-                  booked.bookedInvoiceNumber !== invoice.economicInvoiceNumber
-                ) {
-                  await db
-                    .update(invoices)
-                    .set({
-                      economicInvoiceNumber: booked.bookedInvoiceNumber,
-                      updatedAt: new Date(),
-                    })
-                    .where(eq(invoices.id, invoice.id));
-                }
+                const link = await saveEconomicBookedNumber(
+                  db,
+                  invoice,
+                  booked.bookedInvoiceNumber,
+                );
+                // The invoice got another link while e-conomic answered.
+                if (!link) continue;
 
-                if (booked.isPaid) {
+                const current = await followStatus(link, invoice, {
+                  ...booked,
+                  isBooked: true,
+                });
+                if (booked.isPaid && current !== "draft") {
                   // null: en samtidig webhook/bruger har allerede ændret den
                   const paid = await markInvoicePaid(db, {
                     invoiceId: invoice.id,
+                    link,
                     paidDate: new Date(),
-                    previousStatus: invoice.status,
+                    previousStatus: current,
                   });
 
                   if (paid) {

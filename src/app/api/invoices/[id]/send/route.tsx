@@ -22,6 +22,7 @@ import {
 } from "@/lib/invoice-pdf";
 import { isDraftInvoiceNumber } from "@/lib/invoices/draft-number";
 import { issuedValues } from "@/lib/invoices/issued-values";
+import { ensureRealInvoiceNumber } from "@/lib/invoices/numbering";
 import { invoicePdfTotals } from "@/lib/invoices/pdf-totals";
 import { invoiceSendBlocker } from "@/lib/invoices/send-guard";
 import {
@@ -29,7 +30,6 @@ import {
   reviewedInvoiceSchema,
 } from "@/lib/invoices/send-review";
 import { DEFAULT_FROM_EMAIL, resend } from "@/lib/resend";
-import { ensureRealInvoiceNumber } from "@/lib/trpc/routers/invoices";
 import { resolvePlanTier } from "@/lib/trpc/trpc";
 import { rateLimiter, userRateLimitKey } from "@/lib/utils/rate-limiter";
 import { emitWebhookEvent } from "@/lib/webhooks/events";

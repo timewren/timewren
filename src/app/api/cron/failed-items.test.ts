@@ -220,6 +220,7 @@ const JOBS: [string, () => void][] = [
         amount: "100",
       });
       h.state.tables.company_profiles = [];
+      h.state.tables.integration_sync_logs = [];
     },
   ],
   [

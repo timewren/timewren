@@ -77,6 +77,7 @@ describe("markInvoicePaid", () => {
 
     const updated = await markInvoicePaid(db, {
       invoiceId: "inv-1",
+      link: { provider: "billy", externalId: "billy-1" },
       paidDate,
       previousStatus: "overdue",
     });
@@ -100,6 +101,7 @@ describe("markInvoicePaid", () => {
 
     const updated = await markInvoicePaid(db, {
       invoiceId: "inv-1",
+      link: { provider: "billy", externalId: "billy-1" },
       paidDate: new Date(),
       previousStatus: "sent",
     });
@@ -114,6 +116,7 @@ describe("markInvoicePaid", () => {
 
     await markInvoicePaid(db, {
       invoiceId: "inv-1",
+      link: { provider: "billy", externalId: "billy-1" },
       paidDate: new Date(),
       previousStatus: "sent",
     });
@@ -129,6 +132,7 @@ describe("markInvoicePaid", () => {
 
     const updated = await markInvoicePaid(db, {
       invoiceId: "inv-1",
+      link: { provider: "billy", externalId: "billy-1" },
       paidDate: new Date(),
       previousStatus: "sent",
     });
@@ -144,6 +148,7 @@ describe("markInvoicePaid", () => {
 
     const updated = await markInvoicePaid(db, {
       invoiceId: "inv-1",
+      link: { provider: "billy", externalId: "billy-1" },
       paidDate: new Date(),
       previousStatus: null,
     });

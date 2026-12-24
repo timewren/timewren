@@ -1,7 +1,8 @@
 import {
   convertClipsToHours,
-  convertTimeToDecimal,
+  convertConsumptionToHours,
   parseDanishDate,
+  parseDanishNumber,
   parseEffihubCSV,
   sanitizeString,
 } from "@/lib/csv-parser";
@@ -22,7 +23,7 @@ export function effihubPlanLookup(prepaidPlans: Row[]): EffihubPlanLookup {
     const effihubId = sanitizeString(plan["Klippekort ID"]);
     if (!effihubId) continue;
     lookup.set(effihubId, {
-      clipValue: Number.parseFloat(plan["Klip værdi"]) || 1,
+      clipValue: parseDanishNumber(plan["Klip værdi"]) || 1,
       clipUnit: sanitizeString(plan["Klip enhed"]) || "timer",
       name: sanitizeString(plan["Klippekort navn"]) || "",
     });
@@ -55,20 +56,20 @@ export function parseEffihubTimeRow(task: Row, plans: EffihubPlanLookup) {
 
   const timeString = sanitizeString(task.Forbrug);
   const klippekortId = sanitizeString(task["Klippekort ID"]);
+  const unit = sanitizeString(task.Forbrugsenhed);
   const isClipBased =
-    sanitizeString(task.Forbrugsenhed).toLowerCase().includes("klip") ||
+    unit.toLowerCase().includes("klip") ||
     sanitizeString(task["Opgave type"]).toLowerCase() === "klippekort";
   let hours: number;
   if (isClipBased) {
-    const clipCount = Number.parseFloat(timeString) || 0;
+    const clipCount = parseDanishNumber(timeString);
     const plan = klippekortId ? plans.get(klippekortId) : null;
     // Fallback: assume 1 klip = 1 hour
     hours = plan
       ? convertClipsToHours(clipCount, plan.clipValue, plan.clipUnit)
       : clipCount;
   } else {
-    // Time-based (HH:MM or HH:MM:SS)
-    hours = convertTimeToDecimal(timeString);
+    hours = convertConsumptionToHours(timeString, unit);
   }
   return {
     customerName,
@@ -137,7 +138,7 @@ export function effihubClients(
   for (const plan of files.prepaidPlans) {
     const name = sanitizeString(plan.Kunde);
     if (!sanitizeString(plan["Klippekort ID"])) continue;
-    if (!name || !Number.parseFloat(plan.Klip)) continue;
+    if (!name || !parseDanishNumber(plan.Klip)) continue;
     cards.set(name, (cards.get(name) ?? 0) + 1);
   }
   const customers = files.customers.filter(

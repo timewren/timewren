@@ -70,6 +70,7 @@ import {
 } from "@/lib/email/billing";
 import { resolveMailBrand } from "@/lib/email/mail-brand";
 import { getRecipientLocale } from "@/lib/email/recipient-locale";
+import { revenueFilter } from "@/lib/invoicing/unbilled";
 import {
   storeManageUrl,
   storeProviderLabel,
@@ -1133,7 +1134,7 @@ export const subscriptionRouter = router({
           ctx.orgId
             ? eq(timeEntries.organizationId, ctx.orgId)
             : eq(timeEntries.userId, userId),
-          eq(timeEntries.isBillable, true),
+          revenueFilter(),
         ),
       );
 

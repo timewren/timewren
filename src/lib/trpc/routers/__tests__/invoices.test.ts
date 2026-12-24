@@ -57,13 +57,13 @@ vi.mock("@sentry/nextjs", () => ({
 
 import { invoiceLines, invoices, timeEntries } from "@/lib/db/schema";
 import { isDraftInvoiceNumber } from "@/lib/invoices/draft-number";
-import { emitWebhookEvent } from "@/lib/webhooks/events";
-import { appCodeOf } from "../../app-code";
 import {
   computeNextInvoiceNumber,
   ensureRealInvoiceNumber,
-  invoicesRouter,
-} from "../invoices";
+} from "@/lib/invoices/numbering";
+import { emitWebhookEvent } from "@/lib/webhooks/events";
+import { appCodeOf } from "../../app-code";
+import { invoicesRouter } from "../invoices";
 
 const USER = "user-invoices";
 const ORG = "org-invoices";

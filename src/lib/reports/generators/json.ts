@@ -19,9 +19,12 @@ export function generateJSON(
 ): string {
   const cols = entryColumns(opts.columns);
   const rows = entries.map((e) => {
-    const row: Record<string, string | number | boolean> = {};
+    const row: Record<string, string | number | boolean | null> = {};
     for (const k of cols) {
-      row[k] = REPORT_COLUMNS[k].getValue(e);
+      const { format, getValue } = REPORT_COLUMNS[k];
+      const value = getValue(e);
+      // Et tomt tal (satsen på ikke-fakturerbar tid) er null, ikke en streng
+      row[k] = value === "" && format !== "text" ? null : value;
     }
     return row;
   });

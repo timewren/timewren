@@ -5,6 +5,7 @@ import {
   dineroRoundingLimit,
   isPaidButRounding,
   isRoundingDifference,
+  realDifferences,
 } from "./provider-check";
 
 const invoice = { net: 100.1, vat: 25.03, total: 125.13, currency: "DKK" };
@@ -137,5 +138,51 @@ describe("isPaidButRounding", () => {
   it("says nothing without a rounding difference or an open amount", () => {
     expect(isPaidButRounding(0, 0)).toBe(false);
     expect(isPaidButRounding(4, undefined)).toBe(false);
+  });
+});
+
+describe("realDifferences", () => {
+  const totals = {
+    currency: "DKK",
+    vatRate: 25,
+    showVat: true,
+    subtotal: 100,
+    vatAmount: 25,
+    total: 125,
+  };
+  const there = (vat: number, productLines?: number) => ({
+    amounts: { net: 100, vat, total: 100 + vat, currency: "DKK" },
+    productLines,
+  });
+  const fields = (...args: Parameters<typeof realDifferences>) =>
+    realDifferences(...args)?.map((d) => d.field);
+
+  it("lets an ordinary invoice be rounded apart, in Dinero per line", () => {
+    expect(fields("billy", totals, there(25.01))).toEqual([]);
+    expect(fields("economic", totals, there(25.02, 10))).toEqual([
+      "vat",
+      "total",
+    ]);
+    expect(fields("dinero", totals, there(25.05, 10))).toEqual([]);
+    expect(fields("dinero", totals, there(25.06, 10))).toEqual([
+      "vat",
+      "total",
+    ]);
+  });
+  it("allows nothing on an invoice with other VAT", () => {
+    const noVat = { ...totals, vatRate: 0, vatAmount: 0, total: 100 };
+    expect(fields("dinero", noVat, there(0.01, 10))).toEqual(["vat", "total"]);
+    expect(fields("billy", noVat, there(25))).toEqual(["vat", "total"]);
+  });
+  it("sees another currency, and does not guess a missing amount", () => {
+    expect(fields("billy", { ...totals, currency: "EUR" }, there(25))).toEqual([
+      "currency",
+    ]);
+    const { amounts } = there(25);
+    expect(
+      realDifferences("billy", totals, {
+        amounts: { ...amounts, vat: undefined },
+      }),
+    ).toBeNull();
   });
 });

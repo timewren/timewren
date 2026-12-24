@@ -240,6 +240,16 @@
     "timerRunningAnyOther": "Der kører allerede en timer på en anden enhed. Stop den først."
   },
   "integrations": {
+    "paymentAmountDiffers": "Faktura {number} er betalt i {provider}, men beløbet uden moms er {there} dér og {here} her. Den er stadig en kladde. Ret beløbet, eller markér den selv som sendt og betalt.",
+    "paymentNotRead": "Faktura {number} er betalt i {provider}, men beløbet kunne ikke kontrolleres. Den er stadig en kladde. Tryk Synkroniser nu, eller markér den selv som sendt og betalt.",
+    "paymentAmountDiffersUnfollowed": "Faktura {number} er betalt i {provider}, men beløbet uden moms er {there} dér og {here} her. Den er stadig en kladde. Kontrollér beløbet, og markér den selv som sendt og betalt.",
+    "paymentNotReadUnfollowed": "Faktura {number} er betalt i {provider}, men beløbet kunne ikke kontrolleres. Den er stadig en kladde. Kontrollér den i {provider}, og markér den selv som sendt og betalt.",
+    "paymentNotIssued": "Faktura {number} er betalt i {provider}, men kunne ikke markeres som sendt og betalt her. Den er stadig en kladde. Tryk Synkroniser nu, eller markér den selv som sendt og betalt.",
+    "paymentDiffers": "Faktura {number} er betalt i {provider}, men tallene er forskellige: {differences}. Den er stadig en kladde. Ret TimeTrack, så tallene passer, og tryk Synkroniser nu, eller markér den selv som sendt og betalt.",
+    "staysDraft": {
+      "differs": "Faktura {number} er bogført i {provider}, men tallene er forskellige: {differences}. Derfor er den stadig en kladde i TimeTrack. Ret TimeTrack, så tallene passer, og tryk Synkroniser nu, eller markér den selv som sendt.",
+      "unread": "Faktura {number} er bogført i {provider}, men TimeTrack kunne ikke læse alle beløb og kontrollere dem. Derfor er den stadig en kladde. Tryk Synkroniser nu, eller markér den selv som sendt."
+    },
     "earlierDraftDiffers": "Et tidligere forsøg har måske lavet en kladde i {provider}, som ikke passer til fakturaen. Slet kladden i {provider}, og eksportér igen.",
     "dinero": {
       "expired": "Dinero forbindelse udløbet. Forbind venligst igen i Indstillinger.",
@@ -284,6 +294,7 @@
       "connectionActive": "Forbindelse til e-conomic er aktiv",
       "connectionFailed": "Kunne ikke forbinde til e-conomic",
       "clientExported": "Kunde eksporteret til e-conomic",
+      "prepaidProductGone": "Varen til forudbetalte timer (nr. {number}) er spærret eller slettet i e-conomic. Vælg en anden under Indstillinger → Integrationer → e-conomic, eller åbn den i e-conomic, og eksportér igen. Intet er oprettet i e-conomic.",
       "paymentTermsMissing": "Betalingsbetingelser mangler — vælg under Indstillinger → Integrationer",
       "invoiceAlreadyExported": "Fakturaen er allerede eksporteret til e-conomic",
       "consultingLine": "Konsulentarbejde — {hours} timer",

@@ -12,6 +12,7 @@ import { resolveMailBrand } from "@/lib/email/mail-brand";
 import { getRecipientLocale } from "@/lib/email/recipient-locale";
 import { buildInvoicePdfProps } from "@/lib/invoice-pdf";
 import { formatInvoiceNumber } from "@/lib/invoices/draft-number";
+import { loadReminderHolds } from "@/lib/invoices/follow-export";
 import { invoicePdfTotals } from "@/lib/invoices/pdf-totals";
 import {
   calcReminderCharges,
@@ -20,6 +21,7 @@ import {
 } from "@/lib/invoices/reminder-rules";
 import { getClientPortalUrl } from "@/lib/portal/client-url";
 import { DEFAULT_FROM_EMAIL, resend } from "@/lib/resend";
+import { copenhagenToday, entryDateFromStr } from "@/lib/time/copenhagen";
 import {
   type CronFailure,
   captureCronErrors,
@@ -65,6 +67,13 @@ export const GET = withCronLogging("invoice-reminders", async () => {
       ),
     );
 
+  // Fakturaer, som en eksport har markeret som sendt (follow-export.ts)
+  const holds = await loadReminderHolds(
+    db,
+    candidates.map((inv) => inv.id),
+  );
+  const today = copenhagenToday(now);
+
   let sent = 0;
   let failed = 0;
   let skipped = 0;
@@ -79,7 +88,15 @@ export const GET = withCronLogging("invoice-reminders", async () => {
         skipped++;
         continue;
       }
-      const dueDate = new Date(inv.dueDate);
+      const hold = holds.get(inv.id);
+      if (hold?.holdUntil && today < hold.holdUntil) {
+        skipped++;
+        continue;
+      }
+      // Den forfaldsdato, kunden har fået fra regnskabsprogrammet
+      const dueDate = hold?.dueDate
+        ? entryDateFromStr(hold.dueDate)
+        : new Date(inv.dueDate);
 
       // Venlig påmindelse: X dage før forfald, én gang
       const friendlyFrom = new Date(dueDate);

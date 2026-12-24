@@ -225,6 +225,8 @@
   "opExportInvoice": "Export invoice",
   "opImportContacts": "Import contacts",
   "opSyncStatus": "Sync status",
+  "opRegisterPayment": "Register payment",
+  "opFollowInvoice": "Follow booked invoice",
   "logProcessed": "{count} processed",
   "logFailed": "{count} failed",
   "actionsTotal": "{count, plural, one {# action in total} other {# actions in total}}",

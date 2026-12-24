@@ -342,21 +342,39 @@ describe.skipIf(!TEST_DATABASE_URL)(
         ]);
       });
 
-      it.each(["draft", null])(
-        "markerer en faktura med status %s betalt",
-        async (invoiceStatus) => {
-          const connected = await user(1, account);
-          const id = await invoice(
-            connected,
-            await org({ userId: connected, role: "owner" }),
-            invoiceStatus,
-          );
+      it("markerer en faktura uden status betalt", async () => {
+        const connected = await user(1, account);
+        const id = await invoice(
+          connected,
+          await org({ userId: connected, role: "owner" }),
+          null,
+        );
 
-          await send();
+        await send();
 
-          expect(await status(id)).toBe("paid");
-        },
-      );
+        expect(await status(id)).toBe("paid");
+      });
+
+      // Kladder, der kan læses: invoice-export-status.dbtest.ts
+      it("lader en kladde stå og siger det, når beløbet ikke kan læses", async () => {
+        const connected = await user(1, account);
+        const orgId = await org({ userId: connected, role: "owner" });
+        const id = await invoice(connected, orgId, "draft");
+        vi.spyOn(console, "error").mockImplementation(() => {});
+
+        await send();
+
+        expect(await status(id)).toBe("draft");
+        expect(await logs(connected)).toContainEqual(
+          expect.objectContaining({
+            organizationId: orgId,
+            operation: "register_payment",
+            status: "error",
+            itemsFailed: 1,
+            metadata: { invoiceId: id },
+          }),
+        );
+      });
 
       it("rører ikke fakturaer uden for de forbundne brugeres organisationer", async () => {
         const connected = await user(1, account);

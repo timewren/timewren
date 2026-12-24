@@ -225,6 +225,8 @@
   "opExportInvoice": "Eksporter faktura",
   "opImportContacts": "Importer kontakter",
   "opSyncStatus": "Synkroniser status",
+  "opRegisterPayment": "Registrer betaling",
+  "opFollowInvoice": "Følg bogført faktura",
   "logProcessed": "{count} behandlet",
   "logFailed": "{count} fejlet",
   "actionsTotal": "{count, plural, one {# handling i alt} other {# handlinger i alt}}",

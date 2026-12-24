@@ -1,6 +1,7 @@
-import type {
-  EconomicIntegration,
-  EconomicInvoice,
+import {
+  type EconomicIntegration,
+  type EconomicInvoice,
+  economicAmounts,
 } from "@/lib/integrations/economic";
 import { isDraftInvoiceNumber } from "./draft-number";
 import {
@@ -8,6 +9,7 @@ import {
   type InvoicedAmount,
   isOneOreOrLess,
   isPaidButRounding,
+  type ReadAmounts,
 } from "./provider-check";
 import { isProviderNotFound } from "./provider-export-state";
 
@@ -74,12 +76,17 @@ export async function loadBookedEconomicInvoice(
   return candidates.length === 1 ? candidates[0] : null;
 }
 
-/** The number and payment of loadBookedEconomicInvoice. */
+/** The number, payment, due date and amounts of loadBookedEconomicInvoice. */
 export async function findBookedEconomicInvoice(
   economic: Parameters<typeof loadBookedEconomicInvoice>[0],
   invoice: EconomicLinkedInvoice & InvoicedAmount,
   customerNumber: number | null | undefined,
-): Promise<{ bookedInvoiceNumber: number; isPaid: boolean } | null> {
+): Promise<{
+  bookedInvoiceNumber: number;
+  isPaid: boolean;
+  dueDate?: string;
+  amounts: ReadAmounts;
+} | null> {
   const booked = await loadBookedEconomicInvoice(
     economic,
     invoice,
@@ -88,6 +95,8 @@ export async function findBookedEconomicInvoice(
   if (!booked?.bookedInvoiceNumber) return null;
   return {
     bookedInvoiceNumber: booked.bookedInvoiceNumber,
+    dueDate: booked.dueDate?.slice(0, 10),
+    amounts: economicAmounts(booked),
     // A missing balance is unknown, never paid.
     isPaid:
       booked.remainder === 0 ||

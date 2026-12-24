@@ -9,6 +9,7 @@ import {
   bookedRounding,
   type InvoicedAmount,
   isPaidButRounding,
+  type ReadAmounts,
 } from "@/lib/invoices/provider-check";
 import { BaseIntegration, fetchWithTimeout, responseFields } from "./base";
 
@@ -546,13 +547,24 @@ export class BillyIntegration extends BaseIntegration {
     invoiceId: string,
     /** Our invoice, so one booked 0.01 off is paid when its total is. */
     invoiced?: InvoicedAmount,
-  ): Promise<{ state: string; balance: number; isPaid: boolean }> {
+  ): Promise<{
+    state: string;
+    balance: number;
+    isPaid: boolean;
+    isBooked: boolean;
+    dueDate?: string;
+    amounts: ReadAmounts;
+  }> {
     const invoice = await this.getInvoice(invoiceId);
     // Billy har ingen "paid"-state (kun draft/approved/voided); betaling
     // står i `isPaid`. `balance || 0` læste et manglende felt som betalt.
     return {
       state: invoice.state,
       balance: invoice.balance ?? 0,
+      // Neither a draft nor voided; an unknown state is not booked.
+      isBooked: ["approved", "sent", "paid"].includes(invoice.state),
+      dueDate: invoice.dueDate?.slice(0, 10),
+      amounts: billyAmounts(invoice),
       isPaid:
         billyInvoiceIsPaid(invoice) ||
         (!!invoiced &&
@@ -653,6 +665,16 @@ export class BillyIntegration extends BaseIntegration {
     };
   }
 }
+
+export const billyAmounts = (invoice: BillyInvoice): ReadAmounts => ({
+  net: invoice.amount,
+  vat: invoice.tax,
+  total:
+    invoice.amount === undefined || invoice.tax === undefined
+      ? undefined
+      : invoice.amount + invoice.tax,
+  currency: invoice.currencyId,
+});
 
 /**
  * Helper function to convert TimeTrack client to Billy contact format

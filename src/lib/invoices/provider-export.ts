@@ -24,10 +24,11 @@ import {
   type AmountDifference,
   amountDifferences,
   type CheckedAmounts,
-  dineroRoundingLimit,
-  isOrdinary,
   isRoundingDifference,
-  type ReadAmounts,
+  type ReadInvoice,
+  realDifferences,
+  roundingLimit,
+  toAmounts,
   withoutSign,
 } from "./provider-check";
 import {
@@ -109,13 +110,6 @@ export interface ExportPlan {
   foreign: ForeignClient | null;
   original: (InvoiceRow & { lines: LineRow[] }) | null;
 }
-
-const toAmounts = (totals: InvoicePdfTotals): CheckedAmounts => ({
-  net: totals.subtotal,
-  vat: totals.vatAmount,
-  total: totals.total,
-  currency: totals.currency,
-});
 
 async function loadTotals(db: Database, invoiceId: string, scope: Scope) {
   const data = await buildInvoicePdfProps({ invoiceId, ...scope, db });
@@ -316,8 +310,9 @@ export function negated<L extends ProviderLine>(lines: L[]): L[] {
 export async function describeDifferences(
   differences: AmountDifference[],
   roundedBy?: string,
+  locale: string = activeLocale(),
 ): Promise<string> {
-  const format = new Intl.NumberFormat(toIntlLocale(activeLocale()), {
+  const format = new Intl.NumberFormat(toIntlLocale(locale), {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   });
@@ -326,15 +321,22 @@ export async function describeDifferences(
   const texts = await Promise.all(
     differences.map((d) =>
       roundedBy && d.field !== "currency"
-        ? tr("serverErrors", `integrations.rounding.${d.field}`, {
-            system: roundedBy,
-            provider: show(d.provider),
-            invoice: show(d.invoice),
-          })
-        : tr("serverErrors", `integrations.check.${d.field}`, {
-            provider: show(d.provider),
-            invoice: show(d.invoice),
-          }),
+        ? tr(
+            "serverErrors",
+            `integrations.rounding.${d.field}`,
+            {
+              system: roundedBy,
+              provider: show(d.provider),
+              invoice: show(d.invoice),
+            },
+            locale,
+          )
+        : tr(
+            "serverErrors",
+            `integrations.check.${d.field}`,
+            { provider: show(d.provider), invoice: show(d.invoice) },
+            locale,
+          ),
     ),
   );
   return texts.join(", ");
@@ -348,10 +350,6 @@ export interface CreditedExport<T> {
    */
   reversed: CheckedAmounts | null;
 }
-
-/** Dinero rounds per line; Billy and e-conomic the document, like the PDF. */
-const roundingLimit = (provider: AccountingProviderId, productLines = 0) =>
-  provider === "dinero" ? dineroRoundingLimit(productLines) : 1;
 
 /**
  * The credited invoice as the accounting system has it, so the credit note
@@ -367,13 +365,7 @@ export async function findCreditedExport<T>(opts: {
   scope: Scope;
   answers: ExportAnswers;
   /** Null (or a 404) when the system no longer has the invoice. */
-  read: () => Promise<{
-    invoice: T;
-    booked: boolean;
-    amounts: ReadAmounts;
-    /** Dinero: how many lines have VAT that was rounded. */
-    productLines?: number;
-  } | null>;
+  read: () => Promise<(ReadInvoice & { invoice: T; booked: boolean }) | null>;
 }): Promise<CreditedExport<T> | null> {
   const { original, problem, amounts } = opts.plan;
   const provider = PROVIDER_NAMES[opts.provider];
@@ -405,19 +397,8 @@ export async function findCreditedExport<T>(opts: {
     );
   }
   const totals = await loadTotals(opts.db, original.id, opts.scope);
-  const invoiced = toAmounts(totals);
-  const differences = amountDifferences(invoiced, found.amounts);
-  if (
-    !differences ||
-    (differences.length > 0 &&
-      !(
-        isOrdinary(totals) &&
-        isRoundingDifference(
-          differences,
-          roundingLimit(opts.provider, found.productLines),
-        )
-      ))
-  ) {
+  const differences = realDifferences(opts.provider, totals, found);
+  if (!differences || differences.length > 0) {
     throw badRequest(
       await tr("serverErrors", "integrations.creditNote.originalDiffers", {
         provider,
@@ -426,7 +407,7 @@ export async function findCreditedExport<T>(opts: {
       }),
     );
   }
-  const isWhole = amountDifferences(invoiced, negatedAmounts(amounts));
+  const isWhole = amountDifferences(toAmounts(totals), negatedAmounts(amounts));
   return {
     invoice: found.invoice,
     reversed:
@@ -597,8 +578,8 @@ export async function countRemovedDrafts(
  * An ordinary 25 % invoice may be 0.01 off per amount, since the systems round
  * differently, and in Dinero half an øre per line. A credit note may not, but
  * one that reverses a whole invoice is compared with that invoice as it was
- * booked. Answers with a note to the user when the amounts are not the PDF's,
- * else null.
+ * booked. Answers with what was read, and with a note to the user when the
+ * amounts are not the PDF's.
  */
 export async function checkDraft(opts: {
   db: Database;
@@ -612,15 +593,11 @@ export async function checkDraft(opts: {
   /** False for a draft found from an earlier attempt. */
   createdNow: boolean;
   /** `placedRight` is false when the draft got another VAT than the one chosen. */
-  read: () => Promise<{
-    amounts: ReadAmounts;
-    /** Dinero: how many lines have VAT that was rounded. */
-    productLines?: number;
-    isCreditNote?: boolean;
-    placedRight?: boolean;
-  }>;
+  read: () => Promise<
+    ReadInvoice & { isCreditNote?: boolean; placedRight?: boolean }
+  >;
   remove: () => Promise<unknown>;
-}): Promise<string | null> {
+}): Promise<{ note: string | null; read: ReadInvoice }> {
   const { db, invoice, plan } = opts;
   const provider = PROVIDER_NAMES[opts.provider];
   const unread = async () =>
@@ -672,10 +649,11 @@ export async function checkDraft(opts: {
     reasons.push(await tr("serverErrors", "integrations.check.placement"));
   }
   if (reasons.length === 0) {
-    if (differences.length === 0) return null;
-    return tr("serverErrors", "integrations.rounding.note", {
+    if (differences.length === 0) return { note: null, read };
+    const note = await tr("serverErrors", "integrations.rounding.note", {
       differences: await describeDifferences(differences, provider),
     });
+    return { note, read };
   }
 
   let removed = false;

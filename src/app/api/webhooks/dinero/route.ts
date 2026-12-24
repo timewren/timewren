@@ -3,13 +3,13 @@ import { eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { integrationSyncLogs } from "@/lib/db/schema";
-import { markInvoicePaid } from "@/lib/invoices/mark-paid";
 import { captureRouteError } from "@/lib/utils/sentry";
 import { claimAccountingDelivery } from "@/lib/webhooks/accounting-delivery";
 import {
   findConnectedUserIds,
   findLinkedInvoices,
 } from "@/lib/webhooks/accounting-invoices";
+import { settlePaidInvoice } from "@/lib/webhooks/accounting-payment";
 
 /**
  * Dinero Webhook Handler
@@ -170,18 +170,19 @@ export async function POST(request: Request) {
             );
           }
 
+          let settled = 0;
           for (const invoice of linkedInvoices) {
-            // Update invoice status to paid (+ invoice.paid webhook, #1110)
-            await markInvoicePaid(db, {
-              invoiceId: invoice.id,
-              paidDate: data.Data.PaymentDate
+            const paid = await settlePaidInvoice(
+              "dinero",
+              data.Data.InvoiceId,
+              invoice,
+              data.Data.PaymentDate
                 ? new Date(data.Data.PaymentDate)
                 : new Date(),
-              previousStatus: invoice.status,
-            });
-
+            );
+            if (paid) settled++;
             console.warn(
-              `[Dinero Webhook] Invoice ${invoice.invoiceNumber} marked as paid (Dinero ID: ${data.Data.InvoiceId})`,
+              `[Dinero Webhook] Invoice ${invoice.invoiceNumber} ${paid ? "marked as paid" : "is not changed"} (Dinero ID: ${data.Data.InvoiceId})`,
             );
           }
 
@@ -195,14 +196,22 @@ export async function POST(request: Request) {
             .set({
               userId: logged.connectedUserId,
               status: "success",
-              itemsProcessed: linkedInvoices.length,
+              itemsProcessed: settled,
               metadata: {
                 ...logMetadata,
                 invoiceId: logged.id,
                 invoiceNumber: logged.invoiceNumber,
+                ...(settled < linkedInvoices.length && {
+                  warning: "Exported draft was not marked as paid",
+                }),
               },
             })
             .where(eq(integrationSyncLogs.id, logEntry.id));
+          if (settled < linkedInvoices.length) {
+            // The same delivery may be tried again.
+            await finishDelivery("error");
+            return NextResponse.json({ received: true });
+          }
         } else {
           console.warn(
             `[Dinero Webhook] No matching invoice found for Dinero invoice ${data.Data.InvoiceId}`,

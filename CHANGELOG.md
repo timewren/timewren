@@ -10,6 +10,12 @@ Groups: `Breaking` (needs a `Migration` group in the same release), `Added`, `Ch
 
 ## [Unreleased]
 
+### Fixed
+
+- "Test connection" for Billy, Dinero, e-conomic and TimeOps says that the service is not responding right now when it is down. For the accounting systems it also says that the connection is kept, and Billy is still shown as connected under Settings → Integrations. Before, the message was "Could not connect". A refused login asks you to connect again, and the result of the test is now also shown for Billy and for a Dinero connection with an API key.
+- The errors from "Sync now" under Settings → Integrations no longer start with a technical name such as "IntegrationError:".
+- Billy, Dinero, e-conomic, TimeOps and Outlook Calendar: when the service starts an answer but never finishes it, TimeTrack stops waiting. The limit is 15 seconds in "Test connection" for the accounting systems, when Dinero is connected or its login is renewed, and for Outlook Calendar, and 30 seconds per attempt in other calls. Before, it could wait for minutes.
+
 ## [0.43.0] - 2026-12-24
 
 ### Added

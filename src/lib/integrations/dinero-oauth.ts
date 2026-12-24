@@ -281,7 +281,15 @@ export async function refreshDineroAccessToken(
     throw new DineroUnavailableError();
   }
 
-  const data = await response.json();
+  // The deadline can also cut off the body. Only the name is logged: a parse
+  // error quotes the body, which holds the tokens.
+  const data = await response.json().catch((error: unknown) => {
+    console.error(
+      "[dinero] token refresh: unreadable answer:",
+      error instanceof Error ? error.name : "unknown",
+    );
+    throw new DineroUnavailableError();
+  });
   return {
     accessToken: data.access_token,
     refreshToken: data.refresh_token,

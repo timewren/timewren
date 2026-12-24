@@ -12,7 +12,12 @@ import {
   type ReadAmounts,
   readDueDate,
 } from "@/lib/invoices/provider-check";
-import { BaseIntegration, fetchWithTimeout, responseFields } from "./base";
+import {
+  BaseIntegration,
+  type ConnectionResult,
+  fetchWithTimeout,
+  responseFields,
+} from "./base";
 
 export interface BillyContactPerson {
   id?: string;
@@ -160,17 +165,12 @@ export class BillyIntegration extends BaseIntegration {
   /**
    * Test connection to Billy API
    */
-  async testConnection(): Promise<boolean> {
-    try {
-      const response = await fetchWithTimeout(`${this.baseUrl}/organization`, {
+  async testConnection(): Promise<ConnectionResult> {
+    return this.probe(() =>
+      fetchWithTimeout(`${this.baseUrl}/organization`, {
         headers: this.getHeaders(),
-      });
-
-      return response.ok;
-    } catch (error) {
-      console.error("Billy connection test failed:", error);
-      return false;
-    }
+      }),
+    );
   }
 
   /**

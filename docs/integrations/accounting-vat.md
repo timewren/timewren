@@ -355,7 +355,9 @@ whole answer.
 with a web page to every call. A 403 with HTML is therefore "not responding right now",
 not a refused login: the user is not asked to connect again, the call is not repeated,
 and links to invoices are kept. An invoice mail that got this answer was not sent and
-can be sent again. A 401, and a 403 with any other answer or none, is still
+can be sent again. "Test connection" follows the same rule (`probe` in `base.ts`): a 403
+with HTML, a 5xx, a 408, a 429 and no answer give `unavailable`, and the settings page says
+that the connection is kept. A 401, and a 403 with any other answer or none, is still
 a refused login (`base.ts`).
 
 ## Proving it in a test account

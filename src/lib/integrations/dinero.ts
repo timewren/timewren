@@ -13,7 +13,12 @@ import {
   readDueDate,
 } from "@/lib/invoices/provider-check";
 import { addDaysToDateStr } from "@/lib/time/copenhagen";
-import { BaseIntegration, fetchWithTimeout, IntegrationError } from "./base";
+import {
+  BaseIntegration,
+  type ConnectionResult,
+  fetchWithTimeout,
+  IntegrationError,
+} from "./base";
 import type { ProviderError } from "./provider-error";
 
 // Source: Dinero swagger ContactCreateModel.
@@ -336,20 +341,13 @@ export class DineroIntegration extends BaseIntegration {
   /**
    * Test connection to Dinero API
    */
-  async testConnection(): Promise<boolean> {
-    try {
-      const response = await fetchWithTimeout(
+  async testConnection(): Promise<ConnectionResult> {
+    return this.probe(() =>
+      fetchWithTimeout(
         `${this.baseUrl}/${this.organizationId}/contacts?page=0&pageSize=1`,
-        {
-          headers: this.getHeaders(),
-        },
-      );
-
-      return response.ok;
-    } catch (error) {
-      console.error("Dinero connection test failed:", error);
-      return false;
-    }
+        { headers: this.getHeaders() },
+      ),
+    );
   }
 
   /**

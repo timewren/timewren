@@ -62,7 +62,9 @@ export const INTEGRATION_REQUEST_TIMEOUT_MS = 15_000;
 /**
  * fetch med en frist. Uden den kan et regnskabs-API, der ikke svarer, holde
  * en forespørgsel (og brugerens spinner) åben, til proxyen giver op.
- * Fristen gælder til svarets headere; selve body-læsningen er ikke dækket.
+ * Fristen gælder også læsningen af kroppen: timeren stoppes ikke, når headerne
+ * er kommet, og at afbryde et svar, der er læst færdig, gør intet. Den holder
+ * dog ikke processen i live, så et kort script kan slutte med det samme.
  */
 export async function fetchWithTimeout(
   url: string,
@@ -72,24 +74,50 @@ export async function fetchWithTimeout(
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    return await fetch(url, { ...init, signal: controller.signal });
-  } finally {
+    const response = await fetch(url, { ...init, signal: controller.signal });
+    timeoutId.unref?.();
+    return response;
+  } catch (error) {
     clearTimeout(timeoutId);
+    throw error;
   }
 }
 
 /**
  * A 403 with a web page comes from something in front of the provider's API,
  * such as its load balancer during an outage, and says nothing about the login.
+ * So does a 403 whose body has not arrived when the caller's deadline aborts it.
  * Any other answer, also an empty one, counts as the provider's own.
  */
 async function isBlockedBeforeApi(response: Response): Promise<boolean> {
   if (response.status !== 403) return false;
-  const body = (await response.text().catch(() => "")).trim();
+  const body = await response
+    .text()
+    .then((text) => text.trim())
+    .catch((error: unknown) =>
+      error instanceof Error && error.name === "AbortError" ? null : "",
+    );
   return (
+    body === null ||
     /^<(!doctype\s+html|html)\b/i.test(body) ||
     (body.startsWith("<") &&
       /^text\/html\b/i.test(response.headers.get("content-type") ?? ""))
+  );
+}
+
+/**
+ * What a connection test found. Only "refused" means that the user must
+ * connect again; "unavailable" says nothing about the login.
+ */
+export type ConnectionResult = "active" | "refused" | "unavailable" | "failed";
+
+/** Did the provider not answer, or only with an outage? */
+export function isProviderOutage(error: unknown): boolean {
+  return (
+    error instanceof IntegrationError &&
+    (error.code === "UNAVAILABLE" ||
+      (error.statusCode !== undefined && error.statusCode >= 500) ||
+      (error.retryable && error.statusCode !== 429))
   );
 }
 
@@ -293,9 +321,9 @@ export abstract class BaseIntegration {
           throw error;
         }
 
-        // Success
-        clearTimeout(timeoutId);
+        // Success. The deadline also covers reading the body.
         const result = await parseResponse(response);
+        clearTimeout(timeoutId);
         this.logSuccess(url, attempt);
         return result;
       } catch (error) {
@@ -477,5 +505,39 @@ export abstract class BaseIntegration {
   /**
    * Test connection to the API
    */
-  abstract testConnection(): Promise<boolean>;
+  abstract testConnection(): Promise<ConnectionResult>;
+
+  /**
+   * One call without repeats, for testConnection. `request` is called again
+   * after a token refresh, so it must build its headers itself.
+   */
+  protected async probe(
+    request: () => Promise<Response>,
+  ): Promise<ConnectionResult> {
+    const attempt = async (): Promise<ConnectionResult> => {
+      try {
+        const response = await request();
+        if (response.ok) return "active";
+        const { status } = response;
+        if (
+          status >= 500 ||
+          this.isRetryable(status) ||
+          (await isBlockedBeforeApi(response))
+        ) {
+          return "unavailable";
+        }
+        return status === 401 || status === 403 ? "refused" : "failed";
+      } catch (error) {
+        console.error(
+          `[${this.integrationName}] Connection test failed:`,
+          error,
+        );
+        return "unavailable";
+      }
+    };
+    const result = await attempt();
+    return result === "refused" && (await this.authRefreshFn?.())
+      ? attempt()
+      : result;
+  }
 }

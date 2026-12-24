@@ -240,6 +240,7 @@
     "timerRunningAnyOther": "Der kører allerede en timer på en anden enhed. Stop den først."
   },
   "integrations": {
+    "connectionUnavailable": "{name} svarer ikke lige nu. Forbindelsen er bevaret, så du skal ikke forbinde igen. Prøv igen om lidt.",
     "invoiceNumbered": "Faktura {number}",
     "draftFor": "Kladden til {client}",
     "paymentAmountDiffers": "{invoice} er betalt i {provider}, men beløbet uden moms er {there} dér og {here} her. Den er stadig en kladde. Ret beløbet, eller markér den selv som sendt og betalt.",

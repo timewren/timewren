@@ -11,7 +11,11 @@ import { createHash } from "node:crypto";
 import { syncT } from "@/i18n/sync-text";
 import type { ReadAmounts } from "@/lib/invoices/provider-check";
 import { isEuVatFormat, normalizeVatNumber } from "@/lib/org/region";
-import { BaseIntegration, fetchWithTimeout } from "./base";
+import {
+  BaseIntegration,
+  type ConnectionResult,
+  fetchWithTimeout,
+} from "./base";
 import type { ProviderError } from "./provider-error";
 
 export interface EconomicCustomer {
@@ -199,17 +203,10 @@ export class EconomicIntegration extends BaseIntegration {
   /**
    * Test connection to e-conomic API
    */
-  async testConnection(): Promise<boolean> {
-    try {
-      const response = await fetchWithTimeout(`${this.baseUrl}/self`, {
-        headers: this.getHeaders(),
-      });
-
-      return response.ok;
-    } catch (error) {
-      console.error("e-conomic connection test failed:", error);
-      return false;
-    }
+  async testConnection(): Promise<ConnectionResult> {
+    return this.probe(() =>
+      fetchWithTimeout(`${this.baseUrl}/self`, { headers: this.getHeaders() }),
+    );
   }
 
   async getAgreementInfo(): Promise<{

@@ -36,6 +36,7 @@ import { ICloudCalendarSection } from "@/components/calendar/ICloudCalendarSecti
 import { OutlookCalendarSection } from "@/components/calendar/OutlookCalendarSection";
 import { PageHeader } from "@/components/dashboard-nav";
 import { ConnectedAiAppsSection } from "@/components/settings/ConnectedAiAppsSection";
+import { ConnectionTestNote } from "@/components/settings/ConnectionTestNote";
 import { VatChoices } from "@/components/settings/VatChoices";
 import { ConfirmDialog } from "@/components/ui";
 import { InlineSpinner, LoadingScreen } from "@/components/ui/LoadingScreen";
@@ -621,7 +622,11 @@ export default function IntegrationsPage() {
           description={t("billyIsAPopularDanish")}
           logoColor="bg-green-500"
           docsUrl="https://www.billy.dk/api"
-          isConnected={billyConnectionStatus?.connected || false}
+          isConnected={
+            billyConnectionStatus?.connected ||
+            billyConnectionStatus?.unavailable ||
+            false
+          }
           isTesting={testingBilly}
           isSaving={updateIntegrationsMutation.isPending}
           onTest={handleTestBilly}
@@ -651,6 +656,8 @@ export default function IntegrationsPage() {
                 {t("findYourApiKeyIn")}
               </p>
             </div>
+
+            <ConnectionTestNote result={billyConnectionStatus} />
 
             {/* Billy Product Selector */}
             {billyConnectionStatus?.connected && <BillyProductSelector />}
@@ -700,7 +707,8 @@ export default function IntegrationsPage() {
                 {/* Connected via OAuth */}
                 {integrationStatus?.dineroIsOAuth && (
                   <>
-                    {integrationStatus.dineroTokenExpired ? (
+                    {integrationStatus.dineroTokenExpired &&
+                    !dineroConnectionStatus?.unavailable ? (
                       <div className="rounded-lg bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 p-3">
                         <p className="text-sm text-amber-800 dark:text-amber-300">
                           <strong>
@@ -756,14 +764,7 @@ export default function IntegrationsPage() {
                         {t("disconnect")}
                       </button>
                     </div>
-                    {dineroConnectionStatus &&
-                      !dineroConnectionStatus.connected && (
-                        <div className="rounded-lg bg-red-50 dark:bg-red-900/20 p-3">
-                          <p className="text-sm text-red-800 dark:text-red-300">
-                            {dineroConnectionStatus.message}
-                          </p>
-                        </div>
-                      )}
+                    <ConnectionTestNote result={dineroConnectionStatus} />
 
                     {/* Default income-account.
                           Required by Dinero for invoice lines. When the
@@ -978,6 +979,7 @@ export default function IntegrationsPage() {
                           {t("testConnection")}
                         </button>
                       </div>
+                      <ConnectionTestNote result={dineroConnectionStatus} />
                     </>
                   )}
 

@@ -9,8 +9,8 @@ import {
 class TestIntegration extends BaseIntegration {
   protected integrationName = "Test";
 
-  testConnection(): Promise<boolean> {
-    return Promise.resolve(true);
+  testConnection() {
+    return Promise.resolve("active" as const);
   }
 
   request(): Promise<string> {
@@ -18,6 +18,14 @@ class TestIntegration extends BaseIntegration {
       "https://example.test/protected",
       { headers: {} },
       async () => "ok",
+    );
+  }
+
+  create(): Promise<unknown> {
+    return this.fetchWithRetry(
+      "https://example.test/invoices",
+      { method: "POST", body: "{}" },
+      (response) => response.json(),
     );
   }
 }
@@ -80,7 +88,100 @@ describe("forbindelsestest mod regnskabssystemer", () => {
     ]);
     await vi.advanceTimersByTimeAsync(INTEGRATION_REQUEST_TIMEOUT_MS);
 
-    expect(await results).toEqual([false, false, false]);
+    expect(await results).toEqual([
+      "unavailable",
+      "unavailable",
+      "unavailable",
+    ]);
+  });
+
+  /** Headers arrive at once, the body never ends. Aborting errors the body. */
+  function stalledBody(status: number) {
+    return vi.fn(
+      async (_url: string, init?: RequestInit) =>
+        new Response(
+          new ReadableStream({
+            start(controller) {
+              controller.enqueue(new TextEncoder().encode("<ht"));
+              init?.signal?.addEventListener("abort", () =>
+                controller.error(new DOMException("aborted", "AbortError")),
+              );
+            },
+          }),
+          { status },
+        ),
+    );
+  }
+
+  /** The outcome so far, so a call that hangs fails instead of timing out. */
+  async function outcomeAfter(pending: Promise<unknown>, ms: number) {
+    let outcome: unknown = "still waiting";
+    pending.then(
+      (value) => {
+        outcome = value;
+      },
+      (error) => {
+        outcome = error;
+      },
+    );
+    await vi.advanceTimersByTimeAsync(ms);
+    return outcome;
+  }
+
+  it("a 403 whose body never ends is unavailable after the deadline", async () => {
+    vi.useFakeTimers();
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.stubGlobal("fetch", stalledBody(403));
+    const { BillyIntegration } = await import("@/lib/integrations/billy");
+    const { DineroIntegration } = await import("@/lib/integrations/dinero");
+    const { EconomicIntegration } = await import("@/lib/integrations/economic");
+
+    const results = Promise.all([
+      new BillyIntegration("key").testConnection(),
+      new DineroIntegration("key", "org").testConnection(),
+      new EconomicIntegration("secret", "grant").testConnection(),
+    ]);
+
+    expect(await outcomeAfter(results, INTEGRATION_REQUEST_TIMEOUT_MS)).toEqual(
+      ["unavailable", "unavailable", "unavailable"],
+    );
+  });
+
+  it.each([520, 522])("TimeOps: a %i is an outage", async (status) => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response("", { status })),
+    );
+    const { TimeOpsClient } = await import("@/lib/integrations/timeops");
+
+    expect(await new TimeOpsClient("key").testConnectionDetailed()).toEqual({
+      ok: false,
+      reason: "unavailable",
+      detail: "TimeOps svarer ikke lige nu. Prøv igen om lidt.",
+    });
+  });
+
+  it("fetchWithRetry: a 403 whose body never ends is not a refused login", async () => {
+    vi.useFakeTimers();
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.stubGlobal("fetch", stalledBody(403));
+
+    expect(
+      await outcomeAfter(new TestIntegration().request(), 30_000),
+    ).toMatchObject({ code: "UNAVAILABLE" });
+  });
+
+  it("fetchWithRetry: the deadline covers the body of a success, and a POST is not repeated", async () => {
+    vi.useFakeTimers();
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const fetchMock = stalledBody(200);
+    vi.stubGlobal("fetch", fetchMock);
+
+    expect(
+      await outcomeAfter(new TestIntegration().create(), 30_000),
+    ).toMatchObject({ code: "NETWORK_ERROR" });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
   it("fetchWithTimeout afbryder kaldet efter fristen", async () => {
@@ -93,5 +194,17 @@ describe("forbindelsestest mod regnskabssystemer", () => {
     await vi.advanceTimersByTimeAsync(1_000);
 
     expect(((await pending) as Error).name).toBe("AbortError");
+  });
+
+  it("fetchWithTimeout: a finished call does not keep the process alive", async () => {
+    const timers = vi.spyOn(globalThis, "setTimeout");
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response("ok")),
+    );
+
+    await fetchWithTimeout("https://example.test");
+
+    expect(timers.mock.results[0].value.hasRef()).toBe(false);
   });
 });

@@ -92,6 +92,13 @@ export const importsRouter = router({
       try {
         const connectionResult = await client.testConnectionDetailed();
         if (!connectionResult.ok) {
+          if (connectionResult.reason === "unavailable") {
+            // TimeOps does not answer now; that says nothing about the key.
+            throw new TRPCError({
+              code: "INTERNAL_SERVER_ERROR",
+              message: connectionResult.detail,
+            });
+          }
           if (connectionResult.reason === "network_error") {
             throw new TRPCError({
               code: "INTERNAL_SERVER_ERROR",

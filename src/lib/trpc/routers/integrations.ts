@@ -71,7 +71,11 @@ import {
   previewImportClients,
 } from "@/lib/imports/client-capacity";
 import { groupByClient, type ImportClient } from "@/lib/imports/client-groups";
-import { IntegrationAuthError, responseFields } from "@/lib/integrations/base";
+import {
+  type ConnectionResult,
+  IntegrationAuthError,
+  responseFields,
+} from "@/lib/integrations/base";
 import {
   BillyIntegration,
   type BillyInvoice,
@@ -284,6 +288,36 @@ async function withIntegrationErrorHandling<T>(
 }
 
 /**
+ * The answer of a connection test. `unavailable`: the provider does not
+ * answer now, and the connection is kept.
+ */
+async function connectionAnswer(
+  db: typeof DbClient,
+  userId: string,
+  provider: AccountingProviderId,
+  result: ConnectionResult,
+) {
+  if (result === "active") {
+    await recordConnectionState(db, userId, provider, true);
+  }
+  const name = PROVIDER_NAMES[provider];
+  const message = {
+    active: () =>
+      tr("serverErrors", `integrations.${provider}.connectionActive`),
+    refused: () => tr("serverSync", "integrations.authExpired", { name }),
+    unavailable: () =>
+      tr("serverErrors", "integrations.connectionUnavailable", { name }),
+    failed: () =>
+      tr("serverErrors", `integrations.${provider}.connectionFailed`),
+  }[result];
+  return {
+    connected: result === "active",
+    unavailable: result === "unavailable",
+    message: await message(),
+  };
+}
+
+/**
  * Get a Dinero client, supporting both OAuth (new) and API key (legacy).
  * OAuth users get automatic token refresh; legacy users use stored API key.
  */
@@ -306,7 +340,11 @@ export async function getDineroClient(
     const token = await getValidDineroToken(db, userId).catch((error) => {
       // Ikke en udløbet forbindelse: brugeren skal bare prøve igen.
       if (error instanceof DineroUnavailableError) {
-        throw badRequest(error.message);
+        throw new TRPCError({
+          code: "BAD_REQUEST",
+          message: error.message,
+          cause: error,
+        });
       }
       throw error;
     });
@@ -1496,6 +1534,7 @@ export const integrationsRouter = router({
     if (!user?.billyApiKey) {
       return {
         connected: false,
+        unavailable: false,
         message: await tr("serverErrors", "integrations.billy.noApiKey"),
       };
     }
@@ -1505,24 +1544,21 @@ export const integrationsRouter = router({
       if (!apiKey) {
         return {
           connected: false,
+          unavailable: false,
           message: await tr("serverErrors", "integrations.billy.decryptFailed"),
         };
       }
       const billy = new BillyIntegration(apiKey);
-      const connected = await billy.testConnection();
-      if (connected) {
-        await recordConnectionState(ctx.db, userId, "billy", true);
-      }
-
-      return {
-        connected,
-        message: connected
-          ? await tr("serverErrors", "integrations.billy.connectionActive")
-          : await tr("serverErrors", "integrations.billy.connectionFailed"),
-      };
+      return await connectionAnswer(
+        ctx.db,
+        userId,
+        "billy",
+        await billy.testConnection(),
+      );
     } catch (error) {
       return {
         connected: false,
+        unavailable: false,
         message:
           error instanceof Error
             ? error.message
@@ -1545,26 +1581,31 @@ export const integrationsRouter = router({
     if (!hasOAuth && !hasLegacy) {
       return {
         connected: false,
+        unavailable: false,
         message: await tr("serverErrors", "integrations.dinero.notConnected"),
       };
     }
 
     try {
       const dinero = await getDineroClient(ctx.db, userId);
-      const connected = await dinero.testConnection();
-      if (connected) {
-        await recordConnectionState(ctx.db, userId, "dinero", true);
-      }
-
-      return {
-        connected,
-        message: connected
-          ? await tr("serverErrors", "integrations.dinero.connectionActive")
-          : await tr("serverErrors", "integrations.dinero.connectionFailed"),
-      };
+      return await connectionAnswer(
+        ctx.db,
+        userId,
+        "dinero",
+        await dinero.testConnection(),
+      );
     } catch (error) {
+      // Visma could not renew the token now; the connection is kept.
+      if (
+        error instanceof DineroUnavailableError ||
+        (error instanceof TRPCError &&
+          error.cause instanceof DineroUnavailableError)
+      ) {
+        return connectionAnswer(ctx.db, userId, "dinero", "unavailable");
+      }
       return {
         connected: false,
+        unavailable: false,
         message:
           error instanceof Error
             ? error.message
@@ -3445,6 +3486,7 @@ export const integrationsRouter = router({
     if (!user?.economicAppSecretToken || !user?.economicAgreementGrantToken) {
       return {
         connected: false,
+        unavailable: false,
         message: await tr("serverErrors", "integrations.economic.noTokens"),
       };
     }
@@ -3456,6 +3498,7 @@ export const integrationsRouter = router({
       if (!appSecret || !agreementGrant) {
         return {
           connected: false,
+          unavailable: false,
           message: await tr(
             "serverErrors",
             "integrations.economic.decryptFailed",
@@ -3464,20 +3507,16 @@ export const integrationsRouter = router({
       }
 
       const economic = new EconomicIntegration(appSecret, agreementGrant);
-      const connected = await economic.testConnection();
-      if (connected) {
-        await recordConnectionState(ctx.db, userId, "economic", true);
-      }
-
-      return {
-        connected,
-        message: connected
-          ? await tr("serverErrors", "integrations.economic.connectionActive")
-          : await tr("serverErrors", "integrations.economic.connectionFailed"),
-      };
+      return await connectionAnswer(
+        ctx.db,
+        userId,
+        "economic",
+        await economic.testConnection(),
+      );
     } catch (error) {
       return {
         connected: false,
+        unavailable: false,
         message:
           error instanceof Error
             ? error.message
@@ -5923,12 +5962,15 @@ export const integrationsRouter = router({
       let synced = 0;
       let updated = 0;
       const errors: string[] = [];
+      // String(error) would put the class name in front of the message.
+      const errorText = (error: unknown) =>
+        error instanceof Error ? error.message : String(error);
       const syncError = async (
         provider: string,
         { invoiceNumber, client }: (typeof candidates)[number],
         error: unknown,
       ) =>
-        `${provider}, ${await invoiceLabel({ invoiceNumber, clientName: client.name })}: ${String(error)}`;
+        `${provider}, ${await invoiceLabel({ invoiceNumber, clientName: client.name })}: ${errorText(error)}`;
 
       // Sync Billy invoices
       if (user.billyApiKey && billyInvoices.length > 0) {
@@ -5962,7 +6004,7 @@ export const integrationsRouter = router({
             }
           }
         } catch (error) {
-          errors.push(`Billy initialization: ${String(error)}`);
+          errors.push(`Billy: ${errorText(error)}`);
         }
       }
 
@@ -5998,7 +6040,7 @@ export const integrationsRouter = router({
             }
           }
         } catch (error) {
-          errors.push(`Dinero initialization: ${String(error)}`);
+          errors.push(`Dinero: ${errorText(error)}`);
         }
       }
 
@@ -6032,7 +6074,7 @@ export const integrationsRouter = router({
             }
           }
         } catch (error) {
-          errors.push(`e-conomic initialization: ${String(error)}`);
+          errors.push(`e-conomic: ${errorText(error)}`);
         }
       }
 

@@ -14,7 +14,7 @@ class TestIntegration extends BaseIntegration {
     super({ baseDelay: 1, maxDelay: 2 });
   }
   testConnection() {
-    return Promise.resolve(true);
+    return Promise.resolve("active" as const);
   }
   call(options: RequestInit) {
     return this.fetchWithRetry("https://api.example.com/x", options, (r) =>

@@ -1,6 +1,11 @@
 import { z } from "zod";
 import { syncT } from "@/i18n/sync-text";
-import { BaseIntegration, type IntegrationError } from "./base";
+import {
+  BaseIntegration,
+  type ConnectionResult,
+  type IntegrationError,
+  isProviderOutage,
+} from "./base";
 
 const TIMEOPS_BASE_URL = "https://api.timeops.dk";
 
@@ -162,18 +167,20 @@ export class TimeOpsClient extends BaseIntegration {
     return url.toString();
   }
 
-  async testConnection(): Promise<boolean> {
-    const result = await this.testConnectionDetailed();
-    return result.ok;
+  async testConnection(): Promise<ConnectionResult> {
+    const { ok, reason } = await this.testConnectionDetailed();
+    if (ok) return "active";
+    if (reason === "invalid_key") return "refused";
+    return reason === "unavailable" ? "unavailable" : "failed";
   }
 
   /**
    * Like testConnection() but returns structured error info so the caller
-   * can distinguish "invalid key" from "network error" for the user.
+   * can distinguish "invalid key" from an outage and other errors.
    */
   async testConnectionDetailed(): Promise<{
     ok: boolean;
-    reason?: "invalid_key" | "network_error";
+    reason?: "invalid_key" | "unavailable" | "network_error";
     detail?: string;
   }> {
     try {
@@ -192,6 +199,15 @@ export class TimeOpsClient extends BaseIntegration {
           (err as { statusCode: number }).statusCode === 403)
       ) {
         return { ok: false, reason: "invalid_key" };
+      }
+      if (isProviderOutage(err)) {
+        return {
+          ok: false,
+          reason: "unavailable",
+          detail: syncT("integrations.errors.unavailable", {
+            name: this.integrationName,
+          }),
+        };
       }
       return {
         ok: false,
@@ -329,7 +345,12 @@ export function classifyTimeOpsError(error: unknown): {
     if (["NETWORK_ERROR", "MAX_RETRIES", "UNAVAILABLE"].includes(code)) {
       return {
         code: "network",
-        message: syncT("integrations.timeops.network"),
+        message: syncT(
+          code === "UNAVAILABLE"
+            ? "integrations.errors.unavailable"
+            : "integrations.timeops.network",
+          { name: "TimeOps" },
+        ),
       };
     }
   }

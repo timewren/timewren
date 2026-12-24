@@ -240,6 +240,7 @@
     "timerRunningAnyOther": "A timer is already running on another device. Stop it first."
   },
   "integrations": {
+    "connectionUnavailable": "{name} is not responding right now. The connection is kept, so you do not need to connect again. Try again in a little while.",
     "invoiceNumbered": "Invoice {number}",
     "draftFor": "The draft for {client}",
     "paymentAmountDiffers": "{invoice} is paid in {provider}, but the amount without VAT is {there} there and {here} here. It is still a draft. Correct the amount, or mark it as sent and paid yourself.",

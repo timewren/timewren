@@ -12,7 +12,7 @@ class TestIntegration extends BaseIntegration {
     this.waits.push(ms);
   }
   testConnection() {
-    return Promise.resolve(true);
+    return Promise.resolve("active" as const);
   }
   get(url = "https://example.test/x") {
     return this.fetchWithRetry(url, {}, async () => "ok");

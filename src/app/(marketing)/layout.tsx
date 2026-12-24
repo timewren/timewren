@@ -58,7 +58,7 @@ function MarketingIntl({
 
 function TimeTrackMarketing({ children }: { children: React.ReactNode }) {
   return (
-    <DocumentLayout locale="da">
+    <DocumentLayout locale="da" marketing>
       <MarketingAnalytics>
         <MarketingIntl locale="da">{children}</MarketingIntl>
       </MarketingAnalytics>
@@ -89,7 +89,12 @@ async function BrandedMarketingLayout({
   }
   const locale = rb.locale ?? "en";
   return (
-    <DocumentLayout locale={locale} brand={rb.brand} colors={rb.host.colors}>
+    <DocumentLayout
+      locale={locale}
+      brand={rb.brand}
+      colors={rb.host.colors}
+      marketing
+    >
       <MarketingAnalytics>
         <MarketingIntl locale={locale}>{children}</MarketingIntl>
       </MarketingAnalytics>

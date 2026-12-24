@@ -91,17 +91,10 @@ describe("selvhost med tomt miljø", () => {
     expect(gtag).not.toHaveBeenCalled();
   });
 
-  it("indlæser gtag.js for Cloud (NEXT_PUBLIC_BRAND=timetrack) som hidtil", async () => {
+  it("bruger Mahopes Google Ads-id for Cloud (NEXT_PUBLIC_BRAND=timetrack)", async () => {
     vi.stubEnv("NEXT_PUBLIC_BRAND", "timetrack");
-    vi.doMock("next/script", () => ({
-      default: (props: Record<string, unknown>) =>
-        createElement("script", { src: props.src as string | undefined }),
-    }));
-    const { GoogleAds } = await import("@/components/GoogleAds");
-    const html = renderToStaticMarkup(createElement(GoogleAds));
-    expect(html).toContain(
-      "https://www.googletagmanager.com/gtag/js?id=AW-18183663242",
-    );
+    const { getGoogleAdsId } = await import("@/lib/google-ads");
+    expect(getGoogleAdsId()).toBe("AW-18183663242");
   });
 
   it("bruger selvhosterens eget Google Ads-id, når det er sat", async () => {
@@ -217,7 +210,8 @@ function sourceFiles(dir: string, out: string[] = []): string[] {
 const HOSTS =
   "(?:mahoje\\.dk|mahope\\.dk|timetrack\\.dk|timewren\\.|googletagmanager\\.com)";
 const MAHOPE_URL = new RegExp(`https?://[^\\s"'\`]*${HOSTS}`);
-const CALL_START = /(fetch\(|new URL\(|sendBeacon\(|<Script\b|<script\b)/;
+const CALL_START =
+  /(fetch\(|new URL\(|sendBeacon\(|<Script\b|<script\b|\.src\s*=(?!=))/;
 const WINDOW_LINES = 4;
 
 function findOutboundHits(text: string): number[] {
@@ -290,6 +284,7 @@ describe("fast adresse som kaldsmål", () => {
       'const PING = "https://api.mahoje.dk/ping";\nawait fetch(PING);',
       'await fetch(\n  "https://mahoje.dk/hook",\n  { method: "POST" },\n);',
       'const u = new URL("https://timewren.com/x");',
+      'element.src =\n  "https://www.googletagmanager.com/gtag/js";',
     ];
     for (const src of bad) expect(findOutboundHits(src), src).not.toEqual([]);
   });

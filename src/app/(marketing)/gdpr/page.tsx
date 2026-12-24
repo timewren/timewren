@@ -355,9 +355,8 @@ export default function GDPRPage() {
 
           <p className="mt-6 text-slate-600">
             Vi bruger ikke Google Analytics eller Facebook Pixel. Googles
-            annoncetag (Google Ads) indlæses i Consent Mode og sætter kun
-            cookies, hvis du siger ja til marketing. Den fulde liste over
-            databehandlere med land står på{" "}
+            annoncetag (Google Ads) indlæses kun, hvis du siger ja til
+            marketing. Den fulde liste over databehandlere med land står på{" "}
             <Link
               href="/tillid"
               className="text-brand-600 hover:text-brand-700"

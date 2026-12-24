@@ -7,6 +7,7 @@ import { reactCompilerSettings } from "./src/lib/react-compiler-config";
 import {
   buildContentSecurityPolicy,
   originOf,
+  PERSONAL_LINK_PATHS,
 } from "./src/lib/security-headers";
 
 // Only use standalone output on Linux/CI (Windows has issues with node:inspector filenames containing colons)
@@ -233,6 +234,12 @@ const nextConfig: NextConfig = {
           },
         ],
       },
+      // Pages opened from a personal link send only the origin as referrer,
+      // also to our own pages. The last match wins.
+      ...PERSONAL_LINK_PATHS.map((source) => ({
+        source,
+        headers: [{ key: "Referrer-Policy", value: "strict-origin" }],
+      })),
       {
         source: "/api/:path*",
         headers: [

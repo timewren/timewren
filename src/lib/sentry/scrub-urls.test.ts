@@ -46,6 +46,17 @@ describe("scrubUrl", () => {
       `https://timetrack.dk/dashboard/projects/${id}`,
     );
     expect(scrubUrl("/dashboard/time")).toBe("/dashboard/time");
+    expect(scrubUrl("/blog/freelancer-timepris-2026")).toBe(
+      "/blog/freelancer-timepris-2026",
+    );
+    // Kun ord og et årstal til sidst; alt andet langt med tal er en nøgle.
+    for (const key of [
+      "abcd-efgh-ijkl-mnop-qrst-1234",
+      "freelancer-t1mepris-abcd-2026",
+      "Freelancer-timepris-xx-2026",
+      "abcdefghijklmnopqrstuvwxyz2026",
+    ])
+      expect(scrubUrl(`/invite/${key}`)).toBe("/invite/[Filtered]");
     expect(scrubUrl("Ikke en URL?")).toBe("Ikke en URL?");
   });
 

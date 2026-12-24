@@ -10,6 +10,10 @@ Groups: `Breaking` (needs a `Migration` group in the same release), `Added`, `Ch
 
 ## [Unreleased]
 
+### Changed
+
+- Cloud: Google's ad tag loads only after marketing consent, only on public pages and the pages where signups are measured. If consent is withdrawn, it stops right away.
+
 ### Fixed
 
 - "Test connection" for Billy, Dinero, e-conomic and TimeOps says that the service is not responding right now when it is down. For the accounting systems it also says that the connection is kept, and Billy is still shown as connected under Settings → Integrations. Before, the message was "Could not connect". A refused login asks you to connect again, and the result of the test is now also shown for Billy and for a Dinero connection with an API key.

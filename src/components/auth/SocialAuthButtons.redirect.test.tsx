@@ -8,11 +8,12 @@ import RegisterPage from "@/app/(app)/register/page";
 // Desktop-appen åbner /login?redirect=/auth/device?… i sit login-vindue.
 // Testes gennem siderne, så valideringen af ?redirect= er med.
 
-const { social, magicLink, passkey, verify } = vi.hoisted(() => ({
+const { social, magicLink, passkey, verify, conversion } = vi.hoisted(() => ({
   social: vi.fn(),
   magicLink: vi.fn(async () => ({})),
   passkey: vi.fn(async () => ({})),
-  verify: vi.fn(async () => ({})),
+  verify: vi.fn(async (_body?: unknown, _options?: unknown) => ({})),
+  conversion: vi.fn(),
 }));
 vi.mock("next/navigation", () => ({
   useSearchParams: () => new URLSearchParams(window.location.search),
@@ -30,7 +31,9 @@ vi.mock("@/components/auth/DashboardBackdrop", () => ({
 vi.mock("@/components/auth/LocaleSwitcher", () => ({
   LocaleSwitcher: () => null,
 }));
-vi.mock("@/components/GoogleAds", () => ({ trackGoogleConversion: vi.fn() }));
+vi.mock("@/components/GoogleAds", () => ({
+  trackGoogleConversion: conversion,
+}));
 vi.mock("@/lib/umami-events", () => ({ trackSignup: vi.fn() }));
 vi.mock("@/lib/auth-client", () => ({
   signIn: {},
@@ -187,6 +190,38 @@ it.each(visits)(
     await submit();
     await submit();
     expect(location.href).toBe(target ?? dashboard(mode, redirect));
+  },
+);
+
+// Siden forlades med det samme, så Google Ads-konverteringen fyres på den
+// næste side (OAuthSignupTracker). Et signeret mål beholder sin adresse uændret.
+it.each([
+  ["", "/dashboard?signup=sms&plan=team", 0],
+  [
+    "/auth/accept-invitation?token=abc",
+    "/auth/accept-invitation?token=abc&signup=sms",
+    0,
+  ],
+  [
+    "/auth/oauth/consent?client_id=app&exp=1&sig=a",
+    "/auth/oauth/consent?client_id=app&exp=1&sig=a",
+    1,
+  ],
+])(
+  "hands the conversion for a new SMS account on to '%s'",
+  async (redirect, target, conversions) => {
+    verify.mockImplementationOnce(async (_body, options) => {
+      (options as { onSuccess(context: object): void }).onSuccess({
+        response: new Response(null, { headers: { "x-signup-created": "1" } }),
+      });
+      return {};
+    });
+    const location = await visit("register", redirect);
+    await click("sms");
+    await submit();
+    await submit();
+    expect(location.href).toBe(target);
+    expect(conversion).toHaveBeenCalledTimes(conversions);
   },
 );
 

@@ -6,6 +6,18 @@
  */
 
 /**
+ * Pages opened from a personal link, or that carry one in their query. They
+ * send only the origin as referrer (next.config.ts).
+ */
+export const PERSONAL_LINK_PATHS = [
+  "/portal/:path*",
+  "/r/:path*",
+  "/auth/:path*",
+  "/login/:path*",
+  "/register",
+];
+
+/**
  * Hosts that gtag.js for a Google Ads (AW-) property actually contacts, per
  * Google's CSP guide for Ads conversion tracking. Kept minimal: no GA4
  * (google-analytics.com) since no GA property is configured, and no

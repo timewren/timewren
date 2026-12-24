@@ -25,8 +25,11 @@ const TOKEN_PATH_PREFIXES = [
 // blandet). UUID'er er id'er, ikke hemmeligheder, og beholdes, så stien
 // stadig kan genkendes.
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+// Offentlige sider med årstal: ord med bindestreg og til sidst 20xx.
+const SLUG_WITH_YEAR = /^(?:[a-z]+-)+20\d{2}$/;
 function looksLikeSecret(segment: string): boolean {
   if (segment.length < 24 || UUID.test(segment)) return false;
+  if (SLUG_WITH_YEAR.test(segment)) return false;
   return (
     /^[A-Za-z0-9_.~-]+$/.test(segment) &&
     /[A-Za-z]/.test(segment) &&

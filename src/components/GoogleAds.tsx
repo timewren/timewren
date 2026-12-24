@@ -1,100 +1,140 @@
 "use client";
 
-import Script from "next/script";
-import { useEffect, useRef, useState } from "react";
-import { readConsent } from "@/lib/consent";
+import { usePathname } from "next/navigation";
+import { useEffect } from "react";
+import { hasMarketingConsent } from "@/lib/consent";
 import { getGoogleAdsId } from "@/lib/google-ads";
+import { isAdsPage } from "@/lib/google-ads-page";
 
 const GA_ID = getGoogleAdsId();
 
-export function GoogleAds() {
-  const [hasConsent, setHasConsent] = useState(false);
+/**
+ * The tag for this document. gtag.js runs whatever is queued the moment it has
+ * loaded, whether or not consent still stands, and Google's `ga-disable` switch
+ * does not work for Ads. So nothing that can send is queued before the script
+ * is ready and start() has checked consent and the address again.
+ */
+let script: "none" | "loading" | "ready" = "none";
+let configured = false;
+let conversions: Record<string, unknown>[] = [];
+let publicLayout = false;
+let cancelWait = () => {};
 
-  useEffect(() => {
-    // Check consent on mount and listen for changes. Læses via den delte
-    // cookie (lib/consent) så samtykke fra marketing-hosten også gælder her.
-    const checkConsent = () => {
-      setHasConsent(!!readConsent()?.marketing);
-    };
-
-    checkConsent();
-
-    // Listen for consent changes
-    const handler = () => checkConsent();
-    window.addEventListener("cookie-consent-updated", handler);
-    window.addEventListener("storage", handler);
-    return () => {
-      window.removeEventListener("cookie-consent-updated", handler);
-      window.removeEventListener("storage", handler);
-    };
-  }, []);
-
-  // Når marketing-samtykke gives, opgradér samtykket til "granted".
-  // gtag.js loades altid (nedenfor), så selve opgraderingen sker her som en
-  // Consent Mode-update i stedet for ved at betinge load af tagget.
-  // Trækkes samtykket tilbage på samme side, sættes det til "denied" igen.
-  const wasGranted = useRef(false);
-  useEffect(() => {
-    if (typeof window === "undefined" || typeof window.gtag !== "function")
-      return;
-    if (!hasConsent && !wasGranted.current) return;
-    wasGranted.current = hasConsent;
-    const value = hasConsent ? "granted" : "denied";
-    window.gtag("consent", "update", {
-      ad_storage: value,
-      ad_user_data: value,
-      ad_personalization: value,
-    });
-  }, [hasConsent]);
-
-  // Ingen konto sat (selvhost): intet script, ingen kald til Google (#1024).
-  if (!GA_ID) return null;
-
+function mayRun(): boolean {
   return (
-    <>
-      {/* Google Consent Mode v2 — always load (sets defaults before gtag) */}
-      <Script id="google-consent-mode" strategy="beforeInteractive">
-        {`
-          window.dataLayer = window.dataLayer || [];
-          function gtag(){dataLayer.push(arguments);}
-          gtag('consent', 'default', {
-            'ad_storage': 'denied',
-            'ad_user_data': 'denied',
-            'ad_personalization': 'denied',
-            'analytics_storage': 'denied',
-            'wait_for_update': 500
-          });
-          // Uden url_passthrough tabes gclid ved første navigation når
-          // ad_storage er denied, og så kan konverteringen aldrig attribueres.
-          // Med passthrough dekoreres interne links med klik-id'et i URL'en.
-          gtag('set', 'url_passthrough', true);
-          gtag('set', 'ads_data_redaction', true);
-        `}
-      </Script>
-
-      {/* Load gtag.js ALTID. Consent Mode v2 sender cookieløse pings for
-          besøgende der afviser, så Google kan modellere konverteringer.
-          Samtykket opgraderes til "granted" i effekten ovenfor når
-          marketing-cookies accepteres.
-          lazyOnload: med afterInteractive blev de ~160 KB hentet med høj
-          prioritet i konkurrence med CSS, fonte og LCP. gtag() er allerede
-          defineret af consent-scriptet og køer alt i dataLayer (consent,
-          config, konverteringer) til tagget er hentet, og gclid fanges
-          uafhængigt af AttributionCapture. */}
-      <Script
-        src={`https://www.googletagmanager.com/gtag/js?id=${GA_ID}`}
-        strategy="lazyOnload"
-      />
-      <Script id="google-ads-config" strategy="afterInteractive">
-        {`
-          window.dataLayer = window.dataLayer || [];
-          function gtag(){dataLayer.push(arguments);}
-          gtag('js', new Date());
-          gtag('config', '${GA_ID}');
-        `}
-      </Script>
-    </>
+    !!GA_ID &&
+    typeof window !== "undefined" &&
+    hasMarketingConsent() &&
+    isAdsPage(window.location, publicLayout)
   );
+}
+
+function setAdConsent(command: "default" | "update", granted: boolean) {
+  const value = granted ? "granted" : "denied";
+  window.gtag?.("consent", command, {
+    ad_storage: value,
+    ad_user_data: value,
+    ad_personalization: value,
+  });
+}
+
+function start() {
+  if (script !== "ready" || !GA_ID || !mayRun()) return;
+  setAdConsent("update", true);
+  if (!configured) {
+    configured = true;
+    window.gtag?.("js", new Date());
+    // Google still reads the path itself for some calls, so isAdsPage decides.
+    const origin = `${window.location.origin}/`;
+    window.gtag?.("config", GA_ID, {
+      page_location: origin,
+      page_referrer: origin,
+    });
+  }
+  for (const event of conversions.splice(0)) {
+    window.gtag?.("event", "conversion", event);
+  }
+}
+
+function loadScript() {
+  if (script !== "none" || !mayRun()) return;
+  script = "loading";
+  window.dataLayer = window.dataLayer || [];
+  // gtag.js only reads real `arguments` objects, not arrays.
+  window.gtag = function gtag() {
+    // biome-ignore lint/complexity/noArguments: see above
+    window.dataLayer.push(arguments);
+  };
+  setAdConsent("default", false);
+  const element = document.createElement("script");
+  element.src = `https://www.googletagmanager.com/gtag/js?id=${GA_ID}`;
+  element.async = true;
+  element.onload = () => {
+    script = "ready";
+    start();
+  };
+  element.onerror = () => {
+    script = "none";
+    element.remove();
+  };
+  document.head.append(element);
+}
+
+/** Runs `run` when the page has loaded and is idle. Returns a cancel function. */
+function whenIdle(run: () => void): () => void {
+  let cancelIdle = () => {};
+  const wait = () => {
+    if (typeof window.requestIdleCallback === "function") {
+      const id = window.requestIdleCallback(run);
+      cancelIdle = () => window.cancelIdleCallback(id);
+    } else {
+      const id = window.setTimeout(run, 1);
+      cancelIdle = () => window.clearTimeout(id);
+    }
+  };
+  if (document.readyState === "complete") wait();
+  else window.addEventListener("load", wait, { once: true });
+  return () => {
+    window.removeEventListener("load", wait);
+    cancelIdle();
+  };
+}
+
+/** Brings the tag in line with the visitor's choice and the current address. */
+function syncGoogleAds() {
+  cancelWait();
+  cancelWait = () => {};
+  if (mayRun()) {
+    if (script === "none") cancelWait = whenIdle(loadScript);
+    else start();
+    return;
+  }
+  if (!hasMarketingConsent()) {
+    conversions = [];
+    if (configured) setAdConsent("update", false);
+  }
+}
+
+/** `marketing`: the layout only holds public pages, so all of them count. */
+export function GoogleAds({ marketing = false }: { marketing?: boolean }) {
+  const pathname = usePathname();
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: pathname re-runs the check on client-side navigation; mayRun reads window.location.
+  useEffect(() => {
+    // Ingen konto sat (selvhost): intet script, ingen kald til Google (#1024).
+    if (!GA_ID) return;
+    publicLayout = marketing;
+    syncGoogleAds();
+    window.addEventListener("cookie-consent-updated", syncGoogleAds);
+    window.addEventListener("storage", syncGoogleAds);
+    return () => {
+      cancelWait();
+      window.removeEventListener("cookie-consent-updated", syncGoogleAds);
+      window.removeEventListener("storage", syncGoogleAds);
+    };
+  }, [marketing, pathname]);
+
+  return null;
 }
 
 /**
@@ -117,15 +157,13 @@ export function trackGoogleConversion(
   value = 1.0,
   currency = "DKK",
 ) {
-  if (!GA_ID) return;
   const label = CONVERSIONS[type];
   // Skip hvis konverteringen endnu ikke har fået sit rigtige label tildelt.
-  if (label.startsWith("PLACEHOLDER")) return;
-  if (typeof window !== "undefined" && typeof window.gtag === "function") {
-    window.gtag("event", "conversion", {
-      send_to: `${GA_ID}/${label}`,
-      value,
-      currency,
-    });
-  }
+  if (!GA_ID || label.startsWith("PLACEHOLDER")) return;
+  if (typeof window === "undefined" || !hasMarketingConsent()) return;
+  // Waits for the script, and for the next measured page if this one is not.
+  conversions.push({ send_to: `${GA_ID}/${label}`, value, currency });
+  // Not on idle: the page often moves on right after a conversion.
+  if (script === "none") loadScript();
+  else start();
 }

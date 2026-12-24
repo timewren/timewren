@@ -89,11 +89,9 @@ fixed (or deliberately allowed) before enforcing:
    (`dangerouslySetInnerHTML`, no nonce). It is static, so its hash can be
    added to `script-src`, or the layout can pass the nonce from `headers()`
    (that makes the layout dynamic).
-3. **Inline `next/script` blocks** in `src/components/GoogleAds.tsx`
-   (consent mode and config). They need the `nonce` prop from `headers()`.
-4. **Email template preview** (`dashboard/settings/email-templates/[id]`) shows
+3. **Email template preview** (`dashboard/settings/email-templates/[id]`) shows
    images from any URL the user typed. Either proxy them or accept the report.
-5. **Scalar** may fetch fonts or other assets from its own hosts on
+4. **Scalar** may fetch fonts or other assets from its own hosts on
    `/api/v1/docs`; add only what the reports show.
 
 ## Flipping to enforced

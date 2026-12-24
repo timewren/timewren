@@ -40,6 +40,8 @@ afterEach(() => {
 describe("Google Ads i demoen", () => {
   it("indlæser ikke gtag.js og sender ingen konverteringer med DEMO_MODE=1", async () => {
     vi.stubEnv("DEMO_MODE", "1");
+    const { getGoogleAdsId } = await import("@/lib/google-ads");
+    expect(getGoogleAdsId()).toBeFalsy();
     const { GoogleAds, trackGoogleConversion } = await import(
       "@/components/GoogleAds"
     );
@@ -58,6 +60,8 @@ describe("Google Ads i demoen", () => {
     vi.stubEnv("NEXT_PUBLIC_GOOGLE_ADS_ID", "AW-123456789");
     const gtag = vi.fn();
     vi.stubGlobal("window", { gtag, __TT_CONFIG__: { demo: true } });
+    const { getGoogleAdsId } = await import("@/lib/google-ads");
+    expect(getGoogleAdsId()).toBeFalsy();
     const { GoogleAds, trackGoogleConversion } = await import(
       "@/components/GoogleAds"
     );
@@ -66,31 +70,12 @@ describe("Google Ads i demoen", () => {
     expect(gtag).not.toHaveBeenCalled();
   });
 
-  it("indlæser gtag.js i browseren når __TT_CONFIG__.demo er false", async () => {
+  it("har annonce-id'et uden DEMO_MODE, men aldrig tagget i serverens HTML", async () => {
     vi.stubEnv("DEMO_MODE", "");
-    vi.stubEnv("NEXT_PUBLIC_GOOGLE_ADS_ID", "AW-123456789");
-    const gtag = vi.fn();
-    vi.stubGlobal("window", { gtag, __TT_CONFIG__: { demo: false } });
-    const { GoogleAds, trackGoogleConversion } = await import(
-      "@/components/GoogleAds"
-    );
-    expect(renderToStaticMarkup(createElement(GoogleAds))).toContain(
-      "https://www.googletagmanager.com/gtag/js?id=AW-123456789",
-    );
-    trackGoogleConversion("signup");
-    expect(gtag).toHaveBeenCalledWith(
-      "event",
-      "conversion",
-      expect.objectContaining({ send_to: "AW-123456789/6_jICPC_rrgcEIrd0t5D" }),
-    );
-  });
-
-  it("indlæser gtag.js som hidtil uden DEMO_MODE", async () => {
-    vi.stubEnv("DEMO_MODE", "");
+    const { getGoogleAdsId } = await import("@/lib/google-ads");
+    expect(getGoogleAdsId()).toBe("AW-18183663242");
     const { GoogleAds } = await import("@/components/GoogleAds");
-    expect(renderToStaticMarkup(createElement(GoogleAds))).toContain(
-      "https://www.googletagmanager.com/gtag/js?id=AW-18183663242",
-    );
+    expect(renderToStaticMarkup(createElement(GoogleAds))).toBe("");
   });
 });
 

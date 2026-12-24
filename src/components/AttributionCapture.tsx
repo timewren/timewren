@@ -19,6 +19,7 @@ import {
   industryCookieValue,
   normalizeIndustry,
 } from "@/lib/org/industry";
+import { scrubUrl } from "@/lib/sentry/scrub-urls";
 
 const COOKIE_DAYS = 30;
 
@@ -235,7 +236,7 @@ export function AttributionCapture() {
         medium: utmMedium ?? (gclid ? "cpc" : undefined),
         campaign: utmCampaign ?? undefined,
         referrer: referrer ?? undefined,
-        landingPage: window.location.pathname,
+        landingPage: scrubUrl(window.location.pathname),
         gclid: gclid ?? undefined,
         capturedAt: new Date().toISOString(),
       };
@@ -246,7 +247,8 @@ export function AttributionCapture() {
         medium: "comparison",
         campaign: ref ?? undefined,
         referrer: referrer ?? existing?.referrer,
-        landingPage: existing?.landingPage ?? window.location.pathname,
+        landingPage:
+          existing?.landingPage ?? scrubUrl(window.location.pathname),
         gclid: existing?.gclid,
         capturedAt: new Date().toISOString(),
       };
@@ -255,7 +257,7 @@ export function AttributionCapture() {
       attr = {
         source: referrer ? "referral" : "direct",
         referrer: referrer ?? undefined,
-        landingPage: window.location.pathname,
+        landingPage: scrubUrl(window.location.pathname),
         capturedAt: new Date().toISOString(),
       };
     }

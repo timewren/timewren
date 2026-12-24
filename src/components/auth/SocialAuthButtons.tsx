@@ -312,6 +312,7 @@ export function SocialAuthButtons({
     setError("");
 
     try {
+      let nextUrl = dashboardUrl;
       const result = await authClient.phoneNumber.verify(
         {
           phoneNumber,
@@ -324,13 +325,14 @@ export function SocialAuthButtons({
               response.headers.get("x-signup-created") === "1"
             ) {
               trackSignup("signup_completed", "sms");
-              // SMS-flowet rammer ikke /register-sidekodepathet, så
-              // Google Ads-konverteringen skal fyres her, ligesom email-
-              // flowet gør det i register/page.tsx. Statisk import, fordi
-              // window.location.href navigerer væk (fuld unload) lige efter:
-              // kaldet skal være synkront, og modulet er allerede i
-              // layout-bundtet (DocumentLayout renderer GoogleAds).
-              trackGoogleConversion("signup");
+              if (onSuccess || fixedTarget) {
+                trackGoogleConversion("signup");
+              } else {
+                // window.location.href forlader siden (fuld unload) lige
+                // efter, måske før Googles tag er hentet. OAuthSignupTracker
+                // fyrer derfor Ads-konverteringen på den næste side.
+                nextUrl = `${newUserUrl}signup=sms${planQuery && !redirectTo ? `&${planQuery}` : ""}`;
+              }
             }
           },
         },
@@ -344,7 +346,7 @@ export function SocialAuthButtons({
       if (onSuccess) {
         onSuccess();
       } else {
-        window.location.href = dashboardUrl;
+        window.location.href = nextUrl;
       }
     } catch (err) {
       setError(

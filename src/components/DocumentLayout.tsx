@@ -141,6 +141,7 @@ export function DocumentLayout({
   demoCurrency,
   brand: brandProp,
   colors,
+  marketing,
 }: Readonly<{
   children: React.ReactNode;
   locale: string;
@@ -149,6 +150,8 @@ export function DocumentLayout({
   brand?: Brand;
   /** Multibrand: overstyrer --tt-gran-familien med brandets primærfarve. */
   colors?: { primary: string; primaryDark: string; primaryLight: string };
+  /** Kun offentlige sider i layoutet (se GoogleAds). */
+  marketing?: boolean;
 }>) {
   const brand = brandProp ?? buildBrand;
   return (
@@ -237,7 +240,7 @@ export function DocumentLayout({
       </head>
       <body className={`font-sans antialiased`}>
         {/* next/script indsætter selv beforeInteractive i <head>; komponenten må ikke stå direkte under <html> */}
-        <GoogleAds />
+        <GoogleAds marketing={marketing} />
         {/*
             tRPC/React Query, ThemeProvider og next-intls klientprovider
             ligger i dashboard-/admin-/portal-layoutene (AppProviders) og hos

@@ -2,7 +2,7 @@
   "cookies": {
     "metaDescription": "Which cookies TimeTrack uses: necessary cookies for login and your choices, and marketing cookies from Google Ads only with your consent. Statistics run without cookies.",
     "metaDescriptionNoAds": "Which cookies TimeTrack uses: only necessary cookies for login and your choices. Statistics run without cookies.",
-    "updated": "Last updated: 22 December 2026",
+    "updated": "Last updated: 24 December 2026",
     "summary": "We use necessary cookies for login and your choices. Marketing cookies from Google Ads are only set if you accept them. Our statistics (Umami) use no cookies.",
     "summaryNoAds": "We only use necessary cookies for login and your choices. Our statistics (Umami) use no cookies.",
     "intro": "{brand} uses few cookies. The necessary ones make the platform work and cannot be turned off. The rest need your consent.",
@@ -30,7 +30,7 @@
       "google": "Google's own cookies for measuring ad clicks.",
       "ninetyDays": "Up to 90 days"
     },
-    "googleTag": "Google's ad tag (googletagmanager.com) loads on the pages, also before you have chosen and after you decline. Without your consent it sets no cookies, but it sends measurements without cookies to Google. That means Google receives your IP address and information about your browser.",
+    "googleTag": "Google's ad tag (googletagmanager.com) only loads after you accept marketing, and only on our public pages, at login and signup, on the Home page in the app, when you create a prepaid package, and on the subscription page. Google then receives your IP address, information about your browser and which of those pages you visit. If you decline, or have not chosen yet, nothing is sent to Google.",
     "notUsed": {
       "analytics": "Google Analytics: we use Umami instead.",
       "pixel": "Facebook Pixel or other tracking from social media.",
@@ -43,7 +43,7 @@
   },
   "privacy": {
     "noTracking": "We <b>never</b> sell your data to third parties. We do not use Google Analytics or Facebook Pixel. We measure our ads with Google Ads, and cookies for that are only set if you accept marketing.",
-    "cookies": "We use necessary cookies for login, your language and your choices. Marketing cookies are only set if you accept them. Google's ad tag also loads without consent, but then sets no cookies. Read more in our <link>cookie policy</link>.",
+    "cookies": "We use necessary cookies for login, your language and your choices. Marketing cookies are only set if you accept them. Google's ad tag does not load without your consent either. Read more in our <link>cookie policy</link>.",
     "processorTerms": "Location: {location}. Basis: {basis}.",
     "errorReports": "Error reports:"
   },
@@ -86,7 +86,7 @@
     },
     "googleAds": {
       "name": "Google Ads (USA)",
-      "purpose": "Measures TimeTrack's ads on timetrack.dk and in the app. Unless you accept marketing, the tag sets no cookies and only sends measurements without cookies.",
+      "purpose": "Measures TimeTrack's ads on timetrack.dk and in the app. The tag loads only if you accept marketing. Without it, nothing is sent to Google.",
       "location": "USA and EU",
       "basis": "EU-U.S. Data Privacy Framework"
     },

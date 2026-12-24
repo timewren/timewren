@@ -2,7 +2,7 @@
   "cookies": {
     "metaDescription": "Hvilke cookies TimeTrack bruger: nødvendige cookies til login og dine valg, og marketingcookies fra Google Ads kun med dit samtykke. Statistikken er uden cookies.",
     "metaDescriptionNoAds": "Hvilke cookies TimeTrack bruger: kun nødvendige cookies til login og dine valg. Statistikken er uden cookies.",
-    "updated": "Sidst opdateret: 22. december 2026",
+    "updated": "Sidst opdateret: 24. december 2026",
     "summary": "Vi bruger nødvendige cookies til login og dine valg. Marketingcookies fra Google Ads sættes kun, hvis du siger ja til dem. Vores statistik (Umami) bruger ingen cookies.",
     "summaryNoAds": "Vi bruger kun nødvendige cookies til login og dine valg. Vores statistik (Umami) bruger ingen cookies.",
     "intro": "{brand} bruger få cookies. De nødvendige får platformen til at fungere og kan ikke fravælges. Resten kræver dit samtykke.",
@@ -30,7 +30,7 @@
       "google": "Googles egne cookies til at måle annonceklik.",
       "ninetyDays": "Op til 90 dage"
     },
-    "googleTag": "Googles annoncetag (googletagmanager.com) indlæses på siderne, også før du har valgt og efter et nej. Uden dit ja sætter det ingen cookies, men det sender målinger uden cookies til Google. Det betyder, at Google modtager din IP-adresse og oplysninger om din browser.",
+    "googleTag": "Googles annoncetag (googletagmanager.com) indlæses først, når du har sagt ja til marketing, og kun på vores offentlige sider, ved login og tilmelding, på siden Hjem i appen, når du opretter et klippekort, og på abonnementssiden. Så modtager Google din IP-adresse, oplysninger om din browser og hvilke af de sider du besøger. Siger du nej, eller har du ikke valgt, sendes der intet til Google.",
     "notUsed": {
       "analytics": "Google Analytics: vi bruger Umami i stedet.",
       "pixel": "Facebook Pixel eller anden sporing fra sociale medier.",
@@ -43,7 +43,7 @@
   },
   "privacy": {
     "noTracking": "Vi sælger <b>aldrig</b> dine data til tredjeparter. Vi bruger ikke Google Analytics eller Facebook Pixel. Vi måler vores annoncer med Google Ads, og cookies til det sættes kun, hvis du siger ja til marketing.",
-    "cookies": "Vi bruger nødvendige cookies til login, dit sprog og dine valg. Marketingcookies sættes kun, hvis du siger ja. Googles annoncetag indlæses også uden samtykke, men sætter da ingen cookies. Læs mere i vores <link>cookiepolitik</link>.",
+    "cookies": "Vi bruger nødvendige cookies til login, dit sprog og dine valg. Marketingcookies sættes kun, hvis du siger ja. Googles annoncetag indlæses heller ikke uden dit ja. Læs mere i vores <link>cookiepolitik</link>.",
     "processorTerms": "Placering: {location}. Grundlag: {basis}.",
     "errorReports": "Fejlrapporter:"
   },
@@ -86,7 +86,7 @@
     },
     "googleAds": {
       "name": "Google Ads (USA)",
-      "purpose": "Måling af TimeTracks annoncer på timetrack.dk og i appen. Uden dit ja til marketing sætter tagget ingen cookies og sender kun målinger uden cookies.",
+      "purpose": "Måling af TimeTracks annoncer på timetrack.dk og i appen. Tagget indlæses kun, hvis du siger ja til marketing. Ellers sendes der intet til Google.",
       "location": "USA og EU",
       "basis": "EU-U.S. Data Privacy Framework"
     },

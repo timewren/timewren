@@ -137,10 +137,10 @@ async function autoLinkBillyInvoices(
 }
 
 /**
- * A 404 only clears the link when the connection is provably the account the
- * invoice was exported to (see canReleaseMissingProviderLink): a different
- * connected account also answers 404 for a valid link. Errors while deciding
- * keep the link.
+ * A 404 in the provider's own words (base.ts) only clears the link when the
+ * connection is provably the account the invoice was exported to (see
+ * canReleaseMissingProviderLink): a different connected account also answers
+ * 404 for a valid link. Errors while deciding keep the link.
  */
 async function releaseIfMissing(
   opts: Parameters<typeof releaseMissingProviderLink>[0],
@@ -278,6 +278,11 @@ export const GET = withCronLogging("invoice-sync", async (_request) => {
               billyAccount ??= billy.getOrganization().then((org) => org.id);
               return billyAccount;
             };
+            let billyIds: Promise<Set<string>> | undefined;
+            const isInBilly = async (id: string) => {
+              billyIds ??= billy.getAllInvoiceIds();
+              return (await billyIds).has(id);
+            };
 
             for (const invoice of billyInvoices) {
               const billyInvoiceId = invoice.billyInvoiceId;
@@ -325,6 +330,7 @@ export const GET = withCronLogging("invoice-sync", async (_request) => {
                       contactResolves(invoice.client?.billyId, (id) =>
                         billy.getContact(id),
                       ),
+                    isStillListed: () => isInBilly(billyInvoiceId),
                   }));
                 if (released) {
                   console.warn(
@@ -388,6 +394,11 @@ export const GET = withCronLogging("invoice-sync", async (_request) => {
               dineroApiKey,
               dineroOrganizationId,
             );
+            let dineroAccount: Promise<string | undefined> | undefined;
+            const dineroAccountId = () => {
+              dineroAccount ??= dinero.getConnectedOrganizationId();
+              return dineroAccount;
+            };
 
             for (const invoice of dineroInvoices) {
               const dineroInvoiceGuid = invoice.dineroInvoiceGuid;
@@ -431,7 +442,7 @@ export const GET = withCronLogging("invoice-sync", async (_request) => {
                     invoice,
                     client: invoice.client,
                     externalId: dineroInvoiceGuid,
-                    currentAccountId: async () => dineroOrganizationId,
+                    currentAccountId: dineroAccountId,
                     clientContactExists: () =>
                       contactResolves(invoice.client?.dineroId, (id) =>
                         dinero.getContact(id),

@@ -60,7 +60,15 @@ const state = vi.hoisted(() => ({
   billyOrg: "billy-org",
   contacts: [] as string[],
   dinero: false,
+  dineroOrgs: [] as number[],
+  // How the provider answers for something it does not have.
+  notFound: (): Response => new Response(),
+  // Billy's complete list of invoices, when it is not simply `billy`.
+  billyList: undefined as ((page: number) => Response) | undefined,
 }));
+
+const apiNotFound = () =>
+  Response.json({ code: 40, message: "Not found" }, { status: 404 });
 
 const dialect = new PgDialect();
 const paramsOf = (where: SQL) => dialect.sqlToQuery(where).params;
@@ -85,7 +93,7 @@ vi.mock("@/lib/db", () => {
               billyApiKey: state.dinero ? null : "billy-key",
               dineroApiKey: state.dinero ? "dinero-key" : null,
               dineroRefreshToken: null,
-              dineroOrganizationId: state.dinero ? "dinero-org" : null,
+              dineroOrganizationId: state.dinero ? "123456" : null,
               economicAppSecretToken: null,
               economicAgreementGrantToken: null,
             },
@@ -259,6 +267,9 @@ beforeEach(() => {
   state.billyOrg = "billy-org";
   state.contacts = [];
   state.dinero = false;
+  state.dineroOrgs = [123456];
+  state.notFound = apiNotFound;
+  state.billyList = undefined;
   emitted.length = 0;
   vi.spyOn(console, "warn").mockImplementation(() => {});
   vi.spyOn(console, "error").mockImplementation(() => {});
@@ -269,20 +280,25 @@ beforeEach(() => {
       const single = url.pathname.match(/\/v2\/invoices\/([^/]+)$/);
       if (single) {
         const inv = state.billy.find((b) => b.id === single[1]);
-        if (!inv) return new Response("{}", { status: 404 });
+        if (!inv) return state.notFound();
         return Response.json({ invoice: inv });
       }
       if (url.pathname.endsWith("/v2/invoices")) {
+        const page = url.searchParams.get("page");
+        if (page && state.billyList) return state.billyList(Number(page));
         return Response.json({ invoices: state.billy });
       }
       if (url.pathname.endsWith("/v2/organization")) {
         return Response.json({ organization: { id: state.billyOrg } });
       }
+      if (url.pathname.endsWith("/v1/organizations")) {
+        return Response.json(state.dineroOrgs.map((Id) => ({ Id })));
+      }
       const contact = url.pathname.match(/\/contacts\/([^/]+)$/);
       if (contact && state.contacts.includes(contact[1])) {
         return Response.json({ contact: { id: contact[1] } });
       }
-      return new Response("{}", { status: 404 });
+      return state.notFound();
     }),
   );
 });
@@ -639,5 +655,162 @@ describe("invoice-sync cron: links the provider answers 404 for", () => {
     expect(row("inv-095")?.dineroInvoiceGuid).toBeNull();
     expect(row("inv-096")?.dineroInvoiceGuid).toBe("d-2");
     expect(row("inv-101")?.dineroInvoiceGuid).toBe("d-3");
+  });
+});
+
+describe.each([
+  ["billy", "billyInvoiceId", "billy-org"],
+  ["dinero", "dineroInvoiceGuid", "123456"],
+] as const)("invoice-sync cron: a 404 from %s", (provider, column, account) => {
+  /** A draft and a sent invoice, both exported to the connected account. */
+  async function linksAfter(notFound: () => Response) {
+    state.dinero = provider === "dinero";
+    state.notFound = notFound;
+    state.rows = [
+      local("inv-d", { status: "draft", [column]: "x-d" }),
+      local("inv-s", { status: "sent", [column]: "x-s" }),
+    ];
+    state.links = [
+      { invoiceId: "inv-d", externalId: "x-d", accountId: account },
+      { invoiceId: "inv-s", externalId: "x-s", accountId: account },
+    ];
+    await run();
+    expect(state.rows.map((r) => r.status)).toEqual(["draft", "sent"]);
+    return state.rows.map((r) => r[column]);
+  }
+
+  it.each([
+    [
+      "a web page",
+      () =>
+        new Response("<!DOCTYPE html><html><h1>404 :(</h1></html>", {
+          status: 404,
+          headers: { "content-type": "text/html" },
+        }),
+    ],
+    ["an empty answer", () => new Response(null, { status: 404 })],
+    ["plain text", () => new Response("Not Found", { status: 404 })],
+    [
+      "JSON without an error in it",
+      () => Response.json({ code: null }, { status: 404 }),
+    ],
+    [
+      "an answer cut off halfway",
+      () => new Response('{"code":40,"mess', { status: 404 }),
+    ],
+  ])("keeps both links on %s", async (_, notFound) => {
+    expect(await linksAfter(notFound)).toEqual(["x-d", "x-s"]);
+    expect(state.updates).toEqual([]);
+  });
+
+  it("releases both links when the API itself says not found", async () => {
+    expect(await linksAfter(apiNotFound)).toEqual([null, null]);
+  });
+});
+
+describe("invoice-sync cron: Dinero's own answer about the company", () => {
+  it("keeps the link on a gateway's JSON, which lacks Dinero's code 40", async () => {
+    state.notFound = () =>
+      Response.json(
+        { statusCode: 404, message: "Resource not found" },
+        { status: 404 },
+      );
+    expect(await linkAfter()).toBe("d-o");
+  });
+
+  async function linkAfter() {
+    state.dinero = true;
+    state.rows = [
+      local("inv-o", { status: "draft", dineroInvoiceGuid: "d-o" }),
+    ];
+    state.links = [
+      { invoiceId: "inv-o", externalId: "d-o", accountId: "123456" },
+    ];
+    await run();
+    return row("inv-o")?.dineroInvoiceGuid;
+  }
+
+  it("keeps the link when the login does not reach the company", async () => {
+    state.dineroOrgs = [654321];
+    expect(await linkAfter()).toBe("d-o");
+  });
+
+  it("keeps the link when the company cannot be looked up", async () => {
+    const answer = globalThis.fetch;
+    vi.stubGlobal("fetch", (url: string) =>
+      url.endsWith("/organizations")
+        ? Promise.resolve(new Response("<html></html>"))
+        : answer(url),
+    );
+    expect(await linkAfter()).toBe("d-o");
+  });
+});
+
+describe("invoice-sync cron: Billy's own list of invoices", () => {
+  const gateway = () =>
+    Response.json({ message: "Resource not found" }, { status: 404 });
+  const ids = (...list: string[]) => list.map((id) => ({ id }));
+
+  /** A draft and a sent invoice whose own lookups get a gateway's 404. */
+  async function linksAfter(billyList: (page: number) => Response) {
+    state.notFound = gateway;
+    state.billyList = billyList;
+    state.rows = [
+      local("inv-d", { status: "draft", billyInvoiceId: "x-d" }),
+      local("inv-s", { status: "sent", billyInvoiceId: "x-s" }),
+    ];
+    state.links = [
+      { invoiceId: "inv-d", externalId: "x-d", accountId: "billy-org" },
+      { invoiceId: "inv-s", externalId: "x-s", accountId: "billy-org" },
+    ];
+    await run();
+    return state.rows.map((r) => r.billyInvoiceId);
+  }
+
+  it("keeps the link of an invoice that is still in the list", async () => {
+    expect(
+      await linksAfter(() => Response.json({ invoices: ids("x-s") })),
+    ).toEqual([null, "x-s"]);
+  });
+
+  it("reads every page before a link is released", async () => {
+    expect(
+      await linksAfter((page) =>
+        Response.json({
+          meta: { paging: { page, pageCount: 2 } },
+          invoices: page === 1 ? ids("other") : ids("x-s"),
+        }),
+      ),
+    ).toEqual([null, "x-s"]);
+  });
+
+  it.each([
+    ["a gateway's 404 for the list too", gateway],
+    ["an answer without a list", () => Response.json({ message: "ok" })],
+    [
+      "a list where a later page fails",
+      (page: number) =>
+        page === 1
+          ? Response.json({
+              meta: { paging: { page, pageCount: 2 } },
+              invoices: ids("other"),
+            })
+          : gateway(),
+    ],
+    [
+      "a full page without a page count, and then no list",
+      (page: number) =>
+        Response.json(
+          page === 1
+            ? {
+                invoices: ids(
+                  ...Array.from({ length: 1000 }, (_, i) => `other-${i}`),
+                ),
+              }
+            : {},
+        ),
+    ],
+  ])("keeps both links on %s", async (_, billyList) => {
+    expect(await linksAfter(billyList)).toEqual(["x-d", "x-s"]);
   });
 });

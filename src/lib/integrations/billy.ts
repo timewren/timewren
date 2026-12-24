@@ -19,6 +19,15 @@ import {
   responseFields,
 } from "./base";
 
+/** The largest page Billy gives. */
+const LIST_PAGE_SIZE = 1000;
+const MAX_LIST_PAGES = 50;
+
+interface InvoiceListPage {
+  invoices?: BillyInvoice[];
+  meta?: { paging?: { pageCount?: number } };
+}
+
 export interface BillyContactPerson {
   id?: string;
   name?: string;
@@ -508,6 +517,32 @@ export class BillyIntegration extends BaseIntegration {
         return data.invoices || [];
       },
     );
+  }
+
+  /**
+   * The ids of every invoice in the company. Throws unless Billy answered with
+   * a complete list, so an id that is missing is proof that Billy has no such
+   * invoice; the documentation does not say what its own 404 looks like.
+   */
+  async getAllInvoiceIds(): Promise<Set<string>> {
+    const ids = new Set<string>();
+    for (let page = 1; page <= MAX_LIST_PAGES; page++) {
+      const { invoices, meta } = await this.fetchWithRetry(
+        `${this.baseUrl}/invoices?page=${page}&pageSize=${LIST_PAGE_SIZE}`,
+        { headers: this.getHeaders() },
+        async (response): Promise<InvoiceListPage> =>
+          (await response.json()) ?? {},
+      );
+      if (!Array.isArray(invoices)) break;
+      for (const { id } of invoices) if (id) ids.add(id);
+      const pageCount = meta?.paging?.pageCount;
+      const isLast =
+        pageCount === undefined
+          ? invoices.length < LIST_PAGE_SIZE
+          : page >= pageCount;
+      if (isLast) return ids;
+    }
+    throw new Error("Billy did not answer with a complete list of invoices");
   }
 
   /**

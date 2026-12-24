@@ -360,6 +360,32 @@ with HTML, a 5xx, a 408, a 429 and no answer give `unavailable`, and the setting
 that the connection is kept. A 401, and a 403 with any other answer or none, is still
 a refused login (`base.ts`).
 
+**A web page is never an answer.** The same goes for every other status:
+
+- **404:** it only means "does not exist" when the API itself says so. Dinero must send
+  its code 40, "Not found"
+  ([error codes](https://developer.dinero.dk/documentation/error-and-status/)). Billy and
+  e-conomic do not document the body of a 404, so there it must hold an error text or an
+  error code. `api.dinero.dk` also
+  answers unknown addresses with a 404 web page (seen on 24 December 2026). A web page, an
+  empty body or anything unreadable is "not responding right now", and nothing is changed.
+- **2xx:** a web page, half an answer, a timeout or a dropped connection is also "not
+  responding right now". After a write it is a lost answer: the invoice or mail may exist
+  there, so the call is not repeated, and the next export looks for the draft first.
+  "Test connection" gives `unavailable` and keeps a warning about a refused login. It
+  does the same for a 404 with a web page; any other 404 there is a failed test.
+
+The automatic sync releases the link to an invoice that the API says does not exist, also
+when the invoice is sent, but only when the connection is the account it was exported to
+(`canReleaseMissingProviderLink`). Billy and Dinero are both asked which account that is
+(`GET /organization`, `GET /organizations`). Exports from before the account was logged
+are checked through the client's contact instead: the client must be unchanged since
+well before the export, and the contact must still be found with the current connection.
+A gateway can also answer 404 with JSON, and Billy's own 404 cannot be told from that. A
+Billy link is therefore only released when the invoice is also missing from Billy's
+complete list of invoices (`getAllInvoiceIds`). If any of these lookups fails, the link
+is kept. Links to e-conomic are never released.
+
 ## Proving it in a test account
 
 Done once, on 23 December 2026, with commit a08e7c82f: ordinary invoices, credit

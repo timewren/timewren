@@ -1,10 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { isDefiniteSendFailure } from "@/lib/invoices/provider-export-state";
+import {
+  isDefiniteSendFailure,
+  isProviderNotFound,
+} from "@/lib/invoices/provider-export-state";
 import { mayHaveSucceeded } from "@/lib/invoices/uncertain-export";
 import {
   BaseIntegration,
   IntegrationAuthError,
   IntegrationError,
+  isProviderOutage,
 } from "../base";
 import { classifyTimeOpsError } from "../timeops";
 
@@ -15,6 +19,17 @@ class TestIntegration extends BaseIntegration {
   }
   testConnection() {
     return Promise.resolve("active" as const);
+  }
+  test() {
+    return this.probe(() => fetch("https://api.example.com/self"));
+  }
+  /** A write that does not use the answer, such as a mail or a deletion. */
+  write(method: string) {
+    return this.fetchWithRetry(
+      "https://api.example.com/x",
+      { method },
+      async () => "done",
+    );
   }
   call(options: RequestInit) {
     return this.fetchWithRetry("https://api.example.com/x", options, (r) =>
@@ -130,6 +145,127 @@ describe("BaseIntegration.fetchWithRetry", () => {
         async () => new Response(PAGE, { status: 401 }),
       );
       expect(await failure("GET")).toBeInstanceOf(IntegrationAuthError);
+    });
+  });
+
+  describe("no usable answer", () => {
+    const UNAVAILABLE = "Test svarer ikke lige nu. Prøv igen om lidt.";
+    const PAGE = "<!DOCTYPE html><html><h1>Back soon</h1></html>";
+    const page =
+      (status = 200) =>
+      async () =>
+        new Response(PAGE, {
+          status,
+          headers: { "content-type": "text/html" },
+        });
+    const cut = (error: Error) => async () =>
+      new Response(
+        new ReadableStream({
+          start(controller) {
+            controller.enqueue(new TextEncoder().encode('{"ok":'));
+            controller.error(error);
+          },
+        }),
+      );
+    const ANSWERS: [string, () => Promise<Response>][] = [
+      ["a web page with status 200", page()],
+      ["an empty answer", async () => new Response("")],
+      ["half an answer", async () => new Response('{"ok":')],
+      ["a dropped connection", cut(new TypeError("terminated"))],
+      [
+        "a timeout in the body",
+        cut(new DOMException("This operation was aborted", "AbortError")),
+      ],
+      [
+        "a timeout",
+        () =>
+          Promise.reject(
+            new DOMException("This operation was aborted", "AbortError"),
+          ),
+      ],
+      ["no connection", () => Promise.reject(new TypeError("fetch failed"))],
+    ];
+
+    it.each(ANSWERS)("%s says that the service is down", async (_, answer) => {
+      fetchMock.mockImplementation(answer);
+      const error = await new TestIntegration().call({}).catch((e) => e);
+      expect(error).toBeInstanceOf(IntegrationError);
+      expect(error.message).toBe(UNAVAILABLE);
+      expect(isProviderOutage(error)).toBe(true);
+    });
+
+    it.each(ANSWERS)(
+      "%s to a POST may have been a success and is not repeated",
+      async (_, answer) => {
+        fetchMock.mockImplementation(answer);
+        const error = await new TestIntegration()
+          .call({ method: "POST", body: "{}" })
+          .catch((e) => e);
+        expect(error.message).toBe(UNAVAILABLE);
+        expect(mayHaveSucceeded(error)).toBe(true);
+        expect(isDefiniteSendFailure(error)).toBe(false);
+        expect(fetchMock).toHaveBeenCalledTimes(1);
+      },
+    );
+
+    it.each(["POST", "PUT", "DELETE"])(
+      "a web page or a cut answer does not confirm a %s, and it is not repeated",
+      async (method) => {
+        for (const answer of [
+          page(),
+          cut(new DOMException("aborted", "AbortError")),
+        ]) {
+          fetchMock.mockReset();
+          fetchMock.mockImplementation(answer);
+          const error = await new TestIntegration()
+            .write(method)
+            .catch((e) => e);
+          expect(mayHaveSucceeded(error)).toBe(true);
+          expect(fetchMock).toHaveBeenCalledTimes(1);
+        }
+      },
+    );
+
+    it.each([200, 201, 204])(
+      "an empty %i still confirms a write",
+      async (status) => {
+        fetchMock.mockImplementation(
+          async () => new Response(null, { status }),
+        );
+        await expect(new TestIntegration().write("DELETE")).resolves.toBe(
+          "done",
+        );
+      },
+    );
+
+    it("a 404 is only 'not found' in the API's own words", async () => {
+      const error = () => new TestIntegration().call({}).catch((e) => e);
+      fetchMock.mockImplementation(page(404));
+      expect(isProviderNotFound(await error())).toBe(false);
+      expect((await error()).message).toBe(UNAVAILABLE);
+      fetchMock.mockImplementation(async () =>
+        Response.json({ errorCode: "NOT_FOUND" }, { status: 404 }),
+      );
+      expect(isProviderNotFound(await error())).toBe(true);
+    });
+
+    it.each([
+      ["a web page", page()],
+      ["a web page with status 404", page(404)],
+      ["half an answer", async () => new Response('{"ok":')],
+      ["a dropped connection", cut(new TypeError("terminated"))],
+    ])("%s is not a working connection", async (_, answer) => {
+      fetchMock.mockImplementation(answer);
+      expect(await new TestIntegration().test()).toBe("unavailable");
+    });
+
+    it("a web page after a renewed login does not confirm it", async () => {
+      fetchMock.mockResolvedValueOnce(json(401)).mockImplementationOnce(page());
+      const integration = new TestIntegration();
+      integration.setAuthRefresh(async () => true);
+      expect(await integration.test()).toBe("unavailable");
+      fetchMock.mockResolvedValueOnce(json(200));
+      expect(await integration.test()).toBe("active");
     });
   });
 

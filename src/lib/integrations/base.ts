@@ -83,26 +83,31 @@ export async function fetchWithTimeout(
   }
 }
 
+/** A web page never comes from a provider's API, whatever the status says. */
+function isWebPage(body: string, response: Response): boolean {
+  const start = body.trimStart();
+  return (
+    /^<(!doctype\s+html|html)\b/i.test(start) ||
+    (start.startsWith("<") &&
+      /^text\/html\b/i.test(response.headers.get("content-type") ?? ""))
+  );
+}
+
 /**
  * A 403 with a web page comes from something in front of the provider's API,
  * such as its load balancer during an outage, and says nothing about the login.
  * So does a 403 whose body has not arrived when the caller's deadline aborts it.
- * Any other answer, also an empty one, counts as the provider's own.
+ * Any other answer, also an empty one, counts as the provider's own. The same
+ * goes for a 404 in a connection test.
  */
 async function isBlockedBeforeApi(response: Response): Promise<boolean> {
-  if (response.status !== 403) return false;
+  if (response.status !== 403 && response.status !== 404) return false;
   const body = await response
     .text()
-    .then((text) => text.trim())
     .catch((error: unknown) =>
       error instanceof Error && error.name === "AbortError" ? null : "",
     );
-  return (
-    body === null ||
-    /^<(!doctype\s+html|html)\b/i.test(body) ||
-    (body.startsWith("<") &&
-      /^text\/html\b/i.test(response.headers.get("content-type") ?? ""))
-  );
+  return body === null || isWebPage(body, response);
 }
 
 /**
@@ -111,11 +116,12 @@ async function isBlockedBeforeApi(response: Response): Promise<boolean> {
  */
 export type ConnectionResult = "active" | "refused" | "unavailable" | "failed";
 
-/** Did the provider not answer, or only with an outage? */
+/** Did the provider not answer, or not with anything that can be used? */
 export function isProviderOutage(error: unknown): boolean {
   return (
     error instanceof IntegrationError &&
     (error.code === "UNAVAILABLE" ||
+      error.code === "NETWORK_ERROR" ||
       (error.statusCode !== undefined && error.statusCode >= 500) ||
       (error.retryable && error.statusCode !== 429))
   );
@@ -254,6 +260,8 @@ export abstract class BaseIntegration {
         const response = await fetch(url, {
           ...options,
           signal: controller.signal,
+        }).catch((error: unknown) => {
+          throw this.unanswered(error);
         });
 
         // Handle rate limiting
@@ -280,13 +288,7 @@ export abstract class BaseIntegration {
             if (await isBlockedBeforeApi(response)) {
               // Never repeated here, so no write is. Without a status code,
               // since callers read 403 as a refused login.
-              throw new IntegrationError({
-                code: "UNAVAILABLE",
-                message: syncT("integrations.errors.unavailable", {
-                  name: this.integrationName,
-                }),
-                retryable: false,
-              });
+              throw this.unavailable();
             }
             if (this.authRefreshFn) {
               const refreshed = await this.authRefreshFn();
@@ -321,7 +323,9 @@ export abstract class BaseIntegration {
           throw error;
         }
 
-        // Success. The deadline also covers reading the body.
+        // Success. The deadline also covers reading the body, which is read
+        // here too, since some calls do not use it: a web page confirms nothing.
+        await this.assertAnswer(response.clone(), options);
         const result = await parseResponse(response);
         clearTimeout(timeoutId);
         this.logSuccess(url, attempt);
@@ -364,9 +368,62 @@ export abstract class BaseIntegration {
     );
   }
 
+  /** Something in front of the provider's API answered instead of it. */
+  private unavailable(): IntegrationError {
+    return new IntegrationError({
+      code: "UNAVAILABLE",
+      message: this.unavailableText(),
+      retryable: false,
+    });
+  }
+
+  private unavailableText(): string {
+    return syncT("integrations.errors.unavailable", {
+      name: this.integrationName,
+    });
+  }
+
+  /**
+   * No answer, or none that can be read. The code stays NETWORK_ERROR, since
+   * the provider may have carried out a write (mayHaveSucceeded).
+   */
+  private unanswered(error: unknown, canRepeat = true): IntegrationError {
+    return new IntegrationError({
+      code: "NETWORK_ERROR",
+      message: this.unavailableText(),
+      retryable: canRepeat && this.normalizeError(error).retryable,
+      originalError: error,
+    });
+  }
+
+  /**
+   * Throws unless a 2xx was received in full and is not a web page. An empty
+   * one is left to the caller. A write with such an answer is not repeated.
+   */
+  private async assertAnswer(
+    response: Response,
+    options: RequestInit,
+  ): Promise<void> {
+    const body = await response.text().catch((error: unknown) => {
+      const method = (options.method || "GET").toUpperCase();
+      throw this.unanswered(error, method === "GET" || method === "HEAD");
+    });
+    if (isWebPage(body, response)) {
+      throw this.unanswered(new Error("web page"), false);
+    }
+  }
+
   /** Our own text for an error of this provider that the user can act on. */
   protected knownErrorText(_error: ProviderError): string | undefined {
     return undefined;
+  }
+
+  /**
+   * Whether the provider's API wrote this 404. They all explain their own;
+   * anything else may be an outage.
+   */
+  protected isOwnNotFound({ texts, codes }: ProviderError): boolean {
+    return texts.length > 0 || codes.length > 0;
   }
 
   /**
@@ -380,6 +437,10 @@ export abstract class BaseIntegration {
   ): Promise<IntegrationError> {
     const name = this.integrationName;
     const error = readProviderError(await response.json().catch(() => null));
+    // Callers read a 404 as "it does not exist" and may release a link.
+    if (response.status === 404 && !this.isOwnNotFound(error)) {
+      return this.unavailable();
+    }
     const message =
       response.status === 429
         ? syncT("integrations.errors.tooManyRequests", { name })
@@ -417,7 +478,11 @@ export abstract class BaseIntegration {
 
       return new IntegrationError({
         code: "NETWORK_ERROR",
-        message: error.message,
+        // A SyntaxError is an answer that is not JSON.
+        message:
+          isNetworkError || error.name === "SyntaxError"
+            ? this.unavailableText()
+            : error.message,
         retryable: isNetworkError,
         originalError: error,
       });
@@ -472,6 +537,9 @@ export abstract class BaseIntegration {
       `[${this.integrationName}] Error on attempt ${attempt}:`,
       error.code,
       ...(error.statusCode === undefined ? [error.message] : []),
+      ...(error.originalError instanceof Error
+        ? [error.originalError.name]
+        : []),
     );
   }
 
@@ -517,7 +585,11 @@ export abstract class BaseIntegration {
     const attempt = async (): Promise<ConnectionResult> => {
       try {
         const response = await request();
-        if (response.ok) return "active";
+        if (response.ok) {
+          // Throws for a web page or half an answer: that is not the API.
+          await response.json();
+          return "active";
+        }
         const { status } = response;
         if (
           status >= 500 ||

@@ -46,7 +46,9 @@ export function readProviderError(body: unknown): ProviderError {
     ).find(Boolean);
     let deeper = false;
     for (const [key, child] of entries) {
-      if (/^(error)?code$/i.test(key)) codes.add(String(child));
+      if (/^(error)?code$/i.test(key) && child !== null) {
+        codes.add(String(child));
+      }
       const nested = typeof child === "object" && child !== null;
       const visits = nested
         ? ERROR_LISTS.test(key) || (listed && !DETAILS.test(key))

@@ -329,9 +329,31 @@ export class DineroIntegration extends BaseIntegration {
       : undefined;
   }
 
+  /** Dinero documents code 40 for "Not found"; a gateway does not send it. */
+  protected isOwnNotFound({ codes }: ProviderError) {
+    return codes.includes("40");
+  }
+
   /** The Dinero organization (account) this client talks to. */
   getOrganizationId(): string {
     return this.organizationId;
+  }
+
+  /**
+   * The organization's id as Dinero answers it, or undefined when the login
+   * does not reach the organization (any longer).
+   */
+  async getConnectedOrganizationId(): Promise<string | undefined> {
+    return this.fetchWithRetry(
+      `${this.baseUrl}/organizations`,
+      { headers: this.getHeaders() },
+      async (response) => {
+        const data: unknown = await response.json();
+        return (Array.isArray(data) ? data : [])
+          .map((row) => String(lowerFirstKeys(row).id))
+          .find((id) => id === this.organizationId);
+      },
+    );
   }
 
   updateApiKey(newKey: string): void {

@@ -25,6 +25,8 @@ const json = (body: unknown, status = 200) =>
     headers: { "content-type": "application/json" },
   });
 const notFound = () => json({ message: "Not found" }, 404);
+/** Code 40 is documented by Dinero; without it a 404 is read as an outage. */
+const dineroNotFound = () => json({ code: 40, message: "Not found" }, 404);
 const round = (n: number) =>
   Math.sign(n) * (Math.round(Math.abs(n) * 100) / 100);
 const upperKeys = (row: Row): Row =>
@@ -373,12 +375,12 @@ export class AccountingFakes {
       }
       if (!guid) return this.dineroList(url, contacts);
       const found = contacts.find((c) => c.ContactGuid === guid);
-      if (!found) return notFound();
+      if (!found) return dineroNotFound();
       if (r.method === "PUT") Object.assign(found, upperKeys(r.body));
       return json(r.method === "PUT" ? {} : found);
     }
     const isNote = path.startsWith("/sales/creditnotes");
-    if (!isNote && !path.startsWith("/invoices")) return notFound();
+    if (!isNote && !path.startsWith("/invoices")) return dineroNotFound();
     const rows = isNote ? this.dinero.creditNotes : this.dinero.invoices;
     const [guid, action] = path
       .replace(isNote ? "/sales/creditnotes" : "/invoices", "")
@@ -417,7 +419,7 @@ export class AccountingFakes {
       return json({ Guid: row.Guid, TimeStamp: row.TimeStamp });
     }
     const index = rows.findIndex((i) => i.Guid === guid);
-    if (index < 0) return notFound();
+    if (index < 0) return dineroNotFound();
     if (action === "email") return json({ Recipients: [] });
     if (action === "payments") {
       if (rows[index].Status === "Draft") {

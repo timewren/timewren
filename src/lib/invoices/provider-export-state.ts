@@ -149,8 +149,8 @@ export async function findUncertainProviderEmail(
  * HTTP answers where Billy/Dinero definitely did not send the mail: the
  * request was rejected before anything went out. Anything else (timeouts,
  * network errors, 5xx) may have been sent and is recorded as uncertain.
- * UNAVAILABLE is a 403 from in front of the provider's API, which the request
- * never reached (base.ts).
+ * UNAVAILABLE is a 403 or 404 from in front of the provider's API, which the
+ * request never reached (base.ts).
  */
 const DEFINITE_SEND_FAILURES = [400, 401, 403, 404, 409, 422, 429];
 
@@ -365,17 +365,20 @@ export const LEGACY_EXPORT_DURATION_MS = 24 * 60 * 60 * 1000;
  * canReleaseMissingProviderLink allows it. A released draft can be exported
  * (or deleted) again. The update only matches the invoice in the status it
  * was read with and with the same external id, so a link made or a status
- * changed concurrently is never cleared. Resolves true when the link was
- * cleared.
+ * changed concurrently is never cleared. `isStillListed` is a second lookup for
+ * a provider whose 404 cannot be told from a gateway's. Resolves true when the
+ * link was cleared.
  */
 export async function releaseMissingProviderLink(
   opts: Parameters<typeof canReleaseMissingProviderLink>[0] & {
     database: Pick<typeof db, "query" | "update">;
     invoice: ProviderLogInvoice & { status: string | null };
+    isStillListed?: () => Promise<boolean>;
   },
 ) {
   if (!opts.invoice.status) return false;
   if (!(await canReleaseMissingProviderLink(opts))) return false;
+  if (await opts.isStillListed?.()) return false;
   const column =
     opts.provider === "billy"
       ? invoices.billyInvoiceId
@@ -398,7 +401,10 @@ export async function releaseMissingProviderLink(
   return cleared.length > 0;
 }
 
-/** True when the provider answered the lookup with 404 Not Found. */
+/**
+ * True when the provider's API itself answered that it does not exist. A 404
+ * that does not come from the API has no status code (base.ts).
+ */
 export function isProviderNotFound(error: unknown) {
   return (
     !!error &&

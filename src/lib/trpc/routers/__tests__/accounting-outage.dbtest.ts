@@ -15,6 +15,11 @@ import { db } from "@/lib/db";
 import { integrationSyncLogs, users } from "@/lib/db/schema";
 import { BaseIntegration } from "@/lib/integrations/base";
 import {
+  type AccountingProvider,
+  connectionsNeedingAction,
+  recordConnectionState,
+} from "@/lib/integrations/connection-state";
+import {
   type Account,
   seedAccount,
   webCaller,
@@ -90,6 +95,24 @@ describe.runIf(enabled)("a provider outage", () => {
       expect(await test(acc)).toEqual(kept(name));
       respond(() => Promise.reject(new TypeError("fetch failed")));
       expect(await test(acc)).toEqual(kept(name));
+      respond(page(200));
+      expect(await test(acc)).toEqual(kept(name));
+    });
+
+    it("a web page does not remove the warning about a refused login", async () => {
+      const acc = await connected();
+      const provider = procedure
+        .replace(/^test|Connection$/g, "")
+        .toLowerCase() as AccountingProvider;
+      await recordConnectionState(db, acc.userId, provider, false, "refused");
+      const warned = async () =>
+        (await connectionsNeedingAction(db, acc.userId)).has(provider);
+      respond(page(200));
+      await test(acc);
+      expect(await warned()).toBe(true);
+      respond(json(200, {}));
+      await test(acc);
+      expect(await warned()).toBe(false);
     });
 
     it("still asks for a new connection when the login is refused", async () => {
@@ -194,13 +217,22 @@ describe.runIf(enabled)("a provider outage", () => {
     }
     const sync = () => webCaller(acc).integrations.batchSyncInvoiceStatus();
 
-    respond(page(403));
-    const { errors } = await sync();
-    expect(errors).toEqual([
+    const down = [
       "Billy, Faktura O-1: Billy svarer ikke lige nu. Prøv igen om lidt.",
       "Dinero, Faktura O-2: Dinero svarer ikke lige nu. Prøv igen om lidt.",
       "e-conomic, Faktura O-3: e-conomic svarer ikke lige nu. Prøv igen om lidt.",
-    ]);
+    ];
+    for (const answer of [
+      page(200),
+      page(404),
+      () => Promise.reject(new DOMException("aborted", "AbortError")),
+    ]) {
+      respond(answer);
+      expect((await sync()).errors).toEqual(down);
+    }
+    respond(page(403));
+    const { errors } = await sync();
+    expect(errors).toEqual(down);
     // The same text is what the sync history shows.
     const [log] = await db
       .select({ message: integrationSyncLogs.errorMessage })

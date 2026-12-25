@@ -559,7 +559,46 @@ fn kladde_pr_post_beholder_kundens_afrunding() {
     assert_eq!(draft.subtotal(), 100_000, "1,1 t bliver 1,25 t à 800 kr.");
     let lines = crate::screens::fakturaer::per_entry_lines(&draft.lines, &[e], &Default::default());
     let saved = b.update_invoice_lines(&draft.id, lines).unwrap();
-    assert_eq!((saved.lines[0].minutes, saved.subtotal()), (75, 100_000));
+    assert_eq!((saved.lines[0].hundredths, saved.subtotal()), (125, 100_000));
+}
+
+/// Rettes tiden på en kladde, er skærmens beløb det, der gemmes, og fakturaen
+/// er summen af linjerne. En linje, der ikke røres, beholder sit beløb.
+fn rettet_linje(b: &RepoBackend) {
+    let c = b
+        .create_customer(CustomerInput { hourly_rate: Some(85_053), ..customer_input("Rettekunden") })
+        .unwrap();
+    let ids: Vec<Id> = ["Rettes", "Røres ikke"]
+        .iter()
+        .map(|what| b.create_entry(entry_input(&c.id, None, 20, what)).unwrap().id)
+        .collect();
+    let draft = b.create_invoice_draft(&c.id, &ids).unwrap();
+    let mut lines = draft.lines.clone();
+    let i = lines.iter().position(|l| l.entry_ids == [ids[0].clone()]).unwrap();
+    lines[i].hundredths = 83;
+    let shown: Vec<i64> = lines.iter().map(InvoiceLine::amount).collect();
+    assert_eq!((shown[i], shown[1 - i]), (70_594, 28_067), "0,83 t og 0,33 t à 850,53 kr.");
+
+    let saved = b.update_invoice_lines(&draft.id, lines).unwrap();
+    let stored: Vec<_> = saved.lines.iter().map(|l| l.stored.clone().unwrap()).collect();
+    assert_eq!(stored.iter().map(|s| s.amount).collect::<Vec<_>>(), shown);
+    assert_eq!(stored[i].hours, "0.83".parse().unwrap(), "antallet, der sendes");
+    assert_eq!((saved.subtotal(), saved.subtotal_hint), (98_661, 98_661));
+    assert_eq!(b.invoice(&draft.id).unwrap().subtotal(), 98_661);
+}
+
+#[test]
+fn rettet_linje_gemmes_som_vist_lokalt() {
+    let dir = tempfile::tempdir().unwrap();
+    rettet_linje(&local(dir.path(), Arc::new(NoDetection), None));
+}
+
+#[test]
+fn rettet_linje_gemmes_som_vist_med_konto() {
+    let w = Cloud::new();
+    let b = w.open();
+    b.login_with_token("tok-test").unwrap();
+    rettet_linje(&b);
 }
 
 /// Radaren på Hjem viser den tid og det beløb, kladden får (issue #119).
@@ -705,7 +744,7 @@ fn lokal_kontrakt_timer_faktura_rapport() {
         (InvoiceStatus::Draft, None, c.id.as_str())
     );
     assert_eq!(draft.lines.len(), 2);
-    assert_eq!(draft.lines.iter().map(|l| l.minutes).sum::<u32>(), 120);
+    assert_eq!(draft.lines.iter().map(|l| l.hundredths).sum::<u32>(), 200);
     assert!(
         draft
             .lines
@@ -733,7 +772,7 @@ fn lokal_kontrakt_timer_faktura_rapport() {
     // En linje med flere poster deles, hvis tiden går op; ellers afvises den.
     let merged = InvoiceLine {
         description: "Samlet".into(),
-        minutes: 120,
+        hundredths: 200,
         rate: 85_000,
         entry_ids: ids.clone(),
         stored: None,
@@ -747,7 +786,7 @@ fn lokal_kontrakt_timer_faktura_rapport() {
         .update_invoice_lines(
             &draft.id,
             vec![InvoiceLine {
-                minutes: 100,
+                hundredths: 167,
                 ..merged
             }],
         )
@@ -1584,7 +1623,7 @@ fn cloud_faktura_sendes_kun_efter_bekraeftet_modtager() {
     assert!(p.sends_mail);
     assert_eq!(p.recipient.as_deref(), Some("kontakt@example.dk"));
     assert_eq!(p.customer_name, "Fakturakunde");
-    assert_eq!((p.entry_count, p.minutes), (1, 90));
+    assert_eq!((p.entry_count, p.hundredths), (1, 150));
     assert_eq!(p.total, draft.total());
 
     // Uden bekræftelse, eller med en anden modtager, sker der intet.

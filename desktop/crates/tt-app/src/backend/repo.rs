@@ -1261,34 +1261,34 @@ impl Backend for RepoBackend {
         for line in &lines {
             let sort = |data: &Vec<td::InvoiceLine>| data.len() as i32;
             match line.entry_ids.as_slice() {
-                [] => data.push(map::to_data_line(line, sort(&data), None, line.minutes)),
+                [] => data.push(map::to_data_line(line, sort(&data), None, line.hundredths)),
                 [one] => data.push(map::to_data_line(
                     line,
                     sort(&data),
                     Some(one.clone()),
-                    line.minutes,
+                    line.hundredths,
                 )),
                 many => {
                     // tt-data har én post pr. linje. En linje med flere poster
-                    // deles i én pr. post, hvis minutterne stadig går op.
+                    // deles i én pr. post, hvis timerne stadig går op.
                     let mut parts = Vec::new();
                     for e in many {
                         let entry = self.run("Posten", repo.get_entry(e))?;
-                        parts.push((e.clone(), map::hours_to_minutes(entry.hours)));
+                        parts.push((e.clone(), map::hours_to_hundredths(entry.hours)));
                     }
-                    let sum: u32 = parts.iter().map(|(_, m)| m).sum();
-                    if sum != line.minutes {
+                    let sum: u32 = parts.iter().map(|(_, h)| h).sum();
+                    if sum != line.hundredths {
                         return Err(BackendError::Validation(format!(
                             "Linjen \"{}\" samler flere poster, og tiden er ændret. Ret tiden på de enkelte poster",
                             line.description
                         )));
                     }
-                    for (entry_id, minutes) in parts {
+                    for (entry_id, hundredths) in parts {
                         data.push(map::to_data_line(
                             line,
                             sort(&data),
                             Some(entry_id),
-                            minutes,
+                            hundredths,
                         ));
                     }
                 }

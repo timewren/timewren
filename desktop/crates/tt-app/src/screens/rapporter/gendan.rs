@@ -484,7 +484,7 @@ mod tests {
             status,
             issued,
             due: issued,
-            lines: vec![InvoiceLine { description: "x".into(), minutes, rate: 100_000, entry_ids: vec![], stored: None }],
+            lines: vec![InvoiceLine { description: "x".into(), hundredths: tt_core::radar::minutes_to_hundredths(minutes), rate: 100_000, entry_ids: vec![], stored: None }],
             lines_loaded: true,
             subtotal_hint: 0,
             vat_permille: Some(permille),

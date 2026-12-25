@@ -1,7 +1,7 @@
 import { timingSafeEqual } from "node:crypto";
-import { eq, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, isNotNull } from "drizzle-orm";
 import { accountBrand } from "@/lib/auth/account-brand";
-import { BRAND_KEYS } from "@/lib/brands/registry";
+import { BRAND_KEYS, type BrandKey } from "@/lib/brands/registry";
 import { db } from "@/lib/db";
 import { members, subscriptions, users } from "@/lib/db/schema";
 import {
@@ -10,9 +10,15 @@ import {
   storeEventSeen,
 } from "@/lib/store-billing/persist";
 import {
+  lockPurchase,
+  releasePurchase,
+  resolveHeldPurchase,
+} from "@/lib/store-billing/purchase-owner";
+import {
   revenueConfig,
   revenueEvent,
   revenueSnapshot,
+  revenueTransfer,
 } from "@/lib/store-billing/revenuecat";
 import {
   ensureOwnRow,
@@ -20,8 +26,13 @@ import {
   purchaseEligibility,
 } from "@/lib/store-billing/service";
 import {
+  comparePeriods,
   hasActiveWebSubscription,
+  hasWebPeriod,
   isStoreManaged,
+  periodToBeat,
+  rowStatusForStoreState,
+  storePeriodOf,
 } from "@/lib/store-billing/state";
 import { captureRouteError, captureUnexpectedError } from "@/lib/utils/sentry";
 
@@ -51,6 +62,93 @@ function reject(status: number, reason: string, event?: unknown) {
   return new Response(null, { status });
 }
 
+/**
+ * Udfald, der er normale for et levende køb. Alt andet betyder, at kunden har
+ * betalt uden at få adgang, også en blokering, der først kommer til senere.
+ */
+const EXPECTED_OUTCOMES = new Set([
+  "applied",
+  "stale",
+  "past_period",
+  "unbound",
+]);
+
+/** Må aldrig ændre svaret: hændelsen er allerede behandlet og gemt. */
+function alertPaidWithoutAccess(
+  outcome: string,
+  event: unknown,
+  brand: BrandKey,
+) {
+  try {
+    captureRouteError(
+      new Error(
+        `RevenueCat webhook: paid purchase without access (${outcome})`,
+      ),
+      {
+        route: ROUTE,
+        type: "webhook",
+        extra: { outcome, ...eventContext(event), brand },
+        fingerprint: ["revenuecat-paid-without-access", outcome],
+      },
+    );
+  } catch {
+    console.error(`[RevenueCat] Alarm not sent (${outcome})`);
+  }
+}
+
+/**
+ * RevenueCat har flyttet et køb til en anden konto. Det giver eller fjerner
+ * aldrig adgang: hændelsen nævner ikke købet. Den gemmes med den gamle kontos
+ * butiksrække, så forløbet kan følges.
+ */
+async function handleTransfer(event: unknown): Promise<Response> {
+  const parsed = revenueTransfer.safeParse(event);
+  if (!parsed.success) {
+    const fields = parsed.error.issues.map((issue) => issue.path.join("."));
+    return reject(400, `invalid event (${fields.join(", ")})`, event);
+  }
+  const e = parsed.data;
+  if (
+    e.environment === "SANDBOX" &&
+    process.env.REVENUECAT_ALLOW_SANDBOX !== "1"
+  )
+    return new Response(null, { status: 204 });
+  // Hændelsen nævner ikke altid butikken.
+  const provider =
+    e.store === "APP_STORE"
+      ? "apple"
+      : e.store === "PLAY_STORE"
+        ? "google"
+        : null;
+  try {
+    const from = await db.query.subscriptions.findFirst({
+      where: and(
+        inArray(subscriptions.userId, e.transferred_from ?? []),
+        provider
+          ? eq(subscriptions.storeProvider, provider)
+          : isNotNull(subscriptions.storeProvider),
+      ),
+      orderBy: desc(subscriptions.storeLastEventAt),
+      columns: { id: true },
+    });
+    await recordStoreEvent(db, {
+      provider: provider ?? "revenuecat",
+      eventId: `rc:${e.id}`,
+      notificationType: "TRANSFER",
+      subscriptionId: from?.id ?? null,
+      outcome: "transfer_ignored",
+    });
+    return new Response(null, { status: 204 });
+  } catch (error) {
+    captureUnexpectedError(error, {
+      route: ROUTE,
+      type: "webhook",
+      extra: eventContext(e),
+    });
+    return new Response(null, { status: 503 });
+  }
+}
+
 export async function POST(request: Request) {
   const header = Buffer.from(request.headers.get("authorization") ?? "");
   const brand = BRAND_KEYS.find((key) => {
@@ -70,7 +168,6 @@ export async function POST(request: Request) {
   if (
     [
       "TEST",
-      "TRANSFER",
       "SUBSCRIBER_ALIAS",
       "PRODUCT_CHANGE",
       "VIRTUAL_CURRENCY_TRANSACTION",
@@ -78,6 +175,7 @@ export async function POST(request: Request) {
     ].includes(body?.event?.type)
   )
     return ok();
+  if (body?.event?.type === "TRANSFER") return handleTransfer(body.event);
   const parsed = revenueEvent.safeParse(body?.event);
   if (!parsed.success) {
     // Kun feltnavnene, aldrig værdierne.
@@ -95,44 +193,58 @@ export async function POST(request: Request) {
   try {
     const now = new Date();
     const snap = revenueSnapshot(e, brand, now.getTime());
-    if (!snap) return ok();
+    if (!snap?.originalTransactionId) return ok();
+    const transactionId = snap.originalTransactionId;
+    const periodStart = new Date(e.purchased_at_ms);
     const userId = e.app_user_id;
     const eventId = `rc:${e.id}`;
-    await db.transaction(async (tx) => {
+    // Udfaldet, eller undefined når hændelsen allerede er behandlet.
+    const outcome = await db.transaction(async (tx) => {
       const client = tx as unknown as typeof db;
-      await tx.execute(
-        sql`select pg_advisory_xact_lock(hashtext(${`rc:${userId}`}))`,
-      );
+      const { own, holder } = await lockPurchase(client, userId, transactionId);
       if (await storeEventSeen(client, snap.provider, eventId)) return;
-      const record = (outcome: string, subscriptionId: string | null = null) =>
-        recordStoreEvent(client, {
+      const record = async (
+        outcome: string,
+        subscriptionId: string | null = null,
+      ) => {
+        await recordStoreEvent(client, {
           provider: snap.provider,
           eventId,
           notificationType: e.type,
           subscriptionId,
           outcome,
         });
+        return outcome;
+      };
+      if (holder) {
+        const outcome = await resolveHeldPurchase(
+          client,
+          holder,
+          { ...snap, periodStart },
+          e.type,
+          brand,
+          now,
+        );
+        if (outcome) return record(outcome, holder.id);
+      }
       const user = await tx.query.users.findFirst({
         where: eq(users.id, userId),
         columns: { id: true },
       });
       if (!user || (await accountBrand(client, userId)) !== brand)
         return record("unknown_account");
-      const [own] = await tx
-        .select()
-        .from(subscriptions)
-        .where(eq(subscriptions.userId, userId))
-        .for("update");
-      if (own && hasActiveWebSubscription(own))
-        return record("web_subscription", own.id);
-      if (own?.storeLastEventAt && own.storeLastEventAt >= snap.eventAt)
-        return record("stale", own.id);
       const same =
+        !holder &&
         own?.storeProvider === snap.provider &&
-        (own.storeOriginalTransactionId === snap.originalTransactionId ||
+        (own.storeOriginalTransactionId === transactionId ||
           (snap.provider === "google" &&
             !own.storeOriginalTransactionId &&
             !!own.storePurchaseToken));
+      const live = rowStatusForStoreState(snap.storeState) === "active";
+      // Webplanen røres ikke, men er en periode af kontoens eget køb slut, skal
+      // det huskes: planen kan være opsagt, når købsbeskeden kommer.
+      if (own && hasActiveWebSubscription(own) && (live || !same))
+        return record("web_subscription", own.id);
       // A replacement in Play can start a new order chain. Never carry the
       // previous token over to it or let a late expiry cancel the new chain.
       const playReplacement =
@@ -144,22 +256,22 @@ export async function POST(request: Request) {
         own.currentPeriodStart &&
         snap.periodStart &&
         snap.periodStart > own.currentPeriodStart;
-      if (own && isStoreManaged(own) && !same && !playReplacement)
-        return record("different_purchase", own.id);
-      if (
-        !same &&
-        snap.storeState !== "active" &&
-        snap.storeState !== "grace_period"
-      )
-        return record("unbound");
+      const held = own && periodToBeat(own, live);
+      // Tidsstempler ordner kun hændelser om samme periode: et udløb kan være
+      // meldt senere end det nye køb, og et andet køb har sin egen rækkefølge.
       if (
         same &&
-        own &&
-        (own.storeEnvironment !== snap.environment ||
-          (own.currentPeriodStart &&
-            snap.periodStart &&
-            own.currentPeriodStart > snap.periodStart))
+        own?.storeLastEventAt &&
+        own.storeLastEventAt >= snap.eventAt &&
+        !(held && comparePeriods(periodStart, held) > 0)
       )
+        return record("stale", own.id);
+      if (own && isStoreManaged(own) && !same && !playReplacement)
+        return record("different_purchase", own.id);
+      if (!same && !live) return record("unbound");
+      if (same && own && own.storeEnvironment !== snap.environment)
+        return record("other_environment", own.id);
+      if (same && held && comparePeriods(periodStart, held) < 0)
         return record("past_period", own.id);
       let orgId = own?.organizationId;
       if (!same) {
@@ -175,16 +287,50 @@ export async function POST(request: Request) {
         const { block } = await purchaseEligibility(client, orgId, userId);
         if (block) return record(block.reason);
       }
+      if (holder) {
+        await releasePurchase(client, holder, now);
+        // Flytter samme periode med, følger butikkens seneste besked også med:
+        // tidspunktet, så en forsinket, ældre besked ikke afslutter den, og det,
+        // den sagde om opsigelse, betalingsfrist og periodens slutning.
+        const holderPeriod = storePeriodOf(holder);
+        if (
+          holderPeriod &&
+          comparePeriods(periodStart, holderPeriod) === 0 &&
+          holder.storeLastEventAt &&
+          holder.storeLastEventAt > snap.eventAt
+        ) {
+          snap.eventAt = holder.storeLastEventAt;
+          snap.autoRenew = !holder.cancelAtPeriodEnd;
+          snap.periodEnd = holder.currentPeriodEnd ?? snap.periodEnd;
+          if (holder.storeStatus === "grace_period")
+            snap.storeState = "grace_period";
+        }
+      }
       const row = own ?? (await ensureOwnRow(client, userId, orgId, now));
       if (same && row.storePurchaseToken)
         snap.purchaseToken = row.storePurchaseToken;
+      // En periode, der er slut, må ikke overskrive en webplan.
+      const storeColumnsOnly = hasWebPeriod(row) && !live;
       const result = await applyStoreSnapshot(client, row, snap, {
         organizationId: orgId,
-        requireNoActiveWeb: true,
+        requireNoActiveWeb: !storeColumnsOnly,
+        storeColumnsOnly,
+        // Rækkefølgen er afgjort ovenfor, mens rækken er låst.
+        force: true,
         now,
       });
-      await record(result.outcome, row.id);
+      // Den tidligere konto må ikke miste købet, uden at kontoen her fik det:
+      // rul tilbage, og lad RevenueCat prøve igen.
+      if (holder && !result.applied)
+        throw new Error("RevenueCat webhook: released purchase not applied");
+      return record(result.outcome, row.id);
     });
+    if (
+      outcome &&
+      !EXPECTED_OUTCOMES.has(outcome) &&
+      rowStatusForStoreState(snap.storeState) === "active"
+    )
+      alertPaidWithoutAccess(outcome, e, brand);
     return ok();
   } catch (error) {
     // 503 får RevenueCat til at sende hændelsen igen.

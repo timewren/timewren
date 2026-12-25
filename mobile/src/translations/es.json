@@ -88,12 +88,12 @@
     "per_year": "{{price}} al año",
     "plans": {
       "privat": {
-        "body": "Clientes ilimitados, sincronización en todos tus dispositivos, resumen anual y exportación. Sin facturación.",
-        "title": "Privado"
+        "body": "Hasta 10 clientes activos, con facturas y bonos de horas. Para un usuario.",
+        "title": "Personal"
       },
       "solo": {
-        "body": "Todo lo de Privado, más facturas y bonos de horas. Para quien trabaja por cuenta propia.",
-        "title": "Autónomo"
+        "body": "Clientes activos ilimitados, con facturas y bonos de horas. Para un usuario.",
+        "title": "Solo"
       }
     },
     "privacy": "Política de privacidad",
@@ -1205,16 +1205,16 @@
   },
   "plan": {
     "account_note": "La suscripción pertenece a tu cuenta, así que la tienes en todos tus dispositivos.",
-    "badge": "Privado",
-    "badge_beta": "Privado · gratis en la beta",
+    "badge": "Personal",
+    "badge_beta": "Personal · gratis en la beta",
     "client_limit_body": "Puedes seguir registrando tiempo en tus proyectos. Si quieres más clientes, crea una cuenta y prueba todo gratis durante 30 días.",
-    "client_limit_more": "Más sobre Privado",
+    "client_limit_more": "Más sobre Personal",
     "client_limit_title": "La versión gratuita admite 3 clientes",
     "create_account": "Crea una cuenta para continuar",
     "features": {
       "clients": {
         "body": "La versión gratuita admite 3.",
-        "title": "Clientes ilimitados"
+        "title": "Hasta 10 clientes activos"
       },
       "export": {
         "body": "Exporta tu tiempo como CSV para hojas de cálculo. Ahora mismo es gratis en la beta.",
@@ -1229,12 +1229,12 @@
         "title": "Copia de seguridad y sincronización"
       }
     },
-    "intro": "La versión gratuita incluye lo básico. Privado es para quien quiere algo más, sin equipo y sin facturación.",
+    "intro": "La versión gratuita incluye lo básico. Personal es para quien trabaja por su cuenta y necesita espacio para más clientes.",
     "not_now": "Ahora no",
-    "price_note": "Privado es una suscripción con pago mensual o anual, y ves el precio antes de comprar. El resumen anual y la exportación son gratis ahora mismo en la beta.",
+    "price_note": "Personal es una suscripción con pago mensual o anual, y ves el precio antes de comprar. El resumen anual y la exportación son gratis ahora mismo en la beta.",
     "see_plans": "Ver suscripciones",
-    "title": "{{appName}} Privado",
-    "what_is": "¿Qué es {{appName}} Privado?"
+    "title": "{{appName}} Personal",
+    "what_is": "¿Qué es {{appName}} Personal?"
   },
   "prepaid": {
     "actions_title": "Acciones",

@@ -23,6 +23,7 @@ import {
   applyStoreSnapshot,
   findRowByAppleOriginalTransactionId,
   findRowByGooglePurchaseToken,
+  isNewerThanRow,
   recordStoreEvent,
   type SubscriptionRow,
   storeEventSeen,
@@ -449,21 +450,30 @@ const WEB_LIVE_ROW_STATUSES = new Set(["active", "trialing", "past_due"]);
  * ændre status, plan eller pladser — kun butikkens egne kolonner. Bliver det
  * gamle køb fornyet (fx genoptaget i iOS-indstillinger), mens et web-
  * abonnement løber, betaler kunden to steder: intet skrives, admin får besked.
+ *
+ * Er rækken ændret, siden den blev læst, og er beskeden stadig nyere, afgøres
+ * den igen ud fra den nye række. Ellers gik fx refunderingen af en periode
+ * tabt, når fornyelsen blev gemt imens.
  */
 async function applyNotificationSnapshot(
   db: Db,
   row: SubscriptionRow,
   snap: StoreSnapshot,
   opts: { force?: boolean; now: Date },
+  retries = 3,
 ): Promise<string> {
+  const write = async (
+    extra: { storeColumnsOnly?: boolean; requireNoActiveWeb?: boolean } = {},
+  ): Promise<string> => {
+    const r = await applyStoreSnapshot(db, row, snap, { ...opts, ...extra });
+    if (r.outcome === "stale" && retries > 0 && isNewerThanRow(r.row, snap))
+      return applyNotificationSnapshot(db, r.row, snap, opts, retries - 1);
+    return r.applied && extra.storeColumnsOnly
+      ? "store_columns_only"
+      : r.outcome;
+  };
   if (!isStoreManaged(row)) {
-    if (!isLive(snap)) {
-      const r = await applyStoreSnapshot(db, row, snap, {
-        ...opts,
-        storeColumnsOnly: true,
-      });
-      return r.applied ? "store_columns_only" : r.outcome;
-    }
+    if (!isLive(snap)) return write({ storeColumnsOnly: true });
     // Adgang fra et andet sted (web-abonnement eller en admin-tildelt
     // Team/Virksomhed) må et genoplivet butikskøb ikke overskrive.
     const otherAccess =
@@ -478,14 +488,9 @@ async function applyNotificationSnapshot(
       });
       return "conflict_web_subscription";
     }
-    const r = await applyStoreSnapshot(db, row, snap, {
-      ...opts,
-      requireNoActiveWeb: true,
-    });
-    return r.outcome;
+    return write({ requireNoActiveWeb: true });
   }
-  const r = await applyStoreSnapshot(db, row, snap, opts);
-  return r.outcome;
+  return write();
 }
 
 /**

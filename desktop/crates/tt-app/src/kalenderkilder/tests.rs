@@ -31,8 +31,12 @@ fn project(id: &str, c: &str, name: &str) -> Project {
     }
 }
 
+/// Mandagen i forrige uge. Klarede forslag glemmes efter 60 dage, så en fast
+/// dato ville få testene til at fejle, når den blev for gammel.
 fn day() -> NaiveDate {
-    NaiveDate::from_ymd_opt(2026, 10, 26).unwrap()
+    use chrono::Datelike;
+    let today = Local::now().date_naive();
+    today - Duration::days(7 + i64::from(today.weekday().num_days_from_monday()))
 }
 
 fn local(h: u32, m: u32) -> DateTime<Utc> {

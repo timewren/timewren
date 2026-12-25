@@ -76,6 +76,80 @@ export function isStoreManaged(row: {
   return !!row.storeProvider && !ENDED_STORE_STATES.has(row.storeStatus ?? "");
 }
 
+/**
+ * Er rækkens periode en webplans og ikke butikkens? Webplanen begynder altid,
+ * efter butikken har meldt sit abonnement slut, og kan selv være opsagt. Så er
+ * rækkens periode en anden end butikkens. Er butikkens ukendt, og flytter en
+ * senere besked `storeLastEventAt` forbi webplanens begyndelse, er
+ * `storeProductId` tomt (se applyStoreSnapshot).
+ */
+export function hasWebPeriod(row: {
+  status: string;
+  storeProvider: string | null;
+  storeStatus: string | null;
+  storeProductId: string | null;
+  storeLastEventAt: Date | null;
+  storePeriodStart: Date | null;
+  currentPeriodStart: Date | null;
+}): boolean {
+  return (
+    !isStoreManaged(row) &&
+    (row.status !== "canceled" ||
+      (!!row.storeProvider && !row.storeProductId) ||
+      (!!row.currentPeriodStart &&
+        !!row.storePeriodStart &&
+        comparePeriods(row.currentPeriodStart, row.storePeriodStart) !== 0) ||
+      (!!row.currentPeriodStart &&
+        !!row.storeLastEventAt &&
+        row.currentPeriodStart > row.storeLastEventAt))
+  );
+}
+
+/**
+ * Begyndelsen af den seneste periode, butikken har meldt på rækken, også når en
+ * webplan siden har overskrevet rækkens periode. Butikkens beskeder ordnes
+ * efter den først og efter `storeLastEventAt` inden for samme periode. Null:
+ * en webplan har overskrevet perioden, og butikkens er ukendt.
+ */
+export function storePeriodOf(
+  row: Parameters<typeof hasWebPeriod>[0],
+): Date | null {
+  return hasWebPeriod(row) ? row.storePeriodStart : row.currentPeriodStart;
+}
+
+/** Afstanden mellem to periodebegyndelser, der tæller som samme periode. */
+export const SAME_PERIOD_MS = 1000;
+
+/**
+ * Den periode, en besked om rækkens eget køb måles mod. Er butikkens ukendt,
+ * fordi en webplan har afløst den, er kun en periode, der er begyndt efter
+ * butikkens sidste besked eller efter webplanen, med sikkerhed ny (som i
+ * resolveHeldPurchase). `live`: beskeden giver adgang. Den måles stadig mod en
+ * løbende plans egen periode, så en plan, en admin har givet, ikke overskrives.
+ */
+export function periodToBeat(
+  row: Parameters<typeof hasWebPeriod>[0],
+  live: boolean,
+): Date | null {
+  const period = storePeriodOf(row);
+  if (period || !hasWebPeriod(row)) return period;
+  const { currentPeriodStart: web, storeLastEventAt: reported } = row;
+  if (!reported || (live && row.status !== "canceled")) return web;
+  const known = web && web < reported ? web : reported;
+  // Selve tidspunktet er ikke en ny periode og heller ikke den samme.
+  return new Date(known.getTime() + SAME_PERIOD_MS);
+}
+
+/**
+ * Over 0: `period` er nyere end `known`. 0: samme periode, dvs. under et sekund
+ * fra hinanden, fordi Apple og RevenueCat kan afrunde det samme købstidspunkt
+ * forskelligt.
+ */
+export function comparePeriods(period: Date, known: Date) {
+  const ms = period.getTime() - known.getTime();
+  return Math.abs(ms) < SAME_PERIOD_MS ? 0 : ms;
+}
+
 /** TimeTrack-status for en butikstilstand. */
 export function rowStatusForStoreState(
   state: StoreState,

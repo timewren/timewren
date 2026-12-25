@@ -5,7 +5,7 @@
 #   pwsh scripts/bundle-windows.ps1 [-OutDir dist\windows]
 #
 # Kører på Forgejo-runneren mahope-pc (labels windows/windows-latest) og på
-# GitHub-spejlets windows-latest. Kræver Rust (MSVC), fxc.exe fra Windows SDK
+# GitHub-runneren samme sted (udgivelser). Kræver Rust (MSVC), fxc.exe fra Windows SDK
 # (GPUI's shadere) og NSIS (makensis). Laver i OutDir:
 #   TimeTrack_<version>_x64-setup.exe        installer (samme navn som 0.2.x)
 #   TimeTrack_<version>_x64-setup.exe.sig    kun med TAURI_SIGNING_PRIVATE_KEY

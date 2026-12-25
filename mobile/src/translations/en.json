@@ -88,12 +88,12 @@
     "per_year": "{{price}} per year",
     "plans": {
       "privat": {
-        "body": "Unlimited clients, sync across all your devices, year overview and export. No invoicing.",
-        "title": "Private"
+        "body": "Up to 10 active clients, with invoicing and prepaid packages. For one user.",
+        "title": "Personal"
       },
       "solo": {
-        "body": "Everything in Private plus invoicing and prepaid packages. For you who work on your own.",
-        "title": "Self-employed"
+        "body": "Unlimited active clients, with invoicing and prepaid packages. For one user.",
+        "title": "Solo"
       }
     },
     "privacy": "Privacy policy",
@@ -1205,16 +1205,16 @@
   },
   "plan": {
     "account_note": "The subscription belongs to your account, so you have it on all your devices.",
-    "badge": "Private",
-    "badge_beta": "Private · free in beta",
+    "badge": "Personal",
+    "badge_beta": "Personal · free in beta",
     "client_limit_body": "You can still track time on your projects. For more clients, create an account and try everything free for 30 days.",
-    "client_limit_more": "About Private",
+    "client_limit_more": "About Personal",
     "client_limit_title": "Free has room for 3 clients",
     "create_account": "Create an account to continue",
     "features": {
       "clients": {
         "body": "The free version has room for 3.",
-        "title": "Unlimited clients"
+        "title": "Up to 10 active clients"
       },
       "export": {
         "body": "Download your time as CSV for spreadsheets. Free in beta right now.",
@@ -1229,12 +1229,12 @@
         "title": "Backup and sync"
       }
     },
-    "intro": "The free version has all the basics. Private is for you who want a bit more — without teams and invoicing.",
+    "intro": "The free version has all the basics. Personal is for people who work alone and need room for more clients.",
     "not_now": "Not now",
-    "price_note": "Private is a subscription paid monthly or yearly, and you see the price before you buy. Year overview and export are free in beta right now.",
+    "price_note": "Personal is a subscription paid monthly or yearly, and you see the price before you buy. Year overview and export are free in beta right now.",
     "see_plans": "See subscriptions",
-    "title": "{{appName}} Private",
-    "what_is": "What is {{appName}} Private?"
+    "title": "{{appName}} Personal",
+    "what_is": "What is {{appName}} Personal?"
   },
   "prepaid": {
     "actions_title": "Actions",

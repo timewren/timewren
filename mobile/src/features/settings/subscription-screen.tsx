@@ -16,6 +16,13 @@ function statusLabel(status: string | null | undefined): string {
   return key ? translate(`settings.subscription.status_${key}`) : (status ?? '–');
 }
 
+/** Planens navn på appens sprog. Serverens navn er dansk og bruges kun til planer, appen ikke sælger. */
+function planLabel(sub: { isFree: boolean; planTier: string | null; planName: string }): string {
+  if (sub.isFree)
+    return translate('settings.subscription.status_free');
+  return sub.planTier === 'privat' || sub.planTier === 'solo' ? translate(`billing.plans.${sub.planTier}.title`) : sub.planName;
+}
+
 const STATUS_TONE: Record<StatusKey, 'success' | 'primary' | 'default' | 'danger'> = {
   active: 'success',
   trialing: 'primary',
@@ -51,9 +58,9 @@ export function SubscriptionScreen() {
               : (
                   <View>
                     <Card className="p-0">
-                      <ListRow title={translate('settings.subscription.plan')} right={sub.planName} />
+                      <ListRow title={translate('settings.subscription.plan')} right={planLabel(sub)} />
                       <ListRow title={translate('settings.subscription.status')} right={<Badge label={statusLabel(sub.status)} tone={tone} />} />
-                      {!sub.storeManaged ? <ListRow title={translate('settings.subscription.price')} right={sub.displayPrice} /> : null}
+                      {!sub.storeManaged && !sub.isFree ? <ListRow title={translate('settings.subscription.price')} right={sub.displayPrice} /> : null}
                       <ListRow title={translate('settings.subscription.seats')} right={String(sub.seatCount ?? sub.includedSeats)} />
                       <ListRow
                         title={translate('settings.subscription.next_billing')}

@@ -66,18 +66,19 @@ pub fn forget() {
     GENERATION.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
 }
 
-/// Aftryk af det, der gør en gammel radar forkert i utide: kunder, satser,
+/// Aftryk af det, der gør en gammel radar forkert i utide: kunder, projekter,
 /// afrunding og dagens poster (en ny eller ændret post fra timeren ændrer
-/// aftrykket, så radaren genberegnes med det samme).
+/// aftrykket, så radaren genberegnes med det samme). Kundens og projektets
+/// timepris er ikke med: beløbet bruger prisen, der er gemt på posten.
 fn fingerprint(customers: &[Customer], projects: &[Project], today: &[Entry]) -> u64 {
     use std::hash::{Hash, Hasher};
     let mut h = std::collections::hash_map::DefaultHasher::new();
     generation().hash(&mut h);
     for c in customers.iter().filter(|c| !c.archived) {
-        (&c.id, c.hourly_rate, c.rounding.to_fields(), c.round_invoices).hash(&mut h);
+        (&c.id, c.rounding.to_fields(), c.round_invoices).hash(&mut h);
     }
     for p in projects {
-        (&p.id, p.hourly_rate).hash(&mut h);
+        p.id.hash(&mut h);
     }
     for e in today {
         (&e.id, e.minutes, &e.invoice_id, &e.project_id).hash(&mut h);
@@ -243,7 +244,7 @@ mod tests {
     use tt_core::radar::{Radar, RadarEntry, build_radar};
 
     use super::oldest_text;
-    use crate::backend::Customer;
+    use crate::backend::{Customer, Project, ProjectStatus};
     use crate::ui::format;
 
     fn d(day: u32) -> NaiveDate {
@@ -268,6 +269,24 @@ mod tests {
         // "Brug afrunding på fakturaer" ændrer kladden uden at røre reglen.
         c.round_invoices = Some(true);
         assert_ne!(super::fingerprint(&[c], &[], &[]), ruled);
+    }
+
+    #[test]
+    fn en_ny_timepris_henter_ikke_posterne_igen() {
+        let mut c = Customer { id: "k".into(), hourly_rate: Some(80_000), ..Default::default() };
+        let mut p = Project {
+            id: "p".into(),
+            customer_id: "k".into(),
+            name: "Projekt".into(),
+            status: ProjectStatus::Active,
+            hourly_rate: Some(90_000),
+            budget_minutes: None,
+            url_patterns: vec![],
+        };
+        let before = super::fingerprint(std::slice::from_ref(&c), std::slice::from_ref(&p), &[]);
+        c.hourly_rate = Some(120_000);
+        p.hourly_rate = None;
+        assert_eq!(super::fingerprint(&[c], &[p], &[]), before);
     }
 
     #[test]

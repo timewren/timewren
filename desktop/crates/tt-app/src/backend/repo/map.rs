@@ -521,17 +521,15 @@ pub fn invoice_number(raw: &str) -> Option<u32> {
 }
 
 pub fn invoice_line(l: &td::InvoiceLine) -> InvoiceLine {
-    let minutes = hours_to_minutes(l.quantity);
+    let hundredths = hours_to_hundredths(l.quantity);
     let rate = kroner_to_ore(l.unit_price);
     InvoiceLine {
         description: l.description.clone(),
-        minutes,
+        hundredths,
         rate,
         entry_ids: l.time_entry_id.iter().cloned().collect(),
-        // Web's beløb er sandheden (timer med to decimaler × sats), ikke
-        // hele minutter × sats.
         stored: Some(StoredLine {
-            minutes,
+            hundredths,
             rate,
             hours: l.quantity,
             amount: kroner_to_ore(l.amount),
@@ -627,32 +625,23 @@ pub fn web_invoice_error(e: td::DataError, part: WebInvoicePart) -> BackendError
     }
 }
 
-/// Én `tt-data`-linje pr. post. Beløbet er antal timer × timepris, afrundet
-/// til øre halvt væk fra nul som web's `roundMoney`. En linje, hvor tid og
-/// sats ikke er rettet, gemmes med web's eget antal og beløb, så det ikke
-/// ændrer sig, bare fordi en anden linje blev rettet.
+/// Én `tt-data`-linje pr. post, med det antal og beløb linjen viser
+/// ([`InvoiceLine::hours`] og [`InvoiceLine::amount`]). En linje, hvor tid og
+/// sats ikke er rettet, beholder altså sit gemte antal og beløb.
+/// `hundredths` er postens andel, når linjen samler flere poster.
 pub fn to_data_line(
     l: &InvoiceLine,
     sort_order: i32,
     entry_id: Option<String>,
-    minutes: u32,
+    hundredths: u32,
 ) -> td::InvoiceLine {
-    let unit_price = ore_to_kroner(l.rate);
-    let (quantity, amount) = match l.unchanged_stored().filter(|s| s.minutes == minutes) {
-        Some(s) => (s.hours, ore_to_kroner(s.amount)),
-        None => {
-            let quantity = minutes_to_hours_precise(minutes);
-            let amount = (quantity * unit_price)
-                .round_dp_with_strategy(2, RoundingStrategy::MidpointAwayFromZero);
-            (quantity, amount)
-        }
-    };
+    let part = InvoiceLine { hundredths, ..l.clone() };
     td::InvoiceLine {
         id: None,
-        description: l.description.clone(),
-        quantity,
-        unit_price,
-        amount,
+        quantity: part.hours(),
+        unit_price: ore_to_kroner(part.rate),
+        amount: ore_to_kroner(part.amount()),
+        description: part.description,
         time_entry_id: entry_id,
         sort_order,
     }
@@ -1271,12 +1260,12 @@ mod tests {
         let today = NaiveDate::from_ymd_opt(2026, 10, 26).unwrap();
         let line = InvoiceLine {
             description: "Design".into(),
-            minutes: 90,
+            hundredths: 150,
             rate: 85_000,
             entry_ids: vec!["e1".into()],
             stored: None,
         };
-        let dl = to_data_line(&line, 0, Some("e1".into()), 90);
+        let dl = to_data_line(&line, 0, Some("e1".into()), 150);
         assert_eq!(dl.quantity, d("1.5"));
         assert_eq!(dl.unit_price, d("850"));
         assert_eq!(dl.amount, d("1275.00"));
@@ -1320,7 +1309,7 @@ mod tests {
     #[test]
     fn linje_fra_web_beholder_beloebet() {
         let l = invoice_line(&web_line("0.33", "1000", "330.00"));
-        assert_eq!(l.minutes, 20);
+        assert_eq!(l.hundredths, 33);
         // Før: 20 min × 1.000 kr./t = 333,33 kr., ikke web's 330,00.
         assert_eq!(l.amount(), 33_000);
     }
@@ -1329,38 +1318,80 @@ mod tests {
     fn uaendret_linje_gemmes_med_webs_tal() {
         let mut l = invoice_line(&web_line("0.33", "1000", "330.00"));
         l.description = "Møde med kunden".into();
-        let dl = to_data_line(&l, 0, Some("e1".into()), l.minutes);
+        let dl = to_data_line(&l, 0, Some("e1".into()), l.hundredths);
         assert_eq!(dl.quantity, d("0.33"), "web's antal, ikke 0,3333");
         assert_eq!(dl.amount, d("330.00"));
         assert_eq!(dl.description, "Møde med kunden");
 
         // Rettes tiden, regnes beløbet forfra.
-        l.minutes = 30;
+        l.hundredths = 50;
         assert_eq!(l.amount(), 50_000);
-        let dl = to_data_line(&l, 0, Some("e1".into()), l.minutes);
+        let dl = to_data_line(&l, 0, Some("e1".into()), l.hundredths);
         assert_eq!(dl.quantity, d("0.5"));
         assert_eq!(dl.amount, d("500.00"));
 
         // Og satsen.
         let mut l = invoice_line(&web_line("0.33", "1000", "330.00"));
         l.rate = 120_000;
-        assert_eq!(l.amount(), 40_000);
+        assert_eq!(l.amount(), 39_600, "0,33 t × 1.200 kr. som i web");
+    }
+
+    /// Web's `storedLineAmount` (`src/lib/invoices/line-amount.ts`): antallet
+    /// rundes til to decimaler, før det ganges med prisen. Tallene er web's.
+    #[test]
+    fn rettet_linje_vises_og_gemmes_som_i_web() {
+        use tt_core::radar::minutes_to_hundredths;
+        for (minutes, rate, hours, amount) in [
+            (50, 85_053, "0.83", "705.94"),
+            (15, 85_050, "0.25", "212.63"),
+            (20, 100_000, "0.33", "330.00"),
+            (10, 90_000, "0.17", "153.00"),
+            (65, 99_999, "1.08", "1079.99"),
+            (90, 85_000, "1.5", "1275.00"),
+            (15, -85_050, "0.25", "-212.63"),
+        ] {
+            let l = InvoiceLine {
+                description: "Rettet".into(),
+                hundredths: minutes_to_hundredths(minutes),
+                rate,
+                entry_ids: vec![],
+                stored: None,
+            };
+            let dl = to_data_line(&l, 0, None, l.hundredths);
+            assert_eq!((dl.quantity, dl.amount), (d(hours), d(amount)), "gemt, {minutes} min à {rate}");
+            assert_eq!(l.amount(), kroner_to_ore(d(amount)), "vist, {minutes} min à {rate}");
+            assert_eq!(dl.amount, td::money::line_money(dl.quantity, dl.unit_price));
+        }
+    }
+
+    /// Gemt af en ældre version med fire decimaler: beløbet ændres først, når
+    /// linjen rettes.
+    #[test]
+    fn gammel_linje_med_fire_decimaler_beholder_beloebet() {
+        let mut l = invoice_line(&web_line("0.8333", "850.53", "708.75"));
+        assert_eq!(l.amount(), 70_875);
+        l.description = "Ny tekst".into();
+        let dl = to_data_line(&l, 0, None, l.hundredths);
+        assert_eq!((dl.quantity, dl.amount), (d("0.8333"), d("708.75")));
+        l.rate = 85_054;
+        let dl = to_data_line(&l, 0, None, l.hundredths);
+        assert_eq!((dl.quantity, dl.amount), (d("0.83"), d("705.95")));
     }
 
     #[test]
     fn negativ_linje_runder_som_positiv() {
         let line = |rate| InvoiceLine {
             description: "Kreditnota".into(),
-            minutes: 1,
+            hundredths: 1,
             rate,
             entry_ids: vec![],
             stored: None,
         };
-        // 100 kr./t i 1 min = 1,666… kr.
-        assert_eq!(line(10_000).amount(), 167);
-        assert_eq!(line(-10_000).amount(), -167, "før: -166 (heltalsdivision mod nul)");
-        let dl = to_data_line(&line(-10_000), 0, None, 1);
-        assert_eq!(dl.amount, -d("1.67"));
+        // 0,01 t à 850,50 kr. = 8,505 kr.
+        assert_eq!(line(85_050).amount(), 851);
+        assert_eq!(line(-85_050).amount(), -851);
+        let dl = to_data_line(&line(-85_050), 0, None, 1);
+        assert_eq!(dl.amount, -d("8.51"));
     }
 
     #[test]

@@ -99,7 +99,7 @@ Matrixen viser hver brugerrettet funktion i webappen og om desktop-appen har den
 | Filtre (kunde, projekt, fakturerbar, faktureret) | mangler | mangler | Datalaget kan filtrere på kunde og projekt; UI mangler. Ca. 1 dag |
 | CSV-eksport | findes | findes | Grupperet og rå |
 | Excel, PDF | mangler | mangler | Ca. 1 dag |
-| Momsoverblik | delvis | delvis | Lokalt kvartal og 25 %; i cloud henvises til web |
+| Momsoverblik | delvis | delvis | Lokalt kvartal og 25 %; i cloud henvises til web. Web's momsperioder og SKATs frister (18. august for juni, næste bankdag efter helligdage) er porteret i `tt-core/src/faktura.rs` (`compute_vat_overview`) og paritetstestet, men appen kalder dem ikke endnu |
 
 ## 6. Kalender
 

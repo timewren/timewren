@@ -10,6 +10,18 @@ Groups: `Breaking` (needs a `Migration` group in the same release), `Added`, `Ch
 
 ## [Unreleased]
 
+## [0.43.4] - 2026-12-25
+
+### Migration
+
+- Nothing to do. Migration 0193 adds one nullable column (`store_period_start`) to `subscriptions`.
+
+### Fixed
+
+- Cloud: a subscription bought in the app can be bought again from another account with the same Apple or Google account, once it has ended on the first one. The new account gets access, and the first one gives it up. Before, the purchase stayed with the first account.
+- Cloud: a renewal bought in the app gives access even if the refund of an earlier period arrives first, and a refunded period no longer gives access when its messages arrive late or out of order.
+- Cloud: a purchase in the app that is paid but cannot give access now raises an error report, without any customer data. Before, it was only stored.
+
 ## [0.43.3] - 2026-12-25
 
 ### Changed

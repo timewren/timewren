@@ -28,7 +28,11 @@ pub fn kroner_plain(oere: i64) -> String {
 
 /// Minutter som timer med komma og to decimaler (til CSV og PDF): 90 → "1,50".
 pub fn hours_fixed(minutes: u32) -> String {
-    let h = (minutes as u64 * 100 + 30) / 60;
+    hundredths_fixed((minutes as u64 * 100 + 30) / 60)
+}
+
+/// Hundrededele af en time med to decimaler: 83 → "0,83".
+fn hundredths_fixed(h: u64) -> String {
     format!("{},{:02}", h / 100, h % 100)
 }
 
@@ -351,7 +355,7 @@ pub fn invoice_pdf(inv: &Invoice, buyer: &Buyer, sender: Option<&InvoiceProfile>
         for l in chunk {
             let desc: String = l.description.chars().take(48).collect();
             p.text(left, y, 10.0, false, &desc);
-            p.text_right(330.0, y, 10.0, false, &hours_fixed(l.minutes));
+            p.text_right(330.0, y, 10.0, false, &hundredths_fixed(l.hundredths.into()));
             p.text_right(430.0, y, 10.0, false, &kroner(l.rate));
             p.text_right(right, y, 10.0, false, &kroner(l.amount()));
             y -= 18.0;
@@ -479,7 +483,7 @@ mod tests {
             lines: (0..lines)
                 .map(|i| InvoiceLine {
                     description: format!("Webshop (æøå) linje {i}"),
-                    minutes: 90,
+                    hundredths: 150,
                     rate: 85_000,
                     entry_ids: vec![],
                     stored: None,
@@ -577,6 +581,20 @@ mod tests {
         assert!(pdf[xref_pos..].starts_with(b"xref"));
         let first_obj = pdf.windows(7).position(|w| w == b"1 0 obj").unwrap();
         assert!(s.contains(&format!("{first_obj:010} 00000 n")));
+    }
+
+    /// PDF'ens antal og beløb er linjens, også når timerne ikke er hele minutter.
+    #[test]
+    fn pdf_viser_linjens_antal_og_beloeb() {
+        let mut inv = invoice(2);
+        for (l, hundredths) in inv.lines.iter_mut().zip([83, 101]) {
+            (l.hundredths, l.rate) = (hundredths, 85_053);
+        }
+        let pdf = invoice_pdf(&inv, &Buyer::named("Bageriet"), None);
+        let s = String::from_utf8_lossy(&pdf);
+        for text in ["(0,83)", "(705,94 kr.)", "(1,01)", "(859,04 kr.)", "(1.564,98 kr.)"] {
+            assert!(s.contains(text), "{text}");
+        }
     }
 
     #[test]

@@ -469,7 +469,9 @@ impl InvoiceStatus {
 #[derive(Clone, Debug, PartialEq)]
 pub struct InvoiceLine {
     pub description: String,
-    pub minutes: u32,
+    /// Antal timer i hundrededele (0,83 t = 83), som web's `quantity` med to
+    /// decimaler. Hele minutter kan ikke bære antallet: 1,01 t er 60,6 min.
+    pub hundredths: u32,
     /// Pris pr. time i øre.
     pub rate: i64,
     pub entry_ids: Vec<Id>,
@@ -477,14 +479,13 @@ pub struct InvoiceLine {
     pub stored: Option<StoredLine>,
 }
 
-/// En linje, som web (eller den lokale database) gemte den: antal timer med
-/// web's decimaler og beløbet `roundMoney(timer × sats)`. Web regner på
-/// timer med to decimaler (20 min = 0,33 t), så beløbet kan ikke regnes
-/// tilbage fra hele minutter. Så længe linjens minutter og sats er de samme,
-/// er det web's antal og beløb, der vises og gemmes igen.
+/// En linje, som web (eller den lokale database) gemte den. Ældre lokale
+/// linjer kan have timer med fire decimaler, så beløbet kan ikke altid regnes
+/// tilbage fra antallet. Så længe linjens antal og sats er de samme, er det
+/// det gemte antal og beløb, der vises og gemmes igen.
 #[derive(Clone, Debug, PartialEq)]
 pub struct StoredLine {
-    pub minutes: u32,
+    pub hundredths: u32,
     pub rate: i64,
     pub hours: rust_decimal::Decimal,
     /// Beløb i øre.
@@ -496,17 +497,22 @@ impl InvoiceLine {
     pub fn unchanged_stored(&self) -> Option<&StoredLine> {
         self.stored
             .as_ref()
-            .filter(|s| s.minutes == self.minutes && s.rate == self.rate)
+            .filter(|s| s.hundredths == self.hundredths && s.rate == self.rate)
     }
 
-    /// Linjebeløb i øre: det gemte, ellers minutter × timepris afrundet til
-    /// nærmeste øre (halvt væk fra nul, så en kreditnotas negative linje
-    /// giver præcis minus den positive).
+    /// Antal timer, som det gemmes: det gemte, ellers to decimaler som i web.
+    pub fn hours(&self) -> rust_decimal::Decimal {
+        self.unchanged_stored()
+            .map_or_else(|| rust_decimal::Decimal::new(self.hundredths.into(), 2), |s| s.hours)
+    }
+
+    /// Linjebeløb i øre: det gemte, ellers antal × timepris som web's
+    /// `storedLineAmount`. Både skærmen og den gemte linje bruger det.
     pub fn amount(&self) -> i64 {
         if let Some(s) = self.unchanged_stored() {
             return s.amount;
         }
-        round_div(self.rate * self.minutes as i64, 60)
+        tt_core::radar::amount_ore(self.hundredths, self.rate)
     }
 }
 
@@ -571,7 +577,8 @@ pub struct InvoiceSendPreview {
     /// udstedes fakturaen uden mail.
     pub sends_mail: bool,
     pub entry_count: usize,
-    pub minutes: u32,
+    /// Linjernes timer i hundrededele.
+    pub hundredths: u32,
     /// Beløb i øre: inkl. moms, når `vat_included`, ellers ekskl. (cloud,
     /// hvor web afgør momsen; se `Invoice::vat_permille`).
     pub total: i64,
@@ -961,7 +968,7 @@ pub trait Backend: Send + Sync {
                 .filter(|e| !e.is_empty()),
             sends_mail: matches!(self.mode(), Mode::Cloud { .. }),
             entry_count: entries.len(),
-            minutes: inv.lines.iter().map(|l| l.minutes).sum(),
+            hundredths: inv.lines.iter().map(|l| l.hundredths).sum(),
             total: inv.total(),
             vat_included: inv.vat_permille.is_some(),
         })

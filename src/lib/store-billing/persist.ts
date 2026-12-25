@@ -3,6 +3,7 @@ import {
   eq,
   inArray,
   isNull,
+  lt,
   lte,
   notInArray,
   or,
@@ -11,7 +12,14 @@ import {
 import { maxSeatsForTier } from "@/lib/config";
 import type { db as DbHandle } from "@/lib/db";
 import { storeBillingEvents, subscriptions } from "@/lib/db/schema";
-import { rowStatusForStoreState, type StoreSnapshot } from "./state";
+import {
+  comparePeriods,
+  hasWebPeriod,
+  periodToBeat,
+  rowStatusForStoreState,
+  SAME_PERIOD_MS,
+  type StoreSnapshot,
+} from "./state";
 
 type Db = typeof DbHandle;
 export type SubscriptionRow = typeof subscriptions.$inferSelect;
@@ -70,11 +78,49 @@ function unchanged(
 }
 
 /**
+ * Er butikkens periode på rækken tom, ældre end `period` eller (`orSame`) den
+ * samme? SQL-modstykket til comparePeriods.
+ */
+function storePeriodBefore(period: Date, orSame: boolean) {
+  const column = subscriptions.storePeriodStart;
+  const ms = period.getTime();
+  return or(
+    isNull(column),
+    orSame
+      ? lt(column, new Date(ms + SAME_PERIOD_MS))
+      : lte(column, new Date(ms - SAME_PERIOD_MS)),
+  );
+}
+
+/**
+ * Er Apples besked nyere end det, rækken har nu: en nyere periode, eller den
+ * samme meldt senere (eller samtidig)?
+ */
+export function isNewerThanRow(row: SubscriptionRow, snap: StoreSnapshot) {
+  if (
+    snap.provider !== "apple" ||
+    !snap.periodStart ||
+    row.storeOriginalTransactionId !== snap.originalTransactionId
+  )
+    return false;
+  const held = periodToBeat(
+    row,
+    rowStatusForStoreState(snap.storeState) === "active",
+  );
+  const ahead = held ? comparePeriods(snap.periodStart, held) : 0;
+  return (
+    ahead > 0 ||
+    (ahead === 0 &&
+      (!row.storeLastEventAt || row.storeLastEventAt <= snap.eventAt))
+  );
+}
+
+/**
  * Skriv en butikssnapshot på rækken.
  *
  * - Atomisk mod forsinkede events: en snapshot ældre end rækkens
  *   storeLastEventAt skrives ikke, medmindre det er et andet køb end det
- *   rækken kender (`force`).
+ *   rækken kender (`force`), eller en nyere periode af det samme Apple-køb.
  * - Optimistisk samtidighed: skrivningen kræver, at rækkens købs-id stadig er
  *   det, der blev læst — ellers har en samtidig notifikation (fx Googles nye
  *   token ved et plan-skift) allerede overtaget rækken, og den vinder.
@@ -82,7 +128,8 @@ function unchanged(
  *   års fornyelse) ændrer ikke den aktuelle periode.
  * - `storeColumnsOnly`: rækken ejes ikke længere af butikken (web/admin har
  *   overtaget den) — kun butikkens egne kolonner opdateres, aldrig status,
- *   plan eller pladser.
+ *   plan eller pladser. Har ingen webplan afløst butikkens periode, er rækkens
+ *   periode stadig butikkens og følger med.
  */
 export async function applyStoreSnapshot(
   db: Db,
@@ -104,19 +151,26 @@ export async function applyStoreSnapshot(
   const now = opts.now ?? new Date();
   const isApple = snap.provider === "apple";
 
-  if (
-    !opts.force &&
-    isApple &&
-    row.storeOriginalTransactionId === snap.originalTransactionId &&
-    snap.periodStart &&
-    row.currentPeriodStart &&
-    snap.periodStart.getTime() < row.currentPeriodStart.getTime()
-  ) {
-    return { row, applied: false, outcome: "past_period" };
-  }
-
+  const webPeriod = hasWebPeriod(row);
   const status = rowStatusForStoreState(snap.storeState);
   const live = status === "active";
+  const held = periodToBeat(row, live);
+  // Kun Apples egen besked nævner perioden og kommer uden om `force`.
+  const period =
+    !opts.force &&
+    isApple &&
+    row.storeOriginalTransactionId === snap.originalTransactionId
+      ? snap.periodStart
+      : undefined;
+  const ahead = period && held ? comparePeriods(period, held) : 0;
+  if (ahead < 0) return { row, applied: false, outcome: "past_period" };
+  // En nyere periode afgøres ikke af tidsstemplet: den gamle periodes udløb
+  // eller refundering kan være meldt senere.
+  const force = opts.force || ahead > 0;
+  // Rækkens periode er butikkens egen og skal følge den.
+  const movesPeriod =
+    !!opts.storeColumnsOnly && !webPeriod && !!snap.periodStart;
+
   const cancelAtPeriodEnd =
     snap.autoRenew === null ? undefined : live && !snap.autoRenew;
   const willCancel = !live || (cancelAtPeriodEnd ?? row.cancelAtPeriodEnd);
@@ -134,19 +188,35 @@ export async function applyStoreSnapshot(
     storeEnvironment: snap.environment,
     storeStatus: snap.storeState,
     storeLastEventAt: snap.eventAt,
+    storePeriodStart: snap.periodStart,
     updatedAt: now,
   };
   const values = opts.storeColumnsOnly
     ? {
         ...storeColumns,
+        // Tomt, når butikkens periode er ukendt: rækkens periode er
+        // webplanens, også når den er opsagt (hasWebPeriod). Et nyt
+        // butikskøb på rækken sætter det igen.
+        storeProductId:
+          webPeriod && !(snap.periodStart ?? row.storePeriodStart)
+            ? null
+            : snap.productId,
         // Kun en ophørt tilstand: en "billing_retry"/"paused" ville gøre en
         // web-ejet række butiksejet igen (isStoreManaged).
         storeStatus: ENDED_STATES.includes(snap.storeState)
           ? snap.storeState
           : undefined,
+        ...(movesPeriod
+          ? {
+              currentPeriodStart: snap.periodStart,
+              currentPeriodEnd: snap.periodEnd,
+            }
+          : {}),
       }
     : {
         ...storeColumns,
+        // Googles egne beskeder nævner ikke perioden: så er den ukendt.
+        storePeriodStart: snap.periodStart ?? null,
         storeProvider: snap.provider,
         // Ét købs-id ad gangen: skifter brugeren butik, slippes det gamle
         // id, så den gamle butiks notifikationer ikke længere rammer rækken.
@@ -192,7 +262,21 @@ export async function applyStoreSnapshot(
               notInArray(subscriptions.status, WEB_LIVE_STATUSES),
             )
           : undefined,
-        opts.force
+        // En webplan kan have overtaget rækken, siden den blev læst.
+        movesPeriod ? eq(subscriptions.status, "canceled") : undefined,
+        // Rækkefølgen skal stadig passe: en samtidig besked (fx fornyelsen
+        // eller refunderingen af perioden) kan være gemt, siden rækken blev
+        // læst.
+        period ? storePeriodBefore(period, ahead === 0) : undefined,
+        // Rækkens periode var butikkens egen. Er butikkens nu slut, og har
+        // rækken en løbende plan, har en webplan overtaget den.
+        period && !webPeriod
+          ? or(
+              eq(subscriptions.status, "canceled"),
+              notInArray(subscriptions.storeStatus, ENDED_STATES),
+            )
+          : undefined,
+        force
           ? undefined
           : or(
               isNull(subscriptions.storeLastEventAt),
@@ -233,7 +317,8 @@ export async function storeEventSeen(
 export async function recordStoreEvent(
   db: Db,
   values: {
-    provider: "apple" | "google";
+    /** `revenuecat`: en overførsel, der ikke nævner butikken. */
+    provider: "apple" | "google" | "revenuecat";
     eventId: string;
     notificationType: string | null;
     subscriptionId: string | null;

@@ -1687,6 +1687,9 @@ export const subscriptions = pgTable(
     // Tidsstempel for den seneste butikshændelse der er skrevet; ældre
     // (forsinkede) notifikationer må ikke overskrive en nyere tilstand.
     storeLastEventAt: timestamp("store_last_event_at"),
+    // Begyndelsen af butikkens seneste periode. En webplan overskriver
+    // current_period_start, men ikke denne; null = ukendt.
+    storePeriodStart: timestamp("store_period_start"),
 
     createdAt: timestamp("created_at").defaultNow().notNull(),
     updatedAt: timestamp("updated_at").defaultNow().notNull(),
@@ -1709,7 +1712,7 @@ export const storeBillingEvents = pgTable(
   "store_billing_events",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    provider: varchar("provider", { length: 20 }).notNull(), // 'apple' | 'google'
+    provider: varchar("provider", { length: 20 }).notNull(), // 'apple' | 'google' | 'revenuecat'
     eventId: varchar("event_id", { length: 255 }).notNull(),
     notificationType: varchar("notification_type", { length: 80 }),
     subscriptionId: uuid("subscription_id").references(() => subscriptions.id, {

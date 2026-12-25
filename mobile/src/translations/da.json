@@ -88,11 +88,11 @@
     "per_year": "{{price}} pr. år",
     "plans": {
       "privat": {
-        "body": "Ubegrænsede kunder, synkronisering på alle dine enheder, årsoversigt og eksport. Uden fakturering.",
+        "body": "Op til 10 aktive kunder, med fakturering og klippekort. For én bruger.",
         "title": "Privat"
       },
       "solo": {
-        "body": "Alt i Privat plus fakturering og klippekort. Til dig, der arbejder selvstændigt.",
+        "body": "Ubegrænset antal aktive kunder, med fakturering og klippekort. For én bruger.",
         "title": "Selvstændig"
       }
     },
@@ -1214,7 +1214,7 @@
     "features": {
       "clients": {
         "body": "Gratis-versionen har plads til 3.",
-        "title": "Ubegrænsede kunder"
+        "title": "Op til 10 aktive kunder"
       },
       "export": {
         "body": "Hent din tid som CSV til regneark. Gratis i beta lige nu.",
@@ -1229,7 +1229,7 @@
         "title": "Backup og synkronisering"
       }
     },
-    "intro": "Gratis-versionen har alt det basale. Privat er til dig, der vil lidt mere — uden team og uden fakturering.",
+    "intro": "Gratis-versionen har alt det basale. Privat er til dig, der arbejder alene og har brug for plads til flere kunder.",
     "not_now": "Ikke nu",
     "price_note": "Privat er et abonnement med månedlig eller årlig betaling, og du ser prisen, før du køber. Årsoversigt og eksport er gratis i beta lige nu.",
     "see_plans": "Se abonnementer",

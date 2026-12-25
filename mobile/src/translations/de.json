@@ -88,12 +88,12 @@
     "per_year": "{{price}} pro Jahr",
     "plans": {
       "privat": {
-        "body": "Unbegrenzt viele Kunden, Synchronisierung auf allen Geräten, Jahresübersicht und Export. Ohne Rechnungsstellung.",
+        "body": "Bis zu 10 aktive Kunden, mit Rechnungen und Stundenpaketen. Für einen Nutzer.",
         "title": "Privat"
       },
       "solo": {
-        "body": "Alles aus Privat plus Rechnungen und Stundenpakete. Für alle, die selbstständig arbeiten.",
-        "title": "Selbstständig"
+        "body": "Unbegrenzt viele aktive Kunden, mit Rechnungen und Stundenpaketen. Für einen Nutzer.",
+        "title": "Solo"
       }
     },
     "privacy": "Datenschutzerklärung",
@@ -1214,7 +1214,7 @@
     "features": {
       "clients": {
         "body": "Die kostenlose Version bietet Platz für 3.",
-        "title": "Unbegrenzt viele Kunden"
+        "title": "Bis zu 10 aktive Kunden"
       },
       "export": {
         "body": "Exportiere deine Zeit als CSV für Tabellenkalkulationen. Derzeit in der Beta kostenlos.",
@@ -1229,7 +1229,7 @@
         "title": "Backup und Synchronisierung"
       }
     },
-    "intro": "Die kostenlose Version bietet alles Grundlegende. Privat ist für alle, die etwas mehr wollen, ohne Team und ohne Rechnungsstellung.",
+    "intro": "Die kostenlose Version bietet alles Grundlegende. Privat ist für alle, die allein arbeiten und Platz für mehr Kunden brauchen.",
     "not_now": "Nicht jetzt",
     "price_note": "Privat ist ein Abonnement mit monatlicher oder jährlicher Zahlung, und du siehst den Preis, bevor du kaufst. Jahresübersicht und Export sind derzeit in der Beta kostenlos.",
     "see_plans": "Abonnements ansehen",

@@ -8260,7 +8260,7 @@ dependencies = [
 
 [[package]]
 name = "tt-app"
-version = "0.2.34"
+version = "0.2.35"
 dependencies = [
  "apple-native-keyring-store",
  "async-channel",

@@ -1152,6 +1152,37 @@ describe.skipIf(!TEST_DATABASE_URL)(
         });
       });
 
+      it("verifyApple: fornyelsen giver adgang, når den gamle periodes refundering er signeret senere", async () => {
+        const orgId = await trialUser("o2b");
+        const verify = (tx: object) =>
+          verifyApplePurchase(db, {
+            userId: "o2b",
+            orgId,
+            signedTransaction: JSON.stringify(tx),
+            verifier: fakeApple,
+            now: NOW,
+          });
+        const old = appleTx("o2b", { purchaseDate: NOW.getTime() - 31 * DAY });
+        await verify(old);
+        await handleAppleNotification(
+          db,
+          appleNotification({
+            uuid: "o2b-1",
+            type: "REFUND",
+            signedDate: nowPlus(1),
+            tx: { ...old, revocationDate: nowPlus(1) },
+          }),
+          fakeApple,
+          NOW,
+        );
+        expect((await row("o2b"))?.status).toBe("canceled");
+        // Signeret et minut før NOW, altså før refunderingen.
+        expect(await verify(appleTx("o2b"))).toMatchObject({
+          source: "apple",
+          status: "active",
+        });
+      });
+
       it("verifyApple nedgraderer aldrig et kendt køb (grace period bevares)", async () => {
         const orgId = await trialUser("o3");
         await verifyApplePurchase(db, {

@@ -10,6 +10,18 @@ use chrono::{Days, Local, NaiveDate, NaiveTime, Timelike};
 use super::*;
 use crate::ur::{Clock, SystemClock};
 
+/// En post, som datalaget gemmer den på en fakturalinje: timer med to decimaler
+/// (10 min = 0,17 t) × timeprisen. De samme timer som i `uninvoiced_lines`.
+fn stored_line(minutes: u32, rate: i64) -> StoredLine {
+    let hundredths = tt_core::radar::minutes_to_hundredths(minutes);
+    StoredLine {
+        hundredths,
+        rate,
+        hours: rust_decimal::Decimal::new(i64::from(hundredths), 2),
+        amount: tt_core::radar::amount_ore(hundredths, rate),
+    }
+}
+
 pub struct MockBackend {
     state: Mutex<State>,
     today: NaiveDate,
@@ -852,7 +864,7 @@ impl State {
                 due: ago(1),
                 lines: vec![InvoiceLine {
                     description: "Intranet, september".into(),
-                    minutes: 32 * 60 + 30,
+                    hundredths: 32_50,
                     rate: 120_000,
                     entry_ids: vec![],
                     stored: None,
@@ -875,14 +887,14 @@ impl State {
                 lines: vec![
                     InvoiceLine {
                         description: "Redesign, fase 1".into(),
-                        minutes: 18 * 60,
+                        hundredths: 18_00,
                         rate: 90_000,
                         entry_ids: vec![],
                         stored: None,
                     },
                     InvoiceLine {
                         description: "Nyhedsbrev, opsætning".into(),
-                        minutes: 4 * 60 + 15,
+                        hundredths: 4_25,
                         rate: 90_000,
                         entry_ids: vec![],
                         stored: None,
@@ -905,7 +917,7 @@ impl State {
                 due: today + Days::new(9),
                 lines: vec![InvoiceLine {
                     description: "Tilbudsberegner".into(),
-                    minutes: 12 * 60,
+                    hundredths: 12_00,
                     rate: DEFAULT_RATE,
                     entry_ids: vec![],
                     stored: None,
@@ -1569,20 +1581,26 @@ impl Backend for MockBackend {
                     .map(|p| p.name.clone())
                     .unwrap_or_else(|| "Diverse".into());
                 let rate = s.rate_for(&e.customer_id, e.project_id.as_deref());
+                let stored = stored_line(e.minutes, rate);
                 match lines
                     .iter_mut()
                     .find(|l| l.description == pname && l.rate == rate)
                 {
                     Some(l) => {
-                        l.minutes += e.minutes;
+                        l.hundredths += stored.hundredths;
                         l.entry_ids.push(e.id.clone());
+                        if let Some(sum) = &mut l.stored {
+                            sum.hundredths += stored.hundredths;
+                            sum.hours += stored.hours;
+                            sum.amount += stored.amount;
+                        }
                     }
                     None => lines.push(InvoiceLine {
                         description: pname,
-                        minutes: e.minutes,
+                        hundredths: stored.hundredths,
                         rate,
                         entry_ids: vec![e.id.clone()],
-                        stored: None,
+                        stored: Some(stored),
                     }),
                 }
             }
@@ -2844,6 +2862,54 @@ mod tests {
         m.mark_invoice_paid(&inv.id, m.today()).unwrap();
     }
 
+    /// Kortet på Hjem og kladden regner med de samme timer (10 min = 0,17 t),
+    /// både samlet pr. projekt og med én linje pr. post (issue #122).
+    #[test]
+    fn radaren_viser_kladdens_beloeb_i_demoen() {
+        let m = mock();
+        let c = m
+            .create_customer(CustomerInput {
+                name: "Radarkunden".into(),
+                hourly_rate: Some(90_000),
+                ..Default::default()
+            })
+            .unwrap();
+        let entries: Vec<Entry> = ["Opkald", "Mail"]
+            .map(|text| {
+                m.create_entry(EntryInput {
+                    customer_id: c.id.clone(),
+                    project_id: None,
+                    task_id: None,
+                    description: text.into(),
+                    date: day(),
+                    start: None,
+                    end: None,
+                    minutes: 10,
+                    billable: true,
+                })
+                .unwrap()
+            })
+            .into();
+        let radar = crate::screens::hjem::radar::load(&m, std::slice::from_ref(&c)).unwrap();
+        assert_eq!(radar.amount_ore, 2 * 15_300);
+
+        let ids: Vec<Id> = entries.iter().map(|e| e.id.clone()).collect();
+        let draft = m.create_invoice_draft(&c.id, &ids).unwrap();
+        assert_eq!((draft.lines.len(), draft.lines[0].hundredths), (1, 34));
+        assert_eq!(draft.subtotal(), radar.amount_ore);
+
+        let lines =
+            crate::screens::fakturaer::per_entry_lines(&draft.lines, &entries, &Default::default());
+        let split = m.update_invoice_lines(&draft.id, lines).unwrap();
+        assert_eq!((split.lines.len(), split.subtotal()), (2, radar.amount_ore));
+
+        // Rettes tiden, regnes beløbet forfra.
+        let mut lines = split.lines;
+        lines[0].hundredths = 50;
+        let edited = m.update_invoice_lines(&draft.id, lines).unwrap();
+        assert_eq!(edited.lines[0].amount(), 45_000);
+    }
+
     /// Samme port som det rigtige datalag: uden en bekræftet modtager sendes
     /// intet, og kladden bliver en kladde.
     #[test]
@@ -2881,7 +2947,7 @@ mod tests {
     fn fakturalinje_og_moms_afrundes() {
         let l = InvoiceLine {
             description: "x".into(),
-            minutes: 90,
+            hundredths: 150,
             rate: 85_000,
             entry_ids: vec![],
             stored: None,

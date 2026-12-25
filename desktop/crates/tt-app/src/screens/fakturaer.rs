@@ -12,6 +12,8 @@ use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::component::{Disableable as _, Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
+use tt_core::faktura::{kroner_to_ore, round_money};
+use tt_core::radar::minutes_to_hundredths;
 
 use crate::app::AppCtx;
 use crate::backend::{
@@ -104,7 +106,7 @@ pub fn per_entry_lines(
                 e.date,
                 InvoiceLine {
                     description: format!("{}, {what}", format::date_short(e.date)),
-                    minutes: if single { line.minutes } else { e.minutes },
+                    hundredths: if single { line.hundredths } else { minutes_to_hundredths(e.minutes) },
                     rate: line.rate,
                     entry_ids: vec![e.id.clone()],
                     stored: line.stored.clone().filter(|_| single),
@@ -125,23 +127,23 @@ pub fn in_period(entries: &[Entry], from: NaiveDate, to: NaiveDate) -> Vec<Entry
         .collect()
 }
 
-/// Antal timer på en fakturalinje: "1,5", "1:30", "90m", "32,5". Højst 9.999 t.
+/// Antal timer på en fakturalinje i hundrededele: "1,5", "1:30", "90m",
+/// "32,5". Rundes til to decimaler som i web. Højst 9.999 t.
 pub fn parse_quantity(s: &str) -> Result<u32, &'static str> {
     let s = s.trim().trim_end_matches('t').trim();
     if s.is_empty() {
         return Err(t("fakturaer.qty.empty"));
     }
-    let mins = if let Some(m) = s.strip_suffix('m') {
-        m.trim()
-            .parse::<u32>()
-            .map_err(|_| t("fakturaer.qty.invalid"))?
+    let hundredths = if let Some(m) = s.strip_suffix('m') {
+        let m = m.trim().parse().map_err(|_| t("fakturaer.qty.invalid"))?;
+        minutes_to_hundredths(m)
     } else if let Some((h, m)) = s.split_once(':') {
         let h: u32 = h.trim().parse().map_err(|_| t("fakturaer.qty.invalid"))?;
         let m: u32 = m.trim().parse().map_err(|_| t("fakturaer.qty.invalid"))?;
         if m >= 60 {
             return Err(t("fakturaer.qty.minutes"));
         }
-        h * 60 + m
+        minutes_to_hundredths(h.saturating_mul(60).saturating_add(m))
     } else {
         let v: f64 = s
             .replace(',', ".")
@@ -150,15 +152,15 @@ pub fn parse_quantity(s: &str) -> Result<u32, &'static str> {
         if !v.is_finite() || v < 0.0 {
             return Err(t("fakturaer.qty.invalid"));
         }
-        (v * 60.0).round() as u32
+        u32::try_from(kroner_to_ore(round_money(v))).unwrap_or(u32::MAX)
     };
-    if mins == 0 {
+    if hundredths == 0 {
         return Err(t("fakturaer.qty.zero"));
     }
-    if mins > 9_999 * 60 {
+    if hundredths > 9_999 * 100 {
         return Err(t("fakturaer.qty.max"));
     }
-    Ok(mins)
+    Ok(hundredths)
 }
 
 /// Kroner → øre: "850", "850,50", "1.234,50", "1234.5", "850 kr.".
@@ -218,9 +220,9 @@ pub fn kroner_input(oere: i64) -> String {
     }
 }
 
-/// Timer til et redigerbart felt: 90 → "1,5".
-pub fn hours_input(minutes: u32) -> String {
-    format::hours_number(minutes as i64)
+/// Hundrededele af en time til et redigerbart felt: 150 → "1,5".
+pub fn hours_input(hundredths: u32) -> String {
+    format::hundredths_number(hundredths.into())
 }
 
 /// Er kladdens linjer rettet i editoren (tekst, tid, sats eller antal
@@ -228,7 +230,7 @@ pub fn hours_input(minutes: u32) -> String {
 pub fn lines_unsaved(edited: &[InvoiceLine], saved: &[InvoiceLine]) -> bool {
     edited.len() != saved.len()
         || edited.iter().zip(saved).any(|(a, b)| {
-            a.description.trim() != b.description.trim() || a.minutes != b.minutes || a.rate != b.rate
+            a.description.trim() != b.description.trim() || a.hundredths != b.hundredths || a.rate != b.rate
         })
 }
 
@@ -902,7 +904,7 @@ impl FakturaerScreen {
                 cx,
             ),
             hours: mk(
-                hours_input(l.minutes),
+                hours_input(l.hundredths),
                 t("fakturaer.line.placeholder_hours"),
                 window,
                 cx,
@@ -942,7 +944,7 @@ impl FakturaerScreen {
                         &[("n", &(i + 1).to_string())],
                     ));
                 }
-                let minutes = parse_quantity(&r.hours.read(cx).value()).map_err(|e| {
+                let hundredths = parse_quantity(&r.hours.read(cx).value()).map_err(|e| {
                     tf(
                         "fakturaer.line.err",
                         &[("n", &(i + 1).to_string()), ("error", e)],
@@ -956,7 +958,7 @@ impl FakturaerScreen {
                 })?;
                 Ok(InvoiceLine {
                     description: desc,
-                    minutes,
+                    hundredths,
                     rate,
                     entry_ids: r.entry_ids.clone(),
                     stored: r.stored.clone(),
@@ -969,7 +971,7 @@ impl FakturaerScreen {
         if let Some(mut ed) = self.editor.take() {
             let l = InvoiceLine {
                 description: String::new(),
-                minutes: 60,
+                hundredths: 100,
                 rate: ed
                     .rows
                     .last()
@@ -1771,10 +1773,10 @@ impl FakturaerScreen {
                             let amount = parse_quantity(&r.hours.read(cx).value())
                                 .ok()
                                 .zip(parse_kroner(&r.rate.read(cx).value()).ok())
-                                .map(|(m, rate)| {
+                                .map(|(hundredths, rate)| {
                                     InvoiceLine {
                                         description: String::new(),
-                                        minutes: m,
+                                        hundredths,
                                         rate,
                                         entry_ids: vec![],
                                         stored: r.stored.clone(),
@@ -1849,14 +1851,14 @@ impl FakturaerScreen {
                         "fakturaer.line.label",
                         &[
                             ("description", &l.description),
-                            ("hours", &format::hours(l.minutes)),
+                            ("hours", &format::hundredths(l.hundredths)),
                             ("rate", &export::kroner(l.rate)),
                             ("amount", &export::kroner(l.amount())),
                         ],
                     );
                     ui::list_row(b, ("faktura-linje", i), label)
                         .child(div().flex_1().child(l.description.clone()))
-                        .child(div().w(px(90.)).child(format::hours(l.minutes)))
+                        .child(div().w(px(90.)).child(format::hundredths(l.hundredths)))
                         .child(div().w(px(130.)).text_color(b.grey).child(tf(
                             "fakturaer.line.rate_per_hour",
                             &[("rate", &export::kroner(l.rate))],
@@ -2250,7 +2252,7 @@ impl FakturaerScreen {
                             .child(row(
                                 "send-timer",
                                 "fakturaer.send.hours",
-                                format::hours(p.minutes),
+                                format::hundredths(p.hundredths),
                             ))
                             .child(row(
                                 "send-beloeb",
@@ -2519,24 +2521,27 @@ mod tests {
 
     #[test]
     fn antal_timer() {
-        assert_eq!(parse_quantity("1,5"), Ok(90));
-        assert_eq!(parse_quantity("32,5 t"), Ok(1950), "over 24 t er tilladt");
-        assert_eq!(parse_quantity("1:30"), Ok(90));
-        assert_eq!(parse_quantity("45m"), Ok(45));
+        assert_eq!(parse_quantity("1,5"), Ok(150));
+        assert_eq!(parse_quantity("32,5 t"), Ok(3250), "over 24 t er tilladt");
+        assert_eq!(parse_quantity("1:30"), Ok(150));
+        assert_eq!(parse_quantity("45m"), Ok(75));
         assert!(parse_quantity("").is_err());
         assert!(parse_quantity("0").is_err());
         assert!(parse_quantity("abc").is_err());
         assert!(parse_quantity("10000").is_err());
-        assert_eq!(hours_input(90), "1,5");
+        assert_eq!(hours_input(150), "1,5");
     }
 
     /// En linje, der åbnes i editoren og gemmes uden rettelser, skal have
-    /// samme minutter bagefter, ellers mister den web's gemte beløb.
+    /// samme antal bagefter, ellers mister den det gemte beløb.
     #[test]
-    fn uaendret_tid_i_editoren_giver_samme_minutter() {
-        for m in 1..=24 * 60 {
-            assert_eq!(parse_quantity(&hours_input(m)), Ok(m), "{m} min");
+    fn uaendret_tid_i_editoren_giver_samme_antal() {
+        for h in 1..=24 * 100 {
+            assert_eq!(parse_quantity(&hours_input(h)), Ok(h), "{h} hundrededele");
         }
+        assert_eq!(parse_quantity("1,01"), Ok(101), "før: 61 min = 1,02 t");
+        assert_eq!(parse_quantity("0:50"), Ok(83));
+        assert_eq!(parse_quantity("1,005"), Ok(101), "som web's roundMoney");
     }
 
     #[test]
@@ -2605,14 +2610,14 @@ mod tests {
         let draft = vec![
             InvoiceLine {
                 description: "Webshop".into(),
-                minutes: 150,
+                hundredths: 250,
                 rate: 75_000,
                 entry_ids: vec!["e1".into(), "e2".into()],
                 stored: None,
             },
             InvoiceLine {
                 description: "Diverse".into(),
-                minutes: 30,
+                hundredths: 50,
                 rate: 85_000,
                 entry_ids: vec!["e3".into()],
                 stored: None,
@@ -2631,8 +2636,8 @@ mod tests {
         );
         assert_eq!(lines[1].rate, 85_000, "prisen følger projektlinjen");
         assert_eq!(lines[2].rate, 75_000);
-        let sum: u32 = lines.iter().map(|l| l.minutes).sum();
-        assert_eq!(sum, 180, "ingen tid tabt");
+        let sum: u32 = lines.iter().map(|l| l.hundredths).sum();
+        assert_eq!(sum, 300, "ingen tid tabt");
         assert_eq!(in_period(&entries, d(21), d(22)).len(), 2);
     }
 
@@ -2640,16 +2645,16 @@ mod tests {
     #[test]
     fn en_linje_pr_post_beholder_den_afrundede_tid() {
         let entries = [entry("e1", 22, None, "Møde", 66)];
-        let stored = StoredLine { minutes: 75, rate: 80_000, hours: "1.25".parse().unwrap(), amount: 100_000 };
+        let stored = StoredLine { hundredths: 125, rate: 80_000, hours: "1.25".parse().unwrap(), amount: 100_000 };
         let draft = [InvoiceLine {
             description: "Møde".into(),
-            minutes: 75,
+            hundredths: 125,
             rate: 80_000,
             entry_ids: vec!["e1".into()],
             stored: Some(stored.clone()),
         }];
         let lines = per_entry_lines(&draft, &entries, &HashMap::new());
-        assert_eq!((lines[0].minutes, lines[0].amount()), (75, 100_000));
+        assert_eq!((lines[0].hundredths, lines[0].amount()), (125, 100_000));
         assert_eq!(lines[0].stored, Some(stored));
     }
 
@@ -2749,9 +2754,9 @@ mod tests {
     #[test]
     fn rettede_linjer_er_ikke_gemt() {
         use super::lines_unsaved;
-        let line = |d: &str, minutes: u32, rate: i64| InvoiceLine {
+        let line = |d: &str, hundredths: u32, rate: i64| InvoiceLine {
             description: d.into(),
-            minutes,
+            hundredths,
             rate,
             entry_ids: vec![],
             stored: None,
@@ -3269,6 +3274,29 @@ mod probe_tests {
         p.settle(cx);
         p.click(cx, "post-aabn-faktura");
         p.assert_label(cx, "Kladde til");
+    }
+
+    /// Beløbet i editoren er det, der gemmes: 0:50 à 850,53 kr. er 0,83 t.
+    #[gpui_kit::test]
+    fn rettet_tid_viser_det_beloeb_der_gemmes(cx: &mut TestAppContext) {
+        let p = open(cx, testing::mock(), Screen::Fakturaer);
+        p.click(cx, "faktura-ny");
+        p.click(cx, "ny-kladde-opret");
+        let screen = p.screen::<FakturaerScreen>(cx, Screen::Fakturaer);
+        cx.update_window(p.handle, |_, window, cx| {
+            screen.update(cx, |s, cx| {
+                let row = &s.editor.as_ref().expect("editor").rows[0];
+                row.hours.update(cx, |i, cx| i.set_value("0:50", window, cx));
+                row.rate.update(cx, |i, cx| i.set_value("850,53", window, cx));
+            })
+        })
+        .unwrap();
+        p.settle(cx);
+        p.assert_label(cx, "705,94 kr.");
+        p.click(cx, "faktura-gem");
+        p.assert_label(cx, "705,94 kr.");
+        let saved = p.mock.invoices().unwrap();
+        assert!(saved.iter().flat_map(|i| &i.lines).any(|l| (l.hundredths, l.amount()) == (83, 70_594)));
     }
 
     #[gpui_kit::test]

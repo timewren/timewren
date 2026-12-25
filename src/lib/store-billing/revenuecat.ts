@@ -28,6 +28,15 @@ export const revenueEvent = z.object({
   expiration_reason: z.string().nullish(),
 });
 
+/** Nævner hverken konto, produkt eller købs-id, og ikke altid butikken. */
+export const revenueTransfer = z.object({
+  id: revenueEvent.shape.id,
+  type: z.literal("TRANSFER"),
+  store: z.string().nullish(),
+  environment: z.string().nullish(),
+  transferred_from: z.array(z.string()).nullish(),
+});
+
 type EventData = Omit<
   z.infer<typeof revenueEvent>,
   "app_id" | "id" | "app_user_id"

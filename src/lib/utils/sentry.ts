@@ -12,6 +12,8 @@ export function captureRouteError(
     type?: "webhook" | "cron" | "api";
     userId?: string;
     extra?: Record<string, unknown>;
+    /** Groups by this instead of the stack trace. Never an id or user text. */
+    fingerprint?: string[];
   },
 ) {
   Sentry.captureException(redactError(error), {
@@ -21,6 +23,7 @@ export function captureRouteError(
     },
     user: context.userId ? { id: context.userId } : undefined,
     extra: redactValue(context.extra),
+    ...(context.fingerprint && { fingerprint: context.fingerprint }),
   });
 }
 

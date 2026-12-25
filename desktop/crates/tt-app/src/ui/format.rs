@@ -12,10 +12,18 @@ pub fn hours(minutes: u32) -> String {
 
 /// Som `hours`, men uden enhed og med fortegn: -90 → "-1,5".
 pub fn hours_number(minutes: i64) -> String {
-    let neg = minutes < 0;
-    let m = minutes.unsigned_abs();
     // Hundrededele af en time, afrundet.
-    let hundredths = (m * 100 + 30) / 60;
+    let s = hundredths_number((minutes.unsigned_abs() * 100 + 30) / 60);
+    if minutes < 0 { format!("-{s}") } else { s }
+}
+
+/// Som `hours`, men fra hundrededele af en time: 83 → "0,83 t".
+pub fn hundredths(hundredths: u32) -> String {
+    format!("{} {}", hundredths_number(hundredths.into()), t("ui.unit.hour"))
+}
+
+/// Hundrededele af en time som timer: 83 → "0,83", 150 → "1,5".
+pub fn hundredths_number(hundredths: u64) -> String {
     let (whole, frac) = (hundredths / 100, hundredths % 100);
     let mut s = whole.to_string();
     if frac != 0 {
@@ -23,7 +31,7 @@ pub fn hours_number(minutes: i64) -> String {
         s.push(',');
         s.push_str(f.trim_end_matches('0'));
     }
-    if neg { format!("-{s}") } else { s }
+    s
 }
 
 /// Sekunder som "t:mm" (menulinjen): 3900 → "1:05".

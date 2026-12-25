@@ -10,6 +10,8 @@ Groups: `Breaking` (needs a `Migration` group in the same release), `Added`, `Ch
 
 ## [Unreleased]
 
+## [0.43.3] - 2026-12-25
+
 ### Changed
 
 - Enterprise → Settings → Login & domains: requiring Microsoft sign-in for your verified domains now needs a saved Entra tenant ID, and the page says where to find it. The tenant ID can be changed but not removed while the requirement is on. Organisations that already have the requirement without a tenant ID keep their sign-in as it is and see a message about filling it in.

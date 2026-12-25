@@ -419,7 +419,7 @@ describe.skipIf(!enabled)("a booked export is sent in TimeTrack", () => {
       },
     );
 
-    it("a draft exported before the change stays a draft and is not looked up", async () => {
+    it("a draft exported before the change stays a draft", async () => {
       const seeded = await seedDraft({ invoiceNumber: "2026-A" });
       await exportTo(provider, seeded, false);
       await forgetMark(seeded.invoice.id);
@@ -427,7 +427,10 @@ describe.skipIf(!enabled)("a booked export is sent in TimeTrack", () => {
       fakes.requests = [];
 
       await syncs["sync now"](seeded);
-      expect(fakes.requests).toEqual([]);
+      // Dinero is asked whether the draft is deleted, the others not at all.
+      expect(fakes.requests.map((r) => r.method)).toEqual(
+        provider === "dinero" ? ["GET"] : [],
+      );
       await syncs["status check"](seeded, provider);
       await syncs.cron();
       const row = await read(seeded.invoice.id);

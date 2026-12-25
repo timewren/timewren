@@ -107,6 +107,8 @@ export interface DineroInvoice {
   /** Credit notes only: the guid of the invoice it credits. */
   creditNoteFor?: string;
   status?: "Draft" | "Booked";
+  /** Read only: when the draft was deleted. Dinero still answers it. */
+  deletedAt?: string | null;
   /** Read only: Draft, Booked, Paid, Overpaid (OverPaid in the docs) or Overdue. */
   paymentStatus?: string;
   totalExclVat?: number;
@@ -148,6 +150,21 @@ export const readDineroInvoice = (invoice: DineroInvoice): ReadInvoice => ({
   productLines: countProductLines(invoice),
   dueDate: dineroDueDate(invoice),
 });
+
+const isPaidStatus = ({ paymentStatus }: DineroInvoice): boolean =>
+  // The API answers "Overpaid"; its documentation says "OverPaid".
+  ["paid", "overpaid"].includes(paymentStatus?.toLowerCase() ?? "");
+
+/**
+ * Whether the user has deleted the draft in Dinero, which answers it as before,
+ * only with a date in `DeletedAt`. Never true for anything but an unpaid draft,
+ * or without a real date (.NET's empty one is year 1).
+ */
+export const isDeletedDineroDraft = (invoice: DineroInvoice): boolean =>
+  invoice.status === "Draft" &&
+  !isPaidStatus(invoice) &&
+  typeof invoice.deletedAt === "string" &&
+  Date.parse(invoice.deletedAt) > 0;
 
 /** A sales account with the VAT its lines get. */
 export interface DineroAccountVat {
@@ -323,9 +340,17 @@ export class DineroIntegration extends BaseIntegration {
   }
 
   protected knownErrorText({ codes, texts }: ProviderError) {
-    return codes.includes("101") ||
-      texts.some((text) => /invalid vat ?number/i.test(text))
-      ? syncT("integrations.dinero.vatNumberRefused")
+    const says = (code: string, text: RegExp) =>
+      codes.includes(code) || texts.some((t) => text.test(t));
+    if (says("101", /invalid vat ?number/i)) {
+      return syncT("integrations.dinero.vatNumberRefused");
+    }
+    // An unknown invoice or credit note, or perhaps one in another company.
+    if (says("63", /invalid invoiceguid/i)) {
+      return syncT("integrations.dinero.voucherNotFound");
+    }
+    return says("40", /^not found\.?$/i)
+      ? syncT("integrations.dinero.notFound")
       : undefined;
   }
 
@@ -456,7 +481,7 @@ export class DineroIntegration extends BaseIntegration {
 
   /**
    * Find a draft from an earlier attempt, by the reference we sent with it.
-   * The timestamp is needed to book it.
+   * The timestamp is needed to book it. One the user has deleted is no draft.
    */
   async findDraftByReference(
     reference: string,
@@ -478,16 +503,19 @@ export class DineroIntegration extends BaseIntegration {
         >[];
       },
     );
-    const match = rows
-      .map(lowerFirstKeys)
-      .find(
-        (row) =>
-          row.externalReference === reference &&
-          row.contactGuid === contactGuid &&
-          row.status === "Draft",
-      );
-    if (typeof match?.guid !== "string") return null;
-    return this.getVoucher(match.guid, kind);
+    for (const row of rows.map(lowerFirstKeys)) {
+      if (
+        row.externalReference !== reference ||
+        row.contactGuid !== contactGuid ||
+        row.status !== "Draft" ||
+        typeof row.guid !== "string"
+      ) {
+        continue;
+      }
+      const draft = await this.getVoucher(row.guid, kind);
+      if (!isDeletedDineroDraft(draft)) return draft;
+    }
+    return null;
   }
 
   private voucherUrl(kind: DineroVoucherKind): string {
@@ -825,6 +853,7 @@ export class DineroIntegration extends BaseIntegration {
       status: string;
       isPaid: boolean;
       isBooked: boolean;
+      isDeletedDraft: boolean;
     } & ReadInvoice
   > {
     const invoice = await this.getVoucher(invoiceGuid, kind);
@@ -842,11 +871,10 @@ export class DineroIntegration extends BaseIntegration {
       isBooked: ["booked", "paid", "overpaid", "overdue"].includes(
         invoice.status?.toLowerCase() ?? "",
       ),
+      isDeletedDraft: isDeletedDineroDraft(invoice),
       ...readDineroInvoice(invoice),
       isPaid:
-        invoice.paymentStatus === "Paid" ||
-        // The API answers "Overpaid"; its documentation says "OverPaid".
-        invoice.paymentStatus?.toLowerCase() === "overpaid" ||
+        isPaidStatus(invoice) ||
         (rounding !== 0 &&
           isPaidButRounding(
             rounding,
@@ -871,7 +899,7 @@ export class DineroIntegration extends BaseIntegration {
         },
       );
     } catch (error) {
-      // The invoice exists; a 404 here must not release its link.
+      // The invoice exists, so a 404 here says nothing about it.
       if (error instanceof IntegrationError && error.statusCode === 404) {
         return undefined;
       }

@@ -1,6 +1,6 @@
 /**
  * Billy, Dinero and e-conomic as their documentation describes them and as
- * they answered in the test companies on 23 December 2026
+ * they answered in the test companies on 23 and 24 December 2026
  * (docs/integrations/accounting-vat.md): each keeps its invoices, adds VAT
  * from its own settings, and answers a read with the amounts it calculated.
  * `requests` records every call. Never contacts the network.
@@ -27,6 +27,9 @@ const json = (body: unknown, status = 200) =>
 const notFound = () => json({ message: "Not found" }, 404);
 /** Code 40 is documented by Dinero; without it a 404 is read as an outage. */
 const dineroNotFound = () => json({ code: 40, message: "Not found" }, 404);
+/** An unknown invoice or credit note is not a 404 in Dinero, as a contact is. */
+const dineroNoVoucher = () =>
+  json({ code: 63, message: "Invalid InvoiceGuid, no results found." }, 400);
 const round = (n: number) =>
   Math.sign(n) * (Math.round(Math.abs(n) * 100) / 100);
 const upperKeys = (row: Row): Row =>
@@ -118,7 +121,16 @@ export class AccountingFakes {
   dinero = {
     contacts: [] as Row[],
     invoices: [] as Row[],
+    /**
+     * Deleted drafts can still be read, with `DeletedAt`. Whether the list has
+     * them is not known, so it does here: the export must cope with both.
+     */
+    deletedInvoices: [] as Row[],
     creditNotes: [] as Row[],
+    /** Answered like a deleted invoice draft; not in the list here. */
+    deletedCreditNotes: [] as Row[],
+    /** The companies the login reaches. */
+    organizations: [123],
     vatTypes: [
       { VatCode: "U25", Name: "Dansk salgsmoms", VatRate: 0.25 },
       { VatCode: "UEUY", Name: "Ydelsessalg EU", VatRate: 0 },
@@ -353,9 +365,30 @@ export class AccountingFakes {
 
   // Dinero ------------------------------------------------------------------
 
+  /** The user deletes every invoice in Dinero, where only a draft can be. */
+  deleteDineroInvoices() {
+    for (const invoice of this.dinero.invoices.splice(0)) {
+      this.dinero.deletedInvoices.push({
+        ...invoice,
+        Status: "Draft",
+        PaymentStatus: "Draft",
+        DeletedAt: "2026-12-24T10:00:00Z",
+      });
+    }
+  }
+
   private answerDinero(r: FakeRequest, url: URL): Response {
+    if (r.path === "/organizations") {
+      return json(this.dinero.organizations.map((Id) => ({ Id })));
+    }
     const path = r.path.replace(/^\/[^/]+/, "");
-    const { contacts, accounts, vatTypes } = this.dinero;
+    const {
+      contacts,
+      accounts,
+      vatTypes,
+      deletedInvoices,
+      deletedCreditNotes,
+    } = this.dinero;
     if (path === "/vatTypes") return json(vatTypes);
     if (path === "/accounts/entry") {
       return json(this.dineroFields(url, accounts, "AccountNumber,Name"));
@@ -386,7 +419,12 @@ export class AccountingFakes {
       .replace(isNote ? "/sales/creditnotes" : "/invoices", "")
       .split("/")
       .slice(1);
-    if (!guid && r.method === "GET") return this.dineroList(url, rows);
+    if (!guid && r.method === "GET") {
+      return this.dineroList(
+        url,
+        isNote ? rows : [...deletedInvoices, ...rows],
+      );
+    }
     if (!guid) {
       const lines = (r.body.productLines as Row[]).map((line) => {
         const account = accounts.find(
@@ -418,8 +456,12 @@ export class AccountingFakes {
       rows.push(row);
       return json({ Guid: row.Guid, TimeStamp: row.TimeStamp });
     }
+    const deleted = (isNote ? deletedCreditNotes : deletedInvoices).find(
+      (i) => i.Guid === guid,
+    );
+    if (deleted && r.method === "GET" && !action) return json(deleted);
     const index = rows.findIndex((i) => i.Guid === guid);
-    if (index < 0) return dineroNotFound();
+    if (index < 0) return dineroNoVoucher();
     if (action === "email") return json({ Recipients: [] });
     if (action === "payments") {
       if (rows[index].Status === "Draft") {
@@ -439,7 +481,9 @@ export class AccountingFakes {
       return json(rows[index]);
     }
     if (r.method === "DELETE") {
-      rows.splice(index, 1);
+      const [row] = rows.splice(index, 1);
+      const deletedRow = { ...row, DeletedAt: "2026-12-24T10:00:00Z" };
+      (isNote ? deletedCreditNotes : deletedInvoices).push(deletedRow);
       return json({});
     }
     return json(rows[index]);

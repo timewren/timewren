@@ -74,6 +74,7 @@ import { groupByClient, type ImportClient } from "@/lib/imports/client-groups";
 import {
   type ConnectionResult,
   IntegrationAuthError,
+  isRateLimited,
   responseFields,
 } from "@/lib/integrations/base";
 import {
@@ -99,6 +100,7 @@ import {
   DineroIntegration,
   type DineroInvoice,
   type DineroProductLine,
+  isDeletedDineroDraft,
   readDineroInvoice,
 } from "@/lib/integrations/dinero";
 import {
@@ -118,6 +120,10 @@ import {
 } from "@/lib/integrations/economic";
 import { disconnectEconomic } from "@/lib/integrations/economic-grant";
 import { buildInvoicePdfProps } from "@/lib/invoice-pdf";
+import {
+  deletedDraftKept,
+  releaseDeletedDineroDraft,
+} from "@/lib/invoices/dinero-deleted-draft";
 import { isDraftInvoiceNumber } from "@/lib/invoices/draft-number";
 import {
   findBookedEconomicInvoice,
@@ -1385,6 +1391,7 @@ async function readDineroOriginal(
     original.dineroInvoiceGuid,
     "invoice",
   );
+  if (isDeletedDineroDraft(invoice)) return "deleted";
   return {
     invoice,
     booked: invoice.status !== "Draft",
@@ -3004,13 +3011,27 @@ export const integrationsRouter = router({
 
       const { dineroInvoiceGuid } = invoice;
       if (dineroInvoiceGuid) {
-        throw await alreadyExported("dinero", invoice, async () => {
+        let isDeleted = false;
+        const refusal = await alreadyExported("dinero", invoice, async () => {
           const exported = await dinero.getVoucher(
             dineroInvoiceGuid,
             invoice.kind === "credit_note" ? "creditNote" : "invoice",
           );
+          isDeleted = isDeletedDineroDraft(exported);
           return exported.status === "Draft";
         });
+        if (!isDeleted) throw refusal;
+        if (
+          !(await releaseDeletedDineroDraft(
+            db,
+            dinero,
+            invoice,
+            invoice.client,
+          ))
+        ) {
+          throw badRequest(await deletedDraftKept(invoice));
+        }
+        invoice.dineroInvoiceGuid = null;
       }
 
       // Normalize Drizzle relation types
@@ -3271,8 +3292,8 @@ export const integrationsRouter = router({
               updatedAt: new Date(),
             })
             .where(eq(invoices.id, input.invoiceId));
-          // The account the draft lives in: the invoice sync only releases
-          // the link on a 404 from this same account.
+          // The account the draft lives in: the link to a deleted draft is
+          // only released when this same account is connected.
           await logSync(
             db,
             userId,
@@ -3441,6 +3462,7 @@ export const integrationsRouter = router({
             ? eq(invoices.organizationId, ctx.orgId)
             : eq(invoices.userId, userId),
         ),
+        with: { client: { columns: { dineroId: true, updatedAt: true } } },
       });
 
       if (!invoice) {
@@ -3459,6 +3481,19 @@ export const integrationsRouter = router({
         invoice.kind === "credit_note" ? "creditNote" : "invoice",
         invoice,
       );
+      if (status.isDeletedDraft) {
+        if (
+          !(await releaseDeletedDineroDraft(
+            ctx.db,
+            dinero,
+            invoice,
+            invoice.client,
+          ))
+        ) {
+          throw badRequest(await deletedDraftKept(invoice));
+        }
+        return { dineroStatus: "Deleted", isPaid: false };
+      }
 
       await applyProviderStatus(
         ctx.db,
@@ -5941,7 +5976,14 @@ export const integrationsRouter = router({
           ),
         ),
         with: {
-          client: { columns: { name: true, economicCustomerNumber: true } },
+          client: {
+            columns: {
+              name: true,
+              economicCustomerNumber: true,
+              dineroId: true,
+              updatedAt: true,
+            },
+          },
         },
       });
 
@@ -5956,7 +5998,21 @@ export const integrationsRouter = router({
             (inv.status !== "draft" || isFollowed(followed, provider, inv)),
         );
       const billyInvoices = outstandingFor("billy");
-      const dineroInvoices = outstandingFor("dinero");
+      // A draft exported before the mark existed (0.43.0) does not follow
+      // Dinero, but is asked about too, last, in case it is deleted there.
+      const unfollowedDineroDrafts = new Set(
+        candidates.filter(
+          (inv) =>
+            inv.kind === "invoice" &&
+            inv.status === "draft" &&
+            isExportedTo("dinero", inv) &&
+            !isFollowed(followed, "dinero", inv),
+        ),
+      );
+      const dineroInvoices = [
+        ...outstandingFor("dinero"),
+        ...unfollowedDineroDrafts,
+      ];
       const economicInvoices = outstandingFor("economic");
 
       let synced = 0;
@@ -5967,10 +6023,20 @@ export const integrationsRouter = router({
         error instanceof Error ? error.message : String(error);
       const syncError = async (
         provider: string,
-        { invoiceNumber, client }: (typeof candidates)[number],
+        { kind, invoiceNumber, client }: (typeof candidates)[number],
         error: unknown,
-      ) =>
-        `${provider}, ${await invoiceLabel({ invoiceNumber, clientName: client.name })}: ${errorText(error)}`;
+      ) => {
+        const label =
+          kind === "credit_note"
+            ? await tr("serverErrors", "integrations.creditNoteNumbered", {
+                number: invoiceNumber,
+              })
+            : await invoiceLabel({ invoiceNumber, clientName: client.name });
+        return `${provider}, ${label}: ${errorText(error)}`;
+      };
+      /** Every further call would be answered 429 too, so it is said once. */
+      const quotaUsed = (provider: string) =>
+        tr("serverErrors", "integrations.syncQuotaUsed", { provider });
 
       // Sync Billy invoices
       if (user.billyApiKey && billyInvoices.length > 0) {
@@ -6000,6 +6066,10 @@ export const integrationsRouter = router({
               );
               if (changed) updated++;
             } catch (error) {
+              if (isRateLimited(error)) {
+                errors.push(await quotaUsed("Billy"));
+                break;
+              }
               errors.push(await syncError("Billy", invoice, error));
             }
           }
@@ -6016,17 +6086,46 @@ export const integrationsRouter = router({
       ) {
         try {
           const dinero = await getDineroClient(ctx.db, userId);
+          let dineroAccount: Promise<string | undefined> | undefined;
+          const dineroAccountId = () => {
+            dineroAccount ??= dinero.getConnectedOrganizationId();
+            return dineroAccount;
+          };
 
           for (const invoice of dineroInvoices) {
             const dineroInvoiceGuid = invoice.dineroInvoiceGuid;
             if (!dineroInvoiceGuid) continue;
             try {
+              const isCreditNote = invoice.kind === "credit_note";
               const status = await dinero.getInvoiceStatus(
                 dineroInvoiceGuid,
-                "invoice",
+                isCreditNote ? "creditNote" : "invoice",
                 invoice,
               );
+              if (
+                unfollowedDineroDrafts.has(invoice) &&
+                !status.isDeletedDraft
+              ) {
+                continue;
+              }
               synced++;
+              if (status.isDeletedDraft) {
+                if (
+                  !(await releaseDeletedDineroDraft(
+                    ctx.db,
+                    dinero,
+                    invoice,
+                    invoice.client,
+                    dineroAccountId,
+                  ))
+                ) {
+                  throw new Error(await deletedDraftKept(invoice));
+                }
+                updated++;
+                continue;
+              }
+              // A credit note never follows Dinero's status.
+              if (isCreditNote) continue;
               const changed = await applyProviderStatus(
                 ctx.db,
                 { provider: "dinero", externalId: dineroInvoiceGuid },
@@ -6036,6 +6135,10 @@ export const integrationsRouter = router({
               );
               if (changed) updated++;
             } catch (error) {
+              if (isRateLimited(error)) {
+                errors.push(await quotaUsed("Dinero"));
+                break;
+              }
               errors.push(await syncError("Dinero", invoice, error));
             }
           }
@@ -6070,6 +6173,10 @@ export const integrationsRouter = router({
               synced++;
               if (result.updated) updated++;
             } catch (error) {
+              if (isRateLimited(error)) {
+                errors.push(await quotaUsed("e-conomic"));
+                break;
+              }
               errors.push(await syncError("e-conomic", invoice, error));
             }
           }

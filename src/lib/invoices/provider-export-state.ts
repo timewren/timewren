@@ -1,6 +1,7 @@
 import { and, desc, eq, getTableName, ne, or, sql } from "drizzle-orm";
 import type { db } from "@/lib/db";
 import { integrationSyncLogs, invoices, members } from "@/lib/db/schema";
+import { isRateLimited } from "@/lib/integrations/base";
 
 export type InvoiceProvider = "billy" | "dinero";
 
@@ -414,7 +415,10 @@ export function isProviderNotFound(error: unknown) {
   );
 }
 
-/** Resolves a contact lookup to true/false; any failure counts as missing. */
+/**
+ * Resolves a contact lookup to true/false. Any failure counts as missing, but
+ * a used quota (429) is passed on: it says nothing about the contact.
+ */
 export async function contactResolves(
   contactId: string | null | undefined,
   getContact: (id: string) => Promise<unknown>,
@@ -423,7 +427,8 @@ export async function contactResolves(
   try {
     await getContact(contactId);
     return true;
-  } catch {
+  } catch (error) {
+    if (isRateLimited(error)) throw error;
     return false;
   }
 }

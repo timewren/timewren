@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { registerLocaleResolver } from "@/i18n/sync-text";
+import { isProviderNotFound } from "@/lib/invoices/provider-export-state";
 import { BaseIntegration, isRateLimited } from "../base";
 import { BillyIntegration } from "../billy";
 import { DineroIntegration } from "../dinero";
@@ -84,6 +85,20 @@ describe("errors with their own text", () => {
       "CVR- eller momsnummer",
       "CVR or VAT number",
     ],
+    [
+      "dinero",
+      { code: 40, message: "Not found" },
+      404,
+      "Dinero kan ikke finde det",
+      "Dinero cannot find what",
+    ],
+    [
+      "dinero",
+      { code: 63, message: "Invalid InvoiceGuid, no results found." },
+      400,
+      "Dinero kan ikke finde fakturaen eller kreditnotaen",
+      "Dinero cannot find the invoice or credit note",
+    ],
     ["dinero", "Too Many Requests", 429, "Vent et par minutter", "Wait a few"],
     ["billy", {}, 429, "Vent et par minutter", "Wait a few"],
   ] as const)("%s %j", async (provider, body, status, da, en) => {
@@ -91,6 +106,8 @@ describe("errors with their own text", () => {
     expect(error.message).toContain(da);
     expect(error.statusCode).toBe(status);
     expect(isRateLimited(error)).toBe(status === 429);
+    // Code 63 is not "does not exist", which could release a link.
+    expect(isProviderNotFound(error)).toBe(status === 404);
     locale = "en";
     expect((await shown(provider, body, status)).message).toContain(en);
   });

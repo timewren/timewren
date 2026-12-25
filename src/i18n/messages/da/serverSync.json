@@ -421,6 +421,8 @@
       "expiredReconnect": "Dinero forbindelse udløbet. Forbind venligst igen.",
       "unavailable": "Dinero svarer ikke lige nu. Prøv igen om lidt.",
       "orgsFailed": "Kunne ikke hente Dinero organisationer",
+      "notFound": "Dinero kan ikke finde det, TimeTrack spurgte efter. Det kan være slettet i Dinero, eller TimeTrack kan være forbundet til et andet firma. Tjek forbindelsen under Indstillinger → Integrationer.",
+      "voucherNotFound": "Dinero kan ikke finde fakturaen eller kreditnotaen. TimeTrack kan være forbundet til et andet firma end det, den blev eksporteret til. Tjek forbindelsen under Indstillinger → Integrationer, og se efter i Dinero.",
       "vatNumberRefused": "Dinero godkender ikke kundens CVR- eller momsnummer. Ret nummeret og landet på kunden i TimeTrack, og prøv igen."
     },
     "economic": {

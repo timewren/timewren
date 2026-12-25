@@ -26,6 +26,7 @@ import {
 import { DineroIntegration } from "@/lib/integrations/dinero";
 import { getValidDineroToken } from "@/lib/integrations/dinero-oauth";
 import { EconomicIntegration } from "@/lib/integrations/economic";
+import { releaseDeletedDineroDraft } from "@/lib/invoices/dinero-deleted-draft";
 import { findBookedEconomicInvoice } from "@/lib/invoices/economic-status";
 import {
   followBookedInvoice,
@@ -137,7 +138,7 @@ async function autoLinkBillyInvoices(
 }
 
 /**
- * A 404 in the provider's own words (base.ts) only clears the link when the
+ * A 404 in Billy's own words (base.ts) only clears the link when the
  * connection is provably the account the invoice was exported to (see
  * canReleaseMissingProviderLink): a different connected account also answers
  * 404 for a valid link. Errors while deciding keep the link.
@@ -208,8 +209,9 @@ export const GET = withCronLogging("invoice-sync", async (_request) => {
 
       // Invoices with an external ID: sent/overdue ones are checked for
       // payment. A draft becomes sent when it is booked there and its export
-      // is marked for it (follow-export.ts); a Billy/Dinero draft that no
-      // longer exists has its link released, so it can be exported again.
+      // is marked for it (follow-export.ts); an invoice that no longer exists
+      // in Billy, or a draft deleted in Dinero, has its link released, so it
+      // can be exported again.
       const outstandingInvoices = await db.query.invoices.findMany({
         where: and(
           scope,
@@ -415,6 +417,16 @@ export const GET = withCronLogging("invoice-sync", async (_request) => {
                 );
                 await loginWorks("dinero");
                 totalSynced++;
+                if (status.isDeletedDraft) {
+                  await releaseDeletedDineroDraft(
+                    db,
+                    dinero,
+                    invoice,
+                    invoice.client,
+                    dineroAccountId,
+                  );
+                  continue;
+                }
 
                 const current = await followStatus(link, invoice, status);
                 if (status.isPaid && current !== "draft") {
@@ -434,42 +446,24 @@ export const GET = withCronLogging("invoice-sync", async (_request) => {
                   }
                 }
               } catch (error) {
-                const released =
-                  isProviderNotFound(error) &&
-                  (await releaseIfMissing({
-                    database: db,
-                    provider: "dinero",
-                    invoice,
-                    client: invoice.client,
-                    externalId: dineroInvoiceGuid,
-                    currentAccountId: dineroAccountId,
-                    clientContactExists: () =>
-                      contactResolves(invoice.client?.dineroId, (id) =>
-                        dinero.getContact(id),
-                      ),
-                  }));
-                if (released) {
-                  console.warn(
-                    `[Invoice Sync] Dinero: Invoice ${invoice.invoiceNumber} no longer exists in Dinero — cleared dineroInvoiceGuid`,
+                // Dinero does not answer 404 for an invoice, so an error,
+                // whatever it is, never releases the link.
+                console.error(
+                  `[Invoice Sync] Dinero: Error checking invoice ${invoice.invoiceNumber}:`,
+                  error,
+                );
+                if (error instanceof IntegrationAuthError) {
+                  await recordConnectionState(
+                    db,
+                    user.id,
+                    "dinero",
+                    false,
+                    error.message,
                   );
-                } else {
-                  console.error(
-                    `[Invoice Sync] Dinero: Error checking invoice ${invoice.invoiceNumber}:`,
-                    error,
-                  );
-                  if (error instanceof IntegrationAuthError) {
-                    await recordConnectionState(
-                      db,
-                      user.id,
-                      "dinero",
-                      false,
-                      error.message,
-                    );
-                    break;
-                  }
-                  // Kontoens kvote er brugt: resten tages i næste kørsel.
-                  if (isRateLimited(error)) break;
+                  break;
                 }
+                // Kontoens kvote er brugt: resten tages i næste kørsel.
+                if (isRateLimited(error)) break;
               }
             }
           } catch (error) {

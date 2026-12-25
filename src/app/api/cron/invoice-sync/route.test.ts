@@ -61,6 +61,8 @@ const state = vi.hoisted(() => ({
   contacts: [] as string[],
   dinero: false,
   dineroOrgs: [] as number[],
+  // The invoices Dinero answers, by guid; it does not have the others.
+  dineroInvoices: {} as Record<string, Record<string, unknown>>,
   // How the provider answers for something it does not have.
   notFound: (): Response => new Response(),
   // Billy's complete list of invoices, when it is not simply `billy`.
@@ -69,6 +71,9 @@ const state = vi.hoisted(() => ({
 
 const apiNotFound = () =>
   Response.json({ code: 40, message: "Not found" }, { status: 404 });
+
+/** What Dinero answers for a draft the user has deleted there. */
+const deletedDraft = { Status: "Draft", DeletedAt: "2026-12-24T10:00:00Z" };
 
 const dialect = new PgDialect();
 const paramsOf = (where: SQL) => dialect.sqlToQuery(where).params;
@@ -268,6 +273,7 @@ beforeEach(() => {
   state.contacts = [];
   state.dinero = false;
   state.dineroOrgs = [123456];
+  state.dineroInvoices = {};
   state.notFound = apiNotFound;
   state.billyList = undefined;
   emitted.length = 0;
@@ -293,6 +299,10 @@ beforeEach(() => {
       }
       if (url.pathname.endsWith("/v1/organizations")) {
         return Response.json(state.dineroOrgs.map((Id) => ({ Id })));
+      }
+      const dinero = url.pathname.match(/\/v1\/123456\/invoices\/([^/]+)$/);
+      if (dinero && state.dineroInvoices[dinero[1]]) {
+        return Response.json(state.dineroInvoices[dinero[1]]);
       }
       const contact = url.pathname.match(/\/contacts\/([^/]+)$/);
       if (contact && state.contacts.includes(contact[1])) {
@@ -622,6 +632,11 @@ describe("invoice-sync cron: links the provider answers 404 for", () => {
 
   it("frees an older Dinero draft the same way", async () => {
     state.dinero = true;
+    state.dineroInvoices = {
+      "d-1": deletedDraft,
+      "d-2": deletedDraft,
+      "d-3": deletedDraft,
+    };
     state.rows = [
       local("inv-095", {
         status: "draft",
@@ -703,32 +718,50 @@ describe.each([
     expect(state.updates).toEqual([]);
   });
 
-  it("releases both links when the API itself says not found", async () => {
-    expect(await linksAfter(apiNotFound)).toEqual([null, null]);
+  // Dinero does not answer 404 for an invoice, so there it says nothing.
+  it(`${provider === "billy" ? "releases" : "keeps"} both links when the API itself says not found`, async () => {
+    expect(await linksAfter(apiNotFound)).toEqual(
+      provider === "billy" ? [null, null] : ["x-d", "x-s"],
+    );
   });
 });
 
-describe("invoice-sync cron: Dinero's own answer about the company", () => {
-  it("keeps the link on a gateway's JSON, which lacks Dinero's code 40", async () => {
-    state.notFound = () =>
-      Response.json(
-        { statusCode: 404, message: "Resource not found" },
-        { status: 404 },
-      );
-    expect(await linkAfter()).toBe("d-o");
-  });
-
-  async function linkAfter() {
+describe("invoice-sync cron: a draft deleted in Dinero", () => {
+  async function linkAfter(there: object = deletedDraft, status = "draft") {
     state.dinero = true;
-    state.rows = [
-      local("inv-o", { status: "draft", dineroInvoiceGuid: "d-o" }),
-    ];
+    state.dineroInvoices = { "d-o": { ...there } };
+    state.rows = [local("inv-o", { status, dineroInvoiceGuid: "d-o" })];
     state.links = [
       { invoiceId: "inv-o", externalId: "d-o", accountId: "123456" },
     ];
     await run();
     return row("inv-o")?.dineroInvoiceGuid;
   }
+
+  it("releases the link in the company it was exported to", async () => {
+    expect(await linkAfter()).toBeNull();
+    expect(row("inv-o")?.status).toBe("draft");
+  });
+
+  it("keeps the link of a draft that is not deleted", async () => {
+    expect(await linkAfter({ Status: "Draft", DeletedAt: null })).toBe("d-o");
+  });
+
+  it.each(["sent", "overdue"])(
+    "keeps the link of an invoice that is %s here",
+    async (status) => {
+      expect(await linkAfter(deletedDraft, status)).toBe("d-o");
+    },
+  );
+
+  it("keeps the link on Dinero's 400 for an invoice it does not have", async () => {
+    state.notFound = () =>
+      Response.json({ code: 63, message: "Not found" }, { status: 400 });
+    expect(await linkAfter({})).toBe("d-o");
+    state.dineroInvoices = {};
+    await run();
+    expect(row("inv-o")?.dineroInvoiceGuid).toBe("d-o");
+  });
 
   it("keeps the link when the login does not reach the company", async () => {
     state.dineroOrgs = [654321];

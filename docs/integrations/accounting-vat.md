@@ -336,6 +336,7 @@ What reads the booked amount later (`bookedRounding` and `isPaidButRounding` in
 | No place is chosen for this kind of sale | Choose it once in the settings |
 | The client has another country in the accounting system | Correct one of them |
 | Credit note for an invoice that was not exported | Export and book the invoice first, or choose to export without a link |
+| Credit note for an invoice whose draft is deleted in Dinero | Nothing, if the invoice is not in Dinero. If it was made there by hand, export without a link |
 | Credit note for an invoice that is still a draft there | Book the invoice, or delete the draft |
 | The original was booked in several places (in e-conomic: on products with different VAT codes), or its Billy product now gives another VAT rate | Create the credit note in the accounting system |
 | e-conomic's product for prepaid hours is barred or deleted | Choose another in the settings, or open it in e-conomic |
@@ -369,15 +370,22 @@ a refused login (`base.ts`).
   error code. `api.dinero.dk` also
   answers unknown addresses with a 404 web page (seen on 24 December 2026). A web page, an
   empty body or anything unreadable is "not responding right now", and nothing is changed.
+- **Dinero's invoices never answer 404 (seen on 24 December 2026).** An unknown invoice or
+  credit note is a 400 with code 63, an unknown contact is a 404 with code 40, and a deleted
+  invoice draft is still answered with 200, `Status` "Draft" and a date in `DeletedAt`. So is
+  a deleted credit note draft (measured on 24 December 2026).
+  **Not documented:** what else code 63 can mean, for example an invoice in another company.
+  Codes 40 and 63 are shown with our own texts (`knownErrorText` in `dinero.ts`), and code 63
+  never counts as "does not exist".
 - **2xx:** a web page, half an answer, a timeout or a dropped connection is also "not
   responding right now". After a write it is a lost answer: the invoice or mail may exist
   there, so the call is not repeated, and the next export looks for the draft first.
   "Test connection" gives `unavailable` and keeps a warning about a refused login. It
   does the same for a 404 with a web page; any other 404 there is a failed test.
 
-The automatic sync releases the link to an invoice that the API says does not exist, also
-when the invoice is sent, but only when the connection is the account it was exported to
-(`canReleaseMissingProviderLink`). Billy and Dinero are both asked which account that is
+The automatic sync releases the link to an invoice that Billy says does not exist, also
+when the invoice is sent. In Dinero only a deleted draft is released, see below. Both only
+when the connection is the account it was exported to (`canReleaseMissingProviderLink`). Billy and Dinero are both asked which account that is
 (`GET /organization`, `GET /organizations`). Exports from before the account was logged
 are checked through the client's contact instead: the client must be unchanged since
 well before the export, and the contact must still be found with the current connection.
@@ -385,6 +393,28 @@ A gateway can also answer 404 with JSON, and Billy's own 404 cannot be told from
 Billy link is therefore only released when the invoice is also missing from Billy's
 complete list of invoices (`getAllInvoiceIds`). If any of these lookups fails, the link
 is kept. Links to e-conomic are never released.
+
+**A draft deleted in Dinero** (`isDeletedDineroDraft`, `dinero-deleted-draft.ts`) is an
+unpaid draft with a real date in `DeletedAt`. The automatic sync, "Sync now", the status
+check and a new export all release its link, and the export then makes one new draft.
+"Sync now" also asks about drafts exported before 0.43.0, which do not follow Dinero's
+status: they are only released, never marked as sent or paid. The
+link is kept when the invoice is no longer a draft in TimeTrack: "Sync now" writes that in
+the activity log, and the status check and a new export say it. It is also kept for a credit note, and on every
+error, also a 404 or code 63. A deleted draft is never reused as the draft of an attempt
+whose answer was lost, and a credit note does not wait for its invoice's deleted draft to be
+booked: the user is told that the draft is deleted, that the invoice cannot be exported again,
+and that the credit note can be exported without a link if the invoice was made in Dinero by
+hand. On code 63 the credit note stops with an error, because another company may be connected.
+
+"Sync now" tells about a credit note's deleted draft only when it asks about the credit note
+anyway, that is when it is marked as sent or overdue in TimeTrack. A credit note is settled from
+the start, and asking about settled ones would take a call for each.
+
+**When the quota is used (429):** "Sync now", like the automatic sync, stops asking that system
+after the usual retries and goes on with the next one. The activity log gets one line saying that
+the rest are taken later. A 429 while a deleted draft's link is being released stops it the same
+way, and the link is kept.
 
 ## Proving it in a test account
 

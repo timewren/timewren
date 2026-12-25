@@ -759,7 +759,7 @@ describe.skipIf(!enabled)("export with other VAT and credit notes", () => {
             ONE_PLACE,
             () => {
               fakes.billy.invoices = [];
-              fakes.dinero.invoices = [];
+              fakes.deleteDineroInvoices();
               fakes.economic.booked = [];
             },
             { allowUnlinkedCreditNote: true },
@@ -841,7 +841,7 @@ describe.skipIf(!enabled)("export with other VAT and credit notes", () => {
           .where(eq(invoices.id, note.id));
         await missing(seeded);
         fakes.billy.invoices = [];
-        fakes.dinero.invoices = [];
+        fakes.deleteDineroInvoices();
         fakes.economic.booked = [];
         fakes.requests = [];
         const error = await failure(

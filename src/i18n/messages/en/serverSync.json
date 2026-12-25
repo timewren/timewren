@@ -421,6 +421,8 @@
       "expiredReconnect": "The Dinero connection has expired. Please reconnect.",
       "unavailable": "Dinero is not answering right now. Try again shortly.",
       "orgsFailed": "Could not get the Dinero organisations",
+      "notFound": "Dinero cannot find what TimeTrack asked for. It may be deleted in Dinero, or TimeTrack may be connected to another company. Check the connection under Settings → Integrations.",
+      "voucherNotFound": "Dinero cannot find the invoice or credit note. TimeTrack may be connected to another company than the one it was exported to. Check the connection under Settings → Integrations, and look in Dinero.",
       "vatNumberRefused": "Dinero does not accept the client's CVR or VAT number. Correct the number and the country on the client in TimeTrack, and try again."
     },
     "economic": {

@@ -366,8 +366,13 @@ export async function findCreditedExport<T>(opts: {
   plan: ExportPlan;
   scope: Scope;
   answers: ExportAnswers;
-  /** Null (or a 404) when the system no longer has the invoice. */
-  read: () => Promise<(ReadInvoice & { invoice: T; booked: boolean }) | null>;
+  /**
+   * Null (or a 404) when the system no longer has the invoice, and "deleted"
+   * when it says that the user has deleted the draft.
+   */
+  read: () => Promise<
+    (ReadInvoice & { invoice: T; booked: boolean }) | "deleted" | null
+  >;
 }): Promise<CreditedExport<T> | null> {
   const { original, problem, amounts } = opts.plan;
   const provider = PROVIDER_NAMES[opts.provider];
@@ -378,16 +383,20 @@ export async function findCreditedExport<T>(opts: {
           throw error;
         })
       : null;
-  if (!original || !found) {
+  if (!original || !found || found === "deleted") {
     if (opts.answers.allowUnlinkedCreditNote) {
       if (problem) throw await vatProblem(opts.provider, problem);
       return null;
     }
     throw badRequest(
-      await tr("serverErrors", "integrations.creditNote.originalMissing", {
-        provider,
-        number: original?.invoiceNumber ?? "",
-      }),
+      await tr(
+        "serverErrors",
+        // The invoice is issued, so it cannot be exported again.
+        found === "deleted"
+          ? "integrations.creditNote.originalDeleted"
+          : "integrations.creditNote.originalMissing",
+        { provider, number: original?.invoiceNumber ?? "" },
+      ),
     );
   }
   if (!found.booked) {

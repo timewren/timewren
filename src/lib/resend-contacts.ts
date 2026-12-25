@@ -7,6 +7,7 @@ import { eq } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { users } from "@/lib/db/schema";
 import { getResend } from "@/lib/resend";
+import { redactError, redactValue } from "@/lib/utils/redact-error";
 
 const AUDIENCE_ID = process.env.RESEND_AUDIENCE_ID;
 
@@ -43,7 +44,10 @@ export async function syncUserToResend(user: {
     });
 
     if (response.error) {
-      console.error("[Resend Contacts] Failed to sync user:", response.error);
+      console.error(
+        "[Resend Contacts] Failed to sync user:",
+        redactValue(response.error),
+      );
       return null;
     }
 
@@ -58,11 +62,11 @@ export async function syncUserToResend(user: {
     }
 
     console.log(
-      `[Resend Contacts] Synced user ${user.email} → contact ${contactId}`,
+      `[Resend Contacts] Synced user ${user.id} → contact ${contactId}`,
     );
     return contactId;
   } catch (err) {
-    console.error("[Resend Contacts] Error syncing user:", err);
+    console.error("[Resend Contacts] Error syncing user:", redactError(err));
     return null;
   }
 }
@@ -84,7 +88,10 @@ export async function removeContactFromResend(
 
     console.log(`[Resend Contacts] Removed contact ${contactId}`);
   } catch (err) {
-    console.error("[Resend Contacts] Error removing contact:", err);
+    console.error(
+      "[Resend Contacts] Error removing contact:",
+      redactError(err),
+    );
   }
 }
 
@@ -109,7 +116,10 @@ export async function updateContactSubscription(
       `[Resend Contacts] Updated contact ${contactId} unsubscribed=${unsubscribed}`,
     );
   } catch (err) {
-    console.error("[Resend Contacts] Error updating contact:", err);
+    console.error(
+      "[Resend Contacts] Error updating contact:",
+      redactError(err),
+    );
   }
 }
 
@@ -143,7 +153,7 @@ export async function getOrCreateAudience(): Promise<string | null> {
     if (createResponse.error) {
       console.error(
         "[Resend Contacts] Failed to create audience:",
-        createResponse.error,
+        redactValue(createResponse.error),
       );
       return null;
     }
@@ -152,7 +162,7 @@ export async function getOrCreateAudience(): Promise<string | null> {
     console.log(`[Resend Contacts] Created audience: ${audienceId}`);
     return audienceId;
   } catch (err) {
-    console.error("[Resend Contacts] Error with audience:", err);
+    console.error("[Resend Contacts] Error with audience:", redactError(err));
     return null;
   }
 }

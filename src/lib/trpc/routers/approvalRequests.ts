@@ -14,6 +14,7 @@ import {
 import { sendApprovalRequestEmail } from "@/lib/email/approval-request";
 import { customerReplyTo } from "@/lib/email/customer-sender";
 import { readPortalAccessToken } from "@/lib/portal/access-token";
+import { redactError } from "@/lib/utils/redact-error";
 import { moduleReadProcedure, moduleWriteProcedure, router } from "../trpc";
 import { assertClientAccess } from "./clientAccess";
 
@@ -222,6 +223,7 @@ export const approvalRequestsRouter = router({
           eq(clientPortalAccess.canApproveTime, true),
         ),
         columns: {
+          id: true,
           email: true,
           accessType: true,
           accessTokenEncrypted: true,
@@ -267,8 +269,8 @@ export const approvalRequestsRouter = router({
           // Best-effort: en fejlet mail må ikke rulle anmodningen tilbage.
           console.error(
             "[approvalRequests] Portal-notifikation fejlede:",
-            pa.email,
-            err,
+            pa.id,
+            redactError(err),
           );
         }
       }

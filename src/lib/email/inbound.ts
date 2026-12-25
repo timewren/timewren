@@ -15,6 +15,7 @@ import {
 } from "@/lib/db/schema";
 import { mailT } from "@/lib/email/locale";
 import { matchCustomer } from "@/lib/services/customer-matcher";
+import { redactError } from "@/lib/utils/redact-error";
 import { sanitizeEmailBodyToText } from "./sanitize-body";
 
 /**
@@ -192,7 +193,10 @@ export async function processInboundEmail(
         }
       }
     } catch (error) {
-      console.warn("[Inbound Email] Customer matching failed:", error);
+      console.warn(
+        "[Inbound Email] Customer matching failed:",
+        redactError(error),
+      );
     }
   }
 
@@ -302,7 +306,7 @@ export async function processInboundEmail(
         processingTimeMs: Date.now() - startTime,
       });
     } catch (error) {
-      console.error("AI email parsing failed:", error);
+      console.error("AI email parsing failed:", redactError(error));
       aiUsed = false;
     }
   }
@@ -356,8 +360,8 @@ export async function processInboundEmail(
         attachmentCount++;
       } catch (error) {
         console.warn(
-          `[Inbound Email] Failed to save attachment ${att.filename}:`,
-          error,
+          "[Inbound Email] Failed to save an attachment:",
+          redactError(error),
         );
       }
     }

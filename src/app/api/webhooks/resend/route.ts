@@ -21,6 +21,7 @@ import {
 import { extractInlineImages } from "@/lib/email/inline-images";
 import { processSupportEmail } from "@/lib/email/support";
 import { DEFAULT_FROM_EMAIL, getResend } from "@/lib/resend";
+import { redactError } from "@/lib/utils/redact-error";
 import { captureRouteError } from "@/lib/utils/sentry";
 
 /** Samlet loft for afkodet indhold i en videresendt mail: 28 MiB fylder ca. 37 MB som base64, under Resends 40 MB. */
@@ -88,7 +89,7 @@ async function fetchAttachmentContent(
     } catch (attErr) {
       console.warn(
         `[Resend Webhook] Could not fetch attachment ${att.id}:`,
-        attErr,
+        redactError(attErr),
       );
     }
   }
@@ -272,7 +273,7 @@ export async function POST(request: Request) {
     await finishClaim(claimedEventId, "success");
     return NextResponse.json({ received: true });
   } catch (error) {
-    console.error("[Resend Webhook] Error:", error);
+    console.error("[Resend Webhook] Error:", redactError(error));
     // 500 nedenfor får Resend til at levere igen; kravet skal kunne tages.
     if (claimedEventId) {
       await finishClaim(
@@ -280,7 +281,10 @@ export async function POST(request: Request) {
         "error",
         error instanceof Error ? error.message : "Unknown error",
       ).catch((err) =>
-        console.error("[Resend Webhook] Failed to record error:", err),
+        console.error(
+          "[Resend Webhook] Failed to record error:",
+          redactError(err),
+        ),
       );
     }
     captureRouteError(error, {
@@ -324,7 +328,7 @@ async function handleInboundEmail(data: ResendInboundEmail) {
     for (const inbox of inboxes) {
       if (toAddrsLower.some((addr) => addr === inbox.email.toLowerCase())) {
         console.warn(
-          `[Resend Webhook] Support inbox email detected: ${inbox.email}`,
+          `[Resend Webhook] Support inbox email detected: ${inbox.id}`,
         );
 
         try {
@@ -359,7 +363,7 @@ async function handleInboundEmail(data: ResendInboundEmail) {
         } catch (error) {
           console.error(
             `[Resend Webhook] Support email processing failed:`,
-            error,
+            redactError(error),
           );
           await db.insert(emailForwardingLogs).values({
             ruleId: null,
@@ -383,7 +387,7 @@ async function handleInboundEmail(data: ResendInboundEmail) {
   // Check if any to-address matches task+{id}@... pattern (email-to-task)
   const taskAddress = to?.find((addr) => extractInboundEmailId(addr) !== null);
   if (taskAddress) {
-    console.warn(`[Resend Webhook] Task email detected: ${taskAddress}`);
+    console.warn(`[Resend Webhook] Task email detected: ${email_id}`);
 
     try {
       const body = await fetchBody(data);
@@ -438,9 +442,7 @@ async function handleInboundEmail(data: ResendInboundEmail) {
 
       console.warn(
         `[Resend Webhook] Task processing result: ${status}`,
-        result.success
-          ? { taskId: result.taskId, title: result.taskTitle }
-          : { error: result.error },
+        result.success ? { taskId: result.taskId } : { error: result.error },
       );
 
       return; // Skip forwarding rules
@@ -461,8 +463,8 @@ async function handleInboundEmail(data: ResendInboundEmail) {
       });
 
       console.error(
-        `[Resend Webhook] Task creation failed for ${taskAddress}:`,
-        error,
+        `[Resend Webhook] Task creation failed for ${email_id}:`,
+        redactError(error),
       );
       throw error; // POST svarer 500, så mailen leveres igen
     }
@@ -536,7 +538,7 @@ async function handleInboundEmail(data: ResendInboundEmail) {
         } catch (fetchError) {
           console.warn(
             `[Resend Webhook] Could not fetch full email for ${email_id}:`,
-            fetchError,
+            redactError(fetchError),
           );
         }
       }
@@ -654,7 +656,7 @@ async function handleInboundEmail(data: ResendInboundEmail) {
         .where(eq(emailForwardingRules.id, rule.id));
 
       console.warn(
-        `[Resend Webhook] Forwarded email from ${from} to ${rule.toAddress} (rule: ${rule.name})`,
+        `[Resend Webhook] Forwarded email ${email_id} (rule: ${rule.id})`,
       );
     } catch (error) {
       const errorMessage =
@@ -673,8 +675,8 @@ async function handleInboundEmail(data: ResendInboundEmail) {
       });
 
       console.error(
-        `[Resend Webhook] Failed to forward email from ${from} to ${rule.toAddress}:`,
-        error,
+        `[Resend Webhook] Failed to forward email ${email_id} (rule: ${rule.id}):`,
+        redactError(error),
       );
     }
   }
@@ -692,7 +694,7 @@ async function handleInboundEmail(data: ResendInboundEmail) {
       receivedAt: new Date(),
     });
 
-    console.warn(`[Resend Webhook] No matching rule for email from ${from}`);
+    console.warn(`[Resend Webhook] No matching rule for email ${email_id}`);
   }
 }
 
@@ -755,7 +757,10 @@ async function handleContactEvent(
       console.warn(`[Resend Webhook] Cleared contact ID for user ${user.id}`);
     }
   } catch (err) {
-    console.error("[Resend Webhook] Error handling contact event:", err);
+    console.error(
+      "[Resend Webhook] Error handling contact event:",
+      redactError(err),
+    );
   }
 }
 

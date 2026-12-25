@@ -24,6 +24,7 @@ Groups: `Breaking` (needs a `Migration` group in the same release), `Added`, `Ch
 ### Security
 
 - Resetting the password, or changing it under Settings → Security, now also signs you out of the desktop app, the browser extension and connected AI apps, which must be connected again. API keys still work, and the email about the new password says so when the account has any.
+- The server log for payment reminders, incoming email, approval requests, automatic joins and the contact list no longer contains email addresses, subjects or task titles, only ids.
 
 ## [0.43.1] - 2026-12-24
 

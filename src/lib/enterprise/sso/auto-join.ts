@@ -158,7 +158,7 @@ export async function autoJoinUserToVerifiedOrg(
       .where(eq(members.organizationId, orgId));
     if (memberCount >= maxSeats) {
       console.warn(
-        `[auto-join] Org ${orgId} har ingen ledige pladser (${memberCount}/${maxSeats}) — ${user.email} ikke tilføjet`,
+        `[auto-join] Org ${orgId} har ingen ledige pladser (${memberCount}/${maxSeats}) — bruger ${user.id} ikke tilføjet`,
       );
       return "no_seats" as const;
     }

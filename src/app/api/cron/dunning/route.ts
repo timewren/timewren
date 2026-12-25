@@ -6,6 +6,7 @@ import { db } from "@/lib/db";
 import { members, sentEmails, subscriptions, users } from "@/lib/db/schema";
 import { sendPaymentReminderEmail } from "@/lib/email/billing";
 import { notStoreManaged } from "@/lib/store-billing/persist";
+import { redactError } from "@/lib/utils/redact-error";
 import { captureRouteError } from "@/lib/utils/sentry";
 
 /**
@@ -154,13 +155,13 @@ export const GET = withCronLogging("dunning", async (_request) => {
         });
         sent++;
         console.warn(
-          `[Dunning] Sent ${urgency} reminder to ${recipient.email} (${daysSincePastDue} days overdue)`,
+          `[Dunning] Sent ${urgency} reminder to user ${recipient.userId} (${daysSincePastDue} days overdue)`,
         );
       } catch (err) {
         failed++;
         console.error(
-          `[Dunning] Failed to send reminder to ${recipient.email}:`,
-          err,
+          `[Dunning] Failed to send reminder to user ${recipient.userId}:`,
+          redactError(err),
         );
       }
     }

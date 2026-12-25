@@ -13,6 +13,7 @@ import {
   DEFAULT_UNBILLED_REMINDER_FREQUENCY,
   type UnbilledReminderFrequency,
 } from "@/lib/notifications/unbilled-reminder";
+import type { UnbilledReminderFigures } from "@/lib/notifications/unbilled-reminder-figures";
 import type { WeekOverview } from "@/lib/reports/weekly-overview";
 import { DEFAULT_FROM_EMAIL, resend } from "@/lib/resend";
 import { appUrlEnv } from "@/lib/runtime-env";
@@ -43,12 +44,6 @@ interface PrepaidStats {
   activePackages: number;
   lowBalancePackages: number;
   expiringPackages: number;
-}
-
-interface UnbilledClient {
-  name: string;
-  hours: number;
-  value: number;
 }
 
 // Weekly Summary
@@ -253,9 +248,7 @@ export async function sendMonthlySummaryEmail({
 interface UnbilledReminderParams {
   to: string;
   userName: string;
-  totalUnbilledHours: number;
-  totalUnbilledValue: number;
-  unbilledByClient: UnbilledClient[];
+  figures: UnbilledReminderFigures;
   userId?: string;
   /** Brugerens valgte kadence — styrer footer-teksten i mailen (#622). */
   frequency?: UnbilledReminderFrequency;
@@ -264,9 +257,7 @@ interface UnbilledReminderParams {
 export async function sendUnbilledReminderEmail({
   to,
   userName,
-  totalUnbilledHours,
-  totalUnbilledValue,
-  unbilledByClient,
+  figures,
   userId,
   frequency = DEFAULT_UNBILLED_REMINDER_FREQUENCY,
 }: UnbilledReminderParams) {
@@ -302,16 +293,14 @@ export async function sendUnbilledReminderEmail({
       mailBrand: mb,
       locale,
       userName,
-      totalUnbilledHours,
-      totalUnbilledValue,
-      unbilledByClient,
+      figures,
       dashboardUrl,
       frequency,
     }),
   );
 
   const subject = t("unbilled.subject", {
-    value: formatCurrency(totalUnbilledValue),
+    value: formatCurrency(figures.totalValue),
   });
 
   return withEmailLogging(

@@ -723,6 +723,8 @@
       "microsoftNotConfigured": "Microsoft-login er ikke konfigureret på denne installation — 'kun SSO' kan ikke slås til.",
       "verifyDomainFirst": "Verificér mindst ét domæne før 'kun SSO' kan slås til — ellers ville politikken ikke gælde for nogen.",
       "connectMicrosoftFirst": "Forbind Microsoft til din egen konto først (Indstillinger → Sikkerhed → Forbind Microsoft) — ellers låser du dig selv ude når 'kun SSO' er slået til.",
+      "tenantRequired": "Udfyld og gem jeres Entra tenant-ID, før 'kun SSO' kan slås til. Det findes i Azure-portalen under Microsoft Entra ID → Overview (Directory (tenant) ID).",
+      "turnOffRequirementFirst": "Slå 'kun SSO' fra, før du fjerner tenant-ID'et. Du kan skifte til et andet tenant-ID uden at slå det fra.",
       "enable2faFirst": "Aktivér totrinsbekræftelse på din egen konto først — ellers låser du dig selv ude af administrationen.",
       "invalidDomain": "Ugyldigt domæne — skriv fx eksempel.dk (uden @ eller https://).",
       "publicProviders": "Offentlige mail-udbydere (gmail.com, outlook.com m.fl.) kan ikke bruges til auto-join.",

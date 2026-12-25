@@ -64,6 +64,9 @@
     "intro": "You have tracked billable time that has not been invoiced yet.",
     "statHours": "Unbilled hours",
     "statValue": "Value",
+    "otherClients": "{count, plural, one {# other client} other {# other clients}}",
+    "withoutValue": "Without value",
+    "withoutValueNote": "{hours} without value are included in the hours. An hourly rate may be missing. You can adjust the amount when you create the invoice.",
     "button": "Create invoice",
     "muted": "The reminder can be turned off under email settings.",
     "subject": "{value} in unbilled hours"

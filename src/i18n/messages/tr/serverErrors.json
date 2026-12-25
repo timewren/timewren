@@ -613,6 +613,8 @@
       "microsoftNotConfigured": "Microsoft ile oturum açma bu kurulumda yapılandırılmadı, bu yüzden 'Yalnızca SSO' açılamaz.",
       "verifyDomainFirst": "'Yalnızca SSO' açılmadan önce en az bir alan adını doğrula, aksi halde ilke kimseye uygulanmaz.",
       "connectMicrosoftFirst": "Önce Microsoft'u kendi hesabına bağla (Ayarlar → Güvenlik → Microsoft'u bağla), aksi halde 'Yalnızca SSO' açıkken kendini dışarıda bırakırsın.",
+      "tenantRequired": "'Yalnızca SSO' seçeneğini açmadan önce Entra kiracı kimliğini gir ve kaydet. Azure portalında Microsoft Entra ID → Genel bakış altında bulunur (Directory (tenant) ID).",
+      "turnOffRequirementFirst": "Kiracı kimliğini kaldırmadan önce 'Yalnızca SSO' seçeneğini kapat. Kapatmadan başka bir kiracı kimliğine geçebilirsin.",
       "enable2faFirst": "Önce kendi hesabında iki adımlı doğrulamayı aç, aksi halde yönetim erişimini kaybedersin.",
       "invalidDomain": "Geçersiz alan adı. Örneğin example.com yaz (@ veya https:// olmadan).",
       "publicProviders": "Herkese açık e-posta sağlayıcıları (gmail.com, outlook.com vb.) otomatik katılım için kullanılamaz.",

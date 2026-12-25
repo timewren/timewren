@@ -30,7 +30,6 @@ export function RejectSheet({ sheetRef, count, loading, onConfirm, onDismiss }: 
       snapPoints={['45%']}
       keyboardBehavior="interactive"
       keyboardBlurBehavior="restore"
-      android_keyboardInputMode="adjustResize"
       onDismiss={onDismiss}
       backgroundStyle={{ backgroundColor: isDark ? colors.neutral[900] : colors.white }}
     >

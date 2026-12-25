@@ -2,6 +2,7 @@ import type { EntryFormState } from './form-state';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import * as React from 'react';
 import { Screen } from '~/components/ui';
+import { useHoldLostSession } from '~/features/auth/use-lost-session';
 import { useCapabilities } from '~/features/capabilities/use-capabilities';
 import { runOrQueue } from '~/features/offline/run-or-queue';
 import { trpc } from '~/lib/api';
@@ -10,6 +11,7 @@ import { showMessage } from '~/lib/notify';
 import { applyTagsToEntry } from './apply-tags';
 import { EntryForm } from './entry-form';
 import { buildPayload, initialFormState } from './form-state';
+import { entryErrorText } from './labels';
 import { showApiError, useInvalidateEntries } from './use-entries';
 import { useEntryFormState } from './use-entry-form';
 
@@ -22,6 +24,7 @@ export type NewEntryScreenProps = {
 };
 
 export function NewEntryScreen({ initialState, title, intro }: NewEntryScreenProps = {}) {
+  useHoldLostSession();
   const router = useRouter();
   const params = useLocalSearchParams<{ date?: string; clientId?: string; projectId?: string; taskId?: string }>();
   const caps = useCapabilities();
@@ -42,7 +45,7 @@ export function NewEntryScreen({ initialState, title, intro }: NewEntryScreenPro
     const result = buildPayload(form.state, { klippekort: caps.isEnabled('klippekort') });
     if (!result.ok) {
       form.setError({ key: result.error, field: result.field });
-      showMessage({ message: translate(result.error), type: 'danger' });
+      showMessage({ message: entryErrorText(result.error), type: 'danger' });
       return;
     }
     setSubmitting(true);

@@ -55,6 +55,9 @@
     "intro": "아직 청구하지 않은 청구 가능 시간이 기록되어 있어요.",
     "statHours": "미청구 시간",
     "statValue": "금액",
+    "otherClients": "{count, plural, other {기타 클라이언트 #곳}}",
+    "withoutValue": "금액 없음",
+    "withoutValueNote": "금액이 없는 {hours}도 시간 합계에 포함되어 있어요. 시간당 요금이 빠져 있을 수 있어요. 금액은 청구서를 만들 때 수정할 수 있어요.",
     "button": "청구서 만들기",
     "muted": "알림은 이메일 설정에서 끌 수 있어요.",
     "subject": "미청구 시간 {value}"

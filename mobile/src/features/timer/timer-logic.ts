@@ -133,7 +133,7 @@ export function computeElapsedSeconds(
 }
 
 /** Frisk start: ny session fra `startedAt`. */
-export function buildStartSyncInput(selection: TimerSelection, startedAt: Date): SyncInput {
+export function buildStartSyncInput(selection: TimerSelection, startedAt: Date): SyncInput & { refusePaused: true } {
   const ms = startedAt.getTime();
   return {
     isRunning: true,
@@ -148,6 +148,8 @@ export function buildStartSyncInput(selection: TimerSelection, startedAt: Date):
     source: TIMER_SOURCE,
     isFreshStart: true,
     isAdoption: false,
+    // Afvis i stedet for at kassere tid, der står ugemt på pause på serveren.
+    refusePaused: true,
   };
 }
 

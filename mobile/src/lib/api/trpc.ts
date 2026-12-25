@@ -9,6 +9,7 @@ import { authHeaders } from '~/lib/auth/client';
 import { clearClientTooOld, clientVersionHeaders, isClientTooOld, isGuardedWrite, markClientTooOld } from './client-version';
 
 import { offlineReadLink } from './offline-read-link';
+import { unauthorizedLink } from './unauthorized-link';
 
 const TRPC_URL = `${getApiUrl()}/api/trpc`;
 
@@ -41,6 +42,7 @@ const clientTooOldLink: TRPCLink<AppRouter> = () => ({ next, op }) =>
 function makeLinks(headers = backendHeaders, pinned = false) {
   return [
     clientTooOldLink,
+    unauthorizedLink,
     offlineReadLink(TRPC_URL),
     httpBatchLink({
       url: TRPC_URL,

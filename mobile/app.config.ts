@@ -81,17 +81,7 @@ const appIconBadgeConfig: AppIconBadgeConfig = {
   ],
 };
 
-// Sentry: config-pluginet uploader source maps ved release-builds og kræver
-// SENTRY_ORG + SENTRY_PROJECT (+ SENTRY_AUTH_TOKEN i miljøet). Uden dem
-// udelades pluginet — appen rapporterer stadig crashes hvis EXPO_PUBLIC_SENTRY_DSN er sat.
-const SENTRY_ORG = process.env.SENTRY_ORG ?? '';
-const SENTRY_PROJECT = process.env.SENTRY_PROJECT ?? '';
-const sentryPlugin: NonNullable<ExpoConfig['plugins']> = SENTRY_ORG && SENTRY_PROJECT
-  ? [['@sentry/react-native/expo', { organization: SENTRY_ORG, project: SENTRY_PROJECT }]]
-  : [];
-
 const plugins: ExpoConfig['plugins'] = [
-  ...sentryPlugin,
   // Xcode 27 (EAS latest) afviser pods med deployment target under 15.
   './plugins/with-pods-deployment-target',
   // iOS 27 SDK kræver UIScene-livscyklus (se plugins/with-uiscene.js).

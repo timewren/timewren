@@ -3,6 +3,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import * as React from 'react';
 import { View } from 'react-native';
 import { Button, EmptyState, ErrorState, ListSkeleton, Screen } from '~/components/ui';
+import { useHoldLostSession } from '~/features/auth/use-lost-session';
 import { useCapabilities } from '~/features/capabilities/use-capabilities';
 import { runOrQueue } from '~/features/offline/run-or-queue';
 import { errorMessage, trpc } from '~/lib/api';
@@ -11,10 +12,12 @@ import { showMessage, useAnnounceLoaded } from '~/lib/notify';
 import { applyTagsToEntry } from './apply-tags';
 import { EntryForm } from './entry-form';
 import { buildPayload, formStateFromEntry, manualTagIds, sameTags, toUpdateData } from './form-state';
+import { entryErrorText } from './labels';
 import { confirmDelete, showApiError, useEntryActions, useInvalidateEntries } from './use-entries';
 import { useEntryFormState } from './use-entry-form';
 
 function EditForm({ entry }: { entry: TimeEntryDetail }) {
+  useHoldLostSession();
   const router = useRouter();
   const caps = useCapabilities();
   const klippekort = caps.isEnabled('klippekort');
@@ -29,7 +32,7 @@ function EditForm({ entry }: { entry: TimeEntryDetail }) {
     const result = buildPayload(form.state, { klippekort });
     if (!result.ok) {
       form.setError({ key: result.error, field: result.field });
-      showMessage({ message: translate(result.error), type: 'danger' });
+      showMessage({ message: entryErrorText(result.error), type: 'danger' });
       return;
     }
     const input = { id: entry.id, data: toUpdateData(result.payload, form.state, { klippekort, original: entry }) };

@@ -55,6 +55,9 @@
     "intro": "Máš zaznamenaný fakturovatelný čas, který ještě nebyl vyfakturován.",
     "statHours": "Nevyfakturované hodiny",
     "statValue": "Hodnota",
+    "otherClients": "{count, plural, one {# další klient} few {# další klienti} many {# dalšího klienta} other {# dalších klientů}}",
+    "withoutValue": "Bez hodnoty",
+    "withoutValueNote": "{hours} bez hodnoty je započteno do hodin. Možná chybí hodinová sazba. Částku můžeš upravit při vytváření faktury.",
     "button": "Vytvořit fakturu",
     "muted": "Připomínku můžeš vypnout v nastavení e-mailů.",
     "subject": "{value} v nevyfakturovaných hodinách"

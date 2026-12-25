@@ -21,7 +21,10 @@ import {
   normalizeDomain,
   normalizeTenantId,
 } from "@/lib/enterprise/sso/domains";
-import { SSO_PROVIDER_ID } from "@/lib/enterprise/sso/policy";
+import {
+  SSO_PROVIDER_ID,
+  ssoTenantConflict,
+} from "@/lib/enterprise/sso/policy";
 import { logOrgAudit } from "@/lib/org-audit";
 import { router } from "../../trpc";
 import { orgAdminProcedure } from "./middleware";
@@ -32,11 +35,19 @@ import { orgAdminProcedure } from "./middleware";
  *
  * Sikkerhed: auto-join virker KUN på DNS-verificerede domæner; et domæne kan
  * kun være verificeret af én org (partial unique index); "kun SSO" kan kun
- * slås til når Microsoft-login er konfigureret og mindst ét domæne er
- * verificeret; 2FA-krav kan kun slås til af en admin der selv har 2FA.
+ * slås til når Microsoft-login er konfigureret, mindst ét domæne er
+ * verificeret og organisationens tenant-ID er udfyldt; 2FA-krav kan kun slås
+ * til af en admin der selv har 2FA.
  */
 
 const MAX_DOMAINS_PER_ORG = 20;
+
+const settingsColumns = {
+  ssoTenantId: organizations.ssoTenantId,
+  autoJoinDefaultRole: organizations.autoJoinDefaultRole,
+  requireSsoForDomains: organizations.requireSsoForDomains,
+  requireTwoFactorForManagers: organizations.requireTwoFactorForManagers,
+};
 
 /** Microsoft-login for kontoens brand (TimeWren kræver sin egen klient). */
 async function microsoftLoginConfigured(
@@ -127,23 +138,9 @@ export const enterpriseSsoRouter = router({
       }),
     )
     .mutation(async ({ ctx, input }) => {
-      const before = await ctx.db.query.organizations.findFirst({
-        where: eq(organizations.id, ctx.orgId),
-        columns: {
-          ssoTenantId: true,
-          autoJoinDefaultRole: true,
-          requireSsoForDomains: true,
-          requireTwoFactorForManagers: true,
-        },
-      });
-      if (!before) {
-        throw new TRPCError({
-          code: "NOT_FOUND",
-          message: await tr("serverErrors", "enterprise.organizationNotFound"),
-        });
-      }
-
-      const patch: Partial<typeof before> = {};
+      const patch: Partial<
+        Pick<typeof organizations.$inferSelect, keyof typeof settingsColumns>
+      > = {};
 
       if (input.ssoTenantId !== undefined) {
         if (!input.ssoTenantId) {
@@ -223,26 +220,44 @@ export const enterpriseSsoRouter = router({
         patch.requireTwoFactorForManagers = input.requireTwoFactorForManagers;
       }
 
-      const diff: Record<string, { from: unknown; to: unknown }> = {};
-      for (const key of Object.keys(patch) as (keyof typeof patch)[]) {
-        if (before[key] !== patch[key]) {
-          diff[key] = { from: before[key], to: patch[key] };
-        }
-      }
-      if (Object.keys(diff).length === 0) return before;
-
       return ctx.db.transaction(async (tx) => {
+        // Rækken låses, før kravet og tenant holdes op mod hinanden, så to
+        // samtidige ændringer afgøres efter tur.
+        const [before] = await tx
+          .select(settingsColumns)
+          .from(organizations)
+          .where(eq(organizations.id, ctx.orgId))
+          .for("update");
+        if (!before) {
+          throw new TRPCError({
+            code: "NOT_FOUND",
+            message: await tr(
+              "serverErrors",
+              "enterprise.organizationNotFound",
+            ),
+          });
+        }
+        const conflict = ssoTenantConflict(before, { ...before, ...patch });
+        if (conflict) {
+          throw new TRPCError({
+            code: "BAD_REQUEST",
+            message: await tr("serverErrors", `enterprise.sso.${conflict}`),
+          });
+        }
+
+        const diff: Record<string, { from: unknown; to: unknown }> = {};
+        for (const key of Object.keys(patch) as (keyof typeof patch)[]) {
+          if (before[key] !== patch[key]) {
+            diff[key] = { from: before[key], to: patch[key] };
+          }
+        }
+        if (Object.keys(diff).length === 0) return before;
+
         const [row] = await tx
           .update(organizations)
           .set(patch)
           .where(eq(organizations.id, ctx.orgId))
-          .returning({
-            ssoTenantId: organizations.ssoTenantId,
-            autoJoinDefaultRole: organizations.autoJoinDefaultRole,
-            requireSsoForDomains: organizations.requireSsoForDomains,
-            requireTwoFactorForManagers:
-              organizations.requireTwoFactorForManagers,
-          });
+          .returning(settingsColumns);
         await logOrgAudit(
           tx,
           ctx.orgId,

@@ -613,6 +613,8 @@
       "microsoftNotConfigured": "이 설치에는 Microsoft 로그인이 설정되어 있지 않아서 'SSO 전용'을 켤 수 없어요.",
       "verifyDomainFirst": "'SSO 전용'을 켜기 전에 도메인을 하나 이상 확인하세요. 그렇지 않으면 정책이 아무에게도 적용되지 않아요.",
       "connectMicrosoftFirst": "먼저 내 계정에 Microsoft를 연결하세요 (설정 → 보안 → Microsoft 연결). 그렇지 않으면 'SSO 전용'이 켜졌을 때 내가 로그인할 수 없게 돼요.",
+      "tenantRequired": "'SSO 전용'을 켜기 전에 Entra 테넌트 ID를 입력하고 저장하세요. Azure 포털의 Microsoft Entra ID → 개요에서 찾을 수 있어요(디렉터리(테넌트) ID).",
+      "turnOffRequirementFirst": "테넌트 ID를 지우기 전에 'SSO 전용'을 끄세요. 다른 테넌트 ID로 바꿀 때는 끄지 않아도 돼요.",
       "enable2faFirst": "먼저 내 계정에 2단계 인증을 켜세요. 그렇지 않으면 관리 화면에 접근할 수 없게 돼요.",
       "invalidDomain": "올바르지 않은 도메인이에요. 예: example.com (@나 https:// 없이)",
       "publicProviders": "공용 이메일 제공업체(gmail.com, outlook.com 등)는 자동 가입에 사용할 수 없어요.",

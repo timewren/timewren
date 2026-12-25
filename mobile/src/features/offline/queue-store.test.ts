@@ -16,6 +16,8 @@ jest.mock('expo-crypto', () => ({
 // eslint-disable-next-line import/first
 import type { QueueItem } from './queue-logic';
 // eslint-disable-next-line import/first
+import { TRPCClientError } from '@trpc/client';
+// eslint-disable-next-line import/first
 import { inActiveOrg } from './queue-logic';
 // eslint-disable-next-line import/first
 import { OFFLINE_QUEUE_STORAGE_KEY, offlineQueue, useOfflineQueue } from './queue-store';
@@ -25,7 +27,7 @@ const createPayload = { description: 'Web', hours: 1.5, date: '2026-09-06', isBi
 describe('offline queue store', () => {
   beforeEach(() => {
     mockMemory.clear();
-    useOfflineQueue.setState({ items: [], isOnline: true, isSyncing: false, ownerUserId: undefined });
+    useOfflineQueue.setState({ items: [], isOnline: true, isSyncing: false, ownerUserId: undefined, parked: {} });
   });
 
   it('persisterer køen og dens ejer — ikke online/sync-flag', () => {
@@ -35,7 +37,7 @@ describe('offline queue store', () => {
     const raw = mockMemory.get(OFFLINE_QUEUE_STORAGE_KEY);
     expect(raw).toBeDefined();
     const parsed = JSON.parse(raw!);
-    expect(Object.keys(parsed.state).sort()).toEqual(['items', 'ownerUserId']);
+    expect(Object.keys(parsed.state).sort()).toEqual(['items', 'ownerUserId', 'parked']);
     expect(parsed.state.ownerUserId).toBe('bruger-1');
     expect(parsed.state.items).toHaveLength(1);
     expect(parsed.state.items[0]).toMatchObject({
@@ -102,7 +104,7 @@ describe('clearAll', () => {
 describe('ejerskab i køen', () => {
   beforeEach(() => {
     mockMemory.clear();
-    useOfflineQueue.setState({ items: [], isOnline: true, isSyncing: false, ownerUserId: undefined });
+    useOfflineQueue.setState({ items: [], isOnline: true, isSyncing: false, ownerUserId: undefined, parked: {} });
   });
 
   it('giver SAMME bruger sin usendte tid tilbage efter en udløbet session', () => {
@@ -115,16 +117,62 @@ describe('ejerskab i køen', () => {
     expect(offlineQueue().items).toHaveLength(1);
   });
 
-  it('tømmer køen, når en ANDEN konto logger ind på enheden', () => {
+  it('viser ikke køen til en ANDEN konto, men giver ejeren den tilbage', () => {
     offlineQueue().adoptOwner('bruger-1');
     offlineQueue().enqueue({ type: 'time.create', payload: createPayload });
-    // A's session udløber: køen overlever, fordi brugeren ikke valgte log ud.
-    useOfflineQueue.setState({ ownerUserId: 'bruger-1' });
 
     offlineQueue().adoptOwner('bruger-2');
-
     expect(offlineQueue().items).toEqual([]);
     expect(offlineQueue().ownerUserId).toBe('bruger-2');
+    offlineQueue().enqueue({ type: 'time.delete', payload: { id: 'to' } });
+
+    offlineQueue().adoptOwner('bruger-1');
+    expect(offlineQueue().items.map(i => i.type)).toEqual(['time.create']);
+
+    offlineQueue().adoptOwner('bruger-2');
+    expect(offlineQueue().items.map(i => i.type)).toEqual(['time.delete']);
+  });
+
+  it('gemmer den parkerede kø på telefonen, så den overlever en genstart', () => {
+    offlineQueue().adoptOwner('bruger-1');
+    offlineQueue().enqueue({ type: 'time.create', payload: createPayload });
+    offlineQueue().adoptOwner('bruger-2');
+    const { state } = JSON.parse(mockMemory.get(OFFLINE_QUEUE_STORAGE_KEY)!);
+    expect(state.items).toEqual([]);
+    expect(state.parked['bruger-1']).toHaveLength(1);
+  });
+
+  it('beholder den første kontos parkerede kø, når den anden logger ud', () => {
+    offlineQueue().adoptOwner('bruger-1');
+    offlineQueue().enqueue({ type: 'time.create', payload: createPayload });
+    offlineQueue().adoptOwner('bruger-2');
+    offlineQueue().clearAll();
+    offlineQueue().adoptOwner('bruger-1');
+    expect(offlineQueue().items).toHaveLength(1);
+  });
+
+  it('fjerner en sendt post, selv om dens ejer blev skiftet ud undervejs', () => {
+    offlineQueue().adoptOwner('bruger-1');
+    const item = offlineQueue().enqueue({ type: 'time.create', payload: createPayload })!;
+    offlineQueue().adoptOwner('bruger-2');
+    offlineQueue().remove(item.id);
+    offlineQueue().adoptOwner('bruger-1');
+    expect(offlineQueue().items).toEqual([]);
+  });
+
+  it('lader en post, serveren afviste med 401, vente på login og sender den bagefter', () => {
+    const error = TRPCClientError.from({ error: { message: 'UNAUTHORIZED', code: -32001, data: { code: 'UNAUTHORIZED' } } } as never);
+    const now = new Date('2026-12-25T09:00:00Z');
+    offlineQueue().adoptOwner('bruger-1');
+    offlineQueue().enqueue({ type: 'time.create', payload: createPayload }, now, { rejectedWith: error });
+    expect(offlineQueue().items[0]).toMatchObject({ authBlocked: true, attempts: 0, failed: false });
+    expect(offlineQueue().items[0]!.nextAttemptAt).toBeGreaterThan(now.getTime());
+    // Serveren gemte intet, så posten skal ikke slås op som måske gemt.
+    expect(offlineQueue().items[0]).not.toHaveProperty('meta.unconfirmed');
+
+    offlineQueue().adoptOwner('bruger-1');
+    expect(offlineQueue().items[0]).toMatchObject({ attempts: 0, nextAttemptAt: 0 });
+    expect(offlineQueue().items[0]).not.toHaveProperty('authBlocked');
   });
 
   it('sender poster, en ældre appversion fik afvist som for gammel, når ejeren er bekræftet', () => {

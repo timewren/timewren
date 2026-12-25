@@ -613,6 +613,8 @@
       "microsoftNotConfigured": "L'accesso con Microsoft non è configurato su questa installazione, quindi non si può attivare 'Solo SSO'.",
       "verifyDomainFirst": "Verifica almeno un dominio prima di attivare 'Solo SSO', altrimenti la policy non si applicherebbe a nessuno.",
       "connectMicrosoftFirst": "Collega prima Microsoft al tuo account (Impostazioni → Sicurezza → Collega Microsoft), altrimenti ti blocchi fuori quando 'Solo SSO' è attivo.",
+      "tenantRequired": "Inserisci e salva l'ID tenant Entra prima di attivare 'Solo SSO'. Lo trovi nel portale Azure in Microsoft Entra ID → Panoramica (Directory (tenant) ID).",
+      "turnOffRequirementFirst": "Disattiva 'Solo SSO' prima di rimuovere l'ID tenant. Puoi passare a un altro ID tenant senza disattivarlo.",
       "enable2faFirst": "Attiva prima l'autenticazione a due fattori sul tuo account, altrimenti ti blocchi fuori dall'amministrazione.",
       "invalidDomain": "Dominio non valido. Scrivi ad esempio example.com (senza @ o https://).",
       "publicProviders": "I provider di e-mail pubblici (gmail.com, outlook.com ecc.) non possono essere usati per l'adesione automatica.",

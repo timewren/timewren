@@ -5,6 +5,7 @@ import superjson from 'superjson';
 import { offlineReadLink } from '~/lib/api/offline-read-link';
 import { offlineReads } from '~/lib/api/offline-read-runtime';
 import { queryClient } from '~/lib/api/provider';
+import { unauthorizedLink } from '~/lib/api/unauthorized-link';
 import { authClient } from '~/lib/auth/client';
 import { changeActiveOrganization, hydrateAuth, setSession, signOut, useAuthStore } from './use-auth-store';
 
@@ -12,6 +13,8 @@ const mockCapabilities = jest.fn();
 let mockCookie = 'cookie-a';
 let mockSnapshot: string | undefined;
 
+jest.mock('~/lib/i18n', () => ({ translate: (key: string) => key }));
+jest.mock('~/lib/notify', () => ({ showMessage: jest.fn() }));
 jest.mock('~/lib/auth/client', () => ({
   authClient: { getSession: jest.fn(), signOut: jest.fn() },
   getSessionCookie: () => Promise.resolve(mockCookie),
@@ -31,8 +34,8 @@ jest.mock('~/lib/api/trpc', () => ({ trpcClient: { mobile: { getCapabilities: { 
 jest.mock('~/features/server/server-config', () => ({ getApiUrl: () => 'https://example.test' }));
 jest.mock('~/features/offline/queue-store', () => ({ offlineQueue: () => ({ adoptOwner: jest.fn(), clearAll: jest.fn(), setActiveOrgId: jest.fn() }) }));
 jest.mock('~/features/home/quick-start', () => ({ forgetQuickStart: jest.fn() }));
-jest.mock('~/features/timer/timer-recovery', () => ({ setPendingStop: jest.fn() }));
-jest.mock('~/features/timer/timer-store', () => ({ timerActions: () => ({ reset: jest.fn() }) }));
+jest.mock('~/features/timer/timer-recovery', () => ({ setPendingStop: jest.fn(), handOverPendingStop: jest.fn() }));
+jest.mock('~/features/timer/timer-store', () => ({ getTimerState: () => ({ startTime: null, pendingSync: false }), timerActions: () => ({ reset: jest.fn() }) }));
 
 const readKey = ['clients.list', { includeArchived: false }] as const;
 const liveKey = ['old-context'];
@@ -160,12 +163,18 @@ it('drops the old snapshot when organization access is denied', async () => {
 });
 
 const url = 'https://example.test/api/trpc';
-const client = createTRPCClient<AppRouter>({ links: [offlineReadLink(url), httpLink({ url, transformer: superjson })] });
+const client = createTRPCClient<AppRouter>({ links: [unauthorizedLink, offlineReadLink(url), httpLink({ url, transformer: superjson })] });
 const originalFetch = globalThis.fetch;
 
 afterEach(() => {
   globalThis.fetch = originalFetch;
 });
+
+/** Lad sessionstjekket, som et 401 sætter i gang, få sit svar. */
+async function settle() {
+  for (let i = 0; i < 10; i++)
+    await Promise.resolve();
+}
 
 function respond(payload: object) {
   return { json: async () => payload } as Response;
@@ -217,11 +226,14 @@ it('refetches active time data after validating the same session and organizatio
 it('signs out and clears live and saved data after a non-cached query rejects the session', async () => {
   seededDisk();
   await hydrateAuth();
+  sessionReply(null);
   queryClient.setQueryData(liveKey, clients);
   globalThis.fetch = jest.fn(async () => respond({
     error: superjson.serialize({ message: 'Session revoked', code: -32001, data: { code: 'UNAUTHORIZED', httpStatus: 401 } }),
   }));
   await expect(client.user.getProfile.query()).rejects.toThrow('Session revoked');
+  await settle();
+  expect(authClient.getSession).toHaveBeenCalledTimes(1);
   expect(useAuthStore.getState().status).toBe('signOut');
   expect(queryClient.getQueryData(liveKey)).toBeUndefined();
   expect(offlineReads.read(readKey)).toBeUndefined();
@@ -288,7 +300,7 @@ it.each([200, 401, 503])('keeps saved reads visible while checking a retry that 
     expect(useAuthStore.getState().navigationKey).toBe(navigationKey);
 });
 
-it.each(['same', 'changed'])('handles a late session denial after %s context revalidation', async (context) => {
+it.each(['same', 'changed'])('stays signed in on a late 401 when the server still knows the session (%s context)', async (context) => {
   seededDisk();
   await hydrateAuth();
   let rejectSession!: (response: Response) => void;
@@ -306,7 +318,7 @@ it.each(['same', 'changed'])('handles a late session denial after %s context rev
     error: superjson.serialize({ message: 'Session revoked', code: -32001, data: { code: 'UNAUTHORIZED', httpStatus: 401 } }),
   }));
   await pending;
-  expect(useAuthStore.getState().status).toBe(context === 'same' ? 'signOut' : 'signIn');
-  expect(offlineReads.current()?.organization).toBe(context === 'same' ? undefined : 'org-b');
-  expect(mockSnapshot).toBeUndefined();
+  await settle();
+  expect(useAuthStore.getState().status).toBe('signIn');
+  expect(offlineReads.current()?.organization).toBe(context === 'same' ? 'org-a' : 'org-b');
 });

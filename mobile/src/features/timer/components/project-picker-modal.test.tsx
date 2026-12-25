@@ -6,9 +6,14 @@ import { offlineReads } from '~/lib/api/offline-read-runtime';
 import { translate } from '~/lib/i18n';
 import { ProjectPickerModal } from './project-picker-modal';
 
+let mockClients: Record<string, unknown> = {};
+let mockClientsEnabled = true;
+jest.mock('~/features/capabilities/use-capabilities', () => ({
+  useCapabilities: () => ({ hasData: true, isEnabled: () => mockClientsEnabled }),
+}));
 jest.mock('~/lib/api/trpc', () => ({
   trpc: {
-    clients: { list: { useQuery: () => ({}) } },
+    clients: { list: { useQuery: () => mockClients } },
     projects: { list: { useQuery: () => ({}) } },
   },
 }));
@@ -29,6 +34,7 @@ jest.mock('~/components/ui', () => {
     Text,
     ColorDot: () => null,
     EmptyState: () => null,
+    ErrorState: () => <Text>fejl</Text>,
     Modal: ({ title, children }: { title: string; children: React.ReactNode }) => (
       <View>
         <Text>{title}</Text>
@@ -77,4 +83,30 @@ it.each(['expiry', 'scope change'])('drops a mounted customer selection at %s', 
     onlineManager.setOnline(true);
     jest.useRealTimers();
   }
+});
+
+describe('når kundelisten fejler', () => {
+  beforeEach(() => {
+    offlineReads.clear();
+    mockClients = { isError: true, isLoading: false, refetch: jest.fn() };
+  });
+  afterEach(() => {
+    mockClients = {};
+    mockClientsEnabled = true;
+  });
+
+  it('kan starte intern tid, når organisationen ikke har modulet Kunder', () => {
+    mockClientsEnabled = false;
+    const onSelect = jest.fn();
+    render(<ProjectPickerModal ref={React.createRef<BottomSheetModal>()} onSelect={onSelect} />);
+    expect(screen.queryByText('fejl')).toBeNull();
+    fireEvent.press(screen.getByTestId('picker-internal'));
+    expect(onSelect).toHaveBeenCalledWith({ clientId: null, clientName: null, projectId: null, projectName: null });
+  });
+
+  it('viser stadig fejlen, når modulet er slået til', () => {
+    render(<ProjectPickerModal ref={React.createRef<BottomSheetModal>()} onSelect={jest.fn()} />);
+    expect(screen.getByText('fejl')).toBeOnTheScreen();
+    expect(screen.queryByTestId('picker-internal')).toBeNull();
+  });
 });

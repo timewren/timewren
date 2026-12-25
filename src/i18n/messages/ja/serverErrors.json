@@ -613,6 +613,8 @@
       "microsoftNotConfigured": "このインストールではMicrosoftログインが設定されていないため、「SSOのみ」をオンにできません。",
       "verifyDomainFirst": "「SSOのみ」をオンにする前に、少なくとも1つのドメインを確認してください。そうしないと、このポリシーは誰にも適用されません。",
       "connectMicrosoftFirst": "先に、自分のアカウントにMicrosoftを接続してください（設定 → セキュリティ → Microsoftを接続）。そうしないと、「SSOのみ」がオンのときにログインできなくなります。",
+      "tenantRequired": "「SSOのみ」をオンにする前に、EntraのテナントIDを入力して保存してください。Azureポータルの Microsoft Entra ID → 概要 にあります（ディレクトリ（テナント）ID）。",
+      "turnOffRequirementFirst": "テナントIDを削除する前に、「SSOのみ」をオフにしてください。別のテナントIDへの変更は、オフにしなくてもできます。",
       "enable2faFirst": "先に、自分のアカウントで2段階認証をオンにしてください。そうしないと、管理画面にログインできなくなります。",
       "invalidDomain": "無効なドメインです。example.comのように入力してください（@やhttps://は付けません）。",
       "publicProviders": "公開メールプロバイダー（gmail.com、outlook.comなど）は、自動参加には使えません。",

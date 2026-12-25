@@ -55,6 +55,9 @@
     "intro": "Registaste tempo faturável que ainda não foi faturado.",
     "statHours": "Horas por faturar",
     "statValue": "Valor",
+    "otherClients": "{count, plural, one {# outro cliente} other {# outros clientes}}",
+    "withoutValue": "Sem valor",
+    "withoutValueNote": "{hours} sem valor estão incluídas nas horas. Pode faltar um preço por hora. Podes ajustar o valor ao criar a fatura.",
     "button": "Criar fatura",
     "muted": "Podes desativar o lembrete nas definições de e-mail.",
     "subject": "{value} em horas por faturar"

@@ -7,6 +7,10 @@ import {
   DEFAULT_UNBILLED_REMINDER_FREQUENCY,
   type UnbilledReminderFrequency,
 } from "@/lib/notifications/unbilled-reminder";
+import {
+  type UnbilledReminderFigures,
+  unbilledReminderRowLabel,
+} from "@/lib/notifications/unbilled-reminder-figures";
 import { MAIL, MAIL_DASHBOARD_URL, MAIL_FONT } from "./brand";
 import {
   EmailButton,
@@ -16,19 +20,11 @@ import {
   emailText,
 } from "./EmailShell";
 
-interface UnbilledClient {
-  name: string;
-  hours: number;
-  value: number;
-}
-
 interface UnbilledReminderEmailProps {
   /** Synligt afmeldingslink; sættes sammen med List-Unsubscribe-headeren. */
   unsubscribeUrl?: string;
   userName: string;
-  totalUnbilledHours: number;
-  totalUnbilledValue: number;
-  unbilledByClient: UnbilledClient[];
+  figures: UnbilledReminderFigures;
   dashboardUrl?: string;
   /** Kadencen bestemmer footer-teksten, så den matcher brugerens valg (#622). */
   frequency?: UnbilledReminderFrequency;
@@ -66,9 +62,7 @@ export function UnbilledReminderEmail({
   unsubscribeUrl,
   mailBrand,
   userName,
-  totalUnbilledHours,
-  totalUnbilledValue,
-  unbilledByClient,
+  figures,
   dashboardUrl = mailBrand?.dashboardUrl ?? MAIL_DASHBOARD_URL,
   frequency = DEFAULT_UNBILLED_REMINDER_FREQUENCY,
   locale = "da",
@@ -83,6 +77,7 @@ export function UnbilledReminderEmail({
       maximumFractionDigits: 0,
     }).format(amount);
   const fmtHours = (h: number) => formatMailHours(h, locale);
+  const withoutValue = figures.rows.find((row) => row.kind === "withoutValue");
   const footerKey = {
     daily: "unbilled.footerDaily",
     weekly: "unbilled.footerWeekly",
@@ -94,8 +89,8 @@ export function UnbilledReminderEmail({
       mailBrand={mailBrand}
       locale={locale}
       preview={t("unbilled.preview", {
-        hours: fmtHours(totalUnbilledHours),
-        value: currency(totalUnbilledValue),
+        hours: fmtHours(figures.totalHours),
+        value: currency(figures.totalValue),
       })}
       kicker={t("unbilled.kicker")}
       heading={t("unbilled.heading")}
@@ -109,16 +104,16 @@ export function UnbilledReminderEmail({
         stats={[
           {
             label: t("unbilled.statHours"),
-            value: t("hoursUnit", { hours: fmtHours(totalUnbilledHours) }),
+            value: t("hoursUnit", { hours: fmtHours(figures.totalHours) }),
           },
           {
             label: t("unbilled.statValue"),
-            value: currency(totalUnbilledValue),
+            value: currency(figures.totalValue),
           },
         ]}
       />
 
-      {unbilledByClient.length > 0 && (
+      {figures.rows.length > 0 && (
         <table
           style={{
             borderCollapse: "collapse",
@@ -140,15 +135,22 @@ export function UnbilledReminderEmail({
             </tr>
           </thead>
           <tbody>
-            {unbilledByClient.map((client) => (
-              <tr key={client.name}>
-                <td style={td}>{client.name || t("unknownClient")}</td>
-                <td style={tdNum}>{fmtHours(client.hours)}</td>
-                <td style={tdNum}>{currency(client.value)}</td>
+            {figures.rows.map((row) => (
+              <tr key={row.kind === "client" ? row.clientId : row.kind}>
+                <td style={td}>{unbilledReminderRowLabel(row, t)}</td>
+                <td style={tdNum}>{fmtHours(row.hours)}</td>
+                <td style={tdNum}>{currency(row.value)}</td>
               </tr>
             ))}
           </tbody>
         </table>
+      )}
+      {withoutValue && (
+        <Text style={emailText}>
+          {t("unbilled.withoutValueNote", {
+            hours: t("hoursUnit", { hours: fmtHours(withoutValue.hours) }),
+          })}
+        </Text>
       )}
 
       <EmailButton href={`${dashboardUrl}/invoices/new`}>

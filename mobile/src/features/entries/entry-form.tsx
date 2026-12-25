@@ -17,6 +17,7 @@ import { PickerField } from './components/picker-field';
 import { TagChips } from './components/tag-chips';
 import { formatHoursInput } from './duration';
 import { effectiveHours, toggleTag } from './form-state';
+import { entryErrorText } from './labels';
 import { useRatePreview } from './use-rate-preview';
 
 const QUICK_HOURS = [0.25, 0.5, 1, 2, 4];
@@ -168,9 +169,7 @@ function TimeFields({ state, onChange, error }: Pick<EntryFormProps, 'state' | '
     { value: 'range' as TimeMode, label: translate('entries.form.mode_range') },
   ], []);
   const hours = effectiveHours(state);
-  const hoursError = error?.field === 'hours'
-    ? translate(error.key, { example: formatDecimalInput(1.5), min: formatDecimalInput(0.01) })
-    : undefined;
+  const hoursError = error?.field === 'hours' ? entryErrorText(error.key) : undefined;
   const rangeError = error?.field === 'range' ? translate(error.key) : undefined;
   return (
     <View>

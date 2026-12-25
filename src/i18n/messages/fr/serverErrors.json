@@ -613,6 +613,8 @@
       "microsoftNotConfigured": "La connexion Microsoft n'est pas configurée sur cette installation, l'option « SSO uniquement » ne peut donc pas être activée.",
       "verifyDomainFirst": "Vérifiez au moins un domaine avant d'activer « SSO uniquement », sinon la politique ne s'appliquerait à personne.",
       "connectMicrosoftFirst": "Connectez d'abord Microsoft à votre propre compte (Paramètres → Sécurité → Connecter Microsoft), sinon vous vous verrouillez l'accès lorsque « SSO uniquement » est activé.",
+      "tenantRequired": "Renseignez et enregistrez l'ID du tenant Entra avant d'activer « SSO uniquement ». Il se trouve dans le portail Azure sous Microsoft Entra ID → Vue d'ensemble (Directory (tenant) ID).",
+      "turnOffRequirementFirst": "Désactivez « SSO uniquement » avant de supprimer l'ID du tenant. Vous pouvez passer à un autre ID de tenant sans le désactiver.",
       "enable2faFirst": "Activez d'abord la double authentification sur votre propre compte, sinon vous vous verrouillez l'accès à l'administration.",
       "invalidDomain": "Domaine non valide. Saisissez par exemple exemple.com (sans @ ni https://).",
       "publicProviders": "Les fournisseurs d'e-mail grand public (gmail.com, outlook.com, etc.) ne peuvent pas être utilisés pour l'adhésion automatique.",

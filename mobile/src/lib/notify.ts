@@ -159,7 +159,8 @@ function toastText(toast: MessageOptions): string {
  * navngivning.
  */
 export function showMessage(toast: MessageOptions): void {
-  showToast(toast);
+  // Advarsler og fejl forklarer noget. De kan ikke læses på bibliotekets knap to sekunder.
+  showToast(toast.type === 'warning' || toast.type === 'danger' ? { duration: 8000, ...toast } : toast);
   announce(toastText(toast));
 }
 

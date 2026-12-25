@@ -622,6 +622,8 @@
       "microsoftNotConfigured": "Die Microsoft-Anmeldung ist bei dieser Installation nicht konfiguriert, daher kann „Nur SSO“ nicht aktiviert werden.",
       "verifyDomainFirst": "Verifiziere mindestens eine Domain, bevor „Nur SSO“ aktiviert werden kann, sonst würde die Richtlinie für niemanden gelten.",
       "connectMicrosoftFirst": "Verbinde zuerst Microsoft mit deinem eigenen Konto (Einstellungen → Sicherheit → Microsoft verbinden), sonst sperrst du dich aus, wenn „Nur SSO“ aktiv ist.",
+      "tenantRequired": "Trage eure Entra-Tenant-ID ein und speichere sie, bevor du „Nur SSO“ aktivierst. Du findest sie im Azure-Portal unter Microsoft Entra ID → Übersicht (Verzeichnis-(Mandanten-)ID).",
+      "turnOffRequirementFirst": "Schalte „Nur SSO“ aus, bevor du die Tenant-ID entfernst. Zu einer anderen Tenant-ID kannst du wechseln, ohne es auszuschalten.",
       "enable2faFirst": "Aktiviere zuerst die Zwei-Faktor-Authentifizierung für dein eigenes Konto, sonst sperrst du dich aus der Verwaltung aus.",
       "invalidDomain": "Ungültige Domain. Schreibe z. B. beispiel.de (ohne @ oder https://).",
       "publicProviders": "Öffentliche E-Mail-Anbieter (gmail.com, outlook.com usw.) können nicht für Auto-Join verwendet werden.",

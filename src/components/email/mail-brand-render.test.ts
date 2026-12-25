@@ -380,9 +380,19 @@ const FIXTURES: Record<string, Fixture> = {
     UnbilledReminderEmail,
     {
       userName: "Test",
-      totalUnbilledHours: 12.5,
-      totalUnbilledValue: 8000,
-      unbilledByClient: [{ name: "Kunde", hours: 12.5, value: 8000 }],
+      figures: {
+        totalHours: 12.5,
+        totalValue: 8000,
+        rows: [
+          {
+            kind: "client",
+            clientId: "1",
+            name: "Kunde",
+            hours: 12.5,
+            value: 8000,
+          },
+        ],
+      },
       frequency: "weekly",
     },
   ],

@@ -55,6 +55,9 @@
     "intro": "Je hebt factureerbare tijd geregistreerd die nog niet is gefactureerd.",
     "statHours": "Niet-gefactureerde uren",
     "statValue": "Waarde",
+    "otherClients": "{count, plural, one {# andere klant} other {# andere klanten}}",
+    "withoutValue": "Zonder waarde",
+    "withoutValueNote": "{hours} zonder waarde is meegeteld in de uren. Mogelijk ontbreekt er een uurtarief. Je kunt het bedrag aanpassen wanneer je de factuur maakt.",
     "button": "Factuur maken",
     "muted": "De herinnering kun je uitschakelen onder e-mailinstellingen.",
     "subject": "{value} aan niet-gefactureerde uren"

@@ -613,6 +613,8 @@
       "microsoftNotConfigured": "Inloggning med Microsoft är inte konfigurerad i den här installationen, så \"Endast SSO\" kan inte slås på.",
       "verifyDomainFirst": "Verifiera minst en domän innan \"Endast SSO\" kan slås på, annars skulle policyn inte gälla någon.",
       "connectMicrosoftFirst": "Anslut först Microsoft till ditt eget konto (Inställningar → Säkerhet → Anslut Microsoft), annars låser du ute dig själv när \"Endast SSO\" är på.",
+      "tenantRequired": "Fyll i och spara ditt Entra-tenant-ID innan du slår på \"Endast SSO\". Du hittar det i Azure-portalen under Microsoft Entra ID → Översikt (Directory (tenant) ID).",
+      "turnOffRequirementFirst": "Stäng av \"Endast SSO\" innan du tar bort tenant-ID. Du kan byta till ett annat tenant-ID utan att stänga av det.",
       "enable2faFirst": "Slå först på tvåstegsverifiering på ditt eget konto, annars låser du ute dig själv från administrationen.",
       "invalidDomain": "Ogiltig domän. Skriv t.ex. example.com (utan @ eller https://).",
       "publicProviders": "Publika e-postleverantörer (gmail.com, outlook.com osv.) kan inte användas för automatisk anslutning.",

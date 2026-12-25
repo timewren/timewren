@@ -23,7 +23,7 @@ const envSchema = z.object({
   // Legacy build flag (RevenueCat uses platform keys)
   EXPO_PUBLIC_PAYMENTS_ENABLED: z.boolean(),
 
-  // Crash-rapportering (valgfri — appen kører uden). Sæt DSN fra Sentry-projektet.
+  // Fejlrapportering er valgfri. Brug fejlspor-projektets klient-DSN.
   EXPO_PUBLIC_SENTRY_DSN: z.string().url().optional(),
   EXPO_PUBLIC_SENTRY_DSN_TIMEWREN: z.string().url().optional(),
   EXPO_PUBLIC_REVENUECAT_IOS_KEY: z.string().optional(),

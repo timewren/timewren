@@ -613,6 +613,8 @@
       "microsoftNotConfigured": "Přihlášení přes Microsoft není v této instalaci nastaveno, takže „Pouze SSO“ nelze zapnout.",
       "verifyDomainFirst": "Než půjde „Pouze SSO“ zapnout, ověř alespoň jednu doménu, jinak by se pravidlo nevztahovalo na nikoho.",
       "connectMicrosoftFirst": "Nejdřív připoj Microsoft ke svému vlastnímu účtu (Nastavení → Zabezpečení → Připojit Microsoft), jinak se při zapnutém „Pouze SSO“ sám(a) vyřadíš z přístupu.",
+      "tenantRequired": "Před zapnutím „Pouze SSO“ vyplň a ulož ID tenanta Entra. Najdeš ho na portálu Azure v části Microsoft Entra ID → Přehled (Directory (tenant) ID).",
+      "turnOffRequirementFirst": "Než odebereš ID tenanta, vypni „Pouze SSO“. Na jiné ID tenanta můžeš přejít i bez vypnutí.",
       "enable2faFirst": "Nejdřív zapni dvoufázové ověření na svém vlastním účtu, jinak se sám(a) vyřadíš z administrace.",
       "invalidDomain": "Neplatná doména. Napiš např. example.com (bez @ nebo https://).",
       "publicProviders": "Veřejné e-mailové služby (gmail.com, outlook.com apod.) nelze použít pro automatické připojení.",

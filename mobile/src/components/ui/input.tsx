@@ -4,7 +4,9 @@ import * as React from 'react';
 import { I18nManager, TextInput as NTextInput, StyleSheet, View } from 'react-native';
 import { tv } from 'tailwind-variants';
 
+import { BottomSheetTextInput } from './bottom-sheet';
 import colors from './colors';
+import { InsideSheetContext } from './sheet-context';
 import { Text } from './text';
 
 const inputTv = tv({
@@ -51,6 +53,9 @@ export type NInputProps = {
 export function Input({ ref, ...props }: NInputProps & { ref?: React.Ref<NTextInput | null> }) {
   const { label, labelNumberOfLines, error, testID, onBlur: onBlurProp, onFocus: onFocusProp, accessibilityLabel, accessibilityHint, ...inputProps } = props;
   const [isFocussed, setIsFocussed] = React.useState(false);
+  // Et bundark flytter sig kun op over tastaturet, når feltet melder sit fokus til arket.
+  const insideSheet = React.use(InsideSheetContext);
+  const Field = (insideSheet ? BottomSheetTextInput : NTextInput) as typeof NTextInput;
 
   const onBlur = React.useCallback(
     (e: any) => {
@@ -86,7 +91,7 @@ export function Input({ ref, ...props }: NInputProps & { ref?: React.Ref<NTextIn
           {label}
         </Text>
       )}
-      <NTextInput
+      <Field
         testID={testID}
         ref={ref}
         placeholderTextColor={colors.neutral[400]}

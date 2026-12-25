@@ -19,6 +19,7 @@ const mockActions = {
     mockState.current = { startTime: null, pendingSync: false, baseSeconds: 0 };
   }),
   replace: jest.fn(),
+  setVersion: jest.fn(),
 };
 const mockJournal = { current: null as { stoppedAt: string; state: { startTime: string | null } } | null };
 // Køens elementer, som afstemningen læser for at vide, hvilke sessioner vi
@@ -60,7 +61,7 @@ jest.mock('./timer-store', () => ({
   timerActions: () => mockActions,
 }));
 
-type State = { startTime: string | null; pendingSync: boolean; baseSeconds: number };
+type State = { startTime: string | null; pendingSync: boolean; baseSeconds: number; description?: string };
 const mock = {
   offline: false,
   invalidate: jest.fn(),
@@ -175,17 +176,19 @@ describe('stopTimerNow', () => {
     expect(showMessage).toHaveBeenCalledWith(expect.objectContaining({ type: 'danger' }));
   });
 
-  it('viser en udløbet session i stedet for at lægge tiden i køen', async () => {
-    // Review-fund 30/9: `classifyError` regnede UNAUTHORIZED som forbigående,
-    // så en udløbet cookie gav "gemt offline", mens køen drænede fem 401'er over
-    // ca. 30 minutter. Timeren var reset, så det eneste synlige resultat var en
-    // løfte om en gemt tid, der aldrig nåede serveren.
+  it('lægger tiden i køen til næste login, når serveren har lukket sessionen', async () => {
+    // Serveren har aldrig set timeren, så telefonen er det eneste sted, tiden
+    // findes. 401 kommer, før noget gemmes: posten er ikke ubekræftet.
     setTimer({ pendingSync: true });
-    (saveLocalOnlyTimer as jest.Mock).mockRejectedValue(afvisning('Du er logget ud. Log ind igen.', 'UNAUTHORIZED'));
-    expect(await stopTimerNow()).toBe(false);
-    expect(queueTimerStop).not.toHaveBeenCalled();
-    expect(mockActions.reset).not.toHaveBeenCalled();
-    expect(showMessage).toHaveBeenCalledWith(expect.objectContaining({ type: 'danger' }));
+    const error = afvisning('Du er logget ud. Log ind igen.', 'UNAUTHORIZED');
+    (saveLocalOnlyTimer as jest.Mock).mockRejectedValue(error);
+    expect(await stopTimerNow()).toBe(true);
+    expect(queueTimerStop).toHaveBeenCalledTimes(1);
+    const opts = (queueTimerStop as jest.Mock).mock.calls[0][2];
+    expect(opts.rejectedWith).toBe(error);
+    expect(opts.unconfirmed).toBeFalsy();
+    expect(mockActions.reset).toHaveBeenCalled();
+    expect(showMessage).toHaveBeenCalledWith(expect.objectContaining({ description: 'offline.saved_login_body' }));
   });
 
   it('lægger en 5xx i køen som ubekræftet — den kan have gemt posten', async () => {
@@ -265,6 +268,29 @@ describe('stop der døde med en fejl efter claimet', () => {
     expect(await stopTimerNow()).toBe(false);
     expect(setPendingStop).toHaveBeenLastCalledWith(null);
     expect(mockActions.reset).not.toHaveBeenCalled();
+  });
+
+  it('lader timeren køre videre uden journal, når 401 kommer, før stoppet nåede serveren', async () => {
+    // Ellers ville næste login gøre stoppet færdigt bag om brugeren.
+    (stopTimerOnServer as jest.Mock).mockRejectedValueOnce(afvisning('Du er logget ud.', 'UNAUTHORIZED'));
+    expect(await stopTimerNow()).toBe(false);
+    expect(setPendingStop).toHaveBeenLastCalledWith(null);
+    expect(mockActions.reset).not.toHaveBeenCalled();
+  });
+
+  it('beholder journalen fra et tidligere stop ved 401 — posten kan ligge gemt', async () => {
+    const earlier = { stoppedAt: '2026-09-29T10:00:00.000Z', state: { startTime: '2026-09-29T08:00:00.000Z' } };
+    mockJournal.current = earlier;
+    (stopTimerOnServer as jest.Mock).mockRejectedValueOnce(afvisning('Du er logget ud.', 'UNAUTHORIZED'));
+    expect(await stopTimerNow()).toBe(false);
+    expect(setPendingStop).not.toHaveBeenCalledWith(null);
+  });
+
+  it('beholder den også, når kæden selv melder 401', async () => {
+    mockJournal.current = { stoppedAt: '2026-09-29T10:00:00.000Z', state: { startTime: '2026-09-29T08:00:00.000Z' } };
+    setStopResult({ kind: 'save_failed', error: afvisning('Du er logget ud.', 'UNAUTHORIZED') });
+    expect(await stopTimerNow()).toBe(false);
+    expect(setPendingStop).not.toHaveBeenCalledWith(null);
   });
 
   it('genkender posten fra det tidligere stop, der døde', async () => {
@@ -444,6 +470,14 @@ describe('forældet lokal session (stoppet/skiftet på en anden enhed)', () => {
     (reconcileTimer as jest.Mock).mockImplementationOnce(async () => ({ startTime: null }));
     await reconcileTimerNow();
     expect(mockActions.replace).toHaveBeenCalledWith({ startTime: null });
+  });
+
+  it('beholder en beskrivelse skrevet før Start, når timeren hverken kører her eller på serveren', async () => {
+    setTimer({ startTime: null, description: 'Møde om budget' });
+    (reconcileTimer as jest.Mock).mockImplementationOnce(async () => ({ startTime: null, description: '', version: 7 }));
+    await reconcileTimerNow();
+    expect(mockActions.replace).not.toHaveBeenCalled();
+    expect(mockActions.setVersion).toHaveBeenCalledWith(7);
   });
 });
 

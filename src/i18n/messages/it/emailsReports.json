@@ -55,6 +55,9 @@
     "intro": "Hai registrato ore fatturabili che non sono ancora state fatturate.",
     "statHours": "Ore non fatturate",
     "statValue": "Valore",
+    "otherClients": "{count, plural, one {# altro cliente} other {# altri clienti}}",
+    "withoutValue": "Senza valore",
+    "withoutValueNote": "{hours} senza valore sono incluse nelle ore. Potrebbe mancare una tariffa oraria. Puoi correggere l'importo quando crei la fattura.",
     "button": "Crea fattura",
     "muted": "Il promemoria si può disattivare nelle impostazioni e-mail.",
     "subject": "{value} di ore non fatturate"

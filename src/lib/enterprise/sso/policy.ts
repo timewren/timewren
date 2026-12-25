@@ -6,7 +6,32 @@
  * bevidst undtaget.
  */
 
+import { normalizeTenantId } from "./domains";
+
 export const SSO_PROVIDER_ID = "microsoft-entra-id";
+
+interface SsoTenantState {
+  ssoTenantId: string | null;
+  requireSsoForDomains: boolean;
+}
+
+/**
+ * Kravet om Microsoft-login følges med organisationens tenant-ID. Returnerer
+ * nøglen til fejlteksten, når en ændring ikke må gemmes, ellers null.
+ * Organisationer, der allerede har kravet uden tenant, kan ændre andre felter.
+ */
+export function ssoTenantConflict(
+  before: SsoTenantState,
+  after: SsoTenantState,
+): "tenantRequired" | "turnOffRequirementFirst" | null {
+  if (!after.requireSsoForDomains || normalizeTenantId(after.ssoTenantId)) {
+    return null;
+  }
+  if (!before.requireSsoForDomains) return "tenantRequired";
+  return normalizeTenantId(before.ssoTenantId)
+    ? "turnOffRequirementFirst"
+    : null;
+}
 
 /** Stier med e-mail/telefon i body der kan blokeres FØR sessionen oprettes. */
 export const NON_SSO_SIGN_IN_PATHS: ReadonlySet<string> = new Set([

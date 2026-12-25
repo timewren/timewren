@@ -10,9 +10,21 @@ import { showMessage } from '~/lib/notify';
 import { drainQueue } from './drain';
 import { nextWakeupAt, pendingCount } from './queue-logic';
 import { offlineQueue, useOfflineQueue } from './queue-store';
+import { applyStartOutcomeLocally } from './timer-offline';
 
 /** `setTimeout`-loft: en baggrundstimer må ikke fyre for tidligt. */
 const MAX_WAKEUP_MS = 5 * 60_000;
+
+/** Så længe får en advarsel om timeren lov at stå, før kvitteringen må afløse den. */
+const WARNING_MS = 10_000;
+let warnedAt = 0;
+
+/** Kun én besked vises ad gangen: kvitteringen må ikke skjule advarslen. */
+const onTimerStart: typeof applyStartOutcomeLocally = (item, outcome, dropped) => {
+  applyStartOutcomeLocally(item, outcome, dropped);
+  if (outcome.kind !== 'timer_started')
+    warnedAt = Date.now();
+};
 
 /**
  * Dræner offline-køen ved online-overgang, når appen kommer i forgrunden, og
@@ -43,13 +55,14 @@ export function useOfflineSync() {
   const sync = React.useCallback(async () => {
     if (!onlineManager.isOnline() || pendingCount(offlineQueue().items) === 0)
       return;
-    const result = await drainQueue();
+    const result = await drainQueue({ onTimerStart });
     if (result.succeeded > 0) {
       void utils.time.invalidate();
       void utils.prepaid.invalidate();
       void utils.dashboard.invalidate();
       void utils.timerSync.invalidate();
-      showMessage({ message: translate('offline.synced', { count: result.succeeded }), type: 'success' });
+      if (Date.now() - warnedAt >= WARNING_MS)
+        showMessage({ message: translate('offline.synced', { count: result.succeeded }), type: 'success' });
     }
   }, [utils]);
 

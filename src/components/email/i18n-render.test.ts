@@ -195,9 +195,21 @@ const templates: Record<
   UnbilledReminderEmail: (locale) =>
     createElement(UnbilledReminderEmail, {
       userName: "Test",
-      totalUnbilledHours: 12.5,
-      totalUnbilledValue: 8000,
-      unbilledByClient: [{ name: "Kunde", hours: 12.5, value: 8000 }],
+      figures: {
+        totalHours: 21.78,
+        totalValue: 8600,
+        rows: [
+          {
+            kind: "client",
+            clientId: "1",
+            name: "Kunde",
+            hours: 12.5,
+            value: 8000,
+          },
+          { kind: "others", count: 3, hours: 4, value: 600 },
+          { kind: "withoutValue", hours: 5.28, value: 0 },
+        ],
+      },
       frequency: "weekly",
       locale,
     }),

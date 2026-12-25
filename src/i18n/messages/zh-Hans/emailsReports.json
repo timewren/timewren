@@ -55,6 +55,9 @@
     "intro": "你有已记录的可计费工时尚未开票。",
     "statHours": "未开票工时",
     "statValue": "价值",
+    "otherClients": "{count, plural, other {其他 # 位客户}}",
+    "withoutValue": "无金额",
+    "withoutValueNote": "总工时包含 {hours} 无金额的工时，可能缺少时薪。你可以在创建发票时修改金额。",
     "button": "创建发票",
     "muted": "你可以在邮件设置中关闭此提醒。",
     "subject": "有 {value} 的未开票工时"

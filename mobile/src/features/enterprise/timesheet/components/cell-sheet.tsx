@@ -71,7 +71,6 @@ export function CellSheet({ ref, target, onSave, onDismiss }: CellSheetProps) {
       backgroundStyle={{ backgroundColor: dark ? colors.neutral[900] : colors.white }}
       keyboardBehavior="interactive"
       keyboardBlurBehavior="restore"
-      android_keyboardInputMode="adjustResize"
     >
       <BottomSheetView className="px-4 pb-6">
         {target

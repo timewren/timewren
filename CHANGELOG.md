@@ -15,6 +15,7 @@ Groups: `Breaking` (needs a `Migration` group in the same release), `Added`, `Ch
 ### Changed
 
 - `GET /api/desktop/settings` no longer returns the keys for Billy, Dinero, e-conomic and TimeOps, only whether they are set. The desktop app does not read them from there.
+- Enterprise → Settings → Login & domains: requiring Microsoft sign-in for your verified domains now needs a saved Entra tenant ID, and the page says where to find it. The tenant ID can be changed but not removed while the requirement is on. Organisations that already have the requirement without a tenant ID keep their sign-in as it is and see a message about filling it in.
 
 ### Fixed
 
@@ -23,6 +24,8 @@ Groups: `Breaking` (needs a `Migration` group in the same release), `Added`, `Ch
 - Dinero: the message about a deleted draft calls a credit note a credit note, and errors for something Dinero cannot find are shown in your language. Before, they were "Not found" and "Invalid InvoiceGuid, no results found.".
 - Billy, Dinero and e-conomic: "Sync now" stops asking a service that has received too many requests, and says once that the rest are taken later. Before, it kept asking about every invoice, which could take a minute, and wrote the same error for each.
 - Cloud: A member of a team with a plan lands in that team at the next sign-in when their own organization has no active subscription. Before, they were asked to choose a plan. If their own organization has access, including on the Free plan, they still land there.
+
+- The email "Unbilled hours are waiting", and the same reminder in Discord and Slack: the rows now add up to the total. Clients beyond the five largest are shown together in one row, and hours without value have their own row with a note that an hourly rate may be missing. Discord and Slack show hours with decimals, as in the email.
 
 ### Security
 

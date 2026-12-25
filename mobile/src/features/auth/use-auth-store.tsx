@@ -5,15 +5,20 @@ import { create } from 'zustand';
 import { forgetQuickStart } from '~/features/home/quick-start';
 import { forgetPushSession, releasePushForSignOut } from '~/features/notifications/push-registration';
 import { offlineQueue } from '~/features/offline/queue-store';
+import { queueTimerStop } from '~/features/offline/timer-offline';
 import { getApiUrl } from '~/features/server/server-config';
-import { setPendingStop } from '~/features/timer/timer-recovery';
-import { timerActions } from '~/features/timer/timer-store';
+import { isLocalOnly } from '~/features/timer/timer-logic';
+import { handOverPendingStop, setPendingStop } from '~/features/timer/timer-recovery';
+import { getTimerState, timerActions } from '~/features/timer/timer-store';
 import { offlineReads, subscribeToReadAccessDenials } from '~/lib/api/offline-read-runtime';
 import { cookieProof } from '~/lib/api/offline-read-storage';
 import { queryClient } from '~/lib/api/provider';
 import { trpcClient } from '~/lib/api/trpc';
+import { subscribeToUnauthorized } from '~/lib/api/unauthorized-link';
 import { authClient, getSessionCookie } from '~/lib/auth/client';
 import { clearExpectedAuthLink } from '~/lib/auth/expected-link';
+import { translate } from '~/lib/i18n';
+import { showMessage } from '~/lib/notify';
 import { createSelectors } from '~/lib/utils';
 
 type AuthStatus = 'idle' | 'signOut' | 'signIn';
@@ -37,16 +42,20 @@ type AuthState = {
  * Det ryddes på BEGGE veje ud af en session: ved eksplicit log ud, men også
  * når sessionen forsvinder under os — en udløbet eller tilbagekaldt cookie
  * ender i `setSession(null)`. Uden den anden vej ville næste konto på en delt
- * enhed arve den forrige brugers kunde- og projektnavne, en stop-journal med
- * hans kunde-id og et timertilstand, der gemmer hans tid.
+ * enhed arve den forrige brugers kunde- og projektnavne og et timertilstand,
+ * der gemmer hans tid.
  *
  * Offline-køen er bevidst IKKE her: den er usendt tid, og en udløbet session er
- * ikke et valg. Den tømmes i stedet, når en ANDEN konto logger ind
+ * ikke et valg. Den lægges i stedet til side, når en ANDEN konto logger ind
  * (`adoptOwner`), så brugeren får sin egen kø tilbage, men ikke en fremmed.
+ *
+ * Det samme gælder et afbrudt stop (`handOverPendingStop`) og en timer, serveren
+ * aldrig har set: den findes kun på telefonen, så `beholdLokalTimer` lader den
+ * køre til næste login.
  */
-function rydBrugerBundetState() {
-  timerActions().reset(0);
-  setPendingStop(null);
+function rydBrugerBundetState({ beholdLokalTimer }: { beholdLokalTimer: boolean }) {
+  if (!(beholdLokalTimer && isLocalOnly(getTimerState())))
+    timerActions().reset(0);
   // Den hurtige start er kundens og projektets navn og id — den må ikke
   // overleve, ellers starter næste konto på enheden en fremmed kundes
   // arbejde med ét tryk.
@@ -55,9 +64,21 @@ function rydBrugerBundetState() {
   clearReadContext();
 }
 
+/**
+ * En anden konto overtager telefonen: gem den lokale timer som en post i den
+ * hidtidige ejers kø, før den ryddes. Skal kaldes FØR `adoptOwner`.
+ */
+function gemLokalTimerHosEjeren() {
+  const timer = getTimerState();
+  if (isLocalOnly(timer))
+    queueTimerStop(timer, translate('timer.default_description'));
+}
+
 let revision = 0;
 let switching = false;
 let signingOut = false;
+let holds = 0;
+let lossWaiting = false;
 
 /** Så længe venter log ud højst på, at push-tokenet afmeldes. */
 const PUSH_RELEASE_TIMEOUT_MS = 3_000;
@@ -102,16 +123,27 @@ const _useAuthStore = create<AuthState>((set, get) => ({
   offlineUserId: null,
   setSession: (session) => {
     revision++;
+    lossWaiting = false;
     const identity = session as SessionIdentity | null;
     const userId = identity?.user?.id ?? null;
     const previous = get().session as SessionIdentity | null;
     const previousUser = previous?.user?.id ?? get().offlineUserId;
     const changed = !session || (get().status === 'signIn'
       && (previousUser !== userId || (previous && previous.session?.id !== identity?.session?.id)));
-    if (!session || (previousUser && previousUser !== userId))
-      rydBrugerBundetState();
+    // Efter en mistet session er der ingen forrige bruger i hukommelsen, men
+    // køen husker, hvem den og en lokal timer tilhører.
+    const owner = previousUser ?? offlineQueue().ownerUserId;
+    const newOwner = !!userId && !!owner && owner !== userId;
+    if (newOwner)
+      gemLokalTimerHosEjeren();
+    if (!session || newOwner)
+      rydBrugerBundetState({ beholdLokalTimer: !session && !signingOut });
     else if (changed)
       clearReadContext();
+    if (newOwner)
+      handOverPendingStop(owner, userId);
+    else if (signingOut)
+      setPendingStop(null);
     if (userId) {
       clearExpectedAuthLink();
       offlineQueue().adoptOwner(userId);
@@ -144,6 +176,86 @@ const _useAuthStore = create<AuthState>((set, get) => ({
     }
   },
 }));
+
+/**
+ * Serveren kender ikke længere sessionen, fx efter en nulstillet adgangskode.
+ * Brugeren har ikke selv logget ud, så login-skærmen må ikke komme uden en forklaring.
+ */
+function endLostSession() {
+  if (_useAuthStore.getState().status === 'signOut')
+    return;
+  if (holds > 0) {
+    lossWaiting = true;
+    _useAuthStore.setState({ checking: false });
+    return;
+  }
+  _useAuthStore.getState().setSession(null);
+  showMessage({ message: translate('auth.session_ended'), type: 'warning', duration: 10_000 });
+}
+
+/**
+ * Mens en tidsformular er åben, venter login-skærmen: ellers kunne et kald i
+ * baggrunden tømme formularen, før brugeren nåede at gemme. Gem lægger posten i
+ * køen, og når formularen lukkes, kommer login-skærmen. Returnerer frigivelsen.
+ */
+export function holdLostSession(): () => void {
+  holds++;
+  return () => {
+    holds--;
+    // Efter formularens egen lukning, så navigationen ikke skiftes midt i den.
+    setTimeout(() => {
+      if (holds === 0 && lossWaiting)
+        endLostSession();
+    }, 0);
+  };
+}
+
+/** Så længe stoler vi på et tjek, der fandt sessionen i live. */
+const CONFIRMED_MS = 30_000;
+let sessionCheck: Promise<void> | null = null;
+let confirmed = { revision: -1, until: 0 };
+
+/**
+ * Et kald svarede 401, mens brugeren er logget ind. Ét 401 er ikke bevis nok
+ * til at logge ud, så serveren spørges direkte om sessionen, én gang uanset
+ * hvor mange kald der fejlede.
+ *
+ * Det er bevidst ikke `hydrate`: den henter alt forfra og bygger navigationen
+ * op på ny, også når sessionen lever. Et kald, der bliver ved med at svare
+ * 401, ville så køre i ring og lukke den formular, brugeren er i gang med.
+ */
+function checkSessionAfterDenial() {
+  if (sessionCheck || lossWaiting || switching || signingOut || _useAuthStore.getState().status !== 'signIn')
+    return;
+  if (confirmed.revision === revision && Date.now() < confirmed.until)
+    return;
+  sessionCheck = askServerAboutSession(revision).finally(() => {
+    sessionCheck = null;
+  });
+}
+
+async function askServerAboutSession(request: number) {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 10_000);
+  try {
+    const { data, error } = await authClient.getSession({ query: { disableCookieCache: true }, fetchOptions: { signal: controller.signal } });
+    // Et nyt login, et log ud eller en hydrering kom imellem og ved bedre.
+    if (request !== revision)
+      return;
+    if (error && error.status !== 401 && error.status !== 403)
+      return;
+    if (error || !data)
+      endLostSession();
+    else
+      confirmed = { revision, until: Date.now() + CONFIRMED_MS };
+  }
+  catch {
+    // Serveren kunne ikke nås: bliv logget ind. Næste 401 spørger igen.
+  }
+  finally {
+    clearTimeout(timeout);
+  }
+}
 
 async function hydrateSession(retry = false) {
   if (switching || signingOut)
@@ -202,7 +314,7 @@ async function hydrateSession(retry = false) {
       throw error;
     const session = error ? null : data;
     if (!session) {
-      _useAuthStore.getState().setSession(null);
+      endLostSession();
       return true;
     }
     verifiedUser = session.user.id;
@@ -229,7 +341,7 @@ async function hydrateSession(retry = false) {
     if (request !== revision)
       return;
     if (error instanceof TRPCClientError && error.data?.code === 'UNAUTHORIZED') {
-      _useAuthStore.getState().setSession(null);
+      endLostSession();
       return true;
     }
     if (proof && isTemporaryFailure(error)) {
@@ -277,16 +389,13 @@ function openOffline(proof: string | null, verifiedUser?: string) {
   _useAuthStore.setState({ status: 'signIn', checking: false, offlineUserId: restored?.user ?? null });
 }
 
-subscribeToReadAccessDenials((code) => {
-  if (code === 'UNAUTHORIZED') {
-    _useAuthStore.getState().setSession(null);
-  }
-  else {
-    revision++;
-    resetReadNavigation();
-    _useAuthStore.setState({ checking: false });
-  }
+subscribeToReadAccessDenials(() => {
+  revision++;
+  resetReadNavigation();
+  _useAuthStore.setState({ checking: false });
 });
+
+subscribeToUnauthorized(checkSessionAfterDenial);
 
 export const useAuthStore = createSelectors(_useAuthStore);
 

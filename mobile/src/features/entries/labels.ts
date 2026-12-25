@@ -1,3 +1,5 @@
+import type { FormErrorKey } from './form-state';
+import { formatDecimalInput } from '~/lib/format';
 import { translate } from '~/lib/i18n';
 
 type Named = { name: string } | null | undefined;
@@ -24,6 +26,11 @@ export function entryContextLabel(entry: EntryLike): string {
   // Undgå "Kunde · Kunde" når projektet hedder det samme som kunden
   const context = Array.from(new Set(parts)).join(' · ');
   return tags.length ? `${context} · ${tags.join(', ')}` : context;
+}
+
+/** Formularfejlens tekst med taleksempler i brugerens talformat — ens ved feltet og i beskeden øverst. */
+export function entryErrorText(key: FormErrorKey): string {
+  return translate(key, { example: formatDecimalInput(1.5), min: formatDecimalInput(0.01) });
 }
 
 /** Beskrivelsen, ellers konteksten — så en række aldrig er tom. */

@@ -22,6 +22,7 @@ import { EMPTY_TIMER } from './timer-logic';
 // eslint-disable-next-line import/first
 import {
   getPendingStop,
+  handOverPendingStop,
   PENDING_STOP_KEY,
   recoverPendingStop,
   resolvePendingStop,
@@ -152,6 +153,24 @@ describe('journal', () => {
 type StopOpts = { fallbackDescription: string; now?: Date; ownClaim?: boolean };
 type StopArgs = [TimerPersisted, StopOpts];
 const stopKind = (kind: string) => jest.fn((_state: TimerPersisted, _opts: StopOpts) => Promise.resolve({ kind }));
+
+describe('journalen ved kontoskift', () => {
+  beforeEach(() => mockMemory.clear());
+  const pending: PendingStop = { state: { ...EMPTY_TIMER, startTime: START }, stoppedAt: STOPPED_AT };
+
+  it('er skjult for den næste konto og kommer frem igen hos ejeren', () => {
+    setPendingStop(pending);
+    handOverPendingStop('bruger-1', 'bruger-2');
+    expect(getPendingStop()).toBeNull();
+    handOverPendingStop('bruger-2', 'bruger-1');
+    expect(getPendingStop()).toEqual(pending);
+  });
+
+  it('efterlader intet, når der ikke er et afbrudt stop', () => {
+    handOverPendingStop('bruger-1', 'bruger-2');
+    expect(mockMemory.size).toBe(0);
+  });
+});
 
 describe('recoverPendingStop', () => {
   beforeEach(() => mockMemory.clear());

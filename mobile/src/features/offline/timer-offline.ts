@@ -1,5 +1,6 @@
 import type { ExecuteOutcome } from './drain';
 import type { QueueItem } from './queue-logic';
+import type { EnqueueOptions } from './queue-store';
 import type { TimerPersisted, TimerSelection } from '~/features/timer/timer-logic';
 import { buildEntryInput, buildStartSyncInput, isLocalOnly } from '~/features/timer/timer-logic';
 import { getTimerState, timerActions } from '~/features/timer/timer-store';
@@ -15,8 +16,8 @@ import { offlineQueue } from './queue-store';
  * lokal (`pendingSync`), præcis som før. `startedAt` SKAL være samme øjeblik
  * som den lokale session: det er sessionens identitet i køen.
  */
-export function queueTimerStart(selection: TimerSelection, startedAt: Date): void {
-  offlineQueue().enqueue({ type: 'timer.start', payload: buildStartSyncInput(selection, startedAt) });
+export function queueTimerStart(selection: TimerSelection, startedAt: Date, opts?: EnqueueOptions): void {
+  offlineQueue().enqueue({ type: 'timer.start', payload: buildStartSyncInput(selection, startedAt) }, undefined, opts);
 }
 
 /** Er der en køet start for sessionen (serveren har den endnu ikke)? */
@@ -74,6 +75,12 @@ export function applyStartOutcomeLocally(
     return;
   }
 
+  if (outcome.kind === 'timer_paused') {
+    // Som `timer_stale`: sessionen bliver lokal, og stoppet gemmer posten direkte.
+    showMessage({ message: translate('offline.timer_stale_title'), description: translate('offline.timer_paused_body'), type: 'warning' });
+    return;
+  }
+
   if (!ours) {
     showMessage({ message: translate('offline.timer_conflict_title'), description: translate(dropped > 0 ? 'offline.timer_conflict_dropped' : 'offline.timer_conflict_clipped'), type: 'warning' });
     return;
@@ -111,12 +118,14 @@ export function applyStartOutcomeLocally(
  * `unconfirmed` sættes, når `time.create` faktisk blev kaldt og døde med tabt
  * forbindelse: serveren kan have gemt posten, så dræningen slår den op først.
  *
+ * `rejectedWith` sættes, når serveren afviste med 401: posten venter på login.
+ *
  * Returnerer timerne der bliver gemt.
  */
 export function queueTimerStop(
   state: TimerPersisted,
   fallbackDescription: string,
-  opts: { now?: Date; unconfirmed?: boolean } = {},
+  opts: { now?: Date; unconfirmed?: boolean } & EnqueueOptions = {},
 ): number {
   const now = opts.now ?? new Date();
   const payload = buildEntryInput(state, now, fallbackDescription);
@@ -131,6 +140,6 @@ export function queueTimerStop(
       // tidligere på dagen.
       ...(opts.unconfirmed ? { firstAttemptAt: now.toISOString() } : {}),
     },
-  });
+  }, undefined, { rejectedWith: opts.rejectedWith });
   return payload.hours;
 }

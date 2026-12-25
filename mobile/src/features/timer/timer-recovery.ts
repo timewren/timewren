@@ -112,6 +112,23 @@ export function setPendingStop(pending: PendingStop | null): void {
     storage.remove(PENDING_STOP_KEY);
 }
 
+/**
+ * En anden konto overtager telefonen. Et afbrudt stop er usendt tid og kan kun
+ * gøres færdigt af den, der trykkede stop: journalen lægges til side under
+ * hans bruger-id og kommer frem igen, når han logger ind.
+ */
+export function handOverPendingStop(from: string, to: string): void {
+  const journal = storage.getString(PENDING_STOP_KEY);
+  const waiting = storage.getString(`${PENDING_STOP_KEY}:${to}`);
+  if (journal)
+    storage.set(`${PENDING_STOP_KEY}:${from}`, journal);
+  storage.remove(PENDING_STOP_KEY);
+  if (waiting) {
+    storage.set(PENDING_STOP_KEY, waiting);
+    storage.remove(`${PENDING_STOP_KEY}:${to}`);
+  }
+}
+
 export type RecoveryResult
   = | { kind: 'none' }
     /** Stoppet var færdigt, eller var aldrig igang. */

@@ -67,6 +67,15 @@ describe('showMessage', () => {
     expect(spoken).toHaveBeenCalledWith('Gemt offline: 2 t. Synkroniseres automatisk.');
   });
 
+  it('lader advarsler og fejl stå, så de kan læses, medmindre kaldet selv sætter tiden', () => {
+    showMessage({ message: 'Ikke delt', description: 'Der står tid på pause.', type: 'warning' });
+    expect(toasted).toHaveBeenLastCalledWith(expect.objectContaining({ duration: 8000 }));
+    showMessage({ message: 'Ingen plads', type: 'danger' });
+    expect(toasted).toHaveBeenLastCalledWith(expect.objectContaining({ duration: 8000 }));
+    showMessage({ message: 'Ikke delt', type: 'warning', duration: 3000 });
+    expect(toasted).toHaveBeenLastCalledWith(expect.objectContaining({ duration: 3000 }));
+  });
+
   it('læser også en fejl højt — den lå tidligere kun i toasten', () => {
     showMessage({ message: 'Tiden blev IKKE gemt (1,25 t). Timeren kører stadig — prøv igen.', type: 'danger' });
     expect(spoken).toHaveBeenCalledWith('Tiden blev IKKE gemt (1,25 t). Timeren kører stadig — prøv igen.');

@@ -57,12 +57,13 @@ it('removes already saved reads on a scoped 403 from the server', async () => {
   expect(offlineReads.read(key)).toBeUndefined();
 });
 
-it('removes the snapshot when a non-cached procedure rejects the session', async () => {
+it('keeps the snapshot on a 401: the session check decides whether it goes', async () => {
   offlineReads.save(offlineReads.current(), key, [{ id: 'a', name: 'A' }]);
   globalThis.fetch = jest.fn(async () => reply({
     error: superjson.serialize({ message: 'Session revoked', code: -32001, data: { code: 'UNAUTHORIZED', httpStatus: 401 } }),
   }));
   await expect(client.user.getProfile.query()).rejects.toThrow('Session revoked');
-  expect(offlineReads.read(key)).toBeUndefined();
-  expect(offlineReads.current()).toBeUndefined();
+  await expect(client.clients.list.query({})).rejects.toThrow('Session revoked');
+  expect(offlineReads.read(key)?.data).toEqual([{ id: 'a', name: 'A' }]);
+  expect(offlineReads.current()).toBeDefined();
 });

@@ -55,6 +55,9 @@
     "intro": "Du har registrerat fakturerbar tid som ännu inte har fakturerats.",
     "statHours": "Ofakturerade timmar",
     "statValue": "Värde",
+    "otherClients": "{count, plural, one {# övrig kund} other {# övriga kunder}}",
+    "withoutValue": "Utan värde",
+    "withoutValueNote": "{hours} utan värde är medräknade i timmarna. Ett timpris kan saknas. Du kan ändra beloppet när du skapar fakturan.",
     "button": "Skapa faktura",
     "muted": "Påminnelsen kan stängas av under e-postinställningar.",
     "subject": "{value} i ofakturerade timmar"

@@ -6,6 +6,7 @@ import { act, fireEvent, render, screen, within } from '~/lib/test-utils';
 import { AccessibleSheetProvider, Modal, useModal } from './modal';
 
 const mockDismiss = jest.fn();
+const mockSheetProps = jest.fn();
 
 jest.mock('@gorhom/bottom-sheet', () => {
   const React = require('react');
@@ -22,7 +23,8 @@ jest.mock('@gorhom/bottom-sheet', () => {
   return {
     ...jest.requireActual('@gorhom/bottom-sheet/mock'),
     BottomSheetModalProvider: PortalProvider,
-    BottomSheetModal: ({ ref, handleComponent: Handle, containerComponent: Container, children, onChange, onDismiss }: any) => {
+    BottomSheetModal: ({ ref, handleComponent: Handle, containerComponent: Container, children, onChange, onDismiss, ...rest }: any) => {
+      mockSheetProps(rest);
       const [open, setOpen] = React.useState(false);
       React.useImperativeHandle(ref, () => ({
         present: () => setOpen(true),
@@ -120,4 +122,9 @@ it('can skip restoring focus when a sheet action takes the user to another scree
   act(() => jest.runOnlyPendingTimers());
   expect(mockDismiss).toHaveBeenCalledTimes(1);
   expect(focus).not.toHaveBeenCalled();
+});
+
+it('lets the sheet move above the keyboard itself on Android, where the window keeps its size', () => {
+  render(<Modal android_keyboardInputMode="adjustResize"><></></Modal>);
+  expect(mockSheetProps).toHaveBeenLastCalledWith(expect.objectContaining({ android_keyboardInputMode: 'adjustPan' }));
 });

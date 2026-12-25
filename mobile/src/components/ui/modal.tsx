@@ -45,6 +45,7 @@ import { translate } from '~/lib/i18n';
 import { BottomSheetScrollView } from './bottom-sheet';
 import colors from './colors';
 
+import { InsideSheetContext } from './sheet-context';
 import { StyledSvg } from './svg';
 import { Text } from './text';
 
@@ -131,9 +132,13 @@ export function Modal({ ref, snapPoints: _snapPoints = ['60%'] as (string | numb
   return (
     <BottomSheetModal
       backgroundStyle={backgroundStyle}
+      keyboardBlurBehavior="restore"
       // gorhom sætter accessible + label "Bottom Sheet" på containeren, hvilket
       // skjuler alt indhold for VoiceOver (og Maestro) på iOS.
       {...props}
+      // Appen tegner kant til kant på Android, så vinduet bliver ikke mindre, når tastaturet
+      // åbner. Med 'adjustResize' tror gorhom det modsatte og lader arket blive liggende.
+      android_keyboardInputMode="adjustPan"
       accessible={false}
       accessibilityLabel={null}
       accessibilityRole={null}
@@ -156,14 +161,20 @@ export function Modal({ ref, snapPoints: _snapPoints = ['60%'] as (string | numb
       enableDynamicSizing={false}
       handleComponent={renderHandleComponent}
     >
-      {scrollable
-        ? (
-            <BottomSheetScrollView>
-              <ModalHeader title={title} dismiss={modal.dismiss} focusRef={focusRef} />
-              {children}
-            </BottomSheetScrollView>
-          )
-        : children}
+      {typeof children === 'function'
+        ? children
+        : (
+            <InsideSheetContext value>
+              {scrollable
+                ? (
+                    <BottomSheetScrollView>
+                      <ModalHeader title={title} dismiss={modal.dismiss} focusRef={focusRef} />
+                      {children}
+                    </BottomSheetScrollView>
+                  )
+                : children}
+            </InsideSheetContext>
+          )}
     </BottomSheetModal>
   );
 }

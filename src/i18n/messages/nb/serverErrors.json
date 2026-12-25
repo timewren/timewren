@@ -613,6 +613,8 @@
       "microsoftNotConfigured": "Innlogging med Microsoft er ikke satt opp på denne installasjonen, så 'Bare SSO' kan ikke slås på.",
       "verifyDomainFirst": "Bekreft minst ett domene før 'Bare SSO' kan slås på, ellers ville regelen ikke gjelde for noen.",
       "connectMicrosoftFirst": "Koble Microsoft til din egen konto først (Innstillinger → Sikkerhet → Koble til Microsoft), ellers låser du deg selv ute når 'Bare SSO' er på.",
+      "tenantRequired": "Fyll inn og lagre Entra tenant-ID-en før du slår på 'Bare SSO'. Du finner den i Azure-portalen under Microsoft Entra ID → Oversikt (Directory (tenant) ID).",
+      "turnOffRequirementFirst": "Slå av 'Bare SSO' før du fjerner tenant-ID-en. Du kan bytte til en annen tenant-ID uten å slå det av.",
       "enable2faFirst": "Slå på tofaktorautentisering på din egen konto først, ellers låser du deg selv ute fra administrasjonen.",
       "invalidDomain": "Ugyldig domene. Skriv for eksempel example.com (uten @ eller https://).",
       "publicProviders": "Offentlige e-postleverandører (gmail.com, outlook.com osv.) kan ikke brukes til automatisk innmelding.",

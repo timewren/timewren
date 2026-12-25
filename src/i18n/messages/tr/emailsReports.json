@@ -55,6 +55,9 @@
     "intro": "Henüz faturalanmamış, faturalanabilir süre kaydettin.",
     "statHours": "Faturalanmamış saatler",
     "statValue": "Değer",
+    "otherClients": "{count, plural, one {# diğer müşteri} other {# diğer müşteri}}",
+    "withoutValue": "Değersiz",
+    "withoutValueNote": "Değeri olmayan {hours} saatlere dahil edildi. Saat ücreti eksik olabilir. Tutarı faturayı oluştururken düzeltebilirsin.",
     "button": "Fatura oluştur",
     "muted": "Hatırlatma, e-posta ayarlarından kapatılabilir.",
     "subject": "{value} değerinde faturalanmamış saat"

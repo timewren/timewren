@@ -16,6 +16,8 @@ function serverTimer(startTime: string | null, sessionId: string | null = null) 
   return { isRunning: startTime !== null, startTime, baseSeconds: 0, elapsedSeconds: 0, version: 1, intent: null, sessionId };
 }
 
+const mockSync = jest.fn(async (): Promise<unknown> => ({ success: true, version: 2 }));
+
 jest.mock('~/lib/api/trpc', () => {
   const { TRPCClientError: Actual } = jest.requireActual('@trpc/client');
   return {
@@ -28,6 +30,7 @@ jest.mock('~/lib/api/trpc', () => {
       },
       timerSync: {
         clear: { mutate: (...args: unknown[]) => mockClear(...(args as [])) },
+        sync: { mutate: (...args: unknown[]) => mockSync(...(args as [])) },
         getStateWithVersion: { query: (...args: unknown[]) => mockGetTimerState(...(args as [])) },
       },
       tags: {
@@ -44,7 +47,7 @@ function item(id: string, type: QueueItem['type'] = 'time.delete', extra: Partia
 
 /** Minimal in-memory store med samme actions som zustand-storen. */
 function fakeStore(initial: QueueItem[]) {
-  const state = { items: initial, isOnline: true, isSyncing: false, activeOrgId: null as string | null | undefined, ownerUserId: undefined as string | undefined };
+  const state = { items: initial, isOnline: true, isSyncing: false, activeOrgId: null as string | null | undefined, ownerUserId: undefined as string | undefined, parked: {} };
   const store = (): OfflineQueueStore => ({
     ...state,
     enqueue: () => null,
@@ -465,6 +468,17 @@ describe('drainQueue — tabt svar under dræningen', () => {
 
     expect(mockList).toHaveBeenCalled();
     expect(mockMutate).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('executeItem — start uden net, mens serveren holder tid på pause', () => {
+  it('beder serveren om ikke at kassere pausen, og melder den tilbage', async () => {
+    mockGetTimerState.mockResolvedValueOnce(serverTimer(null));
+    mockSync.mockResolvedValueOnce({ success: false, reason: 'paused_session', version: 5 });
+    // Payloaden er uden `refusePaused`, som en start lagt i køen af 1.0.2.
+    const start = item('s', 'timer.start', { payload: { startTime: 1 } } as unknown as Partial<QueueItem>);
+    await expect(executeItem(start)).resolves.toEqual({ kind: 'timer_paused' });
+    expect(mockSync).toHaveBeenCalledWith(expect.objectContaining({ refusePaused: true }));
   });
 });
 

@@ -518,12 +518,26 @@ export const MAIL_FIXTURES: { id: string; element: ReactElement }[] = [
     element: (
       <UnbilledReminderEmail
         userName={NAME}
-        totalUnbilledHours={14.5}
-        totalUnbilledValue={9425}
-        unbilledByClient={[
-          { name: KUNDE, hours: 9, value: 5850 },
-          { name: "Cykelværkstedet", hours: 5.5, value: 3575 },
-        ]}
+        figures={{
+          totalHours: 14.5,
+          totalValue: 9425,
+          rows: [
+            {
+              kind: "client",
+              clientId: "1",
+              name: KUNDE,
+              hours: 9,
+              value: 5850,
+            },
+            {
+              kind: "client",
+              clientId: "2",
+              name: "Cykelværkstedet",
+              hours: 5.5,
+              value: 3575,
+            },
+          ],
+        }}
       />
     ),
   },

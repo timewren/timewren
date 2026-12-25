@@ -14,7 +14,7 @@ jest.mock('expo-router', () => {
   const { Text } = require('react-native');
   const Stack = () => <Text>TimeTrack klar</Text>;
   Stack.Screen = () => null;
-  return { Stack, ErrorBoundary: ({ error }: { error: Error }) => <Text>{error.message}</Text> };
+  return { Stack, useRouter: () => ({ canDismiss: () => false, dismissAll: jest.fn(), replace: jest.fn() }), ErrorBoundary: ({ error }: { error: Error }) => <Text>{error.message}</Text> };
 });
 jest.mock('expo', () => {
   const splash = {

@@ -613,6 +613,8 @@
       "microsoftNotConfigured": "此安装尚未配置 Microsoft 登录，因此无法开启“仅限 SSO”。",
       "verifyDomainFirst": "开启“仅限 SSO”之前，请至少验证一个域名，否则该策略不会对任何人生效。",
       "connectMicrosoftFirst": "请先在你自己的账户中连接 Microsoft（设置 → 安全 → 连接 Microsoft），否则开启“仅限 SSO”后你会把自己锁在外面。",
+      "tenantRequired": "开启“仅限 SSO”之前，请先填写并保存 Entra 租户 ID。可在 Azure 门户的“Microsoft Entra ID → 概览”中找到（目录（租户）ID）。",
+      "turnOffRequirementFirst": "移除租户 ID 之前，请先关闭“仅限 SSO”。更换为其他租户 ID 时无需关闭。",
       "enable2faFirst": "请先为你自己的账户开启两步验证，否则你会无法进入管理界面。",
       "invalidDomain": "域名无效。请写成例如 example.com（不带 @ 或 https://）。",
       "publicProviders": "公共邮箱服务商（gmail.com、outlook.com 等）不能用于自动加入。",

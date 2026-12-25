@@ -22,18 +22,9 @@ export function offlineReadLink(url: string): TRPCLink<AppRouter> {
       const owner = offlineReads.current();
       if (!owner)
         return next(op);
+      if (!key)
+        return next(op);
       const accessOwner = offlineReads.accessOwner();
-      if (!key) {
-        return observable(observer => next(op).subscribe({
-          next: value => observer.next(value),
-          error: (error) => {
-            if (error.data?.code === 'UNAUTHORIZED')
-              denyReadAccess(accessOwner, 'UNAUTHORIZED');
-            observer.error(error);
-          },
-          complete: () => observer.complete(),
-        }));
-      }
 
       return observable((observer) => {
         let stopped = false;
@@ -65,9 +56,9 @@ export function offlineReadLink(url: string): TRPCLink<AppRouter> {
               observer.next(value);
             },
             error: (error) => {
-              const code = error.data?.code;
-              if (code === 'UNAUTHORIZED' || code === 'FORBIDDEN')
-                denyReadAccess(accessOwner, code);
+              // 401 hører til `unauthorizedLink`: sessionen tjekkes, før noget ryddes.
+              if (error.data?.code === 'FORBIDDEN')
+                denyReadAccess(accessOwner);
               observer.error(error);
             },
             complete: () => observer.complete(),

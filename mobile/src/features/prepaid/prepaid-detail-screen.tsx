@@ -261,7 +261,7 @@ function HoursSheet({ ref, title, noteLabel, requireNote, loading, onSubmit, tes
     onSubmit(n, note);
   };
   return (
-    <Modal ref={ref} title={title} snapPoints={['55%']} keyboardBehavior="interactive" keyboardBlurBehavior="restore" android_keyboardInputMode="adjustResize">
+    <Modal ref={ref} title={title} snapPoints={['55%']} keyboardBehavior="interactive" keyboardBlurBehavior="restore">
       <BottomSheetView className="px-4 pb-8">
         <Input label={translate('prepaid.hours')} value={hours} onChangeText={setHours} error={error} keyboardType="decimal-pad" placeholder={translate('prepaid.hours_placeholder')} testID={`${testID}-hours`} />
         <Input label={noteLabel} value={note} onChangeText={setNote} error={noteError} testID={`${testID}-note`} />

@@ -109,7 +109,6 @@ export function PickerField(props: PickerFieldProps) {
         snapPoints={snapPoints}
         title={label}
         keyboardBehavior="extend"
-        android_keyboardInputMode="adjustResize"
         backgroundStyle={{ backgroundColor: dark ? colors.neutral[900] : colors.white }}
       >
         <View className="px-4 pb-2">

@@ -613,6 +613,8 @@
       "microsoftNotConfigured": "Logowanie przez Microsoft nie jest skonfigurowane w tej instalacji, więc nie można włączyć opcji „Tylko SSO”.",
       "verifyDomainFirst": "Zweryfikuj co najmniej jedną domenę, zanim będzie można włączyć opcję „Tylko SSO”, bo inaczej zasada nie obejmie nikogo.",
       "connectMicrosoftFirst": "Najpierw połącz Microsoft ze swoim kontem (Ustawienia → Bezpieczeństwo → Połącz Microsoft), bo inaczej zablokujesz sobie dostęp po włączeniu opcji „Tylko SSO”.",
+      "tenantRequired": "Uzupełnij i zapisz identyfikator dzierżawcy Entra, zanim włączysz opcję „Tylko SSO”. Znajdziesz go w portalu Azure w sekcji Microsoft Entra ID → Przegląd (Directory (tenant) ID).",
+      "turnOffRequirementFirst": "Wyłącz opcję „Tylko SSO”, zanim usuniesz identyfikator dzierżawcy. Na inny identyfikator możesz przejść bez jej wyłączania.",
       "enable2faFirst": "Najpierw włącz uwierzytelnianie dwuskładnikowe na własnym koncie, bo inaczej zablokujesz sobie dostęp do administracji.",
       "invalidDomain": "Nieprawidłowa domena. Wpisz np. example.com (bez @ i https://).",
       "publicProviders": "Publicznych dostawców poczty (gmail.com, outlook.com itp.) nie można używać do automatycznego dołączania.",

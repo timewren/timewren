@@ -55,6 +55,9 @@
     "intro": "まだ請求していない請求対象の時間が記録されています。",
     "statHours": "未請求の時間",
     "statValue": "金額",
+    "otherClients": "{count, plural, other {その他のクライアント # 件}}",
+    "withoutValue": "金額なし",
+    "withoutValueNote": "金額のない {hours} も時間の合計に含まれています。時間単価が設定されていない可能性があります。金額は請求書の作成時に修正できます。",
     "button": "請求書を作成",
     "muted": "このリマインダーは、メール設定でオフにできます。",
     "subject": "未請求の時間が{value}分あります"

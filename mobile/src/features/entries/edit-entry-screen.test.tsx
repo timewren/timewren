@@ -58,6 +58,9 @@ jest.mock('~/lib/api', () => ({
   },
 }));
 
+const mockHold = jest.fn();
+jest.mock('~/features/auth/use-lost-session', () => ({ useHoldLostSession: () => mockHold() }));
+
 jest.mock('expo-router', () => ({
   useLocalSearchParams: () => ({ id: 'e1' }),
   useRouter: () => ({ back: jest.fn(), push: jest.fn() }),
@@ -122,4 +125,10 @@ describe('tags på en redigeret post', () => {
     const queued = await gem('none');
     expect(queued.meta).toBeUndefined();
   });
+});
+
+it('lader login-skærmen vente, mens formularen er åben', () => {
+  mockHold.mockClear();
+  render(<EditEntryScreen />);
+  expect(mockHold).toHaveBeenCalled();
 });

@@ -158,11 +158,10 @@ export function classifyError(error: unknown): ErrorKind {
 /**
  * Sand når serveren afviste, fordi sessionen er væk (401).
  *
- * Et genforsøg løser ikke det — brugeren skal logge ind igen — så en handling
- * han venter svar på skal vise fejlen, ikke lægge tiden i køen og melde den
- * gemt. I *dræningen* er det modsat: en kø-post skal netop overleve en udløbet
- * cookie, fordi næste login er det, der sender den videre. Derfor er det et
- * eget spørgsmål og ikke en ny permanent kode.
+ * Serveren har intet gemt, og et genforsøg hjælper først efter næste login. Tid
+ * skal derfor ligge i køen og vente på det, uden at tælle som et forsøg og uden
+ * at blive markeret ubekræftet. Derfor er det et eget spørgsmål og ikke en ny
+ * permanent kode.
  */
 export function isAuthFailure(error: unknown): boolean {
   return isTRPCClientError(error) && error.data?.code === 'UNAUTHORIZED';

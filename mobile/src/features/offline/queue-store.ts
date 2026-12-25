@@ -25,13 +25,26 @@ type QueueState = {
   /**
    * Bruger-id, køen er skrevet af. Bevares, når sessionen forsvinder under os,
    * så den samme bruger får sine usendte poster tilbage — og kun så en ANDEN
-   * konto på enheden ikke arver dem (`adoptOwner` tømmer ved skift).
+   * konto på enheden ikke arver dem (`adoptOwner` lægger dem til side).
    */
   ownerUserId: string | undefined;
+  /**
+   * Usendte poster fra andre konti på telefonen, pr. bruger-id. De vises og
+   * sendes aldrig, før samme konto logger ind igen.
+   */
+  parked: Record<string, QueueItem[]>;
+};
+
+export type EnqueueOptions = {
+  /**
+   * Fejlen, serveren netop afviste mutationen med, uden at gemme den (401).
+   * Elementet venter så på næste login i stedet for at blive sendt straks.
+   */
+  rejectedWith?: unknown;
 };
 
 type QueueActions = {
-  enqueue: (mutation: QueuedMutation, now?: Date) => QueueItem | null;
+  enqueue: (mutation: QueuedMutation, now?: Date, opts?: EnqueueOptions) => QueueItem | null;
   remove: (id: string) => void;
   markFailure: (id: string, error: unknown, now?: number) => void;
   retry: (id: string) => void;
@@ -42,7 +55,7 @@ type QueueActions = {
   patchItems: (fn: (items: QueueItem[]) => QueueItem[]) => void;
   /** Tøm hele køen (bruges ved logout så en anden bruger ikke arver ventende poster). */
   clearAll: () => void;
-  /** Log ind som `userId`: en anden kendt ejer tømmer køen, ellers overtages den. */
+  /** Log ind som `userId`: en anden kendt ejers poster lægges til side, ellers overtages køen. */
   adoptOwner: (userId: string) => void;
   setOnline: (online: boolean) => void;
   setSyncing: (syncing: boolean) => void;
@@ -96,11 +109,12 @@ const _useOfflineQueue = create<OfflineQueueStore>()(
       isSyncing: false,
       activeOrgId: undefined,
       ownerUserId: undefined,
-      enqueue: (input, now = new Date()) => {
+      parked: {},
+      enqueue: (input, now = new Date(), opts = {}) => {
         const mutation = withStartKey(input);
         const { activeOrgId } = get();
         const orgId = orgToStamp(activeOrgId);
-        const item: QueueItem = {
+        const fresh: QueueItem = {
           ...mutation,
           id: newId(),
           createdAt: now.toISOString(),
@@ -111,26 +125,43 @@ const _useOfflineQueue = create<OfflineQueueStore>()(
           ...withCreateKey(mutation),
           ...(orgId ? { orgId } : {}),
         };
+        const item = opts.rejectedWith ? afterFailure(fresh, opts.rejectedWith, now.getTime()) : fresh;
         const result = enqueueItem(get().items, item, { draining: get().isSyncing });
         if (!result.added)
           return null;
         set({ items: result.items });
         return item;
       },
-      remove: id => set(s => ({ items: s.items.filter(i => i.id !== id) })),
+      // Også blandt de parkerede: skiftede ejeren, mens posten var undervejs, må
+      // den ikke blive liggende og blive sendt igen.
+      remove: id => set(s => ({
+        items: s.items.filter(i => i.id !== id),
+        parked: Object.fromEntries(Object.entries(s.parked).map(([user, items]) => [user, items.filter(i => i.id !== id)])),
+      })),
       clearAll: () => set({ items: [] }),
       // Køen overlever en session, der forsvinder under os (udløbet cookie),
       // så en udløbet session må ikke slette time, brugeren ikke fik sendt.
       // Den må bare heller ikke give den næste konto på enheden videre: en
-      // anden KENDT ejer tømmer den. `undefined` (aldrig logget ind siden
-      // opdateringen) overtages uden tømning, så ældre køer ikke taber tid.
+      // anden KENDT ejers poster parkeres under hans bruger-id og kommer frem
+      // igen, når han logger ind. `undefined` (aldrig logget ind siden
+      // opdateringen) overtages, så ældre køer ikke taber tid.
       // Samme ejer: alt, der kun ventede på et nyt login — eller på en ny
       // appversion efter CLIENT_TOO_OLD — vækkes. Først HER, efter ejer-tjekket,
       // så en anden kontos session aldrig dræner dem.
       adoptOwner: userId =>
-        set(s => (s.ownerUserId && s.ownerUserId !== userId
-          ? { ownerUserId: userId, items: [] }
-          : { ownerUserId: userId, items: resumeAfterUpdate(resumeAfterLogin(s.items), CLIENT_VERSION) })),
+        set((s) => {
+          const { [userId]: own = [], ...parked } = s.parked;
+          let items = s.items;
+          if (s.ownerUserId && s.ownerUserId !== userId) {
+            if (s.items.length > 0)
+              parked[s.ownerUserId] = s.items;
+            items = own;
+          }
+          else if (own.length > 0) {
+            items = [...own, ...s.items];
+          }
+          return { ownerUserId: userId, parked, items: resumeAfterUpdate(resumeAfterLogin(items), CLIENT_VERSION) };
+        }),
       markFailure: (id, error, now = Date.now()) =>
         set(s => ({ items: s.items.map(i => (i.id === id ? afterFailure(i, error, now) : i)) })),
       retry: id => set(s => ({ items: s.items.map(i => (i.id === id ? resetForRetry(i) : i)) })),
@@ -151,7 +182,7 @@ const _useOfflineQueue = create<OfflineQueueStore>()(
       storage: createJSONStorage(() => mmkvStorage),
       // Køen og dens ejer persisteres — online/sync/org er runtime-tilstand.
       partialize: state =>
-        ({ items: state.items, ownerUserId: state.ownerUserId }) as OfflineQueueStore,
+        ({ items: state.items, ownerUserId: state.ownerUserId, parked: state.parked }) as OfflineQueueStore,
     },
   ),
 );

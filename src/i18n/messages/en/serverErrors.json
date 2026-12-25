@@ -723,6 +723,8 @@
       "microsoftNotConfigured": "Microsoft sign-in is not configured on this installation, so 'SSO only' cannot be turned on.",
       "verifyDomainFirst": "Verify at least one domain before 'SSO only' can be turned on, otherwise the policy would apply to no one.",
       "connectMicrosoftFirst": "Connect Microsoft to your own account first (Settings → Security → Connect Microsoft), otherwise you lock yourself out when 'SSO only' is on.",
+      "tenantRequired": "Fill in and save your Entra tenant ID before turning on 'SSO only'. You find it in the Azure portal under Microsoft Entra ID → Overview (Directory (tenant) ID).",
+      "turnOffRequirementFirst": "Turn off 'SSO only' before you remove the tenant ID. You can switch to another tenant ID without turning it off.",
       "enable2faFirst": "Turn on two-factor authentication on your own account first, otherwise you lock yourself out of administration.",
       "invalidDomain": "Invalid domain. Write e.g. example.com (without @ or https://).",
       "publicProviders": "Public email providers (gmail.com, outlook.com etc.) cannot be used for auto-join.",

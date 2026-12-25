@@ -8,6 +8,7 @@ import { Pressable, View } from 'react-native';
 import { useUniwind } from 'uniwind';
 import { ColorDot, colors, EmptyState, ErrorState, ListRow, ListSkeleton, Modal, Text } from '~/components/ui';
 import { BottomSheetTextInput } from '~/components/ui/bottom-sheet';
+import { useCapabilities } from '~/features/capabilities/use-capabilities';
 import { OfflineReadNotice } from '~/features/offline/components/offline-read-notice';
 import { useClientChoices, useProjectChoices } from '~/lib/api/use-offline-read';
 import { translate } from '~/lib/i18n';
@@ -102,7 +103,6 @@ export function ProjectPickerModal({ ref, onDismiss, onSelect }: Props) {
       title={client ? client.name : translate('timer.pick_client')}
       keyboardBehavior="interactive"
       keyboardBlurBehavior="restore"
-      android_keyboardInputMode="adjustResize"
       onDismiss={() => {
         back();
         onDismiss?.();
@@ -136,6 +136,7 @@ type ClientStepProps = {
 
 function ClientStep({ clientsQuery, query, onPick, onChoose }: ClientStepProps) {
   const { data, isLoading, isError, refetch, offline, savedAt } = clientsQuery;
+  const caps = useCapabilities();
   useAnnounceVisible({ isLoading, isError }, translate('timer.clients_loaded'));
   const clients = React.useMemo(
     () => (data ?? []).filter(cl => matches(cl.name, query)),
@@ -143,11 +144,6 @@ function ClientStep({ clientsQuery, query, onPick, onChoose }: ClientStepProps) 
   );
   if (!offline && isLoading)
     return <View className="px-4"><ListSkeleton rows={4} /></View>;
-  // Uden denne ville et fejlet kald vise "Du har ingen kunder endnu" — en
-  // påstand om brugerens kunder, der skyldes et netværksproblem.
-  if (!offline && isError)
-    return <View className="px-4"><ErrorState onRetry={() => void refetch()} /></View>;
-
   const internal = !query.trim()
     ? (
         <ListRow
@@ -161,6 +157,15 @@ function ClientStep({ clientsQuery, query, onPick, onChoose }: ClientStepProps) 
         />
       )
     : null;
+
+  // Uden modulet "Kunder" afviser serveren listen. Timeren skal stadig kunne
+  // startes som intern tid, og "Prøv igen" ville aldrig lykkes.
+  if (!offline && isError && caps.hasData && !caps.isEnabled('clients'))
+    return <View>{internal}</View>;
+  // Uden denne ville et fejlet kald vise "Du har ingen kunder endnu" — en
+  // påstand om brugerens kunder, der skyldes et netværksproblem.
+  if (!offline && isError)
+    return <View className="px-4"><ErrorState onRetry={() => void refetch()} /></View>;
 
   return (
     <BottomSheetFlatList

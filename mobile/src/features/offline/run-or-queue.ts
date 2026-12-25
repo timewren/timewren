@@ -1,14 +1,16 @@
 import type { CreateMeta, QueuedMutation } from './queue-logic';
+import type { EnqueueOptions } from './queue-store';
 import { isClientTooOld } from '~/lib/api/client-version';
 import { isNetworkFailure } from '~/lib/api/error-reporting';
 import { enqueueOffline, isOffline } from './enqueue';
+import { isAuthFailure } from './queue-logic';
 
 export type SubmitResult = { kind: 'sent' } | { kind: 'queued' };
 
 type Deps = {
   /** Sand når vi KUN ved vi er offline. Standard: onlineManager. */
   online?: () => boolean;
-  enqueue?: (mutation: QueuedMutation) => void;
+  enqueue?: (mutation: QueuedMutation, opts?: EnqueueOptions) => void;
   /** Tidspunktet for det kald der sendes — stempler `firstAttemptAt`. */
   now?: () => string;
 };
@@ -38,7 +40,10 @@ function markUnconfirmed(mutation: QueuedMutation, sentAt: string): QueuedMutati
  * kælder, mobilmast der hopper) står den på "online", kaldet fejler, og
  * brugeren taber sin registrering. Det er præcis den fejl der ikke må ske.
  *
- * KUN tabt forbindelse køes. En permanent afvisning (zod, manglende adgang)
+ * Et 401 køes også: serveren har lukket sessionen og gemte intet, så posten
+ * venter på næste login i stedet for at forsvinde bag login-skærmen.
+ *
+ * Alt andet køes ikke. En permanent afvisning (zod, manglende adgang)
  * er en reel fejl, brugeren skal se den, og en 5xx kan have oprettet posten —
  * begge kastes videre til kalderens egen fejlhåndtering.
  */
@@ -64,6 +69,11 @@ export async function runOrQueue(
     // når appen er opdateret — i stedet for at gå tabt bag opdateringsbeskeden.
     if (isClientTooOld(error)) {
       enqueue(mutation);
+      return { kind: 'queued' };
+    }
+    // Afvist, før serveren gemte noget: derfor ikke `unconfirmed`.
+    if (isAuthFailure(error)) {
+      enqueue(mutation, { rejectedWith: error });
       return { kind: 'queued' };
     }
     if (!isNetworkFailure(error))

@@ -55,6 +55,9 @@
     "intro": "Du hast abrechenbare Zeit erfasst, die noch nicht abgerechnet wurde.",
     "statHours": "Nicht abgerechnete Stunden",
     "statValue": "Wert",
+    "otherClients": "{count, plural, one {# weiterer Kunde} other {# weitere Kunden}}",
+    "withoutValue": "Ohne Wert",
+    "withoutValueNote": "{hours} ohne Wert sind in den Stunden enthalten. Möglicherweise fehlt ein Stundensatz. Du kannst den Betrag beim Erstellen der Rechnung anpassen.",
     "button": "Rechnung erstellen",
     "muted": "Die Erinnerung kann in den E-Mail-Einstellungen ausgeschaltet werden.",
     "subject": "{value} an nicht abgerechneten Stunden"

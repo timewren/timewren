@@ -18,11 +18,19 @@ jest.mock('~/lib/storage', () => ({
 const mockClearQueue = jest.fn();
 const mockAdoptOwner = jest.fn();
 const mockSetActiveOrgId = jest.fn();
-jest.mock('~/features/offline/queue-store', () => ({ offlineQueue: () => ({ clearAll: mockClearQueue, adoptOwner: mockAdoptOwner, setActiveOrgId: mockSetActiveOrgId }) }));
+jest.mock('~/features/offline/queue-store', () => ({ offlineQueue: () => ({ clearAll: mockClearQueue, adoptOwner: mockAdoptOwner, setActiveOrgId: mockSetActiveOrgId, ownerUserId: mockOwner.id }) }));
+const mockOwner = { id: undefined as string | undefined };
+const mockQueueTimerStop = jest.fn();
+jest.mock('~/features/offline/timer-offline', () => ({ queueTimerStop: (...a: unknown[]) => mockQueueTimerStop(...a) }));
 const mockSetPendingStop = jest.fn();
-jest.mock('~/features/timer/timer-recovery', () => ({ setPendingStop: (...a: unknown[]) => mockSetPendingStop(...a) }));
+const mockHandOver = jest.fn();
+jest.mock('~/features/timer/timer-recovery', () => ({
+  setPendingStop: (...a: unknown[]) => mockSetPendingStop(...a),
+  handOverPendingStop: (...a: unknown[]) => mockHandOver(...a),
+}));
 const mockResetTimer = jest.fn();
-jest.mock('~/features/timer/timer-store', () => ({ timerActions: () => ({ reset: (...a: unknown[]) => mockResetTimer(...a) }) }));
+const mockTimer = { state: { startTime: null as string | null, pendingSync: false } };
+jest.mock('~/features/timer/timer-store', () => ({ getTimerState: () => mockTimer.state, timerActions: () => ({ reset: (...a: unknown[]) => mockResetTimer(...a) }) }));
 const mockOrder: string[] = [];
 const mockForgetPushSession = jest.fn();
 jest.mock('~/features/notifications/push-registration', () => ({
@@ -31,6 +39,9 @@ jest.mock('~/features/notifications/push-registration', () => ({
     mockOrder.push('push');
   }),
 }));
+jest.mock('~/lib/i18n', () => ({ translate: (key: string) => key }));
+const mockShowMessage = jest.fn();
+jest.mock('~/lib/notify', () => ({ showMessage: (...a: unknown[]) => mockShowMessage(...a) }));
 const mockClearQueries = jest.fn();
 jest.mock('~/lib/api/provider', () => ({ queryClient: { clear: () => mockClearQueries(), removeQueries: jest.fn(), cancelQueries: jest.fn() } }));
 
@@ -41,13 +52,15 @@ import type { AuthSession } from '~/lib/auth/client';
 // eslint-disable-next-line import/first
 import { readQuickStart, rememberQuickStart } from '~/features/home/quick-start';
 // eslint-disable-next-line import/first
+import { reportUnauthorized } from '~/lib/api/unauthorized-link';
+// eslint-disable-next-line import/first
 import { authClient } from '~/lib/auth/client';
 // eslint-disable-next-line import/first
 import { expectAuthLink, isAuthLinkExpected } from '~/lib/auth/expected-link';
 // eslint-disable-next-line import/first
 import { __setCookie } from '../../../__mocks__/auth-client';
 // eslint-disable-next-line import/first
-import { changeActiveOrganization, hydrateAuth, setSession, signOut, useAuthStore } from './use-auth-store';
+import { changeActiveOrganization, holdLostSession, hydrateAuth, setSession, signOut, useAuthStore } from './use-auth-store';
 
 const task = {
   clientId: 'c1',
@@ -71,8 +84,13 @@ beforeEach(() => {
   mockSetActiveOrgId.mockClear();
   mockForgetPushSession.mockClear();
   mockSetPendingStop.mockClear();
+  mockHandOver.mockClear();
   mockResetTimer.mockClear();
   mockClearQueries.mockClear();
+  mockShowMessage.mockClear();
+  mockQueueTimerStop.mockReset();
+  mockOwner.id = undefined;
+  mockTimer.state = { startTime: null, pendingSync: false };
   useAuthStore.setState({ status: 'idle', session: null });
 });
 
@@ -199,7 +217,8 @@ describe('session, der forsvinder under os', () => {
     expect(useAuthStore.getState().session).toBeNull();
     expect(useAuthStore.getState().status).toBe('signOut');
     expect(readQuickStart()).toBeNull();
-    expect(mockSetPendingStop).toHaveBeenCalledWith(null);
+    // Et afbrudt stop er usendt tid: det gøres færdigt ved næste login.
+    expect(mockSetPendingStop).not.toHaveBeenCalled();
     expect(mockResetTimer).toHaveBeenCalled();
     expect(mockClearQueries).toHaveBeenCalled();
   });
@@ -241,4 +260,246 @@ it('afmelder push, mens login-cookien stadig findes, før serveren logger ud', a
   await signOut();
   expect(mockOrder).toEqual(['push', 'signOut']);
   expect(useAuthStore.getState().status).toBe('signOut');
+});
+
+describe('en session, serveren har tilbagekaldt', () => {
+  const revoked = { data: null, error: null } as Awaited<ReturnType<typeof authClient.getSession>>;
+
+  it('sender brugeren til login med en forklaring og beholder køen', async () => {
+    __setCookie('session=test');
+    setSession(sessionFor('bruger-1'));
+    jest.mocked(authClient.getSession).mockResolvedValueOnce(revoked);
+
+    await hydrateAuth();
+
+    expect(useAuthStore.getState().status).toBe('signOut');
+    expect(mockClearQueue).not.toHaveBeenCalled();
+    expect(mockShowMessage).toHaveBeenCalledTimes(1);
+    expect(mockShowMessage).toHaveBeenCalledWith(expect.objectContaining({ message: 'auth.session_ended', type: 'warning' }));
+  });
+
+  it('forklarer det ikke to gange, og ikke efter et log ud, brugeren selv valgte', async () => {
+    __setCookie('session=test');
+    setSession(sessionFor('bruger-1'));
+    await signOut();
+    __setCookie('session=test');
+    jest.mocked(authClient.getSession).mockResolvedValueOnce(revoked);
+
+    await hydrateAuth();
+
+    expect(mockShowMessage).not.toHaveBeenCalled();
+  });
+});
+
+type Reply = Awaited<ReturnType<typeof authClient.getSession>>;
+const getSession = jest.mocked(authClient.getSession);
+const gone = { data: null, error: null } as Reply;
+const alive = { data: sessionFor('bruger-1'), error: null } as unknown as Reply;
+
+async function settle() {
+  for (let i = 0; i < 10; i++)
+    await Promise.resolve();
+}
+
+function openAppSignedIn() {
+  getSession.mockReset();
+  getSession.mockResolvedValue(gone);
+  __setCookie('session=test');
+  useAuthStore.setState({ status: 'signIn', session: null });
+  setSession(sessionFor('bruger-1'));
+}
+
+describe('401 fra et kald, mens appen er åben', () => {
+  beforeEach(openAppSignedIn);
+
+  it('spørger serveren én gang ved flere samtidige 401 og logger ud med en forklaring', async () => {
+    reportUnauthorized();
+    reportUnauthorized();
+    reportUnauthorized();
+    await settle();
+    expect(getSession).toHaveBeenCalledTimes(1);
+    expect(getSession).toHaveBeenCalledWith(expect.objectContaining({ query: { disableCookieCache: true } }));
+    expect(useAuthStore.getState().status).toBe('signOut');
+    expect(mockShowMessage).toHaveBeenCalledTimes(1);
+    expect(mockShowMessage).toHaveBeenCalledWith(expect.objectContaining({ message: 'auth.session_ended' }));
+    expect(mockClearQueue).not.toHaveBeenCalled();
+  });
+
+  it.each([401, 403])('logger også ud, når sessionstjekket selv svarer %s', async (status) => {
+    getSession.mockResolvedValue({ data: null, error: { status } } as unknown as Reply);
+    reportUnauthorized();
+    await settle();
+    expect(useAuthStore.getState().status).toBe('signOut');
+  });
+
+  it('bliver logget ind, når sessionen lever, og spørger ikke igen lige efter', async () => {
+    getSession.mockResolvedValue(alive);
+    const key = useAuthStore.getState().navigationKey;
+    reportUnauthorized();
+    await settle();
+    reportUnauthorized();
+    await settle();
+    expect(getSession).toHaveBeenCalledTimes(1);
+    expect(useAuthStore.getState().status).toBe('signIn');
+    // Skærmen, brugeren er i gang med, må ikke bygges op på ny.
+    expect(useAuthStore.getState().navigationKey).toBe(key);
+    expect(mockShowMessage).not.toHaveBeenCalled();
+  });
+
+  it('spørger igen, når der er gået et stykke tid', async () => {
+    getSession.mockResolvedValue(alive);
+    const now = Date.now();
+    const clock = jest.spyOn(Date, 'now').mockReturnValue(now);
+    reportUnauthorized();
+    await settle();
+    clock.mockReturnValue(now + 31_000);
+    getSession.mockResolvedValue(gone);
+    reportUnauthorized();
+    await settle();
+    clock.mockRestore();
+    expect(getSession).toHaveBeenCalledTimes(2);
+    expect(useAuthStore.getState().status).toBe('signOut');
+  });
+
+  it('bliver logget ind, når tjekket ikke når serveren, og prøver igen ved næste 401', async () => {
+    getSession.mockRejectedValueOnce(new TypeError('Network request failed'));
+    reportUnauthorized();
+    await settle();
+    getSession.mockResolvedValueOnce({ data: null, error: { status: 503 } } as unknown as Reply);
+    reportUnauthorized();
+    await settle();
+    expect(getSession).toHaveBeenCalledTimes(2);
+    expect(useAuthStore.getState().status).toBe('signIn');
+    expect(mockShowMessage).not.toHaveBeenCalled();
+  });
+});
+
+describe('401, hvor sessionen ikke skal tjekkes', () => {
+  beforeEach(openAppSignedIn);
+
+  it('spørger ikke under et organisationsskift', async () => {
+    getSession.mockResolvedValue(alive);
+    await changeActiveOrganization(async () => {
+      reportUnauthorized();
+      await settle();
+      expect(getSession).not.toHaveBeenCalled();
+    });
+  });
+
+  it('spørger ikke, når brugeren selv logger ud eller allerede er logget ud', async () => {
+    const leaving = signOut();
+    reportUnauthorized();
+    await leaving;
+    reportUnauthorized();
+    await settle();
+    expect(getSession).not.toHaveBeenCalled();
+    expect(mockShowMessage).not.toHaveBeenCalled();
+  });
+
+  it('ignorerer et svar, der kommer efter et nyt login', async () => {
+    let reply!: (value: Reply) => void;
+    getSession.mockImplementationOnce(() => new Promise((resolve) => {
+      reply = resolve;
+    }));
+    reportUnauthorized();
+    setSession(sessionFor('bruger-1'));
+    reply(gone);
+    await settle();
+    expect(useAuthStore.getState().status).toBe('signIn');
+  });
+});
+
+describe('en åben tidsformular', () => {
+  beforeEach(openAppSignedIn);
+  const tick = () => new Promise(resolve => setTimeout(resolve, 5));
+
+  it('holder login-skærmen tilbage, til formularen er lukket', async () => {
+    const release = holdLostSession();
+    reportUnauthorized();
+    await settle();
+    expect(useAuthStore.getState().status).toBe('signIn');
+    expect(mockShowMessage).not.toHaveBeenCalled();
+    // Svaret kendes: flere 401 fra formularens egne kald spørger ikke igen.
+    reportUnauthorized();
+    await settle();
+    expect(getSession).toHaveBeenCalledTimes(1);
+
+    release();
+    await tick();
+    expect(useAuthStore.getState().status).toBe('signOut');
+    expect(mockShowMessage).toHaveBeenCalledTimes(1);
+  });
+
+  it('spærrer ikke skærmen, når det er hydreringen, der finder sessionen lukket', async () => {
+    const release = holdLostSession();
+    await hydrateAuth();
+    expect(useAuthStore.getState()).toMatchObject({ status: 'signIn', checking: false });
+    release();
+    await tick();
+    expect(useAuthStore.getState().status).toBe('signOut');
+  });
+
+  it('gør intet ved lukning, når sessionen lever', async () => {
+    holdLostSession()();
+    await tick();
+    expect(useAuthStore.getState().status).toBe('signIn');
+  });
+
+  it('glemmer den mistede session efter et nyt login', async () => {
+    const release = holdLostSession();
+    reportUnauthorized();
+    await settle();
+    setSession(sessionFor('bruger-1'));
+    release();
+    await tick();
+    expect(useAuthStore.getState().status).toBe('signIn');
+  });
+});
+
+describe('en timer, serveren aldrig har set', () => {
+  const local = { startTime: '2026-12-25T08:00:00.000Z', pendingSync: true };
+
+  beforeEach(() => {
+    setSession(sessionFor('bruger-1'));
+    mockOwner.id = 'bruger-1';
+    mockResetTimer.mockClear();
+  });
+
+  it('kører videre, når sessionen forsvinder, og samme konto logger ind igen', () => {
+    mockTimer.state = local;
+    setSession(null);
+    setSession(sessionFor('bruger-1'));
+    expect(mockResetTimer).not.toHaveBeenCalled();
+    expect(mockQueueTimerStop).not.toHaveBeenCalled();
+  });
+
+  it('ryddes stadig, når serveren kender den', () => {
+    mockTimer.state = { ...local, pendingSync: false };
+    setSession(null);
+    expect(mockResetTimer).toHaveBeenCalled();
+  });
+
+  it('ryddes, når brugeren selv logger ud', async () => {
+    mockTimer.state = local;
+    await signOut();
+    expect(mockResetTimer).toHaveBeenCalled();
+    expect(mockSetPendingStop).toHaveBeenCalledWith(null);
+    expect(mockQueueTimerStop).not.toHaveBeenCalled();
+  });
+
+  it('gemmes i ejerens kø, før en anden konto overtager telefonen', () => {
+    mockTimer.state = local;
+    setSession(null);
+    mockAdoptOwner.mockClear();
+    mockQueueTimerStop.mockImplementation(() => {
+      expect(mockAdoptOwner).not.toHaveBeenCalled();
+      expect(mockResetTimer).not.toHaveBeenCalled();
+    });
+    setSession(sessionFor('bruger-2'));
+    expect(mockQueueTimerStop).toHaveBeenCalledTimes(1);
+    expect(mockQueueTimerStop).toHaveBeenCalledWith(local, 'timer.default_description');
+    expect(mockResetTimer).toHaveBeenCalled();
+    expect(mockHandOver).toHaveBeenCalledWith('bruger-1', 'bruger-2');
+    expect(mockAdoptOwner).toHaveBeenCalledWith('bruger-2');
+  });
 });

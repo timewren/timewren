@@ -1,6 +1,7 @@
 import type { QueueItem } from './queue-logic';
 import type { OfflineQueueStore } from './queue-store';
 import { isStaleStartRejection, TIMER_SOURCE } from '~/features/timer/timer-logic';
+import { PAUSED_SESSION } from '~/features/timer/timer-service';
 import { trpcClient } from '~/lib/api/trpc';
 import { captureError } from '~/lib/monitoring';
 import { alreadyCreated } from './create-dedup';
@@ -22,7 +23,9 @@ export type ExecuteOutcome
      * allerede gemt fra en anden enhed. Endeligt — et nyt forsøg giver samme
      * svar, så starten fjernes, og sessionen bliver på telefonen.
      */
-    | { kind: 'timer_stale' };
+    | { kind: 'timer_stale' }
+    /** Serveren holder ugemt tid på pause. Den røres ikke, og sessionen bliver på telefonen. */
+    | { kind: 'timer_paused' };
 
 function toMs(value: string | Date | null | undefined): number | null {
   if (!value)
@@ -50,11 +53,14 @@ async function executeTimerStart(item: StartItem): Promise<ExecuteOutcome> {
   if (server.isRunning)
     return { kind: 'timer_conflict', otherStart: toMs(server.startTime) };
 
-  const result = await trpcClient.timerSync.sync.mutate(item.payload);
+  // En start fra en ældre app-version ligger i køen uden `refusePaused`.
+  const result = await trpcClient.timerSync.sync.mutate({ ...item.payload, refusePaused: true });
   if (result.success)
     return { kind: 'timer_started', version: result.version ?? server.version, sessionId: (result as { sessionId?: string | null }).sessionId ?? null };
   if (isStaleStartRejection(result))
     return { kind: 'timer_stale' };
+  if (result.reason === PAUSED_SESSION)
+    return { kind: 'timer_paused' };
   if (result.reason === 'already_running') {
     // En ældre server sender ikke den kørende timers start med. Uden den kan
     // vores tid ikke klippes, så læs den — og prøv hellere igen end at gemme

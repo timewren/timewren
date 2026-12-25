@@ -52,7 +52,7 @@ function stopCreate(id = 'stop', minutes = 60, clearTimer = false): QueueItem {
 }
 
 function fakeStore(initial: QueueItem[]) {
-  const state = { items: initial, isOnline: true, isSyncing: false, activeOrgId: undefined as string | null | undefined, ownerUserId: undefined as string | undefined };
+  const state = { items: initial, isOnline: true, isSyncing: false, activeOrgId: undefined as string | null | undefined, ownerUserId: undefined as string | undefined, parked: {} };
   const store = (): OfflineQueueStore => ({
     ...state,
     enqueue: () => null,

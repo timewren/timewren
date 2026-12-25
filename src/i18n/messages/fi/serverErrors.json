@@ -613,6 +613,8 @@
       "microsoftNotConfigured": "Microsoft-kirjautumista ei ole määritetty tässä asennuksessa, joten \"vain SSO\" -tilaa ei voi ottaa käyttöön.",
       "verifyDomainFirst": "Vahvista vähintään yksi domain ennen kuin \"vain SSO\" voidaan ottaa käyttöön, muuten käytäntö ei koskisi ketään.",
       "connectMicrosoftFirst": "Yhdistä ensin Microsoft omaan tiliisi (Asetukset → Tietoturva → Yhdistä Microsoft), muuten lukitset itsesi ulos, kun \"vain SSO\" on käytössä.",
+      "tenantRequired": "Täytä ja tallenna Entra-vuokraajan tunnus ennen kuin otat \"vain SSO\" -tilan käyttöön. Löydät sen Azure-portaalista kohdasta Microsoft Entra ID → Overview (Directory (tenant) ID).",
+      "turnOffRequirementFirst": "Poista \"vain SSO\" käytöstä ennen kuin poistat vuokraajan tunnuksen. Voit vaihtaa toiseen vuokraajan tunnukseen poistamatta sitä käytöstä.",
       "enable2faFirst": "Ota ensin kaksivaiheinen tunnistautuminen käyttöön omalla tililläsi, muuten lukitset itsesi ulos hallinnasta.",
       "invalidDomain": "Virheellinen domain. Kirjoita esim. example.com (ilman @-merkkiä tai https://).",
       "publicProviders": "Julkisia sähköpostipalveluja (gmail.com, outlook.com jne.) ei voi käyttää automaattiseen liittymiseen.",

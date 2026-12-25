@@ -5,17 +5,16 @@ import { offlineReadDisk } from './offline-read-storage';
 export const offlineReadClient = new QueryClient({ defaultOptions: { queries: { gcTime: Infinity } } });
 export const offlineReads = createOfflineReadCache(offlineReadClient, offlineReadDisk);
 
-type Denial = 'UNAUTHORIZED' | 'FORBIDDEN';
-const accessListeners = new Set<(code: Denial) => void>();
+const accessListeners = new Set<() => void>();
 
-export function subscribeToReadAccessDenials(listener: (code: Denial) => void) {
+export function subscribeToReadAccessDenials(listener: () => void) {
   accessListeners.add(listener);
 }
 
-export function denyReadAccess(owner: symbol | undefined, code: Denial) {
+export function denyReadAccess(owner: symbol | undefined) {
   if (!owner || owner !== offlineReads.accessOwner())
     return;
   offlineReads.clear();
   for (const listener of accessListeners)
-    listener(code);
+    listener();
 }

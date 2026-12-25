@@ -12,9 +12,11 @@ import { KeyboardProvider } from 'react-native-keyboard-controller';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { RootErrorScreen } from '~/components/root-error-screen';
 import { AccessibleSheetProvider } from '~/components/ui/modal';
+import { modalScreen } from '~/components/ui/modal-screen';
 import { useThemeConfig } from '~/components/ui/use-theme-config';
 import { ClientTooOldModal } from '~/features/app-update/client-too-old-modal';
 import { hydrateAuth, useAuthStore } from '~/features/auth/use-auth-store';
+import { useLoginAfterLostSession } from '~/features/auth/use-lost-session';
 import { StoreTransactionObserver } from '~/features/billing/store-transaction-observer';
 import { FeedbackBubble } from '~/features/feedback/feedback-bubble';
 import { installConsoleCapture } from '~/features/feedback/feedback-store';
@@ -56,6 +58,7 @@ export default function RootLayout() {
   const [startupError, setStartupError] = React.useState<Error>();
 
   React.useLayoutEffect(loadSelectedTheme, []);
+  useLoginAfterLostSession();
 
   // APIProvider starter auth-tjekket, når netværksstatus kendes (og igen ved
   // genforsøg fra fejlskærmen, som monterer roden på ny). En afvist hydrering
@@ -117,31 +120,31 @@ function AppStack() {
       <Stack.Screen name="signup" options={{ title: translate('auth.signup.title') }} />
       <Stack.Screen name="setup" options={{ title: translate('setup.start.title') }} />
       <Stack.Screen name="local" options={{ title: translate('navigation.app') }} />
-      <Stack.Screen name="entries/new" options={{ title: translate('entries.new_title'), presentation: 'modal' }} />
+      <Stack.Screen name="entries/new" options={{ title: translate('entries.new_title'), ...modalScreen() }} />
       <Stack.Screen name="entries/[id]" options={{ title: translate('entries.edit_title') }} />
-      <Stack.Screen name="log-opkald" options={{ title: translate('calls.title'), presentation: 'modal' }} />
+      <Stack.Screen name="log-opkald" options={{ title: translate('calls.title'), ...modalScreen() }} />
       <Stack.Screen name="clients/[id]" options={{ title: translate('navigation.client') }} />
-      <Stack.Screen name="clients/new" options={{ title: translate('clients.new_title'), presentation: 'modal' }} />
+      <Stack.Screen name="clients/new" options={{ title: translate('clients.new_title'), ...modalScreen() }} />
       <Stack.Screen name="clients/[id]/edit" options={{ title: translate('clients.edit_title') }} />
       <Stack.Screen name="projects/index" options={{ title: translate('projects.list_title') }} />
       <Stack.Screen name="projects/[id]" options={{ title: translate('navigation.project') }} />
-      <Stack.Screen name="projects/new" options={{ title: translate('projects.new_title'), presentation: 'modal' }} />
+      <Stack.Screen name="projects/new" options={{ title: translate('projects.new_title'), ...modalScreen() }} />
       <Stack.Screen name="projects/[id]/edit" options={{ title: translate('projects.edit_title') }} />
       <Stack.Screen name="prepaid/index" options={{ title: translate('prepaid.title') }} />
       <Stack.Screen name="prepaid/[id]" options={{ title: translate('navigation.prepaid') }} />
-      <Stack.Screen name="prepaid/new" options={{ title: translate('prepaid.new_title'), presentation: 'modal' }} />
+      <Stack.Screen name="prepaid/new" options={{ title: translate('prepaid.new_title'), ...modalScreen() }} />
       <Stack.Screen name="invoices/index" options={{ title: translate('invoices.title') }} />
       <Stack.Screen name="invoices/[id]" options={{ title: translate('navigation.invoice') }} />
       <Stack.Screen name="tasks/index" options={{ title: translate('tasks.title') }} />
       <Stack.Screen name="tasks/[id]" options={{ title: translate('navigation.task') }} />
-      <Stack.Screen name="tasks/new" options={{ title: translate('tasks.new'), presentation: 'modal' }} />
+      <Stack.Screen name="tasks/new" options={{ title: translate('tasks.new'), ...modalScreen() }} />
       <Stack.Screen name="reports/index" options={{ title: translate('reports.title') }} />
       <Stack.Screen name="reports/schedule/index" options={{ title: translate('reports.schedule.title') }} />
       <Stack.Screen name="reports/schedule/new" options={{ title: translate('reports.schedule.new') }} />
       <Stack.Screen name="week-review" options={{ title: translate('week_review.title') }} />
       <Stack.Screen name="settings" options={{ title: translate('navigation.settings') }} />
-      <Stack.Screen name="search" options={{ title: translate('search.title'), presentation: 'modal' }} />
-      <Stack.Screen name="feedback" options={{ title: translate('settings.feedback.title'), presentation: 'modal' }} />
+      <Stack.Screen name="search" options={{ title: translate('search.title'), ...modalScreen() }} />
+      <Stack.Screen name="feedback" options={{ title: translate('settings.feedback.title'), ...modalScreen() }} />
       <Stack.Screen name="enterprise/timesheet" options={{ title: translate('enterprise.timesheet.title') }} />
       <Stack.Screen name="enterprise/team" options={{ title: translate('enterprise.team.title') }} />
       <Stack.Screen name="enterprise/employees/index" options={{ title: translate('enterprise.employees.title') }} />
@@ -150,7 +153,7 @@ function AppStack() {
       <Stack.Screen name="enterprise/flex" options={{ title: translate('enterprise.flex.title') }} />
       <Stack.Screen name="enterprise/overtime" options={{ title: translate('enterprise.overtime.title') }} />
       <Stack.Screen name="enterprise/inbox" options={{ title: translate('enterprise.inbox.title') }} />
-      <Stack.Screen name="enterprise/absence/new" options={{ title: translate('enterprise.absence.new_title'), presentation: 'modal' }} />
+      <Stack.Screen name="enterprise/absence/new" options={{ title: translate('enterprise.absence.new_title'), ...modalScreen() }} />
       <Stack.Screen name="enterprise/absence/[id]" options={{ title: translate('enterprise.absence.detail_title') }} />
       <Stack.Screen name="invoices/new" options={{ title: translate('invoices.new.title') }} />
       <Stack.Screen name="cashflow" options={{ title: translate('cashflow.title') }} />

@@ -95,7 +95,6 @@ export function ShareReportSheet({ ref, period, config, enabled, onDismiss }: Pr
       title={translate('reports.share.title')}
       keyboardBehavior="interactive"
       keyboardBlurBehavior="restore"
-      android_keyboardInputMode="adjustResize"
       onDismiss={onDismiss}
       backgroundStyle={{ backgroundColor: theme === 'dark' ? colors.neutral[900] : colors.white }}
     >

@@ -55,6 +55,9 @@
     "intro": "Olet kirjannut laskutettavaa aikaa, jota ei ole vielä laskutettu.",
     "statHours": "Laskuttamattomat tunnit",
     "statValue": "Arvo",
+    "otherClients": "{count, plural, one {# muu asiakas} other {# muuta asiakasta}}",
+    "withoutValue": "Ilman arvoa",
+    "withoutValueNote": "{hours} ilman arvoa sisältyy tunteihin. Tuntihinta saattaa puuttua. Voit muuttaa summaa, kun luot laskun.",
     "button": "Luo lasku",
     "muted": "Muistutuksen voi poistaa käytöstä sähköpostiasetuksissa.",
     "subject": "{value} laskuttamattomia tunteja"

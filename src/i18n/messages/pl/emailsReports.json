@@ -55,6 +55,9 @@
     "intro": "Masz zapisany rozliczalny czas, który nie został jeszcze zafakturowany.",
     "statHours": "Niezafakturowane godziny",
     "statValue": "Wartość",
+    "otherClients": "{count, plural, one {# inny klient} few {# innych klientów} many {# innych klientów} other {# innego klienta}}",
+    "withoutValue": "Bez wartości",
+    "withoutValueNote": "{hours} bez wartości wliczono do godzin. Może brakować stawki godzinowej. Kwotę możesz poprawić podczas tworzenia faktury.",
     "button": "Utwórz fakturę",
     "muted": "Przypomnienie możesz wyłączyć w ustawieniach e-maili.",
     "subject": "{value} w niezafakturowanych godzinach"

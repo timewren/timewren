@@ -27,10 +27,12 @@ const mockClient = jest.requireMock('~/lib/api/trpc').trpcClient;
 import { EMPTY_TIMER, startLocal } from './timer-logic';
 // eslint-disable-next-line import/first
 import {
+  discardPausedTime,
   discardTimerOnServer,
   reconcileTimer,
   rescueParkedStop,
   saveLocalOnlyTimer,
+  savePausedTime,
   startTimerOnServer,
   stopTimerOnServer,
   updateTimerOnServer,
@@ -405,6 +407,34 @@ describe('startTimerOnServer', () => {
     const result = await startTimerOnServer(EMPTY_TIMER, T0);
     expect(result).toEqual({ kind: 'blocked', reason: 'stopping_in_progress' });
     expect(mockClient.timerSync.sync.mutate).not.toHaveBeenCalled();
+  });
+});
+
+describe('ugemt tid på pause', () => {
+  const paused = { sessionId: '11111111-1111-4111-8111-111111111111', seconds: 5400, projectId: 'p1', clientId: 'c1', taskId: null, description: 'Møde' };
+
+  it('beder serveren afvise starten og melder pausen i stedet for at kassere den', async () => {
+    track('getState', mockClient.timerSync.getStateWithVersion.query, async () => idle);
+    track('sync', mockClient.timerSync.sync.mutate, async () => ({ success: false, reason: 'paused_session', version: 9, paused }));
+    const result = await startTimerOnServer(EMPTY_TIMER, T0);
+    expect(mockClient.timerSync.sync.mutate).toHaveBeenCalledWith(expect.objectContaining({ refusePaused: true }));
+    expect(result).toEqual({ kind: 'paused', paused: { ...paused, version: 9 } });
+  });
+
+  it('gemmer pausens egen tid og sessions-id, så den højst bliver til én post', async () => {
+    track('getState', mockClient.timerSync.getStateWithVersion.query, async () => ({ ...idle, version: 10 }));
+    const result = await savePausedTime({ ...paused, version: 9 }, { fallbackDescription: 'x' });
+    expect(mockClient.time.create.mutate).toHaveBeenCalledWith(expect.objectContaining({ hours: 1.5, description: 'Møde', projectId: 'p1', timerSessionId: paused.sessionId }));
+    expect(mockClient.timerSync.clear.mutate).not.toHaveBeenCalled();
+    expect(result).toMatchObject({ kind: 'saved', hours: 1.5 });
+  });
+
+  it('kasserer kun den pause, brugeren blev spurgt om', async () => {
+    track('getState', mockClient.timerSync.getStateWithVersion.query, async () => ({ ...idle, baseSeconds: 60, version: 10 }));
+    await discardPausedTime({ ...paused, version: 9 });
+    expect(mockClient.timerSync.clear.mutate).not.toHaveBeenCalled();
+    await discardPausedTime({ ...paused, version: 10 });
+    expect(mockClient.timerSync.clear.mutate).toHaveBeenCalledTimes(1);
   });
 });
 

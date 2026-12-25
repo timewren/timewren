@@ -5,7 +5,11 @@ import { getUserOrgId } from "@/lib/cron/get-user-org";
 import { withCronLogging } from "@/lib/cron/log-cron-run";
 import { db } from "@/lib/db";
 import { emailPreferences, notificationChannels, users } from "@/lib/db/schema";
-import { mailT, normalizeMailLocale } from "@/lib/email/locale";
+import {
+  formatMailHours,
+  mailT,
+  normalizeMailLocale,
+} from "@/lib/email/locale";
 import { wasEmailSentRecently } from "@/lib/email/logger";
 import { sendUnbilledReminderEmail } from "@/lib/email/reports";
 import {
@@ -18,6 +22,10 @@ import {
   normalizeUnbilledReminderFrequency,
   shouldSendUnbilledReminder,
 } from "@/lib/notifications/unbilled-reminder";
+import {
+  unbilledReminderFigures,
+  unbilledReminderRowLabel,
+} from "@/lib/notifications/unbilled-reminder-figures";
 import { decryptChannelWebhooks } from "@/lib/notifications/webhook-secrets";
 import {
   type CronFailure,
@@ -29,6 +37,16 @@ import {
 // Cron schedule: 0 10 * * * (dagligt kl. 10 UTC). Hvem der faktisk får mail
 // i dag afgøres pr. bruger af emailPreferences.unbilledReminderFrequency
 // (daily = hver hverdag, weekly = fredag, monthly = sidste hverdag i måneden).
+
+// Discord tillader 4096 tegn i beskrivelsen og Slack 3000 i en sektion.
+// Kundenavne er den eneste del uden fast længde.
+const MAX_NAME_IN_CHAT = 100;
+const shortName = (name: string) => {
+  const chars = [...name];
+  return chars.length > MAX_NAME_IN_CHAT
+    ? `${chars.slice(0, MAX_NAME_IN_CHAT - 1).join("")}…`
+    : name;
+};
 
 export const GET = withCronLogging("unbilled-reminder", async (_request) => {
   // Kun brugere, der ikke har fravalgt påmindelsen (ingen prefs-række eller
@@ -96,10 +114,6 @@ export const GET = withCronLogging("unbilled-reminder", async (_request) => {
       // Skip if no unbilled entries
       if (unbilledByClientAll.length === 0) continue;
 
-      const totalUnbilledHours = unbilledByClientAll.reduce(
-        (sum, c) => sum + c.hours,
-        0,
-      );
       const totalUnbilledValue = unbilledByClientAll.reduce(
         (sum, c) => sum + c.value,
         0,
@@ -108,18 +122,13 @@ export const GET = withCronLogging("unbilled-reminder", async (_request) => {
       // Skip if total value is very low (less than 100 DKK)
       if (totalUnbilledValue < 100) continue;
 
-      const unbilledByClient = unbilledByClientAll
-        .filter((c) => c.value > 0)
-        .slice(0, 5)
-        .map((c) => ({ name: c.clientName, hours: c.hours, value: c.value }));
+      const figures = unbilledReminderFigures(unbilledByClientAll);
 
       // Send email
       await sendUnbilledReminderEmail({
         to: user.email,
         userName: user.name,
-        totalUnbilledHours,
-        totalUnbilledValue,
-        unbilledByClient,
+        figures,
         userId: user.id,
         frequency,
       });
@@ -139,28 +148,32 @@ export const GET = withCronLogging("unbilled-reminder", async (_request) => {
       const locale = normalizeMailLocale(user.locale);
       const t = mailT("notifications", locale);
       const intl = toIntlLocale(locale);
-      const h = Math.floor(totalUnbilledHours);
-      const m = Math.round((totalUnbilledHours % 1) * 60);
-      const hoursLabel =
-        h > 0
-          ? t("slack.durationHM", { h, m })
-          : t("slack.minutesShort", { m });
-      const valueLabel = Math.round(totalUnbilledValue).toLocaleString(intl);
+      const tMail = mailT("emailsReports", locale);
+      // Samme decimaler som i mailen, så linjerne summer til overskriften
+      const hoursText = (hours: number) =>
+        t("slack.hoursShort", { hours: formatMailHours(hours, locale) });
+      const hoursLabel = hoursText(figures.totalHours);
+      const valueLabel = figures.totalValue.toLocaleString(intl);
 
-      const clientList = unbilledByClient
-        .map((c) =>
-          t("slack.unbilledReminderLine", {
-            name: c.name,
-            hours: t("slack.hoursShort", {
-              hours: c.hours.toLocaleString(intl, {
-                minimumFractionDigits: 1,
-                maximumFractionDigits: 1,
-              }),
-            }),
-            value: Math.round(c.value).toLocaleString(intl),
+      const lines = figures.rows.map((row) =>
+        t("slack.unbilledReminderLine", {
+          name: shortName(unbilledReminderRowLabel(row, tMail)),
+          hours: hoursText(row.hours),
+          value: row.value.toLocaleString(intl),
+        }),
+      );
+      const withoutValue = figures.rows.find(
+        (row) => row.kind === "withoutValue",
+      );
+      if (withoutValue) {
+        lines.push(
+          "",
+          tMail("unbilled.withoutValueNote", {
+            hours: hoursText(withoutValue.hours),
           }),
-        )
-        .join("\n");
+        );
+      }
+      const clientList = lines.join("\n");
 
       for (const channel of decryptChannelWebhooks(channels)) {
         if (!isChannelActiveToday(channel, undefined, user.timezone)) continue;

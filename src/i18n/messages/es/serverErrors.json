@@ -622,6 +622,8 @@
       "microsoftNotConfigured": "El inicio de sesión de Microsoft no está configurado en esta instalación, así que no se puede activar «solo SSO».",
       "verifyDomainFirst": "Verifica al menos un dominio antes de activar «solo SSO»; de lo contrario, la política no se aplicaría a nadie.",
       "connectMicrosoftFirst": "Conecta primero Microsoft a tu propia cuenta (Ajustes → Seguridad → Conectar Microsoft); de lo contrario te quedarás sin acceso cuando «solo SSO» esté activado.",
+      "tenantRequired": "Rellena y guarda el ID de tenant de Entra antes de activar «solo SSO». Lo encuentras en el portal de Azure, en Microsoft Entra ID → Overview (Directory (tenant) ID).",
+      "turnOffRequirementFirst": "Desactiva «solo SSO» antes de quitar el ID de tenant. Puedes cambiar a otro ID de tenant sin desactivarlo.",
       "enable2faFirst": "Activa primero la autenticación en dos pasos en tu propia cuenta; de lo contrario te quedarás sin acceso a la administración.",
       "invalidDomain": "Dominio no válido. Escribe, por ejemplo, ejemplo.es (sin @ ni https://).",
       "publicProviders": "Los proveedores de correo públicos (gmail.com, outlook.com, etc.) no se pueden usar para la unión automática.",

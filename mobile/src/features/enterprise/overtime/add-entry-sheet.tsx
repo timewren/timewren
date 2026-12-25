@@ -65,7 +65,6 @@ export function AddEntrySheet({ sheetRef, members }: Props) {
       snapPoints={['80%']}
       keyboardBehavior="interactive"
       keyboardBlurBehavior="restore"
-      android_keyboardInputMode="adjustResize"
       backgroundStyle={{ backgroundColor: isDark ? colors.neutral[900] : colors.white }}
     >
       <View className="px-4">

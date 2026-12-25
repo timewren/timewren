@@ -13,8 +13,10 @@ jest.mock('expo-crypto', () => ({ randomUUID: () => `uuid-${++mockCounter.n}` })
 
 jest.mock('expo-network', () => ({ addNetworkStateListener: jest.fn(() => ({ remove: jest.fn() })) }));
 
-const mockDrain = jest.fn(async () => ({ succeeded: 0 }));
-jest.mock('./drain', () => ({ drainQueue: () => mockDrain() }));
+type DrainDeps = { onTimerStart: (item: unknown, outcome: { kind: string }, dropped: number) => void };
+const mockDrain = jest.fn(async (_deps: DrainDeps) => ({ succeeded: 0 }));
+jest.mock('./drain', () => ({ drainQueue: (deps: DrainDeps) => mockDrain(deps) }));
+jest.mock('./timer-offline', () => ({ applyStartOutcomeLocally: jest.fn() }));
 
 const mockCaps = { hasData: true, isLoading: false, isError: false, orgId: 'org-a' as string | null };
 jest.mock('~/features/capabilities/use-capabilities', () => ({ useCapabilities: () => mockCaps }));
@@ -34,6 +36,8 @@ jest.mock('~/lib/i18n', () => ({ translate: (key: string) => key }));
 import { onlineManager } from '@tanstack/react-query';
 // eslint-disable-next-line import/first
 import { act, renderHook } from '@testing-library/react-native';
+// eslint-disable-next-line import/first
+import { showMessage } from '~/lib/notify';
 // eslint-disable-next-line import/first
 import { offlineQueue, useOfflineQueue } from './queue-store';
 // eslint-disable-next-line import/first
@@ -88,6 +92,22 @@ describe('useOfflineSync', () => {
     await flush();
     expect(mockDrain).toHaveBeenCalled();
     expect(offlineQueue().activeOrgId).toBe('org-a');
+  });
+
+  it.each([
+    ['timer_started', 1],
+    ['timer_paused', 0],
+  ])('kvitterer ikke oven på en advarsel om timeren (%s)', async (kind, receipts) => {
+    onlineManager.setOnline(true);
+    (showMessage as jest.Mock).mockClear();
+    mockDrain.mockImplementationOnce(async (deps) => {
+      deps.onTimerStart({}, { kind }, 0);
+      return { succeeded: 1 };
+    });
+    offlineQueue().enqueue({ type: 'time.create', payload: createPayload });
+    renderHook(() => useOfflineSync());
+    await flush();
+    expect(showMessage).toHaveBeenCalledTimes(receipts);
   });
 
   it('regner organisationen for ukendt, mens hentningen er på pause uden net', async () => {

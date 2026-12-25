@@ -1,20 +1,24 @@
 import type { SessionRef } from './long-session';
 import type { TimerSelection } from './timer-logic';
-import type { StartResult } from './timer-service';
+import type { PausedOnServer, StartResult } from './timer-service';
 import type { trpc } from '~/lib/api';
 import * as React from 'react';
 import { isOffline } from '~/features/offline/enqueue';
+import { isAuthFailure } from '~/features/offline/queue-logic';
 import { dropQueuedStarts, queueTimerStart } from '~/features/offline/timer-offline';
 import { errorMessage } from '~/lib/api';
 import { isNetworkFailure } from '~/lib/api/error-reporting';
 import { translate } from '~/lib/i18n';
 import { createInFlight } from '~/lib/in-flight';
 import { announce, showMessage } from '~/lib/notify';
-import { stopTimerNow } from './stop-timer';
+import { askAboutPause } from './paused-start';
+import { autoPrepaidAllowed, showSaved, stopTimerNow } from './stop-timer';
 import { isLocalOnly, isTimerRunning, selectionNames, startLocal } from './timer-logic';
 import { getPendingStop, recoverPendingStop } from './timer-recovery';
 import {
+  discardPausedTime,
   discardTimerOnServer,
+  savePausedTime,
   startTimerOnServer,
   updateTimerOnServer,
 } from './timer-service';
@@ -104,21 +108,45 @@ async function startAfterOwnStop(selection: TimerSelection, now: Date): Promise<
   return startTimerOnServer(selection, now);
 }
 
+/** Spørg om den pausede tid, og ryd vejen for starten. Falsk = brugeren fortrød. */
+async function settlePause(paused: PausedOnServer, utils: Utils): Promise<boolean> {
+  const answer = await askAboutPause(paused);
+  if (answer === 'cancel')
+    return false;
+  if (answer === 'discard') {
+    await discardPausedTime(paused);
+    return true;
+  }
+  showSaved(await savePausedTime(paused, {
+    autoPrepaid: autoPrepaidAllowed(),
+    fallbackDescription: translate('timer.default_description'),
+  }));
+  invalidateAfterStop(utils);
+  return true;
+}
+
 /**
  * Start uden net: lokal session + en køet start (#703), så serveren og de
  * andre enheder får sessionen, når nettet er tilbage. Samme øjeblik bruges
  * begge steder — det er sessionens identitet i køen.
+ *
+ * `signedOut` er fejlen, når serveren har lukket sessionen: så venter starten på
+ * næste login.
  */
-function startOffline(selection: TimerSelection, now: Date): void {
+function startOffline(selection: TimerSelection, now: Date, signedOut?: unknown): void {
   timerActions().replace(startLocal(selection, now, getTimerState().version));
-  queueTimerStart(selection, now);
-  showMessage({ message: translate('timer.started_offline'), description: translate('offline.saved_body'), type: 'info' });
+  queueTimerStart(selection, now, { rejectedWith: signedOut });
+  showMessage({
+    message: translate(signedOut ? 'timer.started' : 'timer.started_offline'),
+    description: translate(signedOut ? 'offline.saved_login_body' : 'offline.saved_body'),
+    type: 'info',
+  });
 }
 
 function useStart({ setBusy, utils, reconcile }: CommandDeps) {
   return React.useCallback((opts?: StartOptions) => startFlight('start', async () => {
     const selection = toSelection(opts, getTimerState());
-    const now = new Date();
+    let now = new Date();
     if (isOffline()) {
       // Uden net kan vi ikke læse serverens timer, så vi starter lokalt. Den
       // køede start sender sessionen til serveren, når nettet er tilbage.
@@ -127,7 +155,18 @@ function useStart({ setBusy, utils, reconcile }: CommandDeps) {
     }
     setBusy(true);
     try {
-      const result = await startAfterOwnStop(selection, now);
+      let result = await startAfterOwnStop(selection, now);
+      if (result.kind === 'paused') {
+        if (!await settlePause(result.paused, utils))
+          return false;
+        // Timeren tæller fra nu, ikke fra før spørgsmålet blev besvaret.
+        now = new Date();
+        result = await startAfterOwnStop(selection, now);
+      }
+      if (result.kind === 'paused') {
+        danger(translate('timer.start_failed'));
+        return false;
+      }
       if (result.kind === 'blocked') {
         danger(translate(result.reason === STALE_START ? 'timer.stale_start' : 'timer.blocked'));
         if (result.reason === STALE_START)
@@ -148,6 +187,10 @@ function useStart({ setBusy, utils, reconcile }: CommandDeps) {
       // Landede starten alligevel, genkender dræningen sessionen på tidspunktet.
       if (isNetworkFailure(error)) {
         startOffline(selection, now);
+        return true;
+      }
+      if (isAuthFailure(error)) {
+        startOffline(selection, now, error);
         return true;
       }
       danger(errorMessage(error, translate('timer.start_failed')));

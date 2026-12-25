@@ -318,9 +318,11 @@ function LoginPolicySection({ settings }: { settings: LoginSettings }) {
           <p className={helpClass}>{t("tenantHelp")}</p>
           {!settings.ssoTenantId && (
             <p className="mt-2 rounded-md border border-amber-300 bg-amber-50 p-2 text-xs text-amber-800 dark:border-amber-700 dark:bg-amber-900/30 dark:text-amber-300">
-              {t.rich("tenantWarning", {
-                strong: (chunks) => <strong>{chunks}</strong>,
-              })}
+              {settings.requireSsoForDomains
+                ? t("tenantMissing")
+                : t.rich("tenantWarning", {
+                    strong: (chunks) => <strong>{chunks}</strong>,
+                  })}
             </p>
           )}
         </div>
@@ -372,6 +374,7 @@ function LoginPolicySection({ settings }: { settings: LoginSettings }) {
               (!settings.requireSsoForDomains &&
                 (!settings.microsoftConfigured ||
                   !hasVerified ||
+                  !settings.ssoTenantId ||
                   !settings.actorHasMicrosoftAccount))
             }
             onChange={(e) =>
@@ -382,6 +385,9 @@ function LoginPolicySection({ settings }: { settings: LoginSettings }) {
             <span className="text-sm font-medium">{t("requireSso")}</span>
             <span className={`${helpClass} block`}>
               {t("requireSsoHelp")}
+              {!settings.ssoTenantId && !settings.requireSsoForDomains && (
+                <> {t("requireSsoTenant")}</>
+              )}
               {!settings.actorHasMicrosoftAccount &&
                 !settings.requireSsoForDomains && (
                   <>

@@ -2,14 +2,22 @@ import { render } from "@react-email/render";
 import { createElement } from "react";
 import { describe, expect, it } from "vitest";
 import { UnbilledReminderEmail } from "@/components/email/UnbilledReminderEmail";
+import { unbilledReminderFigures } from "@/lib/notifications/unbilled-reminder-figures";
 
 const renderEmail = (frequency: "daily" | "weekly" | "monthly") =>
   render(
     createElement(UnbilledReminderEmail, {
       userName: "Mads Holst Jensen",
-      totalUnbilledHours: 12.5,
-      totalUnbilledValue: 10000,
-      unbilledByClient: [{ name: "Eksempel ApS", hours: 12.5, value: 10000 }],
+      figures: unbilledReminderFigures([
+        {
+          clientId: "1",
+          clientName: "Eksempel ApS",
+          hours: 12.5,
+          hoursWithoutValue: 0,
+          value: 10000,
+          entryCount: 1,
+        },
+      ]),
       frequency,
     }),
   );

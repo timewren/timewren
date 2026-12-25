@@ -55,6 +55,9 @@
     "intro": "Du har registrert fakturerbar tid som ikke er fakturert ennå.",
     "statHours": "Ufakturerte timer",
     "statValue": "Verdi",
+    "otherClients": "{count, plural, one {# annen kunde} other {# andre kunder}}",
+    "withoutValue": "Uten verdi",
+    "withoutValueNote": "{hours} uten verdi er regnet med i timene. Det kan mangle en timepris. Du kan rette beløpet når du oppretter fakturaen.",
     "button": "Opprett faktura",
     "muted": "Påminnelsen kan slås av under e-postinnstillinger.",
     "subject": "{value} i ufakturerte timer"

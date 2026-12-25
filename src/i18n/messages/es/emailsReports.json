@@ -55,6 +55,9 @@
     "intro": "Has registrado tiempo facturable que aún no se ha facturado.",
     "statHours": "Horas sin facturar",
     "statValue": "Valor",
+    "otherClients": "{count, plural, one {# cliente más} other {# clientes más}}",
+    "withoutValue": "Sin valor",
+    "withoutValueNote": "{hours} sin valor están incluidas en las horas. Puede que falte una tarifa por hora. Puedes ajustar el importe al crear la factura.",
     "button": "Crear factura",
     "muted": "El recordatorio se puede desactivar en los ajustes de correo.",
     "subject": "{value} en horas sin facturar"

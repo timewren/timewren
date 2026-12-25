@@ -55,6 +55,9 @@
     "intro": "Vous avez saisi du temps facturable qui n'a pas encore été facturé.",
     "statHours": "Heures non facturées",
     "statValue": "Valeur",
+    "otherClients": "{count, plural, one {# autre client} other {# autres clients}}",
+    "withoutValue": "Sans valeur",
+    "withoutValueNote": "{hours} sans valeur sont comprises dans les heures. Il manque peut-être un taux horaire. Vous pouvez ajuster le montant en créant la facture.",
     "button": "Créer une facture",
     "muted": "Le rappel peut être désactivé dans les paramètres e-mail.",
     "subject": "{value} d'heures non facturées"

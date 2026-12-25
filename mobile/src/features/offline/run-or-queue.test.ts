@@ -23,7 +23,12 @@ function serverError(code: string) {
 
 function deps(online: boolean) {
   const queued: QueuedMutation[] = [];
-  return { queued, d: { online: () => online, enqueue: (m: QueuedMutation) => queued.push(m), now: () => '2026-09-29T14:00:00.000Z' } };
+  const options: unknown[] = [];
+  const enqueue = (m: QueuedMutation, opts?: unknown) => {
+    queued.push(m);
+    options.push(opts);
+  };
+  return { queued, options, d: { online: () => online, enqueue, now: () => '2026-09-29T14:00:00.000Z' } };
 }
 
 describe('runOrQueue', () => {
@@ -64,6 +69,21 @@ describe('runOrQueue', () => {
     const { queued, d } = deps(false);
     await runOrQueue(createMutation, jest.fn(async () => ({})), d);
     expect('meta' in (queued[0] ?? {})).toBe(false);
+  });
+
+  it.each([
+    createMutation,
+    { type: 'time.toggleBillable', payload: { id: 'e1', isBillable: true } },
+    { type: 'time.delete', payload: { id: 'e1' } },
+  ] satisfies QueuedMutation[])('lægger $type i køen, når serveren har lukket sessionen, uden at markere den ubekræftet', async (mutation) => {
+    const { queued, options, d } = deps(true);
+    const error = serverError('UNAUTHORIZED');
+    await expect(runOrQueue(mutation, async () => {
+      throw error;
+    }, d)).resolves.toEqual({ kind: 'queued' });
+    // 401 kommer før serveren gemmer noget: intet skal slås op bagefter.
+    expect(queued).toEqual([mutation]);
+    expect(options).toEqual([{ rejectedWith: error }]);
   });
 
   it('kaster videre ved permanent afvisning — brugeren skal se den', async () => {

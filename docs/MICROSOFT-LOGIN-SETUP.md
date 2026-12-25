@@ -105,6 +105,23 @@ prompt), afhængigt af deres tenant-politik. Send dem evt. admin-consent-linket:
 https://login.microsoftonline.com/organizations/adminconsent?client_id=<MICROSOFT_CLIENT_ID>
 ```
 
+### Kræv Microsoft-login for kundens domæner ("kun SSO")
+
+Kundens administrator gør det under Enterprise → Indstillinger → Login & domæner
+(`/dashboard/enterprise/settings/login`), i denne rækkefølge:
+
+1. Verificér mindst ét e-mail-domæne.
+2. Udfyld og gem **Entra tenant-ID (Directory ID)**. Det findes i kundens
+   Azure-portal under **Microsoft Entra ID → Overview**. Feltet er
+   organisationens eget og uafhængigt af env-variablen `MICROSOFT_TENANT_ID`.
+3. Forbind Microsoft til sin egen konto under Indstillinger → Sikkerhed.
+4. Slå **Kræv Microsoft-login for verificerede domæner** til. Valget er låst,
+   indtil trin 1-3 er på plads.
+
+Mens kravet er slået til, kan tenant-ID'et skiftes til et andet, men ikke
+fjernes: slå kravet fra først. Har en organisation allerede kravet uden
+tenant-ID, er dens login uændret, og siden viser en besked om at udfylde det.
+
 ## Fremtidigt arbejde (ikke implementeret)
 
 - **Auto-provisioning til organisation:** nye Microsoft-brugere oprettes som

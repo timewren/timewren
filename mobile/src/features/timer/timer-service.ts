@@ -2,6 +2,7 @@ import type { CreateEntryInput, ServerTimerState, SessionGuard, StopOpts, TimerP
 import type { RouterInputs } from '~/api/app-router';
 import { mayHaveSaved } from '~/features/offline/queue-logic';
 import { trpcClient } from '~/lib/api/trpc';
+import { toCopenhagenISODate } from '~/lib/format';
 import { isPrepaidDeductionError, resolveAutoPrepaidId } from './prepaid-auto';
 import {
   buildEntryInput,
@@ -30,7 +31,20 @@ import {
 export type StartResult
   = | { kind: 'started'; state: TimerPersisted }
     | { kind: 'adopted'; state: TimerPersisted }
+    /** Serveren holder ugemt tid på pause, som starten ellers ville kassere. */
+    | { kind: 'paused'; paused: PausedOnServer }
     | { kind: 'blocked'; reason: string };
+
+export type PausedOnServer = {
+  /** Null på en række fra før sessions-id'et. */
+  sessionId: string | null;
+  seconds: number;
+  projectId: string | null;
+  clientId: string | null;
+  taskId: string | null;
+  description: string;
+  version: number;
+};
 
 export type StopResult
   = | { kind: 'saved'; hours: number; complianceWarnings: string[]; alreadySaved?: boolean; prepaidSkipped?: boolean }
@@ -60,6 +74,9 @@ export type SaveResult = { kind: 'saved'; hours: number; complianceWarnings: str
 
 /** Serverens svar, når rækken ikke (længere) er den session, vi så. */
 const SESSION_MISMATCH_REASONS = new Set(['no_timer', 'session_mismatch']);
+
+/** Starten afvist, fordi serveren holder ugemt tid på pause. */
+export const PAUSED_SESSION = 'paused_session';
 
 /** `cancelStop` afvist, fordi sessionen allerede er gemt: stoppet ER gennemført. */
 const ALREADY_SAVED = 'already_saved';
@@ -186,6 +203,8 @@ export async function startTimerOnServer(selection: TimerSelection, now: Date = 
     if (adopted.startTime)
       return { kind: 'adopted', state: adopted };
   }
+  if (result.reason === PAUSED_SESSION && 'paused' in result && result.paused)
+    return { kind: 'paused', paused: { ...result.paused, version: result.version } };
   // `not_running` + `staleStart`: genopstandelses-guarden afviste starten, fordi
   // tidsrummet allerede er gemt. Endeligt — samme svar ved hvert forsøg.
   if (isStaleStartRejection(result))
@@ -502,6 +521,37 @@ async function clearParkedRow(expectedVersion: number | undefined): Promise<void
   if (expectedVersion === undefined || server.version !== expectedVersion)
     return;
   await trpcClient.timerSync.clear.mutate({ source: TIMER_SOURCE });
+}
+
+/**
+ * Gem den tid, serveren holder på pause, som en post i dag og ryd pausen.
+ *
+ * Med sessionens id gemmer serveren højst én post og rydder selv rækken.
+ * `clearParkedRow` dækker en række uden id og gør ellers intet.
+ */
+export async function savePausedTime(
+  paused: PausedOnServer,
+  opts: Pick<StopOpts, 'autoPrepaid' | 'fallbackDescription'>,
+): Promise<SaveResult> {
+  const now = new Date();
+  const hours = Math.max(0.01, Math.round((paused.seconds / 3600) * 100) / 100);
+  const outcome = await createTimerEntry({
+    projectId: paused.projectId ?? undefined,
+    clientId: paused.clientId ?? undefined,
+    taskId: paused.taskId ?? undefined,
+    description: paused.description.trim() || opts.fallbackDescription,
+    date: toCopenhagenISODate(now),
+    hours,
+    fromTimer: true,
+    ...(paused.sessionId && { timerSessionId: paused.sessionId }),
+  }, paused, { autoPrepaid: opts.autoPrepaid, at: now });
+  await clearParkedRow(paused.version);
+  return { kind: 'saved', hours, ...outcome };
+}
+
+/** Kassér pausen — kun præcis den, brugeren blev spurgt om. */
+export function discardPausedTime(paused: PausedOnServer): Promise<void> {
+  return clearParkedRow(paused.version);
 }
 
 /**

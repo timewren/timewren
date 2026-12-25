@@ -62,7 +62,7 @@ function invalidateTimerQueries() {
  * også kører uden React — fra notifikationen. Ukendt = prøv: serveren afgør
  * selv, og et kort der afvises, gemmes uden kort.
  */
-function autoPrepaidAllowed(): boolean {
+export function autoPrepaidAllowed(): boolean {
   try {
     const cached = queryClient.getQueriesData<Capabilities>({ queryKey: [['mobile', 'getCapabilities']] });
     const data = cached.find(([, d]) => d)?.[1];
@@ -96,7 +96,13 @@ export async function reconcileTimerNow(): Promise<void> {
     // serveren, indtil køens dræning rydder dem. Uden listen ville afstemningen
     // adoptere dem, og næste stop ville gemme det samme tidsrum igen.
     const next = await reconcileTimer(before, stoppedSessionsInQueue(offlineQueue().items));
-    if (sessionKey(getTimerState()) === sessionKey(before))
+    if (sessionKey(getTimerState()) !== sessionKey(before))
+      return;
+    // Kører timeren hverken her eller på serveren, er der kun versionen at
+    // hente: beskrivelsen, brugeren er ved at skrive før Start, må ikke tømmes.
+    if (!isTimerRunning(before) && !isTimerRunning(next))
+      timerActions().setVersion(next.version);
+    else
       timerActions().replace(next);
   }
   catch {
@@ -199,7 +205,9 @@ async function runStop(deps: StopDeps): Promise<boolean> {
     // `mayHaveSaved`). Endelig afvisning: cancelStop er sendt, timeren kører
     // videre begge steder. Ellers står claimet (`claimKept`, #783), og næste
     // stop eller afstemning gør kæden færdig ud fra journalen.
-    if (!mayHaveSaved(result.error))
+    // Et 401 siger kun noget om DETTE kald: var journalen her i forvejen
+    // (`ownClaim`), kan det tidligere kald have gemt posten.
+    if (!mayHaveSaved(result.error) && !(ownClaim && isAuthFailure(result.error)))
       setPendingStop(null);
     if (!isAuthFailure(result.error))
       captureError(result.error);
@@ -212,7 +220,11 @@ async function runStop(deps: StopDeps): Promise<boolean> {
   }
   catch (error) {
     // Her ved vi ikke, hvor langt kæden nåede, før nettet/appen døde.
-    // Journalen BLIVER liggende, så næste start kan genkøre stoppet.
+    // Journalen BLIVER liggende, så næste start kan genkøre stoppet. Undtagen
+    // ved et 401 på et nyt stop: intet er gemt, og timeren kører videre, til
+    // brugeren er logget ind igen og selv trykker stop.
+    if (isAuthFailure(error) && !ownClaim)
+      setPendingStop(null);
     if (!isNetworkFailure(error) && !isAuthFailure(error))
       captureError(error);
     showMessage({ message: errorMessage(error, failedText()), type: 'danger' });
@@ -260,7 +272,7 @@ function handleNotStopped(
 }
 
 /** Kvittering for en gemt post — med advarsel, hvis klippekortet ikke kunne trækkes. */
-function showSaved(result: { hours: number; complianceWarnings: string[]; prepaidSkipped?: boolean }): void {
+export function showSaved(result: { hours: number; complianceWarnings: string[]; prepaidSkipped?: boolean }): void {
   showMessage({ message: translate('timer.saved', { hours: formatHours(result.hours) }), type: 'success' });
   if (result.prepaidSkipped)
     showMessage({ message: translate('timer.prepaid_skipped'), type: 'warning' });
@@ -285,10 +297,9 @@ type LocalStopArgs = {
  * så en "gemt offline"-melding oveni en fejl, han aldrig løser. Den vises i
  * stedet, og timeren kører videre, så han kan rette årsagen og prøve igen.
  *
- * Det samme gælder en udløbet session (401): den løses ikke ved at prøve igen,
- * og køen ville bare dræne fem 401'er over ca. 30 minutter, mens brugeren så
- * en løfte om en gemt tid, der aldrig nåede serveren. En kø-post der *allerede*
- * ligger i køen overlever derimod en udløbet cookie — næste login sender den.
+ * Har serveren lukket sessionen (401), er telefonen det eneste sted, tiden
+ * findes, og login-skærmen er på vej. Posten lægges i køen og sendes ved næste
+ * login. Den er ikke ubekræftet: serveren afviste, før den gemte noget.
  *
  * En 5xx kommer MED i køen: kaldet kan have nået serveren og oprettet posten,
  * før den svarede med en fejl. Gentrykket ville så skabe den samme time to
@@ -309,16 +320,17 @@ async function stopLocalOnlySession({ snapshot, now, failedText, invalidate }: L
     return true;
   }
   catch (error) {
-    if (!mayHaveSaved(error)) {
+    const signedOut = isAuthFailure(error);
+    if (!signedOut && !mayHaveSaved(error)) {
       captureError(error);
       showMessage({ message: errorMessage(error, failedText()), type: 'danger' });
       return false;
     }
     // Serveren kan have gemt posten, før svaret forsvandt, så den markeres
     // ubekræftet — dræningen slår den op, før den opretter den igen.
-    const hours = queueTimerStop(snapshot, translate('timer.default_description'), { now, unconfirmed: true });
+    const hours = queueTimerStop(snapshot, translate('timer.default_description'), signedOut ? { now, rejectedWith: error } : { now, unconfirmed: true });
     timerActions().reset();
-    showMessage({ message: translate('offline.timer_saved', { hours: formatHours(hours) }), description: translate('offline.saved_body'), type: 'info' });
+    showMessage({ message: translate('offline.timer_saved', { hours: formatHours(hours) }), description: translate(signedOut ? 'offline.saved_login_body' : 'offline.saved_body'), type: 'info' });
     invalidate();
     return true;
   }

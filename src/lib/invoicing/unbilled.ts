@@ -289,6 +289,8 @@ export interface UnbilledClientTotal {
   clientId: string;
   clientName: string;
   hours: number;
+  /** Den del af `hours`, hvis poster har værdien 0 (typisk uden timepris). */
+  hoursWithoutValue: number;
   value: number;
   entryCount: number;
 }
@@ -301,12 +303,14 @@ export async function loadUnbilledByClient(
   db: Db,
   opts: UnbilledFilterOptions,
 ): Promise<UnbilledClientTotal[]> {
+  const entryValue = sql`ROUND(CAST(${timeEntries.hours} AS DECIMAL) * CAST(COALESCE(${timeEntries.billableRate}, '0') AS DECIMAL), 2)`;
   const rows = await db
     .select({
       clientId: sql<string>`${RESOLVED_CLIENT_ID}`,
       entryCount: sql<string>`COUNT(*)`,
       hours: sql<string>`COALESCE(SUM(CAST(${timeEntries.hours} AS DECIMAL)), 0)`,
-      value: sql<string>`COALESCE(SUM(ROUND(CAST(${timeEntries.hours} AS DECIMAL) * CAST(COALESCE(${timeEntries.billableRate}, '0') AS DECIMAL), 2)), 0)`,
+      hoursWithoutValue: sql<string>`COALESCE(SUM(CAST(${timeEntries.hours} AS DECIMAL)) FILTER (WHERE ${entryValue} = 0), 0)`,
+      value: sql<string>`COALESCE(SUM(${entryValue}), 0)`,
     })
     .from(timeEntries)
     .where(unbilledTimeEntryFilter(opts))
@@ -330,6 +334,7 @@ export async function loadUnbilledByClient(
       clientId: r.clientId,
       clientName: names.get(r.clientId) ?? "Ukendt",
       hours: Number.parseFloat(r.hours),
+      hoursWithoutValue: Number.parseFloat(r.hoursWithoutValue),
       value: Number.parseFloat(r.value),
       entryCount: Number.parseInt(r.entryCount, 10),
     }))

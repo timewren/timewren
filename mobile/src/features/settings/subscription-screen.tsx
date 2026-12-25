@@ -36,6 +36,8 @@ export function SubscriptionScreen() {
   // To kald på én skærm: ét stop, når den sidste af dem er færdig.
   useAnnounceLoaded(screenLoad(details, usage), translate('common.loaded'));
   const sub = details.data;
+  // Serveren svarer `null`, når der ikke er et abonnement. Uden svar (kaldet er på pause eller afbrudt) ved vi det ikke.
+  const unanswered = sub === undefined;
   const tone = sub ? (STATUS_TONE[sub.status as StatusKey] ?? 'default') : 'default';
 
   return (
@@ -45,7 +47,7 @@ export function SubscriptionScreen() {
         : details.isError
           ? <ErrorState message={errorMessage(details.error)} onRetry={() => void details.refetch()} />
           : !sub
-              ? <EmptyState icon={CreditCard} title={translate('settings.subscription.none')} compact />
+              ? <EmptyState icon={CreditCard} title={translate(unanswered ? 'billing.errors.network' : 'settings.subscription.none')} compact />
               : (
                   <View>
                     <Card className="p-0">

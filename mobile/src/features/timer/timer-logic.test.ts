@@ -68,6 +68,7 @@ describe('buildStartSyncInput', () => {
       source: 'web',
       isFreshStart: true,
       isAdoption: false,
+      refusePaused: true,
     });
   });
 });

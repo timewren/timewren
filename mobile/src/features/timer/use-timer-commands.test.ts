@@ -4,8 +4,9 @@ import { renderHook } from '@testing-library/react-native';
 import { isOffline } from '~/features/offline/enqueue';
 import { offlineQueue } from '~/features/offline/queue-store';
 import { announce, showMessage } from '~/lib/notify';
+import { askAboutPause } from './paused-start';
 import { getPendingStop, recoverPendingStop } from './timer-recovery';
-import { startTimerOnServer } from './timer-service';
+import { discardPausedTime, savePausedTime, startTimerOnServer } from './timer-service';
 import { getTimerState, timerActions } from './timer-store';
 import { useTimerCommands } from './use-timer-commands';
 
@@ -20,7 +21,10 @@ jest.mock('~/lib/api/provider', () => ({ queryClient: { invalidateQueries: jest.
 jest.mock('~/lib/i18n', () => ({
   translate: (key: string, vars?: Record<string, string>) => (vars ? `${key}(${vars.name})` : key),
 }));
+jest.mock('./paused-start', () => ({ askAboutPause: jest.fn() }));
 jest.mock('./timer-service', () => ({
+  discardPausedTime: jest.fn(),
+  savePausedTime: jest.fn(async () => ({ kind: 'saved', hours: 1.5, complianceWarnings: [] })),
   discardTimerOnServer: jest.fn(),
   startTimerOnServer: jest.fn(),
   updateTimerOnServer: jest.fn(),
@@ -53,7 +57,7 @@ function commands() {
   const deps = {
     reconcile: jest.fn(async () => {}),
     setBusy: jest.fn(),
-    utils: { timerSync: { invalidate: jest.fn() } },
+    utils: { time: { invalidate: jest.fn() }, prepaid: { invalidate: jest.fn() }, timerSync: { invalidate: jest.fn() } },
   } as unknown as Parameters<typeof useTimerCommands>[0];
   return renderHook(() => useTimerCommands(deps));
 }
@@ -111,6 +115,51 @@ describe('start melder til skærmlæseren', () => {
     await result.current.start(selection);
     expect(serverStart).not.toHaveBeenCalled();
     expect(getTimerState().startTime).not.toBeNull();
+  });
+});
+
+describe('start, når der står ugemt tid på pause', () => {
+  const paused = { sessionId: 's1', seconds: 5400, projectId: null, clientId: null, taskId: null, description: '', version: 9 };
+  const ask = askAboutPause as jest.Mock;
+
+  beforeEach(() => {
+    serverStart.mockResolvedValueOnce({ kind: 'paused', paused }).mockResolvedValueOnce({ kind: 'started', state: running() });
+  });
+  afterEach(() => serverStart.mockReset());
+
+  it('gemmer tiden før den nye timer startes', async () => {
+    ask.mockResolvedValue('save');
+    const { result } = commands();
+    await expect(result.current.start(selection)).resolves.toBe(true);
+    expect(savePausedTime).toHaveBeenCalledWith(paused, expect.anything());
+    expect(discardPausedTime).not.toHaveBeenCalled();
+    expect(serverStart).toHaveBeenCalledTimes(2);
+  });
+
+  it('kasserer kun, når brugeren vælger det', async () => {
+    ask.mockResolvedValue('discard');
+    const { result } = commands();
+    await expect(result.current.start(selection)).resolves.toBe(true);
+    expect(discardPausedTime).toHaveBeenCalledWith(paused);
+    expect(savePausedTime).not.toHaveBeenCalled();
+  });
+
+  it('rører intet og starter intet, når brugeren fortryder', async () => {
+    ask.mockResolvedValue('cancel');
+    const { result } = commands();
+    await expect(result.current.start(selection)).resolves.toBe(false);
+    expect(savePausedTime).not.toHaveBeenCalled();
+    expect(discardPausedTime).not.toHaveBeenCalled();
+    expect(serverStart).toHaveBeenCalledTimes(1);
+  });
+
+  it('starter ikke, hvis tiden ikke kunne gemmes', async () => {
+    ask.mockResolvedValue('save');
+    (savePausedTime as jest.Mock).mockRejectedValueOnce(new Error('Projektet er lukket'));
+    const { result } = commands();
+    await expect(result.current.start(selection)).resolves.toBe(false);
+    expect(showMessage).toHaveBeenCalledWith({ message: 'Projektet er lukket', type: 'danger' });
+    expect(serverStart).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -244,6 +293,16 @@ describe('start uden net lægges i offline-køen', () => {
     await expect(result.current.start(selection)).resolves.toBe(true);
     expect(getTimerState().pendingSync).toBe(true);
     expect(offlineQueue().items.map(i => i.type)).toEqual(['timer.start']);
+  });
+
+  it('starter lokalt og venter på login, når serveren har lukket sessionen', async () => {
+    const { TRPCClientError } = jest.requireActual('@trpc/client');
+    serverStart.mockRejectedValueOnce(TRPCClientError.from({ error: { message: 'UNAUTHORIZED', code: -32001, data: { code: 'UNAUTHORIZED' } } }));
+    const { result } = commands();
+    await expect(result.current.start(selection)).resolves.toBe(true);
+    expect(getTimerState().pendingSync).toBe(true);
+    expect(offlineQueue().items).toEqual([expect.objectContaining({ type: 'timer.start', authBlocked: true, attempts: 0 })]);
+    expect(showMessage).toHaveBeenCalledWith(expect.objectContaining({ description: 'offline.saved_login_body' }));
   });
 
   it('køer ikke en start, serveren afviste — den fejl skal brugeren se', async () => {

@@ -380,13 +380,28 @@ const previews: Record<string, React.ReactElement> = {
   }),
   "unbilled-reminder": createElement(UnbilledReminderEmail, {
     userName: "Mette",
-    totalUnbilledHours: 23.5,
-    totalUnbilledValue: 19975,
-    unbilledByClient: [
-      { name: "Eksempel ApS", hours: 12, value: 10200 },
-      { name: "Demo Havecenter", hours: 7.5, value: 6375 },
-      { name: "Demo Rådgivning", hours: 4, value: 3400 },
-    ],
+    figures: {
+      totalHours: 25.5,
+      totalValue: 19975,
+      rows: [
+        {
+          kind: "client",
+          clientId: "1",
+          name: "Eksempel ApS",
+          hours: 12,
+          value: 10200,
+        },
+        {
+          kind: "client",
+          clientId: "2",
+          name: "Demo Havecenter",
+          hours: 7.5,
+          value: 6375,
+        },
+        { kind: "others", count: 3, hours: 4, value: 3400 },
+        { kind: "withoutValue", hours: 2, value: 0 },
+      ],
+    },
   }),
   inactivity: createElement(InactivityEmail, {
     userName: "Mette",

@@ -613,6 +613,8 @@
       "microsoftNotConfigured": "Inloggen met Microsoft is niet ingesteld op deze installatie, dus 'Alleen SSO' kan niet worden ingeschakeld.",
       "verifyDomainFirst": "Verifieer minstens één domein voordat 'Alleen SSO' kan worden ingeschakeld, anders zou het beleid voor niemand gelden.",
       "connectMicrosoftFirst": "Koppel eerst Microsoft aan je eigen account (Instellingen → Beveiliging → Microsoft koppelen), anders sluit je jezelf buiten zodra 'Alleen SSO' aan staat.",
+      "tenantRequired": "Vul je Entra-tenant-ID in en sla deze op voordat je 'Alleen SSO' inschakelt. Je vindt deze in de Azure-portal onder Microsoft Entra ID → Overview (Directory (tenant) ID).",
+      "turnOffRequirementFirst": "Schakel 'Alleen SSO' uit voordat je de tenant-ID verwijdert. Je kunt naar een andere tenant-ID overstappen zonder het uit te schakelen.",
       "enable2faFirst": "Schakel eerst tweestapsverificatie in op je eigen account, anders sluit je jezelf buiten het beheer.",
       "invalidDomain": "Ongeldig domein. Schrijf bijvoorbeeld voorbeeld.com (zonder @ of https://).",
       "publicProviders": "Openbare e-mailaanbieders (gmail.com, outlook.com enz.) kunnen niet worden gebruikt voor automatisch toetreden.",

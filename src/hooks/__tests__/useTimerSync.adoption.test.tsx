@@ -8,7 +8,11 @@ import { useTimerStore } from "@/stores/timerStore";
 
 // A tab that shows a timer from another device: what it shows, and what it
 // writes back. Only tRPC, react-query and the realtime channels are replaced.
-const h = vi.hoisted(() => ({ mutateAsync: vi.fn(), refetch: vi.fn() }));
+const h = vi.hoisted(() => ({
+  mutateAsync: vi.fn(),
+  refetch: vi.fn(),
+  signal: () => {},
+}));
 
 vi.mock("@tanstack/react-query", () => ({
   useQueryClient: () => ({ invalidateQueries: async () => {} }),
@@ -24,18 +28,25 @@ vi.mock("@/providers/trpc-provider", () => {
   return { trpc: node };
 });
 vi.mock("../useTimerRealtime", () => ({
-  useTimerRealtime: () => ({ connected: false }),
+  useTimerRealtime: (onSignal: () => void) => {
+    h.signal = onSignal;
+    return { connected: false };
+  },
 }));
+// Not logged in: the queue hook only follows what other tabs store
+vi.mock("@/lib/auth-client", () => ({ useSession: () => ({ data: null }) }));
 vi.mock("../useTimerElectricSync", () => ({ useTimerElectricSync: () => {} }));
 vi.mock("../useTimerTabOwner", () => ({
   useTimerTabOwner: () => ({ isOwner: true, handover: false }),
 }));
 
 const { useTimerSync } = await import("../useTimerSync");
+const { useOfflineQueueSync } = await import("../useOfflineQueueSync");
 
 let sync: ReturnType<typeof useTimerSync>;
 function Probe() {
   sync = useTimerSync();
+  useOfflineQueueSync();
   return null;
 }
 
@@ -318,4 +329,63 @@ describe("useTimerSync: adopting another device's timer", () => {
       expect(queued()).toEqual([]);
     });
   });
+
+  it.each(["is answered", "is sent again after no answer"])(
+    "shows a stop from another tab as soon as its confirmation %s",
+    async (title) => {
+      server({ startTime: new Date(Date.now() - HOUR * 1000).toISOString() });
+      await mount();
+      expect(useTimerStore.getState().isRunning).toBe(true);
+
+      // The other tab: its own copy of the store on the same localStorage
+      vi.resetModules();
+      const other = await import("@/stores/offlineQueueStore");
+      other.useOfflineQueueStore.setState({ ownerUserId: "user-1" });
+      const storageEvent = () =>
+        act(async () => {
+          // key null: this tab reads the queue again, whatever changed
+          window.dispatchEvent(new StorageEvent("storage", { key: null }));
+          await vi.advanceTimersByTimeAsync(0);
+        });
+      let answer: () => void = () => {};
+      let cutOff: (e: Error) => void = () => {};
+      const sent = other
+        .sendStopConfirm(
+          { version: 2, sessionId: "s1", stopId: "stop-1" },
+          () =>
+            new Promise<void>((resolve, reject) => {
+              answer = resolve;
+              cutOff = reject;
+            }),
+        )
+        .catch(() => {});
+      await storageEvent();
+      expect(useOfflineQueueStore.getState().items).toHaveLength(1);
+      if (title !== "is answered") {
+        cutOff(new TypeError("Failed to fetch"));
+        await sent;
+        await storageEvent();
+      }
+
+      // The server sends its signal before it answers the other tab
+      server({ isRunning: false, sessionId: null, version: 3 });
+      await act(async () => {
+        h.signal();
+        await vi.advanceTimersByTimeAsync(0);
+      });
+      if (title === "is answered") {
+        answer();
+        await sent;
+      } else {
+        other.useOfflineQueueStore.getState().setItems([]);
+      }
+      await storageEvent();
+
+      expect(useTimerStore.getState()).toMatchObject({
+        isRunning: false,
+        sessionId: null,
+        elapsedTime: 0,
+      });
+    },
+  );
 });

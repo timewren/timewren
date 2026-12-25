@@ -8,6 +8,7 @@ import { ConfirmDialog } from "@/components/ui";
 import { useOfflineQueueSync } from "@/hooks/useOfflineQueueSync";
 import {
   failedCount,
+  isAwaitingFirstReply,
   isStuck,
   pendingCount,
   queueStatus,
@@ -65,7 +66,7 @@ export function OfflineQueueStatus() {
   }, [lastSyncedAt]);
 
   const failed = failedCount(items);
-  const pending = pendingCount(items);
+  const pending = pendingCount(items.filter((i) => !isAwaitingFirstReply(i)));
   const stuck = items.filter((i) => isStuck(i, Date.now())).length;
   const status = queueStatus({
     online: isOnline,

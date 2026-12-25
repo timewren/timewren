@@ -226,6 +226,8 @@ export function useOfflineQueueSync() {
       await useOfflineQueueStore.persist.rehydrate();
       useOfflineQueueStore.getState().reloadItems();
       const s = useOfflineQueueStore.getState();
+      // En anden konto kan være logget ind i en anden fane imens
+      if (s.ownerUserId !== userId) return;
       if (pendingCount(s.items) === 0 || !api.current) return;
       s.setSyncing(true);
       try {

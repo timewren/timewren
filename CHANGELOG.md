@@ -10,6 +10,10 @@ Groups: `Breaking` (needs a `Migration` group in the same release), `Added`, `Ch
 
 ## [Unreleased]
 
+### Fixed
+
+- Web: if the connection drops just after a timer is saved, the stop is sent again when the connection is back, also after the page is reloaded. Other devices then show the timer as stopped.
+
 ## [0.43.2] - 2026-12-25
 
 ### Changed

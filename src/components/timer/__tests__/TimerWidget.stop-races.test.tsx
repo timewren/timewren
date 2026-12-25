@@ -324,6 +324,43 @@ describe("TimerWidget: stop mod en session, der er afløst (#1333)", () => {
     });
   });
 
+  describe("a stop whose confirmation gets no answer", () => {
+    const stored = () => useOfflineQueueStore.getState().items;
+    beforeEach(() => useOfflineQueueStore.setState({ ownerUserId: "user-1" }));
+
+    it("is stored before the call and forgotten when the server answers", async () => {
+      const answer = deferred();
+      h.calls["timerSync.confirmStop"].mockImplementation(() => answer.promise);
+      await clickStop();
+      await settle();
+      expect(h.calls["timerSync.confirmStop"]).toHaveBeenCalledOnce();
+      expect(stored()).toMatchObject([
+        { kind: "timer.confirm", sessionId: SESSION_A, stopId: STOP_A },
+      ]);
+      answer.resolve({ success: true });
+      await settle();
+      expect(stored()).toEqual([]);
+    });
+
+    it("stays in the queue with its session and stop id", async () => {
+      h.calls["timerSync.confirmStop"].mockRejectedValue(
+        new TypeError("Failed to fetch"),
+      );
+      await clickStop();
+      await settle();
+      expect(h.calls["time.create"]).toHaveBeenCalledOnce();
+      expect(useTimerStore.getState().isRunning).toBe(false);
+      expect(stored()).toMatchObject([
+        {
+          kind: "timer.confirm",
+          sessionId: SESSION_A,
+          stopId: STOP_A,
+          attempts: 1,
+        },
+      ]);
+    });
+  });
+
   it("claimer ikke B, når B adopteres, mens serverens tilstand hentes", async () => {
     const state = deferred();
     h.calls["timerSync.getState.fetch"].mockImplementation(() => state.promise);

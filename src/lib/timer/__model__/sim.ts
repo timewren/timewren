@@ -123,8 +123,11 @@ class SimClient {
   unsynced?: Explicit;
   saveKey: { session: number | null; key?: string } = { session: null };
   history: SentWrite[] = [];
-  /** web-offline-køen (#703): køede starter hvis svar gik tabt */
-  webQueue: Record<string, unknown>[] = [];
+  /** web-offline-køen (#703): køede starter og bekræftelser uden svar */
+  webQueue: Array<
+    | { type: "start"; payload: Record<string, unknown> }
+    | { type: "confirm"; stop: StopConfirmation }
+  > = [];
   /** extensionens write-ahead-kø: et ubekræftet confirmStop afspilles */
   extQueue: Array<
     | {
@@ -151,6 +154,14 @@ class SimClient {
     sessionId?: string;
   };
   constructor(readonly spec: ClientSpec) {}
+}
+
+/** Et gemt stop, som serveren skal bekræfte (sendStopConfirm). */
+interface StopConfirmation {
+  version: number;
+  source: "web";
+  sessionId?: string;
+  stopId?: string;
 }
 
 /** En eksplicit brugerhandling der vælger kunde for sessionen ved `starts`. */
@@ -427,7 +438,7 @@ export class Sim {
     if (res === LOST && typeof payload.clientOpId === "string") {
       // Tabt svar: nøglen beholdes (genforsøg = samme start), og starten
       // lægges i offline-køen med SAMME nøgle (queueStartIfUnestablished)
-      c.webQueue.push(payload);
+      c.webQueue.push({ type: "start", payload });
     }
     if (res === LOST || res instanceof TRPCError) return;
     // Serveren har svaret — nøglen er ikke længere sessionens identitet
@@ -1209,17 +1220,19 @@ export class Sim {
   private async webConfirm(c: SimClient, lostFirst: boolean) {
     let version = c.knownVersion;
     for (let attempt = 0; attempt < 3; attempt++) {
+      const stop: StopConfirmation = {
+        version,
+        source: "web",
+        sessionId: c.sessionId ?? undefined,
+        stopId: c.stopId,
+      };
       const res = await this.call(
         `${c.spec.id} confirmStop`,
         lostFirst && attempt === 0,
-        () =>
-          this.apiFor(c).timerSync.confirmStop({
-            version,
-            source: "web",
-            sessionId: c.sessionId ?? undefined,
-            stopId: c.stopId,
-          }),
+        () => this.apiFor(c).timerSync.confirmStop(stop),
       );
+      // Uden svar bliver stoppet i køen og sendes igen
+      if (res === LOST) c.webQueue.push({ type: "confirm", stop });
       if (res === LOST || res instanceof TRPCError) return;
       const r = res as { success: boolean; reason?: string; version?: number };
       if (r.success) {
@@ -1289,7 +1302,7 @@ export class Sim {
 
   /**
    * Web-offline-køen (#703): en køet start hvis svar gik tabt, gentages med
-   * SAMME clientOpId. Køen tømmes før fanen skriver noget andet
+   * SAMME clientOpId, og en ubesvaret bekræftelse med samme stop-id. Køen tømmes før fanen skriver noget andet
    * (shouldQueueTimerWrites), og når forbindelsen kommer igen.
    */
   async replay(i: number) {
@@ -1298,9 +1311,15 @@ export class Sim {
 
   private async drainWebQueue(c: SimClient) {
     const queue = c.webQueue.splice(0);
-    for (const payload of queue) {
+    for (const item of queue) {
+      if (item.type === "confirm") {
+        await this.call(`${c.spec.id} kø: confirmStop`, false, () =>
+          this.apiFor(c).timerSync.confirmStop(item.stop),
+        );
+        continue;
+      }
       await this.call(`${c.spec.id} kø: gensendt start`, false, () =>
-        this.apiFor(c).timerSync.sync(payload as never),
+        this.apiFor(c).timerSync.sync(item.payload as never),
       );
     }
   }

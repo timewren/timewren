@@ -9,6 +9,7 @@ import {
   gotNoServerReply,
   isNetworkError,
   OFFLINE_QUEUE_DRAINED_EVENT,
+  pendingCount,
 } from "@/lib/offline/queue";
 import type { DataChangeMessage } from "@/lib/query/cross-tab";
 import {
@@ -78,6 +79,7 @@ import {
   enqueueOfflineStart,
   enqueueOfflineState,
   hasQueuedState,
+  sendStopConfirm,
   shouldQueueTimerWrites,
   useOfflineQueueStore,
 } from "@/stores/offlineQueueStore";
@@ -201,6 +203,8 @@ export function useTimerSync() {
   // that arrive while a reconcile is already in flight.
   const isReconcilingRef = useRef(false);
   const pendingReconcileRef = useRef(false);
+  // En afstemning blev sprunget over, fordi offline-køen ikke var tom.
+  const skippedForQueueRef = useRef(false);
   // Serverens bekræftelse af fanens kørende timer siden seneste genindlæsning
   // eller fokus (#1324). Påmindelsen om en lang timer bruger kun den.
   const serverConfirmationRef = useRef<ServerConfirmation | null>(null);
@@ -1121,12 +1125,12 @@ export function useTimerSync() {
         // already-saved session on it until the cleanup cron parks it.
         let version = serverVersionRef.current;
         for (let attempt = 0; attempt < 3; attempt++) {
-          const result = await confirmStopMutation.mutateAsync({
-            version,
-            source: "web",
-            sessionId,
-            stopId,
-          });
+          const stop = { version, sessionId, stopId };
+          // Remembered until the server answers; the offline queue sends it
+          // again if the call is cut off.
+          const result = await sendStopConfirm(stop, () =>
+            confirmStopMutation.mutateAsync({ ...stop, source: "web" }),
+          );
 
           if (result.success) {
             if (result.version !== undefined) {
@@ -1288,7 +1292,9 @@ export function useTimerSync() {
       // Offline-kø (#703): mens køen har ventende ændringer, er serveren
       // bagud i forhold til den lokale sandhed — en reconcile nu ville fx
       // genoplive en session, der er stoppet offline. Køen kører først.
-      if (shouldQueueTimerWrites()) return;
+      // Signalet huskes, så afstemningen tages, når køen er tom.
+      skippedForQueueRef.current = shouldQueueTimerWrites();
+      if (skippedForQueueRef.current) return;
 
       const now = Date.now();
       if (!opts?.immediate && now - lastCheckRef.current < 2000) {
@@ -2035,6 +2041,26 @@ export function useTimerSync() {
     return () =>
       window.removeEventListener(OFFLINE_QUEUE_DRAINED_EVENT, listener);
   }, []);
+
+  // Køen kan også blive tom uden fanens egen dræning: et stop er bekræftet,
+  // eller en anden fane har sendt resten. Den sprungne afstemning tages nu.
+  // Fanens egen dræning klares ovenfor, når den er helt færdig.
+  useEffect(
+    () =>
+      useOfflineQueueStore.subscribe((state, previous) => {
+        if (
+          state.items === previous.items ||
+          state.isSyncing ||
+          !skippedForQueueRef.current ||
+          pendingCount(state.items) > 0
+        ) {
+          return;
+        }
+        // Først når storen er færdig med ændringen
+        queueMicrotask(reconcileImmediate);
+      }),
+    [reconcileImmediate],
+  );
 
   // Check for server state on initial mount
   useEffect(() => {

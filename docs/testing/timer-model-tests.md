@@ -16,6 +16,7 @@ sekvensen til det mindste modeksempel og skriver seed og path.
 | `timer-protocol-mixed.dbtest.ts` | Properties: ældre extension og mobil sammen med web                                                              |
 | `timer-protocol.dbtest.ts`       | De kendte fejls modeksempler                                                                                     |
 | `stop-id.dbtest.ts`              | Stop-id (#1340): to faner, der stopper samme session, sen annullering, ældre klienter uden id                    |
+| `unconfirmed-stop.dbtest.ts`     | Et gemt stop uden svar på `confirmStop` sendes igen fra køen: gentaget kald, forkert version, nyere timer        |
 
 ## Hvad modellen dækker
 

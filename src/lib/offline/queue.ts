@@ -143,6 +143,15 @@ export type QueueOp =
       kind: "time.create";
       opId: string;
       entry: CreateEntryInput;
+    }
+  | {
+      /** Posten er gemt; serveren har endnu ikke svaret på `confirmStop`. */
+      kind: "timer.confirm";
+      /** Stoppets id: et stop bekræftes højst ét sted i køen. */
+      opId: string;
+      stopId: string;
+      sessionId: string | null;
+      version: number;
     };
 
 export type QueueItem = QueueOp & {
@@ -170,6 +179,8 @@ const BASE_DELAY_MS = 2_000;
 export const MAX_DELAY_MS = 5 * 60_000;
 /** Så længe må et element fejle, før brugeren får "Prøv igen" / "Kassér". */
 export const STUCK_AFTER_MS = 60 * 60_000;
+/** Så længe har fanens eget `confirmStop` til at få svar, før køen sender det. */
+export const CONFIRM_REPLY_MS = 10_000;
 /** Ældre versioner opgav forbigående fejl efter så mange forsøg. */
 const LEGACY_MAX_ATTEMPTS = 8;
 
@@ -181,7 +192,7 @@ export function backoffDelay(attempts: number): number {
 
 function withKey(op: QueueOp): QueueOp {
   // Posten bærer altid operationens nøgle, så serveren kan genkende den.
-  if (op.kind === "timer.start" || op.kind === "timer.state") return op;
+  if (op.kind !== "timer.stop" && op.kind !== "time.create") return op;
   return { ...op, entry: { ...op.entry, clientEntryId: op.opId } };
 }
 
@@ -326,7 +337,7 @@ export function enqueueOp(
     createdAt: now,
     attempts: 0,
     lastError: null,
-    nextAttemptAt: 0,
+    nextAttemptAt: toAdd.kind === "timer.confirm" ? now + CONFIRM_REPLY_MS : 0,
     failed: false,
     orgId,
   });
@@ -367,9 +378,18 @@ export function failedCount(items: readonly QueueItem[]): number {
   return items.filter((i) => i.failed).length;
 }
 
-/** Har elementet fejlet i over en time? Det prøves stadig igen. */
+/** Venter fanens første `confirmStop` stadig på svar? Det vises ikke. */
+export function isAwaitingFirstReply(item: QueueItem): boolean {
+  return item.kind === "timer.confirm" && item.attempts === 0;
+}
+
+/**
+ * Har elementet fejlet i over en time? Det prøves stadig igen. En bekræftelse
+ * kan ikke kasseres af brugeren: tiden er gemt (se `isConfirmGivenUp`).
+ */
 export function isStuck(item: QueueItem, now: number): boolean {
   return (
+    item.kind !== "timer.confirm" &&
     !item.failed &&
     item.firstFailedAt !== undefined &&
     now - item.firstFailedAt >= STUCK_AFTER_MS
@@ -457,6 +477,27 @@ export function afterFailure(
       ? Number.MAX_SAFE_INTEGER
       : now + backoffDelay(attempts),
   };
+}
+
+/**
+ * Skal en bekræftelse opgives? Ja, når serveren har svaret, at den ikke vil
+ * have den, eller har svaret med fejl i en time. Oprydnings-cron'en har da
+ * ryddet rækken, og køen må ikke stå og vente. Udløbet login og intet svar
+ * tæller ikke.
+ */
+export function isConfirmGivenUp(
+  item: QueueItem,
+  error: unknown,
+  now: number,
+): boolean {
+  const code = errorCode(error);
+  if (item.kind !== "timer.confirm" || !code || code === "UNAUTHORIZED") {
+    return false;
+  }
+  return (
+    classifyError(error) === "permanent" ||
+    now - (item.firstFailedAt ?? now) >= STUCK_AFTER_MS
+  );
 }
 
 /** "Prøv igen" på et fejlet element: nulstil, behold pladsen i køen. */

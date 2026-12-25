@@ -1209,6 +1209,47 @@ describe("TimeTrackingBar: stop mod en session, der er afløst (#1333)", () => {
     expect(api.createEntry).toHaveBeenCalledTimes(resumed ? 0 : 1);
   });
 
+  it.each([
+    ["gets no answer", () => Promise.reject(new TypeError("Failed to fetch"))],
+    ["is answered", async () => ({ success: false, reason: "not_stopping" })],
+  ])("a saved stop whose confirmation %s", async (title, answer) => {
+    useOfflineQueueStore.setState({ ownerUserId: "user-1" });
+    h.claim?.mockResolvedValue({
+      success: true,
+      version: 2,
+      sessionId: SESSION_A,
+      stopId: STOP_A,
+      session: {
+        projectId: "project-a",
+        clientId: null,
+        taskId: null,
+        description: "",
+        startedAt: new Date(startA).toISOString(),
+      },
+    });
+    const confirmation = {
+      kind: "timer.confirm",
+      sessionId: SESSION_A,
+      stopId: STOP_A,
+    };
+    let duringCall: unknown;
+    h.confirm?.mockImplementation(() => {
+      duringCall = useOfflineQueueStore.getState().items;
+      return answer();
+    });
+    await clickStop();
+    await act(async () => {
+      await h.saveModal?.onSave({ usePrepaid: false, isBillable: true });
+    });
+    expect(h.create).toHaveBeenCalledOnce();
+    expect(h.confirm).toHaveBeenCalledOnce();
+    expect(duringCall).toMatchObject([confirmation]);
+    expect(useOfflineQueueStore.getState().items).toMatchObject(
+      title === "is answered" ? [] : [confirmation],
+    );
+    expect(useTimerStore.getState().isRunning).toBe(false);
+  });
+
   describe("a stop from the idle dialog, sent from the queue", () => {
     // Started 30 minutes ago, and the user left after 10.
     const answerIdle = async (answer: "stopAt" | "removeAway") => {

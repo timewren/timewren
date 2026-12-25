@@ -7,6 +7,7 @@ import {
   bindStopToSession,
   type CreateEntryInput,
   classifyError,
+  isConfirmGivenUp,
   nextRunnable,
   type PausedTimer,
   type QueueItem,
@@ -26,6 +27,7 @@ import {
  *    `clientEntryId` (unikt indeks) → `confirmStop` (claimets stop-id;
  *    versionen, når svaret på claimet gik tabt)
  *  - oprettelse: `time.create` med `clientEntryId`
+ *  - ubesvaret bekræftelse: `confirmStop` med stoppets id (rammer kun det stop)
  * Læsningerne her afgør kun, HVILKEN atomisk skrivning vi forsøger.
  */
 
@@ -567,6 +569,11 @@ export async function executeOp(
       // permanent afvisning af allerede registreret tid (#1418).
       await api.createEntry({ ...op.entry, offlineReplay: true });
       return { kind: "done" };
+    case "timer.confirm":
+      // Ethvert svar er endeligt: også et afslag betyder, at stoppet ikke
+      // længere er rækkens (allerede bekræftet, ryddet eller afløst).
+      await api.confirmStop(op.version, op.sessionId ?? undefined, op.stopId);
+      return { kind: "done" };
   }
 }
 
@@ -740,6 +747,10 @@ export async function drainQueue(
       // skal overleve fejlen, ellers claimes der forfra ved næste forsøg.
       const current =
         store.getItems().find((i) => i.opId === item.opId) ?? item;
+      if (isConfirmGivenUp(current, error, now())) {
+        store.setItems(store.getItems().filter((i) => i.opId !== item.opId));
+        continue;
+      }
       const failedItem = afterFailure(current, error, now());
       let items = replaceItem(store.getItems(), item.opId, () => failedItem);
       if (failedItem.failed && item.kind === "timer.start") {

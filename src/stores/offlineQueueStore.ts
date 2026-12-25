@@ -2,9 +2,11 @@ import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import { ItemStorage } from "@/lib/offline/item-storage";
 import {
+  afterFailure,
   type CreateEntryInput,
   discardUnsendable,
   enqueueOp,
+  isConfirmGivenUp,
   isNetworkError,
   pendingCount,
   type QueueItem,
@@ -399,6 +401,47 @@ export function enqueueOfflineStop(args: {
     claimingFrom,
     entry: args.entry,
   });
+}
+
+/**
+ * Send `confirmStop` for et stop, hvis post er gemt. Stoppet lægges i køen, før
+ * kaldet sendes, og fjernes, når serveren har svaret. Bliver kaldet afbrudt,
+ * eller lukkes siden, sender køen det igen med samme session og stop-id. Uden
+ * stop-id (ældre server) eller kendt bruger huskes intet.
+ */
+export async function sendStopConfirm<T>(
+  stop: { version: number; sessionId?: string; stopId?: string },
+  send: () => Promise<T>,
+): Promise<T> {
+  const { stopId } = stop;
+  const queue = useOfflineQueueStore.getState();
+  if (!stopId || !queue.ownerUserId) return send();
+  queue.enqueue({
+    kind: "timer.confirm",
+    opId: stopId,
+    stopId,
+    sessionId: stop.sessionId ?? null,
+    version: stop.version,
+  });
+  const update = (patch: (item: QueueItem) => QueueItem[]) => {
+    queue.reloadItems();
+    const { items } = useOfflineQueueStore.getState();
+    if (!items.some((i) => i.opId === stopId)) return;
+    queue.setItems(items.flatMap((i) => (i.opId === stopId ? patch(i) : [i])));
+  };
+  try {
+    const answer = await send();
+    update(() => []);
+    return answer;
+  } catch (error) {
+    const now = Date.now();
+    update((item) =>
+      isConfirmGivenUp(item, error, now)
+        ? []
+        : [afterFailure(item, error, now)],
+    );
+    throw error;
+  }
 }
 
 export type CreateOrQueueResult<T> =

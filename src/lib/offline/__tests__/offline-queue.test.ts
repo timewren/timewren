@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   afterFailure,
   type CreateEntryInput,
@@ -7,6 +7,7 @@ import {
   discardUnsendable,
   enqueueOp,
   gotNoServerReply,
+  isAwaitingFirstReply,
   isNetworkError,
   isStuck,
   nextRunnable,
@@ -1921,6 +1922,90 @@ describe("offline-kø: hjælpere", () => {
     expect(
       queueStatus({ ...base, online: true, pending: 2, loginRequired: true }),
     ).toMatchObject({ kind: "loginRequired", tone: "error" });
+  });
+});
+
+// =============================================
+// Et gemt stop, hvis bekræftelse ikke fik svar (#1635)
+// =============================================
+describe("offline queue: a stop that is not confirmed", () => {
+  const confirmOp: QueueOp = {
+    kind: "timer.confirm",
+    opId: "stop-a",
+    stopId: "stop-a",
+    sessionId: SESSION_A,
+    version: 2,
+  };
+  const coded = (code: string) =>
+    Object.assign(new Error(code), { data: { code } });
+  /** Drains at `at` against a server whose confirmStop does `answer`. */
+  const run = async (
+    items: QueueItem[],
+    at: number,
+    answer: () => Promise<{ success: boolean }>,
+  ) => {
+    const server = new FakeServer();
+    const confirmStop = vi.fn<ReplayApi["confirmStop"]>(answer);
+    const result = await drainQueue(
+      {
+        getItems: () => items,
+        setItems: (next) => {
+          items = next;
+        },
+        setInFlight: () => {},
+      },
+      { ...server.api, confirmStop },
+      () => at,
+    );
+    return { items, result, confirmStop, server };
+  };
+
+  it("leaves the first call time to be answered, then sends the same stop", async () => {
+    const queued = enqueueOp([], confirmOp, T0);
+    expect(isAwaitingFirstReply(queued[0])).toBe(true);
+    const early = await run(queued, T0 + 5_000, async () => ({
+      success: true,
+    }));
+    expect(early.confirmStop).not.toHaveBeenCalled();
+    const { items, confirmStop } = await run(queued, T0 + 10_000, async () => ({
+      success: true,
+    }));
+    expect(confirmStop.mock.calls).toEqual([[2, SESSION_A, "stop-a"]]);
+    expect(items).toEqual([]);
+  });
+
+  it("is sent before a timer started after it", async () => {
+    const queued = retryNow(
+      enqueueOp(enqueueOp([], confirmOp, T0), startOp("start"), T0),
+    );
+    const blocked = await run(queued, T0, () =>
+      Promise.reject(new TypeError("Failed to fetch")),
+    );
+    expect(blocked.server.calls).toEqual([]);
+    const { items, server } = await run(queued, T0, async () => ({
+      success: true,
+    }));
+    expect(server.calls).toEqual(["syncStart"]);
+    expect(items).toEqual([]);
+  });
+
+  it.each([
+    ["no answer for days", new TypeError("Failed to fetch"), 48 * 60, 1],
+    ["an expired login", coded("UNAUTHORIZED"), 48 * 60, 1],
+    ["a server error", coded("INTERNAL_SERVER_ERROR"), 59, 1],
+    ["server errors for an hour", coded("INTERNAL_SERVER_ERROR"), 60, 0],
+    ["a refusal", coded("FORBIDDEN"), 1, 0],
+  ])("after %s", async (_title, error, minutes, left) => {
+    const failed = enqueueOp([], confirmOp, T0).map((i) =>
+      afterFailure(i, new TypeError("Failed to fetch"), T0),
+    );
+    const now = T0 + minutes * MIN;
+    const { items } = await run(retryNow(failed), now, () =>
+      Promise.reject(error),
+    );
+    expect(items).toHaveLength(left);
+    // The time is saved, so there is nothing for the user to discard
+    expect(items.some((i) => i.failed || isStuck(i, now))).toBe(false);
   });
 });
 

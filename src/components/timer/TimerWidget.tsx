@@ -57,6 +57,7 @@ import { useActivityPreferencesStore } from "@/stores/activityPreferencesStore";
 import {
   captureStopOrigin,
   enqueueOfflineStop,
+  sendStopConfirm,
   shouldQueueTimerWrites,
 } from "@/stores/offlineQueueStore";
 import { requestTimerStart } from "@/stores/pausedStartStore";
@@ -932,18 +933,6 @@ export function TimerWidget({
     timerSaveKeys.reset();
     for (const w of complianceWarnings) toast.warning(w);
 
-    // Release the claim + clear the server row (entry is saved).
-    confirmStopMutation
-      .mutateAsync({
-        version: claimedVersion,
-        source: "web",
-        sessionId: claimedSessionId,
-        stopId: claimedStopId,
-      })
-      .catch(() => {
-        // Cron clears a stale stopping-intent within 5 min; reconcile follows.
-      });
-
     // Reset prepaid selection — nulstil også auto-beslutningen, så næste
     // postering på samme kunde igen får kortet forvalgt
     autoDecidedForRef.current = null;
@@ -951,6 +940,20 @@ export function TimerWidget({
     localChoicePendingRef.current = false;
     setUsePrepaid(false);
     setSelectedPackageId("");
+
+    // Release the claim + clear the server row (entry is saved).
+    const confirmation = {
+      version: claimedVersion,
+      sessionId: claimedSessionId,
+      stopId: claimedStopId,
+    };
+    try {
+      await sendStopConfirm(confirmation, () =>
+        confirmStopMutation.mutateAsync({ ...confirmation, source: "web" }),
+      );
+    } catch {
+      // The offline queue sends it again.
+    }
   };
 
   return (

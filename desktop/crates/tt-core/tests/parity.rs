@@ -579,6 +579,31 @@ fn faktura_beloeb_i_oere() {
 }
 
 #[test]
+fn fakturaens_totaler() {
+    let fx = load("invoice");
+    for case in rows(&fx, "totals") {
+        let lines: Vec<&str> = case["lines"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|l| l.as_str().unwrap())
+            .collect();
+        let expected = &case["expected"];
+        let t = faktura::invoice_totals(
+            &lines,
+            case["vatRate"].as_str(),
+            case["vatRegistered"].as_bool().unwrap(),
+        );
+        assert_eq!(t.show_vat, expected["showVat"].as_bool().unwrap(), "{case}");
+        assert_eq!(t.vat_rate_percent, f(&expected["vatRate"]), "{case}");
+        assert_eq!(t.subtotal, f(&expected["subtotal"]), "{case}");
+        assert_eq!(t.vat, f(&expected["vatAmount"]), "{case}");
+        assert_eq!(t.total, f(&expected["total"]), "{case}");
+        assert_eq!(t.subtotal_ore + t.vat_ore, t.total_ore, "{case}");
+    }
+}
+
+#[test]
 fn kladdenumre() {
     let fx = load("invoice");
     for row in rows(&fx, "drafts") {
@@ -607,6 +632,7 @@ fn momsoverblik() {
             .map(|r| VatInvoice {
                 issue_date: d(&r[0]),
                 amount_ex_vat: f(&r[1]),
+                vat: f(&r[2]),
             })
             .collect();
         let kind: Option<VatPeriodKind> = de(&case["vatPeriod"]);
@@ -616,6 +642,17 @@ fn momsoverblik() {
             expected,
             "{case}"
         );
+    }
+    for row in rows(&fx, "vatDeadlines") {
+        let period = faktura::VatPeriod {
+            kind: de(&row[0]),
+            year: row[1].as_i64().unwrap() as i32,
+            ordinal: row[2].as_u64().unwrap() as u32,
+            label: String::new(),
+            from: NaiveDate::MIN,
+            to: NaiveDate::MIN,
+        };
+        assert_eq!(faktura::vat_deadline(&period), d(&row[3]), "{row}");
     }
     for row in rows(&fx, "daysUntilDeadline") {
         assert_eq!(

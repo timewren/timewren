@@ -10,6 +10,8 @@ Groups: `Breaking` (needs a `Migration` group in the same release), `Added`, `Ch
 
 ## [Unreleased]
 
+## [0.43.2] - 2026-12-25
+
 ### Changed
 
 - `GET /api/desktop/settings` no longer returns the keys for Billy, Dinero, e-conomic and TimeOps, only whether they are set. The desktop app does not read them from there.

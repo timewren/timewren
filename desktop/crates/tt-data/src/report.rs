@@ -13,6 +13,7 @@ use chrono::{Datelike, NaiveDate};
 use rust_decimal::Decimal;
 
 use crate::model::*;
+use crate::money::line_money;
 
 /// Navne til rækkerne (id → navn).
 #[derive(Debug, Default)]
@@ -60,7 +61,9 @@ pub fn build_report(query: &ReportQuery, entries: &[TimeEntry], names: &Names) -
         }
         let (key, label) = group_key(query.grouping, e, client.as_ref(), names);
         let billable = e.is_billable.unwrap_or(true);
-        let amount = if billable { e.hours * e.billable_rate.unwrap_or_default() } else { Decimal::ZERO };
+        // Hele øre pr. post som fakturalinjerne. Tiden er den registrerede,
+        // uden kundens afrunding af fakturatid.
+        let amount = if billable { line_money(e.hours, e.billable_rate.unwrap_or_default()) } else { Decimal::ZERO };
         let row = rows.entry(key.clone()).or_insert_with(|| ReportRow {
             key,
             label,
@@ -78,17 +81,10 @@ pub fn build_report(query: &ReportQuery, entries: &[TimeEntry], names: &Names) -
         }
         report.total_amount += amount;
     }
-    report.rows = rows
-        .into_values()
-        .map(|mut r| {
-            r.amount = r.amount.round_dp(2);
-            r
-        })
-        .collect();
+    report.rows = rows.into_values().collect();
     if matches!(query.grouping, ReportGrouping::Client | ReportGrouping::Project) {
         report.rows.sort_by(|a, b| b.hours.cmp(&a.hours).then_with(|| a.label.cmp(&b.label)));
     }
-    report.total_amount = report.total_amount.round_dp(2);
     report
 }
 

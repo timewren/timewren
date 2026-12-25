@@ -184,6 +184,13 @@ pub fn to_fixed(x: f64, digits: usize) -> String {
     }
 }
 
+/// `Number(x.toPrecision(digits))`: `x` skåret til `digits` betydende cifre.
+pub fn to_precision(x: f64, digits: usize) -> f64 {
+    format!("{x:.*e}", digits.saturating_sub(1))
+        .parse()
+        .unwrap_or(x)
+}
+
 /// `x` afrundet som `toFixed(2)` (eksakt værdi, midtpunkt væk fra nul) og
 /// givet i hundrededele: kroner → øre, som web GEMMER beløb.
 pub fn to_hundredths(x: f64) -> i64 {
@@ -260,6 +267,13 @@ mod tests {
         assert_eq!(to_fixed(-1.005, 2), "-1.00");
         assert_eq!(to_fixed(3525.0, 2), "3525.00");
         assert_eq!(to_fixed(0.3, 0), "0");
+    }
+
+    #[test]
+    fn to_precision_skjuler_den_binaere_fejl() {
+        assert_eq!(to_precision(1.005 * 100.0, 15), 100.5);
+        assert_eq!(to_precision(0.0, 15), 0.0);
+        assert_eq!(to_precision(123456.0, 3), 123000.0);
     }
 
     #[test]

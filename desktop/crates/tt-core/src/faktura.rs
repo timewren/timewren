@@ -1,23 +1,23 @@
 //! Fakturalinjer, beløb, moms og fakturanumre.
 //!
 //! Web:
-//! - beløb: `roundMoney`/`sumMoney` i `src/lib/format.ts:143-161`; linjebeløb
-//!   `(antal × pris).toFixed(2)` i `src/components/invoices/InvoiceLineEditor.tsx:66-70`;
-//!   faktura fra tid `hours × billableRate` i `src/lib/trpc/routers/invoices.ts:1168-1193`
-//! - moms på fakturaen: `src/components/pdf/InvoicePDF.tsx:134-145` (25 % som
-//!   standard, kun når virksomheden er momsregistreret)
+//! - beløb: `roundMoney`/`lineMoney` i `src/lib/money.ts`, `sumMoney` i
+//!   `src/lib/format.ts`; linjer, forhåndsvisning og ufaktureret tid bruger
+//!   alle `lineMoney`
+//! - moms på fakturaen: `src/lib/invoices/pdf-totals.ts` (25 % som standard,
+//!   kun når virksomheden er momsregistreret)
 //! - forhåndsvisning: `src/lib/invoicing/invoice-preview.ts`
 //! - ufaktureret tid: `isUnbilledEntry`/`unbilledEntryValue` i `src/lib/invoicing/unbilled.ts:184-239`
 //! - numre: `computeNextInvoiceNumber` (`invoices.ts:54-95`) og `src/lib/invoices/draft-number.ts`
 //! - momsoverblik: `src/lib/vat/compute.ts`
 //!
-//! Web regner kroner som `f64` og runder først ved visning/lagring. Det gør
-//! funktionerne her også, så tallene bliver de samme; `*_ore`-felterne giver
-//! de afrundede beløb i hele øre til lagring og visning.
+//! Web regner kroner som `f64` og runder hver linje og hver sum til hele øre.
+//! Det gør funktionerne her også, så tallene bliver de samme; `*_ore`-felterne
+//! giver beløbene i hele øre til lagring og visning.
 
 use std::collections::HashMap;
 
-use chrono::{Datelike, NaiveDate};
+use chrono::{Datelike, NaiveDate, Weekday};
 use serde::{Deserialize, Serialize};
 
 use crate::js;
@@ -29,20 +29,36 @@ pub const DEFAULT_VAT_RATE_PERCENT: f64 = 25.0;
 // Beløb
 // ---------------------------------------------------------------------------
 
-/// Rund et kronebeløb til nærmeste øre (`roundMoney`: `Math.round(x*100)/100`).
+/// Rund et kronebeløb til hele øre, en halv øre væk fra nul (`roundMoney`).
+///
+/// Runder decimalværdien, ikke den binære: 1,005 kr. er 100,49999999999999 øre
+/// som `f64`, men bliver 1,01, fordi øretallet først skæres til 15 betydende
+/// cifre.
 pub fn round_money(amount: f64) -> f64 {
-    js::round(amount * 100.0) / 100.0
+    if !amount.is_finite() {
+        return amount;
+    }
+    let ore = js::to_precision(amount.abs() * 100.0, 15);
+    // + 0.0 gør -0 til 0
+    js::round(ore).copysign(amount) / 100.0 + 0.0
+}
+
+/// En linjes beløb: antal × enhedspris i hele øre (`lineMoney`). Rund pr.
+/// linje, og læg så sammen, så en sum er lig den faktura, den beskriver.
+pub fn line_money(quantity: f64, unit_price: f64) -> f64 {
+    round_money(quantity * unit_price)
 }
 
 /// Kronebeløb → hele øre, afrundet som `toFixed(2)` (den eksakte værdi,
-/// midtpunkt væk fra nul) — sådan GEMMER web beløb (`amount.toFixed(2)`).
+/// midtpunkt væk fra nul), som web gemmer et beløb, der allerede er rundet
+/// med [`round_money`]. Uden den giver 1,005 her 1,00.
 pub fn kroner_to_ore(amount: f64) -> i64 {
     js::to_hundredths(amount)
 }
 
 /// Kronebeløb → hele øre, afrundet som web VISER det (`toLocaleString("da-DK")`
 /// med 2 decimaler, den korteste decimalform). Kan afvige 1 øre fra
-/// [`kroner_to_ore`] på et midtpunkt: 1,005 vises som 1,01 men gemmes som 1,00.
+/// [`kroner_to_ore`] på et midtpunkt, der ikke er rundet først.
 pub fn kroner_to_ore_display(amount: f64) -> i64 {
     js::to_hundredths_intl(amount)
 }
@@ -79,25 +95,25 @@ pub fn sum_money(amounts: &[MoneyInput<'_>]) -> f64 {
     round_money(total)
 }
 
-/// En fakturalinjes beløb som web's linjeeditor: `(antal × pris).toFixed(2)`,
-/// hvor ulæselige felter tæller som 0.
+/// En fakturalinjes beløb som web's linjeeditor:
+/// `lineMoney(antal, pris).toFixed(2)`, hvor ulæselige felter tæller som 0.
 pub fn line_amount(quantity: &str, unit_price: &str) -> String {
     let or_zero = |v: f64| if v.is_nan() || v == 0.0 { 0.0 } else { v };
     let qty = or_zero(js::parse_float(quantity));
     let price = or_zero(js::parse_float(unit_price));
-    js::to_fixed(qty * price, 2)
+    js::to_fixed(line_money(qty, price), 2)
 }
 
-/// En registrerings værdi: timer × sats, 0 når satsen mangler eller et tal
-/// ikke kan læses (`unbilledEntryValue`; samme regnestykke som fakturalinjen
-/// fra tid).
+/// En registrerings værdi: timer × sats i hele øre, 0 når satsen mangler eller
+/// et tal ikke kan læses (`unbilledEntryValue`; samme regnestykke som
+/// fakturalinjen fra tid).
 pub fn entry_value(hours: Option<f64>, rate: Option<f64>) -> f64 {
     let hours = hours.unwrap_or(0.0);
     let rate = rate.unwrap_or(0.0);
     if !hours.is_finite() || !rate.is_finite() {
         return 0.0;
     }
-    hours * rate
+    line_money(hours, rate)
 }
 
 /// Fakturaens totaler.
@@ -116,10 +132,10 @@ pub struct InvoiceTotals {
     pub total_ore: i64,
 }
 
-/// Totaler som på web's faktura-PDF: subtotal = summen af linjebeløbene,
-/// moms = subtotal × sats/100 (0 uden momsregistrering), total = subtotal +
-/// moms. Hver afrundes for sig til øre ved visning, præcis som PDF'en
-/// (`toLocaleString`), så `*_ore` er de tal, kunden ser.
+/// Totaler som på web's faktura-PDF (`invoicePdfTotals`): subtotal = summen af
+/// linjebeløbene, moms = den rundede subtotal × sats/100 (0 uden
+/// momsregistrering), total = subtotal + moms. Hver rundes til hele øre, så de
+/// tre tal altid stemmer. Omvendt betalingspligt og eksport er ikke med.
 ///
 /// `vat_rate` er skabelonens decimalstreng; `None`/"" giver 25 %.
 pub fn invoice_totals(
@@ -140,12 +156,13 @@ pub fn totals_from_subtotal(
     vat_registered: bool,
 ) -> InvoiceTotals {
     let vat_rate_percent = js::parse_float(vat_rate.filter(|s| !s.is_empty()).unwrap_or("25.00"));
+    let subtotal = round_money(subtotal);
     let vat = if vat_registered {
-        subtotal * (vat_rate_percent / 100.0)
+        round_money((subtotal * vat_rate_percent) / 100.0)
     } else {
         0.0
     };
-    let total = subtotal + vat;
+    let total = round_money(subtotal + vat);
     InvoiceTotals {
         vat_rate_percent,
         show_vat: vat_registered,
@@ -252,7 +269,7 @@ fn finite_or_zero(v: Option<f64>) -> f64 {
 }
 
 /// Gruppér posterne pr. projekt (uden projekt i "Direkte tid"); beløb =
-/// timer × sats; grupper sorteret efter beløb, så timer (`buildInvoicePreview`).
+/// timer × sats, rundet pr. post som fakturalinjerne; grupper sorteret efter beløb, så timer (`buildInvoicePreview`).
 pub fn build_invoice_preview(entries: &[PreviewEntry]) -> InvoicePreview {
     let mut order: Vec<String> = Vec::new();
     let mut groups: HashMap<String, PreviewGroup> = HashMap::new();
@@ -263,7 +280,7 @@ pub fn build_invoice_preview(entries: &[PreviewEntry]) -> InvoicePreview {
     for entry in entries {
         let hours = finite_or_zero(entry.hours);
         let rate = finite_or_zero(entry.billable_rate);
-        let amount = hours * rate;
+        let amount = line_money(hours, rate);
         let key = entry.project_id.clone().unwrap_or_else(|| "direct".into());
         let group = groups.entry(key.clone()).or_insert_with(|| {
             order.push(key.clone());
@@ -445,9 +462,6 @@ pub fn next_invoice_number<'a>(existing: impl IntoIterator<Item = &'a str>) -> S
 // Momsoverblik (vat/compute.ts)
 // ---------------------------------------------------------------------------
 
-/// Moms som andel (25 %), brugt i momsoverblikket.
-pub const VAT_RATE: f64 = 0.25;
-
 /// Momsperiode (`users.vatPeriod`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -551,32 +565,77 @@ pub fn vat_period_for_date(date: NaiveDate, kind: VatPeriodKind) -> VatPeriod {
     }
 }
 
-/// Fristen for perioden: måned → den 25. i måneden efter; kvartal → den 20.
-/// to måneder efter kvartalets slutning (Q4 → 20. januar); halvår → 1.
-/// september / 1. marts året efter (`getNextDeadlineForPeriod`).
+/// Påskedag i den gregorianske kalender (`easterSunday`, Gauss/Meeus).
+fn easter_sunday(year: i32) -> NaiveDate {
+    let a = year % 19;
+    let (b, c) = (year / 100, year % 100);
+    let (d, e) = (b / 4, b % 4);
+    let g = (b - (b + 8) / 25 + 1) / 3;
+    let h = (19 * a + b - d - g + 15) % 30;
+    let (i, k) = (c / 4, c % 4);
+    let l = (32 + 2 * e + 2 * i - h - k) % 7;
+    let m = (a + 11 * h + 22 * l) / 451;
+    let n = h + l - 7 * m + 114;
+    ymd(year, (n / 31) as u32, (n % 31 + 1) as u32)
+}
+
+/// Er datoen en officiel dansk helligdag? (`danishPublicHolidays`)
+fn is_public_holiday(date: NaiveDate) -> bool {
+    if matches!((date.month(), date.day()), (1, 1) | (12, 25) | (12, 26)) {
+        return true;
+    }
+    match (date - easter_sunday(date.year())).num_days() {
+        // Skærtorsdag, langfredag, påskedag, 2. påskedag, Kristi
+        // himmelfartsdag, pinsedag og 2. pinsedag
+        -3 | -2 | 0 | 1 | 39 | 49 | 50 => true,
+        // Store bededag blev afskaffet fra og med 2024
+        26 => date.year() <= 2023,
+        _ => false,
+    }
+}
+
+/// Datoen selv eller næste bankdag efter en weekend eller helligdag.
+fn next_banking_day(mut date: NaiveDate) -> NaiveDate {
+    while matches!(date.weekday(), Weekday::Sat | Weekday::Sun) || is_public_holiday(date) {
+        date = crate::tid::add_days(date, 1);
+    }
+    date
+}
+
+/// SKAT's frist for perioden (`getNextDeadlineForPeriod`): måned → den 25. i
+/// måneden efter, dog 18. august for juni; kvartal og halvår → den 1. i den
+/// tredje måned efter (Q1 → 1. juni, Q4 og H2 → 1. marts). En frist i en
+/// weekend eller på en helligdag flytter til næste bankdag.
 pub fn vat_deadline(period: &VatPeriod) -> NaiveDate {
-    match period.kind {
-        VatPeriodKind::Monthly => {
-            if period.ordinal == 12 {
-                ymd(period.year + 1, 1, 25)
-            } else {
-                ymd(period.year, period.ordinal + 1, 25)
-            }
+    let months_per_period = match period.kind {
+        VatPeriodKind::Monthly => 1,
+        VatPeriodKind::Quarterly => 3,
+        VatPeriodKind::SemiAnnual => 6,
+    };
+    let (months_after, day) = match (period.kind, period.ordinal) {
+        (VatPeriodKind::Monthly, 6) => (2, 18),
+        (VatPeriodKind::Monthly, _) => (1, 25),
+        _ => (3, 1),
+    };
+    // Måneder siden januar i periodens år, så december løber over i næste år
+    let month0 = period.ordinal * months_per_period - 1 + months_after;
+    next_banking_day(ymd(
+        period.year + (month0 / 12) as i32,
+        month0 % 12 + 1,
+        day,
+    ))
+}
+
+/// Perioden, der skal afregnes næst (`getPeriodToSettle`): den ældste, hvis
+/// frist ikke er passeret. Q4 vises altså indtil 1. marts.
+pub fn vat_period_to_settle(today: NaiveDate, kind: VatPeriodKind) -> VatPeriod {
+    let mut period = vat_period_for_date(today, kind);
+    loop {
+        let previous = vat_period_for_date(crate::tid::add_days(period.from, -1), kind);
+        if vat_deadline(&previous) < today {
+            return period;
         }
-        VatPeriodKind::Quarterly => {
-            if period.ordinal == 4 {
-                ymd(period.year + 1, 1, 20)
-            } else {
-                ymd(period.year, period.ordinal * 3 + 1, 20)
-            }
-        }
-        VatPeriodKind::SemiAnnual => {
-            if period.ordinal == 1 {
-                ymd(period.year, 9, 1)
-            } else {
-                ymd(period.year + 1, 3, 1)
-            }
-        }
+        period = previous;
     }
 }
 
@@ -593,9 +652,11 @@ pub struct VatInvoice {
     pub issue_date: NaiveDate,
     /// Beløb ekskl. moms.
     pub amount_ex_vat: f64,
+    /// Fakturaens egen moms, som på dens PDF (0 ved omvendt betalingspligt).
+    pub vat: f64,
 }
 
-/// Den aktuelle periodes tal.
+/// Tallene for perioden, der skal afregnes næst.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct VatCurrentPeriod {
@@ -604,6 +665,8 @@ pub struct VatCurrentPeriod {
     pub to: NaiveDate,
     pub invoiced_ex_vat: f64,
     pub vat: f64,
+    /// `false`, mens en afsluttet periode vises frem til sin frist.
+    pub is_ongoing: bool,
 }
 
 /// Næste frist.
@@ -629,8 +692,8 @@ pub struct VatOverview {
     pub recommended_savings: f64,
 }
 
-/// Årets og periodens fakturerede beløb og moms (afrundet til øre) samt næste
-/// frist. Uden periode: kvartalsvis.
+/// Årets fakturerede beløb og moms, det samme for perioden, der skal afregnes
+/// næst ([`vat_period_to_settle`]), og dens frist. Uden periode: kvartalsvis.
 pub fn compute_vat_overview(
     invoices: &[VatInvoice],
     today: NaiveDate,
@@ -638,30 +701,34 @@ pub fn compute_vat_overview(
 ) -> VatOverview {
     let kind = kind.unwrap_or(VatPeriodKind::Quarterly);
     let year = today.year();
-    let current = vat_period_for_date(today, kind);
+    let current = vat_period_to_settle(today, kind);
     let deadline = vat_deadline(&current);
 
-    let (mut ytd, mut period) = (0.0, 0.0);
+    let (mut ytd, mut ytd_vat) = (0.0, 0.0);
+    let (mut period, mut period_vat) = (0.0, 0.0);
     for inv in invoices {
         if inv.issue_date.year() == year {
             ytd += inv.amount_ex_vat;
+            ytd_vat += inv.vat;
         }
         if inv.issue_date >= current.from && inv.issue_date <= current.to {
             period += inv.amount_ex_vat;
+            period_vat += inv.vat;
         }
     }
-    let period_vat = round_money(period * VAT_RATE);
+    let period_vat = round_money(period_vat);
 
     VatOverview {
         period_kind: kind,
         ytd_invoiced_ex_vat: round_money(ytd),
-        ytd_vat: round_money(ytd * VAT_RATE),
+        ytd_vat: round_money(ytd_vat),
         current_period: VatCurrentPeriod {
             label: current.label.clone(),
             from: current.from,
             to: current.to,
             invoiced_ex_vat: round_money(period),
             vat: period_vat,
+            is_ongoing: current.from == vat_period_for_date(today, kind).from,
         },
         next_deadline: VatDeadline {
             label: format_danish_date(deadline),

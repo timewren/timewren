@@ -9,6 +9,7 @@ use rust_decimal::Decimal;
 
 use crate::error::DataError;
 use crate::model::PrepaidPackage;
+use crate::money::round_money;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum RoundingMethod {
@@ -179,7 +180,7 @@ impl BusinessRules for DefaultRules {
     }
 
     fn vat(&self, net: Decimal) -> Decimal {
-        (net * Decimal::new(25, 2)).round_dp(2)
+        round_money(net * Decimal::new(25, 2))
     }
 
     fn next_invoice_number(&self, issued: &[String]) -> String {

@@ -8,7 +8,7 @@
 //! behandling, `drop_next_responses` behandler kaldet og lukker uden svar
 //! (det tabte svar, der gav dubletter i udvidelsen).
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{Shutdown, TcpListener, TcpStream};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
@@ -92,6 +92,8 @@ struct State {
     lanes: Mutex<Vec<TaskLane>>,
     /// opgave → kolonne efter `extension.tasks.move` (web's `statusId`).
     task_lanes: Mutex<HashMap<String, String>>,
+    /// Kunder med "Brug afrunding på fakturaer" (web's `roundInvoiceHours`).
+    round_invoices: Mutex<HashSet<String>>,
     /// Firmaprofilens momsregistrering (web's `vatRegistered`, standard nej).
     vat_registered: AtomicBool,
     /// Status på `/api/ext/invoices/<id>/pdf` i stedet for PDF'en (fx 403,
@@ -142,6 +144,7 @@ impl MockWeb {
             inject_seq: Mutex::new(HashMap::new()),
             lanes: Mutex::new(TaskLane::defaults()),
             task_lanes: Mutex::new(HashMap::new()),
+            round_invoices: Mutex::new(HashSet::new()),
             vat_registered: AtomicBool::new(false),
             pdf_status: Mutex::new(None),
         });
@@ -622,6 +625,16 @@ fn parse<T: serde::de::DeserializeOwned>(v: Option<&Value>) -> std::result::Resu
     serde_json::from_value(v.cloned().unwrap_or(json!({}))).map_err(|e| DataError::Validation(e.to_string()))
 }
 
+/// Husk kundens `roundInvoiceHours`; `LocalRepo` har ikke feltet. Ikke sendt
+/// = uændret, som i web.
+fn set_round_invoices(state: &State, client_id: &str, data: Option<&Value>) {
+    match data.and_then(|d| d.get("roundInvoiceHours")).and_then(Value::as_bool) {
+        Some(true) => drop(state.round_invoices.lock().insert(client_id.to_owned())),
+        Some(false) => drop(state.round_invoices.lock().remove(client_id)),
+        None => {}
+    }
+}
+
 fn val<T: serde::Serialize>(t: T) -> Res {
     Ok(serde_json::to_value(t)?)
 }
@@ -815,7 +828,11 @@ fn dispatch(state: &State, procedure: &str, input: &Value) -> Res {
             val(block_on(repo.list_clients(input.get("includeArchived").and_then(Value::as_bool).unwrap_or(false)))?)
         }
         "extension.clients.get" => val(block_on(repo.get_client(&id(input)?))?),
-        "extension.clients.create" => val(block_on(repo.create_client(parse(data)?))?),
+        "extension.clients.create" => {
+            let c = block_on(repo.create_client(parse(data)?))?;
+            set_round_invoices(state, &c.id, data);
+            val(c)
+        }
         // Web's clients.update erstatter hele kunden og kræver name.
         "extension.clients.update" => {
             require_name(data)?;
@@ -834,7 +851,9 @@ fn dispatch(state: &State, procedure: &str, input: &Value) -> Res {
             p.notes = blank("notes");
             // `defaultHourlyRate || null`: udeladt eller "" fjerner satsen.
             p.default_hourly_rate = Some(money(&d, "defaultHourlyRate"));
-            val(block_on(repo.update_client(&id(input)?, p))?)
+            let c = block_on(repo.update_client(&id(input)?, p))?;
+            set_round_invoices(state, &c.id, Some(&d));
+            val(c)
         }
         "extension.clients.archive" => {
             block_on(repo.archive_client(&id(input)?))?;
@@ -1129,7 +1148,14 @@ fn dispatch(state: &State, procedure: &str, input: &Value) -> Res {
             ))
         }
         "extension.invoices.uninvoicedEntries" => {
-            val(block_on(repo.uninvoiced_entries(&s(input, "clientId").unwrap_or_default()))?)
+            // Som web's getUninvoicedTimeEntries: timerne, kladden får.
+            let client_id = s(input, "clientId").unwrap_or_default();
+            let mut open = block_on(repo.uninvoiced_entries(&client_id))?;
+            if state.round_invoices.lock().contains(&client_id) {
+                let hours = block_on(repo.invoice_hours(&client_id, &open))?;
+                open.iter_mut().zip(hours).for_each(|(e, h)| e.hours = h);
+            }
+            val(open)
         }
         "extension.invoices.createDraft" => {
             let d = data.cloned().unwrap_or_default();
@@ -1141,7 +1167,17 @@ fn dispatch(state: &State, procedure: &str, input: &Value) -> Res {
             };
             // Web's generateFromTimeEntries svarer med { invoice, lineItems,
             // totalAmount, lines } og opretter én linje pr. post.
-            let inv = block_on(repo.create_invoice_draft(draft))?;
+            let mut inv = block_on(repo.create_invoice_draft(draft))?;
+            if !state.round_invoices.lock().contains(&inv.client_id) {
+                let mut lines = block_on(repo.invoice_lines(&inv.id))?;
+                for l in &mut lines {
+                    let entry = l.time_entry_id.as_deref().unwrap_or_default();
+                    l.quantity = block_on(repo.get_entry(entry))?.hours;
+                    l.amount = crate::money::line_money(l.quantity, l.unit_price);
+                }
+                block_on(repo.save_invoice_lines(&inv.id, lines))?;
+                inv = block_on(repo.get_invoice(&inv.id))?;
+            }
             let total = inv.amount.to_string().parse::<f64>().unwrap_or(0.0);
             let lines = line_rows(&inv.id, block_on(repo.invoice_lines(&inv.id))?);
             Ok(json!({ "invoice": inv, "lineItems": [], "totalAmount": total, "lines": lines }))
@@ -1209,7 +1245,7 @@ fn dispatch(state: &State, procedure: &str, input: &Value) -> Res {
             let subtotal: Decimal = if lines.is_empty() { inv.amount } else { lines.iter().map(|l| l.amount).sum() };
             let rate = Decimal::new(25, 0);
             let show_vat = state.vat_registered.load(Ordering::SeqCst);
-            let vat = if show_vat { (subtotal * rate / Decimal::new(100, 0)).round_dp(2) } else { Decimal::ZERO };
+            let vat = if show_vat { crate::money::round_money(subtotal * rate / Decimal::new(100, 0)) } else { Decimal::ZERO };
             let two = |d: Decimal| format!("{d:.2}");
             Ok(json!({
                 "subtotal": two(subtotal),

@@ -610,7 +610,7 @@ pub fn deduct(
     let from_balance = round_prepaid_hours(remaining.min(to_deduct));
     let new_used = round_prepaid_hours(total.min(used + from_balance));
     let new_remaining = round_prepaid_hours((total - new_used).max(0.0));
-    let value_used = to_deduct * pkg.hourly_rate;
+    let value_used = crate::faktura::line_money(to_deduct, pkg.hourly_rate);
 
     Ok(DeductResult {
         hours_deducted: to_deduct,

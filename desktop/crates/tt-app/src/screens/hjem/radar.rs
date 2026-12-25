@@ -1,8 +1,8 @@
 //! Hjem → "Ufaktureret": radaren for penge, der ligger på bordet (porteret fra
 //! Tauri-appens `UnbilledRadar`, issue #15). Samler kundernes ufakturerede
-//! poster (`Backend::uninvoiced_entries`, som allerede udelader klippekorttid
-//! og fakturerede poster) pr. kunde og projekt med værdi og ældste post. Selve
-//! regnestykket er `tt_core::radar`.
+//! poster (`Backend::uninvoiced_lines`, som allerede udelader klippekorttid
+//! og fakturerede poster) pr. kunde og projekt med værdi og ældste post, i de
+//! timer og til den pris, en kladde får. Selve regnestykket er `tt_core::radar`.
 
 use chrono::NaiveDate;
 use gpui_kit::component::{h_flex, v_flex};
@@ -17,17 +17,6 @@ use crate::ui::{self, format};
 
 /// Højst så mange grupper vises; resten står i "og N flere".
 const MAX_ROWS: usize = 5;
-
-/// Timeprisen i øre på en post: projektets, ellers kundens. Den globale sats
-/// kender appen ikke (den ligger i datalaget), så en post uden egen sats tæller
-/// som tid uden beløb.
-fn rate_ore(e: &Entry, customer: &Customer, projects: &[Project]) -> Option<i64> {
-    e.project_id
-        .as_deref()
-        .and_then(|id| projects.iter().find(|p| p.id == id))
-        .and_then(|p| p.hourly_rate)
-        .or(customer.hourly_rate)
-}
 
 /// Hvor længe en udregnet radar genbruges, så Hjem ikke henter én
 /// ufaktureret-liste pr. kunde ved hver timerhandling (i cloud-tilstand er det
@@ -77,15 +66,15 @@ pub fn forget() {
     GENERATION.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
 }
 
-/// Aftryk af det, der gør en gammel radar forkert i utide: kunder, satser og
-/// dagens poster (en ny eller ændret post fra timeren ændrer aftrykket, så
-/// radaren genberegnes med det samme).
+/// Aftryk af det, der gør en gammel radar forkert i utide: kunder, satser,
+/// afrunding og dagens poster (en ny eller ændret post fra timeren ændrer
+/// aftrykket, så radaren genberegnes med det samme).
 fn fingerprint(customers: &[Customer], projects: &[Project], today: &[Entry]) -> u64 {
     use std::hash::{Hash, Hasher};
     let mut h = std::collections::hash_map::DefaultHasher::new();
     generation().hash(&mut h);
     for c in customers.iter().filter(|c| !c.archived) {
-        (&c.id, c.hourly_rate).hash(&mut h);
+        (&c.id, c.hourly_rate, c.rounding.to_fields(), c.round_invoices).hash(&mut h);
     }
     for p in projects {
         (&p.id, p.hourly_rate).hash(&mut h);
@@ -107,7 +96,7 @@ pub fn load_cached(
 ) -> crate::backend::Result<Radar> {
     #[cfg(test)]
     if !TEST_USES_CACHE.get() {
-        return load(b, customers, projects);
+        return load(b, customers);
     }
     let key = fingerprint(customers, projects, today);
     if let Some(c) = CACHE.lock().ok().and_then(|g| {
@@ -117,7 +106,7 @@ pub fn load_cached(
     }) {
         return Ok(c);
     }
-    let radar = load(b, customers, projects)?;
+    let radar = load(b, customers)?;
     if let Ok(mut g) = CACHE.lock() {
         *g = Some(Cached { at: std::time::Instant::now(), key, radar: radar.clone() });
     }
@@ -125,21 +114,17 @@ pub fn load_cached(
 }
 
 /// Radaren for alle aktive kunder.
-pub fn load(
-    b: &dyn Backend,
-    customers: &[Customer],
-    projects: &[Project],
-) -> crate::backend::Result<Radar> {
+pub fn load(b: &dyn Backend, customers: &[Customer]) -> crate::backend::Result<Radar> {
     let mut entries = vec![];
     for c in customers.iter().filter(|c| !c.archived) {
-        for e in b.uninvoiced_entries(&c.id)? {
+        for line in b.uninvoiced_lines(&c.id)? {
             entries.push(RadarEntry {
-                rate_ore: rate_ore(&e, c, projects),
-                id: e.id,
-                customer_id: e.customer_id,
-                project_id: e.project_id,
-                minutes: e.minutes,
-                date: e.date,
+                id: line.entry.id,
+                customer_id: line.entry.customer_id,
+                project_id: line.entry.project_id,
+                hours_hundredths: line.hours_hundredths,
+                rate_ore: line.rate_ore,
+                date: line.entry.date,
             });
         }
     }
@@ -257,67 +242,12 @@ mod tests {
     // Ikke `use super::*`: gpui_kit's glob har sin egen `test`, der skygger for #[test].
     use tt_core::radar::{Radar, RadarEntry, build_radar};
 
-    use super::{oldest_text, rate_ore};
-    use crate::backend::{Customer, Entry, Project};
+    use super::oldest_text;
+    use crate::backend::Customer;
     use crate::ui::format;
 
     fn d(day: u32) -> NaiveDate {
         NaiveDate::from_ymd_opt(2026, 11, day).unwrap()
-    }
-
-    fn entry(id: &str, project: Option<&str>, minutes: u32, day: u32) -> Entry {
-        Entry {
-            id: id.into(),
-            customer_id: "k".into(),
-            project_id: project.map(Into::into),
-            task_id: None,
-            description: String::new(),
-            date: d(day),
-            start: None,
-            end: None,
-            minutes,
-            billable: true,
-            invoice_id: None,
-        }
-    }
-
-    fn project(id: &str, rate: Option<i64>) -> Project {
-        Project {
-            id: id.into(),
-            customer_id: "k".into(),
-            name: id.into(),
-            status: crate::backend::ProjectStatus::Active,
-            hourly_rate: rate,
-            budget_minutes: None,
-            url_patterns: vec![],
-        }
-    }
-
-    #[test]
-    fn timeprisen_er_projektets_ellers_kundens() {
-        let customer = Customer {
-            id: "k".into(),
-            hourly_rate: Some(80_000),
-            ..Default::default()
-        };
-        let projects = [project("dyr", Some(120_000)), project("uden", None)];
-        assert_eq!(
-            rate_ore(&entry("a", Some("dyr"), 60, 1), &customer, &projects),
-            Some(120_000)
-        );
-        assert_eq!(
-            rate_ore(&entry("b", Some("uden"), 60, 1), &customer, &projects),
-            Some(80_000)
-        );
-        assert_eq!(
-            rate_ore(&entry("c", None, 60, 1), &customer, &projects),
-            Some(80_000)
-        );
-        let free = Customer {
-            hourly_rate: None,
-            ..customer
-        };
-        assert_eq!(rate_ore(&entry("d", None, 60, 1), &free, &projects), None);
     }
 
     #[test]
@@ -328,12 +258,25 @@ mod tests {
     }
 
     #[test]
+    fn en_ny_afrunding_goer_den_gemte_radar_foraeldet() {
+        use tt_core::afrunding::{ClientRounding, RoundingMethod};
+        let mut c = Customer { id: "k".into(), ..Default::default() };
+        let before = super::fingerprint(std::slice::from_ref(&c), &[], &[]);
+        c.rounding = ClientRounding::On { minutes: 15, method: RoundingMethod::Up };
+        let ruled = super::fingerprint(std::slice::from_ref(&c), &[], &[]);
+        assert_ne!(ruled, before);
+        // "Brug afrunding på fakturaer" ændrer kladden uden at røre reglen.
+        c.round_invoices = Some(true);
+        assert_ne!(super::fingerprint(&[c], &[], &[]), ruled);
+    }
+
+    #[test]
     fn aeldste_post_oplyses_i_dage() {
         let r = build_radar(&[RadarEntry {
             id: "a".into(),
             customer_id: "k".into(),
             project_id: None,
-            minutes: 60,
+            hours_hundredths: 100,
             rate_ore: Some(80_000),
             date: d(3),
         }]);

@@ -829,7 +829,7 @@ impl Shared {
             Event::LoggedOut { reason } if reason != LogoutReason::User => {
                 let name = tt_core::edition::EDITION.name;
                 let text = if reason == LogoutReason::Revoked {
-                    format!("Denne enhed er fjernet fra din konto i {name}. Du bruger nu den lokale version")
+                    format!("Denne enhed er logget ud af din konto i {name}. Log ind igen for at hente dine data. Indtil da bruger du den lokale version")
                 } else {
                     format!("Du er logget ud af {name}. Log ind igen for at hente dine data")
                 };
@@ -1205,6 +1205,21 @@ impl Backend for RepoBackend {
         let mut v: Vec<Entry> = list.iter().map(map::entry).collect();
         v.sort_by_key(|e| (e.date, e.start));
         Ok(v)
+    }
+
+    fn uninvoiced_lines(&self, customer_id: &str) -> Result<Vec<UninvoicedLine>> {
+        let repo = self.repo();
+        let list = self.run("Kunden", repo.uninvoiced_entries(customer_id))?;
+        let hours = self.run("Kunden", repo.invoice_hours(customer_id, &list))?;
+        Ok(list
+            .iter()
+            .zip(hours)
+            .map(|(e, h)| UninvoicedLine {
+                entry: map::entry(e),
+                hours_hundredths: map::hours_to_hundredths(h),
+                rate_ore: e.billable_rate.map(map::kroner_to_ore),
+            })
+            .collect())
     }
 
     fn invoice_entries(&self, invoice_id: &str) -> Result<Vec<Entry>> {

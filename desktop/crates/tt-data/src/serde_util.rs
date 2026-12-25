@@ -5,6 +5,7 @@ use rust_decimal::Decimal;
 use serde::{Deserialize, Deserializer, Serializer};
 
 use crate::model::ProjectStatus;
+use crate::money::round_money;
 
 /// Dato for en tidspost: web sender "yyyy-MM-dd" eller (superjson-Date)
 /// UTC-midnat som ISO-tidspunkt. Begge giver den danske kalenderdag.
@@ -66,7 +67,7 @@ pub mod decimal_string {
 /// Læser både streng og tal.
 /// Se [`money_string_option`].
 pub fn money_string(d: Decimal) -> String {
-    let mut d = d.round_dp(2);
+    let mut d = round_money(d);
     d.rescale(2);
     d.to_string()
 }

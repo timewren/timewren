@@ -562,6 +562,50 @@ fn kladde_pr_post_beholder_kundens_afrunding() {
     assert_eq!((saved.lines[0].minutes, saved.subtotal()), (75, 100_000));
 }
 
+/// Radaren på Hjem viser den tid og det beløb, kladden får (issue #119).
+fn radar_og_kladde(b: &RepoBackend, input: CustomerInput) -> (u32, i64) {
+    let c = b.create_customer(CustomerInput { hourly_rate: Some(90_000), ..input }).unwrap();
+    let e = b.create_entry(entry_input(&c.id, None, 10, "Kort opkald")).unwrap();
+    // Kladden bruger prisen på posten, så en senere prisændring rører den ikke.
+    b.update_customer(&c.id, CustomerInput { hourly_rate: Some(120_000), ..customer_input(&c.name) }).unwrap();
+    let radar = crate::screens::hjem::radar::load(b, std::slice::from_ref(&c)).unwrap();
+    let draft = b.create_invoice_draft(&c.id, std::slice::from_ref(&e.id)).unwrap();
+    assert_eq!(draft.subtotal(), radar.amount_ore);
+    (radar.minutes, radar.amount_ore)
+}
+
+fn op(minutes: i32) -> Option<tt_core::afrunding::ClientRounding> {
+    use tt_core::afrunding::{ClientRounding, RoundingMethod};
+    Some(ClientRounding::On { minutes, method: RoundingMethod::Up })
+}
+
+#[test]
+fn radaren_viser_kladdens_beloeb() {
+    for (rounding, shown) in [(op(15), (15, 22_500)), (op(10), (10, 15_300)), (None, (10, 15_300))] {
+        let dir = tempfile::tempdir().unwrap();
+        let b = local(dir.path(), Arc::new(NoDetection), None);
+        let input = CustomerInput { rounding, ..customer_input("Radarkunden") };
+        assert_eq!(radar_og_kladde(&b, input), shown, "{rounding:?}");
+    }
+}
+
+/// I cloud afgør kundens "Brug afrunding på fakturaer", om web runder kladden.
+#[test]
+fn cloud_radaren_viser_kladdens_beloeb() {
+    let w = Cloud::new();
+    let b = w.open();
+    b.login_with_token("tok-test").unwrap();
+    for (rounding, on, shown) in [
+        (op(15), true, (15, 22_500)),
+        (op(10), true, (10, 15_300)),
+        (op(15), false, (10, 15_300)),
+    ] {
+        let case = format!("{rounding:?}, valget: {on}");
+        let input = CustomerInput { rounding, round_invoices: Some(on), ..customer_input(&case) };
+        assert_eq!(radar_og_kladde(&b, input), shown, "{case}");
+    }
+}
+
 #[test]
 fn lokal_kontrakt_timer_faktura_rapport() {
     let dir = tempfile::tempdir().unwrap();
@@ -1969,7 +2013,7 @@ fn cloud_tilbagekaldt_enhed_giver_besked_og_lokal_tilstand() {
     let got = drain(&notices);
     assert!(
         got.iter()
-            .any(|n| n.kind == NoticeKind::LoggedOut && n.text.contains("fjernet fra din konto")),
+            .any(|n| n.kind == NoticeKind::LoggedOut && n.text.contains("logget ud af din konto")),
         "{got:?}"
     );
     assert!(w.secrets.load().is_none());

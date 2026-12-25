@@ -31,6 +31,7 @@ use crate::error::{DataError, Result};
 use crate::local::LocalRepo;
 use crate::local::sql::{CLIENTS, ENTRIES, INVOICE_LINES, INVOICES, PREPAID, PROJECTS, RULES, TASKS};
 use crate::model::*;
+use crate::money::round_money;
 
 pub const EXPORT_FORMAT: &str = "timetrack-desktop-export";
 pub const EXPORT_VERSION: u32 = 1;
@@ -387,7 +388,7 @@ fn client_item(c: &Client) -> Value {
     put(&mut d, "roundingMinutes", minutes.map(|x| json!(x)));
     put(&mut d, "roundingMethod", method.map(|x| json!(x)));
     // Lokalt runder reglen fakturaen; det skal den også efter importen.
-    put(&mut d, "roundInvoiceHours", (enabled == Some(true)).then(|| json!(true)));
+    put(&mut d, "roundInvoiceHours", (enabled == Some(true)).then_some(json!(true)));
     d.insert("defaultBillable".into(), json!(c.default_billable));
     json!({ "localId": c.id, "isArchived": c.archived(), "data": d })
 }
@@ -509,7 +510,7 @@ fn invoice_item(i: &ExportedInvoice) -> Value {
     entry_ids.dedup();
     let mut d = Map::new();
     // Med linjer skal beløbet være linjernes sum (web tjekker det).
-    let amount = if i.lines.is_empty() { inv.amount } else { i.lines.iter().map(|l| l.amount.round_dp(2)).sum() };
+    let amount = if i.lines.is_empty() { inv.amount } else { i.lines.iter().map(|l| round_money(l.amount)).sum() };
     d.insert("amount".into(), json!(crate::serde_util::money_string(amount)));
     d.insert("issueDate".into(), day(inv.issue_date.or(inv.created_at)).unwrap_or_else(|| json!("2026-01-01")));
     let status = match inv.status {

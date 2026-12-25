@@ -22,6 +22,7 @@ pub mod local;
 #[cfg(feature = "mock")]
 pub mod mock;
 pub mod model;
+pub mod money;
 pub mod repo;
 pub mod report;
 pub mod rules;

@@ -855,6 +855,17 @@ pub struct SuggestionCorrection {
     pub end: Option<NaiveTime>,
 }
 
+/// En ufaktureret post med det, dens linje får i en fakturakladde.
+#[derive(Debug, Clone, PartialEq)]
+pub struct UninvoicedLine {
+    pub entry: Entry,
+    /// Timerne i hundrededele (0,25 t = 25), efter kundens afrunding.
+    pub hours_hundredths: u32,
+    /// Timeprisen i øre, som den er gemt på posten. `None` = ingen pris; linjen
+    /// bliver 0 kr.
+    pub rate_ore: Option<i64>,
+}
+
 // ---------- Traitet ----------
 
 pub trait Backend: Send + Sync {
@@ -919,6 +930,9 @@ pub trait Backend: Send + Sync {
     }
     /// Ufakturerede, fakturerbare poster for en kunde.
     fn uninvoiced_entries(&self, customer_id: &str) -> Result<Vec<Entry>>;
+    /// Som `uninvoiced_entries`, hver med timer og pris fra den linje, posten
+    /// får i en kladde.
+    fn uninvoiced_lines(&self, customer_id: &str) -> Result<Vec<UninvoicedLine>>;
     /// Posterne på en faktura (til linket fra fakturaen til kalenderen).
     fn invoice_entries(&self, invoice_id: &str) -> Result<Vec<Entry>>;
     fn create_invoice_draft(&self, customer_id: &str, entry_ids: &[Id]) -> Result<Invoice>;

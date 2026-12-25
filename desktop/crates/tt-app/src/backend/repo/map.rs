@@ -56,6 +56,14 @@ pub fn hours_to_minutes(hours: Decimal) -> u32 {
         .unwrap_or(0)
 }
 
+/// Timer → hundrededele af en time (0,25 t = 25), aldrig negativ.
+pub fn hours_to_hundredths(hours: Decimal) -> u32 {
+    (hours * Decimal::ONE_HUNDRED)
+        .round_dp_with_strategy(0, RoundingStrategy::MidpointAwayFromZero)
+        .to_u32()
+        .unwrap_or(0)
+}
+
 /// Minutter → timer med to decimaler (som web gemmer dem). Fejlen er højst
 /// 0,3 minut, så `hours_to_minutes(minutes_to_hours(m)) == m` for alle m.
 pub fn minutes_to_hours(minutes: u32) -> Decimal {

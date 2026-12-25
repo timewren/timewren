@@ -68,6 +68,15 @@ fn traek_traekker_afrundet_tid_og_noterer_vaerdien() {
 }
 
 #[test]
+fn traekkets_vaerdi_rundes_som_en_fakturalinje() {
+    let mut k = kort(10.0, 0.0);
+    k.hourly_rate = 850.5;
+    // 0,25 t × 850,50 kr. = 212,625 kr.
+    let r = klippekort::deduct(&k, &træk(0.25), t(NOW)).unwrap();
+    assert_eq!(r.usage.unwrap().value_used, 212.63);
+}
+
+#[test]
 fn traek_runder_op_til_hele_klip() {
     let mut k = kort(10.0, 0.0);
     k.clip_size_minutes = Some(15);
@@ -614,7 +623,7 @@ fn vaerdien_af_tid_er_timer_gange_sats() {
 }
 
 // ---------------------------------------------------------------------------
-// Moms på fakturaen (InvoicePDF.tsx:134-145; invoices.test.ts "VAT Calculation")
+// Moms på fakturaen (pdf-totals.ts; invoices.test.ts "VAT Calculation")
 // ---------------------------------------------------------------------------
 
 #[test]

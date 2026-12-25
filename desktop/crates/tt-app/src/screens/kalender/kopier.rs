@@ -5,7 +5,8 @@
 //!
 //! En post, der allerede står i målugen (samme dag, kunde, projekt, tekst,
 //! tidspunkt og længde), springes over. Så giver to tryk eller en kopiering
-//! efter en afbrudt kopiering ikke dobbelte poster.
+//! efter en afbrudt kopiering ikke dobbelte poster. Hver post i målugen dækker
+//! kun én post fra ugen før, så to ens poster bliver til to.
 
 use chrono::{Days, NaiveDate};
 
@@ -30,7 +31,7 @@ fn same(a: &EntryInput, b: &Entry) -> bool {
 /// ugen før (`previous`) og dem, der allerede står i målugen (`current`).
 pub fn plan(previous: &[Entry], current: &[Entry], week_start: NaiveDate) -> Vec<EntryInput> {
     let range = previous_week(week_start);
-    let mut out: Vec<EntryInput> = previous
+    let mut missing: Vec<EntryInput> = previous
         .iter()
         .filter(|e| range.contains(e.date) && e.minutes > 0)
         .map(|e| EntryInput {
@@ -44,10 +45,20 @@ pub fn plan(previous: &[Entry], current: &[Entry], week_start: NaiveDate) -> Vec
             minutes: e.minutes,
             billable: e.billable,
         })
-        .filter(|i| !current.iter().any(|c| same(i, c)))
         .collect();
-    out.sort_by_key(|a| (a.date, a.start));
-    out
+    // Hver post i målugen bruges højst én gang. De helt ens parres først, så
+    // en post ikke dækker en anden, der kun ligner (opgave, fakturerbarhed).
+    let mut unused: Vec<&Entry> = current.iter().collect();
+    for exact in [true, false] {
+        missing.retain(|i| {
+            let hit = unused.iter().position(|c| {
+                same(i, c) && (!exact || (i.task_id == c.task_id && i.billable == c.billable))
+            });
+            hit.map(|ix| unused.swap_remove(ix)).is_none()
+        });
+    }
+    missing.sort_by_key(|a| (a.date, a.start));
+    missing
 }
 
 /// Kopierer ugen før `week_start` ind i ugen fra `week_start`. Giver antal
@@ -137,6 +148,79 @@ mod tests {
         assert_eq!(err, None);
         assert!(n > 0);
         assert_eq!(b.entries(this_week).unwrap().len(), before + n);
+        assert_eq!(copy_previous_week(b, week_start).unwrap(), (0, None), "ingen dubletter");
+    }
+
+    /// #118: hver post i målugen dækker kun én post fra forrige uge.
+    #[test]
+    fn to_ens_poster_kraever_to_i_maalugen() {
+        let prev = [e("a", d(12, 14), None, 30), e("b", d(12, 14), None, 30)];
+        let already = [e("x", d(12, 21), None, 30), e("y", d(12, 21), None, 30)];
+        assert_eq!(plan(&prev, &[], d(12, 21)).len(), 2);
+        assert_eq!(plan(&prev, &already[..1], d(12, 21)).len(), 1, "den ene mangler");
+        assert!(plan(&prev, &already, d(12, 21)).is_empty());
+    }
+
+    /// To poster, der kun adskiller sig på fakturerbarhed: det er den
+    /// manglende, der oprettes, ikke en kopi af den, der allerede står der.
+    #[test]
+    fn den_manglende_af_to_naesten_ens_oprettes() {
+        let prev = [
+            e("a", d(12, 14), None, 30),
+            Entry { billable: false, ..e("b", d(12, 14), None, 30) },
+        ];
+        let already = [Entry { billable: false, ..e("x", d(12, 21), None, 30) }];
+        let p = plan(&prev, &already, d(12, 21));
+        assert_eq!(p.len(), 1);
+        assert!(p[0].billable, "den fakturerbare mangler");
+    }
+
+    /// En kopi, der bagefter har fået en anden opgave eller fakturerbarhed,
+    /// dækker stadig sin post.
+    #[test]
+    fn rettet_kopi_kopieres_ikke_igen() {
+        let prev = [e("a", d(12, 14), None, 30)];
+        let already = [Entry {
+            billable: false,
+            task_id: Some("o1".into()),
+            ..e("x", d(12, 21), None, 30)
+        }];
+        assert!(plan(&prev, &already, d(12, 21)).is_empty());
+    }
+
+    /// #118: fejler nummer to af to ens poster, tager næste forsøg den med.
+    #[test]
+    fn nyt_forsoeg_tager_den_ens_post_der_fejlede() {
+        let mock = crate::backend::MockBackend::with_today(d(10, 26));
+        let b: &dyn Backend = &mock;
+        // To uger uden demodata, så kun de to poster er i spil.
+        let week_start = d(12, 21);
+        let this_week = DateRange { from: week_start, to: week_start + Days::new(6) };
+        assert!(b.entries(previous_week(week_start)).unwrap().is_empty());
+        assert!(b.entries(this_week).unwrap().is_empty());
+        let input = EntryInput {
+            customer_id: b.customers(false).unwrap()[0].id.clone(),
+            project_id: None,
+            task_id: None,
+            description: "Udvikling".into(),
+            date: d(12, 14),
+            start: None,
+            end: None,
+            minutes: 30,
+            billable: true,
+        };
+        b.create_entry(input.clone()).unwrap();
+        b.create_entry(input).unwrap();
+
+        let limit = crate::backend::BackendError::PlanLimit("Grænsen er nået".into());
+        mock.fail_entries_after(Some((1, limit)));
+        let (n, err) = copy_previous_week(b, week_start).unwrap();
+        assert_eq!(n, 1);
+        assert!(err.is_some(), "nummer to fejlede");
+
+        mock.fail_entries_after(None);
+        assert_eq!(copy_previous_week(b, week_start).unwrap(), (1, None), "den manglende oprettes");
+        assert_eq!(b.entries(this_week).unwrap().len(), 2);
         assert_eq!(copy_previous_week(b, week_start).unwrap(), (0, None), "ingen dubletter");
     }
 

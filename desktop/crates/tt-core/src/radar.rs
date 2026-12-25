@@ -4,9 +4,9 @@
 //! Porteret fra Tauri-appens `get_unbilled_summary` (issue #15). Funktionen
 //! får de poster, datalaget allerede regner for ufakturerede (fakturerbare,
 //! uden faktura og uden klippekorttræk, se `Repository::uninvoiced_entries`),
-//! og samler dem pr. kunde og projekt. Beløbet er minutter × timepris
-//! (projekt, ellers kunde) afrundet til nærmeste øre pr. post, som på en
-//! fakturalinje. Poster uden kendt timepris tælles som timer, men giver 0 kr
+//! og samler dem pr. kunde og projekt. Tid og beløb er dem, en fakturakladde
+//! får: postens fakturatimer (`Repository::invoice_hours`) × prisen på posten,
+//! afrundet til nærmeste øre pr. post. Poster uden pris tælles som timer, men giver 0 kr
 //! og står for sig i `minutes_without_rate`.
 
 use std::collections::BTreeMap;
@@ -19,8 +19,9 @@ pub struct RadarEntry {
     pub id: String,
     pub customer_id: String,
     pub project_id: Option<String>,
-    pub minutes: u32,
-    /// Den gældende timepris i øre. `None` = ukendt.
+    /// Timerne på en fakturalinje, i hundrededele (0,25 t = 25).
+    pub hours_hundredths: u32,
+    /// Timeprisen på posten i øre. `None` = ingen.
     pub rate_ore: Option<i64>,
     pub date: NaiveDate,
 }
@@ -60,24 +61,33 @@ impl Radar {
     }
 }
 
-/// Beløb i øre for `minutes` til `rate_ore` pr. time, afrundet til nærmeste øre
+/// Minutter → timer med to decimaler (i hundrededele), som poster gemmes.
+pub fn minutes_to_hundredths(minutes: u32) -> u32 {
+    u32::try_from((u64::from(minutes) * 100 + 30) / 60).unwrap_or(u32::MAX)
+}
+
+fn hundredths_to_minutes(hundredths: u32) -> u32 {
+    u32::try_from((u64::from(hundredths) * 60 + 50) / 100).unwrap_or(u32::MAX)
+}
+
+/// Beløb i øre for timerne til `rate_ore` pr. time, afrundet til nærmeste øre
 /// (halvt væk fra nul), som fakturalinjens `amount`.
-pub fn amount_ore(minutes: u32, rate_ore: i64) -> i64 {
-    let n = rate_ore.saturating_mul(i64::from(minutes));
-    let half = 30;
+pub fn amount_ore(hours_hundredths: u32, rate_ore: i64) -> i64 {
+    let n = rate_ore.saturating_mul(i64::from(hours_hundredths));
+    let half = 50;
     if n >= 0 {
-        (n + half) / 60
+        (n + half) / 100
     } else {
-        (n - half) / 60
+        (n - half) / 100
     }
 }
 
 /// Saml posterne pr. (kunde, projekt). Grupperne sorteres efter beløb (størst
 /// først), så ældste post, så kunde og projekt, så rækkefølgen er stabil.
-/// Poster uden minutter springes over.
+/// Poster uden timer at fakturere springes over.
 pub fn build_radar(entries: &[RadarEntry]) -> Radar {
     let mut groups: BTreeMap<(String, Option<String>), Vec<&RadarEntry>> = BTreeMap::new();
-    for e in entries.iter().filter(|e| e.minutes > 0) {
+    for e in entries.iter().filter(|e| e.hours_hundredths > 0) {
         groups
             .entry((e.customer_id.clone(), e.project_id.clone()))
             .or_default()
@@ -96,10 +106,11 @@ pub fn build_radar(entries: &[RadarEntry]) -> Radar {
             entry_ids: Vec::with_capacity(list.len()),
         };
         for e in list {
-            g.minutes += e.minutes;
+            let minutes = hundredths_to_minutes(e.hours_hundredths);
+            g.minutes += minutes;
             match e.rate_ore {
-                Some(rate) => g.amount_ore += amount_ore(e.minutes, rate),
-                None => g.minutes_without_rate += e.minutes,
+                Some(rate) => g.amount_ore += amount_ore(e.hours_hundredths, rate),
+                None => g.minutes_without_rate += minutes,
             }
             g.entry_ids.push(e.id.clone());
         }
@@ -139,7 +150,7 @@ mod tests {
             id: id.into(),
             customer_id: customer.into(),
             project_id: project.map(Into::into),
-            minutes,
+            hours_hundredths: minutes_to_hundredths(minutes),
             rate_ore: rate,
             date: d(day),
         }
@@ -155,14 +166,29 @@ mod tests {
 
     #[test]
     fn beloeb_afrundes_til_naermeste_oere() {
-        assert_eq!(amount_ore(60, 85_000), 85_000);
-        assert_eq!(amount_ore(90, 85_000), 127_500);
-        // 1 min à 100,50 kr/t = 167,5 øre → 168.
-        assert_eq!(amount_ore(1, 10_050), 168);
-        assert_eq!(amount_ore(1, 10_049), 167);
+        assert_eq!(amount_ore(100, 85_000), 85_000);
+        assert_eq!(amount_ore(150, 85_000), 127_500);
+        // 0,25 t à 850,50 kr/t = 21.262,5 øre → 21.263.
+        assert_eq!(amount_ore(25, 85_050), 21_263);
+        assert_eq!(amount_ore(25, 85_049), 21_262);
         assert_eq!(amount_ore(0, 85_000), 0);
         // Kreditlinje: halvt væk fra nul.
-        assert_eq!(amount_ore(1, -10_050), -168);
+        assert_eq!(amount_ore(25, -85_050), -21_263);
+    }
+
+    #[test]
+    fn minutter_overlever_turen_over_to_decimaler() {
+        assert_eq!(minutes_to_hundredths(10), 17);
+        for m in 0..=1_440 {
+            assert_eq!(hundredths_to_minutes(minutes_to_hundredths(m)), m);
+        }
+    }
+
+    #[test]
+    fn ti_minutter_koster_som_paa_fakturalinjen() {
+        // 10 min gemmes som 0,17 t: 153 kr., ikke 150.
+        let r = build_radar(&[e("a", "k1", None, 10, Some(90_000), 5)]);
+        assert_eq!((r.minutes, r.amount_ore), (10, 15_300));
     }
 
     #[test]

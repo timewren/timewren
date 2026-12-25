@@ -130,6 +130,14 @@ pub trait Repository: Send + Sync {
     async fn get_invoice(&self, id: &str) -> Result<Invoice>;
     async fn uninvoiced_summary(&self) -> Result<Vec<UninvoicedSummary>>;
     async fn uninvoiced_entries(&self, client_id: &str) -> Result<Vec<TimeEntry>>;
+    /// Timerne, hver af kundens poster fra `uninvoiced_entries` får på linjen i
+    /// en kladde, i samme rækkefølge. Web har allerede afrundet dem, når kunden
+    /// har "Brug afrunding på fakturaer" (`withInvoiceHours`), så de må ikke
+    /// afrundes igen. Lokalt sker det i `LocalRepo`.
+    async fn invoice_hours(&self, client_id: &str, entries: &[TimeEntry]) -> Result<Vec<rust_decimal::Decimal>> {
+        let _ = client_id;
+        Ok(entries.iter().map(|e| e.hours).collect())
+    }
     /// Kladde fra ufaktureret tid. Posterne markeres som faktureret.
     async fn create_invoice_draft(&self, input: NewInvoiceDraft) -> Result<Invoice>;
     async fn invoice_lines(&self, invoice_id: &str) -> Result<Vec<InvoiceLine>>;

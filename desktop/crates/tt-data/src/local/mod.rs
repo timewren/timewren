@@ -22,6 +22,7 @@ use uuid::Uuid;
 use crate::error::{DataError, Result};
 use crate::events::{Entity, Event, Events, LogoutReason};
 use crate::model::*;
+use crate::money::{line_money, round_money};
 use crate::repo::Repository;
 use crate::report::{Names, build_report};
 use crate::core_rules::CoreRules;
@@ -487,7 +488,7 @@ fn apply_deduction(
         "UPDATE prepaid_packages SET used_hours = ?1, remaining_hours = ?2, overdraft_hours = ?3 WHERE id = ?4",
         rusqlite::params![used.to_string(), remaining.to_string(), overdraft.to_string(), pkg.id],
     )?;
-    let value = (d.hours_from_package + d.overdraft_hours) * pkg.hourly_rate;
+    let value = line_money(d.hours_from_package + d.overdraft_hours, pkg.hourly_rate);
     conn.execute(
         "INSERT INTO prepaid_usage (id, prepaid_package_id, time_entry_id, hours_used, overdraft_hours, value_used, created_at)
          VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
@@ -497,7 +498,7 @@ fn apply_deduction(
             entry_id,
             (d.hours_from_package + d.overdraft_hours).to_string(),
             d.overdraft_hours.to_string(),
-            value.round_dp(2).to_string(),
+            value.to_string(),
             now
         ],
     )?;
@@ -604,7 +605,7 @@ fn named(conn: &Connection, t: &mut TimerState) {
 }
 
 fn lines_total(lines: &[InvoiceLine]) -> Decimal {
-    lines.iter().map(|l| l.amount).sum::<Decimal>().round_dp(2)
+    round_money(lines.iter().map(|l| l.amount).sum())
 }
 
 fn invoice_lines_of(conn: &Connection, invoice_id: &str) -> Result<Vec<InvoiceLine>> {
@@ -618,6 +619,17 @@ fn rounding_config(enabled: Option<bool>, minutes: Option<i32>, method: &Option<
         minutes,
         method: method.as_deref().map(crate::rules::RoundingMethod::parse),
     }
+}
+
+/// Timerne på postens fakturalinje. Afrunding (projekt → kunde → bruger) rammer
+/// kun linjen; posten beholder sin rå tid. Lokalt findes intet bruger-niveau.
+fn line_hours(inner: &Inner, conn: &Connection, client: &Client, project_id: Option<&str>, hours: Decimal) -> Decimal {
+    let project = project_id
+        .and_then(|id| PROJECTS.get::<Project>(conn, id).ok())
+        .map(|p| rounding_config(p.rounding_enabled, p.rounding_minutes, &p.rounding_method))
+        .unwrap_or_default();
+    let client = rounding_config(client.rounding_enabled, client.rounding_minutes, &client.rounding_method);
+    inner.rules.round_hours(hours, RoundingConfig::default(), client, project)
 }
 
 fn uninvoiced(conn: &Connection, client_id: Option<&str>) -> Result<Vec<TimeEntry>> {
@@ -921,7 +933,7 @@ impl Repository for LocalRepo {
                     used_hours: Decimal::ZERO,
                     remaining_hours: input.total_hours,
                     hourly_rate: input.hourly_rate,
-                    total_value: (input.total_hours * input.hourly_rate).round_dp(2),
+                    total_value: line_money(input.total_hours, input.hourly_rate),
                     purchase_date: Some(date(&input.purchase_date)?),
                     expiry_date: input.expiry_date.as_deref().map(date).transpose()?,
                     is_active: true,
@@ -994,7 +1006,7 @@ impl Repository for LocalRepo {
                 if let Some(v) = patch.auto_deduct {
                     p.auto_deduct = v;
                 }
-                p.total_value = (p.total_hours * p.hourly_rate).round_dp(2);
+                p.total_value = line_money(p.total_hours, p.hourly_rate);
                 PREPAID.update(c, &id, &p)?;
                 Ok(p)
             })
@@ -1014,7 +1026,7 @@ impl Repository for LocalRepo {
                 let mut p: PrepaidPackage = PREPAID.get(c, &id)?;
                 p.total_hours += hours;
                 p.remaining_hours += hours;
-                p.total_value = (p.total_hours * p.hourly_rate).round_dp(2);
+                p.total_value = line_money(p.total_hours, p.hourly_rate);
                 p.is_active = true;
                 PREPAID.update(c, &id, &p)?;
                 Ok(p)
@@ -1526,7 +1538,7 @@ impl Repository for LocalRepo {
                     ..UninvoicedSummary::default()
                 });
                 s.hours += e.hours;
-                s.amount += e.hours * e.billable_rate.unwrap_or_default();
+                s.amount += line_money(e.hours, e.billable_rate.unwrap_or_default());
                 s.entry_count += 1;
             }
             Ok(by.into_values().collect())
@@ -1537,6 +1549,20 @@ impl Repository for LocalRepo {
     async fn uninvoiced_entries(&self, client_id: &str) -> Result<Vec<TimeEntry>> {
         let client_id = client_id.to_owned();
         self.run(move |_, c| uninvoiced(c, Some(&client_id))).await
+    }
+
+    async fn invoice_hours(&self, client_id: &str, entries: &[TimeEntry]) -> Result<Vec<Decimal>> {
+        let client_id = client_id.to_owned();
+        let entries: Vec<(Option<Id>, Decimal)> =
+            entries.iter().map(|e| (e.project_id.clone(), e.hours)).collect();
+        self.run(move |inner, c| {
+            let client: Client = CLIENTS.get(c, &client_id)?;
+            Ok(entries
+                .iter()
+                .map(|(project, hours)| line_hours(inner, c, &client, project.as_deref(), *hours))
+                .collect())
+        })
+        .await
     }
 
     async fn create_invoice_draft(&self, input: NewInvoiceDraft) -> Result<Invoice> {
@@ -1557,33 +1583,18 @@ impl Repository for LocalRepo {
                 }
                 let now = (inner.clock)();
                 let invoice_id = new_id();
-                // Afrunding (projekt → kunde → bruger) rammer kun fakturalinjen;
-                // posten beholder sin rå tid. Lokalt findes intet bruger-niveau.
-                let client_rounding =
-                    rounding_config(client.rounding_enabled, client.rounding_minutes, &client.rounding_method);
                 let lines: Vec<InvoiceLine> = picked
                     .iter()
                     .enumerate()
                     .map(|(i, e)| {
                         let price = e.billable_rate.unwrap_or_default();
-                        let project_rounding = e
-                            .project_id
-                            .as_ref()
-                            .and_then(|id| PROJECTS.get::<Project>(&tx, id).ok())
-                            .map(|p| rounding_config(p.rounding_enabled, p.rounding_minutes, &p.rounding_method))
-                            .unwrap_or_default();
-                        let hours = inner.rules.round_hours(
-                            e.hours,
-                            RoundingConfig::default(),
-                            client_rounding,
-                            project_rounding,
-                        );
+                        let hours = line_hours(inner, &tx, &client, e.project_id.as_deref(), e.hours);
                         InvoiceLine {
                             id: Some(new_id()),
                             description: e.description.clone().unwrap_or_default(),
                             quantity: hours,
                             unit_price: price,
-                            amount: (hours * price).round_dp(2),
+                            amount: line_money(hours, price),
                             time_entry_id: Some(e.id.clone()),
                             sort_order: i as i32,
                         }

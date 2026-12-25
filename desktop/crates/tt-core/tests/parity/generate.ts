@@ -12,9 +12,9 @@
 // lad `cargo test -p tt-core` vise, hvad Rust-koden skal følge med i.
 //
 // Regler, hvis web-kode trækker databasen eller npm-pakker med sig
-// (deductHoursCore, getRateFromCache, isUnbilledEntry, fakturanummer-SQL'en,
-// momsen i InvoicePDF), kan ikke køres her; de er portet som håndskrevne
-// Rust-tests med kildehenvisning i tests/parity.rs.
+// (deductHoursCore, getRateFromCache, isUnbilledEntry og fakturanummer-SQL'en),
+// kan ikke køres her; de er portet som håndskrevne Rust-tests med
+// kildehenvisning i tests/regler.rs.
 
 import { execFileSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
@@ -45,6 +45,8 @@ const preview = await web("src/lib/invoicing/invoice-preview.ts");
 const draft = await web("src/lib/invoices/draft-number.ts");
 const format = await web("src/lib/format.ts");
 const vat = await web("src/lib/vat/compute.ts");
+const moneyLib = await web("src/lib/money.ts");
+const pdfTotals = await web("src/lib/invoices/pdf-totals.ts");
 
 const commit = execFileSync("git", ["-C", WEB, "rev-parse", "--short", "HEAD"])
   .toString()
@@ -769,7 +771,7 @@ const hour = 3_600_000;
 
   const money = [
     0.1 + 0.2, 1.005, 1.015, 2.675, 1234.565, 0.125, 0.135, -1.005, -0.5, 4999.99, 10.075, 1249.9975, 0.285, 8.345,
-    1000000.005, 33.333333,
+    1000000.005, 33.333333, 212.625, -212.625, 2.175, 906.25 * 0.0024, 0, -0.001,
   ].map((n) => [
     n,
     format.roundMoney(n),
@@ -779,10 +781,10 @@ const hour = 3_600_000;
   ]);
   const lines = [];
   for (const q of ["1", "0.25", "1.33", "2.5", "7.75", "0.1", "3", "1.005", "12.345"]) {
-    for (const pr of ["800", "750.50", "333.33", "0.1", "1250", "99.99", "1.005", "425.25"]) {
+    for (const pr of ["800", "750.50", "850.50", "333.33", "0.1", "1250", "99.99", "1.005", "425.25"]) {
       const qty = Number.parseFloat(q) || 0;
       const price = Number.parseFloat(pr) || 0;
-      lines.push([q, pr, (qty * price).toFixed(2)]);
+      lines.push([q, pr, moneyLib.lineMoney(qty, price).toFixed(2)]);
     }
   }
   const sums = [
@@ -792,6 +794,19 @@ const hour = 3_600_000;
     [[]],
     [["1.005", "2.675"]],
   ].map(([xs]) => [xs, format.sumMoney(xs)]);
+  const totals = [];
+  for (const lineAmounts of [["800.00", "375.50"], ["212.63"], ["10.05"], ["0.10", "0.20"], ["-212.63"], ["33.33", "66.67", "0.02"], ["0.00"]]) {
+    for (const vatRate of [null, "25.00", "12.5", "0.00"]) {
+      for (const vatRegistered of [true, false]) {
+        const t = pdfTotals.invoicePdfTotals({
+          invoice: { amount: "0.00", lines: lineAmounts.map((amount) => ({ amount })) },
+          companyProfile: { vatRegistered },
+          template: { vatRate, currency: null },
+        });
+        totals.push({ lines: lineAmounts, vatRate, vatRegistered, expected: t });
+      }
+    }
+  }
   const drafts = ["INV-042", "2026-117", "UDKAST-ABC", "udkast-abc", "Udkast-1", "", null, "XUDKAST-1"].map((n) => [
     n,
     draft.isDraftInvoiceNumber(n),
@@ -804,24 +819,33 @@ const hour = 3_600_000;
     const [y, m, d] = s.split("-").map(Number);
     return new Date(y, m - 1, d);
   };
-  const invoicesA = [
-    ["2026-01-15", 10000], ["2026-03-31", 5000], ["2026-04-01", 20000], ["2026-04-19", 8000], ["2025-12-31", 100000],
+  // [dato, beløb ekskl. moms, fakturaens egen moms]
+  type Inv = [string, number, number];
+  const invoicesA: Inv[] = [
+    ["2026-01-15", 10000, 2500], ["2026-03-31", 5000, 0], ["2026-04-01", 20000, 5000], ["2026-04-19", 8000, 2000],
+    ["2025-12-31", 100000, 25000],
   ];
-  const invoicesB = [["2026-10-15", 50000], ["2026-11-30", 30000], ["2026-09-30", 10000]];
-  const invoicesC = [["2026-04-10", 10000], ["2026-05-05", 5000]];
-  const invoicesD = [["2026-02-01", 1234.565], ["2026-02-02", 0.1], ["2026-02-03", 0.2], ["2026-07-01", 333.335]];
+  const invoicesB: Inv[] = [["2026-10-15", 50000, 12500], ["2026-11-30", 30000, 7500], ["2026-09-30", 10000, 2500]];
+  const invoicesC: Inv[] = [["2026-04-10", 10000, 2500], ["2026-05-05", 5000, 1250], ["2026-05-06", -5000, -1250]];
+  const invoicesD: Inv[] = [
+    ["2026-02-01", 1234.565, 308.645], ["2026-02-02", 0.1, 0.03], ["2026-02-03", 0.2, 0.05], ["2026-07-01", 333.335, 83.335],
+  ];
   const overviews = [];
   for (const [invoices, today] of [
     [invoicesA, "2026-04-19"], [invoicesB, "2026-12-01"], [[], "2026-04-19"], [invoicesC, "2026-04-20"], [invoicesD, "2026-02-28"],
     [invoicesD, "2026-07-31"], [invoicesD, "2026-12-31"], [invoicesC, "2028-02-10"],
-  ] as Array<[Array<[string, number]>, string]>) {
+    // Dagen før, på og efter fristerne; 18/8 for juni, og årsskiftet
+    [invoicesA, "2026-03-02"], [invoicesA, "2026-03-03"], [invoicesA, "2026-06-01"], [invoicesA, "2026-06-02"],
+    [invoicesD, "2026-08-18"], [invoicesD, "2026-08-19"], [invoicesD, "2026-09-01"], [invoicesD, "2026-09-02"],
+    [invoicesB, "2027-01-15"], [invoicesB, "2027-03-01"], [invoicesB, "2027-03-02"],
+  ] as Array<[Inv[], string]>) {
     for (const kind of [undefined, "monthly", "quarterly", "semi_annual"]) {
       overviews.push({
         invoices,
         today,
         vatPeriod: kind ?? null,
         expected: vat.computeVatOverview({
-          invoices: invoices.map(([d, a]) => ({ issueDate: local(d), amountExVat: a })),
+          invoices: invoices.map(([d, a, v]) => ({ issueDate: local(d), amountExVat: a, vat: v })),
           today: local(today),
           vatPeriod: kind,
         }),
@@ -832,18 +856,30 @@ const hour = 3_600_000;
     ([a, b]) => [a, b, vat.daysUntilDeadline(local(a), local(b))],
   );
 
+  // Fristen for alle perioder 2020-2035: rammer weekender, påske og jul
+  const deadlines = [];
+  for (let year = 2020; year <= 2035; year++) {
+    for (const [kind, count] of [["monthly", 12], ["quarterly", 4], ["semi_annual", 2]] as Array<[string, number]>) {
+      for (let ordinal = 1; ordinal <= count; ordinal++) {
+        deadlines.push([kind, year, ordinal, cph.toCopenhagenDateStr(vat.getNextDeadlineForPeriod({ kind, year, ordinal }))]);
+      }
+    }
+  }
+
   save(
     "invoice",
     [
       "src/lib/invoicing/invoice-preview.ts",
       "src/lib/invoicing/invoice-preview.test.ts",
-      "src/lib/format.ts:143-161 (roundMoney, sumMoney)",
-      "src/components/invoices/InvoiceLineEditor.tsx:66-70 (linjebeløb = (antal × pris).toFixed(2))",
+      "src/lib/money.ts (roundMoney, lineMoney)",
+      "src/lib/format.ts (sumMoney)",
+      "src/components/invoices/InvoiceLineEditor.tsx (linjebeløb = lineMoney(antal, pris).toFixed(2))",
       "src/lib/invoices/draft-number.ts",
       "src/lib/invoices/draft-number.test.ts",
+      "src/lib/invoices/pdf-totals.ts",
       "src/lib/vat/compute.ts",
       "src/lib/vat/compute.test.ts",
     ],
-    { preview: previewCases, periods, money, lines, sums, drafts, vatOverview: overviews, daysUntilDeadline: daysUntil },
+    { preview: previewCases, periods, money, lines, sums, totals, drafts, vatOverview: overviews, vatDeadlines: deadlines, daysUntilDeadline: daysUntil },
   );
 }

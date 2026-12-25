@@ -15,6 +15,8 @@ pub struct MockBackend {
     today: NaiveDate,
     /// Tests kan slå fejl til for at se fejltilstande.
     fail: Mutex<Option<BackendError>>,
+    /// Antal nye poster, før `create_entry` fejler (se `fail_entries_after`).
+    fail_entries: Mutex<Option<(usize, BackendError)>>,
     // screens-b
     b: MockB,
     // Afviste registreringer (dead-letter), se `afviste.rs`.
@@ -136,6 +138,7 @@ impl MockBackend {
             state: Mutex::new(State::seed(today)),
             today,
             fail: Mutex::new(None),
+            fail_entries: Mutex::new(None),
             b: MockB::new(true),
             afviste: Mutex::new(MockRejected::default()),
             gendan: Mutex::default(),
@@ -172,6 +175,7 @@ impl MockBackend {
             state: Mutex::new(state),
             today,
             fail: Mutex::new(None),
+            fail_entries: Mutex::new(None),
             b: MockB::new(true),
             afviste: Mutex::new(MockRejected::default()),
             gendan: Mutex::default(),
@@ -264,6 +268,12 @@ impl MockBackend {
     /// Alle kald fejler med `err`, til `None` sættes igen.
     pub fn set_failure(&self, err: Option<BackendError>) {
         *self.fail.lock().expect("mock-lås") = err;
+    }
+
+    /// De næste `n` poster oprettes, og resten fejler med fejlen, til `None`
+    /// sættes igen (fx en forbindelse, der ryger midt i en kopiering).
+    pub fn fail_entries_after(&self, limit: Option<(usize, BackendError)>) {
+        *self.fail_entries.lock().expect("mock-lås") = limit;
     }
 
     /// Web leverer fakturaens tal og PDF (cloud), som momsregistreret eller
@@ -1259,6 +1269,12 @@ impl Backend for MockBackend {
 
     fn create_entry(&self, input: EntryInput) -> Result<Entry> {
         let today = self.today;
+        if let Some((left, err)) = self.fail_entries.lock().expect("mock-lås").as_mut() {
+            if *left == 0 {
+                return Err(err.clone());
+            }
+            *left -= 1;
+        }
         self.with(|s| s.insert_entry(input, today))
     }
 
@@ -1496,6 +1512,20 @@ impl Backend for MockBackend {
                 .iter()
                 .filter(|e| e.customer_id == customer_id && e.billable && e.invoice_id.is_none())
                 .cloned()
+                .collect())
+        })
+    }
+
+    fn uninvoiced_lines(&self, customer_id: &str) -> Result<Vec<UninvoicedLine>> {
+        let list = self.uninvoiced_entries(customer_id)?;
+        self.with(|s| {
+            Ok(list
+                .into_iter()
+                .map(|entry| UninvoicedLine {
+                    hours_hundredths: tt_core::radar::minutes_to_hundredths(entry.minutes),
+                    rate_ore: Some(s.rate_for(&entry.customer_id, entry.project_id.as_deref())),
+                    entry,
+                })
                 .collect())
         })
     }

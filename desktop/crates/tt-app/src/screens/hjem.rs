@@ -1446,7 +1446,7 @@ mod tests {
     fn hjem_venter_ikke_paa_radaren() {
         let m = MockBackend::with_today(NaiveDate::from_ymd_opt(2026, 10, 26).unwrap());
         let s = Snapshot::load(&m as &dyn Backend).unwrap();
-        assert!(!super::radar::load(&m, &s.customers, &s.projects).unwrap().is_empty(), "demoen har ufaktureret tid");
+        assert!(!super::radar::load(&m, &s.customers).unwrap().is_empty(), "demoen har ufaktureret tid");
         assert!(s.radar.is_empty());
     }
 

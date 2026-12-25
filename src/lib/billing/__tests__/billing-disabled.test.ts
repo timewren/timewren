@@ -51,6 +51,7 @@ describe("plan-grænser uden billing (selvhost)", () => {
     await expect(resolveOrgSeatPolicy("org")).resolves.toEqual({
       maxSeats: Number.MAX_SAFE_INTEGER,
       isFree: false,
+      isPaid: false,
     });
     vi.doUnmock("../../db");
   });

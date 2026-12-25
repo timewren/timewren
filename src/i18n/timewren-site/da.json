@@ -769,10 +769,11 @@
         {
           "title": "1. Nødvendige cookies",
           "paragraphs": [
-            "De er nødvendige, for at TimeWren Cloud virker. De sættes, når du logger ind eller ændrer en indstilling, og du kan ikke fravælge dem uden at miste funktionen:"
+            "De er nødvendige, for at TimeWren Cloud virker. De sættes, når du opretter en konto, logger ind eller ændrer en indstilling, og du kan ikke fravælge dem uden at miste funktionen:"
           ],
           "items": [
             "**Loginsession (better-auth.session_token):** holder dig logget ind. Gælder i 7 dage.",
+            "**Tilmelding (better-auth.signup_browser):** husker, at du har oprettet din konto i denne browser, så du kan beholde dit login, når du bekræfter din mail her. Gælder i 3 dage.",
             "**Sprog (locale):** husker det sprog, du valgte i appen.",
             "**Cookievalg (tt_consent):** husker dit svar i cookiebanneret, hvis du er blevet spurgt."
           ]

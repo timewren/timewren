@@ -15,6 +15,14 @@ const SUB_PREFERENCE = [
   ),
   desc(schema.subscriptions.createdAt),
 ];
+const SUB_COLUMNS = {
+  maxSeats: true,
+  planTier: true,
+  status: true,
+  aluntaSubscriptionId: true,
+  stripeSubscriptionId: true,
+  storeProvider: true,
+} as const;
 
 /**
  * Resolve an org's seat allowance: prefer the org subscription, fall back to
@@ -23,21 +31,25 @@ const SUB_PREFERENCE = [
  * Gratis-tier always gets FREE_MAX_SEATS regardless of the stored maxSeats:
  * rows downgraded before 1/10-2026 still store 1, and canceled payers keep
  * their old (higher) paid count.
+ *
+ * `isPaid`: the seats belong to a subscription at a payment provider.
+ * `handle`: the transaction to read in, when the organisation is locked.
  */
 export async function resolveOrgSeatPolicy(
   orgId: string,
-): Promise<{ maxSeats: number; isFree: boolean }> {
+  handle: Pick<typeof db, "query"> = db,
+): Promise<{ maxSeats: number; isFree: boolean; isPaid: boolean }> {
   // Selvhost uden billing: ingen pladsgrænse
   if (!capacityLimitsApply()) {
-    return { maxSeats: Number.MAX_SAFE_INTEGER, isFree: false };
+    return { maxSeats: Number.MAX_SAFE_INTEGER, isFree: false, isPaid: false };
   }
-  let sub = await db.query.subscriptions.findFirst({
+  let sub = await handle.query.subscriptions.findFirst({
     where: eq(schema.subscriptions.organizationId, orgId),
-    columns: { maxSeats: true, planTier: true, status: true },
+    columns: SUB_COLUMNS,
     orderBy: SUB_PREFERENCE,
   });
   if (!sub) {
-    const owner = await db.query.members.findFirst({
+    const owner = await handle.query.members.findFirst({
       where: and(
         eq(schema.members.organizationId, orgId),
         eq(schema.members.role, "owner"),
@@ -48,7 +60,7 @@ export async function resolveOrgSeatPolicy(
       // Ejerens personlige/legacy række, aldrig en række fra en ANDEN org —
       // ellers kunne ejerens tidligere (forladte) organisation styre denne
       // orgs pladsloft.
-      sub = await db.query.subscriptions.findFirst({
+      sub = await handle.query.subscriptions.findFirst({
         where: and(
           eq(schema.subscriptions.userId, owner.userId),
           or(
@@ -56,15 +68,27 @@ export async function resolveOrgSeatPolicy(
             eq(schema.subscriptions.organizationId, orgId),
           ),
         ),
-        columns: { maxSeats: true, planTier: true, status: true },
+        columns: SUB_COLUMNS,
         orderBy: SUB_PREFERENCE,
       });
     }
   }
   if (sub && isFreeSubscription(sub)) {
-    return { maxSeats: planLimits("free").maxSeats, isFree: true };
+    return {
+      maxSeats: planLimits("free").maxSeats,
+      isFree: true,
+      isPaid: false,
+    };
   }
-  return { maxSeats: sub?.maxSeats ?? 1, isFree: false };
+  return {
+    maxSeats: sub?.maxSeats ?? 1,
+    isFree: false,
+    isPaid: Boolean(
+      sub?.aluntaSubscriptionId ||
+        sub?.stripeSubscriptionId ||
+        sub?.storeProvider,
+    ),
+  };
 }
 
 /** Seat allowance only — see resolveOrgSeatPolicy. */

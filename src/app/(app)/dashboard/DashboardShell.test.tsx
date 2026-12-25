@@ -2,7 +2,7 @@
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { renderToString } from "react-dom/server";
-import { expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 const state = vi.hoisted(() => ({
   account: "member",
@@ -11,14 +11,23 @@ const state = vi.hoisted(() => ({
   role: "member",
   brandId: "timetrack",
   pathname: "/dashboard/my-records",
-  subscription: {} as Record<string, unknown>,
+  subscription: {} as Record<string, unknown> | null,
+  profile: {} as Record<string, unknown>,
+  invitations: undefined as { hasSeat: boolean }[] | undefined,
   push: vi.fn(),
 }));
 vi.mock("@/components/BrandContext", () => ({
   BrandLogo: () => null,
   useBrand: () => ({ id: state.brandId, name: state.brandId }),
 }));
-vi.mock("next/dynamic", () => ({ default: () => () => null }));
+vi.mock("next/dynamic", () => ({
+  default: (load: () => unknown) =>
+    String(load).includes("WaitingForTeam")
+      ? ({ invitations }: { invitations?: unknown[] }) => (
+          <div>{`waiting-for-team: ${invitations?.length ?? "failed"}`}</div>
+        )
+      : () => null,
+}));
 vi.mock("next/navigation", () => ({
   usePathname: () => state.pathname,
   useRouter: () => ({ push: state.push }),
@@ -74,10 +83,22 @@ vi.mock("@/providers/trpc-provider", () => ({
         useQuery: () => ({ data: state.subscription, isLoading: false }),
       },
     },
+    organization: {
+      getOpenInvitations: {
+        useQuery: (_input: undefined, { enabled }: { enabled: boolean }) => ({
+          data: enabled ? state.invitations : undefined,
+          isLoading: false,
+        }),
+      },
+    },
     user: {
       getProfile: {
         useQuery: () => ({
-          data: { onboardingCompleted: true, createdAt: new Date() },
+          data: {
+            onboardingCompleted: true,
+            createdAt: new Date(),
+            ...state.profile,
+          },
         }),
       },
       dismissBanner: { useMutation: () => ({ mutate: vi.fn() }) },
@@ -179,6 +200,49 @@ it.each([
     expect(blocked).not.toContain("private-dashboard");
   },
 );
+
+describe("en bruger uden organisation", () => {
+  const seat = [{ hasSeat: false }];
+  it.each([
+    ["inviteret, ny konto", false, seat, "time", "waiting-for-team: 1"],
+    ["inviteret, ny konto", false, seat, "my-records", "waiting-for-team: 1"],
+    ["inviteret, tidligere medlem", true, seat, "time", "waiting-for-team: 1"],
+    ["inviteret, tidligere medlem", true, seat, "my-records", "own-page"],
+    ["ikke inviteret, ny konto", false, [], "time", "waiting-for-team: 0"],
+    ["ikke inviteret, tidligere medlem", true, [], "time", "subscription-wall"],
+    ["ikke inviteret, tidligere medlem", true, [], "my-records", "own-page"],
+    ["ukendt, ny konto", false, undefined, "time", "waiting-for-team: failed"],
+    ["ukendt, medlem før", true, undefined, "time", "waiting-for-team: failed"],
+    ["ukendt, medlem før", true, undefined, "my-records", "own-page"],
+  ])(
+    "%s (onboarding afsluttet: %s, %j) på %s: %s",
+    (_name, onboardingCompleted, invitations, page, shown) => {
+      state.profile = { onboardingCompleted, hasOrganization: false };
+      state.invitations = invitations;
+      state.subscription = null;
+      state.pathname = `/dashboard/${page}`;
+      try {
+        const html = renderToString(
+          <DashboardShell>
+            <div>own-page</div>
+          </DashboardShell>,
+        );
+        for (const text of [
+          "waiting-for-team: 0",
+          "waiting-for-team: 1",
+          "waiting-for-team: failed",
+          "subscription-wall",
+          "own-page",
+        ]) {
+          expect(html.includes(text), text).toBe(text === shown);
+        }
+      } finally {
+        state.profile = {};
+        state.invitations = undefined;
+      }
+    },
+  );
+});
 
 it.each([
   ["timewren", 7, true],

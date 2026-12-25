@@ -11,7 +11,9 @@ type SendState = "idle" | "sending" | "sent" | "error";
 /**
  * Login med en adresse, der ikke er bekræftet endnu: i stedet for en rød
  * fejl får brugeren en vej videre. Primært et nyt bekræftelseslink (beholder
- * adgangskoden); sekundært et login-link, der også bekræfter adressen, men
+ * adgangskoden, medmindre adressen er inviteret, og linket åbnes i en anden
+ * browser end tilmeldingens; så kommer der en mail om at vælge en ny);
+ * sekundært et login-link, der også bekræfter adressen, men
  * hvor better-auth fjerner adgangskoden fra den ubeviste tilmelding.
  */
 export function UnverifiedLoginHelp({

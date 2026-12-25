@@ -769,10 +769,11 @@
         {
           "title": "1. Notwendige Cookies",
           "paragraphs": [
-            "Sie sind nötig, damit TimeWren Cloud funktioniert. Sie werden beim Anmelden oder beim Ändern einer Einstellung gesetzt und lassen sich nicht abwählen, ohne die Funktion zu verlieren:"
+            "Sie sind nötig, damit TimeWren Cloud funktioniert. Sie werden beim Registrieren, beim Anmelden oder beim Ändern einer Einstellung gesetzt und lassen sich nicht abwählen, ohne die Funktion zu verlieren:"
           ],
           "items": [
             "**Login-Sitzung (better-auth.session_token):** hält dich angemeldet. Gültig für 7 Tage.",
+            "**Registrierung (better-auth.signup_browser):** merkt sich, dass du dein Konto in diesem Browser erstellt hast, damit du deinen Login behalten kannst, wenn du deine E-Mail-Adresse hier bestätigst. Gültig für 3 Tage.",
             "**Sprache (locale):** merkt sich die Sprache, die du in der App gewählt hast.",
             "**Cookie-Auswahl (tt_consent):** merkt sich deine Antwort im Cookie-Banner, falls du gefragt wurdest."
           ]

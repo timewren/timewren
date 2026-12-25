@@ -20,6 +20,13 @@
     "ignore": "If you did not ask for this, you can ignore this email. Your password has not been changed and your account is still safe.",
     "subject": "Reset your TimeTrack password"
   },
+  "invitedPassword": {
+    "preview": "Choose your {brand} password",
+    "heading": "Choose your password",
+    "footerNote": "You are receiving this email because the email address on a new account has been confirmed.",
+    "body": "Your email address is confirmed. That happened in another browser than the one the account was created in, so the login from there has been removed and you need to choose a password. If you added other ways to log in, apps or API keys, they must be set up again. The link works for 24 hours. After that you can use \"Forgot password\" on the login page.",
+    "subject": "Choose your TimeTrack password"
+  },
   "verification": {
     "reminderSubject": "Remember to confirm your email address for TimeTrack",
     "reminderPreview": "Here’s a new link to activate your account",

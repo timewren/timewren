@@ -1,12 +1,14 @@
 "use client";
 
-import { Building2, Check, Loader2, XCircle } from "lucide-react";
+import { Building2, Check, Clock, Loader2, XCircle } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import { BrandLogo as Logo, useBrand } from "@/components/BrandContext";
 import { authClient, signOut, useSession } from "@/lib/auth-client";
+import { SEAT_LIMIT_CODE } from "@/lib/billing/seat-limit";
+import { TRPCProvider, trpc } from "@/providers/trpc-provider";
 
 function AcceptInvitationContent() {
   // Hostens brand (TimeWren på timewren.com), ikke build-brandet.
@@ -15,13 +17,16 @@ function AcceptInvitationContent() {
   const searchParams = useSearchParams();
   const { data: session, isPending: sessionLoading } = useSession();
 
+  const utils = trpc.useUtils();
+
   const token = searchParams.get("token");
 
   const [status, setStatus] = useState<
-    "loading" | "success" | "error" | "login-required"
+    "loading" | "success" | "error" | "full" | "login-required"
   >("loading");
   const [message, setMessage] = useState("");
   const [organizationName, setOrganizationName] = useState("");
+  const redeemedToken = useRef<string | null>(null);
 
   useEffect(() => {
     if (sessionLoading) return;
@@ -38,6 +43,11 @@ function AcceptInvitationContent() {
       return;
     }
 
+    // Accepting and switching organisation refresh the session, which runs
+    // this effect again. Redeem each token only once.
+    if (redeemedToken.current === token) return;
+    redeemedToken.current = token;
+
     // Accept the invitation
     const acceptInvitation = async () => {
       try {
@@ -46,10 +56,29 @@ function AcceptInvitationContent() {
         });
 
         if (result.error) {
-          setStatus("error");
           // Map Better-Auth error codes to clear, translated messages — the raw
           // codes are English and unhelpful to a teammate clicking an invite.
           const code = (result.error as { code?: string }).code ?? "";
+          // The invitation stays open, so this is not an error.
+          if (code === SEAT_LIMIT_CODE) {
+            setStatus("full");
+            return;
+          }
+          // Already used by this user: the membership is created when the
+          // email is confirmed, or this page was open in another tab.
+          if (code === "INVITATION_NOT_FOUND") {
+            const accepted = await utils.organization.getAcceptedInvitation
+              .fetch({ invitationId: token })
+              .catch(() => null);
+            if (accepted) {
+              setOrganizationName(accepted.name);
+              setStatus("success");
+              await authClient.organization
+                .setActive({ organizationId: accepted.organizationId })
+                .catch(() => null);
+              return;
+            }
+          }
           const messageByCode: Record<string, string> = {
             YOU_ARE_NOT_THE_RECIPIENT_OF_THE_INVITATION: t("wrongRecipient", {
               email: session?.user?.email ?? t("unknownEmail"),
@@ -61,6 +90,7 @@ function AcceptInvitationContent() {
           setMessage(
             messageByCode[code] || result.error.message || t("acceptFailed"),
           );
+          setStatus("error");
           return;
         }
 
@@ -99,7 +129,7 @@ function AcceptInvitationContent() {
     };
 
     acceptInvitation();
-  }, [token, session, sessionLoading, t]);
+  }, [token, session, sessionLoading, t, utils]);
 
   if (sessionLoading || status === "loading") {
     return (
@@ -190,6 +220,38 @@ function AcceptInvitationContent() {
     );
   }
 
+  if (status === "full") {
+    return (
+      <div className="flex min-h-screen flex-col items-center justify-center gap-8 bg-tt-flade px-4">
+        <Logo size="lg" />
+        <div className="w-full max-w-md rounded-lg bg-white dark:bg-gray-800 p-8 shadow-lg text-center">
+          <Clock className="mx-auto h-12 w-12 text-brand-600 dark:text-brand-400" />
+          <h1 className="mt-4 text-xl font-semibold text-gray-900 dark:text-white">
+            {t("waiting.fullTitle")}
+          </h1>
+          <p className="mt-2 text-gray-600 dark:text-gray-400">
+            {t("waiting.fullText")}
+          </p>
+          <div className="mt-6 space-y-3">
+            <button
+              type="button"
+              onClick={() => window.location.reload()}
+              className="block w-full rounded-lg bg-tt-gran px-4 py-3 font-medium text-tt-paa-gran transition-colors hover:bg-tt-gran-moerk"
+            >
+              {t("waiting.retry")}
+            </button>
+            <Link
+              href="/dashboard"
+              className="block w-full rounded-lg border border-gray-300 dark:border-gray-600 px-4 py-3 font-medium text-gray-700 dark:text-gray-200 transition-colors hover:bg-gray-50 dark:hover:bg-gray-700"
+            >
+              {t("goTo", { brand: brand.name })}
+            </Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   // Error state
   return (
     <div className="flex min-h-screen flex-col items-center justify-center gap-8 bg-tt-flade px-4">
@@ -244,7 +306,9 @@ export default function AcceptInvitationPage() {
         </div>
       }
     >
-      <AcceptInvitationContent />
+      <TRPCProvider>
+        <AcceptInvitationContent />
+      </TRPCProvider>
     </Suspense>
   );
 }

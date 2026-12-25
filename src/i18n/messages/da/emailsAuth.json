@@ -20,6 +20,13 @@
     "ignore": "Har du ikke bedt om det, kan du ignorere mailen. Din adgangskode er ikke ændret, og kontoen er stadig sikker.",
     "subject": "Nulstil din adgangskode til TimeTrack"
   },
+  "invitedPassword": {
+    "preview": "Vælg din adgangskode til {brand}",
+    "heading": "Vælg din adgangskode",
+    "footerNote": "Du modtager denne mail, fordi mailadressen på en ny konto er blevet bekræftet.",
+    "body": "Din mailadresse er bekræftet. Det skete i en anden browser end den, kontoen blev oprettet i, så loginnet derfra er fjernet, og du skal vælge en adgangskode. Har du tilføjet andre loginmetoder, apps eller API-nøgler, skal de sættes op igen. Linket virker i et døgn. Derefter kan du bruge »Glemt adgangskode« på loginsiden.",
+    "subject": "Vælg din adgangskode til TimeTrack"
+  },
   "verification": {
     "reminderSubject": "Husk at bekræfte din mailadresse til TimeTrack",
     "reminderPreview": "Her er et nyt link til at aktivere din konto",

@@ -91,7 +91,7 @@ export const LEGAL_LAST_UPDATED: Record<
 > = {
   privacy: "2026-12-22", // Hvad AI-funktioner sender; Fejlspor hos Hetzner i EU
   terms: "2026-12-22",
-  cookies: "2026-12-18",
+  cookies: "2026-12-25",
 };
 
 export function landingMeta(locale: Locale) {

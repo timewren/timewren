@@ -169,6 +169,8 @@ To roll back, point the Dokploy production app (and the cron sidecar) at the pre
 version's image, for example `ghcr.io/mahope/timetrack:v0.31.0`, and redeploy.
 A migration is not rolled back automatically, which is why migrations between
 releases are expand-only. The older version stays healthy on the newer schema.
+Sign-ups that wait for the email address to be confirmed are completed by the
+newer version, so follow a rollback with a new release.
 
 A release whose migration fails does not replace the running version:
 `/api/health` answers 503 (`schema: behind`) while the database lacks a

@@ -23,7 +23,11 @@ import {
 } from "@/lib/admin/supporter-view";
 import { compileAdminTemplates } from "@/lib/admin/template-variables";
 import { adminUserSearchCondition } from "@/lib/admin/user-search";
-import { authForBrand, welcomeVerifiedUser } from "@/lib/auth";
+import {
+  authForBrand,
+  joinAfterVerification,
+  welcomeVerifiedUser,
+} from "@/lib/auth";
 import { resolvePrimaryOrgId } from "@/lib/auth/active-org";
 import { resolveActiveSubscription } from "@/lib/billing/governing-subscription";
 import {
@@ -1214,6 +1218,10 @@ export const adminUsersRouter = router({
         .set({ emailVerified: true })
         .where(eq(users.id, input.userId));
       await welcomeVerifiedUser({ id: input.userId, emailVerified: true });
+      await joinAfterVerification(
+        { id: input.userId, emailVerified: true },
+        { keepPassword: true },
+      );
 
       return {
         success: true,

@@ -769,10 +769,11 @@
         {
           "title": "1. Essential cookies",
           "paragraphs": [
-            "These are needed for TimeWren Cloud to work. They are set when you log in or change a setting, and you cannot turn them off without losing the function:"
+            "These are needed for TimeWren Cloud to work. They are set when you sign up, log in or change a setting, and you cannot turn them off without losing the function:"
           ],
           "items": [
             "**Login session (better-auth.session_token):** keeps you logged in. Valid for 7 days.",
+            "**Sign-up (better-auth.signup_browser):** remembers that you created your account in this browser, so you can keep your login when you confirm your email here. Valid for 3 days.",
             "**Language (locale):** remembers the language you chose in the app.",
             "**Cookie choice (tt_consent):** remembers your answer in the cookie banner, if you have been asked."
           ]

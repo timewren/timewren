@@ -50,6 +50,27 @@ it("lists every cookie the code sets", () => {
   ).toEqual([]);
 });
 
+it("lists the login system's own cookies on both cookie pages", () => {
+  const pages = [
+    renderToStaticMarkup(<CookiesPage />),
+    ...["da", "de", "en", "es"].map((locale) =>
+      readFileSync(join(SRC, `i18n/timewren-site/${locale}.json`), "utf8"),
+    ),
+  ];
+  const names = readdirSync(join(SRC, "lib/auth"), { encoding: "utf8" })
+    .filter((file) => file.endsWith(".ts"))
+    .flatMap((file) => [
+      ...readFileSync(join(SRC, "lib/auth", file), "utf8").matchAll(
+        /createAuthCookie\("(\w+)"/g,
+      ),
+    ])
+    .map((match) => `better-auth.${match[1]}`);
+  expect(names).toContain("better-auth.signup_browser");
+  for (const page of pages) {
+    expect(names.filter((name) => !page.includes(name))).toEqual([]);
+  }
+});
+
 it("does not claim that the statistics choice leaves no cookie", () => {
   const html = renderToStaticMarkup(<CookiesPage />);
   expect(html).not.toContain("Ingen cookies - overhovedet");

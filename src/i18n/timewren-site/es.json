@@ -785,10 +785,11 @@
         {
           "title": "1. Cookies esenciales",
           "paragraphs": [
-            "Son necesarias para que TimeWren Cloud funcione. Se crean al iniciar sesión o cambiar un ajuste, y no puedes desactivarlas sin perder la función:"
+            "Son necesarias para que TimeWren Cloud funcione. Se crean al registrarte, iniciar sesión o cambiar un ajuste, y no puedes desactivarlas sin perder la función:"
           ],
           "items": [
             "**Sesión de inicio (better-auth.session_token):** te mantiene conectado. Válida 7 días.",
+            "**Registro (better-auth.signup_browser):** recuerda que creaste tu cuenta en este navegador, para que puedas conservar tu acceso cuando confirmes tu correo aquí. Válida 3 días.",
             "**Idioma (locale):** recuerda el idioma que elegiste en la app.",
             "**Elección de cookies (tt_consent):** recuerda tu respuesta en el aviso de cookies, si se te ha preguntado."
           ]

@@ -4,6 +4,7 @@ import type { AuthContext } from "better-auth";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { st, tr } from "@/i18n/server-text";
+import { setPasswordFromMail } from "@/lib/auth/invited-signup";
 import { signupGuard } from "@/lib/auth/signup-guard";
 import { bannedEmailDomains, users } from "@/lib/db/schema";
 import { sendSignupPasswordEmail } from "@/lib/email/signup-password";
@@ -151,6 +152,9 @@ export const quickSignupRouter = router({
         if (!signupResult) {
           throw new Error(await tr("serverErrors", "quickSignup.createFailed"));
         }
+
+        // Koden kendes kun fra mailen, så en inviteret bruger beholder den.
+        await setPasswordFromMail(ctx.db, signupResult.user.id, true);
 
         // Send password email
         try {

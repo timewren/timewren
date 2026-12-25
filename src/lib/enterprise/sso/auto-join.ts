@@ -1,4 +1,5 @@
-import { and, desc, eq, sql } from "drizzle-orm";
+import { and, desc, eq } from "drizzle-orm";
+import { countOtherSeats } from "@/lib/auth/seat-claim";
 import type { db as Database } from "@/lib/db";
 import {
   accounts,
@@ -41,7 +42,7 @@ export interface VerifiedOrgMatch {
  * TimeWren-konto joines aldrig ind i en TimeTrack-organisation og omvendt.
  */
 export async function findVerifiedOrgForEmail(
-  db: Db,
+  db: Pick<Db, "select">,
   email: string | null | undefined,
   brand?: string,
 ): Promise<VerifiedOrgMatch | null> {
@@ -152,10 +153,7 @@ export async function autoJoinUserToVerifiedOrg(
       .from(organizations)
       .where(eq(organizations.id, orgId))
       .for("update");
-    const [{ count: memberCount }] = await tx
-      .select({ count: sql<number>`count(*)::int` })
-      .from(members)
-      .where(eq(members.organizationId, orgId));
+    const memberCount = await countOtherSeats(tx, orgId, userId);
     if (memberCount >= maxSeats) {
       console.warn(
         `[auto-join] Org ${orgId} har ingen ledige pladser (${memberCount}/${maxSeats}) — bruger ${user.id} ikke tilføjet`,

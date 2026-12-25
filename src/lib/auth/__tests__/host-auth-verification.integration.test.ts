@@ -389,10 +389,14 @@ describe.skipIf(!TEST_DATABASE_URL)(
       },
     );
 
+    const cookieNames = (res: Response) =>
+      res.headers.getSetCookie().map((c) => c.split("=")[0]);
+    /** Alle tilmeldinger husker browseren, men ingen får en session. */
+    const signupCookies = ["better-auth.signup_browser"];
     /** Shape af et signup-svar uden id'er og tidsstempler. */
     const shape = async (res: Response) => ({
       status: res.status,
-      cookies: res.headers.getSetCookie().length,
+      cookies: cookieNames(res),
       body: Object.keys((await res.json()) as object).sort(),
     });
 
@@ -410,7 +414,7 @@ describe.skipIf(!TEST_DATABASE_URL)(
       );
       expect(dup).toEqual(fresh);
       expect(dup.status).toBe(200);
-      expect(dup.cookies).toBe(0);
+      expect(dup.cookies).toEqual(signupCookies);
       expect(await userRow(email)).toEqual(before);
       expect(h.mails).not.toContain(`verification:${email}`);
     });
@@ -425,7 +429,7 @@ describe.skipIf(!TEST_DATABASE_URL)(
       h.mails = [];
       const res = await signUp("timetrack.dk", email);
       expect(res.status).toBe(200);
-      expect(res.headers.getSetCookie()).toEqual([]);
+      expect(cookieNames(res)).toEqual(signupCookies);
       const replaced = await userRow(email);
       expect(replaced.id).not.toBe(squatter.id);
       expect(replaced).toMatchObject({ brand: "timetrack", verified: false });

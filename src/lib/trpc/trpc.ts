@@ -185,6 +185,7 @@ const ORGLESS_ALLOWED_PATHS: ReadonlySet<string> = new Set([
   "rolePermissions.getMyRole",
   "rolePermissions.getMyPermissions",
   "subscription.getDetails",
+  "organization.getOpenInvitations",
   "enterprise.organization.create",
 ]);
 

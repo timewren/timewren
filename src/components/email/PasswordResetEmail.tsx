@@ -12,6 +12,8 @@ import {
 interface PasswordResetEmailProps {
   userName: string;
   resetUrl: string;
+  /** Inviteret bruger, der skal vælge en ny kode efter bekræftelsen. */
+  invited?: boolean;
   locale?: string;
   /** Multibrand: brandet for modtagerens konto. Udeladt = build-brandet. */
   mailBrand?: MailBrand;
@@ -20,26 +22,28 @@ interface PasswordResetEmailProps {
 export function PasswordResetEmail({
   userName,
   resetUrl,
+  invited = false,
   locale = "da",
   mailBrand,
 }: PasswordResetEmailProps) {
   const brand = mailBrand?.brand ?? buildBrand;
   const t = mailT("emailsAuth", locale, mailBrand?.key);
+  const texts = invited ? "invitedPassword" : "passwordReset";
   return (
     <EmailShell
       mailBrand={mailBrand}
       locale={locale}
-      preview={t("passwordReset.preview", { brand: brand.name })}
+      preview={t(`${texts}.preview`, { brand: brand.name })}
       kicker={t("passwordReset.kicker")}
-      heading={t("passwordReset.heading")}
-      footerNote={t("passwordReset.footerNote")}
+      heading={t(`${texts}.heading`)}
+      footerNote={t(`${texts}.footerNote`)}
     >
       <Text style={emailText}>
         {t("passwordReset.greeting", { name: userName })}
       </Text>
-      <Text style={emailText}>{t("passwordReset.body")}</Text>
+      <Text style={emailText}>{t(`${texts}.body`)}</Text>
       <EmailButton href={resetUrl}>{t("passwordReset.button")}</EmailButton>
-      <Text style={emailText}>{t("passwordReset.ignore")}</Text>
+      {!invited && <Text style={emailText}>{t("passwordReset.ignore")}</Text>}
       <EmailFallbackLink href={resetUrl} locale={locale} />
     </EmailShell>
   );

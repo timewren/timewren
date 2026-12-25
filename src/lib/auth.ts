@@ -1,10 +1,15 @@
 import { expo } from "@better-auth/expo";
 import { passkey } from "@better-auth/passkey";
-import { type BetterAuthOptions, betterAuth } from "better-auth";
+import {
+  type BetterAuthOptions,
+  betterAuth,
+  type GenericEndpointContext,
+} from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import {
   APIError,
   createAuthMiddleware,
+  getOAuthState,
   getSessionFromCtx,
 } from "better-auth/api";
 import {
@@ -14,7 +19,7 @@ import {
   phoneNumber,
   twoFactor,
 } from "better-auth/plugins";
-import { and, desc, eq, gt, notExists, sql } from "drizzle-orm";
+import { and, eq, gt, notExists, sql } from "drizzle-orm";
 import { after } from "next/server";
 import { tr } from "@/i18n/server-text";
 import { brand, getBrand } from "@/lib/brand";
@@ -42,12 +47,32 @@ import {
   WRONG_BRAND_MESSAGE,
   WRONG_BRAND_QUERY,
 } from "./auth/host-auth";
+import {
+  awaitsReview,
+  type ConfirmedBy,
+  type CurrentLogin,
+  clearProviderSignup,
+  completeInvitedSignup,
+  deferSignup,
+  findSignupInvitation,
+  invitationIdFromCallback,
+  isSignupBrowser,
+  type JoinResult,
+  joinFromSignupLink,
+  joinInvitedOrg,
+  rememberSignupBrowser,
+  removeNewSignup,
+  type SignupInvitation,
+  setPasswordFromMail,
+  withRetry,
+} from "./auth/invited-signup";
 import { mcpOAuthPlugins } from "./auth/mcp-oauth";
 import { mcpOAuthDeps } from "./auth/mcp-oauth-access";
 import { microsoftEntra } from "./auth/microsoft-entra";
 import { selectOrgForNewSession } from "./auth/new-session-org";
 import { hasActiveApiKeys, revokeAppAccess } from "./auth/revoke-app-access";
 import { revokeOrgApiKeys } from "./auth/revoke-org-api-keys";
+import { claimSeat, releaseSeat } from "./auth/seat-claim";
 import { checkSignupLimit, signupGuard } from "./auth/signup-guard";
 import { signupLocaleFromRequest } from "./auth/signup-locale";
 import { microsoftTenant, socialClient } from "./auth/social-providers";
@@ -88,11 +113,7 @@ import { defaultWorkspaceName } from "./org/default-workspace-name";
 import { type Industry, industryFromCookieHeader } from "./org/industry";
 import { newOrgRegionMetadata } from "./org/new-org-region";
 import { logOrgAudit } from "./org-audit";
-import {
-  countOrgMembers,
-  resolveOrgMaxSeats,
-  resolveOrgSeatPolicy,
-} from "./org-seats";
+import { countOrgMembers, resolveOrgSeatPolicy } from "./org-seats";
 import { encryptIdTokenBeforeWrite } from "./security/oauth-token-crypto";
 import { getAllowedDomains, parseOrgMetadata } from "./utils/org-metadata";
 
@@ -452,6 +473,135 @@ export async function welcomeVerifiedUser(user: {
   }
 }
 
+/** Invitationen er væk: eget arbejdsområde, hvis brugeren står uden et. */
+async function ensureWorkspace(user: {
+  id: string;
+  name: string;
+  email: string;
+  brand: string;
+  locale: string | null;
+}) {
+  const membership = await db.query.members.findFirst({
+    where: eq(schema.members.userId, user.id),
+    columns: { id: true },
+  });
+  if (membership) return;
+  const brandKey = isHostAuthEnabled() ? toBrandKey(user.brand) : undefined;
+  // Verificeret domæne: session.create melder brugeren ind.
+  if (await findVerifiedOrgForEmail(db, user.email, brandKey)) return;
+  await createPersonalWorkspace(user);
+}
+
+/**
+ * Adressen er bekræftet: afslut en tilmelding, der ventede på det
+ * (auth/invited-signup.ts). Er invitationen væk, får kontoen sit eget
+ * arbejdsområde, så brugeren ikke står uden organisation.
+ */
+export async function joinAfterVerification(
+  { id, emailVerified }: { id: string; emailVerified: boolean },
+  by?: ConfirmedBy,
+  login?: CurrentLogin,
+) {
+  if (!emailVerified) return;
+  try {
+    const result = await completeInvitedSignup(db, id, by, login);
+    // En samtidig bekræftelse kan have meldt brugeren ind ("none"), efter at
+    // koden blev fjernet her. Mailen om en ny kode skal stadig sendes.
+    if (result.status === "none" && !result.newPasswordToken) return;
+    const user = await db.query.users.findFirst({
+      where: eq(schema.users.id, id),
+      columns: { id: true, name: true, email: true, brand: true, locale: true },
+    });
+    if (!user) return;
+    // Hver for sig: ventemarkeringen er brugt, så intet prøver igen, og en
+    // fejl i det ene må ikke koste brugeren det andet.
+    if (result.status === "gone") {
+      try {
+        await ensureWorkspace(user);
+      } catch (error) {
+        console.error("Failed to create workspace:", id, error);
+      }
+    }
+    if (result.newPasswordToken) {
+      const { baseURL } = authForBrand(user.brand).options;
+      await sendPasswordResetEmail({
+        to: user.email,
+        name: user.name,
+        resetUrl: `${baseURL}/auth/reset-password?token=${result.newPasswordToken}`,
+        invited: true,
+        userId: user.id,
+        brand: user.brand,
+      });
+    }
+  } catch (error) {
+    console.error("Failed to finish invited signup:", id, error);
+  }
+}
+
+/** Udbyderen ved et socialt login. */
+function loginProvider(
+  context: GenericEndpointContext | null | undefined,
+): string | undefined {
+  if (context?.path?.startsWith("/callback/")) return context.params?.id;
+  if (context?.path !== "/sign-in/social") return undefined;
+  return (context.body as { provider?: string } | undefined)?.provider;
+}
+
+/**
+ * Hvordan adressen blev bekræftet i user.update.after. Null ved alle andre
+ * opdateringer af en bekræftet bruger, fx et navneskift: de rører ikke kontoen.
+ */
+async function confirmedBy(
+  context: GenericEndpointContext | null | undefined,
+  userId: string,
+): Promise<ConfirmedBy | null> {
+  const path = context?.path ?? "";
+  const body = context?.body as
+    | { data?: { emailVerified?: unknown } }
+    | undefined;
+  if (path === "/verify-email") {
+    return { keepPassword: await isSignupBrowser(context, userId) };
+  }
+  if (path === "/magic-link/verify") return {};
+  const provider = loginProvider(context);
+  if (provider) return { provider };
+  if (path === "/admin/update-user" && body?.data?.emailVerified === true) {
+    return { keepPassword: true };
+  }
+  return null;
+}
+
+/** Ved login: en bekræftet konto, der stadig venter på sin invitation. */
+async function retryInvitedSignup(
+  { id: sessionId, userId }: { id: string; userId: string },
+  context: GenericEndpointContext | null,
+) {
+  try {
+    const [user] = await db
+      .select({
+        id: schema.users.id,
+        emailVerified: schema.users.emailVerified,
+      })
+      .from(schema.users)
+      .where(eq(schema.users.id, userId))
+      .limit(1);
+    if (!user) return;
+    if (!user.emailVerified) return await joinFromSignupLink(db, userId);
+    const path = context?.path ?? "";
+    // Linket i mailen bekræfter og logger ind i ét kald, så dér er vejen kendt.
+    const by =
+      path === "/verify-email" ? await confirmedBy(context, userId) : null;
+    await joinAfterVerification(user, by ?? undefined, {
+      sessionId,
+      fromMail: path === "/verify-email" || path === "/magic-link/verify",
+      provider:
+        path === "/sign-in/email" ? "credential" : loginProvider(context),
+    });
+  } catch (error) {
+    console.error("Failed to retry invited signup:", userId, error);
+  }
+}
+
 /**
  * better-auth-opsætningen for ét brand. Standardinstansen bygges med
  * DEFAULT_AUTH; TimeWren får sin egen instans (authForBrand) med egen
@@ -542,8 +692,17 @@ const authOptions = defineOptions((b: BrandAuthParams) => ({
     // Og logger apps ud, som har deres egne tokens. En fejl kastes videre, så
     // brugeren ikke tror, at alle apps er logget ud. Adgangskoden er da skiftet,
     // og et nyt forsøg kræver et nyt link.
-    onPasswordReset: async ({ user }) => {
-      await revokeAppAccess(db, user.id);
+    onPasswordReset: async ({ user }, request) => {
+      // Også ved nulstilling via SMS (/phone-number/reset-password), som ikke
+      // bekræfter mailadressen.
+      const path = request ? new URL(request.url).pathname : "";
+      const fromMail =
+        path.endsWith("/reset-password") && !path.includes("/phone-number/");
+      try {
+        await setPasswordFromMail(db, user.id, fromMail);
+      } finally {
+        await revokeAppAccess(db, user.id);
+      }
     },
   },
 
@@ -860,19 +1019,21 @@ const authOptions = defineOptions((b: BrandAuthParams) => ({
               });
             }
           }
-          const [maxSeats, memberCount] = await Promise.all([
-            resolveOrgMaxSeats(orgId),
-            countOrgMembers(orgId),
-          ]);
-          if (memberCount >= maxSeats) {
-            throw new Error(
-              await tr("sharedLabels", "orgInvite.noSeatsAccept"),
-            );
+          if (!(await claimSeat(db, orgId, user.id))) {
+            // Invitationen står åben, og brugeren kan prøve igen.
+            throw new APIError("FORBIDDEN", {
+              code: SEAT_LIMIT_CODE,
+              message: await tr("sharedLabels", "orgInvite.noSeatsAccept"),
+            });
           }
         },
         // Record invitation acceptance in the org audit log (the invite/cancel
         // actions are logged from the UI, but accept happens here).
         async afterAcceptInvitation({ invitation, user, organization: org }) {
+          // Medlemmet er oprettet, og rækken udløber selv.
+          await releaseSeat(db, org.id, user.id).catch((error) =>
+            console.error("Failed to release seat claim:", user.id, error),
+          );
           await logOrgAudit(db, org.id, user.id, "invitation_accepted", {
             targetEmail: invitation.email,
           });
@@ -1225,6 +1386,16 @@ const authOptions = defineOptions((b: BrandAuthParams) => ({
           });
         }
       }
+      // Uden mailbekræftelse åbnes en invitation kun fra sit eget link. Ingen
+      // af klienterne bruger listen.
+      if (
+        ctx.path === "/organization/list-user-invitations" &&
+        !isEmailVerificationRequired()
+      ) {
+        throw new APIError("FORBIDDEN", {
+          message: "Open the link in the invitation instead",
+        });
+      }
       // Offentlig demo: ingen signup, OAuth, magic link, SMS eller mails til
       // vilkårlige adresser. Demobrugere oprettes af POST /api/demo/start.
       if (isDemoMode() && isDemoBlockedAuthPath(ctx.path)) {
@@ -1288,6 +1459,13 @@ const authOptions = defineOptions((b: BrandAuthParams) => ({
     // login bagefter kan oprette kontoen rent (Microsoft er bevidst ikke
     // trusted provider → auto-link på e-mail ville ellers fejle).
     after: createAuthMiddleware(async (ctx) => {
+      if (ctx.path === "/sign-up/email") {
+        const created = ctx.context.returned as
+          | { user?: { id?: unknown } }
+          | undefined;
+        await rememberSignupBrowser(ctx, created?.user?.id);
+        return;
+      }
       // Better-Auth kalder ikke afterRemoveMember, når et medlem selv forlader
       // organisationen. Svaret er det slettede medlemskab, ellers en fejl.
       if (ctx.path === "/organization/leave") {
@@ -1535,69 +1713,67 @@ const authOptions = defineOptions((b: BrandAuthParams) => ({
           // Multibrand: kun invitationer til organisationer på kontoens brand.
           // En TimeWren-tilmelding må ikke bruge en TimeTrack-invitation (og
           // en plads i kundens organisation), som kontoen ikke kan logge ind på.
-          const [pendingInvite] = await db
-            .select({
-              id: schema.invitations.id,
-              organizationId: schema.invitations.organizationId,
-              role: schema.invitations.role,
-            })
-            .from(schema.invitations)
-            .innerJoin(
-              schema.organizations,
-              eq(schema.organizations.id, schema.invitations.organizationId),
-            )
-            .where(
-              and(
-                eq(schema.invitations.status, "pending"),
-                gt(schema.invitations.expiresAt, new Date()),
-                sql`lower(${schema.invitations.email}) = ${user.email.toLowerCase()}`,
-                isHostAuthEnabled()
-                  ? eq(schema.organizations.brand, signupBrand)
-                  : undefined,
-              ),
-            )
-            .orderBy(desc(schema.invitations.createdAt))
-            .limit(1);
-          if (pendingInvite) {
-            // Auto-accept the pending invitation at signup. Better-Auth's
-            // afterAcceptInvitation only fixes up the member when they click the
-            // accept-invitation link; an invited user who registers directly
-            // (e.g. "Log ind med Google" from the normal login page) would
-            // otherwise land org-less — no personal workspace (skipped here) and
-            // no membership — stuck in the onboarding/paywall wizard. Mirror
-            // afterAcceptInvitation so they join the org and inherit its
-            // (trialing) subscription. Respect the seat limit; on any failure we
-            // still return (no personal workspace) so the user can accept the
-            // invite manually rather than getting a sub-less owner org.
+          const passwordSignup = context?.path === "/sign-up/email";
+          const providerSignup =
+            context?.path?.startsWith("/callback/") ||
+            context?.path === "/sign-in/social";
+          const callbackURL = context?.path?.startsWith("/callback/")
+            ? (await getOAuthState())?.callbackURL
+            : (context?.body as { callbackURL?: unknown } | undefined)
+                ?.callbackURL;
+          let invitation: SignupInvitation | null;
+          try {
+            invitation = await withRetry(() =>
+              findSignupInvitation(db, {
+                email: user.email,
+                brand: isHostAuthEnabled() ? signupBrand : undefined,
+                linkId: invitationIdFromCallback(callbackURL),
+              }),
+            );
+          } catch (error) {
+            // Som i deferSignup: brugeren kan prøve igen med samme adresse.
+            if (passwordSignup || providerSignup) {
+              await removeNewSignup(db, user.id);
+            }
+            throw error;
+          }
+          if (passwordSignup && !user.emailVerified) {
+            await deferSignup(db, user.id, {
+              kind: "password",
+              invitationId: invitation?.id ?? null,
+            });
+            // Medlemskabet venter, til adressen er bekræftet.
+            if (invitation) return;
+          }
+          if (
+            context &&
+            providerSignup &&
+            !user.emailVerified &&
+            !invitation?.fromLink
+          ) {
+            await deferSignup(db, user.id, {
+              kind: "oauth",
+              invitationId: null,
+            });
+            await rememberSignupBrowser(context, user.id);
+          }
+          // An invited user who registers directly (e.g. "Log ind med Google"
+          // from the normal login page) joins now; otherwise they would land
+          // org-less, stuck in the onboarding/paywall wizard. On any failure we
+          // still return (no personal workspace) so the user can accept the
+          // invite manually rather than getting a sub-less owner org.
+          // Uden mailbekræftelse (selvhost) bruges invitationens link.
+          const emailProven =
+            user.emailVerified && isEmailVerificationRequired();
+          if (invitation && (emailProven || invitation.fromLink)) {
+            let result: JoinResult;
             try {
-              const orgId = pendingInvite.organizationId;
-              const [maxSeats, memberCount] = await Promise.all([
-                resolveOrgMaxSeats(orgId),
-                countOrgMembers(orgId),
-              ]);
-              if (memberCount < maxSeats) {
-                await db.transaction(async (tx) => {
-                  await tx.insert(schema.members).values({
-                    id: crypto.randomUUID(),
-                    organizationId: orgId,
-                    userId: user.id,
-                    role: pendingInvite.role || "member",
-                  });
-                  await tx
-                    .update(schema.invitations)
-                    .set({ status: "accepted" })
-                    .where(eq(schema.invitations.id, pendingInvite.id));
-                  await tx
-                    .update(schema.users)
-                    .set({ onboardingCompleted: true })
-                    .where(eq(schema.users.id, user.id));
-                  await tx
-                    .update(schema.sessions)
-                    .set({ activeOrganizationId: orgId })
-                    .where(eq(schema.sessions.userId, user.id));
-                });
-                await logOrgAudit(db, orgId, user.id, "invitation_accepted", {
-                  targetEmail: user.email,
+              result = await joinInvitedOrg(db, user, invitation);
+              // Næste login prøver igen. Adressen er bekræftet fra start.
+              if (result === "full" && user.emailVerified) {
+                await deferSignup(db, user.id, {
+                  invitationId: invitation.id,
+                  keepPassword: true,
                 });
               }
             } catch (error) {
@@ -1606,9 +1782,27 @@ const authOptions = defineOptions((b: BrandAuthParams) => ({
                 user.id,
                 error,
               );
+              return;
             }
-            return;
+            // Som ovenfor, men adgangen vurderes, når adressen bekræftes.
+            if (
+              result === "full" &&
+              context &&
+              providerSignup &&
+              !user.emailVerified
+            ) {
+              await deferSignup(db, user.id, {
+                kind: "oauth",
+                invitationId: invitation.id,
+                fromLink: true,
+              });
+              await rememberSignupBrowser(context, user.id);
+            }
+            // Trukket tilbage i mellemtiden: en almindelig konto.
+            if (result !== "gone") return;
           }
+          // Adressen er ikke bekræftet, og linket er ikke brugt: en almindelig
+          // konto. Invitationen står åben til linket i mailen.
 
           // Verificeret domæne (E12, #470): brugeren auto-joines i
           // session.create-hooken, hvor Microsoft-kontoen (tenant-claim)
@@ -1636,7 +1830,14 @@ const authOptions = defineOptions((b: BrandAuthParams) => ({
           });
         },
       },
-      update: { after: welcomeVerifiedUser },
+      update: {
+        after: async (user, context) => {
+          await welcomeVerifiedUser(user);
+          if (!user.emailVerified) return;
+          const confirmed = await confirmedBy(context, user.id);
+          if (confirmed) await joinAfterVerification(user, confirmed);
+        },
+      },
     },
     account: {
       // better-auths encryptOAuthTokens dækker ikke idToken — det krypteres
@@ -1774,15 +1975,25 @@ const authOptions = defineOptions((b: BrandAuthParams) => ({
           // above (#1375).
           if (session.impersonatedBy) return;
 
+          // Venter kontoen stadig på en invitation (organisationen var fuld,
+          // eller indløsningen fejlede), så prøv igen.
+          await retryInvitedSignup(session, context);
+
           // Domæne-auto-join (E12, #470). Idempotent — eksisterende medlem
           // er uændret. Kører her (ikke i user.create) fordi Microsoft-
           // kontoen med tenant-claim først findes når sessionen oprettes.
           try {
-            const result = await autoJoinUserToVerifiedOrg(db, session.userId);
+            // Ingen adgang til organisationen, før kontoens gamle adgang er
+            // vurderet (retryInvitedSignup ovenfor).
+            const result = (await awaitsReview(db, session.userId))
+              ? ({ joined: false, reason: "awaits_review" } as const)
+              : await autoJoinUserToVerifiedOrg(db, session.userId);
+            if (result.joined) await clearProviderSignup(db, session.userId);
             if (
               !result.joined &&
               (result.reason === "tenant_mismatch" ||
                 result.reason === "email_not_proven" ||
+                result.reason === "tenant_required" ||
                 result.reason === "no_seats")
             ) {
               // user.create skippede den personlige workspace i forventning

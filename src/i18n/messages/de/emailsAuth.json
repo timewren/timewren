@@ -20,6 +20,13 @@
     "ignore": "Wenn du das nicht angefordert hast, kannst du diese E-Mail ignorieren. Dein Passwort wurde nicht geändert und dein Konto ist weiterhin sicher.",
     "subject": "Setze dein Passwort für TimeTrack zurück"
   },
+  "invitedPassword": {
+    "preview": "Wähle dein Passwort für {brand}",
+    "heading": "Wähle dein Passwort",
+    "footerNote": "Du erhältst diese E-Mail, weil die E-Mail-Adresse eines neuen Kontos bestätigt wurde.",
+    "body": "Deine E-Mail-Adresse ist bestätigt. Das geschah in einem anderen Browser als dem, in dem das Konto erstellt wurde. Der Login von dort wurde deshalb entfernt, und du musst ein Passwort wählen. Hast du weitere Anmeldemethoden, Apps oder API-Schlüssel hinzugefügt, musst du sie neu einrichten. Der Link ist 24 Stunden gültig. Danach kannst du »Passwort vergessen« auf der Anmeldeseite verwenden.",
+    "subject": "Wähle dein Passwort für TimeTrack"
+  },
   "verification": {
     "preview": "Bestätige deine E-Mail-Adresse, damit dein Konto aktiv wird",
     "kicker": "Konto",

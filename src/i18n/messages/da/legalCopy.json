@@ -2,12 +2,13 @@
   "cookies": {
     "metaDescription": "Hvilke cookies TimeTrack bruger: nødvendige cookies til login og dine valg, og marketingcookies fra Google Ads kun med dit samtykke. Statistikken er uden cookies.",
     "metaDescriptionNoAds": "Hvilke cookies TimeTrack bruger: kun nødvendige cookies til login og dine valg. Statistikken er uden cookies.",
-    "updated": "Sidst opdateret: 24. december 2026",
+    "updated": "Sidst opdateret: 25. december 2026",
     "summary": "Vi bruger nødvendige cookies til login og dine valg. Marketingcookies fra Google Ads sættes kun, hvis du siger ja til dem. Vores statistik (Umami) bruger ingen cookies.",
     "summaryNoAds": "Vi bruger kun nødvendige cookies til login og dine valg. Vores statistik (Umami) bruger ingen cookies.",
     "intro": "{brand} bruger få cookies. De nødvendige får platformen til at fungere og kan ikke fravælges. Resten kræver dit samtykke.",
     "necessary": {
       "session": "Holder dig logget ind. Alle loginsystemets cookies har dette navn, i produktion med \"__Secure-\" foran.",
+      "signup": "Husker, at du har oprettet din konto i denne browser, så du kan beholde dit login, når du bekræfter din mail her.",
       "consent": "Husker dit cookievalg. Valget gemmes også i browserens lokale lager.",
       "statistics": "Husker, om du har slået statistik til eller fra. Sættes kun, når du har valgt.",
       "locale": "Husker det sprog, du har valgt.",
@@ -15,6 +16,7 @@
       "draft": "Husker de timer, du har regnet ud i en beregner, når du klikker videre til en konto, så de står klar i din første registrering.",
       "integration": "Sikrer forbindelsen, mens du kobler en integration til, fx Google Kalender eller Dinero.",
       "oneDay": "1 dag",
+      "threeDays": "3 dage",
       "sevenDays": "7 dage",
       "oneYear": "1 år",
       "thirtyDays": "30 dage",

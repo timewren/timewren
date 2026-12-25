@@ -113,6 +113,12 @@ export async function markEmailVerified(email: string) {
   expect(rows.length, "Den forventede testbruger findes ikke i databasen").toBe(
     1,
   );
+  // Som når en administrator bekræfter adressen: tilmeldingens markering
+  // (auth/invited-signup.ts) er brugt, og koden beholdes.
+  await db()`
+    DELETE FROM verification
+    WHERE identifier = ${`invited-signup:${rows[0].id}`}
+  `;
 }
 
 /**
@@ -222,8 +228,13 @@ export async function register(
   name: string = testData.users.new.name,
   email: string = generateUniqueEmail(),
   password: string = TEST_PASSWORD,
+  redirect?: string,
 ) {
-  await page.goto("/register");
+  await page.goto(
+    redirect
+      ? `/register?redirect=${encodeURIComponent(redirect)}`
+      : "/register",
+  );
   await page.fill("#name", name);
   await page.fill("#email", email);
   await page.fill("#password", password);

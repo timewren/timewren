@@ -87,6 +87,13 @@ const TimerFirstOnboarding = dynamic(
     })),
   { ssr: false },
 );
+const WaitingForTeam = dynamic(
+  () =>
+    import("@/components/onboarding/WaitingForTeam").then((m) => ({
+      default: m.WaitingForTeam,
+    })),
+  { ssr: false },
+);
 const GuidedTour = dynamic(
   () => import("@/components/tour").then((m) => ({ default: m.GuidedTour })),
   { ssr: false },
@@ -515,6 +522,12 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
   const { data: userProfile, isLoading: profileLoading } =
     trpc.user.getProfile.useQuery(undefined, {
       enabled: !!session?.user,
+    });
+  // Uden organisation: vis, om brugeren venter på en plads i et team.
+  const orgless = userProfile?.hasOrganization === false;
+  const { data: openInvitations, isLoading: invitationsLoading } =
+    trpc.organization.getOpenInvitations.useQuery(undefined, {
+      enabled: orgless,
     });
   const plan = resolveSignupPlanTier({
     plan: searchParams.get("plan"),
@@ -1089,6 +1102,26 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
     pathname?.startsWith("/dashboard/settings/subscription") ||
     pathname?.startsWith("/dashboard/settings/data") ||
     isOnboardingPath;
+
+  // En invitation, der venter, eller en ny konto uden arbejdsområde. Tidligere
+  // medlemmer uden en invitation ser det samme som før.
+  if (orgless && (showOnboardingModal || !isExemptPath)) {
+    if (invitationsLoading) {
+      return (
+        <LoadingScreen fullScreen message={t("loading")} showTip={false} />
+      );
+    }
+    if (!openInvitations || openInvitations.length || showOnboardingModal) {
+      return (
+        <WaitingForTeam
+          invitations={openInvitations}
+          confirmEmail={userProfile?.mustConfirmEmail}
+          onSignOut={() => void handleSignOut()}
+          onChanged={() => window.location.reload()}
+        />
+      );
+    }
+  }
 
   const onboarding = showOnboardingModal && !isOnboardingPath && (
     <TimerFirstOnboarding />

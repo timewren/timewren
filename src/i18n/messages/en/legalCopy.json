@@ -2,12 +2,13 @@
   "cookies": {
     "metaDescription": "Which cookies TimeTrack uses: necessary cookies for login and your choices, and marketing cookies from Google Ads only with your consent. Statistics run without cookies.",
     "metaDescriptionNoAds": "Which cookies TimeTrack uses: only necessary cookies for login and your choices. Statistics run without cookies.",
-    "updated": "Last updated: 24 December 2026",
+    "updated": "Last updated: 25 December 2026",
     "summary": "We use necessary cookies for login and your choices. Marketing cookies from Google Ads are only set if you accept them. Our statistics (Umami) use no cookies.",
     "summaryNoAds": "We only use necessary cookies for login and your choices. Our statistics (Umami) use no cookies.",
     "intro": "{brand} uses few cookies. The necessary ones make the platform work and cannot be turned off. The rest need your consent.",
     "necessary": {
       "session": "Keeps you logged in. All cookies from the login system have this name, in production with \"__Secure-\" in front.",
+      "signup": "Remembers that you created your account in this browser, so you can keep your login when you confirm your email here.",
       "consent": "Remembers your cookie choice. The choice is also kept in the browser's local storage.",
       "statistics": "Remembers whether you turned statistics on or off. Only set once you have chosen.",
       "locale": "Remembers the language you chose.",
@@ -15,6 +16,7 @@
       "draft": "Remembers the time you worked out in a calculator when you continue to an account, so it is ready for your first entry.",
       "integration": "Protects the connection while you connect an integration, such as Google Calendar or Dinero.",
       "oneDay": "1 day",
+      "threeDays": "3 days",
       "sevenDays": "7 days",
       "oneYear": "1 year",
       "thirtyDays": "30 days",

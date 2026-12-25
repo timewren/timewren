@@ -14,6 +14,7 @@ begrundelse øverst i hver fil — genoplives spec for spec efter behov.
 | `dashboard-shell.spec.ts` | Log ud, brugerskift, udløbet session, manglende forbindelse, organisationsskift, udløbet prøve og forfalden betaling. Køres med og uden `DASHBOARD_SERVER_SHELL=1` |
 | `public-pages.spec.ts` | `/`, `/pricing`, `/privat`, `/selvstaendig`, `/teams-og-bureauer`, `/virksomheder` loader uden konsolfejl; `/offline` hydrerer uden mismatch |
 | `calendar-navigation.spec.ts` | Kalenderens pile flytter ét trin pr. klik i uge- og dagsvisning, begge pile som første klik efter sideindlæsning og første klik på den modsatte pil; vedhæfter skærmbilleder (#1403) |
+| `accept-invitation.spec.ts` | Invitationssiden som nyt medlem, som eksisterende medlem, med et ældre link og med et ugyldigt link: ét kald pr. link. Tilmelding fra linket, bekræftet i samme browser, også når teamet er fuldt: prøv igen, næste login og eget arbejdsområde (kræver serverens `BETTER_AUTH_SECRET`) |
 | `mobile-nav.spec.ts`   | Bundmenuen ved 360 px: seks punkter med Klippekort, trykflader på mindst 44 px og tekst inden for sit felt; vedhæfter skærmbilleder i lys og mørk |
 
 `helpers.ts` eksporterer en `test`-fixture, der blokerer alle eksterne requests

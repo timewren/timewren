@@ -15,6 +15,7 @@ import {
 } from "@/lib/ai/client";
 import { DEFAULT_MODELS, normalizeUserProvider } from "@/lib/ai/provider";
 import { resolvePrimaryOrgId } from "@/lib/auth/active-org";
+import { isEmailVerificationRequired } from "@/lib/auth/email-verification";
 import { getCompanySettings } from "@/lib/company-settings";
 import {
   clients,
@@ -132,7 +133,12 @@ export const userRouter = router({
       user,
     });
 
-    return { ...safeUser, ...companySettings };
+    return {
+      ...safeUser,
+      ...companySettings,
+      hasOrganization: ctx.orgId !== null,
+      mustConfirmEmail: !user.emailVerified && isEmailVerificationRequired(),
+    };
   }),
 
   // Get user theme preference

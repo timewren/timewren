@@ -20,6 +20,13 @@
     "ignore": "Si no lo pediste, puedes ignorar este correo. Tu contraseña no ha cambiado y tu cuenta sigue segura.",
     "subject": "Restablece tu contraseña de TimeTrack"
   },
+  "invitedPassword": {
+    "preview": "Elige tu contraseña de {brand}",
+    "heading": "Elige tu contraseña",
+    "footerNote": "Recibes este correo porque se ha confirmado la dirección de correo de una cuenta nueva.",
+    "body": "Tu dirección de correo está confirmada. La confirmación se hizo en un navegador distinto de aquel en el que se creó la cuenta, por lo que se ha eliminado el acceso creado allí y debes elegir una contraseña. Si añadiste otras formas de acceso, aplicaciones o claves API, tendrás que configurarlas de nuevo. El enlace funciona durante 24 horas. Después puedes usar «He olvidado mi contraseña» en la página de acceso.",
+    "subject": "Elige tu contraseña de TimeTrack"
+  },
   "verification": {
     "preview": "Confirma tu correo para activar tu cuenta",
     "kicker": "Cuenta",

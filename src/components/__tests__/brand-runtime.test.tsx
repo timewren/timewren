@@ -85,7 +85,10 @@ vi.mock("@/content/testimonials", async () => {
     approvedTestimonials: () => FIXTURE_TESTIMONIALS,
   };
 });
-vi.mock("@/providers/trpc-provider", () => ({ trpc: trpcProxy() }));
+vi.mock("@/providers/trpc-provider", () => ({
+  trpc: trpcProxy(),
+  TRPCProvider: ({ children }: { children: unknown }) => children,
+}));
 // Ingen GitHub-kald: desktop-kortet viser sin "på vej"-tilstand.
 vi.mock("@/components/desktop/useLatestDesktopRelease", () => ({
   useLatestDesktopRelease: () => ({

@@ -12,6 +12,8 @@ interface PasswordResetEmailParams {
   to: string;
   name: string;
   resetUrl: string;
+  /** Inviteret bruger, der skal vælge en ny kode (auth/invited-signup.ts). */
+  invited?: boolean;
   userId?: string;
   /** users.brand, hvis kendt (null = standard). Udeladt = slås op. */
   brand?: string | null;
@@ -21,6 +23,7 @@ export async function sendPasswordResetEmail({
   to,
   name,
   resetUrl,
+  invited,
   userId,
   brand,
 }: PasswordResetEmailParams) {
@@ -45,12 +48,15 @@ export async function sendPasswordResetEmail({
     createElement(PasswordResetEmail, {
       userName: name,
       resetUrl,
+      invited,
       locale,
       mailBrand: mb,
     }),
   );
 
-  const subject = t("passwordReset.subject");
+  const subject = t(
+    invited ? "invitedPassword.subject" : "passwordReset.subject",
+  );
 
   // Send email via Resend
   return withEmailLogging(

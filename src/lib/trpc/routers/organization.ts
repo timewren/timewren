@@ -1,18 +1,24 @@
 import { TRPCError } from "@trpc/server";
-import { and, desc, eq, inArray, isNull, or, sql } from "drizzle-orm";
+import { and, desc, eq, exists, inArray, isNull, or, sql } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 import { z } from "zod";
 import { tr } from "@/i18n/server-text";
+import { isEmailVerificationRequired } from "@/lib/auth/email-verification";
+import { isHostAuthEnabled } from "@/lib/auth/host-auth";
+import { countOtherSeats } from "@/lib/auth/seat-claim";
 import { canAutoExpandTier } from "@/lib/billing/auto-seats-rules";
 import { capacityLimitsApply } from "@/lib/billing/capacity-gate";
 import { isFreeSubscription, planLimits } from "@/lib/billing/plan-limits";
 import { countSeatUsage } from "@/lib/billing/seat-usage";
 import { maxSeatsForTier, seatPriceForTier } from "@/lib/config";
 import {
+  invitations,
   members,
   organizationModules,
   organizations,
   orgPeriodLocks,
   subscriptions,
+  users,
 } from "@/lib/db/schema";
 import { ensureDefaultAbsenceTypes } from "@/lib/enterprise/absence-defaults";
 import { isOrgFounding } from "@/lib/founding";
@@ -23,6 +29,7 @@ import { shouldMakeModuleAvailable } from "@/lib/modules/toggle";
 import { INDUSTRIES } from "@/lib/org/industry";
 import { DEFAULT_ORG_REGION, orgRegionFromMetadata } from "@/lib/org/region";
 import { logOrgAudit } from "@/lib/org-audit";
+import { resolveOrgSeatPolicy } from "@/lib/org-seats";
 import { deleteOrganizationCompletely } from "@/lib/organization-deletion";
 import type { OrgRole } from "@/lib/permissions/org-role";
 import { resolveEffectiveOrgRole } from "@/lib/permissions/role-access";
@@ -419,6 +426,114 @@ export const organizationRouter = router({
       canManage: role === "owner" || role === "admin",
       isSolo: false,
     };
+  }),
+
+  /**
+   * Organisationen bag en invitation, brugeren allerede har accepteret (fx da
+   * mailadressen blev bekræftet). Det gælder også en annulleret invitation til
+   * brugerens bekræftede adresse, når en anden fra samme organisation er brugt.
+   * Null, når invitationen ikke er brugerens.
+   */
+  getAcceptedInvitation: protectedProcedure
+    .input(z.object({ invitationId: z.string().min(1).max(100) }))
+    .query(async ({ ctx, input }) => {
+      const used = alias(invitations, "used_invitation");
+      const [row] = await ctx.db
+        .select({ organizationId: organizations.id, name: organizations.name })
+        .from(invitations)
+        .innerJoin(
+          users,
+          and(
+            eq(users.id, ctx.session.user.id),
+            sql`lower(${users.email}) = lower(${invitations.email})`,
+          ),
+        )
+        .innerJoin(
+          members,
+          and(
+            eq(members.organizationId, invitations.organizationId),
+            eq(members.userId, users.id),
+          ),
+        )
+        .innerJoin(
+          organizations,
+          eq(organizations.id, invitations.organizationId),
+        )
+        .where(
+          and(
+            eq(invitations.id, input.invitationId),
+            or(
+              eq(invitations.status, "accepted"),
+              and(
+                eq(invitations.status, "canceled"),
+                eq(users.emailVerified, true),
+                exists(
+                  ctx.db
+                    .select({ id: used.id })
+                    .from(used)
+                    .where(
+                      and(
+                        eq(used.organizationId, invitations.organizationId),
+                        eq(used.status, "accepted"),
+                        sql`lower(${used.email}) = lower(${invitations.email})`,
+                      ),
+                    ),
+                ),
+              ),
+            ),
+          ),
+        )
+        .limit(1);
+      return row ?? null;
+    }),
+
+  /**
+   * Åbne invitationer til brugerens egen bekræftede adresse, til siden for en
+   * bruger uden organisation. Den nyeste fra hver organisation gælder (som i
+   * auth/invited-signup.ts). Uden mailbekræftelse er adressen ikke bevist, og
+   * så vises intet.
+   */
+  getOpenInvitations: protectedProcedure.query(async ({ ctx }) => {
+    if (!isEmailVerificationRequired()) return [];
+    const newest = await ctx.db
+      .selectDistinctOn([invitations.organizationId], {
+        invitationId: invitations.id,
+        organizationId: organizations.id,
+        organizationName: organizations.name,
+        organizationBrand: organizations.brand,
+        userBrand: users.brand,
+        status: invitations.status,
+        expiresAt: invitations.expiresAt,
+      })
+      .from(invitations)
+      .innerJoin(
+        users,
+        and(
+          eq(users.id, ctx.session.user.id),
+          eq(users.emailVerified, true),
+          sql`lower(${users.email}) = lower(${invitations.email})`,
+        ),
+      )
+      .innerJoin(
+        organizations,
+        eq(organizations.id, invitations.organizationId),
+      )
+      .orderBy(invitations.organizationId, desc(invitations.createdAt));
+    const open = newest.filter(
+      (row) =>
+        row.status === "pending" &&
+        row.expiresAt > new Date() &&
+        (!isHostAuthEnabled() || row.organizationBrand === row.userBrand),
+    );
+    return Promise.all(
+      open.map(async ({ invitationId, organizationId, organizationName }) => ({
+        invitationId,
+        organizationName,
+        hasSeat:
+          (await countOtherSeats(ctx.db, organizationId, ctx.session.user.id)) <
+          (await resolveOrgSeatPolicy(organizationId)).maxSeats,
+      })),
+    );
   }),
 
   getMembers: protectedProcedure.query(async ({ ctx }) => {

@@ -10,16 +10,29 @@ Groups: `Breaking` (needs a `Migration` group in the same release), `Added`, `Ch
 
 ## [Unreleased]
 
+### Changed
+
+- Enterprise → Settings → Login & domains: requiring Microsoft sign-in for your verified domains now needs a saved Entra tenant ID, and the page says where to find it. The tenant ID can be changed but not removed while the requirement is on. Organisations that already have the requirement without a tenant ID keep their sign-in as it is and see a message about filling it in.
+- An invited user who signs up with a password becomes a member when the email address is confirmed. Confirmed in the browser used to sign up, the login stays as it is. Confirmed in another browser, the user chooses a new password from an email and sets up other login methods, apps and API keys again; a password already reset from an email is kept, and so is a Microsoft login that the organisation of a verified domain accepts. The same applies when the invitation is sent after the signup, in which case the invitation stays open, and to addresses on an organisation's verified domain. Signing in with Google or another provider that has confirmed the address joins right away. With a provider that has not confirmed it, the user joins from the link in the invitation. If the address is then confirmed in a browser that is neither the one used to sign up nor signed in to the account, the user chooses a password from an email as above. If the provider confirms it at a later login, that login is kept, and the others, apps and API keys are set up again.
+- Self-hosted without email confirmation (`REQUIRE_EMAIL_VERIFICATION=false`): a new user who signs up from the link in an invitation joins the organisation right away. A user who signs up without the link gets their own workspace and can use the link afterwards. The auth endpoint `/organization/list-user-invitations`, which none of the apps use, answers 403 in this setup.
+- The cookie pages list the cookie that remembers for 3 days which browser an account was created in.
+
 ### Fixed
 
 - Web: if the connection drops just after a timer is saved, the stop is sent again when the connection is back, also after the page is reloaded. Other devices then show the timer as stopped.
+- Cloud: A member of a team with a plan lands in that team at the next sign-in when their own organization has no active subscription. Before, they were asked to choose a plan. If their own organization has access, including on the Free plan, they still land there.
+- The email "Unbilled hours are waiting", and the same reminder in Discord and Slack: the rows now add up to the total. Clients beyond the five largest are shown together in one row, and hours without value have their own row with a note that an hourly rate may be missing. Discord and Slack show hours with decimals, as in the email.
+- The invitation page says that you are a member when the invitation already has been accepted for you, for example when you signed up from its link, or when a newer invitation from the same organisation was used. Before, it said that the invitation was not found.
+- An invited user who confirms their email while the organisation has no free seat joins at a later login, when there is a seat, also after signing up from the invitation link with a provider that has not confirmed the address. Until then, the invitation page and the app say that the team has no free seat and that the invitation is still open, and the user can try again, sign out or create a workspace of their own. Before, the invitation page said that the invitation might have expired, and the app did not open (#1630).
+- An invited user who confirms their email joins on the newest invitation from the organisation, with the role in it, also when it was sent again after the signup. Older open invitations from the organisation to the same address are cancelled.
+- An invited user who confirms their email after the invitation has expired gets their own workspace right away and can be invited again, when the organisation pays for its seats or has no free one. In other organisations with a free seat, the user joins. Before, they could wait for a seat without a workspace.
+- A short database error during sign-up is tried again. If it persists, the sign-up fails as a whole, so the same address can be used in a new attempt.
 
 ## [0.43.2] - 2026-12-25
 
 ### Changed
 
 - `GET /api/desktop/settings` no longer returns the keys for Billy, Dinero, e-conomic and TimeOps, only whether they are set. The desktop app does not read them from there.
-- Enterprise → Settings → Login & domains: requiring Microsoft sign-in for your verified domains now needs a saved Entra tenant ID, and the page says where to find it. The tenant ID can be changed but not removed while the requirement is on. Organisations that already have the requirement without a tenant ID keep their sign-in as it is and see a message about filling it in.
 
 ### Fixed
 
@@ -27,9 +40,6 @@ Groups: `Breaking` (needs a `Migration` group in the same release), `Added`, `Ch
 - Dinero: a credit note for an invoice whose draft was deleted in Dinero says so and what you can do, and can be exported without a link. Before, it asked you to book the deleted draft.
 - Dinero: the message about a deleted draft calls a credit note a credit note, and errors for something Dinero cannot find are shown in your language. Before, they were "Not found" and "Invalid InvoiceGuid, no results found.".
 - Billy, Dinero and e-conomic: "Sync now" stops asking a service that has received too many requests, and says once that the rest are taken later. Before, it kept asking about every invoice, which could take a minute, and wrote the same error for each.
-- Cloud: A member of a team with a plan lands in that team at the next sign-in when their own organization has no active subscription. Before, they were asked to choose a plan. If their own organization has access, including on the Free plan, they still land there.
-
-- The email "Unbilled hours are waiting", and the same reminder in Discord and Slack: the rows now add up to the total. Clients beyond the five largest are shown together in one row, and hours without value have their own row with a note that an hourly rate may be missing. Discord and Slack show hours with decimals, as in the email.
 
 ### Security
 

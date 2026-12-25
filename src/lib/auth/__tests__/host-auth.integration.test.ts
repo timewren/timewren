@@ -182,8 +182,13 @@ describe.skipIf(!TEST_DATABASE_URL)("auth pr. host (integration)", () => {
     ).then(finishResponse);
   }
 
-  const signUp = (host: string, email: string) =>
-    call(host, "/sign-up/email", { email, password, name: "Test" });
+  const signUp = (host: string, email: string, callbackURL?: string) =>
+    call(host, "/sign-up/email", {
+      email,
+      password,
+      name: "Test",
+      callbackURL,
+    });
   const signIn = (host: string, email: string) =>
     call(host, "/sign-in/email", { email, password });
 
@@ -748,14 +753,16 @@ describe.skipIf(!TEST_DATABASE_URL)("auth pr. host (integration)", () => {
     expect(await inviteStatus(inv)).toBe("pending");
   });
 
-  it("invitation på eget brand accepteres ved signup som før", async () => {
+  it("invitation på eget brand accepteres ved signup fra linket", async () => {
     // Ingen pladsgrænse (billing slået fra): her testes kun brandet.
     vi.stubEnv("ALUNTA_API_KEY", "");
     for (const host of ["timetrack.dk", "timewren.com"]) {
       const o = await ownerOrg(host, `inv-same-owner-${host}`);
       const email = newEmail(`inv-same-${host}`);
       const inv = await invite(o, email);
-      expect((await signUp(host, email)).status).toBe(200);
+      // Uden mailbekræftelse kræves invitationens link.
+      const link = `/auth/accept-invitation?token=${inv}`;
+      expect((await signUp(host, email, link)).status).toBe(200);
       expect((await membersOf(email)).map((m) => m.org)).toEqual([o.org]);
       expect(await inviteStatus(inv)).toBe("accepted");
     }

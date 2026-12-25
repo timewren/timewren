@@ -80,6 +80,7 @@ export default function CookiesPage() {
                   <tbody className="divide-y divide-slate-200">
                     {[
                       ["better-auth", "session", "sevenDays"],
+                      ["better-auth.signup_browser", "signup", "threeDays"],
                       ["tt_consent", "consent", "oneYear"],
                       ["tt_statistics", "statistics", "oneYear"],
                       ["locale", "locale", "oneYear"],
@@ -341,7 +342,7 @@ function CookieRow({
 }) {
   return (
     <tr>
-      <td className="px-2 py-3 text-sm font-mono sm:px-4 text-slate-900">
+      <td className="min-w-32 px-2 py-3 font-mono text-slate-900 text-sm wrap-anywhere sm:px-4">
         {name}
       </td>
       <td className="px-2 py-3 text-sm text-slate-600 sm:px-4">{purpose}</td>

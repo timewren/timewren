@@ -54,7 +54,8 @@
     "heading": "Din adgangskode er ændret",
     "body": "Adgangskoden til din {brand}-konto er lige blevet ændret. Var det dig, behøver du ikke gøre noget.",
     "calloutBody": "Nulstil adgangskoden via »Glemt adgangskode« på loginsiden, og skriv til [mail]{email}[/mail] med det samme.",
-    "subject": "Din adgangskode til TimeTrack er ændret"
+    "subject": "Din adgangskode til TimeTrack er ændret",
+    "apiKeys": "Dine API-nøgler virker stadig, for de følger ikke adgangskoden. Tilbagekald dem, du ikke kender, under [link]Indstillinger → API[/link]."
   },
   "newLogin": {
     "preview": "Nyt login på {brand} fra {device}",

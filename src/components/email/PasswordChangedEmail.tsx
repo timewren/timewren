@@ -17,6 +17,8 @@ import { calloutLink, describeDevice } from "./NewLoginEmail";
 interface PasswordChangedEmailProps {
   userName: string;
   changedAt: Date;
+  /** Vis, at kontoens API-nøgler stadig virker. */
+  hasApiKeys?: boolean;
   ipAddress?: string;
   userAgent?: string;
   dashboardUrl?: string;
@@ -29,6 +31,7 @@ export function PasswordChangedEmail({
   mailBrand,
   userName,
   changedAt,
+  hasApiKeys,
   ipAddress,
   userAgent,
   dashboardUrl = mailBrand?.dashboardUrl ?? MAIL_DASHBOARD_URL,
@@ -71,6 +74,17 @@ export function PasswordChangedEmail({
           },
         ]}
       />
+      {hasApiKeys && (
+        <Text style={emailText}>
+          {mailMarkup(t("passwordChanged.apiKeys"), {
+            link: (text) => (
+              <Link href={`${dashboardUrl}/settings/api`} style={calloutLink}>
+                {text}
+              </Link>
+            ),
+          })}
+        </Text>
+      )}
       <EmailCallout tone="danger" title={t("security.notYou")}>
         {mailMarkup(
           t("passwordChanged.calloutBody", { email: brand.supportEmail }),

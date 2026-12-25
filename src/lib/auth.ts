@@ -45,6 +45,7 @@ import {
 import { mcpOAuthPlugins } from "./auth/mcp-oauth";
 import { mcpOAuthDeps } from "./auth/mcp-oauth-access";
 import { microsoftEntra } from "./auth/microsoft-entra";
+import { hasActiveApiKeys, revokeAppAccess } from "./auth/revoke-app-access";
 import { revokeOrgApiKeys } from "./auth/revoke-org-api-keys";
 import { checkSignupLimit, signupGuard } from "./auth/signup-guard";
 import { signupLocaleFromRequest } from "./auth/signup-locale";
@@ -537,6 +538,12 @@ const authOptions = defineOptions((b: BrandAuthParams) => ({
     resetPasswordTokenExpiresIn: 60 * 60, // 1 hour
     // En ny adgangskode afslutter alle åbne sessioner.
     revokeSessionsOnPasswordReset: true,
+    // Og logger apps ud, som har deres egne tokens. En fejl kastes videre, så
+    // brugeren ikke tror, at alle apps er logget ud. Adgangskoden er da skiftet,
+    // og et nyt forsøg kræver et nyt link.
+    onPasswordReset: async ({ user }) => {
+      await revokeAppAccess(db, user.id);
+    },
   },
 
   emailVerification: {
@@ -1297,6 +1304,20 @@ const authOptions = defineOptions((b: BrandAuthParams) => ({
         }
         return;
       }
+      // "Luk andre sessioner" ved et kodeskift gælder også apps. Svaret har
+      // kun en bruger, når skiftet lykkedes.
+      if (ctx.path === "/change-password") {
+        const changed = ctx.context.returned as
+          | { user?: { id?: unknown } }
+          | undefined;
+        const { revokeOtherSessions } = (ctx.body ?? {}) as {
+          revokeOtherSessions?: unknown;
+        };
+        if (revokeOtherSessions && typeof changed?.user?.id === "string") {
+          await revokeAppAccess(db, changed.user.id);
+        }
+        return;
+      }
       if (!microsoftLoginConfigured(b.key)) return;
       if (!callbackBypassesSso(ctx.path, ctx.params, ctx.body)) return;
       const newSession = ctx.context.newSession;
@@ -1667,6 +1688,7 @@ const authOptions = defineOptions((b: BrandAuthParams) => ({
               to: user.email,
               userName: user.name,
               changedAt: new Date(),
+              hasApiKeys: await hasActiveApiKeys(db, user.id),
               userId: user.id,
               brand: user.brand,
             });

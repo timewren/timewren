@@ -35,7 +35,7 @@
   "theNewPasswordsDoNot": "De nye adgangskoder matcher ikke",
   "thePasswordMustBeAt": "Adgangskoden skal være mindst 8 tegn",
   "couldNotChangeThePassword": "Kunne ikke ændre adgangskode",
-  "passwordChangedOtherSessionsHave": "Adgangskode ændret. Andre sessioner er logget ud.",
+  "passwordChangedOtherSessionsHave": "Adgangskode ændret. Andre sessioner, desktop-appen, browserudvidelsen og forbundne AI-apps er logget ud.",
   "couldNotChangeThePassword2": "Kunne ikke ændre adgangskode. Prøv igen.",
   "securitySignIn": "Sikkerhed & login",
   "manageYourSignInMethods": "Administrer dine login-metoder og sikkerhedsindstillinger",
@@ -125,5 +125,6 @@
   "saveNewPassword": "Gem ny adgangskode",
   "scoreLevel": "{label} sikkerhedsniveau",
   "activeSessionCount": "{count, plural, one {# aktiv session} other {# aktive sessioner}}",
-  "passkeyCount": "{count, plural, one {# passkey} other {# passkeys}}"
+  "passkeyCount": "{count, plural, one {# passkey} other {# passkeys}}",
+  "passwordChangeSignsOutApps": "Du bliver også logget ud af andre sessioner, desktop-appen, browserudvidelsen og forbundne AI-apps. API-nøgler virker stadig og tilbagekaldes under Indstillinger → API."
 }

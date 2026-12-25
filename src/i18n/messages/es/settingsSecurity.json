@@ -35,7 +35,7 @@
   "theNewPasswordsDoNot": "Las contraseñas nuevas no coinciden",
   "thePasswordMustBeAt": "La contraseña debe tener al menos 8 caracteres",
   "couldNotChangeThePassword": "No se pudo cambiar la contraseña",
-  "passwordChangedOtherSessionsHave": "Contraseña cambiada. Se han cerrado las demás sesiones.",
+  "passwordChangedOtherSessionsHave": "Contraseña cambiada. Se han cerrado las demás sesiones, la aplicación de escritorio, la extensión del navegador y las aplicaciones de IA conectadas.",
   "couldNotChangeThePassword2": "No se pudo cambiar la contraseña. Inténtalo de nuevo.",
   "securitySignIn": "Seguridad e inicio de sesión",
   "manageYourSignInMethods": "Gestiona tus métodos de inicio de sesión y ajustes de seguridad",
@@ -125,5 +125,6 @@
   "saveNewPassword": "Guardar contraseña nueva",
   "scoreLevel": "Nivel de seguridad: {label}",
   "activeSessionCount": "{count, plural, one {# sesión activa} other {# sesiones activas}}",
-  "passkeyCount": "{count, plural, one {# passkey} other {# passkeys}}"
+  "passkeyCount": "{count, plural, one {# passkey} other {# passkeys}}",
+  "passwordChangeSignsOutApps": "También se cerrará tu sesión en los demás dispositivos, la aplicación de escritorio, la extensión del navegador y las aplicaciones de IA conectadas. Las claves de API siguen funcionando y se revocan en Ajustes → API."
 }

@@ -51,7 +51,8 @@
     "heading": "Tu contraseña ha cambiado",
     "body": "La contraseña de tu cuenta de {brand} acaba de cambiar. Si fuiste tú, no tienes que hacer nada.",
     "calloutBody": "Restablece la contraseña con «He olvidado mi contraseña» en la página de acceso y escribe de inmediato a [mail]{email}[/mail].",
-    "subject": "Tu contraseña de TimeTrack ha cambiado"
+    "subject": "Tu contraseña de TimeTrack ha cambiado",
+    "apiKeys": "Tus claves de API siguen funcionando, porque no dependen de la contraseña. Revoca las que no reconozcas en [link]Ajustes → API[/link]."
   },
   "newLogin": {
     "preview": "Nuevo inicio de sesión en {brand} desde {device}",

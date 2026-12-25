@@ -123,16 +123,6 @@ export const extDeviceAuthRouter = router({
         throw invalidCode();
       }
 
-      // Engangs: kun ét kald kan tage koden, også ved samtidige forsøg.
-      const [claimed] = await ctx.db
-        .update(deviceAuthCodes)
-        .set({ usedAt: now })
-        .where(
-          and(eq(deviceAuthCodes.id, row.id), isNull(deviceAuthCodes.usedAt)),
-        )
-        .returning({ id: deviceAuthCodes.id });
-      if (!claimed) throw invalidCode();
-
       const user = await loadUser(ctx.db, row.userId);
       // Medlemskabet kan være væk siden godkendelsen: så primær-orgen.
       const organizationId = await resolveDeviceOrg(
@@ -144,6 +134,18 @@ export const extDeviceAuthRouter = router({
       const tokens = issueTokens(now);
 
       await ctx.db.transaction(async (tx) => {
+        // Engangs: kun ét kald kan tage koden, også ved samtidige forsøg.
+        // I samme transaktion som det nye token, så revokeAppAccess enten
+        // tager koden først eller venter og ser tokenet.
+        const [claimed] = await tx
+          .update(deviceAuthCodes)
+          .set({ usedAt: now })
+          .where(
+            and(eq(deviceAuthCodes.id, row.id), isNull(deviceAuthCodes.usedAt)),
+          )
+          .returning({ id: deviceAuthCodes.id });
+        if (!claimed) throw invalidCode();
+
         await tx
           .update(extensionTokens)
           .set({ isRevoked: true, revokedAt: now })

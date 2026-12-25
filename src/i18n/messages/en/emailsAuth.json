@@ -54,7 +54,8 @@
     "heading": "Your password has been changed",
     "body": "The password for your {brand} account has just been changed. If it was you, you do not need to do anything.",
     "calloutBody": "Reset your password using \"Forgot password\" on the login page, and write to [mail]{email}[/mail] right away.",
-    "subject": "Your TimeTrack password has been changed"
+    "subject": "Your TimeTrack password has been changed",
+    "apiKeys": "Your API keys still work, because they do not follow the password. Revoke the ones you do not recognise under [link]Settings → API[/link]."
   },
   "newLogin": {
     "preview": "New login to {brand} from {device}",

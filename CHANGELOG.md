@@ -10,12 +10,20 @@ Groups: `Breaking` (needs a `Migration` group in the same release), `Added`, `Ch
 
 ## [Unreleased]
 
+### Changed
+
+- `GET /api/desktop/settings` no longer returns the keys for Billy, Dinero, e-conomic and TimeOps, only whether they are set. The desktop app does not read them from there.
+
 ### Fixed
 
 - Dinero: a draft invoice whose draft was deleted in Dinero can be exported again. The automatic sync, "Sync now" and a new export see that it is deleted and remove the link, when the same company is connected. Before, the link stayed, and a new export said that the draft was waiting in Dinero. An invoice that is no longer a draft in TimeTrack keeps its link, and the message now says that the draft is deleted. An invoice link is no longer removed because Dinero answers "not found".
 - Dinero: a credit note for an invoice whose draft was deleted in Dinero says so and what you can do, and can be exported without a link. Before, it asked you to book the deleted draft.
 - Dinero: the message about a deleted draft calls a credit note a credit note, and errors for something Dinero cannot find are shown in your language. Before, they were "Not found" and "Invalid InvoiceGuid, no results found.".
 - Billy, Dinero and e-conomic: "Sync now" stops asking a service that has received too many requests, and says once that the rest are taken later. Before, it kept asking about every invoice, which could take a minute, and wrote the same error for each.
+
+### Security
+
+- Resetting the password, or changing it under Settings → Security, now also signs you out of the desktop app, the browser extension and connected AI apps, which must be connected again. API keys still work, and the email about the new password says so when the account has any.
 
 ## [0.43.1] - 2026-12-24
 

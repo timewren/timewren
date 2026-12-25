@@ -51,7 +51,8 @@
     "heading": "Dein Passwort wurde geändert",
     "body": "Das Passwort für dein {brand}-Konto wurde soeben geändert. Warst du das, musst du nichts weiter tun.",
     "calloutBody": "Setze dein Passwort über »Passwort vergessen« auf der Anmeldeseite zurück und schreibe sofort an [mail]{email}[/mail].",
-    "subject": "Dein Passwort für TimeTrack wurde geändert"
+    "subject": "Dein Passwort für TimeTrack wurde geändert",
+    "apiKeys": "Deine API-Schlüssel funktionieren weiterhin, da sie nicht an das Passwort gebunden sind. Widerrufe unbekannte Schlüssel unter [link]Einstellungen → API[/link]."
   },
   "newLogin": {
     "preview": "Neue Anmeldung bei {brand} von {device}",

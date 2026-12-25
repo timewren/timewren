@@ -35,7 +35,7 @@
   "theNewPasswordsDoNot": "The new passwords do not match",
   "thePasswordMustBeAt": "The password must be at least 8 characters",
   "couldNotChangeThePassword": "Could not change the password",
-  "passwordChangedOtherSessionsHave": "Password changed. Other sessions have been signed out.",
+  "passwordChangedOtherSessionsHave": "Password changed. Other sessions, the desktop app, the browser extension and connected AI apps have been signed out.",
   "couldNotChangeThePassword2": "Could not change the password. Try again.",
   "securitySignIn": "Security & sign-in",
   "manageYourSignInMethods": "Manage your sign-in methods and security settings",
@@ -125,5 +125,6 @@
   "saveNewPassword": "Save new password",
   "scoreLevel": "{label} security level",
   "activeSessionCount": "{count, plural, one {# active session} other {# active sessions}}",
-  "passkeyCount": "{count, plural, one {# passkey} other {# passkeys}}"
+  "passkeyCount": "{count, plural, one {# passkey} other {# passkeys}}",
+  "passwordChangeSignsOutApps": "This also signs you out of other sessions, the desktop app, the browser extension and connected AI apps. API keys still work and are revoked under Settings → API."
 }

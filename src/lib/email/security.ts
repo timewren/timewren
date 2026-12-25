@@ -16,6 +16,8 @@ interface PasswordChangedEmailParams {
   to: string;
   userName: string;
   changedAt: Date;
+  /** Kontoen har API-nøgler, som stadig virker efter skiftet. */
+  hasApiKeys?: boolean;
   ipAddress?: string;
   userAgent?: string;
   userId?: string;
@@ -27,6 +29,7 @@ export async function sendPasswordChangedEmail({
   to,
   userName,
   changedAt,
+  hasApiKeys,
   ipAddress,
   userAgent,
   userId,
@@ -53,6 +56,7 @@ export async function sendPasswordChangedEmail({
       locale,
       userName,
       changedAt,
+      hasApiKeys,
       ipAddress,
       userAgent,
       dashboardUrl,

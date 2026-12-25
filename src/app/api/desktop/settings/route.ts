@@ -11,31 +11,11 @@ import {
   getClientIp,
   rateLimitResponse,
 } from "@/lib/desktop-rate-limit";
-import {
-  decryptSecretOrNull,
-  encryptSecretOrNull,
-  SECRET_PREFIX,
-} from "@/lib/utils/encryption";
+import { encryptSecretOrNull, SECRET_PREFIX } from "@/lib/utils/encryption";
 
-// Ruten læser brugertokens og svarer med API-nøgler. Aldrig statisk/prerenderet,
-// og aldrig i et cache-lag på vejen.
+// Ruten svarer pr. bruger. Aldrig statisk/prerenderet, og aldrig i et
+// cache-lag på vejen.
 export const dynamic = "force-dynamic";
-
-/**
- * Nøglen i klartekst til enheden. Skrivevejene krypterer (enc:v1, #690);
- * `decryptSecret` tåler også ældre krypterede rækker og klartekst fra før
- * backfill. Kan en krypteret værdi ikke dekrypteres (fx skiftet
- * ENCRYPTION_KEY), svares der `null` — ciphertext sendes aldrig ud som nøgle,
- * og én ulæselig nøgle må ikke gøre resten af indstillingerne ulæselige.
- */
-function reveal(value: string | null): string | null {
-  try {
-    const plain = decryptSecretOrNull(value);
-    return plain === "" ? null : plain;
-  } catch {
-    return null;
-  }
-}
 
 /**
  * Device-tokenets bruger, eller `null` når tokenet mangler, er udløbet, ikke
@@ -64,14 +44,13 @@ async function unauthorized() {
  * Header: Authorization: Bearer <device-token>
  * Query: organizationId (valgfri) — skal være den organisation enheden arbejder i
  *
- * Svarer med den *tokens egen bruger*s integrationsindstillinger: Billy-,
- * Dinero- og e-conomic-nøgler, de mappings og standard-konti appen skal bruge
- * til at oprette fakturalinjer, samt linjetemplates.
+ * Svarer med den *tokens egen bruger*s integrationsindstillinger: de mappings
+ * og standard-konti appen skal bruge til at oprette fakturalinjer, samt
+ * linjetemplates. Indstillingerne ligger pr. bruger, ikke pr. organisation.
  *
- * Nøglerne ligger pr. bruger, ikke pr. organisation, så svaret er udelukkende
- * den kalderes egne — en organisation har ingen fælles nøglelager at læse fra,
- * og en kollega skal aldrig kunne hente en andens integrationsnøgle gennem
- * sin egen enhed.
+ * Integrationsnøglerne sendes aldrig ud, kun om de er sat (`hasApiKey` m.fl.).
+ * Felterne er udeladt og ikke `null`: PUT rydder et felt, der er `null`, så et
+ * svar sendt uændret tilbage ville slette nøglen.
  */
 export async function GET(request: Request) {
   const ip = getClientIp(request);
@@ -148,7 +127,7 @@ export async function GET(request: Request) {
       role: membership?.role ?? null,
       settings: {
         billy: {
-          apiKey: reveal(settings.billyApiKey),
+          hasApiKey: !!settings.billyApiKey,
           organizationId: settings.billyOrganizationId,
           defaultAccountId: settings.billyDefaultAccountId,
           defaultProductId: settings.billyDefaultProductId,
@@ -157,7 +136,7 @@ export async function GET(request: Request) {
           lineTemplate: settings.billyLineTemplate,
         },
         dinero: {
-          apiKey: reveal(settings.dineroApiKey),
+          hasApiKey: !!settings.dineroApiKey,
           organizationId: settings.dineroOrganizationId,
           orgName: settings.dineroOrgName,
           isOAuth: !!settings.dineroRefreshToken,
@@ -173,8 +152,8 @@ export async function GET(request: Request) {
           lineTemplate: settings.dineroLineTemplate,
         },
         economic: {
-          appSecretToken: reveal(settings.economicAppSecretToken),
-          agreementGrantToken: reveal(settings.economicAgreementGrantToken),
+          hasAppSecretToken: !!settings.economicAppSecretToken,
+          hasAgreementGrantToken: !!settings.economicAgreementGrantToken,
           defaultLayoutNumber: settings.economicDefaultLayoutNumber,
           defaultProductNumber: settings.economicDefaultProductNumber,
           klippekortProductNumber: settings.economicKlippekortProductNumber,
@@ -182,7 +161,7 @@ export async function GET(request: Request) {
           lineType: settings.economicLineType,
           lineTemplate: settings.economicLineTemplate,
         },
-        timeops: { apiKey: reveal(settings.timeopsApiKey) },
+        timeops: { hasApiKey: !!settings.timeopsApiKey },
       },
       serverTime: new Date().toISOString(),
     };
@@ -208,9 +187,8 @@ export async function GET(request: Request) {
  * redigeres i webens integrationsside, og en enhed skal ikke kunne bumpe dem
  * ved en fejlhæftig round-trip.
  */
-// En nøgle skal komme i klartekst: GET svarer dekrypteret, så en allerede
-// krypteret værdi tilbage ind er en klientfejl — afvis den som 400 i stedet for
-// at dobbeltkryptere den.
+// En nøgle skal komme i klartekst: en allerede krypteret værdi er en klientfejl
+// — afvis den som 400 i stedet for at dobbeltkryptere den.
 const secretField = z
   .string()
   .max(500)

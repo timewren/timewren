@@ -8,9 +8,8 @@ import {
   vi,
 } from "vitest";
 
-// Kontrakttest for desktop-indstillingerne: de er det ENESTE sted serveren
-// sender en integrationsnøgle til en enhed, så adgangskontrollen skal kunne
-// fejle hårdt. Ruten kaldes med rigtige device-tokens (fra desktop-auth), så
+// Kontrakttest for desktop-indstillingerne: en enhed kan gemme
+// integrationsnøgler, men aldrig hente dem. Ruten kaldes med rigtige device-tokens (fra desktop-auth), så
 // 401'en testes mod den ægte verifikation.
 
 const USER = "user-1";
@@ -128,7 +127,7 @@ function userRow() {
   return {
     id: USER,
     // Krypteret som skrivevejene gemmer den (enc:v1); Dinero-nøglen står i
-    // klartekst som en række fra før backfill — begge skal kunne læses.
+    // klartekst som en række fra før backfill.
     billyApiKey: encryptSecret(BILLY_KEY),
     billyOrganizationId: "billy-org-42",
     billyDefaultAccountId: "acc-1",
@@ -232,39 +231,53 @@ describe("GET /api/desktop/settings", () => {
     expect([read.status, write.status]).toEqual([500, 500]);
   });
 
-  it("svarer med nøgler, mappings og den organisation enheden arbejder i", async () => {
+  it("svarer med mappings og den organisation enheden arbejder i", async () => {
     const res = await GET((await authedRequest("GET")) as never);
     expect(res.status).toBe(200);
-    // Nøglerne må aldrig ligge i et cache-lag på vejen.
     expect(res.headers.get("Cache-Control")).toBe("no-store");
 
     const body = await res.json();
     expect(body.organizationId).toBe(ORG);
-    expect(body.settings.billy.apiKey).toBe(BILLY_KEY);
+    expect(body.settings.billy.hasApiKey).toBe(true);
     expect(body.settings.billy.organizationId).toBe("billy-org-42");
     expect(body.settings.billy.defaultAccountId).toBe("acc-1");
     expect(body.settings.billy.klippekortProductId).toBe("prod-2");
-    expect(body.settings.dinero.apiKey).toBe(DINERO_KEY);
+    expect(body.settings.dinero.hasApiKey).toBe(true);
     expect(body.settings.dinero.isOAuth).toBe(true);
     expect(body.settings.dinero.tokenExpired).toBe(false);
     expect(body.settings.dinero.defaultAccountNumber).toBe(5821);
-    expect(body.settings.economic.appSecretToken).toBeNull();
+    expect(body.settings.economic.hasAppSecretToken).toBe(false);
+    expect(body.settings.timeops.hasApiKey).toBe(false);
   });
 
-  it("sender aldrig ciphertext ud når en nøgle ikke kan dekrypteres", async () => {
-    // Krypteret med en anden nøgle end serverens (fx efter nøgleskift).
-    const key = process.env.ENCRYPTION_KEY;
-    process.env.ENCRYPTION_KEY = "d".repeat(64);
-    const foreign = encryptSecret("fremmed-nøgle");
-    process.env.ENCRYPTION_KEY = key;
-    state.userRow = { ...userRow(), billyApiKey: foreign };
+  it("sender aldrig nøgler ud, heller ikke krypteret eller som null", async () => {
+    const row = {
+      ...userRow(),
+      economicAppSecretToken: encryptSecret("app-secret"),
+      economicAgreementGrantToken: encryptSecret("agreement-grant"),
+      timeopsApiKey: encryptSecret("timeops-key"),
+    };
+    state.userRow = row;
 
     const res = await GET((await authedRequest("GET")) as never);
-    expect(res.status).toBe(200);
     const body = await res.json();
-    expect(body.settings.billy.apiKey).toBeNull();
-    // Resten af indstillingerne er stadig læselige.
-    expect(body.settings.dinero.apiKey).toBe(DINERO_KEY);
+    const raw = JSON.stringify(body);
+    for (const secret of [
+      BILLY_KEY,
+      DINERO_KEY,
+      "app-secret",
+      "agreement-grant",
+      "timeops-key",
+      "enc:v1",
+    ]) {
+      expect(raw).not.toContain(secret);
+    }
+    // PUT rydder et felt, der er null.
+    expect(body.settings.billy).not.toHaveProperty("apiKey");
+    expect(body.settings.dinero).not.toHaveProperty("apiKey");
+    expect(body.settings.economic).not.toHaveProperty("appSecretToken");
+    expect(body.settings.economic).not.toHaveProperty("agreementGrantToken");
+    expect(body.settings.timeops).not.toHaveProperty("apiKey");
   });
 
   it("sender aldrig OAuth-refresh-tokenet ud til enheden", async () => {

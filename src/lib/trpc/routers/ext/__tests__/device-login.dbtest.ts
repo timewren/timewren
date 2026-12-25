@@ -5,7 +5,7 @@
  */
 
 import { randomUUID } from "node:crypto";
-import { eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({ getSession: vi.fn() }));
@@ -25,6 +25,7 @@ const { REFRESH_REUSE_GRACE_MS } = await import("../device");
 const { codeChallengeS256, DEVICE_ACCESS_TTL_MS } = await import(
   "@/lib/device-login"
 );
+const { revokeAppAccess } = await import("@/lib/auth/revoke-app-access");
 const { db } = await import("@/lib/db");
 const { extensionTokens, members, organizations } = await import(
   "@/lib/db/schema"
@@ -215,6 +216,58 @@ describe.skipIf(!enabled)("enheds-login (desktop 1.0)", () => {
       );
       expect(err.code).toBe("UNAUTHORIZED");
     }
+  });
+
+  it("en veksling midt i et kodeskift efterlader ikke et token, der virker", async () => {
+    const acc = await seedAccount();
+    mocks.getSession.mockResolvedValue({ user: { id: acc.userId } });
+    const login = startLogin();
+    const exchange = async () => {
+      const approved = await approveInBrowser(login);
+      const { code } = codeFrom(approved.body.redirectUrl ?? "");
+      return () =>
+        api().device.exchangeCode({
+          code,
+          codeVerifier: login.codeVerifier,
+          state: login.state,
+          deviceId: login.deviceId,
+        });
+    };
+    const mine = eq(extensionTokens.userId, acc.userId);
+    await (await exchange())();
+    const exchangeAgain = await exchange();
+    const waiting = (count: number) =>
+      vi.waitUntil(
+        async () => {
+          const rows = await db.execute(
+            sql`SELECT 1 FROM pg_stat_activity
+              WHERE datname = current_database() AND wait_event_type = 'Lock'`,
+          );
+          return rows.length === count;
+        },
+        { timeout: 30_000, interval: 20 },
+      );
+
+    // Enhedens gamle token er låst, så vekslingen står stille, efter at den
+    // har taget koden, og før det nye token er gemt.
+    const { running } = await db.transaction(async (tx) => {
+      await tx
+        .select({ id: extensionTokens.id })
+        .from(extensionTokens)
+        .where(mine)
+        .for("update");
+      const exchanged = exchangeAgain();
+      await waiting(1);
+      const revoked = revokeAppAccess(db, acc.userId);
+      await waiting(2);
+      return { running: Promise.all([exchanged, revoked]) };
+    });
+    await running;
+
+    const tokens = await db.query.extensionTokens.findMany({
+      where: and(mine, eq(extensionTokens.deviceId, login.deviceId)),
+    });
+    expect(tokens.map((t) => t.isRevoked)).toEqual([true, true]);
   });
 
   it("udløbet kode virker ikke", async () => {

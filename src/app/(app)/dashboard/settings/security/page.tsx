@@ -1119,6 +1119,10 @@ export default function SecuritySettingsPage() {
                     />
                   </div>
 
+                  <p className="text-xs text-gray-600 dark:text-gray-400">
+                    {t("passwordChangeSignsOutApps")}
+                  </p>
+
                   <div className="flex gap-3">
                     <button
                       type="button"

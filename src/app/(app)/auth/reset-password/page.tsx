@@ -56,7 +56,7 @@ function ResetPasswordContent() {
         toast.success(t("successToast"));
         setTimeout(() => {
           router.push("/login");
-        }, 3000);
+        }, 8000);
       }
     } catch (_error) {
       toast.error(t("networkError"));
@@ -104,6 +104,9 @@ function ResetPasswordContent() {
             </h2>
             <p className="mb-6 text-gray-600 dark:text-gray-400">
               {t("successText")}
+            </p>
+            <p className="mb-6 text-sm text-gray-600 dark:text-gray-400">
+              {t("appsSignedOut")}
             </p>
 
             <Link

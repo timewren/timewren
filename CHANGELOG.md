@@ -22,6 +22,7 @@ Groups: `Breaking` (needs a `Migration` group in the same release), `Added`, `Ch
 - Dinero: a credit note for an invoice whose draft was deleted in Dinero says so and what you can do, and can be exported without a link. Before, it asked you to book the deleted draft.
 - Dinero: the message about a deleted draft calls a credit note a credit note, and errors for something Dinero cannot find are shown in your language. Before, they were "Not found" and "Invalid InvoiceGuid, no results found.".
 - Billy, Dinero and e-conomic: "Sync now" stops asking a service that has received too many requests, and says once that the rest are taken later. Before, it kept asking about every invoice, which could take a minute, and wrote the same error for each.
+- Cloud: A member of a team with a plan lands in that team at the next sign-in when their own organization has no active subscription. Before, they were asked to choose a plan. If their own organization has access, including on the Free plan, they still land there.
 
 ### Security
 

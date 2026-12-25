@@ -45,6 +45,7 @@ import {
 import { mcpOAuthPlugins } from "./auth/mcp-oauth";
 import { mcpOAuthDeps } from "./auth/mcp-oauth-access";
 import { microsoftEntra } from "./auth/microsoft-entra";
+import { selectOrgForNewSession } from "./auth/new-session-org";
 import { hasActiveApiKeys, revokeAppAccess } from "./auth/revoke-app-access";
 import { revokeOrgApiKeys } from "./auth/revoke-org-api-keys";
 import { checkSignupLimit, signupGuard } from "./auth/signup-guard";
@@ -1808,13 +1809,32 @@ const authOptions = defineOptions((b: BrandAuthParams) => ({
             console.error("[auto-join] failed:", session.userId, error);
           }
 
-          // Send new login alert email
+          // Choose the organization, then send the new login alert email
           try {
             const user = await db.query.users.findFirst({
               where: (users, { eq }) => eq(users.id, session.userId),
+              // Counted here, so a login with one organization costs no
+              // extra query.
+              extras: {
+                organizationCount:
+                  sql<number>`(select count(*)::int from ${schema.members} as membership where membership.user_id = ${session.userId})`.as(
+                    "organization_count",
+                  ),
+              },
             });
 
             if (!user) return;
+
+            // After the auto-join above, so a new membership counts too.
+            if (user.organizationCount > 1) {
+              await selectOrgForNewSession({
+                db,
+                session,
+                user,
+                previousOrgId:
+                  context?.context.session?.session.activeOrganizationId,
+              });
+            }
 
             // Check email preferences
             const prefs = await db.query.emailPreferences.findFirst({

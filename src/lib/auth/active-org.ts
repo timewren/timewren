@@ -78,18 +78,24 @@ export async function resolvePrimaryOrgId({
   db: typeof dbType;
   userId: string;
 }): Promise<string | null> {
-  // Samme rækkefølge som `pickPrimaryMembership`: ejer i rollelisten, ældste
-  // først (NULL sidst), org-id bytevis (COLLATE "C" = JS-strengsammenligning)
   const membership = await db.query.members.findFirst({
     where: eq(members.userId, userId),
     columns: { organizationId: true },
-    orderBy: [
-      ownerMembershipOrder(members.role),
-      asc(members.createdAt),
-      sql`${members.organizationId} COLLATE "C"`,
-    ],
+    orderBy: primaryMembershipOrder(),
   });
   return membership?.organizationId ?? null;
+}
+
+/**
+ * Samme rækkefølge som `pickPrimaryMembership`: ejer i rollelisten, ældste
+ * først (NULL sidst), org-id bytevis (COLLATE "C" = JS-strengsammenligning).
+ */
+export function primaryMembershipOrder() {
+  return [
+    ownerMembershipOrder(members.role),
+    asc(members.createdAt),
+    sql`${members.organizationId} COLLATE "C"`,
+  ];
 }
 
 export function isOwnerRoleSql(role: SQLWrapper) {

@@ -138,6 +138,7 @@
     "otherBrand": "Denne email-adresse kan ikke inviteres til organisationen. Brug en anden adresse.",
     "noSeats": "Ingen ledige pladser ({used} af {max} i brug). Køb flere pladser eller skift plan under Indstillinger → Abonnement.",
     "noSeatsAccept": "Organisationen har ikke flere ledige pladser. Kontakt din administrator.",
+    "signInAgain": "Log ud og ind igen for at blive medlem. Invitationen står stadig åben.",
     "lastOwnerRemove": "Kan ikke fjerne den sidste ejer. Overfør ejerskab til et andet medlem først.",
     "lastOwnerDemote": "Kan ikke nedgradere den sidste ejer. Overfør ejerskab til et andet medlem først.",
     "acceptedPushTitle": "🎉 Invitation accepteret",

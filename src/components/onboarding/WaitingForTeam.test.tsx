@@ -177,6 +177,18 @@ describe("siden for en bruger uden organisation", () => {
     expect(h.open).toHaveBeenCalledExactlyOnceWith("org-1", "/dashboard");
   });
 
+  it("skal brugeren logge ind igen, står der det", async () => {
+    const message = "Log ud og ind igen";
+    h.accept.mockResolvedValue({
+      data: null,
+      error: { code: "SIGN_IN_AGAIN", message },
+    });
+    const { el, click } = await render([team("Firma")]);
+    await click("Prøv igen");
+    expect(el.querySelector('[role="status"]')?.textContent).toBe(message);
+    expect(h.open).not.toHaveBeenCalled();
+  });
+
   it("er mailen ikke bekræftet, står der, hvad en inviteret bruger skal gøre", async () => {
     const { el } = await render([], true);
     expect(el.textContent).toContain("bekræft din e-mailadresse");

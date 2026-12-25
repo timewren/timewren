@@ -73,6 +73,7 @@ import { selectOrgForNewSession } from "./auth/new-session-org";
 import { hasActiveApiKeys, revokeAppAccess } from "./auth/revoke-app-access";
 import { revokeOrgApiKeys } from "./auth/revoke-org-api-keys";
 import { claimSeat, releaseSeat } from "./auth/seat-claim";
+import { SIGN_IN_AGAIN_CODE } from "./auth/sign-in-again";
 import { checkSignupLimit, signupGuard } from "./auth/signup-guard";
 import { signupLocaleFromRequest } from "./auth/signup-locale";
 import { microsoftTenant, socialClient } from "./auth/social-providers";
@@ -1018,6 +1019,13 @@ const authOptions = defineOptions((b: BrandAuthParams) => ({
                 message: WRONG_BRAND_MESSAGE,
               });
             }
+          }
+          // Samme regel som ved indmeldelse via domænet.
+          if (await awaitsReview(db, user.id)) {
+            throw new APIError("FORBIDDEN", {
+              code: SIGN_IN_AGAIN_CODE,
+              message: await tr("sharedLabels", "orgInvite.signInAgain"),
+            });
           }
           if (!(await claimSeat(db, orgId, user.id))) {
             // Invitationen står åben, og brugeren kan prøve igen.

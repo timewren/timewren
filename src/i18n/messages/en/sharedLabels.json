@@ -138,6 +138,7 @@
     "otherBrand": "This email address can't be invited to the organization. Use a different address.",
     "noSeats": "No free seats ({used} of {max} in use). Buy more seats or change plan under Settings → Subscription.",
     "noSeatsAccept": "The organisation has no more free seats. Contact your administrator.",
+    "signInAgain": "Sign out and in again to join. The invitation is still open.",
     "lastOwnerRemove": "The last owner cannot be removed. Transfer ownership to another member first.",
     "lastOwnerDemote": "The last owner cannot be demoted. Transfer ownership to another member first.",
     "acceptedPushTitle": "🎉 Invitation accepted",

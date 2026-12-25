@@ -2235,6 +2235,24 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
         await expectNewPassword(email);
       });
 
+      it("invitationen kan først accepteres, når adgangen er vurderet", async () => {
+        const { orgId, invitationId, email } = await invite();
+        const cookie = await socialSignIn(email, { emailVerified: false });
+        await failReview(() => verify(email));
+        expect(await markers(email)).toHaveLength(1);
+        const res = await request(
+          "organization/accept-invitation",
+          { invitationId },
+          cookie,
+        );
+        expect(res.status).toBe(403);
+        expect(await res.json()).toMatchObject({ code: "SIGN_IN_AGAIN" });
+        expect(await state(email, orgId, invitationId)).toMatchObject({
+          role: null,
+          invitation: "pending",
+        });
+      });
+
       it("bekræftet i en anden browser: koden fra mailen og dens session gælder", async () => {
         const { email } = await invite();
         await signUp(email);

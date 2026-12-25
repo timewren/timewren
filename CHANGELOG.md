@@ -26,6 +26,7 @@ Groups: `Breaking` (needs a `Migration` group in the same release), `Added`, `Ch
 - An invited user who confirms their email while the organisation has no free seat joins at a later login, when there is a seat, also after signing up from the invitation link with a provider that has not confirmed the address. Until then, the invitation page and the app say that the team has no free seat and that the invitation is still open, and the user can try again, sign out or create a workspace of their own. Before, the invitation page said that the invitation might have expired, and the app did not open (#1630).
 - An invited user who confirms their email joins on the newest invitation from the organisation, with the role in it, also when it was sent again after the signup. Older open invitations from the organisation to the same address are cancelled.
 - An invited user who confirms their email after the invitation has expired gets their own workspace right away and can be invited again, when the organisation pays for its seats or has no free one. In other organisations with a free seat, the user joins. Before, they could wait for a seat without a workspace.
+- If a database error interrupts the confirmation of an invited user's email, the invitation can be accepted after the next login, and the app says so.
 - A short database error during sign-up is tried again. If it persists, the sign-up fails as a whole, so the same address can be used in a new attempt.
 
 ## [0.43.2] - 2026-12-25

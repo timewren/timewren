@@ -6,6 +6,7 @@ import { type FormEvent, useRef, useState } from "react";
 import { BrandLogo as Logo } from "@/components/BrandContext";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
+import { SIGN_IN_AGAIN_CODE } from "@/lib/auth/sign-in-again";
 import { authClient } from "@/lib/auth-client";
 import { SEAT_LIMIT_CODE } from "@/lib/billing/seat-limit";
 import { switchActiveOrganization } from "@/lib/org-switch";
@@ -78,6 +79,10 @@ export function WaitingForTeam({
         }
         if (error?.code === "INVITATION_NOT_FOUND") {
           onChanged();
+          return;
+        }
+        if (error?.code === SIGN_IN_AGAIN_CODE) {
+          setMessage(error.message || t("failed"));
           return;
         }
         if (error?.code !== SEAT_LIMIT_CODE) failed = true;

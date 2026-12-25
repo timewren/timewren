@@ -123,6 +123,7 @@ pub fn customer(c: &td::Client) -> Customer {
             country: non_empty(&c.country),
         },
         rounding: ClientRounding::from_fields(c.rounding_enabled, c.rounding_minutes, c.rounding_method.as_deref()),
+        round_invoices: c.round_invoice_hours,
     }
 }
 
@@ -132,11 +133,12 @@ pub fn is_hex_color(s: &str) -> bool {
 }
 
 pub fn new_client(input: &CustomerInput) -> td::NewClient {
-    let (rounding_enabled, rounding_minutes, rounding_method) = input.rounding.to_fields();
+    let (rounding_enabled, rounding_minutes, rounding_method) = input.rounding.unwrap_or_default().to_fields();
     td::NewClient {
         rounding_enabled,
         rounding_minutes,
         rounding_method: rounding_method.map(str::to_owned),
+        round_invoice_hours: input.round_invoices,
         name: input.name.trim().to_owned(),
         email: non_empty(&input.email),
         cvr_number: non_empty(&input.cvr),
@@ -182,14 +184,9 @@ pub fn client_patch(input: &CustomerInput, existing: &td::Client) -> td::ClientP
         postal_code: input.address.as_ref().and_then(|a| text(&a.postal_code, &existing.postal_code)),
         city: input.address.as_ref().and_then(|a| text(&a.city, &existing.city)),
         country: input.address.as_ref().and_then(|a| text(&a.country, &existing.country)),
-        // Kun en ændring sendes, så en kunde, der er rettet i web, ikke overskrives.
-        rounding: (input.rounding
-            != ClientRounding::from_fields(
-                existing.rounding_enabled,
-                existing.rounding_minutes,
-                existing.rounding_method.as_deref(),
-            ))
-        .then_some(input.rounding),
+        // Kun det, brugeren har rørt, sendes, så et valg fra web ikke overskrives.
+        rounding: input.rounding,
+        round_invoice_hours: input.round_invoices,
         ..td::ClientPatch::default()
     }
 }
@@ -962,18 +959,26 @@ mod tests {
         assert_eq!(customer(&web).rounding, rule);
         assert_eq!(customer(&td::Client::default()).rounding, ClientRounding::Inherit);
 
-        let nc = new_client(&CustomerInput { name: "Ny".into(), rounding: rule, ..Default::default() });
+        let ny = |rounding, round_invoices| new_client(&CustomerInput { name: "Ny".into(), rounding, round_invoices, ..Default::default() });
+        let nc = ny(Some(rule), None);
         assert_eq!((nc.rounding_enabled, nc.rounding_minutes), (Some(true), Some(30)));
         assert_eq!(nc.rounding_method.as_deref(), Some("down"));
-        let off = new_client(&CustomerInput { name: "Ny".into(), rounding: ClientRounding::Off, ..Default::default() });
+        assert_eq!(nc.round_invoice_hours, None, "en regel slår ikke fakturaafrunding til af sig selv");
+        assert_eq!(ny(Some(rule), Some(true)).round_invoice_hours, Some(true));
+        let off = ny(Some(ClientRounding::Off), None);
         assert_eq!((off.rounding_enabled, off.rounding_minutes, off.rounding_method), (Some(false), None, None));
 
-        let unchanged = client_patch(&CustomerInput { name: "X".into(), rounding: rule, ..Default::default() }, &web);
-        assert_eq!(unchanged.rounding, None, "uændret valg rører ikke web");
-        let changed = client_patch(&CustomerInput { name: "X".into(), rounding: ClientRounding::Off, ..Default::default() }, &web);
-        assert_eq!(changed.rounding, Some(ClientRounding::Off));
-        let cleared = client_patch(&CustomerInput { name: "X".into(), ..Default::default() }, &web);
-        assert_eq!(cleared.rounding, Some(ClientRounding::Inherit));
+        let patch = |rounding, round_invoices| {
+            let p = client_patch(&CustomerInput { name: "X".into(), rounding, round_invoices, ..Default::default() }, &web);
+            (p.rounding, p.round_invoice_hours)
+        };
+        assert_eq!(patch(None, None), (None, None), "urørte valg sendes ikke");
+        assert_eq!(patch(Some(ClientRounding::Off), None), (Some(ClientRounding::Off), None));
+        assert_eq!(patch(Some(ClientRounding::Inherit), None), (Some(ClientRounding::Inherit), None));
+        assert_eq!(patch(None, Some(false)), (None, Some(false)));
+        // Kontakten læses fra serveren; en ældre server sender den ikke.
+        assert_eq!(customer(&web).round_invoices, None);
+        assert_eq!(customer(&td::Client { round_invoice_hours: Some(true), ..web.clone() }).round_invoices, Some(true));
     }
 
     #[test]

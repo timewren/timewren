@@ -550,7 +550,7 @@ fn kladde_pr_post_beholder_kundens_afrunding() {
     let c = b
         .create_customer(CustomerInput {
             hourly_rate: Some(80_000),
-            rounding: ClientRounding::On { minutes: 15, method: RoundingMethod::Up },
+            rounding: Some(ClientRounding::On { minutes: 15, method: RoundingMethod::Up }),
             ..customer_input("Afrundet")
         })
         .unwrap();

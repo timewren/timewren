@@ -70,6 +70,10 @@
   "d21.keys.failed_many": "Genvägarna {keys} används redan av andra program",
   "d21.keys.reset": "Genvägen för {action} var inte giltig och har återställts till standard",
   "d21.keys.saved": "Genvägen är sparad",
+  "d21.keys.off": "Avstängd",
+  "d21.keys.turn_off": "Stäng av",
+  "d21.keys.turn_off_for": "Stäng av genvägen: {navn}",
+  "d21.keys.turned_off": "Genvägen är avstängd",
   "d21.tracking.off": "Spårningen är pausad",
   "d21.tracking.on": "Spårningen körs igen",
   "d21.keys.unbound": "{action} har ingen global genväg eftersom standarden redan används av en annan åtgärd. Välj en under Inställningar → Genvägar"

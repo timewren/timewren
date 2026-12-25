@@ -4,7 +4,7 @@
 //     node --import ./register.mjs generate.ts
 //
 // (fra crates/tt-core/tests/parity). Kræver Node 23+ (stripper TypeScript
-// selv) og ingen npm install: kun rene web-moduler uden pakke-importer bruges.
+// selv) og web's node_modules (formateringen henter next-intl siden 0.43).
 //
 // Inputtene er de samme som i web- og udvidelsestestene (filnavnet står ved
 // hver blok) plus net, der afprøver reglerne bredt. Det forventede output er
@@ -486,6 +486,20 @@ const hour = 3_600_000;
       }
     }
   }
+  // Alle hele minutter fra 1 til 600 (10 timer), som de gemmes i
+  // `time_entries.hours` (to decimaler), og timerne på fakturalinjen
+  // (entry-rounding.ts: roundHours(...).toFixed(2)). Plads n er n+1 minutter.
+  const wholeMinutes = [];
+  for (const method of ["up", "down", "nearest"]) {
+    for (const minutes of [5, 10, 15, 30, 60]) {
+      const invoiced = [];
+      for (let m = 1; m <= 600; m++) {
+        const stored = Number.parseFloat((m / 60).toFixed(2));
+        invoiced.push(rounding.roundHours(stored, { enabled: true, minutes, method }).toFixed(2));
+      }
+      wholeMinutes.push({ minutes, method, invoiced });
+    }
+  }
   const disabled = [
     [1.38, { enabled: false, minutes: 15, method: "up" }],
     [1.38, null],
@@ -630,7 +644,7 @@ const hour = 3_600_000;
       "src/lib/rates/scheduled.ts",
       "src/lib/rates/scheduled.test.ts",
     ],
-    { roundGrid: grid, disabled, resolve: resolveCases, rates: rateCases, rateDateKeys: keys, today },
+    { roundGrid: grid, wholeMinutes, disabled, resolve: resolveCases, rates: rateCases, rateDateKeys: keys, today },
   );
 }
 

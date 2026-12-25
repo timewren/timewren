@@ -107,13 +107,17 @@ pub fn default_bindings(os: Os) -> Vec<Binding> {
 
 /// Genvejene fra indstillingerne. En, der mangler eller ikke længere er gyldig
 /// (fx en gammel Ctrl+Alt på Windows), erstattes af standarden, og der gives
-/// en besked.
+/// en besked. En, der er slået fra, får ingen.
 pub fn from_settings(shortcuts: &[Shortcut], os: Os) -> (Vec<Binding>, Vec<String>) {
     let mut out: Vec<Binding> = vec![];
     let mut notes = vec![];
     for cmd in HotkeyCmd::ALL {
         let default = genveje::default_global(cmd.action(), os).expect("global standard");
         let wanted = shortcuts.iter().find(|s| s.action == cmd.action());
+        // Tom = brugeren har slået genvejen fra.
+        if wanted.is_some_and(|s| s.keys.is_empty()) {
+            continue;
+        }
         let chosen = wanted
             .map(|s| s.keys.as_str())
             .filter(|k| {
@@ -144,10 +148,12 @@ pub fn from_settings(shortcuts: &[Shortcut], os: Os) -> (Vec<Binding>, Vec<Strin
 }
 
 /// De faste ekstra genveje (`genveje::alternate_global`), der ikke kolliderer
-/// med de valgte. Vises ikke i Indstillinger; de virker bare også.
+/// med de valgte. Vises ikke i Indstillinger; de virker bare også, medmindre
+/// handlingens genvej er slået fra.
 pub fn alternates(binds: &[Binding], os: Os) -> Vec<Binding> {
     HotkeyCmd::ALL
         .into_iter()
+        .filter(|cmd| binds.iter().any(|b| b.cmd == *cmd))
         .filter_map(|cmd| {
             let keys = genveje::alternate_global(cmd.action(), os)?;
             let taken = binds
@@ -410,6 +416,26 @@ pub fn rebind(action: &str, keys: &str, cx: &mut App) -> Result<(), String> {
     Ok(())
 }
 
+/// Slå genvejen for `action` fra, også hos OS'et. En ny vælges med [`rebind`];
+/// en ekstra genvej (`alternates`) kommer så igen ved næste start.
+pub fn unbind(action: &str, cx: &mut App) {
+    let Some(cmd) = HotkeyCmd::from_action(action) else {
+        return;
+    };
+    let mut list = bindings();
+    if cx.has_global::<HotkeyGlobal>() {
+        let g = cx.global::<HotkeyGlobal>();
+        let mut aliases = g.aliases.lock().unwrap_or_else(|p| p.into_inner());
+        for b in list.iter().chain(aliases.iter()).filter(|b| b.cmd == cmd) {
+            let _ = g.manager.unregister(b.hotkey);
+        }
+        aliases.retain(|a| a.cmd != cmd);
+        g.ids.lock().unwrap_or_else(|p| p.into_inner()).retain(|(_, c)| *c != cmd);
+    }
+    list.retain(|b| b.cmd != cmd);
+    set_current(list);
+}
+
 pub fn run(cmd: HotkeyCmd, ctx: &AppCtx, cx: &mut App) {
     match cmd {
         HotkeyCmd::ToggleTimer => timer::toggle(ctx, cx),
@@ -611,6 +637,18 @@ mod tests {
         // Har brugeren lagt en anden handling på Ctrl+Shift+F8, tilføjes den ikke.
         let (b, _) = from_settings(&[sc("app.show", "ctrl-shift-f8")], Os::Windows);
         assert!(alternates(&b, Os::Windows).is_empty());
+    }
+
+    /// En genvej, der er slået fra, registreres ikke, og heller ikke dens ekstra.
+    #[test]
+    fn en_genvej_kan_slaas_fra() {
+        for os in [Os::Mac, Os::Windows] {
+            let (b, notes) = from_settings(&[sc("entry.quick", "")], os);
+            assert!(b.iter().all(|x| x.cmd != HotkeyCmd::QuickEntry));
+            assert_eq!((b.len(), notes.len()), (HotkeyCmd::ALL.len() - 1, 0), "{notes:?}");
+        }
+        let (b, _) = from_settings(&[sc("timer.toggle", "")], Os::Windows);
+        assert!(alternates(&b, Os::Windows).is_empty(), "Ctrl+Shift+F8 er også fri");
     }
 
     #[test]

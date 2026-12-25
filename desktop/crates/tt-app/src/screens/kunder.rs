@@ -98,7 +98,7 @@ pub fn validate_billing(
         Err(e) => err.payment_terms = Some(e),
     }
     match tt_core::afrunding::ClientRounding::parse_input(rounding) {
-        Some(r) => input.rounding = r,
+        Some(r) => input.rounding = Some(r),
         None => err.rounding = Some(t("kunder.fejl.afrunding")),
     }
     if err != CustomerErrors::default() {
@@ -110,6 +110,20 @@ pub fn validate_billing(
 /// Afrundingen med de ord, vejledningen på sproget bruger.
 fn rounding_text(r: ClientRounding, lang: Language) -> String {
     r.to_input(lang == Language::Da)
+}
+
+/// Afrundingen på kundekortet. Med en konto gælder reglen kun fakturaer, når
+/// "Brug afrunding på fakturaer" er slået til, så det står der også. Fra en
+/// server uden det valg vises kun reglen.
+fn rounding_fact(c: &Customer, cloud: bool, lang: Language) -> Option<String> {
+    let rule = rounding_text(c.rounding, lang);
+    match (c.rounding, c.round_invoices.filter(|_| cloud)) {
+        (ClientRounding::Inherit, Some(true)) => Some(t("kunder.kort.afrunding_medarbejder").into()),
+        (ClientRounding::Inherit, _) => None,
+        (ClientRounding::On { .. }, Some(true)) => Some(tf("kunder.kort.afrunding_ja", &[("regel", &rule)])),
+        (ClientRounding::On { .. }, Some(false)) => Some(tf("kunder.kort.afrunding_nej", &[("regel", &rule)])),
+        _ => Some(rule),
+    }
 }
 
 /// Farve, telefon, noter og domæner oven på de grundlæggende felter.
@@ -190,6 +204,11 @@ struct CustomerForm {
     country: Entity<InputState>,
     /// Afrunding af fakturatid: tom = arv, "ingen", eller fx "15 op".
     rounding: Entity<InputState>,
+    /// Kundens regel, da formularen blev åbnet: kun en ændring gemmes.
+    rounding_was: Option<ClientRounding>,
+    /// "Brug afrunding på fakturaer": (som åbnet, nu). `None` = vises ikke
+    /// (lokalt og mod en server uden valget).
+    round_invoices: Option<(bool, bool)>,
     internal: bool,
     archived: bool,
     errors: CustomerErrors,
@@ -357,6 +376,15 @@ impl KunderScreen {
             None
         };
         let c = existing.as_ref();
+        let cloud = matches!(self.ctx.backend.mode(), crate::backend::Mode::Cloud { .. });
+        let round_invoices = match c {
+            Some(c) => c.round_invoices,
+            // En ny kunde: valget findes, medmindre serverens andre kunder mangler det.
+            None => {
+                let all = self.customers.ready().map(Vec::as_slice).unwrap_or_default();
+                (all.is_empty() || all.iter().any(|c| c.round_invoices.is_some())).then_some(false)
+            }
+        };
         let form = CustomerForm {
             editing: c.map(|c| c.id.clone()),
             name: forms::input(
@@ -427,6 +455,8 @@ impl KunderScreen {
                 window,
                 cx,
             ),
+            rounding_was: c.map(|c| c.rounding),
+            round_invoices: round_invoices.filter(|_| cloud).map(|on| (on, on)),
             internal: c.is_some_and(|c| c.internal),
             archived: c.is_some_and(|c| c.archived),
             errors: CustomerErrors::default(),
@@ -483,7 +513,8 @@ impl KunderScreen {
                 internal: p.internal,
                 payment_terms_days: p.payment_terms_days,
                 address: Some(address),
-                rounding: p.rounding,
+                rounding: p.rounding.filter(|r| Some(*r) != form.rounding_was),
+                round_invoices: form.round_invoices.filter(|(was, now)| was != now).map(|(_, now)| now),
                 ..b
             }),
             (b, x, p) => {
@@ -669,6 +700,7 @@ impl KunderScreen {
             .hourly_rate
             .map(|r| tf("kunder.pris_pr_time", &[("pris", &format::money(r))]))
             .unwrap_or_else(|| t("kunder.standardsats").into());
+        let cloud = matches!(self.ctx.backend.mode(), crate::backend::Mode::Cloud { .. });
         let facts = [
             (
                 t("kunder.kort.cvr"),
@@ -692,7 +724,7 @@ impl KunderScreen {
         .chain(c.payment_terms_days.map(|d| {
             (t("kunder.kort.betalingsfrist"), tf("kunder.kort.dage", &[("n", &d.to_string())]))
         }))
-        .chain((c.rounding != ClientRounding::Inherit).then(|| (t("kunder.kort.afrunding"), rounding_text(c.rounding, i18n::current()))))
+        .chain(rounding_fact(c, cloud, i18n::current()).map(|r| (t("kunder.kort.afrunding"), r)))
         .chain(c.internal.then(|| (t("kunder.kort.intern_navn"), t("kunder.kort.intern").to_string())))
         .collect::<Vec<_>>();
         let confirming = self.confirm_archive.as_deref() == Some(c.id.as_str());
@@ -995,6 +1027,7 @@ impl KunderScreen {
             t("kunder.ny")
         };
         let (overlay, dialog) = forms::modal(b, "kunde-formular", title);
+        let cloud = matches!(self.ctx.backend.mode(), crate::backend::Mode::Cloud { .. });
         let err = |e: Option<&'static str>| e.map(SharedString::from);
         Some(
             overlay.child(
@@ -1077,12 +1110,34 @@ impl KunderScreen {
                         forms::text_field(
                             b,
                             "kunde-afrunding",
-                            t("kunder.formular.afrunding"),
+                            t(if cloud { "kunder.kort.afrunding" } else { "kunder.formular.afrunding" }),
                             &f.rounding,
                             err(f.errors.rounding),
                         )
-                        .child(ui::muted(b, "kunde-afrunding-hjaelp", t("kunder.formular.afrunding_hjaelp")).text_xs()),
+                        .child(
+                            ui::muted(
+                                b,
+                                "kunde-afrunding-hjaelp",
+                                t(match (cloud, f.round_invoices) {
+                                    (false, _) => "kunder.formular.afrunding_hjaelp",
+                                    (true, Some(_)) => "kunder.formular.afrunding_hjaelp_konto",
+                                    (true, None) => "kunder.formular.afrunding_hjaelp_uden_faktura",
+                                }),
+                            )
+                            .text_xs(),
+                        ),
                     )
+                    .children(f.round_invoices.map(|(_, on)| {
+                        Checkbox::new("kunde-afrunding-faktura")
+                            .label(t("kunder.formular.afrunding_faktura"))
+                            .checked(on)
+                            .on_change(cx.listener(|this, v: &bool, _, cx| {
+                                if let Some((_, now)) = this.form.as_mut().and_then(|f| f.round_invoices.as_mut()) {
+                                    *now = *v;
+                                }
+                                cx.notify();
+                            }))
+                    }))
                     .children(f.editing.is_some().then(|| {
                         ui::a11y_button(
                             "kunde-formular-arkiver",
@@ -1250,6 +1305,23 @@ mod tests {
         }
     }
 
+    /// Kortet siger, om reglen bruges på fakturaer, når kunden ligger på en konto.
+    #[test]
+    fn kortet_siger_om_afrundingen_gaelder_fakturaer() {
+        use tt_core::afrunding::RoundingMethod;
+        let on = ClientRounding::On { minutes: 15, method: RoundingMethod::Up };
+        let fact = |rounding, round_invoices, cloud| {
+            super::rounding_fact(&Customer { rounding, round_invoices, ..c("1", "Bageriet", false) }, cloud, Language::Da)
+        };
+        assert_eq!(fact(on, Some(true), true).as_deref(), Some("15 op, også på fakturaer"));
+        assert_eq!(fact(on, Some(false), true).as_deref(), Some("15 op, ikke på fakturaer"));
+        assert_eq!(fact(on, None, true).as_deref(), Some("15 op"), "en ældre server siger intet om fakturaer");
+        assert_eq!(fact(on, None, false).as_deref(), Some("15 op"));
+        assert_eq!(fact(ClientRounding::Off, Some(true), true).as_deref(), Some("ingen"));
+        assert_eq!(fact(ClientRounding::Inherit, Some(false), true), None);
+        assert_eq!(fact(ClientRounding::Inherit, Some(true), true).as_deref(), Some("medarbejderens regel, også på fakturaer"));
+    }
+
     /// Web's clientInput har adresse, postnr., by og land; desktop kunne
     /// ikke skrive dem. Tomme felter er intet, og kortet viser én linje.
     #[test]
@@ -1388,6 +1460,53 @@ mod probe {
         assert_eq!(c.phone.as_deref(), Some("70 20 30 40"));
         assert_eq!(c.notes.as_deref(), Some("Faktura til bogholderiet"));
         assert!(testing::a11y(cx, h).has_label_containing("holm-baek.dk, holmbaek.com"));
+    }
+
+    /// En regel slår ikke fakturaafrunding til i det skjulte, og en rettelse af
+    /// noget andet rører hverken reglen eller valget.
+    #[gpui_kit::test]
+    fn fakturaafrunding_er_et_synligt_valg(cx: &mut TestAppContext) {
+        use tt_core::afrunding::{ClientRounding, RoundingMethod};
+        let mock = testing::mock();
+        let (h, app) = testing::open_app(cx, mock.clone());
+        testing::navigate(cx, h, &app, Screen::Kunder);
+        let first = mock.customers(false).unwrap().into_iter().min_by_key(|c| c.name.to_lowercase()).unwrap();
+        let read = || {
+            let c = mock.customers(true).unwrap().into_iter().find(|c| c.id == first.id).unwrap();
+            (c.rounding, c.round_invoices)
+        };
+        let edit = |cx: &mut TestAppContext, field: Option<(&'static str, &'static str)>, tick: bool| {
+            cx.update_window(h, |_, w, cx| w.click("kunde-ret", cx)).unwrap();
+            cx.run_until_parked();
+            assert!(testing::a11y(cx, h).has_label("Brug afrunding på fakturaer"));
+            cx.update_window(h, |_, w, cx| {
+                if let Some((id, text)) = field {
+                    w.click(id, cx);
+                    w.press("cmd-a", cx);
+                    if text.is_empty() { w.press("backspace", cx) } else { w.input(text, cx) }
+                }
+                if tick {
+                    w.click("kunde-afrunding-faktura", cx);
+                }
+                w.click("kunde-formular-gem", cx);
+            })
+            .unwrap();
+            cx.run_until_parked();
+            assert_eq!(testing::a11y(cx, h).count("Dialog"), 0, "formularen lukker");
+        };
+        let on = |minutes| ClientRounding::On { minutes, method: RoundingMethod::Up };
+        edit(cx, Some(("kunde-afrunding", "15 op")), false);
+        assert_eq!(read(), (on(15), Some(false)));
+        assert!(testing::a11y(cx, h).has_label_containing("15 op, ikke på fakturaer"));
+        edit(cx, Some(("kunde-afrunding", "30 op")), false);
+        assert_eq!(read(), (on(30), Some(false)), "15 til 30 ændrer kun reglen");
+        edit(cx, None, true);
+        assert_eq!(read(), (on(30), Some(true)));
+        assert!(testing::a11y(cx, h).has_label_containing("30 op, også på fakturaer"));
+        edit(cx, Some(("kunde-telefon", "70 20 30 40")), false);
+        assert_eq!(read(), (on(30), Some(true)), "urørt");
+        edit(cx, Some(("kunde-afrunding", "")), true);
+        assert_eq!(read(), (ClientRounding::Inherit, Some(false)));
     }
 
     /// Web spørger, før en kunde arkiveres. Første tryk spørger, "Fortryd"

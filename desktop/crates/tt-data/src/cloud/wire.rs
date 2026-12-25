@@ -57,19 +57,16 @@ pub fn client_update_data(cur: &Client, p: &ClientPatch) -> Value {
         m.insert("paymentTermsDays".into(), json!(days));
     }
     put(&mut m, "defaultBillable", p.default_billable.map(|b| json!(b)));
-    // Afrundingen følger med, ellers rydder web den ved hver rettelse af kunden
-    // (web erstatter hele kunden, som for projekter nedenfor). En ny værdi
-    // vinder; "arv" sender ingen af de tre felter.
-    let (enabled, minutes, method) = match p.rounding {
-        Some(r) => {
-            let (e, mi, me) = r.to_fields();
-            (e, mi, me.map(str::to_owned))
-        }
-        None => (cur.rounding_enabled, cur.rounding_minutes, cur.rounding_method.clone()),
-    };
-    put(&mut m, "roundingEnabled", enabled.map(|x| json!(x)));
-    put(&mut m, "roundingMinutes", minutes.map(|x| json!(x)));
-    put(&mut m, "roundingMethod", method.map(|x| json!(x)));
+    // Afrundingen: udeladt = uændret i web, så den sendes kun, når den er rettet
+    // her. "Arv" er `null` i alle tre felter; udeladt ville regelen blive stående.
+    if let Some(r) = p.rounding {
+        let (enabled, minutes, method) = r.to_fields();
+        m.insert("roundingEnabled".into(), json!(enabled));
+        m.insert("roundingMinutes".into(), json!(minutes));
+        m.insert("roundingMethod".into(), json!(method));
+    }
+    // "Brug afrunding på fakturaer" er sit eget valg og følger aldrig med reglen.
+    put(&mut m, "roundInvoiceHours", p.round_invoice_hours.map(|b| json!(b)));
     Value::Object(m)
 }
 
@@ -327,12 +324,11 @@ mod tests {
             rounding_method: Some("down".into()),
             ..Client::default()
         };
-        // En rettelse af noget andet må ikke rydde afrundingen i web.
+        // En rettelse af noget andet rører ikke afrundingen i web (udeladt = uændret).
         let d = client_update_data(&cur, &ClientPatch { name: Some("Nyt".into()), ..ClientPatch::default() });
-        assert_eq!(
-            (&d["roundingEnabled"], &d["roundingMinutes"], &d["roundingMethod"]),
-            (&json!(true), &json!(30), &json!("down"))
-        );
+        for k in ["roundingEnabled", "roundingMinutes", "roundingMethod", "roundInvoiceHours"] {
+            assert!(d.get(k).is_none(), "{k}");
+        }
         // Nyt valg.
         let p = ClientPatch {
             rounding: Some(ClientRounding::On { minutes: 15, method: RoundingMethod::Nearest }),
@@ -340,13 +336,26 @@ mod tests {
         };
         let d = client_update_data(&cur, &p);
         assert_eq!((&d["roundingMinutes"], &d["roundingMethod"]), (&json!(15), &json!("nearest")));
+        assert!(d.get("roundInvoiceHours").is_none(), "valget for fakturaer er ikke rørt");
+        // Kontakten "Brug afrunding på fakturaer" sendes, når den er rørt, og kun den.
+        for on in [true, false] {
+            let d = client_update_data(&cur, &ClientPatch { round_invoice_hours: Some(on), ..ClientPatch::default() });
+            assert_eq!(d["roundInvoiceHours"], json!(on));
+            assert!(d.get("roundingEnabled").is_none(), "reglen er ikke rørt");
+        }
         // Bevidst ingen afrunding.
         let d = client_update_data(&cur, &ClientPatch { rounding: Some(ClientRounding::Off), ..ClientPatch::default() });
         assert_eq!(d["roundingEnabled"], json!(false));
-        assert!(d.get("roundingMinutes").is_none());
-        // Arv: ingen af felterne sendes.
+        assert!(d.get("roundInvoiceHours").is_none(), "web's eget valg står");
+        // En ny kunde: kun kontakten afgør fakturaerne.
+        let ny = |on| NewClient { name: "Ny".into(), rounding_enabled: Some(true), round_invoice_hours: on, ..NewClient::default() };
+        assert_eq!(serde_json::to_value(ny(Some(true))).unwrap()["roundInvoiceHours"], json!(true));
+        assert!(serde_json::to_value(ny(None)).unwrap().get("roundInvoiceHours").is_none());
+        // Arv: null rydder reglen. Udeladte felter er uændrede i web.
         let d = client_update_data(&cur, &ClientPatch { rounding: Some(ClientRounding::Inherit), ..ClientPatch::default() });
-        assert!(d.get("roundingEnabled").is_none() && d.get("roundingMethod").is_none());
+        for k in ["roundingEnabled", "roundingMinutes", "roundingMethod"] {
+            assert_eq!(d.get(k), Some(&Value::Null), "{k}");
+        }
     }
 
     #[test]

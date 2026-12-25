@@ -714,6 +714,8 @@ impl Repository for LocalRepo {
                     rounding_enabled: input.rounding_enabled,
                     rounding_minutes: input.rounding_minutes,
                     rounding_method: input.rounding_method,
+                    // Lokalt gælder reglen altid fakturaer, så der er intet valg at gemme.
+                    round_invoice_hours: None,
                     default_billable: input.default_billable.unwrap_or(true),
                     color: input.color,
                     domains,

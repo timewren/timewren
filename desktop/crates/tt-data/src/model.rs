@@ -103,6 +103,9 @@ pub struct Client {
     pub rounding_enabled: Option<bool>,
     pub rounding_minutes: Option<i32>,
     pub rounding_method: Option<String>,
+    /// Web's "Brug afrunding på fakturaer" (0.43). `None` = lokal kunde, hvor
+    /// reglen altid gælder fakturaen, eller en server uden feltet.
+    pub round_invoice_hours: Option<bool>,
     #[serde(default = "yes")]
     pub default_billable: bool,
     pub color: Option<String>,
@@ -174,6 +177,9 @@ pub struct NewClient {
     pub rounding_minutes: Option<i32>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub rounding_method: Option<String>,
+    /// Se [`Client::round_invoice_hours`]. `None` = serverens standard (fra).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub round_invoice_hours: Option<bool>,
 }
 
 /// Delvis rettelse. `None` = uændret.
@@ -217,6 +223,9 @@ pub struct ClientPatch {
     /// `Some` = nyt afrundingsvalg (også "arv" og "ingen"); `None` = uændret.
     #[serde(skip)]
     pub rounding: Option<tt_core::afrunding::ClientRounding>,
+    /// Se [`Client::round_invoice_hours`].
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub round_invoice_hours: Option<bool>,
 }
 
 /// Kundens domæner som web's `normalizeClientDomains`: små bogstaver, uden

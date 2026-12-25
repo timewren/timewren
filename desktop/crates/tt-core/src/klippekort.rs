@@ -146,14 +146,26 @@ pub fn ceil_prepaid_hours(hours: f64) -> f64 {
     ((hours - f64::EPSILON) * 100.0).ceil() / 100.0
 }
 
+/// Fjern float-støj, før der rundes op (`snap` i hours.ts).
+fn snap(value: f64) -> f64 {
+    js::round(value * 1e6) / 1e6
+}
+
 /// Timerne, et træk faktisk koster: rundet op til hele klip, hvis kortet har
 /// en klip-størrelse, ellers afrundet til 2 decimaler
 /// (`normalizePrepaidDeductionHours`).
 pub fn normalize_deduction_hours(hours: f64, clip_size_minutes: Option<i32>) -> f64 {
     match clip_size_minutes {
         Some(clip) if clip > 0 => {
-            let clip_hours = f64::from(clip) / 60.0;
-            ceil_prepaid_hours((hours / clip_hours).ceil() * clip_hours)
+            let clip = f64::from(clip);
+            let mut clips = snap(hours * 60.0 / clip).ceil();
+            // Poster gemmes i hundrededele af en time, så 40 min står som 0,67 t
+            // (40,2 min). Ét klip færre dækker posten, hvis det afrundet til
+            // hundrededele når op på den: to klip à 20 min, ikke tre.
+            if clips > 1.0 && round_prepaid_hours((clips - 1.0) * clip / 60.0) >= round_prepaid_hours(hours) {
+                clips -= 1.0;
+            }
+            snap(clips * clip * 100.0 / 60.0).ceil() / 100.0
         }
         _ => round_prepaid_hours(hours),
     }

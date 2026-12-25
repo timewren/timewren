@@ -2013,6 +2013,8 @@ impl IndstillingerScreen {
                         let rec = self.recording == Some(i);
                         let shown = if rec {
                             t("indstillinger.genveje.tryk").to_string()
+                        } else if s.keys.is_empty() {
+                            t("d21.keys.off").to_string()
                         } else {
                             shortcut_display(&s.keys, mac)
                         };
@@ -2043,6 +2045,30 @@ impl IndstillingerScreen {
                                 .text_sm()
                                 .child(shown),
                         )
+                        // Fast plads, så rækkerne flugter, også uden knap.
+                        .child(div().w(px(104.)).flex_none().flex().justify_end().children(
+                            (s.global && !rec && !s.keys.is_empty()).then(|| {
+                                let action = s.action.clone();
+                                Button::new(("genvej-fra", i))
+                                    .label(t("d21.keys.turn_off"))
+                                    .ghost()
+                                    .small()
+                                    .accessibility_label(tf("d21.keys.turn_off_for", &[("navn", &s.label)]))
+                                    .on_click(cx.listener(move |this, _, _, cx| {
+                                        this.recording = None;
+                                        crate::hotkeys::unbind(&action, cx);
+                                        this.update(
+                                            t("d21.keys.turned_off"),
+                                            move |s| {
+                                                if let Some(sc) = s.shortcuts.get_mut(i) {
+                                                    sc.keys.clear();
+                                                }
+                                            },
+                                            cx,
+                                        );
+                                    }))
+                            }),
+                        ))
                         .child(
                             Button::new(("genvej-skift", i))
                                 .label(if rec {
@@ -2862,6 +2888,15 @@ mod probe_tests {
             "shift-cmd-y",
             "de globale genveje følger valget"
         );
+        // Slå den fra: den er væk hos OS'et og i indstillingerne, og kan vælges igen.
+        p.click(cx, ("genvej-fra", 0usize));
+        assert_eq!(p.mock.settings().unwrap().shortcuts[0].keys, "");
+        assert!(crate::hotkeys::bindings().iter().all(|b| b.cmd != crate::hotkeys::HotkeyCmd::ToggleTimer));
+        p.assert_label(cx, "Slået fra");
+        p.click(cx, ("genvej-skift", 0usize));
+        p.press(cx, "shift-cmd-y");
+        assert_eq!(p.mock.settings().unwrap().shortcuts[0].keys, "shift-cmd-y");
+        assert_eq!(crate::hotkeys::bindings()[0].keys, "shift-cmd-y");
         // Tilbage til standarden, så andre tests ser de rigtige genveje
         let default =
             crate::genveje::default_global("timer.toggle", crate::genveje::Os::current()).unwrap();

@@ -106,6 +106,9 @@ pub struct Customer {
     pub address: CustomerAddress,
     /// Afrunding af fakturatid på kunden (arv, ingen eller en regel).
     pub rounding: tt_core::afrunding::ClientRounding,
+    /// Bruges afrundingen på kundens fakturaer (web's `roundInvoiceHours`)?
+    /// `None` lokalt, hvor reglen altid gælder, og fra en server uden feltet.
+    pub round_invoices: Option<bool>,
 }
 
 /// Kundens postadresse som i web. Tomme felter er `None`.
@@ -166,8 +169,10 @@ pub struct CustomerInput {
     pub payment_terms_days: Option<u32>,
     /// `None` = uændret adresse ved rettelse (ingen ved oprettelse).
     pub address: Option<CustomerAddress>,
-    /// Se `Customer::rounding`.
-    pub rounding: tt_core::afrunding::ClientRounding,
+    /// Se `Customer::rounding`. `None` = ikke rørt.
+    pub rounding: Option<tt_core::afrunding::ClientRounding>,
+    /// Se `Customer::round_invoices`. `None` = ikke rørt.
+    pub round_invoices: Option<bool>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

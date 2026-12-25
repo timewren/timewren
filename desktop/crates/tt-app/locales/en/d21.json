@@ -70,6 +70,10 @@
   "d21.keys.failed_many": "The shortcuts {keys} are already used by other programs",
   "d21.keys.reset": "The shortcut for {action} was not valid and has been reset to the default",
   "d21.keys.saved": "The shortcut was saved",
+  "d21.keys.off": "Off",
+  "d21.keys.turn_off": "Turn off",
+  "d21.keys.turn_off_for": "Turn off the shortcut: {navn}",
+  "d21.keys.turned_off": "The shortcut is turned off",
   "d21.tracking.off": "Tracking is paused",
   "d21.tracking.on": "Tracking is running again",
   "d21.keys.unbound": "{action} has no global shortcut because its default is already used by another action. Choose one under Settings → Shortcuts"

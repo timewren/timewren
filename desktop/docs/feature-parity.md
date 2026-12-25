@@ -25,7 +25,7 @@ Matrixen viser hver brugerrettet funktion i webappen og om desktop-appen har den
 | Timer synkroniseret med web og mobil | findes | findes | Samme timer-state som web (`extension.updateTimerState`, SSE) |
 | Beskrivelse ved stop uden tekst | **ny** | **ny** | Som web: projektets navn, ellers kundens, ellers "Tidsregistrering" (før "Uden beskrivelse", der havnede på fakturaen). `tt-core/src/beskrivelse.rs` |
 | Hurtig registrering (timer + kunde + tekst) | findes | findes | Hjem-skærmen |
-| Global genvej til hurtig registrering | **ny** | **ny** | ⌃⌥N (macOS) / Ctrl+Shift+F11 (Windows): viser vinduet med markøren i timefeltet. Kan ændres i Indstillinger → Genveje |
+| Global genvej til hurtig registrering | **ny** | **ny** | ⌃⌥N (macOS) / Ctrl+Shift+F11 (Windows): viser vinduet med markøren i timefeltet. Kan ændres eller slås fra i Indstillinger → Genveje |
 | Globale genveje til timer og app | findes | findes | Start/pause, stop, vis app, pause sporing |
 | Ret, flyt, forlæng og slet poster | findes | findes | Kalenderen: træk, Enter retter, sletning med bekræftelse |
 | Poster uden tidspunkt ("1,5 t") | findes | findes | |
@@ -37,7 +37,7 @@ Matrixen viser hver brugerrettet funktion i webappen og om desktop-appen har den
 | Forslag fra kalender (Mac-kalender, ICS-feed) | findes | findes | Mac-kalenderen kun på macOS; ICS på begge |
 | Tags på poster | mangler | mangler | Web har tags. Kræver tags i `extension.entries` og en vælger. Ca. 2 dage |
 | Masse-handlinger på poster | mangler | mangler | Vælg flere → flyt/fakturerbar/slet. Kan bygges på eksisterende endpoints. Ca. 2 dage |
-| Afrunding af fakturatid pr. kunde | **ny** | **ny** | Regel på kunden (`15 op`, `30 ned`, `10 nærmeste`, `ingen`). Runder fakturalinjer i lokale kladder; den registrerede tid røres ikke |
+| Afrunding af fakturatid pr. kunde | **ny** | **ny** | Regel på kunden (`15 op`, `30 ned`, `10 nærmeste`, `ingen`). Runder fakturalinjer i lokale kladder; med en konto kun når "Brug afrunding på fakturaer" (web's `roundInvoiceHours`) er slået til på kunden. Den registrerede tid røres ikke |
 | Afrunding pr. projekt og bruger | mangler | mangler | Reglen er porteret (`tt-core/src/afrunding.rs`), men brugerens indstilling findes ikke i device-API'et. Ca. 1 dag efter web-endpoint |
 | Timere under 60 sekunder | anderledes | anderledes | Desktop gemmer dem ikke (bevidst, mod støjposter); web gemmer 0,01 t. Til afgørelse |
 

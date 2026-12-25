@@ -298,10 +298,15 @@ pub struct ExportSettings {
 impl Settings {
     /// Genveje, der er kommet til siden indstillingerne blev gemt (fx
     /// "Hurtig registrering"), tilføjes med deres standard, så de kan ses
-    /// og ændres i Indstillinger → Genveje. Gemte genveje røres ikke.
+    /// og ændres i Indstillinger → Genveje. Gemte genveje røres ikke. Bruger
+    /// en af dem allerede standarden, kommer den nye til som slået fra (tom).
     pub fn add_missing_shortcuts(&mut self) {
-        for d in default_shortcuts() {
+        for mut d in default_shortcuts() {
             if self.shortcuts.iter().all(|s| s.action != d.action) {
+                let taken = self.shortcuts.iter().map(|s| (s.action.as_str(), s.label.as_str(), s.keys.as_str()));
+                if crate::genveje::conflict(&d.keys, &d.action, taken).is_some() {
+                    d.keys.clear();
+                }
                 let at = self.shortcuts.iter().rposition(|s| s.global).map_or(0, |i| i + 1);
                 let at = if d.global { at } else { self.shortcuts.len() };
                 self.shortcuts.insert(at, d);
@@ -858,7 +863,7 @@ pub fn validate_settings(s: &Settings) -> Result<()> {
         }
     }
     let mut seen: Vec<&str> = vec![];
-    for sc in &s.shortcuts {
+    for sc in s.shortcuts.iter().filter(|s| !s.keys.is_empty()) {
         if seen.contains(&sc.keys.as_str()) {
             return Err(BackendError::Validation(format!(
                 "Genvejen {} bruges to gange",
@@ -918,6 +923,16 @@ mod tests {
         s.add_missing_shortcuts();
         assert_eq!(s.shortcuts.len(), n, "kun én gang");
         assert_eq!(Settings::defaults().shortcuts.len(), n);
+        // Bruger en anden handling allerede standarden, er den nye slået fra,
+        // og indstillingerne kan stadig gemmes.
+        let mut s = Settings::defaults();
+        let quick = s.shortcuts.iter().find(|x| x.action == "entry.quick").unwrap().keys.clone();
+        s.shortcuts.retain(|x| x.action != "entry.quick");
+        s.shortcuts[1].keys = quick;
+        s.add_missing_shortcuts();
+        assert_eq!(s.shortcuts.iter().find(|x| x.action == "entry.quick").unwrap().keys, "");
+        s.shortcuts[2].keys.clear();
+        validate_settings(&s).expect("to, der er slået fra, er ikke dubletter");
     }
 
     /// Tauri #24: fejlrapportering er opt-in. Standarden er fra, og en

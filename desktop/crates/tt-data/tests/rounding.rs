@@ -153,3 +153,86 @@ fn kundens_valg_gemmes_og_kan_aendres_og_ryddes() {
         ClientRounding::Inherit
     );
 }
+
+/// Kladden for én post à 900 kr./t med reglen: (timer på linjen, beløb).
+fn invoiced(minutes: i32, method: RoundingMethod, hours: &str) -> (rust_decimal::Decimal, rust_decimal::Decimal) {
+    let repo = local(&FakeClock::new());
+    let (mut inv, _, mut lines) = block_on(async {
+        let c = repo
+            .create_client(NewClient {
+                name: "Bageriet".into(),
+                default_hourly_rate: Some(d("900")),
+                rounding_enabled: Some(true),
+                rounding_minutes: Some(minutes),
+                rounding_method: Some(method.as_str().into()),
+                ..Default::default()
+            })
+            .await
+            .unwrap();
+        let e = repo
+            .create_entry(NewTimeEntry {
+                client_id: Some(c.id.clone()),
+                description: "Webshop".into(),
+                hours: d(hours),
+                date: day(),
+                ..Default::default()
+            })
+            .await
+            .unwrap()
+            .entry;
+        let inv = repo
+            .create_invoice_draft(NewInvoiceDraft {
+                client_id: c.id,
+                time_entry_ids: vec![e.id.clone()],
+                ..Default::default()
+            })
+            .await
+            .unwrap();
+        let lines = repo.invoice_lines(&inv.id).await.unwrap();
+        (inv, e, lines)
+    });
+    assert_eq!(std::mem::take(&mut inv.amount), lines[0].amount);
+    let l = lines.remove(0);
+    (l.quantity, l.amount)
+}
+
+/// Timer gemmes med to decimaler, så 10 min står som 0,17 t (10,2 min). Reglen
+/// skal regne på de 10 minutter, ikke på 10,2, som web's `storedMinutes`.
+#[test]
+fn reglen_regner_paa_de_hele_minutter_posten_blev_gemt_fra() {
+    use RoundingMethod::{Down, Nearest, Up};
+    for (minutes, method, stored, hours, amount) in [
+        (10, Up, "0.17", "0.17", "153"),
+        (5, Up, "0.17", "0.17", "153"),
+        (5, Down, "0.08", "0.08", "72"),
+        (10, Down, "0.33", "0.33", "297"),
+        (10, Nearest, "0.08", "0.17", "153"),
+    ] {
+        assert_eq!(invoiced(minutes, method, stored), (d(hours), d(amount)), "{minutes} {method:?} af {stored} t");
+    }
+}
+
+/// Alle hele minutter 1-600 for alle intervaller og retninger mod de timer,
+/// web 0.43.1 sætter på fakturalinjen (fixturen er web's egne tal).
+#[test]
+fn fakturatimerne_er_web_s_for_alle_hele_minutter() {
+    let fx: serde_json::Value =
+        serde_json::from_str(include_str!("../../tt-core/tests/parity/fixtures/rounding-rates.json")).unwrap();
+    let cases = fx["wholeMinutes"].as_array().unwrap();
+    assert_eq!(cases.len(), 15);
+    let rules: [&dyn BusinessRules; 2] = [&CoreRules, &DefaultRules];
+    for case in cases {
+        let cfg = tt_data::rules::RoundingConfig {
+            enabled: Some(true),
+            minutes: Some(case["minutes"].as_i64().unwrap() as i32),
+            method: Some(tt_data::rules::RoundingMethod::parse(case["method"].as_str().unwrap())),
+        };
+        for (i, want) in case["invoiced"].as_array().unwrap().iter().enumerate() {
+            let stored = (rust_decimal::Decimal::from(i + 1) / rust_decimal::Decimal::from(60)).round_dp(2);
+            for (r, rules) in rules.iter().enumerate() {
+                let got = rules.round_hours(stored, Default::default(), cfg, Default::default());
+                assert_eq!(got, d(want.as_str().unwrap()), "{} min, {cfg:?}, regel {r}", i + 1);
+            }
+        }
+    }
+}

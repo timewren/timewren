@@ -432,6 +432,7 @@ impl State {
                 cvr: None,
                 color: color.map(str::to_string),
                 domains: domains.iter().map(|d| d.to_string()).collect(),
+                round_invoices: Some(false),
                 ..Customer::default()
             });
         }
@@ -1127,7 +1128,8 @@ impl Backend for MockBackend {
                 internal: input.internal,
                 payment_terms_days: input.payment_terms_days,
                 address: input.address.unwrap_or_default(),
-                rounding: input.rounding,
+                rounding: input.rounding.unwrap_or_default(),
+                round_invoices: Some(input.round_invoices.unwrap_or(false)),
             };
             s.customers.push(c.clone());
             Ok(c)
@@ -1164,7 +1166,8 @@ impl Backend for MockBackend {
                     country: blank(a.country),
                 };
             }
-            c.rounding = input.rounding;
+            c.rounding = input.rounding.unwrap_or(c.rounding);
+            c.round_invoices = input.round_invoices.or(c.round_invoices);
             Ok(c.clone())
         })
     }

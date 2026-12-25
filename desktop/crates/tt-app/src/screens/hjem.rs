@@ -69,8 +69,8 @@ impl Snapshot {
             today,
             timer: b.timer()?,
             week: uge::load(b, today, &projects)?,
-            // Radaren er en ekstra; fejler den, vises hjem uden.
-            radar: radar::load_cached(b, &customers, &projects, &entries).unwrap_or_default(),
+            // Hentes bagefter (`load_radar`): i cloud er det et kald pr. kunde.
+            radar: Default::default(),
             customers,
             projects,
             entries,
@@ -313,11 +313,19 @@ impl HjemScreen {
         self.load_seq += 1;
         let seq = self.load_seq;
         self.load_laer(cx);
-        self.ctx.fetch(cx, Snapshot::load, move |this, res, _| {
+        self.ctx.fetch(cx, Snapshot::load, move |this, mut res, cx| {
             if seq != this.load_seq {
                 return;
             }
-            if let Ok(s) = &res {
+            if let Ok(s) = &mut res {
+                // Vis den forrige radar, til den nye er hentet, men aldrig en
+                // anden kontos.
+                if let Some(old) = this.data.ready().map(|d| &d.radar)
+                    && old.groups.iter().all(|g| s.customers.iter().any(|c| c.id == g.customer_id))
+                {
+                    s.radar = old.clone();
+                }
+                this.load_radar(seq, s, cx);
                 this.error = None;
                 if this.timer_version.is_none_or(|v| s.timer.version > v) {
                     this.timer_version = Some(s.timer.version);
@@ -337,6 +345,22 @@ impl HjemScreen {
                 (Err(e), _) => Loadable::Failed(e.to_string().into()),
             };
         });
+    }
+
+    /// Radaren er en ekstra; fejler den, vises hjem uden.
+    fn load_radar(&mut self, seq: u64, s: &Snapshot, cx: &mut Context<Self>) {
+        let (customers, projects, entries) = (s.customers.clone(), s.projects.clone(), s.entries.clone());
+        self.ctx.fetch(
+            cx,
+            move |b| radar::load_cached(b, &customers, &projects, &entries),
+            move |this, res, _| {
+                if seq == this.load_seq
+                    && let Loadable::Ready(d) = &mut this.data
+                {
+                    d.radar = res.unwrap_or_default();
+                }
+            },
+        );
     }
 
     fn mutate<T: Send + 'static>(
@@ -1417,6 +1441,15 @@ mod tests {
         Snapshot::load(&m as &dyn Backend).unwrap()
     }
 
+    /// Radaren koster et kald pr. kunde i cloud, så skærmen må ikke vente på den.
+    #[test]
+    fn hjem_venter_ikke_paa_radaren() {
+        let m = MockBackend::with_today(NaiveDate::from_ymd_opt(2026, 10, 26).unwrap());
+        let s = Snapshot::load(&m as &dyn Backend).unwrap();
+        assert!(!super::radar::load(&m, &s.customers, &s.projects).unwrap().is_empty(), "demoen har ufaktureret tid");
+        assert!(s.radar.is_empty());
+    }
+
     #[test]
     fn maal_etiket_farve_og_forslag_nu() {
         let s = snap();
@@ -1532,6 +1565,18 @@ mod probe_tests {
         cx.update_window(handle, |_, w, cx| w.click(id, cx))
             .unwrap();
         settle(cx, handle);
+    }
+
+    #[gpui_kit::test]
+    fn radaren_kommer_efter_skaermen_og_bliver_staaende_ved_genhentning(cx: &mut TestAppContext) {
+        let (h, _app, hjem) = open(cx, testing::mock());
+        settle(cx, h);
+        let shown = |cx: &mut TestAppContext| hjem.read_with(cx, |s, _| s.shown_radar().unwrap().minutes);
+        let before = shown(cx);
+        assert!(before > 0);
+        hjem.update(cx, |s, cx| s.reload(cx));
+        settle(cx, h);
+        assert_eq!(shown(cx), before);
     }
 
     /// gendan: ugens total og et projekt over budget.

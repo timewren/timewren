@@ -112,12 +112,15 @@ impl BusinessRules for DefaultRules {
         }
         let method = project.method.or(client.method).or(user.method).unwrap_or_default();
         let step = Decimal::from(minutes);
-        let total_minutes = hours * Decimal::from(60);
+        let raw = hours * Decimal::from(60);
+        let whole = raw.round_dp_with_strategy(0, rust_decimal::RoundingStrategy::MidpointAwayFromZero);
+        // Som `tt_core::afrunding::stored_minutes`.
+        let total_minutes = if (raw - whole).abs() <= Decimal::new(3, 1) { whole } else { raw };
         let units = total_minutes / step;
         let rounded = match method {
             RoundingMethod::Up => units.ceil(),
             RoundingMethod::Down => units.floor(),
-            RoundingMethod::Nearest => units.round(),
+            RoundingMethod::Nearest => (units + Decimal::new(5, 1)).floor(),
         };
         (rounded * step / Decimal::from(60)).round_dp(2)
     }

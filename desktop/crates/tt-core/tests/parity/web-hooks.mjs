@@ -21,18 +21,28 @@ function withExtension(base) {
 }
 
 export function resolve(specifier, context, next) {
+  if (specifier === "./catalog-modules") {
+    return next(new URL("./catalog-modules.mjs", import.meta.url).href, context);
+  }
   let base = null;
   if (specifier.startsWith("@/")) {
     base = path.join(webSrc, specifier.slice(2));
   } else if (
     (specifier.startsWith("./") || specifier.startsWith("../")) &&
-    context.parentURL?.startsWith("file:")
+    context.parentURL?.startsWith("file:") &&
+    !context.parentURL.includes("/node_modules/")
   ) {
     base = path.resolve(path.dirname(new URL(context.parentURL).pathname), specifier);
   }
   if (base) {
     const file = withExtension(base);
-    if (file) return next(pathToFileURL(file).href, context);
+    if (file) {
+      const url = pathToFileURL(file).href;
+      // Web importerer sine JSON-kataloger uden importattribut; Node kræver den.
+      return file.endsWith(".json")
+        ? { url, format: "json", importAttributes: { type: "json" }, shortCircuit: true }
+        : next(url, context);
+    }
   }
   return next(specifier, context);
 }

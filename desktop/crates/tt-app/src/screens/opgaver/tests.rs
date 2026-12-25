@@ -711,10 +711,12 @@ mod probe {
         .unwrap();
         cx.run_until_parked();
         assert_eq!(status_of(&mock, "opg_2"), TaskStatus::InProgress);
-        cx.update_window(h, |_, w, cx| w.press("[", cx)).unwrap();
-        cx.update_window(h, |_, w, cx| w.press("[", cx)).unwrap();
-        cx.run_until_parked();
-        assert_eq!(status_of(&mock, "opg_2"), TaskStatus::Backlog);
+        // Ét flyt ad gangen: to samtidige skrivninger har ingen fast rækkefølge.
+        for want in [TaskStatus::Todo, TaskStatus::Backlog] {
+            cx.update_window(h, |_, w, cx| w.press("[", cx)).unwrap();
+            cx.run_until_parked();
+            assert_eq!(status_of(&mock, "opg_2"), want);
+        }
         // Ved kanten sker der ingenting.
         cx.update_window(h, |_, w, cx| w.press("[", cx)).unwrap();
         cx.run_until_parked();

@@ -70,6 +70,10 @@
   "d21.keys.failed_many": "Snarveiene {keys} brukes allerede av andre programmer",
   "d21.keys.reset": "Snarveien for {action} var ikke gyldig og er satt tilbake til standard",
   "d21.keys.saved": "Snarveien er lagret",
+  "d21.keys.off": "Slått av",
+  "d21.keys.turn_off": "Slå av",
+  "d21.keys.turn_off_for": "Slå av snarveien: {navn}",
+  "d21.keys.turned_off": "Snarveien er slått av",
   "d21.tracking.off": "Sporingen er satt på pause",
   "d21.tracking.on": "Sporingen er på igjen",
   "d21.keys.unbound": "{action} har ingen global snarvei fordi standarden allerede brukes av en annen handling. Velg en under Innstillinger → Snarveier"

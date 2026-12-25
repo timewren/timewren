@@ -387,6 +387,9 @@ fn client_rounding_choice_is_exported() {
         assert_eq!(data["name"], "Bageriet");
         let got = ["roundingEnabled", "roundingMinutes", "roundingMethod"].map(|k| data[k].clone());
         assert_eq!(got, want, "{rounding:?}");
+        // Uden flaget runder web ikke fakturaen, som den lokale app gjorde.
+        let flag = if rounding == on { json!(true) } else { Value::Null };
+        assert_eq!(data["roundInvoiceHours"], flag, "{rounding:?}");
     }
 }
 

@@ -386,6 +386,8 @@ fn client_item(c: &Client) -> Value {
     put(&mut d, "roundingEnabled", enabled.map(|x| json!(x)));
     put(&mut d, "roundingMinutes", minutes.map(|x| json!(x)));
     put(&mut d, "roundingMethod", method.map(|x| json!(x)));
+    // Lokalt runder reglen fakturaen; det skal den også efter importen.
+    put(&mut d, "roundInvoiceHours", (enabled == Some(true)).then(|| json!(true)));
     d.insert("defaultBillable".into(), json!(c.default_billable));
     json!({ "localId": c.id, "isArchived": c.archived(), "data": d })
 }

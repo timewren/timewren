@@ -70,6 +70,10 @@
   "d21.keys.failed_many": "Die Tastenkombinationen {keys} werden bereits von anderen Programmen verwendet",
   "d21.keys.reset": "Die Tastenkombination für {action} war ungültig und wurde auf den Standard zurückgesetzt",
   "d21.keys.saved": "Die Tastenkombination wurde gespeichert",
+  "d21.keys.off": "Aus",
+  "d21.keys.turn_off": "Ausschalten",
+  "d21.keys.turn_off_for": "Tastenkombination ausschalten: {navn}",
+  "d21.keys.turned_off": "Die Tastenkombination ist ausgeschaltet",
   "d21.tracking.off": "Die Erfassung ist pausiert",
   "d21.tracking.on": "Die Erfassung läuft wieder",
   "d21.keys.unbound": "{action} hat keine globale Tastenkombination, weil der Standard bereits für eine andere Aktion verwendet wird. Wähle eine unter Einstellungen → Tastenkombinationen"

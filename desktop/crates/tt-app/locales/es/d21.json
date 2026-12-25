@@ -70,6 +70,10 @@
   "d21.keys.failed_many": "Los atajos {keys} ya los usan otros programas",
   "d21.keys.reset": "El atajo de {action} no era válido y se ha restablecido al valor predeterminado",
   "d21.keys.saved": "El atajo se ha guardado",
+  "d21.keys.off": "Desactivado",
+  "d21.keys.turn_off": "Desactivar",
+  "d21.keys.turn_off_for": "Desactivar el atajo: {navn}",
+  "d21.keys.turned_off": "El atajo está desactivado",
   "d21.tracking.off": "El seguimiento está en pausa",
   "d21.tracking.on": "El seguimiento vuelve a estar en marcha",
   "d21.keys.unbound": "{action} no tiene atajo global, porque el valor predeterminado ya lo usa otra acción. Elige uno en Ajustes → Atajos"

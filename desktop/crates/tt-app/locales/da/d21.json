@@ -70,6 +70,10 @@
   "d21.keys.failed_many": "Genvejene {keys} bruges allerede af andre programmer",
   "d21.keys.reset": "Genvejen for {action} var ikke gyldig og er sat tilbage til standard",
   "d21.keys.saved": "Genvejen er gemt",
+  "d21.keys.off": "Slået fra",
+  "d21.keys.turn_off": "Slå fra",
+  "d21.keys.turn_off_for": "Slå genvejen fra: {navn}",
+  "d21.keys.turned_off": "Genvejen er slået fra",
   "d21.tracking.off": "Sporingen er sat på pause",
   "d21.tracking.on": "Sporingen kører igen",
   "d21.keys.unbound": "{action} har ingen global genvej, fordi standarden allerede bruges af en anden handling. Vælg en under Indstillinger → Genveje"

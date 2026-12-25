@@ -166,13 +166,28 @@ impl RoundingMethod {
     }
 }
 
+/// En halv hundrededel time i minutter (plus luft til float), som web's
+/// `STORED_MINUTE_TOLERANCE`.
+pub const STORED_MINUTE_TOLERANCE: f64 = 0.3 + 1e-9;
+
+/// Minutterne i et timetal, trukket tilbage til det hele minut, det blev gemt
+/// fra (web's `storedMinutes`). Timer gemmes med to decimaler, så 10 min står
+/// som 0,17 t (10,2 min) og 20 min som 0,33 t (19,8 min). Uden det bliver 10
+/// min til 20 med "10 op". Et timetal, der ligger længere fra et helt minut,
+/// bruges, som det er.
+pub fn stored_minutes(hours: f64) -> f64 {
+    let minutes = hours * 60.0;
+    let whole = crate::js::round(minutes);
+    if (minutes - whole).abs() <= STORED_MINUTE_TOLERANCE { whole } else { minutes }
+}
+
 /// Rund timer efter konfigurationen; uændret uden eller med slået-fra
 /// afrunding (`roundHours`). Op-afrunding giver aldrig 0 for positiv tid.
 pub fn round_hours(hours: f64, config: Option<&RoundingConfig>) -> f64 {
     let Some(config) = config.filter(|c| c.enabled) else {
         return hours;
     };
-    let total_minutes = hours * 60.0;
+    let total_minutes = stored_minutes(hours);
     let interval = f64::from(config.minutes);
     match config.method {
         RoundingMethod::Up => ((total_minutes / interval).ceil() * interval) / 60.0,

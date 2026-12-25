@@ -296,6 +296,23 @@ fn afrunding_af_tid() {
             "{row}"
         );
     }
+    // Alle hele minutter 1-600, som timerne gemmes (to decimaler), og timerne
+    // på web's fakturalinje.
+    for case in rows(&fx, "wholeMinutes") {
+        let cfg = RoundingConfig {
+            enabled: true,
+            minutes: case["minutes"].as_i64().unwrap() as i32,
+            method: RoundingMethod::parse(case["method"].as_str().unwrap()),
+        };
+        let invoiced = case["invoiced"].as_array().unwrap();
+        assert_eq!(invoiced.len(), 600);
+        for (i, want) in invoiced.iter().enumerate() {
+            let m = i + 1;
+            let stored: f64 = format!("{:.2}", m as f64 / 60.0).parse().unwrap();
+            let got = afrunding::round_hours(stored, Some(&cfg));
+            assert_eq!(format!("{got:.2}"), want.as_str().unwrap(), "{m} min, {cfg:?}");
+        }
+    }
     for row in rows(&fx, "disabled") {
         let cfg: Option<RoundingConfig> = de(&row[1]);
         assert_eq!(afrunding::round_hours(f(&row[0]), cfg.as_ref()), f(&row[2]));

@@ -10,6 +10,8 @@ Groups: `Breaking` (needs a `Migration` group in the same release), `Added`, `Ch
 
 ## [Unreleased]
 
+## [0.47.2] - 2026-12-27
+
 ### Added
 
 - Cloud: before you confirm a cancellation, the dialog shows when the plan and any extra seats end, the last day you can use the seats, and that seats may have to be bought again if you change your mind later.

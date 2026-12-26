@@ -559,7 +559,17 @@
     "stripeNoCustomer": "No subscription with payment found. Choose a plan first.",
     "noOrganization": "Your account has no workspace. Reload the page and try again.",
     "organizationChanged": "The active organization has changed since you opened this page. Reload the page and try again.",
-    "planInOtherOrganization": "Your account is already linked to a plan in another organization. Another owner or admin of this organization can choose the plan, or contact us."
+    "planInOtherOrganization": "Your account is already linked to a plan in another organization. Another owner or admin of this organization can choose the plan, or contact us.",
+    "extraSeatsPlanCancelled": "The plan is cancelled, so you cannot buy extra seats. Reactivate the plan first.",
+    "seatsLookupFailed": "We could not get your extra seats right now.",
+    "cancelNothingDone": "The cancellation did not go through. Neither the plan nor any extra seats are cancelled. We have been notified. You can cancel again in a moment or write to us.",
+    "cancelSeatsFailed": "The cancellation is not complete: we did not get confirmation that all of your extra seats are cancelled, and they may still renew. We have been notified. Cancel again and we will finish the rest, or write to us.",
+    "cancelPlanFailedSeatsStopped": "The cancellation is not complete: the extra seats are cancelled, but we did not get confirmation that the plan is. We have been notified. Cancel again and we will finish the rest, or write to us.",
+    "reactivateFailed": "We did not get confirmation that the plan is reactivated. The page shows the latest status. The extra seats have not been touched. We have been notified. You can try again in a moment or write to us.",
+    "reactivateSeatsFailed": "The plan continues, but we did not get confirmation that the extra seats do. The page shows the latest status. We have been notified. You can try again with Keep the seats, or write to us.",
+    "cancelPlanFailed": "We did not get confirmation that the plan is cancelled. Assume it is still running until the page shows an end date. We have been notified. Cancel again, or write to us.",
+    "stopSeatsFailed": "We did not get confirmation that all of your extra seats are stopped, and they may still renew. We have been notified. Try again in a moment, or write to us.",
+    "seatsNotResumable": "The seats cannot be resumed. They end on their date and have to be bought again if you want to keep them."
   },
   "tags": {
     "nameExists": "A tag named \"{name}\" already exists",

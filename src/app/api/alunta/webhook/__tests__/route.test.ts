@@ -38,6 +38,7 @@ vi.mock("@/lib/db", () => ({
       },
       subscriptions: {
         findFirst: vi.fn(async () => state.subscriptionRow),
+        findMany: vi.fn(async () => []),
       },
       users: {
         findFirst: vi.fn(async () => ({
@@ -99,6 +100,9 @@ vi.mock("@/lib/alunta", async (importActual) => {
             throw new Error("aluntaListAll not configured");
           return state.aluntaListAll(externalId);
         }),
+        listAllForCustomer: vi.fn(async (externalIds: string[]) =>
+          state.aluntaListAll ? state.aluntaListAll(externalIds[0]) : [],
+        ),
         addDiscount: vi.fn(async () => ({ data: {} })),
       },
     },
@@ -529,6 +533,110 @@ describe("seats-annullerings-ekko: sikker fallback ved API-fejl (fund 5)", () =>
     expect(captureRouteError).toHaveBeenCalled();
     // Eventet registreres som succes (fallbacken er den besluttede handling)
     expect(state.recordedEvents[0]?.status).toBe("success");
+  });
+});
+
+describe("opsagte ekstra pladser løber deres betalte periode ud (#1679)", () => {
+  const inDays = (days: number) =>
+    new Date(Date.now() + days * 86_400_000).toISOString();
+  const base = {
+    uuid: "base-1",
+    status: "active",
+    external_customer_id: "org-1",
+    metadata: null,
+    plan: { uuid: TEAM_MONTHLY },
+  };
+  const seatsSub = (uuid: string, over: Record<string, unknown> = {}) => ({
+    uuid,
+    status: "active",
+    quantity: 3,
+    external_customer_id: "org-1",
+    metadata: { replaces_subscription_uuids: [] },
+    plan: { uuid: TEAM_SEATS, name: "Team Ekstra pladser" },
+    ...over,
+  });
+  const ending = { status: "under_cancellation", end_date: inDays(5) };
+  const send = (event: string, subscription: Record<string, unknown>) => {
+    state.subscriptionRow = makeSubRow();
+    return POST(
+      makeRequest({
+        event,
+        data: { external_customer_id: "org-1", subscription },
+      }),
+    );
+  };
+
+  it.each(["subscription.cancelled", "subscription.updated"])(
+    "%s med fremtidig slutdato ændrer ikke pladserne",
+    async (event) => {
+      state.aluntaListAll = async () => [base, seatsSub("seats", ending)];
+      await send(event, seatsSub("seats", ending));
+      expect(state.updates).toEqual([]);
+    },
+  );
+
+  it.each([
+    ["ingen andre pladser", [], 2],
+    ["andre opsagte, betalte pladser", [seatsSub("b", ending)], 5],
+    ["andre pladser, der fornyes", [seatsSub("b")], null],
+  ])("subscription.ended med %s", async (_n, others, seats) => {
+    const ended = seatsSub("a", {
+      status: "cancelled",
+      end_date: inDays(-1),
+    });
+    state.aluntaListAll = async () => [base, ended, ...others];
+    await send("subscription.ended", ended);
+    expect(state.updates.map((u) => u.maxSeats)).toEqual(
+      seats === null ? [] : [seats],
+    );
+    expect(state.updates.every((u) => !("status" in u))).toBe(true);
+  });
+
+  it("slutter et tilkøb, tæller det, det erstattede, ikke igen", async () => {
+    const ended = seatsSub("new", {
+      status: "cancelled",
+      end_date: inDays(-1),
+      metadata: { replaces_subscription_uuids: ["old"] },
+    });
+    state.aluntaListAll = async () => [base, ended, seatsSub("old", ending)];
+    await send("subscription.ended", ended);
+    expect(state.updates.map((u) => u.maxSeats)).toEqual([2]);
+  });
+
+  it("opsagt på grund af manglende betaling sænker med det samme", async () => {
+    const unpaid = seatsSub("a", { ...ending, end_reason: "payment_failure" });
+    state.aluntaListAll = async () => [base, unpaid];
+    await send("subscription.cancelled", unpaid);
+    expect(state.updates[0]?.maxSeats).toBe(2);
+  });
+
+  it.each([
+    ["fornyes pladserne, får admin besked uden persondata", [seatsSub("s")], 1],
+    ["er pladserne opsagt, er der intet at melde", [seatsSub("s", ending)], 0],
+  ])("planen slutter: %s", async (_n, seats, alerts) => {
+    state.aluntaListAll = async () => [base, ...seats];
+    await send("subscription.ended", {
+      ...base,
+      status: "cancelled",
+      end_date: inDays(-1),
+    });
+    const calls = notifyAdminMock.mock.calls.filter(
+      ([type]) => type === "subscription_mismatch",
+    );
+    expect(calls).toHaveLength(alerts);
+    for (const [, data] of calls) expect(Object.keys(data)).toEqual(["reason"]);
+    expect(state.recordedEvents.at(-1)?.status).toBe(
+      alerts ? "needs_review" : "success",
+    );
+    expect(state.cancelled).toEqual([]);
+  });
+
+  it("planen slutter, og opslaget fejler: admin skal kigge", async () => {
+    state.aluntaListAll = async () => {
+      throw new Error("Alunta API 500");
+    };
+    await send("subscription.ended", { ...base, status: "cancelled" });
+    expect(state.recordedEvents.at(-1)?.status).toBe("needs_review");
   });
 });
 

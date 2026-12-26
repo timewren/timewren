@@ -51,6 +51,8 @@ export const DEMO_BLOCKED_PROCEDURES: ReadonlySet<string> = new Set([
   "subscription.changePlan",
   "subscription.cancel",
   "subscription.reactivate",
+  "subscription.stopSeats",
+  "subscription.keepSeats",
   "subscription.requestTrialExtension",
   "storeBilling.verifyApple",
   "storeBilling.verifyGoogle",

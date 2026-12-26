@@ -480,7 +480,10 @@ export const USER_EXPORT_EXCLUDED: Record<
   // Login og enheder
   accounts: x("login", "Login-forbindelser og adgangskode-hash."),
   sessions: x("login", "Login-sessioner (token, IP)."),
-  verifications: x("login", "Engangskoder."),
+  verifications: x(
+    "login",
+    "Engangskoder. Rummer også sporet af pladser, der er opsagt sammen med planen (seat-stop:): Alunta-id, organisationens id, slutdato og en markering, ingen navne eller mails. Det ligger til pladsernes slutdato, men slettes straks sammen med organisationen eller kontoen.",
+  ),
   passkeys: x("login", "Passkeys."),
   twoFactors: x("login", "Hemmeligheder til totrinsbekræftelse."),
   trustedDevices: x("login", "Betroede enheder."),

@@ -26,6 +26,11 @@ import { useBrand } from "@/components/BrandContext";
 import { PageHeader } from "@/components/dashboard-nav";
 import { AdminOnlyNotice } from "@/components/settings/AdminOnlyNotice";
 import { CancelSubscriptionModal } from "@/components/subscription/CancelSubscriptionModal";
+import {
+  ReactivationSeats,
+  reactivationSeatState,
+} from "@/components/subscription/ReactivationSeats";
+import { SeatAddOnNotice } from "@/components/subscription/SeatAddOnNotice";
 import { StoreSubscriptionCard } from "@/components/subscription/StoreSubscriptionCard";
 import { TimewrenBillingPanel } from "@/components/subscription/TimewrenBillingPanel";
 import { FoundingCustomerBadge } from "@/components/ui/FoundingCustomerBadge";
@@ -422,20 +427,77 @@ export default function SubscriptionPage() {
     },
     onError: (error) => toast.error(error.message),
   });
+  // Ekstra pladser er et særskilt abonnement; vis, hvis de følger en anden
+  // kurs end planen (#1683).
+  const seatAddOnsQuery = trpc.subscription.seatAddOns.useQuery(undefined, {
+    enabled:
+      billingQuery.enabled &&
+      !!details?.hasAluntaSubscription &&
+      (details.planTier === "team" || details.planTier === "business"),
+  });
+  const reactivationSeats = reactivationSeatState(seatAddOnsQuery);
+  // Ældre data kan være fra før opsigelsen: vis dem ikke som gældende.
+  const seatAddOns =
+    reactivationSeats.isLoading || reactivationSeats.isError
+      ? undefined
+      : seatAddOnsQuery.data;
+  const refreshCancellation = () => {
+    void utils.subscription.getDetails.invalidate();
+    void utils.subscription.seatAddOns.invalidate();
+    void utils.subscription.cancellationPreview.invalidate();
+  };
+  // Også ved fejl: noget af opsigelsen kan være gennemført.
+  const onCancellationError = (error: { message: string }) => {
+    refreshCancellation();
+    toast.error(error.message, { duration: 15_000 });
+  };
   const cancelMutation = trpc.subscription.cancel.useMutation({
-    onSuccess: () => {
-      void utils.subscription.getDetails.invalidate();
+    onSuccess: ({ needsReview }) => {
+      refreshCancellation();
       setShowCancelModal(false);
-      toast.success(t("toast.canceled"));
+      if (needsReview) {
+        toast.warning(t("toast.canceledNeedsReview"), { duration: 15_000 });
+      } else {
+        toast.success(t("toast.canceled"));
+      }
     },
-    onError: (error) => toast.error(error.message),
+    onError: onCancellationError,
   });
   const reactivateMutation = trpc.subscription.reactivate.useMutation({
-    onSuccess: () => {
-      void utils.subscription.getDetails.invalidate();
-      toast.success(t("toast.reactivated"));
+    onSuccess: ({ seatsGone, seatsUnknown }) => {
+      refreshCancellation();
+      if (seatsUnknown || seatsGone > 0) {
+        toast.warning(
+          t(
+            seatsUnknown
+              ? "toast.reactivatedSeatsUnknown"
+              : "toast.reactivatedWithoutSeats",
+          ),
+          { duration: 15_000 },
+        );
+      } else {
+        toast.success(t("toast.reactivated"));
+      }
     },
-    onError: (error) => toast.error(error.message),
+    onError: onCancellationError,
+  });
+  const stopSeatsMutation = trpc.subscription.stopSeats.useMutation({
+    onSuccess: ({ needsReview }) => {
+      refreshCancellation();
+      if (needsReview) {
+        toast.warning(t("toast.seatsStoppedNeedsReview"), { duration: 15_000 });
+      } else {
+        toast.success(t("toast.seatsStopped"));
+      }
+    },
+    onError: onCancellationError,
+  });
+  const keepSeatsMutation = trpc.subscription.keepSeats.useMutation({
+    onSuccess: () => {
+      refreshCancellation();
+      toast.success(t("toast.seatsKept"));
+    },
+    onError: onCancellationError,
   });
   const trialExtensionMutation =
     trpc.subscription.requestTrialExtension.useMutation({
@@ -852,13 +914,26 @@ export default function SubscriptionPage() {
                 <p className="mt-1 text-sm text-yellow-700 dark:text-yellow-400">
                   {t("pendingCancel.reactivateHint")}
                 </p>
+                <ReactivationSeats
+                  seats={reactivationSeats.seats}
+                  isLoading={reactivationSeats.isLoading}
+                  isError={reactivationSeats.isError}
+                  formatDate={dates.long}
+                />
               </div>
             </div>
             <button
               type="button"
-              onClick={() => reactivateMutation.mutate()}
-              disabled={reactivateMutation.isPending}
-              className="shrink-0 rounded-lg bg-yellow-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-yellow-700 disabled:opacity-50"
+              onClick={() =>
+                reactivateMutation.mutate({
+                  organizationId: details.organizationId,
+                  includeSeats: reactivationSeats.includeSeats,
+                })
+              }
+              disabled={
+                reactivateMutation.isPending || reactivationSeats.isLoading
+              }
+              className="shrink-0 rounded-lg bg-yellow-700 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-yellow-800 disabled:opacity-50"
             >
               {reactivateMutation.isPending
                 ? t("pendingCancel.reactivating")
@@ -866,6 +941,21 @@ export default function SubscriptionPage() {
             </button>
           </div>
         </div>
+      )}
+
+      {seatAddOns && (
+        <SeatAddOnNotice
+          planEnds={!!isCanceled}
+          status={seatAddOns}
+          isPending={stopSeatsMutation.isPending || keepSeatsMutation.isPending}
+          onStop={() =>
+            stopSeatsMutation.mutate({ organizationId: details.organizationId })
+          }
+          onResume={() =>
+            keepSeatsMutation.mutate({ organizationId: details.organizationId })
+          }
+          formatDate={dates.long}
+        />
       )}
 
       {/* Current Plan Card */}
@@ -962,7 +1052,7 @@ export default function SubscriptionPage() {
                       })}
               </p>
             )}
-            {details.nextBillingDate && (
+            {details.nextBillingDate && !isCanceled && (
               <p className="text-sm text-gray-500 dark:text-gray-400">
                 {isTrialing
                   ? t("plan.trialEnds", {
@@ -1740,11 +1830,9 @@ export default function SubscriptionPage() {
         organizationId={details.organizationId}
         isOpen={showCancelModal}
         onClose={() => setShowCancelModal(false)}
-        periodEnd={
-          details.currentPeriodEnd ? dates.long(details.currentPeriodEnd) : null
-        }
         pauseAvailable={details.status === "active"}
         isPending={cancelMutation.isPending}
+        formatDate={dates.long}
         onConfirm={(input) => cancelMutation.mutate(input)}
       />
     </div>

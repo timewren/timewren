@@ -1,4 +1,4 @@
-import { AluntaApiError, alunta } from "@/lib/alunta";
+import { AluntaApiError, type AluntaSubscription, alunta } from "@/lib/alunta";
 
 /**
  * En opsigelse hos Alunta lukker ikke adgangen: abonnementet står som
@@ -57,15 +57,23 @@ export function hasEnded(
 }
 
 /**
- * Opsig hos Alunta, når kontoen eller organisationen slettes. Alunta svarer
- * 422, hvis abonnementet allerede er opsagt; så er der intet at følge op på.
+ * Stop fornyelsen hos Alunta. Abonnementet løber til udgangen af det, der er
+ * betalt. Alunta svarer 422, hvis det allerede er opsagt; så er der intet at
+ * følge op på. Returnerer abonnementet, som det er bagefter. `onStopped` kaldes
+ * kun, når netop dette kald opsagde det.
  */
-export async function cancelUnlessEnding(uuid: string): Promise<void> {
+export async function cancelUnlessEnding(
+  uuid: string,
+  onStopped?: (sub: AluntaSubscription) => Promise<void>,
+): Promise<AluntaSubscription> {
   try {
-    await alunta.subscriptions.cancel(uuid);
+    const { data } = await alunta.subscriptions.cancel(uuid);
+    await onStopped?.(data);
+    return data;
   } catch (err) {
     if (!(err instanceof AluntaApiError) || err.status !== 422) throw err;
     const { data } = await alunta.subscriptions.get(uuid);
     if (!isUnderCancellation(data) && !hasEnded(data)) throw err;
+    return data;
   }
 }

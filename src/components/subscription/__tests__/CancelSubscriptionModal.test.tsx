@@ -1,4 +1,10 @@
 // @vitest-environment happy-dom
+import {
+  onlineManager,
+  QueryClient,
+  QueryClientProvider,
+  useQuery,
+} from "@tanstack/react-query";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -10,16 +16,21 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   pause: vi.fn(),
+  preview: {} as Record<string, unknown>,
 }));
 
 vi.mock("next-intl", async (importOriginal) => ({
   ...(await importOriginal<typeof import("next-intl")>()),
-  useTranslations: () => (key: string) => key,
+  useTranslations: () => (key: string, values?: { date?: string }) =>
+    /^(plan|seats|free|reactivate)/.test(key)
+      ? `${key} ${JSON.stringify(values ?? {})}`
+      : key,
 }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock("@/providers/trpc-provider", () => ({
   trpc: {
     subscription: {
+      cancellationPreview: { useQuery: () => mocks.preview },
       requestPause: {
         useMutation: () => ({
           mutate: mocks.pause,
@@ -32,6 +43,7 @@ vi.mock("@/providers/trpc-provider", () => ({
 }));
 
 import { CancelSubscriptionModal } from "../CancelSubscriptionModal";
+import { ReactivationSeats, reactivationSeatState } from "../ReactivationSeats";
 
 (
   globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
@@ -42,6 +54,7 @@ let container: HTMLDivElement;
 
 beforeEach(() => {
   mocks.pause.mockReset();
+  mocks.preview = { data: null, isPending: false, isError: false };
   container = document.createElement("div");
   document.body.appendChild(container);
   root = createRoot(container);
@@ -72,9 +85,9 @@ function render(
         organizationId={organizationId}
         isOpen
         onClose={() => {}}
-        periodEnd="1. marts 2027"
         pauseAvailable={pauseAvailable}
         isPending={false}
+        formatDate={(date) => date.toISOString().slice(0, 10)}
         onConfirm={onConfirm}
       />,
     ),
@@ -162,3 +175,225 @@ describe("opsigelse med årsag", () => {
     });
   });
 });
+
+describe("slutdatoer før bekræftelsen (#1683)", () => {
+  const day = (d: string) => new Date(`${d}T22:59:59Z`);
+  const open = (preview: Record<string, unknown>) => {
+    mocks.preview = {
+      data: null,
+      isPending: false,
+      isError: false,
+      ...preview,
+    };
+    render(false);
+    const radio = document.querySelector(
+      'input[value="unused"]',
+    ) as HTMLInputElement;
+    act(() => radio.click());
+    act(() => button("next").click());
+    return document.body.textContent ?? "";
+  };
+  const data = (seats: string) => ({
+    data: {
+      planEndsAt: day("2027-01-20"),
+      seats: [{ quantity: 3, endsAt: day(seats) }],
+    },
+  });
+
+  it("samme dato: begge datoer og fortrydelse, intet om forskel", () => {
+    const text = open(data("2027-01-20"));
+    expect(text).toContain('planLine {"date":"2027-01-20"}');
+    expect(text).toContain('seatsPaid {"count":3,"date":"2027-01-20"}');
+    expect(text).toContain("undo");
+    // Intet må sige, at noget er stoppet, før kunden har bekræftet
+    expect(text).toContain("stopsOnConfirm");
+    expect(text).not.toContain("seatsLine");
+    expect(text).not.toContain("seatsAfterPlan");
+    expect(text).not.toContain("membersKept");
+  });
+
+  it("pladserne slutter først: medlemmerne beholder adgang", () => {
+    const text = open(data("2027-01-05"));
+    expect(text).toContain("membersKept");
+    expect(text).not.toContain("seatsAfterPlan");
+  });
+
+  it("planen slutter først: sidste brugsdag er planens slutdato", () => {
+    const text = open(data("2027-03-01"));
+    expect(text).toContain(
+      'seatsAfterPlan {"date":"2027-03-01","lastDay":"2027-01-20"}',
+    );
+    expect(text).not.toContain("membersKept");
+  });
+
+  it("overgangen til Gratis følger den dato, opsigelsen giver, aldrig en ældre", () => {
+    expect(open(data("2027-01-05"))).toContain(
+      'freeBody {"date":"2027-01-20"}',
+    );
+    act(() => root.unmount());
+    root = createRoot(container);
+    expect(open({ isError: true })).toContain("freeBodyNoDate {}");
+  });
+
+  it("uden ekstra pladser nævnes de ikke", () => {
+    const text = open({ data: { planEndsAt: day("2027-01-20"), seats: [] } });
+    expect(text).not.toContain("undo");
+    expect(text).not.toContain("seatsPaid");
+  });
+
+  it("venter på datoerne, men en fejl forhindrer ikke opsigelsen", () => {
+    expect(open({ isPending: true })).toContain("loading");
+    expect(button("confirm").disabled).toBe(true);
+    act(() => root.unmount());
+    root = createRoot(container);
+    expect(open({ isError: true })).toContain("loadFailed");
+    expect(button("confirm").disabled).toBe(false);
+  });
+});
+
+describe("før planen genaktiveres (#1683)", () => {
+  const seat = { quantity: 3, endsAt: new Date("2027-03-01T12:00:00Z") };
+  const show = (
+    props: Partial<Parameters<typeof ReactivationSeats>[0]>,
+  ): string => {
+    act(() =>
+      root.render(
+        <ReactivationSeats
+          seats={null}
+          isLoading={false}
+          isError={false}
+          formatDate={(date) => date.toISOString().slice(0, 10)}
+          {...props}
+        />,
+      ),
+    );
+    return container.textContent ?? "";
+  };
+
+  it("viser antal og slutdato for det, der fortsætter, og det, der ikke gør", () => {
+    expect(show({ seats: { continuing: seat, leftOut: [] } })).toBe(
+      'reactivateContinues {"count":3,"date":"2027-03-01"}',
+    );
+    expect(show({ seats: { continuing: null, leftOut: [seat] } })).toBe(
+      'reactivateLeftOut {"count":3,"date":"2027-03-01"}',
+    );
+  });
+
+  it("siger det, når status ikke kan læses, også med ældre data", () => {
+    expect(
+      show({ isError: true, seats: { continuing: seat, leftOut: [] } }),
+    ).toBe("reactivateUnknown {}");
+    expect(show({ seats: { continuing: null, leftOut: [] } })).toBe("");
+  });
+});
+
+type Seats = Parameters<typeof reactivationSeatState>[0]["data"];
+const lookup = vi.fn<() => Promise<Seats>>();
+
+function Banner() {
+  const state = reactivationSeatState(
+    useQuery({ queryKey: ["seats"], queryFn: lookup }),
+  );
+  return (
+    <>
+      <ReactivationSeats {...state} formatDate={(d) => d.toISOString()} />
+      <button type="button" disabled={state.isLoading}>
+        {state.includeSeats ? "med pladser" : "kun planen"}
+      </button>
+    </>
+  );
+}
+
+describe("genaktivering, mens opslaget af pladser prøves igen (#1683)", () => {
+  const seat = { quantity: 3, endsAt: new Date("2027-03-01T12:00:00Z") };
+  const beforeCancel: Seats = {
+    onReactivate: { continuing: null, leftOut: [] },
+  };
+  const afterCancel: Seats = {
+    onReactivate: { continuing: seat, leftOut: [] },
+  };
+  let client: QueryClient;
+
+  const text = () => container.querySelector("[role=status]")?.textContent;
+  const flush = (ms = 0) =>
+    act(async () => {
+      await vi.advanceTimersByTimeAsync(ms);
+    });
+
+  beforeEach(async () => {
+    vi.useFakeTimers();
+    lookup.mockReset().mockResolvedValueOnce(beforeCancel);
+    client = new QueryClient({
+      defaultOptions: { queries: { retry: 1, retryDelay: 1000 } },
+    });
+    act(() =>
+      root.render(
+        <QueryClientProvider client={client}>
+          <Banner />
+        </QueryClientProvider>,
+      ),
+    );
+    await flush();
+    expect(button("kun planen").disabled).toBe(false);
+  });
+  afterEach(() => {
+    onlineManager.setOnline(true);
+    client.clear();
+    vi.useRealTimers();
+  });
+
+  it("er spærret under genforsøget og åbner med svaret", async () => {
+    lookup.mockRejectedValueOnce(new Error("Alunta svarer ikke"));
+    lookup.mockResolvedValueOnce(afterCancel);
+    void client.invalidateQueries();
+    await flush(500);
+    expect(button("kun planen").disabled).toBe(true);
+    expect(text()).toBe("reactivateLoading {}");
+
+    await flush(1000);
+    expect(button("med pladser").disabled).toBe(false);
+    expect(text()).toContain("reactivateContinues");
+  });
+
+  it("åbner igen, når opslaget fejler, og tager kun planen med", async () => {
+    lookup.mockResolvedValueOnce(afterCancel);
+    void client.invalidateQueries();
+    await flush();
+    expect(button("med pladser").disabled).toBe(false);
+
+    lookup.mockRejectedValue(new Error("Alunta svarer ikke"));
+    void client.invalidateQueries();
+    await flush(1500);
+    expect(button("kun planen").disabled).toBe(false);
+    expect(text()).toBe("reactivateUnknown {}");
+  });
+
+  it("låses ikke, når kunden er offline", async () => {
+    onlineManager.setOnline(false);
+    void client.invalidateQueries();
+    await flush();
+    expect(button("kun planen").disabled).toBe(false);
+    expect(text()).toBe("reactivateUnknown {}");
+  });
+});
+
+it.each([
+  ["da", "Genaktiverer du nu, "],
+  ["en", "If you reactivate now, "],
+  ["de", "Wenn du jetzt reaktivierst, "],
+  ["es", "Si reactivas ahora, "],
+])(
+  "teksterne ved genaktivering begynder med betingelsen (%s)",
+  async (locale, condition) => {
+    const { seatAddOns } = (
+      await import(`@/i18n/messages/${locale}/settingsSubscription.json`)
+    ).default as { seatAddOns: Record<string, string> };
+    for (const key of [
+      "reactivateContinues",
+      "reactivateLeftOut",
+      "reactivateLeftOutNoDate",
+    ]) {
+      expect(seatAddOns[key].startsWith(condition), key).toBe(true);
+    }
+  },
+);

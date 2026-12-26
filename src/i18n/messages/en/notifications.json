@@ -229,7 +229,7 @@
       "seat_drift": "Seat drift detected",
       "churn_risk": "Churn playbook triggered",
       "subscription_duplicate": "Possible duplicate subscription",
-      "subscription_mismatch": "Stripe and TimeWren disagree on subscriptions",
+      "subscription_mismatch": "Subscription and payment provider do not match",
       "feedback_received": "New feedback from a user",
       "beta_tester_signup": "New beta tester for the mobile app"
     },
@@ -245,7 +245,7 @@
       "seat_drift": "Seat drift",
       "churn_risk": "Churn risk",
       "subscription_duplicate": "Possible duplicate subscription",
-      "subscription_mismatch": "Stripe and TimeWren disagree on subscriptions",
+      "subscription_mismatch": "Subscription and payment provider do not match",
       "feedback_received": "New feedback: {name}",
       "beta_tester_signup": "New beta tester: {name}"
     },

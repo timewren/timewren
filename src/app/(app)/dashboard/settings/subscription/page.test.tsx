@@ -9,6 +9,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
   details: {} as Record<string, unknown>,
   refetch: vi.fn(),
+  seats: undefined as Record<string, unknown> | undefined,
+  mutate: vi.fn(),
 }));
 
 vi.mock("next/navigation", () => ({
@@ -16,7 +18,8 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({ replace: vi.fn() }),
 }));
 vi.mock("next-intl", () => ({
-  useTranslations: () => (key: string) => key,
+  useTranslations: () => (key: string) =>
+    key.startsWith("format.") ? "yyyy-MM-dd" : key,
   useLocale: () => "da",
 }));
 vi.mock("sonner", () => ({
@@ -43,13 +46,21 @@ vi.mock("@/providers/trpc-provider", () => {
     new Proxy(() => undefined, {
       get(_target, prop: string) {
         if (prop === "useQuery") {
-          return () =>
-            path.join(".") === "subscription.getDetails"
-              ? mocks.details
-              : { data: undefined, isLoading: false };
+          return () => {
+            const name = path.join(".");
+            if (name === "subscription.getDetails") return mocks.details;
+            if (name === "subscription.seatAddOns" && mocks.seats) {
+              return mocks.seats;
+            }
+            return { data: undefined, isLoading: false };
+          };
         }
         if (prop === "useMutation") {
-          return () => ({ mutateAsync: vi.fn(), isPending: false });
+          return () => ({
+            mutate: (input: unknown) => mocks.mutate(path.join("."), input),
+            mutateAsync: vi.fn(),
+            isPending: false,
+          });
         }
         if (prop === "useUtils") return () => node(["utils"]);
         return node([...path, prop]);
@@ -78,6 +89,8 @@ const button = (text: string) =>
 
 beforeEach(() => {
   mocks.refetch.mockClear();
+  mocks.mutate.mockClear();
+  mocks.seats = undefined;
   container = document.createElement("div");
   document.body.appendChild(container);
   root = createRoot(container);
@@ -123,5 +136,115 @@ describe("abonnementssiden", () => {
 
     expect(container.textContent).toContain("states.none");
     expect(button("states.choosePlan")).toBeDefined();
+  });
+
+  describe("en opsagt plan med ekstra pladser (#1683)", () => {
+    const plan = (cancelAtPeriodEnd: boolean) => ({
+      isLoading: false,
+      isError: false,
+      refetch: mocks.refetch,
+      data: {
+        organizationId: "org-a",
+        status: "active",
+        planTier: "team",
+        planName: "Team",
+        billingCycle: "monthly",
+        cancelAtPeriodEnd,
+        currentPeriodEnd: new Date("2027-01-14T12:00:00Z"),
+        nextBillingDate: new Date("2027-01-14T12:00:00Z"),
+        hasAluntaSubscription: true,
+        displayPrice: "",
+        includedSeats: 3,
+        extraSeats: 4,
+        seatCount: 7,
+        limits: { maxActiveClients: null, maxSeats: 10 },
+        usage: { activeClients: 1 },
+        priceByCycle: {
+          monthly: { actual: 1, original: 1 },
+          yearly: { actual: 1, original: 1 },
+        },
+      },
+    });
+    const seat = { quantity: 4, endsAt: new Date("2027-03-01T12:00:00Z") };
+    const lookup = (state: Record<string, unknown>) => ({
+      data: {
+        renewing: 0,
+        ending: [seat],
+        resumable: 4,
+        onReactivate: { continuing: seat, leftOut: [] },
+      },
+      isLoading: false,
+      isFetching: false,
+      isError: false,
+      isPaused: false,
+      ...state,
+    });
+
+    it("spærrer Genaktivér, mens opslaget prøves igen med ældre data", async () => {
+      mocks.details = plan(true);
+      mocks.seats = lookup({ isFetching: true });
+      await render();
+      expect(container.textContent).toContain("reactivateLoading");
+      expect(button("pendingCancel.reactivate")?.disabled).toBe(true);
+    });
+
+    it.each([
+      ["lykkes", {}, true],
+      ["fejler", { isError: true }, false],
+    ])("åbner den, når opslaget %s", async (_name, state, includeSeats) => {
+      mocks.details = plan(true);
+      mocks.seats = lookup(state);
+      await render();
+      await act(async () => button("pendingCancel.reactivate")?.click());
+      expect(mocks.mutate).toHaveBeenCalledWith("subscription.reactivate", {
+        organizationId: "org-a",
+        includeSeats,
+      });
+    });
+
+    it.each([
+      ["fejler", { isError: true }],
+      ["kører igen", { isFetching: true }],
+      ["er sat på pause", { isPaused: true }],
+    ])(
+      "siger ikke, at pladserne fornyes stadig, når opslaget efter opsigelsen %s",
+      async (_name, state) => {
+        const renewing = (query: Record<string, unknown>) => {
+          const seats = lookup(query);
+          return {
+            ...seats,
+            data: {
+              ...seats.data,
+              renewing: 4,
+              ending: [],
+              onReactivate: { continuing: null, leftOut: [] },
+            },
+          };
+        };
+        // Siden er åben med løbende pladser, og kunden opsiger
+        mocks.details = plan(false);
+        mocks.seats = renewing({});
+        await render();
+        mocks.details = plan(true);
+        mocks.seats = renewing(state);
+        await render();
+        expect(container.textContent).not.toContain("renewingTitle");
+        expect(button("stop")).toBeUndefined();
+
+        // Et friskt svar, der siger det samme, vises
+        mocks.seats = renewing({});
+        await render();
+        expect(container.textContent).toContain("renewingTitle");
+      },
+    );
+
+    it("viser kun næste fakturering, når planen fornyes", async () => {
+      mocks.details = plan(true);
+      await render();
+      expect(container.textContent).not.toContain("plan.nextBilling");
+      mocks.details = plan(false);
+      await render();
+      expect(container.textContent).toContain("plan.nextBilling");
+    });
   });
 });

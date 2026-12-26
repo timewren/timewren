@@ -27,9 +27,15 @@ import {
   WEBHOOK_STATUS_NEEDS_REVIEW,
 } from "@/lib/billing/duplicate-subscriptions";
 import {
+  alarmSeatAddOns,
+  loadSeatAddOns,
+  paidExtraSeats,
+} from "@/lib/billing/seat-addons";
+import {
   type AluntaSubSummary,
   baseCheckoutRelinkDecision,
   cancelSubscriptionsSafely,
+  expectedSeatsForSubscription,
   findObsoleteSeatsSubs,
   findObsoleteSubsOnUpgrade,
   isLiveAluntaStatus,
@@ -38,10 +44,8 @@ import {
 } from "@/lib/billing/seats";
 import { claimWebhookEvent } from "@/lib/billing/webhook-claim";
 import {
-  clampSeats,
   FOUNDING_MEMBER,
   getAppUrl,
-  includedSeatsForTier,
   isAluntaSeatsPlan,
   maxSeatsForTier,
   resolveAluntaSeatCount,
@@ -948,6 +952,11 @@ async function handleCheckoutCompleted(
       kind: "seats",
       replacesUuids,
     });
+    // Købet blev startet, før planen blev opsagt: pladserne fornyes nu bag en
+    // plan, der slutter (#1683). Kun besked; kunden har lige betalt for dem.
+    if (sub.cancelAtPeriodEnd || sub.status === "canceled") {
+      return reviewSeatsWithoutPlan(sub, [subData.uuid]);
+    }
     return;
   }
 
@@ -1237,6 +1246,9 @@ async function handleSubscriptionUpdated(
   }
 
   if (seatsAddonOnly) {
+    // Et opsagt eller sluttet tilkøb ændrer ikke antallet: det kan være
+    // erstattet, og `subscription.ended` sænker antallet til tiden.
+    if (isUnderCancellation(subData) || hasEnded(subData)) return;
     await db
       .update(subscriptions)
       .set({
@@ -1368,6 +1380,18 @@ async function handleSubscriptionCancelled(
   const linkedToDifferentSub =
     !!sub.aluntaSubscriptionId && sub.aluntaSubscriptionId !== subUuid;
   if (isAluntaSeatsPlan(cancelledPlanUuid) && linkedToDifferentSub) {
+    // Opsagt, men betalt til og med end_date: pladserne bliver, til Alunta
+    // sender subscription.ended (#1679).
+    if (
+      !ended &&
+      data.subscription?.end_reason !== "payment_failure" &&
+      futureEndDate(data.subscription)
+    ) {
+      console.warn(
+        `[Alunta Webhook] Seats add-on ${subUuid} cancelled, seats kept until its end date`,
+      );
+      return;
+    }
     // Erstat-og-annullér (#420): når et seats-køb erstattes af et nyt antal,
     // annullerer webhooken den GAMLE seats-sub — og dette event er så blot
     // ekkoet af den annullering. Har kunden stadig en anden live seats-sub
@@ -1378,12 +1402,17 @@ async function handleSubscriptionCancelled(
     const externalId =
       data.external_customer_id || sub.organizationId || sub.userId;
     const tier = sub.planTier ?? "solo";
-    let survivingSeatsSubs: ReturnType<typeof findObsoleteSeatsSubs>;
+    let otherSubs: AluntaSubscription[];
+    let endedSub = data.subscription as AluntaSubscription;
     let baseMetaSeatCount: number | null = null;
     try {
-      const aluntaSubs =
-        await alunta.subscriptions.listAllByExternalCustomerId(externalId);
-      survivingSeatsSubs = findObsoleteSeatsSubs(subUuid, aluntaSubs);
+      // Også tilkøb oprettet manuelt i Alunta, som kun kunden kan findes på.
+      const aluntaSubs = await alunta.subscriptions.listAllForCustomer(
+        [externalId, sub.organizationId, sub.userId],
+        sub.aluntaCustomerId,
+      );
+      otherSubs = aluntaSubs.filter((s) => s.uuid !== subUuid);
+      endedSub = aluntaSubs.find((s) => s.uuid === subUuid) ?? endedSub;
       if (sub.aluntaSubscriptionId) {
         const baseSub =
           aluntaSubs.find((s) => s.uuid === sub.aluntaSubscriptionId) ??
@@ -1403,6 +1432,7 @@ async function handleSubscriptionCancelled(
       });
       return;
     }
+    const survivingSeatsSubs = findObsoleteSeatsSubs(subUuid, otherSubs);
     if (survivingSeatsSubs.length > 0) {
       console.warn(
         `[Alunta Webhook] Seats add-on ${subUuid} cancelled but replacement seats sub(s) [${survivingSeatsSubs.map((s) => s.uuid).join(",")}] are live — keeping seat count`,
@@ -1410,10 +1440,19 @@ async function handleSubscriptionCancelled(
       return;
     }
 
-    const reducedSeats = clampSeats(
+    // Andre opsagte pladser tæller med, til deres egen betalte periode er slut.
+    const reducedSeats = expectedSeatsForSubscription({
       tier,
-      Math.max(includedSeatsForTier(tier), baseMetaSeatCount ?? 0),
-    );
+      baseMetaSeatCount,
+      liveSeatsQuantities: [
+        paidExtraSeats([
+          ...otherSubs,
+          // Selv tæller det ikke længere, men det, det erstattede, må heller
+          // ikke tælle igen.
+          { ...endedSub, status: "cancelled", end_date: null },
+        ]),
+      ],
+    });
     await db
       .update(subscriptions)
       .set({
@@ -1472,7 +1511,7 @@ async function handleSubscriptionCancelled(
       `[Alunta Webhook] Subscription ${subUuid} cancelled, access kept until ${paidUntil.toISOString()}`,
     );
     await notifyCancellation(sub.userId);
-    return;
+    return reviewSeatsLeftBehind(sub);
   }
 
   await db
@@ -1495,8 +1534,49 @@ async function handleSubscriptionCancelled(
   );
 
   // Slutter en opsigelse, der allerede er meldt, er den ikke ny.
-  if (ended && (sub.cancelAtPeriodEnd || sub.status === "canceled")) return;
-  await notifyCancellation(sub.userId);
+  if (!ended || !(sub.cancelAtPeriodEnd || sub.status === "canceled")) {
+    await notifyCancellation(sub.userId);
+  }
+  return reviewSeatsLeftBehind(sub);
+}
+
+/**
+ * Planen er opsagt eller slut, måske uden om appen (Aluntas portal eller
+ * admin). Fornyes dens ekstra pladser stadig, får admin besked. De opsiges
+ * aldrig herfra: det er en manuel beslutning (#1683).
+ */
+async function reviewSeatsLeftBehind(
+  sub: LocalSubRow,
+): Promise<HandlerOutcome> {
+  // Kun Team og Virksomhed kan have ekstra pladser.
+  if (sub.planTier !== "team" && sub.planTier !== "business") return;
+  try {
+    const { renewing, unclear } = await loadSeatAddOns(db, sub);
+    const left = [
+      ...renewing,
+      ...unclear.filter((s) => isAluntaSeatsPlan(s.plan?.uuid)),
+    ];
+    if (left.length === 0) return;
+    return reviewSeatsWithoutPlan(
+      sub,
+      left.map((s) => s.uuid),
+    );
+  } catch (err) {
+    const note =
+      "Planen er opsagt eller slut, men opslaget af ekstra pladser hos Alunta fejlede. Tjek manuelt, om de stadig fornyes.";
+    await alarmSeatAddOns(sub, note, [], err);
+    return { needsReview: note };
+  }
+}
+
+async function reviewSeatsWithoutPlan(
+  sub: LocalSubRow,
+  seatUuids: string[],
+): Promise<HandlerOutcome> {
+  const note =
+    "Planen er opsagt eller slut, men ekstra pladser fornyes stadig hos Alunta. De er ikke opsagt automatisk.";
+  await alarmSeatAddOns(sub, note, seatUuids);
+  return { needsReview: `${note} Alunta: ${seatUuids.join(", ")}.` };
 }
 
 async function notifyCancellation(userId: string) {

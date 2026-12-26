@@ -21,6 +21,7 @@ describe.skipIf(!TEST_DATABASE_URL)(
       await client.unsafe(`
         CREATE TABLE "user" (id text PRIMARY KEY);
         CREATE TABLE organizations (id text PRIMARY KEY, name text);
+        CREATE TABLE verification (id text PRIMARY KEY, identifier text, value text);
         CREATE TABLE members (
           id serial PRIMARY KEY,
           organization_id text NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
@@ -85,6 +86,11 @@ describe.skipIf(!TEST_DATABASE_URL)(
         INSERT INTO generated_time_entries (recurring_template_id, time_entry_id) VALUES (1, 1);
         INSERT INTO prepaid_packages (organization_id, user_id) VALUES ('doomed', 'owner');
         INSERT INTO prepaid_usage (prepaid_package_id, time_entry_id) VALUES (1, 1);
+        -- Spor af opsagte pladser: ejerens personlige består
+        INSERT INTO verification VALUES
+          ('seat-stop:s1', 'seat-stop:plan-1', 'with-plan:doomed'),
+          ('seat-stop:s2', 'seat-stop:plan-2', 'with-plan:keep'),
+          ('seat-stop:s3', 'seat-stop:plan-3', 'seats-only:owner');
       `);
     });
 
@@ -166,6 +172,10 @@ describe.skipIf(!TEST_DATABASE_URL)(
       expect(
         await client`SELECT count(*)::int AS n FROM prepaid_usage`,
       ).toEqual([{ n: 0 }]);
+      expect(await client`SELECT id FROM verification ORDER BY id`).toEqual([
+        { id: "seat-stop:s2" },
+        { id: "seat-stop:s3" },
+      ]);
       // Brugerne består; sessionerne mister kun den slettede org.
       expect(await client`SELECT count(*)::int AS n FROM "user"`).toEqual([
         { n: 3 },

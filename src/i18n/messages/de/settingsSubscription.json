@@ -60,7 +60,13 @@
     "trialRequestFailed": "Die Anfrage konnte nicht gesendet werden. Bitte versuche es erneut.",
     "paymentMethodAdded": "Zahlungsmethode hinzugefügt!",
     "seatsUpdated": "Plätze aktualisiert! Es kann einen Moment dauern, bis die Änderung angezeigt wird.",
-    "paymentCanceled": "Zahlung abgebrochen"
+    "paymentCanceled": "Zahlung abgebrochen",
+    "canceledNeedsReview": "Dein Abonnement ist gekündigt. Wir haben außerdem ein laufendes Abonnement gefunden, das wir deinem Tarif nicht sicher zuordnen können. Es ist nicht gekündigt. Wir wurden benachrichtigt, und du kannst uns gern schreiben.",
+    "reactivatedWithoutSeats": "Der Tarif ist reaktiviert. Die zusätzlichen Plätze laufen nicht weiter. Die Seite zeigt, wann sie enden und was du tun kannst.",
+    "reactivatedSeatsUnknown": "Der Tarif ist reaktiviert. Den Status eventueller zusätzlicher Plätze konnten wir nicht sehen, deshalb haben wir sie nicht geändert. Wir wurden benachrichtigt.",
+    "seatsStopped": "Die Verlängerung der zusätzlichen Plätze ist gestoppt.",
+    "seatsStoppedNeedsReview": "Die Verlängerung der zusätzlichen Plätze ist gestoppt. Wir haben außerdem ein laufendes Abonnement gefunden, das wir deinem Tarif nicht sicher zuordnen können. Es ist nicht gekündigt. Wir wurden benachrichtigt, und du kannst uns gern schreiben.",
+    "seatsKept": "Die zusätzlichen Plätze laufen weiter."
   },
   "trial": {
     "daysLeft": "{count, plural, one {Du hast noch # Tag in deiner Testphase} other {Du hast noch # Tage in deiner Testphase}}",
@@ -275,5 +281,32 @@
   "orgLink": {
     "blockedTitle": "Dieser Link gilt für eine andere Organisation",
     "blocked": "Wir konnten nicht zu der Organisation wechseln, um die es in der E-Mail geht. Vielleicht bist du kein Mitglied mehr. Wechsle die Organisation im Menü oder bitte eine Administratorin oder einen Administrator der Organisation um Hilfe."
+  },
+  "seatAddOns": {
+    "loading": "Enddaten werden geladen…",
+    "loadFailed": "Wir konnten die Enddaten gerade nicht laden. Wenn du bestätigst, endet die Verlängerung, und jeder Teil endet mit seinem bezahlten Zeitraum. Hast du zusätzliche Plätze und überlegst es dir später anders, musst du sie eventuell erneut kaufen.",
+    "planLine": "Der Tarif ist bis zum {date} bezahlt.",
+    "planLineNoDate": "Der Tarif ist bis zum Ende des laufenden Zeitraums bezahlt.",
+    "seatsLine": "{count, plural, one {# zusätzlicher Platz ist bis zum {date} bezahlt und wird nicht verlängert.} other {# zusätzliche Plätze sind bis zum {date} bezahlt und werden nicht verlängert.}}",
+    "seatsLineNoDate": "{count, plural, one {# zusätzlicher Platz endet mit dem bezahlten Zeitraum und wird nicht verlängert.} other {# zusätzliche Plätze enden mit dem bezahlten Zeitraum und werden nicht verlängert.}}",
+    "seatsAfterPlan": "Die zusätzlichen Plätze sind bis zum {date} bezahlt, können aber nur bis einschließlich {lastDay} genutzt werden, wenn der Tarif endet.",
+    "membersKept": "Wenn die Plätze enden, behalten die Mitglieder ihren Zugang, solange der Tarif läuft, und es werden keine Daten gelöscht. Du kannst erst wieder jemanden einladen, wenn Platz ist.",
+    "undo": "Du kannst den Tarif reaktivieren, bis er endet. Wenn du es dir später anders überlegst, musst du die Plätze eventuell erneut kaufen.",
+    "endingTitle": "Deine zusätzlichen Plätze sind gekündigt",
+    "keepHint": "Der Tarif läuft weiter. Du kannst die Plätze behalten, bis sie enden.",
+    "keep": "Plätze behalten",
+    "buyAgainHint": "Kaufe sie unter Plätze erneut, wenn du sie behalten möchtest.",
+    "renewingTitle": "{count, plural, one {# zusätzlicher Platz wird weiter verlängert} other {# zusätzliche Plätze werden weiter verlängert}}",
+    "renewingBody": "Der Tarif ist gekündigt, aber die zusätzlichen Plätze sind ein eigenes Abonnement und werden weiter berechnet. Wenn du sie stoppst, sind sie bis zum Ende ihres eigenen Zeitraums bezahlt.",
+    "stop": "Verlängerung stoppen",
+    "working": "Einen Moment…",
+    "seatsPaid": "{count, plural, one {# zusätzlicher Platz ist bis zum {date} bezahlt.} other {# zusätzliche Plätze sind bis zum {date} bezahlt.}}",
+    "seatsPaidNoDate": "{count, plural, one {# zusätzlicher Platz ist bis zum Ende seines eigenen Zeitraums bezahlt.} other {# zusätzliche Plätze sind bis zum Ende ihres eigenen Zeitraums bezahlt.}}",
+    "stopsOnConfirm": "Die Verlängerung endet, wenn du die Kündigung bestätigst.",
+    "reactivateLoading": "Status deiner zusätzlichen Plätze wird geladen…",
+    "reactivateUnknown": "Wir können den Status eventueller zusätzlicher Plätze gerade nicht sehen. Wenn du jetzt reaktivierst, läuft nur der Tarif weiter.",
+    "reactivateContinues": "Wenn du jetzt reaktivierst, {count, plural, one {läuft # zusätzlicher Platz ebenfalls weiter und wird nach dem {date} wieder verlängert.} other {laufen # zusätzliche Plätze ebenfalls weiter und werden nach dem {date} wieder verlängert.}}",
+    "reactivateLeftOut": "Wenn du jetzt reaktivierst, {count, plural, one {läuft # zusätzlicher Platz nicht weiter. Er ist bis zum {date} bezahlt und muss erneut gekauft werden, wenn du ihn behalten möchtest.} other {laufen # zusätzliche Plätze nicht weiter. Sie sind bis zum {date} bezahlt und müssen erneut gekauft werden, wenn du sie behalten möchtest.}}",
+    "reactivateLeftOutNoDate": "Wenn du jetzt reaktivierst, {count, plural, one {läuft # zusätzlicher Platz nicht weiter. Er muss erneut gekauft werden, wenn du ihn behalten möchtest.} other {laufen # zusätzliche Plätze nicht weiter. Sie müssen erneut gekauft werden, wenn du sie behalten möchtest.}}"
   }
 }

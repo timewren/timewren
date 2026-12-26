@@ -75,6 +75,7 @@ describe.skipIf(!TEST_DATABASE_URL)(
       await client.unsafe(`
         CREATE TABLE "user" (id text PRIMARY KEY, name text, email text);
         CREATE TABLE organizations (id text PRIMARY KEY);
+        CREATE TABLE verification (id text PRIMARY KEY, identifier text, value text);
         CREATE TABLE members (
           id serial PRIMARY KEY,
           organization_id text NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
@@ -133,6 +134,13 @@ describe.skipIf(!TEST_DATABASE_URL)(
         INSERT INTO "user" VALUES ('victim', 'Vera Victim', 'vera@example.dk'),
                                   ('boss', 'Bo Boss', 'bo@example.dk');
         INSERT INTO organizations VALUES ('org-a'), ('solo');
+        -- Spor af opsagte pladser: solo-orgens, brugerens eget og andres
+        INSERT INTO verification VALUES
+          ('seat-stop:s1', 'seat-stop:plan-1', 'with-plan:solo'),
+          ('seat-stop:s2', 'seat-stop:plan-2', 'seats-only:victim'),
+          ('seat-stop:s3', 'seat-stop:plan-3', 'with-plan:org-a'),
+          ('seat-stop:s4', 'seat-stop:plan-4', 'with-plan:boss'),
+          ('kode', 'login', 'x:victim');
         INSERT INTO members (organization_id, user_id) VALUES ('org-a', 'boss'), ('solo', 'victim');
         INSERT INTO sessions (user_id) VALUES ('victim'), ('boss');
         INSERT INTO org_audit_logs (organization_id, actor_id, actor_label, action, target_email, target_user_id)
@@ -163,6 +171,11 @@ describe.skipIf(!TEST_DATABASE_URL)(
       expect(await client`SELECT id FROM "user"`).toEqual([{ id: "boss" }]);
       expect(await client`SELECT id FROM organizations`).toEqual([
         { id: "org-a" },
+      ]);
+      expect(await client`SELECT id FROM verification ORDER BY id`).toEqual([
+        { id: "kode" },
+        { id: "seat-stop:s3" },
+        { id: "seat-stop:s4" },
       ]);
       expect(await client`SELECT user_id FROM sessions`).toEqual([
         { user_id: "boss" },

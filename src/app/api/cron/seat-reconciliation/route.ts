@@ -7,10 +7,8 @@ import {
 import { syncSeatsToUsage } from "@/lib/billing/auto-seats";
 import { canAutoExpandTier } from "@/lib/billing/auto-seats-rules";
 import { isBillingEnabled } from "@/lib/billing/billing-enabled";
-import {
-  expectedSeatsForSubscription,
-  isLiveAluntaStatus,
-} from "@/lib/billing/seats";
+import { paidExtraSeats } from "@/lib/billing/seat-addons";
+import { expectedSeatsForSubscription } from "@/lib/billing/seats";
 import { isAluntaSeatsPlan } from "@/lib/config";
 import { withCronLogging } from "@/lib/cron/log-cron-run";
 import { db } from "@/lib/db";
@@ -95,7 +93,7 @@ export const GET = withCronLogging("seat-reconciliation", async (_request) => {
 
       const planTier = resolveAluntaPlanTier(aluntaSub.plan?.uuid);
 
-      // Forventede pladser = inkluderede + SUM af live seats-add-on-subs'
+      // Forventede pladser = inkluderede + SUM af betalte seats-add-on-subs'
       // quantity, med basens metadata.seat_count som kapacitets-gulv (#424
       // fund 3). Vigtigt: IKKE basens frosne metadata alene — den kender ikke
       // senere add-on-køb; og IKKE base-`quantity` (altid 1 på flat_rate).
@@ -110,12 +108,8 @@ export const GET = withCronLogging("seat-reconciliation", async (_request) => {
           [sub.organizationId, sub.userId],
           sub.aluntaCustomerId,
         );
-      const liveSeatsQuantities = allSubs
-        .filter(
-          (s) =>
-            isAluntaSeatsPlan(s.plan?.uuid) && isLiveAluntaStatus(s.status),
-        )
-        .map((s) => (typeof s.quantity === "number" ? s.quantity : 0));
+      // Opsagte pladser tæller med til deres betalte slutdato (#1679).
+      const extraSeats = paidExtraSeats(allSubs);
 
       const metaSeatCountRaw = aluntaSub.metadata?.seat_count;
       const metaSeatCount =
@@ -127,13 +121,13 @@ export const GET = withCronLogging("seat-reconciliation", async (_request) => {
         tier: planTier,
         // Basens metadata gælder kun som gulv når den linkede sub faktisk er
         // en base-plan — for legacy-rækker linket til en seats-sub tæller
-        // dens quantity allerede med i liveSeatsQuantities.
+        // dens quantity allerede med i extraSeats.
         baseMetaSeatCount: isAluntaSeatsPlan(aluntaSub.plan?.uuid)
           ? null
           : typeof metaSeatCount === "number"
             ? metaSeatCount
             : null,
-        liveSeatsQuantities,
+        liveSeatsQuantities: [extraSeats],
       });
 
       const [{ value: memberCount }] = await db

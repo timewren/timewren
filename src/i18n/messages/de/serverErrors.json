@@ -450,7 +450,17 @@
     "stripeNoCustomer": "Es gibt noch kein bezahltes Abonnement. Wähle zuerst einen Plan.",
     "noOrganization": "Dein Konto hat keinen Arbeitsbereich. Lade die Seite neu und versuche es noch einmal.",
     "organizationChanged": "Die aktive Organisation hat sich geändert, seit du die Seite geöffnet hast. Lade die Seite neu und versuche es erneut.",
-    "planInOtherOrganization": "Dein Konto ist bereits mit einem Tarif in einer anderen Organisation verknüpft. Eine andere Person mit Inhaber- oder Adminrolle in dieser Organisation kann den Tarif wählen, oder schreib uns."
+    "planInOtherOrganization": "Dein Konto ist bereits mit einem Tarif in einer anderen Organisation verknüpft. Eine andere Person mit Inhaber- oder Adminrolle in dieser Organisation kann den Tarif wählen, oder schreib uns.",
+    "extraSeatsPlanCancelled": "Der Tarif ist gekündigt, deshalb kannst du keine zusätzlichen Plätze kaufen. Reaktiviere zuerst den Tarif.",
+    "seatsLookupFailed": "Wir konnten deine zusätzlichen Plätze gerade nicht laden.",
+    "cancelNothingDone": "Die Kündigung wurde nicht ausgeführt. Weder der Tarif noch zusätzliche Plätze sind gekündigt. Wir wurden benachrichtigt. Du kannst gleich noch einmal kündigen oder uns schreiben.",
+    "cancelSeatsFailed": "Die Kündigung ist nicht abgeschlossen: Wir haben keine Bestätigung erhalten, dass alle zusätzlichen Plätze gekündigt sind, und sie können weiter verlängert werden. Wir wurden benachrichtigt. Kündige noch einmal, dann erledigen wir den Rest, oder schreib uns.",
+    "cancelPlanFailedSeatsStopped": "Die Kündigung ist nicht abgeschlossen: Die zusätzlichen Plätze sind gekündigt, aber für den Tarif haben wir keine Bestätigung erhalten. Wir wurden benachrichtigt. Kündige noch einmal, dann erledigen wir den Rest, oder schreib uns.",
+    "reactivateFailed": "Wir haben keine Bestätigung erhalten, dass der Tarif reaktiviert ist. Die Seite zeigt den aktuellen Stand. Die zusätzlichen Plätze wurden nicht geändert. Wir wurden benachrichtigt. Du kannst es gleich noch einmal versuchen oder uns schreiben.",
+    "reactivateSeatsFailed": "Der Tarif läuft weiter, aber für die zusätzlichen Plätze haben wir keine Bestätigung erhalten. Die Seite zeigt den aktuellen Stand. Wir wurden benachrichtigt. Du kannst es mit „Plätze behalten“ noch einmal versuchen oder uns schreiben.",
+    "cancelPlanFailed": "Wir haben keine Bestätigung erhalten, dass der Tarif gekündigt ist. Geh davon aus, dass er weiterläuft, bis die Seite ein Enddatum zeigt. Wir wurden benachrichtigt. Kündige noch einmal, oder schreib uns.",
+    "stopSeatsFailed": "Wir haben keine Bestätigung erhalten, dass alle zusätzlichen Plätze gestoppt sind, und sie können weiter verlängert werden. Wir wurden benachrichtigt. Versuche es gleich noch einmal, oder schreib uns.",
+    "seatsNotResumable": "Die Plätze können nicht fortgesetzt werden. Sie enden an ihrem Datum und müssen erneut gekauft werden, wenn du sie behalten möchtest."
   },
   "tags": {
     "nameExists": "Ein Tag mit dem Namen „{name}“ existiert bereits",

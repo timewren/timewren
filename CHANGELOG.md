@@ -10,6 +10,20 @@ Groups: `Breaking` (needs a `Migration` group in the same release), `Added`, `Ch
 
 ## [Unreleased]
 
+### Added
+
+- Cloud: before you confirm a cancellation, the dialog shows when the plan and any extra seats end, the last day you can use the seats, and that seats may have to be bought again if you change your mind later.
+
+### Fixed
+
+- Cloud: cancelling a plan also stops the renewal of its extra seats. Each part runs until the end of the period that is already paid, and nothing is charged after that.
+- Cloud: if part of a cancellation fails, the page says what was cancelled and what was not, and cancelling again finishes the rest.
+- Cloud: reactivating a plan only resumes extra seats that you cancelled together with it. Before you reactivate, the page shows which seats continue and which end, with their number and date.
+- Cloud: a cancelled plan no longer shows a next billing date.
+- Cloud: stopping or keeping extra seats never changes the plan itself.
+- Cloud: deleting an account or an organisation also deletes the record of extra seats that were cancelled.
+- Cloud: extra seats that are cancelled stay available until their paid period ends instead of disappearing at once.
+
 ## [0.47.1] - 2026-12-26
 
 ### Added

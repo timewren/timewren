@@ -10,17 +10,18 @@ import {
   OFFERED_CANCELLATION_REASONS,
 } from "@/lib/billing/cancellation";
 import type { CancelInput } from "@/lib/billing/cancellation-flow";
+import { trpc } from "@/providers/trpc-provider";
+import { CancellationEndDates } from "./CancellationEndDates";
 import { PauseOffer } from "./PauseOffer";
 
 interface CancelSubscriptionModalProps {
   organizationId: string | null;
   isOpen: boolean;
   onClose: () => void;
-  /** Formateret slutdato for perioden, eller null hvis ukendt. */
-  periodEnd: string | null;
   /** Pause tilbydes kun et aktivt, betalt abonnement. */
   pauseAvailable: boolean;
   isPending: boolean;
+  formatDate: (date: Date) => string;
   onConfirm: (input: NonNullable<CancelInput>) => void;
 }
 
@@ -36,13 +37,20 @@ export function CancelSubscriptionModal(props: CancelSubscriptionModalProps) {
 function CancellationForm({
   organizationId,
   onClose,
-  periodEnd,
   pauseAvailable,
   isPending,
+  formatDate,
   onConfirm,
 }: CancelSubscriptionModalProps) {
   const t = useTranslations("settingsSubscription.cancel");
   const id = useId();
+  // Hentes, mens kunden vælger årsag, så datoerne er klar før bekræftelsen.
+  const preview = trpc.subscription.cancellationPreview.useQuery(undefined, {
+    staleTime: 0,
+    gcTime: 0,
+    retry: false,
+    refetchOnWindowFocus: false,
+  });
   const [step, setStep] = useState<"reason" | "offer">("reason");
   const [reason, setReason] = useState<CancellationReason | null>(null);
   const [feedback, setFeedback] = useState("");
@@ -129,12 +137,18 @@ function CancellationForm({
                 {t("freeTitle")}
               </p>
               <p className="mt-1 text-gray-600 dark:text-gray-400">
-                {periodEnd
-                  ? t("freeBody", { date: periodEnd })
+                {preview.data?.planEndsAt
+                  ? t("freeBody", { date: formatDate(preview.data.planEndsAt) })
                   : t("freeBodyNoDate")}
               </p>
             </div>
           </div>
+          <CancellationEndDates
+            preview={preview.data}
+            isPending={preview.isPending}
+            isError={preview.isError}
+            formatDate={formatDate}
+          />
           {pauseAvailable && (
             <PauseOffer
               organizationId={openedOrganizationId}
@@ -163,7 +177,7 @@ function CancellationForm({
                     feedback: feedback.trim() || undefined,
                   })
                 }
-                disabled={isPending || !reason}
+                disabled={isPending || !reason || preview.isPending}
                 className="w-full sm:w-auto px-4 py-2.5 text-sm font-medium text-white bg-red-600 rounded-lg hover:bg-red-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {isPending ? t("canceling") : t("confirm")}

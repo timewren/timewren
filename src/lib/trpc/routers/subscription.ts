@@ -8,7 +8,7 @@ import { st, tr } from "@/i18n/server-text";
 import { AluntaApiError, type AluntaSubscription, alunta } from "@/lib/alunta";
 import { accountBrand } from "@/lib/auth/account-brand";
 import { authBrandForHost } from "@/lib/auth/host-auth";
-import { futureEndDate } from "@/lib/billing/alunta-ending";
+import { futureEndDate, runsUntil } from "@/lib/billing/alunta-ending";
 import {
   aluntaInvoiceNumber,
   isOwnAluntaInvoice,
@@ -29,7 +29,9 @@ import {
   cancellationReasonFields,
   canRequestPause,
   pauseInputSchema,
+  reactivateInputSchema,
   requestSubscriptionPause,
+  seatsInputSchema,
 } from "@/lib/billing/cancellation-flow";
 import { resolveActiveSubscription } from "@/lib/billing/governing-subscription";
 import {
@@ -39,9 +41,16 @@ import {
   isFreeTierMemberLocked,
   planLimits,
 } from "@/lib/billing/plan-limits";
+import {
+  cancelPlanAndSeats,
+  type KeepSeatsResult,
+  keepSeats,
+  previewCancellation,
+  reactivatePlanAndSeats,
+  seatAddOnStatus,
+} from "@/lib/billing/seat-addons";
 import { countSeatUsage } from "@/lib/billing/seat-usage";
 import {
-  findObsoleteSeatsSubs,
   findObsoleteSubsOnUpgrade,
   isLiveAluntaStatus,
   tierRank,
@@ -57,6 +66,7 @@ import {
   getAppUrl,
   getFeedbackRecipient,
   includedSeatsForTier,
+  isAluntaSeatsPlan,
   isPrivatPlanConfigured,
   monthlyListPriceForSubscription,
   planNameForTier,
@@ -627,6 +637,13 @@ export const subscriptionRouter = router({
         );
       }
 
+      // Nye pladser ville blive fornyet, efter at planen er slut (#1683).
+      if (subscription.cancelAtPeriodEnd) {
+        throw badRequest(
+          await tr("serverErrors", "subscription.extraSeatsPlanCancelled"),
+        );
+      }
+
       const tier = subscription.planTier ?? "solo";
 
       // Pladser i brug (medlemmer + afventende invitationer) — man kan ikke
@@ -655,9 +672,15 @@ export const subscriptionRouter = router({
         [ctx.orgId, userId],
         subscription.aluntaCustomerId,
       );
-      const replacesUuids = findObsoleteSeatsSubs("", existingSubs).map(
-        (s) => s.uuid,
-      );
+      // Opsagte pladser, der stadig løber, er også erstattet. Ellers tæller de
+      // oven i det nye antal til deres slutdato.
+      const replacesUuids = existingSubs
+        .filter(
+          (s) =>
+            isAluntaSeatsPlan(s.plan?.uuid) &&
+            (isLiveAluntaStatus(s.status) || runsUntil(s) !== null),
+        )
+        .map((s) => s.uuid);
 
       const user = await ctx.db.query.users.findFirst({
         where: eq(users.id, userId),
@@ -793,22 +816,58 @@ export const subscriptionRouter = router({
         throw badRequest(await tr("serverErrors", "subscription.noActive"));
       }
 
-      const { data: cancelled } = await alunta.subscriptions.cancel(
-        subscription.aluntaSubscriptionId,
+      // Er planen allerede slut, er der kun ekstra pladser at stoppe.
+      const planOver = subscription.status === "canceled";
+      const result = await cancelPlanAndSeats(
+        ctx.db,
+        subscription,
+        planOver ? null : subscription.aluntaSubscriptionId,
       );
+      if (!result.ok) {
+        const key =
+          result.failed === "seats"
+            ? "cancelSeatsFailed"
+            : result.failed === "lookup"
+              ? "cancelNothingDone"
+              : result.seatsStopped > 0
+                ? "cancelPlanFailedSeatsStopped"
+                : "cancelPlanFailed";
+        throw new TRPCError({
+          code: "BAD_GATEWAY",
+          message: await tr("serverErrors", `subscription.${key}`),
+        });
+      }
+      const done = { success: true, needsReview: result.needsReview };
+      if (planOver) return done;
+
       const periodEnd =
-        futureEndDate(cancelled, now) ?? subscription.currentPeriodEnd;
+        futureEndDate(result.plan, now) ?? subscription.currentPeriodEnd;
 
       await ctx.db
         .update(subscriptions)
         .set({
           cancelAtPeriodEnd: true,
-          canceledAt: now,
+          canceledAt: subscription.cancelAtPeriodEnd
+            ? (subscription.canceledAt ?? now)
+            : now,
           currentPeriodEnd: periodEnd,
           updatedAt: now,
-          ...cancellationReasonFields(input, now),
         })
         .where(eq(subscriptions.id, subscription.id));
+      // Årsagens tidspunkt sættes én gang pr. opsigelse og afgør, hvem der
+      // sender bekræftelsen: et dobbeltklik eller et nyt forsøg sender ikke
+      // en til.
+      const first = await ctx.db
+        .update(subscriptions)
+        .set(cancellationReasonFields(input, now))
+        .where(
+          and(
+            eq(subscriptions.id, subscription.id),
+            isNull(subscriptions.cancellationReasonAt),
+          ),
+        )
+        .returning({ id: subscriptions.id });
+      if (first.length === 0) return done;
 
       // Send cancellation confirmation email
       try {
@@ -848,6 +907,128 @@ export const subscriptionRouter = router({
         console.error("Failed to send cancellation email:", err);
       }
 
+      return done;
+    }),
+
+  // Slutdatoerne for planen og de ekstra pladser, før kunden bekræfter.
+  cancellationPreview: orgAdminProcedure.query(async ({ ctx }) => {
+    const subscription = await resolveActiveSubscription(
+      ctx.db,
+      ctx.orgId,
+      ctx.session.user.id,
+    );
+    if (
+      !subscription?.aluntaSubscriptionId ||
+      isStoreManaged(subscription) ||
+      subscription.cancelAtPeriodEnd ||
+      subscription.status === "canceled"
+    ) {
+      return null;
+    }
+    try {
+      return await previewCancellation(
+        ctx.db,
+        subscription,
+        subscription.aluntaSubscriptionId,
+      );
+    } catch {
+      throw new TRPCError({
+        code: "BAD_GATEWAY",
+        message: await tr("serverErrors", "subscription.seatsLookupFailed"),
+      });
+    }
+  }),
+
+  // Ekstra pladser hos Alunta: fornyes de stadig, eller er de på vej ud?
+  seatAddOns: orgAdminProcedure.query(async ({ ctx }) => {
+    const subscription = await resolveActiveSubscription(
+      ctx.db,
+      ctx.orgId,
+      ctx.session.user.id,
+    );
+    if (!subscription?.aluntaSubscriptionId || isStoreManaged(subscription)) {
+      return null;
+    }
+    try {
+      return await seatAddOnStatus(
+        ctx.db,
+        subscription,
+        subscription.canceledAt,
+      );
+    } catch {
+      throw new TRPCError({
+        code: "BAD_GATEWAY",
+        message: await tr("serverErrors", "subscription.seatsLookupFailed"),
+      });
+    }
+  }),
+
+  // Stop fornyelsen af de ekstra pladser alene. Planen røres aldrig, heller
+  // ikke når knappen trykkes i en forældet fane (#1683).
+  stopSeats: orgAdminProcedure
+    .input(seatsInputSchema)
+    .mutation(async ({ ctx, input }) => {
+      await assertSameOrganization(input.organizationId, ctx.orgId);
+      const subscription = await resolveActiveSubscription(
+        ctx.db,
+        ctx.orgId,
+        ctx.session.user.id,
+      );
+      assertNotStoreManaged(subscription);
+      if (!subscription?.aluntaSubscriptionId) {
+        throw badRequest(await tr("serverErrors", "subscription.noActive"));
+      }
+      const result = await cancelPlanAndSeats(ctx.db, subscription, null);
+      if (!result.ok) {
+        throw new TRPCError({
+          code: "BAD_GATEWAY",
+          message: await tr("serverErrors", "subscription.stopSeatsFailed"),
+        });
+      }
+      return { success: true, needsReview: result.needsReview };
+    }),
+
+  // Behold pladser, kunden selv har stoppet, mens planen løber. Genoptager
+  // aldrig planen, og kun pladser, der er bevis for (#1683).
+  keepSeats: orgAdminProcedure
+    .input(seatsInputSchema)
+    .mutation(async ({ ctx, input }) => {
+      await assertSameOrganization(input.organizationId, ctx.orgId);
+      const subscription = await resolveActiveSubscription(
+        ctx.db,
+        ctx.orgId,
+        ctx.session.user.id,
+      );
+      assertNotStoreManaged(subscription);
+      const planRuns =
+        !!subscription?.aluntaSubscriptionId &&
+        isLiveAluntaStatus(subscription.status) &&
+        !subscription.cancelAtPeriodEnd;
+      let result: KeepSeatsResult = "not_allowed";
+      if (subscription && planRuns) {
+        try {
+          result = await keepSeats(ctx.db, subscription);
+        } catch {
+          throw new TRPCError({
+            code: "BAD_GATEWAY",
+            message: await tr("serverErrors", "subscription.seatsLookupFailed"),
+          });
+        }
+      }
+      if (result === "not_allowed") {
+        throw badRequest(
+          await tr("serverErrors", "subscription.seatsNotResumable"),
+        );
+      }
+      if (result === "failed") {
+        throw new TRPCError({
+          code: "BAD_GATEWAY",
+          message: await tr(
+            "serverErrors",
+            "subscription.reactivateSeatsFailed",
+          ),
+        });
+      }
       return { success: true };
     }),
 
@@ -961,37 +1142,68 @@ export const subscriptionRouter = router({
       });
     }),
 
-  // Reactivate canceled subscription
-  reactivate: orgAdminProcedure.mutation(async ({ ctx }) => {
-    const userId = ctx.session.user.id;
+  // Genaktivér en opsagt plan. Pladserne følger kun med, når siden har vist
+  // kunden det (`includeSeats`), og der er bevis for dem.
+  reactivate: orgAdminProcedure
+    .input(reactivateInputSchema)
+    .mutation(async ({ ctx, input }) => {
+      if (input) await assertSameOrganization(input.organizationId, ctx.orgId);
+      const userId = ctx.session.user.id;
 
-    const subscription = await resolveActiveSubscription(
-      ctx.db,
-      ctx.orgId,
-      userId,
-    );
+      const subscription = await resolveActiveSubscription(
+        ctx.db,
+        ctx.orgId,
+        userId,
+      );
 
-    assertNotStoreManaged(subscription);
-    if (!subscription?.aluntaSubscriptionId) {
-      throw badRequest(await tr("serverErrors", "subscription.none"));
-    }
+      assertNotStoreManaged(subscription);
+      if (!subscription?.aluntaSubscriptionId) {
+        throw badRequest(await tr("serverErrors", "subscription.none"));
+      }
 
-    await alunta.subscriptions.resume(subscription.aluntaSubscriptionId);
+      const result = await reactivatePlanAndSeats(
+        ctx.db,
+        subscription,
+        subscription.aluntaSubscriptionId,
+        subscription.canceledAt,
+        { includeSeats: input?.includeSeats ?? false },
+      );
+      if (!result.ok) {
+        throw new TRPCError({
+          code: "BAD_GATEWAY",
+          message: await tr("serverErrors", "subscription.reactivateFailed"),
+        });
+      }
 
-    await ctx.db
-      .update(subscriptions)
-      .set({
-        cancelAtPeriodEnd: false,
-        canceledAt: null,
-        // Genaktiveret: opsigelsen tæller ikke længere i admin-digesten, og
-        // en senere opsigelse får sit eget tidspunkt (#1292).
-        ...CLEARED_CANCELLATION_FIELDS,
-        updatedAt: new Date(),
-      })
-      .where(eq(subscriptions.id, subscription.id));
+      await ctx.db
+        .update(subscriptions)
+        .set({
+          cancelAtPeriodEnd: false,
+          canceledAt: null,
+          // Genaktiveret: opsigelsen tæller ikke længere i admin-digesten, og
+          // en senere opsigelse får sit eget tidspunkt (#1292).
+          ...CLEARED_CANCELLATION_FIELDS,
+          updatedAt: new Date(),
+        })
+        .where(eq(subscriptions.id, subscription.id));
 
-    return { success: true };
-  }),
+      // Planen løber igen, men pladserne slutter: sig det, og lad kunden prøve
+      // igen fra siden.
+      if (result.seatsFailed > 0) {
+        throw new TRPCError({
+          code: "BAD_GATEWAY",
+          message: await tr(
+            "serverErrors",
+            "subscription.reactivateSeatsFailed",
+          ),
+        });
+      }
+      return {
+        success: true,
+        seatsGone: result.seatsGone,
+        seatsUnknown: result.seatsUnknown,
+      };
+    }),
 
   // Get invoice history from Alunta
   // Financial detail reads are admin-only: a regular team member shouldn't see

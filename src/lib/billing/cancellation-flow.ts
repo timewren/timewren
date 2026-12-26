@@ -32,6 +32,19 @@ export const cancelInputSchema = z
 
 export type CancelInput = z.infer<typeof cancelInputSchema>;
 
+/** Kun de ekstra pladser, aldrig planen (#1683). */
+export const seatsInputSchema = z.object({
+  organizationId: z.string().min(1).max(100).nullable(),
+});
+
+/** Valgfrit for ældre klienter: uden input genaktiveres kun planen. */
+export const reactivateInputSchema = seatsInputSchema
+  .extend({
+    /** Siden har vist kunden, at pladserne følger med. */
+    includeSeats: z.boolean(),
+  })
+  .optional();
+
 export const pauseInputSchema = z.object({
   organizationId: z.string().min(1).max(100).nullable(),
   months: z

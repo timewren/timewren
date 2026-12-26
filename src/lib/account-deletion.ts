@@ -745,6 +745,15 @@ export const ORG_DATA_DELETION_SQL = `  -- Børn uden egen org-kolonne: koblinge
     END IF;
     DELETE FROM organizations WHERE id = v_org;
   END LOOP;
+
+  -- Spor af opsagte pladser (billing/seat-stops.ts) har ingen fremmednøgle.
+  -- Værdien ender på organisationens eller brugerens id.
+  IF to_regclass('verification') IS NOT NULL THEN
+    DELETE FROM verification
+     WHERE identifier LIKE 'seat-stop:%'
+       AND (split_part(value, ':', 2) = ANY(v_orgs)
+            OR split_part(value, ':', 2) = v_user);
+  END IF;
 `;
 
 /**

@@ -37,7 +37,9 @@ describe("cancelUnlessEnding", () => {
     api.get.mockResolvedValue({
       data: { status: "under_cancellation", end_date: future },
     });
-    await expect(cancelUnlessEnding("s")).resolves.toBeUndefined();
+    await expect(cancelUnlessEnding("s")).resolves.toMatchObject({
+      end_date: future,
+    });
   });
 
   it("kaster 422, når abonnementet stadig fornyes", async () => {

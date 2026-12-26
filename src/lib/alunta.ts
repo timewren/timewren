@@ -342,6 +342,11 @@ export const alunta = {
         `/subscriptions/${uuid}/cancel`,
         { method: "POST" },
       ),
+    /** Slutdatoen, som `cancel` ville sætte nu. Skriver intet. */
+    cancelPreview: (uuid: string) =>
+      aluntaFetch<{ data: { end_date: string | null } }>(
+        `/subscriptions/${uuid}/cancel-preview`,
+      ),
     resume: (uuid: string) =>
       aluntaFetch<{ data: AluntaSubscription }>(
         `/subscriptions/${uuid}/resume`,

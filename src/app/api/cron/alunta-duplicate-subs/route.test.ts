@@ -236,6 +236,14 @@ describe("alunta-duplicate-subs tæller pladser uden plan (#1683)", () => {
         { ...seats, ...ending },
       ],
     ],
+    [
+      "planen er slut, og de opsagte pladser løber ud",
+      [
+        { ...base, status: "cancelled" },
+        { ...seats, ...ending },
+      ],
+    ],
+    ["planen er slettet, og pladserne løber ud", [{ ...seats, ...ending }]],
     ["pladserne er sluttet", [{ ...seats, status: "cancelled" }]],
     [
       "pladserne kan kun kobles på external_customer_id",

@@ -143,6 +143,8 @@ describe("env-navne og klienter", () => {
       github: false,
       discord: false,
       microsoft: false,
+      oidc: false,
+      oidcName: null,
     });
   });
 
@@ -298,12 +300,14 @@ describe("(a) udbydere registreret pr. host", () => {
       github: true,
       discord: false,
       "microsoft-entra-id": true,
+      oidc: false,
     });
     expect(linkableProviders("timewren")).toEqual({
       google: false,
       github: false,
       discord: false,
       "microsoft-entra-id": false,
+      oidc: false,
     });
   });
 });
@@ -415,6 +419,64 @@ describe("(c) login-knapper pr. brand", () => {
     vi.stubEnv("TIMEWREN_GOOGLE_CLIENT_ID", "tw-g-id");
     vi.stubEnv("TIMEWREN_GOOGLE_CLIENT_SECRET", "tw-g-secret");
     expect(await buttons("timewren.com", "register")).toEqual(["google"]);
+  });
+
+  it("OIDC_*: OIDC-knappen først, med OIDC_PROVIDER_NAME", async () => {
+    vi.stubEnv(
+      "OIDC_DISCOVERY_URL",
+      "https://auth.example.com/.well-known/openid-configuration",
+    );
+    vi.stubEnv("OIDC_CLIENT_ID", "oidc-id");
+    vi.stubEnv("OIDC_CLIENT_SECRET", "oidc-secret");
+    vi.stubEnv("OIDC_PROVIDER_NAME", "Authelia");
+    expect(await buttons("timetrack.dk", "login")).toEqual([
+      "oidc",
+      "google",
+      "microsoft",
+      "github",
+      "passkey",
+    ]);
+    const { GET } = await import("@/app/api/auth/providers/route");
+    const providers = (await GET(
+      new Request("https://x/api/auth/providers", {
+        headers: { host: "timetrack.dk" },
+      }),
+    ).then((r) => r.json())) as AuthProviders;
+    expect(providers.oidcName).toBe("Authelia");
+    // TimeWren-hosts læser kun TIMEWREN_OIDC_*.
+    expect(await buttons("timewren.com", "register")).toEqual([]);
+  });
+
+  it("OIDC registreres kun med fuld opsætning", async () => {
+    const ids = (plugins: { id: string }[] | undefined) =>
+      (plugins ?? []).map((pl) => pl.id);
+    {
+      const { mod } = await loadAuth();
+      expect(ids(mod.auth.options.plugins)).not.toContain("generic-oauth");
+    }
+    vi.stubEnv(
+      "OIDC_DISCOVERY_URL",
+      "https://auth.example.com/.well-known/openid-configuration",
+    );
+    vi.stubEnv("OIDC_CLIENT_ID", "oidc-id");
+    {
+      // Uden secret: logges og springes over.
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+      const { mod } = await loadAuth();
+      expect(ids(mod.auth.options.plugins)).not.toContain("generic-oauth");
+      expect(warn).toHaveBeenCalledWith(
+        "[auth] OIDC login disabled: OIDC_CLIENT_SECRET not set",
+      );
+      warn.mockRestore();
+    }
+    vi.stubEnv("OIDC_CLIENT_SECRET", "oidc-secret");
+    {
+      const { mod } = await loadAuth();
+      expect(ids(mod.auth.options.plugins)).toContain("generic-oauth");
+      expect(ids(timewrenInstance(mod).options.plugins)).not.toContain(
+        "generic-oauth",
+      );
+    }
   });
 
   it("SMS-login kun på timetrack.dk, ikke på timewren.com", async () => {

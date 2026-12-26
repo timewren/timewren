@@ -209,6 +209,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
             sendTrialEnding,
             appUrl: "https://timewren.com",
             formatAmount: String,
+            notifyStoreOverlap: vi.fn(),
           },
         );
       try {

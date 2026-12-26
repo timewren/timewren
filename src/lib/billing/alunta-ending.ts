@@ -35,6 +35,15 @@ export function runsUntil(
   return isUnderCancellation(sub) ? futureEndDate(sub, now) : null;
 }
 
+/** Løber uden slutdato: der er ingen opsigelse hos Alunta. */
+export function runsWithoutEnd(
+  sub: EndingSubscription | null | undefined,
+): boolean {
+  return (
+    (sub?.status ?? "").toLowerCase() === "active" && sub?.end_date === null
+  );
+}
+
 /** Sluttet hos Alunta, også når kun datoen er passeret. */
 export function hasEnded(
   sub: EndingSubscription,

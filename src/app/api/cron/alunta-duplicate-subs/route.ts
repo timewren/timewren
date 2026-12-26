@@ -1,15 +1,43 @@
-import { and, desc, eq, inArray, isNotNull, ne } from "drizzle-orm";
+import {
+  and,
+  count,
+  desc,
+  eq,
+  inArray,
+  isNotNull,
+  isNull,
+  ne,
+  or,
+} from "drizzle-orm";
+import { deletedUserEmail } from "@/lib/account-deletion";
 import { AluntaApiError, alunta, isAluntaUpstreamError } from "@/lib/alunta";
-import { hasEnded, runsUntil } from "@/lib/billing/alunta-ending";
+import {
+  hasEnded,
+  runsUntil,
+  runsWithoutEnd,
+} from "@/lib/billing/alunta-ending";
 import { isAluntaEnabled } from "@/lib/billing/billing-enabled";
 import {
   findDuplicateSubscriptions,
   formatDuplicateReason,
 } from "@/lib/billing/duplicate-subscriptions";
+import {
+  countOrphanSeats,
+  NOT_MEASURED,
+  ORPHAN_SEATS_NOT_MEASURED,
+  seatOwnerIds,
+} from "@/lib/billing/orphan-seats";
+import { TIMEWREN_STRIPE_BRAND } from "@/lib/billing/timewren-stripe";
 import { withCronLogging } from "@/lib/cron/log-cron-run";
 import { db } from "@/lib/db";
-import { cronJobLogs, subscriptions, users } from "@/lib/db/schema";
+import {
+  cronJobLogs,
+  organizations,
+  subscriptions,
+  users,
+} from "@/lib/db/schema";
 import { notifyAdmin } from "@/lib/notifications/admin";
+import { notStoreManaged } from "@/lib/store-billing/persist";
 import { storeProviderLabel } from "@/lib/store-billing/products";
 import { isStoreManaged } from "@/lib/store-billing/state";
 import { captureRouteError } from "@/lib/utils/sentry";
@@ -69,7 +97,12 @@ function countCancellationDrift(
   aluntaSubs: Awaited<ReturnType<typeof alunta.subscriptions.listAll>>,
 ) {
   const byUuid = new Map(aluntaSubs.map((s) => [s.uuid, s]));
-  const drift = { closedEarly: 0, pastDueWhileEnding: 0, endedStillOpen: 0 };
+  const drift = {
+    closedEarly: 0,
+    pastDueWhileEnding: 0,
+    endedStillOpen: 0,
+    staleCancelFlag: 0,
+  };
   for (const row of rows) {
     const remote = byUuid.get(row.aluntaSubscriptionId ?? "");
     if (!remote) {
@@ -83,6 +116,9 @@ function countCancellationDrift(
         drift.endedStillOpen++;
       }
       continue;
+    }
+    if (row.cancelAtPeriodEnd && runsWithoutEnd(remote)) {
+      drift.staleCancelFlag++;
     }
     if (runsUntil(remote)) {
       if (row.status === "canceled") drift.closedEarly++;
@@ -98,6 +134,58 @@ function countCancellationDrift(
   return drift;
 }
 
+/**
+ * Hvilke af id'erne findes stadig hos os? Organisationen slettes altid helt,
+ * men en slettet bruger kan blive stående anonymiseret.
+ */
+async function existingOwners(ids: string[]): Promise<Set<string>> {
+  if (ids.length === 0) return new Set();
+  const [orgRows, userRows] = await Promise.all([
+    db.query.organizations.findMany({
+      where: inArray(organizations.id, ids),
+      columns: { id: true },
+    }),
+    db.query.users.findMany({
+      where: inArray(users.id, ids),
+      columns: { id: true, email: true },
+    }),
+  ]);
+  return new Set([
+    ...orgRows.map((o) => o.id),
+    ...userRows
+      .filter((u) => u.email !== deletedUserEmail(u.id))
+      .map((u) => u.id),
+  ]);
+}
+
+/**
+ * TimeTrack-rækker med et Stripe-id og uden Alunta-abonnement eller butik, der
+ * står som løbende. TimeTrack faktureres hos Alunta, så Stripe kan stadig
+ * opkræve et glemt abonnement her. Forventet: 0. Kun et tal.
+ */
+async function countStripeOnlyTimetrackRows(): Promise<number> {
+  const [row] = await db
+    .select({ total: count() })
+    .from(subscriptions)
+    .innerJoin(users, eq(users.id, subscriptions.userId))
+    .leftJoin(organizations, eq(organizations.id, subscriptions.organizationId))
+    .where(
+      and(
+        isNotNull(subscriptions.stripeSubscriptionId),
+        isNull(subscriptions.aluntaSubscriptionId),
+        inArray(subscriptions.status, LOCAL_LIVE_STATUSES),
+        notStoreManaged(),
+        // Samme regel som isStripeBilled: TimeWren faktureres af Stripe.
+        ne(users.brand, TIMEWREN_STRIPE_BRAND),
+        or(
+          isNull(organizations.id),
+          ne(organizations.brand, TIMEWREN_STRIPE_BRAND),
+        ),
+      ),
+    );
+  return row?.total ?? 0;
+}
+
 export const GET = withCronLogging(JOB_NAME, async (_request) => {
   // Uden Alunta-nøgle (selvhost, Stripe- eller butiksbetaling) kaldes Alunta
   // aldrig.
@@ -110,8 +198,12 @@ export const GET = withCronLogging(JOB_NAME, async (_request) => {
     };
   }
 
-  const rows = await db.query.subscriptions.findMany({
-    where: isNotNull(subscriptions.aluntaCustomerId),
+  const stripeOnlyTimetrackRows = await countStripeOnlyTimetrackRows();
+  const aluntaRows = await db.query.subscriptions.findMany({
+    where: or(
+      isNotNull(subscriptions.aluntaCustomerId),
+      isNotNull(subscriptions.aluntaSubscriptionId),
+    ),
     columns: {
       id: true,
       userId: true,
@@ -125,6 +217,7 @@ export const GET = withCronLogging(JOB_NAME, async (_request) => {
       storeStatus: true,
     },
   });
+  const rows = aluntaRows.filter((r) => r.aluntaCustomerId);
   // Butiksrækker tæller også i billing retry (status canceled): butikken
   // forsøger stadig at trække betalingen.
   const live = rows.filter(
@@ -134,15 +227,6 @@ export const GET = withCronLogging(JOB_NAME, async (_request) => {
   const linked = rows.filter(
     (r) => r.aluntaSubscriptionId && !isStoreManaged(r),
   );
-
-  if (live.length === 0 && linked.length === 0) {
-    return {
-      itemsProcessed: 0,
-      itemsSucceeded: 0,
-      itemsFailed: 0,
-      metadata: { skippedInactive: rows.length, duplicates: [] },
-    };
-  }
 
   // ÉT samlet, fuldt pagineret kald: Alunta ignorerer tilsyneladende
   // `?customer_id=` og returnerer alle abonnementer alligevel, så N kald pr.
@@ -172,7 +256,12 @@ export const GET = withCronLogging(JOB_NAME, async (_request) => {
       itemsProcessed: live.length,
       itemsSucceeded: 0,
       itemsFailed: live.length,
-      metadata: { upstreamError, duplicates: [] },
+      metadata: {
+        upstreamError,
+        ...ORPHAN_SEATS_NOT_MEASURED,
+        stripeOnlyTimetrackRows,
+        duplicates: [],
+      },
     };
   }
 
@@ -181,6 +270,25 @@ export const GET = withCronLogging(JOB_NAME, async (_request) => {
     // subscription.ended nåede ikke frem, så adgangen står åben.
     await notifyAdmin("seat_drift", {
       reason: `${cancellationDrift.endedStillOpen} opsagte abonnementer er sluttet hos Alunta, men har stadig adgang. Tjek subscription.ended i admin/webhooks.`,
+    });
+  }
+
+  const orphanSeats = countOrphanSeats(aluntaSubs, {
+    rows: aluntaRows,
+    existingOwnerIds: await existingOwners(seatOwnerIds(aluntaSubs)),
+  });
+  const { seatsWithoutPlan, seatsOfDeletedAccounts } = orphanSeats;
+  if (
+    seatsOfDeletedAccounts !== NOT_MEASURED &&
+    seatsOfDeletedAccounts.subscriptions > 0
+  ) {
+    await notifyAdmin("seat_drift", {
+      reason: `${seatsOfDeletedAccounts.subscriptions} pladsabonnementer løber stadig hos Alunta for ${seatsOfDeletedAccounts.customers} kunder, hvis konto ikke længere findes hos os. Intet er ændret. Tjek dem i Alunta.`,
+    });
+  }
+  if (seatsWithoutPlan !== NOT_MEASURED && seatsWithoutPlan.subscriptions > 0) {
+    await notifyAdmin("seat_drift", {
+      reason: `${seatsWithoutPlan.subscriptions} pladsabonnementer hos ${seatsWithoutPlan.customers} kunder løber stadig hos Alunta, selv om kundens hovedabonnement er opsagt eller sluttet. Intet er ændret. Tjek dem i Alunta.`,
     });
   }
 
@@ -245,6 +353,8 @@ export const GET = withCronLogging(JOB_NAME, async (_request) => {
       aluntaSubsFetched: aluntaSubs.length,
       skippedInactive: rows.length - live.length,
       cancellationDrift,
+      ...orphanSeats,
+      stripeOnlyTimetrackRows,
       duplicates: findings.map((f) => ({
         subscriptionRowId: f.row.id,
         organizationId: f.row.organizationId,

@@ -1,13 +1,19 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { and, eq, gte, lt, or, sql } from "drizzle-orm";
 import { NextResponse } from "next/server";
-import { alunta, resolveAluntaPlanTier } from "@/lib/alunta";
+import {
+  AluntaApiError,
+  type AluntaSubscription,
+  alunta,
+  resolveAluntaPlanTier,
+} from "@/lib/alunta";
 import { resolvePrimaryOrgId } from "@/lib/auth/active-org";
 import {
   futureEndDate,
   hasEnded,
   isUnderCancellation,
   runsUntil,
+  runsWithoutEnd,
 } from "@/lib/billing/alunta-ending";
 import { isAluntaEnabled } from "@/lib/billing/billing-enabled";
 import {
@@ -128,6 +134,39 @@ interface AluntaWebhookPayload {
  * findes i admin/webhooks i stedet for at drukne som 'success'.
  */
 type HandlerOutcome = { needsReview: string } | undefined;
+
+/**
+ * Intet er ændret, og eventet skal leveres igen. Alunta prøver kun igen, når
+ * svaret ikke er 2xx, så POST svarer 503 på denne fejl.
+ */
+class RedeliverEventError extends Error {
+  override name = "RedeliverEventError";
+}
+
+/** Abonnementet, som det er hos Alunta nu. Uden svar må intet ændres. */
+async function currentAluntaSubscription(
+  uuid: string,
+): Promise<AluntaSubscription> {
+  try {
+    return (await alunta.subscriptions.get(uuid)).data;
+  } catch (cause) {
+    throw new RedeliverEventError("Alunta subscription lookup failed", {
+      cause,
+    });
+  }
+}
+
+/**
+ * Rækken er den, der blev læst. PostgreSQL gemmer finere end den Date, Drizzle
+ * returnerer.
+ */
+function unchangedSinceRead(sub: { id: string; updatedAt: Date }) {
+  return and(
+    eq(subscriptions.id, sub.id),
+    gte(subscriptions.updatedAt, sub.updatedAt),
+    lt(subscriptions.updatedAt, new Date(sub.updatedAt.getTime() + 1)),
+  );
+}
 
 /**
  * Rækken faktureres af App Store/Google Play (køb i appen). Et Alunta-event
@@ -306,6 +345,7 @@ export async function POST(request: Request) {
 
     // Process event
     let processingError: string | null = null;
+    let redeliver = false;
     let reviewNote: string | null = null;
     try {
       switch (eventType) {
@@ -375,6 +415,7 @@ export async function POST(request: Request) {
       }
     } catch (err) {
       processingError = err instanceof Error ? err.message : String(err);
+      redeliver = err instanceof RedeliverEventError;
       console.error(`[Alunta Webhook] Error processing ${eventType}:`, err);
       captureRouteError(err, {
         route: "/api/alunta/webhook",
@@ -412,6 +453,13 @@ export async function POST(request: Request) {
         });
     } catch (insertErr) {
       console.error("[Alunta Webhook] Failed to record event:", insertErr);
+    }
+
+    if (redeliver) {
+      return NextResponse.json(
+        { error: "Temporarily unavailable" },
+        { status: 503 },
+      );
     }
 
     return NextResponse.json({ received: true });
@@ -1208,6 +1256,9 @@ async function handleSubscriptionUpdated(
       (resumed ||
         sub.status === "canceled" ||
         sub.aluntaSubscriptionId !== subUuid);
+    if (!reactivated && sub.cancelAtPeriodEnd && runsWithoutEnd(subData)) {
+      await clearStaleCancellation(sub, subUuid);
+    }
     await db
       .update(subscriptions)
       .set({
@@ -1259,6 +1310,32 @@ async function handleSubscriptionUpdated(
   console.warn(
     `[Alunta Webhook] Subscription updated: ${subUuid} → ${subData.status}${seatsAddonOnly ? " (seats add-on only)" : ""}${subData.trial?.is_active ? ` (trial ends ${subData.trial.end_date})` : ""}`,
   );
+}
+
+/**
+ * Rækken står som opsagt, men Alunta melder abonnementet løbende uden
+ * slutdato. Eventet kan være sendt før en ny opsigelse, så flaget ryddes kun,
+ * når Alunta siger det samme nu, og rækken ikke er ændret siden læsningen: en
+ * opsigelse i appen skriver sin egen `updatedAt`. Fejler opslaget, bliver
+ * flaget stående til næste event; alunta-duplicate-subs tæller det.
+ */
+async function clearStaleCancellation(
+  sub: { id: string; updatedAt: Date },
+  subUuid: string,
+) {
+  try {
+    if (!runsWithoutEnd(await currentAluntaSubscription(subUuid))) return;
+  } catch (err) {
+    console.warn(
+      `[Alunta Webhook] Keeping cancellation flag on ${subUuid}, lookup failed:`,
+      err,
+    );
+    return;
+  }
+  await db
+    .update(subscriptions)
+    .set({ ...CLEARED_CANCELLATION, updatedAt: new Date() })
+    .where(unchangedSinceRead(sub));
 }
 
 async function handleSubscriptionCancelled(
@@ -1536,7 +1613,7 @@ async function handleInvoicePaid(
     console.warn(
       `[Alunta Webhook] Invoice paid for canceled subscription ${sub.id}, not reactivating`,
     );
-    return;
+    return reviewPaidWhileClosed(sub);
   }
 
   // A real (non-zero) charge means the trial converted — end it regardless of
@@ -1560,6 +1637,38 @@ async function handleInvoicePaid(
   console.warn(
     `[Alunta Webhook] Invoice paid for subscription ${subUuid || sub.aluntaSubscriptionId}${keepTrial ? " (trial preserved)" : ""}`,
   );
+}
+
+/**
+ * En betaling på en lukket række, hvis abonnement stadig løber hos Alunta:
+ * kunden kan have betalt for en periode uden adgang. Rækken åbnes ikke selv.
+ * Den gemmer ikke, hvorfor den blev lukket, og `invoice.paid` kommer også for
+ * en krediteret faktura og efter en vundet indsigelse. Et menneske afgør det.
+ */
+async function reviewPaidWhileClosed(sub: {
+  id: string;
+  userId: string;
+  aluntaSubscriptionId: string | null;
+}): Promise<HandlerOutcome> {
+  if (!sub.aluntaSubscriptionId) return;
+  let current: AluntaSubscription;
+  try {
+    current = await currentAluntaSubscription(sub.aluntaSubscriptionId);
+  } catch (err) {
+    // Slettet hos Alunta: der er ingen periode, der løber.
+    const { cause } = err as RedeliverEventError;
+    if (cause instanceof AluntaApiError && cause.status === 404) return;
+    throw err;
+  }
+  if (!runsUntil(current) && !runsWithoutEnd(current)) return;
+  await notifyAdmin("seat_drift", {
+    userId: sub.userId,
+    reason:
+      "En lukket konto har betalt en faktura, og abonnementet løber stadig hos Alunta. Adgangen er ikke åbnet. Tjek i Alunta, at fakturaen dækker perioden og ikke er refunderet eller krediteret, før kontoen åbnes i hånden.",
+  });
+  return {
+    needsReview: `Rækken ${sub.id} er lukket, men har betalt en faktura, og abonnementet løber stadig hos Alunta. Adgangen er ikke åbnet.`,
+  };
 }
 
 async function handlePaymentFailed(
@@ -1608,18 +1717,40 @@ async function handlePaymentFailed(
   if (sub.status === "canceled") return;
   // Opsagt og ubetalt: ingen rykkere, og der er ingen betalt adgang at beholde.
   if (sub.cancelAtPeriodEnd && runsUntil(data.subscription)) {
-    await db
+    // En forsinket besked kan være ældre end en betaling, der lykkedes. Aluntas
+    // status siger ikke, om fakturaen er betalt, så kontoen lukkes kun, når
+    // abonnementet er slut eller stoppet på grund af manglende betaling.
+    if (isDelayed) {
+      const current = await currentAluntaSubscription(subUuid);
+      if (!hasEnded(current) && current.end_reason !== "payment_failure") {
+        if (!runsUntil(current)) return;
+        await notifyAdmin("seat_drift", {
+          userId: sub.userId,
+          reason:
+            "En forsinket besked om en fejlet betaling på et opsagt abonnement er ikke anvendt, for abonnementet løber stadig hos Alunta. Kontoen er stadig åben. Tjek i Alunta, om fakturaen er betalt.",
+        });
+        return {
+          needsReview: `Forsinket subscription.payment_failed for den opsagte række ${sub.id} er ikke anvendt: abonnementet løber stadig hos Alunta.`,
+        };
+      }
+    }
+    const [closed] = await db
       .update(subscriptions)
       .set({ status: "canceled", pastDueSince: null, updatedAt: new Date() })
-      .where(eq(subscriptions.id, sub.id));
+      .where(isDelayed ? unchangedSinceRead(sub) : eq(subscriptions.id, sub.id))
+      .returning({ id: subscriptions.id });
+    if (isDelayed && !closed) {
+      throw new RedeliverEventError(
+        "Subscription changed during delayed payment replay",
+      );
+    }
     return;
   }
 
   // A delayed failure may have been superseded by a successful payment.
   if (isDelayed) {
-    const { data: currentSubscription } =
-      await alunta.subscriptions.get(subUuid);
-    if (currentSubscription.status !== "past_due") return;
+    const current = await currentAluntaSubscription(subUuid);
+    if (current.status !== "past_due") return;
   }
 
   const update = db
@@ -1629,26 +1760,14 @@ async function handlePaymentFailed(
       pastDueSince: sub.pastDueSince ?? new Date(),
       updatedAt: new Date(),
     })
-    .where(
-      and(
-        eq(subscriptions.id, sub.id),
-        // PostgreSQL can store finer precision than the Date returned by Drizzle.
-        isDelayed
-          ? and(
-              gte(subscriptions.updatedAt, sub.updatedAt),
-              lt(
-                subscriptions.updatedAt,
-                new Date(sub.updatedAt.getTime() + 1),
-              ),
-            )
-          : undefined,
-      ),
-    );
+    .where(isDelayed ? unchangedSinceRead(sub) : eq(subscriptions.id, sub.id));
 
   if (isDelayed) {
     const [updated] = await update.returning({ id: subscriptions.id });
     if (!updated) {
-      throw new Error("Subscription changed during delayed payment replay");
+      throw new RedeliverEventError(
+        "Subscription changed during delayed payment replay",
+      );
     }
   } else {
     await update;

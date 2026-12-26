@@ -8,7 +8,7 @@ import {
   timewrenWebhookDatabase,
 } from "@/lib/billing/timewren-stripe-webhook";
 import * as schema from "@/lib/db/schema";
-import { organizations, subscriptions } from "@/lib/db/schema";
+import { organizations, subscriptions, webhookEvents } from "@/lib/db/schema";
 import { testPostgres } from "@/test/test-db";
 
 afterEach(() => vi.unstubAllEnvs());
@@ -72,6 +72,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
           sendTrialEnding: vi.fn(),
           appUrl: "https://timewren.com",
           formatAmount: String,
+          notifyStoreOverlap: vi.fn(),
         };
 
         const delayed = handleTimewrenStripeEvent(event, {
@@ -138,7 +139,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
 
       try {
         await client.unsafe(`CREATE SCHEMA ${scratch}`);
-        for (const table of [organizations, subscriptions]) {
+        for (const table of [organizations, subscriptions, webhookEvents]) {
           await db.execute(
             sql`create table ${table} (like public.${table} including all)`,
           );
@@ -162,6 +163,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
         });
         const database = timewrenWebhookDatabase(db);
         let takenOver = false;
+        const notifyStoreOverlap = vi.fn();
 
         await expect(
           handleTimewrenStripeEvent(
@@ -206,10 +208,12 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
               sendTrialEnding: vi.fn(),
               appUrl: "https://timewren.com",
               formatAmount: String,
+              notifyStoreOverlap,
             },
           ),
         ).resolves.toEqual({ outcome: "ignored", reason: "store-managed" });
         expect(takenOver).toBe(true);
+        expect(notifyStoreOverlap).toHaveBeenCalledTimes(1);
         await expect(
           db.query.subscriptions.findFirst({
             where: eq(subscriptions.organizationId, orgId),

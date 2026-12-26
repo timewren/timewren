@@ -14,6 +14,7 @@ Groups: `Breaking` (needs a `Migration` group in the same release), `Added`, `Ch
 
 - Cloud: the environment variable `DUNNING_INVOICE_LINK_FROM`. It is not set, and without it nothing changes.
 - Cloud: the environment variable `PLAN_END_NOTICE_FROM`. It is not set, and without it no new emails are sent.
+- Cloud: the daily check of Alunta subscriptions also counts extra seats that are still running after the plan was cancelled or ended, or after the account was deleted (administrators are told), accounts with an old cancellation mark, and TimeTrack accounts that only have a Stripe subscription.
 
 ### Changed
 
@@ -25,6 +26,9 @@ Groups: `Breaking` (needs a `Migration` group in the same release), `Added`, `Ch
 - Cloud: a new Google Play purchase that replaces an older one no longer keeps the old purchase token, so a late message about the old purchase cannot end the new subscription.
 - Cloud: a message from Stripe no longer overwrites a plan that the App Store or Google Play has just taken over.
 - Cloud: an old Stripe id on a TimeTrack account no longer blocks buying in the app.
+- Cloud: a late message about a failed payment no longer closes a cancelled plan that is still running. If Alunta cannot be reached, nothing changes and the message is delivered again.
+- Cloud: an old cancellation mark is removed when Alunta reports that the subscription runs without an end date.
+- Cloud: administrators are told when a closed account pays an invoice while its subscription is still running, and at most once every 90 days per account when both Stripe and an app store charge it. Nothing is opened or cancelled automatically.
 
 ## [0.47.0] - 2026-12-26
 

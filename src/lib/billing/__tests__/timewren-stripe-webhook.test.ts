@@ -31,6 +31,8 @@ type Row = {
   cancelAtPeriodEnd: boolean | null;
   isTrial?: boolean;
   stripeSubscriptionId: string | null;
+  storeProvider?: string;
+  storeStatus?: string;
 };
 
 interface FakeState {
@@ -229,6 +231,8 @@ beforeEach(() => {
     sendPaymentFailed: vi.fn(async () => undefined),
     sendCancellation: vi.fn(async () => undefined),
     queueTrialExpired: vi.fn(async () => undefined),
+    claimStoreOverlap: vi.fn(async () => true),
+    notifyStoreOverlap: vi.fn(async () => undefined),
     sendTrialEnding: vi.fn(async () => ({ data: { id: "re_1" } })),
     claimTrialEnding: vi.fn(async ({ trialKey }) => {
       const status = noticeLog.get(trialKey);
@@ -748,6 +752,49 @@ describe("TimeWren Stripe-webhook", () => {
     expect(result).toEqual({ outcome: "ignored", reason: "store-managed" });
     expect(state.updates).toHaveLength(0);
     expect(state.inserts).toHaveLength(0);
+    expect(deps.notifyStoreOverlap).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ["active", {}, 1],
+    ["past_due", {}, 1],
+    ["active", { cancel_at_period_end: true }, 0],
+    ["canceled", {}, 0],
+    ["incomplete", {}, 0],
+  ] as const)(
+    "butiksrække og Stripe %s %j: %i besked til admin, intet opsiges",
+    async (status, over, times) => {
+      state.lookups = [
+        { ...existingRow, storeProvider: "app_store", storeStatus: "active" },
+      ];
+      current = stripeSub({ status, ...over });
+      const result = await handleTimewrenStripeEvent(
+        event("customer.subscription.updated", current),
+        deps,
+      );
+      expect(result).toEqual({ outcome: "ignored", reason: "store-managed" });
+      expect(deps.notifyStoreOverlap).toHaveBeenCalledTimes(times);
+      expect(deps.cancelSubscription).not.toHaveBeenCalled();
+    },
+  );
+
+  it("er kontoen allerede meldt, sendes ingen ny besked", async () => {
+    state.storeTookRow = true;
+    deps.claimStoreOverlap = vi.fn(async () => false);
+    await handleTimewrenStripeEvent(
+      event("customer.subscription.updated", stripeSub()),
+      deps,
+    );
+    expect(deps.claimStoreOverlap).toHaveBeenCalledTimes(1);
+    expect(deps.notifyStoreOverlap).not.toHaveBeenCalled();
+  });
+
+  it("en række, som ingen butik ejer, giver ingen besked", async () => {
+    await handleTimewrenStripeEvent(
+      event("customer.subscription.updated", stripeSub()),
+      deps,
+    );
+    expect(deps.notifyStoreOverlap).not.toHaveBeenCalled();
   });
 
   it("afviser, når rækken hører til en anden organisation", async () => {

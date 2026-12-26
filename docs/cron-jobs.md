@@ -65,7 +65,7 @@ Se [cronjobs uden betaling](cron-uden-betaling.md) for forskelle mellem TimeTrac
 | `/api/cron/compliance-forecast` | `0 6 * * 5` | Enterprise | Varsler om næste uges forventede arbejdstids- og hviletidsbrud. |
 | `/api/cron/seat-reconciliation` | `20 7 * * *` | Abonnementer | Afstemmer fakturerede pladser med organisationernes behov. |
 | `/api/cron/store-billing-sweep` | `15 5 * * *` | Abonnementer | Kontrollerer butikskøb for statusændringer ved tabte notifikationer. |
-| `/api/cron/alunta-duplicate-subs` | `40 6 * * *` | Abonnementer | Finder dubletter blandt Alunta-abonnementer. |
+| `/api/cron/alunta-duplicate-subs` | `40 6 * * *` | Abonnementer | Finder dubletter blandt Alunta-abonnementer. Tæller også rækker, der er ude af trit med Alunta (`cancellationDrift`), pladsabonnementer, der løber uden et løbende hovedabonnement (`seatsWithoutPlan`) eller for en konto, der er slettet hos os (`seatsOfDeletedAccounts`), begge med beløb pr. måned i mindste enhed uden moms og `ikke målt`, når tallet ikke kan fastslås, særaftaler, hvor pladserne selv er planen (`seatsLinkedToLiveRow`, kun et tal), og TimeTrack-rækker, der kun har et Stripe-id (`stripeOnlyTimetrackRows`, forventet 0). |
 | `/api/cron/client-status-report` | `10 8 * * *` | Rapporter | Sender tilvalgte kundeoversigter ved månedsskiftet med mulighed for indhentning. |
 | `/api/cron/prepaid-renewals` | `45 6 * * *` | Klippekort | Behandler forfaldne fornyelser. |
 | `/api/cron/recurring-invoices` | `50 6 * * *` | Fakturering | Opretter kladder fra forfaldne fakturaskabeloner. |
@@ -258,6 +258,11 @@ does not prevent changing a plan or recording time.
 
 Sletter gamle webhook delivery logs (succesfulde: 30 dage, fejlede: 90 dage)
 og `timer_events` ældre end 30 dage.
+
+Hændelser i `webhook_events` slettes efter 90 dage uden undtagelser. Det gælder
+også rækken `store_overlap`, som husker, at admin har fået besked om en konto,
+der opkræves både af Stripe og af en butik. Er sagen stadig uløst, giver det en
+ny besked ca. hver 90. dag.
 
 Sletter også cronjobbenes egen log (`cron_job_logs`) ældre end
 `CRON_LOG_RETENTION_DAYS` (standard 90 dage, mindst 62, så tavshedstjekket for

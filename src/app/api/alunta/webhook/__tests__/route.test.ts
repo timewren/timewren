@@ -26,6 +26,8 @@ const state = vi.hoisted(() => ({
     | ((externalId: string) => Promise<Record<string, unknown>[]>)
     | undefined,
   cancelled: [] as string[],
+  // En låst UPDATE, der ikke rammer: rækken er ændret siden læsningen
+  updateMisses: false,
 }));
 
 vi.mock("@/lib/db", () => ({
@@ -53,7 +55,8 @@ vi.mock("@/lib/db", () => ({
         where: () => {
           state.updates.push(values);
           return Object.assign(Promise.resolve(), {
-            returning: async () => [{ id: "row-1" }],
+            returning: async () =>
+              state.updateMisses ? [] : [{ id: "row-1" }],
           });
         },
       }),
@@ -114,6 +117,7 @@ vi.mock("@/lib/notifications/admin", () => ({
 const captureRouteError = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/utils/sentry", () => ({ captureRouteError }));
 
+import { AluntaApiError } from "@/lib/alunta";
 import {
   sendPaymentFailedEmail,
   sendTrialEndingEmail,
@@ -178,6 +182,7 @@ beforeEach(() => {
   state.aluntaGet = undefined;
   state.aluntaListAll = undefined;
   state.cancelled = [];
+  state.updateMisses = false;
   captureRouteError.mockClear();
   vi.mocked(sendTrialEndingEmail).mockClear();
   vi.mocked(sendPaymentFailedEmail).mockClear();
@@ -929,6 +934,199 @@ describe("opsagt abonnement beholder betalt adgang til end_date", () => {
       pastDueSince: null,
     });
     expect(sendPaymentFailedEmail).not.toHaveBeenCalled();
+  });
+
+  describe("forsinket fejlet betaling efter opsigelsen", () => {
+    const replay = () => {
+      state.webhookEventRow = { id: "evt-old", status: "error" };
+      state.subscriptionRow = makeSubRow({ cancelAtPeriodEnd: true });
+      return POST(
+        makeRequest({
+          timestamp: new Date(Date.now() - 2 * 86_400_000).toISOString(),
+          event: "subscription.payment_failed",
+          data: {
+            subscription: {
+              uuid: "base-1",
+              status: "under_cancellation",
+              end_date: paidUntil.toISOString(),
+            },
+          },
+        }),
+      );
+    };
+    const remote = (data: Record<string, unknown>) => {
+      state.aluntaGet = async () => ({
+        data: {
+          status: "under_cancellation",
+          end_date: paidUntil.toISOString(),
+          end_reason: "customer_cancellation",
+          ...data,
+        },
+      });
+    };
+
+    it("lukker ikke, når abonnementet stadig løber, men giver besked", async () => {
+      remote({});
+      expect((await replay()).status).toBe(200);
+      expect(state.updates).toEqual([]);
+      expect(state.recordedEvents[0]?.status).toBe("needs_review");
+      expect(notifyAdminMock).toHaveBeenCalledTimes(1);
+      expect(Object.keys(notifyAdminMock.mock.calls[0][1])).toEqual([
+        "userId",
+        "reason",
+      ]);
+    });
+
+    it("gør intet, når opsigelsen er trukket tilbage", async () => {
+      remote({ status: "active", end_date: null, end_reason: null });
+      await replay();
+      expect(state.updates).toEqual([]);
+      expect(notifyAdminMock).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ["slut", { status: "cancelled", end_date: passed.toISOString() }],
+      ["stoppet på grund af betalingen", { end_reason: "payment_failure" }],
+    ])("lukker, når abonnementet er %s", async (_n, data) => {
+      remote(data);
+      await replay();
+      expect(state.updates).toEqual([
+        expect.objectContaining({ status: "canceled", pastDueSince: null }),
+      ]);
+    });
+
+    it("fejler opslaget, ændres intet, og Alunta bliver bedt om at levere igen", async () => {
+      state.aluntaGet = async () => {
+        throw new Error("503");
+      };
+      expect((await replay()).status).toBe(503);
+      expect(state.updates).toEqual([]);
+      expect(state.recordedEvents[0]?.status).toBe("error");
+      expect(notifyAdminMock).not.toHaveBeenCalled();
+    });
+
+    it("er rækken ændret imens, leveres beskeden igen", async () => {
+      remote({ end_reason: "payment_failure" });
+      state.updateMisses = true;
+      expect((await replay()).status).toBe(503);
+      expect(state.recordedEvents[0]?.status).toBe("error");
+    });
+  });
+
+  describe("betaling på en lukket række", () => {
+    const pay = (row: Record<string, unknown> = {}) => {
+      state.subscriptionRow = makeSubRow({ status: "canceled", ...row });
+      return POST(
+        makeRequest({
+          event: "invoice.paid",
+          data: {
+            customer: { uuid: "cust-1" },
+            invoice: { uuid: "inv-1", status: "paid", amount_due: 9900 },
+          },
+        }),
+      );
+    };
+    const running = {
+      status: "under_cancellation",
+      end_date: paidUntil.toISOString(),
+    };
+
+    it.each([
+      ["opsagt, men løber", running],
+      ["løber uden slutdato", { status: "active", end_date: null }],
+    ])("%s: åbner ikke, men giver besked", async (_n, data) => {
+      state.aluntaGet = async () => ({ data });
+      expect((await pay()).status).toBe(200);
+      expect(state.updates).toEqual([]);
+      expect(state.recordedEvents[0]?.status).toBe("needs_review");
+      expect(notifyAdminMock).toHaveBeenCalledTimes(1);
+      expect(Object.keys(notifyAdminMock.mock.calls[0][1])).toEqual([
+        "userId",
+        "reason",
+      ]);
+    });
+
+    it("slutfaktura på et afsluttet abonnement giver ingen besked", async () => {
+      state.aluntaGet = async () => ({
+        data: { status: "cancelled", end_date: passed.toISOString() },
+      });
+      await pay();
+      expect(state.updates).toEqual([]);
+      expect(notifyAdminMock).not.toHaveBeenCalled();
+    });
+
+    it("slettet hos Alunta giver ingen besked og ingen ny levering", async () => {
+      state.aluntaGet = async () => {
+        throw new AluntaApiError(404, "Alunta API 404");
+      };
+      expect((await pay()).status).toBe(200);
+      expect(notifyAdminMock).not.toHaveBeenCalled();
+    });
+
+    it("fejler opslaget, leveres beskeden igen", async () => {
+      state.aluntaGet = async () => {
+        throw new AluntaApiError(500, "Alunta API 500");
+      };
+      expect((await pay()).status).toBe(503);
+      expect(state.updates).toEqual([]);
+    });
+
+    it("rører ikke et butikskøb", async () => {
+      await pay({ storeProvider: "app_store", storeStatus: "billing_retry" });
+      expect(state.updates).toEqual([]);
+      expect(notifyAdminMock).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("gammelt opsagt-flag på et løbende abonnement", () => {
+    const active = { status: "active", end_date: null };
+    const cleared = () =>
+      state.updates.filter((u) => u.cancelAtPeriodEnd === false);
+
+    it("ryddes, når Alunta bekræfter, at der ingen opsigelse er", async () => {
+      state.aluntaGet = async () => ({ data: active });
+      await send("subscription.updated", active, { cancelAtPeriodEnd: true });
+      expect(cleared()).toEqual([
+        expect.objectContaining({ canceledAt: null, cancellationReason: null }),
+      ]);
+      expect(state.updates.at(-1)?.status).toBe("active");
+    });
+
+    it.each([
+      ["er opsagt imens", async () => ({ data: { ...running() } })],
+      [
+        "ikke svarer",
+        async () => {
+          throw new Error("503");
+        },
+      ],
+    ])("bliver, når Alunta %s", async (_n, get) => {
+      state.aluntaGet = get;
+      const res = await send("subscription.updated", active, {
+        cancelAtPeriodEnd: true,
+      });
+      expect(res.status).toBe(200);
+      expect(cleared()).toEqual([]);
+      // Resten af opdateringen anvendes stadig.
+      expect(state.updates).toHaveLength(1);
+    });
+
+    it.each([
+      ["prøveperiode", { status: "trialing", end_date: null }],
+      ["uden slutdato i beskeden", { status: "active", end_date: undefined }],
+    ])("bliver uden opslag: %s", async (_n, subscription) => {
+      await send("subscription.updated", subscription, {
+        cancelAtPeriodEnd: true,
+      });
+      expect(cleared()).toEqual([]);
+    });
+
+    function running() {
+      return {
+        status: "under_cancellation",
+        end_date: paidUntil.toISOString(),
+      };
+    }
   });
 
   it("fejlet betaling på et løbende abonnement med et gammelt opsagt-flag rykkes stadig", async () => {

@@ -6,6 +6,7 @@ import { organizations, subscriptions } from "@/lib/db/schema";
 import { subscriptionSettingsUrl } from "@/lib/org-link";
 import { notStoreManaged } from "@/lib/store-billing/persist";
 import { isStoreManaged } from "@/lib/store-billing/state";
+import { claimStoreOverlap } from "./store-overlap";
 import {
   invoiceSubscriptionRef,
   isTimewrenStripeEnabled,
@@ -46,6 +47,10 @@ export interface TimewrenWebhookDeps {
   ): Promise<T>;
   /** Kø "din prøve er slut"-mailen i abonnementets transaktion (#1290). */
   queueTrialExpired(db: Db, sub: { id: string; userId: string }): Promise<void>;
+  /** Sand, når det ikke er meldt de seneste 90 dage, at begge opkræver kontoen. */
+  claimStoreOverlap(subscriptionRowId: string): Promise<boolean>;
+  /** Besked til admin om samme. Uden persondata; kontoen findes via linket. */
+  notifyStoreOverlap(userId: string): Promise<void>;
   retrieveSubscription(id: string): Promise<Stripe.Subscription>;
   /**
    * Opsiger abonnementet straks i Stripe (organisationen er slettet). Kaster
@@ -128,6 +133,7 @@ export function timewrenWebhookDatabase(db: Db) {
       }),
     queueTrialExpired: (tx: Db, sub: { id: string; userId: string }) =>
       queueTrialExpiredNotice(tx, sub),
+    claimStoreOverlap: (rowId) => claimStoreOverlap(db, rowId),
     claimTrialEnding: (notice, now) => claimTrialEndingNotice(db, notice, now),
     finishTrialEnding: (claim, result) =>
       finishTrialEndingNotice(db, claim, result),
@@ -137,6 +143,7 @@ export function timewrenWebhookDatabase(db: Db) {
     | "readSyncStartedAt"
     | "withSubscriptionLock"
     | "queueTrialExpired"
+    | "claimStoreOverlap"
     | "claimTrialEnding"
     | "finishTrialEnding"
   >;
@@ -174,6 +181,15 @@ const STRIPE_BILLABLE = new Set([
   "incomplete",
   "paused",
 ]);
+
+/** Trækker Stripe kortet igen? Et opsagt abonnement løber bare ud. */
+function chargesAgain(sub: Stripe.Subscription): boolean {
+  return (
+    ["active", "trialing", "past_due", "unpaid"].includes(sub.status) &&
+    !sub.cancel_at_period_end &&
+    !sub.cancel_at
+  );
+}
 
 export async function handleTimewrenStripeEvent(
   event: Stripe.Event,
@@ -297,7 +313,7 @@ async function syncSubscription(
     return { outcome: "rejected", reason: "missing-organization" };
   }
   const organizationId = md.organizationId;
-  const { result, cancellation } = await deps.withSubscriptionLock(
+  const { result, cancellation, storeRow } = await deps.withSubscriptionLock(
     subscriptionId,
     organizationId,
     (db) =>
@@ -311,6 +327,15 @@ async function syncSubscription(
         cancellationEventId !== undefined,
       ),
   );
+  // Kunden betaler to steder. Intet opsiges selv: hvilket abonnement der skal
+  // leve, er kundens valg. Fejler databasen, genleverer Stripe eventet.
+  if (
+    storeRow &&
+    chargesAgain(sub) &&
+    (await deps.claimStoreOverlap(storeRow.id))
+  ) {
+    await deps.notifyStoreOverlap(storeRow.userId);
+  }
   // Organisationen er slettet (fx et checkout fra en anden fane, der blev
   // betalt efter sletningen, eller en opsigelse, der fejlede ved sletningen):
   // abonnementet må ikke blive ved med at trække kortet. Uden for låsen, fordi
@@ -480,6 +505,8 @@ async function applySubscription(
   notifyCancellation: boolean,
 ): Promise<{
   result: TimewrenWebhookResult;
+  /** Rækken, når den faktureres af App Store/Google Play. */
+  storeRow?: { id: string; userId: string };
   cancellation?: {
     user: NonNullable<Awaited<ReturnType<typeof findUser>>>;
     endDate: Date | null;
@@ -543,7 +570,10 @@ async function applySubscription(
       : undefined);
 
   if (row && isStoreManaged(row))
-    return { result: { outcome: "ignored", reason: "store-managed" } };
+    return {
+      result: { outcome: "ignored", reason: "store-managed" },
+      storeRow: row,
+    };
   if (row?.organizationId && row.organizationId !== org.id) {
     return {
       result: {
@@ -583,7 +613,10 @@ async function applySubscription(
       .where(and(eq(subscriptions.id, row.id), notStoreManaged()))
       .returning({ id: subscriptions.id });
     if (updated.length === 0)
-      return { result: { outcome: "ignored", reason: "store-managed" } };
+      return {
+        result: { outcome: "ignored", reason: "store-managed" },
+        storeRow: row,
+      };
     rowId = row.id;
     // En opsagt Stripe-prøve slutter her, ikke i trial-expire: sæt samme
     // "din prøve er slut"-mail i kø (#1290). Cronen sender den.

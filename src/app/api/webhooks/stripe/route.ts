@@ -259,6 +259,12 @@ function timewrenDeps(stripe: Stripe): TimewrenWebhookDeps {
     retrieveSubscription: (id) => stripe.subscriptions.retrieve(id),
     cancelSubscription: (id) => cancelTimewrenSubscription(stripe, id),
     retrieveInvoice: (id) => stripe.invoices.retrieve(id),
+    notifyStoreOverlap: (userId) =>
+      notifyAdmin("subscription_duplicate", {
+        userId,
+        reason:
+          "Kontoen opkræves både af Stripe og af App Store/Google Play. Intet er opsagt. Aftal med kunden, hvilket abonnement der skal opsiges.",
+      }),
     sendPaymentFailed: (args) => sendPaymentFailedEmail(args),
     sendCancellation: async ({ endDate, ...args }) => {
       const locale = await getRecipientLocale({

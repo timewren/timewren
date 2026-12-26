@@ -7,6 +7,9 @@ vi.mock("@/lib/cron/log-cron-run", () => ({
 
 const state = vi.hoisted(() => ({
   rows: [] as unknown[],
+  stripeOnly: 0,
+  orgs: [] as { id: string }[],
+  users: [] as { id: string; email: string }[],
   aluntaSubs: [] as unknown[],
   aluntaCalls: 0,
   aluntaError: null as Error | null,
@@ -18,9 +21,19 @@ const state = vi.hoisted(() => ({
 
 vi.mock("@/lib/db", () => ({
   db: {
+    select: () => ({
+      from: () => ({
+        innerJoin: () => ({
+          leftJoin: () => ({
+            where: async () => [{ total: state.stripeOnly }],
+          }),
+        }),
+      }),
+    }),
     query: {
       subscriptions: { findMany: vi.fn(async () => state.rows) },
-      users: { findMany: vi.fn(async () => []) },
+      users: { findMany: vi.fn(async () => state.users) },
+      organizations: { findMany: vi.fn(async () => state.orgs) },
       cronJobLogs: { findFirst: vi.fn(async () => state.previousRun) },
     },
   },
@@ -53,6 +66,7 @@ function aluntaError(status: number): Error {
 }
 vi.mock("@/lib/notifications/admin", () => ({ notifyAdmin: vi.fn() }));
 
+import { deletedUserEmail } from "@/lib/account-deletion";
 import { notifyAdmin } from "@/lib/notifications/admin";
 import { GET } from "./route";
 
@@ -87,7 +101,12 @@ describe("alunta-duplicate-subs tæller opsagte uden for trit", () => {
     end_date: new Date(Date.now() + 10 * 86_400_000).toISOString(),
     customer: { uuid: "cust-1" },
   };
-  const none = { closedEarly: 0, pastDueWhileEnding: 0, endedStillOpen: 0 };
+  const none = {
+    closedEarly: 0,
+    pastDueWhileEnding: 0,
+    endedStillOpen: 0,
+    staleCancelFlag: 0,
+  };
 
   beforeEach(() => {
     state.aluntaError = null;
@@ -113,6 +132,13 @@ describe("alunta-duplicate-subs tæller opsagte uden for trit", () => {
       { uuid: "anden" },
       { endedStillOpen: 1 },
     ],
+    [
+      "gammelt flag på et løbende abonnement",
+      { cancelAtPeriodEnd: true },
+      { status: "active", end_date: null },
+      { staleCancelFlag: 1 },
+    ],
+    ["løbende uden flag", {}, { status: "active", end_date: null }, {}],
     ["i trit", { cancelAtPeriodEnd: true }, {}, {}],
     [
       "slutdato passeret",
@@ -142,6 +168,248 @@ describe("alunta-duplicate-subs tæller opsagte uden for trit", () => {
   });
 });
 
+describe("alunta-duplicate-subs tæller pladser uden plan (#1683)", () => {
+  const customer = { uuid: "cust-1", external_customer_id: "org-1" };
+  const base = {
+    uuid: "sub-1",
+    status: "active",
+    end_date: null,
+    plan: { uuid: "team" },
+    customer,
+  };
+  const seats = {
+    uuid: "seats-1",
+    status: "active",
+    end_date: null,
+    plan: { uuid: "team-seats" },
+    customer,
+    currency: "DKK",
+    interval: 1,
+    effective_price: 9900,
+  };
+  const ending = { status: "under_cancellation", end_date: "2099-01-01" };
+  const zero = {
+    customers: 0,
+    subscriptions: 0,
+    monthlyMinorByCurrency: {},
+    unpriced: 0,
+  };
+  const one = {
+    ...zero,
+    customers: 1,
+    subscriptions: 1,
+    monthlyMinorByCurrency: { DKK: 9900 },
+  };
+
+  beforeEach(() => {
+    state.rows = [liveRow];
+    state.orgs = [{ id: "org-1" }];
+    state.users = [];
+    state.aluntaError = null;
+    vi.stubEnv("ALUNTA_API_KEY", "cloud-key");
+    vi.stubEnv("ALUNTA_PLAN_TEAM_MONTHLY", "team");
+    vi.stubEnv("ALUNTA_PLAN_TEAM_SEATS", "team-seats");
+    vi.mocked(notifyAdmin).mockClear();
+    for (const level of ["log", "warn", "error"] as const) {
+      vi.spyOn(console, level).mockImplementation(() => {});
+    }
+  });
+  afterEach(() => {
+    state.aluntaSubs = [];
+    vi.unstubAllEnvs();
+    vi.restoreAllMocks();
+  });
+  const count = async (...subs: unknown[]) => {
+    state.aluntaSubs = subs;
+    return (await run()).metadata?.seatsWithoutPlan;
+  };
+  const alerts = () =>
+    vi.mocked(notifyAdmin).mock.calls.filter(([type]) => type === "seat_drift");
+
+  it.each([
+    ["planen løber", [base, seats]],
+    ["planen starter senere", [{ ...base, status: "pending" }, seats]],
+    [
+      "pladserne er også opsagt",
+      [
+        { ...base, ...ending },
+        { ...seats, ...ending },
+      ],
+    ],
+    ["pladserne er sluttet", [{ ...seats, status: "cancelled" }]],
+    [
+      "pladserne kan kun kobles på external_customer_id",
+      [
+        { ...base, customer: undefined, external_customer_id: "org-1" },
+        { ...seats, customer: { uuid: "x", external_customer_id: "org-1" } },
+      ],
+    ],
+    [
+      "en ukendt plan, vi selv er koblet til",
+      [{ ...base, plan: { uuid: "gammel" } }, seats],
+    ],
+  ])("0, når %s", async (_n, subs) => {
+    expect(await count(...subs)).toEqual(zero);
+    expect(alerts()).toEqual([]);
+  });
+
+  it.each([
+    ["under opsigelse", [{ ...base, ...ending }, seats]],
+    ["sluttet", [{ ...base, status: "cancelled" }, seats]],
+    ["slettet hos Alunta", [seats]],
+    ["en anden kundes", [{ ...base, customer: { uuid: "cust-2" } }, seats]],
+    ["et andet produkt", [{ ...base, uuid: "x", plan: { uuid: "x" } }, seats]],
+  ])("tæller med, når planen er %s", async (_n, subs) => {
+    expect(await count(...subs)).toEqual(one);
+    expect(alerts()).toHaveLength(1);
+  });
+
+  describe("vores række er koblet direkte til pladserne (særaftale)", () => {
+    const measure = async (row: Record<string, unknown>) => {
+      state.rows = [{ ...liveRow, aluntaSubscriptionId: "seats-1", ...row }];
+      state.aluntaSubs = [seats];
+      return (await run()).metadata;
+    };
+
+    it.each([
+      ["aktiv", {}],
+      ["i restance", { status: "past_due" }],
+      ["uden gemt kunde-id", { aluntaCustomerId: null }],
+    ])("%s: tælles for sig og giver ingen besked", async (_n, row) => {
+      expect(await measure(row)).toMatchObject({
+        seatsLinkedToLiveRow: 1,
+        seatsWithoutPlan: zero,
+        seatsOfDeletedAccounts: zero,
+      });
+      expect(alerts()).toEqual([]);
+    });
+
+    it.each([
+      ["lukket", { status: "canceled" }],
+      ["Gratis", { status: "free" }],
+      [
+        "betalt i en butik",
+        { storeProvider: "app_store", storeStatus: "active" },
+      ],
+    ])("%s: tælles som uden plan", async (_n, row) => {
+      expect(await measure(row)).toMatchObject({
+        seatsLinkedToLiveRow: 0,
+        seatsWithoutPlan: one,
+      });
+      expect(alerts()).toHaveLength(1);
+    });
+  });
+
+  it("tæller et abonnement, der står på to sider, én gang", async () => {
+    expect(await count(seats, { ...seats })).toEqual(one);
+    state.orgs = [];
+    state.rows = [];
+    await count(seats, { ...seats });
+    expect((await run()).metadata?.seatsOfDeletedAccounts).toEqual(one);
+    state.rows = [{ ...liveRow, aluntaSubscriptionId: "seats-1" }];
+    expect((await run()).metadata?.seatsLinkedToLiveRow).toBe(1);
+    state.rows = [];
+    const { external_customer_id: _none, ...unknown } = customer;
+    const byHand = { ...seats, customer: unknown };
+    await count(byHand, { ...byHand });
+    expect((await run()).metadata?.seatsWithUnknownOwner).toBe(1);
+  });
+
+  it("samler kunder og beløb pr. måned og valuta uden at nævne nogen", async () => {
+    // Ingen lokale rækker: dublet-alarmen nævner selv abonnementernes id.
+    state.rows = [];
+    const other = {
+      uuid: "cust-2",
+      external_customer_id: "org-1",
+      name: "Hemmelig ApS",
+    };
+    expect(
+      await count(
+        seats,
+        { ...seats, uuid: "s2", interval: 12, effective_price: 100_000 },
+        { ...seats, uuid: "s3", customer: other, currency: "EUR" },
+        { ...seats, uuid: "s4", customer: other, effective_price: null },
+      ),
+    ).toEqual({
+      customers: 2,
+      subscriptions: 4,
+      monthlyMinorByCurrency: { DKK: 18_233, EUR: 9900 },
+      unpriced: 1,
+    });
+    const said = JSON.stringify([
+      alerts(),
+      ...(["log", "warn", "error"] as const).map(
+        (level) => vi.mocked(console[level]).mock.calls,
+      ),
+    ]);
+    expect(said).not.toMatch(/cust-|seats-1|org-1|Hemmelig/);
+  });
+
+  it("måler også, når ingen af vores rækker er aktive", async () => {
+    state.rows = [];
+    expect(await count(seats)).toEqual(one);
+    expect(await count()).toEqual(zero);
+  });
+
+  it("står som ikke målt, når Alunta ikke svarer, eller planerne mangler", async () => {
+    state.aluntaError = aluntaError(500);
+    state.previousRun = undefined;
+    expect(await count(seats)).toBe("ikke målt");
+    state.aluntaError = null;
+    vi.stubEnv("ALUNTA_PLAN_TEAM_SEATS", "");
+    expect(await count(seats)).toBe("ikke målt");
+    expect(alerts()).toEqual([]);
+  });
+
+  describe("kontoen er slettet hos os", () => {
+    const measure = async (...subs: unknown[]) => {
+      state.rows = [];
+      await count(...subs);
+      return (await run()).metadata;
+    };
+    const { external_customer_id: _none, ...noExternalId } = customer;
+
+    it.each([
+      ["organisationen er væk", [], []],
+      [
+        "brugeren er anonymiseret",
+        [],
+        [{ id: "org-1", email: deletedUserEmail("org-1") }],
+      ],
+    ])("%s: tælles, også når planen løber", async (_n, orgs, users) => {
+      state.orgs = orgs;
+      state.users = users;
+      const yearly = { ...seats, interval: 12, effective_price: 118_800 };
+      expect(await measure(base, yearly)).toMatchObject({
+        seatsOfDeletedAccounts: one,
+        seatsWithoutPlan: zero,
+        seatsWithUnknownOwner: 0,
+      });
+      expect(alerts()[0][1].reason).toMatch(/^1 pladsabonnementer .* 1 kunder/);
+      expect(JSON.stringify(alerts())).not.toMatch(/cust-|seats-1|org-1/);
+    });
+
+    it("en eksisterende bruger (ældre køb) er ikke slettet", async () => {
+      state.orgs = [];
+      state.users = [{ id: "org-1", email: "ejer@example.com" }];
+      expect(await measure(base, seats)).toMatchObject({
+        seatsOfDeletedAccounts: zero,
+      });
+    });
+
+    it("uden vores id og med en ukendt kunde: ikke målt i stedet for 0", async () => {
+      state.orgs = [];
+      expect(
+        await measure(base, { ...seats, customer: noExternalId }),
+      ).toMatchObject({
+        seatsOfDeletedAccounts: "ikke målt",
+        seatsWithUnknownOwner: 1,
+      });
+      expect(alerts()).toEqual([]);
+    });
+  });
+});
+
 describe("alunta-duplicate-subs cron", () => {
   beforeEach(() => {
     state.rows = [liveRow];
@@ -167,6 +435,19 @@ describe("alunta-duplicate-subs cron", () => {
     vi.stubEnv("STORE_BILLING_ENABLED", "1");
     await run();
     expect(state.aluntaCalls).toBe(0);
+  });
+
+  it.each([
+    ["ingen Alunta-rækker", [], null],
+    ["almindelig kørsel", [liveRow], null],
+    ["udfald hos Alunta", [liveRow], aluntaError(500)],
+  ])("melder antallet med Stripe-id alene: %s", async (_n, rows, error) => {
+    vi.stubEnv("ALUNTA_API_KEY", "cloud-key");
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    state.rows = rows;
+    state.aluntaError = error;
+    state.stripeOnly = 2;
+    expect((await run()).metadata?.stripeOnlyTimetrackRows).toBe(2);
   });
 
   it("afstemmer mod Alunta som i dag med Cloud-env", async () => {

@@ -182,6 +182,51 @@ const CASES: {
     on: BOTH,
     off: [[6, DRIP]],
   },
+  // Ændret hos Alunta efter gårsdagens kørsel: morgenens mail læser det nye.
+  {
+    id: "ny-pris-foer-foerste",
+    change: { day: 5, to: { net: 14900 } },
+    on: BOTH,
+    off: [[6, DRIP]],
+  },
+  {
+    id: "ny-pris-foer-sidste",
+    change: { day: 11, to: { net: 14900 } },
+    on: BOTH,
+    off: [[6, DRIP]],
+  },
+  {
+    // Webhooken er ikke nået frem, så kunden får den neutrale som i dag.
+    id: "opsagt-foer-foerste",
+    change: { day: 5, to: { cancelled: true } },
+    on: [[6, DRIP]],
+    off: [[6, DRIP]],
+  },
+  {
+    id: "opsagt-foer-sidste",
+    change: { day: 11, to: { cancelled: true } },
+    on: [[6, WEEK]],
+    off: [[6, DRIP]],
+  },
+  {
+    id: "ny-dato-foer-foerste",
+    change: { day: 5, to: { trialEnd: 20 }, synced: true },
+    on: [
+      [14, WEEK],
+      [20, DAY],
+    ],
+    off: [[14, DRIP]],
+  },
+  {
+    id: "ny-dato-foer-sidste",
+    change: { day: 11, to: { trialEnd: 20 }, synced: true },
+    on: [
+      [6, WEEK],
+      [14, WEEK],
+      [20, DAY],
+    ],
+    off: [[6, DRIP]],
+  },
   {
     id: "pris-mangler",
     alunta: { noPrice: true },
@@ -606,10 +651,24 @@ describe.skipIf(!process.env.TEST_DATABASE_URL).each([
     }
   });
 
-  it("det andet varsel har den nye pris", () => {
-    const [week, last] = mailsTo("ny-pris");
-    expect(week.text).toMatch(/123,75\s*kr\./);
-    expect(last.text).toMatch(/186,25\s*kr\./);
+  it.each([
+    ["ny-pris-foer-foerste", "186,25", "186,25"],
+    ["ny-pris", "123,75", "186,25"],
+    ["ny-pris-foer-sidste", "123,75", "186,25"],
+  ])("%s: hvert varsel har dagens pris", (id, first, second) => {
+    const texts = mailsTo(id).map(({ text }) => text?.replace(/\s+/g, " "));
+    expect(texts).toHaveLength(2);
+    expect(texts[0]).toContain(`Første betaling: ${first} kr.`);
+    expect(texts[1]).toContain(`Første betaling: ${second} kr.`);
+  });
+
+  it("varslerne om en flyttet betaling har kun den nye dato", () => {
+    const [old, ...moved] = mailsTo("ny-dato-foer-sidste");
+    expect(old.text).toContain("2. april 2027");
+    for (const { text } of [...moved, ...mailsTo("ny-dato-foer-foerste")]) {
+      expect(text).toContain("10. april 2027");
+      expect(text).not.toContain("2. april 2027");
+    }
   });
 
   it("et ukendt udfald prøves kun igen med samme nøgle samme dag", () => {

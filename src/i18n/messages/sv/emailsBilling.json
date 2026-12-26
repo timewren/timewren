@@ -76,6 +76,30 @@
     "chargeManage": "Vill du byta plan eller kort eller säga upp, gör det innan dess under Prenumeration.",
     "manageButton": "Hantera prenumeration"
   },
+  "firstPayment": {
+    "subject": "Din första betalning till TimeTrack dras {when}",
+    "preview": "{amount} dras {date}.",
+    "kicker": "Prenumeration",
+    "heading": "Din första betalning dras {when}",
+    "footerNote": "Du får det här mejlet eftersom du har valt en betald plan och den första betalningen närmar sig.",
+    "body": "Din provperiod slutar **{trialEnd}**. Den första betalningen dras **{date}** från betalningsmetoden du registrerade.",
+    "plan": "Plan",
+    "amount": "Första betalning",
+    "interval": "Betalas",
+    "date": "Dras",
+    "inclVat": "{amount} inkl. moms",
+    "noVat": "{amount} (ingen moms)",
+    "monthly": "Varje månad",
+    "yearly": "Varje år",
+    "later": "Beloppet gäller den första betalningen. Senare betalningar kan skilja sig om en rabatt löper ut eller du ändrar plan eller antal användare.",
+    "cancel": "Vill du inte fortsätta kan du säga upp under Inställningar, Prenumeration. Gör du det senast **{trialEnd}** dras inte betalningen.",
+    "plans": {
+      "privat": "Privat",
+      "solo": "Solo",
+      "team": "Team",
+      "business": "Företag"
+    }
+  },
   "cancel": {
     "preview": "Din prenumeration på {brand} har sagts upp",
     "kicker": "Prenumeration",

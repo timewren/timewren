@@ -78,7 +78,7 @@ Se [cronjobs uden betaling](cron-uden-betaling.md) for forskelle mellem TimeTrac
 | `/api/cron/dunning` | `0 10 * * *` | Abonnementer | Følger op på mislykkede abonnementsbetalinger: påmindelse på dag 3 og sidste advarsel på dag 7. Varianten med betalingslink til fakturaen er slukket, se [Startdatoer for betalingsmails](#startdatoer-for-betalingsmails). |
 | `/api/cron/unbilled-reminder` | `0 10 * * *` | Fakturering | Påminder om ufaktureret tid efter brugerens valgte hyppighed. |
 | `/api/cron/coverage-reminder` | `30 6 * * *` | Tid | Advarer, når gårsdagens dækningsgrad var under brugerens tærskel. |
-| `/api/cron/trial-reminder` | `0 9 * * *` | Abonnementer | Påminder om kommende udløb af prøveperiode. Kan også sende mails, når et opsagt abonnement slutter, se [Mails, når et opsagt abonnement slutter](#mails-når-et-opsagt-abonnement-slutter). |
+| `/api/cron/trial-reminder` | `0 9 * * *` | Abonnementer | Påminder om kommende udløb af prøveperiode. Kan også sende mails, når et opsagt abonnement slutter, se [Mails, når et opsagt abonnement slutter](#mails-når-et-opsagt-abonnement-slutter), og varsle før første betaling, se [Varsel før første betaling](#varsel-før-første-betaling-slukket). Begge er slukket. |
 | `/api/cron/trial-expire` | `0 2 * * *` | Abonnementer | Afslutter forfaldne prøveperioder. |
 | `/api/cron/weekly-summary` | `0 8 * * 1` | Rapporter | Opsummerer ugentlig aktivitet og omsætning. |
 | `/api/cron/admin-digest` | `0 8 * * 1` | Drift | Sender den ugentlige driftsoversigt til administratorerne. |
@@ -177,8 +177,51 @@ sendes aldrig igen.
   5 dage, for Alunta har ingen webhook om prøvens udløb. TimeWren-prøver hos
   Stripe varsles af webhooken `trial_will_end`, og køb i appen af butikken.
   `trial-notices.integration.test.ts` viser hver gruppe.
+  Er varslet før første betaling tændt (nedenfor), får de prøver, det dækker,
+  kun `drip_upgrade_reminder`, når varslet ikke kan sendes.
 - **Udsendelser fra admin** kræver et registreret ja (`src/lib/email/news-consent.ts`).
   Det findes ikke endnu, så ingen kan modtage dem.
+
+### Varsel før første betaling (slukket)
+
+`trial-reminder` kan sende `first_payment_7d` og `first_payment_1d` ca. 7 dage og
+1 dag før den første betaling hos Alunta: plan, beløb, interval, dato og hvordan
+man opsiger. Det er en servicemail uden afmelding, uafhængig af
+onboarding-mails. Den sendes kun, når `FIRST_PAYMENT_NOTICE_FROM` er en ISO-dato
+med klokkeslæt og tidszone, efter samme regler som `WIN_BACK_EMAILS_FROM`, og
+kun for TimeTrack-konti, hvis prøve begynder på eller efter datoen. Slukket er
+alt som før, og Alunta bliver ikke spurgt.
+
+- **Kilden er Alunta, lige før hver mail** (`src/lib/billing/first-payment.ts`,
+  kun læsning): abonnementet (status, slutdato, prøve, binding) og
+  `upcoming-invoices`, hvor beløbet er det, der bliver trukket, med rabat og
+  moms. Passer noget ikke sammen, eller mangler det, sendes intet.
+- **Ekstra pladser** er deres eget abonnement hos Alunta, og en opsigelse i appen
+  stopper kun hovedabonnementet. De kan fornyes en anden dag og mangle på
+  fakturaen, så kundens abonnementer slås også op. Løber der et andet, tælles
+  kunden som `terms_unclear` og får den neutrale mail.
+- **Hvornår:** det første varsel, når der er 2-7 dage til, så en plan valgt sent
+  også kommer med. Det sidste, når der er 1 dag til, medmindre det første om
+  samme betaling kom dagen før.
+  Vælges planen på prøvens sidste dag efter kl. 9, når varslet ikke at komme.
+- **Varsel eller neutral mail, aldrig begge i samme prøve:** når `drip-emails`
+  når til `drip_upgrade_reminder` i dens normale vindue, prøver det først
+  varslet (`remindOrNotify`). Kan det ikke sendes (ekstra pladser, faktura,
+  uklar pris, fejl hos Alunta, afvist mail), og er der ikke sendt et i prøven,
+  går den neutrale afsted samme dag. Derefter kommer der intet varsel i prøven,
+  heller ikke hvis det bliver muligt. Brugerrækken låses, mens det afgøres, så
+  de to job kl. 9 ikke sender hver sin.
+- **Ingen dubletter:** kravet står i `email_delivery_logs` pr. abonnement,
+  betalingsdato og varsel. Flyttes datoen, varsles den nye. Et afvist
+  varsel tages igen næste dag, hvis den neutrale ikke er sendt; et varsel uden
+  svar sendes ikke igen (`unknown`).
+- **Optælling:** `metadata.first_payment` i `cron_job_logs` har antal afsendte og
+  grunde til ikke at sende (`cancelled`, `not_in_trial`, `no_charge`, `blocked`,
+  `terms_unclear`, `price_unclear`, `period_unclear`, `unreadable`, `not_due`,
+  `already_told`, `recipient_skipped`, `failed`). Nåede `drip-emails` først,
+  står varslet som `already_told`; `sent_emails` har alle afsendte.
+
+`first-payment-notices.integration.test.ts` viser forløbene dag for dag.
 
 ### Compliance forecast (#513)
 

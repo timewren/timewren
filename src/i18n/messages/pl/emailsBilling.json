@@ -76,6 +76,30 @@
     "chargeManage": "Jeśli chcesz zmienić plan lub kartę albo zrezygnować, zrób to wcześniej w sekcji Subskrypcja.",
     "manageButton": "Zarządzaj subskrypcją"
   },
+  "firstPayment": {
+    "subject": "Twoja pierwsza płatność za TimeTrack zostanie pobrana {when}",
+    "preview": "{amount} zostanie pobrane {date}.",
+    "kicker": "Subskrypcja",
+    "heading": "Twoja pierwsza płatność zostanie pobrana {when}",
+    "footerNote": "Otrzymujesz tę wiadomość, ponieważ masz wybrany płatny plan i zbliża się pierwsza płatność.",
+    "body": "Twój okres próbny kończy się **{trialEnd}**. Pierwsza płatność zostanie pobrana **{date}** z zarejestrowanej metody płatności.",
+    "plan": "Plan",
+    "amount": "Pierwsza płatność",
+    "interval": "Płatność",
+    "date": "Data pobrania",
+    "inclVat": "{amount} z VAT",
+    "noVat": "{amount} (VAT nie dotyczy)",
+    "monthly": "Co miesiąc",
+    "yearly": "Co rok",
+    "later": "Kwota dotyczy pierwszej płatności. Kolejne mogą się różnić, jeśli skończy się rabat albo zmienisz plan lub liczbę użytkowników.",
+    "cancel": "Jeśli nie chcesz kontynuować, możesz zrezygnować w sekcji Ustawienia, Subskrypcja. Jeśli zrobisz to najpóźniej **{trialEnd}**, płatność nie zostanie pobrana.",
+    "plans": {
+      "privat": "Osobisty",
+      "solo": "Solo",
+      "team": "Team",
+      "business": "Business"
+    }
+  },
   "cancel": {
     "preview": "Twoja subskrypcja {brand} została anulowana",
     "kicker": "Subskrypcja",

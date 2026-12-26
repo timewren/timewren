@@ -81,6 +81,30 @@
     "chargeManage": "Vil du skifte plan eller kort eller opsige, så gør det inden da under Abonnement.",
     "manageButton": "Administrér abonnement"
   },
+  "firstPayment": {
+    "subject": "Din første betaling til TimeTrack trækkes {when}",
+    "preview": "{amount} trækkes {date}.",
+    "kicker": "Abonnement",
+    "heading": "Din første betaling trækkes {when}",
+    "footerNote": "Du modtager denne mail, fordi du har valgt en betalt plan, og den første betaling nærmer sig.",
+    "body": "Din prøveperiode slutter **{trialEnd}**. Den første betaling trækkes **{date}** på den betalingsmetode, du har registreret.",
+    "plan": "Plan",
+    "amount": "Første betaling",
+    "interval": "Betales",
+    "date": "Trækkes",
+    "inclVat": "{amount} inkl. moms",
+    "noVat": "{amount} (ingen moms)",
+    "monthly": "Hver måned",
+    "yearly": "Hvert år",
+    "later": "Beløbet gælder den første betaling. De næste kan være anderledes, hvis en rabat udløber, eller du ændrer plan eller antal brugere.",
+    "cancel": "Vil du ikke fortsætte, kan du annullere abonnementet under Indstillinger, Abonnement. Gør du det senest **{trialEnd}**, bliver betalingen ikke trukket.",
+    "plans": {
+      "privat": "Privat",
+      "solo": "Selvstændig",
+      "team": "Team",
+      "business": "Virksomhed"
+    }
+  },
   "trialExpired": {
     "preview": "Kontoen fortsætter på Gratis, og dine data er gemt.",
     "kicker": "Prøveperiode",

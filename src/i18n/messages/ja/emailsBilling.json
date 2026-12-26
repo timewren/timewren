@@ -76,6 +76,30 @@
     "chargeManage": "プランやカードの変更、または解約をご希望の場合は、それまでに「サブスクリプション」から手続きしてください。",
     "manageButton": "サブスクリプションを管理"
   },
+  "firstPayment": {
+    "subject": "TimeTrack の初回のお支払いは{when}です",
+    "preview": "{date} に {amount} を請求します。",
+    "kicker": "サブスクリプション",
+    "heading": "初回のお支払いは{when}です",
+    "footerNote": "有料プランを選択されており、初回のお支払いが近づいているため、このメールをお送りしています。",
+    "body": "トライアルは **{trialEnd}** に終了します。初回のお支払いは **{date}** に、ご登録のお支払い方法に請求されます。",
+    "plan": "プラン",
+    "amount": "初回のお支払い",
+    "interval": "お支払い間隔",
+    "date": "請求日",
+    "inclVat": "{amount}（税込）",
+    "noVat": "{amount}（税なし）",
+    "monthly": "毎月",
+    "yearly": "毎年",
+    "later": "この金額は初回のお支払い分です。割引の終了や、プランまたはユーザー数の変更により、以降の金額は変わることがあります。",
+    "cancel": "継続を希望されない場合は、「設定」の「サブスクリプション」から解約できます。**{trialEnd}** までに解約すれば、このお支払いは請求されません。",
+    "plans": {
+      "privat": "個人",
+      "solo": "Solo",
+      "team": "Team",
+      "business": "Business"
+    }
+  },
   "cancel": {
     "preview": "{brand}のサブスクリプションを解約しました",
     "kicker": "サブスクリプション",

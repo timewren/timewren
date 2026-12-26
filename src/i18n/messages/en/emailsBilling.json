@@ -81,6 +81,30 @@
     "chargeManage": "To change plan or card, or to cancel, do it before then under Subscription.",
     "manageButton": "Manage subscription"
   },
+  "firstPayment": {
+    "subject": "Your first TimeTrack payment is {when}",
+    "preview": "{amount} will be charged on {date}.",
+    "kicker": "Subscription",
+    "heading": "Your first payment is {when}",
+    "footerNote": "You are receiving this email because you have chosen a paid plan and the first payment is coming up.",
+    "body": "Your trial ends on **{trialEnd}**. The first payment will be charged on **{date}** to the payment method you added.",
+    "plan": "Plan",
+    "amount": "First payment",
+    "interval": "Billed",
+    "date": "Charged on",
+    "inclVat": "{amount} incl. VAT",
+    "noVat": "{amount} (no VAT)",
+    "monthly": "Every month",
+    "yearly": "Every year",
+    "later": "The amount is for the first payment. Later payments can differ if a discount ends or you change your plan or number of users.",
+    "cancel": "If you do not want to continue, you can cancel under Settings, Subscription. If you do so by **{trialEnd}**, the payment will not be charged.",
+    "plans": {
+      "privat": "Personal",
+      "solo": "Solo",
+      "team": "Team",
+      "business": "Business"
+    }
+  },
   "trialExpired": {
     "preview": "The account continues on Free, and your data is kept.",
     "kicker": "Trial",

@@ -1,5 +1,7 @@
 import { and, eq, gte, lte } from "drizzle-orm";
 import { isBillingEnabled } from "@/lib/billing/billing-enabled";
+import { sendFirstPaymentNotices } from "@/lib/billing/first-payment-notice";
+import { mailStart } from "@/lib/billing/mail-start";
 import { deliverPlanEndNotices } from "@/lib/billing/plan-end-notice";
 import { isTimewrenStripeEnabled } from "@/lib/billing/timewren-stripe";
 import { timewrenStripeRow } from "@/lib/billing/timewren-trial-rows";
@@ -20,7 +22,10 @@ import {
 //
 // Tells users that their trial ends in ~7 days or ~1 day, when they have
 // not set up an Alunta subscription. A trial with an Alunta subscription
-// gets one email from the drip-emails job instead.
+// gets one email from the drip-emails job instead, or, when
+// FIRST_PAYMENT_NOTICE_FROM is set, the notices before the first payment
+// (first-payment-notice.ts), which this job sends. When a notice cannot be sent,
+// drip-emails falls back to its own email.
 //
 // Dedupe: each reminder cadence (7d / 1d) is its own email_type in
 // sent_emails (written by withEmailLogging in sendTrialEndingEmail), so a user
@@ -173,12 +178,21 @@ export const GET = withCronLogging("trial-reminder", async (_request) => {
     }
   }
 
+  const noticeFrom = mailStart("FIRST_PAYMENT_NOTICE_FROM", now.getTime());
+  const notices = noticeFrom
+    ? await sendFirstPaymentNotices(
+        { now, start: noticeFrom, subscriptionUrl: upgradeUrl },
+        errors,
+      )
+    : null;
+  failed += notices?.failed ?? 0;
+
   const planEndFailures: CronFailure[] = [];
   const planEndSent = await deliverPlanEndNotices(now, planEndFailures);
   failed += planEndFailures.length;
   errors.push(...planEndFailures);
 
-  const totalSent = sent7d + sent1d + planEndSent;
+  const totalSent = sent7d + sent1d + (notices?.sent ?? 0) + planEndSent;
 
   captureCronErrors(errors, "/api/cron/trial-reminder");
 
@@ -189,6 +203,7 @@ export const GET = withCronLogging("trial-reminder", async (_request) => {
       skippedHasAlunta +
       skippedHasStripe +
       skippedDemo +
+      (notices?.notSent ?? 0) +
       failed,
     itemsSucceeded: totalSent,
     itemsFailed: failed,
@@ -200,6 +215,7 @@ export const GET = withCronLogging("trial-reminder", async (_request) => {
       skipped_has_alunta: skippedHasAlunta,
       skipped_has_stripe: skippedHasStripe,
       skipped_demo: skippedDemo,
+      ...(notices && { first_payment: notices.counts }),
       ...(errors.length > 0 && { errors }),
     },
   };

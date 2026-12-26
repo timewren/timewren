@@ -50,6 +50,9 @@ export const EMAIL_TYPES = [
   "trial_ending",
   "trial_reminder_7d",
   "trial_reminder_1d",
+  // Varsel før første betaling hos Alunta (kun TimeTrack)
+  "first_payment_7d",
+  "first_payment_1d",
   // Prøven er slut, kontoen er på Gratis (#1290)
   "trial_expired",
   // Før og efter, at et opsagt abonnement slutter (#1298)
@@ -144,6 +147,8 @@ export const EMAIL_TYPE_AUDIENCE = {
   trial_ending: "personal",
   trial_reminder_7d: "personal",
   trial_reminder_1d: "personal",
+  first_payment_7d: "personal",
+  first_payment_1d: "personal",
   trial_expired: "personal",
   plan_ending: "personal",
   plan_ended: "personal",

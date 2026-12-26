@@ -7,8 +7,9 @@ import { sentEmails } from "@/lib/db/schema";
  * webhook updates latest_status (delivered, opened, clicked, bounced,
  * complained, failed, delivery_delayed). Do not read mail health from
  * email_delivery_logs: it is only the queue for the "trial ended" email, the
- * once-per-trial claim for the TimeWren trial charge notice, and the tips that
- * were held back (src/lib/email/held-tips.ts).
+ * once-per-trial claim for the TimeWren trial charge notice, the claims for the
+ * TimeTrack notices before a first payment, and the tips that were held back
+ * (src/lib/email/held-tips.ts).
  *
  * The admin views group the Resend statuses into four buckets.
  */

@@ -76,6 +76,30 @@
     "chargeManage": "Para trocar de plano ou de cartão, ou para cancelar, faça isso antes dessa data em Assinatura.",
     "manageButton": "Gerenciar assinatura"
   },
+  "firstPayment": {
+    "subject": "Seu primeiro pagamento do TimeTrack será cobrado {when}",
+    "preview": "{amount} serão cobrados em {date}.",
+    "kicker": "Assinatura",
+    "heading": "Seu primeiro pagamento será cobrado {when}",
+    "footerNote": "Você está recebendo este e-mail porque escolheu um plano pago e o primeiro pagamento está próximo.",
+    "body": "Seu período de teste termina em **{trialEnd}**. O primeiro pagamento será cobrado em **{date}** na forma de pagamento que você cadastrou.",
+    "plan": "Plano",
+    "amount": "Primeiro pagamento",
+    "interval": "Pagamento",
+    "date": "Data da cobrança",
+    "inclVat": "{amount} com impostos",
+    "noVat": "{amount} (não há impostos)",
+    "monthly": "Todo mês",
+    "yearly": "Todo ano",
+    "later": "O valor se refere ao primeiro pagamento. Os próximos podem ser diferentes se um desconto terminar ou se você mudar de plano ou de número de usuários.",
+    "cancel": "Se não quiser continuar, você pode cancelar em Configurações, Assinatura. Se fizer isso até **{trialEnd}**, inclusive, o pagamento não será cobrado.",
+    "plans": {
+      "privat": "Pessoal",
+      "solo": "Solo",
+      "team": "Team",
+      "business": "Business"
+    }
+  },
   "cancel": {
     "preview": "Sua assinatura de {brand} foi cancelada",
     "kicker": "Assinatura",

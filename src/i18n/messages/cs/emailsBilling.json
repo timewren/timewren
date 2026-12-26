@@ -76,6 +76,30 @@
     "chargeManage": "Pokud chcete změnit tarif nebo kartu, nebo předplatné zrušit, udělejte to předtím v sekci Předplatné.",
     "manageButton": "Spravovat předplatné"
   },
+  "firstPayment": {
+    "subject": "Vaše první platba za TimeTrack bude stržena {when}",
+    "preview": "{amount} bude strženo {date}.",
+    "kicker": "Předplatné",
+    "heading": "Vaše první platba bude stržena {when}",
+    "footerNote": "Tento e-mail dostáváte, protože jste zvolili placený tarif a blíží se první platba.",
+    "body": "Vaše zkušební období končí **{trialEnd}**. První platba bude stržena **{date}** ze zadané platební metody.",
+    "plan": "Tarif",
+    "amount": "První platba",
+    "interval": "Platba",
+    "date": "Datum stržení",
+    "inclVat": "{amount} včetně DPH",
+    "noVat": "{amount} (DPH se neúčtuje)",
+    "monthly": "Každý měsíc",
+    "yearly": "Každý rok",
+    "later": "Částka platí pro první platbu. Další se mohou lišit, pokud skončí sleva nebo změníte tarif či počet uživatelů.",
+    "cancel": "Pokud nechcete pokračovat, můžete předplatné zrušit v části Nastavení, Předplatné. Uděláte-li to nejpozději **{trialEnd}**, platba se nestrhne.",
+    "plans": {
+      "privat": "Osobní",
+      "solo": "Solo",
+      "team": "Team",
+      "business": "Business"
+    }
+  },
   "cancel": {
     "preview": "Tvoje předplatné {brand} bylo zrušeno",
     "kicker": "Předplatné",

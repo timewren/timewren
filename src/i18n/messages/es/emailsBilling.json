@@ -80,6 +80,30 @@
     "chargeManage": "Si quieres cambiar de plan o de tarjeta, o cancelar, hazlo antes en Suscripción.",
     "manageButton": "Gestionar suscripción"
   },
+  "firstPayment": {
+    "subject": "Tu primer pago de TimeTrack se cobrará {when}",
+    "preview": "Se cobrarán {amount} el {date}.",
+    "kicker": "Suscripción",
+    "heading": "Tu primer pago se cobrará {when}",
+    "footerNote": "Recibes este correo porque has elegido un plan de pago y se acerca el primer cobro.",
+    "body": "Tu periodo de prueba termina el **{trialEnd}**. El primer pago se cobrará el **{date}** en el método de pago que registraste.",
+    "plan": "Plan",
+    "amount": "Primer pago",
+    "interval": "Se paga",
+    "date": "Fecha de cobro",
+    "inclVat": "{amount} IVA incluido",
+    "noVat": "{amount} (no se aplica IVA)",
+    "monthly": "Cada mes",
+    "yearly": "Cada año",
+    "later": "El importe corresponde al primer pago. Los siguientes pueden variar si termina un descuento o si cambias de plan o de número de usuarios.",
+    "cancel": "Si no quieres continuar, puedes cancelar en Ajustes, Suscripción. Si lo haces a más tardar el **{trialEnd}**, el pago no se cobrará.",
+    "plans": {
+      "privat": "Personal",
+      "solo": "Solo",
+      "team": "Team",
+      "business": "Empresa"
+    }
+  },
   "trialExpired": {
     "preview": "La cuenta continúa en el plan Gratis y tus datos se conservan.",
     "kicker": "Periodo de prueba",

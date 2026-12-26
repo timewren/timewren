@@ -469,6 +469,15 @@ export const alunta = {
       aluntaFetch<{ data: { uuid: string; [key: string]: unknown } }>(
         `/customers/${uuid}`,
       ),
+    /**
+     * GET /customers/{uuid}/upcoming-invoices: hvad kunden bliver opkrævet på
+     * den næste betalingsdag, inkl. rabat og moms. Kun et opslag;
+     * Alunta opretter og reserverer intet. Svaret valideres af kalderen.
+     */
+    upcomingInvoices: (uuid: string) =>
+      aluntaFetch<{ data: unknown }>(
+        `/customers/${encodeURIComponent(uuid)}/upcoming-invoices`,
+      ),
   },
 
   /** POST /portal-link/{customer_uuid} */

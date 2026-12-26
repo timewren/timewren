@@ -439,7 +439,10 @@ export async function sendDripUpgradeReminderEmail({
       });
 
       if (response.error) {
-        throw new Error("Failed to send drip upgrade reminder email");
+        throw deliveryError(
+          "Failed to send drip upgrade reminder email",
+          response.error.statusCode,
+        );
       }
 
       return response;

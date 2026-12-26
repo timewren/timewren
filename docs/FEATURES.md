@@ -292,6 +292,7 @@ Ugeopsummeringen, der sendes mandag kl. 8 (cron `weekly-summary`), har fået en 
 - **Google Calendar**: OAuth integration med sync
 - **Første session**: På Hjem kan en ny bruger afprøve timeren med en midlertidig eksempelkunde og et projekt eller registrere eget arbejde med det samme. Timeren følger med til Tid. Stop kasserer eksempeltiden, også fra browserudvidelsen. Eksempeltid tæller ikke som første egen tidspost. Kunden og projektet kan fjernes på Hjem og udelades fra fakturering og dataeksport. På Tid starter knappen i den tomme liste en rigtig timer.
 - **TimeWren Cloud**: Ejeren starter på Gratis. Planerne vises når ejeren selv har registreret tid i arbejdsområdet eller efter 72 timer fra kontoens oprettelse, alt efter hvad der sker først. Planerne kan altid åbnes under Abonnement.
+- **TimeTrack Cloud**: Varsel ca. 7 dage og 1 dag før den første betaling efter en prøve med plan, beløb, interval, dato og opsigelse. Bygget, men slukket (`FIRST_PAYMENT_NOTICE_FROM`).
 
 ### ✅ Implementeret (Fase 2 - KOMPLET!)
 

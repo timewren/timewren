@@ -41,6 +41,38 @@ describe("startdato for win-back-mails", () => {
     expect(mailStart(NAME, now)).toBeNull();
   });
 
+  it("varslet før første betaling har sin egen dato med samme regler", () => {
+    vi.stubEnv(NAME, "2027-02-01T00:00:00Z");
+    for (const value of [
+      undefined,
+      "",
+      "1",
+      "2027-02-01",
+      "2027-03-01T00:00:00Z",
+    ]) {
+      vi.stubEnv("FIRST_PAYMENT_NOTICE_FROM", value);
+      expect(mailStart("FIRST_PAYMENT_NOTICE_FROM", now)).toBeNull();
+    }
+    vi.stubEnv("FIRST_PAYMENT_NOTICE_FROM", "2027-02-10T12:00:00Z");
+    expect(mailStart("FIRST_PAYMENT_NOTICE_FROM", now)?.getTime()).toBe(now);
+  });
+
+  it("varslet før første betaling sendes kun af ét modul", () => {
+    expect(filesWith(/FIRST_PAYMENT_NOTICE_FROM/)).toEqual([
+      "app/api/cron/trial-reminder/route.ts",
+      "lib/billing/first-payment-notice.ts",
+      "lib/billing/mail-start.ts",
+    ]);
+    expect(filesWith(/sendFirstPaymentEmail/)).toEqual([
+      "lib/billing/first-payment-notice.ts",
+      "lib/email/billing.ts",
+    ]);
+    expect(filesWith(/sendFirstPaymentNotices/)).toEqual([
+      "app/api/cron/trial-reminder/route.ts",
+      "lib/billing/first-payment-notice.ts",
+    ]);
+  });
+
   it("læser et tidspunkt med tidszone", () => {
     vi.stubEnv(NAME, "2027-02-10T13:00:00+01:00");
     expect(mailStart(NAME, now)?.getTime()).toBe(now);

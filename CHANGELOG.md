@@ -15,6 +15,10 @@ Groups: `Breaking` (needs a `Migration` group in the same release), `Added`, `Ch
 - Cloud: the environment variable `DUNNING_INVOICE_LINK_FROM`. It is not set, and without it nothing changes.
 - Cloud: the environment variable `PLAN_END_NOTICE_FROM`. It is not set, and without it no new emails are sent.
 
+### Changed
+
+- Cloud: an email about 7 days and 1 day before the first payment after a trial can be turned on with `FIRST_PAYMENT_NOTICE_FROM`. It shows the plan, amount, billing interval, date and how to cancel. If it cannot be sent, the customer gets the existing email that the trial is ending, never both. It is off by default, and nothing changes until it is set.
+
 ### Fixed
 
 - Cloud: syncing subscriptions from the admin panel clears an old cancellation when the customer has bought a new plan, or when a closed subscription runs again.

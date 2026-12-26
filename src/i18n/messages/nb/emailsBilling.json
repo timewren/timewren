@@ -76,6 +76,30 @@
     "chargeManage": "Vil du bytte plan eller kort eller si opp, gjør det før den tid under Abonnement.",
     "manageButton": "Administrer abonnement"
   },
+  "firstPayment": {
+    "subject": "Den første betalingen din til TimeTrack trekkes {when}",
+    "preview": "{amount} trekkes {date}.",
+    "kicker": "Abonnement",
+    "heading": "Den første betalingen din trekkes {when}",
+    "footerNote": "Du får denne e-posten fordi du har valgt en betalt plan og den første betalingen nærmer seg.",
+    "body": "Prøveperioden din slutter **{trialEnd}**. Den første betalingen trekkes **{date}** fra betalingsmåten du registrerte.",
+    "plan": "Plan",
+    "amount": "Første betaling",
+    "interval": "Betales",
+    "date": "Trekkes",
+    "inclVat": "{amount} inkl. mva.",
+    "noVat": "{amount} (ingen mva.)",
+    "monthly": "Hver måned",
+    "yearly": "Hvert år",
+    "later": "Beløpet gjelder den første betalingen. Senere betalinger kan være annerledes hvis en rabatt utløper, eller du endrer plan eller antall brukere.",
+    "cancel": "Vil du ikke fortsette, kan du si opp under Innstillinger, Abonnement. Gjør du det senest **{trialEnd}**, blir betalingen ikke trukket.",
+    "plans": {
+      "privat": "Privat",
+      "solo": "Solo",
+      "team": "Team",
+      "business": "Bedrift"
+    }
+  },
   "cancel": {
     "preview": "{brand}-abonnementet ditt er sagt opp",
     "kicker": "Abonnement",

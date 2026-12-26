@@ -188,6 +188,10 @@ older image sends these emails again, whatever `WIN_BACK_EMAILS_FROM` says:
 In 0.46.1 and older, an announcement from the admin panel also goes to everyone
 who has not unsubscribed. Do not send any while such a version is running.
 
+Versions without `FIRST_PAYMENT_NOTICE_FROM` (0.47.0 and older) never send the
+notices before a first payment. While they run, customers with a chosen plan get
+the single `drip-emails` reminder instead, also those who already got a notice.
+
 Prefer a new patch release. If you must roll back that far:
 
 1. Press Stop on the cron sidecar in Dokploy, and check that it has no running

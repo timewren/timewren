@@ -76,6 +76,30 @@
     "chargeManage": "Wil je van abonnement of kaart wisselen, of opzeggen? Doe dat vóór die datum onder Abonnement.",
     "manageButton": "Abonnement beheren"
   },
+  "firstPayment": {
+    "subject": "Je eerste betaling voor TimeTrack wordt {when} afgeschreven",
+    "preview": "{amount} wordt op {date} afgeschreven.",
+    "kicker": "Abonnement",
+    "heading": "Je eerste betaling wordt {when} afgeschreven",
+    "footerNote": "Je ontvangt deze e-mail omdat je een betaald abonnement hebt gekozen en de eerste betaling eraan komt.",
+    "body": "Je proefperiode eindigt op **{trialEnd}**. De eerste betaling wordt op **{date}** afgeschreven via de betaalmethode die je hebt toegevoegd.",
+    "plan": "Abonnement",
+    "amount": "Eerste betaling",
+    "interval": "Betaling",
+    "date": "Afschrijving op",
+    "inclVat": "{amount} incl. btw",
+    "noVat": "{amount} (geen btw)",
+    "monthly": "Elke maand",
+    "yearly": "Elk jaar",
+    "later": "Het bedrag geldt voor de eerste betaling. Latere betalingen kunnen afwijken als een korting afloopt of als je je abonnement of aantal gebruikers wijzigt.",
+    "cancel": "Wil je niet doorgaan, dan kun je opzeggen onder Instellingen, Abonnement. Doe je dat uiterlijk op **{trialEnd}**, dan wordt de betaling niet afgeschreven.",
+    "plans": {
+      "privat": "Persoonlijk",
+      "solo": "Solo",
+      "team": "Team",
+      "business": "Business"
+    }
+  },
   "cancel": {
     "preview": "Je {brand}-abonnement is opgezegd",
     "kicker": "Abonnement",

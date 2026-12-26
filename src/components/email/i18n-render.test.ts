@@ -9,6 +9,7 @@ import { DataExportReadyEmail } from "./DataExportReadyEmail";
 import { DripFirstWeekStatsEmail } from "./DripFirstWeekStatsEmail";
 import { DripUpgradeReminderEmail } from "./DripUpgradeReminderEmail";
 import { DripWinBack30Email } from "./DripWinBack30Email";
+import { FirstPaymentEmail } from "./FirstPaymentEmail";
 import { ImportCompleteEmail } from "./ImportCompleteEmail";
 import { InvoiceEmail } from "./InvoiceEmail";
 import { InvoiceReminderEmail } from "./InvoiceReminderEmail";
@@ -110,6 +111,32 @@ const templates: Record<
       activeClients: 4,
       maxSeats: 3,
       maxActiveClients: 3,
+      locale,
+    }),
+  FirstPaymentEmail: (locale) =>
+    createElement(FirstPaymentEmail, {
+      userName: "Test",
+      when: "in 7 days",
+      planTier: "solo",
+      amount: "DKK 123.75",
+      hasVat: true,
+      interval: 1,
+      paymentDate: "14 January 2027",
+      trialEndDate: "13 January 2027",
+      subscriptionUrl: "https://example.com/subscription",
+      locale,
+    }),
+  FirstPaymentYearlyNoVatEmail: (locale) =>
+    createElement(FirstPaymentEmail, {
+      userName: "Test",
+      when: "in 1 day",
+      planTier: "business",
+      amount: "EUR 990.00",
+      hasVat: false,
+      interval: 12,
+      paymentDate: "14 January 2027",
+      trialEndDate: "13 January 2027",
+      subscriptionUrl: "https://example.com/subscription",
       locale,
     }),
   PlanEndingEmail: (locale) =>

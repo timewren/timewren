@@ -40,6 +40,7 @@ import { EndOfDayEmail } from "@/components/email/EndOfDayEmail";
 import { FeedbackEmail } from "@/components/email/FeedbackEmail";
 import { FirstClientEmail } from "@/components/email/FirstClientEmail";
 import { FirstInvoiceEmail } from "@/components/email/FirstInvoiceEmail";
+import { FirstPaymentEmail } from "@/components/email/FirstPaymentEmail";
 import { FirstProjectEmail } from "@/components/email/FirstProjectEmail";
 import { FirstTimeEntryEmail } from "@/components/email/FirstTimeEntryEmail";
 import { ImportCompleteEmail } from "@/components/email/ImportCompleteEmail";
@@ -217,6 +218,17 @@ const previews: Record<string, React.ReactElement> = {
   "drip-win-back-60": createElement(DripWinBack60Email, { userName: "Mette" }),
 
   // ─── Abonnement og betaling ───────────────────────────────────────
+  "first-payment": createElement(FirstPaymentEmail, {
+    userName: "Mette",
+    when: "om 7 dage",
+    planTier: "solo",
+    amount: "123,75 kr.",
+    hasVat: true,
+    interval: 1,
+    paymentDate: "24. september 2026",
+    trialEndDate: "23. september 2026",
+    subscriptionUrl: "https://app.timetrack.dk/dashboard/settings/subscription",
+  }),
   "trial-ending": createElement(TrialEndingEmail, {
     userName: "Mette",
     daysRemaining: 7,

@@ -25,6 +25,7 @@ import { EndOfDayEmail } from "@/components/email/EndOfDayEmail";
 import { FeedbackEmail } from "@/components/email/FeedbackEmail";
 import { FirstClientEmail } from "@/components/email/FirstClientEmail";
 import { FirstInvoiceEmail } from "@/components/email/FirstInvoiceEmail";
+import { FirstPaymentEmail } from "@/components/email/FirstPaymentEmail";
 import { FirstProjectEmail } from "@/components/email/FirstProjectEmail";
 import { FirstTimeEntryEmail } from "@/components/email/FirstTimeEntryEmail";
 import { InactivityEmail } from "@/components/email/InactivityEmail";
@@ -513,6 +514,22 @@ export const MAIL_FIXTURES: { id: string; element: ReactElement }[] = [
         highlight="37 t 30 min"
         ctaLabel="Se timesedlen"
         ctaUrl={`${APP}/dashboard/timesheets`}
+      />
+    ),
+  },
+  {
+    id: "FirstPayment",
+    element: (
+      <FirstPaymentEmail
+        userName={NAME}
+        when="om 7 dage"
+        planTier="solo"
+        amount="123,75 kr."
+        hasVat
+        interval={1}
+        paymentDate="9. november 2026"
+        trialEndDate="8. november 2026"
+        subscriptionUrl={`${APP}/dashboard/settings/subscription`}
       />
     ),
   },

@@ -76,6 +76,30 @@
     "chargeManage": "如需更换方案或银行卡，或取消订阅，请在此之前前往“订阅”页面操作。",
     "manageButton": "管理订阅"
   },
+  "firstPayment": {
+    "subject": "您的 TimeTrack 首次付款将于{when}扣款",
+    "preview": "将于 {date} 扣款 {amount}。",
+    "kicker": "订阅",
+    "heading": "您的首次付款将于{when}扣款",
+    "footerNote": "您收到此邮件，是因为您选择了付费方案，且首次付款日期临近。",
+    "body": "您的试用期将于 **{trialEnd}** 结束。首次付款将于 **{date}** 从您登记的付款方式中扣除。",
+    "plan": "方案",
+    "amount": "首次付款",
+    "interval": "付款周期",
+    "date": "扣款日期",
+    "inclVat": "{amount}（含税）",
+    "noVat": "{amount}（无税）",
+    "monthly": "每月",
+    "yearly": "每年",
+    "later": "此金额适用于首次付款。如果折扣到期，或您更改方案或用户数，后续金额可能会有所不同。",
+    "cancel": "如果您不想继续，可以在“设置”的“订阅”中取消。在 **{trialEnd}** 当天或之前取消，将不会扣除此笔款项。",
+    "plans": {
+      "privat": "个人",
+      "solo": "Solo",
+      "team": "Team",
+      "business": "Business"
+    }
+  },
   "cancel": {
     "preview": "您的 {brand} 订阅已取消",
     "kicker": "订阅",

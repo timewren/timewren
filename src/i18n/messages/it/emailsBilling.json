@@ -76,6 +76,30 @@
     "chargeManage": "Per cambiare piano o carta, o per disdire, fallo prima di quella data in Abbonamento.",
     "manageButton": "Gestisci abbonamento"
   },
+  "firstPayment": {
+    "subject": "Il tuo primo pagamento per TimeTrack sarà addebitato {when}",
+    "preview": "{amount} saranno addebitati il {date}.",
+    "kicker": "Abbonamento",
+    "heading": "Il tuo primo pagamento sarà addebitato {when}",
+    "footerNote": "Ricevi questa e-mail perché hai scelto un piano a pagamento e il primo pagamento si avvicina.",
+    "body": "Il tuo periodo di prova termina il **{trialEnd}**. Il primo pagamento sarà addebitato il **{date}** sul metodo di pagamento che hai registrato.",
+    "plan": "Piano",
+    "amount": "Primo pagamento",
+    "interval": "Pagamento",
+    "date": "Data di addebito",
+    "inclVat": "{amount} IVA inclusa",
+    "noVat": "{amount} (nessuna IVA)",
+    "monthly": "Ogni mese",
+    "yearly": "Ogni anno",
+    "later": "L'importo riguarda il primo pagamento. I successivi possono variare se termina uno sconto o se cambi piano o numero di utenti.",
+    "cancel": "Se non vuoi continuare, puoi disdire in Impostazioni, Abbonamento. Se lo fai entro il **{trialEnd}**, il pagamento non verrà addebitato.",
+    "plans": {
+      "privat": "Personale",
+      "solo": "Solo",
+      "team": "Team",
+      "business": "Business"
+    }
+  },
   "cancel": {
     "preview": "Il tuo abbonamento a {brand} è stato annullato",
     "kicker": "Abbonamento",

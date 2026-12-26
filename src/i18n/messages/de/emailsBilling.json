@@ -80,6 +80,30 @@
     "chargeManage": "Wenn du Plan oder Karte ändern oder kündigen möchtest, tu das vorher unter Abonnement.",
     "manageButton": "Abonnement verwalten"
   },
+  "firstPayment": {
+    "subject": "Deine erste Zahlung für TimeTrack wird {when} abgebucht",
+    "preview": "{amount} werden am {date} abgebucht.",
+    "kicker": "Abonnement",
+    "heading": "Deine erste Zahlung wird {when} abgebucht",
+    "footerNote": "Du erhältst diese E-Mail, weil du einen kostenpflichtigen Tarif gewählt hast und die erste Zahlung bevorsteht.",
+    "body": "Deine Testphase endet am **{trialEnd}**. Die erste Zahlung wird am **{date}** über die hinterlegte Zahlungsmethode abgebucht.",
+    "plan": "Tarif",
+    "amount": "Erste Zahlung",
+    "interval": "Zahlung",
+    "date": "Abbuchung am",
+    "inclVat": "{amount} inkl. MwSt.",
+    "noVat": "{amount} (keine MwSt.)",
+    "monthly": "Jeden Monat",
+    "yearly": "Jedes Jahr",
+    "later": "Der Betrag gilt für die erste Zahlung. Spätere Zahlungen können abweichen, wenn ein Rabatt endet oder du Tarif oder Nutzerzahl änderst.",
+    "cancel": "Wenn du nicht weitermachen möchtest, kannst du unter Einstellungen, Abonnement kündigen. Tust du das bis zum **{trialEnd}**, wird die Zahlung nicht abgebucht.",
+    "plans": {
+      "privat": "Privat",
+      "solo": "Solo",
+      "team": "Team",
+      "business": "Business"
+    }
+  },
   "trialExpired": {
     "preview": "Das Konto läuft im kostenlosen Tarif weiter, und deine Daten bleiben erhalten.",
     "kicker": "Testphase",

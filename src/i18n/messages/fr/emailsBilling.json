@@ -76,6 +76,30 @@
     "chargeManage": "Pour changer de formule ou de carte, ou pour résilier, faites-le avant cette date dans Abonnement.",
     "manageButton": "Gérer l'abonnement"
   },
+  "firstPayment": {
+    "subject": "Votre premier paiement TimeTrack sera débité {when}",
+    "preview": "{amount} seront débités le {date}.",
+    "kicker": "Abonnement",
+    "heading": "Votre premier paiement sera débité {when}",
+    "footerNote": "Vous recevez cet e-mail parce que vous avez choisi une formule payante et que le premier paiement approche.",
+    "body": "Votre période d'essai se termine le **{trialEnd}**. Le premier paiement sera débité le **{date}** sur le moyen de paiement enregistré.",
+    "plan": "Formule",
+    "amount": "Premier paiement",
+    "interval": "Facturation",
+    "date": "Date du débit",
+    "inclVat": "{amount} TTC",
+    "noVat": "{amount} (pas de TVA)",
+    "monthly": "Tous les mois",
+    "yearly": "Tous les ans",
+    "later": "Le montant concerne le premier paiement. Les suivants peuvent être différents si une remise prend fin ou si vous changez de formule ou de nombre d'utilisateurs.",
+    "cancel": "Si vous ne souhaitez pas continuer, vous pouvez résilier dans Paramètres, Abonnement. Si vous le faites au plus tard le **{trialEnd}**, le paiement ne sera pas débité.",
+    "plans": {
+      "privat": "Personnel",
+      "solo": "Solo",
+      "team": "Team",
+      "business": "Business"
+    }
+  },
   "cancel": {
     "preview": "Votre abonnement {brand} a été résilié",
     "kicker": "Abonnement",

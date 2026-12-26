@@ -76,6 +76,30 @@
     "chargeManage": "Jos haluat vaihtaa tilausta tai korttia tai peruuttaa, tee se ennen sitä kohdassa Tilaus.",
     "manageButton": "Hallinnoi tilausta"
   },
+  "firstPayment": {
+    "subject": "Ensimmäinen TimeTrack-maksusi veloitetaan {when}",
+    "preview": "{amount} veloitetaan {date}.",
+    "kicker": "Tilaus",
+    "heading": "Ensimmäinen maksusi veloitetaan {when}",
+    "footerNote": "Saat tämän viestin, koska olet valinnut maksullisen tilauksen ja ensimmäinen maksu lähestyy.",
+    "body": "Kokeilujaksosi päättyy **{trialEnd}**. Ensimmäinen maksu veloitetaan **{date}** rekisteröimältäsi maksutavalta.",
+    "plan": "Tilaus",
+    "amount": "Ensimmäinen maksu",
+    "interval": "Maksuväli",
+    "date": "Veloituspäivä",
+    "inclVat": "{amount} sis. alv",
+    "noVat": "{amount} (ei alv:a)",
+    "monthly": "Joka kuukausi",
+    "yearly": "Joka vuosi",
+    "later": "Summa koskee ensimmäistä maksua. Myöhemmät maksut voivat poiketa siitä, jos alennus päättyy tai muutat tilausta tai käyttäjien määrää.",
+    "cancel": "Jos et halua jatkaa, voit peruuttaa kohdassa Asetukset, Tilaus. Jos teet sen viimeistään **{trialEnd}**, maksua ei veloiteta.",
+    "plans": {
+      "privat": "Henkilökohtainen",
+      "solo": "Solo",
+      "team": "Team",
+      "business": "Business"
+    }
+  },
   "cancel": {
     "preview": "{brand}-tilauksesi on peruttu",
     "kicker": "Tilaus",

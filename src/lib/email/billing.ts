@@ -1,6 +1,7 @@
 import { render } from "@react-email/render";
 import { createElement } from "react";
 import { CancellationConfirmedEmail } from "@/components/email/CancellationConfirmedEmail";
+import { FirstPaymentEmail } from "@/components/email/FirstPaymentEmail";
 import { PauseRequestedEmail } from "@/components/email/PauseRequestedEmail";
 import { PaymentFailedEmail } from "@/components/email/PaymentFailedEmail";
 import { PaymentInvoiceEmail } from "@/components/email/PaymentInvoiceEmail";
@@ -12,6 +13,7 @@ import {
 } from "@/components/email/TrialEndingEmail";
 import { TrialExpiredEmail } from "@/components/email/TrialExpiredEmail";
 import { toIntlLocale } from "@/i18n/format-locale";
+import type { FirstPayment } from "@/lib/billing/first-payment";
 import {
   formatOutstanding,
   type LinkInvoice,
@@ -29,7 +31,10 @@ import { renderEmail } from "@/lib/email/render-email";
 import { isTestEmailRecipientOrAllow } from "@/lib/email/test-recipient";
 import { getMailTransport, isMailAvailable } from "@/lib/email/transport";
 import { DEFAULT_FROM_EMAIL, resend } from "@/lib/resend";
-import { copenhagenDaysBetween } from "@/lib/time/copenhagen";
+import {
+  copenhagenDayStart,
+  copenhagenDaysBetween,
+} from "@/lib/time/copenhagen";
 import { deliveryError } from "./delivery-rejection";
 import {
   logEmailSkipped,
@@ -225,6 +230,109 @@ export async function sendTrialEndingEmail({
         }
       : undefined,
   );
+}
+
+// ─── First payment (Alunta, kun TimeTrack) ──────────────────────────
+
+interface SendFirstPaymentEmailParams {
+  to: string;
+  userName: string;
+  userId: string;
+  organizationId: string | null;
+  payment: FirstPayment;
+  stage: "first_payment_7d" | "first_payment_1d";
+  subscriptionUrl: string;
+  idempotencyKey: string;
+}
+
+/**
+ * Servicemail før første betaling: plan, beløb, interval, dato og hvordan man
+ * opsiger. Uden afmelding, for den gælder en aftalt betaling. Giver null, når
+ * modtageren ikke må få mail (test, undertrykt adresse, TimeWren-konto), og
+ * kaster, når den ikke blev afleveret (MailOutcomeUnknownError: måske).
+ */
+export async function sendFirstPaymentEmail({
+  to,
+  userName,
+  userId,
+  organizationId,
+  payment,
+  stage,
+  subscriptionUrl,
+  idempotencyKey,
+}: SendFirstPaymentEmailParams): Promise<{ messageId?: string } | null> {
+  if (await isTestEmailRecipientOrAllow(to, userId, organizationId))
+    return null;
+  if (await resolveMailBrand({ userId, email: to })) return null;
+  if (!isMailAvailable()) throw new Error("Mail transport not configured");
+
+  const locale = await getRecipientLocale({ userId, email: to });
+  const t = mailT("emailsBilling", locale);
+  const intlLocale = toIntlLocale(locale);
+  const date = (day: string) =>
+    copenhagenDayStart(day).toLocaleDateString(intlLocale, {
+      day: "numeric",
+      month: "long",
+      year: "numeric",
+      timeZone: "Europe/Copenhagen",
+    });
+  const money = new Intl.NumberFormat(intlLocale, {
+    style: "currency",
+    currency: payment.currency,
+  });
+  const minorDigits = money.resolvedOptions().maximumFractionDigits ?? 2;
+  const when = trialWhen(
+    copenhagenDaysBetween(new Date(), copenhagenDayStart(payment.date)),
+    locale,
+  );
+
+  const { html, text } = await renderEmail(
+    createElement(FirstPaymentEmail, {
+      locale,
+      userName,
+      when,
+      planTier: payment.planTier,
+      amount: money.format(payment.amountMinor / 10 ** minorDigits),
+      hasVat: payment.vatMinor > 0,
+      interval: payment.interval,
+      paymentDate: date(payment.date),
+      trialEndDate: date(payment.trialEnd),
+      subscriptionUrl,
+    }),
+  );
+  const subject = t("firstPayment.subject", { when });
+  let delivered: { messageId?: string } | null = null;
+
+  await withEmailLogging(
+    { emailType: stage, to, userId, subject },
+    async () => {
+      const send = () =>
+        resend.emails.send(
+          { from: DEFAULT_FROM_EMAIL, to, subject, html, text },
+          { idempotencyKey },
+        );
+      let response = await send();
+      if (response.error && isOutcomeUnknown(response.error)) {
+        response = await send();
+      }
+      if (response.error) {
+        const message = "Failed to send first payment email";
+        if (isOutcomeUnknown(response.error)) {
+          throw new MailOutcomeUnknownError(message);
+        }
+        throw new Error(message);
+      }
+      delivered = { messageId: response.data?.id };
+      return response;
+    },
+    {
+      userId,
+      organizationId: organizationId ?? undefined,
+      emailType: stage,
+    },
+  );
+
+  return delivered;
 }
 
 // ─── Trial Expired (nu på Gratis) ───────────────────────────────────

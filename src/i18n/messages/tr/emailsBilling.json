@@ -76,6 +76,30 @@
     "chargeManage": "Planınızı veya kartınızı değiştirmek ya da iptal etmek isterseniz, bunu o tarihten önce Abonelik bölümünden yapın.",
     "manageButton": "Aboneliği yönet"
   },
+  "firstPayment": {
+    "subject": "TimeTrack için ilk ödemeniz {when} alınacak",
+    "preview": "{amount}, {date} tarihinde tahsil edilecek.",
+    "kicker": "Abonelik",
+    "heading": "İlk ödemeniz {when} alınacak",
+    "footerNote": "Ücretli bir plan seçtiğiniz ve ilk ödeme yaklaştığı için bu e-postayı alıyorsunuz.",
+    "body": "Deneme süreniz **{trialEnd}** tarihinde sona eriyor. İlk ödeme **{date}** tarihinde kayıtlı ödeme yönteminizden alınacak.",
+    "plan": "Plan",
+    "amount": "İlk ödeme",
+    "interval": "Ödeme",
+    "date": "Tahsilat tarihi",
+    "inclVat": "{amount} (KDV dahil)",
+    "noVat": "{amount} (KDV yok)",
+    "monthly": "Her ay",
+    "yearly": "Her yıl",
+    "later": "Tutar ilk ödeme içindir. Bir indirim sona ererse ya da planınızı veya kullanıcı sayısını değiştirirseniz sonraki ödemeler farklı olabilir.",
+    "cancel": "Devam etmek istemiyorsanız Ayarlar, Abonelik bölümünden iptal edebilirsiniz. Bunu en geç **{trialEnd}** tarihinde yaparsanız ödeme alınmaz.",
+    "plans": {
+      "privat": "Kişisel",
+      "solo": "Solo",
+      "team": "Team",
+      "business": "Business"
+    }
+  },
   "cancel": {
     "preview": "{brand} aboneliğin iptal edildi",
     "kicker": "Abonelik",

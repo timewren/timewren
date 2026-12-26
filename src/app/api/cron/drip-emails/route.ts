@@ -1,8 +1,13 @@
 import { and, eq, like, sql } from "drizzle-orm";
 import { extensionStoreUrl } from "@/lib/app-stores";
 import { isBillingEnabled } from "@/lib/billing/billing-enabled";
+import {
+  getsFirstPaymentNotice,
+  remindOrNotify,
+} from "@/lib/billing/first-payment-notice";
 import { mailStart } from "@/lib/billing/mail-start";
 import { brand } from "@/lib/brand";
+import { getAppUrl } from "@/lib/config";
 import { usersDueForDrip } from "@/lib/cron/candidates";
 import { getUserOrgId } from "@/lib/cron/get-user-org";
 import { withCronLogging } from "@/lib/cron/log-cron-run";
@@ -296,14 +301,36 @@ export const GET = withCronLogging("drip-emails", async (_request) => {
               sub.organizationId ?? orgId,
             ))
           ) {
-            await sendDripUpgradeReminderEmail({
-              to: user.email,
-              userName: user.name,
-              userId: user.id,
-              endsAt: new Date(sub.trialEndsAt),
-            });
-            sentCount++;
-            continue;
+            const endsAt = new Date(sub.trialEndsAt);
+            const sendReminder = () =>
+              sendDripUpgradeReminderEmail({
+                to: user.email,
+                userName: user.name,
+                userId: user.id,
+                endsAt,
+              });
+            // Dækket af varslet før første betaling: den neutrale mail sendes
+            // kun, hvis varslet ikke kan komme.
+            if (sub.trialStartsAt && getsFirstPaymentNotice(sub, user, now)) {
+              const outcome = await remindOrNotify(
+                {
+                  userId: user.id,
+                  to: user.email,
+                  trialStartsAt: sub.trialStartsAt,
+                },
+                now,
+                `${getAppUrl()}/dashboard/settings/subscription`,
+                sendReminder,
+              );
+              if (outcome) {
+                sentCount++;
+                continue;
+              }
+            } else {
+              await sendReminder();
+              sentCount++;
+              continue;
+            }
           }
         }
       }

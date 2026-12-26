@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { AIChatRequest, AIClient } from "@/lib/ai/provider";
-import { refineWithAI } from "./ai-refine";
+import { applyRefinements, refineWithAI } from "./ai-refine";
 import type { DaySuggestion } from "./score";
 
 function fakeAI(answer: unknown) {
@@ -90,5 +90,41 @@ describe("refineWithAI", () => {
     const res = await refineWithAI(ai, [suggestions[1]], projects);
     expect(complete).not.toHaveBeenCalled();
     expect(res.refined).toBe(0);
+  });
+});
+
+describe("applyRefinements", () => {
+  const base: DaySuggestion = {
+    key: "calendar:a",
+    source: "calendar",
+    start: new Date("2026-11-27T09:00:00Z"),
+    end: new Date("2026-11-27T10:00:00Z"),
+    hours: 1,
+    description: "Møde",
+    projectId: null,
+    clientId: null,
+    confidence: 25,
+    reason: { code: "noMatch" },
+  };
+  const ai: DaySuggestion = {
+    ...base,
+    projectId: "p-1",
+    clientId: "c-1",
+    confidence: 75,
+    reason: { code: "ai" },
+  };
+  const visible = new Set(["p-1"]);
+
+  it("lægger AI-svaret på et stadig usikkert forslag", () => {
+    expect(applyRefinements([base], [ai], visible)).toEqual([ai]);
+  });
+
+  it.each([
+    ["teksten er ændret", { ...base, description: "Andet møde" }, visible],
+    ["forslaget er blevet sikkert", { ...base, confidence: 80 }, visible],
+    ["muligt dobbeltført", { ...base, needsReview: true }, visible],
+    ["projektet kan ikke længere ses", base, new Set<string>()],
+  ])("rører ikke forslaget, når %s", (_name, fresh, ids) => {
+    expect(applyRefinements([fresh], [ai], ids)).toEqual([fresh]);
   });
 });

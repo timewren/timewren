@@ -24,6 +24,7 @@ import {
   resolveActivityForUpdate,
 } from "@/lib/activity-types/service";
 import { resolveApprovalWorkflow } from "@/lib/approval/resolve";
+import type { AfterCommitEffect } from "@/lib/autopilot/auto-apply";
 import { CLIENT_HEADER, parseClientHeader } from "@/lib/client-version";
 import type * as schema from "@/lib/db/schema";
 import {
@@ -236,9 +237,6 @@ const createTimeEntryInput = timeEntryRefines(
     // Stoppet posten gemmer (#1340): afvises, hvis et andet stop har claimet
     // sessionen siden. Mangler fra ældre klienter.
     stopId: z.string().uuid().optional(),
-    // Oprindelse ud over "manual": kun tidsseddel-autopilotens autoføring
-    // (#1355), så de poster kan skelnes i rapporter og audit
-    source: z.enum(["autopilot"]).optional(),
   }),
 );
 
@@ -1470,7 +1468,8 @@ export const timeRouter = router({
             prepaidPackageId: input.prepaidPackageId || null,
             taskId: input.taskId || null,
             activityTypeId,
-            source: input.source ?? "manual",
+            // Kun server-kaldere (autopiloten) kan sætte andet end manual
+            source: ctx.entrySource ?? "manual",
             approvalStatus: initialApprovalStatus,
             clientEntryId: input.clientEntryId ?? null,
             timerSessionId: timerSessionId ?? null,
@@ -1599,6 +1598,13 @@ export const timeRouter = router({
         });
       }
 
+      // Kører proceduren inde i kalderens transaktion, sendes webhooks og
+      // mails først efter commit (#1406); ellers straks som altid
+      const afterCommit = async (effect: AfterCommitEffect) => {
+        if (ctx.afterCommit) ctx.afterCommit(effect);
+        else await effect(ctx.db);
+      };
+
       const merged = mergedSession as SameSessionMergeResult | null;
       if (newEntry && merged) {
         const deduction = merged.prepaidDeduction;
@@ -1610,14 +1616,16 @@ export const timeRouter = router({
             hoursDeducted: deduction.hoursDeducted,
           };
         }
-        emitWebhookEvent({
-          userId,
-          orgId: ctx.orgId,
-          eventType: "time_entry.updated",
-          eventId: newEntry.id,
-          data: { timeEntry: newEntry },
-          clientId: newEntry.clientId,
-          projectId: newEntry.projectId,
+        await afterCommit(() => {
+          emitWebhookEvent({
+            userId,
+            orgId: ctx.orgId,
+            eventType: "time_entry.updated",
+            eventId: newEntry.id,
+            data: { timeEntry: newEntry },
+            clientId: newEntry.clientId,
+            projectId: newEntry.projectId,
+          });
         });
         // Samme timer-session gemt igen → posten forlænget, ingen dublet.
         await logTimerEvent(ctx.db, {
@@ -1664,16 +1672,14 @@ export const timeRouter = router({
 
       // Post-transaction: send low balance alert if prepaid deduction happened
       if (input.prepaidPackageId) {
-        try {
-          const pkg = await ctx.db.query.prepaidPackages.findFirst({
-            where: eq(prepaidPackages.id, input.prepaidPackageId),
-          });
-          if (pkg) {
-            await checkAndSendLowBalanceAlert(
-              ctx.db,
-              userId,
-              input.prepaidPackageId,
-              {
+        const packageId = input.prepaidPackageId;
+        await afterCommit(async (db) => {
+          try {
+            const pkg = await db.query.prepaidPackages.findFirst({
+              where: eq(prepaidPackages.id, packageId),
+            });
+            if (pkg) {
+              await checkAndSendLowBalanceAlert(db, userId, packageId, {
                 remainingHours: parseFloat(pkg.remainingHours || "0"),
                 totalHours: parseFloat(pkg.totalHours || "0"),
                 clientId: pkg.clientId,
@@ -1681,52 +1687,56 @@ export const timeRouter = router({
                 lowBalanceAlertSentAt: pkg.lowBalanceAlertSentAt,
                 usageId: "",
                 hoursDeducted: 0,
-              },
-            );
+              });
+            }
+          } catch (error) {
+            console.error("Failed to send low balance alert:", error);
           }
-        } catch (error) {
-          console.error("Failed to send low balance alert:", error);
-        }
+        });
       }
 
       // Send first time entry milestone email
       if (isFirstTimeEntry) {
-        try {
-          const user = await ctx.db.query.users.findFirst({
-            where: eq(users.id, userId),
-          });
-          const prefs = await ctx.db.query.emailPreferences.findFirst({
-            where: ctx.orgId
-              ? eq(emailPreferences.organizationId, ctx.orgId)
-              : eq(emailPreferences.userId, userId),
-          });
-
-          if (user && prefs?.onboardingMilestones !== false) {
-            await sendFirstTimeEntryEmail({
-              to: user.email,
-              userName: user.name || "der",
-              hours: input.hours.toFixed(1).replace(".", ","),
-              projectName,
-              userId,
-              organizationId: ctx.orgId ?? undefined,
+        await afterCommit(async (db) => {
+          try {
+            const user = await db.query.users.findFirst({
+              where: eq(users.id, userId),
             });
+            const prefs = await db.query.emailPreferences.findFirst({
+              where: ctx.orgId
+                ? eq(emailPreferences.organizationId, ctx.orgId)
+                : eq(emailPreferences.userId, userId),
+            });
+
+            if (user && prefs?.onboardingMilestones !== false) {
+              await sendFirstTimeEntryEmail({
+                to: user.email,
+                userName: user.name || "der",
+                hours: input.hours.toFixed(1).replace(".", ","),
+                projectName,
+                userId,
+                organizationId: ctx.orgId ?? undefined,
+              });
+            }
+          } catch (error) {
+            console.error("Failed to send first time entry email:", error);
           }
-        } catch (error) {
-          console.error("Failed to send first time entry email:", error);
-        }
+        });
       }
 
-      emitWebhookEvent({
-        userId,
-        orgId: ctx.orgId,
-        eventType: "time_entry.created",
-        eventId: newEntry.id,
-        data: { timeEntry: newEntry },
-        clientId: newEntry.clientId,
-        projectId: newEntry.projectId,
-      });
+      await afterCommit(() => {
+        emitWebhookEvent({
+          userId,
+          orgId: ctx.orgId,
+          eventType: "time_entry.created",
+          eventId: newEntry.id,
+          data: { timeEntry: newEntry },
+          clientId: newEntry.clientId,
+          projectId: newEntry.projectId,
+        });
 
-      trackEvent({ userId, orgId: ctx.orgId, event: "time_entry.created" });
+        trackEvent({ userId, orgId: ctx.orgId, event: "time_entry.created" });
+      });
 
       // Klippekort-info med i svaret, så UI kan vise restsaldo i toasten
       return {

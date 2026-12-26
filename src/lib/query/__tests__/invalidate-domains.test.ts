@@ -274,6 +274,15 @@ describe("remoteInvalidatorFor", () => {
   });
 });
 
+describe("domainsForMutationPath: autoføring", () => {
+  it("publicerer tidsdomænerne efter autopilot.autoApply, ikke øvrige autopilot-kald", () => {
+    expect(domainsForMutationPath("autopilot.autoApply")).toBe(
+      TIME_ENTRY_DOMAINS,
+    );
+    expect(domainsForMutationPath("autopilot.updateSettings")).toBeNull();
+  });
+});
+
 describe("localDomainsForMutation: fanens egne ændringer", () => {
   const STATUS_MUTATIONS = [
     "tasks.markDone",

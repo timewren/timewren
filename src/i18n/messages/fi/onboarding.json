@@ -1,67 +1,4 @@
 {
-  "ai": {
-    "option": {
-      "suggest": {
-        "label": "Ehdota (suositus)",
-        "description": "Tekoäly ehdottaa luokittelua ja prioriteettia, mutta sinä hyväksyt kaiken."
-      },
-      "auto_lowrisk": {
-        "label": "Automaattinen (pieni riski)",
-        "description": "Tekoäly hoitaa yksinkertaiset tehtävät automaattisesti. Monimutkaiset vaativat hyväksynnän."
-      },
-      "manual": {
-        "label": "Manuaalinen",
-        "description": "Poista tekoäly käytöstä. Kaikki tehtävät luodaan ja luokitellaan käsin."
-      }
-    },
-    "emailEnabledToast": "Sähköposti tehtäväksi otettu käyttöön",
-    "emailEnableFailed": "Sähköpostin muuttamista tehtäväksi ei voitu ottaa käyttöön",
-    "emailCopied": "Sähköpostiosoite kopioitu",
-    "saveFailed": "Asetusten tallennus epäonnistui",
-    "title": "Tekoälyominaisuudet",
-    "subtitle": "Valinnaisia ominaisuuksia, jotka voivat säästää kirjoittamista",
-    "emailToTask": "Sähköposti tehtäväksi",
-    "emailToTaskDesc": "Lähetä sähköposteja henkilökohtaiseen osoitteeseesi luodaksesi tehtäviä",
-    "emailIsEnabled": "Sähköposti tehtäväksi on käytössä",
-    "personalEmail": "Henkilökohtainen tehtäväosoitteesi",
-    "copyEmail": "Kopioi sähköpostiosoite",
-    "emailHint": "Lähetä tai välitä sähköposteja tähän luodaksesi tehtäviä automaattisesti",
-    "activateHint": "Ota käyttöön saadaksesi henkilökohtaisen sähköpostiosoitteen tehtävien luomiseen",
-    "activate": "Ota sähköposti tehtäväksi käyttöön",
-    "autonomy": "Tekoälyn itsenäisyystaso",
-    "autonomyDesc": "Valitse, kuinka paljon tekoälyn tulee hoitaa automaattisesti",
-    "recommended": "Suositus",
-    "calendar": "Google Kalenteri",
-    "calendarDesc": "Synkronoi kalenterisi kanssa kaksisuuntaista integraatiota varten",
-    "calendarLater": "Voit yhdistää Google Kalenterin myöhemmin kohdassa <b>Asetukset → Integraatiot</b>. Näin näet palaverit {brand}issa ja voit varata aikaa tehtäville.",
-    "back": "Takaisin",
-    "continue": "Jatka"
-  },
-  "payment": {
-    "checkoutFailed": "Maksuistunnon luonti epäonnistui",
-    "title": "Lisää maksutapa",
-    "subtitle": "Sinua ei veloiteta nyt. Maksu alkaa vasta kokeilujakson jälkeen",
-    "founding": "{label}: {percent} % alennus pysyvästi",
-    "plan": "Paketti:",
-    "planLine": "{plan}, {cycle}",
-    "cycleYearly": "vuosittain",
-    "cycleMonthly": "kuukausittain",
-    "seats": "{count} käyttäjäpaikkaa",
-    "price": "Hinta:",
-    "priceExVat": "{price}{unit} ilman ALV:tä",
-    "unitYear": "/vuosi",
-    "unitMonth": "/kk",
-    "trial": "Kokeilujakso:",
-    "freeUntil": "Ilmainen {date} asti",
-    "trialExpires": "kokeilujakso päättyy",
-    "paymentStarts": "Maksu alkaa:",
-    "discountNote": "<strong>Huomio:</strong> Kassasivulla näkyy normaalihinta. {percent} % alennuksesi lisätään tilaukseesi automaattisesti maksun jälkeen.",
-    "security": "Maksun käsittelee maksupalvelun tarjoaja. {brand} ei koskaan tallenna korttitietojasi.",
-    "redirecting": "Siirrytään maksuun…",
-    "addMethod": "Lisää maksutapa",
-    "later": "Lisää myöhemmin ja jatka",
-    "back": "Takaisin"
-  },
   "company": {
     "cvrTooShort": "Kirjoita hakuun vähintään 2 merkkiä",
     "lookupFailed": "Yritysrekisterihaku epäonnistui",
@@ -117,13 +54,6 @@
     "clients": "Asiakkaat:",
     "projects": "Projektit:",
     "imported": "{count} tuotu",
-    "aiLevel": "Tekoälytaso:",
-    "aiSuggest": "Ehdota",
-    "aiAuto": "Automaattinen (pieni riski)",
-    "aiManual": "Manuaalinen",
-    "emailToTask": "Sähköposti tehtäväksi:",
-    "enabled": "Käytössä",
-    "notEnabled": "Ei käytössä",
     "getStarted": "Aloita",
     "firstHour": "Kirjaa ensimmäinen tuntisi",
     "startTracking": "Aloita tuntiseuranta",

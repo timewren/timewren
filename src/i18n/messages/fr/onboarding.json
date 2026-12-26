@@ -1,67 +1,4 @@
 {
-  "ai": {
-    "option": {
-      "suggest": {
-        "label": "Suggérer (recommandé)",
-        "description": "L'IA suggère la catégorie et la priorité, mais vous validez tout."
-      },
-      "auto_lowrisk": {
-        "label": "Auto (risque faible)",
-        "description": "L'IA gère automatiquement les tâches simples. Les tâches complexes demandent votre validation."
-      },
-      "manual": {
-        "label": "Manuel",
-        "description": "Désactive l'IA. Toutes les tâches sont créées et classées à la main."
-      }
-    },
-    "emailEnabledToast": "E-mail vers tâche activé",
-    "emailEnableFailed": "Impossible d'activer l'e-mail vers tâche",
-    "emailCopied": "Adresse e-mail copiée",
-    "saveFailed": "Impossible d'enregistrer les paramètres",
-    "title": "Fonctions d'IA",
-    "subtitle": "Des fonctions facultatives qui peuvent vous éviter de la saisie",
-    "emailToTask": "E-mail vers tâche",
-    "emailToTaskDesc": "Envoyez des e-mails à votre adresse personnelle pour créer des tâches",
-    "emailIsEnabled": "L'e-mail vers tâche est activé",
-    "personalEmail": "Votre adresse e-mail personnelle pour les tâches",
-    "copyEmail": "Copier l'adresse e-mail",
-    "emailHint": "Envoyez ou transférez des e-mails ici pour créer des tâches automatiquement",
-    "activateHint": "Activez pour obtenir une adresse e-mail personnelle qui crée des tâches",
-    "activate": "Activer l'e-mail vers tâche",
-    "autonomy": "Niveau d'autonomie de l'IA",
-    "autonomyDesc": "Choisissez ce que l'IA doit gérer automatiquement",
-    "recommended": "Recommandé",
-    "calendar": "Google Agenda",
-    "calendarDesc": "Synchronisez avec votre agenda dans les deux sens",
-    "calendarLater": "Vous pourrez connecter Google Agenda plus tard sous <b>Paramètres → Intégrations</b>. Vous verrez alors vos réunions dans {brand} et pourrez bloquer du temps pour vos tâches.",
-    "back": "Retour",
-    "continue": "Continuer"
-  },
-  "payment": {
-    "checkoutFailed": "Impossible de créer la session de paiement",
-    "title": "Ajouter un moyen de paiement",
-    "subtitle": "Rien ne sera prélevé maintenant. Le paiement ne commence qu'après votre essai",
-    "founding": "{label} : {percent} % de remise à vie",
-    "plan": "Formule :",
-    "planLine": "{plan}, {cycle}",
-    "cycleYearly": "annuel",
-    "cycleMonthly": "mensuel",
-    "seats": "{count} utilisateurs",
-    "price": "Prix :",
-    "priceExVat": "{price}{unit} HT",
-    "unitYear": "/an",
-    "unitMonth": "/mois",
-    "trial": "Essai :",
-    "freeUntil": "Gratuit jusqu'au {date}",
-    "trialExpires": "l'essai prend fin",
-    "paymentStarts": "Début du paiement :",
-    "discountNote": "<strong>Remarque :</strong> la page de paiement affiche le prix standard. Votre remise de {percent} % est appliquée automatiquement à votre abonnement après le paiement.",
-    "security": "Le paiement est géré par le prestataire de paiement. {brand} ne conserve jamais vos données de carte.",
-    "redirecting": "Redirection vers le paiement…",
-    "addMethod": "Ajouter un moyen de paiement",
-    "later": "Ajouter plus tard et continuer",
-    "back": "Retour"
-  },
   "company": {
     "cvrTooShort": "Saisissez au moins 2 caractères pour lancer la recherche",
     "lookupFailed": "La recherche dans le registre des entreprises a échoué",
@@ -117,13 +54,6 @@
     "clients": "Clients :",
     "projects": "Projets :",
     "imported": "{count} importés",
-    "aiLevel": "Niveau d'IA :",
-    "aiSuggest": "Suggérer",
-    "aiAuto": "Auto (risque faible)",
-    "aiManual": "Manuel",
-    "emailToTask": "E-mail vers tâche :",
-    "enabled": "Activé",
-    "notEnabled": "Non activé",
     "getStarted": "Pour commencer",
     "firstHour": "Saisissez votre première heure",
     "startTracking": "Démarrer le suivi du temps",

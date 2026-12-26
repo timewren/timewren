@@ -21,6 +21,7 @@ import type { Session } from "../auth";
 import { accountBrand } from "../auth/account-brand";
 import { resolveActiveOrgId, resolveRequestedOrgId } from "../auth/active-org";
 import { orglessForbiddenMessage } from "../auth/orgless";
+import type { AfterCommitEffect } from "../autopilot/auto-apply";
 import { isBillingEnabled } from "../billing/billing-enabled";
 import { capacityLimitsApply } from "../billing/capacity-gate";
 import { resolveActiveSubscription } from "../billing/governing-subscription";
@@ -72,6 +73,13 @@ const t = initTRPC
      * Sættes af /api/trpc og REST-API'et; uden den slås alt op pr. kald.
      */
     memo?: RequestMemo;
+    /**
+     * Sat af kaldere, der kører proceduren inde i egen transaktion
+     * (autopiloten): webhooks og mails udskydes, til den er committet.
+     */
+    afterCommit?: (effect: AfterCommitEffect) => void;
+    /** Oprindelse for nye tidsposter. Kun server-kaldere, aldrig input. */
+    entrySource?: "autopilot";
   }>()
   .create({
     transformer: superjson,

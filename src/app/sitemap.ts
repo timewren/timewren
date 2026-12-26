@@ -389,7 +389,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
       priority: 0.7,
     },
     {
-      path: "/blog/desktop-app-coming-soon",
+      path: "/blog/desktop-app",
       changeFrequency: "monthly",
       priority: 0.5,
     },

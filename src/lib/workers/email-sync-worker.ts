@@ -1,4 +1,5 @@
 import { and, asc, eq, inArray, lte, sql } from "drizzle-orm";
+import { tr } from "@/i18n/server-text";
 import { aiModelFor, isAIAvailable, parseEmailToTask } from "@/lib/ai";
 import {
   aiQuickClassify,
@@ -19,6 +20,7 @@ import {
   tasks,
   users,
 } from "@/lib/db/schema";
+import { getRecipientLocale } from "@/lib/email/recipient-locale";
 import { storeAttachments } from "@/lib/email/store-attachments";
 import { toLocalDateStr } from "@/lib/format";
 import { matchCustomer } from "@/lib/services/customer-matcher";
@@ -848,7 +850,19 @@ async function runIncrementalSync(
       .set(updateData)
       .where(eq(emailIntegrations.id, integration.id));
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Unknown error";
+    // SSRF-værnet ved forbindelsen: teksten vises i indstillingerne, så den
+    // gemmes på ejerens sprog. Andre IMAP-fejl gemmes som biblioteket gav dem.
+    const message =
+      (error as { code?: string } | null)?.code === "ESSRFBLOCKED"
+        ? await tr(
+            "serverErrors",
+            "emailIntegration.hostBlocked",
+            undefined,
+            await getRecipientLocale({ userId: integration.userId }),
+          )
+        : error instanceof Error
+          ? error.message
+          : "Unknown error";
 
     const [updatedIntegration] = await db
       .update(emailIntegrations)

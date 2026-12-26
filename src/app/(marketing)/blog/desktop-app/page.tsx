@@ -17,13 +17,13 @@ export const metadata: Metadata = {
     images: ["/opengraph-image"],
     title: TITLE,
     description: DESCRIPTION,
-    url: "https://timetrack.dk/blog/desktop-app-coming-soon",
+    url: "https://timetrack.dk/blog/desktop-app",
     type: "article",
   },
-  alternates: { canonical: "/blog/desktop-app-coming-soon" },
+  alternates: { canonical: "/blog/desktop-app" },
 };
 
-export default function DesktopAppComingSoonPost() {
+export default function DesktopAppPost() {
   const schema = {
     "@context": "https://schema.org",
     "@type": "BlogPosting",
@@ -43,7 +43,7 @@ export default function DesktopAppComingSoonPost() {
     dateModified: "2026-10-27",
     mainEntityOfPage: {
       "@type": "WebPage",
-      "@id": new URL("/blog/desktop-app-coming-soon", getMarketingUrl()).href,
+      "@id": new URL("/blog/desktop-app", getMarketingUrl()).href,
     },
   };
 
@@ -58,7 +58,7 @@ export default function DesktopAppComingSoonPost() {
 
       <article className="mx-auto max-w-2xl px-4 py-16 sm:px-6 sm:py-24">
         <header>
-          <BlogBreadcrumbs slug="desktop-app-coming-soon" />
+          <BlogBreadcrumbs slug="desktop-app" />
           <h1 className="mt-4 text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl">
             {TITLE}
           </h1>

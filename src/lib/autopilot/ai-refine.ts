@@ -97,3 +97,35 @@ export async function refineWithAI(
     refined: updates.size,
   };
 }
+
+/**
+ * Lægger AI-svar, hentet på forhånd, på en nybygget liste. Kun samme forslag
+ * (nøgle og tekst), der stadig er usikkert, og et projekt, der stadig kan ses.
+ */
+export function applyRefinements(
+  suggestions: DaySuggestion[],
+  refined: DaySuggestion[],
+  visibleProjectIds: Set<string>,
+): DaySuggestion[] {
+  const byKey = new Map(refined.map((r) => [r.key, r]));
+  return suggestions.map((s) => {
+    const r = byKey.get(s.key);
+    if (
+      !r?.projectId ||
+      !visibleProjectIds.has(r.projectId) ||
+      r.description !== s.description ||
+      s.needsReview ||
+      s.confidence >= AI_REFINE_BELOW ||
+      r.confidence <= s.confidence
+    ) {
+      return s;
+    }
+    return {
+      ...s,
+      projectId: r.projectId,
+      clientId: r.clientId,
+      confidence: r.confidence,
+      reason: r.reason,
+    };
+  });
+}

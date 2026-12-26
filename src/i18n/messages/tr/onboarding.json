@@ -1,67 +1,4 @@
 {
-  "ai": {
-    "option": {
-      "suggest": {
-        "label": "Öner (önerilen)",
-        "description": "Yapay zeka kategori ve öncelik önerir, ama her şeyi sen onaylarsın."
-      },
-      "auto_lowrisk": {
-        "label": "Otomatik (düşük risk)",
-        "description": "Yapay zeka basit görevleri otomatik halleder. Karmaşık olanlar onay gerektirir."
-      },
-      "manual": {
-        "label": "Manuel",
-        "description": "Yapay zekayı kapat. Tüm görevler elle oluşturulur ve kategorilenir."
-      }
-    },
-    "emailEnabledToast": "E-postadan görev oluşturma açıldı",
-    "emailEnableFailed": "E-postadan görev oluşturma açılamadı",
-    "emailCopied": "E-posta adresi kopyalandı",
-    "saveFailed": "Ayarlar kaydedilemedi",
-    "title": "Yapay zeka özellikleri",
-    "subtitle": "Yazma yükünü azaltabilecek isteğe bağlı özellikler",
-    "emailToTask": "E-postadan göreve",
-    "emailToTaskDesc": "Görev oluşturmak için kişisel adresine e-posta gönder",
-    "emailIsEnabled": "E-postadan göreve açık",
-    "personalEmail": "Kişisel görev e-postan",
-    "copyEmail": "E-posta adresini kopyala",
-    "emailHint": "Otomatik görev oluşturmak için e-postaları buraya gönder veya ilet",
-    "activateHint": "Görev oluşturmak için kişisel bir e-posta adresi almak üzere etkinleştir",
-    "activate": "E-postadan görevi etkinleştir",
-    "autonomy": "Yapay zeka özerklik düzeyi",
-    "autonomyDesc": "Yapay zekanın ne kadarını otomatik halletmesini istediğini seç",
-    "recommended": "Önerilen",
-    "calendar": "Google Takvim",
-    "calendarDesc": "İki yönlü entegrasyon için takvimini eşitle",
-    "calendarLater": "Google Takvim'i daha sonra <b>Ayarlar → Entegrasyonlar</b> altından bağlayabilirsin. Böylece toplantıları {brand} içinde görür ve görevler için zaman ayırabilirsin.",
-    "back": "Geri",
-    "continue": "Devam"
-  },
-  "payment": {
-    "checkoutFailed": "Ödeme oturumu oluşturulamadı",
-    "title": "Ödeme yöntemi ekle",
-    "subtitle": "Şimdi ücret alınmaz. Ödeme yalnızca deneme süresinden sonra başlar",
-    "founding": "{label}: sonsuza dek %{percent} indirim",
-    "plan": "Plan:",
-    "planLine": "{plan}, {cycle}",
-    "cycleYearly": "yıllık",
-    "cycleMonthly": "aylık",
-    "seats": "{count} koltuk",
-    "price": "Fiyat:",
-    "priceExVat": "{price}{unit} KDV hariç",
-    "unitYear": "/yıl",
-    "unitMonth": "/ay",
-    "trial": "Deneme:",
-    "freeUntil": "{date} tarihine kadar ücretsiz",
-    "trialExpires": "deneme süresi bitiyor",
-    "paymentStarts": "Ödeme başlangıcı:",
-    "discountNote": "<strong>Not:</strong> Ödeme sayfası standart fiyatı gösterir. %{percent} indirimin ödemeden sonra aboneliğine otomatik uygulanır.",
-    "security": "Ödemeyi ödeme sağlayıcısı yönetir. {brand} kart bilgilerini asla saklamaz.",
-    "redirecting": "Ödemeye yönlendiriliyorsun…",
-    "addMethod": "Ödeme yöntemi ekle",
-    "later": "Sonra ekle ve devam et",
-    "back": "Geri"
-  },
   "company": {
     "cvrTooShort": "Aramak için en az 2 karakter gir",
     "lookupFailed": "Şirket sicili sorgulaması başarısız oldu",
@@ -117,13 +54,6 @@
     "clients": "Müşteriler:",
     "projects": "Projeler:",
     "imported": "{count} içe aktarıldı",
-    "aiLevel": "Yapay zeka düzeyi:",
-    "aiSuggest": "Öner",
-    "aiAuto": "Otomatik (düşük risk)",
-    "aiManual": "Manuel",
-    "emailToTask": "E-postadan göreve:",
-    "enabled": "Açık",
-    "notEnabled": "Kapalı",
     "getStarted": "Başla",
     "firstHour": "İlk saatini kaydet",
     "startTracking": "Zaman takibini başlat",

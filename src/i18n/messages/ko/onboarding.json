@@ -1,67 +1,4 @@
 {
-  "ai": {
-    "option": {
-      "suggest": {
-        "label": "제안(권장)",
-        "description": "AI가 분류와 우선순위를 제안하고, 모든 항목은 내가 승인해요."
-      },
-      "auto_lowrisk": {
-        "label": "자동(저위험)",
-        "description": "AI가 간단한 작업을 자동으로 처리해요. 복잡한 작업은 승인이 필요해요."
-      },
-      "manual": {
-        "label": "수동",
-        "description": "AI를 꺼요. 모든 작업을 직접 만들고 분류해요."
-      }
-    },
-    "emailEnabledToast": "이메일로 작업 만들기를 켰어요",
-    "emailEnableFailed": "이메일로 작업 만들기를 켜지 못했어요",
-    "emailCopied": "이메일 주소를 복사했어요",
-    "saveFailed": "설정을 저장하지 못했어요",
-    "title": "AI 기능",
-    "subtitle": "입력 수고를 덜어 주는 선택 기능",
-    "emailToTask": "이메일로 작업 만들기",
-    "emailToTaskDesc": "내 전용 주소로 이메일을 보내 작업을 만들어요",
-    "emailIsEnabled": "이메일로 작업 만들기가 켜져 있어요",
-    "personalEmail": "내 작업용 이메일",
-    "copyEmail": "이메일 주소 복사",
-    "emailHint": "이메일을 보내거나 전달하면 작업이 자동으로 만들어져요",
-    "activateHint": "켜면 작업을 만들 수 있는 전용 이메일 주소를 받아요",
-    "activate": "이메일로 작업 만들기 켜기",
-    "autonomy": "AI 자율 수준",
-    "autonomyDesc": "AI가 자동으로 처리할 범위를 선택하세요",
-    "recommended": "권장",
-    "calendar": "Google 캘린더",
-    "calendarDesc": "캘린더와 양방향으로 동기화해요",
-    "calendarLater": "Google 캘린더는 나중에 <b>설정 → 연동</b>에서 연결할 수 있어요. 연결하면 {brand}에서 회의를 확인하고 작업 시간을 확보할 수 있어요.",
-    "back": "뒤로",
-    "continue": "계속"
-  },
-  "payment": {
-    "checkoutFailed": "결제 세션을 만들지 못했어요",
-    "title": "결제 수단 추가",
-    "subtitle": "지금은 결제되지 않아요. 체험 기간이 끝난 뒤에 결제가 시작돼요",
-    "founding": "{label}: 평생 {percent}% 할인",
-    "plan": "플랜:",
-    "planLine": "{plan}, {cycle}",
-    "cycleYearly": "연간",
-    "cycleMonthly": "월간",
-    "seats": "{count}명",
-    "price": "가격:",
-    "priceExVat": "{price}{unit} (부가세 별도)",
-    "unitYear": "/년",
-    "unitMonth": "/월",
-    "trial": "체험:",
-    "freeUntil": "{date}까지 무료",
-    "trialExpires": "체험 기간 종료",
-    "paymentStarts": "결제 시작:",
-    "discountNote": "<strong>참고:</strong> 결제 페이지에는 표준 가격이 표시돼요. {percent}% 할인은 결제 후 구독에 자동으로 적용돼요.",
-    "security": "결제는 결제 대행사가 처리해요. {brand}는 카드 정보를 저장하지 않아요.",
-    "redirecting": "결제 페이지로 이동하는 중…",
-    "addMethod": "결제 수단 추가",
-    "later": "나중에 추가하고 계속",
-    "back": "뒤로"
-  },
   "company": {
     "cvrTooShort": "검색하려면 2자 이상 입력하세요",
     "lookupFailed": "사업자 등록부 조회에 실패했어요",
@@ -117,13 +54,6 @@
     "clients": "클라이언트:",
     "projects": "프로젝트:",
     "imported": "{count}건 가져옴",
-    "aiLevel": "AI 수준:",
-    "aiSuggest": "제안",
-    "aiAuto": "자동(저위험)",
-    "aiManual": "수동",
-    "emailToTask": "이메일로 작업 만들기:",
-    "enabled": "켜짐",
-    "notEnabled": "꺼짐",
     "getStarted": "시작하기",
     "firstHour": "첫 시간 기록하기",
     "startTracking": "시간 추적 시작",

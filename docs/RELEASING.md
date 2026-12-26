@@ -165,8 +165,12 @@ broken, roll back by hand. The same check runs from a checkout:
 npm run release:verify -- --url https://app.example.com/api/health --expect 0.41.0-abc1234
 ```
 
-To roll back, point the Dokploy production app (and the cron sidecar) at the previous
-version's image, for example `ghcr.io/mahope/timetrack:v0.31.0`, and redeploy.
+If the older version is in the table under "Paused emails come back in older
+versions" below, follow the steps there instead. Otherwise point the Dokploy
+production app and the cron sidecar at the previous version's images, for example
+`ghcr.io/mahope/timetrack:v0.31.0` and `ghcr.io/mahope/timetrack-cron:v0.31.0`,
+and redeploy.
+Set both back to `:latest` before the next release.
 A migration is not rolled back automatically, which is why migrations between
 releases are expand-only. The older version stays healthy on the newer schema.
 Sign-ups that wait for the email address to be confirmed are completed by the
@@ -180,14 +184,36 @@ older image sends these emails again, whatever `WIN_BACK_EMAILS_FROM` says:
 | 0.45.0 | the reminder after 14 days without activity (`inactivity-check`) |
 | 0.44.2 or older | the same reminder, and the emails after 30 and 60 days (`drip-emails`) |
 
-Prefer a new patch release. If you must roll back that far, stop both jobs
-first: remove the `drip-emails` and `inactivity-check` lines from
-`cron/entrypoint.sh` and deploy the cron sidecar from that, or stop the sidecar,
-which stops every other job too. Start them again only after a version with the
-pause is running. While `drip-emails` is stopped, new users do not get the
-reminder to confirm their email address. Swarm can also roll back by itself to
-the version that ran before; check `version` on `/api/health` after every
-release.
+Prefer a new patch release. If you must roll back that far:
+
+1. Press Stop on the cron sidecar in Dokploy, and check that it has no running
+   container. Every scheduled job stops at once.
+2. Point the app at the older image by hand and redeploy only the app. Do not
+   redeploy, reload or start the sidecar, and do not re-run the older release in
+   GitHub Actions: that starts the sidecar again, and its schedule contains both
+   jobs.
+3. Before you release a new version with the pause, set the app's image back to
+   `ghcr.io/mahope/timetrack:latest`, but do not redeploy. Otherwise the release
+   flow redeploys the older app and starts the sidecar on top of it.
+4. Release, but do not push the tag between 8:00 and 10:15 Danish time: these
+   emails are sent at 9 and 10, and the build takes up to half an hour. The flow
+   starts the sidecar again without waiting for the new app. If
+   `Verify release` fails, or `version` on `/api/health` is still the older one,
+   press Stop on the sidecar again at once.
+
+The order was tried on 26 December 2026 in Dokploy 0.32.0 with dummy services.
+
+There is no switch for a single job, so everything in
+[cron-jobs.md](cron-jobs.md) stops meanwhile: invoice reminders, reports,
+imports, calendar sync and the clean-up of running timers. A daily or monthly
+job whose time passes is not run later, so check the list and run it by hand.
+New users get no reminder to confirm their email address and no welcome email
+that was still waiting, and nobody is told that a trial is ending. The stability
+watch runs from the sidecar too, so it is silent, and may report jobs as stale
+(`cron_stale`) once the sidecar runs again.
+
+Swarm can also roll back by itself to the version that ran before; check
+`version` on `/api/health` after every release.
 
 A release whose migration fails does not replace the running version:
 `/api/health` answers 503 (`schema: behind`) while the database lacks a

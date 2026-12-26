@@ -3,6 +3,7 @@ import {
   getAggregateStats,
   getRealtimeVisitors,
   getTopPages,
+  getVisitorsBetween,
   getVisitorTimeseries,
   umamiSitesFor,
 } from "./umami";
@@ -78,6 +79,27 @@ it("joins series by timestamp and sums visitors across sites", async () => {
     { date: "2026-01-01", visitors: 1 },
     { date: "2026-01-02", visitors: 7 },
   ]);
+});
+it("sums visitors, not page views, over the sites in the exact period", async () => {
+  setup();
+  const site = (visitors: number) =>
+    Response.json({
+      visitors,
+      visits: 20,
+      pageviews: 30,
+      totaltime: 0,
+      bounces: 0,
+    });
+  mock.mockResolvedValueOnce(site(4)).mockResolvedValueOnce(site(5));
+  const from = new Date("2026-10-31T23:00:00Z");
+  const to = new Date("2026-11-30T23:00:00Z");
+  expect(await getVisitorsBetween(["a", "b"], from, to)).toBe(9);
+  for (const [url] of mock.mock.calls) {
+    expect(url.searchParams.get("startAt")).toBe(String(from.getTime()));
+    // Umami includes endAt; `to` is the first instant outside the period
+    expect(url.searchParams.get("endAt")).toBe(String(to.getTime() - 1));
+  }
+  expect(mock).toHaveBeenCalledTimes(2);
 });
 it("uses the v2 url dimension when path is unsupported", async () => {
   setup();

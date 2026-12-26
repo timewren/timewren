@@ -1038,6 +1038,7 @@ export function useTimerSync() {
             : null;
           applyingServerStateRef.current = true;
           useTimerStore.setState({
+            ...activityResetForRemoteProject(snapshot.projectId),
             sessionId: snapshot.sessionId,
             startOpId: null,
             projectId: snapshot.projectId,

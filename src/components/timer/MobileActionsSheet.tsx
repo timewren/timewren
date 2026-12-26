@@ -50,7 +50,8 @@ export function MobileActionsSheet({
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
   const handleKeyDown = useCallback((e: KeyboardEvent) => {
-    if (e.key === "Escape") {
+    // Boble-fasen: felter inde i arket får Escape først
+    if (e.key === "Escape" && !e.defaultPrevented) {
       // Håndteret her: genveje (fx Escape = annullér timer) skal ikke også reagere
       e.preventDefault();
       onCloseRef.current();
@@ -86,7 +87,7 @@ export function MobileActionsSheet({
     // fokus igen ved lukning. Oprydningen kører kun ved lukning/afmontering,
     // så den ved selv, at arket lukker.
     previousActiveElement.current = document.activeElement as HTMLElement;
-    document.addEventListener("keydown", handleKeyDown, true);
+    document.addEventListener("keydown", handleKeyDown);
     document.addEventListener("keydown", handleTabKey);
     document.body.style.overflow = "hidden";
 
@@ -96,7 +97,7 @@ export function MobileActionsSheet({
 
     return () => {
       clearTimeout(focusTimer);
-      document.removeEventListener("keydown", handleKeyDown, true);
+      document.removeEventListener("keydown", handleKeyDown);
       document.removeEventListener("keydown", handleTabKey);
       document.body.style.overflow = "";
       previousActiveElement.current?.focus();

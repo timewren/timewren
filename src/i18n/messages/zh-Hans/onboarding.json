@@ -1,67 +1,4 @@
 {
-  "ai": {
-    "option": {
-      "suggest": {
-        "label": "建议（推荐）",
-        "description": "AI 给出分类和优先级建议，所有内容都由你确认。"
-      },
-      "auto_lowrisk": {
-        "label": "自动（低风险）",
-        "description": "AI 自动处理简单任务，复杂任务需要你确认。"
-      },
-      "manual": {
-        "label": "手动",
-        "description": "关闭 AI。所有任务都手动创建和分类。"
-      }
-    },
-    "emailEnabledToast": "邮件转任务已开启",
-    "emailEnableFailed": "无法开启邮件转任务",
-    "emailCopied": "邮箱地址已复制",
-    "saveFailed": "无法保存设置",
-    "title": "AI 功能",
-    "subtitle": "可选功能，帮你少打字",
-    "emailToTask": "邮件转任务",
-    "emailToTaskDesc": "把邮件发送到你的专属地址即可创建任务",
-    "emailIsEnabled": "邮件转任务已开启",
-    "personalEmail": "你的专属任务邮箱",
-    "copyEmail": "复制邮箱地址",
-    "emailHint": "把邮件发送或转发到这里，即可自动创建任务",
-    "activateHint": "开启后可获得用于创建任务的专属邮箱地址",
-    "activate": "开启邮件转任务",
-    "autonomy": "AI 自主程度",
-    "autonomyDesc": "选择 AI 自动处理的范围",
-    "recommended": "推荐",
-    "calendar": "Google 日历",
-    "calendarDesc": "与你的日历双向同步",
-    "calendarLater": "你可以稍后在<b>设置 → 集成</b>中连接 Google 日历。这样你可以在 {brand} 中看到会议，并为任务预留时间。",
-    "back": "返回",
-    "continue": "继续"
-  },
-  "payment": {
-    "checkoutFailed": "无法创建支付会话",
-    "title": "添加付款方式",
-    "subtitle": "现在不会扣款。试用结束后才开始付款",
-    "founding": "{label}：永久 {percent}% 折扣",
-    "plan": "套餐：",
-    "planLine": "{plan}，{cycle}",
-    "cycleYearly": "按年",
-    "cycleMonthly": "按月",
-    "seats": "{count} 个席位",
-    "price": "价格：",
-    "priceExVat": "{price}{unit}，不含增值税",
-    "unitYear": "/年",
-    "unitMonth": "/月",
-    "trial": "试用：",
-    "freeUntil": "免费至 {date}",
-    "trialExpires": "试用结束时",
-    "paymentStarts": "开始付款：",
-    "discountNote": "<strong>注意：</strong>结账页面显示的是标准价格。付款后，你的 {percent}% 折扣会自动应用到订阅上。",
-    "security": "付款由支付服务商处理。{brand} 不会保存你的银行卡信息。",
-    "redirecting": "正在跳转到付款页面…",
-    "addMethod": "添加付款方式",
-    "later": "稍后添加并继续",
-    "back": "返回"
-  },
   "company": {
     "cvrTooShort": "请至少输入 2 个字符进行搜索",
     "lookupFailed": "公司登记册查询失败",
@@ -117,13 +54,6 @@
     "clients": "客户：",
     "projects": "项目：",
     "imported": "已导入 {count} 个",
-    "aiLevel": "AI 级别：",
-    "aiSuggest": "建议",
-    "aiAuto": "自动（低风险）",
-    "aiManual": "手动",
-    "emailToTask": "邮件转任务：",
-    "enabled": "已开启",
-    "notEnabled": "未开启",
     "getStarted": "开始使用",
     "firstHour": "记录你的第一个小时",
     "startTracking": "开始工时追踪",

@@ -1,67 +1,4 @@
 {
-  "ai": {
-    "option": {
-      "suggest": {
-        "label": "Foreslå (Anbefalet)",
-        "description": "AI foreslår kategorisering og prioritering, men du godkender alt."
-      },
-      "auto_lowrisk": {
-        "label": "Auto (lavrisiko)",
-        "description": "AI håndterer automatisk simple opgaver. Komplekse kræver godkendelse."
-      },
-      "manual": {
-        "label": "Manual",
-        "description": "Deaktiver AI. Alle opgaver oprettes og kategoriseres manuelt."
-      }
-    },
-    "emailEnabledToast": "Email-to-task aktiveret",
-    "emailEnableFailed": "Kunne ikke aktivere email-to-task",
-    "emailCopied": "Email-adresse kopieret",
-    "saveFailed": "Kunne ikke gemme indstillinger",
-    "title": "AI-funktioner",
-    "subtitle": "Valgfrie funktioner, der kan spare dig for indtastning",
-    "emailToTask": "Email-to-Task",
-    "emailToTaskDesc": "Send emails til din personlige adresse for at oprette opgaver",
-    "emailIsEnabled": "Email-to-task er aktiveret",
-    "personalEmail": "Din personlige opgave-email",
-    "copyEmail": "Kopier email-adresse",
-    "emailHint": "Send eller videresend emails hertil for at oprette opgaver automatisk",
-    "activateHint": "Aktiver for at få en personlig email-adresse til opgaveoprettelse",
-    "activate": "Aktiver email-to-task",
-    "autonomy": "AI-autonominiveau",
-    "autonomyDesc": "Vælg hvor meget AI skal håndtere automatisk",
-    "recommended": "Anbefalet",
-    "calendar": "Google Calendar",
-    "calendarDesc": "Synkroniser med din kalender for tovejs integration",
-    "calendarLater": "Du kan forbinde Google Calendar senere under <b>Indstillinger → Integrationer</b>. Dette gør det muligt at se møder i {brand} og blokere tid for opgaver.",
-    "back": "Tilbage",
-    "continue": "Fortsæt"
-  },
-  "payment": {
-    "checkoutFailed": "Kunne ikke oprette betalingssession",
-    "title": "Tilføj betalingsmetode",
-    "subtitle": "Du bliver ikke opkrævet nu. Betalingen starter først efter din prøveperiode",
-    "founding": "{label}: {percent} % rabat for altid",
-    "plan": "Plan:",
-    "planLine": "{plan}, {cycle}",
-    "cycleYearly": "årlig",
-    "cycleMonthly": "månedlig",
-    "seats": "{count} pladser",
-    "price": "Pris:",
-    "priceExVat": "{price}{unit} ekskl. moms",
-    "unitYear": "/år",
-    "unitMonth": "/md.",
-    "trial": "Prøveperiode:",
-    "freeUntil": "Gratis til {date}",
-    "trialExpires": "prøveperioden udløber",
-    "paymentStarts": "Betaling starter:",
-    "discountNote": "<strong>Bemærk:</strong> Checkout-siden viser standardprisen. Din {percent}% rabat aktiveres automatisk på dit abonnement efter betaling.",
-    "security": "Betalingen håndteres af betalingsudbyderen. {brand} gemmer aldrig dine kortoplysninger.",
-    "redirecting": "Sender dig til betaling…",
-    "addMethod": "Tilføj betalingsmetode",
-    "later": "Tilføj senere og fortsæt",
-    "back": "Tilbage"
-  },
   "company": {
     "cvrTooShort": "Indtast mindst 2 tegn for at søge",
     "lookupFailed": "CVR lookup fejlede",
@@ -117,13 +54,6 @@
     "clients": "Kunder:",
     "projects": "Projekter:",
     "imported": "{count} importeret",
-    "aiLevel": "AI-niveau:",
-    "aiSuggest": "Foreslå",
-    "aiAuto": "Auto (lavrisiko)",
-    "aiManual": "Manuel",
-    "emailToTask": "Email-to-task:",
-    "enabled": "Aktiveret",
-    "notEnabled": "Ikke aktiveret",
     "getStarted": "Kom i gang",
     "firstHour": "Registrér din første time",
     "startTracking": "Start tidsregistrering",

@@ -136,9 +136,11 @@ remaining items are GitHub issues with the label `admin-panel`.
 
 ### 4. Growth / finance
 
-- **Issue:** no funnel from visit to paying; `getOnboardingFunnel` is six
-  independent counts, not a funnel. Attribution is source/campaign counts with
-  no activation or paying split.
+- **Partly done (#1387):** funnel visit → sign-up → activated → paying per sign-up
+  month and source (`getAcquisitionFunnel`, growth funnel tab). Each step after
+  the visit is a subset of the one before. Visits are anonymous Umami totals,
+  so there is no visit step per source yet. `getOnboardingFunnel` is still six independent
+  counts and is shown below it.
 - **Issue:** `getUserRetentionCohorts` runs up to 21 sequential queries and
   skips the demo filter; `getCohortRetention` scans all time entries.
 - **Fixed (#1373):** several metric procedures ignored `isDemo` while the rest
@@ -255,7 +257,7 @@ Effort: S < half a day, M 1-2 days, L more.
 | Search users by email/id in the list | `users.ts`, `users/page.tsx` | support finds people fast | S | Done |
 | Banned domains list with unban | `moderation.ts` (`listBannedDomains`, `unbanEmailDomain`) | reversible bans | S | Done |
 | Self-host: test mail, update check, backup status | settings | operable without shell access | M | Issue |
-| Funnel visit → signup → activated → paying, by source | growth | growth decisions | L | Issue |
+| Funnel visit → signup → activated → paying, by source | growth | growth decisions | L | Partly done (#1387): no visits per source |
 
 ## Monitoring → Status now
 

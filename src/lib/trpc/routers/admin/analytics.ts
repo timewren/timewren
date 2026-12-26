@@ -16,8 +16,19 @@ import {
 } from "drizzle-orm";
 import { z } from "zod";
 import { tr } from "@/i18n/server-text";
+import {
+  acquisitionFunnelQuery,
+  assembleAcquisitionFunnel,
+  type FunnelRow,
+  funnelCutoff,
+  funnelMonths,
+} from "@/lib/admin/acquisition-funnel";
 import { milestoneCounts } from "@/lib/admin/activation-milestones";
-import { type BrandFilter, brandFilterSchema } from "@/lib/admin/brand-filter";
+import {
+  type BrandFilter,
+  brandFilterSchema,
+  selectedBrand,
+} from "@/lib/admin/brand-filter";
 import { brandCondition } from "@/lib/admin/brand-filter-sql";
 import {
   ACTIVATION_WINDOW_DAYS,
@@ -37,6 +48,8 @@ import {
   nameForRole,
 } from "@/lib/admin/supporter-view";
 import { sessionOrganizationIdSql } from "@/lib/auth/active-org";
+import { cached } from "@/lib/cache";
+import { FREE_TRIAL_DAYS } from "@/lib/config";
 import {
   adminActivityLogs,
   calendarConnections,
@@ -67,6 +80,7 @@ import {
 } from "@/lib/time/copenhagen";
 import { copenhagenDateSql } from "@/lib/time/date-bounds";
 import { parseDbTimestamp } from "@/lib/time/db-timestamp";
+import { getVisitorsBetween, umamiSitesFor } from "@/lib/umami";
 import { adminProcedure, router, supporterProcedure } from "../../trpc";
 import { logAdminAction } from "./shared";
 
@@ -100,6 +114,29 @@ function accountFilters(input?: {
     signupUsers: signupPopulation(include, input?.brand),
     realOrganization: (id: SQLWrapper) => excludeTestOrganization(id, include),
   };
+}
+
+/**
+ * Umami visitors for the period, or null when Umami is not set up or fails:
+ * the rest of the funnel must still show.
+ */
+async function visitorsBetween(
+  brand: BrandFilter | undefined,
+  from: Date,
+  to: Date,
+): Promise<number | null> {
+  const siteIds = umamiSitesFor(selectedBrand(brand));
+  if (!siteIds.length) return null;
+  try {
+    return await cached(
+      `umami:visitors:${siteIds}:${from.getTime()}:${to.getTime()}`,
+      3600,
+      () => getVisitorsBetween(siteIds, from, to),
+    );
+  } catch (error) {
+    console.error("[admin] Umami visitors failed:", error);
+    return null;
+  }
 }
 
 // Alias for target user in activity logs
@@ -893,6 +930,63 @@ export const adminAnalyticsRouter = router({
           count: Number(r.count),
         })),
         totalSignups,
+      };
+    }),
+
+  /** Visit → sign-up → activated → paying by month and source (#1387). */
+  getAcquisitionFunnel: supporterProcedure
+    .input(
+      z.object({
+        ...metricFilterFields,
+        months: z.number().int().min(1).max(12).default(6),
+      }),
+    )
+    .query(async ({ ctx, input }) => {
+      const cutoff = funnelCutoff();
+      const months = funnelMonths(input.months, cutoff);
+      const from = months[0]?.start ?? cutoff;
+      const [rows, visitors, monthVisitors] = await Promise.all([
+        ctx.db.execute(
+          acquisitionFunnelQuery({
+            from,
+            to: cutoff,
+            population: signupPopulation(
+              input.includeTestAccounts,
+              input.brand,
+            ),
+            includeTestAccounts: input.includeTestAccounts,
+          }),
+        ),
+        // Unique visitors do not add up over months: the total is its own call
+        months.length ? visitorsBetween(input.brand, from, cutoff) : null,
+        Promise.all(
+          months.map((m) => visitorsBetween(input.brand, m.start, m.end)),
+        ),
+      ]);
+      const funnel = assembleAcquisitionFunnel(
+        months.map((m) => m.label),
+        rows as unknown as FunnelRow[],
+      );
+      const visitorsByMonth = new Map(
+        months.map((m, i) => [m.label, monthVisitors[i]]),
+      );
+      // A month can still gain paying customers while its trials run
+      const trialsRunningFrom = Date.now() - FREE_TRIAL_DAYS * 86_400_000;
+      const maturing = new Set(
+        months
+          .filter((m) => m.end.getTime() > trialsRunningFrom)
+          .map((m) => m.label),
+      );
+      return {
+        cutoff,
+        activationDays: ACTIVATION_WINDOW_DAYS,
+        totals: { ...funnel.totals, visitors },
+        cohorts: funnel.cohorts.map((c) => ({
+          ...c,
+          visitors: visitorsByMonth.get(c.month) ?? null,
+          maturing: maturing.has(c.month),
+        })),
+        sources: funnel.sources,
       };
     }),
 

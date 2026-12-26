@@ -183,10 +183,14 @@ export function OrgAISettingsCard() {
               type="url"
               value={baseUrl}
               disabled={disabled}
+              // Uden redigeringsret er adressen skjult: et eksempel ville
+              // ligne en gemt værdi
               placeholder={
-                needsUrl
-                  ? "http://ollama:11434/v1"
-                  : "https://api.mistral.ai/v1"
+                disabled
+                  ? ""
+                  : needsUrl
+                    ? "http://ollama:11434/v1"
+                    : "https://api.mistral.ai/v1"
               }
               onChange={(e) => setBaseUrl(e.target.value)}
               className="mt-1 w-full rounded-md border border-gray-300 bg-white px-3 py-2 dark:border-gray-700 dark:bg-gray-800"

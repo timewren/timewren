@@ -128,6 +128,19 @@
     "privateUrl": "The address points to an internal address and cannot be used.",
     "unresolvable": "The address host name could not be resolved."
   },
+  "endpoint": {
+    "blocked": "The address points to an internal address and cannot be used.",
+    "redirect": "The AI server replied with a redirect, which is not followed.",
+    "invalidResponse": "The AI server sent an invalid response.",
+    "tooLarge": "The response from the AI server is too large."
+  },
+  "ssrf": {
+    "invalidUrl": "Invalid URL",
+    "httpsRequired": "The URL must use HTTPS",
+    "privateUrl": "The URL points to an internal address",
+    "privateHost": "The hostname points to an internal address",
+    "unresolvable": "The URL's hostname could not be looked up"
+  },
   "apiKeys": {
     "notFound": "API key not found",
     "revokeFirst": "You must revoke the key before deleting it"

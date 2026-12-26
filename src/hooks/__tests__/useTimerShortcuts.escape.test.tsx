@@ -64,7 +64,11 @@ describe("useTimerShortcuts: Escape", () => {
   let container: HTMLElement;
   let root: Root;
 
+  // Som TimeTrackingBar: annulleringen udføres af den, der lytter
+  const onCancel = () => useTimerStore.getState().resetTimer();
+
   beforeEach(() => {
+    window.addEventListener("timer-cancel-shortcut", onCancel);
     useTimerStore.getState().resetTimer();
     useTimerStore.getState().startTimer({ projectId: "p1" });
     useTimerStore.setState({ elapsedTime: 5 });
@@ -74,6 +78,7 @@ describe("useTimerShortcuts: Escape", () => {
   });
 
   afterEach(() => {
+    window.removeEventListener("timer-cancel-shortcut", onCancel);
     act(() => root.unmount());
     container.remove();
     for (const el of document.querySelectorAll("[data-test-dialog]")) {
@@ -147,9 +152,53 @@ describe("useTimerShortcuts: Escape", () => {
     expect(useTimerStore.getState().isRunning).toBe(true);
   });
 
+  const addDialog = () => {
+    const dialog = document.createElement("div");
+    dialog.setAttribute("role", "dialog");
+    dialog.dataset.testDialog = "";
+    document.body.appendChild(dialog);
+    return dialog;
+  };
+
+  it("en dialog skjult med CSS spærrer ikke for Escape (#1424)", () => {
+    act(() => root.render(createElement(Shortcuts)));
+    addDialog().checkVisibility = () => false;
+    pressEscape();
+    expect(useTimerStore.getState().isRunning).toBe(false);
+  });
+
+  it("et synligt ikke-modalt panel spærrer for Escape", () => {
+    act(() => root.render(createElement(Shortcuts)));
+    addDialog().checkVisibility = () => true;
+    pressEscape();
+    expect(useTimerStore.getState().isRunning).toBe(true);
+  });
+
+  it("et felt i arket, der selv håndterer Escape, lukker ikke arket (#1424)", () => {
+    act(() => root.render(createElement(WithSheet)));
+    const field = document.querySelector("textarea") as HTMLTextAreaElement;
+    field.addEventListener("keydown", (e) => e.preventDefault());
+    pressEscape(field);
+    expect(document.querySelector('[role="dialog"]')).not.toBeNull();
+    expect(useTimerStore.getState().isRunning).toBe(true);
+  });
+
   it("annullerer ikke en timer over 60 s (som før)", () => {
     act(() => root.render(createElement(Shortcuts)));
-    useTimerStore.setState({ elapsedTime: 120 });
+    useTimerStore.setState({
+      startTime: Date.now() - 120_000,
+      elapsedTime: 120,
+    });
+    act(() => root.render(createElement(Shortcuts)));
+    pressEscape();
+    expect(useTimerStore.getState().isRunning).toBe(true);
+  });
+
+  it("keeps a long timer when the stored time is stale after a reload", () => {
+    useTimerStore.setState({
+      startTime: Date.now() - 3 * 3_600_000,
+      elapsedTime: 30,
+    });
     act(() => root.render(createElement(Shortcuts)));
     pressEscape();
     expect(useTimerStore.getState().isRunning).toBe(true);

@@ -10,6 +10,24 @@ Groups: `Breaking` (needs a `Migration` group in the same release), `Added`, `Ch
 
 ## [Unreleased]
 
+## [0.46.0] - 2026-12-26
+
+### Added
+
+- Admin growth page: a funnel from visit to sign-up, activated and paying. Sign-up, activated and paying are split by sign-up month and attribution source; visits are anonymous Umami totals per period only, shown when Umami is configured.
+
+### Fixed
+
+- Website: timetrack.dk redirects `/priser` and `/funktioner` to the pricing and features pages. The desktop blog post moved to `/blog/desktop-app`, and the old address redirects.
+- Timer: cancelling a timer with Escape now also removes it on the server, so it no longer comes back after a reload. Dialogs hidden with CSS no longer block Escape.
+- Activity types: stopping a timer after its project was changed on another device no longer keeps the old project's activity.
+- Activity types: at 1024 px the project button in the top bar is wider while a timer runs.
+- Timesheet autopilot: a calendar rule that points at a client or project in another organisation is ignored, and dismissing a browser or desktop suggestion in one organisation no longer hides it in another.
+- Timesheet autopilot: webhooks and mails for auto-logged entries are sent after the entries are saved, and the AI call no longer holds a database transaction open.
+- The address of the organisation's AI provider is only shown to owners and admins, and clients of the API can no longer mark a time entry as auto-logged.
+- Errors about blocked webhook, mail server and AI addresses follow your language.
+- Browser push notifications are only sent to public https addresses.
+
 ## [0.45.1] - 2026-12-26
 
 ### Changed

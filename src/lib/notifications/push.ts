@@ -1,3 +1,5 @@
+import https from "node:https";
+import { isIP } from "node:net";
 import { and, eq } from "drizzle-orm";
 import webpush from "web-push";
 import { currentBrandId } from "@/i18n/brandize";
@@ -8,6 +10,8 @@ import { mobilePushTokens, pushSubscriptions } from "@/lib/db/schema";
 import { isDemoMode } from "@/lib/demo/demo-mode";
 import { mailT } from "@/lib/email/locale";
 import { resolveOutgoingLocale } from "@/lib/email/request-locale";
+import { createSafeLookup } from "@/lib/utils/pinned-fetch";
+import { isBlockedAddress } from "@/lib/utils/ssrf-protection";
 import { sendExpoPush } from "./expo-push";
 
 // Configure web-push with VAPID keys
@@ -18,6 +22,30 @@ const VAPID_EMAIL =
 
 if (VAPID_PUBLIC_KEY && VAPID_PRIVATE_KEY) {
   webpush.setVapidDetails(VAPID_EMAIL, VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY);
+}
+
+// The browser chooses the endpoint, so check the address at connection time.
+const publicOnlyAgent = new https.Agent({
+  lookup: createSafeLookup(isBlockedAddress, undefined, "Push endpoint"),
+});
+
+/**
+ * Returns the address to send to. web-push reads it with the older `url.parse`,
+ * which can see another host than `URL` does, so allow only plain host names
+ * and pass on the normalised address. IP literals are never looked up, so the
+ * agent does not see them.
+ */
+function publicEndpoint(endpoint: string): string {
+  const url = new URL(endpoint);
+  const host = url.hostname.replace(/^\[|\]$/g, "");
+  if (
+    url.protocol !== "https:" ||
+    !/^([a-z0-9.-]+|\[[0-9a-f:.]+\])$/.test(url.hostname) ||
+    (isIP(host) && isBlockedAddress(host))
+  ) {
+    throw new Error("Push endpoint blocked: not a public https address");
+  }
+  return url.href;
 }
 
 export interface PushSubscription {
@@ -97,7 +125,11 @@ export async function sendPushNotification(
       : undefined,
   });
 
-  await webpush.sendNotification(subscription, notificationPayload);
+  await webpush.sendNotification(
+    { ...subscription, endpoint: publicEndpoint(subscription.endpoint) },
+    notificationPayload,
+    { agent: publicOnlyAgent },
+  );
 }
 
 /**

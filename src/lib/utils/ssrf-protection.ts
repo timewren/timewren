@@ -13,6 +13,14 @@
 import dns from "node:dns/promises";
 import { isIP } from "node:net";
 
+/** Fejlkode; kalderen oversætter den (se ssrf-message.ts) */
+export type SsrfError =
+  | "invalidUrl"
+  | "httpsRequired"
+  | "privateUrl"
+  | "privateHost"
+  | "unresolvable";
+
 const BLOCKED_HOSTNAMES = new Set([
   "localhost",
   "metadata.google.internal",
@@ -118,12 +126,12 @@ export function isBlockedAddress(address: string, family?: number): boolean {
 
 /**
  * Resolve hostname and check if it points to a private IP.
- * Returns an error message if private, or null if safe.
+ * Returns an error code if private, or null if safe.
  */
 async function checkResolvedIP(
   hostname: string,
   rejectOnDnsFailure = false,
-): Promise<string | null> {
+): Promise<"private" | "unresolvable" | null> {
   // IP-literaler (også IPv6 i klammer) er allerede vurderet direkte af
   // kalderen; der er intet navn at slå op.
   if (isIP(hostname.replace(/^\[|\]$/g, ""))) return null;
@@ -134,10 +142,10 @@ async function checkResolvedIP(
 
     for (const result of results) {
       if (result.family === 4 && isPrivateIP(result.address)) {
-        return "URL resolver til en intern adresse";
+        return "private";
       }
       if (result.family === 6 && isPrivateIPv6(result.address)) {
-        return "URL resolver til en intern adresse";
+        return "private";
       }
     }
   } catch {
@@ -145,7 +153,7 @@ async function checkResolvedIP(
     // (webhook-levering, #1111) afviser (fail closed), så et senere rebound
     // navn ikke slipper igennem. Øvrige kaldere (fx validering ved gem)
     // lader som før fejlen håndtere nedstrøms.
-    return rejectOnDnsFailure ? "URL kunne ikke resolves" : null;
+    return rejectOnDnsFailure ? "unresolvable" : null;
   }
 
   return null;
@@ -154,39 +162,39 @@ async function checkResolvedIP(
 /**
  * Validate a URL to ensure it doesn't point to internal/private services.
  * Performs both hostname check and DNS resolution check.
- * Returns an error message if the URL is blocked, or null if it's safe.
+ * Returns an error code if the URL is blocked, or null if it's safe.
  */
 export async function validateUrlForSSRF(
   urlString: string,
   options: { rejectOnDnsFailure?: boolean } = {},
-): Promise<string | null> {
+): Promise<SsrfError | null> {
   let parsed: URL;
   try {
     parsed = new URL(urlString);
   } catch {
-    return "Ugyldig URL";
+    return "invalidUrl";
   }
 
   // Must be HTTPS
   if (parsed.protocol !== "https:") {
-    return "URL skal bruge HTTPS";
+    return "httpsRequired";
   }
 
   const hostname = parsed.hostname.toLowerCase();
 
   // Block known internal hostnames
   if (BLOCKED_HOSTNAMES.has(hostname)) {
-    return "URL peger på en intern adresse";
+    return "privateUrl";
   }
 
   // Block IP addresses in private ranges
   if (isPrivateIP(hostname)) {
-    return "URL peger på en intern adresse";
+    return "privateUrl";
   }
 
   // Block IPv6 loopback
   if (isPrivateIPv6(hostname)) {
-    return "URL peger på en intern adresse";
+    return "privateUrl";
   }
 
   // Resolve DNS and check resolved IP against private ranges
@@ -195,7 +203,7 @@ export async function validateUrlForSSRF(
     options.rejectOnDnsFailure ?? false,
   );
   if (dnsError) {
-    return dnsError;
+    return dnsError === "private" ? "privateUrl" : dnsError;
   }
 
   return null;
@@ -204,32 +212,32 @@ export async function validateUrlForSSRF(
 /**
  * Validate a hostname (without protocol) to ensure it doesn't point to internal services.
  * Used for IMAP/SMTP server validation. Performs DNS resolution check.
- * Returns an error message if the hostname is blocked, or null if it's safe.
+ * Returns an error code if the hostname is blocked, or null if it's safe.
  */
 export async function validateHostnameForSSRF(
   hostname: string,
-): Promise<string | null> {
+): Promise<SsrfError | null> {
   const normalized = hostname.toLowerCase().trim();
 
   // Block known internal hostnames
   if (BLOCKED_HOSTNAMES.has(normalized)) {
-    return "Hostname peger på en intern adresse";
+    return "privateHost";
   }
 
   // Block IP addresses in private ranges
   if (isPrivateIP(normalized)) {
-    return "Hostname peger på en intern adresse";
+    return "privateHost";
   }
 
   // Block IPv6 loopback
   if (isPrivateIPv6(normalized)) {
-    return "Hostname peger på en intern adresse";
+    return "privateHost";
   }
 
   // Resolve DNS and check resolved IP
   const dnsError = await checkResolvedIP(normalized);
   if (dnsError) {
-    return dnsError;
+    return dnsError === "private" ? "privateHost" : dnsError;
   }
 
   return null;

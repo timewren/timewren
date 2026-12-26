@@ -68,7 +68,7 @@ describe("pinnedFetch", () => {
         method: "POST",
         body: "{}",
       }),
-    ).rejects.toThrow(/intern adresse/);
+    ).rejects.toThrow(/internal address/);
     expect(hits).toBe(0);
   });
 
@@ -103,11 +103,11 @@ describe("pinnedFetch", () => {
       1500,
     );
     const res = await pinned(`http://models.example:${port}/big-chunked`);
-    await expect(res.text()).rejects.toThrow(/for stort/);
+    await expect(res.text()).rejects.toThrow(/too large/);
     // Et for stort content-length afvises, før kroppen læses
     await expect(
       pinned(`http://models.example:${port}/big-declared`),
-    ).rejects.toThrow(/ugyldigt HTTP-svar/);
+    ).rejects.toThrow(/too large/);
     // Under loftet læses svaret som før
     const ok = createPinnedFetch(
       createSafeLookup(() => false, rebindingLookup),
@@ -124,7 +124,7 @@ describe("pinnedFetch", () => {
     );
     await expect(
       pinned(`http://models.example:${port}/redirect`),
-    ).rejects.toThrow(/omdirigering/);
+    ).rejects.toThrow(/redirect refused/);
     // Webhooks beder om selve 3xx-svaret for at kunne vise status.
     const before = hits;
     const manual = await pinned(`http://models.example:${port}/redirect`, {
@@ -151,7 +151,7 @@ describe("pinnedFetch", () => {
       );
       await expect(
         pinned(`http://models.example:${rawPort}/v1`),
-      ).rejects.toThrow(/ugyldig/);
+      ).rejects.toThrow(/invalid HTTP/);
     } finally {
       await new Promise<void>((resolve) => raw.close(() => resolve()));
     }

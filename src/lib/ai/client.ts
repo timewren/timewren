@@ -203,14 +203,15 @@ export async function validateAIBaseUrl(
   const { validateUrlForSSRF } = await import("@/lib/utils/ssrf-protection");
   const error = await validateUrlForSSRF(url, options);
   if (!error) return null;
-  // SSRF-modulet deles med webhooks og svarer på dansk; her vises teksten
-  // i brugerens sprog.
-  if (error.includes("HTTPS")) return tr("serverErrors", "ai.httpsRequired");
-  if (error.includes("intern adresse")) {
-    return tr("serverErrors", "ai.privateUrl");
-  }
-  if (error.includes("resolves")) return tr("serverErrors", "ai.unresolvable");
-  return tr("serverErrors", "ai.invalidUrl");
+  // AI-adressen har sine egne, mere forklarende tekster
+  const key = {
+    httpsRequired: "ai.httpsRequired",
+    privateUrl: "ai.privateUrl",
+    privateHost: "ai.privateUrl",
+    unresolvable: "ai.unresolvable",
+    invalidUrl: "ai.invalidUrl",
+  }[error];
+  return tr("serverErrors", key);
 }
 
 function requestUrl(input: Parameters<typeof fetch>[0]): string {

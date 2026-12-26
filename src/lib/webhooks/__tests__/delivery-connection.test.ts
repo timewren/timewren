@@ -46,4 +46,7 @@ it("åbner ingen forbindelse til en intern adresse", async () => {
 
   expect(result.success).toBe(false);
   expect(connections).toBe(0);
+  // Forbindelsesvagten deles med AI-kaldene, men fejlen er webhookens egen.
+  expect(result.error).toMatch(/^Webhook blocked: localhost/);
+  expect(result.error).not.toMatch(/\bAI\b/);
 });

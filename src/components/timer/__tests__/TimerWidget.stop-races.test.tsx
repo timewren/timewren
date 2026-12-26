@@ -3,6 +3,7 @@ import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { getLostStopClaim, setLostStopClaim } from "@/lib/timer/web-session";
+import { useActivityPreferencesStore } from "@/stores/activityPreferencesStore";
 import { useOfflineQueueStore } from "@/stores/offlineQueueStore";
 import { useTimerStore } from "@/stores/timerStore";
 
@@ -150,10 +151,14 @@ describe("TimerWidget: stop mod en session, der er afløst (#1333)", () => {
       globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
     ).IS_REACT_ACT_ENVIRONMENT = true;
     for (const fn of Object.values(h.toast)) fn.mockReset();
+    // mockReset keeps an implementation, so drop the mocks one test adds.
+    delete h.calls["time.getById.fetch"];
+    delete h.calls["time.update"];
     for (const fn of Object.values(h.calls)) fn.mockReset();
     useOfflineQueueStore.setState({ items: [] });
     setLostStopClaim(null);
     useTimerStore.getState().resetTimer();
+    useActivityPreferencesStore.setState({ lastByProject: {} });
     startA = Date.now() - 30 * MIN;
     useTimerStore.setState({
       isRunning: true,
@@ -192,6 +197,48 @@ describe("TimerWidget: stop mod en session, der er afløst (#1333)", () => {
     act(() => root.unmount());
     container.remove();
     useTimerStore.getState().resetTimer();
+  });
+
+  it("gemmer ikke det gamle projekts aktivitet, når claimet har et andet (#1424)", async () => {
+    useTimerStore.setState({ activityTypeId: "act-a", activityChosen: true });
+    h.calls["timerSync.claimForStop"] = vi.fn(async () => ({
+      ...claimSuccessA(),
+      session: { ...claimSuccessA().session, projectId: "project-b" },
+    }));
+    await clickStop();
+    await settle();
+    expect(h.calls["time.create"]).toHaveBeenCalledWith(
+      expect.objectContaining({
+        projectId: "project-b",
+        activityTypeId: undefined,
+      }),
+    );
+    expect(useActivityPreferencesStore.getState().lastByProject).toEqual({});
+  });
+
+  it("husker heller ikke aktiviteten, når en fortsat post forlænges (#1424)", async () => {
+    await act(async () =>
+      useTimerStore.setState({
+        activityTypeId: "act-a",
+        activityChosen: true,
+        continuingEntryId: "entry-1",
+        continuingEntryHours: 1,
+      }),
+    );
+    h.calls["timerSync.claimForStop"] = vi.fn(async () => ({
+      ...claimSuccessA(),
+      session: { ...claimSuccessA().session, projectId: "project-b" },
+    }));
+    h.calls["time.getById.fetch"] = vi.fn(async () => ({
+      date: new Date(startA),
+      startTime: null,
+      isBilled: false,
+    }));
+    h.calls["time.update"] = vi.fn(async () => ({ complianceWarnings: [] }));
+    await clickStop();
+    await settle();
+    expect(h.calls["time.update"]).toHaveBeenCalledTimes(1);
+    expect(useActivityPreferencesStore.getState().lastByProject).toEqual({});
   });
 
   it("stops a restored example before the client list has loaded", async () => {

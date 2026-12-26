@@ -1,67 +1,4 @@
 {
-  "ai": {
-    "option": {
-      "suggest": {
-        "label": "Vorschlagen (empfohlen)",
-        "description": "Die KI schlägt Kategorisierung und Priorität vor, du gibst alles frei."
-      },
-      "auto_lowrisk": {
-        "label": "Auto (geringes Risiko)",
-        "description": "Die KI erledigt einfache Aufgaben automatisch. Komplexe brauchen deine Freigabe."
-      },
-      "manual": {
-        "label": "Manuell",
-        "description": "KI deaktivieren. Alle Aufgaben werden manuell angelegt und kategorisiert."
-      }
-    },
-    "emailEnabledToast": "E-Mail zu Aufgabe aktiviert",
-    "emailEnableFailed": "E-Mail zu Aufgabe konnte nicht aktiviert werden",
-    "emailCopied": "E-Mail-Adresse kopiert",
-    "saveFailed": "Einstellungen konnten nicht gespeichert werden",
-    "title": "KI-Funktionen",
-    "subtitle": "Optionale Funktionen, die dir Tipparbeit sparen können",
-    "emailToTask": "E-Mail zu Aufgabe",
-    "emailToTaskDesc": "Sende E-Mails an deine persönliche Adresse, um Aufgaben anzulegen",
-    "emailIsEnabled": "E-Mail zu Aufgabe ist aktiviert",
-    "personalEmail": "Deine persönliche Aufgaben-E-Mail",
-    "copyEmail": "E-Mail-Adresse kopieren",
-    "emailHint": "Sende oder leite E-Mails hierhin weiter, um Aufgaben automatisch anzulegen",
-    "activateHint": "Aktiviere, um eine persönliche E-Mail-Adresse zum Anlegen von Aufgaben zu erhalten",
-    "activate": "E-Mail zu Aufgabe aktivieren",
-    "autonomy": "KI-Autonomiestufe",
-    "autonomyDesc": "Wähle, wie viel die KI automatisch übernehmen soll",
-    "recommended": "Empfohlen",
-    "calendar": "Google Kalender",
-    "calendarDesc": "Synchronisiere mit deinem Kalender für eine Zwei-Wege-Integration",
-    "calendarLater": "Du kannst Google Kalender später unter <b>Einstellungen → Integrationen</b> verbinden. So siehst du Termine in {brand} und kannst Zeit für Aufgaben blockieren.",
-    "back": "Zurück",
-    "continue": "Weiter"
-  },
-  "payment": {
-    "checkoutFailed": "Die Zahlungssitzung konnte nicht erstellt werden",
-    "title": "Zahlungsmethode hinzufügen",
-    "subtitle": "Es wird jetzt nichts abgebucht. Die Zahlung beginnt erst nach deiner Testphase",
-    "founding": "{label}: {percent} % Rabatt für immer",
-    "plan": "Tarif:",
-    "planLine": "{plan}, {cycle}",
-    "cycleYearly": "jährlich",
-    "cycleMonthly": "monatlich",
-    "seats": "{count} Plätze",
-    "price": "Preis:",
-    "priceExVat": "{price}{unit} zzgl. MwSt.",
-    "unitYear": "/Jahr",
-    "unitMonth": "/Monat",
-    "trial": "Testphase:",
-    "freeUntil": "Kostenlos bis {date}",
-    "trialExpires": "zum Ende der Testphase",
-    "paymentStarts": "Zahlung beginnt:",
-    "discountNote": "<strong>Hinweis:</strong> Die Checkout-Seite zeigt den Standardpreis. Dein Rabatt von {percent} % wird nach der Zahlung automatisch auf dein Abonnement angewendet.",
-    "security": "Die Zahlung wird vom Zahlungsanbieter abgewickelt. {brand} speichert niemals deine Kartendaten.",
-    "redirecting": "Du wirst zur Zahlung weitergeleitet…",
-    "addMethod": "Zahlungsmethode hinzufügen",
-    "later": "Später hinzufügen und weiter",
-    "back": "Zurück"
-  },
   "company": {
     "cvrTooShort": "Gib mindestens 2 Zeichen zum Suchen ein",
     "lookupFailed": "Abfrage im Firmenregister fehlgeschlagen",
@@ -117,13 +54,6 @@
     "clients": "Kunden:",
     "projects": "Projekte:",
     "imported": "{count} importiert",
-    "aiLevel": "KI-Stufe:",
-    "aiSuggest": "Vorschlagen",
-    "aiAuto": "Auto (geringes Risiko)",
-    "aiManual": "Manuell",
-    "emailToTask": "E-Mail zu Aufgabe:",
-    "enabled": "Aktiviert",
-    "notEnabled": "Nicht aktiviert",
     "getStarted": "Loslegen",
     "firstHour": "Erfasse deine erste Stunde",
     "startTracking": "Zeiterfassung starten",

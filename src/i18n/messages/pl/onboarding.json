@@ -1,67 +1,4 @@
 {
-  "ai": {
-    "option": {
-      "suggest": {
-        "label": "Sugestie (zalecane)",
-        "description": "AI sugeruje kategoryzację i priorytet, ale wszystko zatwierdzasz ty."
-      },
-      "auto_lowrisk": {
-        "label": "Automatycznie (niskie ryzyko)",
-        "description": "AI obsługuje proste zadania automatycznie. Złożone wymagają zatwierdzenia."
-      },
-      "manual": {
-        "label": "Ręcznie",
-        "description": "Wyłącz AI. Wszystkie zadania są tworzone i kategoryzowane ręcznie."
-      }
-    },
-    "emailEnabledToast": "E-mail do zadania włączony",
-    "emailEnableFailed": "Nie udało się włączyć funkcji e-mail do zadania",
-    "emailCopied": "Adres e-mail skopiowany",
-    "saveFailed": "Nie udało się zapisać ustawień",
-    "title": "Funkcje AI",
-    "subtitle": "Opcjonalne funkcje, które mogą oszczędzić ci pisania",
-    "emailToTask": "E-mail do zadania",
-    "emailToTaskDesc": "Wysyłaj e-maile na swój osobisty adres, aby tworzyć zadania",
-    "emailIsEnabled": "E-mail do zadania jest włączony",
-    "personalEmail": "Twój osobisty adres e-mail do zadań",
-    "copyEmail": "Kopiuj adres e-mail",
-    "emailHint": "Wysyłaj lub przekazuj tu e-maile, aby automatycznie tworzyć zadania",
-    "activateHint": "Włącz, aby dostać osobisty adres e-mail do tworzenia zadań",
-    "activate": "Włącz e-mail do zadania",
-    "autonomy": "Poziom autonomii AI",
-    "autonomyDesc": "Wybierz, ile AI ma robić automatycznie",
-    "recommended": "Zalecane",
-    "calendar": "Google Calendar",
-    "calendarDesc": "Synchronizuj z kalendarzem, aby uzyskać integrację dwukierunkową",
-    "calendarLater": "Google Calendar możesz połączyć później w <b>Ustawienia → Integracje</b>. Dzięki temu zobaczysz spotkania w {brand} i zablokujesz czas na zadania.",
-    "back": "Wstecz",
-    "continue": "Dalej"
-  },
-  "payment": {
-    "checkoutFailed": "Nie udało się utworzyć sesji płatności",
-    "title": "Dodaj metodę płatności",
-    "subtitle": "Teraz nic nie zostanie pobrane. Płatność zaczyna się dopiero po okresie próbnym",
-    "founding": "{label}: rabat {percent}% na zawsze",
-    "plan": "Plan:",
-    "planLine": "{plan}, {cycle}",
-    "cycleYearly": "rocznie",
-    "cycleMonthly": "miesięcznie",
-    "seats": "Miejsca: {count}",
-    "price": "Cena:",
-    "priceExVat": "{price}{unit} bez VAT",
-    "unitYear": "/rok",
-    "unitMonth": "/mies.",
-    "trial": "Okres próbny:",
-    "freeUntil": "Bezpłatnie do {date}",
-    "trialExpires": "okres próbny wygasa",
-    "paymentStarts": "Początek płatności:",
-    "discountNote": "<strong>Uwaga:</strong> Strona płatności pokazuje cenę standardową. Twój rabat {percent}% zostanie naliczony automatycznie do subskrypcji po zapłacie.",
-    "security": "Płatność obsługuje dostawca płatności. {brand} nigdy nie przechowuje danych twojej karty.",
-    "redirecting": "Przekierowywanie do płatności…",
-    "addMethod": "Dodaj metodę płatności",
-    "later": "Dodaj później i kontynuuj",
-    "back": "Wstecz"
-  },
   "company": {
     "cvrTooShort": "Wpisz co najmniej 2 znaki, aby wyszukać",
     "lookupFailed": "Wyszukiwanie w rejestrze firm nie powiodło się",
@@ -117,13 +54,6 @@
     "clients": "Klienci:",
     "projects": "Projekty:",
     "imported": "Zaimportowano: {count}",
-    "aiLevel": "Poziom AI:",
-    "aiSuggest": "Sugestie",
-    "aiAuto": "Automatycznie (niskie ryzyko)",
-    "aiManual": "Ręcznie",
-    "emailToTask": "E-mail do zadania:",
-    "enabled": "Włączone",
-    "notEnabled": "Niewłączone",
     "getStarted": "Zacznij",
     "firstHour": "Zarejestruj pierwszą godzinę",
     "startTracking": "Zacznij rejestrować czas",

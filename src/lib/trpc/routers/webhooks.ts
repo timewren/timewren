@@ -10,6 +10,7 @@ import {
   webhookDeliveries,
 } from "@/lib/db/schema";
 import { encryptSecret } from "@/lib/utils/encryption";
+import { ssrfMessage } from "@/lib/utils/ssrf-message";
 import { validateUrlForSSRF } from "@/lib/utils/ssrf-protection";
 import { testWebhook } from "@/lib/webhooks/delivery";
 import { maskWebhookSecret } from "@/lib/webhooks/signing";
@@ -144,7 +145,7 @@ export const webhooksRouter = router({
       // Require HTTPS + SSRF validation (blocks internal / metadata hosts)
       const ssrfError = await validateUrlForSSRF(input.url);
       if (ssrfError) {
-        throw new Error(ssrfError);
+        throw new Error(await ssrfMessage(ssrfError));
       }
 
       // Validate event types
@@ -253,7 +254,7 @@ export const webhooksRouter = router({
       if (input.url) {
         const ssrfError = await validateUrlForSSRF(input.url);
         if (ssrfError) {
-          throw new Error(ssrfError);
+          throw new Error(await ssrfMessage(ssrfError));
         }
       }
 

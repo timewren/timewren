@@ -814,6 +814,11 @@ export function TimerWidget({
       clients?.find((c) => c.id === selectedClientId)?.name ||
       t("widget.defaultDescription");
 
+    // Claimet kan returnere et andet projekt, end fanen nåede at se: så hørte
+    // aktiviteten til det gamle og må ikke gemmes med det nye (#1424)
+    const activityMatches =
+      (claimedProjectId || null) === (snapshot.projectId || null);
+
     let complianceWarnings: string[] = [];
     try {
       // "Fortsæt" (kunde A 1/10): forlæng posten — timer = postens timer +
@@ -851,9 +856,11 @@ export function TimerWidget({
         });
         complianceWarnings = updated.complianceWarnings ?? [];
         // Den forlængede posts egen aktivitet huskes til næste gang (#1418)
-        useActivityPreferencesStore
-          .getState()
-          .remember(claimedProjectId, snapshot.activityTypeId);
+        if (activityMatches) {
+          useActivityPreferencesStore
+            .getState()
+            .remember(claimedProjectId, snapshot.activityTypeId);
+        }
         toast.success(
           t("widget.entryUpdated", {
             hours: formatDecimalHours(continuedPatch.hours),
@@ -878,7 +885,8 @@ export function TimerWidget({
                 endTime: sessionEnd.toISOString(),
               }
             : {}),
-          activityTypeId: snapshot.activityTypeId || undefined,
+          activityTypeId:
+            (activityMatches && snapshot.activityTypeId) || undefined,
           fromTimer: true,
           prepaidPackageId: stopPackageId,
           // Samme nøgle ved gentaget gem (tabt svar) → ingen dublet.
@@ -887,9 +895,11 @@ export function TimerWidget({
           stopId: claimedStopId,
         });
         complianceWarnings = created.complianceWarnings ?? [];
-        useActivityPreferencesStore
-          .getState()
-          .remember(claimedProjectId, snapshot.activityTypeId);
+        if (activityMatches) {
+          useActivityPreferencesStore
+            .getState()
+            .remember(claimedProjectId, snapshot.activityTypeId);
+        }
         if (!showPrepaidDeductionToast(created.prepaidDeduction)) {
           toast.success(
             t("widget.entrySaved", { hours: formatDecimalHours(hours) }),

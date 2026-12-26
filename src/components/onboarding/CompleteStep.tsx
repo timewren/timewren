@@ -45,11 +45,6 @@ interface CompleteStepProps {
     clientsImported?: number;
     projectsImported?: number;
   };
-  aiSetupData?: {
-    aiAutonomyLevel: string;
-    emailEnabled: boolean;
-    calendarConnected: boolean;
-  };
   hasPaymentMethod?: boolean;
 }
 
@@ -58,7 +53,6 @@ export function CompleteStep({
   subscriptionData,
   companyData,
   importData,
-  aiSetupData,
   hasPaymentMethod,
 }: CompleteStepProps) {
   // Hostens brand (TimeWren på timewren.com), ikke build-brandet.
@@ -194,29 +188,6 @@ export function CompleteStep({
                   </div>
                 )}
             </>
-          )}
-
-          {aiSetupData && (
-            <div className="space-y-3 border-t border-gray-100 pt-3">
-              <div className="flex items-center justify-between">
-                <span className="text-gray-600">{t("aiLevel")}</span>
-                <span className="font-medium text-gray-900">
-                  {aiSetupData.aiAutonomyLevel === "suggest"
-                    ? t("aiSuggest")
-                    : aiSetupData.aiAutonomyLevel === "auto_lowrisk"
-                      ? t("aiAuto")
-                      : t("aiManual")}
-                </span>
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="text-gray-600">{t("emailToTask")}</span>
-                <span
-                  className={`font-medium ${aiSetupData.emailEnabled ? "text-green-600" : "text-gray-500"}`}
-                >
-                  {aiSetupData.emailEnabled ? t("enabled") : t("notEnabled")}
-                </span>
-              </div>
-            </div>
           )}
         </div>
       </div>

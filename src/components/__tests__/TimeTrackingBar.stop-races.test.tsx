@@ -17,6 +17,7 @@ const h = vi.hoisted(() => ({
   refetch: null as null | ReturnType<typeof vi.fn>,
   claim: null as null | ReturnType<typeof vi.fn>,
   cancel: null as null | ReturnType<typeof vi.fn>,
+  clear: null as null | ReturnType<typeof vi.fn>,
   create: null as null | ReturnType<typeof vi.fn>,
   confirm: null as null | ReturnType<typeof vi.fn>,
   autoPause: 120 as number | null,
@@ -65,13 +66,15 @@ vi.mock("@/providers/trpc-provider", () => {
         ? h.claim
         : path === "timerSync.cancelStop"
           ? h.cancel
-          : path === "time.create"
-            ? h.create
-            : path === "timerSync.confirmStop"
-              ? h.confirm
-              : path === "timerSync.reportIdle"
-                ? async () => ({ idleDetectedAt: h.idleDetectedAt })
-                : async () => undefined,
+          : path === "timerSync.clear"
+            ? h.clear
+            : path === "time.create"
+              ? h.create
+              : path === "timerSync.confirmStop"
+                ? h.confirm
+                : path === "timerSync.reportIdle"
+                  ? async () => ({ idleDetectedAt: h.idleDetectedAt })
+                  : async () => undefined,
     isPending: false,
   });
   const query = (path: string) =>
@@ -234,6 +237,7 @@ describe("TimeTrackingBar: stop mod en session, der er afløst (#1333)", () => {
     serverSays(serverRunning(SESSION_A, startA, 1, "project-a"));
     h.claim = vi.fn();
     h.cancel = vi.fn(async () => ({ success: true, version: 9 }));
+    h.clear = vi.fn(async () => ({ success: true, version: 9 }));
     h.create = vi.fn(async () => ({ id: "entry-a" }));
     h.confirm = vi.fn(async () => ({ success: true, version: 9 }));
     container = document.createElement("div");
@@ -252,6 +256,39 @@ describe("TimeTrackingBar: stop mod en session, der er afløst (#1333)", () => {
     vi.useRealTimers();
     useTimerStore.getState().resetTimer();
     useOfflineQueueStore.setState({ items: [] });
+  });
+
+  it("Escape-annullering rydder også serverens session (#1424)", async () => {
+    await act(async () => {
+      window.dispatchEvent(new Event("timer-cancel-shortcut"));
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    expect(useTimerStore.getState().isRunning).toBe(false);
+    expect(h.clear).toHaveBeenCalledWith(
+      expect.objectContaining({ source: "web", sessionId: SESSION_A }),
+    );
+  });
+
+  it("claimet fjerner aktiviteten, når serverens projekt er et andet (#1424)", async () => {
+    useTimerStore.setState({ activityTypeId: "act-a", activityChosen: true });
+    h.claim?.mockResolvedValue({
+      success: true,
+      version: 2,
+      sessionId: SESSION_A,
+      session: {
+        projectId: "project-b",
+        clientId: null,
+        taskId: null,
+        description: "",
+        startedAt: new Date(startA).toISOString(),
+      },
+    });
+    await clickStop();
+    expect(useTimerStore.getState()).toMatchObject({
+      projectId: "project-b",
+      activityTypeId: null,
+      activityChosen: false,
+    });
   });
 
   it("a timer paused on another device stays paused and ends at its pause", async () => {

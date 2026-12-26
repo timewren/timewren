@@ -50,7 +50,7 @@ describe("ImapClientService: SSRF-værn ved forbindelsen (#1304)", () => {
     const client = new ImapClientService(config("imap.example"), {
       lookup: createSafeLookup(undefined, rebindingLookup, "IMAP host"),
     });
-    await expect(client.testConnection()).rejects.toThrow(/intern adresse/);
+    await expect(client.testConnection()).rejects.toThrow(/internal address/);
     expect(hits).toBe(0);
   });
 
@@ -59,7 +59,7 @@ describe("ImapClientService: SSRF-værn ved forbindelsen (#1304)", () => {
     const client = new ImapClientService(config("localhost"));
     await expect(client.testConnection()).rejects.toMatchObject({
       code: "ESSRFBLOCKED",
-      message: expect.stringMatching(/intern adresse/),
+      message: expect.stringMatching(/internal address/),
     });
     expect(hits).toBe(0);
   });
@@ -68,7 +68,7 @@ describe("ImapClientService: SSRF-værn ved forbindelsen (#1304)", () => {
     const client = new ImapClientService(config("127.0.0.1"));
     await expect(client.testConnection()).rejects.toMatchObject({
       code: "ESSRFBLOCKED",
-      message: expect.stringMatching(/intern adresse/),
+      message: expect.stringMatching(/internal address/),
     });
     expect(hits).toBe(0);
   });

@@ -62,6 +62,8 @@ describe("suggestDay", () => {
     dialect.sqlToQuery(where as Parameters<PgDialect["sqlToQuery"]>[0]);
 
   function fakeDb(opts: {
+    rules?: unknown[];
+    linkedProjectId?: string | null;
     decisions?: { sourceKey: string }[];
     existing?: {
       startTime: Date | null;
@@ -82,7 +84,10 @@ describe("suggestDay", () => {
               title: "Kundemøde",
               startTime: at("2026-11-27T09:00:00Z"),
               endTime: at("2026-11-27T10:00:00Z"),
-              linkedProjectId: "p-1",
+              linkedProjectId:
+                opts.linkedProjectId === undefined
+                  ? "p-1"
+                  : opts.linkedProjectId,
               responseStatus: "accepted",
             },
           ]),
@@ -92,7 +97,7 @@ describe("suggestDay", () => {
               // (orderBy) er tomme her
               q.with || q.orderBy ? [] : (opts.existing ?? []),
           },
-          calendarMatchingRules: list([]),
+          calendarMatchingRules: list(opts.rules ?? []),
           projects: list([{ id: "p-1", name: "Projekt", clientId: null }]),
           clients: list([]),
           timeSuggestionDecisions: {
@@ -123,6 +128,40 @@ describe("suggestDay", () => {
     expect(r.suggestions).toEqual([]);
     expect(decisionQueries).toHaveLength(1);
     expect(decisionQueries[0].limit).toBeUndefined();
+  });
+
+  it.each([
+    ["kunde", { clientId: "c-other", projectId: null }],
+    ["projekt", { clientId: null, projectId: "p-other" }],
+  ])(
+    "en kalenderregel med en anden organisations %s bruges ikke",
+    async (_, target) => {
+      const { db } = fakeDb({
+        linkedProjectId: null,
+        rules: [{ pattern: "kundemøde", ...target }],
+      });
+      const r = await suggestDay(db, { userId: "u", orgId: null, date, now });
+      expect(r.suggestions[0]).toMatchObject({
+        projectId: null,
+        clientId: null,
+        reason: { code: "noMatch" },
+      });
+    },
+  );
+
+  it("en regel med synligt projekt og arkiveret kunde giver stadig projektet", async () => {
+    const { db } = fakeDb({
+      linkedProjectId: null,
+      // fakeDb har ingen (aktive) kunder
+      rules: [
+        { pattern: "kundemøde", clientId: "c-archived", projectId: "p-1" },
+      ],
+    });
+    const r = await suggestDay(db, { userId: "u", orgId: null, date, now });
+    expect(r.suggestions[0]).toMatchObject({
+      projectId: "p-1",
+      clientId: null,
+    });
   });
 
   it("uden beslutninger vises forslaget", async () => {

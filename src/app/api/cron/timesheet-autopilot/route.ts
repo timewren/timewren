@@ -65,18 +65,23 @@ export const GET = withCronLogging("timesheet-autopilot", async () => {
       // Samme vej som en manuel post: abonnement, låse, klippekort og
       // satser tjekkes af time.create, som var det brugeren selv. Posten
       // skrives i kørslens transaktion (conn).
-      autoApplyDay(db, { userId, orgId, date, now }, (entry, conn) =>
-        timeRouter
-          .createCaller({
-            session: {
-              user: { id: userId },
-              activeOrganizationId: orgId,
-            } as Session & { activeOrganizationId: string },
-            db: conn,
-            headers: null,
-            orgOverride: orgId,
-          })
-          .create(entry),
+      autoApplyDay(
+        db,
+        { userId, orgId, date, now },
+        (entry, conn, afterCommit) =>
+          timeRouter
+            .createCaller({
+              session: {
+                user: { id: userId },
+                activeOrganizationId: orgId,
+              } as Session & { activeOrganizationId: string },
+              db: conn,
+              headers: null,
+              orgOverride: orgId,
+              afterCommit,
+              entrySource: "autopilot",
+            })
+            .create(entry),
       ),
     {
       onError: ({ userId }, error) =>

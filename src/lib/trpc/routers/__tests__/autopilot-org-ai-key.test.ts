@@ -149,3 +149,33 @@ describe("autopilot.updateOrgAISettings: gemt nøgle og nyt mål", () => {
     expect(saved[0].set).not.toHaveProperty("apiKey");
   });
 });
+
+describe("autopilot.getOrgAISettings: baseUrl", () => {
+  beforeEach(() => {
+    getOrgAISettings.mockReset();
+    getOrgAISettings.mockResolvedValue({
+      ...OWNER_SETTINGS,
+      baseUrl: "https://ai.internal.example/v1",
+    });
+  });
+
+  it.each([
+    ["admin", "https://ai.internal.example/v1"],
+    ["member", null],
+  ])("vises for %s som %s", async (role, expected) => {
+    const { db } = makeTimeDb([]);
+    db.query.members.findFirst = async () => ({
+      id: "bl-member",
+      organizationId: "bl-org",
+      userId: BL_USER_ID,
+      role,
+    });
+    const caller = testRouter.createCaller({
+      session: { user: { id: BL_USER_ID, email: "bl@test.local" } },
+      db,
+      headers: null,
+    } as never);
+    const settings = await caller.autopilot.getOrgAISettings();
+    expect(settings.baseUrl).toBe(expected);
+  });
+});

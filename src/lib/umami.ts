@@ -145,6 +145,15 @@ export async function getAggregateStats(ids: string[], range: string) {
   };
 }
 
+/** Unique visitors in an exact period, summed over the sites. */
+export async function getVisitorsBetween(ids: string[], from: Date, to: Date) {
+  const rows = await query(ids, "stats", stats, {
+    startAt: String(from.getTime()),
+    endAt: String(to.getTime() - 1),
+  });
+  return rows.reduce((sum, r) => sum + r.visitors, 0);
+}
+
 const points = z.array(z.object({ x: z.string().nullable(), y: count }));
 function combine(rows: z.infer<typeof points>[]) {
   const sums = new Map<string, number>();

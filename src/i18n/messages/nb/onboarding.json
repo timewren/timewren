@@ -1,67 +1,4 @@
 {
-  "ai": {
-    "option": {
-      "suggest": {
-        "label": "Foreslå (anbefalt)",
-        "description": "KI foreslår kategorisering og prioritet, men du godkjenner alt."
-      },
-      "auto_lowrisk": {
-        "label": "Automatisk (lav risiko)",
-        "description": "KI håndterer enkle oppgaver automatisk. Kompliserte må godkjennes."
-      },
-      "manual": {
-        "label": "Manuell",
-        "description": "Slå av KI. Alle oppgaver opprettes og kategoriseres manuelt."
-      }
-    },
-    "emailEnabledToast": "E-post til oppgave er slått på",
-    "emailEnableFailed": "Kunne ikke slå på e-post til oppgave",
-    "emailCopied": "E-postadressen er kopiert",
-    "saveFailed": "Kunne ikke lagre innstillingene",
-    "title": "KI-funksjoner",
-    "subtitle": "Valgfrie funksjoner som kan spare deg for skriving",
-    "emailToTask": "E-post til oppgave",
-    "emailToTaskDesc": "Send e-poster til din personlige adresse for å opprette oppgaver",
-    "emailIsEnabled": "E-post til oppgave er slått på",
-    "personalEmail": "Din personlige oppgave-e-post",
-    "copyEmail": "Kopier e-postadressen",
-    "emailHint": "Send eller videresend e-poster hit for å opprette oppgaver automatisk",
-    "activateHint": "Slå på for å få en personlig e-postadresse til å opprette oppgaver",
-    "activate": "Slå på e-post til oppgave",
-    "autonomy": "Autonominivå for KI",
-    "autonomyDesc": "Velg hvor mye KI-en skal håndtere automatisk",
-    "recommended": "Anbefalt",
-    "calendar": "Google Kalender",
-    "calendarDesc": "Synkroniser med kalenderen din for toveisintegrasjon",
-    "calendarLater": "Du kan koble til Google Kalender senere under <b>Innstillinger → Integrasjoner</b>. Da ser du møter i {brand} og kan blokkere tid til oppgaver.",
-    "back": "Tilbake",
-    "continue": "Fortsett"
-  },
-  "payment": {
-    "checkoutFailed": "Kunne ikke opprette betalingsøkten",
-    "title": "Legg til betalingsmåte",
-    "subtitle": "Du blir ikke belastet nå. Betalingen starter først etter prøveperioden",
-    "founding": "{label}: {percent} % rabatt for alltid",
-    "plan": "Plan:",
-    "planLine": "{plan}, {cycle}",
-    "cycleYearly": "årlig",
-    "cycleMonthly": "månedlig",
-    "seats": "{count} brukerplasser",
-    "price": "Pris:",
-    "priceExVat": "{price}{unit} ekskl. moms",
-    "unitYear": "/år",
-    "unitMonth": "/måned",
-    "trial": "Prøveperiode:",
-    "freeUntil": "Gratis til {date}",
-    "trialExpires": "prøveperioden utløper",
-    "paymentStarts": "Betalingen starter:",
-    "discountNote": "<strong>Merk:</strong> Betalingssiden viser standardprisen. Rabatten på {percent} % trekkes automatisk fra abonnementet ditt etter betaling.",
-    "security": "Betalingen håndteres av betalingsleverandøren. {brand} lagrer aldri kortopplysningene dine.",
-    "redirecting": "Sender deg til betaling …",
-    "addMethod": "Legg til betalingsmåte",
-    "later": "Legg til senere og fortsett",
-    "back": "Tilbake"
-  },
   "company": {
     "cvrTooShort": "Skriv minst 2 tegn for å søke",
     "lookupFailed": "Oppslaget i firmaregisteret mislyktes",
@@ -117,13 +54,6 @@
     "clients": "Kunder:",
     "projects": "Prosjekter:",
     "imported": "{count} importert",
-    "aiLevel": "KI-nivå:",
-    "aiSuggest": "Foreslå",
-    "aiAuto": "Automatisk (lav risiko)",
-    "aiManual": "Manuell",
-    "emailToTask": "E-post til oppgave:",
-    "enabled": "Slått på",
-    "notEnabled": "Ikke slått på",
     "getStarted": "Kom i gang",
     "firstHour": "Registrer din første time",
     "startTracking": "Start tidsregistrering",

@@ -161,24 +161,6 @@ const CASES: Case[] = [
     },
   ],
   [
-    "onboarding/AISetupStep",
-    async () => {
-      const { AISetupStep } = await import(
-        "@/components/onboarding/AISetupStep"
-      );
-      return <AISetupStep onNext={noop} onBack={noop} />;
-    },
-  ],
-  [
-    "onboarding/PaymentStep",
-    async () => {
-      const { PaymentStep } = await import(
-        "@/components/onboarding/PaymentStep"
-      );
-      return <PaymentStep onNext={noop} onSkip={noop} onBack={noop} />;
-    },
-  ],
-  [
     "onboarding/CompleteStep",
     async () => {
       const { CompleteStep } = await import(

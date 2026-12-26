@@ -1,67 +1,4 @@
 {
-  "ai": {
-    "option": {
-      "suggest": {
-        "label": "Suggerisci (consigliato)",
-        "description": "L'IA suggerisce categoria e priorità, ma approvi tutto tu."
-      },
-      "auto_lowrisk": {
-        "label": "Automatico (basso rischio)",
-        "description": "L'IA gestisce da sola le attività semplici. Quelle complesse richiedono approvazione."
-      },
-      "manual": {
-        "label": "Manuale",
-        "description": "Disattiva l'IA. Tutte le attività vengono create e categorizzate a mano."
-      }
-    },
-    "emailEnabledToast": "E-mail in attività attivata",
-    "emailEnableFailed": "Impossibile attivare l'e-mail in attività",
-    "emailCopied": "Indirizzo e-mail copiato",
-    "saveFailed": "Impossibile salvare le impostazioni",
-    "title": "Funzioni IA",
-    "subtitle": "Funzioni facoltative che ti fanno scrivere meno",
-    "emailToTask": "E-mail in attività",
-    "emailToTaskDesc": "Invia e-mail al tuo indirizzo personale per creare attività",
-    "emailIsEnabled": "L'e-mail in attività è attiva",
-    "personalEmail": "Il tuo indirizzo e-mail personale per le attività",
-    "copyEmail": "Copia indirizzo e-mail",
-    "emailHint": "Invia o inoltra qui le e-mail per creare attività in automatico",
-    "activateHint": "Attiva per ottenere un indirizzo e-mail personale con cui creare attività",
-    "activate": "Attiva e-mail in attività",
-    "autonomy": "Livello di autonomia dell'IA",
-    "autonomyDesc": "Scegli quanto l'IA deve gestire in automatico",
-    "recommended": "Consigliato",
-    "calendar": "Google Calendar",
-    "calendarDesc": "Sincronizza con il tuo calendario per un'integrazione bidirezionale",
-    "calendarLater": "Potrai collegare Google Calendar più tardi in <b>Impostazioni → Integrazioni</b>. Così vedrai le riunioni in {brand} e potrai bloccare tempo per le attività.",
-    "back": "Indietro",
-    "continue": "Continua"
-  },
-  "payment": {
-    "checkoutFailed": "Impossibile creare la sessione di pagamento",
-    "title": "Aggiungi un metodo di pagamento",
-    "subtitle": "Non ti verrà addebitato nulla adesso. Il pagamento parte solo dopo la prova",
-    "founding": "{label}: sconto del {percent}% per sempre",
-    "plan": "Piano:",
-    "planLine": "{plan}, {cycle}",
-    "cycleYearly": "annuale",
-    "cycleMonthly": "mensile",
-    "seats": "{count} utenti",
-    "price": "Prezzo:",
-    "priceExVat": "{price}{unit} IVA esclusa",
-    "unitYear": "/anno",
-    "unitMonth": "/mese",
-    "trial": "Prova:",
-    "freeUntil": "Gratis fino al {date}",
-    "trialExpires": "la prova scade",
-    "paymentStarts": "Il pagamento parte:",
-    "discountNote": "<strong>Nota:</strong> la pagina di pagamento mostra il prezzo standard. Il tuo sconto del {percent}% viene applicato automaticamente all'abbonamento dopo il pagamento.",
-    "security": "Il pagamento è gestito dal fornitore di pagamenti. {brand} non memorizza mai i dati della tua carta.",
-    "redirecting": "Ti stiamo portando al pagamento…",
-    "addMethod": "Aggiungi un metodo di pagamento",
-    "later": "Aggiungi più tardi e continua",
-    "back": "Indietro"
-  },
   "company": {
     "cvrTooShort": "Inserisci almeno 2 caratteri per cercare",
     "lookupFailed": "Ricerca nel registro delle imprese non riuscita",
@@ -117,13 +54,6 @@
     "clients": "Clienti:",
     "projects": "Progetti:",
     "imported": "{count} importati",
-    "aiLevel": "Livello IA:",
-    "aiSuggest": "Suggerisci",
-    "aiAuto": "Automatico (basso rischio)",
-    "aiManual": "Manuale",
-    "emailToTask": "E-mail in attività:",
-    "enabled": "Attiva",
-    "notEnabled": "Non attiva",
     "getStarted": "Inizia",
     "firstHour": "Registra la tua prima ora",
     "startTracking": "Inizia a tracciare il tempo",

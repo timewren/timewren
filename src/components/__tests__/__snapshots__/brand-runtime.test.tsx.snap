@@ -42,11 +42,6 @@ exports[`home/HomeWelcome > timetrack: uændret tekst 1`] = `
 [aria-label=Skjul velkomsten]"
 `;
 
-exports[`onboarding/AISetupStep > timetrack: uændret tekst 1`] = `
-"AI-funktionerValgfrie funktioner, der kan spare dig for indtastningEmail-to-TaskSend emails til din personlige adresse for at oprette opgaverAktiver for at få en personlig email-adresse til opgaveoprettelseAktiver email-to-taskAI-autonominiveauVælg hvor meget AI skal håndtere automatiskForeslå (Anbefalet)AnbefaletAI foreslår kategorisering og prioritering, men du godkender alt.Auto (lavrisiko)AI håndterer automatisk simple opgaver. Komplekse kræver godkendelse.ManualDeaktiver AI. Alle opgaver oprettes og kategoriseres manuelt.Google CalendarSynkroniser med din kalender for tovejs integrationDu kan forbinde Google Calendar senere under Indstillinger → Integrationer. Dette gør det muligt at se møder i TimeTrack og blokere tid for opgaver.TilbageFortsæt
-"
-`;
-
 exports[`onboarding/CompleteStep > timetrack: uændret tekst 1`] = `
 "Velkommen til TimeTrackDin konto er nu sat op og klar til brugDin kontoPlan:Månedlig, 79 kr./md. ekskl. momsStatus:Gratis prøveperiodeTilføj betalingsmetodeDin prøveperiode slutter, og kontoen fortsætter bagefter på Gratis, medmindre du vælger en planTilføj nuKom i gangRegistrér din første timeStart tidsregistreringOpret klippekortPrepaid hours packagesSe rapporterAnalytics & insightsRessourcerHjælp & DokumentationSkriv til support: support@timetrack.dkGå til dashboard
 [href=/dashboard/time]
@@ -65,11 +60,6 @@ exports[`onboarding/DataImportStep > timetrack: uændret tekst 1`] = `
 [href=/dashboard/integrations/import-trello?onboarding=true]
 [href=/dashboard/integrations/import-todoist?onboarding=true]
 [href=/effihub-alternativ]"
-`;
-
-exports[`onboarding/PaymentStep > timetrack: uændret tekst 1`] = `
-"Tilføj betalingsmetodeDu bliver ikke opkrævet nu. Betalingen starter først efter din prøveperiodePlan:Selvstændig, månedligPris:79 kr./md. ekskl. momsPrøveperiode:Gratis til prøveperioden udløberBetalingen håndteres af betalingsudbyderen. TimeTrack gemmer aldrig dine kortoplysninger.Tilføj betalingsmetodeTilføj senere og fortsætTilbage
-"
 `;
 
 exports[`onboarding/SubscriptionStep > timetrack: uændret tekst 1`] = `

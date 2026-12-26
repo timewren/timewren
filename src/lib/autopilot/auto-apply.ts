@@ -18,6 +18,7 @@ import {
 } from "@/lib/db/schema";
 import { addDaysToDateStr, copenhagenToday } from "@/lib/time/copenhagen";
 import { createRunSlots } from "@/lib/utils/run-slots";
+import { storedSourceKey } from "./decision-key";
 import { clientEntryIdFor } from "./entry-id";
 import { autoApplicable, type DaySuggestion } from "./score";
 import { suggestDay } from "./suggest-day";
@@ -52,7 +53,7 @@ export async function recordSuggestionDecision(
     .values({
       userId: input.userId,
       organizationId: input.orgId,
-      sourceKey: input.sourceKey,
+      sourceKey: storedSourceKey(input.orgId, input.sourceKey),
       decision: input.decision,
       timeEntryId: input.timeEntryId ?? null,
       confidence: input.confidence ?? null,
@@ -97,19 +98,26 @@ export interface AutoApplyEntryInput {
   projectId?: string;
   clientId?: string;
   clientEntryId: string;
-  /** Autoførte poster kan skelnes fra manuelle i rapporter og audit */
-  source: "autopilot";
 }
+
+/**
+ * Noget, der først må ske, når posten er committet (webhooks, mails). `db`
+ * er den fælles forbindelse: kørslens transaktion er lukket til den tid.
+ */
+export type AfterCommitEffect = (db: typeof dbType) => void | Promise<void>;
 
 /**
  * Opretter én post. `db` er kørslens transaktion (en savepoint pr. post):
  * posten skal skrives på den, ikke på den fælles pool (se autoApplyDay).
  * time.create åbner selv en transaktion på `db`, som så bliver en savepoint
- * på samme forbindelse.
+ * på samme forbindelse. `afterCommit` udskyder time.create's webhooks og
+ * mails, til kørslen er committet. Kalderen sætter desuden
+ * `entrySource: "autopilot"`, så posterne kan skelnes fra manuelle.
  */
 export type CreateEntry = (
   input: AutoApplyEntryInput,
   db: typeof dbType,
+  afterCommit: (effect: AfterCommitEffect) => void,
 ) => Promise<{ id: string; complianceWarnings?: string[] | null }>;
 
 export interface AutoApplyResult {
@@ -137,7 +145,6 @@ export function entryInputFor(
     projectId: s.projectId ?? undefined,
     clientId: s.clientId ?? undefined,
     clientEntryId,
-    source: "autopilot",
   };
 }
 
@@ -174,16 +181,31 @@ export async function autoApplyDay(
   };
   if (threshold == null) return result;
 
+  // AI-kaldet kan tage mange sekunder og sker derfor før transaktionen og
+  // låsen. Inde i transaktionen bygges listen på ny, og AI-svarene lægges
+  // ovenpå de forslag, der stadig er usikre.
+  const refinements = params.useAI
+    ? (
+        await suggestDay(db, {
+          userId: params.userId,
+          orgId: params.orgId,
+          date: params.date,
+          useAI: true,
+          now: params.now,
+        })
+      ).suggestions.filter((s) => s.reason.code === "ai")
+    : [];
+
   // Én kørsel ad gangen pr. bruger (skuffe, anden fane, aftenkørsel): ellers
   // kan to kørsler læse samme tilstand og føre hver sit overlappende forslag.
   // Hele kørslen (forslag, poster, beslutninger) sker i én transaktion med en
   // transaktionslås. Den holder én forbindelse fra poolen og låner ikke en
   // mere, mens låsen holdes: time.create's egen transaktion bliver en
   // savepoint på samme forbindelse. Låsen slippes ved commit eller rollback,
-  // også hvis processen dør. AI-opslag (ai/client) bruger stadig den fælles
-  // pool kortvarigt; derfor er antallet af samtidige kørsler loftet.
+  // også hvis processen dør.
   // (En reserveret postgres.js-forbindelse duer ikke: den har ingen `begin`,
   // så time.create's transaktion kaster dér.)
+  const effects: AfterCommitEffect[] = [];
   await withRunSlot(() =>
     db.transaction(async (tx) => {
       const key = `timesheet-autopilot:${params.userId}`;
@@ -194,9 +216,25 @@ export async function autoApplyDay(
         result.busy = true;
         return;
       }
-      await applySure(asDb(tx), params, threshold, createEntry, result);
+      await applySure(
+        asDb(tx),
+        { ...params, refinements },
+        threshold,
+        createEntry,
+        result,
+        effects,
+      );
     }),
   );
+
+  // Først nu er posterne committet. Kaster commit, sendes intet.
+  for (const effect of effects) {
+    try {
+      await effect(db);
+    } catch (error) {
+      console.error("[autopilot] after-commit effect failed:", error);
+    }
+  }
   return result;
 }
 
@@ -217,23 +255,28 @@ const withRunSlot = createRunSlots(MAX_CONCURRENT_RUNS);
 
 async function applySure(
   db: typeof dbType,
-  params: Parameters<typeof autoApplyDay>[1],
+  params: Parameters<typeof autoApplyDay>[1] & {
+    refinements: DaySuggestion[];
+  },
   threshold: number,
   createEntry: CreateEntry,
   result: AutoApplyResult,
+  effects: AfterCommitEffect[],
 ): Promise<void> {
   const day = await suggestDay(db, {
     userId: params.userId,
     orgId: params.orgId,
     date: params.date,
-    useAI: params.useAI,
+    refinements: params.refinements,
     now: params.now,
   });
 
   for (const s of autoApplicable(day.suggestions, threshold)) {
     try {
       // Savepoint pr. forslag: fejler en post (låst dag, SQL-fejl), rulles
-      // kun den tilbage, og kørslens transaktion fortsætter
+      // kun den tilbage, og kørslens transaktion fortsætter. Dens effekter
+      // kasseres sammen med den.
+      const pending: AfterCommitEffect[] = [];
       const entry = await db.transaction(async (sp) => {
         const created = await createEntry(
           entryInputFor(
@@ -242,6 +285,7 @@ async function applySure(
             await clientEntryIdFor(params.userId, s.key),
           ),
           asDb(sp),
+          (effect) => pending.push(effect),
         );
         await recordSuggestionDecision(asDb(sp), {
           userId: params.userId,
@@ -253,6 +297,7 @@ async function applySure(
         });
         return created;
       });
+      effects.push(...pending);
       result.applied++;
       result.warnings.push(...(entry.complianceWarnings ?? []));
     } catch {

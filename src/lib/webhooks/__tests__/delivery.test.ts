@@ -39,6 +39,7 @@ vi.mock("@/lib/utils/ssrf-protection", () => ({
 const fetchMock = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/utils/pinned-fetch", () => ({
   createPinnedFetch: () => fetchMock,
+  createSafeLookup: () => undefined,
 }));
 
 import {

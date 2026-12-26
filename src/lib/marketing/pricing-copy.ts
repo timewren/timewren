@@ -22,8 +22,8 @@ import {
  * herfra, så teksten er ens overalt.
  *
  * Tallene kommer fra billing-konstanterne. Fakta bag sætningerne:
- * - Prøven kræver intet betalingskort: betalingstrinnet er fjernet fra
- *   onboarding (components/onboarding/OnboardingModal.tsx, REMOVED_STEPS).
+ * - Prøven kræver intet betalingskort: onboarding har intet
+ *   betalingstrin (REMOVED_STEPS i components/onboarding/OnboardingModal.tsx).
  * - Efter prøven lander kontoen på Gratis, også teams (api/cron/trial-expire).
  *   Har en organisation flere end FREE_MAX_SEATS medlemmer, beholder ejeren
  *   og de næste i rækken adgang, og resten låses (billing/plan-limits.ts,

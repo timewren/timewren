@@ -1,67 +1,4 @@
 {
-  "ai": {
-    "option": {
-      "suggest": {
-        "label": "提案（おすすめ）",
-        "description": "AIが分類と優先度を提案しますが、最終的な承認はあなたが行います。"
-      },
-      "auto_lowrisk": {
-        "label": "自動（低リスク）",
-        "description": "AIが簡単なタスクを自動で処理します。複雑なものは承認が必要です。"
-      },
-      "manual": {
-        "label": "手動",
-        "description": "AIをオフにします。タスクの作成と分類はすべて手動で行います。"
-      }
-    },
-    "emailEnabledToast": "メールからのタスク作成を有効にしました",
-    "emailEnableFailed": "メールからのタスク作成を有効にできませんでした",
-    "emailCopied": "メールアドレスをコピーしました",
-    "saveFailed": "設定を保存できませんでした",
-    "title": "AI機能",
-    "subtitle": "入力の手間を減らせるオプション機能です",
-    "emailToTask": "メールからタスク作成",
-    "emailToTaskDesc": "専用のアドレスにメールを送ると、タスクが作成されます",
-    "emailIsEnabled": "メールからのタスク作成は有効です",
-    "personalEmail": "あなた専用のタスク用メールアドレス",
-    "copyEmail": "メールアドレスをコピー",
-    "emailHint": "ここにメールを送信または転送すると、タスクが自動で作成されます",
-    "activateHint": "有効にすると、タスク作成用の専用メールアドレスが発行されます",
-    "activate": "メールからのタスク作成を有効にする",
-    "autonomy": "AIの自律レベル",
-    "autonomyDesc": "AIが自動で処理する範囲を選んでください",
-    "recommended": "おすすめ",
-    "calendar": "Google カレンダー",
-    "calendarDesc": "カレンダーと双方向に同期します",
-    "calendarLater": "Google カレンダーは後から<b>設定 → 連携</b>で接続できます。{brand}で会議を確認したり、タスクの時間を確保したりできます。",
-    "back": "戻る",
-    "continue": "続ける"
-  },
-  "payment": {
-    "checkoutFailed": "決済セッションを作成できませんでした",
-    "title": "支払い方法を追加",
-    "subtitle": "今は請求されません。お支払いはトライアル終了後に始まります",
-    "founding": "{label}：{percent}%割引がずっと続きます",
-    "plan": "プラン：",
-    "planLine": "{plan}、{cycle}",
-    "cycleYearly": "年払い",
-    "cycleMonthly": "月払い",
-    "seats": "{count}席",
-    "price": "料金：",
-    "priceExVat": "{price}{unit}（VAT別）",
-    "unitYear": "/年",
-    "unitMonth": "/月",
-    "trial": "トライアル：",
-    "freeUntil": "{date}まで無料",
-    "trialExpires": "トライアル終了時",
-    "paymentStarts": "お支払い開始：",
-    "discountNote": "<strong>ご注意：</strong>決済ページには通常価格が表示されます。{percent}%の割引は、お支払い後にサブスクリプションへ自動的に適用されます。",
-    "security": "お支払いは決済サービスが処理します。{brand}がカード情報を保存することはありません。",
-    "redirecting": "お支払いページに移動しています…",
-    "addMethod": "支払い方法を追加",
-    "later": "後で追加して続ける",
-    "back": "戻る"
-  },
   "company": {
     "cvrTooShort": "検索するには2文字以上入力してください",
     "lookupFailed": "企業登録簿の検索に失敗しました",
@@ -117,13 +54,6 @@
     "clients": "クライアント：",
     "projects": "プロジェクト：",
     "imported": "{count}件をインポート",
-    "aiLevel": "AIレベル：",
-    "aiSuggest": "提案",
-    "aiAuto": "自動（低リスク）",
-    "aiManual": "手動",
-    "emailToTask": "メールからタスク作成：",
-    "enabled": "有効",
-    "notEnabled": "無効",
     "getStarted": "はじめましょう",
     "firstHour": "最初の1時間を記録",
     "startTracking": "時間記録を開始",

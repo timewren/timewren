@@ -9,6 +9,7 @@ import {
   isEncrypted,
   maskApiKey,
 } from "@/lib/utils/encryption";
+import { ssrfMessage } from "@/lib/utils/ssrf-message";
 import { validateHostnameForSSRF } from "@/lib/utils/ssrf-protection";
 import { enqueueEmailSyncJob } from "@/lib/workers/email-sync-worker";
 import { adminProcedure, protectedProcedure, router } from "../trpc";
@@ -79,7 +80,7 @@ export const emailIntegrationRouter = router({
       // Validate IMAP host to prevent SSRF
       const ssrfError = await validateHostnameForSSRF(input.imapHost);
       if (ssrfError) {
-        throw new Error(ssrfError);
+        throw new Error(await ssrfMessage(ssrfError));
       }
 
       const userId = ctx.session.user.id;
@@ -151,7 +152,7 @@ export const emailIntegrationRouter = router({
       // Validate IMAP host to prevent SSRF
       const ssrfError = await validateHostnameForSSRF(input.imapHost);
       if (ssrfError) {
-        throw new Error(ssrfError);
+        throw new Error(await ssrfMessage(ssrfError));
       }
 
       let password = input.imapPassword;

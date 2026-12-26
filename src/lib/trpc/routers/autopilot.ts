@@ -7,7 +7,7 @@
  *   satser og låse følger præcis samme vej som en manuel post.
  * - org-AI: udbyder, model, egen nøgle og samtykke (kun org-admin).
  */
-import { and, eq } from "drizzle-orm";
+import { and, eq, isNull, or } from "drizzle-orm";
 import { z } from "zod";
 import { tr } from "@/i18n/server-text";
 import {
@@ -30,6 +30,7 @@ import {
   isAutoApplyDate,
   recordSuggestionDecision,
 } from "@/lib/autopilot/auto-apply";
+import { storedSourceKey } from "@/lib/autopilot/decision-key";
 import { suggestDay } from "@/lib/autopilot/suggest-day";
 import {
   organizationAiSettings,
@@ -40,6 +41,7 @@ import {
 import { logOrgAudit } from "@/lib/org-audit";
 import { isDateStr } from "@/lib/time/copenhagen";
 import { encryptSecretOrNull } from "@/lib/utils/encryption";
+import { endpointErrorMessage } from "@/lib/utils/endpoint-message";
 import { rateLimiter, userRateLimitKey } from "@/lib/utils/rate-limiter";
 import { badRequest, notFound } from "../errors";
 import { getOrgRole } from "../middleware/org-role";
@@ -175,7 +177,7 @@ export const autopilotRouter = router({
         ctx.db,
         { userId, orgId, date: input.date, useAI: input.useAI },
         // Posten skrives i kørslens transaktion (#1355)
-        (entry, db) =>
+        (entry, db, afterCommit) =>
           timeRouter
             .createCaller({
               session: ctx.session,
@@ -183,6 +185,8 @@ export const autopilotRouter = router({
               headers: ctx.headers,
               orgOverride: orgId,
               memo: ctx.memo,
+              afterCommit,
+              entrySource: "autopilot",
             })
             .create(entry),
       );
@@ -192,12 +196,27 @@ export const autopilotRouter = router({
   restoreDismissed: subscribedProcedure
     .input(z.object({ sourceKey: z.string().min(3).max(200) }))
     .mutation(async ({ ctx, input }) => {
+      const orgId = ctx.orgId ?? null;
+      const stored = storedSourceKey(orgId, input.sourceKey);
+      // En rå aktivitetsnøgle fra før #1406 kan høre til en anden
+      // organisation og må ikke slettes herfra
+      const raw = eq(timeSuggestionDecisions.sourceKey, input.sourceKey);
+      const sameOrg =
+        input.sourceKey.startsWith("calendar:") || !orgId
+          ? raw
+          : and(
+              raw,
+              or(
+                eq(timeSuggestionDecisions.organizationId, orgId),
+                isNull(timeSuggestionDecisions.organizationId),
+              ),
+            );
       await ctx.db
         .delete(timeSuggestionDecisions)
         .where(
           and(
             eq(timeSuggestionDecisions.userId, ctx.session.user.id),
-            eq(timeSuggestionDecisions.sourceKey, input.sourceKey),
+            or(sameOrg, eq(timeSuggestionDecisions.sourceKey, stored)),
             eq(timeSuggestionDecisions.decision, "dismissed"),
           ),
         );
@@ -235,13 +254,15 @@ export const autopilotRouter = router({
         ? getOrgRole(ctx.db, ctx.session.user.id, orgId)
         : Promise.resolve(null),
     ]);
+    const canEdit = role === "owner" || role === "admin";
     return {
       orgId,
-      canEdit: role === "owner" || role === "admin",
+      canEdit,
       dataConsent: settings?.dataConsent ?? false,
       provider: settings?.provider ?? null,
       model: settings?.model ?? null,
-      baseUrl: settings?.baseUrl ?? null,
+      // Adressen kan røbe intern opsætning: kun for dem, der kan rette den
+      baseUrl: canEdit ? (settings?.baseUrl ?? null) : null,
       hasApiKey: !!settings?.apiKey,
       providers: AI_PROVIDERS,
       defaultModels: DEFAULT_MODELS,
@@ -377,7 +398,9 @@ export const autopilotRouter = router({
         reply: "",
         model: config.model,
         latencyMs: 0,
-        message: error instanceof Error ? error.message.slice(0, 300) : null,
+        message:
+          (await endpointErrorMessage(error)) ??
+          (error instanceof Error ? error.message.slice(0, 300) : null),
       };
     }
   }),

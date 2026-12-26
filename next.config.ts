@@ -17,6 +17,12 @@ const isWindows = process.platform === "win32";
 // to change it. src/lib/react-compiler-config.ts.
 const compiler = reactCompilerSettings(process.env);
 
+// next.config redirects run before the middleware and apply to every host, so
+// redirects meant for timetrack.dk alone are limited to these hosts.
+const timetrackHost: { type: "host"; value: string }[] = [
+  { type: "host", value: "(?:(?:www|app)\\.)?timetrack\\.dk" },
+];
+
 const contentSecurityPolicy = (scalarApiReference = false) =>
   buildContentSecurityPolicy({
     scalarApiReference,
@@ -181,6 +187,26 @@ const nextConfig: NextConfig = {
       {
         source: "/integrationer/mcp",
         destination: "/integrations/mcp",
+        permanent: true,
+      },
+      // Danske adresser, som folk selv taster (#1311). Siderne bliver på de
+      // engelske stier. Kun på timetrack.dk: TimeWren-hosts er uændrede.
+      {
+        source: "/priser",
+        has: timetrackHost,
+        destination: "/pricing",
+        permanent: true,
+      },
+      {
+        source: "/funktioner",
+        has: timetrackHost,
+        destination: "/features",
+        permanent: true,
+      },
+      {
+        source: "/blog/desktop-app-coming-soon",
+        has: timetrackHost,
+        destination: "/blog/desktop-app",
         permanent: true,
       },
     ];

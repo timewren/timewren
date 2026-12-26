@@ -28,7 +28,7 @@ import {
   seedAccount,
   webCaller,
 } from "../../trpc/routers/ext/__tests__/fixture";
-import { autoApplyDay } from "../auto-apply";
+import { autoApplyDay, type CreateEntry } from "../auto-apply";
 
 const enabled = process.env.TT_DB_TESTS === "1";
 
@@ -67,11 +67,8 @@ async function seedDay() {
   return { acc, projectId: project.id, eventId: event.id };
 }
 
-function cronCreate(userId: string, orgId: string) {
-  return (
-    entry: Parameters<Parameters<typeof autoApplyDay>[2]>[0],
-    conn: typeof db,
-  ) =>
+function cronCreate(userId: string, orgId: string): CreateEntry {
+  return (entry, conn, afterCommit) =>
     timeRouter
       .createCaller({
         session: {
@@ -81,6 +78,8 @@ function cronCreate(userId: string, orgId: string) {
         db: conn,
         headers: null,
         orgOverride: orgId,
+        afterCommit,
+        entrySource: "autopilot",
       })
       .create(entry);
 }
@@ -137,6 +136,47 @@ describe.skipIf(!enabled)("autoApplyDay mod Postgres", () => {
       cronCreate(acc.userId, acc.orgId),
     );
     expect(again).toMatchObject({ applied: 0, failed: 0 });
+  });
+
+  it("en klient kan ikke selv sætte source", async () => {
+    const { acc, projectId } = await seedDay();
+    const entry = await webCaller(acc).time.create({
+      projectId,
+      description: "Møde",
+      hours: 1,
+      date: DATE,
+      source: "autopilot",
+    } as never);
+    const row = await db.query.timeEntries.findFirst({
+      where: eq(timeEntries.id, entry.id),
+      columns: { source: true },
+    });
+    expect(row?.source).toBe("manual");
+  });
+
+  it("effekter fra time.create køres først, når posten er committet", async () => {
+    const { acc } = await seedDay();
+    const create = cronCreate(acc.userId, acc.orgId);
+    const seen: number[] = [];
+    const result = await autoApplyDay(
+      db,
+      { userId: acc.userId, orgId: acc.orgId, date: DATE, now: NOW },
+      (entry, conn, afterCommit) =>
+        create(entry, conn, (effect) => {
+          afterCommit(async (pool) => {
+            // Læst på den fælles pool: kun committede rækker kan ses
+            const rows = await pool.query.timeEntries.findMany({
+              where: eq(timeEntries.userId, acc.userId),
+              columns: { id: true },
+            });
+            seen.push(rows.length);
+            await effect(pool);
+          });
+        }),
+    );
+    expect(result).toMatchObject({ applied: 1, failed: 0 });
+    // Første post nogensinde: milepælsmail og webhook
+    expect(seen).toEqual([1, 1]);
   });
 
   it("skuffens autopilot.autoApply fører også via time.create", async () => {

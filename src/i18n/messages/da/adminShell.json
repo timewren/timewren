@@ -189,5 +189,26 @@
     "secondActiveDay": "Registreret tid på mindst to lokale datoer",
     "activeWeek2": "Registreret tid på dag 7 til 14 efter oprettelsen",
     "activatedHint": "\"Aktiveret\" = brugere, der registrerede tid inden for 7 dage efter oprettelsen, talt over alle tilmeldinger nogensinde. Dashboardets aktiveringsrate er målt på en lukket kohorte (oprettet for 37 til 7 dage siden). Personalekonti (admin og supporter) tæller ikke med."
+  },
+  "acquisitionFunnel": {
+    "title": "Fra besøg til betaling",
+    "months": "{count, plural, one {Seneste måned} other {Seneste # måneder}}",
+    "monthsLabel": "Periode",
+    "cohort": "Oprettelsesmåned",
+    "source": "Kilde",
+    "all": "I alt",
+    "visitors": "Besøgende",
+    "signups": "Tilmeldte",
+    "activated": "Aktiverede",
+    "paying": "Betalende",
+    "maturing": "prøveperioder kan stadig køre",
+    "unknown": "Ukendt kilde",
+    "other": "Øvrige kilder",
+    "outside": "{count, plural, one {# betalende er ikke blevet aktiveret og står uden for tragten.} other {# betalende er ikke blevet aktiveret og står uden for tragten.}}",
+    "cohortHint": "Kun tilmeldinger før {date} er med, så alle har haft {days} dage til at blive aktiveret. Betalende er aktiverede brugere med et aktivt abonnement nu. Procenten er andelen af forrige trin. Demo-, test- og personalekonti tæller ikke blandt tilmeldte. Inviterede teammedlemmer tæller som tilmeldte uden eget abonnement, så de sænker andelen af betalende.",
+    "visitorsHint": "Besøgende er anonyme tal fra Umami for marketingsitet, inkl. eksisterende kunder. De kan ikke kobles til en bruger og findes derfor ikke pr. kilde. En streg betyder, at tallet ikke kan hentes.",
+    "sourceHint": "Kilden gemmes kun efter marketingsamtykke. Uden samtykke står tilmeldingen som ukendt kilde.",
+    "empty": "Ingen tilmeldinger i perioden endnu.",
+    "error": "Tragten kunne ikke hentes."
   }
 }

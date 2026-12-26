@@ -1,67 +1,4 @@
 {
-  "ai": {
-    "option": {
-      "suggest": {
-        "label": "Voorstellen (aanbevolen)",
-        "description": "AI stelt categorie en prioriteit voor, maar jij keurt alles goed."
-      },
-      "auto_lowrisk": {
-        "label": "Automatisch (laag risico)",
-        "description": "AI handelt eenvoudige taken automatisch af. Complexe taken vereisen goedkeuring."
-      },
-      "manual": {
-        "label": "Handmatig",
-        "description": "Zet AI uit. Alle taken worden handmatig aangemaakt en gecategoriseerd."
-      }
-    },
-    "emailEnabledToast": "E-mail naar taak ingeschakeld",
-    "emailEnableFailed": "E-mail naar taak kon niet worden ingeschakeld",
-    "emailCopied": "E-mailadres gekopieerd",
-    "saveFailed": "De instellingen konden niet worden opgeslagen",
-    "title": "AI-functies",
-    "subtitle": "Optionele functies die je typewerk besparen",
-    "emailToTask": "E-mail naar taak",
-    "emailToTaskDesc": "Stuur e-mails naar je persoonlijke adres om taken aan te maken",
-    "emailIsEnabled": "E-mail naar taak is ingeschakeld",
-    "personalEmail": "Je persoonlijke taak-e-mailadres",
-    "copyEmail": "E-mailadres kopiëren",
-    "emailHint": "Stuur of forward e-mails hierheen om automatisch taken aan te maken",
-    "activateHint": "Schakel in voor een persoonlijk e-mailadres om taken aan te maken",
-    "activate": "E-mail naar taak inschakelen",
-    "autonomy": "AI-autonomieniveau",
-    "autonomyDesc": "Kies hoeveel de AI automatisch mag afhandelen",
-    "recommended": "Aanbevolen",
-    "calendar": "Google Agenda",
-    "calendarDesc": "Synchroniseer met je agenda voor een tweerichtingsintegratie",
-    "calendarLater": "Je kunt Google Agenda later koppelen onder <b>Instellingen → Integraties</b>. Zo zie je vergaderingen in {brand} en reserveer je tijd voor taken.",
-    "back": "Terug",
-    "continue": "Doorgaan"
-  },
-  "payment": {
-    "checkoutFailed": "De betaalsessie kon niet worden aangemaakt",
-    "title": "Betaalmethode toevoegen",
-    "subtitle": "Je betaalt nu niets. De betaling start pas na je proefperiode",
-    "founding": "{label}: {percent}% korting voor altijd",
-    "plan": "Abonnement:",
-    "planLine": "{plan}, {cycle}",
-    "cycleYearly": "jaarlijks",
-    "cycleMonthly": "maandelijks",
-    "seats": "{count} gebruikers",
-    "price": "Prijs:",
-    "priceExVat": "{price}{unit} excl. btw",
-    "unitYear": "/jaar",
-    "unitMonth": "/maand",
-    "trial": "Proefperiode:",
-    "freeUntil": "Gratis tot {date}",
-    "trialExpires": "de proefperiode verloopt",
-    "paymentStarts": "Betaling start:",
-    "discountNote": "<strong>Let op:</strong> De betaalpagina toont de standaardprijs. Je korting van {percent}% wordt na betaling automatisch op je abonnement toegepast.",
-    "security": "De betaling wordt afgehandeld door de betaalprovider. {brand} slaat nooit je kaartgegevens op.",
-    "redirecting": "Je wordt doorgestuurd naar de betaling…",
-    "addMethod": "Betaalmethode toevoegen",
-    "later": "Later toevoegen en doorgaan",
-    "back": "Terug"
-  },
   "company": {
     "cvrTooShort": "Vul minstens 2 tekens in om te zoeken",
     "lookupFailed": "Opzoeken in het bedrijfsregister mislukt",
@@ -117,13 +54,6 @@
     "clients": "Klanten:",
     "projects": "Projecten:",
     "imported": "{count} geïmporteerd",
-    "aiLevel": "AI-niveau:",
-    "aiSuggest": "Voorstellen",
-    "aiAuto": "Automatisch (laag risico)",
-    "aiManual": "Handmatig",
-    "emailToTask": "E-mail naar taak:",
-    "enabled": "Ingeschakeld",
-    "notEnabled": "Niet ingeschakeld",
     "getStarted": "Aan de slag",
     "firstHour": "Registreer je eerste uur",
     "startTracking": "Urenregistratie starten",

@@ -22,14 +22,26 @@ function isTypingInInput(): boolean {
 
 /**
  * Er en dialog åben (modal, ark, sidepanel)? Appens dialoger tegner
- * role="dialog"/"alertdialog" eller aria-modal og afmonteres, når de lukker.
+ * role="dialog"/"alertdialog" eller aria-modal. Også ikke-modale paneler
+ * (opgavens sidepanel, saldo-popoveren) tæller med vilje: de lukkes med
+ * Escape, og det tryk må ikke samtidig kassere timeren.
+ * En dialog, der bliver i DOM'en skjult med CSS, tæller ikke (checkVisibility).
  */
 export function isDialogOpen(): boolean {
   const dialogs = document.querySelectorAll(
     '[aria-modal="true"], [role="dialog"], [role="alertdialog"]',
   );
   for (const el of dialogs) {
-    if (!el.closest('[hidden], [aria-hidden="true"], [inert]')) return true;
+    if (el.closest('[hidden], [aria-hidden="true"], [inert]')) continue;
+    // Ældre browsere uden checkVisibility regner dialogen for synlig
+    if (
+      el.checkVisibility?.({
+        visibilityProperty: true,
+        checkVisibilityCSS: true,
+      }) === false
+    )
+      continue;
+    return true;
   }
   return false;
 }
@@ -45,8 +57,7 @@ function noteDialogEscape(event: KeyboardEvent) {
 }
 
 export function useTimerShortcuts() {
-  const { isRunning, baseTime, elapsedTime, pauseTimer, resetTimer } =
-    useTimerStore();
+  const { isRunning, baseTime, elapsedTime, pauseTimer } = useTimerStore();
 
   // Timer is paused if not running but has accumulated time
   const isPaused = !isRunning && (baseTime > 0 || elapsedTime > 0);
@@ -129,15 +140,18 @@ export function useTimerShortcuts() {
           )
             break;
           // ESC - Stop timer without saving (if running with no time)
-          if (isRunning && elapsedTime < 60) {
+          // Det gemte tal kan være fra før en genindlæsning, så tiden regnes ud nu.
+          useTimerStore.getState().tick();
+          if (isRunning && useTimerStore.getState().elapsedTime < 60) {
             event.preventDefault();
-            resetTimer();
+            // TimeTrackingBar kasserer sessionen, også på serveren
+            window.dispatchEvent(new Event("timer-cancel-shortcut"));
             toast.info(sharedT("sharedLabels", "hooks.timerKeys.cancelled"));
           }
           break;
       }
     },
-    [isRunning, isPaused, pauseTimer, elapsedTime, formatTime, resetTimer],
+    [isRunning, isPaused, pauseTimer, elapsedTime, formatTime],
   );
 
   useEffect(() => {

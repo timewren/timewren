@@ -43,7 +43,7 @@ export function createSafeLookup(
       const blocked = list.find((a) => isBlocked(a.address, a.family));
       if (blocked || list.length === 0) {
         const error: NodeJS.ErrnoException = new Error(
-          `${label} blocked: ${hostname} resolver til en intern adresse`,
+          `${label} blocked: ${hostname} resolves to an internal address`,
         );
         error.code = "ESSRFBLOCKED";
         return callback(error, []);
@@ -54,6 +54,27 @@ export function createSafeLookup(
   }) as LookupFunction;
 }
 
+/**
+ * Fejlkoder på forbindelsesfejlene. Teksten er til loggen; brugeren får den
+ * oversat ud fra koden (endpoint-message.ts).
+ */
+export type EndpointErrorCode =
+  | "ESSRFBLOCKED"
+  | "EENDPOINTREDIRECT"
+  | "EENDPOINTRESPONSE"
+  | "EENDPOINTTOOLARGE";
+
+function coded<E extends Error>(error: E, code: EndpointErrorCode): E {
+  return Object.assign(error, { code });
+}
+
+function tooLarge(label: string): RangeError {
+  return coded(
+    new RangeError(`${label}: response too large`),
+    "EENDPOINTTOOLARGE",
+  );
+}
+
 const NULL_BODY_STATUS = new Set([101, 204, 205, 304]);
 
 /**
@@ -62,21 +83,28 @@ const NULL_BODY_STATUS = new Set([101, 204, 205, 304]);
  */
 export const MAX_RESPONSE_BYTES = 10 * 1024 * 1024;
 
-/** fetch-kompatibel funktion, der kun forbinder til offentlige adresser */
+/**
+ * fetch-kompatibel funktion, der kun forbinder til offentlige adresser.
+ * `label` styrer fejlteksten: andre end AI bruger den også.
+ */
 export function createPinnedFetch(
   lookup: LookupFunction = createSafeLookup(),
   maxResponseBytes: number = MAX_RESPONSE_BYTES,
+  label = "AI endpoint",
 ): typeof fetch {
   return async (input, init) => {
     const request = new Request(input, init);
     const url = new URL(request.url);
     if (url.protocol !== "http:" && url.protocol !== "https:") {
-      throw new Error("AI endpoint blocked: Ugyldig URL");
+      throw coded(new Error(`${label} blocked: invalid URL`), "ESSRFBLOCKED");
     }
     // IP-literaler slås ikke op; tjek dem direkte
     const literal = url.hostname.replace(/^\[|\]$/g, "");
     if (isIP(literal) && isBlockedAddress(literal)) {
-      throw new Error("AI endpoint blocked: URL peger på en intern adresse");
+      throw coded(
+        new Error(`${label} blocked: URL points to an internal address`),
+        "ESSRFBLOCKED",
+      );
     }
 
     const body =
@@ -109,15 +137,19 @@ export function createPinnedFetch(
           // (fx status 600+ eller en ugyldig header, som Response/Headers
           // afviser) ville ellers være ufanget i serverprocessen
           try {
-            resolve(toResponse(res, request, maxResponseBytes));
+            resolve(toResponse(res, request, maxResponseBytes, label));
           } catch (error) {
             res.destroy();
             reject(
-              error instanceof TypeError
+              // Egne fejl (fx for stort svar) beholder deres kode
+              error instanceof TypeError || (error as { code?: string }).code
                 ? error
-                : new TypeError("AI endpoint: ugyldigt HTTP-svar", {
-                    cause: error,
-                  }),
+                : coded(
+                    new TypeError(`${label}: invalid HTTP response`, {
+                      cause: error,
+                    }),
+                    "EENDPOINTRESPONSE",
+                  ),
             );
           }
         },
@@ -133,18 +165,25 @@ function toResponse(
   res: http.IncomingMessage,
   { method, redirect }: Pick<Request, "method" | "redirect">,
   maxBytes: number,
+  label: string,
 ): Response {
   const status = res.statusCode ?? 0;
   if (status >= 300 && status < 400 && redirect !== "manual") {
     res.resume();
-    throw new TypeError("AI endpoint blocked: omdirigering afvist");
+    throw coded(
+      new TypeError(`${label} blocked: redirect refused`),
+      "EENDPOINTREDIRECT",
+    );
   }
   if (status < 200 || status > 599) {
-    throw new RangeError(`AI endpoint: ugyldig HTTP-status ${status}`);
+    throw coded(
+      new RangeError(`${label}: invalid HTTP status ${status}`),
+      "EENDPOINTRESPONSE",
+    );
   }
   const declared = Number(res.headers["content-length"]);
   if (Number.isFinite(declared) && declared > maxBytes) {
-    throw new RangeError("AI endpoint: svaret er for stort");
+    throw tooLarge(label);
   }
   const responseHeaders = new Headers();
   for (const [key, value] of Object.entries(res.headers)) {
@@ -159,7 +198,7 @@ function toResponse(
   const response = new Response(
     hasBody
       ? (Readable.toWeb(
-          limitBytes(res, maxBytes),
+          limitBytes(res, maxBytes, label),
         ) as unknown as ReadableStream<Uint8Array>)
       : null,
     {
@@ -176,13 +215,17 @@ function toResponse(
  * Svaret, men aldrig mere end `maxBytes` (også uden content-length, fx ved
  * chunked): når loftet nås, fejler læsningen, og forbindelsen lukkes.
  */
-function limitBytes(res: http.IncomingMessage, maxBytes: number): Readable {
+function limitBytes(
+  res: http.IncomingMessage,
+  maxBytes: number,
+  label: string,
+): Readable {
   let seen = 0;
   const limited = new Transform({
     transform(chunk: Buffer, _encoding, callback) {
       seen += chunk.length;
       if (seen > maxBytes) {
-        callback(new RangeError("AI endpoint: svaret er for stort"));
+        callback(tooLarge(label));
       } else {
         callback(null, chunk);
       }

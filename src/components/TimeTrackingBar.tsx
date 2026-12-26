@@ -704,7 +704,7 @@ export function TimeTrackingBar() {
     setShowResetConfirm(true);
   };
 
-  const handleResetConfirm = useCallback(async () => {
+  const discardSession = useCallback(async () => {
     // Kun DENNE session ryddes på serveren — en timer startet et andet sted
     // imens røres ikke (timer-sessioner).
     const { sessionId, startOpId, legacyPauseVersion } =
@@ -718,9 +718,22 @@ export function TimeTrackingBar() {
       legacyPauseVersion,
     );
     if (navigator.onLine !== false) await clearing;
+  }, [timerSync.clearServerState, resetTimer]);
+
+  const handleResetConfirm = useCallback(async () => {
+    await discardSession();
     toast.info(t("bar.resetToast"));
     setShowResetConfirm(false);
-  }, [timerSync, resetTimer, t]);
+  }, [discardSession, t]);
+
+  // Escape-annullering (useTimerShortcuts) skal også rydde serverens session,
+  // ellers kommer timeren tilbage ved genindlæsning (#1424)
+  useEffect(() => {
+    const onCancelShortcut = () => void discardSession();
+    window.addEventListener("timer-cancel-shortcut", onCancelShortcut);
+    return () =>
+      window.removeEventListener("timer-cancel-shortcut", onCancelShortcut);
+  }, [discardSession]);
 
   // Pause from the web bar must propagate to the server, otherwise a paused
   // web timer keeps ticking in the extension (and its badge) and the two
@@ -1689,6 +1702,11 @@ export function TimeTrackingBar() {
             aria-haspopup="listbox"
             data-tour="timer-project-select"
             data-testid="timer-client-picker"
+            title={
+              currentClient && currentProject
+                ? `${currentClient.name} → ${currentProject.name}`
+                : undefined
+            }
             aria-label={
               currentProject
                 ? t("bar.selectedProject", { name: currentProject.name })
@@ -1702,7 +1720,11 @@ export function TimeTrackingBar() {
               <span className="text-gray-900 dark:text-white truncate">
                 {currentProject ? (
                   <>
-                    <span className="hidden lg:inline">
+                    {/* Med aktivitetstyper er knappen smal under xl: vis
+                        projektet frem for kunden (#1424) */}
+                    <span
+                      className={`hidden ${hasActivityTypes ? "xl:inline" : "lg:inline"}`}
+                    >
                       {currentClient.name} →{" "}
                     </span>
                     {currentProject.name}
@@ -1740,7 +1762,7 @@ export function TimeTrackingBar() {
 
         {/* Description Input with autocomplete - visible on md and up */}
         <div
-          className={`hidden md:block flex-1 min-w-0 relative ${hasActivityTypes ? "md:min-w-[6rem] lg:min-w-[8rem]" : "xl:peer-[.timer-balance]:min-w-[8rem]"}`}
+          className={`hidden md:block flex-1 min-w-0 relative ${hasActivityTypes ? "md:min-w-[6rem] xl:min-w-[8rem]" : "xl:peer-[.timer-balance]:min-w-[8rem]"}`}
         >
           <DescriptionAutocomplete
             value={description}
@@ -1781,7 +1803,13 @@ export function TimeTrackingBar() {
           title={t("bar.addMore")}
         >
           <Plus className="h-4 w-4" />
-          <span className="hidden lg:inline">{t("bar.more")}</span>
+          {/* Med aktivitetstyper står "Flere muligheder" ved siden af helt til
+              2xl; under xl går teksten til projektknappen (#1424) */}
+          <span
+            className={`hidden ${hasActivityTypes ? "xl:inline" : "lg:inline"}`}
+          >
+            {t("bar.more")}
+          </span>
         </button>
 
         {/* Quick Actions Button - hidden on mobile, shown when no timer running */}

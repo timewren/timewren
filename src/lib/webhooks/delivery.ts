@@ -7,13 +7,18 @@ import {
   webhookDeliveries,
 } from "@/lib/db/schema";
 import { isDemoMode, logDemoSuppressed } from "@/lib/demo/demo-mode";
-import { createPinnedFetch } from "@/lib/utils/pinned-fetch";
+import { createPinnedFetch, createSafeLookup } from "@/lib/utils/pinned-fetch";
+import { ssrfMessage } from "@/lib/utils/ssrf-message";
 import { validateUrlForSSRF } from "@/lib/utils/ssrf-protection";
 import { signWebhookPayload } from "./signing";
 
 // Forbinder kun til den adresse, der er kontrolleret. Svaret læses med sit eget
 // loft (readBoundedBody), så et langt svar stadig tæller som leveret.
-const webhookFetch = createPinnedFetch(undefined, Number.POSITIVE_INFINITY);
+const webhookFetch = createPinnedFetch(
+  createSafeLookup(undefined, undefined, "Webhook"),
+  Number.POSITIVE_INFINITY,
+  "Webhook",
+);
 
 interface WebhookPayload {
   event: WebhookEventType;
@@ -152,7 +157,7 @@ async function deliverWebhook(
     return {
       success: false,
       responseTimeMs: Date.now() - startTime,
-      error: `SSRF-guard: ${ssrfError}`,
+      error: `SSRF-guard: ${await ssrfMessage(ssrfError)}`,
     };
   }
 

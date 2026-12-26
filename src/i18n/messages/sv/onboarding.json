@@ -1,67 +1,4 @@
 {
-  "ai": {
-    "option": {
-      "suggest": {
-        "label": "Föreslå (rekommenderas)",
-        "description": "AI föreslår kategorisering och prioritet, men du godkänner allt."
-      },
-      "auto_lowrisk": {
-        "label": "Automatiskt (låg risk)",
-        "description": "AI hanterar enkla uppgifter automatiskt. Komplexa kräver godkännande."
-      },
-      "manual": {
-        "label": "Manuellt",
-        "description": "Stäng av AI. Alla uppgifter skapas och kategoriseras manuellt."
-      }
-    },
-    "emailEnabledToast": "E-post till uppgift aktiverades",
-    "emailEnableFailed": "Kunde inte aktivera e-post till uppgift",
-    "emailCopied": "E-postadressen kopierades",
-    "saveFailed": "Kunde inte spara inställningarna",
-    "title": "AI-funktioner",
-    "subtitle": "Valfria funktioner som kan spara dig skrivarbete",
-    "emailToTask": "E-post till uppgift",
-    "emailToTaskDesc": "Skicka e-post till din personliga adress för att skapa uppgifter",
-    "emailIsEnabled": "E-post till uppgift är aktiverat",
-    "personalEmail": "Din personliga uppgiftsadress",
-    "copyEmail": "Kopiera e-postadressen",
-    "emailHint": "Skicka eller vidarebefordra e-post hit för att skapa uppgifter automatiskt",
-    "activateHint": "Aktivera för att få en personlig e-postadress för att skapa uppgifter",
-    "activate": "Aktivera e-post till uppgift",
-    "autonomy": "AI:ns självständighetsnivå",
-    "autonomyDesc": "Välj hur mycket AI ska hantera automatiskt",
-    "recommended": "Rekommenderas",
-    "calendar": "Google Kalender",
-    "calendarDesc": "Synka med din kalender för tvåvägsintegration",
-    "calendarLater": "Du kan ansluta Google Kalender senare under <b>Inställningar → Integrationer</b>. Då kan du se möten i {brand} och blockera tid för uppgifter.",
-    "back": "Tillbaka",
-    "continue": "Fortsätt"
-  },
-  "payment": {
-    "checkoutFailed": "Kunde inte skapa betalningssessionen",
-    "title": "Lägg till en betalningsmetod",
-    "subtitle": "Du debiteras inte nu. Betalningen startar först efter provperioden",
-    "founding": "{label}: {percent}% rabatt för alltid",
-    "plan": "Plan:",
-    "planLine": "{plan}, {cycle}",
-    "cycleYearly": "årsvis",
-    "cycleMonthly": "månadsvis",
-    "seats": "{count} användare",
-    "price": "Pris:",
-    "priceExVat": "{price}{unit} exkl. moms",
-    "unitYear": "/år",
-    "unitMonth": "/månad",
-    "trial": "Provperiod:",
-    "freeUntil": "Gratis till {date}",
-    "trialExpires": "provperioden slutar",
-    "paymentStarts": "Betalningen startar:",
-    "discountNote": "<strong>Obs!</strong> Betalningssidan visar standardpriset. Din rabatt på {percent}% dras automatiskt av från din prenumeration efter betalningen.",
-    "security": "Betalningen hanteras av betalningsleverantören. {brand} lagrar aldrig dina kortuppgifter.",
-    "redirecting": "Skickar dig till betalningen …",
-    "addMethod": "Lägg till en betalningsmetod",
-    "later": "Lägg till senare och fortsätt",
-    "back": "Tillbaka"
-  },
   "company": {
     "cvrTooShort": "Ange minst 2 tecken för att söka",
     "lookupFailed": "Sökningen i företagsregistret misslyckades",
@@ -117,13 +54,6 @@
     "clients": "Kunder:",
     "projects": "Projekt:",
     "imported": "{count} importerade",
-    "aiLevel": "AI-nivå:",
-    "aiSuggest": "Föreslå",
-    "aiAuto": "Automatiskt (låg risk)",
-    "aiManual": "Manuellt",
-    "emailToTask": "E-post till uppgift:",
-    "enabled": "Aktiverat",
-    "notEnabled": "Inte aktiverat",
     "getStarted": "Kom igång",
     "firstHour": "Registrera din första timme",
     "startTracking": "Starta tidrapportering",

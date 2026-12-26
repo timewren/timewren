@@ -233,9 +233,9 @@ describe("autoApplyDay", () => {
         projectId: "p-1",
         clientId: "c-1",
         clientEntryId: await clientEntryIdFor("u", "calendar:a"),
-        source: "autopilot",
       },
       expect.objectContaining({ transaction: expect.any(Function) }),
+      expect.any(Function),
     );
     // Posten skrives i en savepoint i kørslens transaktion, ikke på poolen
     expect(create.mock.calls[0][1]).not.toBe(db);
@@ -305,6 +305,62 @@ describe("autoApplyDay", () => {
     expect(savepoints).toEqual(["rollback"]);
     expect(decisions).toEqual([]);
     expect(tx.insert).not.toHaveBeenCalled();
+  });
+
+  it("webhooks og mails køres efter commit, og kun for poster der holdt", async () => {
+    const { db, outcomes } = fakeDb(80);
+    suggestDayMock.mockResolvedValue({
+      suggestions: [
+        suggestion({ key: "calendar:a" }),
+        suggestion({ key: "calendar:b", start: t("11:00"), end: t("12:00") }),
+      ],
+    });
+    const sent: string[] = [];
+    let n = 0;
+    const create: CreateEntry = async (_input, _db, afterCommit) => {
+      const id = `e${++n}`;
+      afterCommit((conn) => {
+        expect(conn).toBe(db);
+        sent.push(`${id}:${outcomes.join()}`);
+      });
+      // Den første post ruller tilbage efter at have meldt sin effekt
+      if (id === "e1") throw new Error("låst dag");
+      return { id };
+    };
+    const r = await autoApplyDay(
+      db,
+      { userId: "u", orgId: "o", date: "2026-11-27" },
+      create,
+    );
+    expect(r).toMatchObject({ applied: 1, failed: 1 });
+    expect(sent).toEqual(["e2:commit"]);
+  });
+
+  it("AI kaldes før transaktionen, og svarene gives med ind i den", async () => {
+    const { db, tx } = fakeDb(70);
+    const fromAI = suggestion({ reason: { code: "ai" }, confidence: 75 });
+    const calls: { conn: unknown; useAI?: boolean; open: boolean }[] = [];
+    let inTx = false;
+    tx.execute.mockImplementation(async () => {
+      inTx = true;
+      return [{ locked: true }];
+    });
+    suggestDayMock.mockImplementation(
+      async (conn: unknown, p: { useAI?: boolean }) => {
+        calls.push({ conn, useAI: p.useAI, open: inTx });
+        return { suggestions: [fromAI] };
+      },
+    );
+    await autoApplyDay(
+      db,
+      { userId: "u", orgId: "o", date: "2026-11-27", useAI: true },
+      async () => ({ id: "e1" }),
+    );
+    expect(calls).toEqual([
+      { conn: db, useAI: true, open: false },
+      { conn: tx, useAI: undefined, open: true },
+    ]);
+    expect(suggestDayMock.mock.calls[1][1].refinements).toEqual([fromAI]);
   });
 
   it("en samtidig kørsel for samme bruger fører intet", async () => {

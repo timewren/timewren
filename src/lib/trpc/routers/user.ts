@@ -49,6 +49,7 @@ import { isStartPageAccessible } from "@/lib/start-page.server";
 import { trackEventOnce } from "@/lib/telemetry/track";
 import { isValidTimeZone } from "@/lib/time/valid-time-zone";
 import { encryptSecretOrNull } from "@/lib/utils/encryption";
+import { endpointErrorMessage } from "@/lib/utils/endpoint-message";
 import {
   orgAdminProcedure,
   protectedProcedure,
@@ -1174,9 +1175,10 @@ export const userRouter = router({
         };
       } catch (error) {
         const message =
-          error instanceof Error
+          (await endpointErrorMessage(error)) ??
+          (error instanceof Error
             ? error.message
-            : await tr("serverErrors", "common.unknownError");
+            : await tr("serverErrors", "common.unknownError"));
         return {
           success: false,
           message: await tr("serverErrors", "user.aiConnectionFailed", {

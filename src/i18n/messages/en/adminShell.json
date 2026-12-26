@@ -189,5 +189,26 @@
     "secondActiveDay": "Logged time on at least two local dates",
     "activeWeek2": "Logged time on days 7 through 14 after signup",
     "activatedHint": "\"Activated\" = users who logged time within 7 days of signing up, counted over every sign-up ever (all-time). The dashboard's activation rate is measured on a closed cohort (signed up 37 to 7 days ago). Staff accounts (admin and supporter) are left out."
+  },
+  "acquisitionFunnel": {
+    "title": "From visit to paying",
+    "months": "{count, plural, one {Last month} other {Last # months}}",
+    "monthsLabel": "Period",
+    "cohort": "Sign-up month",
+    "source": "Source",
+    "all": "Total",
+    "visitors": "Visitors",
+    "signups": "Sign-ups",
+    "activated": "Activated",
+    "paying": "Paying",
+    "maturing": "trials may still be running",
+    "unknown": "Unknown source",
+    "other": "Other sources",
+    "outside": "{count, plural, one {# paying user was never activated and is outside the funnel.} other {# paying users were never activated and are outside the funnel.}}",
+    "cohortHint": "Only sign-ups before {date} are included, so everyone has had {days} days to be activated. Paying means activated users with an active subscription now. The percentage is the share of the previous step. Demo, test and staff accounts are not counted as sign-ups. Invited team members count as sign-ups without a subscription of their own, so they lower the share of paying.",
+    "visitorsHint": "Visitors are anonymous Umami numbers for the marketing site, existing customers included. They cannot be linked to a user, so there are none per source. A dash means the number is not available.",
+    "sourceHint": "The source is only stored after marketing consent. Without consent a sign-up shows as unknown source.",
+    "empty": "No sign-ups in this period yet.",
+    "error": "The funnel could not be loaded."
   }
 }

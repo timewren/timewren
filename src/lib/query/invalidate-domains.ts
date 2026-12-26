@@ -111,6 +111,8 @@ const MUTATION_ROUTER_DOMAINS: Readonly<Record<string, readonly string[]>> = {
  * kunder, projekter og opgaver).
  */
 export function domainsForMutationPath(path: string): readonly string[] | null {
+  // Autoføringen opretter tidsposter; der publiceres efter dens commit
+  if (path === "autopilot.autoApply") return TIME_ENTRY_DOMAINS;
   const router = path.split(".")[0] ?? "";
   return MUTATION_ROUTER_DOMAINS[router] ?? null;
 }

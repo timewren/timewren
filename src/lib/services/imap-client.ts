@@ -81,7 +81,7 @@ export class ImapClientService {
     if (isIP(config.host) && isBlockedAddress(config.host)) {
       // Samme kode som createSafeLookup, så kalderen kan oversætte begge
       const error: NodeJS.ErrnoException = new Error(
-        `IMAP host blocked: ${config.host} er en intern adresse`,
+        `IMAP host blocked: ${config.host} is an internal address`,
       );
       error.code = "ESSRFBLOCKED";
       this.blockedHostError = error;

@@ -67,11 +67,6 @@ interface OnboardingData {
     projectName?: string;
     hourlyRate?: string;
   };
-  aiSetup?: {
-    aiAutonomyLevel: string;
-    emailEnabled: boolean;
-    calendarConnected: boolean;
-  };
 }
 
 export default function OnboardingPage() {
@@ -492,7 +487,6 @@ export default function OnboardingPage() {
               subscriptionData={onboardingData.subscription}
               companyData={onboardingData.companyInfo}
               importData={onboardingData.import}
-              aiSetupData={onboardingData.aiSetup}
               hasPaymentMethod={searchParams.get("payment") === "success"}
             />
           )}

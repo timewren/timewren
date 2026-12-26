@@ -15,6 +15,7 @@ import {
   useAdminBrandFilter,
   useIncludeTestAccounts,
 } from "@/components/admin/TestAccountFilter";
+import { AcquisitionFunnelView } from "@/components/admin/views/AcquisitionFunnelView";
 import { OnboardingFunnelView } from "@/components/admin/views/OnboardingFunnelView";
 import { ScenariosView } from "@/components/admin/views/ScenariosView";
 import { useAdminTab } from "@/hooks/useAdminTab";
@@ -273,7 +274,12 @@ export default function GrowthPage() {
           <AttributionSection />
         </div>
       )}
-      {activeTab === "funnel" && <OnboardingFunnelView />}
+      {activeTab === "funnel" && (
+        <div className="space-y-6">
+          <AcquisitionFunnelView />
+          <OnboardingFunnelView />
+        </div>
+      )}
       {activeTab === "scenarios" && <ScenariosView />}
 
       {activeTab === "overview" && (

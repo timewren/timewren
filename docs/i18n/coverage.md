@@ -50,13 +50,11 @@ dato-, tal- og tidsformater.
    de 25 værste pr. sprog og de mekaniske regelbrud er rettet, resten af kataloget er ikke gennemgået.
 3. **Fakturaens sprog** følger afsenderen; der findes ingen kunde- eller organisationsindstilling for fakturasprog.
 4. **Fakturaens reg.nr.-linje** mangler IBAN/BIC-felter (kræver kodeændring).
-5. **`onboarding.payment.trialExpires`:** teksten er omskrevet, så den læses korrekt uden dato; kodens fald-tilbage bør
-   rettes i `PaymentStep.tsx`.
-6. **Kørsel i browser:** siderne er kun bygget og login/registrering er renderet i alle fire sprog; dashboard, mails og PDF er
+5. **Kørsel i browser:** siderne er kun bygget og login/registrering er renderet i alle fire sprog; dashboard, mails og PDF er
    dækket af tests og typecheck, men ikke set i en browser.
-7. **Faktura-PDF på ja, ko og zh-Hans:** PDF'ens indlejrede font har ingen CJK-tegn, så PDF'en er på engelsk for de tre sprog, og
+6. **Faktura-PDF på ja, ko og zh-Hans:** PDF'ens indlejrede font har ingen CJK-tegn, så PDF'en er på engelsk for de tre sprog, og
    CJK-brugerdata i PDF'en vises som firkanter. Kræver en indlejret CJK-font (flere MB), se README.md → Skrifttyper.
-8. **Klientbundtet:** `syncT` (zod-beskeder og venlige fejl) er synkron og importerer `serverSync` statisk for alle sprog.
+7. **Klientbundtet:** `syncT` (zod-beskeder og venlige fejl) er synkron og importerer `serverSync` statisk for alle sprog.
    Når de 14 nye kataloger er tilføjet (ca. 25 kB hver ukomprimeret), bør de lazy-indlæses i browseren i stedet.
-9. **Browserudvidelsens sprogvælger** viser alle 18 sprog uanset brand; kun webappen skjuler de nye sprog på TimeTrack Cloud.
-10. **Beta-sprogene skal have `review-approved.json`-korrektur** på samme måde som de/es, før "beta" kan fjernes.
+8. **Browserudvidelsens sprogvælger** viser alle 18 sprog uanset brand; kun webappen skjuler de nye sprog på TimeTrack Cloud.
+9. **Beta-sprogene skal have `review-approved.json`-korrektur** på samme måde som de/es, før "beta" kan fjernes.

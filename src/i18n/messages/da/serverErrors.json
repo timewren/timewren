@@ -128,6 +128,19 @@
     "privateUrl": "Adressen peger på en intern adresse og kan ikke bruges.",
     "unresolvable": "Adressens værtsnavn kunne ikke slås op."
   },
+  "endpoint": {
+    "blocked": "Adressen peger på en intern adresse og kan ikke bruges.",
+    "redirect": "AI-serveren svarede med en omdirigering, som ikke følges.",
+    "invalidResponse": "AI-serveren sendte et ugyldigt svar.",
+    "tooLarge": "Svaret fra AI-serveren er for stort."
+  },
+  "ssrf": {
+    "invalidUrl": "Ugyldig URL",
+    "httpsRequired": "URL skal bruge HTTPS",
+    "privateUrl": "URL peger på en intern adresse",
+    "privateHost": "Hostname peger på en intern adresse",
+    "unresolvable": "URL kunne ikke resolves"
+  },
   "apiKeys": {
     "notFound": "API key not found",
     "revokeFirst": "Du skal tilbagekalde nøglen før du sletter den"

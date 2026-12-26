@@ -36,7 +36,7 @@ export const BLOG_POSTS: BlogPost[] = [
     category: "Skabelon",
   },
   {
-    slug: "desktop-app-coming-soon",
+    slug: "desktop-app",
     title: "TimeTrack Desktop til Mac og Windows, nu med i alle planer",
     excerpt:
       "Desktop-appen til Mac og Windows kan hentes nu. Den registrerer aktivitet lokalt, foreslår projekter og er med i alle planer, også Gratis.",

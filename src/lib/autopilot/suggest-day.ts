@@ -34,7 +34,8 @@ import {
   toCopenhagenDateStr,
 } from "@/lib/time/copenhagen";
 import { getAccessibleClientIds } from "@/lib/trpc/routers/clientAccess";
-import { refineWithAI } from "./ai-refine";
+import { applyRefinements, refineWithAI } from "./ai-refine";
+import { decidedKeys, storedSourceKey } from "./decision-key";
 import {
   type ActivityBlock,
   activityKey,
@@ -89,6 +90,8 @@ export async function suggestDay(
     date: string;
     activity?: ActivityBlock[];
     useAI?: boolean;
+    /** AI-svar hentet på forhånd (autoføring kalder ikke AI i transaktionen) */
+    refinements?: DaySuggestion[];
     /** Til tests; standard er nu */
     now?: Date;
   },
@@ -216,9 +219,12 @@ export async function suggestDay(
       : await db.query.timeSuggestionDecisions.findMany({
           where: and(
             eq(timeSuggestionDecisions.userId, userId),
-            inArray(timeSuggestionDecisions.sourceKey, candidateKeys),
+            inArray(timeSuggestionDecisions.sourceKey, [
+              ...candidateKeys,
+              ...candidateKeys.map((k) => storedSourceKey(orgId, k)),
+            ]),
           ),
-          columns: { sourceKey: true },
+          columns: { sourceKey: true, organizationId: true },
         });
 
   const clientName = new Map(clientRows.map((c) => [c.id, c.name]));
@@ -262,7 +268,19 @@ export async function suggestDay(
     activity,
     projects: visibleProjects,
     clients: clientRows,
-    rules,
+    // Reglerne er brugerens egne på tværs af organisationer: en regel, der
+    // peger på en anden organisations kunde eller projekt, gælder ikke her
+    // Er projektet synligt, men kunden ikke (fx arkiveret), gælder reglen
+    // stadig for projektet, bare uden kunden.
+    rules: rules.flatMap((r) => {
+      const clientVisible = !!r.clientId && visibleClientIds.has(r.clientId);
+      const keep =
+        (!!r.projectId && visibleProjectIds.has(r.projectId)) ||
+        (r.clientId ? clientVisible : !r.projectId);
+      return keep
+        ? [{ ...r, clientId: clientVisible ? r.clientId : null }]
+        : [];
+    }),
     // Kun historik på projekter/klienter, brugeren stadig kan se
     history: history
       .filter(
@@ -277,8 +295,18 @@ export async function suggestDay(
       })),
     existing: existingEntries,
     untimed: untimedEntries,
-    decided: new Set(decisions.map((d) => d.sourceKey)),
+    decided: decidedKeys(orgId, candidateKeys, decisions),
   });
+
+  if (params.refinements?.length) {
+    suggestions = markUntimedDuplicates(
+      markOverlapsLogged(
+        applyRefinements(suggestions, params.refinements, visibleProjectIds),
+        existingEntries,
+      ),
+      untimedEntries,
+    );
+  }
 
   let ai: SuggestDayResult["ai"] = { status: "off", model: null, refined: 0 };
   if (params.useAI && suggestions.length > 0) {

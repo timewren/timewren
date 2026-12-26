@@ -1,67 +1,4 @@
 {
-  "ai": {
-    "option": {
-      "suggest": {
-        "label": "Sugerir (recomendado)",
-        "description": "La IA sugiere la categorización y la prioridad, pero tú apruebas todo."
-      },
-      "auto_lowrisk": {
-        "label": "Auto (bajo riesgo)",
-        "description": "La IA gestiona automáticamente las tareas sencillas. Las complejas requieren aprobación."
-      },
-      "manual": {
-        "label": "Manual",
-        "description": "Desactiva la IA. Todas las tareas se crean y categorizan manualmente."
-      }
-    },
-    "emailEnabledToast": "Correo a tarea activado",
-    "emailEnableFailed": "No se pudo activar el correo a tarea",
-    "emailCopied": "Dirección de correo copiada",
-    "saveFailed": "No se pudieron guardar los ajustes",
-    "title": "Funciones de IA",
-    "subtitle": "Funciones opcionales que pueden ahorrarte escribir",
-    "emailToTask": "Correo a tarea",
-    "emailToTaskDesc": "Envía correos a tu dirección personal para crear tareas",
-    "emailIsEnabled": "El correo a tarea está activado",
-    "personalEmail": "Tu correo personal de tareas",
-    "copyEmail": "Copiar dirección de correo",
-    "emailHint": "Envía o reenvía correos aquí para crear tareas automáticamente",
-    "activateHint": "Actívalo para obtener una dirección de correo personal para crear tareas",
-    "activate": "Activar correo a tarea",
-    "autonomy": "Nivel de autonomía de la IA",
-    "autonomyDesc": "Elige cuánto debe gestionar la IA automáticamente",
-    "recommended": "Recomendado",
-    "calendar": "Google Calendar",
-    "calendarDesc": "Sincroniza con tu calendario para una integración bidireccional",
-    "calendarLater": "Puedes conectar Google Calendar más tarde en <b>Ajustes → Integraciones</b>. Así podrás ver las reuniones en {brand} y bloquear tiempo para tareas.",
-    "back": "Atrás",
-    "continue": "Continuar"
-  },
-  "payment": {
-    "checkoutFailed": "No se pudo crear la sesión de pago",
-    "title": "Añadir un método de pago",
-    "subtitle": "No se te cobrará ahora. El pago empieza después de tu periodo de prueba",
-    "founding": "{label}: {percent} % de descuento para siempre",
-    "plan": "Plan:",
-    "planLine": "{plan}, {cycle}",
-    "cycleYearly": "anual",
-    "cycleMonthly": "mensual",
-    "seats": "{count} plazas",
-    "price": "Precio:",
-    "priceExVat": "{price}{unit} sin IVA",
-    "unitYear": "/año",
-    "unitMonth": "/mes",
-    "trial": "Prueba:",
-    "freeUntil": "Gratis hasta el {date}",
-    "trialExpires": "final de la prueba",
-    "paymentStarts": "El pago empieza:",
-    "discountNote": "<strong>Nota:</strong> La página de pago muestra el precio estándar. Tu descuento del {percent} % se aplica automáticamente a tu suscripción después del pago.",
-    "security": "El pago lo gestiona el proveedor de pagos. {brand} nunca guarda los datos de tu tarjeta.",
-    "redirecting": "Redirigiéndote al pago…",
-    "addMethod": "Añadir un método de pago",
-    "later": "Añadir más tarde y continuar",
-    "back": "Atrás"
-  },
   "company": {
     "cvrTooShort": "Introduce al menos 2 caracteres para buscar",
     "lookupFailed": "Ha fallado la consulta al registro de empresas",
@@ -117,13 +54,6 @@
     "clients": "Clientes:",
     "projects": "Proyectos:",
     "imported": "{count} importados",
-    "aiLevel": "Nivel de IA:",
-    "aiSuggest": "Sugerir",
-    "aiAuto": "Auto (bajo riesgo)",
-    "aiManual": "Manual",
-    "emailToTask": "Correo a tarea:",
-    "enabled": "Activado",
-    "notEnabled": "No activado",
     "getStarted": "Primeros pasos",
     "firstHour": "Registra tu primera hora",
     "startTracking": "Empieza a registrar horas",

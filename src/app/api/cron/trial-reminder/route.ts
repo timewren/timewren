@@ -1,5 +1,6 @@
 import { and, eq, gte, lte } from "drizzle-orm";
 import { isBillingEnabled } from "@/lib/billing/billing-enabled";
+import { deliverPlanEndNotices } from "@/lib/billing/plan-end-notice";
 import { isTimewrenStripeEnabled } from "@/lib/billing/timewren-stripe";
 import { timewrenStripeRow } from "@/lib/billing/timewren-trial-rows";
 import { getAppUrl } from "@/lib/config";
@@ -24,6 +25,10 @@ import {
 // Dedupe: each reminder cadence (7d / 1d) is its own email_type in
 // sent_emails (written by withEmailLogging in sendTrialEndingEmail), so a user
 // gets at most one of each across a trial.
+//
+// Also sends the two service mails to customers who cancelled: about seven days
+// before the paid period ends and when it has ended (#1298). They are off until
+// PLAN_END_NOTICE_FROM is set, see deliverPlanEndNotices.
 
 interface ReminderWindow {
   templateKey: "trial_reminder_7d" | "trial_reminder_1d";
@@ -168,7 +173,12 @@ export const GET = withCronLogging("trial-reminder", async (_request) => {
     }
   }
 
-  const totalSent = sent7d + sent1d;
+  const planEndFailures: CronFailure[] = [];
+  const planEndSent = await deliverPlanEndNotices(now, planEndFailures);
+  failed += planEndFailures.length;
+  errors.push(...planEndFailures);
+
+  const totalSent = sent7d + sent1d + planEndSent;
 
   captureCronErrors(errors, "/api/cron/trial-reminder");
 
@@ -185,6 +195,7 @@ export const GET = withCronLogging("trial-reminder", async (_request) => {
     metadata: {
       sent_7d: sent7d,
       sent_1d: sent1d,
+      ...(planEndSent > 0 && { sent_plan_end: planEndSent }),
       skipped_already_sent: skippedAlreadySent,
       skipped_has_alunta: skippedHasAlunta,
       skipped_has_stripe: skippedHasStripe,

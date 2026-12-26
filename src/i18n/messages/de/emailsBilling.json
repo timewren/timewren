@@ -103,6 +103,26 @@
     "calloutBody": "Nach dem {date} läuft das Konto im kostenlosen Tarif weiter, mit Platz für {clients} aktive Kunden und {seats} Benutzer. Deine Daten bleiben erhalten, und du kannst sie weiterhin exportieren.",
     "subject": "Dein TimeTrack-Abonnement wurde gekündigt"
   },
+  "planEnding": {
+    "preview": "Danach läuft das Konto im Tarif Gratis weiter, und deine Daten bleiben erhalten.",
+    "heading": "Dein Abonnement endet am {date}",
+    "footerNote": "Du erhältst diese E-Mail, weil dein Abonnement gekündigt wurde.",
+    "body": "Dein TimeTrack-Abonnement wurde gekündigt. Bis einschließlich **{date}** hast du denselben Zugriff wie jetzt.",
+    "free": "Danach läuft das Konto im Tarif Gratis weiter, der Platz für {seats} Nutzer und {clients} aktive Kunden bietet. Hat das Konto mehr Nutzer, werden die übrigen pausiert.",
+    "data": "Alle deine Kunden, Projekte und Stunden bleiben im Konto, und du kannst sie als CSV oder JSON exportieren.",
+    "button": "Daten exportieren",
+    "subject": "Dein TimeTrack-Abonnement endet am {date}"
+  },
+  "planEnded": {
+    "preview": "Das Konto nutzt jetzt den Tarif Gratis. Deine Kunden, Projekte und Stunden sind noch da.",
+    "heading": "Dein Abonnement ist beendet",
+    "footerNote": "Du erhältst diese E-Mail, weil dein Abonnement beendet ist.",
+    "body": "Dein TimeTrack-Abonnement endete am **{date}**, und das Konto nutzt jetzt den Tarif Gratis.",
+    "free": "Gratis bietet Platz für {seats} Nutzer und {clients} aktive Kunden. Hat das Konto mehr Nutzer, sind die übrigen pausiert.",
+    "data": "Alle deine Kunden, Projekte und Stunden sind weiterhin im Konto, und du kannst sie als CSV oder JSON exportieren.",
+    "button": "Daten exportieren",
+    "subject": "Dein TimeTrack-Abonnement ist beendet"
+  },
   "prepaid": {
     "kicker": "Stundenpaket",
     "footerClient": "Sie erhalten diese E-Mail, weil {client} ein Stundenpaket bei {sender} hat.",

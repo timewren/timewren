@@ -59,6 +59,7 @@ import { PauseRequestedEmail } from "@/components/email/PauseRequestedEmail";
 import { PaymentFailedEmail } from "@/components/email/PaymentFailedEmail";
 import { PaymentInvoiceEmail } from "@/components/email/PaymentInvoiceEmail";
 import { PaymentReminderEmail } from "@/components/email/PaymentReminderEmail";
+import { PlanEndEmail } from "@/components/email/PlanEndEmail";
 import { PortalInvitationEmail } from "@/components/email/PortalInvitationEmail";
 import { PrepaidExpiryEmail } from "@/components/email/PrepaidExpiryEmail";
 import { PrepaidLowBalanceEmail } from "@/components/email/PrepaidLowBalanceEmail";
@@ -648,6 +649,22 @@ const previews: Record<string, React.ReactElement> = {
     upgradeUrl: "https://app.timetrack.dk/dashboard/settings/subscription",
     pausedMembers: ["Thomas Nielsen", "Rasmus Holm"],
     activeClients: 5,
+    maxSeats: 3,
+    maxActiveClients: 3,
+  }),
+  "plan-ending": createElement(PlanEndEmail, {
+    kind: "ending",
+    userName: "Mette",
+    endDate: "31. januar 2027",
+    exportUrl: "https://app.timetrack.dk/dashboard/settings/data",
+    maxSeats: 3,
+    maxActiveClients: 3,
+  }),
+  "plan-ended": createElement(PlanEndEmail, {
+    kind: "ended",
+    userName: "Mette",
+    endDate: "31. januar 2027",
+    exportUrl: "https://app.timetrack.dk/dashboard/settings/data",
     maxSeats: 3,
     maxActiveClients: 3,
   }),

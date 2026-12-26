@@ -52,6 +52,9 @@ export const EMAIL_TYPES = [
   "trial_reminder_1d",
   // Prøven er slut, kontoen er på Gratis (#1290)
   "trial_expired",
+  // Før og efter, at et opsagt abonnement slutter (#1298)
+  "plan_ending",
+  "plan_ended",
   "cancellation_confirmed",
   // Kvittering for anmodning om pause (#1292)
   "pause_requested",
@@ -142,6 +145,8 @@ export const EMAIL_TYPE_AUDIENCE = {
   trial_reminder_7d: "personal",
   trial_reminder_1d: "personal",
   trial_expired: "personal",
+  plan_ending: "personal",
+  plan_ended: "personal",
   cancellation_confirmed: "personal",
   pause_requested: "personal",
   dunning_reminder: "personal",

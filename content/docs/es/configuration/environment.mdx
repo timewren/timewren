@@ -307,6 +307,7 @@ Compose define algunas de estas variables por sí mismo; se listan para que sepa
 | `ALUNTA_API_KEY` | ninguno | no | no | Activa la facturación y habilita el proveedor de pagos Alunta. |
 | `ALUNTA_WEBHOOK_SECRET` | ninguno | con `ALUNTA_API_KEY` | no | Verifica los webhooks de Alunta. Sin él, el webhook responde 503 y no procesa nada. |
 | `ALUNTA_WEBHOOK_ALLOW_UNSIGNED` | ninguno | no | no | `1` o `true` acepta webhooks de Alunta sin firma cuando el secreto está configurado. Solo para desarrollo; se ignora con `NODE_ENV=production`. |
+| `PLAN_END_NOTICE_FROM` | ninguno | no | no | Fecha ISO con hora y zona horaria. Quienes cancelen a partir de ese momento reciben un correo de servicio unos siete días antes del final del periodo y otro cuando ha terminado. Vacía, no válida o futura: desactivado. |
 | `ALUNTA_PLAN_MONTHLY` | vacío | no | no | ID del plan mensual en Alunta. |
 | `ALUNTA_PLAN_YEARLY` | vacío | no | no | ID del plan anual en Alunta. |
 | `ALUNTA_PLAN_TEAM_MONTHLY` | vacío | no | no | ID del plan en Alunta, Team, mensual. |

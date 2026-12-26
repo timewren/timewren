@@ -38,11 +38,12 @@ export interface TrialEndingResult {
   messageId?: string;
 }
 
-/** Samme prøve giver samme række-id, så primærnøglen selv udelukker dubletter. */
-function noticeId(trialKey: string): string {
-  const hex = createHash("sha256")
-    .update(`${TRIAL_ENDING_TEMPLATE}/${trialKey}`)
-    .digest("hex");
+/**
+ * Samme nøgle giver samme række-id i email_delivery_logs, så primærnøglen selv
+ * udelukker dubletter.
+ */
+export function noticeId(template: string, key: string): string {
+  const hex = createHash("sha256").update(`${template}/${key}`).digest("hex");
   // UUID version 8 (egen definition), variant 10.
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-8${hex.slice(13, 16)}-a${hex.slice(17, 20)}-${hex.slice(20, 32)}`;
 }
@@ -56,7 +57,7 @@ export async function claimTrialEndingNotice(
   { trialKey, subscriptionId, organizationId, userId, to }: TrialEndingNotice,
   now: Date,
 ): Promise<TrialEndingClaim> {
-  const id = noticeId(trialKey);
+  const id = noticeId(TRIAL_ENDING_TEMPLATE, trialKey);
   const claim = {
     to,
     userId,

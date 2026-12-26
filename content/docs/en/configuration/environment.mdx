@@ -307,6 +307,7 @@ Compose sets some of these itself; they are listed so you know where they come f
 | `ALUNTA_API_KEY` | none | no | no | Turns billing on and enables the Alunta payment provider. |
 | `ALUNTA_WEBHOOK_SECRET` | none | with `ALUNTA_API_KEY` | no | Verifies Alunta webhooks. Without it the webhook answers 503 and processes nothing. |
 | `ALUNTA_WEBHOOK_ALLOW_UNSIGNED` | none | no | no | `1` or `true` accepts Alunta webhooks without a signature when the secret is set. Development only; ignored when `NODE_ENV=production`. |
+| `PLAN_END_NOTICE_FROM` | none | no | no | ISO date with time and time zone. Customers who cancel at or after that moment get one service email about seven days before the period ends and one when it has ended. Empty, invalid or in the future: off. |
 | `ALUNTA_PLAN_MONTHLY` | empty | no | no | Alunta plan ID of the monthly plan. |
 | `ALUNTA_PLAN_YEARLY` | empty | no | no | Alunta plan ID of the yearly plan. |
 | `ALUNTA_PLAN_TEAM_MONTHLY` | empty | no | no | Alunta plan ID, Team, monthly. |

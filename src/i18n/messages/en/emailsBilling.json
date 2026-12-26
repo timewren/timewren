@@ -104,6 +104,26 @@
     "calloutBody": "After {date} the account continues on Free, with room for {clients} active clients and {seats} users. Your data stays in place, and you can still export it.",
     "subject": "Your TimeTrack subscription has been cancelled"
   },
+  "planEnding": {
+    "preview": "After that, the account continues on Free, and your data stays in place.",
+    "heading": "Your subscription ends on {date}",
+    "footerNote": "You are receiving this email because your subscription has been cancelled.",
+    "body": "Your TimeTrack subscription has been cancelled. You have the same access as now until the end of **{date}**.",
+    "free": "After that, the account continues on Free, which has room for {seats} users and {clients} active clients. If the account has more users, the extra ones are paused.",
+    "data": "All your clients, projects and hours stay on the account, and you can export them as CSV or JSON.",
+    "button": "Export data",
+    "subject": "Your TimeTrack subscription ends on {date}"
+  },
+  "planEnded": {
+    "preview": "The account is now on Free. Your clients, projects and hours are still there.",
+    "heading": "Your subscription has ended",
+    "footerNote": "You are receiving this email because your subscription has ended.",
+    "body": "Your TimeTrack subscription ended on **{date}**, and the account is now on Free.",
+    "free": "Free has room for {seats} users and {clients} active clients. If the account has more users, the extra ones are paused.",
+    "data": "All your clients, projects and hours are still on the account, and you can export them as CSV or JSON.",
+    "button": "Export data",
+    "subject": "Your TimeTrack subscription has ended"
+  },
   "prepaid": {
     "kicker": "Prepaid package",
     "footerClient": "You are receiving this email because {client} has a prepaid package with {sender}.",

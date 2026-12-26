@@ -21,6 +21,7 @@ import { PauseRequestedEmail } from "./PauseRequestedEmail";
 import { PaymentFailedEmail } from "./PaymentFailedEmail";
 import { PaymentInvoiceEmail } from "./PaymentInvoiceEmail";
 import { PaymentReminderEmail } from "./PaymentReminderEmail";
+import { PlanEndEmail } from "./PlanEndEmail";
 import { PrepaidExpiryEmail } from "./PrepaidExpiryEmail";
 import { PrepaidLowBalanceEmail } from "./PrepaidLowBalanceEmail";
 import { ProjectBudgetAlertEmail } from "./ProjectBudgetAlertEmail";
@@ -107,6 +108,26 @@ const templates: Record<
       upgradeUrl: "https://example.com/upgrade",
       pausedMembers: ["Bo", "Cia"],
       activeClients: 4,
+      maxSeats: 3,
+      maxActiveClients: 3,
+      locale,
+    }),
+  PlanEndingEmail: (locale) =>
+    createElement(PlanEndEmail, {
+      kind: "ending",
+      userName: "Test",
+      endDate: "31.01.2027",
+      exportUrl: "https://example.com/data",
+      maxSeats: 3,
+      maxActiveClients: 3,
+      locale,
+    }),
+  PlanEndedEmail: (locale) =>
+    createElement(PlanEndEmail, {
+      kind: "ended",
+      userName: "Test",
+      endDate: "31.01.2027",
+      exportUrl: "https://example.com/data",
       maxSeats: 3,
       maxActiveClients: 3,
       locale,

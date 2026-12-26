@@ -307,6 +307,7 @@ Compose setzt einige davon selbst; sie sind aufgelistet, damit du weißt, woher 
 | `ALUNTA_API_KEY` | keiner | nein | nein | Schaltet die Abrechnung ein und aktiviert den Zahlungsanbieter Alunta. |
 | `ALUNTA_WEBHOOK_SECRET` | keiner | mit `ALUNTA_API_KEY` | nein | Überprüft Alunta-Webhooks. Ohne ihn antwortet der Webhook mit 503 und verarbeitet nichts. |
 | `ALUNTA_WEBHOOK_ALLOW_UNSIGNED` | keiner | nein | nein | `1` oder `true` akzeptiert Alunta-Webhooks ohne Signatur, wenn das Secret gesetzt ist. Nur für die Entwicklung; wird bei `NODE_ENV=production` ignoriert. |
+| `PLAN_END_NOTICE_FROM` | keiner | nein | nein | ISO-Datum mit Uhrzeit und Zeitzone. Kunden, die ab diesem Zeitpunkt kündigen, erhalten etwa sieben Tage vor dem Ende des Zeitraums und nach dem Ende je eine Service-E-Mail. Leer, ungültig oder in der Zukunft: aus. |
 | `ALUNTA_PLAN_MONTHLY` | leer | nein | nein | Alunta-Plan-ID des Monatsplans. |
 | `ALUNTA_PLAN_YEARLY` | leer | nein | nein | Alunta-Plan-ID des Jahresplans. |
 | `ALUNTA_PLAN_TEAM_MONTHLY` | leer | nein | nein | Alunta-Plan-ID, Team, monatlich. |

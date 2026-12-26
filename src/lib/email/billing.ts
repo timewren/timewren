@@ -5,6 +5,7 @@ import { PauseRequestedEmail } from "@/components/email/PauseRequestedEmail";
 import { PaymentFailedEmail } from "@/components/email/PaymentFailedEmail";
 import { PaymentInvoiceEmail } from "@/components/email/PaymentInvoiceEmail";
 import { PaymentReminderEmail } from "@/components/email/PaymentReminderEmail";
+import { PlanEndEmail } from "@/components/email/PlanEndEmail";
 import {
   TrialEndingEmail,
   trialWhen,
@@ -15,6 +16,11 @@ import {
   formatOutstanding,
   type LinkInvoice,
 } from "@/lib/billing/payment-link-invoice";
+import {
+  FREE_MAX_ACTIVE_CLIENTS,
+  FREE_MAX_SEATS,
+} from "@/lib/billing/plan-caps";
+import type { PlanEndKind } from "@/lib/billing/plan-end";
 import { brand as buildBrand } from "@/lib/brand";
 import { mailT } from "@/lib/email/locale";
 import { brandUrl, resolveMailBrand } from "@/lib/email/mail-brand";
@@ -24,6 +30,7 @@ import { isTestEmailRecipientOrAllow } from "@/lib/email/test-recipient";
 import { getMailTransport, isMailAvailable } from "@/lib/email/transport";
 import { DEFAULT_FROM_EMAIL, resend } from "@/lib/resend";
 import { copenhagenDaysBetween } from "@/lib/time/copenhagen";
+import { deliveryError } from "./delivery-rejection";
 import {
   logEmailSkipped,
   wasEmailSentRecently,
@@ -444,6 +451,90 @@ export async function sendCancellationConfirmedEmail({
     },
     userId ? { userId, emailType: "cancellation_confirmed" } : undefined,
   );
+}
+
+// ─── Plan Ending / Plan Ended ───────────────────────────────────────
+
+interface SendPlanEndEmailParams {
+  kind: PlanEndKind;
+  to: string;
+  userName: string;
+  userId: string;
+  organizationId: string | null;
+  endsAt: Date;
+  exportUrl: string;
+  idempotencyKey: string;
+  /** Tager afsendelsen og tjekker modtageren igen lige før transporten. */
+  handOver: () => Promise<boolean>;
+}
+
+/**
+ * Servicemail før og efter, at et opsagt abonnement slutter (#1298). Kun
+ * deliverPlanEndNotices kalder den. Giver Resend-id'et, og kaster
+ * DeliveryRejected, når mailen med sikkerhed ikke er sendt.
+ */
+export async function sendPlanEndEmail({
+  kind,
+  to,
+  userName,
+  userId,
+  organizationId,
+  endsAt,
+  exportUrl,
+  idempotencyKey,
+  handOver,
+}: SendPlanEndEmailParams): Promise<string | null> {
+  const mb = await resolveMailBrand({ userId, email: to });
+  const locale = await getRecipientLocale({
+    userId,
+    email: to,
+    fallback: mb?.locale,
+  });
+  const t = mailT("emailsBilling", locale, mb?.key);
+  const endDate = endsAt.toLocaleDateString(toIntlLocale(locale), {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    timeZone: "Europe/Copenhagen",
+  });
+  const { html, text } = await renderEmail(
+    createElement(PlanEndEmail, {
+      mailBrand: mb,
+      locale,
+      kind,
+      userName,
+      endDate,
+      exportUrl: brandUrl(exportUrl, mb),
+      maxSeats: FREE_MAX_SEATS,
+      maxActiveClients: FREE_MAX_ACTIVE_CLIENTS,
+    }),
+  );
+  const emailType = kind === "ending" ? "plan_ending" : "plan_ended";
+  const subject = t(
+    kind === "ending" ? "planEnding.subject" : "planEnded.subject",
+    { date: endDate },
+  );
+  let messageId: string | null = null;
+  await withEmailLogging(
+    { emailType, to, subject, userId },
+    async () => {
+      const response = await resend.emails.send(
+        { from: mb?.from ?? DEFAULT_FROM_EMAIL, to, subject, html, text },
+        { idempotencyKey },
+      );
+      if (response.error) {
+        throw deliveryError(
+          `Failed to send ${emailType} email`,
+          response.error.statusCode,
+        );
+      }
+      messageId = response.data?.id ?? null;
+      return response;
+    },
+    { userId, organizationId: organizationId ?? undefined, emailType },
+    handOver,
+  );
+  return messageId;
 }
 
 // ─── Pause Requested ────────────────────────────────────────────────

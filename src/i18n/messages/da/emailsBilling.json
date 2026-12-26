@@ -104,6 +104,26 @@
     "calloutBody": "Efter {date} fortsætter kontoen på Gratis med plads til {clients} aktive kunder og {seats} brugere. Dine data bliver liggende, og du kan stadig eksportere dem.",
     "subject": "Dit TimeTrack-abonnement er annulleret"
   },
+  "planEnding": {
+    "preview": "Derefter fortsætter kontoen på Gratis, og dine data bliver liggende.",
+    "heading": "Dit abonnement slutter den {date}",
+    "footerNote": "Du modtager denne mail, fordi dit abonnement er opsagt.",
+    "body": "Dit abonnement på TimeTrack er opsagt. Du har adgang som nu til og med den **{date}**.",
+    "free": "Derefter fortsætter kontoen på Gratis, som har plads til {seats} brugere og {clients} aktive kunder. Er der flere brugere på kontoen, bliver de ekstra sat på pause.",
+    "data": "Alle dine kunder, projekter og timer bliver på kontoen, og du kan eksportere dem som CSV eller JSON.",
+    "button": "Eksportér data",
+    "subject": "Dit abonnement på TimeTrack slutter den {date}"
+  },
+  "planEnded": {
+    "preview": "Kontoen står nu på Gratis. Dine kunder, projekter og timer er der stadig.",
+    "heading": "Dit abonnement er slut",
+    "footerNote": "Du modtager denne mail, fordi dit abonnement er slut.",
+    "body": "Dit abonnement på TimeTrack sluttede den **{date}**, og kontoen står nu på Gratis.",
+    "free": "Gratis har plads til {seats} brugere og {clients} aktive kunder. Er der flere brugere på kontoen, er de ekstra sat på pause.",
+    "data": "Alle dine kunder, projekter og timer ligger stadig på kontoen, og du kan eksportere dem som CSV eller JSON.",
+    "button": "Eksportér data",
+    "subject": "Dit abonnement på TimeTrack er slut"
+  },
   "prepaid": {
     "kicker": "Klippekort",
     "footerClient": "Du modtager denne mail, fordi {client} har et klippekort hos {sender}.",

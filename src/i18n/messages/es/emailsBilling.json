@@ -103,6 +103,26 @@
     "calloutBody": "Después del {date} la cuenta continúa en el plan Gratis, con espacio para {clients} clientes activos y {seats} usuarios. Tus datos se conservan y puedes seguir exportándolos.",
     "subject": "Tu suscripción a TimeTrack se ha cancelado"
   },
+  "planEnding": {
+    "preview": "Después, la cuenta continúa en el plan Gratis y tus datos se conservan.",
+    "heading": "Tu suscripción termina el {date}",
+    "footerNote": "Recibes este correo porque tu suscripción se ha cancelado.",
+    "body": "Tu suscripción a TimeTrack se ha cancelado. Tienes el mismo acceso que ahora hasta el **{date}** inclusive.",
+    "free": "Después, la cuenta continúa en el plan Gratis, que admite {seats} usuarios y {clients} clientes activos. Si la cuenta tiene más usuarios, los demás quedan en pausa.",
+    "data": "Todos tus clientes, proyectos y horas se quedan en la cuenta, y puedes exportarlos en CSV o JSON.",
+    "button": "Exportar datos",
+    "subject": "Tu suscripción a TimeTrack termina el {date}"
+  },
+  "planEnded": {
+    "preview": "La cuenta está ahora en el plan Gratis. Tus clientes, proyectos y horas siguen ahí.",
+    "heading": "Tu suscripción ha terminado",
+    "footerNote": "Recibes este correo porque tu suscripción ha terminado.",
+    "body": "Tu suscripción a TimeTrack terminó el **{date}** y la cuenta está ahora en el plan Gratis.",
+    "free": "El plan Gratis admite {seats} usuarios y {clients} clientes activos. Si la cuenta tiene más usuarios, los demás están en pausa.",
+    "data": "Todos tus clientes, proyectos y horas siguen en la cuenta, y puedes exportarlos en CSV o JSON.",
+    "button": "Exportar datos",
+    "subject": "Tu suscripción a TimeTrack ha terminado"
+  },
   "prepaid": {
     "kicker": "Bono de horas",
     "footerClient": "Recibe este correo porque {client} tiene un bono de horas con {sender}.",

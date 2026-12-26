@@ -38,6 +38,7 @@ import { PauseRequestedEmail } from "./PauseRequestedEmail";
 import { PaymentFailedEmail } from "./PaymentFailedEmail";
 import { PaymentInvoiceEmail } from "./PaymentInvoiceEmail";
 import { PaymentReminderEmail } from "./PaymentReminderEmail";
+import { PlanEndEmail } from "./PlanEndEmail";
 import { PortalInvitationEmail } from "./PortalInvitationEmail";
 import { PrepaidExpiryEmail } from "./PrepaidExpiryEmail";
 import { PrepaidLowBalanceEmail } from "./PrepaidLowBalanceEmail";
@@ -376,6 +377,17 @@ const FIXTURES: Record<string, Fixture> = {
       daysRemaining: 3,
       endDate: "13. januar 2027",
       upgradeUrl: url,
+    },
+  ],
+  PlanEndEmail: [
+    PlanEndEmail,
+    {
+      kind: "ending",
+      userName: "Test",
+      endDate: "31. januar 2027",
+      exportUrl: url,
+      maxSeats: 3,
+      maxActiveClients: 3,
     },
   ],
   TrialExpiredEmail: [

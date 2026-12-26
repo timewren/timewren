@@ -20,6 +20,7 @@ import {
 import { type AluntaTransaction, alunta } from "@/lib/alunta";
 import { runsUntil } from "@/lib/billing/alunta-ending";
 import { collectAluntaMembershipIds } from "@/lib/billing/alunta-membership-ids";
+import { CLEARED_CANCELLATION } from "@/lib/billing/cancellation";
 import { seatsPlanTier } from "@/lib/billing/seats";
 import { DEFAULT_BRAND_KEY } from "@/lib/brands/registry";
 import {
@@ -1153,6 +1154,14 @@ export const adminFinanceRouter = router({
               : localSub.currentPeriodEnd,
             canceledAt:
               status === "canceled" ? localSub.canceledAt || new Date() : null,
+            // Nyt link, eller rækken var lukket: opsigelsen gælder ikke længere
+            // (#1298). En opsagt sub, der stadig løber, beholder den.
+            ...(status !== "canceled" &&
+            !runsUntil(aSub) &&
+            (localSub.status === "canceled" ||
+              aluntaSubId !== localSub.aluntaSubscriptionId)
+              ? CLEARED_CANCELLATION
+              : {}),
             pastDueSince:
               status === "past_due"
                 ? localSub.pastDueSince || new Date()

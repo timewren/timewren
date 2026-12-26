@@ -82,6 +82,59 @@ describe.skipIf(!enabled)("admin.syncFromAlunta", () => {
     });
   });
 
+  it.each([
+    ["lukket her, løber igen", "canceled", "active", null],
+    ["løber her og hos Alunta", "active", "active", "too_expensive"],
+    [
+      "lukket her, opsagt og løber til slutdatoen",
+      "canceled",
+      "under_cancellation",
+      "too_expensive",
+    ],
+  ] as const)(
+    "samme abonnement, %s: opsigelsen ryddes kun, når den ikke gælder",
+    async (_, localStatus, status, reason) => {
+      const admin = await seedAccount();
+      await db
+        .update(users)
+        .set({ role: "admin" })
+        .where(eq(users.id, admin.userId));
+      const { userId } = await seedAccount();
+      await db
+        .update(subscriptions)
+        .set({
+          aluntaSubscriptionId: `same-${userId}`,
+          status: localStatus,
+          cancelAtPeriodEnd: true,
+          canceledAt: new Date(),
+          cancellationReason: "too_expensive",
+          cancellationReasonAt: new Date(),
+        })
+        .where(eq(subscriptions.userId, userId));
+      listed.data = [
+        {
+          uuid: `same-${userId}`,
+          status,
+          end_date:
+            status === "active"
+              ? null
+              : new Date(Date.now() + 9 * 864e5).toISOString(),
+          interval: 1,
+          customer: { external_customer_id: userId },
+        },
+      ];
+      await webCaller(admin).admin.syncFromAlunta();
+      const [row] = await db
+        .select({
+          pending: subscriptions.cancelAtPeriodEnd,
+          reason: subscriptions.cancellationReason,
+        })
+        .from(subscriptions)
+        .where(eq(subscriptions.userId, userId));
+      expect(row).toEqual({ pending: reason !== null, reason });
+    },
+  );
+
   it("et levende og et opsagt hos en kunde uden række giver én række og ingen fejl", async () => {
     const admin = await seedAccount();
     await db

@@ -152,6 +152,8 @@ export interface AluntaSubscription {
   uuid: string;
   status: string;
   end_date: string | null;
+  /** Fx `cancellation`, `customer_cancellation` eller `payment_failure`. */
+  end_reason?: string | null;
   external_customer_id: string | null;
   metadata: Record<string, unknown> | null;
   interval: number;

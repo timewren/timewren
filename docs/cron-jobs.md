@@ -78,7 +78,7 @@ Se [cronjobs uden betaling](cron-uden-betaling.md) for forskelle mellem TimeTrac
 | `/api/cron/dunning` | `0 10 * * *` | Abonnementer | Følger op på mislykkede abonnementsbetalinger: påmindelse på dag 3 og sidste advarsel på dag 7. Varianten med betalingslink til fakturaen er slukket, se [Startdatoer for betalingsmails](#startdatoer-for-betalingsmails). |
 | `/api/cron/unbilled-reminder` | `0 10 * * *` | Fakturering | Påminder om ufaktureret tid efter brugerens valgte hyppighed. |
 | `/api/cron/coverage-reminder` | `30 6 * * *` | Tid | Advarer, når gårsdagens dækningsgrad var under brugerens tærskel. |
-| `/api/cron/trial-reminder` | `0 9 * * *` | Abonnementer | Påminder om kommende udløb af prøveperiode. |
+| `/api/cron/trial-reminder` | `0 9 * * *` | Abonnementer | Påminder om kommende udløb af prøveperiode. Kan også sende mails, når et opsagt abonnement slutter, se [Mails, når et opsagt abonnement slutter](#mails-når-et-opsagt-abonnement-slutter). |
 | `/api/cron/trial-expire` | `0 2 * * *` | Abonnementer | Afslutter forfaldne prøveperioder. |
 | `/api/cron/weekly-summary` | `0 8 * * 1` | Rapporter | Opsummerer ugentlig aktivitet og omsætning. |
 | `/api/cron/admin-digest` | `0 8 * * 1` | Drift | Sender den ugentlige driftsoversigt til administratorerne. |
@@ -140,6 +140,27 @@ igen. Påmindelsen om, at prøven slutter (`drip_upgrade_reminder`), velkomst, b
 Uden betalingsudbyder (selvhost) er påmindelsen efter 14 dage altid tændt, og
 de to andre sendes aldrig. `inactivity-check` registrerer aktivering uanset
 datoen.
+
+### Mails, når et opsagt abonnement slutter
+
+`trial-reminder` kan sende to servicemails til en kunde, der har sagt op: én ca.
+syv dage før perioden slutter og én, når den er slut
+(`src/lib/billing/plan-end-notice.ts`). De er slukket, indtil
+`PLAN_END_NOTICE_FROM` er sat til en ISO-dato med klokkeslæt og tidszone
+(`ÅÅÅÅ-MM-DDTtt:mm:ss+01:00`). Der er ingen standardværdi. Mangler den, eller er
+den tom, ugyldig (også en dato uden tid) eller i fremtiden, sendes intet, og
+Alunta spørges ikke. Kun opsigelser på eller efter tidspunktet tæller.
+
+Slutdatoen læses hos Alunta (`end_date`), for den står ikke altid på rækken. For
+Stripe er det `current_period_end`. Mailen før slutningen sendes kun, når rækken
+stadig er aktiv, og når opsigelsen er mindst syv dage gammel, for bekræftelsen
+på opsigelsen har allerede datoen. Er planen genoptaget, sendes intet.
+
+Hver opsigelse giver højst én mail af hver slags. Den reserveres i
+`email_delivery_logs` (`template_type` `plan_ending` og `plan_ended`) lige før
+afsendelsen, og abonnement og modtager læses igen bagefter. En række med status
+`sending` eller `failed` med "delivery outcome unknown" er måske afleveret og
+sendes aldrig igen.
 
 ### Hvem får tips, hjælp og besked om prøvens udløb
 

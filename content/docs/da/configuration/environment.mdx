@@ -307,6 +307,7 @@ Compose sætter selv nogle af disse. De står her, så du ved, hvor de kommer fr
 | `ALUNTA_API_KEY` | ingen | nej | nej | Slår betaling til og aktiverer betalingsudbyderen Alunta. |
 | `ALUNTA_WEBHOOK_SECRET` | ingen | med `ALUNTA_API_KEY` | nej | Verificerer webhooks fra Alunta. Uden den svarer webhooken 503 og behandler intet. |
 | `ALUNTA_WEBHOOK_ALLOW_UNSIGNED` | ingen | nej | nej | `1` eller `true` accepterer webhooks fra Alunta uden signatur, når secret er sat. Kun til udvikling; ignoreres ved `NODE_ENV=production`. |
+| `PLAN_END_NOTICE_FROM` | ingen | nej | nej | ISO-dato med klokkeslæt og tidszone. Kunder, der siger op på eller efter tidspunktet, får en servicemail ca. syv dage før perioden slutter og en, når den er slut. Tom, ugyldig eller fremtidig: slukket. |
 | `ALUNTA_PLAN_MONTHLY` | tom | nej | nej | Alunta-plan-ID for månedsplanen. |
 | `ALUNTA_PLAN_YEARLY` | tom | nej | nej | Alunta-plan-ID for årsplanen. |
 | `ALUNTA_PLAN_TEAM_MONTHLY` | tom | nej | nej | Alunta-plan-ID, Team, månedlig. |

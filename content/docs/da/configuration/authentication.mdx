@@ -113,9 +113,11 @@ Udbyderen tilbydes kun, når discovery-URL, client ID og client secret alle er s
 
 - Knappen hedder "Fortsæt med" og `OIDC_PROVIDER_NAME` (standard `SSO`). Den vises over de andre udbydere.
 - `OIDC_SCOPES` angiver de scopes, der bedes om, adskilt af mellemrum eller komma (standard `openid profile email`). `openid` er altid med.
-- ID-tokenet verificeres altid mod de nøgler, udbyderen udgiver, og PKCE bruges altid, så discovery-dokumentet skal angive en `issuer` og en `jwks_uri`. Kan udbyderen ikke nås, når TimeWren starter, prøves discovery igen ved næste login.
-- En konto hos udbyderen kobles kun til en eksisterende konto med samme e-mail, når udbyderen melder e-mailen bekræftet (`email_verified`). Brugerne kan også selv koble den under Indstillinger, Sikkerhed.
+- ID-tokenet verificeres altid mod de nøgler, udbyderen udgiver, og PKCE bruges altid, så discovery-dokumentet skal angive en `issuer` og en `jwks_uri`. TimeWren henter discovery-dokumentet ved det første login efter opstart, så en udbyder, der er nede, aldrig spærrer for de andre loginmetoder. Alle adresser i dokumentet skal bruge https. Det kontrollerer TimeWren ikke, og med almindelig http sendes client secret ukrypteret.
+- En konto hos udbyderen kobles kun til en eksisterende konto med samme e-mail, når udbyderen melder e-mailen bekræftet (`email_verified`). Kobling under Indstillinger, Sikkerhed har samme krav. Brug kun en udbyder, der faktisk bekræfter e-mailadresser: kan brugerne selv ændre deres adresse dér uden bekræftelse, kan de komme ind på en andens konto her. Authentik melder fra version 2025.10 alle adresser som ubekræftede og kræver en egen scope mapping.
+- En konto er bundet til udbyderens `issuer` og brugerens `sub`. Skifter udstederen, kobles brugerne igen via deres bekræftede e-mail ved næste login.
 - `ADMIN_EMAIL` virker som ellers: kontoen med den bekræftede adresse bliver instansadministrator.
+- OpenID Connect lukker ikke for almindelig tilmelding med e-mail og adgangskode. Sæt en mailserver op, så nye adresser skal bekræftes, før du bruger det på en instans, der kan nås udefra. Uden bekræftelse kan nogen tilmelde sig med en andens adresse først og dele kontoen med vedkommende.
 - TimeWrens egen totrinsgodkendelse gælder kun login med e-mail og adgangskode. Kræv i stedet totrinsgodkendelse i din identitetsudbyder.
 - Logger du ud af TimeWren, logges du ikke ud af identitetsudbyderen.
 - MCP-klienter, der forbinder via OAuth, bruger samme login-side, så de kan også logge ind med OIDC og sendes bagefter tilbage til godkendelsestrinnet.

@@ -233,6 +233,14 @@ export function SocialAuthButtons({
   ) => {
     setIsLoading(true);
     setError("");
+    const failed = tSocial("oauthFailed", {
+      provider:
+        provider === "microsoft-entra-id"
+          ? "Microsoft"
+          : provider === "oidc"
+            ? oidcName
+            : provider,
+    });
     try {
       if (mode === "register") trackSignup("signup_started", "oauth");
       const source =
@@ -240,7 +248,7 @@ export function SocialAuthButtons({
           ? (calculatorSource(location.search) ??
             timewrenLandingSource(location))
           : undefined;
-      await authClient.signIn.social({
+      const result = await authClient.signIn.social({
         provider,
         callbackURL: dashboardUrl,
         // Nye OAuth-brugere lander med ?signup=oauth så dashboardet kan
@@ -251,19 +259,14 @@ export function SocialAuthButtons({
           ? redirectTo
           : `${newUserUrl}signup=oauth${planQuery && !redirectTo ? `&${planQuery}` : ""}${source ? `&kilde=${source}` : ""}${mode === "register" ? signupCallbackQuery(location.search) : ""}`,
       });
+      // Fx når en selvhostet IdP er nede: better-auth svarer med en fejl i
+      // stedet for at kaste, og knapperne ville ellers være låst.
+      if (result?.error) {
+        setError(translateAuthError(result.error, failed, t));
+        setIsLoading(false);
+      }
     } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : tSocial("oauthFailed", {
-              provider:
-                provider === "microsoft-entra-id"
-                  ? "Microsoft"
-                  : provider === "oidc"
-                    ? oidcName
-                    : provider,
-            }),
-      );
+      setError(err instanceof Error ? err.message : failed);
       setIsLoading(false);
     }
   };

@@ -19,7 +19,6 @@ import {
   phoneNumber,
   twoFactor,
 } from "better-auth/plugins";
-import { genericOAuth } from "better-auth/plugins/generic-oauth";
 import { and, eq, gt, notExists, sql } from "drizzle-orm";
 import { after } from "next/server";
 import { tr } from "@/i18n/server-text";
@@ -71,7 +70,7 @@ import { mcpOAuthPlugins } from "./auth/mcp-oauth";
 import { mcpOAuthDeps } from "./auth/mcp-oauth-access";
 import { microsoftEntra } from "./auth/microsoft-entra";
 import { selectOrgForNewSession } from "./auth/new-session-org";
-import { oidcGenericOAuthConfig, readOidcSettings } from "./auth/oidc";
+import { oidcPlugin, readOidcSettings } from "./auth/oidc";
 import { hasActiveApiKeys, revokeAppAccess } from "./auth/revoke-app-access";
 import { revokeOrgApiKeys } from "./auth/revoke-org-api-keys";
 import { claimSeat, releaseSeat } from "./auth/seat-claim";
@@ -404,7 +403,7 @@ function oidcPlugins(key: BrandKey) {
     console.warn(`[auth] OIDC login disabled: ${result.reason}`);
   }
   if (result.status !== "ok") return [];
-  return [genericOAuth({ config: [oidcGenericOAuthConfig(result.settings)] })];
+  return [oidcPlugin(result.settings)];
 }
 
 /**

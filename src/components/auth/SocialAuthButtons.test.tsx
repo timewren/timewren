@@ -206,3 +206,25 @@ it.each([
     );
   },
 );
+
+it("signs in with the instance's own OpenID Connect provider", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  vi.stubGlobal("fetch", async () =>
+    Response.json({ oidc: true, oidcName: "Authelia" }),
+  );
+  const to = "/auth/oauth/login?client_id=c&sig=s";
+  await act(async () =>
+    root.render(<SocialAuthButtons mode="login" redirectTo={to} />),
+  );
+  const button = container.querySelector("button");
+  social.mockResolvedValueOnce({ error: { code: "PROVIDER_NOT_FOUND" } });
+  await act(async () => button?.click());
+  expect(social).toHaveBeenCalledWith({
+    provider: "oidc",
+    callbackURL: to,
+    newUserCallbackURL: to,
+  });
+  // The provider is down: the reason is shown and the button works again.
+  expect(container.textContent).toContain("oauthFailed");
+  expect(button?.disabled).toBe(false);
+});

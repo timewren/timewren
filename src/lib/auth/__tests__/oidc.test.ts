@@ -76,6 +76,10 @@ describe("readOidcSettings", () => {
       status: "invalid",
       reason: "OIDC_DISCOVERY_URL is not a valid URL",
     });
+    expect(withUrl("https://me:hidden@auth.example.com/x")).toEqual({
+      status: "invalid",
+      reason: "OIDC_DISCOVERY_URL must not contain a password",
+    });
     expect(withUrl("http://localhost:9091/.well-known/x").status).toBe("ok");
     expect(withUrl("http://127.0.0.1:9091/.well-known/x").status).toBe("ok");
   });
@@ -113,6 +117,8 @@ describe("oidcGenericOAuthConfig", () => {
       name: OIDC_DEFAULT_NAME,
       discoveryUrl: DISCOVERY,
       requireIdTokenVerification: true,
+      accountSubject: expect.any(Function),
+      mapProfileToUser: expect.any(Function),
       clientId: "timewren",
       clientSecret: "s3cret",
       scopes: ["openid", "profile", "email"],

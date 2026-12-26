@@ -14,7 +14,12 @@
  * client secret alle er sat og URL'en er gyldig.
  */
 
-import type { GenericOAuthConfig } from "better-auth/plugins/generic-oauth";
+import { APIError, createAuthMiddleware } from "better-auth/api";
+import {
+  type GenericOAuthConfig,
+  genericOAuth,
+} from "better-auth/plugins/generic-oauth";
+import { decodeJwt } from "jose";
 import type { BrandKey } from "@/lib/brands/registry";
 import { brandEnvPrefix } from "./brand-env";
 
@@ -68,6 +73,8 @@ function discoveryUrlError(value: string): string | null {
   } catch {
     return "is not a valid URL";
   }
+  // better-auth logger adressen, når udbyderen ikke svarer.
+  if (url.username || url.password) return "must not contain a password";
   if (url.protocol === "https:") return null;
   if (url.protocol === "http:" && LOCAL_HOSTS.has(url.hostname)) return null;
   return "must use https (http is only allowed for localhost)";
@@ -143,6 +150,13 @@ export function oidcSettings(
  *   leverer issuer og JWKS, så id_tokenet altid verificeres (signatur, iss,
  *   aud, nonce). En utilgængelig IdP kan ikke nedgradere til uverificeret
  *   afkodning.
+ * - `accountSubject`: pluginet verificerer id_tokenet, når det er der, men
+ *   falder tilbage til userinfo, hvis udbyderen slet ikke sender et. Uden
+ *   id_token er kontonøglen derfor tom, og better-auth afviser loginnet.
+ *   Udstederen er en del af nøglen: `sub` er kun entydig hos én udsteder, så
+ *   et skift af udbyder må ikke give en fremmed en andens konto.
+ * - `mapProfileToUser`: kun standardclaimet `email_verified` tæller. Pluginet
+ *   ville ellers lade et claim ved navn `emailVerified` vinde over det.
  * - PKCE er slået til (better-auths default, men eksplicit her).
  * - Ingen automatisk RP-initieret logout: `signOut()` rydder kun TimeWren-
  *   sessionen, som ved de andre udbydere.
@@ -158,10 +172,60 @@ export function oidcGenericOAuthConfig(
     name: settings.name,
     discoveryUrl: settings.discoveryUrl,
     requireIdTokenVerification: true,
+    accountSubject: ({ tokens }) => {
+      if (!tokens.idToken) return "";
+      const { iss, sub } = decodeJwt(tokens.idToken);
+      return iss && sub ? `${iss}|${sub}` : "";
+    },
+    mapProfileToUser: ({ email_verified }) => ({
+      emailVerified: email_verified === true || email_verified === "true",
+    }),
     clientId: settings.clientId,
     clientSecret: settings.clientSecret,
     scopes: settings.scopes,
     pkce: true,
     disableProviderLogout: true,
+  };
+}
+
+/**
+ * Pluginet, som auth-instansen bruger. To afvigelser fra genericOAuth:
+ *
+ * - Discovery hentes ved første login i stedet for ved opstart. Pluginets
+ *   egen `init` venter uden tidsgrænse, og alle kald til auth venter på den,
+ *   så en udbyder, der ikke svarer, ville spærre alt login. Hentningen går
+ *   via pluginets eget genforsøg, som har en tidsgrænse på 10 sekunder.
+ *   `genericOAuthPendingDiscovery` er pluginets interne felt; forsvinder det
+ *   ved en opgradering, fejler hele oidc-flow.test.ts.
+ * - Login og kobling med et id_token direkte fra klienten afvises. Den vej har
+ *   hverken PKCE eller en nonce, der er bundet til browseren, og bruges ikke.
+ */
+export function oidcPlugin(settings: OidcSettings) {
+  const config = oidcGenericOAuthConfig(settings);
+  const plugin = genericOAuth({ config: [config] });
+  return {
+    ...plugin,
+    init: async () => ({
+      context: {
+        genericOAuthPendingDiscovery: new Map([[config.providerId, config]]),
+      },
+    }),
+    hooks: {
+      before: [
+        ...plugin.hooks.before,
+        {
+          matcher: (ctx: {
+            body?: { provider?: unknown; idToken?: unknown };
+          }) =>
+            ctx.body?.provider === OIDC_PROVIDER_ID &&
+            ctx.body.idToken !== undefined,
+          handler: createAuthMiddleware(async () => {
+            throw new APIError("BAD_REQUEST", {
+              message: "Sign in through the identity provider's login page",
+            });
+          }),
+        },
+      ],
+    },
   };
 }

@@ -325,10 +325,14 @@ export default function SecuritySettingsPage() {
     try {
       // Use linkSocial to link the OAuth account to the current user
       // instead of signIn.social which would sign in as a different user
-      await authClient.linkSocial({
+      const result = await authClient.linkSocial({
         provider,
         callbackURL: "/dashboard/settings/security",
       });
+      if (result?.error) {
+        toast.error(t("couldNotConnectTheAccount"));
+        setIsConnecting(null);
+      }
     } catch (_error) {
       toast.error(t("couldNotConnectTheAccount"));
       setIsConnecting(null);

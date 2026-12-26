@@ -113,9 +113,11 @@ The provider is offered only when the discovery URL, client ID and client secret
 
 - The button reads "Continue with" and `OIDC_PROVIDER_NAME` (default `SSO`). It is shown above the other providers.
 - `OIDC_SCOPES` sets the requested scopes, separated by spaces or commas (default `openid profile email`). `openid` is always included.
-- The ID token is always verified against the keys the provider publishes, and PKCE is always used, so the discovery document must list an `issuer` and a `jwks_uri`. If the provider cannot be reached when TimeWren starts, discovery is retried at the next sign-in.
-- A provider account is linked to an existing account with the same email only when the provider reports the email as verified (`email_verified`). Users can also link it themselves under Settings, Security.
+- The ID token is always verified against the keys the provider publishes, and PKCE is always used, so the discovery document must list an `issuer` and a `jwks_uri`. TimeWren fetches the discovery document at the first sign-in after it starts, so a provider that is down never blocks the other sign-in methods. All endpoints in the document must use https. TimeWren does not check this, and with plain http the client secret is sent unencrypted.
+- A provider account is linked to an existing account with the same email only when the provider reports the email as verified (`email_verified`). Linking under Settings, Security has the same requirement. Only turn this on for a provider that really confirms email addresses: if users can change their own address there unconfirmed, they can reach another person's account here. Authentik reports every address as unverified from version 2025.10 and needs its own scope mapping.
+- An account is tied to the provider's `issuer` and the user's `sub`. If the issuer changes, users are linked again through their verified email at the next sign-in.
 - `ADMIN_EMAIL` works as usual: the account with that verified address becomes instance admin.
+- OpenID Connect does not close ordinary sign-up with email and password. Set up a mail server, so new addresses must be confirmed, before you use it on an instance that can be reached from outside. Without confirmation, someone can register another person's address first and share the account with them.
 - TimeWren's own two-factor authentication applies to email and password sign-in only. Require two-factor in your identity provider instead.
 - Signing out of TimeWren does not sign you out of the identity provider.
 - MCP clients that connect through OAuth use the same sign-in page, so they can sign in with OIDC too and are sent back to the authorization step afterwards.

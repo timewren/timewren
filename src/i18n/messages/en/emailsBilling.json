@@ -171,5 +171,18 @@
     "button": "View your subscription",
     "changedMind": "If you have changed your mind or want to add something, you can write to {email}.",
     "subject": "We have received your TimeTrack pause request"
+  },
+  "paymentInvoice": {
+    "preview": "You can pay {amount} without logging in",
+    "subjectWarning": "Invoice {number} for {brand} is not paid",
+    "subjectUrgent": "Final warning: invoice {number} for {brand} is not paid",
+    "headingWarning": "Invoice {number} is not paid",
+    "headingUrgent": "Final warning about invoice {number}",
+    "body": "The payment for your {brand} subscription did not go through. Invoice {number} for **{amount}** is still unpaid. You can pay it here without logging in.",
+    "calloutTitle": "Access closes after 7 days",
+    "calloutBody": "Your access to {brand} closes 7 days after the payment first failed. Your data stays in your account.",
+    "button": "Pay the invoice",
+    "linkNote": "The link is valid for 72 hours and can be used once.",
+    "cardNote": "You are paying this invoice only. Your saved card is not changed. You change it under [link]Subscription[/link] when you are logged in."
   }
 }

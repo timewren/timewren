@@ -10,6 +10,10 @@ Groups: `Breaking` (needs a `Migration` group in the same release), `Added`, `Ch
 
 ## [Unreleased]
 
+### Added
+
+- Cloud: the environment variable `DUNNING_INVOICE_LINK_FROM`. It is not set, and without it nothing changes.
+
 ## [0.47.0] - 2026-12-26
 
 ### Changed

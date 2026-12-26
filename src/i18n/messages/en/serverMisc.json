@@ -39,5 +39,27 @@
       "clientContact": "Client contact",
       "other": "Other"
     }
+  },
+  "paymentLink": {
+    "confirmTitle": "Invoice {number}",
+    "confirmText": "The amount due is {amount}. The button opens the payment page, and the link can be used once.",
+    "cardNote": "The payment covers this invoice only and does not change your saved card. You change the card under Subscription when you are logged in.",
+    "confirmButton": "Pay the invoice",
+    "paidTitle": "The invoice is paid",
+    "paidText": "Invoice {number} is paid. There is nothing more to do.",
+    "cancelledTitle": "The invoice is cancelled",
+    "cancelledText": "Invoice {number} is cancelled and should not be paid.",
+    "creditedTitle": "The invoice is credited",
+    "creditedText": "Invoice {number} is credited and should not be paid.",
+    "invalidTitle": "This link no longer works",
+    "invalidText": "The link has expired, been used or been closed. Log in to see your subscription and invoices.",
+    "failedTitle": "The invoice could not be loaded",
+    "failedText": "The payment provider is not responding right now. Open the link in the email again shortly, or log in.",
+    "limitedTitle": "Wait a minute",
+    "limitedText": "The link has been opened many times in a short while. Wait a minute and open it again.",
+    "loginButton": "Log in",
+    "redirectTitle": "Opening the payment page",
+    "redirectText": "If nothing happens, press the button.",
+    "continueButton": "Go to the payment page"
   }
 }

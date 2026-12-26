@@ -30,5 +30,27 @@
   },
   "mailFallbacks": {
     "endOfPeriod": "Ende des Zeitraums"
+  },
+  "paymentLink": {
+    "confirmTitle": "Rechnung {number}",
+    "confirmText": "Offen sind noch {amount}. Die Schaltfläche öffnet die Zahlungsseite. Der Link kann einmal verwendet werden.",
+    "cardNote": "Die Zahlung gilt nur für diese Rechnung und ändert deine hinterlegte Karte nicht. Die Karte änderst du unter Abonnement, wenn du angemeldet bist.",
+    "confirmButton": "Rechnung bezahlen",
+    "paidTitle": "Die Rechnung ist bezahlt",
+    "paidText": "Rechnung {number} ist bezahlt. Du musst nichts weiter tun.",
+    "cancelledTitle": "Die Rechnung ist storniert",
+    "cancelledText": "Rechnung {number} ist storniert und muss nicht bezahlt werden.",
+    "creditedTitle": "Die Rechnung ist gutgeschrieben",
+    "creditedText": "Rechnung {number} ist gutgeschrieben und muss nicht bezahlt werden.",
+    "invalidTitle": "Dieser Link funktioniert nicht mehr",
+    "invalidText": "Der Link ist abgelaufen, wurde bereits verwendet oder geschlossen. Melde dich an, um dein Abonnement und deine Rechnungen zu sehen.",
+    "failedTitle": "Die Rechnung konnte nicht geladen werden",
+    "failedText": "Der Zahlungsanbieter antwortet gerade nicht. Öffne den Link in der E-Mail gleich noch einmal oder melde dich an.",
+    "limitedTitle": "Warte eine Minute",
+    "limitedText": "Der Link wurde in kurzer Zeit sehr oft geöffnet. Warte eine Minute und öffne ihn erneut.",
+    "loginButton": "Anmelden",
+    "redirectTitle": "Die Zahlungsseite wird geöffnet",
+    "redirectText": "Falls nichts passiert, klicke auf die Schaltfläche.",
+    "continueButton": "Zur Zahlungsseite"
   }
 }

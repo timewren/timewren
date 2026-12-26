@@ -75,7 +75,7 @@ Se [cronjobs uden betaling](cron-uden-betaling.md) for forskelle mellem TimeTrac
 | `/api/cron/deadline-alerts` | `0 9 * * *` | Opgaver | Sender påmindelser om deadlines. |
 | `/api/cron/drip-emails` | `0 * * * *` | Abonnementer | Tjekker dag 2-mailen og bekræftelsespåmindelserne hver time i sendevinduet (08-20 dansk tid) og de øvrige livscyklusmails kl. 09. Kl. 08 indhentes dag 2-mails, der blev udskudt i løbet af natten. Dag 2-mailen går til brugere, hvis første rigtige tidspost blev oprettet for 20-24 timer siden, og hvis seneste post er fra samme dag i København (flere poster samme dag tæller som første dag). Eksempeldata tæller ikke. Nye ubekræftede konti med adgangskode får højst to nye bekræftelseslinks: ved første kørsel mindst 1 time efter tilmelding og igen efter 24 timer. Efter 48 timer sendes ingen påmindelse. Afviste adresser, spamklager og afmeldinger springes over. Ved en klar afvisning fra mailudbyderen (fx HTTP 429) kan næste kørsel prøve velkomsten igen eller gentage en påmindelse inden for samme tidsvindue. Ved ukendt leveringsstatus gentages forsøget ikke. |
 | `/api/cron/inactivity-check` | `0 10 * * *` | Notifikationer | Registrerer anden aktive dag og aktivitet på dag 7–14 efter tilmelding. Påminder brugere efter 14–29 dages inaktivitet. |
-| `/api/cron/dunning` | `0 10 * * *` | Abonnementer | Følger op på mislykkede abonnementsbetalinger. |
+| `/api/cron/dunning` | `0 10 * * *` | Abonnementer | Følger op på mislykkede abonnementsbetalinger: påmindelse på dag 3 og sidste advarsel på dag 7. Varianten med betalingslink til fakturaen er slukket, se [Startdatoer for betalingsmails](#startdatoer-for-betalingsmails). |
 | `/api/cron/unbilled-reminder` | `0 10 * * *` | Fakturering | Påminder om ufaktureret tid efter brugerens valgte hyppighed. |
 | `/api/cron/coverage-reminder` | `30 6 * * *` | Tid | Advarer, når gårsdagens dækningsgrad var under brugerens tærskel. |
 | `/api/cron/trial-reminder` | `0 9 * * *` | Abonnementer | Påminder om kommende udløb af prøveperiode. |
@@ -95,6 +95,18 @@ En kørsel springes over, mens forrige kørsel af samme job er i gang. Et job, d
 arbejder, melder sig i live hvert minut (`heartbeatAt` i rækkens `metadata` i
 `cron_job_logs`). Er der ingen melding i 5,5 minutter, regnes processen for død,
 og næste kørsel må starte.
+
+### Startdatoer for betalingsmails
+
+En ny betalingsmail tændes med en dato og ikke med til/fra, så første tænding
+ikke rammer gamle hændelser (`src/lib/billing/mail-start.ts`). Værdien er en
+ISO-dato med klokkeslæt og tidszone (`ÅÅÅÅ-MM-DDTtt:mm:ss+01:00`). Der er ingen
+standardværdi. Mangler den, eller er den tom, ugyldig (også en dato uden tid)
+eller i fremtiden, er mailen slukket.
+
+| Variabel | Gælder | Når den er tændt |
+| --- | --- | --- |
+| `DUNNING_INVOICE_LINK_FROM` | Restancer, der begyndte på eller efter tidspunktet (`past_due_since`). | `dunning` sender sidste advarsel på dag 5 i stedet for 7 og linker til betaling af den åbne faktura uden login (`/api/billing/pay-invoice`). Linket gælder i 72 timer, virker én gang og dør, når variablen fjernes. Uden en åben faktura med betalingsside bruges den gamle mail. |
 
 ### Migrationsafvigelser
 

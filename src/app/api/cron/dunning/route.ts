@@ -1,10 +1,16 @@
 import { and, eq, gt, inArray, isNotNull, or, sql } from "drizzle-orm";
 import { isBillingEnabled } from "@/lib/billing/billing-enabled";
+import { isAfterMailStart } from "@/lib/billing/mail-start";
+import {
+  buildPaymentLink,
+  type InvoiceLookups,
+} from "@/lib/billing/payment-link";
 import { getAppUrl } from "@/lib/config";
 import { withCronLogging } from "@/lib/cron/log-cron-run";
 import { db } from "@/lib/db";
 import { members, sentEmails, subscriptions, users } from "@/lib/db/schema";
 import { sendPaymentReminderEmail } from "@/lib/email/billing";
+import { subscriptionSettingsUrl } from "@/lib/org-link";
 import { notStoreManaged } from "@/lib/store-billing/persist";
 import { redactError } from "@/lib/utils/redact-error";
 import { captureRouteError } from "@/lib/utils/sentry";
@@ -13,6 +19,11 @@ import { captureRouteError } from "@/lib/utils/sentry";
  * Dunning cron job — sends payment reminders for past_due subscriptions
  * Day 3: warning email (amber)
  * Day 7: urgent email (red, "last warning")
+ *
+ * Arrears that began on or after DUNNING_INVOICE_LINK_FROM get the last
+ * warning on day 5, two days before access closes (isPastDueWithinGrace), and
+ * a signed link to pay the one open invoice (lib/billing/payment-link.ts).
+ * Unset, nothing changes.
  *
  * Schedule: Daily at 10:00 AM (configured externally)
  */
@@ -55,8 +66,14 @@ export const GET = withCronLogging("dunning", async (_request) => {
     );
 
     // Determine which reminder to send
+    const urgentDay = isAfterMailStart(
+      "DUNNING_INVOICE_LINK_FROM",
+      sub.pastDueSince,
+    )
+      ? 5
+      : 7;
     let urgency: "warning" | "urgent" | null = null;
-    if (daysSincePastDue >= 7) {
+    if (daysSincePastDue >= urgentDay) {
       urgency = "urgent";
     } else if (daysSincePastDue >= 3) {
       urgency = "warning";
@@ -141,10 +158,23 @@ export const GET = withCronLogging("dunning", async (_request) => {
       : [];
     const alreadySentIds = new Set(sentRows.map((r) => r.userId));
 
+    const invoices: InvoiceLookups = new Map();
     for (const recipient of recipients) {
       if (alreadySentIds.has(recipient.userId)) continue;
 
       try {
+        // Uden en faktura, der kan betales (eller hvis opslaget fejler), sendes
+        // rykkeren stadig, med linket til abonnementssiden bag login.
+        const payment = await buildPaymentLink(
+          db,
+          sub,
+          recipient.userId,
+          appUrl,
+          invoices,
+        ).catch(() => {
+          console.error("[Dunning] Payment link failed", sub.id);
+          return null;
+        });
         await sendPaymentReminderEmail({
           to: recipient.email,
           userName: recipient.name || "bruger",
@@ -152,6 +182,15 @@ export const GET = withCronLogging("dunning", async (_request) => {
           daysOverdue: daysSincePastDue,
           billingPortalUrl,
           userId: recipient.userId,
+          ...(payment && {
+            payment,
+            ...(sub.organizationId && {
+              billingPortalUrl: subscriptionSettingsUrl(
+                appUrl,
+                sub.organizationId,
+              ),
+            }),
+          }),
         });
         sent++;
         console.warn(

@@ -19,6 +19,7 @@ import { OrganizationInviteEmail } from "./OrganizationInviteEmail";
 import { PasswordResetEmail } from "./PasswordResetEmail";
 import { PauseRequestedEmail } from "./PauseRequestedEmail";
 import { PaymentFailedEmail } from "./PaymentFailedEmail";
+import { PaymentInvoiceEmail } from "./PaymentInvoiceEmail";
 import { PaymentReminderEmail } from "./PaymentReminderEmail";
 import { PrepaidExpiryEmail } from "./PrepaidExpiryEmail";
 import { PrepaidLowBalanceEmail } from "./PrepaidLowBalanceEmail";
@@ -72,6 +73,16 @@ const templates: Record<
       userName: "Test",
       amountDue: "79,00 kr",
       billingPortalUrl: "https://example.com/billing",
+      locale,
+    }),
+  PaymentInvoiceEmail: (locale) =>
+    createElement(PaymentInvoiceEmail, {
+      userName: "Test",
+      urgency: "urgent",
+      invoiceNumber: "1042",
+      amount: "98,75 kr.",
+      payUrl: "https://example.com/pay",
+      subscriptionUrl: "https://example.com/subscription",
       locale,
     }),
   PaymentReminderEmail: (locale) =>

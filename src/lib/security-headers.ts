@@ -15,6 +15,7 @@ export const PERSONAL_LINK_PATHS = [
   "/auth/:path*",
   "/login/:path*",
   "/register",
+  "/api/billing/pay-invoice",
 ];
 
 /**

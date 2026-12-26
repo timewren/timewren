@@ -30,5 +30,27 @@
   },
   "mailFallbacks": {
     "endOfPeriod": "el final del periodo"
+  },
+  "paymentLink": {
+    "confirmTitle": "Factura {number}",
+    "confirmText": "El importe pendiente es {amount}. El botón abre la página de pago y el enlace se puede usar una vez.",
+    "cardNote": "El pago cubre solo esta factura y no cambia tu tarjeta guardada. Puedes cambiar la tarjeta en Suscripción cuando hayas iniciado sesión.",
+    "confirmButton": "Pagar la factura",
+    "paidTitle": "La factura está pagada",
+    "paidText": "La factura {number} está pagada. No tienes que hacer nada más.",
+    "cancelledTitle": "La factura está anulada",
+    "cancelledText": "La factura {number} está anulada y no hay que pagarla.",
+    "creditedTitle": "La factura está abonada",
+    "creditedText": "Se ha emitido un abono por la factura {number} y no hay que pagarla.",
+    "invalidTitle": "Este enlace ya no funciona",
+    "invalidText": "El enlace ha caducado, ya se ha usado o se ha cerrado. Inicia sesión para ver tu suscripción y tus facturas.",
+    "failedTitle": "No se ha podido cargar la factura",
+    "failedText": "El proveedor de pagos no responde en este momento. Vuelve a abrir el enlace del correo dentro de poco o inicia sesión.",
+    "limitedTitle": "Espera un minuto",
+    "limitedText": "El enlace se ha abierto muchas veces en poco tiempo. Espera un minuto y vuelve a abrirlo.",
+    "loginButton": "Iniciar sesión",
+    "redirectTitle": "Se abre la página de pago",
+    "redirectText": "Si no pasa nada, pulsa el botón.",
+    "continueButton": "Ir a la página de pago"
   }
 }

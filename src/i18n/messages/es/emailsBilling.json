@@ -170,5 +170,18 @@
     "button": "Ver tu suscripción",
     "changedMind": "Si has cambiado de idea o quieres añadir algo, escribe a {email}.",
     "subject": "Hemos recibido tu solicitud de pausa en TimeTrack"
+  },
+  "paymentInvoice": {
+    "preview": "Puedes pagar {amount} sin iniciar sesión",
+    "subjectWarning": "La factura {number} de {brand} no está pagada",
+    "subjectUrgent": "Último aviso: la factura {number} de {brand} no está pagada",
+    "headingWarning": "La factura {number} no está pagada",
+    "headingUrgent": "Último aviso sobre la factura {number}",
+    "body": "El pago de tu suscripción a {brand} no se ha completado. La factura {number} de **{amount}** sigue pendiente. Puedes pagarla aquí sin iniciar sesión.",
+    "calloutTitle": "El acceso se cierra a los 7 días",
+    "calloutBody": "Tu acceso a {brand} se cierra 7 días después del primer pago fallido. Tus datos se conservan.",
+    "button": "Pagar la factura",
+    "linkNote": "El enlace es válido durante 72 horas y se puede usar una vez.",
+    "cardNote": "Solo pagas esta factura. Tu tarjeta guardada no cambia. Puedes cambiarla en [link]Suscripción[/link] cuando hayas iniciado sesión."
   }
 }

@@ -114,6 +114,36 @@ describe("sendPaymentReminderEmail: mailtype pr. niveau", () => {
       emailType: "dunning_urgent",
     });
   });
+
+  it("sender betalingslinket til fakturaen og samme mailtype (#1299)", async () => {
+    await sendPaymentReminderEmail({
+      to: "anna@example.com",
+      userName: "Anna",
+      urgency: "urgent",
+      daysOverdue: 5,
+      billingPortalUrl: "https://example.com/portal",
+      userId: "u-1",
+      payment: {
+        url: "https://example.com/api/billing/pay-invoice?token=t",
+        invoice: {
+          id: "inv-1",
+          number: "1042",
+          outstanding: 9875,
+          currency: "DKK",
+          state: "open",
+          payUrl: "https://pay.example.test/hemmelig",
+        },
+      },
+    });
+    const mail = h.sends[0] as { subject: string };
+    expect(h.tracking[0]).toEqual({
+      userId: "u-1",
+      emailType: "dunning_urgent",
+    });
+    expect(mail.subject).toBe(
+      "Sidste advarsel: faktura 1042 til TimeTrack er ikke betalt",
+    );
+  });
 });
 
 // #1290: sendTrialExpiredEmail giver emne og Resend-id tilbage, så køen i

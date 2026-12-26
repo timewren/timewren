@@ -303,6 +303,7 @@ Compose setzt einige davon selbst; sie sind aufgelistet, damit du weißt, woher 
 | Variable | Standard | Erforderlich | Build-Zeit | Beschreibung |
 | --- | --- | --- | --- | --- |
 | `DEMO_MODE` | keiner | nein | nein | `1` macht die Instanz zur öffentlichen Demo: eine Sandbox pro Besucher, keine Mails, Zahlungen oder Integrationen, und Konten werden nach 24 Stunden gelöscht. Nur für demo.timewren.com; siehe `docs/demo.md` im Repository. |
+| `DUNNING_INVOICE_LINK_FROM` | keiner | nein | nein | ISO-Datum mit Uhrzeit und Zeitzone. Mahnungen für Zahlungen, die ab diesem Zeitpunkt fehlgeschlagen sind, erhalten einen Link, um die Rechnung ohne Anmeldung zu bezahlen. Leer, ungültig oder in der Zukunft: aus. |
 | `ALUNTA_API_KEY` | keiner | nein | nein | Schaltet die Abrechnung ein und aktiviert den Zahlungsanbieter Alunta. |
 | `ALUNTA_WEBHOOK_SECRET` | keiner | mit `ALUNTA_API_KEY` | nein | Überprüft Alunta-Webhooks. Ohne ihn antwortet der Webhook mit 503 und verarbeitet nichts. |
 | `ALUNTA_WEBHOOK_ALLOW_UNSIGNED` | keiner | nein | nein | `1` oder `true` akzeptiert Alunta-Webhooks ohne Signatur, wenn das Secret gesetzt ist. Nur für die Entwicklung; wird bei `NODE_ENV=production` ignoriert. |

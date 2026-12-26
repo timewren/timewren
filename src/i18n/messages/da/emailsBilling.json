@@ -171,5 +171,18 @@
     "button": "Se dit abonnement",
     "changedMind": "Har du ombestemt dig, eller vil du tilføje noget, kan du skrive til {email}.",
     "subject": "Vi har fået din anmodning om pause i TimeTrack"
+  },
+  "paymentInvoice": {
+    "preview": "Du kan betale {amount} uden at logge ind",
+    "subjectWarning": "Faktura {number} til {brand} er ikke betalt",
+    "subjectUrgent": "Sidste advarsel: faktura {number} til {brand} er ikke betalt",
+    "headingWarning": "Faktura {number} er ikke betalt",
+    "headingUrgent": "Sidste advarsel om faktura {number}",
+    "body": "Betalingen af dit abonnement på {brand} gik ikke igennem. Faktura {number} på **{amount}** mangler stadig at blive betalt. Du kan betale den her uden at logge ind.",
+    "calloutTitle": "Adgangen lukker efter 7 dage",
+    "calloutBody": "Adgangen til {brand} lukker 7 dage efter, at betalingen første gang gik galt. Dine data bliver liggende.",
+    "button": "Betal fakturaen",
+    "linkNote": "Linket gælder i 72 timer og kan bruges én gang.",
+    "cardNote": "Du betaler kun denne faktura. Dit faste kort bliver ikke skiftet. Det gør du under [link]Abonnement[/link], når du er logget ind."
   }
 }

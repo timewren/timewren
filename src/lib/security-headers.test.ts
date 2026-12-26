@@ -6,6 +6,7 @@ import {
   CSP_REPORT_PATH,
   EMPTY_INLINE_SCRIPT_HASH,
   originOf,
+  PERSONAL_LINK_PATHS,
   SCALAR_API_REFERENCE_SCRIPT,
 } from "./security-headers";
 
@@ -306,3 +307,9 @@ it.each([buildContentSecurityPolicy, buildReportOnlyContentSecurityPolicy])(
     );
   },
 );
+
+describe("PERSONAL_LINK_PATHS", () => {
+  it("covers the payment page, which has its token in the query (#1299)", () => {
+    expect(PERSONAL_LINK_PATHS).toContain("/api/billing/pay-invoice");
+  });
+});

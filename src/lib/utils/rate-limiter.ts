@@ -63,6 +63,9 @@ export const RATE_LIMIT_CONFIGS = {
   // Desktop-licens uden login (#1103): verify/deactivate pr. IP, så nøgler
   // ikke kan afprøves i bulk; køb og refusion er sjældne handlinger.
   desktopLicense: { maxRequests: 30, windowMs: 60 * 1000 },
+  // Betalingslinket i rykkermailen uden login: pr. IP. Rummer mailscannere,
+  // der åbner det flere gange, og begrænser opslag hos betalingsudbyderen.
+  paymentLink: { maxRequests: 30, windowMs: 60 * 1000 },
   desktopCheckout: { maxRequests: 10, windowMs: 60 * 60 * 1000 },
   desktopRefund: { maxRequests: 5, windowMs: 60 * 60 * 1000 },
   // Offentlig demo (DEMO_MODE=1): nye demokonti pr. IP

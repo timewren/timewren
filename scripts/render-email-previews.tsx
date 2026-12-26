@@ -57,6 +57,7 @@ import { PasswordChangedEmail } from "@/components/email/PasswordChangedEmail";
 import { PasswordResetEmail } from "@/components/email/PasswordResetEmail";
 import { PauseRequestedEmail } from "@/components/email/PauseRequestedEmail";
 import { PaymentFailedEmail } from "@/components/email/PaymentFailedEmail";
+import { PaymentInvoiceEmail } from "@/components/email/PaymentInvoiceEmail";
 import { PaymentReminderEmail } from "@/components/email/PaymentReminderEmail";
 import { PortalInvitationEmail } from "@/components/email/PortalInvitationEmail";
 import { PrepaidExpiryEmail } from "@/components/email/PrepaidExpiryEmail";
@@ -233,6 +234,22 @@ const previews: Record<string, React.ReactElement> = {
     daysOverdue: 12,
     billingPortalUrl:
       "https://app.timetrack.dk/dashboard/settings/subscription",
+  }),
+  "payment-invoice-warning": createElement(PaymentInvoiceEmail, {
+    userName: "Mette",
+    urgency: "warning",
+    invoiceNumber: "1042",
+    amount: "98,75 kr.",
+    payUrl: "https://app.timetrack.dk/api/billing/pay-invoice?token=preview",
+    subscriptionUrl: "https://app.timetrack.dk/dashboard/settings/subscription",
+  }),
+  "payment-invoice-urgent": createElement(PaymentInvoiceEmail, {
+    userName: "Mette",
+    urgency: "urgent",
+    invoiceNumber: "1042",
+    amount: "98,75 kr.",
+    payUrl: "https://app.timetrack.dk/api/billing/pay-invoice?token=preview",
+    subscriptionUrl: "https://app.timetrack.dk/dashboard/settings/subscription",
   }),
   "cancellation-confirmed": createElement(CancellationConfirmedEmail, {
     userName: "Mette",

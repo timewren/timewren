@@ -39,6 +39,7 @@ import { PasswordChangedEmail } from "@/components/email/PasswordChangedEmail";
 import { PasswordResetEmail } from "@/components/email/PasswordResetEmail";
 import { PauseRequestedEmail } from "@/components/email/PauseRequestedEmail";
 import { PaymentFailedEmail } from "@/components/email/PaymentFailedEmail";
+import { PaymentInvoiceEmail } from "@/components/email/PaymentInvoiceEmail";
 import { PaymentReminderEmail } from "@/components/email/PaymentReminderEmail";
 import { PortalInvitationEmail } from "@/components/email/PortalInvitationEmail";
 import { PrepaidExpiryEmail } from "@/components/email/PrepaidExpiryEmail";
@@ -398,6 +399,19 @@ export const MAIL_FIXTURES: { id: string; element: ReactElement }[] = [
         userName={NAME}
         amountDue="98,75 kr."
         billingPortalUrl={`${APP}/dashboard/settings/billing`}
+      />
+    ),
+  },
+  {
+    id: "PaymentInvoice",
+    element: (
+      <PaymentInvoiceEmail
+        userName={NAME}
+        urgency="warning"
+        invoiceNumber="1042"
+        amount="98,75 kr."
+        payUrl={`${APP}/api/billing/pay-invoice?token=x`}
+        subscriptionUrl={`${APP}/dashboard/settings/subscription`}
       />
     ),
   },

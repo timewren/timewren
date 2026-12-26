@@ -39,5 +39,27 @@
       "clientContact": "Kundekontakt",
       "other": "Andet"
     }
+  },
+  "paymentLink": {
+    "confirmTitle": "Faktura {number}",
+    "confirmText": "Der mangler at blive betalt {amount} på fakturaen. Knappen åbner betalingssiden, og linket kan bruges én gang.",
+    "cardNote": "Betalingen dækker kun denne faktura og skifter ikke dit faste kort. Kortet skifter du under Abonnement, når du er logget ind.",
+    "confirmButton": "Betal fakturaen",
+    "paidTitle": "Fakturaen er betalt",
+    "paidText": "Faktura {number} er betalt. Du skal ikke gøre mere.",
+    "cancelledTitle": "Fakturaen er annulleret",
+    "cancelledText": "Faktura {number} er annulleret og skal ikke betales.",
+    "creditedTitle": "Fakturaen er krediteret",
+    "creditedText": "Faktura {number} er krediteret og skal ikke betales.",
+    "invalidTitle": "Linket virker ikke længere",
+    "invalidText": "Linket er udløbet, brugt eller lukket. Log ind for at se dit abonnement og dine fakturaer.",
+    "failedTitle": "Fakturaen kunne ikke hentes",
+    "failedText": "Betalingsudbyderen svarer ikke lige nu. Åbn linket i mailen igen om lidt, eller log ind.",
+    "limitedTitle": "Vent et minut",
+    "limitedText": "Linket er åbnet mange gange på kort tid. Vent et minut, og åbn det igen.",
+    "loginButton": "Log ind",
+    "redirectTitle": "Betalingssiden åbner",
+    "redirectText": "Sker der ikke noget, så tryk på knappen.",
+    "continueButton": "Gå til betalingssiden"
   }
 }

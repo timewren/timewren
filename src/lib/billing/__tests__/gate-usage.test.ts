@@ -57,6 +57,8 @@ const CLASSIFIED: Record<string, { klasse: "fakturering"; antal: number }> = {
   // Adminpanelet skjuler abonnements-/MRR- og prøveperiodesiderne på en
   // instans uden betalingsudbyder. Brugernes moduler berøres ikke.
   "src/lib/admin/capabilities.ts": { klasse: "fakturering", antal: 2 },
+  // Betalingslinket i rykkermailen virker ikke uden betalingsudbyder (#1299).
+  "src/lib/billing/payment-link.ts": { klasse: "fakturering", antal: 2 },
   // Modul-seeding (bundles.ts), modul-toggle og import (ext/import.ts) kalder
   // ikke længere gaten (#1035, #1012). Pladsgrænsen (checkSeatAvailability)
   // går gennem capacityLimitsApply.

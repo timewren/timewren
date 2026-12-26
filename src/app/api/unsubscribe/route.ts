@@ -1,13 +1,16 @@
 import { eq } from "drizzle-orm";
-import { type NextRequest, NextResponse } from "next/server";
+import type { NextRequest } from "next/server";
 import { getLocale } from "next-intl/server";
-import { MAIL_FONT } from "@/components/email/brand";
 import { DEFAULT_LOCALE, isAvailableLocale, type Locale } from "@/i18n/config";
 import { runWithBrand, textBrandFromHeaders, tr } from "@/i18n/server-text";
 import { getBrand } from "@/lib/brand";
-import { BRAND_LIGHT } from "@/lib/brand/tokens";
 import { db } from "@/lib/db";
 import { emailPreferences, users } from "@/lib/db/schema";
+import {
+  actionButtonStyle as button,
+  actionText as p,
+  actionPage as page,
+} from "@/lib/email/action-page";
 import { getRecipientLocale } from "@/lib/email/recipient-locale";
 import { verifyUnsubscribeToken } from "@/lib/email/unsubscribe";
 import { appUrlEnv } from "@/lib/runtime-env";
@@ -94,34 +97,6 @@ function pageBrandFor(request: NextRequest): PageBrand {
     settingsUrl: "/dashboard/settings/notifications",
   };
 }
-
-const T = BRAND_LIGHT;
-const button = `display:inline-block;margin-top:16px;padding:12px 20px;background:${T.gran};color:${T.paaGran};text-decoration:none;border:0;border-radius:8px;font:600 15px/20px ${MAIL_FONT.replace(/"/g, "'")};cursor:pointer;`;
-
-function page(
-  title: string,
-  bodyHtml: string,
-  status: number,
-  locale: string,
-  brand: PageBrand,
-): NextResponse {
-  const html = `<!DOCTYPE html>
-<html lang="${locale}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${title}, ${brand.name}</title></head>
-<body style="font-family:${MAIL_FONT.replace(/"/g, "'")};background:${T.flade};color:${T.blaek};margin:0;padding:48px 16px;">
-<div style="max-width:480px;margin:0 auto;background:${T.papir};border:1px solid ${T.streg};border-radius:14px;padding:32px;">
-<img src="${brand.icon}" width="32" height="32" alt="${brand.name}" style="display:block;margin:0 0 20px;">
-<h1 style="color:${T.blaek};font-size:22px;line-height:28px;margin:0 0 12px;">${title}</h1>
-${bodyHtml}
-</div></body></html>`;
-  return new NextResponse(html, {
-    status,
-    headers: { "content-type": "text/html; charset=utf-8" },
-  });
-}
-
-const p = (text: string) =>
-  `<p style="color:${T.graa};font-size:16px;line-height:1.6;margin:0;">${text}</p>`;
 
 /** Sproget: modtagerens (via tokenet), ellers forespørgslens. */
 async function pageLocale(token: string | null): Promise<Locale> {

@@ -36,6 +36,7 @@ import { PasswordChangedEmail } from "./PasswordChangedEmail";
 import { PasswordResetEmail } from "./PasswordResetEmail";
 import { PauseRequestedEmail } from "./PauseRequestedEmail";
 import { PaymentFailedEmail } from "./PaymentFailedEmail";
+import { PaymentInvoiceEmail } from "./PaymentInvoiceEmail";
 import { PaymentReminderEmail } from "./PaymentReminderEmail";
 import { PortalInvitationEmail } from "./PortalInvitationEmail";
 import { PrepaidExpiryEmail } from "./PrepaidExpiryEmail";
@@ -260,6 +261,17 @@ const FIXTURES: Record<string, Fixture> = {
   PaymentFailedEmail: [
     PaymentFailedEmail,
     { userName: "Test", amountDue: "79,00 kr", billingPortalUrl: url },
+  ],
+  PaymentInvoiceEmail: [
+    PaymentInvoiceEmail,
+    {
+      userName: "Test",
+      urgency: "urgent",
+      invoiceNumber: "1042",
+      amount: "98,75 kr.",
+      payUrl: url,
+      subscriptionUrl: url,
+    },
   ],
   PaymentReminderEmail: [
     PaymentReminderEmail,

@@ -3,6 +3,7 @@ import { createElement } from "react";
 import { CancellationConfirmedEmail } from "@/components/email/CancellationConfirmedEmail";
 import { PauseRequestedEmail } from "@/components/email/PauseRequestedEmail";
 import { PaymentFailedEmail } from "@/components/email/PaymentFailedEmail";
+import { PaymentInvoiceEmail } from "@/components/email/PaymentInvoiceEmail";
 import { PaymentReminderEmail } from "@/components/email/PaymentReminderEmail";
 import {
   TrialEndingEmail,
@@ -10,6 +11,10 @@ import {
 } from "@/components/email/TrialEndingEmail";
 import { TrialExpiredEmail } from "@/components/email/TrialExpiredEmail";
 import { toIntlLocale } from "@/i18n/format-locale";
+import {
+  formatOutstanding,
+  type LinkInvoice,
+} from "@/lib/billing/payment-link-invoice";
 import { brand as buildBrand } from "@/lib/brand";
 import { mailT } from "@/lib/email/locale";
 import { brandUrl, resolveMailBrand } from "@/lib/email/mail-brand";
@@ -536,6 +541,8 @@ interface SendPaymentReminderEmailParams {
   daysOverdue: number;
   billingPortalUrl: string;
   userId?: string;
+  /** Betalingslink til én faktura (#1299). Udeladt: mailen er som hidtil. */
+  payment?: { url: string; invoice: LinkInvoice };
 }
 
 export async function sendPaymentReminderEmail({
@@ -545,6 +552,7 @@ export async function sendPaymentReminderEmail({
   daysOverdue,
   billingPortalUrl,
   userId,
+  payment,
 }: SendPaymentReminderEmailParams) {
   const mb = await resolveMailBrand({ userId, email: to });
   // Typen pr. niveau lader dunning-cron'en deduplikere uden at læse det
@@ -573,6 +581,48 @@ export async function sendPaymentReminderEmail({
     fallback: mb?.locale,
   });
   const t = mailT("emailsBilling", locale, mb?.key);
+
+  if (payment && urgency !== "cardUpdate") {
+    const values = {
+      brand: (mb?.brand ?? buildBrand).name,
+      number: payment.invoice.number,
+    };
+    const subject =
+      urgency === "urgent"
+        ? t("paymentInvoice.subjectUrgent", values)
+        : t("paymentInvoice.subjectWarning", values);
+    const { html, text } = await renderEmail(
+      createElement(PaymentInvoiceEmail, {
+        mailBrand: mb,
+        locale,
+        userName,
+        urgency,
+        invoiceNumber: payment.invoice.number,
+        amount: formatOutstanding(payment.invoice, locale),
+        payUrl: brandUrl(payment.url, mb),
+        subscriptionUrl: brandUrl(billingPortalUrl, mb),
+      }),
+    );
+    return withEmailLogging(
+      { ...logContext, subject },
+      async () => {
+        const response = await resend.emails.send({
+          from: mb?.from ?? DEFAULT_FROM_EMAIL,
+          to,
+          subject,
+          html,
+          text,
+        });
+        if (response.error) {
+          throw new Error(
+            `Resend API error: ${JSON.stringify(response.error)}`,
+          );
+        }
+        return response;
+      },
+      userId ? { userId, emailType } : undefined,
+    );
+  }
 
   const emailHtml = await render(
     createElement(PaymentReminderEmail, {

@@ -4,7 +4,10 @@
  * standardværdi: alt andet end et gyldigt ISO-tidspunkt med tidszone betyder
  * slukket.
  */
-export type MailStartEnv = "WIN_BACK_EMAILS_FROM";
+export type MailStartEnv =
+  | "DUNNING_INVOICE_LINK_FROM"
+  | "PLAN_END_NOTICE_FROM"
+  | "WIN_BACK_EMAILS_FROM";
 
 const ISO_INSTANT =
   /^(\d{4}-\d{2}-\d{2})T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,3})?)?(?:Z|[+-]\d{2}:\d{2})$/;
@@ -24,4 +27,14 @@ export function mailStart(name: MailStartEnv, now = Date.now()): Date | null {
   }
   const start = new Date(value);
   return start.getTime() <= now ? start : null;
+}
+
+/** Skete hændelsen på eller efter startdatoen? Altid false, når den er slukket. */
+export function isAfterMailStart(
+  name: MailStartEnv,
+  at: Date | number | null | undefined,
+  now = Date.now(),
+): boolean {
+  const start = mailStart(name, now);
+  return !!start && at != null && new Date(at).getTime() >= start.getTime();
 }

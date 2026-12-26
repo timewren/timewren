@@ -303,6 +303,7 @@ Compose sætter selv nogle af disse. De står her, så du ved, hvor de kommer fr
 | Variabel | Standard | Påkrævet | Build time | Beskrivelse |
 | --- | --- | --- | --- | --- |
 | `DEMO_MODE` | ingen | nej | nej | `1` gør instansen til den offentlige demo: én sandkasse pr. besøgende, ingen mail, betaling eller integrationer, og konti slettes efter 24 timer. Kun til demo.timewren.com; se `docs/demo.md` i repoet. |
+| `DUNNING_INVOICE_LINK_FROM` | ingen | nej | nej | ISO-dato med klokkeslæt og tidszone. Rykkere for betalinger, der fejlede på eller efter tidspunktet, får et link til at betale fakturaen uden login. Tom, ugyldig eller fremtidig: slukket. |
 | `ALUNTA_API_KEY` | ingen | nej | nej | Slår betaling til og aktiverer betalingsudbyderen Alunta. |
 | `ALUNTA_WEBHOOK_SECRET` | ingen | med `ALUNTA_API_KEY` | nej | Verificerer webhooks fra Alunta. Uden den svarer webhooken 503 og behandler intet. |
 | `ALUNTA_WEBHOOK_ALLOW_UNSIGNED` | ingen | nej | nej | `1` eller `true` accepterer webhooks fra Alunta uden signatur, når secret er sat. Kun til udvikling; ignoreres ved `NODE_ENV=production`. |

@@ -303,6 +303,7 @@ Compose define algunas de estas variables por sí mismo; se listan para que sepa
 | Variable | Default | Required | Build time | Description |
 | --- | --- | --- | --- | --- |
 | `DEMO_MODE` | ninguno | no | no | `1` convierte la instancia en la demo pública: un entorno aislado por visitante, sin correo, pagos ni integraciones, y las cuentas se borran a las 24 horas. Solo para demo.timewren.com; consulta `docs/demo.md` en el repositorio. |
+| `DUNNING_INVOICE_LINK_FROM` | ninguno | no | no | Fecha ISO con hora y zona horaria. Los recordatorios de pagos fallidos a partir de ese momento incluyen un enlace para pagar la factura sin iniciar sesión. Vacía, no válida o futura: desactivado. |
 | `ALUNTA_API_KEY` | ninguno | no | no | Activa la facturación y habilita el proveedor de pagos Alunta. |
 | `ALUNTA_WEBHOOK_SECRET` | ninguno | con `ALUNTA_API_KEY` | no | Verifica los webhooks de Alunta. Sin él, el webhook responde 503 y no procesa nada. |
 | `ALUNTA_WEBHOOK_ALLOW_UNSIGNED` | ninguno | no | no | `1` o `true` acepta webhooks de Alunta sin firma cuando el secreto está configurado. Solo para desarrollo; se ignora con `NODE_ENV=production`. |

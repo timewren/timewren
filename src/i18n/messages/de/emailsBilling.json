@@ -170,5 +170,18 @@
     "button": "Abonnement ansehen",
     "changedMind": "Hast du es dir anders überlegt oder möchtest du etwas ergänzen, schreibe an {email}.",
     "subject": "Wir haben deine TimeTrack-Pausenanfrage erhalten"
+  },
+  "paymentInvoice": {
+    "preview": "Du kannst {amount} ohne Anmeldung bezahlen",
+    "subjectWarning": "Rechnung {number} für {brand} ist nicht bezahlt",
+    "subjectUrgent": "Letzte Warnung: Rechnung {number} für {brand} ist nicht bezahlt",
+    "headingWarning": "Rechnung {number} ist nicht bezahlt",
+    "headingUrgent": "Letzte Warnung zu Rechnung {number}",
+    "body": "Die Zahlung für dein {brand}-Abonnement ist nicht durchgegangen. Rechnung {number} über **{amount}** ist noch offen. Du kannst sie hier ohne Anmeldung bezahlen.",
+    "calloutTitle": "Der Zugang wird nach 7 Tagen geschlossen",
+    "calloutBody": "Dein Zugang zu {brand} wird 7 Tage nach der ersten fehlgeschlagenen Zahlung geschlossen. Deine Daten bleiben erhalten.",
+    "button": "Rechnung bezahlen",
+    "linkNote": "Der Link gilt 72 Stunden und kann einmal verwendet werden.",
+    "cardNote": "Du bezahlst nur diese Rechnung. Deine hinterlegte Karte wird nicht geändert. Das machst du unter [link]Abonnement[/link], wenn du angemeldet bist."
   }
 }

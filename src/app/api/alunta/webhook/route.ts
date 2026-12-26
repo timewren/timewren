@@ -31,6 +31,7 @@ import {
   loadSeatAddOns,
   paidExtraSeats,
 } from "@/lib/billing/seat-addons";
+import { clearSeatStop } from "@/lib/billing/seat-stops";
 import {
   type AluntaSubSummary,
   baseCheckoutRelinkDecision,
@@ -364,6 +365,15 @@ export async function POST(request: Request) {
         case "subscription.updated":
         case "subscription.renewed":
         case "subscription.resumed":
+          // Genoptages pladserne, også uden om appen, gælder kundens tidligere
+          // stop ikke længere som bevis for at genoptage dem igen (#1683).
+          if (
+            payload.event === "subscription.resumed" &&
+            payload.data.subscription &&
+            isAluntaSeatsPlan(payload.data.subscription.plan?.uuid)
+          ) {
+            await clearSeatStop(db, payload.data.subscription.uuid);
+          }
           reviewNote =
             (
               await handleSubscriptionUpdated(payload.data, {

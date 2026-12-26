@@ -218,6 +218,8 @@ export type CancelPlanResult =
   | {
       ok: true;
       needsReview: boolean;
+      /** Pladserne kunne ikke kontrolleres efter opsigelsen af planen. */
+      seatsUnconfirmed: boolean;
       /** Planen, som Alunta har den efter opsigelsen. */
       plan: AluntaSubscription | null;
     };
@@ -241,6 +243,49 @@ async function rememberStop(
       extra: { subscriptionRowId: owner.id, seatUuid: seat.uuid },
     });
   }
+}
+
+/**
+ * Stop pladser, en samtidig genoptagelse har sat i gang, mens planen blev
+ * opsagt. Begge sider skriver først og læser bagefter:
+ * - genoptagelsen genoptager pladserne og læser så planen (resumeSeats)
+ * - opsigelsen opsiger planen og læser så pladserne (her)
+ * Ser genoptagelsen planen løbe, er planens opsigelse endnu ikke skrevet, og så
+ * ser læsningen her de løbende pladser. Mindst én af dem opdager det altså, når
+ * Alunta svarer med det, der senest er skrevet. Uden lås, fordi der ikke må
+ * holdes en databaseforbindelse under kald til Alunta.
+ */
+async function stopSeatsAfterPlan(
+  db: WriteDb,
+  owner: SeatAddOnOwner,
+  before: SeatAddOns,
+  withPlan: boolean,
+): Promise<boolean> {
+  // Kan listen ikke læses, opsiges de pladser, der var kendt før.
+  let seats = [...before.renewing, ...before.ending];
+  const failures: unknown[] = [];
+  try {
+    seats = (await loadSeatAddOns(db, owner)).renewing;
+  } catch (err) {
+    failures.push(err);
+  }
+  for (const seat of seats) {
+    try {
+      await cancelUnlessEnding(seat.uuid, (stopped) =>
+        rememberStop(db, owner, stopped, withPlan),
+      );
+    } catch (err) {
+      failures.push(err);
+    }
+  }
+  if (failures.length === 0) return true;
+  await alarmSeatAddOns(
+    owner,
+    "Det er ikke bekræftet, at alle ekstra pladser er stoppet, efter at planen blev opsagt. Tjek dem manuelt.",
+    seats.map((s) => s.uuid),
+    failures[0],
+  );
+  return false;
 }
 
 /**
@@ -296,19 +341,27 @@ export async function cancelPlanAndSeats(
   }
 
   let plan: AluntaSubscription | null = null;
+  let seatsUnconfirmed = false;
   if (planUuid) {
+    let planError: unknown;
     try {
       plan = await cancelUnlessEnding(planUuid);
     } catch (err) {
+      planError = err;
+    }
+    // Også efter en fejl: Alunta kan have opsagt planen, uden at svaret kom.
+    seatsUnconfirmed = !(await stopSeatsAfterPlan(db, owner, addOns, withPlan));
+    if (!plan) {
       await alarmSeatAddOns(
         owner,
         seatsStopped > 0
           ? "Planen kunne ikke opsiges, men dens ekstra pladser er opsagt."
           : "Planen kunne ikke opsiges.",
         [planUuid],
-        err,
+        planError,
       );
-      return { ok: false, failed: "plan", seatsStopped };
+      const failed = seatsUnconfirmed ? "seats" : "plan";
+      return { ok: false, failed, seatsStopped };
     }
   }
 
@@ -319,7 +372,12 @@ export async function cancelPlanAndSeats(
       addOns.unclear.map((s) => s.uuid),
     );
   }
-  return { ok: true, needsReview: addOns.unclear.length > 0, plan };
+  return {
+    ok: true,
+    needsReview: addOns.unclear.length > 0,
+    seatsUnconfirmed,
+    plan,
+  };
 }
 
 /**
@@ -372,22 +430,74 @@ async function resumeUnlessLive(uuid: string): Promise<void> {
   }
 }
 
-/** Genoptag ét tilkøb, og ryd sporet, når det løber igen. */
+type ResumeSeatsResult =
+  | "resumed"
+  /** Planen løber, men pladserne er ikke bekræftet genoptaget. */
+  | "failed"
+  /** Planen er opsagt imens. Pladserne er stoppet igen. */
+  | "plan_ended"
+  /** Planen kunne ikke læses. Pladserne er stoppet igen. */
+  | "plan_unknown"
+  /** Pladserne kunne ikke stoppes igen. */
+  | "may_renew";
+
+/**
+ * Genoptag ét tilkøb, og ryd sporet, når det løber igen. Planen læses altid
+ * bagefter, også når genoptagelsen fejler: er den opsagt imens, stoppes
+ * pladserne igen (se stopSeatsAfterPlan).
+ */
 async function resumeSeats(
   db: WriteDb,
   owner: SeatAddOnOwner,
   seat: AluntaSubscription,
-): Promise<boolean> {
+  planUuid: string,
+  withPlan: boolean,
+): Promise<ResumeSeatsResult> {
+  let resumeError: unknown;
   try {
     await resumeUnlessLive(seat.uuid);
   } catch (err) {
+    resumeError = err ?? new Error("Genoptagelsen fejlede");
+  }
+  let planRuns = false;
+  let readError: unknown;
+  try {
+    const { data } = await alunta.subscriptions.get(planUuid);
+    planRuns = isLiveAluntaStatus(data.status);
+  } catch (err) {
+    readError = err ?? new Error("Planen kunne ikke læses");
+  }
+  if (!planRuns) {
+    try {
+      await cancelUnlessEnding(seat.uuid, (stopped) =>
+        rememberStop(db, owner, stopped, withPlan),
+      );
+    } catch (err) {
+      await alarmSeatAddOns(
+        owner,
+        "Ekstra pladser kan være genoptaget, uden at planen løber, og de kunne ikke stoppes igen. Tjek dem manuelt.",
+        [seat.uuid],
+        err,
+      );
+      return "may_renew";
+    }
+    if (!readError) return "plan_ended";
+    await alarmSeatAddOns(
+      owner,
+      "Planen kunne ikke læses, efter at dens ekstra pladser blev genoptaget. Pladserne er stoppet igen.",
+      [seat.uuid],
+      readError,
+    );
+    return "plan_unknown";
+  }
+  if (resumeError) {
     await alarmSeatAddOns(
       owner,
       "Planen løber, men det er ikke bekræftet, at dens ekstra pladser er genoptaget.",
       [seat.uuid],
-      err,
+      resumeError,
     );
-    return false;
+    return "failed";
   }
   try {
     await clearSeatStop(db, seat.uuid);
@@ -397,11 +507,15 @@ async function resumeSeats(
       extra: { subscriptionRowId: owner.id, seatUuid: seat.uuid },
     });
   }
-  return true;
+  return "resumed";
 }
 
 export type ReactivatePlanResult =
-  | { ok: false }
+  | {
+      ok: false;
+      /** Pladserne kan blive fornyet, selv om planen ikke løber. */
+      seatsMayRenew: boolean;
+    }
   | {
       ok: true;
       /** Pladsernes tilstand kunne ikke læses, så de er ikke rørt. */
@@ -444,7 +558,7 @@ export async function reactivatePlanAndSeats(
       [planUuid],
       err,
     );
-    return { ok: false };
+    return { ok: false, seatsMayRenew: false };
   }
   if (!loaded) {
     return { ok: true, seatsUnknown: true, seatsFailed: 0, seatsGone: 0 };
@@ -454,16 +568,21 @@ export async function reactivatePlanAndSeats(
   const seat = includeSeats
     ? resumableSeats(addOns, stops, { withPlan: true })
     : null;
-  const resumed = seat ? await resumeSeats(db, owner, seat) : false;
+  const resumed = seat
+    ? await resumeSeats(db, owner, seat, planUuid, true)
+    : null;
+  if (resumed && resumed !== "resumed" && resumed !== "failed") {
+    return { ok: false, seatsMayRenew: resumed === "may_renew" };
+  }
   return {
     ok: true,
     seatsUnknown: false,
-    seatsFailed: seat && !resumed ? sumQuantity([seat]) : 0,
+    seatsFailed: seat && resumed === "failed" ? sumQuantity([seat]) : 0,
     seatsGone: sumQuantity(seatsLeftOut(addOns, seat, canceledAt)),
   };
 }
 
-export type KeepSeatsResult = "resumed" | "failed" | "not_allowed";
+export type KeepSeatsResult = ResumeSeatsResult | "not_allowed";
 
 /**
  * "Behold pladserne": genoptag pladser, kunden selv stoppede, bag en plan, der
@@ -474,14 +593,16 @@ export async function keepSeats(
   owner: SeatAddOnOwner,
 ): Promise<KeepSeatsResult> {
   const { addOns, stops } = await loadWithStops(db, owner);
-  if (!isLiveAluntaStatus(addOns.plan?.status)) return "not_allowed";
+  const { plan } = addOns;
+  if (!plan || !isLiveAluntaStatus(plan.status)) return "not_allowed";
   // Et dobbeltklik: pladserne løber allerede igen.
   if (addOns.renewing.length > 0 && endingSeats(addOns).length === 0) {
     return "resumed";
   }
   const seat = resumableSeats(addOns, stops, { withPlan: false });
   if (!seat) return "not_allowed";
-  return (await resumeSeats(db, owner, seat)) ? "resumed" : "failed";
+  const withPlan = stops.get(seat.uuid)?.withPlan ?? false;
+  return resumeSeats(db, owner, seat, plan.uuid, withPlan);
 }
 
 /** Pladser, der ikke følger med, når planen genoptages. */

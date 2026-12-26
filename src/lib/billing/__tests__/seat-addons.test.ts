@@ -373,7 +373,7 @@ describe("genoptagelse", () => {
     fake.sub("base").current_period_end = fake.inDays(2);
     await cancel();
     advance(3);
-    expect(await reactivate()).toEqual({ ok: false });
+    expect(await reactivate()).toEqual({ ok: false, seatsMayRenew: false });
     expect(fake.sub("seats").status).toBe("under_cancellation");
   });
 
@@ -391,7 +391,7 @@ describe("genoptagelse", () => {
     await cancel();
     fake.writes = [];
     fake.failOnce("resume", "base");
-    expect(await reactivate()).toEqual({ ok: false });
+    expect(await reactivate()).toEqual({ ok: false, seatsMayRenew: false });
     expect(fake.writes).toEqual([]);
   });
 

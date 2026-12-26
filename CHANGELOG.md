@@ -18,6 +18,7 @@ Groups: `Breaking` (needs a `Migration` group in the same release), `Added`, `Ch
 
 - Cloud: cancelling a plan also stops the renewal of its extra seats. Each part runs until the end of the period that is already paid, and nothing is charged after that.
 - Cloud: if part of a cancellation fails, the page says what was cancelled and what was not, and cancelling again finishes the rest.
+- Cloud: if a plan is cancelled at the same moment as it or its extra seats are reactivated, for example in two browser tabs, the seats no longer keep renewing behind the cancelled plan. If this cannot be confirmed, the page says so.
 - Cloud: reactivating a plan only resumes extra seats that you cancelled together with it. Before you reactivate, the page shows which seats continue and which end, with their number and date.
 - Cloud: a cancelled plan no longer shows a next billing date.
 - Cloud: stopping or keeping extra seats never changes the plan itself.

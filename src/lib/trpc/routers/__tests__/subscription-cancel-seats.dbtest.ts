@@ -390,6 +390,44 @@ describe.skipIf(!enabled)("opsigelse af plan med ekstra pladser", () => {
     expect(fake.sub(seats).status).toBe("active");
   });
 
+  it("kan pladserne ikke læses igen efter opsigelsen, siges det, og et nyt klik gør den færdig", async () => {
+    fake.before("cancel", base, () => fake.failOnce("list"));
+    await expect(api.cancel(reason())).rejects.toMatchObject({
+      message: await tr("serverErrors", "subscription.stopSeatsFailed"),
+    });
+    expect((await row()).cancelAtPeriodEnd).toBe(true);
+    expect(mail).not.toHaveBeenCalled();
+    expect(await api.cancel(reason())).toMatchObject({ success: true });
+    expect(mail).toHaveBeenCalledTimes(1);
+  });
+
+  it("opsiges planen under en genaktivering, meldes den ikke som genaktiveret", async () => {
+    await api.cancel(reason());
+    fake.before("resume", seats, () => {
+      Object.assign(fake.sub(base), {
+        status: "under_cancellation",
+        end_date: fake.inDays(5),
+      });
+    });
+    await expect(reactivate()).rejects.toMatchObject({
+      message: await tr("serverErrors", "subscription.reactivateFailed"),
+    });
+    expect((await row()).cancelAtPeriodEnd).toBe(true);
+    expect(fake.sub(seats).status).toBe("under_cancellation");
+  });
+
+  it("genoptages pladser uden om appen, gælder kundens gamle opsigelse ikke længere", async () => {
+    await api.stopSeats(org());
+    expect(await api.seatAddOns()).toMatchObject({ resumable: 3 });
+    await fake.api.resume(seats);
+    await webhook("resumed", seats);
+    // Support opsiger dem igen med samme slutdato
+    await fake.api.cancel(seats);
+    expect(await api.seatAddOns()).toMatchObject({ resumable: 0 });
+    await expect(api.keepSeats(org())).rejects.toThrow();
+    expect(fake.sub(seats).status).toBe("under_cancellation");
+  });
+
   it("slutter planen uden om appen, får admin besked, og pladserne opsiges ikke", async () => {
     Object.assign(fake.sub(base), { status: "cancelled", end_date: null });
     await webhook("ended", base);

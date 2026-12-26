@@ -1,0 +1,329 @@
+import { AsyncLocalStorage } from "node:async_hooks";
+import type { SQL } from "drizzle-orm";
+import { PgDialect } from "drizzle-orm/pg-core";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+const holder = vi.hoisted(() => ({
+  call: (async () => {}) as (name: string, args: never[]) => Promise<unknown>,
+}));
+vi.mock("@/lib/alunta", async (importActual) => ({
+  ...(await importActual<typeof import("@/lib/alunta")>()),
+  alunta: {
+    subscriptions: new Proxy(
+      {},
+      {
+        get:
+          (_t, name: string) =>
+          (...args: never[]) =>
+            holder.call(name, args),
+      },
+    ),
+  },
+}));
+const notifyAdmin = vi.hoisted(() => vi.fn(async (..._args: unknown[]) => {}));
+vi.mock("@/lib/notifications/admin", () => ({ notifyAdmin }));
+vi.mock("@/lib/utils/sentry", () => ({ captureRouteError: vi.fn() }));
+
+import {
+  cancelPlanAndSeats,
+  keepSeats,
+  reactivatePlanAndSeats,
+} from "../seat-addons";
+import { BASE_PLAN, FakeAlunta, SEATS_PLAN } from "./fake-alunta";
+
+/**
+ * Opsigelse samtidig med genoptagelse. Hvert kald til Alunta er et skridt, og
+ * testen vælger, hvis tur det er, så alle rækkefølger prøves.
+ */
+
+const owner = {
+  id: "row-1",
+  userId: "user-1",
+  organizationId: "org-1",
+  aluntaSubscriptionId: "base",
+  aluntaCustomerId: "cust-1",
+};
+let stops: Map<string, { id: string; identifier: string }>;
+const param = (where: SQL) => new PgDialect().sqlToQuery(where).params[0];
+const db = {
+  query: {
+    subscriptions: { findMany: async () => [] },
+    verifications: {
+      findMany: async ({ where }: { where: SQL }) =>
+        [...stops.values()].filter((r) => r.identifier === param(where)),
+    },
+  },
+  insert: () => ({
+    values: (row: { id: string; identifier: string }) => ({
+      onConflictDoUpdate: async () => void stops.set(row.id, row),
+    }),
+  }),
+  delete: () => ({
+    where: async (where: SQL) => void stops.delete(param(where) as string),
+  }),
+} as never;
+
+type Actor = "resume" | "cancel";
+interface Step {
+  actor: Actor;
+  /** Kaldet, fx "resume:seats". Kundens liste er "list". */
+  call: string;
+}
+
+let fake: FakeAlunta;
+const invoke = (name: string, args: never[]) =>
+  (fake.api as never as Record<string, (...a: never[]) => Promise<unknown>>)[
+    name
+  ](...args);
+
+beforeEach(() => {
+  vi.stubEnv("ALUNTA_PLAN_TEAM_MONTHLY", BASE_PLAN);
+  vi.stubEnv("ALUNTA_PLAN_TEAM_SEATS", SEATS_PLAN);
+  vi.spyOn(console, "error").mockImplementation(() => {});
+});
+afterEach(() => {
+  vi.unstubAllEnvs();
+  vi.restoreAllMocks();
+});
+
+const flows = {
+  genaktivering: {
+    // Hele abonnementet er opsagt i appen
+    before: () => cancelPlanAndSeats(db, owner, "base"),
+    run: (): Promise<unknown> =>
+      reactivatePlanAndSeats(db, owner, "base", new Date(), {
+        includeSeats: true,
+      }),
+  },
+  "Behold pladserne": {
+    // Kun pladserne er stoppet
+    before: () => cancelPlanAndSeats(db, owner, null),
+    run: (): Promise<unknown> => keepSeats(db, owner),
+  },
+};
+type Flow = (typeof flows)[keyof typeof flows];
+
+/** Kør begge fra samme udgangspunkt. `pick` siger, hvis tur det er. */
+async function race(
+  flow: Flow,
+  pick: (waiting: Actor[], steps: Step[]) => Actor,
+  fail?: (step: Step, steps: Step[]) => boolean,
+) {
+  notifyAdmin.mockClear();
+  stops = new Map();
+  fake = new FakeAlunta(new Date());
+  fake.add("base", { plan: BASE_PLAN, paidDays: 20 });
+  fake.add("seats", { quantity: 3, paidDays: 10 });
+  holder.call = invoke;
+  await flow.before();
+
+  const actor = new AsyncLocalStorage<Actor>();
+  const steps: Step[] = [];
+  const waiting = new Map<Actor, () => Promise<void>>();
+  holder.call = (name, args) =>
+    new Promise((resolve, reject) => {
+      const who = actor.getStore() as Actor;
+      waiting.set(who, async () => {
+        const call = name.startsWith("list") ? "list" : `${name}:${args[0]}`;
+        const step = { actor: who, call };
+        const broken = fail?.(step, steps);
+        steps.push(step);
+        if (broken) reject(new Error("Alunta svarer ikke"));
+        else await invoke(name, args).then(resolve, reject);
+      });
+    });
+  let running = 2;
+  const start = <T>(who: Actor, run: () => Promise<T>) =>
+    actor.run(who, run).finally(() => {
+      running--;
+    });
+  const both = Promise.all([
+    start("resume", flow.run),
+    start("cancel", () => cancelPlanAndSeats(db, owner, "base")),
+  ]);
+  while (running > 0) {
+    await new Promise((resolve) => setImmediate(resolve));
+    if (waiting.size < running) continue;
+    if (running === 0) break;
+    const who = pick([...waiting.keys()].sort(), steps);
+    const go = waiting.get(who);
+    waiting.delete(who);
+    await go?.();
+  }
+  const [resumed, cancelled] = await both;
+  return { steps, resumed, cancelled };
+}
+
+/** Alle rækkefølger, dybde først: hvert valg prøves med begge, der venter. */
+async function everyOrder(
+  flow: Flow,
+  check: (result: Awaited<ReturnType<typeof race>>) => void,
+  fail?: (step: Step, steps: Step[]) => boolean,
+): Promise<number> {
+  let path: number[] | null = [];
+  let count = 0;
+  while (path) {
+    const chosen: number[] = [];
+    const options: number[] = [];
+    const prefix: number[] = path;
+    const result = await race(
+      flow,
+      (waiting) => {
+        const i = prefix[chosen.length] ?? 0;
+        chosen.push(i);
+        options.push(waiting.length);
+        return waiting[i];
+      },
+      fail,
+    );
+    check(result);
+    count++;
+    let last = chosen.length - 1;
+    while (last >= 0 && chosen[last] + 1 >= options[last]) last--;
+    path = last < 0 ? null : [...chosen.slice(0, last), chosen[last] + 1];
+  }
+  return count;
+}
+
+const runs = (uuid: string) => fake.sub(uuid).status === "active";
+const order = (steps: Step[]) =>
+  steps.map((s) => `${s.actor} ${s.call}`).join(", ");
+
+/** Pladserne løber aldrig bag en opsagt plan og trækkes ikke igen. */
+function expectNoSeatsBehind(steps: Step[]) {
+  if (runs("base")) return;
+  expect(runs("seats"), order(steps)).toBe(false);
+  fake.advance(400);
+  expect(fake.charges, order(steps)).toEqual([]);
+}
+
+/** De fire afgørende kald i den rækkefølge, de skete. */
+function decisive(steps: Step[]): string | null {
+  const resumeAt = steps.findIndex((s) => s.call === "resume:seats");
+  const cancelAt = steps.findIndex(
+    (s) => s.actor === "cancel" && s.call === "cancel:base",
+  );
+  if (resumeAt < 0 || cancelAt < 0) return null;
+  const readPlan = steps.findIndex(
+    (s, i) => i > resumeAt && s.actor === "resume" && s.call === "get:base",
+  );
+  const readSeats = steps.findIndex(
+    (s, i) => i > cancelAt && s.actor === "cancel" && s.call === "list",
+  );
+  if (readPlan < 0 || readSeats < 0) return null;
+  return [
+    [resumeAt, "genoptag pladser"],
+    [readPlan, "læs plan"],
+    [cancelAt, "opsig plan"],
+    [readSeats, "læs pladser"],
+  ]
+    .sort(([a], [b]) => Number(a) - Number(b))
+    .map(([, name]) => name)
+    .join(", ");
+}
+
+const permutations = (items: string[]): string[][] =>
+  items.length < 2
+    ? [items]
+    : items.flatMap((x) =>
+        permutations(items.filter((y) => y !== x)).map((rest) => [x, ...rest]),
+      );
+/** Hver side skriver, før den læser. Det giver 6 af de 24 rækkefølger. */
+const possible = permutations([
+  "genoptag pladser",
+  "læs plan",
+  "opsig plan",
+  "læs pladser",
+]).filter(
+  (p) =>
+    p.indexOf("genoptag pladser") < p.indexOf("læs plan") &&
+    p.indexOf("opsig plan") < p.indexOf("læs pladser"),
+);
+
+it("i ingen mulig rækkefølge læser begge, før den anden har skrevet", () => {
+  expect(possible).toHaveLength(6);
+  for (const p of possible) {
+    const resumeMisses = p.indexOf("læs plan") < p.indexOf("opsig plan");
+    const cancelMisses =
+      p.indexOf("læs pladser") < p.indexOf("genoptag pladser");
+    expect(resumeMisses && cancelMisses).toBe(false);
+  }
+});
+
+describe.each(Object.entries(flows))("opsigelse under %s", (_name, flow) => {
+  it("alle rækkefølger: ingen pladser løber bag en opsagt plan", async () => {
+    const seen = new Set<string | null>();
+    const count = await everyOrder(flow, ({ steps, cancelled }) => {
+      seen.add(decisive(steps));
+      // Er planen nået at blive genaktiveret igen, siger svaret det
+      if (!cancelled.ok) expect(runs("base"), order(steps)).toBe(true);
+      expectNoSeatsBehind(steps);
+    });
+    expect(count).toBeGreaterThan(20);
+    // Alle mulige rækkefølger af de fire kald er med
+    expect([...seen]).toEqual(
+      expect.arrayContaining(possible.map((p) => p.join(", "))),
+    );
+  });
+
+  it("alle rækkefølger, når planen ikke kan læses igen", async () => {
+    await everyOrder(
+      flow,
+      ({ steps, resumed }) => {
+        expectNoSeatsBehind(steps);
+        const unread = steps.some(
+          (s) => s.actor === "resume" && s.call === "get:base",
+        );
+        if (!unread || runs("seats")) return;
+        expect(resumed, order(steps)).not.toBe("resumed");
+        expect(resumed, order(steps)).not.toMatchObject({
+          ok: true,
+          seatsFailed: 0,
+          seatsGone: 0,
+        });
+      },
+      (step, steps) =>
+        step.actor === "resume" &&
+        step.call === "get:base" &&
+        steps.some((s) => s.call === "resume:seats"),
+    );
+  });
+
+  it("alle rækkefølger, når pladserne ikke kan læses igen: svaret er ærligt", async () => {
+    await everyOrder(
+      flow,
+      ({ steps, cancelled }) => {
+        expectNoSeatsBehind(steps);
+        expect(cancelled.ok && !cancelled.seatsUnconfirmed, order(steps)).toBe(
+          false,
+        );
+        expect(notifyAdmin).toHaveBeenCalled();
+      },
+      (step, steps) =>
+        step.actor === "cancel" &&
+        step.call === "list" &&
+        steps.some((s) => s.actor === "cancel"),
+    );
+  });
+
+  it("kan pladserne ikke stoppes igen, siges det, og admin får besked", async () => {
+    // Planen opsiges lige før pladsernes genoptagelse
+    const { resumed } = await race(
+      flow,
+      (waiting, steps) => {
+        const resumedPlan =
+          flow.run === flows["Behold pladserne"].run
+            ? steps.some((s) => s.actor === "resume" && s.call === "list")
+            : steps.some((s) => s.call === "resume:base");
+        const want = resumedPlan ? "cancel" : "resume";
+        return waiting.includes(want) ? want : waiting[0];
+      },
+      (step) => step.actor === "resume" && step.call === "cancel:seats",
+    );
+    expect(runs("base")).toBe(false);
+    expect([{ ok: false, seatsMayRenew: true }, "may_renew"]).toContainEqual(
+      resumed,
+    );
+    expect(notifyAdmin).toHaveBeenCalledTimes(1);
+  });
+});

@@ -854,6 +854,14 @@ export const subscriptionRouter = router({
           updatedAt: now,
         })
         .where(eq(subscriptions.id, subscription.id));
+      // Planen er opsagt, men bekræft intet, før pladserne også er det. Et nyt
+      // klik gør resten færdigt og sender bekræftelsen.
+      if (result.seatsUnconfirmed) {
+        throw new TRPCError({
+          code: "BAD_GATEWAY",
+          message: await tr("serverErrors", "subscription.stopSeatsFailed"),
+        });
+      }
       // Årsagens tidspunkt sættes én gang pr. opsigelse og afgør, hvem der
       // sender bekræftelsen: et dobbeltklik eller et nyt forsøg sender ikke
       // en til.
@@ -1015,18 +1023,20 @@ export const subscriptionRouter = router({
           });
         }
       }
-      if (result === "not_allowed") {
+      if (result === "not_allowed" || result === "plan_ended") {
         throw badRequest(
           await tr("serverErrors", "subscription.seatsNotResumable"),
         );
       }
-      if (result === "failed") {
+      if (result !== "resumed") {
+        const key = {
+          failed: "reactivateSeatsFailed",
+          plan_unknown: "seatsLookupFailed",
+          may_renew: "stopSeatsFailed",
+        }[result];
         throw new TRPCError({
           code: "BAD_GATEWAY",
-          message: await tr(
-            "serverErrors",
-            "subscription.reactivateSeatsFailed",
-          ),
+          message: await tr("serverErrors", `subscription.${key}`),
         });
       }
       return { success: true };
@@ -1171,7 +1181,12 @@ export const subscriptionRouter = router({
       if (!result.ok) {
         throw new TRPCError({
           code: "BAD_GATEWAY",
-          message: await tr("serverErrors", "subscription.reactivateFailed"),
+          message: await tr(
+            "serverErrors",
+            result.seatsMayRenew
+              ? "subscription.stopSeatsFailed"
+              : "subscription.reactivateFailed",
+          ),
         });
       }
 

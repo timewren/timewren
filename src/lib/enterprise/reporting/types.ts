@@ -7,6 +7,7 @@
  * Fakta er allerede org-scopede og scope-filtrerede (getVisibleScope) når de
  * ligger her — aggregeringen filtrerer kun på rapportens egne filtre.
  */
+import type { OvertimeLedgerType } from "../overtime-ledger";
 import type { PayrollMappingConfig } from "../payroll/mapping";
 
 /**
@@ -110,8 +111,7 @@ export type FlexFact = {
 export type OvertimeFact = {
   userId: string;
   date: string;
-  /** earned | used | paid_out | other */
-  type: string;
+  type: OvertimeLedgerType;
   hours: number;
 };
 

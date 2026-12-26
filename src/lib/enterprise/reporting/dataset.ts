@@ -46,6 +46,7 @@ import { copenhagenDateSql } from "@/lib/time/date-bounds";
 import { effectiveEndDate } from "../absence-registration";
 import { presenceByUserDay } from "../breaks";
 import { loadEmploymentPeriods } from "../employment";
+import type { OvertimeLedgerType } from "../overtime-ledger";
 import type {
   DayCondition,
   MappingSource,
@@ -610,7 +611,7 @@ export async function buildEnterpriseDataset(
       // aldrig null her: forespørgslen filtrerer på userIds (#499, SET NULL)
       userId: o.userId as string,
       date: o.weekStart ?? toCopenhagenDateStr(o.createdAt),
-      type: o.type,
+      type: o.type as OvertimeLedgerType,
       hours: Number(o.hours) || 0,
     })),
     checkIns: checkInFacts,

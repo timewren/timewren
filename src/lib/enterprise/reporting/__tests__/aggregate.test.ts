@@ -446,7 +446,7 @@ describe("aggregateDataset — flex, overtid, check-ind, ferieregnskab", () => {
       overtime: [
         { userId: "u1", date: "2026-03-02", type: "earned", hours: 4 },
         { userId: "u1", date: "2026-03-02", type: "used", hours: -1.5 },
-        { userId: "u1", date: "2026-03-09", type: "paid_out", hours: -1 },
+        { userId: "u1", date: "2026-03-09", type: "payout", hours: -1 },
       ],
       checkIns: [
         { userId: "u1", date: "2026-03-02", hours: 8, breakDeductedHours: 0.5 },

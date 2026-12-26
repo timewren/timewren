@@ -10,6 +10,12 @@ Groups: `Breaking` (needs a `Migration` group in the same release), `Added`, `Ch
 
 ## [Unreleased]
 
+## [0.44.2] - 2026-12-26
+
+### Fixed
+
+- Payroll and reports: overtime recorded as paid out was missing from the payroll file, the payroll preview and the reports in every public version up to 0.44.1, and on the hosted service since 27 August 2026. It is now included. If you have recorded paid out overtime, check your earlier payroll files. An earlier period that you export again now includes those hours, so do not pay them twice if you already paid them by hand. A payout recorded by mistake is included too, even if a correction has set the balance right. The balance on the overtime page was right all along.
+
 ## [0.44.1] - 2026-12-26
 
 ### Fixed

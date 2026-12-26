@@ -440,7 +440,7 @@ export function mapFactsToWageLines(input: MappingInput): MappingResult {
         ? "overtime_earned"
         : f.type === "used"
           ? "overtime_used"
-          : f.type === "paid_out"
+          : f.type === "payout"
             ? "overtime_paid_out"
             : null;
     if (!source) continue;

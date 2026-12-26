@@ -588,7 +588,7 @@ export function aggregateDataset(
     apply(withTime(employeeKeys(e), f.date), f.userId, (acc) => {
       if (f.type === "earned") acc.overtimeEarned += f.hours;
       else if (f.type === "used") acc.overtimeUsed += Math.abs(f.hours);
-      else if (f.type === "paid_out") acc.overtimePaidOut += Math.abs(f.hours);
+      else if (f.type === "payout") acc.overtimePaidOut += Math.abs(f.hours);
     });
   }
 

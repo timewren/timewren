@@ -489,7 +489,7 @@ describe("mapFactsToWageLines — overtid, flex, pause", () => {
       ...emptyInput,
       config: cfg,
       overtime: [
-        { userId: "u1", date: "2026-03-02", type: "paid_out", hours: -5 },
+        { userId: "u1", date: "2026-03-02", type: "payout", hours: -5 },
         { userId: "u1", date: "2026-03-02", type: "earned", hours: 2 },
         { userId: "u1", date: "2026-03-02", type: "adjustment", hours: 1 },
       ],

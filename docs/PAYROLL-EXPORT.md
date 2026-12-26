@@ -66,6 +66,12 @@ tilvalg. Datasættet er aldrig trunkeret.
   timer flere gange. Anbefalet: aktivitet → grundlønart, og derudover
   ENTEN `overtime_paid_out`/`overtime_used` (når overtidsmodulet bruges)
   ELLER flex — aldrig `overtime_earned` og `flex_positive` samtidig.
+- **Optjent og udbetalt overtid: vælg én.** Har både `overtime_earned` og
+  `overtime_paid_out` en regel, kommer de samme timer med to gange: når de
+  optjenes, og når de udbetales.
+- **En udbetaling kan ikke fortrydes i lønfilen.** En korrektion retter saldoen,
+  men er ikke en lønlinje. Er en udbetaling registreret ved en fejl, så ret
+  timerne i lønsystemet.
 - **Overtid dateres på ugestart.** Overtidsfakta udvælges på
   registreringstidspunktet (`createdAt`) men dateres på `weekStart`
   (præeksisterende adfærd i rapportlaget). Dagsbetingelser (weekend/

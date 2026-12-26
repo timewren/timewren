@@ -2,12 +2,14 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { type FakeImapFlow, mailbox } from "./fake-imapflow";
 
 const instances = vi.hoisted(() => [] as unknown[]);
+const optionsSeen = vi.hoisted(() => [] as unknown[]);
 vi.mock("imapflow", async () => {
   const fake = await import("./fake-imapflow");
   return {
     ImapFlow: class extends fake.FakeImapFlow {
-      constructor() {
+      constructor(options: unknown) {
         super();
+        optionsSeen.push(options);
         instances.push(this);
       }
     },
@@ -35,6 +37,13 @@ describe("ImapClientService", () => {
       { uid: 507, messageId: "<b@k.test>", subject: "B" },
       { uid: 510, messageId: "<c@k.test>", subject: "C" },
     ];
+  });
+
+  it("does not tell the mail server which kernel we run", () => {
+    client();
+    expect(optionsSeen.at(-1)).toMatchObject({
+      clientInfo: { "os-version": false },
+    });
   });
 
   it("finder nye mails på UID, ikke på rækkenummer", async () => {

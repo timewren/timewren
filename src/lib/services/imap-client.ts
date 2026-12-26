@@ -99,6 +99,8 @@ export class ImapClientService {
         user: config.user,
         pass: config.password,
       },
+      // The customer's mail server does not need our kernel version.
+      clientInfo: { "os-version": false },
       logger: false,
       connectionTimeout: 15_000,
     });

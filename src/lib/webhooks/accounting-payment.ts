@@ -14,6 +14,7 @@ import {
 } from "@/lib/invoices/follow-export";
 import { invoiceLabel } from "@/lib/invoices/invoice-label";
 import { markInvoicePaid } from "@/lib/invoices/mark-paid";
+import { loadMissingPriceLines } from "@/lib/invoices/missing-prices";
 import { isOneOreOrLess } from "@/lib/invoices/provider-check";
 import { describeDifferences } from "@/lib/invoices/provider-export";
 import { hasLink } from "@/lib/invoices/provider-link";
@@ -73,7 +74,8 @@ type UnregisteredReason =
   | "paymentAmountDiffers"
   | "paymentAmountDiffersUnfollowed"
   | "paymentDiffers"
-  | "paymentNotIssued";
+  | "paymentNotIssued"
+  | "paymentPriceMissing";
 
 /**
  * Tells the user in the activity log (Settings → Integrations) that a payment
@@ -200,6 +202,17 @@ export async function settlePaidInvoice(
     const now = await readLinked();
     if (!now) return false;
     if (now.status === "draft") {
+      if ((await loadMissingPriceLines(db, now.id)).length > 0) {
+        await logUnregisteredPayment(
+          source,
+          now,
+          linked.connectedUserId,
+          "paymentPriceMissing",
+          netThere,
+          blocked,
+        );
+        return false;
+      }
       const sameAmount =
         netThere !== undefined && isOneOreOrLess(netThere - Number(now.amount));
       if (follows || !sameAmount) {

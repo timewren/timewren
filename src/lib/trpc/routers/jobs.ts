@@ -55,7 +55,9 @@ import { nonDemoTime } from "@/lib/demo/time";
 import { roundMoney } from "@/lib/format";
 import { clientVatTreatmentSql } from "@/lib/invoices/client-vat-treatment";
 import { draftInvoiceNumber } from "@/lib/invoices/draft-number";
+import { markMissingPrices } from "@/lib/invoices/missing-prices";
 import { withInvoiceHours } from "@/lib/invoicing/entry-rounding";
+import { sumHoursWithoutRate } from "@/lib/invoicing/missing-rate";
 import { unbilledTimeEntryFilter } from "@/lib/invoicing/unbilled";
 import {
   buildJobInvoiceLines,
@@ -1595,6 +1597,9 @@ async function loadInvoiceSource(
     project,
     clientId,
     fixedPriceInvoiced: invoicedBefore,
+    hoursWithoutRate: sumHoursWithoutRate(
+      billedEntries.map((e) => ({ hours: e.hours, billableRate: e.rate })),
+    ),
     sourceItems,
     ...result,
   };
@@ -1611,6 +1616,7 @@ const invoicingRouter = router({
         fixedPriceRemaining,
         fixedPriceInvoiced: invoicedBefore,
         onAccountExceedsRemaining,
+        hoursWithoutRate,
       } = await loadInvoiceSource(ctx, input);
       return {
         lines,
@@ -1619,6 +1625,7 @@ const invoicingRouter = router({
         fixedPriceInvoiced: invoicedBefore,
         fixedPriceRemaining,
         onAccountExceedsRemaining,
+        hoursWithoutRate,
       };
     }),
 
@@ -1826,6 +1833,7 @@ const invoicingRouter = router({
               projectId: project.id,
             })),
           );
+          await markMissingPrices(tx, created.id);
           if (signed.length > 0) {
             await tx
               .update(jobTimesheets)

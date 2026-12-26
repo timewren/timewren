@@ -423,5 +423,21 @@
     "wasSent": "{provider} ji odeslal",
     "notSent": "Nebyla odeslána",
     "resolved": "Stav e-mailu uložen"
+  },
+  "priceMissing": {
+    "title": "U některých řádků chybí cena",
+    "draft": "Zadejte hodinovou sazbu pro každý řádek, nebo zvolte, že je čas zdarma. Dokud cena chybí, fakturu nelze odeslat ani exportovat. Koncept je uložený.",
+    "issued": "Faktura je vystavená, takže cenu nelze změnit. Než ji odešlete znovu, potvrďte, že je čas zdarma. Pokud to není správně, vytvořte dobropis.",
+    "price": "Hodinová sazba ({currency})",
+    "free": "Čas je zdarma (0 {currency})",
+    "save": "Uložit ceny",
+    "saved": "Ceny uloženy",
+    "savedSome": "Uloženo. U některých řádků cena stále chybí.",
+    "savedAsDraft": "Faktura je uložená jako koncept, protože u některých řádků chybí cena.",
+    "failed": "Ceny se nepodařilo uložit"
+  },
+  "missingRate": {
+    "entry": "Chybí hodinová sazba",
+    "preview": "{time} bez hodinové sazby se v částce počítá jako 0. Nastavte sazbu u klienta nebo projektu a čas znovu uložte, nebo vytvořte koncept a cenu opravte tam."
   }
 }

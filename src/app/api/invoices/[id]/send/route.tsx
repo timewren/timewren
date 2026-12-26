@@ -22,6 +22,10 @@ import {
 } from "@/lib/invoice-pdf";
 import { isDraftInvoiceNumber } from "@/lib/invoices/draft-number";
 import { issuedValues } from "@/lib/invoices/issued-values";
+import {
+  loadMissingPriceLines,
+  missingPriceMessage,
+} from "@/lib/invoices/missing-prices";
 import { ensureRealInvoiceNumber } from "@/lib/invoices/numbering";
 import { invoicePdfTotals } from "@/lib/invoices/pdf-totals";
 import { invoiceSendBlocker } from "@/lib/invoices/send-guard";
@@ -187,6 +191,22 @@ export async function POST(
       return NextResponse.json(
         { error: await tr("serverErrors", blocker) },
         { status: 409 },
+      );
+    }
+
+    const missingPriceLines = await loadMissingPriceLines(
+      db,
+      invoice.id,
+      invoice,
+    );
+    if (missingPriceLines.length > 0) {
+      return NextResponse.json(
+        {
+          error: await missingPriceMessage(missingPriceLines),
+          code: "INVOICE_PRICE_MISSING",
+          missingPriceLines,
+        },
+        { status: 422 },
       );
     }
 

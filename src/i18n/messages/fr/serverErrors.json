@@ -277,7 +277,11 @@
       "ambiguousDate": "AMBIGUOUS_DATE_FORMAT: Impossible de détecter automatiquement le format de date. Choisissez-le manuellement.",
       "noValidRows": "Aucune ligne valide trouvée dans le fichier CSV.",
       "unknownClient": "Client inconnu"
-    }
+    },
+    "staysDraft": {
+      "priceMissing": "{invoice} est comptabilisée dans {provider}, mais une ou plusieurs lignes n’ont pas de prix dans TimeTrack. Elle reste donc un brouillon. Ouvrez la facture et saisissez le prix, ou confirmez qu’il est de 0."
+    },
+    "paymentPriceMissing": "{provider} indique que {invoice} est payée, mais une ou plusieurs lignes n’ont pas de prix dans TimeTrack. Elle reste donc un brouillon. Ouvrez la facture et saisissez le prix, ou confirmez qu’il est de 0. Marquez-la ensuite vous-même comme envoyée et payée."
   },
   "invoices": {
     "companyProfileMissing": "Les informations de l'entreprise sont manquantes. Elles doivent figurer sur la facture : renseignez-les sous Paramètres → Profil de l'entreprise (ou demandez à un administrateur) avant de créer la première facture.",
@@ -302,7 +306,9 @@
     "clientHasNoEmail": "Le client n'a pas d'adresse e-mail",
     "exportInProgress": "Cette facture est déjà en cours d'export. Réessayez dans un instant.",
     "providerEmailUncertain": "Nous n'avons pas pu confirmer que votre logiciel de comptabilité a envoyé la facture. Vérifiez le statut de l'e-mail dans Billy ou Dinero et indiquez le résultat sur la page de la facture avant de la renvoyer.",
-    "sendReviewChanged": "La facture a changé après votre confirmation. Rouvrez la confirmation."
+    "sendReviewChanged": "La facture a changé après votre confirmation. Rouvrez la confirmation.",
+    "priceMissing": "La facture n’a pas été émise, envoyée ni exportée, car ces lignes n’ont pas de prix : {lines}. Saisissez un prix sur les lignes, ou ouvrez la facture sur le web et confirmez que le prix est 0.",
+    "priceAlreadySet": "La ligne a déjà un prix. Rechargez la facture pour le voir."
   },
   "logbook": {
     "ownOnly": "Vous ne pouvez consulter que votre propre carnet de déplacements",

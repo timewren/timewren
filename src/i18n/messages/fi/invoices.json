@@ -423,5 +423,21 @@
     "wasSent": "{provider} lähetti sen",
     "notSent": "Sitä ei lähetetty",
     "resolved": "Sähköpostin tila tallennettu"
+  },
+  "priceMissing": {
+    "title": "Joiltakin riveiltä puuttuu hinta",
+    "draft": "Anna jokaiselle riville tuntihinta tai valitse, että aika on ilmaista. Laskua ei voi lähettää eikä viedä niin kauan kuin hinta puuttuu. Luonnos on tallennettu.",
+    "issued": "Lasku on annettu, joten hintaa ei voi muuttaa. Vahvista, että aika on ilmaista, ennen kuin lähetät sen uudelleen. Jos se on väärin, luo hyvityslasku.",
+    "price": "Tuntihinta ({currency})",
+    "free": "Aika on ilmaista (0 {currency})",
+    "save": "Tallenna hinnat",
+    "saved": "Hinnat tallennettu",
+    "savedSome": "Tallennettu. Joiltakin riveiltä puuttuu yhä hinta.",
+    "savedAsDraft": "Lasku on tallennettu luonnoksena, koska joiltakin riveiltä puuttuu hinta.",
+    "failed": "Hintojen tallennus epäonnistui"
+  },
+  "missingRate": {
+    "entry": "Ei tuntihintaa",
+    "preview": "{time} ilman tuntihintaa lasketaan summaan nollana. Aseta tuntihinta asiakkaalle tai projektille ja tallenna aika uudelleen, tai luo luonnos ja korjaa hinta siinä."
   }
 }

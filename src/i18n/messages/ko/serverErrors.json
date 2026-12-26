@@ -277,7 +277,11 @@
       "ambiguousDate": "AMBIGUOUS_DATE_FORMAT: 날짜 형식을 자동으로 감지하지 못했어요. 직접 선택해 주세요.",
       "noValidRows": "CSV 파일에서 올바른 행을 찾지 못했어요.",
       "unknownClient": "알 수 없는 클라이언트"
-    }
+    },
+    "staysDraft": {
+      "priceMissing": "{invoice}은(는) {provider}에 기록되었지만 TimeTrack에서 가격이 없는 항목이 있어요. 그래서 아직 초안이에요. 청구서를 열어 가격을 입력하거나 0인지 확인하세요."
+    },
+    "paymentPriceMissing": "{provider}에서 {invoice}이(가) 결제되었다고 알려 왔지만 TimeTrack에서 가격이 없는 항목이 있어요. 그래서 아직 초안이에요. 청구서를 열어 가격을 입력하거나 0인지 확인하세요. 그런 다음 직접 보냄과 결제됨으로 표시하세요."
   },
   "invoices": {
     "companyProfileMissing": "회사 정보가 없어요. 청구서에 표시되어야 하므로 첫 청구서를 만들기 전에 설정 → 회사 프로필에서 입력하거나 관리자에게 요청하세요.",
@@ -302,7 +306,9 @@
     "clientHasNoEmail": "클라이언트에게 이메일 주소가 없어요",
     "exportInProgress": "이 청구서는 이미 내보내는 중입니다. 잠시 후 다시 시도하세요.",
     "providerEmailUncertain": "회계 프로그램이 청구서를 보냈는지 확인할 수 없습니다. Billy 또는 Dinero에서 이메일 상태를 확인하고 다시 보내기 전에 청구서 페이지에 결과를 표시하세요.",
-    "sendReviewChanged": "확인한 후 청구서가 변경되었습니다. 확인 창을 다시 여세요."
+    "sendReviewChanged": "확인한 후 청구서가 변경되었습니다. 확인 창을 다시 여세요.",
+    "priceMissing": "다음 항목에 가격이 없어 청구서를 발행하거나 보내거나 내보내지 않았어요: {lines}. 항목에 가격을 입력하거나 웹에서 청구서를 열어 가격이 0인지 확인하세요.",
+    "priceAlreadySet": "이 항목에는 이미 가격이 있어요. 청구서를 새로고침해 확인하세요."
   },
   "logbook": {
     "ownOnly": "내 운행 일지만 볼 수 있어요",

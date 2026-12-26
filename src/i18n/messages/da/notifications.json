@@ -206,6 +206,14 @@
     "renewalDraft": {
       "title": "Fakturakladde klar: klippekort \"{name}\"",
       "message": "Klippekortet \"{name}\" er fornyet, og fakturaen for den nye periode er oprettet som kladde. Gennemse og udsted den, når den er klar."
+    },
+    "recurringOneNoPrice": {
+      "title": "Fakturakladde mangler en pris: {name}",
+      "message": "Den gentagne faktura \"{name}\" ({amount} ekskl. moms) er oprettet som kladde, men en eller flere linjer mangler en pris. Åbn kladden, og angiv prisen, eller bekræft, at den er 0, før du udsteder fakturaen."
+    },
+    "recurringManyNoPrice": {
+      "title": "{count} gentagne fakturaer er kladder, og nogle mangler en pris",
+      "message": "{list} er oprettet som kladder. En eller flere linjer mangler en pris. Angiv prisen, eller bekræft, at den er 0, før du udsteder fakturaerne."
     }
   },
   "admin": {

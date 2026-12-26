@@ -199,6 +199,14 @@
     "renewalDraft": {
       "title": "Fakturautkast redo: timbank \"{name}\"",
       "message": "Timbanken \"{name}\" har förnyats, och fakturan för den nya perioden har skapats som utkast. Granska och utfärda den när den är klar."
+    },
+    "recurringOneNoPrice": {
+      "title": "Fakturautkast saknar pris: {name}",
+      "message": "Den återkommande fakturan \"{name}\" ({amount} exkl. moms) har skapats som utkast, men en eller flera rader saknar pris. Öppna utkastet och ange priset, eller bekräfta att det är 0, innan du utfärdar fakturan."
+    },
+    "recurringManyNoPrice": {
+      "title": "{count} återkommande fakturor är utkast och några saknar pris",
+      "message": "{list} har skapats som utkast. En eller flera rader saknar pris. Ange priset, eller bekräfta att det är 0, innan du utfärdar fakturorna."
     }
   },
   "admin": {

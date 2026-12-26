@@ -26,7 +26,10 @@ import {
 
 const enabled = process.env.TT_DB_TESTS === "1";
 
-async function setup(client: { roundInvoiceHours?: boolean } = {}) {
+async function setup(
+  client: { roundInvoiceHours?: boolean } = {},
+  extra: Record<string, unknown>[] = [],
+) {
   const account = await seedAccount();
   const key = await createApiKey(account);
   const clientId = await createClientRow(account, {
@@ -61,6 +64,7 @@ async function setup(client: { roundInvoiceHours?: boolean } = {}) {
       entry({}),
       entry({ clientId: null, projectId: project.id, hours: "2.00" }),
       entry({ isPrepaid: true, hours: "3.00" }),
+      ...extra.map(entry),
     ] as never);
   return { account, key, clientId };
 }
@@ -80,6 +84,15 @@ describe.skipIf(!enabled)("MCP preview_invoice", () => {
     expect(
       await db.select().from(invoices).where(eq(invoices.clientId, clientId)),
     ).toHaveLength(0);
+  });
+
+  it("tells how many hours have no hourly rate", async () => {
+    const { key, clientId } = await setup({}, [
+      { billableRate: null, hours: "4.00" },
+      { billableRate: "0.00", hours: "5.00" },
+    ]);
+    const { data } = await mcpTool(key, "preview_invoice", { clientId });
+    expect(data).toMatchObject({ totalAmount: "310.00", hoursWithoutRate: 4 });
   });
 
   it.each([

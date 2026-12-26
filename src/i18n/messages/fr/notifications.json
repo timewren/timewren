@@ -199,6 +199,14 @@
     "renewalDraft": {
       "title": "Brouillon de facture prêt : forfait d'heures « {name} »",
       "message": "Le forfait d'heures « {name} » a été renouvelé, et la facture de la nouvelle période a été créée comme brouillon. Vérifiez-la et émettez-la quand elle est prête."
+    },
+    "recurringOneNoPrice": {
+      "title": "Brouillon de facture sans prix : {name}",
+      "message": "La facture récurrente « {name} » ({amount} hors TVA) a été créée comme brouillon, mais une ou plusieurs lignes n’ont pas de prix. Ouvrez le brouillon et saisissez le prix, ou confirmez qu’il est de 0, avant d’émettre la facture."
+    },
+    "recurringManyNoPrice": {
+      "title": "{count} factures récurrentes sont des brouillons, et il manque des prix",
+      "message": "{list} ont été créées comme brouillons. Une ou plusieurs lignes n’ont pas de prix. Saisissez le prix, ou confirmez qu’il est de 0, avant d’émettre les factures."
     }
   },
   "admin": {

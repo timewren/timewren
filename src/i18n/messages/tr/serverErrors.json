@@ -277,7 +277,11 @@
       "ambiguousDate": "AMBIGUOUS_DATE_FORMAT: Tarih biçimi otomatik olarak algılanamadı. Lütfen elle seç.",
       "noValidRows": "CSV dosyasında geçerli satır bulunamadı.",
       "unknownClient": "Bilinmeyen müşteri"
-    }
+    },
+    "staysDraft": {
+      "priceMissing": "{invoice}, {provider} içinde kaydedildi, ancak TimeTrack'te bir veya daha fazla satırın fiyatı yok. Bu yüzden hâlâ taslak. Faturayı açıp fiyatı girin ya da 0 olduğunu onaylayın."
+    },
+    "paymentPriceMissing": "{provider}, {invoice} için ödeme yapıldığını bildiriyor, ancak TimeTrack'te bir veya daha fazla satırın fiyatı yok. Bu yüzden hâlâ taslak. Faturayı açıp fiyatı girin ya da 0 olduğunu onaylayın. Ardından gönderildi ve ödendi olarak kendiniz işaretleyin."
   },
   "invoices": {
     "companyProfileMissing": "Şirket bilgileri eksik. Faturada yer almaları gerektiğinden, ilk faturayı oluşturmadan önce bunları Ayarlar → Şirket profili bölümünde doldur (veya bir yöneticiden iste).",
@@ -302,7 +306,9 @@
     "clientHasNoEmail": "Müşterinin e-posta adresi yok",
     "exportInProgress": "Bu fatura zaten dışa aktarılıyor. Birazdan tekrar deneyin.",
     "providerEmailUncertain": "Muhasebe programınızın faturayı gönderdiğini doğrulayamadık. Yeniden göndermeden önce Billy veya Dinero içindeki e-posta durumunu kontrol edin ve sonucu fatura sayfasında işaretleyin.",
-    "sendReviewChanged": "Fatura, onayladıktan sonra değişti. Onayı yeniden açın."
+    "sendReviewChanged": "Fatura, onayladıktan sonra değişti. Onayı yeniden açın.",
+    "priceMissing": "Fatura düzenlenmedi, gönderilmedi ve dışa aktarılmadı, çünkü şu satırların fiyatı yok: {lines}. Satırlara bir fiyat yazın ya da faturayı web'de açıp fiyatın 0 olduğunu onaylayın.",
+    "priceAlreadySet": "Satırın zaten bir fiyatı var. Görmek için faturayı yeniden yükleyin."
   },
   "logbook": {
     "ownOnly": "Yalnızca kendi sürüş günlüğünü görüntüleyebilirsin",

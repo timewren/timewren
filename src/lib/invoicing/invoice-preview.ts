@@ -7,6 +7,7 @@
  */
 
 import { lineMoney, roundMoney } from "@/lib/money";
+import { hasMissingRate } from "./missing-rate";
 
 export interface PreviewEntry {
   id: string;
@@ -25,7 +26,7 @@ export interface PreviewGroup {
   entryCount: number;
   hours: number;
   amount: number;
-  /** Timer uden sats i gruppen (giver 0 kr på fakturaen). */
+  /** Timer uden sats i gruppen (giver 0 kr). En aftalt sats på 0 tæller ikke. */
   hoursWithoutRate: number;
 }
 
@@ -80,7 +81,7 @@ export function buildInvoicePreview(entries: PreviewEntry[]): InvoicePreview {
     group.entryCount++;
     group.hours += hours;
     group.amount += amount;
-    if (rate <= 0) {
+    if (hasMissingRate(entry)) {
       group.hoursWithoutRate += hours;
       hoursWithoutRate += hours;
     }

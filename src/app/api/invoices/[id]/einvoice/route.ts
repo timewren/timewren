@@ -3,6 +3,7 @@ import {
   requireInvoiceRouteAccess,
   routeCanAccessClient,
 } from "@/lib/auth/route-guards";
+import { db } from "@/lib/db";
 import {
   eInvoiceFileName,
   isEInvoiceFormat,
@@ -11,6 +12,10 @@ import {
 import { eInvoiceSourceFromPdfData } from "@/lib/einvoice/source";
 import { buildInvoicePdfProps } from "@/lib/invoice-pdf";
 import { isIssuedInvoiceStatus } from "@/lib/invoices/issued-status";
+import {
+  loadMissingPriceLines,
+  missingPriceMessage,
+} from "@/lib/invoices/missing-prices";
 
 /**
  * Download an invoice as e-invoice XML (#1359):
@@ -63,6 +68,22 @@ export async function GET(
     // so a future status is refused until someone decides otherwise).
     if (!isIssuedInvoiceStatus(data.invoice.status ?? "")) {
       return NextResponse.json({ issues: ["invoiceIsDraft"] }, { status: 422 });
+    }
+
+    const missingPriceLines = await loadMissingPriceLines(
+      db,
+      data.invoice.id,
+      data.invoice,
+    );
+    if (missingPriceLines.length > 0) {
+      return NextResponse.json(
+        {
+          issues: [await missingPriceMessage(missingPriceLines)],
+          code: "INVOICE_PRICE_MISSING",
+          missingPriceLines,
+        },
+        { status: 422 },
+      );
     }
 
     const result = renderEInvoice(eInvoiceSourceFromPdfData(data), format);

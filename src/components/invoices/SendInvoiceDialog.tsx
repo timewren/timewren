@@ -7,6 +7,7 @@ import { toIntlLocale } from "@/i18n/format-locale";
 import { isDraftInvoiceNumber } from "@/lib/invoices/draft-number";
 import type { ReviewedInvoice } from "@/lib/invoices/send-review";
 import { trpc } from "@/providers/trpc-provider";
+import { MissingPricePanel } from "./MissingPricePanel";
 
 export type { ReviewedInvoice };
 
@@ -45,11 +46,13 @@ export function SendInvoiceDialog({
   const email = (recipient ?? data?.email ?? "").trim();
   const validEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
   const uncertainProvider = data?.uncertainProviderEmail ?? null;
+  const missingPrices = data?.missingPriceLines ?? [];
   const canSend = Boolean(
     !disabled &&
       data &&
       Number.isFinite(data.total) &&
       !uncertainProvider &&
+      missingPrices.length === 0 &&
       !isError &&
       !isFetching &&
       validEmail,
@@ -101,6 +104,13 @@ export function SendInvoiceDialog({
     >
       {data && !isError ? (
         <div className="space-y-3 break-words text-sm text-gray-700 dark:text-gray-300">
+          {invoiceId && missingPrices.length > 0 && (
+            <MissingPricePanel
+              invoiceId={invoiceId}
+              status={data.status}
+              lines={missingPrices}
+            />
+          )}
           <dl className="space-y-2">
             <div>
               <dt className="font-medium">{t("detail.invoiceNumber")}</dt>

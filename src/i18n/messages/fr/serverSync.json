@@ -88,7 +88,8 @@
     "reopenReason": "Indiquez un motif de réouverture",
     "templateNameRequired": "Donnez un nom au modèle",
     "employeeOrDepartment": "Choisissez un collaborateur ou un service",
-    "formatMmDd": "Doit être au format MM-JJ"
+    "formatMmDd": "Doit être au format MM-JJ",
+    "priceOrConfirmZero": "Saisissez un prix supérieur à 0, ou confirmez que le prix est 0."
   },
   "webhooks": {
     "event": {
@@ -176,7 +177,8 @@
       "deleted": "supprimée"
     },
     "specHeading": "--- Détail ---",
-    "specLine": "{date} - {project} : {description} ({hours} h × {rate} = {amount})"
+    "specLine": "{date} - {project} : {description} ({hours} h × {rate} = {amount})",
+    "specLineNoPrice": "{date} - {project} : {description} ({hours} h)"
   },
   "logbook": {
     "endAfterStart": "La date de fin doit être postérieure à la date de début",

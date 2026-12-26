@@ -9,6 +9,7 @@ const mocks = vi.hoisted(() => ({
   findFirst: vi.fn(),
   logFindFirst: vi.fn(),
   ensureRealInvoiceNumber: vi.fn(),
+  loadMissingPriceLines: vi.fn(),
   transaction: vi.fn(),
   buildInvoicePdfProps: vi.fn(),
   isMailAvailable: vi.fn(),
@@ -63,6 +64,10 @@ vi.mock("@/lib/email/transport", () => ({
 }));
 vi.mock("@/lib/invoices/numbering", () => ({
   ensureRealInvoiceNumber: mocks.ensureRealInvoiceNumber,
+}));
+vi.mock("@/lib/invoices/missing-prices", () => ({
+  loadMissingPriceLines: mocks.loadMissingPriceLines,
+  missingPriceMessage: async () => "invoices.priceMissing",
 }));
 vi.mock("@/lib/resend", () => ({
   DEFAULT_FROM_EMAIL: "noreply@example.com",
@@ -156,6 +161,7 @@ describe("POST /api/invoices/[id]/send", () => {
     mocks.buildInvoicePdfProps.mockResolvedValue(null);
     mocks.transaction.mockImplementation(async (fn) => fn({}));
     mocks.ensureRealInvoiceNumber.mockResolvedValue("1002");
+    mocks.loadMissingPriceLines.mockResolvedValue([]);
     mocks.isMailAvailable.mockReturnValue(true);
     mocks.rateCheck.mockResolvedValue({
       allowed: true,
@@ -351,6 +357,30 @@ describe("POST /api/invoices/[id]/send", () => {
     });
     expect(res.status).toBe(409);
     expect(mocks.ensureRealInvoiceNumber).not.toHaveBeenCalled();
+  });
+
+  it("afviser med 422 og linjerne, når en pris mangler, før nummer og mail", async () => {
+    const missingPriceLines = [
+      {
+        lineId: "line-1",
+        timeEntryId: "entry-1",
+        description: "Design",
+        quantity: "2.00",
+      },
+    ];
+    mocks.findFirst.mockResolvedValue(invoiceRow());
+    mocks.buildInvoicePdfProps.mockResolvedValue(pdfData("UDKAST-1"));
+    mocks.loadMissingPriceLines.mockResolvedValue(missingPriceLines);
+    const res = await call({ recipientEmail: CLIENT_EMAIL });
+    expect(res.status).toBe(422);
+    expect(await res.json()).toEqual({
+      error: "invoices.priceMissing",
+      code: "INVOICE_PRICE_MISSING",
+      missingPriceLines,
+    });
+    expect(mocks.ensureRealInvoiceNumber).not.toHaveBeenCalled();
+    expect(mocks.send).not.toHaveBeenCalled();
+    expect(mocks.update).not.toHaveBeenCalled();
   });
 
   it("afviser med 409, mens Billy måske allerede har mailet fakturaen", async () => {

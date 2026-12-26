@@ -35,6 +35,11 @@ import {
 import { EInvoiceDownload } from "@/components/invoices/EInvoiceDownload";
 import { InvoiceLineEditor } from "@/components/invoices/InvoiceLineEditor";
 import { InvoicePDFViewer } from "@/components/invoices/InvoicePDFViewer";
+import {
+  isPriceMissingError,
+  MISSING_PRICES_ANCHOR,
+  MissingPricePanel,
+} from "@/components/invoices/MissingPricePanel";
 import { ProviderEmailUncertainBanner } from "@/components/invoices/ProviderEmailUncertainBanner";
 import {
   type ReviewedInvoice,
@@ -215,6 +220,20 @@ export default function InvoiceDetailPage({
     }
   };
 
+  /** Et afvist forsøg: vis linjerne, der mangler en pris. */
+  const showMissingPrices = (error: unknown) => {
+    if (!isPriceMissingError(error)) return;
+    setShowBillyModal(false);
+    setShowDineroModal(false);
+    void utils.invoices
+      .invalidate()
+      .then(() =>
+        document
+          .getElementById(MISSING_PRICES_ANCHOR)
+          ?.scrollIntoView({ block: "start" }),
+      );
+  };
+
   const handleStatusChange = async (newStatus: string) => {
     try {
       await updateMutation.mutateAsync({
@@ -226,6 +245,7 @@ export default function InvoiceDetailPage({
       toast.error(
         error instanceof Error ? error.message : t("detail.updateFailed"),
       );
+      showMissingPrices(error);
     }
   };
 
@@ -264,6 +284,7 @@ export default function InvoiceDetailPage({
           ? msg
           : t("detail.billyExportFailed", { message: msg }),
       );
+      showMissingPrices(error);
     } finally {
       setIsExportingToBilly(false);
       if (settings.expectedInvoice) void utils.invoices.invalidate();
@@ -301,6 +322,7 @@ export default function InvoiceDetailPage({
       toast.error(
         t("detail.dineroExportFailed", { message: (error as Error).message }),
       );
+      showMissingPrices(error);
     } finally {
       setIsExportingToDinero(false);
       if (settings.expectedInvoice) void utils.invoices.invalidate();
@@ -386,6 +408,10 @@ export default function InvoiceDetailPage({
 
       if (!response.ok) {
         toast.error(data.error || t("detail.sendEmailFailed"));
+        // Dialogen beder selv om priserne, når den henter fakturaen igen.
+        if (data.code === "INVOICE_PRICE_MISSING") {
+          void utils.invoices.invalidate();
+        }
         return;
       }
 
@@ -525,6 +551,15 @@ export default function InvoiceDetailPage({
           </div>
         </div>
       </div>
+
+      {canInvoice && (
+        <MissingPricePanel
+          id={MISSING_PRICES_ANCHOR}
+          invoiceId={id}
+          status={invoice.status}
+          lines={invoice.missingPriceLines}
+        />
+      )}
 
       {/* Action Buttons */}
       <div className="flex flex-wrap gap-2 sm:gap-3">
@@ -986,6 +1021,8 @@ export default function InvoiceDetailPage({
 
           {/* PDF Preview */}
           <InvoicePDFViewer
+            // Hentes igen, når en manglende pris er sat
+            key={invoice.missingPriceLines.length}
             invoiceId={id}
             invoiceNumber={invoice.invoiceNumber}
           />

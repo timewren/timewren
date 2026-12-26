@@ -277,7 +277,11 @@
       "ambiguousDate": "AMBIGUOUS_DATE_FORMAT: Kunne ikke gjenkjenne datoformatet automatisk. Velg det manuelt.",
       "noValidRows": "Fant ingen gyldige rader i CSV-filen.",
       "unknownClient": "Ukjent kunde"
-    }
+    },
+    "staysDraft": {
+      "priceMissing": "{invoice} er bokført i {provider}, men én eller flere linjer mangler en pris i TimeTrack. Derfor er den fortsatt et utkast. Åpne fakturaen og skriv inn prisen, eller bekreft at den er 0."
+    },
+    "paymentPriceMissing": "{provider} melder at {invoice} er betalt, men én eller flere linjer mangler en pris i TimeTrack. Derfor er den fortsatt et utkast. Åpne fakturaen og skriv inn prisen, eller bekreft at den er 0. Merk den deretter selv som sendt og betalt."
   },
   "invoices": {
     "companyProfileMissing": "Firmaopplysningene mangler. De må stå på fakturaen, så fyll dem inn under Innstillinger → Firmaprofil (eller be en administrator) før du lager den første fakturaen.",
@@ -302,7 +306,9 @@
     "clientHasNoEmail": "Kunden har ingen e-postadresse",
     "exportInProgress": "Fakturaen eksporteres allerede. Prøv igjen om litt.",
     "providerEmailUncertain": "Vi kunne ikke bekrefte at regnskapsprogrammet sendte fakturaen. Sjekk e-poststatusen i Billy eller Dinero, og marker resultatet på fakturasiden før du sender den igjen.",
-    "sendReviewChanged": "Fakturaen er endret etter at du bekreftet den. Åpne bekreftelsen igjen."
+    "sendReviewChanged": "Fakturaen er endret etter at du bekreftet den. Åpne bekreftelsen igjen.",
+    "priceMissing": "Fakturaen er ikke utstedt, sendt eller eksportert, fordi disse linjene mangler en pris: {lines}. Skriv en pris på linjene, eller åpne fakturaen på nettet og bekreft at prisen er 0.",
+    "priceAlreadySet": "Linjen har allerede en pris. Last inn fakturaen på nytt for å se den."
   },
   "logbook": {
     "ownOnly": "Du kan bare se din egen kjørebok",

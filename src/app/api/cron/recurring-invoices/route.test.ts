@@ -178,6 +178,29 @@ describe("recurring-invoices cron", () => {
     );
   });
 
+  it.each([
+    [1, "recurringOneNoPrice"],
+    [2, "recurringManyNoPrice"],
+  ])(
+    "siger det i beskeden, når en af %i kladder mangler en pris",
+    async (count, key) => {
+      const priced = { status: "created", amount: 500, missingPrices: 0 };
+      vi.mocked(runDueRecurringInvoice).mockResolvedValue(
+        outcome("Timer", [
+          { ...priced, amount: 0, missingPrices: 2 },
+          ...(count > 1 ? [priced] : []),
+        ]) as never,
+      );
+
+      await run();
+
+      expect(sendNotification).toHaveBeenCalledTimes(1);
+      expect(sendNotification).toHaveBeenCalledWith(
+        expect.objectContaining({ i18n: expect.objectContaining({ key }) }),
+      );
+    },
+  );
+
   it("fakturerer ikke for en ejer uden brugbart abonnement", async () => {
     state.allowed = false;
 

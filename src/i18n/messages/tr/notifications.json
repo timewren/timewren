@@ -199,6 +199,14 @@
     "renewalDraft": {
       "title": "Fatura taslağı hazır: \"{name}\" ön ödemeli paketi",
       "message": "\"{name}\" ön ödemeli paketi yenilendi ve yeni dönemin faturası taslak olarak oluşturuldu. Hazır olduğunda gözden geçirip düzenle."
+    },
+    "recurringOneNoPrice": {
+      "title": "Fatura taslağında fiyat eksik: {name}",
+      "message": "\"{name}\" tekrarlayan faturası ({amount}, KDV hariç) taslak olarak oluşturuldu, ancak bir veya daha fazla satırın fiyatı yok. Faturayı düzenlemeden önce taslağı açıp fiyatı girin ya da 0 olduğunu onaylayın."
+    },
+    "recurringManyNoPrice": {
+      "title": "{count} tekrarlayan fatura taslak durumunda ve bazılarında fiyat eksik",
+      "message": "{list} taslak olarak oluşturuldu. Bir veya daha fazla satırın fiyatı yok. Faturaları düzenlemeden önce fiyatı girin ya da 0 olduğunu onaylayın."
     }
   },
   "admin": {

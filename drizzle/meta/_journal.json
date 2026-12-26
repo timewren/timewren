@@ -1296,6 +1296,13 @@
       "when": 1798203830676,
       "tag": "0193_store_period_start",
       "breakpoints": true
+    },
+    {
+      "idx": 194,
+      "version": "7",
+      "when": 1798203890676,
+      "tag": "0195_invoice_line_price_state",
+      "breakpoints": true
     }
   ]
 }

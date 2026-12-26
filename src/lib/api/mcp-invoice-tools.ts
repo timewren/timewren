@@ -59,6 +59,8 @@ async function invoiceWithLines(caller: Caller, id: string) {
   const lines = await caller.invoices.getLines({ invoiceId: id });
   return {
     ...compactInvoice(invoice),
+    hoursWithoutRate: invoice.hoursWithoutRate,
+    missingPriceLines: invoice.missingPriceLines,
     notes: invoice.notes,
     lines: lines.map((l) => ({
       id: l.id,
@@ -95,7 +97,7 @@ export function registerInvoiceTools(
     {
       title: "Get invoice",
       description:
-        "One invoice with its lines, status, amount excluding VAT, and due and paid dates.",
+        "One invoice with its lines, status, amount excluding VAT, and due and paid dates. hoursWithoutRate is the hours that count as 0 because no hourly rate was found. missingPriceLines are the lines that need a price before it can be sent.",
       inputSchema: z.object({ id: z.string().describe("Invoice id (UUID)") }),
       outputSchema: OUTPUT_SCHEMAS.get_invoice,
       annotations: READ_ONLY,
@@ -227,6 +229,47 @@ export function registerInvoiceTools(
         });
       }
       await caller.invoices.deleteLine({ id: lineId });
+      return json(await invoiceWithLines(caller, invoiceId));
+    },
+  );
+
+  server.registerTool(
+    "set_missing_prices",
+    {
+      title: "Set missing prices",
+      description:
+        "An invoice with a line without a price is not sent (INVOICE_PRICE_MISSING; get_invoice lists the lines in missingPriceLines). Give each line an hourly price excluding VAT, or confirmZero: true when the time is free. Ask the user for every price, and never choose 0 yourself. A price can only be set on a draft.",
+      inputSchema: z.object({
+        invoiceId: z.string().describe("Invoice id (UUID)"),
+        lines: z
+          .array(
+            z.object({
+              lineId: z.string().optional().describe("Line id (UUID)"),
+              timeEntryId: z
+                .string()
+                .optional()
+                .describe("Time entry id, when the line has no lineId"),
+              unitPrice: z
+                .number()
+                .positive()
+                .refine(twoDecimals, "at most 2 decimals")
+                .optional(),
+              confirmZero: z.literal(true).optional(),
+            }),
+          )
+          .min(1),
+      }),
+      annotations: WRITE,
+    },
+    async ({ invoiceId, lines }, extra) => {
+      const caller = callerFrom(extra);
+      await caller.invoices.setMissingPrices({
+        id: invoiceId,
+        lines: lines.map((line) => ({
+          ...line,
+          unitPrice: line.unitPrice?.toFixed(2),
+        })),
+      });
       return json(await invoiceWithLines(caller, invoiceId));
     },
   );

@@ -199,6 +199,14 @@
     "renewalDraft": {
       "title": "Bozza di fattura pronta: pacchetto ore \"{name}\"",
       "message": "Il pacchetto ore \"{name}\" è stato rinnovato e la fattura per il nuovo periodo è stata creata come bozza. Controllala ed emettila quando è pronta."
+    },
+    "recurringOneNoPrice": {
+      "title": "Bozza di fattura senza prezzo: {name}",
+      "message": "La fattura ricorrente \"{name}\" ({amount} IVA esclusa) è stata creata come bozza, ma una o più righe non hanno un prezzo. Apri la bozza e inserisci il prezzo, oppure conferma che è 0, prima di emettere la fattura."
+    },
+    "recurringManyNoPrice": {
+      "title": "{count} fatture ricorrenti sono bozze e in alcune manca un prezzo",
+      "message": "{list} sono state create come bozze. Una o più righe non hanno un prezzo. Inserisci il prezzo, oppure conferma che è 0, prima di emettere le fatture."
     }
   },
   "admin": {

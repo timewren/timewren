@@ -199,6 +199,14 @@
     "renewalDraft": {
       "title": "发票草稿已就绪：预付时长包“{name}”",
       "message": "预付时长包“{name}”已续期，新期间的发票已创建为草稿。请检查，准备好后再开具。"
+    },
+    "recurringOneNoPrice": {
+      "title": "发票草稿缺少价格：{name}",
+      "message": "周期性发票“{name}”（{amount}，不含增值税）已创建为草稿，但有一行或多行没有价格。开具发票前，请打开草稿填写价格，或确认价格为 0。"
+    },
+    "recurringManyNoPrice": {
+      "title": "{count} 张周期性发票为草稿，其中一些缺少价格",
+      "message": "{list} 已创建为草稿。有一行或多行没有价格。开具发票前，请填写价格，或确认价格为 0。"
     }
   },
   "admin": {

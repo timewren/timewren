@@ -80,6 +80,7 @@ export const extInvoicesRouter = router({
               invoice,
               lineItems: [],
               totalAmount: Number(invoice.amount),
+              hoursWithoutRate: invoice.hoursWithoutRate,
               lines,
             };
           },
@@ -108,6 +109,23 @@ export const extInvoicesRouter = router({
   saveLines: deviceProcedure
     .input(z.object({ data: webInput<WebInputs["invoices"]["saveLines"]>() }))
     .mutation(({ ctx, input }) => ctx.web.invoices.saveLines(input.data)),
+
+  /** Linjer, der mangler en pris (web's missingPrices). */
+  missingPrices: deviceProcedure
+    .input(id)
+    .query(({ ctx, input }) =>
+      ctx.web.invoices.missingPrices({ id: input.id }),
+    ),
+
+  /** Angiv priserne, eller bekræft 0 (web's setMissingPrices). */
+  setMissingPrices: deviceProcedure
+    .input(
+      z.object({
+        id: z.string().uuid(),
+        lines: webInput<WebInputs["invoices"]["setMissingPrices"]["lines"]>(),
+      }),
+    )
+    .mutation(({ ctx, input }) => ctx.web.invoices.setMissingPrices(input)),
 
   /**
    * Udsted (rigtigt fakturanummer) og send med PDF. Uden `recipientEmail`

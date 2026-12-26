@@ -52,7 +52,7 @@ import { sanitizeTabId, TAB_ID_HEADER } from "../query/tab-id";
 import { publishDataChanged } from "../realtime";
 import { noteProcedureUse } from "../telemetry/procedure-use";
 import { redactError, redactText } from "../utils/redact-error";
-import { appCodeOf, upgradeUrlOf } from "./app-code";
+import { appCodeOf, missingPriceLinesOf, upgradeUrlOf } from "./app-code";
 import { assertMinRole, getOrgRole } from "./middleware/org-role";
 import { memoize, type RequestMemo } from "./request-memo";
 
@@ -110,9 +110,15 @@ const t = initTRPC
       const appCode = appCodeOf(error);
       if (appCode) {
         const upgradeUrl = upgradeUrlOf(error);
+        const missingPriceLines = missingPriceLinesOf(error);
         return {
           ...shape,
-          data: { ...shape.data, appCode, ...(upgradeUrl && { upgradeUrl }) },
+          data: {
+            ...shape.data,
+            appCode,
+            ...(upgradeUrl && { upgradeUrl }),
+            ...(missingPriceLines && { missingPriceLines }),
+          },
         };
       }
 

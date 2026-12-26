@@ -139,7 +139,7 @@ Todas las rutas son relativas a `/api/v1`. `{id}` es un UUID.
 | Registros de horas | `GET, POST /time-entries`; `GET, PATCH, DELETE /time-entries/{id}`; `POST /time-entries/batch` | `time` |
 | Cronómetro | `GET, POST, DELETE /timer`; `POST /timer/stop` | `time` |
 | Tareas | `GET, POST /tasks`; `GET, PATCH, DELETE /tasks/{id}` | `tasks` |
-| Facturas | `GET, POST /invoices`; `GET, PATCH, DELETE /invoices/{id}`; `POST /invoices/from-time-entries`; `POST /invoices/{id}/send`; `POST /invoices/{id}/mark-paid`; `GET, POST /invoices/{id}/lines`; `PATCH, DELETE /invoices/{id}/lines/{lineId}` | `invoices` |
+| Facturas | `GET, POST /invoices`; `GET, PATCH, DELETE /invoices/{id}`; `POST /invoices/from-time-entries`; `POST /invoices/{id}/send`; `POST /invoices/{id}/mark-paid`; `GET, POST /invoices/{id}/missing-prices`; `GET, POST /invoices/{id}/lines`; `PATCH, DELETE /invoices/{id}/lines/{lineId}` | `invoices` |
 | Bonos de horas | `GET, POST /prepaid-packages`; `GET, PATCH, DELETE /prepaid-packages/{id}` | `prepaid` |
 | Informes | `GET /reports/unbilled`; `GET /reports/revenue`; `GET /reports/time-summary` | `reports` |
 | Cambios de tarifa | `GET, POST /rate-changes`; `DELETE /rate-changes/{id}` | `reports` para listar; escritura en `clients` o `projects` para crear o cancelar |
@@ -151,6 +151,8 @@ Notas sobre algunos endpoints:
 - `GET /reports/revenue` y `GET /reports/time-summary` requieren tanto `from` como `to` en formato `YYYY-MM-DD`.
 - `GET /rate-changes` y `POST /rate-changes` necesitan exactamente uno de `clientId` o `projectId`. El cuerpo de un `POST` es `{ "clientId" | "projectId", "newRate", "effectiveDate": "YYYY-MM-DD" }`.
 - `POST /invoices/from-time-entries` crea una factura en borrador a partir de registros de horas. Enviar una factura por correo con `POST /invoices/{id}/send` no se puede deshacer. Solo se envían borradores; manda `{ "resend": true }` para volver a enviar una factura (si no, `409`). Los envíos por API y MCP comparten un límite de 60 por hora y organización.
+- El tiempo sin tarifa por hora cuenta como 0 en una factura. Las respuestas de `POST /invoices/from-time-entries` (también con `dryRun`), `POST /invoices` y `GET /invoices/{id}` indican cuántas horas son en `hoursWithoutRate`, y una simulación marca cada una de esas líneas con `missingRate: true`. Una tarifa acordada de 0 no se incluye.
+- Una factura con una línea sin precio no se emite ni se envía. `POST /invoices` con un estado distinto de `draft`, `PATCH /invoices/{id}` a `sent` y `POST /invoices/{id}/send` responden entonces `422` con el código `INVOICE_PRICE_MISSING` y las líneas en `error.details.lines`. Indica los precios con `POST /invoices/{id}/missing-prices`, o envía `confirmZero: true` para una línea cuando el tiempo es gratis. Un borrador siempre se puede guardar, y una tarifa acordada de 0 no es un precio que falte.
 - `POST /timer/stop` detiene el cronómetro en marcha y guarda el tiempo como registro de horas; un `description` en el cuerpo sustituye al del cronómetro. `DELETE /timer` borra el cronómetro sin guardar.
 - `DELETE /tasks/{id}` elimina la tarea definitivamente, con sus subtareas, comentarios y archivos adjuntos. Manda `?confirm=true` o `{ "confirm": true }` en el cuerpo (si no, `409` y no se elimina nada).
 - `POST /invoices` con `timeEntryIds` crea una línea por registro cuando `amount` es igual a su total (de las horas redondeadas si el cliente tiene `roundInvoiceHours` activado). Cualquier otro importe se conserva tal como se envió, sin líneas.

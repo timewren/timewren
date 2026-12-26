@@ -423,5 +423,21 @@
     "wasSent": "{provider} gönderdi",
     "notSent": "Gönderilmedi",
     "resolved": "E-posta durumu kaydedildi"
+  },
+  "priceMissing": {
+    "title": "Bazı satırların fiyatı yok",
+    "draft": "Her satır için bir saat ücreti girin ya da sürenin ücretsiz olduğunu seçin. Fiyat eksik olduğu sürece fatura gönderilemez veya dışa aktarılamaz. Taslak kaydedildi.",
+    "issued": "Fatura düzenlendi, bu yüzden fiyat değiştirilemez. Yeniden göndermeden önce sürenin ücretsiz olduğunu onaylayın. Yanlışsa bir iade faturası oluşturun.",
+    "price": "Saat ücreti ({currency})",
+    "free": "Süre ücretsiz (0 {currency})",
+    "save": "Fiyatları kaydet",
+    "saved": "Fiyatlar kaydedildi",
+    "savedSome": "Kaydedildi. Bazı satırların hâlâ fiyatı yok.",
+    "savedAsDraft": "Bazı satırların fiyatı olmadığı için fatura taslak olarak kaydedildi.",
+    "failed": "Fiyatlar kaydedilemedi"
+  },
+  "missingRate": {
+    "entry": "Saat ücreti yok",
+    "preview": "{time} için saat ücreti yok ve tutarda 0 olarak sayılıyor. Müşteri veya projede bir saat ücreti belirleyip süreyi yeniden kaydedin ya da bir taslak oluşturup fiyatı orada düzeltin."
   }
 }

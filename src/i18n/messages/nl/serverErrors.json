@@ -277,7 +277,11 @@
       "ambiguousDate": "AMBIGUOUS_DATE_FORMAT: Kon het datumformaat niet automatisch herkennen. Kies het handmatig.",
       "noValidRows": "Geen geldige rijen gevonden in het CSV-bestand.",
       "unknownClient": "Onbekende klant"
-    }
+    },
+    "staysDraft": {
+      "priceMissing": "{invoice} is geboekt in {provider}, maar een of meer regels hebben geen prijs in TimeTrack. Daarom is het nog een concept. Open de factuur en vul de prijs in, of bevestig dat die 0 is."
+    },
+    "paymentPriceMissing": "{provider} meldt dat {invoice} is betaald, maar een of meer regels hebben geen prijs in TimeTrack. Daarom is het nog een concept. Open de factuur en vul de prijs in, of bevestig dat die 0 is. Markeer hem daarna zelf als verstuurd en betaald."
   },
   "invoices": {
     "companyProfileMissing": "De bedrijfsgegevens ontbreken. Ze moeten op de factuur staan, dus vul ze in bij Instellingen → Bedrijfsprofiel (of vraag een beheerder) voordat je de eerste factuur aanmaakt.",
@@ -302,7 +306,9 @@
     "clientHasNoEmail": "De klant heeft geen e-mailadres",
     "exportInProgress": "Deze factuur wordt al geëxporteerd. Probeer het zo opnieuw.",
     "providerEmailUncertain": "We konden niet bevestigen dat je boekhoudprogramma de factuur heeft verstuurd. Controleer de e-mailstatus in Billy of Dinero en geef het resultaat aan op de factuurpagina voordat je hem opnieuw verstuurt.",
-    "sendReviewChanged": "De factuur is gewijzigd nadat je hem bevestigde. Open de bevestiging opnieuw."
+    "sendReviewChanged": "De factuur is gewijzigd nadat je hem bevestigde. Open de bevestiging opnieuw.",
+    "priceMissing": "De factuur is niet uitgegeven, verstuurd of geëxporteerd, omdat deze regels geen prijs hebben: {lines}. Vul een prijs in op de regels, of open de factuur op het web en bevestig dat de prijs 0 is.",
+    "priceAlreadySet": "De regel heeft al een prijs. Laad de factuur opnieuw om die te zien."
   },
   "logbook": {
     "ownOnly": "Je kunt alleen je eigen rittenregistratie bekijken",

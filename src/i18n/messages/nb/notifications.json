@@ -199,6 +199,14 @@
     "renewalDraft": {
       "title": "Fakturautkast klart: klippekortet \"{name}\"",
       "message": "Klippekortet \"{name}\" er fornyet, og fakturaen for den nye perioden er opprettet som utkast. Se over og send den ut når den er klar."
+    },
+    "recurringOneNoPrice": {
+      "title": "Fakturautkast mangler en pris: {name}",
+      "message": "Den gjentakende fakturaen \"{name}\" ({amount} ekskl. mva.) er opprettet som utkast, men én eller flere linjer mangler en pris. Åpne utkastet og skriv inn prisen, eller bekreft at den er 0, før du utsteder fakturaen."
+    },
+    "recurringManyNoPrice": {
+      "title": "{count} gjentakende fakturaer er utkast, og noen mangler en pris",
+      "message": "{list} er opprettet som utkast. Én eller flere linjer mangler en pris. Skriv inn prisen, eller bekreft at den er 0, før du utsteder fakturaene."
     }
   },
   "admin": {

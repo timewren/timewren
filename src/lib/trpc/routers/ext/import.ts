@@ -16,6 +16,7 @@ import {
 } from "@/lib/db/schema";
 import { sumMoney } from "@/lib/format";
 import { storedLineAmount } from "@/lib/invoices/line-amount";
+import { missingPricesOfEntries } from "@/lib/invoices/missing-prices";
 import { publishDataChanged } from "@/lib/realtime";
 import { upgradeUrlOf } from "../../app-code";
 import { router } from "../../trpc";
@@ -677,6 +678,29 @@ async function runImport(
     if (status === "paid") await markInvoicePaid(id, inv.paidDate);
   };
 
+  /**
+   * Uden linjer oprettes fakturaen direkte med sin status. Kun når en af dens
+   * poster mangler en pris, er den blevet en kladde; så prøves udstedelsen
+   * igen, og fejlen fortæller, hvilke linjer det er.
+   */
+  const finishWithoutLines = async (
+    id: string,
+    inv: ImportInput["invoices"][number],
+    status: string,
+  ) => {
+    const row = await ctx.db.query.invoices.findFirst({
+      where: and(eq(invoices.id, id), eq(invoices.organizationId, orgId)),
+      columns: { status: true },
+    });
+    if (row?.status === "draft") {
+      await ctx.web.invoices.update({ id, status: "sent" });
+    }
+    if (status === "overdue" && ["draft", "sent"].includes(row?.status ?? "")) {
+      await ctx.web.invoices.update({ id, status: "overdue" });
+    }
+    if (status === "paid") await markInvoicePaid(id, inv.paidDate);
+  };
+
   const creditNotes = input.invoices.filter((inv) => inv.creditNoteForLocalId);
   for (const inv of input.invoices) {
     if (inv.creditNoteForLocalId) continue;
@@ -708,10 +732,26 @@ async function runImport(
         const note = inv.invoiceNumber
           ? `Importeret fra TimeTrack Desktop, lokalt fakturanummer ${inv.invoiceNumber}.`
           : null;
+        const clientId = run.ref("client", inv.clientLocalId) as string;
+        const missingPrice =
+          !lines.length &&
+          status !== "draft" &&
+          (
+            await missingPricesOfEntries(
+              ctx.db,
+              { clientId, amount: inv.data.amount },
+              entryIds as string[],
+            )
+          ).length > 0;
         const created = await ctx.web.invoices.create({
           ...inv.data,
-          status: lines.length ? "draft" : status === "paid" ? "sent" : status,
-          clientId: run.ref("client", inv.clientLocalId) as string,
+          status:
+            lines.length || missingPrice
+              ? "draft"
+              : status === "paid"
+                ? "sent"
+                : status,
+          clientId,
           notes:
             [inv.data.notes, note].filter(Boolean).join("\n\n") || undefined,
         });
@@ -737,8 +777,8 @@ async function runImport(
         (missingCompanyProfile ? st("ext.import.companyProfileMissing") : null),
       lines.length
         ? (id) => finishWithLines(id, inv, status)
-        : status === "paid"
-          ? (id) => markInvoicePaid(id, inv.paidDate)
+        : status !== "draft"
+          ? (id) => finishWithoutLines(id, inv, status)
           : undefined,
     );
   }

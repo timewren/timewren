@@ -1077,6 +1077,10 @@ export const invoiceLines = pgTable(
     projectId: uuid("project_id").references((): AnyPgColumn => projects.id, {
       onDelete: "set null",
     }),
+    // En pris på 0: `missing` = automatisk, fordi tidsposten ingen timepris
+    // har, `confirmed` = bekræftet. null = afgøres af linjen og tidsposten.
+    // Se lib/invoices/missing-prices.ts.
+    priceState: varchar("price_state", { length: 20 }),
     sortOrder: integer("sort_order").default(0).notNull(),
     createdAt: timestamp("created_at").defaultNow().notNull(),
   },

@@ -10,6 +10,10 @@ import { clients, timeEntries } from "@/lib/db/schema";
 import { sumMoney } from "@/lib/format";
 import { entryInvoiceLines } from "@/lib/invoicing/entry-lines";
 import { withInvoiceHours } from "@/lib/invoicing/entry-rounding";
+import {
+  hasMissingRate,
+  sumHoursWithoutRate,
+} from "@/lib/invoicing/missing-rate";
 
 export async function loadInvoicePreviewLines(
   db: typeof dbType,
@@ -45,9 +49,11 @@ export async function loadInvoicePreviewLines(
     hours: line.quantity,
     rate: line.unitPrice,
     amount: line.amount,
+    missingRate: hasMissingRate(entries[i]),
   }));
   return {
     lineItems,
     totalAmount: sumMoney(lineItems.map((l) => l.amount)).toFixed(2),
+    hoursWithoutRate: sumHoursWithoutRate(entries),
   };
 }

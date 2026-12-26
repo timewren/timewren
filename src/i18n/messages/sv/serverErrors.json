@@ -277,7 +277,11 @@
       "ambiguousDate": "AMBIGUOUS_DATE_FORMAT: Det gick inte att identifiera datumformatet automatiskt. Välj det manuellt.",
       "noValidRows": "Inga giltiga rader hittades i CSV-filen.",
       "unknownClient": "Okänd kund"
-    }
+    },
+    "staysDraft": {
+      "priceMissing": "{invoice} är bokförd i {provider}, men en eller flera rader saknar pris i TimeTrack. Därför är den fortfarande ett utkast. Öppna fakturan och ange priset, eller bekräfta att det är 0."
+    },
+    "paymentPriceMissing": "{provider} meddelar att {invoice} är betald, men en eller flera rader saknar pris i TimeTrack. Därför är den fortfarande ett utkast. Öppna fakturan och ange priset, eller bekräfta att det är 0. Markera den sedan själv som skickad och betald."
   },
   "invoices": {
     "companyProfileMissing": "Företagsuppgifterna saknas. De måste stå på fakturan, så fyll i dem under Inställningar → Företagsprofil (eller be en administratör) innan du skapar den första fakturan.",
@@ -302,7 +306,9 @@
     "clientHasNoEmail": "Kunden har ingen e-postadress",
     "exportInProgress": "Fakturan exporteras redan. Försök igen om en stund.",
     "providerEmailUncertain": "Vi kunde inte bekräfta att bokföringsprogrammet skickade fakturan. Kontrollera e-poststatusen i Billy eller Dinero och markera resultatet på fakturasidan innan du skickar den igen.",
-    "sendReviewChanged": "Fakturan har ändrats sedan du bekräftade den. Öppna bekräftelsen igen."
+    "sendReviewChanged": "Fakturan har ändrats sedan du bekräftade den. Öppna bekräftelsen igen.",
+    "priceMissing": "Fakturan har inte utfärdats, skickats eller exporterats, eftersom dessa rader saknar pris: {lines}. Ange ett pris på raderna, eller öppna fakturan på webben och bekräfta att priset är 0.",
+    "priceAlreadySet": "Raden har redan ett pris. Ladda om fakturan för att se det."
   },
   "logbook": {
     "ownOnly": "Du kan bara se din egen körjournal",

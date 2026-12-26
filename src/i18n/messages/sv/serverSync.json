@@ -88,7 +88,8 @@
     "reopenReason": "Skriv en orsak till återöppningen",
     "templateNameRequired": "Ge mallen ett namn",
     "employeeOrDepartment": "Välj antingen en anställd eller en avdelning",
-    "formatMmDd": "Måste ha formatet MM-DD"
+    "formatMmDd": "Måste ha formatet MM-DD",
+    "priceOrConfirmZero": "Ange ett pris över 0, eller bekräfta att priset är 0."
   },
   "webhooks": {
     "event": {
@@ -176,7 +177,8 @@
       "deleted": "borttagen"
     },
     "specHeading": "--- Specifikation ---",
-    "specLine": "{date} - {project}: {description} ({hours} tim × {rate} = {amount})"
+    "specLine": "{date} - {project}: {description} ({hours} tim × {rate} = {amount})",
+    "specLineNoPrice": "{date} - {project}: {description} ({hours} tim)"
   },
   "logbook": {
     "endAfterStart": "Slutdatumet måste vara efter startdatumet",

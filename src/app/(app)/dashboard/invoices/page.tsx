@@ -20,6 +20,10 @@ import { toast } from "sonner";
 import { PageHeader } from "@/components/dashboard-nav";
 import { GenerateFromTimeEntriesModal } from "@/components/invoices/GenerateFromTimeEntriesModal";
 import { InvoicesEmptyState } from "@/components/invoices/InvoicesEmptyState";
+import {
+  isPriceMissingError,
+  MISSING_PRICES_ANCHOR,
+} from "@/components/invoices/MissingPricePanel";
 import { RecurringInvoicesPanel } from "@/components/invoices/RecurringInvoicesPanel";
 import {
   type ReviewedInvoice,
@@ -292,6 +296,10 @@ function InvoicesPageContent() {
           toast.success(t("list.markedSent"));
           setOpenMenuId(null);
         },
+        onError: (error) => {
+          if (!isPriceMissingError(error)) return;
+          router.push(`/dashboard/invoices/${id}#${MISSING_PRICES_ANCHOR}`);
+        },
       },
     );
   };
@@ -317,6 +325,10 @@ function InvoicesPageContent() {
       toast.error(
         error instanceof Error ? error.message : t("list.sendFailed"),
       );
+      // Dialogen beder selv om priserne, når den henter fakturaen igen.
+      if (isPriceMissingError(error)) {
+        void utils.invoices.sendPreview.invalidate();
+      }
     }
   };
 

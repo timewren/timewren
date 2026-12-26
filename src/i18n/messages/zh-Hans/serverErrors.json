@@ -277,7 +277,11 @@
       "ambiguousDate": "AMBIGUOUS_DATE_FORMAT: 无法自动识别日期格式。请手动选择。",
       "noValidRows": "在 CSV 文件中未找到有效的行。",
       "unknownClient": "未知客户"
-    }
+    },
+    "staysDraft": {
+      "priceMissing": "{invoice} 已在 {provider} 中入账，但 TimeTrack 中有一行或多行没有价格，因此仍是草稿。请打开发票填写价格，或确认价格为 0。"
+    },
+    "paymentPriceMissing": "{provider} 显示 {invoice} 已付款，但 TimeTrack 中有一行或多行没有价格，因此仍是草稿。请打开发票填写价格，或确认价格为 0，然后自行将其标记为已发送和已付款。"
   },
   "invoices": {
     "companyProfileMissing": "缺少公司信息。这些信息必须显示在发票上，因此在创建第一张发票前，请在设置 → 公司资料中填写（或请管理员填写）。",
@@ -302,7 +306,9 @@
     "clientHasNoEmail": "该客户没有邮箱地址",
     "exportInProgress": "该发票正在导出中。请稍后再试。",
     "providerEmailUncertain": "无法确认您的会计系统已发送发票。请在 Billy 或 Dinero 中查看邮件状态，并在发票页面标记结果后再重新发送。",
-    "sendReviewChanged": "确认后发票已更改。请重新打开确认窗口。"
+    "sendReviewChanged": "确认后发票已更改。请重新打开确认窗口。",
+    "priceMissing": "发票尚未开具、发送或导出，因为以下行没有价格：{lines}。请为这些行填写价格，或在网页上打开发票并确认价格为 0。",
+    "priceAlreadySet": "该行已有价格。请重新加载发票查看。"
   },
   "logbook": {
     "ownOnly": "你只能查看自己的行车日志",

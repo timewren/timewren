@@ -423,5 +423,21 @@
     "wasSent": "{provider} har sendt den",
     "notSent": "Den er ikke sendt",
     "resolved": "E-poststatus lagret"
+  },
+  "priceMissing": {
+    "title": "Noen linjer mangler en pris",
+    "draft": "Skriv inn en timepris for hver linje, eller velg at tiden er gratis. Så lenge en pris mangler, kan fakturaen ikke sendes eller eksporteres. Utkastet er lagret.",
+    "issued": "Fakturaen er utstedt, så prisen kan ikke endres. Bekreft at tiden er gratis før du sender den på nytt. Er det feil, oppretter du en kreditnota.",
+    "price": "Timepris ({currency})",
+    "free": "Tiden er gratis (0 {currency})",
+    "save": "Lagre priser",
+    "saved": "Prisene er lagret",
+    "savedSome": "Lagret. Noen linjer mangler fortsatt en pris.",
+    "savedAsDraft": "Fakturaen er lagret som utkast, fordi noen linjer mangler en pris.",
+    "failed": "Prisene kunne ikke lagres"
+  },
+  "missingRate": {
+    "entry": "Mangler timepris",
+    "preview": "{time} har ingen timepris og teller som 0 i beløpet. Sett en timepris på kunden eller prosjektet og lagre tiden på nytt, eller lag et utkast og rett prisen der."
   }
 }

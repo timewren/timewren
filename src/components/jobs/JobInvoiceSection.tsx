@@ -9,6 +9,7 @@ import {
   CompanyProfileRequired,
   isCompanyProfileRequiredError,
 } from "@/components/invoices/CompanyProfileRequired";
+import { MissingRateNotice } from "@/components/invoices/MissingRateNotice";
 import { Button } from "@/components/ui";
 import { useProjectTerm } from "@/hooks/useProjectTerm";
 import { trpc } from "@/providers/trpc-provider";
@@ -210,6 +211,10 @@ export function JobInvoiceSection({
                 </p>
               )}
             </div>
+          )}
+
+          {ready && preview && (
+            <MissingRateNotice hours={preview.hoursWithoutRate} />
           )}
 
           {needsCompanyProfile && <CompanyProfileRequired />}

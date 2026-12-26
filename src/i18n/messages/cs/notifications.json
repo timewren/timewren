@@ -199,6 +199,14 @@
     "renewalDraft": {
       "title": "Koncept faktury je připraven: balíček hodin „{name}“",
       "message": "Balíček hodin „{name}“ byl obnoven a faktura za nové období byla vytvořena jako koncept. Zkontroluj ji a vystav, až bude hotová."
+    },
+    "recurringOneNoPrice": {
+      "title": "Konceptu faktury chybí cena: {name}",
+      "message": "Opakovaná faktura „{name}“ ({amount} bez DPH) byla vytvořena jako koncept, ale u jednoho nebo více řádků chybí cena. Otevřete koncept a zadejte cenu, nebo potvrďte, že je 0, než fakturu vystavíte."
+    },
+    "recurringManyNoPrice": {
+      "title": "Opakované faktury jako koncepty: {count}. U některých chybí cena",
+      "message": "{list} byly vytvořeny jako koncepty. U jednoho nebo více řádků chybí cena. Zadejte cenu, nebo potvrďte, že je 0, než faktury vystavíte."
     }
   },
   "admin": {

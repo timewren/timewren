@@ -50,7 +50,7 @@ All columns are nullable without defaults. Existing clients and invoices behave 
 - **Status and access.** Only issued invoices (`sent`, `paid`, `overdue`) get an e-invoice; drafts are refused (placeholder number, can still change) and a deleted draft answers 404. The route checks the per-member client access like `invoices.getById` (so do the PDF and send routes).
 - **Countries** are matched from the free-text field via Intl, restricted to the ISO 3166 list Peppol uses ("Tyskland" would otherwise map to DD).
 
-When something is missing, the route answers 422 with `{ issues }` and the UI explains each issue in the user's language.
+When something is missing, the route answers 422 with `{ issues }` and the UI explains each issue in the user's language. A line without a price (`INVOICE_PRICE_MISSING`, `src/lib/invoices/missing-prices.ts`) also stops the file until someone confirms that it is 0.
 
 ## Validation (the spike's measurable result)
 

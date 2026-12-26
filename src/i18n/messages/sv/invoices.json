@@ -423,5 +423,21 @@
     "wasSent": "{provider} har skickat den",
     "notSent": "Den har inte skickats",
     "resolved": "E-poststatus sparad"
+  },
+  "priceMissing": {
+    "title": "Några rader saknar pris",
+    "draft": "Ange ett timpris för varje rad, eller välj att tiden är gratis. Så länge ett pris saknas kan fakturan inte skickas eller exporteras. Utkastet är sparat.",
+    "issued": "Fakturan är utfärdad, så priset kan inte ändras. Bekräfta att tiden är gratis innan du skickar den igen. Om det är fel skapar du en kreditfaktura.",
+    "price": "Timpris ({currency})",
+    "free": "Tiden är gratis (0 {currency})",
+    "save": "Spara priser",
+    "saved": "Priserna är sparade",
+    "savedSome": "Sparat. Några rader saknar fortfarande pris.",
+    "savedAsDraft": "Fakturan är sparad som utkast, eftersom några rader saknar pris.",
+    "failed": "Priserna kunde inte sparas"
+  },
+  "missingRate": {
+    "entry": "Saknar timpris",
+    "preview": "{time} har inget timpris och räknas som 0 i beloppet. Ange ett timpris på kunden eller projektet och spara tiden igen, eller skapa ett utkast och rätta priset där."
   }
 }

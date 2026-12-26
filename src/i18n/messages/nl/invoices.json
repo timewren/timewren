@@ -423,5 +423,21 @@
     "wasSent": "{provider} heeft hem verstuurd",
     "notSent": "Hij is niet verstuurd",
     "resolved": "E-mailstatus opgeslagen"
+  },
+  "priceMissing": {
+    "title": "Sommige regels hebben geen prijs",
+    "draft": "Vul voor elke regel een uurtarief in, of kies dat de tijd gratis is. Zolang er een prijs ontbreekt, kan de factuur niet worden verstuurd of geëxporteerd. Het concept is opgeslagen.",
+    "issued": "De factuur is uitgegeven, dus de prijs kan niet worden gewijzigd. Bevestig dat de tijd gratis is voordat je hem opnieuw verstuurt. Klopt dat niet, maak dan een creditnota.",
+    "price": "Uurtarief ({currency})",
+    "free": "De tijd is gratis (0 {currency})",
+    "save": "Prijzen opslaan",
+    "saved": "Prijzen opgeslagen",
+    "savedSome": "Opgeslagen. Sommige regels hebben nog geen prijs.",
+    "savedAsDraft": "De factuur is als concept opgeslagen, omdat sommige regels geen prijs hebben.",
+    "failed": "De prijzen konden niet worden opgeslagen"
+  },
+  "missingRate": {
+    "entry": "Geen uurtarief",
+    "preview": "{time} zonder uurtarief telt als 0 mee in het bedrag. Stel een tarief in voor de klant of het project en sla de tijd opnieuw op, of maak een concept en corrigeer de prijs daar."
   }
 }

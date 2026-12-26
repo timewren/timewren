@@ -33,6 +33,7 @@
     "create_invoice": "{count, plural, one {# fakturakladde oprettet} other {# fakturakladder oprettet}}",
     "add_invoice_line": "{count, plural, one {# fakturalinje tilføjet} other {# fakturalinjer tilføjet}}",
     "remove_invoice_line": "{count, plural, one {# fakturalinje fjernet} other {# fakturalinjer fjernet}}",
+    "set_missing_prices": "{count, plural, one {# faktura fik angivet priser} other {# fakturaer fik angivet priser}}",
     "send_invoice": "{count, plural, one {# faktura sendt} other {# fakturaer sendt}}",
     "mark_invoice_paid": "{count, plural, one {# faktura markeret som betalt} other {# fakturaer markeret som betalt}}",
     "create_task": "{count, plural, one {# opgave oprettet} other {# opgaver oprettet}}",

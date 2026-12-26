@@ -33,6 +33,7 @@
     "create_invoice": "{count, plural, one {# draft invoice created} other {# draft invoices created}}",
     "add_invoice_line": "{count, plural, one {# invoice line added} other {# invoice lines added}}",
     "remove_invoice_line": "{count, plural, one {# invoice line removed} other {# invoice lines removed}}",
+    "set_missing_prices": "{count, plural, one {# invoice got its missing prices} other {# invoices got their missing prices}}",
     "send_invoice": "{count, plural, one {# invoice sent} other {# invoices sent}}",
     "mark_invoice_paid": "{count, plural, one {# invoice marked as paid} other {# invoices marked as paid}}",
     "create_task": "{count, plural, one {# task created} other {# tasks created}}",

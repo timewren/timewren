@@ -199,6 +199,14 @@
     "renewalDraft": {
       "title": "Rechnungsentwurf bereit: Stundenpaket \"{name}\"",
       "message": "Das Stundenpaket \"{name}\" wurde verlängert, und die Rechnung für den neuen Zeitraum wurde als Entwurf erstellt. Prüfe und stelle sie aus, wenn sie bereit ist."
+    },
+    "recurringOneNoPrice": {
+      "title": "Rechnungsentwurf ohne Preis: {name}",
+      "message": "Die wiederkehrende Rechnung \"{name}\" ({amount} zzgl. MwSt.) wurde als Entwurf erstellt, aber mindestens eine Zeile hat keinen Preis. Öffne den Entwurf und gib den Preis ein, oder bestätige, dass er 0 ist, bevor du die Rechnung ausstellst."
+    },
+    "recurringManyNoPrice": {
+      "title": "{count} wiederkehrende Rechnungen sind Entwürfe, bei einigen fehlt ein Preis",
+      "message": "{list} wurden als Entwürfe erstellt. Mindestens eine Zeile hat keinen Preis. Gib den Preis ein, oder bestätige, dass er 0 ist, bevor du die Rechnungen ausstellst."
     }
   },
   "admin": {

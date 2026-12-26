@@ -139,7 +139,7 @@ All paths are relative to `/api/v1`. `{id}` is a UUID.
 | Time entries | `GET, POST /time-entries`; `GET, PATCH, DELETE /time-entries/{id}`; `POST /time-entries/batch` | `time` |
 | Timer | `GET, POST, DELETE /timer`; `POST /timer/stop` | `time` |
 | Tasks | `GET, POST /tasks`; `GET, PATCH, DELETE /tasks/{id}` | `tasks` |
-| Invoices | `GET, POST /invoices`; `GET, PATCH, DELETE /invoices/{id}`; `POST /invoices/from-time-entries`; `POST /invoices/{id}/send`; `POST /invoices/{id}/mark-paid`; `GET, POST /invoices/{id}/lines`; `PATCH, DELETE /invoices/{id}/lines/{lineId}` | `invoices` |
+| Invoices | `GET, POST /invoices`; `GET, PATCH, DELETE /invoices/{id}`; `POST /invoices/from-time-entries`; `POST /invoices/{id}/send`; `POST /invoices/{id}/mark-paid`; `GET, POST /invoices/{id}/missing-prices`; `GET, POST /invoices/{id}/lines`; `PATCH, DELETE /invoices/{id}/lines/{lineId}` | `invoices` |
 | Prepaid packages | `GET, POST /prepaid-packages`; `GET, PATCH, DELETE /prepaid-packages/{id}` | `prepaid` |
 | Reports | `GET /reports/unbilled`; `GET /reports/revenue`; `GET /reports/time-summary` | `reports` |
 | Rate changes | `GET, POST /rate-changes`; `DELETE /rate-changes/{id}` | `reports` to list; `clients` or `projects` write to create or cancel |
@@ -153,6 +153,8 @@ Notes on a few endpoints:
 - `POST /invoices/from-time-entries` builds a draft invoice from time entries. Sending an invoice by email with `POST /invoices/{id}/send` cannot be undone. Only draft invoices are sent; send `{ "resend": true }` to email one again (`409` without it). API and MCP sends share a limit of 60 an hour per organization.
 - An invoice line's amount is always `quantity` × `unitPrice`, calculated by the server; an `amount` you send is ignored. When a draft has lines, its total is the sum of them, and `PATCH /invoices/{id}` refuses another `amount`.
 - `POST /invoices/from-time-entries` accepts only time that can be billed. Ids of non-billable, prepaid, already invoiced or unapproved time are refused.
+- Time without an hourly rate counts as 0 on an invoice. The answers from `POST /invoices/from-time-entries` (also with `dryRun`), `POST /invoices` and `GET /invoices/{id}` tell how many hours that is in `hoursWithoutRate`, and a dry run marks each such line with `missingRate: true`. An agreed rate of 0 is not included.
+- An invoice with a line without a price is not issued or sent. `POST /invoices` with another status than `draft`, `PATCH /invoices/{id}` to `sent` and `POST /invoices/{id}/send` then answer `422` with the code `INVOICE_PRICE_MISSING` and the lines in `error.details.lines`. Set the prices with `POST /invoices/{id}/missing-prices`, or send `confirmZero: true` for a line when the time is free. A draft can always be saved, and an agreed rate of 0 is not a missing price.
 - `POST /timer/stop` stops the running timer and saves the time as a time entry; a `description` in the body replaces the timer's own. `DELETE /timer` clears the timer without saving.
 - `DELETE /tasks/{id}` deletes the task permanently, with its subtasks, comments and attachments. Send `?confirm=true` or `{ "confirm": true }` in the body (`409` without it, and nothing is deleted).
 - `POST /invoices` with `timeEntryIds` creates one line per entry when `amount` equals their total (of the rounded hours if the client has `roundInvoiceHours` on). Any other amount is kept as sent, without lines.

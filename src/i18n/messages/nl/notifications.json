@@ -199,6 +199,14 @@
     "renewalDraft": {
       "title": "Conceptfactuur klaar: urenpakket \"{name}\"",
       "message": "Het urenpakket \"{name}\" is verlengd en de factuur voor de nieuwe periode is als concept aangemaakt. Controleer en verstuur hem als hij klaar is."
+    },
+    "recurringOneNoPrice": {
+      "title": "Conceptfactuur zonder prijs: {name}",
+      "message": "De terugkerende factuur \"{name}\" ({amount} excl. btw) is als concept aangemaakt, maar een of meer regels hebben geen prijs. Open het concept en vul de prijs in, of bevestig dat die 0 is, voordat je de factuur uitgeeft."
+    },
+    "recurringManyNoPrice": {
+      "title": "{count} terugkerende facturen zijn concepten en bij sommige ontbreekt een prijs",
+      "message": "{list} zijn als concept aangemaakt. Een of meer regels hebben geen prijs. Vul de prijs in, of bevestig dat die 0 is, voordat je de facturen uitgeeft."
     }
   },
   "admin": {

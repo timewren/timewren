@@ -51,7 +51,8 @@ const enabled = process.env.TT_DB_TESTS === "1";
 interface Result {
   ok: boolean;
   dryRun?: { entryCount: number; totalAmount: string; lineItems: unknown[] };
-  invoice?: { amount: string };
+  hoursWithoutRate?: number;
+  invoice?: { id: string; amount: string };
   lines?: { amount: string }[];
 }
 
@@ -77,6 +78,7 @@ async function viaRest(acc: Account, body: Record<string, unknown>) {
   return {
     ok: res.ok,
     dryRun: data,
+    hoursWithoutRate: data?.hoursWithoutRate,
     invoice: data?.invoice,
     lines: data?.lines,
   } as Result;
@@ -93,7 +95,13 @@ async function viaMcp(acc: Account, body: Record<string, unknown>) {
   });
   if (res.isError) return { ok: false } as Result;
   const data = JSON.parse(res.content[0].text);
-  return { ok: true, dryRun: data, invoice: data.invoice, lines: data.lines };
+  return {
+    ok: true,
+    dryRun: data,
+    hoursWithoutRate: data.hoursWithoutRate,
+    invoice: data.invoice,
+    lines: data.lines,
+  };
 }
 
 async function seedClient(entries: Record<string, unknown>[]) {
@@ -140,6 +148,27 @@ describe.skipIf(!enabled).each([
     const real = await call(acc, { clientId });
     expect(real.lines).toHaveLength(130);
     expect(real.invoice?.amount).toBe("65000.00");
+  });
+
+  it("reports hours without a rate, but not an agreed rate of 0", async () => {
+    const { acc, clientId } = await seedClient([
+      { billableRate: null, hours: "3" },
+      { billableRate: "0", hours: "2", date: new Date("2026-12-02T00:00:00Z") },
+      { date: new Date("2026-12-03T00:00:00Z") },
+    ]);
+    const dry = await call(acc, { clientId, dryRun: true });
+    expect(dry.dryRun).toMatchObject({
+      totalAmount: "500.00",
+      hoursWithoutRate: 3,
+      lineItems: [
+        { missingRate: true },
+        { missingRate: false },
+        { missingRate: false },
+      ],
+    });
+    const real = await call(acc, { clientId });
+    expect(real.hoursWithoutRate).toBe(3);
+    expect(real.invoice?.amount).toBe("500.00");
   });
 
   it("skips prepaid, pending, non-billable and billed time", async () => {
@@ -206,3 +235,33 @@ describe.skipIf(!enabled).each([
     expect(one.invoice?.amount).toBe("500.00");
   });
 });
+
+it.skipIf(!enabled)(
+  "a repeated call returns the same invoice and hours without a rate",
+  async () => {
+    const { acc, clientId } = await seedClient([
+      { billableRate: null, hours: "3" },
+      {},
+    ]);
+    const body = { clientId, idempotencyKey: `replay-${clientId}` };
+    const first = await viaMcp(acc, body);
+    const again = await viaMcp(acc, body);
+    expect(first).toMatchObject({ ok: true, hoursWithoutRate: 3 });
+    expect(again).toMatchObject({ ok: true, hoursWithoutRate: 3 });
+    const read = await (tools.get("get_invoice") as ToolCb)(
+      { id: first.invoice?.id },
+      {
+        http: {
+          authInfo: {
+            scopes: ["*"],
+            extra: { userId: acc.userId, organizationId: acc.orgId },
+          },
+        },
+      },
+    );
+    expect(JSON.parse(read.content[0].text).hoursWithoutRate).toBe(3);
+    expect(
+      await db.select().from(invoices).where(eq(invoices.clientId, clientId)),
+    ).toHaveLength(1);
+  },
+);

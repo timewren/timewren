@@ -19,7 +19,7 @@ import {
 } from "@/lib/api/internal-error";
 import { CLIENT_HEADER } from "@/lib/client-version";
 import { clientTooOldCause } from "@/lib/client-version/guard";
-import { upgradeUrlOf } from "@/lib/trpc/app-code";
+import { missingPriceLinesOf, upgradeUrlOf } from "@/lib/trpc/app-code";
 import { captureUnexpectedError } from "@/lib/utils/sentry";
 
 export interface RateLimitInfo {
@@ -338,6 +338,12 @@ export function handleTrpcError(error: unknown, route: string): NextResponse {
         "Validation failed",
         zodDetails,
       );
+    }
+    const missingPriceLines = missingPriceLinesOf(error);
+    if (missingPriceLines) {
+      return errorResponse(422, "INVOICE_PRICE_MISSING", error.message, {
+        lines: missingPriceLines,
+      });
     }
     const { status, code } = trpcCodeToHttp(error.code);
     const upgradeUrl = upgradeUrlOf(error);

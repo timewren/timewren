@@ -10,6 +10,7 @@ import {
   buildInvoicePdfProps,
   renderInvoicePdfBuffer,
 } from "@/lib/invoice-pdf";
+import { isDraftWithoutPrice } from "@/lib/invoices/missing-prices";
 import { tokenLookup } from "@/lib/security/token-hash";
 
 // Portal invoice PDF download. Authenticated with the client's portal session
@@ -63,8 +64,13 @@ export async function GET(
       clientId: access.clientId,
     });
 
-    // Slettede kladder er soft-deleted og må aldrig nå kunden
-    if (!pdfData || pdfData.invoice.status === "deleted") {
+    // Slettede kladder er soft-deleted og må aldrig nå kunden. En kladde, der
+    // mangler en pris, vises først, når prisen er sat.
+    if (
+      !pdfData ||
+      pdfData.invoice.status === "deleted" ||
+      (await isDraftWithoutPrice(db, pdfData.invoice, pdfData.invoice))
+    ) {
       return new NextResponse("Invoice not found", { status: 404 });
     }
 

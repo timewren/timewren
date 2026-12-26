@@ -253,7 +253,8 @@
     "paymentDiffers": "{invoice} is paid in {provider}, but the amounts are different: {differences}. It is still a draft. Correct TimeTrack so the amounts match, and press Sync now, or mark it as sent and paid yourself.",
     "staysDraft": {
       "differs": "{invoice} is booked in {provider}, but the amounts are different: {differences}. It is therefore still a draft in TimeTrack. Correct TimeTrack so the amounts match, and press Sync now, or mark it as sent yourself.",
-      "unread": "{invoice} is booked in {provider}, but TimeTrack could not read every amount to check them. It is therefore still a draft. Press Sync now, or mark it as sent yourself."
+      "unread": "{invoice} is booked in {provider}, but TimeTrack could not read every amount to check them. It is therefore still a draft. Press Sync now, or mark it as sent yourself.",
+      "priceMissing": "{invoice} is booked in {provider}, but one or more lines have no price in TimeTrack. It is therefore still a draft. Open the invoice and enter the price, or confirm that it is 0."
     },
     "earlierDraftDiffers": "An earlier attempt may have created a draft in {provider} that does not match the invoice. Delete the draft in {provider} and export again.",
     "dinero": {
@@ -364,7 +365,8 @@
       "failed": "The export is a draft in {provider}, but was not booked. Book it in {provider}.{next, select, sync { Then press Sync now under Settings → Integrations in TimeTrack.} mark { Then mark the invoice as sent in TimeTrack yourself.} other {}} Do not export it again. Reason: {message}",
       "uncertain": "The export was created in {provider}, but TimeTrack does not know whether it was booked too. Check it in {provider}, and book it there if it is still a draft.{next, select, sync { Then press Sync now under Settings → Integrations in TimeTrack.} mark { Then mark the invoice as sent in TimeTrack yourself.} other {}} Do not export it again. Reason: {message}",
       "waits": "It is already a draft in {provider}. Book it there.{next, select, sync { Then press Sync now under Settings → Integrations in TimeTrack.} mark { Then mark the invoice as sent in TimeTrack yourself.} other {}}"
-    }
+    },
+    "paymentPriceMissing": "{provider} reports that {invoice} is paid, but one or more lines have no price in TimeTrack. It is therefore still a draft. Open the invoice and enter the price, or confirm that it is 0. Then mark it as sent and paid yourself."
   },
   "invoices": {
     "companyProfileMissing": "The company details are missing. They must appear on the invoice, so fill them in under Settings → Company profile (or ask an administrator) before creating the first invoice.",
@@ -395,7 +397,9 @@
     "exportInProgress": "This invoice is already being exported. Try again in a moment.",
     "exportQueueBusy": "Many invoices are waiting to be exported right now. Try again in a moment.",
     "providerEmailUncertain": "We couldn't confirm that your accounting system sent the invoice. Check the email status in Billy or Dinero and mark the result on the invoice page before you send it again.",
-    "sendReviewChanged": "The invoice changed after you confirmed it. Open the confirmation again."
+    "sendReviewChanged": "The invoice changed after you confirmed it. Open the confirmation again.",
+    "priceMissing": "The invoice has not been issued, sent or exported, because these lines have no price: {lines}. Enter a price on the lines, or open the invoice on the web and confirm that the price is 0.",
+    "priceAlreadySet": "The line already has a price. Reload the invoice to see it."
   },
   "logbook": {
     "ownOnly": "You can only view your own logbook",

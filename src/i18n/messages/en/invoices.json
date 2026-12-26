@@ -196,6 +196,10 @@
     "creating": "Creating...",
     "create": "Create invoice"
   },
+  "missingRate": {
+    "entry": "No hourly rate",
+    "preview": "{time} has no hourly rate and counts as 0 in the amount. Set a rate on the client or project and save the time again, or create a draft and correct the price there."
+  },
   "generate": {
     "created": "Invoice {number} created for {amount}",
     "createFailed": "Could not create the invoice",
@@ -466,5 +470,17 @@
     "unlinkedFor": "Export credit note {number} without linking it to the invoice",
     "notExportedHint": "Invoice {number} was not exported to {provider} from here. Export and book it first, and the two are linked. Only tick this if you entered the invoice in {provider} yourself.",
     "exportedHint": "The credit note will be linked to invoice {number}. Only tick this if the invoice was deleted in {provider}."
+  },
+  "priceMissing": {
+    "title": "Some lines have no price",
+    "draft": "Enter an hourly rate for each line, or choose that the time is free. While a price is missing, the invoice cannot be sent or exported. The draft is saved.",
+    "issued": "The invoice is issued, so the price cannot be changed. Confirm that the time is free before you send it again. If that is wrong, create a credit note.",
+    "price": "Hourly rate ({currency})",
+    "free": "The time is free (0 {currency})",
+    "save": "Save prices",
+    "saved": "Prices saved",
+    "savedSome": "Saved. Some lines still have no price.",
+    "savedAsDraft": "The invoice is saved as a draft, because some lines have no price.",
+    "failed": "The prices could not be saved"
   }
 }

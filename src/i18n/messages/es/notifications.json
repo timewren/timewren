@@ -199,6 +199,14 @@
     "renewalDraft": {
       "title": "Borrador de factura listo: bono de horas \"{name}\"",
       "message": "El bono de horas \"{name}\" se ha renovado y la factura del nuevo periodo se ha creado como borrador. Revísala y emítela cuando esté lista."
+    },
+    "recurringOneNoPrice": {
+      "title": "Borrador de factura sin precio: {name}",
+      "message": "La factura recurrente \"{name}\" ({amount} sin IVA) se ha creado como borrador, pero una o más líneas no tienen precio. Abre el borrador e indica el precio, o confirma que es 0, antes de emitir la factura."
+    },
+    "recurringManyNoPrice": {
+      "title": "{count} facturas recurrentes son borradores y en algunas falta un precio",
+      "message": "{list} se han creado como borradores. Una o más líneas no tienen precio. Indica el precio, o confirma que es 0, antes de emitir las facturas."
     }
   },
   "admin": {

@@ -1030,7 +1030,7 @@ export function buildOpenApiSpec(site: ApiSite = apiSiteForHost()) {
                     dryRun: {
                       type: "boolean",
                       description:
-                        "Preview line items + total without creating the invoice or marking entries billed.",
+                        "Preview line items + total without creating the invoice or marking entries billed. hoursWithoutRate is the hours that count as 0 because no hourly rate was found; the line has missingRate: true. An agreed rate of 0 is not included.",
                     },
                   },
                 },
@@ -1039,7 +1039,8 @@ export function buildOpenApiSpec(site: ApiSite = apiSiteForHost()) {
           },
           responses: {
             "201": {
-              description: "Draft invoice created",
+              description:
+                "Draft invoice created. hoursWithoutRate is the hours that count as 0 because no hourly rate was found.",
               content: {
                 "application/json": {
                   schema: {
@@ -1085,6 +1086,7 @@ export function buildOpenApiSpec(site: ApiSite = apiSiteForHost()) {
             "409": {
               description: "Already sent, or a send is in progress",
             },
+            "422": { $ref: "#/components/responses/InvoicePriceMissing" },
             "200": {
               description: "Invoice sent",
               content: {
@@ -1093,6 +1095,113 @@ export function buildOpenApiSpec(site: ApiSite = apiSiteForHost()) {
                 },
               },
             },
+            "401": { $ref: "#/components/responses/Unauthorized" },
+            "404": { $ref: "#/components/responses/NotFound" },
+          },
+        },
+      },
+      "/api/v1/invoices/{id}/missing-prices": {
+        get: {
+          tags: ["Invoices"],
+          summary: "List lines without a price",
+          security: [{ bearerAuth: [] }],
+          parameters: [{ $ref: "#/components/parameters/Id" }],
+          responses: {
+            "200": {
+              description: "The lines. Empty when the invoice can be sent",
+              content: {
+                "application/json": {
+                  schema: {
+                    type: "object",
+                    properties: {
+                      data: {
+                        type: "object",
+                        properties: {
+                          lines: {
+                            type: "array",
+                            items: {
+                              $ref: "#/components/schemas/MissingPriceLine",
+                            },
+                          },
+                        },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+            "401": { $ref: "#/components/responses/Unauthorized" },
+            "404": { $ref: "#/components/responses/NotFound" },
+          },
+        },
+        post: {
+          tags: ["Invoices"],
+          summary: "Set missing prices, or confirm a price of 0",
+          description:
+            "Each line takes a price above 0 or `confirmZero: true`, which says that the time is free. A price can only be set on a draft; 0 can also be confirmed on an issued invoice. All lines are saved, or none.",
+          security: [{ bearerAuth: [] }],
+          parameters: [{ $ref: "#/components/parameters/Id" }],
+          requestBody: {
+            required: true,
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["lines"],
+                  properties: {
+                    lines: {
+                      type: "array",
+                      minItems: 1,
+                      items: {
+                        type: "object",
+                        properties: {
+                          lineId: { type: "string", format: "uuid" },
+                          timeEntryId: {
+                            type: "string",
+                            format: "uuid",
+                            description: "When the line has no lineId",
+                          },
+                          unitPrice: {
+                            type: "string",
+                            description: "Price per hour excluding VAT",
+                            example: "850.00",
+                          },
+                          confirmZero: { type: "boolean", enum: [true] },
+                        },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+          responses: {
+            "200": {
+              description:
+                "Saved. `lines` still need a price, and `amount` is the invoice's new amount",
+              content: {
+                "application/json": {
+                  schema: {
+                    type: "object",
+                    properties: {
+                      data: {
+                        type: "object",
+                        properties: {
+                          lines: {
+                            type: "array",
+                            items: {
+                              $ref: "#/components/schemas/MissingPriceLine",
+                            },
+                          },
+                          amount: { type: "string", example: "1700.00" },
+                        },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+            "400": { $ref: "#/components/responses/BadRequest" },
             "401": { $ref: "#/components/responses/Unauthorized" },
             "404": { $ref: "#/components/responses/NotFound" },
           },
@@ -2552,6 +2661,15 @@ export function buildOpenApiSpec(site: ApiSite = apiSiteForHost()) {
         },
       },
       responses: {
+        InvoicePriceMissing: {
+          description:
+            "A line has no price, so the invoice is not issued or sent. `error.code` is `INVOICE_PRICE_MISSING`, and `error.details.lines` are the lines. Set the prices, or confirm 0, with `/invoices/{id}/missing-prices`.",
+          content: {
+            "application/json": {
+              schema: { $ref: "#/components/schemas/Error" },
+            },
+          },
+        },
         Unauthorized: {
           description: "Missing or invalid API key",
           content: {
@@ -3409,7 +3527,31 @@ export function buildOpenApiSpec(site: ApiSite = apiSiteForHost()) {
             total: { type: "number" },
             currency: { type: "string", default: "DKK" },
             notes: { type: "string" },
+            hoursWithoutRate: {
+              type: "number",
+              description:
+                "Hours that count as 0 because no hourly rate was found. An agreed rate of 0 is not included. Only when an invoice is created or read by id.",
+            },
+            missingPriceLines: {
+              type: "array",
+              items: { $ref: "#/components/schemas/MissingPriceLine" },
+              description:
+                "Lines that need a price, or a confirmed price of 0, before the invoice can be issued, sent or exported. Only when an invoice is read by id.",
+            },
             createdAt: { type: "string", format: "date-time" },
+          },
+        },
+        MissingPriceLine: {
+          type: "object",
+          properties: {
+            lineId: {
+              type: "string",
+              nullable: true,
+              description: "null when the invoice has no saved lines",
+            },
+            timeEntryId: { type: "string", nullable: true },
+            description: { type: "string" },
+            quantity: { type: "string", description: "Hours" },
           },
         },
         InvoiceCreate: {

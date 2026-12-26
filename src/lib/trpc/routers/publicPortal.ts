@@ -35,6 +35,7 @@ import {
 } from "@/lib/db/schema";
 import { demoCurrencyForEmail } from "@/lib/demo/demo-mode";
 import { toLocalDateStr } from "@/lib/format";
+import { isDraftWithoutPrice } from "@/lib/invoices/missing-prices";
 import { isUnbilledEntry } from "@/lib/invoicing/unbilled";
 import { signatureSchema, signerNameSchema } from "@/lib/jobs/signature";
 import { publicTimesheetSnapshot } from "@/lib/jobs/timesheet-snapshot";
@@ -98,6 +99,19 @@ async function notifyFreelancerOfRenewalRequest(
 /** Slettede kladder er soft-deleted og må aldrig nå kunden. */
 const notDeletedInvoice = () =>
   or(isNull(invoices.status), ne(invoices.status, "deleted"));
+
+/** En kladde, der mangler en pris, har et for lavt beløb og vises ikke endnu. */
+async function withoutUnpricedDrafts<
+  T extends { id: string; status: string | null },
+>(
+  database: Parameters<typeof isDraftWithoutPrice>[0],
+  rows: T[],
+): Promise<T[]> {
+  const hidden = await Promise.all(
+    rows.map((row) => isDraftWithoutPrice(database, row)),
+  );
+  return rows.filter((_, i) => !hidden[i]);
+}
 
 /** De projektfelter, kunden må se. Satser og budgetter er freelancerens egne. */
 const PORTAL_PROJECT_COLUMNS = {
@@ -452,6 +466,10 @@ export const publicPortalRouter = router({
         ),
         orderBy: [desc(invoices.issueDate)],
       });
+      const visibleInvoices = await withoutUnpricedDrafts(
+        ctx.db,
+        clientInvoices,
+      );
 
       // Log activity
       await ctx.db.insert(portalActivityLogs).values({
@@ -460,7 +478,7 @@ export const publicPortalRouter = router({
         action: "view_invoices",
       });
 
-      return clientInvoices;
+      return visibleInvoices;
     }),
 
   // Get single invoice
@@ -490,7 +508,7 @@ export const publicPortalRouter = router({
         ),
       });
 
-      if (!invoice) {
+      if (!invoice || (await isDraftWithoutPrice(ctx.db, invoice))) {
         throw notFound(await tr("serverErrors", "common.invoiceNotFound"));
       }
 
@@ -1072,15 +1090,18 @@ export const publicPortalRouter = router({
 
       // Invoices summary - SECURITY: Include userId check
       if (access.canViewInvoices) {
-        const allInvoices = await ctx.db.query.invoices.findMany({
-          where: and(
-            eq(invoices.clientId, access.clientId),
-            access.organizationId
-              ? eq(invoices.organizationId, access.organizationId)
-              : eq(invoices.userId, access.freelancerId),
-            notDeletedInvoice(),
-          ),
-        });
+        const allInvoices = await withoutUnpricedDrafts(
+          ctx.db,
+          await ctx.db.query.invoices.findMany({
+            where: and(
+              eq(invoices.clientId, access.clientId),
+              access.organizationId
+                ? eq(invoices.organizationId, access.organizationId)
+                : eq(invoices.userId, access.freelancerId),
+              notDeletedInvoice(),
+            ),
+          }),
+        );
 
         summary.invoices = {
           total: allInvoices.length,

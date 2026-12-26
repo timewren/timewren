@@ -277,7 +277,11 @@
       "ambiguousDate": "AMBIGUOUS_DATE_FORMAT: No se pudo detectar automáticamente el formato de fecha. Elígelo manualmente.",
       "noValidRows": "No se encontraron filas válidas en el archivo CSV.",
       "unknownClient": "Cliente desconocido"
-    }
+    },
+    "staysDraft": {
+      "priceMissing": "{invoice} está contabilizada en {provider}, pero una o más líneas no tienen precio en TimeTrack. Por eso sigue siendo un borrador. Abre la factura e indica el precio, o confirma que es 0."
+    },
+    "paymentPriceMissing": "{provider} indica que {invoice} está pagada, pero una o más líneas no tienen precio en TimeTrack. Por eso sigue siendo un borrador. Abre la factura e indica el precio, o confirma que es 0. Después márcala tú como enviada y pagada."
   },
   "invoices": {
     "companyProfileMissing": "Faltan los datos de la empresa. Deben aparecer en la factura, así que rellénalos en Ajustes → Perfil de empresa (o pídeselo a un administrador) antes de crear la primera factura.",
@@ -302,7 +306,9 @@
     "clientHasNoEmail": "El cliente no tiene dirección de correo",
     "exportInProgress": "Esta factura ya se está exportando. Inténtalo de nuevo en un momento.",
     "providerEmailUncertain": "No pudimos confirmar que tu programa de contabilidad enviara la factura. Comprueba el estado del correo en Billy o Dinero y marca el resultado en la página de la factura antes de volver a enviarla.",
-    "sendReviewChanged": "La factura cambió después de que la confirmaras. Vuelve a abrir la confirmación."
+    "sendReviewChanged": "La factura cambió después de que la confirmaras. Vuelve a abrir la confirmación.",
+    "priceMissing": "La factura no se ha emitido, enviado ni exportado porque estas líneas no tienen precio: {lines}. Escribe un precio en las líneas, o abre la factura en la web y confirma que el precio es 0.",
+    "priceAlreadySet": "La línea ya tiene un precio. Vuelve a cargar la factura para verlo."
   },
   "logbook": {
     "ownOnly": "Solo puedes ver tu propio libro de desplazamientos",

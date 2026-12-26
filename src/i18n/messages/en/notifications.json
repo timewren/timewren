@@ -206,6 +206,14 @@
     "renewalDraft": {
       "title": "Invoice draft ready: prepaid package \"{name}\"",
       "message": "The prepaid package \"{name}\" has been renewed, and the invoice for the new period has been created as a draft. Review and issue it when it is ready."
+    },
+    "recurringOneNoPrice": {
+      "title": "Invoice draft has no price: {name}",
+      "message": "The recurring invoice \"{name}\" ({amount} excl. VAT) has been created as a draft, but one or more lines have no price. Open the draft and enter the price, or confirm that it is 0, before you issue the invoice."
+    },
+    "recurringManyNoPrice": {
+      "title": "{count} recurring invoices are drafts, and some have no price",
+      "message": "{list} have been created as drafts. One or more lines have no price. Enter the price, or confirm that it is 0, before you issue the invoices."
     }
   },
   "admin": {

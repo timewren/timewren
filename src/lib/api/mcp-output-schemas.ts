@@ -27,6 +27,7 @@ export const OUTPUT_SCHEMAS = {
   preview_invoice: z.looseObject({
     entryCount: z.number(),
     totalAmount: z.string(),
+    hoursWithoutRate: z.number(),
     lineItems: z.array(z.looseObject({ timeEntryId: z.string() })),
     timeEntryIds: z.array(z.string()),
   }),
@@ -54,7 +55,11 @@ export const OUTPUT_SCHEMAS = {
     usage: z.array(z.looseObject({ hours: z.string() })),
   }),
   list_tasks: rows("tasks"),
-  get_invoice: row.extend({ lines: z.array(row) }),
+  get_invoice: row.extend({
+    hoursWithoutRate: z.number(),
+    missingPriceLines: z.array(z.looseObject({ description: z.string() })),
+    lines: z.array(row),
+  }),
   export_time_report: z.looseObject({ csv: z.string() }),
   period_report: z.looseObject({
     totalHours: z.string(),

@@ -135,9 +135,14 @@ import {
   isFollowed,
   LINK_OPERATION,
   loadFollowedExports,
+  logStaysDraft,
 } from "@/lib/invoices/follow-export";
 import { invoiceLabel } from "@/lib/invoices/invoice-label";
 import { markInvoicePaid } from "@/lib/invoices/mark-paid";
+import {
+  assertPricesSet,
+  loadMissingPriceLines,
+} from "@/lib/invoices/missing-prices";
 import { type ReadInvoice, readDueDate } from "@/lib/invoices/provider-check";
 import {
   alreadyExported,
@@ -1455,6 +1460,16 @@ async function applyProviderStatus(
   if (invoice.status === "draft" && !sent && unsentDraft === "leave") {
     return false;
   }
+  // markInvoicePaid leaves such a draft alone; tell the user why.
+  if (
+    invoice.status === "draft" &&
+    !sent &&
+    there.isPaid &&
+    (await loadMissingPriceLines(db, invoice.id)).length > 0
+  ) {
+    await logStaysDraft(db, link.provider, invoice.id, "priceMissing");
+    return false;
+  }
   const paid =
     there.isPaid && invoice.status !== "paid"
       ? await markInvoicePaid(db, {
@@ -2279,6 +2294,7 @@ export const integrationsRouter = router({
           await tr("serverErrors", "integrations.invoiceMissingClient"),
         );
       }
+      await assertPricesSet(db, invoice.id, invoice);
       const scope = { userId, orgId: ctx.orgId };
       const plan = await planExport(
         db,
@@ -3043,6 +3059,7 @@ export const integrationsRouter = router({
           await tr("serverErrors", "integrations.invoiceMissingClient"),
         );
       }
+      await assertPricesSet(db, invoice.id, invoice);
       const scope = { userId, orgId: ctx.orgId };
       const plan = await planExport(
         db,
@@ -4151,6 +4168,7 @@ export const integrationsRouter = router({
         );
       }
 
+      await assertPricesSet(db, invoice.id, invoice);
       const scope = { userId, orgId: ctx.orgId };
       const plan = await planExport(
         db,
@@ -5315,10 +5333,8 @@ export const integrationsRouter = router({
           // Map Opgave detaljer (HTML) → notes
           const notes = taskDetails ? stripHtmlTags(taskDetails) : null;
 
-          // Get billable rate (use client rate or fallback to 0)
-          const billableRate = client.defaultHourlyRate
-            ? client.defaultHourlyRate
-            : "0";
+          // Uden kundesats mangler satsen; den er ikke aftalt til 0
+          const billableRate = client.defaultHourlyRate;
 
           // Historisk klippekort-tid er allerede med i kortets "Klip brugt",
           // så saldoen røres ikke. Posten og dens usage-række skrives i én

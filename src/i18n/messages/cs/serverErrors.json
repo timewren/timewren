@@ -277,7 +277,11 @@
       "ambiguousDate": "AMBIGUOUS_DATE_FORMAT: Formát data se nepodařilo automaticky rozpoznat. Vyber ho prosím ručně.",
       "noValidRows": "V souboru CSV nebyly nalezeny žádné platné řádky.",
       "unknownClient": "Neznámý klient"
-    }
+    },
+    "staysDraft": {
+      "priceMissing": "{invoice} je zaúčtovaná v {provider}, ale u jednoho nebo více řádků v TimeTracku chybí cena. Proto je stále konceptem. Otevřete fakturu a zadejte cenu, nebo potvrďte, že je 0."
+    },
+    "paymentPriceMissing": "{provider} hlásí, že {invoice} je zaplacená, ale u jednoho nebo více řádků v TimeTracku chybí cena. Proto je stále konceptem. Otevřete fakturu a zadejte cenu, nebo potvrďte, že je 0. Potom ji sami označte jako odeslanou a zaplacenou."
   },
   "invoices": {
     "companyProfileMissing": "Chybí údaje o firmě. Musí být uvedeny na faktuře, proto je před vytvořením první faktury vyplň v Nastavení → Profil firmy (nebo požádej administrátora).",
@@ -302,7 +306,9 @@
     "clientHasNoEmail": "Klient nemá e-mailovou adresu",
     "exportInProgress": "Tato faktura se již exportuje. Zkuste to za chvíli znovu.",
     "providerEmailUncertain": "Nepodařilo se potvrdit, že účetní systém fakturu odeslal. Zkontrolujte stav e-mailu v Billy nebo Dinero a před dalším odesláním označte výsledek na stránce faktury.",
-    "sendReviewChanged": "Faktura se po vašem potvrzení změnila. Otevřete potvrzení znovu."
+    "sendReviewChanged": "Faktura se po vašem potvrzení změnila. Otevřete potvrzení znovu.",
+    "priceMissing": "Faktura nebyla vystavena, odeslána ani exportována, protože u těchto řádků chybí cena: {lines}. Zadejte cenu na řádcích, nebo otevřete fakturu na webu a potvrďte, že cena je 0.",
+    "priceAlreadySet": "Řádek už cenu má. Načtěte fakturu znovu, abyste ji viděli."
   },
   "logbook": {
     "ownOnly": "Můžeš zobrazit jen svou knihu jízd",

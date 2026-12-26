@@ -290,6 +290,8 @@ function updateDb(invoice: Record<string, unknown>, maxNum = 41) {
           companyProfiles: { findFirst: async () => ({ vatRegistered: true }) },
           invoiceTemplates: { findFirst: async () => undefined },
           organizations: { findFirst: async () => undefined },
+          // Ingen linjer mangler en pris (missing-prices.dbtest.ts tester det)
+          invoices: { findFirst: async () => undefined },
         },
         // lockInvoiceStatus (#1110): rækkelåsen læser den aktuelle status
         select: () => ({

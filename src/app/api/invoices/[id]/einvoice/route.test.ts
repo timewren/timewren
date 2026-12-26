@@ -6,8 +6,14 @@ const mocks = vi.hoisted(() => ({
   requireInvoiceRouteAccess: vi.fn(),
   routeCanAccessClient: vi.fn(),
   buildInvoicePdfProps: vi.fn(),
+  loadMissingPriceLines: vi.fn(),
 }));
 
+vi.mock("@/lib/db", () => ({ db: {} }));
+vi.mock("@/lib/invoices/missing-prices", () => ({
+  loadMissingPriceLines: mocks.loadMissingPriceLines,
+  missingPriceMessage: async () => "No price",
+}));
 vi.mock("@/lib/auth/route-guards", () => ({
   requireInvoiceRouteAccess: mocks.requireInvoiceRouteAccess,
   routeCanAccessClient: mocks.routeCanAccessClient,
@@ -71,6 +77,26 @@ describe("GET /api/invoices/[id]/einvoice", () => {
       orgId: "org-1",
     });
     mocks.buildInvoicePdfProps.mockResolvedValue(pdfData());
+    mocks.loadMissingPriceLines.mockResolvedValue([]);
+  });
+
+  it("gives no file while a line lacks a price", async () => {
+    const missingPriceLines = [
+      {
+        lineId: "line-1",
+        timeEntryId: "entry-1",
+        description: "Design",
+        quantity: "2.00",
+      },
+    ];
+    mocks.loadMissingPriceLines.mockResolvedValue(missingPriceLines);
+    const res = await call();
+    expect(res.status).toBe(422);
+    expect(await res.json()).toEqual({
+      issues: ["No price"],
+      code: "INVOICE_PRICE_MISSING",
+      missingPriceLines,
+    });
   });
 
   it("answers 401 without a session and loads nothing", async () => {

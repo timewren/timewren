@@ -88,7 +88,8 @@
     "reopenReason": "Skriv en begrunnelse for gjenåpningen",
     "templateNameRequired": "Gi malen et navn",
     "employeeOrDepartment": "Velg enten en ansatt eller en avdeling",
-    "formatMmDd": "Må ha formatet MM-DD"
+    "formatMmDd": "Må ha formatet MM-DD",
+    "priceOrConfirmZero": "Skriv inn en pris over 0, eller bekreft at prisen er 0."
   },
   "webhooks": {
     "event": {
@@ -176,7 +177,8 @@
       "deleted": "slettet"
     },
     "specHeading": "--- Spesifikasjon ---",
-    "specLine": "{date} - {project}: {description} ({hours} t × {rate} = {amount})"
+    "specLine": "{date} - {project}: {description} ({hours} t × {rate} = {amount})",
+    "specLineNoPrice": "{date} - {project}: {description} ({hours} t)"
   },
   "logbook": {
     "endAfterStart": "Sluttdatoen må være etter startdatoen",

@@ -72,6 +72,7 @@ Mit einem API-Schlüssel folgt der Endpunkt auch den Kontoregeln der REST-API: H
 | `create_invoice` | `invoices:write` | Erstellt einen Rechnungsentwurf mit eigenen Positionen |
 | `add_invoice_line` | `invoices:write` | Fügt einem Rechnungsentwurf eine Position hinzu |
 | `remove_invoice_line` | `invoices:write` | Entfernt eine Position aus einem Rechnungsentwurf |
+| `set_missing_prices` | `invoices:write` | Legt den Preis von Rechnungspositionen ohne Preis fest oder bestätigt, dass die Zeit kostenlos ist |
 | `mark_invoice_paid` | `invoices:write` | Vermerkt eine gesendete Rechnung als bezahlt, was sich nicht rückgängig machen lässt |
 | `period_report` | `reports:read` | Stunden und Umsatz eines Zeitraums pro Kunde oder Projekt |
 | `export_time_report` | `reports:read` | Die Zeiteinträge eines Zeitraums als CSV |

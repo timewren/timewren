@@ -21,6 +21,7 @@ import {
 } from "@/lib/time/copenhagen";
 import { invoiceLabel } from "./invoice-label";
 import { issuedValues } from "./issued-values";
+import { loadMissingPriceLines } from "./missing-prices";
 import { ensureRealInvoiceNumber } from "./numbering";
 import { invoicePdfTotals } from "./pdf-totals";
 import {
@@ -138,10 +139,11 @@ export function isFollowed(
 export interface FollowResult {
   sent: boolean;
   /**
-   * Why a followed draft was not marked: what differs, or "unread" when the
-   * accounting system did not answer with every amount.
+   * Why a followed draft was not marked: what differs, "unread" when the
+   * accounting system did not answer with every amount, or "priceMissing" when
+   * a line still needs a price.
    */
-  blocked?: AmountDifference[] | "unread";
+  blocked?: AmountDifference[] | "unread" | "priceMissing";
 }
 
 /**
@@ -177,6 +179,9 @@ export async function markExportedInvoiceSent(
     const followed = await loadFollowedExports(tx, [invoice]);
     if (!isFollowed(followed, provider, invoice)) return { sent: false };
     const externalId = linkedId(provider, invoice) as string | number;
+    if ((await loadMissingPriceLines(tx, invoice.id)).length > 0) {
+      return { sent: false, blocked: "priceMissing" };
+    }
 
     // Read once: the values that are compared are the ones that are locked.
     const issued = await issuedValues(tx, invoice, invoice.userId);
@@ -239,7 +244,7 @@ export async function markExportedInvoiceSent(
  * invoice is still a draft. The syncs run again and again, so the same reason
  * is only written once.
  */
-async function logStaysDraft(
+export async function logStaysDraft(
   db: Pick<Database, "select" | "insert">,
   provider: AccountingProviderId,
   invoiceId: string,
@@ -265,10 +270,10 @@ async function logStaysDraft(
     provider: name,
   };
   const errorMessage =
-    blocked === "unread"
+    blocked === "unread" || blocked === "priceMissing"
       ? await tr(
           "serverErrors",
-          "integrations.staysDraft.unread",
+          `integrations.staysDraft.${blocked}`,
           values,
           locale,
         )

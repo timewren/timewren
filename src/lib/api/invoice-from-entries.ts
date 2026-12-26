@@ -1,5 +1,9 @@
 import { sumMoney } from "@/lib/format";
 import { entryInvoiceLines } from "@/lib/invoicing/entry-lines";
+import {
+  hasMissingRate,
+  sumHoursWithoutRate,
+} from "@/lib/invoicing/missing-rate";
 import type { AppRouter } from "@/lib/trpc/routers";
 
 type InvoicesCaller = Pick<
@@ -41,6 +45,7 @@ export function previewEntryInvoice(
   return {
     entryCount: lines.length,
     totalAmount: sumMoney(lines.map((line) => line.amount)).toFixed(2),
+    hoursWithoutRate: sumHoursWithoutRate(entries),
     lineItems: lines.map((line, i) => ({
       timeEntryId: line.timeEntryId,
       date: entries[i].date.toISOString().slice(0, 10),
@@ -48,6 +53,7 @@ export function previewEntryInvoice(
       hours: line.quantity,
       rate: line.unitPrice,
       amount: line.amount,
+      missingRate: hasMissingRate(entries[i]),
     })),
   };
 }

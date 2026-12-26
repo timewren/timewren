@@ -88,7 +88,8 @@
     "reopenReason": "Podaj powód ponownego otwarcia",
     "templateNameRequired": "Nadaj szablonowi nazwę",
     "employeeOrDepartment": "Wybierz pracownika albo dział",
-    "formatMmDd": "Wymagany format MM-DD"
+    "formatMmDd": "Wymagany format MM-DD",
+    "priceOrConfirmZero": "Podaj cenę większą niż 0 albo potwierdź, że cena wynosi 0."
   },
   "webhooks": {
     "event": {
@@ -176,7 +177,8 @@
       "deleted": "usunięta"
     },
     "specHeading": "--- Specyfikacja ---",
-    "specLine": "{date} - {project}: {description} ({hours} h × {rate} = {amount})"
+    "specLine": "{date} - {project}: {description} ({hours} h × {rate} = {amount})",
+    "specLineNoPrice": "{date} - {project}: {description} ({hours} h)"
   },
   "logbook": {
     "endAfterStart": "Data zakończenia musi być późniejsza niż data rozpoczęcia",

@@ -277,7 +277,11 @@
       "ambiguousDate": "AMBIGUOUS_DATE_FORMAT: Das Datumsformat konnte nicht automatisch erkannt werden. Bitte wähle es manuell.",
       "noValidRows": "Keine gültigen Zeilen in der CSV-Datei gefunden.",
       "unknownClient": "Unbekannter Kunde"
-    }
+    },
+    "staysDraft": {
+      "priceMissing": "{invoice} ist in {provider} gebucht, aber mindestens eine Zeile hat in TimeTrack keinen Preis. Deshalb ist sie noch ein Entwurf. Öffne die Rechnung und gib den Preis ein, oder bestätige, dass er 0 ist."
+    },
+    "paymentPriceMissing": "{provider} meldet, dass {invoice} bezahlt ist, aber mindestens eine Zeile hat in TimeTrack keinen Preis. Deshalb ist sie noch ein Entwurf. Öffne die Rechnung und gib den Preis ein, oder bestätige, dass er 0 ist. Markiere sie danach selbst als gesendet und bezahlt."
   },
   "invoices": {
     "companyProfileMissing": "Die Firmendaten fehlen. Sie müssen auf der Rechnung stehen. Trage sie unter Einstellungen → Firmenprofil ein (oder bitte eine:n Administrator:in darum), bevor du die erste Rechnung erstellst.",
@@ -302,7 +306,9 @@
     "clientHasNoEmail": "Der Kunde hat keine E-Mail-Adresse",
     "exportInProgress": "Diese Rechnung wird bereits exportiert. Versuche es gleich noch einmal.",
     "providerEmailUncertain": "Wir konnten nicht bestätigen, dass dein Buchhaltungsprogramm die Rechnung gesendet hat. Prüfe den E-Mail-Status in Billy oder Dinero und markiere das Ergebnis auf der Rechnungsseite, bevor du sie erneut sendest.",
-    "sendReviewChanged": "Die Rechnung wurde geändert, nachdem du sie bestätigt hast. Öffne die Bestätigung erneut."
+    "sendReviewChanged": "Die Rechnung wurde geändert, nachdem du sie bestätigt hast. Öffne die Bestätigung erneut.",
+    "priceMissing": "Die Rechnung wurde nicht ausgestellt, gesendet oder exportiert, weil diese Zeilen keinen Preis haben: {lines}. Gib bei den Zeilen einen Preis ein, oder öffne die Rechnung im Web und bestätige, dass der Preis 0 ist.",
+    "priceAlreadySet": "Die Zeile hat schon einen Preis. Lade die Rechnung neu, um ihn zu sehen."
   },
   "logbook": {
     "ownOnly": "Du kannst nur dein eigenes Fahrtenbuch ansehen",

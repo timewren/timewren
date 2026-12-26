@@ -13,6 +13,10 @@ import { sumMoney } from "@/lib/format";
 import { clientVatTreatmentSql } from "@/lib/invoices/client-vat-treatment";
 import { draftInvoiceNumber } from "@/lib/invoices/draft-number";
 import { storedLineAmount } from "@/lib/invoices/line-amount";
+import {
+  loadMissingPriceLines,
+  markMissingPrices,
+} from "@/lib/invoices/missing-prices";
 import { entryLineDescription } from "@/lib/invoicing/entry-lines";
 import { withInvoiceHours } from "@/lib/invoicing/entry-rounding";
 import {
@@ -42,6 +46,8 @@ export type GenerateRecurringResult =
       invoiceId: string;
       amount: number;
       period: InvoicePeriod;
+      /** Linjer uden pris: kladden kan ikke sendes, før de har en. */
+      missingPrices: number;
     }
   /** Perioden er allerede faktureret (idempotens-nøglen fandtes). */
   | { status: "duplicate"; period: InvoicePeriod }
@@ -286,6 +292,8 @@ export async function generateRecurringInvoiceInTx(
       sortOrder: i,
     })),
   );
+  await markMissingPrices(tx, invoice.id);
+  const missing = await loadMissingPriceLines(tx, invoice.id);
   const amount = sumMoney(allLines.map((l) => l.amount));
   await tx
     .update(invoices)
@@ -296,5 +304,11 @@ export async function generateRecurringInvoiceInTx(
     .set({ invoiceId: invoice.id })
     .where(eq(recurringInvoiceRuns.id, claimed.id));
 
-  return { status: "created", invoiceId: invoice.id, amount, period };
+  return {
+    status: "created",
+    invoiceId: invoice.id,
+    amount,
+    period,
+    missingPrices: missing.length,
+  };
 }

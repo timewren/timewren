@@ -93,7 +93,8 @@
     "employeeOrDepartment": "Vælg enten en medarbejder eller en afdeling",
     "formatMmDd": "Skal have formatet MM-DD",
     "glnInvalid": "Et EAN-nummer har 13 cifre, og det sidste er et kontrolciffer. Tjek nummeret.",
-    "peppolIdInvalid": "Skriv Peppol-ID'et som 0184:12345678, og tjek nummeret: kontrolcifferet passer ikke, eller ordningen findes ikke i Peppol"
+    "peppolIdInvalid": "Skriv Peppol-ID'et som 0184:12345678, og tjek nummeret: kontrolcifferet passer ikke, eller ordningen findes ikke i Peppol",
+    "priceOrConfirmZero": "Angiv enten en pris over 0, eller bekræft, at prisen er 0."
   },
   "webhooks": {
     "event": {
@@ -181,7 +182,8 @@
       "deleted": "slettet"
     },
     "specHeading": "--- Specifikation ---",
-    "specLine": "{date} - {project}: {description} ({hours} t × {rate} = {amount})"
+    "specLine": "{date} - {project}: {description} ({hours} t × {rate} = {amount})",
+    "specLineNoPrice": "{date} - {project}: {description} ({hours} t)"
   },
   "logbook": {
     "endAfterStart": "Slutdato skal være efter startdato",

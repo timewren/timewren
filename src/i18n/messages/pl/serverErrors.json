@@ -277,7 +277,11 @@
       "ambiguousDate": "AMBIGUOUS_DATE_FORMAT: Nie udało się automatycznie wykryć formatu daty. Wybierz go ręcznie.",
       "noValidRows": "W pliku CSV nie znaleziono prawidłowych wierszy.",
       "unknownClient": "Nieznany klient"
-    }
+    },
+    "staysDraft": {
+      "priceMissing": "{invoice} jest zaksięgowana w {provider}, ale co najmniej jedna pozycja nie ma ceny w TimeTrack. Dlatego nadal jest szkicem. Otwórz fakturę i podaj cenę albo potwierdź, że wynosi 0."
+    },
+    "paymentPriceMissing": "{provider} informuje, że {invoice} jest opłacona, ale co najmniej jedna pozycja nie ma ceny w TimeTrack. Dlatego nadal jest szkicem. Otwórz fakturę i podaj cenę albo potwierdź, że wynosi 0. Następnie oznacz ją jako wysłaną i opłaconą."
   },
   "invoices": {
     "companyProfileMissing": "Brakuje danych firmy. Muszą one znaleźć się na fakturze, więc uzupełnij je w Ustawienia → Profil firmy (lub poproś administratora) przed utworzeniem pierwszej faktury.",
@@ -302,7 +306,9 @@
     "clientHasNoEmail": "Klient nie ma adresu e-mail",
     "exportInProgress": "Ta faktura jest już eksportowana. Spróbuj ponownie za chwilę.",
     "providerEmailUncertain": "Nie udało się potwierdzić, że program księgowy wysłał fakturę. Sprawdź status e-maila w Billy lub Dinero i oznacz wynik na stronie faktury, zanim wyślesz ją ponownie.",
-    "sendReviewChanged": "Faktura zmieniła się po Twoim potwierdzeniu. Otwórz potwierdzenie ponownie."
+    "sendReviewChanged": "Faktura zmieniła się po Twoim potwierdzeniu. Otwórz potwierdzenie ponownie.",
+    "priceMissing": "Faktura nie została wystawiona, wysłana ani wyeksportowana, ponieważ te pozycje nie mają ceny: {lines}. Wpisz cenę w pozycjach albo otwórz fakturę w przeglądarce i potwierdź, że cena wynosi 0.",
+    "priceAlreadySet": "Ta pozycja ma już cenę. Odśwież fakturę, aby ją zobaczyć."
   },
   "logbook": {
     "ownOnly": "Możesz przeglądać tylko własną ewidencję przebiegu",

@@ -139,7 +139,7 @@ Alle stier er relative til `/api/v1`. `{id}` er et UUID.
 | Tidsregistreringer | `GET, POST /time-entries`; `GET, PATCH, DELETE /time-entries/{id}`; `POST /time-entries/batch` | `time` |
 | Timer | `GET, POST, DELETE /timer`; `POST /timer/stop` | `time` |
 | Opgaver | `GET, POST /tasks`; `GET, PATCH, DELETE /tasks/{id}` | `tasks` |
-| Fakturaer | `GET, POST /invoices`; `GET, PATCH, DELETE /invoices/{id}`; `POST /invoices/from-time-entries`; `POST /invoices/{id}/send`; `POST /invoices/{id}/mark-paid`; `GET, POST /invoices/{id}/lines`; `PATCH, DELETE /invoices/{id}/lines/{lineId}` | `invoices` |
+| Fakturaer | `GET, POST /invoices`; `GET, PATCH, DELETE /invoices/{id}`; `POST /invoices/from-time-entries`; `POST /invoices/{id}/send`; `POST /invoices/{id}/mark-paid`; `GET, POST /invoices/{id}/missing-prices`; `GET, POST /invoices/{id}/lines`; `PATCH, DELETE /invoices/{id}/lines/{lineId}` | `invoices` |
 | Klippekort | `GET, POST /prepaid-packages`; `GET, PATCH, DELETE /prepaid-packages/{id}` | `prepaid` |
 | Rapporter | `GET /reports/unbilled`; `GET /reports/revenue`; `GET /reports/time-summary` | `reports` |
 | Prisændringer | `GET, POST /rate-changes`; `DELETE /rate-changes/{id}` | `reports` for at vise; skriveret til `clients` eller `projects` for at oprette eller annullere |
@@ -153,6 +153,8 @@ Bemærkninger om nogle af endpointene:
 - `POST /invoices/from-time-entries` laver en fakturakladde ud fra tidsregistreringer. Afsendelse af en faktura på mail med `POST /invoices/{id}/send` kan ikke fortrydes. Kun kladder sendes; send `{ "resend": true }` for at maile en faktura igen (ellers `409`). Afsendelser via API og MCP deler et loft på 60 i timen pr. organisation.
 - En fakturalinjes beløb er altid `quantity` × `unitPrice` og regnes på serveren; et `amount`, du sender, bruges ikke. Har en kladde linjer, er dens beløb summen af dem, og `PATCH /invoices/{id}` afviser et andet `amount`.
 - `POST /invoices/from-time-entries` tager kun tid, der kan faktureres. Id'er på ikke-fakturerbar, forudbetalt, allerede faktureret eller ikke godkendt tid afvises.
+- Tid uden timepris tæller som 0 på en faktura. Svarene fra `POST /invoices/from-time-entries` (også med `dryRun`), `POST /invoices` og `GET /invoices/{id}` fortæller i `hoursWithoutRate`, hvor mange timer det er, og en prøvekørsel mærker hver af de linjer med `missingRate: true`. En aftalt timepris på 0 er ikke med.
+- En faktura med en linje uden pris bliver ikke udstedt eller sendt. `POST /invoices` med en anden status end `draft`, `PATCH /invoices/{id}` til `sent` og `POST /invoices/{id}/send` svarer så `422` med koden `INVOICE_PRICE_MISSING` og linjerne i `error.details.lines`. Angiv priserne med `POST /invoices/{id}/missing-prices`, eller send `confirmZero: true` for en linje, når tiden er gratis. En kladde kan altid gemmes, og en aftalt timepris på 0 er ikke en manglende pris.
 - `POST /timer/stop` stopper den kørende timer og gemmer tiden som en tidsregistrering; en `description` i kaldet erstatter timerens egen. `DELETE /timer` nulstiller timeren uden at gemme.
 - `DELETE /tasks/{id}` sletter opgaven permanent sammen med dens delopgaver, kommentarer og vedhæftninger. Send `?confirm=true` eller `{ "confirm": true }` i body'en (ellers `409`, og intet slettes).
 - `POST /invoices` med `timeEntryIds` giver én linje pr. registrering, når `amount` er lig med deres samlede beløb (af de afrundede timer, hvis kunden har `roundInvoiceHours` slået til). Et andet beløb beholdes, som det er sendt, uden linjer.

@@ -2,6 +2,7 @@
  * How MCP tools present data and errors to an agent.
  */
 import { TRPCError } from "@trpc/server";
+import { missingPriceLinesOf } from "@/lib/trpc/app-code";
 
 interface Issue {
   path: PropertyKey[];
@@ -31,6 +32,10 @@ export function errorText(error: unknown): string {
     issuesOf(error) ??
     (error instanceof TRPCError ? issuesOf(error.cause) : null);
   if (issues?.length) return issues.map(issueText).join("; ");
+  const missing = missingPriceLinesOf(error);
+  if (missing && error instanceof TRPCError) {
+    return `INVOICE_PRICE_MISSING: ${error.message} Ask the user for the prices, then use set_missing_prices. Lines: ${JSON.stringify(missing)}`;
+  }
   if (error instanceof TRPCError && error.code !== "INTERNAL_SERVER_ERROR") {
     return error.message;
   }

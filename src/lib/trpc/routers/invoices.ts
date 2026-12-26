@@ -46,6 +46,15 @@ import {
 import { storedLineAmount } from "@/lib/invoices/line-amount";
 import { lockInvoiceStatus } from "@/lib/invoices/lock-status";
 import {
+  assertPricesSet,
+  loadMissingPriceLines,
+  markMissingPrices,
+  missingPricesOfNewInvoice,
+  refuseMissingPrices,
+  setMissingPrices,
+  sumMissingHours,
+} from "@/lib/invoices/missing-prices";
+import {
   computeNextInvoiceNumber,
   ensureRealInvoiceNumber,
 } from "@/lib/invoices/numbering";
@@ -69,6 +78,10 @@ import {
 } from "@/lib/invoicing/entry-lines";
 import { withInvoiceHours } from "@/lib/invoicing/entry-rounding";
 import { INVOICE_PREVIEW_PERIODS } from "@/lib/invoicing/invoice-preview";
+import {
+  hasMissingRate,
+  sumHoursWithoutRate,
+} from "@/lib/invoicing/missing-rate";
 import {
   RESOLVED_CLIENT_ID,
   unbilledTimeEntryFilter,
@@ -115,7 +128,10 @@ const monetaryAmount = z
 
 const invoiceInput = z.object({
   clientId: z.string().uuid({ error: () => st("zod.selectClient") }),
-  amount: monetaryAmount,
+  // 0 er kun gyldigt som summen af de valgte poster, se create.
+  amount: z.union([z.string().regex(/^0+(\.0{1,2})?$/), monetaryAmount], {
+    error: () => st("zod.amountPositive"),
+  }),
   status: z
     .enum(["draft", "sent", "paid", "overdue"])
     .default("draft")
@@ -527,7 +543,14 @@ export const invoicesRouter = router({
       // Respect per-member client access on direct id lookup.
       await assertClientAccess(ctx.db, userId, ctx.orgId, invoice.clientId);
 
-      return invoice;
+      const missingPriceLines = await loadMissingPriceLines(ctx.db, invoice.id);
+      return {
+        ...invoice,
+        /** Timer uden timepris; deres linjer står til 0. */
+        hoursWithoutRate: sumMissingHours(missingPriceLines),
+        /** Linjer, der mangler en pris; fakturaen kan ikke sendes før. */
+        missingPriceLines,
+      };
     }),
 
   // Get next invoice number (preview only — actual number assigned inside
@@ -661,18 +684,32 @@ export const invoicesRouter = router({
             )
           : [];
         if (!entries) throw Errors.timeEntriesNotFound();
-        const entryLines = entryInvoiceLines(
-          await withInvoiceHours(tx, client, entries),
-        );
+        const billedEntries = await withInvoiceHours(tx, client, entries);
+        const entryLines = entryInvoiceLines(billedEntries);
         // A total the user typed instead of the entries' sum stands, without
         // lines that would add up to something else.
         const addLines =
           entryLines.length > 0 &&
           isEntryTotal(Number.parseFloat(input.amount), entryLines);
+        if (
+          Number(input.amount) === 0 &&
+          !(addLines && entries.some(hasMissingRate))
+        ) {
+          throw badRequest(st("zod.amountPositive"));
+        }
 
         // Kladder forbruger ikke numre af den fortlobende serie (#196) —
         // det rigtige nummer tildeles forst ved udstedelse.
         const status = input.status || "draft";
+        if (status !== "draft") {
+          await refuseMissingPrices(
+            missingPricesOfNewInvoice(
+              Number(input.amount),
+              entries,
+              billedEntries,
+            ),
+          );
+        }
         const invoiceNumber =
           status === "draft"
             ? draftInvoiceNumber(await getOrgLanguage(tx, ctx.orgId, userId))
@@ -720,10 +757,15 @@ export const invoicesRouter = router({
             await tx
               .insert(invoiceLines)
               .values(entryLines.map((l) => ({ ...l, invoiceId: invoice.id })));
+            await markMissingPrices(tx, invoice.id);
           }
         }
 
-        return { invoice, clientName: client.name };
+        return {
+          invoice,
+          clientName: client.name,
+          hoursWithoutRate: addLines ? sumHoursWithoutRate(billedEntries) : 0,
+        };
       });
 
       if (isFirstInvoice) {
@@ -753,7 +795,10 @@ export const invoicesRouter = router({
         event: "invoice.created",
       });
 
-      return newInvoice.invoice;
+      return {
+        ...newInvoice.invoice,
+        hoursWithoutRate: newInvoice.hoursWithoutRate,
+      };
     }),
 
   // Update an invoice
@@ -876,6 +921,14 @@ export const invoicesRouter = router({
         // Udstedelse: kladdens UDKAST-nummer erstattes af naeste nummer i
         // den fortlobende serie, atomisk med statusskiftet (#196).
         if (input.status === "sent" && invoice.status === "draft") {
+          // En kladde uden linjer bedømmes på det beløb, den udstedes med
+          if (input.amount) {
+            await tx
+              .update(invoices)
+              .set({ amount: input.amount })
+              .where(eq(invoices.id, input.id));
+          }
+          await assertPricesSet(tx, input.id);
           await ensureRealInvoiceNumber(tx, locked, userId, ctx.orgId);
         }
         const [row] = await tx
@@ -1149,6 +1202,8 @@ export const invoicesRouter = router({
         totalHours: roundMoney(summary.totalHours),
         registeredHours: roundMoney(summary.registeredHours),
         totalAmount: roundMoney(summary.totalAmount),
+        /** Timer uden timepris; de står til 0 i beløbet. */
+        hoursWithoutRate: sumHoursWithoutRate(summary.entries),
         projects: Array.from(summary.projects.entries()).map(([id, data]) => ({
           id,
           ...data,
@@ -1299,6 +1354,7 @@ export const invoicesRouter = router({
         amount: number;
         date: Date;
         projectName?: string;
+        missingRate: boolean;
       }> = [];
 
       for (const entry of entries) {
@@ -1313,6 +1369,7 @@ export const invoicesRouter = router({
           amount,
           date: entry.date,
           projectName: entry.project?.name,
+          missingRate: hasMissingRate(entry),
         });
       }
 
@@ -1349,24 +1406,30 @@ export const invoicesRouter = router({
         );
 
         // Build notes with line items. Tal og beløb i sprogets format og
-        // organisationens valuta ("2,5 t × 850 kr", "2.5 h × 850 EUR").
+        // organisationens valuta ("2,5 t × 850 kr", "2.5 h × 850 EUR"). Uden
+        // timepris kun timerne: prisen sættes på linjen, og noterne følger ikke med.
         const locale = activeLocale();
         const money = (n: number) =>
           formatCurrency(n, { locale, decimals: Number.isInteger(n) ? 0 : 2 });
         const formattedLineItems = lineItems
           .map((item) =>
-            st("invoices.specLine", {
-              date: item.date.toLocaleDateString(toIntlLocale(locale), {
-                timeZone: "Europe/Copenhagen",
-              }),
-              project: item.projectName || st("invoices.directTime"),
-              description: item.description,
-              hours: item.hours.toLocaleString(toIntlLocale(locale), {
-                maximumFractionDigits: 2,
-              }),
-              rate: money(item.rate),
-              amount: money(item.amount),
-            }),
+            st(
+              item.missingRate
+                ? "invoices.specLineNoPrice"
+                : "invoices.specLine",
+              {
+                date: item.date.toLocaleDateString(toIntlLocale(locale), {
+                  timeZone: "Europe/Copenhagen",
+                }),
+                project: item.projectName || st("invoices.directTime"),
+                description: item.description,
+                hours: item.hours.toLocaleString(toIntlLocale(locale), {
+                  maximumFractionDigits: 2,
+                }),
+                rate: money(item.rate),
+                amount: money(item.amount),
+              },
+            ),
           )
           .join("\n");
 
@@ -1419,6 +1482,7 @@ export const invoicesRouter = router({
           .insert(invoiceLines)
           .values(invoiceLineRows.map((l) => ({ ...l, invoiceId: invoice.id })))
           .returning();
+        await markMissingPrices(tx, invoice.id);
 
         return { invoice, lines };
       });
@@ -1461,6 +1525,8 @@ export const invoicesRouter = router({
         invoice: result,
         lineItems,
         totalAmount,
+        /** Timer uden timepris; deres linjer står til 0. */
+        hoursWithoutRate: sumHoursWithoutRate(entries),
         lines: created.lines,
       };
     }),
@@ -1729,6 +1795,8 @@ export const invoicesRouter = router({
         clientName: client.name,
         email: client.email,
         lineCount: review.lineCount,
+        // Dialogen beder om priserne, før der kan sendes.
+        missingPriceLines: await loadMissingPriceLines(ctx.db, invoice.id),
         // Billy/Dinero har måske allerede mailet fakturaen: dialogen afviser
         // afsendelse, til brugeren har tjekket regnskabsprogrammet.
         uncertainProviderEmail: await findUncertainProviderEmail(
@@ -1860,6 +1928,7 @@ export const invoicesRouter = router({
         input.expectedInvoice,
       );
       if (blocker) throw conflict(await tr("serverErrors", blocker));
+      await assertPricesSet(ctx.db, invoice.id, invoice);
 
       if (isDraftInvoiceNumber(invoice.invoiceNumber)) {
         invoice.invoiceNumber = await ctx.db.transaction((tx) =>
@@ -1992,6 +2061,7 @@ export const invoicesRouter = router({
         const locked = await lockInvoiceStatus(tx, input.id, invoice.status);
         // Udstedelse via transition: tildel rigtigt nummer atomisk (#196)
         if (newStatus === "sent" && invoice.status === "draft") {
+          await assertPricesSet(tx, input.id);
           await ensureRealInvoiceNumber(tx, locked, userId, ctx.orgId);
         }
         // Deleting via transition must release the invoice's time entries too
@@ -2034,6 +2104,53 @@ export const invoicesRouter = router({
       }
 
       return updatedInvoice;
+    }),
+
+  // ========== Manglende priser ==========
+
+  /** Linjer, der mangler en pris. Tom liste = fakturaen må sendes. */
+  missingPrices: moduleReadProcedure("invoices")
+    .input(z.object({ id: z.string().uuid() }))
+    .query(async ({ ctx, input }) => {
+      const invoice = await findAccessibleInvoice(ctx, input.id);
+      return { lines: await loadMissingPriceLines(ctx.db, invoice.id) };
+    }),
+
+  /** Angiv priserne, eller bekræft at en linje skal koste 0. */
+  setMissingPrices: moduleWriteProcedure("invoices")
+    .input(
+      z.object({
+        id: z.string().uuid(),
+        lines: z
+          .array(
+            z
+              .object({
+                lineId: z.string().uuid().optional(),
+                timeEntryId: z.string().uuid().optional(),
+                unitPrice: monetaryAmount
+                  .refine((price) => /^\d+(\.\d+)?$/.test(price), {
+                    error: () => st("zod.priceOrConfirmZero"),
+                  })
+                  .optional(),
+                confirmZero: z.literal(true).optional(),
+              })
+              .refine(
+                (line) =>
+                  !!(line.lineId || line.timeEntryId) &&
+                  (line.unitPrice === undefined) !==
+                    (line.confirmZero === undefined),
+                { error: () => st("zod.priceOrConfirmZero") },
+              ),
+          )
+          .min(1)
+          .max(500),
+      }),
+    )
+    .mutation(async ({ ctx, input }) => {
+      const invoice = await findAccessibleInvoice(ctx, input.id);
+      return ctx.db.transaction((tx) =>
+        setMissingPrices(tx, invoice.id, input.lines),
+      );
     }),
 
   // ========== Invoice Lines CRUD ==========
@@ -2152,6 +2269,7 @@ export const invoicesRouter = router({
             sortOrder: input.sortOrder,
           })
           .returning();
+        await markMissingPrices(tx, input.invoiceId);
         await recalcInvoiceTotal(tx, input.invoiceId);
         return inserted;
       });
@@ -2228,7 +2346,10 @@ export const invoicesRouter = router({
           .set(updateData)
           .where(eq(invoiceLines.id, input.id))
           .returning();
-        if (pricing) await recalcInvoiceTotal(tx, line.invoiceId);
+        if (pricing) {
+          await markMissingPrices(tx, line.invoiceId);
+          await recalcInvoiceTotal(tx, line.invoiceId);
+        }
         return updated;
       });
 
@@ -2424,6 +2545,8 @@ export const invoicesRouter = router({
             });
           }
         }
+
+        await markMissingPrices(tx, input.invoiceId);
 
         // Update invoice total from lines — sumMoney rounds consistently
         // so stored total matches the visible sum of lines.

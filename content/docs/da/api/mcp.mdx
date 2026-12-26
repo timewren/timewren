@@ -72,6 +72,7 @@ Med en API-nøgle følger endpointet også REST-API'ets regler for kontoen: har 
 | `create_invoice` | `invoices:write` | Opretter en fakturakladde med egne linjer |
 | `add_invoice_line` | `invoices:write` | Tilføjer en linje til en fakturakladde |
 | `remove_invoice_line` | `invoices:write` | Fjerner en linje fra en fakturakladde |
+| `set_missing_prices` | `invoices:write` | Angiver prisen på fakturalinjer uden pris, eller bekræfter, at tiden er gratis |
 | `mark_invoice_paid` | `invoices:write` | Registrerer, at en sendt faktura er betalt, hvilket ikke kan fortrydes |
 | `period_report` | `reports:read` | Timer og omsætning for en periode pr. kunde eller projekt |
 | `export_time_report` | `reports:read` | Periodens tidsregistreringer som CSV |

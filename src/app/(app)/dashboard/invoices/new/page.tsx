@@ -9,6 +9,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
+import { isPriceMissingError } from "@/components/invoices/MissingPricePanel";
+import { MissingRateNotice } from "@/components/invoices/MissingRateNotice";
 import { ClientSearchCombobox } from "@/components/ui/ClientSearchCombobox";
 import { toIntlLocale } from "@/i18n/format-locale";
 import {
@@ -18,6 +20,10 @@ import {
   sumMoney,
   toLocalDateStr,
 } from "@/lib/format";
+import {
+  hasMissingRate,
+  sumHoursWithoutRate,
+} from "@/lib/invoicing/missing-rate";
 import { trpc } from "@/providers/trpc-provider";
 
 const createInvoiceSchema = (t: (key: string) => string) =>
@@ -118,20 +124,30 @@ export default function NewInvoicePage() {
       router.push(`/dashboard/invoices/${data.id}`);
     },
     onError: (error) => {
+      // Uden pris gemmes den som kladde i stedet, se onSubmit.
+      if (isPriceMissingError(error)) return;
       toast.error(error.message || t("new.createFailed"));
     },
   });
 
   const onSubmit = async (data: InvoiceForm) => {
+    const input = {
+      ...data,
+      dueDate: data.dueDate || undefined,
+      templateId: data.templateId || undefined,
+      timeEntryIds: selectedEntries.map((entry) => entry.id),
+    };
     try {
-      await createMutation.mutateAsync({
-        ...data,
-        dueDate: data.dueDate || undefined,
-        templateId: data.templateId || undefined,
-        timeEntryIds: selectedEntries.map((entry) => entry.id),
-      });
-    } catch {
-      // Fejlen vises af mutationens onError.
+      await createMutation.mutateAsync(input);
+    } catch (error) {
+      // Øvrige fejl vises af mutationens onError.
+      if (!isPriceMissingError(error)) return;
+      try {
+        await createMutation.mutateAsync({ ...input, status: "draft" });
+        toast.info(t("priceMissing.savedAsDraft"), { duration: 15_000 });
+      } catch {
+        // Vist af onError.
+      }
     }
   };
 
@@ -453,9 +469,11 @@ export default function NewInvoicePage() {
                     </p>
                   </div>
                   <div className="text-sm font-medium text-gray-900 dark:text-white">
-                    {t("new.amountKr", {
-                      amount: formatAmount(entryAmount(entry)),
-                    })}
+                    {hasMissingRate(entry)
+                      ? t("missingRate.entry")
+                      : t("new.amountKr", {
+                          amount: formatAmount(entryAmount(entry)),
+                        })}
                   </div>
                 </div>
               ))}
@@ -480,6 +498,10 @@ export default function NewInvoicePage() {
               </div>
             </div>
           </div>
+        )}
+
+        {Number(watch("amount")) === Number(selectedTotal) && (
+          <MissingRateNotice hours={sumHoursWithoutRate(selectedEntries)} />
         )}
 
         {/* Error display */}

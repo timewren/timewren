@@ -277,7 +277,11 @@
       "ambiguousDate": "AMBIGUOUS_DATE_FORMAT: Não foi possível detetar o formato da data automaticamente. Escolhe-o manualmente.",
       "noValidRows": "Não foram encontradas linhas válidas no ficheiro CSV.",
       "unknownClient": "Cliente desconhecido"
-    }
+    },
+    "staysDraft": {
+      "priceMissing": "{invoice} está registada em {provider}, mas uma ou mais linhas não têm preço no TimeTrack. Por isso, continua a ser um rascunho. Abra a fatura e indique o preço, ou confirme que é 0."
+    },
+    "paymentPriceMissing": "{provider} indica que {invoice} está paga, mas uma ou mais linhas não têm preço no TimeTrack. Por isso, continua a ser um rascunho. Abra a fatura e indique o preço, ou confirme que é 0. Depois, marque-a como enviada e paga."
   },
   "invoices": {
     "companyProfileMissing": "Faltam os dados da empresa. Têm de constar da fatura, por isso preenche-os em Definições → Perfil da empresa (ou pede a um administrador) antes de criares a primeira fatura.",
@@ -302,7 +306,9 @@
     "clientHasNoEmail": "O cliente não tem endereço de e-mail",
     "exportInProgress": "Esta fatura já está a ser exportada. Tente novamente daqui a pouco.",
     "providerEmailUncertain": "Não foi possível confirmar que o seu programa de contabilidade enviou a fatura. Verifique o estado do e-mail no Billy ou no Dinero e marque o resultado na página da fatura antes de a enviar novamente.",
-    "sendReviewChanged": "A fatura mudou depois de a confirmar. Abra a confirmação novamente."
+    "sendReviewChanged": "A fatura mudou depois de a confirmar. Abra a confirmação novamente.",
+    "priceMissing": "A fatura não foi emitida, enviada nem exportada, porque estas linhas não têm preço: {lines}. Indique um preço nas linhas, ou abra a fatura na web e confirme que o preço é 0.",
+    "priceAlreadySet": "A linha já tem um preço. Recarregue a fatura para o ver."
   },
   "logbook": {
     "ownOnly": "Só podes ver o teu próprio registo de deslocações",

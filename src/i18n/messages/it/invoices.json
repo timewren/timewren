@@ -423,5 +423,21 @@
     "wasSent": "{provider} l'ha inviata",
     "notSent": "Non è stata inviata",
     "resolved": "Stato dell'e-mail salvato"
+  },
+  "priceMissing": {
+    "title": "Alcune righe non hanno un prezzo",
+    "draft": "Inserisci una tariffa oraria per ogni riga, oppure indica che il tempo è gratuito. Finché manca un prezzo, la fattura non può essere inviata o esportata. La bozza è salvata.",
+    "issued": "La fattura è emessa, quindi il prezzo non può essere modificato. Conferma che il tempo è gratuito prima di inviarla di nuovo. Se non è corretto, crea una nota di credito.",
+    "price": "Tariffa oraria ({currency})",
+    "free": "Il tempo è gratuito (0 {currency})",
+    "save": "Salva prezzi",
+    "saved": "Prezzi salvati",
+    "savedSome": "Salvato. Alcune righe non hanno ancora un prezzo.",
+    "savedAsDraft": "La fattura è salvata come bozza perché alcune righe non hanno un prezzo.",
+    "failed": "Impossibile salvare i prezzi"
+  },
+  "missingRate": {
+    "entry": "Nessuna tariffa oraria",
+    "preview": "{time} senza tariffa oraria contano come 0 nell'importo. Imposta una tariffa per il cliente o il progetto e salva di nuovo il tempo, oppure crea una bozza e correggi lì il prezzo."
   }
 }

@@ -2,6 +2,7 @@ import { and, eq, isNull, ne } from "drizzle-orm";
 import type { db as dbType } from "@/lib/db";
 import { invoices } from "@/lib/db/schema";
 import { loadIssuedVatValues } from "@/lib/invoices/issued-values";
+import { loadMissingPriceLines } from "@/lib/invoices/missing-prices";
 import { isOneOreOrLess } from "@/lib/invoices/provider-check";
 import { hasLink, type ProviderLink } from "@/lib/invoices/provider-link";
 import { emitWebhookEvent } from "@/lib/webhooks/events";
@@ -23,7 +24,8 @@ import { emitWebhookEvent } from "@/lib/webhooks/events";
  * ændres.
  *
  * En kladde låses, mens dens beløb og moms læses, og den betales. `netThere` er
- * nettobeløbet i regnskabsprogrammet: er kladdens et andet, ændres intet.
+ * nettobeløbet i regnskabsprogrammet: er kladdens et andet, ændres intet. Det
+ * gør der heller ikke, når en af kladdens linjer mangler en pris.
  *
  * Webhooken sendes til fakturaens ejer/org, ikke den der udløste synken.
  */
@@ -79,7 +81,8 @@ export async function markInvoicePaid(
           if (
             draft?.status !== "draft" ||
             (params.netThere !== undefined &&
-              !isOneOreOrLess(params.netThere - Number(draft.amount)))
+              !isOneOreOrLess(params.netThere - Number(draft.amount))) ||
+            (await loadMissingPriceLines(tx, draft.id)).length > 0
           ) {
             return undefined;
           }

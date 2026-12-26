@@ -423,5 +423,21 @@
     "wasSent": "{provider} la envió",
     "notSent": "No se envió",
     "resolved": "Estado del correo guardado"
+  },
+  "priceMissing": {
+    "title": "Algunas líneas no tienen precio",
+    "draft": "Indica una tarifa por hora para cada línea, o elige que el tiempo es gratis. Mientras falte un precio, la factura no se puede enviar ni exportar. El borrador está guardado.",
+    "issued": "La factura está emitida, así que el precio no se puede cambiar. Confirma que el tiempo es gratis antes de volver a enviarla. Si no es correcto, crea una factura rectificativa.",
+    "price": "Tarifa por hora ({currency})",
+    "free": "El tiempo es gratis (0 {currency})",
+    "save": "Guardar precios",
+    "saved": "Precios guardados",
+    "savedSome": "Guardado. Algunas líneas siguen sin precio.",
+    "savedAsDraft": "La factura se ha guardado como borrador porque algunas líneas no tienen precio.",
+    "failed": "No se pudieron guardar los precios"
+  },
+  "missingRate": {
+    "entry": "Sin tarifa por hora",
+    "preview": "{time} sin tarifa por hora cuentan como 0 en el importe. Indica una tarifa en el cliente o el proyecto y guarda el tiempo de nuevo, o crea un borrador y corrige el precio allí."
   }
 }

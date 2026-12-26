@@ -47,6 +47,8 @@ export const GET = withCronLogging("recurring-invoices", async () => {
       userId: string;
       organizationId: string | null;
       list: Array<{ name: string; amount: number }>;
+      /** En af kladderne kan ikke sendes, før en linje har fået en pris. */
+      missingPrice: boolean;
     }
   >();
   let created = 0;
@@ -82,7 +84,9 @@ export const GET = withCronLogging("recurring-invoices", async () => {
             userId: row.userId,
             organizationId: row.organizationId,
             list: [],
+            missingPrice: false,
           };
+          owner.missingPrice ||= result.missingPrices > 0;
           owner.list.push({
             name: outcome.template.name,
             amount: result.amount,
@@ -106,7 +110,12 @@ export const GET = withCronLogging("recurring-invoices", async () => {
 
   // Én besked pr. bruger og organisation, ikke pr. kladde. Fejl her må ikke
   // vælte kørslen.
-  for (const { userId, organizationId, list } of createdByOwner.values()) {
+  for (const {
+    userId,
+    organizationId,
+    list,
+    missingPrice,
+  } of createdByOwner.values()) {
     try {
       const results = await runWithOwnerCurrency(
         { userId, organizationId },
@@ -117,14 +126,16 @@ export const GET = withCronLogging("recurring-invoices", async () => {
             i18n:
               list.length === 1
                 ? {
-                    key: "recurringOne",
+                    key: missingPrice ? "recurringOneNoPrice" : "recurringOne",
                     values: {
                       name: list[0].name,
                       amount: formatCurrency(list[0].amount),
                     },
                   }
                 : {
-                    key: "recurringMany",
+                    key: missingPrice
+                      ? "recurringManyNoPrice"
+                      : "recurringMany",
                     values: {
                       count: list.length,
                       list: list

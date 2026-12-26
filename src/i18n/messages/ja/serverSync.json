@@ -88,7 +88,8 @@
     "reopenReason": "再開する理由を入力してください",
     "templateNameRequired": "テンプレートに名前を付けてください",
     "employeeOrDepartment": "従業員または部署のどちらかを選択してください",
-    "formatMmDd": "MM-DD の形式で入力してください"
+    "formatMmDd": "MM-DD の形式で入力してください",
+    "priceOrConfirmZero": "0より大きい価格を入力するか、価格が0であることを確認してください。"
   },
   "webhooks": {
     "event": {
@@ -176,7 +177,8 @@
       "deleted": "削除済み"
     },
     "specHeading": "--- 明細 ---",
-    "specLine": "{date} - {project}：{description}（{hours}時間 × {rate} = {amount}）"
+    "specLine": "{date} - {project}：{description}（{hours}時間 × {rate} = {amount}）",
+    "specLineNoPrice": "{date} - {project}：{description}（{hours}時間）"
   },
   "logbook": {
     "endAfterStart": "終了日は開始日より後にしてください",

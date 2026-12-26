@@ -88,7 +88,8 @@
     "reopenReason": "请填写重新打开的原因",
     "templateNameRequired": "请为模板命名",
     "employeeOrDepartment": "请选择员工或部门其中之一",
-    "formatMmDd": "格式必须为 MM-DD"
+    "formatMmDd": "格式必须为 MM-DD",
+    "priceOrConfirmZero": "请输入大于 0 的价格，或确认价格为 0。"
   },
   "webhooks": {
     "event": {
@@ -176,7 +177,8 @@
       "deleted": "已删除"
     },
     "specHeading": "--- 明细 ---",
-    "specLine": "{date} - {project}：{description}（{hours} 小时 × {rate} = {amount}）"
+    "specLine": "{date} - {project}：{description}（{hours} 小时 × {rate} = {amount}）",
+    "specLineNoPrice": "{date} - {project}：{description}（{hours} 小时）"
   },
   "logbook": {
     "endAfterStart": "结束日期必须晚于开始日期",

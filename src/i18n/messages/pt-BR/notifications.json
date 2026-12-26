@@ -199,6 +199,14 @@
     "renewalDraft": {
       "title": "Rascunho de fatura pronto: pacote de horas \"{name}\"",
       "message": "O pacote de horas \"{name}\" foi renovado e a fatura do novo período foi criada como rascunho. Revise e emita quando estiver pronta."
+    },
+    "recurringOneNoPrice": {
+      "title": "Rascunho de fatura sem preço: {name}",
+      "message": "A fatura recorrente \"{name}\" ({amount} sem IVA) foi criada como rascunho, mas uma ou mais linhas não têm preço. Abra o rascunho e informe o preço, ou confirme que é 0, antes de emitir a fatura."
+    },
+    "recurringManyNoPrice": {
+      "title": "{count} faturas recorrentes são rascunhos e em algumas falta um preço",
+      "message": "{list} foram criadas como rascunhos. Uma ou mais linhas não têm preço. Informe o preço, ou confirme que é 0, antes de emitir as faturas."
     }
   },
   "admin": {

@@ -88,7 +88,8 @@
     "reopenReason": "Yeniden açma nedenini yaz",
     "templateNameRequired": "Şablona bir ad ver",
     "employeeOrDepartment": "Bir çalışan veya bir departman seç",
-    "formatMmDd": "MM-DD biçiminde olmalı"
+    "formatMmDd": "MM-DD biçiminde olmalı",
+    "priceOrConfirmZero": "0'dan büyük bir fiyat girin ya da fiyatın 0 olduğunu onaylayın."
   },
   "webhooks": {
     "event": {
@@ -176,7 +177,8 @@
       "deleted": "silindi"
     },
     "specHeading": "--- Özellik listesi ---",
-    "specLine": "{date} - {project}: {description} ({hours} sa × {rate} = {amount})"
+    "specLine": "{date} - {project}: {description} ({hours} sa × {rate} = {amount})",
+    "specLineNoPrice": "{date} - {project}: {description} ({hours} sa)"
   },
   "logbook": {
     "endAfterStart": "Bitiş tarihi başlangıç tarihinden sonra olmalı",

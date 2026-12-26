@@ -277,7 +277,11 @@
       "ambiguousDate": "AMBIGUOUS_DATE_FORMAT: Impossibile rilevare automaticamente il formato della data. Sceglilo manualmente.",
       "noValidRows": "Nessuna riga valida nel file CSV.",
       "unknownClient": "Cliente sconosciuto"
-    }
+    },
+    "staysDraft": {
+      "priceMissing": "{invoice} è registrata in {provider}, ma una o più righe non hanno un prezzo in TimeTrack. Per questo è ancora una bozza. Apri la fattura e inserisci il prezzo, oppure conferma che è 0."
+    },
+    "paymentPriceMissing": "{provider} segnala che {invoice} è pagata, ma una o più righe non hanno un prezzo in TimeTrack. Per questo è ancora una bozza. Apri la fattura e inserisci il prezzo, oppure conferma che è 0. Poi segnala tu come inviata e pagata."
   },
   "invoices": {
     "companyProfileMissing": "Mancano i dati dell'azienda. Devono comparire in fattura, quindi compilali in Impostazioni → Profilo aziendale (o chiedi a un amministratore) prima di creare la prima fattura.",
@@ -302,7 +306,9 @@
     "clientHasNoEmail": "Il cliente non ha un indirizzo e-mail",
     "exportInProgress": "Questa fattura è già in fase di esportazione. Riprova tra un momento.",
     "providerEmailUncertain": "Non abbiamo potuto confermare che il tuo programma di contabilità abbia inviato la fattura. Controlla lo stato dell'e-mail in Billy o Dinero e segna il risultato nella pagina della fattura prima di inviarla di nuovo.",
-    "sendReviewChanged": "La fattura è cambiata dopo la tua conferma. Riapri la conferma."
+    "sendReviewChanged": "La fattura è cambiata dopo la tua conferma. Riapri la conferma.",
+    "priceMissing": "La fattura non è stata emessa, inviata o esportata perché queste righe non hanno un prezzo: {lines}. Inserisci un prezzo nelle righe, oppure apri la fattura sul web e conferma che il prezzo è 0.",
+    "priceAlreadySet": "La riga ha già un prezzo. Ricarica la fattura per vederlo."
   },
   "logbook": {
     "ownOnly": "Puoi vedere solo il tuo registro chilometrico",

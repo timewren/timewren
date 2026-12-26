@@ -88,7 +88,8 @@
     "reopenReason": "Kirjoita syy uudelleen avaamiselle",
     "templateNameRequired": "Anna pohjalle nimi",
     "employeeOrDepartment": "Valitse joko työntekijä tai osasto",
-    "formatMmDd": "Muodon on oltava KK-PP (MM-DD)"
+    "formatMmDd": "Muodon on oltava KK-PP (MM-DD)",
+    "priceOrConfirmZero": "Anna hinta, joka on suurempi kuin 0, tai vahvista, että hinta on 0."
   },
   "webhooks": {
     "event": {
@@ -176,7 +177,8 @@
       "deleted": "poistettu"
     },
     "specHeading": "--- Erittely ---",
-    "specLine": "{date} - {project}: {description} ({hours} h × {rate} = {amount})"
+    "specLine": "{date} - {project}: {description} ({hours} h × {rate} = {amount})",
+    "specLineNoPrice": "{date} - {project}: {description} ({hours} h)"
   },
   "logbook": {
     "endAfterStart": "Loppupäivän on oltava alkupäivän jälkeen",

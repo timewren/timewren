@@ -10,6 +10,33 @@ Groups: `Breaking` (needs a `Migration` group in the same release), `Added`, `Ch
 
 ## [Unreleased]
 
+## [0.44.0] - 2026-12-26
+
+### Breaking
+
+- API: issuing or sending an invoice with a line without a price answers `422` with the code `INVOICE_PRICE_MISSING` and the lines in `error.details.lines`. Before, the line was sent as 0.
+
+### Migration
+
+- API: if you issue or send invoices through the API, handle `422` with `INVOICE_PRICE_MISSING`: set a price or confirm 0 for each line with `POST /api/v1/invoices/{id}/missing-prices`, then send again.
+- Migration 0195 adds one nullable column (`price_state`) to `invoice_lines` and runs by itself. Existing lines are not changed.
+- A draft made before this version keeps its notes, which can say that time without an hourly rate costs 0. Check the notes before you send it.
+
+### Added
+
+- An invoice where time has no hourly rate can no longer be issued, sent, sent again, downloaded as an e-invoice or exported to an accounting system by accident. The app shows the lines, and you set a price or confirm that the time is free. This holds on the web and for the apps, the API and MCP. Drafts can always be saved, also when every price is missing, and an agreed rate of 0 works as before.
+- A recurring invoice with time without an hourly rate stays a draft as always, and the notice in the app now says that a price is missing.
+- API: `GET` and `POST /api/v1/invoices/{id}/missing-prices` list the lines without a price and set them. `GET /api/v1/invoices/{id}` includes `missingPriceLines`. MCP: `set_missing_prices`.
+- API and MCP: the preview and the result of an invoice from time entries, and an invoice you create or read, include `hoursWithoutRate`, the hours that count as 0 because no hourly rate was found. In previews each such line has `missingRate: true`.
+
+### Fixed
+
+- Billable time without an hourly rate is now pointed out wherever an invoice is made from time: when you generate one from time entries, create one by hand or from the client's page, invoice a project, and on the draft itself, also a draft from a recurring invoice, the apps or the API. Before, only "Invoice now" said so. The amounts are unchanged, and an agreed rate of 0 is not reported as missing.
+- The specification in the notes of an invoice made from time entries shows only the hours for time without an hourly rate. Before, it said that the time cost 0, also after a price was set on the line.
+- Client portal: a draft with time that lacks an hourly rate, and its PDF, are shown to the client when the price is set or 0 is confirmed. Before, the client could see it with too low an amount. Other drafts and issued invoices are shown as before.
+- Import from Effihub: time for a client without an hourly rate is saved without a rate instead of with a rate of 0.
+- Website: the deadline calculator and the invoice template no longer draw the page twice from the day after a release, and the invoice template starts with the date where you are.
+
 ## [0.43.4] - 2026-12-25
 
 ### Migration

@@ -277,7 +277,11 @@
       "ambiguousDate": "AMBIGUOUS_DATE_FORMAT: Päivämäärämuotoa ei voitu tunnistaa automaattisesti. Valitse se manuaalisesti.",
       "noValidRows": "CSV-tiedostosta ei löytynyt kelvollisia rivejä.",
       "unknownClient": "Tuntematon asiakas"
-    }
+    },
+    "staysDraft": {
+      "priceMissing": "{invoice} on kirjattu palveluun {provider}, mutta yhdeltä tai useammalta riviltä puuttuu hinta TimeTrackissa. Siksi se on yhä luonnos. Avaa lasku ja anna hinta, tai vahvista, että se on 0."
+    },
+    "paymentPriceMissing": "{provider} ilmoittaa, että {invoice} on maksettu, mutta yhdeltä tai useammalta riviltä puuttuu hinta TimeTrackissa. Siksi se on yhä luonnos. Avaa lasku ja anna hinta, tai vahvista, että se on 0. Merkitse se sitten itse lähetetyksi ja maksetuksi."
   },
   "invoices": {
     "companyProfileMissing": "Yrityksen tiedot puuttuvat. Niiden on näyttävä laskussa, joten täytä ne kohdassa Asetukset → Yritysprofiili (tai pyydä ylläpitäjää) ennen ensimmäisen laskun luontia.",
@@ -302,7 +306,9 @@
     "clientHasNoEmail": "Asiakkaalla ei ole sähköpostiosoitetta",
     "exportInProgress": "Laskua viedään jo. Yritä hetken kuluttua uudelleen.",
     "providerEmailUncertain": "Emme voineet vahvistaa, että kirjanpito-ohjelmasi lähetti laskun. Tarkista sähköpostin tila Billyssä tai Dinerossa ja merkitse tulos laskun sivulle ennen kuin lähetät sen uudelleen.",
-    "sendReviewChanged": "Lasku muuttui vahvistuksesi jälkeen. Avaa vahvistus uudelleen."
+    "sendReviewChanged": "Lasku muuttui vahvistuksesi jälkeen. Avaa vahvistus uudelleen.",
+    "priceMissing": "Laskua ei ole annettu, lähetetty eikä viety, koska näiltä riveiltä puuttuu hinta: {lines}. Kirjoita riveille hinta, tai avaa lasku verkossa ja vahvista, että hinta on 0.",
+    "priceAlreadySet": "Rivillä on jo hinta. Lataa lasku uudelleen nähdäksesi sen."
   },
   "logbook": {
     "ownOnly": "Voit katsoa vain omaa ajopäiväkirjaasi",

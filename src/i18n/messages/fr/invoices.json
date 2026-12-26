@@ -423,5 +423,21 @@
     "wasSent": "{provider} l'a envoyée",
     "notSent": "Elle n'a pas été envoyée",
     "resolved": "Statut de l'e-mail enregistré"
+  },
+  "priceMissing": {
+    "title": "Certaines lignes n’ont pas de prix",
+    "draft": "Saisissez un taux horaire pour chaque ligne, ou indiquez que le temps est gratuit. Tant qu’un prix manque, la facture ne peut être ni envoyée ni exportée. Le brouillon est enregistré.",
+    "issued": "La facture est émise, son prix ne peut donc pas être modifié. Confirmez que le temps est gratuit avant de la renvoyer. Si c’est une erreur, créez un avoir.",
+    "price": "Taux horaire ({currency})",
+    "free": "Le temps est gratuit (0 {currency})",
+    "save": "Enregistrer les prix",
+    "saved": "Prix enregistrés",
+    "savedSome": "Enregistré. Certaines lignes n’ont toujours pas de prix.",
+    "savedAsDraft": "La facture est enregistrée comme brouillon, car certaines lignes n’ont pas de prix.",
+    "failed": "Impossible d’enregistrer les prix"
+  },
+  "missingRate": {
+    "entry": "Pas de taux horaire",
+    "preview": "{time} sans taux horaire comptent pour 0 dans le montant. Définissez un taux pour le client ou le projet et enregistrez à nouveau le temps, ou créez un brouillon et corrigez-y le prix."
   }
 }

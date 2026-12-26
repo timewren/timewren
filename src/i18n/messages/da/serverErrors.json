@@ -253,7 +253,8 @@
     "paymentDiffers": "{invoice} er betalt i {provider}, men tallene er forskellige: {differences}. Den er stadig en kladde. Ret TimeTrack, så tallene passer, og tryk Synkroniser nu, eller markér den selv som sendt og betalt.",
     "staysDraft": {
       "differs": "{invoice} er bogført i {provider}, men tallene er forskellige: {differences}. Derfor er den stadig en kladde i TimeTrack. Ret TimeTrack, så tallene passer, og tryk Synkroniser nu, eller markér den selv som sendt.",
-      "unread": "{invoice} er bogført i {provider}, men TimeTrack kunne ikke læse alle beløb og kontrollere dem. Derfor er den stadig en kladde. Tryk Synkroniser nu, eller markér den selv som sendt."
+      "unread": "{invoice} er bogført i {provider}, men TimeTrack kunne ikke læse alle beløb og kontrollere dem. Derfor er den stadig en kladde. Tryk Synkroniser nu, eller markér den selv som sendt.",
+      "priceMissing": "{invoice} er bogført i {provider}, men en eller flere linjer mangler en pris i TimeTrack. Derfor er den stadig en kladde. Åbn fakturaen, og angiv prisen, eller bekræft, at den er 0."
     },
     "earlierDraftDiffers": "Et tidligere forsøg har måske lavet en kladde i {provider}, som ikke passer til fakturaen. Slet kladden i {provider}, og eksportér igen.",
     "dinero": {
@@ -364,7 +365,8 @@
       "failed": "Eksporten ligger som kladde i {provider}, men blev ikke bogført. Bogfør den i {provider}.{next, select, sync { Tryk så på Synkroniser nu under Indstillinger → Integrationer i TimeTrack.} mark { Markér så selv fakturaen som sendt i TimeTrack.} other {}} Den skal ikke eksporteres igen. Årsag: {message}",
       "uncertain": "Eksporten er oprettet i {provider}, men TimeTrack ved ikke, om den også blev bogført. Tjek den i {provider}, og bogfør den dér, hvis den stadig er en kladde.{next, select, sync { Tryk så på Synkroniser nu under Indstillinger → Integrationer i TimeTrack.} mark { Markér så selv fakturaen som sendt i TimeTrack.} other {}} Den skal ikke eksporteres igen. Årsag: {message}",
       "waits": "Den ligger allerede som kladde i {provider}. Bogfør den dér.{next, select, sync { Tryk så på Synkroniser nu under Indstillinger → Integrationer i TimeTrack.} mark { Markér så selv fakturaen som sendt i TimeTrack.} other {}}"
-    }
+    },
+    "paymentPriceMissing": "{provider} melder, at {invoice} er betalt, men en eller flere linjer mangler en pris i TimeTrack. Derfor er den stadig en kladde. Åbn fakturaen, og angiv prisen, eller bekræft, at den er 0. Markér den derefter selv som sendt og betalt."
   },
   "invoices": {
     "companyProfileMissing": "Virksomhedsoplysningerne mangler. De skal stå på fakturaen, så udfyld dem under Indstillinger → Virksomhedsprofil (eller bed en administrator om det), før den første faktura oprettes.",
@@ -395,7 +397,9 @@
     "exportInProgress": "Fakturaen eksporteres allerede. Prøv igen om lidt.",
     "exportQueueBusy": "Der er mange fakturaer i kø til regnskabsprogrammet lige nu. Prøv igen om lidt.",
     "providerEmailUncertain": "Vi kunne ikke bekræfte, at regnskabsprogrammet sendte fakturaen. Tjek mailstatus i Billy eller Dinero, og markér resultatet på fakturasiden, før du sender den igen.",
-    "sendReviewChanged": "Fakturaen er ændret, efter du bekræftede den. Åbn bekræftelsen igen."
+    "sendReviewChanged": "Fakturaen er ændret, efter du bekræftede den. Åbn bekræftelsen igen.",
+    "priceMissing": "Fakturaen er ikke udstedt, sendt eller eksporteret, fordi disse linjer mangler en pris: {lines}. Skriv en pris på linjerne, eller åbn fakturaen på nettet, og bekræft, at prisen er 0.",
+    "priceAlreadySet": "Linjen har allerede en pris. Genindlæs fakturaen for at se den."
   },
   "logbook": {
     "ownOnly": "Du kan kun se din egen logbog",

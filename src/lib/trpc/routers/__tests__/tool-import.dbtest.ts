@@ -417,6 +417,8 @@ Kunde ApS;01:00;timer;G dato;ikke en dato;---;Timeseddel;;`;
         ["D klip", "1.00", true, false, true, "manual"],
       ]);
       expect(rows[0].notes).toBe("Forside");
+      // The client has no hourly rate: it is missing, not agreed to be 0
+      expect(rows[0].billableRate).toBeNull();
     });
 
     it.each([

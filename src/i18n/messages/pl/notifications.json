@@ -199,6 +199,14 @@
     "renewalDraft": {
       "title": "Szkic faktury gotowy: pakiet godzin „{name}”",
       "message": "Pakiet godzin „{name}” został odnowiony, a faktura za nowy okres została utworzona jako szkic. Sprawdź ją i wystaw, gdy będzie gotowa."
+    },
+    "recurringOneNoPrice": {
+      "title": "Szkic faktury bez ceny: {name}",
+      "message": "Faktura cykliczna „{name}” ({amount} bez VAT) została utworzona jako szkic, ale co najmniej jedna pozycja nie ma ceny. Otwórz szkic i podaj cenę albo potwierdź, że wynosi 0, zanim wystawisz fakturę."
+    },
+    "recurringManyNoPrice": {
+      "title": "Faktury cykliczne jako szkice: {count}. W niektórych brakuje ceny",
+      "message": "{list} zostały utworzone jako szkice. Co najmniej jedna pozycja nie ma ceny. Podaj cenę albo potwierdź, że wynosi 0, zanim wystawisz faktury."
     }
   },
   "admin": {

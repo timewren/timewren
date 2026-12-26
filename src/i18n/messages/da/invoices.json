@@ -196,6 +196,10 @@
     "creating": "Opretter...",
     "create": "Opret faktura"
   },
+  "missingRate": {
+    "entry": "Mangler timepris",
+    "preview": "{time} har ingen timepris og tæller som 0 i beløbet. Sæt en timepris på kunden eller projektet, og gem tiden igen, eller opret en kladde, og ret prisen der."
+  },
   "generate": {
     "created": "Faktura {number} oprettet på {amount}",
     "createFailed": "Kunne ikke oprette faktura",
@@ -466,5 +470,17 @@
     "unlinkedFor": "Eksportér kreditnota {number} uden kobling til fakturaen",
     "notExportedHint": "Faktura {number} er ikke eksporteret til {provider} herfra. Eksportér og bogfør den først, så bliver de to koblet sammen. Sæt kun hak, hvis du selv har skrevet fakturaen ind i {provider}.",
     "exportedHint": "Kreditnotaen bliver koblet til faktura {number}. Sæt kun hak, hvis fakturaen er slettet i {provider}."
+  },
+  "priceMissing": {
+    "title": "Nogle linjer mangler en pris",
+    "draft": "Skriv en timepris for hver linje, eller vælg, at tiden er gratis. Så længe en pris mangler, kan fakturaen ikke sendes eller eksporteres. Kladden er gemt.",
+    "issued": "Fakturaen er udstedt, så prisen kan ikke ændres. Bekræft, at tiden er gratis, før du sender den igen. Er det forkert, så lav en kreditnota.",
+    "price": "Timepris ({currency})",
+    "free": "Tiden er gratis (0 {currency})",
+    "save": "Gem priser",
+    "saved": "Priserne er gemt",
+    "savedSome": "Gemt. Der mangler stadig en pris på nogle linjer.",
+    "savedAsDraft": "Fakturaen er gemt som kladde, fordi nogle linjer mangler en pris.",
+    "failed": "Priserne kunne ikke gemmes"
   }
 }

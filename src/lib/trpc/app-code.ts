@@ -15,12 +15,26 @@ export type AppErrorCode =
   // kunde, ukendt kort). Udvidelsen gemmer så tiden uden kort (#1320).
   | "PREPAID_DEDUCTION_FAILED"
   // Planens kundeloft er nået. Fejlen bærer `upgradeUrl` (#1307).
-  | "PLAN_LIMIT_REACHED";
+  | "PLAN_LIMIT_REACHED"
+  // En fakturalinje mangler en pris, så fakturaen udstedes, sendes og
+  // eksporteres ikke. Fejlen bærer linjerne (`missingPriceLines`).
+  | "INVOICE_PRICE_MISSING";
+
+/** En linje, der mangler en pris eller en bekræftet pris på 0. */
+export interface MissingPriceLine {
+  /** null, når fakturaen endnu ingen gemte linjer har. */
+  lineId: string | null;
+  timeEntryId: string | null;
+  description: string;
+  /** Timer med to decimaler. */
+  quantity: string;
+}
 
 class AppCodeCause extends Error {
   constructor(
     readonly appCode: AppErrorCode,
     readonly upgradeUrl?: string,
+    readonly missingPriceLines?: MissingPriceLine[],
   ) {
     super(appCode);
     this.name = "AppCodeCause";
@@ -40,6 +54,21 @@ export function appCodeError(
   });
 }
 
+/**
+ * BAD_REQUEST og ikke CONFLICT: desktop-appen prøver selv CONFLICT igen, og
+ * svaret bliver det samme, til nogen har sat en pris.
+ */
+export function priceMissingError(
+  message: string,
+  lines: MissingPriceLine[],
+): TRPCError {
+  return new TRPCError({
+    code: "BAD_REQUEST",
+    message,
+    cause: new AppCodeCause("INVOICE_PRICE_MISSING", undefined, lines),
+  });
+}
+
 function appCodeCause(err: unknown): AppCodeCause | null {
   const cause = err instanceof Error ? err.cause : null;
   return cause instanceof Error && cause.name === "AppCodeCause"
@@ -54,4 +83,9 @@ export function appCodeOf(err: unknown): AppErrorCode | null {
 /** Link til abonnementssiden på fejl fra en plangrænse, ellers null. */
 export function upgradeUrlOf(err: unknown): string | null {
   return appCodeCause(err)?.upgradeUrl ?? null;
+}
+
+/** Linjerne på en INVOICE_PRICE_MISSING, ellers null. */
+export function missingPriceLinesOf(err: unknown): MissingPriceLine[] | null {
+  return appCodeCause(err)?.missingPriceLines ?? null;
 }

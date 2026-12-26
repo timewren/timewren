@@ -67,9 +67,13 @@ export function createdId(data: unknown): string | undefined {
  * The answer to a repeated "invoice from time entries": the draft the first
  * call made, in the same envelope.
  */
-export async function replayedInvoice<T extends { amount: string | null }>(
-  load: () => Promise<T>,
-) {
+export async function replayedInvoice<
+  T extends { amount: string | null; hoursWithoutRate: number },
+>(load: () => Promise<T>) {
   const invoice = await load();
-  return { invoice, totalAmount: Number(invoice.amount) };
+  return {
+    invoice,
+    totalAmount: Number(invoice.amount),
+    hoursWithoutRate: invoice.hoursWithoutRate,
+  };
 }

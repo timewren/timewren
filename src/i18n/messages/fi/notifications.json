@@ -199,6 +199,14 @@
     "renewalDraft": {
       "title": "Laskuluonnos valmis: tuntipaketti \"{name}\"",
       "message": "Tuntipaketti \"{name}\" on uusiutunut, ja uuden jakson lasku on luotu luonnoksena. Tarkista ja anna se, kun se on valmis."
+    },
+    "recurringOneNoPrice": {
+      "title": "Laskuluonnoksesta puuttuu hinta: {name}",
+      "message": "Toistuva lasku \"{name}\" ({amount} ilman ALV:tä) on luotu luonnoksena, mutta yhdeltä tai useammalta riviltä puuttuu hinta. Avaa luonnos ja anna hinta, tai vahvista, että se on 0, ennen kuin annat laskun."
+    },
+    "recurringManyNoPrice": {
+      "title": "{count} toistuvaa laskua on luonnoksina, ja joistakin puuttuu hinta",
+      "message": "{list} on luotu luonnoksina. Yhdeltä tai useammalta riviltä puuttuu hinta. Anna hinta, tai vahvista, että se on 0, ennen kuin annat laskut."
     }
   },
   "admin": {

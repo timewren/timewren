@@ -9,6 +9,7 @@ import {
   Send,
   X,
 } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useEffect, useId, useState } from "react";
 import { toast } from "sonner";
@@ -20,6 +21,8 @@ import {
   DineroExportModal,
   type DineroExportSettings,
 } from "@/components/invoices/DineroExportModal";
+import { MISSING_PRICES_ANCHOR } from "@/components/invoices/MissingPricePanel";
+import { MissingRateNotice } from "@/components/invoices/MissingRateNotice";
 import {
   type ReviewedInvoice,
   SendInvoiceDialog,
@@ -37,6 +40,7 @@ interface CreateInvoiceSlideOverProps {
   selectedEntryIds: string[];
   totalHours: number;
   totalValue: number;
+  hoursWithoutRate: number;
   onSuccess: () => void;
 }
 
@@ -51,12 +55,15 @@ export function CreateInvoiceSlideOver({
   selectedEntryIds,
   totalHours,
   totalValue,
+  hoursWithoutRate,
   onSuccess,
 }: CreateInvoiceSlideOverProps) {
   const fid = useId();
   const t = useTranslations("clients");
   const tc = useTranslations("common");
   const ti = useTranslations("invoices.sendConfirmation");
+  const tm = useTranslations("invoices.priceMissing");
+  const router = useRouter();
   const [notes, setNotes] = useState("");
   const [dueDate, setDueDate] = useState(() => {
     // Default to 14 days from now
@@ -110,6 +117,8 @@ export function CreateInvoiceSlideOver({
     }
 
     setIsSubmitting(true);
+    const exports = destination === "billy" || destination === "dinero";
+    const missingPrice = hoursWithoutRate > 0;
 
     try {
       // Create the invoice
@@ -120,14 +129,20 @@ export function CreateInvoiceSlideOver({
         dueDate,
         notes: notes || undefined,
         // "send" stays a draft until sendEmail issues it after confirmation.
-        // Billy/Dinero exports keep the previous behaviour (issued locally).
-        status:
-          destination === "billy" || destination === "dinero"
-            ? "sent"
-            : "draft",
+        // Billy/Dinero exports keep the previous behaviour (issued locally),
+        // unless a price is missing: then it stays a draft until it has one.
+        status: exports && !missingPrice ? "sent" : "draft",
         timeEntryIds: selectedEntryIds,
       });
 
+      if (exports && missingPrice) {
+        toast.info(tm("savedAsDraft"), { duration: 15_000 });
+        finishInvoice();
+        router.push(
+          `/dashboard/invoices/${invoice.id}#${MISSING_PRICES_ANCHOR}`,
+        );
+        return;
+      }
       if (destination !== "draft") {
         setPendingInvoice({ id: invoice.id, destination });
         setIsSubmitting(false);
@@ -356,6 +371,8 @@ export function CreateInvoiceSlideOver({
               </p>
             </div>
           </div>
+
+          <MissingRateNotice hours={hoursWithoutRate} />
 
           {/* Invoice number */}
           <div>

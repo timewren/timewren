@@ -5,11 +5,11 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 // Samme reference på tværs af renders; en test skifter den ud som ved en refetch
 const state = vi.hoisted(() => ({
-  entries: [] as Record<string, string>[],
+  entries: [] as Record<string, string | null>[],
   create: vi.fn(),
   selectClient: (_id: string) => {},
 }));
-const entries = (...rows: [string, string, string][]) =>
+const entries = (...rows: [string, string, string | null][]) =>
   rows.map(([id, hours, billableRate]) => ({
     id,
     hours,
@@ -19,7 +19,8 @@ const entries = (...rows: [string, string, string][]) =>
   }));
 const defaultEntries = () =>
   entries(["a", "1.50", "600"], ["b", "2.00", "500"]);
-vi.mock("next-intl", () => ({
+vi.mock("next-intl", async (original) => ({
+  ...(await original<typeof import("next-intl")>()),
   useTranslations: () => (key: string, values?: { amount?: string }) =>
     values?.amount ? `${key} ${values.amount}` : key,
   useLocale: () => "da",
@@ -95,6 +96,19 @@ const type = (value: string) =>
     amount().dispatchEvent(new Event("input", { bubbles: true }));
   });
 
+it("points out selected time without a rate, but not an agreed 0", async () => {
+  state.entries = entries(["a", "1.00", "0.00"], ["b", "2.00", null]);
+  await act(async () => root.render(<NewInvoicePage />));
+  expect(container.textContent?.match(/missingRate\.entry/g)).toHaveLength(1);
+  await toggle(0);
+  expect(container.querySelector('p[role="status"]')).toBeNull();
+  await toggle(1);
+  expect(container.querySelector('p[role="status"]')).not.toBeNull();
+  // A typed amount stands, so no time counts as 0 in it.
+  await type("800");
+  expect(container.querySelector('p[role="status"]')).toBeNull();
+});
+
 it("leaves the amount empty while no entries are selected", () => {
   expect(amount().value).toBe("");
 });
@@ -164,6 +178,32 @@ it("submits a hand-typed amount without any entries", async () => {
   await vi.waitFor(() => expect(state.create).toHaveBeenCalled());
   expect(state.create).toHaveBeenCalledWith(
     expect.objectContaining({ amount: "5000", timeEntryIds: [] }),
+  );
+});
+
+it("saves a draft instead when the server refuses a missing price", async () => {
+  state.entries = entries(["b", "2.00", null]);
+  await act(async () => root.render(<NewInvoicePage />));
+  await toggle(0);
+  state.create
+    .mockRejectedValueOnce(
+      Object.assign(new Error("no price"), {
+        data: { appCode: "INVOICE_PRICE_MISSING" },
+      }),
+    )
+    .mockResolvedValueOnce({ id: "i1" });
+  await act(async () => {
+    container
+      .querySelector("form")
+      ?.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+  });
+  await vi.waitFor(() => expect(state.create).toHaveBeenCalledTimes(2));
+  expect(state.create).toHaveBeenLastCalledWith(
+    expect.objectContaining({
+      amount: "0.00",
+      status: "draft",
+      timeEntryIds: ["b"],
+    }),
   );
 });
 

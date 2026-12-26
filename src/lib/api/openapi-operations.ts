@@ -64,6 +64,11 @@ const OPERATIONS: Record<string, [string, string?]> = {
     "markInvoicePaid",
     "Sets the invoice to paid, on `paidDate` if it is sent and otherwise now.",
   ],
+  "GET /invoices/{id}/missing-prices": [
+    "listMissingInvoicePrices",
+    "Lists the invoice lines that need a price before the invoice can be sent.",
+  ],
+  "POST /invoices/{id}/missing-prices": ["setMissingInvoicePrices"],
   "GET /invoices/{id}/lines": [
     "listInvoiceLines",
     "Lists the lines of an invoice.",

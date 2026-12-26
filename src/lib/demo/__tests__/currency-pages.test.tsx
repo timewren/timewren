@@ -71,6 +71,7 @@ vi.mock("@/providers/trpc-provider", () => {
               status: "sent",
               amount: "1234.50",
               issueDate: "2026-01-01",
+              missingPriceLines: [],
               timeEntries: [
                 {
                   id: "entry",

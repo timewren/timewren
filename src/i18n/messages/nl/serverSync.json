@@ -88,7 +88,8 @@
     "reopenReason": "Geef een reden voor het heropenen",
     "templateNameRequired": "Geef het sjabloon een naam",
     "employeeOrDepartment": "Kies een medewerker of een afdeling",
-    "formatMmDd": "Moet de notatie MM-DD hebben"
+    "formatMmDd": "Moet de notatie MM-DD hebben",
+    "priceOrConfirmZero": "Vul een prijs boven 0 in, of bevestig dat de prijs 0 is."
   },
   "webhooks": {
     "event": {
@@ -176,7 +177,8 @@
       "deleted": "verwijderd"
     },
     "specHeading": "--- Specificatie ---",
-    "specLine": "{date} - {project}: {description} ({hours} u × {rate} = {amount})"
+    "specLine": "{date} - {project}: {description} ({hours} u × {rate} = {amount})",
+    "specLineNoPrice": "{date} - {project}: {description} ({hours} u)"
   },
   "logbook": {
     "endAfterStart": "De einddatum moet na de startdatum liggen",

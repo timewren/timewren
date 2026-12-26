@@ -72,6 +72,7 @@ Con una clave de API, el endpoint también sigue las reglas de cuenta de la API 
 | `create_invoice` | `invoices:write` | Crea un borrador de factura con tus propias líneas |
 | `add_invoice_line` | `invoices:write` | Añade una línea a un borrador de factura |
 | `remove_invoice_line` | `invoices:write` | Quita una línea de un borrador de factura |
+| `set_missing_prices` | `invoices:write` | Indica el precio de las líneas de factura que no lo tienen, o confirma que el tiempo es gratis |
 | `mark_invoice_paid` | `invoices:write` | Registra que una factura enviada está pagada, lo que no se puede deshacer |
 | `period_report` | `reports:read` | Horas e ingresos de un período por cliente o proyecto |
 | `export_time_report` | `reports:read` | Los registros de tiempo de un período en CSV |

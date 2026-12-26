@@ -423,5 +423,21 @@
     "wasSent": "{provider} ją wysłał",
     "notSent": "Nie została wysłana",
     "resolved": "Status e-maila zapisany"
+  },
+  "priceMissing": {
+    "title": "Niektóre pozycje nie mają ceny",
+    "draft": "Podaj stawkę godzinową dla każdej pozycji albo zaznacz, że czas jest bezpłatny. Dopóki brakuje ceny, faktury nie można wysłać ani wyeksportować. Szkic jest zapisany.",
+    "issued": "Faktura jest wystawiona, więc ceny nie można zmienić. Potwierdź, że czas jest bezpłatny, zanim wyślesz ją ponownie. Jeśli to błąd, utwórz fakturę korygującą.",
+    "price": "Stawka godzinowa ({currency})",
+    "free": "Czas jest bezpłatny (0 {currency})",
+    "save": "Zapisz ceny",
+    "saved": "Ceny zapisane",
+    "savedSome": "Zapisano. Niektóre pozycje nadal nie mają ceny.",
+    "savedAsDraft": "Faktura jest zapisana jako szkic, ponieważ niektóre pozycje nie mają ceny.",
+    "failed": "Nie udało się zapisać cen"
+  },
+  "missingRate": {
+    "entry": "Brak stawki godzinowej",
+    "preview": "{time} bez stawki godzinowej liczy się w kwocie jako 0. Ustaw stawkę dla klienta lub projektu i zapisz czas ponownie albo utwórz szkic i popraw cenę tam."
   }
 }

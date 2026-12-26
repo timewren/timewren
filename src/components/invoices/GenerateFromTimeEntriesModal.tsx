@@ -24,6 +24,7 @@ import {
   CompanyProfileRequired,
   isCompanyProfileRequiredError,
 } from "./CompanyProfileRequired";
+import { MissingRateNotice } from "./MissingRateNotice";
 
 interface GenerateFromTimeEntriesModalProps {
   isOpen: boolean;
@@ -294,6 +295,10 @@ export function GenerateFromTimeEntriesModal({
                   </div>
                 </div>
               </div>
+
+              <MissingRateNotice
+                hours={selectedClient?.hoursWithoutRate ?? 0}
+              />
 
               {/* Optional fields */}
               <div className="space-y-4">

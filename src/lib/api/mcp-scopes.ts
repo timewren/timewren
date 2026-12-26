@@ -58,6 +58,7 @@ export const MCP_TOOL_SCOPES: Record<string, ToolScope> = {
   create_invoice: { resource: "invoices", permission: "write" },
   add_invoice_line: { resource: "invoices", permission: "write" },
   remove_invoice_line: { resource: "invoices", permission: "write" },
+  set_missing_prices: { resource: "invoices", permission: "write" },
   mark_invoice_paid: { resource: "invoices", permission: "write" },
   period_report: { resource: "reports", permission: "read" },
   export_time_report: { resource: "reports", permission: "read" },

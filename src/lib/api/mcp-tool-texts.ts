@@ -150,6 +150,11 @@ export const DANISH_TOOL_TEXTS: Record<
     title: "Fjern fakturalinje",
     description: "Fjern en linje fra en fakturakladde. Spørg brugeren først.",
   },
+  set_missing_prices: {
+    title: "Angiv manglende priser",
+    description:
+      "Angiv prisen på fakturalinjer uden timepris, eller bekræft, at tiden er gratis. Spørg brugeren først.",
+  },
   send_invoice: {
     title: "Send faktura",
     description: "Send fakturaen til kunden på mail. Spørg brugeren først.",

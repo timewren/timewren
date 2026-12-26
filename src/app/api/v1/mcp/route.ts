@@ -618,7 +618,7 @@ const baseHandler = createMcpHandler(
       {
         title: "Preview invoice",
         description:
-          "Show what an invoice for a client would contain, by the same selection as the web app: unbilled billable time, not klippekort time. Creates nothing. To create the draft, call invoice_from_time_entries with the returned timeEntryIds (not when the list is empty) and check that its total matches.",
+          "Show what an invoice for a client would contain, by the same selection as the web app: unbilled billable time, not klippekort time. Creates nothing. To create the draft, call invoice_from_time_entries with the returned timeEntryIds (not when the list is empty) and check that its total matches. If hoursWithoutRate is above 0, those hours have no hourly rate and count as 0: tell the user before you create the draft.",
         inputSchema: z.object({
           clientId: z.string().describe("Client id (UUID)"),
           period: z
@@ -639,6 +639,7 @@ const baseHandler = createMcpHandler(
           clientName: preview.clientName,
           entryCount: preview.lineItems.length,
           totalAmount: preview.totalAmount,
+          hoursWithoutRate: preview.hoursWithoutRate,
           lineItems: preview.lineItems,
           timeEntryIds: preview.timeEntryIds,
         });
@@ -800,7 +801,7 @@ const baseHandler = createMcpHandler(
       {
         title: "Invoice from time entries",
         description:
-          "Generate a draft invoice from a client's time entries. With dryRun=true, returns the line items + total WITHOUT creating anything (preview). Omit timeEntryIds to use all unbilled billable entries for the client. Creating (dryRun=false) marks the entries billed. Confirm with the user first.",
+          "Generate a draft invoice from a client's time entries. With dryRun=true, returns the line items + total WITHOUT creating anything (preview). Omit timeEntryIds to use all unbilled billable entries for the client. Creating (dryRun=false) marks the entries billed. Confirm with the user first, and say so if hoursWithoutRate is above 0: those hours have no hourly rate and count as 0.",
         inputSchema: z.object({
           clientId: z.string(),
           timeEntryIds: z.array(z.string()).optional(),

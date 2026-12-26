@@ -88,7 +88,8 @@
     "reopenReason": "다시 여는 사유를 입력하세요",
     "templateNameRequired": "템플릿 이름을 입력하세요",
     "employeeOrDepartment": "직원이나 부서 중 하나를 선택하세요",
-    "formatMmDd": "MM-DD 형식이어야 해요"
+    "formatMmDd": "MM-DD 형식이어야 해요",
+    "priceOrConfirmZero": "0보다 큰 가격을 입력하거나 가격이 0인지 확인하세요."
   },
   "webhooks": {
     "event": {
@@ -176,7 +177,8 @@
       "deleted": "삭제됨"
     },
     "specHeading": "--- 명세 ---",
-    "specLine": "{date} - {project}: {description} ({hours}시간 × {rate} = {amount})"
+    "specLine": "{date} - {project}: {description} ({hours}시간 × {rate} = {amount})",
+    "specLineNoPrice": "{date} - {project}: {description} ({hours}시간)"
   },
   "logbook": {
     "endAfterStart": "종료일은 시작일보다 늦어야 해요",

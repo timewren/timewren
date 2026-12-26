@@ -74,6 +74,7 @@ import {
   formatHours,
   toLocalDateStr,
 } from "@/lib/format";
+import { sumHoursWithoutRate } from "@/lib/invoicing/missing-rate";
 import { isModuleDisabledError } from "@/lib/modules/forbidden-error";
 import { lineMoney } from "@/lib/money";
 import { PORTAL_LINK_DEFAULT_DAYS } from "@/lib/portal/link-expiry";
@@ -2404,6 +2405,7 @@ function InvoicingTab({
       count: selectedEntries.length,
       totalHours,
       totalValue,
+      hoursWithoutRate: sumHoursWithoutRate(selectedEntries),
     };
   }, [selectedIds, timeEntries]);
 
@@ -2459,6 +2461,7 @@ function InvoicingTab({
         selectedEntryIds={selectedIds}
         totalHours={selectedStats.totalHours}
         totalValue={selectedStats.totalValue}
+        hoursWithoutRate={selectedStats.hoursWithoutRate}
         onSuccess={handleSuccess}
       />
     </div>

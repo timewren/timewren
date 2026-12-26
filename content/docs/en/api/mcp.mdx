@@ -72,6 +72,7 @@ With an API key, the endpoint also follows the REST API's account rules: if the 
 | `create_invoice` | `invoices:write` | Create a draft invoice with your own lines |
 | `add_invoice_line` | `invoices:write` | Add a line to a draft invoice |
 | `remove_invoice_line` | `invoices:write` | Remove a line from a draft invoice |
+| `set_missing_prices` | `invoices:write` | Set the price of invoice lines without one, or confirm that the time is free |
 | `mark_invoice_paid` | `invoices:write` | Register that a sent invoice is paid, which cannot be undone |
 | `period_report` | `reports:read` | Hours and revenue for a period, per client or project |
 | `export_time_report` | `reports:read` | The time entries of a period as CSV |

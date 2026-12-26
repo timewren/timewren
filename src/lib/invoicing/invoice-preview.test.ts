@@ -74,6 +74,22 @@ describe("buildInvoicePreview", () => {
     expect(preview.hoursWithoutRate).toBe(3);
   });
 
+  it("melder ikke en aftalt sats på 0 som manglende", () => {
+    const preview = buildInvoicePreview([
+      {
+        id: "a",
+        hours: 3,
+        billableRate: "0.00",
+        projectId: null,
+        projectName: null,
+        date: "2026-09-01",
+      },
+    ]);
+    expect(preview.totalAmount).toBe(0);
+    expect(preview.hoursWithoutRate).toBe(0);
+    expect(preview.groups[0].hoursWithoutRate).toBe(0);
+  });
+
   it("tom liste giver tom forhåndsvisning", () => {
     const preview = buildInvoicePreview([]);
     expect(preview.entryCount).toBe(0);

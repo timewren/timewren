@@ -70,6 +70,7 @@ import {
 import { draftInvoiceNumber } from "@/lib/invoices/draft-number";
 import { storedLineAmount } from "@/lib/invoices/line-amount";
 import { lockInvoiceStatus } from "@/lib/invoices/lock-status";
+import { markMissingPrices } from "@/lib/invoices/missing-prices";
 import { getOrgLanguage } from "@/lib/org/region.server";
 import { logTimeEntryDeletions, logTimeEntryUpdates } from "@/lib/org-audit";
 import {
@@ -377,6 +378,7 @@ async function createInvoiceLine(
         taskId,
       } as typeof invoiceLines.$inferInsert)
       .returning({ id: invoiceLines.id });
+    await markMissingPrices(tx, invoiceId);
     await recalcInvoiceTotal(tx, invoiceId);
     return row;
   });
@@ -1053,6 +1055,7 @@ async function handleUpdateOnConnection(
           })),
         })
         .where(eq(invoiceLines.id, remoteId));
+      await markMissingPrices(tx, invoiceId);
       // `amount` er den eneste måde invoices.amount bliver sat, så en
       // redigeret linje uden denne efterlod et gammelt total: fakturaen og
       // mailede PDF'er talte om et beløb der ikke matchede linjerne.

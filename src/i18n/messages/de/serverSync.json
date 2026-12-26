@@ -88,7 +88,8 @@
     "reopenReason": "Gib einen Grund für das Wiedereröffnen an",
     "templateNameRequired": "Gib der Vorlage einen Namen",
     "employeeOrDepartment": "Wähle entweder eine:n Mitarbeiter:in oder eine Abteilung",
-    "formatMmDd": "Muss das Format MM-TT haben"
+    "formatMmDd": "Muss das Format MM-TT haben",
+    "priceOrConfirmZero": "Gib einen Preis über 0 ein, oder bestätige, dass der Preis 0 ist."
   },
   "webhooks": {
     "event": {
@@ -176,7 +177,8 @@
       "deleted": "gelöscht"
     },
     "specHeading": "--- Aufstellung ---",
-    "specLine": "{date} - {project}: {description} ({hours} Std. × {rate} = {amount})"
+    "specLine": "{date} - {project}: {description} ({hours} Std. × {rate} = {amount})",
+    "specLineNoPrice": "{date} - {project}: {description} ({hours} Std.)"
   },
   "logbook": {
     "endAfterStart": "Das Enddatum muss nach dem Startdatum liegen",

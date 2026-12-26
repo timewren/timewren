@@ -423,5 +423,21 @@
     "wasSent": "{provider} hat sie gesendet",
     "notSent": "Sie wurde nicht gesendet",
     "resolved": "E-Mail-Status gespeichert"
+  },
+  "priceMissing": {
+    "title": "Bei einigen Zeilen fehlt der Preis",
+    "draft": "Gib für jede Zeile einen Stundensatz ein, oder wähle, dass die Zeit kostenlos ist. Solange ein Preis fehlt, kann die Rechnung nicht gesendet oder exportiert werden. Der Entwurf ist gespeichert.",
+    "issued": "Die Rechnung ist ausgestellt, deshalb kann der Preis nicht geändert werden. Bestätige, dass die Zeit kostenlos ist, bevor du sie erneut sendest. Ist das falsch, erstelle eine Rechnungskorrektur.",
+    "price": "Stundensatz ({currency})",
+    "free": "Die Zeit ist kostenlos (0 {currency})",
+    "save": "Preise speichern",
+    "saved": "Preise gespeichert",
+    "savedSome": "Gespeichert. Bei einigen Zeilen fehlt noch der Preis.",
+    "savedAsDraft": "Die Rechnung ist als Entwurf gespeichert, weil bei einigen Zeilen der Preis fehlt.",
+    "failed": "Die Preise konnten nicht gespeichert werden"
+  },
+  "missingRate": {
+    "entry": "Kein Stundensatz",
+    "preview": "{time} haben keinen Stundensatz und zählen im Betrag als 0. Lege beim Kunden oder Projekt einen Stundensatz fest und speichere die Zeit erneut, oder erstelle einen Entwurf und korrigiere den Preis dort."
   }
 }

@@ -52,6 +52,7 @@ import { usePermission } from "@/hooks/usePermission";
 import { toIntlLocale } from "@/i18n/format-locale";
 import { formatCurrency, toLocalDateStr } from "@/lib/format";
 import { formatInvoiceNumber } from "@/lib/invoices/draft-number";
+import { invoiceTermsDays } from "@/lib/invoices/terms-days";
 import { lineMoney } from "@/lib/money";
 import { broadcastDataChange } from "@/lib/query/cross-tab";
 import {
@@ -1045,6 +1046,7 @@ export default function InvoiceDetailPage({
         invoiceId={id}
         clientEmail={client?.email || undefined}
         isLoading={isExportingToBilly}
+        invoicePaymentDays={invoice && invoiceTermsDays(invoice)}
       />
 
       {/* Dinero Export Modal */}
@@ -1055,6 +1057,7 @@ export default function InvoiceDetailPage({
         invoiceId={id}
         clientEmail={client?.email || undefined}
         isLoading={isExportingToDinero}
+        invoicePaymentDays={invoice && invoiceTermsDays(invoice)}
       />
       <ConfirmDialog
         isOpen={showCreditConfirm}

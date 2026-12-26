@@ -128,9 +128,19 @@ const VOUCHER_PATH: Record<DineroVoucherKind, string> = {
 const countProductLines = ({ productLines }: DineroInvoice): number =>
   productLines.filter((line) => line.lineType !== "Text").length;
 
+/** Dinero has its own type for payment on the invoice date, without days. */
+export const dineroPaymentTerms = (days: number) =>
+  days === 0
+    ? { paymentConditionType: "NettoCash" as const }
+    : {
+        paymentConditionType: "Netto" as const,
+        paymentConditionNumberOfDays: days,
+      };
+
 /** Dinero answers the invoice date and the days, not the due date itself. */
 function dineroDueDate(invoice: DineroInvoice): string | undefined {
   const date = readDueDate(invoice.date);
+  if (invoice.paymentConditionType === "NettoCash") return date;
   const days = invoice.paymentConditionNumberOfDays;
   return date &&
     invoice.paymentConditionType === "Netto" &&

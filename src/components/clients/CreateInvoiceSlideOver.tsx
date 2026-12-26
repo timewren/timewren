@@ -28,7 +28,13 @@ import {
   SendInvoiceDialog,
 } from "@/components/invoices/SendInvoiceDialog";
 import { DialogPanel } from "@/components/ui/DialogPanel";
-import { formatCurrency, formatHours, toLocalDateStr } from "@/lib/format";
+import {
+  formatCurrency,
+  formatHours,
+  parseLocalDateStr,
+  toLocalDateStr,
+} from "@/lib/format";
+import { invoiceTermsDays } from "@/lib/invoices/terms-days";
 import { trpc } from "@/providers/trpc-provider";
 
 interface CreateInvoiceSlideOverProps {
@@ -70,6 +76,11 @@ export function CreateInvoiceSlideOver({
     const date = new Date();
     date.setDate(date.getDate() + 14);
     return toLocalDateStr(date);
+  });
+  // The invoice is dated today.
+  const paymentDays = invoiceTermsDays({
+    issueDate: new Date(),
+    dueDate: dueDate ? parseLocalDateStr(dueDate) : null,
   });
   const [destination, setDestination] = useState<Destination>("draft");
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -541,6 +552,7 @@ export function CreateInvoiceSlideOver({
         invoiceId={pendingInvoice?.id ?? ""}
         clientEmail={clientEmail || undefined}
         isLoading={isSubmitting}
+        invoicePaymentDays={paymentDays}
       />
 
       <DineroExportModal
@@ -550,6 +562,7 @@ export function CreateInvoiceSlideOver({
         invoiceId={pendingInvoice?.id ?? ""}
         clientEmail={clientEmail || undefined}
         isLoading={isSubmitting}
+        invoicePaymentDays={paymentDays}
       />
     </>
   );

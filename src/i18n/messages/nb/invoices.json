@@ -279,6 +279,7 @@
     "actionLabel": "Handling",
     "actionDraft": "Opprett utkast",
     "paymentDays": "Betalingsfrist (dager)",
+    "paymentDaysHint": "Tomt = forfallsdatoen på fakturaen, eller 14 dager hvis den ikke har en",
     "lineSettings": "Innstillinger for fakturalinjer",
     "invoiceType": "Fakturatype",
     "perEntry": "Én fakturalinje per oppgave",

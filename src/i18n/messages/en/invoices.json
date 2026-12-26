@@ -285,6 +285,7 @@
     "actionLabel": "Action",
     "actionDraft": "Create draft",
     "paymentDays": "Payment deadline (days)",
+    "paymentDaysHint": "Empty = the due date on the invoice, or 14 days if it has none",
     "lineSettings": "Invoice line settings",
     "invoiceType": "Invoice type",
     "perEntry": "One invoice line per task",

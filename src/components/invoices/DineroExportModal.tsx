@@ -4,6 +4,11 @@ import { ChevronDown, ChevronUp, Loader2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useEffect, useId, useRef, useState } from "react";
 import {
+  chosenPaymentDays,
+  ExportPaymentDays,
+  type TypedPaymentDays,
+} from "@/components/invoices/ExportPaymentDays";
+import {
   ExportQuestions,
   type InvoiceExportAnswers,
   useExportQuestions,
@@ -26,7 +31,8 @@ export interface DineroExportSettings {
   /** Set for one invoice; a list of invoices is asked about by the parent. */
   answers?: InvoiceExportAnswers;
   accountNumber?: number;
-  paymentTermsDays: number;
+  /** Left out: the due date on the invoice decides. */
+  paymentTermsDays?: number;
   contactMessage: string;
   lineType: DineroLineType;
   lineTemplate: string;
@@ -39,6 +45,8 @@ interface DineroExportModalProps {
   invoiceId: string;
   clientEmail?: string;
   isLoading?: boolean;
+  /** The invoice's own terms; left out when several invoices are exported. */
+  invoicePaymentDays?: number;
 }
 
 // Available template variables (the {{...}} tokens are technical keys and stay as-is)
@@ -62,6 +70,7 @@ export function DineroExportModal({
   clientEmail,
   invoiceId,
   isLoading = false,
+  invoicePaymentDays,
 }: DineroExportModalProps) {
   const fid = useId();
   const t = useTranslations("invoices");
@@ -72,7 +81,11 @@ export function DineroExportModal({
   const [accountNumber, setAccountNumber] = useState<number | undefined>(
     undefined,
   );
-  const [paymentTermsDays, setPaymentTermsDays] = useState<number>(14);
+  const [paymentDays, setPaymentDays] = useState<TypedPaymentDays>(null);
+  // Days typed for one invoice do not carry over to the next.
+  useEffect(() => {
+    if (isOpen) setPaymentDays(null);
+  }, [isOpen]);
   const [contactMessage, setContactMessage] = useState<string>("");
   const [lineType, setLineType] = useState<DineroLineType>("per_entry");
   const [lineTemplate, setLineTemplate] = useState<string>(DEFAULT_TEMPLATE);
@@ -174,7 +187,7 @@ export function DineroExportModal({
       action,
       answers: exportQuestions.answersFor(invoiceId),
       accountNumber,
-      paymentTermsDays,
+      paymentTermsDays: chosenPaymentDays(paymentDays),
       contactMessage,
       lineType,
       lineTemplate,
@@ -313,23 +326,11 @@ export function DineroExportModal({
         </div>
 
         {/* Payment terms */}
-        <div>
-          <label
-            htmlFor={`${fid}-f2`}
-            className="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-1.5"
-          >
-            {t("exportCommon.paymentDays")}
-          </label>
-          <input
-            id={`${fid}-f2`}
-            type="number"
-            value={paymentTermsDays}
-            onChange={(e) => setPaymentTermsDays(Number(e.target.value))}
-            min={1}
-            max={365}
-            className="w-full px-3 py-1.5 text-sm bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-lg focus:ring-1 focus:ring-brand-500/20 focus:border-brand-500"
-          />
-        </div>
+        <ExportPaymentDays
+          typed={paymentDays}
+          onChange={setPaymentDays}
+          invoiceDays={invoicePaymentDays}
+        />
 
         {/* Invoice Line Settings - Collapsible */}
         <div className="border border-gray-200 dark:border-gray-800 rounded-lg overflow-hidden">

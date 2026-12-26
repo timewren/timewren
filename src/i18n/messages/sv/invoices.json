@@ -279,6 +279,7 @@
     "actionLabel": "Åtgärd",
     "actionDraft": "Skapa utkast",
     "paymentDays": "Betalningsfrist (dagar)",
+    "paymentDaysHint": "Tomt = fakturans förfallodatum, eller 14 dagar om den saknar ett",
     "lineSettings": "Inställningar för fakturarader",
     "invoiceType": "Fakturatyp",
     "perEntry": "En fakturarad per uppgift",

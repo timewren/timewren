@@ -279,6 +279,7 @@
     "actionLabel": "Aktion",
     "actionDraft": "Entwurf erstellen",
     "paymentDays": "Zahlungsfrist (Tage)",
+    "paymentDaysHint": "Leer = Fälligkeitsdatum der Rechnung, oder 14 Tage, wenn sie keines hat",
     "lineSettings": "Einstellungen für Rechnungszeilen",
     "invoiceType": "Rechnungsart",
     "perEntry": "Eine Rechnungszeile pro Aufgabe",

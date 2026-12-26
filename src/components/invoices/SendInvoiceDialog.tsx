@@ -28,7 +28,7 @@ export function SendInvoiceDialog({
   recipient?: string;
   onRecipientChange?: (email: string) => void;
   disabled?: boolean;
-  provider?: { name: string; paymentTermsDays: number };
+  provider?: { name: string; paymentTermsDays?: number };
 }) {
   const t = useTranslations("invoices");
   const pdf = useTranslations("pdf");
@@ -40,7 +40,11 @@ export function SendInvoiceDialog({
     if (!sending.current) onClose();
   }, [onClose]);
   const { data, isError, isFetching } = trpc.invoices.sendPreview.useQuery(
-    { id: invoiceId ?? "", paymentTermsDays: provider?.paymentTermsDays },
+    {
+      id: invoiceId ?? "",
+      viaProvider: provider !== undefined,
+      paymentTermsDays: provider?.paymentTermsDays,
+    },
     { enabled: invoiceId !== null, staleTime: 0 },
   );
   const email = (recipient ?? data?.email ?? "").trim();

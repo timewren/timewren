@@ -100,6 +100,7 @@ import {
   DineroIntegration,
   type DineroInvoice,
   type DineroProductLine,
+  dineroPaymentTerms,
   isDeletedDineroDraft,
   readDineroInvoice,
 } from "@/lib/integrations/dinero";
@@ -202,6 +203,7 @@ import {
   type ReviewedInvoice,
   reviewedInvoiceSchema,
 } from "@/lib/invoices/send-review";
+import { exportTermsDays } from "@/lib/invoices/terms-days";
 import {
   hadUncertainExport,
   mayHaveSucceeded,
@@ -2207,7 +2209,8 @@ export const integrationsRouter = router({
         // New per-invoice settings
         action: z.enum(["draft", "approve", "send"]).default("draft"),
         productId: z.string().optional(), // If not provided, uses user default
-        paymentTermsDays: z.number().min(1).max(365).default(14),
+        // Left out: the due date on the invoice decides.
+        paymentTermsDays: z.number().int().min(0).max(365).optional(),
         contactMessage: z.string().optional(),
         // Invoice line template settings
         lineType: z.enum(["per_entry", "combined"]).default("per_entry"),
@@ -2504,8 +2507,9 @@ export const integrationsRouter = router({
 
         // Billy accepts dueDate directly on invoices (it is a writable field).
         const entryDate = invoice.issueDate;
+        const termsDays = exportTermsDays(invoice, input.paymentTermsDays);
         const dueDate = new Date(entryDate);
-        dueDate.setDate(dueDate.getDate() + input.paymentTermsDays);
+        dueDate.setDate(dueDate.getDate() + termsDays);
 
         // Create invoice in Billy
         console.warn(
@@ -2516,7 +2520,7 @@ export const integrationsRouter = router({
           "[Billy Export] Action:",
           input.action,
           "PaymentDays:",
-          input.paymentTermsDays,
+          termsDays,
         );
         // An earlier attempt may have made the draft without answering us.
         // Billy stores no reference of ours, so look for a draft for the same
@@ -2960,7 +2964,8 @@ export const integrationsRouter = router({
         // Advanced settings (matching Billy)
         action: z.enum(["draft", "book", "send"]).default("draft"),
         accountNumber: z.number().optional(), // Per-invoice override, fallback to user default
-        paymentTermsDays: z.number().min(1).max(365).default(14),
+        // Left out: the due date on the invoice decides.
+        paymentTermsDays: z.number().int().min(0).max(365).optional(),
         contactMessage: z.string().optional(),
         // Invoice line template settings
         lineType: z.enum(["per_entry", "combined"]).default("per_entry"),
@@ -3275,6 +3280,7 @@ export const integrationsRouter = router({
         }
 
         // Create invoice in Dinero
+        const termsDays = exportTermsDays(invoice, input.paymentTermsDays);
         let dineroInvoice: DineroInvoice =
           earlierDraft ??
           (await dinero.createInvoice(
@@ -3285,10 +3291,7 @@ export const integrationsRouter = router({
               date: toLocalDateStr(invoice.issueDate),
               ...(plan.isCreditNote
                 ? { creditNoteFor: credited?.guid }
-                : {
-                    paymentConditionType: "Netto" as const,
-                    paymentConditionNumberOfDays: input.paymentTermsDays,
-                  }),
+                : dineroPaymentTerms(termsDays)),
               productLines,
               externalReference: invoice.invoiceNumber || undefined,
               comment: input.contactMessage || undefined,
@@ -3325,10 +3328,7 @@ export const integrationsRouter = router({
               externalId: dineroInvoice.guid,
               accountId: dinero.getOrganizationId(),
               ...followMark(
-                addDaysToDateStr(
-                  toLocalDateStr(invoice.issueDate),
-                  input.paymentTermsDays,
-                ),
+                addDaysToDateStr(toLocalDateStr(invoice.issueDate), termsDays),
               ),
             },
             invoice.organizationId,

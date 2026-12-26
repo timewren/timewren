@@ -279,6 +279,7 @@
     "actionLabel": "Acción",
     "actionDraft": "Crear borrador",
     "paymentDays": "Plazo de pago (días)",
+    "paymentDaysHint": "Vacío = la fecha de vencimiento de la factura, o 14 días si no tiene",
     "lineSettings": "Ajustes de líneas de factura",
     "invoiceType": "Tipo de factura",
     "perEntry": "Una línea de factura por tarea",

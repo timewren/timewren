@@ -70,6 +70,7 @@ import {
   invoiceSendReview,
   reviewedInvoiceSchema,
 } from "@/lib/invoices/send-review";
+import { exportTermsDays } from "@/lib/invoices/terms-days";
 import {
   entryInvoiceLines,
   findInvoiceableEntries,
@@ -1766,7 +1767,9 @@ export const invoicesRouter = router({
     .input(
       z.object({
         id: z.string().uuid(),
-        paymentTermsDays: z.number().int().min(1).max(365).optional(),
+        /** Sent by Billy or Dinero, so show the due date the export gives. */
+        viaProvider: z.boolean().optional(),
+        paymentTermsDays: z.number().int().min(0).max(365).optional(),
       }),
     )
     .query(async ({ ctx, input }) => {
@@ -1808,9 +1811,14 @@ export const invoicesRouter = router({
         showVat: totals.showVat,
         currency: totals.currency,
         dueDate:
-          input.paymentTermsDays === undefined
-            ? dates.dueDate
-            : toLocalDateStr(addDays(dates.issueDate, input.paymentTermsDays)),
+          input.viaProvider || input.paymentTermsDays !== undefined
+            ? toLocalDateStr(
+                addDays(
+                  dates.issueDate,
+                  exportTermsDays(dates, input.paymentTermsDays),
+                ),
+              )
+            : dates.dueDate,
       };
     }),
 

@@ -153,7 +153,12 @@ async function seedWorld(client: Row = {}) {
   return { acc, clientId: row.id };
 }
 
-async function seedInvoice(acc: Account, clientId: string, amount = "1000") {
+async function seedInvoice(
+  acc: Account,
+  clientId: string,
+  amount = "1000",
+  dueDate?: string,
+) {
   const [invoice] = await db
     .insert(invoices)
     .values({
@@ -164,6 +169,7 @@ async function seedInvoice(acc: Account, clientId: string, amount = "1000") {
       amount,
       status: "sent",
       issueDate: new Date("2026-11-01"),
+      dueDate: dueDate ? new Date(dueDate) : null,
     } as never)
     .returning();
   return invoice;
@@ -197,6 +203,35 @@ describe.skipIf(!enabled)("eksport til Dinero og Billy", () => {
   afterEach(() => {
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
+  });
+
+  it.each([
+    // [due date, chosen days, days sent, due date sent]
+    ["2026-12-01", undefined, 30, "2026-12-01"],
+    ["2026-11-01", undefined, 0, "2026-11-01"],
+    ["2026-12-01", 8, 8, "2026-11-09"],
+    [undefined, undefined, 14, "2026-11-15"],
+  ])("sends the terms: due %s, chosen %s", async (due, chosen, days, sent) => {
+    const { acc, clientId } = await seedWorld();
+    const api = webCaller(acc).integrations;
+    const first = await seedInvoice(acc, clientId, "1000", due);
+    await api.exportInvoiceToDinero({
+      invoiceId: first.id,
+      paymentTermsDays: chosen,
+    });
+    expect(dinero.created[0].paymentConditionType).toBe(
+      days === 0 ? "NettoCash" : "Netto",
+    );
+    expect(dinero.created[0].paymentConditionNumberOfDays).toBe(
+      days === 0 ? undefined : days,
+    );
+    const second = await seedInvoice(acc, clientId, "1000", due);
+    await api.exportInvoiceToBilly({
+      invoiceId: second.id,
+      productId: "p",
+      paymentTermsDays: chosen,
+    });
+    expect(billy.drafts[0].dueDate).toBe(sent);
   });
 
   it("Dinero: en kontakt med samme CVR-nummer genbruges", async () => {

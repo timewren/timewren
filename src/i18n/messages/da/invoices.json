@@ -285,6 +285,7 @@
     "actionLabel": "Handling",
     "actionDraft": "Opret kladde",
     "paymentDays": "Betalingsfrist (dage)",
+    "paymentDaysHint": "Tom = forfaldsdatoen på fakturaen, eller 14 dage hvis den ikke har en",
     "lineSettings": "Fakturalinje-indstillinger",
     "invoiceType": "Faktura type",
     "perEntry": "En fakturalinje per opgave",

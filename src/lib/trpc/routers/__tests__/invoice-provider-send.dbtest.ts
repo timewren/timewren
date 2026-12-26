@@ -255,6 +255,31 @@ describe.skipIf(!enabled)(
       });
     });
 
+    it.each([
+      ["fakturaens egen frist", new Date("2026-12-01"), "2026-12-01"],
+      ["14 dage uden forfaldsdato", null, "2026-11-15"],
+      [
+        "14 dage, når forfald ligger før fakturadatoen",
+        new Date("2026-10-20"),
+        "2026-11-15",
+      ],
+    ])(
+      "dialogen viser den forfaldsdato, eksporten sender: %s",
+      async (_, dueDate, expected) => {
+        const { acc, client } = await seedWorld();
+        const invoice = await seedInvoice(acc, client.id);
+        await db
+          .update(invoices)
+          .set({ status: "sent", dueDate } as never)
+          .where(eq(invoices.id, invoice.id));
+        const preview = await webCaller(acc).invoices.sendPreview({
+          id: invoice.id,
+          viaProvider: true,
+        });
+        expect(preview.dueDate).toBe(expected);
+      },
+    );
+
     it("mailer til kontaktpersonen med kundens adresse, med emne og tekst", async () => {
       const { acc, client } = await seedWorld();
       const api = webCaller(acc).integrations;

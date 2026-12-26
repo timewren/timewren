@@ -10,6 +10,12 @@ Groups: `Breaking` (needs a `Migration` group in the same release), `Added`, `Ch
 
 ## [Unreleased]
 
+## [0.44.1] - 2026-12-26
+
+### Fixed
+
+- Export to Billy and Dinero starts with the due date on the invoice. Before, it always suggested 14 days, and exporting several invoices at once, or from the desktop app, gave all of them 14 days. You can still choose another number of days. An invoice due on its own date can now be exported too. Thanks to jvengin for finding this.
+
 ## [0.44.0] - 2026-12-26
 
 ### Breaking

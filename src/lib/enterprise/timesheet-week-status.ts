@@ -7,10 +7,7 @@
  */
 
 export type TimesheetWeekStatus =
-  | "submitted"
-  | "approved"
-  | "rejected"
-  | "reopened";
+  "submitted" | "approved" | "rejected" | "reopened";
 
 export type TimesheetWeekEvent = TimesheetWeekStatus;
 

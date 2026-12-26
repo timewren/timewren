@@ -269,6 +269,7 @@
     "close_hint": "Closes the dialog",
     "delete": "Delete",
     "draft_restored": "We’ve restored what you were writing.",
+    "draft_restored_changed": "Your draft was restored. Some of what you edited has since been changed elsewhere. Check the fields before saving.",
     "error": "Error",
     "error_generic": "Something went wrong",
     "error_load": "Could not load data.",

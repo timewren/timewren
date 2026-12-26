@@ -18,12 +18,7 @@ import { UserAvatar } from "@/components/ui/UserAvatar";
 import { useListOrganizations, useSession } from "@/lib/auth-client";
 
 type PageStatus =
-  | "loading"
-  | "login-required"
-  | "ready"
-  | "approving"
-  | "success"
-  | "error";
+  "loading" | "login-required" | "ready" | "approving" | "success" | "error";
 
 function DesktopAuthContent() {
   const t = useTranslations("auth.desktop");

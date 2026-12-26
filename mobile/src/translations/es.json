@@ -269,6 +269,7 @@
     "close_hint": "Cierra el cuadro de diálogo",
     "delete": "Eliminar",
     "draft_restored": "Hemos recuperado lo que estabas escribiendo.",
+    "draft_restored_changed": "Se ha recuperado tu borrador. Parte de lo que habías editado se ha cambiado desde entonces en otro sitio. Revisa los campos antes de guardar.",
     "error": "Error",
     "error_generic": "Algo salió mal",
     "error_load": "No se pudieron cargar los datos.",

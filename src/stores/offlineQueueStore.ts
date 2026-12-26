@@ -445,8 +445,7 @@ export async function sendStopConfirm<T>(
 }
 
 export type CreateOrQueueResult<T> =
-  | { kind: "sent"; result: T }
-  | { kind: "queued"; hours: number };
+  { kind: "sent"; result: T } | { kind: "queued"; hours: number };
 
 /**
  * Opret en tidspost — eller læg den i offline-køen, hvis nettet er væk.

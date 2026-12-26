@@ -14,13 +14,13 @@ import { getGooglePlayClient } from "@/lib/store-billing/google";
 import { productsForBrand } from "@/lib/store-billing/products";
 import { revenueConfig } from "@/lib/store-billing/revenuecat";
 import {
+  currentOfRow,
   isStoreBillingEnabled,
   type PurchaseBlockReason,
   purchaseEligibility,
   verifyApplePurchase,
   verifyGooglePurchase,
 } from "@/lib/store-billing/service";
-import { currentFromRow } from "@/lib/store-billing/state";
 import { protectedProcedure, router } from "../trpc";
 import { resolveActiveSubscription } from "./subscription";
 
@@ -75,7 +75,7 @@ export const storeBillingRouter = router({
         accountToken: storeAccountTokenForUser(userId),
         revenueCatUserId: enabled && rc ? userId : null,
         products: productsForBrand(brand).map((p) => ({ ...p })),
-        current: currentFromRow(governing),
+        current: await currentOfRow(ctx.db, governing),
         // Ud over kontrakten (additivt): så appen kan skjule købsknapper FØR
         // brugeren betaler, i stedet for at serveren afviser bagefter.
         canPurchase: enabled && !block,

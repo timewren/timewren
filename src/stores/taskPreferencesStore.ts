@@ -7,12 +7,7 @@ type ListDensity = "compact" | "normal" | "detailed";
 type SortDir = "asc" | "desc";
 type GroupBy = "none" | "client" | "project" | "priority" | "status";
 type StatusFilter =
-  | "all"
-  | "active"
-  | "backlog"
-  | "todo"
-  | "in_progress"
-  | "done";
+  "all" | "active" | "backlog" | "todo" | "in_progress" | "done";
 type PriorityFilter = "all" | "low" | "medium" | "high" | "urgent";
 type DeadlineFilter = "all" | "overdue" | "this_week" | "this_month";
 

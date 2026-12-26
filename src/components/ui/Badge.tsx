@@ -4,12 +4,7 @@ import type { HTMLAttributes, ReactNode } from "react";
 import { useUiText } from "./use-ui-text";
 
 export type BadgeVariant =
-  | "default"
-  | "primary"
-  | "success"
-  | "warning"
-  | "danger"
-  | "info";
+  "default" | "primary" | "success" | "warning" | "danger" | "info";
 export type BadgeSize = "sm" | "md" | "lg";
 
 interface BadgeProps extends HTMLAttributes<HTMLSpanElement> {

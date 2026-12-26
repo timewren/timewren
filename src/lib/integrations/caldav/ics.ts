@@ -18,10 +18,7 @@ const MAX_OCCURRENCES = 500;
 const MAX_ITERATIONS = 20_000;
 
 export type CalDavResponseStatus =
-  | "accepted"
-  | "declined"
-  | "tentative"
-  | "needsAction";
+  "accepted" | "declined" | "tentative" | "needsAction";
 
 export interface ParsedCalDavEvent {
   /** Stabil nøgle pr. forekomst — gemmes som calendar_events.external_id */

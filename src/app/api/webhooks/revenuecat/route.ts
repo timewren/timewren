@@ -6,6 +6,7 @@ import { db } from "@/lib/db";
 import { members, subscriptions, users } from "@/lib/db/schema";
 import {
   applyStoreSnapshot,
+  isStripeBilled,
   recordStoreEvent,
   storeEventSeen,
 } from "@/lib/store-billing/persist";
@@ -233,18 +234,6 @@ export async function POST(request: Request) {
       });
       if (!user || (await accountBrand(client, userId)) !== brand)
         return record("unknown_account");
-      const same =
-        !holder &&
-        own?.storeProvider === snap.provider &&
-        (own.storeOriginalTransactionId === transactionId ||
-          (snap.provider === "google" &&
-            !own.storeOriginalTransactionId &&
-            !!own.storePurchaseToken));
-      const live = rowStatusForStoreState(snap.storeState) === "active";
-      // Webplanen røres ikke, men er en periode af kontoens eget køb slut, skal
-      // det huskes: planen kan være opsagt, når købsbeskeden kommer.
-      if (own && hasActiveWebSubscription(own) && (live || !same))
-        return record("web_subscription", own.id);
       // A replacement in Play can start a new order chain. Never carry the
       // previous token over to it or let a late expiry cancel the new chain.
       const playReplacement =
@@ -253,9 +242,27 @@ export async function POST(request: Request) {
         e.type === "INITIAL_PURCHASE" &&
         snap.storeState === "active" &&
         own.storeEnvironment === snap.environment &&
-        own.currentPeriodStart &&
-        snap.periodStart &&
-        snap.periodStart > own.currentPeriodStart;
+        // Legacy rows (RTDN) have no order id and often no period start.
+        (own.currentPeriodStart
+          ? periodStart > own.currentPeriodStart
+          : !own.storeOriginalTransactionId);
+      const same =
+        !holder &&
+        own?.storeProvider === snap.provider &&
+        (own.storeOriginalTransactionId === transactionId ||
+          (snap.provider === "google" &&
+            !own.storeOriginalTransactionId &&
+            !!own.storePurchaseToken &&
+            !playReplacement));
+      const live = rowStatusForStoreState(snap.storeState) === "active";
+      // Webplanen røres ikke, men er en periode af kontoens eget køb slut, skal
+      // det huskes: planen kan være opsagt, når købsbeskeden kommer.
+      if (
+        own &&
+        (live || !same) &&
+        hasActiveWebSubscription(own, await isStripeBilled(client, own))
+      )
+        return record("web_subscription", own.id);
       const held = own && periodToBeat(own, live);
       // Tidsstempler ordner kun hændelser om samme periode: et udløb kan være
       // meldt senere end det nye køb, og et andet køb har sin egen rækkefølge.

@@ -43,11 +43,7 @@ export function kr(amount: number): string {
 }
 
 export type PlanKey =
-  | "gratis"
-  | "privat"
-  | "selvstaendig"
-  | "team"
-  | "virksomhed";
+  "gratis" | "privat" | "selvstaendig" | "team" | "virksomhed";
 
 export interface PlanPrice {
   key: PlanKey;

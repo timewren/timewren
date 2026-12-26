@@ -48,11 +48,7 @@ import {
 } from "./score";
 
 export type AutopilotAIStatus =
-  | "off"
-  | "used"
-  | "consentRequired"
-  | "notConfigured"
-  | "failed";
+  "off" | "used" | "consentRequired" | "notConfigured" | "failed";
 
 export interface SuggestDayResult {
   date: string;

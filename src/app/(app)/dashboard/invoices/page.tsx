@@ -97,12 +97,7 @@ function getRowAccent(status: string | null): string {
 }
 
 type SortField =
-  | "invoiceNumber"
-  | "client"
-  | "amount"
-  | "issueDate"
-  | "dueDate"
-  | "status";
+  "invoiceNumber" | "client" | "amount" | "issueDate" | "dueDate" | "status";
 type SortDir = "asc" | "desc";
 
 function InvoicesPageContent() {

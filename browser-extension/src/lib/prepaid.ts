@@ -128,9 +128,7 @@ function isoMs(value: string | null | undefined): number | null {
  * - "package": træk fra et konkret kort, også uden auto-træk
  */
 export type PrepaidChoice =
-  | { mode: "auto" }
-  | { mode: "none" }
-  | { mode: "package"; packageId: string };
+  { mode: "auto" } | { mode: "none" } | { mode: "package"; packageId: string };
 
 export interface PrepaidResolution {
   /** Kortet der skal trækkes fra — null = intet træk. */
@@ -229,9 +227,7 @@ export function isPrepaidDeductionError(error: unknown): boolean {
 }
 
 export type PrepaidReceiptKind =
-  | "deducted"
-  | "deducted-overflow"
-  | "nothing-deducted";
+  "deducted" | "deducted-overflow" | "nothing-deducted";
 
 /**
  * Hvad skete der faktisk ved trækket? Ved invoice-politik og tomt kort

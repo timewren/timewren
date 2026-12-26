@@ -8,11 +8,7 @@ import { copenhagenTodayAnchor } from "@/lib/time/copenhagen";
 export const MAX_PERIOD_DAYS = 366;
 
 export type PeriodPreset =
-  | "this_month"
-  | "last_month"
-  | "this_quarter"
-  | "this_year"
-  | "last_year";
+  "this_month" | "last_month" | "this_quarter" | "this_year" | "last_year";
 
 export const PERIOD_PRESET_LABELS: Record<PeriodPreset, string> = {
   this_month: "Denne måned",

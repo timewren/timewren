@@ -38,6 +38,8 @@ interface FakeState {
   /** Svar på subscriptions.findFirst i kaldsrækkefølge: stripe-id, org, user. */
   lookups: Array<Row | undefined>;
   updates: Record<string, unknown>[];
+  /** En butik tog rækken, efter den blev læst: UPDATE rammer intet. */
+  storeTookRow?: boolean;
   inserts: Record<string, unknown>[];
   /** sent_emails-rækker; dedupe-forespørgslen evalueres mod dem. */
   sentEmails: Array<{
@@ -100,9 +102,13 @@ function fakeDb(state: FakeState) {
     },
     update: () => ({
       set: (values: Record<string, unknown>) => ({
-        where: async () => {
-          state.updates.push(values);
-        },
+        where: () => ({
+          returning: async () => {
+            if (state.storeTookRow) return [];
+            state.updates.push(values);
+            return [{ id: "row" }];
+          },
+        }),
       }),
     }),
     insert: () => ({
@@ -731,6 +737,17 @@ describe("TimeWren Stripe-webhook", () => {
       reason: "subscription-brand-mismatch",
     });
     expect(state.updates).toHaveLength(0);
+  });
+
+  it("en butik, der tager rækken efter læsningen, overskrives ikke (#1497)", async () => {
+    state.storeTookRow = true;
+    const result = await handleTimewrenStripeEvent(
+      event("customer.subscription.updated", stripeSub()),
+      deps,
+    );
+    expect(result).toEqual({ outcome: "ignored", reason: "store-managed" });
+    expect(state.updates).toHaveLength(0);
+    expect(state.inserts).toHaveLength(0);
   });
 
   it("afviser, når rækken hører til en anden organisation", async () => {

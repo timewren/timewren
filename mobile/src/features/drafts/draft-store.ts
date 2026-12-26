@@ -8,6 +8,8 @@ export type Draft<T> = {
   values: T;
   /** De felter, brugeren selv har ændret. */
   changed: (keyof T)[];
+  /** Hvad de ændrede felter stod til, da brugeren rettede dem (kun redigering). */
+  base?: Partial<T>;
   /** Det, formularen blev åbnet fra (fx kundens id), eller tom. */
   context: string;
 };

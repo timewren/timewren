@@ -45,11 +45,7 @@ export type HealthScoreInputs = {
 
 /** Score band; the UI shows it as `adminUsers.health.bands.<band>`. */
 export type HealthBand =
-  | "excellent"
-  | "healthy"
-  | "atRisk"
-  | "weak"
-  | "critical";
+  "excellent" | "healthy" | "atRisk" | "weak" | "critical";
 
 export function healthLabel(score: number): HealthBand {
   return score >= 80

@@ -170,8 +170,7 @@ export type EInvoiceIssue =
   | "invoiceIsDraft";
 
 export type EInvoiceResult =
-  | { ok: true; invoice: EInvoice }
-  | { ok: false; issues: EInvoiceIssue[] };
+  { ok: true; invoice: EInvoice } | { ok: false; issues: EInvoiceIssue[] };
 
 /** The shared money rounding, under the name the e-invoice code uses. */
 export const round2 = roundMoney;

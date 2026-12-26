@@ -21,10 +21,7 @@ import {
  * og knapperne sender Umami-eventet "CTA Click". Begge dele skal bevares.
  */
 export type AdLandingSlug =
-  | "tidsregistrering"
-  | "freelancer"
-  | "klippekort"
-  | "medarbejdere";
+  "tidsregistrering" | "freelancer" | "klippekort" | "medarbejdere";
 
 export interface AdLanding {
   slug: AdLandingSlug;

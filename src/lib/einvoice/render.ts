@@ -21,8 +21,7 @@ export function isEInvoiceFormat(value: unknown): value is EInvoiceFormat {
 }
 
 export type RenderResult =
-  | { ok: true; xml: string }
-  | { ok: false; issues: EInvoiceIssue[] };
+  { ok: true; xml: string } | { ok: false; issues: EInvoiceIssue[] };
 
 export function renderEInvoice(
   source: EInvoiceSource,

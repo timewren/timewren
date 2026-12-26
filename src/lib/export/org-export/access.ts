@@ -38,8 +38,7 @@ export const ORG_EXPORT_DAILY_LIMIT = 3;
 export const ORG_EXPORT_DOWNLOADABLE = ["ready", "downloaded"] as const;
 
 export type DownloadDecision =
-  | { ok: true }
-  | { ok: false; status: 403; reason: string };
+  { ok: true } | { ok: false; status: 403; reason: string };
 
 export async function authorizeOrgExportDownload(
   db: PostgresJsDatabase<typeof schema>,

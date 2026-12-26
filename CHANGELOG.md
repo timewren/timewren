@@ -18,6 +18,9 @@ Groups: `Breaking` (needs a `Migration` group in the same release), `Added`, `Ch
 ### Fixed
 
 - Cloud: syncing subscriptions from the admin panel clears an old cancellation when the customer has bought a new plan, or when a closed subscription runs again.
+- Cloud: a new Google Play purchase that replaces an older one no longer keeps the old purchase token, so a late message about the old purchase cannot end the new subscription.
+- Cloud: a message from Stripe no longer overwrites a plan that the App Store or Google Play has just taken over.
+- Cloud: an old Stripe id on a TimeTrack account no longer blocks buying in the app.
 
 ## [0.47.0] - 2026-12-26
 

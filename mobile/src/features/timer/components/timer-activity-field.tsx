@@ -1,7 +1,6 @@
 import * as React from 'react';
 import { View } from 'react-native';
 import { ActivityField } from '~/features/activity-types/activity-field';
-import { defaultActivity } from '~/features/activity-types/activity-logic';
 import { useActivityPicker } from '~/features/activity-types/use-activity-picker';
 import { setTimerActivity, timerActivityChoice, timerActivityFor } from '../timer-activity';
 
@@ -16,28 +15,27 @@ type Props = { startTime: string | null; projectId: string | null };
 export function TimerActivityField({ startTime, projectId }: Props) {
   const [value, setValue] = React.useState<string | null>(() => timerActivityFor({ startTime, projectId }));
 
+  const { picker } = useActivityPicker();
   const onChange = React.useCallback((activityTypeId: string | null) => {
     setValue(activityTypeId);
-    setTimerActivity(startTime, activityTypeId);
-  }, [startTime]);
+    setTimerActivity(startTime, activityTypeId, { picker });
+  }, [startTime, picker]);
 
-  // Hverken valgt på timeren eller brugt før på projektet: standardtypen, som
-  // web forvælger. Den gemmes, så et stop uden skærmen får den med.
-  const { picker } = useActivityPicker();
+  // Det viste gemmes altid med projektet og vælgeren, så et stop (også i køen
+  // og uden skærm) får præcis den aktivitet, brugeren har set.
   React.useEffect(() => {
-    const choice = timerActivityChoice({ startTime, projectId });
-    if (choice.explicit || choice.activityTypeId)
+    if (!picker)
       return;
-    const fallback = defaultActivity(picker, projectId);
-    if (fallback)
-      onChange(fallback);
-  }, [picker, startTime, projectId, onChange]);
+    const choice = timerActivityChoice({ startTime, projectId }, picker);
+    setTimerActivity(startTime, choice.activityTypeId, { picker, suggestedFor: choice.explicit ? undefined : { projectId } });
+    setValue(choice.activityTypeId);
+  }, [picker, startTime, projectId]);
 
   if (!startTime)
     return null;
   return (
     <View className="mt-2">
-      <ActivityField projectId={projectId} value={value} onChange={onChange} prefill={false} useDefault testID="timer-activity" />
+      <ActivityField projectId={projectId} value={value} onChange={onChange} prefill={false} followProject={false} testID="timer-activity" />
     </View>
   );
 }

@@ -32,11 +32,7 @@ export const OIDC_DEFAULT_NAME = "SSO";
 export const OIDC_DEFAULT_SCOPES = ["openid", "profile", "email"] as const;
 
 type OidcEnvSuffix =
-  | "DISCOVERY_URL"
-  | "CLIENT_ID"
-  | "CLIENT_SECRET"
-  | "PROVIDER_NAME"
-  | "SCOPES";
+  "DISCOVERY_URL" | "CLIENT_ID" | "CLIENT_SECRET" | "PROVIDER_NAME" | "SCOPES";
 
 /** Env-navnet for en OIDC-nøgle, fx TIMEWREN_OIDC_CLIENT_ID. */
 export function oidcEnvName(brand: BrandKey, suffix: OidcEnvSuffix): string {

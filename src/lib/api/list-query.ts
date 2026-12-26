@@ -22,11 +22,7 @@ export function containsPattern(search: string): string {
 }
 
 export type InvoiceSortField =
-  | "createdAt"
-  | "status"
-  | "amount"
-  | "issueDate"
-  | "dueDate";
+  "createdAt" | "status" | "amount" | "issueDate" | "dueDate";
 
 /** Sorteringsfelter REST-ruten accepterer for fakturaer. */
 export const INVOICE_SORT_PARAMS = [

@@ -12,10 +12,11 @@ const event = {
   event_timestamp_ms: 2000,
   environment: "PRODUCTION",
 } as const;
-it("blocks paid Stripe accounts including cancellation at period end", () => {
-  expect(
-    hasActiveWebSubscription({ stripeSubscriptionId: "sub", status: "active" }),
-  ).toBe(true);
+it("blocks a live row that Stripe bills", () => {
+  expect(hasActiveWebSubscription({ status: "active" }, true)).toBe(true);
+});
+it("allows a live row that neither Alunta nor Stripe bills (#1497)", () => {
+  expect(hasActiveWebSubscription({ status: "active" }, false)).toBe(false);
 });
 it("matches only the right brand, base plan and store", () => {
   expect(revenueSnapshot(event, "timetrack", 3000)).toMatchObject({

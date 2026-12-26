@@ -24,11 +24,7 @@ import { parseCSV } from "@/lib/utils/csv-import";
 import { trpc } from "@/providers/trpc-provider";
 
 type ImportDataType =
-  | "clients"
-  | "projects"
-  | "tasks"
-  | "invoices"
-  | "prepaidPackages";
+  "clients" | "projects" | "tasks" | "invoices" | "prepaidPackages";
 
 interface DataImportWizardProps {
   file: File;

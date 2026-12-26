@@ -24,12 +24,17 @@ vi.mock("@/lib/db/index", () => ({ db: {} }));
 vi.mock("@/lib/notifications/admin", () => ({ notifyAdmin: vi.fn() }));
 
 import * as schema from "@/lib/db/schema";
-import { members, storeBillingEvents, subscriptions } from "@/lib/db/schema";
+import {
+  members,
+  organizations,
+  storeBillingEvents,
+  subscriptions,
+} from "@/lib/db/schema";
 import { notifyAdmin } from "@/lib/notifications/admin";
 import { storeAccountTokenForUser } from "../account-token";
 import type { AppleVerifier } from "../apple";
 import type { GooglePlayClient } from "../google";
-import { applyStoreSnapshot } from "../persist";
+import { applyStoreSnapshot, isStripeBilled } from "../persist";
 import {
   handleAppleNotification,
   handleGooglePlayNotification,
@@ -198,6 +203,8 @@ describe.skipIf(!TEST_DATABASE_URL)(
         "store_billing_events",
         "members",
         "invitations",
+        "organizations",
+        "user",
       ]) {
         await admin.unsafe(
           `CREATE TABLE ${scratch}."${table}" (LIKE public."${table}" INCLUDING ALL)`,
@@ -1551,6 +1558,49 @@ describe.skipIf(!TEST_DATABASE_URL)(
           organizationId: orgId,
         });
       });
+
+      it.each([
+        ["timetrack", true],
+        ["timewren", false],
+      ])(
+        "Stripe-id på en %s-konto: køb i appen skrives = %s (#1497)",
+        async (brand, applied) => {
+          const userId = `stripe-${brand}`;
+          const orgId = await trialUser(userId);
+          await db.insert(organizations).values({
+            id: orgId,
+            name: orgId,
+            slug: orgId,
+            createdAt: NOW,
+            brand,
+          });
+          await db
+            .update(subscriptions)
+            .set({ status: "active", stripeSubscriptionId: `sub-${brand}` })
+            .where(eq(subscriptions.userId, userId));
+          const before = (await row(userId)) as NonNullable<
+            Awaited<ReturnType<typeof row>>
+          >;
+          expect(await isStripeBilled(db, before)).toBe(!applied);
+          const r = await applyStoreSnapshot(
+            db,
+            before,
+            {
+              provider: "apple",
+              productId: "dk.timetrack.app.solo.monthly",
+              planTier: "solo",
+              cycle: "monthly",
+              environment: "Production",
+              storeState: "active",
+              autoRenew: true,
+              originalTransactionId: `otx-${userId}`,
+              eventAt: NOW,
+            },
+            { now: NOW, requireNoActiveWeb: true },
+          );
+          expect(r.applied).toBe(applied);
+        },
+      );
     });
   },
 );

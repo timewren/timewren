@@ -1,17 +1,25 @@
 import {
   and,
   eq,
+  exists,
   inArray,
   isNull,
   lt,
   lte,
+  not,
   notInArray,
   or,
   type SQL,
 } from "drizzle-orm";
+import { TIMEWREN_STRIPE_BRAND } from "@/lib/billing/timewren-stripe";
 import { maxSeatsForTier } from "@/lib/config";
 import type { db as DbHandle } from "@/lib/db";
-import { storeBillingEvents, subscriptions } from "@/lib/db/schema";
+import {
+  organizations,
+  storeBillingEvents,
+  subscriptions,
+  users,
+} from "@/lib/db/schema";
 import {
   comparePeriods,
   hasWebPeriod,
@@ -34,6 +42,62 @@ export function notStoreManaged(): SQL {
   return or(
     isNull(subscriptions.storeProvider),
     inArray(subscriptions.storeStatus, ["expired", "revoked"]),
+  ) as SQL;
+}
+
+/**
+ * Er rækkens Stripe-id et abonnement, Stripe fakturerer nu? Kun TimeWren
+ * Cloud bruger Stripe. TimeTrack skiftede til Alunta, så et gammelt Stripe-id
+ * dér må ikke blokere køb i appen (#1497).
+ */
+export async function isStripeBilled(
+  db: Db,
+  row: {
+    stripeSubscriptionId: string | null;
+    organizationId: string | null;
+    userId: string;
+  },
+): Promise<boolean> {
+  if (!row.stripeSubscriptionId) return false;
+  if (row.organizationId) {
+    const org = await db.query.organizations.findFirst({
+      where: eq(organizations.id, row.organizationId),
+      columns: { brand: true },
+    });
+    if (org?.brand === TIMEWREN_STRIPE_BRAND) return true;
+  }
+  const user = await db.query.users.findFirst({
+    where: eq(users.id, row.userId),
+    columns: { brand: true },
+  });
+  return user?.brand === TIMEWREN_STRIPE_BRAND;
+}
+
+/** SQL-modstykket til isStripeBilled (uden tjekket af selve id'et). */
+function timewrenAccount(db: Db): SQL {
+  return or(
+    exists(
+      db
+        .select({ id: organizations.id })
+        .from(organizations)
+        .where(
+          and(
+            eq(organizations.id, subscriptions.organizationId),
+            eq(organizations.brand, TIMEWREN_STRIPE_BRAND),
+          ),
+        ),
+    ),
+    exists(
+      db
+        .select({ id: users.id })
+        .from(users)
+        .where(
+          and(
+            eq(users.id, subscriptions.userId),
+            eq(users.brand, TIMEWREN_STRIPE_BRAND),
+          ),
+        ),
+    ),
   ) as SQL;
 }
 
@@ -221,7 +285,8 @@ export async function applyStoreSnapshot(
         // Ét købs-id ad gangen: skifter brugeren butik, slippes det gamle
         // id, så den gamle butiks notifikationer ikke længere rammer rækken.
         storeOriginalTransactionId: snap.originalTransactionId ?? null,
-        storePurchaseToken: isApple ? null : snap.purchaseToken,
+        // RevenueCat har intet token: null, så et erstattet købs token ryger.
+        storePurchaseToken: isApple ? null : (snap.purchaseToken ?? null),
         ...(opts.organizationId && !row.organizationId
           ? { organizationId: opts.organizationId }
           : {}),
@@ -253,7 +318,10 @@ export async function applyStoreSnapshot(
           ? or(
               and(
                 isNull(subscriptions.aluntaSubscriptionId),
-                isNull(subscriptions.stripeSubscriptionId),
+                or(
+                  isNull(subscriptions.stripeSubscriptionId),
+                  not(timewrenAccount(db)),
+                ),
               ),
               and(
                 eq(subscriptions.storeProvider, snap.provider),

@@ -1,9 +1,10 @@
-import { desc, eq, sql } from "drizzle-orm";
+import { and, desc, eq, sql } from "drizzle-orm";
 import type Stripe from "stripe";
 import { FREE_TIER_SUBSCRIPTION_FIELDS } from "@/lib/billing/plan-limits";
 import type { db as DbHandle } from "@/lib/db";
 import { organizations, subscriptions } from "@/lib/db/schema";
 import { subscriptionSettingsUrl } from "@/lib/org-link";
+import { notStoreManaged } from "@/lib/store-billing/persist";
 import { isStoreManaged } from "@/lib/store-billing/state";
 import {
   invoiceSubscriptionRef,
@@ -574,10 +575,15 @@ async function applySubscription(
   fields.updatedAt = sql`clock_timestamp() at time zone 'UTC'`;
   let rowId: string;
   if (row) {
-    await db
+    // RevenueCat låser med en anden nøgle: en butik kan have taget rækken,
+    // siden den blev læst. UPDATE tjekker derfor igen (#1497).
+    const updated = await db
       .update(subscriptions)
       .set({ ...fields, organizationId: org.id })
-      .where(eq(subscriptions.id, row.id));
+      .where(and(eq(subscriptions.id, row.id), notStoreManaged()))
+      .returning({ id: subscriptions.id });
+    if (updated.length === 0)
+      return { result: { outcome: "ignored", reason: "store-managed" } };
     rowId = row.id;
     // En opsagt Stripe-prøve slutter her, ikke i trial-expire: sæt samme
     // "din prøve er slut"-mail i kø (#1290). Cronen sender den.

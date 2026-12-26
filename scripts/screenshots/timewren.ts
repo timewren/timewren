@@ -168,7 +168,6 @@ export async function captureTimewren() {
           content:
             'nextjs-portal, [data-sonner-toaster], [data-cookie-banner], [data-bugbottle="ui"] { display:none!important } *, *::before, *::after { animation:none!important; transition:none!important; caret-color:transparent!important }',
         });
-        // biome-ignore lint/performance/useDomNodeTextContent: validate visible screenshot text
         const body = await page.locator("body").innerText();
         if (
           /Mahope|TimeTrack|Application error|Internal Server Error|Feature disabled|Funktion deaktiveret|Funktion deaktiviert|Función desactivada/.test(

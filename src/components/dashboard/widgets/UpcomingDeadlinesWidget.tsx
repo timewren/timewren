@@ -16,12 +16,7 @@ import { trpc } from "@/providers/trpc-provider";
 import { DashboardWidget } from "../DashboardWidget";
 
 type DeadlineCategory =
-  | "vat"
-  | "income_tax"
-  | "corp_tax"
-  | "annual_report"
-  | "payroll"
-  | "other";
+  "vat" | "income_tax" | "corp_tax" | "annual_report" | "payroll" | "other";
 
 function CategoryIcon({ category }: { category: DeadlineCategory }) {
   const cls = "h-4 w-4 flex-shrink-0";

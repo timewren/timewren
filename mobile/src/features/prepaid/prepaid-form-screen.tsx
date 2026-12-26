@@ -110,10 +110,12 @@ type Follow = {
   base: PrepaidFormValues;
   values: PrepaidFormValues;
   rebase: (next: PrepaidFormValues) => void;
+  /** Felter i en gendannet kladde, der siden er ændret et andet sted. */
+  stale: (keyof PrepaidFormValues)[];
 };
 
 /** Uændrede felter følger serveren; rammer et svar noget, brugeren har rettet, siges det. */
-function useFollowServer({ latest, base, values, rebase }: Follow) {
+function useFollowServer({ latest, base, values, rebase, stale }: Follow) {
   const [conflict, setConflict] = React.useState('');
 
   /** `true`, når samme felt er ændret begge steder, og brugeren ikke har set det. */
@@ -133,12 +135,18 @@ function useFollowServer({ latest, base, values, rebase }: Follow) {
     follow(latest);
   }
 
+  const [shownStale, setShownStale] = React.useState(stale);
+  if (stale !== shownStale) {
+    setShownStale(stale);
+    setConflict(describeConflicts(stale, base));
+  }
+
   return { conflict, setConflict, follow };
 }
 
 function PrepaidForm({ initial, editing }: FormProps) {
   // Kun et nyt kort har et forvalg fra ruten; ved redigering lægges kun de ændrede felter oven på serverens.
-  const { values, setValues, clear, base, rebase } = useFormDraft<PrepaidFormValues>(
+  const { values, setValues, clear, base, rebase, stale } = useFormDraft<PrepaidFormValues>(
     draftName(editing),
     () => initial,
     editing ? { edit: true } : { context: initial.clientId ?? undefined },
@@ -147,7 +155,7 @@ function PrepaidForm({ initial, editing }: FormProps) {
   const set = <K extends keyof PrepaidFormValues>(key: K) => (value: PrepaidFormValues[K]) =>
     setValues(prev => ({ ...prev, [key]: value }));
   const { create, update, fetchFresh, pending } = usePrepaidSave(editing, clear);
-  const { conflict, setConflict, follow } = useFollowServer({ latest: editing?.latest, base, values, rebase });
+  const { conflict, setConflict, follow } = useFollowServer({ latest: editing?.latest, base, values, rebase, stale });
 
   const clients = trpc.clients.list.useQuery();
   const clientOptions = React.useMemo(

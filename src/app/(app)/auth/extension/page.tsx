@@ -16,12 +16,7 @@ import { BrandLogo as Logo, useBrand } from "@/components/BrandContext";
 import { useSession } from "@/lib/auth-client";
 
 type PageStatus =
-  | "loading"
-  | "login-required"
-  | "ready"
-  | "approving"
-  | "success"
-  | "error";
+  "loading" | "login-required" | "ready" | "approving" | "success" | "error";
 
 function ExtensionAuthContent() {
   const t = useTranslations("auth.extension");

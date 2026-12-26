@@ -32,11 +32,7 @@ const END_REASON_KEYS = [
 
 type EmploymentType = "full_time" | "part_time" | "flexjob";
 type EndReason =
-  | "resigned"
-  | "dismissed"
-  | "retired"
-  | "contract_ended"
-  | "other";
+  "resigned" | "dismissed" | "retired" | "contract_ended" | "other";
 
 function fmt(date: string | null | undefined): string {
   if (!date) return "";

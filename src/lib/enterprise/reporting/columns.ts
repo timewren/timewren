@@ -17,12 +17,7 @@ import { sharedT } from "@/i18n/shared-text";
  */
 
 export type ColumnFormat =
-  | "text"
-  | "hours"
-  | "days"
-  | "percent"
-  | "integer"
-  | "boolean";
+  "text" | "hours" | "days" | "percent" | "integer" | "boolean";
 
 export type ColumnKind = "dimension" | "attribute" | "measure" | "pivot";
 

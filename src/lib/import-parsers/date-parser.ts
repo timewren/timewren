@@ -4,11 +4,7 @@
  */
 
 export type DateFormat =
-  | "YYYY-MM-DD"
-  | "MM/DD/YYYY"
-  | "DD/MM/YYYY"
-  | "DD.MM.YYYY"
-  | "M/D/YYYY";
+  "YYYY-MM-DD" | "MM/DD/YYYY" | "DD/MM/YYYY" | "DD.MM.YYYY" | "M/D/YYYY";
 
 /**
  * Try to auto-detect the date format from sample date strings.

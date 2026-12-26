@@ -163,7 +163,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
       status: "active",
       planTier: "team",
       maxSeats: 5,
-      stripeSubscriptionId: `sub-${id}`,
+      aluntaSubscriptionId: `sub-${id}`,
       currentPeriodStart: new Date(T0 - 5 * DAY),
       currentPeriodEnd: new Date(T0 + 360 * DAY),
     });
@@ -1975,7 +1975,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
 
         it("en plan, en admin har givet, overskrives ikke af et forsinket køb", async () => {
           const { tx, a, before } = await unknownPeriod({
-            stripeSubscriptionId: null,
+            aluntaSubscriptionId: null,
           });
           await send(appleEvent(a.id, tx, "RENEWAL", start, start + 5000));
           expect(await planOf(a.id)).toEqual(before);

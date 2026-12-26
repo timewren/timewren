@@ -620,6 +620,11 @@ describe.skipIf(!TEST_DATABASE_URL)(
       try {
         await user("rc-test");
         await user("rc-web");
+        // Kun TimeWren faktureres af Stripe (#1497).
+        await db
+          .update(users)
+          .set({ brand: "timewren" })
+          .where(eq(users.id, "rc-web"));
         await db.insert(subscriptions).values({
           userId: "rc-web",
           billingCycle: "monthly",

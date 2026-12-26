@@ -19,11 +19,7 @@ import { mileageAmount, parseAmount } from "./calc";
 export type JobInvoiceMode = "time_and_materials" | "fixed_price";
 
 export type JobLineKind =
-  | "time"
-  | "material"
-  | "mileage"
-  | "fixed_price"
-  | "on_account";
+  "time" | "material" | "mileage" | "fixed_price" | "on_account";
 
 export interface JobInvoiceLine {
   lineKind: JobLineKind;

@@ -208,13 +208,7 @@ const importInput = z.object({
 
 type ImportInput = z.infer<typeof importInput>;
 type Entity =
-  | "client"
-  | "project"
-  | "prepaid"
-  | "task"
-  | "entry"
-  | "rule"
-  | "invoice";
+  "client" | "project" | "prepaid" | "task" | "entry" | "rule" | "invoice";
 
 interface EntityReport {
   total: number;

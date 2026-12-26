@@ -24,8 +24,7 @@ import {
 import { toFeedbackType } from "@/lib/feedback/types";
 
 export type ParsedReport =
-  | { ok: true; input: FeedbackSubmitInput }
-  | { ok: false; error: string };
+  { ok: true; input: FeedbackSubmitInput } | { ok: false; error: string };
 
 /** bugbottle runder et elements koordinater, men holder dem ikke inden for et loft. */
 const clampCoordinate = (n: number) =>

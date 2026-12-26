@@ -24,6 +24,7 @@ import {
   findRowByAppleOriginalTransactionId,
   findRowByGooglePurchaseToken,
   isNewerThanRow,
+  isStripeBilled,
   recordStoreEvent,
   type SubscriptionRow,
   storeEventSeen,
@@ -102,7 +103,10 @@ export async function purchaseEligibility(
   const resolved = await resolveActiveSubscription(db, orgId, userId, {
     stripe: true,
   });
-  if (resolved && hasActiveWebSubscription(resolved)) {
+  if (
+    resolved &&
+    hasActiveWebSubscription(resolved, await isStripeBilled(db, resolved))
+  ) {
     return {
       row: resolved,
       block: {
@@ -120,7 +124,7 @@ export async function purchaseEligibility(
       : ((await db.query.subscriptions.findFirst({
           where: eq(subscriptions.userId, userId),
         })) ?? null);
-  if (own && hasActiveWebSubscription(own)) {
+  if (own && hasActiveWebSubscription(own, await isStripeBilled(db, own))) {
     return {
       row: own,
       block: {
@@ -170,6 +174,14 @@ export async function ensureOwnRow(
   });
   if (!row) throw new Error("Kunne ikke oprette abonnementsrække");
   return row;
+}
+
+/** Kontraktens `current` for en række. */
+export async function currentOfRow(
+  db: Db,
+  row: SubscriptionRow | null | undefined,
+): Promise<StoreBillingCurrent> {
+  return currentFromRow(row, !!row && (await isStripeBilled(db, row)));
 }
 
 const isLive = (snap: StoreSnapshot) =>
@@ -296,7 +308,7 @@ export async function verifyApplePurchase(
         params.orgId,
         params.userId,
       );
-      return currentFromRow(row);
+      return currentOfRow(db, row);
     }
     throw new TRPCError({
       code: "BAD_REQUEST",
@@ -318,7 +330,7 @@ export async function verifyApplePurchase(
       r.storeOriginalTransactionId === derived.originalTransactionId,
     now,
   });
-  return currentFromRow(row);
+  return currentOfRow(db, row);
 }
 
 export async function verifyGooglePurchase(
@@ -378,7 +390,7 @@ export async function verifyGooglePurchase(
         params.orgId,
         params.userId,
       );
-      return currentFromRow(row);
+      return currentOfRow(db, row);
     }
     throw new TRPCError({
       code: "BAD_REQUEST",
@@ -429,7 +441,7 @@ export async function verifyGooglePurchase(
       });
     }
   }
-  return currentFromRow(row);
+  return currentOfRow(db, row);
 }
 
 // ── Notifikationer ──────────────────────────────────────────────────
@@ -477,7 +489,7 @@ async function applyNotificationSnapshot(
     // Adgang fra et andet sted (web-abonnement eller en admin-tildelt
     // Team/Virksomhed) må et genoplivet butikskøb ikke overskrive.
     const otherAccess =
-      hasActiveWebSubscription(row) ||
+      hasActiveWebSubscription(row, await isStripeBilled(db, row)) ||
       (WEB_LIVE_ROW_STATUSES.has(row.status) &&
         row.planTier !== "privat" &&
         row.planTier !== "solo");

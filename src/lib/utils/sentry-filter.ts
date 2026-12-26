@@ -8,10 +8,7 @@ const MALFORMED_ROUTER_STATE_MESSAGE =
   "The router state header was sent but could not be parsed.";
 
 type HeaderBag =
-  | Headers
-  | Record<string, unknown>
-  | Array<[string, unknown]>
-  | undefined;
+  Headers | Record<string, unknown> | Array<[string, unknown]> | undefined;
 
 function headerValue(headers: HeaderBag, name: string): string | undefined {
   if (!headers) {

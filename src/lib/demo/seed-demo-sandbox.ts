@@ -52,11 +52,7 @@ export interface SandboxCounts {
 export const SANDBOX_DAYS = 42;
 
 type ClientKey =
-  | "northwind"
-  | "harbour"
-  | "greenleaf"
-  | "hilltop"
-  | "saltwater";
+  "northwind" | "harbour" | "greenleaf" | "hilltop" | "saltwater";
 type ProjectKey =
   | "northwindWeb"
   | "northwindBrand"

@@ -5,9 +5,7 @@
  * slukket.
  */
 export type MailStartEnv =
-  | "DUNNING_INVOICE_LINK_FROM"
-  | "PLAN_END_NOTICE_FROM"
-  | "WIN_BACK_EMAILS_FROM";
+  "DUNNING_INVOICE_LINK_FROM" | "PLAN_END_NOTICE_FROM" | "WIN_BACK_EMAILS_FROM";
 
 const ISO_INSTANT =
   /^(\d{4}-\d{2}-\d{2})T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,3})?)?(?:Z|[+-]\d{2}:\d{2})$/;

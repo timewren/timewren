@@ -307,26 +307,38 @@ describe("isStoreManaged / hasActiveWebSubscription", () => {
 
   it("web-abonnement er løbende med Alunta-link og live status", () => {
     const web = { aluntaSubscriptionId: "a-1", storeProvider: null };
-    expect(hasActiveWebSubscription({ ...web, status: "active" })).toBe(true);
-    expect(hasActiveWebSubscription({ ...web, status: "trialing" })).toBe(true);
-    expect(hasActiveWebSubscription({ ...web, status: "past_due" })).toBe(true);
-    expect(hasActiveWebSubscription({ ...web, status: "canceled" })).toBe(
-      false,
+    expect(hasActiveWebSubscription({ ...web, status: "active" }, false)).toBe(
+      true,
     );
     expect(
-      hasActiveWebSubscription({
-        aluntaSubscriptionId: null,
-        status: "active",
-      }),
+      hasActiveWebSubscription({ ...web, status: "trialing" }, false),
+    ).toBe(true);
+    expect(
+      hasActiveWebSubscription({ ...web, status: "past_due" }, false),
+    ).toBe(true);
+    expect(
+      hasActiveWebSubscription({ ...web, status: "canceled" }, false),
+    ).toBe(false);
+    expect(
+      hasActiveWebSubscription(
+        {
+          aluntaSubscriptionId: null,
+          status: "active",
+        },
+        false,
+      ),
     ).toBe(false);
     // Butiksejet række med gammelt Alunta-link er ikke et web-abonnement.
     expect(
-      hasActiveWebSubscription({
-        ...web,
-        status: "active",
-        storeProvider: "apple",
-        storeStatus: "active",
-      }),
+      hasActiveWebSubscription(
+        {
+          ...web,
+          status: "active",
+          storeProvider: "apple",
+          storeStatus: "active",
+        },
+        false,
+      ),
     ).toBe(false);
   });
 });
@@ -344,7 +356,7 @@ describe("currentFromRow (kontraktens current)", () => {
   };
 
   it("ingen række → none", () => {
-    expect(currentFromRow(null)).toEqual({
+    expect(currentFromRow(null, false)).toEqual({
       source: "none",
       planTier: null,
       status: "none",
@@ -356,13 +368,16 @@ describe("currentFromRow (kontraktens current)", () => {
 
   it("butiksrække → apple/google med produkt-id", () => {
     expect(
-      currentFromRow({
-        ...row,
-        storeProvider: "apple",
-        storeStatus: "active",
-        storeProductId: "dk.timetrack.app.solo.monthly",
-        aluntaSubscriptionId: "gammelt-web-abo",
-      }),
+      currentFromRow(
+        {
+          ...row,
+          storeProvider: "apple",
+          storeStatus: "active",
+          storeProductId: "dk.timetrack.app.solo.monthly",
+          aluntaSubscriptionId: "gammelt-web-abo",
+        },
+        false,
+      ),
     ).toEqual({
       source: "apple",
       planTier: "solo",
@@ -375,33 +390,41 @@ describe("currentFromRow (kontraktens current)", () => {
 
   it("løbende Alunta-abonnement → web uden produkt-id", () => {
     expect(
-      currentFromRow({ ...row, aluntaSubscriptionId: "a-1" }),
+      currentFromRow({ ...row, aluntaSubscriptionId: "a-1" }, false),
     ).toMatchObject({ source: "web", productId: null });
   });
 
   it("opsagt web-abonnement → none (kan købes igen i appen)", () => {
     expect(
-      currentFromRow({
-        ...row,
-        aluntaSubscriptionId: "a-1",
-        status: "canceled",
-      }).source,
+      currentFromRow(
+        {
+          ...row,
+          aluntaSubscriptionId: "a-1",
+          status: "canceled",
+        },
+        false,
+      ).source,
     ).toBe("none");
   });
 
   it("udløbet butiksabonnement uden web → stadig butikken", () => {
     expect(
-      currentFromRow({
-        ...row,
-        status: "canceled",
-        storeProvider: "google",
-        storeStatus: "expired",
-        storeProductId: "solo",
-      }),
+      currentFromRow(
+        {
+          ...row,
+          status: "canceled",
+          storeProvider: "google",
+          storeStatus: "expired",
+          storeProductId: "solo",
+        },
+        false,
+      ),
     ).toMatchObject({ source: "google", status: "canceled" });
   });
 
   it("prøveperiode uden betaling → none", () => {
-    expect(currentFromRow({ ...row, status: "trialing" }).source).toBe("none");
+    expect(currentFromRow({ ...row, status: "trialing" }, false).source).toBe(
+      "none",
+    );
   });
 });

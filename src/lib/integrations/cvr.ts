@@ -22,11 +22,7 @@ export interface CVRCompany {
 const CVR_CACHE_TTL_SECONDS = 24 * 60 * 60;
 
 export type CvrLookupErrorKind =
-  | "invalid"
-  | "not_found"
-  | "rate_limited"
-  | "timeout"
-  | "unavailable";
+  "invalid" | "not_found" | "rate_limited" | "timeout" | "unavailable";
 
 const CVR_ERROR_KEYS: Record<CvrLookupErrorKind, string> = {
   invalid: "integrations.cvr.invalid",

@@ -54,10 +54,7 @@ export type ClosureEmployee = {
 };
 
 export type ClosureSkipReason =
-  | "overlap"
-  | "no_working_days"
-  | "balance"
-  | "error";
+  "overlap" | "no_working_days" | "balance" | "error";
 
 export type MaterializeResult =
   | { status: "created"; requestId: string; totalDays: number }

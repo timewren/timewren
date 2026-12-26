@@ -2,13 +2,7 @@ import { create } from "zustand";
 import { persist } from "zustand/middleware";
 
 export type TimeListGroupBy =
-  | "date"
-  | "client"
-  | "project"
-  | "tag"
-  | "task"
-  | "activity"
-  | "none";
+  "date" | "client" | "project" | "tag" | "task" | "activity" | "none";
 
 export interface TimeListDefaultFilters {
   projectId: string;

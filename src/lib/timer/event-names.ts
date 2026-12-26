@@ -38,12 +38,7 @@ export const TIMER_EVENT_NAMES = [
 export type TimerEventName = (typeof TIMER_EVENT_NAMES)[number];
 
 export type TimerEventSource =
-  | "web"
-  | "extension"
-  | "mobile"
-  | "desktop"
-  | "cron"
-  | "api";
+  "web" | "extension" | "mobile" | "desktop" | "cron" | "api";
 
 /** Hændelser der er afvisninger — markeres i admin-visningen. */
 export const TIMER_REJECTION_EVENTS: ReadonlySet<TimerEventName> = new Set([

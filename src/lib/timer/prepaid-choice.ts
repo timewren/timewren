@@ -25,8 +25,7 @@ import { assertClientAccess } from "@/lib/trpc/routers/clientAccess";
  * "Intet klippekort" aldrig genopstår på næste timer.
  */
 export type TimerPrepaidChoice =
-  | { mode: "none" }
-  | { mode: "package"; packageId: string };
+  { mode: "none" } | { mode: "package"; packageId: string };
 
 /** Hvad en klient kan sende: et eksplicit valg eller tilbage til automatisk. */
 export type TimerPrepaidChoiceInput = { mode: "auto" } | TimerPrepaidChoice;

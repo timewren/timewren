@@ -173,9 +173,7 @@ export function activationNudge(params: {
 // ============================================
 
 export type ActivationDripType =
-  | "drip_no_time_48h"
-  | "drip_time_no_invoice"
-  | "drip_client_no_klippekort";
+  "drip_no_time_48h" | "drip_time_no_invoice" | "drip_client_no_klippekort";
 
 /** Kun nye brugere: ældre konti får win-back-sekvensen, ikke aktivering. */
 export const ACTIVATION_DRIP_MAX_AGE_DAYS = 45;

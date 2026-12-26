@@ -164,16 +164,20 @@ const WEB_LIVE_STATUSES = new Set(["active", "trialing", "past_due"]);
  * Har rækken et løbende web-abonnement (Alunta)? Så må der ikke købes i
  * appen (dobbeltbetaling). Opsagte web-abonnementer tæller med til
  * periodens udløb — de faktureres ikke igen, men perioden er betalt.
+ *
+ * `stripeBilled` (isStripeBilled i persist.ts): kun så tæller Stripe-id'et.
  */
-export function hasActiveWebSubscription(row: {
-  stripeSubscriptionId?: string | null;
-  aluntaSubscriptionId?: string | null;
-  status?: string | null;
-  storeProvider?: string | null;
-  storeStatus?: string | null;
-}): boolean {
+export function hasActiveWebSubscription(
+  row: {
+    aluntaSubscriptionId?: string | null;
+    status?: string | null;
+    storeProvider?: string | null;
+    storeStatus?: string | null;
+  },
+  stripeBilled: boolean,
+): boolean {
   return (
-    !!(row.aluntaSubscriptionId || row.stripeSubscriptionId) &&
+    !!(row.aluntaSubscriptionId || stripeBilled) &&
     WEB_LIVE_STATUSES.has(row.status ?? "") &&
     !isStoreManaged(row)
   );
@@ -366,6 +370,7 @@ export interface CurrentSourceRow {
  */
 export function currentFromRow(
   row: CurrentSourceRow | null | undefined,
+  stripeBilled: boolean,
 ): StoreBillingCurrent {
   if (!row) {
     return {
@@ -384,7 +389,7 @@ export function currentFromRow(
   const source =
     storeSource && isStoreManaged(row)
       ? storeSource
-      : hasActiveWebSubscription(row)
+      : hasActiveWebSubscription(row, stripeBilled)
         ? "web"
         : (storeSource ?? "none");
   const isStore = source === "apple" || source === "google";

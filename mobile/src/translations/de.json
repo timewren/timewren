@@ -269,6 +269,7 @@
     "close_hint": "Schließt den Dialog",
     "delete": "Löschen",
     "draft_restored": "Deine angefangene Eingabe wurde wiederhergestellt.",
+    "draft_restored_changed": "Dein Entwurf wurde wiederhergestellt. Einige deiner Änderungen betreffen Felder, die inzwischen anderswo geändert wurden. Prüfe sie vor dem Speichern.",
     "error": "Fehler",
     "error_generic": "Etwas ist schiefgelaufen",
     "error_load": "Daten konnten nicht geladen werden.",

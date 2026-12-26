@@ -22,13 +22,7 @@ import { useSession } from "@/lib/auth-client";
 import { trpc } from "@/providers/trpc-provider";
 
 type BlockType =
-  | "header"
-  | "text"
-  | "button"
-  | "divider"
-  | "image"
-  | "spacer"
-  | "footer";
+  "header" | "text" | "button" | "divider" | "image" | "spacer" | "footer";
 
 interface EmailBlock {
   id: string;

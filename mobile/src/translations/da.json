@@ -269,6 +269,7 @@
     "close_hint": "Lukker dialogen",
     "delete": "Slet",
     "draft_restored": "Vi har hentet det, du var i gang med at skrive.",
+    "draft_restored_changed": "Din kladde er hentet frem. Noget af det, du havde rettet, er siden ændret et andet sted. Tjek felterne, før du gemmer.",
     "error": "Fejl",
     "error_generic": "Noget gik galt",
     "error_load": "Kunne ikke hente data.",

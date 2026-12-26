@@ -48,6 +48,15 @@ function restore<T extends object>(draft: Draft<T> | null, base: T, { edit, cont
   return changedFields(base, values).length > 0 ? values : null;
 }
 
+function only<T extends object>(source: Partial<T>, keys: (keyof T)[]): Partial<T> {
+  return Object.fromEntries(keys.filter(key => key in source).map(key => [key, source[key]])) as Partial<T>;
+}
+
+/** Felter i en gendannet redigeringskladde, som serveren har ændret, siden de blev rettet. */
+function staleFields<T extends object>(draft: Draft<T>, base: T, values: T): (keyof T)[] {
+  return draft.base ? conflictingFields({ ...base, ...only(draft.base, draft.changed) }, values, base) : [];
+}
+
 /** Slet kladden, når en redigering annulleres, uden at skærmen forlades. */
 export function discardDraft(form: string) {
   const user = signedInUser(useAuthStore.getState());
@@ -85,6 +94,10 @@ export function useFormDraft<T extends object>(form: string, initial: () => T, o
   const [restored, setRestored] = React.useState(false);
   const [draftContext, setDraftContext] = React.useState('');
   const writtenRef = React.useRef(false);
+  const [stale, setStale] = React.useState<(keyof T)[]>([]);
+  // Udgangspunktet, de forældede felter blev rettet ud fra. Det bliver i kladden,
+  // til der er gemt, så næste gendannelse også opdager ændringen.
+  const staleBaseRef = React.useRef<Partial<T>>({});
   const valuesRef = React.useRef(values);
 
   // Organisationen kan blive kendt, efter formularen er åbnet. Det, brugeren
@@ -95,6 +108,11 @@ export function useFormDraft<T extends object>(form: string, initial: () => T, o
     const draft = changedFields(base, values).length === 0 ? readDraft<T>(found, form) : null;
     const merged = restore(draft, base, options);
     if (draft && merged) {
+      const changedElsewhere = options.edit ? staleFields(draft, base, merged) : [];
+      if (changedElsewhere.length > 0) {
+        setStale(changedElsewhere);
+        staleBaseRef.current = only(draft.base ?? {}, changedElsewhere);
+      }
       setValues(merged);
       setRestored(true);
       setDraftContext(draft.context);
@@ -103,8 +121,8 @@ export function useFormDraft<T extends object>(form: string, initial: () => T, o
 
   React.useEffect(() => {
     if (restored)
-      showMessage({ message: translate('common.draft_restored'), type: 'info' });
-  }, [restored]);
+      showMessage({ message: translate(stale.length > 0 ? 'common.draft_restored_changed' : 'common.draft_restored'), type: stale.length > 0 ? 'warning' : 'info' });
+  }, [restored, stale]);
 
   // En kladde, der er hentet frem uden forvalg, hører stadig til der, hvor den blev skrevet.
   const context = options.context ?? draftContext;
@@ -115,12 +133,13 @@ export function useFormDraft<T extends object>(form: string, initial: () => T, o
     const changed = changedFields(base, values);
     if (changed.length > 0) {
       writtenRef.current = true;
-      saveDraft(owner, form, { values, changed, context });
+      const before = options.edit ? { ...only(base, changed), ...only(staleBaseRef.current, changed) } : undefined;
+      saveDraft(owner, form, { values, changed, context, base: before });
     }
     else if (writtenRef.current) {
       removeDraft(owner, form);
     }
-  }, [base, context, form, owner, values]);
+  }, [base, context, form, options.edit, owner, values]);
 
   const navigation = useNavigation();
   React.useEffect(() => navigation.addListener('beforeRemove', () => {
@@ -131,6 +150,7 @@ export function useFormDraft<T extends object>(form: string, initial: () => T, o
 
   /** Formularen er gemt. Det gemte er herefter udgangspunktet for nye ændringer. */
   const clear = React.useCallback(() => {
+    staleBaseRef.current = {};
     if (owner)
       removeDraft(owner, form);
     setBase(valuesRef.current);
@@ -144,5 +164,5 @@ export function useFormDraft<T extends object>(form: string, initial: () => T, o
     setBase(next);
   }, [base]);
 
-  return { values, setValues, clear, restored, base, rebase };
+  return { values, setValues, clear, restored, stale, base, rebase };
 }

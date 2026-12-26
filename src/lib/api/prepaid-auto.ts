@@ -14,8 +14,7 @@ type Caller = ReturnType<typeof appRouter.createCaller>;
  * "auto" oversættes til et id her, før mutationen kaldes.
  */
 export type PrepaidModeResult =
-  | { ok: true; auto: boolean }
-  | { ok: false; field: string; message: string };
+  { ok: true; auto: boolean } | { ok: false; field: string; message: string };
 
 /** Valider `prepaid`-feltet. Fraværende = intet auto-træk. */
 export function parsePrepaidMode(

@@ -1009,8 +1009,7 @@ async function handleUpdate(
 }
 
 type UpdateConnection =
-  | typeof db
-  | Parameters<Parameters<typeof db.transaction>[0]>[0];
+  typeof db | Parameters<Parameters<typeof db.transaction>[0]>[0];
 
 async function handleUpdateOnConnection(
   entity: SyncEntity,

@@ -15,11 +15,7 @@ import { brandEnvPrefix } from "./brand-env";
 import { oidcSettings } from "./oidc";
 
 export type SocialProvider =
-  | "google"
-  | "github"
-  | "discord"
-  | "microsoft"
-  | "apple";
+  "google" | "github" | "discord" | "microsoft" | "apple";
 
 export const SOCIAL_PROVIDERS: readonly SocialProvider[] = [
   "google",

@@ -180,7 +180,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
           const { id, orgIds } = await user("owner");
           await subscription(id, {
             organizationId: orgIds[0],
-            stripeSubscriptionId: `stripe-${id}`,
+            aluntaSubscriptionId: `alunta-${id}`,
           });
           return id;
         },

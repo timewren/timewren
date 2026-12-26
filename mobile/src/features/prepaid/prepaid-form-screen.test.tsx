@@ -172,3 +172,30 @@ it('viser ingen advarsel på et ubrugt kort', () => {
   open({ id: 'p1' });
   expect(screen.queryByTestId('prepaid-used-warning')).toBeNull();
 });
+
+it('opdager ved gendannelse, at feltet i kladden siden er ændret på web', async () => {
+  const first = open({ id: 'p1' });
+  await first.user.clear(screen.getByTestId('prepaid-hours'));
+  await first.user.type(screen.getByTestId('prepaid-hours'), '15');
+  first.unmount();
+  mockServer.p1 = { ...mockServer.p1, totalHours: '20' };
+  mockCache.p1 = { ...mockServer.p1 };
+
+  const restored = open({ id: 'p1' });
+  expect(screen.getByTestId('prepaid-hours')).toHaveDisplayValue('15');
+  expect(screen.getByTestId('prepaid-conflict')).toHaveTextContent(/20/);
+  // Lukkes den igen af login, inden der er gemt, skal den næste stadig sige det.
+  restored.unmount();
+  open({ id: 'p1' });
+  expect(screen.getByTestId('prepaid-conflict')).toHaveTextContent(/20/);
+});
+
+it('advarer ikke ved gendannelse, når andre felter er ændret på web', async () => {
+  const first = open({ id: 'p1' });
+  await first.user.type(screen.getByTestId('prepaid-name'), ' x');
+  first.unmount();
+  mockCache.p1 = { ...mockServer.p1, totalHours: '20' };
+  open({ id: 'p1' });
+  expect(screen.getByTestId('prepaid-hours')).toHaveDisplayValue('20');
+  expect(screen.queryByTestId('prepaid-conflict')).toBeNull();
+});

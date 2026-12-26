@@ -43,12 +43,7 @@ import {
 import { trpc } from "@/providers/trpc-provider";
 
 type FilterTab =
-  | "all"
-  | "active"
-  | "low-balance"
-  | "expiring"
-  | "depleted"
-  | "archived";
+  "all" | "active" | "low-balance" | "expiring" | "depleted" | "archived";
 
 const FILTER_TABS: { id: FilterTab }[] = [
   { id: "all" },

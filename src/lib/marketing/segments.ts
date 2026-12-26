@@ -14,10 +14,7 @@ import {
  */
 
 export type SegmentSlug =
-  | "privat"
-  | "selvstaendig"
-  | "teams-og-bureauer"
-  | "virksomheder";
+  "privat" | "selvstaendig" | "teams-og-bureauer" | "virksomheder";
 
 /** En række i "Det får du": overskrift + én konkret sætning. */
 export type SegmentPoint = { title: string; text: string };

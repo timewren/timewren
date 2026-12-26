@@ -1,8 +1,5 @@
 export type ApprovalMode =
-  | "off"
-  | "per_entry"
-  | "per_period"
-  | "per_invoice_draft";
+  "off" | "per_entry" | "per_period" | "per_invoice_draft";
 
 interface UserApproval {
   approvalWorkflow: string | null;

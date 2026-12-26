@@ -111,5 +111,122 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
         }
       }
     });
+
+    it("does not overwrite a row a store took over after it was read (#1497)", async () => {
+      vi.stubEnv("STRIPE_SECRET_KEY", "sk_test_unit");
+      vi.stubEnv("MULTIBRAND_ENABLED", "1");
+      vi.stubEnv("TIMEWREN_APP_ENABLED", "1");
+      const orgId = randomUUID();
+      const scratch = `tw_store_${orgId.replaceAll("-", "")}`;
+      const connect = () =>
+        testPostgres({ max: 1, connection: { search_path: scratch } });
+      const client = connect();
+      // RevenueCat skriver på sin egen forbindelse og uden Stripe-låsene.
+      const storeClient = connect();
+      const db = drizzle(client, { schema });
+      const storeDb = drizzle(storeClient, { schema });
+      const stripeSubscription = {
+        id: "sub_tw_store",
+        status: "past_due",
+        metadata: {
+          brand: "timewren",
+          organizationId: orgId,
+          userId: "user_tw_store",
+          planTier: "solo",
+        },
+      } as unknown as Stripe.Subscription;
+
+      try {
+        await client.unsafe(`CREATE SCHEMA ${scratch}`);
+        for (const table of [organizations, subscriptions]) {
+          await db.execute(
+            sql`create table ${table} (like public.${table} including all)`,
+          );
+        }
+        await db.insert(organizations).values({
+          id: orgId,
+          name: "TimeWren test",
+          slug: orgId,
+          createdAt: new Date(),
+          brand: "timewren",
+        });
+        await db.insert(subscriptions).values({
+          userId: "user_tw_store",
+          organizationId: orgId,
+          billingCycle: "monthly",
+          status: "active",
+          planTier: "solo",
+          stripeSubscriptionId: stripeSubscription.id,
+          trialEndsAt: new Date(0),
+          updatedAt: new Date(0),
+        });
+        const database = timewrenWebhookDatabase(db);
+        let takenOver = false;
+
+        await expect(
+          handleTimewrenStripeEvent(
+            {
+              id: "evt_tw_store",
+              type: "customer.subscription.updated",
+              data: { object: stripeSubscription },
+            } as Stripe.Event,
+            {
+              ...database,
+              // Butikken tager rækken lige efter webhookens læsning.
+              withSubscriptionLock: (subscriptionId, organizationId, fn) =>
+                database.withSubscriptionLock(
+                  subscriptionId,
+                  organizationId,
+                  (tx) => {
+                    const rows = tx.query.subscriptions;
+                    const findFirst = rows.findFirst.bind(rows);
+                    vi.spyOn(rows, "findFirst").mockImplementation((async (
+                      args: Parameters<typeof findFirst>[0],
+                    ) => {
+                      const row = await findFirst(args);
+                      await storeDb
+                        .update(subscriptions)
+                        .set({
+                          storeProvider: "google",
+                          storeStatus: "active",
+                        })
+                        .where(eq(subscriptions.organizationId, orgId));
+                      takenOver = true;
+                      return row;
+                    }) as unknown as typeof rows.findFirst);
+                    return fn(tx);
+                  },
+                ),
+              retrieveSubscription: async () => stripeSubscription,
+              retrieveInvoice: vi.fn(),
+              cancelSubscription: vi.fn(),
+              sendCancellation: vi.fn(),
+              sendPaymentFailed: vi.fn(),
+              previewNextInvoiceAmount: vi.fn(),
+              sendTrialEnding: vi.fn(),
+              appUrl: "https://timewren.com",
+              formatAmount: String,
+            },
+          ),
+        ).resolves.toEqual({ outcome: "ignored", reason: "store-managed" });
+        expect(takenOver).toBe(true);
+        await expect(
+          db.query.subscriptions.findFirst({
+            where: eq(subscriptions.organizationId, orgId),
+            columns: { status: true, storeProvider: true, updatedAt: true },
+          }),
+        ).resolves.toEqual({
+          status: "active",
+          storeProvider: "google",
+          updatedAt: new Date(0),
+        });
+      } finally {
+        try {
+          await client.unsafe(`drop schema if exists ${scratch} cascade`);
+        } finally {
+          await Promise.all([client.end(), storeClient.end()]);
+        }
+      }
+    });
   },
 );

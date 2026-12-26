@@ -19,10 +19,7 @@ import type { InvoicePreviewPeriod } from "@/lib/invoicing/invoice-preview";
 import { trpc } from "@/providers/trpc-provider";
 
 export type InvoiceNowOrigin =
-  | "invoice_nudge"
-  | "client_page"
-  | "dashboard"
-  | "invoices_page";
+  "invoice_nudge" | "client_page" | "dashboard" | "invoices_page";
 
 const PERIODS: {
   value: InvoicePreviewPeriod;

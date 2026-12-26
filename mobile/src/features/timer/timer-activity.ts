@@ -1,5 +1,6 @@
 import type { TimerPersisted } from './timer-logic';
-import { withActivity } from '~/features/activity-types/activity-logic';
+import type { ActivityPicker } from '~/features/activity-types/activity-logic';
+import { defaultActivity, isActivityAllowed, withActivity } from '~/features/activity-types/activity-logic';
 import { lastUsedActivity, saveLastUsedActivity } from '~/features/activity-types/last-used';
 import { getItem, removeItem, setItem } from '~/lib/storage';
 
@@ -11,30 +12,42 @@ import { getItem, removeItem, setItem } from '~/lib/storage';
  */
 const KEY = 'timer-activity';
 
-type Stored = { startTime: string; activityTypeId: string | null };
+type Stored = {
+  startTime: string;
+  activityTypeId: string | null;
+  /** Sat, når værdien er appens forslag, ikke brugerens valg: gælder kun dette projekt. */
+  suggestedFor?: { projectId: string | null };
+  /** Vælgeren, da værdien sidst blev vist, så et stop uden skærm og net kender de tilladte typer. */
+  picker?: ActivityPicker;
+};
 
-export function setTimerActivity(startTime: string | null, activityTypeId: string | null): void {
+/** Kun id'er og standardflag; navne hører ikke til på disken. */
+function compact({ types, allowedByProject }: ActivityPicker): ActivityPicker {
+  return { types: types.map(({ id, isDefault }) => ({ id, name: '', color: null, isDefault })), allowedByProject };
+}
+
+export function setTimerActivity(
+  startTime: string | null,
+  activityTypeId: string | null,
+  options: { picker?: ActivityPicker; suggestedFor?: Stored['suggestedFor'] } = {},
+): void {
   if (!startTime)
     return;
-  void setItem<Stored>(KEY, { startTime, activityTypeId });
+  const picker = options.picker && compact(options.picker);
+  void setItem<Stored>(KEY, { startTime, activityTypeId, suggestedFor: options.suggestedFor, picker });
 }
 
 export function clearTimerActivity(): void {
   void removeItem(KEY);
 }
 
-/**
- * Aktiviteten for sessionen: det eksplicitte valg, hvis det hører til netop
- * denne start, ellers den sidst brugte på projektet (som web forvælger).
- * Serveren dropper selv en type, projektet ikke (længere) tillader, når
- * posten kommer fra timeren, så et gammelt valg kan aldrig spærre et gem.
- */
+/** Aktiviteten for sessionen (se `timerActivityChoice`). */
 export function timerActivityFor(state: Pick<TimerPersisted, 'startTime' | 'projectId'>): string | null {
   return timerActivityChoice(state).activityTypeId;
 }
 
-/** Brugerens eget valg for netop denne session (også «Ingen aktivitet»), ellers undefined. */
-function explicitChoice(state: Pick<TimerPersisted, 'startTime'>): Stored | undefined {
+/** Det gemte for netop denne session, ellers undefined. */
+function storedChoice(state: Pick<TimerPersisted, 'startTime'>): Stored | undefined {
   const stored = getItem<Stored>(KEY);
   return stored && state.startTime && stored.startTime === state.startTime ? stored : undefined;
 }
@@ -51,13 +64,30 @@ export type TimerActivityChoice = {
   explicit: boolean;
 };
 
-export function timerActivityChoice(state: Pick<TimerPersisted, 'startTime' | 'projectId'>): TimerActivityChoice {
-  const explicit = explicitChoice(state);
-  return {
-    projectId: state.projectId,
-    activityTypeId: explicit ? explicit.activityTypeId : lastUsedActivity(state.projectId),
-    explicit: explicit !== undefined,
-  };
+/**
+ * Sessionens aktivitet: brugerens eget valg, ellers forslaget vist for netop
+ * dette projekt, ellers projektets sidst brugte, ellers standardtypen. En
+ * type, vælgeren ikke (længere) tillader på projektet, vises og gemmes aldrig.
+ * Feltet og stoppet bruger begge denne funktion, så det gemte er det viste.
+ */
+export function timerActivityChoice(
+  state: Pick<TimerPersisted, 'startTime' | 'projectId'>,
+  picker?: ActivityPicker,
+): TimerActivityChoice {
+  const { projectId } = state;
+  const stored = storedChoice(state);
+  const types = picker ?? stored?.picker;
+  const allowed = (id: string | null) => id === null || !types || isActivityAllowed(types, projectId, id);
+  if (stored && allowed(stored.activityTypeId)) {
+    if (!stored.suggestedFor)
+      return { projectId, activityTypeId: stored.activityTypeId, explicit: true };
+    // Også «ingen» står fast: det er det, brugeren har set.
+    if (stored.suggestedFor.projectId === projectId)
+      return { projectId, activityTypeId: stored.activityTypeId, explicit: false };
+  }
+  const lastUsed = lastUsedActivity(projectId);
+  const activityTypeId = lastUsed && allowed(lastUsed) ? lastUsed : defaultActivity(types, projectId);
+  return { projectId, activityTypeId, explicit: false };
 }
 
 /**

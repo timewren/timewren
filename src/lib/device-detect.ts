@@ -15,12 +15,7 @@
 import { headers } from "next/headers";
 
 export type DevicePlatform =
-  | "ios"
-  | "android"
-  | "mac"
-  | "windows"
-  | "linux"
-  | "unknown";
+  "ios" | "android" | "mac" | "windows" | "linux" | "unknown";
 
 export interface DetectedDevice {
   platform: DevicePlatform;

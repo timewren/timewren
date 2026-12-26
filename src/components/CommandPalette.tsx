@@ -46,12 +46,7 @@ interface CommandPaletteProps {
 }
 
 type SearchResultType =
-  | "client"
-  | "project"
-  | "timeEntry"
-  | "invoice"
-  | "prepaid"
-  | "task";
+  "client" | "project" | "timeEntry" | "invoice" | "prepaid" | "task";
 
 interface SearchResult {
   type: SearchResultType;

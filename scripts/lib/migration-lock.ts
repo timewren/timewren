@@ -37,8 +37,7 @@ export interface AdvisoryLockClient {
 }
 
 export type LockResult =
-  | { acquired: true; waitedMs: number }
-  | { acquired: false; waitedMs: number };
+  { acquired: true; waitedMs: number } | { acquired: false; waitedMs: number };
 
 export interface AcquireOptions {
   key?: number;

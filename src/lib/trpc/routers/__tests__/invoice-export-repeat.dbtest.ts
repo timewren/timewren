@@ -212,7 +212,7 @@ describe.skipIf(!enabled)("eksport til Dinero og Billy", () => {
     ["2026-12-01", 8, 8, "2026-11-09"],
     [undefined, undefined, 14, "2026-11-15"],
   ])("sends the terms: due %s, chosen %s", async (due, chosen, days, sent) => {
-    const { acc, clientId } = await seedWorld();
+    const { acc, clientId } = await seedWorld({ billyId: "contact-1" });
     const api = webCaller(acc).integrations;
     const first = await seedInvoice(acc, clientId, "1000", due);
     await api.exportInvoiceToDinero({

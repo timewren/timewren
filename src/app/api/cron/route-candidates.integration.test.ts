@@ -8,7 +8,15 @@
  */
 import { randomUUID } from "node:crypto";
 import { drizzle } from "drizzle-orm/postgres-js";
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 import * as schema from "@/lib/db/schema";
 import { isolatedTestDatabase, testPostgres } from "@/test/test-db";
 
@@ -441,8 +449,13 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
       return out;
     }
 
+    afterEach(() => {
+      vi.unstubAllEnvs();
+    });
+
     it.each([
       ["drip-emails", () => import("./drip-emails/route")],
+      ["drip-emails med win-back", () => import("./drip-emails/route")],
       ["inactivity-check", () => import("./inactivity-check/route")],
       ["unbilled-reminder", () => import("./unbilled-reminder/route")],
       ["weekly-summary", () => import("./weekly-summary/route")],
@@ -450,6 +463,11 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
       ["daily-digest", () => import("./daily-digest/route")],
       ["deadline-alerts", () => import("./deadline-alerts/route")],
     ])("%s sender det samme med færre opslag", async (job, load) => {
+      const winBack = job.endsWith("med win-back");
+      vi.stubEnv(
+        "WIN_BACK_EMAILS_FROM",
+        winBack ? "2026-01-01T00:00:00Z" : undefined,
+      );
       const { GET } = await load();
       const all = await run(GET, true);
       const picked = await run(GET, false);
@@ -457,6 +475,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
       expect(picked.result).toEqual(all.result);
       // Befolkningen skal kunne afsløre en fejl: nogen får mail, ikke alle.
       expect(all.sent.length, job).toBeGreaterThan(2);
+      expect(all.sent.some((mail) => mail.includes("WinBack"))).toBe(winBack);
       expect(picked.queries).toBeLessThan(all.queries);
       if (process.env.CRON_COUNTS)
         process.stderr.write(

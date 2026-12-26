@@ -10,9 +10,19 @@ Groups: `Breaking` (needs a `Migration` group in the same release), `Added`, `Ch
 
 ## [Unreleased]
 
+## [0.45.0] - 2026-12-26
+
 ### Added
 
 - Self-hosting: people can sign in with your own OpenID Connect provider, for example Authelia, Keycloak or Authentik. Set `OIDC_DISCOVERY_URL`, `OIDC_CLIENT_ID` and `OIDC_CLIENT_SECRET`; `OIDC_PROVIDER_NAME` and `OIDC_SCOPES` are optional. It is off until you do. Thanks to @jvengin.
+
+### Changed
+
+- Cloud: the emails after 30 and 60 days without activity are paused. They start again when `WIN_BACK_EMAILS_FROM` is set.
+
+### Fixed
+
+- Creating an invoice from the client page uses the client's payment terms, or your default template's when the client has none. Before, it always filled in a due date 14 days ahead, also for clients with other terms. You can still choose a date yourself.
 
 ## [0.44.2] - 2026-12-26
 

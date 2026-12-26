@@ -1,6 +1,7 @@
 import { and, eq, like, sql } from "drizzle-orm";
 import { extensionStoreUrl } from "@/lib/app-stores";
 import { isBillingEnabled } from "@/lib/billing/billing-enabled";
+import { mailStart } from "@/lib/billing/mail-start";
 import { brand } from "@/lib/brand";
 import { usersDueForDrip } from "@/lib/cron/candidates";
 import { getUserOrgId } from "@/lib/cron/get-user-org";
@@ -64,6 +65,7 @@ export const GET = withCronLogging("drip-emails", async (_request) => {
   const billingEnabled = isBillingEnabled();
 
   const now = new Date();
+  const winBackFrom = mailStart("WIN_BACK_EMAILS_FROM", now.getTime());
 
   // Aldrig mails om natten — heller ikke ved manuel/forsinket kørsel (#91)
   if (!isWithinDripSendWindow(now)) {
@@ -224,14 +226,20 @@ export const GET = withCronLogging("drip-emails", async (_request) => {
       const isActive =
         daysSinceLastActivity !== null && daysSinceLastActivity < 14;
 
-      // Priority-ordered evaluation — max ONE email per user per day
-      // 1. Win-back 60d
-      if (
+      const missesWinBack = (days: 30 | 60) =>
         billingEnabled &&
         daysSinceLastActivity !== null &&
-        daysSinceLastActivity >= 60 &&
-        !alreadySent("drip_win_back_60")
-      ) {
+        daysSinceLastActivity >= days &&
+        !alreadySent(`drip_win_back_${days}`);
+      // Kun den, der når grænsen på eller efter startdatoen, får mailen
+      const reachedAfterStart = (days: 30 | 60) =>
+        winBackFrom !== null &&
+        lastActivity !== null &&
+        lastActivity.getTime() + days * 24 * hourMs >= winBackFrom.getTime();
+
+      // Priority-ordered evaluation — max ONE email per user per day
+      // 1. Win-back 60d
+      if (missesWinBack(60) && reachedAfterStart(60)) {
         await sendDripWinBack60Email({
           to: user.email,
           userName: user.name,
@@ -242,12 +250,7 @@ export const GET = withCronLogging("drip-emails", async (_request) => {
       }
 
       // 2. Win-back 30d
-      if (
-        billingEnabled &&
-        daysSinceLastActivity !== null &&
-        daysSinceLastActivity >= 30 &&
-        !alreadySent("drip_win_back_30")
-      ) {
+      if (missesWinBack(30) && reachedAfterStart(30)) {
         const { unbilledHours, unbilledValue, pendingTasks } =
           await getUserActivityData(user.id, orgId);
         await sendDripWinBack30Email({
@@ -295,6 +298,10 @@ export const GET = withCronLogging("drip-emails", async (_request) => {
       }
 
       if (isTestWorkspace) continue;
+
+      // Holdt tilbage af startdatoen: ingen af de faste mails i stedet, fx
+      // "har du brug for hjælp", før brugeren er aktiv igen.
+      if (missesWinBack(60) || missesWinBack(30)) continue;
 
       // Højst én drip-mail pr. 48 timer, så aktiveringsmails og den faste
       // sekvens ikke lander dag efter dag (#91). Win-back og den tidskritiske

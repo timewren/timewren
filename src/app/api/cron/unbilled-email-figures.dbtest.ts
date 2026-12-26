@@ -150,10 +150,12 @@ describe.skipIf(!enabled)("unbilled figures in reminder mails", () => {
     });
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(NOW);
+    vi.stubEnv("WIN_BACK_EMAILS_FROM", "2026-01-01T00:00:00Z");
     await run(inactivity.GET);
     await run(drip.GET);
   });
   afterAll(() => {
+    vi.unstubAllEnvs();
     vi.useRealTimers();
   });
 

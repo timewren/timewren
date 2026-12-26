@@ -8,12 +8,19 @@ import clients from "@/i18n/messages/da/clients.json";
 import common from "@/i18n/messages/da/common.json";
 import invoices from "@/i18n/messages/da/invoices.json";
 
-const state = vi.hoisted(() => ({ create: vi.fn(), push: vi.fn() }));
+const state = vi.hoisted(() => ({
+  create: vi.fn(),
+  push: vi.fn(),
+  billyDays: vi.fn(),
+}));
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: state.push }),
 }));
 vi.mock("@/components/invoices/BillyExportModal", () => ({
-  BillyExportModal: () => null,
+  BillyExportModal: (props: { invoicePaymentDays?: number }) => {
+    state.billyDays(props.invoicePaymentDays);
+    return null;
+  },
 }));
 vi.mock("@/components/invoices/DineroExportModal", () => ({
   DineroExportModal: () => null,
@@ -45,8 +52,13 @@ vi.mock("@/providers/trpc-provider", () => {
 import { CreateInvoiceSlideOver } from "../CreateInvoiceSlideOver";
 
 beforeEach(() => {
-  state.create.mockReset().mockResolvedValue({ id: "i1" });
+  state.create.mockReset().mockResolvedValue({
+    id: "i1",
+    issueDate: new Date("2026-12-01T00:00:00Z"),
+    dueDate: new Date("2026-12-31T00:00:00Z"),
+  });
   state.push.mockReset();
+  state.billyDays.mockReset();
 });
 
 const slideOver = (hoursWithoutRate: number) => (
@@ -91,6 +103,10 @@ it.each([
     expect(state.create).toHaveBeenCalledWith(
       expect.objectContaining({ status, timeEntryIds: ["e1", "e2"] }),
     );
+    // The user chose no date, so the server uses the client's terms, and the
+    // export starts with the days on the invoice it made.
+    expect(state.create.mock.calls[0]?.[0].dueDate).toBeUndefined();
+    if (status === "sent") expect(state.billyDays).toHaveBeenLastCalledWith(30);
     // A draft that lacks a price opens where the price is set.
     expect(state.push.mock.calls).toEqual(
       status === "draft" ? [["/dashboard/invoices/i1#missing-prices"]] : [],

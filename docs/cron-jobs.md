@@ -110,6 +110,20 @@ så den nulstilles ikke af en genstart. `created_at` i
 ikke tidspunktet for migreringen. `aheadSince` og `aheadNoticeSent` i `metadata`
 viser, hvornår perioden begyndte, og om kørslen sendte beskeden.
 
+### Win-back-mails efter 30 og 60 dage
+
+`drip-emails` sender kun `drip_win_back_30` og `drip_win_back_60`, når
+`WIN_BACK_EMAILS_FROM` er en ISO-dato med klokkeslæt og tidszone
+(`ÅÅÅÅ-MM-DDTtt:mm:ss+01:00`). Der er ingen standardværdi. Mangler den, eller
+er den tom, ugyldig (også en dato uden tid) eller i fremtiden, er de slukket.
+Kun brugere, der når 30 eller 60 dage på eller efter tidspunktet, får mailen,
+så intet bliver sendt bagud. Sæt den til nu eller senere, også efter en ny
+pause; en dato i fortiden sender til dem, der nåede grænsen siden da.
+
+En bruger, hvis win-back holdes tilbage, får ingen anden drip-mail i stedet,
+heller ikke fx `drip_need_help`. Sekvensen fortsætter, når brugeren er aktiv
+igen. Påmindelsen om, at prøven slutter (`drip_upgrade_reminder`), velkomst, bekræftelseslinks og mails uden for `drip-emails` er uændrede.
+
 ### Compliance forecast (#513)
 
 `compliance-forecast` runs Friday at 06:00 Europe/Copenhagen and checks the

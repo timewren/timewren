@@ -190,6 +190,7 @@ describe("drip-emails billing-grene", () => {
     vi.stubEnv("ALUNTA_API_KEY", "");
     vi.stubEnv("STRIPE_SECRET_KEY", "");
     vi.stubEnv("STORE_BILLING_ENABLED", "");
+    vi.stubEnv("WIN_BACK_EMAILS_FROM", undefined);
   });
   afterEach(() => {
     vi.useRealTimers();
@@ -386,10 +387,121 @@ describe("drip-emails billing-grene", () => {
     expect(sent.names).not.toContain("winBack30");
   });
 
-  it("Cloud-env: win-back-mail sendes til inaktiv bruger", async () => {
+  // Klokken er 2026-12-18T08:00:00Z. Den, der var her for N dage siden, nåede
+  // 30-dages-grænsen for N - 30 dage siden og 60-dages-grænsen for N - 60.
+  const startDaysAgo = (days: number, plusMs = 0) =>
+    new Date(Date.now() - days * DAY + plusMs).toISOString();
+
+  it.each([
+    ["30 dage, præcis på startdatoen", 31, [], 1, 0, ["winBack30"]],
+    ["30 dage, 1 ms før startdatoen", 31, [], 1, 1, []],
+    ["60 dage, præcis på startdatoen", 61, ["30"], 1, 0, ["winBack60"]],
+    ["60 dage, 1 ms før startdatoen", 61, ["30"], 1, 1, []],
+    // Nåede 30 før startdatoen, men 60 efter: kun 60, og 30 kommer aldrig bagud
+    ["60 efter, 30 før", 65, [], 10, 0, ["winBack60"]],
+    ["30 før, 60 er sendt", 65, ["60"], 10, 0, []],
+    ["begge grænser længe før", 300, [], 10, 0, []],
+  ] as const)(
+    "win-back tændt: %s",
+    async (_name, lastSeen, types, start, plusMs, expected) => {
+      vi.stubEnv("ALUNTA_API_KEY", "cloud-key");
+      vi.stubEnv("WIN_BACK_EMAILS_FROM", startDaysAgo(start, plusMs));
+      h.signupDaysAgo = 400;
+      h.trialEndsInDays = 10;
+      h.lastSeenDaysAgo = lastSeen;
+      h.sentTypes = types.map((type) => `drip_win_back_${type}`);
+      h.sentDaysAgo = 3;
+      await run();
+      expect(sent.names).toEqual(expected);
+    },
+  );
+
+  // Uden spærren ville de få "har du brug for hjælp" i stedet. Beskeden om, at
+  // prøven slutter, er ikke en erstatning og sendes stadig.
+  it.each([
+    undefined,
+    "",
+    "1",
+    "true",
+    "2026-12-01",
+    "2026-02-30T00:00:00Z",
+    "2026-12-18T08:00:01Z",
+  ])("win-back slukket (%j): ingen mail og ingen erstatning", async (value) => {
     vi.stubEnv("ALUNTA_API_KEY", "cloud-key");
-    await run();
-    expect(sent.names).toEqual(["winBack60"]);
+    vi.stubEnv("WIN_BACK_EMAILS_FROM", value);
+    h.sentDaysAgo = 3;
+    for (const [trial, expected] of [
+      [2, ["upgradeReminder"]],
+      [10, []],
+    ] as const) {
+      h.trialEndsInDays = trial;
+      for (const [days, types] of [
+        [30, []],
+        [90, []],
+        [90, ["drip_win_back_30"]],
+        [90, ["drip_win_back_60"]],
+      ] as const) {
+        h.lastSeenDaysAgo = days;
+        h.sentTypes = [...types];
+        sent.names = [];
+        await run();
+        expect(sent.names).toEqual(expected);
+      }
+    }
+  });
+
+  // Alle andre veje gennem jobbet giver samme mail, uanset startdatoen.
+  it.each([
+    ["hjælp, 29 dage væk", { lastSeenDaysAgo: 29 }, ["needHelp"]],
+    [
+      "hjælp, begge win-back er sendt",
+      { sentTypes: ["drip_win_back_30", "drip_win_back_60"] },
+      ["needHelp"],
+    ],
+    [
+      "kom i gang",
+      { lastSeenDaysAgo: 20, sentTypes: ["drip_need_help"] },
+      ["gettingStarted"],
+    ],
+    ["klippekort", { lastSeenDaysAgo: 1 }, ["klippekortTips"]],
+    ["første uger", { lastSeenDaysAgo: 1, signupDaysAgo: 22 }, ["firstWeek"]],
+    ["AI", { lastSeenDaysAgo: 1, signupDaysAgo: 15 }, ["ai"]],
+    ["udvidelsen", { lastSeenDaysAgo: 1, signupDaysAgo: 11 }, ["extension"]],
+    [
+      "prøven slutter",
+      { lastSeenDaysAgo: 1, signupDaysAgo: 28, trialEndsInDays: 2 },
+      ["upgradeReminder"],
+    ],
+    [
+      "dag 2",
+      { lastSeenDaysAgo: 1, signupDaysAgo: 2, entryHours: [22] },
+      ["dayTwo"],
+    ],
+  ] as [string, Partial<typeof h>, string[]][])(
+    "%s: uændret af win-back",
+    async (_name, state, expected) => {
+      vi.stubEnv("ALUNTA_API_KEY", "cloud-key");
+      Object.assign(h, { trialEndsInDays: 10, sentDaysAgo: 3 }, state);
+      for (const value of [undefined, startDaysAgo(300)]) {
+        vi.stubEnv("WIN_BACK_EMAILS_FROM", value);
+        sent.names = [];
+        await run();
+        expect(sent.names).toEqual(expected);
+      }
+    },
+  );
+
+  it("sender stadig velkomst og bekræftelseslink, når win-back er slukket", async () => {
+    vi.stubEnv("ALUNTA_API_KEY", "cloud-key");
+    h.pending = true;
+    h.welcome.mockResolvedValue(true);
+    expect(await run()).toMatchObject({ itemsSucceeded: 1 });
+    expect(h.welcome).toHaveBeenCalledTimes(1);
+    h.pending = false;
+    h.verified = false;
+    h.signupDaysAgo = 1;
+    expect(await run()).toMatchObject({ itemsSucceeded: 1 });
+    expect(h.remind).toHaveBeenCalledTimes(1);
   });
 
   it("selvhost: ingen opgraderingsmail ved udløbende prøveperiode", async () => {

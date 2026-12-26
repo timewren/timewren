@@ -28,12 +28,7 @@ import {
   SendInvoiceDialog,
 } from "@/components/invoices/SendInvoiceDialog";
 import { DialogPanel } from "@/components/ui/DialogPanel";
-import {
-  formatCurrency,
-  formatHours,
-  parseLocalDateStr,
-  toLocalDateStr,
-} from "@/lib/format";
+import { formatCurrency, formatHours, toLocalDateStr } from "@/lib/format";
 import { invoiceTermsDays } from "@/lib/invoices/terms-days";
 import { trpc } from "@/providers/trpc-provider";
 
@@ -69,25 +64,18 @@ export function CreateInvoiceSlideOver({
   const tc = useTranslations("common");
   const ti = useTranslations("invoices.sendConfirmation");
   const tm = useTranslations("invoices.priceMissing");
+  const tn = useTranslations("invoices.new");
   const router = useRouter();
   const [notes, setNotes] = useState("");
-  const [dueDate, setDueDate] = useState(() => {
-    // Default to 14 days from now
-    const date = new Date();
-    date.setDate(date.getDate() + 14);
-    return toLocalDateStr(date);
-  });
-  // The invoice is dated today.
-  const paymentDays = invoiceTermsDays({
-    issueDate: new Date(),
-    dueDate: dueDate ? parseLocalDateStr(dueDate) : null,
-  });
+  // Empty = the server finds the due date from the client's payment terms.
+  const [dueDate, setDueDate] = useState("");
   const [destination, setDestination] = useState<Destination>("draft");
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const [pendingInvoice, setPendingInvoice] = useState<{
     id: string;
     destination: Exclude<Destination, "draft">;
+    paymentDays: number | undefined;
   } | null>(null);
   const titleId = useId();
   const sendMutation = trpc.invoices.sendEmail.useMutation();
@@ -137,7 +125,7 @@ export function CreateInvoiceSlideOver({
         clientId,
         amount: totalValue.toFixed(2),
         issueDate: toLocalDateStr(new Date()),
-        dueDate,
+        dueDate: dueDate || undefined,
         notes: notes || undefined,
         // "send" stays a draft until sendEmail issues it after confirmation.
         // Billy/Dinero exports keep the previous behaviour (issued locally),
@@ -155,7 +143,11 @@ export function CreateInvoiceSlideOver({
         return;
       }
       if (destination !== "draft") {
-        setPendingInvoice({ id: invoice.id, destination });
+        setPendingInvoice({
+          id: invoice.id,
+          destination,
+          paymentDays: invoiceTermsDays(invoice),
+        });
         setIsSubmitting(false);
       }
     } catch (_error) {
@@ -297,9 +289,7 @@ export function CreateInvoiceSlideOver({
     if (isOpen) {
       setNotes("");
       setDestination("draft");
-      const date = new Date();
-      date.setDate(date.getDate() + 14);
-      setDueDate(toLocalDateStr(date));
+      setDueDate("");
     }
   }, [isOpen]);
 
@@ -416,8 +406,15 @@ export function CreateInvoiceSlideOver({
               value={dueDate}
               onChange={(e) => setDueDate(e.target.value)}
               min={toLocalDateStr(new Date())}
+              aria-describedby={`${fid}-f2-hint`}
               className="w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-3 py-2 text-gray-900 dark:text-white focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20"
             />
+            <p
+              id={`${fid}-f2-hint`}
+              className="mt-1 text-xs text-gray-500 dark:text-gray-400"
+            >
+              {tn("dueDateHint")}
+            </p>
             <div className="mt-2 flex gap-2">
               {[7, 14, 30].map((days) => (
                 <button
@@ -552,7 +549,7 @@ export function CreateInvoiceSlideOver({
         invoiceId={pendingInvoice?.id ?? ""}
         clientEmail={clientEmail || undefined}
         isLoading={isSubmitting}
-        invoicePaymentDays={paymentDays}
+        invoicePaymentDays={pendingInvoice?.paymentDays}
       />
 
       <DineroExportModal
@@ -562,7 +559,7 @@ export function CreateInvoiceSlideOver({
         invoiceId={pendingInvoice?.id ?? ""}
         clientEmail={clientEmail || undefined}
         isLoading={isSubmitting}
-        invoicePaymentDays={paymentDays}
+        invoicePaymentDays={pendingInvoice?.paymentDays}
       />
     </>
   );

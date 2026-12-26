@@ -11,6 +11,7 @@ import {
   sql,
 } from "drizzle-orm";
 import { union } from "drizzle-orm/pg-core";
+import { mailStart } from "@/lib/billing/mail-start";
 import { db } from "@/lib/db";
 import {
   invoices,
@@ -186,12 +187,9 @@ export async function usersWithDeadlines(range: {
 }
 
 /** Drip-mails, som også brugere uden nylig aktivitet kan få. */
-const DRIPS_FOR_ANYONE = [
-  "drip_win_back_60",
-  "drip_win_back_30",
-  "drip_need_help",
-  "drip_getting_started",
-];
+const DRIPS_FOR_ANYONE = ["drip_need_help", "drip_getting_started"];
+/** Kun når de har en startdato; ellers kan ingen få dem. */
+const WIN_BACK_DRIPS = ["drip_win_back_60", "drip_win_back_30"];
 
 /**
  * drip-emails, den daglige kørsel: nye konti, konti der mangler en af de
@@ -200,6 +198,9 @@ const DRIPS_FOR_ANYONE = [
  */
 export async function usersDueForDrip(now: Date): Promise<Candidates> {
   const ago = (days: number) => new Date(now.getTime() - days * DAY_MS);
+  const forAnyone = mailStart("WIN_BACK_EMAILS_FROM", now.getTime())
+    ? [...DRIPS_FOR_ANYONE, ...WIN_BACK_DRIPS]
+    : DRIPS_FOR_ANYONE;
   return toSet(
     await union(
       db
@@ -214,8 +215,8 @@ export async function usersDueForDrip(now: Date): Promise<Candidates> {
             sql`${users.signupReminders} is not null`,
             sql`(select count(distinct ${sentEmails.emailType}) from ${sentEmails}
               where ${sentEmails.userId} = ${users.id}
-                and ${inArray(sentEmails.emailType, DRIPS_FOR_ANYONE)}
-            ) < ${DRIPS_FOR_ANYONE.length}`,
+                and ${inArray(sentEmails.emailType, forAnyone)}
+            ) < ${forAnyone.length}`,
           ),
         ),
       db

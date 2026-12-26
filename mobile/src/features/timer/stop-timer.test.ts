@@ -260,13 +260,14 @@ describe('stop der døde med en fejl efter claimet', () => {
     expect(showMessage).toHaveBeenCalledWith(expect.objectContaining({ type: 'danger' }));
   });
 
-  it('rydder journalen ved en udløbet session — den afviste før den gemte noget', async () => {
-    // En 401 opstår i middleware, FØR `time.create` kører, så intet kan være
-    // gemt. Timeren kører videre, så brugeren logger ind igen og trykker Stop:
-    // han taber ingen tid og får et frit stop-øjeblik.
-    setStopResult({ kind: 'save_failed', error: afvisning('Du er logget ud.', 'UNAUTHORIZED') });
+  it('beholder journalen, når 401 kommer efter claimet', async () => {
+    // Serverens række står i 'stopping', og posten kan være oprettet. Uden
+    // journalen kan næste login hverken gøre stoppet færdigt eller genkende posten.
+    setStopResult({ kind: 'save_failed', error: afvisning('Du er logget ud.', 'UNAUTHORIZED'), claimKept: true });
     expect(await stopTimerNow()).toBe(false);
-    expect(setPendingStop).toHaveBeenLastCalledWith(null);
+    // Forbindelsen fejlede ikke, så beskeden må ikke give den skylden.
+    expect(showMessage).toHaveBeenCalledWith(expect.objectContaining({ message: 'Du er logget ud.' }));
+    expect(setPendingStop).not.toHaveBeenLastCalledWith(null);
     expect(mockActions.reset).not.toHaveBeenCalled();
   });
 
@@ -282,13 +283,6 @@ describe('stop der døde med en fejl efter claimet', () => {
     const earlier = { stoppedAt: '2026-09-29T10:00:00.000Z', state: { startTime: '2026-09-29T08:00:00.000Z' } };
     mockJournal.current = earlier;
     (stopTimerOnServer as jest.Mock).mockRejectedValueOnce(afvisning('Du er logget ud.', 'UNAUTHORIZED'));
-    expect(await stopTimerNow()).toBe(false);
-    expect(setPendingStop).not.toHaveBeenCalledWith(null);
-  });
-
-  it('beholder den også, når kæden selv melder 401', async () => {
-    mockJournal.current = { stoppedAt: '2026-09-29T10:00:00.000Z', state: { startTime: '2026-09-29T08:00:00.000Z' } };
-    setStopResult({ kind: 'save_failed', error: afvisning('Du er logget ud.', 'UNAUTHORIZED') });
     expect(await stopTimerNow()).toBe(false);
     expect(setPendingStop).not.toHaveBeenCalledWith(null);
   });

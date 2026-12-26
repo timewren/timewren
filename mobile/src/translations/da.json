@@ -25,7 +25,8 @@
     "or": "eller",
     "password": "Adgangskode",
     "send_link": "Send login-link",
-    "session_ended": "Du er blevet logget ud. Log ind igen for at fortsætte. Tid, der ikke er sendt endnu, bliver på telefonen og sendes, når du logger ind med samme konto.",
+    "session_ended": "Du er blevet logget ud. Log ind igen for at fortsætte. Var du ved at udfylde en formular, kan du som regel fortsætte, når du åbner den igen.",
+    "session_ended_unsent": "Du er blevet logget ud. Log ind igen for at fortsætte. Tid, der venter på telefonen, sendes, når du logger ind med samme konto. Var du ved at udfylde en formular, kan du som regel fortsætte, når du åbner den igen.",
     "sign_in": "Log ind",
     "signup": {
       "have_account": "Har du allerede en konto? Log ind",
@@ -262,6 +263,7 @@
     "close": "Luk",
     "close_hint": "Lukker dialogen",
     "delete": "Slet",
+    "draft_restored": "Vi har hentet det, du var i gang med at skrive.",
     "error": "Fejl",
     "error_generic": "Noget gik galt",
     "error_load": "Kunne ikke hente data.",
@@ -276,6 +278,7 @@
     "next_year": "Næste år",
     "no": "Nej",
     "no_data": "Ingen data",
+    "no_server": "Ingen forbindelse til serveren. Tjek netværket, og prøv igen. På nogle wifi-net skal du først logge ind i browseren.",
     "not_found_body": "Siden du leder efter findes ikke.",
     "not_found_title": "Siden findes ikke",
     "previous": "Forrige",
@@ -1200,8 +1203,7 @@
     "top_clients_empty": "Registrer tid på en kunde for at se fordelingen",
     "unbilled": "Ufaktureret",
     "unbilled_hint": "{{hours}} · {{count}} registreringer",
-    "vacation_balance": "Feriesaldo",
-    "vacation_days": "{{count}} dage"
+    "vacation_balance": "Feriesaldo"
   },
   "plan": {
     "account_note": "Abonnementet hører til din konto, så du har det på alle dine enheder.",

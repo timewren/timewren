@@ -1,8 +1,8 @@
 import type { BottomSheetModal } from '@gorhom/bottom-sheet';
 import type { OvertimePostType } from './overtime-logic';
 import * as React from 'react';
-import { View } from 'react-native';
 import { useUniwind } from 'uniwind';
+import { BottomSheetScrollView } from '~/components/ui/bottom-sheet';
 import { Button } from '~/components/ui/button';
 import colors from '~/components/ui/colors';
 import { Input } from '~/components/ui/input';
@@ -67,7 +67,7 @@ export function AddEntrySheet({ sheetRef, members }: Props) {
       keyboardBlurBehavior="restore"
       backgroundStyle={{ backgroundColor: isDark ? colors.neutral[900] : colors.white }}
     >
-      <View className="px-4">
+      <BottomSheetScrollView contentContainerClassName="px-4 pb-8" keyboardShouldPersistTaps="handled">
         <Select
           label={translate('enterprise.overtime.employee')}
           placeholder={translate('enterprise.overtime.employee_placeholder')}
@@ -109,7 +109,7 @@ export function AddEntrySheet({ sheetRef, members }: Props) {
           onPress={() => hours !== null && mutation.mutate({ userId, type, hours, note: note.trim() })}
           testID="overtime-submit"
         />
-      </View>
+      </BottomSheetScrollView>
     </Modal>
   );
 }

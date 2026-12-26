@@ -18,13 +18,16 @@ jest.mock('~/lib/storage', () => ({
 const mockClearQueue = jest.fn();
 const mockAdoptOwner = jest.fn();
 const mockSetActiveOrgId = jest.fn();
-jest.mock('~/features/offline/queue-store', () => ({ offlineQueue: () => ({ clearAll: mockClearQueue, adoptOwner: mockAdoptOwner, setActiveOrgId: mockSetActiveOrgId, ownerUserId: mockOwner.id }) }));
+jest.mock('~/features/offline/queue-store', () => ({ offlineQueue: () => ({ clearAll: mockClearQueue, adoptOwner: mockAdoptOwner, setActiveOrgId: mockSetActiveOrgId, ownerUserId: mockOwner.id, items: mockQueueItems }) }));
+const mockQueueItems: unknown[] = [];
 const mockOwner = { id: undefined as string | undefined };
 const mockQueueTimerStop = jest.fn();
 jest.mock('~/features/offline/timer-offline', () => ({ queueTimerStop: (...a: unknown[]) => mockQueueTimerStop(...a) }));
 const mockSetPendingStop = jest.fn();
 const mockHandOver = jest.fn();
+const mockJournal = { current: null as unknown };
 jest.mock('~/features/timer/timer-recovery', () => ({
+  getPendingStop: () => mockJournal.current,
   setPendingStop: (...a: unknown[]) => mockSetPendingStop(...a),
   handOverPendingStop: (...a: unknown[]) => mockHandOver(...a),
 }));
@@ -49,6 +52,8 @@ jest.mock('~/lib/api/provider', () => ({ queryClient: { clear: () => mockClearQu
 import type { RecentTask } from '~/features/home/quick-start';
 // eslint-disable-next-line import/first
 import type { AuthSession } from '~/lib/auth/client';
+// eslint-disable-next-line import/first
+import { readDraft, removeDraftsOf, saveDraft } from '~/features/drafts/draft-store';
 // eslint-disable-next-line import/first
 import { readQuickStart, rememberQuickStart } from '~/features/home/quick-start';
 // eslint-disable-next-line import/first
@@ -90,6 +95,8 @@ beforeEach(() => {
   mockShowMessage.mockClear();
   mockQueueTimerStop.mockReset();
   mockOwner.id = undefined;
+  mockQueueItems.length = 0;
+  mockJournal.current = null;
   mockTimer.state = { startTime: null, pendingSync: false };
   useAuthStore.setState({ status: 'idle', session: null });
 });
@@ -201,6 +208,21 @@ describe('signOut', () => {
     expect(useAuthStore.getState().session).toBeNull();
     expect(useAuthStore.getState().status).toBe('signOut');
   });
+
+  it('sletter kladderne, når kun køen ved, hvem der var logget ind', async () => {
+    const draft = { values: { name: 'Test' }, changed: ['name' as const], context: '' };
+    const mine = { user: 'bruger-1', server: 's', org: null };
+    const other = { user: 'bruger-2', server: 's', org: null };
+    saveDraft(mine, 'kunde', draft);
+    saveDraft(other, 'kunde', draft);
+    mockOwner.id = 'bruger-1';
+
+    await signOut();
+
+    expect(readDraft(mine, 'kunde')).toBeNull();
+    expect(readDraft(other, 'kunde')).not.toBeNull();
+    removeDraftsOf('bruger-2');
+  });
 });
 
 describe('session, der forsvinder under os', () => {
@@ -291,6 +313,52 @@ describe('en session, serveren har tilbagekaldt', () => {
   });
 });
 
+describe('netskift, når cookien allerede er slettet', () => {
+  it('forklarer, hvorfor login-skærmen kommer', async () => {
+    setSession(sessionFor('bruger-1'));
+    await hydrateAuth();
+    expect(useAuthStore.getState().status).toBe('signOut');
+    expect(mockShowMessage).toHaveBeenCalledTimes(1);
+    expect(mockShowMessage).toHaveBeenCalledWith(expect.objectContaining({ message: 'auth.session_ended' }));
+  });
+
+  it('venter på en åben tidsformular', async () => {
+    setSession(sessionFor('bruger-1'));
+    const release = holdLostSession();
+    await hydrateAuth();
+    expect(useAuthStore.getState()).toMatchObject({ status: 'signIn', checking: false });
+    release();
+    await new Promise(resolve => setTimeout(resolve, 5));
+    expect(useAuthStore.getState().status).toBe('signOut');
+  });
+
+  it('siger intet til en, der aldrig har været logget ind', async () => {
+    await hydrateAuth();
+    expect(useAuthStore.getState().status).toBe('signOut');
+    expect(mockShowMessage).not.toHaveBeenCalled();
+  });
+});
+
+describe('beskeden om en lukket session', () => {
+  it.each([
+    ['en post i køen', () => mockQueueItems.push({ id: 'k1' })],
+    ['et afbrudt stop', () => (mockJournal.current = { stoppedAt: '2026-12-25T09:00:00.000Z' })],
+    ['en timer, serveren aldrig har set', () => (mockTimer.state = { startTime: '2026-12-25T08:00:00.000Z', pendingSync: true })],
+  ])('lover kun, at tid bliver sendt, når telefonen har %s', async (_what, arrange) => {
+    setSession(sessionFor('bruger-1'));
+    arrange();
+    await hydrateAuth();
+    expect(mockShowMessage).toHaveBeenCalledWith(expect.objectContaining({ message: 'auth.session_ended_unsent' }));
+  });
+
+  it('lover ikke at sende en post, serveren har afvist endeligt', async () => {
+    setSession(sessionFor('bruger-1'));
+    mockQueueItems.push({ id: 'k1', failed: true, lastError: 'Projektet er lukket' });
+    await hydrateAuth();
+    expect(mockShowMessage).toHaveBeenCalledWith(expect.objectContaining({ message: 'auth.session_ended' }));
+  });
+});
+
 type Reply = Awaited<ReturnType<typeof authClient.getSession>>;
 const getSession = jest.mocked(authClient.getSession);
 const gone = { data: null, error: null } as Reply;
@@ -325,11 +393,19 @@ describe('401 fra et kald, mens appen er åben', () => {
     expect(mockClearQueue).not.toHaveBeenCalled();
   });
 
-  it.each([401, 403])('logger også ud, når sessionstjekket selv svarer %s', async (status) => {
-    getSession.mockResolvedValue({ data: null, error: { status } } as unknown as Reply);
+  it('logger også ud, når sessionstjekket selv svarer 401', async () => {
+    getSession.mockResolvedValue({ data: null, error: { status: 401 } } as unknown as Reply);
     reportUnauthorized();
     await settle();
     expect(useAuthStore.getState().status).toBe('signOut');
+  });
+
+  it('bliver logget ind, når sessionstjekket svarer 403: det siger intet om sessionen', async () => {
+    getSession.mockResolvedValue({ data: null, error: { status: 403 } } as unknown as Reply);
+    reportUnauthorized();
+    await settle();
+    expect(useAuthStore.getState().status).toBe('signIn');
+    expect(mockShowMessage).not.toHaveBeenCalled();
   });
 
   it('bliver logget ind, når sessionen lever, og spørger ikke igen lige efter', async () => {
@@ -488,8 +564,10 @@ describe('en timer, serveren aldrig har set', () => {
   });
 
   it('gemmes i ejerens kø, før en anden konto overtager telefonen', () => {
+    const clock = jest.spyOn(Date, 'now').mockReturnValue(new Date('2026-12-25T10:00:00.000Z').getTime());
     mockTimer.state = local;
     setSession(null);
+    clock.mockRestore();
     mockAdoptOwner.mockClear();
     mockQueueTimerStop.mockImplementation(() => {
       expect(mockAdoptOwner).not.toHaveBeenCalled();
@@ -497,9 +575,38 @@ describe('en timer, serveren aldrig har set', () => {
     });
     setSession(sessionFor('bruger-2'));
     expect(mockQueueTimerStop).toHaveBeenCalledTimes(1);
-    expect(mockQueueTimerStop).toHaveBeenCalledWith(local, 'timer.default_description');
+    expect(mockQueueTimerStop).toHaveBeenCalledWith(local, 'timer.default_description', { now: new Date('2026-12-25T10:00:00.000Z') });
     expect(mockResetTimer).toHaveBeenCalled();
     expect(mockHandOver).toHaveBeenCalledWith('bruger-1', 'bruger-2');
     expect(mockAdoptOwner).toHaveBeenCalledWith('bruger-2');
+  });
+
+  describe('sluttidspunktet, når en anden konto logger ind senere', () => {
+    const lostAt = new Date('2026-12-25T10:00:00.000Z').getTime();
+    const later = new Date('2026-12-27T07:00:00.000Z').getTime();
+    let clock: jest.SpyInstance;
+    beforeEach(() => {
+      clock = jest.spyOn(Date, 'now').mockReturnValue(lostAt);
+      mockTimer.state = local;
+    });
+    afterEach(() => clock.mockRestore());
+
+    it('er det øjeblik, sessionen forsvandt, også efter en genstart af appen', () => {
+      setSession(null);
+      clock.mockReturnValue(later);
+      // Kold start uden cookie går samme vej igen og må ikke flytte tidspunktet.
+      useAuthStore.setState({ status: 'idle', session: null });
+      setSession(null);
+      setSession(sessionFor('bruger-2'));
+      expect(mockQueueTimerStop).toHaveBeenCalledWith(local, 'timer.default_description', { now: new Date(lostAt) });
+    });
+
+    it('glemmes, når ejeren selv logger ind igen', () => {
+      setSession(null);
+      setSession(sessionFor('bruger-1'));
+      clock.mockReturnValue(later);
+      setSession(sessionFor('bruger-2'));
+      expect(mockQueueTimerStop).toHaveBeenCalledWith(local, 'timer.default_description', { now: undefined });
+    });
   });
 });

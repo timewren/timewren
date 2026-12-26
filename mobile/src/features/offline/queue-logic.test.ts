@@ -8,6 +8,7 @@ import {
   dedupKey,
   enqueueItem,
   failedCount,
+  hasItemsSentAfterLogin,
   inActiveOrg,
   isAuthFailure,
   MAX_ATTEMPTS,
@@ -483,6 +484,28 @@ describe('resumeAfterLogin', () => {
   it('rører ikke elementer, der fejlede på indholdet', () => {
     const rejected = afterFailure(item({ id: 'c', type: 'time.create', payload: createPayload }), trpcError('BAD_REQUEST'), 0);
     expect(resumeAfterLogin([rejected])[0]).toBe(rejected);
+  });
+});
+
+describe('hasItemsSentAfterLogin', () => {
+  const version = 'mobile/1.0.0+4';
+  const create = (partial: Partial<QueueItem> = {}) => item({ type: 'time.create', payload: createPayload, ...partial } as Parameters<typeof item>[0]);
+
+  it.each([
+    ['en ventende post', create()],
+    ['en post, der fik 401', afterFailure(create(), trpcError('UNAUTHORIZED'), 0)],
+    ['en post, en ældre version opgav efter 401', create({ failed: true, lastError: 'UNAUTHORIZED' })],
+    ['en post, der ventede på den opdatering, som nu kører', create({ updateBlockedOn: 'mobile/1.0.0+3' })],
+  ])('tæller %s', (_what, queued) => {
+    expect(hasItemsSentAfterLogin([queued], version)).toBe(true);
+  });
+
+  it.each([
+    ['en post, serveren har afvist endeligt', afterFailure(create(), trpcError('BAD_REQUEST'), 0)],
+    ['en post, der venter på en opdatering af appen', create({ updateBlockedOn: version })],
+  ])('tæller ikke %s', (_what, stuck) => {
+    expect(hasItemsSentAfterLogin([stuck], version)).toBe(false);
+    expect(hasItemsSentAfterLogin([stuck, create()], version)).toBe(true);
   });
 });
 

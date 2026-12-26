@@ -5,9 +5,10 @@ import { ClipboardCheck, Hourglass, Palmtree, Scale } from 'lucide-react-native'
 import * as React from 'react';
 import { View } from 'react-native';
 import { SectionHeader, StatTile } from '~/components/ui';
+import { formatDays, vacationYearText } from '~/features/enterprise/absence/absence-logic';
 import { href } from '~/features/more/links';
 import { trpc } from '~/lib/api';
-import { formatHours, formatRawNumber, toISODate } from '~/lib/format';
+import { formatHours, toISODate } from '~/lib/format';
 import { translate } from '~/lib/i18n';
 import { periodRange } from '../period';
 import { timesheetStatus } from '../timesheet-status';
@@ -61,8 +62,8 @@ export function EnterpriseSection() {
             />
             <StatTile
               label={translate('overview.vacation_balance')}
-              value={translate('overview.vacation_days', { count: formatRawNumber(Math.round((current?.remaining ?? 0) * 10) / 10) })}
-              hint={current?.periodLabel}
+              value={formatDays(Math.round((current?.remaining ?? 0) * 10) / 10)}
+              hint={current ? vacationYearText(current) : undefined}
               icon={Palmtree}
               tone="violet"
               onPress={() => router.push(href('/absence'))}

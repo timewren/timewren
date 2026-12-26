@@ -3,6 +3,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import * as React from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, View } from 'react-native';
 import { Button, Input, Screen, Select, Switch, Text } from '~/components/ui';
+import { useFormDraft } from '~/features/drafts/use-form-draft';
 import { errorMessage, trpc } from '~/lib/api';
 import { formatHours, formatMoney } from '~/lib/format';
 import { translate } from '~/lib/i18n';
@@ -14,7 +15,7 @@ export function PrepaidFormScreen() {
   const { clientId } = useLocalSearchParams<{ clientId?: string }>();
   const router = useRouter();
   const utils = trpc.useUtils();
-  const [values, setValues] = React.useState<PrepaidFormValues>(() => emptyPrepaid(clientId ?? null));
+  const { values, setValues, clear } = useFormDraft<PrepaidFormValues>('prepaid/new', () => emptyPrepaid(clientId ?? null), { context: clientId });
   const [errors, setErrors] = React.useState<PrepaidFormErrors>({});
   const set = <K extends keyof PrepaidFormValues>(key: K) => (value: PrepaidFormValues[K]) =>
     setValues(prev => ({ ...prev, [key]: value }));
@@ -29,6 +30,7 @@ export function PrepaidFormScreen() {
 
   const create = trpc.prepaid.create.useMutation({
     onSuccess: () => {
+      clear();
       void utils.prepaid.invalidate();
       void utils.clients.invalidate();
       showMessage({ message: translate('prepaid.created'), type: 'success' });

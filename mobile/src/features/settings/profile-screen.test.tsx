@@ -5,7 +5,7 @@ import { ProfileScreen } from './profile-screen';
 const mockUpdate = jest.fn();
 const mockProfile = { name: 'Test Bruger', email: 'test@example.com', defaultHourlyRate: '850.00', weeklyHourGoal: '37.0', timezone: null };
 
-jest.mock('expo-router', () => ({ useRouter: () => ({ back: jest.fn(), push: jest.fn() }) }));
+jest.mock('expo-router', () => ({ useNavigation: () => ({ addListener: () => () => {} }), useRouter: () => ({ back: jest.fn(), push: jest.fn() }) }));
 jest.mock('~/features/capabilities/use-capabilities', () => ({ useCapabilities: () => ({ isEnterprise: false }) }));
 jest.mock('~/lib/api', () => ({
   errorMessage: () => 'fejl',

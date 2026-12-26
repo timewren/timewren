@@ -3,6 +3,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import * as React from 'react';
 import { Pressable, View } from 'react-native';
 import { Button, Input, Screen, Select, Text } from '~/components/ui';
+import { useFormDraft } from '~/features/drafts/use-form-draft';
 import { errorMessage, trpc } from '~/lib/api';
 import { formatDateRelative, formatDecimalInput, isUnreadableNumber, toISODate } from '~/lib/format';
 import { translate } from '~/lib/i18n';
@@ -12,21 +13,35 @@ import { dateForChip, parseHoursToMinutes, parseISODateInput, TASK_PRIORITIES } 
 const NO_PROJECT = '';
 const CHIPS: DateChip[] = ['today', 'tomorrow', 'next_week'];
 
+type TaskFormValues = {
+  title: string;
+  description: string;
+  projectId: string;
+  priority: TaskPriority;
+  deadline: Date | null;
+  estimate: string;
+};
+
 /** Opret opgave (modal). Forudfyld projekt via `?projectId=`. */
 export function TaskFormScreen() {
   const router = useRouter();
   const params = useLocalSearchParams<{ projectId?: string }>();
-  const [title, setTitle] = React.useState('');
-  const [description, setDescription] = React.useState('');
-  const [projectId, setProjectId] = React.useState<string>(params.projectId ?? NO_PROJECT);
-  const [priority, setPriority] = React.useState<TaskPriority>('medium');
-  const [deadline, setDeadline] = React.useState<Date | null>(null);
-  const [estimate, setEstimate] = React.useState('');
+  const { values, setValues, clear, restored } = useFormDraft<TaskFormValues>('tasks/new', () => ({
+    title: '',
+    description: '',
+    projectId: params.projectId ?? NO_PROJECT,
+    priority: 'medium',
+    deadline: null,
+    estimate: '',
+  }), { context: params.projectId });
+  const { title, description, projectId, priority, deadline, estimate } = values;
+  const patch = (next: Partial<TaskFormValues>) => setValues(prev => ({ ...prev, ...next }));
 
   const utils = trpc.useUtils();
   const projects = trpc.projects.list.useQuery(undefined);
   const create = trpc.tasks.create.useMutation({
     onSuccess: (task) => {
+      clear();
       void utils.tasks.invalidate();
       showMessage({ message: translate('tasks.created_ok'), type: 'success' });
       router.replace(`/tasks/${task.id}`);
@@ -57,12 +72,12 @@ export function TaskFormScreen() {
 
   return (
     <Screen title={translate('tasks.new')} back>
-      <Input label={translate('tasks.form.title')} placeholder={translate('tasks.form.title_placeholder')} value={title} onChangeText={setTitle} autoFocus testID="task-form-title" />
-      <Select label={translate('tasks.form.project')} options={projectOptions} value={projectId} error={projects.isError ? translate('common.error_load') : undefined} onSelect={v => setProjectId(String(v))} placeholder={translate('tasks.no_project')} testID="task-form-project" />
-      <Select label={translate('tasks.form.priority')} options={priorityOptions} value={priority} onSelect={v => setPriority(v as TaskPriority)} testID="task-form-priority" />
-      <DeadlineField value={deadline} onChange={setDeadline} />
-      <Input label={translate('tasks.form.estimate')} value={estimate} onChangeText={setEstimate} keyboardType="decimal-pad" placeholder={formatDecimalInput(1.5)} error={estimateError} testID="task-form-estimate" />
-      <Input label={translate('tasks.form.description')} value={description} onChangeText={setDescription} multiline testID="task-form-description" />
+      <Input label={translate('tasks.form.title')} placeholder={translate('tasks.form.title_placeholder')} value={title} onChangeText={v => patch({ title: v })} autoFocus testID="task-form-title" />
+      <Select label={translate('tasks.form.project')} options={projectOptions} value={projectId} error={projects.isError ? translate('common.error_load') : undefined} onSelect={v => patch({ projectId: String(v) })} placeholder={translate('tasks.no_project')} testID="task-form-project" />
+      <Select label={translate('tasks.form.priority')} options={priorityOptions} value={priority} onSelect={v => patch({ priority: v as TaskPriority })} testID="task-form-priority" />
+      <DeadlineField key={String(restored)} value={deadline} onChange={d => patch({ deadline: d })} initialText={deadline ? toISODate(deadline) : ''} />
+      <Input label={translate('tasks.form.estimate')} value={estimate} onChangeText={v => patch({ estimate: v })} keyboardType="decimal-pad" placeholder={formatDecimalInput(1.5)} error={estimateError} testID="task-form-estimate" />
+      <Input label={translate('tasks.form.description')} value={description} onChangeText={v => patch({ description: v })} multiline testID="task-form-description" />
       <Button label={translate('tasks.form.save')} onPress={submit} loading={create.isPending} disabled={!title.trim() || !!estimateError} testID="task-form-save" />
     </Screen>
   );

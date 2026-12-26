@@ -1,4 +1,5 @@
 import type { ServerTimerState, StopOpts, TimerPersisted } from './timer-logic';
+import { isNetworkFailure } from '~/lib/api/error-reporting';
 import { captureError } from '~/lib/monitoring';
 import { storage } from '~/lib/storage';
 import { withStopLock } from './stop-lock';
@@ -226,7 +227,8 @@ async function runRecovery(deps: RecoveryDeps): Promise<RecoveryResult> {
     return { kind: 'resumed', saved: result.kind !== 'save_failed' && result.kind !== 'claim_failed' };
   }
   catch (error) {
-    captureError(error);
+    if (!isNetworkFailure(error))
+      captureError(error);
     return { kind: 'resumed', saved: false };
   }
 }
@@ -281,7 +283,8 @@ async function rescueParked({ pending, write, resetLocal, fallback, version, res
     return { kind: 'rescued', saved: true };
   }
   catch (error) {
-    captureError(error);
+    if (!isNetworkFailure(error))
+      captureError(error);
     return { kind: 'rescued', saved: false };
   }
 }

@@ -52,12 +52,13 @@ jest.mock('~/lib/api', () => ({
   errorMessage: (error: unknown) => (error as Error)?.message ?? 'fejl',
   trpc: {
     time: {
-      getById: { useQuery: () => ({ data: mockEntry(), isLoading: false, isError: false, error: null, refetch: jest.fn() }) },
+      getById: { useQuery: () => ({ data: mockEntry(), isLoading: false, isError: false, error: null, refetch: jest.fn(), ...mockQuery }) },
       update: { useMutation: () => ({ mutateAsync: jest.fn(), isPending: false }) },
     },
   },
 }));
 
+const mockQuery: Record<string, unknown> = {};
 const mockHold = jest.fn();
 jest.mock('~/features/auth/use-lost-session', () => ({ useHoldLostSession: () => mockHold() }));
 
@@ -102,6 +103,8 @@ async function gem(tryk: 'add' | 'remove' | 'none') {
 
 beforeEach(() => {
   mockEnqueue.length = 0;
+  for (const key of Object.keys(mockQuery))
+    delete mockQuery[key];
   mockSetTags.mockClear();
 });
 
@@ -131,4 +134,27 @@ it('lader login-skærmen vente, mens formularen er åben', () => {
   mockHold.mockClear();
   render(<EditEntryScreen />);
   expect(mockHold).toHaveBeenCalled();
+});
+
+describe('et mislykket kald efter en genhentning', () => {
+  const failed = { isError: true, error: new Error('Du er logget ud.') };
+
+  it('beholder formularen med rettelsen, når posten allerede er hentet', async () => {
+    const { rerender } = render(<EditEntryScreen />);
+    fireEvent.press(screen.getByTestId('stub-add-tag'));
+    Object.assign(mockQuery, failed);
+    rerender(<EditEntryScreen />);
+    expect(screen.queryByText('Du er logget ud.')).toBeNull();
+    fireEvent.press(screen.getByTestId('stub-submit'));
+    await waitFor(() => expect(mockEnqueue).toHaveLength(1));
+    expect((mockEnqueue[0] as Queued).meta?.tagIds).toEqual(['t2']);
+  });
+
+  it('viser fejlen uden data, og login venter stadig', () => {
+    mockHold.mockClear();
+    Object.assign(mockQuery, failed, { data: undefined });
+    render(<EditEntryScreen />);
+    expect(screen.getByText('Du er logget ud.')).toBeTruthy();
+    expect(mockHold).toHaveBeenCalled();
+  });
 });

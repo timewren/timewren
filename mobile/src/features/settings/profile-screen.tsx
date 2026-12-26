@@ -4,6 +4,7 @@ import * as React from 'react';
 import { View } from 'react-native';
 import { Button, Card, ErrorState, Input, ListSkeleton, Screen, Text } from '~/components/ui';
 import { useCapabilities } from '~/features/capabilities/use-capabilities';
+import { useFormDraft } from '~/features/drafts/use-form-draft';
 import { errorMessage, trpc } from '~/lib/api';
 import { isUnreadableNumber } from '~/lib/format';
 import { translate } from '~/lib/i18n';
@@ -32,9 +33,13 @@ function ProfileForm({ profile }: { profile: Profile }) {
   const caps = useCapabilities();
   // Timepris er irrelevant for enterprise-ansatte (de fakturerer ikke selv).
   const showRate = !caps.isEnterprise;
-  const [name, setName] = React.useState(profile.name ?? '');
-  const [rate, setRate] = React.useState(() => displayDecimal(profile.defaultHourlyRate));
-  const [goal, setGoal] = React.useState(() => displayDecimal(profile.weeklyHourGoal));
+  const { values, setValues, clear } = useFormDraft('settings/profile', () => ({
+    name: profile.name ?? '',
+    rate: displayDecimal(profile.defaultHourlyRate),
+    goal: displayDecimal(profile.weeklyHourGoal),
+  }), { edit: true });
+  const { name, rate, goal } = values;
+  const set = (key: keyof typeof values) => (value: string) => setValues(prev => ({ ...prev, [key]: value }));
   const nameError = name.trim().length < 2 ? translate('settings.profile.name_error') : undefined;
   const rateError = isUnreadableNumber(rate) ? translate('projects.error_number') : undefined;
   const goalError = isUnreadableNumber(goal) ? translate('projects.error_number') : undefined;
@@ -42,6 +47,7 @@ function ProfileForm({ profile }: { profile: Profile }) {
 
   const update = trpc.user.updateProfile.useMutation({
     onSuccess: async () => {
+      clear();
       await Promise.all([utils.user.invalidate(), utils.time.invalidate(), utils.mobile.invalidate()]);
       showMessage({ message: translate('settings.profile.saved'), type: 'success' });
     },
@@ -64,7 +70,7 @@ function ProfileForm({ profile }: { profile: Profile }) {
         <Input
           label={translate('settings.profile.name')}
           value={name}
-          onChangeText={setName}
+          onChangeText={set('name')}
           error={nameError}
           autoCapitalize="words"
           testID="profile-name"
@@ -78,7 +84,7 @@ function ProfileForm({ profile }: { profile: Profile }) {
               <Input
                 label={translate('settings.profile.hourly_rate')}
                 value={rate}
-                onChangeText={setRate}
+                onChangeText={set('rate')}
                 keyboardType="decimal-pad"
                 error={rateError}
                 testID="profile-rate"
@@ -88,7 +94,7 @@ function ProfileForm({ profile }: { profile: Profile }) {
         <Input
           label={translate('settings.profile.weekly_goal')}
           value={goal}
-          onChangeText={setGoal}
+          onChangeText={set('goal')}
           keyboardType="decimal-pad"
           error={goalError}
           testID="profile-goal"

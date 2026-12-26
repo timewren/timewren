@@ -16,6 +16,7 @@ import {
   Text,
 } from '~/components/ui';
 import { useCapabilities } from '~/features/capabilities/use-capabilities';
+import { useFormDraft } from '~/features/drafts/use-form-draft';
 import { errorMessage, trpc } from '~/lib/api';
 import { formatDecimalInput, formatHours } from '~/lib/format';
 import { translate } from '~/lib/i18n';
@@ -113,7 +114,7 @@ const createFlight = createInFlight<void>();
 function RecurringForm({ id, initial, title, extraClients }: FormProps) {
   const router = useRouter();
   const utils = trpc.useUtils();
-  const [values, setValues] = React.useState<RecurringFormValues>(initial);
+  const { values, setValues, clear } = useFormDraft<RecurringFormValues>(id ? `recurring/${id}` : 'recurring/new', () => initial, { edit: !!id });
   const [errors, setErrors] = React.useState<RecurringFormErrors>({});
   /** Sættes når `create` svarer — skærmen bliver stående og tilbyder «Registrér nu». */
   const [created, setCreated] = React.useState<Created | null>(null);
@@ -123,6 +124,7 @@ function RecurringForm({ id, initial, title, extraClients }: FormProps) {
   const create = trpc.recurring.create.useMutation();
   const update = trpc.recurring.update.useMutation({
     onSuccess: () => {
+      clear();
       void utils.recurring.invalidate();
       showMessage({ message: translate('recurring.updated_toast'), type: 'success' });
       router.back();
@@ -134,6 +136,7 @@ function RecurringForm({ id, initial, title, extraClients }: FormProps) {
     await createFlight('create', async () => {
       try {
         const template = await create.mutateAsync(toCreateInput(values));
+        clear();
         void utils.recurring.invalidate();
         setCreated(template);
         showMessage({ message: translate('recurring.created_toast'), type: 'success' });
@@ -142,7 +145,7 @@ function RecurringForm({ id, initial, title, extraClients }: FormProps) {
         showMessage({ message: errorMessage(error), type: 'danger' });
       }
     });
-  }, [create, utils.recurring, values]);
+  }, [clear, create, utils.recurring, values]);
 
   const submit = () => {
     const next = validateRecurring(values);

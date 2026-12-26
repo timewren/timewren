@@ -25,7 +25,8 @@
     "or": "oder",
     "password": "Passwort",
     "send_link": "Anmeldelink senden",
-    "session_ended": "Du wurdest abgemeldet. Melde dich wieder an, um fortzufahren. Noch nicht gesendete Zeit bleibt auf dem Handy und wird gesendet, wenn du dich mit demselben Konto anmeldest.",
+    "session_ended": "Du wurdest abgemeldet. Melde dich wieder an, um fortzufahren. Wenn du gerade ein Formular ausgefüllt hast, kannst du meist weitermachen, sobald du es wieder öffnest.",
+    "session_ended_unsent": "Du wurdest abgemeldet. Melde dich wieder an, um fortzufahren. Zeit, die auf dem Handy wartet, wird gesendet, wenn du dich mit demselben Konto anmeldest. Wenn du gerade ein Formular ausgefüllt hast, kannst du meist weitermachen, sobald du es wieder öffnest.",
     "sign_in": "Anmelden",
     "signup": {
       "have_account": "Du hast schon ein Konto? Anmelden",
@@ -262,6 +263,7 @@
     "close": "Schließen",
     "close_hint": "Schließt den Dialog",
     "delete": "Löschen",
+    "draft_restored": "Deine angefangene Eingabe wurde wiederhergestellt.",
     "error": "Fehler",
     "error_generic": "Etwas ist schiefgelaufen",
     "error_load": "Daten konnten nicht geladen werden.",
@@ -276,6 +278,7 @@
     "next_year": "Nächstes Jahr",
     "no": "Nein",
     "no_data": "Keine Daten",
+    "no_server": "Keine Verbindung zum Server. Prüfe dein Netzwerk und versuche es erneut. In manchen WLANs musst du dich zuerst im Browser anmelden.",
     "not_found_body": "Die gesuchte Seite gibt es nicht.",
     "not_found_title": "Seite nicht gefunden",
     "previous": "Zurück",
@@ -1200,8 +1203,7 @@
     "top_clients_empty": "Erfasse Zeit für einen Kunden, um die Verteilung zu sehen",
     "unbilled": "Nicht abgerechnet",
     "unbilled_hint": "{{hours}} · {{count}} Einträge",
-    "vacation_balance": "Urlaubssaldo",
-    "vacation_days": "{{count}} Tage"
+    "vacation_balance": "Urlaubssaldo"
   },
   "plan": {
     "account_note": "Das Abonnement gehört zu deinem Konto, daher hast du es auf allen deinen Geräten.",

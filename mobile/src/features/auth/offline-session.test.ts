@@ -32,9 +32,9 @@ jest.mock('~/lib/api/provider', () => ({ queryClient: new (jest.requireActual('@
 }) }));
 jest.mock('~/lib/api/trpc', () => ({ trpcClient: { mobile: { getCapabilities: { query: () => mockCapabilities() } } } }));
 jest.mock('~/features/server/server-config', () => ({ getApiUrl: () => 'https://example.test' }));
-jest.mock('~/features/offline/queue-store', () => ({ offlineQueue: () => ({ adoptOwner: jest.fn(), clearAll: jest.fn(), setActiveOrgId: jest.fn() }) }));
+jest.mock('~/features/offline/queue-store', () => ({ offlineQueue: () => ({ adoptOwner: jest.fn(), clearAll: jest.fn(), setActiveOrgId: jest.fn(), items: [] }) }));
 jest.mock('~/features/home/quick-start', () => ({ forgetQuickStart: jest.fn() }));
-jest.mock('~/features/timer/timer-recovery', () => ({ setPendingStop: jest.fn(), handOverPendingStop: jest.fn() }));
+jest.mock('~/features/timer/timer-recovery', () => ({ getPendingStop: () => null, setPendingStop: jest.fn(), handOverPendingStop: jest.fn() }));
 jest.mock('~/features/timer/timer-store', () => ({ getTimerState: () => ({ startTime: null, pendingSync: false }), timerActions: () => ({ reset: jest.fn() }) }));
 
 const readKey = ['clients.list', { includeArchived: false }] as const;
@@ -138,10 +138,10 @@ it('blocks before changing organization and ignores revalidation during the chan
   expect(offlineReads.read(readKey)).toBeUndefined();
 });
 
-it.each([401, 403])('rejects an old session on reconnect (%s)', async (status) => {
+it('rejects an old session on reconnect (401)', async () => {
   seededDisk();
   await hydrateAuth();
-  sessionReply(null, { status });
+  sessionReply(null, { status: 401 });
   onlineManager.setOnline(true);
   await hydrateAuth();
   expect(authClient.getSession).toHaveBeenCalledWith(expect.objectContaining({ query: { disableCookieCache: true } }));
@@ -223,6 +223,36 @@ it('refetches active time data after validating the same session and organizatio
   }
 });
 
+it('keeps an open entry on screen while it refetches after reconnecting to the same context', async () => {
+  const openKey = ['open-entry'];
+  const inactiveKey = ['inactive'];
+  const failedKey = ['failed'];
+  seededDisk();
+  await hydrateAuth();
+  queryClient.setQueryData(openKey, 'before');
+  queryClient.setQueryData(inactiveKey, 'before');
+  await queryClient.prefetchQuery({ queryKey: failedKey, queryFn: () => Promise.reject(new Error('offline')), retry: false, networkMode: 'always' });
+  expect(queryClient.getQueryState(failedKey)?.status).toBe('error');
+  const observer = new QueryObserver(queryClient, { queryKey: openKey, queryFn: async () => 'after', staleTime: Infinity });
+  const seen: unknown[] = [];
+  const stop = observer.subscribe(result => seen.push(result.data));
+  try {
+    sessionReply(session);
+    mockCapabilities.mockResolvedValue({ org: { id: 'org-a' } });
+    onlineManager.setOnline(true);
+    await hydrateAuth();
+    await queryClient.getQueryCache().find({ queryKey: openKey })?.promise;
+    // Uden data ville Ret registrering vise skelettet og miste rettelsen.
+    expect(seen).not.toContain(undefined);
+    expect(observer.getCurrentResult().data).toBe('after');
+    expect(queryClient.getQueryState(inactiveKey)).toMatchObject({ data: 'before', isInvalidated: true });
+    expect(queryClient.getQueryState(failedKey)?.status).toBe('pending');
+  }
+  finally {
+    stop();
+  }
+});
+
 it('signs out and clears live and saved data after a non-cached query rejects the session', async () => {
   seededDisk();
   await hydrateAuth();
@@ -264,7 +294,19 @@ it('restores saved reads when a connected network cannot reach the server', asyn
   expect(offlineReads.read(readKey)?.data).toEqual(clients);
 });
 
-it.each([500, 502, 503, 504])('keeps saved reads after a temporary HTTP %s', async (status) => {
+it.each(['', '<html></html>'])('keeps the session and saved reads when capabilities return no JSON (%s)', async (body) => {
+  seededDisk();
+  sessionReply(session);
+  globalThis.fetch = jest.fn(async () => ({ json: async () => JSON.parse(body) }) as Response);
+  mockCapabilities.mockImplementation(() => client.mobile.getCapabilities.query());
+  onlineManager.setOnline(true);
+  await hydrateAuth();
+  expect(useAuthStore.getState().status).toBe('signIn');
+  expect(onlineManager.isOnline()).toBe(false);
+  expect(offlineReads.read(readKey)?.data).toEqual(clients);
+});
+
+it.each([403, 500, 502, 503, 504])('keeps saved reads after a session check that returns HTTP %s', async (status) => {
   seededDisk();
   sessionReply(null, { status });
   onlineManager.setOnline(true);

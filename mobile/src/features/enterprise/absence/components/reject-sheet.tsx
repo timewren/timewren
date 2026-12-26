@@ -1,7 +1,7 @@
 import type { BottomSheetModal } from '@gorhom/bottom-sheet';
 import * as React from 'react';
-import { View } from 'react-native';
 import { useUniwind } from 'uniwind';
+import { BottomSheetScrollView } from '~/components/ui/bottom-sheet';
 import { Button } from '~/components/ui/button';
 import colors from '~/components/ui/colors';
 import { Input } from '~/components/ui/input';
@@ -33,7 +33,7 @@ export function RejectSheet({ sheetRef, count, loading, onConfirm, onDismiss }: 
       onDismiss={onDismiss}
       backgroundStyle={{ backgroundColor: isDark ? colors.neutral[900] : colors.white }}
     >
-      <View className="px-4">
+      <BottomSheetScrollView contentContainerClassName="px-4 pb-8" keyboardShouldPersistTaps="handled">
         <Text className="mb-3 text-sm text-muted-foreground">
           {count > 1
             ? translate('enterprise.absence.reject_body_many', { count })
@@ -56,7 +56,7 @@ export function RejectSheet({ sheetRef, count, loading, onConfirm, onDismiss }: 
           className="rounded-xl"
           testID="reject-confirm"
         />
-      </View>
+      </BottomSheetScrollView>
     </Modal>
   );
 }

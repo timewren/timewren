@@ -1,14 +1,8 @@
 "use client";
 
 import { AlertTriangle, Calendar, Clock } from "lucide-react";
-import { useMemo, useState } from "react";
-
-function toLocalDateStr(date: Date) {
-  const y = date.getFullYear();
-  const m = String(date.getMonth() + 1).padStart(2, "0");
-  const d = String(date.getDate()).padStart(2, "0");
-  return `${y}-${m}-${d}`;
-}
+import { useEffect, useMemo, useState } from "react";
+import { localDay } from "./local-date";
 
 function formatDanishDate(date: Date) {
   return date.toLocaleDateString("da-DK", {
@@ -32,13 +26,18 @@ function countBusinessDays(start: Date, end: Date): number {
 
 function weeksBetween(start: Date, end: Date): number {
   const ms = end.getTime() - start.getTime();
-  return Math.ceil(ms / (7 * 24 * 60 * 60 * 1000));
+  // Whole days first: the change to winter time adds an hour, not a week.
+  const days = Math.round(ms / (24 * 60 * 60 * 1000));
+  return Math.ceil(days / 7);
 }
 
-export function ProjectDeadlineCalculator() {
+export function ProjectDeadlineCalculator({ builtOn }: { builtOn: string }) {
   const [totalHours, setTotalHours] = useState(120);
   const [hoursPerWeek, setHoursPerWeek] = useState(20);
-  const [startDate, setStartDate] = useState(toLocalDateStr(new Date()));
+  // The page is built statically: the first render must use the build day,
+  // or hydration fails (React #418). The visitor's own date follows on mount.
+  const [startDate, setStartDate] = useState(builtOn);
+  useEffect(() => setStartDate(localDay(new Date())), []);
   const [bufferPercent, setBufferPercent] = useState(15);
 
   const result = useMemo(() => {

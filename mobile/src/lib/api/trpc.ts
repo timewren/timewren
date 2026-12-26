@@ -6,7 +6,9 @@ import { observable } from '@trpc/server/observable';
 import superjson from 'superjson';
 import { brand, getApiUrl } from '~/features/server/server-config';
 import { authHeaders } from '~/lib/auth/client';
+import { translate } from '~/lib/i18n';
 import { clearClientTooOld, clientVersionHeaders, isClientTooOld, isGuardedWrite, markClientTooOld } from './client-version';
+import { isNetworkFailure } from './error-reporting';
 
 import { offlineReadLink } from './offline-read-link';
 import { unauthorizedLink } from './unauthorized-link';
@@ -89,6 +91,8 @@ export function errorMessage(error: unknown, fallback = 'Noget gik galt'): strin
       return 'Du har ikke adgang til dette.';
     if (isClientTooOld(error))
       return `Din ${brand.name}-app er for gammel — opdatér for at fortsætte`;
+    if (isNetworkFailure(error))
+      return translate('common.no_server');
     return error.message || fallback;
   }
   if (error instanceof Error)

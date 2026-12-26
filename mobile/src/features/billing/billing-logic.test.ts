@@ -79,6 +79,7 @@ describe('billing-logic', () => {
     expect(billingErrorKey({ code: '1', message: '' })).toBeNull();
     expect(billingErrorKey({ code: '20', message: '' })).toBe('billing.status_pending');
     expect(billingErrorKey({ code: '6', message: '' })).toBe('billing.errors.already_owned');
+    expect(billingErrorKey({ code: '7', message: '' })).toBe('billing.errors.account_mismatch');
     expect(billingErrorKey({ code: '10', message: '' })).toBe('billing.errors.network');
     expect(billingErrorKey({ code: 'noget-nyt', message: '' })).toBe('billing.errors.purchase_failed');
     expect(billingErrorKey(new Error('x'))).toBe('billing.errors.purchase_failed');

@@ -6,6 +6,7 @@ import * as React from 'react';
 import { View } from 'react-native';
 import { Button, Card, Screen, SectionHeader, Select, Text } from '~/components/ui';
 import { useCapabilities } from '~/features/capabilities/use-capabilities';
+import { useFormDraft } from '~/features/drafts/use-form-draft';
 import { requiresConnection } from '~/features/entries/use-entries';
 import { errorMessage, trpc } from '~/lib/api';
 import { formatDateLong, toISODate } from '~/lib/format';
@@ -46,9 +47,17 @@ export function NewInvoiceScreen() {
   return <NewInvoiceForm />;
 }
 
+type InvoiceFormValues = {
+  clientId: string | undefined;
+  lines: DraftLine[];
+  /** Nøglen på et kald uden svar, så en gendannet formular ikke opretter kladden to gange. */
+  lostKey: string | null;
+};
+
 function NewInvoiceForm() {
-  const [clientId, setClientId] = React.useState<string | undefined>();
-  const [lines, setLines] = React.useState<DraftLine[]>(() => [newLine()]);
+  const { values, setValues, clear } = useFormDraft<InvoiceFormValues>('invoices/new', () => ({ clientId: undefined, lines: [newLine()], lostKey: null }));
+  const { clientId, lines } = values;
+  const setLines = (update: (current: DraftLine[]) => DraftLine[]) => setValues(prev => ({ ...prev, lines: update(prev.lines) }));
   // Udstedelsesdatoen er i dag. Forfaldsdatoen udleder serveren af kundens
   // betalingsbetingelser (skabelonen som næstes, ellers 14 dage) — derfor
   // sender vi ingen med.
@@ -56,7 +65,12 @@ function NewInvoiceForm() {
 
   const plan = React.useMemo(() => createPlan(clientId, issueDate, lines), [clientId, issueDate, lines]);
   const problems = React.useMemo(() => findProblems(lines), [lines]);
-  const create = useCreateDraft(clientId, lines, plan);
+  const create = useCreateDraft({
+    values,
+    plan,
+    setLostKey: lostKey => setValues(prev => ({ ...prev, lostKey })),
+    onCreated: clear,
+  });
 
   return (
     <Screen
@@ -64,7 +78,7 @@ function NewInvoiceForm() {
       title={translate('invoices.new.title')}
       scrollProps={{ keyboardShouldPersistTaps: 'handled', keyboardDismissMode: 'on-drag' }}
     >
-      <ClientPicker value={clientId} onSelect={setClientId} />
+      <ClientPicker value={clientId} onSelect={id => setValues(prev => ({ ...prev, clientId: id }))} />
       <DraftMeta issueDate={issueDate} />
       <SectionHeader title={translate('invoices.lines')} />
       {lines.map((line, index) => (
@@ -154,6 +168,13 @@ function CreateFooter({ plan, clientId, unconfirmed, busy, onCreate, onOpenList 
   );
 }
 
+type CreateDraftOptions = {
+  values: InvoiceFormValues;
+  plan: ReturnType<typeof createPlan>;
+  setLostKey: (key: string | null) => void;
+  onCreated: () => void;
+};
+
 /**
  * Opretter kladden i to kald: `invoices.create` med summeringen og bagefter
  * `invoices.saveLines`, som sætter linjerne og genberegner beløbet.
@@ -163,16 +184,16 @@ function CreateFooter({ plan, clientId, unconfirmed, busy, onCreate, onOpenList 
  * længe formularen stadig ser ud som det kald, der ikke kom svar på. Ét
  * ændret tegn, og det er igen et nyt kald.
  */
-function useCreateDraft(clientId: string | undefined, lines: DraftLine[], plan: ReturnType<typeof createPlan>) {
+function useCreateDraft({ values, plan, setLostKey, onCreated }: CreateDraftOptions) {
+  const { clientId, lines, lostKey } = values;
   const router = useRouter();
   const utils = trpc.useUtils();
-  const [lostKey, setLostKey] = React.useState<string | null>(null);
   const busyRef = React.useRef(false);
   const create = trpc.invoices.create.useMutation();
   const saveLines = trpc.invoices.saveLines.useMutation();
   const busy = create.isPending || saveLines.isPending;
 
-  const run = React.useCallback(async () => {
+  const run = async () => {
     // Ét kald ad gangen: to tryk i samme øjeblik må ikke give to kladder.
     if (busyRef.current || !plan.ok || requiresConnection(translate('invoices.new.create')))
       return;
@@ -180,6 +201,7 @@ function useCreateDraft(clientId: string | undefined, lines: DraftLine[], plan: 
     setLostKey(null);
     try {
       const invoice = await create.mutateAsync(plan.create);
+      onCreated();
       try {
         await saveLines.mutateAsync({ invoiceId: invoice.id, lines: plan.lines });
         showMessage({ message: translate('invoices.new.created'), type: 'success' });
@@ -201,7 +223,7 @@ function useCreateDraft(clientId: string | undefined, lines: DraftLine[], plan: 
     finally {
       busyRef.current = false;
     }
-  }, [clientId, create, lines, plan, router, saveLines, utils]);
+  };
 
   return {
     busy,

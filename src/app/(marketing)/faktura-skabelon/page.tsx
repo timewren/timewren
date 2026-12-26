@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { QuickSignupForm } from "@/components/forms/QuickSignupForm";
 import { CampaignLink } from "@/components/marketing/CampaignLink";
 import { FakturaSkabelon } from "@/components/marketing/FakturaSkabelon";
+import { localDay } from "@/components/marketing/local-date";
 import { SEOPageLayout } from "@/components/marketing/SEOPageLayout";
 import { ToolLeadCapture } from "@/components/marketing/ToolLeadCapture";
 import { ToolUsageTracker } from "@/components/marketing/ToolUsageTracker";
@@ -157,7 +158,7 @@ export default function FakturaSkabelonPage() {
       <section className="border-t bg-slate-50/50 px-4 py-16 sm:px-6 lg:px-8">
         <div className="mx-auto max-w-5xl">
           <ToolUsageTracker tool="faktura-skabelon">
-            <FakturaSkabelon />
+            <FakturaSkabelon builtOn={localDay(new Date())} />
           </ToolUsageTracker>
           <ToolLeadCapture tool="faktura-skabelon" />
         </div>

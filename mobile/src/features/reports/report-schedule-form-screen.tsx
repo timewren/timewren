@@ -3,6 +3,7 @@ import { useRouter } from 'expo-router';
 import { CalendarClock } from 'lucide-react-native';
 import * as React from 'react';
 import { Button, EmptyState, ErrorState, Input, ListSkeleton, Screen, Segmented, Select, Text } from '~/components/ui';
+import { useFormDraft } from '~/features/drafts/use-form-draft';
 import { errorMessage, trpc } from '~/lib/api';
 import { translate } from '~/lib/i18n';
 import { createInFlight } from '~/lib/in-flight';
@@ -54,10 +55,11 @@ function useCreateSchedule() {
   const utils = trpc.useUtils();
   const create = trpc.reports.createSchedule.useMutation();
 
-  const save = (values: ScheduleFormValues & { templateId: string }) =>
+  const save = (values: ScheduleFormValues & { templateId: string }, onSaved: () => void) =>
     createFlight('create', async () => {
       try {
         await create.mutateAsync(toCreateScheduleInput(values));
+        onSaved();
         void utils.reports.listSchedules.invalidate();
         showMessage({ message: translate('reports.schedule.created'), type: 'success' });
         router.back();
@@ -73,7 +75,7 @@ function useCreateSchedule() {
 function ScheduleForm({ templates }: { templates: ReportTemplate[] }) {
   const { save, saving } = useCreateSchedule();
   // Listen har standardskabelonen først, som web også vælger.
-  const [values, setValues] = React.useState<ScheduleFormValues>(() => ({ ...emptySchedule(), templateId: templates[0].id }));
+  const { values, setValues, clear } = useFormDraft<ScheduleFormValues>('reports/schedule/new', () => ({ ...emptySchedule(), templateId: templates[0].id }));
   const [errors, setErrors] = React.useState<ScheduleFormErrors>({});
   const patch = (next: Partial<ScheduleFormValues>) => setValues(prev => ({ ...prev, ...next }));
   const period = periodHint(templates.find(t => t.id === values.templateId)?.config);
@@ -88,7 +90,7 @@ function ScheduleForm({ templates }: { templates: ReportTemplate[] }) {
     setErrors(next);
     if (Object.keys(next).length > 0 || !values.templateId)
       return;
-    void save({ ...values, templateId: values.templateId });
+    void save({ ...values, templateId: values.templateId }, clear);
   };
 
   return (

@@ -36,6 +36,7 @@ const query = (data: unknown = null) => ({ data, isLoading: false, isError: fals
 
 jest.mock('expo-router', () => ({
   useLocalSearchParams: () => ({}),
+  useNavigation: () => ({ addListener: () => () => {} }),
   useRouter: () => ({ back: mockBack, push: jest.fn() }),
 }));
 

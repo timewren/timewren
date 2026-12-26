@@ -38,6 +38,7 @@ import { BottomSheetModal, BottomSheetModalProvider, useBottomSheet, useBottomSh
 import * as React from 'react';
 import { AccessibilityInfo, BackHandler, Pressable, StyleSheet, View } from 'react-native';
 import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Path } from 'react-native-svg';
 import { useUniwind } from 'uniwind';
 import { translate } from '~/lib/i18n';
@@ -109,6 +110,7 @@ export function Modal({ ref, snapPoints: _snapPoints = ['60%'] as (string | numb
   const wasOpenRef = React.useRef(false);
   const snapPoints = React.useMemo(() => _snapPoints, [_snapPoints]);
   const { theme } = useUniwind();
+  const { top: topInset } = useSafeAreaInsets();
   const backgroundStyle = React.useMemo(
     () => ({ backgroundColor: colors.theme[theme === 'dark' ? 'dark' : 'light'].card }),
     [theme],
@@ -133,6 +135,9 @@ export function Modal({ ref, snapPoints: _snapPoints = ['60%'] as (string | numb
     <BottomSheetModal
       backgroundStyle={backgroundStyle}
       keyboardBlurBehavior="restore"
+      // Tastaturet skubber arket op til containerens top. Uden inset er det skærmkanten,
+      // så overskrift og kryds lander oven i statuslinjen.
+      topInset={topInset}
       // gorhom sætter accessible + label "Bottom Sheet" på containeren, hvilket
       // skjuler alt indhold for VoiceOver (og Maestro) på iOS.
       {...props}

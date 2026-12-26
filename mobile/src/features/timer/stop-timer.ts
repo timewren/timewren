@@ -205,13 +205,13 @@ async function runStop(deps: StopDeps): Promise<boolean> {
     // `mayHaveSaved`). Endelig afvisning: cancelStop er sendt, timeren kører
     // videre begge steder. Ellers står claimet (`claimKept`, #783), og næste
     // stop eller afstemning gør kæden færdig ud fra journalen.
-    // Et 401 siger kun noget om DETTE kald: var journalen her i forvejen
-    // (`ownClaim`), kan det tidligere kald have gemt posten.
-    if (!mayHaveSaved(result.error) && !(ownClaim && isAuthFailure(result.error)))
+    // Et 401 her kom efter claimet: uden journalen kan næste login ikke gøre
+    // stoppet færdigt, og serverens række hænger i 'stopping'.
+    if (!mayHaveSaved(result.error) && !isAuthFailure(result.error))
       setPendingStop(null);
-    if (!isAuthFailure(result.error))
+    if (!isNetworkFailure(result.error) && !isAuthFailure(result.error))
       captureError(result.error);
-    if (result.claimKept) {
+    if (result.claimKept && !isAuthFailure(result.error)) {
       showMessage({ message: translate('timer.save_uncertain'), type: 'warning' });
       return false;
     }
@@ -221,8 +221,8 @@ async function runStop(deps: StopDeps): Promise<boolean> {
   catch (error) {
     // Her ved vi ikke, hvor langt kæden nåede, før nettet/appen døde.
     // Journalen BLIVER liggende, så næste start kan genkøre stoppet. Undtagen
-    // ved et 401 på et nyt stop: intet er gemt, og timeren kører videre, til
-    // brugeren er logget ind igen og selv trykker stop.
+    // ved et 401 før claimet på et nyt stop: intet er gemt, og timeren kører
+    // videre, til brugeren er logget ind igen og selv trykker stop.
     if (isAuthFailure(error) && !ownClaim)
       setPendingStop(null);
     if (!isNetworkFailure(error) && !isAuthFailure(error))

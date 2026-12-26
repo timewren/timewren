@@ -7,7 +7,7 @@ import { Badge, Button, Card, ErrorState, ListRow, ListSkeleton, SectionHeader, 
 import { APPLE_EULA_URL, PRIVACY_URL, TERMS_URL } from '~/features/more/links';
 import { formatDateShort } from '~/lib/format';
 import { translate } from '~/lib/i18n';
-import { findOffer, isOtherStore, liveStoreSource, PLAN_TIERS, purchaseBlockedKey } from './billing-logic';
+import { billingErrorKey, findOffer, isOtherStore, liveStoreSource, PLAN_TIERS, purchaseBlockedKey } from './billing-logic';
 import { useStoreBilling } from './use-store-billing';
 
 function open(url: string) {
@@ -20,6 +20,12 @@ function isStoreSource(current: StoreSubscription): boolean {
 
 function planTitle(planTier: string | null): string {
   return planTier === 'privat' || planTier === 'solo' ? translate(`billing.plans.${planTier}.title`) : (planTier ?? '–');
+}
+
+/** Hører butikkens køb til en anden konto, hjælper det ikke at prøve igen; sig det i stedet. */
+function offersErrorKey(error: unknown) {
+  const key = billingErrorKey(error);
+  return key === 'billing.errors.account_mismatch' ? key : 'billing.products_unavailable';
 }
 
 /** Planen købt i butikken: hvilken, hvor og hvornår den fornyes eller udløber. */
@@ -173,7 +179,7 @@ export function StoreSubscriptionSection() {
       {billing.offers.isLoading
         ? <ListSkeleton rows={2} />
         : billing.offers.isError || offers.length === 0
-          ? <ErrorState message={translate('billing.products_unavailable')} onRetry={() => void billing.offers.refetch()} />
+          ? <ErrorState message={translate(offersErrorKey(billing.offers.error))} onRetry={() => void billing.offers.refetch()} />
           : PLAN_TIERS.map((tier) => {
               const offer = findOffer(offers, tier, cycle);
               if (!offer)

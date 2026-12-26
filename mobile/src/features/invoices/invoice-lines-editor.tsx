@@ -4,7 +4,7 @@ import type { RouterOutputs } from '~/api/app-router';
 import * as React from 'react';
 import { Alert, View } from 'react-native';
 import { Button, Modal, Text } from '~/components/ui';
-import { BottomSheetView } from '~/components/ui/bottom-sheet';
+import { BottomSheetScrollView } from '~/components/ui/bottom-sheet';
 import { requiresConnection } from '~/features/entries/use-entries';
 import { errorMessage, isTRPCClientError, trpc } from '~/lib/api';
 import { localizeDecimalText } from '~/lib/format';
@@ -121,7 +121,7 @@ export function InvoiceLinesEditor({ ref, invoiceId, lines, onSaved }: Props) {
 
   return (
     <Modal ref={ref} snapPoints={['85%']} title={translate('invoices.actions.edit_lines')}>
-      <BottomSheetView className="px-4 pb-8">
+      <BottomSheetScrollView contentContainerClassName="px-4 pb-8" keyboardShouldPersistTaps="handled">
         {draft.length === 0
           ? <Text className="mb-4 text-sm text-muted-foreground" tx="invoices.no_lines" />
           : draft.map((line, index) => (
@@ -155,7 +155,7 @@ export function InvoiceLinesEditor({ ref, invoiceId, lines, onSaved }: Props) {
           onPress={confirmAndSave}
           testID="line-save"
         />
-      </BottomSheetView>
+      </BottomSheetScrollView>
     </Modal>
   );
 }

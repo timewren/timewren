@@ -86,6 +86,8 @@ export function useStoreBilling() {
     setAction(offer ? 'buy' : 'restore');
     setWaiting(null);
     try {
+      // withAccount skjuler butikkens fejl, hvis login eller sync ikke er lykkedes endnu.
+      await identify(id);
       const found = await withAccount(id, () => checkout(id, platform, offer));
       refreshAfterWebhook(id);
       const key = offer ? 'billing.purchase_done' : found ? 'billing.restore_done' : 'billing.restore_none';

@@ -51,7 +51,7 @@ export function ActionsSheet(props: ActionsSheetProps) {
       keyboardBehavior="interactive"
       keyboardBlurBehavior="restore"
     >
-      <BottomSheetScrollView contentContainerClassName="px-4 pb-10">
+      <BottomSheetScrollView contentContainerClassName="px-4 pb-10" keyboardShouldPersistTaps="handled">
         <Button
           variant="outline"
           label={translate('enterprise.timesheet.copy_last_week')}

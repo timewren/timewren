@@ -5,6 +5,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import * as React from 'react';
 import { KeyboardAvoidingView, Platform } from 'react-native';
 import { Button, ErrorState, Input, ListSkeleton, Screen, Select, Text } from '~/components/ui';
+import { useFormDraft } from '~/features/drafts/use-form-draft';
 import { errorMessage, trpc, useInvalidateDirectory } from '~/lib/api';
 import { decimalText, formatMoney } from '~/lib/format';
 import { translate } from '~/lib/i18n';
@@ -35,7 +36,11 @@ export function ProjectFormScreen() {
 function ProjectForm({ existing, initialClientId }: { existing: Project | undefined; initialClientId: string | null }) {
   const router = useRouter();
   const invalidateDirectory = useInvalidateDirectory();
-  const [values, setValues] = React.useState<ProjectFormValues>(() => (existing ? fromProject(existing) : emptyProject(initialClientId)));
+  const { values, setValues, clear } = useFormDraft<ProjectFormValues>(
+    existing ? `projects/${existing.id}` : 'projects/new',
+    () => (existing ? fromProject(existing) : emptyProject(initialClientId)),
+    { edit: !!existing, context: initialClientId ?? undefined },
+  );
   const [errors, setErrors] = React.useState<ProjectFormErrors>({});
   const set = <K extends keyof ProjectFormValues>(key: K) => (value: ProjectFormValues[K]) =>
     setValues(prev => ({ ...prev, [key]: value }));
@@ -48,6 +53,7 @@ function ProjectForm({ existing, initialClientId }: { existing: Project | undefi
   const statusOptions = React.useMemo(() => PROJECT_STATUSES.map(s => ({ value: s, label: statusLabel(s) })), []);
 
   const onSuccess = (message: string) => {
+    clear();
     invalidateDirectory();
     showMessage({ message, type: 'success' });
     router.back();

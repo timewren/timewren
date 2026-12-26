@@ -622,6 +622,30 @@ describe('klippekort ved timer-stop', () => {
 const SID = '11111111-1111-4111-8111-111111111111';
 const OTHER = '22222222-2222-4222-8222-222222222222';
 
+describe('401 midt i stoppet', () => {
+  const STOP = new Date(T0.getTime() + 3_600_000);
+
+  it.each([
+    ['opslaget', () => mockClient.time.list.query],
+    ['oprettelsen', () => mockClient.time.create.mutate],
+    ['bekræftelsen', () => mockClient.timerSync.confirmStop.mutate],
+  ])('401 på %s efter claimet: claimet står, og stoppet kan gøres færdigt', async (_step, call) => {
+    call().mockImplementation(async () => {
+      throw afvisning('Du er logget ud.', 'UNAUTHORIZED');
+    });
+    const result = await stopTimerOnServer(localRunning, { fallbackDescription: 'x', now: STOP });
+    expect(result).toMatchObject({ kind: 'save_failed', claimKept: true });
+    expect(mockClient.timerSync.cancelStop.mutate).not.toHaveBeenCalled();
+  });
+
+  it('401 på selve claimet kastes videre: intet er taget på serveren', async () => {
+    mockClient.timerSync.claimForStop.mutate.mockImplementation(async () => {
+      throw afvisning('Du er logget ud.', 'UNAUTHORIZED');
+    });
+    await expect(stopTimerOnServer(localRunning, { fallbackDescription: 'x', now: STOP })).rejects.toThrow('Du er logget ud.');
+  });
+});
+
 describe('server-udstedte sessioner: stop (fase 2)', () => {
   const STOP = new Date(T0.getTime() + 3_600_000);
   const local = { ...localRunning, sessionId: SID, projectName: 'Website', clientName: 'Acme' };

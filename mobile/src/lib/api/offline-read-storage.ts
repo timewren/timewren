@@ -1,37 +1,14 @@
 import * as Crypto from 'expo-crypto';
-import { Platform } from 'react-native';
-import { createMMKV } from 'react-native-mmkv';
-import { SecureStore } from '~/lib/secure-store';
+import { encryptedStorage } from '~/lib/encrypted-storage';
 
-const KEY = 'offline-read-key-v1';
 const SNAPSHOT = 'snapshot';
-const KEY_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
-let database: ReturnType<typeof createMMKV> | undefined;
-
-function openDisk(create: boolean) {
-  if (database || Platform.OS === 'web')
-    return database;
-  try {
-    let key = SecureStore.getItem(KEY);
-    if (!key && create) {
-      const bytes = Crypto.getRandomBytes(16);
-      key = Array.from(bytes, byte => KEY_ALPHABET[byte % KEY_ALPHABET.length]).join('');
-      SecureStore.setItem(KEY, key, { keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY });
-    }
-    if (key)
-      database = createMMKV({ id: 'offline-read-v1', encryptionKey: key });
-  }
-  catch {
-    // Uden adgang til enhedens nøglelager er offline-læsning kun i hukommelsen.
-  }
-  return database;
-}
+const disk = encryptedStorage('offline-read-v1', 'offline-read-key-v1');
 
 export const offlineReadDisk = {
-  read: () => openDisk(false)?.getString(SNAPSHOT),
+  read: () => disk.open(false)?.getString(SNAPSHOT),
   write: (value: string) => {
     try {
-      openDisk(true)?.set(SNAPSHOT, value);
+      disk.open(true)?.set(SNAPSHOT, value);
     }
     catch {
       // En fuld disk må ikke få et gennemført serverkald til at fejle.
@@ -39,12 +16,11 @@ export const offlineReadDisk = {
   },
   remove: () => {
     try {
-      openDisk(false)?.remove(SNAPSHOT);
+      disk.open(false)?.remove(SNAPSHOT);
     }
     catch {
       // Invalidér filens nøgle, hvis selve snapshotværdien ikke kunne fjernes.
-      database = undefined;
-      void SecureStore.deleteItemAsync(KEY).catch(() => {});
+      disk.invalidate();
     }
   },
 };

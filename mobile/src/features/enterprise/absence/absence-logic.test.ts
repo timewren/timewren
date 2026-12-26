@@ -1,4 +1,4 @@
-import i18n from '~/lib/i18n';
+import i18n, { translate } from '~/lib/i18n';
 import {
   absenceStatusTone,
   allowsOpenPeriod,
@@ -10,6 +10,7 @@ import {
   formatDays,
   pickCurrentBalance,
   rangeOverlaps,
+  vacationYearText,
 } from './absence-logic';
 
 describe('countAbsenceDays', () => {
@@ -81,6 +82,30 @@ describe('status og formatering', () => {
     }
     finally {
       await i18n.changeLanguage('da');
+    }
+  });
+
+  it('vacationYearText følger sproget og nævner begge år, når ferieåret krydser nytår', async () => {
+    // `translate` husker teksten uden sproget; appen genstarter ved sprogskift, testen gør ikke
+    const switchTo = async (language: string) => {
+      await i18n.changeLanguage(language);
+      translate.cache.clear?.();
+    };
+    const crossing = { periodStart: '2026-09-01', periodEnd: '2027-08-31' };
+    const calendarYear = { periodStart: '2026-01-01', periodEnd: '2026-12-31' };
+    try {
+      await switchTo('da');
+      expect(vacationYearText(crossing)).toBe('Ferieår 2026/27');
+      expect(vacationYearText(calendarYear)).toBe('Ferieår 2026');
+      await switchTo('en');
+      expect(vacationYearText(crossing)).toBe('Vacation year 2026/27');
+      await switchTo('de');
+      expect(vacationYearText(crossing)).toBe('Urlaubsjahr 2026/27');
+      await switchTo('es');
+      expect(vacationYearText(crossing)).toBe('Año de vacaciones 2026/27');
+    }
+    finally {
+      await switchTo('da');
     }
   });
 

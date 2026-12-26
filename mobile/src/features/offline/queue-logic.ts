@@ -1,7 +1,7 @@
 import type { RouterInputs } from '~/api/app-router';
+import { isTRPCClientError } from '@trpc/client';
 import { CLIENT_VERSION, isClientTooOld } from '~/lib/api/client-version';
 import { hasNetworkHint, isNetworkFailure } from '~/lib/api/error-reporting';
-import { isTRPCClientError } from '~/lib/api/trpc';
 
 /**
  * Ren forretningslogik for offline-køen — ingen React, ingen I/O.
@@ -498,16 +498,13 @@ function markUnconfirmedCreate(item: QueueItem, kind: ErrorKind, now: number): Q
 }
 
 /**
- * Sand når kaldet aldrig fik et svar fra vores server: fetch døde (tabt net),
- * eller en proxy svarede uden JSON (502/503 under en deploy). Afgøres positivt,
- * så en ukendt fejl aldrig tolkes som "bare netproblemer".
+ * Sand når kaldet aldrig fik et svar fra vores server. Afgøres positivt, så en
+ * ukendt fejl aldrig tolkes som "bare netproblemer".
  */
 function isNoResponse(error: unknown): boolean {
   if (isNetworkFailure(error))
     return true;
-  if (error instanceof TypeError)
-    return hasNetworkHint(error.message);
-  return isTRPCClientError(error) && error.data == null && error.cause instanceof SyntaxError;
+  return error instanceof TypeError && hasNetworkHint(error.message);
 }
 
 /** Ny tilstand for et element efter et mislykket forsøg. */
@@ -579,4 +576,12 @@ export function resumeAfterLogin(items: readonly QueueItem[]): QueueItem[] {
  */
 export function resumeAfterUpdate(items: readonly QueueItem[], clientVersion: string): QueueItem[] {
   return items.map(i => (i.updateBlockedOn && i.updateBlockedOn !== clientVersion ? resetForRetry(i) : i));
+}
+
+/**
+ * Sender et nyt login med samme konto noget fra køen af sig selv? Endeligt
+ * afviste poster venter på "Prøv igen", og afviste som for gamle på en opdatering.
+ */
+export function hasItemsSentAfterLogin(items: readonly QueueItem[], clientVersion: string): boolean {
+  return resumeAfterUpdate(resumeAfterLogin(items), clientVersion).some(i => !i.failed && !i.updateBlockedOn);
 }

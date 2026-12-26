@@ -6,6 +6,7 @@ import { Image, Platform, useWindowDimensions, View } from 'react-native';
 import { useUniwind } from 'uniwind';
 import { Button, Card, Checkbox, Input, Screen, Segmented, Text } from '~/components/ui';
 import { useAuthStore } from '~/features/auth/use-auth-store';
+import { useFormDraft } from '~/features/drafts/use-form-draft';
 import { useLocalStore } from '~/features/local/local-store';
 import { useOfflineQueue } from '~/features/offline/queue-store';
 import { errorMessage, trpcClient } from '~/lib/api';
@@ -15,6 +16,7 @@ import { buildContext, isValidOptionalEmail, screenshotDataUrl } from './feedbac
 import { feedbackState, getInstallId, setPendingFeedback } from './feedback-store';
 
 type FeedbackType = 'feedback' | 'feature' | 'bug';
+type FeedbackValues = { type: FeedbackType; message: string; email: string };
 const TYPES: readonly FeedbackType[] = ['feedback', 'feature', 'bug'];
 
 type SubmitInput = Parameters<typeof trpcClient.feedback.submit.mutate>[0];
@@ -83,9 +85,9 @@ export function FeedbackScreen() {
   const router = useRouter();
   const pending = usePending();
   const { send, busy, signedIn, error } = useSend();
-  const [type, setType] = React.useState<FeedbackType>('feedback');
-  const [message, setMessage] = React.useState('');
-  const [email, setEmail] = React.useState('');
+  const { values, setValues, clear } = useFormDraft<FeedbackValues>('feedback', () => ({ type: 'feedback', message: '', email: '' }));
+  const { type, message, email } = values;
+  const patch = (next: Partial<FeedbackValues>) => setValues(prev => ({ ...prev, ...next }));
   const shot = screenshotDataUrl(pending.screenshot);
   const [attach, setAttach] = React.useState(shot !== null);
   const options = React.useMemo(() => TYPES.map(value => ({ value, label: translate(`settings.feedback.type_${value}`) })), []);
@@ -95,6 +97,7 @@ export function FeedbackScreen() {
   const submit = async () => {
     const ok = await send({ type, message: message.trim(), screenshotDataUrl: attach && shot ? shot : undefined, route: pending.route, contactEmail: email });
     if (ok) {
+      clear();
       showMessage({ message: translate('settings.feedback.sent'), type: 'success' });
       router.back();
     }
@@ -103,13 +106,13 @@ export function FeedbackScreen() {
   return (
     <Screen title={translate('settings.feedback.title')} back>
       <View className="gap-4">
-        <Segmented options={options} value={type} onChange={setType} testID="feedback-type" />
+        <Segmented options={options} value={type} onChange={v => patch({ type: v })} testID="feedback-type" />
         <Card>
           <Input
             label={translate('settings.feedback.message')}
             placeholder={translate('settings.feedback.placeholder')}
             value={message}
-            onChangeText={setMessage}
+            onChangeText={v => patch({ message: v })}
             multiline
             numberOfLines={6}
             textAlignVertical="top"
@@ -124,7 +127,7 @@ export function FeedbackScreen() {
                   label={translate('settings.feedback.contact_email')}
                   placeholder={translate('settings.feedback.contact_hint')}
                   value={email}
-                  onChangeText={setEmail}
+                  onChangeText={v => patch({ email: v })}
                   autoCapitalize="none"
                   keyboardType="email-address"
                   error={emailOk ? undefined : translate('settings.feedback.contact_invalid')}

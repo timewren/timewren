@@ -5,6 +5,7 @@ import * as React from 'react';
 import { View } from 'react-native';
 import { Button, Card, EmptyState, ErrorState, Input, ListSkeleton, Screen, Select, Switch, Text } from '~/components/ui';
 import { useCapabilities } from '~/features/capabilities/use-capabilities';
+import { useFormDraft } from '~/features/drafts/use-form-draft';
 import { errorMessage, trpc } from '~/lib/api';
 import { translate } from '~/lib/i18n';
 import { showMessage, useAnnounceLoaded } from '~/lib/notify';
@@ -45,10 +46,11 @@ export function CompanyProfileScreen() {
 function CompanyProfileForm({ profile }: { profile: Profile }) {
   const utils = trpc.useUtils();
   const initial = React.useMemo(() => formFromProfile(profile), [profile]);
-  const [form, setForm] = React.useState<CompanyForm>(initial);
+  const { values: form, setValues: setForm, clear } = useFormDraft<CompanyForm>('settings/company', () => initial, { edit: true });
 
   const update = trpc.user.updateCompanyInfo.useMutation({
     onSuccess: async () => {
+      clear();
       // `getUpcomingDeadlines` læser den gemte profil, så profil-routeren skal
       // genhentes, ellers står fristerne med den gamle kodetekst.
       await utils.user.invalidate();
@@ -59,7 +61,7 @@ function CompanyProfileForm({ profile }: { profile: Profile }) {
 
   const set = React.useCallback(<K extends keyof CompanyForm>(key: K, value: CompanyForm[K]) => {
     setForm(prev => ({ ...prev, [key]: value }));
-  }, []);
+  }, [setForm]);
 
   const parsed = parseFiscalYearEnd(form.fiscalYearEnd);
   const dirty = isCompanyFormDirty(initial, form);

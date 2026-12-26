@@ -128,3 +128,8 @@ it('lets the sheet move above the keyboard itself on Android, where the window k
   render(<Modal android_keyboardInputMode="adjustResize"><></></Modal>);
   expect(mockSheetProps).toHaveBeenLastCalledWith(expect.objectContaining({ android_keyboardInputMode: 'adjustPan' }));
 });
+
+it('keeps the sheet below the status bar when the keyboard pushes it up', () => {
+  render(<Modal><></></Modal>);
+  expect(mockSheetProps).toHaveBeenLastCalledWith(expect.objectContaining({ topInset: 20 }));
+});

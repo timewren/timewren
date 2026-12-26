@@ -34,6 +34,15 @@ it('syncer først efter login, prøver igen ved fejl og holder konti adskilt', a
   expect(storage.getBoolean('rc-sync:two')).toBe(true);
 });
 
+it('holder kontoen lukket for køb, når butikkens køb hører til en anden konto', async () => {
+  jest.mocked(Purchases.syncPurchasesForResult).mockRejectedValueOnce({ code: '7' });
+  await expect(identify('three')).rejects.toEqual({ code: '7' });
+  expect(storage.getBoolean('rc-sync:three')).toBeUndefined();
+  const buy = jest.fn();
+  await expect(withAccount('three', buy)).rejects.toThrow();
+  expect(buy).not.toHaveBeenCalled();
+});
+
 it('bevarer installationssignalet fra før opgraderingen', () => {
   storage.set('IS_FIRST_TIME', false);
   markInstallation();

@@ -135,4 +135,13 @@ describe('abonnementssektionen', () => {
     render(<StoreSubscriptionSection />);
     expect(screen.getByText(translate('billing.products_unavailable'))).toBeOnTheScreen();
   });
+
+  it('forklarer, at butikkens køb hører til en anden konto, og viser ingen købsknapper', () => {
+    given(config());
+    mockBilling.current.offers = { data: undefined, error: { code: '7' }, isLoading: false, isError: true, isSuccess: false, refetch: jest.fn() };
+    render(<StoreSubscriptionSection />);
+    expect(screen.getByText(translate('billing.errors.account_mismatch'))).toBeOnTheScreen();
+    expect(screen.queryByText(translate('billing.products_unavailable'))).toBeNull();
+    expect(buyButtons()).toHaveLength(0);
+  });
 });

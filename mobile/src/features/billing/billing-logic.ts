@@ -97,6 +97,7 @@ export function findOffer(offers: StoreOffer[], planTier: StorePlanTier, cycle: 
 const STORE_ERROR_KEYS: Record<string, TxKeyPath> = {
   20: 'billing.status_pending',
   6: 'billing.errors.already_owned',
+  7: 'billing.errors.account_mismatch',
   10: 'billing.errors.network',
   5: 'billing.errors.unavailable',
 };

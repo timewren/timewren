@@ -4,6 +4,7 @@ import { Link2, Send, Trash2 } from 'lucide-react-native';
 import * as React from 'react';
 import { Alert, Share as RNShare, View } from 'react-native';
 import { useUniwind } from 'uniwind';
+import { BottomSheetScrollView } from '~/components/ui/bottom-sheet';
 import { Button } from '~/components/ui/button';
 import { Card, SectionHeader } from '~/components/ui/card';
 import { Switch } from '~/components/ui/checkbox';
@@ -98,7 +99,7 @@ export function ShareReportSheet({ ref, period, config, enabled, onDismiss }: Pr
       onDismiss={onDismiss}
       backgroundStyle={{ backgroundColor: theme === 'dark' ? colors.neutral[900] : colors.white }}
     >
-      <View className="px-4 pb-8">
+      <BottomSheetScrollView contentContainerClassName="px-4 pb-8" keyboardShouldPersistTaps="handled">
         <Text className="mb-3 text-sm text-muted-foreground" tx="reports.share.body" />
         <Input
           label={translate('reports.share.name')}
@@ -129,7 +130,7 @@ export function ShareReportSheet({ ref, period, config, enabled, onDismiss }: Pr
           testID="share-create"
         />
         <ExistingLinks links={links} busyId={busyId} onShare={shareUrl} onRevoke={confirmRevoke} />
-      </View>
+      </BottomSheetScrollView>
     </Modal>
   );
 }

@@ -1,5 +1,7 @@
 import { act, renderHook } from '@testing-library/react-native';
 import Purchases from 'react-native-purchases';
+import { showMessage } from '~/lib/notify';
+import { identify, withAccount } from './purchase-flow';
 import { fetchBillingConfig } from './store-billing-api';
 import { useStoreBilling } from './use-store-billing';
 
@@ -19,7 +21,8 @@ jest.mock('./store-billing-api', () => ({
 jest.mock('./purchase-flow', () => ({
   billingAvailable: true,
   billingUserId: () => mockId,
-  withAccount: (_id: string, run: () => Promise<boolean>) => run(),
+  identify: jest.fn(),
+  withAccount: jest.fn((_id: string, run: () => Promise<boolean>) => run()),
 }));
 jest.mock('~/features/auth/use-auth-store', () => ({ useAuthStore: { use: { session: jest.fn() }, getState: () => ({}) } }));
 jest.mock('~/lib/api', () => ({ isTRPCClientError: () => false }));
@@ -92,4 +95,15 @@ it('køber den valgte pakke og kan gendanne uden at købe igen', async () => {
   finally {
     jest.useRealTimers();
   }
+});
+
+it('forklarer ved gendannelse, at købet hører til en anden konto', async () => {
+  jest.mocked(identify).mockRejectedValueOnce({ code: '7' });
+  const { result } = renderHook(useStoreBilling);
+  await act(async () => result.current.restore());
+  expect(identify).toHaveBeenCalledWith('owner');
+  expect(withAccount).not.toHaveBeenCalled();
+  expect(Purchases.restorePurchases).not.toHaveBeenCalled();
+  expect(showMessage).toHaveBeenCalledWith({ message: 'billing.errors.account_mismatch', type: 'danger' });
+  expect(result.current.restoring).toBe(false);
 });

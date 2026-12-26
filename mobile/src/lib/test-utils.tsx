@@ -6,13 +6,22 @@ import { BottomSheetModalProvider } from '@gorhom/bottom-sheet';
 import { NavigationContainer } from '@react-navigation/native';
 import { render, userEvent } from '@testing-library/react-native';
 import * as React from 'react';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
 import '@shopify/flash-list/jestSetup';
+
+/** Mål fra iPhone SE, så skærme og ark kan læse en statuslinje. */
+const initialMetrics = {
+  frame: { x: 0, y: 0, width: 375, height: 667 },
+  insets: { top: 20, right: 0, bottom: 0, left: 0 },
+};
 
 function createAppWrapper() {
   return ({ children }: { children: React.ReactNode }) => (
-    <BottomSheetModalProvider>
-      <NavigationContainer>{children}</NavigationContainer>
-    </BottomSheetModalProvider>
+    <SafeAreaProvider initialMetrics={initialMetrics}>
+      <BottomSheetModalProvider>
+        <NavigationContainer>{children}</NavigationContainer>
+      </BottomSheetModalProvider>
+    </SafeAreaProvider>
   );
 }
 

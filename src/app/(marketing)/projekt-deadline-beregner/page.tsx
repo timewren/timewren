@@ -1,5 +1,6 @@
 import { Calendar, Clock, Target } from "lucide-react";
 import type { Metadata } from "next";
+import { localDay } from "@/components/marketing/local-date";
 import { ProjectDeadlineCalculator } from "@/components/marketing/ProjectDeadlineCalculator";
 import { SEOPageLayout } from "@/components/marketing/SEOPageLayout";
 import { ToolLeadCapture } from "@/components/marketing/ToolLeadCapture";
@@ -136,7 +137,7 @@ export default function ProjektDeadlineBeregnerPage() {
       <section className="border-t bg-slate-50/50 px-4 py-16 sm:px-6 lg:px-8">
         <div className="mx-auto max-w-5xl">
           <ToolUsageTracker tool="projekt-deadline-beregner">
-            <ProjectDeadlineCalculator />
+            <ProjectDeadlineCalculator builtOn={localDay(new Date())} />
           </ToolUsageTracker>
           <ToolLeadCapture tool="projekt-deadline-beregner" />
         </div>

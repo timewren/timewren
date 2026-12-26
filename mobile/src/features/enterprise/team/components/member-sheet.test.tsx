@@ -1,8 +1,9 @@
 import type { BottomSheetModal } from '@gorhom/bottom-sheet';
 import type { TeamMember } from '../team-logic';
 import * as React from 'react';
+import { ScrollView } from 'react-native';
 import i18n from '~/lib/i18n';
-import { fireEvent, screen, setup } from '~/lib/test-utils';
+import { fireEvent, screen, setup, within } from '~/lib/test-utils';
 import { MemberSheet } from './member-sheet';
 
 /**
@@ -78,5 +79,14 @@ describe('genåbning af en godkendt uge', () => {
     fireEvent.changeText(screen.getByTestId('reopen-reason'), '  Glemt sygedag  ');
     fireEvent.press(screen.getByTestId('reopen-confirm'));
     expect(onReopen).toHaveBeenCalledWith('u1', 'Glemt sygedag');
+  });
+
+  it('lader knappen virke ved første tryk med åbent tastatur', () => {
+    setup(<Harness onReopen={jest.fn()} />);
+    fireEvent.press(screen.getByTestId('reopen'));
+
+    const scroll = screen.UNSAFE_getByType(ScrollView);
+    expect(within(scroll).getByTestId('reopen-confirm')).toBeOnTheScreen();
+    expect(scroll.props.keyboardShouldPersistTaps).toBe('handled');
   });
 });

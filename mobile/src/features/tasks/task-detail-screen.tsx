@@ -18,6 +18,7 @@ import {
   Select,
   Text,
 } from '~/components/ui';
+import { discardDraft, useFormDraft } from '~/features/drafts/use-form-draft';
 import { errorMessage, trpc } from '~/lib/api';
 import { formatDateRelative, formatDecimalInput, isUnreadableNumber, toISODate } from '~/lib/format';
 import { translate } from '~/lib/i18n';
@@ -39,10 +40,18 @@ import {
 
 type Task = RouterOutputs['tasks']['getById'];
 
+const taskEditDraft = (id: string) => `tasks/${id}`;
+
 export function TaskDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const task = trpc.tasks.getById.useQuery({ id }, { enabled: !!id });
   const [editing, setEditing] = React.useState(false);
+  /** Blyanten lukker også redigeringen igen, og det er at annullere. */
+  const toggleEdit = () => {
+    if (editing)
+      discardDraft(taskEditDraft(id));
+    setEditing(!editing);
+  };
   const refresh = React.useCallback(() => void task.refetch(), [task]);
 
   useAnnounceLoaded(task, translate('common.loaded'));
@@ -53,7 +62,7 @@ export function TaskDetailScreen() {
       back
       refreshing={task.isRefetching}
       onRefresh={refresh}
-      right={task.data ? <IconButton icon={Pencil} label={translate('tasks.edit')} onPress={() => setEditing(e => !e)} testID="task-edit" /> : null}
+      right={task.data ? <IconButton icon={Pencil} label={translate('tasks.edit')} onPress={toggleEdit} testID="task-edit" /> : null}
     >
       {task.isLoading
         ? <ListSkeleton rows={3} />
@@ -224,11 +233,15 @@ function DangerZone({ task }: { task: Task }) {
 }
 
 function TaskEditForm({ task, onDone }: { task: Task; onDone: () => void }) {
-  const [title, setTitle] = React.useState(task.title);
-  const [description, setDescription] = React.useState(task.description ?? '');
-  const [priority, setPriority] = React.useState<TaskPriority>((task.priority as TaskPriority) ?? 'medium');
-  const [deadline, setDeadline] = React.useState<Date | null>(() => (task.deadline ? new Date(task.deadline) : null));
-  const [estimate, setEstimate] = React.useState(() => (task.estimatedMinutes ? formatDecimalInput(task.estimatedMinutes / 60) : ''));
+  const { values, setValues, clear, restored } = useFormDraft(taskEditDraft(task.id), () => ({
+    title: task.title,
+    description: task.description ?? '',
+    priority: (task.priority as TaskPriority) ?? 'medium',
+    deadline: task.deadline ? new Date(task.deadline) : null,
+    estimate: task.estimatedMinutes ? formatDecimalInput(task.estimatedMinutes / 60) : '',
+  }), { edit: true });
+  const { title, description, priority, deadline, estimate } = values;
+  const patch = (next: Partial<typeof values>) => setValues(prev => ({ ...prev, ...next }));
   const update = useTaskUpdate(task.id);
   const priorityOptions = React.useMemo(() => TASK_PRIORITIES.map(p => ({ value: p, label: translate(`tasks.priority.${p}`) })), []);
 
@@ -246,19 +259,29 @@ function TaskEditForm({ task, onDone }: { task: Task; onDone: () => void }) {
         deadline,
         estimatedMinutes: parseHoursToMinutes(estimate),
       },
-      { onSuccess: onDone },
+      {
+        onSuccess: () => {
+          clear();
+          onDone();
+        },
+      },
     );
+  };
+
+  const cancel = () => {
+    discardDraft(taskEditDraft(task.id));
+    onDone();
   };
 
   return (
     <Card>
-      <Input label={translate('tasks.form.title')} value={title} onChangeText={setTitle} testID="task-edit-title" />
-      <Input label={translate('tasks.form.description')} value={description} onChangeText={setDescription} multiline testID="task-edit-description" />
-      <Select label={translate('tasks.form.priority')} options={priorityOptions} value={priority} onSelect={v => setPriority(v as TaskPriority)} testID="task-edit-priority" />
-      <DeadlineField value={deadline} onChange={setDeadline} initialText={deadline ? toISODate(deadline) : ''} />
-      <Input label={translate('tasks.form.estimate')} value={estimate} onChangeText={setEstimate} keyboardType="decimal-pad" error={estimateError} testID="task-edit-estimate" />
+      <Input label={translate('tasks.form.title')} value={title} onChangeText={v => patch({ title: v })} testID="task-edit-title" />
+      <Input label={translate('tasks.form.description')} value={description} onChangeText={v => patch({ description: v })} multiline testID="task-edit-description" />
+      <Select label={translate('tasks.form.priority')} options={priorityOptions} value={priority} onSelect={v => patch({ priority: v as TaskPriority })} testID="task-edit-priority" />
+      <DeadlineField key={String(restored)} value={deadline} onChange={d => patch({ deadline: d })} initialText={deadline ? toISODate(deadline) : ''} />
+      <Input label={translate('tasks.form.estimate')} value={estimate} onChangeText={v => patch({ estimate: v })} keyboardType="decimal-pad" error={estimateError} testID="task-edit-estimate" />
       <Button label={translate('tasks.save')} onPress={save} loading={update.isPending} disabled={!title.trim() || !!estimateError} testID="task-edit-save" />
-      <Button variant="ghost" label={translate('tasks.cancel')} onPress={onDone} />
+      <Button variant="ghost" label={translate('tasks.cancel')} onPress={cancel} testID="task-edit-cancel" />
     </Card>
   );
 }

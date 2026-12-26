@@ -10,6 +10,7 @@ import { Input } from '~/components/ui/input';
 import { Select } from '~/components/ui/select';
 import { ListSkeleton } from '~/components/ui/skeleton';
 import { Text } from '~/components/ui/text';
+import { useFormDraft } from '~/features/drafts/use-form-draft';
 import { errorMessage, trpc } from '~/lib/api';
 import { useToday } from '~/lib/hooks/use-today';
 import { translate } from '~/lib/i18n';
@@ -66,12 +67,13 @@ function DaysPreview({ days, type, balance, balanceFailed, open }: PreviewProps)
 }
 
 /** createRequest med haptik, toast, invalidering og tilbage-navigation. */
-function useCreateRequest() {
+function useCreateRequest(onCreated: () => void) {
   const router = useRouter();
   const invalidate = useInvalidateAbsence();
   return trpc.enterprise.createRequest.useMutation({
     onSuccess: () => {
       haptic(true);
+      onCreated();
       invalidate();
       showMessage({ message: translate('enterprise.absence.created_toast'), type: 'success' });
       router.back();
@@ -81,6 +83,20 @@ function useCreateRequest() {
       showMessage({ message: errorMessage(e), type: 'danger' });
     },
   });
+}
+
+type AbsenceFormValues = {
+  typeId: string;
+  startDate: string | null;
+  endDate: string | null;
+  openPeriod: boolean;
+  halfDayStart: boolean;
+  halfDayEnd: boolean;
+  note: string;
+};
+
+function emptyAbsence(): AbsenceFormValues {
+  return { typeId: '', startDate: null, endDate: null, openPeriod: false, halfDayStart: false, halfDayEnd: false, note: '' };
 }
 
 /**
@@ -102,15 +118,11 @@ function AbsenceFormFields() {
   const types = useAbsenceTypes();
   const { holidays } = useHolidays();
   const balanceQuery = trpc.enterprise.getVacationBalance.useQuery();
-  const create = useCreateRequest();
 
-  const [typeId, setTypeId] = React.useState<string>('');
-  const [startDate, setStartDate] = React.useState<string | null>(null);
-  const [endDate, setEndDate] = React.useState<string | null>(null);
-  const [openPeriod, setOpenPeriod] = React.useState(false);
-  const [halfDayStart, setHalfDayStart] = React.useState(false);
-  const [halfDayEnd, setHalfDayEnd] = React.useState(false);
-  const [note, setNote] = React.useState('');
+  const { values, setValues, clear } = useFormDraft('enterprise/absence/new', emptyAbsence);
+  const { typeId, startDate, endDate, openPeriod, halfDayStart, halfDayEnd, note } = values;
+  const set = <K extends keyof AbsenceFormValues>(key: K) => (value: AbsenceFormValues[K]) => setValues(prev => ({ ...prev, [key]: value }));
+  const create = useCreateRequest(clear);
 
   const type = types.data?.find(t => t.id === typeId);
   const canOpen = allowsOpenPeriod(type?.category);
@@ -154,15 +166,15 @@ function AbsenceFormFields() {
         placeholder={translate('enterprise.absence.type_placeholder')}
         options={options}
         value={typeId || undefined}
-        onSelect={v => setTypeId(String(v))}
+        onSelect={v => set('typeId')(String(v))}
         testID="absence-type"
       />
-      <DateField label={translate('enterprise.absence.start_date')} value={startDate} onChange={setStartDate} marked={holidayDates} testID="start-date" />
+      <DateField label={translate('enterprise.absence.start_date')} value={startDate} onChange={set('startDate')} marked={holidayDates} testID="start-date" />
       {canOpen
         ? (
             <Switch
               checked={openPeriod}
-              onChange={setOpenPeriod}
+              onChange={set('openPeriod')}
               label={translate('enterprise.absence.open_period')}
               accessibilityLabel={translate('enterprise.absence.open_period')}
               className="mb-3"
@@ -172,18 +184,18 @@ function AbsenceFormFields() {
         : null}
       {open
         ? null
-        : <DateField label={translate('enterprise.absence.end_date')} value={endDate} onChange={setEndDate} minDate={startDate ?? undefined} marked={holidayDates} testID="end-date" />}
+        : <DateField label={translate('enterprise.absence.end_date')} value={endDate} onChange={set('endDate')} minDate={startDate ?? undefined} marked={holidayDates} testID="end-date" />}
       <View className="mb-3 gap-2">
-        <Switch checked={halfDayStart} onChange={setHalfDayStart} label={translate('enterprise.absence.half_day_start')} accessibilityLabel={translate('enterprise.absence.half_day_start')} testID="half-start" />
+        <Switch checked={halfDayStart} onChange={set('halfDayStart')} label={translate('enterprise.absence.half_day_start')} accessibilityLabel={translate('enterprise.absence.half_day_start')} testID="half-start" />
         {open
           ? null
-          : <Switch checked={halfDayEnd} onChange={setHalfDayEnd} label={translate('enterprise.absence.half_day_end')} accessibilityLabel={translate('enterprise.absence.half_day_end')} testID="half-end" />}
+          : <Switch checked={halfDayEnd} onChange={set('halfDayEnd')} label={translate('enterprise.absence.half_day_end')} accessibilityLabel={translate('enterprise.absence.half_day_end')} testID="half-end" />}
       </View>
       <Input
         label={translate('enterprise.absence.note')}
         placeholder={translate('enterprise.absence.note_placeholder')}
         value={note}
-        onChangeText={setNote}
+        onChangeText={set('note')}
         multiline
         testID="absence-note"
       />

@@ -1,5 +1,5 @@
+import { isTRPCClientError } from '@trpc/client';
 import { isStoreDisconnected } from '~/lib/store-disconnected';
-import { isTRPCClientError } from './trpc';
 
 /** Kendetegn på en forbigående netværksfejl — appen kan intet, og det er ikke en fejl i appen. */
 const NETWORK_HINTS = ['network request failed', 'failed to fetch', 'networkerror'];
@@ -13,10 +13,17 @@ export function hasNetworkHint(message: string): boolean {
   return NETWORK_HINTS.some(hint => lower.includes(hint));
 }
 
-/** Sand hvis fejlen er en tRPC-fejl, der skyldes tabt forbindelse. */
+/**
+ * Sand hvis et tRPC-kald aldrig fik et brugbart svar: forbindelsen blev tabt, eller
+ * noget undervejs (loginside på et netværk, proxy under en deploy) svarede uden JSON.
+ * Det gælder også en HTML-fejlside fra vores egen server; den ses i serverens logs.
+ * Serveren kan godt have udført kaldet.
+ */
 export function isNetworkFailure(error: unknown): boolean {
   if (!isTRPCClientError(error))
     return false;
+  if (error.data == null && error.cause instanceof SyntaxError)
+    return true;
 
   // Ved netfejl er beskeden fra fetch'en ("Network request failed"), og den
   // kan også ligge på `cause` hvis den er blevet pakket ind.
@@ -29,6 +36,9 @@ export function isNetworkFailure(error: unknown): boolean {
  */
 export function shouldReportError(error: unknown): boolean {
   if (isStoreDisconnected(error) || isNetworkFailure(error))
+    return false;
+  // Kald uden om tRPC (login, udbydere) kaster fetch'ens egen fejl.
+  if (error instanceof TypeError && hasNetworkHint(error.message))
     return false;
 
   if (isTRPCClientError(error) && error.data?.code && USER_ERROR_CODES.has(error.data.code))

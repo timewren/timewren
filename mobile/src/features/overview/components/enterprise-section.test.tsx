@@ -1,5 +1,5 @@
 import * as React from 'react';
-import i18n from '~/lib/i18n';
+import i18n, { translate } from '~/lib/i18n';
 import { cleanup, render, screen } from '~/lib/test-utils';
 import { EnterpriseSection } from './enterprise-section';
 
@@ -59,8 +59,9 @@ function findLabel(mønster: RegExp) {
 beforeEach(async () => {
   // Enhedens sprog i testen er en, men brugeren læser dansk
   await i18n.changeLanguage('da');
+  translate.cache.clear?.();
   mockFlex.mockReturnValue(ok({ balance: 12 }));
-  mockVacation.mockReturnValue(ok([{ remaining: 10, periodLabel: '2026' }]));
+  mockVacation.mockReturnValue(ok([{ remaining: 10, periodLabel: '2026', periodStart: '2026-01-01', periodEnd: '2026-12-31' }]));
   mockOvertime.mockReturnValue(ok({ balance: -3, entries: [] }));
   mockTimesheet.mockReturnValue(ok({ weekStatus: 'approved', weeklyHours: 37 }));
 });
@@ -119,5 +120,26 @@ describe('ansættelses-sektionen på overblikket', () => {
 
     expect(findTekst('-3 t')).toBeTruthy();
     expect(findTekst('Godkendt')).toBeTruthy();
+  });
+
+  it.each([
+    ['da', '29,2 dage', 'Ferieår 2026/27'],
+    ['en', '29,2 days', 'Vacation year 2026/27'],
+  ])('viser feriesaldo og ferieår på appens sprog (%s)', async (language, saldo, ferieår) => {
+    await i18n.changeLanguage(language);
+    // `translate` husker teksten uden sproget; appen genstarter ved sprogskift, testen gør ikke
+    translate.cache.clear?.();
+    // Serverens `periodLabel` er altid dansk
+    mockVacation.mockReturnValue(ok([{
+      remaining: 29.2,
+      periodLabel: 'Ferieår 2026/27',
+      periodStart: '2026-09-01',
+      periodEnd: '2027-08-31',
+    }]));
+
+    render(<EnterpriseSection />);
+
+    expect(findTekst(saldo)).toBeTruthy();
+    expect(findTekst(ferieår)).toBeTruthy();
   });
 });

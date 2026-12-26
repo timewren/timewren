@@ -2,14 +2,17 @@ import type { AuthSession } from '~/lib/auth/client';
 import { onlineManager } from '@tanstack/react-query';
 import { TRPCClientError } from '@trpc/client';
 import { create } from 'zustand';
+import { removeDraftsOf } from '~/features/drafts/draft-store';
 import { forgetQuickStart } from '~/features/home/quick-start';
 import { forgetPushSession, releasePushForSignOut } from '~/features/notifications/push-registration';
+import { hasItemsSentAfterLogin } from '~/features/offline/queue-logic';
 import { offlineQueue } from '~/features/offline/queue-store';
 import { queueTimerStop } from '~/features/offline/timer-offline';
 import { getApiUrl } from '~/features/server/server-config';
 import { isLocalOnly } from '~/features/timer/timer-logic';
-import { handOverPendingStop, setPendingStop } from '~/features/timer/timer-recovery';
+import { getPendingStop, handOverPendingStop, setPendingStop } from '~/features/timer/timer-recovery';
 import { getTimerState, timerActions } from '~/features/timer/timer-store';
+import { CLIENT_VERSION } from '~/lib/api/client-version';
 import { offlineReads, subscribeToReadAccessDenials } from '~/lib/api/offline-read-runtime';
 import { cookieProof } from '~/lib/api/offline-read-storage';
 import { queryClient } from '~/lib/api/provider';
@@ -19,6 +22,7 @@ import { authClient, getSessionCookie } from '~/lib/auth/client';
 import { clearExpectedAuthLink } from '~/lib/auth/expected-link';
 import { translate } from '~/lib/i18n';
 import { showMessage } from '~/lib/notify';
+import { storage } from '~/lib/storage';
 import { createSelectors } from '~/lib/utils';
 
 type AuthStatus = 'idle' | 'signOut' | 'signIn';
@@ -64,14 +68,30 @@ function rydBrugerBundetState({ beholdLokalTimer }: { beholdLokalTimer: boolean 
   clearReadContext();
 }
 
+/** Hvornår sessionen forsvandt under en lokal timer (ms). Overlever en genstart. */
+const SESSION_LOST_AT_KEY = 'auth.sessionLostAt';
+
+function huskTabtSession() {
+  // En kold start uden session går samme vej igen og må ikke flytte tidspunktet.
+  if (isLocalOnly(getTimerState()) && !storage.getString(SESSION_LOST_AT_KEY))
+    storage.set(SESSION_LOST_AT_KEY, String(Date.now()));
+}
+
 /**
  * En anden konto overtager telefonen: gem den lokale timer som en post i den
  * hidtidige ejers kø, før den ryddes. Skal kaldes FØR `adoptOwner`.
+ *
+ * Mistede ejeren sin session, slutter posten dér: timeren har ikke kunnet stoppes
+ * siden, og den anden kontos login siger intet om ejerens arbejdstid.
  */
 function gemLokalTimerHosEjeren() {
   const timer = getTimerState();
-  if (isLocalOnly(timer))
-    queueTimerStop(timer, translate('timer.default_description'));
+  if (!isLocalOnly(timer))
+    return;
+  const lostAt = Number(storage.getString(SESSION_LOST_AT_KEY));
+  // Er telefonens ur stillet tilbage, må sluttiden ikke ligge før starten.
+  const now = lostAt > new Date(timer.startTime ?? 0).getTime() ? new Date(lostAt) : undefined;
+  queueTimerStop(timer, translate('timer.default_description'), { now });
 }
 
 let revision = 0;
@@ -144,6 +164,10 @@ const _useAuthStore = create<AuthState>((set, get) => ({
       handOverPendingStop(owner, userId);
     else if (signingOut)
       setPendingStop(null);
+    if (session || signingOut)
+      storage.remove(SESSION_LOST_AT_KEY);
+    else
+      huskTabtSession();
     if (userId) {
       clearExpectedAuthLink();
       offlineQueue().adoptOwner(userId);
@@ -159,8 +183,12 @@ const _useAuthStore = create<AuthState>((set, get) => ({
   hydrate: hydrateSession,
   signOut: async () => {
     signingOut = true;
+    // Er sessionen allerede væk, ved køen stadig, hvem der sidst var logget ind.
+    const userId = (get().session as SessionIdentity | null)?.user?.id ?? get().offlineUserId ?? offlineQueue().ownerUserId;
     get().setSession(null);
-    // Eksplicit log ud: brugeren har valgt det, så også køen tømmes.
+    // Eksplicit log ud: brugeren har valgt det, så også kladder og kø tømmes.
+    if (userId)
+      removeDraftsOf(userId);
     offlineQueue().clearAll();
     try {
       // Push-tokenet afmeldes FØR cookien ryger, ellers kan serveren ikke se,
@@ -177,6 +205,11 @@ const _useAuthStore = create<AuthState>((set, get) => ({
   },
 }));
 
+/** Ligger der tid på telefonen, som bliver sendt ved næste login med samme konto? */
+function harUsendtTid(): boolean {
+  return hasItemsSentAfterLogin(offlineQueue().items, CLIENT_VERSION) || isLocalOnly(getTimerState()) || getPendingStop() !== null;
+}
+
 /**
  * Serveren kender ikke længere sessionen, fx efter en nulstillet adgangskode.
  * Brugeren har ikke selv logget ud, så login-skærmen må ikke komme uden en forklaring.
@@ -190,7 +223,8 @@ function endLostSession() {
     return;
   }
   _useAuthStore.getState().setSession(null);
-  showMessage({ message: translate('auth.session_ended'), type: 'warning', duration: 10_000 });
+  // Timeseddel og overtid har ingen kø, så beskeden må kun love den tid, der ligger her.
+  showMessage({ message: translate(harUsendtTid() ? 'auth.session_ended_unsent' : 'auth.session_ended'), type: 'warning', duration: 10_000 });
 }
 
 /**
@@ -242,7 +276,8 @@ async function askServerAboutSession(request: number) {
     // Et nyt login, et log ud eller en hydrering kom imellem og ved bedre.
     if (request !== revision)
       return;
-    if (error && error.status !== 401 && error.status !== 403)
+    // Kun 401 siger, at sessionen er væk. Et 403 kan komme fra et netværk, der kræver login.
+    if (error && error.status !== 401)
       return;
     if (error || !data)
       endLostSession();
@@ -297,7 +332,11 @@ async function hydrateSession(retry = false) {
     if (request !== revision)
       return;
     if (!cookie) {
-      _useAuthStore.getState().setSession(null);
+      // Var brugeren logget ind, er sessionen mistet. Ellers er der intet at forklare.
+      if (wasSignedIn)
+        endLostSession();
+      else
+        _useAuthStore.getState().setSession(null);
       return true;
     }
     proof = await cookieProof(cookie);
@@ -310,7 +349,7 @@ async function hydrateSession(retry = false) {
     const { data, error } = await authClient.getSession({ query: { disableCookieCache: true }, fetchOptions: { signal: controller.signal } });
     if (request !== revision)
       return;
-    if (error && error.status !== 401 && error.status !== 403)
+    if (error && error.status !== 401)
       throw error;
     const session = error ? null : data;
     if (!session) {
@@ -334,7 +373,7 @@ async function hydrateSession(retry = false) {
       offlineReads.clear();
     }
     if (sameContext)
-      void queryClient.resetQueries();
+      refetchKeepingData();
     return true;
   }
   catch (error) {
@@ -361,14 +400,30 @@ async function hydrateSession(retry = false) {
   }
 }
 
+/**
+ * Samme bruger og organisation som før: genhent, men behold det, skærmene viser.
+ * En nulstilling ville fjerne posten under Ret registrering og dermed lukke
+ * formularen med rettelsen i. Kald uden data startes forfra, så de ikke venter
+ * på et svar, der hører til den gamle læsekontekst.
+ */
+function refetchKeepingData() {
+  void queryClient.resetQueries({ predicate: query => query.state.data === undefined });
+  void queryClient.invalidateQueries({ predicate: query => query.state.data !== undefined });
+}
+
 function isTemporaryFailure(error: unknown) {
   const status = error instanceof TRPCClientError
     ? error.data?.httpStatus ?? (error.meta?.response as Response | undefined)?.status
     : error && typeof error === 'object' && 'status' in error ? error.status : undefined;
   if (typeof status === 'number' && status >= 500 && status < 600)
     return true;
+  // 403 på selve sessionstjekket siger intet om sessionen (se `askServerAboutSession`).
+  // Fra tRPC er det derimod serverens afslag på adgang.
+  if (status === 403 && !(error instanceof TRPCClientError))
+    return true;
   const cause = error instanceof TRPCClientError && !error.data ? error.cause : error;
-  return cause instanceof TypeError || (cause instanceof Error && cause.name === 'AbortError');
+  // SyntaxError: svaret var ikke JSON, så det kom ikke fra vores server.
+  return cause instanceof TypeError || cause instanceof SyntaxError || (cause instanceof Error && cause.name === 'AbortError');
 }
 
 function resetReadNavigation() {

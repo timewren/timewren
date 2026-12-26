@@ -25,7 +25,8 @@
     "or": "or",
     "password": "Password",
     "send_link": "Send sign-in link",
-    "session_ended": "You have been signed out. Sign in again to continue. Time that has not been sent yet stays on the phone and is sent when you sign in with the same account.",
+    "session_ended": "You have been signed out. Sign in again to continue. If you were filling in a form, you can usually continue when you open it again.",
+    "session_ended_unsent": "You have been signed out. Sign in again to continue. Time waiting on the phone is sent when you sign in with the same account. If you were filling in a form, you can usually continue when you open it again.",
     "sign_in": "Sign in",
     "signup": {
       "have_account": "Already have an account? Sign in",
@@ -262,6 +263,7 @@
     "close": "Close",
     "close_hint": "Closes the dialog",
     "delete": "Delete",
+    "draft_restored": "We’ve restored what you were writing.",
     "error": "Error",
     "error_generic": "Something went wrong",
     "error_load": "Could not load data.",
@@ -276,6 +278,7 @@
     "next_year": "Next year",
     "no": "No",
     "no_data": "No data",
+    "no_server": "Can’t reach the server. Check your network and try again. Some Wi-Fi networks require you to sign in through the browser first.",
     "not_found_body": "The page you're looking for doesn't exist.",
     "not_found_title": "Page not found",
     "previous": "Previous",
@@ -1200,8 +1203,7 @@
     "top_clients_empty": "Track time on a client to see the split",
     "unbilled": "Unbilled",
     "unbilled_hint": "{{hours}} · {{count}} entries",
-    "vacation_balance": "Vacation balance",
-    "vacation_days": "{{count}} days"
+    "vacation_balance": "Vacation balance"
   },
   "plan": {
     "account_note": "The subscription belongs to your account, so you have it on all your devices.",

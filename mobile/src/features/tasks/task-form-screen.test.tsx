@@ -6,6 +6,7 @@ const mockCreate = jest.fn();
 
 jest.mock('expo-router', () => ({
   useLocalSearchParams: () => ({}),
+  useNavigation: () => ({ addListener: () => () => {} }),
   useRouter: () => ({ back: jest.fn(), replace: jest.fn() }),
 }));
 jest.mock('~/lib/api', () => ({

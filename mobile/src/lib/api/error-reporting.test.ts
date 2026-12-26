@@ -30,6 +30,13 @@ describe('isNetworkFailure', () => {
     expect(isNetworkFailure(networkError('NetworkError when attempting to fetch resource.'))).toBe(true);
   });
 
+  it('regner et svar uden JSON som tabt forbindelse, men kun fra et kald', () => {
+    const cause = new SyntaxError('JSON Parse error: Unexpected character: <');
+    expect(isNetworkFailure(TRPCClientError.from(cause))).toBe(true);
+    expect(isNetworkFailure(cause)).toBe(false);
+    expect(shouldReportError(cause)).toBe(true);
+  });
+
   it('lader serverfejl være serverfejl', () => {
     expect(isNetworkFailure(trpcError('Database kunne ikke nås', 'INTERNAL_SERVER_ERROR'))).toBe(false);
   });
@@ -43,6 +50,10 @@ describe('isNetworkFailure', () => {
 describe('shouldReportError', () => {
   it('dæmper forbigående netværksfejl', () => {
     expect(shouldReportError(trpcError('Network request failed'))).toBe(false);
+  });
+
+  it('dæmper også netfejl fra kald uden om tRPC', () => {
+    expect(shouldReportError(new TypeError('Network request failed'))).toBe(false);
   });
 
   it.each(['UNAUTHORIZED', 'FORBIDDEN', 'BAD_REQUEST', 'NOT_FOUND'])('dæmper brugerfejl %s', (code) => {

@@ -1,8 +1,8 @@
 import type { BottomSheetModal } from '@gorhom/bottom-sheet';
 import * as React from 'react';
-import { Alert, Pressable, Share } from 'react-native';
+import { Alert, Pressable, ScrollView, Share } from 'react-native';
 import i18n from '~/lib/i18n';
-import { fireEvent, screen, setup, waitFor } from '~/lib/test-utils';
+import { fireEvent, screen, setup, waitFor, within } from '~/lib/test-utils';
 import { ShareReportSheet } from './share-report-sheet';
 
 /**
@@ -265,6 +265,17 @@ describe('de eksisterende links', () => {
 
     svar({ success: true });
     await waitFor(() => expect(screen.getByTestId('share-revoke-l1').props.accessibilityState.disabled).toBe(false));
+  });
+});
+
+describe('arkets indhold', () => {
+  it('kan rulles, og knappen virker ved første tryk med åbent tastatur', () => {
+    setup(<Harness />);
+
+    const scroll = screen.UNSAFE_getByType(ScrollView);
+    expect(within(scroll).getByTestId('share-name')).toBeOnTheScreen();
+    expect(within(scroll).getByTestId('share-create')).toBeOnTheScreen();
+    expect(scroll.props.keyboardShouldPersistTaps).toBe('handled');
   });
 });
 

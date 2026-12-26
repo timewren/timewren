@@ -17,7 +17,7 @@ import { useToday } from '~/lib/hooks/use-today';
 import { translate } from '~/lib/i18n';
 import { useReportLoad } from '~/lib/notify';
 import { ScreenLoad } from '~/lib/notify-load';
-import { calendarWeeks, formatDays, pickCurrentBalance, rangeOverlaps } from './absence-logic';
+import { calendarWeeks, formatDays, pickCurrentBalance, rangeOverlaps, vacationYearText } from './absence-logic';
 import { AbsenceRequestRow } from './components/absence-request-row';
 import { CalendarStrip } from './components/calendar-strip';
 import { useHolidays, useMyRequests } from './use-absence';
@@ -50,8 +50,8 @@ function BalanceCards({ balance, isLoading }: { balance: VacationBalance | undef
           testID="extra-balance"
         />
       </View>
-      {balance?.periodLabel
-        ? <Text className="mt-1 text-xs text-muted-foreground">{translate('enterprise.absence.balance_period', { period: balance.periodLabel })}</Text>
+      {balance
+        ? <Text className="mt-1 text-xs text-muted-foreground">{vacationYearText(balance)}</Text>
         : null}
     </View>
   );

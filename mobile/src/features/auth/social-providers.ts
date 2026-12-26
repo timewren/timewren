@@ -33,16 +33,16 @@ export async function fetchProviderFlags(): Promise<ProviderFlags> {
   if (res.status === 204)
     return {};
   const body = await res.text();
-  if (body.trim()) {
-    try {
-      const flags: unknown = JSON.parse(body);
-      if (flags && typeof flags === 'object' && !Array.isArray(flags))
-        return flags as ProviderFlags;
-    }
-    catch {
-      // A truncated response must not replace the last successful query.
-    }
+  let flags: unknown;
+  try {
+    flags = JSON.parse(body);
   }
+  catch {
+    // A truncated response must not replace the last successful query.
+    throw new TypeError('Network request failed: invalid providers response');
+  }
+  if (flags && typeof flags === 'object' && !Array.isArray(flags))
+    return flags as ProviderFlags;
   throw new Error('Invalid providers response');
 }
 

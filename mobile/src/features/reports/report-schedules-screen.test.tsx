@@ -59,7 +59,7 @@ jest.mock('~/lib/notify', () => ({
   showMessage: (...args: unknown[]) => mockToast(...args),
   useReportLoad: () => {},
 }));
-jest.mock('expo-router', () => ({ useRouter: () => ({ back: mockBack, push: mockPush }) }));
+jest.mock('expo-router', () => ({ useNavigation: () => ({ addListener: () => () => {} }), useRouter: () => ({ back: mockBack, push: mockPush }) }));
 
 const PAID = { status: 'active', isFree: false, isTrialExpired: false, pastDueSince: null };
 const FREE = { ...PAID, status: 'free', isFree: true };

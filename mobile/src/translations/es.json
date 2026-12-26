@@ -25,7 +25,8 @@
     "or": "o",
     "password": "Contraseña",
     "send_link": "Enviar enlace de inicio de sesión",
-    "session_ended": "Se ha cerrado tu sesión. Inicia sesión de nuevo para continuar. El tiempo que aún no se ha enviado se queda en el teléfono y se envía cuando inicies sesión con la misma cuenta.",
+    "session_ended": "Se ha cerrado tu sesión. Inicia sesión de nuevo para continuar. Si estabas rellenando un formulario, normalmente podrás continuar al abrirlo de nuevo.",
+    "session_ended_unsent": "Se ha cerrado tu sesión. Inicia sesión de nuevo para continuar. El tiempo pendiente en el teléfono se envía cuando inicies sesión con la misma cuenta. Si estabas rellenando un formulario, normalmente podrás continuar al abrirlo de nuevo.",
     "sign_in": "Iniciar sesión",
     "signup": {
       "have_account": "¿Ya tienes cuenta? Inicia sesión",
@@ -262,6 +263,7 @@
     "close": "Cerrar",
     "close_hint": "Cierra el cuadro de diálogo",
     "delete": "Eliminar",
+    "draft_restored": "Hemos recuperado lo que estabas escribiendo.",
     "error": "Error",
     "error_generic": "Algo salió mal",
     "error_load": "No se pudieron cargar los datos.",
@@ -276,6 +278,7 @@
     "next_year": "Año siguiente",
     "no": "No",
     "no_data": "Sin datos",
+    "no_server": "No hay conexión con el servidor. Comprueba la red e inténtalo de nuevo. En algunas redes wifi primero debes iniciar sesión en el navegador.",
     "not_found_body": "La página que buscas no existe.",
     "not_found_title": "Página no encontrada",
     "previous": "Anterior",
@@ -1200,8 +1203,7 @@
     "top_clients_empty": "Registra tiempo para un cliente y verás el reparto",
     "unbilled": "Sin facturar",
     "unbilled_hint": "{{hours}} · {{count}} registros",
-    "vacation_balance": "Saldo de vacaciones",
-    "vacation_days": "{{count}} días"
+    "vacation_balance": "Saldo de vacaciones"
   },
   "plan": {
     "account_note": "La suscripción pertenece a tu cuenta, así que la tienes en todos tus dispositivos.",

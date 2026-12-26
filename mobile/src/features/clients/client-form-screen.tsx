@@ -5,6 +5,7 @@ import { Check } from 'lucide-react-native';
 import * as React from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, View } from 'react-native';
 import { Button, ErrorState, Input, ListSkeleton, Screen, Text } from '~/components/ui';
+import { useFormDraft } from '~/features/drafts/use-form-draft';
 import { errorMessage, trpc, useInvalidateDirectory } from '~/lib/api';
 import { translate } from '~/lib/i18n';
 import { showMessage, useAnnounceLoaded } from '~/lib/notify';
@@ -35,12 +36,17 @@ export function ClientFormScreen() {
 function ClientForm({ existing }: { existing: Client | undefined }) {
   const router = useRouter();
   const invalidateDirectory = useInvalidateDirectory();
-  const [values, setValues] = React.useState<ClientFormValues>(() => (existing ? fromClient(existing) : EMPTY_CLIENT));
+  const { values, setValues, clear } = useFormDraft<ClientFormValues>(
+    existing ? `clients/${existing.id}` : 'clients/new',
+    () => (existing ? fromClient(existing) : EMPTY_CLIENT),
+    { edit: !!existing },
+  );
   const [errors, setErrors] = React.useState<ClientFormErrors>({});
   const set = <K extends keyof ClientFormValues>(key: K) => (value: ClientFormValues[K]) =>
     setValues(prev => ({ ...prev, [key]: value }));
 
   const onSuccess = (message: string) => {
+    clear();
     invalidateDirectory();
     showMessage({ message, type: 'success' });
     router.back();

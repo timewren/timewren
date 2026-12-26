@@ -1,7 +1,8 @@
 "use client";
 
 import { Plus, Printer, Trash2 } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { localDay } from "./local-date";
 
 interface LineItem {
   id: number;
@@ -16,7 +17,14 @@ function createLineItem(): LineItem {
   return { id: nextId++, description: "", hours: 0, rate: 0 };
 }
 
-export function FakturaSkabelon() {
+/** The due date suggested for an invoice: 30 days after `day` (YYYY-MM-DD). */
+function defaultDueDate(day: string): string {
+  const due = new Date(`${day}T12:00:00`);
+  due.setDate(due.getDate() + 30);
+  return localDay(due);
+}
+
+export function FakturaSkabelon({ builtOn }: { builtOn: string }) {
   const [companyName, setCompanyName] = useState("Dit Firma ApS");
   const [companyAddress, setCompanyAddress] = useState(
     "Firmavej 1, 2100 København",
@@ -27,12 +35,15 @@ export function FakturaSkabelon() {
     "Kundevej 42, 8000 Aarhus",
   );
   const [invoiceNumber, setInvoiceNumber] = useState("2026-001");
-  const [invoiceDate, setInvoiceDate] = useState(
-    new Date().toISOString().split("T")[0],
-  );
-  const [dueDate, setDueDate] = useState(
-    new Date(Date.now() + 30 * 86400000).toISOString().split("T")[0],
-  );
+  // The page is built statically: the first render must use the build day,
+  // or hydration fails (React #418). The visitor's own date follows on mount.
+  const [invoiceDate, setInvoiceDate] = useState(builtOn);
+  const [dueDate, setDueDate] = useState(() => defaultDueDate(builtOn));
+  useEffect(() => {
+    const today = localDay(new Date());
+    setInvoiceDate(today);
+    setDueDate(defaultDueDate(today));
+  }, []);
   const [lineItems, setLineItems] = useState<LineItem[]>([
     { id: nextId++, description: "Webudvikling", hours: 10, rate: 850 },
     { id: nextId++, description: "Design", hours: 5, rate: 750 },

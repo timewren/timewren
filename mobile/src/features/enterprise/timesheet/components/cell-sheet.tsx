@@ -4,7 +4,7 @@ import { Pressable, View } from 'react-native';
 import { twMerge } from 'tailwind-merge';
 import { useUniwind } from 'uniwind';
 import { Button, colors, Modal, Text } from '~/components/ui';
-import { BottomSheetTextInput, BottomSheetView } from '~/components/ui/bottom-sheet';
+import { BottomSheetScrollView, BottomSheetTextInput } from '~/components/ui/bottom-sheet';
 import { formatDateLong, formatDecimalInput, formatHours } from '~/lib/format';
 import { translate } from '~/lib/i18n';
 import { parseHoursInput } from '../week';
@@ -72,7 +72,7 @@ export function CellSheet({ ref, target, onSave, onDismiss }: CellSheetProps) {
       keyboardBehavior="interactive"
       keyboardBlurBehavior="restore"
     >
-      <BottomSheetView className="px-4 pb-6">
+      <BottomSheetScrollView contentContainerClassName="px-4 pb-6" keyboardShouldPersistTaps="handled">
         {target
           ? (
               <>
@@ -134,7 +134,7 @@ export function CellSheet({ ref, target, onSave, onDismiss }: CellSheetProps) {
               </>
             )
           : null}
-      </BottomSheetView>
+      </BottomSheetScrollView>
     </Modal>
   );
 }

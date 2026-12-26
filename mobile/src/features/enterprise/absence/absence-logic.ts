@@ -144,7 +144,18 @@ export function pickCurrentBalance<T extends BalanceLike>(balances: readonly T[]
   return balances.find(b => b.periodStart <= today && b.periodEnd >= today) ?? balances[0];
 }
 
-/** "6. sep. – 10. sep." / "6. sep." / "Fra 6. sep." (åben periode) */
+/**
+ * "Ferieår 2026/27", eller "Ferieår 2026" når ferieåret følger kalenderåret. Bygges af datoerne,
+ * fordi serverens `periodLabel` er færdig dansk tekst.
+ */
+export function vacationYearText(balance: BalanceLike): string {
+  const startYear = balance.periodStart.slice(0, 4);
+  const endYear = balance.periodEnd.slice(0, 4);
+  const period = startYear === endYear ? startYear : `${startYear}/${endYear.slice(2)}`;
+  return translate('enterprise.absence.balance_period', { period });
+}
+
+/** "6. sep. – 10. sep." /"6. sep." / "Fra 6. sep." (åben periode) */
 export function formatAbsenceRange(range: RangeLike, fmt: (d: string) => string): string {
   if (!range.endDate)
     return `Fra ${fmt(range.startDate)}`;

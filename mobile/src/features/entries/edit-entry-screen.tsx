@@ -17,7 +17,6 @@ import { confirmDelete, showApiError, useEntryActions, useInvalidateEntries } fr
 import { useEntryFormState } from './use-entry-form';
 
 function EditForm({ entry }: { entry: TimeEntryDetail }) {
-  useHoldLostSession();
   const router = useRouter();
   const caps = useCapabilities();
   const klippekort = caps.isEnabled('klippekort');
@@ -90,17 +89,19 @@ function EditForm({ entry }: { entry: TimeEntryDetail }) {
 }
 
 export function EditEntryScreen() {
+  useHoldLostSession();
   const { id } = useLocalSearchParams<{ id: string }>();
   const query = trpc.time.getById.useQuery({ id: id ?? '' }, { enabled: !!id });
   useAnnounceLoaded(query, translate('common.loaded'));
   return (
     <Screen title={translate('entries.edit_title')} back scrollProps={{ keyboardDismissMode: 'on-drag' }}>
-      {query.isLoading
-        ? <ListSkeleton rows={4} />
-        : query.isError
-          ? <ErrorState message={errorMessage(query.error)} onRetry={query.refetch} />
-          : query.data
-            ? <EditForm key={query.data.id} entry={query.data} />
+      {/* Data først: et mislykket genhent må ikke lukke formularen med en rettelse i. */}
+      {query.data
+        ? <EditForm key={query.data.id} entry={query.data} />
+        : query.isLoading
+          ? <ListSkeleton rows={4} />
+          : query.isError
+            ? <ErrorState message={errorMessage(query.error)} onRetry={query.refetch} />
             : <EmptyState title={translate('entries.empty_title')} description={translate('entries.not_found')} compact />}
     </Screen>
   );

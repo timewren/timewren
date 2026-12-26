@@ -20,7 +20,7 @@ import {
   Text,
   useModal,
 } from '~/components/ui';
-import { BottomSheetView } from '~/components/ui/bottom-sheet';
+import { BottomSheetScrollView } from '~/components/ui/bottom-sheet';
 import { clientHref, entryHref } from '~/features/clients/hrefs';
 import { errorMessage, trpc } from '~/lib/api';
 import { formatDateRelative, formatDateShort, formatHours, formatMoney } from '~/lib/format';
@@ -262,11 +262,11 @@ function HoursSheet({ ref, title, noteLabel, requireNote, loading, onSubmit, tes
   };
   return (
     <Modal ref={ref} title={title} snapPoints={['55%']} keyboardBehavior="interactive" keyboardBlurBehavior="restore">
-      <BottomSheetView className="px-4 pb-8">
+      <BottomSheetScrollView contentContainerClassName="px-4 pb-8" keyboardShouldPersistTaps="handled">
         <Input label={translate('prepaid.hours')} value={hours} onChangeText={setHours} error={error} keyboardType="decimal-pad" placeholder={translate('prepaid.hours_placeholder')} testID={`${testID}-hours`} />
         <Input label={noteLabel} value={note} onChangeText={setNote} error={noteError} testID={`${testID}-note`} />
         <Button label={title} loading={loading} onPress={submit} className="mt-2 rounded-xl bg-primary-600" textClassName="text-white" testID={`${testID}-submit`} />
-      </BottomSheetView>
+      </BottomSheetScrollView>
     </Modal>
   );
 }

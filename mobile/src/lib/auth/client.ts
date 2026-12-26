@@ -10,6 +10,7 @@ import Env from 'env';
 import { authStoragePrefix, getApiUrl, timewrenBrand } from '~/features/server/server-config';
 import { clientVersionHeaders } from '~/lib/api/client-version';
 import { SecureStore } from '~/lib/secure-store';
+import { jsonFetch } from './json-fetch';
 
 /**
  * better-auth-klient til native. Sessionscookien gemmes i Keychain/Keystore
@@ -28,7 +29,7 @@ export const authClient = createAuthClient({
   baseURL: getApiUrl(),
   // Klientversionen også på login/session-kald (serveren afviser dem aldrig,
   // men de tæller med i fordelingen på /admin/stabilitet).
-  fetchOptions: { headers: clientVersionHeaders() },
+  fetchOptions: { headers: clientVersionHeaders(), customFetchImpl: jsonFetch },
   plugins: [
     expoPlugin,
     organizationClient(),

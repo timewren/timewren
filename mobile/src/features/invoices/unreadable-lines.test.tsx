@@ -8,7 +8,7 @@ const mockCreate = jest.fn();
 const mockSaveLines = jest.fn();
 const mockUtils = { invoices: { invalidate: jest.fn() }, time: { invalidate: jest.fn() } };
 
-jest.mock('expo-router', () => ({ useRouter: () => ({ back: jest.fn(), replace: jest.fn() }) }));
+jest.mock('expo-router', () => ({ useNavigation: () => ({ addListener: () => () => {} }), useRouter: () => ({ back: jest.fn(), replace: jest.fn() }) }));
 jest.mock('~/features/capabilities/use-capabilities', () => ({ useCapabilities: () => ({ isEnabled: () => true }) }));
 jest.mock('~/features/entries/use-entries', () => ({ requiresConnection: () => false }));
 jest.mock('~/lib/notify', () => ({ showMessage: jest.fn() }));
@@ -20,7 +20,7 @@ jest.mock('~/components/ui', () => {
     Select: ({ onSelect, testID }: { onSelect: (value: string) => void; testID: string }) => <Pressable testID={testID} onPress={() => onSelect('klient-1')} />,
   };
 });
-jest.mock('~/components/ui/bottom-sheet', () => ({ BottomSheetView: jest.requireActual('react-native').View }));
+jest.mock('~/components/ui/bottom-sheet', () => ({ BottomSheetScrollView: jest.requireActual('react-native').View }));
 jest.mock('~/lib/api', () => ({
   errorMessage: () => 'fejl',
   isTRPCClientError: () => false,

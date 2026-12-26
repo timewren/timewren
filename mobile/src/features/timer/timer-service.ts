@@ -1,6 +1,6 @@
 import type { CreateEntryInput, ServerTimerState, SessionGuard, StopOpts, TimerPersisted, TimerSelection } from './timer-logic';
 import type { RouterInputs } from '~/api/app-router';
-import { mayHaveSaved } from '~/features/offline/queue-logic';
+import { isAuthFailure, mayHaveSaved } from '~/features/offline/queue-logic';
 import { trpcClient } from '~/lib/api/trpc';
 import { toCopenhagenISODate } from '~/lib/format';
 import { isPrepaidDeductionError, resolveAutoPrepaidId } from './prepaid-auto';
@@ -67,6 +67,8 @@ export type StopResult
      * 5xx), så posten KAN ligge på serveren. Claimet frigives ikke — et
      * `cancelStop` ville lade en gemt session køre videre (#783). Journalen
      * bliver liggende, og næste stop/recovery gør kæden færdig uden dublet.
+     * Det samme gælder et 401 efter claimet: serveren kan hverken gemme eller
+     * frigive, før brugeren er logget ind igen.
      */
     | { kind: 'save_failed'; error: unknown; claimKept?: boolean };
 
@@ -334,10 +336,24 @@ type FinishArgs = {
 };
 
 /**
- * Slutningen af stop-kæden: opret posten (medmindre den findes i forvejen)
- * og bekræft claimet.
+ * Slutningen af stop-kæden. Claimet er taget, så et 401 på opslaget, gemningen
+ * eller bekræftelsen efterlader serverens række i 'stopping'. På `cancelStop`
+ * tæller det ikke: dér har serveren afvist posten endeligt, og en journal ville
+ * blot sende den samme afviste post igen.
  */
-async function finishStop({ state, now, opts, version }: FinishArgs): Promise<StopResult> {
+async function finishStop(args: FinishArgs): Promise<StopResult> {
+  try {
+    return await saveAndConfirm(args);
+  }
+  catch (error) {
+    if (isAuthFailure(error))
+      return { kind: 'save_failed', error, claimKept: true };
+    throw error;
+  }
+}
+
+/** Opret posten (medmindre den findes i forvejen) og bekræft claimet. */
+async function saveAndConfirm({ state, now, opts, version }: FinishArgs): Promise<StopResult> {
   const entryInput = buildEntryInput(state, now, opts.fallbackDescription);
   const alreadySaved = findSavedEntry(
     (await trpcClient.time.list.query({
@@ -356,6 +372,8 @@ async function finishStop({ state, now, opts, version }: FinishArgs): Promise<St
       outcome = await createTimerEntry(entryInput, state, { autoPrepaid: opts.autoPrepaid, at: now });
   }
   catch (error) {
+    if (isAuthFailure(error))
+      throw error;
     // Uden et endeligt svar kan posten ligge gemt (svaret gik tabt). Så må
     // claimet ikke frigives: sessionen ville køre videre og blive gemt igen
     // (#783). Journalen gør kæden færdig — `timerSessionId`/`findSavedEntry`

@@ -10,6 +10,10 @@ Groups: `Breaking` (needs a `Migration` group in the same release), `Added`, `Ch
 
 ## [Unreleased]
 
+### Added
+
+- Self-hosting: people can sign in with your own OpenID Connect provider, for example Authelia, Keycloak or Authentik. Set `OIDC_DISCOVERY_URL`, `OIDC_CLIENT_ID` and `OIDC_CLIENT_SECRET`; `OIDC_PROVIDER_NAME` and `OIDC_SCOPES` are optional. It is off until you do. Thanks to @jvengin.
+
 ## [0.44.2] - 2026-12-26
 
 ### Fixed

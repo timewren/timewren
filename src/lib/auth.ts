@@ -70,6 +70,7 @@ import { mcpOAuthPlugins } from "./auth/mcp-oauth";
 import { mcpOAuthDeps } from "./auth/mcp-oauth-access";
 import { microsoftEntra } from "./auth/microsoft-entra";
 import { selectOrgForNewSession } from "./auth/new-session-org";
+import { oidcPlugin, readOidcSettings } from "./auth/oidc";
 import { hasActiveApiKeys, revokeAppAccess } from "./auth/revoke-app-access";
 import { revokeOrgApiKeys } from "./auth/revoke-org-api-keys";
 import { claimSeat, releaseSeat } from "./auth/seat-claim";
@@ -389,6 +390,20 @@ function microsoftPlugins(key: BrandKey) {
       },
     }),
   ];
+}
+
+/**
+ * Generisk OIDC-login (Authelia, Keycloak, …) for brandet; tom uden brandets
+ * OIDC_*-variabler. En halv eller ugyldig opsætning logges og springes over,
+ * så en tastefejl ikke vælter login for alle.
+ */
+function oidcPlugins(key: BrandKey) {
+  const result = readOidcSettings(key);
+  if (result.status === "invalid") {
+    console.warn(`[auth] OIDC login disabled: ${result.reason}`);
+  }
+  if (result.status !== "ok") return [];
+  return [oidcPlugin(result.settings)];
 }
 
 /**
@@ -808,6 +823,9 @@ const authOptions = defineOptions((b: BrandAuthParams) => ({
     // Callback-URL til Azure app registration (better-auth 1.7):
     //   {baseURL}/api/auth/callback/microsoft-entra-id
     ...microsoftPlugins(b.key),
+    // Generisk OIDC (selvhostet IdP). Callback:
+    //   {baseURL}/api/auth/callback/oidc
+    ...oidcPlugins(b.key),
 
     // Admin plugin: unlocks impersonation, ban, and role management.
     // We treat `admin` and `supporter` as admin-capable roles so support

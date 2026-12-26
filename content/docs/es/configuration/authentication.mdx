@@ -96,6 +96,32 @@ Notas:
 - Microsoft: `MICROSOFT_TENANT_ID` es `common` por defecto (cualquier cuenta de Microsoft). Define un GUID de tenant para restringir el inicio de sesión a una organización. Consulta `docs/MICROSOFT-LOGIN-SETUP.md` en el repositorio para los pasos en Azure.
 - Las cuentas de Google y GitHub se vinculan automáticamente cuando la dirección de correo coincide con una cuenta existente. Las cuentas de Discord solo se vinculan cuando Discord indica que la dirección de correo está verificada.
 
+## OpenID Connect (Authelia, Keycloak, Authentik, …)
+
+Si gestionas tu propio proveedor de identidad, TimeWren puede usarlo para iniciar sesión mediante OpenID Connect estándar. Sirve cualquier proveedor que publique un documento de discovery, por ejemplo Authelia, Keycloak, Authentik, Zitadel, Pocket ID o Kanidm.
+
+Registra TimeWren en el proveedor como cliente confidencial con el flujo authorization code y la URI de redirección `{NEXT_PUBLIC_APP_URL}/api/auth/callback/oidc`. Después define:
+
+```dotenv
+OIDC_DISCOVERY_URL=https://auth.example.com/.well-known/openid-configuration
+OIDC_CLIENT_ID=timewren
+OIDC_CLIENT_SECRET=tu-client-secret
+OIDC_PROVIDER_NAME=Authelia
+```
+
+El proveedor solo se ofrece cuando la URL de discovery, el client ID y el client secret están definidos. Una configuración incompleta o una URL de discovery sin https se registra al arrancar y el botón queda oculto. El http simple solo se acepta para localhost.
+
+- El botón dice "Continuar con" y `OIDC_PROVIDER_NAME` (por defecto `SSO`). Aparece por encima de los demás proveedores.
+- `OIDC_SCOPES` define los scopes solicitados, separados por espacios o comas (por defecto `openid profile email`). `openid` siempre se incluye.
+- El ID token siempre se verifica con las claves que publica el proveedor y siempre se usa PKCE, así que el documento de discovery debe incluir un `issuer` y un `jwks_uri`. TimeWren obtiene el documento de discovery en el primer inicio de sesión tras arrancar, así que un proveedor caído nunca bloquea los demás métodos. Todos los endpoints del documento deben usar https. TimeWren no lo comprueba, y con http simple el client secret se envía sin cifrar.
+- Una cuenta del proveedor solo se vincula a una cuenta existente con el mismo correo cuando el proveedor indica que el correo está verificado (`email_verified`). La vinculación en Ajustes, Seguridad tiene el mismo requisito. Usa solo un proveedor que confirme de verdad los correos: si los usuarios pueden cambiar allí su dirección sin confirmarla, pueden llegar a la cuenta de otra persona aquí. Authentik indica desde la versión 2025.10 que todas las direcciones están sin verificar y necesita un scope mapping propio.
+- Una cuenta queda ligada al `issuer` del proveedor y al `sub` del usuario. Si cambia el issuer, los usuarios se vuelven a vincular por su correo verificado en el siguiente inicio de sesión.
+- `ADMIN_EMAIL` funciona como siempre: la cuenta con esa dirección verificada pasa a ser administradora de la instancia.
+- OpenID Connect no cierra el registro normal con correo y contraseña. Configura un servidor de correo, para que las direcciones nuevas deban confirmarse, antes de usarlo en una instancia accesible desde fuera. Sin confirmación, alguien puede registrar primero la dirección de otra persona y compartir la cuenta con ella.
+- La autenticación en dos pasos de TimeWren solo se aplica al inicio de sesión con correo y contraseña. Exige el segundo factor en tu proveedor de identidad.
+- Cerrar sesión en TimeWren no cierra la sesión en el proveedor de identidad.
+- Los clientes MCP que se conectan mediante OAuth usan la misma página de inicio de sesión, así que también pueden entrar con OIDC y después vuelven al paso de autorización.
+
 ## Orígenes de confianza
 
 Los navegadores envían las peticiones desde el origen de `NEXT_PUBLIC_APP_URL`, que siempre es de confianza. Si a la aplicación también se accede desde otro origen web (por ejemplo un segundo dominio), añádelo:

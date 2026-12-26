@@ -1,6 +1,13 @@
 "use client";
 
-import { AlertCircle, Fingerprint, Loader2, Mail, Phone } from "lucide-react";
+import {
+  AlertCircle,
+  Fingerprint,
+  KeyRound,
+  Loader2,
+  Mail,
+  Phone,
+} from "lucide-react";
 import { useTranslations } from "next-intl";
 import { type ReactNode, useEffect, useState } from "react";
 import { useSignupChallenge } from "@/components/auth/SignupChallenge";
@@ -19,6 +26,10 @@ export interface AuthProviders {
   github: boolean;
   discord: boolean;
   microsoft: boolean;
+  /** Generisk OIDC (selvhostet IdP, fx Authelia eller Keycloak). */
+  oidc?: boolean;
+  /** Knapteksten for OIDC (OIDC_PROVIDER_NAME). */
+  oidcName?: string | null;
   email: boolean;
   magicLink: boolean;
   phone: boolean;
@@ -41,6 +52,8 @@ export function fallbackProviders(
     github: oauth,
     discord: oauth,
     microsoft: false,
+    oidc: false,
+    oidcName: null,
     email: true,
     magicLink: true,
     phone: true,
@@ -54,6 +67,8 @@ export function visibleAuthMethods(
   mode: "login" | "register",
 ): string[] {
   const methods: string[] = [];
+  // En selvhostet IdP er sat op med vilje og er typisk den primære vej ind.
+  if (providers.oidc) methods.push("oidc");
   if (providers.google) methods.push("google");
   if (providers.microsoft) methods.push("microsoft");
   if (providers.github) methods.push("github");
@@ -212,11 +227,20 @@ export function SocialAuthButtons({
     fetchProviders();
   }, [brandId]);
 
+  const oidcName = providers?.oidcName || "SSO";
   const handleOAuthSignIn = async (
-    provider: "google" | "github" | "discord" | "microsoft-entra-id",
+    provider: "google" | "github" | "discord" | "microsoft-entra-id" | "oidc",
   ) => {
     setIsLoading(true);
     setError("");
+    const failed = tSocial("oauthFailed", {
+      provider:
+        provider === "microsoft-entra-id"
+          ? "Microsoft"
+          : provider === "oidc"
+            ? oidcName
+            : provider,
+    });
     try {
       if (mode === "register") trackSignup("signup_started", "oauth");
       const source =
@@ -224,7 +248,7 @@ export function SocialAuthButtons({
           ? (calculatorSource(location.search) ??
             timewrenLandingSource(location))
           : undefined;
-      await authClient.signIn.social({
+      const result = await authClient.signIn.social({
         provider,
         callbackURL: dashboardUrl,
         // Nye OAuth-brugere lander med ?signup=oauth så dashboardet kan
@@ -235,15 +259,14 @@ export function SocialAuthButtons({
           ? redirectTo
           : `${newUserUrl}signup=oauth${planQuery && !redirectTo ? `&${planQuery}` : ""}${source ? `&kilde=${source}` : ""}${mode === "register" ? signupCallbackQuery(location.search) : ""}`,
       });
+      // Fx når en selvhostet IdP er nede: better-auth svarer med en fejl i
+      // stedet for at kaste, og knapperne ville ellers være låst.
+      if (result?.error) {
+        setError(translateAuthError(result.error, failed, t));
+        setIsLoading(false);
+      }
     } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : tSocial("oauthFailed", {
-              provider:
-                provider === "microsoft-entra-id" ? "Microsoft" : provider,
-            }),
-      );
+      setError(err instanceof Error ? err.message : failed);
       setIsLoading(false);
     }
   };
@@ -388,7 +411,11 @@ export function SocialAuthButtons({
 
   // Check if any OAuth providers are available
   const hasOAuthProviders =
-    show("google") || show("github") || show("discord") || show("microsoft");
+    show("oidc") ||
+    show("google") ||
+    show("github") ||
+    show("discord") ||
+    show("microsoft");
 
   // Magic link and passkey only work for login, not registration
   const showMagicLink = show("magicLink");
@@ -433,6 +460,18 @@ export function SocialAuthButtons({
         {/* OAuth Buttons - only show if any are available */}
         {hasOAuthProviders && (
           <div className="space-y-2">
+            {show("oidc") && (
+              <button
+                type="button"
+                onClick={() => handleOAuthSignIn("oidc")}
+                disabled={isLoading}
+                className="flex w-full items-center justify-center gap-3 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-4 py-3 text-sm font-medium text-gray-700 dark:text-gray-200 transition-colors hover:bg-gray-50 dark:hover:bg-gray-700 focus:outline-none focus:ring-2 focus:ring-brand-500 focus:ring-offset-2 dark:focus:ring-offset-gray-800 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                <KeyRound className="h-5 w-5" aria-hidden="true" />
+                {tSocial("continueWith", { provider: oidcName })}
+              </button>
+            )}
+
             {show("google") && (
               <button
                 type="button"

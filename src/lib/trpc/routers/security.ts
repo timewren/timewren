@@ -5,6 +5,7 @@ import { z } from "zod";
 import { tr } from "@/i18n/server-text";
 import { deleteSessionsWithAudit } from "@/lib/admin/impersonation-audit";
 import { accountBrand } from "@/lib/auth/account-brand";
+import { oidcSettings } from "@/lib/auth/oidc";
 import { linkableProviders } from "@/lib/auth/social-providers";
 import {
   accounts,
@@ -33,9 +34,8 @@ export const securityRouter = router({
     // udbydere med en TimeWren-klient (auth/social-providers.ts).
     // Entra ID linkes via linkSocial — aldrig via trustedProviders (auto-link
     // på e-mail ville åbne for nOAuth, #470).
-    const availableProviders = linkableProviders(
-      await accountBrand(ctx.db, userId),
-    );
+    const brand = await accountBrand(ctx.db, userId);
+    const availableProviders = linkableProviders(brand);
 
     return {
       accounts: userAccounts.map((account) => ({
@@ -45,6 +45,8 @@ export const securityRouter = router({
         createdAt: account.createdAt,
       })),
       availableProviders,
+      /** Knapteksten for generisk OIDC (OIDC_PROVIDER_NAME). */
+      oidcName: oidcSettings(brand)?.name ?? null,
     };
   }),
 

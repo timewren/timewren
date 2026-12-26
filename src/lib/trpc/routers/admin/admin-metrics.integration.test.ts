@@ -96,6 +96,37 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
       expect(engagement.map((row) => row.id)).toEqual(["real"]);
     });
 
+    it("counts employees with paid out overtime, also after they are deleted", async () => {
+      await db
+        .insert(schema.organizations)
+        .values({ id: "overtime-org", name: "Overtime", slug: "overtime-org" });
+      const row = (
+        userId: string | null,
+        type: "payout" | "used",
+      ): typeof schema.overtimeLedger.$inferInsert => ({
+        organizationId: "overtime-org",
+        userId,
+        type,
+        hours: "-1",
+      });
+      await db
+        .insert(schema.overtimeLedger)
+        .values([
+          row("real", "payout"),
+          row("real", "payout"),
+          row("demo", "payout"),
+          row(null, "payout"),
+          row(null, "used"),
+        ]);
+
+      const adoption = await adminAnalyticsRouter
+        .createCaller(context)
+        .getFeatureAdoptionRates();
+      expect(
+        adoption.find((f) => f.feature === "Udbetalt overtid"),
+      ).toMatchObject({ users: 2 });
+    });
+
     it("keeps demo users out even when test accounts are included", async () => {
       const caller = adminAnalyticsRouter.createCaller(context);
       expect(

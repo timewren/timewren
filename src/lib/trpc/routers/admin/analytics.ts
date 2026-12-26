@@ -5,8 +5,10 @@ import {
   desc,
   eq,
   gte,
+  isNull,
   lte,
   notInArray,
+  or,
   type SQL,
   type SQLWrapper,
   sql,
@@ -42,6 +44,7 @@ import {
   extensionTokens,
   invoices,
   organizations,
+  overtimeLedger,
   prepaidPackages,
   projects,
   sessions,
@@ -996,6 +999,7 @@ export const adminAnalyticsRouter = router({
       calendarUsers,
       extensionUsers,
       taskUsers,
+      overtimePayoutUsers,
     ] = await Promise.all([
       ctx.db.select({ count: count() }).from(users).where(realUsers),
       ctx.db
@@ -1044,6 +1048,21 @@ export const adminAnalyticsRouter = router({
         .from(tasks)
         .innerJoin(users, eq(tasks.userId, users.id))
         .where(and(realUsers, realOrganization(tasks.organizationId))),
+      // Employees with overtime recorded as paid out (#1660). The rows outlive
+      // the account, so a deleted employee still counts.
+      ctx.db
+        .select({
+          count: sql<number>`count(distinct coalesce(${overtimeLedger.userId}, ${overtimeLedger.id}::text))`,
+        })
+        .from(overtimeLedger)
+        .leftJoin(users, eq(overtimeLedger.userId, users.id))
+        .where(
+          and(
+            or(isNull(overtimeLedger.userId), realUsers),
+            realOrganization(overtimeLedger.organizationId),
+            eq(overtimeLedger.type, "payout"),
+          ),
+        ),
     ]);
 
     const total = Number(totalUsers[0]?.count ?? 1);
@@ -1077,6 +1096,11 @@ export const adminAnalyticsRouter = router({
       {
         feature: await tr("adminAnalytics", "featureNames.tasks"),
         users: Number(taskUsers[0]?.count ?? 0),
+        total,
+      },
+      {
+        feature: await tr("adminAnalytics", "featureNames.overtimePayout"),
+        users: Number(overtimePayoutUsers[0]?.count ?? 0),
         total,
       },
     ];

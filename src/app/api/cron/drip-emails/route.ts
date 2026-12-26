@@ -116,8 +116,8 @@ export const GET = withCronLogging("drip-emails", async (_request) => {
 
   for (const { user, prefs } of usersWithPrefs) {
     if (candidates && !candidates.has(user.id)) continue;
-    // Skip if user has disabled drip emails
-    if (prefs && prefs.dripEmails === false) continue;
+    // Fravalget gælder onboarding-mails, ikke linket, der bekræfter adressen
+    if (user.emailVerified && prefs?.dripEmails === false) continue;
 
     if (isTestAccountEmail(user.email)) continue;
     // Hourly runs handle day two and verification reminders. The pending

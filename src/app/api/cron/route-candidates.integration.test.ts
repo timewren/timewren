@@ -463,7 +463,8 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
       ["daily-digest", () => import("./daily-digest/route")],
       ["deadline-alerts", () => import("./deadline-alerts/route")],
     ])("%s sender det samme med færre opslag", async (job, load) => {
-      const winBack = job.endsWith("med win-back");
+      // Startdatoen styrer også inactivity-check
+      const winBack = job !== "drip-emails";
       vi.stubEnv(
         "WIN_BACK_EMAILS_FROM",
         winBack ? "2026-01-01T00:00:00Z" : undefined,
@@ -475,7 +476,8 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
       expect(picked.result).toEqual(all.result);
       // Befolkningen skal kunne afsløre en fejl: nogen får mail, ikke alle.
       expect(all.sent.length, job).toBeGreaterThan(2);
-      expect(all.sent.some((mail) => mail.includes("WinBack"))).toBe(winBack);
+      if (job.startsWith("drip-emails"))
+        expect(all.sent.some((mail) => mail.includes("WinBack"))).toBe(winBack);
       expect(picked.queries).toBeLessThan(all.queries);
       if (process.env.CRON_COUNTS)
         process.stderr.write(

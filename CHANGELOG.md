@@ -10,6 +10,16 @@ Groups: `Breaking` (needs a `Migration` group in the same release), `Added`, `Ch
 
 ## [Unreleased]
 
+## [0.45.1] - 2026-12-26
+
+### Changed
+
+- Cloud: the reminder after 14 days without activity is paused, like the emails after 30 and 60 days. Self-hosted instances still send it.
+
+### Fixed
+
+- People who turned off the onboarding emails still get the reminder to confirm their email address, up to 48 hours after they sign up.
+
 ## [0.45.0] - 2026-12-26
 
 ### Added

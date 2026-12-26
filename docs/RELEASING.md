@@ -172,6 +172,23 @@ releases are expand-only. The older version stays healthy on the newer schema.
 Sign-ups that wait for the email address to be confirmed are completed by the
 newer version, so follow a rollback with a new release.
 
+**Paused emails come back in older versions.** The pause is in the code, so an
+older image sends these emails again, whatever `WIN_BACK_EMAILS_FROM` says:
+
+| Rolled back to | Sends again |
+| --- | --- |
+| 0.45.0 | the reminder after 14 days without activity (`inactivity-check`) |
+| 0.44.2 or older | the same reminder, and the emails after 30 and 60 days (`drip-emails`) |
+
+Prefer a new patch release. If you must roll back that far, stop both jobs
+first: remove the `drip-emails` and `inactivity-check` lines from
+`cron/entrypoint.sh` and deploy the cron sidecar from that, or stop the sidecar,
+which stops every other job too. Start them again only after a version with the
+pause is running. While `drip-emails` is stopped, new users do not get the
+reminder to confirm their email address. Swarm can also roll back by itself to
+the version that ran before; check `version` on `/api/health` after every
+release.
+
 A release whose migration fails does not replace the running version:
 `/api/health` answers 503 (`schema: behind`) while the database lacks a
 migration the image was built with, and Swarm rolls the update back.

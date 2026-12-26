@@ -34,6 +34,11 @@ const CLASSIFIED: Record<string, { klasse: "fakturering"; antal: number }> = {
     antal: 2,
   },
   "src/app/api/cron/drip-emails/route.ts": { klasse: "fakturering", antal: 2 },
+  // Startdatoen for mailen gælder kun Cloud; selvhost sender som altid
+  "src/app/api/cron/inactivity-check/route.ts": {
+    klasse: "fakturering",
+    antal: 2,
+  },
   // Betalingsjobs er no-ops uden betalingsudbyder (#1014)
   "src/app/api/cron/admin-digest/route.ts": { klasse: "fakturering", antal: 2 },
   "src/app/api/cron/churn-playbooks/route.ts": {

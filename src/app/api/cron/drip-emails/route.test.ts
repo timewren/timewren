@@ -504,6 +504,40 @@ describe("drip-emails billing-grene", () => {
     expect(h.remind).toHaveBeenCalledTimes(1);
   });
 
+  it.each([
+    [1, 1],
+    [1.9, 1],
+    // Aldrig bagud: efter 48 timer sendes intet, heller ikke til gamle konti
+    [2.1, 0],
+    [400, 0],
+  ])(
+    "fravalg af onboarding stopper ikke bekræftelseslinket (%d dage: %d)",
+    async (days, times) => {
+      vi.stubEnv("ALUNTA_API_KEY", "cloud-key");
+      h.optedOut = true;
+      h.verified = false;
+      h.signupDaysAgo = days;
+      await run();
+      expect(h.remind).toHaveBeenCalledTimes(times);
+      expect(h.welcome).not.toHaveBeenCalled();
+      expect(sent.names).toEqual([]);
+    },
+  );
+
+  it("fravalg af onboarding stopper velkomst og alle drip-mails", async () => {
+    vi.stubEnv("ALUNTA_API_KEY", "cloud-key");
+    h.optedOut = true;
+    h.pending = true;
+    await run();
+    h.pending = false;
+    for (const days of [1, 20, 90]) {
+      h.lastSeenDaysAgo = days;
+      await run();
+    }
+    expect(h.welcome).not.toHaveBeenCalled();
+    expect(sent.names).toEqual([]);
+  });
+
   it("selvhost: ingen opgraderingsmail ved udløbende prøveperiode", async () => {
     h.lastSeenDaysAgo = 1;
     h.signupDaysAgo = 12;

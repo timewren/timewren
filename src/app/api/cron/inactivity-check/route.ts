@@ -1,4 +1,6 @@
 import { and, desc, eq, ne } from "drizzle-orm";
+import { isBillingEnabled } from "@/lib/billing/billing-enabled";
+import { mailStart } from "@/lib/billing/mail-start";
 import { usersGoneQuiet } from "@/lib/cron/candidates";
 import { getUserOrgId } from "@/lib/cron/get-user-org";
 import { withCronLogging } from "@/lib/cron/log-cron-run";
@@ -54,10 +56,17 @@ export const GET = withCronLogging("inactivity-check", async (_request) => {
     errors.push({ error: "Failed to record activation" });
   }
 
-  const candidates = await usersGoneQuiet(thresholdDate, now);
+  // I Cloud følger mailen samme startdato som win-back efter 30 og 60 dage.
+  // Uden betaling (selvhost) er den en intern påmindelse og altid tændt.
+  const remindFrom = isBillingEnabled()
+    ? mailStart("WIN_BACK_EMAILS_FROM", now.getTime())
+    : new Date(0);
+  const candidates = remindFrom
+    ? await usersGoneQuiet(thresholdDate, now)
+    : null;
 
   for (const { user, prefs } of usersWithPrefs) {
-    if (!candidates.has(user.id)) continue;
+    if (!remindFrom || !candidates?.has(user.id)) continue;
     // Skip if user has no email or has disabled inactivity reminders
     if (!user.email) continue;
     if (prefs && prefs.inactivityReminder === false) continue;
@@ -123,6 +132,11 @@ export const GET = withCronLogging("inactivity-check", async (_request) => {
 
       // Skip if we don't have any activity data (new user with no sessions)
       if (!lastActivityDate) continue;
+
+      // Kun den, der når grænsen på eller efter startdatoen: intet bagud
+      const reachedThreshold =
+        lastActivityDate.getTime() + INACTIVITY_THRESHOLD_DAYS * 86_400_000;
+      if (reachedThreshold < remindFrom.getTime()) continue;
 
       const daysSinceLastActivity = Math.floor(
         (now.getTime() - lastActivityDate.getTime()) / (1000 * 60 * 60 * 24),

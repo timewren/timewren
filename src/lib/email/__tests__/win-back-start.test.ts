@@ -48,15 +48,20 @@ describe("startdato for win-back-mails", () => {
 
   // Login, kvitteringer og driftsmails må aldrig afhænge af datoen, og de to
   // mails må ikke have en vej uden om den.
-  it("læses kun af drip-jobbet og dets udvælgelse, og kun jobbet sender", () => {
+  it("læses kun af de to mailjob og udvælgelsen, og kun jobbene sender", () => {
     expect(filesWith(/WIN_BACK_EMAILS_FROM/)).toEqual([
       "app/api/cron/drip-emails/route.ts",
+      "app/api/cron/inactivity-check/route.ts",
       "lib/billing/mail-start.ts",
       "lib/cron/candidates.ts",
     ]);
     expect(filesWith(/sendDripWinBack\d+Email/)).toEqual([
       "app/api/cron/drip-emails/route.ts",
       "lib/email/drip.ts",
+    ]);
+    expect(filesWith(/sendInactivityEmail/)).toEqual([
+      "app/api/cron/inactivity-check/route.ts",
+      "lib/email/engagement.ts",
     ]);
     expect(filesWith(/<DripWinBack|\bDripWinBack\d+Email,/)).toEqual([
       "lib/email/drip.ts",

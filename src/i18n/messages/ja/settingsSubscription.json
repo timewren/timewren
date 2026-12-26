@@ -79,7 +79,7 @@
   },
   "plan": {
     "current": "現在のプラン",
-    "freeLimits": "最大{maxSeats}ユーザー · 有効なクライアント{maxClients}件中{used}件を使用中。アップグレードすると、クライアント数とユーザー数が増え、請求書と前払いパッケージも使えます。",
+    "freeLimits": "最大{maxSeats}ユーザー · 有効なクライアント{maxClients}件中{used}件を使用中。アップグレードすると、クライアント数とユーザー数が増えます。",
     "seatsIncluded": "{count, plural, other {#ユーザー含む}}",
     "seatsWithExtra": "{count, plural, other {#ユーザー}} · 含まれる{included} + 追加{extra}",
     "foundingDiscount": "{percent}%の創設メンバー割引",

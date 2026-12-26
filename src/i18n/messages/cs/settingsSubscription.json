@@ -79,7 +79,7 @@
   },
   "plan": {
     "current": "Aktuální tarif",
-    "freeLimits": "Až {maxSeats} uživatelů · využito {used} z {maxClients} aktivních klientů. Upgradem získáš více klientů, více uživatelů, fakturaci a balíčky hodin.",
+    "freeLimits": "Až {maxSeats} uživatelů · využito {used} z {maxClients} aktivních klientů. Upgradem získáš více klientů a více uživatelů.",
     "seatsIncluded": "{count, plural, one {# uživatel v ceně} few {# uživatelé v ceně} many {# uživatele v ceně} other {# uživatelů v ceně}}",
     "seatsWithExtra": "{count, plural, one {# uživatel} few {# uživatelé} many {# uživatele} other {# uživatelů}} · {included} v ceně + {extra} navíc",
     "foundingDiscount": "Sleva {percent} % pro zakládající členy",

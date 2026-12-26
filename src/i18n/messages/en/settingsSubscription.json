@@ -84,7 +84,7 @@
   },
   "plan": {
     "current": "Current plan",
-    "freeLimits": "Up to {maxSeats} users · {used} of {maxClients} active clients in use. Upgrade for more clients, more users, invoicing and prepaid packages.",
+    "freeLimits": "Up to {maxSeats} users · {used} of {maxClients} active clients in use. Upgrade for more clients and more users.",
     "seatsIncluded": "{count, plural, one {# user included} other {# users included}}",
     "seatsWithExtra": "{count, plural, one {# user} other {# users}} · {included} incl. + {extra} extra",
     "foundingDiscount": "{percent}% founding member discount",
@@ -208,8 +208,8 @@
     "back": "Back",
     "offerTitle": "Before you go",
     "freeTitle": "The account continues on Free",
-    "freeBody": "After {date} the account continues on Free, which does not include invoicing and prepaid packages. Your data stays, and you can upgrade again whenever you like.",
-    "freeBodyNoDate": "After the period the account continues on Free, which does not include invoicing and prepaid packages. Your data stays, and you can upgrade again whenever you like.",
+    "freeBody": "After {date} the account continues on Free, which limits the number of users and active clients. Your data stays, and you can upgrade again whenever you like.",
+    "freeBodyNoDate": "After the period the account continues on Free, which limits the number of users and active clients. Your data stays, and you can upgrade again whenever you like.",
     "reasons": {
       "too_expensive": "It is too expensive",
       "unused": "I don't use it enough",

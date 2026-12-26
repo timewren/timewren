@@ -79,7 +79,7 @@
   },
   "plan": {
     "current": "Nykyinen paketti",
-    "freeLimits": "Enintään {maxSeats} käyttäjää · {used} / {maxClients} aktiivista asiakasta käytössä. Päivitä saadaksesi lisää asiakkaita, lisää käyttäjiä, laskutuksen ja tuntipaketit.",
+    "freeLimits": "Enintään {maxSeats} käyttäjää · {used} / {maxClients} aktiivista asiakasta käytössä. Päivitä saadaksesi lisää asiakkaita ja käyttäjiä.",
     "seatsIncluded": "{count, plural, one {# käyttäjä sisältyy} other {# käyttäjää sisältyy}}",
     "seatsWithExtra": "{count, plural, one {# käyttäjä} other {# käyttäjää}} · {included} sisältyy + {extra} lisäkäyttäjää",
     "foundingDiscount": "Perustajajäsenen alennus {percent} %",

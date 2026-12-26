@@ -3,11 +3,18 @@ import { and, eq, gte, lt, or, sql } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { alunta, resolveAluntaPlanTier } from "@/lib/alunta";
 import { resolvePrimaryOrgId } from "@/lib/auth/active-org";
+import {
+  futureEndDate,
+  hasEnded,
+  isUnderCancellation,
+  runsUntil,
+} from "@/lib/billing/alunta-ending";
 import { isAluntaEnabled } from "@/lib/billing/billing-enabled";
 import {
   campaignDiscountEndForPayment,
   findCampaignCode,
 } from "@/lib/billing/campaign-codes";
+import { CLEARED_CANCELLATION } from "@/lib/billing/cancellation";
 import {
   formatDuplicateReason,
   isPossibleDuplicateEvent,
@@ -314,16 +321,22 @@ export async function POST(request: Request) {
         case "subscription.renewed":
         case "subscription.resumed":
           reviewNote =
-            (await handleSubscriptionUpdated(payload.data))?.needsReview ??
-            null;
+            (
+              await handleSubscriptionUpdated(payload.data, {
+                resumed: payload.event === "subscription.resumed",
+              })
+            )?.needsReview ?? null;
           break;
 
         case "subscription.cancelled":
         case "subscription.canceled":
         case "subscription.ended":
           reviewNote =
-            (await handleSubscriptionCancelled(payload.data))?.needsReview ??
-            null;
+            (
+              await handleSubscriptionCancelled(payload.data, {
+                ended: payload.event === "subscription.ended",
+              })
+            )?.needsReview ?? null;
           break;
 
         case "subscription.trial_ending":
@@ -590,10 +603,15 @@ async function cancelReplacedSubscriptions(
  */
 async function isLinkedSubStillLive(
   linkedSubUuid: string,
+  /** true: en opsagt sub, der stadig løber, tæller som live. */
+  { countEnding = false }: { countEnding?: boolean } = {},
 ): Promise<boolean | null> {
   try {
     const { data } = await alunta.subscriptions.get(linkedSubUuid);
-    return isLiveAluntaStatus(data.status);
+    return (
+      isLiveAluntaStatus(data.status) ||
+      (countEnding && runsUntil(data) !== null)
+    );
   } catch (err) {
     // 404 = subben findes ikke længere hos Alunta → definitivt ikke live.
     if (err instanceof Error && /Alunta API 404/.test(err.message))
@@ -819,7 +837,9 @@ async function handleCheckoutCompleted(
     return;
   }
 
-  const aluntaStatus = mapAluntaStatus(subData.status || "active");
+  const aluntaStatus = isUnderCancellation(subData)
+    ? endingStatus(subData, sub)
+    : mapAluntaStatus(subData.status || "active");
 
   // Keep trial status if our local subscription is trialing and Alunta says active
   // This means the user added payment during trial — don't end their trial early
@@ -949,6 +969,11 @@ async function handleCheckoutCompleted(
       seatCount,
       maxSeats: seatCount,
       pastDueSince: null,
+      // Ny base-sub: en tidligere opsigelse hører til den gamle (#1298)
+      ...(aluntaStatus === "canceled" ? {} : CLEARED_CANCELLATION),
+      ...(runsUntil(subData)
+        ? { cancelAtPeriodEnd: true, canceledAt: new Date() }
+        : {}),
       updatedAt: new Date(),
     })
     .where(eq(subscriptions.id, sub.id));
@@ -1038,6 +1063,7 @@ async function handleCheckoutCompleted(
 
 async function handleSubscriptionUpdated(
   data: AluntaWebhookPayload["data"],
+  { resumed }: { resumed: boolean },
 ): Promise<HandlerOutcome> {
   const subData = data.subscription;
   const subUuid = subData?.uuid;
@@ -1082,7 +1108,14 @@ async function handleSubscriptionUpdated(
     return storeManagedReview(sub, "subscription.updated", subUuid);
   }
 
-  const newStatus = mapAluntaStatus(subData.status || "active");
+  // En forsinket opdatering må ikke åbne en række, der er lukket.
+  const alreadyClosed =
+    sub.status === "canceled" && sub.aluntaSubscriptionId === subUuid;
+  const newStatus = isUnderCancellation(subData)
+    ? alreadyClosed
+      ? "canceled"
+      : endingStatus(subData, sub)
+    : mapAluntaStatus(subData.status || "active");
 
   // Sync trial end date from Alunta if present
   const trialUpdate: { trialEndsAt?: Date; isTrial?: boolean } = {};
@@ -1167,9 +1200,24 @@ async function handleSubscriptionUpdated(
       })
       .where(eq(subscriptions.id, sub.id));
   } else {
+    // Nyt link eller genoptaget abonnement: opsigelsen gælder ikke længere.
+    // En almindelig opdatering af en opsagt, løbende sub rører den ikke.
+    const reactivated =
+      newStatus !== "canceled" &&
+      !runsUntil(subData) &&
+      (resumed ||
+        sub.status === "canceled" ||
+        sub.aluntaSubscriptionId !== subUuid);
     await db
       .update(subscriptions)
       .set({
+        ...(reactivated ? CLEARED_CANCELLATION : {}),
+        ...(runsUntil(subData)
+          ? {
+              cancelAtPeriodEnd: true,
+              canceledAt: sub.canceledAt ?? new Date(),
+            }
+          : {}),
         status: newStatus,
         isTrial: trialUpdate.isTrial ?? subData.status === "trialing",
         aluntaSubscriptionId: subUuid,
@@ -1215,6 +1263,7 @@ async function handleSubscriptionUpdated(
 
 async function handleSubscriptionCancelled(
   data: AluntaWebhookPayload["data"],
+  { ended }: { ended: boolean },
 ): Promise<HandlerOutcome> {
   const subUuid = data.subscription?.uuid;
   if (!subUuid) return;
@@ -1310,6 +1359,7 @@ async function handleSubscriptionCancelled(
   if (linkedToDifferentSub) {
     const linkedLive = await isLinkedSubStillLive(
       sub.aluntaSubscriptionId as string,
+      { countEnding: true },
     );
     if (linkedLive !== false) {
       console.warn(
@@ -1322,11 +1372,42 @@ async function handleSubscriptionCancelled(
     );
   }
 
+  // Opsagt, men betalt til og med end_date: adgangen bliver, til Alunta
+  // sender subscription.ended. Er seneste faktura ubetalt, er der ingen betalt
+  // adgang at beholde, og kontoen går til Gratis med det samme.
+  const paidUntil =
+    ended || data.subscription?.end_reason === "payment_failure"
+      ? null
+      : futureEndDate(data.subscription);
+  if (paidUntil && isLiveAluntaStatus(sub.status)) {
+    await db
+      .update(subscriptions)
+      .set({
+        cancelAtPeriodEnd: true,
+        canceledAt: sub.cancelAtPeriodEnd
+          ? (sub.canceledAt ?? new Date())
+          : new Date(),
+        currentPeriodEnd: paidUntil,
+        updatedAt: new Date(),
+      })
+      .where(eq(subscriptions.id, sub.id));
+    console.warn(
+      `[Alunta Webhook] Subscription ${subUuid} cancelled, access kept until ${paidUntil.toISOString()}`,
+    );
+    await notifyCancellation(sub.userId);
+    return;
+  }
+
   await db
     .update(subscriptions)
     .set({
       status: "canceled",
-      canceledAt: new Date(),
+      // Alunta melder samme opsigelse flere gange (cancelled, ended og
+      // gentagelser): dagen, kunden sagde op, må ikke flytte sig (#1298).
+      canceledAt:
+        sub.status === "canceled" || sub.cancelAtPeriodEnd
+          ? (sub.canceledAt ?? new Date())
+          : new Date(),
       pastDueSince: null,
       updatedAt: new Date(),
     })
@@ -1336,15 +1417,20 @@ async function handleSubscriptionCancelled(
     `[Alunta Webhook] Subscription cancelled for user ${sub.userId}`,
   );
 
-  // Notify admin of cancellation
+  // Slutter en opsigelse, der allerede er meldt, er den ikke ny.
+  if (ended && (sub.cancelAtPeriodEnd || sub.status === "canceled")) return;
+  await notifyCancellation(sub.userId);
+}
+
+async function notifyCancellation(userId: string) {
   const cancelledUser = await db.query.users.findFirst({
-    where: eq(users.id, sub.userId),
+    where: eq(users.id, userId),
     columns: { name: true, email: true },
   });
   void notifyAdmin("subscription_cancelled", {
     userName: cancelledUser?.name || "ukendt",
     userEmail: cancelledUser?.email,
-    userId: sub.userId,
+    userId,
   });
 }
 
@@ -1520,6 +1606,14 @@ async function handlePaymentFailed(
 
   // Don't move a cancelled subscription into past_due on a payment-retry event.
   if (sub.status === "canceled") return;
+  // Opsagt og ubetalt: ingen rykkere, og der er ingen betalt adgang at beholde.
+  if (sub.cancelAtPeriodEnd && runsUntil(data.subscription)) {
+    await db
+      .update(subscriptions)
+      .set({ status: "canceled", pastDueSince: null, updatedAt: new Date() })
+      .where(eq(subscriptions.id, sub.id));
+    return;
+  }
 
   // A delayed failure may have been superseded by a successful payment.
   if (isDelayed) {
@@ -1689,6 +1783,19 @@ async function resolveUserByExternalId(
  */
 async function resolveUserOrgId(userId: string): Promise<string | null> {
   return resolvePrimaryOrgId({ db, userId });
+}
+
+/**
+ * Lokal status for en sub i `under_cancellation`: adgangen er betalt og
+ * bliver til end_date. En ubetalt faktura bliver ved med at være ubetalt.
+ */
+function endingStatus(
+  subData: NonNullable<AluntaWebhookPayload["data"]["subscription"]>,
+  sub: Pick<LocalSubRow, "status" | "pastDueSince">,
+): string {
+  if (hasEnded(subData)) return "canceled";
+  if (sub.status === "past_due" && sub.pastDueSince) return "past_due";
+  return subData.trial?.is_active ? "trialing" : "active";
 }
 
 function mapAluntaStatus(status: string): string {

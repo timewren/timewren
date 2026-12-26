@@ -79,7 +79,7 @@
   },
   "plan": {
     "current": "Huidig abonnement",
-    "freeLimits": "Tot {maxSeats} gebruikers · {used} van {maxClients} actieve klanten in gebruik. Upgrade voor meer klanten, meer gebruikers, facturatie en urenpakketten.",
+    "freeLimits": "Tot {maxSeats} gebruikers · {used} van {maxClients} actieve klanten in gebruik. Upgrade voor meer klanten en meer gebruikers.",
     "seatsIncluded": "{count, plural, one {# gebruiker inbegrepen} other {# gebruikers inbegrepen}}",
     "seatsWithExtra": "{count, plural, one {# gebruiker} other {# gebruikers}} · {included} inbegrepen + {extra} extra",
     "foundingDiscount": "{percent}% oprichterskorting",

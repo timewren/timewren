@@ -51,6 +51,7 @@ export const GET = withCronLogging("seat-reconciliation", async (_request) => {
       aluntaSubscriptionId: true,
       aluntaCustomerId: true,
       status: true,
+      cancelAtPeriodEnd: true,
       planTier: true,
       maxSeats: true,
       seatCount: true,

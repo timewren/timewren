@@ -114,7 +114,10 @@ vi.mock("@/lib/notifications/admin", () => ({
 const captureRouteError = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/utils/sentry", () => ({ captureRouteError }));
 
-import { sendTrialEndingEmail } from "@/lib/email/billing";
+import {
+  sendPaymentFailedEmail,
+  sendTrialEndingEmail,
+} from "@/lib/email/billing";
 import { notifyAdmin } from "@/lib/notifications/admin";
 import { POST } from "../route";
 
@@ -177,6 +180,7 @@ beforeEach(() => {
   state.cancelled = [];
   captureRouteError.mockClear();
   vi.mocked(sendTrialEndingEmail).mockClear();
+  vi.mocked(sendPaymentFailedEmail).mockClear();
   notifyAdminMock.mockClear();
   // Alunta slået til med secret; makeRequest signerer som Alunta gør
   vi.stubEnv("ALUNTA_API_KEY", "test-alunta-key");
@@ -665,5 +669,291 @@ describe("dobbelt-abonnement-vagt: fallback på customer.uuid (kunde B 1/9-2026)
     expect(state.updates).toEqual([]);
     expect(notifyAdminMock).toHaveBeenCalledTimes(1);
     expect(state.recordedEvents[0].status).toBe("needs_review");
+  });
+});
+
+describe("genkøb rydder den gamle opsigelse (#1298)", () => {
+  const flags = {
+    cancelAtPeriodEnd: true,
+    canceledAt: new Date(Date.now() - 20 * 86_400_000),
+    cancellationReason: "too_expensive",
+  };
+  const cleared = {
+    cancelAtPeriodEnd: false,
+    canceledAt: null,
+    cancellationReason: null,
+    cancellationFeedback: null,
+    cancellationReasonAt: null,
+  };
+  const send = (event: string, uuid: string) =>
+    POST(
+      makeRequest({
+        event,
+        data: {
+          external_customer_id: "org-1",
+          customer: { uuid: "cust-1", name: "Test", email: "t@e.dk" },
+          subscription: {
+            uuid,
+            status: "active",
+            plan: { name: "Team", uuid: TEAM_MONTHLY },
+          },
+        },
+      }),
+    );
+
+  beforeEach(() => {
+    state.aluntaGet = async (uuid) => ({
+      data: { uuid, status: "cancelled" },
+    });
+  });
+
+  it.each(["checkout.completed", "subscription.updated"])(
+    "%s for a new base subscription clears the cancellation",
+    async (event) => {
+      state.subscriptionRow = makeSubRow({ ...flags, status: "canceled" });
+      await send(event, "base-2");
+      expect(state.updates[0]).toMatchObject({
+        aluntaSubscriptionId: "base-2",
+        ...cleared,
+      });
+    },
+  );
+
+  it("subscription.resumed for the linked subscription clears it", async () => {
+    state.subscriptionRow = makeSubRow(flags);
+    await send("subscription.resumed", "base-1");
+    expect(state.updates[0]).toMatchObject(cleared);
+  });
+
+  it("a plain update of a cancelled, still running subscription keeps it", async () => {
+    state.subscriptionRow = makeSubRow(flags);
+    await send("subscription.updated", "base-1");
+    expect(state.updates).toHaveLength(1);
+    expect(state.updates[0]).not.toHaveProperty("cancelAtPeriodEnd");
+    expect(state.updates[0]).not.toHaveProperty("canceledAt");
+  });
+});
+
+describe("canceledAt er dagen, kunden sagde op (#1298)", () => {
+  const before = new Date(Date.now() - 20 * 86_400_000);
+  const cancel = async (event: string, row: Record<string, unknown>) => {
+    state.subscriptionRow = makeSubRow({ canceledAt: before, ...row });
+    await POST(
+      makeRequest({
+        event,
+        data: {
+          external_customer_id: "org-1",
+          subscription: {
+            uuid: "base-1",
+            status: "cancelled",
+            plan: { name: "Team", uuid: TEAM_MONTHLY },
+          },
+        },
+      }),
+    );
+    expect(state.updates).toHaveLength(1);
+    expect(state.updates[0].status).toBe("canceled");
+    return state.updates[0].canceledAt as Date;
+  };
+
+  it.each([
+    ["a repeated webhook", "subscription.cancelled", { status: "canceled" }],
+    ["the end of the period", "subscription.ended", { status: "canceled" }],
+    [
+      "a cancellation made in the app",
+      "subscription.cancelled",
+      { cancelAtPeriodEnd: true },
+    ],
+  ])("keeps the date on %s", async (_name, event, row) => {
+    expect(await cancel(event, row)).toEqual(before);
+  });
+
+  it.each([
+    ["a first cancellation", { canceledAt: null }],
+    ["a leftover date on a subscription that is not cancelled", {}],
+    [
+      "a cancelled row without a date",
+      { status: "canceled", canceledAt: null },
+    ],
+  ])("sets the date on %s", async (_name, row) => {
+    const at = await cancel("subscription.cancelled", row);
+    expect(Date.now() - at.getTime()).toBeLessThan(60_000);
+  });
+});
+
+describe("opsagt abonnement beholder betalt adgang til end_date", () => {
+  const paidUntil = new Date(Date.now() + 20 * 86_400_000);
+  const passed = new Date(Date.now() - 86_400_000);
+  const send = (
+    event: string,
+    subscription: Record<string, unknown> = {},
+    row: Record<string, unknown> = {},
+  ) => {
+    state.subscriptionRow = makeSubRow({ canceledAt: null, ...row });
+    return POST(
+      makeRequest({
+        event,
+        data: {
+          external_customer_id: "org-1",
+          subscription: {
+            uuid: "base-1",
+            status: "under_cancellation",
+            end_date: paidUntil.toISOString(),
+            plan: { name: "Team", uuid: TEAM_MONTHLY },
+            ...subscription,
+          },
+        },
+      }),
+    );
+  };
+
+  it("subscription.cancelled med fremtidig end_date lukker ikke adgangen", async () => {
+    await send("subscription.cancelled");
+    expect(state.updates).toHaveLength(1);
+    expect(state.updates[0]).toMatchObject({
+      cancelAtPeriodEnd: true,
+      canceledAt: expect.any(Date),
+      currentPeriodEnd: paidUntil,
+    });
+    expect(state.updates[0]).not.toHaveProperty("status");
+    expect(state.updates[0]).not.toHaveProperty("pastDueSince");
+    expect(notifyAdminMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("samme regel, når eventet ikke bærer en status", async () => {
+    await send("subscription.cancelled", { status: undefined });
+    expect(state.updates[0]).not.toHaveProperty("status");
+  });
+
+  it("subscription.ended lukker uden at melde opsigelsen igen", async () => {
+    const canceledAt = new Date(Date.now() - 20 * 86_400_000);
+    await send(
+      "subscription.ended",
+      { status: "cancelled" },
+      { cancelAtPeriodEnd: true, canceledAt },
+    );
+    expect(state.updates[0]).toMatchObject({ status: "canceled", canceledAt });
+    expect(notifyAdminMock).not.toHaveBeenCalled();
+  });
+
+  it("subscription.ended uden forudgående opsigelse meldes", async () => {
+    await send("subscription.ended", { status: "cancelled" });
+    expect(state.updates[0]?.status).toBe("canceled");
+    expect(notifyAdminMock).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ["passeret", passed.toISOString()],
+    ["manglende", null],
+    ["ugyldig", "ikke-en-dato"],
+  ])("subscription.cancelled med %s end_date lukker", async (_n, end_date) => {
+    await send("subscription.cancelled", { status: "cancelled", end_date });
+    expect(state.updates[0]?.status).toBe("canceled");
+  });
+
+  it("subscription.cancelled åbner ikke en række, der allerede er afsluttet", async () => {
+    await send("subscription.cancelled", {}, { status: "canceled" });
+    expect(state.updates[0]?.status).toBe("canceled");
+  });
+
+  it.each([
+    ["aktiv", {}, {}, "active"],
+    ["prøveperiode", { trial: { is_active: true } }, {}, "trialing"],
+    [
+      "ubetalt",
+      {},
+      { status: "past_due", pastDueSince: new Date() },
+      "past_due",
+    ],
+    ["passeret slutdato", { end_date: passed.toISOString() }, {}, "canceled"],
+  ])(
+    "subscription.updated med under_cancellation: %s",
+    async (_n, subscription, row, status) => {
+      await send("subscription.updated", subscription, row);
+      expect(state.updates[0]?.status).toBe(status);
+      if (status !== "canceled") {
+        expect(state.updates[0]).toMatchObject({
+          cancelAtPeriodEnd: true,
+          currentPeriodEnd: paidUntil,
+        });
+      }
+    },
+  );
+
+  it.each([
+    ["cancelled, ended", ["cancelled", "ended"], "canceled"],
+    ["ended, cancelled", ["ended", "cancelled"], "canceled"],
+    ["ended, updated", ["ended", "updated"], "canceled"],
+    ["cancelled to gange", ["cancelled", "cancelled"], "active"],
+    ["ended to gange", ["ended", "ended"], "canceled"],
+    [
+      "begge to gange i omvendt rækkefølge",
+      ["ended", "ended", "cancelled", "cancelled"],
+      "canceled",
+    ],
+  ])("rækkefølge: %s", async (_n, events, status) => {
+    let row: Record<string, unknown> = { canceledAt: null };
+    let firstCanceledAt: unknown;
+    for (const event of events) {
+      state.updates = [];
+      await send(`subscription.${event}`, {}, row);
+      row = { ...(state.subscriptionRow ?? {}), ...state.updates[0] };
+      firstCanceledAt ??= row.canceledAt;
+    }
+    expect(row.status).toBe(status);
+    expect(row.canceledAt).toEqual(firstCanceledAt);
+  });
+
+  it("opsagt med ubetalt faktura går til Gratis med det samme", async () => {
+    await send(
+      "subscription.cancelled",
+      {},
+      { status: "past_due", pastDueSince: new Date() },
+    );
+    expect(state.updates[0]).toMatchObject({
+      status: "canceled",
+      pastDueSince: null,
+    });
+  });
+
+  it("opsagt af Alunta på grund af manglende betaling lukker", async () => {
+    await send("subscription.cancelled", { end_reason: "payment_failure" });
+    expect(state.updates[0]?.status).toBe("canceled");
+  });
+
+  it("fejlet betaling efter opsigelsen lukker uden rykker", async () => {
+    await send("subscription.payment_failed", {}, { cancelAtPeriodEnd: true });
+    expect(state.updates).toHaveLength(1);
+    expect(state.updates[0]).toMatchObject({
+      status: "canceled",
+      pastDueSince: null,
+    });
+    expect(sendPaymentFailedEmail).not.toHaveBeenCalled();
+  });
+
+  it("fejlet betaling på et løbende abonnement med et gammelt opsagt-flag rykkes stadig", async () => {
+    await send(
+      "subscription.payment_failed",
+      { status: "past_due", end_date: null },
+      { cancelAtPeriodEnd: true },
+    );
+    expect(state.updates[0]?.status).toBe("past_due");
+    expect(sendPaymentFailedEmail).toHaveBeenCalledTimes(1);
+  });
+
+  it("en ældre subs afslutning lukker ikke en opsagt, løbende række", async () => {
+    state.aluntaGet = async (uuid) => ({
+      data: {
+        uuid,
+        status: "under_cancellation",
+        end_date: paidUntil.toISOString(),
+      },
+    });
+    await send(
+      "subscription.ended",
+      { uuid: "gammel", status: "cancelled" },
+      { cancelAtPeriodEnd: true },
+    );
+    expect(state.updates).toEqual([]);
   });
 });

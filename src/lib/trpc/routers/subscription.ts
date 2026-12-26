@@ -8,6 +8,7 @@ import { st, tr } from "@/i18n/server-text";
 import { AluntaApiError, type AluntaSubscription, alunta } from "@/lib/alunta";
 import { accountBrand } from "@/lib/auth/account-brand";
 import { authBrandForHost } from "@/lib/auth/host-auth";
+import { futureEndDate } from "@/lib/billing/alunta-ending";
 import {
   aluntaInvoiceNumber,
   isOwnAluntaInvoice,
@@ -792,13 +793,18 @@ export const subscriptionRouter = router({
         throw badRequest(await tr("serverErrors", "subscription.noActive"));
       }
 
-      await alunta.subscriptions.cancel(subscription.aluntaSubscriptionId);
+      const { data: cancelled } = await alunta.subscriptions.cancel(
+        subscription.aluntaSubscriptionId,
+      );
+      const periodEnd =
+        futureEndDate(cancelled, now) ?? subscription.currentPeriodEnd;
 
       await ctx.db
         .update(subscriptions)
         .set({
           cancelAtPeriodEnd: true,
           canceledAt: now,
+          currentPeriodEnd: periodEnd,
           updatedAt: now,
           ...cancellationReasonFields(input, now),
         })
@@ -817,16 +823,13 @@ export const subscriptionRouter = router({
             userId,
             fallback: mb?.locale,
           });
-          const endDate = subscription.currentPeriodEnd
-            ? new Date(subscription.currentPeriodEnd).toLocaleDateString(
-                toIntlLocale(mailLocale),
-                {
-                  day: "numeric",
-                  month: "long",
-                  year: "numeric",
-                  timeZone: "Europe/Copenhagen",
-                },
-              )
+          const endDate = periodEnd
+            ? new Date(periodEnd).toLocaleDateString(toIntlLocale(mailLocale), {
+                day: "numeric",
+                month: "long",
+                year: "numeric",
+                timeZone: "Europe/Copenhagen",
+              })
             : await tr(
                 "serverMisc",
                 "mailFallbacks.endOfPeriod",

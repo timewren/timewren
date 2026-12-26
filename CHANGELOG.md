@@ -10,6 +10,15 @@ Groups: `Breaking` (needs a `Migration` group in the same release), `Added`, `Ch
 
 ## [Unreleased]
 
+## [0.46.1] - 2026-12-26
+
+### Fixed
+
+- Cloud: a cancelled subscription keeps its paid access until the end date from the payment provider. Access was closed as soon as the cancellation arrived. The daily check counts subscriptions whose access does not match that date.
+- Cloud: the cancellation receipt shows the date the subscription ends.
+- Deleting an account or organisation whose subscription is already cancelled no longer logs a failed cancellation.
+- The subscription page no longer says that the Free plan lacks invoicing and prepaid packages.
+
 ## [0.46.0] - 2026-12-26
 
 ### Added

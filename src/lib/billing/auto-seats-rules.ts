@@ -15,10 +15,13 @@ export function canAutoExpandTier(opts: {
   planTier: string | null | undefined;
   status: string | null | undefined;
   aluntaSubscriptionId: string | null | undefined;
+  cancelAtPeriodEnd: boolean | null | undefined;
 }): boolean {
   return (
     (opts.planTier === "team" || opts.planTier === "business") &&
     isLiveAluntaStatus(opts.status) &&
+    // Opsagt: køb ikke flere pladser i den sidste periode.
+    !opts.cancelAtPeriodEnd &&
     !!opts.aluntaSubscriptionId
   );
 }

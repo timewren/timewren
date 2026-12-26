@@ -79,7 +79,7 @@
   },
   "plan": {
     "current": "Formule actuelle",
-    "freeLimits": "Jusqu'à {maxSeats} utilisateurs · {used} clients actifs sur {maxClients}. Passez à une formule supérieure pour plus de clients, plus d'utilisateurs, la facturation et les forfaits d'heures.",
+    "freeLimits": "Jusqu'à {maxSeats} utilisateurs · {used} clients actifs sur {maxClients}. Passez à une formule supérieure pour plus de clients et plus d'utilisateurs.",
     "seatsIncluded": "{count, plural, one {# utilisateur inclus} many {# d'utilisateurs inclus} other {# utilisateurs inclus}}",
     "seatsWithExtra": "{count, plural, one {# utilisateur} many {# d'utilisateurs} other {# utilisateurs}} · {included} inclus + {extra} en plus",
     "foundingDiscount": "Remise de membre fondateur de {percent} %",

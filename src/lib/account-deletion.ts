@@ -8,6 +8,7 @@ import {
   exchangeAppleAuthorizationCode,
   revokeAppleTokens,
 } from "@/lib/auth/apple";
+import { cancelUnlessEnding } from "@/lib/billing/alunta-ending";
 import {
   collectAluntaMembershipIds,
   hasMatchingAluntaSubscription,
@@ -606,11 +607,7 @@ export async function deleteUserAccountCompletely(
   for (const sub of subsToCancel) {
     const id = sub.aluntaSubscriptionId as string;
     try {
-      await withTimeout(
-        alunta.subscriptions.cancel(id),
-        15_000,
-        "Alunta-cancel",
-      );
+      await withTimeout(cancelUnlessEnding(id), 15_000, "Alunta-cancel");
       console.info(`[Account Deletion] Alunta-abonnement ${id} annulleret`);
     } catch (err) {
       console.error(

@@ -79,7 +79,7 @@
   },
   "plan": {
     "current": "Mevcut plan",
-    "freeLimits": "En fazla {maxSeats} kullanıcı · {maxClients} etkin müşteriden {used} tanesi kullanımda. Daha fazla müşteri, kullanıcı, faturalandırma ve ön ödemeli paket için planını yükselt.",
+    "freeLimits": "En fazla {maxSeats} kullanıcı · {maxClients} etkin müşteriden {used} tanesi kullanımda. Daha fazla müşteri ve kullanıcı için planını yükselt.",
     "seatsIncluded": "{count, plural, one {# kullanıcı dahil} other {# kullanıcı dahil}}",
     "seatsWithExtra": "{count, plural, one {# kullanıcı} other {# kullanıcı}} · {included} dahil + {extra} ek",
     "foundingDiscount": "%{percent} kurucu üye indirimi",

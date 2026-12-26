@@ -1,5 +1,6 @@
 import { and, desc, eq, inArray, isNotNull, ne } from "drizzle-orm";
 import { AluntaApiError, alunta, isAluntaUpstreamError } from "@/lib/alunta";
+import { hasEnded, runsUntil } from "@/lib/billing/alunta-ending";
 import { isAluntaEnabled } from "@/lib/billing/billing-enabled";
 import {
   findDuplicateSubscriptions,
@@ -54,6 +55,49 @@ const UPSTREAM_ERROR_MESSAGE = /^Alunta (API (5\d\d|429)|svarede ikke)/;
 /** Lokale statusser der betyder at kunden forventes at have præcis ét live abo. */
 const LOCAL_LIVE_STATUSES = ["active", "trialing", "past_due"];
 
+/**
+ * Tæller rækker, hvis adgang ikke følger Aluntas slutdato for et opsagt
+ * abonnement. Kun tal: hverken rækker eller kunder røres.
+ */
+function countCancellationDrift(
+  rows: {
+    aluntaSubscriptionId: string | null;
+    status: string;
+    cancelAtPeriodEnd: boolean | null;
+    currentPeriodEnd: Date | null;
+  }[],
+  aluntaSubs: Awaited<ReturnType<typeof alunta.subscriptions.listAll>>,
+) {
+  const byUuid = new Map(aluntaSubs.map((s) => [s.uuid, s]));
+  const drift = { closedEarly: 0, pastDueWhileEnding: 0, endedStillOpen: 0 };
+  for (const row of rows) {
+    const remote = byUuid.get(row.aluntaSubscriptionId ?? "");
+    if (!remote) {
+      // Slettet hos Alunta efter periodens udløb
+      if (
+        row.cancelAtPeriodEnd &&
+        LOCAL_LIVE_STATUSES.includes(row.status) &&
+        row.currentPeriodEnd &&
+        row.currentPeriodEnd < new Date()
+      ) {
+        drift.endedStillOpen++;
+      }
+      continue;
+    }
+    if (runsUntil(remote)) {
+      if (row.status === "canceled") drift.closedEarly++;
+      if (row.status === "past_due") drift.pastDueWhileEnding++;
+    } else if (
+      row.cancelAtPeriodEnd &&
+      LOCAL_LIVE_STATUSES.includes(row.status) &&
+      hasEnded(remote)
+    ) {
+      drift.endedStillOpen++;
+    }
+  }
+  return drift;
+}
+
 export const GET = withCronLogging(JOB_NAME, async (_request) => {
   // Uden Alunta-nøgle (selvhost, Stripe- eller butiksbetaling) kaldes Alunta
   // aldrig.
@@ -75,6 +119,8 @@ export const GET = withCronLogging(JOB_NAME, async (_request) => {
       aluntaCustomerId: true,
       aluntaSubscriptionId: true,
       status: true,
+      cancelAtPeriodEnd: true,
+      currentPeriodEnd: true,
       storeProvider: true,
       storeStatus: true,
     },
@@ -85,7 +131,11 @@ export const GET = withCronLogging(JOB_NAME, async (_request) => {
     (r) => LOCAL_LIVE_STATUSES.includes(r.status) || isStoreManaged(r),
   );
 
-  if (live.length === 0) {
+  const linked = rows.filter(
+    (r) => r.aluntaSubscriptionId && !isStoreManaged(r),
+  );
+
+  if (live.length === 0 && linked.length === 0) {
     return {
       itemsProcessed: 0,
       itemsSucceeded: 0,
@@ -124,6 +174,14 @@ export const GET = withCronLogging(JOB_NAME, async (_request) => {
       itemsFailed: live.length,
       metadata: { upstreamError, duplicates: [] },
     };
+  }
+
+  const cancellationDrift = countCancellationDrift(linked, aluntaSubs);
+  if (cancellationDrift.endedStillOpen > 0) {
+    // subscription.ended nåede ikke frem, så adgangen står åben.
+    await notifyAdmin("seat_drift", {
+      reason: `${cancellationDrift.endedStillOpen} opsagte abonnementer er sluttet hos Alunta, men har stadig adgang. Tjek subscription.ended i admin/webhooks.`,
+    });
   }
 
   const findings = findDuplicateSubscriptions(
@@ -186,6 +244,7 @@ export const GET = withCronLogging(JOB_NAME, async (_request) => {
     metadata: {
       aluntaSubsFetched: aluntaSubs.length,
       skippedInactive: rows.length - live.length,
+      cancellationDrift,
       duplicates: findings.map((f) => ({
         subscriptionRowId: f.row.id,
         organizationId: f.row.organizationId,

@@ -7,6 +7,7 @@ vi.mock("@/lib/cron/log-cron-run", () => ({
 
 const state = vi.hoisted(() => ({
   rows: [] as unknown[],
+  aluntaSubs: [] as unknown[],
   aluntaCalls: 0,
   aluntaError: null as Error | null,
   networkError: null as Error | null,
@@ -33,7 +34,7 @@ vi.mock("@/lib/alunta", async (importActual) => {
         listAll: vi.fn(async () => {
           state.aluntaCalls++;
           if (state.aluntaError) throw state.aluntaError;
-          return [];
+          return state.aluntaSubs;
         }),
       },
     },
@@ -52,6 +53,7 @@ function aluntaError(status: number): Error {
 }
 vi.mock("@/lib/notifications/admin", () => ({ notifyAdmin: vi.fn() }));
 
+import { notifyAdmin } from "@/lib/notifications/admin";
 import { GET } from "./route";
 
 type Result = {
@@ -71,9 +73,74 @@ const liveRow = {
   aluntaCustomerId: "cust-1",
   aluntaSubscriptionId: "sub-1",
   status: "active",
+  cancelAtPeriodEnd: false,
+  currentPeriodEnd: null,
   storeProvider: null,
   storeStatus: null,
 };
+
+describe("alunta-duplicate-subs tæller opsagte uden for trit", () => {
+  // db-mocken har ingen update: en skrivning ville få kørslen til at fejle.
+  const ending = {
+    uuid: "sub-1",
+    status: "under_cancellation",
+    end_date: new Date(Date.now() + 10 * 86_400_000).toISOString(),
+    customer: { uuid: "cust-1" },
+  };
+  const none = { closedEarly: 0, pastDueWhileEnding: 0, endedStillOpen: 0 };
+
+  beforeEach(() => {
+    state.aluntaError = null;
+    vi.stubEnv("ALUNTA_API_KEY", "cloud-key");
+  });
+  afterEach(() => {
+    state.aluntaSubs = [];
+    vi.unstubAllEnvs();
+  });
+
+  it.each([
+    ["lukket for tidligt", { status: "canceled" }, {}, { closedEarly: 1 }],
+    ["ubetalt", { status: "past_due" }, {}, { pastDueWhileEnding: 1 }],
+    [
+      "sluttet, men stadig åben",
+      { cancelAtPeriodEnd: true },
+      { status: "cancelled", end_date: "2026-01-01" },
+      { endedStillOpen: 1 },
+    ],
+    [
+      "slettet hos Alunta efter udløb",
+      { cancelAtPeriodEnd: true, currentPeriodEnd: new Date("2026-01-01") },
+      { uuid: "anden" },
+      { endedStillOpen: 1 },
+    ],
+    ["i trit", { cancelAtPeriodEnd: true }, {}, {}],
+    [
+      "slutdato passeret",
+      { status: "canceled" },
+      { end_date: "2026-01-01" },
+      {},
+    ],
+    ["skiftet abonnement", { status: "canceled" }, { uuid: "gammel" }, {}],
+    ["Gratis", { status: "free" }, {}, {}],
+    [
+      "købt i appen",
+      { status: "canceled", storeProvider: "app_store", storeStatus: "active" },
+      {},
+      {},
+    ],
+  ])("%s", async (_n, row, remote, expected) => {
+    state.rows = [{ ...liveRow, ...row }];
+    state.aluntaSubs = [{ ...ending, ...remote }];
+    vi.mocked(notifyAdmin).mockClear();
+    expect((await run()).metadata?.cancellationDrift).toEqual({
+      ...none,
+      ...expected,
+    });
+    expect(notifyAdmin).toHaveBeenCalledTimes(
+      "endedStillOpen" in expected ? 1 : 0,
+    );
+  });
+});
 
 describe("alunta-duplicate-subs cron", () => {
   beforeEach(() => {

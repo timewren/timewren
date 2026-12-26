@@ -79,7 +79,7 @@
   },
   "plan": {
     "current": "Nåværende plan",
-    "freeLimits": "Opptil {maxSeats} brukere · {used} av {maxClients} aktive kunder i bruk. Oppgrader for flere kunder, flere brukere, fakturering og klippekort.",
+    "freeLimits": "Opptil {maxSeats} brukere · {used} av {maxClients} aktive kunder i bruk. Oppgrader for flere kunder og flere brukere.",
     "seatsIncluded": "{count, plural, one {# bruker inkludert} other {# brukere inkludert}}",
     "seatsWithExtra": "{count, plural, one {# bruker} other {# brukere}} · {included} inkl. + {extra} ekstra",
     "foundingDiscount": "{percent} % rabatt som grunnleggermedlem",

@@ -36,6 +36,7 @@ describe("auto-seats", () => {
           planTier: "team",
           status: "trialing",
           aluntaSubscriptionId: "x",
+          cancelAtPeriodEnd: false,
         }),
       ).toBe(true);
       expect(
@@ -43,6 +44,7 @@ describe("auto-seats", () => {
           planTier: "solo",
           status: "active",
           aluntaSubscriptionId: "x",
+          cancelAtPeriodEnd: false,
         }),
       ).toBe(false);
       expect(
@@ -50,6 +52,7 @@ describe("auto-seats", () => {
           planTier: "team",
           status: "canceled",
           aluntaSubscriptionId: "x",
+          cancelAtPeriodEnd: false,
         }),
       ).toBe(false);
       expect(
@@ -57,6 +60,17 @@ describe("auto-seats", () => {
           planTier: "business",
           status: "active",
           aluntaSubscriptionId: null,
+          cancelAtPeriodEnd: false,
+        }),
+      ).toBe(false);
+    });
+    it("køber ikke pladser på et opsagt abonnement", () => {
+      expect(
+        canAutoExpandTier({
+          planTier: "team",
+          status: "active",
+          aluntaSubscriptionId: "x",
+          cancelAtPeriodEnd: true,
         }),
       ).toBe(false);
     });

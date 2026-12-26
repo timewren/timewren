@@ -5,7 +5,7 @@ import {
   ORG_DATA_DELETION_SQL,
   TIMEWREN_CHECKOUT_LOCK_SQL,
 } from "@/lib/account-deletion";
-import { alunta } from "@/lib/alunta";
+import { cancelUnlessEnding } from "@/lib/billing/alunta-ending";
 import {
   closeTimewrenBillingForDeletedOrgs,
   readTimewrenBillingUnderCheckoutLock,
@@ -137,7 +137,7 @@ export async function deleteOrganizationCompletely(
   });
   for (const id of aluntaIds) {
     try {
-      await alunta.subscriptions.cancel(id);
+      await cancelUnlessEnding(id);
     } catch (err) {
       console.error(
         `[Organization Deletion] MANUEL OPFØLGNING PÅKRÆVET: Alunta-abonnement ${id} kunne IKKE annulleres:`,

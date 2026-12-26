@@ -604,6 +604,7 @@ export const organizationRouter = router({
         maxSeats: true,
         planTier: true,
         status: true,
+        cancelAtPeriodEnd: true,
         aluntaSubscriptionId: true,
         billingCycle: true,
       },
@@ -642,6 +643,7 @@ export const organizationRouter = router({
           columns: {
             maxSeats: true,
             planTier: true,
+            cancelAtPeriodEnd: true,
             status: true,
             aluntaSubscriptionId: true,
             billingCycle: true,
@@ -665,6 +667,7 @@ export const organizationRouter = router({
         planTier,
         status: sub.status,
         aluntaSubscriptionId: sub.aluntaSubscriptionId,
+        cancelAtPeriodEnd: sub.cancelAtPeriodEnd,
       }) &&
       maxSeats < maxSeatsForTier(planTier);
     const seatPrice = seatPriceForTier(

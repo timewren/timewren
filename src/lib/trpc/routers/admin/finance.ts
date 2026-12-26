@@ -18,6 +18,7 @@ import {
   mrrByCurrency,
 } from "@/lib/admin/mrr-currency";
 import { type AluntaTransaction, alunta } from "@/lib/alunta";
+import { runsUntil } from "@/lib/billing/alunta-ending";
 import { collectAluntaMembershipIds } from "@/lib/billing/alunta-membership-ids";
 import { seatsPlanTier } from "@/lib/billing/seats";
 import { DEFAULT_BRAND_KEY } from "@/lib/brands/registry";
@@ -1156,6 +1157,13 @@ export const adminFinanceRouter = router({
               status === "past_due"
                 ? localSub.pastDueSince || new Date()
                 : null,
+            // Opsagt, men løber til end_date
+            ...(runsUntil(aSub)
+              ? {
+                  cancelAtPeriodEnd: true,
+                  canceledAt: localSub.canceledAt || new Date(),
+                }
+              : {}),
             updatedAt: new Date(),
           })
           .where(eq(subscriptions.id, localSub.id));

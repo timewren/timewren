@@ -79,7 +79,7 @@
   },
   "plan": {
     "current": "Plan actual",
-    "freeLimits": "Hasta {maxSeats} usuarios · {used} de {maxClients} clientes activos en uso. Mejora tu plan para tener más clientes, más usuarios, facturación y bonos de horas.",
+    "freeLimits": "Hasta {maxSeats} usuarios · {used} de {maxClients} clientes activos en uso. Mejora tu plan para tener más clientes y más usuarios.",
     "seatsIncluded": "{count, plural, one {# usuario incluido} other {# usuarios incluidos}}",
     "seatsWithExtra": "{count, plural, one {# usuario} other {# usuarios}} · {included} incl. + {extra} extra",
     "foundingDiscount": "Descuento de socio fundador del {percent} %",
@@ -201,8 +201,8 @@
     "back": "Atrás",
     "offerTitle": "Antes de irte",
     "freeTitle": "La cuenta continúa en el plan Gratis",
-    "freeBody": "Después del {date} la cuenta continúa en el plan Gratis, que no incluye facturación ni bonos de horas. Tus datos se conservan y puedes volver a mejorar el plan cuando quieras.",
-    "freeBodyNoDate": "Después del periodo la cuenta continúa en el plan Gratis, que no incluye facturación ni bonos de horas. Tus datos se conservan y puedes volver a mejorar el plan cuando quieras.",
+    "freeBody": "Después del {date} la cuenta continúa en el plan Gratis, que limita el número de usuarios y clientes activos. Tus datos se conservan y puedes volver a mejorar el plan cuando quieras.",
+    "freeBodyNoDate": "Después del periodo la cuenta continúa en el plan Gratis, que limita el número de usuarios y clientes activos. Tus datos se conservan y puedes volver a mejorar el plan cuando quieras.",
     "reasons": {
       "too_expensive": "Es demasiado caro",
       "unused": "No lo uso lo suficiente",

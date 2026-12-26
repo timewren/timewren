@@ -79,7 +79,7 @@
   },
   "plan": {
     "current": "Piano attuale",
-    "freeLimits": "Fino a {maxSeats} utenti · {used} di {maxClients} clienti attivi in uso. Passa a un piano superiore per più clienti, più utenti, fatturazione e pacchetti ore.",
+    "freeLimits": "Fino a {maxSeats} utenti · {used} di {maxClients} clienti attivi in uso. Passa a un piano superiore per più clienti e più utenti.",
     "seatsIncluded": "{count, plural, one {# utente incluso} many {# utenti inclusi} other {# utenti inclusi}}",
     "seatsWithExtra": "{count, plural, one {# utente} many {# utenti} other {# utenti}} · {included} inclusi + {extra} extra",
     "foundingDiscount": "Sconto del {percent}% per membro fondatore",

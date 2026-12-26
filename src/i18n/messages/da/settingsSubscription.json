@@ -84,7 +84,7 @@
   },
   "plan": {
     "current": "Nuværende plan",
-    "freeLimits": "Op til {maxSeats} brugere · {used} af {maxClients} aktive kunder i brug. Opgradér for flere kunder, flere brugere, fakturering og klippekort.",
+    "freeLimits": "Op til {maxSeats} brugere · {used} af {maxClients} aktive kunder i brug. Opgradér for flere kunder og flere brugere.",
     "seatsIncluded": "{count, plural, one {# bruger inkluderet} other {# brugere inkluderet}}",
     "seatsWithExtra": "{count, plural, one {# bruger} other {# brugere}} · {included} inkl. + {extra} ekstra",
     "foundingDiscount": "{percent}% founding member rabat",
@@ -208,8 +208,8 @@
     "back": "Tilbage",
     "offerTitle": "Før du går",
     "freeTitle": "Kontoen fortsætter på Gratis",
-    "freeBody": "Efter {date} fortsætter kontoen på Gratis, hvor fakturering og klippekort ikke er med. Dine data bliver liggende, og du kan opgradere igen, når du vil.",
-    "freeBodyNoDate": "Efter perioden fortsætter kontoen på Gratis, hvor fakturering og klippekort ikke er med. Dine data bliver liggende, og du kan opgradere igen, når du vil.",
+    "freeBody": "Efter {date} fortsætter kontoen på Gratis, som har en grænse for antal brugere og aktive kunder. Dine data bliver liggende, og du kan opgradere igen, når du vil.",
+    "freeBodyNoDate": "Efter perioden fortsætter kontoen på Gratis, som har en grænse for antal brugere og aktive kunder. Dine data bliver liggende, og du kan opgradere igen, når du vil.",
     "reasons": {
       "too_expensive": "Det er for dyrt",
       "unused": "Jeg bruger det ikke nok",

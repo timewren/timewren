@@ -44,6 +44,7 @@ export async function syncSeatsToUsage(
       userId: true,
       planTier: true,
       status: true,
+      cancelAtPeriodEnd: true,
       maxSeats: true,
       aluntaSubscriptionId: true,
       aluntaCustomerId: true,

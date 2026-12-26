@@ -79,7 +79,7 @@
   },
   "plan": {
     "current": "Aktueller Tarif",
-    "freeLimits": "Bis zu {maxSeats} Nutzer · {used} von {maxClients} aktiven Kunden in Gebrauch. Upgrade für mehr Kunden, mehr Nutzer, Rechnungen und Stundenpakete.",
+    "freeLimits": "Bis zu {maxSeats} Nutzer · {used} von {maxClients} aktiven Kunden in Gebrauch. Upgrade für mehr Kunden und mehr Nutzer.",
     "seatsIncluded": "{count, plural, one {# Nutzer inklusive} other {# Nutzer inklusive}}",
     "seatsWithExtra": "{count, plural, one {# Nutzer} other {# Nutzer}} · {included} inkl. + {extra} extra",
     "foundingDiscount": "{percent} % Founding-Member-Rabatt",
@@ -201,8 +201,8 @@
     "back": "Zurück",
     "offerTitle": "Bevor du gehst",
     "freeTitle": "Das Konto läuft im kostenlosen Tarif weiter",
-    "freeBody": "Nach dem {date} läuft das Konto im kostenlosen Tarif weiter, in dem Rechnungsstellung und Stundenpakete nicht enthalten sind. Deine Daten bleiben erhalten, und du kannst jederzeit wieder upgraden.",
-    "freeBodyNoDate": "Nach dem Zeitraum läuft das Konto im kostenlosen Tarif weiter, in dem Rechnungsstellung und Stundenpakete nicht enthalten sind. Deine Daten bleiben erhalten, und du kannst jederzeit wieder upgraden.",
+    "freeBody": "Nach dem {date} läuft das Konto im kostenlosen Tarif weiter, in dem die Zahl der Nutzer und aktiven Kunden begrenzt ist. Deine Daten bleiben erhalten, und du kannst jederzeit wieder upgraden.",
+    "freeBodyNoDate": "Nach dem Zeitraum läuft das Konto im kostenlosen Tarif weiter, in dem die Zahl der Nutzer und aktiven Kunden begrenzt ist. Deine Daten bleiben erhalten, und du kannst jederzeit wieder upgraden.",
     "reasons": {
       "too_expensive": "Es ist zu teuer",
       "unused": "Ich nutze es zu wenig",

@@ -79,7 +79,7 @@
   },
   "plan": {
     "current": "현재 플랜",
-    "freeLimits": "최대 사용자 {maxSeats}명 · 활성 클라이언트 {maxClients}명 중 {used}명 사용 중. 업그레이드하면 클라이언트와 사용자를 늘리고 청구서와 선불 패키지를 쓸 수 있어요.",
+    "freeLimits": "최대 사용자 {maxSeats}명 · 활성 클라이언트 {maxClients}명 중 {used}명 사용 중. 업그레이드하면 클라이언트와 사용자를 늘릴 수 있어요.",
     "seatsIncluded": "{count, plural, other {사용자 #명 포함}}",
     "seatsWithExtra": "{count, plural, other {사용자 #명}} · 기본 {included}명 + 추가 {extra}명",
     "foundingDiscount": "파운딩 멤버 할인 {percent}%",

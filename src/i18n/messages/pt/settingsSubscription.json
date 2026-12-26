@@ -79,7 +79,7 @@
   },
   "plan": {
     "current": "Plano atual",
-    "freeLimits": "Até {maxSeats} utilizadores · {used} de {maxClients} clientes ativos em uso. Faz upgrade para teres mais clientes, mais utilizadores, faturação e bolsas de horas.",
+    "freeLimits": "Até {maxSeats} utilizadores · {used} de {maxClients} clientes ativos em uso. Faz upgrade para teres mais clientes e mais utilizadores.",
     "seatsIncluded": "{count, plural, one {# utilizador incluído} other {# utilizadores incluídos}}",
     "seatsWithExtra": "{count, plural, one {# utilizador} other {# utilizadores}} · {included} incl. + {extra} extra",
     "foundingDiscount": "Desconto de membro fundador de {percent}%",

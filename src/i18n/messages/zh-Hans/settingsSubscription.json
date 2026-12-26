@@ -79,7 +79,7 @@
   },
   "plan": {
     "current": "当前套餐",
-    "freeLimits": "最多 {maxSeats} 位用户 · 已使用 {used} / {maxClients} 位活跃客户。升级可获得更多客户、更多用户、开票和预付时长包功能。",
+    "freeLimits": "最多 {maxSeats} 位用户 · 已使用 {used} / {maxClients} 位活跃客户。升级可获得更多客户和更多用户。",
     "seatsIncluded": "{count, plural, other {含 # 位用户}}",
     "seatsWithExtra": "{count, plural, other {# 位用户}} · 含 {included} 位 + 额外 {extra} 位",
     "foundingDiscount": "{percent}% 创始会员折扣",

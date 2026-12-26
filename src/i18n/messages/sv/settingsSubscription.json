@@ -79,7 +79,7 @@
   },
   "plan": {
     "current": "Nuvarande plan",
-    "freeLimits": "Upp till {maxSeats} användare · {used} av {maxClients} aktiva kunder används. Uppgradera för fler kunder, fler användare, fakturering och timbanker.",
+    "freeLimits": "Upp till {maxSeats} användare · {used} av {maxClients} aktiva kunder används. Uppgradera för fler kunder och fler användare.",
     "seatsIncluded": "{count, plural, one {# användare ingår} other {# användare ingår}}",
     "seatsWithExtra": "{count, plural, one {# användare} other {# användare}} · {included} ingår + {extra} extra",
     "foundingDiscount": "{percent} % grundarrabatt",

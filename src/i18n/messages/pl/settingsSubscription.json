@@ -79,7 +79,7 @@
   },
   "plan": {
     "current": "Obecny plan",
-    "freeLimits": "Do {maxSeats} użytkowników · wykorzystano {used} z {maxClients} aktywnych klientów. Przejdź na wyższy plan, aby mieć więcej klientów i użytkowników oraz fakturowanie i pakiety godzin.",
+    "freeLimits": "Do {maxSeats} użytkowników · wykorzystano {used} z {maxClients} aktywnych klientów. Przejdź na wyższy plan, aby mieć więcej klientów i użytkowników.",
     "seatsIncluded": "{count, plural, one {# użytkownik w cenie} few {# użytkownicy w cenie} many {# użytkowników w cenie} other {# użytkownika w cenie}}",
     "seatsWithExtra": "{count, plural, one {# użytkownik} few {# użytkownicy} many {# użytkowników} other {# użytkownika}} · {included} w cenie + {extra} dodatkowych",
     "foundingDiscount": "Rabat założycielski {percent}%",

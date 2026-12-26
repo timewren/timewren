@@ -68,6 +68,17 @@ export const CLEARED_CANCELLATION_FIELDS = {
 } as const;
 
 /**
+ * Nulstiller hele opsigelsen, når et nyt eller genoptaget base-abonnement
+ * aktiveres på rækken. Ellers bliver det gamle flag stående, og en betalende
+ * kunde ligner én, der har opsagt (#1298).
+ */
+export const CLEARED_CANCELLATION = {
+  cancelAtPeriodEnd: false,
+  canceledAt: null,
+  ...CLEARED_CANCELLATION_FIELDS,
+} as const;
+
+/**
  * Årsagsfelterne fra et Stripe-abonnement (`cancellation_details`).
  * `cancellationReasonAt` er tidspunktet for opsigelsen (Stripes
  * `canceled_at`, som også sættes ved opsigelse til periodens slutning), og det

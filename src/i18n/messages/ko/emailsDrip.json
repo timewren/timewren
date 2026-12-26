@@ -95,10 +95,7 @@
     "whenDays": "{days, plural, other {#일 후에}}",
     "preview": "체험 기간이 {when} 끝나요",
     "subject": "체험 기간이 곧 끝나요",
-    "body": "TimeTrack 체험 기간이 {when} 끝나요. 구독을 선택하지 않으면 계정은 「Free」 플랜으로 계속 유지되고, 만든 내용은 모두 그대로 저장돼요.",
-    "free": "「Free」 플랜에서는 활성 클라이언트 {clients}명, 사용자 {seats}명까지 쓸 수 있어요.",
-    "button": "구독 보기",
-    "questions": "플랜이나 가격에 궁금한 점이 있으면 이 이메일에 답장해 주세요. 기꺼이 도와 드릴게요."
+    "body": "TimeTrack 체험 기간이 {date}에 끝나요. 이미 요금제를 선택했으며, 체험 기간이 끝나면 결제가 시작돼요."
   },
   "needHelp": {
     "preview": "{name}님, 도움이 필요하신가요?",

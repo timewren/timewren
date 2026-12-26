@@ -4,7 +4,8 @@ import * as React from 'react';
 import { AppState } from 'react-native';
 import { useAuthStore } from '~/features/auth/use-auth-store';
 import { useCapabilities } from '~/features/capabilities/use-capabilities';
-import { trpc } from '~/lib/api';
+import { invalidateEntryQueries } from '~/lib/api/invalidate-entries';
+import { queryClient } from '~/lib/api/provider';
 import { translate } from '~/lib/i18n';
 import { showMessage } from '~/lib/notify';
 import { drainQueue } from './drain';
@@ -33,7 +34,6 @@ const onTimerStart: typeof applyStartOutcomeLocally = (item, outcome, dropped) =
  * vellykket dræning, så listerne viser serverens sandhed.
  */
 export function useOfflineSync() {
-  const utils = trpc.useUtils();
   const items = useOfflineQueue.use.items();
   const pending = pendingCount(items);
   const caps = useCapabilities();
@@ -57,14 +57,11 @@ export function useOfflineSync() {
       return;
     const result = await drainQueue({ onTimerStart });
     if (result.succeeded > 0) {
-      void utils.time.invalidate();
-      void utils.prepaid.invalidate();
-      void utils.dashboard.invalidate();
-      void utils.timerSync.invalidate();
+      invalidateEntryQueries(queryClient);
       if (Date.now() - warnedAt >= WARNING_MS)
         showMessage({ message: translate('offline.synced', { count: result.succeeded }), type: 'success' });
     }
-  }, [utils]);
+  }, []);
 
   // Nyt login: elementer, der ventede på login (`resumeAfterLogin`), sendes nu.
   const authStatus = useAuthStore.use.status();

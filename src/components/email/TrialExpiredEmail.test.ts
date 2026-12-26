@@ -5,7 +5,7 @@ import { renderEmail } from "@/lib/email/render-email";
 import { TrialExpiredEmail } from "./TrialExpiredEmail";
 
 // #1290: mailen skal sige, hvad der ændrer sig på Gratis, hvem der er sat på
-// pause, og have én knap til planvalg.
+// pause, og have én knap til abonnementet.
 
 const base = {
   userName: "Anna",
@@ -29,8 +29,9 @@ describe("TrialExpiredEmail", () => {
     expect(text).not.toMatch(/sat på pause/);
     expect(text).not.toMatch(/aktive kunder\. De bliver liggende/);
     expect(html).toContain(base.upgradeUrl);
-    expect(text).toContain("Vælg en plan");
-    // Én knap: planvalget er det eneste link til appen i indholdet.
+    expect(text).toContain("Administrér abonnement");
+    expect(text).not.toMatch(/vælg en plan|opgrad/i);
+    // Én knap: abonnementssiden er det eneste link til appen i indholdet.
     expect(html.split(base.upgradeUrl)).toHaveLength(2);
   });
 

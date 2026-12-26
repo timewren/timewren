@@ -7,6 +7,7 @@ import { Alert } from 'react-native';
 import { isOffline } from '~/features/offline/enqueue';
 import { runOrQueue } from '~/features/offline/run-or-queue';
 import { errorMessage, trpc } from '~/lib/api';
+import { ENTRY_DERIVED_ROUTERS } from '~/lib/api/invalidate-entries';
 import { useOfflineRead } from '~/lib/api/use-offline-read';
 import { translate } from '~/lib/i18n';
 import { createInFlight } from '~/lib/in-flight';
@@ -27,10 +28,8 @@ export function useEntriesInRange(range: DateRange, filter: EntryFilter = NO_FIL
 export function useInvalidateEntries() {
   const utils = trpc.useUtils();
   return React.useCallback(() => {
-    void utils.time.invalidate();
-    void utils.prepaid.invalidate();
-    void utils.dashboard.invalidate();
-    void utils.timerSync.invalidate();
+    for (const router of ENTRY_DERIVED_ROUTERS)
+      void utils[router].invalidate();
   }, [utils]);
 }
 

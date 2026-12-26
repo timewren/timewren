@@ -416,8 +416,6 @@ describe("TimeWren Stripe-webhook", () => {
       to: "owner@example.com",
       userName: "Owner",
       endDate: new Date(1_802_592_000 * 1000),
-      reactivateUrl:
-        "https://timewren.com/dashboard/settings/subscription?org=org_tw_1",
       userId: "user_tw_1",
       idempotencyKey: "timewren-cancellation/evt_customer.subscription.updated",
     });
@@ -872,7 +870,6 @@ describe("TimeWren Stripe-webhook: customer.subscription.trial_will_end", () => 
       organizationId: "org_tw_1",
       amountCents: 1375,
       trialEnd: new Date(TRIAL_END * 1000),
-      daysRemaining: 3,
       manageUrl:
         "https://timewren.com/dashboard/settings/subscription?org=org_tw_1",
       idempotencyKey: `timewren-trial-will-end/sub_tw_1/${TRIAL_START}`,

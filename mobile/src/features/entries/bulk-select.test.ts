@@ -1,5 +1,5 @@
 import type { TimeEntry } from './use-entries';
-import { billedStateOf, marksBilled, toggleSelection } from './bulk-select';
+import { billedStateOf, canMoveToProject, marksBilled, selectedHours, toggleSelection } from './bulk-select';
 
 /**
  * Udvalgstilstandens to sandheder: hvad de valgte poster har for status, og
@@ -65,5 +65,34 @@ describe('toggleSelection', () => {
     const before = new Set(['a']);
     toggleSelection(before, 'b');
     expect([...before]).toEqual(['a']);
+  });
+});
+
+describe('canMoveToProject', () => {
+  it('allows unbilled entries', () => {
+    expect(canMoveToProject([post('a', false), post('b', null)])).toBe(true);
+  });
+
+  it('blocks when one entry is billed, as the server does', () => {
+    expect(canMoveToProject([post('a', false), post('b', true)])).toBe(false);
+  });
+
+  it('blocks an empty selection', () => {
+    expect(canMoveToProject([])).toBe(false);
+  });
+
+  it('blocks an entry on an invoice even when isBilled is false or null, like the web billed-lock', () => {
+    const onInvoice = (isBilled: boolean | null) => ({ id: 'x', isBilled, invoiceId: 'inv1' }) as unknown as TimeEntry;
+    expect(canMoveToProject([post('a', false), onInvoice(false)])).toBe(false);
+    expect(canMoveToProject([post('a', false), onInvoice(null)])).toBe(false);
+  });
+});
+
+describe('selectedHours', () => {
+  it('sums the decimal strings and rounds to hundredths', () => {
+    // 0.1 + 0.2 er 0.30000000000000004 i float, så kun afrundingen giver 0.3.
+    const rows = [{ id: 'b', hours: '0.1' }, { id: 'c', hours: '0.2' }] as unknown as TimeEntry[];
+    expect(selectedHours(rows)).toBe(0.3);
+    expect(selectedHours([])).toBe(0);
   });
 });

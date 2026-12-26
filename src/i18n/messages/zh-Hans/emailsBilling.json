@@ -70,8 +70,6 @@
     "kicker": "试用",
     "heading": "您的试用即将到期",
     "footerNote": "您收到此邮件，是因为您的试用即将到期。",
-    "expires": "您的试用将于**{when}**到期。",
-    "button": "选择套餐",
     "subject": "您的试用将于{when}到期",
     "endsOn": "你的试用期将于 **{date}** 结束。",
     "charge": "当天我们将从你登记的银行卡扣款 **{amount}**，订阅将不间断地继续。",
@@ -85,10 +83,7 @@
     "footerNote": "这是一封自动发送的取消确认邮件。",
     "body": "您的 {brand} 订阅已取消。在 **{date}** 之前，您仍可使用全部功能。",
     "calloutTitle": "接下来会怎样？",
-    "calloutBody": "{date} 之后，账户将继续使用免费版，其中不包含开具发票和预付时长包功能。您的数据仍然安全，您随时可以重新启用订阅。",
-    "changedMind": "改变主意了？您只需一键即可重新启用订阅。",
-    "button": "重新启用订阅",
-    "feedback": "如果 {brand} 有任何可以做得更好的地方，欢迎写信至 [mail]{email}[/mail]。",
+    "calloutBody": "{date} 之后，账户将继续使用免费版，最多可有 {clients} 个活跃客户和 {seats} 位用户。您的数据会保留，您仍可导出。",
     "subject": "您的 TimeTrack 订阅已取消"
   },
   "prepaid": {

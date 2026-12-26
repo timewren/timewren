@@ -106,11 +106,7 @@
     "whenDays": "in {days, plural, one {# day} other {# days}}",
     "preview": "Your trial ends {when}",
     "subject": "Your trial is about to expire",
-    "body": "Your TimeTrack trial ends {when}. If you do not choose a subscription, your account continues on Free, and everything you have created is still saved.",
-    "free": "Free has room for {clients} active clients and {seats} users.",
-    "paid": "Invoicing and prepaid packages are included on Free. If you upgrade, you get room for more active clients and users.",
-    "button": "See subscriptions",
-    "questions": "If you have questions about the plans or prices, reply to this email. I am happy to help."
+    "body": "Your TimeTrack trial ends on {date}. You have chosen a plan, and payment for it starts when the trial ends."
   },
   "needHelp": {
     "preview": "Do you need help, {name}?",

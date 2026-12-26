@@ -8,6 +8,7 @@ import { offlineQueue } from '~/features/offline/queue-store';
 import { dropQueuedStarts, hasQueuedStart, queueTimerStop } from '~/features/offline/timer-offline';
 import { errorMessage } from '~/lib/api';
 import { isNetworkFailure } from '~/lib/api/error-reporting';
+import { invalidateEntryQueries } from '~/lib/api/invalidate-entries';
 import { queryClient } from '~/lib/api/provider';
 import { formatHours } from '~/lib/format';
 import { translate } from '~/lib/i18n';
@@ -15,6 +16,7 @@ import { captureError } from '~/lib/monitoring';
 import { showMessage } from '~/lib/notify';
 import { clampEndAt, isSessionRef } from './long-session';
 import { withStopLock } from './stop-lock';
+import { timerActivityChoice } from './timer-activity';
 import { computeElapsedSeconds, isLocalOnly, isTimerRunning, journalCoversSession, resolveStopMoment } from './timer-logic';
 import { getPendingStop, recoverPendingStop, setPendingStop } from './timer-recovery';
 import { reconcileTimer, saveLocalOnlyTimer, stopTimerOnServer } from './timer-service';
@@ -48,12 +50,9 @@ export type StopDeps = {
   session?: SessionRef;
 };
 
-const INVALIDATE_PATHS = [['time'], ['prepaid'], ['timerSync']] as const;
-
-/** Standard-invalidering uden React: tRPC-nøglen er `[[procedure], { input }]`. */
+/** Standard-invalidering uden React (også fra notifikationen): samme liste som Tid. */
 function invalidateTimerQueries() {
-  for (const path of INVALIDATE_PATHS)
-    void queryClient.invalidateQueries({ queryKey: [path] });
+  invalidateEntryQueries(queryClient);
 }
 
 /**
@@ -307,11 +306,15 @@ type LocalStopArgs = {
  * først.
  */
 async function stopLocalOnlySession({ snapshot, now, failedText, invalidate }: LocalStopArgs): Promise<boolean> {
+  // Fastholdt én gang: skifter brugeren aktivitet under kaldet, skal en
+  // køet genudsendelse bære det valg, serveren måske allerede har gemt.
+  const activity = timerActivityChoice(snapshot);
   try {
     const result = await saveLocalOnlyTimer(snapshot, {
       fallbackDescription: translate('timer.default_description'),
       now,
       autoPrepaid: autoPrepaidAllowed(),
+      activity,
     });
     dropQueuedStarts(snapshot.startTime);
     timerActions().reset();
@@ -328,7 +331,7 @@ async function stopLocalOnlySession({ snapshot, now, failedText, invalidate }: L
     }
     // Serveren kan have gemt posten, før svaret forsvandt, så den markeres
     // ubekræftet — dræningen slår den op, før den opretter den igen.
-    const hours = queueTimerStop(snapshot, translate('timer.default_description'), signedOut ? { now, rejectedWith: error } : { now, unconfirmed: true });
+    const hours = queueTimerStop(snapshot, translate('timer.default_description'), signedOut ? { now, rejectedWith: error, activity } : { now, unconfirmed: true, activity });
     timerActions().reset();
     showMessage({ message: translate('offline.timer_saved', { hours: formatHours(hours) }), description: translate(signedOut ? 'offline.saved_login_body' : 'offline.saved_body'), type: 'info' });
     invalidate();

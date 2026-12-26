@@ -95,10 +95,7 @@
     "whenDays": "dans {days, plural, one {# jour} many {# jours} other {# jours}}",
     "preview": "Votre essai se termine {when}",
     "subject": "Votre essai est sur le point d'expirer",
-    "body": "Votre essai de TimeTrack se termine {when}. Si vous ne choisissez pas d'abonnement, votre compte continue en Free, et tout ce que vous avez créé reste enregistré.",
-    "free": "Free accepte {clients} clients actifs et {seats} utilisateurs.",
-    "button": "Voir les abonnements",
-    "questions": "Si vous avez des questions sur les offres ou les prix, répondez à cet e-mail. Je vous aiderai volontiers."
+    "body": "Votre essai de TimeTrack se termine le {date}. Vous avez choisi une offre, et son paiement commence à la fin de l'essai."
   },
   "needHelp": {
     "preview": "Besoin d'aide, {name} ?",

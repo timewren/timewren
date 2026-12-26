@@ -1,5 +1,5 @@
 import type { TimerTemplate } from './template-logic';
-import { startFavorite, templateToStart, toFavorites } from './template-logic';
+import { favoriteFromTimer, hasMatchingFavorite, startFavorite, templateToStart, toFavorites } from './template-logic';
 
 jest.mock('~/lib/storage', () => ({
   getItem: () => null,
@@ -115,5 +115,35 @@ describe('startFavorite', () => {
     const d = deps();
     await expect(startFavorite(template({ projectId: null, clientId: null }), d)).resolves.toBe(false);
     expect(d.start).not.toHaveBeenCalled();
+  });
+});
+
+describe('favoriteFromTimer', () => {
+  const base = { projectId: 'p1', clientId: 'c1', description: ' Support ', projectName: 'Drift', clientName: 'Acme' };
+
+  it('names the favorite after the description and keeps the project', () => {
+    expect(favoriteFromTimer(base)).toEqual({ name: 'Support', projectId: 'p1', clientId: null, description: 'Support', isFavorite: true });
+  });
+
+  it('falls back to the project or client name', () => {
+    expect(favoriteFromTimer({ ...base, description: '' })?.name).toBe('Drift');
+    expect(favoriteFromTimer({ ...base, projectId: null, projectName: null, description: '' })).toMatchObject({ name: 'Acme', clientId: 'c1', projectId: null });
+  });
+
+  it('refuses a timer without client and project', () => {
+    expect(favoriteFromTimer({ ...base, projectId: null, clientId: null })).toBeNull();
+  });
+});
+
+describe('hasMatchingFavorite', () => {
+  const favorites = toFavorites([template()]);
+
+  it('matches the same project and description', () => {
+    expect(hasMatchingFavorite(favorites, { projectId: 'p1', clientId: 'c1', description: 'Telefonopkald ', projectName: null, clientName: null })).toBe(true);
+  });
+
+  it('does not match another description or project', () => {
+    expect(hasMatchingFavorite(favorites, { projectId: 'p1', clientId: 'c1', description: 'Andet', projectName: null, clientName: null })).toBe(false);
+    expect(hasMatchingFavorite(favorites, { projectId: 'p2', clientId: 'c1', description: 'Telefonopkald', projectName: null, clientName: null })).toBe(false);
   });
 });

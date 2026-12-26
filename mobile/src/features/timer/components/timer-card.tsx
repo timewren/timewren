@@ -16,6 +16,8 @@ import { useTimerTicker } from '../use-timer-ticker';
 import { FavoritesRow } from './favorites-row';
 import { LongSessionSheet } from './long-session-sheet';
 import { ProjectPickerModal } from './project-picker-modal';
+import { SaveFavoriteButton } from './save-favorite-button';
+import { TimerActivityField } from './timer-activity-field';
 
 /**
  * Fremhævet timer-kort: stor tæller, valgt kunde/projekt, redigérbar
@@ -111,6 +113,9 @@ export function TimerCard({ controller }: { controller: UseTimer }) {
         returnKeyType="done"
         testID="timer-description"
       />
+
+      {isRunning ? <TimerActivityField key={timer.startTime} startTime={timer.startTime} projectId={timer.projectId} /> : null}
+      {isRunning ? <SaveFavoriteButton selection={timer} /> : null}
 
       <TimerActions isRunning={isRunning} isBusy={isBusy} startRef={startTriggerRef} onStart={onStart} onStop={onStop} onDiscard={onDiscard} muted={muted} />
 

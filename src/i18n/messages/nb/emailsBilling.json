@@ -70,8 +70,6 @@
     "kicker": "Prøveperiode",
     "heading": "Prøveperioden din utløper snart",
     "footerNote": "Du får denne e-posten fordi prøveperioden din snart utløper.",
-    "expires": "Prøveperioden din utløper **{when}**.",
-    "button": "Velg en plan",
     "subject": "Prøveperioden din utløper {when}",
     "endsOn": "Prøveperioden din slutter **{date}**.",
     "charge": "Samme dag trekker vi **{amount}** fra kortet du registrerte, og abonnementet fortsetter uten avbrudd.",
@@ -85,10 +83,7 @@
     "footerNote": "Dette er en automatisk bekreftelse på oppsigelsen din.",
     "body": "{brand}-abonnementet ditt er sagt opp. Du har tilgang til alle funksjoner til **{date}**.",
     "calloutTitle": "Hva skjer nå?",
-    "calloutBody": "Etter {date} fortsetter kontoen på Gratis, som ikke inkluderer fakturering og klippekort. Dataene dine er trygge, og du kan gjenaktivere abonnementet når du vil.",
-    "changedMind": "Har du ombestemt deg? Du kan gjenaktivere abonnementet med ett klikk.",
-    "button": "Gjenaktiver abonnementet",
-    "feedback": "Hvis det er noe {brand} kunne gjort bedre, kan du skrive til [mail]{email}[/mail].",
+    "calloutBody": "Etter {date} fortsetter kontoen på Gratis, med plass til {clients} aktive kunder og {seats} brukere. Dataene dine blir liggende, og du kan fortsatt eksportere dem.",
     "subject": "TimeTrack-abonnementet ditt er sagt opp"
   },
   "prepaid": {

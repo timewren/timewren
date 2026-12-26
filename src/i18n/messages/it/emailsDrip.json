@@ -95,10 +95,7 @@
     "whenDays": "tra {days, plural, one {# giorno} many {# giorni} other {# giorni}}",
     "preview": "La tua prova termina {when}",
     "subject": "La tua prova sta per scadere",
-    "body": "La tua prova di TimeTrack termina {when}. Se non scegli un abbonamento, il tuo account prosegue con Free e tutto ciò che hai creato resta salvato.",
-    "free": "Free offre spazio per {clients} clienti attivi e {seats} utenti.",
-    "button": "Vedi gli abbonamenti",
-    "questions": "Se hai domande sui piani o sui prezzi, rispondi a questa e-mail. Sarò felice di aiutarti."
+    "body": "La tua prova di TimeTrack termina il {date}. Hai scelto un piano e il pagamento inizia al termine della prova."
   },
   "needHelp": {
     "preview": "Hai bisogno di aiuto, {name}?",

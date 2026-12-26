@@ -133,7 +133,7 @@
   "failChannelPrefs": "Kanal tercihleri güncellenemedi",
   "pageDescription": "{brand} bildirimlerini nasıl ve ne zaman alacağını yönet",
   "onboardingDesc": "{brand} ile başlamak için Mads'ten ipuçları ve yardım",
-  "tipsDesc": "{brand} ile daha fazlasını yapmana yardımcı olacak faydalı ipuçları",
+  "tipsDesc": "Ön ödemeli paketler ve yapay zekâ ile kayıt gibi özellikler hakkında ipuçları. Karşılama e-postaları da açık olmalı",
   "remindersAlerts": "Hatırlatmalar ve uyarılar",
   "pushEnableText": "{brand} açık olmasa bile hatırlatmaları doğrudan tarayıcında almak için anlık bildirimleri etkinleştir.",
   "idleAskAfter": "Şu kadar hareketsizlikten sonra sor: {minutes} dakika",

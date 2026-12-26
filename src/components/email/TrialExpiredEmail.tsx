@@ -81,7 +81,7 @@ export function TrialExpiredEmail({
           <p style={{ margin: "8px 0 0 0" }}>{t("trialExpired.pausedFix")}</p>
         </EmailCallout>
       )}
-      <EmailButton href={upgradeUrl}>{t("trialExpired.button")}</EmailButton>
+      <EmailButton href={upgradeUrl}>{t("trial.manageButton")}</EmailButton>
       <Text style={emailMuted}>
         {mailMarkup(t("questions", { email: brand.supportEmail }), {
           mail: (label) => (

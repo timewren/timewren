@@ -83,7 +83,7 @@ const FIXTURES: Record<string, Fixture> = {
   ],
   CancellationConfirmedEmail: [
     CancellationConfirmedEmail,
-    { userName: "Test", endDate: "1. dec. 2026", reactivateUrl: url },
+    { userName: "Test", endDate: "1. dec. 2026" },
   ],
   DataExportReadyEmail: [
     DataExportReadyEmail,
@@ -126,7 +126,7 @@ const FIXTURES: Record<string, Fixture> = {
   ],
   DripUpgradeReminderEmail: [
     DripUpgradeReminderEmail,
-    { userName: "Test", daysLeft: 3 },
+    { userName: "Test", daysLeft: 3, endDate: "13. januar 2027" },
   ],
   DripWelcomeEmail: [DripWelcomeEmail, { userName: "Test" }],
   DripWinBack30Email: [DripWinBack30Email, { userName: "Test" }],
@@ -359,7 +359,12 @@ const FIXTURES: Record<string, Fixture> = {
   ],
   TrialEndingEmail: [
     TrialEndingEmail,
-    { userName: "Test", daysRemaining: 3, upgradeUrl: url },
+    {
+      userName: "Test",
+      daysRemaining: 3,
+      endDate: "13. januar 2027",
+      upgradeUrl: url,
+    },
   ],
   TrialExpiredEmail: [
     TrialExpiredEmail,

@@ -91,7 +91,11 @@ type ExecuteDeps = { alreadyCreated?: typeof alreadyCreated };
  */
 function payloadOf(item: QueueItem & { type: 'time.create' }) {
   const key = item.meta?.clientEntryId;
-  return key ? { ...item.payload, clientEntryId: key } : item.payload;
+  // Køen er en afspilning (som webs egen): tiden er registreret, så en aktivitet,
+  // der er arkiveret imens, droppes af serveren i stedet for at spærre posten.
+  // Sat her og ikke i køen, så allerede køede poster også får det med.
+  const payload = { ...item.payload, offlineReplay: true };
+  return key ? { ...payload, clientEntryId: key } : payload;
 }
 
 /**

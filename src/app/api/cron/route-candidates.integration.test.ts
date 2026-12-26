@@ -205,6 +205,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
             weeklyReport: !chance(0.1),
             unbilledReminder: !chance(0.1),
             dripEmails: !chance(0.1),
+            tipsAndTricks: chance(0.5),
             lastInactivityEmailSentAt: chance(0.1)
               ? daysAgo(pick([3, 10]))
               : null,
@@ -328,6 +329,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
             billingCycle: "monthly",
             status: "trialing",
             isTrial: chance(0.8),
+            aluntaSubscriptionId: chance(0.5) ? `alunta-${i}` : null,
             trialEndsAt: daysAgo(
               pick([-10, -7, -6, -5, -4.5, -1, -0.5, 0.5, 3]),
             ),
@@ -345,12 +347,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
           signupReminders: null,
           createdAt: daysAgo(createdDays),
         });
-      for (const missing of [
-        "drip_win_back_60",
-        "drip_win_back_30",
-        "drip_need_help",
-        "drip_getting_started",
-      ]) {
+      for (const missing of ["drip_win_back_60", "drip_win_back_30"]) {
         const id = `lone_${missing}`;
         lone(id, 400);
         rows.sessions.push({
@@ -369,6 +366,24 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
             sentAt: daysAgo(90),
           });
         }
+      }
+      // Aldersgrænsen for "har du brug for hjælp": under 45 dage.
+      for (const age of [44, 45, 60]) {
+        const id = `lone_age_${age}`;
+        lone(id, age);
+        rows.sessions.push({
+          id: randomUUID(),
+          userId: id,
+          token: randomUUID(),
+          expiresAt: NOW,
+          createdAt: daysAgo(20),
+        });
+        rows.sentEmails.push({
+          userId: id,
+          emailType: "drip_no_time_48h",
+          recipientEmail: `${id}@kunde-post.dk`,
+          sentAt: daysAgo(30),
+        });
       }
       // En kollega, der kun er tildelt opgaver, og en, der kun har et projekt.
       for (const id of ["lone_assignee", "lone_owner"]) {
@@ -446,6 +461,8 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
         UPDATE email_preferences SET last_inactivity_email_sent_at = ${at}::timestamp
         WHERE user_id = ${user_id}`;
       }
+      // Tilbageholdte tips noteres; næste kørsel starter fra det samme.
+      await pg`DELETE FROM email_delivery_logs`;
       return out;
     }
 
@@ -476,8 +493,20 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
       expect(picked.result).toEqual(all.result);
       // Befolkningen skal kunne afsløre en fejl: nogen får mail, ikke alle.
       expect(all.sent.length, job).toBeGreaterThan(2);
-      if (job.startsWith("drip-emails"))
+      if (job.startsWith("drip-emails")) {
         expect(all.sent.some((mail) => mail.includes("WinBack"))).toBe(winBack);
+        expect(all.sent.filter((mail) => mail.includes("lone_age_"))).toEqual([
+          expect.stringMatching(/^sendDripNeedHelpEmail .*lone_age_44@/),
+        ]);
+      }
+      if (job === "drip-emails") {
+        // En gammel, stille konto slås ikke op, blot fordi den mangler en
+        // hjælp-mail, den ikke længere kan få.
+        const { usersDueForDrip } = await import("@/lib/cron/candidates");
+        const due = await usersDueForDrip(NOW);
+        expect(due.has("lone_age_44")).toBe(true);
+        expect(due.has("lone_age_60")).toBe(false);
+      }
       expect(picked.queries).toBeLessThan(all.queries);
       if (process.env.CRON_COUNTS)
         process.stderr.write(

@@ -1,9 +1,13 @@
 import type { BilledState } from '../bulk-select';
+import type { TimeEntry } from '../use-entries';
 import * as React from 'react';
+import { View } from 'react-native';
 import { Button } from '~/components/ui';
 import { translate } from '~/lib/i18n';
+import { AssignPrepaidField } from './assign-prepaid-field';
 import { BulkBar } from './bulk-bar';
 import { Fab } from './fab';
+import { MoveToProjectField } from './move-to-project-field';
 
 type SelectToggleProps = {
   active: boolean;
@@ -36,6 +40,12 @@ type TimeFooterProps = {
   onDelete: () => void;
   onCancel: () => void;
   onRegister: () => void;
+  canMove: boolean;
+  onMove: (projectId: string) => void;
+  chosenIds: string[];
+  chosen: TimeEntry[];
+  chosenHours: number;
+  onAssign: (packageId: string) => void;
 };
 
 /**
@@ -45,7 +55,8 @@ type TimeFooterProps = {
  * udvalgslinjen ville skjule slet-knappen, og to trykflader oven på hinanden
  * er et dobbelttryk, man ikke har bedt om.
  */
-export function TimeFooter({ active, count, billedState, busy, onMarkBilled, onDelete, onCancel, onRegister }: TimeFooterProps) {
+export function TimeFooter(props: TimeFooterProps) {
+  const { active, count, billedState, busy, onMarkBilled, onDelete, onCancel, onRegister, canMove, onMove, chosenIds, chosen, chosenHours, onAssign } = props;
   return active
     ? (
         <BulkBar
@@ -55,6 +66,16 @@ export function TimeFooter({ active, count, billedState, busy, onMarkBilled, onD
           onMarkBilled={onMarkBilled}
           onDelete={onDelete}
           onCancel={onCancel}
+          extra={(
+            <View className="flex-row gap-2">
+              <View className="flex-1">
+                <MoveToProjectField busy={busy} locked={count > 0 && !canMove} hasSelection={count > 0} onMove={onMove} />
+              </View>
+              <View className="flex-1">
+                <AssignPrepaidField ids={chosenIds} entries={chosen} hours={chosenHours} disabled={!canMove || busy} onAssign={onAssign} />
+              </View>
+            </View>
+          )}
         />
       )
     : <Fab onPress={onRegister} label={translate('entries.register')} testID="time-fab" />;

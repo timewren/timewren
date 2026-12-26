@@ -9,6 +9,11 @@ const config = getSentryExpoConfig(__dirname);
 // Babel-pluginet er ikke en del af Metros cachenøgle; nøglen her er.
 config.cacheVersion = `${config.cacheVersion}-${cacheKey}`;
 
+// CI sætter et loft; ellers bruger Metro næsten alle kerner (se .github/workflows/ci.yml).
+const maxWorkers = Number(process.env.METRO_MAX_WORKERS);
+if (maxWorkers > 0)
+  config.maxWorkers = maxWorkers;
+
 module.exports = {
   ...withUniwindConfig(config, {
     cssEntryFile: './src/global.css',

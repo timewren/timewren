@@ -18,6 +18,7 @@ import { renderEmail } from "@/lib/email/render-email";
 import { isTestEmailRecipientOrAllow } from "@/lib/email/test-recipient";
 import { getMailTransport, isMailAvailable } from "@/lib/email/transport";
 import { DEFAULT_FROM_EMAIL, resend } from "@/lib/resend";
+import { copenhagenDaysBetween } from "@/lib/time/copenhagen";
 import {
   logEmailSkipped,
   wasEmailSentRecently,
@@ -99,8 +100,9 @@ interface SendTrialEndingEmailParams {
   organizationId?: string | null;
   to: string;
   userName: string;
-  daysRemaining: number;
   upgradeUrl: string;
+  /** Hvornår prøven slutter; vises som dato i modtagerens sprog. */
+  endsAt: Date;
   userId?: string;
   /**
    * Optional template key persisted as sent_emails.email_type. Defaults to
@@ -109,18 +111,18 @@ interface SendTrialEndingEmailParams {
    */
   templateKey?: string;
   /**
-   * TimeWren via Stripe: kortet trækkes, når prøven slutter. Beløb (cent,
-   * EUR) og dato vises i modtagerens sprog i stedet for "vælg en plan".
+   * TimeWren via Stripe: kortet trækkes, når prøven slutter. Beløbet (cent,
+   * EUR) vises i modtagerens sprog.
    */
-  charge?: { amountCents: number; endsAt: Date };
+  charge?: { amountCents: number };
   idempotencyKey?: string;
 }
 
 export async function sendTrialEndingEmail({
   to,
   userName,
-  daysRemaining,
   upgradeUrl,
+  endsAt,
   userId,
   organizationId,
   templateKey = "trial_ending",
@@ -152,6 +154,8 @@ export async function sendTrialEndingEmail({
   const t = mailT("emailsBilling", locale, mb?.key);
 
   const intlLocale = toIntlLocale(locale);
+  // Kalenderdage i samme tidszone som datoen nedenfor, så de passer sammen.
+  const daysRemaining = copenhagenDaysBetween(new Date(), endsAt);
   const { html: emailHtml, text } = await renderEmail(
     createElement(TrialEndingEmail, {
       mailBrand: mb,
@@ -159,17 +163,17 @@ export async function sendTrialEndingEmail({
       userName,
       daysRemaining,
       upgradeUrl: brandUrl(upgradeUrl, mb),
+      endDate: endsAt.toLocaleDateString(intlLocale, {
+        day: "numeric",
+        month: "long",
+        year: "numeric",
+        timeZone: "Europe/Copenhagen",
+      }),
       charge: charge && {
         amount: new Intl.NumberFormat(intlLocale, {
           style: "currency",
           currency: "EUR",
         }).format(charge.amountCents / 100),
-        date: charge.endsAt.toLocaleDateString(intlLocale, {
-          day: "numeric",
-          month: "long",
-          year: "numeric",
-          timeZone: "Europe/Copenhagen",
-        }),
       },
     }),
   );
@@ -373,7 +377,6 @@ interface SendCancellationConfirmedEmailParams {
   to: string;
   userName: string;
   endDate: string;
-  reactivateUrl: string;
   userId?: string;
   idempotencyKey?: string;
 }
@@ -382,7 +385,6 @@ export async function sendCancellationConfirmedEmail({
   to,
   userName,
   endDate,
-  reactivateUrl,
   userId,
   idempotencyKey,
 }: SendCancellationConfirmedEmailParams) {
@@ -411,7 +413,6 @@ export async function sendCancellationConfirmedEmail({
       locale,
       userName,
       endDate,
-      reactivateUrl: brandUrl(reactivateUrl, mb),
     }),
   );
 

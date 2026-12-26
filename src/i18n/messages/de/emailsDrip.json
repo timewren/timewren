@@ -95,10 +95,7 @@
     "whenDays": "in {days, plural, one {# Tag} other {# Tagen}}",
     "preview": "Deine Testphase endet {when}",
     "subject": "Deine Testphase läuft bald ab",
-    "body": "Deine TimeTrack-Testphase endet {when}. Wenn du kein Abonnement wählst, läuft dein Konto im kostenlosen Tarif weiter, und alles, was du angelegt hast, bleibt gespeichert.",
-    "free": "Kostenlos bietet Platz für {clients} aktive Kunden und {seats} Nutzer.",
-    "button": "Abonnements ansehen",
-    "questions": "Wenn du Fragen zu den Tarifen oder Preisen hast, antworte auf diese E-Mail. Ich helfe gern."
+    "body": "Deine TimeTrack-Testphase endet am {date}. Du hast einen Tarif gewählt, und die Zahlung dafür beginnt, wenn die Testphase endet."
   },
   "needHelp": {
     "preview": "Brauchst du Hilfe, {name}?",

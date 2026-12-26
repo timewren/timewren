@@ -95,10 +95,7 @@
     "whenDays": "za {days, plural, one {# dzień} few {# dni} many {# dni} other {# dnia}}",
     "preview": "Twój okres próbny kończy się {when}",
     "subject": "Twój okres próbny wkrótce się kończy",
-    "body": "Twój okres próbny w TimeTrack kończy się {when}. Jeśli nie wybierzesz subskrypcji, konto przejdzie na plan Free, a wszystko, co utworzono, pozostanie zapisane.",
-    "free": "W planie Free jest miejsce na {clients} aktywnych klientów i {seats} użytkowników.",
-    "button": "Zobacz subskrypcje",
-    "questions": "Jeśli masz pytania o plany lub ceny, odpowiedz na tę wiadomość. Chętnie pomogę."
+    "body": "Twój okres próbny w TimeTrack kończy się {date}. Masz już wybrany plan, a płatność za niego zacznie się po zakończeniu okresu próbnego."
   },
   "needHelp": {
     "preview": "Potrzebujesz pomocy, {name}?",

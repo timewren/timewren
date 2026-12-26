@@ -133,7 +133,7 @@
   "failChannelPrefs": "Kunde inte uppdatera kanalinställningarna",
   "pageDescription": "Hantera hur och när du får aviseringar från {brand}",
   "onboardingDesc": "Tips och hjälp från Mads för att komma igång med {brand}",
-  "tipsDesc": "Användbara tips för att få ut mer av {brand}",
+  "tipsDesc": "Tips om funktioner som timbanker och AI-registrering. Kräver att mejlen för att komma igång också är på",
   "remindersAlerts": "Påminnelser och varningar",
   "pushEnableText": "Aktivera pushaviseringar för att få påminnelser direkt i webbläsaren, även när {brand} inte är öppet.",
   "idleAskAfter": "Fråga efter: {minutes} minuters inaktivitet",

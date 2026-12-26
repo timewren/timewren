@@ -133,7 +133,7 @@
   "failChannelPrefs": "Impossible de mettre à jour les préférences des canaux",
   "pageDescription": "Gérez comment et quand vous recevez les notifications de {brand}",
   "onboardingDesc": "Conseils et aide de Mads pour bien démarrer avec {brand}",
-  "tipsDesc": "Conseils utiles pour tirer plus de {brand}",
+  "tipsDesc": "Conseils sur des fonctions comme les forfaits d'heures et la saisie par IA. Les e-mails de prise en main doivent aussi être activés",
   "remindersAlerts": "Rappels et alertes",
   "pushEnableText": "Activez les notifications push pour recevoir des rappels directement dans votre navigateur, même quand {brand} n'est pas ouvert.",
   "idleAskAfter": "Demander après : {minutes} minutes d'inactivité",

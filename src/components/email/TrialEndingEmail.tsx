@@ -15,12 +15,14 @@ interface TrialEndingEmailProps {
   userName: string;
   daysRemaining: number;
   upgradeUrl: string;
+  /** Datoen, prøven slutter, formateret i modtagerens sprog. */
+  endDate: string;
   /**
    * Kortet er registreret (TimeWren via Stripe Checkout) og trækkes, når
-   * prøven slutter: beløb og dato i stedet for "vælg en plan, ellers Gratis".
+   * prøven slutter: beløbet i stedet for "ellers fortsætter du på Gratis".
    * Formateret i modtagerens sprog.
    */
-  charge?: { amount: string; date: string };
+  charge?: { amount: string };
   locale?: string;
   /** Multibrand: brandet for modtagerens konto. Udeladt = build-brandet. */
   mailBrand?: MailBrand;
@@ -38,6 +40,7 @@ export function TrialEndingEmail({
   userName,
   daysRemaining,
   upgradeUrl,
+  endDate,
   charge,
   locale = "da",
   mailBrand,
@@ -55,26 +58,20 @@ export function TrialEndingEmail({
       footerNote={t("trial.footerNote")}
     >
       <Text style={emailText}>{t("greeting", { name: userName })}</Text>
+      <Text style={emailText}>
+        {mailMarkup(t("trial.endsOn", { date: endDate }))}
+      </Text>
       {charge ? (
         <>
-          <Text style={emailText}>
-            {mailMarkup(t("trial.endsOn", { date: charge.date }))}
-          </Text>
           <Text style={emailText}>
             {mailMarkup(t("trial.charge", { amount: charge.amount }))}
           </Text>
           <Text style={emailText}>{t("trial.chargeManage")}</Text>
-          <EmailButton href={upgradeUrl}>{t("trial.manageButton")}</EmailButton>
         </>
       ) : (
-        <>
-          <Text style={emailText}>
-            {mailMarkup(t("trial.expires", { when }))}
-          </Text>
-          <Text style={emailText}>{t("trial.afterwards")}</Text>
-          <EmailButton href={upgradeUrl}>{t("trial.button")}</EmailButton>
-        </>
+        <Text style={emailText}>{t("trial.afterwards")}</Text>
       )}
+      <EmailButton href={upgradeUrl}>{t("trial.manageButton")}</EmailButton>
       <Text style={emailMuted}>
         {mailMarkup(t("questions", { email: brand.supportEmail }), {
           mail: (label) => (

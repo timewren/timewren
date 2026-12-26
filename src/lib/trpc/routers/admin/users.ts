@@ -58,6 +58,7 @@ import {
   users,
 } from "@/lib/db/schema";
 import { recipientMailBrand } from "@/lib/email/mail-brand";
+import { usersWithNewsConsent } from "@/lib/email/news-consent";
 import { renderEmail } from "@/lib/email/render-email";
 import { escapeHtml } from "@/lib/email/support";
 import {
@@ -1826,7 +1827,8 @@ export const adminUsersRouter = router({
       });
       // Render the entire batch before sending, so a validation error cannot
       // leave a partially delivered batch.
-      // Den, der har afmeldt nyhedsmails, får heller ikke en massemail.
+      // Kun den, der selv har sagt ja, og som ikke har afmeldt nyhedsmails.
+      const consented = await usersWithNewsConsent(input.userIds);
       const optedOut = new Set(
         (
           await ctx.db.query.emailPreferences.findMany({
@@ -1838,7 +1840,15 @@ export const adminUsersRouter = router({
           })
         ).map(({ userId }) => userId),
       );
-      const recipients = targetUsers.filter(({ id }) => !optedOut.has(id));
+      const recipients = targetUsers.filter(
+        ({ id }) => consented.has(id) && !optedOut.has(id),
+      );
+      if (recipients.length === 0) {
+        throw new TRPCError({
+          code: "PRECONDITION_FAILED",
+          message: await tr("adminUsers", "bulkEmail.noConsent"),
+        });
+      }
       const messages = recipients.map((user) => {
         const variables = {
           name: user.name || user.email,

@@ -70,8 +70,6 @@
     "kicker": "Provperiod",
     "heading": "Din provperiod går snart ut",
     "footerNote": "Du får det här mejlet eftersom din provperiod snart går ut.",
-    "expires": "Din provperiod går ut **{when}**.",
-    "button": "Välj en plan",
     "subject": "Din provperiod går ut {when}",
     "endsOn": "Din provperiod slutar **{date}**.",
     "charge": "Samma dag drar vi **{amount}** från kortet du registrerade, och prenumerationen fortsätter utan avbrott.",
@@ -85,10 +83,7 @@
     "footerNote": "Det här är en automatisk bekräftelse på din uppsägning.",
     "body": "Din prenumeration på {brand} har sagts upp. Du har åtkomst till alla funktioner till och med **{date}**.",
     "calloutTitle": "Vad händer nu?",
-    "calloutBody": "Efter {date} fortsätter kontot på Free, som inte omfattar fakturering och timbanker. Dina data är säkra och du kan återaktivera prenumerationen när du vill.",
-    "changedMind": "Ångrat dig? Du kan återaktivera prenumerationen med ett klick.",
-    "button": "Återaktivera prenumerationen",
-    "feedback": "Om det är något {brand} kunde ha gjort bättre kan du skriva till [mail]{email}[/mail].",
+    "calloutBody": "Efter {date} fortsätter kontot på Free, med plats för {clients} aktiva kunder och {seats} användare. Dina data finns kvar, och du kan fortfarande exportera dem.",
     "subject": "Din prenumeration på TimeTrack har sagts upp"
   },
   "prepaid": {

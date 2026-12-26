@@ -135,7 +135,7 @@
   "failChannelPrefs": "Kunne ikke opdatere kanal præferencer",
   "pageDescription": "Administrer hvordan og hvornår du modtager notifikationer fra {brand}",
   "onboardingDesc": "Tips og hjælp fra Mads til at komme i gang med {brand}",
-  "tipsDesc": "Nyttige tips til at få mere ud af {brand}",
+  "tipsDesc": "Tips om funktioner, fx klippekort og AI-registrering. Kræver, at onboarding-emails også er slået til",
   "remindersAlerts": "Påmindelser & Alerts",
   "pushEnableText": "Aktiver push notifikationer for at modtage påmindelser direkte i din browser, selv når {brand} ikke er åben.",
   "idleAskAfter": "Spørg efter: {minutes} minutters inaktivitet",

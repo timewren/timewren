@@ -3,7 +3,9 @@ import { fireEvent, render, screen } from '~/lib/test-utils';
 import { EMPTY_TIMER } from '../timer-logic';
 import { TimerCard } from './timer-card';
 
-// Vælgeren og favoritterne henter fra serveren; de er ikke en del af stoppet.
+// Vælgeren, favoritterne og aktiviteten henter fra serveren; de er ikke en del af stoppet.
+jest.mock('./save-favorite-button', () => ({ SaveFavoriteButton: () => null }));
+jest.mock('./timer-activity-field', () => ({ TimerActivityField: () => null }));
 jest.mock('./project-picker-modal', () => ({ ProjectPickerModal: () => null }));
 jest.mock('./favorites-row', () => ({ FavoritesRow: () => null }));
 jest.mock('expo-haptics', () => ({

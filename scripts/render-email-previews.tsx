@@ -204,6 +204,7 @@ const previews: Record<string, React.ReactElement> = {
   "drip-upgrade-reminder": createElement(DripUpgradeReminderEmail, {
     userName: "Mette",
     daysLeft: 3,
+    endDate: "4. november 2026",
   }),
   "drip-win-back-30": createElement(DripWinBack30Email, {
     userName: "Mette",
@@ -216,7 +217,8 @@ const previews: Record<string, React.ReactElement> = {
   // ─── Abonnement og betaling ───────────────────────────────────────
   "trial-ending": createElement(TrialEndingEmail, {
     userName: "Mette",
-    daysRemaining: 3,
+    daysRemaining: 7,
+    endDate: "8. november 2026",
     upgradeUrl: "https://app.timetrack.dk/dashboard/settings/subscription",
   }),
   "payment-failed": createElement(PaymentFailedEmail, {
@@ -235,7 +237,6 @@ const previews: Record<string, React.ReactElement> = {
   "cancellation-confirmed": createElement(CancellationConfirmedEmail, {
     userName: "Mette",
     endDate: "1. november 2026",
-    reactivateUrl: "https://app.timetrack.dk/dashboard/settings/subscription",
   }),
   "pause-requested": createElement(PauseRequestedEmail, {
     userName: "Mette",

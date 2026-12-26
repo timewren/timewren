@@ -1,9 +1,12 @@
 import { Link, Text } from "@react-email/components";
+import {
+  FREE_MAX_ACTIVE_CLIENTS,
+  FREE_MAX_SEATS,
+} from "@/lib/billing/plan-gate";
 import { brand as buildBrand } from "@/lib/brand";
 import { mailT } from "@/lib/email/locale";
 import type { MailBrand } from "@/lib/email/mail-brand";
 import {
-  EmailButton,
   EmailCallout,
   EmailShell,
   emailLink,
@@ -15,7 +18,6 @@ import { mailMarkup } from "./mail-markup";
 interface CancellationConfirmedEmailProps {
   userName: string;
   endDate: string;
-  reactivateUrl: string;
   locale?: string;
   /** Multibrand: brandet for modtagerens konto. Udeladt = build-brandet. */
   mailBrand?: MailBrand;
@@ -24,7 +26,6 @@ interface CancellationConfirmedEmailProps {
 export function CancellationConfirmedEmail({
   userName,
   endDate,
-  reactivateUrl,
   locale = "da",
   mailBrand,
 }: CancellationConfirmedEmailProps) {
@@ -44,24 +45,20 @@ export function CancellationConfirmedEmail({
         {mailMarkup(t("cancel.body", { brand: brand.name, date: endDate }))}
       </Text>
       <EmailCallout tone="warning" title={t("cancel.calloutTitle")}>
-        {t("cancel.calloutBody", { date: endDate })}
+        {t("cancel.calloutBody", {
+          date: endDate,
+          clients: FREE_MAX_ACTIVE_CLIENTS,
+          seats: FREE_MAX_SEATS,
+        })}
       </EmailCallout>
-      <Text style={emailText}>{t("cancel.changedMind")}</Text>
-      <EmailButton href={reactivateUrl}>{t("cancel.button")}</EmailButton>
       <Text style={emailMuted}>
-        {mailMarkup(
-          t("cancel.feedback", {
-            brand: brand.name,
-            email: brand.supportEmail,
-          }),
-          {
-            mail: (label) => (
-              <Link href={`mailto:${brand.supportEmail}`} style={emailLink}>
-                {label}
-              </Link>
-            ),
-          },
-        )}
+        {mailMarkup(t("questions", { email: brand.supportEmail }), {
+          mail: (label) => (
+            <Link href={`mailto:${brand.supportEmail}`} style={emailLink}>
+              {label}
+            </Link>
+          ),
+        })}
       </Text>
     </EmailShell>
   );

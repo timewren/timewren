@@ -74,9 +74,7 @@
     "kicker": "Prøveperiode",
     "heading": "Din prøveperiode udløber snart",
     "footerNote": "Du modtager denne mail, fordi din prøveperiode snart udløber.",
-    "expires": "Din prøveperiode udløber **{when}**.",
     "afterwards": "Er der ikke valgt en plan inden da, fortsætter kontoen på Gratis med plads til 3 brugere og 3 aktive kunder. Dine data bliver liggende.",
-    "button": "Vælg en plan",
     "subject": "Din prøveperiode udløber {when}",
     "endsOn": "Din prøveperiode slutter **{date}**.",
     "charge": "Samme dag trækker vi **{amount}** på det kort, du registrerede, og abonnementet fortsætter uden afbrydelse.",
@@ -88,13 +86,12 @@
     "kicker": "Prøveperiode",
     "heading": "Din prøveperiode er slut",
     "footerNote": "Du modtager denne mail, fordi din prøveperiode er slut.",
-    "body": "Din prøveperiode på TimeTrack er slut, og kontoen fortsætter nu på **Gratis**. Dine data bliver liggende, og du kan vælge en plan, når du vil.",
+    "body": "Din prøveperiode på TimeTrack er slut, og kontoen fortsætter nu på **Gratis**. Dine data bliver liggende.",
     "limits": "Gratis har plads til {seats} brugere og {clients} aktive kunder.",
-    "clientsAtLimit": "Kontoen har {active} aktive kunder. De bliver liggende, men en ny kunde kræver, at der er færre end {clients} aktive, eller at du vælger en plan.",
+    "clientsAtLimit": "Kontoen har {active} aktive kunder. De bliver liggende, men en ny kunde kræver, at der er færre end {clients} aktive, eller at kontoen har en betalt plan.",
     "pausedTitle": "{count, plural, one {# bruger er sat på pause} other {# brugere er sat på pause}}",
     "pausedBody": "Ejeren og de næste i rækken beholder adgangen. De her kan stadig logge ind og eksportere deres data, men ikke registrere tid eller ændre noget:",
-    "pausedFix": "Vælg en plan, så får alle adgang igen. Du kan også fjerne medlemmer, så de næste i rækken får plads.",
-    "button": "Vælg en plan",
+    "pausedFix": "Alle får adgang igen, hvis kontoen får en betalt plan. Du kan også fjerne medlemmer, så de næste i rækken får plads.",
     "subject": "Din prøveperiode er slut, og kontoen er nu på Gratis"
   },
   "cancel": {
@@ -104,10 +101,7 @@
     "footerNote": "Dette er en automatisk bekræftelse af din opsigelse.",
     "body": "Dit {brand}-abonnement er annulleret. Du har adgang til alle funktioner indtil **{date}**.",
     "calloutTitle": "Hvad sker der nu?",
-    "calloutBody": "Efter {date} fortsætter kontoen på Gratis, hvor fakturering og klippekort ikke er med. Dine data bliver liggende, og du kan genaktivere abonnementet, når du vil.",
-    "changedMind": "Har du ombestemt dig? Du kan genaktivere abonnementet med ét klik.",
-    "button": "Genaktivér abonnementet",
-    "feedback": "Er der noget, {brand} kunne have gjort bedre, kan du skrive til [mail]{email}[/mail].",
+    "calloutBody": "Efter {date} fortsætter kontoen på Gratis med plads til {clients} aktive kunder og {seats} brugere. Dine data bliver liggende, og du kan stadig eksportere dem.",
     "subject": "Dit TimeTrack-abonnement er annulleret"
   },
   "prepaid": {

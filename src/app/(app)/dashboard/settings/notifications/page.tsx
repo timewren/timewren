@@ -495,7 +495,7 @@ export default function NotificationsSettingsPage() {
               />
               <NotificationToggle
                 label={t("tipsAndTricks")}
-                description={t("tipsDesc", { brand: brand.name })}
+                description={t("tipsDesc")}
                 checked={emailPrefs?.tipsAndTricks ?? false}
                 onChange={(checked) =>
                   updateEmailPrefsMutation.mutate({ tipsAndTricks: checked })

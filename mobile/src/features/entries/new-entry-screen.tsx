@@ -2,6 +2,8 @@ import type { EntryFormState } from './form-state';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import * as React from 'react';
 import { Screen } from '~/components/ui';
+import { saveLastUsedActivity } from '~/features/activity-types/last-used';
+import { useActivityPicker } from '~/features/activity-types/use-activity-picker';
 import { useHoldLostSession } from '~/features/auth/use-lost-session';
 import { useCapabilities } from '~/features/capabilities/use-capabilities';
 import { runOrQueue } from '~/features/offline/run-or-queue';
@@ -28,6 +30,7 @@ export function NewEntryScreen({ initialState, title, intro }: NewEntryScreenPro
   const router = useRouter();
   const params = useLocalSearchParams<{ date?: string; clientId?: string; projectId?: string; taskId?: string }>();
   const caps = useCapabilities();
+  const { picker } = useActivityPicker();
   const invalidate = useInvalidateEntries();
   const [submitting, setSubmitting] = React.useState(false);
   const form = useEntryFormState(initialState ?? {
@@ -63,6 +66,10 @@ export function NewEntryScreen({ initialState, title, intro }: NewEntryScreenPro
           createdId = (await create.mutateAsync(result.payload))?.id;
         },
       );
+      // Forvælges næste gang på samme projekt, som på web. Uden hentede typer er
+      // feltet skjult, og et tomt valg må ikke slette det forrige.
+      if (picker)
+        saveLastUsedActivity(form.state.projectId, form.state.activityTypeId);
       if (outcome.kind === 'sent') {
         if (tagIds.length)
           await applyTagsToEntry(createdId, tagIds);

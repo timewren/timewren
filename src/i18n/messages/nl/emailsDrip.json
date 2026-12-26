@@ -95,10 +95,7 @@
     "whenDays": "over {days, plural, one {# dag} other {# dagen}}",
     "preview": "Je proefperiode eindigt {when}",
     "subject": "Je proefperiode loopt bijna af",
-    "body": "Je proefperiode van TimeTrack eindigt {when}. Kies je geen abonnement, dan gaat je account verder op Gratis en blijft alles wat je hebt aangemaakt bewaard.",
-    "free": "Gratis biedt ruimte voor {clients} actieve klanten en {seats} gebruikers.",
-    "button": "Abonnementen bekijken",
-    "questions": "Heb je vragen over de abonnementen of prijzen, reageer dan op deze e-mail. Ik help graag."
+    "body": "Je proefperiode van TimeTrack eindigt op {date}. Je hebt een abonnement gekozen, en de betaling daarvoor begint als de proefperiode eindigt."
   },
   "needHelp": {
     "preview": "Heb je hulp nodig, {name}?",

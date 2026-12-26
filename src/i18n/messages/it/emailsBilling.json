@@ -70,8 +70,6 @@
     "kicker": "Prova",
     "heading": "La tua prova sta per scadere",
     "footerNote": "Ricevi questa e-mail perché la tua prova sta per scadere.",
-    "expires": "La tua prova scade **{when}**.",
-    "button": "Scegli un piano",
     "subject": "La tua prova scade {when}",
     "endsOn": "Il tuo periodo di prova termina il **{date}**.",
     "charge": "Quel giorno addebiteremo **{amount}** sulla carta che hai registrato e l'abbonamento continuerà senza interruzioni.",
@@ -85,10 +83,7 @@
     "footerNote": "Questa è una conferma automatica dell'annullamento.",
     "body": "Il tuo abbonamento a {brand} è stato annullato. Hai accesso a tutte le funzioni fino al **{date}**.",
     "calloutTitle": "Cosa succede ora?",
-    "calloutBody": "Dopo il {date} l'account prosegue con Free, che non include fatturazione e pacchetti ore. I tuoi dati restano al sicuro e puoi riattivare l'abbonamento quando vuoi.",
-    "changedMind": "Hai cambiato idea? Puoi riattivare l'abbonamento con un clic.",
-    "button": "Riattiva l'abbonamento",
-    "feedback": "Se c'è qualcosa che {brand} avrebbe potuto fare meglio, puoi scrivere a [mail]{email}[/mail].",
+    "calloutBody": "Dopo il {date} l'account prosegue con Free, con spazio per {clients} clienti attivi e {seats} utenti. I tuoi dati restano salvati e puoi ancora esportarli.",
     "subject": "Il tuo abbonamento a TimeTrack è stato annullato"
   },
   "prepaid": {

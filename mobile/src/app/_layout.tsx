@@ -133,6 +133,7 @@ function AppStack() {
       <Stack.Screen name="prepaid/index" options={{ title: translate('prepaid.title') }} />
       <Stack.Screen name="prepaid/[id]" options={{ title: translate('navigation.prepaid') }} />
       <Stack.Screen name="prepaid/new" options={{ title: translate('prepaid.new_title'), ...modalScreen() }} />
+      <Stack.Screen name="prepaid/[id]/edit" options={{ title: translate('prepaid.edit_title') }} />
       <Stack.Screen name="invoices/index" options={{ title: translate('invoices.title') }} />
       <Stack.Screen name="invoices/[id]" options={{ title: translate('navigation.invoice') }} />
       <Stack.Screen name="tasks/index" options={{ title: translate('tasks.title') }} />

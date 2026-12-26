@@ -95,10 +95,7 @@
     "whenDays": "om {days, plural, one {# dag} other {# dager}}",
     "preview": "Prøveperioden din utløper {when}",
     "subject": "Prøveperioden din er i ferd med å utløpe",
-    "body": "Prøveperioden din i TimeTrack utløper {when}. Hvis du ikke velger et abonnement, fortsetter kontoen din på Free, og alt du har opprettet er fortsatt lagret.",
-    "free": "Free har plass til {clients} aktive kunder og {seats} brukere.",
-    "button": "Se abonnementer",
-    "questions": "Hvis du har spørsmål om planene eller prisene, svar på denne e-posten. Jeg hjelper gjerne."
+    "body": "Prøveperioden din i TimeTrack utløper {date}. Du har valgt en plan, og betalingen for den starter når prøveperioden er over."
   },
   "needHelp": {
     "preview": "Trenger du hjelp, {name}?",

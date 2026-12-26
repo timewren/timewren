@@ -23,11 +23,8 @@ jest.mock('~/features/capabilities/use-capabilities', () => ({ useCapabilities: 
 
 jest.mock('~/features/auth/use-auth-store', () => ({ useAuthStore: { use: { status: () => 'signIn' } } }));
 
-jest.mock('~/lib/api', () => {
-  const invalidate = jest.fn();
-  const utils = { time: { invalidate }, prepaid: { invalidate }, dashboard: { invalidate }, timerSync: { invalidate } };
-  return { trpc: { useUtils: () => utils } };
-});
+jest.mock('~/lib/api/provider', () => ({ queryClient: {} }));
+jest.mock('~/lib/api/invalidate-entries', () => ({ invalidateEntryQueries: jest.fn() }));
 
 jest.mock('~/lib/notify', () => ({ showMessage: jest.fn() }));
 jest.mock('~/lib/i18n', () => ({ translate: (key: string) => key }));

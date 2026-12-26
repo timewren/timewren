@@ -95,10 +95,7 @@
     "whenDays": "en {days, plural, one {# día} other {# días}}",
     "preview": "Tu periodo de prueba termina {when}",
     "subject": "Tu periodo de prueba caduca pronto",
-    "body": "Tu periodo de prueba de TimeTrack termina {when}. Si no eliges una suscripción, tu cuenta continúa en el plan Gratis y todo lo que has creado sigue guardado.",
-    "free": "El plan Gratis admite {clients} clientes activos y {seats} usuarios.",
-    "button": "Ver suscripciones",
-    "questions": "Si tienes preguntas sobre los planes o los precios, responde a este correo. Encantado de ayudarte."
+    "body": "Tu periodo de prueba de TimeTrack termina el {date}. Has elegido un plan y su pago empieza cuando termina la prueba."
   },
   "needHelp": {
     "preview": "¿Necesitas ayuda, {name}?",

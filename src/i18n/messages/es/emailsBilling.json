@@ -74,8 +74,6 @@
     "kicker": "Periodo de prueba",
     "heading": "Tu periodo de prueba caduca pronto",
     "footerNote": "Recibes este correo porque tu periodo de prueba está a punto de caducar.",
-    "expires": "Tu periodo de prueba caduca **{when}**.",
-    "button": "Elegir un plan",
     "subject": "Tu periodo de prueba caduca {when}",
     "endsOn": "Tu periodo de prueba termina el **{date}**.",
     "charge": "Ese día cobraremos **{amount}** en la tarjeta que registraste y tu suscripción continuará sin interrupciones.",
@@ -87,13 +85,12 @@
     "kicker": "Periodo de prueba",
     "heading": "Tu periodo de prueba ha terminado",
     "footerNote": "Recibes este correo porque tu periodo de prueba ha terminado.",
-    "body": "Tu periodo de prueba de TimeTrack ha terminado y la cuenta continúa ahora en el plan **Gratis**. Tus datos se conservan y puedes elegir un plan cuando quieras.",
+    "body": "Tu periodo de prueba de TimeTrack ha terminado y la cuenta continúa ahora en el plan **Gratis**. Tus datos se conservan.",
     "limits": "El plan Gratis admite {seats} usuarios y {clients} clientes activos.",
-    "clientsAtLimit": "La cuenta tiene {active} clientes activos. Se conservan, pero para añadir uno nuevo debe haber menos de {clients} activos o debes elegir un plan.",
+    "clientsAtLimit": "La cuenta tiene {active} clientes activos. Se conservan, pero para añadir uno nuevo debe haber menos de {clients} activos o un plan de pago.",
     "pausedTitle": "{count, plural, one {# usuario está en pausa} other {# usuarios están en pausa}}",
     "pausedBody": "El propietario y los siguientes en la lista conservan el acceso. Estos usuarios todavía pueden iniciar sesión y exportar sus datos, pero no registrar tiempo ni cambiar nada:",
-    "pausedFix": "Elige un plan para que todos recuperen el acceso. También puedes quitar miembros para que los siguientes en la lista tengan sitio.",
-    "button": "Elegir un plan",
+    "pausedFix": "Con un plan de pago, todos recuperan el acceso. También puedes quitar miembros para que los siguientes en la lista tengan sitio.",
     "subject": "Tu periodo de prueba ha terminado y la cuenta está en el plan Gratis"
   },
   "cancel": {
@@ -103,10 +100,7 @@
     "footerNote": "Esta es una confirmación automática de tu cancelación.",
     "body": "Tu suscripción a {brand} se ha cancelado. Tienes acceso a todas las funciones hasta el **{date}**.",
     "calloutTitle": "¿Qué pasa ahora?",
-    "calloutBody": "Después del {date} la cuenta continúa en el plan Gratis, que no incluye facturación ni bonos de horas. Tus datos se conservan y puedes reactivar la suscripción cuando quieras.",
-    "changedMind": "¿Has cambiado de idea? Puedes reactivar la suscripción con un clic.",
-    "button": "Reactivar la suscripción",
-    "feedback": "Si hay algo que {brand} podría haber hecho mejor, escribe a [mail]{email}[/mail].",
+    "calloutBody": "Después del {date} la cuenta continúa en el plan Gratis, con espacio para {clients} clientes activos y {seats} usuarios. Tus datos se conservan y puedes seguir exportándolos.",
     "subject": "Tu suscripción a TimeTrack se ha cancelado"
   },
   "prepaid": {

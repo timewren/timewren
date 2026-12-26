@@ -9,6 +9,7 @@ import { href } from '~/features/more/links';
 import { trpc } from '~/lib/api';
 import { translate } from '~/lib/i18n';
 import { AtRiskClients } from './components/at-risk-clients';
+import { CoverageTile } from './components/coverage-tile';
 import { Deadlines } from './components/deadlines';
 import { EnterpriseSection } from './components/enterprise-section';
 import { ForecastTile } from './components/forecast-tile';
@@ -59,6 +60,7 @@ export function OverviewScreen() {
     >
       <View className="gap-1">
         <KeyFigures period={period} />
+        <CoverageTile period={period} />
         {caps.isEnterprise ? <EnterpriseSection /> : null}
         {freelance && caps.isEnabled('klippekort') ? <KlippekortSection /> : null}
         {showTeam ? <TeamSection /> : null}

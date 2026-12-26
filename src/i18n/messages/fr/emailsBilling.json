@@ -70,8 +70,6 @@
     "kicker": "Essai",
     "heading": "Votre période d'essai expire bientôt",
     "footerNote": "Vous recevez cet e-mail parce que votre période d'essai est sur le point d'expirer.",
-    "expires": "Votre période d'essai expire **{when}**.",
-    "button": "Choisir une offre",
     "subject": "Votre période d'essai expire {when}",
     "endsOn": "Votre période d'essai se termine le **{date}**.",
     "charge": "Ce jour-là, nous débiterons **{amount}** sur la carte enregistrée, et votre abonnement se poursuivra sans interruption.",
@@ -85,10 +83,7 @@
     "footerNote": "Ceci est une confirmation automatique de votre résiliation.",
     "body": "Votre abonnement {brand} a été résilié. Vous avez accès à toutes les fonctionnalités jusqu'au **{date}**.",
     "calloutTitle": "Que se passe-t-il ensuite ?",
-    "calloutBody": "Après le {date}, le compte passe à l'offre Free, qui n'inclut ni la facturation ni les forfaits d'heures. Vos données restent en sécurité, et vous pouvez réactiver l'abonnement quand vous le souhaitez.",
-    "changedMind": "Vous avez changé d'avis ? Vous pouvez réactiver l'abonnement en un clic.",
-    "button": "Réactiver l'abonnement",
-    "feedback": "Si {brand} aurait pu faire mieux sur un point, vous pouvez écrire à [mail]{email}[/mail].",
+    "calloutBody": "Après le {date}, le compte passe à l'offre Free, avec de la place pour {clients} clients actifs et {seats} utilisateurs. Vos données sont conservées, et vous pouvez toujours les exporter.",
     "subject": "Votre abonnement TimeTrack a été résilié"
   },
   "prepaid": {

@@ -103,6 +103,15 @@ export function addDaysToDateStr(dateStr: string, days: number): string {
   return `${dt.getUTCFullYear()}-${pad(dt.getUTCMonth() + 1)}-${pad(dt.getUTCDate())}`;
 }
 
+/** Hele kalenderdage fra `from` til `to` i dansk tid: 0 = samme dato. */
+export function copenhagenDaysBetween(from: Date, to: Date): number {
+  const utcDay = (instant: Date) => {
+    const { year, month, day } = copenhagenParts(instant);
+    return Date.UTC(year, month - 1, day) / 86_400_000;
+  };
+  return utcDay(to) - utcDay(from);
+}
+
 /** Læg `months` måneder til; dagen klemmes til månedens sidste dag. */
 export function addMonthsToDateStr(dateStr: string, months: number): string {
   const [y, m, d] = parseDateStr(dateStr);

@@ -10,6 +10,8 @@ export type EntryLike = {
   client?: Named;
   task?: { title: string } | null;
   tags?: readonly { name: string }[];
+  /** Aktivitetstype (web #1418), hvis serveren sender den. */
+  activityType?: Named;
 };
 
 /** Kundenavn: direkte på posten eller via projektet. */
@@ -17,10 +19,10 @@ export function entryClientName(entry: EntryLike): string | null {
   return entry.client?.name ?? entry.project?.client?.name ?? null;
 }
 
-/** "Projekt · Kunde" / "Kunde" / "Intern tid" — med tag-navne bagved. */
+/** "Projekt · Kunde" / "Kunde" / "Intern tid" — med aktivitet og tag-navne bagved. */
 export function entryContextLabel(entry: EntryLike): string {
   const parts = [entry.project?.name, entryClientName(entry)].filter(Boolean) as string[];
-  const tags = (entry.tags ?? []).map(t => t.name).filter(Boolean);
+  const tags = [entry.activityType?.name, ...(entry.tags ?? []).map(t => t.name)].filter(Boolean);
   if (parts.length === 0)
     return tags.length ? `${translate('entries.internal')} · ${tags.join(', ')}` : translate('entries.internal');
   // Undgå "Kunde · Kunde" når projektet hedder det samme som kunden

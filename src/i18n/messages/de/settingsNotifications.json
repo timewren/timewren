@@ -133,7 +133,7 @@
   "failChannelPrefs": "Kanaleinstellungen konnten nicht aktualisiert werden",
   "pageDescription": "Verwalte, wie und wann du Benachrichtigungen von {brand} erhältst",
   "onboardingDesc": "Tipps und Hilfe von Mads für den Einstieg in {brand}",
-  "tipsDesc": "Nützliche Tipps, um mehr aus {brand} herauszuholen",
+  "tipsDesc": "Tipps zu Funktionen wie Stundenpaketen und KI-Erfassung. Dafür müssen auch die Onboarding-E-Mails aktiviert sein",
   "remindersAlerts": "Erinnerungen & Warnungen",
   "pushEnableText": "Aktiviere Push-Benachrichtigungen, um Erinnerungen direkt in deinem Browser zu erhalten, auch wenn {brand} nicht geöffnet ist.",
   "idleAskAfter": "Nachfragen nach: {minutes} Minuten Inaktivität",

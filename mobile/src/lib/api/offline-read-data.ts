@@ -43,6 +43,10 @@ function projectEntry(entry: Entry) {
     isBillable: entry.isBillable,
     isBilled: entry.isBilled,
     isPrepaid: entry.isPrepaid,
+    // Fakturalåsen (`invoiceId`) og klippekortet (`prepaidPackageId`) styrer
+    // massehandlingerne på Tid; ældre cache uden felterne giver `undefined`.
+    invoiceId: entry.invoiceId,
+    prepaidPackageId: entry.prepaidPackageId,
     projectId: entry.projectId,
     client: named(entry.client),
     project: entry.project ? { name: entry.project.name, client: named(entry.project.client) } : null,

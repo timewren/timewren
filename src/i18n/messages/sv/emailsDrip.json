@@ -95,10 +95,7 @@
     "whenDays": "om {days, plural, one {# dag} other {# dagar}}",
     "preview": "Din provperiod slutar {when}",
     "subject": "Din provperiod håller på att gå ut",
-    "body": "Din provperiod för TimeTrack slutar {when}. Om du inte väljer en prenumeration fortsätter ditt konto på Free, och allt du har skapat finns kvar.",
-    "free": "Free rymmer {clients} aktiva kunder och {seats} användare.",
-    "button": "Se prenumerationer",
-    "questions": "Om du har frågor om planerna eller priserna, svara på det här mejlet. Jag hjälper gärna till."
+    "body": "Din provperiod för TimeTrack slutar den {date}. Du har valt en plan, och betalningen för den börjar när provperioden slutar."
   },
   "needHelp": {
     "preview": "Behöver du hjälp, {name}?",

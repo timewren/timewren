@@ -70,8 +70,6 @@
     "kicker": "Proefperiode",
     "heading": "Je proefperiode loopt binnenkort af",
     "footerNote": "Je ontvangt deze e-mail omdat je proefperiode bijna afloopt.",
-    "expires": "Je proefperiode loopt **{when}** af.",
-    "button": "Plan kiezen",
     "subject": "Je proefperiode loopt {when} af",
     "endsOn": "Je proefperiode eindigt op **{date}**.",
     "charge": "Op die dag schrijven we **{amount}** af van de kaart die je hebt toegevoegd, en je abonnement loopt zonder onderbreking door.",
@@ -85,10 +83,7 @@
     "footerNote": "Dit is een automatische bevestiging van je opzegging.",
     "body": "Je {brand}-abonnement is opgezegd. Je hebt toegang tot alle functies tot **{date}**.",
     "calloutTitle": "Wat gebeurt er nu?",
-    "calloutBody": "Na {date} gaat het account verder op Gratis, waarin facturatie en urenpakketten niet zijn inbegrepen. Je gegevens blijven veilig en je kunt het abonnement op elk moment weer activeren.",
-    "changedMind": "Bedacht je je? Met één klik activeer je het abonnement opnieuw.",
-    "button": "Abonnement opnieuw activeren",
-    "feedback": "Als {brand} iets beter had kunnen doen, kun je schrijven naar [mail]{email}[/mail].",
+    "calloutBody": "Na {date} gaat het account verder op Gratis, met plaats voor {clients} actieve klanten en {seats} gebruikers. Je gegevens blijven bewaard en je kunt ze nog steeds exporteren.",
     "subject": "Je TimeTrack-abonnement is opgezegd"
   },
   "prepaid": {

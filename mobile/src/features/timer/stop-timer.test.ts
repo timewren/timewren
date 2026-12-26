@@ -8,6 +8,7 @@ import { hasQueuedStart, queueTimerStop } from '~/features/offline/timer-offline
 import { queryClient } from '~/lib/api/provider';
 import { withStopLock } from './stop-lock';
 import { reconcileTimerNow, stopTimerNow } from './stop-timer';
+import { clearTimerActivity, setTimerActivity } from './timer-activity';
 import { getPendingStop, recoverPendingStop, setPendingStop } from './timer-recovery';
 import { reconcileTimer, saveLocalOnlyTimer, stopTimerOnServer } from './timer-service';
 
@@ -27,6 +28,24 @@ const mockJournal = { current: null as { stoppedAt: string; state: { startTime: 
 const mockKoe = { items: [] as unknown[] };
 
 jest.mock('react-native-flash-message', () => ({ showMessage: jest.fn() }));
+
+// Timerens aktivitetsvalg ligger i lageret; her i hukommelsen, så testen kan
+// skifte valget, mens et kald venter.
+const mockMemory = new Map<string, string>();
+jest.mock('~/lib/storage', () => ({
+  getItem: <T>(key: string): T | null => {
+    const raw = mockMemory.get(key);
+    return raw === undefined ? null : JSON.parse(raw) as T;
+  },
+  setItem: (key: string, value: unknown) => {
+    mockMemory.set(key, JSON.stringify(value));
+    return Promise.resolve();
+  },
+  removeItem: (key: string) => {
+    mockMemory.delete(key);
+    return Promise.resolve();
+  },
+}));
 
 jest.mock('~/lib/i18n', () => ({ translate: (key: string) => key }));
 
@@ -303,10 +322,11 @@ describe('stop der døde med en fejl efter claimet', () => {
 });
 
 describe('stopTimerNow uden React', () => {
-  it('afstemmer med queryClient for tid, klippekort og timer', async () => {
+  it('afstemmer med queryClient for tid, klippekort, timer og dækningsgrad', async () => {
     await stopTimerNow();
-    expect(queryClient.invalidateQueries).toHaveBeenCalledTimes(3);
+    expect(queryClient.invalidateQueries).toHaveBeenCalledTimes(5);
     expect(queryClient.invalidateQueries).toHaveBeenCalledWith({ queryKey: [['time']] });
+    expect(queryClient.invalidateQueries).toHaveBeenCalledWith({ queryKey: [['coverage']] });
   });
 });
 
@@ -543,5 +563,31 @@ describe('rettet sluttidspunkt ved en lang session (#89)', () => {
     setTimer({ pendingSync: true });
     await stopTimerNow({ endAt: END });
     expect(saveLocalOnlyTimer).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ now: END }));
+  });
+});
+
+describe('stopTimerNow fastholder aktiviteten for en lokal session', () => {
+  it('køen får det valg, der blev sendt, også når aktiviteten skiftes under kaldet', async () => {
+    // «Ingen aktivitet» valgt, Stop trykket, «other» valgt mens kaldet venter,
+    // og svaret går tabt. Serveren kan have gemt posten uden aktivitet, så
+    // køen skal sende og huske det samme «ingen», ikke det senere valg.
+    setTimer({ pendingSync: true });
+    const start = '2026-09-29T08:00:00.000Z';
+    setTimerActivity(start, null);
+    (saveLocalOnlyTimer as jest.Mock).mockImplementation(async () => {
+      setTimerActivity(start, 'other');
+      throw netfejl();
+    });
+    expect(await stopTimerNow()).toBe(true);
+    expect(saveLocalOnlyTimer).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ activity: expect.objectContaining({ activityTypeId: null, explicit: true }) }),
+    );
+    expect(queueTimerStop).toHaveBeenCalledWith(
+      expect.anything(),
+      'timer.default_description',
+      expect.objectContaining({ unconfirmed: true, activity: expect.objectContaining({ activityTypeId: null, explicit: true }) }),
+    );
+    clearTimerActivity();
   });
 });

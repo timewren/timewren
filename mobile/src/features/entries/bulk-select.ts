@@ -43,3 +43,27 @@ export function toggleSelection(current: ReadonlySet<string>, id: string): Set<s
     next.add(id);
   return next;
 }
+
+/**
+ * Fakturalåsen fra web's `time/billed-lock.ts`: en post er låst, når den er
+ * markeret faktureret ELLER hænger på en faktura (`invoiceId`), også hvis
+ * `isBilled` er `false` eller `null`.
+ */
+export function isBilledLocked(entry: Pick<TimeEntry, 'isBilled'> & { invoiceId?: string | null }): boolean {
+  return entry.isBilled === true || !!entry.invoiceId;
+}
+
+/**
+ * Kan de valgte poster flyttes eller trækkes på et klippekort? Serveren afviser
+ * hele kaldet, hvis blot én er låst, så knapperne spærres i stedet for at love
+ * noget, der ender i en fejl.
+ */
+export function canMoveToProject(entries: TimeEntry[]): boolean {
+  return entries.length > 0 && !entries.some(isBilledLocked);
+}
+
+/** Samlede timer for de valgte poster (`hours` er en decimalstreng fra serveren). */
+export function selectedHours(entries: TimeEntry[]): number {
+  const total = entries.reduce((sum, entry) => sum + (Number.parseFloat(entry.hours) || 0), 0);
+  return Math.round(total * 100) / 100;
+}

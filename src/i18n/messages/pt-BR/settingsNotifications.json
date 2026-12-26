@@ -133,7 +133,7 @@
   "failChannelPrefs": "Não foi possível atualizar as preferências dos canais",
   "pageDescription": "Gerencie como e quando você recebe notificações do {brand}",
   "onboardingDesc": "Dicas e ajuda do Mads para você começar com o {brand}",
-  "tipsDesc": "Dicas úteis para aproveitar mais o {brand}",
+  "tipsDesc": "Dicas sobre recursos como pacotes de horas e registro com IA. Os e-mails de onboarding também precisam estar ativados",
   "remindersAlerts": "Lembretes e alertas",
   "pushEnableText": "Ative as notificações push para receber lembretes diretamente no navegador, mesmo quando o {brand} não estiver aberto.",
   "idleAskAfter": "Perguntar após: {minutes} minutos de inatividade",

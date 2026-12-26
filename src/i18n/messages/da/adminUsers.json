@@ -405,7 +405,9 @@
     "confirmSend": "Bekraeft send til {count}",
     "send": "Send til {count} brugere",
     "result": "{sent} emails sendt, {failed} fejlede af {total} i alt",
-    "skipped": "{count, plural, one {# bruger er sprunget over, fordi de har afmeldt mails} other {# brugere er sprunget over, fordi de har afmeldt mails}}"
+    "skipped": "{count, plural, one {# bruger er sprunget over, fordi de ikke har sagt ja til nyheder} other {# brugere er sprunget over, fordi de ikke har sagt ja til nyheder}}",
+    "noConsent": "Der er ikke sendt noget. Ingen af de valgte har sagt ja til nyheder og udsendelser.",
+    "consentRequired": "Udsendelser går kun til brugere, der selv har sagt ja. Et ja kan endnu ikke registreres, så ingen kan modtage dem."
   },
   "bulkRole": {
     "title": "Skift rolle",

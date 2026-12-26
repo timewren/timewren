@@ -133,7 +133,7 @@
   "failChannelPrefs": "Kunne ikke oppdatere kanalinnstillingene",
   "pageDescription": "Administrer hvordan og når du mottar varsler fra {brand}",
   "onboardingDesc": "Tips og hjelp fra Mads for å komme i gang med {brand}",
-  "tipsDesc": "Nyttige tips for å få mer ut av {brand}",
+  "tipsDesc": "Tips om funksjoner som klippekort og AI-registrering. Krever at e-postene ved oppstart også er slått på",
   "remindersAlerts": "Påminnelser og varsler",
   "pushEnableText": "Slå på push-varsler for å motta påminnelser direkte i nettleseren, også når {brand} ikke er åpnet.",
   "idleAskAfter": "Spør etter: {minutes} minutter uten aktivitet",

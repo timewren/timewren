@@ -8,7 +8,13 @@
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { db } from "@/lib/db";
-import { clients, sessions, timeEntries, users } from "@/lib/db/schema";
+import {
+  clients,
+  emailPreferences,
+  sessions,
+  timeEntries,
+  users,
+} from "@/lib/db/schema";
 import {
   type Account,
   seedAccount,
@@ -91,6 +97,10 @@ async function seedInactive(
       createdAt: new Date(NOW.getTime() - signupDays * DAY),
     })
     .where(eq(users.id, account.userId));
+  // Feature tips are off by default.
+  await db
+    .insert(emailPreferences)
+    .values({ userId: account.userId, tipsAndTricks: true });
   const [client, demoClient] = await db
     .insert(clients)
     .values([

@@ -52,7 +52,7 @@ vi.mock("@/lib/email/transport", () => ({
 
 import { sendPaymentFailedEmail, sendTrialEndingEmail } from "./billing";
 import { DeliveryRejected } from "./delivery-rejection";
-import { sendDripWelcomeEmail } from "./drip";
+import { sendDripUpgradeReminderEmail, sendDripWelcomeEmail } from "./drip";
 import { sendInvoiceEmail } from "./invoice";
 import { sendMagicLinkEmail } from "./magic-link";
 import { brandUrl, mailBrandFor, resolveMailBrand } from "./mail-brand";
@@ -154,7 +154,7 @@ const SENDERS: Record<string, () => Promise<unknown>> = {
     sendTrialEndingEmail({
       to: "account+kunde@company.dk",
       userName: "Test",
-      daysRemaining: 3,
+      endsAt: new Date("2027-01-13T12:00:00Z"),
       upgradeUrl: `${APP}/dashboard/settings/subscription`,
       userId: "u1",
     }),
@@ -267,16 +267,124 @@ describe("afsendere for en TimeWren-konto", () => {
       // Test-domæner (example.com) springer prøvemailen over.
       to: "account+kunde@company.dk",
       userName: "Test",
-      daysRemaining: 3,
       upgradeUrl: "https://timewren.com/dashboard/settings/subscription",
       userId: "u1",
       organizationId: "org_tw",
-      charge: {
-        amountCents: 1375,
-        endsAt: new Date("2027-01-13T12:00:00Z"),
-      },
+      endsAt: new Date("2027-01-13T12:00:00Z"),
+      charge: { amountCents: 1375 },
       idempotencyKey: "timewren-trial-will-end/sub_1/1799841600",
     });
+
+  // Jobbene kører kl. 9 dansk tid. Dage og dato skal passe sammen, uanset
+  // klokkeslæt og sommertid.
+  describe.each(["timetrack", "timewren"] as const)(
+    "prøvens slutdato (%s)",
+    (brand) => {
+      afterEach(() => {
+        vi.useRealTimers();
+      });
+
+      it.each([
+        [
+          "i dag kl. 22.30",
+          "2027-01-11T08:00Z",
+          "2027-01-11T21:30Z",
+          "i dag",
+          "11. januar 2027",
+        ],
+        [
+          "i morgen kl. 9",
+          "2027-01-11T08:00Z",
+          "2027-01-12T08:00Z",
+          "om 1 dag",
+          "12. januar 2027",
+        ],
+        [
+          "i morgen kl. 14",
+          "2027-01-11T08:00Z",
+          "2027-01-12T13:00Z",
+          "om 1 dag",
+          "12. januar 2027",
+        ],
+        [
+          "i morgen kl. 21",
+          "2027-01-11T08:00Z",
+          "2027-01-12T20:00Z",
+          "om 1 dag",
+          "12. januar 2027",
+        ],
+        [
+          "et minut i midnat",
+          "2027-01-11T08:00Z",
+          "2027-01-12T22:59Z",
+          "om 1 dag",
+          "12. januar 2027",
+        ],
+        [
+          "midnat",
+          "2027-01-11T08:00Z",
+          "2027-01-12T23:00Z",
+          "om 2 dage",
+          "13. januar 2027",
+        ],
+        [
+          "om en uge kl. 14",
+          "2027-01-11T08:00Z",
+          "2027-01-18T13:00Z",
+          "om 7 dage",
+          "18. januar 2027",
+        ],
+        [
+          "lige efter midnat før sommertid",
+          "2027-03-27T08:00Z",
+          "2027-03-27T23:30Z",
+          "om 1 dag",
+          "28. marts 2027",
+        ],
+        [
+          "hen over sommertid kl. 21",
+          "2027-03-21T08:00Z",
+          "2027-03-28T19:00Z",
+          "om 7 dage",
+          "28. marts 2027",
+        ],
+        [
+          "et minut i midnat i sommertid",
+          "2027-03-28T07:00Z",
+          "2027-03-29T21:59Z",
+          "om 1 dag",
+          "29. marts 2027",
+        ],
+        [
+          "hen over vintertid kl. 23.30",
+          "2027-10-30T07:00Z",
+          "2027-10-31T22:30Z",
+          "om 1 dag",
+          "31. oktober 2027",
+        ],
+      ])("%s", async (_name, now, end, when, date) => {
+        vi.useFakeTimers({ toFake: ["Date"], now: new Date(now) });
+        h.user = { brand, locale: "da" };
+        const to = "account+kunde@company.dk";
+        const common = {
+          to,
+          userName: "Test",
+          userId: "u1",
+          endsAt: new Date(end),
+        };
+        await sendTrialEndingEmail({ ...common, upgradeUrl: APP });
+        await sendDripUpgradeReminderEmail(common);
+        expect(h.sent).toHaveLength(2);
+        expect(h.sent[0].subject).toBe(`Din prøveperiode udløber ${when}`);
+        expect(String(h.sent[1].html)).toContain(
+          when === "i dag"
+            ? "Din prøveperiode slutter inden for et døgn"
+            : `Din prøveperiode slutter ${when}`,
+        );
+        for (const { html } of h.sent) expect(String(html)).toContain(date);
+      });
+    },
+  );
 
   it("afviser kortvarslet, så webhooken prøver igen uden mailtransport", async () => {
     vi.mocked(isMailAvailable).mockReturnValueOnce(false);
@@ -393,7 +501,7 @@ describe("lifecycle mail recipient checks", () => {
         sendTrialEndingEmail({
           to,
           userName: name,
-          daysRemaining: 3,
+          endsAt: new Date("2027-01-13T12:00:00Z"),
           upgradeUrl: APP,
           userId: "u1",
           organizationId: "subscription-org",

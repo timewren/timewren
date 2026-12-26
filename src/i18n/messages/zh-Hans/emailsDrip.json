@@ -95,10 +95,7 @@
     "whenDays": "{days, plural, other {# 天后}}",
     "preview": "你的试用将于{when}结束",
     "subject": "你的试用即将到期",
-    "body": "你的 TimeTrack 试用将于{when}结束。如果你不选择订阅，账户会继续使用免费版，你创建的所有内容仍会保留。",
-    "free": "免费版可容纳 {clients} 个活跃客户和 {seats} 位用户。",
-    "button": "查看订阅方案",
-    "questions": "如果你对方案或价格有疑问，请回复这封邮件，我很乐意帮忙。"
+    "body": "你的 TimeTrack 试用将于{date}结束。你已选择方案，试用结束后开始付费。"
   },
   "needHelp": {
     "preview": "{name}，需要帮助吗？",

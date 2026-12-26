@@ -8,7 +8,12 @@ import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { db } from "@/lib/db";
-import { timeEntries, users } from "@/lib/db/schema";
+import {
+  emailDeliveryLogs,
+  emailPreferences,
+  timeEntries,
+  users,
+} from "@/lib/db/schema";
 import { seedDemoData } from "@/lib/demo/seed-demo-data";
 
 const sent = vi.hoisted(() => {
@@ -175,6 +180,10 @@ describe.skipIf(!enabled)("drip-emails: mailen om udvidelsen (#1302)", () => {
         signupReminders: null,
         createdAt: before(12 * 24),
       } as never);
+      // Tips er slået fra som standard.
+      await db
+        .insert(emailPreferences)
+        .values({ userId: id, tipsAndTricks: true });
       await db.insert(timeEntries).values({
         userId: id,
         description: "Arbejde",
@@ -195,5 +204,47 @@ describe.skipIf(!enabled)("drip-emails: mailen om udvidelsen (#1302)", () => {
     expect(sent.extension).not.toContain(timewren);
     // Kontoen springer videre til næste mail i rækken.
     expect(sent.needHelp).toContain(timewren);
+  });
+
+  it("uden tips venter rækken 48 timer og fortsætter så", async () => {
+    const id = `drip-held-${randomUUID()}`;
+    await db.insert(users).values({
+      id,
+      email: `${id}@kunde-post.dk`,
+      name: "Drip",
+      brand: "timetrack",
+      emailVerified: true,
+      signupReminders: null,
+      // Under 14 dage på dag 2, så AI-tippet ikke også står for tur.
+      createdAt: before(10 * 24),
+    } as never);
+    await db.insert(timeEntries).values({
+      userId: id,
+      description: "Arbejde",
+      hours: "1",
+      date: before(48),
+      createdAt: before(48),
+    } as never);
+
+    vi.useFakeTimers({ toFake: ["Date"] });
+    for (const [day, helped] of [
+      [0, false],
+      [1, false],
+      [2, true],
+    ] as const) {
+      vi.setSystemTime(before(-24 * day));
+      await run();
+      expect(sent.needHelp.includes(id), `dag ${day}`).toBe(helped);
+    }
+    expect(sent.extension).not.toContain(id);
+    expect(
+      await db
+        .select({
+          type: emailDeliveryLogs.templateType,
+          status: emailDeliveryLogs.status,
+        })
+        .from(emailDeliveryLogs)
+        .where(eq(emailDeliveryLogs.userId, id)),
+    ).toEqual([{ type: "drip_extension_tips", status: "skipped" }]);
   });
 });

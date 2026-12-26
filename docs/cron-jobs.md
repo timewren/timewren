@@ -129,6 +129,24 @@ Uden betalingsudbyder (selvhost) er påmindelsen efter 14 dage altid tændt, og
 de to andre sendes aldrig. `inactivity-check` registrerer aktivering uanset
 datoen.
 
+### Hvem får tips, hjælp og besked om prøvens udløb
+
+- **Tips om funktioner** (`drip_client_no_klippekort`, `drip_klippekort_tips`,
+  `drip_ai_features`, `drip_extension_tips`) kræver, at brugeren selv har slået
+  "Tips og tricks" til, og at onboarding-mails ikke er slået fra. Står et tip
+  for tur hos en bruger uden tips, sendes der ingen anden drip-mail i stedet.
+  Tippet noteres som `skipped` i `email_delivery_logs`, og rækken fortsætter
+  tidligst 48 timer senere, som hvis det var sendt.
+- **`drip_need_help`, `drip_getting_started` og `drip_first_week_stats`** sendes
+  kun til konti under 45 dage (`ACTIVATION_DRIP_MAX_AGE_DAYS`).
+- **Prøven slutter:** `trial-reminder` skriver ca. 7 dage og 1 dag før. Er der
+  valgt en plan hos Alunta, sendes i stedet én `drip_upgrade_reminder` de sidste
+  5 dage, for Alunta har ingen webhook om prøvens udløb. TimeWren-prøver hos
+  Stripe varsles af webhooken `trial_will_end`, og køb i appen af butikken.
+  `trial-notices.integration.test.ts` viser hver gruppe.
+- **Udsendelser fra admin** kræver et registreret ja (`src/lib/email/news-consent.ts`).
+  Det findes ikke endnu, så ingen kan modtage dem.
+
 ### Compliance forecast (#513)
 
 `compliance-forecast` runs Friday at 06:00 Europe/Copenhagen and checks the

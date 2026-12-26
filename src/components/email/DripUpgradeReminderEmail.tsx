@@ -1,15 +1,9 @@
 import { Text } from "@react-email/components";
-import {
-  FREE_MAX_ACTIVE_CLIENTS,
-  FREE_MAX_SEATS,
-} from "@/lib/billing/plan-gate";
 import { mailT } from "@/lib/email/locale";
 import type { MailBrand } from "@/lib/email/mail-brand";
 import {
-  PersonalBox,
   PersonalButton,
   PersonalEmailLayout,
-  personalBoxItem,
   personalText,
 } from "./PersonalEmailLayout";
 
@@ -18,6 +12,8 @@ interface DripUpgradeReminderEmailProps {
   unsubscribeUrl?: string;
   userName: string;
   daysLeft: number;
+  /** Datoen, prøven slutter, formateret i modtagerens sprog. */
+  endDate: string;
   dashboardUrl?: string;
   locale?: string;
   /** Multibrand: brandet for modtagerens konto. Udeladt = build-brandet. */
@@ -29,13 +25,15 @@ export function DripUpgradeReminderEmail({
   mailBrand,
   userName,
   daysLeft,
+  endDate,
   dashboardUrl = mailBrand
     ? `${mailBrand.dashboardUrl}`
     : "https://timetrack.dk/dashboard",
   locale = "da",
 }: DripUpgradeReminderEmailProps) {
   const t = mailT("emailsDrip", locale, mailBrand?.key);
-  // daysLeft er hele døgn tilbage, så 0 betyder under et døgn.
+  const billing = mailT("emailsBilling", locale, mailBrand?.key);
+  // daysLeft er kalenderdage, så 0 betyder i dag.
   const when =
     daysLeft <= 0
       ? t("upgrade.whenNow")
@@ -51,25 +49,13 @@ export function DripUpgradeReminderEmail({
     >
       <Text style={personalText}>{t("greeting", { name: userName })}</Text>
 
-      <Text style={personalText}>{t("upgrade.body", { when })}</Text>
+      <Text style={personalText}>{t("upgrade.body", { date: endDate })}</Text>
 
-      <PersonalBox>
-        <Text style={personalBoxItem}>
-          {t("upgrade.free", {
-            clients: FREE_MAX_ACTIVE_CLIENTS,
-            seats: FREE_MAX_SEATS,
-          })}
-        </Text>
-        <Text style={{ ...personalBoxItem, margin: 0 }}>
-          {t("upgrade.paid")}
-        </Text>
-      </PersonalBox>
+      <Text style={personalText}>{billing("trial.chargeManage")}</Text>
 
       <PersonalButton href={`${dashboardUrl}/settings/subscription`}>
-        {t("upgrade.button")}
+        {billing("trial.manageButton")}
       </PersonalButton>
-
-      <Text style={personalText}>{t("upgrade.questions")}</Text>
     </PersonalEmailLayout>
   );
 }

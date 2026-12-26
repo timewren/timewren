@@ -181,8 +181,12 @@ older image sends these emails again, whatever `WIN_BACK_EMAILS_FROM` says:
 
 | Rolled back to | Sends again |
 | --- | --- |
+| 0.46.1 or older | help to get started to accounts of 45 days or more, tips about features to people who have not turned them on, and one more email before a trial ends (all `drip-emails`) |
 | 0.45.0 | the reminder after 14 days without activity (`inactivity-check`) |
 | 0.44.2 or older | the same reminder, and the emails after 30 and 60 days (`drip-emails`) |
+
+In 0.46.1 and older, an announcement from the admin panel also goes to everyone
+who has not unsubscribed. Do not send any while such a version is running.
 
 Prefer a new patch release. If you must roll back that far:
 

@@ -23,6 +23,7 @@ import { getRecipientLocale } from "@/lib/email/recipient-locale";
 import { isTestEmailRecipientOrAllow } from "@/lib/email/test-recipient";
 import { PERSONAL_FROM_EMAIL, resend } from "@/lib/resend";
 import { appUrlEnv } from "@/lib/runtime-env";
+import { copenhagenDaysBetween } from "@/lib/time/copenhagen";
 import { deliveryError } from "./delivery-rejection";
 import { withEmailLogging } from "./logger";
 import { renderEmail } from "./render-email";
@@ -387,14 +388,14 @@ export async function sendDripFirstWeekStatsEmail({
 // ============================================
 
 interface DripUpgradeReminderParams extends DripEmailParams {
-  daysLeft: number;
+  endsAt: Date;
 }
 
 export async function sendDripUpgradeReminderEmail({
   to,
   userName,
   userId,
-  daysLeft,
+  endsAt,
 }: DripUpgradeReminderParams) {
   const mb = await resolveMailBrand({ userId, email: to });
   const dashboardUrl = `${mb?.appUrl ?? appUrlEnv()}/dashboard`;
@@ -411,7 +412,14 @@ export async function sendDripUpgradeReminderEmail({
       mailBrand: mb,
       locale,
       userName,
-      daysLeft,
+      // Samme tidszone som datoen, så de passer sammen.
+      daysLeft: copenhagenDaysBetween(new Date(), endsAt),
+      endDate: endsAt.toLocaleDateString(toIntlLocale(locale), {
+        day: "numeric",
+        month: "long",
+        year: "numeric",
+        timeZone: "Europe/Copenhagen",
+      }),
       dashboardUrl,
     }),
   );

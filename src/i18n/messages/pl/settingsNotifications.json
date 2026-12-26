@@ -133,7 +133,7 @@
   "failChannelPrefs": "Nie udało się zaktualizować preferencji kanałów",
   "pageDescription": "Zarządzaj tym, jak i kiedy otrzymujesz powiadomienia z {brand}",
   "onboardingDesc": "Wskazówki i pomoc od Madsa na start z {brand}",
-  "tipsDesc": "Przydatne wskazówki, dzięki którym wykorzystasz {brand} jeszcze lepiej",
+  "tipsDesc": "Wskazówki o funkcjach, takich jak pakiety godzin i rejestrowanie czasu z AI. E-maile wdrożeniowe też muszą być włączone",
   "remindersAlerts": "Przypomnienia i alerty",
   "pushEnableText": "Włącz powiadomienia push, aby otrzymywać przypomnienia bezpośrednio w przeglądarce, nawet gdy {brand} nie jest otwarty.",
   "idleAskAfter": "Zapytaj po: {minutes} min bezczynności",

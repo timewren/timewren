@@ -55,6 +55,18 @@ export function discardDraft(form: string) {
     removeDraftInAnyOrg(user, form);
 }
 
+/** Felter, brugeren har rettet, og som serveren imens har ændret til noget andet. */
+export function conflictingFields<T extends object>(base: T, values: T, next: T): (keyof T)[] {
+  const changedOnServer = new Set(changedFields(base, next));
+  const differs = new Set(changedFields(next, values));
+  return changedFields(base, values).filter(key => changedOnServer.has(key) && differs.has(key));
+}
+
+/** Serverens nye værdier med brugerens rettelser ovenpå. */
+export function mergeChanges<T extends object>(base: T, values: T, next: T): T {
+  return { ...next, ...Object.fromEntries(changedFields(base, values).map(key => [key, values[key]])) };
+}
+
 /**
  * Som `useState` til en formulars felter, men med en kladde, der overlever, at
  * login-skærmen tager over. Kladden tilhører brugeren og organisationen, og den
@@ -124,5 +136,13 @@ export function useFormDraft<T extends object>(form: string, initial: () => T, o
     setBase(valuesRef.current);
   }, [form, owner]);
 
-  return { values, setValues, clear, restored };
+  /** Serveren har nye værdier: uændrede felter følger dem, rettede bliver stående. */
+  const rebase = React.useCallback((next: T) => {
+    if (changedFields(base, next).length === 0)
+      return;
+    setValues(prev => mergeChanges(base, prev, next));
+    setBase(next);
+  }, [base]);
+
+  return { values, setValues, clear, restored, base, rebase };
 }

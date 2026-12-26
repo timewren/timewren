@@ -1,9 +1,11 @@
+import type { TimerActivityChoice } from './timer-activity';
 import type { CreateEntryInput, ServerTimerState, SessionGuard, StopOpts, TimerPersisted, TimerSelection } from './timer-logic';
 import type { RouterInputs } from '~/api/app-router';
 import { isAuthFailure, mayHaveSaved } from '~/features/offline/queue-logic';
 import { trpcClient } from '~/lib/api/trpc';
 import { toCopenhagenISODate } from '~/lib/format';
 import { isPrepaidDeductionError, resolveAutoPrepaidId } from './prepaid-auto';
+import { rememberTimerActivity, savedEntryChoice, timerActivityChoice, withTimerActivity } from './timer-activity';
 import {
   buildEntryInput,
   buildStartSyncInput,
@@ -354,8 +356,9 @@ async function finishStop(args: FinishArgs): Promise<StopResult> {
 
 /** Opret posten (medmindre den findes i forvejen) og bekræft claimet. */
 async function saveAndConfirm({ state, now, opts, version }: FinishArgs): Promise<StopResult> {
-  const entryInput = buildEntryInput(state, now, opts.fallbackDescription);
-  const alreadySaved = findSavedEntry(
+  const pinned = timerActivityChoice(state);
+  const entryInput = withTimerActivity(buildEntryInput(state, now, opts.fallbackDescription), pinned);
+  const saved = findSavedEntry(
     (await trpcClient.time.list.query({
       startDate: entryInput.date,
       endDate: entryInput.date,
@@ -364,7 +367,9 @@ async function saveAndConfirm({ state, now, opts, version }: FinishArgs): Promis
     })).entries,
     state,
     now,
-  ) !== null;
+  );
+  const alreadySaved = saved !== null;
+  const activity = saved ? savedEntryChoice(pinned, saved) : pinned;
 
   let outcome: CreateOutcome = { complianceWarnings: [], prepaidSkipped: false };
   try {
@@ -391,6 +396,7 @@ async function saveAndConfirm({ state, now, opts, version }: FinishArgs): Promis
       return { kind: 'saved', hours: entryInput.hours, complianceWarnings: [], alreadySaved: true };
     return { kind: 'save_failed', error };
   }
+  rememberTimerActivity(activity);
 
   if (!await confirmStop(version, state.sessionId))
     return { kind: 'saved_unconfirmed', hours: entryInput.hours };
@@ -483,8 +489,9 @@ export async function rescueParkedStop(
 ): Promise<ParkedRescueResult> {
   // Uden et stop-øjeblik fra journalen er det her og nu, sessionen reddes til.
   const stoppedAt = opts.now ?? new Date();
-  const entryInput = buildEntryInput(state, stoppedAt, opts.fallbackDescription);
-  const alreadySaved = findSavedEntry(
+  const pinned = timerActivityChoice(state);
+  const entryInput = withTimerActivity(buildEntryInput(state, stoppedAt, opts.fallbackDescription), pinned);
+  const saved = findSavedEntry(
     (await trpcClient.time.list.query({
       startDate: entryInput.date,
       endDate: entryInput.date,
@@ -496,7 +503,9 @@ export async function rescueParkedStop(
     })).entries,
     state,
     stoppedAt,
-  ) !== null;
+  );
+  const alreadySaved = saved !== null;
+  const activity = saved ? savedEntryChoice(pinned, saved) : pinned;
 
   let outcome: CreateOutcome = { complianceWarnings: [], prepaidSkipped: false };
   try {
@@ -507,6 +516,7 @@ export async function rescueParkedStop(
     return { kind: 'save_failed', error };
   }
 
+  rememberTimerActivity(activity);
   await clearParkedRow(opts.expectedVersion);
   return { kind: 'saved', hours: entryInput.hours, complianceWarnings: outcome.complianceWarnings, alreadySaved };
 }
@@ -579,14 +589,19 @@ export function discardPausedTime(paused: PausedOnServer): Promise<void> {
  * `claimForStop` ville enten fejle med `no_timer` — eller værre: tage et claim
  * på en helt anden enheds kørende timer og rydde den. Derfor gemmes posten
  * direkte, og serverens timer-state røres ikke.
+ *
+ * `activity` er det valg, kalderen fastholdt: dør kaldet med tabt svar, skal
+ * køen sende og huske præcis det samme valg (se `queueTimerStop`).
  */
 export async function saveLocalOnlyTimer(
   state: TimerPersisted,
-  opts: StopOpts,
+  opts: StopOpts & { activity?: TimerActivityChoice },
 ): Promise<SaveResult> {
   const now = opts.now ?? new Date();
-  const entryInput = buildEntryInput(state, now, opts.fallbackDescription);
+  const activity = opts.activity ?? timerActivityChoice(state);
+  const entryInput = withTimerActivity(buildEntryInput(state, now, opts.fallbackDescription), activity);
   const outcome = await createTimerEntry(entryInput, state, { autoPrepaid: opts.autoPrepaid, at: now });
+  rememberTimerActivity(activity);
   return {
     kind: 'saved',
     hours: entryInput.hours,

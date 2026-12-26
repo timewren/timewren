@@ -8,6 +8,7 @@ import { isAuthFailure } from '~/features/offline/queue-logic';
 import { dropQueuedStarts, queueTimerStart } from '~/features/offline/timer-offline';
 import { errorMessage } from '~/lib/api';
 import { isNetworkFailure } from '~/lib/api/error-reporting';
+import { ENTRY_DERIVED_ROUTERS } from '~/lib/api/invalidate-entries';
 import { translate } from '~/lib/i18n';
 import { createInFlight } from '~/lib/in-flight';
 import { announce, showMessage } from '~/lib/notify';
@@ -62,10 +63,13 @@ function danger(message: string) {
   showMessage({ message, type: 'danger' });
 }
 
+/**
+ * Samme liste som notifikationens stop og manuel registrering: en stoppet
+ * timer er en ny tidspost, så også dashboard og dækningsgrad skal genindlæses.
+ */
 function invalidateAfterStop(utils: Utils) {
-  void utils.time.invalidate();
-  void utils.prepaid.invalidate();
-  void utils.timerSync.invalidate();
+  for (const router of ENTRY_DERIVED_ROUTERS)
+    void utils[router].invalidate();
 }
 
 /**

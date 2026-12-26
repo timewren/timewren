@@ -232,7 +232,7 @@ export function TimeScreen() {
           header={header}
           refreshing={query.isRefetching}
           onRefresh={() => void query.refetch()}
-          contentContainerClassName={selection.active ? 'px-4 pb-48' : 'px-4 pb-28'}
+          contentContainerClassName={selection.active ? 'px-4 pb-72' : 'px-4 pb-28'}
         >
           <EntryFilters filter={filter} onChange={setFilter} projects={projects.data ?? []} projectsError={projects.offline ? !projects.data : projects.isError} />
           {query.offline && <OfflineReadNotice savedAt={query.savedAt} />}
@@ -242,7 +242,7 @@ export function TimeScreen() {
             </TimeContent>
           )}
         </Screen>
-        <TimeFooter active={selection.active} count={selection.chosenIds.length} billedState={selection.billedState} busy={selection.busy} onMarkBilled={selection.markBilled} onDelete={selection.deleteChosen} onCancel={selection.leave} onRegister={register} />
+        <TimeFooter active={selection.active} count={selection.chosenIds.length} billedState={selection.billedState} busy={selection.busy} onMarkBilled={selection.markBilled} onDelete={selection.deleteChosen} onCancel={selection.leave} onRegister={register} canMove={selection.canMove} onMove={selection.moveChosen} chosenIds={selection.chosenIds} chosen={selection.chosen} chosenHours={selection.chosenHours} onAssign={selection.assignChosen} />
 
         <EntryActionsSheet
           ref={sheet.ref}

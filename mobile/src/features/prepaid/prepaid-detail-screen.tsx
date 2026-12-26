@@ -1,6 +1,6 @@
 import type { RouterOutputs } from '~/api/app-router';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { Archive, Banknote, Clock, Hourglass, MinusCircle, PlusCircle, Ticket } from 'lucide-react-native';
+import { Archive, Banknote, Clock, Hourglass, MinusCircle, Pencil, PlusCircle, Ticket } from 'lucide-react-native';
 import * as React from 'react';
 import { Alert, View } from 'react-native';
 import {
@@ -9,6 +9,7 @@ import {
   colors,
   EmptyState,
   ErrorState,
+  IconButton,
   Input,
   ListRow,
   ListSkeleton,
@@ -21,7 +22,8 @@ import {
   useModal,
 } from '~/components/ui';
 import { BottomSheetScrollView } from '~/components/ui/bottom-sheet';
-import { clientHref, entryHref } from '~/features/clients/hrefs';
+import { useCapabilities } from '~/features/capabilities/use-capabilities';
+import { clientHref, entryHref, prepaidEditHref } from '~/features/clients/hrefs';
 import { errorMessage, trpc } from '~/lib/api';
 import { formatDateRelative, formatDateShort, formatHours, formatMoney } from '~/lib/format';
 import { translate } from '~/lib/i18n';
@@ -46,6 +48,7 @@ export function PrepaidDetailScreen() {
   const router = useRouter();
   const pkg = trpc.prepaid.getById.useQuery({ id }, { enabled: !!id });
   useAnnounceLoaded(pkg, translate('common.loaded'));
+  const caps = useCapabilities();
 
   if (pkg.isLoading)
     return <Screen back title={translate('navigation.prepaid')}><ListSkeleton rows={4} /></Screen>;
@@ -56,7 +59,16 @@ export function PrepaidDetailScreen() {
   const s = prepaidStatus(data);
   const hideValue = data.hideValue;
   return (
-    <Screen back title={data.name} subtitle={data.client?.name} refreshing={pkg.isRefetching} onRefresh={() => void pkg.refetch()}>
+    <Screen
+      back
+      title={data.name}
+      subtitle={data.client?.name}
+      right={!data.isArchived && caps.canWrite('klippekort')
+        ? <IconButton icon={Pencil} label={translate('prepaid.edit_title')} onPress={() => router.push(prepaidEditHref(data.id))} testID="prepaid-edit" />
+        : undefined}
+      refreshing={pkg.isRefetching}
+      onRefresh={() => void pkg.refetch()}
+    >
       <Card>
         <View className="flex-row items-center justify-between">
           <Text className="text-sm text-muted-foreground">{translate('prepaid.purchase_date', { date: formatDateShort(data.purchaseDate) })}</Text>

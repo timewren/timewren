@@ -133,7 +133,7 @@
   "failChannelPrefs": "无法更新渠道偏好",
   "pageDescription": "管理你接收 {brand} 通知的方式和时间",
   "onboardingDesc": "Mads 提供的入门提示和帮助，助你开始使用 {brand}",
-  "tipsDesc": "帮你更好地使用 {brand} 的实用技巧",
+  "tipsDesc": "关于预付时长包和 AI 录入等功能的提示。需要同时开启新手引导邮件",
   "remindersAlerts": "提醒与警报",
   "pushEnableText": "启用推送通知后，即使 {brand} 没有打开，也能直接在浏览器中收到提醒。",
   "idleAskAfter": "闲置 {minutes} 分钟后询问",

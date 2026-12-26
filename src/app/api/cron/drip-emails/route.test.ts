@@ -28,7 +28,14 @@ vi.mock("@/lib/utils/sentry", async (orig) => ({
 }));
 vi.mock("@/lib/onboarding/activation", async (orig) => ({
   ...(await orig<typeof import("@/lib/onboarding/activation")>()),
-  pickActivationDrip: () => null,
+  pickActivationDrip: ({ sent }: { sent: ReadonlySet<string> }) =>
+    h.activation && !sent.has(h.activation) ? h.activation : null,
+}));
+vi.mock("@/lib/email/held-tips", () => ({
+  heldTips: async () => h.held,
+  holdTip: async (_user: unknown, emailType: string, sentAt: Date) => {
+    h.held.push({ emailType, sentAt });
+  },
 }));
 
 const DAY = 86_400_000;
@@ -36,7 +43,13 @@ const h = vi.hoisted(() => ({
   query: undefined as { sql: string; params: unknown[] } | undefined,
   entryHours: [] as number[],
   optedOut: false,
+  tips: null as boolean | null,
+  activation: null as string | null,
+  sub: {} as Record<string, unknown>,
   sentTypes: [] as string[],
+  /** Med datoer, når flere dage køres efter hinanden. */
+  log: null as { emailType: string; sentAt: Date }[] | null,
+  held: [] as { emailType: string; sentAt: Date }[],
   sentDaysAgo: 1,
   org: vi.fn(),
   welcome: vi.fn(),
@@ -70,9 +83,13 @@ vi.mock("@/lib/db", async () => {
               signupReminders: h.verified && !h.pending ? null : 0,
               createdAt: new Date(Date.now() - h.signupDaysAgo * DAY),
             },
-            prefs: h.optedOut ? { dripEmails: false } : null,
+            prefs:
+              h.optedOut || h.tips !== null
+                ? { dripEmails: !h.optedOut, tipsAndTricks: h.tips }
+                : null,
           },
         ];
+      if (table === schema.sentEmails && h.log) return h.log;
       if (table === schema.sentEmails)
         return h.sentTypes.map((emailType) => ({
           emailType,
@@ -120,8 +137,12 @@ vi.mock("@/lib/db", async () => {
         subscriptions: {
           findFirst: async () => ({
             isTrial: true,
+            status: "trialing",
+            aluntaSubscriptionId: "alunta-1",
+            cancelAtPeriodEnd: false,
             organizationId: h.subscriptionOrg,
             trialEndsAt: new Date(Date.now() + h.trialEndsInDays * DAY),
+            ...h.sub,
           }),
         },
       },
@@ -129,10 +150,22 @@ vi.mock("@/lib/db", async () => {
   };
 });
 
-const sent = vi.hoisted(() => ({ names: [] as string[] }));
+const sent = vi.hoisted(() => ({
+  names: [] as string[],
+  types: {
+    ai: "drip_ai_features",
+    clientNoKlippekort: "drip_client_no_klippekort",
+    extension: "drip_extension_tips",
+    firstWeek: "drip_first_week_stats",
+    gettingStarted: "drip_getting_started",
+    klippekortTips: "drip_klippekort_tips",
+    needHelp: "drip_need_help",
+  } as Record<string, string>,
+}));
 vi.mock("@/lib/email/drip", () => {
   const fn = (name: string) => async () => {
     sent.names.push(name);
+    h.log?.push({ emailType: sent.types[name] ?? name, sentAt: new Date() });
   };
   return {
     sendDripDayTwoEmail: fn("dayTwo"),
@@ -173,7 +206,12 @@ describe("drip-emails billing-grene", () => {
     h.query = undefined;
     h.entryHours = [];
     h.optedOut = false;
+    h.tips = null;
+    h.activation = null;
+    h.sub = {};
     h.sentTypes = [];
+    h.log = null;
+    h.held = [];
     h.sentDaysAgo = 1;
     h.org.mockReset().mockImplementation(async () => h.primaryOrg);
     h.welcome.mockReset();
@@ -452,21 +490,36 @@ describe("drip-emails billing-grene", () => {
 
   // Alle andre veje gennem jobbet giver samme mail, uanset startdatoen.
   it.each([
-    ["hjælp, 29 dage væk", { lastSeenDaysAgo: 29 }, ["needHelp"]],
+    [
+      "hjælp, 29 dage væk",
+      { lastSeenDaysAgo: 29, signupDaysAgo: 44 },
+      ["needHelp"],
+    ],
     [
       "hjælp, begge win-back er sendt",
-      { sentTypes: ["drip_win_back_30", "drip_win_back_60"] },
+      {
+        signupDaysAgo: 44,
+        sentTypes: ["drip_win_back_30", "drip_win_back_60"],
+      },
       ["needHelp"],
     ],
     [
       "kom i gang",
-      { lastSeenDaysAgo: 20, sentTypes: ["drip_need_help"] },
+      {
+        lastSeenDaysAgo: 20,
+        signupDaysAgo: 44,
+        sentTypes: ["drip_need_help"],
+      },
       ["gettingStarted"],
     ],
-    ["klippekort", { lastSeenDaysAgo: 1 }, ["klippekortTips"]],
+    ["klippekort", { lastSeenDaysAgo: 1, tips: true }, ["klippekortTips"]],
     ["første uger", { lastSeenDaysAgo: 1, signupDaysAgo: 22 }, ["firstWeek"]],
-    ["AI", { lastSeenDaysAgo: 1, signupDaysAgo: 15 }, ["ai"]],
-    ["udvidelsen", { lastSeenDaysAgo: 1, signupDaysAgo: 11 }, ["extension"]],
+    ["AI", { lastSeenDaysAgo: 1, signupDaysAgo: 15, tips: true }, ["ai"]],
+    [
+      "udvidelsen",
+      { lastSeenDaysAgo: 1, signupDaysAgo: 11, tips: true },
+      ["extension"],
+    ],
     [
       "prøven slutter",
       { lastSeenDaysAgo: 1, signupDaysAgo: 28, trialEndsInDays: 2 },
@@ -490,6 +543,212 @@ describe("drip-emails billing-grene", () => {
       }
     },
   );
+
+  // Rækken dag for dag. Med tips slået til sendes alt i den gamle takt; uden
+  // tips skal de andre mails komme på præcis de samme dage, hverken før
+  // eller i større tal, og de må ikke blive væk.
+  it.each([
+    ["kunde uden klippekort", 7, () => 1, ["needHelp", "firstWeek"]],
+    ["uden kunde", null, () => 1, ["needHelp", "firstWeek"]],
+    [
+      "aktiv igen efter en pause",
+      7,
+      (day: number) => (day > 8 && day < 32 ? 14 : 1),
+      ["needHelp", "firstWeek"],
+    ],
+    [
+      "aktiv for sent til ugetal",
+      null,
+      (day: number) => (day > 8 && day < 43 ? 14 : 1),
+      ["needHelp"],
+    ],
+  ] as [string, number | null, (day: number) => number, string[]][])(
+    "et tilbageholdt tip flytter eller fjerner ikke andre mails: %s",
+    async (_name, activationDay, lastSeen, expected) => {
+      const series = async (tips: boolean) => {
+        h.log = [];
+        h.held = [];
+        h.tips = tips;
+        const mails: [number, string][] = [];
+        for (let day = 0; day <= 70; day++) {
+          vi.setSystemTime(Date.parse("2027-01-04T08:00:00Z") + day * DAY);
+          h.signupDaysAgo = day;
+          h.lastSeenDaysAgo = lastSeen(day);
+          h.activation =
+            activationDay !== null && day >= activationDay && day < 45
+              ? "drip_client_no_klippekort"
+              : null;
+          sent.names = [];
+          await run();
+          expect(sent.names.length).toBeLessThanOrEqual(1);
+          for (const name of sent.names) mails.push([day, name]);
+        }
+        return mails;
+      };
+      const isTip = ([, name]: [number, string]) =>
+        ["ai", "clientNoKlippekort", "extension", "klippekortTips"].includes(
+          name,
+        );
+      const on = await series(true);
+      const off = await series(false);
+      expect(on.some(isTip)).toBe(true);
+      expect(off).toEqual(on.filter((mail) => !isTip(mail)));
+      expect(off.map(([, name]) => name)).toEqual(
+        expect.arrayContaining(expected),
+      );
+      if (!expected.includes("firstWeek"))
+        expect(off.map(([, name]) => name)).not.toContain("firstWeek");
+      expect(off.every(([day]) => day < 45)).toBe(true);
+    },
+  );
+
+  it("en gammel konto, der slår tips til, får kun tips", async () => {
+    h.log = [];
+    h.tips = true;
+    for (let day = 0; day <= 12; day++) {
+      vi.setSystemTime(Date.parse("2027-01-04T08:00:00Z") + day * DAY);
+      Object.assign(h, { signupDaysAgo: 400 + day, lastSeenDaysAgo: 1 });
+      await run();
+    }
+    expect(sent.names).toEqual(["klippekortTips", "ai", "extension"]);
+  });
+
+  // Klokken er 9, og kontoen er præcis så mange dage gammel.
+  it.each([
+    [13, true],
+    [14, true],
+    [29, true],
+    [30, true],
+    [44, true],
+    [45, false],
+    [46, false],
+    [60, false],
+    [400, false],
+  ])(
+    "hjælp og kom i gang ved en konto på %d dage: %s",
+    async (days, expected) => {
+      vi.stubEnv("ALUNTA_API_KEY", "cloud-key");
+      Object.assign(h, {
+        trialEndsInDays: 10,
+        sentDaysAgo: 3,
+        lastSeenDaysAgo: 20,
+        signupDaysAgo: days,
+      });
+      await run();
+      h.sentTypes = ["drip_need_help"];
+      await run();
+      expect(sent.names).toEqual(
+        expected ? ["needHelp", "gettingStarted"] : [],
+      );
+    },
+  );
+
+  const TIPS: [string, Partial<typeof h>, string][] = [
+    ["klippekort", { signupDaysAgo: 100 }, "klippekortTips"],
+    [
+      "kunde uden klippekort",
+      { signupDaysAgo: 8, activation: "drip_client_no_klippekort" },
+      "clientNoKlippekort",
+    ],
+    // Udvidelsen er sendt, så hjælp-mailen er den næste i rækken.
+    ["AI", { signupDaysAgo: 15, sentTypes: ["drip_extension_tips"] }, "ai"],
+    ["udvidelsen", { signupDaysAgo: 11 }, "extension"],
+  ];
+  it.each(TIPS)(
+    "tip om %s kræver, at tips er slået til, og erstattes ikke",
+    async (_name, state, mail) => {
+      vi.stubEnv("ALUNTA_API_KEY", "cloud-key");
+      Object.assign(
+        h,
+        { trialEndsInDays: 10, sentDaysAgo: 3, lastSeenDaysAgo: 13 },
+        state,
+      );
+      // null: rækken mangler. Hverken den eller et nej giver en anden mail.
+      for (const tips of [null, false]) {
+        h.tips = tips;
+        h.held = [];
+        await run();
+        expect(sent.names).toEqual([]);
+        // Pladsen huskes kun, når der er mere i rækken: under 45 dage.
+        expect(h.held).toHaveLength(h.signupDaysAgo < 45 ? 1 : 0);
+      }
+      h.held = [];
+      h.tips = true;
+      h.optedOut = true;
+      await run();
+      expect(sent.names).toEqual([]);
+      h.optedOut = false;
+      await run();
+      expect(sent.names).toEqual([mail]);
+    },
+  );
+
+  it.each([
+    ["ingen tid", { activation: "drip_no_time_48h" }, "noTime"],
+    [
+      "tid uden faktura",
+      { activation: "drip_time_no_invoice" },
+      "timeNoInvoice",
+    ],
+    ["første uger", { signupDaysAgo: 22 }, "firstWeek"],
+    ["hjælp", { signupDaysAgo: 8 }, "needHelp"],
+  ] as [string, Partial<typeof h>, string][])(
+    "%s afhænger ikke af tips",
+    async (_name, state, mail) => {
+      Object.assign(
+        h,
+        { signupDaysAgo: 20, sentDaysAgo: 3, lastSeenDaysAgo: 1 },
+        state,
+      );
+      await run();
+      expect(sent.names).toEqual([mail]);
+    },
+  );
+
+  // Uændret vindue: fra 5 hele døgn før, til prøven slutter, og kun én gang.
+  it.each([
+    [6, false],
+    [5.99, true],
+    [5, true],
+    [0.1, true],
+    [-0.1, false],
+  ])("Alunta-prøve med %d døgn tilbage: %s", async (days, expected) => {
+    vi.stubEnv("ALUNTA_API_KEY", "cloud-key");
+    Object.assign(h, {
+      trialEndsInDays: days,
+      signupDaysAgo: 60,
+      lastSeenDaysAgo: 20,
+    });
+    await run();
+    expect(sent.names).toEqual(expected ? ["upgradeReminder"] : []);
+    h.sentTypes = ["drip_upgrade_reminder"];
+    await run();
+    expect(sent.names).toHaveLength(expected ? 1 : 0);
+  });
+
+  it.each([
+    ["Alunta-prøve", {}, true],
+    ["Alunta siger active i prøven", { status: "active" }, true],
+    [
+      "uden Alunta: trial-reminder dækker",
+      { aluntaSubscriptionId: null },
+      false,
+    ],
+    ["opsagt til udløb", { cancelAtPeriodEnd: true }, false],
+    [
+      "opsagt, adgang til slutdatoen",
+      { status: "active", cancelAtPeriodEnd: true },
+      false,
+    ],
+    ["opsagt", { status: "canceled" }, false],
+    ["køb i appen", { storeProvider: "apple", storeStatus: "active" }, false],
+  ])("prøven slutter, %s: %s", async (_name, sub, expected) => {
+    vi.stubEnv("ALUNTA_API_KEY", "cloud-key");
+    Object.assign(h, { sub, lastSeenDaysAgo: 1, signupDaysAgo: 5 });
+    h.sentTypes = ["drip_getting_started"];
+    await run();
+    expect(sent.names).toEqual(expected ? ["upgradeReminder"] : []);
+  });
 
   it("sender stadig velkomst og bekræftelseslink, når win-back er slukket", async () => {
     vi.stubEnv("ALUNTA_API_KEY", "cloud-key");

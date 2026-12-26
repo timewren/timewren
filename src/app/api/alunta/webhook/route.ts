@@ -1462,7 +1462,7 @@ async function handleTrialEnding(data: AluntaWebhookPayload["data"]) {
     await sendTrialEndingEmail({
       to: user.email,
       userName: user.name || "bruger",
-      daysRemaining: daysLeft,
+      endsAt: trialEnd,
       organizationId: sub.organizationId,
       upgradeUrl: `${getAppUrl()}/dashboard/settings/subscription`,
       userId: sub.userId,

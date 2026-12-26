@@ -12,6 +12,17 @@ vi.mock("@/lib/resend", async (importOriginal) => ({
   resend: { emails: { send: vi.fn() } },
 }));
 
+// Et registreret ja findes ikke endnu; her lader vi som om nogle har givet det.
+const consent = vi.hoisted(() => ({ ids: null as string[] | null }));
+vi.mock("@/lib/email/news-consent", async (importOriginal) => {
+  const real =
+    await importOriginal<typeof import("@/lib/email/news-consent")>();
+  return {
+    usersWithNewsConsent: async (ids: string[]) =>
+      consent.ids ? new Set(consent.ids) : real.usersWithNewsConsent(ids),
+  };
+});
+
 import { resend } from "@/lib/resend";
 import { router } from "../../trpc";
 import { adminUsersRouter } from "../admin/users";
@@ -55,6 +66,46 @@ function context(
 
 beforeEach(() => {
   send.mockReset();
+  consent.ids = ["first", "second"];
+});
+
+const bulk = (ctx: ReturnType<typeof context>) =>
+  ctx.caller.admin.bulkEmail({
+    userIds: ["first", "second"],
+    subject: "Hi",
+    body: "Text",
+  });
+const second = { ...recipient, id: "second", email: "second@example.test" };
+
+it("sends to nobody while a yes cannot be recorded", async () => {
+  consent.ids = null;
+  const ctx = context([recipient, second]);
+  await expect(bulk(ctx)).rejects.toMatchObject({
+    code: "PRECONDITION_FAILED",
+  });
+  expect(send).not.toHaveBeenCalled();
+  expect(ctx.audit).not.toHaveBeenCalled();
+});
+
+it("skips a user who has not said yes", async () => {
+  consent.ids = ["second"];
+  send.mockResolvedValue({ data: { id: "1" }, error: null, headers: null });
+  await expect(bulk(context([recipient, second]))).resolves.toMatchObject({
+    sent: 1,
+    skipped: 1,
+  });
+  expect(send.mock.calls.map(([mail]) => mail.to)).toEqual([
+    "second@example.test",
+  ]);
+});
+
+it("a no wins over an earlier yes", async () => {
+  await expect(
+    bulk(
+      context([recipient, second], [{ userId: "first" }, { userId: "second" }]),
+    ),
+  ).rejects.toMatchObject({ code: "PRECONDITION_FAILED" });
+  expect(send).not.toHaveBeenCalled();
 });
 
 it("validates both template fields even when no recipient matches", async () => {

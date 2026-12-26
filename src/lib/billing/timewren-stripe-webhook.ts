@@ -64,7 +64,6 @@ export interface TimewrenWebhookDeps {
     to: string;
     userName: string;
     endDate: Date | null;
-    reactivateUrl: string;
     idempotencyKey: string;
     userId: string;
   }): Promise<unknown>;
@@ -87,7 +86,6 @@ export interface TimewrenWebhookDeps {
     organizationId: string;
     amountCents: number;
     trialEnd: Date;
-    daysRemaining: number;
     manageUrl: string;
     idempotencyKey: string;
   }): Promise<unknown>;
@@ -341,7 +339,6 @@ async function syncSubscription(
       to: user.email,
       userName: user.name || "",
       endDate,
-      reactivateUrl: subscriptionSettingsUrl(deps.appUrl, organizationId),
       userId: user.id,
       idempotencyKey: `timewren-cancellation/${cancellationEventId}`,
     });
@@ -428,10 +425,6 @@ async function notifyTrialEnding(
       organizationId,
       amountCents,
       trialEnd: new Date(trialEnd * 1000),
-      daysRemaining: Math.max(
-        1,
-        Math.ceil((trialEnd * 1000 - now.getTime()) / DAY_MS),
-      ),
       manageUrl: subscriptionSettingsUrl(deps.appUrl, organizationId),
       // Prøvens identitet, ikke slutdatoen: dør handleren efter afsendelsen,
       // og overtager et senere event kravet, sender Resend ikke en ny mail,

@@ -21,8 +21,34 @@ jest.mock('~/lib/api/trpc', () => ({
   isTRPCClientError: (error: unknown) => error instanceof jest.requireActual('@trpc/client').TRPCClientError,
 }));
 
-const mockClient = jest.requireMock('~/lib/api/trpc').trpcClient;
+const mockMemory = new Map<string, string>();
+jest.mock('~/lib/storage', () => ({
+  getItem: <T>(key: string): T | null => {
+    const raw = mockMemory.get(key);
+    return raw === undefined ? null : JSON.parse(raw) as T;
+  },
+  setItem: (key: string, value: unknown) => {
+    mockMemory.set(key, JSON.stringify(value));
+    return Promise.resolve();
+  },
+  removeItem: (key: string) => {
+    mockMemory.delete(key);
+    return Promise.resolve();
+  },
+}));
 
+jest.mock('./timer-activity', () => ({
+  ...jest.requireActual('./timer-activity'),
+  rememberTimerActivity: jest.fn(),
+}));
+
+const mockClient = jest.requireMock('~/lib/api/trpc').trpcClient;
+const mockRemember = jest.requireMock('./timer-activity').rememberTimerActivity as jest.Mock;
+
+// eslint-disable-next-line import/first
+import { lastUsedActivity, saveLastUsedActivity } from '~/features/activity-types/last-used';
+// eslint-disable-next-line import/first
+import { setTimerActivity } from './timer-activity';
 // eslint-disable-next-line import/first
 import { EMPTY_TIMER, startLocal } from './timer-logic';
 // eslint-disable-next-line import/first
@@ -149,6 +175,22 @@ describe('stopTimerOnServer', () => {
     expect(calls).toEqual(['getState', 'claim', 'list', 'prepaid', 'create', 'cancel']);
     expect(mockClient.timerSync.cancelStop.mutate).toHaveBeenCalledWith({ version: 6, source: 'web' });
     expect(result.kind).toBe('save_failed');
+  });
+
+  // Et afvist stop efterfulgt af kassér må ikke have ændret projektets sidst
+  // brugte aktivitet: der findes ingen post med det valg.
+  it('husker først aktiviteten, når posten er oprettet', async () => {
+    mockRemember.mockClear();
+    track('create', mockClient.time.create.mutate, async () => {
+      throw afvisning('Afvist');
+    });
+    await stopTimerOnServer(localRunning, { fallbackDescription: 'x' });
+    expect(mockRemember).not.toHaveBeenCalled();
+
+    track('create', mockClient.time.create.mutate, async () => ({ complianceWarnings: [] }));
+    const result = await stopTimerOnServer(localRunning, { fallbackDescription: 'x', now: new Date(T0.getTime() + 3_600_000) });
+    expect(result.kind).toBe('saved');
+    expect(mockRemember).toHaveBeenCalledWith(expect.objectContaining({ projectId: 'p1' }));
   });
 
   it('gemmer ikke igen når serveren allerede er stoppet og gemt fra en anden enhed', async () => {
@@ -803,5 +845,136 @@ describe('server-udstedte sessioner: start, skift, kassér, afstemning (fase 2)'
   it('afstemning adopterer serverens sessionId', async () => {
     const next = await reconcileTimer({ ...localRunning, sessionId: null });
     expect(next.sessionId).toBe(SID);
+  });
+});
+
+// «Ingen aktivitet» valgt, Stop trykket, og en anden aktivitet valgt, mens
+// time.create venter: posten gemmes uden aktivitet, så «sidst brugt» skal
+// også blive «ingen» og ikke det senere valg, der aldrig blev registreret.
+describe('aktiviteten fastholdes over netværkskaldet', () => {
+  const STOP = new Date(T0.getTime() + 3_600_000);
+
+  afterEach(() => mockRemember.mockReset());
+
+  async function withLateChange(startTime: string, run: () => Promise<unknown>) {
+    mockMemory.clear();
+    mockRemember.mockImplementation(jest.requireActual('./timer-activity').rememberTimerActivity);
+    saveLastUsedActivity('p1', 'meet');
+    setTimerActivity(startTime, null);
+    let release = () => {};
+    const waiting = new Promise<void>((onWaiting) => {
+      track('create', mockClient.time.create.mutate, () => new Promise((resolve) => {
+        release = () => resolve({ id: 'e1', complianceWarnings: [] });
+        onWaiting();
+      }));
+    });
+    const pending = run();
+    await waiting;
+    setTimerActivity(startTime, 'other');
+    release();
+    await pending;
+    expect(mockClient.time.create.mutate.mock.calls[0][0]).not.toHaveProperty('activityTypeId');
+    expect(lastUsedActivity('p1')).toBeNull();
+  }
+
+  it('ved stop', async () => {
+    await withLateChange(T0.toISOString(), () => stopTimerOnServer(localRunning, { fallbackDescription: 'x', now: STOP }));
+  });
+
+  it('ved redning af et parkeret stop', async () => {
+    track('getState', mockClient.timerSync.getStateWithVersion.query, async () => ({ ...idle, version: 6 }));
+    await withLateChange(T0.toISOString(), () => rescueParkedStop(localRunning, { fallbackDescription: 'x', now: STOP, expectedVersion: 6 }));
+  });
+
+  it('ved lokalt stop', async () => {
+    const local = startLocal({ ...EMPTY_TIMER, projectId: 'p1', clientId: 'c1' }, T0);
+    await withLateChange(local.startTime!, () => saveLocalOnlyTimer(local, { fallbackDescription: 'x', now: STOP }));
+  });
+});
+
+// Første stop gemmer posten uden aktivitet, men bekræftelsen fejler, og
+// brugeren har nået at vælge en anden aktivitet. Genoptagelsen finder posten
+// og må huske postens aktivitet, ikke det valg, timeren viser nu.
+describe('genoptagelse husker den gemte posts aktivitet', () => {
+  const STOP = new Date(T0.getTime() + 3_600_000);
+  const savedWithout = { id: 'e1', projectId: 'p1', startTime: new Date(T0), endTime: new Date(STOP), activityTypeId: null };
+
+  afterEach(() => mockRemember.mockReset());
+
+  async function firstStopUnconfirmed() {
+    mockMemory.clear();
+    mockRemember.mockImplementation(jest.requireActual('./timer-activity').rememberTimerActivity);
+    saveLastUsedActivity('p1', 'meet');
+    setTimerActivity(T0.toISOString(), null);
+    track('confirm', mockClient.timerSync.confirmStop.mutate, async () => ({ success: false, reason: 'no_timer' }));
+    track('create', mockClient.time.create.mutate, async () => {
+      setTimerActivity(T0.toISOString(), 'other');
+      return { id: 'e1', complianceWarnings: [] };
+    });
+    const first = await stopTimerOnServer(localRunning, { fallbackDescription: 'x', now: STOP });
+    expect(first.kind).toBe('saved_unconfirmed');
+    expect(lastUsedActivity('p1')).toBeNull();
+    track('list', mockClient.time.list.query, async () => ({ entries: [savedWithout], hasMore: false }));
+  }
+
+  it('ved genkørt stop', async () => {
+    await firstStopUnconfirmed();
+    track('getState', mockClient.timerSync.getStateWithVersion.query, async () => stuckStopping({ version: 6 }));
+    track('confirm', mockClient.timerSync.confirmStop.mutate, async () => ({ success: true, version: 7 }));
+    const second = await stopTimerOnServer(localRunning, { fallbackDescription: 'x', now: STOP, ...oursStopped });
+    expect(second).toMatchObject({ kind: 'saved', alreadySaved: true });
+    expect(mockClient.time.create.mutate).toHaveBeenCalledTimes(1);
+    expect(lastUsedActivity('p1')).toBeNull();
+  });
+
+  it('ved redning af et parkeret stop', async () => {
+    await firstStopUnconfirmed();
+    track('getState', mockClient.timerSync.getStateWithVersion.query, async () => ({ ...idle, version: 6 }));
+    const second = await rescueParkedStop(localRunning, { fallbackDescription: 'x', now: STOP, expectedVersion: 6 });
+    expect(second).toMatchObject({ kind: 'saved', alreadySaved: true });
+    expect(mockClient.time.create.mutate).toHaveBeenCalledTimes(1);
+    expect(lastUsedActivity('p1')).toBeNull();
+  });
+});
+
+// Posten blev gemt på p1 med «meet», men bekræftelsen fejlede. Inden
+// genoptagelsen flyttes posten på web til p2, som ikke tillader «meet», så web
+// rydder aktiviteten uden at ændre tiderne. Postens null hører til p2 og må
+// ikke overskrive p1's forvalg.
+describe('genoptagelse af en post, der er flyttet til et andet projekt', () => {
+  const STOP = new Date(T0.getTime() + 3_600_000);
+  const moved = { id: 'e1', projectId: 'p2', startTime: new Date(T0), endTime: new Date(STOP), activityTypeId: null };
+
+  afterEach(() => mockRemember.mockReset());
+
+  async function firstStopUnconfirmed() {
+    mockMemory.clear();
+    mockRemember.mockImplementation(jest.requireActual('./timer-activity').rememberTimerActivity);
+    setTimerActivity(T0.toISOString(), 'meet');
+    track('confirm', mockClient.timerSync.confirmStop.mutate, async () => ({ success: false, reason: 'no_timer' }));
+    track('create', mockClient.time.create.mutate, async () => ({ id: 'e1', complianceWarnings: [] }));
+    const first = await stopTimerOnServer(localRunning, { fallbackDescription: 'x', now: STOP });
+    expect(first.kind).toBe('saved_unconfirmed');
+    expect(lastUsedActivity('p1')).toBe('meet');
+    track('list', mockClient.time.list.query, async () => ({ entries: [moved], hasMore: false }));
+  }
+
+  it('ved genkørt stop', async () => {
+    await firstStopUnconfirmed();
+    track('getState', mockClient.timerSync.getStateWithVersion.query, async () => stuckStopping({ version: 6 }));
+    track('confirm', mockClient.timerSync.confirmStop.mutate, async () => ({ success: true, version: 7 }));
+    const second = await stopTimerOnServer(localRunning, { fallbackDescription: 'x', now: STOP, ...oursStopped });
+    expect(second).toMatchObject({ kind: 'saved', alreadySaved: true });
+    expect(mockClient.time.create.mutate).toHaveBeenCalledTimes(1);
+    expect(lastUsedActivity('p1')).toBe('meet');
+  });
+
+  it('ved redning af et parkeret stop', async () => {
+    await firstStopUnconfirmed();
+    track('getState', mockClient.timerSync.getStateWithVersion.query, async () => ({ ...idle, version: 6 }));
+    const second = await rescueParkedStop(localRunning, { fallbackDescription: 'x', now: STOP, expectedVersion: 6 });
+    expect(second).toMatchObject({ kind: 'saved', alreadySaved: true });
+    expect(mockClient.time.create.mutate).toHaveBeenCalledTimes(1);
+    expect(lastUsedActivity('p1')).toBe('meet');
   });
 });

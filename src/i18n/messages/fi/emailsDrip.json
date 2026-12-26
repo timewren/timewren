@@ -95,10 +95,7 @@
     "whenDays": "{days, plural, one {# päivän} other {# päivän}} kuluttua",
     "preview": "Kokeilujaksosi päättyy {when}",
     "subject": "Kokeilujaksosi on päättymässä",
-    "body": "TimeTrack-kokeilujaksosi päättyy {when}. Jos et valitse tilausta, tilisi jatkaa Free-paketilla, ja kaikki luomasi säilyy tallessa.",
-    "free": "Free-paketissa on tilaa {clients} aktiiviselle asiakkaalle ja {seats} käyttäjälle.",
-    "button": "Katso tilaukset",
-    "questions": "Jos sinulla on kysyttävää paketeista tai hinnoista, vastaa tähän sähköpostiin. Autan mielelläni."
+    "body": "TimeTrack-kokeilujaksosi päättyy {date}. Olet valinnut tilauksen, ja sen maksu alkaa, kun kokeilujakso päättyy."
   },
   "needHelp": {
     "preview": "Tarvitsetko apua, {name}?",

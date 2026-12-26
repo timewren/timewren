@@ -70,8 +70,6 @@
     "kicker": "Zkušební doba",
     "heading": "Tvoje zkušební doba brzy končí",
     "footerNote": "Tento e-mail dostáváš, protože se blíží konec tvé zkušební doby.",
-    "expires": "Tvoje zkušební doba končí **{when}**.",
-    "button": "Vybrat tarif",
     "subject": "Tvoje zkušební doba končí {when}",
     "endsOn": "Vaše zkušební období končí **{date}**.",
     "charge": "V ten den strhneme **{amount}** z karty, kterou jste zadali, a předplatné bude pokračovat bez přerušení.",
@@ -85,10 +83,7 @@
     "footerNote": "Toto je automatické potvrzení o zrušení.",
     "body": "Tvoje předplatné {brand} bylo zrušeno. Ke všem funkcím máš přístup do **{date}**.",
     "calloutTitle": "Co bude dál?",
-    "calloutBody": "Po {date} bude účet pokračovat na tarifu Free, který nezahrnuje fakturaci ani balíčky hodin. Tvoje data zůstanou v bezpečí a předplatné můžeš kdykoli znovu aktivovat.",
-    "changedMind": "Rozmyslíš-li si to, předplatné můžeš znovu aktivovat jedním kliknutím.",
-    "button": "Znovu aktivovat předplatné",
-    "feedback": "Pokud by {brand} mohl něco dělat lépe, napiš na [mail]{email}[/mail].",
+    "calloutBody": "Po {date} bude účet pokračovat na tarifu Free. Limit aktivních klientů: {clients}, limit uživatelů: {seats}. Tvoje data zůstanou uložená a stále je můžeš exportovat.",
     "subject": "Tvoje předplatné TimeTrack bylo zrušeno"
   },
   "prepaid": {

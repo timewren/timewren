@@ -18,6 +18,7 @@ import {
   webhookEvents,
 } from "@/lib/db/schema";
 import { sendAluntaKlippekortCreatedEmail } from "@/lib/email/alunta-klippekort";
+import { hasUnsubscribedFromAll } from "@/lib/email/opt-out";
 import { getRecipientLocale } from "@/lib/email/recipient-locale";
 import { lineMoney } from "@/lib/money";
 import { tokenLookup } from "@/lib/security/token-hash";
@@ -343,9 +344,8 @@ async function handleInvoiceCreated(
         where: eq(emailPreferences.userId, token.userId),
       }),
     ]);
-    const wantsEmail = prefs?.productUpdates !== false;
 
-    if (user?.email && wantsEmail) {
+    if (user?.email && !hasUnsubscribedFromAll(prefs)) {
       await sendAluntaKlippekortCreatedEmail({
         to: user.email,
         userName: user.name || "bruger",

@@ -87,11 +87,7 @@ export const MAIL_FIXTURES: { id: string; element: ReactElement }[] = [
   {
     id: "CancellationConfirmed",
     element: (
-      <CancellationConfirmedEmail
-        userName={NAME}
-        endDate="31. oktober 2026"
-        reactivateUrl={`${APP}/dashboard/settings/billing`}
-      />
+      <CancellationConfirmedEmail userName={NAME} endDate="31. oktober 2026" />
     ),
   },
   {
@@ -180,7 +176,13 @@ export const MAIL_FIXTURES: { id: string; element: ReactElement }[] = [
   },
   {
     id: "DripUpgradeReminder",
-    element: <DripUpgradeReminderEmail userName={NAME} daysLeft={3} />,
+    element: (
+      <DripUpgradeReminderEmail
+        userName={NAME}
+        daysLeft={3}
+        endDate="4. november 2026"
+      />
+    ),
   },
   { id: "DripWelcome", element: <DripWelcomeEmail userName={NAME} /> },
   {
@@ -504,7 +506,8 @@ export const MAIL_FIXTURES: { id: string; element: ReactElement }[] = [
     element: (
       <TrialEndingEmail
         userName={NAME}
-        daysRemaining={3}
+        daysRemaining={7}
+        endDate="8. november 2026"
         upgradeUrl={`${APP}/dashboard/settings/billing`}
       />
     ),

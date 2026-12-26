@@ -1,7 +1,9 @@
 import type { ExecuteOutcome } from './drain';
 import type { QueueItem } from './queue-logic';
 import type { EnqueueOptions } from './queue-store';
+import type { TimerActivityChoice } from '~/features/timer/timer-activity';
 import type { TimerPersisted, TimerSelection } from '~/features/timer/timer-logic';
+import { rememberTimerActivity, timerActivityChoice, withTimerActivity } from '~/features/timer/timer-activity';
 import { buildEntryInput, buildStartSyncInput, isLocalOnly } from '~/features/timer/timer-logic';
 import { getTimerState, timerActions } from '~/features/timer/timer-store';
 import { formatTime } from '~/lib/format';
@@ -89,11 +91,13 @@ export function applyStartOutcomeLocally(
   const clipAt = Math.min(Date.now(), outcome.otherStart ?? Date.now());
   timerActions().reset();
   if (clipAt > sessionMs) {
+    const activity = timerActivityChoice(local);
     offlineQueue().enqueue({
       type: 'time.create',
-      payload: buildEntryInput(local, new Date(clipAt), translate('timer.default_description')),
+      payload: withTimerActivity(buildEntryInput(local, new Date(clipAt), translate('timer.default_description')), activity),
       meta: { clearTimer: false },
     });
+    rememberTimerActivity(activity);
     showMessage({
       message: translate('offline.timer_conflict_title'),
       description: translate('offline.timer_conflict_saved', { from: formatTime(new Date(sessionMs)), to: formatTime(new Date(clipAt)) }),
@@ -118,6 +122,10 @@ export function applyStartOutcomeLocally(
  * `unconfirmed` sættes, når `time.create` faktisk blev kaldt og døde med tabt
  * forbindelse: serveren kan have gemt posten, så dræningen slår den op først.
  *
+ * `activity` er valget fra et forudgående direkte kald: brugeren kan have
+ * skiftet aktivitet, mens kaldet ventede, og køen skal sende og huske det
+ * samme valg som den post, serveren måske allerede har.
+ *
  * `rejectedWith` sættes, når serveren afviste med 401: posten venter på login.
  *
  * Returnerer timerne der bliver gemt.
@@ -125,10 +133,11 @@ export function applyStartOutcomeLocally(
 export function queueTimerStop(
   state: TimerPersisted,
   fallbackDescription: string,
-  opts: { now?: Date; unconfirmed?: boolean } & EnqueueOptions = {},
+  opts: { now?: Date; unconfirmed?: boolean; activity?: TimerActivityChoice } & EnqueueOptions = {},
 ): number {
   const now = opts.now ?? new Date();
-  const payload = buildEntryInput(state, now, fallbackDescription);
+  const activity = opts.activity ?? timerActivityChoice(state);
+  const payload = withTimerActivity(buildEntryInput(state, now, fallbackDescription), activity);
   offlineQueue().enqueue({
     type: 'time.create',
     payload,
@@ -141,5 +150,6 @@ export function queueTimerStop(
       ...(opts.unconfirmed ? { firstAttemptAt: now.toISOString() } : {}),
     },
   }, undefined, { rejectedWith: opts.rejectedWith });
+  rememberTimerActivity(activity);
   return payload.hours;
 }

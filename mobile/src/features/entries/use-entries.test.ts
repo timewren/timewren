@@ -17,6 +17,7 @@ jest.mock('~/lib/api', () => ({
       prepaid: { invalidate: jest.fn() },
       dashboard: { invalidate: jest.fn() },
       timerSync: { invalidate: jest.fn() },
+      coverage: { invalidate: jest.fn() },
       invoices: { invalidate: jest.fn() },
     }),
     time: {

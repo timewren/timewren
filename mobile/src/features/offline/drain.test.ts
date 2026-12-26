@@ -293,31 +293,31 @@ describe('executeItem — ubekræftet create', () => {
   it('springer oprettelsen over når serveren allerede har posten (dobbeltfakturering undgås)', async () => {
     const exists = jest.fn(async () => true);
     await executeItem(createItem({ unconfirmed: true, firstAttemptAt: '2026-09-29T14:00:00.000Z' }), { alreadyCreated: exists });
-    expect(exists).toHaveBeenCalledWith(create, { firstAttemptAt: '2026-09-29T14:00:00.000Z' });
+    expect(exists).toHaveBeenCalledWith({ ...create, offlineReplay: true }, { firstAttemptAt: '2026-09-29T14:00:00.000Z' });
     expect(mockMutate).not.toHaveBeenCalled();
   });
 
   it('sender idempotensnøglen med hvert genforsøg, så serveren kan kende vores post', async () => {
     await executeItem(createItem({ unconfirmed: true, firstAttemptAt: '2026-09-29T14:00:00.000Z', clientEntryId: 'key-1' }), { alreadyCreated: async () => false });
-    expect(mockMutate).toHaveBeenCalledWith({ ...create, clientEntryId: 'key-1' });
+    expect(mockMutate).toHaveBeenCalledWith({ ...create, offlineReplay: true, clientEntryId: 'key-1' });
   });
 
   it('sender ingen nøgle, hvis elementet ikke har fået en', async () => {
     await executeItem(createItem({ unconfirmed: true }), { alreadyCreated: async () => false });
-    expect(mockMutate).toHaveBeenCalledWith(create);
+    expect(mockMutate).toHaveBeenCalledWith({ ...create, offlineReplay: true });
   });
 
   it('opretter alligevel når serveren ikke har den', async () => {
     const exists = jest.fn(async () => false);
     await executeItem(createItem({ unconfirmed: true }), { alreadyCreated: exists });
-    expect(mockMutate).toHaveBeenCalledWith(create);
+    expect(mockMutate).toHaveBeenCalledWith({ ...create, offlineReplay: true });
   });
 
   it('kontrollerer IKKE en create, der aldrig har været sendt (rent offline-stop)', async () => {
     const exists = jest.fn(async () => true);
     await executeItem(createItem({ clearTimer: true }), { alreadyCreated: exists });
     expect(exists).not.toHaveBeenCalled();
-    expect(mockMutate).toHaveBeenCalledWith(create);
+    expect(mockMutate).toHaveBeenCalledWith({ ...create, offlineReplay: true });
   });
 });
 

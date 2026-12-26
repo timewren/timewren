@@ -186,21 +186,17 @@ export async function usersWithDeadlines(range: {
   );
 }
 
-/** Drip-mails, som også brugere uden nylig aktivitet kan få. */
-const DRIPS_FOR_ANYONE = ["drip_need_help", "drip_getting_started"];
 /** Kun når de har en startdato; ellers kan ingen få dem. */
 const WIN_BACK_DRIPS = ["drip_win_back_60", "drip_win_back_30"];
 
 /**
- * drip-emails, den daglige kørsel: nye konti, konti der mangler en af de
- * mails alle kan få, konti med aktivitet for nylig og prøveperioder, der er
- * ved at udløbe. Tilbage bliver gamle konti, som har fået det hele.
+ * drip-emails, den daglige kørsel: nye konti, konti med aktivitet for nylig,
+ * prøveperioder, der er ved at udløbe, og konti, der mangler en win-back-mail,
+ * når de er tændt. Tilbage bliver gamle, stille konti.
  */
 export async function usersDueForDrip(now: Date): Promise<Candidates> {
   const ago = (days: number) => new Date(now.getTime() - days * DAY_MS);
-  const forAnyone = mailStart("WIN_BACK_EMAILS_FROM", now.getTime())
-    ? [...DRIPS_FOR_ANYONE, ...WIN_BACK_DRIPS]
-    : DRIPS_FOR_ANYONE;
+  const winBack = mailStart("WIN_BACK_EMAILS_FROM", now.getTime());
   return toSet(
     await union(
       db
@@ -213,10 +209,12 @@ export async function usersDueForDrip(now: Date): Promise<Candidates> {
             // Ubekræftet, eller velkomstmailen venter.
             sql`${users.emailVerified} is not true`,
             sql`${users.signupReminders} is not null`,
-            sql`(select count(distinct ${sentEmails.emailType}) from ${sentEmails}
+            winBack
+              ? sql`(select count(distinct ${sentEmails.emailType}) from ${sentEmails}
               where ${sentEmails.userId} = ${users.id}
-                and ${inArray(sentEmails.emailType, forAnyone)}
-            ) < ${forAnyone.length}`,
+                and ${inArray(sentEmails.emailType, WIN_BACK_DRIPS)}
+            ) < ${WIN_BACK_DRIPS.length}`
+              : undefined,
           ),
         ),
       db

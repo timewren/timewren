@@ -70,8 +70,6 @@
     "kicker": "Kokeilujakso",
     "heading": "Kokeilujaksosi päättyy pian",
     "footerNote": "Saat tämän viestin, koska kokeilujaksosi on päättymässä.",
-    "expires": "Kokeilujaksosi päättyy: **{when}**.",
-    "button": "Valitse paketti",
     "subject": "Kokeilujaksosi päättyy {when}",
     "endsOn": "Kokeilujaksosi päättyy **{date}**.",
     "charge": "Samana päivänä veloitamme **{amount}** rekisteröimältäsi kortilta, ja tilauksesi jatkuu keskeytyksettä.",
@@ -85,10 +83,7 @@
     "footerNote": "Tämä on automaattinen vahvistus peruutuksestasi.",
     "body": "{brand}-tilauksesi on peruttu. Sinulla on pääsy kaikkiin ominaisuuksiin päivään **{date}** asti.",
     "calloutTitle": "Mitä tapahtuu nyt?",
-    "calloutBody": "Päivämäärän {date} jälkeen tili jatkaa Free-paketilla, johon ei kuulu laskutus eikä tuntipaketit. Tietosi säilyvät turvassa, ja voit aktivoida tilauksen uudelleen milloin tahansa.",
-    "changedMind": "Muutitko mielesi? Voit aktivoida tilauksen uudelleen yhdellä klikkauksella.",
-    "button": "Aktivoi tilaus uudelleen",
-    "feedback": "Jos palvelussa {brand} olisi voinut tehdä jotain paremmin, voit kirjoittaa osoitteeseen [mail]{email}[/mail].",
+    "calloutBody": "Päivämäärän {date} jälkeen tili jatkaa Free-paketilla, jossa on tilaa {clients} aktiiviselle asiakkaalle ja {seats} käyttäjälle. Tietosi säilyvät, ja voit edelleen viedä ne.",
     "subject": "TimeTrack-tilauksesi on peruttu"
   },
   "prepaid": {

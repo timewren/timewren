@@ -25,6 +25,10 @@ jest.mock('~/lib/storage', () => ({
     set: (key: string, value: string) => mockDisk.set(key, value),
     remove: (key: string) => mockDisk.delete(key),
   },
+  // Timerens aktivitetsvalg.
+  getItem: () => null,
+  setItem: async () => {},
+  removeItem: async () => {},
 }));
 jest.mock('react-native-flash-message', () => ({ showMessage: jest.fn() }));
 jest.mock('@dev-plugins/react-query', () => ({ useReactQueryDevTools: jest.fn() }));

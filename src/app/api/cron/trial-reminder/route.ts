@@ -17,10 +17,9 @@ import {
 
 // Cron schedule: 0 9 * * * (every day at 09:00 Europe/Copenhagen)
 //
-// Sends a gentle upgrade email to users whose trial ends in ~7 days or
-// ~1 day AND who haven't set up an Alunta subscription yet. These are
-// the "floating" trials that would silently expire without any nudge,
-// because Alunta only sends trial_ending webhooks for its own subs.
+// Tells users that their trial ends in ~7 days or ~1 day, when they have
+// not set up an Alunta subscription. A trial with an Alunta subscription
+// gets one email from the drip-emails job instead.
 //
 // Dedupe: each reminder cadence (7d / 1d) is its own email_type in
 // sent_emails (written by withEmailLogging in sendTrialEndingEmail), so a user
@@ -35,8 +34,10 @@ interface ReminderWindow {
 const WINDOWS: ReminderWindow[] = [
   // 7-day reminder: trial ends in 6.5–7.5 days from now
   { templateKey: "trial_reminder_7d", minDaysBefore: 6.5, maxDaysBefore: 7.5 },
-  // 1-day reminder: trial ends in 0.5–1.5 days from now
-  { templateKey: "trial_reminder_1d", minDaysBefore: 0.5, maxDaysBefore: 1.5 },
+  // 1-day reminder: trial ends within 1.5 days. No lower bound beyond "not
+  // over yet": a trial that was shortened to end today, or whose email failed
+  // yesterday, still gets it. The dedupe below keeps it at one.
+  { templateKey: "trial_reminder_1d", minDaysBefore: 0, maxDaysBefore: 1.5 },
 ];
 
 export const GET = withCronLogging("trial-reminder", async (_request) => {
@@ -108,8 +109,8 @@ export const GET = withCronLogging("trial-reminder", async (_request) => {
         skippedDemo++;
         continue;
       }
-      // Skip users who already have an Alunta subscription — Alunta
-      // will send its own trial_ending email via webhook.
+      // A plan is chosen at Alunta, so "no plan, then Free" would be wrong.
+      // drip-emails tells them (drip_upgrade_reminder).
       if (c.aluntaSubscriptionId) {
         skippedHasAlunta++;
         continue;
@@ -147,23 +148,12 @@ export const GET = withCronLogging("trial-reminder", async (_request) => {
         continue;
       }
 
-      // Compute actual days remaining (capped at 1 minimum to avoid
-      // "0 days" weirdness)
-      const daysRemaining = c.trialEndsAt
-        ? Math.max(
-            1,
-            Math.ceil(
-              (c.trialEndsAt.getTime() - now.getTime()) / (1000 * 60 * 60 * 24),
-            ),
-          )
-        : 1;
-
       try {
         await sendTrialEndingEmail({
           to: c.userEmail,
           userName: c.userName || "bruger",
-          daysRemaining,
           upgradeUrl,
+          endsAt: c.trialEndsAt,
           userId: c.userId,
           organizationId: c.organizationId,
           templateKey: window.templateKey,

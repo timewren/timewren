@@ -106,11 +106,7 @@
     "whenDays": "om {days, plural, one {# dag} other {# dage}}",
     "preview": "Din prøveperiode slutter {when}",
     "subject": "Din prøveperiode udløber snart",
-    "body": "Din prøveperiode på TimeTrack slutter {when}. Vælger du ikke et abonnement, fortsætter din konto på Gratis, og alt, du har oprettet, er stadig gemt.",
-    "free": "Gratis har plads til {clients} aktive kunder og {seats} brugere.",
-    "paid": "Fakturering og klippekort er med på Gratis. Opgraderer du, får du plads til flere aktive kunder og brugere.",
-    "button": "Se abonnementer",
-    "questions": "Har du spørgsmål om planerne eller priserne, så svar på mailen. Jeg hjælper gerne."
+    "body": "Din prøveperiode på TimeTrack slutter {date}. Du har valgt en plan, og betalingen for den begynder, når prøven slutter."
   },
   "needHelp": {
     "preview": "Har du brug for hjælp, {name}?",

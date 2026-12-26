@@ -841,7 +841,6 @@ export const subscriptionRouter = router({
             to: user.email,
             userName: user.name || "bruger",
             endDate,
-            reactivateUrl: `${mb?.appUrl ?? getAppUrl()}/dashboard/settings/subscription`,
             userId,
           });
         }

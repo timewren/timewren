@@ -283,7 +283,8 @@ function timewrenDeps(stripe: Stripe): TimewrenWebhookDeps {
       sendTrialEndingEmail({
         ...args,
         upgradeUrl: manageUrl,
-        charge: { amountCents, endsAt: trialEnd },
+        endsAt: trialEnd,
+        charge: { amountCents },
       }),
     appUrl: mb.appUrl,
     formatAmount: (cents) => formatEur(cents),

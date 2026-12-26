@@ -37,6 +37,7 @@ import {
   sendDripWinBack30Email,
   sendDripWinBack60Email,
 } from "@/lib/email/drip";
+import { heldTips, holdTip } from "@/lib/email/held-tips";
 import type { EmailType } from "@/lib/email/logger";
 import { resolveMailBrand } from "@/lib/email/mail-brand";
 import { sendPendingWelcome } from "@/lib/email/signup-welcome";
@@ -265,13 +266,23 @@ export const GET = withCronLogging("drip-emails", async (_request) => {
         continue;
       }
 
-      // 3. Upgrade reminder (trial expires within 5 days)
+      // 3. Prøven slutter inden for 5 dage, og der er valgt en plan hos Alunta.
+      // Alle andre prøver får trial-reminder-jobbets mails. Det springer
+      // Alunta-prøver over, fordi Alunta skulle melde udløbet, men
+      // `subscription.trial_ending` står ikke blandt Aluntas webhooks.
       if (billingEnabled && !alreadySent("drip_upgrade_reminder")) {
         const sub = await db.query.subscriptions.findFirst({
           where: eq(subscriptions.userId, user.id),
         });
-        // Betalt i appen: ingen opgraderingsmail med web-links.
-        if (sub?.isTrial && sub.trialEndsAt && !isStoreManaged(sub)) {
+        // Opsagt: kvitteringen har allerede slutdatoen.
+        if (
+          sub?.isTrial &&
+          sub.trialEndsAt &&
+          sub.aluntaSubscriptionId &&
+          (sub.status === "trialing" || sub.status === "active") &&
+          !sub.cancelAtPeriodEnd &&
+          !isStoreManaged(sub)
+        ) {
           const daysLeft = Math.floor(
             (new Date(sub.trialEndsAt).getTime() - now.getTime()) /
               (1000 * 60 * 60 * 24),
@@ -289,7 +300,7 @@ export const GET = withCronLogging("drip-emails", async (_request) => {
               to: user.email,
               userName: user.name,
               userId: user.id,
-              daysLeft,
+              endsAt: new Date(sub.trialEndsAt),
             });
             sentCount++;
             continue;
@@ -307,11 +318,27 @@ export const GET = withCronLogging("drip-emails", async (_request) => {
       // sekvens ikke lander dag efter dag (#91). Win-back og den tidskritiske
       // betalingspåmindelse ovenfor er undtaget.
       const cooldownStart = now.getTime() - DRIP_COOLDOWN_HOURS * 3_600_000;
+      const held = await heldTips(user.id);
       if (
-        sentDripEmails.some((e) => new Date(e.sentAt).getTime() > cooldownStart)
+        [...sentDripEmails, ...held].some(
+          (e) => new Date(e.sentAt).getTime() > cooldownStart,
+        )
       ) {
         continue;
       }
+
+      // Tips om funktioner kræver, at brugeren selv har slået dem til. Er de
+      // slået fra, optager et tip stadig sin plads i rækken, når det står for
+      // tur: ingen anden mail i stedet, og den næste kommer tidligst, når den
+      // ville være kommet efter tippet (se held-tips.ts).
+      const wantsTips = prefs?.tipsAndTricks === true;
+      const isNewAccount = daysSinceSignup < ACTIVATION_DRIP_MAX_AGE_DAYS;
+      if (!wantsTips)
+        for (const { emailType } of held) sentTypes.add(emailType);
+      const hold = async (type: EmailType) => {
+        // Efter et tip er der intet i rækken til en ældre konto.
+        if (isNewAccount) await holdTip(user, type, now);
+      };
 
       // 3b. Aktivering (#91/#175): adfærdstriggede mails til nye brugere
       if (daysSinceSignup <= ACTIVATION_DRIP_MAX_AGE_DAYS) {
@@ -324,6 +351,10 @@ export const GET = withCronLogging("drip-emails", async (_request) => {
             sentTypes,
           ),
         );
+        if (dripType === "drip_client_no_klippekort" && !wantsTips) {
+          await hold(dripType);
+          continue;
+        }
         if (dripType) {
           const params = {
             to: user.email,
@@ -351,6 +382,10 @@ export const GET = withCronLogging("drip-emails", async (_request) => {
         sent: sentTypes,
       };
       if (shouldSendKlippekortTips(tipsInput)) {
+        if (!wantsTips) {
+          await hold("drip_klippekort_tips");
+          continue;
+        }
         await sendDripKlippekortTipsEmail({
           to: user.email,
           userName: user.name,
@@ -360,8 +395,10 @@ export const GET = withCronLogging("drip-emails", async (_request) => {
         continue;
       }
 
-      // 5. First week stats (day 21+, active)
+      // 5. First week stats (day 21+, active). Kun nye konti: "dine første
+      // uger" giver ingen mening år senere.
       if (
+        isNewAccount &&
         daysSinceSignup >= 21 &&
         isActive &&
         !alreadySent("drip_first_week_stats")
@@ -388,6 +425,10 @@ export const GET = withCronLogging("drip-emails", async (_request) => {
         isActive &&
         !alreadySent("drip_ai_features")
       ) {
+        if (!wantsTips) {
+          await hold("drip_ai_features");
+          continue;
+        }
         await sendDripAiFeaturesEmail({
           to: user.email,
           userName: user.name,
@@ -408,6 +449,10 @@ export const GET = withCronLogging("drip-emails", async (_request) => {
             ?.key ?? brand.id,
         )
       ) {
+        if (!wantsTips) {
+          await hold("drip_extension_tips");
+          continue;
+        }
         await sendDripExtensionTipsEmail({
           to: user.email,
           userName: user.name,
@@ -416,6 +461,9 @@ export const GET = withCronLogging("drip-emails", async (_request) => {
         sentCount++;
         continue;
       }
+
+      // De sidste to er hjælp til at komme i gang, ikke til gamle konti.
+      if (!isNewAccount) continue;
 
       // 8. Need help (day 7+)
       if (

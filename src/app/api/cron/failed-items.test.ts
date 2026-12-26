@@ -288,6 +288,7 @@ const JOBS: [string, () => void][] = [
       h.state.tables.subscriptions = two({
         userId: "user-1",
         userEmail: "kunde@example.invalid",
+        trialEndsAt: new Date(Date.now() + 86_400_000),
       });
       h.state.tables.sent_emails = [];
     },

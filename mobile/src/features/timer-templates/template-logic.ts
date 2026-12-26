@@ -1,4 +1,4 @@
-import type { RouterOutputs } from '~/api/app-router';
+import type { RouterInputs, RouterOutputs } from '~/api/app-router';
 import type { QuickStartSelection } from '~/features/home/quick-start';
 import type { StartOptions } from '~/features/timer/use-timer';
 import { quickStartLabel } from '~/features/home/quick-start';
@@ -86,4 +86,37 @@ export async function startFavorite(template: TimerTemplate, deps: StartDeps): P
     return false;
   void deps.recordUsage(template.id).then(deps.invalidate, deps.invalidate);
   return true;
+}
+
+type FavoriteSource = Pick<QuickStartSelection, 'projectId' | 'clientId' | 'description' | 'projectName' | 'clientName'>;
+
+/**
+ * Timerens valg → input til `timerTemplates.create` som favorit. Navnet er
+ * beskrivelsen, ellers projektet, ellers kunden. Uden kunde og projekt kan
+ * favoritten ikke startes igen (jf. `templateToStart`), så null.
+ */
+export function favoriteFromTimer(source: FavoriteSource): RouterInputs['timerTemplates']['create'] | null {
+  if (!source.projectId && !source.clientId)
+    return null;
+  const description = source.description.trim();
+  const name = (description || source.projectName || source.clientName || '').slice(0, 100);
+  if (!name)
+    return null;
+  return {
+    name,
+    projectId: source.projectId,
+    clientId: source.projectId ? null : source.clientId,
+    description: description || undefined,
+    isFavorite: true,
+  };
+}
+
+/** Findes der allerede en favorit med samme projekt, kunde og beskrivelse? */
+export function hasMatchingFavorite(favorites: Favorite[], source: FavoriteSource): boolean {
+  const description = source.description.trim();
+  return favorites.some((favorite) => {
+    const t = favorite.template;
+    const sameContext = source.projectId ? t.projectId === source.projectId : (!t.projectId && t.clientId === source.clientId);
+    return sameContext && (t.description ?? '').trim() === description;
+  });
 }

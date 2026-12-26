@@ -24,6 +24,10 @@ export function clientEditHref(id: string): Href {
   return `/clients/${id}/edit` as Href;
 }
 
+export function prepaidEditHref(id: string): Href {
+  return `/prepaid/${id}/edit` as Href;
+}
+
 export function projectHref(id: string): Href {
   return `/projects/${id}` as Href;
 }

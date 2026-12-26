@@ -10,6 +10,22 @@ Groups: `Breaking` (needs a `Migration` group in the same release), `Added`, `Ch
 
 ## [Unreleased]
 
+## [0.47.0] - 2026-12-26
+
+### Changed
+
+- Tips about features (prepaid packages, AI entry and the browser extension) are only emailed to people who turn on "Tips and tricks" in the notification settings. The setting had no effect before.
+- The emails that help new users get started, and the one about the first weeks, stop when the account is 45 days old.
+- Announcements from the admin panel only go to people who have agreed to receive them. That choice cannot be recorded yet, so for now nobody receives them.
+- Cloud: people get at most two emails before a trial ends, and one if they have already chosen a plan. The emails about the end of a trial and the confirmation of a cancellation only say what happens and when.
+
+### Fixed
+
+- Cloud: a trial that is shortened to end the same day still gets an email about it.
+- Cloud: the number of days in emails about the end of a trial matches the date. It could be one day too high.
+- The email about a new prepaid package bought through Alunta no longer depends on the setting for product news. People who unsubscribed from all emails still do not get it.
+- The confirmation of a cancellation no longer says that invoicing and prepaid packages are missing on Free.
+
 ## [0.46.1] - 2026-12-26
 
 ### Fixed

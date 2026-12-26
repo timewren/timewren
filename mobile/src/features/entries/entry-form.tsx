@@ -5,6 +5,7 @@ import * as React from 'react';
 import { Pressable, View } from 'react-native';
 import { twMerge } from 'tailwind-merge';
 import { Button, Input, Segmented, Switch, Text } from '~/components/ui';
+import { ActivityField } from '~/features/activity-types/activity-field';
 import { useCapabilities } from '~/features/capabilities/use-capabilities';
 import { OfflineReadNotice } from '~/features/offline/components/offline-read-notice';
 import { normalizeTaskList } from '~/features/tasks/normalize-task-list';
@@ -269,12 +270,68 @@ function PrepaidField({ state, onChange, editingPackageId }: Pick<EntryFormProps
   );
 }
 
-export function EntryForm(props: EntryFormProps & { editingPackageId?: string | null; inheritedTags?: InheritedTag[] }) {
-  const { state, onChange, error, submitLabel, submitting, onSubmit, footer, editingPackageId, inheritedTags } = props;
+type BillableFieldProps = Pick<EntryFormProps, 'onChange'> & { isNew: boolean; value: boolean | null };
+
+const BILLABLE_CHOICES = { standard: null, yes: true, no: false } as const;
+
+/**
+ * Ny post: standard/ja/nej som på web, så en ikke-fakturerbar aktivitet eller
+ * kunde ikke bliver fakturerbar af appens egen forvalg. En gemt post har en
+ * værdi og vises med en kontakt.
+ */
+function BillableField({ isNew, value, onChange }: BillableFieldProps) {
+  if (!isNew) {
+    return (
+      <View className="my-3 flex-row items-center justify-between">
+        <Text className="text-base text-foreground">{translate('entries.billable')}</Text>
+        <Switch
+          checked={value !== false}
+          onChange={isBillable => onChange({ isBillable })}
+          accessibilityLabel={translate('entries.billable')}
+          testID="field-billable"
+        />
+      </View>
+    );
+  }
+  const selected = value === null ? 'standard' : value ? 'yes' : 'no';
+  return (
+    <View className="my-3">
+      <Text className="mb-1 text-sm font-medium text-muted-foreground">{translate('entries.billable')}</Text>
+      <Segmented
+        options={[
+          { value: 'standard', label: translate('entries.billable_default') },
+          { value: 'yes', label: translate('entries.billable_yes') },
+          { value: 'no', label: translate('entries.billable_no') },
+        ]}
+        value={selected}
+        onChange={choice => onChange({ isBillable: BILLABLE_CHOICES[choice as keyof typeof BILLABLE_CHOICES] })}
+        testID="field-billable"
+      />
+    </View>
+  );
+}
+
+type EntryFormExtras = {
+  editingPackageId?: string | null;
+  inheritedTags?: InheritedTag[];
+  /** Postens nuværende aktivitet (redigér), også hvis den er arkiveret. */
+  currentActivity?: { id: string; name: string } | null;
+};
+
+export function EntryForm(props: EntryFormProps & EntryFormExtras) {
+  const { state, onChange, error, submitLabel, submitting, onSubmit, footer, editingPackageId, inheritedTags, currentActivity } = props;
   const descriptionError = error?.field === 'description' ? translate(error.key) : undefined;
+  const onActivity = React.useCallback((activityTypeId: string | null) => onChange({ activityTypeId }), [onChange]);
   return (
     <View className="pb-10">
       <ContextFields state={state} onChange={onChange} />
+      <ActivityField
+        projectId={state.projectId}
+        value={state.activityTypeId}
+        onChange={onActivity}
+        prefill={currentActivity === undefined}
+        current={currentActivity}
+      />
       <TimeFields state={state} onChange={onChange} error={error} />
       <Input
         label={translate('entries.form.description')}
@@ -295,15 +352,7 @@ export function EntryForm(props: EntryFormProps & { editingPackageId?: string | 
         maxLength={5000}
         testID="field-notes"
       />
-      <View className="my-3 flex-row items-center justify-between">
-        <Text className="text-base text-foreground">{translate('entries.billable')}</Text>
-        <Switch
-          checked={state.isBillable}
-          onChange={isBillable => onChange({ isBillable })}
-          accessibilityLabel={translate('entries.billable')}
-          testID="field-billable"
-        />
-      </View>
+      <BillableField isNew={currentActivity === undefined} value={state.isBillable} onChange={onChange} />
       <PrepaidField state={state} onChange={onChange} editingPackageId={editingPackageId} />
       <TagChips
         selected={state.tagIds}

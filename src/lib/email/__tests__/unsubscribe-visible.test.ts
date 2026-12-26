@@ -59,7 +59,7 @@ const params = {
   daysInactive: 14,
   daysSinceLastEntry: 14,
   lastEntryDate: "2026-12-01",
-  daysLeft: 3,
+  endsAt: new Date("2027-01-13T12:00:00Z"),
   trialDaysLeft: 3,
   amount: "1000",
   unbilledHours: 5,

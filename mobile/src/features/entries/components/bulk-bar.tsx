@@ -12,6 +12,8 @@ type BulkBarProps = {
   onMarkBilled: () => void;
   onDelete: () => void;
   onCancel: () => void;
+  /** Ekstra handling over knapperne (fx "Flyt til projekt"). */
+  extra?: React.ReactNode;
 };
 
 /**
@@ -24,7 +26,7 @@ type BulkBarProps = {
  * Uden valgte poster er knapperne deaktiverede frem for skjulte, så
  * placeringen ikke hopper, mens brugeren markerer.
  */
-export function BulkBar({ count, billedState, busy, onMarkBilled, onDelete, onCancel }: BulkBarProps) {
+export function BulkBar({ count, billedState, busy, onMarkBilled, onDelete, onCancel, extra }: BulkBarProps) {
   const has = count > 0;
   return (
     <View className="absolute inset-x-0 bottom-0 gap-2 border-t border-border bg-card px-4 pt-2 pb-6">
@@ -34,6 +36,7 @@ export function BulkBar({ count, billedState, busy, onMarkBilled, onDelete, onCa
         </Text>
         <Button variant="ghost" onPress={onCancel} testID="bulk-cancel" label={translate('entries.actions.cancel')} />
       </View>
+      {extra}
       <View className="flex-row gap-2">
         <Button
           className="flex-1"

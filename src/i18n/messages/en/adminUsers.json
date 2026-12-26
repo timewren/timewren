@@ -405,7 +405,9 @@
     "confirmSend": "Confirm send to {count}",
     "send": "{count, plural, one {Send to # user} other {Send to # users}}",
     "result": "{sent} emails sent, {failed} failed out of {total} in total",
-    "skipped": "{count, plural, one {# user was skipped because they unsubscribed} other {# users were skipped because they unsubscribed}}"
+    "skipped": "{count, plural, one {# user was skipped because they have not agreed to receive news} other {# users were skipped because they have not agreed to receive news}}",
+    "noConsent": "Nothing was sent. None of the selected users have agreed to receive news and announcements.",
+    "consentRequired": "Announcements only go to users who have agreed to receive them. That choice cannot be recorded yet, so nobody can receive them."
   },
   "bulkRole": {
     "title": "Change role",

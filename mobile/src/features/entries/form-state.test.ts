@@ -1,5 +1,5 @@
 import type { EntryFormState } from './form-state';
-import { buildPayload, effectiveHours, manualTagIds, normalizeClock, sameTags, toggleTag, toUpdateData } from './form-state';
+import { buildPayload, effectiveHours, initialFormState, manualTagIds, normalizeClock, sameTags, toggleTag, toUpdateData } from './form-state';
 
 const base: EntryFormState = {
   clientId: 'c1',
@@ -15,6 +15,7 @@ const base: EntryFormState = {
   isBillable: true,
   prepaidPackageId: null,
   tagIds: [],
+  activityTypeId: null,
 };
 
 const noRange = { startTime: null, endTime: null };
@@ -162,5 +163,24 @@ describe('tags på registreringsformen', () => {
     if (!r.ok)
       throw new Error('forventede ok');
     expect(JSON.stringify(r.payload)).not.toContain('t1');
+  });
+});
+
+describe('fakturerbar (web: udeladt = serverens standard)', () => {
+  const filled = { ...initialFormState('2026-09-05'), description: 'Møde', hoursText: '1' };
+  const payloadOf = (isBillable?: boolean) => {
+    const r = buildPayload(isBillable === undefined ? filled : { ...filled, isBillable }, { klippekort: false });
+    if (!r.ok)
+      throw new Error(r.error);
+    return r.payload;
+  };
+
+  it('sender intet, når brugeren ikke har valgt', () => {
+    expect(payloadOf().isBillable).toBeUndefined();
+  });
+
+  it('sender brugerens eget valg begge veje', () => {
+    expect(payloadOf(true).isBillable).toBe(true);
+    expect(payloadOf(false).isBillable).toBe(false);
   });
 });

@@ -1,5 +1,6 @@
 import type { EntryFormState } from './form-state';
 import * as React from 'react';
+import { runOrQueue } from '~/features/offline/run-or-queue';
 import { showMessage } from '~/lib/notify';
 import { act, cleanup, render } from '~/lib/test-utils';
 import { initialFormState } from './form-state';
@@ -25,6 +26,11 @@ jest.mock('~/lib/api', () => ({ trpc: { time: { create: { useMutation: () => ({ 
 const mockHold = jest.fn();
 jest.mock('~/features/auth/use-lost-session', () => ({ useHoldLostSession: () => mockHold() }));
 
+const mockPicker: { current: unknown } = { current: undefined };
+jest.mock('~/features/activity-types/use-activity-picker', () => ({ useActivityPicker: () => ({ picker: mockPicker.current, hasTypes: false }) }));
+const mockSaveLastUsed = jest.fn();
+jest.mock('~/features/activity-types/last-used', () => ({ saveLastUsedActivity: (...args: unknown[]) => mockSaveLastUsed(...args) }));
+
 jest.mock('expo-router', () => ({
   useLocalSearchParams: () => mockParams.current,
   useRouter: () => ({ back: jest.fn(), push: jest.fn() }),
@@ -40,10 +46,21 @@ it('forudfylder opgaven, når formularen åbnes fra en opgave', () => {
   expect(mockHold).toHaveBeenCalled();
 });
 
-it('viser et taleksempel i beskeden om et ugyldigt timetal, ikke den rå pladsholder', () => {
+it('viser et taleksempel i beskeden om et ugyldigt timetal, ikke den rå pladsholder', async () => {
   render(<NewEntryScreen initialState={{ ...initialFormState(), description: 'Møde', hoursText: '1,2,3' }} />);
-  act(() => mockSubmit.current());
+  await act(async () => mockSubmit.current());
   const { message } = jest.mocked(showMessage).mock.calls[0][0];
   expect(message).toMatch(/1[.,]5/);
   expect(message).not.toContain('{{');
+});
+
+it.each([
+  ['ikke kunne hentes', undefined, 0],
+  ['er hentet', { types: [], allowedByProject: {} }, 1],
+])('husker kun valget, når aktivitetstyperne %s', async (_, picker, saves) => {
+  mockPicker.current = picker;
+  jest.mocked(runOrQueue).mockResolvedValue({ kind: 'queued' } as never);
+  render(<NewEntryScreen initialState={{ ...initialFormState(), projectId: 'p1', description: 'Møde', hoursText: '1' }} />);
+  await act(async () => mockSubmit.current());
+  expect(mockSaveLastUsed).toHaveBeenCalledTimes(saves as number);
 });

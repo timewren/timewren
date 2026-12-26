@@ -83,6 +83,7 @@ function EditForm({ entry }: { entry: TimeEntryDetail }) {
       onSubmit={submit}
       editingPackageId={entry.prepaidPackageId}
       inheritedTags={entry.tags.filter(t => t.inherited).map(t => ({ id: t.id, name: t.name, color: t.color }))}
+      currentActivity={entry.activityType ? { id: entry.activityType.id, name: entry.activityType.name } : null}
       footer={footer}
     />
   );

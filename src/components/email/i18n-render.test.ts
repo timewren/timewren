@@ -86,6 +86,7 @@ const templates: Record<
     createElement(TrialEndingEmail, {
       userName: "Test",
       daysRemaining: 1,
+      endDate: "13 January 2027",
       upgradeUrl: "https://example.com/upgrade",
       locale,
     }),
@@ -104,14 +105,14 @@ const templates: Record<
       userName: "Test",
       daysRemaining: 3,
       upgradeUrl: "https://example.com/subscription",
-      charge: { amount: "€13.75", date: "13 January 2027" },
+      endDate: "13 January 2027",
+      charge: { amount: "€13.75" },
       locale,
     }),
   CancellationConfirmedEmail: (locale) =>
     createElement(CancellationConfirmedEmail, {
       userName: "Test",
       endDate: "1. december 2026",
-      reactivateUrl: "https://example.com/reactivate",
       locale,
     }),
   PauseRequestedEmail: (locale) =>
@@ -332,6 +333,7 @@ const templates: Record<
     createElement(DripUpgradeReminderEmail, {
       userName: "Test",
       daysLeft: 3,
+      endDate: "13 January 2027",
       locale,
     }),
   DripWinBack30Email: (locale) =>

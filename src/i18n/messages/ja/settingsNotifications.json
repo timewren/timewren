@@ -133,7 +133,7 @@
   "failChannelPrefs": "チャンネル設定を更新できませんでした",
   "pageDescription": "{brand}からの通知の方法とタイミングを管理します",
   "onboardingDesc": "{brand}を始めるためのMadsからのヒントとヘルプ",
-  "tipsDesc": "{brand}をもっと活用するための便利なヒント",
+  "tipsDesc": "前払いパッケージやAI入力などの機能に関するヒント。オンボーディングメールもオンにする必要があります",
   "remindersAlerts": "リマインダーとアラート",
   "pushEnableText": "プッシュ通知を有効にすると、{brand}を開いていないときでも、ブラウザで直接リマインダーを受け取れます。",
   "idleAskAfter": "確認のタイミング: {minutes}分間操作がない場合に確認します",

@@ -70,8 +70,6 @@
     "kicker": "Deneme",
     "heading": "Deneme süren yakında bitiyor",
     "footerNote": "Deneme süren bitmek üzere olduğu için bu e-postayı alıyorsun.",
-    "expires": "Deneme süren **{when}** bitiyor.",
-    "button": "Plan seç",
     "subject": "Deneme sürenin bitişi: {when}",
     "endsOn": "Deneme süreniz **{date}** tarihinde sona eriyor.",
     "charge": "O gün kayıtlı kartınızdan **{amount}** tahsil edeceğiz ve aboneliğiniz kesintisiz devam edecek.",
@@ -85,10 +83,7 @@
     "footerNote": "Bu, iptalinin otomatik onayıdır.",
     "body": "{brand} aboneliğin iptal edildi. **{date}** tarihine kadar tüm özelliklere erişimin var.",
     "calloutTitle": "Şimdi ne olacak?",
-    "calloutBody": "{date} tarihinden sonra hesap Free planında devam eder; bu planda faturalama ve ön ödemeli paketler yoktur. Verilerin güvende kalır ve aboneliği istediğin zaman yeniden etkinleştirebilirsin.",
-    "changedMind": "Fikrini mi değiştirdin? Aboneliği tek tıkla yeniden etkinleştirebilirsin.",
-    "button": "Aboneliği yeniden etkinleştir",
-    "feedback": "{brand} daha iyi yapabileceği bir şey varsa [mail]{email}[/mail] adresine yazabilirsin.",
+    "calloutBody": "{date} tarihinden sonra hesap Free planında devam eder; bu planda {clients} aktif müşteri ve {seats} kullanıcı için yer vardır. Verilerin saklanır ve onları yine dışa aktarabilirsin.",
     "subject": "TimeTrack aboneliğin iptal edildi"
   },
   "prepaid": {

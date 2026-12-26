@@ -70,8 +70,6 @@
     "kicker": "Okres próbny",
     "heading": "Twój okres próbny wkrótce wygaśnie",
     "footerNote": "Otrzymujesz tę wiadomość, ponieważ Twój okres próbny wkrótce się kończy.",
-    "expires": "Twój okres próbny wygasa **{when}**.",
-    "button": "Wybierz plan",
     "subject": "Twój okres próbny wygasa {when}",
     "endsOn": "Twój okres próbny kończy się **{date}**.",
     "charge": "Tego dnia obciążymy zarejestrowaną kartę kwotą **{amount}**, a subskrypcja będzie trwać bez przerwy.",
@@ -85,10 +83,7 @@
     "footerNote": "To automatyczne potwierdzenie anulowania.",
     "body": "Twoja subskrypcja {brand} została anulowana. Masz dostęp do wszystkich funkcji do **{date}**.",
     "calloutTitle": "Co dalej?",
-    "calloutBody": "Po {date} konto przejdzie na plan Free, który nie obejmuje fakturowania ani pakietów godzin. Twoje dane są bezpieczne, a subskrypcję możesz reaktywować w dowolnym momencie.",
-    "changedMind": "Zmieniasz zdanie? Subskrypcję możesz reaktywować jednym kliknięciem.",
-    "button": "Reaktywuj subskrypcję",
-    "feedback": "Jeśli {brand} mógłby coś zrobić lepiej, napisz na [mail]{email}[/mail].",
+    "calloutBody": "Po {date} konto przejdzie na plan Free. Limit aktywnych klientów: {clients}, limit użytkowników: {seats}. Twoje dane zostaną zachowane i nadal możesz je wyeksportować.",
     "subject": "Twoja subskrypcja TimeTrack została anulowana"
   },
   "prepaid": {

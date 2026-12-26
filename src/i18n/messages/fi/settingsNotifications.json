@@ -133,7 +133,7 @@
   "failChannelPrefs": "Kanava-asetuksia ei voitu päivittää",
   "pageDescription": "Hallitse, miten ja milloin vastaanotat ilmoituksia palvelusta {brand}",
   "onboardingDesc": "Madsin vinkkejä ja apua {brand}in käyttöönottoon",
-  "tipsDesc": "Hyödyllisiä vinkkejä, joilla saat {brand}ista enemmän irti",
+  "tipsDesc": "Vinkkejä ominaisuuksista, kuten tuntipaketeista ja tekoälykirjauksesta. Myös käyttöönottoviestien on oltava päällä",
   "remindersAlerts": "Muistutukset ja hälytykset",
   "pushEnableText": "Ota push-ilmoitukset käyttöön, niin saat muistutukset suoraan selaimeesi, vaikka {brand} ei ole auki.",
   "idleAskAfter": "Kysy: {minutes} minuutin epäaktiivisuuden jälkeen",

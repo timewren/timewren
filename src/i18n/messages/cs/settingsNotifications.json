@@ -133,7 +133,7 @@
   "failChannelPrefs": "Nastavení kanálů se nepodařilo aktualizovat",
   "pageDescription": "Spravuj, jak a kdy dostáváš oznámení z {brand}",
   "onboardingDesc": "Tipy a pomoc od Madse, jak začít s {brand}",
-  "tipsDesc": "Užitečné tipy, jak z {brand} vytěžit víc",
+  "tipsDesc": "Tipy k funkcím, jako jsou balíčky hodin a zápis pomocí AI. Musí být zapnuté i onboardingové e-maily",
   "remindersAlerts": "Připomenutí a upozornění",
   "pushEnableText": "Zapni push oznámení a dostávej připomenutí přímo v prohlížeči, i když {brand} není otevřený.",
   "idleAskAfter": "Zeptat se po: {minutes} min nečinnosti",

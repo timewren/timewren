@@ -6,6 +6,8 @@ import { startFavorite, toFavorites } from './template-logic';
 
 type FavoriteTemplates = {
   favorites: Favorite[];
+  /** Listen er hentet; en tom liste før det siger intet om, hvad der er favorit. */
+  isLoaded: boolean;
   /**
    * Ét tryk: start favoritten med skærmens egen `start`, så den interne
    * `isBusy` tæller med og knappen låses som ved et almindeligt tryk på Start.
@@ -33,5 +35,5 @@ export function useFavoriteTemplates(): FavoriteTemplates {
     invalidate: () => utils.timerTemplates.invalidate(),
   }), [recordUsage, utils]);
 
-  return { favorites, start };
+  return { favorites, isLoaded: query.data !== undefined, start };
 }

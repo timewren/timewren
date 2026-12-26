@@ -70,8 +70,6 @@
     "kicker": "Período de teste",
     "heading": "Seu período de teste termina em breve",
     "footerNote": "Você está recebendo este e-mail porque seu período de teste está prestes a terminar.",
-    "expires": "Seu período de teste termina **{when}**.",
-    "button": "Escolher um plano",
     "subject": "Seu período de teste termina {when}",
     "endsOn": "Seu período de teste termina em **{date}**.",
     "charge": "Nesse dia vamos cobrar **{amount}** no cartão que você cadastrou, e sua assinatura continua sem interrupção.",
@@ -85,10 +83,7 @@
     "footerNote": "Esta é uma confirmação automática do seu cancelamento.",
     "body": "Sua assinatura de {brand} foi cancelada. Você tem acesso a todos os recursos até **{date}**.",
     "calloutTitle": "O que acontece agora?",
-    "calloutBody": "Depois de {date}, a conta continua no plano Free, que não inclui faturamento nem pacotes de horas. Seus dados continuam seguros e você pode reativar a assinatura quando quiser.",
-    "changedMind": "Mudou de ideia? Você pode reativar a assinatura com um clique.",
-    "button": "Reativar assinatura",
-    "feedback": "Se há algo que {brand} poderia ter feito melhor, você pode escrever para [mail]{email}[/mail].",
+    "calloutBody": "Depois de {date}, a conta continua no plano Free, com espaço para {clients} clientes ativos e {seats} usuários. Seus dados são mantidos e você ainda pode exportá-los.",
     "subject": "Sua assinatura de TimeTrack foi cancelada"
   },
   "prepaid": {

@@ -48,6 +48,8 @@ export type CapabilityHelpers = {
   orgId: string | null;
   hasOrg: boolean;
   isEnabled: (key: ModuleKey) => boolean;
+  /** Modulrettighed; serveren håndhæver, appen skjuler kun handlingen. */
+  canWrite: (key: ModuleKey) => boolean;
   /** owner/admin */
   isAdmin: boolean;
   /** owner/admin/manager — kan godkende og se team */
@@ -80,6 +82,8 @@ export function deriveCapabilities(data: Capabilities | undefined): Omit<Capabil
     orgId: data?.org?.id ?? null,
     hasOrg,
     isEnabled,
+    // En ældre server sender ingen rettigheder; så vises handlingen som før.
+    canWrite: key => ((data as { permissions?: Record<string, string> } | undefined)?.permissions?.[key] ?? 'write') === 'write',
     isAdmin: ADMIN_ROLES.has(role),
     isManager: MANAGER_ROLES.has(role),
     isHr: role === 'hr',

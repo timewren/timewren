@@ -3,8 +3,10 @@ import type { StartOptions } from './use-timer-commands';
 import { renderHook } from '@testing-library/react-native';
 import { isOffline } from '~/features/offline/enqueue';
 import { offlineQueue } from '~/features/offline/queue-store';
+import { ENTRY_DERIVED_ROUTERS } from '~/lib/api/invalidate-entries';
 import { announce, showMessage } from '~/lib/notify';
 import { askAboutPause } from './paused-start';
+import { stopTimerNow } from './stop-timer';
 import { getPendingStop, recoverPendingStop } from './timer-recovery';
 import { discardPausedTime, savePausedTime, startTimerOnServer } from './timer-service';
 import { getTimerState, timerActions } from './timer-store';
@@ -29,6 +31,7 @@ jest.mock('./timer-service', () => ({
   startTimerOnServer: jest.fn(),
   updateTimerOnServer: jest.fn(),
 }));
+jest.mock('./stop-timer', () => ({ stopTimerNow: jest.fn(async () => true), autoPrepaidAllowed: jest.fn(() => true), showSaved: jest.fn() }));
 jest.mock('./timer-recovery', () => ({
   getPendingStop: jest.fn(() => null),
   recoverPendingStop: jest.fn(async () => ({ kind: 'none' as const })),
@@ -57,7 +60,7 @@ function commands() {
   const deps = {
     reconcile: jest.fn(async () => {}),
     setBusy: jest.fn(),
-    utils: { time: { invalidate: jest.fn() }, prepaid: { invalidate: jest.fn() }, timerSync: { invalidate: jest.fn() } },
+    utils: { time: { invalidate: jest.fn() }, prepaid: { invalidate: jest.fn() }, timerSync: { invalidate: jest.fn() }, dashboard: { invalidate: jest.fn() }, coverage: { invalidate: jest.fn() } },
   } as unknown as Parameters<typeof useTimerCommands>[0];
   return renderHook(() => useTimerCommands(deps));
 }
@@ -310,6 +313,27 @@ describe('start uden net lægges i offline-køen', () => {
     const { result } = commands();
     await expect(result.current.start(selection)).resolves.toBe(false);
     expect(offlineQueue().items).toEqual([]);
+  });
+});
+
+/**
+ * Stop i appen giver sin egen invalidering til `stopTimerNow`. Den skal ramme
+ * samme rutere som notifikationens stop, ellers bliver Overbliks dækningsgrad
+ * og dashboard stående med tal fra før timeren blev stoppet.
+ */
+describe('stop genindlæser alt, der bygger på tidsposter', () => {
+  it('invaliderer hver rute i ENTRY_DERIVED_ROUTERS', async () => {
+    const utils = Object.fromEntries(
+      ENTRY_DERIVED_ROUTERS.map(router => [router, { invalidate: jest.fn() }]),
+    ) as Record<string, { invalidate: jest.Mock }>;
+    const deps = { reconcile: jest.fn(async () => {}), setBusy: jest.fn(), utils } as unknown as Parameters<typeof useTimerCommands>[0];
+    const { result } = renderHook(() => useTimerCommands(deps));
+    await result.current.stop();
+    const { invalidate } = (stopTimerNow as jest.Mock).mock.calls[0][0] as { invalidate: () => void };
+    invalidate();
+    expect(ENTRY_DERIVED_ROUTERS).toContain('coverage');
+    for (const router of ENTRY_DERIVED_ROUTERS)
+      expect(utils[router]!.invalidate).toHaveBeenCalledTimes(1);
   });
 });
 

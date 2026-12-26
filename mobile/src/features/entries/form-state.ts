@@ -20,7 +20,8 @@ export type EntryFormState = {
   endText: string;
   description: string;
   notes: string;
-  isBillable: boolean;
+  /** null = ikke valgt: feltet udelades, og serverens standard gælder (kunde, aktivitet). Kun nye poster. */
+  isBillable: boolean | null;
   prepaidPackageId: string | null;
   /**
    * Manuelt valgte tags. Nedarvede (fra kunde/projekt) er **ikke** her: dem
@@ -28,6 +29,8 @@ export type EntryFormState = {
    * ikke kan fjerne dem her — de vises som låste chips i stedet.
    */
   tagIds: string[];
+  /** Valgfri aktivitetstype (web #1418); null = ingen. */
+  activityTypeId: string | null;
 };
 
 export type FormErrorKey
@@ -95,7 +98,7 @@ export function buildPayload(state: EntryFormState, opts: { klippekort: boolean 
     description: description.slice(0, 500),
     hours,
     date: state.date,
-    isBillable: state.isBillable,
+    isBillable: state.isBillable ?? undefined,
     projectId: state.projectId ?? undefined,
     // Som web: kunden sidder på projektet når et projekt er valgt
     clientId: state.projectId ? undefined : (state.clientId ?? undefined),
@@ -104,6 +107,7 @@ export function buildPayload(state: EntryFormState, opts: { klippekort: boolean 
     startTime: range?.startTime,
     endTime: range?.endTime,
     prepaidPackageId: opts.klippekort && state.prepaidPackageId ? state.prepaidPackageId : undefined,
+    activityTypeId: state.activityTypeId ?? undefined,
   };
   return { ok: true, payload };
 }
@@ -121,6 +125,8 @@ export function toUpdateData(payload: CreatePayload, state: EntryFormState, opts
     notes: payload.notes ?? '',
     ...(rangeRemoved && { startTime: null, endTime: null }),
     prepaidPackageId: opts.klippekort ? (state.prepaidPackageId ?? null) : undefined,
+    // null fjerner aktiviteten; et uændret id godtager serveren altid.
+    activityTypeId: state.activityTypeId,
   };
 }
 
@@ -137,9 +143,10 @@ export function initialFormState(date?: string): EntryFormState {
     endText: '',
     description: '',
     notes: '',
-    isBillable: true,
+    isBillable: null,
     prepaidPackageId: null,
     tagIds: [],
+    activityTypeId: null,
   };
 }
 
@@ -175,5 +182,6 @@ export function formStateFromEntry(entry: TimeEntryDetail): EntryFormState {
     isBillable: entry.isBillable !== false,
     prepaidPackageId: entry.prepaidPackageId ?? null,
     tagIds: manualTagIds(entry),
+    activityTypeId: entry.activityTypeId ?? null,
   };
 }

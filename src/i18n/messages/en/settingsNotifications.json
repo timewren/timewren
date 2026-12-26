@@ -135,7 +135,7 @@
   "failChannelPrefs": "Could not update the channel preferences",
   "pageDescription": "Manage how and when you receive notifications from {brand}",
   "onboardingDesc": "Tips and help from Mads to get started with {brand}",
-  "tipsDesc": "Useful tips to get more out of {brand}",
+  "tipsDesc": "Tips about features such as prepaid packages and AI entry. Requires the onboarding emails to be on as well",
   "remindersAlerts": "Reminders & alerts",
   "pushEnableText": "Enable push notifications to receive reminders directly in your browser, even when {brand} is not open.",
   "idleAskAfter": "Ask after: {minutes} minutes of inactivity",

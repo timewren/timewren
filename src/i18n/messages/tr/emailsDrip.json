@@ -95,10 +95,7 @@
     "whenDays": "{days, plural, one {# gün içinde} other {# gün içinde}}",
     "preview": "Deneme süren {when} sona eriyor",
     "subject": "Deneme süren dolmak üzere",
-    "body": "TimeTrack deneme süren {when} sona eriyor. Bir abonelik seçmezsen hesabın Free planında devam eder ve oluşturduğun her şey saklanmaya devam eder.",
-    "free": "Free planında {clients} aktif müşteri ve {seats} kullanıcı için yer var.",
-    "button": "Abonelikleri gör",
-    "questions": "Planlar veya fiyatlar hakkında sorun varsa bu e-postayı yanıtla. Yardımcı olmaktan memnuniyet duyarım."
+    "body": "TimeTrack deneme süren {date} tarihinde sona eriyor. Bir plan seçtin ve ödemesi deneme süresi bitince başlar."
   },
   "needHelp": {
     "preview": "Yardıma ihtiyacın var mı, {name}?",

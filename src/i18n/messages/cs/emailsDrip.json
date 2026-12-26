@@ -95,10 +95,7 @@
     "whenDays": "za {days, plural, one {# den} few {# dny} many {# dne} other {# dní}}",
     "preview": "Tvoje zkušební doba končí {when}",
     "subject": "Tvoje zkušební doba brzy skončí",
-    "body": "Tvoje zkušební doba TimeTrack končí {when}. Pokud si nevybereš předplatné, účet bude pokračovat na tarifu Free a vše, co jsi vytvořil, zůstane uloženo.",
-    "free": "Tarif Free má místo pro {clients} aktivních klientů a {seats} uživatelů.",
-    "button": "Zobrazit předplatné",
-    "questions": "Pokud máš dotazy k tarifům nebo cenám, odpověz na tento e-mail. Rád pomohu."
+    "body": "Tvoje zkušební doba TimeTrack končí {date}. Máš vybraný tarif a platba za něj začne, až zkušební doba skončí."
   },
   "needHelp": {
     "preview": "Potřebuješ pomoct, {name}?",

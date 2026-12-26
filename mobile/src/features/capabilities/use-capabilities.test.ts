@@ -54,3 +54,13 @@ describe('isDefaultOrgName', () => {
     expect(isDefaultOrgName('')).toBe(false);
   });
 });
+
+describe('canWrite', () => {
+  it('følger serverens modulrettigheder og antager skriveadgang, når de mangler', () => {
+    const base = { tier: 'team', role: 'member', org: { id: 'o1', name: 'X', slug: 'x' }, modules: {} };
+    expect(deriveCapabilities({ ...base, permissions: { klippekort: 'read' } } as never).canWrite('klippekort')).toBe(false);
+    expect(deriveCapabilities({ ...base, permissions: { klippekort: 'write' } } as never).canWrite('klippekort')).toBe(true);
+    expect(deriveCapabilities(base as never).canWrite('klippekort')).toBe(true);
+    expect(deriveCapabilities(undefined).canWrite('klippekort')).toBe(true);
+  });
+});

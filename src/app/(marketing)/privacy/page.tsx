@@ -23,7 +23,7 @@ export default function PrivacyPage() {
 
       <MarketingHero
         title="Privatlivspolitik"
-        subtitle="Sidst opdateret: 22. december 2026"
+        subtitle="Sidst opdateret: 26. december 2026"
       />
 
       {/* Content Section */}
@@ -96,7 +96,9 @@ export default function PrivacyPage() {
               Sende dig transaktionelle emails (bekræftelser, fakturaer,
               password reset)
             </li>
-            <li>Sende dig opdateringer om produktnyheder (kan fravælges)</li>
+            <li>
+              Sende dig opdateringer om produktnyheder (kun hvis du har sagt ja)
+            </li>
             <li>Besvare dine support-henvendelser</li>
             <li>
               Levere AI-funktioner som opgaveforslag, tidsestimering og

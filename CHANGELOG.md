@@ -10,6 +10,8 @@ Groups: `Breaking` (needs a `Migration` group in the same release), `Added`, `Ch
 
 ## [Unreleased]
 
+## [0.47.3] - 2026-12-27
+
 ### Added
 
 - Cloud: extra seats that are paid for longer than the plan can be used on Free until their own end date. The plan's other features are not included. Only seats that are paid for count, not seats added during the period and not paid yet. The cancellation dialog only promises this when it is certain, the subscription page explains when only some of the seats are paid for, and the cancellation emails and the locked page show the number of seats.

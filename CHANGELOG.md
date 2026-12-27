@@ -15,6 +15,11 @@ Groups: `Breaking` (needs a `Migration` group in the same release), `Added`, `Ch
 - Cloud: the emails before a first payment, which are off by default, say so when the amount has changed since an earlier one in the same trial. If the price changes after an email two days before the payment, the one the day before is also sent.
 - Cloud: when those emails are on, a customer whose subscription Alunta reports as cancelled gets no email about an upcoming payment.
 
+### Fixed
+
+- The Clockify import guide says that exporting a report as CSV needs a paid Clockify plan. Since April 2026 the free plan only exports reports as PDF.
+- Website: the Clockify comparison, the guide to moving from Clockify and the article on choosing a time tracker describe Clockify's current free plan.
+
 ## [0.47.3] - 2026-12-27
 
 ### Added

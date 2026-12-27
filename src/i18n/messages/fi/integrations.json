@@ -87,7 +87,7 @@
     "instructionsTitle": "Näin viet tiedot Clockifystä:",
     "step1": "Kirjaudu sisään Clockifyyn",
     "step2": "Siirry kohtaan \"Reports\" → \"Detailed Report\"",
-    "step4": "Napsauta \"Export\" → \"CSV\"",
+    "step4": "Napsauta \"Export\" → \"CSV\". Tähän tarvitaan maksullinen Clockify-paketti. Ilmaisessa paketissa raportit voi viedä vain PDF-muodossa, eikä PDF-tiedostoa voi tuoda tänne.",
     "fileLabel": "Clockifyn CSV-tiedosto",
     "step3": "Valitse haluamasi jakso",
     "step5": "Lataa tiedosto alla"

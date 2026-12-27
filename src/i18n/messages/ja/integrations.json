@@ -87,7 +87,7 @@
     "instructionsTitle": "Clockifyからのエクスポート方法:",
     "step1": "Clockifyにログインします",
     "step2": "「Reports」→「Detailed Report」に移動します",
-    "step4": "「Export」→「CSV」をクリックします",
+    "step4": "「Export」→「CSV」をクリックします。これにはClockifyの有料プランが必要です。無料プランでは、レポートはPDFでのみエクスポートできます。PDFはここではインポートできません。",
     "fileLabel": "Clockify CSVファイル",
     "step3": "希望の期間を選択します",
     "step5": "下にファイルをアップロードします"

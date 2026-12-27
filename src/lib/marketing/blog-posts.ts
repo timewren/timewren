@@ -79,6 +79,7 @@ export const BLOG_POSTS: BlogPost[] = [
     excerpt:
       "Sammenligning af Harvest, Toggl, Clockify og TimeTrack, plus en tjekliste til at vælge det rigtige værktøj.",
     date: "2026-04-18",
+    updated: "2026-12-27",
     readTime: "7 min",
     category: "Sammenligning",
   },

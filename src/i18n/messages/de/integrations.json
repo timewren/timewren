@@ -87,7 +87,7 @@
     "instructionsTitle": "So exportierst du aus Clockify:",
     "step1": "Melde dich bei Clockify an",
     "step2": "Gehe zu „Reports“ → „Detailed Report“",
-    "step4": "Klicke auf „Export“ → „CSV“",
+    "step4": "Klicke auf „Export“ → „CSV“. Dafür brauchst du einen kostenpflichtigen Clockify-Tarif. Der kostenlose Tarif exportiert Berichte nur als PDF, und PDF lässt sich hier nicht importieren.",
     "fileLabel": "Clockify-CSV-Datei",
     "step3": "Wähle den gewünschten Zeitraum",
     "step5": "Lade die Datei unten hoch"

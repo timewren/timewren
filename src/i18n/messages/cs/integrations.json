@@ -87,7 +87,7 @@
     "instructionsTitle": "Jak exportovat z Clockify:",
     "step1": "Přihlaš se do Clockify",
     "step2": "Přejdi do „Reports“ → „Detailed Report“",
-    "step4": "Klikni na „Export“ → „CSV“",
+    "step4": "Klikni na „Export“ → „CSV“. Vyžaduje placený plán Clockify. V bezplatném plánu lze reporty exportovat jen jako PDF, které tu nelze importovat.",
     "fileLabel": "Soubor CSV z Clockify",
     "step3": "Vyber požadované období",
     "step5": "Nahraj soubor níže"

@@ -89,7 +89,7 @@
     "instructionsTitle": "Sådan eksporterer du fra Clockify:",
     "step1": "Log ind på Clockify",
     "step2": "Gå til \"Reports\" → \"Detailed Report\"",
-    "step4": "Klik \"Export\" → \"CSV\"",
+    "step4": "Klik \"Export\" → \"CSV\". Det kræver en betalt plan hos Clockify. På gratisplanen kan rapporter kun hentes som PDF, og PDF kan ikke importeres her.",
     "fileLabel": "Clockify CSV fil",
     "step3": "Vælg den ønskede periode",
     "step5": "Upload filen herunder"

@@ -37,7 +37,7 @@ export default function VaelgTidsregistreringPage() {
       url: "https://timetrack.dk",
     },
     datePublished: "2026-04-18",
-    dateModified: "2026-04-18",
+    dateModified: "2026-12-27",
     mainEntityOfPage: {
       "@type": "WebPage",
       "@id": new URL("/blog/vaelg-tidsregistrering", getMarketingUrl()).href,
@@ -67,6 +67,7 @@ export default function VaelgTidsregistreringPage() {
           <div className="mt-4 flex items-center gap-4 text-sm text-slate-500">
             <span>Af Mads Holst Jensen</span>
             <span>18. april 2026</span>
+            <span>Opdateret 27. december 2026</span>
             <span>8 min l&aelig;setid</span>
           </div>
         </header>
@@ -170,11 +171,12 @@ export default function VaelgTidsregistreringPage() {
 
           <h3 className="text-xl font-semibold text-slate-900">Clockify</h3>
           <p>
-            Clockifys store fordel er den generøse gratis plan. Du kan
-            registrere ubegr&aelig;nset tid uden at betale. Men
-            gr&aelig;nsefladen er rodet, dansk er ikke underst&oslash;ttet, og
-            du skal bruge andre v&aelig;rkt&oslash;jer til fakturering og
-            klippekort. Rapporter er grundl&aelig;ggende p&aring; gratisplanen.
+            Clockify har en gratis plan til op til fem brugere med
+            ubegr&aelig;nset tid. Siden april 2026 kr&aelig;ver timepriser og
+            eksport til CSV og Excel en betalt plan, og gratisplanens rapporter
+            d&aelig;kker h&oslash;jst en m&aring;ned. Gr&aelig;nsefladen er
+            rodet, dansk er ikke underst&oslash;ttet, og du skal bruge andre
+            v&aelig;rkt&oslash;jer til klippekort.
           </p>
 
           <h3 className="text-xl font-semibold text-slate-900">TimeTrack</h3>

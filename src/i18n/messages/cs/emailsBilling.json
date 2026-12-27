@@ -91,6 +91,7 @@
     "noVat": "{amount} (DPH se neúčtuje)",
     "monthly": "Každý měsíc",
     "yearly": "Každý rok",
+    "changed": "Částka se od zprávy ze dne {date} změnila. Byla {amount}.",
     "later": "Částka platí pro první platbu. Další se mohou lišit, pokud skončí sleva nebo změníte tarif či počet uživatelů.",
     "cancel": "Pokud nechcete pokračovat, můžete předplatné zrušit v části Nastavení, Předplatné. Uděláte-li to nejpozději **{trialEnd}**, platba se nestrhne.",
     "plans": {

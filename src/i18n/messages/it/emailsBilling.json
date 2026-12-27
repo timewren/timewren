@@ -91,6 +91,7 @@
     "noVat": "{amount} (nessuna IVA)",
     "monthly": "Ogni mese",
     "yearly": "Ogni anno",
+    "changed": "L'importo è cambiato rispetto al messaggio del {date}. Era di {amount}.",
     "later": "L'importo riguarda il primo pagamento. I successivi possono variare se termina uno sconto o se cambi piano o numero di utenti.",
     "cancel": "Se non vuoi continuare, puoi disdire in Impostazioni, Abbonamento. Se lo fai entro il **{trialEnd}**, il pagamento non verrà addebitato.",
     "plans": {

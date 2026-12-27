@@ -196,14 +196,24 @@ alt som før, og Alunta bliver ikke spurgt.
   kun læsning): abonnementet (status, slutdato, prøve, binding) og
   `upcoming-invoices`, hvor beløbet er det, der bliver trukket, med rabat og
   moms. Passer noget ikke sammen, eller mangler det, sendes intet.
-- **Ekstra pladser** er deres eget abonnement hos Alunta, og en opsigelse i appen
-  stopper kun hovedabonnementet. De kan fornyes en anden dag og mangle på
-  fakturaen, så kundens abonnementer slås også op. Løber der et andet, tælles
-  kunden som `terms_unclear` og får den neutrale mail.
+- **Ekstra pladser** er deres eget abonnement hos Alunta. En opsigelse i appen
+  stopper begge fornyelser (fra 0.47.2), men pladserne kan fornyes en anden dag
+  og mangle på fakturaen, og varslet har kun ét beløb og én dato. Kundens
+  abonnementer slås derfor også op. Løber der et andet, tælles kunden som
+  `terms_unclear` og får den neutrale mail.
 - **Hvornår:** det første varsel, når der er 2-7 dage til, så en plan valgt sent
   også kommer med. Det sidste, når der er 1 dag til, medmindre det første om
-  samme betaling kom dagen før.
+  samme betaling og samme beløb kom dagen før.
   Vælges planen på prøvens sidste dag efter kl. 9, når varslet ikke at komme.
+- **Ændret pris:** beløb og valuta gemmes i kravets `metadata`. Havde det seneste
+  varsel, der er sendt i prøven, et andet beløb i samme valuta, nævner mailen
+  datoen og det gamle beløb. Et varsel uden svar (`unknown`) tæller ikke.
+  Ændres prisen i de få sekunder mellem opslaget og afsendelsen, eller efter det
+  sidste varsel, får kunden ikke besked.
+- **Opsagt hos Alunta:** svarer opslaget `cancelled`, sendes hverken varsel eller
+  neutral mail den dag. En ukendt status er ikke en opsigelse (`unreadable`).
+  Før en neutral mail med ukendt udfald sendes igen, bliver Alunta også spurgt.
+  Kunden kan stadig få en almindelig onboarding-mail samme dag.
 - **Varsel eller neutral mail, aldrig begge i samme prøve:** når `drip-emails`
   når til `drip_upgrade_reminder` i dens normale vindue, prøver det først
   varslet (`remindOrNotify`). Kan det ikke sendes (ekstra pladser, faktura,

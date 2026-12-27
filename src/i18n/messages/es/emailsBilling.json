@@ -95,6 +95,7 @@
     "noVat": "{amount} (no se aplica IVA)",
     "monthly": "Cada mes",
     "yearly": "Cada año",
+    "changed": "El importe ha cambiado desde el aviso del {date}. Era de {amount}.",
     "later": "El importe corresponde al primer pago. Los siguientes pueden variar si termina un descuento o si cambias de plan o de número de usuarios.",
     "cancel": "Si no quieres continuar, puedes cancelar en Ajustes, Suscripción. Si lo haces a más tardar el **{trialEnd}**, el pago no se cobrará.",
     "plans": {

@@ -106,7 +106,14 @@ export async function readFirstPayment(
   );
   if (!parsedSub.success) return "unreadable";
   const sub = parsedSub.data;
-  if (sub.end_date !== null || sub.status !== "active") return "cancelled";
+  if (
+    sub.end_date !== null ||
+    sub.status === "under_cancellation" ||
+    ENDED.has(sub.status)
+  )
+    return "cancelled";
+  // En anden status er ikke en opsigelse: kunden kan stadig blive opkrævet.
+  if (sub.status !== "active") return "unreadable";
   if (!sub.trial?.is_active) return "not_in_trial";
   if (sub.binding_months !== null) return "terms_unclear";
   if (sub.interval !== 1 && sub.interval !== 12) return "terms_unclear";
@@ -153,10 +160,10 @@ export async function readFirstPayment(
   )
     return "price_unclear";
 
-  // Ekstra pladser er deres eget abonnement hos Alunta, og en opsigelse i appen
-  // stopper kun det, rækken er koblet til. "Opsig, så trækkes der intet" ville
-  // være forkert. De kan være betalt og fornyes en anden dag end planen, og så
-  // står de ikke på denne faktura. Derfor slås kundens abonnementer også op.
+  // Ekstra pladser er deres eget abonnement hos Alunta. En opsigelse i appen
+  // stopper begge fornyelser, men de kan være betalt og fornyes en anden dag end
+  // planen, og så står de ikke på denne faktura. Varslet har kun ét beløb og én
+  // dato. Derfor slås kundens abonnementer også op.
   if (lines.some((line) => line.subscription_uuid !== sub.uuid))
     return "terms_unclear";
   const others = await alunta.subscriptions.listAllForCustomer(

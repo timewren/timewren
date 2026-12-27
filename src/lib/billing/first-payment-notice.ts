@@ -86,6 +86,17 @@ function decide<T>(userId: string, work: (tx: Db) => Promise<T>): Promise<T> {
   });
 }
 
+/** Det varslede beløb, gemt i `email_delivery_logs.metadata`. */
+type Amount = Pick<FirstPayment, "amountMinor" | "currency">;
+
+/** Beløbet fra et tidligere varsel, eller null, hvis det ikke er gemt. */
+function loggedAmount(metadata: unknown): Amount | null {
+  const { amountMinor, currency } = (metadata ?? {}) as Partial<Amount>;
+  return typeof amountMinor === "number" && typeof currency === "string"
+    ? { amountMinor, currency }
+    : null;
+}
+
 interface Recipient {
   userId: string;
   to: string;
@@ -102,6 +113,7 @@ async function claim(
   templateType: Stage | typeof NEUTRAL,
   c: Recipient,
   now: Date,
+  metadata: Amount | null = null,
 ): Promise<boolean> {
   const values = {
     to: c.to,
@@ -109,6 +121,7 @@ async function claim(
     status: "sending",
     sentAt: now,
     errorMessage: null,
+    metadata,
   };
   const rows = await tx
     .insert(emailDeliveryLogs)
@@ -155,6 +168,41 @@ async function heldNotice(tx: Db, userId: string, since: Date) {
   return row?.status;
 }
 
+/**
+ * Det seneste varsel, der er sendt i prøven, når det havde et andet beløb.
+ * Et ukendt udfald tæller ikke: vi ved ikke, om kunden fik det. Er valutaen
+ * skiftet, kan de to beløb ikke sammenlignes.
+ */
+async function changedSince(
+  tx: Db,
+  c: Recipient,
+  payment: Amount,
+): Promise<{ amountMinor: number; sentAt: Date } | null> {
+  const [row] = await tx
+    .select({
+      sentAt: emailDeliveryLogs.sentAt,
+      metadata: emailDeliveryLogs.metadata,
+    })
+    .from(emailDeliveryLogs)
+    .where(
+      and(
+        eq(emailDeliveryLogs.userId, c.userId),
+        inArray(emailDeliveryLogs.templateType, [...STAGES]),
+        eq(emailDeliveryLogs.status, "sent"),
+        gte(emailDeliveryLogs.sentAt, c.trialStartsAt),
+      ),
+    )
+    .orderBy(desc(emailDeliveryLogs.sentAt))
+    .limit(1);
+  const before = loggedAmount(row?.metadata);
+  return row &&
+    before &&
+    before.currency === payment.currency &&
+    before.amountMinor !== payment.amountMinor
+    ? { amountMinor: before.amountMinor, sentAt: row.sentAt }
+    : null;
+}
+
 /** Har brugeren fået den neutrale mail i prøven, eller et varsel i dag? */
 async function alreadyTold(tx: Db, c: Recipient, now: Date): Promise<boolean> {
   const [reminder] = await tx
@@ -183,10 +231,13 @@ async function alreadyTold(tx: Db, c: Recipient, now: Date): Promise<boolean> {
   return (await heldNotice(tx, c.userId, today)) !== undefined;
 }
 
-/** Kom det første varsel om samme betaling først dagen før det sidste? */
-async function toldYesterday(key: string, paymentDate: string) {
+/**
+ * Kom det første varsel om samme betaling først dagen før det sidste? Er
+ * beløbet ændret siden, skal kunden have det sidste alligevel.
+ */
+async function toldYesterday(key: string, payment: FirstPayment) {
   const [row] = await db
-    .select({ id: emailDeliveryLogs.id })
+    .select({ metadata: emailDeliveryLogs.metadata })
     .from(emailDeliveryLogs)
     .where(
       and(
@@ -194,11 +245,17 @@ async function toldYesterday(key: string, paymentDate: string) {
         eq(emailDeliveryLogs.status, "sent"),
         gte(
           emailDeliveryLogs.sentAt,
-          copenhagenDayStart(addDaysToDateStr(paymentDate, -2)),
+          copenhagenDayStart(addDaysToDateStr(payment.date, -2)),
         ),
       ),
     );
-  return row !== undefined;
+  if (!row) return false;
+  const before = loggedAmount(row.metadata);
+  return (
+    !before ||
+    (before.amountMinor === payment.amountMinor &&
+      before.currency === payment.currency)
+  );
 }
 
 type Outcome =
@@ -310,13 +367,15 @@ async function notify(
   // Datoen er med i nøglen: flyttes betalingen, varsles den nye dato.
   const key = `${c.aluntaSubscriptionId}/${payment.date}`;
   const id = noticeId(stage, key);
-  if (stage === "first_payment_1d" && (await toldYesterday(key, payment.date)))
+  if (stage === "first_payment_1d" && (await toldYesterday(key, payment)))
     return "already_told";
-  const claimed = await decide(
-    c.userId,
-    async (tx) =>
-      !(await alreadyTold(tx, c, now)) && claim(tx, id, stage, c, now),
-  );
+  const { amountMinor, currency } = payment;
+  let previous: Awaited<ReturnType<typeof changedSince>> = null;
+  const claimed = await decide(c.userId, async (tx) => {
+    if (await alreadyTold(tx, c, now)) return false;
+    previous = await changedSince(tx, c, payment);
+    return claim(tx, id, stage, c, now, { amountMinor, currency });
+  });
   if (!claimed) return "already_told";
 
   try {
@@ -326,6 +385,7 @@ async function notify(
       userId: c.userId,
       organizationId: c.organizationId,
       payment,
+      previous,
       stage,
       subscriptionUrl,
       idempotencyKey: `${stage}/${key}`,
@@ -345,10 +405,11 @@ async function notify(
  * Den neutrale mail for en prøve, varslet dækker. Varslet prøves først her, så
  * rækkefølgen af de to job er ligegyldig. Kom det ikke af sted, og er der ikke
  * sendt et tidligere i prøven, sendes den neutrale, og så får kunden heller
- * ikke et varsel senere i prøven.
+ * ikke et varsel senere i prøven. Har Alunta lige svaret, at abonnementet er
+ * opsagt, sendes ingen af dem: der kommer ingen betaling.
  */
 export async function remindOrNotify(
-  c: Recipient,
+  c: Recipient & { aluntaSubscriptionId: string },
   now: Date,
   subscriptionUrl: string,
   sendReminder: () => Promise<unknown>,
@@ -361,6 +422,7 @@ export async function remindOrNotify(
       [],
     );
     if (run.sent > 0) return "notified";
+    if (run.counts.cancelled) return null;
   }
 
   const id = neutralId(c);
@@ -390,6 +452,18 @@ export async function remindOrNotify(
     held = await take();
   }
   if (held) return null;
+
+  // Et forsøg med ukendt udfald standser varslet, før Alunta bliver spurgt, så
+  // en opsigelse siden da ses først her. Svarer Alunta ikke, sendes den.
+  if (start && maybeSent) {
+    const payment = await readFirstPayment(c.aluntaSubscriptionId).catch(
+      () => null,
+    );
+    if (payment === "cancelled") {
+      await finish(id, "unknown");
+      return null;
+    }
+  }
 
   try {
     await sendReminder();

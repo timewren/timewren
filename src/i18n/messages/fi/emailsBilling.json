@@ -91,6 +91,7 @@
     "noVat": "{amount} (ei alv:a)",
     "monthly": "Joka kuukausi",
     "yearly": "Joka vuosi",
+    "changed": "Summa on muuttunut sen jälkeen, kun sait siitä viestin {date}. Se oli {amount}.",
     "later": "Summa koskee ensimmäistä maksua. Myöhemmät maksut voivat poiketa siitä, jos alennus päättyy tai muutat tilausta tai käyttäjien määrää.",
     "cancel": "Jos et halua jatkaa, voit peruuttaa kohdassa Asetukset, Tilaus. Jos teet sen viimeistään **{trialEnd}**, maksua ei veloiteta.",
     "plans": {

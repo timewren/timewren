@@ -10,6 +10,11 @@ Groups: `Breaking` (needs a `Migration` group in the same release), `Added`, `Ch
 
 ## [Unreleased]
 
+### Changed
+
+- Cloud: the emails before a first payment, which are off by default, say so when the amount has changed since an earlier one in the same trial. If the price changes after an email two days before the payment, the one the day before is also sent.
+- Cloud: when those emails are on, a customer whose subscription Alunta reports as cancelled gets no email about an upcoming payment.
+
 ## [0.47.3] - 2026-12-27
 
 ### Added

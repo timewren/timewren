@@ -317,6 +317,7 @@ export const GET = withCronLogging("drip-emails", async (_request) => {
                   userId: user.id,
                   to: user.email,
                   trialStartsAt: sub.trialStartsAt,
+                  aluntaSubscriptionId: sub.aluntaSubscriptionId,
                 },
                 now,
                 `${getAppUrl()}/dashboard/settings/subscription`,

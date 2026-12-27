@@ -19,6 +19,8 @@ interface FirstPaymentEmailProps {
   /** Beløbet, der trækkes, inkl. evt. moms, formateret med valuta. */
   amount: string;
   hasVat: boolean;
+  /** Et tidligere varsel i prøven havde et andet beløb: datoen og beløbet. */
+  previous?: { date: string; amount: string };
   interval: 1 | 12;
   paymentDate: string;
   trialEndDate: string;
@@ -36,6 +38,7 @@ export function FirstPaymentEmail({
   planTier,
   amount,
   hasVat,
+  previous,
   interval,
   paymentDate,
   trialEndDate,
@@ -80,6 +83,9 @@ export function FirstPaymentEmail({
           { label: t("firstPayment.date"), value: paymentDate },
         ]}
       />
+      {previous && (
+        <Text style={emailText}>{t("firstPayment.changed", previous)}</Text>
+      )}
       <Text style={emailText}>{t("firstPayment.later")}</Text>
       <Text style={emailText}>
         {mailMarkup(t("firstPayment.cancel", { trialEnd: trialEndDate }))}

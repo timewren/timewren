@@ -71,6 +71,8 @@ interface FakeSubscription {
   trialEnd: number;
   net: number;
   cancelled?: boolean;
+  status?: string;
+  currency?: string;
   /** Mangler prisen, eller svarer Alunta ikke? */
   noPrice?: boolean;
   /** Ekstra pladser i et særskilt abonnement, eller faktura uden korttræk. */
@@ -79,6 +81,7 @@ interface FakeSubscription {
   seatsOtherDay?: boolean;
   invoiced?: boolean;
   downOnDay?: number;
+  cancelledOnDay?: number;
 }
 type Local = Partial<typeof schema.subscriptions.$inferInsert>;
 
@@ -98,6 +101,9 @@ const CASES: {
   brand?: "timewren";
   optedOut?: boolean;
   dripSent?: boolean;
+  locale?: string;
+  /** Et varsel, der står i loggen i forvejen (kun med varslet tændt). */
+  logged?: { day: number; hour?: number; metadata: unknown };
   /** Planen vælges efter kørslen denne dag. */
   chosenAfter?: number;
   /** Ændres hos Alunta (og med `synced` også hos os) efter kørslen `day`. */
@@ -196,15 +202,133 @@ const CASES: {
     off: [[6, DRIP]],
   },
   {
-    // Webhooken er ikke nået frem, så kunden får den neutrale som i dag.
+    // Webhooken er ikke nået frem, men Alunta har lige svaret "opsagt": den
+    // neutrale siger også, at betalingen begynder, så kunden får ingen mail.
     id: "opsagt-foer-foerste",
     change: { day: 5, to: { cancelled: true } },
-    on: [[6, DRIP]],
+    on: [],
     off: [[6, DRIP]],
   },
   {
     id: "opsagt-foer-sidste",
     change: { day: 11, to: { cancelled: true } },
+    on: [[6, WEEK]],
+    off: [[6, DRIP]],
+  },
+  {
+    // Fortryder kunden, er varslet stadig muligt.
+    id: "opsigelse-fortrudt",
+    alunta: { cancelled: true },
+    change: { day: 8, to: { cancelled: false } },
+    on: [
+      [9, WEEK],
+      [12, DAY],
+    ],
+    off: [[6, DRIP]],
+  },
+  {
+    // En status, vi ikke kender, er ikke en opsigelse.
+    id: "ukendt-status",
+    alunta: { status: "pending" },
+    on: [[6, DRIP]],
+    off: [[6, DRIP]],
+  },
+  {
+    id: "ny-pris-engelsk",
+    locale: "en",
+    change: { day: 7, to: { net: 14900 } },
+    on: BOTH,
+    off: [[6, DRIP]],
+  },
+  {
+    // Varslet i går havde en anden pris, så det sidste kommer også.
+    id: "valgt-2-dage-foer-ny-pris",
+    chosenAfter: 10,
+    change: { day: 11, to: { net: 14900 } },
+    on: [
+      [11, WEEK],
+      [12, DAY],
+    ],
+    off: [[11, DRIP]],
+  },
+  {
+    id: "valgt-2-dage-foer-ny-valuta",
+    chosenAfter: 10,
+    change: { day: 11, to: { currency: "EUR" } },
+    on: [
+      [11, WEEK],
+      [12, DAY],
+    ],
+    off: [[11, DRIP]],
+  },
+  {
+    id: "ny-valuta-og-pris",
+    change: { day: 7, to: { currency: "EUR", net: 14900 } },
+    on: BOTH,
+    off: [[6, DRIP]],
+  },
+  {
+    id: "ny-dato-og-pris",
+    change: { day: 7, to: { trialEnd: 20, net: 14900 }, synced: true },
+    on: [
+      [6, WEEK],
+      [14, WEEK],
+      [20, DAY],
+    ],
+    off: [[6, DRIP]],
+  },
+  {
+    // Kunden fik aldrig den gamle pris.
+    id: "afvist-og-ny-pris",
+    mail: (day) => (day === 6 ? { statusCode: 422 } : null),
+    change: { day: 6, to: { net: 14900 } },
+    on: [
+      [7, WEEK],
+      [12, DAY],
+    ],
+    off: [[7, DRIP]],
+  },
+  {
+    // Vi ved ikke, om kunden fik den gamle pris.
+    id: "uden-svar-og-ny-pris",
+    mail: (day) => (day === 6 ? { statusCode: null } : null),
+    change: { day: 7, to: { net: 14900 } },
+    on: [[12, DAY]],
+    off: [[7, DRIP]],
+  },
+  {
+    id: "varsel-i-en-tidligere-proeve",
+    logged: { day: -5, metadata: { amountMinor: 5000, currency: "DKK" } },
+    on: BOTH,
+    off: [[6, DRIP]],
+  },
+  {
+    // Kl. 00.00 dansk tid den 21. marts er stadig den 20. i UTC.
+    id: "varsel-ved-midnat",
+    logged: {
+      day: 1,
+      hour: 0,
+      metadata: { amountMinor: 5000, currency: "DKK" },
+    },
+    on: BOTH,
+    off: [[6, DRIP]],
+  },
+  {
+    id: "varsel-uden-gemt-beloeb",
+    logged: { day: 1, metadata: null },
+    on: BOTH,
+    off: [[6, DRIP]],
+  },
+  {
+    // Vores kopi har stadig den gamle dato, så kunden får den neutrale.
+    id: "ny-dato-kun-hos-alunta-foer-foerste",
+    change: { day: 5, to: { trialEnd: 20 } },
+    on: [[6, DRIP]],
+    off: [[6, DRIP]],
+  },
+  {
+    id: "ny-dato-kun-hos-alunta-foer-sidste",
+    change: { day: 11, to: { trialEnd: 20 } },
     on: [[6, WEEK]],
     off: [[6, DRIP]],
   },
@@ -318,6 +442,31 @@ const CASES: {
     off: [[7, DRIP]],
   },
   {
+    // Den neutrale kan være sendt, men gentages ikke: abonnementet er opsagt.
+    id: "neutral-uden-svar-og-opsagt",
+    alunta: { noPrice: true },
+    change: { day: 6, to: { cancelled: true } },
+    mail: (day) => (day === 6 ? { statusCode: null } : null),
+    on: [],
+    off: [[7, DRIP]],
+  },
+  {
+    // Fortrydes opsigelsen, tages den neutrale igen.
+    id: "neutral-uden-svar-og-opsagt-en-dag",
+    alunta: { noPrice: true, cancelledOnDay: 7 },
+    mail: (day) => (day === 6 ? { statusCode: null } : null),
+    on: [[8, DRIP]],
+    off: [[7, DRIP]],
+  },
+  {
+    // Svarer Alunta ikke, kender vi ikke til en opsigelse.
+    id: "neutral-uden-svar-og-alunta-nede",
+    alunta: { noPrice: true, downOnDay: 7 },
+    mail: (day) => (day === 6 ? { statusCode: null } : null),
+    on: [[7, DRIP]],
+    off: [[7, DRIP]],
+  },
+  {
     id: "mail-afvist",
     mail: (day) => (day === 6 ? { statusCode: 422 } : null),
     on: [
@@ -378,6 +527,11 @@ describe.skipIf(!process.env.TEST_DATABASE_URL).each([
     if (sub.downOnDay !== undefined && today === dateOf(sub.downOnDay))
       return new Response("nede", { status: 503 });
     const trialEnd = dateOf(sub.trialEnd);
+    const currency = sub.currency ?? "DKK";
+    const cancelled =
+      sub.cancelled ||
+      (sub.cancelledOnDay !== undefined &&
+        today === dateOf(sub.cancelledOnDay));
     const customer = { uuid: `cust-${id}` };
     if (url.includes("/subscriptions?"))
       return Response.json({
@@ -392,10 +546,10 @@ describe.skipIf(!process.env.TEST_DATABASE_URL).each([
       return Response.json({
         data: {
           uuid: `sub-${id}`,
-          status: sub.cancelled ? "under_cancellation" : "active",
-          end_date: sub.cancelled ? `${trialEnd}T21:59:59.999999Z` : null,
+          status: sub.status ?? (cancelled ? "under_cancellation" : "active"),
+          end_date: cancelled ? `${trialEnd}T21:59:59.999999Z` : null,
           interval: 1,
-          currency: "DKK",
+          currency,
           binding_months: null,
           trial: { end_date: trialEnd, is_active: today <= trialEnd },
           customer: { uuid: `cust-${id}` },
@@ -414,7 +568,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL).each([
             invoice: sub.noPrice
               ? null
               : {
-                  currency: "DKK",
+                  currency,
                   total: sub.net,
                   vat,
                   total_with_vat: sub.net + vat,
@@ -440,7 +594,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL).each([
         ],
         charges: sub.invoiced
           ? []
-          : [{ currency: "DKK", amount: sub.net + vat, charge_date: start }],
+          : [{ currency, amount: sub.net + vat, charge_date: start }],
       },
     });
   };
@@ -484,6 +638,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL).each([
         email: `${c.id}@kunde-post.dk`,
         emailVerified: true,
         brand: c.brand ?? "timetrack",
+        locale: c.locale,
         createdAt: at(-20),
       });
       await db.insert(schema.organizations).values({
@@ -510,6 +665,16 @@ describe.skipIf(!process.env.TEST_DATABASE_URL).each([
         await db
           .insert(schema.emailPreferences)
           .values({ userId: c.id, dripEmails: false });
+      if (c.logged && mode === "on")
+        await db.insert(schema.emailDeliveryLogs).values({
+          userId: c.id,
+          to: `${c.id}@kunde-post.dk`,
+          subject: "",
+          templateType: WEEK,
+          status: "sent",
+          sentAt: at(c.logged.day, c.logged.hour),
+          metadata: c.logged.metadata,
+        });
       if (c.dripSent)
         await db.insert(schema.sentEmails).values({
           userId: c.id,
@@ -573,7 +738,8 @@ describe.skipIf(!process.env.TEST_DATABASE_URL).each([
   const mailsTo = (id: string) =>
     h.mails.filter(
       ({ to, text }) =>
-        to === `${id}@kunde-post.dk` && text?.includes("første betaling"),
+        to === `${id}@kunde-post.dk` &&
+        /første betaling|first payment/i.test(text ?? ""),
     );
 
   it.each(CASES)("$id", async (c) => {
@@ -660,6 +826,36 @@ describe.skipIf(!process.env.TEST_DATABASE_URL).each([
     expect(texts).toHaveLength(2);
     expect(texts[0]).toContain(`Første betaling: ${first} kr.`);
     expect(texts[1]).toContain(`Første betaling: ${second} kr.`);
+  });
+
+  it("nævner kun en ændret pris, når et sendt varsel i prøven havde en anden", () => {
+    const changed = /(?:Beløbet er ændret|The amount has changed)\..*?\d{4}\./;
+    const found = Object.fromEntries(
+      CASES.flatMap(({ id }) => {
+        const texts = mailsTo(id).map(
+          ({ text }) =>
+            changed.exec(text?.replace(/\s+/g, " ") ?? "")?.[0] ?? null,
+        );
+        return texts.some(Boolean) ? [[id, texts]] : [];
+      }),
+    );
+    const since = (date: string) =>
+      `Beløbet er ændret. Det var 123,75 kr., da du fik besked den ${date}.`;
+    expect(found).toEqual({
+      "ny-pris": [null, since("26. marts 2027")],
+      "ny-pris-foer-sidste": [null, since("26. marts 2027")],
+      "valgt-2-dage-foer-ny-pris": [null, since("31. marts 2027")],
+      // Det sidste varsel har samme pris som det forrige.
+      "ny-dato-og-pris": [null, since("26. marts 2027"), null],
+      "varsel-ved-midnat": [
+        "Beløbet er ændret. Det var 50,00 kr., da du fik besked den 21. marts 2027.",
+        null,
+      ],
+      "ny-pris-engelsk": [
+        null,
+        "The amount has changed. It was DKK 123.75 when you were told on 26 March 2027.",
+      ],
+    });
   });
 
   it("varslerne om en flyttet betaling har kun den nye dato", () => {

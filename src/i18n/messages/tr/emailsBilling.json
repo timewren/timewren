@@ -91,6 +91,7 @@
     "noVat": "{amount} (KDV yok)",
     "monthly": "Her ay",
     "yearly": "Her yıl",
+    "changed": "Tutar, {date} tarihli bildirimden bu yana değişti. Önceki tutar: {amount}.",
     "later": "Tutar ilk ödeme içindir. Bir indirim sona ererse ya da planınızı veya kullanıcı sayısını değiştirirseniz sonraki ödemeler farklı olabilir.",
     "cancel": "Devam etmek istemiyorsanız Ayarlar, Abonelik bölümünden iptal edebilirsiniz. Bunu en geç **{trialEnd}** tarihinde yaparsanız ödeme alınmaz.",
     "plans": {

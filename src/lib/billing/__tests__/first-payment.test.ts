@@ -141,7 +141,7 @@ describe("første betaling hos Alunta", () => {
     });
   });
 
-  // En opsigelse i appen stopper ikke pladserne, så varslet ville love for meget.
+  // Pladserne kan fornyes en anden dag, og varslet har kun ét beløb og én dato.
   it("Team med ekstra pladser i et særskilt abonnement varsles ikke", async () => {
     const team = line({ plan_uuid: "plan-team" });
     const seats = line({
@@ -213,7 +213,12 @@ describe("første betaling hos Alunta", () => {
     ],
     ["opsagt, kun datoen", { end_date: "2027-01-31T22:59:59Z" }, "cancelled"],
     ["sluttet", { status: "cancelled" }, "cancelled"],
-    ["ukendt status", { status: "paused" }, "cancelled"],
+    [
+      "under opsigelse uden dato",
+      { status: "under_cancellation" },
+      "cancelled",
+    ],
+    ["ukendt status", { status: "paused" }, "unreadable"],
     ["ingen prøve", { trial: null }, "not_in_trial"],
     [
       "prøven er slut",

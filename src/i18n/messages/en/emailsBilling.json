@@ -96,6 +96,7 @@
     "noVat": "{amount} (no VAT)",
     "monthly": "Every month",
     "yearly": "Every year",
+    "changed": "The amount has changed. It was {amount} when you were told on {date}.",
     "later": "The amount is for the first payment. Later payments can differ if a discount ends or you change your plan or number of users.",
     "cancel": "If you do not want to continue, you can cancel under Settings, Subscription. If you do so by **{trialEnd}**, the payment will not be charged.",
     "plans": {

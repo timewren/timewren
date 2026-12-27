@@ -241,6 +241,8 @@ interface SendFirstPaymentEmailParams {
   userId: string;
   organizationId: string | null;
   payment: FirstPayment;
+  /** Det forrige varsel i prøven, når beløbet var et andet i samme valuta. */
+  previous: { amountMinor: number; sentAt: Date } | null;
   stage: "first_payment_7d" | "first_payment_1d";
   subscriptionUrl: string;
   idempotencyKey: string;
@@ -258,6 +260,7 @@ export async function sendFirstPaymentEmail({
   userId,
   organizationId,
   payment,
+  previous,
   stage,
   subscriptionUrl,
   idempotencyKey,
@@ -270,8 +273,11 @@ export async function sendFirstPaymentEmail({
   const locale = await getRecipientLocale({ userId, email: to });
   const t = mailT("emailsBilling", locale);
   const intlLocale = toIntlLocale(locale);
-  const date = (day: string) =>
-    copenhagenDayStart(day).toLocaleDateString(intlLocale, {
+  const date = (day: string | Date) =>
+    (typeof day === "string"
+      ? copenhagenDayStart(day)
+      : day
+    ).toLocaleDateString(intlLocale, {
       day: "numeric",
       month: "long",
       year: "numeric",
@@ -282,6 +288,7 @@ export async function sendFirstPaymentEmail({
     currency: payment.currency,
   });
   const minorDigits = money.resolvedOptions().maximumFractionDigits ?? 2;
+  const amount = (minor: number) => money.format(minor / 10 ** minorDigits);
   const when = trialWhen(
     copenhagenDaysBetween(new Date(), copenhagenDayStart(payment.date)),
     locale,
@@ -293,8 +300,14 @@ export async function sendFirstPaymentEmail({
       userName,
       when,
       planTier: payment.planTier,
-      amount: money.format(payment.amountMinor / 10 ** minorDigits),
+      amount: amount(payment.amountMinor),
       hasVat: payment.vatMinor > 0,
+      previous: previous
+        ? {
+            date: date(previous.sentAt),
+            amount: amount(previous.amountMinor),
+          }
+        : undefined,
       interval: payment.interval,
       paymentDate: date(payment.date),
       trialEndDate: date(payment.trialEnd),

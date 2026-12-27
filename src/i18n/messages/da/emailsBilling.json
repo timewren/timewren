@@ -96,6 +96,7 @@
     "noVat": "{amount} (ingen moms)",
     "monthly": "Hver måned",
     "yearly": "Hvert år",
+    "changed": "Beløbet er ændret. Det var {amount}, da du fik besked den {date}.",
     "later": "Beløbet gælder den første betaling. De næste kan være anderledes, hvis en rabat udløber, eller du ændrer plan eller antal brugere.",
     "cancel": "Vil du ikke fortsætte, kan du annullere abonnementet under Indstillinger, Abonnement. Gør du det senest **{trialEnd}**, bliver betalingen ikke trukket.",
     "plans": {

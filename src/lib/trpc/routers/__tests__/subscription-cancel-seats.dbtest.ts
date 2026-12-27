@@ -24,6 +24,7 @@ vi.mock("@/lib/alunta", async (original) => ({
             holder.api[name](...args),
       },
     ),
+    invoices: { list: (...args: never[]) => holder.api.listInvoices(...args) },
     checkoutSessions: {
       create: vi.fn(async () => ({
         data: { id: "c", checkout_url: "https://alunta.test/c" },
@@ -63,6 +64,7 @@ import {
 } from "@/lib/db/schema";
 import { sendCancellationConfirmedEmail } from "@/lib/email/billing";
 import { notifyAdmin } from "@/lib/notifications/admin";
+import { resolveOrgSeatPolicy } from "@/lib/org-seats";
 import {
   type Account,
   seedAccount,
@@ -116,6 +118,12 @@ describe.skipIf(!enabled)("opsigelse af plan med ekstra pladser", () => {
     );
     expect(await res.json()).toEqual({ received: true });
   };
+  const cron = () =>
+    reconcile(
+      new Request("http://test/cron", {
+        headers: { authorization: "Bearer cron" },
+      }),
+    );
   const adminCalls = (type: string) =>
     admin.mock.calls.filter(([t]) => t === type);
 
@@ -173,7 +181,13 @@ describe.skipIf(!enabled)("opsigelse af plan med ekstra pladser", () => {
     const preview = await api.cancellationPreview();
     expect(preview).toEqual({
       planEndsAt: new Date(fake.inDays(20)),
-      seats: [{ quantity: 3, endsAt: new Date(fake.inDays(5)) }],
+      seats: [
+        {
+          quantity: 3,
+          endsAt: new Date(fake.inDays(5)),
+          usableAfterPlan: true,
+        },
+      ],
     });
     expect(await api.cancel(reason())).toEqual({
       success: true,
@@ -248,12 +262,6 @@ describe.skipIf(!enabled)("opsigelse af plan med ekstra pladser", () => {
     await api.cancel(reason());
     await webhook("cancelled", seats);
     await webhook("updated", seats);
-    const cron = () =>
-      reconcile(
-        new Request("http://test/cron", {
-          headers: { authorization: "Bearer cron" },
-        }),
-      );
     await cron();
     expect(await row()).toMatchObject({ status: "active", maxSeats: 5 });
 
@@ -300,6 +308,94 @@ describe.skipIf(!enabled)("opsigelse af plan med ekstra pladser", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it("er pladserne betalt længere end planen, kan de bruges på Gratis til deres slutdato", async () => {
+    // Månedlig plan med 20 dage tilbage, årlige pladser med 200
+    fake.sub(seats).current_period_end = fake.inDays(200);
+    const people = [acc];
+    for (let i = 0; i < 6; i++) people.push(await seedMember(acc));
+    const locked = async () => {
+      let count = 0;
+      for (const who of people) {
+        const details = await webCaller(who).subscription.getDetails();
+        if (details?.memberLocked) count++;
+      }
+      return count;
+    };
+    const seatRow = eq(verifications.identifier, `paid-seats:${acc.orgId}`);
+    await api.cancel(reason());
+    // Bekræftelsen nævner de pladser, der følger med på Gratis
+    expect(mail.mock.lastCall?.[0].paidSeats).toMatchObject([
+      { quantity: 3, endsAt: new Date(fake.inDays(200)) },
+    ]);
+    // Planen løber: ingen er låst, og pladserne lægges ikke oven i den
+    expect(await locked()).toBe(0);
+    expect((await resolveOrgSeatPolicy(acc.orgId)).maxSeats).toBe(5);
+
+    fake.advance(21);
+    vi.useFakeTimers({ now: fake.now, toFake: ["Date"] });
+    try {
+      await webhook("ended", base);
+      expect((await row()).status).toBe("canceled");
+      // Tre på Gratis og tre betalte: kun den sidste af syv er låst
+      expect(await locked()).toBe(1);
+      expect(await resolveOrgSeatPolicy(acc.orgId)).toMatchObject({
+        maxSeats: 6,
+        isFree: true,
+      });
+      // Planens øvrige funktioner følger ikke med
+      expect(await api.getDetails()).toMatchObject({
+        isFree: true,
+        limits: { maxActiveClients: 3, maxSeats: 6 },
+      });
+      expect(
+        await webCaller(acc).organization.checkSeatAvailability(),
+      ).toMatchObject({
+        planTier: "free",
+        maxSeats: 6,
+        seatsUsed: 7,
+        canInvite: false,
+      });
+
+      // Opsagt mellem de to udgivelser: retten mangler, til afstemningen kører
+      await db.delete(verifications).where(seatRow);
+      expect(await locked()).toBe(4);
+      const before = structuredClone([...fake.subs.values()]);
+      await cron();
+      await cron();
+      expect(await locked()).toBe(1);
+      expect([...fake.subs.values()]).toEqual(before);
+      expect(await db.select().from(verifications).where(seatRow)).toHaveLength(
+        1,
+      );
+
+      fake.advance(180);
+      vi.setSystemTime(fake.now);
+      expect(await locked()).toBe(4);
+      await webhook("ended", seats);
+      expect((await row()).status).toBe("canceled");
+      expect(await db.select().from(verifications).where(seatRow)).toEqual([]);
+      expect(fake.charges).toEqual([]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("er fornyelsen ubetalt, får kunden ingen ret, og tilfældet tælles", async () => {
+    fake.sub(seats).current_period_end = fake.inDays(200);
+    fake.invoices.set(seats, { status: "overdue", outstanding: 500 });
+    expect((await api.cancellationPreview())?.seats).toMatchObject([
+      { quantity: 3, usableAfterPlan: false },
+    ]);
+    await api.cancel(reason());
+    expect(mail.mock.lastCall?.[0].paidSeats).toEqual([]);
+    expect(
+      await db
+        .select()
+        .from(verifications)
+        .where(eq(verifications.identifier, `paid-seats:${acc.orgId}`)),
+    ).toEqual([]);
   });
 
   it("genoptagelse fortsætter begge og en ny opsigelse bekræftes igen", async () => {
@@ -414,6 +510,30 @@ describe.skipIf(!enabled)("opsigelse af plan med ekstra pladser", () => {
     });
     expect((await row()).cancelAtPeriodEnd).toBe(true);
     expect(fake.sub(seats).status).toBe("under_cancellation");
+  });
+
+  it("genaktiveres planen, mens fakturaerne hentes efter opsigelsen, står den ikke som opsagt", async () => {
+    const listInvoices = fake.api.listInvoices;
+    const during = vi
+      .spyOn(fake.api, "listInvoices")
+      .mockImplementationOnce(async (...args) => {
+        await reactivate();
+        return listInvoices(...args);
+      });
+    await api.cancel(reason());
+    expect(during).toHaveBeenCalled();
+    expect(fake.sub(base).status).toBe("active");
+    expect(fake.sub(seats).status).toBe("active");
+    expect(await row()).toMatchObject({
+      cancelAtPeriodEnd: false,
+      canceledAt: null,
+      cancellationReasonAt: null,
+    });
+    expect(mail).not.toHaveBeenCalled();
+    // En senere opsigelse bekræftes som normalt
+    await api.cancel(reason());
+    expect((await row()).cancelAtPeriodEnd).toBe(true);
+    expect(mail).toHaveBeenCalledTimes(1);
   });
 
   it("genoptages pladser uden om appen, gælder kundens gamle opsigelse ikke længere", async () => {

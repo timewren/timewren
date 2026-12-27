@@ -108,6 +108,7 @@
     "body": "Twoja subskrypcja {brand} została anulowana. Masz dostęp do wszystkich funkcji do **{date}**.",
     "calloutTitle": "Co dalej?",
     "calloutBody": "Po {date} konto przejdzie na plan Free. Limit aktywnych klientów: {clients}, limit użytkowników: {seats}. Twoje dane zostaną zachowane i nadal możesz je wyeksportować.",
+    "paidSeats": "Dodatkowo dostępne są już opłacone miejsca: {count}, do {date} włącznie.",
     "subject": "Twoja subskrypcja TimeTrack została anulowana"
   },
   "prepaid": {

@@ -62,6 +62,7 @@ vi.mock("@/lib/umami-site", () => ({ marketingSite: () => "tt" }));
 const cookie = { value: "" };
 let send: ReturnType<typeof vi.fn>;
 let root: ReturnType<typeof createRoot> | undefined;
+let container: HTMLElement | undefined;
 beforeEach(() => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   vi.stubEnv("NEXT_PUBLIC_UMAMI_SCRIPT_URL", "https://stats.example/script.js");
@@ -83,7 +84,8 @@ afterEach(() => {
 
 async function render(ui: ReactElement) {
   act(() => root?.unmount());
-  root = createRoot(document.createElement("div"));
+  container = document.createElement("div");
+  root = createRoot(container);
   const messages = (await loadMessages("da")) as never;
   await act(async () =>
     root?.render(
@@ -129,6 +131,26 @@ it("måler start og gennemførelse én gang, også når siden genindlæses", asy
 it("tæller ikke en retur uden et checkout i samme fane", async () => {
   await subscriptionPage("success=true");
   expect(events()).toEqual([]);
+});
+
+it("låseskærmen siger, hvor mange brugere der faktisk er plads til", async () => {
+  const { TrialExpiredWall } = await import("../TrialExpiredWall");
+  const text = async (limits?: { maxSeats: number }) => {
+    await render(
+      <TrialExpiredWall
+        subscription={{
+          organizationId: "o1",
+          status: "canceled",
+          isTrialExpired: false,
+          memberLocked: true,
+          limits,
+        }}
+      />,
+    );
+    return container?.textContent;
+  };
+  expect(await text({ maxSeats: 7 })).toContain("7 brugere");
+  expect(await text()).toContain("3 brugere");
 });
 
 it("måler checkout fra siden efter en udløbet prøve", async () => {

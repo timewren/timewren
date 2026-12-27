@@ -88,6 +88,8 @@ describe.skipIf(!TEST_DATABASE_URL)(
         INSERT INTO prepaid_usage (prepaid_package_id, time_entry_id) VALUES (1, 1);
         -- Spor af opsagte pladser: ejerens personlige består
         INSERT INTO verification VALUES
+          ('paid-seats:doomed', 'paid-seats:doomed', '[]'),
+          ('paid-seats:keep', 'paid-seats:keep', '[]'),
           ('seat-stop:s1', 'seat-stop:plan-1', 'with-plan:doomed'),
           ('seat-stop:s2', 'seat-stop:plan-2', 'with-plan:keep'),
           ('seat-stop:s3', 'seat-stop:plan-3', 'seats-only:owner');
@@ -172,7 +174,9 @@ describe.skipIf(!TEST_DATABASE_URL)(
       expect(
         await client`SELECT count(*)::int AS n FROM prepaid_usage`,
       ).toEqual([{ n: 0 }]);
+      // Retten til betalte pladser og sporet forsvinder med organisationen
       expect(await client`SELECT id FROM verification ORDER BY id`).toEqual([
+        { id: "paid-seats:keep" },
         { id: "seat-stop:s2" },
         { id: "seat-stop:s3" },
       ]);

@@ -744,6 +744,9 @@ export const ORG_DATA_DELETION_SQL = `  -- Børn uden egen org-kolonne: koblinge
       RAISE EXCEPTION 'Org-sletning konvergerede ikke (org %, % blokerede tabeller)', v_org, blocked;
     END IF;
     DELETE FROM organizations WHERE id = v_org;
+    -- Retten til betalte pladser på Gratis har ingen fremmednøgle
+    -- (billing/paid-seats-on-free.ts).
+    DELETE FROM verification WHERE id = 'paid-seats:' || v_org;
   END LOOP;
 
   -- Spor af opsagte pladser (billing/seat-stops.ts) har ingen fremmednøgle.

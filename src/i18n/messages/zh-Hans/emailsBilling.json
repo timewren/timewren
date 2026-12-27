@@ -108,6 +108,7 @@
     "body": "您的 {brand} 订阅已取消。在 **{date}** 之前，您仍可使用全部功能。",
     "calloutTitle": "接下来会怎样？",
     "calloutBody": "{date} 之后，账户将继续使用免费版，最多可有 {clients} 个活跃客户和 {seats} 位用户。您的数据会保留，您仍可导出。",
+    "paidSeats": "已付费的额外席位另计：{count} 个，可使用至 {date}（含当日）。",
     "subject": "您的 TimeTrack 订阅已取消"
   },
   "prepaid": {

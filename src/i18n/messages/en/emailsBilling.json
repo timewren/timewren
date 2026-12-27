@@ -126,6 +126,7 @@
     "body": "Your {brand} subscription has been cancelled. You have access to all features until **{date}**.",
     "calloutTitle": "What happens now?",
     "calloutBody": "After {date} the account continues on Free, with room for {clients} active clients and {seats} users. Your data stays in place, and you can still export it.",
+    "paidSeats": "Extra seats you have already paid for come on top: {count} until and including {date}.",
     "subject": "Your TimeTrack subscription has been cancelled"
   },
   "planEnding": {
@@ -134,6 +135,7 @@
     "footerNote": "You are receiving this email because your subscription has been cancelled.",
     "body": "Your TimeTrack subscription has been cancelled. You have the same access as now until the end of **{date}**.",
     "free": "After that, the account continues on Free, which has room for {seats} users and {clients} active clients. If the account has more users, the extra ones are paused.",
+    "paidSeats": "Extra seats you have already paid for come on top: {count} until and including {date}.",
     "data": "All your clients, projects and hours stay on the account, and you can export them as CSV or JSON.",
     "button": "Export data",
     "subject": "Your TimeTrack subscription ends on {date}"

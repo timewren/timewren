@@ -26,6 +26,7 @@ import {
   isPossibleDuplicateEvent,
   WEBHOOK_STATUS_NEEDS_REVIEW,
 } from "@/lib/billing/duplicate-subscriptions";
+import { trySyncPaidSeatsOnFree } from "@/lib/billing/paid-seats-sync";
 import {
   alarmSeatAddOns,
   loadSeatAddOns,
@@ -1400,6 +1401,8 @@ async function handleSubscriptionCancelled(
       console.warn(
         `[Alunta Webhook] Seats add-on ${subUuid} cancelled, seats kept until its end date`,
       );
+      // Er planen allerede slut, kan pladserne bruges på Gratis til datoen.
+      if (sub.status === "canceled") await trySyncPaidSeatsOnFree(db, sub);
       return;
     }
     // Erstat-og-annullér (#420): når et seats-køb erstattes af et nyt antal,
@@ -1474,6 +1477,8 @@ async function handleSubscriptionCancelled(
     console.warn(
       `[Alunta Webhook] Seats add-on cancelled for user ${sub.userId} — seats reduced to ${reducedSeats} (base metadata floor ${baseMetaSeatCount ?? "n/a"}), subscription kept active`,
     );
+    // Slutter de før tid, bortfalder retten på Gratis med det samme.
+    if (sub.status === "canceled") await trySyncPaidSeatsOnFree(db, sub);
     return;
   }
 
@@ -1561,7 +1566,10 @@ async function reviewSeatsLeftBehind(
   // Kun Team og Virksomhed kan have ekstra pladser.
   if (sub.planTier !== "team" && sub.planTier !== "business") return;
   try {
-    const { renewing, unclear } = await loadSeatAddOns(db, sub);
+    const addOns = await loadSeatAddOns(db, sub);
+    // Pladser, der er betalt længere end planen, kan bruges på Gratis.
+    await trySyncPaidSeatsOnFree(db, sub, addOns);
+    const { renewing, unclear } = addOns;
     const left = [
       ...renewing,
       ...unclear.filter((s) => isAluntaSeatsPlan(s.plan?.uuid)),

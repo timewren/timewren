@@ -297,7 +297,11 @@
     "planLineNoDate": "Planen er betalt til udgangen af den nuværende periode.",
     "seatsLine": "{count, plural, one {# ekstra plads er betalt til {date} og fornyes ikke.} other {# ekstra pladser er betalt til {date} og fornyes ikke.}}",
     "seatsLineNoDate": "{count, plural, one {# ekstra plads slutter, når den betalte periode er slut, og fornyes ikke.} other {# ekstra pladser slutter, når den betalte periode er slut, og fornyes ikke.}}",
-    "seatsAfterPlan": "De ekstra pladser er betalt til {date}, men kan bruges til og med {lastDay}, hvor planen slutter.",
+    "seatsRunning": "{count, plural, one {# ekstra plads løber til {date} og fornyes ikke.} other {# ekstra pladser løber til {date} og fornyes ikke.}}",
+    "seatsPaidUnclear": "Slutter planen først, er brugen kun sikker til planens slutdato.",
+    "seatsPartlyPaid": "Kun {paid} af dem er betalt for hele perioden. Slutter planen først, kan kun de betalte bruges bagefter.",
+    "seatsAfterPlan": "De ekstra pladser kan bruges til og med {date}, også efter at planen er slut. Fra planens slutdato er organisationen på Gratis med plads til {free} brugere plus de ekstra pladser. Planens øvrige funktioner følger ikke med.",
+    "seatsUntilPlan": "De ekstra pladser er betalt til {date}, men kan bruges til og med {lastDay}, hvor planen slutter.",
     "membersKept": "Når pladserne slutter, beholder medlemmerne adgang, så længe planen løber, og ingen data slettes. Du kan ikke invitere flere, før der er plads.",
     "undo": "Du kan genaktivere planen, indtil den slutter. Fortryder du senere, kan pladserne skulle købes igen.",
     "endingTitle": "Dine ekstra pladser er opsagt",
@@ -314,7 +318,7 @@
     "reactivateLoading": "Henter status for dine ekstra pladser…",
     "reactivateUnknown": "Vi kan ikke se status for eventuelle ekstra pladser lige nu. Genaktiverer du nu, fortsætter kun planen.",
     "reactivateContinues": "Genaktiverer du nu, {count, plural, one {fortsætter # ekstra plads også og fornyes igen efter {date}.} other {fortsætter # ekstra pladser også og fornyes igen efter {date}.}}",
-    "reactivateLeftOut": "Genaktiverer du nu, {count, plural, one {fortsætter # ekstra plads ikke. Den er betalt til {date} og skal købes igen, hvis du vil beholde den.} other {fortsætter # ekstra pladser ikke. De er betalt til {date} og skal købes igen, hvis du vil beholde dem.}}",
-    "reactivateLeftOutNoDate": "Genaktiverer du nu, {count, plural, one {fortsætter # ekstra plads ikke. Den skal købes igen, hvis du vil beholde den.} other {fortsætter # ekstra pladser ikke. De skal købes igen, hvis du vil beholde dem.}}"
+    "reactivateLeftOut": "Genaktiverer du nu, {count, plural, one {fortsætter # ekstra plads ikke. Den er betalt til {date} og kan skulle købes igen, hvis du vil beholde den.} other {fortsætter # ekstra pladser ikke. De er betalt til {date} og kan skulle købes igen, hvis du vil beholde dem.}}",
+    "reactivateLeftOutNoDate": "Genaktiverer du nu, {count, plural, one {fortsætter # ekstra plads ikke. Den kan skulle købes igen, hvis du vil beholde den.} other {fortsætter # ekstra pladser ikke. De kan skulle købes igen, hvis du vil beholde dem.}}"
   }
 }

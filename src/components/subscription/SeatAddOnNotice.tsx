@@ -8,7 +8,7 @@ interface SeatAddOnNoticeProps {
   planEnds: boolean;
   status: {
     renewing: number;
-    ending: { quantity: number; endsAt: Date | null }[];
+    ending: { quantity: number; endsAt: Date | null; paid: number | null }[];
     resumable: number;
   };
   isPending: boolean;
@@ -58,11 +58,16 @@ export function SeatAddOnNotice({
               // biome-ignore lint/suspicious/noArrayIndexKey: listen er uden id'er og skifter ikke rækkefølge
               <p key={i}>
                 {s.endsAt
-                  ? t("seatsLine", {
+                  ? t(s.paid === s.quantity ? "seatsLine" : "seatsRunning", {
                       count: s.quantity,
                       date: formatDate(s.endsAt),
                     })
                   : t("seatsLineNoDate", { count: s.quantity })}
+                {/* Siden må ikke love mere end dialogen og den gemte ret. */}
+                {s.endsAt && s.paid === null && <> {t("seatsPaidUnclear")}</>}
+                {s.paid !== null && s.paid < s.quantity && (
+                  <> {t("seatsPartlyPaid", { paid: s.paid })}</>
+                )}
               </p>
             ))}
             {canKeep && <p>{t("keepHint")}</p>}

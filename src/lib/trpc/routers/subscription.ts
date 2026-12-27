@@ -35,6 +35,11 @@ import {
 } from "@/lib/billing/cancellation-flow";
 import { resolveActiveSubscription } from "@/lib/billing/governing-subscription";
 import {
+  paidSeatsAfterPlan,
+  paidSeatsOnFree,
+} from "@/lib/billing/paid-seats-on-free";
+import { trySyncPaidSeatsOnFree } from "@/lib/billing/paid-seats-sync";
+import {
   countActiveClients,
   displayedMaxActiveClients,
   isFreeSubscription,
@@ -290,6 +295,9 @@ export const subscriptionRouter = router({
     // serialiseres ikke pænt til alle klienter).
     const limits = planLimits(tier);
     const activeClients = await countActiveClients(ctx.db, ctx.orgId, userId);
+    // Ekstra pladser, der er betalt længere end planen (#1683).
+    const paidSeats =
+      isFree && ctx.orgId ? await paidSeatsOnFree(ctx.db, ctx.orgId) : 0;
     // Medlem nr. 4+ i en org på Gratis — dashboardet viser en lås i stedet
     // for at lade hvert kald fejle (spejler hasActiveSubscription).
     const memberLocked =
@@ -317,7 +325,7 @@ export const subscriptionRouter = router({
       isFree,
       limits: {
         maxActiveClients: displayedMaxActiveClients(tier),
-        maxSeats: limits.maxSeats,
+        maxSeats: limits.maxSeats + paidSeats,
       },
       usage: { activeClients },
       memberLocked,
@@ -838,7 +846,10 @@ export const subscriptionRouter = router({
         });
       }
       const done = { success: true, needsReview: result.needsReview };
-      if (planOver) return done;
+      if (planOver) {
+        await trySyncPaidSeatsOnFree(ctx.db, subscription);
+        return done;
+      }
 
       const periodEnd =
         futureEndDate(result.plan, now) ?? subscription.currentPeriodEnd;
@@ -854,6 +865,10 @@ export const subscriptionRouter = router({
           updatedAt: now,
         })
         .where(eq(subscriptions.id, subscription.id));
+      // Pladser, der er betalt længere end planen, kan bruges på Gratis. Først
+      // efter at rækken er gemt: opslaget hos Alunta tager tid, og en
+      // genaktivering imens må ikke blive overskrevet som opsagt.
+      await trySyncPaidSeatsOnFree(ctx.db, subscription);
       // Planen er opsagt, men bekræft intet, før pladserne også er det. Et nyt
       // klik gør resten færdigt og sender bekræftelsen.
       if (result.seatsUnconfirmed) {
@@ -871,6 +886,8 @@ export const subscriptionRouter = router({
         .where(
           and(
             eq(subscriptions.id, subscription.id),
+            // Er planen genaktiveret imens, er der intet at bekræfte.
+            eq(subscriptions.cancelAtPeriodEnd, true),
             isNull(subscriptions.cancellationReasonAt),
           ),
         )
@@ -908,6 +925,7 @@ export const subscriptionRouter = router({
             to: user.email,
             userName: user.name || "bruger",
             endDate,
+            paidSeats: await paidSeatsAfterPlan(ctx.db, ctx.orgId, periodEnd),
             userId,
           });
         }
@@ -993,6 +1011,7 @@ export const subscriptionRouter = router({
           message: await tr("serverErrors", "subscription.stopSeatsFailed"),
         });
       }
+      await trySyncPaidSeatsOnFree(ctx.db, subscription);
       return { success: true, needsReview: result.needsReview };
     }),
 

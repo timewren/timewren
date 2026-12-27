@@ -108,6 +108,7 @@
     "body": "Votre abonnement {brand} a été résilié. Vous avez accès à toutes les fonctionnalités jusqu'au **{date}**.",
     "calloutTitle": "Que se passe-t-il ensuite ?",
     "calloutBody": "Après le {date}, le compte passe à l'offre Free, avec de la place pour {clients} clients actifs et {seats} utilisateurs. Vos données sont conservées, et vous pouvez toujours les exporter.",
+    "paidSeats": "Les places supplémentaires déjà payées s’ajoutent : {count} jusqu’au {date} inclus.",
     "subject": "Votre abonnement TimeTrack a été résilié"
   },
   "prepaid": {

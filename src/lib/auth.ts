@@ -81,7 +81,6 @@ import { microsoftTenant, socialClient } from "./auth/social-providers";
 import { removeStaleOtherBrandSignup } from "./auth/stale-signup";
 import { deriveTrustedOrigins } from "./auth/trusted-origins";
 import { syncSeatsToUsage, tryAutoExpandSeats } from "./billing/auto-seats";
-import { FREE_MAX_SEATS } from "./billing/plan-gate";
 import { SEAT_LIMIT_CODE } from "./billing/seat-limit";
 import { db } from "./db";
 import * as schema from "./db/schema";
@@ -990,7 +989,7 @@ const authOptions = defineOptions((b: BrandAuthParams) => ({
             throw new APIError("FORBIDDEN", {
               code: SEAT_LIMIT_CODE,
               message: await tr("sharedLabels", "freeSeatLimit", {
-                seats: FREE_MAX_SEATS,
+                seats: maxSeats,
               }),
             });
           }

@@ -108,6 +108,7 @@
     "body": "Je {brand}-abonnement is opgezegd. Je hebt toegang tot alle functies tot **{date}**.",
     "calloutTitle": "Wat gebeurt er nu?",
     "calloutBody": "Na {date} gaat het account verder op Gratis, met plaats voor {clients} actieve klanten en {seats} gebruikers. Je gegevens blijven bewaard en je kunt ze nog steeds exporteren.",
+    "paidSeats": "Al betaalde extra plaatsen komen daar bovenop: {count} tot en met {date}.",
     "subject": "Je TimeTrack-abonnement is opgezegd"
   },
   "prepaid": {

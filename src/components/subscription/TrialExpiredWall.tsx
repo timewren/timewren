@@ -8,7 +8,7 @@ import {
   LogOut,
 } from "lucide-react";
 import Link from "next/link";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { useState } from "react";
 import { toast } from "sonner";
 import { BrandLogo as Logo, useBrand } from "@/components/BrandContext";
@@ -16,7 +16,7 @@ import { TimewrenBillingPanel } from "@/components/subscription/TimewrenBillingP
 import { Button } from "@/components/ui/Button";
 import { useBillingEnabled } from "@/hooks/useBillingEnabled";
 import { signOut } from "@/lib/auth-client";
-import { FREE_MEMBER_LOCKED_MESSAGE } from "@/lib/billing/plan-gate";
+import { freeMemberLockedMessage } from "@/lib/billing/plan-gate";
 import { checkoutStarted } from "@/lib/billing/timewren-funnel";
 import { planNameForTier, totalPriceForTierSeats } from "@/lib/config";
 import { kr } from "@/lib/marketing/pricing-copy";
@@ -32,6 +32,8 @@ interface TrialExpiredWallProps {
     planTier?: string;
     seatCount?: number;
     memberLocked?: boolean;
+    /** Gratis-pladserne plus betalte ekstra pladser. */
+    limits?: { maxSeats: number };
   } | null;
 }
 
@@ -39,6 +41,7 @@ export function TrialExpiredWall({ subscription }: TrialExpiredWallProps) {
   // Hostens brand (TimeWren på timewren.com), ikke build-brandet.
   const brand = useBrand();
   const t = useTranslations("billing.subscription.wall");
+  const locale = useLocale();
   const [selectedCycle, setSelectedCycle] = useState<BillingCycle>("yearly");
 
   const isPastDue = subscription?.status === "past_due";
@@ -101,7 +104,7 @@ export function TrialExpiredWall({ subscription }: TrialExpiredWallProps) {
   const subheading = !subscription
     ? t("subNone", { brand: brand.name })
     : isMemberLocked
-      ? FREE_MEMBER_LOCKED_MESSAGE
+      ? freeMemberLockedMessage(locale, subscription.limits?.maxSeats)
       : isPastDue
         ? t("subPastDue")
         : t("subUpgrade", { plan: planName });

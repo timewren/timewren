@@ -1,12 +1,17 @@
 "use client";
 
 import { useTranslations } from "next-intl";
+import { FREE_MAX_SEATS } from "@/lib/billing/plan-caps";
 
 interface CancellationEndDatesProps {
   preview:
     | {
         planEndsAt: Date | null;
-        seats: { quantity: number; endsAt: Date | null }[];
+        seats: {
+          quantity: number;
+          endsAt: Date | null;
+          usableAfterPlan: boolean;
+        }[];
       }
     | null
     | undefined;
@@ -14,6 +19,10 @@ interface CancellationEndDatesProps {
   isError: boolean;
   formatDate: (date: Date) => string;
 }
+
+const datesOf = (lines: { date: string | null }[]) => [
+  ...new Set(lines.flatMap((l) => l.date ?? [])),
+];
 
 /**
  * Hvad der slutter hvornår, før kunden bekræfter opsigelsen (#1683). Planen og
@@ -75,13 +84,14 @@ export function CancellationEndDates({
         ))}
       </ul>
       <p>{t("stopsOnConfirm")}</p>
-      {[...new Set(afterPlan.map((s) => s.date))].map(
-        (date) =>
-          date &&
-          planDate && (
-            <p key={date}>{t("seatsAfterPlan", { date, lastDay: planDate })}</p>
-          ),
-      )}
+      {datesOf(afterPlan.filter((s) => s.usableAfterPlan)).map((date) => (
+        <p key={date}>{t("seatsAfterPlan", { date, free: FREE_MAX_SEATS })}</p>
+      ))}
+      {/* Er retten ikke sikker, loves kun brug, så længe planen løber. */}
+      {planDate &&
+        datesOf(afterPlan.filter((s) => !s.usableAfterPlan)).map((date) => (
+          <p key={date}>{t("seatsUntilPlan", { date, lastDay: planDate })}</p>
+        ))}
       {beforePlan && <p>{t("membersKept")}</p>}
       {seatLines.length > 0 && <p>{t("undo")}</p>}
     </div>

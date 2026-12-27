@@ -17,6 +17,7 @@ import {
   isTechnicalError,
   reportInternalError,
 } from "@/lib/api/internal-error";
+import { paidSeatsOnFree } from "@/lib/billing/paid-seats-on-free";
 import type { Session } from "../auth";
 import { accountBrand } from "../auth/account-brand";
 import { resolveActiveOrgId, resolveRequestedOrgId } from "../auth/active-org";
@@ -25,7 +26,7 @@ import type { AfterCommitEffect } from "../autopilot/auto-apply";
 import { isBillingEnabled } from "../billing/billing-enabled";
 import { capacityLimitsApply } from "../billing/capacity-gate";
 import { resolveActiveSubscription } from "../billing/governing-subscription";
-import { isPastDueWithinGrace } from "../billing/plan-gate";
+import { FREE_MAX_SEATS, isPastDueWithinGrace } from "../billing/plan-gate";
 import {
   freeMemberLockedMessage,
   isFreeSubscription,
@@ -467,7 +468,10 @@ export async function resolvePlanTier(ctx: {
   ) {
     throw new TRPCError({
       code: "FORBIDDEN",
-      message: freeMemberLockedMessage(),
+      message: freeMemberLockedMessage(
+        undefined,
+        FREE_MAX_SEATS + (await paidSeatsOnFree(ctx.db, orgId)),
+      ),
     });
   }
 

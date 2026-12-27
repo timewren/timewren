@@ -108,6 +108,7 @@
     "body": "Din prenumeration på {brand} har sagts upp. Du har åtkomst till alla funktioner till och med **{date}**.",
     "calloutTitle": "Vad händer nu?",
     "calloutBody": "Efter {date} fortsätter kontot på Free, med plats för {clients} aktiva kunder och {seats} användare. Dina data finns kvar, och du kan fortfarande exportera dem.",
+    "paidSeats": "Betalda extra platser tillkommer: {count} till och med {date}.",
     "subject": "Din prenumeration på TimeTrack har sagts upp"
   },
   "prepaid": {

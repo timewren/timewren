@@ -108,6 +108,7 @@
     "body": "Sua assinatura de {brand} foi cancelada. Você tem acesso a todos os recursos até **{date}**.",
     "calloutTitle": "O que acontece agora?",
     "calloutBody": "Depois de {date}, a conta continua no plano Free, com espaço para {clients} clientes ativos e {seats} usuários. Seus dados são mantidos e você ainda pode exportá-los.",
+    "paidSeats": "Somam-se os lugares extras já pagos: {count} até {date}, inclusive.",
     "subject": "Sua assinatura de TimeTrack foi cancelada"
   },
   "prepaid": {

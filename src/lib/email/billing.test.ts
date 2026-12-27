@@ -16,6 +16,8 @@ const h = vi.hoisted(() => ({
   /** Svar til de næste kald, før sendResult. */
   queuedResults: [] as Array<{ data: { id: string } | null; error: unknown }>,
   sendOptions: [] as Array<Record<string, unknown> | undefined>,
+  /** Den senest rendererede skabelons props. */
+  props: {} as Record<string, unknown>,
   testRecipient: false,
   mailAvailable: true,
   handOver: true,
@@ -50,8 +52,13 @@ vi.mock("@/lib/email/test-recipient", () => ({
   isTestEmailRecipientOrAllow: async () => h.testRecipient,
 }));
 vi.mock("@react-email/render", () => ({
-  render: async (_el: unknown, opts?: { plainText?: boolean }) =>
-    opts?.plainText ? "plain text" : "<html/>",
+  render: async (
+    el: { props: Record<string, unknown> },
+    opts?: { plainText?: boolean },
+  ) => {
+    h.props = el.props;
+    return opts?.plainText ? "plain text" : "<html/>";
+  },
 }));
 
 vi.mock("./logger", () => ({
@@ -74,8 +81,10 @@ vi.mock("./logger", () => ({
 
 import {
   MailOutcomeUnknownError,
+  sendCancellationConfirmedEmail,
   sendPauseRequestedEmail,
   sendPaymentReminderEmail,
+  sendPlanEndEmail,
   sendTrialExpiredEmail,
 } from "./billing";
 import { wasEmailSentRecently } from "./logger";
@@ -143,6 +152,50 @@ describe("sendPaymentReminderEmail: mailtype pr. niveau", () => {
     expect(mail.subject).toBe(
       "Sidste advarsel: faktura 1042 til TimeTrack er ikke betalt",
     );
+  });
+});
+
+// #1683: pladser, der er betalt længere end planen, står i mailene.
+describe("betalte ekstra pladser efter planen", () => {
+  const paidSeats = [
+    // Samme sidste dag i Danmark: én linje
+    { quantity: 3, endsAt: new Date("2027-09-02T21:59:59Z") },
+    { quantity: 1, endsAt: new Date("2027-09-02T21:59:59Z") },
+    { quantity: 2, endsAt: new Date("2027-10-31T22:59:59Z") },
+  ];
+  const lines = [
+    { count: 4, date: "2. september 2027" },
+    { count: 2, date: "31. oktober 2027" },
+  ];
+  const planEnd = (kind: "ending" | "ended") =>
+    sendPlanEndEmail({
+      kind,
+      to: "anna@example.com",
+      userName: "Anna",
+      userId: "u-1",
+      organizationId: "org-1",
+      endsAt: new Date("2027-01-20T22:59:59Z"),
+      paidSeats,
+      exportUrl: "https://example.com/data",
+      idempotencyKey: "plan/1",
+      handOver: async () => true,
+    });
+  it.each([
+    [
+      "bekræftelsen",
+      () =>
+        sendCancellationConfirmedEmail({
+          to: "anna@example.com",
+          userName: "Anna",
+          endDate: "20. januar 2027",
+          paidSeats,
+        }),
+    ],
+    ["mailen før slutdatoen", () => planEnd("ending")],
+    ["mailen efter slutdatoen", () => planEnd("ended")],
+  ])("%s får antal pr. slutdato", async (_n, sendMail) => {
+    await sendMail();
+    expect(h.props.paidSeats).toEqual(lines);
   });
 });
 

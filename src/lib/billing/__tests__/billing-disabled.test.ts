@@ -8,8 +8,9 @@ import {
 function fakeDb(rows: unknown[]) {
   const where = vi.fn().mockResolvedValue(rows);
   const select = vi.fn(() => ({ from: () => ({ where }) }));
+  const query = { verifications: { findFirst: async () => undefined } };
   // biome-ignore lint/suspicious/noExplicitAny: test-fake af Drizzle-handle
-  return { db: { select } as any, select };
+  return { db: { select, query } as any, select };
 }
 
 const freeMembers = ["a", "b", "c", "d", "e"].map((userId, i) => ({

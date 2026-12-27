@@ -136,6 +136,8 @@ describe.skipIf(!TEST_DATABASE_URL)(
         INSERT INTO organizations VALUES ('org-a'), ('solo');
         -- Spor af opsagte pladser: solo-orgens, brugerens eget og andres
         INSERT INTO verification VALUES
+          ('paid-seats:solo', 'paid-seats:solo', '[]'),
+          ('paid-seats:org-a', 'paid-seats:org-a', '[]'),
           ('seat-stop:s1', 'seat-stop:plan-1', 'with-plan:solo'),
           ('seat-stop:s2', 'seat-stop:plan-2', 'seats-only:victim'),
           ('seat-stop:s3', 'seat-stop:plan-3', 'with-plan:org-a'),
@@ -174,6 +176,7 @@ describe.skipIf(!TEST_DATABASE_URL)(
       ]);
       expect(await client`SELECT id FROM verification ORDER BY id`).toEqual([
         { id: "kode" },
+        { id: "paid-seats:org-a" },
         { id: "seat-stop:s3" },
         { id: "seat-stop:s4" },
       ]);

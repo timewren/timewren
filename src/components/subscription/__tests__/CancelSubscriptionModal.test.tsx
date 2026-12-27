@@ -193,10 +193,10 @@ describe("slutdatoer før bekræftelsen (#1683)", () => {
     act(() => button("next").click());
     return document.body.textContent ?? "";
   };
-  const data = (seats: string) => ({
+  const data = (seats: string, usableAfterPlan = true) => ({
     data: {
       planEndsAt: day("2027-01-20"),
-      seats: [{ quantity: 3, endsAt: day(seats) }],
+      seats: [{ quantity: 3, endsAt: day(seats), usableAfterPlan }],
     },
   });
 
@@ -220,10 +220,16 @@ describe("slutdatoer før bekræftelsen (#1683)", () => {
 
   it("planen slutter først: sidste brugsdag er planens slutdato", () => {
     const text = open(data("2027-03-01"));
-    expect(text).toContain(
-      'seatsAfterPlan {"date":"2027-03-01","lastDay":"2027-01-20"}',
-    );
+    expect(text).toContain('seatsAfterPlan {"date":"2027-03-01","free":3}');
     expect(text).not.toContain("membersKept");
+  });
+
+  it("er retten ikke sikker, loves kun brug til planens slutdato", () => {
+    const text = open(data("2027-03-01", false));
+    expect(text).toContain(
+      'seatsUntilPlan {"date":"2027-03-01","lastDay":"2027-01-20"}',
+    );
+    expect(text).not.toContain("seatsAfterPlan");
   });
 
   it("overgangen til Gratis følger den dato, opsigelsen giver, aldrig en ældre", () => {

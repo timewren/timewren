@@ -18,6 +18,8 @@ import { mailMarkup } from "./mail-markup";
 interface CancellationConfirmedEmailProps {
   userName: string;
   endDate: string;
+  /** Betalte ekstra pladser, der løber videre: antal og skrevet slutdato. */
+  paidSeats?: { count: number; date: string }[];
   locale?: string;
   /** Multibrand: brandet for modtagerens konto. Udeladt = build-brandet. */
   mailBrand?: MailBrand;
@@ -26,6 +28,7 @@ interface CancellationConfirmedEmailProps {
 export function CancellationConfirmedEmail({
   userName,
   endDate,
+  paidSeats = [],
   locale = "da",
   mailBrand,
 }: CancellationConfirmedEmailProps) {
@@ -51,6 +54,11 @@ export function CancellationConfirmedEmail({
           seats: FREE_MAX_SEATS,
         })}
       </EmailCallout>
+      {paidSeats.map((s) => (
+        <Text key={s.date} style={emailText}>
+          {t("cancel.paidSeats", { count: s.count, date: s.date })}
+        </Text>
+      ))}
       <Text style={emailMuted}>
         {mailMarkup(t("questions", { email: brand.supportEmail }), {
           mail: (label) => (

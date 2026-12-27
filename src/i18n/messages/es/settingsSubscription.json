@@ -289,7 +289,11 @@
     "planLineNoDate": "El plan está pagado hasta el final del periodo actual.",
     "seatsLine": "{count, plural, one {# plaza adicional está pagada hasta el {date} y no se renovará.} other {# plazas adicionales están pagadas hasta el {date} y no se renovarán.}}",
     "seatsLineNoDate": "{count, plural, one {# plaza adicional termina al acabar su periodo pagado y no se renovará.} other {# plazas adicionales terminan al acabar su periodo pagado y no se renovarán.}}",
-    "seatsAfterPlan": "Las plazas adicionales están pagadas hasta el {date}, pero se pueden usar hasta el {lastDay} inclusive, cuando termina el plan.",
+    "seatsRunning": "{count, plural, one {# plaza adicional está activa hasta el {date} y no se renovará.} other {# plazas adicionales están activas hasta el {date} y no se renovarán.}}",
+    "seatsPaidUnclear": "Si el plan termina antes, el uso solo es seguro hasta la fecha de fin del plan.",
+    "seatsPartlyPaid": "El periodo completo solo está pagado para {paid} de ellas. Si el plan termina antes, después solo se pueden usar las plazas pagadas.",
+    "seatsAfterPlan": "Las plazas adicionales se pueden usar hasta el {date} inclusive, también después de que termine el plan. Desde la fecha de fin del plan, la organización pasa a Gratis, con sitio para {free} usuarios más las plazas adicionales. Las demás funciones del plan no están incluidas.",
+    "seatsUntilPlan": "Las plazas adicionales están pagadas hasta el {date}, pero se pueden usar hasta el {lastDay} inclusive, cuando termina el plan.",
     "membersKept": "Cuando terminen las plazas, los miembros conservan el acceso mientras el plan esté activo y no se borra ningún dato. No podrás invitar a más personas hasta que haya sitio.",
     "undo": "Puedes reactivar el plan hasta que termine. Si cambias de opinión más adelante, puede que tengas que comprar las plazas de nuevo.",
     "endingTitle": "Tus plazas adicionales están canceladas",
@@ -306,7 +310,7 @@
     "reactivateLoading": "Comprobando tus plazas adicionales…",
     "reactivateUnknown": "Ahora mismo no podemos ver el estado de las plazas adicionales que tengas. Si reactivas ahora, solo continúa el plan.",
     "reactivateContinues": "Si reactivas ahora, {count, plural, one {# plaza adicional también continúa y se renovará de nuevo después del {date}.} other {# plazas adicionales también continúan y se renovarán de nuevo después del {date}.}}",
-    "reactivateLeftOut": "Si reactivas ahora, {count, plural, one {# plaza adicional no continúa. Está pagada hasta el {date} y hay que comprarla de nuevo si quieres conservarla.} other {# plazas adicionales no continúan. Están pagadas hasta el {date} y hay que comprarlas de nuevo si quieres conservarlas.}}",
-    "reactivateLeftOutNoDate": "Si reactivas ahora, {count, plural, one {# plaza adicional no continúa. Hay que comprarla de nuevo si quieres conservarla.} other {# plazas adicionales no continúan. Hay que comprarlas de nuevo si quieres conservarlas.}}"
+    "reactivateLeftOut": "Si reactivas ahora, {count, plural, one {# plaza adicional no continúa. Está pagada hasta el {date} y puede que haya que comprarla de nuevo si quieres conservarla.} other {# plazas adicionales no continúan. Están pagadas hasta el {date} y puede que haya que comprarlas de nuevo si quieres conservarlas.}}",
+    "reactivateLeftOutNoDate": "Si reactivas ahora, {count, plural, one {# plaza adicional no continúa. Puede que haya que comprarla de nuevo si quieres conservarla.} other {# plazas adicionales no continúan. Puede que haya que comprarlas de nuevo si quieres conservarlas.}}"
   }
 }

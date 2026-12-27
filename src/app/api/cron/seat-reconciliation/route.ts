@@ -7,6 +7,7 @@ import {
 import { syncSeatsToUsage } from "@/lib/billing/auto-seats";
 import { canAutoExpandTier } from "@/lib/billing/auto-seats-rules";
 import { isBillingEnabled } from "@/lib/billing/billing-enabled";
+import { syncPaidSeatsOnFree } from "@/lib/billing/paid-seats-sync";
 import { paidExtraSeats } from "@/lib/billing/seat-addons";
 import { expectedSeatsForSubscription } from "@/lib/billing/seats";
 import { isAluntaSeatsPlan } from "@/lib/config";
@@ -27,6 +28,9 @@ import {
 // uretmæssig blokering). Dagligt cron afstemmer mod Alunta (sandhedskilde,
 // auto-korrigerer) og mod faktisk medlemstal (alarm ved over-seat).
 // Schedule: dagligt 07:20 (cron-sidecar).
+
+/** Længste betalte periode er et år; lidt luft til opsigelse og slutdato. */
+const PAID_SEATS_LOOKBACK_MS = 400 * 24 * 60 * 60 * 1000;
 
 export const GET = withCronLogging("seat-reconciliation", async (_request) => {
   // Uden betalingsudbyder (selvhost) findes ingen planer eller prøveperioder
@@ -51,6 +55,7 @@ export const GET = withCronLogging("seat-reconciliation", async (_request) => {
       status: true,
       cancelAtPeriodEnd: true,
       planTier: true,
+      canceledAt: true,
       maxSeats: true,
       seatCount: true,
       storeProvider: true,
@@ -184,6 +189,30 @@ export const GET = withCronLogging("seat-reconciliation", async (_request) => {
     }
   }
 
+  // Er planen slut, kan ekstra pladser være betalt længere (#1683). Retten
+  // gemmes, når planen slutter; her fanges mistede webhooks og ældre
+  // opsigelser. Alunta læses kun. Er retten ikke entydig, ændres intet, og
+  // tilfældet tælles.
+  const oldest = new Date(Date.now() - PAID_SEATS_LOOKBACK_MS);
+  const planOver = subs.filter(
+    (s) =>
+      s.status === "canceled" &&
+      (s.planTier === "team" || s.planTier === "business") &&
+      (!s.canceledAt || s.canceledAt >= oldest) &&
+      !isStoreManaged(s),
+  );
+  const paidSeats = { granted: 0, none: 0, unclear: 0 };
+  for (const sub of planOver) {
+    try {
+      paidSeats[await syncPaidSeatsOnFree(db, sub)]++;
+      checked++;
+    } catch (err) {
+      failed++;
+      errors.push(cronFailure(sub.id, err));
+      console.error(`[Seat Reconciliation] ${sub.id}: betalte pladser fejlede`);
+    }
+  }
+
   captureCronErrors(errors, "/api/cron/seat-reconciliation");
 
   return {
@@ -193,7 +222,8 @@ export const GET = withCronLogging("seat-reconciliation", async (_request) => {
     metadata: {
       corrected,
       overSeat,
-      skippedInactive: subs.length - active.length,
+      skippedInactive: subs.length - active.length - planOver.length,
+      paidSeatsAfterPlan: paidSeats,
       ...(errors.length > 0 && { errors }),
     },
   };

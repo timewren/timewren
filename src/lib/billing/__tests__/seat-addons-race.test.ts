@@ -63,6 +63,7 @@ const db = {
   }),
 } as never;
 
+const SOLO_PLAN = "plan-solo-monthly";
 type Actor = "resume" | "cancel";
 interface Step {
   actor: Actor;
@@ -77,6 +78,7 @@ const invoke = (name: string, args: never[]) =>
   ](...args);
 
 beforeEach(() => {
+  vi.stubEnv("ALUNTA_PLAN_MONTHLY", SOLO_PLAN);
   vi.stubEnv("ALUNTA_PLAN_TEAM_MONTHLY", BASE_PLAN);
   vi.stubEnv("ALUNTA_PLAN_TEAM_SEATS", SEATS_PLAN);
   vi.spyOn(console, "error").mockImplementation(() => {});
@@ -101,7 +103,12 @@ const flows = {
     run: (): Promise<unknown> => keepSeats(db, owner),
   },
 };
-type Flow = (typeof flows)[keyof typeof flows];
+interface Flow {
+  /** Solo har ingen pladser. */
+  solo?: boolean;
+  before: () => Promise<unknown>;
+  run: () => Promise<unknown>;
+}
 
 /** Kør begge fra samme udgangspunkt. `pick` siger, hvis tur det er. */
 async function race(
@@ -112,8 +119,8 @@ async function race(
   notifyAdmin.mockClear();
   stops = new Map();
   fake = new FakeAlunta(new Date());
-  fake.add("base", { plan: BASE_PLAN, paidDays: 20 });
-  fake.add("seats", { quantity: 3, paidDays: 10 });
+  fake.add("base", { plan: flow.solo ? SOLO_PLAN : BASE_PLAN, paidDays: 20 });
+  if (!flow.solo) fake.add("seats", { quantity: 3, paidDays: 10 });
   holder.call = invoke;
   await flow.before();
 
@@ -197,6 +204,17 @@ function expectNoSeatsBehind(steps: Step[]) {
   expect(fake.charges, order(steps)).toEqual([]);
 }
 
+/** Løb planen, da opsigelsen til sidst læste den? */
+function planRanAtLastRead(steps: Step[]): boolean {
+  const read = steps.findLastIndex(
+    (s) => s.actor === "cancel" && /^(list|get:base)$/.test(s.call),
+  );
+  const last = steps
+    .slice(0, read)
+    .findLast((s) => /^(cancel|resume):base$/.test(s.call));
+  return last?.call === "resume:base";
+}
+
 /** De fire afgørende kald i den rækkefølge, de skete. */
 function decisive(steps: Step[]): string | null {
   const resumeAt = steps.findIndex((s) => s.call === "resume:seats");
@@ -253,10 +271,27 @@ it("i ingen mulig rækkefølge læser begge, før den anden har skrevet", () => 
 describe.each(Object.entries(flows))("opsigelse under %s", (_name, flow) => {
   it("alle rækkefølger: ingen pladser løber bag en opsagt plan", async () => {
     const seen = new Set<string | null>();
-    const count = await everyOrder(flow, ({ steps, cancelled }) => {
+    const count = await everyOrder(flow, ({ steps, resumed, cancelled }) => {
+      // Løber planen igen, bekræftes opsigelsen ikke, og det, den anden fane
+      // har lovet, holder
+      if (planRanAtLastRead(steps)) {
+        expect(cancelled.ok, order(steps)).toBe(false);
+        expect(resumed, order(steps)).toMatchObject({ ok: true });
+        expect(runs("seats"), order(steps)).toBe(
+          steps.some((s) => s.call === "resume:seats"),
+        );
+      }
       seen.add(decisive(steps));
       // Er planen nået at blive genaktiveret igen, siger svaret det
-      if (!cancelled.ok) expect(runs("base"), order(steps)).toBe(true);
+      if (!cancelled.ok) {
+        expect(runs("base"), order(steps)).toBe(true);
+        // Ingen må få at vide, at pladserne er opsagt, når de løber
+        if (runs("seats"))
+          expect(cancelled, order(steps)).toMatchObject({ seatsStopped: 0 });
+        expect(notifyAdmin.mock.calls.join(), order(steps)).not.toContain(
+          "pladser er opsagt",
+        );
+      }
       expectNoSeatsBehind(steps);
     });
     expect(count).toBeGreaterThan(20);
@@ -325,5 +360,40 @@ describe.each(Object.entries(flows))("opsigelse under %s", (_name, flow) => {
       resumed,
     );
     expect(notifyAdmin).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("opsigelse under genaktivering af Solo", () => {
+  const flow = { ...flows.genaktivering, solo: true };
+  /** Kontrollen efter opsigelsen: kundens liste og derefter planen. */
+  const isCheck = (step: Step, steps: Step[]) =>
+    step.actor === "cancel" &&
+    steps.some((s) => s.actor === "cancel" && s.call === "cancel:base") &&
+    steps.filter((s) => s.actor === "cancel" && s.call === "list").length >=
+      (step.call === "list" ? 1 : 2);
+
+  it.each([
+    ["ingen fejl", []],
+    ["listen fejler", ["list"]],
+    ["planen kan ikke læses", ["get:base"]],
+    ["begge fejler", ["list", "get:base"]],
+  ])("alle rækkefølger, %s", async (_n, broken) => {
+    await everyOrder(
+      flow,
+      ({ steps, cancelled }) => {
+        if (planRanAtLastRead(steps)) {
+          expect(cancelled.ok, order(steps)).toBe(false);
+        }
+        if (cancelled.ok) {
+          // Solo-kunden får intet at vide om pladser
+          expect(cancelled.seatsUnconfirmed, order(steps)).toBe(false);
+        } else {
+          expect(cancelled.failed, order(steps)).toBe("plan");
+          expect(notifyAdmin, order(steps)).toHaveBeenCalled();
+        }
+        if (broken.length === 2) expect(cancelled.ok).toBe(false);
+      },
+      (step, steps) => broken.includes(step.call) && isCheck(step, steps),
+    );
   });
 });

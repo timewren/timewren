@@ -289,7 +289,11 @@
     "planLineNoDate": "Der Tarif ist bis zum Ende des laufenden Zeitraums bezahlt.",
     "seatsLine": "{count, plural, one {# zusätzlicher Platz ist bis zum {date} bezahlt und wird nicht verlängert.} other {# zusätzliche Plätze sind bis zum {date} bezahlt und werden nicht verlängert.}}",
     "seatsLineNoDate": "{count, plural, one {# zusätzlicher Platz endet mit dem bezahlten Zeitraum und wird nicht verlängert.} other {# zusätzliche Plätze enden mit dem bezahlten Zeitraum und werden nicht verlängert.}}",
-    "seatsAfterPlan": "Die zusätzlichen Plätze sind bis zum {date} bezahlt, können aber nur bis einschließlich {lastDay} genutzt werden, wenn der Tarif endet.",
+    "seatsRunning": "{count, plural, one {# zusätzlicher Platz läuft bis zum {date} und wird nicht verlängert.} other {# zusätzliche Plätze laufen bis zum {date} und werden nicht verlängert.}}",
+    "seatsPaidUnclear": "Endet der Tarif zuerst, ist die Nutzung nur bis zum Enddatum des Tarifs sicher.",
+    "seatsPartlyPaid": "Der gesamte Zeitraum ist nur für {paid} davon bezahlt. Endet der Tarif zuerst, können danach nur die bezahlten Plätze genutzt werden.",
+    "seatsAfterPlan": "Die zusätzlichen Plätze können bis einschließlich {date} genutzt werden, auch nachdem der Tarif beendet ist. Ab dem Enddatum des Tarifs nutzt die Organisation Gratis mit Platz für {free} Nutzer plus die zusätzlichen Plätze. Die übrigen Funktionen des Tarifs sind nicht enthalten.",
+    "seatsUntilPlan": "Die zusätzlichen Plätze sind bis zum {date} bezahlt, können aber nur bis einschließlich {lastDay} genutzt werden, wenn der Tarif endet.",
     "membersKept": "Wenn die Plätze enden, behalten die Mitglieder ihren Zugang, solange der Tarif läuft, und es werden keine Daten gelöscht. Du kannst erst wieder jemanden einladen, wenn Platz ist.",
     "undo": "Du kannst den Tarif reaktivieren, bis er endet. Wenn du es dir später anders überlegst, musst du die Plätze eventuell erneut kaufen.",
     "endingTitle": "Deine zusätzlichen Plätze sind gekündigt",
@@ -306,7 +310,7 @@
     "reactivateLoading": "Status deiner zusätzlichen Plätze wird geladen…",
     "reactivateUnknown": "Wir können den Status eventueller zusätzlicher Plätze gerade nicht sehen. Wenn du jetzt reaktivierst, läuft nur der Tarif weiter.",
     "reactivateContinues": "Wenn du jetzt reaktivierst, {count, plural, one {läuft # zusätzlicher Platz ebenfalls weiter und wird nach dem {date} wieder verlängert.} other {laufen # zusätzliche Plätze ebenfalls weiter und werden nach dem {date} wieder verlängert.}}",
-    "reactivateLeftOut": "Wenn du jetzt reaktivierst, {count, plural, one {läuft # zusätzlicher Platz nicht weiter. Er ist bis zum {date} bezahlt und muss erneut gekauft werden, wenn du ihn behalten möchtest.} other {laufen # zusätzliche Plätze nicht weiter. Sie sind bis zum {date} bezahlt und müssen erneut gekauft werden, wenn du sie behalten möchtest.}}",
-    "reactivateLeftOutNoDate": "Wenn du jetzt reaktivierst, {count, plural, one {läuft # zusätzlicher Platz nicht weiter. Er muss erneut gekauft werden, wenn du ihn behalten möchtest.} other {laufen # zusätzliche Plätze nicht weiter. Sie müssen erneut gekauft werden, wenn du sie behalten möchtest.}}"
+    "reactivateLeftOut": "Wenn du jetzt reaktivierst, {count, plural, one {läuft # zusätzlicher Platz nicht weiter. Er ist bis zum {date} bezahlt und muss eventuell erneut gekauft werden, wenn du ihn behalten möchtest.} other {laufen # zusätzliche Plätze nicht weiter. Sie sind bis zum {date} bezahlt und müssen eventuell erneut gekauft werden, wenn du sie behalten möchtest.}}",
+    "reactivateLeftOutNoDate": "Wenn du jetzt reaktivierst, {count, plural, one {läuft # zusätzlicher Platz nicht weiter. Er muss eventuell erneut gekauft werden, wenn du ihn behalten möchtest.} other {laufen # zusätzliche Plätze nicht weiter. Sie müssen eventuell erneut gekauft werden, wenn du sie behalten möchtest.}}"
   }
 }

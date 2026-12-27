@@ -108,6 +108,7 @@
     "body": "{brand} aboneliğin iptal edildi. **{date}** tarihine kadar tüm özelliklere erişimin var.",
     "calloutTitle": "Şimdi ne olacak?",
     "calloutBody": "{date} tarihinden sonra hesap Free planında devam eder; bu planda {clients} aktif müşteri ve {seats} kullanıcı için yer vardır. Verilerin saklanır ve onları yine dışa aktarabilirsin.",
+    "paidSeats": "Ödemesi yapılmış ek kullanıcı yerleri buna eklenir: {count}, son kullanım günü {date}.",
     "subject": "TimeTrack aboneliğin iptal edildi"
   },
   "prepaid": {

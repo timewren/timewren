@@ -17,6 +17,7 @@ vi.mock("@/lib/alunta", async (importActual) => ({
             holder.api[name](...args),
       },
     ),
+    invoices: { list: (...args: never[]) => holder.api.listInvoices(...args) },
   },
 }));
 const notifyAdmin = vi.hoisted(() => vi.fn(async (..._args: unknown[]) => {}));
@@ -59,6 +60,7 @@ const db = {
         if (stopsFail) throw new Error("databasen svarer ikke");
         return [...stops.values()].filter((r) => r.identifier === param(where));
       },
+      findFirst: async () => undefined,
     },
   },
   insert: () => ({
@@ -74,12 +76,14 @@ const db = {
   }),
 } as never;
 
+const SOLO_PLAN = "plan-solo-monthly";
 const BUSINESS_PLAN = "plan-business-monthly";
 const BUSINESS_SEATS = "plan-business-seats";
 
 let fake: FakeAlunta;
 beforeEach(() => {
   vi.useFakeTimers({ now: new Date("2027-01-01T12:00:00Z") });
+  vi.stubEnv("ALUNTA_PLAN_MONTHLY", SOLO_PLAN);
   vi.stubEnv("ALUNTA_PLAN_TEAM_MONTHLY", BASE_PLAN);
   vi.stubEnv("ALUNTA_PLAN_TEAM_SEATS", SEATS_PLAN);
   vi.stubEnv("ALUNTA_PLAN_BUSINESS_MONTHLY", BUSINESS_PLAN);
@@ -130,7 +134,13 @@ describe("kundens egen opsigelse stopper begge fornyelser", () => {
       const preview = await previewCancellation(db, owner, "base");
       expect(preview).toEqual({
         planEndsAt: new Date(fake.inDays(plan.paidDays)),
-        seats: [{ quantity: 3, endsAt: new Date(fake.inDays(seats.paidDays)) }],
+        seats: [
+          {
+            quantity: 3,
+            endsAt: new Date(fake.inDays(seats.paidDays)),
+            usableAfterPlan: true,
+          },
+        ],
       });
       expect(fake.writes).toEqual([]);
 
@@ -152,6 +162,20 @@ describe("kundens egen opsigelse stopper begge fornyelser", () => {
     expect(await cancel()).toMatchObject({ ok: true, needsReview: false });
     expect(fake.writes).toEqual(["cancel:base"]);
   });
+
+  it.each([
+    ["Solo kan ikke have pladser", SOLO_PLAN, false, 0],
+    ["Team kan have fået pladser imens", BASE_PLAN, true, 1],
+  ])(
+    "kan listen ikke læses efter opsigelsen: %s",
+    async (_n, plan, seatsUnconfirmed, alarms) => {
+      fake.add("base", { plan });
+      fake.before("cancel", "base", () => fake.failOnce("list"));
+      expect(await cancel()).toMatchObject({ ok: true, seatsUnconfirmed });
+      expect(fake.sub("base").status).toBe("under_cancellation");
+      expect(notifyAdmin).toHaveBeenCalledTimes(alarms);
+    },
+  );
 
   it("pladser, der allerede er opsagt, røres ikke igen", async () => {
     fake.add("base", { plan: BASE_PLAN });

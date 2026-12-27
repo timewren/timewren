@@ -65,13 +65,11 @@ export function clientLimitMessage(
 export const FREE_MEMBER_LOCKED_MESSAGE = `Organisationen er på Gratis, som har plads til ${FREE_MAX_SEATS} brugere. Dine data er gemt — bed ejeren om at opgradere for at få adgang igen.`;
 
 /** Samme besked på kaldets sprog (dansk uden kontekst). */
-export function freeMemberLockedMessage(locale?: string | null): string {
-  return sharedT(
-    "sharedLabels",
-    "freeMemberLocked",
-    { seats: FREE_MAX_SEATS },
-    locale,
-  );
+export function freeMemberLockedMessage(
+  locale?: string | null,
+  seats: number = FREE_MAX_SEATS,
+): string {
+  return sharedT("sharedLabels", "freeMemberLocked", { seats }, locale);
 }
 
 export interface FreeSeatCandidate {

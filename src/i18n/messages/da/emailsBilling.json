@@ -126,6 +126,7 @@
     "body": "Dit {brand}-abonnement er annulleret. Du har adgang til alle funktioner indtil **{date}**.",
     "calloutTitle": "Hvad sker der nu?",
     "calloutBody": "Efter {date} fortsætter kontoen på Gratis med plads til {clients} aktive kunder og {seats} brugere. Dine data bliver liggende, og du kan stadig eksportere dem.",
+    "paidSeats": "Betalte ekstra pladser kommer oven i: {count} til og med {date}.",
     "subject": "Dit TimeTrack-abonnement er annulleret"
   },
   "planEnding": {
@@ -134,6 +135,7 @@
     "footerNote": "Du modtager denne mail, fordi dit abonnement er opsagt.",
     "body": "Dit abonnement på TimeTrack er opsagt. Du har adgang som nu til og med den **{date}**.",
     "free": "Derefter fortsætter kontoen på Gratis, som har plads til {seats} brugere og {clients} aktive kunder. Er der flere brugere på kontoen, bliver de ekstra sat på pause.",
+    "paidSeats": "Betalte ekstra pladser kommer oven i: {count} til og med {date}.",
     "data": "Alle dine kunder, projekter og timer bliver på kontoen, og du kan eksportere dem som CSV eller JSON.",
     "button": "Eksportér data",
     "subject": "Dit abonnement på TimeTrack slutter den {date}"

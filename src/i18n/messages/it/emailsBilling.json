@@ -108,6 +108,7 @@
     "body": "Il tuo abbonamento a {brand} è stato annullato. Hai accesso a tutte le funzioni fino al **{date}**.",
     "calloutTitle": "Cosa succede ora?",
     "calloutBody": "Dopo il {date} l'account prosegue con Free, con spazio per {clients} clienti attivi e {seats} utenti. I tuoi dati restano salvati e puoi ancora esportarli.",
+    "paidSeats": "Si aggiungono i posti extra già pagati: {count} fino al {date} incluso.",
     "subject": "Il tuo abbonamento a TimeTrack è stato annullato"
   },
   "prepaid": {

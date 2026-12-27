@@ -20,6 +20,8 @@ interface PlanEndEmailProps {
   exportUrl: string;
   maxSeats: number;
   maxActiveClients: number;
+  /** Betalte ekstra pladser, der løber videre: antal og skrevet slutdato. */
+  paidSeats?: { count: number; date: string }[];
   locale?: string;
   /** Multibrand: brandet for modtagerens konto. Udeladt = build-brandet. */
   mailBrand?: MailBrand;
@@ -36,6 +38,7 @@ export function PlanEndEmail({
   exportUrl,
   maxSeats,
   maxActiveClients,
+  paidSeats = [],
   locale = "da",
   mailBrand,
 }: PlanEndEmailProps) {
@@ -58,6 +61,11 @@ export function PlanEndEmail({
       <Text style={emailText}>
         {t(`${key}.free`, { seats: maxSeats, clients: maxActiveClients })}
       </Text>
+      {paidSeats.map((s) => (
+        <Text key={s.date} style={emailText}>
+          {t("planEnding.paidSeats", { count: s.count, date: s.date })}
+        </Text>
+      ))}
       <Text style={emailText}>{t(`${key}.data`)}</Text>
       <EmailButton href={exportUrl}>{t(`${key}.button`)}</EmailButton>
       <Text style={emailMuted}>

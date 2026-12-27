@@ -125,6 +125,7 @@
     "body": "Dein {brand}-Abonnement wurde gekündigt. Du hast bis zum **{date}** Zugriff auf alle Funktionen.",
     "calloutTitle": "Was passiert jetzt?",
     "calloutBody": "Nach dem {date} läuft das Konto im kostenlosen Tarif weiter, mit Platz für {clients} aktive Kunden und {seats} Benutzer. Deine Daten bleiben erhalten, und du kannst sie weiterhin exportieren.",
+    "paidSeats": "Bereits bezahlte zusätzliche Plätze kommen hinzu: {count} bis einschließlich {date}.",
     "subject": "Dein TimeTrack-Abonnement wurde gekündigt"
   },
   "planEnding": {
@@ -133,6 +134,7 @@
     "footerNote": "Du erhältst diese E-Mail, weil dein Abonnement gekündigt wurde.",
     "body": "Dein TimeTrack-Abonnement wurde gekündigt. Bis einschließlich **{date}** hast du denselben Zugriff wie jetzt.",
     "free": "Danach läuft das Konto im Tarif Gratis weiter, der Platz für {seats} Nutzer und {clients} aktive Kunden bietet. Hat das Konto mehr Nutzer, werden die übrigen pausiert.",
+    "paidSeats": "Bereits bezahlte zusätzliche Plätze kommen hinzu: {count} bis einschließlich {date}.",
     "data": "Alle deine Kunden, Projekte und Stunden bleiben im Konto, und du kannst sie als CSV oder JSON exportieren.",
     "button": "Daten exportieren",
     "subject": "Dein TimeTrack-Abonnement endet am {date}"

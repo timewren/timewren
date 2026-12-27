@@ -278,14 +278,16 @@ describe("freeSeatHolderIds (nedgradering af teams til Gratis)", () => {
   });
 });
 
-/** db-fake: select().from().where() → medlemsrækkerne. */
+/** db-fake: medlemsrækkerne og organisationens betalte ekstra pladser. */
 function fakeMembersDb(
   rows: { userId: string; role: string; createdAt: Date }[],
+  paidSeats?: { value: string },
 ) {
   const where = vi.fn().mockResolvedValue(rows);
   const select = vi.fn(() => ({ from: () => ({ where }) }));
+  const query = { verifications: { findFirst: async () => paidSeats } };
   // biome-ignore lint/suspicious/noExplicitAny: test-fake af Drizzle-handle
-  return { select } as any;
+  return { select, query } as any;
 }
 
 describe("isFreeTierMemberLocked", () => {
@@ -311,6 +313,30 @@ describe("isFreeTierMemberLocked", () => {
     expect(await isFreeTierMemberLocked(db, "org", "m2")).toBe(false);
     expect(await isFreeTierMemberLocked(db, "org", "m3")).toBe(true);
     expect(await isFreeTierMemberLocked(db, "org", "m4")).toBe(true);
+  });
+
+  it("holder ekstra pladser åbne, til de udløber, også uden plan (#1683)", async () => {
+    const seats = (days: number) => ({
+      uuid: `seats-${days}`,
+      quantity: 1,
+      endsAt: new Date(Date.now() + days * 86_400_000),
+    });
+    const locked = async (value: string) => {
+      const db = fakeMembersDb(five, { value });
+      const result: string[] = [];
+      for (const { userId } of five) {
+        if (await isFreeTierMemberLocked(db, "org", userId))
+          result.push(userId);
+      }
+      return result;
+    };
+    expect(await locked(JSON.stringify([seats(5)]))).toEqual(["m4"]);
+    expect(await locked(JSON.stringify([seats(5), seats(9)]))).toEqual([]);
+    expect(await locked(JSON.stringify([seats(-1), seats(9)]))).toEqual(["m4"]);
+    // Udløbet eller ulæselig: Gratis' egne pladser
+    for (const value of [JSON.stringify([seats(-1)]), "{}", "x", "[null]"]) {
+      expect(await locked(value)).toEqual(["m3", "m4"]);
+    }
   });
 
   it("låser ikke en bruger der ikke er medlem af orgen", async () => {

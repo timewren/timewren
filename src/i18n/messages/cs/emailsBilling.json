@@ -108,6 +108,7 @@
     "body": "Tvoje předplatné {brand} bylo zrušeno. Ke všem funkcím máš přístup do **{date}**.",
     "calloutTitle": "Co bude dál?",
     "calloutBody": "Po {date} bude účet pokračovat na tarifu Free. Limit aktivních klientů: {clients}, limit uživatelů: {seats}. Tvoje data zůstanou uložená a stále je můžeš exportovat.",
+    "paidSeats": "Navíc zůstávají už zaplacená místa: {count}, do {date} včetně.",
     "subject": "Tvoje předplatné TimeTrack bylo zrušeno"
   },
   "prepaid": {

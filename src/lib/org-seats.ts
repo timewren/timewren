@@ -1,5 +1,6 @@
 import { and, desc, eq, isNull, or, sql } from "drizzle-orm";
 import { capacityLimitsApply } from "./billing/capacity-gate";
+import { paidSeatsOnFree } from "./billing/paid-seats-on-free";
 import { isFreeSubscription, planLimits } from "./billing/plan-limits";
 import { db } from "./db";
 import * as schema from "./db/schema";
@@ -30,7 +31,8 @@ const SUB_COLUMNS = {
  * Shared by the invitation + accept seat checks and domain auto-join.
  * Gratis-tier always gets FREE_MAX_SEATS regardless of the stored maxSeats:
  * rows downgraded before 1/10-2026 still store 1, and canceled payers keep
- * their old (higher) paid count.
+ * their old (higher) paid count. Extra seats that are paid for longer than
+ * the plan come on top until their own end date (#1683).
  *
  * `isPaid`: the seats belong to a subscription at a payment provider.
  * `handle`: the transaction to read in, when the organisation is locked.
@@ -75,7 +77,8 @@ export async function resolveOrgSeatPolicy(
   }
   if (sub && isFreeSubscription(sub)) {
     return {
-      maxSeats: planLimits("free").maxSeats,
+      maxSeats:
+        planLimits("free").maxSeats + (await paidSeatsOnFree(handle, orgId)),
       isFree: true,
       isPaid: false,
     };

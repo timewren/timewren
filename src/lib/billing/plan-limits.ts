@@ -5,6 +5,7 @@ import type { db as DbHandle } from "@/lib/db";
 import { clients, members } from "@/lib/db/schema";
 import { appCodeError } from "@/lib/trpc/app-code";
 import { capacityLimitsApply } from "./capacity-gate";
+import { paidSeatsOnFree } from "./paid-seats-on-free";
 import {
   clientLimitMessage,
   FREE_MAX_ACTIVE_CLIENTS,
@@ -113,8 +114,8 @@ export const FREE_TIER_SUBSCRIPTION_FIELDS = {
 
 /**
  * True hvis brugeren er medlem nr. 4+ i en org på Gratis og derfor er låst
- * (se freeSeatHolderIds for rækkefølgen). Slår kun op i DB når orgen har
- * flere medlemmer end Gratis giver plads til.
+ * (se freeSeatHolderIds for rækkefølgen). Ekstra pladser, der er betalt
+ * længere end planen, tæller med til deres slutdato (#1683).
  */
 export async function isFreeTierMemberLocked(
   db: Db,
@@ -133,7 +134,8 @@ export async function isFreeTierMemberLocked(
   if (rows.length <= FREE_MAX_SEATS) return false;
   // Ikke-medlemmer (fx en personlig fallback-kontekst) låses ikke her.
   if (!rows.some((r) => r.userId === userId)) return false;
-  return !freeSeatHolderIds(rows).has(userId);
+  const limit = FREE_MAX_SEATS + (await paidSeatsOnFree(db, orgId));
+  return !freeSeatHolderIds(rows, limit).has(userId);
 }
 
 /** True for et abonnement på Gratis-tieren (status eller tier "free"). */

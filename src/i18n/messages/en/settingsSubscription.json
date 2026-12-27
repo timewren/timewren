@@ -297,7 +297,11 @@
     "planLineNoDate": "The plan is paid until the end of the current period.",
     "seatsLine": "{count, plural, one {# extra seat is paid until {date} and will not renew.} other {# extra seats are paid until {date} and will not renew.}}",
     "seatsLineNoDate": "{count, plural, one {# extra seat ends when its paid period is over and will not renew.} other {# extra seats end when their paid period is over and will not renew.}}",
-    "seatsAfterPlan": "The extra seats are paid until {date}, but can be used up to and including {lastDay}, when the plan ends.",
+    "seatsRunning": "{count, plural, one {# extra seat runs until {date} and will not renew.} other {# extra seats run until {date} and will not renew.}}",
+    "seatsPaidUnclear": "If the plan ends first, use is only certain until the plan's end date.",
+    "seatsPartlyPaid": "The whole period is only paid for {paid} of them. If the plan ends first, only the paid seats can be used after that.",
+    "seatsAfterPlan": "The extra seats can be used up to and including {date}, also after the plan has ended. From the plan's end date, the organisation is on Free with room for {free} users plus the extra seats. The plan's other features are not included.",
+    "seatsUntilPlan": "The extra seats are paid until {date}, but can be used up to and including {lastDay}, when the plan ends.",
     "membersKept": "When the seats end, members keep their access for as long as the plan runs, and no data is deleted. You cannot invite more people until there is room.",
     "undo": "You can reactivate the plan until it ends. If you change your mind later, you may have to buy the seats again.",
     "endingTitle": "Your extra seats are cancelled",
@@ -314,7 +318,7 @@
     "reactivateLoading": "Checking your extra seats…",
     "reactivateUnknown": "We cannot see the status of any extra seats right now. If you reactivate now, only the plan continues.",
     "reactivateContinues": "If you reactivate now, {count, plural, one {# extra seat also continues and renews again after {date}.} other {# extra seats also continue and renew again after {date}.}}",
-    "reactivateLeftOut": "If you reactivate now, {count, plural, one {# extra seat does not continue. It is paid until {date} and has to be bought again if you want to keep it.} other {# extra seats do not continue. They are paid until {date} and have to be bought again if you want to keep them.}}",
-    "reactivateLeftOutNoDate": "If you reactivate now, {count, plural, one {# extra seat does not continue. It has to be bought again if you want to keep it.} other {# extra seats do not continue. They have to be bought again if you want to keep them.}}"
+    "reactivateLeftOut": "If you reactivate now, {count, plural, one {# extra seat does not continue. It is paid until {date} and may have to be bought again if you want to keep it.} other {# extra seats do not continue. They are paid until {date} and may have to be bought again if you want to keep them.}}",
+    "reactivateLeftOutNoDate": "If you reactivate now, {count, plural, one {# extra seat does not continue. It may have to be bought again if you want to keep it.} other {# extra seats do not continue. They may have to be bought again if you want to keep them.}}"
   }
 }

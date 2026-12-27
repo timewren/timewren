@@ -108,6 +108,7 @@
     "body": "{brand} 구독이 취소되었습니다. **{date}**까지 모든 기능을 이용하실 수 있습니다.",
     "calloutTitle": "앞으로 어떻게 되나요?",
     "calloutBody": "{date} 이후 계정은 Free 요금제로 계속 이용되며, 활성 고객 {clients}곳과 사용자 {seats}명까지 이용할 수 있습니다. 데이터는 그대로 유지되며, 계속 내보낼 수 있습니다.",
+    "paidSeats": "이미 결제한 추가 좌석은 별도로 이용할 수 있습니다: {count}석, {date}까지.",
     "subject": "TimeTrack 구독이 취소되었습니다"
   },
   "prepaid": {

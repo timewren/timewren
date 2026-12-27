@@ -8,6 +8,7 @@ import { isHostAuthEnabled } from "@/lib/auth/host-auth";
 import { countOtherSeats } from "@/lib/auth/seat-claim";
 import { canAutoExpandTier } from "@/lib/billing/auto-seats-rules";
 import { capacityLimitsApply } from "@/lib/billing/capacity-gate";
+import { paidSeatsOnFree } from "@/lib/billing/paid-seats-on-free";
 import { isFreeSubscription, planLimits } from "@/lib/billing/plan-limits";
 import { countSeatUsage } from "@/lib/billing/seat-usage";
 import { maxSeatsForTier, seatPriceForTier } from "@/lib/config";
@@ -656,7 +657,7 @@ export const organizationRouter = router({
     // Gratis-tierens faste pladsloft — spejler resolveOrgMaxSeats (invite-hooks).
     const isFree = !!sub && isFreeSubscription(sub);
     const maxSeats = isFree
-      ? planLimits("free").maxSeats
+      ? planLimits("free").maxSeats + (await paidSeatsOnFree(ctx.db, ctx.orgId))
       : (sub?.maxSeats ?? 1);
     const planTier = isFree ? "free" : (sub?.planTier ?? "solo");
     // Team/Business med Alunta-kobling får automatisk en plads mere ved

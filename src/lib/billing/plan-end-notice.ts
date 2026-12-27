@@ -28,6 +28,7 @@ import { isStoreManaged } from "@/lib/store-billing/state";
 import { type CronFailure, cronFailure } from "@/lib/utils/sentry";
 import { resolveActiveSubscription } from "./governing-subscription";
 import { isAfterMailStart, mailStart } from "./mail-start";
+import { paidSeatsAfterPlan } from "./paid-seats-on-free";
 import {
   cancelledOn,
   duePlanEndNotice,
@@ -271,6 +272,11 @@ async function deliver(subscriptionId: string, now: Date): Promise<boolean> {
       userId: user.id,
       organizationId: sub.organizationId,
       endsAt: notice.endsAt,
+      paidSeats: await paidSeatsAfterPlan(
+        db,
+        sub.organizationId,
+        notice.endsAt,
+      ),
       exportUrl: `${getAppUrl()}/dashboard/settings/data`,
       idempotencyKey: `${TEMPLATE[kind]}/${id}/${claimedAt.getTime()}`,
       handOver: async () => {

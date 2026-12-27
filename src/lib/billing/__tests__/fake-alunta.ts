@@ -3,7 +3,7 @@ import { AluntaApiError, type AluntaSubscription } from "@/lib/alunta";
 export const BASE_PLAN = "plan-team-monthly";
 export const SEATS_PLAN = "plan-team-seats";
 
-type Op = "list" | "get" | "cancel" | "resume" | "cancelPreview";
+type Op = "list" | "get" | "cancel" | "resume" | "cancelPreview" | "invoices";
 
 /**
  * Alunta i hukommelsen: abonnementer med betalte perioder, opsigelse uden
@@ -13,6 +13,12 @@ type Op = "list" | "get" | "cancel" | "resume" | "cancelPreview";
 export class FakeAlunta {
   subs = new Map<string, AluntaSubscription>();
   charges: { uuid: string; at: string }[] = [];
+  /**
+   * Fakturaens tilstand pr. abonnement. Uden en post er perioden betalt, og med
+   * null er der kun `extraInvoices`.
+   */
+  invoices = new Map<string, Record<string, unknown> | null>();
+  extraInvoices: Record<string, unknown>[] = [];
   /** Kald, der ændrer noget, i rækkefølge. */
   writes: string[] = [];
   private failures: { op: Op; uuid?: string; error: Error }[] = [];
@@ -45,6 +51,7 @@ export class FakeAlunta {
         replaces === null ? null : { replaces_subscription_uuids: replaces },
       interval: opts.months ?? 1,
       quantity: opts.quantity ?? 1,
+      unit_price: 100,
       trial: null,
       plan: { uuid: opts.plan ?? SEATS_PLAN, name: "Plan" },
       customer: {
@@ -109,6 +116,13 @@ export class FakeAlunta {
     sub.current_period_end = end.toISOString();
   }
 
+  /** Den betalte periodes første dag: ét interval før slutdatoen. */
+  private periodStart(sub: AluntaSubscription): string {
+    const start = new Date(sub.current_period_end as string);
+    start.setUTCMonth(start.getUTCMonth() - sub.interval);
+    return start.toISOString();
+  }
+
   private enter(op: Op, uuid?: string) {
     const hook = this.hooks.findIndex((h) => h.op === op && h.uuid === uuid);
     if (hook >= 0) this.hooks.splice(hook, 1)[0].run();
@@ -132,6 +146,38 @@ export class FakeAlunta {
             (customerUuid && s.customer?.uuid === customerUuid),
         )
         .map((s) => structuredClone(s));
+    },
+    listInvoices: async (query: { customer_uuid?: string }) => {
+      this.enter("invoices");
+      const data = [...this.subs.values()]
+        .filter(
+          (s) =>
+            s.customer?.uuid === query.customer_uuid &&
+            this.invoices.get(s.uuid) !== null,
+        )
+        .map((s) => ({
+          status: "paid",
+          is_cancelled: false,
+          outstanding: 0,
+          invoice_lines: [
+            {
+              subscription_uuid: s.uuid,
+              period_start: this.periodStart(s),
+              period_end: `${new Date(
+                new Date(s.current_period_end as string).getTime() - 1000,
+              ).toLocaleDateString("sv-SE", {
+                timeZone: "Europe/Copenhagen",
+              })}T00:00:00.000000Z`,
+              is_proration: false,
+              total: (s.quantity ?? 0) * Number(s.unit_price),
+            },
+          ],
+          ...this.invoices.get(s.uuid),
+        }));
+      return {
+        data: [...data, ...this.extraInvoices],
+        meta: { current_page: 1, last_page: 1 },
+      };
     },
     get: async (uuid: string) => {
       this.enter("get", uuid);

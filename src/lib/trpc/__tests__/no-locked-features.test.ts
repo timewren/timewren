@@ -312,6 +312,8 @@ function makeDb(scenario: Scenario) {
         findFirst: vi.fn(async () => scenario.sub ?? undefined),
       },
       members: { findFirst: vi.fn(async () => ({ role: "owner" })) },
+      // Ingen betalte ekstra pladser efter planen
+      verifications: { findFirst: vi.fn(async () => undefined) },
     },
     select: vi.fn(() => ({
       from: () => ({ where: vi.fn().mockResolvedValue(rows) }),

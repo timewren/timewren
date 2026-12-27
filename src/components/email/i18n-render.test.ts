@@ -147,6 +147,7 @@ const templates: Record<
       exportUrl: "https://example.com/data",
       maxSeats: 3,
       maxActiveClients: 3,
+      paidSeats: [{ count: 41, date: "17.09.2027" }],
       locale,
     }),
   PlanEndedEmail: (locale) =>
@@ -157,6 +158,7 @@ const templates: Record<
       exportUrl: "https://example.com/data",
       maxSeats: 3,
       maxActiveClients: 3,
+      paidSeats: [{ count: 41, date: "17.09.2027" }],
       locale,
     }),
   TrialEndingChargeEmail: (locale) =>
@@ -172,6 +174,7 @@ const templates: Record<
     createElement(CancellationConfirmedEmail, {
       userName: "Test",
       endDate: "1. december 2026",
+      paidSeats: [{ count: 41, date: "17.09.2027" }],
       locale,
     }),
   PauseRequestedEmail: (locale) =>
@@ -404,6 +407,19 @@ const templates: Record<
       locale,
     }),
 };
+
+describe("betalte ekstra pladser i opsigelsesmailene (#1683)", () => {
+  it.each(["CancellationConfirmedEmail", "PlanEndingEmail", "PlanEndedEmail"])(
+    "%s siger antal og slutdato på alle sprog",
+    async (name) => {
+      for (const locale of LOCALES) {
+        const text = await render(templates[name](locale), { plainText: true });
+        expect(text, locale).toContain("41");
+        expect(text, locale).toContain("17.09.2027");
+      }
+    },
+  );
+});
 
 // Rå nøglenavne som "emailsAuth.welcome.intro" eller "shell.sentVia"
 const RAW_KEY = /\b(?:emails\w*|shell|personal)\.[a-z]\w*(?:\.\w+)*/;

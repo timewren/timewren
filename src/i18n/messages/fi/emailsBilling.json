@@ -108,6 +108,7 @@
     "body": "{brand}-tilauksesi on peruttu. Sinulla on pääsy kaikkiin ominaisuuksiin päivään **{date}** asti.",
     "calloutTitle": "Mitä tapahtuu nyt?",
     "calloutBody": "Päivämäärän {date} jälkeen tili jatkaa Free-paketilla, jossa on tilaa {clients} aktiiviselle asiakkaalle ja {seats} käyttäjälle. Tietosi säilyvät, ja voit edelleen viedä ne.",
+    "paidSeats": "Lisäksi käytössä ovat jo maksetut lisäpaikat: {count}, viimeinen käyttöpäivä {date}.",
     "subject": "TimeTrack-tilauksesi on peruttu"
   },
   "prepaid": {

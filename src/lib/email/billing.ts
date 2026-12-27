@@ -14,6 +14,7 @@ import {
 import { TrialExpiredEmail } from "@/components/email/TrialExpiredEmail";
 import { toIntlLocale } from "@/i18n/format-locale";
 import type { FirstPayment } from "@/lib/billing/first-payment";
+import type { PaidSeats } from "@/lib/billing/paid-seats-on-free";
 import {
   formatOutstanding,
   type LinkInvoice,
@@ -493,10 +494,29 @@ export async function sendTrialExpiredEmail({
 
 // ─── Cancellation Confirmed ─────────────────────────────────────────
 
+/** Betalte ekstra pladser, der løber videre efter planen (#1683). */
+function paidSeatLines(
+  seats: readonly Pick<PaidSeats, "quantity" | "endsAt">[],
+  locale: string,
+) {
+  const byDate = new Map<string, number>();
+  for (const s of seats) {
+    const date = s.endsAt.toLocaleDateString(toIntlLocale(locale), {
+      day: "numeric",
+      month: "long",
+      year: "numeric",
+      timeZone: "Europe/Copenhagen",
+    });
+    byDate.set(date, (byDate.get(date) ?? 0) + s.quantity);
+  }
+  return [...byDate].map(([date, count]) => ({ count, date }));
+}
+
 interface SendCancellationConfirmedEmailParams {
   to: string;
   userName: string;
   endDate: string;
+  paidSeats?: Pick<PaidSeats, "quantity" | "endsAt">[];
   userId?: string;
   idempotencyKey?: string;
 }
@@ -505,6 +525,7 @@ export async function sendCancellationConfirmedEmail({
   to,
   userName,
   endDate,
+  paidSeats = [],
   userId,
   idempotencyKey,
 }: SendCancellationConfirmedEmailParams) {
@@ -533,6 +554,7 @@ export async function sendCancellationConfirmedEmail({
       locale,
       userName,
       endDate,
+      paidSeats: paidSeatLines(paidSeats, locale),
     }),
   );
 
@@ -570,6 +592,7 @@ interface SendPlanEndEmailParams {
   userId: string;
   organizationId: string | null;
   endsAt: Date;
+  paidSeats?: Pick<PaidSeats, "quantity" | "endsAt">[];
   exportUrl: string;
   idempotencyKey: string;
   /** Tager afsendelsen og tjekker modtageren igen lige før transporten. */
@@ -588,6 +611,7 @@ export async function sendPlanEndEmail({
   userId,
   organizationId,
   endsAt,
+  paidSeats = [],
   exportUrl,
   idempotencyKey,
   handOver,
@@ -615,6 +639,7 @@ export async function sendPlanEndEmail({
       exportUrl: brandUrl(exportUrl, mb),
       maxSeats: FREE_MAX_SEATS,
       maxActiveClients: FREE_MAX_ACTIVE_CLIENTS,
+      paidSeats: paidSeatLines(paidSeats, locale),
     }),
   );
   const emailType = kind === "ending" ? "plan_ending" : "plan_ended";

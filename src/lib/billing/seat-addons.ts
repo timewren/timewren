@@ -1,6 +1,7 @@
 import { and, eq, isNotNull, ne, or } from "drizzle-orm";
 import {
   AluntaApiError,
+  type AluntaInvoice,
   type AluntaSubscription,
   alunta,
   resolveAluntaPlanTier,
@@ -11,6 +12,12 @@ import {
   isUnderCancellation,
   runsUntil,
 } from "@/lib/billing/alunta-ending";
+import { loadPaidSeats } from "@/lib/billing/paid-seats-on-free";
+import {
+  loadSeatInvoices,
+  type SeatPayment,
+  seatPayment,
+} from "@/lib/billing/seat-payments";
 import {
   clearSeatStop,
   loadSeatStops,
@@ -19,7 +26,7 @@ import {
   type SeatStops,
 } from "@/lib/billing/seat-stops";
 import { isLiveAluntaStatus, parseReplacesUuids } from "@/lib/billing/seats";
-import { isAluntaSeatsPlan } from "@/lib/config";
+import { aluntaPlanIdGroups, isAluntaSeatsPlan } from "@/lib/config";
 import type { db as DbHandle } from "@/lib/db";
 import { subscriptions } from "@/lib/db/schema";
 import { notifyAdmin } from "@/lib/notifications/admin";
@@ -56,6 +63,8 @@ export interface SeatAddOns {
    * pladser. Røres aldrig, kun meldt til admin.
    */
   unclear: AluntaSubscription[];
+  /** Opsagte, betalte pladser, der ikke med sikkerhed er denne plans. */
+  unclearEnding: AluntaSubscription[];
   /** Planen, rækken er knyttet til, som den står hos Alunta. */
   plan: AluntaSubscription | null;
   /** Alle kundens abonnementer, også planer og sluttede. */
@@ -156,6 +165,7 @@ export async function loadSeatAddOns(
     ending: [],
     ended: [],
     unclear: [],
+    unclearEnding: [],
     plan: all.find((s) => s.uuid === owner.aluntaSubscriptionId) ?? null,
     all,
   };
@@ -187,6 +197,8 @@ export async function loadSeatAddOns(
       else if (!isUnderCancellation(sub)) result.unclear.push(sub);
     } else if (live || isPending(sub)) {
       result.unclear.push(sub);
+    } else if (isSeats(sub) && isPaidEnding(sub, now)) {
+      result.unclearEnding.push(sub);
     }
   }
   return result;
@@ -254,20 +266,53 @@ async function rememberStop(
  * ser læsningen her de løbende pladser. Mindst én af dem opdager det altså, når
  * Alunta svarer med det, der senest er skrevet. Uden lås, fordi der ikke må
  * holdes en databaseforbindelse under kald til Alunta.
+ *
+ * Løber planen selv igen, er den genoptaget efter opsigelsen. Så røres
+ * pladserne ikke, og opsigelsen må ikke bekræftes. Det må den heller ikke, når
+ * planen ikke kan læses.
  */
 async function stopSeatsAfterPlan(
   db: WriteDb,
   owner: SeatAddOnOwner,
+  planUuid: string,
   before: SeatAddOns,
   withPlan: boolean,
-): Promise<boolean> {
+): Promise<{
+  plan: "ended" | "runs" | "unknown";
+  seatsConfirmed: boolean;
+  /** Pladser, der løber med planen. Null, når listen ikke kunne læses. */
+  renewing: string[] | null;
+}> {
   // Kan listen ikke læses, opsiges de pladser, der var kendt før.
   let seats = [...before.renewing, ...before.ending];
+  let renewing: string[] | null = null;
+  let plan: "ended" | "runs" | "unknown" = "unknown";
   const failures: unknown[] = [];
   try {
-    seats = (await loadSeatAddOns(db, owner)).renewing;
+    const after = await loadSeatAddOns(db, owner);
+    seats = after.renewing;
+    renewing = seats.map((s) => s.uuid);
+    if (after.plan && !isLiveAluntaStatus(after.plan.status)) plan = "ended";
   } catch (err) {
     failures.push(err);
+  }
+  if (plan === "unknown") {
+    try {
+      const { data } = await alunta.subscriptions.get(planUuid);
+      plan = isLiveAluntaStatus(data.status) ? "runs" : "ended";
+    } catch (err) {
+      failures.push(err);
+    }
+  }
+  if (plan === "runs") return { plan, seatsConfirmed: true, renewing };
+
+  // Solo og Privat kan ikke have pladser, så der er intet at advare om.
+  const { soloBase, privatBase } = aluntaPlanIdGroups();
+  if (
+    seats.length === 0 &&
+    [...soloBase, ...privatBase].includes(before.plan?.plan?.uuid ?? "")
+  ) {
+    return { plan, seatsConfirmed: true, renewing };
   }
   for (const seat of seats) {
     try {
@@ -278,14 +323,15 @@ async function stopSeatsAfterPlan(
       failures.push(err);
     }
   }
-  if (failures.length === 0) return true;
-  await alarmSeatAddOns(
-    owner,
-    "Det er ikke bekræftet, at alle ekstra pladser er stoppet, efter at planen blev opsagt. Tjek dem manuelt.",
-    seats.map((s) => s.uuid),
-    failures[0],
-  );
-  return false;
+  if (failures.length > 0) {
+    await alarmSeatAddOns(
+      owner,
+      "Det er ikke bekræftet, at alle ekstra pladser er stoppet, efter at planen blev opsagt. Tjek dem manuelt.",
+      seats.map((s) => s.uuid),
+      failures[0],
+    );
+  }
+  return { plan, seatsConfirmed: failures.length === 0, renewing };
 }
 
 /**
@@ -350,18 +396,32 @@ export async function cancelPlanAndSeats(
       planError = err;
     }
     // Også efter en fejl: Alunta kan have opsagt planen, uden at svaret kom.
-    seatsUnconfirmed = !(await stopSeatsAfterPlan(db, owner, addOns, withPlan));
-    if (!plan) {
+    const after = await stopSeatsAfterPlan(
+      db,
+      owner,
+      planUuid,
+      addOns,
+      withPlan,
+    );
+    seatsUnconfirmed = !after.seatsConfirmed;
+    if (!plan || after.plan !== "ended") {
+      // Er planen genaktiveret imens, kan pladserne være på vej til at løbe. Sig
+      // kun, at de er stoppet, når planens opsigelse ellers blot fejlede.
+      const seatsStayStopped =
+        after.plan === "ended"
+          ? after.seatsConfirmed
+          : !plan && withPlan && after.renewing?.length === 0;
+      const stopped = seatsStayStopped ? seatsStopped : 0;
       await alarmSeatAddOns(
         owner,
-        seatsStopped > 0
+        stopped > 0
           ? "Planen kunne ikke opsiges, men dens ekstra pladser er opsagt."
-          : "Planen kunne ikke opsiges.",
-        [planUuid],
+          : "Det er ikke bekræftet, at planen er opsagt. Den kan være genaktiveret imens. Tjek den og eventuelle ekstra pladser.",
+        [planUuid, ...(after.renewing ?? [])],
         planError,
       );
       const failed = seatsUnconfirmed ? "seats" : "plan";
-      return { ok: false, failed, seatsStopped };
+      return { ok: false, failed, seatsStopped: stopped };
     }
   }
 
@@ -637,31 +697,256 @@ function toSeatEnd(sub: AluntaSubscription): SeatEnd {
   return { quantity: sub.quantity ?? 0, endsAt: toDate(sub.end_date) };
 }
 
-/** Opsagte pladser med slutdato, uden dem noget andet har erstattet. */
-function endingSeats(addOns: SeatAddOns): SeatEnd[] {
+/** Opsagte pladser, uden dem noget andet har erstattet. */
+function endingSeats(addOns: SeatAddOns): AluntaSubscription[] {
   const replaced = replacedUuids(addOns.all.filter((s) => !isPending(s)));
-  return addOns.ending.filter((s) => !replaced.has(s.uuid)).map(toSeatEnd);
+  return addOns.ending.filter((s) => !replaced.has(s.uuid));
 }
 
-/** Slutdatoerne, som en opsigelse nu ville give hos Alunta. Skriver intet. */
+export interface UsableSeats {
+  uuid: string;
+  quantity: number;
+  endsAt: Date;
+}
+
+/**
+ * Antallet, der gælder, når der allerede er givet en ret til samme periode. Det
+ * er regnet ud af Aluntas nuværende pris og rabat, som kan være ændret siden
+ * fakturaen. En given ret falder derfor kun, når betaling er givet tilbage,
+ * eller abonnementet selv har færre pladser.
+ */
+function withGivenRight(
+  payment: { quantity: number; reduced: boolean },
+  seat: { quantity: number; endsAt: Date },
+  given: UsableSeats | undefined,
+): number {
+  const samePeriod = given && seat.endsAt <= given.endsAt;
+  const paid =
+    samePeriod && !payment.reduced
+      ? Math.max(payment.quantity, given.quantity)
+      : payment.quantity;
+  return Math.min(seat.quantity, paid);
+}
+
+/**
+ * Pladserne, der er betalt og ikke fornyes, og som derfor kan bruges til deres
+ * egen slutdato, også når planen er slut. Null, når det ikke er entydigt: noget
+ * fornyes stadig, pladserne kan høre til en anden plan eller være erstattet,
+ * eller betalingen kan ikke ses. Reglen bruges både til det, dialogen lover, og
+ * til det, der gemmes. `given` er den ret, der allerede er gemt. Kaster, hvis
+ * fakturaerne ikke kan læses.
+ */
+export async function usableAfterPlan(
+  owner: SeatAddOnOwner,
+  addOns: SeatAddOns,
+  given: readonly UsableSeats[],
+  now: Date = new Date(),
+): Promise<UsableSeats[] | null> {
+  if (
+    // Et tomt svar, eller et uden planen, er ikke bevis for, at intet er betalt.
+    (owner.aluntaSubscriptionId && !addOns.plan) ||
+    addOns.renewing.length > 0 ||
+    addOns.unclearEnding.length > 0 ||
+    addOns.unclear.some(isSeats)
+  ) {
+    return null;
+  }
+  const replaced = replacedUuids(addOns.all.filter((s) => !isPending(s)));
+  const left = addOns.ending.filter((s) => !replaced.has(s.uuid));
+  if (left.length === 0) return [];
+  // Retten gemmes pr. organisation, og uden planen kan plantypen ikke ses.
+  if (!owner.organizationId || !addOns.plan) return null;
+  // Kan et andet tilkøb, også et sluttet, have erstattet et af dem? Et, der selv
+  // er erstattet, er ældre end sin afløser og kan ikke.
+  const mayBeReplaced = left.some((seat) =>
+    [...addOns.ending, ...addOns.ended].some(
+      (other) =>
+        other.uuid !== seat.uuid &&
+        !replaced.has(other.uuid) &&
+        replaces(other) === null,
+    ),
+  );
+  // Pladser fra en anden plantype kan være erstattet af en opgradering.
+  const tier = resolveAluntaPlanTier(addOns.plan.plan?.uuid);
+  const otherTier = left.some(
+    (seat) => resolveAluntaPlanTier(seat.plan?.uuid) !== tier,
+  );
+  if (mayBeReplaced || otherTier) return null;
+
+  const seats = left.flatMap((seat) => {
+    const { quantity, endsAt } = toSeatEnd(seat);
+    return quantity > 0 && endsAt ? [{ seat, quantity, endsAt }] : [];
+  });
+  const paymentOf = await seatPaymentCheck(
+    owner,
+    seats.map((s) => s.seat),
+    now,
+  );
+  const usable: UsableSeats[] = [];
+  for (const { seat, quantity, endsAt } of seats) {
+    const payment = paymentOf(seat, endsAt);
+    if (payment.state !== "paid") return null;
+    usable.push({
+      uuid: seat.uuid,
+      quantity: withGivenRight(
+        payment,
+        { quantity, endsAt },
+        given.find((g) => g.uuid === seat.uuid),
+      ),
+      endsAt,
+    });
+  }
+  return usable;
+}
+
+/** Læs fakturaerne for pladserne én gang pr. Alunta-kunde. */
+async function seatPaymentCheck(
+  owner: SeatAddOnOwner,
+  seats: AluntaSubscription[],
+  now: Date,
+): Promise<(seat: AluntaSubscription, endsAt: Date) => SeatPayment> {
+  const customerOf = (seat: AluntaSubscription) =>
+    seat.customer?.uuid ?? owner.aluntaCustomerId;
+  const invoices = new Map<string | null, AluntaInvoice[] | null>();
+  for (const customer of new Set(seats.map(customerOf))) {
+    invoices.set(customer, await loadSeatInvoices(customer));
+  }
+  return (seat, endsAt) => {
+    const found = invoices.get(customerOf(seat));
+    return found ? seatPayment(seat, endsAt, found, now) : { state: "unclear" };
+  };
+}
+
+/**
+ * Det, der er tilbage af en ret, som tidligere er givet entydigt, når
+ * tilstanden siden er blevet uklar. Pladserne er betalt, så retten falder kun
+ * bort på et entydigt svar: sluttet, krediteret, refunderet eller færre pladser
+ * på abonnementet. Datoen rykkes aldrig frem.
+ */
+export async function stillPaidFor(
+  owner: SeatAddOnOwner,
+  addOns: SeatAddOns,
+  given: readonly UsableSeats[],
+  now: Date = new Date(),
+): Promise<UsableSeats[]> {
+  type Left = { seat: AluntaSubscription | null; kept: UsableSeats };
+  const left = given.flatMap((g): Left[] => {
+    const seat = addOns.all.find((s) => s.uuid === g.uuid);
+    if (g.endsAt <= now) return [];
+    // Mangler de i svaret, siger det intet om betalingen.
+    if (!seat) return [{ seat: null, kept: g }];
+    if (hasEnded(seat, now) || seat.end_reason === "payment_failure") return [];
+    const end = toDate(seat.end_date);
+    const endsAt = end && end < g.endsAt ? end : g.endsAt;
+    return [{ seat, kept: { ...g, endsAt } }];
+  });
+  const paymentOf = await seatPaymentCheck(
+    owner,
+    left.flatMap((l) => l.seat ?? []),
+    now,
+  );
+  return left.flatMap(({ seat, kept }) => {
+    const payment = seat ? paymentOf(seat, kept.endsAt) : null;
+    if (payment?.state === "refunded") return [];
+    if (!seat || payment?.state !== "paid") return [kept];
+    const held = {
+      quantity: Math.min(kept.quantity, seat.quantity ?? kept.quantity),
+      endsAt: kept.endsAt,
+    };
+    return [{ ...kept, quantity: withGivenRight(payment, held, kept) }];
+  });
+}
+
+/** Givne pladser, som svaret fra Alunta slet ikke nævner. */
+export function missingFrom(
+  addOns: SeatAddOns,
+  given: readonly UsableSeats[],
+  now: Date = new Date(),
+): UsableSeats[] {
+  const replaced = replacedUuids(addOns.all.filter((s) => !isPending(s)));
+  return given.filter(
+    (g) =>
+      g.endsAt > now &&
+      !replaced.has(g.uuid) &&
+      !addOns.all.some((s) => s.uuid === g.uuid),
+  );
+}
+
+export interface PreviewSeats extends SeatEnd {
+  /** Kan med sikkerhed bruges til `endsAt`, også når planen er slut. */
+  usableAfterPlan: boolean;
+}
+
+/** Den gemte ret, og hvad der gælder nu. Null, når det ikke er entydigt. */
+async function paidSeatsNow(
+  db: Db,
+  owner: SeatAddOnOwner,
+  addOns: SeatAddOns,
+): Promise<{ given: UsableSeats[]; usable: UsableSeats[] | null }> {
+  let given: UsableSeats[] = [];
+  try {
+    if (owner.organizationId) {
+      given = await loadPaidSeats(db, owner.organizationId);
+    }
+    return { given, usable: await usableAfterPlan(owner, addOns, given) };
+  } catch {
+    return { given, usable: null };
+  }
+}
+
+/** Hvad en opsigelse nu ville give hos Alunta. Skriver intet. */
 export async function previewCancellation(
   db: Db,
   owner: SeatAddOnOwner,
   planUuid: string,
-): Promise<{ planEndsAt: Date | null; seats: SeatEnd[] }> {
+): Promise<{ planEndsAt: Date | null; seats: PreviewSeats[] }> {
   const addOns = await loadSeatAddOns(db, owner);
   const plan = await alunta.subscriptions.cancelPreview(planUuid);
-  const seats = endingSeats(addOns);
+  const stopped = new Map<string, AluntaSubscription>();
   for (const sub of addOns.renewing) {
     const { data } = await alunta.subscriptions.cancelPreview(sub.uuid);
-    seats.push({ quantity: sub.quantity ?? 0, endsAt: toDate(data.end_date) });
+    stopped.set(sub.uuid, {
+      ...sub,
+      status: "under_cancellation",
+      end_date: data.end_date ?? null,
+      end_reason: "cancellation",
+    });
   }
-  return { planEndsAt: toDate(plan.data.end_date), seats };
+  // Som kundens abonnementer ser ud, når alt er opsagt.
+  const after: SeatAddOns = {
+    ...addOns,
+    renewing: [],
+    ending: [...addOns.ending, ...stopped.values()],
+    all: addOns.all.map((s) => stopped.get(s.uuid) ?? s),
+  };
+  // Kan betalingen ikke læses, loves der kun brug til planens slutdato.
+  const { usable } = await paidSeatsNow(db, owner, after);
+  const replaced = replacedUuids(addOns.all.filter((s) => !isPending(s)));
+  return {
+    planEndsAt: toDate(plan.data.end_date),
+    seats: [
+      ...addOns.ending.filter((s) => !replaced.has(s.uuid)),
+      ...stopped.values(),
+    ].map((sub) => {
+      const paid = usable?.find((u) => u.uuid === sub.uuid);
+      return {
+        ...toSeatEnd(sub),
+        // Kun de betalte: en ubetalt regulering tæller ikke med.
+        ...(paid && { quantity: paid.quantity }),
+        usableAfterPlan: !!paid,
+      };
+    }),
+  };
+}
+
+export interface EndingSeats extends SeatEnd {
+  /** Antal, der er betalt for hele perioden, eller null, når det er uklart. */
+  paid: number | null;
 }
 
 export interface SeatAddOnStatus {
   renewing: number;
-  ending: SeatEnd[];
+  ending: EndingSeats[];
   /** Pladser, "Behold pladserne" kan genoptage, mens planen løber. */
   resumable: number;
   /** Hvad der sker med pladserne, hvis planen genaktiveres nu. */
@@ -679,9 +964,18 @@ export async function seatAddOnStatus(
     ? resumableSeats(addOns, stops, { withPlan: false })
     : null;
   const withPlan = resumableSeats(addOns, stops, { withPlan: true });
+  const ending = endingSeats(addOns);
+  const { given, usable } =
+    ending.length > 0
+      ? await paidSeatsNow(db, owner, addOns)
+      : { given: [], usable: null };
   return {
     renewing: sumQuantity(addOns.renewing),
-    ending: endingSeats(addOns),
+    ending: ending.map((sub) => ({
+      ...toSeatEnd(sub),
+      paid:
+        (usable ?? given).find((u) => u.uuid === sub.uuid)?.quantity ?? null,
+    })),
     resumable: keep ? sumQuantity([keep]) : 0,
     onReactivate: {
       continuing: withPlan ? toSeatEnd(withPlan) : null,

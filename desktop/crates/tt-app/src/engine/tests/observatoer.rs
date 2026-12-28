@@ -145,7 +145,7 @@ fn manual_choices_always_win() {
         ],
     );
     // Brugeren har selv ført 13-14 på Beta (timer eller manuel post).
-    e.set_logged_spans(date, vec![(time(13, 0), time(14, 0))]);
+    e.set_logged_spans(date, vec![(at(date, 13, 0).timestamp(), at(date, 14, 0).timestamp())]);
     let s = suggest(&e, date);
     assert_eq!(s.len(), 1, "{s:?}");
     assert_eq!((s[0].start, s[0].end), (time(9, 0), time(11, 0)));

@@ -24,7 +24,7 @@ pub mod services;
 
 use std::fmt;
 
-use chrono::{DateTime, Local, NaiveDate, NaiveTime};
+use chrono::{DateTime, Local, NaiveDate, NaiveTime, Utc};
 
 pub use mock::MockBackend;
 pub use repo::RepoBackend;
@@ -849,6 +849,13 @@ impl Suggestion {
     }
 }
 
+/// De virkelige minutter mellem to klokkeslæt på en dag: 01-04 er fire timer
+/// natten til vintertid og to timer natten til sommertid.
+pub fn real_span_minutes(date: NaiveDate, start: NaiveTime, end: NaiveTime) -> Option<i64> {
+    let end_date = if end <= start { date + chrono::Duration::days(1) } else { date };
+    Some((local_ts(end_date, end)? - local_ts(date, start)?) / 60)
+}
+
 /// Rettelse ved "Ret": det brugeren valgte i stedet. Detektionen lærer af den.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct SuggestionCorrection {
@@ -899,9 +906,37 @@ pub trait Backend: Send + Sync {
 
     // Poster
     fn entries(&self, range: DateRange) -> Result<Vec<Entry>>;
+    /// Registreret tid på den lokale dag `date` som unix-sekunder, også fra
+    /// poster, der begyndte dagen før og går over midnat.
+    fn tracked_spans(&self, date: NaiveDate) -> Result<Vec<(i64, i64)>> {
+        let day = chrono::Duration::days(1);
+        let entries = self.entries(DateRange { from: date - day, to: date })?;
+        let (from, to) = (local_ts(date, NaiveTime::MIN), local_ts(date + day, NaiveTime::MIN));
+        Ok(entries
+            .iter()
+            .filter_map(|e| {
+                let (a, b) = (e.start?, e.end?);
+                let end_date = if b <= a { e.date + day } else { e.date };
+                let start = local_ts(e.date, a)?.max(from?);
+                let end = local_ts(end_date, b)?.min(to?);
+                (end > start).then_some((start, end))
+            })
+            .collect())
+    }
     /// Gemmer en ny post. Klippekort-træk sker i datalaget (tt-core).
     fn create_entry(&self, input: EntryInput) -> Result<Entry>;
+    /// Som `create_entry`, når kilden kender øjeblikkene (aktivitet, møder).
+    /// Klokkeslættene i `input` er tvetydige i timen, der findes to gange.
+    fn create_entry_at(&self, input: EntryInput, _start: DateTime<Utc>, _end: DateTime<Utc>) -> Result<Entry> {
+        self.create_entry(input)
+    }
     fn update_entry(&self, id: &str, input: EntryInput) -> Result<Entry>;
+    /// Som `update_entry`, når brugeren har rettet i `shown`. Dag, tider og
+    /// timer, der ikke er rørt, bliver stående, også hvis posten eller
+    /// computerens tidszone er ændret, siden den blev vist.
+    fn update_shown_entry(&self, id: &str, input: EntryInput, _shown: &Entry) -> Result<Entry> {
+        self.update_entry(id, input)
+    }
     fn delete_entry(&self, id: &str) -> Result<()>;
 
     // Klippekort

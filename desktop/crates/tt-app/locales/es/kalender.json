@@ -4,6 +4,7 @@
   "kalender.fejl.start": "Hora no válida, p. ej. 9:30",
   "kalender.fejl.slut": "Hora no válida, p. ej. 11:00",
   "kalender.fejl.slut_foer_start": "El fin debe ser posterior al inicio",
+  "kalender.fejl.aendret_imens": "Las horas del registro han cambiado desde que lo abriste. Ciérralo y vuelve a abrirlo para editar las nuevas horas",
   "kalender.periode.uge": "Semana {uge} · {fra} - {til} {aar}",
   "kalender.ukendt_kunde": "Cliente desconocido",
   "kalender.valg.intet_projekt": "Sin proyecto",

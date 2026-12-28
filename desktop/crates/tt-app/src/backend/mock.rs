@@ -1089,6 +1089,7 @@ fn validate_entry(input: &EntryInput) -> Result<()> {
     }
     if let (Some(a), Some(b)) = (input.start, input.end)
         && b <= a
+        && (b - a).num_minutes() + 24 * 60 != i64::from(input.minutes)
     {
         return Err(BackendError::Validation(
             "Sluttid skal være efter starttid".into(),
@@ -1288,6 +1289,21 @@ impl Backend for MockBackend {
             *left -= 1;
         }
         self.with(|s| s.insert_entry(input, today))
+    }
+
+    /// Som den rigtige backend: urørte tider bliver stående, og rettede tider
+    /// afvises, hvis posten ikke længere er den viste.
+    fn update_shown_entry(&self, id: &str, mut input: EntryInput, shown: &Entry) -> Result<Entry> {
+        let cur = self
+            .with(|s| Ok(s.entries.iter().find(|e| e.id == id).cloned()))?
+            .ok_or(BackendError::NotFound("Posten".into()))?;
+        let times = |e: &Entry| (e.date, e.start, e.end, e.minutes);
+        if (input.date, input.start, input.end, input.minutes) == times(shown) {
+            (input.date, input.start, input.end, input.minutes) = times(&cur);
+        } else if times(shown) != times(&cur) {
+            return Err(BackendError::Validation(crate::i18n::t("kalender.fejl.aendret_imens").into()));
+        }
+        self.update_entry(id, input)
     }
 
     fn update_entry(&self, id: &str, input: EntryInput) -> Result<Entry> {

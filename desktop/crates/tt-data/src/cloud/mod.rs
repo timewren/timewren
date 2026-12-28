@@ -1109,14 +1109,20 @@ impl CloudInner {
                     .flatten()
             })
             .or_else(|| self.cache.find_in_kind(Entity::Entries, &real).and_then(|v| serde_json::from_value(v).ok()))?;
-        for q in &pending {
+        self.apply_pending(&mut e, id);
+        Some(e)
+    }
+
+    /// Læg køens ventende rettelser af posten på.
+    fn apply_pending(&self, e: &mut TimeEntry, id: &str) {
+        let real = self.cache.resolve_id(id);
+        for q in &self.pending_ops() {
             if let Op::UpdateEntry { id: qid, patch, .. } = &q.op
                 && (qid == id || self.cache.resolve_id(qid) == real)
             {
-                queue::apply_patch(&mut e, patch);
+                queue::apply_patch(e, patch);
             }
         }
-        Some(e)
     }
 
     fn list_entries(&self, filter: &EntryFilter) -> Result<Vec<TimeEntry>> {
@@ -1995,10 +2001,19 @@ impl Repository for CloudRepo {
                 if let Op::CreateEntry { temp_id, input } = &q.op
                     && *temp_id == id
                 {
-                    return Ok(provisional_entry(temp_id, input, q.created_at));
+                    // Med de rettelser, der også venter.
+                    return Ok(i.known_entry(&id).unwrap_or_else(|| provisional_entry(temp_id, input, q.created_at)));
                 }
             }
-            i.query("extension.entries.get", json!({ "id": i.cache.resolve_id(&id) }))
+            match i.query("extension.entries.get", json!({ "id": i.cache.resolve_id(&id) })) {
+                Ok(mut e) => {
+                    i.apply_pending(&mut e, &id);
+                    Ok(e)
+                }
+                // Uden net: den kendte udgave med køens rettelser.
+                Err(e) if e.is_transient() => i.known_entry(&id).ok_or(e),
+                Err(e) => Err(e),
+            }
         })
         .await
     }

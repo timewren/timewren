@@ -209,6 +209,21 @@ fn archived_customers_and_completed_projects_get_no_suggestions() {
 
 // ---------- entry_for ----------
 
+/// Forslagets øjeblikke er aktivitetens egne, også i vintertidstimen.
+#[test]
+fn entry_times_er_aktivitetens_oejeblikke() {
+    for date in [day(), NaiveDate::from_ymd_opt(2026, 10, 25).unwrap()] {
+        let dir = tempfile::tempdir().unwrap();
+        let seg = browser(date, (9, 0), (10, 30), "Ordrer", "alfa-shop.dk");
+        let (start, end) = (seg.start, seg.end);
+        put(dir.path(), &[seg]);
+        let e = engine(dir.path());
+        let id = suggest(&e, date)[0].id.clone();
+        assert_eq!(e.entry_times(&id), Some((start, end)));
+        assert_eq!(e.entry_times("fs_findes_ikke"), None);
+    }
+}
+
 #[test]
 fn entry_for_builds_the_entry_and_applies_the_correction() {
     let dir = tempfile::tempdir().unwrap();

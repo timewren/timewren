@@ -16,14 +16,16 @@ pub const LOCAL_TIMEOUT: Duration = Duration::from_secs(30);
 pub const CLOUD_TIMEOUT: Duration = Duration::from_secs(20);
 /// Maks. tokens i svaret. Svaret er en kort JSON-linje.
 const MAX_ANSWER_TOKENS: u32 = 300;
+/// Gemini 3.5 tænker altid lidt (`minimal`), så loftet har luft til mere end svaret.
+const MAX_GEMINI_TOKENS: u32 = 1024;
 
-/// Standardmodeller for cloud. Brugeren kan vælge andre i indstillingerne.
+/// Modellerne for cloud. Appen bruger dem altid; brugeren vælger kun udbyder.
 pub fn default_cloud_model(kind: ProviderKind) -> &'static str {
     match kind {
-        ProviderKind::OpenAi => "gpt-5-mini",
+        ProviderKind::OpenAi => "gpt-6-luna",
         ProviderKind::Anthropic => "claude-haiku-5-5",
-        ProviderKind::Gemini => "gemini-2.5-flash-lite",
-        ProviderKind::OpenRouter => "openai/gpt-5-mini",
+        ProviderKind::Gemini => "gemini-3.5-flash-lite",
+        ProviderKind::OpenRouter => "openai/gpt-6-luna",
         _ => "",
     }
 }
@@ -68,6 +70,14 @@ fn no_candidates(candidates: &[Candidate]) -> bool {
 // ---------------------------------------------------------------------------
 // OpenAI-formatet
 // ---------------------------------------------------------------------------
+
+/// `gpt-6-luna`, også med dato og med OpenRouters præfiks.
+fn is_luna(model: &str) -> bool {
+    model
+        .strip_prefix("openai/")
+        .unwrap_or(model)
+        .starts_with("gpt-6-luna")
+}
 
 /// Chat Completions-klient for alt, der taler OpenAI-formatet.
 pub struct OpenAiCompatible {
@@ -114,8 +124,12 @@ impl OpenAiCompatible {
                 {"role": "user", "content": prompt::user_prompt(block, candidates)}
             ]
         });
-        // OpenAI's nyere modeller afviser temperature og max_tokens; de andre vil gerne have dem.
-        if self.kind != ProviderKind::OpenAi {
+        if is_luna(&self.model) {
+            // Luna tænker som standard, og tankerne tæller med i loftet.
+            body["reasoning_effort"] = json!("none");
+            body["max_completion_tokens"] = json!(MAX_ANSWER_TOKENS);
+        } else if self.kind != ProviderKind::OpenAi {
+            // OpenAI's nyere modeller afviser temperature og max_tokens; de andre vil gerne have dem.
             body["temperature"] = json!(0);
             body["max_tokens"] = json!(MAX_ANSWER_TOKENS);
         }
@@ -438,8 +452,7 @@ impl Classifier for Gemini {
             "systemInstruction": {"parts": [{"text": SYSTEM_PROMPT}]},
             "contents": [{"role": "user", "parts": [{"text": prompt::user_prompt(block, candidates)}]}],
             "generationConfig": {
-                "temperature": 0,
-                "maxOutputTokens": MAX_ANSWER_TOKENS,
+                "maxOutputTokens": MAX_GEMINI_TOKENS,
                 "responseMimeType": "application/json",
                 "responseSchema": prompt::gemini_schema()
             }

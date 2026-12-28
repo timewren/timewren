@@ -7,6 +7,7 @@ use serde_json::json;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
+use tt_ai::providers::default_cloud_model;
 use tt_ai::{
     AiError, AnswerSource, Anthropic, Classifier, Gemini, Ollama, OpenAiCompatible, ProviderChain,
     ProviderKind,
@@ -89,6 +90,22 @@ fn lokal_openai_server_får_json_schema_og_ingen_nøgle() {
     assert_eq!(body["response_format"]["type"], "json_schema");
     assert_eq!(body["response_format"]["json_schema"]["strict"], true);
     assert_eq!(body["temperature"], 0);
+    assert_eq!(body["max_tokens"], 300);
+    assert!(body.get("reasoning_effort").is_none());
+}
+
+#[test]
+fn andre_openai_modeller_får_ikke_reasoning_effort() {
+    // Fx gpt-6.2-sol afviser "none".
+    let srv = MockServer::start(|_| openai_reply(SVAR_1));
+    let c = OpenAiCompatible::new(
+        ProviderKind::OpenAi,
+        &format!("{}/v1", srv.url()),
+        "gpt-6.2-sol",
+        Some("sk-test".into()),
+    );
+    c.classify(&blok(), &kandidater()).unwrap();
+    assert!(srv.seen()[0].json().get("reasoning_effort").is_none());
 }
 
 #[test]
@@ -97,13 +114,19 @@ fn openai_cloud_sender_bearer_og_ingen_temperature() {
     let c = OpenAiCompatible::new(
         ProviderKind::OpenAi,
         &format!("{}/v1", srv.url()),
-        "gpt-5-mini",
+        default_cloud_model(ProviderKind::OpenAi),
         Some("sk-test".into()),
     );
     c.classify(&blok(), &kandidater()).unwrap();
     let req = &srv.seen()[0];
     assert_eq!(req.header("Authorization"), Some("Bearer sk-test"));
-    assert!(req.json().get("temperature").is_none());
+    let body = req.json();
+    assert_eq!(body["model"], "gpt-6-luna");
+    // Uden "none" tænker Luna først, og svaret kan blive tomt inden for loftet.
+    assert_eq!(body["reasoning_effort"], "none");
+    assert_eq!(body["max_completion_tokens"], 300);
+    assert!(body.get("temperature").is_none());
+    assert!(body.get("max_tokens").is_none());
     assert!(c.info().sends_data_off_device);
 }
 
@@ -113,14 +136,36 @@ fn openrouter_sender_app_headers() {
     let c = OpenAiCompatible::new(
         ProviderKind::OpenRouter,
         &format!("{}/api/v1", srv.url()),
-        "openai/gpt-5-mini",
+        default_cloud_model(ProviderKind::OpenRouter),
         Some("or-key".into()),
     );
     c.classify(&blok(), &kandidater()).unwrap();
     let req = &srv.seen()[0];
     assert_eq!(req.url, "/api/v1/chat/completions");
+    let body = req.json();
+    assert_eq!(body["model"], "openai/gpt-6-luna");
+    assert_eq!(body["reasoning_effort"], "none");
+    assert_eq!(body["max_completion_tokens"], 300);
+    assert!(body.get("temperature").is_none());
+    assert!(body.get("max_tokens").is_none());
     let title = format!("{} Desktop", tt_core::edition::EDITION.name);
     assert_eq!(req.header("X-Title"), Some(title.as_str()));
+}
+
+#[test]
+fn andre_openrouter_modeller_får_stadig_temperature_og_max_tokens() {
+    let srv = MockServer::start(|_| openai_reply(SVAR_1));
+    let c = OpenAiCompatible::new(
+        ProviderKind::OpenRouter,
+        &format!("{}/api/v1", srv.url()),
+        "mistralai/mistral-small",
+        Some("or-key".into()),
+    );
+    c.classify(&blok(), &kandidater()).unwrap();
+    let body = srv.seen()[0].json();
+    assert_eq!(body["temperature"], 0);
+    assert_eq!(body["max_tokens"], 300);
+    assert!(body.get("reasoning_effort").is_none());
 }
 
 #[test]
@@ -207,9 +252,27 @@ fn gemini_sender_nøglen_som_header_ikke_i_url() {
         body["generationConfig"]["responseMimeType"],
         "application/json"
     );
+    assert_eq!(body["generationConfig"]["maxOutputTokens"], 1024);
+    assert!(body["generationConfig"].get("temperature").is_none());
     assert_eq!(
         body["generationConfig"]["responseSchema"]["properties"]["candidate"]["nullable"],
         true
+    );
+}
+
+#[test]
+fn gemini_bruger_en_model_der_er_åben_for_nye_nøgler() {
+    let srv = MockServer::start(|_| {
+        Reply::json(
+            200,
+            json!({"candidates": [{"content": {"role": "model", "parts": [{"text": SVAR_1}]}}]}),
+        )
+    });
+    let c = Gemini::new("g-key", None).with_base_url(&srv.url());
+    c.classify(&blok(), &kandidater()).unwrap();
+    assert_eq!(
+        srv.seen()[0].url,
+        "/v1beta/models/gemini-3.5-flash-lite:generateContent"
     );
 }
 

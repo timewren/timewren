@@ -10,6 +10,14 @@ Groups: `Breaking` (needs a `Migration` group in the same release), `Added`, `Ch
 
 ## [Unreleased]
 
+### Breaking
+
+- Self-hosted: signing in to a mail server (`SMTP_USER` or `SMTP_PASSWORD`) now requires TLS. If the server does not offer it, the mail is not sent, and the log says why. A mail server without a login works as before.
+
+### Migration
+
+- Self-hosted: nothing to do unless your mail server needs a login and does not offer TLS. Then turn on TLS on the server or use a port that has it (587 or 465). To keep the earlier behaviour, set `SMTP_ALLOW_INSECURE_LOGIN=true`. If your server needs no login, remove any leftover `SMTP_USER` and `SMTP_PASSWORD`.
+
 ### Changed
 
 - Cloud: the emails before a first payment, which are off by default, say so when the amount has changed since an earlier one in the same trial. If the price changes after an email two days before the payment, the one the day before is also sent.

@@ -138,6 +138,7 @@ describe("sendMail", () => {
       host: "smtp.example.com",
       port: 465,
       secure: true,
+      requireTLS: true,
       auth: { user: "u", pass: "p" },
     });
     expect(res.data?.id).toBe("<abc@x>");

@@ -92,6 +92,7 @@ The transport is chosen in this order: `MAIL_TRANSPORT` if set to a valid value,
 | `SMTP_HOST` | none | conditional | no | SMTP server. Setting it selects SMTP unless `RESEND_API_KEY` is set or `MAIL_TRANSPORT` says otherwise. |
 | `SMTP_PORT` | `587` | no | no | SMTP port. Port `465` uses implicit TLS. |
 | `SMTP_SECURE` | `true` on port 465, else `false` | no | no | `true` for implicit TLS, `false` for STARTTLS. Empty uses the port rule. |
+| `SMTP_ALLOW_INSECURE_LOGIN` | `false` | no | no | With `SMTP_USER` or `SMTP_PASSWORD` set, mail is only sent over TLS. `true` sends the login unencrypted when the server does not offer TLS. Not recommended. |
 | `SMTP_USER` | none | no | no | SMTP username. Authentication is only used when this is set. |
 | `SMTP_PASSWORD` | none | no | no | SMTP password. |
 | `SMTP_FROM` | the sender chosen by the app | no | no | Sender address for all SMTP mails, for example `TimeWren <mail@timewren.example.com>`. Recommended with SMTP. |

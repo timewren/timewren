@@ -92,6 +92,7 @@ Transporten vælges i denne rækkefølge: `MAIL_TRANSPORT`, hvis den er sat til 
 | `SMTP_HOST` | ingen | betinget | nej | SMTP-server. Sætter du den, vælges SMTP, medmindre `RESEND_API_KEY` er sat, eller `MAIL_TRANSPORT` siger noget andet. |
 | `SMTP_PORT` | `587` | nej | nej | SMTP-port. Port `465` bruger implicit TLS. |
 | `SMTP_SECURE` | `true` på port 465, ellers `false` | nej | nej | `true` for implicit TLS, `false` for STARTTLS. Tom bruger portreglen. |
+| `SMTP_ALLOW_INSECURE_LOGIN` | `false` | nej | nej | Er `SMTP_USER` eller `SMTP_PASSWORD` sat, sendes mail kun over TLS. `true` sender login ukrypteret, når serveren ikke tilbyder TLS. Det frarådes. |
 | `SMTP_USER` | ingen | nej | nej | SMTP-brugernavn. Der godkendes kun, når den er sat. |
 | `SMTP_PASSWORD` | ingen | nej | nej | SMTP-adgangskode. |
 | `SMTP_FROM` | afsenderen, appen vælger | nej | nej | Afsenderadresse for alle SMTP-mails, for eksempel `TimeWren <mail@timewren.example.com>`. Anbefales med SMTP. |

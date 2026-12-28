@@ -92,6 +92,7 @@ El transporte se elige en este orden: `MAIL_TRANSPORT` si tiene un valor válido
 | `SMTP_HOST` | ninguno | condicional | no | Servidor SMTP. Al definirla se elige SMTP, salvo que `RESEND_API_KEY` esté definida o `MAIL_TRANSPORT` indique otra cosa. |
 | `SMTP_PORT` | `587` | no | no | Puerto SMTP. El puerto `465` usa TLS implícito. |
 | `SMTP_SECURE` | `true` en el puerto 465; si no, `false` | no | no | `true` para TLS implícito, `false` para STARTTLS. Vacía aplica la regla del puerto. |
+| `SMTP_ALLOW_INSECURE_LOGIN` | `false` | no | no | Con `SMTP_USER` o `SMTP_PASSWORD` definido, el correo solo se envía mediante TLS. `true` envía las credenciales sin cifrar si el servidor no ofrece TLS. No se recomienda. |
 | `SMTP_USER` | ninguno | no | no | Nombre de usuario SMTP. La autenticación solo se usa si está definida. |
 | `SMTP_PASSWORD` | ninguno | no | no | Contraseña SMTP. |
 | `SMTP_FROM` | el remitente elegido por la aplicación | no | no | Dirección del remitente de todos los correos SMTP, por ejemplo `TimeWren <mail@timewren.example.com>`. Recomendada con SMTP. |

@@ -14,11 +14,61 @@ vi.hoisted(() => {
   process.env.STRIPE_WEBHOOK_SECRET = "whsec_test";
   process.env.ALUNTA_WEBHOOK_SECRET = "alunta-test";
 });
-vi.mock("@/lib/email/desktop-license", () => ({
-  sendLicenseKeyEmail: vi.fn(async () => {
-    await new Promise((r) => setTimeout(r, 100));
-  }),
+/** Mailudbyderen. Selve mailen bygges af den rigtige kode. */
+type Mail = { to: string; text: string };
+const sendMail = vi.hoisted(() =>
+  vi.fn(
+    async (
+      _mail: { to: string; text: string },
+      _options?: { idempotencyKey?: string },
+    ): Promise<{ data: unknown; error: unknown }> => {
+      await new Promise((r) => setTimeout(r, 100));
+      return { data: { id: "mail" }, error: null };
+    },
+  ),
+);
+vi.mock("@/lib/resend", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/resend")>()),
+  resend: { emails: { send: sendMail } },
 }));
+vi.mock("@/lib/email/transport", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/email/transport")>()),
+  isMailAvailable: () => true,
+}));
+const refunded = vi.hoisted(() => new Set<string>());
+/** Abonnementer hos Stripe, og hvad der sker, mens opslag nr. `n` er på vej. */
+const stripeSubs = vi.hoisted(
+  () =>
+    new Map<
+      string,
+      {
+        status: string;
+        lookups: number;
+        duringLookup: (n: number) => Promise<void>;
+      }
+    >(),
+);
+vi.mock("@/lib/stripe", async (importOriginal) => {
+  const original = await importOriginal<typeof import("@/lib/stripe")>();
+  return {
+    ...original,
+    createStripe: (...args: Parameters<typeof original.createStripe>) => {
+      const client = original.createStripe(...args);
+      client.paymentIntents.retrieve = (async (id: string) => ({
+        latest_charge: { refunded: refunded.has(id) },
+      })) as never;
+      client.subscriptions.retrieve = (async (id: string) => {
+        const sub = stripeSubs.get(id);
+        if (!sub) throw new Error("ukendt abonnement");
+        const answer = { id, status: sub.status, items: { data: [] } };
+        sub.lookups++;
+        await sub.duringLookup(sub.lookups);
+        return answer;
+      }) as never;
+      return client;
+    },
+  };
+});
 vi.mock("@/lib/email/alunta-klippekort", () => ({
   sendAluntaKlippekortCreatedEmail: vi.fn(),
 }));
@@ -49,12 +99,15 @@ import {
 const enabled = process.env.TT_DB_TESTS === "1";
 const stripe = new Stripe("sk_test_dummy_not_a_real_key");
 
-function stripeEvent(object: Record<string, unknown>) {
+function stripeEvent(
+  object: Record<string, unknown>,
+  type = "checkout.session.completed",
+) {
   const id = `evt_${randomUUID()}`;
   const payload = JSON.stringify({
     id,
     object: "event",
-    type: "checkout.session.completed",
+    type,
     data: { object },
   });
   return () =>
@@ -104,6 +157,138 @@ describe.skipIf(!enabled)("betalings-webhooks", () => {
       .where(eq(desktopLicenses.stripePaymentIntentId, paymentIntent));
     expect(licenses).toHaveLength(1);
   });
+
+  it.each([
+    ["betalt", 49_900],
+    ["til 0 kr.", 0],
+  ])(
+    "Stripe: et nyt køb (%s) giver én licens og én mail, også når mailen fejler første gang",
+    async (_name, amount) => {
+      const buy = async (failFirst: boolean) => {
+        sendMail.mockClear();
+        const customer = `cus_${randomUUID()}`;
+        const deliver = stripeEvent({
+          id: `cs_${randomUUID()}`,
+          object: "checkout.session",
+          payment_status: amount ? "paid" : "no_payment_required",
+          customer,
+          customer_email: "koeber@kunde.test",
+          payment_intent: amount ? `pi_${randomUUID()}` : null,
+          amount_total: amount,
+          metadata: {},
+        });
+        if (failFirst) {
+          sendMail.mockResolvedValueOnce({
+            data: null,
+            error: { name: "internal_server_error", message: "nede" },
+          });
+          expect((await deliver()).status).toBe(500);
+        }
+        expect((await deliver()).status).toBe(200);
+        // En gentaget besked om et afsluttet køb sender ikke mailen igen.
+        expect((await deliver()).status).toBe(200);
+        const licenses = await db
+          .select()
+          .from(desktopLicenses)
+          .where(eq(desktopLicenses.stripeCustomerId, customer));
+        expect(licenses).toHaveLength(1);
+        expect(licenses[0].isActive).toBe(true);
+        const [mail] = sendMail.mock.lastCall as [Mail];
+        expect(mail.to).toBe("koeber@kunde.test");
+        expect(mail.text).toContain(licenses[0].licenseKey);
+        // Samme nøgle ved hvert forsøg, så udbyderen højst sender én mail.
+        const keys = sendMail.mock.calls.map(([, o]) => o?.idempotencyKey);
+        expect(keys[0]).toBeTruthy();
+        expect(new Set(keys).size).toBe(1);
+        // Og samme indhold: ellers afviser udbyderen det nye forsøg.
+        const mails = sendMail.mock.calls.map(([m]) => JSON.stringify(m));
+        expect(new Set(mails).size).toBe(1);
+        return keys.length;
+      };
+      expect(await buy(false)).toBe(1);
+      expect(await buy(true)).toBe(2);
+    },
+  );
+
+  it.each(["køb først", "refundering først"])(
+    "Stripe: et fuldt refunderet licenskøb ender slukket (%s)",
+    async (order) => {
+      const paymentIntent = `pi_${randomUUID()}`;
+      const purchase = stripeEvent({
+        id: `cs_${randomUUID()}`,
+        object: "checkout.session",
+        payment_status: "paid",
+        customer_email: "koeber@kunde.test",
+        payment_intent: paymentIntent,
+        amount_total: 49_900,
+        metadata: {},
+      });
+      const refund = stripeEvent(
+        {
+          id: `ch_${randomUUID()}`,
+          object: "charge",
+          refunded: true,
+          payment_intent: paymentIntent,
+          metadata: {},
+        },
+        "charge.refunded",
+      );
+      if (order === "køb først") await purchase();
+      refunded.add(paymentIntent);
+      expect((await refund()).status).toBe(200);
+      if (order !== "køb først") expect((await purchase()).status).toBe(200);
+      const licenses = await db
+        .select({ isActive: desktopLicenses.isActive })
+        .from(desktopLicenses)
+        .where(eq(desktopLicenses.stripePaymentIntentId, paymentIntent));
+      expect(licenses).toEqual([{ isActive: false }]);
+    },
+  );
+
+  it.each([
+    ["før licensen er gemt", 1, []],
+    ["lige efter at licensen er gemt", 2, [{ isActive: false }]],
+  ])(
+    "Stripe: slutter abonnementet %s, ender licensen slukket",
+    async (_name, lookup, found) => {
+      sendMail.mockClear();
+      const subscription = `sub_${randomUUID()}`;
+      const licenses = () =>
+        db
+          .select({ isActive: desktopLicenses.isActive })
+          .from(desktopLicenses)
+          .where(eq(desktopLicenses.stripeSubscriptionId, subscription));
+      const ended = stripeEvent(
+        { id: subscription, object: "subscription", metadata: {} },
+        "customer.subscription.deleted",
+      );
+      let duringPurchase: unknown[] | undefined;
+      const state = {
+        status: "active",
+        lookups: 0,
+        duringLookup: async (n: number) => {
+          if (n !== lookup) return;
+          state.status = "canceled";
+          expect((await ended()).status).toBe(200);
+          duringPurchase = await licenses();
+        },
+      };
+      stripeSubs.set(subscription, state);
+      const purchase = stripeEvent({
+        id: `cs_${randomUUID()}`,
+        object: "checkout.session",
+        payment_status: "paid",
+        customer_email: "koeber@kunde.test",
+        subscription,
+        metadata: {},
+      });
+      expect((await purchase()).status).toBe(200);
+      // Første gang fandt afslutningen ingen licens at slukke.
+      expect(duringPurchase).toEqual(found);
+      expect(await licenses()).toEqual([{ isActive: false }]);
+      if (lookup === 1) expect(sendMail).not.toHaveBeenCalled();
+    },
+  );
 
   it("Alunta: en levering, der kommer for sent, gemmes til gennemsyn med én alarm", async () => {
     const subscription = randomUUID();

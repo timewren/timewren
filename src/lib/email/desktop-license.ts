@@ -21,6 +21,12 @@ export async function sendLicenseKeyEmail(opts: {
   maxDevices?: number;
   /** Buyer's language when there is no profile (TimeWren checkout locale). */
   locale?: string | null;
+  /**
+   * For a caller that is run again after an error: a mail that could not be
+   * sent throws, and the key keeps a new attempt from sending a second one.
+   * Without it a failure is only logged.
+   */
+  idempotencyKey?: string;
 }): Promise<void> {
   const { to, licenseKey, tier, name } = opts;
   // The key's prefix says whose licence it is: TimeWren buyers get a TimeWren
@@ -62,21 +68,31 @@ export async function sendLicenseKeyEmail(opts: {
     }),
   );
 
+  const { idempotencyKey } = opts;
+  let sent = false;
   try {
-    const result = await resend.emails.send({
-      from: mailBrand?.from ?? DEFAULT_FROM_EMAIL,
-      to,
-      subject: t("desktopLicense.subject", { tier: tierLabel }),
-      html,
-      text,
-    });
+    const result = await resend.emails.send(
+      {
+        from: mailBrand?.from ?? DEFAULT_FROM_EMAIL,
+        to,
+        subject: t("desktopLicense.subject", { tier: tierLabel }),
+        html,
+        text,
+      },
+      idempotencyKey ? { idempotencyKey } : undefined,
+    );
     if (result.error) {
       console.error(
         "[Desktop License] Failed to send license email:",
         result.error,
       );
+    } else {
+      sent = true;
     }
   } catch (error) {
     console.error("[Desktop License] Email send error:", error);
+  }
+  if (!sent && idempotencyKey) {
+    throw new Error("The license key email was not sent");
   }
 }

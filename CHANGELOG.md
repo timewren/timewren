@@ -22,6 +22,7 @@ Groups: `Breaking` (needs a `Migration` group in the same release), `Added`, `Ch
 - Cloud: the number of extra seats bought to replace earlier ones is no longer raised by itself. If more are in use than were bought, everyone keeps their access, and the subscription page shows how many are missing and what they cost.
 - Cloud: the invitation dialog only promises an automatic extra seat when the plan already has a seat subscription. Otherwise it links to where seats can be bought.
 - The Clockify import guide says that exporting a report as CSV needs a paid Clockify plan. Since April 2026 the free plan only exports reports as PDF.
+- Late messages about a desktop license purchase that has ended or been refunded are ignored: the license follows the current state of the purchase. If the email with the license key cannot be sent after a purchase, it is tried again.
 - Website: the Clockify comparison, the guide to moving from Clockify and the article on choosing a time tracker describe Clockify's current free plan.
 
 ## [0.47.3] - 2026-12-27

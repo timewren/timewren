@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import type Stripe from "stripe";
 import { toIntlLocale } from "@/i18n/format-locale";
@@ -28,7 +28,10 @@ import {
   sendPaymentFailedEmail,
   sendTrialEndingEmail,
 } from "@/lib/email/billing";
-import { sendLicenseKeyEmail } from "@/lib/email/desktop-license";
+import {
+  LicenseMailError,
+  sendLicenseKeyEmail,
+} from "@/lib/email/desktop-license";
 import { mailBrandFor } from "@/lib/email/mail-brand";
 import { getRecipientLocale } from "@/lib/email/recipient-locale";
 import { notifyAdmin } from "@/lib/notifications/admin";
@@ -99,6 +102,27 @@ async function recordWebhookEvent(
     });
 }
 
+/** Saved on the event when we have been told, so we are told once per purchase. */
+const LICENSE_MAIL_TOLD = "The license key email was not sent; admin told";
+
+/**
+ * The first failed license mail is only recorded, since the next attempt
+ * usually succeeds. We are told when a second attempt fails too. If that
+ * message fails, the event is not marked, so the next failure tells us.
+ */
+async function recordLicenseMailFailure(
+  event: Stripe.Event,
+  error: LicenseMailError,
+  earlierError: string | null | undefined,
+): Promise<string> {
+  if (earlierError === LICENSE_MAIL_TOLD) return LICENSE_MAIL_TOLD;
+  if (earlierError !== error.message) return error.message;
+  const told = await notifyAdmin("webhook_rejected", {
+    reason: `Stripe: ${event.type} (${event.id}): mailen med licensnøglen er fejlet to gange. Licensen findes, men køberen kan mangle nøglen. Stripe prøver igen i op til tre dage. Går det stadig ikke, skal nøglen sendes i hånden.`,
+  });
+  return told ? LICENSE_MAIL_TOLD : error.message;
+}
+
 export async function POST(request: Request) {
   const stripe = getStripe();
 
@@ -130,6 +154,19 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Invalid signature" }, { status: 401 });
   }
 
+  // TimeWren Cloud-abonnementer (metadata.brand). Events uden brand er
+  // desktop-licensens.
+  const brand = eventBrand(event);
+
+  // Læses før kravet, som rydder fejlen fra sidste forsøg.
+  const earlier =
+    brand === null
+      ? await db.query.webhookEvents.findFirst({
+          where: eq(webhookEvents.eventId, event.id),
+          columns: { errorMessage: true },
+        })
+      : undefined;
+
   // Kravet er idempotenstjekket: kun en afsluttet række kvitteres med 200. En
   // 'processing'-række, der endnu ikke er forældet, svares med 409, så Stripe
   // prøver igen: udfaldet er ukendt, og dør handleren, overtager et senere
@@ -151,9 +188,6 @@ export async function POST(request: Request) {
     );
   }
 
-  // TimeWren Cloud-abonnementer (metadata.brand). Events uden brand er
-  // desktop-licensens.
-  const brand = eventBrand(event);
   if (brand !== null) return handleBrandedEvent(stripe, event, brand);
 
   try {
@@ -215,7 +249,11 @@ export async function POST(request: Request) {
     await recordWebhookEvent(
       event,
       "error",
-      error instanceof Error ? error.message : "Unknown error",
+      error instanceof LicenseMailError
+        ? await recordLicenseMailFailure(event, error, earlier?.errorMessage)
+        : error instanceof Error
+          ? error.message
+          : "Unknown error",
     );
 
     captureRouteError(error, {
@@ -261,12 +299,13 @@ function timewrenDeps(stripe: Stripe): TimewrenWebhookDeps {
     retrieveSubscription: (id) => stripe.subscriptions.retrieve(id),
     cancelSubscription: (id) => cancelTimewrenSubscription(stripe, id),
     retrieveInvoice: (id) => stripe.invoices.retrieve(id),
-    notifyStoreOverlap: (userId) =>
-      notifyAdmin("subscription_duplicate", {
+    notifyStoreOverlap: async (userId) => {
+      await notifyAdmin("subscription_duplicate", {
         userId,
         reason:
           "Kontoen opkræves både af Stripe og af App Store/Google Play. Intet er opsagt. Aftal med kunden, hvilket abonnement der skal opsiges.",
-      }),
+      });
+    },
     sendPaymentFailed: (args) => sendPaymentFailedEmail(args),
     sendCancellation: async ({ endDate, ...args }) => {
       const locale = await getRecipientLocale({
@@ -453,7 +492,11 @@ async function handleCheckoutCompleted(
         })
       : customerId // Nothing to pay. Every checkout creates its own customer.
         ? await db.query.desktopLicenses.findFirst({
-            where: eq(desktopLicenses.stripeCustomerId, customerId),
+            where: and(
+              eq(desktopLicenses.stripeCustomerId, customerId),
+              isNull(desktopLicenses.stripePaymentIntentId),
+              isNull(desktopLicenses.stripeSubscriptionId),
+            ),
           })
         : null;
 

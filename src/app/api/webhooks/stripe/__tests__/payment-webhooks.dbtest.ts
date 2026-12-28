@@ -72,7 +72,9 @@ vi.mock("@/lib/stripe", async (importOriginal) => {
 vi.mock("@/lib/email/alunta-klippekort", () => ({
   sendAluntaKlippekortCreatedEmail: vi.fn(),
 }));
-vi.mock("@/lib/notifications/admin", () => ({ notifyAdmin: vi.fn() }));
+vi.mock("@/lib/notifications/admin", () => ({
+  notifyAdmin: vi.fn(async () => true),
+}));
 
 import { POST as klippekortPost } from "@/app/api/alunta/klippekort/[token]/route";
 import { POST as aluntaPost } from "@/app/api/alunta/webhook/route";
@@ -87,6 +89,7 @@ import {
   organizations,
   prepaidPackages,
   subscriptions,
+  users,
   webhookEvents,
 } from "@/lib/db/schema";
 import { notifyAdmin } from "@/lib/notifications/admin";
@@ -127,7 +130,8 @@ function stripeEvent(
 
 describe.skipIf(!enabled)("betalings-webhooks", () => {
   beforeEach(() => {
-    vi.mocked(notifyAdmin).mockClear();
+    vi.mocked(notifyAdmin).mockReset();
+    sendMail.mockReset();
     for (const level of ["log", "warn", "error"] as const) {
       vi.spyOn(console, level).mockImplementation(() => {});
     }
@@ -209,6 +213,159 @@ describe.skipIf(!enabled)("betalings-webhooks", () => {
       expect(await buy(true)).toBe(2);
     },
   );
+
+  /** Et licenskøb, der kan leveres igen og igen. */
+  function licensePurchase(session: Record<string, unknown> = {}) {
+    const customer = `cus_${randomUUID()}`;
+    const email = `${randomUUID()}@kunde.test`;
+    const deliver = stripeEvent({
+      id: `cs_${randomUUID()}`,
+      object: "checkout.session",
+      payment_status: "paid",
+      customer,
+      customer_email: email,
+      payment_intent: `pi_${randomUUID()}`,
+      amount_total: 49_900,
+      metadata: {},
+      ...session,
+    });
+    const licenses = () =>
+      db
+        .select()
+        .from(desktopLicenses)
+        .where(eq(desktopLicenses.stripeCustomerId, customer));
+    return { customer, email, deliver, licenses };
+  }
+
+  /**
+   * En mailudbyder, der husker nøglen, også når svaret går tabt, og afviser den
+   * med et andet indhold. Giver de mails, køberen faktisk har fået.
+   */
+  function rememberingProvider(lostAnswers: number): Mail[] {
+    const seen = new Map<string, string>();
+    const delivered: Mail[] = [];
+    sendMail.mockImplementation(async (mail, options) => {
+      const key = String(options?.idempotencyKey);
+      const content = JSON.stringify(mail);
+      const known = seen.get(key);
+      if (known !== undefined && known !== content)
+        return { data: null, error: { name: "invalid_idempotent_request" } };
+      if (known === undefined) delivered.push(mail);
+      seen.set(key, content);
+      if (lostAnswers-- > 0) throw new Error("svaret gik tabt");
+      return { data: { id: "mail" }, error: null };
+    });
+    return delivered;
+  }
+
+  it("Stripe: mange forsøg med samme indhold giver én mail og én licens", async () => {
+    const delivered = rememberingProvider(4);
+    const { deliver, licenses } = licensePurchase();
+    for (const status of [500, 500, 500, 500, 200, 200]) {
+      expect((await deliver()).status).toBe(status);
+    }
+    expect(sendMail).toHaveBeenCalledTimes(5);
+    expect(delivered).toHaveLength(1);
+    const [license, ...more] = await licenses();
+    expect(more).toEqual([]);
+    expect(delivered[0].text).toContain(license.licenseKey);
+  });
+
+  it("Stripe: køberen får den samme nøgle, selv om mailen ændrer sig mellem forsøgene", async () => {
+    const delivered = rememberingProvider(2);
+    const { email, deliver, licenses } = licensePurchase();
+    expect((await deliver()).status).toBe(500);
+    // Nu opretter køberen en konto, så mailen får et navn.
+    await db
+      .insert(users)
+      .values({ id: randomUUID(), name: "Ny Konto", email });
+    expect((await deliver()).status).toBe(500);
+    expect((await deliver()).status).toBe(200);
+    expect(sendMail).toHaveBeenCalledTimes(3);
+    const [license, ...more] = await licenses();
+    expect(more).toEqual([]);
+    expect(delivered).toHaveLength(2);
+    expect(delivered[1].text).toContain("Ny Konto");
+    for (const mail of delivered) {
+      expect(mail.to).toBe(email);
+      expect(mail.text).toContain(license.licenseKey);
+    }
+  });
+
+  it("Stripe: vi får besked én gang, når mailen med nøglen bliver ved med at fejle", async () => {
+    const { email, deliver, licenses } = licensePurchase();
+    for (const alerts of [0, 1, 1, 1]) {
+      sendMail.mockResolvedValueOnce({ data: null, error: { name: "nede" } });
+      expect((await deliver()).status).toBe(500);
+      expect(notifyAdmin).toHaveBeenCalledTimes(alerts);
+    }
+    const [license, ...more] = await licenses();
+    expect(more).toEqual([]);
+    const [kind, { reason }] = vi.mocked(notifyAdmin).mock.calls[0] as [
+      string,
+      { reason: string },
+    ];
+    expect(kind).toBe("webhook_rejected");
+    expect(reason).not.toContain(email);
+    expect(reason).not.toContain(license.licenseKey);
+    expect((await deliver()).status).toBe(200);
+    expect((sendMail.mock.lastCall as [Mail])[0].text).toContain(
+      license.licenseKey,
+    );
+    expect(notifyAdmin).toHaveBeenCalledTimes(1);
+  });
+
+  it("Stripe: en besked til os, der ikke kom afsted, prøves igen, og kun til den gør", async () => {
+    vi.mocked(notifyAdmin)
+      .mockResolvedValueOnce(false)
+      .mockResolvedValueOnce(false);
+    const { deliver, licenses } = licensePurchase();
+    for (const alerts of [0, 1, 2, 3, 3, 3]) {
+      sendMail.mockResolvedValueOnce({ data: null, error: { name: "nede" } });
+      expect((await deliver()).status).toBe(500);
+      expect(notifyAdmin).toHaveBeenCalledTimes(alerts);
+    }
+    expect((await deliver()).status).toBe(200);
+    expect(notifyAdmin).toHaveBeenCalledTimes(3);
+    const [license, ...more] = await licenses();
+    expect(more).toEqual([]);
+    expect(sendMail).toHaveBeenCalledTimes(7);
+    for (const [mail] of sendMail.mock.calls)
+      expect(mail.text).toContain(license.licenseKey);
+  });
+
+  it("Stripe: når mailen er sendt, svarer vi 200, selv om beskeden til os fejlede", async () => {
+    vi.mocked(notifyAdmin).mockResolvedValue(false);
+    const { deliver } = licensePurchase();
+    sendMail
+      .mockResolvedValueOnce({ data: null, error: { name: "nede" } })
+      .mockResolvedValueOnce({ data: null, error: { name: "nede" } });
+    for (const status of [500, 500, 200, 200]) {
+      expect((await deliver()).status).toBe(status);
+    }
+    expect(sendMail).toHaveBeenCalledTimes(3);
+    expect(notifyAdmin).toHaveBeenCalledTimes(1);
+  });
+
+  it("Stripe: et køb til 0 kr. får sin egen licens, selv om kunden har en betalt", async () => {
+    const paid = licensePurchase();
+    expect((await paid.deliver()).status).toBe(200);
+    const free = licensePurchase({
+      customer: paid.customer,
+      payment_status: "no_payment_required",
+      payment_intent: null,
+      amount_total: 0,
+    });
+    sendMail.mockResolvedValueOnce({ data: null, error: { name: "nede" } });
+    expect((await free.deliver()).status).toBe(500);
+    expect((await free.deliver()).status).toBe(200);
+    const licenses = await paid.licenses();
+    expect(licenses).toHaveLength(2);
+    const own = licenses.find((l) => l.stripePaymentIntentId === null);
+    const [mail] = sendMail.mock.lastCall as [Mail];
+    expect(mail.to).toBe(free.email);
+    expect(mail.text).toContain(own?.licenseKey);
+  });
 
   it.each(["køb først", "refundering først"])(
     "Stripe: et fuldt refunderet licenskøb ender slukket (%s)",

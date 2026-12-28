@@ -76,7 +76,8 @@ vi.mock("@/lib/db", () => ({
 }));
 
 const sendLicenseKeyEmail = vi.fn(async () => undefined);
-vi.mock("@/lib/email/desktop-license", () => ({
+vi.mock("@/lib/email/desktop-license", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/email/desktop-license")>()),
   sendLicenseKeyEmail: (...args: unknown[]) =>
     (sendLicenseKeyEmail as (...a: unknown[]) => unknown)(...args),
 }));

@@ -1,8 +1,10 @@
+import type { ErrorSource } from './error-code';
 import * as Sentry from '@sentry/react-native';
 import Env from 'env';
 import * as Application from 'expo-application';
 import Constants from 'expo-constants';
 import { Platform } from 'react-native';
+import { errorCode } from './error-code';
 import { cleanErrorEvent } from './monitoring-privacy';
 import { isStoreDisconnected } from './store-disconnected';
 
@@ -71,10 +73,13 @@ export function capturePushFirebaseWarning(): void {
     console.warn(`[push] ${PUSH_FIREBASE_WARNING}`);
 }
 
-export function captureError(error: unknown): void {
+/** `source` og fejlkoden er faste ord, så en rapport kan placeres uden fejltekst eller persondata. */
+export function captureError(error: unknown, source: ErrorSource): void {
   if (isTimeWren() || !Env.EXPO_PUBLIC_SENTRY_DSN)
     return;
   if (isStoreDisconnected(error))
     return;
-  Sentry.captureException(error instanceof Error ? error : new Error('Non-Error rejection'));
+  Sentry.captureException(error instanceof Error ? error : new Error('Non-Error rejection'), {
+    tags: { source, code: errorCode(error) },
+  });
 }

@@ -80,7 +80,11 @@ import { signupLocaleFromRequest } from "./auth/signup-locale";
 import { microsoftTenant, socialClient } from "./auth/social-providers";
 import { removeStaleOtherBrandSignup } from "./auth/stale-signup";
 import { deriveTrustedOrigins } from "./auth/trusted-origins";
-import { syncSeatsToUsage, tryAutoExpandSeats } from "./billing/auto-seats";
+import {
+  resumeSeatsInUseLater,
+  syncSeatsToUsage,
+  tryAutoExpandSeats,
+} from "./billing/auto-seats";
 import { SEAT_LIMIT_CODE } from "./billing/seat-limit";
 import { db } from "./db";
 import * as schema from "./db/schema";
@@ -1013,6 +1017,10 @@ const authOptions = defineOptions((b: BrandAuthParams) => ({
               `[Seats] Auto-udvidet org ${orgId} til ${expanded.newMaxSeats} pladser (Alunta quantity ${expanded.newQuantity})`,
             );
           }
+        },
+        // Den nye kan have fået en plads, vi har stoppet fornyelsen af.
+        async afterCreateInvitation({ organization: org }) {
+          resumeSeatsInUseLater(org.id);
         },
         // Block accepting an invitation when the org has no free member seat
         // (e.g. the plan was downgraded after the invite was sent). Counts

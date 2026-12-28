@@ -162,16 +162,22 @@ describe("auto-seats", () => {
       ).toBe(2);
     });
 
-    it("går aldrig under 0 ekstra pladser", () => {
-      const plan = seatsSyncPlan({
-        tier: "team",
-        seatsUsed: 1,
-        currentQuantity: 3,
-        currentMaxSeats: 5,
-      });
-      expect(plan.targetQuantity).toBe(0);
-      expect(plan.targetMaxSeats).toBe(2);
-    });
+    it.each([
+      [3, 1, 3],
+      [0, 0, 2],
+    ])(
+      "bruges ingen ekstra, bliver %i til %i, for Alunta kræver mindst 1",
+      (currentQuantity, targetQuantity, targetMaxSeats) => {
+        expect(
+          seatsSyncPlan({
+            tier: "team",
+            seatsUsed: 1,
+            currentQuantity,
+            currentMaxSeats: 5,
+          }),
+        ).toMatchObject({ targetQuantity, targetMaxSeats });
+      },
+    );
 
     it("er no-op når forbruget allerede matcher", () => {
       const plan = seatsSyncPlan({

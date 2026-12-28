@@ -41,6 +41,7 @@ vi.mock("@/lib/db", () => ({
 vi.mock("@/lib/notifications/admin", () => ({ notifyAdmin: vi.fn() }));
 vi.mock("@/lib/auth/admin-bootstrap", () => ({ bootstrapAdmin: vi.fn() }));
 vi.mock("@/lib/billing/auto-seats", () => ({
+  resumeSeatsInUse: vi.fn(async () => {}),
   syncSeatsToUsage: vi.fn(async () => {}),
   tryAutoExpandSeats: vi.fn(),
 }));

@@ -1,5 +1,6 @@
 import { and, desc, eq } from "drizzle-orm";
 import { countOtherSeats } from "@/lib/auth/seat-claim";
+import { resumeSeatsInUseLater } from "@/lib/billing/auto-seats";
 import type { db as Database } from "@/lib/db";
 import {
   accounts,
@@ -217,5 +218,6 @@ export async function autoJoinUserToVerifiedOrg(
   });
 
   if (outcome === "no_seats") return { joined: false, reason: "no_seats" };
+  resumeSeatsInUseLater(orgId);
   return { joined: true, organizationId: orgId, role: decision.role };
 }

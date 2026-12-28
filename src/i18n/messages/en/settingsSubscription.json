@@ -66,12 +66,14 @@
     "paymentMethodAdded": "Payment method added",
     "seatsUpdated": "Seats updated! It may take a moment before the change shows.",
     "paymentCanceled": "Payment cancelled",
-    "canceledNeedsReview": "Your subscription is cancelled. We also found a running subscription that we cannot safely match to your plan. It has not been cancelled. We have been notified, and you are welcome to write to us.",
+    "canceledNeedsReview": "Your subscription is cancelled. We also found a running subscription that we cannot safely match to your plan. It has not been cancelled. Write to us and we will help.",
     "reactivatedWithoutSeats": "The plan is reactivated. The extra seats are not resumed. The page shows when they end and what you can do.",
-    "reactivatedSeatsUnknown": "The plan is reactivated. We could not see the status of any extra seats, so we have not touched them. We have been notified.",
+    "reactivatedSeatsUnknown": "The plan is reactivated. We could not see the status of any extra seats, so we have not touched them. Write to us if something looks wrong.",
     "seatsStopped": "Renewal of the extra seats is stopped.",
-    "seatsStoppedNeedsReview": "Renewal of the extra seats is stopped. We also found a running subscription that we cannot safely match to your plan. It has not been cancelled. We have been notified, and you are welcome to write to us.",
-    "seatsKept": "The extra seats continue."
+    "seatsStoppedNeedsReview": "Renewal of the extra seats is stopped. We also found a running subscription that we cannot safely match to your plan. It has not been cancelled. Write to us and we will help.",
+    "seatsKept": "The extra seats continue.",
+    "seatsStopping": "We are stopping the seats. You don’t need to do anything else.",
+    "canceledSeatsStopping": "Your subscription is cancelled. We are stopping the extra seats. You don’t need to do anything else."
   },
   "trial": {
     "daysLeft": "{count, plural, one {You have # day left of your trial period} other {You have # days left of your trial period}}",
@@ -121,6 +123,7 @@
     "usage": "{used} of {total} seats in use",
     "pendingInvites": "{count, plural, one {# seat is taken by pending invitations} other {# seats are taken by pending invitations}}",
     "reseatsReminder": "Remember to re-subscribe your {count} extra seats at the {plan} rate. Complete the seat purchase below so that billing matches your capacity.",
+    "moreInUse": "You use {used, plural, one {# extra seat} other {# extra seats}} and pay for {paid}. Pending invitations count, and they can only be accepted when a seat is free. Everyone keeps their access, and the number does not go up by itself. Choose the number below to see the price and buy the seats. After that you can invite more people.",
     "extraLabel": "Extra seats (beyond the {included} included)",
     "fewer": "Fewer seats",
     "more": "More seats",
@@ -305,6 +308,8 @@
     "membersKept": "When the seats end, members keep their access for as long as the plan runs, and no data is deleted. You cannot invite more people until there is room.",
     "undo": "You can reactivate the plan until it ends. If you change your mind later, you may have to buy the seats again.",
     "endingTitle": "Your extra seats are cancelled",
+    "emptyTitle": "Nobody is using your extra seats",
+    "emptyHint": "We stopped the renewal, so you don’t pay for empty seats. If you need more than the included seats again before then, billing continues by itself and you don’t need to buy again.",
     "keepHint": "The plan continues. You can keep the seats until they end.",
     "keep": "Keep the seats",
     "buyAgainHint": "Buy them again under Seats if you want to keep them.",
@@ -319,6 +324,11 @@
     "reactivateUnknown": "We cannot see the status of any extra seats right now. If you reactivate now, only the plan continues.",
     "reactivateContinues": "If you reactivate now, {count, plural, one {# extra seat also continues and renews again after {date}.} other {# extra seats also continue and renew again after {date}.}}",
     "reactivateLeftOut": "If you reactivate now, {count, plural, one {# extra seat does not continue. It is paid until {date} and may have to be bought again if you want to keep it.} other {# extra seats do not continue. They are paid until {date} and may have to be bought again if you want to keep them.}}",
-    "reactivateLeftOutNoDate": "If you reactivate now, {count, plural, one {# extra seat does not continue. It may have to be bought again if you want to keep it.} other {# extra seats do not continue. They may have to be bought again if you want to keep them.}}"
+    "reactivateLeftOutNoDate": "If you reactivate now, {count, plural, one {# extra seat does not continue. It may have to be bought again if you want to keep it.} other {# extra seats do not continue. They may have to be bought again if you want to keep them.}}",
+    "stoppingTitle": "We are stopping the seats",
+    "stoppingBody": "The stop is saved, and you don’t need to do anything else. The result is shown on this page.",
+    "delayedTitle": "The seats are not stopped yet",
+    "delayedBody": "The stop is saved, but we have not managed to stop the renewal yet. We try again every day. Until then, the seats can still renew.",
+    "stoppedLate": "The seats renewed before we managed to stop them. Write to us, and we will look at the payment."
   }
 }

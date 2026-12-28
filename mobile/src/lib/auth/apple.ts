@@ -76,7 +76,7 @@ export async function appleCodeForAccountDeletion(): Promise<string | null | 'ca
     if (isAppleCancel(err))
       return 'canceled';
     // Sletningen må ikke blokeres af Apple; serveren logger manglende tilbagekaldelse.
-    captureError(err);
+    captureError(err, 'apple-deletion');
     return null;
   }
 }

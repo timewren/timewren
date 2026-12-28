@@ -17,6 +17,10 @@ Groups: `Breaking` (needs a `Migration` group in the same release), `Added`, `Ch
 
 ### Fixed
 
+- Cloud: when nobody uses the extra seats any more, the renewal of the last one stops. Before, one empty seat kept renewing. This only happens when it is clear which subscription the seat belongs to. The seats can be used until the end of the period that is already paid, and their renewal continues if they are used again before then. If the payment provider did not confirm that the stop was ours, the seats end instead and can be bought again. The subscription page shows this.
+- Cloud: if extra seats keep running after a paid purchase has replaced them, the daily check stops the replaced ones. The purchase and the plan are never stopped, and in case of doubt only administrators are told.
+- Cloud: the number of extra seats bought to replace earlier ones is no longer raised by itself. If more are in use than were bought, everyone keeps their access, and the subscription page shows how many are missing and what they cost.
+- Cloud: the invitation dialog only promises an automatic extra seat when the plan already has a seat subscription. Otherwise it links to where seats can be bought.
 - The Clockify import guide says that exporting a report as CSV needs a paid Clockify plan. Since April 2026 the free plan only exports reports as PDF.
 - Website: the Clockify comparison, the guide to moving from Clockify and the article on choosing a time tracker describe Clockify's current free plan.
 

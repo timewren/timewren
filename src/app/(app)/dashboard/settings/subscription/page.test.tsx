@@ -10,6 +10,7 @@ const mocks = vi.hoisted(() => ({
   details: {} as Record<string, unknown>,
   refetch: vi.fn(),
   seats: undefined as Record<string, unknown> | undefined,
+  seatsUsed: undefined as number | undefined,
   mutate: vi.fn(),
 }));
 
@@ -52,6 +53,14 @@ vi.mock("@/providers/trpc-provider", () => {
             if (name === "subscription.seatAddOns" && mocks.seats) {
               return mocks.seats;
             }
+            if (
+              name === "organization.checkSeatAvailability" &&
+              mocks.seatsUsed !== undefined
+            ) {
+              return {
+                data: { seatsUsed: mocks.seatsUsed, pendingInvites: 0 },
+              };
+            }
             return { data: undefined, isLoading: false };
           };
         }
@@ -91,6 +100,7 @@ beforeEach(() => {
   mocks.refetch.mockClear();
   mocks.mutate.mockClear();
   mocks.seats = undefined;
+  mocks.seatsUsed = undefined;
   container = document.createElement("div");
   document.body.appendChild(container);
   root = createRoot(container);
@@ -169,8 +179,12 @@ describe("abonnementssiden", () => {
     const lookup = (state: Record<string, unknown>) => ({
       data: {
         renewing: 0,
+        stopping: null,
+        stoppedLate: false,
         ending: [seat],
         resumable: 4,
+        stoppedEmpty: false,
+        boughtQuantity: null as number | null,
         onReactivate: { continuing: seat, leftOut: [] },
       },
       isLoading: false,
@@ -235,6 +249,44 @@ describe("abonnementssiden", () => {
         mocks.seats = renewing({});
         await render();
         expect(container.textContent).toContain("renewingTitle");
+      },
+    );
+
+    it.each([
+      ["flere i brug end købt", 9, 4, true],
+      ["alle er dækket", 7, 4, false],
+      ["antallet følger brugen", 9, null, false],
+    ])(
+      "beder om at købe de manglende pladser: %s",
+      async (_name, used, bought, shown) => {
+        const { data, ...state } = plan(false);
+        // Rækkens antal kan være højere end det købte, fx efter en opgradering.
+        const extraSeats = bought === null ? 4 : used - 3;
+        mocks.details = {
+          ...state,
+          data: { ...data, extraSeats, seatsPlanConfigured: true },
+        };
+        const seats = lookup({});
+        mocks.seats = {
+          ...seats,
+          data: {
+            ...seats.data,
+            renewing: 4,
+            ending: [],
+            boughtQuantity: bought,
+          },
+        };
+        mocks.seatsUsed = used;
+        await render();
+        expect(container.textContent).toContain("seats.priceLine");
+        expect(container.textContent?.includes("seats.moreInUse")).toBe(shown);
+        // Knappen står klar med de pladser, der er i brug.
+        const field = container.querySelector<HTMLInputElement>("#extra-seats");
+        expect(field?.value).toBe(String(Math.max(4, used - 3)));
+        const buy = [...container.querySelectorAll("button")].find((b) =>
+          ["seats.adjust", "seats.buy"].includes(b.textContent ?? ""),
+        );
+        expect(buy?.disabled).toBe(used - 3 <= 4);
       },
     );
 

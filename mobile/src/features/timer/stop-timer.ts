@@ -186,7 +186,7 @@ async function runStop(deps: StopDeps): Promise<boolean> {
       return true;
     }
     if (result.kind === 'saved_unconfirmed') {
-      captureError(new Error('timer.stop: saved_unconfirmed'));
+      captureError(new Error('timer.stop: saved_unconfirmed'), 'timer-stop');
       // Posten ligger gemt, men serverens claim kunne ikke bekræftes, så
       // rækken hænger i 'stopping' og næste claim ville blive afvist med
       // `already_stopping`. Den lokale timer ryddes (tiden ER gemt), men
@@ -209,7 +209,7 @@ async function runStop(deps: StopDeps): Promise<boolean> {
     if (!mayHaveSaved(result.error) && !isAuthFailure(result.error))
       setPendingStop(null);
     if (!isNetworkFailure(result.error) && !isAuthFailure(result.error))
-      captureError(result.error);
+      captureError(result.error, 'timer-stop');
     if (result.claimKept && !isAuthFailure(result.error)) {
       showMessage({ message: translate('timer.save_uncertain'), type: 'warning' });
       return false;
@@ -225,7 +225,7 @@ async function runStop(deps: StopDeps): Promise<boolean> {
     if (isAuthFailure(error) && !ownClaim)
       setPendingStop(null);
     if (!isNetworkFailure(error) && !isAuthFailure(error))
-      captureError(error);
+      captureError(error, 'timer-stop');
     showMessage({ message: errorMessage(error, failedText()), type: 'danger' });
     return false;
   }
@@ -261,7 +261,7 @@ function handleNotStopped(
   }
   else {
     // Claimet blev aldrig taget, så serverens session kører videre.
-    captureError(new Error(`timer.stop: claim_failed ${result.reason}`));
+    captureError(new Error(`timer.stop: claim_failed ${result.reason}`), 'timer-stop');
     showMessage({ message: translate('timer.claim_failed'), type: 'danger' });
   }
   // Bevidst ikke awaited: afstemningen går via `recoverPendingStop`, som
@@ -325,7 +325,7 @@ async function stopLocalOnlySession({ snapshot, now, failedText, invalidate }: L
   catch (error) {
     const signedOut = isAuthFailure(error);
     if (!signedOut && !mayHaveSaved(error)) {
-      captureError(error);
+      captureError(error, 'timer-stop');
       showMessage({ message: errorMessage(error, failedText()), type: 'danger' });
       return false;
     }

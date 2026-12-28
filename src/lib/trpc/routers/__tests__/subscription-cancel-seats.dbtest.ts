@@ -192,6 +192,7 @@ describe.skipIf(!enabled)("opsigelse af plan med ekstra pladser", () => {
     expect(await api.cancel(reason())).toEqual({
       success: true,
       needsReview: false,
+      seatsStopping: false,
     });
     const first = await row();
     expect(first).toMatchObject({

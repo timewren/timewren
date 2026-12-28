@@ -32,6 +32,7 @@ vi.mock("@/lib/org-seats", () => ({
 }));
 
 vi.mock("@/lib/billing/auto-seats", () => ({
+  resumeSeatsInUse: vi.fn(async () => {}),
   syncSeatsToUsage: vi.fn(),
   tryAutoExpandSeats: async () => ({ expanded: false, reason: "test" }),
 }));

@@ -9,6 +9,7 @@ import {
 } from "@/lib/alunta";
 import { resolvePrimaryOrgId } from "@/lib/auth/active-org";
 import {
+  cancelUnlessEnding,
   futureEndDate,
   hasEnded,
   isUnderCancellation,
@@ -28,15 +29,23 @@ import {
 } from "@/lib/billing/duplicate-subscriptions";
 import { trySyncPaidSeatsOnFree } from "@/lib/billing/paid-seats-sync";
 import {
+  alarmPendingStop,
   alarmSeatAddOns,
+  finishPendingStop,
   loadSeatAddOns,
   paidExtraSeats,
+  stopReplacedSeats,
 } from "@/lib/billing/seat-addons";
-import { clearSeatStop } from "@/lib/billing/seat-stops";
+import {
+  clearResumedSeatStop,
+  loadPendingStops,
+  retireSeatStops,
+} from "@/lib/billing/seat-stops";
 import {
   type AluntaSubSummary,
   baseCheckoutRelinkDecision,
   cancelSubscriptionsSafely,
+  ENDING_SEATS_KEY,
   expectedSeatsForSubscription,
   findObsoleteSeatsSubs,
   findObsoleteSubsOnUpgrade,
@@ -147,6 +156,41 @@ type HandlerOutcome = { needsReview: string } | undefined;
  */
 class RedeliverEventError extends Error {
   override name = "RedeliverEventError";
+}
+
+/** Et kort udfald i databasen må ikke koste skrivningen. */
+async function withRetries(write: () => Promise<void>): Promise<void> {
+  for (const wait of [100, 400]) {
+    try {
+      return await write();
+    } catch {
+      await new Promise((done) => setTimeout(done, wait));
+    }
+  }
+  return write();
+}
+
+/**
+ * Pladser løber igen. Har et betalt køb erstattet dem, opsiges de. En fejl
+ * vælter ikke beskeden: den daglige afstemning gør det samme.
+ */
+async function stopSeatsReplacedByPurchase(
+  data: AluntaWebhookPayload["data"],
+): Promise<void> {
+  try {
+    const customerUuid = eventCustomerUuid(data);
+    const sub =
+      (data.external_customer_id &&
+        (await findSubscriptionByExternalId(data.external_customer_id))) ||
+      (customerUuid && (await findSubscriptionByCustomerUuid(customerUuid)));
+    if (sub && !isStoreManaged(sub)) await stopReplacedSeats(db, sub);
+  } catch (err) {
+    captureRouteError(err, {
+      route: "/api/alunta/webhook",
+      type: "webhook",
+      extra: { phase: "replaced-seats" },
+    });
+  }
 }
 
 /** Abonnementet, som det er hos Alunta nu. Uden svar må intet ændres. */
@@ -368,12 +412,37 @@ export async function POST(request: Request) {
         case "subscription.resumed":
           // Genoptages pladserne, også uden om appen, gælder kundens tidligere
           // stop ikke længere som bevis for at genoptage dem igen (#1683).
+          // Beskeden kan være forsinket eller komme to gange, og pladserne kan
+          // være stoppet igen siden.
           if (
             payload.event === "subscription.resumed" &&
             payload.data.subscription &&
             isAluntaSeatsPlan(payload.data.subscription.plan?.uuid)
           ) {
-            await clearSeatStop(db, payload.data.subscription.uuid);
+            const before = new Date();
+            let seats = await currentAluntaSubscription(
+              payload.data.subscription.uuid,
+            );
+            if (!isUnderCancellation(seats) && !hasEnded(seats)) {
+              const [pending] = await loadPendingStops(db, [seats.uuid]);
+              if (pending) {
+                // Kunden stoppede dem, mens vi genoptog dem.
+                await finishPendingStop(db, pending, seats).catch((err) =>
+                  alarmPendingStop(pending, err),
+                );
+              } else {
+                await clearResumedSeatStop(db, seats.uuid, before);
+              }
+              await stopSeatsReplacedByPurchase(payload.data);
+              // Er de lige opsagt igen, må deres antal ikke erstatte købets.
+              seats = await currentAluntaSubscription(seats.uuid);
+            }
+            // Pladserne, som de er nu, ikke som da beskeden blev sendt.
+            Object.assign(payload.data.subscription, {
+              status: seats.status,
+              end_date: seats.end_date,
+              quantity: seats.quantity,
+            });
           }
           reviewNote =
             (
@@ -564,7 +633,13 @@ async function cancelReplacedSubscriptions(
   activatedSubUuid: string,
   replacement:
     | { kind: "seats"; replacesUuids: string[] | null }
-    | { kind: "upgrade"; newTier: string; replacesUuids: string[] | null },
+    | {
+        kind: "upgrade";
+        newTier: string;
+        replacesUuids: string[] | null;
+        /** Opsagte pladser, der skal blive ved med at være det. */
+        endingSeats: string[];
+      },
 ) {
   const alarm = (message: string, extra: Record<string, unknown> = {}) => {
     console.error(`[Alunta Webhook] ${message}`);
@@ -581,6 +656,24 @@ async function cancelReplacedSubscriptions(
     });
   };
 
+  const endingSeats =
+    replacement.kind === "upgrade" ? replacement.endingSeats : [];
+  // Før opslaget: en genoptagelse af de erstattede pladser kan være i gang.
+  const retired = [...(replacement.replacesUuids ?? []), ...endingSeats].filter(
+    (uuid) => uuid !== activatedSubUuid,
+  );
+  try {
+    await withRetries(() => retireSeatStops(db, retired));
+  } catch (err) {
+    // Løber de igen, opsiger stopReplacedSeats dem.
+    await alarmSeatAddOns(
+      { id: `se organisation ${externalId}` },
+      "Et køb har erstattet ekstra pladser, men det kunne ikke gemmes, at de ikke må fortsætte. Løber de igen, opsiger den daglige afstemning dem. Tjek, at kunden ikke betaler for begge dele.",
+      retired,
+      err,
+    );
+  }
+
   try {
     let targets: AluntaSubSummary[] = [];
 
@@ -590,9 +683,8 @@ async function cancelReplacedSubscriptions(
         alarm(
           "Erstatnings-checkout uden udpegede subscriptions at annullere (replaces_subscription_uuids=[]). Verificér manuelt, at kunden ikke dobbeltbetaler.",
         );
-        return;
       }
-      for (const uuid of replacement.replacesUuids) {
+      for (const uuid of [...replacement.replacesUuids, ...endingSeats]) {
         if (uuid === activatedSubUuid) continue; // aldrig den nye selv
         try {
           const { data } = await alunta.subscriptions.get(uuid);
@@ -638,7 +730,8 @@ async function cancelReplacedSubscriptions(
 
     const result = await cancelSubscriptionsSafely(
       targets,
-      (uuid) => alunta.subscriptions.cancel(uuid),
+      // En genoptagelse, der ser købet, kan have opsagt pladserne imens.
+      (uuid) => cancelUnlessEnding(uuid),
       (uuid, err) => {
         alarm(
           `Annullering af erstattet sub ${uuid} FEJLEDE. Kunden risikerer dobbeltbetaling. Annullér manuelt i Alunta.`,
@@ -871,6 +964,9 @@ async function handleCheckoutCompleted(
     orgId = await resolveUserOrgId(sub.userId);
   }
 
+  const endingSeats =
+    parseReplacesUuids(subData.metadata?.[ENDING_SEATS_KEY]) ?? [];
+
   // If already linked to this Alunta subscription, skip the DB write — men
   // kør stadig erstat-og-annullér for replacement-markerede events: et replay
   // efter et crash mellem DB-skrivning og annullering må ikke efterlade de
@@ -894,6 +990,7 @@ async function handleCheckoutCompleted(
               kind: "upgrade",
               newTier: resolveAluntaPlanTier(linkedPlanUuid),
               replacesUuids: linkedReplaces,
+              endingSeats,
             },
       );
     }
@@ -1112,6 +1209,7 @@ async function handleCheckoutCompleted(
       kind: "upgrade",
       newTier: planTier,
       replacesUuids,
+      endingSeats,
     });
   }
 

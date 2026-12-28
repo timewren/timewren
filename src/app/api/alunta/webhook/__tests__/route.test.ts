@@ -51,10 +51,11 @@ vi.mock("@/lib/db", () => ({
         findMany: vi.fn(async () => []),
       },
     },
-    update: () => ({
+    update: (table: object) => ({
       set: (values: Record<string, unknown>) => ({
         where: () => {
-          state.updates.push(values);
+          // Sporet af stoppede pladser prøves mod databasen (empty-seats)
+          if (!("identifier" in table)) state.updates.push(values);
           return Object.assign(Promise.resolve(), {
             returning: async () =>
               state.updateMisses ? [] : [{ id: "row-1" }],

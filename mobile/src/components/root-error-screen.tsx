@@ -26,7 +26,7 @@ export function RootErrorScreen({ error, retry }: ErrorBoundaryProps) {
         return;
       reportedErrors.add(error);
     }
-    captureError(error);
+    captureError(error, 'error-screen');
   }, [error]);
 
   return (

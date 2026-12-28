@@ -56,6 +56,8 @@ import {
 } from "@/lib/billing/seat-addons";
 import { countSeatUsage } from "@/lib/billing/seat-usage";
 import {
+  ENDING_SEATS_KEY,
+  findEndingSeatsOnUpgrade,
   findObsoleteSubsOnUpgrade,
   isLiveAluntaStatus,
   tierRank,
@@ -478,6 +480,7 @@ export const subscriptionRouter = router({
       // opgradering at seats-planen findes på den nye tier (ellers ville
       // pladserne gå tabt / aldrig blive faktureret).
       let upgradeReplacesUuids: string[] | null = null;
+      let upgradeEndingSeats: string[] = [];
       let upgradeExtraSeatsNeeded = 0;
       if (upgradeFromTier) {
         upgradeExtraSeatsNeeded = Math.max(
@@ -497,12 +500,16 @@ export const subscriptionRouter = router({
             }),
           );
         }
-        const existingSubs = await listAllAluntaSubsForCustomer([
-          ctx.orgId,
-          userId,
-        ]);
+        const existingSubs = await listAllAluntaSubsForCustomer(
+          [ctx.orgId, userId],
+          subscription.aluntaCustomerId,
+        );
         upgradeReplacesUuids = findObsoleteSubsOnUpgrade(
           "",
+          planTier,
+          existingSubs,
+        ).map((s) => s.uuid);
+        upgradeEndingSeats = findEndingSeatsOnUpgrade(
           planTier,
           existingSubs,
         ).map((s) => s.uuid);
@@ -543,6 +550,9 @@ export const subscriptionRouter = router({
         ...(upgradeFromTier ? { upgrade_from: upgradeFromTier } : {}),
         ...(upgradeReplacesUuids !== null
           ? { replaces_subscription_uuids: upgradeReplacesUuids }
+          : {}),
+        ...(upgradeEndingSeats.length > 0
+          ? { [ENDING_SEATS_KEY]: upgradeEndingSeats }
           : {}),
       };
 
@@ -845,7 +855,11 @@ export const subscriptionRouter = router({
           message: await tr("serverErrors", `subscription.${key}`),
         });
       }
-      const done = { success: true, needsReview: result.needsReview };
+      const done = {
+        success: true,
+        needsReview: result.needsReview,
+        seatsStopping: result.seatsStopping,
+      };
       if (planOver) {
         await trySyncPaidSeatsOnFree(ctx.db, subscription);
         return done;
@@ -925,7 +939,10 @@ export const subscriptionRouter = router({
             to: user.email,
             userName: user.name || "bruger",
             endDate,
-            paidSeats: await paidSeatsAfterPlan(ctx.db, ctx.orgId, periodEnd),
+            // Er pladserne ikke stoppet endnu, nævnes de ikke. Siden viser det.
+            paidSeats: result.seatsStopping
+              ? []
+              : await paidSeatsAfterPlan(ctx.db, ctx.orgId, periodEnd),
             userId,
           });
         }
@@ -1012,7 +1029,11 @@ export const subscriptionRouter = router({
         });
       }
       await trySyncPaidSeatsOnFree(ctx.db, subscription);
-      return { success: true, needsReview: result.needsReview };
+      return {
+        success: true,
+        needsReview: result.needsReview,
+        seatsStopping: result.seatsStopping,
+      };
     }),
 
   // Behold pladser, kunden selv har stoppet, mens planen løber. Genoptager
@@ -1042,7 +1063,7 @@ export const subscriptionRouter = router({
           });
         }
       }
-      if (result === "not_allowed" || result === "plan_ended") {
+      if (result === "not_allowed" || result === "ended") {
         throw badRequest(
           await tr("serverErrors", "subscription.seatsNotResumable"),
         );
@@ -1204,7 +1225,9 @@ export const subscriptionRouter = router({
             "serverErrors",
             result.seatsMayRenew
               ? "subscription.stopSeatsFailed"
-              : "subscription.reactivateFailed",
+              : result.notSaved
+                ? "subscription.reactivateNotSaved"
+                : "subscription.reactivateFailed",
           ),
         });
       }

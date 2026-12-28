@@ -8,6 +8,7 @@
  * annulleres ligger her som rene funktioner, så webhook-logikken kan testes
  * uden Alunta/db.
  */
+import { runsUntil } from "@/lib/billing/alunta-ending";
 import {
   aluntaPlanIdGroups,
   clampSeats,
@@ -121,6 +122,27 @@ export function findObsoleteSubsOnUpgrade(
     const seatsTier = seatsPlanTier(s.plan?.uuid);
     if (seatsTier !== null) return tierRank(seatsTier) < newRank;
     return false; // ukendt plan — rør den aldrig
+  });
+}
+
+/**
+ * Metadata på en opgradering: opsagte pladser på den gamle plan, der stadig er
+ * betalt. De erstattes ikke, så kunden beholder dem til slutdatoen, men løber de
+ * igen, når opgraderingen er betalt, opsiges de.
+ */
+export const ENDING_SEATS_KEY = "ending_seat_uuids";
+
+/** Opsagte, betalte pladser på en lavere tier end den, der opgraderes til. */
+export function findEndingSeatsOnUpgrade<
+  T extends AluntaSubSummary & { end_date?: string | null },
+>(newTier: string, subs: T[]): T[] {
+  return subs.filter((s) => {
+    const tier = seatsPlanTier(s.plan?.uuid);
+    return (
+      tier !== null &&
+      tierRank(tier) < tierRank(newTier) &&
+      runsUntil(s) !== null
+    );
   });
 }
 

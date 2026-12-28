@@ -8,7 +8,13 @@ import { syncSeatsToUsage } from "@/lib/billing/auto-seats";
 import { canAutoExpandTier } from "@/lib/billing/auto-seats-rules";
 import { isBillingEnabled } from "@/lib/billing/billing-enabled";
 import { syncPaidSeatsOnFree } from "@/lib/billing/paid-seats-sync";
-import { paidExtraSeats } from "@/lib/billing/seat-addons";
+import {
+  alarmPendingStop,
+  finishPendingStop,
+  paidExtraSeats,
+  stopReplacedSeats,
+} from "@/lib/billing/seat-addons";
+import { loadPendingStops } from "@/lib/billing/seat-stops";
 import { expectedSeatsForSubscription } from "@/lib/billing/seats";
 import { isAluntaSeatsPlan } from "@/lib/config";
 import { withCronLogging } from "@/lib/cron/log-cron-run";
@@ -78,17 +84,58 @@ export const GET = withCronLogging("seat-reconciliation", async (_request) => {
   let failed = 0;
 
   const errors: CronFailure[] = [];
-  for (const sub of active) {
+
+  // Pladser, kunden stoppede, mens vi genoptog dem. Først, så resten ser dem
+  // som stoppet, og uanset om planen løber.
+  const pendingStops = { finished: 0, waiting: 0, failed: 0 };
+  const pending = await loadPendingStops(db).catch((err) => {
+    pendingStops.failed++;
+    failed++;
+    errors.push(cronFailure(undefined, err, "ventende stop"));
+    return [];
+  });
+  for (const stop of pending) {
     try {
+      const { data } = await alunta.subscriptions.get(stop.seatUuid);
+      const finished = await finishPendingStop(db, stop, data);
+      pendingStops[finished ? "finished" : "waiting"]++;
+      checked++;
+    } catch (err) {
+      pendingStops.failed++;
+      failed++;
+      errors.push(cronFailure(stop.seatUuid, err));
+      await alarmPendingStop(stop, err);
+    }
+  }
+
+  for (const sub of active) {
+    // En fejl her må ikke stoppe resten af rækkens afstemning.
+    const partFailed = (err: unknown, part: string) => {
+      failed++;
+      errors.push(cronFailure(sub.id, err, part));
+    };
+    try {
+      // Før pladserne tælles: ellers kan antallet blive sat på det abonnement,
+      // et betalt køb har erstattet.
+      try {
+        corrected += (await stopReplacedSeats(db, sub)).length;
+      } catch (err) {
+        partFailed(err, "erstattede pladser");
+      }
+
       // Pladser følger forbrug (8/9-2026): for Team/Business med seats-add-on
       // sættes Aluntas quantity til faktisk brugte ekstra pladser (skruer også
       // NED når medlemmer er fjernet eller invitationer udløbet), før
-      // Alunta-sandheds-tjekket nedenfor — så de to er enige.
+      // Alunta-sandheds-tjekket nedenfor — så de to er enige. Pladser fra et
+      // køb, der har erstattet andre, hæves ikke.
+      let short = false;
       if (sub.organizationId && canAutoExpandTier(sub)) {
         const synced = await syncSeatsToUsage(sub.organizationId, {
           reason: "daglig afstemning",
         });
         if (synced.ok && synced.changed) corrected++;
+        short = synced.ok && !!synced.short;
+        if (!synced.ok && synced.error) partFailed(synced.error, "pladsantal");
       }
 
       const { data: aluntaSub } = await alunta.subscriptions.get(
@@ -165,9 +212,12 @@ export const GET = withCronLogging("seat-reconciliation", async (_request) => {
       //    handling (medlemsfjernelse er en menneskebeslutning)
       if (memberCount > expectedSeats) {
         overSeat++;
-        await notifyAdmin("seat_drift", {
-          reason: `Over-seat for org ${sub.organizationId}: ${memberCount} medlemmer > ${expectedSeats} pladser (${planTier}). Nye accepts blokeres allerede; eksisterende medlemmer er over grænsen.`,
-        });
+        // Mangler kunden selv at købe pladserne, står det på siden hos kunden.
+        if (!short) {
+          await notifyAdmin("seat_drift", {
+            reason: `Over-seat for org ${sub.organizationId}: ${memberCount} medlemmer > ${expectedSeats} pladser (${planTier}). Nye accepts blokeres allerede; eksisterende medlemmer er over grænsen.`,
+          });
+        }
       }
 
       // 3) Statusdivergens: Alunta siger cancelled/expired, lokalt aktiv
@@ -224,6 +274,7 @@ export const GET = withCronLogging("seat-reconciliation", async (_request) => {
       overSeat,
       skippedInactive: subs.length - active.length - planOver.length,
       paidSeatsAfterPlan: paidSeats,
+      pendingStops,
       ...(errors.length > 0 && { errors }),
     },
   };

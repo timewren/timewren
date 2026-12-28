@@ -61,12 +61,14 @@
     "paymentMethodAdded": "¡Método de pago añadido!",
     "seatsUpdated": "¡Plazas actualizadas! Puede tardar un momento en verse el cambio.",
     "paymentCanceled": "Pago cancelado",
-    "canceledNeedsReview": "Tu suscripción está cancelada. También encontramos una suscripción en curso que no podemos vincular con seguridad a tu plan. No se ha cancelado. Hemos recibido el aviso y puedes escribirnos.",
+    "canceledNeedsReview": "Tu suscripción está cancelada. También encontramos una suscripción en curso que no podemos vincular con seguridad a tu plan. No se ha cancelado. Escríbenos y te ayudamos.",
     "reactivatedWithoutSeats": "El plan está reactivado. Las plazas adicionales no se han reanudado. La página muestra cuándo terminan y qué puedes hacer.",
-    "reactivatedSeatsUnknown": "El plan está reactivado. No hemos podido ver el estado de las plazas adicionales que tengas, así que no las hemos cambiado. Hemos recibido el aviso.",
+    "reactivatedSeatsUnknown": "El plan está reactivado. No hemos podido ver el estado de las plazas adicionales que tengas, así que no las hemos cambiado. Escríbenos si ves algo incorrecto.",
     "seatsStopped": "La renovación de las plazas adicionales se ha detenido.",
-    "seatsStoppedNeedsReview": "La renovación de las plazas adicionales se ha detenido. También encontramos una suscripción en curso que no podemos vincular con seguridad a tu plan. No se ha cancelado. Hemos recibido el aviso y puedes escribirnos.",
-    "seatsKept": "Las plazas adicionales continúan."
+    "seatsStoppedNeedsReview": "La renovación de las plazas adicionales se ha detenido. También encontramos una suscripción en curso que no podemos vincular con seguridad a tu plan. No se ha cancelado. Escríbenos y te ayudamos.",
+    "seatsKept": "Las plazas adicionales continúan.",
+    "seatsStopping": "Estamos deteniendo las plazas. No tienes que hacer nada más.",
+    "canceledSeatsStopping": "Tu suscripción está cancelada. Estamos deteniendo las plazas adicionales. No tienes que hacer nada más."
   },
   "trial": {
     "daysLeft": "{count, plural, one {Te queda # día de tu periodo de prueba} other {Te quedan # días de tu periodo de prueba}}",
@@ -297,6 +299,8 @@
     "membersKept": "Cuando terminen las plazas, los miembros conservan el acceso mientras el plan esté activo y no se borra ningún dato. No podrás invitar a más personas hasta que haya sitio.",
     "undo": "Puedes reactivar el plan hasta que termine. Si cambias de opinión más adelante, puede que tengas que comprar las plazas de nuevo.",
     "endingTitle": "Tus plazas adicionales están canceladas",
+    "emptyTitle": "Nadie usa tus plazas adicionales",
+    "emptyHint": "Por eso hemos detenido la renovación, para que no pagues por plazas vacías. Si antes de esa fecha volvéis a necesitar más plazas que las incluidas, el cobro continúa solo y no tienes que volver a comprar.",
     "keepHint": "El plan continúa. Puedes conservar las plazas hasta que terminen.",
     "keep": "Conservar las plazas",
     "buyAgainHint": "Cómpralas de nuevo en Plazas si quieres conservarlas.",
@@ -311,6 +315,11 @@
     "reactivateUnknown": "Ahora mismo no podemos ver el estado de las plazas adicionales que tengas. Si reactivas ahora, solo continúa el plan.",
     "reactivateContinues": "Si reactivas ahora, {count, plural, one {# plaza adicional también continúa y se renovará de nuevo después del {date}.} other {# plazas adicionales también continúan y se renovarán de nuevo después del {date}.}}",
     "reactivateLeftOut": "Si reactivas ahora, {count, plural, one {# plaza adicional no continúa. Está pagada hasta el {date} y puede que haya que comprarla de nuevo si quieres conservarla.} other {# plazas adicionales no continúan. Están pagadas hasta el {date} y puede que haya que comprarlas de nuevo si quieres conservarlas.}}",
-    "reactivateLeftOutNoDate": "Si reactivas ahora, {count, plural, one {# plaza adicional no continúa. Puede que haya que comprarla de nuevo si quieres conservarla.} other {# plazas adicionales no continúan. Puede que haya que comprarlas de nuevo si quieres conservarlas.}}"
+    "reactivateLeftOutNoDate": "Si reactivas ahora, {count, plural, one {# plaza adicional no continúa. Puede que haya que comprarla de nuevo si quieres conservarla.} other {# plazas adicionales no continúan. Puede que haya que comprarlas de nuevo si quieres conservarlas.}}",
+    "stoppingTitle": "Estamos deteniendo las plazas",
+    "stoppingBody": "La detención está guardada y no tienes que hacer nada más. El resultado se muestra en esta página.",
+    "delayedTitle": "Las plazas aún no se han detenido",
+    "delayedBody": "La detención está guardada, pero todavía no hemos podido detener la renovación. Lo intentamos de nuevo cada día. Hasta entonces, las plazas se pueden renovar.",
+    "stoppedLate": "Las plazas se renovaron antes de que pudiéramos detenerlas. Escríbenos y revisaremos el pago."
   }
 }

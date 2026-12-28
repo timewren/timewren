@@ -309,6 +309,22 @@ it.each([buildContentSecurityPolicy, buildReportOnlyContentSecurityPolicy])(
 );
 
 describe("PERSONAL_LINK_PATHS", () => {
+  it("no page sends its path as referrer, not even to our own pages", async () => {
+    const { default: config } = await import("../../next.config");
+    const rules = (await config.headers?.()) ?? [];
+    const values = rules.flatMap(({ headers }) =>
+      headers.filter(({ key }) => key === "Referrer-Policy"),
+    );
+    expect(rules[0].source).toBe("/:path*");
+    expect(rules[0].headers).toContainEqual({
+      key: "Referrer-Policy",
+      value: "strict-origin",
+    });
+    expect(new Set(values.map(({ value }) => value))).toEqual(
+      new Set(["strict-origin"]),
+    );
+  });
+
   it("covers the payment page, which has its token in the query (#1299)", () => {
     expect(PERSONAL_LINK_PATHS).toContain("/api/billing/pay-invoice");
   });

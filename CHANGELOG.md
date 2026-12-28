@@ -35,6 +35,12 @@ Groups: `Breaking` (needs a `Migration` group in the same release), `Added`, `Ch
 - Late messages about a desktop license purchase that has ended or been refunded are ignored: the license follows the current state of the purchase. If the email with the license key cannot be sent after a purchase, it is tried again, also when the buyer's name or language has changed in the meantime. Administrators are told once if it keeps failing.
 - Website: the Clockify comparison, the guide to moving from Clockify and the article on choosing a time tracker describe Clockify's current free plan.
 
+### Security
+
+- Website: page statistics only receive the addresses of our own public pages. Every other address is counted as `/404`.
+- Pages send only the site's own domain as referrer, never the page address, also when the link leads to another of our own pages.
+- Error reports and feedback notices remove codes from links in more places, including encoded and joined links.
+
 ## [0.47.3] - 2026-12-27
 
 ### Added

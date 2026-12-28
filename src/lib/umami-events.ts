@@ -1,6 +1,7 @@
 import { readAttributionSource } from "@/components/AttributionCapture";
 import { timewrenLandingSource } from "@/lib/brands/timewren-landings";
 import { calculatorSource } from "@/lib/marketing/calculator-source";
+import { publicPath } from "@/lib/marketing/public-path";
 import {
   LANDING_PARAM,
   landingPath,
@@ -46,14 +47,14 @@ export function trackVisit(name?: string, data?: Props) {
   )
     return;
   if (!name && !isTimewrenHost(location.hostname))
-    landing ??= landingPath(location.pathname);
+    landing ??= landingPath(publicPath());
   const tracker = (window as Window & { umami?: Tracker }).umami;
   try {
     const referrer = document.referrer ? new URL(document.referrer).origin : "";
     void Promise.resolve(
       tracker?.track((defaults) => ({
         ...defaults,
-        url: location.pathname,
+        url: publicPath(),
         referrer,
         name,
         data,
@@ -160,7 +161,7 @@ export function trackInstallCopy(event: MouseEvent) {
   }
   trackVisit("install_copy", {
     method: safeValue(method) ?? "unknown",
-    location: location.pathname,
+    location: publicPath(),
   });
 }
 
@@ -260,14 +261,14 @@ export function trackLink(event: MouseEvent) {
     link.href = target.href;
   }
   if (signup) {
+    const page = publicPath();
     // Kampagnemåling: hvilken landingsside (lp), hvilken CTA (location) og
     // hvilken trafikkilde (kilde) der blev klikket fra. Klik-id'er og
     // UTM-værdier bliver i URL'en og cookien, aldrig i eventet — kilde er
     // kun navnet på kilden.
-    const lp =
-      /^\/lp\/([^/?#]+)/.exec(location.pathname)?.[1] ?? location.pathname;
+    const lp = /^\/lp\/([^/?#]+)/.exec(page)?.[1] ?? page;
     trackVisit("cta_signup_click", {
-      location: link.dataset.signupLocation ?? location.pathname,
+      location: link.dataset.signupLocation ?? page,
       lp,
       kilde: signupTrafficSource(),
       ...(landing ? { landing } : {}),
@@ -285,7 +286,7 @@ export function trackLink(event: MouseEvent) {
     TIMEWREN_REPO_PATH.test(link.pathname)
   )
     trackVisit("github_click", {
-      location: link.dataset.githubLocation ?? location.pathname,
+      location: link.dataset.githubLocation ?? publicPath(),
     });
   // TimeWren-guides: slug fra artiklen, placering fra linket (inline,
   // box-signup, box-selfhost). Se src/components/timewren-site/GuideParts.tsx.

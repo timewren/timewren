@@ -36,6 +36,33 @@ describe("scrubUrl", () => {
     [`GET /portal/t/${TOKEN}`, "GET /portal/t/[Filtered]"],
     // Uden cifre fanger den generelle regel ikke tokenet; præfikset gør.
     [`/portal/timeseddel/${"a".repeat(43)}`, "/portal/timeseddel/[Filtered]"],
+    // Fejlskrevne links: store bogstaver, kodede tegn og tegn fra kopiering
+    [`/Portal/T/${"a".repeat(43)}`, "/Portal/T/[Filtered]"],
+    [`/Portal/x/${TOKEN}),`, "/Portal/x/[Filtered]"],
+    [`/portal%2Ft%2F${TOKEN}`, "/[Filtered]"],
+    [`/portal%252Ft%252F${TOKEN}`, "/[Filtered]"],
+    [`/invite/%20${TOKEN}`, "/invite/[Filtered]"],
+    // Kodede tegn midt i nøglen, som ellers deler den i korte stykker
+    ["/invite/ab1cd2ef3gh4%5Fij5kl6mn7op8%2Dqr", "/invite/[Filtered]"],
+    ["/invite/ab1cd2ef3gh4%255Fij5kl6mn7op8", "/invite/[Filtered]"],
+    // To links sat sammen: ingen af nøglerne må stå tilbage
+    [
+      `https://timetrack.dk/r/${TOKEN}https://timetrack.dk/portal/t/${TOKEN}`,
+      "https://timetrack.dk/r/[Filtered]//timetrack.dk/portal/t/[Filtered]",
+    ],
+    [
+      `/portal/timeseddel/${"a".repeat(43)}https:/timetrack.dk/portal/t/${TOKEN}`,
+      "/portal/timeseddel/[Filtered]/timetrack.dk/portal/t/[Filtered]",
+    ],
+    // Ingen af de to ligner en nøgle; kun præfikset fanger dem
+    [
+      `/portal/timeseddel/${"a".repeat(43)}/r/${"b".repeat(43)}`,
+      "/portal/timeseddel/[Filtered]/r/[Filtered]",
+    ],
+    [`/invite/${TOKEN}/r/x`, "/invite/[Filtered]/r/[Filtered]"],
+    [`/r//x/r/${"a".repeat(43)}`, "/r//x/r/[Filtered]"],
+    // En nøgle uden tal
+    ["/invite/qWeRTyuIOpASdfGHjkLzXcVBnm_-qWe", "/invite/[Filtered]"],
   ])("%s", (input, expected) => {
     expect(scrubUrl(input)).toBe(expected);
   });
@@ -46,6 +73,12 @@ describe("scrubUrl", () => {
       `https://timetrack.dk/dashboard/projects/${id}`,
     );
     expect(scrubUrl("/dashboard/time")).toBe("/dashboard/time");
+    for (const path of [
+      "/api/trpc/clientPortalAccess.regenerateToken,timeEntries.getRunning",
+      "/api/trpc/organizationSettings",
+      "/blog/en-meget-lang-overskrift-uden-tal",
+    ])
+      expect(scrubUrl(path)).toBe(path);
     expect(scrubUrl("/blog/freelancer-timepris-2026")).toBe(
       "/blog/freelancer-timepris-2026",
     );
@@ -105,6 +138,8 @@ describe("scrubUrl", () => {
     ["Ikke en URL?", "Ikke en URL?"],
   ])("klipper relative stier i fri tekst: %s", (input, expected) => {
     expect(scrubUrlsInText(input)).toBe(expected);
+    // Fejl renses både i beforeSend og i sidste led.
+    expect(scrubUrlsInText(expected)).toBe(expected);
   });
 });
 
@@ -183,6 +218,68 @@ describe("scrubEventUrls", () => {
       expect(serialized).not.toContain("secret123");
       expect(serialized).not.toContain("Hansen");
     }
+  });
+
+  it("renser stien, som Next lægger på en serverfejl", () => {
+    // Samme form som Sentry.captureRequestError
+    const event: Event = {
+      transaction: "GET /r/[token]",
+      contexts: {
+        nextjs: {
+          request_path: `/r/${TOKEN}?q=Hansen`,
+          router_kind: "App Router",
+          route_type: "render",
+        },
+        trace: { trace_id: "0af7651916cd43dd8448eb211c80319c", span_id: "a1" },
+      },
+      extra: { nested: [{ url: `https://timetrack.dk/portal/t/${TOKEN}` }] },
+      tags: { from: `/portal/timeseddel/${TOKEN}`, count: 2 },
+    };
+    const out = scrubEventUrls(event);
+    expect(JSON.stringify(out)).not.toContain(TOKEN);
+    expect(JSON.stringify(out)).not.toContain("Hansen");
+    expect(out.contexts).toEqual({
+      nextjs: {
+        request_path: "/r/[Filtered]?[Filtered]",
+        router_kind: "App Router",
+        route_type: "render",
+      },
+      trace: { trace_id: "0af7651916cd43dd8448eb211c80319c", span_id: "a1" },
+    });
+    expect(out.tags?.count).toBe(2);
+  });
+
+  it("renser sidens adresse i stakken og beholder egne filnavne", () => {
+    const page = `https://timetrack.dk/Portal/t/${TOKEN}`;
+    const files = [
+      "https://timetrack.dk/_next/static/chunks/0a1b2c3d4e5f6a7b8c9d0e1f2a3b.js",
+      "/app/.next/server/chunks/ssr/0a1b2c3d4e5f6a7b8c9d0e1f2a3b.js",
+      "app:///_next/server/chunks/0a1b2c3d4e5f6a7b8c9d0e1f2a3b.js",
+    ];
+    const event: Event = {
+      exception: {
+        values: [
+          { type: "Error", stacktrace: { frames: [{ filename: page }] } },
+          {
+            type: "Error",
+            value: "x",
+            stacktrace: {
+              frames: [
+                { filename: page, abs_path: page, lineno: 7 },
+                ...files.map((filename) => ({ filename })),
+              ],
+            },
+          },
+        ],
+      },
+    };
+    const out = scrubEventUrls(event);
+    expect(JSON.stringify(out)).not.toContain(TOKEN);
+    const cleaned = "https://timetrack.dk/Portal/t/[Filtered]";
+    expect(out.exception?.values?.[1]?.stacktrace?.frames).toEqual([
+      { filename: cleaned, abs_path: cleaned, lineno: 7 },
+      ...files.map((filename) => ({ filename })),
+    ]);
   });
 
   it("navigation-breadcrumbs mister query og token", () => {

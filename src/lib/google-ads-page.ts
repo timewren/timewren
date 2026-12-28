@@ -21,7 +21,7 @@ const CAMPAIGN_PARAM =
  * addresses are not.
  */
 const PART = "(?:[a-z]+|[a-z0-9]{1,4})";
-const READABLE_PATH = new RegExp(`^(?:/${PART}(?:-${PART})*)*/?$`);
+export const READABLE_PATH = new RegExp(`^(?:/${PART}(?:-${PART})*)*/?$`);
 
 /** Long and random, like the codes in our links: letters and digits mixed. */
 function looksLikeCode(value: string): boolean {

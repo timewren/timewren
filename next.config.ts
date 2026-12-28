@@ -235,7 +235,8 @@ const nextConfig: NextConfig = {
           },
           {
             key: "Referrer-Policy",
-            value: "origin-when-cross-origin",
+            // Never the path, also to our own pages: scripts can read it there.
+            value: "strict-origin",
           },
           {
             key: "Strict-Transport-Security",
@@ -260,8 +261,8 @@ const nextConfig: NextConfig = {
           },
         ],
       },
-      // Pages opened from a personal link send only the origin as referrer,
-      // also to our own pages. The last match wins.
+      // Pages opened from a personal link keep this rule even if the one for
+      // all pages is relaxed. The last match wins.
       ...PERSONAL_LINK_PATHS.map((source) => ({
         source,
         headers: [{ key: "Referrer-Policy", value: "strict-origin" }],

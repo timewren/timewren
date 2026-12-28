@@ -69,6 +69,15 @@ async function renderTools(
   );
 }
 
+it("sends a fixed name for a page that is not public", async () => {
+  window.history.replaceState(null, "", "/portal/t/Zq7-pL2xV_9sKd4TbN1m");
+  await renderTools();
+  await act(async () => container.querySelector("button")?.click());
+  const body = send.mock.lastCall?.[1].body;
+  if (typeof body !== "string") throw new Error("Missing Umami payload");
+  expect(JSON.parse(body).payload.url).toBe("/404");
+});
+
 it("sends the first tool change with its original path before navigation", async () => {
   await renderTools();
   const select = container.querySelector("select");

@@ -135,17 +135,32 @@ describe("Sentry på serveren", () => {
       },
     );
 
+    // Feedback går uden om beforeSend.
+    Sentry.captureFeedback({
+      message: "Feedback ABC",
+      url: `/r/${PORTAL_TOKEN}?q=1`,
+    });
+
     // close tømmer også sessioner og client reports, så de kommer med her.
     await Sentry.close(2000);
   });
 
-  it("sender kun envelopes af typen event", () => {
+  it("sender kun fejl og feedback", () => {
     // En release-health-session pr. proces kommer med, når SDK'et finder et
     // release (fx GITHUB_SHA i CI); den bærer ingen request- eller brugerdata.
     const types = sentItems()
       .map((item) => item.type)
-      .filter((type) => type !== "session");
-    expect(types).toEqual(["event", "event"]);
+      .filter((type) => type !== "session")
+      .sort();
+    expect(types).toEqual(["event", "event", "feedback"]);
+  });
+
+  it("sender ikke adgangslinks i serverfejl og feedback", () => {
+    const body = JSON.stringify(envelopes);
+    expect(body).toContain("fejl under visning");
+    expect(body).toContain('"url":"/r/[Filtered]?[Filtered]"');
+    expect(body).not.toContain(PORTAL_TOKEN);
+    expect(body).not.toContain("example.org");
   });
 
   it("sender ingen cookies, body eller query-parametre", () => {
@@ -175,7 +190,8 @@ describe("Sentry på serveren", () => {
     const contexts = event.contexts as Record<string, unknown>;
     expect(contexts.nextjs).toMatchObject({
       request_path: "/portal/t/[Filtered]",
-      router_path: "/portal/t/[token]",
+      // Også rutens skabelon renses. Siden kan stadig genkendes.
+      router_path: "/portal/t/[Filtered]",
     });
     expect(JSON.stringify(event)).not.toContain(PORTAL_TOKEN);
   });

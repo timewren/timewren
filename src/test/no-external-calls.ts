@@ -116,9 +116,13 @@ function install(): Guard {
 store.ttExternalCalls ??= install();
 const guard = store.ttExternalCalls;
 
-/** Testdatabasen kan ligge på en anden maskine. */
+/**
+ * Testdatabasen kan ligge på en anden maskine. Et navn på maskinen selv må ikke
+ * med her, for så kontrolleres den adresse, navnet peger på, ikke længere.
+ */
 for (const url of [process.env.DATABASE_URL, process.env.TEST_DATABASE_URL]) {
-  if (url && URL.canParse(url)) guard.allowed.add(new URL(url).hostname);
+  const host = url && URL.canParse(url) ? new URL(url).hostname : "";
+  if (host && !isLocal(host)) guard.allowed.add(host);
 }
 
 /** De afviste kald siden sidst. */

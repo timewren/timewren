@@ -4,7 +4,7 @@ import http from "node:http";
 import https from "node:https";
 import type { AddressInfo } from "node:net";
 import tls from "node:tls";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { assertNoExternalCalls, takeExternalCalls } from "./no-external-calls";
 
 /** Reserveret til eksempler (RFC 2606), så den findes heller ikke uden spærring. */
@@ -16,6 +16,10 @@ const failed = (request: http.ClientRequest) =>
   );
 
 describe("kald ud af maskinen", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
   it.each([
     [
       "fetch",
@@ -101,7 +105,10 @@ describe("kald ud af maskinen", () => {
     },
   );
 
-  it("localhost, der peges ud af maskinen, afvises", async () => {
+  it("localhost, der peges ud af maskinen, afvises, også med databasen dér", async () => {
+    vi.stubEnv("DATABASE_URL", "postgresql://postgres@localhost:5432/postgres");
+    vi.resetModules();
+    await import("./no-external-calls");
     const request = http.get({
       host: "localhost",
       agent: false,

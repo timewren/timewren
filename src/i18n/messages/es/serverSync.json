@@ -280,7 +280,14 @@
       "invalidManagerEmail": "Correo del responsable no válido: «{value}»",
       "headerEntries": "La fila de encabezado debe contener las columnas «email» (o «medarbejder»), «dato» y «timer»",
       "invalidDate": "Fecha no válida: «{value}» (usa AAAA-MM-DD)",
-      "invalidHours": "Número de horas no válido: «{value}» (0-24)"
+      "invalidHours": "Número de horas no válido: «{value}» (0-24)",
+      "hoursUnclear": "Horas no válidas: «{value}»",
+      "descriptionMissing": "Falta la descripción",
+      "atLine": "Línea {line}: {message}",
+      "wrongFieldCount": "{found} campos, pero hay {expected} columnas. La línea se omite.",
+      "openQuote": "Falta el cierre de unas comillas. La línea se omite.",
+      "openQuoteRest": "Falta el cierre de unas comillas. La línea y el resto del archivo se omiten.",
+      "textTooLong": "«{column}» tiene {length} caracteres. Caben {max}."
     },
     "period": {
       "pickBoth": "Elige tanto la fecha de inicio como la de fin",

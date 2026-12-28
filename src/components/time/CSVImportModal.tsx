@@ -25,10 +25,12 @@ import { Button } from "@/components/ui/Button";
 import { InlineSpinner } from "@/components/ui/LoadingScreen";
 import { useFocusTrap } from "@/hooks/useFocusTrap";
 import { useProjectListSummary } from "@/hooks/useProjectListSummary";
+import type { LineError } from "@/lib/enterprise/import";
 import {
   type ColumnMapping,
   type CSVRow,
   detectFormat,
+  lineText,
   mapRowsToTimeEntries,
   type ParsedTimeEntry,
   parseCSV,
@@ -54,6 +56,10 @@ export function CSVImportModal({
   const [step, setStep] = useState<ImportStep>("upload");
   const [headers, setHeaders] = useState<string[]>([]);
   const [rows, setRows] = useState<CSVRow[]>([]);
+  /** The line in the file of each row. */
+  const [rowLines, setRowLines] = useState<number[]>([]);
+  /** Lines of the file that are not among the rows. */
+  const [lineErrors, setLineErrors] = useState<LineError[]>([]);
   const [mapping, setMapping] = useState<ColumnMapping | null>(null);
   const [detectedFormat, setDetectedFormat] = useState<"effihub" | "unknown">(
     "unknown",
@@ -85,10 +91,26 @@ export function CSVImportModal({
     () => entries.filter((e) => e.isValid),
     [entries],
   );
-  const invalidEntries = useMemo(
-    () => entries.filter((e) => !e.isValid),
-    [entries],
+  const rowErrors = useMemo(
+    () =>
+      [
+        ...lineErrors,
+        ...entries
+          .map((e, i) => ({
+            line: rowLines[i],
+            message: e.errors.join(", "),
+          }))
+          .filter((e) => e.message),
+      ].sort((a, b) => a.line - b.line),
+    [lineErrors, entries, rowLines],
   );
+  /** The server counts the rows it was sent. */
+  const sentLines = useMemo(
+    () => rowLines.filter((_, i) => entries[i]?.isValid),
+    [rowLines, entries],
+  );
+  const usedColumns = Object.values(mapping ?? {});
+  const unusedColumns = headers.filter((h) => h && !usedColumns.includes(h));
 
   const latestReader = useRef<FileReader>(null);
   const handleFileUpload = useCallback(
@@ -102,15 +124,22 @@ export function CSVImportModal({
         // Another file was chosen, or the modal closed, while this one was read
         if (latestReader.current !== reader) return;
         const content = e.target?.result as string;
-        const { headers: parsedHeaders, rows: parsedRows } = parseCSV(content);
+        const {
+          headers: parsedHeaders,
+          rows: parsedRows,
+          lines,
+          errors,
+        } = parseCSV(content);
 
-        if (parsedHeaders.length === 0 || parsedRows.length === 0) {
+        if (parsedRows.length === 0 && errors.length === 0) {
           toast.error(t("csv.readFailed"));
           return;
         }
 
         setHeaders(parsedHeaders);
         setRows(parsedRows);
+        setRowLines(lines);
+        setLineErrors(errors);
 
         // Try to auto-detect format
         const { format, mapping: autoMapping } = detectFormat(parsedHeaders);
@@ -123,7 +152,11 @@ export function CSVImportModal({
           setEntries(parsed);
           setStep("preview"); // Skip mapping step for known formats
         } else {
-          setStep("mapping");
+          // Forget what an earlier file left behind
+          setMapping(null);
+          setEntries([]);
+          // Without rows there is nothing to map, only errors to show
+          setStep(parsedRows.length > 0 ? "mapping" : "preview");
         }
       };
       reader.readAsText(file);
@@ -181,6 +214,8 @@ export function CSVImportModal({
     setStep("upload");
     setHeaders([]);
     setRows([]);
+    setRowLines([]);
+    setLineErrors([]);
     setMapping(null);
     setEntries([]);
     setImportResult(null);
@@ -478,7 +513,7 @@ export function CSVImportModal({
                     {t("csv.totalRows")}
                   </p>
                   <p className="text-2xl font-semibold text-gray-900 dark:text-gray-100">
-                    {entries.length}
+                    {entries.length + lineErrors.length}
                   </p>
                 </div>
                 <div className="rounded-lg bg-green-50 p-4 dark:bg-green-900/20">
@@ -494,7 +529,7 @@ export function CSVImportModal({
                     {t("csv.invalid")}
                   </p>
                   <p className="text-2xl font-semibold text-red-700 dark:text-red-300">
-                    {invalidEntries.length}
+                    {rowErrors.length}
                   </p>
                 </div>
               </div>
@@ -507,6 +542,14 @@ export function CSVImportModal({
                     {t("csv.effihubDetected")}
                   </span>
                 </div>
+              )}
+
+              {unusedColumns.length > 0 && (
+                <p className="text-sm text-amber-700 dark:text-amber-400">
+                  {t("csv.unusedColumns", {
+                    columns: unusedColumns.join(", "),
+                  })}
+                </p>
               )}
 
               {/* Options */}
@@ -614,21 +657,15 @@ export function CSVImportModal({
               </div>
 
               {/* Invalid entries errors */}
-              {invalidEntries.length > 0 && (
+              {rowErrors.length > 0 && (
                 <div className="rounded-lg border border-red-200 bg-red-50 p-4 dark:border-red-800 dark:bg-red-900/20">
                   <h4 className="mb-2 font-medium text-red-800 dark:text-red-200">
-                    {t("csv.invalidSkipped")}
+                    {t("csv.invalidSkipped")} {rowErrors.length}
                   </h4>
-                  <ul className="list-inside list-disc text-sm text-red-700 dark:text-red-300">
-                    {invalidEntries.slice(0, 5).map((entry, idx) => (
-                      // biome-ignore lint/suspicious/noArrayIndexKey: statisk liste, der ikke omsorteres eller har egen tilstand; indekset er identiteten
-                      <li key={idx}>{entry.errors.join(", ")}</li>
+                  <ul className="max-h-40 list-inside list-disc overflow-y-auto text-sm text-red-700 dark:text-red-300">
+                    {rowErrors.map((error) => (
+                      <li key={error.line}>{lineText(error)}</li>
                     ))}
-                    {invalidEntries.length > 5 && (
-                      <li>
-                        {t("csv.andMore", { count: invalidEntries.length - 5 })}
-                      </li>
-                    )}
                   </ul>
                 </div>
               )}
@@ -698,7 +735,10 @@ export function CSVImportModal({
                     {importResult.errors.map((err, idx) => (
                       // biome-ignore lint/suspicious/noArrayIndexKey: statisk liste, der ikke omsorteres eller har egen tilstand; indekset er identiteten
                       <li key={idx}>
-                        {t("csv.rowError", { row: err.row, error: err.error })}
+                        {lineText({
+                          line: sentLines[err.row - 1],
+                          message: err.error,
+                        })}
                       </li>
                     ))}
                   </ul>

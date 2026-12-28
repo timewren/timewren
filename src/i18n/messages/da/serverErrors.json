@@ -48,6 +48,7 @@
     "invalidWeek": "Ugyldig uge",
     "importInvalidDate": "Ugyldig dato: \"{date}\"",
     "importNoProjectOrClient": "Kunne ikke finde projekt \"{project}\" eller kunde \"{client}\"",
+    "importClientSeveral": "Flere kunder hedder \"{client}\". Skriv et projekt i filen, eller giv kunderne hver sit navn.",
     "activityTypeArchived": "Aktiviteten er arkiveret og kan ikke vælges",
     "activityTypeNotAllowed": "Aktiviteten kan ikke bruges på dette projekt",
     "hoursExceedSpan": "Tidsrummet er for kort til {hours} timer. Ret timetallet samtidig, eller vælg et længere tidsrum."
@@ -188,7 +189,12 @@
     "importClientNotFound": "{name}: Kunde \"{client}\" ikke fundet",
     "importClientRequired": "{name}: Kunde er påkrævet",
     "importInvoiceClientNotFound": "Faktura {number}: Kunde \"{client}\" ikke fundet",
-    "importInvoiceError": "Faktura {number}: {message}"
+    "importInvoiceError": "Faktura {number}: {message}",
+    "importDateUnclear": "Datoen \"{value}\" findes ikke eller kan ikke læses entydigt. Skriv den som 2026-11-05.",
+    "importNumberUnclear": "Tallet \"{value}\" kan ikke læses entydigt. Skriv det som 1000.00.",
+    "importStatusUnknown": "Status \"{value}\" kan ikke importeres. Brug draft, sent, paid eller overdue.",
+    "importProjectSeveral": "Flere projekter hedder \"{project}\". Skriv projektets kunde i filen, eller giv projekterne hver sit navn.",
+    "importProjectOtherClient": "Projektet \"{project}\" hører ikke til kunden \"{client}\"."
   },
   "dayOff": {
     "blockedDepartment": "Din afdeling har valgt fridage, og de gælder for dig. Egne fridage kan ikke vælges.",

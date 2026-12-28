@@ -37,6 +37,7 @@ describe("personal records", () => {
     ]);
     expect(csv).toContain("1,25");
     expect(csv).toContain("'=HYPERLINK");
+    expect(csv).not.toContain("''=HYPERLINK");
     expect(csv).toContain("29.02.2024");
     expect(recordsCSV([])).toContain("Dato;Beskrivelse;Timer");
   });

@@ -1,6 +1,5 @@
 import { z } from "zod";
 import { convertToCSV } from "@/lib/utils/csv-export";
-import { sanitizeForSpreadsheet } from "@/lib/utils/spreadsheet";
 
 export const recordsInput = z.object({
   year: z.number().int().min(1900).max(9998),
@@ -18,10 +17,7 @@ export interface PersonalRecord {
 export function recordsCSV(entries: PersonalRecord[]) {
   const rows = entries.map((entry) => ({
     date: entry.date.toISOString().slice(0, 10).split("-").reverse().join("."),
-    description:
-      entry.description == null
-        ? entry.description
-        : sanitizeForSpreadsheet(entry.description),
+    description: entry.description,
     hours: Number(entry.hours),
   }));
   return rows.length

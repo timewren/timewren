@@ -46,7 +46,8 @@
     "onInvoiceUnmark": "{count, plural, one {# der ausgewählten Zeiteinträge steht auf einer Rechnung. Storniere die Rechnung per Rechnungskorrektur oder entferne die Einträge aus dem Rechnungsentwurf, bevor du die Markierung entfernst.} other {# der ausgewählten Zeiteinträge stehen auf einer Rechnung. Storniere die Rechnung per Rechnungskorrektur oder entferne die Einträge aus dem Rechnungsentwurf, bevor du die Markierung entfernst.}}",
     "invalidWeek": "Ungültige Woche",
     "importInvalidDate": "Ungültiges Datum: „{date}“",
-    "importNoProjectOrClient": "Projekt „{project}“ oder Kunde „{client}“ wurde nicht gefunden"
+    "importNoProjectOrClient": "Projekt „{project}“ oder Kunde „{client}“ wurde nicht gefunden",
+    "importClientSeveral": "Mehrere Kunden heißen „{client}“. Schreibe ein Projekt in die Datei oder gib den Kunden verschiedene Namen."
   },
   "resourcePlan": {
     "needsOrg": "Die Ressourcenplanung erfordert eine Organisation",
@@ -164,7 +165,12 @@
     "importClientNotFound": "{name}: Kunde „{client}“ nicht gefunden",
     "importClientRequired": "{name}: Kunde ist erforderlich",
     "importInvoiceClientNotFound": "Rechnung {number}: Kunde „{client}“ nicht gefunden",
-    "importInvoiceError": "Rechnung {number}: {message}"
+    "importInvoiceError": "Rechnung {number}: {message}",
+    "importDateUnclear": "Das Datum „{value}“ existiert nicht oder konnte nicht eindeutig gelesen werden. Schreibe es als 2026-11-05.",
+    "importNumberUnclear": "Die Zahl „{value}“ konnte nicht eindeutig gelesen werden. Schreibe sie als 1000.00.",
+    "importStatusUnknown": "Der Status „{value}“ kann nicht importiert werden. Verwende draft, sent, paid oder overdue.",
+    "importProjectSeveral": "Mehrere Projekte heißen „{project}“. Schreibe den Kunden des Projekts in die Datei oder gib den Projekten verschiedene Namen.",
+    "importProjectOtherClient": "Das Projekt „{project}“ gehört nicht zum Kunden „{client}“."
   },
   "dayOff": {
     "blockedDepartment": "Deine Abteilung hat freie Tage festgelegt, und sie gelten für dich. Eigene freie Tage können nicht gewählt werden.",

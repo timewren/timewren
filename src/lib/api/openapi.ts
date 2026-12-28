@@ -2407,7 +2407,7 @@ export function buildOpenApiSpec(site: ApiSite = apiSiteForHost()) {
             },
             "201": {
               description:
-                "Import operation completed — new time entries were created",
+                "Import operation completed. Rows in `errors` were not saved.",
               content: {
                 "application/json": {
                   schema: {
@@ -2416,8 +2416,27 @@ export function buildOpenApiSpec(site: ApiSite = apiSiteForHost()) {
                       data: {
                         type: "object",
                         properties: {
-                          created: { type: "integer" },
-                          skipped: { type: "integer" },
+                          imported: { type: "integer" },
+                          skipped: {
+                            type: "integer",
+                            description: "Duplicates that were not saved again",
+                          },
+                          errors: {
+                            type: "array",
+                            description:
+                              "Rows that were not saved, for example because several projects have the name, or the project belongs to another client than the one in the row",
+                            items: {
+                              type: "object",
+                              properties: {
+                                row: {
+                                  type: "integer",
+                                  description:
+                                    "Position in `entries`, starting at 1",
+                                },
+                                error: { type: "string" },
+                              },
+                            },
+                          },
                         },
                       },
                     },

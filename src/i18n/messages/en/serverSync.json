@@ -286,7 +286,14 @@
       "invalidManagerEmail": "Invalid manager email: \"{value}\"",
       "headerEntries": "The header row must contain the columns \"email\" (or \"medarbejder\"), \"dato\" and \"timer\"",
       "invalidDate": "Invalid date: \"{value}\" (use YYYY-MM-DD)",
-      "invalidHours": "Invalid number of hours: \"{value}\" (0-24)"
+      "invalidHours": "Invalid number of hours: \"{value}\" (0-24)",
+      "hoursUnclear": "Invalid hours: \"{value}\"",
+      "descriptionMissing": "Description is missing",
+      "atLine": "Line {line}: {message}",
+      "wrongFieldCount": "{found} fields, but there are {expected} columns. The line is left out.",
+      "openQuote": "A quotation mark is never closed. The line is left out.",
+      "openQuoteRest": "A quotation mark is never closed. The line and the rest of the file are left out.",
+      "textTooLong": "\"{column}\" has {length} characters. There is room for {max}."
     },
     "period": {
       "pickBoth": "Choose both a from and a to date",

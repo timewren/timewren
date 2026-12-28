@@ -11,7 +11,8 @@ import {
   notInArray,
 } from "drizzle-orm";
 import { z } from "zod";
-import { tr } from "@/i18n/server-text";
+import { LOCALES, type Locale } from "@/i18n/config";
+import { activeLocale, tr } from "@/i18n/server-text";
 import { isSharedProdDb } from "@/lib/config";
 import {
   clients,
@@ -44,6 +45,17 @@ import {
   type MatchOptions,
   previewImportClients,
 } from "@/lib/imports/client-capacity";
+import {
+  byName,
+  PROJECT_PROBLEMS,
+  projectOfRow,
+} from "@/lib/imports/project-match";
+import { packageKey, savedRows, taskKey } from "@/lib/imports/saved-rows";
+import {
+  parseImportDate,
+  parseImportInvoiceStatus,
+  parseImportNumber,
+} from "@/lib/imports/values";
 import { clientVatTreatmentSql } from "@/lib/invoices/client-vat-treatment";
 import { loadIssuedVatValues } from "@/lib/invoices/issued-values";
 import { hashToken, revealToken } from "@/lib/security/token-hash";
@@ -88,30 +100,70 @@ const bulkClientsInput = z.object({
   skipDuplicates: z.boolean().default(true),
 });
 
-/** One candidate per row, identified by its place in the file. */
-const bulkClientCandidates = (
+/**
+ * One candidate per row, identified by its place in the file. A row with a rate that cannot
+ * be read keeps its place, so it is only reported when its client is to be created.
+ */
+async function bulkClientCandidates(
   entries: z.infer<typeof bulkClientsInput>["entries"],
-): ImportCandidate[] =>
-  entries.map((entry, i) => ({
-    client: { key: String(i), name: entry.name },
-    values: {
-      name: entry.name,
-      email: entry.email || null,
-      phone: entry.phone || null,
-      company: entry.company || null,
-      address: entry.address || null,
-      city: entry.city || null,
-      postalCode: entry.postalCode || null,
-      country: entry.country || "Danmark",
-      cvrNumber: entry.cvrNumber || null,
-      notes: entry.notes || null,
-      defaultHourlyRate: entry.defaultHourlyRate || null,
-    },
-  }));
+): Promise<ImportCandidate[]> {
+  const candidates: ImportCandidate[] = [];
+  for (const [i, entry] of entries.entries()) {
+    let defaultHourlyRate: string | null = null;
+    let error: Error | undefined;
+    try {
+      if (entry.defaultHourlyRate)
+        defaultHourlyRate = await importNumber(entry.defaultHourlyRate);
+    } catch (err) {
+      error = err as Error;
+    }
+    candidates.push({
+      client: { key: String(i), name: entry.name },
+      values: {
+        name: entry.name,
+        email: entry.email || null,
+        phone: entry.phone || null,
+        company: entry.company || null,
+        address: entry.address || null,
+        city: entry.city || null,
+        postalCode: entry.postalCode || null,
+        country: entry.country || "Danmark",
+        cvrNumber: entry.cvrNumber || null,
+        notes: entry.notes || null,
+        defaultHourlyRate,
+      },
+      error,
+    });
+  }
+  return candidates;
+}
 
 const bulkClientMatch = (skipDuplicates: boolean): MatchOptions => ({
   identify: (c) => (skipDuplicates ? [c.name.toLowerCase()] : []),
 });
+
+/** The language of the page. The call only knows it when there is a cookie. */
+const pageLocale = z.enum(LOCALES).optional();
+
+/** A date in an imported file. Throws the text for the row when it can be read in two ways. */
+async function importDate(
+  value: string,
+  locale: Locale = activeLocale(),
+): Promise<Date> {
+  const date = parseImportDate(value, locale);
+  if (date) return date;
+  throw new Error(
+    await tr("serverErrors", "dataExport.importDateUnclear", { value }),
+  );
+}
+
+async function importNumber(value: string): Promise<string> {
+  const number = parseImportNumber(value);
+  if (number !== null) return number;
+  throw new Error(
+    await tr("serverErrors", "dataExport.importNumberUnclear", { value }),
+  );
+}
 
 export const dataExportRouter = router({
   /**
@@ -869,7 +921,7 @@ export const dataExportRouter = router({
   /** The new clients in the file, and how many the plan has room for. */
   previewBulkClients: moduleWriteProcedure("clients")
     .input(bulkClientsInput)
-    .mutation(({ ctx, input }) =>
+    .mutation(async ({ ctx, input }) =>
       previewImportClients(
         ctx.db,
         {
@@ -877,7 +929,7 @@ export const dataExportRouter = router({
           orgId: ctx.orgId,
           userId: ctx.session.user.id,
         },
-        bulkClientCandidates(input.entries),
+        await bulkClientCandidates(input.entries),
         bulkClientMatch(input.skipDuplicates),
       ),
     ),
@@ -900,7 +952,7 @@ export const dataExportRouter = router({
           orgId: ctx.orgId,
           userId: ctx.session.user.id,
         },
-        bulkClientCandidates(input.entries),
+        await bulkClientCandidates(input.entries),
         bulkClientMatch(input.skipDuplicates),
         input.newClients,
       );
@@ -1006,8 +1058,12 @@ export const dataExportRouter = router({
             name: entry.name,
             description: entry.description || null,
             clientId,
-            hourlyRate: entry.hourlyRate || null,
-            fixedPrice: entry.fixedPrice || null,
+            hourlyRate: entry.hourlyRate
+              ? await importNumber(entry.hourlyRate)
+              : null,
+            fixedPrice: entry.fixedPrice
+              ? await importNumber(entry.fixedPrice)
+              : null,
             status: entry.status || "active",
           });
           imported++;
@@ -1035,10 +1091,11 @@ export const dataExportRouter = router({
             status: z.string().optional(),
             priority: z.string().optional(),
             deadline: z.string().optional(),
-            estimatedMinutes: z.number().optional(),
+            estimatedMinutes: z.union([z.number(), z.string()]).optional(),
           }),
         ),
         skipDuplicates: z.boolean().default(true),
+        locale: pageLocale,
       }),
     )
     .mutation(async ({ ctx, input }) => {
@@ -1050,9 +1107,7 @@ export const dataExportRouter = router({
           : eq(projects.userId, userId),
         columns: { id: true, name: true, clientId: true },
       });
-      const projectMap = new Map(
-        userProjects.map((p) => [p.name.toLowerCase(), p]),
-      );
+      const projectsNamed = byName(userProjects);
 
       const userClients = await ctx.db.query.clients.findMany({
         where: ctx.orgId
@@ -1060,34 +1115,76 @@ export const dataExportRouter = router({
           : eq(clients.userId, userId),
         columns: { id: true, name: true },
       });
-      const clientMap = new Map(
-        userClients.map((c) => [c.name.toLowerCase(), c.id]),
+      const clientsNamed = byName(userClients);
+
+      const saved = savedRows(
+        input.skipDuplicates
+          ? (
+              await ctx.db.query.tasks.findMany({
+                where: ctx.orgId
+                  ? eq(tasks.organizationId, ctx.orgId)
+                  : eq(tasks.userId, userId),
+                columns: {
+                  title: true,
+                  description: true,
+                  projectId: true,
+                  clientId: true,
+                  deadline: true,
+                },
+                with: { project: { columns: { clientId: true } } },
+              })
+            ).map(taskKey)
+          : [],
       );
 
       let imported = 0;
-      const skipped = 0;
+      let skipped = 0;
       const errors: string[] = [];
 
       for (const entry of input.entries) {
         try {
-          const project = entry.projectName
-            ? projectMap.get(entry.projectName.toLowerCase())
-            : undefined;
-          const clientId = entry.clientName
-            ? clientMap.get(entry.clientName.toLowerCase())
-            : project?.clientId || undefined;
+          const clientIds = entry.clientName
+            ? clientsNamed(entry.clientName).map((c) => c.id)
+            : null;
+          const { project, problem } = projectOfRow(
+            entry.projectName ? projectsNamed(entry.projectName) : [],
+            clientIds,
+          );
+          if (problem) {
+            throw new Error(
+              await tr("serverErrors", PROJECT_PROBLEMS[problem], {
+                project: entry.projectName ?? "",
+                client: entry.clientName ?? "",
+              }),
+            );
+          }
+          const clientId = project?.clientId ?? clientIds?.at(-1);
 
-          await ctx.db.insert(tasks).values({
-            userId,
-            organizationId: ctx.orgId,
+          const values = {
             title: entry.title,
             description: entry.description || null,
             projectId: project?.id || null,
             clientId: clientId || null,
+            estimatedMinutes: entry.estimatedMinutes
+              ? Math.round(
+                  Number(await importNumber(String(entry.estimatedMinutes))),
+                )
+              : null,
+            deadline: entry.deadline
+              ? await importDate(entry.deadline, input.locale)
+              : null,
+          };
+          if (saved.take(taskKey({ ...values, project }))) {
+            skipped++;
+            continue;
+          }
+
+          await ctx.db.insert(tasks).values({
+            ...values,
+            userId,
+            organizationId: ctx.orgId,
             status: entry.status || "backlog",
             priority: entry.priority || "medium",
-            deadline: entry.deadline ? new Date(entry.deadline) : null,
-            estimatedMinutes: entry.estimatedMinutes || null,
           });
           imported++;
         } catch (err) {
@@ -1119,6 +1216,7 @@ export const dataExportRouter = router({
           }),
         ),
         skipDuplicates: z.boolean().default(true),
+        locale: pageLocale,
       }),
     )
     .mutation(async ({ ctx, input }) => {
@@ -1169,21 +1267,34 @@ export const dataExportRouter = router({
             continue;
           }
 
+          const status = parseImportInvoiceStatus(entry.status);
+          if (!status) {
+            throw new Error(
+              await tr("serverErrors", "dataExport.importStatusUnknown", {
+                value: entry.status ?? "",
+              }),
+            );
+          }
+
           await ctx.db.insert(invoices).values({
             userId,
             organizationId: ctx.orgId,
             invoiceNumber: entry.invoiceNumber,
             clientId,
-            amount: entry.amount,
-            status: entry.status || "draft",
-            issueDate: new Date(entry.issueDate),
-            dueDate: entry.dueDate ? new Date(entry.dueDate) : null,
-            paidDate: entry.paidDate ? new Date(entry.paidDate) : null,
+            amount: await importNumber(entry.amount),
+            status,
+            issueDate: await importDate(entry.issueDate, input.locale),
+            dueDate: entry.dueDate
+              ? await importDate(entry.dueDate, input.locale)
+              : null,
+            paidDate: entry.paidDate
+              ? await importDate(entry.paidDate, input.locale)
+              : null,
             notes: entry.notes || null,
             // Fastfrosset fra kunden (#1359) som ved oprettelse, ellers får
             // en importeret faktura til en EU-kunde 25 % moms på PDF'en.
             vatTreatment: clientVatTreatmentSql(clientId),
-            ...((entry.status || "draft") !== "draft" && issued),
+            ...(status !== "draft" && issued),
           });
           imported++;
           existingSet.add(entry.invoiceNumber);
@@ -1218,6 +1329,7 @@ export const dataExportRouter = router({
           }),
         ),
         skipDuplicates: z.boolean().default(true),
+        locale: pageLocale,
       }),
     )
     .mutation(async ({ ctx, input }) => {
@@ -1233,8 +1345,28 @@ export const dataExportRouter = router({
         userClients.map((c) => [c.name.toLowerCase(), c.id]),
       );
 
+      const saved = savedRows(
+        input.skipDuplicates
+          ? (
+              await ctx.db.query.prepaidPackages.findMany({
+                where: ctx.orgId
+                  ? eq(prepaidPackages.organizationId, ctx.orgId)
+                  : eq(prepaidPackages.userId, userId),
+                columns: {
+                  name: true,
+                  clientId: true,
+                  totalHours: true,
+                  hourlyRate: true,
+                  purchaseDate: true,
+                  expiryDate: true,
+                },
+              })
+            ).map(packageKey)
+          : [],
+      );
+
       let imported = 0;
-      const skipped = 0;
+      let skipped = 0;
       const errors: string[] = [];
 
       for (const entry of input.entries) {
@@ -1250,23 +1382,31 @@ export const dataExportRouter = router({
             continue;
           }
 
-          const totalHours = parseFloat(entry.totalHours);
-          const usedHours = parseFloat(entry.usedHours || "0");
-          const hourlyRate = parseFloat(entry.hourlyRate);
-          const remainingHours = totalHours - usedHours;
-
-          await ctx.db.insert(prepaidPackages).values({
-            userId,
-            organizationId: ctx.orgId,
+          const totalHours = await importNumber(entry.totalHours);
+          const usedHours = await importNumber(entry.usedHours || "0");
+          const hourlyRate = await importNumber(entry.hourlyRate);
+          const values = {
             name: entry.name,
             clientId,
-            totalHours: entry.totalHours,
-            usedHours: entry.usedHours || "0",
-            remainingHours: remainingHours.toFixed(2),
-            hourlyRate: entry.hourlyRate,
-            totalValue: (totalHours * hourlyRate).toFixed(2),
-            purchaseDate: new Date(entry.purchaseDate),
-            expiryDate: entry.expiryDate ? new Date(entry.expiryDate) : null,
+            totalHours,
+            hourlyRate,
+            purchaseDate: await importDate(entry.purchaseDate, input.locale),
+            expiryDate: entry.expiryDate
+              ? await importDate(entry.expiryDate, input.locale)
+              : null,
+          };
+          if (saved.take(packageKey(values))) {
+            skipped++;
+            continue;
+          }
+
+          await ctx.db.insert(prepaidPackages).values({
+            ...values,
+            userId,
+            organizationId: ctx.orgId,
+            usedHours,
+            remainingHours: (Number(totalHours) - Number(usedHours)).toFixed(2),
+            totalValue: (Number(totalHours) * Number(hourlyRate)).toFixed(2),
           });
           imported++;
         } catch (err) {

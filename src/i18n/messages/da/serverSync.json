@@ -286,7 +286,14 @@
       "invalidManagerEmail": "Ugyldig leder-email: \"{value}\"",
       "headerEntries": "Header-rækken skal indeholde kolonnerne \"email\" (eller \"medarbejder\"), \"dato\" og \"timer\"",
       "invalidDate": "Ugyldig dato: \"{value}\" (brug ÅÅÅÅ-MM-DD)",
-      "invalidHours": "Ugyldigt timetal: \"{value}\" (0-24)"
+      "invalidHours": "Ugyldigt timetal: \"{value}\" (0-24)",
+      "hoursUnclear": "Ugyldige timer: \"{value}\"",
+      "descriptionMissing": "Beskrivelse mangler",
+      "atLine": "Linje {line}: {message}",
+      "wrongFieldCount": "{found} felter, men der er {expected} kolonner. Linjen er ikke med.",
+      "openQuote": "Et citationstegn mangler sin afslutning. Linjen er ikke med.",
+      "openQuoteRest": "Et citationstegn mangler sin afslutning. Linjen og resten af filen er ikke med.",
+      "textTooLong": "\"{column}\" er på {length} tegn. Der er plads til {max}."
     },
     "period": {
       "pickBoth": "Vælg både fra- og til-dato",

@@ -78,6 +78,8 @@ vi.mock("fumadocs-ui/layouts/docs/page", () => {
     DocsBody: pass,
   };
 });
+// Udgivelserne hentes fra GitHub. Siderne vises også, når de ikke kan hentes.
+vi.stubGlobal("fetch", async () => new Response(null, { status: 503 }));
 vi.mock("next/font/google", () => ({
   Bricolage_Grotesque: () => ({ variable: "display" }),
 }));

@@ -15,6 +15,15 @@ afterEach(() => {
   vi.unstubAllEnvs();
 });
 
+it("spærrer kald ud af maskinen i begge konfigurationer", async () => {
+  vi.resetModules();
+  const guard = "./src/test/no-external-calls-setup.ts";
+  const unit = (await import("../../vitest.config")).default;
+  const database = (await import("../../vitest.dbtest.config")).default;
+  expect(unit.test?.setupFiles).toContain(guard);
+  expect(database.test?.setupFiles).toContain(guard);
+});
+
 describe("vitest.dbtest.config.ts", () => {
   async function dbtestConfig() {
     vi.resetModules();

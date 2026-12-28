@@ -1,4 +1,3 @@
-import dns from "node:dns";
 import http from "node:http";
 import type { AddressInfo } from "node:net";
 import sharp from "sharp";
@@ -6,6 +5,13 @@ import { afterAll, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import type { InvoicePdfData } from "@/lib/invoice-pdf";
 
 const storage = vi.hoisted(() => ({ get: vi.fn() }));
+// Logokoden beholder navneopslaget fra sin import, så det erstattes før den.
+const names = vi.hoisted(() => ({ lookup: vi.fn() }));
+vi.mock("node:dns", async (original) => {
+  const actual = await original<typeof import("node:dns")>();
+  const { lookup } = names;
+  return { ...actual, lookup, default: { ...actual, lookup } };
+});
 vi.mock("@/lib/db", () => ({ db: {} }));
 vi.mock("@/lib/s3", () => ({
   getPublicUrl: (key: string) => `https://lager.eksempel.test/bucket/${key}`,
@@ -47,15 +53,13 @@ const answer = (body: Buffer | string, init?: ResponseInit) =>
 it("henter aldrig et logo på en intern adresse", async () => {
   expect(await loadPdfLogo(`http://${base}/logo.png`)).toBeNull();
   expect(await loadPdfLogo(`https://${base}/logo.png`)).toBeNull();
-  const lookup = vi
-    .spyOn(dns, "lookup")
-    .mockImplementation(((
-      _h: string,
-      _o: unknown,
-      cb: (...a: unknown[]) => void,
-    ) => cb(null, [{ address: "127.0.0.1", family: 4 }])) as never);
+  // Et offentligt navn, der peger på en intern adresse.
+  names.lookup.mockImplementation(
+    (_h: string, _o: unknown, done: (...a: unknown[]) => void) =>
+      done(null, [{ address: "127.0.0.1", family: 4 }]),
+  );
   expect(await loadPdfLogo("https://logo.eksempel.test/a.png")).toBeNull();
-  lookup.mockRestore();
+  expect(names.lookup).toHaveBeenCalledOnce();
   expect(hits).toBe(0);
 });
 

@@ -89,6 +89,12 @@ describe.each(Object.entries(INIT_FILES))("Sentry.init i %s", (r, load) => {
     });
   });
 
+  it("sender kun brugerens id", async () => {
+    const options = await initOptions();
+    const integrations = options.integrations as { name?: string }[];
+    expect(integrations.map((i) => i.name)).toContain("IdOnly");
+  });
+
   it("sender hverken traces eller replay", async () => {
     const options = await initOptions();
 

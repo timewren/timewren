@@ -80,8 +80,12 @@ function sentItems(): SentItem[] {
   );
 }
 
-function sentEvent(): Record<string, unknown> {
-  const event = sentItems().find((item) => item.type === "event")?.payload;
+/** De to fejl kan blive sendt i vilkårlig rækkefølge. */
+function sentEvent(text = "kunne ikke gemme"): Record<string, unknown> {
+  const event = sentItems().find(
+    ({ type, payload }) =>
+      type === "event" && JSON.stringify(payload.exception).includes(text),
+  )?.payload;
   if (!event) throw new Error("Sentry sendte intet event");
   return event;
 }
@@ -95,7 +99,14 @@ describe("Sentry på serveren", () => {
         normalizedRequest: NORMALIZED_REQUEST,
         ipAddress: "203.0.113.7",
       });
-      Sentry.setUser({ id: "user-1" });
+      Sentry.setUser({
+        id: "user-1",
+        email: "opdigtet@example.org",
+        username: "Opdigtet Person",
+        phone: "+4512345678",
+      });
+      Sentry.setTag("kontakt", "opdigtet@example.org");
+      Sentry.setExtra("svar", { til: ["opdigtet@example.org"] });
       // Selv kode, der beder om et span, må ikke give tracing-data.
       Sentry.startSpan(
         { name: "trpc.time.create", op: "trpc.mutation" },
@@ -109,6 +120,21 @@ describe("Sentry på serveren", () => {
       );
     });
 
+    // Sådan melder Next en fejl under en sidevisning (instrumentation.ts).
+    Sentry.captureRequestError(
+      new Error("fejl under visning"),
+      {
+        path: `/portal/t/${PORTAL_TOKEN}?q=1`,
+        method: "GET",
+        headers: { host: "timetrack.dk" },
+      },
+      {
+        routerKind: "App Router",
+        routePath: "/portal/t/[token]",
+        routeType: "render",
+      },
+    );
+
     // close tømmer også sessioner og client reports, så de kommer med her.
     await Sentry.close(2000);
   });
@@ -119,7 +145,7 @@ describe("Sentry på serveren", () => {
     const types = sentItems()
       .map((item) => item.type)
       .filter((type) => type !== "session");
-    expect(types).toEqual(["event"]);
+    expect(types).toEqual(["event", "event"]);
   });
 
   it("sender ingen cookies, body eller query-parametre", () => {
@@ -144,6 +170,16 @@ describe("Sentry på serveren", () => {
     }
   });
 
+  it("sender ikke adgangslinks i stien, når Next melder en fejl", () => {
+    const event = sentEvent("fejl under visning");
+    const contexts = event.contexts as Record<string, unknown>;
+    expect(contexts.nextjs).toMatchObject({
+      request_path: "/portal/t/[Filtered]",
+      router_path: "/portal/t/[token]",
+    });
+    expect(JSON.stringify(event)).not.toContain(PORTAL_TOKEN);
+  });
+
   it("sender ingen lokale variabler, IP eller persondata", () => {
     const event = sentEvent();
     const frames = (
@@ -166,6 +202,8 @@ describe("Sentry på serveren", () => {
       "Mozilla",
       "acme",
       "Møde med kunden",
+      "Opdigtet Person",
+      "12345678",
       PORTAL_TOKEN,
     ]) {
       expect(serialized).not.toContain(secret);

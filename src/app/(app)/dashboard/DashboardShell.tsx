@@ -483,10 +483,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
   // Identify user in Sentry for error context
   useEffect(() => {
     if (session?.user) {
-      Sentry.setUser({
-        id: session.user.id,
-        email: session.user.email || undefined,
-      });
+      Sentry.setUser({ id: session.user.id });
     } else {
       Sentry.setUser(null);
     }

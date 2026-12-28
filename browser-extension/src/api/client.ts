@@ -96,7 +96,16 @@ function handleRequestError(
   if (!isExpectedPrepaidError(error)) {
     const brand = apiBrand(apiUrl);
     Sentry.captureException(error, {
-      tags: { procedure, method, brand },
+      tags: {
+        procedure,
+        method,
+        brand,
+        ...(error instanceof ApiError && {
+          kind: error.kind,
+          ...(error.status !== undefined && { status: String(error.status) }),
+          ...(error.appCode && { appCode: error.appCode }),
+        }),
+      },
       fingerprint:
         error instanceof ApiError
           ? [

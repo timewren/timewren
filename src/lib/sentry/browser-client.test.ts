@@ -67,7 +67,13 @@ describe.each(["/", "/dashboard"])("browser errors on %s", (route) => {
       Sentry.getClient()
         ?.getOptions()
         .integrations.map((i) => i.name),
-    ).toEqual(["GlobalHandlers", "Dedupe", "LinkedErrors", "HttpContext"]);
+    ).toEqual([
+      "GlobalHandlers",
+      "Dedupe",
+      "LinkedErrors",
+      "HttpContext",
+      "IdOnly",
+    ]);
   });
 });
 

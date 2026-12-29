@@ -43,6 +43,8 @@ Optional services (S3 storage, email, Valkey, payments, accounting integrations)
 
    `npm run check` runs all of these in one go (`npm run typecheck` is the type check alone). CI additionally runs the date and time logic under `TZ=Europe/Copenhagen` and the timer model tests against PostgreSQL (`npm run test:model`, see [docs/testing/timer-model-tests.md](docs/testing/timer-model-tests.md)).
 
+   A Vitest test that calls an external service fails; see [docs/testing/external-calls.md](docs/testing/external-calls.md).
+
    `npm run test:e2e` runs the Playwright tests against a local database (see `tests/e2e/README.md`).
 
 4. Add or update tests when you change behaviour. Database changes go through Drizzle (`src/lib/db/schema.ts`, then `npm run db:generate`). Migrations are forward-only: add columns and tables, don't drop or rename them in the same release. `scripts/check-migration-safety.mjs` enforces it; the rules are in `docs/RELEASING.md`.

@@ -27,15 +27,28 @@ function hostOf(args: unknown[]): string | null {
   ];
   if (typeof first === "object" && first !== null) {
     const { path, host } = first as { path?: string; host?: string };
-    return path && !host ? null : host || "localhost";
+    // With `path` the socket file is used, and `host` is ignored.
+    return path ? null : host || "localhost";
   }
   if (typeof first === "string" && Number.isNaN(Number(first))) return null;
   return typeof second === "string" ? second : "localhost";
 }
 
-const isLocal = (host: string) =>
-  ["localhost", "::1", "[::1]", "0.0.0.0", "::"].includes(host) ||
-  (net.isIP(host) > 0 && /^(::ffff:)?127\./.test(host));
+// A BlockList compares parsed addresses, also IPv4 written as IPv6.
+const thisMachine = new net.BlockList();
+thisMachine.addSubnet("127.0.0.0", 8, "ipv4");
+thisMachine.addAddress("0.0.0.0", "ipv4");
+thisMachine.addAddress("::1", "ipv6");
+thisMachine.addAddress("::", "ipv6");
+
+function isLocal(host: string) {
+  if (host === "localhost") return true;
+  const address = host.replace(/^\[(.*)\]$/, "$1");
+  const family = net.isIP(address);
+  return (
+    family > 0 && thisMachine.check(address, family === 6 ? "ipv6" : "ipv4")
+  );
+}
 
 type Options = net.TcpSocketConnectOpts;
 type Answer = Parameters<net.LookupFunction>[2];
@@ -117,13 +130,22 @@ store.ttExternalCalls ??= install();
 const guard = store.ttExternalCalls;
 
 /**
- * Testdatabasen kan ligge på en anden maskine. Et navn på maskinen selv må ikke
- * med her, for så kontrolleres den adresse, navnet peger på, ikke længere.
+ * The test database can be on another machine. A name of this machine is left
+ * out, because the address it points to would then not be checked any more.
+ * DATABASE_URL counts only in the model tests: elsewhere it can be a
+ * developer's own database, which a test that forgets to fake `@/lib/db` must
+ * not reach.
  */
-for (const url of [process.env.DATABASE_URL, process.env.TEST_DATABASE_URL]) {
-  const host = url && URL.canParse(url) ? new URL(url).hostname : "";
-  if (host && !isLocal(host)) guard.allowed.add(host);
+export function databaseHosts(env: Record<string, string | undefined>) {
+  const urls = [env.TEST_DATABASE_URL];
+  if (env.TT_DB_TESTS === "1") urls.push(env.DATABASE_URL);
+  return urls.flatMap((url) => {
+    const host = url && URL.canParse(url) ? new URL(url).hostname : "";
+    return host && !isLocal(host) ? [host] : [];
+  });
 }
+
+for (const host of databaseHosts(process.env)) guard.allowed.add(host);
 
 /** De afviste kald siden sidst. */
 export const takeExternalCalls = () => guard.blocked.splice(0);

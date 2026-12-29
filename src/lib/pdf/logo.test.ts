@@ -25,7 +25,7 @@ let server: http.Server;
 let base: string;
 let png: Buffer;
 let webp: Buffer;
-let hits = 0;
+let connections = 0;
 
 beforeAll(async () => {
   const image = sharp({
@@ -34,16 +34,19 @@ beforeAll(async () => {
   png = await image.clone().png().toBuffer();
   webp = await image.clone().webp().toBuffer();
   server = http.createServer((_req, res) => {
-    hits += 1;
     res.setHeader("content-type", "image/png");
     res.end(png);
+  });
+  // Connections, not requests: a TLS handshake never becomes a request here.
+  server.on("connection", () => {
+    connections += 1;
   });
   await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
   base = `127.0.0.1:${(server.address() as AddressInfo).port}`;
 });
 afterAll(() => server.close());
 beforeEach(() => {
-  hits = 0;
+  connections = 0;
   storage.get.mockReset();
 });
 
@@ -58,9 +61,10 @@ it("henter aldrig et logo på en intern adresse", async () => {
     (_h: string, _o: unknown, done: (...a: unknown[]) => void) =>
       done(null, [{ address: "127.0.0.1", family: 4 }]),
   );
-  expect(await loadPdfLogo("https://logo.eksempel.test/a.png")).toBeNull();
+  const named = `https://logo.eksempel.test:${base.split(":")[1]}/a.png`;
+  expect(await loadPdfLogo(named)).toBeNull();
   expect(names.lookup).toHaveBeenCalledOnce();
-  expect(hits).toBe(0);
+  expect(connections).toBe(0);
 });
 
 it("kræver https, også på en offentlig adresse", async () => {
@@ -135,7 +139,7 @@ it.each(["react-pdf", "takumi"])(
     } as unknown as InvoicePdfData["pdfProps"]);
     vi.unstubAllEnvs();
     expect(pdf.subarray(0, 5).toString()).toBe("%PDF-");
-    expect(hits).toBe(0);
+    expect(connections).toBe(0);
   },
 );
 

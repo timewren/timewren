@@ -3,5 +3,6 @@ import { afterAll, afterEach } from "vitest";
 import { assertNoExternalCalls } from "./no-external-calls";
 
 afterEach(assertNoExternalCalls);
-// Kald fra beforeAll og kald, der først kommer efter den sidste test.
+// Reports what no afterEach has seen, e.g. a call from afterAll. A call that no
+// test waits for can still come too late to be reported.
 afterAll(assertNoExternalCalls);

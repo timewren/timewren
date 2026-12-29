@@ -294,12 +294,12 @@ describe.skipIf(!enabled)("extension.import.run (lokal → cloud)", () => {
     expect(await countInvoices()).toBe(5);
 
     // Nyt forsøg med en gyldig dato: ingen ny faktura, men markeringen som
-    // betalt gennemføres nu.
+    // betalt gennemføres nu. Den tæller som oprettet, ligesom ved dry-run.
     local.invoices[2].paidDate = "2026-09-15";
     const again = await api.run({ ...input, invoices: local.invoices });
     expect(again.report.invoices).toMatchObject({
-      created: 0,
-      existing: 5,
+      created: 1,
+      existing: 4,
       failed: 0,
     });
     expect(await countInvoices()).toBe(5);

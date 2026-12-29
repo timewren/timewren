@@ -245,7 +245,7 @@ type Tx = Parameters<Parameters<typeof dbType.transaction>[0]>[0];
  * en drizzle-transaktion har samme forespørgsels-API (samt `transaction`,
  * der bliver en savepoint).
  */
-function asDb(tx: Tx): typeof dbType {
+export function asDb(tx: Tx): typeof dbType {
   return tx as unknown as typeof dbType;
 }
 

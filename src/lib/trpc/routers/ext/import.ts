@@ -1,27 +1,31 @@
 import { createHash } from "node:crypto";
 import { TRPCError } from "@trpc/server";
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, ne, notExists, sql } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 import { z } from "zod";
 import { st, tr } from "@/i18n/server-text";
 import { orglessForbiddenMessage } from "@/lib/auth/orgless";
+import { type AfterCommitEffect, asDb } from "@/lib/autopilot/auto-apply";
 import { clientLimitMessage } from "@/lib/billing/plan-limits";
 import { upgradeUrl } from "@/lib/billing/upgrade-url";
 import {
   clients,
   companyProfiles,
   deviceImportMap,
-  invoiceLines,
   invoices,
   prepaidPackages,
 } from "@/lib/db/schema";
 import { sumMoney } from "@/lib/format";
+import { invoiceDate } from "@/lib/invoices/invoice-date";
 import { storedLineAmount } from "@/lib/invoices/line-amount";
 import { missingPricesOfEntries } from "@/lib/invoices/missing-prices";
+import { INVOICE_DOMAINS } from "@/lib/query/invalidate-domains";
 import { publishDataChanged } from "@/lib/realtime";
 import { upgradeUrlOf } from "../../app-code";
 import { router } from "../../trpc";
 import { markEntriesBilled } from "../invoices";
 import {
+  createWebCaller,
   type DeviceAuth,
   deviceProcedure,
   type WebCaller,
@@ -42,6 +46,8 @@ import { RULE_KINDS, RULES_DOMAIN, upsertDeviceRules } from "./rules";
  *   poster sendes med en `clientEntryId` afledt af org + lokalt id. Et gentaget eller
  *   afbrudt kald opretter intet to gange, så klienten kan sende store
  *   databaser i bidder (kunder/projekter/klippekort igen, poster i bidder).
+ * - En faktura gemmes samlet: fakturaen, dens linjer og tid og koblingen
+ *   til det lokale id. Ellers kunne et afbrud give den to gange.
  * - `dryRun` opretter intet og returnerer samme rapport med det, der VILLE
  *   ske, inkl. hvad planen ikke tillader.
  * - Rå aktivitet importeres aldrig (D3).
@@ -233,19 +239,37 @@ function errorMessage(err: unknown): string {
   return err instanceof Error ? err.message : st("common.unknownError");
 }
 
+type Db = typeof import("@/lib/db").db;
+
+interface ImportCtx {
+  db: Db;
+  web: WebCaller;
+  device: DeviceAuth;
+  headers: Headers | null;
+}
+
+/** Opretter elementet gennem `web` og `db`: for fakturaer en transaktion. */
+type Create = (web: WebCaller, db: Db) => Promise<string>;
+
+/**
+ * Rækken i `device_import_map` for en faktura, hvis status endnu ikke er sat
+ * som i den lokale database. Uden den røres en importeret faktura ikke igen:
+ * brugeren kan have rettet den siden.
+ */
+const INVOICE_PENDING = "invoice_pending";
+
 class ImportRun {
+  /** Lokale id'er på fakturaer, hvis status ikke er sat endnu. */
+  readonly pendingInvoices = new Set<string>();
   readonly ids: Record<Entity, Map<string, string>>;
   readonly report: Record<Entity, EntityReport>;
   readonly errors: ImportError[] = [];
+  readonly notes: ImportError[] = [];
   errorCount = 0;
   upgradeUrl: string | undefined;
 
   constructor(
-    readonly ctx: {
-      db: typeof import("@/lib/db").db;
-      web: WebCaller;
-      device: DeviceAuth;
-    },
+    readonly ctx: ImportCtx,
     readonly orgId: string,
     readonly dryRun: boolean,
     existing: Array<{ entity: string; localId: string; serverId: string }>,
@@ -270,6 +294,7 @@ class ImportRun {
       invoice: new Map(),
     };
     for (const row of existing) {
+      if (row.entity === INVOICE_PENDING) this.pendingInvoices.add(row.localId);
       this.ids[row.entity as Entity]?.set(row.localId, row.serverId);
     }
   }
@@ -289,6 +314,25 @@ class ImportRun {
   }
 
   /**
+   * En besked om et element, der ikke er afvist. Den sendes i `errors` efter
+   * fejlene. Appen viser alt dér, men kalder kun importen ufærdig, når noget
+   * tæller som `failed`.
+   */
+  note(entity: Entity, id: string, message: string) {
+    this.errorCount += 1;
+    if (this.notes.length < MAX_ERRORS) {
+      this.notes.push({ entity, localId: id, message });
+    }
+  }
+
+  /** Elementet findes i TimeTrack uden kobling; beskeden siger hvorfor. */
+  skip(entity: Entity, id: string, message: string) {
+    this.report[entity].total += 1;
+    this.report[entity].existing += 1;
+    this.note(entity, id, message);
+  }
+
+  /**
    * Opslag af en reference (lokalt id → server-id). Ved dry-run tæller en
    * reference til noget, der ville blive oprettet, som fundet.
    */
@@ -305,21 +349,26 @@ class ImportRun {
    * aldrig oprettes en dublet (for fakturaer: et nyt fakturanummer).
    * Opfølgningen køres også for elementer, der findes i forvejen, så en
    * fejlet opfølgning gennemføres ved næste forsøg. Den skal derfor selv
-   * springe over, når den allerede er sket.
+   * springe over, når den allerede er sket. En faktura får den kun igen,
+   * indtil den er lykkedes (INVOICE_PENDING). Mangler den stadig noget
+   * (`unfinished`), tæller den som ny, også ved dry-run: desktop-appen lader
+   * kun brugeren importere, når dry-run finder noget nyt.
    */
   async one(
     entity: Entity,
     id: string,
-    create: () => Promise<string>,
+    create: Create,
     blocked?: string | { message: string; upgradeUrl: string } | null,
     followUp?: (serverId: string) => Promise<unknown>,
+    unfinished = false,
   ): Promise<void> {
     const rep = this.report[entity];
     rep.total += 1;
     const known = this.ids[entity].get(id);
     if (known) {
-      rep.existing += 1;
-      if (followUp && !this.dryRun && !known.startsWith("dry-run:")) {
+      rep[unfinished ? "created" : "existing"] += 1;
+      const done = entity === "invoice" && !this.pendingInvoices.has(id);
+      if (followUp && !done && !this.dryRun && !known.startsWith("dry-run:")) {
         await this.runFollowUp(entity, id, known, followUp);
       }
       return;
@@ -336,7 +385,11 @@ class ImportRun {
     }
     let serverId: string;
     try {
-      serverId = await this.remember(entity, id, await create());
+      const { db, web } = this.ctx;
+      serverId =
+        entity === "invoice"
+          ? await this.createInvoice(id, create, followUp !== undefined)
+          : await this.remember(db, entity, id, await create(web, db));
     } catch (err) {
       this.fail(entity, id, errorMessage(err), upgradeUrlOf(err));
       return;
@@ -344,6 +397,45 @@ class ImportRun {
     this.ids[entity].set(id, serverId);
     rep.created += 1;
     if (followUp) await this.runFollowUp(entity, id, serverId, followUp);
+  }
+
+  /**
+   * Fakturaen og koblingen gemmes i samme transaktion, så et afbrud enten
+   * efterlader begge eller ingen. Webhooks og mails sendes bagefter.
+   */
+  private async createInvoice(
+    id: string,
+    create: Create,
+    pending: boolean,
+  ): Promise<string> {
+    const { device, headers } = this.ctx;
+    const effects: AfterCommitEffect[] = [];
+    const serverId = await this.ctx.db.transaction(async (tx) => {
+      const own = asDb(tx);
+      const web = await createWebCaller(own, headers, device, (effect) =>
+        effects.push(effect),
+      );
+      const created = await create(web, own);
+      // Et samtidigt kald nåede det først: rul denne faktura tilbage.
+      if ((await this.remember(own, "invoice", id, created)) !== created) {
+        throw new TRPCError({
+          code: "CONFLICT",
+          message: await tr("serverErrors", "ext.import.alreadyRunning"),
+        });
+      }
+      if (pending) await this.remember(own, INVOICE_PENDING, id, created);
+      return created;
+    });
+    for (const effect of effects) {
+      try {
+        await effect(this.ctx.db);
+      } catch (err) {
+        console.error("[import] after-commit effect failed:", err);
+      }
+    }
+    // Web's egne beskeder gik ud, før fakturaen var gemt.
+    void publishDataChanged(device.userId, this.orgId, INVOICE_DOMAINS);
+    return serverId;
   }
 
   private async runFollowUp(
@@ -354,6 +446,11 @@ class ImportRun {
   ) {
     try {
       await followUp(serverId);
+      if (entity === "invoice") {
+        await this.ctx.db
+          .delete(deviceImportMap)
+          .where(this.link(INVOICE_PENDING, id));
+      }
     } catch (err) {
       // Elementet findes og er koblet; kun opfølgningen mangler.
       this.fail(entity, id, errorMessage(err));
@@ -363,35 +460,44 @@ class ImportRun {
   /**
    * Gem koblingen. Har et samtidigt kald allerede koblet samme lokale id,
    * bruges dens server-id, så resten af importen peger samme sted hen.
+   * En faktura skal findes, når den kobles: ryger forbindelsen midt i en
+   * transaktion, kan driveren sende resten af den for sig selv.
    */
   private async remember(
-    entity: Entity,
+    db: Db,
+    entity: Entity | typeof INVOICE_PENDING,
     localId: string,
     serverId: string,
   ): Promise<string> {
-    const scope = and(
-      eq(deviceImportMap.organizationId, this.orgId),
-      eq(deviceImportMap.userId, this.ctx.device.userId),
-      eq(deviceImportMap.entity, entity),
-      eq(deviceImportMap.localId, localId),
-    );
-    const [inserted] = await this.ctx.db
+    const isInvoice = entity === "invoice" || entity === INVOICE_PENDING;
+    const [inserted] = await db
       .insert(deviceImportMap)
       .values({
         userId: this.ctx.device.userId,
         organizationId: this.orgId,
         entity,
         localId,
-        serverId,
+        serverId: isInvoice
+          ? sql`(SELECT i.id FROM ${invoices} i WHERE i.id = ${serverId})`
+          : serverId,
       })
       .onConflictDoNothing()
       .returning({ serverId: deviceImportMap.serverId });
     if (inserted) return inserted.serverId;
-    const [row] = await this.ctx.db
+    const [row] = await db
       .select({ serverId: deviceImportMap.serverId })
       .from(deviceImportMap)
-      .where(scope);
+      .where(this.link(entity, localId));
     return row?.serverId ?? serverId;
+  }
+
+  private link(entity: Entity | typeof INVOICE_PENDING, localId: string) {
+    return and(
+      eq(deviceImportMap.organizationId, this.orgId),
+      eq(deviceImportMap.userId, this.ctx.device.userId),
+      eq(deviceImportMap.entity, entity),
+      eq(deviceImportMap.localId, localId),
+    );
   }
 }
 
@@ -431,10 +537,53 @@ function importedLine(line: {
   };
 }
 
-async function runImport(
-  ctx: { db: typeof import("@/lib/db").db; web: WebCaller; device: DeviceAuth },
-  input: ImportInput,
-) {
+/**
+ * Brugerens fakturaer uden kobling til et lokalt id. Før faktura og kobling
+ * blev gemt samlet, kunne en afbrudt import efterlade sådan en. Slettede og
+ * krediterede er der taget stilling til.
+ */
+function unlinkedInvoices(db: Db, orgId: string, userId: string) {
+  const credit = alias(invoices, "credit");
+  return db
+    .select({
+      id: invoices.id,
+      number: invoices.invoiceNumber,
+      createdAt: invoices.createdAt,
+      clientId: invoices.clientId,
+      amount: invoices.amount,
+      issueDate: invoices.issueDate,
+      notes: invoices.notes,
+    })
+    .from(invoices)
+    .where(
+      and(
+        eq(invoices.organizationId, orgId),
+        eq(invoices.userId, userId),
+        eq(invoices.kind, "invoice"),
+        ne(invoices.status, "deleted"),
+        notExists(
+          db
+            .select({ id: deviceImportMap.id })
+            .from(deviceImportMap)
+            .where(
+              and(
+                eq(deviceImportMap.organizationId, orgId),
+                eq(deviceImportMap.entity, "invoice"),
+                eq(deviceImportMap.serverId, invoices.id),
+              ),
+            ),
+        ),
+        notExists(
+          db
+            .select({ id: credit.id })
+            .from(credit)
+            .where(eq(credit.relatedInvoiceId, invoices.id)),
+        ),
+      ),
+    );
+}
+
+async function runImport(ctx: ImportCtx, input: ImportInput) {
   const orgId = ctx.device.orgId;
   if (!orgId) {
     throw new TRPCError({
@@ -637,62 +786,112 @@ async function runImport(
   // står i noten. Betalte oprettes som sendt og markeres betalt. Med linjer
   // oprettes fakturaen som kladde, linjerne gemmes med web's saveLines (der
   // knytter linjernes poster til fakturaen), og den udstedes bagefter.
-  const finishWithLines = async (
+
+  /**
+   * Fakturaens status som i den lokale database. En kladde her har linjer,
+   * eller en af dens poster mangler en pris; så fortæller fejlen, hvilke
+   * linjer det er, og udstedelsen prøves igen ved næste import.
+   */
+  const finishInvoice = async (
     id: string,
     inv: ImportInput["invoices"][number],
     status: string,
   ) => {
-    const lines = inv.lines ?? [];
     const row = await ctx.db.query.invoices.findFirst({
       where: and(eq(invoices.id, id), eq(invoices.organizationId, orgId)),
       columns: { status: true },
     });
-    if (!row) return;
+    // Kladden kan være slettet siden.
+    if (!row || row.status === "deleted") return;
     if (row.status === "draft") {
-      const existingLine = await ctx.db.query.invoiceLines.findFirst({
-        where: eq(invoiceLines.invoiceId, id),
-        columns: { id: true },
-      });
-      if (!existingLine) {
-        await ctx.web.invoices.saveLines({
-          invoiceId: id,
-          lines: lines.map((l, i) => ({
-            ...importedLine(l),
-            timeEntryId: run.ref("entry", l.entryLocalId),
-            sortOrder: i,
-          })),
-        });
-      }
-      if (status === "draft") return;
       await ctx.web.invoices.update({ id, status: "sent" });
     }
-    if (status === "overdue" && row.status !== "overdue") {
+    if (status === "overdue" && ["draft", "sent"].includes(row.status ?? "")) {
       await ctx.web.invoices.update({ id, status: "overdue" });
     }
     if (status === "paid") await markInvoicePaid(id, inv.paidDate);
   };
 
-  /**
-   * Uden linjer oprettes fakturaen direkte med sin status. Kun når en af dens
-   * poster mangler en pris, er den blevet en kladde; så prøves udstedelsen
-   * igen, og fejlen fortæller, hvilke linjer det er.
-   */
-  const finishWithoutLines = async (
-    id: string,
-    inv: ImportInput["invoices"][number],
-    status: string,
-  ) => {
+  /** Fakturaen fra en tidligere import, som den er nu. Slettet tæller ikke. */
+  const savedInvoice = async (localId: string) => {
+    const id = run.ref("invoice", localId);
+    if (!id || id.startsWith("dry-run:")) return null;
     const row = await ctx.db.query.invoices.findFirst({
       where: and(eq(invoices.id, id), eq(invoices.organizationId, orgId)),
-      columns: { status: true },
+      columns: {
+        id: true,
+        status: true,
+        invoiceNumber: true,
+        amount: true,
+        createdAt: true,
+      },
+      with: { lines: { columns: { id: true }, limit: 1 } },
     });
-    if (row?.status === "draft") {
-      await ctx.web.invoices.update({ id, status: "sent" });
-    }
-    if (status === "overdue" && ["draft", "sent"].includes(row?.status ?? "")) {
-      await ctx.web.invoices.update({ id, status: "overdue" });
-    }
-    if (status === "paid") await markInvoicePaid(id, inv.paidDate);
+    return row && row.status !== "deleted" ? row : null;
+  };
+  type SavedInvoice = NonNullable<Awaited<ReturnType<typeof savedInvoice>>>;
+
+  /** Er en importeret faktura bagud i forhold til den lokale, siges det kun. */
+  const isBehind = (
+    row: SavedInvoice,
+    inv: ImportInput["invoices"][number],
+    status: string,
+  ) =>
+    row.status === "draft"
+      ? status !== "draft" || (!!inv.lines?.length && !row.lines.length)
+      : status === "paid" && row.status !== "paid";
+
+  const localNote = (inv: ImportInput["invoices"][number]) =>
+    inv.invoiceNumber
+      ? `Importeret fra TimeTrack Desktop, lokalt fakturanummer ${inv.invoiceNumber}.`
+      : null;
+  const unlinked = input.invoices.length
+    ? await unlinkedInvoices(ctx.db, orgId, ctx.device.userId)
+    : [];
+  const taken = new Set<string>();
+  /** Fakturaer uden kobling med samme kunde, beløb, dato og note. */
+  const unlinkedLike = (inv: ImportInput["invoices"][number]) => {
+    const clientId = run.ref("client", inv.clientLocalId);
+    const note = localNote(inv);
+    const day = (date: string | Date) => {
+      const value = new Date(date);
+      return Number.isNaN(value.getTime())
+        ? null
+        : invoiceDate(value).getTime();
+    };
+    return unlinked.filter(
+      (row) =>
+        row.clientId === clientId &&
+        Number(row.amount) === Number(inv.data.amount) &&
+        day(row.issueDate) === day(inv.data.issueDate) &&
+        (note
+          ? row.notes?.includes(note)
+          : (row.notes ?? "") === (inv.data.notes ?? "")),
+    );
+  };
+  /**
+   * Før faktura og kobling blev gemt samlet, kunne en afbrudt import give
+   * flere fakturaer, hvor kun den sidste er koblet. En senere kopi er
+   * brugerens egen. Appen kalder alle kladder det samme, så det lokale nummer
+   * skal have et tal.
+   */
+  const savedTwice = async (
+    row: SavedInvoice,
+    inv: ImportInput["invoices"][number],
+  ): Promise<string[]> => {
+    if (!/\d/.test(inv.invoiceNumber ?? "")) return [];
+    const others = unlinkedLike(inv).filter(
+      (other) => other.createdAt < row.createdAt,
+    );
+    if (!others.length) return [];
+    const credited = await ctx.db.query.invoices.findFirst({
+      where: and(
+        eq(invoices.relatedInvoiceId, row.id),
+        eq(invoices.organizationId, orgId),
+      ),
+      columns: { id: true },
+    });
+    return credited ? [] : others.map((other) => other.number);
   };
 
   const creditNotes = input.invoices.filter((inv) => inv.creditNoteForLocalId);
@@ -719,25 +918,56 @@ async function runImport(
             amount: inv.data.amount,
           })
         : null;
+    const blocked =
+      missingRef(run, "client", inv.clientLocalId) ??
+      (missingEntry
+        ? st("ext.import.entryNotImported", { id: missingEntry })
+        : null) ??
+      wrongSum ??
+      (missingCompanyProfile ? st("ext.import.companyProfileMissing") : null);
+    // Opret ikke en til, men sig det. Den fundne svarer kun til én lokal
+    // faktura: to kladder i appen kan være helt ens.
+    if (!blocked && !run.ref("invoice", inv.localId)) {
+      const found = unlinkedLike(inv).find((row) => !taken.has(row.id));
+      if (found) {
+        taken.add(found.id);
+        run.skip(
+          "invoice",
+          inv.localId,
+          st("ext.import.invoiceAlreadySaved", { number: found.number }),
+        );
+        continue;
+      }
+    }
+    const saved = await savedInvoice(inv.localId);
+    const pending = run.pendingInvoices.has(inv.localId);
+    const statusMissing =
+      !!saved &&
+      status !== "draft" &&
+      (isBehind(saved, inv, status) ||
+        (status === "overdue" && saved.status === "sent"));
+    // Beløbet er ændret siden, så den må ikke udstedes af sig selv.
+    const edited =
+      pending &&
+      statusMissing &&
+      Number(saved?.amount) !== Number(inv.data.amount);
     await run.one(
       "invoice",
       inv.localId,
-      async () => {
-        const note = inv.invoiceNumber
-          ? `Importeret fra TimeTrack Desktop, lokalt fakturanummer ${inv.invoiceNumber}.`
-          : null;
+      async (web, db) => {
+        const note = localNote(inv);
         const clientId = run.ref("client", inv.clientLocalId) as string;
         const missingPrice =
           !lines.length &&
           status !== "draft" &&
           (
             await missingPricesOfEntries(
-              ctx.db,
+              db,
               { clientId, amount: inv.data.amount },
               entryIds as string[],
             )
           ).length > 0;
-        const created = await ctx.web.invoices.create({
+        const created = await web.invoices.create({
           ...inv.data,
           status:
             lines.length || missingPrice
@@ -751,7 +981,7 @@ async function runImport(
         });
         // The amount is the imported one. Entries that cannot be billed (e.g.
         // non-billable or prepaid) are skipped and do not stop the import.
-        await ctx.db.transaction((tx) =>
+        await db.transaction((tx) =>
           markEntriesBilled(
             tx,
             entryIds as string[],
@@ -761,20 +991,34 @@ async function runImport(
             created.clientId,
           ),
         );
+        if (lines.length) {
+          await web.invoices.saveLines({
+            invoiceId: created.id,
+            lines: lines.map((l, i) => ({
+              ...importedLine(l),
+              timeEntryId: run.ref("entry", l.entryLocalId),
+              sortOrder: i,
+            })),
+          });
+        }
         return created.id;
       },
-      missingRef(run, "client", inv.clientLocalId) ??
-        (missingEntry
-          ? st("ext.import.entryNotImported", { id: missingEntry })
-          : null) ??
-        wrongSum ??
-        (missingCompanyProfile ? st("ext.import.companyProfileMissing") : null),
-      lines.length
-        ? (id) => finishWithLines(id, inv, status)
-        : status !== "draft"
-          ? (id) => finishWithoutLines(id, inv, status)
-          : undefined,
+      blocked,
+      status !== "draft" && !edited
+        ? (id) => finishInvoice(id, inv, status)
+        : undefined,
+      pending && statusMissing && !edited,
     );
+    if (!saved) continue;
+    const number = saved.invoiceNumber;
+    if (edited || (!pending && isBehind(saved, inv, status))) {
+      const differs = st("ext.import.invoiceDiffers", { number });
+      run.note("invoice", inv.localId, differs);
+    }
+    for (const other of await savedTwice(saved, inv)) {
+      const twice = st("ext.import.invoiceSavedTwice", { number, other });
+      run.note("invoice", inv.localId, twice);
+    }
   }
 
   // 5b. Kreditnotaer efter fakturaerne, så originalen findes.
@@ -795,9 +1039,9 @@ async function runImport(
     await run.one(
       "invoice",
       inv.localId,
-      async () => {
+      async (web, db) => {
         const originalId = run.ref("invoice", originalLocalId) as string;
-        const original = await ctx.db.query.invoices.findFirst({
+        const original = await db.query.invoices.findFirst({
           where: and(
             eq(invoices.id, originalId),
             eq(invoices.organizationId, orgId),
@@ -810,8 +1054,8 @@ async function runImport(
           );
         const partial = fullCredit(original.amount);
         if (partial) throw new Error(partial);
-        // Et afbrudt forsøg kan have krediteret, før koblingen blev gemt.
-        const earlier = await ctx.db.query.invoices.findFirst({
+        // Originalen kan være krediteret i forvejen, fx i web.
+        const earlier = await db.query.invoices.findFirst({
           where: and(
             eq(invoices.relatedInvoiceId, originalId),
             eq(invoices.kind, "credit_note"),
@@ -820,7 +1064,7 @@ async function runImport(
           columns: { id: true },
         });
         if (earlier) return earlier.id;
-        const created = await ctx.web.invoices.createCreditNote({
+        const created = await web.invoices.createCreditNote({
           invoiceId: originalId,
           releaseTimeEntries: false,
         });
@@ -879,8 +1123,8 @@ async function runImport(
       invoices: run.report.invoice,
     },
     errorCount: run.errorCount,
-    /** De første 200 fejl. */
-    errors: run.errors,
+    /** De første 200, fejl før beskeder. */
+    errors: [...run.errors, ...run.notes].slice(0, MAX_ERRORS),
     /** Sat når mindst ét element blev afvist af planens kundeloft. */
     ...(run.upgradeUrl && { upgradeUrl: run.upgradeUrl }),
     /** Lokalt id → server-id for elementerne i dette kald (ikke ved dry-run). */

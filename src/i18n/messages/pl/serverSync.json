@@ -153,6 +153,9 @@
       "invoiceNotFound": "Faktura {id} nie istnieje",
       "creditNoteAmount": "Faktura korygująca musi mieć kwotę równą 0 lub mniejszą",
       "invoiceIsDraft": "Faktura {id} jest szkicem i nie można jej skorygować",
+      "invoiceAlreadySaved": "Nie utworzono nowej faktury. {number} w TimeTrack ma tego samego klienta, kwotę, datę i notatkę i prawdopodobnie pochodzi z przerwanego importu. Otwórz {number} i sprawdź, czy zawiera pozycje i czas. Jeśli jest prawidłowa, nie musisz robić nic więcej, ale import będzie o niej za każdym razem informować. Jeśli nie jest potrzebna, usuń szkic albo skoryguj ją, jeśli została wysłana. Potem fakturę będzie można zaimportować.",
+      "invoiceDiffers": "Faktura została zaimportowana wcześniej, ale {number} ma w TimeTrack inny status lub kwotę niż w aplikacji albo nie ma pozycji. Import nie zmienia faktury, która jest już zaimportowana, a usunięty szkic nie jest importowany ponownie. Otwórz {number} i popraw ją tam, jeśli dane w aplikacji są właściwe.",
+      "invoiceSavedTwice": "Faktura została zaimportowana jako {number}, ale {other} w TimeTrack ma tego samego klienta, kwotę, datę i notatkę i prawdopodobnie pochodzi z przerwanego importu. Import nie zmienił żadnej z nich. Otwórz obie i porównaj pozycje i czas. Jeśli jedna jest zbędna, usuń ją, jeśli to szkic, albo skoryguj, jeśli została wysłana. Jeśli potrzebujesz obu, nie musisz robić nic więcej, ale import będzie o nich za każdym razem informować.",
       "refMissing": {
         "client": "Klient {id} nie został zaimportowany",
         "project": "Projekt {id} nie został zaimportowany",

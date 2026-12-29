@@ -153,6 +153,9 @@
       "invoiceNotFound": "Faktura {id} neexistuje",
       "creditNoteAmount": "Dobropis musí mít částku 0 nebo nižší",
       "invoiceIsDraft": "Faktura {id} je koncept a nelze k ní vystavit dobropis",
+      "invoiceAlreadySaved": "Nová faktura nebyla vytvořena. {number} v TimeTracku má stejného klienta, částku, datum i poznámku a pravděpodobně pochází z přerušeného importu. Otevřete {number} a zkontrolujte, zda obsahuje řádky a čas. Pokud je správná, nemusíte dělat nic dalšího, ale import ji pokaždé uvede. Pokud ji nepotřebujete, smažte koncept, nebo k ní vystavte dobropis, pokud byla odeslána. Potom lze fakturu importovat.",
+      "invoiceDiffers": "Faktura už byla importována, ale {number} má v TimeTracku jiný stav nebo částku než v aplikaci nebo nemá řádky. Import nemění fakturu, která už je importovaná, a smazaný koncept se znovu neimportuje. Otevřete {number} a opravte ji tam, pokud má pravdu aplikace.",
+      "invoiceSavedTwice": "Faktura byla importována jako {number}, ale {other} má v TimeTracku stejného klienta, částku, datum i poznámku a pravděpodobně pochází z přerušeného importu. Import žádnou z nich nezměnil. Otevřete obě a porovnejte řádky a čas. Pokud je jedna navíc, smažte ji, je-li to koncept, nebo k ní vystavte dobropis, pokud byla odeslána. Pokud potřebujete obě, nemusíte dělat nic dalšího, ale import je pokaždé uvede.",
       "refMissing": {
         "client": "Klient {id} nebyl importován",
         "project": "Projekt {id} nebyl importován",

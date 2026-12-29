@@ -153,6 +153,9 @@
       "invoiceNotFound": "Laskua {id} ei ole olemassa",
       "creditNoteAmount": "Hyvityslaskun summan on oltava 0 tai pienempi",
       "invoiceIsDraft": "Lasku {id} on luonnos, eikä sitä voi hyvittää",
+      "invoiceAlreadySaved": "Uutta laskua ei luotu. TimeTrackin laskulla {number} on sama asiakas, summa, päivämäärä ja muistiinpano, ja se on todennäköisesti peräisin keskeytyneestä tuonnista. Avaa {number} ja tarkista, että rivit ja aika ovat mukana. Jos se on oikein, sinun ei tarvitse tehdä muuta, mutta tuonti mainitsee sen joka kerta. Jos et tarvitse sitä, poista luonnos tai hyvitä lasku, jos se on lähetetty. Sen jälkeen laskun voi tuoda.",
+      "invoiceDiffers": "Lasku on tuotu aiemmin, mutta laskulla {number} on TimeTrackissa eri tila tai summa kuin sovelluksessa tai siltä puuttuvat rivit. Tuonti ei muuta jo tuotua laskua, eikä poistettua luonnosta tuoda uudelleen. Avaa {number} ja korjaa se siellä, jos sovelluksen tiedot ovat oikein.",
+      "invoiceSavedTwice": "Lasku on tuotu numerolla {number}, mutta TimeTrackin laskulla {other} on sama asiakas, summa, päivämäärä ja muistiinpano, ja se on todennäköisesti peräisin keskeytyneestä tuonnista. Tuonti ei ole muuttanut kumpaakaan. Avaa molemmat ja vertaa rivejä ja aikaa. Jos toinen on liikaa, poista se, jos se on luonnos, tai hyvitä se, jos se on lähetetty. Jos tarvitset molemmat, sinun ei tarvitse tehdä muuta, mutta tuonti mainitsee ne joka kerta.",
       "refMissing": {
         "client": "Asiakasta {id} ei tuotu",
         "project": "Projektia {id} ei tuotu",

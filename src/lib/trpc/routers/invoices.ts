@@ -7,6 +7,7 @@ import {
   loadInvoiceNudges,
   loadInvoicePreview,
 } from "@/lib/adoption/nudge-data";
+import type { AfterCommitEffect } from "@/lib/autopilot/auto-apply";
 import {
   clients,
   companyProfiles,
@@ -255,6 +256,21 @@ async function requireLineAmount(line: {
 type InvoiceTx = Parameters<
   Parameters<typeof import("@/lib/db").db.transaction>[0]
 >[0];
+
+/**
+ * Webhooks and mails. A caller that runs the procedure in its own transaction
+ * (the desktop import) gets them to send after its commit.
+ */
+async function afterCommit(
+  ctx: {
+    db: typeof import("@/lib/db").db;
+    afterCommit?: (effect: AfterCommitEffect) => void;
+  },
+  effect: AfterCommitEffect,
+) {
+  if (ctx.afterCommit) ctx.afterCommit(effect);
+  else await effect(ctx.db);
+}
 
 // The billed-invariant in one place: a time entry is isBilled ⟺ it has an
 // active invoice line. Every path that adds/removes a line must go through
@@ -770,31 +786,33 @@ export const invoicesRouter = router({
         };
       });
 
-      if (isFirstInvoice) {
-        await sendFirstInvoiceMilestone(
-          ctx.db,
-          { userId, orgId: ctx.orgId },
-          {
-            invoiceNumber: newInvoice.invoice.invoiceNumber,
-            amount: parseFloat(input.amount),
-            clientName: newInvoice.clientName,
-          },
-        );
-      }
+      await afterCommit(ctx, async (db) => {
+        if (isFirstInvoice) {
+          await sendFirstInvoiceMilestone(
+            db,
+            { userId, orgId: ctx.orgId },
+            {
+              invoiceNumber: newInvoice.invoice.invoiceNumber,
+              amount: parseFloat(input.amount),
+              clientName: newInvoice.clientName,
+            },
+          );
+        }
 
-      emitWebhookEvent({
-        userId,
-        orgId: ctx.orgId,
-        eventType: "invoice.created",
-        eventId: newInvoice.invoice.id,
-        data: { invoice: newInvoice.invoice },
-        clientId: newInvoice.invoice.clientId,
-      });
+        emitWebhookEvent({
+          userId,
+          orgId: ctx.orgId,
+          eventType: "invoice.created",
+          eventId: newInvoice.invoice.id,
+          data: { invoice: newInvoice.invoice },
+          clientId: newInvoice.invoice.clientId,
+        });
 
-      trackEvent({
-        userId,
-        orgId: ctx.orgId,
-        event: "invoice.created",
+        trackEvent({
+          userId,
+          orgId: ctx.orgId,
+          event: "invoice.created",
+        });
       });
 
       return {
@@ -1707,23 +1725,25 @@ export const invoicesRouter = router({
         return cn;
       });
 
-      emitWebhookEvent({
-        userId,
-        orgId: ctx.orgId,
-        eventType: "invoice.created",
-        eventId: creditNote.id,
-        data: {
-          invoice: creditNote,
-          creditNoteFor: original.invoiceNumber,
-        },
-        clientId: creditNote.clientId,
-      });
-
-      if (ctx.orgId) {
-        void logOrgAudit(ctx.db, ctx.orgId, userId, "credit_note_created", {
-          metadata: { originalInvoiceId: input.invoiceId },
+      await afterCommit(ctx, (db) => {
+        emitWebhookEvent({
+          userId,
+          orgId: ctx.orgId,
+          eventType: "invoice.created",
+          eventId: creditNote.id,
+          data: {
+            invoice: creditNote,
+            creditNoteFor: original.invoiceNumber,
+          },
+          clientId: creditNote.clientId,
         });
-      }
+
+        if (ctx.orgId) {
+          void logOrgAudit(db, ctx.orgId, userId, "credit_note_created", {
+            metadata: { originalInvoiceId: input.invoiceId },
+          });
+        }
+      });
 
       return creditNote;
     }),

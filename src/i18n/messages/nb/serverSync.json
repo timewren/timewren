@@ -153,6 +153,9 @@
       "invoiceNotFound": "Faktura {id} finnes ikke",
       "creditNoteAmount": "En kreditnota må ha et beløp på 0 eller mindre",
       "invoiceIsDraft": "Faktura {id} er et utkast og kan ikke krediteres",
+      "invoiceAlreadySaved": "Det er ikke opprettet en ny faktura. {number} i TimeTrack har samme kunde, beløp, dato og notat og er sannsynligvis fra en import som ble avbrutt. Åpne {number} og se om linjene og tiden er med. Er den riktig, trenger du ikke gjøre mer, men importen nevner den hver gang. Skal den ikke brukes, sletter du utkastet, eller krediterer den hvis den er sendt. Deretter kan fakturaen importeres.",
+      "invoiceDiffers": "Fakturaen er importert tidligere, men {number} i TimeTrack har en annen status eller et annet beløp enn i appen eller mangler linjer. Importen endrer ikke en faktura som allerede er importert, og et slettet utkast importeres ikke på nytt. Åpne {number} og rett den der hvis appen har rett.",
+      "invoiceSavedTwice": "Fakturaen er importert som {number}, men {other} i TimeTrack har samme kunde, beløp, dato og notat og er sannsynligvis fra en import som ble avbrutt. Importen har ikke endret noen av dem. Åpne begge og sammenlign linjer og tid. Er den ene for mye, sletter du den hvis den er et utkast, eller krediterer den hvis den er sendt. Trenger du begge, trenger du ikke gjøre mer, men importen nevner dem hver gang.",
       "refMissing": {
         "client": "Kunde {id} ble ikke importert",
         "project": "Prosjekt {id} ble ikke importert",

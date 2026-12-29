@@ -52,6 +52,9 @@ Groups: `Breaking` (needs a `Migration` group in the same release), `Added`, `Ch
 - If you are already checked in or out, for example in another tab, the attendance box says so and is updated. Before, checking out showed an error, and the box still said you were checked in.
 - Time of a few seconds is saved as 0.01 hours when it comes from the desktop app, and when the segments of an entry are changed or deleted. Before, saving it could fail.
 - Making a time entry from a calendar event without a duration shows a message that says so.
+- Importing from the desktop app saves an invoice, its lines, its time and the link to the app together. If the import is interrupted, the next one continues, and the invoice is made only once. Webhooks and emails are sent after the invoice is saved.
+- Importing from the desktop app again does not change an invoice that is already imported. An invoice that is later sent or paid in the app is no longer updated by importing again; the import says that the two differ. A status that could not be set the first time is still set by the next import.
+- If an earlier interrupted import left an invoice without a link to the app, the import names it and does not make another one. If the same invoice was imported twice, the import names both. It does not change either of them.
 
 ### Security
 

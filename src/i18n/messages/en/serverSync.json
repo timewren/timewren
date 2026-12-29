@@ -158,6 +158,9 @@
       "invoiceNotFound": "Invoice {id} does not exist",
       "creditNoteAmount": "A credit note must have an amount of 0 or less",
       "invoiceIsDraft": "Invoice {id} is a draft and cannot be credited",
+      "invoiceAlreadySaved": "No new invoice was created. {number} in TimeTrack has the same client, amount, date and note and is probably from an import that was interrupted. Open {number} and check that the lines and the time are there. If it is correct, you do not need to do anything else, but the import mentions it every time. If you do not need it, delete the draft, or credit it if it has been sent. The invoice can then be imported.",
+      "invoiceDiffers": "The invoice was imported earlier, but {number} in TimeTrack has another status or amount than in the app or has no lines. The import does not change an invoice that is already imported, and a deleted draft is not imported again. Open {number} and correct it there if the app is right.",
+      "invoiceSavedTwice": "The invoice was imported as {number}, but {other} in TimeTrack has the same client, amount, date and note and is probably from an import that was interrupted. The import has not changed either of them. Open both and compare the lines and the time. If one is not needed, delete it if it is a draft, or credit it if it has been sent. If you need both, you do not need to do anything else, but the import mentions them every time.",
       "refMissing": {
         "client": "Client {id} was not imported",
         "project": "Project {id} was not imported",

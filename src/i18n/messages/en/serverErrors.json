@@ -164,6 +164,7 @@
     "timeEntryNotFound": "Time entry not found",
     "eventNotFound": "Event not found",
     "eventMissingTimes": "The event has no times",
+    "eventNoDuration": "The event has no duration, so there is no time to register.",
     "noConnection": "No calendar connection",
     "noProject": "No project",
     "noConnectionFound": "No calendar connection found",
@@ -650,7 +651,8 @@
     "activityTypesUnknown": "One or more activity types are unknown or archived",
     "checkin": {
       "already": "You are already checked in",
-      "noneOpen": "No open check-in found"
+      "noneOpen": "No open check-in found",
+      "entriesChanged": "The day's time entries were changed at the same time, so you are still checked in. Check out again."
     },
     "closure": {
       "maxDays": "A closure period can be at most {days} days. Create several periods instead.",

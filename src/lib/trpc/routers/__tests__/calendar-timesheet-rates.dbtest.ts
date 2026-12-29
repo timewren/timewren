@@ -97,6 +97,26 @@ describe.skipIf(!enabled)("sats på kalender- og timesheet-poster", () => {
     ]);
   });
 
+  it("en aftale uden varighed bliver ikke til en post på 0 timer", async () => {
+    const owner = await seedAccount();
+    const client = await seedClient(owner);
+    const event = await seedEvent(owner, 10);
+    await db
+      .update(calendarEvents)
+      .set({ endTime: event.startTime })
+      .where(eq(calendarEvents.id, event.id));
+    await expect(
+      webCaller(owner).calendar.createTimeEntryFromEvent({
+        eventId: event.id,
+        clientId: client.id,
+      }),
+    ).rejects.toMatchObject({
+      code: "BAD_REQUEST",
+      message: expect.stringMatching(/varighed|duration/),
+    });
+    expect(await entriesOf(owner)).toEqual([]);
+  });
+
   it("kalenderposter kan ikke lægges på en kunde uden adgang", async () => {
     const owner = await seedAccount();
     const own = await seedClient(owner);

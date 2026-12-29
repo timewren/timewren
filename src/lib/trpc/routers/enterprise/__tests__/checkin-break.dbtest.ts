@@ -1,0 +1,460 @@
+/**
+ * A check-out whose unpaid break uses up an earlier, short attendance entry.
+ * Some databases refuse entries of 0 hours (check_positive_hours in
+ * docs/legacy-migrations), and a new test database does not, so the stored
+ * hours are checked here.
+ */
+import { randomUUID } from "node:crypto";
+import { and, eq, isNull, sql } from "drizzle-orm";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { db } from "@/lib/db";
+import {
+  checkIns,
+  desktopSyncTombstones,
+  employeeProfiles,
+  orgAuditLogs,
+  organizationModules,
+  organizations,
+  prepaidPackages,
+  prepaidUsage,
+  timeEntries,
+} from "@/lib/db/schema";
+import {
+  seedClient,
+  seedEntry,
+  seedPackage,
+} from "@/lib/trpc/routers/__tests__/db-seed";
+import {
+  type Account,
+  seedAccount,
+  webCaller,
+} from "@/lib/trpc/routers/ext/__tests__/fixture";
+
+const enabled = process.env.TT_DB_TESTS === "1";
+const NOW = new Date("2026-12-01T14:00:00Z");
+const hoursAgo = (hours: number) => new Date(NOW.getTime() - hours * 3_600_000);
+
+/** A finished check-in with its entry, as an earlier check-out left it. */
+async function seedSession(
+  account: Account,
+  from: number,
+  to: number,
+  hours: string,
+  values: Partial<typeof timeEntries.$inferInsert> = {},
+) {
+  const entry = await seedEntry(account, {
+    description: "Fremmøde",
+    date: new Date("2026-12-01T00:00:00Z"),
+    startTime: hoursAgo(from),
+    endTime: hoursAgo(to),
+    hours,
+    isBillable: false,
+    source: "checkin",
+    ...values,
+  });
+  const [checkIn] = await db
+    .insert(checkIns)
+    .values({
+      userId: account.userId,
+      organizationId: account.orgId,
+      checkedInAt: hoursAgo(from),
+      checkedOutAt: hoursAgo(to),
+      timeEntryId: entry.id,
+    })
+    .returning();
+  return { entry, checkIn };
+}
+
+async function checkInAt(account: Account, checkedInAt: Date) {
+  const [row] = await db
+    .insert(checkIns)
+    .values({
+      userId: account.userId,
+      organizationId: account.orgId,
+      checkedInAt,
+    })
+    .returning();
+  return row;
+}
+
+/** Hours per entry, after the check some databases make. */
+async function storedHours(account: Account) {
+  const rows = await db.query.timeEntries.findMany({
+    where: eq(timeEntries.userId, account.userId),
+  });
+  for (const row of rows) expect(Number(row.hours)).toBeGreaterThan(0);
+  return Object.fromEntries(rows.map((row) => [row.id, Number(row.hours)]));
+}
+
+/**
+ * Waits until this many other sessions are queued for a lock this transaction
+ * holds, directly or behind each other.
+ */
+async function untilWaiting(tx: Pick<typeof db, "execute">, sessions = 1) {
+  for (let i = 0; i < 500; i++) {
+    const [row] = await tx.execute<{ waiting: number }>(
+      sql`WITH RECURSIVE queue(pid) AS (
+            SELECT pg_backend_pid()
+            UNION
+            SELECT l.pid FROM pg_locks l
+            JOIN queue ON queue.pid = ANY(pg_blocking_pids(l.pid))
+            WHERE NOT l.granted
+          )
+          SELECT count(*)::int - 1 AS waiting FROM queue`,
+    );
+    if (row.waiting >= sessions) return;
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  }
+  throw new Error("Too few sessions waited for the lock");
+}
+
+/**
+ * Runs `first` until it holds its locks, then `second` until it waits as well,
+ * and lets both finish. The row of the organization is held meanwhile: the
+ * first log row or new entry has to wait for it. `first` is a check-out.
+ */
+async function inOrder(
+  account: Account,
+  first: () => Promise<unknown>,
+  second: () => Promise<unknown>,
+) {
+  // Shows the error of a call that ends early, not just that none waited.
+  const mustWait = (run: Promise<unknown>) =>
+    run.then(() => {
+      throw new Error("Finished without waiting for the lock");
+    });
+  const { both } = await db.transaction(async (gate) => {
+    await gate
+      .select({ id: organizations.id })
+      .from(organizations)
+      .where(eq(organizations.id, account.orgId))
+      .for("update");
+    const one = first();
+    await Promise.race([untilWaiting(gate), mustWait(one)]);
+    const free = await gate
+      .select({ id: checkIns.id })
+      .from(checkIns)
+      .where(
+        and(
+          eq(checkIns.organizationId, account.orgId),
+          isNull(checkIns.checkedOutAt),
+        ),
+      )
+      .for("update", { skipLocked: true });
+    if (free.length > 0) throw new Error("Waited before locking the check-in");
+    const two = second();
+    const both = Promise.allSettled([one, two]);
+    await Promise.race([untilWaiting(gate, 2), mustWait(one), mustWait(two)]);
+    return { both };
+  });
+  return both;
+}
+
+const loadCheckIn = (id: string) =>
+  db.query.checkIns.findFirst({ where: eq(checkIns.id, id) });
+
+describe.skipIf(!enabled)("unpaid break at check-out", () => {
+  let account: Account;
+
+  beforeEach(async () => {
+    vi.useFakeTimers({ now: NOW, toFake: ["Date"] });
+    account = await seedAccount();
+    // Any row turns off the modules without one, so prepaid cards need theirs.
+    await db.insert(organizationModules).values(
+      ["enterprise", "klippekort"].map((moduleKey) => ({
+        id: randomUUID(),
+        organizationId: account.orgId,
+        moduleKey,
+        isAvailable: true,
+        isEnabled: true,
+      })) as never,
+    );
+    // Otherwise the first call makes it, and waits before it locks anything.
+    await db.insert(employeeProfiles).values({
+      userId: account.userId,
+      organizationId: account.orgId,
+      role: "admin",
+    });
+    await db
+      .update(organizations)
+      .set({ breakMinutesPerDay: 30, breakPolicy: "unpaid_excluded" })
+      .where(eq(organizations.id, account.orgId));
+  });
+  afterEach(() => vi.useRealTimers());
+
+  // 5.7 + 0.2 + 0.2 hours of attendance: the last check-out passes 6 hours,
+  // so 0.5 hours come off, 0.2 of them from the last session itself.
+
+  it("removes the entry the break uses up, and takes one break in all", async () => {
+    // Entries are locked by falling id, so the long one first. The break
+    // must still come off the latest one first.
+    const [low, high] = [randomUUID(), randomUUID()].sort();
+    const long = await seedSession(account, 7, 1.3, "5.70", { id: high });
+    const short = await seedSession(account, 1, 0.8, "0.20", { id: low });
+    const open = await checkInAt(account, hoursAgo(0.2));
+    const { enterprise } = webCaller(account);
+
+    await enterprise.checkOut();
+
+    expect(await storedHours(account)).toEqual({ [long.entry.id]: 5.6 });
+    expect(await loadCheckIn(open.id)).toMatchObject({
+      checkedOutAt: NOW,
+      timeEntryId: null,
+    });
+    expect(await loadCheckIn(long.checkIn.id)).toEqual(long.checkIn);
+    expect(await loadCheckIn(short.checkIn.id)).toEqual({
+      ...short.checkIn,
+      timeEntryId: null,
+    });
+
+    const log = await db.query.orgAuditLogs.findMany({
+      where: eq(orgAuditLogs.organizationId, account.orgId),
+    });
+    expect(log).toHaveLength(2);
+    expect(log.find((r) => r.action === "time_entry_deleted")).toMatchObject({
+      actorId: account.userId,
+      metadata: {
+        entryId: short.entry.id,
+        hours: 0.2,
+        reason: "break_deduction",
+      },
+    });
+    expect(log.find((r) => r.action === "time_entry_updated")).toMatchObject({
+      metadata: {
+        entryId: long.entry.id,
+        diff: { hours: { from: 5.7, to: 5.6 } },
+      },
+    });
+    const tombstones = await db.query.desktopSyncTombstones.findMany({
+      where: eq(desktopSyncTombstones.userId, account.userId),
+    });
+    expect(tombstones.map((t) => t.entityId)).toEqual([short.entry.id]);
+
+    // The break has been taken, so the next session counts in full.
+    await checkInAt(account, NOW);
+    vi.setSystemTime(new Date(NOW.getTime() + 3_600_000));
+    const next = await enterprise.checkOut();
+    expect(await storedHours(account)).toEqual({
+      [long.entry.id]: 5.6,
+      [next.timeEntryId as string]: 1,
+    });
+  });
+
+  it("leaves a billed entry alone and takes the break from the others", async () => {
+    const long = await seedSession(account, 7, 1.3, "5.70");
+    const billed = await seedSession(account, 1, 0.8, "0.20", {
+      isBilled: true,
+    });
+    await checkInAt(account, hoursAgo(0.2));
+
+    await webCaller(account).enterprise.checkOut();
+
+    expect(await storedHours(account)).toEqual({
+      [long.entry.id]: 5.4,
+      [billed.entry.id]: 0.2,
+    });
+    expect(await loadCheckIn(billed.checkIn.id)).toEqual(billed.checkIn);
+  });
+
+  it("leaves an entry alone that is billed during the check-out", async () => {
+    const long = await seedSession(account, 7, 1.3, "5.70");
+    const short = await seedSession(account, 1, 0.8, "0.20");
+    await checkInAt(account, hoursAgo(0.2));
+
+    const { checkOut } = await db.transaction(async (tx) => {
+      await tx
+        .update(timeEntries)
+        .set({ isBilled: true })
+        .where(eq(timeEntries.id, short.entry.id));
+      const checkOut = webCaller(account).enterprise.checkOut();
+      await untilWaiting(tx);
+      return { checkOut };
+    });
+    await checkOut;
+
+    expect(await storedHours(account)).toEqual({
+      [long.entry.id]: 5.4,
+      [short.entry.id]: 0.2,
+    });
+  });
+
+  it("gives a prepaid card its hours back with the removed entry", async () => {
+    const client = await seedClient(account);
+    const card = await seedPackage(account, client.id, {
+      usedHours: "0.20",
+      remainingHours: "9.80",
+    });
+    await seedSession(account, 7, 1.3, "5.70");
+    const short = await seedSession(account, 1, 0.8, "0.20", {
+      clientId: client.id,
+      isPrepaid: true,
+      prepaidPackageId: card.id,
+    });
+    await db.insert(prepaidUsage).values({
+      prepaidPackageId: card.id,
+      timeEntryId: short.entry.id,
+      hoursUsed: "0.20",
+      valueUsed: "160.00",
+    });
+    await checkInAt(account, hoursAgo(0.2));
+
+    await webCaller(account).enterprise.checkOut();
+
+    expect(await storedHours(account)).not.toHaveProperty(short.entry.id);
+    expect(
+      await db.query.prepaidPackages.findFirst({
+        where: eq(prepaidPackages.id, card.id),
+      }),
+    ).toMatchObject({ usedHours: "0.00", remainingHours: "10.00" });
+  });
+
+  const used = { usedHours: "0.20", remainingHours: "9.80" };
+  const unused = { usedHours: "0.00", remainingHours: "10.00" };
+
+  /** The same day, with the short entry on one of two cards. */
+  async function seedCards() {
+    const client = await seedClient(account);
+    const oldCard = await seedPackage(account, client.id, used);
+    const newCard = await seedPackage(account, client.id);
+    const long = await seedSession(account, 7, 1.3, "5.70");
+    const { entry } = await seedSession(account, 1, 0.8, "0.20", {
+      clientId: client.id,
+      isPrepaid: true,
+      prepaidPackageId: oldCard.id,
+    });
+    await db.insert(prepaidUsage).values({
+      prepaidPackageId: oldCard.id,
+      timeEntryId: entry.id,
+      hoursUsed: "0.20",
+      valueUsed: "160.00",
+    });
+    const open = await checkInAt(account, hoursAgo(0.2));
+    return { oldCard, newCard, long, entry, open };
+  }
+
+  async function expectUnused(...cards: { id: string }[]) {
+    for (const { id } of cards) {
+      expect(
+        await db.query.prepaidPackages.findFirst({
+          where: eq(prepaidPackages.id, id),
+        }),
+      ).toMatchObject(unused);
+    }
+  }
+
+  // Two tabs: one names the check-in, the other takes the open one.
+  const orders = [
+    { order: "with the named one first", named: [true, false] },
+    { order: "with the named one last", named: [false, true] },
+  ];
+  const checkOuts = (id: string, named: boolean[]) =>
+    named.map(
+      (name) => () =>
+        webCaller(account).enterprise.checkOut(
+          name ? { checkInId: id } : undefined,
+        ),
+    );
+  const oneCheckOut = [
+    { status: "fulfilled" },
+    { status: "rejected", reason: { code: "NOT_FOUND" } },
+  ];
+
+  it.each(orders)("one break for two at once, $order", async ({ named }) => {
+    const { oldCard, long, entry, open } = await seedCards();
+    const [first, second] = checkOuts(open.id, named);
+
+    expect(await inOrder(account, first, second)).toMatchObject(oneCheckOut);
+
+    expect(await storedHours(account)).toEqual({ [long.entry.id]: 5.6 });
+    await expectUnused(oldCard);
+    const log = await db.query.orgAuditLogs.findMany({
+      where: eq(orgAuditLogs.organizationId, account.orgId),
+    });
+    expect(log.map((row) => row.action).sort()).toEqual([
+      "time_entry_deleted",
+      "time_entry_updated",
+    ]);
+    const tombstones = await db.query.desktopSyncTombstones.findMany({
+      where: eq(desktopSyncTombstones.userId, account.userId),
+    });
+    expect(tombstones.map((t) => t.entityId)).toEqual([entry.id]);
+  });
+
+  it.each(orders)("one entry for two at once, $order", async ({ named }) => {
+    const long = await seedSession(account, 8, 2.3, "5.70");
+    const open = await checkInAt(account, hoursAgo(1));
+    const [first, second] = checkOuts(open.id, named);
+
+    expect(await inOrder(account, first, second)).toMatchObject(oneCheckOut);
+
+    const { timeEntryId } = (await loadCheckIn(open.id)) ?? {};
+    expect(await storedHours(account)).toEqual({
+      [long.entry.id]: 5.7,
+      [timeEntryId as string]: 0.5,
+    });
+  });
+
+  it("an edit to another card waits for the check-out that came first", async () => {
+    const { oldCard, newCard, long, entry } = await seedCards();
+    const { enterprise, prepaid } = webCaller(account);
+
+    expect(
+      await inOrder(
+        account,
+        () => enterprise.checkOut(),
+        () =>
+          prepaid.bulkAssignEntries({
+            packageId: newCard.id,
+            timeEntryIds: [entry.id],
+          }),
+      ),
+      // The break used up the entry, so there is nothing left to move.
+    ).toMatchObject(oneCheckOut);
+
+    expect(await storedHours(account)).toEqual({ [long.entry.id]: 5.6 });
+    await expectUnused(oldCard, newCard);
+  });
+
+  it("locks the new card first when an entry changes card meanwhile", async () => {
+    const { oldCard, newCard, long, entry } = await seedCards();
+
+    // An edit holds the new card and then wants the entry: card before entry.
+    const { checkOut } = await db.transaction(async (edit) => {
+      await edit
+        .update(prepaidPackages)
+        .set(used)
+        .where(eq(prepaidPackages.id, newCard.id));
+      // The entry moves to that card while the check-out, which has looked up
+      // the old one, waits for it.
+      const started = await db.transaction(async (move) => {
+        await move
+          .update(prepaidPackages)
+          .set(unused)
+          .where(eq(prepaidPackages.id, oldCard.id));
+        const checkOut = webCaller(account).enterprise.checkOut();
+        await untilWaiting(move);
+        await move
+          .update(timeEntries)
+          .set({ prepaidPackageId: newCard.id })
+          .where(eq(timeEntries.id, entry.id));
+        await move
+          .update(prepaidUsage)
+          .set({ prepaidPackageId: newCard.id })
+          .where(eq(prepaidUsage.timeEntryId, entry.id));
+        return { checkOut };
+      });
+      // Now the check-out waits for the new card. It must not hold the entry.
+      await untilWaiting(edit);
+      await edit
+        .select({ id: timeEntries.id })
+        .from(timeEntries)
+        .where(eq(timeEntries.id, entry.id))
+        .for("update");
+      return started;
+    });
+    await checkOut;
+
+    expect(await storedHours(account)).toEqual({ [long.entry.id]: 5.6 });
+    await expectUnused(oldCard, newCard);
+  });
+});

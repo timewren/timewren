@@ -1736,9 +1736,8 @@ const invoicingRouter = router({
             });
             terms = tpl?.paymentTermsDays ?? null;
           }
-          const due = entryDateFromStr(
-            addDaysToDateStr(copenhagenToday(), terms ?? 14),
-          );
+          const today = copenhagenToday();
+          const due = entryDateFromStr(addDaysToDateStr(today, terms ?? 14));
           const [created] = await tx
             .insert(invoices)
             .values({
@@ -1748,7 +1747,7 @@ const invoicingRouter = router({
               organizationId: orgId,
               amount: source.total.toFixed(2),
               status: "draft",
-              issueDate: new Date(),
+              issueDate: entryDateFromStr(today),
               dueDate: due,
               notes: notes || null,
               vatTreatment: clientVatTreatmentSql(clientId),

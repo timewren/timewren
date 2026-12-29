@@ -753,6 +753,16 @@ task,Design,,1,1,,,,0`;
       expect(await count(acc, timeEntries)).toBe(0);
     });
 
+    it("saves a few seconds as 0.01 hours", async () => {
+      const { acc, api, rows } = await seedOrg("solo");
+      const seconds = rows(["Ny 1"]).map((row) => ({ ...row, hours: 0.0028 }));
+      await api.importTimeEntries({ rows: seconds, dryRun: false });
+      const saved = await db.query.timeEntries.findMany({
+        where: eq(timeEntries.organizationId, acc.orgId),
+      });
+      expect(saved.map((entry) => entry.hours)).toEqual(["0.01", "0.01"]);
+    });
+
     it("has no limit on a paid plan", async () => {
       const { acc, api, rows } = await seedOrg("solo");
       expect(

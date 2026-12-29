@@ -4,6 +4,7 @@ import type { db as appDb } from "@/lib/db";
 import { emailPreferences, invoiceTemplates, users } from "@/lib/db/schema";
 import { sendFirstInvoiceEmail } from "@/lib/email/engagement";
 import { getRecipientLocale } from "@/lib/email/recipient-locale";
+import { invoiceDate } from "@/lib/invoices/invoice-date";
 import { ownedBy } from "@/lib/trpc/scope";
 
 type Queryable = Pick<typeof appDb, "query">;
@@ -34,7 +35,7 @@ export async function resolveDueDate(
     templateId?: string | null;
   },
 ): Promise<Date> {
-  if (opts.dueDate) return new Date(opts.dueDate);
+  if (opts.dueDate) return invoiceDate(opts.dueDate);
   let terms = opts.clientTerms;
   if (terms == null) {
     const template = await db.query.invoiceTemplates.findFirst({

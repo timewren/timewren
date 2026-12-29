@@ -3,6 +3,7 @@ import type { db as dbType } from "@/lib/db";
 import { invoices } from "@/lib/db/schema";
 import { loadInvoiceSettings } from "@/lib/invoice-pdf";
 import {
+  addDaysToDateStr,
   copenhagenToday,
   entryDateFromStr,
   toCopenhagenDateStr,
@@ -58,7 +59,11 @@ export function issuedDates(
   );
   return {
     issueDate: issued,
-    dueDate: dueDate && new Date(dueDate.getTime() + days * DAY_MS),
+    // Regnet i datoer: et klokkeslæt på en ældre kladde kan ellers lægge
+    // forfaldsdatoen før fakturadatoen.
+    dueDate:
+      dueDate &&
+      entryDateFromStr(addDaysToDateStr(toCopenhagenDateStr(dueDate), days)),
   };
 }
 

@@ -366,6 +366,23 @@ describe("applySegmentHours (A1 P2-1)", () => {
     expect(deduct).not.toHaveBeenCalled();
     expect(tx.updates[0]).toEqual({ hours: "0.50" });
   });
+
+  it("segmenter på 0 minutter giver 0,01 time, også på kortet", async () => {
+    const tx = fakeTx();
+    const deduct = okDeduct();
+    await applySegmentHours(
+      tx as never,
+      { userId: "u", orgId: null, entry: prepaidEntry, newHours: 0 },
+      { reverse: vi.fn(async () => 1), deduct } as never,
+    );
+    expect(deduct).toHaveBeenCalledWith(
+      tx,
+      "u",
+      null,
+      expect.objectContaining({ packageId: "pkg-a", hours: 0.01 }),
+    );
+    expect(tx.updates[0]).toMatchObject({ hours: "0.01" });
+  });
 });
 
 describe("applySegmentHours — timer-stop må aldrig fejle på kortet (review P1)", () => {

@@ -60,7 +60,12 @@ export const enterpriseTimelogImportRouter = router({
             z.object({
               email: z.string().email().max(320),
               date: dateString,
-              hours: z.number().gt(0).max(24),
+              // Få sekunder bliver 0,01: nogle databaser afviser 0 timer
+              hours: z
+                .number()
+                .gt(0)
+                .max(24)
+                .transform((hours) => Math.max(0.01, hours)),
               clientName: z.string().trim().min(1).max(255).nullish(),
               taskName: z.string().trim().min(1).max(255).nullish(),
               projectName: z.string().trim().max(255).nullable(),

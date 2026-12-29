@@ -43,6 +43,11 @@ Groups: `Breaking` (needs a `Migration` group in the same release), `Added`, `Ch
 - Cloud: the founding member discount is shown for the organization whose subscription has it. Before, it followed the signed-in person, also into other organizations.
 - Late messages about a desktop license purchase that has ended or been refunded are ignored: the license follows the current state of the purchase. If the email with the license key cannot be sent after a purchase, it is tried again, also when the buyer's name or language has changed in the meantime. Administrators are told once if it keeps failing.
 - Website: the Clockify comparison, the guide to moving from Clockify and the article on choosing a time tracker describe Clockify's current free plan.
+- An invoice can be due on the day it is made, also when the client has 0 days of payment terms or the draft comes from the desktop app. Before, saving it could fail.
+- Checking out works when the unpaid break is longer than a short attendance earlier the same day. Before, it could fail, and you stayed checked in. The short entry is removed, and the change is in the activity log.
+- Checking out twice at once, with a double click or in two tabs, makes one time entry and takes one break. Before, it could make two entries or take the break twice. If something fails, nothing is saved, and you are still checked in.
+- Time of a few seconds is saved as 0.01 hours when it comes from the desktop app, and when the segments of an entry are changed or deleted. Before, saving it could fail.
+- Making a time entry from a calendar event without a duration shows a message that says so.
 
 ### Security
 

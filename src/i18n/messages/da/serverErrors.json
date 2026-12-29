@@ -164,6 +164,7 @@
     "timeEntryNotFound": "Tidsregistrering ikke fundet",
     "eventNotFound": "Event ikke fundet",
     "eventMissingTimes": "Event mangler tidspunkter",
+    "eventNoDuration": "Aftalen har ingen varighed, så der er ingen tid at registrere.",
     "noConnection": "Ingen kalender-forbindelse",
     "noProject": "Intet projekt",
     "noConnectionFound": "Ingen kalender-forbindelse fundet",
@@ -650,7 +651,8 @@
     "activityTypesUnknown": "En eller flere aktivitetstyper er ukendte eller arkiverede",
     "checkin": {
       "already": "Du er allerede checket ind",
-      "noneOpen": "Ingen åben check-in fundet"
+      "noneOpen": "Ingen åben check-in fundet",
+      "entriesChanged": "Dagens tidsposter blev ændret samtidig, så du er stadig checket ind. Check ud igen."
     },
     "closure": {
       "maxDays": "En lukkeperiode kan højst være {days} dage — opret flere perioder i stedet",

@@ -1,5 +1,4 @@
 import { TRPCError } from "@trpc/server";
-import { addDays } from "date-fns";
 import { and, eq } from "drizzle-orm";
 import { tr } from "@/i18n/server-text";
 import type { db as DbClient } from "@/lib/db";
@@ -19,7 +18,11 @@ import { lineMoney } from "@/lib/money";
 import { getOrgLanguage } from "@/lib/org/region.server";
 import { generateRecurringInvoiceInTx } from "@/lib/recurring-invoices/generate";
 import { ownerAllowsRecurringInvoices } from "@/lib/recurring-invoices/plan";
-import { addDaysToDateStr, toCopenhagenDateStr } from "@/lib/time/copenhagen";
+import {
+  addDaysToDateStr,
+  entryDateFromStr,
+  toCopenhagenDateStr,
+} from "@/lib/time/copenhagen";
 import { inheritedCardSettings } from "./inherited-settings";
 import {
   CARRIED_OVERDRAFT_DESCRIPTION,
@@ -207,6 +210,8 @@ export async function renewPackageInTx(
       if (result.status === "created") draftInvoiceId = result.invoiceId;
     }
   } else if (periodAmount > 0) {
+    // Datoer uden klokkeslæt, som på alle andre fakturaer (#649)
+    const today = toCopenhagenDateStr(now);
     const [draftInvoice] = await tx
       .insert(invoices)
       .values({
@@ -218,8 +223,10 @@ export async function renewPackageInTx(
         organizationId: locked.organizationId,
         amount: periodAmount.toString(),
         status: "draft",
-        issueDate: now,
-        dueDate: addDays(now, clientRow.paymentTermsDays ?? 14),
+        issueDate: entryDateFromStr(today),
+        dueDate: entryDateFromStr(
+          addDaysToDateStr(today, clientRow.paymentTermsDays ?? 14),
+        ),
         vatTreatment: clientVatTreatmentSql(locked.clientId),
         notes:
           opts?.invoiceNote ??

@@ -37,6 +37,7 @@ import {
   resolveDueDate,
   sendFirstInvoiceMilestone,
 } from "@/lib/invoices/draft-steps";
+import { invoiceDate } from "@/lib/invoices/invoice-date";
 import {
   issuedDates,
   issuedValues,
@@ -663,7 +664,7 @@ export const invoicesRouter = router({
           }
         }
 
-        const issueDateParsed = new Date(input.issueDate);
+        const issueDateParsed = invoiceDate(input.issueDate);
         const dueDate = await resolveDueDate(
           tx,
           { userId, orgId: ctx.orgId },
@@ -887,7 +888,12 @@ export const invoicesRouter = router({
         }
         updateData.templateId = input.templateId;
       }
-      if (input.dueDate) updateData.dueDate = new Date(input.dueDate);
+      if (input.dueDate) {
+        updateData.dueDate = invoiceDate(input.dueDate);
+        // Ældre kladder har et klokkeslæt i fakturadatoen; uden det kan
+        // forfaldsdatoen være samme dag. Kun kladder når hertil med en dato.
+        updateData.issueDate = invoiceDate(invoice.issueDate);
+      }
       if (input.paidDate) updateData.paidDate = new Date(input.paidDate);
       if (input.notes !== undefined) updateData.notes = input.notes;
       if (input.billyInvoiceId !== undefined) {
@@ -1396,12 +1402,13 @@ export const invoicesRouter = router({
           await getOrgLanguage(tx, ctx.orgId, userId),
         );
 
+        const issueDate = entryDateFromStr(copenhagenToday());
         const dueDate = await resolveDueDate(
           tx,
           { userId, orgId: ctx.orgId },
           {
             dueDate: input.dueDate,
-            from: entryDateFromStr(copenhagenToday()),
+            from: issueDate,
             clientTerms: client.paymentTermsDays,
           },
         );
@@ -1448,7 +1455,7 @@ export const invoicesRouter = router({
             organizationId: ctx.orgId,
             amount: totalAmount.toFixed(2),
             status: "draft",
-            issueDate: new Date(),
+            issueDate,
             dueDate,
             notes: fullNotes,
             vatTreatment: clientVatTreatmentSql(input.clientId),

@@ -22,7 +22,7 @@ const WRITERS: Record<string, { writes: number; why: string }> = {
   "lib/trpc/routers/extension.ts": { writes: 2, why: "Both logged." },
   "lib/trpc/routers/clients.ts": { writes: 1, why: "Logged." },
   "lib/trpc/routers/projects.ts": { writes: 2, why: "Both logged." },
-  "lib/trpc/routers/enterprise/checkin.ts": { writes: 1, why: "Logged." },
+  "lib/trpc/routers/enterprise/checkin.ts": { writes: 2, why: "Both logged." },
   "lib/trpc/routers/enterprise/timesheet.ts": {
     writes: 5,
     why: "The cell's writes and the activity move are logged. Submitting the week only sets approvalStatus and is logged as timesheet_week_submitted.",

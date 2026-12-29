@@ -71,6 +71,8 @@ export interface SeatAddOnOwner {
 }
 
 export interface SeatAddOns {
+  /** Kundens egne pladsabonnementer, uanset status. */
+  own: AluntaSubscription[];
   /** Kundens egne pladsabonnementer, der fornyes. */
   renewing: AluntaSubscription[];
   /** Kundens egne, opsagte, som er betalt og stadig løber. */
@@ -151,6 +153,19 @@ function isPending(sub: AluntaSubscription): boolean {
   return sub.status?.toLowerCase() === "pending";
 }
 
+/**
+ * Hvad har afløst pladserne? Et nyere pladskøb gælder i stedet for dem. En plan
+ * har kun fået dem med, hvis de var talt, da den blev købt.
+ */
+export function replacedBy(
+  subs: AluntaSubscription[],
+  uuid: string,
+): "seats" | "plan" | null {
+  const paid = subs.filter((s) => !isPending(s));
+  if (replacedUuids(paid.filter(isSeats)).has(uuid)) return "seats";
+  return replacedUuids(paid).has(uuid) ? "plan" : null;
+}
+
 function sumQuantity(subs: AluntaSubscription[]): number {
   return subs.reduce((sum, s) => sum + Math.max(0, s.quantity ?? 0), 0);
 }
@@ -175,6 +190,19 @@ export function paidExtraSeats(
   return live.some((s) => replaces(s) === null)
     ? Math.max(renewing, ending)
     : renewing + ending;
+}
+
+/**
+ * Betalte ekstra pladser, mens et køb gøres færdigt: pladser, et nyere pladskøb
+ * har afløst, kan endnu løbe, fordi de først opsiges bagefter. De tælles ikke.
+ * Med `beforePlan` tælles også dem, en ny plan har afløst.
+ */
+export function paidSeatTotal(
+  subs: AluntaSubscription[],
+  { beforePlan = false }: { beforePlan?: boolean } = {},
+): number {
+  const current = subs.filter((s) => replacedBy(subs, s.uuid) !== "seats");
+  return paidExtraSeats(beforePlan ? current.filter(isSeats) : current);
 }
 
 /**
@@ -213,6 +241,7 @@ export async function loadSeatAddOns(
   const otherOrgs = new Set(others.map((o) => o.organizationId));
 
   const result: SeatAddOns = {
+    own: [],
     renewing: [],
     ending: [],
     ended: [],
@@ -223,7 +252,10 @@ export async function loadSeatAddOns(
     shared: others.length > 0,
   };
   for (const sub of all) {
-    if (sub.uuid === owner.aluntaSubscriptionId) continue;
+    if (sub.uuid === owner.aluntaSubscriptionId) {
+      if (isSeats(sub)) result.own.push(sub);
+      continue;
+    }
     if (linkedElsewhere.has(sub.uuid)) continue;
     // Kundens id hos Alunta peger på én organisation, men kunden kan være delt.
     // Så siger det intet om, hvis pladserne er.
@@ -244,6 +276,7 @@ export async function loadSeatAddOns(
         others.length === 0);
     const live = isLiveAluntaStatus(sub.status);
     if (own && isSeats(sub)) {
+      result.own.push(sub);
       if (live) result.renewing.push(sub);
       else if (isPaidEnding(sub, now)) result.ending.push(sub);
       else if (hasEnded(sub, now)) result.ended.push(sub);
@@ -264,11 +297,14 @@ export async function loadSeatAddOns(
  * tæller, og kun når begge abonnementer uden tvivl er denne kundes. Ellers får
  * admin besked, og intet røres. Hører det ene til en anden kendt organisation,
  * kan begge løbe med rette, og så er der intet at melde. Kaster, hvis opslaget
- * fejler.
+ * fejler. `report` får det, der også meldes næste gang, hvis intet er ændret.
  */
 export async function stopReplacedSeats(
   db: Db,
   owner: SeatAddOnOwner,
+  report: (
+    ...alarm: Parameters<typeof alarmSeatAddOns>
+  ) => unknown = alarmSeatAddOns,
 ): Promise<string[]> {
   const addOns = await loadSeatAddOns(db, owner);
   const stopped: string[] = [];
@@ -293,7 +329,7 @@ export async function stopReplacedSeats(
       own(purchase) &&
       !names(seat, purchase.uuid);
     if (!sure) {
-      await alarmSeatAddOns(
+      await report(
         owner,
         "To abonnementer løber, selv om det ene nævner det andet som erstattet. Det er ikke entydigt, hvis de er, så intet er opsagt. Tjek, at kunden ikke betaler for begge dele.",
         [seat.uuid, purchase.uuid],
@@ -303,7 +339,7 @@ export async function stopReplacedSeats(
     try {
       await cancelUnlessEnding(seat.uuid);
     } catch (err) {
-      await alarmSeatAddOns(
+      await report(
         owner,
         "Ekstra pladser løber, selv om et betalt køb har erstattet dem, og de kunne ikke opsiges. Den daglige afstemning prøver igen.",
         [seat.uuid, purchase.uuid],
@@ -321,13 +357,16 @@ export async function stopReplacedSeats(
   return stopped;
 }
 
-/** Alarm uden persondata: kun id'er og hvad der er sket. */
+/**
+ * Alarm uden persondata: kun id'er og hvad der er sket. Falsk, når beskeden til
+ * admin ikke kunne sendes.
+ */
 export async function alarmSeatAddOns(
   owner: Pick<SeatAddOnOwner, "id">,
   message: string,
   subUuids: string[],
   error?: unknown,
-): Promise<void> {
+): Promise<boolean> {
   const ids = subUuids.length > 0 ? ` Alunta: ${subUuids.join(", ")}.` : "";
   const reason = `${message} Række: ${owner.id}.${ids}`;
   console.error(`[Seat add-ons] ${reason}`);
@@ -336,9 +375,10 @@ export async function alarmSeatAddOns(
     extra: { subscriptionRowId: owner.id, subUuids, message },
   });
   try {
-    await notifyAdmin("subscription_mismatch", { reason });
+    return await notifyAdmin("subscription_mismatch", { reason });
   } catch {
     console.error("[Seat add-ons] Admin-beskeden kunne ikke sendes");
+    return false;
   }
 }
 

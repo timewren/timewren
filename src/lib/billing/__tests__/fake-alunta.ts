@@ -48,7 +48,7 @@ export class FakeAlunta {
       customer?: string;
       replaces?: string[] | null;
       /** `pending`: købet er begyndt, men ikke betalt. */
-      status?: string;
+      status?: "pending" | "active" | "under_cancellation" | "cancelled";
     } = {},
   ): AluntaSubscription {
     const { replaces = [] } = opts;

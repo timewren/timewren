@@ -513,13 +513,15 @@ describe.skipIf(!enabled)("betalings-webhooks", () => {
       hoursPerPeriod: "10",
       hourlyRate: "800",
     } as never);
+    // Sendt, efter at planen blev knyttet, og ens ved hver levering.
+    const timestamp = new Date().toISOString();
     const deliver = (invoice?: { uuid: string; status: string }) =>
       klippekortPost(
         new Request("http://localhost/api/alunta/klippekort/x", {
           method: "POST",
           body: JSON.stringify({
             event: "invoice.created",
-            timestamp: "2026-12-01T10:00:00Z",
+            timestamp,
             data: { plan: { uuid: plan, name: "10 timer" }, invoice },
           }),
         }),

@@ -2,7 +2,7 @@
  * Genkend Postgres-fejlkoder på tværs af postgres-js (fejlen har `code`
  * direkte) og Drizzle (som pakker den ind i `cause`).
  */
-function pgErrorCode(err: unknown): string | null {
+export function pgErrorCode(err: unknown): string | null {
   let current: unknown = err;
   for (
     let depth = 0;

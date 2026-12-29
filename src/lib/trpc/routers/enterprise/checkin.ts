@@ -9,7 +9,6 @@ import {
   isNull,
   lt,
   ne,
-  sql,
 } from "drizzle-orm";
 import { z } from "zod";
 import { tr } from "@/i18n/server-text";
@@ -19,6 +18,7 @@ import {
   recordDeletionTombstones,
   type TombstoneRow,
 } from "@/lib/desktop-sync-tombstones";
+import { lockCheckIn } from "@/lib/enterprise/check-in-lock";
 import { assertEntryCompliant } from "@/lib/enterprise/compliance-guard";
 import { assertEntryEditable } from "@/lib/enterprise/edit-guard";
 import { lockEmployeeDay, recalculateFlexDay } from "@/lib/enterprise/flex";
@@ -119,9 +119,7 @@ export const enterpriseCheckInRouter = router({
     return ctx.db.transaction(async (tx) => {
       // Databasen har ingen regel om højst én åben stempling, så to samtidige
       // check-ind (dobbeltklik, to faner) tager én ad gangen.
-      await tx.execute(
-        sql`SELECT pg_advisory_xact_lock(hashtextextended(${`check-in:${ctx.orgId}:${userId}`}, 0))`,
-      );
+      await lockCheckIn(tx, { orgId: ctx.orgId, userId });
       // FOR UPDATE venter på en check-ud i gang og ser så, at den er lukket
       const [open] = await tx
         .select({ id: checkIns.id })

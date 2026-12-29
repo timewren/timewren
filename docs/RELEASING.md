@@ -151,8 +151,9 @@ satisfies the rule.
 `scripts/e2e/release-smoke.sh <image>` runs the same test locally (Docker,
 `npm ci` and a Chromium for Playwright). It takes about a minute, uses free
 ports and throwaway containers, and needs no secrets. It covers an empty
-database and the core flow only: not an upgrade of existing data, invoicing,
-prepaid hours, the client portal or integrations, and not TimeWren sign-up.
+database, the core flow and attendance only: not an upgrade of existing data,
+invoicing, prepaid hours, the client portal or integrations, and not TimeWren
+sign-up.
 
 ## Rollback
 

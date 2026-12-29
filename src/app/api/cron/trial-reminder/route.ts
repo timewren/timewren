@@ -1,6 +1,9 @@
 import { and, eq, gte, lte } from "drizzle-orm";
 import { isBillingEnabled } from "@/lib/billing/billing-enabled";
-import { sendFirstPaymentNotices } from "@/lib/billing/first-payment-notice";
+import {
+  reportMissedNotices,
+  sendFirstPaymentNotices,
+} from "@/lib/billing/first-payment-notice";
 import { mailStart } from "@/lib/billing/mail-start";
 import { deliverPlanEndNotices } from "@/lib/billing/plan-end-notice";
 import { isTimewrenStripeEnabled } from "@/lib/billing/timewren-stripe";
@@ -185,7 +188,17 @@ export const GET = withCronLogging("trial-reminder", async (_request) => {
         errors,
       )
     : null;
-  failed += notices?.failed ?? 0;
+  let missed = 0;
+  if (noticeFrom) {
+    try {
+      missed = await reportMissedNotices(now, errors);
+    } catch (err) {
+      console.error("[trial-reminder] Failed to look for missed notices");
+      failed++;
+      errors.push(cronFailure(undefined, err, "first_payment_report"));
+    }
+  }
+  failed += (notices?.failed ?? 0) + missed;
 
   const planEndFailures: CronFailure[] = [];
   const planEndSent = await deliverPlanEndNotices(now, planEndFailures);
@@ -216,6 +229,7 @@ export const GET = withCronLogging("trial-reminder", async (_request) => {
       skipped_has_stripe: skippedHasStripe,
       skipped_demo: skippedDemo,
       ...(notices && { first_payment: notices.counts }),
+      ...(missed > 0 && { first_payment_missed: missed }),
       ...(errors.length > 0 && { errors }),
     },
   };

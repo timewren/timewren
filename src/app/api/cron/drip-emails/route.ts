@@ -3,7 +3,9 @@ import { extensionStoreUrl } from "@/lib/app-stores";
 import { isBillingEnabled } from "@/lib/billing/billing-enabled";
 import {
   getsFirstPaymentNotice,
+  isReminderDue,
   remindOrNotify,
+  retryFirstPaymentMails,
 } from "@/lib/billing/first-payment-notice";
 import { mailStart } from "@/lib/billing/mail-start";
 import { brand } from "@/lib/brand";
@@ -288,13 +290,8 @@ export const GET = withCronLogging("drip-emails", async (_request) => {
           !sub.cancelAtPeriodEnd &&
           !isStoreManaged(sub)
         ) {
-          const daysLeft = Math.floor(
-            (new Date(sub.trialEndsAt).getTime() - now.getTime()) /
-              (1000 * 60 * 60 * 24),
-          );
           if (
-            daysLeft >= 0 &&
-            daysLeft <= 5 &&
+            isReminderDue(new Date(sub.trialEndsAt), now) &&
             !(await isTestEmailRecipient(
               user.email,
               user.id,
@@ -302,12 +299,13 @@ export const GET = withCronLogging("drip-emails", async (_request) => {
             ))
           ) {
             const endsAt = new Date(sub.trialEndsAt);
-            const sendReminder = () =>
+            const sendReminder = (idempotencyKey?: string) =>
               sendDripUpgradeReminderEmail({
                 to: user.email,
                 userName: user.name,
                 userId: user.id,
                 endsAt,
+                idempotencyKey,
               });
             // Dækket af varslet før første betaling: den neutrale mail sendes
             // kun, hvis varslet ikke kan komme.
@@ -323,6 +321,9 @@ export const GET = withCronLogging("drip-emails", async (_request) => {
                 `${getAppUrl()}/dashboard/settings/subscription`,
                 sendReminder,
               );
+              // Alunta svarer ikke, eller adressen er spærret: ingen anden
+              // mail i stedet, vi prøver igen.
+              if (outcome === "waiting" || outcome === "skipped") continue;
               if (outcome) {
                 sentCount++;
                 continue;
@@ -544,6 +545,22 @@ export const GET = withCronLogging("drip-emails", async (_request) => {
       console.error("[drip-emails] Failed to process a recipient");
       errors.push({ error: "Failed to process a recipient" });
     }
+  }
+
+  if (billingEnabled && !daily) {
+    sentCount += await retryFirstPaymentMails(
+      now,
+      `${getAppUrl()}/dashboard/settings/subscription`,
+      (user, endsAt, idempotencyKey) =>
+        sendDripUpgradeReminderEmail({
+          to: user.email,
+          userName: user.name,
+          userId: user.id,
+          endsAt,
+          idempotencyKey,
+        }),
+      errors,
+    );
   }
 
   if (errors.length > 0) {

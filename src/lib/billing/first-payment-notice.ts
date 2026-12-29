@@ -1,8 +1,22 @@
-import { and, desc, eq, gte, inArray, isNotNull, lte, sql } from "drizzle-orm";
+import {
+  and,
+  desc,
+  eq,
+  gte,
+  inArray,
+  isNotNull,
+  lt,
+  lte,
+  not,
+  or,
+  type SQL,
+  sql,
+} from "drizzle-orm";
 import { getBrandId } from "@/lib/brand-id";
 import { db } from "@/lib/db";
 import {
   emailDeliveryLogs,
+  emailPreferences,
   sentEmails,
   subscriptions,
   users,
@@ -25,6 +39,7 @@ import {
   type FirstPayment,
   type NoFirstPayment,
   readFirstPayment,
+  trialEndedBefore,
 } from "./first-payment";
 import { mailStart } from "./mail-start";
 import { noticeId } from "./trial-ending-notice";
@@ -34,8 +49,34 @@ const STAGES = ["first_payment_7d", "first_payment_1d"] as const;
 type Stage = (typeof STAGES)[number];
 /** Den neutrale mail om, at prøven slutter (drip-emails). */
 const NEUTRAL = "drip_upgrade_reminder";
+/** Et forsøg uden udfald efter så lang tid tilhører en kørsel, der er død. */
+const STALE_MS = 15 * 60_000;
+
+/**
+ * Et afbrudt forsøg, der kan sendes igen uden dobbelt mail: Resend husker
+ * nøglen i 24 timer, og samme dag er indholdet det samme.
+ */
+const interrupted = (now: Date) =>
+  and(
+    eq(emailDeliveryLogs.status, "sending"),
+    lt(emailDeliveryLogs.sentAt, new Date(now.getTime() - STALE_MS)),
+    gte(emailDeliveryLogs.sentAt, copenhagenDayStart(copenhagenToday(now))),
+  );
+
 /** Sendt, måske sendt eller på vej: kunden skal ikke have den anden mail. */
-const HELD = ["sending", "sent", "unknown"];
+const started = () =>
+  inArray(emailDeliveryLogs.status, ["sending", "sent", "unknown"]);
+
+/** Som `started`, men et afbrudt forsøg må tages igen af samme slags mail. */
+const held = (now: Date) => and(started(), not(interrupted(now) as SQL));
+
+/** Alunta svarede ikke, så vi ved ikke, om der kommer en betaling. */
+class LookupFailed extends Error {}
+
+const lookUp = (subscriptionUuid: string) =>
+  readFirstPayment(subscriptionUuid).catch((err: unknown) => {
+    throw new LookupFailed(err instanceof Error ? err.message : String(err));
+  });
 
 type Db = typeof db | Parameters<Parameters<typeof db.transaction>[0]>[0];
 
@@ -104,8 +145,8 @@ interface Recipient {
 }
 
 /**
- * Tag en afsendelse, før mailen sendes. Kun et forsøg, der sikkert ikke blev
- * sendt, kan tages igen; døde kørslen undervejs, sendes der ikke en ny.
+ * Tag en afsendelse, før mailen sendes. Et forsøg, der sikkert ikke blev
+ * sendt, kan tages igen. Døde kørslen undervejs, kan det kun samme dag.
  */
 async function claim(
   tx: Db,
@@ -130,7 +171,10 @@ async function claim(
     .onConflictDoUpdate({
       target: emailDeliveryLogs.id,
       set: values,
-      setWhere: inArray(emailDeliveryLogs.status, ["failed", "skipped"]),
+      setWhere: or(
+        inArray(emailDeliveryLogs.status, ["failed", "skipped"]),
+        interrupted(now),
+      ),
     })
     .returning({ id: emailDeliveryLogs.id });
   return rows.length > 0;
@@ -147,25 +191,70 @@ async function finish(
     .where(eq(emailDeliveryLogs.id, id));
 }
 
+async function statusOf(tx: Db, id: string) {
+  const [row] = await tx
+    .select({ status: emailDeliveryLogs.status })
+    .from(emailDeliveryLogs)
+    .where(eq(emailDeliveryLogs.id, id));
+  return row?.status;
+}
+
 const neutralId = (c: Recipient) =>
   noticeId(NEUTRAL, `${c.userId}/${c.trialStartsAt.getTime()}`);
 
-/** Den seneste status for brugerens varsler i prøven, der er eller kan være sendt. */
-async function heldNotice(tx: Db, userId: string, since: Date) {
+const neutralKey = (c: Recipient, now: Date) =>
+  `${NEUTRAL}/${c.userId}/${c.trialStartsAt.getTime()}/${copenhagenToday(now)}`;
+
+/** Husk, at kunden mangler besked, så `retryFirstPaymentMails` prøver igen. */
+async function markWaiting(c: Recipient, now: Date) {
+  const values = { status: "failed", sentAt: now };
+  await db
+    .insert(emailDeliveryLogs)
+    .values({
+      id: neutralId(c),
+      to: c.to,
+      userId: c.userId,
+      subject: "",
+      templateType: NEUTRAL,
+      ...values,
+    })
+    .onConflictDoUpdate({
+      target: emailDeliveryLogs.id,
+      set: values,
+      setWhere: inArray(emailDeliveryLogs.status, ["failed", "skipped"]),
+    });
+}
+
+/**
+ * Den seneste status for brugerens varsler, der er eller kan være sendt. Et
+ * afbrudt forsøg er "unknown": der kommer intet udfald at vente på.
+ */
+async function heldNotice(
+  tx: Db,
+  userId: string,
+  since: Date,
+  now: Date,
+  state: SQL | undefined = held(now),
+) {
   const [row] = await tx
-    .select({ status: emailDeliveryLogs.status })
+    .select({
+      status: emailDeliveryLogs.status,
+      sentAt: emailDeliveryLogs.sentAt,
+    })
     .from(emailDeliveryLogs)
     .where(
       and(
         eq(emailDeliveryLogs.userId, userId),
         inArray(emailDeliveryLogs.templateType, [...STAGES]),
-        inArray(emailDeliveryLogs.status, HELD),
+        state,
         gte(emailDeliveryLogs.sentAt, since),
       ),
     )
     .orderBy(desc(emailDeliveryLogs.sentAt))
     .limit(1);
-  return row?.status;
+  if (!row) return undefined;
+  const dead = row.sentAt.getTime() < now.getTime() - STALE_MS;
+  return row.status === "sending" && dead ? "unknown" : row.status;
 }
 
 /**
@@ -203,32 +292,40 @@ async function changedSince(
     : null;
 }
 
-/** Har brugeren fået den neutrale mail i prøven, eller et varsel i dag? */
-async function alreadyTold(tx: Db, c: Recipient, now: Date): Promise<boolean> {
+/** Er den neutrale mail med sikkerhed sendt i prøven? */
+async function gotReminder(tx: Db, userId: string, since: Date) {
   const [reminder] = await tx
     .select({ id: sentEmails.id })
     .from(sentEmails)
     .where(
       and(
-        eq(sentEmails.userId, c.userId),
+        eq(sentEmails.userId, userId),
         eq(sentEmails.emailType, NEUTRAL),
-        gte(sentEmails.sentAt, c.trialStartsAt),
+        gte(sentEmails.sentAt, since),
       ),
     )
     .limit(1);
-  if (reminder) return true;
+  return reminder !== undefined;
+}
+
+/**
+ * Har brugeren fået den neutrale mail i prøven, eller et varsel i dag? Kun den
+ * neutrale selv må tages igen efter et afbrudt forsøg (`held`).
+ */
+async function alreadyTold(
+  tx: Db,
+  c: Recipient,
+  now: Date,
+  neutral: SQL | undefined = started(),
+): Promise<boolean> {
+  if (await gotReminder(tx, c.userId, c.trialStartsAt)) return true;
   const [claimed] = await tx
     .select({ id: emailDeliveryLogs.id })
     .from(emailDeliveryLogs)
-    .where(
-      and(
-        eq(emailDeliveryLogs.id, neutralId(c)),
-        inArray(emailDeliveryLogs.status, HELD),
-      ),
-    );
+    .where(and(eq(emailDeliveryLogs.id, neutralId(c)), neutral));
   if (claimed) return true;
   const today = copenhagenDayStart(copenhagenToday(now));
-  return (await heldNotice(tx, c.userId, today)) !== undefined;
+  return (await heldNotice(tx, c.userId, today, now)) !== undefined;
 }
 
 /**
@@ -266,8 +363,22 @@ export interface FirstPaymentRun {
   notSent: number;
   failed: number;
   /** Antal pr. udfald: afsendte varsler og grunde til ikke at sende. */
-  counts: Partial<Record<Outcome | "failed", number>>;
+  counts: Partial<Record<Outcome | "failed" | "lookup_failed", number>>;
 }
+
+/** Prøver med en plan, varslet dækker. */
+const covered = (start: Date) =>
+  and(
+    isNotNull(subscriptions.aluntaSubscriptionId),
+    inArray(subscriptions.status, ["trialing", "active"]),
+    sql`${subscriptions.cancelAtPeriodEnd} is not true`,
+    gte(subscriptions.trialStartsAt, start),
+    eq(users.brand, "timetrack"),
+    sql`${users.isDemo} is not true`,
+    notStoreManaged(),
+    excludeTestUsers(),
+    excludeTestOrganization(subscriptions.organizationId),
+  );
 
 /** Kaldes af trial-reminder for alle og af `remindOrNotify` for én bruger. */
 export async function sendFirstPaymentNotices(
@@ -299,23 +410,15 @@ export async function sendFirstPaymentNotices(
     .where(
       and(
         userId ? eq(users.id, userId) : undefined,
-        isNotNull(subscriptions.aluntaSubscriptionId),
-        inArray(subscriptions.status, ["trialing", "active"]),
-        sql`${subscriptions.cancelAtPeriodEnd} is not true`,
-        gte(subscriptions.trialStartsAt, start),
+        covered(start),
         gte(subscriptions.trialEndsAt, new Date(now.getTime() - 2 * DAY_MS)),
         lte(subscriptions.trialEndsAt, new Date(now.getTime() + 8 * DAY_MS)),
-        eq(users.brand, "timetrack"),
-        sql`${users.isDemo} is not true`,
-        notStoreManaged(),
-        excludeTestUsers(),
-        excludeTestOrganization(subscriptions.organizationId),
       ),
     );
 
   for (const c of candidates) {
     if (!c.aluntaSubscriptionId || !c.trialStartsAt) continue;
-    let outcome: Outcome | "failed";
+    let outcome: Outcome | "failed" | "lookup_failed";
     try {
       outcome = await notify(
         {
@@ -329,10 +432,17 @@ export async function sendFirstPaymentNotices(
     } catch (err) {
       console.error("[first-payment] Notice failed");
       errors.push(cronFailure(c.subId, err, "first_payment"));
-      outcome = "failed";
+      outcome = err instanceof LookupFailed ? "lookup_failed" : "failed";
+      if (outcome === "lookup_failed") {
+        try {
+          await markWaiting({ ...c, trialStartsAt: c.trialStartsAt }, now);
+        } catch (error) {
+          errors.push(cronFailure(c.subId, error, "first_payment"));
+        }
+      }
     }
     run.counts[outcome] = (run.counts[outcome] ?? 0) + 1;
-    if (outcome === "failed") run.failed++;
+    if (outcome === "failed" || outcome === "lookup_failed") run.failed++;
     else if (outcome === "first_payment_7d" || outcome === "first_payment_1d")
       run.sent++;
     else run.notSent++;
@@ -355,7 +465,7 @@ async function notify(
 ): Promise<Outcome> {
   if (await alreadyTold(db, c, now)) return "already_told";
 
-  const payment: FirstPayment | NoFirstPayment = await readFirstPayment(
+  const payment: FirstPayment | NoFirstPayment = await lookUp(
     c.aluntaSubscriptionId,
   );
   if (typeof payment === "string") return payment;
@@ -371,9 +481,11 @@ async function notify(
     return "already_told";
   const { amountMinor, currency } = payment;
   let previous: Awaited<ReturnType<typeof changedSince>> = null;
+  let retaken = false;
   const claimed = await decide(c.userId, async (tx) => {
     if (await alreadyTold(tx, c, now)) return false;
     previous = await changedSince(tx, c, payment);
+    retaken = (await statusOf(tx, id)) === "sending";
     return claim(tx, id, stage, c, now, { amountMinor, currency });
   });
   if (!claimed) return "already_told";
@@ -393,10 +505,10 @@ async function notify(
     await finish(id, delivered ? "sent" : "skipped", delivered?.messageId);
     return delivered ? stage : "recipient_skipped";
   } catch (err) {
-    await finish(
-      id,
-      err instanceof MailOutcomeUnknownError ? "unknown" : "failed",
-    );
+    const unknown = err instanceof MailOutcomeUnknownError;
+    // Et afbrudt forsøg kan være sendt, selv om det bliver afvist nu. Så bliver
+    // det stående som afbrudt, og kun samme mail prøves igen.
+    if (unknown || !retaken) await finish(id, unknown ? "unknown" : "failed");
     throw err;
   }
 }
@@ -406,72 +518,296 @@ async function notify(
  * rækkefølgen af de to job er ligegyldig. Kom det ikke af sted, og er der ikke
  * sendt et tidligere i prøven, sendes den neutrale, og så får kunden heller
  * ikke et varsel senere i prøven. Har Alunta lige svaret, at abonnementet er
- * opsagt, sendes ingen af dem: der kommer ingen betaling.
+ * opsagt, sendes ingen af dem: der kommer ingen betaling. Svarer Alunta ikke,
+ * kan kunden være opsagt, så begge venter til næste kørsel.
  */
 export async function remindOrNotify(
   c: Recipient & { aluntaSubscriptionId: string },
   now: Date,
   subscriptionUrl: string,
-  sendReminder: () => Promise<unknown>,
-): Promise<"notified" | "reminded" | null> {
+  sendReminder: (idempotencyKey?: string) => Promise<unknown>,
+  errors: CronFailure[] = [],
+): Promise<"notified" | "reminded" | "skipped" | "waiting" | null> {
   const start = mailStart("FIRST_PAYMENT_NOTICE_FROM", now.getTime());
   if (start) {
-    // Fejl og grunde til ikke at sende tælles af trial-reminder.
+    // Om morgenen tæller trial-reminder fejl og grunde til ikke at sende.
     const run = await sendFirstPaymentNotices(
       { now, start, subscriptionUrl, userId: c.userId },
-      [],
+      errors,
     );
     if (run.sent > 0) return "notified";
     if (run.counts.cancelled) return null;
+    if (run.counts.lookup_failed)
+      return (await heldNotice(db, c.userId, c.trialStartsAt, now))
+        ? null
+        : "waiting";
   }
 
   const id = neutralId(c);
+  // Et afbrudt forsøg eller et med ukendt udfald standser varslet, før Alunta
+  // bliver spurgt, så en opsigelse siden da ses først her. Der spørges, før
+  // mailen tages: dør kørslen imens, er intet låst, og næste kørsel prøver
+  // igen.
+  if (start) {
+    const [again] = await db
+      .select({ id: emailDeliveryLogs.id })
+      .from(emailDeliveryLogs)
+      .where(
+        and(
+          eq(emailDeliveryLogs.id, id),
+          or(eq(emailDeliveryLogs.status, "unknown"), interrupted(now)),
+        ),
+      );
+    if (again && (await lookUp(c.aluntaSubscriptionId)) === "cancelled")
+      return null;
+  }
+
   let maybeSent = false;
   const take = () =>
     decide(c.userId, async (tx) => {
-      const notice = await heldNotice(tx, c.userId, c.trialStartsAt);
+      const notice = await heldNotice(
+        tx,
+        c.userId,
+        c.trialStartsAt,
+        now,
+        started(),
+      );
       if (notice) return notice;
+      const before = await statusOf(tx, id);
+      maybeSent = before === "unknown" || before === "sending";
       // Et ukendt udfald tages igen dagen efter, som uden varslet.
-      const unknown = await tx
-        .update(emailDeliveryLogs)
-        .set({ status: "failed" })
-        .where(
-          and(
-            eq(emailDeliveryLogs.id, id),
-            eq(emailDeliveryLogs.status, "unknown"),
-          ),
-        )
-        .returning({ id: emailDeliveryLogs.id });
-      maybeSent = unknown.length > 0;
+      if (before === "unknown") {
+        await tx
+          .update(emailDeliveryLogs)
+          .set({ status: "failed" })
+          .where(eq(emailDeliveryLogs.id, id));
+      }
       return (await claim(tx, id, NEUTRAL, c, now)) ? null : "sent";
     });
   // Er trial-reminder midt i et varsel, afgør udfaldet det.
-  let held = await take();
-  for (let i = 0; held === "sending" && i < 20; i++) {
+  let taken = await take();
+  for (let i = 0; taken === "sending" && i < 20; i++) {
     await new Promise((resolve) => setTimeout(resolve, 250));
-    held = await take();
+    taken = await take();
   }
-  if (held) return null;
-
-  // Et forsøg med ukendt udfald standser varslet, før Alunta bliver spurgt, så
-  // en opsigelse siden da ses først her. Svarer Alunta ikke, sendes den.
-  if (start && maybeSent) {
-    const payment = await readFirstPayment(c.aluntaSubscriptionId).catch(
-      () => null,
-    );
-    if (payment === "cancelled") {
-      await finish(id, "unknown");
-      return null;
-    }
-  }
+  if (taken) return null;
 
   try {
-    await sendReminder();
-    await finish(id, "sent");
-    return "reminded";
+    const result = await sendReminder(start ? neutralKey(c, now) : undefined);
+    // Er adressen spærret, springes mailen over uden en fejl.
+    const { skipped } = (result ?? {}) as { skipped?: boolean };
+    await finish(id, skipped ? "skipped" : "sent");
+    return skipped ? "skipped" : "reminded";
   } catch (err) {
     const notSent = err instanceof DeliveryRejected && !maybeSent;
     await finish(id, notSent ? "failed" : "unknown");
     throw err;
   }
+}
+
+/** Mails om den første betaling, der ikke er kommet af sted. */
+const pending = (now: Date) =>
+  and(
+    inArray(emailDeliveryLogs.templateType, [...STAGES, NEUTRAL]),
+    or(eq(emailDeliveryLogs.status, "failed"), interrupted(now)),
+  );
+
+/**
+ * Hver time uden for morgenens kørsel (kl. 8 og 10-19): prøv dagens mails
+ * igen, når Alunta ikke svarede, mailen blev afvist, eller kørslen døde. Uden
+ * dette var den sidste dag før betalingen kun ét forsøg. Den dag er alle med,
+ * også dem kørslen ikke nåede, så det sidste varsel sendes normalt kl. 8.
+ */
+export async function retryFirstPaymentMails(
+  now: Date,
+  subscriptionUrl: string,
+  sendReminder: (
+    user: { id: string; name: string; email: string },
+    endsAt: Date,
+    idempotencyKey?: string,
+  ) => Promise<unknown>,
+  errors: CronFailure[],
+): Promise<number> {
+  const start = mailStart("FIRST_PAYMENT_NOTICE_FROM", now.getTime());
+  if (!start) return 0;
+  const day = copenhagenToday(now);
+  const today = copenhagenDayStart(day);
+  const rows = await db
+    .select({
+      user: users,
+      sub: subscriptions,
+      wantsReminder: sql<boolean>`${emailPreferences.dripEmails} is not false`,
+    })
+    .from(subscriptions)
+    .innerJoin(users, eq(subscriptions.userId, users.id))
+    .leftJoin(emailPreferences, eq(emailPreferences.userId, users.id))
+    .where(
+      or(
+        inArray(
+          users.id,
+          db
+            .select({ id: emailDeliveryLogs.userId })
+            .from(emailDeliveryLogs)
+            .where(and(pending(now), gte(emailDeliveryLogs.sentAt, today))),
+        ),
+        and(
+          covered(start),
+          gte(subscriptions.trialEndsAt, today),
+          lt(
+            subscriptions.trialEndsAt,
+            copenhagenDayStart(addDaysToDateStr(day, 1)),
+          ),
+        ),
+      ),
+    );
+
+  let sent = 0;
+  for (const { user, sub, wantsReminder } of rows) {
+    const { aluntaSubscriptionId, trialStartsAt, trialEndsAt } = sub;
+    if (!aluntaSubscriptionId || !trialStartsAt) continue;
+    if (!getsFirstPaymentNotice(sub, user, now)) continue;
+    const c = {
+      userId: user.id,
+      to: user.email,
+      trialStartsAt,
+      aluntaSubscriptionId,
+    };
+    try {
+      const run = await sendFirstPaymentNotices(
+        { now, start, subscriptionUrl, userId: user.id },
+        errors,
+      );
+      sent += run.sent;
+      if (run.failed > 0 || run.sent > 0) continue;
+      // Samme fravalg og vindue som i drip-emails. En ventende velkomstmail,
+      // win-back og en neutral fra en tidligere prøve ses der ikke efter her.
+      if (
+        wantsReminder &&
+        user.emailVerified &&
+        run.notSent > 0 &&
+        !run.counts.cancelled &&
+        sub.isTrial &&
+        isReminderDue(trialEndsAt, now) &&
+        !(await alreadyTold(db, c, now, held(now)))
+      ) {
+        const outcome = await remindOrNotify(
+          c,
+          now,
+          subscriptionUrl,
+          (key) => sendReminder(user, trialEndsAt, key),
+          errors,
+        );
+        // Alunta svarede først, men ikke ved opslaget lige før mailen.
+        if (outcome === "waiting") continue;
+        if (outcome === "reminded" || outcome === "notified") sent++;
+      }
+      // Alunta har svaret, så kunden venter ikke længere.
+      await db
+        .update(emailDeliveryLogs)
+        .set({ status: "skipped" })
+        .where(
+          and(
+            eq(emailDeliveryLogs.id, neutralId(c)),
+            eq(emailDeliveryLogs.status, "failed"),
+          ),
+        );
+    } catch (err) {
+      console.error("[first-payment] Retry failed");
+      errors.push(cronFailure(sub.id, err, "first_payment"));
+    }
+  }
+  return sent;
+}
+
+/** Den neutrale mail kan komme, når der er højst fem hele dage tilbage. */
+export function isReminderDue(trialEndsAt: Date, now: Date): boolean {
+  const daysLeft = Math.floor((trialEndsAt.getTime() - now.getTime()) / DAY_MS);
+  return daysLeft >= 0 && daysLeft <= 5;
+}
+
+/**
+ * Dagen efter prøven: meld dem, der ikke fik nogen mail i prøven, og dem, hvis
+ * sidste mail fejlede. Så kan de få besked i hånden. Én fejl pr. kunde. Har
+ * kunden fravalgt den neutrale, meldes kun et forsøg, der fejlede, eller et
+ * varsel, der blev sprunget over, fordi adressen er spærret.
+ */
+export async function reportMissedNotices(
+  now: Date,
+  errors: CronFailure[],
+): Promise<number> {
+  const start = mailStart("FIRST_PAYMENT_NOTICE_FROM", now.getTime());
+  if (!start || getBrandId() !== "timetrack") return 0;
+  const day = copenhagenToday(now);
+  const today = copenhagenDayStart(day);
+  const yesterday = copenhagenDayStart(addDaysToDateStr(day, -1));
+  const rows = await db
+    .select({
+      subId: subscriptions.id,
+      aluntaSubscriptionId: subscriptions.aluntaSubscriptionId,
+      trialStartsAt: subscriptions.trialStartsAt,
+      userId: users.id,
+      to: users.email,
+      wantsReminder: sql<boolean>`${users.emailVerified} and ${emailPreferences.dripEmails} is not false`,
+    })
+    .from(subscriptions)
+    .innerJoin(users, eq(subscriptions.userId, users.id))
+    .leftJoin(emailPreferences, eq(emailPreferences.userId, users.id))
+    .where(
+      and(
+        covered(start),
+        gte(subscriptions.trialEndsAt, yesterday),
+        lt(subscriptions.trialEndsAt, today),
+      ),
+    );
+  let missed = 0;
+  for (const { subId, aluntaSubscriptionId, trialStartsAt, ...row } of rows) {
+    if (!aluntaSubscriptionId || !trialStartsAt) continue;
+    const mails = await db
+      .select({
+        status: emailDeliveryLogs.status,
+        sentAt: emailDeliveryLogs.sentAt,
+        type: emailDeliveryLogs.templateType,
+      })
+      .from(emailDeliveryLogs)
+      .where(
+        and(
+          eq(emailDeliveryLogs.userId, row.userId),
+          inArray(emailDeliveryLogs.templateType, [...STAGES, NEUTRAL]),
+          gte(emailDeliveryLogs.sentAt, trialStartsAt),
+        ),
+      );
+    const told = mails.filter(({ status }) =>
+      ["sent", "unknown"].includes(status),
+    );
+    // En neutral er også "skipped", når Alunta har svaret, og kunden ikke
+    // længere venter på den.
+    const failed = mails.some(({ status, sentAt, type }) =>
+      status === "skipped"
+        ? type !== NEUTRAL
+        : ["failed", "sending"].includes(status) && sentAt >= yesterday,
+    );
+    if (
+      failed
+        ? told.some(
+            ({ type, sentAt }) => type === NEUTRAL || sentAt >= yesterday,
+          )
+        : told.length > 0 || !row.wantsReminder
+    )
+      continue;
+    // Den neutrale kan være sendt, før planen blev valgt.
+    if (await gotReminder(db, row.userId, trialStartsAt)) continue;
+    // Er kunden opsagt, betalingen flyttet eller planen købt efter prøven,
+    // mangler der ingen mail. Svarer Alunta ikke, meldes kunden.
+    const ended = trialEndedBefore(aluntaSubscriptionId, day);
+    if (!(await ended.catch(() => true))) continue;
+    missed++;
+    errors.push(
+      cronFailure(
+        subId,
+        new Error("The last email before the first payment was not sent"),
+        "first_payment_missed",
+      ),
+    );
+  }
+  return missed;
 }

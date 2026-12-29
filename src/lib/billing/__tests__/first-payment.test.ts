@@ -3,7 +3,10 @@ import {
   __setAluntaRetryDelaysForTests,
   isAluntaUpstreamError,
 } from "@/lib/alunta";
-import { readFirstPayment } from "@/lib/billing/first-payment";
+import {
+  readFirstPayment,
+  trialEndedBefore,
+} from "@/lib/billing/first-payment";
 
 // Opdigtede svar i den form, Aluntas API-beskrivelse viser.
 const SUB = "sub-1";
@@ -182,6 +185,23 @@ describe("første betaling hos Alunta", () => {
     await expect(
       alunta(subscription(), upcoming(), new Response("nede", { status: 503 })),
     ).rejects.toThrow();
+  });
+
+  it.each([
+    ["prøven sluttede i går", {}, true],
+    [
+      "prøven slutter i dag",
+      { trial: { end_date: "2027-02-01", is_active: true } },
+      false,
+    ],
+    ["købt efter prøven", { trial: null }, false],
+    ["opsagt", { status: "under_cancellation" }, false],
+    ["svaret kan ikke læses", { customer: undefined }, true],
+  ])("er prøven slut før den 1. februar: %s", async (_name, over, ended) => {
+    fetchMock.mockImplementation(async () =>
+      Response.json({ data: subscription(over) }),
+    );
+    await expect(trialEndedBefore(SUB, "2027-02-01")).resolves.toBe(ended);
   });
 
   it("en prøve, der slutter den 30. januar, har en hel periode i februar", async () => {

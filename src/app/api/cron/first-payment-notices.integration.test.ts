@@ -1,20 +1,22 @@
 /**
  * INTEGRATION: varslet før den første betaling hos Alunta. trial-reminder og
  * drip-emails køres kl. 9 dansk tid hver dag i simuleret tid (sommertiden
- * begynder på dag 8), trial-reminder to gange samtidig, med de rigtige
+ * begynder på dag 8), trial-reminder to gange samtidig, og drip-emails igen kl.
+ * 10 og 15, med de rigtige
  * afsendere, en falsk mailtransport og et falsk Alunta (fetch). Der sendes og
  * hentes intet udefra.
  *
  * Kører kun med TEST_DATABASE_URL sat (`npm run db:migrate`).
  */
 import { randomUUID } from "node:crypto";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/postgres-js";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import * as schema from "@/lib/db/schema";
 import {
   addDaysToDateStr,
   addMonthsToDateStr,
+  copenhagenParts,
   copenhagenToday,
   copenhagenWallTime,
 } from "@/lib/time/copenhagen";
@@ -28,10 +30,12 @@ interface Mail {
 }
 const h = vi.hoisted(() => ({
   db: undefined as unknown,
-  mails: [] as Mail[],
+  mails: [] as (Mail & { key?: string })[],
   attempts: [] as { to: string; key?: string }[],
   answer: (_to: string, _key?: string): { statusCode: number | null } | null =>
     null,
+  /** Resend sender ikke samme nøgle igen i 24 timer. */
+  accepted: new Map<string, { id: string; at: number; body: string }>(),
 }));
 
 vi.mock("@/lib/db", () => ({
@@ -50,8 +54,21 @@ vi.mock("@/lib/resend", async (original) => ({
         h.attempts.push({ to: mail.to, key: options?.idempotencyKey });
         const error = h.answer(mail.to, options?.idempotencyKey);
         if (error) return { data: null, error, headers: null };
-        h.mails.push(mail);
-        return { data: { id: randomUUID() }, error: null, headers: null };
+        const key = options?.idempotencyKey;
+        const known = key ? h.accepted.get(key) : undefined;
+        const body = JSON.stringify(mail);
+        if (known && Date.now() - known.at < 86_400_000)
+          return known.body === body
+            ? { data: { id: known.id }, error: null, headers: null }
+            : {
+                data: null,
+                error: { name: "invalid_idempotent_request", statusCode: 409 },
+                headers: null,
+              };
+        h.mails.push({ ...mail, key });
+        const id = randomUUID();
+        if (key) h.accepted.set(key, { id, at: Date.now(), body });
+        return { data: { id }, error: null, headers: null };
       },
     },
   },
@@ -69,19 +86,29 @@ const dayOf = (instant: Date) =>
 interface FakeSubscription {
   /** Prøvens sidste dag; betalingen er dagen efter. */
   trialEnd: number;
+  /** Købt efter prøven: Alunta har ingen prøve. */
+  noTrial?: boolean;
   net: number;
   cancelled?: boolean;
   status?: string;
   currency?: string;
   /** Mangler prisen, eller svarer Alunta ikke? */
   noPrice?: boolean;
+  /** Prisen mangler kun fra og med det første til det andet tidspunkt. */
+  noPriceBetween?: [Date, Date];
   /** Ekstra pladser i et særskilt abonnement, eller faktura uden korttræk. */
   seats?: boolean;
   /** Ekstra pladser, der fornyes en anden dag og ikke står på fakturaen. */
   seatsOtherDay?: boolean;
   invoiced?: boolean;
   downOnDay?: number;
+  /** Med `downOnDay`: svarer igen fra denne time eller efter denne dag. */
+  downUntilHour?: number;
+  downThroughDay?: number;
+  /** Kun det andet opslag i kørslen på dette tidspunkt fejler. */
+  failsSecondAt?: Date;
   cancelledOnDay?: number;
+  cancelledFrom?: Date;
 }
 type Local = Partial<typeof schema.subscriptions.$inferInsert>;
 
@@ -100,6 +127,9 @@ const CASES: {
   local?: Local;
   brand?: "timewren";
   optedOut?: boolean;
+  /** En tidligere mail blev meldt som spam, så adressen er spærret. */
+  suppressed?: boolean;
+  unverified?: boolean;
   dripSent?: boolean;
   locale?: string;
   /** Et varsel, der står i loggen i forvejen (kun med varslet tændt). */
@@ -109,7 +139,23 @@ const CASES: {
   /** Ændres hos Alunta (og med `synced` også hos os) efter kørslen `day`. */
   change?: { day: number; to: Partial<FakeSubscription>; synced?: boolean };
   /** Afviste forsøg; kun varslerne har en nøgle. */
-  mail?: (day: number, key?: string) => { statusCode: number | null } | null;
+  mail?: (
+    day: number,
+    key?: string,
+    hour?: number,
+  ) => { statusCode: number | null } | null;
+  /**
+   * Kørslen kl. 9 dør, før den når kunden, eller midt i mailen, før eller
+   * efter at Resend fik den.
+   */
+  crash?: {
+    day: number;
+    type: string;
+    accepted: boolean;
+    notReached?: true;
+    /** Kravet er taget i denne time i stedet for kl. 9. */
+    claimedHour?: number;
+  };
   on: (string | number)[][];
   /** Med varslet slukket: præcis som før. */
   off: (string | number)[][];
@@ -412,9 +458,13 @@ const CASES: {
     off: [[6, DRIP]],
   },
   {
+    // Kunden kan være opsagt, så vi venter med at sige noget.
     id: "alunta-nede",
     alunta: { downOnDay: 6 },
-    on: [[6, DRIP]],
+    on: [
+      [7, WEEK],
+      [12, DAY],
+    ],
     off: [[6, DRIP]],
   },
   {
@@ -422,8 +472,95 @@ const CASES: {
     id: "alunta-nede-sidste-dag",
     alunta: { downOnDay: 11 },
     chosenAfter: 10,
+    on: [[12, DAY]],
+    off: [[11, DRIP]],
+  },
+  {
+    id: "alunta-nede-om-morgenen",
+    alunta: { downOnDay: 6, downUntilHour: 10 },
+    on: BOTH,
+    off: [[6, DRIP]],
+  },
+  {
+    id: "alunta-nede-og-pris-mangler",
+    alunta: { downOnDay: 11, downUntilHour: 15, noPrice: true },
+    chosenAfter: 10,
     on: [[11, DRIP]],
     off: [[11, DRIP]],
+  },
+  {
+    id: "alunta-nede-og-opsagt",
+    alunta: { downOnDay: 6, downUntilHour: 10, cancelled: true },
+    on: [],
+    off: [[6, DRIP]],
+  },
+  {
+    id: "alunta-nede-til-betalingen",
+    alunta: { downOnDay: 5, downThroughDay: 13 },
+    on: [],
+    off: [[6, DRIP]],
+  },
+  {
+    id: "sidste-afvist-om-morgenen",
+    mail: (day, _key, hour) =>
+      day === 12 && hour === 9 ? { statusCode: 422 } : null,
+    on: BOTH,
+    off: [[6, DRIP]],
+  },
+  {
+    id: "sidste-afvist-hele-dagen",
+    mail: (day) => (day === 12 ? { statusCode: 422 } : null),
+    on: [[6, WEEK]],
+    off: [[6, DRIP]],
+  },
+  {
+    id: "ikke-naaet-paa-sidste-dag",
+    crash: { day: 12, type: DAY, accepted: false, notReached: true },
+    on: BOTH,
+    off: [[6, DRIP]],
+  },
+  {
+    // Med ekstra pladser kan kunden kun få den neutrale, og sidst dagen før.
+    id: "neutral-afvist-sidste-dag",
+    alunta: { seats: true },
+    chosenAfter: 10,
+    mail: (day) => (day === 11 ? { statusCode: 422 } : null),
+    on: [],
+    off: [],
+  },
+  {
+    // Måske sendt, så den gentages ikke, men det skal ses.
+    id: "neutral-doed-i-sidste-koersel",
+    alunta: { noPrice: true },
+    crash: { day: 6, type: DRIP, accepted: false, claimedHour: 15 },
+    on: [],
+    off: [[6, DRIP]],
+  },
+  {
+    id: "doed-foer-varslet-er-sendt",
+    crash: { day: 12, type: DAY, accepted: false },
+    on: BOTH,
+    off: [[6, DRIP]],
+  },
+  {
+    id: "doed-efter-varslet-er-sendt",
+    crash: { day: 12, type: DAY, accepted: true },
+    on: BOTH,
+    off: [[6, DRIP]],
+  },
+  {
+    id: "doed-foer-den-neutrale-er-sendt",
+    alunta: { noPrice: true },
+    crash: { day: 6, type: DRIP, accepted: false },
+    on: [[6, DRIP]],
+    off: [[6, DRIP]],
+  },
+  {
+    id: "doed-efter-den-neutrale-er-sendt",
+    alunta: { noPrice: true },
+    crash: { day: 6, type: DRIP, accepted: true },
+    on: [[6, DRIP]],
+    off: [[6, DRIP]],
   },
   {
     id: "kun-varslet-afvist",
@@ -459,11 +596,11 @@ const CASES: {
     off: [[7, DRIP]],
   },
   {
-    // Svarer Alunta ikke, kender vi ikke til en opsigelse.
+    // Svarer Alunta ikke, kan kunden være opsagt.
     id: "neutral-uden-svar-og-alunta-nede",
     alunta: { noPrice: true, downOnDay: 7 },
     mail: (day) => (day === 6 ? { statusCode: null } : null),
-    on: [[7, DRIP]],
+    on: [[8, DRIP]],
     off: [[7, DRIP]],
   },
   {
@@ -497,6 +634,148 @@ const CASES: {
   },
   { id: "timewren", brand: "timewren", on: [[6, DRIP]], off: [[6, DRIP]] },
   {
+    // Resend fik den neutrale, før kørslen døde. Varslet er muligt igen kl. 10.
+    id: "neutral-doed-og-varsel-muligt",
+    crash: { day: 6, type: DRIP, accepted: true },
+    mail: (day, key, hour) =>
+      day === 6 && hour === 9 && key?.startsWith(WEEK)
+        ? { statusCode: 429 }
+        : null,
+    on: [[6, DRIP]],
+    off: [[6, DRIP]],
+  },
+  {
+    // Resend fik varslet, før kørslen døde. Kl. 10 er kun den neutrale mulig.
+    id: "varsel-doed-og-pris-mangler-kl-10",
+    alunta: { noPriceBetween: [at(6, 10), at(6, 15)] },
+    crash: { day: 6, type: WEEK, accepted: true },
+    on: BOTH,
+    off: [[6, DRIP]],
+  },
+  {
+    // Varslet kan være sendt, så den neutrale kommer ikke, men det meldes.
+    id: "varsel-doed-og-pris-forsvundet",
+    alunta: { noPriceBetween: [at(6, 10), at(60)] },
+    crash: { day: 6, type: WEEK, accepted: false },
+    on: [],
+    off: [[6, DRIP]],
+  },
+  {
+    // Afvist kl. 10, men det afbrudte forsøg kl. 9 kan stadig være sendt.
+    id: "varsel-doed-og-afvist",
+    alunta: { noPriceBetween: [at(6, 15), at(7)] },
+    crash: { day: 6, type: WEEK, accepted: false },
+    mail: (day, key, hour) =>
+      day === 6 && hour === 10 && key?.startsWith(WEEK)
+        ? { statusCode: 429 }
+        : null,
+    on: [[12, DAY]],
+    off: [[6, DRIP]],
+  },
+  {
+    // Den afbrudte neutrale sendes ikke igen, når kunden er opsagt imens.
+    id: "neutral-doed-og-opsagt",
+    alunta: { noPrice: true, cancelledFrom: at(6, 10) },
+    crash: { day: 6, type: DRIP, accepted: false },
+    on: [],
+    off: [[6, DRIP]],
+  },
+  {
+    // Kl. 10 svarer Alunta på det første opslag, men ikke på det andet.
+    id: "alunta-svigter-ved-andet-opslag",
+    alunta: {
+      downOnDay: 11,
+      downUntilHour: 10,
+      noPrice: true,
+      failsSecondAt: at(11, 10),
+    },
+    chosenAfter: 10,
+    on: [[11, DRIP]],
+    off: [[11, DRIP]],
+  },
+  {
+    id: "adresse-spaerret",
+    alunta: { noPrice: true },
+    suppressed: true,
+    on: [],
+    off: [],
+  },
+  {
+    // Også varslet springes over, og det skal ses, selv om den neutrale er
+    // fravalgt.
+    id: "adresse-spaerret-afmeldt",
+    suppressed: true,
+    optedOut: true,
+    on: [],
+    off: [],
+  },
+  {
+    // Der var ingen betaling at varsle om, da prøven sluttede.
+    id: "koebt-efter-proeven",
+    alunta: { noTrial: true },
+    chosenAfter: 12,
+    on: [],
+    off: [],
+  },
+  {
+    // Ingen mail endnu, men Alunta trækker først betalingen på dag 21.
+    id: "flyttet-uden-mail",
+    alunta: { trialEnd: 20, downOnDay: 5, downThroughDay: 11 },
+    on: [],
+    off: [[6, DRIP]],
+  },
+  {
+    // Kravet kan ikke gemmes på dag 6. De andre kunder skal stadig have deres.
+    id: "databasefejl-mens-kunden-venter",
+    alunta: { downOnDay: 6 },
+    on: [
+      [7, WEEK],
+      [12, DAY],
+    ],
+    off: [[6, DRIP]],
+  },
+  {
+    // Kravet er en time gammelt ved dagens sidste kørsel.
+    id: "neutral-doed-en-time-foer",
+    alunta: { noPrice: true },
+    crash: { day: 6, type: DRIP, accepted: false, claimedHour: 14 },
+    on: [[6, DRIP]],
+    off: [[6, DRIP]],
+  },
+  {
+    // Det afbrudte forsøg kan være sendt, så varslet kommer ikke på dag 7.
+    id: "neutral-doed-og-afvist",
+    alunta: { noPrice: true },
+    change: { day: 6, to: { noPrice: false } },
+    crash: { day: 6, type: DRIP, accepted: true },
+    mail: (day, _key, hour) =>
+      day === 6 && hour !== 9 ? { statusCode: 429 } : null,
+    on: [[7, DRIP]],
+    off: [[6, DRIP]],
+  },
+  {
+    // Den neutrale følger også fravalget, når der prøves igen kl. 10.
+    id: "alunta-nede-afmeldt",
+    alunta: { downOnDay: 6, downUntilHour: 10, noPrice: true },
+    optedOut: true,
+    on: [],
+    off: [],
+  },
+  {
+    id: "alunta-nede-ubekraeftet",
+    alunta: { downOnDay: 6, downUntilHour: 10, noPrice: true },
+    unverified: true,
+    on: [],
+    off: [],
+  },
+  {
+    // Det første varsel kom frem, men det sidste gik måske tabt.
+    id: "sidste-doed-i-sidste-koersel",
+    crash: { day: 12, type: DAY, accepted: false, claimedHour: 15 },
+    on: [[6, WEEK]],
+    off: [[6, DRIP]],
+  },
+  {
     id: "koeb-i-appen",
     local: { storeProvider: "apple", storeStatus: "active" },
     on: [],
@@ -515,6 +794,14 @@ describe.skipIf(!process.env.TEST_DATABASE_URL).each([
   const fake = new Map<string, FakeSubscription>();
   const calls: { method: string; url: string }[] = [];
   const results: Record<string, unknown>[] = [];
+  /** drip-emails kl. 10 og 15. */
+  const later: Record<string, unknown>[] = [];
+  /** drip-emails kl. 9. */
+  const mornings: Record<string, unknown>[] = [];
+  /** Opslag af abonnementet pr. kunde og kørsel. */
+  const lookups = new Map<string, number>();
+  /** Kørsler, der kastede. */
+  const thrown: unknown[] = [];
 
   const answer = (url: string): Response => {
     const id =
@@ -524,14 +811,27 @@ describe.skipIf(!process.env.TEST_DATABASE_URL).each([
     const sub = fake.get(id?.replace(/\/.*/, "") ?? "");
     if (!sub || !id) return Response.json({}, { status: 404 });
     const today = copenhagenToday();
-    if (sub.downOnDay !== undefined && today === dateOf(sub.downOnDay))
+    if (
+      sub.downOnDay !== undefined &&
+      today >= dateOf(sub.downOnDay) &&
+      today <= dateOf(sub.downThroughDay ?? sub.downOnDay) &&
+      copenhagenParts(new Date()).hour < (sub.downUntilHour ?? 24)
+    )
       return new Response("nede", { status: 503 });
     const trialEnd = dateOf(sub.trialEnd);
     const currency = sub.currency ?? "DKK";
     const cancelled =
       sub.cancelled ||
       (sub.cancelledOnDay !== undefined &&
-        today === dateOf(sub.cancelledOnDay));
+        today === dateOf(sub.cancelledOnDay)) ||
+      (sub.cancelledFrom !== undefined && new Date() >= sub.cancelledFrom);
+    const [from, until] = sub.noPriceBetween ?? [];
+    const noPrice =
+      sub.noPrice ||
+      (from !== undefined &&
+        until !== undefined &&
+        new Date() >= from &&
+        new Date() < until);
     const customer = { uuid: `cust-${id}` };
     if (url.includes("/subscriptions?"))
       return Response.json({
@@ -542,7 +842,12 @@ describe.skipIf(!process.env.TEST_DATABASE_URL).each([
             : []),
         ],
       });
-    if (url.includes("/subscriptions/"))
+    if (url.includes("/subscriptions/")) {
+      const key = `${id}/${Date.now()}`;
+      const count = (lookups.get(key) ?? 0) + 1;
+      lookups.set(key, count);
+      if (count === 2 && Date.now() === sub.failsSecondAt?.getTime())
+        return new Response("nede", { status: 503 });
       return Response.json({
         data: {
           uuid: `sub-${id}`,
@@ -551,10 +856,13 @@ describe.skipIf(!process.env.TEST_DATABASE_URL).each([
           interval: 1,
           currency,
           binding_months: null,
-          trial: { end_date: trialEnd, is_active: today <= trialEnd },
+          trial: sub.noTrial
+            ? null
+            : { end_date: trialEnd, is_active: today <= trialEnd },
           customer: { uuid: `cust-${id}` },
         },
       });
+    }
     const start = addDaysToDateStr(trialEnd, 1);
     const vat = sub.net / 4;
     return Response.json({
@@ -565,7 +873,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL).each([
           {
             collection: "automatic",
             estimated: false,
-            invoice: sub.noPrice
+            invoice: noPrice
               ? null
               : {
                   currency,
@@ -607,8 +915,19 @@ describe.skipIf(!process.env.TEST_DATABASE_URL).each([
       CASES.find(({ id }) => to === `${id}@kunde-post.dk`)?.mail?.(
         dayOf(new Date()),
         key,
+        copenhagenParts(new Date()).hour,
       ) ?? null;
+    h.accepted.clear();
     await database.create();
+    await pg.unsafe(`
+      create function fail_waiting() returns trigger language plpgsql as
+        $$ begin raise exception 'databasefejl'; end $$;
+      create trigger fail_waiting before insert on email_delivery_logs
+        for each row when (
+          new.user_id = 'databasefejl-mens-kunden-venter'
+          and new.status = 'failed'
+        ) execute function fail_waiting();
+    `);
     vi.useFakeTimers({ toFake: ["Date"], now: at(0) });
     for (const [key, value] of Object.entries({
       ALUNTA_API_KEY: "cloud-key",
@@ -636,7 +955,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL).each([
         id: c.id,
         name: "Kim",
         email: `${c.id}@kunde-post.dk`,
-        emailVerified: true,
+        emailVerified: !c.unverified,
         brand: c.brand ?? "timetrack",
         locale: c.locale,
         createdAt: at(-20),
@@ -665,6 +984,14 @@ describe.skipIf(!process.env.TEST_DATABASE_URL).each([
         await db
           .insert(schema.emailPreferences)
           .values({ userId: c.id, dripEmails: false });
+      if (c.suppressed)
+        await db.insert(schema.sentEmails).values({
+          userId: c.id,
+          emailType: "welcome",
+          recipientEmail: `${c.id}@kunde-post.dk`,
+          latestStatus: "complained",
+          sentAt: at(-10),
+        });
       if (c.logged && mode === "on")
         await db.insert(schema.emailDeliveryLogs).values({
           userId: c.id,
@@ -698,18 +1025,59 @@ describe.skipIf(!process.env.TEST_DATABASE_URL).each([
 
     const { GET: reminder } = await import("./trial-reminder/route");
     const { GET: drip } = await import("./drip-emails/route");
-    const run = (GET: unknown) =>
-      (GET as (r: Request) => Promise<Record<string, unknown>>)(
-        new Request("http://localhost/api/cron"),
-      );
+    const run = async (GET: unknown): Promise<Record<string, unknown>> => {
+      try {
+        return await (GET as (r: Request) => Promise<Record<string, unknown>>)(
+          new Request("http://localhost/api/cron"),
+        );
+      } catch (err) {
+        thrown.push(err);
+        return { metadata: {} };
+      }
+    };
     for (let day = 0; day <= 21; day++) {
       vi.setSystemTime(at(day));
-      const [first, second] = await Promise.all([
+      const [first, second, morning] = await Promise.all([
         run(reminder),
         run(reminder),
         run(drip),
       ]);
       results.push(first, second);
+      mornings.push(morning);
+      for (const { id, crash } of CASES) {
+        if (mode !== "on" || crash?.day !== day) continue;
+        // Som om processen døde: intet udfald og ingen kvittering.
+        const { emailDeliveryLogs: logs, sentEmails: sent } = schema;
+        const [row] = await db
+          .update(logs)
+          .set({
+            status: "sending",
+            messageId: null,
+            ...(crash.claimedHour && { sentAt: at(day, crash.claimedHour) }),
+          })
+          .where(and(eq(logs.userId, id), eq(logs.templateType, crash.type)))
+          .returning({ id: logs.id });
+        expect(row).toBeDefined();
+        if (crash.notReached) await db.delete(logs).where(eq(logs.id, row.id));
+        await db
+          .delete(sent)
+          .where(and(eq(sent.userId, id), eq(sent.emailType, crash.type)));
+        if (crash.accepted) continue;
+        const to = `${id}@kunde-post.dk`;
+        const ours = (m: { to: string; key?: string }) =>
+          m.to === to && m.key?.startsWith(crash.type) === true;
+        h.accepted.delete(h.attempts.findLast(ours)?.key ?? "");
+        h.mails.splice(h.mails.findLastIndex(ours), 1);
+      }
+      for (const hour of [10, 15]) {
+        vi.setSystemTime(at(day, hour));
+        later.push(await run(drip));
+      }
+      if (day === 6) {
+        // Et krav fra kl. 15 er for ungt til at blive taget igen.
+        vi.setSystemTime(new Date(at(day, 15).getTime() + 10 * 60_000));
+        await run(drip);
+      }
       for (const { id, chosenAfter, change } of CASES) {
         if (chosenAfter === day)
           await db
@@ -726,7 +1094,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL).each([
             .where(eq(schema.subscriptions.userId, id));
       }
     }
-  }, 180_000);
+  }, 240_000);
   afterAll(async () => {
     vi.useRealTimers();
     vi.unstubAllEnvs();
@@ -772,6 +1140,10 @@ describe.skipIf(!process.env.TEST_DATABASE_URL).each([
     }
   });
 
+  it("en fejl hos én kunde standser ikke kørslen", () => {
+    expect(thrown).toEqual([]);
+  });
+
   if (mode === "off") {
     it("slår intet op, skriver ingen krav og tæller intet ekstra", async () => {
       expect(calls).toEqual([]);
@@ -781,8 +1153,15 @@ describe.skipIf(!process.env.TEST_DATABASE_URL).each([
           [WEEK, DAY, DRIP].includes(templateType),
         ),
       ).toEqual([]);
-      for (const { metadata } of results)
+      for (const { metadata } of results) {
         expect(metadata).not.toHaveProperty("first_payment");
+        expect(metadata).not.toHaveProperty("first_payment_missed");
+      }
+    });
+
+    it("sender den neutrale mail uden nøgle", () => {
+      expect(h.attempts.length).toBeGreaterThan(0);
+      expect(h.attempts.filter(({ key }) => key?.startsWith(DRIP))).toEqual([]);
     });
     return;
   }
@@ -876,6 +1255,79 @@ describe.skipIf(!process.env.TEST_DATABASE_URL).each([
     expect(new Set(keys).size).toBe(1);
   });
 
+  it("en neutral mail fra en død kørsel når kun kunden én gang", () => {
+    for (const id of [
+      "doed-foer-den-neutrale-er-sendt",
+      "doed-efter-den-neutrale-er-sendt",
+      "neutral-doed-og-varsel-muligt",
+    ])
+      expect(
+        h.mails.filter(
+          ({ to, key }) =>
+            to === `${id}@kunde-post.dk` && key?.startsWith(DRIP),
+        ),
+        id,
+      ).toHaveLength(1);
+  });
+
+  it("mailtjenesten får aldrig både varsel og neutral mail til samme kunde", () => {
+    for (const { id } of CASES) {
+      const kinds = h.mails
+        .filter(({ to, key }) => to === `${id}@kunde-post.dk` && key)
+        .map(({ key }) => key?.startsWith(DRIP));
+      expect(new Set(kinds).size, id).toBeLessThanOrEqual(1);
+    }
+  });
+
+  it("logger, når Alunta kun svigter ved det andet opslag", async () => {
+    const sub = await db.query.subscriptions.findFirst({
+      where: eq(schema.subscriptions.userId, "alunta-svigter-ved-andet-opslag"),
+    });
+    // To kørsler pr. dag, den første kl. 10.
+    const { errors } = (later[11 * 2].metadata ?? {}) as {
+      errors?: { id?: string }[];
+    };
+    expect(sub).toBeDefined();
+    expect(errors?.map(({ id }) => id)).toContain(sub?.id);
+  });
+
+  it("tæller ikke en kunde, der venter, som en afsendt mail", async () => {
+    // Dag 8 sender kun drip-emails, og Alunta er nede for to af kunderne.
+    const sent = (await db.query.sentEmails.findMany()).filter(
+      ({ sentAt }) => sentAt.getTime() === at(8).getTime(),
+    );
+    expect(sent.length).toBeGreaterThan(0);
+    for (const { emailType } of sent) expect(emailType).toMatch(/^drip_/);
+    expect(mornings[8].itemsSucceeded).toBe(sent.length);
+  });
+
+  it("melder en fejl, når den sidste mail ikke er sendt før betalingen", async () => {
+    const missed = results.flatMap(({ metadata }) =>
+      ((metadata as { errors?: { id?: string; error: string }[] }).errors ?? [])
+        .filter(({ error }) => error.startsWith("first_payment_missed"))
+        .map(({ id }) => id),
+    );
+    const subs = await db.query.subscriptions.findMany();
+    const names = subs
+      .filter(({ id }) => missed.includes(id))
+      .map(({ userId }) => userId)
+      .sort();
+    expect(names).toEqual([
+      "adresse-spaerret",
+      "adresse-spaerret-afmeldt",
+      "alunta-nede-til-betalingen",
+      "neutral-afvist-sidste-dag",
+      "neutral-doed-i-sidste-koersel",
+      "sidste-afvist-hele-dagen",
+      "sidste-doed-i-sidste-koersel",
+      // Planen blev valgt efter dagens sidste kørsel.
+      "valgt-paa-sidste-dag",
+      "varsel-doed-og-pris-forsvundet",
+    ]);
+    // Også hvert mislykket forsøg i løbet af dagen kan ses.
+    expect(later.some(({ itemsFailed }) => Number(itemsFailed) > 0)).toBe(true);
+  });
+
   it("tæller dem, der ikke kunne varsles", () => {
     const counts = results.map(
       ({ metadata }) =>
@@ -884,7 +1336,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL).each([
     expect(counts.some((c) => (c.price_unclear ?? 0) > 0)).toBe(true);
     expect(counts.some((c) => c.terms_unclear === 2)).toBe(true);
     expect(counts.some((c) => c.no_charge === 1)).toBe(true);
-    expect(counts.some((c) => c.cancelled === 1)).toBe(true);
+    expect(counts.some((c) => c.cancelled === 2)).toBe(true);
     expect(counts.some((c) => (c.failed ?? 0) > 0)).toBe(true);
     expect(results.some(({ itemsFailed }) => Number(itemsFailed) > 0)).toBe(
       true,

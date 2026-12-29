@@ -204,7 +204,9 @@ alt som før, og Alunta bliver ikke spurgt.
 - **Hvornår:** det første varsel, når der er 2-7 dage til, så en plan valgt sent
   også kommer med. Det sidste, når der er 1 dag til, medmindre det første om
   samme betaling og samme beløb kom dagen før.
-  Vælges planen på prøvens sidste dag efter kl. 9, når varslet ikke at komme.
+  Vælges planen på prøvens sidste dag efter dagens sidste kørsel kl. 19, når
+  varslet ikke at komme. Den dag prøver `drip-emails` alle fra kl. 8, så det
+  sidste varsel sendes normalt af det job og ikke kl. 9 af `trial-reminder`.
 - **Ændret pris:** beløb og valuta gemmes i kravets `metadata`. Havde det seneste
   varsel, der er sendt i prøven, et andet beløb i samme valuta, nævner mailen
   datoen og det gamle beløb. Et varsel uden svar (`unknown`) tæller ikke.
@@ -212,23 +214,55 @@ alt som før, og Alunta bliver ikke spurgt.
   sidste varsel, får kunden ikke besked.
 - **Opsagt hos Alunta:** svarer opslaget `cancelled`, sendes hverken varsel eller
   neutral mail den dag. En ukendt status er ikke en opsigelse (`unreadable`).
-  Før en neutral mail med ukendt udfald sendes igen, bliver Alunta også spurgt.
-  Kunden kan stadig få en almindelig onboarding-mail samme dag.
+  Før en neutral mail, der blev afbrudt eller har ukendt udfald, sendes igen,
+  bliver Alunta også spurgt. Kunden kan stadig få en almindelig onboarding-mail
+  samme dag.
+- **Svarer Alunta ikke,** venter både varsel og neutral mail, for kunden kan være
+  opsagt. `drip-emails` prøver igen hver time resten af dagen (til kl. 19), og
+  morgenens kørsel prøver igen dagen efter. En afvist mail prøves også igen,
+  medmindre den neutrale er sendt i stedet for varslet. En neutral mail med
+  ukendt udfald tages først igen næste morgen, hvis prøven stadig løber.
+- **En afbrudt kørsel** tages op igen samme dag, når kravet er over 15 minutter
+  gammelt, med samme nøgle hos Resend, så gentagelsen ikke giver to mails. Den
+  første mail kan være sendt, så den anden slags sendes ikke i stedet, heller
+  ikke når den afbrudte ikke længere er mulig. Dagen efter sendes den ikke igen.
+  Bliver en afbrudt neutral mail afvist, når den tages igen, er udfaldet ukendt.
+  På prøvens sidste dag er også kunder med, som kørslen ikke nåede.
+- **Fik kunden ingen mail, eller fejlede den sidste,** melder `trial-reminder`
+  dagen efter prøven `first_payment_missed` som fejl med abonnementets id. Det
+  gælder også, når adressen er spærret efter en returmail eller spamklage, og
+  mailen derfor blev sprunget over. En kunde, der har fravalgt den neutrale,
+  meldes kun, når et forsøg på prøvens sidste dag fejlede eller blev afbrudt,
+  eller når et varsel blev sprunget over. Har abonnementet ingen prøve hos
+  Alunta, regnes planen for købt efter prøven, og kunden meldes ikke.
+- **Det bliver ikke meldt:** en mail med ukendt udfald tæller som besked, også
+  en afbrudt neutral, der blev afvist. Har kunden fravalgt den neutrale, tæller
+  et varsel, der fejlede tidligere i prøven, ikke med. Der ses kun på prøver,
+  der sluttede i går, så udebliver kørslen den dag, eller stopper en
+  databasefejl den undervejs, bliver resten ikke meldt senere. En kunde, der er
+  opsagt, eller hvis kort er afvist, når jobbet kører, er heller ikke med.
+- **Fejl i loggen:** `trial-reminder` og timekørslerne skriver mislykkede forsøg
+  med abonnementets id. Kl. 9 skriver `drip-emails` kun, at en modtager fejlede,
+  når den neutrale ikke kunne sendes. Et varsel eller opslag, der kun fejler i
+  det job kl. 9, står ikke i loggen.
+- **Sendt betyder,** at mailtjenesten tog imod mailen. Kommer den retur senere,
+  prøves der ikke igen.
 - **Varsel eller neutral mail, aldrig begge i samme prøve:** når `drip-emails`
   når til `drip_upgrade_reminder` i dens normale vindue, prøver det først
   varslet (`remindOrNotify`). Kan det ikke sendes (ekstra pladser, faktura,
-  uklar pris, fejl hos Alunta, afvist mail), og er der ikke sendt et i prøven,
-  går den neutrale afsted samme dag. Derefter kommer der intet varsel i prøven,
+  uklar pris, afvist mail), og er der ikke sendt et i prøven, går den neutrale
+  afsted samme dag. Derefter kommer der intet varsel i prøven,
   heller ikke hvis det bliver muligt. Brugerrækken låses, mens det afgøres, så
   de to job kl. 9 ikke sender hver sin.
 - **Ingen dubletter:** kravet står i `email_delivery_logs` pr. abonnement,
   betalingsdato og varsel. Flyttes datoen, varsles den nye. Et afvist
-  varsel tages igen næste dag, hvis den neutrale ikke er sendt; et varsel uden
-  svar sendes ikke igen (`unknown`).
+  varsel tages igen senere samme dag og næste dag, hvis den neutrale ikke er
+  sendt; et varsel uden svar sendes ikke igen (`unknown`).
 - **Optælling:** `metadata.first_payment` i `cron_job_logs` har antal afsendte og
   grunde til ikke at sende (`cancelled`, `not_in_trial`, `no_charge`, `blocked`,
   `terms_unclear`, `price_unclear`, `period_unclear`, `unreadable`, `not_due`,
-  `already_told`, `recipient_skipped`, `failed`). Nåede `drip-emails` først,
+  `already_told`, `recipient_skipped`, `failed` og `lookup_failed`, når Alunta
+  ikke svarer). Nåede `drip-emails` først,
   står varslet som `already_told`; `sent_emails` har alle afsendte.
 
 `first-payment-notices.integration.test.ts` viser forløbene dag for dag.

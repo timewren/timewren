@@ -91,6 +91,29 @@ const upcomingSchema = z.object({
   charges: z.array(z.object({ currency, amount: minor, charge_date: day })),
 });
 
+const isCancelled = (sub: z.infer<typeof subscriptionSchema>) =>
+  sub.end_date !== null ||
+  sub.status === "under_cancellation" ||
+  ENDED.has(sub.status);
+
+/**
+ * Er en prøve hos Alunta slut før `day`, uden at abonnementet er opsagt? Købt
+ * efter prøven har abonnementet ingen prøve. Kan svaret ikke læses, er det ja,
+ * så en manglende mail hellere meldes end overses. Kaster, når Alunta ikke
+ * svarer.
+ */
+export async function trialEndedBefore(
+  subscriptionUuid: string,
+  day: string,
+): Promise<boolean> {
+  const parsed = subscriptionSchema.safeParse(
+    (await alunta.subscriptions.get(subscriptionUuid)).data,
+  );
+  if (!parsed.success) return true;
+  const { trial } = parsed.data;
+  return !isCancelled(parsed.data) && trial !== null && trial.end_date < day;
+}
+
 /** En hel periode; månedsslut kan forskyde den sidste dag et par dage. */
 function isFullPeriod(start: string, end: string, months: number): boolean {
   const expected = addDaysToDateStr(addMonthsToDateStr(start, months), -1);
@@ -106,12 +129,7 @@ export async function readFirstPayment(
   );
   if (!parsedSub.success) return "unreadable";
   const sub = parsedSub.data;
-  if (
-    sub.end_date !== null ||
-    sub.status === "under_cancellation" ||
-    ENDED.has(sub.status)
-  )
-    return "cancelled";
+  if (isCancelled(sub)) return "cancelled";
   // En anden status er ikke en opsigelse: kunden kan stadig blive opkrævet.
   if (sub.status !== "active") return "unreadable";
   if (!sub.trial?.is_active) return "not_in_trial";

@@ -21,6 +21,7 @@ Groups: `Breaking` (needs a `Migration` group in the same release), `Added`, `Ch
 
 ### Changed
 
+- Cloud: when the emails before a first payment are on and Alunta does not answer, no email says that a payment is coming. It is tried again every hour that day and the next morning. A rejected email is also tried again, unless the general email was sent instead. After an interrupted run only the same email is tried again that day, never the other kind, so the customer does not get both. The day after the trial, the job reports most customers who got no email or whose last one failed, also when the address is blocked. The cases it does not report are listed in `docs/cron-jobs.md`.
 - Cloud: the emails before a first payment, which are off by default, say so when the amount has changed since an earlier one in the same trial. If the price changes after an email two days before the payment, the one the day before is also sent.
 - Cloud: when those emails are on, a customer whose subscription Alunta reports as cancelled gets no email about an upcoming payment.
 

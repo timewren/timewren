@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { db } from "@/lib/db";
 import {
@@ -20,6 +20,7 @@ import {
   seedAccount,
   webCaller,
 } from "../ext/__tests__/fixture";
+import { withFailingAudit } from "./failing-audit";
 
 // The device token is signed with the app secret.
 vi.stubEnv("BETTER_AUTH_SECRET", "test-only-signing-secret");
@@ -264,29 +265,6 @@ const deletions: Path[] = [
     run: (w) => webCaller(w).clients.bulkDelete({ ids: [w.clientId] }),
   },
 ];
-
-/** Makes every audit insert for one organisation fail, as a broken log would. */
-async function withFailingAudit(orgId: string, run: () => Promise<unknown>) {
-  await db.execute(sql`
-    CREATE OR REPLACE FUNCTION test_audit_fail() RETURNS trigger AS $$
-    BEGIN
-      IF NEW.organization_id = TG_ARGV[0] THEN
-        RAISE EXCEPTION 'audit unavailable';
-      END IF;
-      RETURN NEW;
-    END $$ LANGUAGE plpgsql`);
-  await db.execute(
-    sql.raw(
-      `CREATE TRIGGER test_audit_fail BEFORE INSERT ON org_audit_logs FOR EACH ROW EXECUTE FUNCTION test_audit_fail('${orgId}')`,
-    ),
-  );
-  try {
-    await run();
-  } finally {
-    await db.execute(sql`DROP TRIGGER test_audit_fail ON org_audit_logs`);
-    await db.execute(sql`DROP FUNCTION test_audit_fail()`);
-  }
-}
 
 describe.skipIf(process.env.TT_DB_TESTS !== "1")("time entry audit log", () => {
   it.each(updates)("logs the change: $name", async ({ entry, run, diff }) => {

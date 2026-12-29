@@ -102,6 +102,7 @@
     "recorded": "Fremmøde registreret: {hours} timer{breakNote}",
     "cancelled": "Check-in annulleret",
     "checkOutFailed": "Kunne ikke checke ud",
+    "alreadyCheckedOut": "Du er allerede checket ud",
     "checkedInAt": "Checket ind kl. {time}",
     "elapsed": "{elapsed} timer i dag",
     "title": "Fremmøde",

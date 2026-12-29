@@ -18,7 +18,7 @@ import {
 } from "@/lib/db/schema";
 import { buildCsv } from "@/lib/enterprise/csv";
 import { assertEntryEditable } from "@/lib/enterprise/edit-guard";
-import { recalculateFlexDay } from "@/lib/enterprise/flex";
+import { recalculateFlexDayAlone } from "@/lib/enterprise/flex";
 import {
   assertUserInScope,
   canSeeUser,
@@ -799,7 +799,7 @@ export const enterpriseWorkPlansRouter = router({
           },
         );
       });
-      await recalculateFlexDay(ctx.db, {
+      await recalculateFlexDayAlone(ctx.db, {
         userId: target.userId,
         orgId: ctx.orgId,
         date: input.date,
@@ -854,7 +854,7 @@ export const enterpriseWorkPlansRouter = router({
         return true;
       });
       if (removed) {
-        await recalculateFlexDay(ctx.db, {
+        await recalculateFlexDayAlone(ctx.db, {
           userId: target.userId,
           orgId: ctx.orgId,
           date: input.date,

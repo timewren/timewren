@@ -19,7 +19,7 @@ vi.mock("@/lib/enterprise/employment", () => ({
   effectiveProfileAt: async () => null,
 }));
 vi.mock("@/lib/enterprise/flex", () => ({
-  recalculateFlexDay: async () => undefined,
+  recalculateFlexDayAlone: async () => undefined,
 }));
 vi.mock("@/lib/enterprise/work-settings", () => ({
   loadOrgWorkSettings: async () => null,

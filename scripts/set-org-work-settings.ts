@@ -8,7 +8,7 @@
  *
  * Kun de angivne felter ændres; `--daily-norm none` rydder dagsnormen
  * (tilbage til ugetimer/arbejdsdage). `--recalc-from` genberegner flex
- * (recalculateFlexDay) for alle aktive medarbejdere pr. dag fra datoen til og
+ * (recalculateFlexDayAlone) for alle aktive medarbejdere pr. dag fra datoen til og
  * med i dag, så eksisterende flex-rækker følger den nye norm. Genberegning er
  * idempotent (upsert pr. dag) og kan køres igen.
  *
@@ -108,7 +108,7 @@ async function main() {
   const args = parseArgs(process.argv.slice(2));
   const { db } = await import("@/lib/db");
   const { employeeProfiles, organizations } = await import("@/lib/db/schema");
-  const { recalculateFlexDay } = await import("@/lib/enterprise/flex");
+  const { recalculateFlexDayAlone } = await import("@/lib/enterprise/flex");
   const { loadOrgWorkSettings } = await import(
     "@/lib/enterprise/work-settings"
   );
@@ -188,7 +188,7 @@ async function main() {
       let count = 0;
       for (const profile of profiles) {
         for (const date of days) {
-          await recalculateFlexDay(db, {
+          await recalculateFlexDayAlone(db, {
             userId: profile.userId,
             orgId: org.id,
             date,

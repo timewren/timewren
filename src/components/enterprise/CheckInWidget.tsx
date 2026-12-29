@@ -46,7 +46,12 @@ export function CheckInWidget() {
       utils.enterprise.getCheckInStatus.invalidate();
       toast.success(t("checkedIn"));
     },
-    onError: (e) => toast.error(e.message || t("checkInFailed")),
+    onError: (e) => {
+      void utils.enterprise.getCheckInStatus.invalidate();
+      // Allerede checket ind, fx i en anden fane: en besked, ikke en fejl
+      if (e.data?.code === "BAD_REQUEST") toast.info(e.message);
+      else toast.error(e.message || t("checkInFailed"));
+    },
   });
 
   const checkOut = trpc.enterprise.checkOut.useMutation({
@@ -73,7 +78,17 @@ export function CheckInWidget() {
         toast.success(t("cancelled"));
       }
     },
-    onError: (e) => toast.error(e.message || t("checkOutFailed")),
+    onError: (e) => {
+      void utils.enterprise.getCheckInStatus.invalidate();
+      if (e.data?.code === "NOT_FOUND") {
+        // Allerede checket ud, fx i en anden fane: hent også timerne derfra
+        void utils.enterprise.getTimesheetWeek.invalidate();
+        void utils.enterprise.getBalance.invalidate();
+        toast.info(t("alreadyCheckedOut"));
+      } else {
+        toast.error(e.message || t("checkOutFailed"));
+      }
+    },
   });
 
   if (isLoading) {

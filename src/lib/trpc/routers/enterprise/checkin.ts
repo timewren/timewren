@@ -9,6 +9,7 @@ import {
   isNull,
   lt,
   ne,
+  sql,
 } from "drizzle-orm";
 import { z } from "zod";
 import { tr } from "@/i18n/server-text";
@@ -20,7 +21,7 @@ import {
 } from "@/lib/desktop-sync-tombstones";
 import { assertEntryCompliant } from "@/lib/enterprise/compliance-guard";
 import { assertEntryEditable } from "@/lib/enterprise/edit-guard";
-import { recalculateFlexDay } from "@/lib/enterprise/flex";
+import { lockEmployeeDay, recalculateFlexDay } from "@/lib/enterprise/flex";
 import { ownTimeEntriesInOrg } from "@/lib/enterprise/time-entry-scope";
 import {
   resolveBreakMinutes,
@@ -115,29 +116,42 @@ export const enterpriseCheckInRouter = router({
   checkIn: organizationProcedure.mutation(async ({ ctx }) => {
     const userId = ctx.session.user.id;
 
-    const open = await ctx.db.query.checkIns.findFirst({
-      where: and(
-        eq(checkIns.userId, userId),
-        eq(checkIns.organizationId, ctx.orgId),
-        isNull(checkIns.checkedOutAt),
-      ),
-    });
-    if (open) {
-      throw new TRPCError({
-        code: "BAD_REQUEST",
-        message: await tr("serverErrors", "enterprise.checkin.already"),
-      });
-    }
+    return ctx.db.transaction(async (tx) => {
+      // Databasen har ingen regel om højst én åben stempling, så to samtidige
+      // check-ind (dobbeltklik, to faner) tager én ad gangen.
+      await tx.execute(
+        sql`SELECT pg_advisory_xact_lock(hashtextextended(${`check-in:${ctx.orgId}:${userId}`}, 0))`,
+      );
+      // FOR UPDATE venter på en check-ud i gang og ser så, at den er lukket
+      const [open] = await tx
+        .select({ id: checkIns.id })
+        .from(checkIns)
+        .where(
+          and(
+            eq(checkIns.userId, userId),
+            eq(checkIns.organizationId, ctx.orgId),
+            isNull(checkIns.checkedOutAt),
+          ),
+        )
+        .limit(1)
+        .for("update");
+      if (open) {
+        throw new TRPCError({
+          code: "BAD_REQUEST",
+          message: await tr("serverErrors", "enterprise.checkin.already"),
+        });
+      }
 
-    const [created] = await ctx.db
-      .insert(checkIns)
-      .values({
-        userId,
-        organizationId: ctx.orgId,
-        checkedInAt: new Date(),
-      })
-      .returning();
-    return created;
+      const [created] = await tx
+        .insert(checkIns)
+        .values({
+          userId,
+          organizationId: ctx.orgId,
+          checkedInAt: new Date(),
+        })
+        .returning();
+      return created;
+    });
   }),
 
   /**
@@ -176,6 +190,10 @@ export const enterpriseCheckInRouter = router({
             message: await tr("serverErrors", "enterprise.checkin.noneOpen"),
           });
         }
+
+        // Samme danske dag som posten dateres på (#734)
+        const day = toCopenhagenDateStr(open.checkedInAt);
+        await lockEmployeeDay(tx, { userId, orgId: ctx.orgId, date: day });
 
         const now = new Date();
         const rawHours =
@@ -270,8 +288,7 @@ export const enterpriseCheckInRouter = router({
           await recalculateFlexDay(tx, {
             userId,
             orgId: ctx.orgId,
-            // Samme danske dag som posten dateres på (#734)
-            date: toCopenhagenDateStr(open.checkedInAt),
+            date: day,
           });
         }
 

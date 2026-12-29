@@ -46,6 +46,9 @@ Groups: `Breaking` (needs a `Migration` group in the same release), `Added`, `Ch
 - An invoice can be due on the day it is made, also when the client has 0 days of payment terms or the draft comes from the desktop app. Before, saving it could fail.
 - Checking out works when the unpaid break is longer than a short attendance earlier the same day. Before, it could fail, and you stayed checked in. The short entry is removed, and the change is in the activity log.
 - Checking out twice at once, with a double click or in two tabs, makes one time entry and takes one break. Before, it could make two entries or take the break twice. If something fails, nothing is saved, and you are still checked in.
+- Checking in twice at once, with a double click or in two tabs, makes one check-in. Before, it could make two, and the same time could be counted twice when both were checked out. Check-ins that are already double are not changed.
+- The flex balance counts everything when you check out while the same day is being changed in the timesheet. Before, the hours from one of them could be missing until the day was calculated again.
+- If you are already checked in or out, for example in another tab, the attendance box says so and is updated. Before, checking out showed an error, and the box still said you were checked in.
 - Time of a few seconds is saved as 0.01 hours when it comes from the desktop app, and when the segments of an entry are changed or deleted. Before, saving it could fail.
 - Making a time entry from a calendar event without a duration shows a message that says so.
 

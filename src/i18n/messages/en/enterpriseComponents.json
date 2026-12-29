@@ -102,6 +102,7 @@
     "recorded": "Attendance recorded: {hours} hours{breakNote}",
     "cancelled": "Check-in cancelled",
     "checkOutFailed": "Could not check out",
+    "alreadyCheckedOut": "You are already checked out",
     "checkedInAt": "Checked in at {time}",
     "elapsed": "{elapsed} hours today",
     "title": "Attendance",

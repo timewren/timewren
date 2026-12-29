@@ -886,6 +886,7 @@ export default function OrganizationPage() {
                       >
                         <div className="flex min-w-0 flex-1 items-center gap-3 pr-3">
                           <UserAvatar
+                            userId={member.userId}
                             name={member.user.name}
                             image={member.user.image}
                             size="sm"

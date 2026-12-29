@@ -9,7 +9,11 @@ function Probe({
   useRelease: typeof import("./useLatestDesktopRelease").useLatestDesktopRelease;
 }) {
   const state = useRelease();
-  return <span>{state.loaded ? "loaded" : "loading"}</span>;
+  return (
+    <span>
+      {[state.loaded, state.version, state.winUrl, state.macUrl].join("|")}
+    </span>
+  );
 }
 
 afterEach(() => {
@@ -27,7 +31,7 @@ it.each(["", "example/releases"])(
     vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
     const fetchSpy = vi.fn().mockResolvedValue({
       ok: true,
-      json: async () => ({ tag_name: "v1.0.0", assets: [] }),
+      json: async () => ({ version: "1.0.0", winUrl: "win", macUrl: null }),
     });
     vi.stubGlobal("fetch", fetchSpy);
     const { useLatestDesktopRelease } = await import(
@@ -39,12 +43,12 @@ it.each(["", "example/releases"])(
       await act(async () =>
         root.render(<Probe useRelease={useLatestDesktopRelease} />),
       );
-      expect(element.textContent).toBe("loaded");
       if (repo) {
-        expect(fetchSpy).toHaveBeenCalledWith(
-          `https://api.github.com/repos/${repo}/releases/latest`,
-        );
+        expect(element.textContent).toBe("true|1.0.0|win|");
+        // Kun vores egen server, aldrig GitHub fra browseren
+        expect(fetchSpy.mock.calls).toEqual([["/api/desktop/latest-release"]]);
       } else {
+        expect(element.textContent).toBe("true|||");
         expect(fetchSpy).not.toHaveBeenCalled();
       }
     } finally {
@@ -52,3 +56,23 @@ it.each(["", "example/releases"])(
     }
   },
 );
+
+it.each([
+  ["an error status", async () => ({ ok: false })],
+  ["a network error", () => Promise.reject(new TypeError("fetch failed"))],
+])("is loaded without downloads on %s", async (_name, answer) => {
+  vi.stubEnv("NEXT_PUBLIC_DESKTOP_RELEASES_REPO", "example/releases");
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  vi.stubGlobal("fetch", vi.fn(answer));
+  const { useLatestDesktopRelease } = await import("./useLatestDesktopRelease");
+  const element = document.createElement("div");
+  const root = createRoot(element);
+  try {
+    await act(async () =>
+      root.render(<Probe useRelease={useLatestDesktopRelease} />),
+    );
+    expect(element.textContent).toBe("true|||");
+  } finally {
+    await act(async () => root.unmount());
+  }
+});

@@ -154,16 +154,19 @@ function relativeTime(date: Date | string, t: TasksT, locale: string): string {
 // Lokal wrapper bevarer kommentarernes blå fallback og sm-default.
 
 function UserAvatar({
+  userId,
   name,
   image,
   size = "sm",
 }: {
+  userId: string;
   name: string;
   image?: string | null;
   size?: "sm" | "md";
 }) {
   return (
     <SharedUserAvatar
+      userId={userId}
       name={name}
       image={image}
       size={size}
@@ -292,7 +295,11 @@ function CommentItem({
 
   return (
     <div className="group flex gap-3">
-      <UserAvatar name={comment.user.name} image={comment.user.image} />
+      <UserAvatar
+        userId={comment.user.id}
+        name={comment.user.name}
+        image={comment.user.image}
+      />
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-2">
           <span className="text-sm font-medium text-gray-900 dark:text-white">
@@ -676,6 +683,7 @@ export function TaskComments({ taskId }: { taskId: string }) {
               return (
                 <div key={comment.id} className="flex gap-3">
                   <UserAvatar
+                    userId={comment.user.id}
                     name={comment.user.name}
                     image={comment.user.image}
                   />

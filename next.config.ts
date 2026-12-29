@@ -268,7 +268,10 @@ const nextConfig: NextConfig = {
         headers: [{ key: "Referrer-Policy", value: "strict-origin" }],
       })),
       {
-        source: "/api/:path*",
+        // Next keeps a header that is set here over the one a route sends.
+        // Profile pictures are left out: that route sets its own rule, so the
+        // browser may keep a picture but never a 404.
+        source: "/api/:path((?!users/[^/]+/avatar$).*)",
         headers: [
           {
             key: "Cache-Control",

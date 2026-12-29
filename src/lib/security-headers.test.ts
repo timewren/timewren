@@ -64,8 +64,11 @@ describe("buildContentSecurityPolicy (issue #379)", () => {
     expect(directive(csp, "connect-src")).toContain("https://timetrack.dk");
   });
 
-  it("allows the browser-side desktop release check (useLatestDesktopRelease)", () => {
-    expect(directive(csp, "connect-src")).toContain("https://api.github.com");
+  it("does not let the browser call GitHub (our server checks the release)", () => {
+    expect(csp).not.toContain("api.github.com");
+    expect(buildReportOnlyContentSecurityPolicy(PROD)).not.toContain(
+      "api.github.com",
+    );
   });
 
   it("keeps the rest of the policy strict", () => {
@@ -116,7 +119,6 @@ describe("buildContentSecurityPolicy: Umami via env (#964)", () => {
       "'self'",
       "https://api.resend.com",
       "https://distribution.virk.dk",
-      "https://api.github.com",
       "https://*.sentry.io",
       "https://*.ingest.sentry.io",
       "https://fejlspor.mahoje.dk",
@@ -174,7 +176,7 @@ describe("Turnstile CSP sources", () => {
         "style-src 'self' 'unsafe-inline'; " +
         "img-src 'self' data: blob: https:; " +
         "font-src 'self' data: https://fonts.gstatic.com; " +
-        "connect-src 'self' https://api.resend.com https://distribution.virk.dk https://api.github.com https://stats.example.org https://*.sentry.io https://*.ingest.sentry.io https://fejlspor.mahoje.dk https://fonts.gstatic.com https://www.googletagmanager.com https://www.google.com https://googleads.g.doubleclick.net https://pagead2.googlesyndication.com https://timetrack.dk; " +
+        "connect-src 'self' https://api.resend.com https://distribution.virk.dk https://stats.example.org https://*.sentry.io https://*.ingest.sentry.io https://fejlspor.mahoje.dk https://fonts.gstatic.com https://www.googletagmanager.com https://www.google.com https://googleads.g.doubleclick.net https://pagead2.googlesyndication.com https://timetrack.dk; " +
         "frame-src 'self' blob:; worker-src 'self' blob:; manifest-src 'self'; " +
         "frame-ancestors 'self'; form-action 'self'; base-uri 'self'",
     );

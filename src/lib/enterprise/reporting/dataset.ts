@@ -517,7 +517,12 @@ export async function buildEnterpriseDataset(
         lt(checkIns.checkedInAt, toExclusive),
         isNotNull(checkIns.checkedOutAt),
       ),
-      columns: { userId: true, checkedInAt: true, checkedOutAt: true },
+      columns: {
+        userId: true,
+        checkedInAt: true,
+        checkedOutAt: true,
+        timeEntryId: true,
+      },
     }),
     db.query.vacationBalances.findMany({
       where: and(

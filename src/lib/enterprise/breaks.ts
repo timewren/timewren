@@ -4,20 +4,26 @@
  * pr. bruger pr. dag ud fra dagens samlede tilstedeværelse.
  */
 import { toLocalDateStr } from "@/lib/format";
-import { unpaidBreakDeduction } from "./timesheet";
+import { fitsTimeEntry, unpaidBreakDeduction } from "./timesheet";
 
 export type PresenceSession = {
   userId: string;
   checkedInAt: Date;
   checkedOutAt: Date | null;
+  timeEntryId: string | null;
 };
 
-/** Timer mellem check-ind og check-ud (åbne sessioner tæller 0). */
+/**
+ * Timer mellem check-ind og check-ud. Åbne sessioner tæller 0, og det gør en
+ * glemt check-ud, der er lukket uden tidspost (#1741), også. Har den en post,
+ * tæller den: pausen kan have bragt timerne under grænsen.
+ */
 export function sessionHours(session: PresenceSession): number {
   if (!session.checkedOutAt) return 0;
-  return (
-    (session.checkedOutAt.getTime() - session.checkedInAt.getTime()) / 3_600_000
-  );
+  const hours =
+    (session.checkedOutAt.getTime() - session.checkedInAt.getTime()) /
+    3_600_000;
+  return session.timeEntryId || fitsTimeEntry(hours) ? hours : 0;
 }
 
 /** Samlet tilstedeværelse pr. `userId|YYYY-MM-DD` (dag = check-ind-dagen). */

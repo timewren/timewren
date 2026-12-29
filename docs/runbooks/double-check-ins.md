@@ -149,9 +149,11 @@ knows what happened. When it is approved to contact them, this is done in the ap
 If the week is submitted, approved or locked, it must be opened first, also to
 check out.
 
-**Older than about 41 days:** a time entry cannot hold more than 999.99 hours, so
-checking out fails, and nothing is changed. Then the app is not a way out, and it
-needs a separate decision. Do not change the rows by hand.
+**Older than about 41 days:** a time entry cannot hold more than 999.99 hours.
+Checking out closes such a check-in without a time entry, also in a locked week,
+and says that the hours are not recorded. The employee adds the missing hours.
+In versions before this was added (#1741), checking out fails and nothing is
+changed. Do not change the rows by hand.
 
 ### Employees to look at by hand
 
@@ -161,9 +163,9 @@ guess. The customer knows what is right, and contact needs the same approval.
 They are sorted out in the app in the same way: check out until the box no longer
 says checked in, and correct the time entries. Then count again.
 
-One of these from more than about 41 days ago cannot be checked out in the app
-either, so it keeps step 2 stopped for everyone until it is decided what to do
-with it.
+In versions before #1741, one of these from more than about 41 days ago cannot be
+checked out in the app either, so it keeps step 2 stopped for everyone until the
+update.
 
 ## 2. Close
 

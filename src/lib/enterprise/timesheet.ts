@@ -13,6 +13,13 @@ import {
 
 const MAX_HOURS = 24;
 
+/** The most hours a time entry can hold: `time_entries.hours` is decimal(5,2). */
+const MAX_ENTRY_HOURS = 999.99;
+
+/** False for a check-in that is so old that its hours cannot be saved. */
+export const fitsTimeEntry = (hours: number) =>
+  round2(hours) <= MAX_ENTRY_HOURS;
+
 /**
  * Format hours for an editable cell: empty for 0, trailing zeros trimmed,
  * Danish comma (2.5 → "2,5", 7.4 → "7,4", 8 → "8").

@@ -101,6 +101,7 @@
     "breakNote": " (break deducted: {minutes} min)",
     "recorded": "Attendance recorded: {hours} hours{breakNote}",
     "cancelled": "Check-in cancelled",
+    "hoursNotRecorded": "You are checked out, but the hours were not recorded, because you checked in too long ago: {date}. Add the missing hours for that day yourself. If the week is locked, ask your manager to open it.",
     "checkOutFailed": "Could not check out",
     "alreadyCheckedOut": "You are already checked out",
     "checkedInAt": "Checked in at {time}",

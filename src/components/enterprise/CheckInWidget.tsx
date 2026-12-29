@@ -5,6 +5,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { toIntlLocale } from "@/i18n/format-locale";
+import { COPENHAGEN_TZ } from "@/lib/time/copenhagen";
 import { trpc } from "@/providers/trpc-provider";
 import { useNumberFormat } from "./useNumberFormat";
 
@@ -74,6 +75,21 @@ export function CheckInWidget() {
         );
         // Arbejdstidsregler (E11, #469) — check-ud blokeres aldrig, kun advarsel
         for (const w of result.complianceWarnings ?? []) toast.warning(w);
+      } else if (result.hoursNotRecorded) {
+        const date = new Date(result.checkedInAt).toLocaleDateString(
+          intlLocale,
+          {
+            day: "numeric",
+            month: "long",
+            year: "numeric",
+            timeZone: COPENHAGEN_TZ,
+          },
+        );
+        // Står, til den lukkes: dagen kan ikke ses i boksen bagefter
+        toast.warning(t("hoursNotRecorded", { date }), {
+          duration: Infinity,
+          closeButton: true,
+        });
       } else {
         toast.success(t("cancelled"));
       }

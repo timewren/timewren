@@ -101,6 +101,7 @@
     "breakNote": " (pause fratrukket: {minutes} min)",
     "recorded": "Fremmøde registreret: {hours} timer{breakNote}",
     "cancelled": "Check-in annulleret",
+    "hoursNotRecorded": "Du er checket ud, men timerne er ikke registreret, fordi du checkede ind for længe siden: {date}. Registrér selv de timer, der mangler for den dag. Er ugen låst, så bed din leder om at åbne den.",
     "checkOutFailed": "Kunne ikke checke ud",
     "alreadyCheckedOut": "Du er allerede checket ud",
     "checkedInAt": "Checket ind kl. {time}",

@@ -19,6 +19,7 @@ import {
   orgAuditLogs,
   organizationModules,
   organizations,
+  orgPeriodLocks,
   prepaidPackages,
   prepaidUsage,
   timeEntries,
@@ -254,6 +255,55 @@ describe.skipIf(!enabled)("check-in and check-out", () => {
     expect(await storedHours(account)).toEqual({
       [long.entry.id]: 5.6,
       [next.timeEntryId as string]: 1,
+    });
+  });
+
+  it("closes a check-in that is too old for a time entry, and records no hours", async () => {
+    const earlier = await seedSession(account, 1012, 1004, "7.50", {
+      date: new Date("2026-10-20T00:00:00Z"),
+    });
+    const open = await checkInAt(account, hoursAgo(1003));
+
+    const result = await webCaller(account).enterprise.checkOut();
+
+    expect(result).toMatchObject({
+      id: open.id,
+      hours: 0,
+      breakDeductedHours: 0,
+      hoursNotRecorded: true,
+    });
+    expect(await loadCheckIn(open.id)).toMatchObject({
+      checkedOutAt: NOW,
+      timeEntryId: null,
+    });
+    expect(await storedHours(account)).toEqual({ [earlier.entry.id]: 7.5 });
+    // They can check in again.
+    await webCaller(account).enterprise.checkIn();
+  });
+
+  it("closes such a check-in in a locked month as well", async () => {
+    const open = await checkInAt(account, hoursAgo(1003));
+    await db.insert(orgPeriodLocks).values({
+      organizationId: account.orgId,
+      lockedBefore: new Date("2026-11-01T00:00:00Z"),
+      lockedByUserId: account.userId,
+    });
+
+    const result = await webCaller(account).enterprise.checkOut();
+
+    expect(result.hoursNotRecorded).toBe(true);
+    expect((await loadCheckIn(open.id))?.checkedOutAt).toEqual(NOW);
+    expect(await storedHours(account)).toEqual({});
+  });
+
+  it("records the most hours a time entry can hold", async () => {
+    await checkInAt(account, hoursAgo(999.99));
+
+    const result = await webCaller(account).enterprise.checkOut();
+
+    expect(result.hoursNotRecorded).toBe(false);
+    expect(await storedHours(account)).toEqual({
+      [result.timeEntryId as string]: 999.49,
     });
   });
 

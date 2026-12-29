@@ -24,6 +24,7 @@ import { assertEntryEditable } from "@/lib/enterprise/edit-guard";
 import { lockEmployeeDay, recalculateFlexDay } from "@/lib/enterprise/flex";
 import { ownTimeEntriesInOrg } from "@/lib/enterprise/time-entry-scope";
 import {
+  fitsTimeEntry,
   resolveBreakMinutes,
   unpaidBreakDeduction,
 } from "@/lib/enterprise/timesheet";
@@ -199,6 +200,27 @@ export const enterpriseCheckInRouter = router({
             ((now.getTime() - open.checkedInAt.getTime()) / 3_600_000) * 100,
           ) / 100;
 
+        // Glemt check-ud i over 41 dage: så mange timer kan en post ikke
+        // rumme, og de er heller ikke arbejdet. Luk uden post og uden pause,
+        // også i en låst uge, for ellers sidder medarbejderen fast (#1741).
+        if (!fitsTimeEntry(rawHours)) {
+          const [updated] = await tx
+            .update(checkIns)
+            .set({ checkedOutAt: now })
+            .where(eq(checkIns.id, open.id))
+            .returning();
+          return {
+            deletedEntries: [],
+            result: {
+              ...updated,
+              hours: 0,
+              breakDeductedHours: 0,
+              complianceWarnings: [],
+              hoursNotRecorded: true,
+            },
+          };
+        }
+
         // Fælles redigeringsguard (#467): en check-ud skriver en tidspost på
         // check-ind-dagen — indsendt/godkendt uge eller lås afviser
         await assertEntryEditable(tx, {
@@ -297,6 +319,7 @@ export const enterpriseCheckInRouter = router({
             hours: timeEntryId ? hours : 0,
             breakDeductedHours: timeEntryId ? breakDeductedHours : 0,
             complianceWarnings: timeEntryId ? complianceWarnings : [],
+            hoursNotRecorded: false,
           },
         };
       };

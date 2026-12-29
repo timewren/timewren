@@ -350,8 +350,8 @@ export class EconomicIntegration extends BaseIntegration {
    * Create a draft invoice in e-conomic. The same invoice with the same
    * content gets the first answer again for an hour (e-conomic's idempotency
    * tokens) instead of a second draft. `removedDrafts` is how many drafts of
-   * the invoice TimeTrack has deleted: without it the first answer would name
-   * a draft that is gone.
+   * the invoice are gone again: without it the first answer would name one of
+   * them.
    */
   async createDraftInvoice(
     invoiceId: string,

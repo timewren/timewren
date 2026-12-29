@@ -8,6 +8,7 @@ import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { db } from "@/lib/db";
 import { clients, invoices, users } from "@/lib/db/schema";
+import { BaseIntegration } from "@/lib/integrations/base";
 import { webCaller } from "../ext/__tests__/fixture";
 import {
   AccountingFakes,
@@ -75,6 +76,24 @@ const NO_ACCOUNTING_YEAR = {
     },
   },
 };
+
+/** What something in between may answer after the draft was booked. */
+const REPLACED: [string, () => Response][] = [
+  ["an empty 404", () => new Response(null, { status: 404 })],
+  [
+    "a web page with 403",
+    () =>
+      new Response("<html><title>403 Forbidden</title></html>", {
+        status: 403,
+        headers: { "content-type": "text/html" },
+      }),
+  ],
+  [
+    "a 401 in a gateway's words",
+    () => Response.json({ message: "Unauthorized" }, { status: 401 }),
+  ],
+  ["a 429 without an explanation", () => Response.json({}, { status: 429 })],
+];
 
 const GERMANY = { country: "Tyskland", cvrNumber: "DE 123456789" };
 
@@ -252,6 +271,7 @@ describe.skipIf(!enabled)("what the real accounting systems answered", () => {
           `ligger som kladde i ${NAMES[provider]}, men blev ikke bogført`,
         );
         expect(first.message).toContain("Tryk så på Synkroniser nu");
+        expect(first.message).not.toContain("Mailen til kunden");
         expect(first.message).toContain(
           provider === "economic"
             ? "intet åbent regnskabsår"
@@ -332,7 +352,7 @@ describe.skipIf(!enabled)("what the real accounting systems answered", () => {
           if (lost || !isBooking(r)) return undefined;
           lost = true;
           answer();
-          // Billy's PUT may be repeated; a last answer of 400 is certain.
+          // Not a status that makes Billy's PUT be sent again.
           return new Response("{}", { status: 501 });
         };
         const first = await failure(send(seeded, provider));
@@ -341,6 +361,65 @@ describe.skipIf(!enabled)("what the real accounting systems answered", () => {
         const again = await failure(send(seeded, provider));
         expect(again.message).toContain("allerede eksporteret");
         expect(again.message).not.toContain("kladde");
+      });
+
+      it.each(REPLACED)(
+        "is not called a draft when the answer was replaced: %s",
+        async (_, replaced) => {
+          vi.spyOn(
+            BaseIntegration.prototype as unknown as {
+              delay: () => Promise<void>;
+            },
+            "delay",
+          ).mockResolvedValue();
+          const seeded = await seedInvoice(fakes);
+          fakes.intercept = (r, answer) => {
+            if (!isBooking(r)) return undefined;
+            answer();
+            return replaced();
+          };
+          const first = await failure(send(seeded, provider));
+          expect(first.message).toContain("ved ikke, om");
+
+          fakes.intercept = undefined;
+          const again = await failure(send(seeded, provider));
+          expect(again.message).toContain("allerede eksporteret");
+          expect(again.message).not.toContain("kladde");
+        },
+      );
+    },
+  );
+
+  describe.each(["billy", "dinero"] as const)(
+    "%s: a mail chosen with a booking that failed",
+    (provider) => {
+      it.each<[string, string, () => Response]>([
+        [
+          "was refused",
+          "men blev ikke bogført",
+          () => Response.json(NO_ACCOUNTING_YEAR, { status: 400 }),
+        ],
+        [
+          "got no certain answer",
+          "ved ikke, om",
+          () => new Response(null, { status: 404 }),
+        ],
+      ])("is said not to be sent when it %s", async (_, text, response) => {
+        const { acc, invoice } = await seedInvoice(fakes);
+        fakes.intercept = (r) => (isBooking(r) ? response() : undefined);
+        const api = webCaller(acc).integrations;
+        const input = { invoiceId: invoice.id, action: "send" } as const;
+        const { message } = await failure(
+          provider === "billy"
+            ? api.exportInvoiceToBilly(input)
+            : api.exportInvoiceToDinero(input),
+        );
+        expect(message).toContain(text);
+        expect(message).toContain("Mailen til kunden er ikke sendt.");
+        expect(fakes.requests.filter(isBooking)).toHaveLength(1);
+        expect(fakes.requests.filter((r) => /\/emails?$/.test(r.path))).toEqual(
+          [],
+        );
       });
     },
   );

@@ -197,6 +197,14 @@ export class BillyIntegration extends BaseIntegration {
   }
 
   /**
+   * Makes a harmless call unless one has succeeded, so that a refused login is
+   * found before a write whose result must be certain.
+   */
+  async ensureLogin(): Promise<void> {
+    if (!this.hasAnswered) await this.getOrganization();
+  }
+
+  /**
    * Get all contacts (customers) from Billy
    */
   async getContacts(): Promise<BillyContact[]> {

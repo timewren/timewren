@@ -287,7 +287,11 @@
     "staysDraft": {
       "priceMissing": "{invoice} ist in {provider} gebucht, aber mindestens eine Zeile hat in TimeTrack keinen Preis. Deshalb ist sie noch ein Entwurf. Öffne die Rechnung und gib den Preis ein, oder bestätige, dass er 0 ist."
     },
-    "paymentPriceMissing": "{provider} meldet, dass {invoice} bezahlt ist, aber mindestens eine Zeile hat in TimeTrack keinen Preis. Deshalb ist sie noch ein Entwurf. Öffne die Rechnung und gib den Preis ein, oder bestätige, dass er 0 ist. Markiere sie danach selbst als gesendet und bezahlt."
+    "paymentPriceMissing": "{provider} meldet, dass {invoice} bezahlt ist, aber mindestens eine Zeile hat in TimeTrack keinen Preis. Deshalb ist sie noch ein Entwurf. Öffne die Rechnung und gib den Preis ein, oder bestätige, dass er 0 ist. Markiere sie danach selbst als gesendet und bezahlt.",
+    "booking": {
+      "failed": "Der Export liegt als Entwurf in {provider}, wurde aber nicht gebucht. Buche ihn in {provider}.{next, select, sync { Klicke danach in TimeTrack unter Einstellungen → Integrationen auf „Jetzt synchronisieren“.} mark { Markiere die Rechnung danach in TimeTrack selbst als gesendet.} other {}} Exportiere ihn nicht noch einmal.{mail, select, unsent { Die E-Mail an den Kunden wurde nicht gesendet.} other {}} Grund: {message}",
+      "uncertain": "Der Export wurde in {provider} angelegt, aber TimeTrack weiß nicht, ob er auch gebucht wurde. Prüfe ihn in {provider} und buche ihn dort, falls er noch ein Entwurf ist.{next, select, sync { Klicke danach in TimeTrack unter Einstellungen → Integrationen auf „Jetzt synchronisieren“.} mark { Markiere die Rechnung danach in TimeTrack selbst als gesendet.} other {}} Exportiere ihn nicht noch einmal.{mail, select, unsent { Die E-Mail an den Kunden wurde nicht gesendet.} other {}} Grund: {message}"
+    }
   },
   "invoices": {
     "companyProfileMissing": "Die Firmendaten fehlen. Sie müssen auf der Rechnung stehen. Trage sie unter Einstellungen → Firmenprofil ein (oder bitte eine:n Administrator:in darum), bevor du die erste Rechnung erstellst.",

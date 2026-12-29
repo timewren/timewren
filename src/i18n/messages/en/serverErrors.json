@@ -276,6 +276,8 @@
       "unread": "{invoice} is booked in {provider}, but TimeTrack could not read every amount to check them. It is therefore still a draft. Press Sync now, or mark it as sent yourself.",
       "priceMissing": "{invoice} is booked in {provider}, but one or more lines have no price in TimeTrack. It is therefore still a draft. Open the invoice and enter the price, or confirm that it is 0."
     },
+    "draftUncertain": "We got no certain answer from {provider}, so the invoice may already be there. Look in {provider}, among both drafts and booked invoices. If it is booked, do not export it again. If it is there as a draft, delete the draft. If it is no longer there, or never was, tick the box in the export window in TimeTrack on the web and export again.",
+    "draftUnfinished": "An earlier attempt to export the invoice to {provider} has not finished yet. Wait five minutes and try again.",
     "earlierDraftDiffers": "An earlier attempt may have created a draft in {provider} that does not match the invoice. Delete the draft in {provider} and export again.",
     "dinero": {
       "expired": "The Dinero connection has expired. Please reconnect in Settings.",
@@ -382,8 +384,8 @@
       "optionGone": "The choice no longer exists in {provider} or has another VAT rate now. Choose again."
     },
     "booking": {
-      "failed": "The export is a draft in {provider}, but was not booked. Book it in {provider}.{next, select, sync { Then press Sync now under Settings → Integrations in TimeTrack.} mark { Then mark the invoice as sent in TimeTrack yourself.} other {}} Do not export it again. Reason: {message}",
-      "uncertain": "The export was created in {provider}, but TimeTrack does not know whether it was booked too. Check it in {provider}, and book it there if it is still a draft.{next, select, sync { Then press Sync now under Settings → Integrations in TimeTrack.} mark { Then mark the invoice as sent in TimeTrack yourself.} other {}} Do not export it again. Reason: {message}",
+      "failed": "The export is a draft in {provider}, but was not booked. Book it in {provider}.{next, select, sync { Then press Sync now under Settings → Integrations in TimeTrack.} mark { Then mark the invoice as sent in TimeTrack yourself.} other {}} Do not export it again.{mail, select, unsent { The email to the client was not sent.} other {}} Reason: {message}",
+      "uncertain": "The export was created in {provider}, but TimeTrack does not know whether it was booked too. Check it in {provider}, and book it there if it is still a draft.{next, select, sync { Then press Sync now under Settings → Integrations in TimeTrack.} mark { Then mark the invoice as sent in TimeTrack yourself.} other {}} Do not export it again.{mail, select, unsent { The email to the client was not sent.} other {}} Reason: {message}",
       "waits": "It is already a draft in {provider}. Book it there.{next, select, sync { Then press Sync now under Settings → Integrations in TimeTrack.} mark { Then mark the invoice as sent in TimeTrack yourself.} other {}}"
     },
     "paymentPriceMissing": "{provider} reports that {invoice} is paid, but one or more lines have no price in TimeTrack. It is therefore still a draft. Open the invoice and enter the price, or confirm that it is 0. Then mark it as sent and paid yourself."

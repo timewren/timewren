@@ -570,7 +570,8 @@ describe.skipIf(!enabled)("double check-ins", () => {
       await untilWaiting(gate, 2);
       const [row] = await gate.execute<{ waiting: number }>(
         sql`SELECT count(*)::int AS waiting FROM pg_locks
-            WHERE locktype = 'advisory' AND NOT granted`,
+            WHERE locktype = 'advisory' AND NOT granted
+              AND database = (SELECT oid FROM pg_database WHERE datname = current_database())`,
       );
       return { checkIn, close, advisory: row.waiting };
     });

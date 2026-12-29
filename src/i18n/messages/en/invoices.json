@@ -462,6 +462,9 @@
     "exportedNote": "This invoice is also in {provider}. If {provider} sends it as an e-invoice, do not send this file too, or the client gets it twice."
   },
   "exportQuestions": {
+    "earlierAttemptHint": "An earlier attempt got no certain answer from {provider}, so the invoice may already be there. Look in {provider}, among both drafts and booked invoices. If it is there as a draft, delete the draft and tick the box. If it is booked, do not export it again.",
+    "notThere": "I have looked: the invoice is not in {provider}, neither as a draft nor booked",
+    "notThereFor": "I have looked: {number} is not in {provider}, neither as a draft nor booked",
     "supplyType": "Did you sell services or goods?",
     "supplyTypeFor": "Did you sell services or goods on {number}?",
     "supplyTypeHint": "The answer decides where the sale belongs in your VAT accounts. Work, advice and licences are services.",

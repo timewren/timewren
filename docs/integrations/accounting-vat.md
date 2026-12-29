@@ -151,7 +151,17 @@ Documentation: <https://api.dinero.dk/openapi/v1/swagger.json> and
    may have changed since, and with 0 % VAT the amounts would not show it. A VAT
    code changed on the account or VAT zone itself cannot be seen. See "Credit notes
    on ordinary invoices" for 25 % VAT.
-3. Creates the draft under the export lock, and saves its id at once.
+3. Creates the draft under the export lock, and saves its id at once. The attempt
+   is saved before the call (`create_invoice_draft` in `integration_sync_logs`,
+   `src/lib/invoices/create-draft.ts`) and stays open until the draft is linked. An
+   open attempt means that the draft may be there, so the next export looks for it:
+   by contact, date and amount in Billy, and by invoice number in Dinero and
+   e-conomic. Booked invoices are not looked up. If the draft is not found, the
+   user is asked to look among both drafts and booked invoices, and no other one
+   is made until they have ticked that the invoice is not there. An attempt that
+   never ended blocks a new one for five minutes, since it may still be on its way.
+   The attempt is only saved if the invoice still has no link and no other open
+   attempt, since an export that lost the lock may have continued.
 4. Reads the draft back and compares net, VAT, total, currency, type, link and VAT
    code with the PDF, to the øre. See "Rounding differences" for the one exception.
 5. On a difference, deletes the draft, clears the link and says what differs. If
@@ -346,6 +356,7 @@ What reads the booked amount later (`bookedRounding` and `isPaidButRounding` in
 | Dinero does not accept the client's CVR or VAT number | Correct the number and the country on the client |
 | The system has had too many requests | Wait a few minutes and try again |
 | The draft was made, but could not be booked | Book it in the accounting system, then press "Sync now" (not for a credit note). In e-conomic, mark a draft with a placeholder number as sent in TimeTrack instead |
+| The draft was made, and it is not known whether it was booked | Look in the accounting system, and book it there if it is still a draft. Then as above |
 | The system is not responding | Try again in a little while |
 | The amounts differ by more than a rounding difference, or cannot be read back | Correct the VAT setup, or finish the draft there |
 
@@ -355,11 +366,27 @@ whole answer.
 **403 during an outage (seen):** on 24 December 2026 Billy's load balancer answered 403
 with a web page to every call. A 403 with HTML is therefore "not responding right now",
 not a refused login: the user is not asked to connect again, the call is not repeated,
-and links to invoices are kept. An invoice mail that got this answer was not sent and
-can be sent again. "Test connection" follows the same rule (`probe` in `base.ts`): a 403
+and links to invoices are kept. "Test connection" follows the same rule (`probe` in `base.ts`): a 403
 with HTML, a 5xx, a 408, a 429 and no answer give `unavailable`, and the settings page says
 that the connection is kept. A 401, and a 403 with any other answer or none, is still
 a refused login (`base.ts`).
+
+**After a draft, a booking or a mail, only the system's own refusal counts.** Something in
+front of the API can replace the answer after the draft was made or booked, or the mail was
+sent. The attempt is therefore only removed on a 400, 401, 403, 404, 409, 422 or 429 whose body
+has an error code or `errorMessage` (`isProviderRefusal` in `provider-error.ts`). With any other
+body, or none, the result is uncertain: the call is not repeated, the next export looks for the
+draft, and the user is asked to check a booking or a mail. That goes for the 403 web page too. A
+refusal in another form than the documented one is also uncertain, which asks once too often but
+makes nothing twice.
+
+Billy's booking is a PUT and is still repeated after a 429, a 5xx or no answer. If the repeated
+call is refused, the result is uncertain too: the first one may have booked the draft.
+
+**A login that has run out** is found before the attempt is saved. When the draft would be the
+first call of the export, Billy is asked for the organization and Dinero for one contact
+(`ensureLogin`), and Dinero's login is renewed there. An export to e-conomic always has an
+earlier call.
 
 **A web page is never an answer.** The same goes for every other status:
 

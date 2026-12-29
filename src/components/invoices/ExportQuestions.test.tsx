@@ -21,14 +21,22 @@ function Dialog() {
   return <ExportQuestions state={state} />;
 }
 
-async function show(onlyWithoutLink: boolean) {
+const show = (onlyWithoutLink: boolean) =>
+  render({
+    supplyType: { suggested: null, onlyWithoutLink },
+    creditNote: { originalNumber: "F-1", originalExported: true },
+  });
+
+async function render(question: object) {
   questions.mockReturnValue({
     data: [
       {
         invoiceId: NOTE,
         invoiceNumber: "K-1",
-        supplyType: { suggested: null, onlyWithoutLink },
-        creditNote: { originalNumber: "F-1", originalExported: true },
+        earlierAttemptId: null,
+        supplyType: null,
+        creditNote: null,
+        ...question,
       },
     ],
     isLoading: false,
@@ -83,4 +91,22 @@ it("asks at once when the answer is needed", async () => {
   await show(false);
   expect(radios()).toHaveLength(2);
   expect(state.ready).toBe(false);
+});
+
+it("must be told again that the draft is not there after another attempt", async () => {
+  const box = () =>
+    host.querySelector<HTMLInputElement>('input[type="checkbox"]');
+  await render({ earlierAttemptId: "attempt-1" });
+  // A booked invoice is not a draft, so a question about drafts is not enough.
+  expect(host.textContent).toContain("hverken som kladde eller bogført");
+  // The export looks for the draft itself, so the answer is not required.
+  expect(state.ready).toBe(true);
+  expect(state.answersFor(NOTE).checkedAttemptId).toBeUndefined();
+
+  await act(async () => box()?.click());
+  expect(state.answersFor(NOTE).checkedAttemptId).toBe("attempt-1");
+
+  await render({ earlierAttemptId: "attempt-2" });
+  expect(box()?.checked).toBe(false);
+  expect(state.answersFor(NOTE).checkedAttemptId).toBeUndefined();
 });

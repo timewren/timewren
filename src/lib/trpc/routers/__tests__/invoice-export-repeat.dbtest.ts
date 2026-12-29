@@ -315,9 +315,17 @@ describe.skipIf(!enabled)("eksport til Dinero og Billy", () => {
     await expect(
       api.exportInvoiceToDinero({ invoiceId: invoice.id }),
     ).rejects.toThrow(/Slet kladden i Dinero/);
-    // Er kladden slettet i Dinero, går eksporten igennem.
+    // Er kladden slettet i Dinero, går eksporten igennem, når brugeren har
+    // svaret, at den ikke er der.
     dinero.invoices = [];
-    await api.exportInvoiceToDinero({ invoiceId: invoice.id });
+    const [question] = await webCaller(acc).accountingVat.questions({
+      provider: "dinero",
+      invoiceIds: [invoice.id],
+    });
+    await api.exportInvoiceToDinero({
+      invoiceId: invoice.id,
+      checkedAttemptId: question.earlierAttemptId ?? undefined,
+    });
     expect(dinero.created).toHaveLength(2);
   });
 

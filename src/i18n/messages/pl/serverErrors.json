@@ -281,7 +281,11 @@
     "staysDraft": {
       "priceMissing": "{invoice} jest zaksięgowana w {provider}, ale co najmniej jedna pozycja nie ma ceny w TimeTrack. Dlatego nadal jest szkicem. Otwórz fakturę i podaj cenę albo potwierdź, że wynosi 0."
     },
-    "paymentPriceMissing": "{provider} informuje, że {invoice} jest opłacona, ale co najmniej jedna pozycja nie ma ceny w TimeTrack. Dlatego nadal jest szkicem. Otwórz fakturę i podaj cenę albo potwierdź, że wynosi 0. Następnie oznacz ją jako wysłaną i opłaconą."
+    "paymentPriceMissing": "{provider} informuje, że {invoice} jest opłacona, ale co najmniej jedna pozycja nie ma ceny w TimeTrack. Dlatego nadal jest szkicem. Otwórz fakturę i podaj cenę albo potwierdź, że wynosi 0. Następnie oznacz ją jako wysłaną i opłaconą.",
+    "booking": {
+      "failed": "Eksport jest szkicem w {provider}, ale nie został zaksięgowany. Zaksięguj go w {provider}.{next, select, sync { Następnie kliknij Synchronizuj teraz w Ustawienia → Integracje w TimeTrack.} mark { Następnie samodzielnie oznacz fakturę w TimeTrack jako wysłaną.} other {}} Nie eksportuj go ponownie.{mail, select, unsent { E-mail do klienta nie został wysłany.} other {}} Powód: {message}",
+      "uncertain": "Eksport został utworzony w {provider}, ale TimeTrack nie wie, czy został też zaksięgowany. Sprawdź go w {provider} i zaksięguj tam, jeśli nadal jest szkicem.{next, select, sync { Następnie kliknij Synchronizuj teraz w Ustawienia → Integracje w TimeTrack.} mark { Następnie samodzielnie oznacz fakturę w TimeTrack jako wysłaną.} other {}} Nie eksportuj go ponownie.{mail, select, unsent { E-mail do klienta nie został wysłany.} other {}} Powód: {message}"
+    }
   },
   "invoices": {
     "companyProfileMissing": "Brakuje danych firmy. Muszą one znaleźć się na fakturze, więc uzupełnij je w Ustawienia → Profil firmy (lub poproś administratora) przed utworzeniem pierwszej faktury.",

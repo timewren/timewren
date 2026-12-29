@@ -15,6 +15,7 @@ import {
 import { parseVatTreatment } from "@/lib/einvoice/model";
 import { BillyIntegration } from "@/lib/integrations/billy";
 import { EconomicIntegration } from "@/lib/integrations/economic";
+import { openDraftAttempts } from "@/lib/invoices/create-draft";
 import { isExportedTo, knownSupplyType } from "@/lib/invoices/provider-export";
 import {
   ACCOUNTING_PROVIDERS,
@@ -317,6 +318,7 @@ export const accountingVatRouter = router({
           : eq(companyProfiles.userId, userId),
         columns: { vatRegistered: true },
       });
+      const attempts = await openDraftAttempts(ctx.db, input.provider, rows);
 
       return rows.flatMap((row) => {
         const isCreditNote = row.kind === "credit_note";
@@ -335,12 +337,17 @@ export const accountingVatRouter = router({
         // An earlier answer can be changed; what the lines show is certain.
         const asksSupplyType =
           needsSupplyType && (!known || !!row.vatSupplyType);
-        if (!asksSupplyType && !isCreditNote) return [];
+        const attempt = isExportedTo(input.provider, row)
+          ? undefined
+          : attempts.find((a) => a.invoiceId === row.id && !a.isRunning);
+        if (!asksSupplyType && !isCreditNote && !attempt) return [];
         const originalExported = isExportedTo(input.provider, original);
         return [
           {
             invoiceId: row.id,
             invoiceNumber: row.invoiceNumber,
+            /** An earlier export may have made a draft that is not linked. */
+            earlierAttemptId: attempt?.id ?? null,
             supplyType: asksSupplyType
               ? {
                   suggested: known,

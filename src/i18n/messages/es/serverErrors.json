@@ -287,7 +287,11 @@
     "staysDraft": {
       "priceMissing": "{invoice} está contabilizada en {provider}, pero una o más líneas no tienen precio en TimeTrack. Por eso sigue siendo un borrador. Abre la factura e indica el precio, o confirma que es 0."
     },
-    "paymentPriceMissing": "{provider} indica que {invoice} está pagada, pero una o más líneas no tienen precio en TimeTrack. Por eso sigue siendo un borrador. Abre la factura e indica el precio, o confirma que es 0. Después márcala tú como enviada y pagada."
+    "paymentPriceMissing": "{provider} indica que {invoice} está pagada, pero una o más líneas no tienen precio en TimeTrack. Por eso sigue siendo un borrador. Abre la factura e indica el precio, o confirma que es 0. Después márcala tú como enviada y pagada.",
+    "booking": {
+      "failed": "La exportación está como borrador en {provider}, pero no se contabilizó. Contabilízala en {provider}.{next, select, sync { Después pulsa «Sincronizar ahora» en Ajustes → Integraciones en TimeTrack.} mark { Después marca tú la factura como enviada en TimeTrack.} other {}} No la exportes de nuevo.{mail, select, unsent { El correo al cliente no se envió.} other {}} Motivo: {message}",
+      "uncertain": "La exportación se creó en {provider}, pero TimeTrack no sabe si también se contabilizó. Compruébala en {provider} y contabilízala allí si todavía es un borrador.{next, select, sync { Después pulsa «Sincronizar ahora» en Ajustes → Integraciones en TimeTrack.} mark { Después marca tú la factura como enviada en TimeTrack.} other {}} No la exportes de nuevo.{mail, select, unsent { El correo al cliente no se envió.} other {}} Motivo: {message}"
+    }
   },
   "invoices": {
     "companyProfileMissing": "Faltan los datos de la empresa. Deben aparecer en la factura, así que rellénalos en Ajustes → Perfil de empresa (o pídeselo a un administrador) antes de crear la primera factura.",

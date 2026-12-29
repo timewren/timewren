@@ -708,7 +708,8 @@ describe.skipIf(!enabled)("check-in and check-out", () => {
           bothWait: async (gate) => {
             const [row] = await gate.execute<{ saving: number }>(
               sql`SELECT count(*)::int AS saving FROM pg_locks
-                  WHERE NOT granted AND relation = 'flex_entries'::regclass`,
+                  WHERE NOT granted AND relation = 'flex_entries'::regclass
+                    AND database = (SELECT oid FROM pg_database WHERE datname = current_database())`,
             );
             saving = row.saving;
           },

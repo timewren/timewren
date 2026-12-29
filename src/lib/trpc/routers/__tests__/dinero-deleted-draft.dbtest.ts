@@ -276,7 +276,19 @@ describe.skipIf(!enabled)("a draft deleted in Dinero", () => {
     fakes.intercept = undefined;
     deleteThere();
 
-    await exportDraft(seeded);
+    // Not found is not certain, so the user is asked first.
+    expect(await failure(exportDraft(seeded))).toContain("Se efter i Dinero");
+    expect(created()).toHaveLength(1);
+    const { acc, invoice } = seeded;
+    const [question] = await webCaller(acc).accountingVat.questions({
+      provider: "dinero",
+      invoiceIds: [invoice.id],
+    });
+    await webCaller(acc).integrations.exportInvoiceToDinero({
+      invoiceId: invoice.id,
+      action: "draft",
+      checkedAttemptId: question.earlierAttemptId ?? undefined,
+    });
     expect(created()).toHaveLength(2);
     expect(await linkOf(seeded)).toBe(fakes.dinero.invoices[0].Guid);
   });

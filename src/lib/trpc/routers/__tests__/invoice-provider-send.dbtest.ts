@@ -65,7 +65,8 @@ async function fakeBilly(url: string, init?: RequestInit) {
     billy.mails.push(JSON.parse(String(init?.body)));
     await billy.onSend?.();
     if (billy.sendMode === "fail500") return json({ error: "boom" }, 500);
-    if (billy.sendMode === "refuse422") return json({ error: "nope" }, 422);
+    if (billy.sendMode === "refuse422")
+      return json({ errorCode: "E1", errorMessage: "nope" }, 422);
     if (billy.sendMode === "page403") {
       return new Response("<html><title>403 Forbidden</title></html>", {
         status: 403,
@@ -432,33 +433,42 @@ describe.skipIf(!enabled)(
       });
     });
 
-    it.each([
-      ["et afslag", "refuse422", "nope"],
-      [
-        "en webside fra load balanceren",
-        "page403",
-        "Billy svarer ikke lige nu",
-      ],
-    ] as const)(
-      "%s fra Billy efterlader intet usikkert forsøg",
-      async (_, mode, text) => {
-        const { acc, client } = await seedWorld();
-        const invoice = await seedInvoice(acc, client.id);
-        const expected = await reviewOf(acc, invoice.id);
-        billy.sendMode = mode;
+    it("et afslag fra Billy efterlader intet usikkert forsøg", async () => {
+      const { acc, client } = await seedWorld();
+      const invoice = await seedInvoice(acc, client.id);
+      const expected = await reviewOf(acc, invoice.id);
+      billy.sendMode = "refuse422";
 
-        const error = await errorOf(
-          webCaller(acc).integrations.exportInvoiceToBilly(
-            sendInput(invoice.id, expected),
-          ),
-        );
-        expect(error.message).toContain(text);
-        expect(await mailAttempts(invoice.id)).toEqual([]);
-        await expect(
-          webCaller(acc).invoices.providerEmailState({ id: invoice.id }),
-        ).resolves.toEqual({ billy: "available", dinero: "available" });
-      },
-    );
+      const error = await errorOf(
+        webCaller(acc).integrations.exportInvoiceToBilly(
+          sendInput(invoice.id, expected),
+        ),
+      );
+      expect(error.message).toContain("nope");
+      expect(await mailAttempts(invoice.id)).toEqual([]);
+      await expect(
+        webCaller(acc).invoices.providerEmailState({ id: invoice.id }),
+      ).resolves.toEqual({ billy: "available", dinero: "available" });
+    });
+
+    it("en webside i stedet for Billys svar gør mailen usikker", async () => {
+      const { acc, client } = await seedWorld();
+      const invoice = await seedInvoice(acc, client.id);
+      const expected = await reviewOf(acc, invoice.id);
+      billy.sendMode = "page403";
+
+      const error = await errorOf(
+        webCaller(acc).integrations.exportInvoiceToBilly(
+          sendInput(invoice.id, expected),
+        ),
+      );
+      // Billy havde fået mailen, før svaret blev skiftet ud.
+      expect(billy.sends).toBe(1);
+      await expect(
+        webCaller(acc).invoices.providerEmailState({ id: invoice.id }),
+      ).resolves.toEqual({ billy: "uncertain", dinero: "available" });
+      expect(error.message).toContain("Tjek mailstatus i Billy eller Dinero");
+    });
 
     it("afviser, når fakturaen er ændret efter bekræftelsen, før noget oprettes i Billy", async () => {
       const { acc, client } = await seedWorld();

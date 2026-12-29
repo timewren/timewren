@@ -26,6 +26,7 @@ Groups: `Breaking` (needs a `Migration` group in the same release), `Added`, `Ch
 ### Fixed
 
 - Error reports identify the user by internal id only.
+- The CSV exports of the project list, the team's day, the time report in the client portal, expenses and mileage write text the same way as the other exports. Text such as `-5` or a phone number that starts with `+` no longer gets an apostrophe in front, text that already has one before a formula gets one more, and text with spaces before a formula sign gets one.
 - Importing dates from a file: 05-11-2026 is read as 5 November in languages that write the day first, and 05.11.2026 in all languages. A date that can be read in two ways, such as 05/11/2026, is reported and not imported. This covers the import of tasks, invoices and prepaid packages under Settings, time entries from CSV, and employees and TimeLog time under Enterprise. Dates that earlier imports saved with day and month swapped are not corrected, and those tasks and packages are not recognised as duplicates if the file is imported again.
 - Importing clients, projects, tasks, invoices and prepaid packages under Settings understands amounts such as 1000,00, 1.000,00 and 1.000,00 kr, also as the hourly rate of a client. An amount such as 1.000, which can be one or one thousand, is reported and not imported.
 - Importing invoices understands the statuses Kladde, Sendt, Betalt and Forfalden besides draft, sent, paid and overdue. Any other status is reported.

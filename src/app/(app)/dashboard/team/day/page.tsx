@@ -33,6 +33,7 @@ import {
 } from "@/lib/enterprise/week";
 import { formatPause, formatTime } from "@/lib/format";
 import { downloadCSV } from "@/lib/utils/csv-export";
+import { escapeCsv } from "@/lib/utils/spreadsheet";
 import { trpc } from "@/providers/trpc-provider";
 
 type View = "day" | "week";
@@ -319,13 +320,8 @@ function TeamDayContent() {
 
   const exportCsv = () => {
     const sep = ";";
-    // Beskrivelser er brugerinput: neutralisér regneark-formler (=, +, -, @)
-    // så en postering ikke bliver til kode når filen åbnes i Excel.
-    const esc = (v: string | number) => {
-      const str = String(v);
-      const safe = /^[=+\-@\t\r]/.test(str) ? `'${str}` : str;
-      return `"${safe.replace(/"/g, '""')}"`;
-    };
+    // Descriptions are user input: escapeCsv neutralizes spreadsheet formulas.
+    const esc = (v: string) => escapeCsv(v, { alwaysQuote: true });
     let rows: string[];
     let filename: string;
     if (view === "day") {

@@ -2404,6 +2404,8 @@ function InvoicingTab({
 
     return {
       count: selectedEntries.length,
+      // Uden poster, der imens er faktureret eller flyttet til en anden kunde
+      ids: selectedEntries.map((e) => e.id),
       totalHours,
       totalValue,
       hoursWithoutRate: sumHoursWithoutRate(selectedEntries),
@@ -2459,7 +2461,7 @@ function InvoicingTab({
         clientId={clientId}
         clientName={clientName}
         clientEmail={clientEmail}
-        selectedEntryIds={selectedIds}
+        selectedEntryIds={selectedStats.ids}
         totalHours={selectedStats.totalHours}
         totalValue={selectedStats.totalValue}
         hoursWithoutRate={selectedStats.hoursWithoutRate}

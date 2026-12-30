@@ -405,7 +405,7 @@
     "creditNoteNotes": "Credit note for invoice {number} dated {date}",
     "draftOnlyAddLines": "Lines can only be added to draft invoices",
     "timeEntryNotFound": "Time entry not found",
-    "timeEntryChanged": "A time entry changed while the invoice was being created. Try again.",
+    "timeEntryChanged": "The time or its project changed while the invoice was being made. No invoice was created and nothing was saved. Check the hours and the amount before you create it.",
     "lineNotFound": "Invoice line not found",
     "lineAmountCalculated": "An invoice line's amount is quantity × unit price. Change the quantity or unit price instead.",
     "lineNumberInvalid": "Quantity and unit price on an invoice line must be numbers.",

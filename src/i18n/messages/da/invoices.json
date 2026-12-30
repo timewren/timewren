@@ -176,7 +176,7 @@
     "amountPlaceholder": "0,00",
     "issueDate": "Udstedelsesdato *",
     "dueDate": "Forfaldsdato",
-    "dueDateHint": "Tom = automatisk ud fra kundens betalingsbetingelser (ellers skabelon/14 dage)",
+    "dueDateHint": "Tom = automatisk ud fra projektets eller kundens betalingsbetingelser (ellers skabelon/14 dage)",
     "template": "Faktura-skabelon",
     "defaultTemplate": "Standard-skabelon",
     "defaultSuffix": " (standard)",
@@ -418,7 +418,7 @@
     "defaultTemplate": "Standard-skabelon",
     "templateOption": "{name} ({rate} % moms)",
     "paymentDays": "Betalingsfrist (dage)",
-    "paymentDaysHint": "Tom = kundens betalingsbetingelser",
+    "paymentDaysHint": "Tom = projektets eller kundens betalingsbetingelser",
     "noteLabel": "Note på fakturaen (valgfri)",
     "notePlaceholder": "Fx Aftale om teknisk partnerskab, '{måned}'"
   },

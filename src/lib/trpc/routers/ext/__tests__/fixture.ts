@@ -5,7 +5,7 @@
  */
 
 import { randomUUID } from "node:crypto";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import {
   companyProfiles,
@@ -16,6 +16,7 @@ import {
   rolePermissions,
   sessions,
   subscriptions,
+  timeEntries,
   users,
 } from "@/lib/db/schema";
 import { hashToken } from "@/lib/security/token-hash";
@@ -211,4 +212,29 @@ export function webCaller(account: Account, headers = new Headers()) {
     db,
     headers,
   } as never);
+}
+
+/**
+ * Changes the entry in one transaction, and lets it finish once `invoice`,
+ * which has read the entry as it was, waits for it.
+ */
+export async function whileChanging(
+  entryId: string,
+  change: Partial<typeof timeEntries.$inferInsert>,
+  invoice: () => Promise<unknown>,
+) {
+  const { run } = await db.transaction(async (tx) => {
+    await tx.update(timeEntries).set(change).where(eq(timeEntries.id, entryId));
+    const run = Promise.allSettled([invoice()]);
+    for (let i = 0; i < 500; i++) {
+      const [row] = await tx.execute<{ waiting: number }>(
+        sql`SELECT count(*)::int AS waiting FROM pg_locks
+          WHERE NOT granted AND pg_backend_pid() = ANY(pg_blocking_pids(pid))`,
+      );
+      if (row.waiting > 0) return { run };
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    }
+    throw new Error("The invoice did not wait for the entry");
+  });
+  return (await run)[0];
 }

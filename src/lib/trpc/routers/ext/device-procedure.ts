@@ -209,13 +209,17 @@ export async function authenticateDeviceTokenById(
  * Caller mod web's routere som den token-ejende bruger i den valgte org.
  * appRouter importeres dovent: routers/index.ts importerer denne fil.
  * Er `database` en transaktion, skal `afterCommit` samle det, der først må
- * sendes, når den er gemt.
+ * sendes, når den er gemt. Med `keepInvoiceDates` flyttes en kladdes datoer
+ * ikke til i dag, når den udstedes.
  */
 export async function createWebCaller(
   database: Db,
   headers: Headers | null,
   auth: DeviceAuth,
-  afterCommit?: (effect: AfterCommitEffect) => void,
+  opts: {
+    afterCommit?: (effect: AfterCommitEffect) => void;
+    keepInvoiceDates?: boolean;
+  } = {},
 ): Promise<WebCaller> {
   const { appRouter } = await import("../index");
   return appRouter.createCaller({
@@ -226,7 +230,7 @@ export async function createWebCaller(
     db: database,
     // Org-override er kun for web-sessionens offline-kø — aldrig for tokens.
     headers: withoutOrgOverride(new Headers(headers ?? undefined)),
-    afterCommit,
+    ...opts,
   }) as unknown as WebCaller;
 }
 

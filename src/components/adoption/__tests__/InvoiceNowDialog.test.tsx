@@ -16,6 +16,7 @@ import invoices from "@/i18n/messages/da/invoices.json";
 
 const mocks = vi.hoisted(() => ({
   mutate: vi.fn(),
+  refetch: vi.fn(),
   toastError: vi.fn(),
   onError: null as null | ((error: unknown) => void),
 }));
@@ -34,6 +35,7 @@ vi.mock("@/providers/trpc-provider", () => ({
         useQuery: () => ({
           isLoading: false,
           isError: false,
+          refetch: mocks.refetch,
           data: {
             clientName: "Kunde A/S",
             entryCount: 1,
@@ -70,6 +72,7 @@ import { InvoiceNowDialog } from "../InvoiceNowDialog";
 afterEach(() => {
   document.body.innerHTML = "";
   mocks.mutate.mockReset();
+  mocks.refetch.mockReset();
   mocks.toastError.mockReset();
 });
 
@@ -130,7 +133,7 @@ describe("InvoiceNowDialog", () => {
     expect(createButton(container).disabled).toBe(true);
   });
 
-  it("viser andre fejl som en toast", async () => {
+  it("viser andre fejl som en toast og henter timerne igen", async () => {
     const container = await renderDialog();
     await act(async () =>
       mocks.onError?.({
@@ -139,6 +142,7 @@ describe("InvoiceNowDialog", () => {
       }),
     );
     expect(mocks.toastError).toHaveBeenCalledWith("Noget gik galt");
+    expect(mocks.refetch).toHaveBeenCalledTimes(1);
     expect(
       container.querySelector('a[href^="/dashboard/settings/company"]'),
     ).toBeNull();

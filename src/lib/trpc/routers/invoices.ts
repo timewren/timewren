@@ -63,6 +63,11 @@ import {
 import { invoicePdfTotals } from "@/lib/invoices/pdf-totals";
 import { loadInvoicePreviewLines } from "@/lib/invoices/preview-lines";
 import {
+  invoiceNotesWithProjectDefault,
+  projectOrClientTerms,
+  singleProjectDefaults,
+} from "@/lib/invoices/project-defaults";
+import {
   findUncertainProviderEmail,
   getProviderEmailStates,
   resolveUncertainProviderEmail,
@@ -327,6 +332,30 @@ function lineSourceKey(
     entry.date,
     entry.projectId,
   ]);
+}
+
+/**
+ * Fakturaen er bygget af `read`, som blev læst før markEntriesBilled. Er en
+ * post rettet eller flyttet til et andet projekt imens, passer linjen, fristen
+ * og teksten ikke længere til den. Kaldes efter markeringen: dens rækkelåse
+ * holder posterne faste herfra.
+ */
+async function assertEntriesUnchanged(
+  tx: InvoiceTx,
+  read: readonly (typeof timeEntries.$inferSelect)[],
+) {
+  const current = await tx.query.timeEntries.findMany({
+    where: inArray(
+      timeEntries.id,
+      read.map((e) => e.id),
+    ),
+    columns: { id: true, ...LINE_SOURCE_COLUMNS },
+  });
+  // Sammenlign de registrerede timer, ikke kundens afrundede.
+  const keys = new Map(read.map((e) => [e.id, lineSourceKey(e)]));
+  if (current.some((e) => keys.get(e.id) !== lineSourceKey(e))) {
+    throw conflict(await tr("serverErrors", "invoices.timeEntryChanged"));
+  }
 }
 
 // Release time entries (un-bill) so they can be invoiced again.
@@ -680,18 +709,6 @@ export const invoicesRouter = router({
           }
         }
 
-        const issueDateParsed = invoiceDate(input.issueDate);
-        const dueDate = await resolveDueDate(
-          tx,
-          { userId, orgId: ctx.orgId },
-          {
-            dueDate: input.dueDate,
-            from: issueDateParsed,
-            clientTerms: client.paymentTermsDays,
-            templateId: input.templateId,
-          },
-        );
-
         // Every selected entry must be billable now; skipping one would leave
         // its hours in the amount and still open for the next invoice.
         const entries = input.timeEntryIds?.length
@@ -702,6 +719,22 @@ export const invoicesRouter = router({
             )
           : [];
         if (!entries) throw Errors.timeEntriesNotFound();
+        const projectDefaults = singleProjectDefaults(entries, input.clientId);
+        const issueDateParsed = invoiceDate(input.issueDate);
+        const dueDate = await resolveDueDate(
+          tx,
+          { userId, orgId: ctx.orgId },
+          {
+            dueDate: input.dueDate,
+            from: issueDateParsed,
+            clientTerms: projectOrClientTerms(
+              projectDefaults,
+              client.paymentTermsDays,
+            ),
+            templateId: input.templateId,
+          },
+        );
+
         const billedEntries = await withInvoiceHours(tx, client, entries);
         const entryLines = entryInvoiceLines(billedEntries);
         // A total the user typed instead of the entries' sum stands, without
@@ -748,7 +781,9 @@ export const invoicesRouter = router({
             issueDate: issueDateParsed,
             dueDate,
             templateId: input.templateId || null,
-            notes: input.notes || null,
+            notes:
+              invoiceNotesWithProjectDefault(input.notes, projectDefaults) ||
+              null,
             // Fastfrosset fra kunden (#1359), se invoices.vatTreatment.
             vatTreatment: clientVatTreatmentSql(input.clientId),
             ...(status !== "draft" &&
@@ -771,6 +806,7 @@ export const invoicesRouter = router({
           );
           // A simultaneous invoice took one of them: roll everything back.
           if (marked !== entries.length) throw Errors.timeEntriesNotFound();
+          await assertEntriesUnchanged(tx, entries);
           if (addLines) {
             await tx
               .insert(invoiceLines)
@@ -965,6 +1001,7 @@ export const invoicesRouter = router({
         return input.status === "sent" && invoice.status === "draft"
           ? storeIssuedValues(tx, row, userId, {
               keepDueDate: input.dueDate !== undefined,
+              keepDates: ctx.keepInvoiceDates,
             })
           : row;
       });
@@ -1363,6 +1400,10 @@ export const invoicesRouter = router({
         input.timeEntryIds,
       );
       if (!invoiceable) throw Errors.timeEntriesNotFound();
+      const projectDefaults = singleProjectDefaults(
+        invoiceable,
+        input.clientId,
+      );
       const entries = await withInvoiceHours(ctx.db, client, invoiceable);
 
       // Én fakturalinje pr. post (som tilbagevendende fakturaer): så holder
@@ -1427,7 +1468,10 @@ export const invoicesRouter = router({
           {
             dueDate: input.dueDate,
             from: issueDate,
-            clientTerms: client.paymentTermsDays,
+            clientTerms: projectOrClientTerms(
+              projectDefaults,
+              client.paymentTermsDays,
+            ),
           },
         );
 
@@ -1459,8 +1503,12 @@ export const invoicesRouter = router({
           )
           .join("\n");
 
-        const fullNotes = input.notes
-          ? `${input.notes}\n\n${st("invoices.specHeading")}\n${formattedLineItems}`
+        const notes = invoiceNotesWithProjectDefault(
+          input.notes,
+          projectDefaults,
+        );
+        const fullNotes = notes
+          ? `${notes}\n\n${st("invoices.specHeading")}\n${formattedLineItems}`
           : `${st("invoices.specHeading")}\n${formattedLineItems}`;
 
         // Create invoice
@@ -1493,17 +1541,7 @@ export const invoicesRouter = router({
           input.clientId,
         );
         if (marked !== entries.length) throw Errors.timeEntriesNotFound();
-        // Linjerne er bygget af en læsning før transaktionen: er en post
-        // rettet imens, passer linjen ikke længere til den.
-        const current = await tx.query.timeEntries.findMany({
-          where: inArray(timeEntries.id, input.timeEntryIds),
-          columns: { id: true, ...LINE_SOURCE_COLUMNS },
-        });
-        // Sammenlign de registrerede timer, ikke kundens afrundede.
-        const read = new Map(invoiceable.map((e) => [e.id, lineSourceKey(e)]));
-        if (current.some((e) => read.get(e.id) !== lineSourceKey(e))) {
-          throw conflict(await tr("serverErrors", "invoices.timeEntryChanged"));
-        }
+        await assertEntriesUnchanged(tx, invoiceable);
         const lines = await tx
           .insert(invoiceLines)
           .values(invoiceLineRows.map((l) => ({ ...l, invoiceId: invoice.id })))
@@ -2050,7 +2088,7 @@ export const invoicesRouter = router({
         }
       }
 
-      return { success: true };
+      return { success: true, invoiceDueDate: invoice.dueDate };
     }),
 
   // Transition invoice to a new status (uses state machine validation)
@@ -2242,7 +2280,8 @@ export const invoicesRouter = router({
       return result;
     }),
 
-  // Create invoice line
+  // Create invoice line. The invoice's due date does not follow its lines, so
+  // every change of a line answers with it (`invoiceDueDate`).
   createLine: moduleWriteProcedure("invoices")
     .input(
       z.object({
@@ -2274,7 +2313,7 @@ export const invoicesRouter = router({
       const numbers = await requireLineAmount(input);
       const line = await ctx.db.transaction(async (tx) => {
         // Kladden kan være udstedt, siden den blev læst ovenfor (#1110)
-        await lockInvoiceStatus(tx, input.invoiceId, "draft");
+        const locked = await lockInvoiceStatus(tx, input.invoiceId, "draft");
         // If the line links a time entry, mark it billed (tenant-scoped; throws
         // if it's ineligible or another tenant's).
         if (input.timeEntryId) {
@@ -2306,7 +2345,7 @@ export const invoicesRouter = router({
           .returning();
         await markMissingPrices(tx, input.invoiceId);
         await recalcInvoiceTotal(tx, input.invoiceId);
-        return inserted;
+        return { ...inserted, invoiceDueDate: locked.dueDate };
       });
 
       return line;
@@ -2350,7 +2389,8 @@ export const invoicesRouter = router({
 
       const updatedLine = await ctx.db.transaction(async (tx) => {
         // Kladden kan være udstedt, siden den blev læst ovenfor (#1110)
-        await lockInvoiceStatus(tx, line.invoiceId, "draft");
+        const locked = await lockInvoiceStatus(tx, line.invoiceId, "draft");
+        const invoiceDueDate = locked.dueDate;
         const current = await tx.query.invoiceLines.findFirst({
           where: eq(invoiceLines.id, input.id),
         });
@@ -2375,7 +2415,9 @@ export const invoicesRouter = router({
             await tr("serverErrors", "invoices.lineAmountCalculated"),
           );
         }
-        if (Object.keys(updateData).length === 0) return current;
+        if (Object.keys(updateData).length === 0) {
+          return { ...current, invoiceDueDate };
+        }
         const [updated] = await tx
           .update(invoiceLines)
           .set(updateData)
@@ -2385,7 +2427,7 @@ export const invoicesRouter = router({
           await markMissingPrices(tx, line.invoiceId);
           await recalcInvoiceTotal(tx, line.invoiceId);
         }
-        return updated;
+        return { ...updated, invoiceDueDate };
       });
 
       return updatedLine;
@@ -2413,9 +2455,9 @@ export const invoicesRouter = router({
         );
       }
 
-      await ctx.db.transaction(async (tx) => {
+      const invoiceDueDate = await ctx.db.transaction(async (tx) => {
         // Kladden kan være udstedt, siden den blev læst ovenfor (#1110)
-        await lockInvoiceStatus(tx, line.invoiceId, "draft");
+        const locked = await lockInvoiceStatus(tx, line.invoiceId, "draft");
         // Release the line's time entry so it can be re-invoiced.
         if (line.timeEntryId) {
           await releaseEntries(tx, [line.timeEntryId]);
@@ -2423,9 +2465,10 @@ export const invoicesRouter = router({
         await releaseJobItems(tx, [line]);
         await tx.delete(invoiceLines).where(eq(invoiceLines.id, input.id));
         await recalcInvoiceTotal(tx, line.invoiceId);
+        return locked.dueDate;
       });
 
-      return { success: true };
+      return { success: true, invoiceDueDate };
     }),
 
   // Bulk update invoice lines (for reordering)
@@ -2508,9 +2551,9 @@ export const invoicesRouter = router({
         })),
       );
 
-      await ctx.db.transaction(async (tx) => {
+      const invoiceDueDate = await ctx.db.transaction(async (tx) => {
         // Kladden kan være udstedt, siden den blev læst ovenfor (#1110)
-        await lockInvoiceStatus(tx, input.invoiceId, "draft");
+        const locked = await lockInvoiceStatus(tx, input.invoiceId, "draft");
         // Get existing lines
         const existingLines = await tx.query.invoiceLines.findMany({
           where: eq(invoiceLines.invoiceId, input.invoiceId),
@@ -2594,8 +2637,9 @@ export const invoicesRouter = router({
             updatedAt: new Date(),
           })
           .where(eq(invoices.id, input.invoiceId));
+        return locked.dueDate;
       });
 
-      return { success: true };
+      return { success: true, invoiceDueDate };
     }),
 });

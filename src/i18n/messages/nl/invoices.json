@@ -175,7 +175,7 @@
     "amountPlaceholder": "0,00",
     "issueDate": "Factuurdatum *",
     "dueDate": "Vervaldatum",
-    "dueDateHint": "Leeg = automatisch ingesteld op basis van de betalingsvoorwaarden van de klant (anders sjabloon/14 dagen)",
+    "dueDateHint": "Leeg = automatisch ingesteld op basis van de betalingsvoorwaarden van het project of de klant (anders sjabloon/14 dagen)",
     "template": "Factuursjabloon",
     "defaultTemplate": "Standaardsjabloon",
     "defaultSuffix": " (standaard)",
@@ -411,7 +411,7 @@
     "defaultTemplate": "Standaardsjabloon",
     "templateOption": "{name} ({rate}% btw)",
     "paymentDays": "Betalingstermijn (dagen)",
-    "paymentDaysHint": "Leeg = de betalingsvoorwaarden van de klant",
+    "paymentDaysHint": "Leeg = de betalingsvoorwaarden van het project of de klant",
     "noteLabel": "Notitie op de factuur (optioneel)",
     "notePlaceholder": "Bijv. Afspraak over technisch partnerschap, '{måned}'"
   },

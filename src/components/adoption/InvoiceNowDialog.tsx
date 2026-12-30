@@ -68,6 +68,7 @@ export function InvoiceNowDialog({
     data: preview,
     isLoading,
     isError,
+    refetch,
   } = trpc.invoices.previewFromTimeEntries.useQuery(
     { clientId, period },
     { enabled: isOpen, refetchOnMount: "always" },
@@ -81,7 +82,7 @@ export function InvoiceNowDialog({
       onClose();
       router.push(`/dashboard/invoices/${result.invoice.id}`);
     },
-    onError: (error) => {
+    onError: async (error) => {
       // Organisationens første faktura kræver virksomhedsoplysningerne; vis
       // vejen dertil i stedet for en fejl-toast.
       if (isCompanyProfileRequiredError(error)) {
@@ -89,6 +90,8 @@ export function InvoiceNowDialog({
         return;
       }
       toast.error(error.message || t("createFailed"));
+      // Timerne kan være ændret imens; vis de nye tal, før der prøves igen.
+      await refetch();
     },
   });
 

@@ -175,7 +175,7 @@
     "amountPlaceholder": "0,00",
     "issueDate": "Data de emissão *",
     "dueDate": "Data de vencimento",
-    "dueDateHint": "Vazio = definida automaticamente a partir das condições de pagamento do cliente (caso contrário, modelo/14 dias)",
+    "dueDateHint": "Vazio = definida automaticamente a partir das condições de pagamento do projeto ou do cliente (caso contrário, modelo/14 dias)",
     "template": "Modelo de fatura",
     "defaultTemplate": "Modelo predefinido",
     "defaultSuffix": " (predefinido)",
@@ -411,7 +411,7 @@
     "defaultTemplate": "Modelo predefinido",
     "templateOption": "{name} ({rate}% de IVA)",
     "paymentDays": "Prazo de pagamento (dias)",
-    "paymentDaysHint": "Vazio = condições de pagamento do cliente",
+    "paymentDaysHint": "Vazio = condições de pagamento do projeto ou do cliente",
     "noteLabel": "Nota na fatura (opcional)",
     "notePlaceholder": "Ex.: acordo de parceria técnica, '{måned}'"
   },

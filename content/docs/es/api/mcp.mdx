@@ -46,7 +46,7 @@ Con una clave de API, el endpoint también sigue las reglas de cuenta de la API 
 | `unbilled_summary` | `reports:read` | Horas facturables sin facturar e importe por cliente |
 | `list_invoices` | `invoices:read` | Lista facturas, opcionalmente de un cliente o con un estado |
 | `invoice_from_time_entries` | `invoices:write` | Previsualiza (`dryRun`) o crea una factura en borrador a partir de los registros de horas de un cliente; al crearla, los registros se marcan como facturados |
-| `send_invoice` | `invoices:write` | Envía una factura por correo al cliente, algo que no se puede deshacer |
+| `send_invoice` | `invoices:write` | Envía una factura por correo al cliente, algo que no se puede deshacer. La respuesta muestra la fecha de vencimiento |
 | `preview_invoice` | `invoices:read` | Las líneas y el total que tendría una factura para un cliente, sin crear nada |
 | `week_timesheet` | `time:read` | Tus propios registros de tiempo de una semana (de lunes a domingo) por día con totales; una hoja de horas interactiva en clientes con MCP Apps |
 | `klippekort_status` | `prepaid:read` | Bonos de horas con horas restantes, saldo bajo o crítico y caducidad, los más urgentes primero; indicadores en clientes con MCP Apps |
@@ -59,7 +59,7 @@ Con una clave de API, el endpoint también sigue las reglas de cuenta de la API 
 | `resume_timer` | `time:write` | Reanuda un temporizador en pausa |
 | `switch_timer` | `time:write` | Guarda el tiempo actual e inicia el temporizador en otra cosa |
 | `create_project` | `projects:write` | Crea un proyecto para un cliente |
-| `update_project` | `projects:write` | Cambia el nombre, la tarifa, el presupuesto, las fechas o el estado de un proyecto |
+| `update_project` | `projects:write` | Cambia el nombre, la tarifa, el presupuesto, las fechas, el plazo de pago, el texto de la factura o el estado de un proyecto |
 | `list_tasks` | `tasks:read` | Muestra tareas con estado, prioridad, fecha límite y tiempo registrado |
 | `create_task` | `tasks:write` | Crea una tarea |
 | `update_task` | `tasks:write` | Cambia campos de una tarea |
@@ -70,8 +70,8 @@ Con una clave de API, el endpoint también sigue las reglas de cuenta de la API 
 | `top_up_prepaid_package` | `prepaid:write` | Añade horas a un bono. `idempotencyKey` es obligatorio, para que un reintento nunca las sume dos veces |
 | `get_invoice` | `invoices:read` | Una factura con sus líneas |
 | `create_invoice` | `invoices:write` | Crea un borrador de factura con tus propias líneas |
-| `add_invoice_line` | `invoices:write` | Añade una línea a un borrador de factura |
-| `remove_invoice_line` | `invoices:write` | Quita una línea de un borrador de factura |
+| `add_invoice_line` | `invoices:write` | Añade una línea a un borrador de factura; la fecha de vencimiento no cambia |
+| `remove_invoice_line` | `invoices:write` | Quita una línea de un borrador de factura; la fecha de vencimiento no cambia |
 | `set_missing_prices` | `invoices:write` | Indica el precio de las líneas de factura que no lo tienen, o confirma que el tiempo es gratis |
 | `mark_invoice_paid` | `invoices:write` | Registra que una factura enviada está pagada, lo que no se puede deshacer |
 | `period_report` | `reports:read` | Horas e ingresos de un período por cliente o proyecto |

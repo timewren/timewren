@@ -7,13 +7,14 @@
 import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { db } from "@/lib/db";
-import { invoices } from "@/lib/db/schema";
+import { invoices, projects, timeEntries } from "@/lib/db/schema";
 import { renewPackageInTx } from "@/lib/prepaid/renew-package";
 import {
   type Account,
   seedAccount,
   seedCompanyProfile,
   webCaller,
+  whileChanging,
 } from "../ext/__tests__/fixture";
 import {
   seedClient,
@@ -95,6 +96,151 @@ describe.skipIf(!enabled)("invoice due on the invoice date", () => {
     expect(await storedDates(invoice.id)).toEqual({
       issueDate: midnight(TODAY),
       dueDate: midnight(TODAY),
+    });
+  });
+
+  // The clock is 14:00 and the client has other terms, so a time of day in a
+  // date and the client's terms both give another due date than the project's.
+  describe("with the project's own payment terms", () => {
+    const seedProjectTime = async (paymentTermsDays: number) => {
+      const client = await seedClient(account, { paymentTermsDays: 30 });
+      const project = await seedProject(account, client.id, {
+        paymentTermsDays,
+        invoiceNote: "Order 1001",
+      });
+      const entry = await seedEntry(account, { projectId: project.id });
+      return { client, project, entry };
+    };
+
+    it.each([
+      { terms: 0, due: TODAY },
+      { terms: 45, due: "2027-01-15" },
+    ])("from time entries: $terms days", async ({ terms, due }) => {
+      const { client, entry } = await seedProjectTime(terms);
+      const { invoice } = await webCaller(
+        account,
+      ).invoices.generateFromTimeEntries({
+        clientId: client.id,
+        timeEntryIds: [entry.id],
+      });
+      expect(await storedDates(invoice.id)).toEqual({
+        issueDate: midnight(TODAY),
+        dueDate: midnight(due),
+      });
+      expect(invoice.notes).toMatch(/^Order 1001\n\n/);
+    });
+
+    it.each([
+      { terms: 0, due: TODAY },
+      { terms: 45, due: "2027-01-15" },
+    ])("created with a time of day: $terms days", async ({ terms, due }) => {
+      const { client, entry } = await seedProjectTime(terms);
+      const invoice = await webCaller(account).invoices.create({
+        clientId: client.id,
+        amount: "400.00",
+        issueDate: `${TODAY}T14:00:00Z`,
+        timeEntryIds: [entry.id],
+      });
+      expect(await storedDates(invoice.id)).toEqual({
+        issueDate: midnight(TODAY),
+        dueDate: midnight(due),
+      });
+      expect(invoice.notes).toBe("Order 1001");
+    });
+
+    it("uses the client's terms when the project has moved to another client", async () => {
+      const { client, project } = await seedProjectTime(0);
+      const newClient = await seedClient(account);
+      await db
+        .update(projects)
+        .set({ clientId: newClient.id })
+        .where(eq(projects.id, project.id));
+      const seedOlderEntry = () =>
+        seedEntry(account, { clientId: client.id, projectId: project.id });
+      const dates = {
+        issueDate: midnight(TODAY),
+        dueDate: midnight("2026-12-31"),
+      };
+
+      const { invoice } = await webCaller(
+        account,
+      ).invoices.generateFromTimeEntries({
+        clientId: client.id,
+        timeEntryIds: [(await seedOlderEntry()).id],
+      });
+      expect(await storedDates(invoice.id)).toEqual(dates);
+      expect(invoice.notes).not.toContain("Order 1001");
+
+      const created = await webCaller(account).invoices.create({
+        clientId: client.id,
+        amount: "400.00",
+        issueDate: `${TODAY}T14:00:00Z`,
+        timeEntryIds: [(await seedOlderEntry()).id],
+      });
+      expect(await storedDates(created.id)).toEqual(dates);
+      expect(created.notes).toBeNull();
+    });
+
+    describe.each([
+      { change: "moves to another project", moves: true },
+      { change: "gets other hours", moves: false },
+    ])("an entry that $change meanwhile", ({ moves }) => {
+      it.each([
+        { path: "a sent invoice", sent: true },
+        { path: "a draft from time entries", sent: false },
+      ])("refuses $path", async ({ sent }) => {
+        const { client, entry } = await seedProjectTime(45);
+        const other = await seedProject(account, client.id, {
+          paymentTermsDays: 5,
+        });
+        const api = webCaller(account).invoices;
+        const result = await whileChanging(
+          entry.id,
+          moves ? { projectId: other.id } : { hours: "3.00" },
+          () =>
+            sent
+              ? api.create({
+                  clientId: client.id,
+                  amount: "400.00",
+                  status: "sent",
+                  issueDate: TODAY,
+                  timeEntryIds: [entry.id],
+                })
+              : api.generateFromTimeEntries({
+                  clientId: client.id,
+                  timeEntryIds: [entry.id],
+                }),
+        );
+        expect(result).toMatchObject({
+          status: "rejected",
+          reason: {
+            code: "CONFLICT",
+            // It says that nothing was saved, not only to try again.
+            message: expect.stringMatching(/intet er gemt|nothing was saved/),
+          },
+        });
+        expect(
+          await db.$count(invoices, eq(invoices.clientId, client.id)),
+        ).toBe(0);
+        const stored = await db.query.timeEntries.findFirst({
+          where: eq(timeEntries.id, entry.id),
+          columns: { isBilled: true, invoiceId: true },
+        });
+        expect(stored).toEqual({ isBilled: false, invoiceId: null });
+      });
+    });
+
+    it("from a job: 0 days", async () => {
+      const { project } = await seedProjectTime(0);
+      const { invoice } = await webCaller(account).jobs.invoicing.createDraft({
+        projectId: project.id,
+        mode: "time_and_materials",
+      });
+      expect(await storedDates(invoice.id)).toEqual({
+        issueDate: midnight(TODAY),
+        dueDate: midnight(TODAY),
+      });
+      expect(invoice.notes).toContain("Order 1001");
     });
   });
 

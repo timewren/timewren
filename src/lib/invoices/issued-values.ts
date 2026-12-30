@@ -89,15 +89,17 @@ export async function issuedValues(
 /**
  * Lås værdierne på en faktura, der netop er udstedt i samme transaktion.
  * `keepDueDate`: brugeren satte forfaldsdatoen i samme kald.
+ * `keepDates`: fakturaen er sendt fra appen med netop de datoer.
  */
 export async function storeIssuedValues(
   tx: Db & Pick<typeof dbType, "update">,
   invoice: InvoiceRow,
   userId: string,
-  opts: { keepDueDate?: boolean } = {},
+  opts: { keepDueDate?: boolean; keepDates?: boolean } = {},
 ): Promise<InvoiceRow> {
   const values = await issuedValues(tx, invoice, userId);
-  if (opts.keepDueDate) values.dueDate = invoice.dueDate;
+  if (opts.keepDates) values.issueDate = invoice.issueDate;
+  if (opts.keepDates || opts.keepDueDate) values.dueDate = invoice.dueDate;
   const [stored] = await tx
     .update(invoices)
     .set(values)

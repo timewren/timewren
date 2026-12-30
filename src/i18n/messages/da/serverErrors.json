@@ -405,7 +405,7 @@
     "creditNoteNotes": "Kreditnota til faktura {number} af {date}",
     "draftOnlyAddLines": "Kan kun tilføje linjer til kladde-fakturaer",
     "timeEntryNotFound": "Tidspost ikke fundet",
-    "timeEntryChanged": "En tidspost er ændret, mens fakturaen blev lavet. Prøv igen.",
+    "timeEntryChanged": "Timerne eller deres projekt blev ændret, mens fakturaen blev lavet. Fakturaen er ikke oprettet, og intet er gemt. Se timer og beløb efter, før du opretter den.",
     "lineNotFound": "Fakturalinje ikke fundet",
     "lineAmountCalculated": "Beløbet på en fakturalinje er antal × pris. Ret antal eller pris i stedet.",
     "lineNumberInvalid": "Antal og pris på en fakturalinje skal være tal.",

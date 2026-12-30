@@ -58,6 +58,27 @@ describe("mergeProjectPatch", () => {
     const data = mergeProjectPatch(project, { hourlyRate: 1100 });
     expect(data.hourlyRate).toBe("1100");
   });
+
+  it("bevarer projektets betalingsbetingelser og fakturatekst", () => {
+    const withTerms = {
+      ...project,
+      paymentTermsDays: 77,
+      invoiceNote: "Order 1001 (Example)",
+    };
+    const data = mergeProjectPatch(withTerms, { status: "completed" });
+    expect(data.paymentTermsDays).toBe(77);
+    expect(data.invoiceNote).toBe("Order 1001 (Example)");
+  });
+
+  it("rydder betalingsbetingelser og fakturatekst ved eksplicit null", () => {
+    const withTerms = { ...project, paymentTermsDays: 77, invoiceNote: "PO" };
+    const data = mergeProjectPatch(withTerms, {
+      paymentTermsDays: null,
+      invoiceNote: null,
+    });
+    expect(data.paymentTermsDays).toBeNull();
+    expect(data.invoiceNote).toBeNull();
+  });
 });
 
 const pkg = {

@@ -175,7 +175,7 @@
     "amountPlaceholder": "0.00",
     "issueDate": "발행일 *",
     "dueDate": "기한",
-    "dueDateHint": "비워 두면 클라이언트의 결제 조건에 따라 자동 설정돼요 (없으면 템플릿/14일)",
+    "dueDateHint": "비워 두면 프로젝트 또는 클라이언트의 결제 조건에 따라 자동 설정돼요 (없으면 템플릿/14일)",
     "template": "청구서 템플릿",
     "defaultTemplate": "기본 템플릿",
     "defaultSuffix": " (기본)",
@@ -411,7 +411,7 @@
     "defaultTemplate": "기본 템플릿",
     "templateOption": "{name} (부가세 {rate}%)",
     "paymentDays": "결제 기한 (일)",
-    "paymentDaysHint": "비워 두면 클라이언트의 결제 조건을 따라요",
+    "paymentDaysHint": "비워 두면 프로젝트 또는 클라이언트의 결제 조건을 따라요",
     "noteLabel": "청구서 메모 (선택)",
     "notePlaceholder": "예: 기술 파트너십 계약, '{måned}'"
   },

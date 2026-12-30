@@ -176,7 +176,7 @@
     "amountPlaceholder": "0.00",
     "issueDate": "Issue date *",
     "dueDate": "Due date",
-    "dueDateHint": "Empty = set automatically from the client's payment terms (otherwise template/14 days)",
+    "dueDateHint": "Empty = set automatically from the project's or client's payment terms (otherwise template/14 days)",
     "template": "Invoice template",
     "defaultTemplate": "Default template",
     "defaultSuffix": " (default)",
@@ -418,7 +418,7 @@
     "defaultTemplate": "Default template",
     "templateOption": "{name} ({rate}% VAT)",
     "paymentDays": "Payment deadline (days)",
-    "paymentDaysHint": "Empty = the client's payment terms",
+    "paymentDaysHint": "Empty = the project's or client's payment terms",
     "noteLabel": "Note on the invoice (optional)",
     "notePlaceholder": "E.g. Agreement on technical partnership, '{måned}'"
   },

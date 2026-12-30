@@ -805,8 +805,18 @@ const baseHandler = createMcpHandler(
         inputSchema: z.object({
           clientId: z.string(),
           timeEntryIds: z.array(z.string()).optional(),
-          notes: z.string().optional(),
-          dueDate: z.string().optional().describe("YYYY-MM-DD"),
+          notes: z
+            .string()
+            .optional()
+            .describe(
+              "Left out or empty: the invoice note of the project, when every entry is from it",
+            ),
+          dueDate: z
+            .string()
+            .optional()
+            .describe(
+              "YYYY-MM-DD. Left out: from the payment terms of the project or client",
+            ),
           dryRun: z.boolean().optional().describe("Preview without creating"),
           idempotencyKey: optionalIdempotencyKey,
         }),
@@ -871,7 +881,7 @@ const baseHandler = createMcpHandler(
       {
         title: "Send invoice",
         description:
-          "Email an invoice to the client. This is outward-facing and hard to undo. Confirm with the user first. Only draft invoices are sent; pass resend: true to email an invoice again.",
+          "Email an invoice to the client. This is outward-facing and hard to undo. Confirm with the user first. Only draft invoices are sent; pass resend: true to email an invoice again. get_invoice shows the due date before you send, and the answer's dueDate is the one the client got.",
         inputSchema: z.object({
           id: z.string().describe("Invoice id (UUID)"),
           resend: z
@@ -887,15 +897,17 @@ const baseHandler = createMcpHandler(
       },
       async ({ id, resend }, extra) => {
         const { userId, organizationId } = identityFrom(extra);
-        return ok(
-          await sendInvoiceFromApi({
-            caller: callerFrom(extra),
-            userId,
-            organizationId,
-            id,
-            resend,
-          }),
-        );
+        const { success, invoiceDueDate } = await sendInvoiceFromApi({
+          caller: callerFrom(extra),
+          userId,
+          organizationId,
+          id,
+          resend,
+        });
+        return ok({
+          success,
+          dueDate: invoiceDueDate?.toISOString().slice(0, 10) ?? null,
+        });
       },
     );
 

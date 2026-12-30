@@ -792,6 +792,104 @@ describe("invoices.generateFromTimeEntries — beløbet", () => {
   });
 });
 
+describe("invoices.generateFromTimeEntries — projektets betingelser", () => {
+  const PROJECT_A = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+  const PROJECT_B = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+  const harbour = {
+    projectId: PROJECT_A,
+    project: {
+      name: "Project 1",
+      clientId: CLIENT_ID,
+      paymentTermsDays: 77,
+      invoiceNote: "Order 1001 (Example)",
+    },
+  };
+  const mill = {
+    id: ENTRY_2,
+    projectId: PROJECT_B,
+    project: {
+      name: "Project 2",
+      clientId: CLIENT_ID,
+      paymentTermsDays: 65,
+      invoiceNote: "Your order 20002000",
+    },
+  };
+
+  const inserted = (inserts: { table: unknown; values: unknown }[]) =>
+    inserts.find((i) => i.table === invoices)?.values as {
+      dueDate: Date;
+      notes: string;
+    };
+  const DAY = 24 * 60 * 60 * 1000;
+
+  it("bruger projektets frist og tekst når alle poster er fra ét projekt", async () => {
+    const single = generateDb([entryRow(harbour)]);
+    await generate(single.db, [ENTRY_1]);
+    // Blandede projekter: kundens 14 dage, ingen projekttekst.
+    const mixed = generateDb([entryRow(harbour), entryRow(mill)]);
+    await generate(mixed.db, [ENTRY_1, ENTRY_2]);
+
+    const a = inserted(single.inserts);
+    const b = inserted(mixed.inserts);
+    expect((a.dueDate.getTime() - b.dueDate.getTime()) / DAY).toBe(77 - 14);
+    expect(a.notes.startsWith("Order 1001 (Example)\n\n")).toBe(true);
+    expect(b.notes).not.toContain("Order 1001 (Example)");
+    expect(b.notes).not.toContain("Your order");
+  });
+
+  it("gemmer begge datoer uden klokkeslæt, når projektet har 0 dage", async () => {
+    vi.useFakeTimers({
+      now: new Date("2026-12-01T14:00:00Z"),
+      toFake: ["Date"],
+    });
+    try {
+      const { db, inserts } = generateDb([
+        entryRow({
+          ...harbour,
+          project: { ...harbour.project, paymentTermsDays: 0 },
+        }),
+      ]);
+      await generate(db, [ENTRY_1]);
+      // Kunden har 14 dage, så uden projektets 0 dage blev det 15. december.
+      const today = new Date("2026-12-01T00:00:00Z");
+      expect(inserted(inserts)).toMatchObject({
+        issueDate: today,
+        dueDate: today,
+      });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("lader indtastede bemærkninger og forfaldsdato gå forud", async () => {
+    const { db, inserts } = generateDb([entryRow(harbour)]);
+    await caller(db).generateFromTimeEntries({
+      clientId: CLIENT_ID,
+      timeEntryIds: [ENTRY_1],
+      notes: "November 2026",
+      dueDate: "2027-03-01",
+    });
+    const v = inserted(inserts);
+    expect(v.dueDate.toISOString().slice(0, 10)).toBe("2027-03-01");
+    expect(v.notes.startsWith("November 2026\n\n")).toBe(true);
+    expect(v.notes).not.toContain("Order 1001");
+  });
+
+  it("falder tilbage til kunden når projektet ingen frist har", async () => {
+    const noTerms = {
+      projectId: PROJECT_A,
+      project: { name: "P", clientId: CLIENT_ID, paymentTermsDays: null },
+    };
+    const withProject = generateDb([entryRow(noTerms)]);
+    await generate(withProject.db, [ENTRY_1]);
+    const without = generateDb([entryRow()]);
+    await generate(without.db, [ENTRY_1]);
+    expect(inserted(withProject.inserts).dueDate.getTime()).toBe(
+      inserted(without.inserts).dueDate.getTime(),
+    );
+  });
+});
+
 describe("invoices.generateFromTimeEntries — første faktura", () => {
   /** Ingen fakturaer endnu; `profile` er virksomhedsprofilen eller undefined. */
   function firstInvoiceDb(profile: { id: string } | undefined) {

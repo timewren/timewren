@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { TRPCError } from "@trpc/server";
-import { and, eq, ne, notExists, sql } from "drizzle-orm";
+import { and, eq, inArray, ne, notExists, type SQL, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { z } from "zod";
 import { st, tr } from "@/i18n/server-text";
@@ -14,11 +14,19 @@ import {
   deviceImportMap,
   invoices,
   prepaidPackages,
+  timeEntries,
 } from "@/lib/db/schema";
 import { sumMoney } from "@/lib/format";
+import { resolveDueDate } from "@/lib/invoices/draft-steps";
 import { invoiceDate } from "@/lib/invoices/invoice-date";
 import { storedLineAmount } from "@/lib/invoices/line-amount";
 import { missingPricesOfEntries } from "@/lib/invoices/missing-prices";
+import {
+  projectOrClientTerms,
+  singleProjectDefaults,
+} from "@/lib/invoices/project-defaults";
+import { invoiceableEntriesFilter } from "@/lib/invoicing/entry-lines";
+import { RESOLVED_CLIENT_ID } from "@/lib/invoicing/unbilled";
 import { INVOICE_DOMAINS } from "@/lib/query/invalidate-domains";
 import { publishDataChanged } from "@/lib/realtime";
 import { upgradeUrlOf } from "../../app-code";
@@ -412,9 +420,9 @@ class ImportRun {
     const effects: AfterCommitEffect[] = [];
     const serverId = await this.ctx.db.transaction(async (tx) => {
       const own = asDb(tx);
-      const web = await createWebCaller(own, headers, device, (effect) =>
-        effects.push(effect),
-      );
+      const web = await createWebCaller(own, headers, device, {
+        afterCommit: (effect) => effects.push(effect),
+      });
       const created = await create(web, own);
       // Et samtidigt kald nåede det først: rul denne faktura tilbage.
       if ((await this.remember(own, "invoice", id, created)) !== created) {
@@ -499,6 +507,12 @@ class ImportRun {
       eq(deviceImportMap.localId, localId),
     );
   }
+}
+
+/** Datoen, som en faktura gemmer den; null, når den ikke kan læses. */
+function dayOf(date: string | Date): number | null {
+  const value = new Date(date);
+  return Number.isNaN(value.getTime()) ? null : invoiceDate(value).getTime();
 }
 
 /** Mangler en reference, hvis et lokalt id er angivet, men ikke importeret. */
@@ -787,10 +801,66 @@ async function runImport(ctx: ImportCtx, input: ImportInput) {
   // oprettes fakturaen som kladde, linjerne gemmes med web's saveLines (der
   // knytter linjernes poster til fakturaen), og den udstedes bagefter.
 
+  // Forfaldsdato: appen sender normalt fakturaens egen. Mangler den, gælder
+  // projektets frist, når al fakturaens tid er fra ét projekt, ellers kundens.
+  // Projektets fakturatekst lægges ikke på et bilag, der er skrevet i appen.
+  type ImportedInvoiceData = ImportInput["invoices"][number]["data"];
+  const dueDateFromTime = async (
+    db: Pick<typeof ctx.db, "query">,
+    data: ImportedInvoiceData,
+    clientId: string,
+    time: SQL | undefined,
+  ): Promise<Date> => {
+    const entries = await db.query.timeEntries.findMany({
+      where: time,
+      columns: { projectId: true },
+      with: {
+        project: { columns: { clientId: true, paymentTermsDays: true } },
+      },
+    });
+    const client = await db.query.clients.findFirst({
+      where: and(eq(clients.id, clientId), eq(clients.organizationId, orgId)),
+      columns: { paymentTermsDays: true },
+    });
+    return resolveDueDate(
+      db,
+      { userId: ctx.device.userId, orgId },
+      {
+        dueDate: undefined,
+        from: invoiceDate(data.issueDate),
+        clientTerms: projectOrClientTerms(
+          singleProjectDefaults(entries, clientId),
+          client?.paymentTermsDays,
+        ),
+        templateId: data.templateId,
+      },
+    );
+  };
+
+  /**
+   * Fristen ud fra de poster, kladden fik. Kaldes, når de er markeret: så er
+   * de låst, og en post, der blev flyttet imens, tæller med sit nye projekt.
+   */
+  const storeDueDate = async (
+    db: Pick<typeof ctx.db, "query" | "update">,
+    id: string,
+    data: ImportedInvoiceData,
+    clientId: string,
+  ) => {
+    if (data.dueDate) return;
+    const time = eq(timeEntries.invoiceId, id);
+    const dueDate = await dueDateFromTime(db, data, clientId, time);
+    await db
+      .update(invoices)
+      .set({ dueDate })
+      .where(and(eq(invoices.id, id), eq(invoices.status, "draft")));
+  };
+
   /**
    * Fakturaens status som i den lokale database. En kladde her har linjer,
    * eller en af dens poster mangler en pris; så fortæller fejlen, hvilke
-   * linjer det er, og udstedelsen prøves igen ved næste import.
+   * linjer det er, og udstedelsen prøves igen ved næste import. Det kan være
+   * en senere dag, men datoerne er dem, kunden har fået.
    */
   const finishInvoice = async (
     id: string,
@@ -804,7 +874,10 @@ async function runImport(ctx: ImportCtx, input: ImportInput) {
     // Kladden kan være slettet siden.
     if (!row || row.status === "deleted") return;
     if (row.status === "draft") {
-      await ctx.web.invoices.update({ id, status: "sent" });
+      const web = await createWebCaller(ctx.db, ctx.headers, ctx.device, {
+        keepInvoiceDates: true,
+      });
+      await web.invoices.update({ id, status: "sent" });
     }
     if (status === "overdue" && ["draft", "sent"].includes(row.status ?? "")) {
       await ctx.web.invoices.update({ id, status: "overdue" });
@@ -823,6 +896,8 @@ async function runImport(ctx: ImportCtx, input: ImportInput) {
         status: true,
         invoiceNumber: true,
         amount: true,
+        issueDate: true,
+        dueDate: true,
         createdAt: true,
       },
       with: { lines: { columns: { id: true }, limit: 1 } },
@@ -853,17 +928,11 @@ async function runImport(ctx: ImportCtx, input: ImportInput) {
   const unlinkedLike = (inv: ImportInput["invoices"][number]) => {
     const clientId = run.ref("client", inv.clientLocalId);
     const note = localNote(inv);
-    const day = (date: string | Date) => {
-      const value = new Date(date);
-      return Number.isNaN(value.getTime())
-        ? null
-        : invoiceDate(value).getTime();
-    };
     return unlinked.filter(
       (row) =>
         row.clientId === clientId &&
         Number(row.amount) === Number(inv.data.amount) &&
-        day(row.issueDate) === day(inv.data.issueDate) &&
+        dayOf(row.issueDate) === dayOf(inv.data.issueDate) &&
         (note
           ? row.notes?.includes(note)
           : (row.notes ?? "") === (inv.data.notes ?? "")),
@@ -892,6 +961,29 @@ async function runImport(ctx: ImportCtx, input: ImportInput) {
       columns: { id: true },
     });
     return credited ? [] : others.map((other) => other.number);
+  };
+
+  /**
+   * Datoen, fakturaen oprettes med. invoices.create får ikke posterne og kender
+   * derfor kun kundens frist, men webhooken invoice.created sender datoen
+   * herfra. storeDueDate retter den gemte dato, når posterne er markeret.
+   */
+  const expectedDueDate = async (
+    db: Pick<typeof ctx.db, "query">,
+    data: ImportedInvoiceData,
+    clientId: string,
+    entryIds: string[],
+  ): Promise<string | undefined> => {
+    if (data.dueDate || entryIds.length === 0) return data.dueDate;
+    // En ugyldig fakturadato afvises af invoices.create med dens egen tekst.
+    if (Number.isNaN(Date.parse(data.issueDate))) return undefined;
+    const time = and(
+      inArray(timeEntries.id, entryIds),
+      invoiceableEntriesFilter({ userId: ctx.device.userId, orgId }),
+      sql`${RESOLVED_CLIENT_ID} = ${clientId}`,
+    );
+    const dueDate = await dueDateFromTime(db, data, clientId, time);
+    return dueDate.toISOString();
   };
 
   const creditNotes = input.invoices.filter((inv) => inv.creditNoteForLocalId);
@@ -946,11 +1038,19 @@ async function runImport(ctx: ImportCtx, input: ImportInput) {
       status !== "draft" &&
       (isBehind(saved, inv, status) ||
         (status === "overdue" && saved.status === "sent"));
-    // Beløbet er ændret siden, så den må ikke udstedes af sig selv.
+    // Kladdens datoer er andre end dem, appen sender nu. En ugyldig dato i
+    // appen er også en anden.
+    const { issueDate, dueDate } = inv.data;
+    const otherDates =
+      saved?.status === "draft" &&
+      (dayOf(saved.issueDate) !== dayOf(issueDate) ||
+        (!!dueDate && dayOf(saved.dueDate ?? "") !== dayOf(dueDate)));
+    // Beløbet eller en dato er ændret siden, så den må ikke udstedes af sig
+    // selv.
     const edited =
       pending &&
       statusMissing &&
-      Number(saved?.amount) !== Number(inv.data.amount);
+      (Number(saved?.amount) !== Number(inv.data.amount) || otherDates);
     await run.one(
       "invoice",
       inv.localId,
@@ -967,10 +1067,18 @@ async function runImport(ctx: ImportCtx, input: ImportInput) {
               entryIds as string[],
             )
           ).length > 0;
+        const lineEntryIds = [...lineEntryLocalIds].map((id) =>
+          run.ref("entry", id),
+        );
+        const dueDateFollowsTime = !inv.data.dueDate && entryIds.length > 0;
         const created = await web.invoices.create({
           ...inv.data,
+          dueDate: await expectedDueDate(db, inv.data, clientId, [
+            ...(entryIds as string[]),
+            ...(lineEntryIds as string[]),
+          ]),
           status:
-            lines.length || missingPrice
+            lines.length || missingPrice || dueDateFollowsTime
               ? "draft"
               : status === "paid"
                 ? "sent"
@@ -1001,6 +1109,7 @@ async function runImport(ctx: ImportCtx, input: ImportInput) {
             })),
           });
         }
+        await storeDueDate(db, created.id, inv.data, created.clientId);
         return created.id;
       },
       blocked,

@@ -27,6 +27,9 @@ const createProjectSchema = (t: (key: string) => string) =>
     fixedPrice: z.string().optional(),
     monthlyBudgetHours: z.string().optional(),
     budgetHours: z.string().optional(),
+    // Tom = kundens betalingsbetingelser
+    paymentTermsDays: z.string().optional(),
+    invoiceNote: z.string().optional(),
     status: z.enum(["active", "completed", "on_hold", "archived"]).optional(),
     startDate: z.string().optional(),
     endDate: z.string().optional(),
@@ -95,6 +98,10 @@ function NewProjectPageContent() {
       await createMutation.mutateAsync({
         ...data,
         clientId: data.clientId || null,
+        paymentTermsDays: data.paymentTermsDays
+          ? Number(data.paymentTermsDays)
+          : null,
+        invoiceNote: data.invoiceNote?.trim() || null,
       });
     } catch {
       // Fejlen vises af mutationens onError.
@@ -216,6 +223,27 @@ function NewProjectPageContent() {
                 hint={t("form.monthlyBudgetHintNew")}
               />
             </div>
+
+            <Input
+              label={t("form.paymentTerms")}
+              {...register("paymentTermsDays")}
+              type="number"
+              min="0"
+              max="365"
+              placeholder="30"
+              hint={t("form.paymentTermsHint")}
+              error={errors.paymentTermsDays?.message}
+            />
+
+            <Textarea
+              label={t("form.invoiceNote")}
+              {...register("invoiceNote")}
+              rows={2}
+              maxLength={2000}
+              placeholder={t("form.invoiceNotePlaceholder")}
+              hint={t("form.invoiceNoteHint")}
+              error={errors.invoiceNote?.message}
+            />
 
             <div className="grid gap-4 sm:grid-cols-2">
               <Input

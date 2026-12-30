@@ -98,9 +98,11 @@ export function CreateInvoiceSlideOver({
       onSuccess();
       onClose();
     },
-    onError: (error) => {
+    onError: async (error) => {
       toast.error(error.message || t("createInvoice.createFailed"));
-      setIsSubmitting(false);
+      // Timerne kan være ændret imens. handleSubmit frigiver først knappen, når
+      // de er hentet, så det gamle beløb ikke kan sendes igen.
+      await utils.time.list.invalidate();
     },
   });
 

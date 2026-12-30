@@ -175,7 +175,7 @@
     "amountPlaceholder": "0,00",
     "issueDate": "Fecha de emisión *",
     "dueDate": "Fecha de vencimiento",
-    "dueDateHint": "Vacío = automático según las condiciones de pago del cliente (si no, plantilla/14 días)",
+    "dueDateHint": "Vacío = automático según las condiciones de pago del proyecto o del cliente (si no, plantilla/14 días)",
     "template": "Plantilla de factura",
     "defaultTemplate": "Plantilla predeterminada",
     "defaultSuffix": " (predeterminada)",
@@ -412,7 +412,7 @@
     "defaultTemplate": "Plantilla predeterminada",
     "templateOption": "{name} ({rate} % IVA)",
     "paymentDays": "Plazo de pago (días)",
-    "paymentDaysHint": "Vacío = condiciones de pago del cliente",
+    "paymentDaysHint": "Vacío = condiciones de pago del proyecto o del cliente",
     "noteLabel": "Nota en la factura (opcional)",
     "notePlaceholder": "P. ej. Acuerdo de colaboración técnica, '{måned}'"
   },

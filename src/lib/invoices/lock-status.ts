@@ -19,12 +19,18 @@ export async function lockInvoiceStatus(
   tx: any,
   invoiceId: string,
   expectedStatus: string | null,
-): Promise<{ id: string; invoiceNumber: string; status: string | null }> {
+): Promise<{
+  id: string;
+  invoiceNumber: string;
+  status: string | null;
+  dueDate: Date | null;
+}> {
   const [locked] = await tx
     .select({
       id: invoices.id,
       invoiceNumber: invoices.invoiceNumber,
       status: invoices.status,
+      dueDate: invoices.dueDate,
     })
     .from(invoices)
     .where(eq(invoices.id, invoiceId))

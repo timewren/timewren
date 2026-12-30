@@ -46,7 +46,7 @@ Mit einem API-Schlüssel folgt der Endpunkt auch den Kontoregeln der REST-API: H
 | `unbilled_summary` | `reports:read` | Nicht abgerechnete abrechenbare Stunden und Betrag pro Kunde |
 | `list_invoices` | `invoices:read` | Listet Rechnungen auf, optional für einen Kunden oder Status |
 | `invoice_from_time_entries` | `invoices:write` | Zeigt eine Vorschau (`dryRun`) oder erstellt eine Rechnung als Entwurf aus den Zeiteinträgen eines Kunden; das Erstellen markiert die Einträge als abgerechnet |
-| `send_invoice` | `invoices:write` | Sendet eine Rechnung per E-Mail an den Kunden, was sich nicht rückgängig machen lässt |
+| `send_invoice` | `invoices:write` | Sendet eine Rechnung per E-Mail an den Kunden, was sich nicht rückgängig machen lässt. Die Antwort nennt das Fälligkeitsdatum |
 | `preview_invoice` | `invoices:read` | Positionen und Summe, die eine Rechnung für einen Kunden hätte, ohne etwas anzulegen |
 | `week_timesheet` | `time:read` | Deine eigenen Zeiteinträge einer Woche (Montag bis Sonntag) pro Tag mit Summen; ein interaktiver Stundenzettel in Clients mit MCP Apps |
 | `klippekort_status` | `prepaid:read` | Stundenkontingente mit Reststunden, niedrigem oder kritischem Stand und Ablauf, die dringendsten zuerst; Anzeigen in Clients mit MCP Apps |
@@ -59,7 +59,7 @@ Mit einem API-Schlüssel folgt der Endpunkt auch den Kontoregeln der REST-API: H
 | `resume_timer` | `time:write` | Setzt einen pausierten Timer fort |
 | `switch_timer` | `time:write` | Speichert die aktuelle Zeit und startet den Timer für etwas anderes |
 | `create_project` | `projects:write` | Erstellt ein Projekt für einen Kunden |
-| `update_project` | `projects:write` | Ändert Name, Satz, Budget, Daten oder Status eines Projekts |
+| `update_project` | `projects:write` | Ändert Name, Satz, Budget, Daten, Zahlungsfrist, Rechnungstext oder Status eines Projekts |
 | `list_tasks` | `tasks:read` | Listet Aufgaben mit Status, Priorität, Frist und erfasster Zeit auf |
 | `create_task` | `tasks:write` | Erstellt eine Aufgabe |
 | `update_task` | `tasks:write` | Ändert Felder einer Aufgabe |
@@ -70,8 +70,8 @@ Mit einem API-Schlüssel folgt der Endpunkt auch den Kontoregeln der REST-API: H
 | `top_up_prepaid_package` | `prepaid:write` | Bucht Stunden auf ein Kontingent. `idempotencyKey` ist Pflicht, damit eine Wiederholung sie nie doppelt bucht |
 | `get_invoice` | `invoices:read` | Eine Rechnung mit ihren Positionen |
 | `create_invoice` | `invoices:write` | Erstellt einen Rechnungsentwurf mit eigenen Positionen |
-| `add_invoice_line` | `invoices:write` | Fügt einem Rechnungsentwurf eine Position hinzu |
-| `remove_invoice_line` | `invoices:write` | Entfernt eine Position aus einem Rechnungsentwurf |
+| `add_invoice_line` | `invoices:write` | Fügt einem Rechnungsentwurf eine Position hinzu; das Fälligkeitsdatum ändert sich nicht |
+| `remove_invoice_line` | `invoices:write` | Entfernt eine Position aus einem Rechnungsentwurf; das Fälligkeitsdatum ändert sich nicht |
 | `set_missing_prices` | `invoices:write` | Legt den Preis von Rechnungspositionen ohne Preis fest oder bestätigt, dass die Zeit kostenlos ist |
 | `mark_invoice_paid` | `invoices:write` | Vermerkt eine gesendete Rechnung als bezahlt, was sich nicht rückgängig machen lässt |
 | `period_report` | `reports:read` | Stunden und Umsatz eines Zeitraums pro Kunde oder Projekt |

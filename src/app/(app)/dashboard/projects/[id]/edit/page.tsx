@@ -12,6 +12,7 @@ import { z } from "zod";
 import { PageHeader } from "@/components/dashboard-nav";
 import { TagPicker } from "@/components/tags/TagPicker";
 import { ClientSearchCombobox } from "@/components/ui/ClientSearchCombobox";
+import { Input, Textarea } from "@/components/ui/Input";
 import { isLoadFailure, LoadFailed } from "@/components/ui/LoadFailed";
 import { LoadingScreen } from "@/components/ui/LoadingScreen";
 import { useModules } from "@/hooks/useModules";
@@ -30,6 +31,9 @@ const createProjectSchema = (t: (key: string) => string) =>
     fixedPrice: z.string().optional(),
     monthlyBudgetHours: z.string().optional(),
     budgetHours: z.string().optional(),
+    // Tom = kundens betalingsbetingelser
+    paymentTermsDays: z.string().optional(),
+    invoiceNote: z.string().optional(),
     status: z.enum(["active", "completed", "on_hold", "archived"]).optional(),
     startDate: z.string().optional(),
     endDate: z.string().optional(),
@@ -90,6 +94,11 @@ export default function EditProjectPage({
         fixedPrice: project.fixedPrice || "",
         monthlyBudgetHours: project.monthlyBudgetHours || "",
         budgetHours: project.budgetHours || "",
+        paymentTermsDays:
+          project.paymentTermsDays != null
+            ? String(project.paymentTermsDays)
+            : "",
+        invoiceNote: project.invoiceNote || "",
         status: project.status as ProjectForm["status"],
         startDate: project.startDate
           ? toLocalDateStr(new Date(project.startDate))
@@ -177,7 +186,14 @@ export default function EditProjectPage({
     try {
       await updateMutation.mutateAsync({
         id,
-        data: { ...data, clientId: data.clientId || null },
+        data: {
+          ...data,
+          clientId: data.clientId || null,
+          paymentTermsDays: data.paymentTermsDays
+            ? Number(data.paymentTermsDays)
+            : null,
+          invoiceNote: data.invoiceNote?.trim() || null,
+        },
       });
       await setTagsForProject.mutateAsync({ projectId: id, tagIds });
       toast.success(t("form.updated"));
@@ -400,6 +416,27 @@ export default function EditProjectPage({
                 {t("form.monthlyBudgetHintEdit")}
               </p>
             </div>
+
+            <Input
+              label={t("form.paymentTerms")}
+              {...register("paymentTermsDays")}
+              type="number"
+              min="0"
+              max="365"
+              placeholder="30"
+              hint={t("form.paymentTermsHint")}
+              error={errors.paymentTermsDays?.message}
+            />
+
+            <Textarea
+              label={t("form.invoiceNote")}
+              {...register("invoiceNote")}
+              rows={2}
+              maxLength={2000}
+              placeholder={t("form.invoiceNotePlaceholder")}
+              hint={t("form.invoiceNoteHint")}
+              error={errors.invoiceNote?.message}
+            />
 
             <div className="grid gap-4 sm:grid-cols-2">
               <div>

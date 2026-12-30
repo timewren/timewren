@@ -86,7 +86,7 @@ const AFTER_SAVE: Step[] = [
   "status noteres som sat",
 ];
 
-function stepsOf(status: Status, withLines: boolean): Step[] {
+function stepsOf(status: Status, withLines: boolean, dueDate?: string): Step[] {
   const steps: Step[] = [
     "fakturaen gemmes",
     "tiden markeres",
@@ -96,8 +96,9 @@ function stepsOf(status: Status, withLines: boolean): Step[] {
   if (withLines) steps.push("linjerne gemmes");
   if (status === "draft") return steps;
   steps.push("manglende status noteres", "status noteres som sat");
-  if (withLines) steps.push("fakturaen udstedes");
-  if (withLines && status === "overdue")
+  // Uden frist er den en kladde, til fristen er regnet ud fra dens tid.
+  if (withLines || !dueDate) steps.push("fakturaen udstedes");
+  if ((withLines || !dueDate) && status === "overdue")
     steps.push("fakturaen bliver forfalden");
   if (status === "paid") steps.push("fakturaen bliver betalt");
   return steps;
@@ -134,7 +135,7 @@ async function atStep(acc: Account, step: Step, action: string) {
 const interrupt = (acc: Account, step: Step) =>
   atStep(acc, step, "RAISE EXCEPTION 'afbrudt' USING ERRCODE = '57P01';");
 
-async function world() {
+async function world(projectTerms?: number) {
   const acc = await seedAccount("solo");
   await seedCompanyProfile(acc);
   const api = deviceCaller().extension.import;
@@ -155,7 +156,11 @@ async function world() {
       {
         localId: "p-1",
         clientLocalId: "c-1",
-        data: { name: "Projekt", hourlyRate: "800" },
+        data: {
+          name: "Projekt",
+          hourlyRate: "800",
+          paymentTermsDays: projectTerms,
+        },
       },
     ],
     entries: [entry("e-1"), entry("e-2")],
@@ -248,8 +253,9 @@ async function stored(acc: Account) {
   };
 }
 
-const createdEvents = () =>
-  out.webhook.mock.calls.filter(([e]) => e.eventType === "invoice.created");
+const events = (type: string) =>
+  out.webhook.mock.calls.filter(([e]) => e.eventType === type);
+const createdEvents = () => events("invoice.created");
 const numberOf = (row: { invoiceNumber: string }) =>
   Number(/(\d+)$/.exec(row.invoiceNumber)?.[1]);
 const billedOn = (invoiceId: string) => [
@@ -269,20 +275,28 @@ afterEach(async () => {
   for (const drop of cleanUp.splice(0)) await drop();
 });
 
-const shapes = [
-  { status: "sent" as const, dueDate: undefined },
-  { status: "sent" as const, dueDate: "2026-09-20" },
-  { status: "paid" as const, dueDate: "2026-09-20" },
-  { status: "overdue" as const, dueDate: "2026-09-20" },
-  { status: "draft" as const, dueDate: "2026-09-20" },
+const shapes: Array<{
+  status: Status;
+  dueDate?: string;
+  projectTerms?: number;
+}> = [
+  { status: "sent" },
+  { status: "sent", projectTerms: 45 },
+  { status: "paid", projectTerms: 45 },
+  { status: "overdue", projectTerms: 45 },
+  { status: "draft", projectTerms: 45 },
+  { status: "sent", dueDate: "2026-09-20" },
+  { status: "paid", dueDate: "2026-09-20" },
+  { status: "overdue", dueDate: "2026-09-20" },
+  { status: "draft", dueDate: "2026-09-20" },
 ];
 const cases = shapes.flatMap((shape) =>
   [false, true].flatMap((withLines) =>
-    stepsOf(shape.status, withLines).map((step) => ({
+    stepsOf(shape.status, withLines, shape.dueDate).map((step) => ({
       ...shape,
       withLines,
       step,
-      name: `${step}: ${shape.status}, ${withLines ? "med" : "uden"} linjer, ${shape.dueDate ? "med" : "uden"} frist`,
+      name: `${step}: ${shape.status}, ${withLines ? "med" : "uden"} linjer, ${shape.projectTerms ? "projektets" : shape.dueDate ? "med" : "uden"} frist`,
     })),
   ),
 );
@@ -290,8 +304,8 @@ const cases = shapes.flatMap((shape) =>
 describe.skipIf(!enabled)("import.run afbrudt", () => {
   it.each(cases)(
     "$name",
-    async ({ status, withLines, dueDate, step }) => {
-      const { acc, run } = await world();
+    async ({ status, withLines, dueDate, projectTerms, step }) => {
+      const { acc, run } = await world(projectTerms);
       const local = [invoice({ status, withLines, dueDate })];
       const drop = await interrupt(acc, step);
 
@@ -330,14 +344,20 @@ describe.skipIf(!enabled)("import.run afbrudt", () => {
       const [saved] = after.invoices;
       expect(second.ids.invoices["i-1"]).toBe(saved.id);
       expect(saved).toMatchObject({ status, amount: "1600.00" });
-      expect(saved.dueDate?.toISOString().slice(0, 10)).toBe(
-        dueDate ?? "2026-09-13",
-      );
+      const due = dueDate ?? (projectTerms ? "2026-10-20" : "2026-09-13");
+      expect(saved.dueDate?.toISOString().slice(0, 10)).toBe(due);
       expect(after.time).toEqual(billedOn(saved.id));
       expect(after.lines).toHaveLength(withLines ? 2 : 0);
       expect(after.links).toEqual([{ entity: "invoice", serverId: saved.id }]);
       expect(createdEvents()).toHaveLength(1);
-      expect(createdEvents()[0][0].eventId).toBe(saved.id);
+      const [created] = createdEvents()[0];
+      expect(created.eventId).toBe(saved.id);
+      expect(created.data.invoice.dueDate?.toISOString().slice(0, 10)).toBe(
+        due,
+      );
+      // En kladde udstedes bagefter; ellers oprettes den med sin status.
+      const issued = status !== "draft" && (withLines || !dueDate);
+      expect(events("invoice.sent")).toHaveLength(issued ? 1 : 0);
       expect(out.firstInvoice).toHaveBeenCalledTimes(1);
 
       for (const dryRun of [true, false]) {
@@ -501,6 +521,94 @@ describe.skipIf(!enabled)("import.run afbrudt", () => {
       ]);
     }
     expect(await stored(acc)).toEqual(before);
+  }, 60_000);
+
+  it.each([
+    { name: "uden linjer, uden frist", withLines: false, dueDate: undefined },
+    { name: "med linjer, med frist", withLines: true, dueDate: "2026-09-20" },
+  ])(
+    "udstedes den først en senere dag, beholder den sine datoer: $name",
+    async ({ withLines, dueDate }) => {
+      const { acc, run } = await world(45);
+      const local = [invoice({ withLines, dueDate })];
+      const drop = await interrupt(acc, "fakturaen udstedes");
+      await run(local);
+      await drop();
+      // Den blev importeret samme dag, som den er dateret.
+      await db
+        .update(invoices)
+        .set({ createdAt: new Date("2026-09-05T10:00:00Z") })
+        .where(eq(invoices.organizationId, acc.orgId));
+      const [before] = (await stored(acc)).invoices;
+
+      expect((await run(local)).errors).toEqual([]);
+      const [after] = (await stored(acc)).invoices;
+      expect(after).toMatchObject({
+        id: before.id,
+        status: "sent",
+        issueDate: before.issueDate,
+        dueDate: before.dueDate,
+      });
+      expect(after.issueDate.toISOString().slice(0, 10)).toBe("2026-09-05");
+      expect(after.dueDate?.toISOString().slice(0, 10)).toBe(
+        dueDate ?? "2026-10-20",
+      );
+    },
+    60_000,
+  );
+
+  it.each([
+    { name: "frist", over: { dueDate: "2026-09-30" } },
+    { name: "fakturadato", over: { issueDate: "2026-09-10" } },
+  ])(
+    "er kladdens $name en anden i appen, udstedes den ikke",
+    async ({ over }) => {
+      const { acc, run } = await world(45);
+      const other = invoice();
+      Object.assign(other.data, over);
+      const drop = await interrupt(acc, "fakturaen udstedes");
+      await run([invoice()]);
+      await drop();
+      const before = await stored(acc);
+      expect(before.invoices).toMatchObject([{ status: "draft" }]);
+
+      for (const dryRun of [true, false]) {
+        const again = await run([other], dryRun);
+        expect(again.report.invoices).toMatchObject({
+          created: 0,
+          existing: 1,
+          failed: 0,
+        });
+        expect(again.errors).toMatchObject([
+          {
+            message: expect.stringContaining(before.invoices[0].invoiceNumber),
+          },
+        ]);
+      }
+      expect(await stored(acc)).toEqual(before);
+
+      // Med samme datoer som i kladden udstedes den.
+      const same = await run([invoice({ dueDate: "2026-10-20" })]);
+      expect(same.errors).toEqual([]);
+      expect((await stored(acc)).invoices).toMatchObject([
+        { status: "sent", dueDate: before.invoices[0].dueDate },
+      ]);
+    },
+    60_000,
+  );
+
+  it("en frist, der er rettet efter afsendelsen, stopper ikke betalingen", async () => {
+    const { acc, run } = await world(45);
+    const drop = await interrupt(acc, "fakturaen bliver betalt");
+    await run([invoice({ status: "paid" })]);
+    await drop();
+    expect((await stored(acc)).invoices).toMatchObject([{ status: "sent" }]);
+
+    const again = await run([
+      invoice({ status: "paid", dueDate: "2026-09-30" }),
+    ]);
+    expect(again.errors).toEqual([]);
+    expect((await stored(acc)).invoices).toMatchObject([{ status: "paid" }]);
   }, 60_000);
 
   it("to samtidige importer giver én faktura", async () => {

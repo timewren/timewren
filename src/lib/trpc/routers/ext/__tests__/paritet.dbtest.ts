@@ -264,7 +264,7 @@ describe.skipIf(!enabled)("extension: desktop som web", () => {
         recipientEmail: "bogholder@kunde.test",
         expectedRecipient: "faktura@kunde.test",
       }),
-    ).toEqual({ success: true });
+    ).toEqual({ success: true, invoiceDueDate: row?.dueDate });
     row = await db.query.invoices.findFirst({
       where: eq(invoices.id, invoiceId),
     });

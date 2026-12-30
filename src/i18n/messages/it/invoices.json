@@ -175,7 +175,7 @@
     "amountPlaceholder": "0.00",
     "issueDate": "Data di emissione *",
     "dueDate": "Scadenza",
-    "dueDateHint": "Vuoto = impostata automaticamente dai termini di pagamento del cliente (altrimenti modello/14 giorni)",
+    "dueDateHint": "Vuoto = impostata automaticamente dai termini di pagamento del progetto o del cliente (altrimenti modello/14 giorni)",
     "template": "Modello di fattura",
     "defaultTemplate": "Modello predefinito",
     "defaultSuffix": " (predefinito)",
@@ -411,7 +411,7 @@
     "defaultTemplate": "Modello predefinito",
     "templateOption": "{name} (IVA {rate}%)",
     "paymentDays": "Termine di pagamento (giorni)",
-    "paymentDaysHint": "Vuoto = condizioni di pagamento del cliente",
+    "paymentDaysHint": "Vuoto = condizioni di pagamento del progetto o del cliente",
     "noteLabel": "Nota in fattura (facoltativa)",
     "notePlaceholder": "Es. Accordo di partnership tecnica, '{måned}'"
   },

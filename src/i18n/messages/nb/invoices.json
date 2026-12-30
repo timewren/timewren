@@ -175,7 +175,7 @@
     "amountPlaceholder": "0,00",
     "issueDate": "Fakturadato *",
     "dueDate": "Forfallsdato",
-    "dueDateHint": "Tomt = settes automatisk ut fra kundens betalingsbetingelser (ellers mal/14 dager)",
+    "dueDateHint": "Tomt = settes automatisk ut fra prosjektets eller kundens betalingsbetingelser (ellers mal/14 dager)",
     "template": "Fakturamal",
     "defaultTemplate": "Standardmal",
     "defaultSuffix": " (standard)",
@@ -412,7 +412,7 @@
     "defaultTemplate": "Standardmal",
     "templateOption": "{name} ({rate} % mva.)",
     "paymentDays": "Betalingsfrist (dager)",
-    "paymentDaysHint": "Tomt = kundens betalingsbetingelser",
+    "paymentDaysHint": "Tomt = prosjektets eller kundens betalingsbetingelser",
     "noteLabel": "Notat på fakturaen (valgfritt)",
     "notePlaceholder": "F.eks. Avtale om teknisk partnerskap, '{måned}'"
   },

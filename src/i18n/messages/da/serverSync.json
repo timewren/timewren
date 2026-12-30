@@ -159,7 +159,7 @@
       "creditNoteAmount": "En kreditnota skal have et beløb på 0 eller derunder",
       "invoiceIsDraft": "Faktura {id} er en kladde og kan ikke krediteres",
       "invoiceAlreadySaved": "Der er ikke oprettet en ny faktura. {number} i TimeTrack har samme kunde, beløb, dato og note og er sandsynligvis fra en import, der blev afbrudt. Åbn {number}, og se, om linjerne og tiden er med. Er den rigtig, skal du ikke gøre mere, men importen nævner den hver gang. Skal den ikke bruges, så slet kladden, eller krediter den, hvis den er sendt. Derefter kan fakturaen importeres.",
-      "invoiceDiffers": "Fakturaen er importeret tidligere, men {number} i TimeTrack har en anden status eller et andet beløb end i appen eller mangler linjer. Importen ændrer ikke en faktura, der allerede er importeret, og en slettet kladde importeres ikke igen. Åbn {number}, og ret den dér, hvis appen har ret.",
+      "invoiceDiffers": "Fakturaen er importeret tidligere, men {number} i TimeTrack har en anden status, et andet beløb eller en anden dato end i appen eller mangler linjer. Importen ændrer ikke en faktura, der allerede er importeret, og en slettet kladde importeres ikke igen. Åbn {number}, og ret den dér, hvis appen har ret.",
       "invoiceSavedTwice": "Fakturaen er importeret som {number}, men {other} i TimeTrack har samme kunde, beløb, dato og note og er sandsynligvis fra en import, der blev afbrudt. Importen har ikke ændret nogen af dem. Åbn begge, og sammenlign linjer og tid. Er den ene for meget, så slet den, hvis den er en kladde, eller krediter den, hvis den er sendt. Skal du bruge begge, skal du ikke gøre mere, men importen nævner dem hver gang.",
       "refMissing": {
         "client": "Kunde {id} blev ikke importeret",

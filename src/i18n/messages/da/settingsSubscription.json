@@ -133,7 +133,7 @@
     "priceSuffixMonthly": "kr./md. ekskl. moms",
     "adjust": "Justér pladser",
     "buy": "Køb pladser",
-    "note": "Dit nuværende pladstilkøb erstattes af det nye antal. Du gennemfører et nyt køb, og det gamle tilkøb annulleres automatisk. Din plan tillader op til {max} pladser i alt."
+    "note": "Du betaler for hele det nye antal, ikke kun for dem, du lægger til. Det nye antal gælder med det samme og erstatter dine nuværende ekstra pladser. De bliver ikke fornyet, og det, du har betalt for dem, trækkes ikke fra. Din plan tillader op til {max} pladser i alt."
   },
   "tiers": {
     "privat": {
@@ -166,7 +166,7 @@
     "title": "Opgradér din plan",
     "blocked": "I har {count, plural, one {# ekstra plads} other {# ekstra pladser}} som endnu ikke kan flyttes automatisk til {plan}. Kontakt os på support@timetrack.dk, så opgraderer vi jer uden at I mister pladser.",
     "to": "Opgradér til {plan}",
-    "note": "Ved opgradering gennemfører du et nyt køb. Dit nuværende abonnement annulleres automatisk når det nye er aktiveret."
+    "note": "Den nye plan gælder med det samme, og du betaler for hele planen. Dit nuværende abonnement bliver ikke fornyet, og det, du har betalt for det, trækkes ikke fra. Ekstra pladser ud over dem, den nye plan inkluderer, skal købes igen. Er du i en gratis prøve, betaler du først, når prøven slutter."
   },
   "choose": {
     "title": "Vælg din plan",

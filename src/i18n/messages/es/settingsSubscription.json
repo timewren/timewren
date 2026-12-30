@@ -127,7 +127,7 @@
     "priceSuffixMonthly": "kr./mes + IVA",
     "adjust": "Ajustar plazas",
     "buy": "Comprar plazas",
-    "note": "Tu ampliación actual de plazas se sustituye por el nuevo número. Realizas una compra nueva y la ampliación anterior se cancela automáticamente. Tu plan permite hasta {max} plazas en total."
+    "note": "Pagas por todo el nuevo número, no solo por las plazas que añades. El nuevo número se aplica de inmediato y sustituye tus plazas adicionales actuales. No se renovarán, y lo que pagaste por ellas no se descuenta. Tu plan permite hasta {max} plazas en total."
   },
   "tiers": {
     "privat": {
@@ -158,7 +158,7 @@
     "title": "Mejora tu plan",
     "blocked": "Tienes {count, plural, one {# plaza adicional} other {# plazas adicionales}} que todavía no se pueden pasar automáticamente a {plan}. Escríbenos a support@timetrack.dk y mejoraremos tu plan sin que pierdas plazas.",
     "to": "Mejorar a {plan}",
-    "note": "Al mejorar el plan realizas una compra nueva. Tu suscripción actual se cancela automáticamente cuando la nueva está activa."
+    "note": "El nuevo plan se aplica de inmediato y pagas por el plan completo. Tu suscripción actual no se renovará, y lo que pagaste por ella no se descuenta. Las plazas adicionales que no incluya el nuevo plan hay que comprarlas de nuevo. Si estás en una prueba gratuita, pagas cuando termine la prueba."
   },
   "choose": {
     "title": "Elige tu plan",

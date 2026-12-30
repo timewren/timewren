@@ -119,7 +119,7 @@
     "priceSuffixMonthly": "kr./mois HT",
     "adjust": "Ajuster les licences",
     "buy": "Acheter des licences",
-    "note": "Votre option de licences actuelle est remplacée par le nouveau nombre. Vous faites un nouvel achat et l'ancienne option est résiliée automatiquement. Votre formule autorise jusqu'à {max} licences au total."
+    "note": "Vous payez la totalité du nouveau nombre, pas seulement les licences que vous ajoutez. Le nouveau nombre s'applique immédiatement et remplace vos licences supplémentaires actuelles. Elles ne seront pas renouvelées, et ce que vous avez payé pour elles n'est pas déduit. Votre formule autorise jusqu'à {max} licences au total."
   },
   "tiers": {
     "privat": {
@@ -150,7 +150,7 @@
     "title": "Passer à une formule supérieure",
     "blocked": "Vous avez {count, plural, one {# licence supplémentaire} many {# de licences supplémentaires} other {# licences supplémentaires}} qui ne peuvent pas encore être transférées automatiquement vers {plan}. Écrivez-nous à support@timetrack.dk et nous ferons la mise à niveau sans perdre aucune licence.",
     "to": "Passer à {plan}",
-    "note": "En changeant de formule, vous faites un nouvel achat. Votre abonnement actuel est résilié automatiquement dès que le nouveau est actif."
+    "note": "La nouvelle formule s'applique immédiatement et vous en payez la totalité. Votre abonnement actuel ne sera pas renouvelé, et ce que vous avez payé pour lui n'est pas déduit. Les licences supplémentaires non incluses dans la nouvelle formule doivent être rachetées. Si vous êtes en essai gratuit, vous ne payez qu'à la fin de l'essai."
   },
   "choose": {
     "title": "Choisissez votre formule",

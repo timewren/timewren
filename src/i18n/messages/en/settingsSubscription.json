@@ -133,7 +133,7 @@
     "priceSuffixMonthly": "kr./mo excl. VAT",
     "adjust": "Adjust seats",
     "buy": "Buy seats",
-    "note": "Your current seat add-on is replaced by the new number. You make a new purchase and the old add-on is cancelled automatically. Your plan allows up to {max} seats in total."
+    "note": "You pay for the whole new number, not only the seats you add. The new number applies right away and replaces your current extra seats. They will not renew, and what you paid for them is not deducted. Your plan allows up to {max} seats in total."
   },
   "tiers": {
     "privat": {
@@ -166,7 +166,7 @@
     "title": "Upgrade your plan",
     "blocked": "You have {count, plural, one {# extra seat} other {# extra seats}} that cannot yet be moved automatically to {plan}. Contact us at support@timetrack.dk and we will upgrade you without losing any seats.",
     "to": "Upgrade to {plan}",
-    "note": "When you upgrade you make a new purchase. Your current subscription is cancelled automatically once the new one is active."
+    "note": "The new plan applies right away, and you pay for the whole plan. Your current subscription will not renew, and what you paid for it is not deducted. Extra seats beyond those included in the new plan must be bought again. If you are on a free trial, you pay when the trial ends."
   },
   "choose": {
     "title": "Choose your plan",

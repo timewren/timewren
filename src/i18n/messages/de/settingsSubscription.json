@@ -127,7 +127,7 @@
     "priceSuffixMonthly": "kr./Monat zzgl. MwSt.",
     "adjust": "Plätze anpassen",
     "buy": "Plätze kaufen",
-    "note": "Dein aktueller Platz-Zukauf wird durch die neue Anzahl ersetzt. Du schließt einen neuen Kauf ab, und der alte Zukauf wird automatisch gekündigt. Dein Tarif erlaubt insgesamt bis zu {max} Plätze."
+    "note": "Du zahlst für die gesamte neue Anzahl, nicht nur für die Plätze, die du hinzufügst. Die neue Anzahl gilt sofort und ersetzt deine aktuellen zusätzlichen Plätze. Sie werden nicht verlängert, und was du dafür bezahlt hast, wird nicht abgezogen. Dein Tarif erlaubt insgesamt bis zu {max} Plätze."
   },
   "tiers": {
     "privat": {
@@ -158,7 +158,7 @@
     "title": "Tarif upgraden",
     "blocked": "Ihr habt {count, plural, one {# zusätzlichen Platz} other {# zusätzliche Plätze}}, die noch nicht automatisch auf {plan} übertragen werden können. Schreibt uns an support@timetrack.dk, dann stellen wir euch ohne Platzverlust um.",
     "to": "Auf {plan} upgraden",
-    "note": "Beim Upgrade schließt du einen neuen Kauf ab. Dein aktuelles Abonnement wird automatisch gekündigt, sobald das neue aktiv ist."
+    "note": "Der neue Tarif gilt sofort, und du zahlst den vollen Preis dafür. Dein aktuelles Abonnement wird nicht verlängert, und was du dafür bezahlt hast, wird nicht abgezogen. Zusätzliche Plätze, die der neue Tarif nicht enthält, musst du neu kaufen. Bist du in einer kostenlosen Testphase, zahlst du erst, wenn sie endet."
   },
   "choose": {
     "title": "Wähle deinen Tarif",

@@ -290,6 +290,33 @@ describe("abonnementssiden", () => {
       },
     );
 
+    it.each(["active", "trialing"])(
+      "viser, hvad et køb koster oveni, og holder begge køb åbne (%s)",
+      async (status) => {
+        const { data, ...state } = plan(false);
+        mocks.details = {
+          ...state,
+          data: {
+            ...data,
+            status,
+            seatsPlanConfigured: true,
+            seatsPlanConfiguredByTier: { business: true },
+          },
+        };
+        mocks.seatsUsed = 7;
+        await render();
+        expect(container.textContent).toContain("seats.note");
+        expect(container.textContent).toContain("upgrade.note");
+        expect(button("upgrade.to")?.disabled).toBe(false);
+        await act(async () =>
+          container
+            .querySelector<HTMLButtonElement>('[aria-label="seats.more"]')
+            ?.click(),
+        );
+        expect(button("seats.adjust")?.disabled).toBe(false);
+      },
+    );
+
     it("viser kun næste fakturering, når planen fornyes", async () => {
       mocks.details = plan(true);
       await render();

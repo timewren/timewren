@@ -119,7 +119,7 @@
     "priceSuffixMonthly": "kr/ay KDV hariç",
     "adjust": "Koltukları ayarla",
     "buy": "Koltuk satın al",
-    "note": "Mevcut ek koltuk paketin yeni sayıyla değiştirilir. Yeni bir satın alma yaparsın ve eski paket otomatik iptal edilir. Planın toplamda en fazla {max} koltuğa izin verir."
+    "note": "Yalnızca eklediğin koltuklar için değil, yeni sayının tamamı için ödeme yaparsın. Yeni sayı hemen geçerli olur ve mevcut ek koltuklarının yerini alır. Eski koltuklar yenilenmez ve onlar için ödediğin tutar düşülmez. Planın toplamda en fazla {max} koltuğa izin verir."
   },
   "tiers": {
     "privat": {
@@ -150,7 +150,7 @@
     "title": "Planını yükselt",
     "blocked": "{plan} planına henüz otomatik taşınamayan {count, plural, one {# ek koltuğun} other {# ek koltuğun}} var. support@timetrack.dk adresinden bize ulaş, hiçbir koltuğunu kaybetmeden planını yükseltelim.",
     "to": "{plan} planına yükselt",
-    "note": "Planı yükselttiğinde yeni bir satın alma yaparsın. Yenisi etkinleşince mevcut aboneliğin otomatik iptal edilir."
+    "note": "Yeni plan hemen geçerli olur ve planın tamamı için ödeme yaparsın. Mevcut aboneliğin yenilenmez ve onun için ödediğin tutar düşülmez. Yeni plana dahil olmayan ek koltukları yeniden satın alman gerekir. Ücretsiz denemedeysen, ödemeyi deneme bitince yaparsın."
   },
   "choose": {
     "title": "Planını seç",

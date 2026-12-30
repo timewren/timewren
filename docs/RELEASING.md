@@ -5,14 +5,41 @@ Production follows released versions, not `main`.
 - Merge to `main`: pushes `:main` and `:<sha>` and smoke-tests the image. No
   deploy.
 - Tag `vX.Y.Z`: pushes `:<sha>` and smoke-tests the image. When every check is
-  green, the same image gets `:vX.Y.Z`, `:X.Y` and `:latest`. Then it deploys
-  production (Dokploy redeploys `:latest`, plus the cron sidecar) and verifies
-  it.
+  green, the same image gets `:vX.Y.Z`, `:X.Y` and `:latest`.
+- Production changes only when somebody deploys it in Dokploy, see
+  [Deploying production](#deploying-production). Never wait for it to happen by
+  itself.
 
 The same tags exist for `ghcr.io/mahope/timetrack-cron` (`:vX.Y.Z`, `:latest`, `:main`, `:<sha>`).
 
 `:latest` only moves when a release has passed the checks and the smoke test, so
-a production restart never picks up unreleased or rejected code.
+it never points at unreleased or rejected code.
+
+## Deploying production
+
+Autodeploy is off for the app and the cron sidecar, and it stays off, also after
+a release, until the maintainer decides otherwise. A merge, a tag or a new image
+does not put a new version in production.
+
+1. Take the database backup, and wait until it has finished. The app goes
+   through the database when it starts and can end up waiting for a backup that
+   is still running.
+2. In Dokploy, set the app's Docker image to the exact image that passed the
+   checks, with its full digest (`<image>@sha256:<64 characters>`), not a tag.
+   Change nothing else. Press Save, and then Deploy.
+3. Wait until `/api/health` answers 200 with the new `version` and
+   `checks.schema.status` `ok`. The previous version keeps running until the new
+   one is healthy. If it does not get healthy, Swarm keeps the previous one.
+   One good answer is not enough: Swarm can still roll back for 120 seconds. Run
+   `npm run release:verify` with the new version (see "Rollback" for an example).
+   It is done when every answer has been good for 3 minutes in a row.
+4. Leave the cron sidecar alone unless its image has changed.
+
+The `Deploy` job in `ci.yml` does not use the Autodeploy setting. On a release
+tag it asks Dokploy to deploy the app and the cron sidecar again with the images
+that are set there. With a digest, that is the same version once more. Do not
+rely on it to release anything, and do not push a tag at a time when neither may
+restart.
 
 ## Version numbers
 
@@ -79,13 +106,14 @@ reload" prompt read it.
 6. CI/CD runs checks, model tests and the build. The `Smoke test` job starts
    the published image on an empty PostgreSQL 18 and goes through sign-up,
    sign-in, client, project and time entry in a browser. If any of them fails,
-   no release tag moves and nothing is deployed. Then `Publish release tags` tags
-   the tested image, and the run deploys it. The
-   `Verify release` job then waits up to 12 minutes for production's
+   no release tag moves. Then `Publish release tags` tags the tested image.
+   Somebody has to put it in production, see
+   [Deploying production](#deploying-production). The
+   `Verify release` job waits up to 12 minutes for production's
    `/api/health` to answer 200 with `version` equal to
    `<version>-<short sha>`, and requires that for 3 minutes in a row, longer
    than Swarm's 120 s rollback window. The run is green only after that. If it
-   is red, production may still run the previous version or have been rolled
+   is red, the new version may not have been deployed yet, or it was rolled
    back: read the last answer in the job log, then see "Rollback". The job only
    reads; it never rolls back by itself. Check by hand that the error tracker
    shows no new errors.
@@ -170,8 +198,7 @@ If the older version is in the table under "Paused emails come back in older
 versions" below, follow the steps there instead. Otherwise point the Dokploy
 production app and the cron sidecar at the previous version's images, for example
 `ghcr.io/mahope/timetrack:v0.31.0` and `ghcr.io/mahope/timetrack-cron:v0.31.0`,
-and redeploy.
-Set both back to `:latest` before the next release.
+and press Deploy. The next release is set by hand too.
 A migration is not rolled back automatically, which is why migrations between
 releases are expand-only. The older version stays healthy on the newer schema.
 Sign-ups that wait for the email address to be confirmed are completed by the

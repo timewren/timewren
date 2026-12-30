@@ -11,7 +11,7 @@
 
 The clients have their own version lines and release when they change, not with every web release. The extension continues its existing numbering (2.x).
 
-TimeTrack Cloud runs released versions too: a merge to `main` builds an image but does not deploy, and production is updated from the same `vX.Y.Z` tags (see [RELEASING.md](../RELEASING.md)). Cloud and self-hosted therefore share one version line.
+TimeTrack Cloud runs released versions too: a merge to `main` builds an image but does not deploy, and production is updated by hand to the image of a released version (see [RELEASING.md](../RELEASING.md)). Cloud and self-hosted therefore share one version line.
 
 ## Semantic Versioning in 0.x
 

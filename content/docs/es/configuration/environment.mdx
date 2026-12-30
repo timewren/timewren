@@ -326,6 +326,7 @@ Compose define algunas de estas variables por sí mismo; se listan para que sepa
 | `ALUNTA_PLAN_LEGACY_BUSINESS` | vacío | no | no | IDs de plan en Alunta del plan Business heredado. |
 | `ALUNTA_PLAN_LEGACY_TEAM_SEATS` | vacío | no | no | ID del plan en Alunta para puestos adicionales del plan Team heredado. |
 | `ALUNTA_PLAN_LEGACY_BUSINESS_SEATS` | vacío | no | no | ID del plan en Alunta para puestos adicionales del plan Business heredado. |
+| `AUTOMATIC_SEAT_STOPS` | ninguno | no | no | Solo Alunta. Con `true`, la aplicación deja de renovar el último puesto adicional cuando nadie lo usa y los puestos que una compra pagada ha sustituido. Cualquier otro valor: desactivado, y no se cancela nada. Si nadie usa los puestos adicionales, la cantidad se reduce igualmente a uno, que se sigue renovando, y la comprobación diaria lo cuenta. |
 | `STRIPE_SECRET_KEY` | ninguno | no | no | Activa la facturación y habilita Stripe. |
 | `STRIPE_WEBHOOK_SECRET` | ninguno | no | no | Verifica los webhooks de Stripe. |
 | `STRIPE_TAX_ENABLED` | `false` | no | no | `true` activa Stripe Tax. |

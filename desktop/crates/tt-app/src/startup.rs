@@ -7,6 +7,7 @@
 
 use std::sync::Arc;
 
+use crate::app::UserNotice;
 use crate::backend::Backend as _;
 use crate::backend::repo::RepoBackend;
 use crate::backend::services::{Detection, data_dir};
@@ -107,23 +108,18 @@ fn migrate_from_0_2(dir: &std::path::Path) -> Option<(migrate::MigrationReport, 
 /// flyttet med fra 0.2, så det sættes først. Beskeden vises i onboardingen.
 /// Er den gennemført, vises den kun ved den start, hvor der blev flyttet
 /// noget: en overgang, der før gik i stå, kan lykkes i en senere udgave.
-/// Er brugeren logget ind imens (`cloud`), ses de flyttede data ikke, for de
-/// ligger i den lokale database.
 fn migration_notice(
     migration: Option<(migrate::MigrationReport, bool)>,
     onboarding: bool,
     cloud: bool,
     language: Option<backend::Language>,
-) -> Option<String> {
+) -> Option<UserNotice> {
     if let Some(lang) = language {
         crate::i18n::set(lang);
     }
     let (report, tried) = migration?;
-    let mut text = (onboarding || tried).then(|| report.notice()).flatten()?;
-    if cloud && report.error.is_none() && report.customers + report.projects + report.entries > 0 {
-        text = format!("{text} {}.", crate::i18n::t("migrering.on_computer"));
-    }
-    Some(text)
+    let text = (onboarding || tried).then(|| report.notice_for(cloud)).flatten()?;
+    Some(UserNotice { text: text.into(), error: report.error.is_some() })
 }
 
 fn device(dir: &std::path::Path) -> Option<tt_data::DeviceInfo> {
@@ -231,7 +227,8 @@ mod tests {
         };
         let en = migration_notice(Some((report.clone(), true)), true, false, Some(backend::Language::En)).unwrap();
         crate::i18n::set(backend::Language::Da);
-        assert!(en.contains("We moved 2 clients"), "{en}");
+        assert!(en.text.contains("We moved 2 customers"), "{en:?}");
+        assert!(!en.error, "flytningen lykkedes");
         assert_eq!(migration_notice(None, true, false, Some(backend::Language::Da)), None);
     }
 
@@ -253,10 +250,28 @@ mod tests {
     fn beskeden_siger_hvor_dataene_er_naar_man_er_logget_ind() {
         let notice = |entries, cloud| {
             let report = migrate::MigrationReport { found: true, settings: true, entries, ..Default::default() };
-            migration_notice(Some((report, true)), false, cloud, Some(backend::Language::Da)).unwrap()
+            migration_notice(Some((report, true)), false, cloud, Some(backend::Language::Da)).unwrap().text
         };
         assert!(notice(3, true).ends_with("under Indstillinger → Konto."), "{}", notice(3, true));
         assert!(!notice(3, false).contains("Konto"));
+        // Før en liste, der kan være lang nok til at skulle rulles.
+        let mut report = migrate::MigrationReport { found: true, entries: 3, ..Default::default() };
+        report.not_moved.other = vec!["Faktura".into()];
+        let text = migration_notice(Some((report, true)), false, true, Some(backend::Language::Da)).unwrap().text;
+        assert!(text.find("Konto").unwrap() < text.find("• Faktura").unwrap(), "{text}");
         assert!(!notice(0, true).contains("Konto"), "intet flyttet");
+    }
+
+    /// Rød kant er kun til en flytning, der fejlede. Poster, der blev liggende, er ikke en fejl.
+    #[test]
+    fn beskeden_er_kun_en_fejl_naar_flytningen_fejlede() {
+        let error = |error: Option<&str>, entries| {
+            let mut report = migrate::MigrationReport { found: true, customers: 2, ..Default::default() };
+            report.error = error.map(Into::into);
+            report.not_moved.entries = entries;
+            migration_notice(Some((report, true)), false, false, Some(backend::Language::Da)).unwrap().error
+        };
+        assert!(!error(None, 0) && !error(None, 3));
+        assert!(error(Some("disk"), 0));
     }
 }

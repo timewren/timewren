@@ -38,7 +38,8 @@ import { captureRouteError } from "@/lib/utils/sentry";
  * pladser. TimeTrack er sandheden for forbruget; Alunta følger med op ved
  * invitation og ned ved medlemsfjernelse/daglig afstemning. Alunta kan ikke
  * have 0 på et pladsabonnement, så bruges ingen ekstra pladser, sættes det til 1,
- * og fornyelsen stoppes, når det er entydigt (empty-seats.ts).
+ * og fornyelsen stoppes, når det er entydigt og AUTOMATIC_SEAT_STOPS er tændt
+ * (empty-seats.ts).
  *
  * Undtagelsen er pladser fra et køb, der har erstattet andre pladser. Der har
  * kunden selv valgt antallet, så det hæves kun af et nyt køb eller af en
@@ -54,6 +55,8 @@ export type SeatsSyncResult =
       changed: boolean;
       /** Flere er i brug, end kunden har købt, og antallet er ikke hævet. */
       short?: boolean;
+      /** En tom plads fornyes stadig, fordi AUTOMATIC_SEAT_STOPS er slukket. */
+      held?: boolean;
     }
   /** `error`: vi kunne ikke få svar, så det er uvist, om antallet passer. */
   | { ok: false; reason: string; error?: unknown };
@@ -243,8 +246,10 @@ async function syncSeats(
   }
 
   let stopped = false;
+  let held = false;
   if (seatsUsed <= included) {
     const result = await stopLastSeat(db, sub);
+    held = result.state === "held";
     if (result.state === "unknown") return { ok: false, reason: result.reason };
     stopped = result.state === "stopped";
     if (result.state === "stopped") {
@@ -264,6 +269,7 @@ async function syncSeats(
     quantity,
     maxSeats,
     changed: changeQuantity || changeMaxSeats || stopped,
+    ...(held && { held }),
   };
 }
 

@@ -24,7 +24,7 @@
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
-use chrono::{DateTime, Local, NaiveDate, NaiveDateTime, Utc};
+use chrono::{DateTime, Datelike as _, Local, NaiveDate, NaiveDateTime, Utc};
 use futures_lite::future::block_on;
 use rusqlite::{Connection, OpenFlags, OptionalExtension};
 use rust_decimal::Decimal;
@@ -37,6 +37,7 @@ use tt_data::{
 use crate::backend::aktivitet::local_instants;
 use crate::backend::{AiMode, Appearance, Language, Settings};
 use crate::i18n::{t, tf, tf_n};
+use crate::ui::format::month;
 
 /// Den gamle apps bundle-id og datamappe.
 pub const OLD_IDENTIFIER: &str = "dk.timetrack.desktop";
@@ -113,8 +114,16 @@ pub struct MigrationReport {
 }
 
 impl MigrationReport {
-    /// Dansk besked til onboardingen, eller `None`, når der intet er at sige.
+    /// Beskeden til brugeren, eller `None`, når der intet er at sige. Hvert emne
+    /// får sit eget afsnit. Det, der ikke kom med, står som en liste til sidst
+    /// i sit afsnit, så en lang liste kan læses.
     pub fn notice(&self) -> Option<String> {
+        self.notice_for(false)
+    }
+
+    /// `cloud`: brugeren er logget ind og ser derfor ikke de flyttede data, som
+    /// ligger i den lokale database. Det står før listen, så det ses uden at rulle.
+    pub fn notice_for(&self, cloud: bool) -> Option<String> {
         if !self.found {
             return None;
         }
@@ -151,8 +160,9 @@ impl MigrationReport {
                     ("cards", &self.punch_cards.to_string()),
                 ],
             ));
-            if self.merged {
-                parts.push(t("migrering.merged").into());
+            if self.merged && let Some(moved) = parts.last_mut() {
+                moved.push_str(". ");
+                moved.push_str(t("migrering.merged"));
             }
         } else if self.settings && !self.was_logged_in {
             parts.push(t("migrering.settings").into());
@@ -160,9 +170,9 @@ impl MigrationReport {
         let left = &self.not_moved;
         if left.entries > 0 {
             const SHOWN: usize = 10;
-            let mut dates = left.dates.iter().take(SHOWN).cloned().collect::<Vec<_>>().join(", ");
+            let mut dates = left.dates.iter().take(SHOWN).map(|d| day(d)).collect::<Vec<_>>().join(", ");
             if left.dates.len() > SHOWN {
-                dates.push('…');
+                dates.push_str(", …");
             }
             let n = left.entries as usize;
             parts.push(match &left.file {
@@ -170,13 +180,9 @@ impl MigrationReport {
                 None => tf_n("migrering.not_moved_no_file", n, &[("dates", &dates)]),
             });
         }
-        const SHOWN_OTHER: usize = 5;
-        parts.extend(left.other.iter().take(SHOWN_OTHER).cloned());
-        if left.other.len() > SHOWN_OTHER {
-            parts.push(tf_n("migrering.left.more", left.other.len() - SHOWN_OTHER, &[]));
-        }
         if let Some(start) = self.running_since {
-            let start = start.with_timezone(&Local).format("%Y-%m-%d %H:%M").to_string();
+            let start = start.with_timezone(&Local);
+            let start = format!("{} {}", long_day(start.date_naive()), start.format("%H:%M"));
             parts.push(tf("migrering.running", &[("start", &start)]));
         }
         if self.license_moved {
@@ -190,8 +196,26 @@ impl MigrationReport {
         if self.gave_up {
             parts.push(t("migrering.gave_up").into());
         }
-        (!parts.is_empty()).then(|| parts.join(". ") + ".")
+        if cloud && self.error.is_none() && self.customers + self.projects + self.entries > 0 {
+            parts.push(t("migrering.on_computer").into());
+        }
+        let mut parts: Vec<String> = parts.into_iter().map(|p| p + ".").collect();
+        if !left.other.is_empty() {
+            parts.push(format!("{}:\n• {}", t("migrering.left.title"), left.other.join("\n• ")));
+        }
+        (!parts.is_empty()).then(|| parts.join("\n\n"))
     }
+}
+
+/// En gemt dag (`2026-03-04`) på brugerens sprog: "4. marts 2026". Året er
+/// altid med, for gamle data kan gå flere år tilbage. En ulæselig dag vises,
+/// som den står.
+fn day(s: &str) -> String {
+    NaiveDate::parse_from_str(s, "%Y-%m-%d").map_or_else(|_| s.to_owned(), long_day)
+}
+
+fn long_day(d: NaiveDate) -> String {
+    format!("{}. {} {}", d.day(), month(d.month()), d.year())
 }
 
 /// Den gamle apps datamappe på denne maskine. `TT_OLD_DATA_DIR` overstyrer

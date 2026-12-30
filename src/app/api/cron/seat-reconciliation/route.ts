@@ -1,4 +1,4 @@
-import { count, eq, isNotNull } from "drizzle-orm";
+import { and, count, eq, isNotNull } from "drizzle-orm";
 import {
   type AluntaSubscription,
   alunta,
@@ -81,6 +81,8 @@ export const GET = withCronLogging("seat-reconciliation", async (_request) => {
   let checked = 0;
   let corrected = 0;
   let overSeat = 0;
+  /** Kun antallet: så mange tomme pladser ville være stoppet. */
+  let emptySeatsHeld = 0;
   let failed = 0;
 
   const errors: CronFailure[] = [];
@@ -134,9 +136,20 @@ export const GET = withCronLogging("seat-reconciliation", async (_request) => {
           reason: "daglig afstemning",
         });
         if (synced.ok && synced.changed) corrected++;
+        if (synced.ok && synced.held) emptySeatsHeld++;
         short = synced.ok && !!synced.short;
         if (!synced.ok && synced.error) partFailed(synced.error, "pladsantal");
       }
+
+      // Læst igen: afstemningen ovenfor kan have sat antallet efter ét af flere
+      // tilkøb, og en webhook kan have ændret rækken, siden kørslen begyndte.
+      // Før opslaget hos Alunta, så et køb imens ikke overskrives med det gamle.
+      const saved = await db.query.subscriptions.findFirst({
+        where: eq(subscriptions.id, sub.id),
+        columns: { maxSeats: true, planTier: true, aluntaSubscriptionId: true },
+      });
+      // Er planen skiftet imens, gælder opslaget nedenfor den gamle.
+      if (saved?.aluntaSubscriptionId !== sub.aluntaSubscriptionId) continue;
 
       const { data: aluntaSub } = await alunta.subscriptions.get(
         sub.aluntaSubscriptionId as string,
@@ -188,13 +201,26 @@ export const GET = withCronLogging("seat-reconciliation", async (_request) => {
         .where(eq(members.organizationId, sub.organizationId as string));
 
       // 1) maxSeats afviger fra Alunta → auto-korrigér (Alunta = sandhed)
-      if (sub.maxSeats !== expectedSeats || sub.planTier !== planTier) {
-        await db
+      if (saved.maxSeats !== expectedSeats || saved.planTier !== planTier) {
+        const written = await db
           .update(subscriptions)
           .set({ maxSeats: expectedSeats, seatCount: expectedSeats, planTier })
-          .where(eq(subscriptions.id, sub.id));
+          .where(
+            and(
+              eq(subscriptions.id, sub.id),
+              eq(
+                subscriptions.aluntaSubscriptionId,
+                sub.aluntaSubscriptionId as string,
+              ),
+              eq(subscriptions.maxSeats, saved.maxSeats),
+              eq(subscriptions.planTier, saved.planTier),
+            ),
+          )
+          .returning({ id: subscriptions.id });
+        // En webhook har ændret rækken imens. Den ved bedst.
+        if (written.length === 0) continue;
         // Tier rettet til Virksomhed → enterprise-modulet (best-effort).
-        if (sub.planTier !== planTier) {
+        if (saved.planTier !== planTier) {
           await grantEnterpriseForTierSafe(
             db,
             sub.organizationId,
@@ -204,7 +230,7 @@ export const GET = withCronLogging("seat-reconciliation", async (_request) => {
         }
         corrected++;
         await notifyAdmin("seat_drift", {
-          reason: `Auto-korrigeret for org ${sub.organizationId}: maxSeats ${sub.maxSeats} → ${expectedSeats}, tier ${sub.planTier} → ${planTier} (Alunta ${sub.aluntaSubscriptionId}). Sandsynligvis en mistet webhook. Tjek admin/webhooks.`,
+          reason: `Auto-korrigeret for org ${sub.organizationId}: maxSeats ${saved.maxSeats} → ${expectedSeats}, tier ${saved.planTier} → ${planTier} (Alunta ${sub.aluntaSubscriptionId}). Sandsynligvis en mistet webhook. Tjek admin/webhooks.`,
         });
       }
 
@@ -272,6 +298,7 @@ export const GET = withCronLogging("seat-reconciliation", async (_request) => {
     metadata: {
       corrected,
       overSeat,
+      emptySeatsHeld,
       skippedInactive: subs.length - active.length - planOver.length,
       paidSeatsAfterPlan: paidSeats,
       pendingStops,

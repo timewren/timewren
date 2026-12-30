@@ -1028,6 +1028,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
     });
 
     describe("pladser, når invitationen er udløbet", () => {
+      afterEach(() => vi.unstubAllEnvs());
       const own = { ...waiting, otherOrgs: 1 };
       /** Organisationens pladser betales efter forbrug i Alunta. */
       const paySeats = (orgId: string) => {
@@ -1086,6 +1087,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
       }
 
       it("bekræftet under afstemningen: antallet af betalte pladser stiger ikke", async () => {
+        vi.stubEnv("AUTOMATIC_SEAT_STOPS", "true");
         const { orgId, invitationId, email } = await invite({ seats: 3 });
         await paySeats(orgId);
         const colleague = randomUUID();
@@ -1129,6 +1131,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
       });
 
       it("fjernes den sidste ekstra bruger, stopper fornyelsen, og en ny invitation får den til at fortsætte", async () => {
+        vi.stubEnv("AUTOMATIC_SEAT_STOPS", "true");
         const { orgId } = await invite({ seats: 3 });
         await paySeats(orgId);
         h.quantity = 1;

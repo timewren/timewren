@@ -18,7 +18,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use crate::ui::Icon;
-use crate::app::AppCtx;
+use crate::app::{AppCtx, UserNotice};
 use crate::backend::{ImportReport, LoginStart, Permission, PermissionState, Permissions};
 use crate::brand::{self, Brand, brand};
 use crate::i18n::{t, tf};
@@ -288,7 +288,7 @@ pub struct OnboardingView {
     note: Option<SharedString>,
     busy: bool,
     /// Besked om overgangen fra 0.2.x (pakning, `migrate::MigrationReport::notice`).
-    migration_notice: Option<SharedString>,
+    migration_notice: Option<UserNotice>,
     focus: FocusHandle,
     _subs: Vec<Subscription>,
 }
@@ -363,8 +363,8 @@ impl OnboardingView {
     }
 
     /// Vis, hvad der er flyttet fra 0.2.x, og om man skal logge ind igen.
-    pub fn set_migration_notice(&mut self, text: Option<String>, cx: &mut Context<Self>) {
-        self.migration_notice = text.map(SharedString::from);
+    pub fn set_migration_notice(&mut self, notice: Option<UserNotice>, cx: &mut Context<Self>) {
+        self.migration_notice = notice;
         cx.notify();
     }
 
@@ -640,10 +640,12 @@ impl OnboardingView {
         v_flex()
             .gap_4()
             .child(ui::heading(b, "velkommen-titel", t("onboarding.choose.title"), 1))
-            .when_some(self.migration_notice.clone(), |el, text| {
+            .when_some(self.migration_notice.clone(), |el, notice| {
                 el.child(
                     ui::card(b, "migrering", t("onboarding.migration.title"))
-                        .child(ui::text("migrering-tekst", text).text_sm()),
+                        // Som i vinduet: rød kant, når flytningen fejlede.
+                        .when(notice.error, |card| card.role(Role::Alert).border_color(b.danger))
+                        .child(ui::text("migrering-tekst", notice.text).text_sm()),
                 )
             })
             .child(ui::muted(
@@ -1388,6 +1390,20 @@ mod probe_tests {
 
     fn has(cx: &mut TestAppContext, h: AnyWindowHandle, part: &str) -> bool {
         testing::a11y(cx, h).has_label_containing(part)
+    }
+
+    /// En flytning fra 0.2, der fejlede, er en advarsel og ikke et almindeligt kort.
+    #[gpui_kit::test]
+    fn en_fejlet_flytning_er_en_advarsel(cx: &mut TestAppContext) {
+        use gpui_kit::Role;
+        let (h, v) = open_onboarding(cx, testing::mock());
+        for (error, role) in [(false, Role::Group), (true, Role::Alert)] {
+            let notice = crate::app::UserNotice { text: "Om flytningen".into(), error };
+            v.update(cx, |v, cx| v.set_migration_notice(Some(notice), cx));
+            settle(cx, h);
+            let set = cx.update_window(h, |_, w, _| w.find("migrering").role()).unwrap();
+            assert_eq!(set, Some(role), "fejl: {error}");
+        }
     }
 
     #[gpui_kit::test]

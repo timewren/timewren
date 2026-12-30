@@ -3,6 +3,7 @@ import {
   cancelUnlessEnding,
   isUnderCancellation,
 } from "@/lib/billing/alunta-ending";
+import { automaticSeatStopsEnabled } from "@/lib/billing/automatic-seat-stops";
 import {
   alarmSeatAddOns,
   boughtSeats,
@@ -51,6 +52,8 @@ const OTHER_CALL_MS = 1_000;
 
 export type StopEmptyResult =
   | { state: "stopped"; uuid: string }
+  /** Pladsen ville være stoppet, men AUTOMATIC_SEAT_STOPS er slukket. */
+  | { state: "held" }
   /** Der var intet at gøre, eller det er ikke entydigt og er meldt. */
   | { state: "left" }
   | { state: "unknown"; reason: string };
@@ -108,6 +111,7 @@ export async function stopLastSeat(
     // Løber pladsen en time efter et stop, gælder sporet af det ikke længere.
     const settled = new Date(Date.now() - UNSETTLED_MS);
     if (last && last.savedAt >= settled) return { state: "left" };
+    if (!automaticSeatStopsEnabled()) return { state: "held" };
     if (last) await clearSeatStop(db, seatUuid, settled);
     return (await stopSeat(db, owner, planUuid, seatUuid))
       ? { state: "stopped", uuid: seatUuid }

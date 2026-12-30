@@ -38,7 +38,7 @@ vi.mock("@/lib/notifications/admin", () => ({
 
 import { POST as webhook } from "@/app/api/alunta/webhook/route";
 import { GET as reconcile } from "@/app/api/cron/seat-reconciliation/route";
-import { AluntaApiError, alunta } from "@/lib/alunta";
+import { AluntaApiError, type AluntaSubscription, alunta } from "@/lib/alunta";
 import {
   nextSeatIsAutomatic,
   resumeSeatsInUse,
@@ -134,15 +134,14 @@ describe.skipIf(!enabled)("tomme ekstra pladser", () => {
       .set({ updatedAt: new Date(Date.now() - 2 * 60 * 60 * 1000) })
       .where(eq(verifications.id, `seat-stop:${seats}`));
   /** Alunta fortæller, at pladserne er genoptaget. */
-  const deliverResumed = (quantity = fake.sub(seats).quantity) => {
+  const deliverResumed = (quantity = fake.sub(seats).quantity) =>
+    deliver("resumed", { ...fake.sub(seats), status: "active", quantity });
+  const deliver = (event: string, subscription: AluntaSubscription) => {
     const body = JSON.stringify({
-      event: "subscription.resumed",
+      event: `subscription.${event}`,
       test_mode: false,
       timestamp: new Date().toISOString(),
-      data: {
-        external_customer_id: acc.orgId,
-        subscription: { ...fake.sub(seats), status: "active", quantity },
-      },
+      data: { external_customer_id: acc.orgId, subscription },
     });
     return webhook(
       new Request("http://test/webhook", {
@@ -181,6 +180,7 @@ describe.skipIf(!enabled)("tomme ekstra pladser", () => {
       ALUNTA_PLAN_BUSINESS_SEATS: BUSINESS_SEATS,
       ALUNTA_WEBHOOK_SECRET: "attrap",
       CRON_SECRET: "cron",
+      AUTOMATIC_SEAT_STOPS: "true",
     })) {
       vi.stubEnv(name, value);
     }
@@ -349,6 +349,121 @@ describe.skipIf(!enabled)("tomme ekstra pladser", () => {
     expect(await sync()).toMatchObject({ ok: false });
     expect(fake.writes).toEqual([`cancel:${seats}`]);
     expect(seatCharges()).toEqual([]);
+  });
+
+  describe("to tilkøb løber ved siden af hinanden, og begge er betalt", () => {
+    const second = () => `andre-${acc.userId}`;
+    /** 3 + 2 betalte pladser, og 3 af dem er i brug. */
+    beforeEach(async () => {
+      addSeats(3);
+      fake.add(second(), {
+        plan: SEATS_PLAN,
+        quantity: 2,
+        paidDays: 20,
+        externalId: acc.orgId,
+        customer: `cust-${acc.userId}`,
+      });
+      for (let i = 0; i < 3; i++) await seedMember(acc);
+      await set({ maxSeats: 7, seatCount: 7 });
+    });
+
+    it("kunden har alle pladserne efter hver daglig kørsel", async () => {
+      for (let day = 0; day < 3; day++) {
+        await cron();
+        expect(await row()).toMatchObject({ maxSeats: 7, seatCount: 7 });
+      }
+      expect(fake.writes).toEqual([]);
+    });
+
+    it("skifter kunden plan under kørslen, skrives den gamle plan ikke tilbage", async () => {
+      const upgraded = {
+        planTier: "business",
+        aluntaSubscriptionId: `ny-${acc.userId}`,
+        maxSeats: 10,
+        seatCount: 10,
+      };
+      const { get } = fake.api;
+      let switched = false;
+      fake.api.get = async (uuid: string) => {
+        if (uuid === base) {
+          await set(upgraded);
+          switched = true;
+        }
+        return get(uuid);
+      };
+      await cron();
+      expect(switched).toBe(true);
+      expect(await row()).toMatchObject(upgraded);
+    });
+
+    describe.each(["updated", "renewed", "resumed"])(
+      "beskeden subscription.%s om det ene",
+      (event) => {
+        it("sætter ikke antallet ned til det ene", async () => {
+          for (const uuid of [seats, second()]) {
+            expect((await deliver(event, fake.sub(uuid))).status).toBe(200);
+            expect(await row()).toMatchObject({ maxSeats: 7, seatCount: 7 });
+          }
+        });
+
+        it("retter et antal, der er for lavt", async () => {
+          await set({ maxSeats: 5, seatCount: 5 });
+          expect((await deliver(event, fake.sub(seats))).status).toBe(200);
+          expect(await row()).toMatchObject({ maxSeats: 7, seatCount: 7 });
+        });
+
+        it("svarer Alunta ikke, ændres intet, og beskeden leveres igen", async () => {
+          const { listAllForCustomer } = fake.api;
+          fake.api.listAllForCustomer = async () => {
+            throw new Error("timeout");
+          };
+          expect((await deliver(event, fake.sub(seats))).status).toBe(503);
+          expect((await row()).maxSeats).toBe(7);
+          fake.api.listAllForCustomer = listAllForCustomer;
+          expect((await deliver(event, fake.sub(seats))).status).toBe(200);
+          expect((await row()).maxSeats).toBe(7);
+        });
+
+        it.each([
+          ["er tom", () => true],
+          ["mangler pladserne", (uuid: string) => uuid === seats],
+        ])("Aluntas liste %s: antallet i beskeden gælder", async (_n, gone) => {
+          const { listAllForCustomer } = fake.api;
+          fake.api.listAllForCustomer = async (ids, customer) =>
+            (await listAllForCustomer(ids, customer)).filter(
+              (s) => !gone(s.uuid),
+            );
+          expect((await deliver(event, fake.sub(seats))).status).toBe(200);
+          expect((await row()).maxSeats).toBe(7);
+          await set({ maxSeats: 2, seatCount: 2 });
+          expect((await deliver(event, fake.sub(seats))).status).toBe(200);
+          expect((await row()).maxSeats).toBe(5);
+        });
+
+        it("har kunden sat antallet ned, følger rækken med", async () => {
+          fake.sub(seats).quantity = 1;
+          expect((await deliver(event, fake.sub(seats))).status).toBe(200);
+          expect((await row()).maxSeats).toBe(5);
+        });
+
+        it("er pladsernes ejer uvis, bliver antallet ikke lavere", async () => {
+          const other = await seedAccount();
+          await db
+            .update(subscriptions)
+            .set({
+              planTier: "team",
+              aluntaSubscriptionId: `base-${other.userId}`,
+              aluntaCustomerId: `cust-${acc.userId}`,
+            })
+            .where(eq(subscriptions.organizationId, other.orgId));
+          fake.sub(second()).external_customer_id = null;
+          for (const uuid of [seats, second()]) {
+            expect((await deliver(event, fake.sub(uuid))).status).toBe(200);
+            expect((await row()).maxSeats).toBe(7);
+          }
+        });
+      },
+    );
   });
 
   describe("fejl hos Alunta undervejs", () => {
@@ -2913,6 +3028,258 @@ describe.skipIf(!enabled)("tomme ekstra pladser", () => {
       expect(
         vi.mocked(alunta.checkoutSessions.create).mock.lastCall?.[0].metadata,
       ).toMatchObject({ ending_seat_uuids: [seats] });
+    });
+  });
+
+  describe("automatisk stop er slukket", () => {
+    /** Alt, den seneste daglige kørsel skrev. */
+    const metadata = async () => {
+      const run = await db.query.cronJobLogs.findFirst({
+        where: eq(cronJobLogs.jobName, "seat-reconciliation"),
+        orderBy: desc(cronJobLogs.startedAt),
+      });
+      return run?.metadata as Record<string, unknown>;
+    };
+    const cancels = () => fake.writes.filter((w) => w.startsWith("cancel:"));
+
+    it.each([undefined, "", "1", "TRUE", "yes", " true", "false"])(
+      "værdien %j: intet opsiges, pladsen fornyes som før, og kørslen skriver kun et antal",
+      async (value) => {
+        vi.stubEnv("AUTOMATIC_SEAT_STOPS", value);
+        await cron();
+        await sync();
+        expect(fake.writes).toEqual([]);
+        expect(await trace()).toBeUndefined();
+        expect((await row()).maxSeats).toBe(3);
+        const written = await metadata();
+        expect(written.emptySeatsHeld).toBeGreaterThanOrEqual(1);
+        expect(typeof written.emptySeatsHeld).toBe("number");
+        expect(JSON.stringify(written)).not.toContain(acc.orgId);
+        expect(JSON.stringify(written)).not.toContain(seats);
+        fake.advance(30);
+        expect(seatCharges().length).toBeGreaterThan(0);
+      },
+    );
+
+    it("tændt findes tomme pladser ikke i antallet, for de er stoppet", async () => {
+      vi.stubEnv("AUTOMATIC_SEAT_STOPS", "true");
+      await cron();
+      expect(cancels()).toEqual([`cancel:${seats}`]);
+      expect((await metadata()).emptySeatsHeld).toBe(0);
+    });
+
+    describe("med indstillingen slukket", () => {
+      beforeEach(() => vi.stubEnv("AUTOMATIC_SEAT_STOPS", ""));
+
+      it("er flere pladser tomme, sættes antallet ned til 1 som hidtil", async () => {
+        fake.sub(seats).quantity = 3;
+        await set({ maxSeats: 5, seatCount: 5 });
+        expect(await sync()).toMatchObject({ ok: true, maxSeats: 3 });
+        expect(fake.writes).toEqual([`quantity:${seats}:1`]);
+      });
+
+      it("en ny kollega får den tomme plads uden et køb", async () => {
+        await cron();
+        expect(await nextSeatIsAutomatic(acc.orgId)).toBe(true);
+        expect(await tryAutoExpandSeats(acc.orgId)).toMatchObject({
+          expanded: true,
+          newMaxSeats: 3,
+        });
+        expect(cancels()).toEqual([]);
+      });
+
+      it("siden siger ikke, at vi har stoppet pladsen, og salget er åbent", async () => {
+        const create = vi.mocked(alunta.checkoutSessions.create);
+        create.mockResolvedValue({
+          data: { checkout_url: "https://betaling.example.test" },
+        } as never);
+        await cron();
+        const api = webCaller(acc).subscription;
+        expect(await api.seatAddOns()).toMatchObject({
+          renewing: 1,
+          stoppedEmpty: false,
+        });
+        await api.purchaseExtraSeats({ totalExtraSeats: 2 });
+        expect(create.mock.lastCall?.[0].metadata).toMatchObject({
+          replaces_subscription_uuids: [seats],
+        });
+      });
+
+      it("kunden kan selv stoppe pladsen og fortryde", async () => {
+        const api = webCaller(acc).subscription;
+        const org = { organizationId: acc.orgId };
+        await api.stopSeats(org);
+        expect(fake.sub(seats).status).toBe("under_cancellation");
+        await api.keepSeats(org);
+        expect(fake.sub(seats).status).toBe("active");
+        await cron();
+        expect(cancels()).toEqual([`cancel:${seats}`]);
+      });
+
+      it("løber afløste pladser ved siden af købet, opsiges intet, og vi får besked", async () => {
+        const purchase = `koeb-${acc.userId}`;
+        fake.add(purchase, {
+          plan: SEATS_PLAN,
+          quantity: 2,
+          paidDays: 20,
+          externalId: acc.orgId,
+          customer: `cust-${acc.userId}`,
+          replaces: [seats],
+        });
+        await seedMember(acc);
+        await seedMember(acc);
+        // 2 inkluderede, og kunden betaler for både 1 og 2 ekstra
+        for (let day = 0; day < 2; day++) {
+          await cron();
+          expect((await row()).maxSeats).toBe(5);
+        }
+        expect(cancels()).toEqual([]);
+        expect(JSON.stringify(alarms())).toContain(
+          "Automatisk stop er slukket",
+        );
+        // Ingen besked om det ene eller det andet må tage betalte pladser
+        for (const event of ["updated", "renewed", "resumed"]) {
+          for (const uuid of [seats, purchase]) {
+            expect((await deliver(event, fake.sub(uuid))).status).toBe(200);
+            expect((await row()).maxSeats).toBe(5);
+          }
+        }
+        expect(cancels()).toEqual([]);
+      });
+
+      it("kører afstemningen mellem betalingen og beskeden om købet, afløser beskeden stadig de gamle, også når den kommer to gange", async () => {
+        const purchase = `koeb-${acc.userId}`;
+        fake.add(purchase, {
+          plan: SEATS_PLAN,
+          quantity: 2,
+          paidDays: 20,
+          externalId: acc.orgId,
+          customer: `cust-${acc.userId}`,
+          replaces: [seats],
+        });
+        await seedMember(acc);
+        await seedMember(acc);
+        await cron();
+        expect(cancels()).toEqual([]);
+        for (let i = 0; i < 2; i++) {
+          const sub = fake.sub(purchase);
+          expect((await deliver("started", sub)).status).toBe(200);
+          expect(cancels()).toEqual([`cancel:${seats}`]);
+          expect((await row()).maxSeats).toBe(4);
+        }
+      });
+
+      it("svarer Alunta langsomt, sælges pladserne stadig", async () => {
+        const create = vi.mocked(alunta.checkoutSessions.create);
+        create.mockClear();
+        create.mockResolvedValue({
+          data: { checkout_url: "https://betaling.example.test" },
+        } as never);
+        const { listAllForCustomer } = fake.api;
+        fake.api.listAllForCustomer = async (ids, customer) => {
+          await new Promise((done) => setTimeout(done, 500));
+          return listAllForCustomer(ids, customer);
+        };
+        await webCaller(acc).subscription.purchaseExtraSeats({
+          totalExtraSeats: 2,
+        });
+        expect(create).toHaveBeenCalledTimes(1);
+      });
+
+      it("er flere i brug, end der er købt, kan de manglende købes, og bagefter kan der inviteres", async () => {
+        const customer = `cust-${acc.userId}`;
+        const purchase = `koeb-${acc.userId}`;
+        const next = `nyt-${acc.userId}`;
+        const buy = (uuid: string, quantity: number, replaces: string[]) =>
+          fake.add(uuid, {
+            plan: SEATS_PLAN,
+            quantity,
+            paidDays: 20,
+            externalId: acc.orgId,
+            customer,
+            replaces,
+          });
+        // 2 købte pladser, der har afløst de første, og 3 i brug
+        Object.assign(fake.sub(seats), {
+          status: "cancelled",
+          end_date: fake.inDays(-1),
+        });
+        buy(purchase, 2, [seats]);
+        for (let i = 0; i < 3; i++) await seedMember(acc);
+        await set({ maxSeats: 4, seatCount: 4 });
+        const api = webCaller(acc);
+
+        await cron();
+        expect(await tryAutoExpandSeats(acc.orgId)).toMatchObject({
+          expanded: false,
+        });
+        expect(await api.organization.checkSeatAvailability()).toMatchObject({
+          canInvite: false,
+        });
+        expect(fake.writes).toEqual([]);
+        expect((await row()).maxSeats).toBe(4);
+
+        const create = vi.mocked(alunta.checkoutSessions.create);
+        create.mockResolvedValue({
+          data: { checkout_url: "https://betaling.example.test" },
+        } as never);
+        expect(
+          await api.subscription.purchaseExtraSeats({ totalExtraSeats: 3 }),
+        ).toEqual({ url: "https://betaling.example.test" });
+        expect(create.mock.lastCall?.[0]).toMatchObject({
+          quantity: 3,
+          metadata: { replaces_subscription_uuids: [purchase] },
+        });
+
+        // Købet er betalt, og Alunta fortæller det
+        buy(next, 3, [purchase]);
+        const body = JSON.stringify({
+          event: "subscription.started",
+          test_mode: false,
+          timestamp: new Date().toISOString(),
+          data: {
+            external_customer_id: acc.orgId,
+            customer: { uuid: customer },
+            subscription: fake.sub(next),
+          },
+        });
+        const answer = await webhook(
+          new Request("http://test/webhook", {
+            method: "POST",
+            body,
+            headers: {
+              Signature: createHmac("sha256", "attrap")
+                .update(body)
+                .digest("hex"),
+            },
+          }),
+        );
+        expect(answer.status).toBe(200);
+        // Købet afløser selv de gamle, også når kontakten er slukket
+        expect(cancels()).toEqual([`cancel:${purchase}`]);
+        expect((await row()).maxSeats).toBe(5);
+
+        expect(await api.organization.checkSeatAvailability()).toMatchObject({
+          canInvite: true,
+        });
+        expect(await tryAutoExpandSeats(acc.orgId)).toMatchObject({
+          expanded: true,
+          newQuantity: 4,
+          newMaxSeats: 6,
+        });
+      });
+
+      it("tændes den, stoppes pladsen ved næste kørsel. Slukkes den igen, kan pladsen stadig genoptages", async () => {
+        await cron();
+        expect(cancels()).toEqual([]);
+        vi.stubEnv("AUTOMATIC_SEAT_STOPS", "true");
+        await cron();
+        expect(cancels()).toEqual([`cancel:${seats}`]);
+        vi.stubEnv("AUTOMATIC_SEAT_STOPS", "");
+        await invite();
+        await resumeSeatsInUse(acc.orgId);
+        expect(fake.sub(seats).status).toBe("active");
+      });
     });
   });
 

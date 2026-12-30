@@ -14,6 +14,7 @@ import {
   runsWithoutEnd,
 } from "@/lib/billing/alunta-ending";
 import { pickSeatsSubToExpand } from "@/lib/billing/auto-seats-rules";
+import { automaticSeatStopsEnabled } from "@/lib/billing/automatic-seat-stops";
 import { loadPaidSeats } from "@/lib/billing/paid-seats-on-free";
 import {
   loadSeatInvoices,
@@ -412,6 +413,14 @@ export async function stopReplacedSeats(
       await report(
         owner,
         "To abonnementer løber, selv om det ene nævner det andet som erstattet. Det er ikke entydigt, hvis de er, så intet er opsagt. Tjek, at kunden ikke betaler for begge dele.",
+        [seat.uuid, purchase.uuid],
+      );
+      continue;
+    }
+    if (!automaticSeatStopsEnabled()) {
+      await report(
+        owner,
+        "Ekstra pladser løber, selv om et betalt køb har erstattet dem. Automatisk stop er slukket, så intet er opsagt. Tjek, at kunden ikke betaler for begge dele.",
         [seat.uuid, purchase.uuid],
       );
       continue;
@@ -1146,7 +1155,11 @@ async function rememberKeep(
   } catch (err) {
     await alarmSeatAddOns(
       owner,
-      "Kundens ekstra pladser fortsætter, men det kunne ikke gemmes, at kunden vil beholde dem. Er de tomme, bliver fornyelsen stoppet igen.",
+      `Kundens ekstra pladser fortsætter, men det kunne ikke gemmes, at kunden vil beholde dem.${
+        automaticSeatStopsEnabled()
+          ? " Er de tomme, bliver fornyelsen stoppet igen."
+          : ""
+      }`,
       [seatUuid],
       err,
     );

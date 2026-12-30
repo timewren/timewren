@@ -17,6 +17,7 @@ import {
   runsUntil,
   runsWithoutEnd,
 } from "@/lib/billing/alunta-ending";
+import { automaticSeatStopsEnabled } from "@/lib/billing/automatic-seat-stops";
 import { isAluntaEnabled } from "@/lib/billing/billing-enabled";
 import {
   campaignDiscountEndForPayment,
@@ -827,11 +828,15 @@ async function cancelReplacedSubscriptions(
   try {
     await withRetries(() => retireSeatStops(db, retired));
   } catch (err) {
-    // Løber de igen, opsiger stopReplacedSeats dem.
+    // Løber de igen, opsiger eller melder stopReplacedSeats dem.
     afterwards.push(() =>
       alarmSeatAddOns(
         { id: `se organisation ${externalId}` },
-        "Et køb har erstattet ekstra pladser, men det kunne ikke gemmes, at de ikke må fortsætte. Løber de igen, opsiger den daglige afstemning dem. Tjek, at kunden ikke betaler for begge dele.",
+        `Et køb har erstattet ekstra pladser, men det kunne ikke gemmes, at de ikke må fortsætte. ${
+          automaticSeatStopsEnabled()
+            ? "Løber de igen, opsiger den daglige afstemning dem."
+            : "Automatisk stop er slukket, så løber de igen, bliver de ikke opsagt."
+        } Tjek, at kunden ikke betaler for begge dele.`,
         retired,
         err,
       ),
@@ -1471,6 +1476,32 @@ async function seatCountNow(
   };
 }
 
+/**
+ * Pladserne i alt, når Alunta fortæller om ét tilkøb: der kan løbe flere, og
+ * dem betaler kunden også for. Afløste pladser, der stadig løber, tælles med som
+ * i den daglige afstemning. Er beskedens egne afløst, skrives intet antal.
+ * Kan ejeren af nogle af dem ikke ses, eller mangler beskedens egne på listen,
+ * sænkes antallet ikke.
+ */
+async function seatCountWithOthers(
+  sub: LocalSubRow,
+  tier: string,
+  seatUuid: string,
+  announced: number,
+): Promise<number | undefined> {
+  const { subs, unclear } = await currentSubscriptions(sub);
+  if (replacedBy(subs, seatUuid) === "seats") return undefined;
+  const plan = subs.find((s) => s.uuid === sub.aluntaSubscriptionId);
+  const counted = expectedSeatsForSubscription({
+    tier,
+    baseMetaSeatCount: toPositiveInt(plan?.metadata?.seat_count),
+    liveSeatsQuantities: [paidExtraSeats(subs)],
+  });
+  return unclear.length === 0 && subs.some((s) => s.uuid === seatUuid)
+    ? counted
+    : Math.max(sub.seatCount ?? 0, announced, counted);
+}
+
 async function handleCheckoutCompleted(
   data: AluntaWebhookPayload["data"],
   delivery: Delivery,
@@ -1956,16 +1987,14 @@ async function handleSubscriptionUpdated(
     // Et opsagt eller sluttet tilkøb ændrer ikke antallet: det kan være
     // erstattet, og `subscription.ended` sænker antallet til tiden.
     if (isUnderCancellation(subData) || hasEnded(subData)) return;
+    const tier = sub.planTier ?? updatedPlanTier;
     const seatsNow = delivery.retry
-      ? await seatCountNow(
-          sub,
-          sub.planTier ?? updatedPlanTier,
-          subUuid,
-          delivery,
-        )
+      ? await seatCountNow(sub, tier, subUuid, delivery)
       : null;
     if (seatsNow && seatsNow.count === undefined) return seatsNow.review;
-    const addonSeatCount = seatsNow?.count ?? updatedSeatCount;
+    const addonSeatCount = seatsNow
+      ? seatsNow.count
+      : await seatCountWithOthers(sub, tier, subUuid, updatedSeatCount);
     review = seatsNow?.review;
     await writeSubscription(sub, delivery, {
       seatCount: addonSeatCount,

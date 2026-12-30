@@ -183,3 +183,30 @@ fn fejl_fra_tray_vises_som_besked(cx: &mut TestAppContext) {
     step(cx, handle, |w, cx| w.click("besked-luk", cx));
     assert!(!testing::a11y(cx, handle).has_label_containing("Ændret et andet sted"));
 }
+
+/// Mindste vindue (`window_min_size`) og en besked med 60 linjer: feltet holder
+/// sig inden for vinduet, teksten kan rulles, og "Luk" bliver, hvor den er.
+#[gpui_kit::test]
+fn en_lang_besked_kan_rulles_og_lukkes_i_det_mindste_vindue(cx: &mut TestAppContext) {
+    use gpui_kit::{ScrollDelta, point, px, size};
+    let (handle, app) = testing::open_app(cx, testing::mock());
+    cx.simulate_window_resize(handle, size(px(900.), px(600.)));
+    let ctx = app.read_with(cx, |a, _| a.ctx.clone());
+    let text = (1..=60).map(|n| format!("• Faktura \"F-{n}\"")).collect::<Vec<_>>().join("\n");
+    cx.update(|cx| ctx.show_notice(crate::app::UserNotice { text: text.into(), error: false }, cx));
+    cx.run_until_parked();
+    let maal = |cx: &mut TestAppContext| {
+        testing::render(cx, handle);
+        cx.update_window(handle, |_, w, _| ["besked", "besked-luk", "besked-tekst"].map(|id| w.find(id).bounds())).unwrap()
+    };
+    let [felt, luk, tekst] = maal(cx);
+    assert!(felt.top() >= px(0.) && felt.bottom() <= px(600.), "{felt:?}");
+    assert!(luk.top() >= felt.top() && luk.bottom() <= felt.bottom() && luk.right() <= px(900.), "{luk:?} i {felt:?}");
+    assert!(tekst.size.height > felt.size.height, "teksten er længere end feltet: {tekst:?}");
+    step(cx, handle, |w, cx| w.scroll("besked-rul", ScrollDelta::Pixels(point(px(0.), px(-5000.))), cx));
+    let [_, luk_efter, rullet] = maal(cx);
+    assert_eq!(luk_efter, luk, "Luk ruller ikke med");
+    assert!(rullet.top() < tekst.top() && rullet.bottom() <= felt.bottom(), "sidste linje kan ses: {rullet:?}");
+    step(cx, handle, |w, cx| w.click("besked-luk", cx));
+    assert!(!testing::a11y(cx, handle).has_label_containing("F-1"));
+}

@@ -326,6 +326,7 @@ Compose sets some of these itself; they are listed so you know where they come f
 | `ALUNTA_PLAN_LEGACY_BUSINESS` | empty | no | no | Alunta plan IDs of the legacy Business plan. |
 | `ALUNTA_PLAN_LEGACY_TEAM_SEATS` | empty | no | no | Alunta plan ID for extra seats on the legacy Team plan. |
 | `ALUNTA_PLAN_LEGACY_BUSINESS_SEATS` | empty | no | no | Alunta plan ID for extra seats on the legacy Business plan. |
+| `AUTOMATIC_SEAT_STOPS` | none | no | no | Alunta only. `true` lets the app stop renewing the last extra seat when nobody uses it, and seats that a paid purchase has replaced. Anything else: off, and nothing is cancelled. When nobody uses the extra seats, the number is still lowered to one, which keeps renewing, and the daily check counts it. |
 | `STRIPE_SECRET_KEY` | none | no | no | Turns billing on and enables Stripe. |
 | `STRIPE_WEBHOOK_SECRET` | none | no | no | Verifies Stripe webhooks. |
 | `STRIPE_TAX_ENABLED` | `false` | no | no | `true` enables Stripe Tax. |

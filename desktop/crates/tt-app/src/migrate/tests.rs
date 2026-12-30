@@ -480,7 +480,7 @@ fn beskeden_om_overgangen_foelger_sproget() {
     crate::i18n::set(Language::En);
     let en = r.notice().unwrap();
     crate::i18n::set(Language::Da);
-    assert!(en.contains("We moved 2 clients"), "{en}");
+    assert!(en.contains("We moved 2 customers"), "{en}");
     assert!(en.contains("license key"), "{en}");
     let da = r.notice().unwrap();
     assert!(da.contains("Vi har flyttet 2 kunder"), "{da}");
@@ -498,13 +498,13 @@ fn en_koerende_timer_naevnes_i_beskeden_med_starttidspunktet() {
     let new = tempfile::tempdir().unwrap();
     let r = run_once(old.path(), new.path(), device());
     let notice = r.notice().unwrap();
-    assert!(notice.contains("En timer kørte") && notice.contains("2026-03-05 10:00"), "{notice}");
+    assert!(notice.contains("En timer kørte") && notice.contains("5. marts 2026 10:00"), "{notice}");
     // Logget ind: den kørende timer er heller ikke i CSV'en eller på kontoen.
     let old = old_dir("INSERT INTO settings (key, value) VALUES ('sync_email', 'test@example.invalid');");
     let new = tempfile::tempdir().unwrap();
     let r = run_once(old.path(), new.path(), device());
     let notice = r.notice().unwrap();
-    assert!(notice.contains("En timer kørte") && notice.contains("2026-03-05 10:00"), "{notice}");
+    assert!(notice.contains("En timer kørte") && notice.contains("5. marts 2026 10:00"), "{notice}");
     // Uden kørende timer: ingen besked om den.
     let old = old_dir("DELETE FROM time_entries WHERE is_running = 1;");
     let new = tempfile::tempdir().unwrap();
@@ -737,7 +737,7 @@ fn tjek_blandet(r: &MigrationReport, old: &Path, new: &Path, dobbelt: bool) {
     assert_eq!(csv.matches("\r\n").count(), 1 + 4, "{csv}");
     let notice = r.notice().unwrap();
     assert_eq!(notice.contains("står det nu dobbelt"), dobbelt, "{notice}");
-    assert!(notice.contains("4 registreringer kunne ikke flyttes (2026-06-11, 2026-06-12, i går)"), "{notice}");
+    assert!(notice.contains("4 registreringer kunne ikke flyttes (11. juni 2026, 12. juni 2026, i går)"), "{notice}");
     // De ligger stadig i 0.2.
     let c = Connection::open(old.join("timetrack.db")).unwrap();
     assert_eq!(count(&c, "SELECT COUNT(*) FROM time_entries WHERE id LIKE 'd%'"), 4);
@@ -848,10 +848,10 @@ fn andre_daarlige_raekker_stopper_heller_ikke() {
     assert!(texts.contains(&"På tomt kort".to_string()) && !texts.contains(&"Omvendt".to_string()), "{texts:?}");
     let notice = r.notice().unwrap();
     for part in [
-        "1 beskadiget række i de gamle data blev ikke flyttet",
-        "Klippekortet \"Tomt kort\" blev ikke flyttet",
-        "Fakturaen \"F-7\" mangler 1 registrering,",
-        "1 registrering kunne ikke flyttes (2026-06-15)",
+        "• 1 beskadiget række i de gamle data\n",
+        "• Klippekort \"Tomt kort\" (",
+        "• 1 registrering på faktura \"F-7\",",
+        "1 registrering kunne ikke flyttes (15. juni 2026)",
     ] {
         assert!(notice.contains(part), "{part}: {notice}");
     }
@@ -874,9 +874,9 @@ fn hele_beskeden_er_paa_brugerens_sprog() {
     let r = run_once(old.path(), new.path(), device());
     let notice = r.notice().unwrap();
     crate::i18n::set(Language::Da);
-    assert!(kunder(new.path()).contains(&"Client without a name".to_string()));
-    assert!(notice.contains("The punch card \"Nul\" was not moved"), "{notice}");
-    assert!(notice.contains("The invoice \"F-9\" was not moved"), "{notice}");
+    assert!(kunder(new.path()).contains(&"Customer without a name".to_string()));
+    assert!(notice.contains("• Punch card \"Nul\" ("), "{notice}");
+    assert!(notice.contains("• Invoice \"F-9\", which has no entries"), "{notice}");
     for dansk in ["Klippekort", "Faktura", "flyttet", "registrering"] {
         assert!(!notice.contains(dansk), "{dansk}: {notice}");
     }
@@ -887,15 +887,48 @@ fn hele_beskeden_er_paa_brugerens_sprog() {
     assert_eq!(language(old.path(), new.path()), Some(Language::De));
 }
 
-/// Mange ting på én gang må ikke gøre beskeden endeløs.
+/// Forklaringen står én gang, og hver ting får sin egen linje.
 #[test]
-fn en_lang_besked_forkortes() {
+fn det_der_ikke_kom_med_staar_som_en_liste() {
+    crate::i18n::set(Language::Da);
     let r = MigrationReport {
         found: true,
-        not_moved: NotMoved { other: (1..=8).map(|n| format!("Ting {n}")).collect(), ..Default::default() },
+        customers: 2,
+        merged: true,
+        not_moved: NotMoved {
+            entries: 1,
+            dates: vec!["2026-03-04".into()],
+            other: (1..=8).map(|n| tf("migrering.left.invoice", &[("name", &format!("F-{n}"))])).collect(),
+            ..Default::default()
+        },
         ..Default::default()
     };
     let notice = r.notice().unwrap();
-    assert!(notice.contains("Ting 5") && !notice.contains("Ting 6"), "{notice}");
-    assert!(notice.contains("3 andre ting blev heller ikke flyttet"), "{notice}");
+    let afsnit: Vec<_> = notice.split("\n\n").collect();
+    assert_eq!(afsnit.len(), 3, "{notice}");
+    assert!(afsnit[0].starts_with("Vi har flyttet 2 kunder") && afsnit[0].contains("står det nu dobbelt"), "{notice}");
+    assert!(afsnit[1].starts_with("1 registrering kunne ikke flyttes (4. marts 2026)."), "{notice}");
+    let linjer: Vec<_> = afsnit[2].lines().collect();
+    assert!(linjer[0].starts_with("Det her blev ikke flyttet.") && linjer[0].ends_with(':'), "{notice}");
+    assert_eq!(linjer[1..].len(), 8);
+    assert_eq!((linjer[1], linjer[8]), ("• Faktura \"F-1\"", "• Faktura \"F-8\""));
+    assert_eq!(notice.matches("allerede er faktureret").count(), 1, "{notice}");
+}
+
+#[test]
+fn dagene_staar_paa_brugerens_sprog() {
+    let r = MigrationReport {
+        found: true,
+        running_since: Some("2026-05-05T08:00:00Z".parse().unwrap()),
+        not_moved: NotMoved { entries: 2, dates: vec!["2025-05-04".into(), "i går".into()], ..Default::default() },
+        ..Default::default()
+    };
+    for (lang, maj) in [(Language::Da, "maj"), (Language::En, "May"), (Language::Es, "mayo")] {
+        let (dage, timer) = (format!("(4. {maj} 2025, i går)"), format!("5. {maj} 2026 "));
+        crate::i18n::set(lang);
+        let notice = r.notice().unwrap();
+        crate::i18n::set(Language::Da);
+        assert!(notice.contains(&dage) && notice.contains(&timer), "{notice}");
+        assert!(!notice.contains("2026-05"), "{notice}");
+    }
 }

@@ -69,6 +69,18 @@ describe("presenceByUserDay", () => {
     expect(map.get("a|2026-08-24")).toBe(7.5);
     expect(map.get("b|2026-08-24")).toBe(5);
   });
+
+  it("bruger den danske dag, uanset serverens tidszone", () => {
+    const map = presenceByUserDay([
+      {
+        userId: "a",
+        checkedInAt: new Date("2026-08-23T22:30:00Z"),
+        checkedOutAt: new Date("2026-08-24T05:30:00Z"),
+        timeEntryId: null,
+      },
+    ]);
+    expect([...map]).toEqual([["a|2026-08-24", 7]]);
+  });
 });
 
 describe("unpaidBreakHoursByUser (lønrapportens 'Pause fratrukket')", () => {

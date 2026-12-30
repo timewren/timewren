@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { copenhagenWallTime } from "@/lib/time/copenhagen";
 import {
   calculate48hWeeklyAverage,
   findDailyRestViolations,
@@ -8,7 +9,7 @@ import {
 
 // ─── Helpers ─────────────────────────────────────────────────────────
 
-/** Create a Date at a given hour on a given day offset from a base Monday. */
+/** Create a Date at a given Danish hour on a given day offset from a base Monday. */
 function makeDate(
   baseMonday: Date,
   dayOffset: number,
@@ -17,8 +18,13 @@ function makeDate(
 ): Date {
   const d = new Date(baseMonday.getTime());
   d.setDate(d.getDate() + dayOffset);
-  d.setHours(hour, minute, 0, 0);
-  return d;
+  return copenhagenWallTime(
+    d.getFullYear(),
+    d.getMonth() + 1,
+    d.getDate(),
+    hour,
+    minute,
+  );
 }
 
 /** Generate a week of Mon-Fri entries with given daily hours. */

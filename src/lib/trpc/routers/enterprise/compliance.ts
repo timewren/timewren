@@ -7,6 +7,7 @@ import {
   COMPLIANCE_RULE_MODES,
   type DatedTimeEntry,
   getComplianceStatus,
+  placeUntimedEntries,
   sumHoursByDay,
 } from "@/lib/enterprise/compliance";
 import {
@@ -83,16 +84,9 @@ function statusFor(
   absenceDates: Set<string>,
   neutralAbsenceDates: Set<string>,
 ) {
-  // Poster uden klokkeslæt (timeseddel-celler) skal stadig ligge i en uge
-  // for 48 t-gennemsnittet; uden slut-tid deltager de ikke i hvile-målingen.
-  const forEngine = entries.map((e) =>
-    e.startTime
-      ? e
-      : { ...e, startTime: parseLocalDate(e.date), endTime: null },
-  );
   return getComplianceStatus(
     { isSelfScheduler: profile.isSelfScheduler },
-    forEngine,
+    placeUntimedEntries(entries),
     { absenceDates, neutralAbsenceDates, dayTotals: sumHoursByDay(entries) },
   );
 }
